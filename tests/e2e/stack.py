@@ -169,6 +169,12 @@ class HermesStack:
             "model": {"provider": "main", "default": "claude-opus-5-5"},
             "updates": {"check": False},
             "model_catalog": {"enabled": False},
+            # Zero egress (ADR-0023), by the engine's own switch: with lazy installs on, a freshly started gateway reads the
+            # LIVE plugin catalog (nousresearch.github.io) and installs every entry it marks `default` into the home (on
+            # 2026-11-28 that was `weixin`), rewriting config.yaml and rebuilding the shared venv a few seconds into the test
+            # run: it raced the plugin's own enable ("plugin configuration changed while preparing publication"), left the
+            # first turns vetoed or timed out, and turned the suite red with no change in our code.
+            "security": {"allow_lazy_installs": False},
             "models_dev": {"url": self.model_url.removesuffix("/v1") + "/models-dev-api.json"},
             "tools": {"tool_search": {"enabled": "off"}},  # ADR-0014: direct tool surface
             # ``side`` serves the engine's own side calls. It is not ``main``: "main" in an auxiliary task means the
