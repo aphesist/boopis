@@ -548,17 +548,9 @@ async fn config_writes(
     have: &BotConfig,
     hx: Option<&Path>,
     governed: bool,
-    private: bool,
     done: &mut Prepared,
 ) -> (Vec<(String, Value)>, bool) {
     let mut writes = secrets_writes(view.secrets.as_ref(), have.secrets.as_ref());
-    if private {
-        match engine.config_get(home, LAZY_INSTALLS).await {
-            Ok(Some(Value::Bool(false))) => {}
-            Ok(_) => writes.push((LAZY_INSTALLS.to_owned(), json!(false))),
-            Err(e) => done.problems.push(done_problem(LAZY_INSTALLS, &e)),
-        }
-    }
     for (key, value) in &view.consented {
         match engine.config_get(home, key).await {
             Ok(got) if got.as_ref() == Some(value) => {}
@@ -665,10 +657,17 @@ pub async fn prepare(
         &have,
         hx.is_file().then_some(hx.as_path()),
         ask.governed,
-        layout.private,
         &mut done,
     )
     .await;
+    // the private home's bots do not install plugins by themselves either; the user's own engine's files are left alone
+    if layout.private {
+        match engine.config_get(&home, LAZY_INSTALLS).await {
+            Ok(Some(Value::Bool(false))) => {}
+            Ok(_) => writes.push((LAZY_INSTALLS.to_owned(), json!(false))),
+            Err(e) => done.problems.push(done_problem(LAZY_INSTALLS, &e)),
+        }
+    }
     let mut off = skills::for_other_systems(&home, &layout.system);
     if ask.fresh {
         off.extend(skills::outside_default(&home));
