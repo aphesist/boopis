@@ -442,6 +442,9 @@ async fn run_flow(install: Install) {
         ("OPENROUTER_API_KEY".into(), GOVERNED_KEY.into()),
         ("NO_PROXY".into(), "127.0.0.1,localhost,::1".into()),
         ("no_proxy".into(), "127.0.0.1,localhost,::1".into()),
+        // Zero egress, by the engine's own hermetic switch: otherwise a fresh engine reads the live plugin catalog and installs
+        // its `default` entries (weixin, on 2026-11-28) and rebuilds the venv while the test waits for it to answer.
+        ("HERMES_DISABLE_LAZY_INSTALLS".into(), "1".into()),
     ];
     if let Install::Spike(spike) = &install {
         child_env.extend([
