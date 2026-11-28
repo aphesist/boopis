@@ -3,7 +3,7 @@
    host (consent, a model found and used, nothing found and the free models, a sign-in that did not finish, Skip setup, Try it), the
    ledger, and the canvas's steps. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { allRows, foundRows, keyMeaning, offerRows, primaryOf, settingsOf } from './model';
+import { allRows, foundRows, keyMeaning, keyTiles, nameOf, offerRows, planTiles, primaryOf, settingsOf } from './model';
 import { runFirstRun, percentOf } from './setup';
 import { ledger, startParts, writeLedger } from './ledger';
 import { AT_CONSENT, AT_MODELS, CONSENT, DECLINED, DONE, FOUND, NOT_SIGNED_IN, OLLAMA, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
@@ -27,15 +27,40 @@ describe('story: the first run\'s data', () => {
     expect(rows[2]?.line).toBe('plugins.entries.boopis.allow_gateway_injection = true');
     expect(settingsOf({ body: 'x.y = 1 (so it works)' })).toEqual([{ label: 'It works', line: 'x.y = 1' }]);
   });
-  it('finds what this computer has, sign-ins first; offers two plans and a free key when nothing is found', () => {
+  it('finds what this computer has, sign-ins first; offers every plan and a free key when nothing is found', () => {
     const found = foundRows(new Map(providerStates({ ...FOUND, 'ollama.local': OLLAMA }).map((s) => [s.way, s])));
     expect(found.map((r) => [r.name, r.meaning])).toEqual([['Claude', 'Claude Code, signed in'], ['ChatGPT', 'Your ChatGPT plan, signed in'], ['Ollama', '2 models on this computer']]);
     expect(primaryOf(found[0] as never)).toBe('Use Claude');
-    expect(offerRows().map((r) => r.name)).toEqual(['Sign in with Claude', 'Sign in with ChatGPT', 'Use a Gemini key']);
-    expect(offerRows()[2]?.meaning).toBe('Paste a key from Google AI Studio');
+    expect(offerRows().map((r) => r.name), '2c: all four plans (the board draws two)').toEqual(['Sign in with Claude', 'Sign in with ChatGPT', 'Sign in with SuperGrok', 'Sign in with GitHub Copilot', 'Use a Gemini key']);
+    expect(offerRows()[4]?.meaning).toBe('Paste a key from Google AI Studio');
     expect(allRows(new Map()).length).toBeGreaterThan(5);
     const k = way('anthropic.key');
     expect(k && keyMeaning(k.way)).toBe('Paste a key from the Anthropic console');
+  });
+  it('names the grok program as what it is, never "Sign in with Your own Grok program" or "Your Your own Grok program plan" (2c)', () => {
+    const cli = way('xai.cli');
+    expect(cli && nameOf(cli.entry, cli.way)).toBe('Grok program');
+    const names = allRows(new Map()).map((r) => r.name + ' ' + r.meaning).join(' | ');
+    expect(names).not.toMatch(/Your own|Your Your/);
+    expect(allRows(new Map()).some((r) => r.way === 'xai.cli'), 'a program the person runs is found, not offered').toBe(false);
+    const found = foundRows(new Map(providerStates({ 'xai.cli': { status: 'connected' } }).map((s) => [s.way, s])));
+    expect(found.find((r) => r.way === 'xai.cli')).toMatchObject({ name: 'Grok program', meaning: 'Grok program, signed in' });
+  });
+  it('Add another\'s tiles: the four plans in order, and one key tile per lab, a region\'s own key folded into its lab (2c)', () => {
+    expect(planTiles(new Map()).map((t) => [t.name, t.entry])).toEqual([['Claude', 'anthropic'], ['ChatGPT', 'openai'], ['SuperGrok', 'xai'], ['GitHub Copilot', 'github-copilot']]);
+    const keys = keyTiles(new Map());
+    const names = keys.map((t) => t.name);
+    expect(names.filter((n) => n === 'Moonshot')).toHaveLength(1);
+    expect(names.filter((n) => n === 'MiniMax')).toHaveLength(1);
+    expect(names.some((n) => /China/.test(n))).toBe(false);
+    expect(keys.find((t) => t.entry === 'moonshot')?.regions).toEqual([{ way: 'moonshot.key', label: 'International' }, { way: 'moonshot.key-cn', label: 'China' }]);
+    expect(names).toEqual(['Anthropic', 'OpenAI', 'Gemini', 'OpenRouter', 'DeepSeek', 'xAI', 'Z.ai', 'Moonshot', 'MiniMax']);
+    const on = new Map(providerStates({ ...FOUND, 'minimax.key-cn': { status: 'connected' } }).map((s) => [s.way, s]));
+    expect(planTiles(on).filter((t) => t.word === 'Signed in').map((t) => t.name)).toEqual(['Claude', 'ChatGPT']);
+    expect(planTiles(on).find((t) => t.name === 'Claude')?.kind).toBe('use');
+    expect(keyTiles(on).find((t) => t.entry === 'minimax')).toMatchObject({ way: 'minimax.key-cn', kind: 'use', word: 'Connected' });
+    const cn = way('moonshot.key-cn');
+    expect(cn && nameOf(cn.entry, cn.way), 'a region\'s key said by its region where it stands as a row').toBe('Moonshot (China)');
   });
   it('says the unpack\'s figure only from the host\'s own numbers', () => {
     expect(percentOf({ step: 'runtime', phase: 'unpack', read: 62, total: 100 } as never)).toBe('62%');
@@ -64,11 +89,11 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     expect(document.querySelector('.hx-first-run'), 'the app opens after the model').toBeNull();
     expect(ledger()).toEqual({ sessions: 'careful', bots: 'todo' });
   });
-  it('nothing found: two plans and a key; "Use the free models" answers free', async () => {
+  it('nothing found: every plan and a key; "Use the free models" answers free', async () => {
     const host = new ScriptedSetup([AT_MODELS, DONE]);
     void runFirstRun(host, document.body, { providers: providersHost(providerStates()), signins: signinsFor(), windowControls: controls, autostart: true });
     await flush();
-    expect([...document.querySelectorAll('[data-fr-models] [data-kit~="OptionRow"]')].map((r) => r.getAttribute('data-value'))).toEqual(['anthropic.signin', 'openai.signin', 'google.key']);
+    expect([...document.querySelectorAll('[data-fr-models] [data-kit~="OptionRow"]')].map((r) => r.getAttribute('data-value'))).toEqual(['anthropic.signin', 'openai.signin', 'xai.signin', 'github-copilot.signin', 'google.key']);
     press('[data-setup="free"]'); await flush();
     expect(host.answers.at(-1)).toEqual({ form_id: 'setup.ladder', cancelled: false, values: { choice: 'free' }, secrets: {} });
   });
@@ -78,6 +103,29 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     press('[data-value="google.key"]'); await flush();
     expect(document.querySelector('#hx-fr-key')).toBeTruthy();
     expect(document.querySelector<HTMLButtonElement>('[data-setup="use"]')?.disabled).toBe(true);
+  });
+  it('Add another: the page holds the plans and the keys as tiles; a key tile opens its key in place, a plan tile signs in', async () => {
+    const host = new ScriptedSetup([AT_MODELS, DONE]);
+    void runFirstRun(host, document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, autostart: true });
+    await flush();
+    press('[data-setup="more"]'); await flush();
+    const page = document.querySelector('[data-kit~="SetupPage"]');
+    expect(page?.hasAttribute('data-flow'), 'no scroll box of its own').toBe(true);
+    expect([...document.querySelectorAll('[data-fr-plans] .k7-tiles__lab')].map((t) => t.querySelector('.k7-tiles__name')?.textContent)).toEqual(['Claude', 'ChatGPT', 'SuperGrok', 'GitHub Copilot']);
+    expect(document.querySelectorAll('[data-fr-plans] [data-lab]').length, 'every plan tile has its lab\'s mark').toBe(4);
+    expect(document.querySelector('[data-fr-plans] [data-value="anthropic.signin"]')?.textContent).toContain('Signed in');
+    expect(document.querySelector('[data-fr-models="all"]')?.hasAttribute('data-enter'), 'it comes in when opened').toBe(true);
+    press('[data-fr-keys] [data-value="moonshot.key"]'); await flush();
+    expect(document.querySelector('[data-fr-models="all"]')?.hasAttribute('data-enter'), 'a redraw stands still').toBe(false);
+    expect(document.querySelector('[data-fr-keys] [data-value="moonshot.key"]')?.getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('#hx-fr-key')).toBeTruthy();
+    expect(document.querySelector('[data-fr-region]')?.textContent).toContain('China');
+    expect(document.querySelector<HTMLButtonElement>('[data-setup="use"]')?.textContent).toBe('Use Moonshot');
+    expect(document.querySelector<HTMLButtonElement>('[data-setup="use"]')?.disabled).toBe(true);
+    press('[data-fr-keys] [data-value="moonshot.key"]'); await flush();
+    expect(document.querySelector('#hx-fr-key'), 'a second press closes it').toBeNull();
+    press('[data-fr-plans] [data-value="github-copilot.signin"]'); await flush();
+    expect(document.querySelector('.k7-setup__lede')?.textContent).toContain('Finish signing in');
   });
   it('Claude Code not signed in: the line to run in a terminal, and Check again', async () => {
     void runFirstRun(new ScriptedSetup([AT_MODELS]), document.body, { providers: providersHost(providerStates()), signins: signinsFor(() => Promise.resolve(NOT_SIGNED_IN)), windowControls: controls, autostart: true });

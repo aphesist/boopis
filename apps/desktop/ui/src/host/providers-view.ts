@@ -2,13 +2,16 @@
    (`data/providers.ts`, one file) and the host's `ProviderState` per way; it holds no list of labs of its own.
 
    Shape: a search field and a filter (All, Connected, Sign in, API key, On this computer, Custom); "Found on this computer" at the
-   top when a probe answered; one head per lab with one row per way (a status word and the buttons it needs); the labs under
-   "More providers" collapsed, which search and any filter still reach. A status is always a word, never colour alone. Terms
-   notes are quiet lines under their row. A button opens a form card in place of the list (as Connectors does), with a way back.
+   top when a probe answered; one head per lab, led by the lab's own mark (`labMark`), with one row per way (a status word and the
+   buttons it needs); the labs with a plan to sign in to first (Claude, ChatGPT, SuperGrok, GitHub Copilot), then the labs of a key;
+   the labs under "More providers" collapsed, which search and any filter still reach. A status is always a word, never colour alone.
+   2c (the copy rules): a lab's terms are behind the info button on its head, not lines under its rows; a row says only the host's
+   words about its state, and its catalogue hint only where that is a cost the label cannot say (free, a subscription). A button
+   opens a form card in place of the list (as Connectors does), with a way back.
 
    Built from the v7 kit only (step 7a): a section head and a settings Card of rows per lab, the search Field, filter Chips, Buttons and
    StatusWords, and the one form card family. A lab's own sign-in button keeps its brand (ADR-0040). No CSS of its own. */
-import { card as hostCard, kit, signinButton } from '@boopis/ui';
+import { card as hostCard, kit, labMark, signinButton } from '@boopis/ui';
 import type { RowOpts } from '@boopis/ui';
 import '../modules/cards';
 import { useFormsHost } from '../modules/cards/forms-host';
@@ -106,12 +109,16 @@ export function statusWord(state: ProviderState | null | undefined): string {
   return STATUS_WORDS[state.status];
 }
 
-/** the line under a way's label: what it is, then what is known of it now (a count, or the reason it is not working) */
+/** the catalogue hint a row keeps (2c): its first sentence, only for a key whose cost the label cannot say (a free key, a subscription);
+    every other way's label stands alone */
+export function costHint(way: Way): string {
+  if (way.kind !== 'key' || !/\bfree\b|subscription/i.test(way.hint)) return '';
+  return /^[^.]*\./.exec(way.hint)?.[0] ?? way.hint;
+}
+/** the line under a way's label: the host's words about its state (the reason it is not working, what it found on this computer),
+    else the cost hint, else nothing */
 export function hintOf(way: Way, state: ProviderState | null | undefined): string {
-  const parts = [way.hint];
-  if (state?.detail) parts.push(state.detail);
-  else if (state?.status === 'connected' && state.models_count != null) parts.push(`${String(state.models_count)} ${state.models_count === 1 ? 'model' : 'models'} found.`);
-  return parts.filter(Boolean).join(' ');
+  return state?.detail ?? costHint(way);
 }
 
 /** which buttons a row has, from the way and its state; `canSignin` says whether this build can run that sign-in */
@@ -147,11 +154,21 @@ const matchesFilter = (f: Filter, way: Way, state: ProviderState | null | undefi
   f === 'all' || (f === 'connected' ? state?.status === 'connected' : f === way.kind);
 
 export interface Row { entry: Entry; way: Way; state: ProviderState | null }
-export interface Block { id: string; head: string; rows: Row[]; /** endpoints the person added, which no catalogue way describes */ endpoints?: ProviderState[] }
+export interface Block {
+  id: string; head: string; rows: Row[]; /** endpoints the person added, which no catalogue way describes */ endpoints?: ProviderState[];
+  /** the catalogue entry a lab's block is, for its mark */ entry?: string;
+  /** the lab's terms, behind the info button on its head */ info?: string;
+}
 export interface Plan { found: Row[]; main: Block[]; more: Block[]; flat: boolean; empty: boolean }
 
-/** terms and what a row says in its own word stay in view under the row; limits and plain information are in the form */
+/** terms and what a row says in its own word are the lab's note (the info on its head); limits and plain information are in the form */
 export const rowNote = (n: Way['notes'][number]): boolean => n.where === 'row' || n.kind === 'terms';
+/** a lab's note: the terms of its ways, one after the other */
+export const infoOf = (rows: readonly Row[]): string => rows.flatMap((r) => r.way.notes.filter(rowNote).map((n) => n.text)).join(' ');
+/** a lab with a plan to sign in to here (Claude, ChatGPT, SuperGrok, GitHub Copilot): listed first, and never folded */
+export const isPlanLab = (e: Entry): boolean => e.ways.some((w) => w.kind === 'signin' && !w.hidden && w.signin?.flow !== 'cli_drive' && w.signin?.flow !== 'external_token');
+/** the plan labs first, each group in the catalogue's order */
+const plansFirst = (list: readonly Entry[]): Entry[] => [...list.filter(isPlanLab), ...list.filter((e) => !isPlanLab(e))];
 
 /** an endpoint the person added is a state whose way is `custom.<slug>` and no catalogue way */
 const isAddedEndpoint = (s: ProviderState): boolean => s.way.startsWith('custom.') && s.way !== 'custom.endpoint';
@@ -180,13 +197,13 @@ export function plan(states: ReadonlyMap<string, ProviderState>, filter: Filter,
         const added = [...states.values()].filter(isAddedEndpoint).filter((s) => (filter === 'all' || filter === 'custom' || (filter === 'connected' && s.status === 'connected')) && (!q || (s.way + ' ' + (s.base_url ?? '')).toLowerCase().includes(q.toLowerCase())));
         if (!rows.length && !added.length) continue;
         bucket.push({ id: 'group-custom', head: groups().find((g) => g.id === 'custom')?.label ?? 'Your own endpoint', rows, endpoints: added });
-      } else bucket.push({ id: e.id, head: e.label, rows });
+      } else { const info = infoOf(rows); bucket.push({ id: e.id, head: e.label, rows, entry: e.id, ...(info ? { info } : {}) }); }
     }
   };
   const main: Block[] = [];
   const more: Block[] = [];
-  if (flat) blocks(pool, main);
-  else { blocks(listed('default'), main); blocks(listed('more'), more); }
+  if (flat) blocks(plansFirst(pool), main);
+  else { blocks(plansFirst(listed('default')), main); blocks(listed('more'), more); }
   const found: Row[] = [];
   if (filter === 'all' || filter === 'local') {
     const qq = q.toLowerCase();
@@ -229,22 +246,23 @@ export function rowOpts(r: Row, canSignin: (w: Way) => boolean, calm = false): R
   const sub = hintOf(r.way, r.state);
   return { label: r.way.label, ...(sub ? { subHTML: withCode(sub) } : {}), control, attrs: { 'data-row-way': r.way.id } };
 }
-/** what stays in view under a row: its terms notes and the install command */
-const rowNotes = (r: Row): string => (r.state?.install ? installLine(r.state.install) : '') + r.way.notes.filter(rowNote).map((n) => `<p class="k7-page__note" data-note="${esc(n.id)}">${esc(n.text)}</p>`).join('');
+/** what stays in view under a row: the install command (a lab's terms are its head's info) */
+const rowNotes = (r: Row): string => (r.state?.install ? installLine(r.state.install) : '');
 function endpointRow(s: ProviderState, calm = false): RowOpts {
   const slug = s.way.slice('custom.'.length);
   const sub = [s.base_url, s.detail].filter(Boolean).join(' ');
   return { label: slug, ...(sub ? { sub } : {}), control: acts(word(s) + button({ do: 'remove', label: 'Remove', ghost: true }, s.way, slug, calm)), attrs: { 'data-row-way': s.way } };
 }
-/** a lab's section: its head, a card of its ways, then the notes of the ways that have them */
+/** a lab's section: its head (the lab's mark, its name, its terms behind the info button), a card of its ways, then an install line */
 export const blockHtml = (b: Block, canSignin: (w: Way) => boolean, calm = false): string =>
-  kit.section(b.head, kit.html.card({ variant: 'settings', rows: [...b.rows.map((r) => rowOpts(r, canSignin, calm)), ...(b.endpoints ?? []).map((e) => endpointRow(e, calm))], attrs: { 'data-block': b.id } }) + b.rows.map(rowNotes).join(''));
+  kit.section(b.head, kit.html.card({ variant: 'settings', rows: [...b.rows.map((r) => rowOpts(r, canSignin, calm)), ...(b.endpoints ?? []).map((e) => endpointRow(e, calm))], attrs: { 'data-block': b.id } }) + b.rows.map(rowNotes).join(''),
+    { ...(b.entry && labMark(b.entry) ? { leadHTML: labMark(b.entry) } : {}), ...(b.info ? { info: b.info } : {}) });
 /** a single row's markup in its own card (the lab draws one way at a time) */
 export const rowHtml = (r: Row, canSignin: (w: Way) => boolean, calm = false): string => kit.html.card({ variant: 'settings', rows: [rowOpts(r, canSignin, calm)] }) + rowNotes(r);
 
 /** the list's markup for a plan; `tailOpen` says whether "More providers" is expanded */
 export function planHtml(p: Plan, canSignin: (w: Way) => boolean, tailOpen: boolean): string {
-  if (p.empty) return '<p class="k7-page__note" role="status" data-prov-none>No provider matches. Try another word, or choose All.</p>';
+  if (p.empty) return '<p class="k7-page__note" role="status" data-prov-none>No provider matches.</p>';
   const out: string[] = [];
   if (p.found.length) out.push(blockHtml({ id: 'found', head: 'Found on this computer', rows: p.found }, canSignin));
   out.push(...p.main.map((b) => blockHtml(b, canSignin)));
@@ -389,7 +407,7 @@ export function mountProviders(host: HTMLElement, deps: ProvidersDeps): Provider
   const signinFlow = (w: Way): void => {
     const mount = signinMount(w);
     if (!mount) return;
-    const hostEl = el('div', { class: 'hx-set__flow' }, el('p', { class: 'hx-set__lead' }, w.label), ...w.notes.map((n) => el('p', { class: 'k7-page__note' }, n.text)));
+    const hostEl = el('div', { class: 'hx-set__flow' }, el('p', { class: 'hx-set__lead' }, w.label));
     show(hostEl);
     card = mount(hostEl, () => { later(back); });
   };

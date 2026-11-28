@@ -34,7 +34,7 @@ const act = (root: ParentNode, name: string): HTMLButtonElement | null => root.q
 beforeEach(() => { document.body.replaceChildren(); });
 
 describe('the SuperGrok sign-in card', () => {
-  it('shows xAI’s page as a button and the code in large mono with a copy button, then says it is signed in', async () => {
+  it('opens xAI’s page, says one line, shows the code in large mono with a copy button, then says it is signed in', async () => {
     const host = document.createElement('div');
     const b = fake();
     let signedIn = 0;
@@ -46,15 +46,12 @@ describe('the SuperGrok sign-in card', () => {
     expect(code?.textContent).toBe('QMJM-H3XJ');
     expect(code?.getAttribute('style')).toContain('var(--mono)');
     expect(code?.getAttribute('style')).toContain('var(--fs-xl)');
-    expect(host.querySelector('[data-page]')?.textContent, 'the page without its scheme or its query').toBe('accounts.x.ai/oauth2/device');
-    expect(host.textContent).toContain('The code works for 30 minutes.');
-    expect(host.textContent).toContain('Approve it only on accounts.x.ai');
-    expect(host.textContent).toContain('only if you started this sign-in in boopis');
-    expect(host.textContent).toContain('Waiting for you to finish signing in');
+    expect(host.querySelector('[data-waiting]')?.textContent).toBe('Finish signing in in your browser.');
+    expect(host.querySelector('[data-safety]')?.textContent, 'the page\'s own host').toBe('Only sign in on accounts.x.ai.');
     act(host, 'open')?.click();
     act(host, 'copy')?.click();
     await tick();
-    expect(b.calls).toEqual(['start', 'open:' + CODE.url, 'copy:QMJM-H3XJ']);
+    expect(b.calls).toEqual(['start', 'open:' + CODE.url, 'open:' + CODE.url, 'copy:QMJM-H3XJ']);
     expect(host.textContent).toContain('Copied');
     b.end(ev('signed_in'));
     expect(host.textContent).toContain('Signed in with SuperGrok.');
@@ -69,7 +66,7 @@ describe('the SuperGrok sign-in card', () => {
     act(host, 'start')?.click();
     await tick(); await tick();
     expect(host.textContent).not.toContain('minutes');
-    expect(host.textContent).toContain('Approve it only on accounts.x.ai');
+    expect(host.textContent).toContain('Only sign in on accounts.x.ai.');
   });
 
   it('cancel, an expired code, a declined page and a refused account each say so and offer to try again', async () => {
@@ -122,7 +119,7 @@ describe('the SuperGrok sign-in card', () => {
     expect(b.listening()).toBe(true);
     card.destroy();
     expect(b.listening()).toBe(false);
-    expect(b.calls).toEqual(['start']);
+    expect(b.calls).toEqual(['start', 'open:' + CODE.url]);
     expect(host.children).toHaveLength(0);
   });
 

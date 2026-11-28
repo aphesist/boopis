@@ -4,7 +4,7 @@
 import { commands } from './bindings';
 import type { ProviderState } from './bindings';
 import { asHostError } from './bridge';
-import { mountSigninCard, minutesLeft, providerSigninBridge } from './signin-card';
+import { mountSigninCard, providerSigninBridge } from './signin-card';
 import type { SigninBridge, SigninCopy, SigninOptions } from './signin-card';
 
 /** the catalogue's id of Copilot's sign-in way */
@@ -15,14 +15,7 @@ export const COPILOT_COPY: SigninCopy = {
   brand: 'github',
   button: 'Sign in with GitHub',
   starting: 'Getting a code…',
-  explain: () => 'Open GitHub’s sign-in page, sign in with the account that has GitHub Copilot, then type this code.',
-  caution: (page, now) => {
-    const left = minutesLeft(page.expiresAt, now);
-    /* the page's own host, as the sign-in gave it: the code is typed there and nowhere else */
-    let site = 'GitHub’s own page';
-    try { site = new URL(page.url).host || site; } catch { /* no address given: the words stand */ }
-    return `The code works for ${left === null ? 'a few' : String(left)} minutes. Type it only on ${site}, and only if you started this sign-in in boopis.`;
-  },
+  site: 'github.com',
   done: 'Signed in with GitHub.',
   gave: 'GitHub gave no code.'
 };

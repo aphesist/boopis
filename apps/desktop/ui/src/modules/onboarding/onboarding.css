@@ -15,6 +15,19 @@
 .hx-fr__extras { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
 .hx-fr__say { margin: 0; color: var(--text-dim); }
 .hx-fr__out { margin: 0; white-space: pre-wrap; color: var(--text-dim); }
+/* "Add another" (2c, derived): the two parts on the page, each a quiet head over its tiles; a key's field 8 under the tiles. The parts
+   come in once, 55 apart on the sharp ease, 8 up (onboarding's motion, ob2-boards.js C01); reduced motion: a dip, nothing travels */
+.hx-fr__add { display: flex; flex-direction: column; }
+.hx-fr__add > .hx-fr__part > .k7-shead { padding: 0 var(--sp-1) var(--sp-2); }
+.hx-fr__add > [data-fr-keys] { margin-bottom: 0; }
+.hx-fr__add > .hx-fr__part:not(:first-child) { margin-top: var(--setup-gap); }
+.hx-fr__keyin { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
+.hx-fr__keyin > [data-kit~="Segmented"] { align-self: flex-start; }
+.hx-fr__add[data-enter] > .hx-fr__part, .hx-first-run [data-flow] .k7-setup__acts[style] { animation: hx-fr-in var(--dur-2) var(--ease-sharp) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+.hx-fr__keyin[data-enter] { animation: hx-fr-in var(--dur-2) var(--ease-sharp) both; }
+@keyframes hx-fr-in { from { opacity: 0; transform: translateY(var(--sp-2)); } }
+@media (prefers-reduced-motion: reduce) { .hx-fr__add[data-enter] > .hx-fr__part, .hx-first-run [data-flow] .k7-setup__acts[style], .hx-fr__keyin[data-enter] { animation-name: hx-fr-dip; } }
+@keyframes hx-fr-dip { from { opacity: 0; } }
 /* O-P04: the composer 40 over the scene's foot, the recorded example's Notice 8 under it, the reading's menu above its mark */
 .hx-fr__try { position: absolute; inset: 0; }
 .hx-fr__trycomp { position: absolute; left: 50%; bottom: calc(var(--sp-6) + var(--sp-2)); translate: -50% 0; width: min(var(--col-w), calc(100% - 2 * var(--sp-5))); display: flex; flex-direction: column; }

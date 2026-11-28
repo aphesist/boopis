@@ -100,6 +100,7 @@ const providers: Story = {
     narrow: st(['size'], { list: MIXED, probe: [OLLAMA] }, { width: 340 }),
     'a key row hovered': st(['hover'], { list: MIXED }, { force: [{ sel: '[data-do="key"]', state: 'hover' }] }),
     'a key row focused': st(['focus'], { list: MIXED }, { force: [{ sel: '[data-do="key"]', state: 'focus' }] }),
+    'a lab’s terms behind its info, focused': st(['focus'], { list: MIXED, after: async (el) => { el.querySelector<HTMLElement>('.k7-shead [data-kit-part="SectionInfo"]')?.focus(); await new Promise((r) => setTimeout(r, 300)); } }, { note: '2c: the terms that stood under the rows, in the head\'s info tooltip' }),
     'the filter focused': st(['focus'], { list: MIXED }, { force: [{ sel: '[data-prov-bar] [data-kit~="Chip"][aria-pressed="true"]', state: 'focus' }] }),
     'a key form in place': st(['open'], {}, { render: draw({ after: (el) => { press(el, '[data-do="key"][data-way="google.key"]'); } }) }),
     'remove asks first': st(['open'], {}, { render: draw({ list: MIXED, after: (el) => { press(el, '[data-do="remove"][data-way="openai.key"]'); } }) }),

@@ -1,7 +1,7 @@
 /* The sign-in card every host-run sign-in shares (ADR-0030, ADR-0039): ChatGPT's, GitHub Copilot's, and the ones that follow.
-   The host starts the sign-in and waits for it; this card shows where to go (the lab's own page, as a button that opens the
-   system browser), the one-time code when the flow has one (large mono with a Copy button), says it is waiting, and offers
-   Cancel. How it ended comes from the host as an event. The tokens stay in the host and its keychain: nothing here ever
+   The host starts the sign-in and waits for it; this card opens the lab's page in the system browser (ChatGPT's host opens its own),
+   then says it in one line, "Finish signing in in your browser.", with "Open the page again" and Cancel, the one-time code when the
+   flow has one (large mono with a Copy button), and one safety line naming the lab's real host (2c, the copy rules: no paragraphs). How it ended comes from the host as an event. The tokens stay in the host and its keychain: nothing here ever
    holds one. Built from the kit's button only; the layout is the design system's spacing tokens.
 
    To use it for another provider, write three things and call `mountSigninCard`:
@@ -9,9 +9,6 @@
         owns, or hand it your own fake in a test),
      2. a `SigninCopy`: the provider's words, one object (see `copilot-signin.ts` for the shortest),
      3. `opts.onSignedIn`, if something must happen when the account is in.
-   A lab whose words are written as { start, open, warning(minutes, host), done, noCode } (the xAI card's) maps onto
-   `SigninCopy` in five lines: button = start, explain = () => open, caution = (p, now) => warning(minutesLeft(p.expiresAt, now),
-   new URL(p.url).hostname), done = done, gave = noCode (plus `provider` and `starting`).
    The card starts at its button, or at the page and code when a sign-in already waits in the host (a redrawn view picks it
    up again). `destroy` takes the card away and stops listening; the host's wait goes on (Cancel ends it, and so does the
    code's lifetime). A flow with no code to type gives `code: ''`, and the card then shows the page button and the wait only. */
@@ -64,10 +61,10 @@ export interface SigninCopy {
   button: string;
   /** the button while the host starts the sign-in */
   starting: string;
-  /** what to do, once the page is up; `hasCode` says whether there is a code to type */
-  explain: (hasCode: boolean) => string;
-  /** the one line of caution under it (where to type, how long it lasts); `now` is the card's clock, for the minutes left */
-  caution: (page: SigninPage, now: number) => string;
+  /** the host that opens the page itself (ChatGPT's); the card opens it for the others */
+  hostOpens?: boolean;
+  /** the lab's real host, where the person signs in ("auth.openai.com"): the page's own host when it gave one, else this */
+  site: string;
   /** the line when the account is in */
   done: string;
   /** what to say when the host gave no reason for a failed start */
@@ -85,6 +82,13 @@ export interface SigninOptions {
 
 /** the page's address as the card prints it: host and path, no scheme */
 export const pageText = (url: string): string => url.replace(/^https?:\/\//, '').replace(/[?#].*$/, '').replace(/\/$/, '');
+
+/** the one safety line: "Only sign in on <host>.", the host the page gave, else the lab's own */
+export function safetyLine(copy: Pick<SigninCopy, 'site'>, page: SigninPage): string {
+  let site = copy.site;
+  try { site = new URL(page.url).hostname || site; } catch { /* no address given: the lab's own host stands */ }
+  return `Only sign in on ${site}.`;
+}
 
 /** whole minutes left until `expiresAt`, never under one; null when the host did not say */
 export const minutesLeft = (expiresAt: number | null, now: number = Date.now()): number | null =>
@@ -132,14 +136,13 @@ export function mountSigninCard(host: HTMLElement, bridge: SigninBridge, copy: S
   };
   const showPage = (page: SigninPage): void => {
     waiting = true;
-    const hasCode = page.code !== '';
     const kids: Node[] = [
-      el('p', { style: 'margin:0' }, copy.explain(hasCode)),
+      el('p', { role: 'status', style: 'margin:0', 'data-waiting': '' }, 'Finish signing in in your browser.'),
       el('div', { style: 'display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center' },
-        button('Open the sign-in page', 'primary', () => { void bridge.open(page.url); }, { 'data-act': 'open' }),
-        el('span', { style: 'color:var(--text-dim);font:var(--fs-2xs)/1.45 var(--mono);overflow-wrap:anywhere;min-width:0', 'data-page': '' }, pageText(page.url)))
+        button('Open the page again', 'primary', () => { void bridge.open(page.url); }, { 'data-act': 'open' }),
+        button('Cancel', 'ghost', () => { void bridge.cancel(); }, { 'data-act': 'cancel' }))
     ];
-    if (hasCode) {
+    if (page.code !== '') {
       const copied = el('span', { role: 'status', style: 'color:var(--text-dim);font:var(--fs-2xs)/1.45 var(--sans)' });
       kids.push(el('div', { style: 'display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:center' },
         el('output', { 'aria-label': 'One-time code', 'data-code': '', style: 'font:600 var(--fs-xl)/var(--lh-tight) var(--mono);user-select:all' }, page.code),
@@ -148,11 +151,7 @@ export function mountSigninCard(host: HTMLElement, bridge: SigninBridge, copy: S
         }, { 'data-act': 'copy' }),
         copied));
     }
-    kids.push(
-      el('p', { style: 'margin:0;color:var(--text-dim)' }, copy.caution(page, (opts.now ?? Date.now)())),
-      el('p', { role: 'status', style: 'margin:0;color:var(--text-dim)', 'data-waiting': '' }, 'Waiting for you to finish signing in…'),
-      button('Cancel', 'ghost', () => { void bridge.cancel(); }, { 'data-act': 'cancel' })
-    );
+    kids.push(el('p', { style: 'margin:0;color:var(--text-dim);font-size:var(--fs-xs)', 'data-safety': '' }, safetyLine(copy, page)));
     draw(...kids);
   };
   const ended = (e: SigninEnd): void => {
@@ -171,7 +170,9 @@ export function mountSigninCard(host: HTMLElement, bridge: SigninBridge, copy: S
     try {
       stop ??= await bridge.onEnd(ended).catch(() => null);
       const page = await bridge.start();
-      if (!gone) showPage(page);
+      if (gone) return;
+      if (!copy.hostOpens) void bridge.open(page.url).catch(() => undefined);
+      showPage(page);
     } catch (e) {
       idle(e instanceof Error ? e.message : copy.gave, true);
     }

@@ -46,10 +46,8 @@ describe('the ChatGPT sign-in card', () => {
     await tick(); await tick();
     expect(host.querySelector('[data-code]'), 'the page does everything: nothing to type').toBeNull();
     expect(host.querySelector('[data-act="copy"]')).toBeNull();
-    expect(host.querySelector('[data-page]')?.textContent).toBe('auth.openai.com/api/accounts/authorize');
-    expect(host.textContent).toContain('allow boopis to use your ChatGPT plan');
-    expect(host.textContent).toContain('Waiting for you to finish signing in');
-    expect(host.textContent).toContain('auth.openai.com');
+    expect(host.querySelector('[data-waiting]')?.textContent).toBe('Finish signing in in your browser.');
+    expect(host.querySelector('[data-safety]')?.textContent, 'the page\'s real host').toBe('Only sign in on auth.openai.com.');
     act(host, 'open')?.click();
     await tick();
     expect(b.calls).toEqual(['start', 'open:' + PAGE.verification_url]);
@@ -64,7 +62,7 @@ describe('the ChatGPT sign-in card', () => {
     const b = fake({ status: () => Promise.resolve({ ...OUT, state: 'signing_in', code: PAGE }) });
     mountChatgptSignin(again, b);
     await tick(); await tick();
-    expect(again.querySelector('[data-page]')?.textContent).toBe('auth.openai.com/api/accounts/authorize');
+    expect(again.querySelector('[data-safety]')?.textContent).toBe('Only sign in on auth.openai.com.');
     expect(b.calls, 'no new sign-in is started').toEqual([]);
   });
 
@@ -106,7 +104,7 @@ describe('first-run setup: the sign-ins and pages a form offers', () => {
     expect(extras).toBeTruthy();
     act(document, 'start')?.click();
     await tick(); await tick();
-    expect(document.querySelector('[data-page]')?.textContent).toBe('auth.openai.com/api/accounts/authorize');
+    expect(document.querySelector('[data-safety]')?.textContent).toBe('Only sign in on auth.openai.com.');
     b.end({ outcome: 'signed_in', message: '' });
     await tick(); await tick();
     expect(bridge.answers.at(-1)).toEqual({ form_id: 'setup.chatgpt', cancelled: false, values: {}, secrets: {} });

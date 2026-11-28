@@ -3,7 +3,7 @@
    waits; the card shows xAI's page as a button that opens the system browser (the code is already in the page's address) and the
    code in large mono with a copy button, says that it is waiting, and offers Cancel. The tokens stay in the host and its keychain:
    nothing here ever holds one. Used by first-run setup and, through `registerSigninCard`, by Settings > Models. */
-import { mountSigninCard, minutesLeft, providerSigninBridge } from './signin-card';
+import { mountSigninCard, providerSigninBridge } from './signin-card';
 import type { SigninBridge, SigninCopy, SigninEnd, SigninOptions, SigninPage } from './signin-card';
 
 export type { SigninBridge, SigninEnd, SigninOptions, SigninPage };
@@ -17,11 +17,7 @@ export const XAI_COPY: SigninCopy = {
   brand: 'xai',
   button: 'Sign in with SuperGrok',
   starting: 'Getting a code…',
-  explain: () => 'Open xAI’s sign-in page, sign in with your X or xAI account and approve it. The page already has the code; if it asks, type this one.',
-  caution: (page, now) => {
-    const left = minutesLeft(page.expiresAt, now);
-    return (left === null ? '' : `The code works for ${String(left)} minutes. `) + `Approve it only on ${new URL(page.url).hostname}, and only if you started this sign-in in boopis.`;
-  },
+  site: 'x.ai',
   done: 'Signed in with SuperGrok.',
   gave: 'xAI gave no code.'
 };

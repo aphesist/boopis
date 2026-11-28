@@ -310,7 +310,8 @@ describe('Settings > Models: Providers', () => {
   it('draws one head per lab with one row per way, a status word and one button, from the catalogue and the host\'s states', async () => {
     const panel = await providersPanel(fakeProviders());
     const h = heads(panel);
-    expect(h.slice(0, 4)).toEqual(['Providers', 'Anthropic', 'OpenAI', 'Google Gemini']);
+    expect(h.slice(0, 6), 'the plan labs first (2c), then the labs of a key').toEqual(['Providers', 'Anthropic', 'OpenAI', 'xAI', 'GitHub Copilot', 'Google Gemini']);
+    for (const lab of ['anthropic', 'openai', 'xai', 'github-copilot', 'google', 'zai', 'moonshot', 'minimax']) expect(section(panel).querySelector(`.k7-shead [data-lab="${lab}"]`), lab + '\'s mark leads its head').toBeTruthy();
     expect(h).toContain('On this computer');
     expect(h).toContain('Your own endpoint');
     const claude = rowOf(panel, 'Claude subscription') as HTMLElement;
@@ -331,7 +332,8 @@ describe('Settings > Models: Providers', () => {
     expect(bad.querySelector('[data-status]')?.textContent).toBe('Key refused');
     expect(bad.textContent).toContain('Anthropic refused the key.');
     expect([...bad.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Change key', 'Remove']);
-    expect(rowOf(panel, 'OpenAI API key')?.textContent).toContain('7 models found.');
+    expect(rowOf(panel, 'OpenAI API key')?.querySelector('.k7-row__sub'), 'no hint where the label stands alone (2c)').toBeNull();
+    expect(rowOf(panel, 'Gemini API key')?.querySelector('.k7-row__sub')?.textContent, 'a cost the label cannot say, one sentence').toBe('A free key from Google AI Studio works.');
     expect(rowOf(panel, 'Ollama on this computer')?.querySelector('[data-status]')?.textContent).toBe('Not checked');
   });
 
@@ -386,9 +388,12 @@ describe('Settings > Models: Providers', () => {
     expect(rowOf(panel, 'Your own endpoint')?.querySelector('button')?.textContent ?? [...section(panel).querySelectorAll('button')].map((b) => b.textContent).join()).toContain('Add endpoint');
   });
 
-  it('shows the terms notes as quiet lines under their rows', async () => {
+  it('puts a lab\'s terms behind the info button on its head, named by them, and not under its rows (2c)', async () => {
     const panel = await providersPanel(fakeProviders());
-    const notes = [...section(panel).querySelectorAll('[data-note]')].map((n) => n.textContent ?? '');
+    expect(section(panel).querySelector('[data-note]')).toBeNull();
+    const infos = [...section(panel).querySelectorAll<HTMLElement>('.k7-shead [data-kit-part="SectionInfo"]')];
+    for (const i of infos) { expect(i.getAttribute('data-tip')).toBe(i.getAttribute('aria-label')); expect(i.hasAttribute('data-tip-wrap')).toBe(true); }
+    const notes = infos.map((n) => n.getAttribute('aria-label') ?? '');
     expect(notes.some((n) => n.includes('Google has no sign-in'))).toBe(true);
     expect(notes.some((n) => n.includes('GLM Coding Plan'))).toBe(true);
     expect(notes.some((n) => n.includes('Kimi Code'))).toBe(true);

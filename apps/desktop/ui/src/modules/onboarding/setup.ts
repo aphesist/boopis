@@ -6,7 +6,7 @@
 
    Replaces the v6 first-run view (`host/first-run.ts`: a checklist, the hub of every provider, a summary with the ladder, optional
    Connectors and Store steps): round 3 draws one model question, and the rest lives in Settings › Models and Connectors. */
-import { card as hostCard, icon, kit, markHTML } from '@boopis/ui';
+import { card as hostCard, icon, kit, labMark, markHTML } from '@boopis/ui';
 import type { SetupAction, SetupPageOpts } from '@boopis/ui';
 import '../cards';
 import { useFormsHost } from '../cards/forms-host';
@@ -31,8 +31,8 @@ import type { WindowControls } from '../../host/window-controls';
 import { esc, reduced } from '../../core/dom';
 import { logger } from '../../core/log';
 import { asV7 } from '../session/s0';
-import { allRows, choiceFor, foundRows, offerRows, primaryOf, settingsOf } from './model';
-import type { ModelRow } from './model';
+import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, offerRows, planTiles, primaryOf, settingsOf } from './model';
+import type { LabTile, ModelRow } from './model';
 import { startParts } from './ledger';
 
 const log = logger('first-run');
@@ -146,6 +146,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     let status: SetupStatus | null = null;
     let states: ReadonlyMap<string, ProviderState> = new Map();
     let skipping = false, busy = false, typedKey = '';
+    /* "Add another" comes in once, staggered, when it is opened; a key's field once, when its tile opens (redraws stand still) */
+    let entering = false, openedKey: string | null = null;
     let detach = (): void => undefined, stopSignin = (): void => undefined, detachExtras = (): void => undefined;
 
     const leave = (): void => {
@@ -259,7 +261,10 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (skipping) { void answerLadder(offered().includes('later') ? 'later' : 'free'); return; }
       draw();
     };
+    /* a row with no model's mark leads with its lab's (2c: GitHub Copilot had a terminal glyph), else the terminal glyph */
+    const leadOf = (way: string): { leadHTML: string } | { icon: string } => { const m = labMark(catalogueWay(way)?.entry.id ?? '', { size: 16 }); return m ? { leadHTML: m } : { icon: 'terminal' }; };
     const drawModel = (s: Extract<Screen, { k: 'model' }>): void => {
+      if (s.mode === 'all') return drawAdd(s);
       const rows = rowsFor(s.mode);
       const row = rows.find((r) => r.way === s.chosen) ?? null;
       const ledes: Record<ModelMode, string> = {
@@ -267,7 +272,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         offer: 'Use a plan you already pay for, or a key. Nothing is signed in on this computer yet.',
         all: 'Sign in with a plan you already pay for, or add a key.'
       };
-      const list = rows.map((r) => kit.html.optionRow({ variant: 'question', label: r.name, meaning: r.meaning, chosen: r.way === s.chosen, value: r.way, ...(r.model ? { leadHTML: markHTML(r.model, { size: 16, label: false }) } : { icon: 'terminal' }), attrs: { role: 'radio' } })).join('');
+      const list = rows.map((r) => kit.html.optionRow({ variant: 'question', label: r.name, meaning: r.meaning, chosen: r.way === s.chosen, value: r.way, ...(r.model ? { leadHTML: markHTML(r.model, { size: 16, label: false }) } : leadOf(r.way)), attrs: { role: 'radio' } })).join('');
       const keyField = row?.kind === 'key' ? kit.html.field({ id: 'hx-fr-key', secret: true, ariaLabel: row.name.replace(/^Use an? /, '') , placeholder: 'Paste the key', value: typedKey }) : '';
       const offline = !online();
       const actions: SetupAction[] = s.mode === 'offer'
@@ -280,6 +285,55 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         bodyHTML: kit.html.block({ body: '<div class="hx-fr__rows" role="radiogroup" aria-label="Models">' + list + '</div>' + (keyField ? '<div class="hx-fr__key">' + keyField + '</div>' : ''), attrs: { 'data-fr-models': s.mode } }),
         actions, skip: skip()
       });
+    };
+    /* "Add another" (2c, derived; the lead's design): the page holds it, no box of its own. "Use a plan you have": a tile per plan, a press
+       signs in (or uses one signed in); "Or add a key": a tile per lab, a press opens its key in place under the tiles */
+    const keyTileOf = (tiles: readonly LabTile[], way: string | null): LabTile | undefined => (way ? tiles.find((t) => t.way === way || t.regions?.some((r) => r.way === way)) : undefined);
+    const drawAdd = (s: Extract<Screen, { k: 'model' }>): void => {
+      const plans = planTiles(states), keys = keyTiles(states);
+      const open = keyTileOf(keys, s.chosen);
+      const opening = !!open && open.entry !== openedKey;
+      openedKey = open?.entry ?? null;
+      const enter = entering;
+      entering = false;
+      const word = (t: LabTile): { word?: { text: string; tone: 'ok' | 'neutral' } } => (t.word ? { word: { text: t.word, tone: t.word === 'Signing in' ? 'neutral' : 'ok' } } : {});
+      const at = (i: number): string => ' style="--i:' + String(i) + '"';
+      const cat = open ? catalogueWay(s.chosen ?? '') : undefined;
+      const panel = open && cat ? '<div class="hx-fr__keyin" data-fr-key' + (opening ? ' data-enter' : '') + '>' +
+        (open.regions ? kit.html.segmented({ label: 'Where your account is', value: s.chosen ?? open.way, items: open.regions.map((r) => ({ value: r.way, label: r.label })), attrs: { 'data-fr-region': '' } }) : '') +
+        kit.html.field({ id: 'hx-fr-key', secret: true, ariaLabel: open.name + ' API key', placeholder: keyMeaning(cat.way), value: typedKey }) + '</div>' : '';
+      const offline = !online();
+      page({
+        title: opts.title ?? 'A model to think with', flow: true,
+        ...(offline ? { noticeHTML: kit.html.notice({ icon: 'clock', title: 'No internet right now.', text: ' Your answers are saved.', actions: [{ label: 'Try again', ghost: true, value: 'online' }] }) }
+          : s.error ? { noticeHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: s.error }) } : {}),
+        bodyHTML: '<div class="hx-fr__add" data-fr-models="all"' + (enter ? ' data-enter' : '') + '>' +
+          '<div class="hx-fr__part"' + at(0) + '>' + kit.html.sectionHead({ title: 'Use a plan you have', level: 2 }) + '</div>' +
+          kit.html.tiles({ variant: 'labs', label: 'Use a plan you have', tiles: plans.map((t) => ({ label: t.name, value: t.way, leadHTML: labMark(t.entry, { size: 24 }), ...word(t) })), ...(enter ? { enter: 1 } : {}), attrs: { 'data-fr-plans': '' } }) +
+          '<div class="hx-fr__part"' + at(plans.length + 1) + '>' + kit.html.sectionHead({ title: 'Or add a key', level: 2 }) + '</div>' +
+          kit.html.tiles({ variant: 'labs', compact: true, label: 'Or add a key', tiles: keys.map((t) => ({ label: t.name, value: t.way, leadHTML: labMark(t.entry, { size: 20 }), opens: t.kind === 'key', chosen: t === open, ...word(t) })), ...(enter ? { enter: plans.length + 2 } : {}), attrs: { 'data-fr-keys': '' } }) +
+          panel + '</div>',
+        actions: [...(open && open.kind === 'key' ? [{ label: 'Use ' + open.name, primary: true, value: 'use', busy: s.busy, disabled: !typedKey }] : []), { label: 'Back', value: 'back', disabled: s.busy }],
+        skip: skip()
+      });
+      if (enter) root.querySelector('.k7-setup__acts')?.setAttribute('style', '--i:' + String(plans.length + Math.ceil(keys.length / 3) + 2));
+      if (opening) root.querySelector<HTMLElement>('#hx-fr-key')?.focus({ preventScroll: true });
+    };
+    const pressTile = (way: string): void => {
+      if (screen.k !== 'model' || screen.mode !== 'all' || screen.busy) return;
+      const plan = planTiles(states).find((t) => t.way === way);
+      const key = plan ? undefined : keyTileOf(keyTiles(states), way);
+      const t = plan ?? key;
+      if (!t) return;
+      if (t.kind === 'key') {
+        const shut = keyTileOf(keyTiles(states), screen.chosen)?.entry === t.entry;
+        typedKey = '';
+        screen = { ...screen, chosen: shut ? null : t.way, error: '' };
+        draw();
+        if (shut) root.querySelector<HTMLElement>('[data-fr-keys] [data-value="' + CSS.escape(t.way) + '"]')?.focus({ preventScroll: true });
+        return;
+      }
+      void useRow({ way: t.way, kind: t.kind, name: t.name, meaning: '', model: null });
     };
     const answerLadder = async (choice: string): Promise<void> => ask({ form_id: 'setup.ladder', cancelled: false, values: { choice }, secrets: {} });
     /* the chosen row: use what is there, take a key, or sign in */
@@ -344,7 +398,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (s.phase === 'waiting') {
         return page({
           title: opts.title ?? 'A model to think with', lede: 'Finish signing in in your browser. This page moves on by itself when it’s done.', markState: 'thinking',
-          bodyHTML: kit.html.askCard({ variant: 'form', state: 'asked', ask: 'The sign-in page is open in your browser.', who: 'Signing in with ' + name, ...(mark ? { model: mark } : { lead: '' }), word: { text: 'waiting' } }),
+          bodyHTML: kit.html.askCard({ variant: 'form', state: 'asked', ask: 'The sign-in page is open in your browser.', who: 'Signing in with ' + name, ...(mark ? { model: mark } : { lead: cat ? labMark(cat.entry.id, { size: 20 }) : '' }), word: { text: 'waiting' } }),
           actions: [{ label: 'Open the page again', primary: true, value: 'reopen' }, { label: 'Cancel', value: 'cancel' }], skip: skip()
         });
       }
@@ -355,7 +409,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         : s.message || 'The sign-in didn’t finish. Try again, or use something else.';
       page({
         title: opts.title ?? 'A model to think with', lede, markState: 'skeptic',
-        bodyHTML: kit.html.askCard({ variant: 'form', state: 'asked', ask: '', who: name, ...(mark ? { model: mark } : { lead: '' }), word: { text: missing ? 'not installed' : 'not signed in', tone: 'red' }, ...(line ? { command: line } : {}) }),
+        bodyHTML: kit.html.askCard({ variant: 'form', state: 'asked', ask: '', who: name, ...(mark ? { model: mark } : { lead: cat ? labMark(cat.entry.id, { size: 20 }) : '' }), word: { text: missing ? 'not installed' : 'not signed in', tone: 'red' }, ...(line ? { command: line } : {}) }),
         actions: [{ label: login ? 'Check again' : 'Try again', primary: true, value: login ? 'recheck' : 'reopen' }, { label: 'Use something else', value: 'cancel' }], skip: skip()
       });
     };
@@ -426,6 +480,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     /* ───────── what the person does ───────── */
     root.addEventListener('click', (e) => {
       const t = e.target as Element;
+      const tile = t.closest<HTMLElement>('[data-fr-models="all"] .k7-tiles__lab');
+      if (tile) { pressTile(tile.dataset['value'] ?? ''); return; }
       const orow = t.closest<HTMLElement>('[data-fr-models] [data-kit~="OptionRow"]');
       if (orow && screen.k === 'model') { screen = { ...screen, chosen: orow.dataset['value'] ?? null, error: '' }; draw(); return; }
       if (t.closest('[data-kit~="Notice"] [data-value="online"]')) { void readProviders(true); return; }
@@ -450,7 +506,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (v === 'finish') { leave(); return; }
       if (screen.k === 'model') {
         const sc = screen;
-        if (v === 'more') { screen = { ...sc, mode: 'all', chosen: sc.chosen }; draw(); return; }
+        if (v === 'more') { entering = true; openedKey = null; typedKey = ''; screen = { ...sc, mode: 'all', chosen: null }; draw(); return; }
         if (v === 'back') { screen = { ...sc, mode: foundRows(states).length ? 'found' : 'offer', chosen: null }; void readProviders(false); return; }
         if (v === 'free') { screen = { ...sc, busy: true }; draw(); void answerLadder('free').catch((err: unknown) => { screen = { ...sc, busy: false, error: err instanceof Error ? err.message : String(err) }; draw(); }); return; }
         if (v === 'use') { const r = rowsFor(sc.mode).find((x) => x.way === sc.chosen); if (r) void useRow(r); return; }
@@ -468,6 +524,15 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     root.addEventListener('click', (e) => {
       const r = (e.target as Element).closest('[data-fr-reading] [data-kit~="MenuRow"]');
       if (r && screen.k === 'try') { screen = { k: 'try', phase: 'ask' }; draw(); }
+    });
+    /* a key's region (Moonshot, MiniMax): the same lab's other platform; what was typed stays */
+    root.addEventListener('ui:change', (e) => {
+      const seg = (e.target as Element).closest('[data-fr-region]');
+      if (!seg || screen.k !== 'model') return;
+      e.preventDefault();
+      screen = { ...screen, chosen: (e as CustomEvent<{ value: string }>).detail.value || screen.chosen };
+      draw();
+      root.querySelector<HTMLElement>('[data-fr-region] [aria-checked="true"]')?.focus({ preventScroll: true });
     });
     root.addEventListener('input', (e) => {
       const i = e.target as HTMLInputElement;

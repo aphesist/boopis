@@ -51,8 +51,8 @@ export const CHATGPT_COPY: SigninCopy = {
   brand: 'chatgpt',
   button: 'Sign in with ChatGPT',
   starting: 'Opening OpenAI…',
-  explain: () => 'boopis opened OpenAI’s sign-in page in your browser. Sign in with your ChatGPT account and allow boopis to use your ChatGPT plan, and the browser sends you back. If the page did not open, use the button.',
-  caution: () => 'Only sign in on auth.openai.com, and only if you started this sign-in in boopis. boopis never sees your password.',
+  hostOpens: true,
+  site: 'auth.openai.com',
   done: 'Signed in with ChatGPT.',
   gave: 'OpenAI’s sign-in did not start.'
 };

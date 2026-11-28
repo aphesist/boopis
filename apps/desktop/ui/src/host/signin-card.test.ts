@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 /* The shared sign-in card (`signin-card.ts`): every state, the code flow and the page-only flow, against a fake of the host. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { minutesLeft, mountSigninCard, pageOf, pageText } from './signin-card';
+import { minutesLeft, mountSigninCard, pageOf, pageText, safetyLine } from './signin-card';
 import type { SigninBridge, SigninCopy, SigninEnd, SigninPage } from './signin-card';
 
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const COPY: SigninCopy = {
   provider: 'test', button: 'Sign in to Test', starting: 'Getting a code…', done: 'Signed in with Test.', gave: 'Test gave no code.',
-  explain: (hasCode) => (hasCode ? 'Open the page and type the code.' : 'The page does everything.'),
-  caution: (p) => `Only on ${pageText(p.url)}.`
+  site: 'test.example'
 };
 const CODE: SigninPage = { url: 'https://example.test/login/device', code: 'ABCD-1234', expiresAt: null };
 const PAGE: SigninPage = { url: 'https://example.test/authorize?state=s', code: '', expiresAt: null };
@@ -34,7 +33,7 @@ const act = (root: ParentNode, name: string): HTMLButtonElement | null => root.q
 beforeEach(() => { document.body.replaceChildren(); });
 
 describe('the shared sign-in card', () => {
-  it('starts at its button, shows the page as a button and the code in large mono with Copy, then says it is signed in', async () => {
+  it('starts at its button, opens the page, says one line with the code in large mono and Copy, then says it is signed in', async () => {
     const host = document.createElement('div');
     const b = fake();
     let signedIn = 0;
@@ -50,14 +49,14 @@ describe('the shared sign-in card', () => {
     expect(code?.getAttribute('aria-label')).toBe('One-time code');
     expect(code?.getAttribute('style')).toContain('var(--mono)');
     expect(code?.getAttribute('style')).toContain('var(--fs-xl)');
-    expect(host.querySelector('[data-page]')?.textContent).toBe('example.test/login/device');
-    expect(host.textContent).toContain('Open the page and type the code.');
-    expect(host.textContent).toContain('Only on example.test/login/device.');
-    expect(host.textContent).toContain('Waiting for you to finish signing in');
+    expect(host.querySelector('[data-waiting]')?.textContent).toBe('Finish signing in in your browser.');
+    expect(act(host, 'open')?.textContent).toBe('Open the page again');
+    expect(host.querySelector('[data-safety]')?.textContent, 'one safety line naming the page\'s host').toBe('Only sign in on example.test.');
+    expect(host.querySelectorAll('p')).toHaveLength(2);
     act(host, 'open')?.click();
     act(host, 'copy')?.click();
     await tick();
-    expect(b.calls).toEqual(['start', 'open:https://example.test/login/device', 'copy:ABCD-1234']);
+    expect(b.calls, 'the card opened the page once, then again on the button').toEqual(['start', 'open:https://example.test/login/device', 'open:https://example.test/login/device', 'copy:ABCD-1234']);
     expect(host.textContent).toContain('Copied');
     b.end({ outcome: 'signed_in', message: '' });
     expect(host.querySelector('[data-done]')?.textContent).toBe('Signed in with Test.');
@@ -72,8 +71,16 @@ describe('the shared sign-in card', () => {
     expect(host.querySelector('[data-code]')).toBeNull();
     expect(act(host, 'copy')).toBeNull();
     expect(act(host, 'open')).toBeTruthy();
-    expect(host.textContent).toContain('The page does everything.');
-    expect(host.querySelector('[data-page]')?.textContent).toBe('example.test/authorize');
+    expect(host.querySelector('[data-waiting]')?.textContent).toBe('Finish signing in in your browser.');
+  });
+
+  it('a lab whose host opens the page itself is not opened again by the card', async () => {
+    const host = document.createElement('div');
+    const b = fake({}, PAGE);
+    mountSigninCard(host, b, { ...COPY, hostOpens: true });
+    act(host, 'start')?.click();
+    await tick(); await tick();
+    expect(b.calls).toEqual(['start']);
   });
 
   it('a failed copy says how to copy by hand', async () => {
@@ -152,7 +159,7 @@ describe('the shared sign-in card', () => {
     expect(b.listening()).toBe(true);
     card.destroy();
     expect(b.listening()).toBe(false);
-    expect(b.calls).toEqual(['start']);
+    expect(b.calls).toEqual(['start', 'open:https://example.test/login/device']);
     expect(host.children).toHaveLength(0);
   });
 
@@ -173,6 +180,10 @@ describe('the card’s small helpers', () => {
     expect(minutesLeft(1_000_000 + 15 * 60000, 1_000_000)).toBe(15);
     expect(minutesLeft(1_000_000 + 61_000, 1_000_000)).toBe(2);
     expect(minutesLeft(5, 1_000_000)).toBe(1);
+  });
+  it('names the page\'s own host in the safety line, else the lab\'s', () => {
+    expect(safetyLine({ site: 'github.com' }, { url: 'https://github.com/login/device', code: 'X', expiresAt: null })).toBe('Only sign in on github.com.');
+    expect(safetyLine({ site: 'x.ai' }, { url: 'not a url', code: 'X', expiresAt: null })).toBe('Only sign in on x.ai.');
   });
   it('reads the host’s code as a page', () => {
     expect(pageOf({ verification_url: 'https://x.test', user_code: '', expires_at: 7 })).toEqual({ url: 'https://x.test', code: '', expiresAt: 7 });

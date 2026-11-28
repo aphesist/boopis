@@ -383,19 +383,32 @@ export function connectorSigninForm(server: string, provider: string, host: stri
     `after_test` field says) beside a free-text field for ids by hand, and its button is Save. The key is asked only in the first
     step: the second never draws the secret field (the flow keeps what was typed in memory until Save). `values` fills the fields
     the person already typed. */
+/** The endpoint form's words in the copy rules (2c): each label stands alone, defaults and examples are placeholders, an optional
+    field says so in its own tag; the one hint kept is a fact the person needs (where the key goes). The catalogue's descriptions are
+    the host's and the plugin's too, so the form's own words are set here. */
+const ENDPOINT_WORDS: Readonly<Record<string, { title?: string; hint?: string; placeholder?: string }>> = {
+  api_mode: { title: 'API' },
+  key: { hint: 'Kept in your keychain.' },
+  extra_models: { placeholder: 'One per line' }
+};
+function endpointWords(name: string, f: FieldSchema): FieldSchema {
+  const { description: _d, ...rest } = f;
+  const w = ENDPOINT_WORDS[name] ?? {};
+  return { ...rest, ...(w.title ? { title: w.title } : {}), ...(w.hint ? { description: w.hint } : {}), ...(w.placeholder ? { placeholder: w.placeholder } : {}) };
+}
+
 export function endpointForm(step: 'test' | 'save', o: { found?: readonly string[]; values?: Partial<EndpointValues> } = {}): FormModel {
   const id = 'endpoint.' + step;
   const title = step === 'test' ? 'Add an endpoint of your own' : 'Choose its models';
-  const body = step === 'test'
-    ? 'Any server that speaks an OpenAI-style or Anthropic API: one on this computer, or one you reach over https. Test asks it for its models and saves nothing.'
-    : o.found?.length ? 'Test found these models. Untick any you do not want, or add ids by hand.' : 'Test reached the server, but it lists no models. Add the model ids it serves by hand, one per line.';
+  const body = step === 'test' ? 'Test lists its models and saves nothing.' : o.found?.length ? '' : 'It lists no models. Add the ids it serves.';
   const full = endpointSchema(step === 'save' ? o.found ?? [] : undefined);
   const hide = step === 'test' ? ['extra_models', 'picks'] : ['key'];
   const properties: Record<string, FieldSchema> = {};
   for (const [name, f] of Object.entries(full.properties ?? {})) {
     if (hide.includes(name)) continue;
     const v = (o.values as Record<string, unknown> | undefined)?.[name];
-    properties[name] = v !== undefined && name !== 'picks' ? { ...f, default: v } : f;
+    const g = endpointWords(name, f);
+    properties[name] = v !== undefined && name !== 'picks' ? { ...g, default: v } : g;
   }
   const schema = { type: 'object' as const, properties, required: (full.required ?? []).filter((n) => !hide.includes(n)) };
   const receipt = step === 'test' ? 'Tested. What it found is next.' : 'Saved. Its models are in your model list.';

@@ -1,9 +1,10 @@
 /* What the person sees when the app cannot start: a plain, readable notice with the stable error code and a Retry. It covers the
    whole window, title bar included, so like first run it carries the window's own title bar (its controls and a drag area: the
-   window is undecorated, and without them a failed start left no way to move, shrink or close it). 2b: the kit's Notice in a page,
-   red (the kit's spec: one line about the app with its action), its action Retry, and the code as the kit's InlineChip code under it;
-   `notice.css` places it. No board draws this screen; the owner may design one. */
+   window is undecorated, and without them a failed start left no way to move, shrink or close it). 2c (the owner: "looks ugly"): board
+   S36's compact line, the kit's SystemLine (error) that hugs its words, "boopis could not reach its engine" with Retry; under it the
+   code in small muted mono, no chip; the engine's own words whole behind "Details" (the kit's Disclosure). `notice.css` places it. */
 import { kit } from '@boopis/ui';
+import { esc } from '../core/dom';
 import { windowBar } from './window-controls';
 import type { WindowControls } from './window-controls';
 
@@ -27,11 +28,12 @@ export function showStartupFailure(err: unknown, opts: NoticeOptions = {}): HTML
   const bar = windowBar(opts.windowControls);
   const body = document.createElement('div');
   body.className = 'hx-notice__body';
-  /* one sentence and its action (the copy rules): what failed and Retry; under it the engine's own words, whole, and the code for a report */
-  body.innerHTML = kit.html.notice({ place: 'page', tone: 'red', title: 'boopis could not reach its engine', text: '', actions: [{ label: 'Retry', value: 'retry' }] }) +
-    (message ? kit.html.pageNote({ parts: [message], attrs: { 'data-reason': '' } }) : '') + (code ? kit.html.inlineChip({ kind: 'code', text: code }) : '');
+  /* one sentence and its action (the copy rules): what failed and Retry; under it the code for a report, then the engine's own words */
+  body.innerHTML = kit.html.systemLine({ variant: 'error', icon: 'close', text: 'boopis could not reach its engine', action: 'Retry', attrs: { role: 'alert' } }) +
+    (code ? '<code class="hx-notice__code k7-mono" data-code>' + esc(code) + '</code>' : '') +
+    (message ? kit.html.disclosure({ summary: 'Details', after: '<p class="hx-notice__reason" data-reason>' + esc(message) + '</p>' }) : '');
   kit.wire(body);
-  const retry = body.querySelector<HTMLButtonElement>('[data-value="retry"]') as HTMLButtonElement;
+  const retry = body.querySelector<HTMLButtonElement>('[data-line]') as HTMLButtonElement;
   retry.addEventListener('click', () => { (opts.retry ?? (() => { location.reload(); }))(); });
   root.append(bar.node, body);
   (opts.mount ?? document.body).append(root);

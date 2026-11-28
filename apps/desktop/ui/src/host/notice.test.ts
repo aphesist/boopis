@@ -20,13 +20,24 @@ describe('the startup notice', () => {
     expect(calls).toEqual(['close']);
     const alert = root.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('boopis could not reach its engine');
-    expect(root.querySelector('[data-reason]')?.textContent).toContain('The engine did not answer.');
-    expect(alert?.getAttribute('data-kit')).toBe('Notice');
-    expect(root.querySelector('[data-kit~="InlineChip"][data-kind="code"]')?.textContent).toBe('hx.gateway.unreachable');
+    expect(alert?.getAttribute('data-kit'), 'board S36\'s line').toBe('SystemLine');
+    expect(root.querySelector('[data-code]')?.textContent, 'the code as small text, no chip').toBe('hx.gateway.unreachable');
+    expect(root.querySelector('[data-kit~="InlineChip"]')).toBeNull();
+    const details = root.querySelector('[data-kit~="Disclosure"]');
+    expect(details?.querySelector('.k7-disc__sum')?.textContent).toBe('Details');
+    expect(details?.querySelector('[aria-expanded]')?.getAttribute('aria-expanded'), 'the engine\'s words wait behind Details').toBe('false');
+    expect(details?.querySelector('[data-reason]')?.textContent).toBe('The engine did not answer.');
     expect(alert?.contains(close as Node), 'the alert is the message, not the window\'s buttons').toBe(false);
-    const button = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Retry');
+    const button = [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry');
     expect(button?.disabled).toBe(false);
     button?.click();
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('without a code or words, the line and Retry alone', () => {
+    const root = showStartupFailure(new Error(''), { retry: () => undefined });
+    expect(root.querySelector('[data-code]')).toBeNull();
+    expect(root.querySelector('[data-kit~="Disclosure"]')).toBeNull();
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Retry');
   });
 });

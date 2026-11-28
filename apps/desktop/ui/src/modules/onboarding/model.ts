@@ -48,11 +48,20 @@ export function choiceFor(way: Way, offered: readonly string[]): string | null {
 export type RowKind = 'use' | 'local' | 'signin' | 'key';
 export interface ModelRow { way: string; kind: RowKind; name: string; meaning: string; /** the provider's mark, by a model of its family */ model: string | null }
 
-/** a way's short name: a sign-in's product ("Claude subscription": "Claude"), else the lab's ("Google Gemini": "Gemini") */
+/** a way's short name: a sign-in's product ("Claude subscription": "Claude"), a program of the person's own by what it is ("Your own
+    Grok program": "Grok program", 2c: it was composed into "Sign in with Your own Grok program"), else the lab's ("Google Gemini":
+    "Gemini"), a region's own key saying its region ("Moonshot (China)") */
 export function nameOf(e: Entry, w: Way): string {
-  if (w.kind === 'signin') return w.label.replace(/\s+subscription$/i, '');
-  return e.label.replace(/^Google\s+/, '').replace(/\s*\(.*\)$/, '');
+  if (w.kind === 'signin') {
+    const n = w.label.replace(/\s+subscription$/i, '').replace(/^Your own\s+/i, '');
+    return n.charAt(0).toUpperCase() + n.slice(1);
+  }
+  const lab = e.label.replace(/^Google\s+/, '').replace(/\s*\(.*\)$/, '');
+  return w.region === 'china' ? lab + ' (China)' : lab;
 }
+/** a sign-in a press can start here (a plan): not a program the person runs (the grok program is found, not signed in to), not a
+    retired token */
+export const isPlanWay = (w: Way): boolean => w.kind === 'signin' && !w.hidden && w.signin?.flow !== 'cli_drive' && w.signin?.flow !== 'external_token';
 /** a model of the way's family, so the row leads with its provider's mark (model-mark.ts) */
 const MARK_MODEL: Readonly<Record<string, string>> = { anthropic: 'claude-sonnet', openai: 'gpt-5', google: 'gemini-pro', xai: 'grok-4', deepseek: 'deepseek-chat' };
 const markOf = (e: Entry): string | null => MARK_MODEL[e.id] ?? null;
@@ -63,12 +72,14 @@ export function keyMeaning(w: Way): string {
 }
 /** a sign-in that runs a program of the person's own (Claude Code) is named by it */
 const programOf = (w: Way): string | null => (w.signin?.flow === 'cli' ? loginFor(w.signin.login ?? undefined)?.name ?? null : null);
+/** a program of the person's own that boopis drives (the grok program): found signed in, never a plan */
+const drives = (w: Way): boolean => w.signin?.flow === 'cli_drive';
 
 /** a found way as a row: connected (signed in, a key in place) or a runtime that answered on this computer */
 function foundRow(e: Entry, w: Way, s: ProviderState): ModelRow {
   const name = nameOf(e, w);
   const meaning = w.kind === 'local' ? (s.models_count != null ? `${String(s.models_count)} ${s.models_count === 1 ? 'model' : 'models'} on this computer` : 'On this computer')
-    : w.kind === 'signin' ? (programOf(w) ? `${programOf(w) ?? ''}, signed in` : `Your ${name} plan, signed in`)
+    : w.kind === 'signin' ? (programOf(w) ? `${programOf(w) ?? ''}, signed in` : drives(w) ? `${name}, signed in` : `Your ${name} plan, signed in`)
     : w.kind === 'key' ? 'Your key is saved' : 'Connected';
   return { way: w.id, kind: w.kind === 'local' ? 'local' : 'use', name, meaning, model: markOf(e) };
 }
@@ -91,11 +102,11 @@ export function foundRows(states: ReadonlyMap<string, ProviderState>): ModelRow[
   }
   return rows.sort((a, b) => a.o - b.o).map(({ o: _o, ...r }) => r);
 }
-/** nothing found (O-P03b): the plans most people already pay for, then a free key: the catalogue's first two sign-ins and the first
-    key of a lab with no sign-in */
+/** nothing found (O-P03b): the plans most people already pay for, then a free key: every plan (2c: all four, Claude, ChatGPT, SuperGrok
+    and GitHub Copilot; the board draws two) and the first key of a lab with no sign-in */
 export function offerRows(): ModelRow[] {
   const ordered = [...entries()].sort((a, b) => a.rank - b.rank).filter((e) => e.shown === 'default');
-  const signins = ordered.flatMap((e) => e.ways.filter((w) => w.kind === 'signin' && !w.hidden && w.signin?.flow !== 'external_token').map((w) => offerRow(e, w))).slice(0, 2);
+  const signins = ordered.flatMap((e) => e.ways.filter(isPlanWay).map((w) => offerRow(e, w)));
   const keyEntry = ordered.find((e) => !e.ways.some((w) => w.kind === 'signin') && e.ways.some((w) => w.kind === 'key' && !w.hidden));
   const key = keyEntry?.ways.find((w) => w.kind === 'key' && !w.hidden);
   return [...signins, ...(keyEntry && key ? [offerRow(keyEntry, key)] : [])];
@@ -103,8 +114,39 @@ export function offerRows(): ModelRow[] {
 /** "Add another": every way there is, those found first as they are, the rest to set up */
 export function allRows(states: ReadonlyMap<string, ProviderState>): ModelRow[] {
   const found = foundRows(states);
-  const rest = shownWays().filter(({ way }) => !found.some((f) => f.way === way.id) && way.kind !== 'local').map(({ entry, way }) => offerRow(entry, way));
+  const rest = shownWays().filter(({ way }) => !found.some((f) => f.way === way.id) && way.kind !== 'local' && !drives(way)).map(({ entry, way }) => offerRow(entry, way));
   return [...found, ...rest];
+}
+
+/* ───────── "Add another" (2c, derived): the plans as tiles, the keys as tiles ───────── */
+/** a lab's tile: the way a press uses, what it does (use what is there, sign in, open a key's field), the lab's short name and its one
+    status word; a key with a region's own platform carries both ways, the default first */
+export interface LabTile { way: string; entry: string; kind: RowKind; name: string; word: string; regions?: ReadonlyArray<{ way: string; label: string }> }
+const signedWord = (s: ProviderState | undefined): string => (s?.status === 'connected' ? 'Signed in' : s?.status === 'signing_in' ? 'Signing in' : '');
+/** "Use a plan you have": every plan, in the catalogue's order (Claude, ChatGPT, SuperGrok, GitHub Copilot); a signed-in one is used */
+export function planTiles(states: ReadonlyMap<string, ProviderState>): LabTile[] {
+  return shownWays().filter(({ way }) => isPlanWay(way)).map(({ entry, way }) => {
+    const s = states.get(way.id);
+    return { way: way.id, entry: entry.id, kind: s?.status === 'connected' ? 'use' : 'signin', name: nameOf(entry, way), word: signedWord(s) };
+  });
+}
+/** "Or add a key": one tile per lab with a key (a region's own key is the same lab's: 2c, Moonshot and MiniMax were listed twice), its
+    key in place once picked; a lab whose key is saved is used */
+export function keyTiles(states: ReadonlyMap<string, ProviderState>): LabTile[] {
+  const out: LabTile[] = [];
+  for (const e of entries()) {
+    if (e.shown !== 'default') continue;
+    const keys = e.ways.filter((w) => w.kind === 'key' && !w.hidden);
+    const main = keys.find((w) => !w.region);
+    if (!main) continue;
+    const regional = keys.filter((w) => w.region);
+    const on = [main, ...regional].find((w) => states.get(w.id)?.status === 'connected');
+    out.push({
+      way: on?.id ?? main.id, entry: e.id, kind: on ? 'use' : 'key', name: nameOf(e, main), word: on ? 'Connected' : '',
+      ...(regional.length ? { regions: [{ way: main.id, label: 'International' }, ...regional.map((w) => ({ way: w.id, label: w.region === 'china' ? 'China' : w.region ?? '' }))] } : {})
+    });
+  }
+  return out;
 }
 /** the primary's words for a row that is the choice (O-P03: "Use Claude"; O-P03b: "Sign in with Claude") */
 export const primaryOf = (r: ModelRow): string => (r.kind === 'use' || r.kind === 'local' ? 'Use ' + r.name : r.name);

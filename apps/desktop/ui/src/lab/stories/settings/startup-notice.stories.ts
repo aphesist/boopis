@@ -16,6 +16,7 @@ const startup: Story = {
   states: {
     'the engine did not answer': NS(['typical'], notice('The engine did not answer within 30 seconds. Check that nothing else is using boopis\'s folder, then try again.', 'hx.gateway.unreachable')),
     'without a code': NS(['variant'], notice('The window could not load its settings.', '')),
+    'the details open': NS(['open'], async (ctx) => { await notice('The engine did not answer within 30 seconds. Check that nothing else is using boopis\'s folder, then try again.', 'hx.gateway.unreachable')(ctx); ctx.root.querySelector<HTMLElement>('.hx-notice .k7-disc__sum')?.click(); await ctx.wait(100); }),
     'a long reason': NS(['long'], notice('src/billing/integrations/stripe/webhooks/handlers/invoice_payment_succeeded_idempotency_guard_v2_final.ts could not be read: permission denied (EACCES) while the engine started, and the second attempt stopped at the same file', 'hx.setup.runtime_unpack')),
     'close only (a tiling desktop)': NS(['variant'], notice('The engine did not answer within 30 seconds.', 'hx.gateway.unreachable', 'close')),
     'close, minimize, zoom (macOS)': NS(['variant'], notice('The engine did not answer within 30 seconds.', 'hx.gateway.unreachable', 'mac')),
