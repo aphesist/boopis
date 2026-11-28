@@ -84,6 +84,34 @@ def dump_logs(home: Path, keep: int = 3000) -> None:
             print(f"--- {log.relative_to(home)} (last {keep} bytes)", tail, sep="\n")
 
 
+# The only plugin a fresh private home holds: boopis's own. Everything else comes through boopis's store, when the user
+# picks it (ADR-0023, amendment of 28 November 2026), so nothing the engine fetched by itself may be there.
+OWN_PLUGINS = frozenset({"boopis"})
+
+
+def foreign_plugins(home: Path) -> list[str]:
+    """What the engine installed into ``home`` on its own: a plugin folder or an enabled/configured plugin that is not
+    boopis's, and any venv rebuild its package manager recorded (the 28 November 2026 failure: the engine read the live
+    plugin catalogue at a fresh home's start, installed every entry marked ``default``, rewrote ``config.yaml`` and
+    rebuilt the venv). Empty when the home is clean."""
+    from ruamel.yaml import YAML
+
+    found: list[str] = []
+    plugins = home / "plugins"
+    if plugins.is_dir():
+        found += [f"plugins/{p.name}" for p in sorted(plugins.iterdir()) if p.name not in OWN_PLUGINS]
+    cfg = home / "config.yaml"
+    if cfg.is_file():
+        section = (YAML(typ="safe").load(cfg.read_text()) or {}).get("plugins") or {}
+        listed = {str(n) for n in section.get("enabled") or []} | {str(n) for n in section.get("entries") or {}}
+        found += [f"config.yaml plugins: {n}" for n in sorted(listed - OWN_PLUGINS)]
+    for receipt in sorted((home / "logs" / "update_receipts").glob("pm_*.json")):
+        rebuilt = (json.loads(receipt.read_text()).get("venv_rebuild") or {}).get("ok")
+        if rebuilt:
+            found.append(f"{receipt.name}: the venv was rebuilt")
+    return found
+
+
 def main() -> int:
     if len(sys.argv) < 2 or not shutil.which("xvfb-run") or not shutil.which("WebKitWebDriver"):
         print("usage: smoke_desktop.py <app> [shot.png]; needs xvfb-run and WebKitWebDriver", file=sys.stderr)
@@ -202,6 +230,10 @@ def main() -> int:
         time.sleep(1)
         print("streamed reply seen in the window:", REPLY)
         hide_and_return(s, display_file, agent_text)
+        # A fresh first start, a whole session and a hide later: the engine has installed no plugin of its own accord.
+        foreign = foreign_plugins(Path(info["home"]))
+        assert not foreign, f"the engine installed plugins by itself into the private home: {foreign}"
+        print("no plugin outside boopis's own was installed into the home")
         if shot:
             png = call("GET", f"{s}/screenshot")["value"]
             import base64
