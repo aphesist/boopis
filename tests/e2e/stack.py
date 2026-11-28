@@ -141,6 +141,10 @@ class HermesStack:
         extra = {
             "HOME": str(self.root / "home"),
             "HERMES_HOME": str(self.home),
+            # The engine's hermetic switch, for every home. The config key below covers only this home: a profile made by
+            # `profiles.create` has its own config.yaml, and its first start fetched the catalog and installed `weixin` into it,
+            # re-creating the profile's folder after the archive test had renamed it (4062 on the next create).
+            "HERMES_DISABLE_LAZY_INSTALLS": "1",
             "PATH": f"{self.install.bin_dir}{os.pathsep}{base.get('PATH', '')}",
             "NO_PROXY": "127.0.0.1,localhost,::1",
             "no_proxy": "127.0.0.1,localhost,::1",
