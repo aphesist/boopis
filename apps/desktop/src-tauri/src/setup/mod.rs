@@ -228,6 +228,9 @@ pub struct Check {
 
 /// The checklist's name for the engine step (ADR-0031: the user sees boopis, never the engine's own name).
 const ENGINE_TITLE: &str = "Engine";
+/// What the bundled runtime's private home has switched off, as booleans: the engine's own update check, and its installing
+/// plugins by itself (`security.allow_lazy_installs`).
+pub const BUNDLE_SWITCHES: [&str; 2] = ["updates.check", "security.allow_lazy_installs"];
 /// The checklist's name for the consent step.
 const SETTINGS_TITLE: &str = "Settings boopis needs";
 
@@ -852,14 +855,20 @@ impl Setup {
         let manifest = plan.runtime.manifest();
         // Hermes's own update check and `hermes update` have no place in a bundle: the app's updater ships Hermes.
         // `hermes update` already refuses (the install stamp says an app owns it); the passive check is switched off here.
-        match self.ops.config_get("updates.check").await {
-            Ok(Some(Value::Bool(false))) => {}
-            Ok(_) => {
-                if let Err(e) = self.ops.config_set("updates.check", "false").await {
-                    return run.blocked(id, title, "hx.setup.config_failed", &e);
+        // Nor does the engine install plugins by itself (ADR-0023, amendment of 28 November 2026): it reads a live catalogue
+        // at a fresh home's start and installs every entry marked `default`. Plugins come only through boopis's store.
+        // The same switch is an environment variable on every engine process (`hermes::cli::NO_LAZY_INSTALLS`); this is the
+        // private home's own line. Only here, for the bundled runtime: the user's own engine's config is never edited.
+        for key in BUNDLE_SWITCHES {
+            match self.ops.config_get(key).await {
+                Ok(Some(Value::Bool(false))) => {}
+                Ok(_) => {
+                    if let Err(e) = self.ops.config_set(key, "false").await {
+                        return run.blocked(id, title, "hx.setup.config_failed", &e);
+                    }
                 }
+                Err(e) => return run.blocked(id, title, "hx.setup.config_failed", &e),
             }
-            Err(e) => return run.blocked(id, title, "hx.setup.config_failed", &e),
         }
         let detail = match outcome {
             Outcome::Current => format!("version {}, unpacked", manifest.hermes_version),

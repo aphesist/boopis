@@ -110,7 +110,8 @@ pub fn bots_layout(state: &AppState) -> crate::bots::Layout {
                 .collect()
         })
         .unwrap_or_default();
-    crate::bots::Layout::new(state.supervisor.environment().hermes_root(), &carried)
+    let env = state.supervisor.environment();
+    crate::bots::Layout::new(env.hermes_root(), &carried).private_home(env.bundled.is_some())
 }
 
 struct ChannelSink(Channel<Frame>);

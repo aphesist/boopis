@@ -937,7 +937,13 @@ impl Engine {
             })?;
             (
                 bin.display().to_string(),
-                vec![("HERMES_HOME".to_owned(), home.display().to_string())],
+                vec![
+                    ("HERMES_HOME".to_owned(), home.display().to_string()),
+                    (
+                        crate::hermes::cli::NO_LAZY_INSTALLS.0.to_owned(),
+                        crate::hermes::cli::NO_LAZY_INSTALLS.1.to_owned(),
+                    ),
+                ],
             )
         } else if entry.program == CLAUDE_PROGRAM {
             // the `claude` the Claude subscription plugin would run (its own lookup), not whichever one a bare PATH names

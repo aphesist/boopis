@@ -52,7 +52,8 @@ impl<'a> Live<'a> {
     #[must_use]
     pub fn new(host: &'a Host, carried: &[String]) -> Self {
         Self {
-            layout: Layout::new(host.root().to_path_buf(), carried),
+            layout: Layout::new(host.root().to_path_buf(), carried)
+                .private_home(host.supervisor().environment().bundled.is_some()),
             service: Arc::new(bots::engine::Service::new(host.supervisor().clone())),
             settings: host.data_dir().join(crate::rooms::settings::FILE),
             root: host.rpc(),

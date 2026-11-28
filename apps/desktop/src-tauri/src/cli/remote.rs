@@ -159,7 +159,8 @@ async fn run_async(kind: Kind, args: &[String], resource_dir: Option<&Path>) -> 
         Kind::Run if wants_bot(args) => {
             let bots = LiveBots {
                 host: &host,
-                layout: Layout::new(host.root().to_path_buf(), &[]),
+                layout: Layout::new(host.root().to_path_buf(), &[])
+                    .private_home(host.supervisor().environment().bundled.is_some()),
             };
             let mut ctx = run_bot::Ctx {
                 bots: &bots,

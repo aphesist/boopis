@@ -542,6 +542,34 @@ async fn a_governed_bot_turned_on_later_stays_governed() {
 }
 
 #[tokio::test]
+async fn a_private_home_bot_gets_the_lazy_install_switch_and_the_users_own_engine_does_not() {
+    for (private, want) in [(true, Some(json!(false))), (false, None)] {
+        let fake = Fake::new();
+        let home = owners_home(&fake);
+        let mut layout = layout_of(&home, Strategy::here());
+        layout.private = private;
+        repair(&fake, &layout).await.unwrap();
+        let bot = home.bot("iris");
+        assert_eq!(
+            fake.get(&bot, super::LAZY_INSTALLS),
+            want,
+            "private = {private}"
+        );
+        // once written it is not written again
+        fake.clear();
+        repair(&fake, &layout).await.unwrap();
+        assert!(
+            !fake
+                .writes()
+                .iter()
+                .any(|d| matches!(d, Did::Set(_, k, _) if k == super::LAZY_INSTALLS)),
+            "{:?}",
+            fake.writes()
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_new_bot_gets_everything_and_its_seat() {
     let fake = Fake::new();
     let home = owners_home(&fake);

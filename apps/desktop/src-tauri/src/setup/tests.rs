@@ -1399,6 +1399,11 @@ async fn the_bundled_runtime_is_unpacked_first_and_hermes_own_update_check_is_of
         json!(false),
         "Hermes does not check for its own updates inside the bundle"
     );
+    assert_eq!(
+        r.fake.config.lock().unwrap()["security"]["allow_lazy_installs"],
+        json!(false),
+        "the engine installs no plugin by itself in the bundle's private home"
+    );
     // again: nothing is unpacked or set twice
     let before = r
         .fake
@@ -1406,7 +1411,7 @@ async fn the_bundled_runtime_is_unpacked_first_and_hermes_own_update_check_is_of
         .lock()
         .unwrap()
         .iter()
-        .filter(|k| *k == "updates.check")
+        .filter(|k| *k == "updates.check" || *k == "security.allow_lazy_installs")
         .count();
     let s = setup.advance(None, false).await.unwrap();
     assert_eq!(s.steps[0].detail, "version 0.23.2, unpacked");
@@ -1416,9 +1421,26 @@ async fn the_bundled_runtime_is_unpacked_first_and_hermes_own_update_check_is_of
         .lock()
         .unwrap()
         .iter()
-        .filter(|k| *k == "updates.check")
+        .filter(|k| *k == "updates.check" || *k == "security.allow_lazy_installs")
         .count();
-    assert_eq!((before, after), (1, 1));
+    assert_eq!((before, after), (2, 2));
+}
+
+#[tokio::test]
+async fn the_users_own_engine_config_is_not_given_the_lazy_install_switch() {
+    // `--engine existing`: no bundled runtime, so setup never edits the user's own `config.yaml` for this
+    let r = rig(main_provider());
+    r.setup().advance(None, false).await.unwrap();
+    let cfg = r.fake.config.lock().unwrap().clone();
+    assert!(cfg.get("security").is_none(), "{cfg}");
+    assert!(
+        !r.fake
+            .sets
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|k| k == "security.allow_lazy_installs" || k == "updates.check")
+    );
 }
 
 #[tokio::test]

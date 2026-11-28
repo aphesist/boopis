@@ -109,6 +109,13 @@ fn has_prefix(name: &str, prefix: &str, windows: bool) -> bool {
     }
 }
 
+/// The engine's own switch against installing plugins by itself: with it set the engine never reads the live plugin
+/// catalogue to install its `default` entries, never rebuilds its environment on its own and fetches nothing on first
+/// start. Every engine process boopis starts gets it (ADR-0023, amendment of 28 November 2026): plugins come only through
+/// boopis's own store, when the user picks them. It is an environment variable, not a config edit, so it reaches every
+/// home, including a bot's own `config.yaml` and the user's own engine, whose files boopis does not change.
+pub const NO_LAZY_INSTALLS: (&str, &str) = ("HERMES_DISABLE_LAZY_INSTALLS", "1");
+
 /// The environment a `hermes` child gets, before the secret channel and `HERMES_HOME`: the allowlist of this process's own
 /// variables (without the user's Hermes settings when `isolated`), then `extra`. When the Claude subscription plugin's own
 /// lookup would miss the `claude` setup found (only in npm's or winget's folder, or behind the Claude desktop app's alias on
@@ -269,6 +276,7 @@ impl Cli {
                     .flat_map(|c| c.env.iter().map(|(k, v)| (k, v))),
             )
             .env("HERMES_HOME", home)
+            .env(NO_LAZY_INSTALLS.0, NO_LAZY_INSTALLS.1)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -617,5 +625,34 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(err.code(), "hx.engine.unavailable");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn every_engine_child_gets_the_lazy_install_switch_whatever_the_user_exported() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("fake-hermes");
+        std::fs::write(
+            &script,
+            "#!/bin/sh\necho \"lazy=${HERMES_DISABLE_LAZY_INSTALLS:-unset}\"\n",
+        )
+        .unwrap();
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let limits = crate::config::Limits::default();
+        // the bundled runner, the user's own engine, and one a caller handed its own value for the same name
+        for cli in [
+            Cli::new(&limits).isolated(),
+            Cli::new(&limits),
+            Cli::new(&limits).with_env(vec![(NO_LAZY_INSTALLS.0.to_owned(), "0".to_owned())]),
+        ] {
+            let out = cli
+                .run(&script, dir.path(), &[], Duration::from_secs(10))
+                .await
+                .unwrap();
+            assert_eq!(out.stdout.trim(), "lazy=1");
+        }
     }
 }

@@ -72,6 +72,9 @@ const SETTINGS: &str = "plugins.entries.boopis.settings";
 const ROOMS: &str = "hosted_rooms.profiles";
 /// Who may answer a bot's approvals on a chat platform: `[]`, the requester and the platform's admins (H6).
 const APPROVERS: &str = "approvals.approvers";
+/// The engine's own switch against installing plugins by itself (ADR-0023, amendment of 28 November 2026). A bot's profile
+/// has a `config.yaml` of its own, which the root's does not reach.
+pub const LAZY_INSTALLS: &str = "security.allow_lazy_installs";
 
 /// What `prepare` and `repair` ask of the engine, behind a trait so the tests run them over a temporary home.
 #[async_trait]
@@ -113,6 +116,9 @@ pub struct Layout {
     pub strategy: Strategy,
     /// This system, as the engine names it, for the skills (`skills::this_system`).
     pub system: String,
+    /// Whether `root` is boopis's own private home (the bundled engine). Only then do bots get the lazy-install switch in
+    /// their `config.yaml`; the user's own engine's files are never edited for it.
+    pub private: bool,
 }
 
 impl Layout {
@@ -126,7 +132,15 @@ impl Layout {
             plugins,
             strategy: Strategy::here(),
             system: skills::this_system().to_owned(),
+            private: false,
         }
+    }
+
+    /// Mark `root` as boopis's own private home (the bundled engine).
+    #[must_use]
+    pub fn private_home(mut self, private: bool) -> Self {
+        self.private = private;
+        self
     }
 
     /// The `hx` the root's plugin uses, which every bot's plugin uses too.
@@ -534,9 +548,17 @@ async fn config_writes(
     have: &BotConfig,
     hx: Option<&Path>,
     governed: bool,
+    private: bool,
     done: &mut Prepared,
 ) -> (Vec<(String, Value)>, bool) {
     let mut writes = secrets_writes(view.secrets.as_ref(), have.secrets.as_ref());
+    if private {
+        match engine.config_get(home, LAZY_INSTALLS).await {
+            Ok(Some(Value::Bool(false))) => {}
+            Ok(_) => writes.push((LAZY_INSTALLS.to_owned(), json!(false))),
+            Err(e) => done.problems.push(done_problem(LAZY_INSTALLS, &e)),
+        }
+    }
     for (key, value) in &view.consented {
         match engine.config_get(home, key).await {
             Ok(got) if got.as_ref() == Some(value) => {}
@@ -643,6 +665,7 @@ pub async fn prepare(
         &have,
         hx.is_file().then_some(hx.as_path()),
         ask.governed,
+        layout.private,
         &mut done,
     )
     .await;

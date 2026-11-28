@@ -382,6 +382,15 @@ The decision of every `$` call is `policy.check` with the mod as principal; the 
 - Two crates join the host: `tar` and `zstd` (MIT or Apache-2.0; `zstd-sys` builds the BSD-licensed C library), to unpack the archive in the host without a system `tar` or `zstd` (Windows has neither).
 - The host keeps the choice of Hermes in one pure function: the bundled runtime unless `HYPOTAXIS_HERMES=existing` (or `hermes_source` in `settings.json`) says otherwise; a build without a runtime uses the Hermes on the machine, and a broken `runtime.json` is a setup error.
 
+**Amendment, 28 November 2026 (owner decision): the engine never installs plugins on its own.**
+- **Cause.** A fresh engine home reads the live public plugin catalogue at start and installs every entry marked `"default": true`. Upstream marked `weixin` as default that day. The install rewrote `config.yaml` and rebuilt the venv a few seconds into the run, which raced plugin admission and turned the end-to-end suite red with no change in our code.
+- **Decision.** The shipped app's engine installs nothing by itself. Plugins come only through boopis's own store, when the user picks them.
+- **Switch.** The engine's own documented switches, never a patch:
+  - `HERMES_DISABLE_LAZY_INSTALLS=1` in the environment of every engine process the host starts (`hermes::cli::NO_LAZY_INSTALLS`, applied in `Cli::run_with`, which runs the gateway, each bot's gateway and every `hermes` call, and in the engine sign-in command). A bot's profile has its own `config.yaml`, which the root's key does not reach, so the variable is the switch that covers every home.
+  - `security.allow_lazy_installs: false` in the private home's `config.yaml`: the root at setup's runtime step (`setup::BUNDLE_SWITCHES`, beside `updates.check`) and each bot's at `bots::prepare`.
+- **The user's own engine** (`--engine existing`): its `config.yaml` is never edited. The variable still applies to the engine processes boopis starts there, so boopis does not trigger installs in that home.
+- **Consequence.** Large optional pieces that clause "downloaded on first use" names (Chromium, Node, the desktop-control driver) are no longer fetched by the engine on its own. They need a store route with the user's consent before they can be offered.
+
 ## ADR-0024 The host picks WebKitGTK's renderer from evidence, never blanket
 **Context.**
 - Tauri draws with WebKitGTK on Linux. Its renderer is chosen by environment switches read when the web view is created: `WEBKIT_DISABLE_DMABUF_RENDERER` (shared-memory buffers instead of DMABUF), `WEBKIT_DISABLE_COMPOSITING_MODE` (no accelerated compositing), `__NV_DISABLE_EXPLICIT_SYNC` (NVIDIA on Wayland).
