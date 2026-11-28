@@ -45,13 +45,17 @@ export const hasLabMark = (entry: string): boolean => entry in SOURCES;
 /** the entries that have a mark (tests) */
 export const labMarkEntries = (): string[] => Object.keys(SOURCES);
 
-export interface LabMarkOpts { /** its square, in px (16 by default) */ size?: number | undefined }
+export interface LabMarkOpts {
+  /** its square, in px (16 by default) */ size?: number | undefined;
+  /** one colour, in the ink around it, where a place draws every mark so (the first run's model rows, board O-P03): a black-or-white file
+      as it is, the model set's one-colour variant (Claude's spark, Gemini's star), a colour-only file as published */ mono?: boolean | undefined;
+}
 /** a lab's mark as markup, in a box of `size`; '' for an entry with no mark */
 export function labMark(entry: string, o: LabMarkOpts = {}): string {
   const src = SOURCES[entry];
   if (!src) return '';
-  const inner = 'signin' in src ? signinMark(src.signin) : 'icon' in src ? iconSvg(src.icon) : fileSvg(src.file);
+  const inner = 'signin' in src ? (o.mono && src.signin === 'claude' ? iconSvg('claude', false) : signinMark(src.signin)) : 'icon' in src ? iconSvg(src.icon, !o.mono) : fileSvg(src.file);
   if (!inner) return '';
   /* no text between a file's tags: a head's or a tile's words are its name alone */
-  return '<span class="hx-lab-mark" data-lab="' + esc(entry) + '" style="--lab-mark:' + String(o.size ?? 16) + 'px" aria-hidden="true">' + inner.replace(/>\s+</g, '><').trim() + '</span>';
+  return '<span class="hx-lab-mark" data-lab="' + esc(entry) + '"' + (o.mono ? ' data-mono=""' : '') + ' style="--lab-mark:' + String(o.size ?? 16) + 'px" aria-hidden="true">' + inner.replace(/>\s+</g, '><').trim() + '</span>';
 }

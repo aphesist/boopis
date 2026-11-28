@@ -17,7 +17,7 @@ export const XAI_COPY: SigninCopy = {
   brand: 'xai',
   button: 'Sign in with SuperGrok',
   starting: 'Getting a code…',
-  site: 'x.ai',
+  site: 'accounts.x.ai',
   done: 'Signed in with SuperGrok.',
   gave: 'xAI gave no code.'
 };

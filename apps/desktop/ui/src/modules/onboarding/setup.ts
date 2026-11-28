@@ -261,8 +261,12 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (skipping) { void answerLadder(offered().includes('later') ? 'later' : 'free'); return; }
       draw();
     };
-    /* a row with no model's mark leads with its lab's (2c: GitHub Copilot had a terminal glyph), else the terminal glyph */
-    const leadOf = (way: string): { leadHTML: string } | { icon: string } => { const m = labMark(catalogueWay(way)?.entry.id ?? '', { size: 16 }); return m ? { leadHTML: m } : { icon: 'terminal' }; };
+    /* each row leads with its lab's real mark, in one colour as the board draws them (2c: SuperGrok had Grok's glyph, GitHub Copilot a
+       terminal); a lab with none keeps its model's mark, else the terminal glyph */
+    const leadOf = (r: ModelRow): { leadHTML: string } | { icon: string } => {
+      const m = labMark(catalogueWay(r.way)?.entry.id ?? '', { size: 16, mono: true });
+      return m ? { leadHTML: m } : r.model ? { leadHTML: markHTML(r.model, { size: 16, label: false }) } : { icon: 'terminal' };
+    };
     const drawModel = (s: Extract<Screen, { k: 'model' }>): void => {
       if (s.mode === 'all') return drawAdd(s);
       const rows = rowsFor(s.mode);
@@ -272,7 +276,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         offer: 'Use a plan you already pay for, or a key. Nothing is signed in on this computer yet.',
         all: 'Sign in with a plan you already pay for, or add a key.'
       };
-      const list = rows.map((r) => kit.html.optionRow({ variant: 'question', label: r.name, meaning: r.meaning, chosen: r.way === s.chosen, value: r.way, ...(r.model ? { leadHTML: markHTML(r.model, { size: 16, label: false }) } : leadOf(r.way)), attrs: { role: 'radio' } })).join('');
+      const list = rows.map((r) => kit.html.optionRow({ variant: 'question', label: r.name, meaning: r.meaning, chosen: r.way === s.chosen, value: r.way, ...leadOf(r), attrs: { role: 'radio' } })).join('');
       const keyField = row?.kind === 'key' ? kit.html.field({ id: 'hx-fr-key', secret: true, ariaLabel: row.name.replace(/^Use an? /, '') , placeholder: 'Paste the key', value: typedKey }) : '';
       const offline = !online();
       const actions: SetupAction[] = s.mode === 'offer'

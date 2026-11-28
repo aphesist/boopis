@@ -1,4 +1,14 @@
 {
+ "a-lab-strong-its-mark-and-its-info-2c@dark": {
+  "sha": "ac1c2c7add11d893ce44ccb1deef3e7d5faf6e4d",
+  "w": 544,
+  "h": 112
+ },
+ "a-lab-strong-its-mark-and-its-info-2c@light": {
+  "sha": "02edd515711fa95c6826e60197d911e849d42b9b",
+  "w": 544,
+  "h": 112
+ },
  "collapsed@dark": {
   "sha": "74dc65790f0823cbc09d6c9adaaf2ee64b2fb4a0",
   "w": 324,
@@ -27,6 +37,16 @@
  "long@light": {
   "sha": "b47bc010b74769ed537361155f9359bae78a54d5",
   "w": 324,
+  "h": 60
+ },
+ "the-info-focused@dark": {
+  "sha": "8388be864c5fbb6c1e9eb64b264d7737ed9c0867",
+  "w": 544,
+  "h": 60
+ },
+ "the-info-focused@light": {
+  "sha": "89acee7c6e4fdf74f5ed0b7efad515bd6576a3ab",
+  "w": 544,
   "h": 60
  },
  "typical@dark": {

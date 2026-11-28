@@ -63,7 +63,8 @@ export interface SigninCopy {
   starting: string;
   /** the host that opens the page itself (ChatGPT's); the card opens it for the others */
   hostOpens?: boolean;
-  /** the lab's real host, where the person signs in ("auth.openai.com"): the page's own host when it gave one, else this */
+  /** the lab's real host, where the person signs in ("auth.openai.com"): the safety line names it, and a page on any other host is
+      refused, never opened or shown */
   site: string;
   /** the line when the account is in */
   done: string;
@@ -83,12 +84,15 @@ export interface SigninOptions {
 /** the page's address as the card prints it: host and path, no scheme */
 export const pageText = (url: string): string => url.replace(/^https?:\/\//, '').replace(/[?#].*$/, '').replace(/\/$/, '');
 
-/** the one safety line: "Only sign in on <host>.", the host the page gave, else the lab's own */
-export function safetyLine(copy: Pick<SigninCopy, 'site'>, page: SigninPage): string {
-  let site = copy.site;
-  try { site = new URL(page.url).hostname || site; } catch { /* no address given: the lab's own host stands */ }
-  return `Only sign in on ${site}.`;
+/** the one safety line: "Only sign in on <host>.", always the lab's own known host, never one read from the page's address (a line
+    that echoed the address would vouch for any page) */
+export const safetyLine = (copy: Pick<SigninCopy, 'site'>): string => `Only sign in on ${copy.site}.`;
+/** whether a page is on the lab's own host, over https: anything else is not opened */
+export function onSite(copy: Pick<SigninCopy, 'site'>, page: SigninPage): boolean {
+  try { const u = new URL(page.url); return u.protocol === 'https:' && u.hostname === copy.site; } catch { return false; }
 }
+/** what the card says when the page is on another host */
+export const offSite = (copy: Pick<SigninCopy, 'site'>): string => `The sign-in page was not on ${copy.site}, so it was not opened.`;
 
 /** whole minutes left until `expiresAt`, never under one; null when the host did not say */
 export const minutesLeft = (expiresAt: number | null, now: number = Date.now()): number | null =>
@@ -135,6 +139,8 @@ export function mountSigninCard(host: HTMLElement, bridge: SigninBridge, copy: S
     draw(...kids);
   };
   const showPage = (page: SigninPage): void => {
+    /* a page on another host is never opened or shown: the card's error, and the host's wait is ended */
+    if (!onSite(copy, page)) { void bridge.cancel().catch(() => undefined); idle(offSite(copy), true); return; }
     waiting = true;
     const kids: Node[] = [
       el('p', { role: 'status', style: 'margin:0', 'data-waiting': '' }, 'Finish signing in in your browser.'),
@@ -151,7 +157,7 @@ export function mountSigninCard(host: HTMLElement, bridge: SigninBridge, copy: S
         }, { 'data-act': 'copy' }),
         copied));
     }
-    kids.push(el('p', { style: 'margin:0;color:var(--text-dim);font-size:var(--fs-xs)', 'data-safety': '' }, safetyLine(copy, page)));
+    kids.push(el('p', { style: 'margin:0;color:var(--text-dim);font-size:var(--fs-xs)', 'data-safety': '' }, safetyLine(copy)));
     draw(...kids);
   };
   const ended = (e: SigninEnd): void => {
@@ -171,7 +177,7 @@ export function mountSigninCard(host: HTMLElement, bridge: SigninBridge, copy: S
       stop ??= await bridge.onEnd(ended).catch(() => null);
       const page = await bridge.start();
       if (gone) return;
-      if (!copy.hostOpens) void bridge.open(page.url).catch(() => undefined);
+      if (!copy.hostOpens && onSite(copy, page)) void bridge.open(page.url).catch(() => undefined);
       showPage(page);
     } catch (e) {
       idle(e instanceof Error ? e.message : copy.gave, true);

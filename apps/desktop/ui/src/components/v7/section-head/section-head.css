@@ -9,6 +9,7 @@
 .k7-shead__value { color: var(--text-dim); }
 .k7-shead__chev { align-self: flex-start; transition: transform var(--dur-1) var(--ease-sharp); }
 [aria-expanded="true"] > .k7-shead__chev { transform: rotate(90deg); }
-/* 2c: a lab's mark before the title; a note behind the info button after it (a ghost IconButton, its 28 square kept, hung on the 20 line) */
+/* 2c: a lab's mark before the title; a note behind the info button after it (a ghost IconButton, its 28 square kept, hung on the 20 line, its ring clear of the title) */
 .k7-shead__lead { display: inline-flex; flex: none; }
-.k7-shead > [data-kit-part="SectionInfo"] { margin-block: calc((var(--lh-m) - var(--ctl-s)) / 2); margin-inline-start: calc(var(--icon-s) / 2 - var(--ctl-s) / 2); }
+.k7-shead > [data-kit-part="SectionInfo"] { margin-block: calc((var(--lh-m) - var(--ctl-s)) / 2); }
+.k7-shead[data-strong] > .k7-shead__title { font-size: var(--fs-m); line-height: var(--lh-m); font-weight: 500; color: var(--text); }

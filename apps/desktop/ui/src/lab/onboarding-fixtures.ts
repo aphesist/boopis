@@ -62,7 +62,7 @@ export function providersHost(list: ProviderState[], probe: ProviderState[] = []
 export function signinsFor(login: () => Promise<ConnectorLogin> = () => new Promise<never>(() => undefined)): SetupSignins {
   const far = Date.now() + 15 * 60000;
   return {
-    chatgpt: { status: () => Promise.resolve({ state: 'signed_out', plan: null, code: null, account: null, notice: null }), start: () => Promise.resolve({ verification_url: 'https://example.com/authorize', user_code: '', expires_at: far }), cancel: () => Promise.resolve(), signOut: () => Promise.resolve({ revoked: true }), onEnd: () => Promise.resolve(() => undefined), open: () => Promise.resolve(), copy: () => Promise.resolve() } as never,
+    chatgpt: { status: () => Promise.resolve({ state: 'signed_out', plan: null, code: null, account: null, notice: null }), start: () => Promise.resolve({ verification_url: 'https://auth.openai.com/api/accounts/authorize', user_code: '', expires_at: far }), cancel: () => Promise.resolve(), signOut: () => Promise.resolve({ revoked: true }), onEnd: () => Promise.resolve(() => undefined), open: () => Promise.resolve(), copy: () => Promise.resolve() } as never,
     login, open: () => Promise.resolve()
   };
 }

@@ -11,6 +11,7 @@ export interface SectionHeadOpts {
   /** what leads the title (2c: a lab's mark), trusted kit markup */ leadHTML?: U<string>;
   /** a note about the section, behind an info button after the title (2c: a lab's terms); its tooltip wraps */ info?: U<string>;
   /** its heading level (3 by default; 2 under a page's h1, as the first run's parts) */ level?: U<2 | 3>;
+  /** a head that names what follows (2c: a lab in Settings › Models): its title at a row title's size, medium, its lead 18 */ strong?: U<boolean>;
   attrs?: U<Attrs>;
 }
 export function sectionHead(o: SectionHeadOpts): string {
@@ -21,7 +22,7 @@ export function sectionHead(o: SectionHeadOpts): string {
     (o.value ? '<span class="k7-shead__value">' + esc(o.value) + '</span>' : '') + (o.disclosure ? '<span class="k7-grow"></span>' + glyph('chevron', 'k7-shead__chev') : '');
   return o.disclosure
     ? '<' + h + ' class="k7-shead"' + kitAttrs('SectionHead', { 'data-collapsed': o.collapsed ? '' : null, ...(o.attrs ?? {}) }) + '><button class="k7-reset k7-shead__btn" type="button" aria-expanded="' + String(!o.collapsed) + '">' + inner + '</button></' + h + '>'
-    : '<' + h + ' class="k7-shead"' + kitAttrs('SectionHead', o.attrs ?? null) + '>' + inner + '</' + h + '>';
+    : '<' + h + ' class="k7-shead"' + kitAttrs('SectionHead', { 'data-strong': o.strong ? '' : null, ...(o.attrs ?? {}) }) + '>' + inner + '</' + h + '>';
 }
 
 /** what SectionHead promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
@@ -38,16 +39,17 @@ export const contract = defineContract<SectionHeadOpts>({
     collapsed: 'folded',
     value: 'a value at its end',
     leadHTML: 'what leads the title (a lab\'s mark), trusted kit markup',
+    strong: 'a head that names what follows: its title at a row title\'s size, medium (not with disclosure)',
     level: 'its heading level: 3 (the default) or 2 under a page\'s h1',
     info: 'a note behind an info button after the title; its tooltip wraps (not with disclosure)',
     attrs: 'extra attributes on its root: the app\'s handles (an id, data-*, aria-*)'
   },
   events: [],
-  states: ['data-collapsed', 'aria-expanded'],
+  states: ['data-collapsed', 'aria-expanded', 'data-strong'],
   parts: ['k7-shead__title', 'k7-shead__count', 'k7-shead__lead', 'SectionInfo'],
   tokens: [
-    '--ctl-s', '--dur-1', '--ease-sharp', '--fs-2xs', '--fs-xs', '--gap-row', '--gap-s', '--icon-s', '--lh-m', '--r-xs', '--sp-1', '--sp-3', '--text-dim',
-    '--text-quiet'
+    '--ctl-s', '--dur-1', '--ease-sharp', '--fs-2xs', '--fs-m', '--fs-xs', '--gap-row', '--gap-s', '--lh-m', '--r-xs',
+    '--sp-1', '--sp-3', '--text', '--text-dim', '--text-quiet'
   ],
   a11y: 'An <h3> (an <h2> at level 2); a folding head holds a <button> with aria-expanded. The info button is named by its note, which its tooltip shows.',
   boards: [

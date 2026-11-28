@@ -94,6 +94,8 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     void runFirstRun(host, document.body, { providers: providersHost(providerStates()), signins: signinsFor(), windowControls: controls, autostart: true });
     await flush();
     expect([...document.querySelectorAll('[data-fr-models] [data-kit~="OptionRow"]')].map((r) => r.getAttribute('data-value'))).toEqual(['anthropic.signin', 'openai.signin', 'xai.signin', 'github-copilot.signin', 'google.key']);
+    expect([...document.querySelectorAll('[data-fr-models] [data-kit~="OptionRow"]')].map((r) => r.querySelector('.hx-lab-mark')?.getAttribute('data-lab')), 'each row its lab\'s real mark, one colour (2c)').toEqual(['anthropic', 'openai', 'xai', 'github-copilot', 'google']);
+    expect(document.querySelectorAll('[data-fr-models] .hx-lab-mark[data-mono]').length).toBe(5);
     press('[data-setup="free"]'); await flush();
     expect(host.answers.at(-1)).toEqual({ form_id: 'setup.ladder', cancelled: false, values: { choice: 'free' }, secrets: {} });
   });

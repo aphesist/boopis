@@ -23,3 +23,19 @@ describe('story: SectionHead', () => {
     expect(f.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
   });
 });
+
+describe('story: SectionHead (2c)', () => {
+  it('a lab\'s head: its lead, its title strong, its note behind an info button named by it', () => {
+    const el = document.createElement('div');
+    el.innerHTML = kit.html.sectionHead({ title: 'Anthropic', strong: true, leadHTML: '<i data-mark></i>', info: 'Its terms.', level: 2 });
+    const h = el.firstElementChild as HTMLElement;
+    expect(h.tagName).toBe('H2');
+    expect(h.hasAttribute('data-strong')).toBe(true);
+    expect(h.querySelector('.k7-shead__lead [data-mark]')).toBeTruthy();
+    const info = h.querySelector('[data-kit-part="SectionInfo"]');
+    expect(info?.getAttribute('aria-label')).toBe('Its terms.');
+    expect(info?.getAttribute('data-tip')).toBe('Its terms.');
+    expect(info?.hasAttribute('data-tip-wrap')).toBe(true);
+  });
+});
+

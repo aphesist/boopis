@@ -256,7 +256,7 @@ function endpointRow(s: ProviderState, calm = false): RowOpts {
 /** a lab's section: its head (the lab's mark, its name, its terms behind the info button), a card of its ways, then an install line */
 export const blockHtml = (b: Block, canSignin: (w: Way) => boolean, calm = false): string =>
   kit.section(b.head, kit.html.card({ variant: 'settings', rows: [...b.rows.map((r) => rowOpts(r, canSignin, calm)), ...(b.endpoints ?? []).map((e) => endpointRow(e, calm))], attrs: { 'data-block': b.id } }) + b.rows.map(rowNotes).join(''),
-    { ...(b.entry && labMark(b.entry) ? { leadHTML: labMark(b.entry) } : {}), ...(b.info ? { info: b.info } : {}) });
+    { strong: true, ...(b.entry && labMark(b.entry) ? { leadHTML: labMark(b.entry, { size: 18 }) } : {}), ...(b.info ? { info: b.info } : {}) });
 /** a single row's markup in its own card (the lab draws one way at a time) */
 export const rowHtml = (r: Row, canSignin: (w: Way) => boolean, calm = false): string => kit.html.card({ variant: 'settings', rows: [rowOpts(r, canSignin, calm)] }) + rowNotes(r);
 

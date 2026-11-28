@@ -45,4 +45,11 @@ describe('lab marks', () => {
     expect(labMark('llama-cpp')).toBe('');
     expect(labMark('custom')).toBe('');
   });
+  it('mono: one colour in the ink around it, the same real marks (the first run\'s model rows)', () => {
+    expect(labMark('anthropic', { mono: true })).toContain('currentColor');
+    expect(labMark('anthropic', { mono: true }).toLowerCase()).not.toContain('#d97757');
+    expect(labMark('google', { mono: true })).not.toContain('#3186ff');
+    expect(labMark('xai', { mono: true })).toContain('data-ink="white"');
+    expect(labMark('xai', { mono: true })).toContain('data-mono');
+  });
 });
