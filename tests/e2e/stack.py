@@ -141,9 +141,10 @@ class HermesStack:
         extra = {
             "HOME": str(self.root / "home"),
             "HERMES_HOME": str(self.home),
-            # The engine's hermetic switch, for every home. The config key below covers only this home: a profile made by
-            # `profiles.create` has its own config.yaml, and its first start fetched the catalog and installed `weixin` into it,
-            # re-creating the profile's folder after the archive test had renamed it (4062 on the next create).
+            # The engine's hermetic switch, for every home. The config key (see config()) covers only the default
+            # home: a profile made by `profiles.create` has its own config.yaml, and its first start fetched the
+            # plugin catalog and installed `weixin` into it, re-creating the profile's folder after the archive
+            # test had renamed it (4062 on the next create).
             "HERMES_DISABLE_LAZY_INSTALLS": "1",
             "PATH": f"{self.install.bin_dir}{os.pathsep}{base.get('PATH', '')}",
             "NO_PROXY": "127.0.0.1,localhost,::1",
@@ -173,11 +174,12 @@ class HermesStack:
             "model": {"provider": "main", "default": "claude-opus-5-5"},
             "updates": {"check": False},
             "model_catalog": {"enabled": False},
-            # Zero egress (ADR-0023), by the engine's own switch: with lazy installs on, a freshly started gateway reads the
-            # LIVE plugin catalog (nousresearch.github.io) and installs every entry it marks `default` into the home (on
-            # 2026-11-28 that was `weixin`), rewriting config.yaml and rebuilding the shared venv a few seconds into the test
-            # run: it raced the plugin's own enable ("plugin configuration changed while preparing publication"), left the
-            # first turns vetoed or timed out, and turned the suite red with no change in our code.
+            # Zero egress (ADR-0023), by the engine's own switch. With lazy installs on, a freshly started gateway
+            # reads the LIVE plugin catalog (nousresearch.github.io) and installs every entry it marks `default` into
+            # the home (on 2026-11-28 that was `weixin`), rewriting config.yaml and rebuilding the shared venv a few
+            # seconds into the run. That raced the plugin's own enable ("plugin configuration changed while preparing
+            # publication"), left the first turns vetoed or timed out, and turned the suite red with no change in
+            # our code. `env` sets the same switch for every home.
             "security": {"allow_lazy_installs": False},
             "models_dev": {"url": self.model_url.removesuffix("/v1") + "/models-dev-api.json"},
             "tools": {"tool_search": {"enabled": "off"}},  # ADR-0014: direct tool surface
