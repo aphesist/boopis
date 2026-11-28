@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /* The shared sign-in card (`signin-card.ts`): every state, the code flow and the page-only flow, against a fake of the host. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { minutesLeft, mountSigninCard, onSite, pageOf, pageText, safetyLine } from './signin-card';
+import { minutesLeft, mountSigninCard, offSite, onSite, openOnSite, pageOf, pageText, safetyLine } from './signin-card';
 import type { SigninBridge, SigninCopy, SigninEnd, SigninPage } from './signin-card';
 
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
@@ -211,6 +211,17 @@ describe('the card’s small helpers', () => {
     expect(on('https://github.com.example.com/login')).toBe(false);
     expect(on('http://github.com/login/device')).toBe(false);
     expect(on('not a url')).toBe(false);
+  });
+  it('openOnSite opens a page on the lab\'s own host and refuses every look-alike, with the card\'s own line', async () => {
+    const opened: string[] = [];
+    const open = (u: string): Promise<void> => { opened.push(u); return Promise.resolve(); };
+    expect(await openOnSite({ site: 'github.com' }, 'https://github.com/login/device', open)).toBe(true);
+    expect(opened).toEqual(['https://github.com/login/device']);
+    for (const bad of ['https://github.com.evil.test/login', 'https://evilgithub.com/login', 'http://github.com/login', 'https://example.com/', 'javascript:alert(1)', 'not a url', '']) {
+      expect(await openOnSite({ site: 'github.com' }, bad, open), bad).toBe(false);
+    }
+    expect(opened, 'nothing else was opened').toHaveLength(1);
+    expect(offSite({ site: 'github.com' })).toBe('The sign-in page was not on github.com, so it was not opened.');
   });
   it('reads the host’s code as a page', () => {
     expect(pageOf({ verification_url: 'https://x.test', user_code: '', expires_at: 7 })).toEqual({ url: 'https://x.test', code: '', expiresAt: 7 });

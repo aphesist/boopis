@@ -20,6 +20,11 @@ import { mountChatgptSignin, tauriChatgptBridge } from '../../host/chatgpt-signi
 import { mountXaiSignin, tauriXaiBridge } from '../../host/xai-signin';
 import type { SigninBridge } from '../../host/xai-signin';
 import type { ChatgptBridge } from '../../host/chatgpt-signin';
+import { CHATGPT_COPY } from '../../host/chatgpt-signin';
+import { COPILOT_COPY } from '../../host/copilot-signin';
+import { XAI_COPY } from '../../host/xai-signin';
+import { offSite, openOnSite } from '../../host/signin-card';
+import type { SigninCopy } from '../../host/signin-card';
 import type { SetupBridge, SetupProgress, SetupStatus } from '../../host/setup-bridge';
 import { tauriProvidersBridge } from '../../host/providers-bridge';
 import type { ProviderState, ProvidersBridge } from '../../host/providers-bridge';
@@ -47,6 +52,8 @@ export interface SetupSignins {
   login: (provider: string) => Promise<ConnectorLogin>;
   open: (url: string) => Promise<void>;
 }
+/** the lab's real host for each sign-in way the host runs itself: the first-run screen opens a sign-in page only on it (the card's check) */
+const SIGNIN_COPY: Record<string, Pick<SigninCopy, 'site'>> = { 'openai.signin': CHATGPT_COPY, 'xai.signin': XAI_COPY, 'github-copilot.signin': COPILOT_COPY };
 export function tauriSignins(): SetupSignins {
   const chatgpt = tauriChatgptBridge();
   return { chatgpt, xai: tauriXaiBridge(), login: async (provider) => (await import('../../host/connectors-bridge')).tauriConnectorsBridge().login(provider), open: (url) => chatgpt.open(url) };
@@ -383,14 +390,22 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         let off: (() => void) | null = null, gone = false;
         stopSignin = () => { gone = true; off?.(); };
         void c.onEnd((e) => { if (gone) return; if (e.outcome === 'signed_in') signedIn(); else failed(e.message); }).then((f) => { if (gone) f(); else off = f; });
-        c.start().then((code) => c.open(code.verification_url)).catch((e: unknown) => { failed(asHostError(e).message); });
+        c.start().then(async (code) => {
+          if (!(await openOnSite(CHATGPT_COPY, code.verification_url, (u) => c.open(u)))) { stopSignin(); void c.cancel().catch(() => undefined); failed(offSite(CHATGPT_COPY)); }
+        }).catch((e: unknown) => { failed(asHostError(e).message); });
         return;
       }
       if (providers) {
         let off: (() => void) | null = null, gone = false;
         stopSignin = () => { gone = true; off?.(); };
         void providers.onSigninEnd((e) => { if (gone || e.way !== wayId) return; if (e.outcome === 'signed_in') signedIn(); else failed(e.message); }).then((f) => { if (gone) f(); else off = f; });
-        providers.signinStart(wayId).then((code) => deps().open(code.verification_url)).catch((e: unknown) => { failed(asHostError(e).message); });
+        const copy = SIGNIN_COPY[wayId], pr = providers;
+        pr.signinStart(wayId).then(async (code) => {
+          if (!copy || !(await openOnSite(copy, code.verification_url, deps().open))) {
+            stopSignin(); void pr.signinCancel(wayId).catch(() => undefined);
+            failed(copy ? offSite(copy) : 'This sign-in has no known page, so it was not opened.');
+          }
+        }).catch((e: unknown) => { failed(asHostError(e).message); });
       }
     };
     const drawSignin = (s: Extract<Screen, { k: 'signin' }>): void => {

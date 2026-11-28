@@ -129,6 +129,35 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     press('[data-fr-plans] [data-value="github-copilot.signin"]'); await flush();
     expect(document.querySelector('.k7-setup__lede')?.textContent).toContain('Finish signing in');
   });
+  describe('a host-run sign-in opens its page only on the lab\'s own host', () => {
+    const start = async (way: string, url: string): Promise<{ opened: string[]; cancelled: string[] }> => {
+      const opened: string[] = [], cancelled: string[] = [];
+      const providers = { ...providersHost(providerStates(FOUND)), signinStart: () => Promise.resolve({ verification_url: url, user_code: 'ABCD-1234', expires_at: null } as never), signinCancel: (w: string) => { cancelled.push(w); return Promise.resolve(); } };
+      const signins = { ...signinsFor(), open: (u: string) => { opened.push(u); return Promise.resolve(); } };
+      void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers, signins, windowControls: controls, autostart: true });
+      await flush();
+      press('[data-setup="more"]'); await flush();
+      press(`[data-fr-plans] [data-value="${way}"]`); await flush();
+      return { opened, cancelled };
+    };
+    it('on the lab\'s host: opened', async () => {
+      const r = await start('github-copilot.signin', 'https://github.com/login/device');
+      expect(r.opened).toEqual(['https://github.com/login/device']);
+      expect(document.querySelector('.k7-setup__lede')?.textContent).toContain('Finish signing in');
+    });
+    it('a look-alike host: not opened, the sign-in is cancelled, one line and Try again', async () => {
+      const r = await start('github-copilot.signin', 'https://github.com.evil.test/login/device');
+      expect(r.opened).toEqual([]);
+      expect(r.cancelled).toEqual(['github-copilot.signin']);
+      expect(document.querySelector('.k7-setup__lede')?.textContent).toBe('The sign-in page was not on github.com, so it was not opened.');
+      expect(document.querySelector('[data-setup="reopen"]')?.textContent).toBe('Try again');
+    });
+    it('plain http, or another lab\'s host: not opened', async () => {
+      expect((await start('github-copilot.signin', 'http://github.com/login/device')).opened).toEqual([]);
+      document.body.replaceChildren();
+      expect((await start('xai.signin', 'https://github.com/login/device')).opened).toEqual([]);
+    });
+  });
   it('Claude Code not signed in: the line to run in a terminal, and Check again', async () => {
     void runFirstRun(new ScriptedSetup([AT_MODELS]), document.body, { providers: providersHost(providerStates()), signins: signinsFor(() => Promise.resolve(NOT_SIGNED_IN)), windowControls: controls, autostart: true });
     await flush();

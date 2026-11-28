@@ -93,6 +93,14 @@ export function onSite(copy: Pick<SigninCopy, 'site'>, page: SigninPage): boolea
 }
 /** what the card says when the page is on another host */
 export const offSite = (copy: Pick<SigninCopy, 'site'>): string => `The sign-in page was not on ${copy.site}, so it was not opened.`;
+/** open a sign-in page in the system browser only when it is on the lab's own host (the card's check, for a caller with no card:
+    the first-run screen). Resolves true once opened; false when the page is anywhere else, and then nothing was opened and the caller
+    says `offSite`'s line. */
+export async function openOnSite(copy: Pick<SigninCopy, 'site'>, url: string, open: (url: string) => Promise<void>): Promise<boolean> {
+  if (!onSite(copy, { url, code: '', expiresAt: null })) return false;
+  await open(url);
+  return true;
+}
 
 /** whole minutes left until `expiresAt`, never under one; null when the host did not say */
 export const minutesLeft = (expiresAt: number | null, now: number = Date.now()): number | null =>
