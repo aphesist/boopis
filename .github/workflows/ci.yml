@@ -371,6 +371,21 @@ jobs:
           PYTHONPATH="$HX_E2E_RUNTIME/hermes-agent" \
           uv run --no-project --python 3.11 --with pytest --with hypothesis --with ruamel.yaml --with "$CONTRAPROVA_SPEC" \
             pytest -q ../../tests/e2e tests/test_exec_sandbox.py
+      - name: what the engine's gateways logged (the e2e homes are temp dirs, gone when the job ends)
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/engine-logs"
+          find /tmp/pytest-of-runner -path '*/hermes-home/logs/*' -type f -size -8M -print0 | tar --null -czf "$RUNNER_TEMP/engine-logs/logs.tgz" -T - || true
+          for f in $(find /tmp/pytest-of-runner -path '*/hermes-home/logs/*' -type f \( -name 'errors.log' -o -name 'gateway.log' \) | sort); do
+            echo "::group::$f"; grep -E ' (WARNING|ERROR|CRITICAL) ' "$f" | tail -n 80 | cut -c1-400; echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-engine-logs
+          path: ${{ runner.temp }}/engine-logs
+          retention-days: 2
+          if-no-files-found: ignore
       - name: WebKitGTK headers (the host's first-run test is a Rust test of its library)
         run: |
           sudo apt-get update
