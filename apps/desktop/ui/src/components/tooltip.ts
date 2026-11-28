@@ -23,6 +23,7 @@ function show(t: HTMLElement, now: boolean): void {
     const n = node;
     cur = t;
     const state = t.getAttribute('data-tip-state'), tone = t.getAttribute('data-tip-tone'), kbd = t.getAttribute('data-kbd');
+    n.toggleAttribute('data-wrap', t.hasAttribute('data-tip-wrap'));
     n.innerHTML = tooltipInner({ label, ...(kbd ? { keys: kbd } : {}), ...(state ? { state: { text: state, tone } } : {}) });
     /* the control's preferred side (its own data-tip-pos or a container's), else below, or above near the window's foot;
        place.ts flips, shifts and keeps clear of a text the container names */

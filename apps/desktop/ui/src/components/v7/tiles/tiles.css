@@ -26,3 +26,34 @@
 .k7-tiles__foot { display: flex; align-items: center; gap: var(--gap-s); margin-top: var(--sp-2); }
 .k7-tiles[data-variant="bots"] .k7-tiles__foot { margin-top: 0; }
 .k7-tiles__note { margin-inline-start: auto; padding-inline-end: var(--gap-s); font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); }
+
+/* ── labs (2c, derived; ob3-boards.js O03's tile: the Card's surface, its line and its light shadow, radius 14, 14 in): a grid with no
+   frame and no foot; four tiles across, each its mark (24) over its name and one status word; compact: the mark (20) beside its name,
+   three across ── */
+.k7-tiles[data-variant="labs"] > .k7-tiles__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
+.k7-tiles[data-variant="labs"][data-compact] > .k7-tiles__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.k7-tiles__lab {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); min-width: 0; height: var(--tile-h);
+  padding: var(--sp-3) var(--sp-2); box-sizing: border-box; border-radius: var(--r-card); background: var(--bg-3); box-shadow: inset 0 0 0 var(--hl) var(--line), var(--shadow-inline);
+  transition: background-color var(--dur-out) var(--ease-out), box-shadow var(--dur-out) var(--ease-out), transform var(--dur-press) var(--ease-sharp);
+}
+.k7-tiles__lab > .k7-tiles__lead { width: auto; height: auto; margin-bottom: var(--sp-1); }
+.k7-tiles__lab > .k7-tiles__name { max-width: 100%; font-size: var(--fs-m); line-height: var(--lh-m); }
+.k7-tiles__lab > [data-kit~="StatusWord"] { font-size: var(--fs-xs); line-height: var(--lh-xs); }
+.k7-tiles__noword { height: var(--lh-xs); }
+.k7-tiles[data-compact] .k7-tiles__lab { flex-direction: row; justify-content: flex-start; gap: var(--sp-2); height: calc(var(--ctl) + var(--sp-2)); padding: 0 var(--sp-3); }
+.k7-tiles[data-compact] .k7-tiles__lab > .k7-tiles__lead { margin-bottom: 0; }
+.k7-tiles[data-compact] .k7-tiles__lab > [data-kit~="StatusWord"] { margin-inline-start: auto; }
+@media (hover: hover) and (pointer: fine) { .k7-tiles__lab:hover { background: color-mix(in srgb, var(--bg-3), var(--text-strong) 4%); transition-duration: var(--dur-1); } }
+.k7-tiles__lab:active { transform: scale(.98); }
+.k7-tiles__lab[aria-expanded="true"] { background: color-mix(in srgb, var(--bg-3), var(--accent) 8%); box-shadow: inset 0 0 0 var(--focus-w) var(--accent); }   /* no shadow after it: the dark sheet's --shadow-inline is none, which a list cannot hold */
+.k7-tiles__lab:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
+/* the entrance (onboarding's motion: 200 ms on the sharp ease, 55 apart, 8 up); reduced motion: no travel, at once */
+.k7-tiles[data-enter] .k7-tiles__lab { animation: k7-tiles-in var(--dur-2) var(--ease-sharp) both; animation-delay: calc((var(--enter-at, 0) + var(--i, 0)) * var(--stagger)); }
+@keyframes k7-tiles-in { from { opacity: 0; transform: translateY(var(--sp-2)); } }
+@media (prefers-reduced-motion: reduce) { .k7-tiles[data-enter] .k7-tiles__lab { animation-name: k7-tiles-dip; } }
+@keyframes k7-tiles-dip { from { opacity: 0; } }
+@media (max-width: 639px) {
+  .k7-tiles[data-variant="labs"] > .k7-tiles__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .k7-tiles[data-variant="labs"][data-compact] > .k7-tiles__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

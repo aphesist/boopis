@@ -18,6 +18,7 @@ export interface SetupPageOpts {
   /** the logomark's state (thinking while a sign-in waits, sleeping) */ markState?: U<string>;
   /** what the step shows under the lede, as kit markup (a Card, a Block of OptionRows, a Composer) */ bodyHTML?: U<string>;
   /** the body is a scene of its own height (Try it's composer), not a card under the lede */ scene?: U<boolean>;
+  /** the page holds a body of any length (2c, "Add another"): no scroll box of its own, the actions follow it, the page scrolls */ flow?: U<boolean>;
   /** a Notice over the body (offline), as kit markup */ noticeHTML?: U<string>;
   actions?: U<readonly SetupAction[]>;
   /** in place of the actions: what is happening, with its figure ("Getting boopis ready", "62%") */ status?: U<{ text: string; figure?: U<string> }>;
@@ -32,7 +33,7 @@ export function setupPage(o: SetupPageOpts): string {
   const acts = o.status
     ? '<div class="k7-setup__status" role="status"><span class="k7-setup__working">' + esc(o.status.text) + '</span>' + (o.status.figure ? '<span class="k7-mono k7-setup__figure">' + esc(o.status.figure) + '</span>' : '') + '</div>'
     : (o.actions ?? []).map((a) => button({ label: a.label, variant: a.primary ? 'primary' : 'secondary', disabled: a.disabled || a.busy, attrs: { 'data-setup': a.value, 'aria-busy': a.busy ? 'true' : null } })).join('');
-  return '<section class="k7-setup"' + kitAttrs('SetupPage', { 'aria-labelledby': 'k7-setup-title', 'data-mark': mark, 'data-scene': o.scene ? '' : null, ...(o.attrs ?? {}) }) + '>' +
+  return '<section class="k7-setup"' + kitAttrs('SetupPage', { 'aria-labelledby': 'k7-setup-title', 'data-mark': mark, 'data-scene': o.scene ? '' : null, 'data-flow': o.flow && !o.scene ? '' : null, ...(o.attrs ?? {}) }) + '>' +
     (mark === 'top' ? '<div class="k7-setup__mark"' + partAttrs('SetupMark') + '>' + logo + '</div>' : '') +
     '<h1 class="k7-setup__title" id="k7-setup-title">' + esc(o.title) + '</h1>' +
     (o.lede ? '<p class="k7-setup__lede">' + esc(o.lede) + '</p>' : '') +
@@ -61,6 +62,7 @@ export const contract = defineContract<SetupPageOpts>({
     markState: 'the logomark\'s state (thinking, sleeping)',
     bodyHTML: 'what the step shows, as kit markup',
     scene: 'the body is a scene with its own height (Try it), not a card',
+    flow: 'the page holds a body of any length: no scroll box of its own, the actions follow it, the page scrolls',
     noticeHTML: 'a Notice over the body, as kit markup',
     actions: 'the buttons, stacked: each a label, primary or not, its value (data-setup), disabled, busy',
     status: 'in place of the actions: what is happening, and its figure',
@@ -70,13 +72,13 @@ export const contract = defineContract<SetupPageOpts>({
     attrs: 'extra attributes on its root: the app\'s handles (an id, data-*, aria-*)'
   },
   events: [],
-  states: ['data-mark', 'data-scene', 'aria-busy'],
+  states: ['data-mark', 'data-scene', 'data-flow', 'aria-busy'],
   parts: ['SetupMark', 'SetupBody', 'SetupActions'],
   tokens: [
-    '--bg-2', '--chrome-y', '--ctl', '--fs-3xl', '--fs-l', '--fs-m', '--fs-xs', '--gap-hair', '--lh-3xl', '--lh-l', '--setup-acts-w', '--setup-acts-y',
-    '--setup-card-w', '--setup-gap', '--setup-head-y', '--setup-hero-h', '--setup-hero-logo', '--setup-hero-w', '--setup-lede-w', '--setup-mark-y',
-    '--setup-scene-h', '--setup-scene-w', '--setup-skip-x', '--setup-skip-y', '--sp-1', '--sp-2', '--sp-3', '--sp-5', '--text', '--text-dim',
-    '--text-strong', '--wc-h', '--wc-w'
+    '--bg-2', '--chrome-y', '--ctl', '--fs-3xl', '--fs-l', '--fs-m', '--fs-xs', '--gap-hair', '--lh-3xl', '--lh-l', '--setup-acts-w',
+    '--setup-acts-y', '--setup-card-w', '--setup-gap', '--setup-head-y', '--setup-hero-h', '--setup-hero-logo', '--setup-hero-w',
+    '--setup-lede-w', '--setup-mark-y', '--setup-scene-h', '--setup-scene-w', '--setup-skip-x', '--setup-skip-y', '--sp-1', '--sp-2',
+    '--sp-3', '--sp-5', '--sp-6', '--text', '--text-dim', '--text-strong', '--wc-h', '--wc-w'
   ],
   a11y: 'A region named by its heading; the actions are Buttons in reading order, the status a live region; the window\'s glyphs a group named Window.',
   boards: ['O-P01', 'O-P01b', 'O-P02', 'O-P03', 'O-P03b', 'O-P03c', 'O-P03d', 'O-P03e', 'O-P04d', 'O-P04c']

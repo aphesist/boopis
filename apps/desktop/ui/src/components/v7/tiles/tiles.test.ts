@@ -27,6 +27,21 @@ describe('story: Tiles', () => {
     expect(el.querySelector('[data-kit-part="TileBot"] [data-orb]')).toBeTruthy();
     expect(el.querySelector('.k7-tiles__note')?.textContent).toBe('Yours get their own jobs next');
   });
+  it('labs: a tile per lab with its mark, name and word, no frame and no foot; one that opens says so; enter staggers them (2c)', () => {
+    const el = put(kit.tiles({ variant: 'labs', label: 'Plans', enter: 2, tiles: [{ label: 'Claude', value: 'a', leadHTML: '<i data-mark></i>', word: { text: 'Signed in', tone: 'ok' } }, { label: 'Gemini', value: 'g', opens: true, chosen: true }, { label: 'Z.ai', value: 'z', opens: true }] }));
+    const t = [...el.querySelectorAll<HTMLElement>('[data-kit-part="LabTile"]')];
+    expect(t.map((x) => x.querySelector('.k7-tiles__name')?.textContent)).toEqual(['Claude', 'Gemini', 'Z.ai']);
+    expect(t[0]?.querySelector('[data-mark]')).toBeTruthy();
+    expect(t[0]?.querySelector('[data-kit~="StatusWord"]')?.textContent).toContain('Signed in');
+    expect(t[1]?.querySelector('.k7-tiles__noword'), 'no word: its line is kept').toBeTruthy();
+    expect(t.map((x) => x.getAttribute('aria-expanded'))).toEqual([null, 'true', 'false']);
+    expect(el.classList.contains('k7-block')).toBe(false);
+    expect(el.querySelector('.k7-tiles__foot')).toBeNull();
+    expect(el.hasAttribute('data-enter')).toBe(true);
+    expect(el.getAttribute('style')).toBe('--enter-at:2');
+    expect(t[2]?.getAttribute('style')).toBe('--i:2');
+    expect(put(kit.tiles({ variant: 'labs', label: 'Keys', compact: true, tiles: [{ label: 'A', value: 'a' }] })).hasAttribute('data-compact')).toBe(true);
+  });
 });
 
 describe('scene: Tiles', () => {
@@ -49,5 +64,16 @@ describe('scene: Tiles', () => {
     el.querySelector<HTMLButtonElement>('[data-value="a"]')?.click();
     expect(el.querySelector('[data-value="a"]')?.getAttribute('aria-pressed')).toBe('false');
     expect(el.querySelector('[data-tiles-act]')?.getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('scene: Tiles (labs)', () => {
+  it('a lab tile only says it was pressed: ui:change with its value, and nothing toggles', () => {
+    const el = put(kit.tiles({ variant: 'labs', label: 'Plans', tiles: [{ label: 'Claude', value: 'anthropic.signin' }] }));
+    const seen: string[] = [];
+    el.addEventListener('ui:change', (e) => { seen.push(String((e as CustomEvent<{ value: string }>).detail.value)); });
+    el.querySelector<HTMLElement>('.k7-tiles__lab')?.click();
+    expect(seen).toEqual(['anthropic.signin']);
+    expect(el.querySelector('.k7-tiles__lab')?.hasAttribute('aria-pressed')).toBe(false);
   });
 });

@@ -392,6 +392,8 @@
   --chat-head-orb-w: 88px;
   --chat-head-orb-h: 72px;
   --tile-h: 100px;
+  --stagger: 55ms;
+  --ease-travel: cubic-bezier(.32, 0, .12, 1);
   --ns-top: 64px;
   --ns-bottom: 250px;
   --ns-wait-w: 520px;
@@ -414,5 +416,5 @@
   --shadow-inline: 0 0 0 0.5px #1c1c1c24; --shadow-pop: 0 0 0 0.5px #1c1c1c2e; --shadow-modal: 0 0 0 0.5px #1c1c1c2e; --float-line: #1c1c1c2e; }
 /* reduced motion (motion.reduced): durations to 1 ms; the loops stop in the components */
 @media (prefers-reduced-motion: reduce) {
-  [data-ui="v7"] { --dur-press: 1ms; --dur-1: 1ms; --dur-out: 1ms; --dur-pop: 1ms; --dur-2: 1ms; --dur-dot: 1ms; --dur-slide: 1ms; --dur-3: 1ms; --mark-dur-in: 1ms; --mark-dur-out: 1ms; }
+  [data-ui="v7"] { --dur-press: 1ms; --dur-1: 1ms; --dur-out: 1ms; --dur-pop: 1ms; --dur-2: 1ms; --dur-dot: 1ms; --dur-slide: 1ms; --dur-3: 1ms; --mark-dur-in: 1ms; --mark-dur-out: 1ms; --stagger: 0ms; }
 }

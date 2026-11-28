@@ -70,6 +70,20 @@ export function markHTML(ref: ModelRef | null | undefined, o: MarkOpts = {}): st
   }
   return '<svg ' + a + ' viewBox="' + v.viewBox + '"' + (v.attrs ? ' ' + v.attrs : '') + '>' + body + '</svg>';
 }
+/** A family's icon as a bare svg, for a mark that names a lab rather than a model (lab-mark.ts): the colour variant where the set has
+    one, drawn in the file's own fills (the menu's light-dark() legibility shift is left out: a lab's mark is never recoloured), else the
+    mono one in currentColor; gradient ids are this copy's own. Null for an icon the set does not have. */
+export function iconSvg(icon: string, colour = true): string | null {
+  const ic = ICONS[icon];
+  if (!ic) return null;
+  const v = colour && ic.color ? ic.color : ic.mono;
+  let body = v.body.replace(/ style="(?:fill|stop-color):light-dark\([^)]*\)"/g, '');
+  if (body.includes(' id="')) {
+    const k = '-lm' + (++uid);
+    body = body.replace(/ id="([^"]+)"/g, ' id="$1' + k + '"').replace(/url\(#([^)]+)\)/g, 'url(#$1' + k + ')');
+  }
+  return '<svg viewBox="' + v.viewBox + '"' + (v.attrs ? ' ' + v.attrs : '') + ' aria-hidden="true" focusable="false">' + body + '</svg>';
+}
 const tpl = typeof document !== 'undefined' ? document.createElement('template') : null;
 function frag(s: string): SVGElement & HTMLElement {
   if (!tpl) throw new Error('model-mark: no document');

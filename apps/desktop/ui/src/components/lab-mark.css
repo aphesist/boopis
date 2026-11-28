@@ -1,0 +1,4 @@
+/* A lab's mark (lab-mark.ts): the lab's own file in a square of --lab-mark, never recoloured; a one-colour mark takes the ink around it. */
+.hx-lab-mark { display: inline-flex; flex: none; width: var(--lab-mark, var(--icon-s)); height: var(--lab-mark, var(--icon-s)); color: var(--text-strong); }
+.hx-lab-mark > svg, .hx-lab-mark > .hx-sso__ink > svg { display: block; width: 100%; height: 100%; }
+.hx-lab-mark > .hx-sso__ink { width: 100%; height: 100%; }

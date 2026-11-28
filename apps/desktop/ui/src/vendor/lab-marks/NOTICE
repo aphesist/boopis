@@ -1,0 +1,42 @@
+Lab marks
+=========
+
+What is here
+  svg/*.svg     the marks of the labs and hosts that Settings › Models and the first run's "Add another" lead with, for the labs whose
+                mark is not already in vendor/signin-marks (the labs' own files) or vendor/model-icons. Copied unchanged: the
+                component (components/lab-mark.ts) drops the <title>, the size and the inline style when it draws one, gives each
+                gradient id a copy of its own, and never touches a path or a colour.
+  Files: openrouter, lmstudio, vllm-color, xiaomimimo, stepfun-color, tencent-color, nvidia-color, arcee-color,
+  upstage-color, gmicloud, huggingface-color, fireworks-color, deepinfra-color, vercel, opencode, kilocode, nebius,
+  novita-color, nousresearch.
+  A file named "-color" is the brand's own colours, drawn as they are; the others are the brand's one-colour mark, drawn in
+  the theme's ink (currentColor), as a black-or-white brand is.
+
+Source
+  @lobehub/icons-static-svg 1.104.0, https://github.com/lobehub/lobe-icons (the same set as vendor/model-icons). Fetched with
+  `npm pack @lobehub/icons-static-svg@1.104.0` into a scratch directory on 28 November 2026; only the files listed above were
+  copied, never the package. These are LobeHub's vectors of each company's published logo, not files from the companies
+  themselves: replace one with the company's own file when it publishes one.
+
+Licence of the icon code (MIT)
+  Copyright (c) 2023 LobeHub
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+  to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions
+  of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+  THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+  CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  IN THE SOFTWARE.
+
+Trademarks
+  The logos are trademarks of their owners (OpenRouter, LM Studio, vLLM, Xiaomi, StepFun, Tencent, NVIDIA, Arcee AI,
+  Upstage, GMI Cloud, Hugging Face, Fireworks AI, DeepInfra, Vercel, OpenCode, Kilo Code, Nebius, Novita AI, Nous
+  Research). The MIT licence covers the icon code, not the marks. boopis uses them only to identify the provider beside its
+  name, and implies no endorsement or affiliation.

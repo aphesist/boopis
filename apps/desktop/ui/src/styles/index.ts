@@ -8,6 +8,7 @@ import '../components/orb.css';
 import '../components/markdown.css';
 import '../components/model-mark.css';
 import '../components/signin-marks.css';
+import '../components/lab-mark.css';
 import '../components/v7/kit-v7.css';   /* the v7 kit: its tokens on a v7 root and its components (wave C moves the screens onto it) */
 import '../host/connectors.css';
 import '../host/notice.css';

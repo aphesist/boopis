@@ -85,6 +85,8 @@
       /* a source runs with its sentence and wraps with it: the boards' `.cite` is `display: inline` and is not among their nowrap pieces
          (kit.css: `.chip, .btn, .badge2, .kbd, .refchip, .you ... { white-space: nowrap }`), boards 12 and K02 (REPASS rule 7, 6f) */
       if (el.matches('.k7-cite')) continue;
+      /* a note tooltip (the kit's Tooltip `wrap`, 2c: a lab's terms behind its info button) wraps at the pop's width by design */
+      if (el.matches('.k7-tip[data-wrap]')) continue;
       const cs = getComputedStyle(el);
       const n = lines(el);
       if (n > 1) add('geometry.wrap', el, 'a single-line control on ' + n + ' lines');

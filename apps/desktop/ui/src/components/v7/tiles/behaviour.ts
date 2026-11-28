@@ -5,6 +5,9 @@ import { emit } from '../events';
     foot's count follows */
 export function wireTiles(el: HTMLElement): void {
   el.addEventListener('click', (e) => {
+    /* a lab's tile only says it was pressed: what it does (a sign-in, a key's field) is the screen's */
+    const lab = (e.target as Element).closest<HTMLButtonElement>('.k7-tiles__lab');
+    if (lab && el.contains(lab)) { emit(lab, 'ui:change', { value: lab.dataset['value'] ?? '' }, true); return; }
     const t = (e.target as Element).closest<HTMLButtonElement>('.k7-tiles__tile');
     if (!t || !el.contains(t)) return;
     const on = t.getAttribute('aria-pressed') !== 'true';

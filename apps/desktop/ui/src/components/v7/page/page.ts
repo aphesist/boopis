@@ -2,6 +2,7 @@
    (docs/kit/RULES.md). */
 import { emptyState } from '../empty-state/empty-state';
 import { sectionHead } from '../section-head/section-head';
+import type { SectionHeadOpts } from '../section-head/section-head';
 import { segmented } from '../segmented/segmented';
 import type { SegItem } from '../segmented/segmented';
 import { attrs, esc, kitAttrs } from '../util';
@@ -28,7 +29,9 @@ export function pageNote(o: PageNoteOpts): string {
   return '<p class="k7-page__note"' + attrs(o.attrs ?? {}) + '>' + o.parts.map((x) => (typeof x === 'string' ? esc(x) : '<button type="button" class="k7-reset k7-page__link"' + attrs(x.attrs) + '>' + esc(x.text) + '</button>')).join('') + '</p>';
 }
 /** a settings section: its heading (4 in from its card) and its card */
-export const section = (title: string, cardHTML: string, count?: string): string => '<div class="k7-section">' + sectionHead({ title, ...(count ? { count } : {}) }) + cardHTML + '</div>';
+/** a settings section: its head and its card; `head` adds to the head (a count, or 2c's lead and info) */
+export const section = (title: string, cardHTML: string, head?: string | Omit<SectionHeadOpts, 'title'>): string =>
+  '<div class="k7-section">' + sectionHead({ title, ...(typeof head === 'string' ? (head ? { count: head } : {}) : head ?? {}) }) + cardHTML + '</div>';
 
 /** what Page promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
 export const contract = defineContract<PageOpts>({

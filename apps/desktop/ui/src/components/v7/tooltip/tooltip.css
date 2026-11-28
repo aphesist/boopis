@@ -15,3 +15,5 @@
 /* a state after the name, in mono: the control's "needs you" in red */
 .k7-tip__state { font-size: var(--fs-2xs); color: var(--text-dim); }
 .k7-tip__state[data-tone="attention"] { color: var(--red-text); }
+/* a note (2c): a sentence or two, wrapped at the pop's width, its lines at the tooltip's own size */
+.k7-tip[data-wrap] { display: block; width: max-content; max-width: var(--pop-w); white-space: normal; }

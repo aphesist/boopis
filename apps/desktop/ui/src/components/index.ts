@@ -69,6 +69,8 @@ export type { CardFactory, CardSize, CardKind, CardOpts, CardLike, CardData } fr
 /* the labs' marks on their sign-in (ADR-0040) and the Store's and Connectors' item marks (conflict 30) */
 export { SIGNIN_BRANDS, signinButton, signinLabel, signinLogo, signinMark } from './signin-marks';
 export type { SigninBrand, SigninButtonOpts } from './signin-marks';
+export { labMark, hasLabMark } from './lab-mark';
+export type { LabMarkOpts } from './lab-mark';
 export { serviceMarkOf, publisherMarkOf, monogram, serviceMarks, serviceMark, packageOf, tileMarkOf, brandMarkHTML, itemTile, connectorKey } from './item-mark';
 export type { ItemRef, ServiceMark } from './item-mark';
 export type { SelectEntry, SelectGroup, SelectOption, MenuEntry, MenuItem } from './select-entries';

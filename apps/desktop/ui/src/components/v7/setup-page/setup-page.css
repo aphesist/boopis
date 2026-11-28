@@ -25,6 +25,12 @@
 .k7-setup__skip { position: absolute; left: var(--setup-skip-x); bottom: var(--setup-skip-y); }
 .k7-setup__wc { position: absolute; right: var(--sp-3); top: var(--chrome-y); display: inline-flex; gap: var(--gap-hair); -webkit-app-region: no-drag; }
 .k7-setup__wc > .k7-ib { width: var(--wc-w); height: var(--wc-h); }
+/* flow (2c): the page holds a body of any length; no scroll box of its own: the page scrolls, the actions follow the body 28 under it,
+   the way out stays at the window's foot */
+.k7-setup[data-flow] { overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(var(--sp-6) + var(--sp-5)); box-sizing: border-box; }
+.k7-setup[data-flow] .k7-setup__body { max-height: none; overflow: visible; }
+.k7-setup[data-flow] .k7-setup__acts { position: static; translate: none; margin-top: var(--setup-gap); flex: none; }
+.k7-setup[data-flow] .k7-setup__skip { position: fixed; }
 /* a short window: the actions follow what the step shows instead of standing at 640 */
 @media (max-height: 760px), (max-width: 639px) {
   .k7-setup { overflow-y: auto; padding-bottom: var(--sp-5); }
@@ -34,3 +40,4 @@
   .k7-setup__acts { position: static; translate: none; margin-top: var(--sp-5); max-width: calc(100% - 2 * var(--sp-5)); }
   .k7-setup__skip { position: static; margin-top: var(--sp-3); }
 }
+@media (max-height: 760px), (max-width: 639px) { .k7-setup[data-flow] .k7-setup__skip { position: static; } }

@@ -41,7 +41,7 @@ const WIRES: ReadonlyArray<readonly [string, (el: HTMLElement) => void]> = [
   ['.k7-row[data-check]', wireCheckRow],                          /* card/: a Row that is a checkbox */
   ['.k7-file[data-action]', wireRowAction],                       /* file-card/: a FileCard that opens */
   ['.k7-hoverbar', wireHoverBar],
-  ['.k7-tiles[data-variant="goals"]', wireTiles],                /* tiles/ */                                 /* hover-bar/ */
+  ['.k7-tiles[data-variant="goals"], .k7-tiles[data-variant="labs"]', wireTiles],                /* tiles/ */                                 /* hover-bar/ */
   ['.k7-queue[data-variant="mod"]', wireQueue],                   /* queue/: a mod's band folds */
   ['.k7-mv', wireModView],                                        /* mod-view/ */
   ['.k7-dock', paintDock],                                        /* dock/ */

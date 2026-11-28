@@ -117,6 +117,7 @@ both.push('--file-w: 260px;',                       /* a file card (kit.css .fil
   '--setup-scene-w: 760px;', '--setup-scene-h: 300px;', '--setup-hero-w: 240px;', '--setup-hero-h: 160px;', '--setup-hero-logo: 96px;',   /* the scene and the hero logomark's stage (.ob-scene, .ob2-hero) */
   '--setup-acts-y: 640px;', '--setup-acts-w: 288px;', '--setup-skip-x: 24px;', '--setup-skip-y: 20px;',   /* the actions stacked at 640, 288 wide; the way out 24 in, 20 up (.ob-acts, .ob-skip) */
   '--ns-q-w: 440px;', '--chat-head-orb-w: 88px;', '--chat-head-orb-h: 72px;', '--tile-h: 100px;',   /* a question on the canvas (ob3 .ob3-nsq); the boopis bot's chat head (.ob3-ch-orb); a goal tile (.ob3-goals .ob-gt) */
+  '--stagger: 55ms;', '--ease-travel: cubic-bezier(.32, 0, .12, 1);',   /* onboarding's motion: a page's parts come in 200 ms, 50 to 60 ms apart (ob2-boards.js C01); the travel ease (ob3-boards.js C01, NEW easings) */
   '--ns-top: 64px;', '--ns-bottom: 250px;', '--ns-wait-w: 520px;', '--ns-wait-top: 40px;', '--ns-mark: 72px;', '--ns-logo: 44px;', '--offer-w: 470px;', '--ns-offer-top: 22px;');   /* the new session's canvas (kit.css .ns, .ns-wait, .ns-mark; sessionnew.js brand) */
 
 const css = `/* Generated from tokens.v7.json by scripts/build-tokens-v7.mjs. Do not edit: run \`pnpm tokens\`. */
@@ -142,7 +143,7 @@ ${lightAnd('[data-shadow="c"]')} {
   --shadow-inline: 0 0 0 0.5px #1c1c1c24; --shadow-pop: 0 0 0 0.5px #1c1c1c2e; --shadow-modal: 0 0 0 0.5px #1c1c1c2e; --float-line: #1c1c1c2e; }
 /* reduced motion (motion.reduced): durations to 1 ms; the loops stop in the components */
 @media (prefers-reduced-motion: reduce) {
-  ${R} { --dur-press: 1ms; --dur-1: 1ms; --dur-out: 1ms; --dur-pop: 1ms; --dur-2: 1ms; --dur-dot: 1ms; --dur-slide: 1ms; --dur-3: 1ms; --mark-dur-in: 1ms; --mark-dur-out: 1ms; }
+  ${R} { --dur-press: 1ms; --dur-1: 1ms; --dur-out: 1ms; --dur-pop: 1ms; --dur-2: 1ms; --dur-dot: 1ms; --dur-slide: 1ms; --dur-3: 1ms; --mark-dur-in: 1ms; --mark-dur-out: 1ms; --stagger: 0ms; }
 }
 `;
 
