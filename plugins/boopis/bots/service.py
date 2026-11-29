@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from ..util.log import get_logger
-from . import defaults, engine_config, guides, homes, store
+from . import defaults, engine_config, guides, homes, main, store
 from .cli import HermesCli
 from .errors import BotExistsError, BotRefusedError, HermesCliError
 
@@ -99,6 +99,9 @@ class BotService:
         patch_settings = store.clean_settings(settings) if settings is not None else None
         patch_approvals = store.clean_approvals(approvals) if approvals is not None else None
         patch_display = store.clean_display(display) if display is not None else None
+        if patch_settings and patch_settings.get("gov") == "governed" and engine_config.backend_of(path) != "local":
+            # its ship writes the workspace here while its file tools would read the other place (ADR-0067)
+            raise BotRefusedError("Governed bots work on this computer. Bring it back first.")
         return store.update(
             path, look=patch_look, settings=patch_settings, approvals=patch_approvals, display=patch_display
         )
@@ -108,7 +111,20 @@ class BotService:
         path = homes.profile_dir(self.root, name)
         if homes.is_archived_name(name):
             raise BotRefusedError("an archived teammate is read only; restore it first")
-        return {"skill": guides.NAME, "version": guides.VERSION, "written": guides.install(path)}
+        answer: dict[str, Any] = {"skill": guides.NAME, "version": guides.VERSION, "written": guides.install(path)}
+        if main.is_main(path):  # the main bot keeps its own skill current too (ADR-0066)
+            answer["main_skill"] = {
+                "skill": main.SKILL_NAME,
+                "version": main.SKILL_VERSION,
+                "written": main.install_skill(path),
+            }
+        return answer
+
+    def mark_main(self) -> dict[str, Any]:
+        """Mark the profile ``boopis`` as the main bot and give it its skill (``bots.main``). Idempotent."""
+        path = homes.profile_dir(self.root, main.NAME)
+        record = store.update(path, main=True)
+        return {**main.describe(), "record": record, "written": main.install_skill(path)}
 
     def toolsets(self, name: str, on: object, off: object) -> dict[str, Any]:
         """Switch toolsets on and off for the teammate, the same on every platform (``engine_config``)."""
@@ -118,6 +134,8 @@ class BotService:
     def project(self, name: str, folder: object) -> dict[str, Any]:
         """Set (or, with ``None``, take away) the teammate's project folder (``engine_config``)."""
         self._live(name)
+        if engine_config.backend_of(homes.profile_dir(self.root, name)) != "local":
+            raise BotRefusedError(engine_config.ELSEWHERE)
         return engine_config.set_project(self.cli, name, folder)
 
     def _live(self, name: str) -> None:
@@ -127,7 +145,7 @@ class BotService:
 
     # ───────── archive, restore, delete: Hermes's own CLI ─────────
     def archive(self, name: str, paused_jobs: Sequence[str] = ()) -> dict[str, Any]:
-        homes.profile_dir(self.root, name)
+        self._not_main(name)
         if homes.is_archived_name(name):
             raise BotRefusedError(f"{name} is already archived")
         target = homes.archive_name(self.root, name)
@@ -160,13 +178,20 @@ class BotService:
         return {"name": original, "path": str(restored), "paused_jobs": paused}
 
     def delete(self, name: str, confirm: object) -> dict[str, Any]:
-        path = homes.profile_dir(self.root, name)
+        path = self._not_main(name)
         if confirm != name:
             raise BotRefusedError("deleting needs the teammate's name as the confirmation", data={"name": name})
         done = self.cli.run(["profile", "delete", name, "--yes"])
         if done.returncode != 0 or path.exists():
             raise HermesCliError(f"could not delete {name}", data={"output": done.output})
         return {"deleted": name, "path": str(path)}
+
+    def _not_main(self, name: str) -> Path:
+        """The profile of ``name``, refused when it is the main bot: it stays (ADR-0066)."""
+        path = homes.profile_dir(self.root, name)
+        if main.is_main(path):
+            raise BotRefusedError("The boopis bot stays. It runs your other bots.")
+        return path
 
     def _rename(self, old: str, new: str) -> None:
         done = self.cli.run(["profile", "rename", old, new])

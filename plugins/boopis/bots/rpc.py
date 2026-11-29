@@ -13,6 +13,10 @@ The rest is Hermes's own ``profiles.*`` and ``cron.manage``.
 ``bots.archive``  ``{name, paused_jobs?}``: Hermes's ``profile rename`` to ``archived--<name>``; notes paused jobs
 ``bots.restore``  ``{name}``: the way back; answers the routines to resume
 ``bots.delete``   ``{name, confirm}``: Hermes's ``profile delete``; ``confirm`` must be the name
+``bots.main``     ``{mark?}``: the main bot's name, role, instructions and look (ADR-0066); with ``mark: true``
+                  the profile ``boopis`` is marked the main bot and given its skill (the host, once it made it)
+
+Neither ``bots.archive`` nor ``bots.delete`` takes the main bot.
 """
 
 from __future__ import annotations
@@ -95,6 +99,15 @@ def bots_delete(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
     return service().delete(_name(params), params.get("confirm"))
 
 
+def bots_main(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
+    from . import main
+
+    mark = params.get("mark", False)
+    if not isinstance(mark, bool):
+        raise InvalidParamsError("mark is true or false", data={"found": repr(mark)})
+    return service().mark_main() if mark else main.describe()
+
+
 HANDLERS: dict[str, Handler] = {
     "bots.read": bots_read,
     "bots.write": bots_write,
@@ -105,4 +118,5 @@ HANDLERS: dict[str, Handler] = {
     "bots.archive": bots_archive,
     "bots.restore": bots_restore,
     "bots.delete": bots_delete,
+    "bots.main": bots_main,
 }

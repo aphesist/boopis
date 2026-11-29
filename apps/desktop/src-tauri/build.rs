@@ -122,6 +122,19 @@ const COMMANDS: &[&str] = &[
     "parked_answer",
     "voice_settings_get",
     "voice_settings_set",
+    "host_capabilities",
+    "onboarding_state",
+    "onboarding_names",
+    "onboarding_places",
+    "onboarding_answer",
+    "onboarding_propose",
+    "onboarding_connector",
+    "places_list",
+    "place_add_server",
+    "place_trust_hostkey",
+    "place_test",
+    "place_remove",
+    "bot_set_place",
 ];
 
 fn main() {

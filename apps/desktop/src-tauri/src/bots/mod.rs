@@ -29,6 +29,9 @@
 pub mod engine;
 pub mod limit;
 pub mod links;
+pub mod main;
+#[cfg(test)]
+mod main_tests;
 pub mod model;
 pub mod run;
 pub mod skills;
@@ -868,6 +871,9 @@ pub struct Marker {
     /// Per bot, the fingerprint of what it was last given (`fingerprint`): a bot whose fingerprint still matches and whose
     /// plugins are all in place is not read again.
     pub prepared: BTreeMap<String, String>,
+    /// boopis made the main bot's profile (`main::ensure`): a profile called `boopis` without the main mark is then the one it
+    /// made, to be marked, never one the owner made before.
+    pub main_made: bool,
 }
 
 impl Marker {

@@ -128,6 +128,19 @@
     "allow-parked-list",
     "allow-parked-answer",
     "allow-voice-settings-get",
-    "allow-voice-settings-set"
+    "allow-voice-settings-set",
+    "allow-host-capabilities",
+    "allow-onboarding-state",
+    "allow-onboarding-names",
+    "allow-onboarding-places",
+    "allow-onboarding-answer",
+    "allow-onboarding-propose",
+    "allow-onboarding-connector",
+    "allow-places-list",
+    "allow-place-add-server",
+    "allow-place-trust-hostkey",
+    "allow-place-test",
+    "allow-place-remove",
+    "allow-bot-set-place"
   ]
 }

@@ -119,7 +119,9 @@ def main() -> int:
     app = str(Path(sys.argv[1]).resolve())
     shot = sys.argv[2] if len(sys.argv) > 2 else None
     stack = subprocess.Popen(
-        [sys.executable, str(HERE / "serve_stack.py"), "--governed-default"],
+        # the app starts the engine itself, as it does for a person: its gateway then holds the app's secret and
+        # host-ops channels, which the main bot's proposal needs (ADR-0066)
+        [sys.executable, str(HERE / "serve_stack.py"), "--governed-default", "--app-gateway"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,
@@ -176,7 +178,8 @@ def main() -> int:
         def text() -> str:
             return call("POST", f"{s}/execute/sync", {"script": "return document.body.innerText", "args": []})["value"]
 
-        wait_for(lambda: find("#hx-btn-new"), "the UI to load (the host connected to Hermes)")
+        # the app starts the engine itself (`--app-gateway`): a cold start of its gateway comes first
+        wait_for(lambda: find("#hx-btn-new"), "the UI to load (the host connected to Hermes)", 180)
         print("ui loaded; connected to the gateway")
         # A Session tab session works in a project folder the person picked (ADR-0057: `session.create` carries `cwd`,
         # and nothing starts without one). The folder chooser is the system's own dialog, which a driver cannot answer,
@@ -206,7 +209,7 @@ def main() -> int:
             v = call("POST", f"{s}/execute/sync", {"script": SHOWN_COMPOSER, "args": []})["value"]
             return next(iter(v.values())) if isinstance(v, dict) and v else None
 
-        composer = wait_for(composer_or_setup, "the composer")
+        composer = wait_for(composer_or_setup, "the composer", 180)
         call("POST", f"{s}/element/{composer}/value", {"text": f"@@reply {REPLY}@@"})
 
         def agent_text() -> str:  # the agent's prose only: the user's own message also holds the directive
@@ -230,6 +233,11 @@ def main() -> int:
         time.sleep(1)
         print("streamed reply seen in the window:", REPLY)
         hide_and_return(s, display_file, agent_text)
+        try:
+            onboarding(s, Path(info["home"]))
+        except (AssertionError, SystemExit):
+            dump_logs(Path(info["home"]))
+            raise
         # A fresh first start, a whole session and a hide later: the engine has installed no plugin of its own accord.
         foreign = foreign_plugins(Path(info["home"]))
         assert not foreign, f"the engine installed plugins by itself into the private home: {foreign}"
@@ -254,6 +262,66 @@ def main() -> int:
         if stack.stdin:
             stack.stdin.close()
         stack.wait(60)
+
+
+def invoke(s: str, command: str, args: dict | None = None, timeout: float = 240) -> object:
+    """One host command from the window's page, as the app's own code calls it (``__TAURI_INTERNALS__.invoke``)."""
+    call("POST", f"{s}/timeouts", {"script": int(timeout * 1000)})
+    script = (
+        "const done = arguments[arguments.length - 1];"
+        "window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1])"
+        ".then((v) => done({ok: v === undefined ? null : v}),"
+        " (e) => done({err: (e && (e.message || e.code)) ? String(e.message || e.code) : JSON.stringify(e)}));"
+    )
+    got = call("POST", f"{s}/execute/async", {"script": script, "args": [command, args or {}]}, timeout=timeout + 30)[
+        "value"
+    ]
+    if not isinstance(got, dict) or "ok" not in got:
+        raise SystemExit(f"{command} failed: {got}")
+    return got["ok"]
+
+
+def main_bot(home: Path) -> dict | None:
+    """The main bot's record and whether its home has the boopis plugin enabled, once the app made and prepared it."""
+    from ruamel.yaml import YAML
+
+    bot = home / "profiles" / "boopis"
+    try:
+        record = json.loads((bot / "boopis" / "bot.json").read_text())
+        cfg = YAML(typ="safe").load((bot / "config.yaml").read_text()) or {}
+    except (OSError, ValueError):
+        return None
+    enabled = "boopis" in [str(n) for n in ((cfg.get("plugins") or {}).get("enabled") or [])]
+    skill = (bot / "skills" / "boopis-team" / "SKILL.md").is_file()
+    return record if record.get("main") is True and enabled and skill else None
+
+
+def onboarding(s: str, home: Path) -> None:
+    """The first run's bot part against the real host (ADR-0066): a fresh first start made the main bot; the host says
+    onboarding-v1; each answer is kept; propose is a turn of the main bot whose plan is in the plans list."""
+    record = wait_for(lambda: main_bot(home), "the main bot, made and prepared at the first start", 180)
+    print("the main bot was made at the first start:", record.get("look"))
+    assert "onboarding-v1" in invoke(s, "host_capabilities")
+    for step, value in (("name", "Sam Rivera"), ("place", "here"), ("bots", "todo")):
+        invoke(s, "onboarding_answer", {"step": step, "value": value})
+    kept = invoke(s, "onboarding_state")
+    assert kept["answers"]["name"] == "Sam Rivera" and kept["answers"]["place"] == "here", kept
+    assert kept["bots"] == "todo", kept
+    places = invoke(s, "onboarding_places")
+    # this computer first; a container only where docker or podman answers (ADR-0067); no server was added
+    assert places[0]["id"] == "here" and {p["id"] for p in places} <= {"here", "container"}, places
+    listed_places = invoke(s, "places_list")
+    assert listed_places[0]["kind"] == "here" and listed_places[0]["state"] == "ready", listed_places
+    time.sleep(3)  # the gateway loads the main bot's plugin after its preparation
+    plan = invoke(s, "onboarding_propose", {"goals": ["Code and reviews"]}, timeout=300)
+    assert isinstance(plan, str) and len(plan) == 64, plan
+    listed = invoke(s, "team_plans_list", {"all": True})["plans"]
+    mine = [p for p in listed if p["plan_hash"] == plan]
+    assert mine and mine[0]["state"] == "proposed", listed
+    assert invoke(s, "onboarding_state")["answers"]["goals"] == ["Code and reviews"]
+    offer = invoke(s, "onboarding_connector")
+    assert offer is None or offer["id"], offer
+    print("the main bot proposed plan", plan[:12], "for the onboarding; the connector offered:", offer)
 
 
 def hide_and_return(s: str, display_file: Path, agent_text) -> None:

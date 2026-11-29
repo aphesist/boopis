@@ -701,9 +701,19 @@ def test_the_tools_are_registered_in_toolset_boopis_and_hidden_without_hx(
 
     rt, state, ctx = make_session()
     boopis.register(ctx)
-    assert set(ctx.tools) == {"pack", "exec", "ship", "dispatch", "request_input", "request_credential", "ask"}
+    assert set(ctx.tools) == {
+        "pack",
+        "exec",
+        "ship",
+        "dispatch",
+        "request_input",
+        "request_credential",
+        "ask",
+        "house_propose_team",
+    }
     assert {t["toolset"] for t in ctx.tools.values()} == {"boopis"}
     assert hx_ready() is True
+    assert ctx.tools["house_propose_team"]["check_fn"]() is False  # not the main bot's home, and no host here
     # the handler is the tool: JSON string in, JSON string out, never an exception
     got = json.loads(ctx.tools["pack"]["handler"]({"items": [{"op": "status"}]}, session_id=SID))
     assert "[status]" in got["text"]

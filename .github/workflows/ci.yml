@@ -362,6 +362,10 @@ jobs:
             auth="x-access-token:${CONTRAPROVA_TOKEN}@"
           fi
           echo "CONTRAPROVA_SPEC=contraprova @ git+https://${auth}github.com/aphesist/contraprova@${sha}" >> "$GITHUB_ENV"
+      - name: an OpenSSH server (the places test runs a bot on an sshd on the loopback; it skips without one)
+        run: |
+          sudo apt-get install -y --no-install-recommends openssh-server || { sudo apt-get update && sudo apt-get install -y --no-install-recommends openssh-server; }
+          sudo systemctl stop ssh || true
       - name: the plugin's end-to-end suite, and the sandbox tests that need Hermes's modules
         working-directory: plugins/boopis
         env:
@@ -370,7 +374,7 @@ jobs:
         run: |
           PYTHONPATH="$HX_E2E_RUNTIME/hermes-agent" \
           uv run --no-project --python 3.11 --with pytest --with hypothesis --with ruamel.yaml --with "$CONTRAPROVA_SPEC" \
-            pytest -q ../../tests/e2e tests/test_exec_sandbox.py
+            pytest -q -rs ../../tests/e2e tests/test_exec_sandbox.py
       - name: what the engine's gateways logged (the e2e homes are temp dirs, gone when the job ends)
         if: always()
         run: |

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-onboarding-names"
+description = "Enables the onboarding_names command without any pre-configured scope."
+commands.allow = ["onboarding_names"]
+
+[[permission]]
+identifier = "deny-onboarding-names"
+description = "Denies the onboarding_names command without any pre-configured scope."
+commands.deny = ["onboarding_names"]

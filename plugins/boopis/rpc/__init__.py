@@ -63,6 +63,7 @@ CAPABILITIES = (
     "bots.archive",
     "bots.restore",
     "bots.delete",
+    "bots.main",
     "store-v1",
     "store.prepare",
     "store.confirm",

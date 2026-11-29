@@ -38,6 +38,7 @@ A hard deny (never an ask), for **every** session, bot or owner, as `denied_read
 | `<root>/gateway.sock`, `<root>/gateway.sock.path` and the socket the pointer names | the engine's control socket mints tickets for any process of the owner (P2) | `//**/gateway.sock`, `//**/gateway.sock.path` | `<root>` and every `<root>/profiles/*`; the pointer's target read once at load | new |
 | The host's socket folder: `host.sock` (secrets), `host-ops.sock` (`team-ops.sock`), `activity.sock` (w30/local-api-0.2) | the host's channels; activity datagrams are unauthenticated, so a bot could forge presence | `//**/boopis/host.sock`, `//**/boopis/**/host.sock` (done), `//**/boopis/**/host-ops.sock`, `//**/boopis/**/activity.sock` | `BOOPIS_HOST_SECRETS_SOCKET` (done); its folder | partly done |
 | `<root>/boopis/activity.json` | names the activity socket | `//**/boopis/activity.json` | `<root>` | new |
+| `<root>/boopis/places/keys/*` | the SSH keys boopis made for servers (ADR-0067) | `//**/boopis/places/keys/**` | `<root>` (the folder) | new |
 | `<profile>/boopis/host-channel.json`, `.hx-journal-key` | old rendezvous token, hx journal key | (as today) | (as today) | done |
 
 The pointer `gateway.sock.path` exists because the engine binds elsewhere when the home path is too long for `sun_path` (`apps/desktop/src-tauri/src/hermes/control.rs` `socket_path`); the plugin reads it at load and adds the target, the same way it adds the secret socket from the environment.
@@ -57,7 +58,7 @@ A hard deny for **bot sessions** (a session whose `SessionPolicy.bot` is set). T
 | `<root>/plugins/boopis/**`, `<root>/profiles/*/plugins/boopis/**` | the plugin's own installed copy, including `policy/defaults.json` and `policy/bot_tiers.json` |
 | `<app data>/audit/**`, `<app data>/house/**`, `<app data>/room-holds.json` | the audit trail, plans and snapshots (`team-ops.md`), held room messages |
 
-Matching uses `//` globs in a new list `governance_write_paths` in `defaults.json` (data, rule 6), plus computed locations under `<root>` as H1 does. Reading these files stays allowed: a bot may explain its own tiers.
+Where bots work (`<root>/boopis/places.json`, `<root>/boopis/places/**`, ADR-0067) is on that list too. Matching uses `//` globs in a new list `governance_write_paths` in `defaults.json` (data, rule 6), plus computed locations under `<root>` as H1 does. Reading these files stays allowed: a bot may explain its own tiers.
 
 ## 5. H3: denied command words
 

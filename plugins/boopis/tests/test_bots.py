@@ -486,3 +486,23 @@ def test_the_read_says_each_teammates_project_folder_and_what_is_wrong_with_it(
     assert (rows["atlas"]["project"], rows["atlas"]["project_problem"]) == (str(repo), None)
     assert rows["nina"]["project_problem"] == f"{tmp_path / 'gone'} is not a folder on this computer"
     assert (rows["moss"]["project"], rows["moss"]["project_problem"]) == (None, None)
+
+
+def test_a_bot_that_works_elsewhere_keeps_its_folder_there_and_stays_ungoverned(
+    root: Path, svc: BotService, tmp_path: Path
+) -> None:
+    """ADR-0067: the host writes ``terminal.backend``; a bot on a server or in a container has no project folder here, and
+    governed mode (whose ship writes this computer's workspace) is refused until it comes back."""
+    pytest.importorskip("hermes_yaml")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (make_profile(root, "remy") / "config.yaml").write_text("terminal:\n  backend: ssh\n  cwd: ~/work\n")
+    with pytest.raises(BotRefusedError, match="elsewhere"):
+        svc.project("remy", str(repo))
+    with pytest.raises(BotRefusedError, match="Governed bots work on this computer"):
+        svc.write("remy", settings={"gov": "governed"})
+    svc.write("remy", settings={"gov": "ungoverned"})
+    row = next(b for b in svc.read_all()["bots"] if b["name"] == "remy")
+    assert (row["project"], row["project_problem"]) == (None, None)
+    (root / "profiles" / "remy" / "config.yaml").write_text("terminal:\n  backend: local\n")
+    assert svc.project("remy", str(repo)) == {"project": str(repo.resolve())}

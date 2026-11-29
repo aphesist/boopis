@@ -29,8 +29,10 @@ pub mod local;
 pub mod local_api;
 pub mod migrate;
 pub mod model_names;
+pub mod onboarding;
 pub mod os;
 pub mod paths;
+pub mod places;
 pub mod providers;
 pub mod renderer;
 pub mod resources;
@@ -188,6 +190,19 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::parked_answer,
             commands::voice_settings_get,
             commands::voice_settings_set,
+            commands::host_capabilities,
+            commands::onboarding_state,
+            commands::onboarding_names,
+            commands::onboarding_places,
+            commands::onboarding_answer,
+            commands::onboarding_propose,
+            commands::onboarding_connector,
+            commands::places_list,
+            commands::place_add_server,
+            commands::place_trust_hostkey,
+            commands::place_test,
+            commands::place_remove,
+            commands::bot_set_place,
         ])
         .events(collect_events![
             ConnectionStateEvent,
@@ -199,6 +214,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             EngineUpdateEvent,
             RoomHeldEvent,
             house::PlansChangedEvent,
+            places::PlaceChangedEvent,
             rules::RulesChangedOutsideEvent,
             commands::ConnectorRestartEvent
         ])
@@ -697,7 +713,27 @@ pub fn run() {
                 speech_model.as_deref(),
                 &limits.dictation,
             );
+            // Where bots work (ADR-0067): a key boopis made for a server is written again from the secret store when its
+            // file went missing.
+            let place_events = app.handle().clone();
+            let places = Arc::new(
+                places::Places::new(
+                    secrets.clone(),
+                    Arc::new(places::ssh::OpenSsh),
+                    Arc::new(places::container::System),
+                )
+                .with_sink(Arc::new(move |e| {
+                    if let Err(err) = tauri_specta::Event::emit(&e, &place_events) {
+                        tracing::debug!(error = %err, "could not tell the windows a place changed");
+                    }
+                })),
+            );
+            {
+                let (p, root) = (places.clone(), supervisor.environment().hermes_root());
+                tauri::async_runtime::spawn(async move { p.restore_keys(&root).await });
+            }
             app.manage(AppState {
+                places,
                 dictation,
                 local_api: local_api.clone(),
                 chatgpt,
