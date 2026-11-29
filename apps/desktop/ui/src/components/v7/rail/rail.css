@@ -14,17 +14,21 @@
 .k7-flag { position: absolute; right: var(--gap-s); bottom: var(--gap-s); width: var(--dot); height: var(--dot); border-radius: var(--r-pill); background: var(--owe); box-shadow: 0 0 0 var(--flag-ring) var(--bg-1); }
 .k7-rail__rule { flex: none; width: var(--sp-5); margin: var(--gap-s) 0; border: 0; height: var(--hl); background: var(--line-strong); }
 /* a room's three orbs, as the boards place them (kit.js cluster): on a circle of 0.62 of an orb around the middle of a box 2.5 orbs wide */
-/* each orb sits on the middle of a 14/20 line in its place, as the boards' inline orbs do: that is the cluster's 3.8 px drop in its tile */
-.k7-rail__tri { position: relative; display: inline-block; flex: none; width: calc(2.5 * var(--s)); height: calc(2.5 * var(--s)); font-size: var(--fs-m); line-height: var(--lh-m); }
+/* each orb at its own place, a block (no text line under it: the boards' inline orbs dropped the cluster 3.8 px, 5.3 on the compact
+   rail), so the orbs' box is the tile's middle (owner test 1, 12) */
+.k7-rail__tri { position: relative; display: block; flex: none; width: calc(2.5 * var(--s)); height: calc(2.5 * var(--s)); line-height: 0; }
 .k7-rail__tri[data-one] { width: var(--s); height: var(--s); }   /* one member left: the box is its orb */
-.k7-rail__tri > span { position: absolute; left: var(--x); top: var(--y); }
-.k7-rail__tri > span > .ui-orb { display: inline-block; vertical-align: middle; }
+.k7-rail__tri > span { position: absolute; left: var(--x); top: var(--y); display: block; width: var(--s); height: var(--s); }
+.k7-rail__tri > span > .ui-orb { display: block; }
 .k7-rail__tri > span > .ui-orb > orb-avatar { display: block; }
 .k7-rail__cluster { line-height: 0; }
 /* a room's cluster and its "+N" (decided, owner, 25 November 2026): the chip clear of the orbs, on the cluster's right, on its middle, a filled
    pill in the line stack's counter colours, set in the kit's smallest type step and scaled to half a cluster orb's height, so the compact
    rail's is smaller than the standard one's. Where the engine cannot divide two lengths (no typed arithmetic) it stays at that type step */
-.k7-rail__cluster { display: inline-flex; align-items: center; gap: var(--gap-hair); line-height: 0; }
+/* the cluster's orbs stand on the rail's axis like every other item (owner test 1, 12), so the "+N" does not take room beside them: it
+   sits just right of the orbs, on their middle (with three shown the orbs fill 2.07 orbs of the 2.5 box) */
+.k7-rail__cluster { position: relative; display: inline-flex; align-items: center; line-height: 0; }
+.k7-rail__more-at { position: absolute; top: 0; bottom: 0; left: calc(50% + 1.04 * var(--s) + var(--gap-hair)); display: flex; align-items: center; }   /* holds the zoomed chip in place, unzoomed */
 .k7-rail__more::before, .k7-ask__more::before { content: attr(data-more); }
 /* also an AskCard's several askers (ask-card.css .k7-ask__askers): the same chip at half a 16 orb */
 .k7-rail__more, .k7-ask__more {

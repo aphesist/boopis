@@ -41,7 +41,7 @@
 .ui-scroll--x { overflow: auto hidden; }
 .ui-scroll--both { overflow: auto; }
 .ui-scroll--bare { scrollbar-width: none; }
-.ui-scroll--bare::-webkit-scrollbar { display: none; }
+.ui-scroll--bare::-webkit-scrollbar { display: none; width: 0; height: 0; }   /* width 0 too: an engine that keeps a hidden bar's column would move what is centred in it */
 .ui-scroll--inset-end::-webkit-scrollbar-track { margin-block-end: var(--r-outer, 0px); }
 .ui-scroll--inset-both::-webkit-scrollbar-track { margin-block: var(--r-outer, 0px); }
 .ui-scroll--stable { overflow-y: scroll; --scroll-gutter: var(--scroll-size); }

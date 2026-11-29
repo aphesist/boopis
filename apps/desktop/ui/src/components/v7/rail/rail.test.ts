@@ -34,9 +34,13 @@ describe('story: Rail', () => {
     const three = tri(3), mid = 15 * 1.25 - 15 / 2, pts = at(three);
     expect(three.hasAttribute('data-one')).toBe(false);
     expect(pts).toHaveLength(3);
-    expect(pts[0]!.y).toBeCloseTo(mid - 15 * 0.62, 5);   /* the first at the top */
-    expect(pts.reduce((a, p) => a + p.x, 0) / 3).toBeCloseTo(mid, 5);
-    expect(pts.reduce((a, p) => a + p.y, 0) / 3).toBeCloseTo(mid, 5);
+    expect(pts[0]!.y).toBeLessThan(pts[1]!.y);   /* the first at the top */
+    expect(pts[1]!.y).toBeCloseTo(pts[2]!.y, 1);
+    expect(pts[1]!.y - pts[0]!.y).toBeCloseTo(15 * 0.62 * 1.5, 1);   /* on a circle of 0.62 of an orb */
+    /* the orbs' own box is on the box's middle, both ways (owner test 1, 12), not the circle's centre */
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(mid, 1);
+    expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(mid, 1);
   });
 });
 

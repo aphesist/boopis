@@ -273,9 +273,11 @@
          foot's buttons sit on the rail's middle line, within 1 px */
       for (const rl of scope.querySelectorAll('[data-kit~="Rail"]')) {
         if (!vis(rl)) continue;
-        const rr = rl.getBoundingClientRect(), axis = rr.left + rl.clientWidth / 2;   /* the client box: a bar, if any, is not the rail */
-        const items = [...rl.querySelectorAll(':scope > .k7-seg, .k7-tile, .k7-tile .ui-orb, .k7-rail__cluster, .k7-rail__rule, .k7-rail__foot > .k7-ib')];
-        const toggle = document.querySelector('#hx-chrome .k7-chrome__start > .k7-ib');
+        const rr = rl.getBoundingClientRect(), axis = rr.left + rr.width / 2;   /* the whole rail's middle: the toggle's */
+        if (rl.offsetWidth - rl.clientWidth > 0.5) add('centre', rl, `a scrollbar's column takes ${rl.offsetWidth - rl.clientWidth}px of the rail, so what it centres sits off the toggle's axis`);
+        const items = [...rl.querySelectorAll(':scope > .k7-seg, .k7-tile, .k7-tile > .ui-orb, .k7-rail__tri, .k7-rail__rule, .k7-rail__foot > .k7-ib')];
+        /* the sidebar toggle stands over the rail where the rail takes room (from 640 px; under it the sidebar is a drawer) */
+        const toggle = innerWidth >= 640 && document.querySelector('#hx-chrome .k7-chrome__start > .k7-ib');
         if (toggle && vis(toggle) && toggle.getBoundingClientRect().right <= rr.right + 1) items.push(toggle);
         for (const it of items) {
           if (!vis(it)) continue;

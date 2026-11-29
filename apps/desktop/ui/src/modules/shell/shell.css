@@ -230,6 +230,11 @@ html[data-right-tools] :is(.hx, .hx-probe) { --right-w: min(520px, 100vw); }   /
 /* the rail's width (88, v7 7) for the whole window: the layout reads it from the probe */
 .hx, .hx-probe { --sb-rail-w: 88px; --hx-rail-w: 88px; }
 @media (max-width: 1199px) { .hx, .hx-probe { --sb-rail-w: 64px; --hx-rail-w: 64px; } }
+/* a rail size the person chose (Settings > Appearance > Rail size, chrome.ts `data-rail-size`) holds at every width: the rail's host,
+   the sidebar toggle's cell and the kit's Rail take the same width, so every item shares the toggle's axis (owner test 1, 12: a Compact
+   rail stood in the 88 host of a wide window, 12 px left of the toggle; a Standard one in the 64 host of a narrow window, cut) */
+.hx[data-rail-size="a"], .hx-probe[data-rail-size="a"] { --sb-rail-w: 88px; --hx-rail-w: 88px; }
+.hx[data-rail-size="b"], .hx-probe[data-rail-size="b"] { --sb-rail-w: var(--rail-b-w); --hx-rail-w: var(--rail-b-w); }
 /* the app's root is the v7 root: its --bg-2 is the ground under the floating chrome in both tabs */
 /* a phone-wide window has no room for the hint beside the title pill: ctrl K (and the palette's other ways) still open search */
 @media (max-width: 639px) { .hx-bar .k7-search-hint { display: none; } }

@@ -31,7 +31,7 @@ export function rail(o: RailOpts): string {
     const shown = g.members.slice(0, 3), more = g.members.length - shown.length + Math.max(0, Math.floor(g.extra ?? 0));
     return '<button class="k7-reset k7-tile" type="button"' + attrs({ 'aria-label': g.name + ': ' + g.members.map((m) => m.name).join(', '), 'aria-current': g.current ? 'page' : null, 'data-tip': g.name, 'data-tip-pos': 'right', ...(g.attrs ?? {}) }) + '>' +
       '<span class="k7-rail__cluster" style="--s:' + Math.round(orb * 0.42) + 'px">' + railCluster(shown, Math.round(orb * 0.42)) +
-      (more ? '<span class="k7-rail__more"' + partAttrs('RailMore', { 'aria-hidden': 'true', 'data-more': '+' + more }) + '></span>' : '')   /* drawn, not written (as the line stack's): the tile's name says every member */ + '</span></button>';
+      (more ? '<span class="k7-rail__more-at"><span class="k7-rail__more"' + partAttrs('RailMore', { 'aria-hidden': 'true', 'data-more': '+' + more }) + '></span></span>' : '')   /* drawn, not written (as the line stack's): the tile's name says every member */ + '</span></button>';
   }).join('');
   const tabs = o.tabs ? segmented({ label: 'View', variant: 'tabs', upright: true, value: o.tabs.value, items: o.tabs.items, attrs: { 'data-rail-tabs': '', ...(o.tabs.attrs ?? {}) } }) : '';
   return '<nav class="k7-rail"' + kitAttrs('Rail', { 'data-size': b ? 'b' : 'a', 'data-tabs': o.tabs ? '' : null, 'aria-label': o.newLabel === 'New session' ? 'Sessions' : 'Bots', ...(o.attrs ?? {}) }) + '>' + tabs + o.bots.map(tile).join('') +
@@ -43,10 +43,15 @@ export function rail(o: RailOpts): string {
     one orb's (`data-one`), so the orb, and the orb with its "+N", stay on the tile's middle (no board draws a room of one) */
 function railCluster(members: readonly BotLike[], size: number): string {
   if (!members.length) return '';
+  /* on a circle of 0.62 of an orb (kit.js cluster), then moved so the orbs' own box is on the box's middle both ways: the tile's
+     middle is the rail's axis, for every rail size (owner test 1, 12: a compact pair sat 5.3 px low, on the boards' text line) */
   const one = members.length === 1, r = one ? 0 : size * 0.62, c = one ? size / 2 : size * 1.25;
+  const pts = members.map((_, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / members.length; return [r * Math.cos(a), r * Math.sin(a)] as const; });
+  const mx = (Math.min(...pts.map((p) => p[0])) + Math.max(...pts.map((p) => p[0]))) / 2, my = (Math.min(...pts.map((p) => p[1])) + Math.max(...pts.map((p) => p[1]))) / 2;
+  const at = (v: number): string => String(Math.round(v * 100) / 100);
   return '<span class="k7-rail__tri"' + attrs({ 'data-one': one ? '' : null }) + '>' + members.map((m, i) => {
-    const a = -Math.PI / 2 + (i * 2 * Math.PI) / members.length;
-    return '<span style="--x:' + (c + r * Math.cos(a) - size / 2) + 'px;--y:' + (c + r * Math.sin(a) - size / 2) + 'px">' + orbHtml({ ...m, state: 'idle', attention: null }, { size, rest: true }) + '</span>';
+    const [x, y] = pts[i] as readonly [number, number];
+    return '<span style="--x:' + at(c + x - mx - size / 2) + 'px;--y:' + at(c + y - my - size / 2) + 'px">' + orbHtml({ ...m, state: 'idle', attention: null }, { size, rest: true }) + '</span>';
   }).join('') + '</span>';
 }
 

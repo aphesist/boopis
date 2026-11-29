@@ -99,6 +99,26 @@
   "w": 426,
   "h": 900
  },
+ "compact-chosen-at-any-width-owner-test-1-12@bone": {
+  "sha": "85a106a5caf72f91dedf16b43d2b44a608651eaf",
+  "w": 88,
+  "h": 900
+ },
+ "compact-chosen-at-any-width-owner-test-1-12@catalog": {
+  "sha": "a9b30900c6175c7436421c8ff95810e0d1817b89",
+  "w": 88,
+  "h": 900
+ },
+ "compact-chosen-at-any-width-owner-test-1-12@graphite": {
+  "sha": "a9b30900c6175c7436421c8ff95810e0d1817b89",
+  "w": 88,
+  "h": 900
+ },
+ "compact-chosen-at-any-width-owner-test-1-12@typewriter": {
+  "sha": "a9b30900c6175c7436421c8ff95810e0d1817b89",
+  "w": 88,
+  "h": 900
+ },
  "new-bot-focused@bone": {
   "sha": "d29f4b7dfbc3d6376a085729d0e15a7d0f336742",
   "w": 112,
@@ -299,6 +319,26 @@
   "w": 112,
   "h": 900
  },
+ "standard-chosen-at-any-width-owner-test-1-12@bone": {
+  "sha": "ad2c539ba154eec6f6e0c813e6ea50ee939589cf",
+  "w": 112,
+  "h": 900
+ },
+ "standard-chosen-at-any-width-owner-test-1-12@catalog": {
+  "sha": "e01b3fbeee862382e80bdc8c5c557fff47fae832",
+  "w": 112,
+  "h": 900
+ },
+ "standard-chosen-at-any-width-owner-test-1-12@graphite": {
+  "sha": "e01b3fbeee862382e80bdc8c5c557fff47fae832",
+  "w": 112,
+  "h": 900
+ },
+ "standard-chosen-at-any-width-owner-test-1-12@typewriter": {
+  "sha": "e01b3fbeee862382e80bdc8c5c557fff47fae832",
+  "w": 112,
+  "h": 900
+ },
  "the-owner-s-seven-and-two-groups@bone": {
   "sha": "89d1f05b270a1da49069176bcb30424829d39754",
   "w": 112,
@@ -320,22 +360,22 @@
   "h": 900
  },
  "twelve-bots-five-groups-scrolled-to-the-end@bone": {
-  "sha": "8ce0edaa5a71a4a7195e2832840f851daa455ce4",
+  "sha": "a8dc2913506083190fc253b296101d3bbb34c040",
   "w": 112,
   "h": 900
  },
  "twelve-bots-five-groups-scrolled-to-the-end@catalog": {
-  "sha": "7d68342d6ea0569011fb489a08331b730e5109b7",
+  "sha": "b77e45510010b3f9ca4f20022d5ba24187bdca7f",
   "w": 112,
   "h": 900
  },
  "twelve-bots-five-groups-scrolled-to-the-end@graphite": {
-  "sha": "e73171776c7f2b131875c1e70829dbf63426aa8d",
+  "sha": "c93ad127d9e6901679f9b7983dd14b3d53e1d74f",
   "w": 112,
   "h": 900
  },
  "twelve-bots-five-groups-scrolled-to-the-end@typewriter": {
-  "sha": "e73171776c7f2b131875c1e70829dbf63426aa8d",
+  "sha": "c93ad127d9e6901679f9b7983dd14b3d53e1d74f",
   "w": 112,
   "h": 900
  },

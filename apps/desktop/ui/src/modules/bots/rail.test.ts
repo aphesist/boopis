@@ -76,7 +76,7 @@ describe('the rail', () => {
     expect(six.querySelectorAll('orb-avatar')).toHaveLength(3);
     expect(six.querySelector('.ui-stack__more')).toBeNull();
     expect(q('.k7-rail__more', paper).getAttribute('data-more')).toBe('+3');
-    expect(q('.k7-rail__more', paper).previousElementSibling).toBe(six);
+    expect(q('.k7-rail__more', paper).parentElement?.previousElementSibling).toBe(six);   /* in its holder beside the orbs (owner test 1, 12) */
   });
   it('says a room\'s name and who is in it, and the cluster adds no tooltip of its own', () => {
     const release = q('.k7-tile[data-gid="room-release"]', rail());

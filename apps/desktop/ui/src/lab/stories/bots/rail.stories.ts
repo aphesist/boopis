@@ -3,7 +3,7 @@
    foot; with no bots, one, the owner's seven and twelve, and no groups, one, the owner's two and five (two to six members). Under
    1200 px of window it is the compact rail (44 on 64). Every state runs dark and light. */
 import type { AppCtx, ProviderSpec, State, Story } from '../../types';
-import { railRoster, railSettled } from '../../rail-fixtures';
+import { chooseRailSize, railRoster, railSettled } from '../../rail-fixtures';
 import type { RailBots, RailGroups } from '../../rail-fixtures';
 
 const st = (tags: State['tags'], provider: ProviderSpec, setup: (c: AppCtx) => Promise<void>, extra: Partial<State> = {}): State => ({ tags, app: { provider, setup }, ...extra });
@@ -26,6 +26,8 @@ const tipOn = (sel: string) => async (c: AppCtx): Promise<void> => {
   if (b && side && b.getBoundingClientRect().right <= side.getBoundingClientRect().right + 0.5) { b.focus(); c.hx.tooltip.show(b); }
   await c.wait(250);
 };
+/** the rail at a size the person chose (Settings > Appearance > Rail size), whatever the window's width (each state boots with the lab's settings cleared) */
+const sized = (size: 'a' | 'b') => async (c: AppCtx): Promise<void> => { chooseRailSize(size, c.hx.emit); await c.wait(200); await rail('iris')(c); };
 const MOCK = { url: '/v6/__index.html', note: 'the mock collapses to the rail with ctrl shift B; its Bots tab is alt+2' };
 
 const story: Story = {
@@ -48,6 +50,8 @@ const story: Story = {
     'New bot focused': st(['focus'], roster(7, 2), rail('iris'), { force: [{ sel: '#hx-rail [data-rail-act="new"]', state: 'focus' }] }),
     'a group\'s tooltip': st(['tooltip'], roster(7, 2), tipOn('#hx-rail .k7-tile[data-gid="room-paper"]'), { overlay: { anchor: '#hx-rail .k7-tile[data-gid="room-paper"]', layer: '.k7-tip' } }),
     'New bot\'s tooltip': st(['tooltip'], roster(7, 2), tipOn('#hx-rail [data-rail-act="new"]'), { overlay: { anchor: '#hx-rail [data-rail-act="new"]', layer: '.k7-tip' } }),
+    'Compact chosen, at any width (owner test 1, 12)': st(['size', 'variant'], roster(7, 5), sized('b'), { note: 'Rail size: Compact. The rail, the toggle\'s cell and the host are 64 wide at every width, so the pill, the tiles, the clusters and the foot share the toggle\'s axis' }),
+    'Standard chosen, at any width (owner test 1, 12)': st(['size', 'variant'], roster(7, 5), sized('a'), { note: 'Rail size: Standard. 88 wide at every width, under 1200 px too' }),
     'seven bots and five groups, larger (112%)': st(['size', 'variant'], roster(7, 5), rail('iris'), { zoom: 1.12 })
   }
 };

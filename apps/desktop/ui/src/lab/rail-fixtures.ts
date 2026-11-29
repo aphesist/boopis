@@ -3,6 +3,7 @@
    triangle, in name order) or twelve; and no groups, one, the owner's two ("release crew" and "paper past") or five, whose
    sizes run from two members to six (the engine's room size). Bot data, not interface colour. */
 import type { DataProvider } from '../data/provider';
+import { loadChrome, saveChrome } from '../core/settings';
 import type { Bot, Group, GroupMember } from '../data/types';
 
 type Look = { id: string; shape: string; color: string; state: string; attention?: string };
@@ -72,13 +73,15 @@ export function railProblems(): string[] {
     prev = r; prevName = name;
     if (Math.abs((r.left + r.right) / 2 - axis) > 1) out.push(name + ' is ' + ((r.left + r.right) / 2 - axis).toFixed(1) + 'px off the rail\'s middle');
     if (!it.classList.contains('k7-tile')) continue;
-    const marks = [...it.querySelectorAll<HTMLElement>('.ui-orb, .ui-stack__more, .k7-rail__more')].map(box).filter((m) => m.width > 0);
+    const marks = [...it.querySelectorAll<HTMLElement>('.ui-orb, .ui-stack__more')].map(box).filter((m) => m.width > 0);
+    /* a room's "+N" sits beside its orbs (owner test 1, 12: the orbs are on the axis), inside the rail */
+    for (const m of [...it.querySelectorAll<HTMLElement>('.k7-rail__more')].map(box)) if (m.right > rr.right + 0.5 || m.left < r.left - 0.5) out.push(name + ': its "+N" leaves the rail');
     if (!marks.length) { out.push(name + ' shows nothing'); continue; }
     const left = Math.min(...marks.map((m) => m.left)), right = Math.max(...marks.map((m) => m.right)), top = Math.min(...marks.map((m) => m.top)), bottom = Math.max(...marks.map((m) => m.bottom));
     /* a bot's orb is on its tile's middle. A room's cluster is where the approved boards put it (kit.js cluster, board 11): its box, 2.5
        orbs wide, is on the tile's middle, and its orbs sit on a 14/20 line inside it, 3.8 px low; so what the orbs cover is up to 4 px
        off the middle, and never outside the tile (checked below) */
-    const off = it.querySelector('.k7-rail__tri') ? 4 : 1;
+    const off = 1;   /* a room's orbs too (owner test 1, 12): their box is the tile's middle */
     if (Math.abs((left + right) / 2 - (r.left + r.right) / 2) > off) out.push(name + ': its orbs are ' + ((left + right) / 2 - (r.left + r.right) / 2).toFixed(1) + 'px off the tile\'s middle');
     if (Math.abs((top + bottom) / 2 - (r.top + r.bottom) / 2) > off) out.push(name + ': its orbs are ' + ((top + bottom) / 2 - (r.top + r.bottom) / 2).toFixed(1) + 'px off the tile\'s middle');
     if (left < r.left - 0.5 || right > r.right + 0.5 || top < r.top - 0.5 || bottom > r.bottom + 0.5) out.push(name + ': its orbs reach outside the tile');
@@ -97,4 +100,11 @@ export async function railSettled(): Promise<string[]> {
     await new Promise((r) => setTimeout(r, 250));
   }
   return bad;
+}
+
+/** Settings > Appearance > Rail size as a person would choose it (owner test 1, 12): 'auto', Standard ('a') or Compact ('b'), at any
+    window width; `emit` tells the shell, as the settings row does */
+export function chooseRailSize(size: 'auto' | 'a' | 'b', emit: (type: string, detail?: unknown) => void): void {
+  saveChrome({ ...loadChrome(), rail: size });
+  emit('hx:chrome', {});
 }
