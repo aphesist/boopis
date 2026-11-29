@@ -422,8 +422,12 @@ function buildComposer(slot: HTMLElement): void {
     { label: 'Members', value: g.members.length + (g.members.length === 1 ? ' member' : ' members'), icon: 'at', plain: true, attrs: { 'data-line': 'members', 'aria-haspopup': 'menu' } },
     ...(g.spent ? [{ label: 'Spend', value: '$' + g.spent, mono: true, end: true }] : [])
   ];
+  /* each room keeps its own draft across switches (QA on 0.1.10, D2) */
+  const drafts = new Map<string, string>();
   const draw = (g: Group): void => {
-    const keep = slot.firstElementChild ? api.value : '';
+    const here = slot.firstElementChild ? api.value : '';
+    if (gid && gid !== g.id) { if (here.trim()) drafts.set(gid, here); else drafts.delete(gid); }
+    const keep = gid === g.id ? here : drafts.get(g.id) ?? '';
     const line = lineOf(g);
     /* a room that routes through a lead says who answers first (the engine's rule; the "@" list's foot says what a name does) */
     const lead = g.lead ? g.members.find((m) => m.id === g.lead) : undefined;

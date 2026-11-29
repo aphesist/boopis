@@ -410,8 +410,12 @@ function buildComposer(host: HTMLElement): void {
     ];
     return { items, sig: JSON.stringify(items) + (botsPartShown(b) ? '|first-run' : '') };
   };
+  /* each bot keeps its own draft across switches (QA on 0.1.10, D2: one draft was shared by every bot) */
+  const drafts = new Map<string, string>();
   const draw = (b: Bot): void => {
-    const keep = slot.firstElementChild ? api.value : '';
+    const here = slot.firstElementChild ? api.value : '';
+    if (botId && botId !== b.id) { if (here.trim()) drafts.set(botId, here); else drafts.delete(botId); }
+    const keep = botId === b.id ? here : drafts.get(b.id) ?? '';
     const l = lineOf(b);
     const c = kit.composer({ kind: 'bot', placeholder: botsPartShown(b) ? 'Type your answer, or ask something else' : 'Message ' + b.name, label: 'Message ' + b.name, hears: b.name, running, line: l.items, voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(b.color ? { fill: kit.botFill(b.color) } : {}), ...(keep ? { text: keep } : {}) });
     slot.replaceChildren(c);
@@ -425,7 +429,8 @@ function buildComposer(host: HTMLElement): void {
     get value() { return text().textContent ?? ''; },
     setValue(t) { kit.composerSet(text(), t); },
     focus() { text().focus(); },
-    setRunning(on) { if (running === on) return; running = on; const b = bot(S.sel); if (b) draw(b); },
+    /* in place: a turn starting or ending never draws the composer again, so what was just sent is not put back (QA, D1) */
+    setRunning(on) { if (running === on) return; running = on; if (slot.firstElementChild) kit.composerRunning(slot, on); else { const b = bot(S.sel); if (b) draw(b); } },
     paint(b) { if (b.id !== botId || lineOf(b).sig !== sig) draw(b); }
   };
   /* "@" names a teammate: this bot reads the name; the bot named does not see this chat (the menu's foot says so) */
@@ -437,7 +442,7 @@ function buildComposer(host: HTMLElement): void {
       entries: () => S.bots.filter((x) => x.id !== S.sel).map((x) => ({ value: x.id, label: x.name, ...(x.role ? { desc: x.role } : {}), leadHTML: orbHtml(x, { size: 16, still: true }) }))
     }
   });
-  slot.addEventListener('ui:send', (e) => { send((e as CustomEvent<{ text: string }>).detail.text); });
+  slot.addEventListener('ui:send', (e) => { drafts.delete(S.sel ?? ''); send((e as CustomEvent<{ text: string }>).detail.text); });
   slot.addEventListener('ui:steer', (e) => { send((e as CustomEvent<{ text: string }>).detail.text); });   /* ctrl Enter sends as Enter does until the keys get their own pass (owner, 25 November); it never drops what was typed */
   slot.addEventListener('ui:stop', () => { stopRun(); });
   slot.addEventListener('click', (e) => {
