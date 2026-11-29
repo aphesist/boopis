@@ -18,7 +18,7 @@ import { openGroup } from './group-room';
 import { bot, S } from './model';
 import { checkClips } from './clips';
 import { approvalsOf, armArchive, cardOf, closeSettings, errorOf, fieldOf, focusOpen, hintOf, inputOf, kitEl, lookSection, openSettings, paintPresets, presetChips, runLimitRow, sayError, sectionOf, segFieldOf, setMeta, setSeg, sheetFrame, switchHTML, whoOf, wireSectionKeys } from './settings';
-import { modelFieldHTML, openModelMenu, wireModelField } from './model-pick';
+import { modelFieldHTML, modelName, openModelMenu, wireModelField } from './model-pick';
 import { focusConversation, openBot, refreshPresence, showNoBots } from './room';
 import { updateRow } from './list';
 import { deleteFlow } from './delete-flow';
@@ -198,7 +198,7 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
   }
 
   const jobsMeta = info.jobs ? (info.jobs.filter((j) => j.enabled).length ? info.jobs.filter((j) => j.enabled).length + ' on' : 'none') : 'unknown';
-  const modelSec = sectionOf('model', 'Model', info.model ?? 'not set', [modelCard]);
+  const modelSec = sectionOf('model', 'Model', info.model ? modelName(info.model) : 'not set', [modelCard]);   /* one name for the model, the row's (QA D20) */
   body.append(
     whoOf(b), review, gone,
     lookSection(b),
@@ -224,7 +224,7 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
     reviewBtn.hidden = !n;
     reviewBtn.setAttribute('aria-label', 'Review ' + n + (n === 1 ? ' change' : ' changes') + ' before saving');
     (reviewBtn.querySelector('.k7-btn__label') as HTMLElement).textContent = n > 1 ? 'Review ' + n + ' changes' : 'Review changes';
-    if (pend.model) setMeta(modelSec, pend.model);
+    if (pend.model) setMeta(modelSec, modelName(pend.model));
     if (!n) review.hidden = true;
   };
 

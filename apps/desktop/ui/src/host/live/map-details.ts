@@ -3,6 +3,7 @@
    invariant 5, ADR-0012): nothing here computes a cost (the plugin does, from tokens) or invents a name. */
 import type { Change, ContextUsage, Connector, DiffFile, Environment, FrontierView, GovernanceState, LedgerStats, RunSnapshot, Todo, TodoState } from '../../data/types';
 import { UNKNOWN_COST, dollars, kTokens } from './format';
+import { APP_VERSION } from '../../core/kept';
 import type { BreakdownWire, CascadeWire, DescribeWire, DiffWire, InfoWire, InventoryWire, McpStatusWire, StatsWire, TodoWire, UsageWire } from './wire';
 
 /* ───────── context ───────── */
@@ -54,9 +55,11 @@ export function environmentFrom(info: InfoWire | null, describe: DescribeWire | 
   return {
     cwd: homeRelative(info?.cwd ?? describe?.session?.cwd ?? ''),
     branch: info?.branch ?? '',
-    sandbox: describe?.hx && describe.hx.ok !== false ? 'hx sandbox' + (describe.kernel?.ok === false ? ' (kernel down)' : '') : '',
+    /* in the person's words (QA B8): the sandbox is on or limited; the engine's version and the plugin's are Diagnostics' (`engineFacts`),
+       and the version shown is the app's own */
+    sandbox: describe?.hx && describe.hx.ok !== false ? (describe.kernel?.ok === false ? 'On, limited' : 'On') : '',
     runtime: info ? 'boopis engine' + version + release : '',
-    harness: describe?.version ? 'boopis ' + describe.version : '',
+    harness: APP_VERSION,
     gate: ''
   };
 }
@@ -95,10 +98,12 @@ export function ledgerFrom(stats: StatsWire | null): LedgerStats {
   return { tokens: stats ? kTokens(total) : '', cost: stats?.cost_usd == null ? UNKNOWN_COST : dollars(stats.cost_usd), trips: stats?.round_trips ?? 0, escalations: stats?.escalations ?? 0 };
 }
 /** why a cost is unknown, in the words ADR-0012 asks for; '' when it is known */
-export const costNote = (s: StatsWire | null): string => (s && s.cost_usd == null ? 'cost: unknown — no price for ' + ((s.unpriced_models ?? []).join(', ') || 'this model') : '');
+export const costNote = (s: StatsWire | null): string => (s && s.cost_usd == null ? 'No price is known for this model.' : '');
+/** the models with no known price, by their ids: for Diagnostics only (QA B8) */
+export const unpricedFact = (s: StatsWire | null): string => (s && s.cost_usd == null ? 'no price for ' + ((s.unpriced_models ?? []).join(', ') || 'this model') : '');
 /** a session that ran only on a plan (the Claude subscription): its cost is zero because the plan covers it, and a list price a
     tool reports is an estimate, never a charge; '' for any other session */
-export const planNote = (s: StatsWire | null): string => (s?.subscription === true ? 'cost: none, covered by your Claude plan (a list price is an estimate, not a charge)' : '');
+export const planNote = (s: StatsWire | null): string => (s?.subscription === true ? 'Covered by your Claude plan.' : '');
 
 export interface RunInput {
   title: string; model: string; steps: number; elapsedSeconds: number; stopped: boolean; governed: boolean;

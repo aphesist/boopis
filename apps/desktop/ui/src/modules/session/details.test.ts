@@ -155,7 +155,8 @@ describe('what S40 draws no place for, kept in the pane (the lead, 26 November)'
   });
   it('Environment lists what is known, in plain rows', () => {
     boot();
-    expect(rows('Environment').map((r) => r[0])).toEqual(['Folder', 'Branch', 'Sandbox', 'Runtime', 'Harness', 'Gate']);
+    expect(rows('Environment').map((r) => r[0]), 'no engine names or versions (QA B8): the app\'s version').toEqual(['Folder', 'Branch', 'Sandbox', 'Gate', 'Version']);
+    expect(rows('Environment')[4]).toEqual(['Version', '0.1.10']);
     expect(rows('Environment')[2]).toEqual(['Sandbox', 'bubblewrap, network off']);
   });
   it('Connectors: a switch turns one on or off for this session, a sign-in starts, the store opens; the project\'s switch moved to Settings (7a)', async () => {

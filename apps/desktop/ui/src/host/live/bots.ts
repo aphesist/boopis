@@ -33,7 +33,7 @@ import { isUnknownMethod } from './wire';
 import { createBotChat } from './bot-chat';
 import { keepDraft } from './rules';
 import type { RulesDeps } from './rules';
-import { botFrom, botName, capabilitiesFrom, isArchived, jobFrom, modelLabel, sessionFrom, sortJobs, splitModel } from './map-bots';
+import { botFrom, botName, capabilitiesFrom, isArchived, jobFrom, modelLabel, ownSoul, sessionFrom, sortJobs, splitModel } from './map-bots';
 import type { Known, PluginBot } from './map-bots';
 
 const log = logger('live-bots');
@@ -259,7 +259,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
         const before = toBot(r);
         try {
           const d = await client.request('profiles.describe', { name: id }) as ProfilesDescribeResult;
-          r.detail = { ...capabilitiesFrom(d), soul: d.soul ?? '', model: d.model?.default ?? null, provider: d.model?.provider ?? null, role: d.description ?? null };
+          r.detail = { ...capabilitiesFrom(d), soul: ownSoul(d.soul), model: d.model?.default ?? null, provider: d.model?.provider ?? null, role: d.description ?? null };
           delete r.notes['detail'];
         } catch (e) { r.notes['detail'] = 'boopis could not read this bot\'s details: ' + why(e); log.warn('profiles.describe failed', e); }
         await loadLinked(id, r);

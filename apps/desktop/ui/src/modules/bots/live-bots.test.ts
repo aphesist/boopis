@@ -3,7 +3,7 @@
    records what the UI asks of Hermes, and the tests say what the user sees and what is asked, never how Hermes answers
    (that is `host/live/bots.test.ts` and the end-to-end test). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { kit } from '@boopis/ui';
+import { kit, modelMark } from '@boopis/ui';
 import { data, NeedsConfirmation, setProvider } from '../../data';
 import type { ArchivedBot, Bot, BotInfo, BotPatch, BotsAdmin, BotsEvent, BotsSource, DataProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -330,6 +330,19 @@ describe('the settings sheet edits the profile and shows each file’s diff firs
   beforeEach(async () => { mount([atlas()]); openSettings('atlas'); await flush(); });
   const label = (t: string): HTMLButtonElement => [...document.querySelectorAll<HTMLButtonElement>('.bt-sheet button')].find((b) => b.textContent?.includes(t)) as HTMLButtonElement;
   const edit = (sel: string, v: string): void => { const i = q<HTMLInputElement>('.bt-sheet ' + sel); i.value = v; i.dispatchEvent(new Event('input')); };
+  it('lies over a scrim, and the room ends where the sheet starts, so the composer is never under it; a press on the scrim closes it (QA D20)', async () => {
+    const scrim = q('.bt-sheet-scrim');
+    expect(scrim.hidden).toBe(false);
+    expect(document.querySelector('.bt-view')?.hasAttribute('data-sheet')).toBe(true);
+    scrim.click(); await flush();
+    expect(S.sheetOpen).toBe(false);
+    expect(document.querySelector('.bt-view')?.hasAttribute('data-sheet')).toBe(false);
+  });
+  it('names the model once, as its row does, never by its raw id (QA D20)', () => {
+    const head = q('.bt-sheet [data-name="model"] .k7-shead__value').textContent ?? '';
+    expect(head).not.toContain('/');
+    expect(head).toBe(modelMark.called(INFO.model ?? '') || INFO.model);
+  });
   it('writes nothing while you type, and offers to review once something changed', () => {
     expect(label('Review')?.hidden ?? true).toBe(true);
     edit('[data-name="role"] input', 'security reviewer');

@@ -1,6 +1,7 @@
 /* What Settings reaches outside the data provider: the desktop app's host for the parts that exist only there (the window controls'
    detection, the Local API, Diagnostics, the providers and connectors views), as one seam. The real one asks Tauri; the lab and the
    tests replace parts of it (`setSettingsHost`), so every page and state can be drawn without a host. */
+import { keptLines } from '../../core/kept';
 import { inTauri } from '../../host/bridge';
 import { tauriLocalApiBridge } from '../../host/local-api';
 import type { LocalApiBridge } from '../../host/local-api';
@@ -31,7 +32,10 @@ async function realDiagnostics(): Promise<DiagnosticsHost> {
   const m = await import('../../host/renderer');
   let frames: import('../../host/renderer').FrameStats | null = null;
   return {
-    async report(withFrames) { return m.reportText(await m.loadReport(), m.displayFacts(), withFrames ? frames : null); },
+    async report(withFrames) {
+      const kept = keptLines();
+      return m.reportText(await m.loadReport(), m.displayFacts(), withFrames ? frames : null) + (kept.length ? '\n\napp\n' + kept.map((l) => '  ' + l).join('\n') : '');
+    },
     async measure(ms) {
       const rate = m.hz((await m.loadReport().catch(() => null))?.frame_rate.refresh_millihertz);
       frames = await m.measureFrames(ms);

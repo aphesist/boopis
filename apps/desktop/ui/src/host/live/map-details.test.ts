@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eventsOf, fixtures, resultOf } from '../testing';
-import { frontierFrom, changesFrom, connectorsFrom, contextFrom, costNote, diffFilesFrom, environmentFrom, governanceFrom, ledgerFrom, ladderFrom, outputFor, planNote, runFrom, shipLine, todosFrom } from './map-details';
+import { frontierFrom, changesFrom, connectorsFrom, contextFrom, costNote, diffFilesFrom, environmentFrom, governanceFrom, ledgerFrom, ladderFrom, outputFor, planNote, runFrom, shipLine, todosFrom, unpricedFact } from './map-details';
 import { kTokens, dollars } from './format';
 import type { BreakdownWire, CascadeWire, DescribeWire, DiffWire, InfoWire, InventoryWire, McpStatusWire, StatsWire } from './wire';
 
@@ -53,8 +53,8 @@ describe('connectors', () => {
 
 describe('environment', () => {
   it('is what the session and the plugin say, and empty where nothing says it', () => {
-    expect(environmentFrom(info, describe_)).toEqual({ cwd: '/work/proj', branch: 'master', sandbox: 'hx sandbox', runtime: 'boopis engine (release 2026.9.24)', harness: 'boopis 0.1.0', gate: '' });
-    expect(environmentFrom(null, null)).toEqual({ cwd: '', branch: '', sandbox: '', runtime: '', harness: '', gate: '' });
+    expect(environmentFrom(info, describe_)).toEqual({ cwd: '/work/proj', branch: 'master', sandbox: 'On', runtime: 'boopis engine (release 2026.9.24)', harness: '0.0.0-test', gate: '' });
+    expect(environmentFrom(null, null)).toEqual({ cwd: '', branch: '', sandbox: '', runtime: '', harness: '0.0.0-test', gate: '' });
   });
 });
 
@@ -68,13 +68,15 @@ describe('governance, the ladder and the ledger', () => {
   it('shows an unpriced model’s cost as unknown, with the reason (ADR-0012)', () => {
     expect(unpriced.cost_usd).toBeNull();
     expect(ledgerFrom(unpriced)).toMatchObject({ cost: 'unknown', trips: 4 });
-    expect(costNote(unpriced)).toBe('cost: unknown — no price for custom/fake-a, main/fake-a');
+    expect(costNote(unpriced), 'in the person\'s words; the ids are Diagnostics\' (QA B8)').toBe('No price is known for this model.');
+    expect(unpricedFact(unpriced)).toBe('no price for custom/fake-a, main/fake-a');
+    expect(unpricedFact(stats)).toBe('');
     expect(governanceFrom({ describe: null, cascade: null, stats: unpriced, model: 'm', governed: true, locked: false }).spent).toBe('');
     expect(costNote(stats)).toBe('');
   });
   it('says a plan covers a session that ran only on one, and says nothing for any other', () => {
     const plan: StatsWire = { cost_usd: 0, cost_api_equivalent_usd: null, subscription: true, unpriced_models: ['claude-subscription-directsdk-experimental/sonnet'], round_trips: 2 };
-    expect(planNote(plan)).toBe('cost: none, covered by your Claude plan (a list price is an estimate, not a charge)');
+    expect(planNote(plan)).toBe('Covered by your Claude plan.');
     expect(ledgerFrom(plan).cost, 'billed zero is shown as the plugin computed it, never a list price').toBe(dollars(0));
     expect(planNote({ ...plan, subscription: false })).toBe('');
     expect(planNote(stats)).toBe('');

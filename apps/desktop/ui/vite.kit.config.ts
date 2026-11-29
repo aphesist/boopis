@@ -6,7 +6,7 @@ import { defineConfig } from 'vite';
    components (the UI lab, a design reference). Fonts are not in it: the page that loads the kit loads them (styles/fonts.ts). */
 export default defineConfig({
   base: './',
-  define: { __HX_TEST_API__: 'false' },
+  define: { __HX_TEST_API__: 'false', __HX_APP_VERSION__: JSON.stringify('kit') },
   resolve: { alias: { '@boopis/ui': fileURLToPath(new URL('./src/components/index.ts', import.meta.url)) } },
   build: {
     target: 'es2022', sourcemap: true, outDir: 'dist-kit', emptyOutDir: true, copyPublicDir: false,

@@ -20,7 +20,7 @@ import { checkClips } from './clips';
 import { CAP_HINT, CAP_PLACEHOLDER, openLiveSheet } from './settings-live';
 import { lookEditor } from './look-edit';
 import { limitWords, openLimitMenu } from './run-limit';
-import { modelFieldHTML, openModelMenu, wireModelField } from './model-pick';
+import { modelFieldHTML, modelName, openModelMenu, wireModelField } from './model-pick';
 
 /** kit markup as an element, wired */
 export const kitEl = (html: string): HTMLElement => kit.wire(frag(html));
@@ -160,6 +160,17 @@ export function focusOpen(sh: HTMLElement, body: HTMLElement, heads: HTMLElement
   });
 }
 
+/** the sheet's scrim and the room's room (QA D20): open, the room ends where the sheet starts, so the composer is never under the sheet,
+    and the scrim lies over the room; a press on it closes the sheet. Opacity only, so it follows reduced motion */
+function showScrim(on: boolean, instant?: boolean): void {
+  const root = S.viewRoot, scrim = root?.querySelector<HTMLElement>(':scope > .bt-sheet-scrim');
+  root?.toggleAttribute('data-sheet', on);
+  if (!scrim) return;
+  if (!scrim.dataset['wired']) { scrim.dataset['wired'] = ''; scrim.addEventListener('click', () => { closeSettings(); focusConversation(); }); }
+  if (on) { scrim.hidden = false; requestAnimationFrame(() => { scrim.classList.add('is-on'); }); return; }
+  scrim.classList.remove('is-on');
+  if (instant || reduced()) scrim.hidden = true; else setTimeout(() => { if (!S.sheetOpen) scrim.hidden = true; }, 300);
+}
 export function toggleSettings(): boolean { if (S.sheetOpen) { closeSettings(); focusConversation(); } else openSettings(S.sel); return true; }
 
 /** the sheet pushes the room aside only when it sits beside it; at phone width it is the whole view and covers the room, so the room keeps its column (a column of 0 left the presence header's orb and button outside a header of 8 px, R-corner-4). Said again when the window resizes: the sheet's width follows the window */
@@ -175,6 +186,7 @@ export function openSettings(id: string | null, focusSection?: string | null, op
   if (!S.sheetOpen) S.sheetReturn = document.activeElement;
   S.sheetOpen = true; S.sheetFor = b.id;
   const sh = S.sheet; sh.textContent = ''; sh.hidden = false;
+  showScrim(true);
   emitInset();
   if (!watchingResize) { watchingResize = true; window.addEventListener('resize', () => { if (S.sheetOpen) emitInset(); }); }
   /* a bot that is a real Hermes profile has its own sheet: it edits the profile, and shows each write before it is made */
@@ -202,14 +214,14 @@ export function openSettings(id: string | null, focusSection?: string | null, op
     rows.push({ label: 'Cap per run', sub: CAP_HINT, control: kit.html.field({ id: k('cap'), ariaLabel: 'Cap per run', value: c.cap, mono: true, placeholder: CAP_PLACEHOLDER }) });
     const card = cardOf(rows, { 'aria-label': c.gov === 'governed' ? 'Escalation ladder' : 'Model' });
     const f = card.querySelector<HTMLElement>('[data-model-pick]');
-    if (f) wireModelField(f, () => { openModelMenu(f, { label: 'Model', models: catalog.models, value: f.dataset['value'] ?? '', onPick: (v) => { c.model = v; push({ model: c.model }); setMeta(sec, c.model); changed(); } }); });
+    if (f) wireModelField(f, () => { openModelMenu(f, { label: 'Model', models: catalog.models, value: f.dataset['value'] ?? '', onPick: (v) => { c.model = v; push({ model: c.model }); setMeta(sec, modelName(c.model)); changed(); } }); });
     const cap = card.querySelector<HTMLInputElement>('#' + CSS.escape(k('cap')));
     cap?.setAttribute('inputmode', 'decimal'); cap?.setAttribute('spellcheck', 'false'); cap?.classList.add('bt-cap');
     cap?.addEventListener('input', () => { c.cap = cap.value; push({ cap: c.cap }); paintToolbar(b); });
     modelBox.replaceChildren(card);
   };
   const gov = segFieldOf(k('gov'), 'Governance', [{ value: 'governed', label: 'Governed' }, { value: 'ungoverned', label: 'Ungoverned' }], c.gov, 'Governed moves up a model only when a step fails.');
-  gov.addEventListener('ui:change', (e) => { c.gov = (e as CustomEvent<{ value: string }>).detail.value as BotConfig['gov']; push({ gov: c.gov }); setMeta(sec, c.gov === 'governed' ? 'governed' : c.model); paintModel(); changed(); });
+  gov.addEventListener('ui:change', (e) => { c.gov = (e as CustomEvent<{ value: string }>).detail.value as BotConfig['gov']; push({ gov: c.gov }); setMeta(sec, c.gov === 'governed' ? 'governed' : modelName(c.model)); paintModel(); changed(); });
   paintModel();
 
   /* schedule */
@@ -238,7 +250,7 @@ export function openSettings(id: string | null, focusSection?: string | null, op
   const ws = segFieldOf(k('ws'), 'Workspace', [{ value: 'worktree', label: 'Worktree' }, { value: 'sandbox', label: 'Sandbox' }], c.workspace, wsWords(c.workspace));
   ws.addEventListener('ui:change', (e) => { c.workspace = (e as CustomEvent<{ value: string }>).detail.value as BotConfig['workspace']; push({ workspace: c.workspace }); const h = ws.querySelector('.k7-field__hint'); if (h) h.textContent = wsWords(c.workspace); setMeta(wsSec, c.workspace); });
 
-  const sec = sectionOf('model', 'Model', c.gov === 'governed' ? 'governed' : c.model, [gov, modelBox, runLimitRow(b)]);
+  const sec = sectionOf('model', 'Model', c.gov === 'governed' ? 'governed' : modelName(c.model), [gov, modelBox, runLimitRow(b)]);
   const schedSec = sectionOf('schedule', 'Schedule', c.cron ? (cronValid(c.cron) ? cronWords(c.cron) : 'incomplete') : null, [hintOf('When it runs without being asked.'), presets, cronF]);
   const wsSec = sectionOf('workspace', 'Workspace', c.workspace, [ws]);
   body.append(
@@ -260,6 +272,7 @@ export function closeSettings(instant?: boolean): void {
   if (!S.sheet || !S.sheetOpen) return;
   S.sheetOpen = false;
   S.sheet.classList.remove('is-open');
+  showScrim(false, instant);
   emit('hx:view-inset', { source: 'bots', tab: 'bots', right: 0 });
   const sheet = S.sheet;
   const done = (): void => { if (!S.sheetOpen) sheet.hidden = true; };

@@ -64,7 +64,9 @@ export function mountView(root: HTMLElement): void {
   const room = el('section', { class: 'bt-room', 'aria-label': 'Bot conversation' });
   const nb = el('section', { class: 'bt-new', 'aria-label': 'New bot', hidden: true });
   const sheet = el('div', { class: 'bt-sheet', 'data-hx-panel': '', hidden: true });   /* the kit's Pane (sheet) is drawn in it (settings.ts) */
-  root.append(room, nb, sheet);
+  /* the sheet's scrim (QA D20): over the room while the sheet is open; a press on it closes the sheet */
+  const scrim = el('div', { class: 'bt-sheet-scrim', 'aria-hidden': 'true', hidden: true });
+  root.append(room, nb, scrim, sheet);
   S.room = room; S.newPane = nb; S.sheet = sheet;
   mountGroupPane(root); mountNewGroupPane(root);
   watchClips(root);

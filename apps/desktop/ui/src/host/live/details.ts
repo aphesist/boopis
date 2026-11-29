@@ -9,7 +9,8 @@ import { store } from '../../data/store';
 import type { ModelChoice, FrontierView, DetailsCan, DetailsNotes, DiffFile, Environment, FileCompletions, SlashCompletions, GovernanceState, ProviderInfo, RunSnapshot } from '../../data/types';
 import type { GatewayClient, GatewayEvent } from '../gateway';
 import type { HostGoverned } from './map-details';
-import { changesFrom, connectorsFrom, contextFrom, contextNote, costNote, diffFilesFrom, diffNote, environmentFrom, frontierFrom, governanceFrom, ledgerFrom, planNote, runFrom } from './map-details';
+import { changesFrom, connectorsFrom, contextFrom, contextNote, costNote, diffFilesFrom, diffNote, environmentFrom, frontierFrom, governanceFrom, ledgerFrom, planNote, runFrom, unpricedFact } from './map-details';
+import { keepForDiagnostics } from '../../core/kept';
 import { blanksFromLedger } from './blanks';
 import { automaticTiers, recentFailures, smartPick } from '../../data/smart';
 import { choicesFrom, splitValue, valueOf } from './models';
@@ -171,8 +172,12 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
       ...(m.diff?.unavailable || m.diff?.truncated ? { changes: diffNote(m.diff) } : {}),
       ...((costNote(m.stats) || planNote(m.stats)) ? { governance: costNote(m.stats) || planNote(m.stats) } : {}),
       ...(!pluginOk ? { governance: NO_PLUGIN } : {}),
-      ...(Object.keys(unavailable).length ? { environment: 'Not available in this version of boopis\'s engine: ' + Object.keys(unavailable).map((k) => k.replace('sessions.', '')).join(', ') + '.' } : {})
     });
+    /* the engine's own names and gaps are Diagnostics' alone (QA B8); what they change is drawn (Fork hidden, Compact off) */
+    keepForDiagnostics('engine capabilities missing', Object.keys(unavailable).join(', '));
+    keepForDiagnostics('unpriced models', unpricedFact(m.stats));
+    keepForDiagnostics('engine', m.info ? environmentFrom(m.info, m.describe).runtime : '');
+    keepForDiagnostics('plugin', m.describe?.version ? 'boopis plugin ' + m.describe.version : '');
     publishRun();
   }
   function runFocus(): string {

@@ -122,7 +122,9 @@ function contextMore(): string {
 }
 function environmentCard(): string {
   const e = d().environment.get();
-  const rows = ([['Folder', e.cwd], ['Branch', e.branch], ['Sandbox', e.sandbox], ['Runtime', e.runtime], ['Harness', e.harness], ['Gate', e.gate]] as const)
+  /* what helps the person (QA B8): where it works, whether it is sandboxed, what checks it, and the app's version; the engine's own
+     version and names are in Diagnostics */
+  const rows = ([['Folder', e.cwd], ['Branch', e.branch], ['Sandbox', e.sandbox], ['Gate', e.gate], ['Version', e.harness]] as const)
     .filter(([, v]) => !!v).map(([label, v]) => ({ label, value: v.split(/\s+·\s+/).join(', '), mono: true, attrs: { 'data-tip': v.split(/\s+·\s+/).join(', '), tabindex: '0' } }));
   if (!rows.length && !note('environment')) return '';
   return '<h3 class="k7-pane__sec" data-pane-part="environment">Environment</h3>' + (rows.length ? kit.html.card({ variant: 'pane', rows }) : '') + note('environment');

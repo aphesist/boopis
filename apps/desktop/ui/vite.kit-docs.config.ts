@@ -22,7 +22,7 @@ export default defineConfig({
   plugins: [provenance()],
   root: fileURLToPath(new URL('./kit-docs', import.meta.url)),
   base: './',
-  define: { __HX_TEST_API__: 'false' },
+  define: { __HX_TEST_API__: 'false', __HX_APP_VERSION__: JSON.stringify('kit') },
   resolve: { alias: { '@boopis/ui': fileURLToPath(new URL('./src/components/index.ts', import.meta.url)) } },
   build: {
     target: 'es2022', outDir: fileURLToPath(new URL('./dist-kit-docs/build', import.meta.url)), emptyOutDir: true, copyPublicDir: false,

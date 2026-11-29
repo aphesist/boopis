@@ -42,6 +42,14 @@ export const isArchived = (name: string, p: PluginBot | undefined): boolean => n
 export const botName = (row: Pick<ProfileRow, 'name' | 'display_name'>): string => (row.display_name ?? '').trim() || row.name;
 
 /** `provider/model` as Hermes has it pinned; the model alone when Hermes names no provider; null when it names neither */
+/** the engine's own default soul (its identity text, "You are Hermes Agent, built by Nous Research…", which it seeds into every new
+    profile's SOUL.md, or an older installer's comment-only scaffold): never the bot's instructions (QA D20). A bot made here has its
+    instructions written by boopis (the New bot interview) or none. */
+export function ownSoul(soul: string | null | undefined): string {
+  const t = (soul ?? '').trim();
+  return /^You are Hermes Agent, built by Nous Research\b/.test(t) || /^# Hermes Agent Persona\b/.test(t) ? '' : soul ?? '';
+}
+
 export function modelLabel(provider: string | null | undefined, model: string | null | undefined): string | null {
   const m = (model ?? '').trim(), p = (provider ?? '').trim();
   return m ? (p ? p + '/' + m : m) : null;

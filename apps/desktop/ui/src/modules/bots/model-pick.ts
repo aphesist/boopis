@@ -9,6 +9,8 @@ type MenuEntry = Parameters<typeof kit.openMenu>[1]['entries'][number];
 const lead = (m: string, size: number): string => markHTML(m, { size, color: 'brand', label: false });
 
 /** the field: the model's mark and its name, or the placeholder; `name` is the handle the module finds it by */
+/** the one name the bot sheet gives a model: its row's and its menu's (QA D20: the section's head said the raw id) */
+export const modelName = (m: string): string => modelMark.called(m) || m;
 export function modelFieldHTML(name: string, label: string, value: string, o: { disabled?: boolean } = {}): string {
   return kit.html.selectorItem({ variant: 'field', label, value: value ? modelMark.called(value) || value : 'Choose a model', ...(value ? { leadHTML: lead(value, 14) } : {}),
     attrs: { 'data-model-pick': name, 'data-label': label, 'data-value': value, ...(o.disabled ? { disabled: '', 'aria-disabled': 'true' } : {}) } });

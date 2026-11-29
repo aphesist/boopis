@@ -1,5 +1,6 @@
 /* The live sources end to end over recorded frames: the real gateway's and plugin's answers, played back to the
    provider through the replay host. No mock content may reach a panel. */
+import { keptLines } from '../../core/kept';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConversationEvent, WaitsEvent } from '../../data';
 import { GatewayClient } from '../gateway';
@@ -46,13 +47,14 @@ describe('the details panels follow a session and show only what Hermes and the 
     expect(d.changes.get()).toEqual([['src/a.py', 1, 1]]);
     expect(provider.sessions.diff(SID, { blank: null })[0]?.hunks[0]?.[1]).toContain('+    return 2');
     expect(d.connectors.get()[0]).toMatchObject({ name: 'fakemcp' });
-    expect(d.environment.get()).toMatchObject({ cwd: '/work/proj', branch: 'master', harness: 'boopis 0.1.0' });
+    expect(d.environment.get()).toMatchObject({ cwd: '/work/proj', branch: 'master', harness: '0.0.0-test' });
     expect(d.governance.get()).toMatchObject({ governed: false, locked: true, cap: '$2.00', model: 'custom:main/fake-a' });
     expect(d.governance.get().ladder.map((l) => l[0])).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
     expect(d.ledger.get()).toMatchObject({ trips: TRIPS, escalations: 0 });
     expect(d.models.get()).toEqual(['custom:main/fake-a']);
     expect(d.can.get()).toEqual({ compact: false, connectors: false, signIn: false });
-    expect(d.notes.get().environment).toMatch(/fork, compact/);
+    expect(d.notes.get().environment, 'raw capability names are never drawn (QA B8)').toBeUndefined();
+    expect(keptLines().join('\n')).toMatch(/engine capabilities missing: .*fork.*compact/);
     expect(JSON.stringify([d.context.get(), d.environment.get(), d.output.get()])).not.toMatch(/billing|proration/i);
   });
 
@@ -92,7 +94,8 @@ describe('a cost the plugin could not price is unknown', () => {
     await tick(); await provider.settled();
     expect(provider.details.ledger.get().cost).toBe('unknown');
     expect(provider.details.governance.get().spent).toBe('');
-    expect(provider.details.notes.get().governance).toMatch(/cost: unknown — no price for custom\/fake-a/);
+    expect(provider.details.notes.get().governance).toBe('No price is known for this model.');
+    expect(keptLines().join('\n'), 'the ids go to Diagnostics only (QA B8)').toMatch(/unpriced models: no price for custom\/fake-a/);
     expect(provider.run.current.get()).toMatchObject({ cost: null, cap: null });
   });
 });
