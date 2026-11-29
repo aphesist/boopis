@@ -48,6 +48,8 @@ export interface SessionComposer {
   setValue(t: string): void; focus(): void; setRunning(on: boolean): void;
   /** the line, the placeholder and whether a typed message has somewhere to go, read again */ sync(): void;
   /** the line alone, again (a mod's status changed: it joins the line, 2b) */ redrawLine(): void;
+  /** put another session's draft in the text (its chips with it) and give back the one that was there (QA D2: drafts are per session) */
+  swap(html: string): string;
 }
 export interface SessionComposerOpts {
   draft: string; sessionId(): string;
@@ -383,6 +385,13 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     focus() { text()?.focus(); },
     setRunning(on) { running = on; sync(); },
     redrawLine() { drawLine(); },
+    swap(html) {
+      const n = text(); if (!n) return '';
+      const was = (n.textContent ?? '').trim() || n.querySelector('[data-att]') ? n.innerHTML : '';
+      n.innerHTML = html;
+      n.dispatchEvent(new Event('input', { bubbles: true }));
+      return was;
+    },
     sync
   };
   draw();

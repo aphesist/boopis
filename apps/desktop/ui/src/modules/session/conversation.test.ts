@@ -10,7 +10,7 @@ import { emitter } from '../../data/store';
 import type { AgentTurn, Conversation, ConversationEvent, DataProvider, FormSpec, Turn } from '../../data';
 import type { SessionCapabilities, SessionControls } from '../../data/session-s0';
 import { kit } from '@boopis/ui';
-import { VIEW, mountView } from './conversation';
+import { VIEW, mountView, selectSession } from './conversation';
 import { SMART_DESC } from './model-menu';
 
 const EDIT: FormSpec = { id: 'f1', kind: 'permission', title: 'Allow this change?', file: 'modules/dock/dock.css', diff: '+a\n-b', schema: { properties: { choice: { type: 'string', enum: ['once', 'session', 'deny'] } } } };
@@ -48,6 +48,17 @@ beforeEach(() => {
 });
 
 describe('the thread', () => {
+  it('keeps each session\'s unsent text to itself: switching away keeps it, switching back brings it (QA D2 follow-up)', () => {
+    boot([]);
+    type('half a thought for s1');
+    selectSession('s2', { quiet: true });
+    expect(q('.ss-composer .k7-composer__text').textContent).toBe('');
+    type('another for s2');
+    selectSession('s1', { quiet: true });
+    expect(q('.ss-composer .k7-composer__text').textContent).toBe('half a thought for s1');
+    selectSession('s2', { quiet: true });
+    expect(q('.ss-composer .k7-composer__text').textContent).toBe('another for s2');
+  });
   it('draws your message as an ink Bubble and a running turn as what it said, its work line, the change that waits and the status line at rest', () => {
     boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent({ steps: [{ title: 'read_file', mono: true, time: '' }], forms: [EDIT] })]);
     expect(q('.ss-col .k7-time').textContent).toBe('Today 09:42');

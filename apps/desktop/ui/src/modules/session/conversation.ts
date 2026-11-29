@@ -458,7 +458,20 @@ const running = (): boolean => [...TURNS.values()].some((a) => a.status === 'run
 function working(): void { const r = running(); VIEW.composer?.setRunning(r); VIEW.composer?.sync(); surface.onWorking?.(r); }
 
 let unsubConv: (() => void) | null = null;
+/** each session's unsent text (QA D2 follow-up: one draft was shared by every session, as bots' once was) */
+const DRAFTS = new Map<string, string>();
+let draftOf: string | null = null;
+function swapDraft(): void {
+  const c = VIEW.composer, id = VIEW.current;
+  if (!c || id === draftOf) return;
+  if (draftOf === null) { draftOf = id; return; }   /* the first session keeps what the composer was drawn with */
+  const was = c.swap(DRAFTS.get(id) ?? '');
+  if (draftOf !== null) { if (was) DRAFTS.set(draftOf, was); else DRAFTS.delete(draftOf); }
+  DRAFTS.delete(id);
+  draftOf = id;
+}
 export function renderConversation(): void {
+  swapDraft();
   const col = VIEW.col as HTMLElement; col.replaceChildren();
   for (const t of CLOCKS.values()) clearInterval(t);
   CLOCKS.clear(); TURNS.clear(); USERS.clear();
