@@ -41,5 +41,5 @@ export async function deleteFlow(host: HTMLElement, o: DeleteFlow): Promise<void
     o.admin.remove(o.id, o.id).then(() => { o.onDone(o.name); })
       .catch((e: unknown) => { all(true); err.textContent = 'It was not deleted: ' + said(e); err.hidden = false; });
   });
-  requestAnimationFrame(() => { host.scrollIntoView?.({ block: 'nearest' }); btn('archive').focus({ preventScroll: true }); });
+  requestAnimationFrame(() => { host.scrollIntoView?.({ block: 'nearest' }); host.querySelector<HTMLButtonElement>('[data-delete-act="archive"]')?.focus({ preventScroll: true }); });
 }
