@@ -118,6 +118,10 @@ both.push('--file-w: 260px;',                       /* a file card (kit.css .fil
   '--setup-acts-y: 640px;', '--setup-acts-w: 288px;', '--setup-skip-x: 24px;', '--setup-skip-y: 20px;',   /* the actions stacked at 640, 288 wide; the way out 24 in, 20 up (.ob-acts, .ob-skip) */
   '--ns-q-w: 440px;', '--chat-head-orb-w: 88px;', '--chat-head-orb-h: 72px;', '--tile-h: 100px;',   /* a question on the canvas (ob3 .ob3-nsq); the boopis bot's chat head (.ob3-ch-orb); a goal tile (.ob3-goals .ob-gt) */
   '--stagger: 55ms;', '--ease-travel: cubic-bezier(.32, 0, .12, 1);',
+  '--scroll-size: 8px;', '--scroll-thumb: 6px;', '--scroll-thumb-active: 8px;', '--scroll-thumb-min: 32px;',   /* one kit scrollbar (owner test 1, 9): a 6 thumb in an 8 bar, the whole 8 under the pointer */
+  '--scroll-thumb-color: color-mix(in srgb, var(--text) 24%, transparent);', '--scroll-thumb-color-active: color-mix(in srgb, var(--text) 40%, transparent);',   /* quiet, from the theme's text; no track */
+  '--scroll-idle: 800ms;',   /* the bar shows while a scroller scrolls or is under the pointer, and fades this long after the scrolling stops */
+  '--field-lines-max: 8;',   /* a multi-line Field grows with its text to this many lines, then scrolls (owner test 1, 8) */
   '--dur-dip: 160ms;',   /* reduced motion's plain short fade (an entrance where nothing travels; owner test 1): kept out of the 1 ms list, so it still fades */   /* onboarding's motion: a page's parts come in 200 ms, 50 to 60 ms apart (ob2-boards.js C01); the travel ease (ob3-boards.js C01, NEW easings) */
   '--ns-top: 64px;', '--ns-bottom: 250px;', '--ns-wait-w: 520px;', '--ns-wait-top: 40px;', '--ns-mark: 72px;', '--ns-logo: 44px;', '--offer-w: 470px;', '--ns-offer-top: 22px;');   /* the new session's canvas (kit.css .ns, .ns-wait, .ns-mark; sessionnew.js brand) */
 

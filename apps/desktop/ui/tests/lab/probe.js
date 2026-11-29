@@ -21,7 +21,9 @@
      native             no unthemed native control (select, date, colour, range, file, number, checkbox and radio drawn
                         by the engine, progress, meter)
      scrollbar          every scroller has the system's scrollbar: a ::-webkit-scrollbar rule (WebKitGTK ignores
-                        scrollbar-width) no wider than 8 px and a thumb in --bg-4; and fades an edge it is scrolled off
+                        scrollbar-width) no wider than --scroll-size (8) and a thumb in --scroll-thumb-color, mixed by
+                        --sb-a; at rest (not scrolling, not under the pointer) no scroller shows a thumb (--sb-a is 0;
+                        owner test 1, 9); and fades an edge it is scrolled off
                         (R-scroll-9): the edge flags match its position and it is masked (or a conversation's ground)
    And two helpers for the stability check: `signature(root)` (the DOM's structure, for render-twice) and
    `sampler(root, {orbs})` (frames of opacity, visibility and boxes during an interaction, plus nodes replaced). */
@@ -708,15 +710,17 @@
         if (!isRoot && s.overscrollBehaviorY !== 'contain' && s.overscrollBehaviorY !== 'none' && overflowY) add('scrollbar', e, 'an inner scroller without overscroll-behavior: contain (R-scroll-8)');
         if (!bar.length) { add('scrollbar', e, 'scrolls with the engine\'s own scrollbar: no ::-webkit-scrollbar rule (WebKitGTK ignores scrollbar-width' + (s.scrollbarWidth && s.scrollbarWidth !== 'auto' ? ', which this sets to ' + s.scrollbarWidth : '') + ')'); continue; }
         const w = Math.max(...bar.map((r) => px(r.width || r.height || '0')));
-        const size = px(getComputedStyle(document.documentElement).getPropertyValue('--scroll-size')) || 10;
+        const size = px(getComputedStyle(document.body).getPropertyValue('--scroll-size')) || 8;
         if (w > size + 0.5) add('scrollbar', e, 'its scrollbar is ' + w + 'px wide; the system\'s bar is ' + size + 'px (--scroll-size, R-scroll-2)');
-        if (!thumb.length) add('scrollbar', e, 'its scrollbar has no ::-webkit-scrollbar-thumb rule (the system\'s thumb is --bg-4)');
+        if (!thumb.length) add('scrollbar', e, 'its scrollbar has no ::-webkit-scrollbar-thumb rule (the system\'s thumb is --scroll-thumb-color)');
         else {
-          const T = tokens(o.tokenNames || [], groundOf(e));
-          const p = probeEl(); p.style.color = 'var(--bg-4)'; const want4 = ckey(getComputedStyle(p).color); p.style.color = '';
-          const bg = thumb.map((r) => r.bg).find(Boolean);
-          const bgColour = bg && ((/var\(--[\w-]+\)|#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|color-mix\([^)]*\)\)?/i.exec(bg) || [])[0]);
-          if (bgColour) { p.style.color = bgColour; const got = ckey(getComputedStyle(p).color); p.style.color = ''; if (got !== want4 && T) add('scrollbar', e, 'its scrollbar thumb is ' + bgColour + ', not --bg-4 (--scroll-thumb-color, R-scroll-3)'); }
+          const bg = thumb.map((r) => r.bg).find(Boolean) || '';
+          if (!/var\(--scroll-thumb-color\)/.test(bg) || !/--sb-a/.test(bg)) add('scrollbar', e, 'its scrollbar thumb is ' + (bg || 'unset') + ', not the kit\'s (--scroll-thumb-color mixed by --sb-a, R-scroll-3)');
+        }
+        /* at rest no thumb shows (owner test 1, 9): a scroller that is not scrolling and not under the pointer has --sb-a 0 */
+        if (!isRoot && !e.hasAttribute('data-scrolling') && !e.matches(':hover')) {
+          const a = parseFloat(getComputedStyle(e).getPropertyValue('--sb-a'));
+          if (a > 0.01) add('scrollbar', e, 'shows its scrollbar thumb at rest (--sb-a ' + a + '): the bar shows only while it scrolls or is hovered');
         }
       }
     }

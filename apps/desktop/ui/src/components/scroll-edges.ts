@@ -30,6 +30,35 @@ function write(el: Element, e: Edges): void {
 /** read and write one scroller now (a caller that just changed a scroller's content or position and cannot wait a frame) */
 export function update(el: Element): void { write(el, edgesOf(el)); }
 
+/* The scrollbar shows while its scroller scrolls (scroll.css, owner test 1, 9): `data-scrolling` is set on the first scroll event and
+   cleared --scroll-idle (800 ms) after the last. One timer for the whole document: each scroll writes a time, and the timer clears what
+   has been still long enough, so a scroll costs a Map write and nothing else. */
+const IDLE_MS = 800;
+const moving = new Map<Element, number>();
+let idleTimer = 0;
+function idleMs(): number {
+  const v = parseFloat(getComputedStyle(document.body).getPropertyValue('--scroll-idle'));
+  return Number.isFinite(v) && v > 0 ? v : IDLE_MS;
+}
+let idle = 0;
+function sweep(): void {
+  idleTimer = 0;
+  const now = performance.now();
+  let next = Infinity;
+  for (const [el, t] of moving) {
+    if (now - t >= idle - 1 || !el.isConnected) { moving.delete(el); el.removeAttribute('data-scrolling'); }
+    else next = Math.min(next, idle - (now - t));
+  }
+  if (moving.size) idleTimer = window.setTimeout(sweep, next);
+}
+/** mark `el` as scrolling now (the scroll listener; a test) */
+export function scrolling(el: Element): void {
+  if (!idle) idle = idleMs();
+  if (!moving.has(el)) el.setAttribute('data-scrolling', '');
+  moving.set(el, performance.now());
+  if (!idleTimer) idleTimer = window.setTimeout(sweep, idle);
+}
+
 let started = false;
 const pending = new Set<Element>();
 let frame = 0;
@@ -74,8 +103,8 @@ export function start(): void {
     }
   });
   mo.observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener('scroll', (e) => { const t = e.target; if (t instanceof Element && t.classList.contains('ui-scroll')) soon(t); }, { capture: true, passive: true });
+  document.addEventListener('scroll', (e) => { const t = e.target; if (!(t instanceof Element)) return; if (t.classList.contains('ui-scroll')) soon(t); scrolling(t); }, { capture: true, passive: true });
   scan(document.documentElement);
 }
 
-export const scrollEdges = { start, update, edgesOf };
+export const scrollEdges = { start, update, edgesOf, scrolling };

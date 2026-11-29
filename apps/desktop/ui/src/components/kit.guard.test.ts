@@ -55,8 +55,7 @@ describe('everything reaches the kit through its entry', () => {
 interface Group { name: string; where: 'ts' | 'css' | 'html'; re: RegExp; allow?: Record<string, string> }
 const GROUPS: Group[] = [
   /* scroll areas: one bar, drawn by the kit (R-scroll-1); a scroller is a .ui-scroll */
-  { name: 'scrollbar styling', where: 'css', re: /scrollbar-(width|color)|::-webkit-scrollbar/,
-    allow: { 'src/modules/shell/shell.css': 'the rail list hides its bar so every orb stays on the x = 28 axis' } },
+  { name: 'scrollbar styling', where: 'css', re: /scrollbar-(width|color)|::-webkit-scrollbar/ },   /* none left (owner test 1, 9): the rail is the kit's bare scroll area */
   { name: 'scroller declared outside the kit', where: 'css', re: /overflow(-[xy])?\s*:\s*[^;}]*\b(auto|scroll)\b/,
     allow: { 'src/modules/shell/shell.css': 'the failed-module notice (.hx-stub) and the theme JSON textarea (.hxt-json, a field the user resizes)' } },
   /* tab bars: the kit's Segmented tabs (R-tab-1) */

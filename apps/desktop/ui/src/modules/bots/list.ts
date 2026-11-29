@@ -247,6 +247,7 @@ export function drawRail(): void {
      session, Store and Settings */
   const tabs = { value: state.tab, items: [{ value: 'session', label: 'Sessions', icon: 'session', keys: 'alt+1', controls: 'hx-list-session' }, { value: 'bots', label: 'Bots', icon: 'bots', keys: 'alt+2', controls: 'hx-list-bots' }] };
   const rail = kit.rail({ size, bots: sessions ? [] : tiles, groups: sessions ? [] : groups, tabs, newLabel: sessions ? 'New session' : 'New bot', foot: { newBot: { 'data-rail-act': 'new', 'data-kbd': 'mod+shift+O' }, store: { 'data-rail-act': 'store' }, settings: { 'data-rail-act': 'settings', 'data-kbd': 'mod+,' } } });
+  rail.classList.add('ui-scroll', 'ui-scroll--bare');   /* a long rail scrolls with no bar: the kit's bare scroll area (owner test 1, 9: no module draws a scrollbar) */
   host.replaceChildren(rail);
 }
 /** a bot's tile follows its state in place: its name and state in words, the flag, the orb's reaction */

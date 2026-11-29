@@ -45,3 +45,22 @@ describe('the edge fade of a scroll area', () => {
     expect(flags(el)).toEqual(['bottom']);
   });
 });
+
+describe('the scrollbar shows while its scroller scrolls (owner test 1, 9)', () => {
+  it('a scroll marks it data-scrolling, cleared 800 ms after the last scroll, not before', async () => {
+    const { vi } = await import('vitest');
+    const { scrolling } = await import('./scroll-edges');
+    vi.useFakeTimers();
+    try {
+      const el = document.createElement('div'); document.body.append(el);
+      scrolling(el);
+      expect(el.hasAttribute('data-scrolling')).toBe(true);
+      vi.advanceTimersByTime(500); scrolling(el);   /* still scrolling: the 800 ms start again */
+      vi.advanceTimersByTime(600);
+      expect(el.hasAttribute('data-scrolling')).toBe(true);
+      vi.advanceTimersByTime(250);
+      expect(el.hasAttribute('data-scrolling')).toBe(false);
+      el.remove();
+    } finally { vi.useRealTimers(); }
+  });
+});

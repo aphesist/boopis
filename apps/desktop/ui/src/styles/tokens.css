@@ -279,7 +279,7 @@
   --scroll-thumb: 4px;        /* the thumb at rest, a capsule centred in the bar */
   --scroll-thumb-active: 6px; /* while hovered or dragged */
   --scroll-thumb-min: 32px;   /* the shortest thumb */
-  --scroll-thumb-color: var(--bg-4);           /* at rest (the v6 thumb) */
+  --scroll-thumb-color: var(--bg-4);           /* at rest (the v6 thumb; every v7 root takes tokens.v7's quiet --text mix, owner test 1) */
   --scroll-thumb-color-active: var(--mark-off); /* hovered or dragged: 3:1, like every non-text mark */
   --scroll-fade: 16px;        /* the edge fade: where more lies beyond a scroller's edge, its content fades out over this (R-scroll-9) */
   --mask-solid: #000;         /* a mask's opaque stop: a mask reads only alpha, so this is no colour anyone sees */
@@ -321,8 +321,6 @@
 /* light themes: the dock stays black, so its ink comes from the light grounds; fields need a stronger line */
 :root[data-hx-theme="light"] { --ink-on-dock: var(--bg-2); --ink-on-dock-strong: var(--bg-3); --line-field: color-mix(in srgb, var(--text) 54%, transparent); }
 
-/* the dock ground re-derives --bg-4 and --mark-off (components.css), so the scrollbar's colours are read again there */
-[data-ground="dock"] { --scroll-thumb-color: var(--bg-4); --scroll-thumb-color-active: var(--mark-off); }
 
 /* interface case, corners and density: set by theme.js on <html> (each preset has defaults; the user may change them) */
 :root[data-hx-case="lower"] { --ui-case: lowercase; }
