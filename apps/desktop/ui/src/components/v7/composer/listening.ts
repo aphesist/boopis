@@ -103,6 +103,8 @@ export function wireListening(c: HTMLElement): Listening | null {
         if (had) had.replaceWith(s); else heard.append(s);
       });
       for (const x of [...heard.children].slice(words.length)) x.remove();
+      /* centred while the words fit, the newest kept in sight once they do not (one read per update, never per frame) */
+      heard.toggleAttribute('data-overflow', heard.scrollWidth > heard.clientWidth + 1);
     },
     start() { running = true; levels = []; shown = []; heard.replaceChildren(); size(); ro?.observe(canvas); kick(); },
     stop() { running = false; raf = 0; ro?.disconnect(); heard.replaceChildren(); shown = []; }

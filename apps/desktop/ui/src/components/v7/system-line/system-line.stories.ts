@@ -15,6 +15,11 @@ export default {
   id: 'kit/system-line', title: 'SystemLine', area: 'components', kind: 'component', covers: ['kit.systemLine'],
   states: {
     typical: all,
+    'a message that was not sent, with its fix (owner test 1, 20b)': stage(['error', 'owner'], ({ root }) => {
+      const t = document.createElement('div'); t.className = 'k7-thread';
+      t.append(kit.bubble({ kind: 'user', text: 'Find and fix one failing test' }), kit.systemLine({ variant: 'error', icon: 'alert', text: 'Choose a folder first.', action: 'Add a folder' }));
+      fill(root, t);
+    }, { width: 640, note: 'a send that failed is a line with its fix, never the agent\'s reply' }),
     ...forced(all, '[data-kit~="SystemLine"] [data-kit~="Button"]'),
     /* board S33: a setting changed mid-session, its extra cost in mono at the line's end */
     'a setting changed, with its cost (S33)': stage(['variant', 'owner'], ({ root }) => { fill(root, kit.systemLine({ icon: 'sliders', text: 'Settings changed: continued with Auto-accept edits', meta: '+$0.04' })); fill(root, kit.systemLine({ icon: 'sliders', text: 'Effort changed to High' })); }, { width: 640 }),

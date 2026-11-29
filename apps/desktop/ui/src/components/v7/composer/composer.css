@@ -66,7 +66,10 @@ span.k7-composer__item { cursor: default; }
 .k7-composer__heard { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--sp-1); overflow: hidden; white-space: nowrap; font-size: var(--fs-m); line-height: var(--lh-m); color: var(--text);
   -webkit-mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--sp-6), var(--mask-solid) calc(100% - var(--sp-6)), transparent);
   mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--sp-6), var(--mask-solid) calc(100% - var(--sp-6)), transparent); }
-.k7-composer__heard:has(> :nth-child(5)) { justify-content: flex-end; }   /* a long line keeps its newest words in sight; older ones slide out under the left fade */
+.k7-composer__heard[data-overflow] { justify-content: flex-end; }   /* a long line keeps its newest words in sight; older ones slide out under the left fade */
+/* with words over it the wave steps back, so the words read (it keeps moving under them) */
+.k7-composer__wave { transition: opacity var(--dur-2) var(--ease-out); }
+.k7-composer__wavebox:has(> .k7-composer__heard > *) > .k7-composer__wave { opacity: .3; }
 .k7-composer__word { flex: none; }
 .k7-composer__word[data-new] { animation: k7-word-in var(--dur-word) var(--ease-out) both; }
 @keyframes k7-word-in { from { opacity: .35; filter: blur(4px); } to { opacity: 1; filter: none; } }
