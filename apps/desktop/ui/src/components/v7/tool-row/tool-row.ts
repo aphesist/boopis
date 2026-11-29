@@ -27,6 +27,7 @@ export interface ToolRowOpts {
   kind?: U<ToolKind>; state?: U<ToolState>; tool: string; target?: U<string>; model?: U<ModelRef>; open?: U<boolean>;
   command?: U<string>; steps?: U<readonly StepOpts[]>; ask?: U<AskCardOpts>; attrs?: U<Attrs>;
   /** an edit's lines added and removed */ add?: U<number>; del?: U<number>; /** what became of it, at the head's end ("Allowed once 09:43") */ word?: U<string>; /** the feedback a decline was sent with, quoted under the head */ note?: U<string>;
+  /** why it failed or was refused, one quiet line under the head (not quoted: it is the app's, not the person's) */ why?: U<string>;
   /* ── 6e, derived (a council's members, the tasks handed to other models) ── */
   /** the word's tone ("done" ok, "no answer" amber, "error" red) */ wordTone?: U<StatusTone>;
   /** why, said in the word's Tooltip (a member that failed): the word takes the focus so the keyboard reaches it */ wordTip?: U<string>;
@@ -43,7 +44,9 @@ export function toolRow(o: ToolRowOpts): string {
     const open = !!o.open && !!(o.steps || o.command);
     return '<div class="k7-btool"' + kitAttrs('ToolRow', { 'data-variant': 'bot', 'data-state': st, 'data-sq': '', 'data-sq-mode': 'frame', 'data-disclose': o.steps || o.command ? '' : null, 'data-open': open ? '' : null, ...(o.attrs ?? {}) }) + '>' +
       '<button class="k7-reset k7-btool__head" type="button"' + attrs({ 'aria-expanded': o.steps || o.command ? String(open) : null, 'aria-controls': o.steps || o.command ? id : null }) + '>' + glyph(o.icon ?? 'session') +
-      '<b class="k7-btool__name">' + esc(o.tool) + '</b>' + (o.target ? '<span class="k7-btool__target k7-ell">' + esc(o.target) + '</span>' : '') + '<span class="k7-grow"></span>' + glyph('chevron', 'k7-btool__chev') + '</button>' +
+      '<b class="k7-btool__name' + (st === 'running' ? ' k7-shimmer" data-live="' : '') + '">' + esc(o.tool) + '</b>' + (o.target ? '<span class="k7-btool__target k7-ell">' + esc(o.target) + '</span>' : '') + '<span class="k7-grow"></span>' +
+      (st === 'failed' || o.word ? statusWord({ text: o.word || 'failed', tone: o.wordTone ?? (st === 'failed' ? 'red' : 'neutral') }) : '') + glyph('chevron', 'k7-btool__chev') + '</button>' +
+      (o.why ? '<p class="k7-tool__why k7-text">' + esc(o.why) + '</p>' : '') +
       (o.steps || o.command ? '<div class="k7-btool__body" id="' + id + '">' + (o.command ? well({ text: o.command }) : '') + (o.steps ? steps(o.steps) : '') + '</div>' : '') + '</div>';
   }
   const tip = o.wordTip ? { 'data-tip': o.wordTip, tabindex: '0', 'aria-description': o.wordTip } : {};
@@ -60,7 +63,7 @@ export function toolRow(o: ToolRowOpts): string {
   const root = o.row ? kitAttrs('ToolRow', { 'data-row': '', 'data-kind': k, 'data-state': st, 'data-disclose': hasBody ? '' : null, 'data-open': hasBody && o.open ? '' : null, ...(o.attrs ?? {}) })
     : blockAttrs('ToolRow', { 'data-kind': k, 'data-state': st, 'data-disclose': hasBody ? '' : null, 'data-open': hasBody && o.open ? '' : null, ...(o.attrs ?? {}) });
   return '<div class="' + (o.row ? 'k7-tool' : 'k7-tool k7-block') + '"' + root + '>' + head + body +
-    (o.note ? '<p class="k7-tool__note k7-text">“' + esc(o.note) + '”</p>' : '') + (o.after ? '<div class="k7-tool__after">' + o.after + '</div>' : '') + (st === 'waiting' && o.ask ? askCard({ ...o.ask, variant: 'attached' }) : '') + '</div>';
+    (o.note ? '<p class="k7-tool__note k7-text">“' + esc(o.note) + '”</p>' : '') + (o.why ? '<p class="k7-tool__why k7-text">' + esc(o.why) + '</p>' : '') + (o.after ? '<div class="k7-tool__after">' + o.after + '</div>' : '') + (st === 'waiting' && o.ask ? askCard({ ...o.ask, variant: 'attached' }) : '') + '</div>';
 }
 
 /** what ToolRow promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
@@ -87,6 +90,7 @@ export const contract = defineContract<ToolRowOpts>({
     del: 'an edit\'s lines removed',
     word: 'what became of it, at the head\'s end',
     note: 'the feedback a decline was sent with',
+    why: 'why it failed or was refused, one quiet line under the head',
     wordTone: 'the word\'s tone',
     wordTip: 'why, in the word\'s tooltip (the word takes the focus)',
     end: 'a control at the head\'s end, as markup',
@@ -96,7 +100,7 @@ export const contract = defineContract<ToolRowOpts>({
   },
   events: ['ui:toggle'],
   states: ['data-kind', 'data-state', 'data-open', 'aria-expanded'],
-  parts: ['k7-tool__head', 'k7-head__mark'],
+  parts: ['k7-tool__head', 'k7-head__mark', 'k7-tool__why'],
   tokens: [
     '--bg-3', '--bubble-max', '--ctl-s', '--dur-1', '--ease-sharp', '--focus', '--focus-w', '--fs-s', '--fs-xs', '--gap-hair',
     '--gap-row', '--gap-s', '--gap-xs', '--hl', '--icon-quiet', '--lh-m', '--lh-xs', '--line', '--mono', '--pad-block',

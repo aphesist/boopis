@@ -29,14 +29,16 @@ export function stepRow(s: Step, now = false, counts?: (path: string) => readonl
   if (s.kind === 'escalate') return { text: [s.title, ...(s.meta ?? [])].join('  '), state: now ? 'now' : 'log', icon: 'ladder', ...more };   /* the ladder in the words' colour, as S10's glyphs are */
   const what = s.meta?.[0] ?? '', kind = s.mono ? workKind(s.title) : null;
   if (!s.mono) return { text: [s.title, ...(s.meta ?? [])].join('  '), state: now ? 'now' : 'done', ...more };
-  const n = kind === 'changed' && what ? counts?.(what) ?? null : null;
+  const n = kind === 'changed' && what && s.kind !== 'refused' ? counts?.(what) ?? null : null;
   const text = kind === 'read' ? 'Read ' + (what ? baseName(what) : 'a file')
     : kind === 'searched' ? 'Searched' + (what ? ' for ' + what : '')
     : kind === 'changed' ? 'Changed ' + (what ? baseName(what) : 'a file') + (n ? ', +' + n[0] + ' −' + n[1] : '')
     : kind === 'ran' ? 'Ran ' + (what || 'a command')
     : cap1(toolWords(s.title)) + (what ? '  ' + what : '');
   /* a tool call that failed keeps its words and its glyph; the failure is the row's word, in red, before its time (S10's row) */
-  return { text, state: now ? 'now' : 'log', icon: kind === 'changed' ? 'pen' : kind === 'ran' ? 'terminal' : 'session', ...(s.kind === 'fail' ? { word: 'failed' } : {}), ...more };
+  /* a call that never ran: the same words, "refused" in red, and why in one line after them (QA B1) */
+  const said = s.kind === 'refused' && s.why ? text + '  ' + s.why : text;
+  return { text: said, state: now && s.kind !== 'refused' ? 'now' : 'log', icon: kind === 'changed' ? 'pen' : kind === 'ran' ? 'terminal' : 'session', ...(s.kind === 'fail' ? { word: 'failed' } : s.kind === 'refused' ? { word: 'refused' } : {}), ...more };
 }
 const sameCall = (a: Step, b: Step): boolean => a.title === b.title && (a.meta?.[0] ?? '') === (b.meta?.[0] ?? '');
 /** the open work line's rows (board S10): reads that follow one another are one row ("Read 6 files"), as are searches; every change and
@@ -46,7 +48,7 @@ export function stepRows(a: Pick<AgentTurn, 'steps' | 'status'>, counts?: (path:
   let run: { kind: 'read' | 'searched'; n: number; at: number } | null = null;
   a.steps.forEach((s, i) => {
     const now = a.status === 'running' && i === a.steps.length - 1;
-    const kind = s.mono && !s.kind ? workKind(s.title) : null;
+    const kind = s.mono && !s.kind ? workKind(s.title) : null;   /* a refused call is its own row: it is not a read that ran */
     /* a failure tells of the call just before it: one row, with the failure and its time */
     const prev = a.steps[i - 1];
     if (s.kind === 'fail' && s.mono && prev && !prev.kind && sameCall(prev, s) && !run && out.length) { out[out.length - 1] = stepRow(s, false, counts); return; }

@@ -8,6 +8,7 @@ import type { GatewayEvent } from './gateway';
 import { EMPTY_BOOK, answeredBy } from './live/attribution';
 import type { TurnBook } from './live/attribution';
 import { valueOfSlot } from './live/council';
+import { refusalWords } from '../data/tool-words';
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 export const clock = (d: Date): string => pad(d.getHours()) + ':' + pad(d.getMinutes());
@@ -69,6 +70,13 @@ export function toolStep(payload: Record<string, unknown> | undefined, time = ''
 export function failedStep(payload: Record<string, unknown> | undefined): Step {
   const seconds = typeof obj(payload)['duration_s'] === 'number' ? elapsed((obj(payload)['duration_s'] as number) * 1000) : '';
   return { ...toolStep(payload, seconds), kind: 'fail' };
+}
+
+/** the step that records a call that never ran (the plugin's `tool.refused`, QA B1): the tool, what it was called on, and why in one line */
+export function refusedStep(payload: Record<string, unknown> | undefined): Step {
+  const p = obj(payload);
+  const target = str(p['target']);
+  return { title: str(p['name']) || 'a tool', mono: true, ...(target ? { meta: [target] } : {}), time: '', kind: 'refused', why: refusalWords(str(p['reason']), str(p['message'])) };
 }
 
 /** the engine's own note that the model changed ("[Model switched to X via provider Y ...]"): a stored user row, not a message

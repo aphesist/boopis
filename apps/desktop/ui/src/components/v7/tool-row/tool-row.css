@@ -19,6 +19,7 @@
 .k7-tool__head > .k7-files__counts { font-size: var(--fs-s); }
 .k7-tool__body { margin-top: var(--sp-2); }
 /* a decline's feedback, quoted under the head (S09): 12 --text-dim, 4 under it */
+.k7-tool__why { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); overflow-wrap: anywhere; }
 .k7-tool__note { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); overflow-wrap: anywhere; }
 .k7-tool > .k7-tool__body { display: none; }
 .k7-tool[data-open] > .k7-tool__body { display: flex; flex-direction: column; gap: var(--sp-2); }

@@ -430,14 +430,51 @@ def post_tool_call(tool_name: str = "", args: Any = None, **kw: Any) -> None:
             error_code=code,
             task_id="" if caller.worker else str(kw.get("task_id") or ""),
         )
+        why = state.blocked_rules.pop(call_id, ("", "")) if code == "hx.policy.denied" else ("", "")
         if code == "hx.policy.denied":
-            payload |= _why(*state.blocked_rules.pop(call_id, ("", "")))
+            payload |= _why(*why)
         payload |= _tags(caller)  # a worker's own task id is the cascade's, not Hermes's subagent id
         rt.ledger(state).append("tool.called", _actor(caller), payload)
+        if str(kw.get("status")) == "blocked" and caller.link is None:
+            _refused(rt, state, tool_name, args, call_id, why[0] or code, str(kw.get("error_message") or ""))
         if tool_name == "exec" and kw.get("status") not in _STATUSES:
             _abandon_cell(str(kw.get("session_id") or ""))
     except Exception:  # noqa: BLE001
         _log.error("tool.called not recorded", exc_info=True)
+
+
+_TARGET_KEYS = ("command", "path", "file_path", "url", "query", "pattern")
+_TARGET_MAX = 200
+
+
+def refused_target(args: Any) -> str:
+    """What a refused call was called on, as its row says it (the command, the path): the first such argument, cut.
+    The same words the engine's own ``tool.start`` shows for a call that runs; never stored."""
+    if not isinstance(args, Mapping):
+        return ""
+    for key in _TARGET_KEYS:
+        value = args.get(key)
+        if isinstance(value, str) and value.strip():
+            line = value.strip().splitlines()[0]
+            return line if len(line) <= _TARGET_MAX else line[: _TARGET_MAX - 1] + "…"
+    return ""
+
+
+def _refused(rt: Runtime, state: SessionState, tool: str, args: Any, call_id: str, reason: str, message: str) -> None:
+    """``plugin.boopis.tool.refused``: a call that never ran. The engine sends a window no ``tool.start`` or
+    ``tool.complete`` for a blocked call, so without this the thread would draw nothing (QA B1). ``reason`` is the
+    policy's stable tag (the window says it in its own words), ``message`` what the model was told."""
+    payload = {
+        "tool_call_id": call_id,
+        "name": tool,
+        "target": refused_target(args),
+        "reason": reason,
+        "message": message[:300],
+    }
+    try:
+        rt.ctx.emit_to_session(state.session_id, "tool.refused", payload)
+    except Exception:  # noqa: BLE001 - an observer never breaks the loop
+        _log.warning("tool.refused not delivered", exc_info=True)
 
 
 def _abandon_cell(session_id: str) -> None:

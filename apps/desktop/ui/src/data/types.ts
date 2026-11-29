@@ -135,6 +135,10 @@ export interface ToolMessage {
   /** a shell (its row leads with the terminal glyph); else a task */ shell?: boolean;
   /** a task's steps, in order: done, the one running now, those to do; each with what it says at its end ("0:12", "3 of 5 suites") */
   steps?: readonly { text: string; state: 'done' | 'now' | 'todo' | 'failed'; time?: string }[];
+  /** what became of the call: running, done, failed (it ran and erred) or refused (it never ran); absent is done */
+  state?: 'running' | 'done' | 'failed' | 'refused';
+  /** why it failed or was refused, one line */ why?: string;
+  /** the engine's id for the call (a later frame of the same call finds its row) */ call?: string;
 }
 /** a file the bot wrote or handed over: its name and one line about it ("41 lines, 2.1 KB") */
 export interface FileMessage { kind: 'file'; id: string; who: string; t: string; name: string; meta: string }
@@ -315,7 +319,8 @@ export interface SessionSummary {
 }
 /** a usage limit that is close: said above the composer ("Approaching the weekly limit, 81% used, resets Wed 09:00") */
 export interface LimitNotice { id: string; title: string; detail: string }
-export interface Step { title: string; mono?: boolean; meta?: readonly string[]; time: string; kind?: 'step' | 'fail' | 'escalate' }
+/** one step of a turn. `refused`: a call that never ran (the plugin or the engine blocked it, QA B1); `why` says why in one line */
+export interface Step { title: string; mono?: boolean; meta?: readonly string[]; time: string; kind?: 'step' | 'fail' | 'escalate' | 'refused'; why?: string }
 /** how the gate went on a change the turn tried to ship, when it did not pass (board S38): the checks that ran, what the failing one
     printed (empty when the engine did not say), the files the change touched, and what became of the change, in one sentence */
 export interface GateFail { checks: readonly string[]; output: readonly string[]; files: readonly string[]; note: string }

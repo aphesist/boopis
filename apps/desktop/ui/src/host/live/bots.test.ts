@@ -601,12 +601,38 @@ describe('a conversation with a teammate is a session of its own profile', () =>
     bots.source.send('atlas', 'hello', 'dock');
     await tickAll();
     const msgs = events.filter((e): e is Extract<BotsEvent, { type: 'message' }> => e.type === 'message');
-    expect(msgs.map((m) => [m.message.who, m.streaming])).toEqual([['you', false], ['atlas', true]]);
+    /* the reply's tool call is its own row before the words that follow it (QA D3, D6) */
+    expect(msgs.map((m) => [m.message.kind, m.message.who, m.streaming])).toEqual([['text', 'you', false], ['tool', 'atlas', false], ['text', 'atlas', true]]);
     const end = events.find((e) => e.type === 'message-end') as Extract<BotsEvent, { type: 'message-end' }>;
     expect(end.text).toBe('On it.');
     expect(kinds(events).filter((k) => k === 'run')).toHaveLength(3);   // running on send, on the reply's start, and done
     expect(events.filter((e) => e.type === 'run').pop()).toMatchObject({ running: false });
-    expect(bots.source.snapshot().threads['atlas']!.map((m) => m.kind === 'text' ? m.text : '')).toEqual(['hello', 'On it.']);
+    expect(bots.source.snapshot().threads['atlas']!.map((m) => m.kind === 'text' ? m.text : m.kind)).toEqual(['hello', 'tool', 'On it.']);
+  });
+  it('draws each tool call as its row, a written file as its card, a refused call with why, and keeps the engine\'s order (QA B1, D3, D6)', async () => {
+    const { h, bots, events } = await open();
+    bots.source.send('atlas', 'hello', 'bots');
+    await tickAll();
+    events.length = 0;
+    const link = h.links.get('atlas')!;
+    const ev = (type: string, payload: Record<string, unknown>): void => { link.emit({ type, session_id: 'gw-atlas', payload }); };
+    ev('message.start', {});
+    ev('message.delta', { text: 'Writing the notes.' });
+    ev('tool.start', { tool_id: 'w1', name: 'write_file', context: 'docs/NOTES.md' });
+    ev('tool.complete', { tool_id: 'w1', name: 'write_file', args: { path: 'docs/NOTES.md', content: 'a\nb\nc' } });
+    ev('tool.start', { tool_id: 't1', name: 'terminal', context: 'make' });
+    ev('tool.complete', { tool_id: 't1', name: 'terminal', is_error: true, summary: 'exit 2' });
+    ev('plugin.boopis.tool.refused', { name: 'terminal', target: 'git push --force', reason: 'protected_path', message: 'x' });
+    ev('approval.request', { prompt_id: 'p1', command: 'git push origin notes', description: 'push' });
+    ev('message.delta', { text: 'Pushed.' });
+    ev('message.complete', { text: 'Writing the notes.\n\nPushed.' });
+    const thread = bots.source.snapshot().threads['atlas']!.slice(3);
+    expect(thread.map((m) => m.kind === 'text' ? 'text:' + m.text : m.kind === 'tool' ? 'tool:' + m.tool + ':' + (m.state ?? '') + ':' + (m.why ?? '') : m.kind === 'file' ? 'file:' + m.name + ':' + m.meta : m.kind)).toEqual([
+      'text:Writing the notes.', 'file:NOTES.md:3 lines', 'tool:Terminal:failed:exit 2', 'tool:Terminal:refused:That path is protected.', 'approval', 'text:Pushed.'
+    ]);
+    expect(events.filter((e) => e.type === 'message-replaced')).toHaveLength(2);
+    /* no empty bubble while it thinks (QA D7): every text message has words */
+    expect(events.filter((e): e is Extract<BotsEvent, { type: 'message' }> => e.type === 'message' && e.message.kind === 'text').every((e) => e.message.kind !== 'text' || e.message.text !== '' || e.streaming)).toBe(true);
   });
   it('a message said through the local API shows in the open chat as the owner’s own, and its reply streams there as any reply does', async () => {
     const { h, bots, events } = await open();
@@ -627,7 +653,7 @@ describe('a conversation with a teammate is a session of its own profile', () =>
     expect(JSON.stringify(mine)).not.toMatch(/island|api|endpoint|client/i);   // no word of where it came from
     expect(events.filter((e) => e.type === 'message-text').length).toBe(2);   // the reply streamed
     expect(events.find((e) => e.type === 'message-end')).toMatchObject({ text: 'Green, all of it.' });
-    expect(bots.source.snapshot().threads['atlas']!.map((m) => m.kind === 'text' ? [m.who, m.text] : [])).toEqual([['you', 'hello'], ['atlas', 'On it.'], ['you', 'how is the build?'], ['atlas', 'Green, all of it.']]);
+    expect(bots.source.snapshot().threads['atlas']!.filter((m) => m.kind === 'text').map((m) => m.kind === 'text' ? [m.who, m.text] : [])).toEqual([['you', 'hello'], ['atlas', 'On it.'], ['you', 'how is the build?'], ['atlas', 'Green, all of it.']]);
     expect(events.find((e) => e.type === 'run')).toMatchObject({ running: true });
     expect(events.filter((e) => e.type === 'run').pop()).toMatchObject({ running: false });
   });

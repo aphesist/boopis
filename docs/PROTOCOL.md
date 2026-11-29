@@ -220,6 +220,7 @@ The plugin owns plans, trust, locks and records for Claude plugins, mods, skills
 | `ledger.appended` | `LedgerEvent` (the full envelope) |
 | `cascade.updated` | `{task_id, tier, status: "working"\|"gate"\|"escalating"\|"passed"\|"failed", attempt}` |
 | `ship.completed` | `{ship_id, status: "shipped"\|"restored"\|"aborted_before_write", files, gate?: GateSummary}` |
+| `tool.refused` | `{tool_call_id, name, target, reason, message}`. A call the plugin or the engine blocked: the engine sends no `tool.start` or `tool.complete` for it, so the window draws its row from this. `reason` is the policy's tag (or the engine's `error_type`), `target` the command or path, one line |
 | `checkpoint.rewound` | the `checkpoint.rewind` result with `status: "rewound"` (ADR-0058) |
 | `blank.opened` / `blank.filled` / `blank.lapsed` | `{blank_id, question, options, blocks}` / `{blank_id, answer}` / `{blank_id}` |
 | `budget.blocked` | `{cap_usd, projected_usd, scope?}`. `scope` is `run` (a bot's cap per run: a pause or a stop) or `month` (the team's monthly budget); absent for the session's `cost_cap_usd`. `projected_usd` is null where it is not one session's spend (the month) |

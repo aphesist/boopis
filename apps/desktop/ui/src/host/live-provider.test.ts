@@ -276,6 +276,21 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     expect(done?.type === 'turn-finished' && done.stopped).toBe(true);
   });
 
+  it('draws a call the policy refused as its own step, with why, and the work line says it (QA B1)', async () => {
+    const conv = provider.sessions.conversation(SESSION);
+    const seen: ConversationEvent[] = [];
+    conv.subscribe((e) => seen.push(e));
+    await tick();
+    host.event('message.start', SESSION);
+    /* the engine sends no tool.start for a blocked call: only the plugin's word */
+    host.event('plugin.boopis.tool.refused', SESSION, { tool_call_id: 'c1', name: 'write_file', target: 'src/a.ts', reason: 'governed_role', message: 'Governed mode: `write_file` is not available to this session.' });
+    host.event('message.complete', SESSION, { text: 'Written.', outcome: 'completed' });
+    const steps = seen.flatMap((e) => (e.type === 'step-added' ? [e.step] : []));
+    expect(steps).toEqual([{ title: 'write_file', mono: true, meta: ['src/a.ts'], time: '', kind: 'refused', why: 'Only ship changes files here.' }]);
+    const done = seen.at(-1);
+    expect(done?.type === 'turn-finished' && done.stepCount).toBe(1);
+  });
+
   it('says so, in the conversation, when a message is not accepted', async () => {
     host.autoReply = (f) => { if (f['method'] === 'prompt.submit') host.error(f['id'], -32000, 'refused'); else gateway(f); };
     const conv = provider.sessions.conversation(SESSION);

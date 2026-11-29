@@ -53,17 +53,57 @@ export const workKind = (tool: string): WorkKind | null => (WORK.find((w) => w[3
     `count` is how many steps the turn had when its list is not at hand. Pure. */
 export function workSummary(steps: ReadonlyArray<{ title: string; mono?: boolean | undefined; kind?: string | undefined }>, count = steps.length): string {
   const order: number[] = [], n = new Map<number, number>();
-  let other = 0;
+  let other = 0, refused = 0;
   for (const s of steps) {
     if (s.mono && s.kind === 'fail') continue;   /* a tool call that failed is the call already counted, not another step */
+    if (s.kind === 'refused') { refused++; continue; }   /* a call that never ran did no work: it is said apart (QA B1) */
     const i = s.mono ? WORK.findIndex((w) => w[3].includes(s.title)) : -1;
     if (i < 0) { other++; continue; }
     if (!n.has(i)) order.push(i);
     n.set(i, (n.get(i) ?? 0) + 1);
   }
-  if (!order.length) { const c = Math.max(count, steps.length); return c + (c === 1 ? ' step' : ' steps'); }
+  const no = refused ? [refused + (refused === 1 ? ' call refused' : ' calls refused')] : [];
+  if (!order.length && !other && refused) { const line = no.join(''); return line.charAt(0).toUpperCase() + line.slice(1); }
+  if (!order.length) { const c = Math.max(count - refused, steps.length - refused); return [c + (c === 1 ? ' step' : ' steps'), ...no].join(', '); }
   const parts = order.map((i) => { const w = WORK[i] as typeof WORK[number], k = n.get(i) ?? 0; return w[0] + ' ' + k + ' ' + (k === 1 ? w[1] : w[2]); });
   if (other) parts.push(other + (other === 1 ? ' other step' : ' other steps'));
+  parts.push(...no);
   const line = parts.join(', ');
   return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
+/* ───────── a call that never ran (the plugin's `tool.refused`, QA B1) ───────── */
+/** why a call was refused, in one short line, by the policy's tag (plugins/boopis/policy) or the engine's block type. The model is told
+    the long reason; the row says this. An unknown tag says the engine's own first sentence when it is short, else only that it was refused. */
+const REFUSED: Readonly<Record<string, string>> = {
+  governed: 'Only ship changes files here.', governed_role: 'Only ship changes files here.', ship_only: 'Only ship changes files here.',
+  session_surface: 'Only ship changes files here.', protected_path: 'That path is protected.', deny_rule: 'A rule blocks it.',
+  default_deny: 'No rule allows it.', month_budget: 'The month’s budget is spent.', run_cap: 'The run’s cap is reached.',
+  attempt_over: 'This attempt is over.', ungoverned: 'Only in governed mode.', config_invalid: 'The settings could not be read.',
+  careful_unset: 'The permission level is not set.', fail_closed: 'boopis could not check it.', network: 'No network inside exec.',
+  kernel_denied: 'Not callable inside exec.', approvals_problem: 'Approvals are not safe on this bot.', bot_tier: 'This bot may not do that.', owner_answer: 'Only you can do that.',
+  cap_reached: 'The run’s cap is reached.', unpriced: 'The model has no price.', review_held: 'The reviewer held it.', rule: 'A rule blocks it.',
+  guardrail_block: 'A guardrail stopped it.', hosted_tool_refused: 'Not allowed here.', tool_scope_block: 'Not allowed here.'
+};
+export function refusalWords(reason: string | null | undefined, message?: string | null): string {
+  const known = REFUSED[String(reason ?? '')];
+  if (known) return known;
+  const first = String(message ?? '').replace(/\s+/g, ' ').trim().split(/(?<=\.)\s/)[0] ?? '';
+  return first && first.length <= 60 && !first.includes(': ') ? first : 'Refused.';
+}
+
+/** a tool call's name on its row in a bot's chat, as board 11 writes it ("Read", "Terminal"): the engine's own tools by a word, any other
+    by what it is doing ("Using fetch") */
+const TITLES: Readonly<Record<string, string>> = {
+  terminal: 'Terminal', process: 'Terminal', execute_code: 'Code', read_file: 'Read', search_files: 'Search', write_file: 'Write', patch: 'Edit',
+  web_search: 'Search the web', web_extract: 'Read page', todo: 'Tasks', memory: 'Memory', session_search: 'Past sessions', delegate_task: 'Hand off',
+  clarify: 'Question', vision_analyze: 'Look', image_generate: 'Image', skill_view: 'Skill', skills_list: 'Skills', send_message: 'Message',
+  text_to_speech: 'Speech', cronjob: 'Schedule', ship: 'Ship'
+};
+export function toolTitle(tool: string | null | undefined): string {
+  const t = String(tool ?? '').trim();
+  if (TITLES[t]) return TITLES[t];
+  if (t.startsWith('browser_')) return 'Browser';
+  const w = toolWords(t);
+  return w ? w.charAt(0).toUpperCase() + w.slice(1) : 'Tool';
 }

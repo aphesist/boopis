@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TranscriptMessage } from '../vendor/hermes-shared/gateway-contract.generated';
 import type { AgentTurn, UserTurn } from '../data/types';
 import { bookFrom } from './live/attribution';
-import { approvalToWait, choiceFor, elapsed, failedStep, paragraphs, reduceLedger, sessionRowToSummary, toolStep, transcriptToTurns, whenLabel } from './map';
+import { approvalToWait, choiceFor, elapsed, failedStep, paragraphs, refusedStep, reduceLedger, sessionRowToSummary, toolStep, transcriptToTurns, whenLabel } from './map';
 import { recorded } from './testing';
 
 const NOW = new Date(2026, 10, 18, 15, 30, 0);
@@ -45,6 +45,11 @@ describe('tool calls, from recorded frames', () => {
     const start = events.find((e) => e.type === 'tool.start');
     expect(start).toBeDefined();
     expect(toolStep(start?.payload)).toEqual({ title: 'hx_echo', mono: true, meta: ['plain-echo'], time: '' });
+  });
+  it('a refused call is a refused step: its tool, its target, why in a few words; an unknown reason says only that it was refused', () => {
+    expect(refusedStep({ name: 'terminal', target: 'git push', reason: 'protected_path' })).toEqual({ title: 'terminal', mono: true, meta: ['git push'], time: '', kind: 'refused', why: 'That path is protected.' });
+    expect(refusedStep({ name: 'x', reason: 'new_tag', message: 'Governed mode: x is not available. Use ship.' }).why).toBe('Refused.');
+    expect(refusedStep({ name: 'x', reason: 'new_tag', message: 'Blocked by the site policy.' }).why).toBe('Blocked by the site policy.');
   });
   it('a failed tool.complete is a fail step with its duration', () => {
     const step = failedStep({ name: 'terminal', context: 'pnpm test dock', is_error: true, duration_s: 0.125 });

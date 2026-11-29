@@ -159,6 +159,8 @@ def test_pre_tool_call_blocks_a_write_in_governed_mode(make_runtime: MakeRuntime
         args={"path": "a.py"},
         result="{}",
         status="blocked",
+        error_type="plugin_block",
+        error_message=got["message"],
         duration_ms=0,
         session_id=SID,
         tool_call_id="c1",
@@ -166,6 +168,61 @@ def test_pre_tool_call_blocks_a_write_in_governed_mode(make_runtime: MakeRuntime
     called = [e for e in events(rt) if e["type"] == "tool.called"]
     assert called[-1]["payload"]["status"] == "blocked"
     assert called[-1]["payload"]["error_code"] == "hx.policy.denied"
+    # the window is told: the engine sends it nothing for a call that never ran (QA B1)
+    refused = [p for sid, ev, p in ctx.emitted if ev == "tool.refused" and sid == SID]
+    assert len(refused) == 1
+    assert refused[0]["name"] == "write_file"
+    assert refused[0]["target"] == "a.py"
+    assert refused[0]["tool_call_id"] == "c1"
+    assert refused[0]["reason"]
+    assert "ship" in refused[0]["message"]
+
+
+def test_a_call_that_ran_is_not_refused(make_runtime: MakeRuntime) -> None:
+    rt, ctx = make_runtime()
+    first_prompt(rt, ctx)
+    for status in ("ok", "error"):
+        hooks.post_tool_call(
+            tool_name="read_file",
+            args={"path": "a.py"},
+            status=status,
+            duration_ms=1,
+            session_id=SID,
+            tool_call_id=status,
+        )
+    assert not [ev for _, ev, _ in ctx.emitted if ev == "tool.refused"]
+
+
+def test_an_engine_block_is_refused_with_its_type(make_runtime: MakeRuntime) -> None:
+    rt, ctx = make_runtime()
+    first_prompt(rt, ctx)
+    hooks.post_tool_call(
+        tool_name="terminal",
+        args={"command": "rm -rf build\nls"},
+        status="blocked",
+        error_type="guardrail_block",
+        error_message="Tool blocked by guardrail policy",
+        duration_ms=0,
+        session_id=SID,
+        tool_call_id="g1",
+    )
+    refused = [p for _, ev, p in ctx.emitted if ev == "tool.refused"]
+    assert refused == [
+        {
+            "tool_call_id": "g1",
+            "name": "terminal",
+            "target": "rm -rf build",
+            "reason": "guardrail_block",
+            "message": "Tool blocked by guardrail policy",
+        }
+    ]
+
+
+def test_a_refused_target_is_one_short_line() -> None:
+    assert hooks.refused_target({"command": "x" * 500})[-1] == "…"
+    assert len(hooks.refused_target({"command": "x" * 500})) == 200
+    assert hooks.refused_target({"content": "secret"}) == ""
+    assert hooks.refused_target(None) == ""
 
 
 def test_pre_tool_call_allows_reads_and_returns_none(make_runtime: MakeRuntime) -> None:

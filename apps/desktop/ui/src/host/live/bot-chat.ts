@@ -14,12 +14,12 @@
 import { ruleCard, ruleChoice } from './rules';
 import { logger } from '../../core/log';
 import type { BotDecision, BotsEvent } from '../../data/provider';
-import type { ApprovalMessage, NoteMessage, TextMessage, ThreadMessage } from '../../data/types';
+import type { ApprovalMessage, FileMessage, NoteMessage, TextMessage, ThreadMessage, ToolMessage } from '../../data/types';
 import type { TranscriptMessage } from '../../vendor/hermes-shared/gateway-contract.generated';
 import type { GatewayClient, GatewayEvent } from '../gateway';
 import { clock } from '../map';
 import { turnFailedWords } from './turn-failed';
-import { toolWords } from '../../data/tool-words';
+import { refusalWords, toolTitle, toolWords } from '../../data/tool-words';
 
 const log = logger('bot-chat');
 
@@ -42,7 +42,11 @@ interface Chat {
   /** the id the session is kept under (what the recent sessions list names) */
   stored: string | null;
   thread: ThreadMessage[];
-  running: { id: string; text: string } | null;
+  /** the reply being written: the bubble of its words now (null between a tool call and the next words) and the words already said
+      in earlier bubbles of this reply (a tool call or an approval ends a bubble: the thread keeps the engine's order, QA D6) */
+  running: Run | null;
+  /** the tool calls of the reply, by the engine's id: the row each one draws */
+  tools: Map<string, ToolMessage>;
   /** the last `execution_generation` an event carried (an approval answer needs it) */
   generation: number;
   /** while a session is being made or opened: a second message waits for it */
@@ -52,6 +56,7 @@ interface Chat {
   cwd: string | null;
 }
 
+interface Run { id: string | null; text: string; said: string[] }
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const why = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -68,6 +73,26 @@ export function threadFrom(rows: readonly TranscriptMessage[], botId: string, pr
   return out;
 }
 
+/** the tools whose row leads with the terminal's glyph, and those that write a file (a written file is its card) */
+const SHELL = new Set(['terminal', 'process', 'execute_code']);
+const FILE_TOOLS = new Set(['write_file', 'patch']);
+const baseName = (path: string): string => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
+/** a written file as its card: its name and one line about it ("41 lines", "+12 −3"); null when the engine did not say which file */
+function fileOf(p: Record<string, unknown>, target: string): Pick<FileMessage, 'name' | 'meta'> | null {
+  const args = (p['args'] && typeof p['args'] === 'object' ? p['args'] : {}) as Record<string, unknown>;
+  const path = str(args['path']) || str(args['file_path']) || target;
+  if (!path) return null;
+  const content = str(args['content']), diff = str(p['inline_diff']);
+  const lines = (sign: string): number => diff.split('\n').filter((l) => l.startsWith(sign) && !l.startsWith(sign.repeat(3))).length;
+  const meta = content ? content.split('\n').length + (content.split('\n').length === 1 ? ' line' : ' lines') : diff ? '+' + lines('+') + ' −' + lines('-') : '';
+  return { name: baseName(path), meta };
+}
+/** why a call failed, in one line: the engine's own summary when it is short, else nothing more than that it failed */
+function failedWhy(p: Record<string, unknown>): string {
+  const said = (str(p['summary']) || '').replace(/\s+/g, ' ').trim();
+  return said && said.length <= 60 ? said : '';
+}
+
 export function createBotChat(deps: ChatDeps) {
   const chats = new Map<string, Chat>();
   const byGw = new Map<string, string>();
@@ -75,7 +100,7 @@ export function createBotChat(deps: ChatDeps) {
   const nextId = (p: string): string => p + (++counter).toString(36);
   const chat = (botId: string): Chat => {
     let c = chats.get(botId);
-    if (!c) { c = { gw: null, stored: null, thread: [], running: null, generation: 0, busy: null, approvals: new Map(), cwd: null }; chats.set(botId, c); }
+    if (!c) { c = { gw: null, stored: null, thread: [], running: null, tools: new Map(), generation: 0, busy: null, approvals: new Map(), cwd: null }; chats.set(botId, c); }
     return c;
   };
   const t = (): string => clock(deps.now());
@@ -195,54 +220,107 @@ export function createBotChat(deps: ChatDeps) {
     const c = chat(botId);
     const p = (ev.payload ?? {}) as Record<string, unknown>;
     if (typeof ev.execution_generation === 'number') c.generation = ev.execution_generation;
-    const start = (): { id: string; text: string } => {
+    /* the reply is running from its first frame; its bubble is drawn with its first words (no empty capsule, QA D7) */
+    const start = (): Run => {
       if (c.running) return c.running;
-      const m: TextMessage = { kind: 'text', id: nextId('m'), who: botId, t: t(), text: '' };
-      c.running = { id: m.id, text: '' };
-      add(botId, c, m, true);
+      c.running = { id: null, text: '', said: [] };
       deps.emit({ type: 'run', botId, running: true });
       deps.live(botId, { state: 'thinking', activity: '', attention: null });
       return c.running;
     };
+    /** the bubble the words go in: the open one, else a new one at the thread's end */
+    const bubble = (r: Run): string => {
+      if (r.id) return r.id;
+      const m: TextMessage = { kind: 'text', id: nextId('m'), who: botId, t: t(), text: '' };
+      r.id = m.id; r.text = '';
+      add(botId, c, m, true);
+      return m.id;
+    };
+    /** a tool call or an approval comes next: the open bubble ends where it is, so what follows is drawn after it */
+    const cut = (r: Run): void => {
+      if (!r.id) return;
+      if (r.text.trim()) { r.said.push(r.text); deps.emit({ type: 'message-end', botId, messageId: r.id, text: r.text }); }
+      r.id = null; r.text = '';
+    };
+    const replace = (m: ThreadMessage): void => {
+      const i = c.thread.findIndex((x) => x.id === m.id);
+      if (i < 0) return;
+      c.thread[i] = m;
+      deps.emit({ type: 'message-replaced', botId, message: m });
+    };
     switch (ev.type) {
       case 'message.start': start(); break;
       case 'tool.start': {
-        start();
-        deps.live(botId, { state: 'working', activity: toolWords(str(p['name']) || str(p['tool_name'])), attention: null });   /* `Bot.activity` is words, not the tool's registry name */
+        cut(start());
+        const name = str(p['name']) || str(p['tool_name']);
+        deps.live(botId, { state: 'working', activity: toolWords(name), attention: null });   /* `Bot.activity` is words, not the tool's registry name */
+        /* the call's row, as a session draws it (board 11, QA D3): the tool's name, what it was called on */
+        const call = str(p['tool_id']);
+        const m: ToolMessage = { kind: 'tool', id: nextId('k'), who: botId, t: t(), tool: toolTitle(name), target: str(p['context']), state: 'running', ...(SHELL.has(name) ? { shell: true } : {}), ...(call ? { call } : {}) };
+        if (call) c.tools.set(call, m);
+        add(botId, c, m);
+        break;
+      }
+      case 'tool.complete': {
+        const call = str(p['tool_id']), m = call ? c.tools.get(call) : undefined;
+        if (!m) break;
+        c.tools.delete(call);
+        const name = str(p['name']);
+        if (p['is_error'] === true) { replace({ ...m, state: 'failed', why: failedWhy(p) }); break; }
+        /* a file it wrote is its card (board 11's CHANGELOG.md), in the row's place */
+        const file = FILE_TOOLS.has(name) ? fileOf(p, m.target) : null;
+        replace(file ? { kind: 'file', id: m.id, who: m.who, t: m.t, ...file } : { ...m, state: 'done' });
+        break;
+      }
+      case 'plugin.boopis.tool.refused': {
+        /* a call that never ran: the engine says nothing of it, the plugin does (QA B1) */
+        cut(start());
+        const name = str(p['name']);
+        const m: ToolMessage = { kind: 'tool', id: nextId('k'), who: botId, t: t(), tool: toolTitle(name), target: str(p['target']), state: 'refused', why: refusalWords(str(p['reason']), str(p['message'])), ...(SHELL.has(name) ? { shell: true } : {}) };
+        add(botId, c, m);
         break;
       }
       case 'message.delta': {
         const r = start();
         const d = str(p['text']);
         if (!d) break;
+        const id = bubble(r);
         r.text += d;
         deps.live(botId, { state: 'speaking', activity: '', attention: null });
-        patch(botId, c, r.id, r.text);
-        deps.emit({ type: 'message-text', botId, messageId: r.id, text: r.text });
+        patch(botId, c, id, r.text);
+        deps.emit({ type: 'message-text', botId, messageId: id, text: r.text });
         break;
       }
       case 'message.complete': {
         const r = start();
-        const text = typeof p['text'] === 'string' ? p['text'] : r.text;
+        const whole = typeof p['text'] === 'string' ? p['text'] : r.text;
+        /* the engine's final text can repeat what earlier bubbles of the reply said: only what is new goes in the last one */
+        let text = whole;
+        for (const said of r.said) { const at = text.indexOf(said.trim()); if (at >= 0 && !text.slice(0, at).trim()) text = text.slice(at + said.trim().length).replace(/^\s+/, ''); }
+        if (!r.id && r.said.length && !text.trim()) text = '';
         const outcome = typeof p['outcome'] === 'string' ? p['outcome'] : 'completed';
         c.running = null;
+        for (const [call, m] of c.tools) { c.tools.delete(call); replace({ ...m, state: 'done' }); }   /* a call the engine never closed */
         deps.emit({ type: 'run', botId, running: false });
         deps.live(botId, null);
         if (p['status'] === 'error') {
           /* a failed turn: the engine's own sentence never shows (ADR-0031). What the bot said before it failed stays; a reply that
              is only the engine's error text goes, and the failure is said in boopis's words */
-          const raw = str(p['error']) || str(p['failure_reason']) || text;
+          const raw = str(p['error']) || str(p['failure_reason']) || whole;
           const own = text.trim() && text.trim() !== raw.trim() && !text.trim().startsWith('⚠');
-          if (own) { patch(botId, c, r.id, text); deps.emit({ type: 'message-end', botId, messageId: r.id, text }); }
-          else c.thread = c.thread.filter((m) => m.id !== r.id);
+          if (own) { const id = r.id ?? bubble(r); patch(botId, c, id, text); deps.emit({ type: 'message-end', botId, messageId: id, text }); }
+          else if (r.id) c.thread = c.thread.filter((m) => m.id !== r.id);
           c.thread.push({ kind: 'note', id: nextId('n'), who: 'app', t: t(), text: turnFailedWords(botId, raw, str(p['failure_reason']) || null) });
           deps.emit({ type: 'thread', botId, messages: [...c.thread] });
           deps.changed(botId);
           break;
         }
-        patch(botId, c, r.id, text);
-        deps.emit({ type: 'message-end', botId, messageId: r.id, text });
-        if (outcome !== 'completed' && !text.trim()) note(botId, c, 'The reply was stopped.');
+        if (text.trim() || r.id) {
+          const id = r.id ?? bubble(r);
+          patch(botId, c, id, text);
+          deps.emit({ type: 'message-end', botId, messageId: id, text });
+        }
+        if (outcome !== 'completed' && !text.trim() && !r.said.length) note(botId, c, 'The reply was stopped.');
         deps.changed(botId);
         break;
       }
@@ -252,6 +330,7 @@ export function createBotChat(deps: ChatDeps) {
         const command = str(p['command']), what = str(p['description']);
         const mid = 'ap-' + id;
         if (c.thread.some((x) => x.id === mid)) break;
+        cut(start());   /* the card comes after what the bot said before it asked (QA D6) */
         const gen = typeof p['execution_generation'] === 'number' ? p['execution_generation'] : c.generation;
         c.approvals.set(mid, { prompt: id, generation: gen, description: what });
         /* a rules card carries its rule and its scope (host/live/rules.ts, ADR-0060) */
@@ -298,7 +377,7 @@ export function createBotChat(deps: ChatDeps) {
     const c = chat(botId);
     if (c.running || c.busy) return;
     if (c.gw) byGw.delete(c.gw);
-    c.gw = null; c.stored = null; c.thread = []; c.approvals.clear();
+    c.gw = null; c.stored = null; c.thread = []; c.approvals.clear(); c.tools.clear();
     deps.emit({ type: 'thread', botId, messages: [] });
   }
 

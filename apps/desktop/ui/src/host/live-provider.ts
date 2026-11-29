@@ -57,7 +57,7 @@ import type { LiveControls } from './live/session-controls';
 import { checkpointsFrom, headOf, keptByTurn, rewindLabel, rewindLines } from './live/checkpoints';
 import type { CarefulStep, NewLine, ThreadLine } from '../data/session-s0';
 import type { Step } from '../data/types';
-import { approvalToWait, choiceFor, clock, elapsed, failedStep, paragraphs, reduceLedger, sessionRowToSummary, sessionTitle, toolStep, transcriptToTurns } from './map';
+import { approvalToWait, choiceFor, clock, elapsed, failedStep, paragraphs, refusedStep, reduceLedger, sessionRowToSummary, sessionTitle, toolStep, transcriptToTurns } from './map';
 import type { LedgerTotals } from './map';
 
 const log = logger('live');
@@ -377,6 +377,8 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         break;
       }
       case 'tool.start': addStep(c, startTurn(c), toolStep(p)); break;
+      /* a call that never ran: the engine says nothing of it, the plugin does (QA B1) */
+      case 'plugin.boopis.tool.refused': addStep(c, startTurn(c), refusedStep(p)); break;
       case 'tool.complete': {
         if (p['is_error'] === true) addStep(c, startTurn(c), failedStep(p));
         /* the ship's own answer says what the failing check printed (the plugin's `output`): it follows the event that said the gate failed */

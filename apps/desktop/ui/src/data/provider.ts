@@ -86,6 +86,8 @@ export type BotsEvent =
   | { type: 'message'; botId: string; message: ThreadMessage; streaming: boolean }
   | { type: 'message-text'; botId: string; messageId: string; text: string }
   | { type: 'message-end'; botId: string; messageId: string; text: string }
+  /** a message drawn already became another (a tool call that finished, failed, or wrote a file): it takes its place */
+  | { type: 'message-replaced'; botId: string; message: ThreadMessage }
   | { type: 'message-resolved'; botId: string; messageId: string; resolved: 'approved' | 'denied'; resolvedAt: string; how?: ApprovalHow | undefined; drafted?: boolean | undefined }
   /** a reply is being worked on (true) or finished or was stopped (false) */
   | { type: 'run'; botId: string; running: boolean }

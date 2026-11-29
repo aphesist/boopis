@@ -181,7 +181,9 @@ function msgContent(b: Bot, m: ThreadMessage): HTMLElement {
   if (m.kind === 'note') { const line = kit.systemLine({ text: m.text }); line.setAttribute('role', 'status'); line.classList.add('bt-note'); return line; }   /* what the app says in the thread: the kit's SystemLine */
   if (m.kind === 'approval') return renderCard(b, m);
   /* what the bot did, one row each: a tool call (its name, what it was called on) and a file it wrote or handed over */
-  if (m.kind === 'tool') return kit.toolRow({ variant: 'bot', tool: m.tool, target: m.target, ...(m.shell ? { icon: 'terminal' } : {}), ...(m.steps ? { steps: m.steps, open: m.steps.some((x) => x.state === 'now') } : {}) });
+  if (m.kind === 'tool') return kit.toolRow({ variant: 'bot', tool: m.tool, target: m.target, ...(m.shell ? { icon: 'terminal' } : {}), ...(m.steps ? { steps: m.steps, open: m.steps.some((x) => x.state === 'now') } : {}),
+    /* running, done, or what became of a call that failed or never ran, with why (QA B1, D3) */
+    ...(m.state === 'running' ? { state: 'running' as const } : m.state === 'failed' ? { state: 'failed' as const } : m.state === 'refused' ? { state: 'failed' as const, word: 'refused', wordTone: 'red' as const } : {}), ...(m.why ? { why: m.why } : {}) });
   /* a file opens on this computer when the host can open paths (the desktop app): found in the bot's workspace, opened with its default app */
   if (m.kind === 'file') {
     const paths = data().files.paths;
@@ -558,6 +560,15 @@ export function onBotsEvent(ev: BotsEvent, handlers: { announce: () => void }): 
         if (follow) S.scroll?.scrollTo({ top: S.scroll.scrollHeight });
       }
       if (ev.type === 'message-end' && ev.botId === S.sel) S.log?.removeAttribute('aria-busy');
+      break;
+    }
+    case 'message-replaced': {
+      const list = thread(ev.botId), i = list.findIndex((x) => x.id === ev.message.id);
+      if (i < 0) return;
+      list[i] = ev.message;
+      const node = NODE.get(ev.message.id), b = bot(ev.botId);
+      /* only a tool call's row or a file's card is replaced: neither sits in a Bubble */
+      if (node && node.isConnected && b && ev.message.kind !== 'text') { const next = msgContent(b, ev.message); node.replaceWith(next); NODE.set(ev.message.id, next); }
       break;
     }
     case 'message-resolved': {

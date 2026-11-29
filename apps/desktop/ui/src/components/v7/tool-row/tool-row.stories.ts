@@ -21,6 +21,11 @@ export default {
     open: stage(['open'], ({ root }) => { fill(root, kit.toolRow({ kind: 'command', tool: 'Terminal', target: 'ran 2 commands', open: true, command: '$ pnpm test\n  1268 passed' })); fill(root, kit.toolRow({ kind: 'read', tool: 'Release 0.2.0', target: 'step 3 of 5', open: true, steps: [{ text: 'Bump the version', time: '0:04' }, { text: 'Write the notes', time: '0:31' }, { text: 'Build the installers', state: 'now' }, { text: 'Tag the release', state: 'todo' }] })); }, { width: 560 }),
     waiting: stage(['variant'], ({ root }) => { fill(root, kit.toolRow({ kind: 'command', tool: 'Terminal', target: 'deploy to staging', state: 'waiting', ask: { bot: NINA, ask: 'Run the deploy to staging', sub: 'Rule: “Ask before deploys”', command: 'fly deploy --app billing-staging' } })); }, { width: 560 }),
     error: stage(['error'], ({ root }) => { fill(root, kit.toolRow({ kind: 'command', tool: 'Terminal', target: 'pnpm build', state: 'failed', open: true, command: '$ pnpm build\nerror TS2339: Property keys does not exist' })); }, { width: 560 }),
+    /* QA B1, D3: a bot's call that never ran (refused, with why) and one that failed, as its chat draws them */
+    refused: stage(['error', 'variant'], ({ root }) => { fill(root, col(
+      kit.toolRow({ variant: 'bot', icon: 'terminal', tool: 'Terminal', target: 'git push --force origin main', state: 'failed', word: 'refused', wordTone: 'red', why: 'That path is protected.' }),
+      kit.toolRow({ variant: 'bot', icon: 'terminal', tool: 'Terminal', target: 'make', state: 'failed', why: 'exit 2' }),
+      kit.toolRow({ kind: 'edit', tool: 'Write', target: 'src/billing.ts', state: 'failed', word: 'refused', why: 'Only ship changes files here.' }))); }, { width: 560 }),
     long: stage(['long'], ({ root }) => { fill(root, kit.toolRow({ kind: 'edit', tool: 'Edit', target: 'src/billing/integrations/stripe/webhooks/handlers/invoice_payment_succeeded.ts' })); }, { width: 420 }),
     /* boards S09 and S20: a change waiting on its row, then what became of it */
     'a change waiting, S20': stage(['variant', 'owner'], ({ root }) => { fill(root, kit.toolRow({ kind: 'edit', state: 'waiting', tool: 'modules/dock/dock.css', model: 'sonnet 5.5', add: 12, del: 3, ask: { ask: 'Allow this change?', answers: S20 } })); }, { width: 610 }),

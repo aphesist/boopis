@@ -47,6 +47,13 @@ describe('the work line', () => {
     /* a failure with no call before it (a transcript read back) is its own row, in the same words */
     expect(stepRows(turn({ steps: [steps[2] as (typeof steps)[2]], status: 'done' }))[0]).toEqual({ text: 'Ran pnpm test dock', state: 'log', icon: 'terminal', word: 'failed', time: '3s' });
   });
+  it('a refused call is its own row: its words, "refused" in red and why; the line counts it apart from the work (QA B1)', () => {
+    const steps: Step[] = [{ title: 'read_file', mono: true, meta: ['a.ts'], time: '' }, { title: 'write_file', mono: true, meta: ['src/a.ts'], time: '', kind: 'refused', why: 'Only ship changes files here.' }];
+    expect(stepRows(turn({ steps, status: 'done' }))[1]).toEqual({ text: 'Changed a.ts  Only ship changes files here.', state: 'log', icon: 'pen', word: 'refused' });
+    expect(workSummary(steps)).toBe('Read 1 file, 1 call refused');
+    expect(workSummary([steps[1] as Step])).toBe('1 call refused');
+    expect(workLine({ steps: [steps[1] as Step], stepCount: 1, status: 'done', time: '0m 2s' })).toBe('Worked for 2s: 1 call refused');
+  });
   it('writes the open work line as board S10 does: reads that follow one another are one row, each change and each command its own, led by its kind\'s glyph', () => {
     const step = (title: string, what?: string): Step => ({ title, mono: true, ...(what ? { meta: [what] } : {}), time: '' });
     const rows = stepRows(turn({ status: 'done', steps: [...Array.from({ length: 6 }, (_, i) => step('read_file', 'src/f' + i + '.ts')), step('patch', 'modules/dock/dock.css'), step('patch', 'modules/dock/engine.ts'), step('terminal', 'pnpm test dock')] }),

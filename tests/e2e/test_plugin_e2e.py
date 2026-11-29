@@ -251,6 +251,11 @@ def test_governed_mode_blocks_a_write_before_it_happens(
     ]
     assert "nope" not in (stack.ledger_dir / f"{sid}.jsonl").read_text()  # arguments are hashed, never stored
     assert contraprova_verify(stack.ledger_dir / f"{sid}.jsonl").returncode == 0
+    # the engine sends nothing for a call that never ran; the plugin says it, and the thread draws its row (QA B1)
+    assert not [e for e in gateway.events_of("tool.start", sid) if e["payload"].get("name") == "write_file"]
+    refused = [e["payload"] for e in gateway.events_of("plugin.boopis.tool.refused", sid)]
+    assert [(r["name"], r["target"]) for r in refused] == [("write_file", str(target))], refused
+    assert refused[0]["reason"] and "nope" not in json.dumps(refused)  # its tag, and never the content
 
 
 def test_governed_mode_lets_a_read_only_tool_run(gateway: GatewayClient, stack: HermesStack) -> None:
