@@ -218,10 +218,11 @@ impl Server {
         } else {
             format!("[{}]:{}", self.host, self.port)
         };
-        self.trusted
-            .iter()
-            .map(|k| format!("{name} {} {}\n", k.kind, k.blob))
-            .collect()
+        self.trusted.iter().fold(String::new(), |mut out, k| {
+            use std::fmt::Write as _;
+            let _ = writeln!(out, "{name} {} {}", k.kind, k.blob);
+            out
+        })
     }
 }
 
@@ -537,55 +538,53 @@ pub async fn assign(engine: &dyn Engine, layout: &Layout, name: &str, target: &s
     let was = record.bots.get(name).cloned().unwrap_or_default();
     let was_server = record.server(&was.place).is_some();
     let mut local_cwd = was.local_cwd.clone();
-    match &server {
-        Some(s) => {
-            if !was_server {
-                local_cwd = engine
-                    .config_get(&home, "terminal.cwd")
-                    .await?
-                    .as_ref()
-                    .and_then(text);
+    if let Some(s) = &server {
+        if !was_server {
+            local_cwd = engine
+                .config_get(&home, "terminal.cwd")
+                .await?
+                .as_ref()
+                .and_then(text);
+        }
+        engine.config_set(&home, "terminal.backend", "ssh").await?;
+        engine
+            .config_set(&home, "terminal.ssh_host", &s.host)
+            .await?;
+        engine
+            .config_set(&home, "terminal.ssh_user", &s.user)
+            .await?;
+        engine
+            .config_set(&home, "terminal.ssh_port", &s.port.to_string())
+            .await?;
+        engine
+            .config_set(&home, "terminal.ssh_key", s.key.path())
+            .await?;
+        engine.config_set(&home, "terminal.cwd", &s.folder).await?;
+        unset_present(engine, &home, &["terminal.docker_image"]).await?;
+    } else {
+        if was_server {
+            match &local_cwd {
+                Some(c) => engine.config_set(&home, "terminal.cwd", c).await?,
+                None => unset_present(engine, &home, &["terminal.cwd"]).await?,
             }
-            engine.config_set(&home, "terminal.backend", "ssh").await?;
+            local_cwd = None;
+        }
+        unset_present(engine, &home, SSH_KEYS).await?;
+        if target == CONTAINER {
             engine
-                .config_set(&home, "terminal.ssh_host", &s.host)
+                .config_set(&home, "terminal.backend", "docker")
                 .await?;
             engine
-                .config_set(&home, "terminal.ssh_user", &s.user)
+                .config_set(&home, "terminal.docker_image", IMAGE)
                 .await?;
+        } else {
             engine
-                .config_set(&home, "terminal.ssh_port", &s.port.to_string())
+                .config_set(&home, "terminal.backend", "local")
                 .await?;
-            engine
-                .config_set(&home, "terminal.ssh_key", s.key.path())
-                .await?;
-            engine.config_set(&home, "terminal.cwd", &s.folder).await?;
             unset_present(engine, &home, &["terminal.docker_image"]).await?;
         }
-        None => {
-            if was_server {
-                match &local_cwd {
-                    Some(c) => engine.config_set(&home, "terminal.cwd", c).await?,
-                    None => unset_present(engine, &home, &["terminal.cwd"]).await?,
-                }
-                local_cwd = None;
-            }
-            unset_present(engine, &home, SSH_KEYS).await?;
-            if target == CONTAINER {
-                engine
-                    .config_set(&home, "terminal.backend", "docker")
-                    .await?;
-                engine
-                    .config_set(&home, "terminal.docker_image", IMAGE)
-                    .await?;
-            } else {
-                engine
-                    .config_set(&home, "terminal.backend", "local")
-                    .await?;
-                unset_present(engine, &home, &["terminal.docker_image"]).await?;
-            }
-        }
     }
+
     Record::update(&layout.root, |r| {
         r.bots.insert(
             name.to_owned(),
@@ -702,14 +701,10 @@ impl Places {
         let Some(rt) = self.containers.runtime().await else {
             return ContainerState::Absent;
         };
-        let downloading = self
-            .watch
-            .lock()
-            .map(|w| {
-                w.as_ref()
-                    .is_some_and(|w| w.failed.is_none() && !w.finished)
-            })
-            .unwrap_or(false);
+        let downloading = self.watch.lock().is_ok_and(|w| {
+            w.as_ref()
+                .is_some_and(|w| w.failed.is_none() && !w.finished)
+        });
         let image = !downloading && self.containers.has_image(&rt, IMAGE).await;
         ContainerState::Present {
             runtime: rt.name,
@@ -889,15 +884,12 @@ impl Places {
             }
             let (store, id) = (self.secrets.clone(), s.id.clone());
             let got = tokio::task::spawn_blocking(move || store.get(SECRET_SERVICE, &id)).await;
-            match got {
-                Ok(Ok(Some(private))) => {
-                    if let Err(e) =
-                        boopis_hostops::write_private(Path::new(path), private.as_bytes())
-                    {
-                        tracing::warn!(server = %s.id, error = %e.message, "a server's key file could not be written");
-                    }
+            if let Ok(Ok(Some(private))) = got {
+                if let Err(e) = boopis_hostops::write_private(Path::new(path), private.as_bytes()) {
+                    tracing::warn!(server = %s.id, error = %e.message, "a server's key file could not be written");
                 }
-                _ => tracing::warn!(server = %s.id, "a server's key is not in the secret store"),
+            } else {
+                tracing::warn!(server = %s.id, "a server's key is not in the secret store");
             }
         }
     }

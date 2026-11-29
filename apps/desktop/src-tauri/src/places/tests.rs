@@ -80,13 +80,13 @@ impl FakeSsh {
 
 #[async_trait]
 impl Ssh for FakeSsh {
-    async fn scan(&self, host: &str, _port: u16) -> Result<String, String> {
+    async fn scan(&self, host: &str, _port: u16) -> std::result::Result<String, String> {
         Ok(format!(
             "# {host}:22 SSH-2.0-OpenSSH\n{host} ssh-ed25519 {}\n",
             self.blob.lock().unwrap()
         ))
     }
-    async fn keygen(&self, path: &Path, comment: &str) -> Result<String, String> {
+    async fn keygen(&self, path: &Path, comment: &str) -> std::result::Result<String, String> {
         std::fs::write(
             path,
             "-----BEGIN OPENSSH PRIVATE KEY-----\nfake\n-----END OPENSSH PRIVATE KEY-----\n",
@@ -96,7 +96,7 @@ impl Ssh for FakeSsh {
         std::fs::write(path.with_extension("pub"), &public).unwrap();
         Ok(public)
     }
-    async fn check(&self, _: &Server, _: &Path) -> Result<(), String> {
+    async fn check(&self, _: &Server, _: &Path) -> std::result::Result<(), String> {
         self.login.lock().unwrap().clone()
     }
 }
@@ -116,8 +116,8 @@ impl Containers for NoContainers {
         _: &Runtime,
         _: &str,
         _: &(dyn Fn(u64, Option<u64>) + Send + Sync),
-    ) -> Result<(), String> {
-        Err("none".into())
+    ) -> std::result::Result<(), String> {
+        Err("none".to_owned())
     }
 }
 

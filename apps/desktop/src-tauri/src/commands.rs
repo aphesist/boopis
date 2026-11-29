@@ -2575,7 +2575,7 @@ pub fn onboarding_state(state: State<'_, AppState>) -> Json {
     Json(
         onboarding_ledger(&state)
             .read()
-            .view_with(state.places.setup()),
+            .view_with(&state.places.setup()),
     )
 }
 
@@ -2625,7 +2625,7 @@ pub async fn onboarding_answer(
     {
         state.places.set_default(&root, id).await?;
     }
-    Ok(Json(kept.view_with(state.places.setup())))
+    Ok(Json(kept.view_with(&state.places.setup())))
 }
 
 /// Ask the boopis bot for a starter team for `goals`: a turn of the main bot, whose plan arrives through team ops and is

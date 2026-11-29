@@ -75,13 +75,13 @@ impl State {
     /// What the window reads (`onboarding_state`) when nothing is being set up.
     #[must_use]
     pub fn view(&self) -> Value {
-        self.view_with(Value::Null)
+        self.view_with(&Value::Null)
     }
 
     /// What the window reads (`onboarding_state`): the ledger, the capability and what is being set up for the chosen place
     /// (`{label, done, total}`, the container's download; null when nothing is).
     #[must_use]
-    pub fn view_with(&self, setup: Value) -> Value {
+    pub fn view_with(&self, setup: &Value) -> Value {
         json!({
             "capability": CAPABILITY, "bots": self.bots, "answers": self.answers, "plan": self.plan,
             "setup": setup, "updated_at": self.updated_at,
