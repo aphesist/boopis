@@ -73,6 +73,7 @@ RPC_METHODS = (
     "bots.restore",
     "bots.delete",
     "bots.main",
+    "bots.interview",
     # store/: the plugin's half of the store (docs/STORE.md, docs/PROTOCOL.md section 3)
     # rules/: the rules engine's RPCs (docs/specs/rules-engine.md section 11, ADR-0060); none writes rules.json
     "rules.draft",
@@ -216,6 +217,18 @@ def _register_reviewer(ctx: Any) -> None:
         from .util.log import get_logger
 
         get_logger("rules").warning("the reviewer's auxiliary task could not be registered", exc_info=True)
+    try:
+        # a new bot's interview (bots/interview.py): no route of its own, so the engine's auto is the bot's own model
+        register(
+            "boopis_interview",
+            display_name="boopis new-bot interview",
+            description="Writes a new bot's questions, description and instructions from your answers (boopis).",
+            defaults={"timeout": 8},
+        )
+    except Exception:  # noqa: BLE001 - without it the interview uses its fixed cards and a template
+        from .util.log import get_logger
+
+        get_logger("bots").warning("the interview's auxiliary task could not be registered", exc_info=True)
 
 
 def _register_delegation(ctx: Any) -> None:

@@ -13,6 +13,8 @@ The rest is Hermes's own ``profiles.*`` and ``cron.manage``.
 ``bots.archive``  ``{name, paused_jobs?}``: Hermes's ``profile rename`` to ``archived--<name>``; notes paused jobs
 ``bots.restore``  ``{name}``: the way back; answers the routines to resume
 ``bots.delete``   ``{name, confirm}``: Hermes's ``profile delete``; ``confirm`` must be the name
+``bots.interview`` ``{step, name, answers, want?}``: a new bot's interview, one side call of its own model: the next
+                  choice card (``next``) or its description and instructions (``write``); ``{ok: false}`` falls back
 ``bots.main``     ``{mark?}``: the main bot's name, role, instructions and look (ADR-0066); with ``mark: true``
                   the profile ``boopis`` is marked the main bot and given its skill (the host, once it made it)
 
@@ -108,6 +110,13 @@ def bots_main(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
     return service().mark_main() if mark else main.describe()
 
 
+def bots_interview(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
+    from ..hooks import runtime
+    from .interview import handle
+
+    return handle(runtime().reviewer(), params)
+
+
 HANDLERS: dict[str, Handler] = {
     "bots.read": bots_read,
     "bots.write": bots_write,
@@ -119,4 +128,5 @@ HANDLERS: dict[str, Handler] = {
     "bots.restore": bots_restore,
     "bots.delete": bots_delete,
     "bots.main": bots_main,
+    "bots.interview": bots_interview,
 }

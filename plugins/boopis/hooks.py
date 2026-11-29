@@ -520,6 +520,8 @@ def _record_usage(kw: Mapping[str, Any], *, auxiliary: bool) -> None:
             # the rules engine's reviewer (rules-engine.md 7.4): its cost is shown apart in Settings and counts toward
             # the budget; recorded here only, from the engine's hook, never again from the reviewer's own result
             payload["purpose"] = "reviewer"
+        elif payload["aux_task"] == "boopis_interview":
+            payload["purpose"] = "interview"  # a new bot's interview (bots/interview.py), counted toward the budget
     actor = "plugin" if auxiliary else _actor(caller)
     rt.ledger(state).append("usage.recorded", actor, payload)
     assert state.book is not None
