@@ -217,7 +217,7 @@ fn result_of(last: Option<(Attempt, String)>, loopback: bool) -> EndpointTestRes
         loopback,
         code: Some("hx.provider.unreachable".into()),
         detail: Some(if loopback {
-            "Nothing answered at that address.".into()
+            "Nothing answered at that address on this computer.".into()
         } else {
             "Nothing answered at that address.".into()
         }),
