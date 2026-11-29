@@ -250,8 +250,12 @@ function renderMsg(b: Bot, m: ThreadMessage, prev: ThreadMessage | null, prevEnt
   ENTRY.set(entry, { msgs: [m], who: m.who });
   if (!you) {
     const name = (who as Bot).name;
-    /* board 11 draws two hover actions, copy and "more": more holds the other thing a turn can do today, the copy as Markdown (KEYMAP 5's C) */
-    turnActs(entry, { name, copy: () => turnText(entry), more: (a) => { kit.openMenu(a, { label: 'More', place: 'below', align: 'start', entries: [{ label: 'Copy as Markdown', icon: 'copy', value: 'md' }], onSelect: () => { void copyToClipboard('**' + name + '**\n\n' + turnText(entry)); notify('Copied'); } }); } });
+    /* board 11 draws two hover actions, copy and "more": more holds what else exists (QA B11): the words as they read and as Markdown */
+    turnActs(entry, { name, copy: () => turnText(entry), more: (a) => { kit.openMenu(a, { label: 'More', place: 'below', align: 'start', entries: [{ label: 'Copy text', icon: 'copy', value: 'text' }, { label: 'Copy as Markdown', icon: 'copy', value: 'md' }], onSelect: (v) => { void copyToClipboard(v === 'md' ? '**' + name + '**\n\n' + turnText(entry) : turnText(entry)); notify('Copied'); } }); } });
+    placeActs(entry);
+  } else {
+    /* your message (QA B11): Copy, and Edit, which loads it into the composer as a new message */
+    turnActs(entry, { name: 'you', mine: true, copy: () => turnText(entry), edit: () => { if (S.composer) { S.composer.setValue(turnText(entry)); S.composer.focus(); } } });
     placeActs(entry);
   }
   livenIn(entry);

@@ -91,7 +91,20 @@ function userTurn(u: UserTurn): HTMLElement {
   const b = kit.bubble({ kind: 'user', text: u.text });
   if (u.attachments?.length) b.append(el('p', { class: 'ss-attached', role: 'list', 'aria-label': 'Attached' }, u.attachments.map((a) => { const c = kit.inlineChip({ kind: 'reference', text: a.name, ...(a.path ? { attrs: { 'data-tip': a.path, role: 'listitem' } } : { attrs: { role: 'listitem' } }) }); return c; })));
   t.append(b);
+  kit.hoverBeside(userActs(u.id), b);
   return t;
+}
+/** your message's hover actions (QA B11): Copy, and Edit, which loads it into the composer as a new message (the engine edits no sent
+    message in place) */
+function userActs(id: string): HTMLElement {
+  const bar = kit.hoverBar({ label: 'Actions on your message', actions: [{ value: 'copy', icon: 'copy', label: 'Copy your message', tip: 'Copy' }, { value: 'edit', icon: 'pen', label: 'Edit as a new message', tip: 'Edit' }] });
+  bar.addEventListener('ui:act', (e) => { userAct(id, (e as CustomEvent<{ value: string }>).detail.value); });
+  return bar;
+}
+function userAct(id: string, value: string): void {
+  const u = USERS.get(id); if (!u) return;
+  if (value === 'copy') { void copyText(u.text); kit.notify('Copied'); return; }
+  if (value === 'edit') { VIEW.composer?.setValue(u.text); VIEW.composer?.focus(); }
 }
 
 /* ───────── an agent turn's parts ─────────
@@ -328,13 +341,34 @@ const turnText = (id: string): string => { const b = turnNode(id)?.querySelector
     the model wrote them */
 function answerActs(id: string): HTMLElement {
   const bar = kit.hoverBar({ label: 'Actions on this answer', actions: [{ value: 'copy', icon: 'copy', label: 'Copy this answer', tip: 'Copy' }, { value: 'more', icon: 'more', label: 'More for this answer', tip: 'More', menu: true }] });
-  const bubble = (): HTMLElement | null => turnNode(id)?.querySelector<HTMLElement>('[data-part="text"] [data-kit~="Bubble"]') ?? null;
   bar.addEventListener('ui:act', (e) => {
     const d = (e as CustomEvent<{ value: string; el: HTMLElement }>).detail;
-    if (d.value === 'copy') { const b = bubble(); void copyText((b?.innerText ?? b?.textContent ?? '').trim()); kit.notify('Copied'); return; }
-    kit.openMenu(d.el, { label: 'More', place: 'below', align: 'start', attrs: v7Attrs(), entries: [{ label: 'Copy as Markdown', icon: 'copy', value: 'md' }], onSelect: () => { const t = TURNS.get(id); void copyText(t ? proseText(t.paragraphs, t.bullets) : ''); kit.notify('Copied'); } });
+    if (d.value === 'copy') { answerAct(id, 'text'); return; }
+    kit.openMenu(d.el, { label: 'More', place: 'below', align: 'start', attrs: v7Attrs(), entries: answerMore(id), onSelect: (v) => { answerAct(id, String(v)); } });
   });
   return bar;
+}
+/** what an answer's More holds (QA B11): only what exists: the words as they read, as the model wrote them, and Retry on the last
+    answer when nothing runs (the message it answered goes again) */
+function answerMore(id: string): Array<{ label: string; value: string; icon?: string }> {
+  const last = [...TURNS.keys()].at(-1) === id && !isRunning(VIEW.current) && conv().snapshot().turns.some((t) => t.role === 'user');
+  return [{ label: 'Copy text', icon: 'copy', value: 'text' }, { label: 'Copy as Markdown', icon: 'copy', value: 'md' }, ...(last ? [{ label: 'Retry', value: 'retry' }] : [])];
+}
+function answerAct(id: string, value: string): void {
+  if (value === 'text') { const b = turnNode(id)?.querySelector<HTMLElement>('[data-part="text"] [data-kit~="Bubble"]'); void copyText((b?.innerText ?? b?.textContent ?? '').trim()); kit.notify('Copied'); return; }
+  if (value === 'md') { const t = TURNS.get(id); void copyText(t ? proseText(t.paragraphs, t.bullets) : ''); kit.notify('Copied'); return; }
+  if (value === 'retry') retryLast();
+}
+/** a turn's own menu (QA A8, A12: the hover actions are no Tab stops, so the keys and a right click reach them here): your message's
+    Copy and Edit, an answer's Copy and what its More holds */
+function openTurnMenu(t: HTMLElement): boolean {
+  const id = t.dataset['turnId'] ?? '';
+  const user = t.dataset['turn'] === 'user';
+  if (!user && !t.querySelector('[data-part="text"] [data-kit~="HoverBar"]')) return false;
+  const entries = user ? [{ label: 'Copy', icon: 'copy', value: 'copy' }, { label: 'Edit as a new message', icon: 'pen', value: 'edit' }] : answerMore(id);
+  const anchor = t.querySelector<HTMLElement>(user ? '[data-kit~="Bubble"]' : '[data-part="text"] [data-kit~="Bubble"]') ?? t;
+  kit.openMenu(anchor, { label: user ? 'Your message' : 'This answer', place: 'below', align: user ? 'end' : 'start', attrs: v7Attrs(), entries, onSelect: (v) => { if (user) userAct(id, String(v)); else answerAct(id, String(v)); } });
+  return true;
 }
 
 /** draw an agent turn (again) from the view's copy of it */
@@ -579,6 +613,8 @@ function onTurnKey(e: KeyboardEvent): void {
   if (key === 'c') { e.preventDefault(); void copyText(user ? '> ' + user.text : turnText(id) || t.innerText); kit.notify('Copied'); return; }
   if (key === 'e' && user) { e.preventDefault(); VIEW.composer?.setValue(user.text); VIEW.composer?.focus(); return; }
   if (key === 'd') { e.preventDefault(); openDiff(); return; }
+  if (self && (key === 'ContextMenu' || (key === 'F10' && e.shiftKey))) { if (openTurnMenu(t)) e.preventDefault(); return; }
+  if (self && key === 'ArrowRight') { const first = t.querySelector<HTMLElement>('[data-kit~="HoverBar"] [data-act]'); if (first) { e.preventDefault(); first.focus(); } return; }
   if (key === 'b') { const b = t.querySelector<HTMLElement>('[data-blank] [data-kit~="Chip"]'); if (b) { e.preventDefault(); b.focus(); } }
 }
 
@@ -678,6 +714,7 @@ export function mountView(root: HTMLElement): void {
   VIEW.scroll.append(VIEW.col);
   root.replaceChildren(VIEW.scroll);
   VIEW.col.addEventListener('keydown', onTurnKey);
+  VIEW.col.addEventListener('contextmenu', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]'); if (t && !(e.target as Element).closest('a, input, textarea, [contenteditable="true"]') && openTurnMenu(t)) e.preventDefault(); });
   /* a reader at the thread's end stays there while what is drawn grows after it was placed (a card's swatches, a reply settling): the
      end is where the reader left it, read on every scroll */
   let pinned = true;

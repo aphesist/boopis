@@ -6,6 +6,9 @@
 .k7-hoverrow > .k7-bubble { flex: 0 1 auto; }
 .k7-hoverbar { display: inline-flex; flex: none; gap: var(--gap-hair); margin-left: var(--gap-s); color: var(--icon-quiet); opacity: 0; transition: opacity var(--dur-1) var(--ease-out); }
 .k7-thread:is(:hover, :focus-within) .k7-hoverbar, .k7-hoverbar[data-shown] { opacity: 1; }
+/* beside your own message (an ink bubble at the thread's end) the bar stands before it */
+.k7-hoverrow:has(> .k7-bubble[data-kind="user"]) { flex-direction: row-reverse; }
+.k7-hoverrow:has(> .k7-bubble[data-kind="user"]) > .k7-hoverbar { margin-left: 0; margin-right: var(--gap-s); }
 .k7-hoverbar .k7-ib:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }   /* a turn has no padding to hold the ring */
 /* in the gutter (a room's member, a session's answer) the bubble keeps its own width and the bar stands after it, past the column when
    the bubble is wide */

@@ -247,13 +247,36 @@ describe('a setting changed mid-session (board S33)', () => {
 
 describe('an answer\'s hover actions (the ones a bot\'s message has)', () => {
   const done = (): void => boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent({ status: 'done', paragraphs: ['Fixed. The pages are **centred** by layout now.'] })]);
-  it('the answer carries the kit\'s HoverBar beside its bubble: copy and more; your own message has none, as in a bot\'s chat', () => {
+  it('the answer carries the kit\'s HoverBar beside its bubble: copy and more; your own message has Copy and Edit (QA B11); none is a Tab stop (A8)', () => {
     done();
     const bar = q('[data-turn="agent"] .k7-hoverbar');
     expect([...bar.querySelectorAll('button')].map((b) => b.getAttribute('data-tip'))).toEqual(['Copy', 'More']);
     expect(bar.parentElement?.classList.contains('k7-hoverrow')).toBe(true);
     expect(bar.previousElementSibling?.matches('[data-kit~="Bubble"]')).toBe(true);
-    expect(root.querySelector('[data-turn="user"] .k7-hoverbar')).toBeNull();
+    const mine = q('[data-turn="user"] .k7-hoverbar');
+    expect([...mine.querySelectorAll('button')].map((b) => b.getAttribute('data-tip'))).toEqual(['Copy', 'Edit']);
+    expect([...root.querySelectorAll<HTMLElement>('.k7-hoverbar button')].every((b) => b.tabIndex === -1)).toBe(true);
+  });
+  it('your message\'s Copy copies it; Edit loads it into the composer as a new message', async () => {
+    done();
+    const copied: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t: string) => { copied.push(t); return Promise.resolve(); } } });
+    q('[data-turn="user"] .k7-hoverbar [data-act="copy"]').click();
+    await tick();
+    expect(copied[0]).toBe('Fix it.');
+    q('[data-turn="user"] .k7-hoverbar [data-act="edit"]').click();
+    await tick();
+    expect(root.querySelector('[data-hx-composer] [contenteditable], [data-hx-composer] textarea, .ss-composer [contenteditable]')?.textContent).toBe('Fix it.');
+  });
+  it('a turn\'s menu (a right click, shift+F10) offers its actions; the arrows from the turn reach its bar', async () => {
+    done();
+    const t = q<HTMLElement>('[data-turn="agent"]');
+    t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    const menus = document.querySelectorAll<HTMLElement>('.k7-menu[data-floating]');
+    expect([...(menus[menus.length - 1] as HTMLElement).querySelectorAll('.k7-mrow__name')].map((n) => n.textContent)).toEqual(['Copy text', 'Copy as Markdown', 'Retry']);
+    t.focus();
+    t.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(document.activeElement?.getAttribute('data-act')).toBe('copy');
   });
   it('copy takes the answer as it reads; more offers the copy as Markdown', async () => {
     done();
@@ -265,8 +288,8 @@ describe('an answer\'s hover actions (the ones a bot\'s message has)', () => {
     q('[data-turn="agent"] .k7-hoverbar [data-act="more"]').click();
     const menus = document.querySelectorAll<HTMLElement>('.k7-menu[data-floating]');   /* an earlier test's menu may still be leaving the page: the one now open is the last */
     const rows = [...(menus[menus.length - 1] as HTMLElement).querySelectorAll<HTMLElement>('[data-kit~="MenuRow"]')];
-    expect(rows.map((r) => r.querySelector('.k7-mrow__name')?.textContent)).toEqual(['Copy as Markdown']);
-    rows[0]?.click();
+    expect(rows.map((r) => r.querySelector('.k7-mrow__name')?.textContent), 'only what exists: Retry on the last answer (QA B11)').toEqual(['Copy text', 'Copy as Markdown', 'Retry']);
+    rows[1]?.click();
     await tick();
     expect(copied[1]).toBe('Fixed. The pages are **centred** by layout now.');
   });

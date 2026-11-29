@@ -30,21 +30,36 @@ export function bubbleOf(node: HTMLElement, o: BubbleWrap): HTMLElement {
   return outer;
 }
 
-export interface ActsOpts { name: string; copy: () => string; reply?: () => void; open?: () => void; /** the "more" button's menu (board 11 draws it after copy): what else the turn offers */ more?: (anchor: HTMLElement) => void }
+export interface ActsOpts { name: string; copy: () => string; reply?: () => void; open?: () => void; /** the "more" button's menu (board 11 draws it after copy): what else the turn offers */ more?: (anchor: HTMLElement) => void;
+  /** your own message (QA B11): named as yours; `edit` loads it into the composer as a new message */ mine?: boolean; edit?: () => void }
 /** the turn's hover actions (board 11: beside the last bubble): the kit's HoverBar; a room's turn adds reply ("@") and open the member's chat */
 export function turnActs(t: HTMLElement, o: ActsOpts): void {
   if (t.querySelector('.k7-hoverbar')) return;
-  const bar = kit.hoverBar({ label: 'Actions on ' + o.name + '’s message', actions: [
-    { value: 'copy', icon: 'copy', label: 'Copy ' + o.name + '’s message', tip: 'Copy', keys: 'C' },
+  const whose = o.mine ? 'your message' : o.name + '’s message';
+  const bar = kit.hoverBar({ label: 'Actions on ' + whose, actions: [
+    { value: 'copy', icon: 'copy', label: 'Copy ' + whose, tip: 'Copy', keys: 'C' },
+    ...(o.edit ? [{ value: 'edit', icon: 'pen', label: 'Edit as a new message', tip: 'Edit' }] : []),
     ...(o.reply ? [{ value: 'reply', icon: 'at', label: 'Reply to ' + o.name, tip: 'Reply' }] : []),
     ...(o.open ? [{ value: 'open', icon: 'bots', label: 'Open ' + o.name + '’s chat', tip: 'Open chat' }] : []),
     ...(o.more ? [{ value: 'more', icon: 'more', label: 'More for ' + o.name + '’s message', tip: 'More', menu: true }] : [])
   ] });
   bar.addEventListener('ui:act', (e) => {
     const d = (e as CustomEvent<{ value: string; el: HTMLElement }>).detail;
-    if (d.value === 'copy') void copyToClipboard(o.copy()); else if (d.value === 'reply') o.reply?.(); else if (d.value === 'open') o.open?.(); else if (d.value === 'more') o.more?.(d.el);
+    if (d.value === 'copy') void copyToClipboard(o.copy()); else if (d.value === 'edit') o.edit?.(); else if (d.value === 'reply') o.reply?.(); else if (d.value === 'open') o.open?.(); else if (d.value === 'more') o.more?.(d.el);
   });
   t.append(bar);
+  /* the actions are no Tab stops (QA A8): a right click, shift+F10 or the menu key on the turn offers them as a menu, and the right
+     arrow from the turn steps into the bar */
+  const menu = (): void => {
+    const anchor = [...turnBody(t).querySelectorAll<HTMLElement>('.k7-bubble')].at(-1) ?? t;
+    kit.openMenu(anchor, { label: 'Actions on ' + whose, place: 'below', align: o.mine ? 'end' : 'start', entries: kit.hoverActions(bar), onSelect: (v) => { bar.querySelector<HTMLElement>('[data-act="' + v + '"]')?.click(); } });
+  };
+  t.addEventListener('contextmenu', (e) => { if ((e.target as Element).closest('a, input, textarea, [contenteditable="true"], .k7-hoverbar')) return; e.preventDefault(); menu(); });
+  t.addEventListener('keydown', (e) => {
+    if (e.target !== t) return;
+    if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); menu(); return; }
+    if (e.key === 'ArrowRight') { const first = bar.querySelector<HTMLElement>('[data-act]'); if (first) { e.preventDefault(); first.focus(); } }
+  });
 }
 /** the hover actions sit beside the turn's last bubble, on its middle (the kit's `hoverBeside`): when a later bubble arrives, the bar
     moves to that one */
