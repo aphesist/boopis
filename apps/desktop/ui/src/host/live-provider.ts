@@ -58,6 +58,8 @@ import { checkpointsFrom, headOf, keptByTurn, rewindLabel, rewindLines } from '.
 import type { CarefulStep, NewLine, ThreadLine } from '../data/session-s0';
 import type { Step } from '../data/types';
 import { approvalToWait, choiceFor, clock, elapsed, failedStep, paragraphs, refusedStep, reduceLedger, sessionRowToSummary, sessionTitle, toolStep, transcriptToTurns } from './map';
+import { keepDetail } from './errors';
+import { turnFailedCode } from './live/turn-failed';
 import type { LedgerTotals } from './map';
 
 const log = logger('live');
@@ -128,6 +130,21 @@ interface Convo {
   held: { step: CarefulStep; because: string } | null;
   /** the permission step the engine session was made with (or changed to), null when unknown */
   step: CarefulStep | null;
+  /** a turn the person stopped that the engine had not ended within STOP_WAIT_MS: it was ended here, and what the engine still
+      sends of it, up to its `message.complete`, is dropped (QA B2) */
+  dropping: boolean;
+}
+
+/** how long Stop waits for the engine to end the turn before the window ends it (QA B2: about 2 s, whatever the provider does) */
+export const STOP_WAIT_MS = 2000;
+/** the engine's own words for a retry after a provider error (`thinking.delta`, agent/turn_recovery.py) */
+/** the frames of a running turn (what a stopped turn's late frames are) */
+const TURN_FRAMES: ReadonlySet<string> = new Set(['message.start', 'message.delta', 'message.complete', 'tool.start', 'tool.complete', 'thinking.delta', 'plugin.boopis.tool.refused', 'plugin.boopis.cascade.updated']);
+const RETRYING = /retrying in|\bretrying\b/i;
+/** a turn that failed, in one short line (QA B2): what the person can do is the line's Retry */
+export function turnFailedLine(raw: string, reason?: string | null): string {
+  const code = turnFailedCode(raw, reason);
+  return code === 'hx.bots.model_unreachable' ? 'The model could not be reached.' : code === 'hx.provider.rate_limited' ? 'The model is busy. Try again soon.' : 'The model did not answer.';
 }
 
 /** what became of a change whose gate failed, as the engine does it: the files were written, checked, and put back */
@@ -163,7 +180,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   const creating = new Set<Promise<string>>();
   const convo = (uiId: string): Convo => {
     let c = convos.get(uiId);
-    if (!c) { c = { uiId, gwId: null, generation: 0, turns: [], events: emitter<ConversationEvent>(), hydrated: false, model: '', why: null, once: null, running: null, council: null, lines: [], head: null, held: null, step: null }; convos.set(uiId, c); }
+    if (!c) { c = { uiId, gwId: null, generation: 0, turns: [], events: emitter<ConversationEvent>(), hydrated: false, model: '', why: null, once: null, running: null, council: null, lines: [], head: null, held: null, step: null, dropping: false }; convos.set(uiId, c); }
     return c;
   };
   const bind = (c: Convo, gwId: string): void => { c.gwId = gwId; byGw.set(gwId, c.uiId); };
@@ -280,6 +297,11 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     r.turn.stepCount = r.steps.length;
     c.events.emit({ type: 'step-added', turnId: r.turn.id, step });
   }
+  /** the turn goes on (words or a tool call): it no longer waits to retry */
+  function goesOn(c: Convo): void {
+    const r = c.running;
+    if (r?.turn.retrying) { r.turn.retrying = false; c.events.emit({ type: 'turn-retrying', turnId: r.turn.id, on: false }); }
+  }
   function finishTurn(c: Convo, text: string | null, stopped: boolean, answered?: string): AgentTurn | null {
     const r = c.running;
     if (!r) return null;
@@ -366,7 +388,18 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     details.onEvent(uiId, ev);
     if (ev.type.startsWith('plugin.boopis.blank.')) { syncBlanks(c); return; }
     if (formsHost.handle(ev, { gwSession: ev.session_id ?? '', model: c.model })) return;
+    /* a turn that was stopped here: the engine's late frames of it are not drawn, up to its end */
+    if (c.dropping) {
+      if (ev.type === 'message.complete') c.dropping = false;
+      if (TURN_FRAMES.has(ev.type)) return;
+    }
     switch (ev.type) {
+      case 'thinking.delta': {
+        /* the engine waits to try the model again (a provider error): the status line says so, quietly */
+        const r = c.running, t = typeof p['text'] === 'string' ? p['text'] : '';
+        if (r && RETRYING.test(t) && !r.turn.retrying) { r.turn.retrying = true; c.events.emit({ type: 'turn-retrying', turnId: r.turn.id, on: true }); }
+        break;
+      }
       case 'session.info': { const profile = p['profile_name']; if (typeof profile === 'string' && profile) user.set({ name: profile, initials: profile.slice(0, 1).toLowerCase() }); const m = p['model']; if (typeof m === 'string' && m && !c.once && !c.council && !isCouncilReport(typeof p['provider'] === 'string' ? p['provider'] : null, m)) c.model = m;   /* an "@" message or a council names its own model here (a council's is the preset's name on the provider `moa`, which is not a model, also when a slash command asked for it); the session's stays */ const t = p['title']; if (typeof t === 'string' && t) patchSession(uiId, { title: sessionTitle({ title: t, preview: '' }) }); break; }
       case 'message.start': startTurn(c); break;
       case 'subagent.spawn_requested': case 'subagent.start': case 'subagent.progress': case 'subagent.thinking': case 'subagent.tool': case 'subagent.complete': childFrame(c, ev.type, p); break;
@@ -376,7 +409,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         if (next) { r.turn.council = next; c.events.emit({ type: 'council', turnId: r.turn.id, council: next }); }
         break;
       }
-      case 'tool.start': addStep(c, startTurn(c), toolStep(p)); break;
+      case 'tool.start': goesOn(c); addStep(c, startTurn(c), toolStep(p)); break;
       /* a call that never ran: the engine says nothing of it, the plugin does (QA B1) */
       case 'plugin.boopis.tool.refused': addStep(c, startTurn(c), refusedStep(p)); break;
       case 'tool.complete': {
@@ -387,6 +420,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         break;
       }
       case 'message.delta': {
+        goesOn(c);
         const r = startTurn(c);
         const t = p['text'];
         if (typeof t === 'string' && t) { r.text += t; r.turn.paragraphs = paragraphs(r.text); c.events.emit({ type: 'turn-text', turnId: r.turn.id, paragraphs: r.turn.paragraphs }); }
@@ -397,7 +431,12 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         const outcome = typeof p['outcome'] === 'string' ? p['outcome'] : 'completed';
         if (!c.running) startTurn(c);
         const usage = p['usage'] as { model?: unknown } | undefined;
-        const finished = finishTurn(c, text, outcome !== 'completed', typeof usage?.model === 'string' ? usage.model : undefined);
+        /* a turn that failed (the provider down after the engine's retries, QA B2): the engine's own sentence is not the answer;
+           the turn ends with what it said before, and a line says it failed in one sentence, with Retry */
+        const failed = p['status'] === 'error';
+        const raw = typeof p['error'] === 'string' && p['error'] ? p['error'] : typeof p['failure_reason'] === 'string' ? p['failure_reason'] : text ?? '';
+        const finished = finishTurn(c, failed ? (c.running?.text ?? '') : text, outcome !== 'completed' || failed, typeof usage?.model === 'string' ? usage.model : undefined);
+        if (failed) { if (raw.trim()) keepDetail(turnFailedCode(raw, typeof p['failure_reason'] === 'string' ? p['failure_reason'] : null), raw.trim()); addLine(c, { kind: 'failed', text: turnFailedLine(raw, typeof p['failure_reason'] === 'string' ? p['failure_reason'] : null), action: 'retry' }); }
         c.once = null;   /* the engine has put the session's model back; the plugin governs the next message again */
         if (ev.session_id) bindTurn(client, ev.session_id, p['persisted_turn'], { council: finished?.council, children: finished?.children });   /* who answered, and what the turn showed, kept for a resume */
         if (!modsHost.known(uiId)) void modsHost.attach(uiId);   /* mods load at a session's first prompt */
@@ -698,6 +737,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     send(id, text, meta: SendMeta) {
       // governed mode lives in the details source; who answers is decided per message below, and the attachments ride here
       const c = convo(id);
+      c.dropping = false;   /* a new message: what follows is its turn */
       details.onSent(id, text);
       const attachments = meta.attachments ?? [];
       const asked = councilHost.armed(id);   /* a council armed for this message: it goes out below (`councilHost.start`) */
@@ -739,8 +779,21 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         });
     },
     stop(id) {
-      const gw = convos.get(id)?.gwId;
-      if (gw) client.request('session.interrupt', { session_id: gw }).catch((e: unknown) => { log.warn('could not stop', e); });
+      const c = convos.get(id), gw = c?.gwId;
+      if (!c || !gw) return;
+      const interrupt = (): void => { client.request('session.interrupt', { session_id: gw }).catch((e: unknown) => { log.warn('could not stop', e); }); };
+      interrupt();
+      /* Stop ends the turn within about 2 s whatever the provider is doing (QA B2): when the engine has not ended it by then, it is
+         asked again and the turn ends here; what the engine still sends of it is dropped up to its end */
+      const turn = c.running?.turn;
+      if (!turn) return;
+      setTimeout(() => {
+        if (c.running?.turn !== turn) return;
+        log.warn('the engine did not end the stopped turn in time; ended here');
+        interrupt();
+        c.dropping = true;
+        finishTurn(c, null, true);
+      }, STOP_WAIT_MS);
     },
     answerBlank,
     stopChild(id, childId) {

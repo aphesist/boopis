@@ -9,6 +9,7 @@ script. Directives, in order of appearance:
     @@call <tool_name> <json-args>@@    emit a tool call
     @@reply <text>@@                    final text reply
     @@usage <json>@@                    the ``usage`` object of every reply to this prompt
+    @@fail <code>@@                     answer every request for this prompt with HTTP <code> (a provider that is down)
 
 The n-th ``call``/``reply`` fires when the conversation holds n tool results after the last user
 message. When the directives run out the server answers ``DONE <model> | last tool result: ...``.
@@ -41,6 +42,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, ClassVar
 
 DIRECTIVE = re.compile(r"@@(call|reply|usage)\s+(.*?)@@", re.DOTALL)
+FAIL = re.compile(r"@@fail\s+(\d{3})@@")
 DEFAULT_USAGE: dict[str, Any] = {
     "prompt_tokens": 100,
     "completion_tokens": 10,
@@ -104,6 +106,14 @@ def script_lines(script: Script, user_text: str) -> Sequence[str]:
             script.get("", ()),
         )
     return script
+
+
+def failure_of(body: JsonObject) -> int:
+    """The HTTP status a ``@@fail <code>@@`` prompt asks for, 0 for none."""
+    msgs: list[JsonObject] = list(body.get("messages") or [])
+    user = next((text_of(m.get("content")) for m in reversed(msgs) if m.get("role") == "user"), "")
+    found = FAIL.search(user)
+    return int(found.group(1)) if found else 0
 
 
 def plan_reply(body: JsonObject, scripts: Mapping[str, Script] | None = None) -> Plan:
@@ -179,6 +189,10 @@ class _Handler(BaseHTTPRequestHandler):
         self.server.record(RecordedRequest("POST", self.path, body, self.headers.get("Authorization", "")))
         if not self.path.rstrip("/").endswith("/chat/completions"):
             self._send_json(404, {"error": "unsupported path " + self.path})
+            return
+        failing = failure_of(body)
+        if failing:
+            self._send_json(failing, {"error": {"message": "fake failure", "type": "server_error"}})
             return
         plan = plan_reply(body, self.server.scripts)
         model = str(body.get("model", "fake"))

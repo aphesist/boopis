@@ -258,6 +258,31 @@ def test_governed_mode_blocks_a_write_before_it_happens(
     assert refused[0]["reason"] and "nope" not in json.dumps(refused)  # its tag, and never the content
 
 
+def test_a_failing_provider_says_it_retries_and_stop_ends_the_turn_at_once(
+    gateway: GatewayClient, stack: HermesStack
+) -> None:
+    """QA B2: a provider answering HTTP 500 looked like minutes of work. The engine says each retry (``thinking.delta``,
+    the window's "Retrying"), and ``session.interrupt`` ends the turn within about two seconds, even mid-wait."""
+    sid = create_session(gateway, stack)
+    start = len(gateway.events)
+    gateway.result(
+        "prompt.submit", {"session_id": sid, "text": "@@fail 500@@", "submission_id": f"sub-{time.time_ns()}"}
+    )
+
+    def retrying(e: JsonObject) -> bool:
+        text = str((e.get("payload") or {}).get("text") or "")
+        return e.get("type") == "thinking.delta" and e.get("session_id") == sid and "retrying" in text.lower()
+
+    gateway.wait_event(retrying, 90, start)
+    asked = time.time()
+    gateway.result("session.interrupt", {"session_id": sid})
+    _, done = gateway.wait_event(
+        lambda e: e.get("type") == "message.complete" and e.get("session_id") == sid, 15, start
+    )
+    assert time.time() - asked < 3, "the turn did not stop within about two seconds"
+    assert (done.get("payload") or {}).get("outcome") != "completed", done
+
+
 def test_governed_mode_lets_a_read_only_tool_run(gateway: GatewayClient, stack: HermesStack) -> None:
     (stack.workdir / "notes.txt").write_text("readable")
     sid = create_session(gateway, stack, provider=GOVERNED_PROVIDER)

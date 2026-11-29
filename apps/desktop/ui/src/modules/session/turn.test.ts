@@ -126,5 +126,6 @@ describe('the foot and the status line', () => {
     expect(statusOf(turn({ steps: tools('read_file', 1) }), false)).toEqual({ phrase: 'Reading a file', working: true });
     expect(statusOf(turn(), false)).toEqual({ phrase: 'Working', working: true });
     expect(statusOf(turn({ status: 'done' }), true)).toBeNull();
+    expect(statusOf(turn({ retrying: true }), false)).toEqual({ phrase: 'Retrying', working: false });   /* quiet (QA B2) */
   });
 });

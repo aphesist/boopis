@@ -200,11 +200,13 @@ export function lineText(l: ThreadLine): string {
   const files = l.files + (l.files === 1 ? ' file' : ' files');
   return l.action === 'undone' ? 'Rewind undone · ' + files : 'Files rewound to ' + l.to.label + ' · ' + files;
 }
-export function lineEl(l: ThreadLine, onUndo?: (shipId: string) => void, onFolder?: () => void): HTMLElement {
+export function lineEl(l: ThreadLine, onUndo?: (shipId: string) => void, onFolder?: () => void, onRetry?: () => void): HTMLElement {
   if (l.kind === 'failed') {
-    /* a message that was not sent is not a reply (owner test 1, 20b): the kit's SystemLine, in red, one sentence and its fix */
-    const f = kit.systemLine({ variant: 'error', text: l.text, icon: 'alert', ...(l.action === 'folder' && onFolder ? { action: 'Add a folder' } : {}), attrs: { 'data-line-id': l.id, role: 'status' } });
-    if (l.action === 'folder' && onFolder) f.querySelector('[data-line]')?.addEventListener('click', onFolder);
+    /* a message that was not sent, or a turn that failed (QA B2), is not a reply (owner test 1, 20b): the kit's SystemLine, in red,
+       one sentence and its fix */
+    const fix = l.action === 'folder' && onFolder ? { label: 'Add a folder', run: onFolder } : l.action === 'retry' && onRetry ? { label: 'Retry', run: onRetry } : null;
+    const f = kit.systemLine({ variant: 'error', text: l.text, icon: 'alert', ...(fix ? { action: fix.label } : {}), attrs: { 'data-line-id': l.id, role: 'status' } });
+    if (fix) f.querySelector('[data-line]')?.addEventListener('click', fix.run);
     const w = document.createElement('div');
     w.className = 'ss-s0-line'; w.setAttribute('data-line-id', l.id); w.setAttribute('data-line-what', 'failed');
     w.append(f);

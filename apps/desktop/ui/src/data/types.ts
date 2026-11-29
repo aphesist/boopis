@@ -383,6 +383,8 @@ export interface AgentTurn {
   gate?: GateFail | undefined;
   /** the engine's id of the turn, when the plugin recorded it (a resumed turn): how its kept ships are found */
   engineTurn?: string | undefined;
+  /** the engine waits to try the model again (QA B2): the status line says "Retrying" */
+  retrying?: boolean | undefined;
 }
 export type Turn = UserTurn | AgentTurn;
 export interface Conversation {
@@ -407,6 +409,8 @@ export type ConversationEvent =
   | { type: 'form-resolved'; turnId: string; formId: string; status: FormStatus; receipt?: string }
   /** a task handed to another model started, progressed or ended (the whole card, again) */
   | { type: 'child-updated'; turnId: string; child: ChildTask }
+  /** the running turn waits to try its model again (the engine's retry after a provider error, QA B2); false once it goes on */
+  | { type: 'turn-retrying'; turnId: string; on: boolean }
   /** the running turn's answer so far (the live provider streams it; the mock sends the whole answer with `turn-finished`) */
   | { type: 'turn-text'; turnId: string; paragraphs: readonly string[] }
   /** a line about the thread itself arrived, or one changed (a rewind's undo is spent): replaced by id */

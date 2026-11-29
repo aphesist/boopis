@@ -73,8 +73,9 @@ export type ThreadLine =
   | {
       /** a message that was not sent (owner test 1, 20b: drawn as the agent's reply before): one short reason, and the way to fix it */
       kind: 'failed'; id: string; afterTurn: string | null; text: string;
-      /** what the line offers: `folder` opens the folder picker (no folder was chosen) */
-      action?: 'folder';
+      /** what the line offers: `folder` opens the folder picker (no folder was chosen); `retry` sends the turn's message again (a
+          turn that failed, QA B2) */
+      action?: 'folder' | 'retry';
     }
   | {
       kind: 'checkpoint'; id: string; afterTurn: string | null; at: string;

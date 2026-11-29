@@ -288,6 +288,14 @@ function filesCard(files: Array<{ path: string; add: number; del: number }>): HT
   c.querySelector('[data-files]')?.addEventListener('click', () => { openDiff(); });
   return c;
 }
+/** Retry on a failed turn's line (QA B2): the last message goes again, as it was sent */
+function retryLast(): void {
+  if (isRunning(VIEW.current)) return;
+  const asked = [...conv().snapshot().turns].reverse().find((t): t is UserTurn => t.role === 'user');
+  if (!asked) return;
+  const gv = data().details.governance.get();
+  sessions().send(VIEW.current, asked.text, { governed: gv.governed, smart: gv.smart, model: gv.model, assume: [], attachments: asked.attachments ?? [] });
+}
 /** a council where no member was reported: the same council is asked again with the message the turn answered */
 function askAgain(turnId: string): void {
   if (isRunning(VIEW.current)) return;
@@ -381,7 +389,7 @@ function editFrom(id: string): void {
 const syncFeet = (): void => { for (const id of TURNS.keys()) drawAgent(id); };
 function placeLine(col: HTMLElement, l: ThreadLine): void {
   col.querySelector('.ss-s0-line[data-line-id="' + l.id + '"]')?.remove();
-  const node = lineEl(l, (ship) => { void undoRewind(ship); }, () => { void openFolder(); });
+  const node = lineEl(l, (ship) => { void undoRewind(ship); }, () => { void openFolder(); }, () => { retryLast(); });
   const after = l.afterTurn ? col.querySelector<HTMLElement>('[data-turn-id="' + l.afterTurn + '"]') : null;
   if (!after) { if (l.afterTurn) col.append(node); else (col.querySelector('.k7-time') ?? col).after(node); if (!node.isConnected) col.prepend(node); return; }
   let at: Element = after;
@@ -512,6 +520,7 @@ function onConversationEvent(ev: ConversationEvent): void {
   else if (ev.type === 'form-opened') { change(ev.turnId, (a) => ({ ...a, forms: [...(a.forms ?? []).filter((f) => f.id !== ev.form.id), ev.form] })); VIEW.composer?.sync(); }
   else if (ev.type === 'form-resolved') resolveForm(ev.formId, ev.status);
   else if (ev.type === 'child-updated') { change(ev.turnId, (a) => ({ ...a, children: [...(a.children ?? []).filter((c) => c.id !== ev.child.id), ev.child] })); upsertChild(ev.turnId, ev.child, childHost()); }
+  else if (ev.type === 'turn-retrying') change(ev.turnId, (a) => ({ ...a, retrying: ev.on }));
   else if (ev.type === 'turn-model') { change(ev.turnId, (a) => ({ ...a, model: ev.model })); syncDividers(col); }
   else if (ev.type === 'council') change(ev.turnId, (a) => ({ ...a, council: ev.council }));
   else if (ev.type === 'turn-finished') {

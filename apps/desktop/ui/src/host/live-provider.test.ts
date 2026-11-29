@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockProvider } from '../data/mock-provider';
 import type { ConversationEvent, WaitsEvent } from '../data';
 import { GatewayClient } from './gateway';
-import { createLiveProvider, gateOutput } from './live-provider';
+import { STOP_WAIT_MS, createLiveProvider, gateOutput } from './live-provider';
 import type { LiveProvider } from './live-provider';
 import { FakeHost, S0_CREATE_PARAMS, recorded } from './testing';
 
@@ -289,6 +289,45 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     expect(steps).toEqual([{ title: 'write_file', mono: true, meta: ['src/a.ts'], time: '', kind: 'refused', why: 'Only ship changes files here.' }]);
     const done = seen.at(-1);
     expect(done?.type === 'turn-finished' && done.stepCount).toBe(1);
+  });
+
+  it('says "Retrying" while the engine waits to try the model again, and a turn that failed ends with one line and Retry (QA B2)', async () => {
+    const conv = provider.sessions.conversation(SESSION);
+    const seen: ConversationEvent[] = [];
+    conv.subscribe((e) => seen.push(e));
+    await tick();
+    host.event('message.start', SESSION);
+    host.event('thinking.delta', SESSION, { text: '⏳ waiting on provider — retrying in 4s (attempt 1/3)' });
+    host.event('thinking.delta', SESSION, { text: '⏳ waiting on provider — retrying in 8s (attempt 2/3)' });
+    expect(seen.filter((e) => e.type === 'turn-retrying').map((e) => (e.type === 'turn-retrying' ? e.on : null))).toEqual([true]);
+    host.event('message.complete', SESSION, { text: 'Error: HTTP 500 from provider: fake failure', status: 'error', error: 'HTTP 500: fake failure' });
+    const done = seen.find((e) => e.type === 'turn-finished');
+    expect(done?.type === 'turn-finished' && done.paragraphs).toEqual([]);   /* the engine's sentence is not the answer */
+    const line = seen.find((e) => e.type === 'line');
+    expect(line?.type === 'line' && line.line).toMatchObject({ kind: 'failed', text: 'The model did not answer.', action: 'retry' });
+  });
+
+  it('Stop ends the turn within about 2 s even when the engine does not, and drops what the engine still sends of it (QA B2)', async () => {
+    const conv = provider.sessions.conversation(SESSION);
+    const seen: ConversationEvent[] = [];
+    conv.subscribe((e) => seen.push(e));
+    await tick();
+    host.event('message.start', SESSION);
+    vi.useFakeTimers();
+    try {
+      provider.sessions.stop(SESSION);
+      expect(host.sent.filter((s) => s.frame['method'] === 'session.interrupt')).toHaveLength(1);
+      vi.advanceTimersByTime(STOP_WAIT_MS + 10);
+      const done = seen.find((e) => e.type === 'turn-finished');
+      expect(done?.type === 'turn-finished' && done.stopped).toBe(true);
+      expect(host.sent.filter((s) => s.frame['method'] === 'session.interrupt')).toHaveLength(2);
+    } finally { vi.useRealTimers(); }
+    const before = seen.length;
+    host.event('message.delta', SESSION, { text: 'late' });
+    host.event('message.complete', SESSION, { text: 'late', outcome: 'interrupted' });
+    expect(seen.length).toBe(before);
+    host.event('message.start', SESSION);
+    expect(seen.length).toBe(before + 1);   /* the next turn is drawn again */
   });
 
   it('says so, in the conversation, when a message is not accepted', async () => {
