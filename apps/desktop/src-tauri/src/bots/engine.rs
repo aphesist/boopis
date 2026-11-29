@@ -323,7 +323,7 @@ impl Service {
                     }
                 }
                 Err(e) => {
-                    tracing::warn!(error = %e, "the main bot could not be made; trying again next start")
+                    tracing::warn!(error = %e, "the main bot could not be made; trying again next start");
                 }
             }
             match super::repair(me.engine.as_ref(), &layout).await {

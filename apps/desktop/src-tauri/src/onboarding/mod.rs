@@ -265,10 +265,11 @@ pub async fn propose(
     let deadline = tokio::time::Instant::now() + wait;
     loop {
         let hash = match tokio::time::timeout_at(deadline, proposals.recv()).await {
-            Err(_) => return Err(late()),
             Ok(Ok(hash)) => hash,
             Ok(Err(tokio::sync::broadcast::error::RecvError::Lagged(_))) => continue,
-            Ok(Err(tokio::sync::broadcast::error::RecvError::Closed)) => return Err(late()),
+            Err(_) | Ok(Err(tokio::sync::broadcast::error::RecvError::Closed)) => {
+                return Err(late());
+            }
         };
         let Some(doc) = house.plans().get(&hash) else {
             continue;
@@ -290,14 +291,14 @@ pub async fn propose(
 pub fn connector(plan: &Value, catalog: &[Item]) -> Option<Value> {
     let fragment: serde_norway::Value =
         serde_norway::from_str(plan["fragment"].as_str().unwrap_or_default()).ok()?;
-    let bots = fragment.get("bots")?.as_mapping()?;
+    let listed = fragment.get("bots")?.as_mapping()?;
     let text = |v: Option<&serde_norway::Value>| {
         v.and_then(serde_norway::Value::as_str)
             .unwrap_or_default()
             .to_owned()
     };
     let mut roles: Vec<(String, String)> = Vec::new();
-    for (name, bot) in bots {
+    for (name, bot) in listed {
         let name = name.as_str().unwrap_or_default().to_owned();
         if let Some(list) = bot
             .get("connectors")
