@@ -72,6 +72,7 @@ RPC_METHODS = (
     "bots.archive",
     "bots.restore",
     "bots.delete",
+    "bots.main",
     # store/: the plugin's half of the store (docs/STORE.md, docs/PROTOCOL.md section 3)
     # rules/: the rules engine's RPCs (docs/specs/rules-engine.md section 11, ADR-0060); none writes rules.json
     "rules.draft",
@@ -150,6 +151,7 @@ def register(ctx: Any) -> None:
         ship_handler,
         tool_schemas,
     )
+    from .tools.house import house_ready, propose_team_handler
 
     bind(ctx)
     from .compat import register as register_compat
@@ -163,15 +165,18 @@ def register(ctx: Any) -> None:
         "request_input": request_input_handler,
         "request_credential": request_credential_handler,
         "ask": ask_handler,
+        "house_propose_team": propose_team_handler,
     }
     needs_hx = {"pack", "ship", "dispatch"}  # forms need no hx; a tool that cannot work is hidden, one that can is not
+    # the house tools: only the main bot, only with the host's channel (ADR-0066)
+    checks = {"exec": exec_ready, "house_propose_team": house_ready} | dict.fromkeys(needs_hx, hx_ready)
     for name, schema in tool_schemas().items():
         ctx.register_tool(
             name=name,
             toolset=TOOLSET,
             schema=schema,
             handler=handlers[name],
-            check_fn=exec_ready if name == "exec" else hx_ready if name in needs_hx else None,
+            check_fn=checks.get(name),
             description=schema["description"],
         )
 

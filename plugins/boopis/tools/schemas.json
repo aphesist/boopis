@@ -345,5 +345,30 @@
         }
       }
     }
+  },
+  "house_propose_team": {
+    "name": "house_propose_team",
+    "description": "Propose a change to the owner's team (new bots, a changed role or look) as a plan. The plan is stored and shown to the owner, who applies it by holding a button in boopis; nothing changes until then, and you cannot apply it. Give a team file fragment in YAML (version: 1, bots: {name: {role, look}}) with only what changes, merged over the team as it is; nothing is removed. Returns the plan's hash and what it does, or why it was refused.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "fragment": {
+          "type": "string",
+          "description": "The team file fragment, YAML: `version: 1` and the bots (rooms, boards, jobs) to add or change."
+        },
+        "reason": {
+          "type": "string",
+          "description": "One short line: why, as the owner will read it on the plan."
+        },
+        "job_id": {
+          "type": "string",
+          "description": "The job this plan belongs to, exactly as the message you were given names it. Leave it out otherwise."
+        }
+      },
+      "required": [
+        "fragment",
+        "reason"
+      ]
+    }
   }
 }

@@ -35,7 +35,8 @@
   "inert": [
     "clarify", "ask", "request_input", "request_credential", "todo_list", "skills_list", "skill_view", "session_search",
     "read_terminal", "close_terminal", "kanban_list", "kanban_show", "show_tip", "set_theme", "gui_tour", "focus_pane",
-    "setup_beat", "desktop_preview", "drive_preview", "annotate_preview", "read_window_below"
+    "setup_beat", "desktop_preview", "drive_preview", "annotate_preview", "read_window_below",
+    "house_propose_team"
   ],
   "patterns": {
     "default.outside_files": {

@@ -181,8 +181,10 @@ def update(
     settings: Mapping[str, str] | None = None,
     approvals: Mapping[str, bool | str] | None = None,
     archived: Mapping[str, Any] | _Keep | None = KEEP,
+    main: bool | None = None,
 ) -> dict[str, Any]:
-    """Merge a patch into the record and write it. ``archived`` is left alone unless given (``None`` clears it)."""
+    """Merge a patch into the record and write it. ``archived`` is left alone unless given (``None`` clears it);
+    ``main: True`` marks the main bot (``bots.main``), and nothing else writes it."""
     path = record_path(profile)
     with _lock(path):
         record, problem = read(profile)
@@ -205,5 +207,7 @@ def update(
                 record.pop("archived", None)
             else:
                 record["archived"] = dict(archived)
+        if main is True:
+            record["main"] = True
         _write(path, record)
         return record
