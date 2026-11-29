@@ -7,26 +7,27 @@
    context is and what the session has spent. The quick menu (a press on the line, or "+") turns items off (S05 B); where the line has
    no room (under 900 wide) the branch and the context fold into it first, and it says what they hold. "+" opens the add
    menu: attach a file or a folder (each a chip in the text, sent with the message), mention a file, start a command. "@" names the
-   model that answers this message only (ADR-0036). The words the text is read by carry the kit's Mark (feedforward): a press on one,
+   file or a bot, "/" a command and "$" a skill (triggers.ts, QA B4); a model named in the text still answers that message only (ADR-0036). The words the text is read by carry the kit's Mark (feedforward): a press on one,
    or alt ArrowDown in it, opens what it is read as. While a change waits for your answer, what you type declines it with those
    words (S09). Stop is the composer's own button while a turn runs. */
 import { emit, on } from '../../core/bus';
 import { LINE_ITEMS, LINE_NAMES, loadLineHidden, saveLineHidden } from '../../core/settings';
 import type { LineItemId } from '../../core/settings';
 import { announce, esc, kit, markHTML, modelMark } from '@boopis/ui';
-import type { ComposerChip, LineItem } from '@boopis/ui';
+import type { LineItem } from '@boopis/ui';
 import { data } from '../../data';
 import type { Attached, GovernanceState, SendMeta } from '../../data';
 import { CAREFUL } from '../../data';
-import { bestMention, findMentions, mentionName, routeMentions } from '../../data/mentions';
+import { bestMention, mentionName, routeMentions } from '../../data/mentions';
 import { composerFiles, dictate, later, micUnavailable, micTool, voiceNeedsSetup, voiceTool } from '../chat/compose';
 import { kindOf, makeReader, optionsFor } from './feedforward';
 import { COUNCIL_VALUE, openCouncilForm } from './council';
-import { FOOT_GOVERNED, FOOT_MENTION, FOOT_MENTION_GOVERNED, FOOT_UNGOVERNED, SETTINGS_VALUE, SMART_VALUE, currentChoice, governedUnavailableEntries, modelEntries, smartPreview } from './model-menu';
+import { FOOT_GOVERNED, FOOT_UNGOVERNED, SETTINGS_VALUE, SMART_VALUE, currentChoice, governedUnavailableEntries, modelEntries, smartPreview } from './model-menu';
 import { launchView, openCarefulFor } from './launch';
 import { kTokens } from './shared';
 import { say, v7Attrs } from './s0';
 import { surface } from '../mods/surfaces';
+import { wireTriggers } from './triggers';
 
 export { SMART_VALUE };
 /** an entry of the kit's Menu */
@@ -156,13 +157,8 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
   const placeholder = (): string => (o.waits() ? 'Send feedback to decline this request' : o.after() ? 'What next?' : 'Message');
   /* the session's line, then what its mods say (2b: a mod's status joins the composer's own line, nothing rises) */
   const line = (): LineItem[] => [...lineItems({ text: value(), attachments: present().length, sessionId: o.sessionId(), hidden }), ...(surface.lineItems?.() ?? [])];
-  /* "@": a mention names the model that answers this message only; the menu's foot says what that means */
+  /* a model named in the text ("@sonnet") still routes that message (ADR-0036); "@" itself lists files and bots (QA B4) */
   const choicesNow = () => data().details.choices.get();
-  const mentions = {
-    label: 'Answer this message with', foot: () => (gov().governed ? FOOT_MENTION_GOVERNED : FOOT_MENTION),
-    entries: () => choicesNow().map((c) => ({ value: mentionName(c, called), label: called(c.model) || c.model, desc: c.providerName, leadHTML: markHTML(c.value, { size: 16, label: false }) })),
-    chips: (t: string): ComposerChip[] => findMentions(t, choicesNow(), called).map((m) => ({ at: m.start, text: m.text, html: kit.html.inlineChip({ kind: 'model', model: m.choice.value, text: m.text.slice(1), words: m.text }) }))
-  };
   /** to whom the message goes when it names one model: said on the line */
   const routeHint = (t: string): string => { const r = routeMentions(t, choicesNow(), called); return r.kind === 'one' ? 'to ' + mentionName(r.choice, called) + ' only' + (gov().governed ? ', ungoverned' : '') : ''; };
   let hintNow = '';
@@ -173,7 +169,8 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     lineSig = JSON.stringify([items, hintNow]);
     slot.replaceChildren(kit.composer({ kind: 'session', placeholder: ph, label: 'Message the coding agent', running, line: items, ...(hintNow ? { hint: hintNow } : {}), voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), queueOff: !later('queue') && !o.waits(), stopKeys: 'mod+period', ...(keep ? { textHTML: keep } : {}) }));
     const c = root() as HTMLElement;
-    kit.mentions(c, mentions);
+    /* "@" files and bots, "/" commands, "$" skills (QA B4); the model that answers is the line's own menu, never "@" */
+    wireTriggers(c, { sessionId: () => o.sessionId(), cwd: () => null });
     c.setAttribute('data-hx-composer', '');
     text()?.setAttribute('data-hx-focus', 'composer');
     marks();

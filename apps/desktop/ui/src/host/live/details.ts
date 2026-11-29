@@ -6,7 +6,7 @@
 import { logger } from '../../core/log';
 import type { DetailsSource, RunSource, Watch } from '../../data/provider';
 import { store } from '../../data/store';
-import type { ModelChoice, FrontierView, DetailsCan, DetailsNotes, DiffFile, Environment, FileCompletions, GovernanceState, ProviderInfo, RunSnapshot } from '../../data/types';
+import type { ModelChoice, FrontierView, DetailsCan, DetailsNotes, DiffFile, Environment, FileCompletions, SlashCompletions, GovernanceState, ProviderInfo, RunSnapshot } from '../../data/types';
 import type { GatewayClient, GatewayEvent } from '../gateway';
 import type { HostGoverned } from './map-details';
 import { changesFrom, connectorsFrom, contextFrom, contextNote, costNote, diffFilesFrom, diffNote, environmentFrom, frontierFrom, governanceFrom, ledgerFrom, planNote, runFrom } from './map-details';
@@ -53,7 +53,7 @@ export interface DetailsDeps {
 export interface LiveDetails {
   source: DetailsSource;
   run: RunSource;
-  files: { complete(word: string, uiId: string | null): Promise<FileCompletions> };
+  files: { complete(word: string, uiId: string | null, cwd?: string | null): Promise<FileCompletions>; slash(text: string, uiId: string | null): Promise<SlashCompletions> };
   unavailable: ProviderInfo['unavailable'];
   model(uiId: string): SessionModel;
   /** the files of the session's kept ships, for the diff view (read from what the last `checkpoint.diff` said) */
@@ -339,13 +339,22 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
   const api: LiveDetails = {
     source, run: runSource, unavailable, model, start, diffFiles: (id) => diffFilesFrom(model(id).diff),
     files: {
-      async complete(word, uiId) {
+      async complete(word, uiId, cwd) {
         const gw = uiId ? deps.gwId(uiId) : null;
-        if (!gw) return { items: [], unavailable: 'Mentions need a started session: send a first message.' };
+        /* before the session exists (the new session's composer), the folder it will work in (QA B4: "@" opened nothing) */
+        const at = gw ? model(uiId ?? '').info?.cwd ?? null : cwd ?? null;
+        if (!gw && !at) return { items: [], unavailable: 'Choose a folder first.' };
         try {
-          const r = (await client.requestRaw('complete.path', { session_id: gw, cwd: model(uiId ?? '').info?.cwd ?? null, word })) as CompletionWire;
+          const r = (await client.requestRaw('complete.path', { ...(gw ? { session_id: gw } : {}), cwd: at, word })) as CompletionWire;
           return { items: (r.items ?? []).map((i) => ({ text: i.text, display: i.display ?? i.text, meta: i.meta ?? '' })) };
         } catch (e) { return { items: [], unavailable: isUnknownMethod(e) ? 'This version of boopis\'s engine cannot complete file names.' : 'File names could not be listed: ' + (e instanceof Error ? e.message : String(e)) }; }
+      },
+      async slash(text, uiId) {
+        const gw = uiId ? deps.gwId(uiId) : null;
+        try {
+          const r = (await client.requestRaw('complete.slash', { text, ...(gw ? { session_id: gw } : {}) })) as { items?: { text: string; display?: string; meta?: string; kind?: string | null }[] };
+          return { items: (r.items ?? []).map((i) => ({ text: i.text, display: i.display ?? i.text, meta: i.meta ?? '', kind: i.kind === 'skill' ? 'skill' as const : 'command' as const })) };
+        } catch (e) { return { items: [], unavailable: isUnknownMethod(e) ? 'This engine cannot list commands.' : 'Commands could not be listed.' }; }
       }
     },
     onEvent(uiId, ev) {

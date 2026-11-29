@@ -2,6 +2,7 @@
    (s0.ts launchCanvas) between the chrome and the composer, and at the foot, centred on the work and 96 over the window's foot where
    the dock sits (24 where it does not): a usage limit that is close as a Notice, then the kit's one-row Composer with its two hints.
    It is the session view's while the open session has not started; the first message starts it. */
+import { triggerHint, wireTriggers } from './triggers';
 import { el } from '../../core/dom';
 import { kit } from '@boopis/ui';
 import { data } from '../../data';
@@ -62,10 +63,12 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   };
   const text = (): HTMLElement | null => composerSlot.querySelector<HTMLElement>('.k7-composer__text');
   function drawComposer(v: LaunchView): void {
-    const ph = v.folder === null ? 'Add a folder to start' : v.model === null ? 'Choose a model to start' : v.firstRun?.step === 'careful' ? 'Pick how careful first' : 'What should change? @ files, $ skills, / commands';
+    const ph = v.folder === null ? 'Add a folder to start' : v.model === null ? 'Choose a model to start' : v.firstRun?.step === 'careful' ? 'Pick how careful first' : 'What should change?' + (triggerHint() ? ' ' + triggerHint() : '');
     const keep = text()?.textContent ?? data().sessions.draft();
     composerSlot.replaceChildren(kit.composer({ kind: 'session', placeholder: ph, label: 'Message', hint: HINT, hintEnd: HINT_END, voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(keep ? { text: keep } : {}) }));
     tools.drawn();
+    const c = composerSlot.querySelector<HTMLElement>('[data-kit~="Composer"]');
+    if (c) wireTriggers(c, { sessionId: () => null, cwd: () => data().sessionControls?.launch.get()?.folder ?? null });   /* QA B4: idle too */
     text()?.setAttribute('data-hx-focus', 'composer');
   }
   function drawNotice(): void {

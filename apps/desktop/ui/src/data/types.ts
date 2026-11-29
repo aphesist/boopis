@@ -527,6 +527,8 @@ export type DetailsNotes = Partial<Record<'context' | 'tasks' | 'changes' | 'out
 export interface DetailsCan { compact: boolean; connectors: boolean; signIn: boolean }
 /** one completion of a `@` mention */
 export interface FileCompletion { text: string; display: string; meta: string }
+export interface SlashCompletion { text: string; display: string; meta: string; kind: 'command' | 'skill' }
+export interface SlashCompletions { items: readonly SlashCompletion[]; unavailable?: string }
 export interface FileCompletions { items: readonly FileCompletion[]; /** why there are none, when the gateway cannot say */ unavailable?: string }
 /** what the provider is, so the UI marks what is a preview and hides what this Hermes cannot do */
 export type PreviewSource = 'bots' | 'schedules' | 'feedforward';

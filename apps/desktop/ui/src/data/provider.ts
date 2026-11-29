@@ -10,7 +10,7 @@ import type { RulesSource, SpeechSource } from './settings-host';
 import type { SessionControls } from './session-s0';
 import type {
   ApprovalTier, ArchivedBot, Turn, Bot, LimitNotice, BotCatalog, BotDraft, BotConfig, BotInfo, Change, ConversationEvent, Conversation, Connector, ContextUsage, DecisionKind, DiffFile, Environment, ArchivedGroup,
-  Attached, KanbanBoardInfo, KanbanView, DetailsCan, DetailsNotes, FieldSchema, FileCompletions, FormCan, FormOutcome, ModSession, ModsEvent, PickerItem, PickerKind, GovernanceState, LedgerStats, ProviderInfo, RunSnapshot, Schedule, SendMeta, SessionSummary, ThreadMessage, Todo, User, Wait, WaitOutcome, ModelChoice, CouncilSource, Group, GroupMessage,
+  Attached, KanbanBoardInfo, KanbanView, DetailsCan, DetailsNotes, FieldSchema, FileCompletions, SlashCompletions, FormCan, FormOutcome, ModSession, ModsEvent, PickerItem, PickerKind, GovernanceState, LedgerStats, ProviderInfo, RunSnapshot, Schedule, SendMeta, SessionSummary, ThreadMessage, Todo, User, Wait, WaitOutcome, ModelChoice, CouncilSource, Group, GroupMessage,
   InstallPlan, InstallReceipt, TeamPlansSource, ParkedSource, InstallRequest, ProjectPolicy, StageResult, StoreBrowse, StoreDetail, StoreFilter, StoreScope, StoreSource, UninstallResult, UpdateDiff
 } from './types';
 
@@ -415,8 +415,11 @@ export interface FilesSource {
   pick(kind: 'file' | 'folder'): Promise<Attached[]>;
   /** files dragged over the app or dropped on it (the desktop app only: the page's own drop has names and no paths) */
   drops?: { subscribe(fn: (e: FileDrag) => void): Unsubscribe };
-  /** completions of the `@` word being typed, for the session the composer belongs to */
-  complete(word: string, sessionId: string | null): Promise<FileCompletions>;
+  /** completions of the `@` word being typed, for the session the composer belongs to; before a session exists, in `cwd` (the
+      folder a new session will work in) */
+  complete(word: string, sessionId: string | null, cwd?: string | null): Promise<FileCompletions>;
+  /** the commands and skills a `/` or `$` word can name (boards S31, S32): the gateway's slash completions, each a command or a skill */
+  slash?(text: string, sessionId: string | null): Promise<SlashCompletions>;
   /** paths a message names, opened on this computer (the desktop app's host; absent where nothing can be opened) */
   paths?: PathsSource;
 }

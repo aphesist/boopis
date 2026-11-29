@@ -242,6 +242,20 @@ describe('scene: Composer, its own editing', () => {
       t.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'historyRedo' }));
       expect(t.textContent).toBe('onetwo');
     });
+    it('"/" and "$" open their own lists from a source asked each time, and a pick writes what the source says (QA B4)', async () => {
+      kit.mentions(c, { trigger: '/', label: 'Commands', entries: () => [], query: (q) => Promise.resolve([{ value: 'compact', label: '/compact' }, { value: 'clear', label: '/clear' }].filter((r) => r.value.startsWith(q))), write: (v) => '/' + v + ' ' });
+      kit.mentions(c, { trigger: '$', label: 'Skills', entries: () => [], query: () => Promise.resolve([{ value: 'changelog', label: 'changelog' }]), write: (v) => '/' + v + ' ' });
+      type('/com');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(document.querySelector('.k7-menu[data-floating]')?.textContent).toContain('Commands');
+      key('Enter');
+      expect(t.textContent).toBe('/compact ');
+      pause(); type('then $ch');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(document.querySelector('.k7-menu[data-floating]')?.textContent).toContain('Skills');
+      key('Enter');
+      expect(t.textContent).toBe('/compact then /changelog ');
+    });
     it('survives a mention drawn as its chip: the pick is one step, the chip comes back with redo, and the caret keeps its place', async () => {
       members();
       type('ask '); pause(); type('@ni');

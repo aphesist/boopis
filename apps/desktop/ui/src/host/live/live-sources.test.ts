@@ -175,7 +175,10 @@ describe('files, fork and what stays a preview', () => {
     await tick(); await provider.settled();
     expect(await provider.files.complete('@file:src/', SID)).toEqual({ items: [{ text: '@file:src/a.py', display: 'a.py', meta: '' }] });
     expect(host.requests.find((r) => r.method === 'complete.path')?.params).toMatchObject({ session_id: SID, cwd: '/work/proj', word: '@file:src/' });
-    expect((await provider.files.complete('@file:', 'new-s1')).unavailable).toMatch(/started session/);
+    /* no session yet and no folder: one line, not an error; with the folder a new session will use, it completes there (QA B4) */
+    expect((await provider.files.complete('@file:', 'new-s1')).unavailable).toBe('Choose a folder first.');
+    await provider.files.complete('@file:', null, '/work/new');
+    expect(host.requests.filter((r) => r.method === 'complete.path').pop()?.params).toEqual({ cwd: '/work/new', word: '@file:' });
   });
 
   it('does not fork on a Hermes without session.branch', () => {

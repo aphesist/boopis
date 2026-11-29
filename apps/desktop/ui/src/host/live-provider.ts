@@ -855,7 +855,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     ready, sessions, waits, user, engine, sessionControls: controls, forms: formsHost.source, bots: liveBots.source, groups: liveGroups.source, schedules: liveBots.schedules,
     details: details.source, run: details.run, mods: modsHost.source, store: liveStore, kanban: liveKanban(),
     ...(held ? { teamPlans: teamPlansSource(held), parked: parkedSource(held) } : {}),
-    council: councilHost, files: { pick: (kind) => pickAttachments(kind), drops: dropsFromHost(), complete: (word, id) => details.files.complete(word, id), paths: hostPaths() },
+    council: councilHost, files: { pick: (kind) => pickAttachments(kind), drops: dropsFromHost(), complete: (word, id, cwd) => details.files.complete(word, id, cwd), slash: (text, id) => details.files.slash(text, id), paths: hostPaths() },
     dictation: hostDictation(), // the host hears and writes it down (host/dictation.ts, ADR-0059)
     /* Settings › Approvals and Models › Voice and speech: the host's rules, its speech model and the voice choice (desktop only) */
     ...(inTauri() ? {

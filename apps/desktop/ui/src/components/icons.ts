@@ -28,6 +28,7 @@ const ICONS: Record<string, readonly [viewBox: string, inner: string | null]> = 
   'chevron-up': [I16, '<path d="m4 10 4-4 4 4"/>'],
   fork: [I16, '<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="11.5" cy="3.5" r="1.5"/><circle cx="8" cy="12.5" r="1.5"/><path d="M4.5 5v1.2a1.8 1.8 0 0 0 1.8 1.8h3.4a1.8 1.8 0 0 0 1.8-1.8V5M8 8v3"/>'],
   unarchive: [I16, '<rect x="2" y="2.8" width="12" height="3.2" rx=".8"/><path d="M3.2 6v6.2a1 1 0 0 0 1 1h7.6a1 1 0 0 0 1-1V6M8 12V8.2M6.4 9.6 8 8l1.6 1.6"/>'],
+  bolt: [I16, '<path d="M9.25 1.75 3.5 9h4l-.75 5.25L12.5 7h-4z"/>'],
   slash: [I16, '<path d="M10.5 2.5 5.5 13.5"/>'],
   copy: [I16, '<rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 3.2V3a1 1 0 0 0-1-1H3.4a1 1 0 0 0-1 1v6.1a1 1 0 0 0 1 1h.4"/>'],
   check: [I16, '<path d="m3.2 8.4 3 3 6.6-6.8"/>'],

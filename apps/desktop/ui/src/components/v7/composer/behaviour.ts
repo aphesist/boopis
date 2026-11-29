@@ -192,6 +192,15 @@ export interface KitMentions {
   entries(): readonly { value: string; label: string; desc?: string; leadHTML?: string; icon?: string }[];
   /** the mentions a text holds, each drawn in the composer as the chip a sent message shows (composerChips); none: a mention stays words */
   chips?(text: string): readonly ComposerChip[];
+  /** the character that opens the list: "@" (the default), "/" for commands (board S31), "$" for skills (board S32) */
+  trigger?: string;
+  /** what the list holds for what is typed after the trigger, when the source is asked each time (a gateway's completions); the rows
+      come back filtered. Without it `entries` is read and filtered here */
+  query?(typed: string): Promise<readonly { value: string; label: string; desc?: string; leadHTML?: string; icon?: string }[]>;
+  /** what a chosen row writes in place of the trigger and what was typed (a skill's "/name "); "<trigger><value> " without it */
+  write?(value: string): string;
+  /** the line the list says when nothing matches (a source that cannot answer says why); none: the list closes */
+  none?: () => string;
 }
 /** "@" in a composer (owner, 25 November: as the composer's lists of boards S31 and S32): typing "@" and a few letters opens the kit's
     Menu over the composer, under its heading, with what matches; choosing a row writes "@value " in place of what was typed, and a
@@ -200,12 +209,16 @@ export function composerMentions(c: HTMLElement, src: KitMentions, open: (anchor
   const t = c.querySelector<HTMLElement>('.k7-composer__text');
   if (!t) return;
   let shown = false, menu: HTMLElement | null = null;   /* the list now open: a list just replaced is still leaving the page, and is never the one chosen from */
+  const trigger = src.trigger ?? '@';
+  /* the trigger at the text's start or after a space, and what follows it (a path's slashes and a file reference's colon too) */
+  const pattern = new RegExp('(^|\\s)' + trigger.replace(/[$^\\/.*+?()[\]{}|]/g, '\\$&') + '([\\w.:/-]*)$');
+  let asked = 0;
   const typing = (): { query: string; node: Text; from: number; to: number } | null => {
     const sel = getSelection();
     const n = sel && sel.rangeCount && sel.isCollapsed ? sel.anchorNode : null;
     if (!n || n.nodeType !== 3 || !t.contains(n)) return null;
     const before = (n.textContent ?? '').slice(0, sel?.anchorOffset ?? 0);
-    const m = /(^|\s)@([\w.-]*)$/.exec(before);
+    const m = pattern.exec(before);
     return m ? { query: (m[2] ?? '').toLowerCase(), node: n as Text, from: before.length - (m[2] ?? '').length - 1, to: before.length } : null;
   };
   const hide = (): void => { if (shown) { shown = false; close(); } };
@@ -215,20 +228,30 @@ export function composerMentions(c: HTMLElement, src: KitMentions, open: (anchor
     if (!(e as InputEvent).isComposing) chips();
     const q = typing();
     if (!q) { hide(); return; }
-    const rows = src.entries().filter((e) => e.value.toLowerCase().startsWith(q.query) || e.label.toLowerCase().startsWith(q.query));
-    if (!rows.length) { hide(); return; }
+    if (src.query) {
+      /* a source asked each time: the answer is drawn when it comes, if the same word is still being typed */
+      const n = ++asked;
+      void src.query(q.query).then((rows) => { if (n === asked && typing()?.query === q.query) show(q, rows); }, () => { if (n === asked) hide(); });
+      return;
+    }
+    show(q, src.entries().filter((e) => e.value.toLowerCase().startsWith(q.query) || e.label.toLowerCase().startsWith(q.query)));
+  });
+  const show = (q: NonNullable<ReturnType<typeof typing>>, rows: readonly { value: string; label: string; desc?: string; leadHTML?: string; icon?: string }[]): void => {
+    const none = !rows.length ? src.none?.() : undefined;
+    if (!rows.length && !none) { hide(); return; }
     const foot = src.foot?.();
     if (shown) { shown = false; close(); }   /* the list is drawn again for what is typed now (the layer would take a second opening on one anchor for a toggle) */
     menu = open(c.querySelector<HTMLElement>('.k7-composer__box') ?? c, {
       label: src.label,
-      entries: [{ heading: src.label }, ...rows.map((e) => ({ label: e.label, value: e.value, ...(e.desc ? { desc: e.desc } : {}), ...(e.leadHTML ? { leadHTML: e.leadHTML } : e.icon ? { icon: e.icon } : {}) })), ...(foot ? ['-', { heading: foot }] : [])],
+      entries: [{ heading: src.label }, ...rows.map((e) => ({ label: e.label, value: e.value, ...(e.desc ? { desc: e.desc } : {}), ...(e.leadHTML ? { leadHTML: e.leadHTML } : e.icon ? { icon: e.icon } : {}) })), ...(none ? [{ heading: none }] : []), ...(foot ? ['-', { heading: foot }] : [])],
       onSelect: (v) => {
         shown = false;
         const now = typing() ?? q;
         const text = now.node.textContent ?? '';
         composerRemember(t, 'edit');   /* a pick is one step for the undo */
-        now.node.textContent = text.slice(0, now.from) + '@' + v + ' ' + text.slice(now.to);
-        const r = document.createRange(); r.setStart(now.node, now.from + v.length + 2); r.collapse(true);
+        const put = src.write ? src.write(v) : trigger + v + ' ';
+        now.node.textContent = text.slice(0, now.from) + put + text.slice(now.to);
+        const r = document.createRange(); r.setStart(now.node, now.from + put.length); r.collapse(true);
         const sel = getSelection(); sel?.removeAllRanges(); sel?.addRange(r);
         t.focus();
         t.dispatchEvent(new Event('input', { bubbles: true }));
@@ -236,7 +259,7 @@ export function composerMentions(c: HTMLElement, src: KitMentions, open: (anchor
     });
     shown = !!menu;
     t.focus();   /* typing goes on in the text: the menu is chosen from with the pointer, or with the arrows once it has focus (ArrowDown) */
-  });
+  };
   t.addEventListener('keydown', (e) => {
     if (!shown) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hide(); }

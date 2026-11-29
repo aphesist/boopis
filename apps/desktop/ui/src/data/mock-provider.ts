@@ -49,6 +49,16 @@ function mockPaths(): PathsSource {
   };
 }
 
+/** the commands and skills the mock's "/" and "$" lists name (boards S31, S32) */
+const MOCK_SLASH = [
+  { text: '/model', display: '/model', meta: 'switch the model for the next turn', kind: 'command' as const },
+  { text: '/side', display: '/side', meta: 'ask on the side, outside this session', kind: 'command' as const },
+  { text: '/clear', display: '/clear', meta: 'start fresh, earlier messages stay visible', kind: 'command' as const },
+  { text: '/compact', display: '/compact', meta: 'shrink the context into a summary', kind: 'command' as const },
+  { text: '/frontend-design', display: '/frontend-design', meta: 'Distinctive interfaces', kind: 'skill' as const },
+  { text: '/webapp-testing', display: '/webapp-testing', meta: 'Drive a browser to check a page', kind: 'skill' as const },
+  { text: '/changelog', display: '/changelog', meta: 'Write release notes from merges', kind: 'skill' as const }
+];
 export function createMockProvider(opts: MockOptions = {}): DataProvider {
   const simulate = opts.simulate !== false;
 
@@ -463,6 +473,7 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
   const files: FilesSource = {
     pick: (kind) => Promise.resolve([kind === 'file' ? { name: 'invoices-sample.csv', kind: 'file' as const } : { name: 'src/billing/fixtures', kind: 'folder' as const }]),
     complete: (word) => Promise.resolve({ items: M.FILE_PATHS.filter((p) => p.includes(word.replace(/^@(file:)?/, ''))).map((p) => ({ text: '@file:' + p, display: p.slice(p.lastIndexOf('/') + 1), meta: '' })) }),
+    slash: (text) => Promise.resolve({ items: MOCK_SLASH.filter((i) => i.text.startsWith(text.trim() || '/')) }),
     paths: mockPaths()
   };
 
