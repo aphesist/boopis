@@ -148,7 +148,7 @@ export function launchCanvas(v: LaunchView, act: LaunchActions): HTMLElement {
       (v.worktree ? sel({ label: 'Workspace', value: 'New worktree', icon: 'fork' }, 'worktree') : '') +
       (v.model === null ? sel({ label: 'Model', value: 'Choose a model', icon: 'plus', need: true, chevron: false }, 'model') : sel({ label: 'Model', value: shortName(v.model) || v.model, leadHTML: markHTML(v.model, { size: 14, label: false }) }, 'model')) +
       (v.effort !== null && v.model !== null ? sel({ label: 'Effort', value: v.effort, ticks: { of: 5, on: v.effortTicks } }, 'effort') : '') +
-      sel({ label: 'How careful', value: CAREFUL[v.careful].name, icon: 'shield', attrs: { 'data-step': v.careful, ...(v.fellBack ? { 'data-tip': 'No trusted gate here, so sessions start Supervised.' } : {}) } }, 'careful');
+      sel({ label: 'How careful', value: CAREFUL[v.careful].name + (v.fellBack ? ', no trusted gate' : ''), icon: 'shield', attrs: { 'data-step': v.careful, ...(v.fellBack ? { 'data-tip': 'Starts Supervised until this project has a trusted gate.' } : {}) } }, 'careful');   /* a launch that differs from the setting says why in its value (QA B7) */
   /* the first run's step: "You're set" keeps the whole row (O-S04), how careful the row up to the model (O-S03), the hand-off none */
   const row = !first ? full : first.hello.startsWith('You’re set') ? full : first.row;
   const waiting = v.waiting.length

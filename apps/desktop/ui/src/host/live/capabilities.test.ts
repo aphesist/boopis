@@ -66,6 +66,7 @@ describe('the launch', () => {
     const gateless = capabilitiesFrom(base({ folder: { folder: { cwd: '/p', gate: { command: false } } } }));
     expect(launchStep('auto_edits', gateless)).toEqual({ step: 'supervised', fellBack: true });
     expect(launchStep('full', gateless)).toEqual({ step: 'full', fellBack: false });
+    expect(launchStep('auto_edits', gateless, true)).toEqual({ step: 'auto_edits', fellBack: false });   /* the gate not read yet: the pick stands (QA B7) */
     expect(launchStep('auto', capabilitiesFrom(base()))).toEqual({ step: 'auto', fellBack: false });
   });
 });

@@ -130,8 +130,10 @@ export function capabilitiesFrom(i: CapsInput): SessionCapabilities {
 
 /** the step a new session starts on: the person's pick, else the default; a pick that cannot be honoured falls back to
     Supervised (owner pick S02 B: "a project without a trusted gate falls back to Supervised and says so") */
-export function launchStep(pick: CarefulStep, caps: SessionCapabilities): { step: CarefulStep; fellBack: boolean } {
+export function launchStep(pick: CarefulStep, caps: SessionCapabilities, pending = false): { step: CarefulStep; fellBack: boolean } {
   if (caps.launch.careful[pick].ok) return { step: pick, fellBack: false };
+  /* while the folder's gate is still being read, the person's pick stands: it falls back only once the gate is known (QA B7) */
+  if (pending && NEEDS_GATE.has(pick)) return { step: pick, fellBack: false };
   if (NEEDS_GATE.has(pick) && caps.launch.careful.supervised.ok) return { step: 'supervised', fellBack: true };
   return { step: pick, fellBack: false };
 }

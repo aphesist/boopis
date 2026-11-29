@@ -114,7 +114,10 @@ export function createControls(deps: ControlsDeps): LiveControls {
     /* a started session's step is its own, as the plugin says it */
     const own = (details.model(uiId).describe?.session as SessionDescribe | null | undefined)?.careful;
     if (deps.started(uiId) && isStep(own)) return { folder: details.model(uiId).info?.cwd ?? l.folder, careful: own, effort: l.effort, fellBack: false };
-    const { step, fellBack } = launchStep(l.pick, capsOf(uiId));
+    /* a folder whose gate is not read yet is read now; until then the pick stands (QA B7: the launch said Supervised before it knew) */
+    const pending = !!l.folder && plugin && (!folders.has(l.folder) || folders.get(l.folder) === null);
+    if (pending && l.folder && !folders.has(l.folder)) void readFolder(l.folder);
+    const { step, fellBack } = launchStep(l.pick, capsOf(uiId), !!pending);
     return { folder: l.folder, careful: step, effort: l.effort, fellBack };
   };
   const launch = store<LaunchSettings>({ folder: null, careful: DEFAULT_CAREFUL, effort: null, fellBack: false });
