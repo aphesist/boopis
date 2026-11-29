@@ -18,6 +18,7 @@
         "shadow": true,
         "resizable": true,
         "title": "boopis",
+        "backgroundColor": "#121212",
         "width": 1280,
         "height": 840,
         "minWidth": 960,

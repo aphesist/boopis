@@ -34,6 +34,7 @@ import { loginFor } from '../../host/logins';
 import { windowControls as hostWindowControls } from '../../host/window-controls';
 import type { WindowControls } from '../../host/window-controls';
 import { reduced } from '../../core/dom';
+import { on } from '../../core/bus';
 import { logger } from '../../core/log';
 import { asV7 } from '../session/s0';
 import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, offerRows, planTiles, primaryOf } from './model';
@@ -133,6 +134,26 @@ export function percentOf(p: SetupProgress | null): string {
   return String(Math.min(100, Math.floor((p.read / p.total) * 100))) + '%';
 }
 
+/** The first run hands the window to the app (owner test 1: a frame of another colour between the model step and the app): the
+    page stays over the app, inert, until the shell has drawn its first frame (`hx:ready`), then fades out into it, so no blank frame
+    shows between them. Where the app is already up (Change models) or not there at all, it fades at once. */
+function handOff(root: HTMLElement): void {
+  root.setAttribute('inert', '');
+  const app = document.getElementById('hx-app');
+  let gone = false;
+  const fade = (): void => {
+    if (gone) return; gone = true;
+    if (reduced() || !root.isConnected) { root.remove(); return; }
+    root.setAttribute('data-leaving', '');
+    root.addEventListener('transitionend', () => { root.remove(); }, { once: true });
+    window.setTimeout(() => { root.remove(); }, 600);   /* a transition that never ran (a hidden window) */
+  };
+  if (!app) { root.remove(); return; }
+  if (!app.classList.contains('is-booting')) { fade(); return; }
+  const off = on('hx:ready', () => { off(); fade(); });
+  window.setTimeout(() => { off(); fade(); }, 8000);   /* a shell that never boots does not leave the first run's page over it */
+}
+
 /** Shows the first run's setup if the host says it is needed, and resolves when the person is through it (or it was not needed). */
 export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = document.body, opts: FirstRunOptions = {}): Promise<void> {
   const check = await bridge.check();
@@ -163,7 +184,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     const leave = (): void => {
       stopSignin(); detach(); useFormsHost(null);
       if (!opts.autostart) startParts(skipping);
-      root.remove();
+      handOff(root);
       resolve();
     };
     /* ───────── drawing: one SetupPage per screen, its glyphs wired to the window ───────── */

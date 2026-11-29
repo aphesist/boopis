@@ -1,6 +1,6 @@
 /* Playwright smoke: boot without console errors, the four theme presets (and their contrast), the keyboard walk-through
    (KEYMAP.md), the owner's decisions and the dock's gestures, and an axe scan with zero violations.
-   `node tests/smoke/run.mjs [boot|themes|keys|owner|live|forms|mods|controls|store|corners|concentric|dock-empty|dock-motion|dock-presence|lab-probe|axe]` runs one part. Exit code 1 on any failure. */
+   `node tests/smoke/run.mjs [boot|ground|themes|keys|owner|live|forms|mods|controls|store|corners|concentric|dock-empty|dock-motion|dock-presence|lab-probe|axe]` runs one part. Exit code 1 on any failure. */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { check, errorsAll, results, scenario, start } from './harness.mjs';
@@ -31,6 +31,35 @@ if (want('boot')) {
     const page = await s.fresh({ w, h });
     const r = await page.evaluate(() => ({ tab: __hx.state.tab, orbs: document.querySelectorAll('orb-avatar').length, dock: !!document.querySelector('#hx-dock .dk'), turns: document.querySelectorAll('[data-hx-turn]').length, booting: document.getElementById('hx-app').classList.contains('is-booting') }));
     check('boot', `boots at ${w}x${h} with no console errors`, page.errors.length === 0 && r.dock && r.turns === 3 && !r.booting && r.orbs > 20, { errors: page.errors, ...r });
+  }
+  await s.close();
+}
+
+/* the window's ground from the first frame (owner test 1: a frame of v6's warm ground between the first run and the app): every frame
+   from the document's start until the shell is up, the page's ground (the body, the app's root) is the theme's v7 ground, never another */
+if (want('ground')) {
+  const s = scenario(env);
+  for (const [preset, ground] of [['catalog', 'rgb(18, 18, 18)'], ['bone', 'rgb(252, 252, 252)']]) {
+    await s.safe('ground', async () => {
+      const page = await s.fresh({ q: 'preset=' + preset });
+      await page.addInitScript(() => {
+        const seen = []; window.__grounds = seen;
+        const look = () => {
+          const app = document.getElementById('hx-app');
+          if (document.body) { const a = app && getComputedStyle(app); seen.push(getComputedStyle(document.body).backgroundColor + (a && a.visibility !== 'hidden' ? ' | ' + a.backgroundColor : '')); }   /* a hidden root paints nothing */
+          if (seen.length < 240) requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await page.reload();
+      await page.waitForFunction(() => (window.__grounds || []).length >= 240, null, { timeout: 20000 });
+      const frames = await page.evaluate(() => window.__grounds);
+      /* before the script has themed it the page paints nothing (transparent: the window's own ground, which the host sets, shows) */
+      const clear = 'rgba(0, 0, 0, 0)';
+      const off = [...new Set(frames.flatMap((f) => f.split(' | ')).filter((c) => c !== ground && c !== clear))];
+      const themed = frames.findIndex((f) => f.startsWith(ground)), late = frames.slice(Math.max(0, themed)).filter((f) => !f.startsWith(ground)).length;
+      check('ground', `${preset}: every frame from the document's start to the shell's is the v7 ground (${ground}) or nothing, never v6's or the other scheme's`, frames.length >= 240 && off.length === 0 && themed >= 0 && late === 0, { frames: frames.length, off, themed, late });
+    });
   }
   await s.close();
 }

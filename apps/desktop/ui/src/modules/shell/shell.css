@@ -20,15 +20,20 @@
 @property --hx-shift      { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
 html, body { height: 100%; }
+/* the window's ground (owner test 1): until the script has put the theme's v7 ground on the body (syncV7Theme, the first thing main.ts
+   does), the page paints nothing and the window's own ground shows (the host sets it to the system scheme's v7 ground); the app's
+   root stays hidden until it is themed, so no frame shows v6's warm ground or the other scheme's */
 body {
   margin: 0;
-  background: var(--bg-2);
+  background: transparent;
   color: var(--text);
   font: 400 var(--fs-s)/var(--lh-ui) var(--sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow: hidden;
 }
+body[data-ui="v7"] { background: var(--bg-2); }
+.hx:not([data-theme]) { visibility: hidden; }
 [hidden] { display: none !important; }
 
 /* ───────────── frame ───────────── */

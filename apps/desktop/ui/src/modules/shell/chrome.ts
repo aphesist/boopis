@@ -22,7 +22,9 @@ export const V7_SURFACES = ['#hx-app', '#hx-chrome', '#hx-side', '#hx-view-bots'
 let lastMode = '';
 export function syncV7Theme(): void {
   const mode = themeApi.scheme() === 'light' ? 'light' : 'dark';
-  for (const sel of V7_SURFACES) { const n = document.querySelector<HTMLElement>(sel); if (n) { n.setAttribute('data-ui', 'v7'); n.setAttribute('data-theme', mode); } }
+  /* the body too: the window's ground is the theme's v7 ground from the first paint, behind the first run and before the shell boots
+     (owner test 1: a frame of v6's warm ground showed between the first run and the app) */
+  for (const n of [document.body, ...V7_SURFACES.map((sel) => document.querySelector<HTMLElement>(sel))]) { if (n) { n.setAttribute('data-ui', 'v7'); n.setAttribute('data-theme', mode); } }
   if (mode === lastMode) return;
   lastMode = mode;
   /* orbs re-read the colours they resolved (the boopis bot's ink, the cut-out eyes): the app's one theme event, as kit.applyTheme says it */

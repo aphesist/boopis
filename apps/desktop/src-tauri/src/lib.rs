@@ -457,6 +457,14 @@ pub fn run() {
                 source: gpu_source,
                 decision: gpu_decision,
             });
+            // The window's own ground before the page paints (owner test 1: a flash of another colour between the first run
+            // and the app): the v7 ground, dark in tauri.conf.json, light where the system's scheme is light. The page sets the
+            // theme's own ground from its first paint.
+            if let Some(main) = app.get_webview_window("main")
+                && matches!(main.theme(), Ok(tauri::Theme::Light))
+            {
+                let _ = main.set_background_color(Some(tauri::window::Color(0xfc, 0xfc, 0xfc, 0xff)));
+            }
             // Lift WebKit's 60 fps preference on a display faster than 60 Hz (ADR-0025).
             let fps = frame_rate::State::new(frame_rate::Policy::from_env());
             app.manage(fps.clone());

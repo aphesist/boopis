@@ -20,8 +20,11 @@ import './modules/bots';
 import './modules/dock';
 import './modules/mods';
 import { boot } from './modules/shell';
+import { syncV7Theme } from './modules/shell/chrome';
 
 const log = logger('main');
+/* the theme's v7 ground on the window from the first frame the script draws, before the first run and the shell (owner test 1) */
+syncV7Theme();
 /* where the engine can, the orbs draw in a worker (components/orb-worker); everywhere else the vendored element draws on this thread */
 const orbs = setupOrbs();
 /* the continuous corners: observe the document before anything is drawn (each module binds its own surfaces at import) */
