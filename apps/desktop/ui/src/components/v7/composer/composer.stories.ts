@@ -25,6 +25,21 @@ export default {
     typical: empty,
     ...forced(empty, '[data-kit~="Composer"] [data-kit~="IconButton"]'),
     'typed, with marks': stage(['variant'], ({ root }) => { fill(root, kit.composer({ line: LINE, textHTML: 'Deploy to ' + kit.html.mark({ text: 'staging', state: 'shown' }) + ' after ' + kit.html.mark({ text: 'the tests pass', state: 'shown' }) })); }, { width: 720 }),
+    'listening: the wave (owner test 1, 16)': stage(['variant', 'owner'], async ({ root, wait }) => {
+      fill(root, kit.composer({ kind: 'bot', placeholder: 'Message nina', hears: 'nina', line: LINE }));
+      const c = root.querySelector<HTMLElement>('[data-kit~="Composer"]') as HTMLElement;
+      kit.composerDictate(c, true); kit.composerDictation(c, { kind: 'listening' });
+      for (const v of [0, 0, 4, 30, 120, 260, 180, 90, 300, 420, 200, 60, 10, 0, 0, 80, 220, 340, 160, 40, 0, 0]) kit.composerDictation(c, { kind: 'level', level: v });
+      await wait(400);
+    }, { width: 720, note: 'the mic on, no words yet: bars of the microphone\'s level, a dot at silence, the ends fading' }),
+    'listening: the words surfacing (owner test 1, 16)': stage(['variant', 'owner'], async ({ root, wait }) => {
+      fill(root, kit.composer({ kind: 'bot', placeholder: 'Message nina', hears: 'nina', line: LINE }));
+      const c = root.querySelector<HTMLElement>('[data-kit~="Composer"]') as HTMLElement;
+      kit.composerDictate(c, true); kit.composerDictation(c, { kind: 'listening' });
+      for (const v of [40, 120, 260, 180, 300, 220, 140, 260, 90, 20]) kit.composerDictation(c, { kind: 'level', level: v });
+      kit.composerDictation(c, { kind: 'partial', text: 'ship the build after the tests' });
+      await wait(500);
+    }, { width: 720, note: 'the words heard so far over the wave; a new word comes in blurred, then clears' }),
     'multi-line': stage(['variant'], ({ root }) => { fill(root, kit.composer({ line: LINE, text: 'First, read the billing module.\nThen find where the rounding happens twice.\nFix it once, at the end, and run the tests.' })); }, { width: 720 }),
     running: stage(['loading'], ({ root }) => { fill(root, kit.composer({ running: true, line: LINE, hint: 'Enter queues, ctrl Enter steers' })); }, { width: 720 }),
     held: stage(['variant'], ({ root }) => { fill(root, kit.queue({ variant: 'held' })); fill(root, kit.composer({ kind: 'room', running: true, line: [{ label: 'Members', value: '3 members' }, { label: 'Cost', value: '$0.12', end: true, mono: true }] })); }, { width: 720 }),

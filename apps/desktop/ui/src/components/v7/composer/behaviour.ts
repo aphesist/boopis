@@ -40,6 +40,7 @@ export function wireComposer(c: HTMLElement): void {
   t.addEventListener('input', sync);
   t.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.defaultPrevented) return;
+    if (c.hasAttribute('data-listening')) return;   /* listening: Enter keeps the dictated words and sends nothing (editing.ts) */
     e.preventDefault();
     send(e.ctrlKey || e.metaKey);
   });

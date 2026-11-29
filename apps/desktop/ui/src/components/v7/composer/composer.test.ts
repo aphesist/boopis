@@ -393,6 +393,55 @@ describe('scene: Composer, its own editing', () => {
     });
   });
 
+  describe('listening: × / the wave and the words / ✓ (owner test 1, 16)', () => {
+    const micB = (): HTMLButtonElement => c.querySelector<HTMLButtonElement>('[data-mic]') as HTMLButtonElement;
+    it('shows the row while the mic is on; the words heard surface over the wave, a new word marked new, a kept word the same element', () => {
+      mount({ kind: 'bot', placeholder: 'Message nina', hears: 'nina' });
+      micB().click();
+      expect(c.hasAttribute('data-listening')).toBe(true);
+      kit.composerDictation(c, { kind: 'level', level: 300 });
+      kit.composerDictation(c, { kind: 'partial', text: 'ship the' });
+      const heard = c.querySelector('.k7-composer__heard') as HTMLElement;
+      expect([...heard.children].map((x) => x.textContent)).toEqual(['ship', 'the']);
+      const ship = heard.children[0];
+      expect(ship?.hasAttribute('data-new')).toBe(true);
+      vi.advanceTimersByTime(400);
+      expect(ship?.hasAttribute('data-new')).toBe(false);
+      kit.composerDictation(c, { kind: 'partial', text: 'ship the build' });
+      expect(heard.children[0]).toBe(ship);
+      expect(heard.children[2]?.hasAttribute('data-new')).toBe(true);
+    });
+    it('✓ (and Enter) stops and keeps the words in the text, and sends nothing', () => {
+      mount({ kind: 'bot', placeholder: 'Message nina' });
+      let sent = 0; c.addEventListener('ui:send', () => { sent++; });
+      micB().click();
+      kit.composerDictation(c, { kind: 'final', text: 'ship it' });
+      t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      expect(c.hasAttribute('data-listening')).toBe(false);
+      expect(t.textContent).toBe('ship it');
+      expect(sent).toBe(0);
+      vi.advanceTimersByTime(3000);   /* the first dictation's last words are no longer awaited */
+      micB().click(); kit.composerDictation(c, { kind: 'listening' }); kit.composerDictation(c, { kind: 'final', text: 'now' });
+      (c.querySelector('[data-listen="keep"]') as HTMLElement).click();
+      expect(t.textContent).toBe('ship it now');
+    });
+    it('× (and Esc) stops and drops what this dictation wrote; late words are not taken', () => {
+      mount({ kind: 'bot', placeholder: 'Message nina', text: 'Before' });
+      const end = document.createRange(); end.selectNodeContents(t); end.collapse(false);
+      getSelection()?.removeAllRanges(); getSelection()?.addRange(end);
+      micB().click();
+      kit.composerDictation(c, { kind: 'final', text: 'and after' });
+      expect(t.textContent).toBe('Before and after');
+      (c.querySelector('[data-listen="cancel"]') as HTMLElement).click();
+      expect(t.textContent).toBe('Before');
+      kit.composerDictation(c, { kind: 'final', text: 'late' });
+      expect(t.textContent).toBe('Before');
+      micB().click(); kit.composerDictation(c, { kind: 'listening' }); kit.composerDictation(c, { kind: 'partial', text: 'gone' });
+      c.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      expect(t.textContent).toBe('Before');
+    });
+  });
+
   describe('the mic', () => {
     const mic = (): HTMLButtonElement => c.querySelector<HTMLButtonElement>('[data-mic]') as HTMLButtonElement;
     const pressed = (): string | null => mic().getAttribute('aria-pressed');

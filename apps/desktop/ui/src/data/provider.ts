@@ -385,6 +385,8 @@ export interface FeedforwardSource { catalog(): readonly DecisionKind[] }
 export type DictationEvent =
   | { kind: 'preparing'; done: number; total: number }
   | { kind: 'listening' }
+  /** how loud the microphone is now, 0 to 1000, about 30 a second (the composer's wave; never words, never audio) */
+  | { kind: 'level'; level: number }
   | { kind: 'partial'; text: string }
   | { kind: 'final'; text: string }
   | { kind: 'error'; reason: string; retry?: boolean };

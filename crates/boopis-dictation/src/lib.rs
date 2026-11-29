@@ -186,6 +186,12 @@ pub enum Event {
     },
     /// The microphone is open and what is said is heard.
     Listening,
+    /// How loud the microphone is now, for the composer's wave: the RMS of the last 20 ms frames (the loudest since the last
+    /// one), in thousandths of full scale, about 30 times a second while the microphone is open. Never words, never audio.
+    Level {
+        /// 0 (silence) to 1000 (full scale).
+        level: u16,
+    },
     /// The words of the stretch being spoken, so far. Each one replaces the last.
     Partial {
         /// The words so far.

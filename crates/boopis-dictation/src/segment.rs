@@ -104,7 +104,12 @@ pub struct Segmenter {
     last_partial: String,
     /// Said after the last words, before the end.
     closing: Option<Error>,
+    /// The level meter, when the dictation reports one ([`Segmenter::metered`]): audio since the last level, and the loudest frame in it.
+    meter: Option<(usize, f32)>,
 }
+
+/// The level is reported at most every this many samples (about 33 ms: 30 a second).
+const LEVEL_EVERY: usize = MODEL_RATE as usize / 30;
 
 /// The longest context handed to the model, in characters.
 const CONTEXT_CHARS: usize = 200;
@@ -145,7 +150,15 @@ impl Segmenter {
             context: String::new(),
             last_partial: String::new(),
             closing: None,
+            meter: None,
         }
+    }
+
+    /// The same, reporting the microphone's level ([`Event::Level`]) about 30 times a second while it listens.
+    #[must_use]
+    pub fn metered(mut self) -> Self {
+        self.meter = Some((0, 0.0));
+        self
     }
 
     /// Whether audio is still taken.
@@ -258,6 +271,17 @@ impl Segmenter {
     /// One 20 ms frame is full: measure it and decide.
     fn take_frame(&mut self, steps: &mut Vec<Step>) {
         let level = rms(&self.frame);
+        if let Some((since, peak)) = self.meter.as_mut() {
+            *since += FRAME;
+            *peak = peak.max(level);
+            if *since >= LEVEL_EVERY {
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0 to 1000
+                let level = (peak.clamp(0.0, 1.0) * 1000.0).round() as u16;
+                steps.push(Step::Emit(Event::Level { level }));
+                *since = 0;
+                *peak = 0.0;
+            }
+        }
         // the room's level: down at once, up slowly
         self.noise = if level < self.noise {
             level
@@ -748,5 +772,31 @@ mod tests {
             }
         }
         assert_eq!(s.context.chars().count(), CONTEXT_CHARS);
+    }
+
+    #[test]
+    #[allow(clippy::cast_precision_loss)] // sample indices as phase
+    fn a_metered_dictation_reports_its_level_thirty_times_a_second() {
+        let tone: Vec<f32> = (0..MODEL_RATE as usize)
+            .map(|i| 0.5 * (i as f32 * 0.05).sin())
+            .collect();
+        let levels = |s: &mut Segmenter| -> Vec<u16> {
+            s.feed(&tone)
+                .into_iter()
+                .filter_map(|st| match st {
+                    Step::Emit(Event::Level { level }) => Some(level),
+                    _ => None,
+                })
+                .collect()
+        };
+        let mut metered = Segmenter::new(Tuning::default()).metered();
+        let got = levels(&mut metered);
+        assert!(
+            (25..=50).contains(&got.len()),
+            "{} levels in a second",
+            got.len()
+        );
+        assert!(got.iter().all(|l| (300..=400).contains(l)), "{got:?}");
+        assert!(levels(&mut Segmenter::new(Tuning::default())).is_empty());
     }
 }

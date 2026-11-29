@@ -14,7 +14,7 @@ import type { DictationEvent as WireEvent, DictationKind } from './bindings';
 import type { DictationEvent } from '../data/provider';
 
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
-const wire = (kind: DictationKind, over: Partial<WireEvent> = {}): WireEvent => ({ kind, done: 0, total: 0, text: '', reason: '', message: '', retry: false, ...over });
+const wire = (kind: DictationKind, over: Partial<WireEvent> = {}): WireEvent => ({ kind, done: 0, total: 0, text: '', reason: '', message: '', retry: false, level: 0, ...over });
 const BOT = { botId: 'nina' };
 
 /** a host that starts when the test says, and remembers what it was asked */

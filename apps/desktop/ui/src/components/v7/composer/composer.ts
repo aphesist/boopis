@@ -56,7 +56,12 @@ export function composer(o: ComposerOpts): string {
     '<div class="k7-composer__box" data-sq data-sq-mode="frame" data-mark-context>' +
     iconButton({ icon: 'plus', label: 'Add a file', variant: 'tinted', attrs: { 'data-plus': '' } }) +
     '<div class="k7-composer__text" contenteditable="plaintext-only" tabindex="0" role="textbox" aria-multiline="true"' + attrs({ 'aria-label': o.label ?? ph, 'data-placeholder': ph }) + '>' + (o.textHTML ?? esc(o.text ?? '')) + '</div>' +
-    stop + (k === 'notch' ? '' : iconButton({ icon: 'mic', label: 'Dictate', variant: 'tinted', pressed: false, keys: 'alt+V', attrs: { 'data-mic': '' } })) + send + '</div>' + line + '</div>';   /* the mic is a tinted 28 circle, as "+" is (kit.css `.composer .ib.s`) */
+    stop + (k === 'notch' ? '' : iconButton({ icon: 'mic', label: 'Dictate', variant: 'tinted', pressed: false, keys: 'alt+V', attrs: { 'data-mic': '' } })) + send +
+    /* listening (owner test 1, 16): the line becomes × / the wave with the words over it / ✓ while the mic is on (listening.ts) */
+    (k === 'notch' ? '' : '<div class="k7-composer__listen" aria-hidden="true">' + iconButton({ icon: 'close', label: 'Cancel dictation', variant: 'tinted', keys: 'Escape', attrs: { 'data-listen': 'cancel', tabindex: '-1' } }) +
+      '<div class="k7-composer__wavebox"><canvas class="k7-composer__wave"></canvas><div class="k7-composer__heard" aria-live="off"></div></div>' +
+      iconButton({ icon: 'check', label: 'Keep the words', variant: 'inverted', keys: 'Enter', attrs: { 'data-listen': 'keep', tabindex: '-1', ...fillAttrs } }) + '</div>') +
+    '</div>' + line + '</div>';   /* the mic is a tinted 28 circle, as "+" is (kit.css `.composer .ib.s`) */
 }
 
 /** what Composer promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
@@ -94,7 +99,7 @@ export const contract = defineContract<ComposerOpts>({
   ],
   parts: ['k7-composer__box', 'k7-composer__text', 'k7-composer__line', 'k7-composer__stop'],
   tokens: [
-    '--bg-3', '--composer-h', '--composer-line', '--composer-max-h', '--composer-pad', '--ctl', '--ctl-s', '--dur-1', '--ease-out',
+    '--bg-3', '--composer-h', '--composer-line', '--composer-max-h', '--composer-pad', '--ctl', '--ctl-s', '--dur-1', '--dur-2', '--dur-dip', '--dur-word', '--sp-6', '--ease-out',
     '--focus', '--fs-m', '--fs-xs', '--gap-hair', '--gap-s', '--hl', '--lh-m', '--line-field', '--notch-ctl', '--pad-kbd',
     '--pad-text', '--r-bubble', '--r-composer', '--r-stop', '--r-xs', '--shadow-composer', '--sp-1', '--sp-2', '--sp-3',
     '--stop-glyph', '--text', '--text-dim', '--text-quiet'

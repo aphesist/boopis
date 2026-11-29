@@ -454,7 +454,10 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
     start(_o, onEvent) {
       onEvent({ kind: 'listening' });
       const timers = [window.setTimeout(() => onEvent({ kind: 'partial', text: 'and update' }), 1200), window.setTimeout(() => onEvent({ kind: 'final', text: 'and update the changelog' }), 2200)];
-      return () => { timers.forEach((t) => clearTimeout(t)); };
+      /* and a microphone's level about 30 times a second, a made-up voice for the page build's wave */
+      let n = 0;
+      const level = window.setInterval(() => { n++; onEvent({ kind: 'level', level: Math.round(Math.max(0, 200 * Math.sin(n / 3) * Math.sin(n / 11))) }); }, 33);
+      return () => { timers.forEach((t) => clearTimeout(t)); clearInterval(level); };
     }
   };
   const files: FilesSource = {

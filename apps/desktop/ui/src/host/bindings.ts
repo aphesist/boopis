@@ -1253,6 +1253,8 @@ export type DictationEvent = {
 	message: string,
 	/**  `error`: whether pressing the mic again can help. */
 	retry: boolean,
+	/**  `level`: how loud the microphone is now, 0 (silence) to 1000 (full scale); never words, never audio. */
+	level: number,
 };
 
 /**  What a dictation is doing. */
@@ -1261,6 +1263,8 @@ export type DictationKind =
 "preparing" | 
 /**  The microphone is open. */
 "listening" | 
+/**  `level` is how loud the microphone is now, for the composer's wave (about 30 a second while it is open). */
+"level" | 
 /**  `text` is the stretch being spoken, so far; each one replaces the last. */
 "partial" | 
 /**  `text` is a finished stretch of speech; it stays. */

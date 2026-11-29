@@ -16,6 +16,7 @@
             the composer as its source reports it (`composerDictation`): the speech model being fetched, once, with its progress
             in the placeholder; listening; the words arriving in the text; an error, which switches the mic off. In a build with
             no dictation (`data-mic-off`) a press, a hold or alt+V starts nothing and `ui:dictate-unavailable` says so. */
+import { wireListening } from './listening';
 import { isMac } from '../../../core/dom';
 import { emit } from '../events';
 import { announce } from '../../announce';
@@ -175,6 +176,8 @@ function chipBeside(t: HTMLElement, side: 'before' | 'after'): HTMLElement | nul
 export type DictationState =
   | { kind: 'preparing'; done: number; total: number }
   | { kind: 'listening' }
+  /** how loud the microphone is now, 0 to 1000 (the host's RMS of its last 20 ms frames, about 30 a second): the listening wave */
+  | { kind: 'level'; level: number }
   | { kind: 'partial'; text: string }
   | { kind: 'final'; text: string }
   | { kind: 'error'; reason: string; retry?: boolean };
@@ -201,6 +204,9 @@ const HOLD_TALK = 400;
 const LAST_WORDS = 3000;
 function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
   const rest = { label: mic.getAttribute('aria-label') ?? 'Dictate', ph: null as string | null };
+  /* the listening row (owner test 1, 16): the wave and the words heard so far; the text as it was before this dictation, for × */
+  const listen = wireListening(c);
+  let before: string | null = null, saidDone = '', saidNow = '';
   let pressAt = 0, pressStarted = false, keyAt = 0;
   /* what the dictation is doing while the mic is on, the words of a download, and the stretch of text being heard */
   let phase: DictationPhase = 'listening', prep = '', hearing: Text | null = null, shown = '';
@@ -215,6 +221,9 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
   const paint = (): void => {
     const v = on();
     if (!v && tail === null) { phase = 'listening'; prep = ''; hearing = null; }
+    if (v !== c.hasAttribute('data-listening')) {
+      if (v) { before = t.innerHTML; saidDone = ''; saidNow = ''; listen?.start(); } else { listen?.stop(); before = null; }
+    }
     c.toggleAttribute('data-listening', v);
     if (v || tail !== null) c.setAttribute('data-dictation', phase); else c.removeAttribute('data-dictation');
     const label = v ? 'Stop listening' : rest.label;
@@ -277,7 +286,7 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
     say(ev) {
       if (starting) { if (ev.kind === 'listening' || ev.kind === 'preparing') fresh = false; return; }
       if (!on()) {
-        if (tail === null) return;
+        if (tail === null || ev.kind === 'level') return;
         if (ev.kind === 'final') { if (!hearing || hearing.isConnected) hear(ev.text, true); hearing = null; letGo(); }   /* not where the person erased the words meanwhile */
         else if (ev.kind === 'error') { letGo(); announce(ev.reason); }
         else wait();   /* the source is still there: its last words are on their way */
@@ -285,7 +294,10 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
       }
       if (fresh) { if (ev.kind === 'partial' || ev.kind === 'final') return; fresh = false; }
       const was = phase;
+      if (ev.kind === 'level') { listen?.level(ev.level); return; }
       if (ev.kind === 'error') { set(false); letGo(); announce(ev.reason); return; }
+      if (ev.kind === 'partial') { saidNow = ev.text; listen?.words(saidDone + ' ' + saidNow); }
+      else if (ev.kind === 'final') { saidDone = (saidDone + ' ' + ev.text).trim(); saidNow = ''; listen?.words(saidDone); }
       if (ev.kind === 'preparing') { phase = 'preparing'; prep = preparingWords(ev.done, ev.total); }
       else if (ev.kind === 'listening') phase = 'listening';
       else if (ev.kind === 'partial') { phase = 'transcribing'; hear(ev.text, false); }
@@ -313,8 +325,23 @@ function wireMic(c: HTMLElement, t: HTMLElement, mic: HTMLButtonElement): void {
   mic.addEventListener('pointercancel', release);
   /* Enter or Space on the focused mic, and a press the app makes for the person: the switch */
   mic.addEventListener('click', (e) => { if (off()) { if (on()) set(false); else sayOff(); return; } if (e.detail === 0) set(!on()); });
+  /** × (and Esc): stop and drop what this dictation wrote; its late words are not taken */
+  const cancel = (): void => {
+    const was = before;
+    set(false);
+    if (tail !== null) { clearTimeout(tail); tail = null; }
+    hearing = null;
+    if (was !== null && t.innerHTML !== was) { t.innerHTML = was; t.dispatchEvent(new Event('input', { bubbles: true })); }
+    paint();
+  };
+  for (const b of c.querySelectorAll<HTMLElement>('[data-listen]')) {
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); });   /* the text keeps the focus */
+    b.addEventListener('click', () => { if (b.dataset['listen'] === 'cancel') cancel(); else set(false); });
+  }
   c.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && on()) { e.preventDefault(); e.stopPropagation(); set(false); return; }
+    /* while it listens Esc is ×, Enter is ✓ (it keeps the words and sends nothing) */
+    if (e.key === 'Escape' && on()) { e.preventDefault(); e.stopPropagation(); cancel(); return; }
+    if (e.key === 'Enter' && !e.shiftKey && on()) { e.preventDefault(); e.stopPropagation(); set(false); return; }
     if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyV') return;
     e.preventDefault();
     if (e.repeat) return;

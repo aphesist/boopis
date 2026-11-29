@@ -187,7 +187,7 @@ pub fn run(
     sink: &Sink,
 ) {
     let mut run = Run {
-        segmenter: Segmenter::new(tuning.clone()),
+        segmenter: Segmenter::new(tuning.clone()).metered(), // the composer's wave (owner test 1, 16)
         resampler: Resampler::new(source.rate(), MODEL_RATE),
         source: Some(source),
         worker,

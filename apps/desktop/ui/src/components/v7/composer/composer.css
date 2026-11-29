@@ -52,3 +52,23 @@ span.k7-composer__item { cursor: default; }
 @media (hover: hover) and (pointer: fine) { span.k7-composer__item:hover { color: var(--text-dim); } }
 .k7-composer__hint { color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; }
 .k7-composer + .k7-queue, .k7-queue + .k7-composer { margin-top: var(--sp-2); }
+/* ── listening (owner test 1, 16): the line is × / the wave and the words / ✓, over the box at its height, corners and width; the
+   rest of the box stays where it is under it (nothing reflows). Reduced motion: the words fade in with no blur ── */
+.k7-composer__box { position: relative; }
+.k7-composer__listen { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--composer-pad, var(--sp-2)); border-radius: inherit; background: var(--sq-bg, var(--bg-3));
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out), visibility 0s linear var(--dur-2); }
+.k7-composer[data-listening] .k7-composer__listen { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--dur-2) var(--ease-out), visibility 0s; }
+.k7-composer[data-listening] .k7-composer__listen { -webkit-app-region: no-drag; }
+.k7-composer__wavebox { position: relative; flex: 1 1 auto; min-width: 0; align-self: stretch; }
+.k7-composer__wave { position: absolute; inset: var(--sp-2) 0; width: 100%; height: calc(100% - 2 * var(--sp-2)); color: color-mix(in srgb, var(--text) 55%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--sp-6), var(--mask-solid) calc(100% - var(--sp-6)), transparent);
+  mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--sp-6), var(--mask-solid) calc(100% - var(--sp-6)), transparent); }
+.k7-composer__heard { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--sp-1); overflow: hidden; white-space: nowrap; font-size: var(--fs-m); line-height: var(--lh-m); color: var(--text);
+  -webkit-mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--sp-6), var(--mask-solid) calc(100% - var(--sp-6)), transparent);
+  mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--sp-6), var(--mask-solid) calc(100% - var(--sp-6)), transparent); }
+.k7-composer__heard:has(> :nth-child(5)) { justify-content: flex-end; }   /* a long line keeps its newest words in sight; older ones slide out under the left fade */
+.k7-composer__word { flex: none; }
+.k7-composer__word[data-new] { animation: k7-word-in var(--dur-word) var(--ease-out) both; }
+@keyframes k7-word-in { from { opacity: .35; filter: blur(4px); } to { opacity: 1; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .k7-composer__word[data-new] { animation: k7-word-fade var(--dur-dip) linear both; } }
+@keyframes k7-word-fade { from { opacity: 0; } to { opacity: 1; } }

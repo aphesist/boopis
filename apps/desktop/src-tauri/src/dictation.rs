@@ -37,6 +37,8 @@ pub enum DictationKind {
     Preparing,
     /// The microphone is open.
     Listening,
+    /// `level` is how loud the microphone is now, for the composer's wave (about 30 a second while it is open).
+    Level,
     /// `text` is the stretch being spoken, so far; each one replaces the last.
     Partial,
     /// `text` is a finished stretch of speech; it stays.
@@ -67,6 +69,8 @@ pub struct DictationEvent {
     pub message: String,
     /// `error`: whether pressing the mic again can help.
     pub retry: bool,
+    /// `level`: how loud the microphone is now, 0 (silence) to 1000 (full scale); never words, never audio.
+    pub level: u16,
 }
 
 impl DictationEvent {
@@ -79,6 +83,7 @@ impl DictationEvent {
             reason: String::new(),
             message: String::new(),
             retry: false,
+            level: 0,
         }
     }
 }
@@ -92,6 +97,10 @@ impl From<Event> for DictationEvent {
                 ..Self::of(DictationKind::Preparing)
             },
             Event::Listening => Self::of(DictationKind::Listening),
+            Event::Level { level } => Self {
+                level,
+                ..Self::of(DictationKind::Level)
+            },
             Event::Partial { text } => Self {
                 text,
                 ..Self::of(DictationKind::Partial)
@@ -217,12 +226,14 @@ mod tests {
         });
         assert_eq!(
             serde_json::to_value(&preparing).unwrap(),
-            serde_json::json!({"kind": "preparing", "done": 1024, "total": 59_707_625_u64, "text": "", "reason": "", "message": "", "retry": false})
+            serde_json::json!({"kind": "preparing", "done": 1024, "total": 59_707_625_u64, "text": "", "reason": "", "message": "", "retry": false, "level": 0})
         );
         let kind =
             |e: Event| serde_json::to_value(DictationEvent::from(e)).unwrap()["kind"].clone();
         assert_eq!(kind(Event::Listening), "listening");
         assert_eq!(kind(Event::Ended), "ended");
+        let level = DictationEvent::from(Event::Level { level: 420 });
+        assert_eq!((level.kind, level.level), (DictationKind::Level, 420));
         let partial = DictationEvent::from(Event::Partial {
             text: "and so".into(),
         });

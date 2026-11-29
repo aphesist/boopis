@@ -155,8 +155,14 @@ export async function keyWalk(env) {
     await press('Alt+a', 400); const a = await layer(); check('7', 'alt+A attach', a.menu || a.pop); await press('Escape', 300);
     await ev(() => document.querySelector('#hx-view-session [data-hx-focus="composer"]').focus());
     const mic = () => ev(() => { const m = document.querySelector('#hx-view-session [data-mic]'); return m ? m.getAttribute('aria-pressed') : 'no mic'; });
-    await press('Alt+v', 400); const v1 = await mic(); await press('Escape', 400); const v2 = await mic();
-    check('7', 'alt+V taps to listen, Esc stops', v1 === 'true' && v2 !== 'true' && (await where()).region === 'composer', v1 + ' -> ' + v2);
+    const typedBefore = await ev(() => document.querySelector('#hx-view-session [data-hx-focus="composer"]').textContent);
+    await press('Alt+v', 1500); const v1 = await mic();
+    /* listening (owner test 1, 16): the line is × / the wave / ✓, and the words heard so far surface over the wave */
+    const row = await ev(() => { const c = document.querySelector('#hx-view-session .k7-composer'); const r = c?.querySelector('.k7-composer__listen'); return { on: !!c?.hasAttribute('data-listening'), shown: !!r && getComputedStyle(r).visibility === 'visible', words: [...(c?.querySelectorAll('.k7-composer__heard > *') ?? [])].map((w) => w.textContent).join(' '), wave: (c?.querySelector('.k7-composer__wave')?.width ?? 0) > 0 }; });
+    check('7', 'listening: × / the wave / ✓ over the composer, the words heard surfacing over the wave', row.on && row.shown && row.wave && /and update/.test(row.words), row);
+    await press('Escape', 400); const v2 = await mic();
+    const typedAfter = await ev(() => document.querySelector('#hx-view-session [data-hx-focus="composer"]').textContent);
+    check('7', 'alt+V taps to listen, Esc cancels and drops what was dictated', v1 === 'true' && v2 !== 'true' && typedAfter === typedBefore && (await where()).region === 'composer', { v1, v2, typedBefore, typedAfter });
     /* the kit's mic is a switch: a press, or alt+V, turns dictation on and off (the v6 composer's talk-while-held is not the kit's) */
     await ev(() => { const i = document.querySelector('#hx-view-session [data-hx-focus="composer"]'); i.textContent = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
     await page.waitForTimeout(300);

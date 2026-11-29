@@ -123,7 +123,8 @@ both.push('--file-w: 260px;',                       /* a file card (kit.css .fil
   '--scroll-idle: 800ms;',   /* the bar shows while a scroller scrolls or is under the pointer, and fades this long after the scrolling stops */
   '--field-lines-max: 8;',
   '--dur-spin: 700ms;',   
-  '--dur-handoff: 450ms;',   /* New bot's hand-off: the preview travels to the new bot's row and title pill (owner test 1, 18); a look's morph in the pill (17) */   /* one turn of a busy Button's ring (owner test 1, 18) */   /* a multi-line Field grows with its text to this many lines, then scrolls (owner test 1, 8) */
+  '--dur-handoff: 450ms;',
+  '--dur-word: 350ms;',   /* a dictated word comes in blurred and faint this long, then resolves (owner test 1, 16) */   /* New bot's hand-off: the preview travels to the new bot's row and title pill (owner test 1, 18); a look's morph in the pill (17) */   /* one turn of a busy Button's ring (owner test 1, 18) */   /* a multi-line Field grows with its text to this many lines, then scrolls (owner test 1, 8) */
   '--dur-dip: 160ms;',   /* reduced motion's plain short fade (an entrance where nothing travels; owner test 1): kept out of the 1 ms list, so it still fades */   /* onboarding's motion: a page's parts come in 200 ms, 50 to 60 ms apart (ob2-boards.js C01); the travel ease (ob3-boards.js C01, NEW easings) */
   '--ns-top: 64px;', '--ns-bottom: 250px;', '--ns-wait-w: 520px;', '--ns-wait-top: 40px;', '--ns-mark: 72px;', '--ns-logo: 44px;', '--offer-w: 470px;', '--ns-offer-top: 22px;');   /* the new session's canvas (kit.css .ns, .ns-wait, .ns-mark; sessionnew.js brand) */
 

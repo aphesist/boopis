@@ -68,6 +68,7 @@ function fromWire(e: WireEvent): DictationEvent | null {
   switch (e.kind) {
     case 'preparing': return { kind: 'preparing', done: e.done ?? 0, total: e.total ?? 0 };
     case 'listening': return { kind: 'listening' };
+    case 'level': return { kind: 'level', level: Math.max(0, Math.min(1000, e.level ?? 0)) };
     case 'partial': return { kind: 'partial', text: e.text };
     case 'final': return { kind: 'final', text: e.text };
     case 'error': return errorFromWire(e);
@@ -98,7 +99,7 @@ export function hostDictation(bridge: () => DictationBridge = tauriDictationBrid
           if (cancelled && standing) say({ kind: 'final', text: standing });   /* the host had no more words: what stands is all of them */
           return;
         }
-        if (cancelled && e.kind !== 'final' && e.kind !== 'error') return;   /* after a stop only the last words, or why there are none */
+        if (cancelled && e.kind !== 'final' && e.kind !== 'error') return;   /* a level after a stop too: the mic is closed */   /* after a stop only the last words, or why there are none */
         if (e.kind === 'error') over = true;   /* after an error nothing more is sent */
         standing = e.kind === 'partial' ? e.text : e.kind === 'final' ? '' : standing;
         if (cancelled && e.kind === 'final') over = true;   /* the last words: nothing more is handed on */
