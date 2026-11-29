@@ -110,6 +110,9 @@ export interface FirstRunOptions {
   windowControls?: WindowControls;
   /** what exists yet (REPASS rule 2): `drafts` shows Try it. No provider has it; the lab's board fixture does */
   later?: ReadonlySet<LaterFeature>;
+  /** the boopis bot's own part of the first run follows the setup (a provider with `DataProvider.onboarding`): only then does the hello
+      lede promise sessions and the bots after it (owner test 1, R-copy-8: no claim of what is not there). No provider has it yet */
+  guided?: boolean;
   /** whether the computer is online (the page says so over the model question); the browser's own when absent */
   online?: () => boolean;
 }
@@ -193,7 +196,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       drawStatus(s.error);
     };
     const helloPage = (p: SetupProgress | null): Omit<SetupPageOpts, 'windowParts'> => ({
-      title: opts.title ?? 'Hi, I’m boopis', lede: opts.autostart ? '' : 'A minute of setup here, then sessions, then your bots. I’ll walk you through it.', mark: 'hero',
+      title: opts.title ?? 'Hi, I’m boopis', lede: opts.autostart ? '' : opts.guided ? 'A minute of setup here, then sessions, then your bots. I’ll walk you through it.' : 'A minute of setup, then you can start.', mark: 'hero',
       ...(screen.k === 'working' ? { status: { text: 'Getting boopis ready', figure: percentOf(p) } } : { actions: [{ label: 'Let’s start', primary: true, value: 'start' }] }),
       skip: skip()
     });
