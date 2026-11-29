@@ -16,6 +16,8 @@ export function followZone(zone: HTMLElement, scroll: () => HTMLElement | null, 
     root()?.style.setProperty(prop, zone.offsetHeight + 'px');
     if (pin && sc) sc.scrollTop = sc.scrollHeight;
   };
-  new ResizeObserver(measure).observe(zone);
+  /* written in the next frame: a size written inside the observer's own turn can resize what it watches and loop it (QA D14) */
+  let queued = 0;
+  new ResizeObserver(() => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; measure(); }); }).observe(zone);
   return measure;
 }

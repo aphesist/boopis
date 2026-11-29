@@ -42,7 +42,9 @@ export function clipSpots(root: ParentNode): Array<readonly [HTMLElement, readon
 export function watchCuts(host: HTMLElement): () => void {
   let seen = false;   /* stops when the host leaves the page, not before it first arrives */
   const check = (): void => { if (host.isConnected) { seen = true; tipsIfClipped(clipSpots(host)); } else if (seen) stop(); };
-  const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check);
+  /* a tooltip written inside the observer's own turn can change what it watches: the check runs in the next frame (QA D14) */
+  let queued = 0;
+  const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; check(); }); });
   ro?.observe(host);
   const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
   fonts?.addEventListener?.('loadingdone', check);

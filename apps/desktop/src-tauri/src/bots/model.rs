@@ -259,14 +259,31 @@ pub async fn reach(rpc: &dyn Rpc, bot: Option<&str>) -> error::Result<Reach> {
     let params = bot.map_or_else(|| json!({}), |b| json!({"profile": b}));
     match rpc.call("model.options", params).await {
         Ok(answer) => Ok(Reach::from_options(&answer)),
-        Err(e) => Err(Error::Bots(
-            "hx.bots.model_unchecked",
-            format!(
-                "which models it can reach could not be read, so nothing was changed: {}",
-                error::unless_engine("hx.engine.refused", &e.to_string())
-            ),
-        )),
+        /* a bot made a moment ago is not known to the running gateway until it restarts (it answers `profile_mismatch`, QA D14):
+        until then it is read as the root's, whose providers `bots::prepare` gave it; `profiles.configure` checks the pick once
+        more */
+        Err(e) if bot.is_some() && e.to_string().contains("profile_mismatch") => {
+            tracing::info!(
+                bot = bot.unwrap_or_default(),
+                "the gateway does not know the new bot yet: read as the root's"
+            );
+            match rpc.call("model.options", json!({})).await {
+                Ok(answer) => Ok(Reach::from_options(&answer)),
+                Err(e) => Err(unchecked(&e)),
+            }
+        }
+        Err(e) => Err(unchecked(&e)),
     }
+}
+
+fn unchecked(e: &Error) -> Error {
+    Error::Bots(
+        "hx.bots.model_unchecked",
+        format!(
+            "which models it can reach could not be read, so nothing was changed: {}",
+            error::unless_engine("hx.engine.refused", &e.to_string())
+        ),
+    )
 }
 
 /// Refuse a model the bot `name` cannot reach, before anything is written. `made` is false for a bot that does not exist yet:
@@ -280,8 +297,8 @@ pub async fn check(
     asked: &(String, String),
     made: bool,
 ) -> error::Result<()> {
-    reach(rpc, made.then_some(name))
-        .await?
+    let known = reach(rpc, made.then_some(name)).await?;
+    known
         .check(name, &asked.0, &asked.1)
         .map_err(|why| Error::Bots("hx.bots.model_unreachable", why))
 }
@@ -536,6 +553,33 @@ mod tests {
 
     /// A scripted engine for one bot: its model, the providers it reaches, and what `profiles.configure` stores for a pick
     /// (`None`: it refuses, `applied.model` false, as the engine does when its own check fails).
+    /// A gateway that does not know a bot made a moment ago (QA D14): asked with its profile it answers `profile_mismatch`.
+    struct NewBot;
+    #[async_trait::async_trait]
+    impl Rpc for NewBot {
+        async fn call(&self, method: &str, params: Value) -> error::Result<Value> {
+            assert_eq!(method, "model.options");
+            if params.get("profile").is_some() {
+                return Err(Error::Unavailable(
+                    "the engine refused: profile_mismatch".into(),
+                ));
+            }
+            Ok(
+                json!({"providers": [{"slug": "openrouter", "authenticated": true, "models": ["qwen/qwen3-coder"]}]}),
+            )
+        }
+    }
+
+    #[tokio::test]
+    async fn a_new_bot_the_gateway_does_not_know_yet_is_checked_against_the_root() {
+        let asked = pair("openrouter", "qwen/qwen3-coder");
+        check(&NewBot, "night-shift", &asked, true).await.unwrap();
+        let e = check(&NewBot, "night-shift", &pair("nosuch", "x"), true)
+            .await
+            .unwrap_err();
+        assert_eq!(e.code(), "hx.bots.model_unreachable");
+    }
+
     struct Scripted {
         model: std::sync::Mutex<(String, String)>,
         stores: fn(&str, &str) -> Option<(String, String)>,

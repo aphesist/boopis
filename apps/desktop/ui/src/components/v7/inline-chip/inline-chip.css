@@ -51,6 +51,12 @@ button.k7-mention { cursor: pointer; }
      `clip`, not `hidden`, so the box keeps its text's baseline on the line (R-inline-1 (a)) */
   max-width: 100%; overflow: clip; text-overflow: ellipsis;
 }
+/* a path a message names is never cut (QA D8: a message is never cut): where it is wider than what is left of the line it breaks, as
+   code does, its pill drawn on each line's part */
+.ui-md .k7-ref[data-path] {
+  display: inline; height: auto; max-width: none; overflow: visible; white-space: normal; overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
 .k7-code {
   font-family: var(--mono); font-size: var(--fs-s); line-height: inherit; background: var(--chip); padding: var(--pad-code-y) var(--pad-code-x);   /* kit.css `.b code`: 13 mono on the line's own height, 1 5 */
   border-radius: var(--r-xs); letter-spacing: 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; white-space: normal; overflow-wrap: anywhere;
