@@ -46,3 +46,8 @@
 .k7-field__box[data-secret] > .k7-btn { flex: none; border-radius: max(var(--r-floor), calc(var(--field-r) - var(--sp-1))); }   /* concentric with the box's corner, 4 in (R-corner-3): 10 in a 14 field, not a pill */
 .k7-field[data-disabled] .k7-field__box { box-shadow: inset 0 0 0 var(--hl) var(--line); }
 .k7-field[data-disabled] :is(.k7-field__input, .k7-field__label) { color: var(--text-faint); }
+/* a SelectorItem framed as the field's box (`boxed`, owner test 1, 14): the field's height, line and padding, the value at the start and
+   the chevron at the end, so it shares the edges of the fields over it */
+.k7-field[data-boxed] > .k7-sel { display: flex; width: 100%; height: var(--ctl); padding: 0 var(--pad-field); box-sizing: border-box; color: var(--text); box-shadow: inset 0 0 0 var(--hl) var(--line-field); }
+.k7-field[data-boxed] > .k7-sel > .k7-sel__value { flex: 1 1 auto; text-align: start; }
+.k7-field[data-boxed] > .k7-sel:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }

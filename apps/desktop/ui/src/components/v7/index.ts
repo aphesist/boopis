@@ -11,7 +11,7 @@ import { glyph } from './util';
 import { wire } from './wire';
 import { applyTheme, botFill, deriveAccent } from './theme/theme';
 /* the components, in the kit's order (contract.ts LAYERS): controls, inline, rows, blocks, surfaces, the thread, the composer, the dock */
-import { button, BUTTON_SIZES, BUTTON_VARIANTS } from './button/button';
+import { button, BUTTON_SIZES, BUTTON_VARIANTS, setBusy } from './button/button';
 import { wireHold } from './button/behaviour';
 import { iconButton, ICON_BUTTON_VARIANTS } from './icon-button/icon-button';
 import { kbd, kbdSpec, keyNames } from './kbd/kbd';
@@ -188,7 +188,7 @@ setModMenu(openMenu);
 const modViewCheck = (tree: unknown): { ok: true } | { ok: false; reason: string } => { const v = validateTree(tree); return v.ok ? { ok: true } : v; };
 
 export const kit = {
-  html, ...factories, fitField, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, mentions, section, dockGeometry: DOCK_GEOMETRY,
+  html, ...factories, fitField, setBusy, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, mentions, section, dockGeometry: DOCK_GEOMETRY,
   /** the Dock's parts as markup, for the app's live dock, which keeps its orbs connected and writes each part in place */
   dockParts: { slab: slabPath, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
   /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */

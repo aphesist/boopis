@@ -146,6 +146,23 @@ export function updateRow(id: string): void {
   patchTile(id);
   checkClips();
 }
+/** the bot New bot just made arrives (owner test 1, 18: the draft row and the real bot were both shown): the draft row becomes its row in
+    place, the same node and the same orb, its words and handles written; null when there is no draft row to take */
+export function adoptDraftRow(b: Bot): HTMLElement | null {
+  const r = S.draftRow;
+  if (!S.creating || !r) return null;
+  S.draftRow = null;
+  const row = r.btn;
+  row.classList.remove('bt-row--draft');
+  row.dataset['value'] = b.id;
+  const next = frag(rowHTML(b));
+  patchRow(row, next);
+  const orb = row.querySelector<HTMLElement>('orb-avatar');
+  if (orb) { orb.setAttribute('data-bot', b.id); paintLook(orb, lookOf(b)); }
+  row.querySelector<HTMLElement>('.ui-orb')?.setAttribute('data-bot', b.id);
+  S.rows.set(b.id, { li: row, btn: row });
+  return row;
+}
 export function showDraftRow(on: boolean): void {
   if (!S.rowsEl) return;
   if (!on) { if (S.draftRow) { S.draftRow.li.remove(); S.draftRow = null; syncRoving(); } return; }

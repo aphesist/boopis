@@ -15,6 +15,7 @@ export default {
   states: {
     typical,
     ...forced(typical, '[data-kit~="Button"], .k7-btn'),
+    'busy (owner test 1, 18)': stage(['variant'], ({ root }) => { line(root, kit.button({ label: 'Create bot', variant: 'primary', busy: true }), kit.button({ label: 'Save', busy: true })); }),
     disabled: stage(['disabled', 'variant'], ({ root }) => { line(root, ...(['secondary', 'primary', 'ghost', 'tint', 'danger'] as const).map((variant) => kit.button({ label: LABEL[variant] ?? variant, variant, disabled: true }))); }),
     'hold to allow at 50%': stage(['variant', 'active'], ({ root }) => {
       const a = kit.button({ label: 'Hold to allow once', variant: 'primary', size: 28, hold: true }); a.style.setProperty('--hold', '.5');

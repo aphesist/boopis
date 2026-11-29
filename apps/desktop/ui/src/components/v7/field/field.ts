@@ -15,6 +15,8 @@ export interface FieldOpts { id: string; kind?: U<FieldKind>; label?: U<string>;
   /** a Field whose control is another kit part (OptionRows, a Segmented, a SelectorItem, a Switch, Swatches), as markup: the Field keeps its
       label (named `<id>-label`, for the control's aria-labelledby), its hint and its error line (6d) */ control?: U<string>;
   /** the label and the control on one line (a Switch) */ inline?: U<boolean>;
+  /** a SelectorItem `control` drawn as the field's box, full width with its chevron at the end, so it lines up with the fields over it
+      (owner test 1, 14: New bot's Model) */ boxed?: U<boolean>;
   /** a single-line field's kind of text, for the platform's keyboard and checks */ inputType?: U<'email' | 'url'>;
   /** a control inside the box at its end, as markup: a ghost IconButton (the new bot's dice), vertically centred, 4 in (owner test 1, 11) */ end?: U<string> }
 export function field(o: FieldOpts): string {
@@ -30,7 +32,7 @@ export function field(o: FieldOpts): string {
   const label = o.control != null
     ? (o.label ? '<span class="k7-field__label" id="' + esc(o.id) + '-label">' + esc(o.label) + opt + '</span>' : '')
     : (o.label ? '<label class="k7-field__label" for="' + esc(o.id) + '">' + esc(o.label) + opt + '</label>' : '');
-  return '<div class="k7-field"' + kitAttrs('Field', { 'data-kind': o.control != null ? 'control' : k, 'data-inline': o.inline ? '' : null, 'data-error': o.error ? '' : null, 'data-disabled': o.disabled ? '' : null }) + '>' +
+  return '<div class="k7-field"' + kitAttrs('Field', { 'data-kind': o.control != null ? 'control' : k, 'data-inline': o.inline ? '' : null, 'data-boxed': o.boxed && o.control != null ? '' : null, 'data-error': o.error ? '' : null, 'data-disabled': o.disabled ? '' : null }) + '>' +
     (o.inline ? '<span class="k7-field__line">' + label + (o.control ?? '') + '</span>' : label + (o.control ?? box)) + (o.hint ? '<p class="k7-field__hint" id="' + hint + '">' + esc(o.hint) + '</p>' : '') + (o.error ? '<p class="k7-field__error" id="' + err + '">' + esc(o.error) + '</p>' : '') + '</div>';
 }
 
@@ -59,11 +61,12 @@ export const contract = defineContract<FieldOpts>({
     hint: 'what it is for, in one quiet line under it',
     control: 'another kit control as markup, framed by the label, hint and error',
     inline: 'the label and the control on one line (a Switch)',
+    boxed: 'a SelectorItem control drawn as the field\'s box, full width, its chevron at the end',
     inputType: 'email or url: the kind of text, for the platform\'s keyboard',
     end: 'a control inside the box at its end (a ghost IconButton), vertically centred; its keys go in its tooltip, not as keycaps'
   },
   events: [],
-  states: ['data-kind', 'data-error', 'aria-invalid', 'data-disabled', 'data-secret', 'data-end', 'aria-pressed (Show)', 'data-grow (multiline, where the engine has no field-sizing)'],
+  states: ['data-kind', 'data-error', 'aria-invalid', 'data-disabled', 'data-secret', 'data-end', 'data-boxed', 'aria-pressed (Show)', 'data-grow (multiline, where the engine has no field-sizing)'],
   parts: ['k7-field__box', 'k7-field__label', 'k7-field__hint', 'k7-field__error'],
   tokens: [
     '--ctl', '--ctl-s', '--dur-1', '--dur-out', '--ease-out', '--field-lines-max', '--fill-2', '--focus', '--focus-off', '--focus-w', '--fs-s',

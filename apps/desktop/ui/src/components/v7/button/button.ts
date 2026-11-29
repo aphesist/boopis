@@ -15,6 +15,14 @@ export interface ButtonOpts {
   hold?: U<boolean>; /** a glyph after the words: where pressing it goes (board 15's "3 installed" with its chevron) */ iconEnd?: U<string>; tip?: U<string>; keys?: U<string>; type?: U<'button' | 'submit'>; attrs?: U<Attrs>;
   /** split: the menu half's accessible name */
   menuLabel?: U<string>;
+  /** working on it: a spinner over the label, which keeps its width (aria-busy); it cannot be pressed meanwhile (owner test 1, 18) */
+  busy?: U<boolean>;
+}
+/** put a Button into its busy state or take it out (a press that waits on the engine): the spinner over the label, aria-busy and
+    aria-disabled, so it keeps the focus and its width, and a second press does nothing */
+export function setBusy(b: HTMLElement, on: boolean): void {
+  b.toggleAttribute('data-busy', on);
+  if (on) { b.setAttribute('aria-busy', 'true'); b.setAttribute('aria-disabled', 'true'); } else { b.removeAttribute('aria-busy'); b.removeAttribute('aria-disabled'); }
 }
 export function button(o: ButtonOpts): string {
   const v = o.variant ?? 'secondary', size = o.size ?? 36;
@@ -25,7 +33,7 @@ export function button(o: ButtonOpts): string {
       '<button class="k7-reset k7-btn k7-split__main"' + a({ 'data-variant': 'primary', 'data-size': size }) + '>' + inner + '</button>' +
       '<button class="k7-reset k7-btn k7-split__menu"' + a({ 'data-variant': 'primary', 'data-size': size, 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': o.menuLabel ?? 'More options' }) + '>' + glyph('chevron-down') + '</button></span>';
   }
-  return '<button class="k7-reset k7-btn"' + kitAttrs('Button') + a({ 'data-variant': v, 'data-size': size, 'data-hold': o.hold ? '' : null, ...(o.attrs ?? {}) }) + '>' +
+  return '<button class="k7-reset k7-btn"' + kitAttrs('Button') + a({ 'data-variant': v, 'data-size': size, 'data-hold': o.hold ? '' : null, ...(o.busy ? { 'data-busy': '', 'aria-busy': 'true', 'aria-disabled': 'true' } : {}), ...(o.attrs ?? {}) }) + '>' +
     (o.hold ? '<span class="k7-btn__sweep" aria-hidden="true"></span>' : '') + inner + '</button>';
 }
 
@@ -49,16 +57,17 @@ export const contract = defineContract<ButtonOpts>({
     keys: 'the keys that do the same, shown in its tooltip',
     type: 'button (the default) or submit',
     attrs: 'extra attributes on its root: the app\'s handles (an id, data-*, aria-*)',
-    menuLabel: 'split: the menu half\'s accessible name'
+    menuLabel: 'split: the menu half\'s accessible name',
+    busy: 'working on it: a spinner over the label (aria-busy); setBusy(button, on) turns it on and off'
   },
   events: ['ui:commit'],
   states: [
     'data-variant', 'data-size', 'disabled', 'data-hold', 'data-holding', 'data-held', 'data-armed',
-    'aria-expanded (the split menu half)'
+    'aria-expanded (the split menu half)', 'data-busy', 'aria-busy'
   ],
   parts: ['k7-split__main', 'k7-split__menu', 'k7-btn__sweep', 'k7-btn__end'],
   tokens: [
-    '--bg-3', '--bg-4', '--ctl', '--ctl-card', '--ctl-s', '--dur-1', '--dur-hold', '--dur-out', '--dur-press', '--ease-out',
+    '--bg-3', '--bg-4', '--ctl', '--ctl-card', '--ctl-s', '--dur-1', '--dur-breathe', '--dur-hold', '--dur-spin', '--ease-io', '--focus-w', '--icon-s', '--dur-out', '--dur-press', '--ease-out',
     '--ease-sharp', '--fill-2', '--fs-m', '--fs-s', '--gap-hair', '--gap-s', '--hl', '--hover', '--icon-off', '--line',
     '--on-danger', '--pad-btn', '--pad-btn-card', '--pad-btn-s', '--r-pill', '--red', '--selected', '--selected-hover',
     '--selected-off', '--text', '--text-dim', '--text-on-light', '--track'

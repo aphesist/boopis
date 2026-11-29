@@ -39,3 +39,14 @@
   transform-origin: 0 50%; transform: scaleX(var(--hold, 0)); transition: transform var(--dur-1) var(--ease-out); }
 [data-holding] > .k7-btn__sweep { transform: scaleX(1); transition: transform var(--dur-hold) linear; }
 [data-held] > .k7-btn__sweep { transform: scaleX(1); transition: none; }
+/* busy (owner test 1, 18): the label stays for its width and goes invisible; a ring spins on the button's middle. Reduced motion: the ring
+   stands still and breathes instead */
+.k7-btn[data-busy] { cursor: progress; }
+.k7-btn[data-busy] > :not(.k7-btn__sweep) { opacity: 0; }
+.k7-btn[data-busy]::after {
+  content: ''; position: absolute; inset: 0; margin: auto; width: var(--icon-s); height: var(--icon-s); box-sizing: border-box; border-radius: var(--r-pill);
+  border: var(--focus-w) solid currentColor; border-right-color: transparent; animation: k7-btn-spin var(--dur-spin) linear infinite;
+}
+@keyframes k7-btn-spin { to { transform: rotate(1turn); } }
+@keyframes k7-btn-breathe { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .k7-btn[data-busy]::after { animation: k7-btn-breathe var(--dur-breathe) var(--ease-io) infinite; } }

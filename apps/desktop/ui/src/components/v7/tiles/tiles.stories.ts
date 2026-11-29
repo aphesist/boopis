@@ -32,6 +32,12 @@ export default {
     long: stage(['long'], ({ root }) => { fill(root, kit.tiles(goals({ tiles: GOALS.map((t) => ({ ...t, label: t.label + ' and everything else around it' })) }))); }, { width: 420 }),
     'a goal hovered': stage(['hover'], ({ root }) => { fill(root, kit.tiles(goals())); }, { width: 608, force: [{ sel: '.k7-tiles__tile[data-value="research"]', state: 'hover' }] }),
     'a goal focused': stage(['focus'], ({ root }) => { fill(root, kit.tiles(goals())); }, { width: 608, force: [{ sel: '.k7-tiles__tile[data-value="research"]', state: 'focus' }] }),
+    'templates: four across (owner test 1, 14)': stage(['variant'], ({ root }) => { fill(root, kit.tiles({ variant: 'templates', label: 'Start from a template', tiles: [
+      { value: '0', label: 'Night shift', sub: 'Works overnight and reports at nine', leadHTML: kit.html.avatar({ bot: { shape: 'hexagon', color: '#f5a337', name: 'Night shift' }, size: 28, still: true }) },
+      { value: '1', label: 'Inbox triage', sub: 'Sorts your email and drafts replies', leadHTML: kit.html.avatar({ bot: { shape: 'cloud', color: '#f472b6', name: 'Inbox triage' }, size: 28, still: true }) },
+      { value: '2', label: 'Chief of staff', sub: 'Manages your calendar', leadHTML: kit.html.avatar({ bot: { shape: 'squircle', color: '#f23b5a', name: 'Chief of staff' }, size: 28, still: true }) },
+      { value: '3', label: 'Flaky test hunter', sub: 'Reruns failing tests and files what it finds', leadHTML: kit.html.avatar({ bot: { shape: 'squircle', color: '#2fd26a', name: 'Flaky test hunter' }, size: 28, still: true }) }
+    ] })); }, { width: 720 }),
     'labs: plans': stage(['variant'], ({ root }) => { fill(root, kit.tiles(labs())); }, { width: 520, note: '2c, derived: the first run\'s "Add another", a plan per tile' }),
     'labs: keys, compact': stage(['variant'], ({ root }) => { fill(root, kit.tiles(keys())); }, { width: 520 }),
     'labs: a key open': stage(['open'], ({ root }) => { fill(root, kit.tiles(keys({ tiles: KEYS.map((t) => ({ ...t, chosen: t.value === 'moonshot' })) }))); }, { width: 520 }),

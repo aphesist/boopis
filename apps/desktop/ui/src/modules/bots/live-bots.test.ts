@@ -142,52 +142,35 @@ describe('with no teammates yet the tab is the new-bot form', () => {
     mount([]);
     q<HTMLInputElement>('[data-new-name]').value = 'kai'; q('[data-new-name]').dispatchEvent(new Event('input'));
     q('[data-go]').click();
-    await flush();
-    q<HTMLButtonElement>('[data-confirm-act="make"]').click();
     await flush(); await vi.advanceTimersByTimeAsync(1000); await tick();
     expect(S.sel).toBe('kai');
     expect(q('.bt-room').hidden).toBe(false);
   });
 });
 
-describe('making a bot asks first: the folder it makes and the model it starts on', () => {
+describe('making a bot: one view, no second stage (owner test 1, 14 and 18)', () => {
   beforeEach(() => { mount([atlas()]); openNew(); });
   const type = (name: string): void => { const i = q<HTMLInputElement>('[data-new-name]'); i.value = name; i.dispatchEvent(new Event('input')); };
-  it('shows the folder before anything is made, and makes nothing yet', async () => {
-    type('kai'); q('[data-go]').click(); await flush();
-    expect(q('.bt-confirm__path').textContent).toBe('/h/profiles/kai');
-    expect(q('[data-confirm]').textContent).toContain('a folder of its own');
-    expect(f.calls.some((c) => c.fn === 'create')).toBe(false);
+  it('shows no folder or path, and a Model field on the person\'s default', () => {
+    expect(document.querySelector('[data-confirm], .bt-confirm__path')).toBeNull();
+    expect(q('.bt-new').textContent).not.toContain('/h/profiles');
+    expect(q('[data-model-pick="new-model"]').dataset['value']).toBeTruthy();
   });
-  it('makes it with the model chosen from the configured providers, and the role as instructions', async () => {
-    type('kai'); q('[data-go]').click(); await flush();
-    pickModel('[data-confirm]', 'nous/hermes-4');
-    [...document.querySelectorAll<HTMLButtonElement>('[data-confirm] button')].find((b) => b.textContent?.includes('Make kai'))!.click();
-    await flush();
+  it('makes it on Create, with the model chosen and the role as instructions, then opens its chat', async () => {
+    type('kai'); pickModel('.bt-new-form', 'nous/hermes-4');
+    q('[data-go]').click(); await flush();
     const call = f.calls.find((c) => c.fn === 'create')!;
     expect(call.args[1]).toEqual({ model: 'nous/hermes-4' });
     expect(call.args[0]).toMatchObject({ name: 'kai' });
     await vi.advanceTimersByTimeAsync(1000); await tick();
     expect(S.sel).toBe('kai');
   });
-  it('says when Hermes refused, where it happened, and keeps the form', async () => {
+  it('a refusal says the innermost reason in one line, offers Try again, and keeps the form', async () => {
     f.failCreate = 'profile ‘kai’ already exists';
     type('kai'); q('[data-go]').click(); await flush();
-    [...document.querySelectorAll<HTMLButtonElement>('[data-confirm] button')].find((b) => b.textContent?.includes('Make kai'))!.click();
-    await flush();
-    expect(q('[data-confirm-error]').textContent).toBe('It was not made: profile ‘kai’ already exists');
-    expect(q('[data-confirm]').isConnected).toBe(true);
-  });
-  it('Back returns to the form with nothing made', async () => {
-    type('kai'); q('[data-go]').click(); await flush();
-    [...document.querySelectorAll<HTMLButtonElement>('[data-confirm] button')].find((b) => b.textContent === 'Back')!.click();
-    expect(document.querySelector('[data-confirm]')).toBeNull();
-    expect(q<HTMLButtonElement>('[data-go]').hidden).toBe(false);
-    expect(f.calls.some((c) => c.fn === 'create')).toBe(false);
-  });
-  it('the name `default` is Hermes’s own, so it is already taken', () => {
-    type('default');
-    expect(q('#bt-new-name-hint').textContent).toBe('default is taken, so this one will be default-2.');
+    expect(q('.bt-new-err').textContent).toBe('Profile ‘kai’ already exists.');
+    expect(q('[data-go] .k7-btn__label').textContent).toBe('Try again');
+    expect(q<HTMLInputElement>('[data-new-name]').value).toBe('kai');
   });
 });
 

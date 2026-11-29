@@ -11,7 +11,7 @@ import { state } from '../../core/state';
 import { data } from '../../data';
 import { announceAttention, bot, group, initGroups, initModel, S } from './model';
 import { leadOrb, repaintOrbs } from './orbs';
-import { drawGroups, makeRow, mountList, syncListVisibility, syncRail, syncRoving } from './list';
+import { adoptDraftRow, drawGroups, makeRow, mountList, syncListVisibility, syncRail, syncRoving } from './list';
 import { allTurns, focusTurn, mountView, onBotsEvent, openBot, stopRun } from './room';
 import { openNew } from './new-bot';
 import { onGroupsEvent, openGroup, repaintRoom, stopTalk } from './group-room';
@@ -39,7 +39,7 @@ function subscribeBots(): () => void {
     if (ev.type === 'bot-created') {
       S.bots.push({ ...ev.bot });
       S.threads[ev.bot.id] ??= [];
-      if (S.rowsEl) { S.rowsEl.append(makeRow(bot(ev.bot.id) as NonNullable<ReturnType<typeof bot>>)); syncRoving(); }
+      if (S.rowsEl) { const b = bot(ev.bot.id) as NonNullable<ReturnType<typeof bot>>; const row = adoptDraftRow(b) ?? makeRow(b); if (!row.isConnected) S.rowsEl.append(row); syncRoving(); }
       return;
     }
     if (ev.type === 'bot-archived') {

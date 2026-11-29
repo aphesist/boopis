@@ -165,7 +165,7 @@ const DIALOG_CLOSE = { concentric: 'the kit Dialog\'s close, a 28 capsule 10 in 
 const newBot: Story = {
   id: 'bots/new-bot', title: 'New bot', area: 'bots', kind: 'surface', covers: ['surface:bots-new'], scope: '#hx-view-bots', mock: MOCK,
   states: {
-    typical: st(['typical'], {}, async (c) => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(600); }, { allow: { ...DIALOG_CLOSE, 'stability.render': 'the dice and autoname pick at random' } }),
+    typical: st(['typical'], {}, async (c) => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(600); fitsOneScreen(); }, { allow: { ...DIALOG_CLOSE, 'stability.render': 'the dice and autoname pick at random' } }),
     'from no bots': st(['empty', 'owner'], { bots: 'none' }, async (c) => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(600); }, { allow: { ...DIALOG_CLOSE, 'stability.render': 'the dice and autoname pick at random' } }),
     'the name focused': st(['focus'], {}, async (c) => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(600); }, { force: [{ sel: '#hx-view-bots [data-new-name]', state: 'focus' }], allow: { ...DIALOG_CLOSE, 'stability.render': 'the dice and autoname pick at random' } }),
     'the shape tab': st(['variant'], {}, async (c) => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(600); [...document.querySelectorAll<HTMLElement>('#hx-view-bots [data-look] [role="tab"]')].find((x) => x.textContent === 'Shape')?.click(); await c.wait(400); }, { allow: { ...DIALOG_CLOSE, 'stability.render': 'the dice and autoname pick at random' } }),
@@ -257,3 +257,12 @@ const newGroup: Story = {
 };
 
 export default [roster, room, sheet, newBot, groupRoom, groupDetails, groupBoard, newGroup];
+
+/** New bot fits one screen (owner test 1, 14): from 1000 px wide and 625 tall the view does not scroll and "Create bot" is in sight */
+function fitsOneScreen(): void {
+  if (innerWidth < 1000 || innerHeight < 625) return;
+  const sc = document.querySelector<HTMLElement>('.bt-new-scroll'), go = document.querySelector<HTMLElement>('[data-go]');
+  if (!sc || !go) throw new Error('New bot is not drawn');
+  if (sc.scrollHeight > sc.clientHeight + 1) throw new Error('New bot scrolls: ' + sc.scrollHeight + ' > ' + sc.clientHeight);
+  if (go.getBoundingClientRect().bottom > innerHeight) throw new Error('"Create bot" is below the window');
+}

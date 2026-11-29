@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { data, setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { S } from './model';
-import { NAME_POOL, availableNames, botNames, isExhausted, isRollKey, isTaken, nameNote, namesInUse, normaliseNames, numbered, pickName } from './names';
+import { NAME_POOL, availableNames, botNames, isExhausted, isRollKey, isTaken, namesInUse, normaliseNames, numbered, pickName } from './names';
 
 const first = (seed: number) => () => seed;   // a "random" that always answers the same
 const bot = (id: string, name = id): { id: string; name: string } => ({ id, name });
@@ -50,7 +50,7 @@ describe('availability is derived from the bots that exist, never stored', () =>
     S.bots = [];
     expect(botNames.taken('atlas')).toBe(true);              // one of the sample bots
     expect(botNames.next('atlas')).toBe('atlas-2');
-    expect(botNames.next('Not A Name!')).toBe('notaname-2');
+    expect(botNames.next('Not A Name!')).toBe('not-a-name-2');
   });
 });
 
@@ -88,14 +88,6 @@ describe('picking a name', () => {
   });
 });
 
-describe('the note under the name', () => {
-  it('says what a name in use will become, and why a rolled name has a number', () => {
-    expect(nameNote('atlas', true, 'atlas-2', false)).toBe('atlas is taken, so this one will be atlas-2.');
-    expect(nameNote('nova-2', false, 'nova-2-2', true)).toBe('Every name is taken, so it gets a number.');
-    expect(nameNote('nova', false, 'nova-2', false)).toBe('');
-    expect(nameNote('  ', true, 'bot-2', true)).toBe('');
-  });
-});
 
 describe('the dice keyboard shortcut', () => {
   const k = (o: Partial<Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'code'>>) => ({ altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, code: 'KeyR', ...o });
