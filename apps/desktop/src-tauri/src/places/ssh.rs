@@ -63,8 +63,8 @@ pub fn check_args(server: &Server, known_hosts: &Path) -> Vec<String> {
         "StrictHostKeyChecking=yes",
         "-o",
     ]
-    .iter()
-    .map(|s| (*s).to_owned())
+    .into_iter()
+    .map(String::from)
     .collect();
     args.push(format!("UserKnownHostsFile={}", known_hosts.display()));
     args.extend(["-o".to_owned(), "GlobalKnownHostsFile=/dev/null".to_owned()]);
@@ -98,7 +98,7 @@ async fn run(
 #[async_trait]
 impl Ssh for OpenSsh {
     async fn scan(&self, host: &str, port: u16) -> Result<String, String> {
-        let args = vec![
+        let args = [
             "-T".to_owned(),
             "5".to_owned(),
             "-p".to_owned(),
@@ -115,7 +115,7 @@ impl Ssh for OpenSsh {
     }
 
     async fn keygen(&self, path: &Path, comment: &str) -> Result<String, String> {
-        let args = vec![
+        let args = [
             "-q".to_owned(),
             "-t".to_owned(),
             "ed25519".to_owned(),
