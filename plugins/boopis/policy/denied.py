@@ -70,6 +70,7 @@ _CLIENT_ENDPOINT = "client-endpoint"  # the local API's address (B47 H1)
 _CONTROL_SOCKET = "gateway.sock"  # the engine's control socket in a home (B47 H1)
 _CONTROL_POINTER = "gateway.sock.path"  # the pointer the engine leaves when it binds elsewhere
 _ACTIVITY_POINTER = ("boopis", "activity.json")  # names the host's activity socket, under the engine's root
+_PLACE_KEYS = ("boopis", "places", "keys")
 _HOST_SOCKETS = ("host-ops.sock", "team-ops.sock", "activity.sock")  # beside the secret socket
 _MAX_POINTER = 4096
 _CLIENT_TOKEN = "client-token"  # noqa: S105 - a file name, not a secret: the local API's token, in the app's data folder, beside the engine's root (ADR-0045)
@@ -98,6 +99,7 @@ def denied_locations(home: str, root: str, env: Mapping[str, str]) -> tuple[str,
         found.append(os.path.join(app_data, _CLIENT_TOKEN))  # the local API's token
         found.append(os.path.join(app_data, _CLIENT_ENDPOINT))  # and where to send it (B47 H1)
         found.append(os.path.join(root, *_ACTIVITY_POINTER))
+        found.append(os.path.join(root, *_PLACE_KEYS))  # the SSH keys boopis made for servers (ADR-0067)
     socket = env.get(SOCKET_ENV, "").strip()
     if socket:
         found.append(socket)

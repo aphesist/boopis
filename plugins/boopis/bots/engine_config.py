@@ -101,9 +101,39 @@ def set_project(cli: HermesCli, name: str, folder: object) -> dict[str, Any]:
     return {"project": resolved}
 
 
+#: what a teammate is told when it works elsewhere than this computer (ADR-0067)
+ELSEWHERE = "This bot works elsewhere. Bring it back first."
+
+
+def backend_of(profile: Path) -> str:
+    """Where the teammate's tools run, as its configuration says (``terminal.backend``; ``local`` when unset). The host
+    writes it (``places::assign``, ADR-0067); here it is only read, with Hermes's own YAML reader. A file that cannot be
+    read says ``unknown``, which is not this computer (fail closed)."""
+    try:
+        text = (profile / "config.yaml").read_text("utf-8")
+    except FileNotFoundError:
+        return "local"
+    except OSError:
+        return "unknown"
+    if "backend" not in text:
+        return "local"
+    try:
+        from hermes_yaml import safe_load  # pyright: ignore[reportMissingImports]  # public plugin API
+
+        doc: object = safe_load(text)
+    except Exception:  # noqa: BLE001 - an unreadable config is not this computer
+        return "unknown"
+    terminal = doc.get("terminal") if isinstance(doc, dict) else None  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    raw = terminal.get("backend") if isinstance(terminal, dict) else None  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    return raw.strip() if isinstance(raw, str) and raw.strip() else "local"
+
+
 def read_project(profile: Path) -> tuple[str | None, str | None]:
     """The teammate's project folder as its configuration says (``terminal.cwd``), and the problem with it;
-    ``(None, None)`` when it has none. The file is only read, with Hermes's own YAML reader."""
+    ``(None, None)`` when it has none, or when it works elsewhere (its ``terminal.cwd`` is then a folder there). The
+    file is only read, with Hermes's own YAML reader."""
+    if backend_of(profile) != "local":
+        return None, None
     try:
         text = (profile / "config.yaml").read_text("utf-8")
     except OSError:

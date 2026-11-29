@@ -96,6 +96,9 @@ class BotService:
         patch_look = store.clean_look(look) if look is not None else None
         patch_settings = store.clean_settings(settings) if settings is not None else None
         patch_approvals = store.clean_approvals(approvals) if approvals is not None else None
+        if patch_settings and patch_settings.get("gov") == "governed" and engine_config.backend_of(path) != "local":
+            # its ship writes the workspace here while its file tools would read the other place (ADR-0067)
+            raise BotRefusedError("Governed bots work on this computer. Bring it back first.")
         return store.update(path, look=patch_look, settings=patch_settings, approvals=patch_approvals)
 
     def guide(self, name: str) -> dict[str, Any]:
@@ -126,6 +129,8 @@ class BotService:
     def project(self, name: str, folder: object) -> dict[str, Any]:
         """Set (or, with ``None``, take away) the teammate's project folder (``engine_config``)."""
         self._live(name)
+        if engine_config.backend_of(homes.profile_dir(self.root, name)) != "local":
+            raise BotRefusedError(engine_config.ELSEWHERE)
         return engine_config.set_project(self.cli, name, folder)
 
     def _live(self, name: str) -> None:
