@@ -138,6 +138,21 @@ def plan_reply(body: JsonObject, scripts: Mapping[str, Script] | None = None) ->
     return Plan(None, (name, json.loads(args) if args.strip() else {}), usage)
 
 
+#: The main bot's starter team, as a model would propose it (ADR-0066): a message that asks for a "starter team"
+#: calls ``house_propose_team`` with a small team for the job the message names, then says so. ``serve_stack.py``
+#: serves it for the stack's models, so the desktop smoke's ``onboarding_propose`` gets a plan through the real host;
+#: the plugin's end-to-end test gives it to its own server. Neutral names only.
+ONBOARDING_FRAGMENT = (
+    'version: 1\nbots:\n  kai:\n    role: Writes and reviews code\n    look: {shape: circle, color: "#4fc9a8"}\n'
+)
+ONBOARDING_LINES: tuple[str, ...] = (
+    "call house_propose_team "
+    + json.dumps({"fragment": ONBOARDING_FRAGMENT, "reason": "A starter team for code", "job_id": "onboarding"}),
+    "reply Here is a small team. Hold the button to build it.",
+)
+ONBOARDING_SCRIPT: dict[str, tuple[str, ...]] = {"starter team": ONBOARDING_LINES}
+
+
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
     server: FakeModelServer  # type: ignore[assignment]

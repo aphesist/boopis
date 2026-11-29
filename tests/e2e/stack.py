@@ -195,7 +195,10 @@ class HermesStack:
         }
         return merge(config, self.extra_config)
 
-    def start(self) -> dict[str, Any]:
+    def start(self, gateway: bool = True) -> dict[str, Any]:
+        """Write the home and start its gateway. With ``gateway=False`` the home is left for another program to start
+        (the desktop app, as it starts its own): what this stack would put in the gateway's environment for the fake
+        model goes into the home's ``.env``, which the engine reads, and ``stop`` still stops whatever gateway runs."""
         (self.root / "home").mkdir(parents=True, exist_ok=True)
         self.workdir.mkdir(parents=True, exist_ok=True)
         self.home.mkdir(parents=True, exist_ok=True)
@@ -206,6 +209,11 @@ class HermesStack:
         (self.home / "config.yaml").write_text(json.dumps(self.config(), indent=2))
         target = self.home / "plugins" / "boopis"
         shutil.copytree(PLUGIN_SRC, target, ignore=IGNORE)
+        if not gateway:
+            lines = [f"{k}={v}" for k, v in self.host_env.items() if not k.startswith("BOOPIS_")]
+            (self.home / ".env").write_text("".join(f"{line}\n" for line in lines))
+            self.started = True
+            return {}
         done = self.hermes("gateway", "ensure", "--json", timeout=180)
         self.started = True
         info: dict[str, Any] = json.loads(done.stdout.strip().splitlines()[-1])
