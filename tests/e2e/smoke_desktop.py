@@ -210,7 +210,9 @@ def main() -> int:
             return next(iter(v.values())) if isinstance(v, dict) and v else None
 
         composer = wait_for(composer_or_setup, "the composer", 180)
-        call("POST", f"{s}/element/{composer}/value", {"text": f"@@reply {REPLY}@@"})
+        # a word before the directive: a typed "@" at the text's start opens the composer's mention list, which the app's own
+        # gateway now fills (the main bot is a teammate from the first start) and which swallows the keys that follow
+        call("POST", f"{s}/element/{composer}/value", {"text": f"go@@reply {REPLY}@@"})
 
         def agent_text() -> str:  # the agent's prose only: the user's own message also holds the directive
             script = "return Array.from(document.querySelectorAll('.ui-prose')).map((p) => p.innerText).join(' | ')"
