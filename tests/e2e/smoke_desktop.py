@@ -308,7 +308,10 @@ def onboarding(s: str, home: Path) -> None:
     assert kept["answers"]["name"] == "Sam Rivera" and kept["answers"]["place"] == "here", kept
     assert kept["bots"] == "todo", kept
     places = invoke(s, "onboarding_places")
-    assert [p["id"] for p in places] == ["here"], places
+    # this computer first; a container only where docker or podman answers (ADR-0067); no server was added
+    assert places[0]["id"] == "here" and {p["id"] for p in places} <= {"here", "container"}, places
+    listed_places = invoke(s, "places_list")
+    assert listed_places[0]["kind"] == "here" and listed_places[0]["state"] == "ready", listed_places
     time.sleep(3)  # the gateway loads the main bot's plugin after its preparation
     plan = invoke(s, "onboarding_propose", {"goals": ["Code and reviews"]}, timeout=300)
     assert isinstance(plan, str) and len(plan) == 64, plan
