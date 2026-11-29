@@ -84,7 +84,7 @@ class FakeHermes {
         return { ok: true, applied };
       }
       case 'plugin.boopis.bots.read': if (this.failOwn) throw new Error('the plugin is not there'); return { root: HOME, bots: this.profiles.filter((x) => !x['is_default']).map((x) => ({ name: x['name'], path: x['path'], record: this.own[x['name']] ?? null, problem: this.problems[x['name']] ?? null, archived: this.archived[x['name']] ?? null })) };
-      case 'plugin.boopis.bots.write': { this.own[p['name']] = { ...(this.own[p['name']] ?? {}), ...(p['look'] ? { look: p['look'] } : {}), ...(p['settings'] ? { settings: { ...(this.own[p['name']]?.['settings'] ?? {}), ...p['settings'] } } : {}), ...(p['approvals'] ? { approvals: p['approvals'] } : {}) }; return { record: this.own[p['name']] }; }
+      case 'plugin.boopis.bots.write': { this.own[p['name']] = { ...(this.own[p['name']] ?? {}), ...(p['look'] ? { look: p['look'] } : {}), ...(p['settings'] ? { settings: { ...(this.own[p['name']]?.['settings'] ?? {}), ...p['settings'] } } : {}), ...(p['approvals'] ? { approvals: p['approvals'] } : {}), ...(p['display'] ? { display: p['display'] } : {}) }; return { record: this.own[p['name']] }; }
       case 'plugin.boopis.bots.guide': this.guided.push(p['name']); return { skill: 'boopis-handoffs', version: 2, written: true };
       case 'plugin.boopis.bots.toolsets': return { on: p['on'], off: p['off'], platforms: ['cli', 'api_server'] };
       case 'plugin.boopis.bots.project': if (p['project'] === '/nowhere') throw new Error('/nowhere is not a folder on this computer'); return { project: p['project'] };
@@ -271,7 +271,14 @@ describe('making a bot is Hermes’s profiles.create, then the look in boopis’
     expect(a.planCreate('atlas').profile).toBe('atlas-2');
     expect(a.planCreate('default').profile).toBe('default-2');
     expect(a.planCreate('archived--x').profile).toBe('x');
-    expect(a.planCreate('nova!').notes[0]).toMatch(/It will be called nova/);
+    expect(a.planCreate('nova!').notes).toEqual([]);   /* the slug is never said: the name as typed is kept and shown (QA, live roster) */
+  });
+  it('keeps the name as typed in boopis\'s record and shows it, never the slug (QA, the live roster showed night-shift)', async () => {
+    const { h, bots } = await open();
+    const made = await bots.source.admin!.create({ name: 'Night shift', role: 'works overnight', shape: 'circle', color: '#3b82f6', instructions: '' }, { model: null });
+    expect(made.id).toBe('night-shift');
+    expect(made.name).toBe('Night shift');
+    expect(h.main.calls.find((c) => c.method === 'plugin.boopis.bots.write')!.params).toMatchObject({ name: 'night-shift', display: 'Night shift' });
   });
   it('creates the profile with no alias and the role, saves the look, gives it its model through the host, and opens it', async () => {
     const h = new FakeHermes();

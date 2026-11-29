@@ -17,6 +17,8 @@ export interface OwnRecord {
   look?: { shape?: unknown; color?: unknown; eyes?: unknown };   /* as written: by boopis, or by hand for a profile made outside it */
   settings?: { gov?: string; cap?: string; workspace?: string };
   approvals?: Record<string, boolean | string>;
+  /** the name the owner typed ("Night shift"): the engine keeps only the slug */
+  display?: unknown;
 }
 export interface PluginBot {
   name: string; path: string;
@@ -128,8 +130,9 @@ export interface Known {
 const activityOf = (row: ProfileRow, worker: BotWorker | null): string => (worker ? 'kanban task' + (worker.title ? ': ' + worker.title : '') : (row.worker_session?.title ?? '').trim());
 export function botFrom(k: Known, nowSeconds: number): Bot {
   const { row, plugin, detail } = k;
-  const name = botName(row);
   const own = plugin?.record ?? null;
+  /* the name boopis kept (the engine has no display name: a typed "Night shift" is the profile night-shift), else the engine's */
+  const name = (typeof own?.display === 'string' && own.display.trim()) || botName(row);
   /* the one resolver (`lookOf`): the record's shape and colour where they are valid, else the name's. The stored `eyes` is left in
      the record and ignored: eyes follow the bot's state, never a stored look */
   const look = lookOf({ name, shape: own?.look?.shape, color: own?.look?.color });

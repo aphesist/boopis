@@ -372,7 +372,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     const taken = (n: string): boolean => profileNames.has(n) || recs.has(n);
     const profile = taken(wanted) || wanted === 'default' ? numbered(wanted, taken) : wanted;
     const notes: string[] = [];
-    if (profile !== (name || '').trim().toLowerCase()) notes.push(name.trim() ? 'It will be called ' + profile + '.' : '');
+    /* the slug is never said: the bot keeps the name as typed in boopis's record and is shown by it */
     const model = currentModel && modelList().includes(currentModel) ? currentModel : modelList()[0] ?? null;
     if (!model) notes.push('It can’t run until you connect a model provider.');
     return { profile, folder: defaultHome ? defaultHome.replace(/[\\/]+$/, '') + '/profiles/' + profile : null, model, notes: notes.filter(Boolean) };
@@ -398,7 +398,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       const made = await client.requestRaw('profiles.create', params).catch((e: unknown) => { preparing.delete(plan.profile); throw e; }) as { path?: string; warnings?: string[]; model_set?: boolean };
       try {
         /* a bot is ungoverned until the owner turns Governed on in its settings (ADR-0042) */
-        await plug('bots.write', { name: plan.profile, look: { shape: draft.shape, color: draft.color }, settings: { gov: OWN_SETTINGS.gov, workspace: OWN_SETTINGS.workspace } });   /* no cap, and the plugin's default tiers until the owner chooses (ADR-0050) */
+        await plug('bots.write', { name: plan.profile, look: { shape: draft.shape, color: draft.color }, settings: { gov: OWN_SETTINGS.gov, workspace: OWN_SETTINGS.workspace }, ...(draft.name.trim() ? { display: draft.name.trim().slice(0, 64) } : {}) });   /* the name as typed: the slug is never shown */   /* no cap, and the plugin's default tiers until the owner chooses (ADR-0050) */
       } catch (e) { log.warn('the new teammate’s own record was not saved', e); }
       if (made.warnings?.length) log.warn('Hermes warned while making ' + plan.profile + ': ' + made.warnings.join(' '));
       try {

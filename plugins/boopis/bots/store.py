@@ -80,6 +80,20 @@ def clean_look(raw: Any) -> dict[str, str]:
     return out
 
 
+_DISPLAY_MAX = 64
+
+
+def clean_display(raw: Any) -> str:
+    """The teammate's name as the owner typed it ("Night shift"). The engine keeps only the profile's slug, and boopis
+    keeps the name in its own record (QA: the roster showed ``night-shift``). One line, spaces collapsed, 64 at most."""
+    if not isinstance(raw, str) or not raw.strip():
+        raise InvalidParamsError("display is the teammate's name, a non-empty string", data={"found": repr(raw)})
+    value = " ".join(raw.split())
+    if len(value) > _DISPLAY_MAX or any(ord(c) < 32 or ord(c) == 127 for c in value):
+        raise InvalidParamsError(f"display is one line of at most {_DISPLAY_MAX} characters", data={"found": repr(raw)})
+    return value
+
+
 def clean_settings(raw: Any) -> dict[str, str]:
     """boopis's settings for the teammate: ``{gov, cap, workspace, preset, parallel}``, each optional on a patch.
     ``preset`` names a set of default tiers (``policy/bot_tiers.json``), an empty one clears it; ``parallel: on`` lets
@@ -181,6 +195,7 @@ def update(
     settings: Mapping[str, str] | None = None,
     approvals: Mapping[str, bool | str] | None = None,
     archived: Mapping[str, Any] | _Keep | None = KEEP,
+    display: str | None = None,
 ) -> dict[str, Any]:
     """Merge a patch into the record and write it. ``archived`` is left alone unless given (``None`` clears it)."""
     path = record_path(profile)
@@ -198,6 +213,8 @@ def update(
             if merged.get("cap") == "":
                 del merged["cap"]  # a bot has no cap unless the owner sets one (ADR-0050)
             record["settings"] = merged
+        if display:
+            record["display"] = display
         if approvals:
             record["approvals"] = {**cast("dict[str, bool | str]", record.get("approvals") or {}), **approvals}
         if not isinstance(archived, _Keep):

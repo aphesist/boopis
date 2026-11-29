@@ -145,6 +145,16 @@ def test_a_symlinked_profile_directory_is_not_a_profile(
 
 
 # ───────── the store ─────────
+def test_write_keeps_the_name_the_owner_typed(root: Path, svc: BotService) -> None:
+    """The engine keeps only the slug ("night-shift"); the record keeps "Night shift" (QA: the live roster showed the slug)."""
+    make_profile(root, "night-shift")
+    assert svc.write("night-shift", display="  Night   shift ")["display"] == "Night shift"
+    assert svc.write("night-shift", look={"shape": "circle"})["display"] == "Night shift"  # a later patch keeps it
+    for bad in ("", "  ", "x" * 65, 3):
+        with pytest.raises(InvalidParamsError):
+            svc.write("night-shift", display=bad)
+
+
 def test_write_merges_validates_and_keeps_what_it_does_not_know(root: Path, svc: BotService) -> None:
     atlas = make_profile(root, "atlas")
     store.record_path(atlas).parent.mkdir()

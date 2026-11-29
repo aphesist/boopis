@@ -52,7 +52,9 @@ def bots_write(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
         require_owner_grant(dict(params), "bots.write.approvals")
     if isinstance(settings, Mapping) and "cap" in settings:
         require_owner_grant(dict(params), "bots.write.cap")
-    record = service().write(_name(params), params.get("look"), params.get("settings"), params.get("approvals"))
+    record = service().write(
+        _name(params), params.get("look"), params.get("settings"), params.get("approvals"), params.get("display")
+    )
     return {"record": record}
 
 
