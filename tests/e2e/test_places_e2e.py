@@ -176,18 +176,11 @@ def wait_for_plugin(stack: HermesStack, name: str) -> None:
 
 
 def run_command(stack: HermesStack, name: str, command: str, choice: str) -> tuple[JsonObject, list[JsonObject]]:
-    """One turn of the bot whose model calls ``terminal`` with ``command``; every approval card is answered ``choice``.
-    Returns the turn's end and the cards that were asked."""
+    """One turn of the bot whose model calls ``terminal`` with ``command``; every approval card (the engine's
+    ``approval.request`` event) is answered ``choice`` through ``approval.respond``, as the window does. Returns the
+    turn's end and the cards that were asked."""
     gw = connect(stack, name)
     cards: list[JsonObject] = []
-
-    def answer(frame: JsonObject) -> JsonObject | None:
-        if frame.get("method") != "approval":
-            return None
-        cards.append(frame)
-        return {"choice": choice}
-
-    gw.answerer = answer
     try:
         created = gw.result(
             "session.create",
@@ -206,10 +199,30 @@ def run_command(stack: HermesStack, name: str, command: str, choice: str) -> tup
         start = len(gw.events)
         script = f"@@call terminal {json.dumps({'command': command})}@@ @@reply done@@"
         gw.result("prompt.submit", {"session_id": sid, "text": script, "submission_id": f"sub-{time.time_ns()}"})
-        _, done = gw.wait_event(
-            lambda e: e.get("type") == "message.complete" and e.get("session_id") == sid, 240, start
-        )
-        return done, cards
+        deadline = time.monotonic() + 240
+        while True:
+            left = deadline - time.monotonic()
+            assert left > 0, "the turn did not end"
+            at, event = gw.wait_event(
+                lambda e: e.get("session_id") == sid and e.get("type") in ("approval.request", "message.complete"),
+                left,
+                start,
+            )
+            start = at + 1
+            if event.get("type") == "message.complete":
+                return event, cards
+            cards.append(event)
+            payload = event.get("payload") or {}
+            gw.result(
+                "approval.respond",
+                {
+                    "session_id": sid,
+                    "execution_generation": payload.get("execution_generation"),
+                    "prompt_id": payload.get("prompt_id"),
+                    "choice": choice,
+                },
+                timeout=60,
+            )
     finally:
         gw.close()
 
