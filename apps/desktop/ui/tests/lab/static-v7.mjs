@@ -4,6 +4,8 @@
                     source, its stories included; and a kit component (KIT_V7) with no story file in its folder, src/components/v7/<name>/<name>.stories.ts
      tokens.loose   a spacing value written as a literal (padding, margin, gap, inset in px or rem) in the UI's CSS, outside the
                     token files. Colours, font sizes and radii are tokens.static's (static-scan.mjs); together they are the token check
+     palette.v6     a value of v6's warm palette (V6_WARM: its grounds, text, icons and lines, R >= G >= B) anywhere in the UI's
+                    source, the token files included, or in a built stylesheet (under dist, dist-e2e, dist-kit) newer than the source (QA A10)
      contrast.accent  the theme does not define the derived accent tokens section 18 checks (--accent-text, --on-accent, --focus)
    `node tests/lab/static-v7.mjs` prints the findings; check.mjs folds them into the report. */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -27,6 +29,9 @@ function files(dir) {
   }
   return out;
 }
+/* v6's warm palette (its four presets' warm neutrals, as tokens.css had them before QA A10): none may come back */
+export const V6_WARM = ['#0c0b0a','#0f0e0c','#121110','#181715','#1a1815','#23201c','#23211e','#26231f','#2e2b27','#4a453e','#4e483f','#4f493f','#5b554c','#5c564c','#7a7366','#7f786d','#958c7f','#a59d90','#b3ab9e','#bdb5a7','#ddd6c9','#e6e0d4','#e9e4da','#ebe6dc','#ece6da','#f4f0e8','#f6f2ea','#fbf9f4','#fffdf8'];
+const V6_RE = new RegExp('#(?:' + V6_WARM.map((h) => h.slice(1)).join('|') + ')(?![0-9a-f])', 'gi');
 const blank = (m) => m.replace(/[^\n]/g, ' ');
 const stripComments = (s, css) => (css ? s.replace(/\/\*[\s\S]*?\*\//g, blank) : s.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(^|[^:'"`\\])\/\/[^\n]*/g, (m, a) => a + ' '.repeat(m.length - a.length)));
 const area = (rel) => (/modules\/session|components\/composer/.test(rel) ? 'composer' : /modules\/shell|components\/(toast|tooltip|layer)/.test(rel) ? 'shell' : /modules\/bots/.test(rel) ? 'bots' : /modules\/(cards|mods)|components\/mod-/.test(rel) ? 'cards' : /modules\/dock/.test(rel) ? 'dock' : /modules\/store|host\/live\/store|host\/store-bridge/.test(rel) ? 'store' : /host\/|styles\/theme-panel/.test(rel) ? 'settings' : 'components');
@@ -59,6 +64,8 @@ export function scanV7() {
         }
       });
     }
+    /* palette.v6: a v6 warm value, anywhere in the source (comments are not code) */
+    if (!rel.endsWith('.test.ts')) lines.forEach((l, i) => { for (const m of l.matchAll(V6_RE)) at('palette.v6', rel, i + 1, `the v6 warm colour ${m[0].toLowerCase()}`, l); });   /* a test's input colours are never drawn */
     /* tokens.loose: literal spacing in CSS outside the token files */
     if (css && !TOKEN_FILES.some((r) => r.test(rel))) {
       lines.forEach((l, i) => {
@@ -76,6 +83,18 @@ export function scanV7() {
   /* kit.single: a story file per kit component */
   for (const name of [...KIT_V7, ...KIT_V7_EXTRA]) {
     if (!existsSync(join(KIT_DIR, kebab(name), kebab(name) + '.stories.ts'))) findings.push({ check: 'kit.single', area: 'components', file: 'src/components/v7/' + kebab(name) + '/' + kebab(name) + '.stories.ts', line: 0, msg: `the kit component ${name} has no story file`, snippet: '', key: 'kit.single|stories|' + name });
+  }
+  /* palette.v6: the built stylesheets, where they were built from this source */
+  const newestSrc = files(SRC).reduce((t, f) => Math.max(t, statSync(f).mtimeMs), 0);
+  for (const dist of ['dist', 'dist-e2e', 'dist-kit']) {
+    const dir = join(UI_ROOT, dist, 'assets');
+    if (!existsSync(dir)) continue;
+    for (const n of readdirSync(dir).filter((x) => x.endsWith('.css'))) {
+      const p = join(dir, n);
+      if (statSync(p).mtimeMs < newestSrc) continue;   /* a build older than the source says nothing about it */
+      const hits = new Set([...readFileSync(p, 'utf8').matchAll(V6_RE)].map((m) => m[0].toLowerCase()));
+      for (const h of hits) findings.push({ check: 'palette.v6', area: 'components', file: dist + '/assets/' + n, line: 0, msg: `the built stylesheet holds the v6 warm colour ${h}`, snippet: '', key: 'palette.v6|' + dist + '|' + h });
+    }
   }
   /* contrast.accent: the derived tokens exist (the in-page check measures them) */
   const tokensCss = ['tokens.css', 'tokens.v7.css'].map((n) => join(SRC, 'styles', n)).filter(existsSync).map((p) => readFileSync(p, 'utf8')).join('\n');

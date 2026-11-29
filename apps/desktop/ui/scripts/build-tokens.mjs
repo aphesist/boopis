@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const css = readFileSync(join(here, '..', 'src', 'styles', 'tokens.css'), 'utf8');
 const PRESETS = ['catalog', 'graphite', 'bone', 'typewriter'];
 const PRESET_META = {
-  catalog: { name: 'Card catalog', note: 'Warm dark, the default', scheme: 'dark', corners: 'default', case: 'sentence' },
+  catalog: { name: 'Card catalog', note: 'Dark, the default', scheme: 'dark', corners: 'default', case: 'sentence' },
   graphite: { name: 'Graphite', note: 'Neutral grey, close to the Figma', scheme: 'dark', corners: 'default', case: 'sentence' },
   bone: { name: 'Bone', note: 'Light', scheme: 'light', corners: 'default', case: 'sentence' },
   typewriter: { name: 'Typewriter', note: 'Mono and lowercase', scheme: 'dark', corners: 'round', case: 'lower' }

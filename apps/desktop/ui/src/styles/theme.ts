@@ -22,7 +22,7 @@ export type Density = 'compact' | 'regular' | 'comfortable';
 
 export interface Preset { name: string; note: string; sans: string; mono: string; case: CaseMode; corners: CornerMode; density: Density }
 export const PRESETS: Record<PresetId, Preset> = {
-  catalog:    { name: 'Card catalog', note: 'Warm dark, the default', sans: 'Libre Franklin', mono: 'IBM Plex Mono', case: 'sentence', corners: 'default', density: 'regular' },
+  catalog:    { name: 'Card catalog', note: 'Dark, the default', sans: 'Libre Franklin', mono: 'IBM Plex Mono', case: 'sentence', corners: 'default', density: 'regular' },
   graphite:   { name: 'Graphite', note: 'Neutral grey, close to the Figma', sans: 'Geist', mono: 'Geist Mono', case: 'sentence', corners: 'default', density: 'regular' },
   bone:       { name: 'Bone', note: 'Light', sans: 'Libre Franklin', mono: 'IBM Plex Mono', case: 'sentence', corners: 'default', density: 'regular' },
   typewriter: { name: 'Typewriter', note: 'Mono and lowercase', sans: 'Geist Mono', mono: 'Geist Mono', case: 'lower', corners: 'round', density: 'regular' }
