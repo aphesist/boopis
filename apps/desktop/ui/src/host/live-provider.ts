@@ -567,11 +567,22 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       try { await ask(); } catch (e) { engineState.update((x) => ({ ...x, restarting: false, why: e instanceof Error ? e.message : String(e) })); throw e; }
     } } : {})
   };
+  /** how long a lost link may take to come back before the thread says the engine cannot be reached */
+  const LOST_GRACE_MS = 1500;
+  let lostTimer: ReturnType<typeof setTimeout> | null = null;
+  /** the engine cannot be reached: the line says so, and the turns it was running end as stopped (no reply of theirs will come) */
+  function lost(why: string | null): void {
+    const was = engineState.get();
+    engineState.set({ stopped: true, restarting: false, why: why ?? was.why });
+    if (!was.stopped) for (const c of convos.values()) if (c.running) finishTurn(c, null, true);
+  }
   client.onState((s) => {
     const was = engineState.get();
-    if (s.phase === 'ready') { if (was.stopped || was.restarting) engineState.set({ stopped: false, restarting: false, why: null }); }
-    else if (s.phase === 'incompatible' || (s.phase === 'degraded' && s.attempts >= 1)) engineState.set({ stopped: true, restarting: false, why: s.error?.message ?? null });
-    else if (s.phase === 'degraded' && was.stopped) engineState.set({ ...was, restarting: false, why: s.error?.message ?? was.why });
+    if (s.phase === 'ready') { if (lostTimer) { clearTimeout(lostTimer); lostTimer = null; } if (was.stopped || was.restarting) engineState.set({ stopped: false, restarting: false, why: null }); }
+    /* said while the engine cannot be reached (QA B16: it restarted silently): at once when the host's first try failed or it gave up,
+       or a turn was running; a loss the host mends within LOST_GRACE_MS (a gateway that idled out) is never said. Gone once it is back */
+    else if (s.phase === 'incompatible' || (s.phase === 'degraded' && (s.attempts >= 1 || was.stopped || [...convos.values()].some((c) => c.running)))) lost(s.error?.message ?? null);
+    else if (s.phase === 'degraded' && !lostTimer) { const why = s.error?.message ?? null; lostTimer = setTimeout(() => { lostTimer = null; if (client.state().phase !== 'ready') lost(why); }, LOST_GRACE_MS); }
   });
   client.onState((s) => {
     if (s.phase === 'ready' && s.reconnected) { for (const c of convos.values()) if (c.gwId) { void formsHost.reload(c.gwId, c.model); void modsHost.attach(c.uiId); } refreshList().catch((e: unknown) => { log.warn('could not refresh after reconnecting', e); }); details.onLinkReady(); }

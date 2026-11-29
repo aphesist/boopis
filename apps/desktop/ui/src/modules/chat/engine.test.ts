@@ -24,12 +24,12 @@ const line = (): HTMLElement | null => col.querySelector<HTMLElement>(':scope > 
 beforeEach(() => { boot(); });
 
 describe('the engine stopped (board S36)', () => {
-  it('is the kit\'s SystemLine in the error colour: the close glyph, "boopis\'s engine stopped", and "Start it again" as its one action', () => {
+  it('is the kit\'s SystemLine in the error colour: the close glyph, "boopis could not reach its engine", and "Start it again" as its one action', () => {
     const n = engineLine() as HTMLElement;
     expect(n.getAttribute('data-kit')).toBe('SystemLine');
     expect(n.dataset['variant']).toBe('error');
-    expect(n.querySelector('.k7-sys__text')?.textContent).toBe('boopis\'s engine stopped');
-    expect([...n.querySelectorAll('button')].map((b) => [b.textContent?.trim(), b.dataset['variant']])).toEqual([['Start it again', 'tint']]);
+    expect(n.querySelector('.k7-sys__text')?.textContent).toBe('boopis could not reach its engine');
+    expect([...n.querySelectorAll('button')].map((b) => [b.textContent?.trim(), b.dataset['variant']])).toEqual([['Retry', 'tint']]);
     expect(n.getAttribute('data-tip')).toBe('boopis\'s engine is not answering.');   /* why, as the host said it */
   });
   it('no line while the engine is reachable, and none where the provider has no engine of its own (the page build)', () => {
@@ -42,7 +42,7 @@ describe('the engine stopped (board S36)', () => {
   it('where the host cannot start it again the line shows without its action', () => {
     boot({ restart: false });
     const n = engineLine() as HTMLElement;
-    expect(n.querySelector('.k7-sys__text')?.textContent).toBe('boopis\'s engine stopped');
+    expect(n.querySelector('.k7-sys__text')?.textContent).toBe('boopis could not reach its engine');
     expect(n.querySelector('button')).toBeNull();
   });
   it('stays the thread\'s last line whatever is drawn after it, and comes back when the thread is drawn again', async () => {

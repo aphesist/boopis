@@ -117,6 +117,28 @@ describe('the live provider: the engine\'s link (board S36)', () => {
     host.event('connection.state', '', { state: 'incompatible', attempts: 0, error: { code: 'hx.engine.incompatible', message: 'Hermes is too old.' } });   /* the host gave up */
     expect(e.state.get()).toEqual({ stopped: true, restarting: false, why: 'Hermes is too old.' });
   });
+  it('a loss that lasts, or one that cuts a running turn, is said, and the turn ends as stopped (QA B16)', async () => {
+    const e = provider.engine;
+    if (!e) throw new Error('the live provider has an engine');
+    vi.useFakeTimers();
+    try {
+      host.event('connection.state', '', { state: 'degraded', attempts: 0, error: lost });
+      expect(e.state.get().stopped).toBe(false);
+      vi.advanceTimersByTime(1600);
+      expect(e.state.get().stopped).toBe(true);
+      host.event('connection.state', '', { state: 'ready', reconnected: true });
+      expect(e.state.get().stopped).toBe(false);
+    } finally { vi.useRealTimers(); }
+    const conv = provider.sessions.conversation(SESSION);
+    const seen: ConversationEvent[] = [];
+    conv.subscribe((x) => seen.push(x));
+    await tick();
+    host.event('message.start', SESSION);
+    host.event('connection.state', '', { state: 'degraded', attempts: 0, error: lost });
+    expect(e.state.get().stopped).toBe(true);
+    const done = seen.find((x) => x.type === 'turn-finished');
+    expect(done?.type === 'turn-finished' && done.stopped).toBe(true);
+  });
   it('has no restart where no host can (the action is then not drawn); with one, it asks the host and waits for the link to say how it went', async () => {
     expect(provider.engine?.restart).toBeUndefined();
     let asked = 0;

@@ -5,7 +5,8 @@
 import { announce, kit } from '@boopis/ui';
 import { data } from '../../data';
 
-export const ENGINE_STOPPED = 'boopis\'s engine stopped', ENGINE_START = 'Start it again';
+/* the lead's words for S36's compact line (QA B16): said while the engine cannot be reached, gone when it is back */
+export const ENGINE_STOPPED = 'boopis could not reach its engine', ENGINE_START = 'Retry';
 
 /** the line, or nothing while the engine is reachable (or the provider has no engine of its own) */
 export function engineLine(): HTMLElement | null {
