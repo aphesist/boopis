@@ -479,10 +479,50 @@ describe('deleting asks, archives by default, and says what goes', () => {
   it('archiving the last bot leaves the tab empty, with New bot; nothing is made by itself', async () => {
     openBot('nina'); openSettings('nina'); await flush();
     f.bots.splice(0, 1); f.events.emit({ type: 'bot-archived', id: 'atlas' }); await flush();
-    label('Archive nina').click(); label('Click again to archive').click(); await flush();
+    q('.bt-sheet [data-act="archive"]').click(); q('.bt-sheet [data-archive-act="yes"]').click(); await flush();
     expect(S.bots).toEqual([]);
     expect(q('.bt-log [data-kit~="EmptyState"]').textContent).toContain('No bots yet.');
     expect(f.calls.some((c) => c.fn === 'create')).toBe(false);
+  });
+});
+
+describe('archiving asks in place and never stands disabled (QA D21)', () => {
+  beforeEach(async () => { mount([atlas(), { ...atlas(), id: 'nina', name: 'nina' }]); openSettings('atlas'); await flush(); });
+  it('Archive asks in one short line at the body\'s top; the foot does not change', async () => {
+    const foot = q('.bt-sheet .k7-pane__foot'), before = foot.innerHTML;
+    q('.bt-sheet [data-act="archive"]').click(); await flush();
+    const ask = q('.bt-sheet [data-archive-ask]');
+    expect(ask.parentElement?.classList.contains('k7-pane__body')).toBe(true);
+    expect(ask.querySelectorAll('.k7-pane__note').length).toBe(1);
+    expect((ask.querySelector('.k7-pane__note')?.textContent ?? '').split(' ').length).toBeLessThanOrEqual(10);
+    expect(foot.innerHTML).toBe(before);
+    expect(q<HTMLButtonElement>('.bt-sheet [data-act="archive"]').textContent?.trim()).toBe('Archive');
+    q('.bt-sheet [data-archive-act="cancel"]').click();
+    expect(document.querySelector('[data-archive-ask]')).toBeNull();
+    expect(f.calls.some((c) => c.fn === 'archive')).toBe(false);
+  });
+  it('the yes closes the sheet at once and ends in one notice with Undo', async () => {
+    const notify = vi.spyOn(kit, 'notify');
+    q('.bt-sheet [data-act="archive"]').click(); q('.bt-sheet [data-archive-act="yes"]').click();
+    expect(S.sheetOpen).toBe(false);
+    await flush();
+    expect(f.calls.some((c) => c.fn === 'archive' && c.args[0] === 'atlas')).toBe(true);
+    expect(notify).toHaveBeenCalledWith('Archived atlas', expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }));
+  });
+  it('a refused archive is one line', async () => {
+    const notify = vi.spyOn(kit, 'notify');
+    f.admin.archive = () => Promise.reject(new Error('the engine said no'));
+    q('.bt-sheet [data-act="archive"]').click(); q('.bt-sheet [data-archive-act="yes"]').click(); await flush();
+    expect(notify).toHaveBeenLastCalledWith('atlas wasn’t archived.');
+  });
+});
+
+describe('the boopis bot\'s sheet offers no Archive and no Delete (the plugin refuses both)', () => {
+  it('has neither button', async () => {
+    mount([{ ...atlas(), id: 'boopis', name: 'boopis' }, atlas()]); openSettings('boopis'); await flush();
+    expect(document.querySelector('.bt-sheet [data-act="archive"]')).toBeNull();
+    expect(document.querySelector('.bt-sheet [data-act="delete"]')).toBeNull();
+    expect(document.querySelector('.bt-sheet [data-act="done"]')).not.toBeNull();
   });
 });
 

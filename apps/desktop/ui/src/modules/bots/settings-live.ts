@@ -12,6 +12,7 @@ import { kit } from '@boopis/ui';
 import type { DiffLine, RowOpts } from '@boopis/ui';
 import { data, NeedsConfirmation } from '../../data';
 import type { Bot, BotConfig, BotsAdmin, BotPatch, RoutineDraft, BotCapability } from '../../data';
+import { BOOPIS_ID } from '../../data';
 import { cronValid, scheduleWords } from './cron';
 import { deliveryParts } from '../../data/delivery';
 import { openGroup } from './group-room';
@@ -22,6 +23,9 @@ import { modelFieldHTML, modelName, openModelMenu, wireModelField } from './mode
 import { focusConversation, openBot, refreshPresence, showNoBots } from './room';
 import { updateRow } from './list';
 import { deleteFlow } from './delete-flow';
+import { logger } from '../../core/log';
+
+const log = logger('bots.sheet');
 
 const on = (list: readonly BotCapability[] | null): BotCapability[] => (list ?? []).filter((c) => c.enabled);
 const count = (n: number, one: string, many: string): string => n + ' ' + (n === 1 ? one : many);
@@ -58,7 +62,9 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
   const live = (): boolean => S.sheetOpen && S.sheetFor === b.id;
   const k = (key: string): string => 'bt-' + key + '-' + b.id;
   const btn = (label: string, act: string, variant: 'secondary' | 'primary' | 'tint' | 'ghost' = 'ghost', more: Record<string, string> = {}): string => kit.html.button({ label, variant, attrs: { 'data-act': act, ...more } });
-  const { body, foot } = sheetFrame(b, sh, btn('Archive ' + b.name, 'archive', 'ghost', { 'data-clip-label': '' }) + btn('Delete…', 'delete') + btn('Review changes', 'review', 'primary', { hidden: '' }) + btn('Done', 'done'));
+  /* the boopis bot is never archived or deleted (the plugin refuses both, QA D21): its sheet offers neither */
+  const main = b.id === BOOPIS_ID;
+  const { body, foot } = sheetFrame(b, sh, (main ? '' : btn('Archive', 'archive', 'ghost', { 'aria-label': 'Archive ' + b.name }) + btn('Delete…', 'delete', undefined, { 'aria-label': 'Delete ' + b.name })) + btn('Review changes', 'review', 'primary', { hidden: '' }) + btn('Done', 'done'));
 
   /* the two parts that stand in for the sections while they are needed: the diff to review, and the question before a delete */
   const review = el('section', { class: 'bt-review', 'aria-label': 'Review before saving', hidden: true });
@@ -214,9 +220,9 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
 
   /* ───────── the foot: archive, delete, review, done ───────── */
   const act = (a: string): HTMLButtonElement => foot.querySelector<HTMLButtonElement>('[data-act="' + a + '"]') as HTMLButtonElement;
-  const archive = act('archive'), del = act('delete'), reviewBtn = act('review');
-  armArchive(archive, b.name, () => { void archiveBot(); });
-  del.addEventListener('click', () => { void askDelete(); });
+  const archive = foot.querySelector<HTMLButtonElement>('[data-act="archive"]'), del = foot.querySelector<HTMLButtonElement>('[data-act="delete"]'), reviewBtn = act('review');
+  if (archive) armArchive(archive, b.name, () => { void archiveBot(); });
+  del?.addEventListener('click', () => { void askDelete(); });
   reviewBtn.addEventListener('click', () => showReview());
   act('done').addEventListener('click', () => { if (writes().length) { showReview(); return; } closeSettings(); focusConversation(); });
   const paintDirty = (): void => {
@@ -259,19 +265,19 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
   /* delete: say what goes, archive is the first answer, the second is two clicks away (delete-flow.ts, shared with Settings › Bots) */
   async function askDelete(): Promise<void> {
     review.hidden = true;
-    await deleteFlow(gone, { id: b.id, name: b.name, admin, live, onCancel: () => { del.focus(); }, onArchive: () => { void archiveBot(); }, onDone: (name) => { afterGone(); kit.notify('Deleted ' + name); } });
+    await deleteFlow(gone, { id: b.id, name: b.name, admin, live, onCancel: () => { del?.focus(); }, onArchive: () => { void archiveBot(); }, onDone: (name) => { afterGone(); kit.notify('Deleted ' + name); } });
   }
+  /** archive (QA D21): the sheet closes at once, nothing stands disabled, and the archive ends in one notice: done with Undo, or not done */
   async function archiveBot(): Promise<void> {
     const name = b.name, id = b.id;
-    archive.disabled = true;
+    closeSettings(true); focusConversation();
     try {
       const done = await admin.archive(id);
-      afterGone();
-      kit.notify('Archived ' + name, { action: { label: 'Undo', onClick: () => { done.undo().then(() => { kit.notify('Restored ' + name); }).catch((e: unknown) => { kit.notify('Could not restore ' + name + ': ' + sentence(e)); }); } } });
+      if (S.sel === id || !S.bots.some((x) => x.id === S.sel)) afterGone();
+      kit.notify('Archived ' + name, { action: { label: 'Undo', onClick: () => { done.undo().then(() => { kit.notify('Restored ' + name); }).catch(() => { kit.notify(name + ' wasn’t restored.'); }); } } });
     } catch (e) {
-      archive.disabled = false; archive.removeAttribute('data-armed'); (archive.querySelector('.k7-btn__label') as HTMLElement).textContent = 'Archive ' + name;
-      gone.hidden = false; review.hidden = true;
-      gone.replaceChildren(kitEl(kit.html.block({ attrs: { 'data-archive-failed': '' }, body: '<div class="bt-review__flow">' + kit.html.sectionHead({ title: name + ' was not archived' }) + '<p class="k7-pane__note bt-sheet__error" role="alert">' + esc(sentence(e)) + '</p></div>' })));
+      log.warn('the archive failed', sentence(e));
+      kit.notify(name + ' wasn’t archived.');
     }
   }
   /** the bot is gone from the list (the provider said so); open the next one, or the new-bot form when there is none */

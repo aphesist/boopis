@@ -11,6 +11,7 @@ import { kit, modelMark } from '@boopis/ui';
 import type { RowOpts } from '@boopis/ui';
 import { data } from '../../data';
 import type { Bot, BotConfig } from '../../data';
+import { BOOPIS_ID } from '../../data';
 import { approvalsSection, tierSaver } from './approvals';
 import { cronValid, cronWords, CRON_PRESETS } from './cron';
 import { bot, S } from './model';
@@ -125,13 +126,23 @@ export function sheetFrame(b: Bot, sh: HTMLElement, foot: string): { body: HTMLE
   sh.replaceChildren(pane);
   return { body: pane.querySelector<HTMLElement>('.k7-pane__body') as HTMLElement, foot: pane.querySelector<HTMLElement>('.k7-pane__foot') as HTMLElement };
 }
-/** the foot's Archive, pressed twice (the first press says what the second does) */
+/** the foot's Archive asks in place (QA D21: "Click again to archi…" was cut, the foot reflowed under the pointer and it stood disabled
+    for seconds): the kit's Block at the body's top, one short line, Cancel and Archive. The foot never changes. Archive then closes the
+    sheet at once; the archive itself ends in one notice (`go`). */
 export function armArchive(btn: HTMLButtonElement, name: string, go: () => void): void {
-  const word = btn.querySelector('.k7-btn__label') as HTMLElement;
   btn.addEventListener('click', () => {
-    if (btn.hasAttribute('data-armed')) { go(); return; }
-    btn.setAttribute('data-armed', ''); word.textContent = 'Click again to archive'; checkClips();
-    setTimeout(() => { if (btn.isConnected) { btn.removeAttribute('data-armed'); word.textContent = 'Archive ' + name; checkClips(); } }, 4000);
+    const body = btn.closest('.k7-pane')?.querySelector<HTMLElement>('.k7-pane__body'); if (!body) { go(); return; }
+    body.querySelector('[data-archive-ask]')?.remove();
+    const ask = kitEl(kit.html.block({ attrs: { 'data-archive-ask': '', role: 'group', 'aria-label': 'Archive ' + name }, body: '<div class="bt-review__flow">' + kit.html.sectionHead({ title: 'Archive ' + name + '?' }) +
+      '<p class="k7-pane__note">You can restore it from Settings, Bots.</p>' +
+      '<div class="bt-add-row">' + kit.html.button({ label: 'Cancel', variant: 'ghost', size: 28, attrs: { 'data-archive-act': 'cancel' } }) + kit.html.button({ label: 'Archive', variant: 'primary', size: 28, attrs: { 'data-archive-act': 'yes' } }) + '</div></div>' }));
+    body.prepend(ask);
+    const yes = ask.querySelector<HTMLButtonElement>('[data-archive-act="yes"]');
+    ask.querySelector('[data-archive-act="cancel"]')?.addEventListener('click', () => { ask.remove(); btn.focus(); });
+    yes?.addEventListener('click', () => { ask.remove(); go(); });
+    ask.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ask.remove(); btn.focus(); } });
+    body.scrollTop = 0;
+    requestAnimationFrame(() => { yes?.focus({ preventScroll: true }); });
   });
 }
 /** the heads are the sheet's tab stops: up and down move between them, home and end jump (KEYMAP section 9) */
@@ -195,7 +206,8 @@ export function openSettings(id: string | null, focusSection?: string | null, op
   const catalog = data().bots.catalog();
   const push = (patch: Partial<BotConfig>): void => { data().bots.update(b.id, { cfg: patch }); };
   const changed = (): void => { updateRow(b.id); refreshPresence(); };
-  const { body, foot } = sheetFrame(b, sh, kit.html.button({ label: 'Archive ' + b.name, variant: 'ghost', attrs: { 'data-act': 'archive', 'data-clip-label': '' } }) + kit.html.button({ label: 'Done', variant: 'primary', attrs: { 'data-act': 'done' } }));
+  const main = b.id === BOOPIS_ID;   /* the boopis bot is never archived or deleted (the plugin refuses both): its sheet offers neither */
+  const { body, foot } = sheetFrame(b, sh, (main ? '' : kit.html.button({ label: 'Archive', variant: 'ghost', attrs: { 'data-act': 'archive', 'aria-label': 'Archive ' + b.name } })) + kit.html.button({ label: 'Done', variant: 'primary', attrs: { 'data-act': 'done' } }));
   const k = (key: string): string => 'bt-' + key + '-' + b.id;
 
   /* role and instructions */
@@ -263,7 +275,8 @@ export function openSettings(id: string | null, focusSection?: string | null, op
     wsSec
   );
   const heads = wireSectionKeys(body);
-  armArchive(foot.querySelector<HTMLButtonElement>('[data-act="archive"]') as HTMLButtonElement, b.name, () => { archiveBot(b.id); });
+  const arch = foot.querySelector<HTMLButtonElement>('[data-act="archive"]');
+  if (arch) armArchive(arch, b.name, () => { archiveBot(b.id); });
   foot.querySelector('[data-act="done"]')?.addEventListener('click', () => { closeSettings(); focusConversation(); });
   checkClips();
   focusOpen(sh, body, heads, focusSection ?? null, !!opts?.keepFocus);
