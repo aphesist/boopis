@@ -83,7 +83,7 @@ describe('every field', () => {
     expect(input('e').type).toBe('email');
     expect(input('u').type).toBe('url');
     expect(c.querySelector('textarea[data-name="t"]')).toBeTruthy();
-    expect(input('e').closest('[data-kit~="Field"]')?.querySelector('.k7-field__opt')?.textContent).toBe('(Optional)');
+    expect(input('e').closest('[data-kit~="Field"]')?.querySelector('.k7-field__opt')?.textContent).toBe('optional');
   });
   it('a description is the Field\'s quiet hint line, and the control is described by it', () => {
     const c = mount(spec({ s: { type: 'string', title: 'Name', description: 'As on your badge' } }));

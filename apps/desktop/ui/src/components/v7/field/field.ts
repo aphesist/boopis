@@ -28,7 +28,7 @@ export function field(o: FieldOpts): string {
   /* a secret's Show and Hide: a ghost Button at the box's end, pressed while the secret shows */
   const reveal = o.secret ? button({ label: 'Show', variant: 'ghost', size: 28, attrs: { 'data-reveal': '', 'aria-pressed': 'false', 'aria-controls': o.id, 'aria-label': 'Show ' + (o.label ?? 'the secret').toLowerCase() } }) : '';
   const box = '<span class="k7-field__box"' + attrs({ 'data-kind': k, 'data-secret': o.secret ? '' : null, 'data-end': o.end ? '' : null }) + '>' + (k === 'search' ? glyph('search', 'k7-field__glyph') : '') + control + reveal + (o.keys && !o.end ? kbd({ keys: o.keys, inPill: k === 'search' }) : '') + (o.end ?? '') + '</span>';
-  const opt = o.optional ? ' <span class="k7-field__opt">(Optional)</span>' : '';
+  const opt = o.optional ? ' <span class="k7-field__opt">optional</span>' : '';
   const label = o.control != null
     ? (o.label ? '<span class="k7-field__label" id="' + esc(o.id) + '-label">' + esc(o.label) + opt + '</span>' : '')
     : (o.label ? '<label class="k7-field__label" for="' + esc(o.id) + '">' + esc(o.label) + opt + '</label>' : '');
@@ -47,7 +47,7 @@ export const contract = defineContract<FieldOpts>({
     id: 'the control\'s id (the label\'s `for`)',
     kind: 'text (the default), search or multiline',
     label: 'its visible label',
-    optional: '"(Optional)" after the label',
+    optional: 'a quiet "optional" after the label',
     value: 'its value',
     placeholder: 'the words while empty',
     error: 'what is wrong, in its error line (aria-invalid)',
