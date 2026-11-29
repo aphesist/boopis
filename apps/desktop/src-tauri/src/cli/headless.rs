@@ -71,7 +71,7 @@ impl Host {
         if !serving && let Ok(auth) = secrets::Auth::mint() {
             let peers = Arc::new(secrets::PeerPolicy::new().holding(auth.token_entry()));
             supervisor = supervisor.with_secret_channel(auth.launch_env(), peers.clone());
-            match secrets::channel::start(Arc::new(secrets::Keychain), &auth, peers).await {
+            match secrets::channel::start(secrets::host_store(), &auth, peers).await {
                 Ok(c) => channel = Some(c),
                 Err(e) => tracing::debug!(error = %e, "no secret channel for this command"),
             }

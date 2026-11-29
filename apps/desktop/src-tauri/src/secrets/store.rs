@@ -1,5 +1,6 @@
 //! The secret store trait, the OS keychain implementation (`keyring`: Secret Service on Linux, Keychain on macOS,
-//! Credential Manager on Windows) and, for tests only, an in-memory one. Secrets never reach a plaintext file.
+//! Credential Manager on Windows) and, for tests only, an in-memory one. Secrets never reach a plaintext file: on Linux with
+//! no keychain they go to the encrypted file store (`file.rs`), which `host.rs` chooses (ADR-0068).
 //!
 //! **Windows keeps a long value in parts.** Credential Manager holds at most 2560 bytes in one credential, and the keychain library
 //! writes a password there as UTF-16, so one entry holds 1280 characters. A ChatGPT sign-in's ID token and access token are longer
@@ -201,7 +202,7 @@ fn map(e: &keyring::Error) -> Error {
 /// What a person reads when the platform's keychain does not answer, and what to do about it.
 const fn unavailable_words() -> &'static str {
     if cfg!(target_os = "linux") {
-        "No keychain answered. Start and unlock GNOME Keyring, or turn on the Secret Service in KWallet 6, then try again."
+        "Your keychain didn't answer. Unlock it and try again."
     } else if cfg!(windows) {
         "Windows Credential Manager did not answer. Restart boopis and try again; if it happens again, restart Windows."
     } else {
@@ -481,13 +482,18 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_secret_service_gets_an_actionable_message() {
+    fn a_missing_keychain_is_one_sentence_naming_no_program() {
         let e = map(&keyring::Error::NoDefaultStore);
         assert_eq!(e.code(), "hx.secrets.unavailable");
+        let shown = e.to_string();
         if cfg!(target_os = "linux") {
-            assert!(
-                e.to_string().contains("Secret Service") && e.to_string().contains("GNOME Keyring")
+            assert_eq!(
+                shown,
+                "Your keychain didn't answer. Unlock it and try again."
             );
+        }
+        for named in ["GNOME", "KWallet", "Secret Service"] {
+            assert!(!shown.contains(named), "{shown}");
         }
     }
 }

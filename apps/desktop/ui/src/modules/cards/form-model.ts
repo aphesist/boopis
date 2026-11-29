@@ -15,7 +15,7 @@ export const PERMISSION: Readonly<Record<string, readonly [label: string, receip
 };
 /* the receipts are what you did, said back in one row ("You saved the key for OpenAI", REPASS.md 6d) */
 export const FORM_KINDS: Readonly<Record<string, KindTemplate>> = {
-  credential: { stamp: 'needs you', submit: 'Save key', busy: 'Saving to your keychain', done: (f) => f.receipt || 'You saved the key' + (f.provider ? ' for ' + f.provider : '') },
+  credential: { stamp: 'needs you', submit: 'Save key', busy: 'Saving', done: (f) => f.receipt || 'You saved the key' + (f.provider ? ' for ' + f.provider : '') },
   question: { stamp: 'needs you', submit: 'Answer', busy: 'Sending your answer', done: (_f, v) => (v ? 'You answered: ' + v : 'You answered') },
   approval: { stamp: 'needs you', submit: 'Approve', hold: true, cancel: 'Deny', busy: 'Approving', done: () => 'You approved it', cancelled: 'Denied' },
   permission: { stamp: 'needs you', submit: 'Allow once', busy: 'Writing the rule', done: (_f, _v, raw) => PERMISSION[raw]?.[1] ?? 'You answered', cancelled: 'Denied' },

@@ -82,7 +82,7 @@ chmod +x boopis_*.AppImage
 ./boopis_*.AppImage --appimage-extract-and-run   # without FUSE 2
 ```
 
-Keys you type into boopis are kept in your system keychain, so have a Secret Service running (GNOME Keyring, or KWallet 6 with its Secret Service enabled).
+Keys you type into boopis are kept in your system keychain. With no keychain running, boopis keeps them in an encrypted file in its own data folder, readable only by you (Settings › Models says which).
 
 ### macOS
 

@@ -26,6 +26,7 @@
     "allow-secret-set",
     "allow-secret-delete",
     "allow-secret-exists",
+    "allow-secret-store-kind",
     "allow-app-settings-get",
     "allow-app-settings-set",
     "allow-notify",

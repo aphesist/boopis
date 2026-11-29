@@ -86,7 +86,7 @@ describe('how a connector reads in the list', () => {
     expect(describeConnector(info()).where).toBe('python3 server.py');
     expect(describeConnector(info({ status: 'lazy', tools: null })).word).toBe('connects when used');
     expect(describeConnector(info({ plugin: 'acme' }))).toMatchObject({ state: 'plugin', canSignIn: false });
-    expect(describeConnector(info({ secrets: ['secret://connector.fakemcp/key'] })).hint).toContain('1 key in your keychain');
+    expect(describeConnector(info({ secrets: ['secret://connector.fakemcp/key'] })).hint).toContain('1 key saved');
     expect(describeConnector(info({ command: 'x'.repeat(200), args: [] })).hint.length).toBeLessThan(160);
   });
   it('sends every form value as text, lists joined by lines', () => {

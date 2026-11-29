@@ -476,6 +476,21 @@ describe('Models › Voice and speech', () => {
     await tick(6);
     expect(page().querySelector('#hx-set-voice')).toBeNull();
   });
+  it('names where keys are kept in one quiet line, and nothing outside the app (ADR-0068)', async () => {
+    for (const [kind, words] of [['keychain', 'Keys are stored in your keychain.'], ['file', 'Keys are stored in an encrypted file.']] as const) {
+      boot();
+      setSettingsHost({ keyStore: () => Promise.resolve(kind) });
+      openSettings('models');
+      await tick(6);
+      const line = page().querySelector('[data-part="key-store"] .k7-page__note');
+      expect(line?.textContent).toBe(words);
+      expect(line?.textContent).not.toMatch(/GNOME|KWallet|Secret Service/);
+    }
+    boot();
+    openSettings('models');
+    await tick(6);
+    expect(page().querySelector('[data-part="key-store"]')?.textContent).toBe('');
+  });
 });
 
 describe('Appearance, Keyboard, Diagnostics', () => {

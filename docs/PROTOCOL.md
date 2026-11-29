@@ -27,6 +27,7 @@ The UI never holds gateway tickets, tokens or keys.
 | `gateway_disconnect` | `{connection_id}` | `{}` |
 | `secret_set` / `secret_delete` | `{service, account, value?}` | `{}`. Writes go to the OS keychain. **There is no `secret_get` for the UI**; the plugin reads secrets through Hermes's `register_secret_source`, backed by the host |
 | `secret_exists` | `{service, account}` | `boolean`. For a form's "provided" state; never the value |
+| `secret_store_kind` | `{}` | `"keychain"` or `"file"`: where keys are kept (the encrypted file only on Linux with no keychain, ADR-0068). Settings › Models names it in one line |
 | `app_settings_get` / `app_settings_set` | typed settings (`{version, profile, notifications, gpu, speech_model}`, versioned and migrated; `speech_model` names a row of the dictation crate's model table, `null` for the default, and is read at start) | |
 | `notify` | `{title, body, action?}` | `{}`. Desktop notifications carry no action buttons; `action` is validated and ignored |
 | `pick_folder` | | `{path, home_relative}` or `null`: `~/x/y` under the user's home, absolute outside it |

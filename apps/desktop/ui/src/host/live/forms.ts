@@ -110,7 +110,7 @@ export function createFormsHost(opts: FormsOptions): FormsHost {
       try { ({ plain, secrets: targets } = splitSecrets(entry.model, { ...outcome.values, ...outcome.secrets })); } catch (e) { throw new Error(message(e)); }
       /* the keychain first: the plugin confirms each provided secret with the host before it tells the agent anything */
       for (const t of targets) {
-        try { await secrets.set(t.service, t.account, t.value); } catch (e) { throw new Error('The key could not be saved to your keychain: ' + words(e)); }
+        try { await secrets.set(t.service, t.account, t.value); } catch (e) { throw new Error('The key could not be saved: ' + words(e)); }
       }
       if (entry.model.source.kind === 'free-tier') {
         try { await opts.onFreeTierChoice?.(String(plain['choice'] ?? '')); } catch (e) { throw new Error(words(e)); }

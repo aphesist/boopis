@@ -93,9 +93,9 @@ export function mountVoice(host: HTMLElement, src: SpeechSource | undefined = da
       const key = input?.value.trim() ?? '';
       if (input) input.value = '';   /* the key leaves the page at once: it is only in the keychain from here */
       if (!key) { kit.notify('Paste the key first'); return; }
-      act(speech.setKey(p, key).then(() => speech.setVoice({ provider: p, localUrl: voice.localUrl })), 'Saved to your keychain');
+      act(speech.setKey(p, key).then(() => speech.setVoice({ provider: p, localUrl: voice.localUrl })), 'Saved on this computer');
     } else if (v === 'change-key') { hasKey = false; draw(); host.querySelector<HTMLInputElement>('#hx-voice-key')?.focus(); }
-    else if (v === 'remove-key' && (p === 'elevenlabs' || p === 'fish_audio')) act(speech.deleteKey(p), 'The key was removed from your keychain');
+    else if (v === 'remove-key' && (p === 'elevenlabs' || p === 'fish_audio')) act(speech.deleteKey(p), 'The key was removed');
     else if (v === 'save-url') {
       const url = host.querySelector<HTMLInputElement>('#hx-voice-url')?.value.trim() ?? '';
       if (!url) { kit.notify('Type the server’s speech address first'); return; }

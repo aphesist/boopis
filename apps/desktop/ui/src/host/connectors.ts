@@ -70,7 +70,7 @@ export function describeConnector(c: ConnectorInfo): ConnectorView {
   else if (c.status === 'connecting') word = 'connecting';
   else if (c.status === 'lazy') word = 'connects when used';
   else word = 'not connected yet';
-  const keys = c.secrets.length ? ` · ${String(c.secrets.length)} key${c.secrets.length === 1 ? '' : 's'} in your keychain` : '';
+  const keys = c.secrets.length ? ` · ${String(c.secrets.length)} key${c.secrets.length === 1 ? '' : 's'} saved` : '';
   const tone = !c.enabled ? null : needsSignIn || c.status === 'failed' ? 'attention' : c.status === 'connecting' ? 'busy' : null;
   return { name: c.name, state: !c.enabled ? 'off' : needsSignIn ? 'sign in' : 'on', word, hint: `${word} · ${shown}${keys}`, canSignIn: c.enabled && needsSignIn, tone, where: `${shown}${keys}` };
 }
@@ -340,7 +340,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
     const keys = c.secrets.length > 0;
     const spec: FormSpec = {
       id: 'connector.remove.' + c.name, kind: 'choice', title: `Remove ${c.name}?`, origin: { kind: 'host' }, defer: false,
-      why: keys ? 'Its keys stay in your keychain unless you delete them.' : 'Its sign-in goes with it.',
+      why: keys ? 'Its keys stay unless you delete them.' : 'Its sign-in goes with it.',
       schema: keys ? { properties: { keys: { type: 'string', title: 'Its keys', enum: ['keep', 'delete'], enumNames: ['Keep them in my keychain', 'Delete them too'], default: 'keep' } }, required: ['keys'] } : { properties: {} },
       submit: { label: 'Remove', hold: true }, cancel: { label: 'Keep it' }, receipt: `Removed ${c.name}`
     };
@@ -405,7 +405,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
   function drawAdd(): void {
     const rows: RowOpts[] = [];
     if (deps.openStore) rows.push({ label: 'From the store', control: kit.html.button({ label: 'Browse the store', size: 28, variant: 'primary', attrs: { 'data-add-store': '' } }) });
-    rows.push({ label: 'From a URL', sub: 'A remote server; its keys go to your keychain.', control: kit.html.button({ label: 'Add', size: 28, variant: 'tint', attrs: { 'data-add-url': '', 'aria-label': 'Add a connector from a URL' } }) });
+    rows.push({ label: 'From a URL', sub: 'A remote server; its keys stay on this computer.', control: kit.html.button({ label: 'Add', size: 28, variant: 'tint', attrs: { 'data-add-url': '', 'aria-label': 'Add a connector from a URL' } }) });
     rows.push({ label: 'From a command', sub: 'Runs on this computer as you.', control: kit.html.button({ label: 'Add', size: 28, variant: 'tint', attrs: { 'data-add-command': '', 'aria-label': 'Add a connector from a command' } }) });
     add.innerHTML = head('hx-conn-add-h', catalog.length ? 'Other ways to add' : 'Add') + kit.html.card({ variant: 'settings', rows });
     kit.wire(add);

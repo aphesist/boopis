@@ -22,6 +22,7 @@ const COMMANDS: &[&str] = &[
     "secret_set",
     "secret_delete",
     "secret_exists",
+    "secret_store_kind",
     "app_settings_get",
     "app_settings_set",
     "notify",

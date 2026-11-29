@@ -242,7 +242,7 @@ export function reviewSpec(plan: InstallPlan, o: ReviewOpts = {}): FormSpec {
   rows.push(['Adds', plan.components.length ? plan.components.map(componentWords).join('; ') : 'Nothing but its description.']);
   rows.push(['Runs', plan.code_runs.length ? plan.code_runs.map(runWords).join('; ') : 'Nothing: it adds no code that runs.']);
   rows.push(['Reaches', hostsWords(plan.hosts, o.verified)]);
-  if (plan.secrets.length) rows.push(['Keys', plan.secrets.map((s) => s.title + (s.optional ? ' (optional)' : '')).join('; ') + '. They go to your keychain.']);
+  if (plan.secrets.length) rows.push(['Keys', plan.secrets.map((s) => s.title + (s.optional ? ' (optional)' : '')).join('; ') + '. They stay on this computer.']);
   rows.push(['Writes', plan.files_written.length ? plan.files_written.map((f) => f.path + ' (' + f.purpose + ')').join('; ') : 'No files.']);
   rows.push(['Governed', plan.governed.text]);
   rows.push(['Check', scanWords(plan.scan.verdict) + (plan.scan.findings.length ? ': ' + plan.scan.findings.map((f) => f.text).join('; ') : '')]);
@@ -252,7 +252,7 @@ export function reviewSpec(plan: InstallPlan, o: ReviewOpts = {}): FormSpec {
   const properties: Record<string, import('../../data').FieldSchema> = {};
   const required: string[] = [];
   for (const s of plan.secrets) {
-    properties[s.id] = { type: 'string', title: s.title, 'x-secret': true, 'x-secret-ref': 'secret://store.' + plan.item_id + '/' + s.id, ...(s.env ? { description: 'Kept in your keychain and given to it as ' + s.env + '.' } : {}) };
+    properties[s.id] = { type: 'string', title: s.title, 'x-secret': true, 'x-secret-ref': 'secret://store.' + plan.item_id + '/' + s.id, ...(s.env ? { description: 'Kept on this computer and given to it as ' + s.env + '.' } : {}) };
     if (!s.optional) required.push(s.id);
   }
   if (plan.layer === 'connector' && plan.secrets.length && plan.sessions_open !== 0) {

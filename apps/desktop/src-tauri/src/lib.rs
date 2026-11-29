@@ -90,6 +90,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::secret_set,
             commands::secret_delete,
             commands::secret_exists,
+            commands::secret_store_kind,
             commands::app_settings_get,
             commands::app_settings_set,
             commands::notify,
@@ -572,7 +573,7 @@ pub fn run() {
                     tracing::debug!(error = %e, "could not emit the link state");
                 }
             });
-            let secrets: Arc<dyn secrets::SecretStore> = Arc::new(secrets::Keychain);
+            let secrets: Arc<dyn secrets::SecretStore> = secrets::host_store();
             // The free tier's browser challenge: each gateway link is watched for it, and a hidden window with no access to
             // the host runs it (free_tier/).
             let challenge = config::Challenge::default();

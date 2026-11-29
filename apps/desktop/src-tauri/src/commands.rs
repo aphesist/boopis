@@ -549,6 +549,17 @@ pub async fn secret_exists(
     Ok(found.is_some())
 }
 
+/// Where keys are kept on this computer: `keychain` (the OS keychain) or `file` (the encrypted file, on Linux with no keychain;
+/// ADR-0068). Settings names it in one line.
+#[tauri::command]
+#[specta::specta]
+pub async fn secret_store_kind() -> std::result::Result<String, HostError> {
+    let kind = tokio::task::spawn_blocking(|| crate::secrets::host_store().kind())
+        .await
+        .map_err(|e| crate::error::joined(&e))?;
+    Ok(kind.word().to_owned())
+}
+
 /// The host's settings (migrated when old).
 #[tauri::command]
 #[specta::specta]

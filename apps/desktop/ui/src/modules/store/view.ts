@@ -327,7 +327,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     const facts = [
       cardOf('about', 'About', [['Summary', it.summary], ...(it.tags?.length ? [['Topics', it.tags.join(', ')] as const] : [])]),
       warn.length ? cardOf('notes', 'Read first', warn) : '',
-      cardOf('reach', 'What it needs and reaches', [['Keys', it.secrets.length ? it.secrets.map((s) => s.title + (s.optional ? ' (optional)' : '')).join('; ') + '. They go to your keychain.' : 'None'], ['Hosts', hostsWords(it.hosts, it.verified)]]),
+      cardOf('reach', 'What it needs and reaches', [['Keys', it.secrets.length ? it.secrets.map((s) => s.title + (s.optional ? ' (optional)' : '')).join('; ') + '. They stay on this computer.' : 'None'], ['Hosts', hostsWords(it.hosts, it.verified)]]),
       cardOf('adds', 'What it adds', [['Contents', countsWords(it.components)], ['Tools and context', d.cost.tools == null ? 'Not known. Every tool loads in every session.' : `${plural(d.cost.tools, 'tool')}${d.cost.context_tokens == null ? '' : ', about ' + String(d.cost.context_tokens) + ' tokens'}. Every tool loads in every session.`]]),
       cardOf('prov', 'Where it comes from', [
         ['Source', `${srcLabel}${prov.source_tier && it.source !== 'boopis' ? ', which calls it ' + prov.source_tier : ''}`],
@@ -467,7 +467,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     };
     place(board(card(spec, sinkOf({
       async submit(_id, o) {
-        try { const u = await store.uninstall(r.item_id, { deleteSecrets: o.values['keys'] === 'delete' }); deps.notify([`Removed ${name}.`, u.kept_secrets.length ? 'Its keys stay in your keychain.' : ''].filter(Boolean).join(' ')); } catch (e) { throw new Error(errorText(e)); }
+        try { const u = await store.uninstall(r.item_id, { deleteSecrets: o.values['keys'] === 'delete' }); deps.notify([`Removed ${name}.`, u.kept_secrets.length ? 'Its keys stay on this computer.' : ''].filter(Boolean).join(' ')); } catch (e) { throw new Error(errorText(e)); }
         later(() => { show('installed'); });
       },
       cancel() { show(from); return Promise.resolve(); }

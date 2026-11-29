@@ -388,7 +388,7 @@ export function connectorSigninForm(server: string, provider: string, host: stri
     the host's and the plugin's too, so the form's own words are set here. */
 const ENDPOINT_WORDS: Readonly<Record<string, { title?: string; hint?: string; placeholder?: string }>> = {
   api_mode: { title: 'API' },
-  key: { hint: 'Kept in your keychain.' },
+  key: { hint: 'Kept on this computer.' },
   extra_models: { placeholder: 'One per line' }
 };
 function endpointWords(name: string, f: FieldSchema): FieldSchema {

@@ -23,6 +23,8 @@ export interface SettingsHost {
   desktop: () => boolean;
   localApi: () => LocalApiBridge | null;
   diagnostics: () => DiagnosticsHost | null;
+  /** where keys are kept (ADR-0068): the OS keychain, or the encrypted file on Linux with no keychain; null outside the app */
+  keyStore: () => Promise<'keychain' | 'file' | null>;
 }
 
 async function realDiagnostics(): Promise<DiagnosticsHost> {
@@ -59,7 +61,13 @@ let diag: Promise<DiagnosticsHost> | null = null;
 const real: SettingsHost = {
   desktop: inTauri,
   localApi: () => null,
-  diagnostics: () => null
+  diagnostics: () => null,
+  keyStore: async () => {
+    if (!inTauri()) return null;
+    const { commands } = await import('../../host/bindings');
+    const kind = await commands.secretStoreKind();
+    return kind === 'file' ? 'file' : kind === 'keychain' ? 'keychain' : null;
+  }
 };
 /** the host as Settings uses it; the desktop app's parts are made once, on first use */
 export const settingsHost: SettingsHost = { ...real };

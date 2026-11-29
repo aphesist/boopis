@@ -546,7 +546,7 @@ fn engine_for(bot: Option<&str>, resource_dir: Option<&Path>) -> crate::error::R
     let ops = GatewayMcp::new(supervisor, home);
     Ok(Engine::new(
         Arc::new(ops),
-        Arc::new(secrets::Keychain),
+        secrets::host_store(),
         Arc::new(NoBrowser),
         limits,
     ))

@@ -66,6 +66,11 @@ export const commands = {
 	secretDelete: (service: string, account: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("secret_delete", { service, account }, options),
 	/**  Whether a secret exists, for the form's "provided" state. Never returns the value. */
 	secretExists: (service: string, account: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("secret_exists", { service, account }, options),
+	/**
+	 *  Where keys are kept on this computer: `keychain` (the OS keychain) or `file` (the encrypted file, on Linux with no keychain;
+	 *  ADR-0068). Settings names it in one line.
+	 */
+	secretStoreKind: (options?: InvokeOptions) => __TAURI_INVOKE<string>("secret_store_kind", undefined, options),
 	/**  The host's settings (migrated when old). */
 	appSettingsGet: (options?: InvokeOptions) => __TAURI_INVOKE<AppSettings_Serialize>("app_settings_get", undefined, options),
 	/**  Replace the host's settings. The value is validated; nothing is half-applied. */
