@@ -538,7 +538,7 @@ describe('a bot’s own chat: "@" names a teammate', () => {
     expect(names).toContain('nina');
     expect(names).not.toContain('atlas');   /* the bot you are talking to is not offered */
     expect(names.every((n) => (n ?? '').startsWith('n'))).toBe(true);   /* what was typed after the "@" narrows the list */
-    expect(menu.textContent).toContain('atlas reads the name. The bot you name does not see this chat.');
+    expect(menu.textContent).toContain('The bot you name won’t see this chat.');
     rows.find((x) => x.dataset['value'] === 'nina')!.click();
     await flush();
     expect(c.value).toBe('ask @nina ');
@@ -564,7 +564,7 @@ describe('a live bot’s room has a live composer', () => {
     mount(l.provider);
     const id = S.sel as string;
     expect(q('.bt-composer-zone').hidden).toBe(false);
-    expect(q('.bt-room:not(.bt-group) .bt-log [data-kit~="EmptyState"]').textContent).toContain('Nothing here yet');
+    expect(q('.bt-room:not(.bt-group) .bt-log [data-kit~="EmptyState"]').textContent).toContain('Ask atlas anything.');
     q('.bt-composer').dispatchEvent(new CustomEvent('ui:send', { detail: { text: 'hello' } }));
     expect(l.sent).toEqual([[id, 'hello', 'bots']]);
     q('#hx-right-bots [data-kit~="Segmented"] [data-value="library"]').click();

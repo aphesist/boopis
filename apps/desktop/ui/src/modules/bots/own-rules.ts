@@ -75,9 +75,9 @@ export function ownCount(b: Pick<Bot, 'id' | 'name' | 'cfg'>, kinds: readonly Ch
   return { rules: list.filter((r) => !r.draft).length, drafts: list.filter((r) => r.draft).length };
 }
 
-/** a bot's status as Settings › Bots says it: only what differs from every bot's ("Follows your rules", "2 rules of its own", "$5 cap") */
+/** a bot's status as Settings › Bots says it: only what differs from every bot's ("2 rules of its own", "$5 cap"); nothing for a bot that follows your rules */
 export function botStatus(b: Pick<Bot, 'id' | 'name' | 'cfg'>, kinds: readonly Choice[], rules: readonly Rule[] | null): string {
   const n = ownCount(b, kinds, rules);
-  const own = n.rules ? n.rules + (n.rules === 1 ? ' rule of its own' : ' rules of its own') : 'Follows your rules';
+  const own = n.rules ? n.rules + (n.rules === 1 ? ' rule of its own' : ' rules of its own') : '';
   return [own, n.drafts ? n.drafts + (n.drafts === 1 ? ' draft' : ' drafts') + ' to finish' : '', b.cfg.cap ? '$' + b.cfg.cap + ' cap' : ''].filter(Boolean).join(' · ');
 }

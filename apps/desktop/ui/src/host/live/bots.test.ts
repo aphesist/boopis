@@ -410,7 +410,7 @@ describe('the settings sheet edits the real profile, and shows the diff first', 
   });
   it('turns Governed on only on a frontier model, and says why it will not otherwise', async () => {
     const { h, bots } = await open();
-    await expect(bots.source.admin!.saveOwn('atlas', { cfg: { gov: 'governed' } })).rejects.toThrow('atlas runs on fake-a. Governed mode needs a frontier model.');
+    await expect(bots.source.admin!.saveOwn('atlas', { cfg: { gov: 'governed' } })).rejects.toThrow('Governed mode needs a frontier model, and atlas runs on fake-a.');
     expect(h.main.calls.some((c) => c.method === 'plugin.boopis.bots.write')).toBe(false);   // nothing was saved
     h.describes['atlas']!['model'] = { provider: 'claude-subscription-directsdk-experimental', default: 'opus' };
     await bots.source.admin!.open('atlas');
@@ -727,7 +727,7 @@ describe('a conversation with a teammate is a session of its own profile', () =>
     const thread = bots.source.snapshot().threads['atlas']!;
     expect(thread.map((m) => m.kind)).toEqual(['text', 'note']);   // the engine's sentence is gone, the note says it
     const note = thread[1]!;
-    expect(note.kind === 'note' && note.text).toMatch(/^atlas can’t reach its model\. Check that you are signed in in Settings, Models/);
+    expect(note.kind === 'note' && note.text).toBe('atlas can’t reach its model.');
     expect(JSON.stringify(thread)).not.toMatch(/hermes|Unknown provider/i);
     expect(events.some((e) => e.type === 'thread')).toBe(true);
     expect(events.filter((e) => e.type === 'run').pop()).toMatchObject({ running: false });

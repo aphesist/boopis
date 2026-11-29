@@ -12,7 +12,7 @@
    a conversation with it                                     a session of its own profile on its own link (`./bot-chat.ts`)
    Nothing is written to a Hermes file here, and nothing is invented: what Hermes did not answer is null and says why in
    `info.notes`. */
-import { sentenceFor, unlessEngine } from '../errors';
+import { unlessEngine } from '../errors';
 import { CONFIRM_MODEL } from '../bots-bridge';
 import type { BotsBridge } from '../bots-bridge';
 import { isFrontier } from '../../data/frontier';
@@ -92,7 +92,7 @@ const NOTICE_TRIES = 8;
 export function governedRefusal(name: string, provider: string | null | undefined, model: string | null | undefined): string | null {
   const m = (model ?? '').trim();
   if (m && isFrontier(provider ?? '', m)) return null;
-  return (m ? name + ' runs on ' + m + '. ' : name + ' has no model yet. ') + sentenceFor('hx.bots.governed_needs_frontier');
+  return 'Governed mode needs a frontier model, and ' + name + (m ? ' runs on ' + m + '.' : ' has none yet.');
 }
 
 export function createLiveBots(deps: BotsDeps): LiveBots {

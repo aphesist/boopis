@@ -58,12 +58,12 @@ function build(editId: string | null): void {
   const enough = S.bots.length >= min;
 
   const lead = old
-    ? 'The members of a group are fixed when it is made, so this makes a new group called ' + old.name + ' with the bots you pick and archives this one. Its messages stay in Archived.'
-    : 'A group is a conversation among ' + min + ' to ' + max + ' of your bots and you. ' + src.nature;
+    ? 'Makes a new group with your picks and archives this one.'
+    : 'A conversation with ' + min + ' to ' + max + ' of your bots.';
   const rows = S.bots.map((b) => kit.html.optionRow({ label: b.name, meaning: b.role || ' ', check: true, value: b.id, leadHTML: kit.html.avatar({ bot: b, size: 20, still: true }), attrs: { role: 'checkbox', tabindex: '0', 'data-member': b.id, 'aria-label': b.name } }));
   const members = enough
     ? '<div class="bt-members" role="group" aria-label="Members">' + rows.join('') + '</div><p class="k7-pane__note bt-count" role="status" aria-live="polite"></p>'
-    : kit.html.emptyState({ text: 'Make another bot first: a group needs two.' });
+    : kit.html.emptyState({ text: 'A group needs two bots.' });
   const dlg = kit.wire(frag(kit.html.dialog({
     title: old ? 'Members of ' + old.name : 'New group', scrim: false, id: 'bt-new-group-dialog',
     body: '<p class="k7-pane__note">' + esc(lead) + '</p>' +
@@ -81,7 +81,7 @@ function build(editId: string | null): void {
 
   const paint = (): void => {
     const n = picked.size;
-    if (count) count.textContent = n < min ? 'Pick ' + (min - n === 1 && n ? 'one more' : min + ' or more') + '. ' + n + ' of ' + max + '.' : n + ' of ' + max + (n === max ? ', the most a group holds.' : '.');
+    if (count) count.textContent = n + ' of ' + max + (n < min ? ', pick ' + (min - n === 1 && n ? 'one more' : min + ' or more') : n === max ? ', the most a group holds' : '');
     go.disabled = n < min || n > max || !!why || !enough;
     for (const r of dlg.querySelectorAll<HTMLElement>('[data-member]')) {
       const on = picked.has(r.dataset['member'] ?? '');

@@ -95,7 +95,7 @@ describe('the engine\'s own refusals (ADR-0031)', () => {
     const raw = GatewayError.fromFrame(-32000, 'hermes refused updates.check: OSError: [Errno 13]', { reason: 'x' });
     expect(raw.code).toBe('hx.engine.refused');
     expect(raw.message).not.toMatch(/hermes|OSError/i);
-    expect(raw.message).toContain('Diagnostics');
+    expect(raw.message).toBe('boopis’s engine could not do that.'.replace('’', "'"));
     expect(raw.data).toEqual({ reason: 'x' });
     expect(engineDetails().at(-1)?.detail).toContain('OSError');
     const ours = GatewayError.fromFrame(-32000, 'The ledger could not be opened.', { code: 'hx.ledger.unavailable' });

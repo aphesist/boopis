@@ -179,20 +179,11 @@ pub fn turn_failed_words(name: &str, raw: &str, reason: Option<&str>) -> String 
             .iter()
             .any(|w| lower.contains(w)));
     if reaching {
-        format!(
-            "{name} can't reach its model. {}",
-            crate::error::sentence("hx.bots.model_unreachable")
-        )
+        format!("{name} can't reach its model.")
     } else if limited {
-        format!(
-            "{name}'s model is asking it to slow down. {}",
-            crate::error::sentence("hx.provider.rate_limited")
-        )
+        format!("{name}'s model asked it to slow down.")
     } else {
-        format!(
-            "{name} could not reply. {}",
-            crate::error::sentence("hx.bots.turn_failed")
-        )
+        format!("{name} could not reply.")
     }
 }
 

@@ -98,7 +98,7 @@ describe('a group is an engine room of local profiles', () => {
   });
   it('says why when the engine has no group chat, or its room worker is off', async () => {
     const off = await open((x) => { x.driver = false; });
-    expect(off.g.source.note()).toMatch(/not running/);
+    expect(off.g.source.note()).toBe('Restart boopis to start group chat.');
     const none = await open((x) => { x.call = (m: string) => Promise.reject(Object.assign(new Error('unknown method ' + m), { rpcCode: -32601 })); });
     expect(none.g.source.note()).toMatch(/no group chat/);
   });
@@ -148,7 +148,7 @@ describe('talking to a group', () => {
     e.push('r1', 'room.activity', { status: 'bounded', discussion_event_id: 'd1', thread_id: 'main', reason_code: 'x' });
     await g.source.open('r1');
     const notes = g.source.snapshot().threads['r1']!;
-    expect(notes).toMatchObject([{ kind: 'note', text: 'Nina could not reply. Try again. If it keeps failing, the details are in Settings, General, Diagnostics.' }, { kind: 'note', more: 'd1' }]);
+    expect(notes).toMatchObject([{ kind: 'note', text: 'Nina could not reply.' }, { kind: 'note', more: 'd1' }]);
     expect(JSON.stringify(notes)).not.toMatch(/Traceback/);   // the engine's words stay out of the thread
     await g.source.continueTalk('r1', 'd1');
     expect(e.calls.find((c) => c.method === 'groups.continue')!.params).toEqual({ room_id: 'r1', discussion_event_id: 'd1' });

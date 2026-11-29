@@ -95,11 +95,11 @@ describe('the board view', () => {
     expect(r.host.textContent).toContain('Nothing on news yet');
     r = mount(source({ default: v('default', []) }));
     r.view.show({ id: 'g', name: 'paper past' }); await r.view.settled(); await tick();
-    expect(r.host.textContent).toContain('No board is named like paper past');
+    expect(r.host.textContent).toContain('Choose a board above.');
     expect(r.host.querySelector('#hx-board-pick')).toBeTruthy();
     r = mount(source({}, []));
     r.view.show({ id: 'g', name: 'paper past' }); await r.view.settled(); await tick();
-    expect(r.host.textContent).toContain('No kanban board yet');
+    expect(r.host.textContent).toContain('A board named paper-past shows here.');
     expect(r.host.textContent).toContain('paper-past');
     r = mount(undefined);
     r.view.show({ id: 'g', name: 'x' }); await r.view.settled(); await tick();
@@ -125,7 +125,7 @@ describe('the board view', () => {
     const { host, view } = mount(source(views), 50);
     vi.useFakeTimers();
     view.show({ id: 'g1', name: 'paper past' }); await view.settled(); await tick();
-    expect(host.textContent).toContain('The board could not be read');
+    expect(host.textContent).toContain('Trying again shortly.');
     expect(host.textContent).toContain('The engine is not running.');
     views['paper-past'] = v('paper-past', [task({ title: 'Back again', status: 'ready' })]);
     await vi.advanceTimersByTimeAsync(60); await tick(10);

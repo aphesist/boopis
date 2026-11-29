@@ -534,7 +534,7 @@ export function stopTalk(): boolean {
   const g = group(S.groupSel); if (!g) return false;
   const held = g.queued.length;
   const was = groups().stop(g.id);
-  if (was) kit.notify('Stopped ' + g.name + (held ? '. The message waiting goes out now.' : ''));
+  if (was) kit.notify('Stopped ' + g.name + (held ? ', and the waiting message goes out now.' : ''));
   return was;
 }
 

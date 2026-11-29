@@ -104,7 +104,7 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
   }
   function paintRoutines(): void {
     routines.textContent = '';
-    if (!jobsKnown) { routines.append(el('p', { class: 'k7-pane__note bt-routine-note', role: 'listitem', text: 'Unknown. ' + (info.notes.jobs ?? 'boopis could not read its schedule.') })); return; }
+    if (!jobsKnown) { routines.append(el('p', { class: 'k7-pane__note bt-routine-note', role: 'listitem', text: info.notes.jobs ?? 'Its schedule could not be read.' })); return; }
     if (!(info.jobs ?? []).length && !pend.add.length) routines.append(el('p', { class: 'k7-pane__note bt-routine-note', role: 'listitem', text: 'No routines yet.' }));
     for (const j of info.jobs ?? []) {
       const going = pend.remove.has(j.id);

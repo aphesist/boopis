@@ -5,7 +5,7 @@
      editable" per bot and per group, which their own menus are), so it is a value. There is no default cap and no default rules: a new
      bot has no cap and follows your rules (the owner: "no limit as a default would be better");
    - "Your bots": each bot's orb at the rail's size, at rest as the rail draws it, its name, and a line of its role and only what differs
-     from every bot ("Follows your rules", "2 rules of its own", "$5 cap"); Open goes to its sheet; its menu (the kit's Menu) holds
+     from every bot ("2 rules of its own", "$5 cap"); Open goes to its sheet; its menu (the kit's Menu) holds
      Archive (then S33's line with Undo, the archive's own way back) and Delete (the sheet's flow: what goes, Archive instead, a second
      press; `delete-flow.ts`), Delete only where the provider can delete; "New bot" opens the new-bot form;
    - "Archived": each archived bot with Restore and Delete; hidden when none. */

@@ -24,7 +24,7 @@ export function gettingStartedRows(o: { desktop: boolean; bots: boolean }): RowO
   const l = ledger();
   const word = (done: boolean, later = false): string => (later ? 'Later' : done ? 'Done' : 'Not yet');
   return [
-    ...(o.desktop ? [{ label: 'Setup: the model', control: actionsHTML(buttonHTML('Run it again', { attrs: { 'data-start': 'setup' } })) }] : []),
+    ...(o.desktop ? [{ label: 'Model setup', control: actionsHTML(buttonHTML('Run it again', { attrs: { 'data-start': 'setup' } })) }] : []),
     { label: 'Sessions', value: word(l.sessions === 'done', l.sessions === 'skipped'), control: actionsHTML(buttonHTML(l.sessions === 'skipped' ? 'Start' : 'Run it again', { attrs: { 'data-start': 'sessions' } })) },
     ...(o.bots ? [{ label: 'Bots, with the boopis bot', value: word(l.bots === 'done', l.bots === 'later'), control: actionsHTML(buttonHTML(l.bots === 'done' ? 'Run it again' : 'Start', { attrs: { 'data-start': 'bots' } })) }] : [])
   ];

@@ -33,7 +33,7 @@ function libraryHTML(b: Bot): string {
   const on = (list: readonly { enabled: boolean }[] | null): string => (list === null ? 'unknown' : count(list.filter((x) => x.enabled).length, 'on', 'on') + ' of ' + list.length);
   return (sessions.length
     ? '<h3 class="k7-pane__sec">Recent sessions</h3>' + kit.html.card({ variant: 'pane', rows: sessions.map((x) => ({ label: x.title || 'Untitled session', value: x.when, action: 'opens the session', attrs: { 'data-session': x.id } })) })
-    : '<p class="k7-pane__none">' + esc(info.sessions === null ? 'Its sessions are unknown. ' + (info.notes.sessions ?? '') : b.name + ' has not run a session yet.') + '</p>') +
+    : '<p class="k7-pane__none">' + esc(info.sessions === null ? info.notes.sessions ?? 'Its sessions could not be read.' : b.name + ' has not run a session yet.') + '</p>') +
     '<h3 class="k7-pane__sec">It can use</h3>' + kit.html.card({ variant: 'pane', rows: [{ label: 'Skills', value: on(info.skills), action: 'opens its settings', attrs: { 'data-settings': 'role' } }, { label: 'Toolsets', value: on(info.toolsets), action: 'opens its settings', attrs: { 'data-settings': 'role' } }] });
 }
 /** what the bot is for, its description (the profile's own), at the top of either tab, always (row rule K02 shows it in the row only

@@ -352,9 +352,10 @@ describe('Bots', () => {
     expect(q('[data-fallback]').textContent).toBe('10 turns');
     expect(botRow('atlas').querySelector('[data-kit~="Avatar"] orb-avatar')).not.toBeNull();
     expect(botRow('atlas').querySelector('[data-kit~="Avatar"]')?.getAttribute('data-size')).toBe(window.innerWidth < 1200 ? '28' : '36');   /* Automatic: compact under 1200 */
-    expect(botRow('atlas').textContent).toContain('reviewer · Follows your rules');
+    expect(botRow('atlas').textContent).toContain('reviewer');
+    expect(botRow('atlas').textContent, 'nothing for a bot that follows your rules').not.toContain('Follows your rules');
     expect(botRow('nina').textContent).toContain('1 rule of its own');
-    expect(botRow('kai').textContent).toContain('Follows your rules · $5 cap');
+    expect(botRow('kai').textContent).toContain('$5 cap');
     expect(page().textContent).not.toMatch(/default cap|No cap/i);
     const seen: string[] = [];
     on('hx:bot-settings', (d) => { seen.push(String(d.id)); });

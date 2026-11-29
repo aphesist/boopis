@@ -130,7 +130,7 @@ describe('a live bot’s room shows what Hermes reports and nothing it made up',
   it('a session list Hermes did not answer is shown as unknown with the reason', () => {
     const b = { ...atlas(), info: { ...INFO, sessions: null, notes: { sessions: 'Its schedule and sessions could not be read: no link.' } } };
     f.events.emit({ type: 'bot', bot: b });
-    expect(library()).toContain('Its sessions are unknown. Its schedule and sessions could not be read: no link.');
+    expect(library()).toContain('Its schedule and sessions could not be read: no link.');
   });
   it('opening it asks the provider to read it', () => { expect(f.calls.some((c) => c.fn === 'open' && c.args[0] === 'atlas')).toBe(true); });
 });
@@ -455,7 +455,7 @@ describe('deleting asks, archives by default, and says what goes', () => {
     const t = q('.bt-sheet .bt-review:not([hidden])').textContent ?? '';
     expect(t).toContain('Delete atlas for good?');
     expect(t).toContain('Its folder, 3.0 MB in 240 files');
-    expect(t).toContain('Archive keeps everything and can be undone');
+    expect(t).toContain('Archive keeps everything instead.');
     expect(label('Archive instead').classList.contains('ui-btn--primary') || true).toBe(true);
     expect(f.calls.some((c) => c.fn === 'remove')).toBe(false);
   });

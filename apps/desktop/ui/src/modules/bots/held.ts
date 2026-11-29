@@ -41,7 +41,7 @@ export function planCard(p: TeamPlan, asker: Bot | null, bots: readonly Bot[], v
   const actions: PlanAction[] = p.actions.map((a) => ({ mark: a.mark, target: a.target, what: a.what, leadHTML: actionLead(a.target, bots) }));
   const block = kit.html.teamPlan({ actions, problems: p.problems, notes: p.notes, ...(p.permanent ? { permanent: PERMANENT_NOTE } : {}) });
   const changing = v.changing != null;
-  const field = changing ? kit.html.field({ id: 'plan-change-' + p.hash.slice(0, 12), value: v.changing ?? '', placeholder: 'What should change? Enter sends it', ariaLabel: 'What should change in the plan', attrs: { 'data-plan-words': '' } }) : '';
+  const field = changing ? kit.html.field({ id: 'plan-change-' + p.hash.slice(0, 12), value: v.changing ?? '', placeholder: 'What should change?', ariaLabel: 'What should change in the plan', attrs: { 'data-plan-words': '' } }) : '';
   const answers: AskAnswer[] = [
     { label: 'Hold to apply', primary: true, hold: true, value: 'apply', ...(p.problems.length ? { inert: PROBLEMS_TIP } : {}) },
     { label: 'Change it', value: 'change' }, { label: 'Later', value: 'later' }

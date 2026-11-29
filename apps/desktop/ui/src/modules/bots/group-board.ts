@@ -150,19 +150,19 @@ export function mountBoard(host: HTMLElement, deps: BoardDeps): BoardView {
       if (!group) return;
       if (slug === null || !boards.some((b) => b.slug === slug)) slug = boardFor(group.name, boards, loadBoardChoice(group.id));
       if (slug === null) {
-        empty(boards.length ? 'No board is named like ' + group.name + ': choose one above.' : 'No kanban board yet: one named ' + (slugOf(group.name) || 'like this group') + ' shows here.'); note(''); return;
+        empty(boards.length ? 'Choose a board above.' : 'A board named ' + (slugOf(group.name) || 'like this group') + ' shows here.'); note(''); return;
       }
       drawBar();
       const v = await src.view(slug);
       if (mine !== gen) return;
       const sig = JSON.stringify(v);
       if (sig !== last) { last = sig; drawView(v); }
-      note('Read ' + now().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '. It reads again while this is open.');
+      note('Read ' + now().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     } catch (e) {
       if (mine !== gen) return;
       last = '';
-      empty('The board could not be read: ' + message(e));
-      note('It will try again in a few seconds.');
+      empty(message(e));
+      note('Trying again shortly.');
     }
   }
   const schedule = (): void => {

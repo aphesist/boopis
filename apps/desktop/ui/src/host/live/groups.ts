@@ -45,7 +45,7 @@ const GRACE_MS = 45_000;
 /** how long a room is followed for a held message (a turn may run half an hour: `turn_timeout_seconds` is 1830) */
 const HOLD_WATCH_MS = 3 * 60 * 60_000;
 export const NO_GROUPS = 'This version of boopis’s engine has no group chat.';
-export const GROUPS_OFF = 'Group chat is not running in the engine. Restart boopis and try again.';
+export const GROUPS_OFF = 'Restart boopis to start group chat.';
 
 export interface GroupsDeps {
   client: GatewayClient;

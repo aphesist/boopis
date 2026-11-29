@@ -25,7 +25,7 @@ const PROVIDERS: ReadonlyArray<{ value: VoiceProvider | 'none'; label: string; d
   { value: 'none', label: 'None', desc: 'No voice.' },
   { value: 'elevenlabs', label: 'ElevenLabs', desc: 'Needs an API key.' },
   { value: 'fish_audio', label: 'Fish Audio', desc: 'Needs an API key.' },
-  { value: 'local', label: 'A server on this computer', desc: 'An OpenAI-compatible server, like Kokoro or Piper.' }
+  { value: 'local', label: 'A server on this computer', desc: 'OpenAI-compatible, like Kokoro or Piper.' }
 ];
 const providerLabel = (p: VoiceProvider | null): string => PROVIDERS.find((x) => x.value === (p ?? 'none'))?.label ?? 'None';
 
@@ -45,8 +45,8 @@ export function mountVoice(host: HTMLElement, src: SpeechSource | undefined = da
     const p = voice.provider;
     const keyRow: RowOpts[] = p === 'elevenlabs' || p === 'fish_audio'
       ? [hasKey
-        ? { label: 'API key', sub: 'Kept in your system’s keychain.', control: actionsHTML(buttonHTML('Change', { attrs: { 'data-voice': 'change-key' } }), buttonHTML('Remove', { variant: 'ghost', attrs: { 'data-voice': 'remove-key', 'aria-label': 'Remove the ' + providerLabel(p) + ' key' } })) }
-        : { label: 'API key', sub: 'Stays in your system’s keychain.', control: kit.html.field({ id: 'hx-voice-key', secret: true, ariaLabel: providerLabel(p) + ' API key', placeholder: 'Paste the key' }) + actionsHTML(buttonHTML('Save', { variant: 'primary', attrs: { 'data-voice': 'save-key' } })) }]
+        ? { label: 'API key', control: actionsHTML(buttonHTML('Change', { attrs: { 'data-voice': 'change-key' } }), buttonHTML('Remove', { variant: 'ghost', attrs: { 'data-voice': 'remove-key', 'aria-label': 'Remove the ' + providerLabel(p) + ' key' } })) }
+        : { label: 'API key', control: kit.html.field({ id: 'hx-voice-key', secret: true, ariaLabel: providerLabel(p) + ' API key', placeholder: 'Paste the key' }) + actionsHTML(buttonHTML('Save', { variant: 'primary', attrs: { 'data-voice': 'save-key' } })) }]
       : p === 'local'
         ? [{ label: 'Speech address', control: kit.html.field({ id: 'hx-voice-url', inputType: 'url', ariaLabel: 'Speech address', value: voice.localUrl ?? '', placeholder: 'http://127.0.0.1:8880/v1/audio/speech', mono: true }) + actionsHTML(buttonHTML('Save', { variant: 'primary', attrs: { 'data-voice': 'save-url' } })) }]
         : [];

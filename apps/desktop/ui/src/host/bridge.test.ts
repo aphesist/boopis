@@ -82,7 +82,7 @@ describe('the typed bridge', () => {
     expect(asHostError(new Error('boom')).code).toBe('hx.host.unknown');
     const plain = asHostError('TypeError: undefined is not a function');
     expect(plain.message).not.toContain('TypeError');
-    expect(plain.message).toContain('Try again');
+    expect(plain.message).toBe('boopis could not do that.');
     expect(engineDetails().some((d) => d.detail.includes('TypeError'))).toBe(true);
     const e = new HostError('hx.x', 'm');
     expect(asHostError(e)).toBe(e);

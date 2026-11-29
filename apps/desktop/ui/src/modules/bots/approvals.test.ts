@@ -35,7 +35,7 @@ describe('a bot\'s own rules', () => {
     ]);
   });
   it('Settings › Bots says only what differs: its own rules, drafts to finish, a cap', () => {
-    expect(botStatus(botOf('kai'), APPROVALS, null)).toBe('Follows your rules');
+    expect(botStatus(botOf('kai'), APPROVALS, null), 'a bot that follows your rules says nothing').toBe('');
     expect(botStatus({ ...botOf('kai', { ...ALLOW, deploys: 'ask' }), cfg: { ...botOf('kai').cfg, approvals: { ...ALLOW, deploys: 'ask', push: 'block' }, cap: '5' } }, APPROVALS, [DRAFT])).toBe('2 rules of its own · 1 draft to finish · $5 cap');
   });
   it('"Open" on a receipt goes to the asker\'s sheet when a draft names it, else Settings › Approvals', () => {

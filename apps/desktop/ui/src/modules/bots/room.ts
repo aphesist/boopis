@@ -96,7 +96,7 @@ function buildRoom(): void {
   const scroll = el('div', { class: 'bt-scroll ' + scrollClass({ ground: true }) });
   const col = el('div', { class: 'bt-col' });
   const log = el('div', { class: 'bt-log', role: 'log', 'aria-label': 'Messages' });
-  if (data().info.preview.has('bots')) col.append(el('p', { class: 'bt-preview', role: 'note', text: 'Preview. These bots are sample data and are not connected to boopis yet.' }));
+  if (data().info.preview.has('bots')) col.append(el('p', { class: 'bt-preview', role: 'note', text: 'Preview with sample bots.' }));
   /* what a bot's chat must still offer and no board draws yet (owner questions): the "made outside boopis" mark (owner decision,
      19 November) and New session with a live bot. They sit on one quiet line over the thread, only when there is one to show */
   const top = el('div', { class: 'bt-topline', hidden: true });
@@ -183,7 +183,7 @@ function renderThread(b: Bot): void {
     /* EmptyState: one line where the conversation would be (why it cannot be messaged, when it cannot); the bot's own ideas as answer
        chips (the AskCard's) to start from. A live bot's earlier sessions are in its details, under Library (no board draws an empty
        chat: an owner question) */
-    const e = kit.emptyState({ text: data().info.unavailable['bots.send'] ?? 'Nothing here yet. Ask ' + b.name + ' something.' });
+    const e = kit.emptyState({ text: data().info.unavailable['bots.send'] ?? 'Ask ' + b.name + ' anything.' });
     if (b.ideas.length) {
       const ideas = el('div', { class: 'bt-ideas' }, b.ideas.map((t) => { const btn = kit.chip({ label: t, variant: 'answer' }); btn.addEventListener('click', () => setDraft(t)); return btn; }));
       e.append(ideas);
@@ -481,7 +481,7 @@ function buildComposer(host: HTMLElement): void {
   const tools = composeTools(slot, {
     botId: () => S.sel,
     mentions: {
-      label: 'Bots', foot: () => (bot(S.sel)?.name ?? 'This bot') + ' reads the name. The bot you name does not see this chat.',
+      label: 'Bots', foot: () => 'The bot you name won’t see this chat.',
       chips: (t) => mentionChips(t, mentionCtx(S.bots.filter((x) => x.id !== S.sel).map((x) => ({ ...x, id: x.id, name: x.name })))),
       entries: () => S.bots.filter((x) => x.id !== S.sel).map((x) => ({ value: x.id, label: x.name, ...(x.role ? { desc: x.role } : {}), leadHTML: orbHtml(x, { size: 16, still: true }) }))
     }

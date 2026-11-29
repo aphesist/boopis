@@ -1,9 +1,9 @@
 /* A bot's turn that failed, in boopis's words (ADR-0031): a room's `turn.failed` and a one-to-one chat's `message.complete` with
    `status: error` carry the engine's own sentence ("Unknown provider '...'. Check 'hermes model'..."), which the app never shows.
-   The words name the bot, say what happened in a stable code of the catalog (`crates/hx-proto/errors.json`) and the next step;
+   The words name the bot, say in one sentence what happened, under a stable code of the catalog (`crates/hx-proto/errors.json`);
    the engine's text is kept for Settings, General, Diagnostics (`keepDetail`). The engine's own failure vocabulary
    (`tools/bot_failure_reasons.py`, a room's `reason_code`) decides when it is there; the text is read only when it is not. */
-import { keepDetail, sentenceFor } from '../errors';
+import { keepDetail } from '../errors';
 
 /** the engine's reason codes, by what the person can do about them */
 const REACHING: ReadonlySet<string> = new Set(['provider_auth_or_access', 'missing_config', 'model_unavailable']);
@@ -28,8 +28,8 @@ export function turnFailedWords(name: string, raw: string, reason?: string | nul
   const code = turnFailedCode(raw, reason);
   if (raw.trim()) keepDetail(code, raw.trim());
   switch (code) {
-    case 'hx.bots.model_unreachable': return name + ' can’t reach its model. ' + sentenceFor(code);
-    case 'hx.provider.rate_limited': return name + '’s model is asking it to slow down. ' + sentenceFor(code);
-    default: return name + ' could not reply. ' + sentenceFor(code);
+    case 'hx.bots.model_unreachable': return name + ' can’t reach its model.';
+    case 'hx.provider.rate_limited': return name + '’s model asked it to slow down.';
+    default: return name + ' could not reply.';
   }
 }

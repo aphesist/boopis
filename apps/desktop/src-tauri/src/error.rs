@@ -460,7 +460,11 @@ mod tests {
         let seen: HostError = joined.into();
         assert!(!seen.message.contains("panicked"), "{}", seen.message);
         assert!(!seen.message.contains("CryptoProvider"), "{}", seen.message);
-        assert!(seen.message.contains("Try again"), "{}", seen.message);
+        assert!(
+            seen.message.contains("nothing was changed"),
+            "{}",
+            seen.message
+        );
         assert!(
             recent()
                 .iter()

@@ -12,7 +12,7 @@ const gid = (p: string): string => p + (++n).toString(36);
 export const ROUND_LIMIT_DEFAULT = 10;
 /** the cap on turns a bot without its own has for `boopis run --bot` (the host's `bots/limit.rs`) */
 export const TURN_LIMIT_DEFAULT = 10;
-export const GROUP_NATURE = 'Each member reads what you write and what the others said, and answers in its own words. Write @name to ask one of them.';
+export const GROUP_NATURE = 'Write to everyone, or @name to ask one.';
 export const memberOf = (b: Pick<Bot, 'id' | 'name'>): GroupMember => ({ id: b.id, profile: b.id, handle: b.id, name: b.name });
 
 export interface MockGroupsOptions { bots: () => readonly Bot[]; simulate: boolean; seed: boolean; /** the second sample room: a team at work on an episode (markdown, mentions, paths, code, rounds) */ paper?: boolean }
