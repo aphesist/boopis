@@ -47,7 +47,7 @@ describe('the launch', () => {
   });
   it('approvals off, or not readable, make the governed steps unavailable: boopis could not ask', () => {
     const off = capabilitiesFrom(base({ plugin: { capabilities: [], hx: { ok: true }, approvals: { mode: 'off' } } }));
-    expect(why(off.launch.careful.supervised)).toMatch(/Approvals are off/);
+    expect(why(off.launch.careful.supervised)).toMatch(/approvals are off/);
     expect(why(off.launch.careful.supervised)).not.toMatch(/Hermes/);
     const unknown = capabilitiesFrom(base({ plugin: { capabilities: [], hx: { ok: true }, approvals: { mode: null } } }));
     expect(unknown.launch.careful.supervised.ok).toBe(false);

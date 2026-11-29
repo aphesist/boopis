@@ -49,7 +49,7 @@ export function teamPlansSource(d: HeldDeps): TeamPlansSource {
   const subs = new Set<() => void>();
   let off: Promise<() => void> | null = null;
   const one = async (hash: string, ran: Promise<unknown>): Promise<TeamPlan> => {
-    try { const p = planFrom(await ran) ?? planFrom(await d.planGet(hash)); if (!p) throw new Error('There is no such plan. Make a new one.'); subs.forEach((f) => { f(); }); return p; } catch (e) { throw why(e); }
+    try { const p = planFrom(await ran) ?? planFrom(await d.planGet(hash)); if (!p) throw new Error('That plan is not there any more.'); subs.forEach((f) => { f(); }); return p; } catch (e) { throw why(e); }
   };
   return {
     async list() {

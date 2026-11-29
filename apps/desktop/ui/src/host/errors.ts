@@ -17,7 +17,7 @@ export const ENGINE_REFUSED = 'hx.engine.refused';
 
 /** the catalog's sentence for `code`, else the engine fallback's */
 export function sentenceFor(code: string): string {
-  return SENTENCES.get(code) ?? SENTENCES.get(ENGINE_REFUSED) ?? 'boopis could not do that. Try again.';
+  return SENTENCES.get(code) ?? SENTENCES.get(ENGINE_REFUSED) ?? 'boopis could not do that.';
 }
 
 /** whether `text` names the engine, which the UI never shows */

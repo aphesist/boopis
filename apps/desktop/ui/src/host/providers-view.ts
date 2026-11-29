@@ -420,7 +420,7 @@ export function mountProviders(host: HTMLElement, deps: ProvidersDeps): Provider
     btn.disabled = true;
     deps.notify('Finish signing in to Claude in your browser.');
     login(id).then((r) => {
-      if (!r.ok) deps.notify(r.timed_out ? 'The Claude sign-in took too long and was stopped. Choose Sign in to try again.' : 'The Claude sign-in did not finish. Choose Sign in to try again.');
+      if (!r.ok) deps.notify(r.timed_out ? 'The Claude sign-in took too long.' : 'The Claude sign-in did not finish.');
       return read(false);
     }, (e: unknown) => { deps.notify(message(e)); btn.disabled = false; });
   };
@@ -454,7 +454,7 @@ export function mountProviders(host: HTMLElement, deps: ProvidersDeps): Provider
       case 'recheck': void read(true); break;
       case 'copy': {
         const hint = r?.state?.install;
-        if (hint) copyText(hint.command).then(() => { deps.notify(`Copied: run it in ${hint.shell}, then Check again`); }, () => { deps.notify('Could not copy: select the command and copy it.'); });
+        if (hint) copyText(hint.command).then(() => { deps.notify(`Copied: run it in ${hint.shell}, then Check again`); }, () => { deps.notify('Copy is blocked here.'); });
         break;
       }
       case 'guide': { const hint = r?.state?.install; if (hint) openPage(hint.page).catch((e: unknown) => { deps.notify(message(e)); }); break; }

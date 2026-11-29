@@ -158,7 +158,7 @@ export function createLiveGroups(deps: GroupsDeps) {
       case 'turn.failed': return { kind: 'note', id: e.event_id, t, text: turnFailedWords(nameOf(r, String(p['member_id'] ?? '')), typeof p['error'] === 'string' ? p['error'] : '', typeof p['reason_code'] === 'string' ? p['reason_code'] : null) };
       case 'member.unavailable': return { kind: 'note', id: e.event_id, t, text: nameOf(r, String(p['member_id'] ?? '')) + ' is not available.' };
       case 'room.assignment': return assignmentNote(r, e, t);
-      case 'turn.cancelled': return p['reason'] === 'superseded_by_newer_user_event' ? { kind: 'note', id: e.event_id, t, text: nameOf(r, String(p['member_id'] ?? '')) + '’s turn was stopped because a newer message arrived, so its answer is not shown.' } : null;
+      case 'turn.cancelled': return p['reason'] === 'superseded_by_newer_user_event' ? { kind: 'note', id: e.event_id, t, text: nameOf(r, String(p['member_id'] ?? '')) + '’s answer was dropped for your newer message.' } : null;
       case 'room.stop_requested': return { kind: 'note', id: e.event_id, t, text: 'Stopped.' };
       case 'room.activity': return p['status'] === 'bounded' && typeof p['discussion_event_id'] === 'string' ? { kind: 'note', id: e.event_id, t, text: 'The conversation paused at its limit.', more: p['discussion_event_id'] } : null;
       default: return null;

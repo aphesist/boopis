@@ -18,15 +18,15 @@ import type { CouncilChoice, CouncilForm, CouncilMember, CouncilSlot, CouncilTur
 import { asV7, say, v7Attrs } from './s0';
 
 export const COUNCIL_VALUE = '__council';
-export const COUNCIL_DESC = 'Several models answer your next message, one combines them';
+export const COUNCIL_DESC = 'Several models answer, and one combines them';
 export const COUNCIL_KEYS = 'alt+C';
 /** the cost, said as it is: one call for each member, and the combiner's own turn on top (it keeps the session's tools, so it may take several steps) */
-export const COST_NOTE = 'Costs one call for each member, plus the combiner\'s own turn, which may take several steps.';
+export const COST_NOTE = 'Costs a call per member, plus the combiner’s turn.';
 /** a resumed answer that was longer than the turn book keeps (ADR-0036): said, never passed off as the whole answer */
-export const CUT_NOTE = 'This answer was shortened when it was saved. The rest is not kept.';
+export const CUT_NOTE = 'Shortened when saved, and the rest is not kept.';
 /** a member that failed and the engine said nothing of why */
-export const FAILED_TIP = 'It did not answer. The council went on without it.';
-export const NONE_SAID = 'No member\'s answer was reported, so only the combined answer is shown.';
+export const FAILED_TIP = 'It did not answer, and the council went on.';
+export const NONE_SAID = 'Only the combined answer was reported.';
 
 type MenuEntry = Parameters<typeof kit.html.menu>[0]['entries'][number];
 const nameOf = (s: CouncilSlot): string => modelMark.called(s.model) || s.model;
@@ -102,8 +102,8 @@ export function councilFormNode(form: CouncilForm, submit: (c: CouncilChoice) =>
     const n = members.size, can = n >= MIN_COUNCIL && !!combiner;
     const entries: MenuEntry[] = page === 'members'
       ? [{ heading: 'Members, choose any' }, ...options.map((c) => ({ label: modelMark.called(c.model) || c.model, meaning: c.providerName, leadHTML: mark(c.model), value: c.value, chosen: members.has(c.value), check: true, attrs: { role: 'menuitemcheckbox' } })),
-        { heading: (n < MIN_COUNCIL ? 'Choose at least ' + MIN_COUNCIL + ' members. ' : plural(n, 'member answers', 'members answer') + ', then ' + nameOfValue(combiner) + ' combines them. ') + COST_NOTE }]
-      : [{ heading: 'Combiner: writes the answer and keeps the tools' }, ...options.map((c) => ({ label: modelMark.called(c.model) || c.model, meaning: c.providerName, leadHTML: mark(c.model), value: c.value, chosen: c.value === combiner }))];
+        { heading: n < MIN_COUNCIL ? 'Choose at least ' + MIN_COUNCIL + ' members' : plural(n, 'member answers', 'members answer') + ', then ' + nameOfValue(combiner) + ' combines them' }, { heading: COST_NOTE }]
+      : [{ heading: 'The combiner writes the answer with the tools' }, ...options.map((c) => ({ label: modelMark.called(c.model) || c.model, meaning: c.providerName, leadHTML: mark(c.model), value: c.value, chosen: c.value === combiner }))];
     const foot = page === 'members'
       ? '<span class="k7-menu__head" aria-hidden="true">Combiner</span>' + kit.html.selectorItem({ variant: 'line', label: 'Combiner', value: nameOfValue(combiner), leadHTML: combiner ? mark(slotOf(combiner).model) : undefined, attrs: { 'data-combiner': '' } }) + '<span class="k7-grow"></span>' +
         kit.html.button({ label: 'Ask the council', variant: 'primary', size: 28, disabled: !can, attrs: { 'data-ask': '' } })
@@ -142,7 +142,7 @@ export async function openCouncilForm(anchor: HTMLElement, uiId: string, done: (
   if (!can.ok) { say(can.reason); return; }
   let form: CouncilForm;
   try { form = await src.prepare(uiId); } catch (e) { say(e instanceof Error ? e.message : 'The council could not be read.'); return; }
-  if (form.options.length < MIN_COUNCIL) { say('A council needs at least ' + MIN_COUNCIL + ' models you can use. Sign in to another provider in Settings, Models.'); return; }
+  if (form.options.length < MIN_COUNCIL) { say('A council needs at least ' + MIN_COUNCIL + ' models you can use.'); return; }
   const f = councilFormNode(form, async (choice) => { await src.arm(uiId, choice); layer.close(true); done(); announce('The next message goes to a council of ' + choice.members.length); });
   /* the Menu floats as the kit's menus do (one layer open at a time; Esc or a press outside closes it and focus returns) */
   f.el.setAttribute('data-floating', '');

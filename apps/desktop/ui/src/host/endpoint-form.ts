@@ -32,7 +32,7 @@ const lines = (v: unknown): string[] => text(v).split('\n').map((l) => l.trim())
 /** what a failed Test says, in the host's own one line (it never carries the server's text or the key) */
 export function testProblem(t: EndpointTest): string {
   switch (t.outcome) {
-    case 'needs_key': return t.detail ?? 'The server asked for a key. Type it and test again.';
+    case 'needs_key': return t.detail ?? 'The server asked for a key.';
     case 'not_a_model_server': return t.detail ?? 'Something answered at that address, but it is not a model server.';
     case 'unreachable': return t.detail ?? 'Nothing answered at that address.';
     default: return t.detail ?? 'The test did not finish.';
@@ -69,7 +69,7 @@ export function startEndpointFlow(view: FlowUi, bridge: ProvidersBridge, opts: E
         let saved: ProviderState;
         try { saved = await bridge.addEndpoint(request); } catch (e) { forget(); throw new Error(e instanceof Error ? e.message : 'The endpoint was not saved.'); }
         forget();
-        view.later(() => { view.notify(saved.status === 'error' ? (saved.detail ?? 'Saved, but it has a problem.') : 'Saved. Choose it from your model list.'); opts.saved?.(saved); view.back(); });
+        view.later(() => { view.notify(saved.status === 'error' ? (saved.detail ?? 'Saved, but it has a problem.') : 'Saved to your model list.'); opts.saved?.(saved); view.back(); });
       },
       cancel() { forget(); view.back(); return Promise.resolve(); }
     }));

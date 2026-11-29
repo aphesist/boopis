@@ -362,7 +362,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
     try { form = await br().inputs(source, entry?.id, entry?.variant); } catch (e) { deps.notify(message(e)); return; }
     const model = fromConnectorForm(form as ConnectorFormIn);
     const request = (values: Readonly<Record<string, unknown>>): ConnectorRequest => ({ source, values: { ...textValues(values), ...(entry ? { connector: entry.id, variant: entry.variant } : {}) } });
-    showFlow(card({ ...model.spec, receipt: 'Checked. The review is next.' }, {
+    showFlow(card({ ...model.spec, receipt: 'Checked, and the review is next.' }, {
       async submit(_id, outcome) {
         let review;
         try { review = await br().review(request(outcome.values)); } catch (e) { throw new Error(message(e)); }

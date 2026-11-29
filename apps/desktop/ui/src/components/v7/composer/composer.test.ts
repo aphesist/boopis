@@ -73,8 +73,8 @@ describe('scene: Composer, Stop', () => {
       const b = sendOf(c);
       expect(b.hidden).toBe(false);
       expect(b.querySelector('svg')).not.toBeNull();
-      expect(b.getAttribute('aria-label')).toBe('Talk: set up a voice model first');
-      expect(b.getAttribute('data-tip')).toBe('Talk: set up a voice model first');
+      expect(b.getAttribute('aria-label')).toBe('Talk needs a voice model');
+      expect(b.getAttribute('data-tip')).toBe('Talk needs a voice model');
       expect(b.getAttribute('aria-haspopup')).toBe('dialog');
       b.click();
       expect(voice).toHaveBeenCalledWith(true);
@@ -84,7 +84,7 @@ describe('scene: Composer, Stop', () => {
       expect(b.hasAttribute('aria-haspopup')).toBe(false);
       (c.querySelector('.k7-composer__text') as HTMLElement).textContent = '';
       (c.querySelector('.k7-composer__text') as HTMLElement).dispatchEvent(new Event('input', { bubbles: true }));
-      expect(b.getAttribute('aria-label')).toBe('Talk: set up a voice model first');
+      expect(b.getAttribute('aria-label')).toBe('Talk needs a voice model');
     }
     /* a voice model set up: the same circle, named Talk, and the press says so */
     const c = put(kit.composer({ kind: 'bot' })), voice = vi.fn();
@@ -95,7 +95,7 @@ describe('scene: Composer, Stop', () => {
     expect(voice).toHaveBeenCalledWith(false);
     c.setAttribute('data-voice-setup', '');   /* the voice model goes: the name follows in place */
     await tick();
-    expect(sendOf(c).getAttribute('aria-label')).toBe('Talk: set up a voice model first');
+    expect(sendOf(c).getAttribute('aria-label')).toBe('Talk needs a voice model');
   });
   it('what does not exist is not shown: no send while a turn runs where nothing queues (the voice circle stays)', async () => {
     const c = put(kit.composer({ kind: 'session', running: true, voiceSetup: true, queueOff: true })), send = vi.fn(), refused = vi.fn();

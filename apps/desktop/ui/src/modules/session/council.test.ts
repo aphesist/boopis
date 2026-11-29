@@ -54,7 +54,7 @@ describe('done', () => {
     expect(d.querySelector('.k7-disc__sum')?.textContent).toBe('Answers (3)');
     expect(d.querySelectorAll('.k7-well__thread [data-role="user"]').length).toBe(3);
     expect(d.textContent).toContain('It did not answer: timed out');
-    expect(d.textContent).toContain('shortened when it was saved');
+    expect(d.textContent).toContain('Shortened when saved');
   });
   it('its foot says "council of N" with the members\' marks', () => {
     expect(councilFoot(done)).toEqual({ marks: ['claude-opus-5-5', 'gpt-6-luna', 'gemini-3.8-pro'], modelName: 'council of 3' });

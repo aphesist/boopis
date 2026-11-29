@@ -12,7 +12,7 @@ export const TIER_WORDS: Readonly<Record<StoreTier, string>> = { recommended: 'R
 export const TIER_TIPS: Readonly<Record<StoreTier, string>> = {
   recommended: 'A person at boopis read this item against its publisher\'s own sources.',
   verified: 'Its source vouches for it. boopis has not repeated that check.',
-  'not-reviewed': 'Nobody has reviewed this item. Read what it runs before you install it.'
+  'not-reviewed': 'Read what it runs, as nobody has reviewed it.'
 };
 export const KIND_LABEL: Readonly<Record<StoreKind, string>> = { skill: 'Skill', connector: 'Connector', plugin: 'Plugin', mod: 'Mod', 'engine-plugin': 'Plugin from the engine\'s store' };
 export const KIND_FILTERS: ReadonlyArray<readonly [value: 'all' | StoreKind, label: string, name: string]> = [
@@ -96,16 +96,16 @@ export const plural = (n: number, one: string, many = one + 's'): string => Stri
 
 /** where an item reaches, in words: declared is the publisher's word and enforced by nothing; unknown is never "none" */
 export function hostsWords(h: StoreHosts, verified?: string | null): string {
-  if (h.basis === 'unknown') return 'Not known: the publisher did not say which hosts it reaches.';
+  if (h.basis === 'unknown') return 'The publisher didn’t say which hosts it reaches.';
   if (h.basis === 'loopback') return 'This computer only.';
   const list = h.hosts.length ? h.hosts.join(', ') : 'no host';
-  return h.basis === 'verified' ? `${list}. Checked by boopis${verified ? ' on ' + verified : ''}.` : `${list}. Declared by the publisher, not enforced.`;
+  return h.basis === 'verified' ? `${list}, checked by boopis${verified ? ' on ' + verified : ''}.` : `${list}, declared by the publisher and not enforced.`;
 }
 export const REMOTE_WORDS = 'Hosted by the publisher, can change without a new version.';
 /** a hosted connector has no code or digest to pin: the host pins it as `remote:<url>` */
 export const isRemote = (p: StorePin | null | undefined): boolean => !!p?.repo?.startsWith('remote:');
 export function pinWords(p: StorePin | null): string {
-  if (!p) return 'Not pinned: boopis will not install it.';
+  if (!p) return 'boopis won’t install an unpinned item.';
   if (isRemote(p)) return 'Not pinned to code: the service is hosted by the publisher.';
   const kind: Record<StorePin['type'], string> = { commit: 'commit', 'archive-sha256': 'archive hash', 'tree-sha256': 'folder hash', 'oci-digest': 'image digest', version: 'version' };
   return `${kind[p.type]} ${p.value}`;
@@ -128,7 +128,7 @@ export function runWords(r: StoreCodeRun): string {
 export const componentWords = (c: StoreComponent): string => `${c.type.replace('-', ' ')} ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`;
 
 /** the item's own sentence for an engine plugin, said plainly on its page and its card */
-export const ENGINE_PLUGIN_NOTE = 'This is Python that runs inside the engine, in every session, governed ones included. It runs outside the sandbox, and permission rules do not see it.';
+export const ENGINE_PLUGIN_NOTE = 'Python that runs in the engine in every session, outside the sandbox and your rules.';
 
 /** a source's state in words: off (and why), being read, why it could not be read, what it holds and when it was read, or, for a
     source a read does not reach, what it is (built in; GitHub without a sign-in; empty until you add one) */
@@ -143,10 +143,10 @@ export function sourceState(s: StoreSource, now: number = Date.now(), reading?: 
   const n = s.items == null || (isRefreshable(s) && !s.refreshed_at) ? '' : plural(s.items, 'item') + '. ';
   if (!isRefreshable(s)) {
     if (s.fetch === 'compiled-in') return { word: 'on', text: n + 'Built into this version of boopis.' };
-    if (s.fetch === 'github-api') return { word: 'on', text: 'Searching GitHub needs a GitHub sign-in, which boopis does not have yet. Add a repository by its address under Add a source.' };
+    if (s.fetch === 'github-api') return { word: 'on', text: 'Add a repository by its address under Add a source.' };
     return { word: 'on', text: 'Empty until you add one under Add a source.' };
   }
-  return { word: 'on', text: n + (s.refreshed_at ? 'Read ' + ageWords(s.refreshed_at, now) + '.' : 'Not read yet: it is read when the store opens.') };
+  return { word: 'on', text: n + (s.refreshed_at ? 'Read ' + ageWords(s.refreshed_at, now) + '.' : 'Read when the store opens.') };
 }
 
 /** the progress of a read in words: how far it is, then how it ended */
@@ -154,14 +154,14 @@ export function readingWords(r: Pick<Reading, 'running' | 'done' | 'total' | 'la
   if (r.running) return `Reading the sources: ${r.done} of ${r.total} read…`;
   if (!r.last) return '';
   if (!r.last.failed) return r.last.total === 1 ? 'The source was read.' : `The ${r.last.total} sources were read.`;
-  return r.last.failed === r.last.total ? (r.last.total === 1 ? 'The source could not be read. Its row says why.' : 'No source could be read. Each row says why.')
+  return r.last.failed === r.last.total ? (r.last.total === 1 ? 'The source could not be read, and its row says why.' : 'No source could be read, and each row says why.')
     : `${plural(r.last.total - r.last.failed, 'source')} read; ${r.last.failed} could not be, and ${r.last.failed === 1 ? 'its row says' : 'their rows say'} why.`;
 }
 
 /** the sentence for a failure: the host's own (a stable `hx.*` code) and never raw engine text */
 export const errorText = (e: unknown): string => {
   const o = (e && typeof e === 'object' ? e : {}) as Partial<StoreError>;
-  return typeof o.message === 'string' && o.message ? o.message : 'boopis could not do that. Try again.';
+  return typeof o.message === 'string' && o.message ? o.message : 'boopis could not do that.';
 };
 export const errorCode = (e: unknown): string => ((e && typeof e === 'object' ? (e as Partial<StoreError>).code : '') ?? '') as string;
 
@@ -190,15 +190,15 @@ export function listWords(names: readonly string[]): string {
     reason when there is one), the ones not read yet, or the ones older than their period and how old. Null when it is current.
     `sources` are the store's sources. */
 export function outOfDate(b: Pick<StoreBrowse, 'offline' | 'stale' | 'refreshed_at'>, now: number = Date.now(), sources: readonly StoreSource[] = []): OutOfDate | null {
-  if (b.offline) return { why: 'offline', failed: 0, text: `You are offline. This is the last copy boopis saved${b.refreshed_at ? ', from ' + ageWords(b.refreshed_at, now) : ''}. Read the sources again when you are back online.` };
+  if (b.offline) return { why: 'offline', failed: 0, text: `You are offline, and this is the last saved copy${b.refreshed_at ? ', from ' + ageWords(b.refreshed_at, now) : ''}.` };
   if (!b.stale) return null;
   const on = sources.filter((s) => s.enabled !== false && isRefreshable(s));
   const failed = on.filter((s) => s.error);
   const unread = on.filter((s) => !s.error && !s.refreshed_at);
   const old = on.filter((s) => !s.error && s.refreshed_at && isStale(s));
   const one = failed[0];
-  if (failed.length === 1 && one) return { why: 'failed', failed: 1, text: `This list is out of date: ${one.label} could not be read. ${one.error ?? ''}`.trim() };
-  if (failed.length > 1) return { why: 'failed', failed: failed.length, text: `This list is out of date: ${listWords(failed.map((s) => s.label))} could not be read. Sources gives the reason for each.` };
+  if (failed.length === 1 && one) return { why: 'failed', failed: 1, text: one.error ? `${one.label} could not be read: ${one.error}` : `${one.label} could not be read.` };
+  if (failed.length > 1) return { why: 'failed', failed: failed.length, text: `${listWords(failed.map((s) => s.label))} could not be read.` };
   const first = unread[0];
   if (unread.length === 1 && first) return { why: 'unread', failed: 0, text: `This list is out of date: ${first.label} has not been read yet.` };
   if (unread.length > 1) return { why: 'unread', failed: 0, text: `This list is out of date: ${listWords(unread.map((s) => s.label))} have not been read yet.` };
@@ -237,10 +237,10 @@ export function reviewSpec(plan: InstallPlan, o: ReviewOpts = {}): FormSpec {
   for (const w of warnings) rows.push([WARN_LABEL[w.level], w.text]);
   if (o.update) {
     rows.push(['Changes', o.update.changes.length ? o.update.changes.map((c) => `${c.change} ${c.type} ${c.name}`).join('; ') : 'No component changes.']);
-    if (o.update.widened) rows.push(['Reaches further', 'This update adds new code, hosts or keys. Read all of it again.']);
+    if (o.update.widened) rows.push(['Reaches further', 'Read it all again, as it adds new code, hosts or keys.']);
   }
   rows.push(['Adds', plan.components.length ? plan.components.map(componentWords).join('; ') : 'Nothing but its description.']);
-  rows.push(['Runs', plan.code_runs.length ? plan.code_runs.map(runWords).join('; ') : 'Nothing: it adds no code that runs.']);
+  rows.push(['Runs', plan.code_runs.length ? plan.code_runs.map(runWords).join('; ') : 'No code that runs.']);
   rows.push(['Reaches', hostsWords(plan.hosts, o.verified)]);
   if (plan.secrets.length) rows.push(['Keys', plan.secrets.map((s) => s.title + (s.optional ? ' (optional)' : '')).join('; ') + '. They stay on this computer.']);
   rows.push(['Writes', plan.files_written.length ? plan.files_written.map((f) => f.path + ' (' + f.purpose + ')').join('; ') : 'No files.']);
@@ -259,13 +259,12 @@ export function reviewSpec(plan: InstallPlan, o: ReviewOpts = {}): FormSpec {
     properties['restart'] = { type: 'string', title: 'A key means the engine restarts', enum: ['when-idle', 'now'], enumNames: ['When no turn is running', 'Now'], default: 'when-idle' };
     required.push('restart');
   }
-  const sessions = plan.sessions_open == null ? 'boopis could not tell how many sessions have a turn running.' : plan.sessions_open === 0 ? 'No session has a turn running.' : `${plural(plan.sessions_open, 'session')} ${plan.sessions_open === 1 ? 'has' : 'have'} a turn running; they keep the tools they started with.`;
   const strong = plan.warnings.some((w) => w.level === 'strong');
   return {
     id: 'store.review.' + plan.item_id, kind: 'connector', title: (o.update ? 'Update ' : 'Install ') + plan.title, origin: { kind: 'host' }, defer: false,
-    why: `${KIND_LABEL[plan.kind]} by ${plan.publisher}${plan.version ? ', version ' + plan.version : ''}. ${strong ? 'Nobody has vouched for everything in it, so read each line.' : 'This is what it adds and what it runs.'}`,
+    why: `${KIND_LABEL[plan.kind]} by ${plan.publisher}${plan.version ? ', version ' + plan.version : ''}${strong ? ', with parts nobody has vouched for' : ''}.`,
     schema: { properties, required }, contents: rows, pinned: isRemote(plan.pinned) ? (plan.pinned.repo ?? plan.pinned.value) : plan.pinned.value,
-    effect: sessions + ' It takes effect in new sessions.', name: plan.title,
+    effect: 'Takes effect in new sessions' + (plan.sessions_open ? ', not the ' + plural(plan.sessions_open, 'session') + ' running now.' : '.'), name: plan.title,
     submit: { label: o.update ? 'Update' : 'Install', hold: true }, cancel: { label: 'Back' }, receipt: (o.update ? 'Updated ' : 'Installed ') + plan.title + '. It takes effect in new sessions.'
   };
 }

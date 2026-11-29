@@ -28,7 +28,7 @@ import type { BreakdownWire, CascadeWire, ModelOptionsWire, CompletionWire, Desc
 const log = logger('live.details');
 const PLUGIN = 'plugin.boopis.';
 const REFRESH_MS = 150;
-const NO_PLUGIN = 'boopis\'s own part is not loaded in its engine, so there is no ladder, spend or ship history.';
+const NO_PLUGIN = 'No ladder, spend or ship history until boopis’s plugin loads.';
 const EMPTY_ENV: Environment = { cwd: '', branch: '', sandbox: '', runtime: '', harness: '', gate: '' };
 const EMPTY_GOV: GovernanceState = { governed: false, smart: false, model: '', cap: '', spent: '', ladder: [], current: 0 };
 
@@ -303,20 +303,20 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     },
     setGovernance(patch) {
       const m = model(followed), gw = deps.gwId(followed);
-      if (patch.smart !== undefined && patch.smart && ladderOf(m).length === 0) return 'Smart chooses among the tiers of the model ladder, and none is known yet. Choose a model yourself, or set up a ladder in Settings > Models.';
-      if (patch.smart !== undefined && patch.smart && automaticTiers(ladderOf(m), (x) => ({ provider: x.provider, model: x.id })).length === 0) return 'Smart chooses among the tiers of the model ladder, and every tier of it is a heavy model, which Smart never picks on its own. Choose a model yourself, or add a lighter tier in Settings > Models.';
-      if (patch.cap !== undefined) return 'The cost cap is the plugin’s cost_cap_usd setting; it cannot be changed from here yet.';
+      if (patch.smart !== undefined && patch.smart && ladderOf(m).length === 0) return 'Smart needs a model ladder, set up in Settings › Models.';
+      if (patch.smart !== undefined && patch.smart && automaticTiers(ladderOf(m), (x) => ({ provider: x.provider, model: x.id })).length === 0) return 'Smart needs a lighter tier than the ladder’s heavy models.';
+      if (patch.cap !== undefined) return 'The cost cap can’t be changed here yet.';
       if (patch.governed !== undefined) {
-        if (locked(m)) return 'The mode is fixed once the first message is sent (prompt caching). Start a new session to change it.';
+        if (locked(m)) return 'The mode is fixed after the first message.';
         const fr = frontierOf(m);
-        if (patch.governed && fr && !fr.available) return 'Governed mode runs only on frontier models (' + fr.sentence + '). ' + fr.why;
+        if (patch.governed && fr && !fr.available) return 'Governed mode needs a frontier model.';
         m.wantGoverned = patch.governed;
         if (gw && pluginOk) void track(read(PLUGIN + 'mode.set', { session_id: gw, mode: patch.governed ? 'governed' : 'ungoverned' }).then(() => refresh(followed, ['info'])));
       }
       if (patch.smart !== undefined) m.smart = patch.smart;
       if (patch.model !== undefined) {
         /* a person's pick answers the next messages of this session; it is applied when the message goes out (`prepareSend`) */
-        if (governedOf(m) && !ladderOf(m).some((t) => modelMark.same(valueOf(t.provider, t.id), patch.model))) return 'In governed mode the ladder runs the work. Choose one of its tiers to say where it starts.';
+        if (governedOf(m) && !ladderOf(m).some((t) => modelMark.same(valueOf(t.provider, t.id), patch.model))) return 'In governed mode, choose one of the ladder’s tiers.';
         /* the engine asked to confirm this very model and the person chose it again: that is their yes, sent with the next message */
         if (m.pick?.asked && modelMark.same(m.pick.value, patch.model)) m.pick.confirmed = m.pick.asked;
         m.wantModel = patch.model;
@@ -409,7 +409,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
         /* a heavy tier is the user's own, as the one a failed gate climbs to: Smart never starts a task on it */
         const among = automaticTiers(tiers, (x) => ({ provider: x.provider, model: x.id }));
         const pick = smartPick({ text, attachments: meta?.attachments ?? 0, failures: recentFailures(m.history) }, among.length);
-        if (!pick) throw new Error(tiers.length ? 'Every tier of the ladder is a heavy model, and Smart never picks one on its own, so the message was not sent. Choose a model yourself.' : 'Smart has no ladder to choose from, so the message was not sent. Choose a model yourself.');
+        if (!pick) throw new Error(tiers.length ? 'Smart never picks a heavy model, and every tier is one.' : 'Smart needs a model ladder to choose from.');
         const t = among[pick.index] as LadderTier;
         target = { provider: t.provider, model: t.id, tier: t.name };
         why = 'Smart: ' + pick.reason;
@@ -422,10 +422,10 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
       const value = valueOf(target.provider, target.model);
       const say = modelMark.called(target.model) || target.model;
       if (governedOf(m)) {
-        if (!target.tier) throw new Error('In governed mode the ladder runs the work, and ' + say + ' is not one of its tiers, so the message was not sent.');
+        if (!target.tier) throw new Error(say + ' is not a tier of the governed ladder.');
         if (gw && pluginOk && m.appliedTier !== target.tier) {
           try { await client.requestRaw(PLUGIN + 'cascade.start_tier', { session_id: gw, start_tier: target.tier }); m.appliedTier = target.tier; }
-          catch (e) { throw new Error('The ladder could not be told to start on ' + say + ' (' + (e instanceof Error ? e.message : String(e)) + '), so the message was not sent.'); }
+          catch (e) { throw new Error('The ladder could not start on ' + say + ': ' + (e instanceof Error ? e.message : String(e))); }
         }
       } else if (gw && m.appliedModel !== value && !modelMark.same(engineModel(m), value)) {
         /* the engine's own model pick (`session.mutate` operation `model`, see model-switch.ts): one request id per pick, kept across its retries */
@@ -437,7 +437,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
           if (e instanceof ModelNeedsConfirmation) {
             throw new Error('Switching to ' + say + ' needs your confirmation: ' + e.message + (pick.asked ? ' To switch anyway, choose ' + say + ' in the model menu again and send the message again.' : '') + ' The message was not sent.');
           }
-          throw new Error('The model could not be switched to ' + say + ' (' + (e instanceof Error ? e.message : String(e)) + '), so the message was not sent.');
+          throw new Error('The model could not switch to ' + say + ': ' + (e instanceof Error ? e.message : String(e)));
         }
         m.pick = null;
         m.appliedModel = value;
@@ -457,7 +457,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     governedAtCreation(uiId) { const m = model(uiId); return pluginOk && (m.wantGoverned ?? ((defaultMode ?? 'governed') === 'governed' && frontierOf(m)?.available !== false)); },
     async settled() { flush(); while (inflight.size) await Promise.allSettled([...inflight]); },
     followedId: () => followed,
-    frontierView(uiId) { const f = frontierOf(model(uiId)); return f ? { available: f.available, why: f.available ? '' : 'Governed steps run only on frontier models (' + f.sentence + '). ' + f.why } : null; },
+    frontierView(uiId) { const f = frontierOf(model(uiId)); return f ? { available: f.available, why: f.available ? '' : 'Governed mode needs a frontier model.' } : null; },
     refreshSession(uiId) { if (deps.gwId(uiId)) void track(refresh(uiId, ['info'])); }
   };
   return api;

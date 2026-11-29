@@ -34,7 +34,7 @@ export const later = (f: LaterFeature): boolean => data().info.later?.has(f) ?? 
 export const voiceSetUp = (): boolean => !data().voice && (data().speech?.ready.get() ?? false);
 /** no voice model is set up yet: a composer's voice circle says so (`ComposerOpts.voiceSetup`) */
 export const voiceNeedsSetup = (): boolean => !data().voice && !voiceSetUp();
-export const VOICE_LATER = 'Your voice is set up. Talking to bots arrives in a later update.';
+export const VOICE_LATER = 'Talking to bots arrives in a later update.';
 /** what the voice circle does, in every composer (the kit fires ui:voice when it is pressed with no text): with a voice model set up
     it starts talking (the provider's `voice`; pressed again, it ends); with none it starts nothing and opens a small Notice at the
     circle that says so, whose one action opens Settings at Models. Live voice itself is not built here. Returns what ends a talk */
@@ -117,7 +117,7 @@ export function composerFiles(slot: HTMLElement, add: (list: readonly Attached[]
   hearHostDrags();
 }
 /** what the app says of a pasted file it cannot attach */
-export const NO_PLACE = 'That file has no place on disk yet. Save it, then add it with +.';
+export const NO_PLACE = 'Save that file to disk first, then add it with +.';
 
 /* ───────── the bot's orbs listen while you dictate ───────── */
 /** every orb of `id` on the page listens (`on`), or goes back to what it was: a bot on a rest surface (the rail, the sidebar) comes out of

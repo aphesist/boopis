@@ -216,7 +216,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       if (!r.loaded) r.sessions = r.sessions ?? fromRow(row);
       if (plugin?.problem) r.notes['store'] = plugin.problem; else delete r.notes['store'];
       if (plugin?.project_problem) r.notes['project'] = plugin.project_problem; else delete r.notes['project'];
-      if (ownRecords.size === 0 && !had) r.notes['store'] = r.notes['store'] ?? 'boopis’s own record of this teammate was not read, so its look is the one its name gives it';
+      if (ownRecords.size === 0 && !had) r.notes['store'] = r.notes['store'] ?? 'Its look comes from its name until boopis reads its record.';
       recs.set(row.name, r);
       if (r.loaded) emitFor(before, toBot(r)); else if (!had) { events.emit({ type: 'bot-created', bot: toBot(r) }); void track(loadDetail(row.name)); }
     }
@@ -474,7 +474,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       r.loaded = false;
       await loadDetail(id);
       await refreshRoster();
-      if (failures.length) throw new Error(failures.join(', ') + ' could not be saved. The rest was saved.');
+      if (failures.length) throw new Error(failures.join(', ') + ' could not be saved, and the rest was.');
     },
     async setRoutinePaused(id, jobId, paused) {
       const r = need(id);

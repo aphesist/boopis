@@ -81,7 +81,7 @@
               "id": "fable-credits",
               "kind": "limit",
               "where": "detail",
-              "text": "On a Claude Pro plan, Fable bills usage credits from the first request."
+              "text": "On a Claude Pro plan, Fable bills credits from the first request."
             }
           ],
           "offered_when": "always"
@@ -139,7 +139,7 @@
       "id": "openai",
       "lab": "openai",
       "label": "OpenAI",
-      "summary": "GPT Astra, Sol and Luna: on your ChatGPT subscription or an API key.",
+      "summary": "GPT Astra, Sol and Luna on a ChatGPT plan or API key.",
       "group": "labs",
       "rank": 2,
       "shown": "default",
@@ -307,7 +307,7 @@
               "id": "no-subscription-signin",
               "kind": "terms",
               "where": "row",
-              "text": "Gemini is by API key only, with no subscription sign-in for other apps.",
+              "text": "Gemini is by API key only, with no subscription sign-in.",
               "source": "https://discuss.ai.google.dev/t/gemini-subscription-access-for-third-party-apps-is-a-sanctioned-program-planned/175577"
             },
             {
@@ -485,7 +485,7 @@
               "id": "plan-gating",
               "kind": "limit",
               "where": "detail",
-              "text": "xAI may refuse this sign-in on some plans, and an API key still works."
+              "text": "xAI may refuse this sign-in on some plans, unlike an API key."
             }
           ],
           "offered_when": "always"
@@ -531,7 +531,7 @@
               "id": "grok-heavy",
               "kind": "info",
               "where": "detail",
-              "text": "Governed mode uses Grok 4.7 and later only once you turn it on."
+              "text": "Governed mode uses Grok 4.7 and later once you turn it on."
             }
           ],
           "offered_when": "always"

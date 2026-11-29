@@ -297,7 +297,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
   }
   /** the out-of-date Notice's one sentence: what is wrong (its reasons are on Sources) */
   function freshWords(why: string, failed: number, at: string | null): string {
-    if (why === 'offline') return at ? `You are offline: this copy is from ${ageWords(at, now())}.` : 'You are offline: this is the last saved copy.';
+    if (why === 'offline') return at ? `You are offline, and this copy is from ${ageWords(at, now())}.` : 'You are offline, and this is the last saved copy.';
     if (why === 'failed') return failed === 1 ? 'A source could not be read.' : `${String(failed)} sources could not be read.`;
     if (why === 'unread') return 'Some sources have not been read yet.';
     return 'This list is out of date.';
@@ -318,8 +318,8 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     const cardOf = (id: string, label: string, rows: ReadonlyArray<readonly [string, string]>): string =>
       '<section class="hx-store__facts" aria-labelledby="hx-store-d-' + id + '">' + head('hx-store-d-' + id, label) + kit.html.card({ variant: 'settings', rows: rows.map(([l, v]) => ({ label: l, sub: v, attrs: { [STORE_ITEM]: '' } })) }) + '</section>';
     const warn: Array<readonly [string, string]> = [];
-    if (it.removed) warn.push(['Taken down', `${it.removed.reason}. It cannot be installed${d.installed ? ' and is off from the next session' : ''}.`]);
-    if (!it.pinned) warn.push(['Not pinned', 'Not pinned to a version, so boopis will not install it.']);
+    if (it.removed) warn.push(['Taken down', `${it.removed.reason}, and it can’t be installed${d.installed ? ' and is off from the next session' : ''}.`]);
+    if (!it.pinned) warn.push(['Not pinned', 'boopis won’t install an item not pinned to a version.']);
     if (isRemote(it.pinned)) warn.push(['Hosted by the publisher', REMOTE_WORDS]);
     if (it.tier === 'not-reviewed') warn.push(['Not reviewed', TIER_TIPS['not-reviewed']]);
     if (it.kind === 'engine-plugin') warn.push(['Runs inside the engine', ENGINE_PLUGIN_NOTE]);
@@ -328,7 +328,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
       cardOf('about', 'About', [['Summary', it.summary], ...(it.tags?.length ? [['Topics', it.tags.join(', ')] as const] : [])]),
       warn.length ? cardOf('notes', 'Read first', warn) : '',
       cardOf('reach', 'What it needs and reaches', [['Keys', it.secrets.length ? it.secrets.map((s) => s.title + (s.optional ? ' (optional)' : '')).join('; ') + '. They stay on this computer.' : 'None'], ['Hosts', hostsWords(it.hosts, it.verified)]]),
-      cardOf('adds', 'What it adds', [['Contents', countsWords(it.components)], ['Tools and context', d.cost.tools == null ? 'Not known. Every tool loads in every session.' : `${plural(d.cost.tools, 'tool')}${d.cost.context_tokens == null ? '' : ', about ' + String(d.cost.context_tokens) + ' tokens'}. Every tool loads in every session.`]]),
+      cardOf('adds', 'What it adds', [['Contents', countsWords(it.components)], ['Tools and context', d.cost.tools == null ? 'Not known, and every tool loads in every session.' : `${plural(d.cost.tools, 'tool')}${d.cost.context_tokens == null ? '' : ', about ' + String(d.cost.context_tokens) + ' tokens'}, loaded in every session.`]]),
       cardOf('prov', 'Where it comes from', [
         ['Source', `${srcLabel}${prov.source_tier && it.source !== 'boopis' ? ', which calls it ' + prov.source_tier : ''}`],
         ...(it.source === 'boopis' && prov.source_tier ? [['Why it is listed', prov.source_tier.charAt(0).toUpperCase() + prov.source_tier.slice(1)] as const] : []),
@@ -379,7 +379,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
         const items = [{ value: 'bot', label: 'This bot' }, ...(blocked ? [] : [{ value: 'bot-project', label: 'This bot, trusted here' }])];
         const seg = make(kit.html.segmented({ label: 'Install for', items, value: blocked ? 'bot' : plan.scope.level }));
         seg.addEventListener('ui:change', (e) => { const level = (e as CustomEvent<{ value: 'bot' | 'bot-project' }>).detail.value; void startReview(plan.item_id, mode, from, { level, bot: plan.scope.bot, ...(level === 'bot-project' ? { project } : {}) }); });
-        scopeBox.replaceChildren(seg, ...(blocked ? [make(kit.html.notice({ text: 'Plugin hooks are off in this project, so it installs for this bot only.' }))] : []));
+        scopeBox.replaceChildren(seg, ...(blocked ? [make(kit.html.notice({ text: 'Installs for this bot only, with plugin hooks off in this project.' }))] : []));
       };
       drawScope(false);
       const hasHooks = plan.components.some((c) => c.type === 'hook');
@@ -394,7 +394,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
         try { r = await store.install({ stage_id: stage.stage_id, plan_hash: plan.plan_hash, ...(Object.keys(o.secrets).length ? { secrets: o.secrets } : {}), ...(restart === 'now' || restart === 'when-idle' ? { restart } : {}) }); } catch (e) {
           /* what was shown is no longer what would be installed: the way on is a fresh review */
           if (['hx.store.plan_changed', 'hx.store.stage_missing'].includes(errorCode(e))) {
-            const n = make(kit.html.notice({ text: 'Nothing was installed: it changed since the review.', actions: [{ label: 'Review again', primary: true, value: 'again' }] }));
+            const n = make(kit.html.notice({ text: 'It changed since the review, and nothing was installed.', actions: [{ label: 'Review again', primary: true, value: 'again' }] }));
             n.querySelector('[data-value="again"]')?.addEventListener('click', () => { void startReview(plan.item_id, mode, from); });
             result.replaceChildren(n);
           }
@@ -508,7 +508,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
       id: 'store.source.add', kind: 'setup', title: 'Add a source', origin: { kind: 'host' }, defer: false,
       why: 'Nothing in it installs without a review.',
       schema: { properties: { where: { type: 'string', title: 'Address or folder', placeholder: 'https://example.com/plugins', 'x-mono': true } }, required: ['where'] },
-      submit: { label: 'Add source' }, cancel: { label: 'Back' }, receipt: 'Added. Its items show in the store.'
+      submit: { label: 'Add source' }, cancel: { label: 'Back' }, receipt: 'Added to the store.'
     };
     place(board(card(spec, sinkOf({
       async submit(_id, o) {

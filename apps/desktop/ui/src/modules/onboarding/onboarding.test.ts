@@ -151,7 +151,7 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
       const r = await start('github-copilot.signin', 'https://github.com.evil.test/login/device');
       expect(r.opened).toEqual([]);
       expect(r.cancelled).toEqual(['github-copilot.signin']);
-      expect(document.querySelector('.k7-setup__lede')?.textContent).toBe('The sign-in page was not on github.com, so it was not opened.');
+      expect(document.querySelector('.k7-setup__lede')?.textContent).toBe('The sign-in page was not on github.com and was not opened.');
       expect(document.querySelector('[data-setup="reopen"]')?.textContent).toBe('Try again');
     });
     it('plain http, or another lab\'s host: not opened', async () => {

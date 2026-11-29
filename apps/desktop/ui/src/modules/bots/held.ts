@@ -18,7 +18,7 @@ import { later } from '../chat/compose';
 
 /* ───────── a team plan ───────── */
 export const PERMANENT_NOTE = 'Disbanding a room cannot be undone.';
-export const PROBLEMS_TIP = 'It has problems to fix first. Ask for changes, and the bot proposes it again.';
+export const PROBLEMS_TIP = 'Ask for changes to fix its problems first.';
 export interface PlanView { /** put off here, for now (nothing is sent) */ later?: boolean; /** "Change it" is open, with what is typed so far */ changing?: string | null; busy?: boolean; error?: string }
 export interface PlanActs { apply(): void; reject(words: string): void; undo(): void; later(on: boolean): void; change(open: boolean): void }
 

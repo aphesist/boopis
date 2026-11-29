@@ -61,11 +61,11 @@ describe('the details panels follow a session and show only what Hermes and the 
   it('answers a refused control with the reason, and never pretends', async () => {
     provider.details.follow(SID);
     await tick(); await provider.settled();
-    expect(provider.details.setGovernance({ governed: true })).toMatch(/fixed once the first message/);
+    expect(provider.details.setGovernance({ governed: true })).toMatch(/fixed after the first message/);
     expect(provider.details.setGovernance({ model: 'custom:main/fake-b' })).toBeNull();   /* a pick is applied when the message goes out */
     expect(provider.details.setGovernance({ smart: true })).toBeNull();                    /* the ladder is known: Smart has tiers to choose from */
     expect(provider.details.governance.get().smart).toBe(true);
-    expect(provider.details.setGovernance({ cap: '$1.00' })).toMatch(/cost_cap_usd/);
+    expect(provider.details.setGovernance({ cap: '$1.00' })).toMatch(/can’t be changed here yet/);
     expect(provider.details.governance.get().governed).toBe(false);
   });
 

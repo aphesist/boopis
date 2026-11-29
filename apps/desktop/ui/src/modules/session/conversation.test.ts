@@ -155,7 +155,7 @@ describe('the thread', () => {
 });
 
 describe('the gate failed (board S38)', () => {
-  const GATE = { checks: ['tests'], output: ['FAIL centred.test.ts > the dock does not move', '  expected 720 to be 744'], files: ['modules/dock/dock.css'], note: 'Nothing was kept: every file is back as it was.' };
+  const GATE = { checks: ['tests'], output: ['FAIL centred.test.ts > the dock does not move', '  expected 720 to be 744'], files: ['modules/dock/dock.css'], note: 'Nothing was kept, and every file is as it was.' };
   it('the ended turn draws the card under its answer: "Gate", "failed", what the check printed, the files, the note; the composer says "Message"', () => {
     boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent({ status: 'done', time: '0m 59s', steps: [{ title: 'patch', mono: true, time: '' }], paragraphs: ['I changed the centring; the gate ran the tests.'], gate: GATE })]);
     expect(parts()).toEqual(['log', 'text', 'gate', 'foot']);

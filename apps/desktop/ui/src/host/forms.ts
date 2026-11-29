@@ -268,7 +268,7 @@ function copyFor(method: RequestMethod, p: Obj): RequestCopy {
       return {
         title: 'boopis needs ' + (env || 'a credential'),
         why: sentence(unlessEngine('hx.engine.refused', str(p['prompt'])) || 'boopis needs a value to continue.', skill ? 'It is for the ' + chip(skill) + ' skill.' : '', needed ? 'Needed for ' + needed + '.' : '', str(meta['help'])),
-        effect: 'boopis saves it in this bot’s own `.env` file. The model never sees it.',
+        effect: 'Saved in this bot’s own `.env` file, never shown to the model.',
         schema: { properties: { value: secretField(env || 'Value') }, required: ['value'] }, submit: 'Send it', cancel: 'Skip'
       };
     }
@@ -276,8 +276,8 @@ function copyFor(method: RequestMethod, p: Obj): RequestCopy {
       const command = str(p['command']).trim();
       return {
         title: 'boopis needs your sudo password',
-        why: command ? 'It wants to run ' + chip(command) + ' as an administrator.' : 'The request did not say which command this is for. Skip it if you cannot check the command in the conversation.',
-        effect: 'boopis uses it to run the command and keeps it for this session. It is not part of the conversation.',
+        why: command ? 'It wants to run ' + chip(command) + ' as an administrator.' : 'Check the command in the conversation first.',
+        effect: 'Kept for this session only, outside the conversation.',
         schema: { properties: { password: secretField('sudo password') }, required: ['password'] }, submit: 'Send it', cancel: 'Cancel'
       };
     }
@@ -285,8 +285,8 @@ function copyFor(method: RequestMethod, p: Obj): RequestCopy {
       const name = str(p['display_name']) || str(p['backend']) || 'the password manager';
       return {
         title: 'Unlock ' + name,
-        why: 'boopis wants to sign into a site with a login saved in ' + name + '. Enter your master password to unlock it for this session.',
-        effect: 'It goes straight to ' + name + ' on this machine. The model never sees it.',
+        why: 'boopis wants a login saved in ' + name + ' for this session.',
+        effect: 'Goes straight to ' + name + ', never to the model.',
         schema: { properties: { password: secretField('Master password') }, required: ['password'] }, submit: 'Unlock', cancel: 'Keep locked'
       };
     }
@@ -294,8 +294,8 @@ function copyFor(method: RequestMethod, p: Obj): RequestCopy {
       const origin = str(p['origin']), site = str(p['site']) || origin;
       return {
         title: 'Save your ' + (site || 'site') + ' login?',
-        why: origin ? 'boopis reached a sign-in page at ' + origin + ' and has no login for it. Enter it once here.' : 'boopis reached a sign-in page and has no login for it. Enter it once here.',
-        effect: 'It goes to boopis’s vault and is filled into the page. The model never sees the password.',
+        why: origin ? 'boopis has no login for the sign-in page at ' + origin + '.' : 'boopis has no login for this sign-in page.',
+        effect: 'Kept in boopis’s vault, and never shown to the model.',
         schema: { properties: { identifier: { type: 'string', title: 'Email or username', placeholder: 'you@example.com' }, password: secretField('Password') }, required: ['identifier', 'password'] },
         submit: 'Save and sign in', cancel: 'Don’t save'
       };
@@ -304,8 +304,8 @@ function copyFor(method: RequestMethod, p: Obj): RequestCopy {
       const site = str(p['site']);
       return {
         title: 'Verification code' + (site ? ' for ' + site : ''),
-        why: sentence(site ? site + ' is asking for a one-time code (text message, email or an authenticator app).' : 'A site is asking for a one-time code (text message, email or an authenticator app).', str(p['hint'])),
-        effect: 'boopis types it into the page. The model never sees it.',
+        why: sentence(site ? site + ' is asking for a one-time code.' : 'A site is asking for a one-time code.', str(p['hint'])),
+        effect: 'Typed into the page, never shown to the model.',
         schema: { properties: { code: secretField('Code') }, required: ['code'] }, submit: 'Enter code', cancel: 'Skip'
       };
     }
@@ -400,7 +400,7 @@ function endpointWords(name: string, f: FieldSchema): FieldSchema {
 export function endpointForm(step: 'test' | 'save', o: { found?: readonly string[]; values?: Partial<EndpointValues> } = {}): FormModel {
   const id = 'endpoint.' + step;
   const title = step === 'test' ? 'Add an endpoint of your own' : 'Choose its models';
-  const body = step === 'test' ? 'Test lists its models and saves nothing.' : o.found?.length ? '' : 'It lists no models. Add the ids it serves.';
+  const body = step === 'test' ? 'Test lists its models and saves nothing.' : o.found?.length ? '' : 'Add the model ids it serves.';
   const full = endpointSchema(step === 'save' ? o.found ?? [] : undefined);
   const hide = step === 'test' ? ['extra_models', 'picks'] : ['key'];
   const properties: Record<string, FieldSchema> = {};
@@ -411,7 +411,7 @@ export function endpointForm(step: 'test' | 'save', o: { found?: readonly string
     properties[name] = v !== undefined && name !== 'picks' ? { ...g, default: v } : g;
   }
   const schema = { type: 'object' as const, properties, required: (full.required ?? []).filter((n) => !hide.includes(n)) };
-  const receipt = step === 'test' ? 'Tested. What it found is next.' : 'Saved. Its models are in your model list.';
+  const receipt = step === 'test' ? 'Tested, and what it found is next.' : 'Saved to your model list.';
   const submit = { label: step === 'test' ? 'Test' : 'Save endpoint' };
   const cancel = { label: 'Cancel' };
   const spec = buildSpec({ id, kind: 'endpoint', title, body, schema, submit, cancel, origin: { kind: 'host' }, defer: false });

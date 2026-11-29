@@ -58,7 +58,7 @@ const fontOf = (kind: FontKind, name: unknown): FontDef | null => FONTS[kind].fi
 /** [token, label, note] */
 type ColourRow = readonly [token: string, label: string, note: string];
 export const GROUPS: ReadonlyArray<readonly [string, readonly ColourRow[]]> = [
-  ['Signal', [['--brass', 'Accent', 'You are here: focus, the current item, checked items'], ['--red', 'Attention', 'Dots and outlines when you are needed'], ['--red-text', 'Attention text', 'Stamps such as "waiting for you"']]],
+  ['Signal', [['--brass', 'Accent', 'Focus, the current item and checked items'], ['--red', 'Attention', 'Dots and outlines when you are needed'], ['--red-text', 'Attention text', 'Stamps such as "waiting for you"']]],
   ['Surfaces', [['--bg-1', 'Frame', 'Title bar, sidebars, panels, menus'], ['--bg-2', 'Ground', 'Behind the conversation'], ['--bg-3', 'Raised', 'Your messages, the composer, tooltips'], ['--bg-0', 'Inset', 'Fields and cards in the conversation'], ['--bg-4', 'Pressed', ''], ['--chip', 'Code chips', '']]],
   ['Text', [['--text', 'Text', 'Lines and hover fills follow this colour'], ['--text-strong', 'Strong text', ''], ['--text-dim', 'Secondary text', ''], ['--text-quiet', 'Meta text', 'Times, costs, labels'], ['--text-faint', 'Faint', 'Decoration and disabled only']]],
   ['Icons', [['--icon', 'Icons', ''], ['--icon-quiet', 'Window controls', ''], ['--icon-off', 'Disabled icons', '']]],

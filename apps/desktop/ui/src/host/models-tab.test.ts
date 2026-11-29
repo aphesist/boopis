@@ -185,7 +185,7 @@ describe('Settings > Models: the heavy models\' switches (ADR-0037)', () => {
   it('lives in the governed section, not the Claude one, and marks the heavy models in the allowed list', () => {
     const d = document.createElement('div');
     d.innerHTML = card(governedRows(fableView(false)));
-    expect(d.textContent?.match(/Heavy: only when you turn it on/g)).toHaveLength(3); // Fable, Carbon and Grok
+    expect(d.textContent?.match(/Only when you turn it on/g)).toHaveLength(3); // Fable, Carbon and Grok
   });
   it('shows Carbon as a switch like the others once the saved ladder is a Gemini one, with its reason, and no separate row about it', () => {
     const v: ModelsView = { ...SET, heavy: [choice('fable'), choice('grok'), choice('carbon', { applies: true })] };

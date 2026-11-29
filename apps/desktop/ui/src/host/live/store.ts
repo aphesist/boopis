@@ -21,11 +21,11 @@ export interface LiveStoreOptions {
 export function toStoreError(e: unknown): StoreError {
   const o = (e && typeof e === 'object' ? e : {}) as { code?: unknown; message?: unknown };
   const code = typeof o.code === 'string' ? o.code : 'hx.host.unknown';
-  const message = typeof o.message === 'string' && o.message ? o.message : 'boopis could not do that. Try again.';
+  const message = typeof o.message === 'string' && o.message ? o.message : 'boopis could not do that.';
   return { code, message: unlessEngine(code, message) };
 }
 const fail = (e: unknown): Promise<never> => Promise.reject<never>(toStoreError(e));
-const noHost: StoreError = { code: 'hx.host.unavailable', message: 'The store works in the desktop app. This window has no connection to it.' };
+const noHost: StoreError = { code: 'hx.host.unavailable', message: 'The store works in the desktop app.' };
 
 export function createLiveStore(opts: LiveStoreOptions): StoreProvider & { settled(): Promise<void> } {
   const { bridge, plugin } = opts;

@@ -61,7 +61,7 @@ export function openEffort(anchor: HTMLElement): void {
   const c = controls();
   if (!c) return;
   const now = c.launch.get().effort;
-  const entries = [{ label: 'Default', value: '', desc: 'The profile\'s own', ...(now === null ? { icon: 'check' } : {}) }, ...c.capabilities.get().launch.efforts.map((e) => ({ label: cap1(e), value: e, ...(now === e ? { icon: 'check' } : {}) }))];
+  const entries = [{ label: 'Default', value: '', ...(now === null ? { icon: 'check' } : {}) }, ...c.capabilities.get().launch.efforts.map((e) => ({ label: cap1(e), value: e, ...(now === e ? { icon: 'check' } : {}) }))];
   kit.openMenu(anchor, { label: 'Effort', entries, place: 'below', align: 'center', attrs: v7Attrs(), onSelect: (v) => { const why = c.setLaunch({ effort: v || null }); if (why) say(why); } });
 }
 

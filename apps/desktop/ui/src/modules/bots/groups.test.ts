@@ -152,7 +152,7 @@ describe('a group’s thread', () => {
     const menu = q('.k7-menu[data-floating]');
     expect(menu.querySelector('.k7-menu__head')?.textContent).toBe('Members');
     expect([...menu.querySelectorAll('[data-kit~="MenuRow"] .k7-mrow__name')].map((x) => x.textContent)).toEqual([...g.members.map((m) => m.name), 'all']);
-    expect(menu.textContent).toContain('Only the bots you name answer. With no name, every member does.');
+    expect(menu.textContent).toContain('Only the bots you name answer, or everyone with no name.');
     [...menu.querySelectorAll<HTMLElement>('[data-kit~="MenuRow"]')][1]!.click();
     await flush();
     expect(text().textContent).toBe('@' + g.members[1]!.handle + ' ');
@@ -348,7 +348,7 @@ describe('a message written while the members are working', () => {
     type('and the changelog?');
     expect(endButton().getAttribute('aria-label')).toBe('Queue');
     type('');
-    expect(endButton().getAttribute('aria-label')).toBe('Talk: set up a voice model first');   /* the voice circle again: no voice model is set up in the mock */
+    expect(endButton().getAttribute('aria-label')).toBe('Talk needs a voice model');   /* the voice circle again: no voice model is set up in the mock */
   });
   it('keeps what was typed when the room starts or stops working under it', async () => {
     type('half a thought');
@@ -373,7 +373,7 @@ describe('a message written while the members are working', () => {
     await busyWith([{ id: 'q1', text: 'and the changelog?', t: '10:02' }]);
     expect(held().dataset['variant']).toBe('held');
     expect(held().querySelector('.k7-queue__text')?.textContent).toBe('1 message waits until the discussion ends');
-    expect(held().querySelector('[data-queue="now"]')?.getAttribute('data-tip')).toBe('Waiting for atlas to finish. Send now stops that turn.');
+    expect(held().querySelector('[data-queue="now"]')?.getAttribute('data-tip')).toBe('Waiting for atlas, and Send now stops that turn.');
     expect(held().querySelector('[data-queue="edit"]')?.getAttribute('aria-label')).toBe('Take back: and the changelog?');
     expect(held().closest('.bt-zone-slot')!.nextElementSibling).toBe(q('.bt-group .bt-composer'));
   });

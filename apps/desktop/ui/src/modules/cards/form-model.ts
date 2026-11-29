@@ -26,7 +26,7 @@ export const FORM_KINDS: Readonly<Record<string, KindTemplate>> = {
   plan: { stamp: 'needs you', submit: 'Approve plan', hold: true, cancel: 'Reject', busy: 'Starting the work', done: () => 'You approved the plan', cancelled: 'Rejected' },
   /** an endpoint of the person's own (ADR-0039): the card's first step is Test, the second saves what Test found */
   endpoint: { stamp: 'needs you', submit: 'Test', busy: 'Asking the server', done: (f) => f.receipt || 'You saved the endpoint', cancelled: 'Cancelled' },
-  feedback: { stamp: '', submit: 'Send', cancel: false, busy: 'Saving', done: () => 'Thanks. Stored for you only' },
+  feedback: { stamp: '', submit: 'Send', cancel: false, busy: 'Saving', done: () => 'Stored for you only' },
   /** a mod's colours (MODS.md section 3): not owed, so no StatusWord; Keep applies them, Reject leaves the theme as it is */
   theme: { stamp: '', submit: 'Keep', cancel: 'Reject', busy: 'Applying', done: (f) => f.receipt || 'You kept the colours', cancelled: 'Rejected' }
 };

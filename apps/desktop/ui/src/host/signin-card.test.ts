@@ -82,7 +82,7 @@ describe('the shared sign-in card', () => {
     await tick(); await tick();
     expect(b.calls, 'not opened; the wait is cancelled').toEqual(['start', 'cancel']);
     expect(host.querySelector('[data-code]')).toBeNull();
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe('The sign-in page was not on example.test, so it was not opened.');
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('The sign-in page was not on example.test and was not opened.');
     expect(host.querySelectorAll('p')).toHaveLength(1);
     expect(act(host, 'start')?.textContent).toBe('Try again');
   });
@@ -112,7 +112,7 @@ describe('the shared sign-in card', () => {
     await tick(); await tick();
     act(host, 'copy')?.click();
     await tick();
-    expect(host.textContent).toContain('Could not copy: select the code and copy it');
+    expect(host.textContent).toContain('Copy is blocked here');
   });
 
   it('cancelled, expired, declined and refused ends each say so, offer to try again, and only a person’s own cancel is calm', async () => {
@@ -221,7 +221,7 @@ describe('the card’s small helpers', () => {
       expect(await openOnSite({ site: 'github.com' }, bad, open), bad).toBe(false);
     }
     expect(opened, 'nothing else was opened').toHaveLength(1);
-    expect(offSite({ site: 'github.com' })).toBe('The sign-in page was not on github.com, so it was not opened.');
+    expect(offSite({ site: 'github.com' })).toBe('The sign-in page was not on github.com and was not opened.');
   });
   it('reads the host’s code as a page', () => {
     expect(pageOf({ verification_url: 'https://x.test', user_code: '', expires_at: 7 })).toEqual({ url: 'https://x.test', code: '', expiresAt: 7 });

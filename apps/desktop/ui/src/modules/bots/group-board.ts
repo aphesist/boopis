@@ -124,7 +124,7 @@ export function mountBoard(host: HTMLElement, deps: BoardDeps): BoardView {
 
   function drawView(v: KanbanView): void {
     const cols = columnsOf(v.tasks);
-    if (!cols.length) { empty('Nothing on ' + v.board.name + ' yet: the group’s tasks show here, by state.'); return; }
+    if (!cols.length) { empty('Nothing on ' + v.board.name + ' yet.'); return; }
     const t = now();
     const html = cols.map((c) => '<div class="bt-state" data-state="' + c.key + '">' + kit.section(c.label,
       kit.html.card({ variant: 'settings', rows: [], attrs: { 'data-column': c.key }, body: kit.html.list({ label: c.label, attrs: { 'data-kit-part': null }, rows: c.tasks.map((k) => {

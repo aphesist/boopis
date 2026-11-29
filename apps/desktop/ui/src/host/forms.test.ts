@@ -120,6 +120,6 @@ describe('the endpoint form kind (ADR-0039)', () => {
     const m = endpointForm('save', { found: [] });
     expect(m.fields.map((f) => f.name)).toContain('extra_models');
     expect(m.fields.map((f) => f.name)).not.toContain('picks');
-    expect(m.body).toContain('lists no models');
+    expect(m.body).toContain('Add the model ids it serves');
   });
 });

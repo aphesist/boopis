@@ -138,13 +138,13 @@ describe('who answers next', () => {
   });
   it('Smart has no ladder to choose from: it says so instead of guessing', async () => {
     const { d } = await ready({ ladder: false });
-    expect(d.source.setGovernance({ smart: true })).toMatch(/none is known/);
+    expect(d.source.setGovernance({ smart: true })).toMatch(/Smart needs a model ladder/);
     expect(d.source.governance.get().smart).toBe(false);
   });
   it('a failed switch stops the message and says which model', async () => {
     const { d } = await ready({ failSwitch: true });
     d.source.setGovernance({ model: P + '/opus' });
-    await expect(d.prepareSend('s1', 'hello')).rejects.toThrow(/could not be switched to Claude Opus.*not sent/);
+    await expect(d.prepareSend('s1', 'hello')).rejects.toThrow(/could not switch to Claude Opus/);
   });
   it('choosing a model turns Smart off', async () => {
     const { d } = await ready();
@@ -256,7 +256,7 @@ describe('the sticky pick is the engine\'s session.mutate (never config.set)', (
   it('a refusal of the engine stops the message', async () => {
     const { d } = await ready({ failSwitch: true });
     d.source.setGovernance({ model: P + '/sonnet' });
-    await expect(d.prepareSend('s1', 'hello')).rejects.toThrow(/could not be switched to Claude Sonnet.*not sent/);
+    await expect(d.prepareSend('s1', 'hello')).rejects.toThrow(/could not switch to Claude Sonnet/);
   });
 });
 
@@ -291,7 +291,7 @@ describe('Smart never picks a heavy model (ADR-0037)', () => {
   });
   it('a ladder of heavy tiers alone gives Smart nothing to choose from, and it says so', async () => {
     const { d } = await ready({ tiers: [FABLE_TIER] });
-    expect(d.source.setGovernance({ smart: true })).toMatch(/every tier of it is a heavy model/);
+    expect(d.source.setGovernance({ smart: true })).toMatch(/lighter tier/);
     expect(d.source.governance.get().smart).toBe(false);
   });
 });
@@ -306,7 +306,7 @@ describe('who answers next, governed', () => {
   });
   it('a model off the ladder cannot be picked', async () => {
     const { d } = await ready({ governed: true });
-    expect(d.source.setGovernance({ model: 'openai-codex/gpt-6-luna' })).toMatch(/ladder runs the work/);
+    expect(d.source.setGovernance({ model: 'openai-codex/gpt-6-luna' })).toMatch(/choose one of the ladder’s tiers/);
   });
   it('Smart picks the starting tier', async () => {
     const { d, calls } = await ready({ governed: true });
@@ -337,7 +337,7 @@ describe('governed mode needs a frontier model (ADR-0037)', () => {
   });
   it('turning governed on is refused with the reason while it cannot run, and allowed again when it can', async () => {
     const no = await ready({ defaultMode: 'governed', frontier: NO });
-    expect(no.d.source.setGovernance({ governed: true })).toContain('Governed mode runs only on frontier models (' + SENTENCE + ')');
+    expect(no.d.source.setGovernance({ governed: true })).toBe('Governed mode needs a frontier model.');
     expect(no.d.source.setGovernance({ governed: false })).toBeNull();
     const yes = await ready({ defaultMode: 'governed', frontier: OK });
     expect(yes.d.governedAtCreation('new-1')).toBe(true);

@@ -19,6 +19,7 @@
     "lab:check": "node tests/lab/check.mjs",
     "lab:orbs": "node tests/lab/orbs.mjs",
     "lab:static": "node tests/lab/static-v7.mjs",
+    "copy:check": "node tests/copy/copy-check.mjs",
     "lab:gate": "node tests/lab/gate.mjs",
     "lab:board": "node tests/lab/board.mjs",
     "perf:webkit": "node tests/perf/run.mjs",

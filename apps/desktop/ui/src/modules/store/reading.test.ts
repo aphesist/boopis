@@ -51,14 +51,14 @@ describe('a source row and the line over Browse', () => {
     const s = src({ id: 'mcp-registry', refreshable: true, items: 0, refreshed_at: null });
     expect(sourceState(s, NOW, 'waiting')).toEqual({ word: 'reading', text: 'Waiting for its turn to be read…' });
     expect(sourceState(s, NOW, 'reading')).toEqual({ word: 'reading', text: 'Reading it now…' });
-    expect(sourceState(s, NOW).text).toBe('Not read yet: it is read when the store opens.');
+    expect(sourceState(s, NOW).text).toBe('Read when the store opens.');
     expect(sourceState({ ...s, items: 412, refreshed_at: '2026-11-22T09:59:50Z' }, NOW).text).toBe('412 items. Read just now.');
     expect(sourceState({ ...s, error: REG_DOWN }, NOW)).toEqual({ word: 'trouble', text: REG_DOWN });
     expect(sourceState({ ...s, enabled: false, error: REG_DOWN }, NOW).word).toBe('off');
   });
   it('says what a source a read does not reach is, never "Not read yet"', () => {
     expect(sourceState(src({ id: 'boopis', fetch: 'compiled-in', refreshable: false, items: 15 }), NOW).text).toBe('15 items. Built into this version of boopis.');
-    expect(sourceState(src({ id: 'github', fetch: 'github-api', refreshable: false, items: 0 }), NOW).text).toMatch(/needs a GitHub sign-in.*Add a source/);
+    expect(sourceState(src({ id: 'github', fetch: 'github-api', refreshable: false, items: 0 }), NOW).text).toBe('Add a repository by its address under Add a source.');
     expect(sourceState(src({ id: 'local', fetch: 'local', refreshable: false, items: 0 }), NOW).text).toBe('Empty until you add one under Add a source.');
   });
   it('says how far a read is and how it ended', () => {
@@ -66,19 +66,19 @@ describe('a source row and the line over Browse', () => {
     expect(readingWords({ running: false, done: 0, total: 0, last: null })).toBe('');
     expect(readingWords({ running: false, done: 4, total: 4, last: { total: 4, failed: 0 } })).toBe('The 4 sources were read.');
     expect(readingWords({ running: false, done: 4, total: 4, last: { total: 4, failed: 1 } })).toBe('3 sources read; 1 could not be, and its row says why.');
-    expect(readingWords({ running: false, done: 4, total: 4, last: { total: 4, failed: 4 } })).toBe('No source could be read. Each row says why.');
+    expect(readingWords({ running: false, done: 4, total: 4, last: { total: 4, failed: 4 } })).toBe('No source could be read, and each row says why.');
   });
   it('says why the list is out of date: the source that failed and its reason, the ones not read, else its age', () => {
     const b = { offline: false, stale: true, refreshed_at: '2026-11-21T10:00:00Z' };
     const reg = src({ id: 'mcp-registry', label: 'The MCP Registry', refreshable: true });
     const hub = src({ id: 'skills-hub', label: 'Skills from the engine\'s hub', refreshable: true });
-    expect(freshness(b, NOW, [{ ...reg, error: REG_DOWN }, { ...hub, refreshed_at: b.refreshed_at }])).toBe(`This list is out of date: The MCP Registry could not be read. ${REG_DOWN}`);
-    expect(freshness(b, NOW, [{ ...reg, error: REG_DOWN }, { ...hub, error: HUB_DOWN }])).toBe('This list is out of date: The MCP Registry and Skills from the engine\'s hub could not be read. Sources gives the reason for each.');
+    expect(freshness(b, NOW, [{ ...reg, error: REG_DOWN }, { ...hub, refreshed_at: b.refreshed_at }])).toBe(`The MCP Registry could not be read: ${REG_DOWN}`);
+    expect(freshness(b, NOW, [{ ...reg, error: REG_DOWN }, { ...hub, error: HUB_DOWN }])).toBe('The MCP Registry and Skills from the engine\'s hub could not be read.');
     expect(freshness(b, NOW, [reg, hub])).toBe('This list is out of date: The MCP Registry and Skills from the engine\'s hub have not been read yet.');
     expect(freshness(b, NOW, [{ ...reg, refreshed_at: b.refreshed_at, stale: true }])).toBe('This list is out of date: The MCP Registry was last read 24 hours ago.');
     expect(freshness(b, NOW, [{ ...reg, refreshed_at: b.refreshed_at, stale: true }, { ...hub, refreshed_at: '2026-11-19T10:00:00Z', stale: true }])).toBe('This list is out of date: The MCP Registry and Skills from the engine\'s hub are due a read; the oldest was read 3 days ago.');
     expect(freshness(b, NOW, [{ ...reg, refreshed_at: b.refreshed_at }])).toBe('This list is out of date: it was read 24 hours ago.');
-    expect(freshness({ ...b, offline: true }, NOW, [])).toBe('You are offline. This is the last copy boopis saved, from 24 hours ago. Read the sources again when you are back online.');
+    expect(freshness({ ...b, offline: true }, NOW, [])).toBe('You are offline, and this is the last saved copy, from 24 hours ago.');
     expect(freshness({ ...b, stale: false }, NOW, [{ ...reg, error: REG_DOWN }])).toBeNull();
   });
 });
@@ -139,7 +139,7 @@ describe('the store view while the sources are read', () => {
   it('Sources shows each row waiting, being read, then its items or the plain reason, and says how the read ended', async () => {
     const { root, view, notices } = mount({ start: 'unread', now: () => NOW, reads: { 'engine-plugins': { ms: 30 }, 'skills-hub': { ms: 30, error: HUB_DOWN }, anthropic: { ms: 30 }, 'mcp-registry': { ms: 30, error: REG_DOWN } } });
     view.show('sources'); await tick(20);
-    expect(text(root)).toContain('Not read yet: it is read when the store opens.');
+    expect(text(root)).toContain('Read when the store opens.');
     expect(text(root)).toContain('Built into this version of boopis.');
     const read = root.querySelector<HTMLButtonElement>('#hx-store-read');
     read?.focus(); read?.click();

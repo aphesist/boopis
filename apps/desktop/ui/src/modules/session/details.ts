@@ -46,7 +46,7 @@ const base = (path: string): string => path.replace(/[\\/]+$/, '').split(/[\\/]/
 const summary = () => data().sessions.list.get().find((s) => s.id === VIEW.current) ?? data().sessions.archived.get().find((s) => s.id === VIEW.current);
 /** the caps the cost row offers (what the v6 control offered) */
 export const CAPS = ['$0.30', '$0.60', '$1.00', '$2.00'] as const;
-const COMPACT_NOTE = 'Compacting summarises older turns. Files and project memory stay. It runs on its own at 90%.';
+const COMPACT_NOTE = 'Summarises older turns, and runs on its own at 90%.';
 
 /* ───────── opening it ───────── */
 function show(kind: PanelKind): void {

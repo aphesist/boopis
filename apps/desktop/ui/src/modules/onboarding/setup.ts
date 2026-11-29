@@ -89,7 +89,7 @@ export function formExtras(form: Form_Deserialize, deps: () => SetupSignins, nex
         if (r.ok) { say.textContent = 'Signed in.'; next(); return; }
         go.disabled = false;
         say.setAttribute('role', 'alert');
-        say.textContent = r.timed_out ? 'The sign-in took too long and was stopped. Try again.' : 'The sign-in did not finish. Try again.';
+        say.textContent = r.timed_out ? 'The sign-in took too long.' : 'The sign-in did not finish.';
         if (r.output.length) { out.textContent = r.output.slice(-4).join('\n'); out.hidden = false; }
       }, (e: unknown) => { go.disabled = false; say.setAttribute('role', 'alert'); say.textContent = e instanceof Error ? e.message : 'The sign-in did not start.'; });
     }, { 'data-signin': signin.provider });
@@ -436,7 +436,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         pr.signinStart(wayId).then(async (code) => {
           if (!copy || !(await openOnSite(copy, code.verification_url, deps().open))) {
             stopSignin(); void pr.signinCancel(wayId).catch(() => undefined);
-            failed(copy ? offSite(copy) : 'This sign-in has no known page, so it was not opened.');
+            failed(copy ? offSite(copy) : 'This sign-in has no known page to open.');
           }
         }).catch((e: unknown) => { failed(asHostError(e).message); });
       }
@@ -457,8 +457,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       /* a program of the person's own that is not signed in, or not installed: the line to run in a terminal (the host's own table) */
       const missing = st?.status === 'needs_install';
       const line = missing ? st?.install?.command ?? '' : login?.line ?? '';
-      const lede = login ? (missing ? `${login.name} isn’t installed here. Install it in a terminal, then check again.` : `I found ${login.name} here, but it isn’t signed in. Sign in once in a terminal, then check again.`)
-        : s.message || 'The sign-in didn’t finish. Try again, or use something else.';
+      const lede = login ? (missing ? `Install ${login.name} in a terminal, then check again.` : `I found ${login.name} here, but it isn’t signed in. Sign in once in a terminal, then check again.`)
+        : s.message || 'The sign-in didn’t finish.';
       page({
         title: opts.title ?? 'A model to think with', lede, markState: 'skeptic',
         bodyHTML: kit.html.askCard({ variant: 'form', state: 'asked', ask: '', who: name, ...(mark ? { model: mark } : { lead: cat ? labMark(cat.entry.id, { size: 20 }) : '' }), word: { text: missing ? 'not installed' : 'not signed in', tone: 'red' }, ...(line ? { command: line } : {}) }),

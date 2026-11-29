@@ -252,11 +252,11 @@ export function createControls(deps: ControlsDeps): LiveControls {
       try { on = ((await client.requestRaw('config.get', { session_id: gw, key: 'yolo' })) as { value?: unknown } | null)?.value; }
       catch (e) {
         if (isUnknownMethod(e)) return;   /* an engine with no per-session config cannot have another client switch it either */
-        throw new Error('Whether this session approves everything on its own could not be read (' + reason(e) + '), so nothing was sent.');
+        throw new Error('Nothing was sent, as this session’s approval mode could not be read: ' + reason(e));
       }
       if (on !== '1' && on !== 1 && on !== true && on !== 'on') return;
       try { await client.requestRaw('config.set', { session_id: gw, key: 'yolo', value: 'off' }); log.warn('yolo was on for a governed session; switched back', uiId); }
-      catch (e) { throw new Error('Another app set this session to approve everything on its own, and boopis could not switch that off (' + reason(e) + '), so nothing was sent.'); }
+      catch (e) { throw new Error('Nothing was sent, as another app set this session to approve everything: ' + reason(e)); }
     },
     refresh() {
       const id = followed();

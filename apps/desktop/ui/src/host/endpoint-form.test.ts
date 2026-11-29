@@ -106,7 +106,7 @@ describe('the endpoint flow', () => {
     fill(h.host, 'name', 'S'); fill(h.host, 'base_url', 'http://127.0.0.1:8000/v1');
     press(h.host, 'submit');
     await tick(); await tick();
-    expect(h.host.textContent).toContain('lists no models');
+    expect(h.host.textContent).toContain('Add the model ids it serves');
     expect(h.host.querySelector('[role="checkbox"]')).toBeNull();
     fill(h.host, 'extra_models', 'only-one');
     press(h.host, 'submit');

@@ -273,7 +273,7 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     const r = reader.reading(kind, word), k = kindOf(kind);
     openOver(anchor, {
       label: 'How to read ' + word, place: 'above', align: 'start', attrs: v7Attrs(),
-      entries: [{ heading: k.title + ' "' + word + '"' }, ...optionsFor(k, word).map((x) => ({ label: x.label, value: x.value, desc: x.desc, checked: x.value === r.value, role: 'menuitemradio' })), '-', { label: 'Leave it as words', value: '__drop', icon: 'close' }, { heading: 'Dashed: my guess. Solid: your choice.' }],
+      entries: [{ heading: k.title + ' "' + word + '"' }, ...optionsFor(k, word).map((x) => ({ label: x.label, value: x.value, desc: x.desc, checked: x.value === r.value, role: 'menuitemradio' })), '-', { label: 'Leave it as words', value: '__drop', icon: 'close' }, { heading: 'Dashed is my guess, solid your choice' }],
       onSelect: (v) => {
         if (v === '__drop') { r.dropped = true; announce('Dropped ' + word); } else { r.value = v; r.confirmed = true; }
         marks(); drawLine(); requestAnimationFrame(() => api.focus());
@@ -337,7 +337,7 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     requestAnimationFrame(sync);
   });
   slot.addEventListener('ui:steer', (e) => { e.preventDefault(); const c = root(); if (c) (c.querySelector('[data-send]') as HTMLElement | null)?.click(); });   /* ctrl Enter sends as Enter does until the keys get their own pass (owner, 25 November) */
-  slot.addEventListener('ui:refused', () => { say('The agent is still working. Stop it, or wait for it, then send.'); });
+  slot.addEventListener('ui:refused', () => { say('The agent is still working.'); });
   slot.addEventListener('ui:stop', () => { o.stop(); });
   voiceTool(slot, () => null);   /* the voice circle: it talks once a voice model is set up, and says what it needs until then */
   micTool(slot);                 /* a build with no dictation says so at the mic */

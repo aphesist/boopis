@@ -395,7 +395,7 @@ describe('the theme card, and every way its preview ends', () => {
       const saved = JSON.parse(localStorage.getItem('hx.v6.theme') ?? '{}') as { colors: Record<string, string> };
       expect(saved.colors).toEqual({ '--brass': '#b8a4f0', '--bg-2': '#201e31' });
       expect([c.state, text()]).toEqual(['done', '']);
-      expect(c.textContent).toContain('Kept dusk’s colours, without 2 that would make text hard to read. Undo in Settings, Appearance');
+      expect(c.textContent).toContain('Kept dusk’s colours, without 2 that would make text hard to read');
     });
     it('Reject, and Esc, restore the previous theme as they do for any theme', () => {
       const c = offer(DARK_TEXT);
@@ -436,14 +436,14 @@ describe('the theme card, and every way its preview ends', () => {
     const c = offer(DUSK);
     click(c, 'cancel');
     expect([themeApi.previewing(), brass(), c.state]).toEqual([false, '', 'cancelled']);
-    expect(c.textContent).toContain('Rejected. The theme is back as it was');
+    expect(c.textContent).toContain('Rejected, and the theme is as it was');
     expect(localStorage.getItem('hx.v6.theme') ?? '').not.toContain('b8a4f0');
   });
   it('Later restores it too, says the theme stays as it was, and opening the card again previews it again', () => {
     const c = offer(DUSK);
     click(c, 'defer');
     expect([themeApi.previewing(), brass(), c.state]).toEqual([false, '', 'deferred']);
-    expect(c.textContent).toContain('Later. The theme stays as it was');
+    expect(c.textContent).toContain('Later, and the theme stays as it was');
     click(c, 'reopen');
     expect([themeApi.previewing(), brass(), c.state]).toEqual([true, '#b8a4f0', 'open']);
   });

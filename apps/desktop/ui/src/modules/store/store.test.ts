@@ -64,7 +64,7 @@ describe('the store view', () => {
     view.show('browse', 'mcp-registry:com.example/tickets'); await tick(20);
     expect(text(root)).toMatch(/Licence/); expect(text(root)).toMatch(/Hosts.*Not known/s); expect(text(root)).toMatch(/Not reviewed/);
     view.show('browse', 'engine-plugins:example-metrics'); await tick(20);
-    expect(text(root)).toContain('runs inside the engine, in every session, governed ones included');
+    expect(text(root)).toContain('runs in the engine in every session, outside the sandbox');
     expect(text(root)).toContain('outside the sandbox');
   });
   it('a removed item and an unpinned one cannot be installed', async () => {
@@ -72,7 +72,7 @@ describe('the store view', () => {
     view.show('browse', 'engine-plugins:example-old-sync'); await tick(20);
     expect(text(root)).toContain('Taken down'); expect(review(root)).toBeNull();
     view.show('browse', 'github:example-org/loose-skill'); await tick(20);
-    expect(text(root)).toContain('will not install it'); expect(review(root)).toBeNull();
+    expect(text(root)).toContain('won’t install'); expect(review(root)).toBeNull();
   });
   it('reviews, then installs on the hold, then lists it as installed', async () => {
     const { root, view, store } = mount({ empty: true });
@@ -95,7 +95,7 @@ describe('the store view', () => {
     const v2 = mountStore(host, { store: bad, notify: () => undefined, project: () => '~/work/api', settle: 0, enter: false });
     v2.show('browse', 'anthropic:example-lint-kit'); await tick(20);
     review(host)?.click(); await tick(40);
-    expect(host.textContent).toContain('Plugin hooks are off in this project');
+    expect(host.textContent).toContain('plugin hooks off in this project');
     expect(host.querySelector('[data-kit~="Segmented"] [data-value="bot-project"]')).toBeNull();
     const card = host.querySelector('hx-card') as never;
     await submitForm(card, true); await tick(30);
@@ -143,7 +143,7 @@ describe('the store view', () => {
   });
   it('says offline with the saved copy\'s age, and shows a failure as the host\'s sentence', async () => {
     const { root } = mount({ offline: true }); await tick(20);
-    expect(root.querySelector('[data-store-fresh]')?.textContent).toMatch(/^You are offline: this copy is from /);
+    expect(root.querySelector('[data-store-fresh]')?.textContent).toMatch(/^You are offline, and this copy is from /);
     const bad = document.createElement('div'); document.body.append(bad);
     const s = createMockStore();
     mountStore(bad, { store: { ...s, browse: () => Promise.reject({ code: 'hx.store.source_unreachable', message: 'boopis could not reach that source. What you see is the last copy it saved.' }) }, notify: () => undefined, enter: false }); await tick(20);

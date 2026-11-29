@@ -79,7 +79,7 @@ describe('the live provider: a ship the gate did not pass (board S38)', () => {
     host.event('tool.start', SESSION, { name: 'ship', tool_id: 't1' });
     host.event('plugin.boopis.ship.completed', SESSION, { ship_id: 's1', status: 'restored', files: [{ path: 'calc.py' }], gate: { verdict: 'block', gates: ['tests'] } });
     const gates = (): unknown[] => seen.filter((e) => e.type === 'turn-gate').map((e) => (e as { gate: unknown }).gate);
-    expect(gates()).toEqual([{ checks: ['tests'], output: [], files: ['calc.py'], note: 'Nothing was kept: every file is back as it was.' }]);
+    expect(gates()).toEqual([{ checks: ['tests'], output: [], files: ['calc.py'], note: 'Nothing was kept, and every file is as it was.' }]);
     host.event('tool.complete', SESSION, { name: 'ship', tool_id: 't1', result_text: JSON.stringify({ status: 'restored', output: 'FAIL test_calc.py::test_add\n  assert 3 == 4\n', note: 'Every file is back.' }) });
     expect(gates()[1]).toMatchObject({ output: ['FAIL test_calc.py::test_add', '  assert 3 == 4'] });
     const turn = conv.snapshot().turns.at(-1);

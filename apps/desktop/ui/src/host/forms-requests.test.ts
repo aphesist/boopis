@@ -34,8 +34,8 @@ describe('secret (a skill needs an environment variable)', () => {
   });
   it('says what Hermes said, what the skill declared, and where the value goes', () => {
     expect(m.spec.why).toBe('Enter value for GITHUB_TOKEN. It is for the `github` skill. Needed for opening pull requests. Create one at github.com/settings/tokens.');
-    expect(m.spec.effect).toMatch(/saves it in this bot.s own `\.env`/);
-    expect(m.spec.effect).toMatch(/model never sees it/);
+    expect(m.spec.effect).toMatch(/this bot.s own `\.env` file, never shown to the model/);
+    expect(m.spec.effect).toMatch(/never shown to the model/);
     expect(m.spec.receipt).toBe('Sent');
   });
   it('draws no deadline and no hold: Hermes gave none, and a typed secret is not an approval', () => {
@@ -70,7 +70,7 @@ describe('sudo', () => {
     expect(m.spec.submit).toEqual({ label: 'Send it' });
   });
   it('says so when Hermes did not name the command, and shows a command with a backtick whole', () => {
-    expect(model('sudo', {}).spec.why).toMatch(/did not say which command/);
+    expect(model('sudo', {}).spec.why).toBe('Check the command in the conversation first.');
     expect(model('sudo', { command: 'sudo echo `id`' }).spec.why).toBe('It wants to run sudo echo `id` as an administrator.');
   });
 });
@@ -120,7 +120,7 @@ describe('vault.code', () => {
   const m = model('vault.code', { site: 'GitHub', hint: 'Sent to ***1234' });
   it('asks for the one-time code, masked, with the site and Hermes\'s hint', () => {
     expect(m).toMatchObject({ kind: 'credential', title: 'Verification code for GitHub' });
-    expect(m.spec.why).toBe('GitHub is asking for a one-time code (text message, email or an authenticator app). Sent to ***1234.');
+    expect(m.spec.why).toBe('GitHub is asking for a one-time code. Sent to ***1234.');
     expect(props(m)['code']).toMatchObject({ 'x-secret': true });
     expect(m.spec.cancel).toEqual({ label: 'Skip' });
   });

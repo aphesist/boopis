@@ -60,7 +60,7 @@ const withdrawn = (reason: unknown): FormStatus => (reason === 'timeout' ? 'expi
 /** what a failed answer says to the person: the plugin's stable code is for logs, the words are for them */
 function words(e: unknown): string {
   const m = message(e).replace(/^hx\.[a-z_.]+:?\s*/i, '').trim();
-  return m || 'The answer was not delivered. Try again.';
+  return m || 'The answer was not delivered.';
 }
 
 export function createFormsHost(opts: FormsOptions): FormsHost {
@@ -102,7 +102,7 @@ export function createFormsHost(opts: FormsOptions): FormsHost {
       if (src.kind === 'hermes-request') {
         const result = answerFor(entry.model, { cancelled: false, values: outcome.values, secrets: outcome.secrets });
         if (!result || !result.value) throw new Error('There is nothing to send.');
-        try { await client.respond(src.requestId, result); } catch (e) { log.warn('an answer to the engine was not delivered', e instanceof Error ? e.name : 'error'); throw new Error('The answer was not delivered. Try again.'); }
+        try { await client.respond(src.requestId, result); } catch (e) { log.warn('an answer to the engine was not delivered', e instanceof Error ? e.name : 'error'); throw new Error('The answer was not delivered.'); }
         settle(id, 'submitted');
         return;
       }

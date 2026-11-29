@@ -137,7 +137,7 @@ describe('answering', () => {
     request('srq-a1', 'secret', { env_var: 'X', prompt: 'p' });
     const send = host.send.bind(host);
     host.send = (id, frame) => ((frame as Record<string, unknown>)['method'] === undefined ? Promise.reject(new Error('link down: ' + JSON.stringify(frame))) : send(id, frame));
-    await expect(provider.forms.submit('srq-a1', { values: {}, secrets: { value: SECRET } })).rejects.toThrow('The answer was not delivered. Try again.');
+    await expect(provider.forms.submit('srq-a1', { values: {}, secrets: { value: SECRET } })).rejects.toThrow('The answer was not delivered.');
     await expect(provider.forms.submit('srq-a1', { values: {}, secrets: { value: SECRET } })).rejects.not.toThrow(SECRET);
     expect(forms()).toHaveLength(1);
     expect(logged.join('\n')).not.toContain(SECRET);

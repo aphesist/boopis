@@ -92,7 +92,7 @@ export function onSite(copy: Pick<SigninCopy, 'site'>, page: SigninPage): boolea
   try { const u = new URL(page.url); return u.protocol === 'https:' && u.hostname === copy.site; } catch { return false; }
 }
 /** what the card says when the page is on another host */
-export const offSite = (copy: Pick<SigninCopy, 'site'>): string => `The sign-in page was not on ${copy.site}, so it was not opened.`;
+export const offSite = (copy: Pick<SigninCopy, 'site'>): string => `The sign-in page was not on ${copy.site} and was not opened.`;
 /** open a sign-in page in the system browser only when it is on the lab's own host (the card's check, for a caller with no card:
     the first-run screen). Resolves true once opened; false when the page is anywhere else, and then nothing was opened and the caller
     says `offSite`'s line. */
@@ -161,7 +161,7 @@ export function mountSigninCard(host: HTMLElement, bridge: SigninBridge, copy: S
       kids.push(el('div', { style: 'display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:center' },
         el('output', { 'aria-label': 'One-time code', 'data-code': '', style: 'font:600 var(--fs-xl)/var(--lh-tight) var(--mono);user-select:all' }, page.code),
         button('Copy code', 'ghost', () => {
-          bridge.copy(page.code).then(() => { copied.textContent = 'Copied'; }, () => { copied.textContent = 'Could not copy: select the code and copy it'; });
+          bridge.copy(page.code).then(() => { copied.textContent = 'Copied'; }, () => { copied.textContent = 'Copy is blocked here'; });
         }, { 'data-act': 'copy' }),
         copied));
     }

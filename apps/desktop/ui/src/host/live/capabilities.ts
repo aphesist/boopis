@@ -44,9 +44,9 @@ export interface CapsInput {
   running: boolean;
 }
 
-const NO_PLUGIN = 'boopis\'s own part is not loaded in its engine, so a session here cannot be governed or recorded.';
+const NO_PLUGIN = 'Sessions can’t be governed or recorded until boopis’s plugin loads.';
 const OLD_ENGINE = 'This version of boopis\'s engine cannot start a session in a folder with boopis\'s tools.';
-const ASKS_OFF = 'Approvals are off in boopis\'s engine settings, so boopis cannot ask you.';
+const ASKS_OFF = 'boopis can’t ask you while the engine’s approvals are off.';
 const ASKS_UNKNOWN = 'Whether boopis\'s engine asks you before acting could not be read.';
 const NEEDS_GATE = new Set<CarefulStep>(['auto_edits', 'auto']);
 

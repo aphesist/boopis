@@ -154,11 +154,11 @@ const RETRYING = /retrying in|\bretrying\b/i;
 /** a turn that failed, in one short line (QA B2): what the person can do is the line's Retry */
 export function turnFailedLine(raw: string, reason?: string | null): string {
   const code = turnFailedCode(raw, reason);
-  return code === 'hx.bots.model_unreachable' ? 'The model could not be reached.' : code === 'hx.provider.rate_limited' ? 'The model is busy. Try again soon.' : 'The model did not answer.';
+  return code === 'hx.bots.model_unreachable' ? 'The model could not be reached.' : code === 'hx.provider.rate_limited' ? 'The model is busy for now.' : 'The model did not answer.';
 }
 
 /** what became of a change whose gate failed, as the engine does it: the files were written, checked, and put back */
-export const GATE_RESTORED = 'Nothing was kept: every file is back as it was.';
+export const GATE_RESTORED = 'Nothing was kept, and every file is as it was.';
 /** what the failing check printed, from the ship tool's answer (the plugin's `output`; else the answer's own words), at most 12 lines */
 export function gateOutput(result: unknown): string[] {
   if (typeof result !== 'string' || !result.trim()) return [];

@@ -16,7 +16,7 @@ export function localUseNote(entry: Entry, use: LocalUse): string {
   const off = 'Governed mode stays off for models on this computer.';
   if (use.builtin && use.said) return `${use.said} ${off}`;
   if (use.model) return `Using ${use.model} on ${entry.label}. ${off}`;
-  return `${entry.label} is added. Choose a model from your model list.`;
+  return `${entry.label} is added to your model list.`;
 }
 
 /** Use the runtime `way` that answered at `baseUrl`. Throws the host's own sentence when it cannot. */

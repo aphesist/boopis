@@ -485,7 +485,7 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
   const mods: ModsSource = { ...noMods.source, press() { /* no mods */ }, input() { /* no mods */ }, select() { /* no mods */ }, props() { /* no mods */ } };
   /* a council is the engine's (several models answer, one combines them): the page build has none, and says so */
   const council: CouncilSource = {
-    can: () => ({ ok: false, reason: 'A council runs in the desktop app, on your models. This page is a preview.' }),
+    can: () => ({ ok: false, reason: 'A council runs in the desktop app, on your models.' }),
     prepare: () => Promise.reject(new Error('A council needs the desktop app.')),
     arm: () => Promise.reject(new Error('A council needs the desktop app.')),
     armed: () => null, disarm() { /* nothing is armed */ }, subscribe: () => () => undefined

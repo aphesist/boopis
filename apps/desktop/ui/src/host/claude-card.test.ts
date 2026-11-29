@@ -97,7 +97,7 @@ describe('the Settings row of the Claude subscription', () => {
     const before = reads;
     finish(false);
     await new Promise((r) => setTimeout(r, 0));
-    expect(notices.at(-1)).toBe('The Claude sign-in did not finish. Choose Sign in to try again.');
+    expect(notices.at(-1)).toBe('The Claude sign-in did not finish.');
     expect(reads).toBe(before + 1);
   });
 });

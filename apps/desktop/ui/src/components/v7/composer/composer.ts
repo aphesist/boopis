@@ -31,7 +31,7 @@ export interface ComposerOpts {
   /** who dictation is for (a bot's name): while the mic is on the placeholder reads "nina is listening"; without it, "Listening" */ hears?: U<string>;
 }
 /** the voice circle's name and tip while no voice model is set up */
-export const VOICE_SETUP = 'Talk: set up a voice model first';
+export const VOICE_SETUP = 'Talk needs a voice model';
 const ticks5 = (on: number): string => '<span class="k7-ticks" aria-hidden="true">' + Array.from({ length: 5 }, (_, i) => '<i' + (i < on ? ' data-on' : '') + '></i>').join('') + '</span>';
 export function composer(o: ComposerOpts): string {
   const k = o.kind ?? 'session', typed = !!(o.text || o.textHTML);

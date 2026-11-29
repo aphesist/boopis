@@ -84,7 +84,7 @@ export function governedRows(view: ModelsView | { error: string }): RowOpts[] {
     };
   return [
     { label: 'Allowed models', sub: 'Governed sessions run only on these.' },
-    ...g.allowed.map((name): RowOpts => ({ label: name, ...(g.heavy.includes(name) ? { sub: 'Heavy: only when you turn it on.' } : {}), value: 'or later' })),
+    ...g.allowed.map((name): RowOpts => ({ label: name, ...(g.heavy.includes(name) ? { sub: 'Only when you turn it on.' } : {}), value: 'or later' })),
     status,
     ...heavyRows(view)
   ];

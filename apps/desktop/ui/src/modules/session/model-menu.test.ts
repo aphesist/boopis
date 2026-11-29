@@ -10,7 +10,7 @@ describe('governedUnavailableEntries', () => {
     const e = governedUnavailableEntries(F) as { title?: string; foot?: string; label?: string; value?: string }[];
     expect(e[0]?.title).toBe('Governed mode is unavailable');
     expect(e[1]?.foot).toContain('nous/welcome');
-    expect(e[1]?.foot).toContain('runs only on Claude Opus 5.5 or later and Gemini 4 Carbon or later');
+    expect(e[1]?.foot, 'the reason alone, in one line').not.toContain('Governed mode runs only on');
     expect(e.at(-1)).toMatchObject({ label: 'Open Settings, Models', value: SETTINGS_VALUE });
   });
   it('still says something when the reason is empty', () => {

@@ -105,8 +105,8 @@ let hideWatch: MutationObserver | null = null;
 /** what the card says it is: what the colours change, which of the mod's names the app has no token for, which colours the contrast guard left out */
 export function whyOf(unused: readonly string[], guard: Guarded | null): string {
   const skipped = guard ? skippedSentence(guard.skipped) : null;
-  return 'It changes the surfaces, the text and the accent. The whole app shows them now. Keep them to use them, or reject them to go back.' +
-    (unused.length ? ' ' + unused.length + (unused.length === 1 ? ' colour is' : ' colours are') + ' not used here: ' + unused.join(', ') + '.' : '') +
+  return 'The whole app shows its surfaces, text and accent now' +
+    (unused.length ? ', all but ' + unused.join(', ') : '') + '.' +
     (skipped ? ' ' + skipped : '');
 }
 /** the receipt after Keep: what was stored when the guard left some out */
@@ -114,7 +114,7 @@ export function keptWords(plugin: string, guard: Guarded | null): string {
   const left = guard?.skipped.length ?? 0;
   if (!guard || !left) return 'Kept ' + plugin + '’s colours. Undo in Settings, Appearance';
   if (!Object.keys(guard.applied).length) return 'Kept nothing: every colour of ' + plugin + ' would make text hard to read';
-  return 'Kept ' + plugin + '’s colours, without ' + left + ' that would make text hard to read. Undo in Settings, Appearance';
+  return 'Kept ' + plugin + '’s colours, without ' + left + ' that would make text hard to read';
 }
 
 /** the card for a mod's theme: `null` when the app can use none of its colours */
@@ -126,7 +126,7 @@ export function themeCard(t: ModTheme): HxCard | null {
   const data: FormSpec = {
     id: 'mod-theme-' + plugin + '-' + (++seq), kind: 'theme', title: 'Apply ' + plugin + '’s colours?', origin: { kind: 'mod', plugin },
     why, swatches: swatchesOf(colors), preview: true, schema: { properties: {} }, submit: { label: 'Keep' }, cancel: { label: 'Reject' },
-    receipt: 'Kept ' + plugin + '’s colours. Undo in Settings, Appearance', cancelledText: 'Rejected. The theme is back as it was', deferredText: 'Later. The theme stays as it was'
+    receipt: 'Kept ' + plugin + '’s colours', cancelledText: 'Rejected, and the theme is as it was', deferredText: 'Later, and the theme stays as it was'
   };
   const was = decided.get(t);
   const card = cardOf('form', data as unknown as Record<string, unknown>, { size: 'inline', ...(was ? { state: was } : {}) }) as HxCard;

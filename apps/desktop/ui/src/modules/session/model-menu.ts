@@ -8,9 +8,9 @@ import { automaticTiers, smartPick } from '../../data/smart';
 import type { SmartInput } from '../../data/smart';
 
 export const SMART_VALUE = '__smart';
-export const SMART_DESC = 'Picks a tier for each message: the cheapest by default, a stronger one for design, debugging, code or a run that keeps failing';
-export const FOOT_UNGOVERNED = 'Your pick answers the next messages of this session. Automatic picks a tier for each message.';
-export const FOOT_GOVERNED = 'Governed: your pick is where the ladder starts. The gate still moves it up when a run fails.';
+export const SMART_DESC = 'Picks the cheapest tier that fits each message';
+export const FOOT_UNGOVERNED = 'Your pick answers this session’s next messages.';
+export const FOOT_GOVERNED = 'Your pick is where the ladder starts.';
 
 /** the choice the session answers with now, matched through aliases ('haiku' is 'claude-haiku-5-5[1m]'); undefined when it is not on the list */
 export const currentChoice = (choices: readonly ModelChoice[], current: string): ModelChoice | undefined =>
@@ -53,8 +53,8 @@ export function smartPreview(choices: readonly ModelChoice[], input: SmartInput)
 
 /* The "@" menu: the same models as "who answers next", without Smart (a mention is an explicit pick, and Smart never overrides it).
    A mention answers one message only; in a governed session every model can be mentioned, and that message runs outside governed mode. */
-export const FOOT_MENTION = 'This message only goes to the model you pick. The session keeps answering with its own.';
-export const FOOT_MENTION_GOVERNED = 'This message runs without governance: no cascade, no gate. The next message is governed again.';
+export const FOOT_MENTION = 'Only this message goes to the model you pick.';
+export const FOOT_MENTION_GOVERNED = 'Only this message runs without governance.';
 export const MENTION_GOVERNED_DESC = 'Runs without governance';
 
 export function mentionEntries(choices: readonly ModelChoice[], o: { current: string; governed: boolean }): SelectEntry[] {
@@ -64,7 +64,7 @@ export function mentionEntries(choices: readonly ModelChoice[], o: { current: st
     const { disabled: _off, ...rest } = opt;
     const c = choices.find((x) => x.value === opt.value);
     const onLadder = c?.tier !== undefined;
-    return { ...rest, ...(o.governed ? { desc: (onLadder ? 'Tier ' + ((c?.tier as number) + 1) + ' of ' + tiers + '. ' : '') + MENTION_GOVERNED_DESC } : {}) };
+    return { ...rest, ...(o.governed ? { desc: (onLadder ? 'Tier ' + ((c?.tier as number) + 1) + ' of ' + tiers + ' · ' : '') + MENTION_GOVERNED_DESC } : {}) };
   };
   return groups.map((g) => ({ ...g, options: g.options.map(withDesc) }));
 }
@@ -76,7 +76,7 @@ export function governedUnavailableEntries(f: FrontierView): MenuEntry[] {
   const why = f.why || 'No frontier model is set up.';
   return [
     { title: 'Governed mode is unavailable' },
-    { foot: why + ' Governed mode runs only on ' + f.sentence + '.' },
+    { foot: why },
     '-',
     { label: 'Open Settings, Models', value: SETTINGS_VALUE, icon: 'gear' }
   ];

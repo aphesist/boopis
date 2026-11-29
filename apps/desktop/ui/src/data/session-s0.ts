@@ -13,7 +13,7 @@ export const CAREFUL: Readonly<Record<CarefulStep, { name: string; meaning: stri
   supervised: { name: 'Supervised', meaning: 'Asks before every change and every command.' },
   auto_edits: { name: 'Auto-accept edits', meaning: 'Changes apply when the gate passes; commands ask.' },
   auto: { name: 'Auto', meaning: 'Only your approval rules ask.' },
-  full: { name: 'Full access', meaning: 'Nothing asks. Every write is still recorded.' }
+  full: { name: 'Full access', meaning: 'Nothing asks, and every write is recorded.' }
 };
 /** new sessions start here unless the person picked another (owner pick S02 B) */
 export const DEFAULT_CAREFUL: CarefulStep = 'auto_edits';

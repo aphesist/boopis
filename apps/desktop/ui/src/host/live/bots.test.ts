@@ -364,7 +364,7 @@ describe('the settings sheet edits the real profile, and shows the diff first', 
     const h = new FakeHermes();
     const host = modelHost(h, (name) => ({ code: 'hx.bots.model_unreachable', message: 'nous is not a provider ' + name + ' can reach. ' + name + ' can reach main' }));
     const { bots } = await open(h, host.bridge);
-    await expect(bots.source.admin!.save('atlas', { model: 'nous/hermes-4' })).rejects.toThrow('the model (nous is not a provider atlas can reach. atlas can reach main) could not be saved. The rest was saved.');
+    await expect(bots.source.admin!.save('atlas', { model: 'nous/hermes-4' })).rejects.toThrow('the model (nous is not a provider atlas can reach. atlas can reach main) could not be saved, and the rest was.');
     expect(botOf(bots, 'atlas')!.info!.model).toBe('main/fake-a');
     expect(h.main.calls.some((c) => c.method === 'profiles.configure')).toBe(false);   // nothing else was asked to change
   });
@@ -372,7 +372,7 @@ describe('the settings sheet edits the real profile, and shows the diff first', 
     const h = new FakeHermes();
     const host = modelHost(h, (name) => ({ code: 'hx.bots.not_saved', message: name + '’s model was not changed: it is still main/fake-a, not main/fake-b' }));
     const { bots } = await open(h, host.bridge);
-    await expect(bots.source.admin!.save('atlas', { role: 'reviewer', model: 'main/fake-b' })).rejects.toThrow(/the model \(atlas’s model was not changed: it is still main\/fake-a, not main\/fake-b\) could not be saved\. The rest was saved\./);
+    await expect(bots.source.admin!.save('atlas', { role: 'reviewer', model: 'main/fake-b' })).rejects.toThrow(/the model \(atlas’s model was not changed: it is still main\/fake-a, not main\/fake-b\) could not be saved, and the rest was\./);
     expect(botOf(bots, 'atlas')!.info!.model).toBe('main/fake-a');
     expect(botOf(bots, 'atlas')!.role).toBe('reviewer');
   });

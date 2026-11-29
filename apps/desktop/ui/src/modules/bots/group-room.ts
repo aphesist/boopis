@@ -452,7 +452,7 @@ function buildComposer(slot: HTMLElement): void {
     botId: () => null,
     mentions: {
       label: 'Members',
-      foot: () => (group(S.groupSel)?.lead ? 'An @name brings that bot in now.' : 'Only the bots you name answer. With no name, every member does.'),
+      foot: () => (group(S.groupSel)?.lead ? 'An @name brings that bot in now.' : 'Only the bots you name answer, or everyone with no name.'),
       entries: () => { const g = group(S.groupSel); return [...members().map((b) => ({ value: b.handle, label: b.name, ...(b.role ? { desc: b.role } : {}), leadHTML: orbHtml({ ...b, state: 'idle', attention: null }, { size: 16, still: true })   })), ...(g ? [{ value: 'all', label: 'all', desc: 'Everyone in ' + g.name, icon: 'bots' }] : [])]; },
       chips: (t) => { const g = group(S.groupSel); return g ? mentionChips(t, ctxOf(g, false)) : []; }
     }
@@ -507,7 +507,7 @@ function paintHint(): void {
 export function waitingFor(names: readonly string[]): string {
   const who = names.length === 0 ? 'the conversation' : listWords(names);
   const stops = names.length === 0 ? 'it' : names.length === 1 ? 'that turn' : 'those turns';
-  return 'Waiting for ' + who + ' to finish. Send now stops ' + stops + '.';
+  return 'Waiting for ' + who + ', and Send now stops ' + stops + '.';
 }
 /** the messages held back while members reply (`Group.queued`): the kit's Queue, held (board K02), over the composer */
 function paintQueue(g: Group): void {

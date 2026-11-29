@@ -123,7 +123,7 @@ describe('what S40 draws no place for, kept in the pane (the lead, 26 November)'
     expect(more.dataset['kit']).toBe('Disclosure');
     const parts = p.details.context.get().parts;
     expect([...more.querySelectorAll('.k7-step')].map((x) => x.querySelector('.k7-step__text')?.textContent)).toEqual(parts.map(([l]) => l.charAt(0).toUpperCase() + l.slice(1)));
-    expect(more.textContent).toContain('It runs on its own at 90%.');
+    expect(more.textContent).toContain('runs on its own at 90%.');
     q<HTMLButtonElement>('[data-pane="compact"]').click();
     expect(calls).toContainEqual(['compact']);
     await tick();

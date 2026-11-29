@@ -369,7 +369,7 @@ describe('a message written while the members are working', () => {
     e.push('r1', 'turn.cancelled', { member_id: 'nina', reason: 'superseded_by_newer_user_event' });
     e.push('r1', 'turn.cancelled', { member_id: 'atlas', reason: 'member turn cancelled' });
     await g.source.open('r1');
-    expect(g.source.snapshot().threads['r1']).toMatchObject([{ kind: 'note', text: 'Nina’s turn was stopped because a newer message arrived, so its answer is not shown.' }]);
+    expect(g.source.snapshot().threads['r1']).toMatchObject([{ kind: 'note', text: 'Nina’s answer was dropped for your newer message.' }]);
   });
   it('after a continue, the discussion is open again', async () => {
     const { e, g } = await open((x) => { crew(x); const u = running(x, true); x.push('r1', 'room.continued', { discussion_event_id: u['event_id'], thread_id: 'main', grant: 1 }); });

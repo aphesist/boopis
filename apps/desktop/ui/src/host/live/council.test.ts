@@ -177,7 +177,7 @@ describe('asking a council, end to end over fake frames', () => {
   it('does not write at all when the engine\'s presets cannot be read', async () => {
     host.autoReply = (f) => { if (f['method'] === 'cli.exec' && (f['params'] as { argv: string[] }).argv[1] === 'get') host.result(f['id'], { blocked: false, code: 1, output: 'boom' }); else gateway(f); };
     const s = provider.sessions.create('p');
-    await expect(provider.council.arm(s.id, CHOICE)).rejects.toThrow(/did not change them/);
+    await expect(provider.council.arm(s.id, CHOICE)).rejects.toThrow(/presets could not be read, and nothing changed/);
     expect(userMap).toBeNull();
   });
   it('remembers the last council: a saved preset is where the form starts, and asking it again writes nothing', async () => {
@@ -192,7 +192,7 @@ describe('asking a council, end to end over fake frames', () => {
     const s = provider.sessions.create('p');
     await expect(provider.council.arm(s.id, { ...CHOICE, members: [CHOICE.members[0] as CouncilChoice['members'][number]] })).rejects.toThrow(/at least 2/);
     host.autoReply = (f) => { if (f['method'] === 'cli.exec' && (f['params'] as { argv: string[] }).argv[1] === 'set') host.result(f['id'], { blocked: false, code: 1, output: 'Traceback boom' }); else gateway(f); };
-    await expect(provider.council.arm(s.id, CHOICE)).rejects.toThrow(/would not save the council/);
+    await expect(provider.council.arm(s.id, CHOICE)).rejects.toThrow(/and nothing changed/);
     expect(provider.council.armed(s.id)).toBeNull();
   });
   it('is not offered in a governed session, with the reason', async () => {
@@ -201,7 +201,7 @@ describe('asking a council, end to end over fake frames', () => {
     provider.details.setGovernance({ governed: true });
     const say = provider.council.can(s.id);
     expect(say.ok).toBe(false);
-    if (!say.ok) expect(say.reason).toMatch(/only when a gate fails/);
+    if (!say.ok) expect(say.reason).toBe('A council runs only in an ungoverned session.');
   });
   it('sends the one message as a one-turn council, shows each member, then the combined answer, and spends the arming', async () => {
     const s = provider.sessions.create('p');

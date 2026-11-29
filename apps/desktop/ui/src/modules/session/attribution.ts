@@ -8,7 +8,7 @@ import { kit, modelMark } from '@boopis/ui';
 import { el } from '../../core/dom';
 
 export const UNKNOWN_MODEL = 'Model unknown';
-export const UNGOVERNED_TIP = 'You sent this message to one model with @. It ran without governance: no cascade, no gate. The next message is governed again.';
+export const UNGOVERNED_TIP = 'Sent to one model with @, without governance.';
 
 /** the model that answered a turn: the last of its route ('a → b' answered with b); empty when unknown */
 export const answeredModel = (model: string): string => modelMark.last(model);

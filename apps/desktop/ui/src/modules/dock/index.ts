@@ -64,7 +64,7 @@ const nameOf = (id: string): string => botById(id)?.name ?? id;
 const asks = (): Wait[] => asksOf(S.waits, S.bots);
 const stateWords = (b: Bot): [string, 'owe' | 'neutral'] => { const s = botState(b); return [s.word, s.attention ? 'owe' : 'neutral']; };
 const dockBot = (b: Bot): DockBot => ({ id: b.id, name: b.name, shape: b.shape, color: b.color, state: b.state, attention: b.attention, paused: b.paused, needs: !!botState(b).attention, ink: b.id === BOOPIS_ID });
-const HINT = `Click or Enter opens its card here. Click it again, or Esc, to close. Double-click or ${isMac ? 'Command' : 'Control'}+Enter opens the full chat in the Bots tab.`;
+const HINT = `Enter opens its card, and ${isMac ? 'Command' : 'Control'}+Enter the full chat.`;
 
 /* ───────── the geometry: one set of attributes, the kit's ───────── */
 /** the dock takes a geometry: its attributes and size variables are the kit's own Dock's for that geometry (`kit.html.dock`) */
@@ -278,7 +278,7 @@ function composerFor(id: string): CardComposer | null {
   const tools = composeTools(slot, {
     botId: () => id,
     mentions: {
-      label: 'Bots', foot: () => nameOf(id) + ' reads the name. The bot you name does not see this chat.',
+      label: 'Bots', foot: () => 'The bot you name won’t see this chat.',
       chips: (t) => mentionChips(t, mentionCtx(others().map((x) => ({ ...x, id: x.id, name: x.name })))),
       entries: () => others().map((x) => ({ value: x.id, label: x.name, ...(x.role ? { desc: x.role } : {}), leadHTML: orbHtml(x, { size: 16, still: true }) }))
     }

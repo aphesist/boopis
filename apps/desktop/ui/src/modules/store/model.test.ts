@@ -9,7 +9,7 @@ const plan = (id: string): InstallPlan => FX.plans.find((p) => p.item_id === id)
 describe('the store\'s words', () => {
   it('says the tier in words', () => { expect(TIER_WORDS).toEqual({ recommended: 'Recommended by boopis', verified: 'Verified by its source', 'not-reviewed': 'Not reviewed' }); });
   it('says undeclared egress is not known, never none', () => {
-    expect(hostsWords({ basis: 'unknown', hosts: [] })).toMatch(/^Not known/);
+    expect(hostsWords({ basis: 'unknown', hosts: [] })).toBe('The publisher didn’t say which hosts it reaches.');
     expect(hostsWords({ basis: 'declared', hosts: ['a.example'] })).toMatch(/not enforced/);
     expect(hostsWords({ basis: 'loopback', hosts: [] })).toBe('This computer only.');
   });
@@ -42,7 +42,7 @@ describe('the review card', () => {
     expect(spec.kind).toBe('connector');
     expect(spec.submit).toMatchObject({ hold: true });
     expect(spec.contents?.some(([l, t]) => l === 'Plan hash' && t === p.plan_hash)).toBe(true);
-    expect(spec.effect).toContain('2 sessions have a turn running; they keep the tools they started with.');
+    expect(spec.effect).toContain('Takes effect in new sessions, not the 2 sessions running now.');
     for (const c of p.consent) expect(spec.contents?.some(([, t]) => t === c.text)).toBe(true);
     expect(JSON.stringify(spec)).not.toMatch(/hermes/i);
   });

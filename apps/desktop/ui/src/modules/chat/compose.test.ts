@@ -64,8 +64,8 @@ describe('a composer\'s controls', () => {
     const off = on('hx:open-settings', (d) => { opened.push(d.section); });
     expect(provider.voice).toBeUndefined();
     expect(end.hidden).toBe(false);
-    expect(end.getAttribute('aria-label')).toBe('Talk: set up a voice model first');
-    expect(end.getAttribute('data-tip')).toBe('Talk: set up a voice model first');
+    expect(end.getAttribute('aria-label')).toBe('Talk needs a voice model');
+    expect(end.getAttribute('data-tip')).toBe('Talk needs a voice model');
     end.click();
     const n = notice() as HTMLElement;
     expect(n).not.toBeNull();
@@ -169,7 +169,7 @@ describe('a composer\'s controls', () => {
     c.addEventListener('ui:stop', stop);
     const b = slot.querySelector('[data-stop]') as HTMLElement;
     expect(b.getAttribute('aria-label')).toBe('Stop');
-    expect((slot.querySelector('[data-send]') as HTMLElement).getAttribute('aria-label')).toBe('Talk: set up a voice model first');
+    expect((slot.querySelector('[data-send]') as HTMLElement).getAttribute('aria-label')).toBe('Talk needs a voice model');
     b.click();
     expect(stop).toHaveBeenCalledTimes(1);
     kit.composerRunning(c, false);

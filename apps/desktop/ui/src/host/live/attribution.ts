@@ -147,7 +147,7 @@ const why = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** set up the next turn to run on `target` only. Rejects (nothing armed) when it cannot, so the message is not sent to a model nobody chose */
 export async function prepareOnce(d: OnceDeps): Promise<OnceRun> {
-  if (!d.idle) throw new Error('A message to ' + d.say + ' goes out when the session is idle, so it was not sent. Wait for the answer, or stop it.');
+  if (!d.idle) throw new Error('A message to ' + d.say + ' waits until the session is idle.');
   let armed = false;
   const disarm = async (): Promise<void> => {
     if (!armed) return;
@@ -156,12 +156,12 @@ export async function prepareOnce(d: OnceDeps): Promise<OnceRun> {
     catch (e) { log.warn('the one-message exception could not be withdrawn; it lapses on its own', e); }
   };
   if (d.governed) {
-    if (!d.pluginOk) throw new Error('boopis\'s own part is not loaded, so this message cannot run outside governed mode, and was not sent.');
+    if (!d.pluginOk) throw new Error('This message can’t leave governed mode until boopis’s plugin loads.');
     try {
       const r = (await d.client.requestRaw(PLUGIN + 'mode.once', { session_id: d.gw, armed: true })) as { armed?: boolean } | null;
       if (r?.armed !== true) throw new Error('the plugin did not arm it');
       armed = true;
-    } catch (e) { throw new Error('This message could not be set to run outside governed mode (' + why(e) + '), so it was not sent.'); }
+    } catch (e) { throw new Error('This message could not leave governed mode: ' + why(e)); }
   }
   return { abort: disarm, ungoverned: d.governed, override: overrideOf(d.target) };
 }

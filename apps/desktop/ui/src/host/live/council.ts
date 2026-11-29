@@ -214,7 +214,7 @@ export interface CouncilDeps {
   context(uiId: string): { options: ModelOptionsWire | null; ladder: readonly LadderTier[]; current: string; governed: boolean; running: boolean };
 }
 
-export const GOVERNED_WHY = 'A governed session climbs the model ladder only when a gate fails. A council would buy more models without a failure, so it is not offered here. Start an ungoverned session to ask one.';
+export const GOVERNED_WHY = 'A council runs only in an ungoverned session.';
 const sentence = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export interface CouncilHost extends CouncilSource {
@@ -250,7 +250,7 @@ export function createCouncil(deps: CouncilDeps): CouncilHost {
       return v as Record<string, unknown>;
     } catch (e) {
       log.warn('the engine\'s presets were not read', { e, r });
-      throw new Error('boopis could not read the engine\'s current presets, so it did not change them. Try again.');
+      throw new Error('The engine’s presets could not be read, and nothing changed.');
     }
   }
   /** `hermes config set` through the gateway: the engine writes its own file. A refusal says why in the engine's words, which go to the log, not the screen */
@@ -258,7 +258,7 @@ export function createCouncil(deps: CouncilDeps): CouncilHost {
     const r = (await client.requestRaw('cli.exec', { argv: ['config', 'set', key, value], timeout: 60 })) as { blocked?: boolean; code?: number; output?: string; hint?: string | null } | null;
     if (!r || r.blocked || r.code !== 0) {
       log.warn('config set ' + key + ' was refused', r);
-      throw new Error('boopis\'s engine would not save the council (' + (r?.blocked ? 'it does not run settings here' : 'it refused a setting') + '), so nothing was changed. Try again, or choose other models.');
+      throw new Error((r?.blocked ? 'The engine doesn’t run settings here, and nothing changed.' : 'The engine refused a council setting, and nothing changed.'));
     }
   }
 
@@ -266,7 +266,7 @@ export function createCouncil(deps: CouncilDeps): CouncilHost {
     can(uiId): CouncilSay {
       const c = deps.context(uiId);
       if (c.governed) return { ok: false, reason: GOVERNED_WHY };
-      if (c.running) return { ok: false, reason: 'A council starts on an idle session. Wait for the answer, or stop it.' };
+      if (c.running) return { ok: false, reason: 'A council starts once the session is idle.' };
       return { ok: true };
     },
     async prepare(uiId): Promise<CouncilForm> {
@@ -285,7 +285,7 @@ export function createCouncil(deps: CouncilDeps): CouncilHost {
       if (choice.members.length < MIN_COUNCIL) throw new Error('A council needs at least ' + MIN_COUNCIL + ' members.');
       const said = this.can(uiId);
       if (!said.ok) throw new Error(said.reason);
-      const mine = await userPresets().catch((e: unknown) => { throw new Error('boopis could not read the engine\'s settings, so it did not change them (' + sentence(e) + ').'); });
+      const mine = await userPresets().catch((e: unknown) => { throw new Error('The engine’s settings could not be read, and nothing changed: ' + sentence(e)); });
       /* no map of the user's own yet: write the engine's presets with ours in one go (see `firstWrite`); else only our preset's fields */
       const writes = mine === null ? [firstWrite(choice, await mergedPresets())] : presetWrites(choice, mine[COUNCIL_PRESET]);
       for (const [k, v] of writes) await configSet(k, v);   /* one after another: each is a read and a write of the same file */
