@@ -178,7 +178,8 @@ def main() -> int:
         def text() -> str:
             return call("POST", f"{s}/execute/sync", {"script": "return document.body.innerText", "args": []})["value"]
 
-        wait_for(lambda: find("#hx-btn-new"), "the UI to load (the host connected to Hermes)")
+        # the app starts the engine itself (`--app-gateway`): a cold start of its gateway comes first
+        wait_for(lambda: find("#hx-btn-new"), "the UI to load (the host connected to Hermes)", 180)
         print("ui loaded; connected to the gateway")
         # A Session tab session works in a project folder the person picked (ADR-0057: `session.create` carries `cwd`,
         # and nothing starts without one). The folder chooser is the system's own dialog, which a driver cannot answer,
@@ -208,7 +209,7 @@ def main() -> int:
             v = call("POST", f"{s}/execute/sync", {"script": SHOWN_COMPOSER, "args": []})["value"]
             return next(iter(v.values())) if isinstance(v, dict) and v else None
 
-        composer = wait_for(composer_or_setup, "the composer")
+        composer = wait_for(composer_or_setup, "the composer", 180)
         call("POST", f"{s}/element/{composer}/value", {"text": f"@@reply {REPLY}@@"})
 
         def agent_text() -> str:  # the agent's prose only: the user's own message also holds the directive
