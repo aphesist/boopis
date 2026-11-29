@@ -38,6 +38,7 @@ import { inTauri } from './bridge';
 import { commands, events } from './bindings';
 import { parkedSource, teamPlansSource } from './live/held';
 import type { HeldDeps } from './live/held';
+import { onboardingSource } from './live/onboarding';
 import { enableRules, keepDraft } from './live/rules';
 import { liveRules, liveSpeech } from './live/settings-sources';
 import type { RulesDeps } from './live/rules';
@@ -782,7 +783,12 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   const liveStore = createLiveStore({ bridge: opts.storeBridge !== undefined ? opts.storeBridge : inTauri() ? tauriStoreBridge() : null, plugin: (method, params) => client.requestRaw('plugin.boopis.' + method, params) });
   /* the rules engine (ADR-0060): its standing answers are shown only once the plugin says it has it (host/live/rules.ts) */
   const later = new Set<LaterFeature>();
-  const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready]).then(() => undefined);
+  /* the first run's bot part (ADR-0066): only where the desktop host says onboarding-v1; set before the app boots (`ready`) */
+  const onboardingReady = inTauri() ? onboardingSource({
+    capabilities: () => commands.hostCapabilities(), state: () => commands.onboardingState(), names: () => commands.onboardingNames(), places: () => commands.onboardingPlaces(),
+    answer: (step, value) => commands.onboardingAnswer(step, value), propose: (goals) => commands.onboardingPropose(goals), connector: () => commands.onboardingConnector()
+  }) : Promise.resolve(null);
+  const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined);
   void ready.then(() => enableRules(rulesDeps, later));
   const flag = readFlag('feedforward');
   /* what the host holds for the owner (6e): a team change a bot proposed, a step a rule paused; only in the desktop app */
@@ -791,7 +797,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     onPlansChanged: (cb) => events.plansChangedEvent.listen(() => { cb(); }), parkedList: () => commands.parkedList(), parkedAnswer: (id, c) => commands.parkedAnswer(id, c),
     onFront: (cb) => { const f = (): void => { if (document.visibilityState === 'visible') cb(); }; document.addEventListener('visibilitychange', f); window.addEventListener('focus', cb); return () => { document.removeEventListener('visibilitychange', f); window.removeEventListener('focus', cb); }; }
   } : null;
-  return {
+  const provider: LiveProvider = {
     ...mock,
     info: { live: true, preview: new Set(['feedforward']), unavailable: details.unavailable, later },
     ready, sessions, waits, user, engine, sessionControls: controls, forms: formsHost.source, bots: liveBots.source, groups: liveGroups.source, schedules: liveBots.schedules,
@@ -808,6 +814,8 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     settled: async () => { await liveStore.settled(); await details.settled(); await controls.settled(); await liveBots.settled(); await liveGroups.settled(); },
     ledger: { totals: () => ledgerTotals, subscribe(fn) { ledgerSubs.add(fn); return () => { ledgerSubs.delete(fn); }; } }
   };
+  void onboardingReady.then((src) => { if (src) provider.onboarding = src; });
+  return provider;
 }
 
 /** the todo list a resumed session carries (`todo_state`), as the panel shows it */

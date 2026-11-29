@@ -478,8 +478,9 @@ export interface DataProvider {
   teamPlans?: TeamPlansSource;
   /** the steps a rule paused while the owner was away (the desktop host's; absent elsewhere) */
   parked?: ParkedSource;
-  /** the boopis bot's part of the first run (boards O-H01, O-B01 to O-B10). Absent in every provider today: the host keeps none of these
-      answers and the bot does not act on them yet, so the hand-off and the bot's first-run chat stay hidden (REPASS rule 2) */
+  /** the boopis bot's part of the first run (boards O-H01, O-B01 to O-B10). Only where the host keeps these answers and the bot acts on
+      them: the live provider sets it when the desktop host says `onboarding-v1` (ADR-0066); elsewhere the hand-off and the bot's
+      first-run chat stay hidden (REPASS rule 2) */
   onboarding?: OnboardingSource;
 }
 
@@ -489,8 +490,12 @@ export interface OnboardingSource {
   names(): Promise<{ full: string | null; login: string | null }>;
   /** where bots may work (O-B04), in the host's words, the one it recommends first */
   places(): Promise<ReadonlyArray<{ id: string; label: string; hint: string; recommended?: boolean }>>;
-  /** keep an answer: the goals picked (O-B03), where bots work (O-B04), what to call the person (O-B05; '' for no name) */
-  answer(step: 'goals' | 'place' | 'name', value: string | readonly string[]): Promise<void>;
+  /** keep an answer: the goals picked (O-B03), where bots work (O-B04), what to call the person (O-B05; '' for no name), and where the
+      bot part stands (`bots`: todo, later, done) */
+  answer(step: 'goals' | 'place' | 'name' | 'bots', value: string | readonly string[]): Promise<void>;
+  /** where the bot part stands as the host keeps it (O-H01: the hand-off runs while it is not done); null where this computer never
+      started it. Changed by `answer('bots', …)` at once */
+  part?: Watch<'todo' | 'later' | 'done' | null>;
   /** the place being set up while the chat goes on (O-B05: "Getting the container 1.2 of 3.8 GB"), null when nothing is */
   setup: Watch<{ label: string; done: number; total: number } | null>;
   /** ask the boopis bot for a starter team for the goals; resolves with the plan's hash once it is in `teamPlans` (O-B06) */
