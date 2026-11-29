@@ -211,7 +211,7 @@ const groupRoom: Story = {
     /* 6f: the engine's room.assignment, the lead giving the user's message to members, is the hand-off line (K02-12; conflict 4) */
     'the lead hands the message on': st(['variant', 'owner'], { fixtures: ['groups'], simulate: false, patch: (p) => ({ ...p, groups: { ...p.groups, snapshot: () => { const s = p.groups.snapshot(); return { ...s, threads: Object.fromEntries(Object.entries(s.threads).map(([k, v]) => { const g = s.groups.find((x) => x.id === k), [a, b, c] = g?.members ?? []; if (!a || !b) return [k, v]; const first = v.findIndex((m) => m.kind === 'text' && m.who === 'you'); const out = [...v]; out.splice(first + 1, 0, { kind: 'note' as const, id: 'hand1', t: '', text: a.name + ' gave this to ' + b.name + (c ? ' and ' + c.name : '') + '.', handoff: { from: a.id, to: c ? [b.id, c.id] : [b.id] } }); return [k, out]; })) }; } } }) }, openGroup),
     'no messages yet': st(['empty'], { fixtures: ['groups'], simulate: false, patch: (p) => ({ ...p, groups: { ...p.groups, snapshot: () => ({ groups: p.groups.snapshot().groups, threads: {} }) } }) }, openGroup),
-    'group chat is off': st(['error'], { ...grp, patch: (p) => ({ ...p, groups: { ...p.groups, note: () => 'Group chat is not running in the engine. Restart boopis and try again.' } }) }, openGroup),
+    'group chat is off': st(['error'], { ...grp, patch: (p) => ({ ...p, groups: { ...p.groups, note: () => 'Restart boopis to start group chat.' } }) }, openGroup),
     'a lead answers first': st(['variant'], { ...grp, patch: (p) => ({ ...p, groups: { ...p.groups, snapshot: () => { const s = p.groups.snapshot(); return { ...s, groups: s.groups.map((g) => ({ ...g, working: [], ...(g.members[0] ? { lead: g.members[0].id } : {}) })) }; } } }) }, openGroup),
     'a long name': st(['long'], { ...grp, patch: (p) => ({ ...p, groups: { ...p.groups, snapshot: () => { const s = p.groups.snapshot(); return { ...s, groups: s.groups.map((g) => ({ ...g, name: 'the quarterly close review with finance, audit and the platform team' })) }; } } }) }, openGroup)
   }
@@ -262,7 +262,7 @@ const newGroup: Story = {
     'members picked': st(['variant', 'owner'], grp, async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(400); for (const n of [...document.querySelectorAll<HTMLElement>('#hx-view-bots [data-member]')].slice(0, 3)) n.click(); const name = document.querySelector<HTMLInputElement>('#hx-view-bots .bt-new:not([hidden]) [data-group-name]'); if (name) name.value = 'release crew'; await c.wait(300); }, { allow: DIALOG_CLOSE }),
     'changing the members': st(['variant'], grp, async (c) => { await withDetails(openGroup)(c); await c.click('#hx-right-bots [data-room="members"]'); await c.wait(400); }, { allow: DIALOG_CLOSE }),
     'only one bot': st(['empty'], { bots: 'one' }, async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(500); }, { allow: DIALOG_CLOSE }),
-    'group chat is off': st(['error'], { patch: (p) => ({ ...p, groups: { ...p.groups, note: () => 'Group chat is not running in the engine. Restart boopis and try again.' } }) }, async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(500); }, { allow: DIALOG_CLOSE })
+    'group chat is off': st(['error'], { patch: (p) => ({ ...p, groups: { ...p.groups, note: () => 'Restart boopis to start group chat.' } }) }, async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(500); }, { allow: DIALOG_CLOSE })
   }
 };
 

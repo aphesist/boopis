@@ -143,7 +143,7 @@ pub async fn program(
         None => {
             return Err(Error::Setup(
                 "hx.setup.subscription_unavailable",
-                "This engine does not include the Grok program route. It comes with boopis's own engine; choose another model, or start boopis with its own engine.".into(),
+                "This engine does not include the Grok program route.".into(),
             ));
         }
         Some(p) if !p.enabled => {

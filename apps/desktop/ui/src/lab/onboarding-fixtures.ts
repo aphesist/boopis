@@ -15,9 +15,9 @@ const STEPS = (s: Record<string, SetupStatus['steps'][number]['state']>, detail:
 export const AT_MODELS = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'needs_input' }), form: LADDER as never });
 export const DONE = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'done' }), done: true, receipt: { lines: [] } });
 /** the engine refused the model chosen (QA on 0.1.10, G1): the models step stopped with the host's sentence */
-export const REFUSED = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'blocked' }, { models: 'This engine does not include the Claude subscription. It comes with boopis\'s own engine; choose another model, or start boopis with its own engine.' }) });
+export const REFUSED = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'blocked' }, { models: 'This engine does not include the Claude subscription.' }) });
 /** no engine on this computer: its install command (QA, G2) */
-export const NO_ENGINE = status({ steps: STEPS({ runtime: 'blocked' }, { runtime: 'boopis\'s engine is not on this computer.' }), install_command: 'curl -fsSL https://example.invalid/install.sh | sh' });
+export const NO_ENGINE = status({ steps: STEPS({ runtime: 'blocked' }, { runtime: 'No engine was found on this computer.' }), install_command: 'curl -fsSL https://example.invalid/install.sh | sh' });
 export const BLOCKED = status({ steps: STEPS({ runtime: 'blocked' }, { runtime: 'The engine could not be unpacked: the disk is full.' }) });
 
 /** a setup host that answers from a script, one status per call; `hang` holds the first call with the unpack 62% through */

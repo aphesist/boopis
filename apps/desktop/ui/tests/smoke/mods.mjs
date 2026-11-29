@@ -117,7 +117,7 @@ export async function mods(env, AXE) {
     await page.evaluate(() => document.querySelector('hx-card[data-mod-theme] [data-action="cancel"]')?.scrollIntoView());
     await page.click('hx-card[data-mod-theme] [data-action="cancel"]'); await page.waitForTimeout(300);
     const rj = await page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), saved: localStorage.getItem('hx.v6.theme'), text: document.querySelector('hx-card[data-mod-theme]')?.textContent }));
-    check('mods', 'Reject restores the previous theme at once and says so', !rj.previewing && rj.brass !== '#b8a4f0' && !/b8a4f0/.test(rj.saved ?? '') && /Rejected\. The theme is back as it was/.test(rj.text), rj);
+    check('mods', 'Reject restores the previous theme at once and says so', !rj.previewing && rj.brass !== '#b8a4f0' && !/b8a4f0/.test(rj.saved ?? '') && /Rejected, and the theme is as it was/.test(rj.text), rj);
     check('mods', 'nothing in the run logged a console error', page.errors.length === 0, page.errors);
   });
 
@@ -129,7 +129,7 @@ export async function mods(env, AXE) {
     const st = () => page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), preset: document.documentElement.dataset.hxPreset }));
     await page.click(card + ' [data-action="defer"]'); await page.waitForTimeout(300);
     const later = await st();
-    check('mods', 'Later on the card restores the theme, and the card says it stays as it was', !later.previewing && later.brass !== '#b8a4f0' && /Later\. The theme stays as it was/.test(await text(page, card)), later);
+    check('mods', 'Later on the card restores the theme, and the card says it stays as it was', !later.previewing && later.brass !== '#b8a4f0' && /Later, and the theme stays as it was/.test(await text(page, card)), later);
     await page.click(card + ' [data-action="reopen"]'); await page.waitForTimeout(300);
     check('mods', 'opening it again previews it again', (await st()).previewing && (await st()).brass === '#b8a4f0');
     await page.evaluate(() => __hx.theme.preset('graphite')); await page.waitForTimeout(200);
@@ -138,7 +138,7 @@ export async function mods(env, AXE) {
     await page.evaluate(() => __hx.theme.preset('catalog'));
     await page.click(card + ' [data-action="submit"]'); await page.waitForTimeout(400);
     const kept = await page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), saved: localStorage.getItem('hx.v6.theme'), text: document.querySelector('hx-card[data-mod-theme]')?.textContent }));
-    check('mods', 'Keep commits the colours and saves them, and says where to undo', !kept.previewing && kept.brass === '#b8a4f0' && /b8a4f0/.test(kept.saved ?? '') && /Kept test-runner.s colours\. Undo in Settings, Appearance/.test(kept.text), kept);
+    check('mods', 'Keep commits the colours and saves them, and says so', !kept.previewing && kept.brass === '#b8a4f0' && /b8a4f0/.test(kept.saved ?? '') && /Kept test-runner.s colours/.test(kept.text), kept);
   });
 
   await s.safe('mods', async () => {
@@ -174,7 +174,7 @@ export async function mods(env, AXE) {
     check('mods', 'in the real cascade every pair that carries text still holds while it previews', pv.failing.length === 0, pv.failing);
     await page.click(card + ' [data-action="submit"]'); await page.waitForTimeout(400);
     const kept = await page.evaluate((c) => ({ saved: JSON.parse(localStorage.getItem('hx.v6.theme') ?? '{}').colors ?? {}, text: document.querySelector(c)?.textContent ?? '', failing: __hx.theme.contrast().filter((x) => x.scope === 'app' && x.min >= 4.5 && !x.pass).length }), card);
-    check('mods', 'Keep stores only what was applied, and says what was left out', JSON.stringify(Object.keys(kept.saved).sort()) === JSON.stringify(['--bg-2', '--brass']) && /Kept low-light.s colours, without 2 that would make text hard to read\. Undo in Settings, Appearance/.test(kept.text) && kept.failing === 0, kept);
+    check('mods', 'Keep stores only what was applied, and says what was left out', JSON.stringify(Object.keys(kept.saved).sort()) === JSON.stringify(['--bg-2', '--brass']) && /Kept low-light.s colours, without 2 that would make text hard to read/.test(kept.text) && kept.failing === 0, kept);
   });
 
   await s.safe('mods', async () => {

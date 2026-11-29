@@ -225,7 +225,7 @@ export async function liveRequests(env) {
     const card = page.locator('.ss-forms hx-card').first();
     const field = await card.locator('input[data-secret]').evaluate((i) => ({ type: i.type, autocomplete: i.autocomplete }));
     check('forms-requests', 'the value is typed in a masked field', field.type === 'password' && field.autocomplete === 'off', field);
-    check('forms-requests', 'it says where the value goes: boopis keeps it, the model never sees it', /never sees it/.test(await card.innerText()) && /Send it/.test(await card.innerText()) && !/hermes/i.test(await card.innerText()));
+    check('forms-requests', 'it says where the value goes: boopis keeps it, never shown to the model', /never shown to the model/.test(await card.innerText()) && /Send it/.test(await card.innerText()) && !/hermes/i.test(await card.innerText()));
     await card.locator('input[data-secret]').fill(TYPED);
     await card.locator('[data-action="submit"]').click();
     await page.waitForTimeout(800);

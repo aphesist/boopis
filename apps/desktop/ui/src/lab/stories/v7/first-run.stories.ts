@@ -6,7 +6,7 @@ import type { FirstRunOptions } from '../../../modules/onboarding/setup';
 import type { LaterFeature } from '../../../data/types';
 import type { ProviderState } from '../../../host/providers-bridge';
 import type { SetupStatus } from '../../../host/setup-bridge';
-import { AT_MODELS, BLOCKED, DONE, FOUND, NOT_SIGNED_IN, OLLAMA, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../onboarding-fixtures';
+import { AT_MODELS, BLOCKED, DONE, FOUND, NO_ENGINE, NOT_SIGNED_IN, OLLAMA, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../onboarding-fixtures';
 import { emit } from '../../../core/bus';
 import { frames } from '../../story';
 import type { Render, State, Story } from '../../types';
@@ -46,6 +46,7 @@ export const SETUP_STATES = {
   'O-P04b Try it, a mark open (recorded)': S(['variant', 'owner'], { script: [AT_MODELS, DONE], list: found(), opts: { later: DRAFTS }, then: onTry }, { note: 'board O-P04d: the recorded example, its reading open above the mark' }),
   'O-P04c keep reading your drafts': S(['variant', 'owner'], { script: [AT_MODELS, DONE], list: found(), opts: { later: DRAFTS }, then: async (root) => { await onTry(root); await press(root, '[data-fr-reading] [data-kit~="MenuRow"]'); } }, { note: 'board O-P04c' }),
   'a step stopped': S(['error'], { script: [BLOCKED] }),
+  'no engine, with its install command': S(['error', 'owner'], { script: [NO_ENGINE] }, { note: 'QA G3: one sentence, the command in its Well, Check again' }),
   'close only (a tiling desktop)': S(['variant'], { script: [AT_MODELS], start: false, layout: 'close' }),
   'close, minimize, zoom (macOS)': S(['variant'], { script: [AT_MODELS], start: false, layout: 'mac' }),
   'Change models (autostart)': S(['variant'], { script: [AT_MODELS], start: false, list: found(), opts: { autostart: true, title: 'Change models' }, then: () => wait(600) }),
