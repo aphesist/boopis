@@ -96,9 +96,12 @@ screenshots. A change to the kit's shape must leave the goldens, the stories and
 
 ## 7. Copy
 
-Every word the app shows in its settings and settings-like places: the Settings pages, a bot's sheet, the new-bot flow, the session
-launch, and the rows, cards, notices and placeholders of the v7 modules (the owner, 27 November 2026: "we need to fix this
-verboseness"). Thread and chat content, the engine's messages, text a board draws and the docs are not copy in this sense.
+Every word the app shows, everywhere: every page, row, form, dialog, menu, notice, toast, error, tooltip, `aria-label`, empty state
+and placeholder, the host's error catalog and the providers catalogue (the owner, 27 and 29 November 2026: "how many times do i need
+to say i don't want this verboseness in the app? nowhere."). Thread and chat content (a bot speaking), words sent to a model, text a
+board draws word for word, Settings › Diagnostics' report and the log are not copy in this sense. `pnpm copy:check`
+(`tests/copy/copy-check.mjs`, run by `pnpm test`) blocks what breaks rules 2, 3 and 6 to 8 mechanically; its allowlist holds only
+board-drawn and legal words, each with its reason.
 
 1. **The label carries the meaning.** Add a hint only when the label cannot stand alone.
 2. **A hint is one short sentence**, at most about ten words. No second sentence.
@@ -109,7 +112,10 @@ verboseness"). Thread and chat content, the engine's messages, text a board draw
 5. **Defaults show as the control's value or placeholder**, not in prose.
 6. **Notices and confirmations:** one sentence, plus the action. A destructive confirm lists only what is lost, a few words each.
 7. **Empty states:** one quiet line.
-8. **Write plainly**, in sentence case as the app does. Add no new claims, and keep every fact the person needs in order to decide
+8. **Never** explain how boopis decided something ("X, so Y"), name the person's environment (desktop, window manager, distro,
+   keyring program, GPU driver, the web view) outside Diagnostics, argue with benchmarks, sources or prices, justify a default, put a
+   second thought in parentheses, chain colons, or capitalise "(Optional)" mid-label. An error is one sentence: the innermost reason.
+9. **Write plainly**, in sentence case as the app does. Add no new claims, and keep every fact the person needs in order to decide
    (that a delete cannot be undone, that something leaves the computer).
 
 For example, "Cap per run": the hint "Pauses and asks you when it's reached.", the placeholder "No cap".
