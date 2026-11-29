@@ -190,10 +190,34 @@ async function redraw(page, row) {
 /* The checks read the resting state: a colour still travelling from the previous preset (a CSS transition that the 80 ms settle did not outlast) is not a value the design set, so running transitions are finished first (animations that loop are left alone) */
 /* probe.js's checks, then probe-v7.js's (injected here when a reload dropped it): one list of findings, and the v7 run's
    same-component signatures when `sigs` asks for them */
+/* The logo's live eyes glance and blink on their own (vendor/boopis-logo.js; reduced motion does not stop a glance), so a still read mid-glance
+   puts them a few pixels off where they rest: the centre check measures them at rest. Every logo on the page has its glances and blinks
+   turned off and lets go of where it looked, then the eyes are given the time a glance takes to come back; once measured, each logo is
+   given back what it had (the render checks compare the page as the story drew it) */
+const restLogos = async (page) => {
+  const moved = await page.evaluate(() => {
+    const held = (window.__labRested = []);
+    for (const l of document.querySelectorAll('boopis-logo')) {
+      if (l.getAttribute('gaze') === 'off' && l.getAttribute('blink') === 'off') continue;
+      held.push([l, l.getAttribute('gaze'), l.getAttribute('blink')]);
+      l.setAttribute('gaze', 'off'); l.setAttribute('blink', 'off'); try { l.look?.(); } catch { /* an older logo */ }
+    }
+    return held.length;
+  }).catch(() => 0);
+  if (moved) await settle(page, 700);
+};
+const wakeLogos = (page) => page.evaluate(() => {
+  for (const [l, gaze, blink] of window.__labRested ?? []) {
+    if (gaze === null) l.removeAttribute('gaze'); else l.setAttribute('gaze', gaze);
+    if (blink === null) l.removeAttribute('blink'); else l.setAttribute('blink', blink);
+  }
+  window.__labRested = [];
+}).catch(() => undefined);
 const probe = async (page, checks, overlay, sigs = false) => {
+  await restLogos(page);
   if (!(await page.evaluate(() => !!window.__labProbeV7))) await page.addScriptTag({ path: PROBE_V7 });
   const v7 = checks ? V7_CHECKS.filter((c) => checks.includes(c)) : V7_CHECKS;
-  return page.evaluate(([c, t, ov, b, v7c, forced, targets, pairs, sg]) => {
+  const found = await page.evaluate(([c, t, ov, b, v7c, forced, targets, pairs, sg]) => {
     /* and an entrance that has an end (a CSS animation that does not loop: reduced motion's short fade, owner test 1) is read where it ends */
     for (const a of document.getAnimations()) {
       const once = typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation && Number.isFinite(a.effect?.getComputedTiming?.().iterations ?? Infinity);
@@ -203,6 +227,8 @@ const probe = async (page, checks, overlay, sigs = false) => {
     const r7 = v7c.length || sg ? window.__labProbeV7.run({ checks: v7c, forced, targets, accentPairs: pairs, signatures: sg }) : { findings: [], sigs: [] };
     return { ...r, findings: [...(r.findings || []), ...r7.findings], sigs: r7.sigs };
   }, [checks, TOKEN_NAMES, overlay, BRAND_ALLOW, v7, !!checks, V7_TARGETS, ACCENT_PAIRS, sigs]);
+  await wakeLogos(page);
+  return found;
 };
 /* same-component: every render's geometry per component class, at the first preset and 1440, at rest */
 const sigMap = new Map();   // class -> geometry -> [{ row, el }]

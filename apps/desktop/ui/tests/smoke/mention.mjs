@@ -1,4 +1,4 @@
-/* The "@" while typing is a list of suggestions, never a picker that takes the keyboard (ADR-0036). The release smoke typed
+/* The "@" while typing is a list of suggestions (files and bots, QA B4), never a picker that takes the keyboard (ADR-0036). The release smoke typed
    "@@reply ...@@" (the fake model's syntax) and the menu swallowed the text; these walk the cases a person types. */
 import { check, scenario } from './harness.mjs';
 
@@ -35,7 +35,7 @@ export async function mentions(env) {
     check('mention', 'typing letters keeps the suggestions open', await menuOpen());
     await page.keyboard.press('Tab'); await page.waitForTimeout(300);
     const v = await value();
-    check('mention', 'Tab takes the model the letters name', v.startsWith('fix this @') && v.toLowerCase().includes(first.toLowerCase()) && !(await menuOpen()), v + ' / ' + first);
+    check('mention', 'Tab takes the row the letters name', v.startsWith('fix this @') && v.toLowerCase().includes(first.toLowerCase()) && !(await menuOpen()), v + ' / ' + first);
 
     await clear();
     await page.keyboard.type('ask @', { delay: 20 }); await page.waitForTimeout(250);
@@ -44,7 +44,8 @@ export async function mentions(env) {
     check('mention', 'the down arrow moves into the suggestions', onOption);
     await page.keyboard.press('Enter'); await page.waitForTimeout(300);
     const v2 = await value();
-    check('mention', 'Enter on a row writes that model after the "@" and the caret is back in the message', v2.startsWith('ask @' + first) && !(await menuOpen()) && (await inBox()), v2);
+    /* a row is a file or a bot (QA B4): a file is written as its reference ("@file:src/a.ts"), whose name the row shows */
+    check('mention', 'Enter on a row writes it after the "@" and the caret is back in the message', v2.startsWith('ask @') && v2.toLowerCase().includes(first.toLowerCase()) && !(await menuOpen()) && (await inBox()), v2);
 
     await clear();
     await page.keyboard.type('@', { delay: 20 }); await page.waitForTimeout(250);
