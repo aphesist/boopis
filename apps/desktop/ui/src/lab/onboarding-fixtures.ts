@@ -8,20 +8,13 @@ import type { SetupSignins } from '../modules/onboarding/setup';
 
 export const status = (over: Partial<SetupStatus>): SetupStatus => ({ steps: [], form: null, done: false, install_command: null, receipt: null, ...over });
 const step = (id: string, title: string, state: SetupStatus['steps'][number]['state'], detail = '') => ({ id, title, state, detail, code: null });
-export const CONSENT = {
-  form_id: 'setup.config', kind: 'setup', title: 'Change three settings boopis needs?', sensitive: false, origin: 'host', schema: { type: 'object', properties: {} }, submit: { label: 'Apply the changes' }, cancel: { label: 'Not now' },
-  body: 'tools.tool_search.enabled = off (so pack, ship and dispatch show directly)\ndelegation.backend = boopis (so governed work can be routed to each model tier)\nplugins.entries.boopis.allow_gateway_injection = true (so a Claude Code Stop hook that blocks can continue the turn)',
-  diff: [{ key: 'tools.tool_search.enabled', from: 'auto', to: 'off' }, { key: 'delegation.backend', from: null, to: 'boopis' }, { key: 'plugins.entries.boopis.allow_gateway_injection', from: null, to: true }]
-};
 const IDS = ['free', 'connected', 'later', 'anthropic', 'claude-subscription', 'chatgpt-subscription', 'openai-key', 'gemini', 'xai', 'xai-subscription'];
 export const LADDER = { form_id: 'setup.ladder', kind: 'choice', title: 'Which model should do the work?', body: 'Pick where to start.', schema: { type: 'object', required: ['choice'], properties: { choice: { type: 'string', title: 'Model', enum: IDS, enumNames: IDS, default: 'free' } } }, submit: { label: 'Continue' }, cancel: { label: 'Skip' }, sensitive: false, origin: 'host', diff: [] };
 const STEPS = (s: Record<string, SetupStatus['steps'][number]['state']>, detail: Record<string, string> = {}): SetupStatus['steps'] =>
   [['runtime', 'boopis engine'], ['plugin', 'boopis plugin'], ['config', 'Settings boopis needs'], ['models', 'Models and keys']].map(([id = '', t = '']) => step(id, t, s[id] ?? 'pending', detail[id] ?? ''));
-export const AT_CONSENT = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'needs_input' }), form: CONSENT as never });
 export const AT_MODELS = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'needs_input' }), form: LADDER as never });
 export const DONE = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'done' }), done: true, receipt: { lines: [] } });
 export const BLOCKED = status({ steps: STEPS({ runtime: 'blocked' }, { runtime: 'The engine could not be unpacked: the disk is full.' }) });
-export const DECLINED = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'declined', models: 'done' }, { config: 'Not changed. boopis’s tools may hide behind the engine’s tool search.' }), done: true, receipt: { lines: [] } });
 
 /** a setup host that answers from a script, one status per call; `hang` holds the first call with the unpack 62% through */
 export class ScriptedSetup implements SetupBridge {

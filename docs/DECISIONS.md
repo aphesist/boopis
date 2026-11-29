@@ -186,6 +186,8 @@ They're not sandboxed, matching Claude Code. This is the only exception to the n
 - If the user declines, hypotaxis offers a dedicated profile (ADR-0006's alternative).
 - We open an upstream Hermes pull request for a per-toolset "direct surface" declaration (manifest or `register_tool` flag). Once it ships, the global switch is dropped.
 
+**Amendment (the owner, 29 November 2026: "this screen doesn't need to exist, we don't need to ask the user this").** The consent form is gone. Setup applies its three engine settings, `tools.tool_search.enabled: "off"`, `delegation.backend: boopis` and `plugins.entries.boopis.allow_gateway_injection: true`, as a step of its own with no screen and no question, and records the step as done; "Not now", the declined step and `setup_advance`'s `reconsider` are removed. **The host's rule stands: boopis changes these three settings and no others** (`setup::wanted`, and `bots::SETUP_SETTINGS`, renamed from `CONSENTED`, carries the same three to every bot as before). A setup state written before (0.1.10 or earlier) that recorded a decline still reads, as not yet applied: the next setup applies the settings. The dedicated-profile alternative above is no longer offered from setup.
+
 ## ADR-0015 contraprova is vendored by exact copy
 **Context.**
 - The plugin needs contraprova's kernel modules.

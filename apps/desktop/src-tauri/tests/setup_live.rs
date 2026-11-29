@@ -3,8 +3,8 @@
 //! `hx` binary exists (`HX_BIN`, else `$CARGO_TARGET_DIR/debug/hx`). Never runs an installer; every process it starts
 //! (the fake model, the gateway) is stopped when the test ends.
 //!
-//! It proves, in order: the plugin is installed and enabled; the Hermes settings are set through Hermes's CLI and only
-//! after consent; the provider key reaches the host's keychain (a map in this test) and never a file; the gateway the
+//! It proves, in order: the plugin is installed and enabled; the Hermes settings are set through Hermes's CLI, with no
+//! question; the provider key reaches the host's keychain (a map in this test) and never a file; the gateway the
 //! setup restarted loads the plugin; the plugin's secret source fetches the key through the host's real socket, so the
 //! fake model sees it in the `Authorization` header of a real model call; and a governed session works afterwards.
 
@@ -507,23 +507,19 @@ async fn run_flow(install: Install) {
         "a fresh profile needs setup"
     );
 
-    // 1. The plugin and hx, then one consent form with the exact diff. Nothing is changed before the answer.
-    let s = setup.advance(None, false).await.unwrap();
+    // 1. The plugin and hx, then the three settings, applied as a step of their own with no form (ADR-0006 amended).
+    let s = setup.advance(None).await.unwrap();
     assert_eq!(s.steps[0].state, StepState::Done, "{:?}", s.steps);
-    let steps = format!("{:?}", s.steps);
-    let form = s
-        .form
-        .unwrap_or_else(|| panic!("the consent form; steps: {steps}"));
-    assert_eq!(
-        (form.form_id.as_str(), form.kind.as_str()),
-        ("setup.config", "setup")
-    );
-    assert_eq!(form.diff.len(), 3, "{:?}", form.diff);
     assert!(
-        ops.config_get("delegation.backend")
-            .await
-            .unwrap()
-            .is_none_or(|v| v != json!("boopis"))
+        s.steps
+            .iter()
+            .any(|x| x.id == "config" && x.state == StepState::Done),
+        "{:?}",
+        s.steps
+    );
+    assert_ne!(
+        s.form.as_ref().map(|f| f.form_id.as_str()),
+        Some("setup.config")
     );
     assert!(hermes_home.join("plugins/boopis/plugin.yaml").is_file());
     assert!(
@@ -539,11 +535,8 @@ async fn run_flow(install: Install) {
         "enabled through Hermes"
     );
 
-    // 2. Consent: the settings are written by `hermes config set`. Then the model choice and the key.
-    let s = setup
-        .advance(Some(answer("setup.config", json!({}), json!({}))), false)
-        .await
-        .unwrap();
+    // 2. The settings were written by `hermes config set`. Then the model choice and the key.
+    let s = setup.advance(None).await.unwrap();
     assert_eq!(
         ops.config_get("tools.tool_search.enabled")
             .await
@@ -564,14 +557,11 @@ async fn run_flow(install: Install) {
     );
     assert_eq!(s.form.unwrap().form_id, "setup.ladder");
     let s = setup
-        .advance(
-            Some(answer(
-                "setup.ladder",
-                json!({"choice": format!("main/{FRONTIER}")}),
-                json!({}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.ladder",
+            json!({"choice": format!("main/{FRONTIER}")}),
+            json!({}),
+        )))
         .await
         .unwrap();
     let cred = s.form.expect("a credential form for the missing key");
@@ -580,14 +570,11 @@ async fn run_flow(install: Install) {
         ("setup.credential.main", true)
     );
     let s = setup
-        .advance(
-            Some(answer(
-                "setup.credential.main",
-                json!({}),
-                json!({"value": KEY}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.credential.main",
+            json!({}),
+            json!({"value": KEY}),
+        )))
         .await
         .unwrap();
     assert!(s.done, "{:?}", s.steps);
@@ -775,7 +762,7 @@ async fn run_flow(install: Install) {
     }
 
     // 6. Running setup again changes nothing and asks nothing.
-    let again = setup.advance(None, false).await.unwrap();
+    let again = setup.advance(None).await.unwrap();
     assert!(again.done && again.form.is_none(), "{:?}", again.steps);
     assert!(!setup.check().await.unwrap().needed);
     if let Some(plan) = &plan {

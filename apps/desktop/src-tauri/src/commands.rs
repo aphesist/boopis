@@ -310,8 +310,7 @@ impl From<crate::setup::update::Notice> for EngineUpdateEvent {
 }
 
 /// Run first-run setup as far as it goes. `answer` replies to the form the last call returned (secret values go to the
-/// keychain here and nowhere else); `reconsider` asks again about a declined consent. Calling it with neither is
-/// "Check again". It never runs an installer.
+/// keychain here and nowhere else). Calling it with none is "Check again". It never runs an installer.
 #[tauri::command]
 #[specta::specta]
 pub async fn setup_advance(
@@ -319,11 +318,8 @@ pub async fn setup_advance(
     state: State<'_, AppState>,
     profile: Option<String>,
     answer: Option<Answer>,
-    reconsider: bool,
 ) -> std::result::Result<Status, HostError> {
-    Ok(setup_engine(&app, &state, profile)?
-        .advance(answer, reconsider)
-        .await?)
+    Ok(setup_engine(&app, &state, profile)?.advance(answer).await?)
 }
 
 /// Choose the models again, from a notice that the free tier's limit was hit or at any time: forgets the earlier choice so

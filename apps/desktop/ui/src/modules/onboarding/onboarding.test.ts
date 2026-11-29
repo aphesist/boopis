@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-/* The first run (modules/onboarding): its data (the consent's settings, the model question's rows), the setup pages against a scripted
-   host (consent, a model found and used, nothing found and the free models, a sign-in that did not finish, Skip setup, Try it), the
+/* The first run (modules/onboarding): its data (the model question's rows), the setup pages against a scripted
+   host (no settings question, a model found and used, nothing found and the free models, a sign-in that did not finish, Skip setup, Try it), the
    ledger, and the canvas's steps. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { allRows, foundRows, keyMeaning, keyTiles, nameOf, offerRows, planTiles, primaryOf, settingsOf } from './model';
+import { allRows, foundRows, keyMeaning, keyTiles, nameOf, offerRows, planTiles, primaryOf } from './model';
 import { runFirstRun, percentOf } from './setup';
 import { ledger, startParts, writeLedger } from './ledger';
-import { AT_CONSENT, AT_MODELS, CONSENT, DECLINED, DONE, FOUND, NOT_SIGNED_IN, OLLAMA, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
+import { AT_MODELS, DONE, FOUND, NOT_SIGNED_IN, OLLAMA, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 import { way } from '../../data/providers';
 import { launchCanvas } from '../session/s0';
 import type { LaunchView } from '../session/s0';
@@ -21,12 +21,6 @@ beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); });
 afterEach(() => { document.body.replaceChildren(); });
 
 describe('story: the first run\'s data', () => {
-  it('names the three settings in the board\'s words, each with its line', () => {
-    const rows = settingsOf(CONSENT as never);
-    expect(rows.map((r) => r.label)).toEqual(['Show boopis’s tools directly', 'Route governed work to each model tier', 'Let a held message continue a turn']);
-    expect(rows[2]?.line).toBe('plugins.entries.boopis.allow_gateway_injection = true');
-    expect(settingsOf({ body: 'x.y = 1 (so it works)' })).toEqual([{ label: 'It works', line: 'x.y = 1' }]);
-  });
   it('finds what this computer has, sign-ins first; offers every plan and a free key when nothing is found', () => {
     const found = foundRows(new Map(providerStates({ ...FOUND, 'ollama.local': OLLAMA }).map((s) => [s.way, s])));
     expect(found.map((r) => [r.name, r.meaning])).toEqual([['Claude', 'Claude Code, signed in'], ['ChatGPT', 'Your ChatGPT plan, signed in'], ['Ollama', '2 models on this computer']]);
@@ -69,23 +63,22 @@ describe('story: the first run\'s data', () => {
 });
 
 describe('scene: the setup pages', { timeout: 15000 }, () => {
-  it('hello, then the settings: Apply answers the consent, and the model question follows', async () => {
-    const host = new ScriptedSetup([AT_CONSENT, AT_MODELS, DONE]);
+  it('hello, then the model question: no settings screen (the host applies them with no question, owner test 1)', async () => {
+    const host = new ScriptedSetup([AT_MODELS, DONE]);
     void runFirstRun(host, document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls });
     await flush();
     expect(title()).toBe('Hi, I’m boopis');
+    expect(document.querySelector('.k7-setup')?.getAttribute('data-enter'), 'hello builds up the first time').toBe('hello');
     /* the window is undecorated: the page carries a drag strip and the window's glyphs */
     expect(document.querySelector('.hx-first-run > .hx-fr__bar')?.getAttribute('data-tauri-drag-region')).toBe('deep');
     expect(document.querySelectorAll('.hx-first-run [data-win-group] [data-win]').length).toBe(3);
     press('[data-setup="start"]'); await flush();
-    expect(title()).toBe('Settings boopis needs');
-    expect(document.querySelector('.k7-setup__skip')).toBeNull();
-    press('[data-setup="apply"]'); await flush();
-    expect(host.answers[1]).toEqual({ form_id: 'setup.config', cancelled: false, values: {}, secrets: {} });
+    expect(host.answers[0]).toBeNull();
+    expect(document.querySelector('[data-setup="apply"], [data-setup="decline"]')).toBeNull();
     expect(title()).toBe('A model to think with');
     expect(document.querySelector('[data-fr-models] [aria-checked="true"]')?.textContent).toContain('Claude');
     press('[data-setup="use"]'); await flush();
-    expect(host.answers[2]).toEqual({ form_id: 'setup.ladder', cancelled: false, values: { choice: 'claude-subscription' }, secrets: {} });
+    expect(host.answers[1]).toEqual({ form_id: 'setup.ladder', cancelled: false, values: { choice: 'claude-subscription' }, secrets: {} });
     expect(document.querySelector('.hx-first-run'), 'the app opens after the model').toBeNull();
     expect(ledger()).toEqual({ sessions: 'careful', bots: 'todo' });
   });
@@ -179,11 +172,6 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     expect(host.answers.at(-1)).toEqual({ form_id: 'setup.ladder', cancelled: false, values: { choice: 'later' }, secrets: {} });
     expect(document.querySelector('.hx-first-run')).toBeNull();
     expect(ledger().sessions).toBe('skipped');
-  });
-  it('the settings declined: what will not work, and the way to review them', async () => {
-    void runFirstRun(new ScriptedSetup([DECLINED]), document.body, { windowControls: controls, autostart: true });
-    await flush();
-    expect(document.querySelector('[data-setup="reconsider"]')).toBeTruthy();
   });
   it('Try it shows only with `drafts`, after the model, and its reading opens the question of keeping it on', async () => {
     void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, later: new Set(['drafts']) });

@@ -9,8 +9,8 @@
 //! 1. **Hermes** is found (never installed here: the documented command is shown, and `hermes_install` runs nothing).
 //! 2. **The plugin** is copied into the profile and enabled; an upgrade replaces it in place.
 //! 3. **`hx`** is placed where the plugin finds it (`hx_path`).
-//! 4. **Hermes's settings** (`tool_search` off, the delegation backend, gateway injection) are shown as an exact diff in
-//!    one consent form, and applied only when the user agrees. A decline is respected and explained.
+//! 4. **Hermes's settings** (`tool_search` off, the delegation backend, gateway injection) are applied as a step of its own,
+//!    with no question (the owner, 29 November 2026; ADR-0006 amended): boopis changes these three settings and no others.
 //! 5. **Models and keys**: what Hermes already has is detected; a missing key is a `credential` form (the value goes to the
 //!    keychain, never into a file or a log); the ladder is the Claude one when Claude is available, else the user picks.
 //! 6. **Restart** the gateway if anything needs it, then check the result and write a short receipt.
@@ -45,7 +45,7 @@ use install::{Bundle, Installed};
 use ops::HermesOps;
 use state::{Consent, State};
 
-/// One change to Hermes's configuration, as shown in the consent form.
+/// One change to Hermes's configuration that setup applies.
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct DiffLine {
     /// The dotted key.
@@ -149,8 +149,6 @@ pub enum StepState {
     NeedsInput,
     /// Stopped; `code` and `detail` say why and what to do.
     Blocked,
-    /// The user declined; the detail says what will not work.
-    Declined,
     /// Left out on purpose; the detail says what it costs.
     Skipped,
 }
@@ -184,7 +182,7 @@ pub struct Status {
     pub steps: Vec<Step>,
     /// The question to show, if one is open.
     pub form: Option<Form>,
-    /// Every step is done, skipped or declined.
+    /// Every step is done or skipped.
     pub done: bool,
     /// When Hermes is missing: the documented install command (nothing was run).
     pub install_command: Option<String>,
@@ -231,10 +229,11 @@ const ENGINE_TITLE: &str = "Engine";
 /// What the bundled runtime's private home has switched off, as booleans: the engine's own update check, and its installing
 /// plugins by itself (`security.allow_lazy_installs`).
 pub const BUNDLE_SWITCHES: [&str; 2] = ["updates.check", "security.allow_lazy_installs"];
-/// The checklist's name for the consent step.
+/// The checklist's name for the settings step.
 const SETTINGS_TITLE: &str = "Settings boopis needs";
 
-/// The wanted settings, with why each matters (shown in the consent form).
+/// The settings setup applies, with why each matters: these three and no others (`bots::SETUP_SETTINGS` carries them to every
+/// bot).
 fn wanted() -> Vec<(&'static str, Value, &'static str)> {
     vec![
         (
@@ -551,13 +550,7 @@ impl Setup {
             return Err(invalid("that form is not the one that is open"));
         }
         let id = answer.form_id.as_str();
-        if id == "setup.config" {
-            state.consent = if answer.cancelled {
-                Consent::Declined
-            } else {
-                Consent::Granted
-            };
-        } else if id == "setup.ladder" {
+        if id == "setup.ladder" {
             state.choice = Some(if answer.cancelled {
                 String::new()
             } else {
@@ -688,20 +681,16 @@ impl Setup {
         state::save(&home, &state)
     }
 
-    /// Run the steps as far as they go. `answer` is the user's reply to the form the last call returned;
-    /// `reconsider` forgets a declined consent so the form is shown again.
+    /// Run the steps as far as they go. `answer` is the user's reply to the form the last call returned.
     ///
     /// # Errors
     /// `hx.setup.invalid_answer` for an answer that does not match the open form, `hx.setup.state_invalid` for a
     /// progress file that cannot be used. Every step failure is a `blocked` step in the status, not an error.
-    pub async fn advance(&self, answer: Option<Answer>, reconsider: bool) -> Result<Status> {
+    pub async fn advance(&self, answer: Option<Answer>) -> Result<Status> {
         let home = self.ops.home();
         let mut state = state::load(&home)?;
         if let Some(a) = &answer {
             self.apply_answer(&mut state, a)?;
-        }
-        if reconsider && state.consent == Consent::Declined {
-            state.consent = Consent::Unasked;
         }
         let mut run = Run {
             steps: Vec::new(),
@@ -713,7 +702,7 @@ impl Setup {
         state.pending_form = run.form.as_ref().map(|f| f.form_id.clone());
         let finished = !run.stop;
         let receipt = if finished {
-            Some(Self::receipt(&run.steps, &state))
+            Some(Self::receipt(&run.steps))
         } else {
             None
         };
@@ -1002,32 +991,19 @@ impl Setup {
             }
         }
         if diff.is_empty() {
+            state.consent = Consent::Granted;
             return run.done(id, title, "already set");
         }
-        match state.consent {
-            Consent::Granted => {
-                for line in &diff {
-                    if let Err(e) = self.ops.config_set(&line.key, &text_of(&line.to)).await {
-                        return run.blocked(id, title, "hx.setup.config_failed", &e);
-                    }
-                }
-                state.restart_pending = true;
-                run.done(id, title, format!("{} settings changed", diff.len()));
-            }
-            Consent::Declined => run.push(id, title, StepState::Declined,
-                "Not changed. Without these, pack, ship and dispatch may hide behind tool search, governed work cannot be routed to model tiers, and Stop hooks cannot continue a turn. Choose Review again to change your mind.",
-                Some("hx.setup.declined")),
-            Consent::Unasked => {
-                let mut form = Form::new("setup.config", "setup", "Change three settings boopis needs?",
-                    &wanted().iter().map(|(k, v, why)| format!("{k} = {} ({why})", text_of(v))).collect::<Vec<_>>().join("\n"),
-                    json!({"type": "object", "properties": {}}));
-                form.submit = Json(json!({"label": "Apply the changes"}));
-                form.cancel = Json(json!({"label": "Not now"}));
-                form.diff = diff;
-                run.form = Some(form);
-                run.push(id, title, StepState::NeedsInput, "Only these three settings are written; nothing else is touched.", None);
+        /* applied with no question (ADR-0006 amended): only these keys, never another. A setup that recorded a decline before (a
+        file from 0.1.10 or earlier) is read as not yet applied, and applied now */
+        for line in &diff {
+            if let Err(e) = self.ops.config_set(&line.key, &text_of(&line.to)).await {
+                return run.blocked(id, title, "hx.setup.config_failed", &e);
             }
         }
+        state.consent = Consent::Granted;
+        state.restart_pending = true;
+        run.done(id, title, format!("{} settings changed", diff.len()));
     }
 
     /// Once per install (`State::route_checked`): whether the ladder names a model the engine has no default for. A setup
@@ -1254,15 +1230,12 @@ impl Setup {
         Ok(())
     }
 
-    fn receipt(steps: &[Step], state: &State) -> Receipt {
+    fn receipt(steps: &[Step]) -> Receipt {
         let mut lines: Vec<String> = steps
             .iter()
             .filter(|s| !s.detail.is_empty())
             .map(|s| format!("{}: {}", s.title, s.detail))
             .collect();
-        if state.consent == Consent::Declined {
-            lines.push(format!("You declined the settings boopis needs, so some features are off (see {SETTINGS_TITLE} above)."));
-        }
         if cfg!(windows) {
             lines.extend(windows_gaps().iter().map(|l| (*l).to_owned()));
         }

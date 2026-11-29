@@ -7,7 +7,7 @@ import { attrs, esc, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── SetupPage (the first run's part (a), boards O-P01 to O-P04, O-X01, O-X03; ob3-screens.js `prePage`): the whole window before the
+/* ── SetupPage (the first run's part (a), boards O-P01 to O-P04 (O-P02 removed, owner test 1), O-X01, O-X03; ob3-screens.js `prePage`): the whole window before the
    app, no sidebar, composer, title pill or dock. The "oo" logomark leads, 44 over the heading (`mark: 'top'`) or at the hero's 96 in
    the scene (`'hero'`); one heading at 196, its lede under it; then what the step shows (a card 520 wide, or a scene); the actions
    at 640, stacked and 288 wide, or a status line in their place; a quiet way out at the foot's start; the window's glyphs ── */
@@ -87,5 +87,5 @@ export const contract = defineContract<SetupPageOpts>({
     '--sp-3', '--sp-5', '--sp-6', '--stagger', '--text', '--text-dim', '--text-strong', '--wc-h', '--wc-w'
   ],
   a11y: 'A region named by its heading; the actions are Buttons in reading order, the status a live region; the window\'s glyphs a group named Window. Its entrance is a plain short fade under reduced motion.',
-  boards: ['O-P01', 'O-P01b', 'O-P02', 'O-P03', 'O-P03b', 'O-P03c', 'O-P03d', 'O-P03e', 'O-P04d', 'O-P04c']
+  boards: ['O-P01', 'O-P01b', 'O-P03', 'O-P03b', 'O-P03c', 'O-P03d', 'O-P03e', 'O-P04d', 'O-P04c']
 });

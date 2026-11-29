@@ -1,4 +1,4 @@
-//! The engine against an in-memory Hermes: the flow, its consent, resuming and idempotence. The real CLI is exercised by
+//! The engine against an in-memory Hermes: the flow, its settings, resuming and idempotence. The real CLI is exercised by
 //! `tests/setup_live.rs` against a real Hermes.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
@@ -405,7 +405,7 @@ fn main_provider() -> Value {
 async fn a_missing_hermes_shows_the_command_and_installs_nothing() {
     let mut r = rig(json!({}));
     Arc::get_mut(&mut r.fake).unwrap().missing = true;
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert_eq!(state_of(&s, "hermes"), StepState::Blocked);
     assert!(
         s.install_command
@@ -423,43 +423,20 @@ async fn a_missing_hermes_shows_the_command_and_installs_nothing() {
 }
 
 #[tokio::test]
-async fn the_whole_flow_with_consent_a_choice_and_a_key() {
+async fn the_whole_flow_settings_applied_with_no_question_then_a_choice_and_a_key() {
     let r = rig(main_provider());
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert_eq!(state_of(&s, "plugin"), StepState::Done);
     assert_eq!(state_of(&s, "hx"), StepState::Done);
-    let form = s.form.unwrap();
-    assert_eq!(
-        (
-            form.form_id.as_str(),
-            form.kind.as_str(),
-            form.origin.as_str()
-        ),
-        ("setup.config", "setup", "host")
-    );
-    assert_eq!(
-        form.diff.iter().map(|d| d.key.as_str()).collect::<Vec<_>>(),
-        [
-            "tools.tool_search.enabled",
-            "delegation.backend",
-            "plugins.entries.boopis.allow_gateway_injection"
-        ]
-    );
-    assert!(
-        r.fake
-            .config_get("tools.tool_search.enabled")
-            .await
-            .unwrap()
-            .is_none(),
-        "nothing before consent"
+    // the engine settings are a step of their own: applied with no form, recorded as done (ADR-0006 amended)
+    assert_eq!(state_of(&s, "config"), StepState::Done);
+    let config = s.steps.iter().find(|x| x.id == "config").unwrap();
+    assert_eq!(config.detail, "3 settings changed");
+    assert_ne!(
+        s.form.as_ref().map(|f| f.form_id.as_str()),
+        Some("setup.config")
     );
     assert!(r.fake.home.join("plugins/boopis/__init__.py").is_file());
-
-    let s = r
-        .setup()
-        .advance(Some(answer("setup.config", json!({}), json!({}))), false)
-        .await
-        .unwrap();
     assert_eq!(
         r.fake
             .config_get("tools.tool_search.enabled")
@@ -490,14 +467,11 @@ async fn the_whole_flow_with_consent_a_choice_and_a_key() {
 
     let s = r
         .setup()
-        .advance(
-            Some(answer(
-                "setup.ladder",
-                json!({"choice": "main/fake-a"}),
-                json!({}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.ladder",
+            json!({"choice": "main/fake-a"}),
+            json!({}),
+        )))
         .await
         .unwrap();
     let cred = s.form.unwrap();
@@ -515,14 +489,11 @@ async fn the_whole_flow_with_consent_a_choice_and_a_key() {
     // a fresh engine over the same home resumes: the state file carries the open form
     let s = r
         .setup()
-        .advance(
-            Some(answer(
-                "setup.credential.main",
-                json!({}),
-                json!({"value": KEY}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.credential.main",
+            json!({}),
+            json!({"value": KEY}),
+        )))
         .await
         .unwrap();
     assert!(s.done && s.form.is_none(), "{:?}", s.steps);
@@ -578,41 +549,31 @@ async fn the_whole_flow_with_consent_a_choice_and_a_key() {
 #[tokio::test]
 async fn running_it_again_changes_nothing() {
     let r = rig(main_provider());
-    let _ = r.setup().advance(None, false).await.unwrap();
+    let _ = r.setup().advance(None).await.unwrap();
+    let _ = r.setup().advance(None).await.unwrap();
     let _ = r
         .setup()
-        .advance(Some(answer("setup.config", json!({}), json!({}))), false)
+        .advance(Some(answer(
+            "setup.ladder",
+            json!({"choice": "main/fake-a"}),
+            json!({}),
+        )))
         .await
         .unwrap();
     let _ = r
         .setup()
-        .advance(
-            Some(answer(
-                "setup.ladder",
-                json!({"choice": "main/fake-a"}),
-                json!({}),
-            )),
-            false,
-        )
-        .await
-        .unwrap();
-    let _ = r
-        .setup()
-        .advance(
-            Some(answer(
-                "setup.credential.main",
-                json!({}),
-                json!({"value": KEY}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.credential.main",
+            json!({}),
+            json!({"value": KEY}),
+        )))
         .await
         .unwrap();
     let (sets, restarts) = (
         r.fake.sets.lock().unwrap().len(),
         *r.fake.restarts.lock().unwrap(),
     );
-    let again = r.setup().advance(None, false).await.unwrap();
+    let again = r.setup().advance(None).await.unwrap();
     assert!(again.done && again.steps.iter().all(|s| s.state == StepState::Done));
     assert_eq!(
         (
@@ -623,17 +584,16 @@ async fn running_it_again_changes_nothing() {
     );
 }
 
-/// Setup run to the end: the consent, a model and its key, as a person does it the first time.
+/// Setup run to the end: the settings (no question), a model and its key, as a person does it the first time.
 async fn finished(r: &Rig) {
-    let _ = r.setup().advance(None, false).await.unwrap();
+    let _ = r.setup().advance(None).await.unwrap();
     for (form, values, secrets) in [
-        ("setup.config", json!({}), json!({})),
         ("setup.ladder", json!({"choice": "main/fake-a"}), json!({})),
         ("setup.credential.main", json!({}), json!({"value": KEY})),
     ] {
         let _ = r
             .setup()
-            .advance(Some(answer(form, values, secrets)), false)
+            .advance(Some(answer(form, values, secrets)))
             .await
             .unwrap();
     }
@@ -664,7 +624,7 @@ async fn an_update_with_new_plugin_code_at_the_same_version_is_installed_and_loa
         check.reason
     );
 
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done, "{:?}", s.steps);
     let plugin = s.steps.iter().find(|x| x.id == "plugin").unwrap();
     assert!(
@@ -695,7 +655,7 @@ async fn a_new_hx_is_placed_and_the_gateway_restarted() {
         "{}",
         check.reason
     );
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done, "{:?}", s.steps);
     assert_eq!(
         std::fs::read_to_string(super::install::hx_target(&r.fake.home)).unwrap(),
@@ -719,7 +679,7 @@ async fn a_gateway_that_does_not_stop_keeps_its_plugin() {
     )
     .unwrap();
     *r.fake.stays_up.lock().unwrap() = true;
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     let plugin = s.steps.iter().find(|x| x.id == "plugin").unwrap();
     assert_eq!(
         (plugin.state, plugin.code.as_deref()),
@@ -732,7 +692,7 @@ async fn a_gateway_that_does_not_stop_keeps_its_plugin() {
     );
     // the person retries once it stopped
     *r.fake.stays_up.lock().unwrap() = false;
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done, "{:?}", s.steps);
     assert_eq!(r.fake.plugin_marks(), "V = 'new'");
 }
@@ -1126,69 +1086,77 @@ async fn a_failed_update_keeps_the_old_copy_and_offers_the_screen() {
         "the last update of the engine's code did not finish"
     );
     *r.fake.stays_up.lock().unwrap() = false;
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done, "{:?}", s.steps);
     assert_eq!(r.fake.plugin_marks(), "V = 'new'");
     let (check, update) = r.setup().assess().await.unwrap();
     assert!(!check.needed && !update, "{}", check.reason);
 }
 
+/// A setup state from 0.1.10 or earlier that recorded "Not now" on the old consent form is read as not yet applied: the next
+/// setup applies the three settings with no question and records them as applied.
 #[tokio::test]
-async fn declining_is_respected_explained_and_can_be_reconsidered() {
+async fn an_old_decline_is_read_as_not_yet_applied_and_the_settings_are_applied() {
     let r = rig(json!({"providers": {}}));
-    let _ = r.setup().advance(None, false).await.unwrap();
-    let mut no = answer("setup.config", json!({}), json!({}));
-    no.cancelled = true;
-    let s = r.setup().advance(Some(no), false).await.unwrap();
-    assert_eq!(state_of(&s, "config"), StepState::Declined);
-    let step = s.steps.iter().find(|x| x.id == "config").unwrap();
-    assert!(
-        step.detail.contains("Choose Review again")
-            && step.code.as_deref() == Some("hx.setup.declined")
+    let file = super::state::path(&r.fake.home);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(
+        &file,
+        json!({"schema_version": super::state::VERSION, "consent": "declined"}).to_string(),
+    )
+    .unwrap();
+    assert_eq!(
+        super::state::load(&r.fake.home).unwrap().consent,
+        super::state::Consent::Declined,
+        "the old file reads"
     );
-    assert!(
+    let s = r.setup().advance(None).await.unwrap();
+    assert_eq!(state_of(&s, "config"), StepState::Done);
+    assert_ne!(
+        s.form.as_ref().map(|f| f.form_id.as_str()),
+        Some("setup.config")
+    );
+    assert_eq!(
         r.fake
             .config_get("tools.tool_search.enabled")
             .await
             .unwrap()
-            .is_none()
+            .unwrap(),
+        json!("off")
     );
     assert_eq!(
-        s.form.as_ref().map(|f| f.form_id.as_str()),
-        Some("setup.ladder"),
-        "the flow goes on to models"
+        super::state::load(&r.fake.home).unwrap().consent,
+        super::state::Consent::Granted
     );
-    let again = r.setup().advance(None, true).await.unwrap();
-    assert_eq!(
-        again.form.unwrap().form_id,
-        "setup.config",
-        "reconsidering asks again"
-    );
+    // the three settings were written by the step
+    let keys: Vec<String> = r.fake.sets.lock().unwrap().clone();
+    for key in [
+        "tools.tool_search.enabled",
+        "delegation.backend",
+        "plugins.entries.boopis.allow_gateway_injection",
+    ] {
+        assert!(keys.iter().any(|k| k == key), "{key} in {keys:?}");
+    }
 }
 
 #[tokio::test]
 async fn an_answer_to_another_form_is_refused() {
     let r = rig(json!({}));
-    let _ = r.setup().advance(None, false).await.unwrap();
+    let _ = r.setup().advance(None).await.unwrap();
+    // the old consent form is never open any more (its settings are applied with no question)
     let e = r
         .setup()
-        .advance(
-            Some(answer("setup.ladder", json!({"choice": "x"}), json!({}))),
-            false,
-        )
+        .advance(Some(answer("setup.config", json!({}), json!({}))))
         .await
         .unwrap_err();
     assert_eq!(e.code(), "hx.setup.invalid_answer");
     let e = r
         .setup()
-        .advance(
-            Some(answer(
-                "setup.credential.main",
-                json!({}),
-                json!({"value": KEY}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.credential.main",
+            json!({}),
+            json!({"value": KEY}),
+        )))
         .await
         .unwrap_err();
     assert_eq!(e.code(), "hx.setup.invalid_answer");
@@ -1212,7 +1180,7 @@ async fn claude_is_the_default_ladder_when_a_key_is_there() {
         "ANTHROPIC_API_KEY=sk-ant-x\n# c\nEMPTY=\n",
     )
     .unwrap();
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done && s.form.is_none(), "{:?}", s.steps);
     let models = s.steps.iter().find(|x| x.id == "models").unwrap();
     assert!(models.detail.contains("Claude ladder"));
@@ -1232,12 +1200,8 @@ async fn a_key_saved_for_anthropic_is_bound_to_its_own_variable() {
     r.store
         .set("boopis.provider.anthropic", "api_key", KEY)
         .unwrap();
-    let _ = r.setup().advance(None, false).await.unwrap();
-    let s = r
-        .setup()
-        .advance(Some(answer("setup.config", json!({}), json!({}))), false)
-        .await
-        .unwrap();
+    let _ = r.setup().advance(None).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done, "{:?}", s.steps);
     assert_eq!(
         r.fake
@@ -1253,7 +1217,7 @@ async fn a_key_saved_for_anthropic_is_bound_to_its_own_variable() {
 async fn a_build_without_the_plugin_says_so() {
     let mut r = rig(json!({}));
     r.bundle.plugin_dir = None;
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     let step = s.steps.iter().find(|x| x.id == "plugin").unwrap();
     assert_eq!(
         (step.state, step.code.as_deref()),
@@ -1381,7 +1345,7 @@ async fn the_bundled_runtime_is_unpacked_first_and_hermes_own_update_check_is_of
     let check = setup.check().await.unwrap();
     assert!(check.needed && !check.hermes_installed, "{}", check.reason);
     assert!(check.reason.contains("unpacked"), "{}", check.reason);
-    let s = setup.advance(None, false).await.unwrap();
+    let s = setup.advance(None).await.unwrap();
     assert_eq!(s.steps[0].id, "runtime");
     assert_eq!(s.steps[0].state, StepState::Done, "{:?}", s.steps[0]);
     assert!(
@@ -1413,7 +1377,7 @@ async fn the_bundled_runtime_is_unpacked_first_and_hermes_own_update_check_is_of
         .iter()
         .filter(|k| *k == "updates.check" || *k == "security.allow_lazy_installs")
         .count();
-    let s = setup.advance(None, false).await.unwrap();
+    let s = setup.advance(None).await.unwrap();
     assert_eq!(s.steps[0].detail, "version 0.23.2, unpacked");
     let after = r
         .fake
@@ -1430,7 +1394,7 @@ async fn the_bundled_runtime_is_unpacked_first_and_hermes_own_update_check_is_of
 async fn the_users_own_engine_config_is_not_given_the_lazy_install_switch() {
     // `--engine existing`: no bundled runtime, so setup never edits the user's own `config.yaml` for this
     let r = rig(main_provider());
-    r.setup().advance(None, false).await.unwrap();
+    r.setup().advance(None).await.unwrap();
     let cfg = r.fake.config.lock().unwrap().clone();
     assert!(cfg.get("security").is_none(), "{cfg}");
     assert!(
@@ -1447,7 +1411,7 @@ async fn the_users_own_engine_config_is_not_given_the_lazy_install_switch() {
 async fn a_runtime_that_fails_its_hash_stops_setup_with_the_reason() {
     let r = rig(main_provider());
     let (setup, plan) = with_runtime(&r, "0.23.2", Some(&"f".repeat(64)));
-    let s = setup.advance(None, false).await.unwrap();
+    let s = setup.advance(None).await.unwrap();
     assert_eq!(s.steps[0].state, StepState::Blocked);
     assert_eq!(
         s.steps[0].code.as_deref(),
@@ -1483,7 +1447,7 @@ async fn the_unpack_reports_how_far_it_has_come_in_bytes_of_the_manifests_archiv
     let (setup, plan) = with_runtime(&r, "0.23.2", None);
     let (sink, seen) = collecting();
     let setup = setup.with_progress(sink);
-    setup.advance(None, false).await.unwrap();
+    setup.advance(None).await.unwrap();
     let total = plan.runtime.manifest().archive.size;
     let events = seen.lock().unwrap().clone();
     assert!(
@@ -1508,7 +1472,7 @@ async fn the_unpack_reports_how_far_it_has_come_in_bytes_of_the_manifests_archiv
     );
     // once it is unpacked there is nothing to report: no event is made up for a step that did no work
     let before = events.len();
-    setup.advance(None, false).await.unwrap();
+    setup.advance(None).await.unwrap();
     assert_eq!(seen.lock().unwrap().len(), before);
 }
 
@@ -1518,11 +1482,7 @@ async fn a_failed_check_reports_verification_only_and_never_a_made_up_unpack() {
     let r = rig(main_provider());
     let (setup, _) = with_runtime(&r, "0.23.2", Some(&"f".repeat(64)));
     let (sink, seen) = collecting();
-    let s = setup
-        .with_progress(sink)
-        .advance(None, false)
-        .await
-        .unwrap();
+    let s = setup.with_progress(sink).advance(None).await.unwrap();
     assert_eq!(s.steps[0].state, StepState::Blocked);
     let events = seen.lock().unwrap().clone();
     assert!(
@@ -1538,13 +1498,13 @@ async fn a_blocked_runtime_step_runs_again_on_the_next_call_without_a_new_engine
     let archive = r.dir.path().join("res").join("rt.tar.zst");
     let bytes = std::fs::read(&archive).unwrap();
     std::fs::remove_file(&archive).unwrap();
-    let s = setup.advance(None, false).await.unwrap();
+    let s = setup.advance(None).await.unwrap();
     assert_eq!(s.steps[0].state, StepState::Blocked);
     assert_eq!(s.steps[0].code.as_deref(), Some("hx.setup.runtime_missing"));
     assert!(!s.done);
     // the user puts it right (here: the file is back) and presses Retry: the same engine, the same call
     std::fs::write(&archive, bytes).unwrap();
-    let s = setup.advance(None, false).await.unwrap();
+    let s = setup.advance(None).await.unwrap();
     assert_eq!(s.steps[0].state, StepState::Done, "{:?}", s.steps[0]);
     assert!(plan.runtime.is_installed(&plan.runtimes_dir()));
     assert_eq!(s.steps[1].id, "hermes", "and setup went on from there");
@@ -1554,25 +1514,19 @@ async fn a_blocked_runtime_step_runs_again_on_the_next_call_without_a_new_engine
 async fn a_blocked_later_step_is_retried_alone_and_what_is_done_is_not_redone() {
     let r = rig(main_provider());
     r.store.set("boopis.provider.main", "api_key", KEY).unwrap();
-    let s = r.setup().advance(None, false).await.unwrap();
-    assert_eq!(s.form.as_ref().unwrap().form_id, "setup.config");
+    let s = r.setup().advance(None).await.unwrap();
+    assert_eq!(s.form.as_ref().unwrap().form_id, "setup.ladder");
     *r.fake.restart_failures.lock().unwrap() = 1;
     let setup = r.setup();
-    let s = setup
-        .advance(Some(answer("setup.config", json!({}), json!({}))), false)
-        .await
-        .unwrap();
+    let s = setup.advance(None).await.unwrap();
     // the models question is the next stop; answer it with the one configured model
     assert_eq!(s.form.as_ref().unwrap().form_id, "setup.ladder");
     let s = setup
-        .advance(
-            Some(answer(
-                "setup.ladder",
-                json!({"choice": "main/fake-a"}),
-                json!({}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.ladder",
+            json!({"choice": "main/fake-a"}),
+            json!({}),
+        )))
         .await
         .unwrap();
     assert_eq!(state_of(&s, "restart"), StepState::Blocked, "{:?}", s.steps);
@@ -1588,7 +1542,7 @@ async fn a_blocked_later_step_is_retried_alone_and_what_is_done_is_not_redone() 
     assert!(!s.done);
     let sets = r.fake.sets.lock().unwrap().len();
     // Retry: the same call as "Check again". It finishes, and writes nothing again.
-    let s = setup.advance(None, false).await.unwrap();
+    let s = setup.advance(None).await.unwrap();
     assert!(s.done, "{:?}", s.steps);
     assert_eq!(state_of(&s, "restart"), StepState::Done);
     assert_eq!(
@@ -1664,7 +1618,7 @@ async fn the_view_shows_the_ladder_the_free_choice_wrote_and_change_models_asks_
     );
     // "Change models": forget the choice, and the next call asks setup's question with the saved ladder still in place
     r.setup().reopen_models().unwrap();
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert_eq!(
         s.form.as_ref().unwrap().form_id,
         "setup.ladder",
@@ -1680,14 +1634,9 @@ async fn the_view_shows_the_ladder_the_free_choice_wrote_and_change_models_asks_
 
 // ── the free models ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-/// Run setup up to the models question (the plugin, hx and the consent are done).
+/// Run setup up to the models question (the plugin, hx and the settings are done).
 async fn at_models(r: &Rig) -> super::Status {
-    let s = r.setup().advance(None, false).await.unwrap();
-    assert_eq!(s.form.as_ref().unwrap().form_id, "setup.config");
-    r.setup()
-        .advance(Some(answer("setup.config", json!({}), json!({}))), false)
-        .await
-        .unwrap()
+    r.setup().advance(None).await.unwrap()
 }
 
 fn welcome(available: bool, enabled: bool) -> FreeTier {
@@ -1704,7 +1653,7 @@ fn welcome(available: bool, enabled: bool) -> FreeTier {
 fn choose(r: &Rig, choice: &str) -> impl std::future::Future<Output = super::Status> {
     let setup = r.setup();
     let a = answer("setup.ladder", json!({"choice": choice}), json!({}));
-    async move { setup.advance(Some(a), false).await.unwrap() }
+    async move { setup.advance(Some(a)).await.unwrap() }
 }
 
 fn enum_of(form: &super::Form, field: &str) -> Vec<String> {
@@ -1883,7 +1832,7 @@ async fn when_hermes_says_it_is_not_claimable_the_form_says_so_and_offers_the_ot
     );
     // asked again, it does not ask Hermes again and still leaves the free tier out
     let calls = r.fake.free.lock().unwrap().statuses;
-    let again = r.setup().advance(None, false).await.unwrap();
+    let again = r.setup().advance(None).await.unwrap();
     assert!(!enum_of(&again.form.unwrap(), "choice").contains(&"free".to_owned()));
     assert_eq!(r.fake.free.lock().unwrap().statuses, calls);
 }
@@ -1938,14 +1887,11 @@ async fn the_openrouter_choice_asks_for_a_key_then_offers_the_free_models_smalle
     assert!(cred.body.contains("free OpenRouter key"));
     let s = r
         .setup()
-        .advance(
-            Some(answer(
-                "setup.credential.openrouter",
-                json!({}),
-                json!({"value": KEY}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.credential.openrouter",
+            json!({}),
+            json!({"value": KEY}),
+        )))
         .await
         .unwrap();
     let form = s.form.unwrap();
@@ -1994,7 +1940,6 @@ async fn the_openrouter_choice_asks_for_a_key_then_offers_the_free_models_smalle
                 json!({"picks": ["meta-llama/llama-3.3-70b-instruct:free", "meta-llama/llama-3.2-3b-instruct:free"]}),
                 json!({}),
             )),
-            false,
         )
         .await
         .unwrap();
@@ -2036,14 +1981,11 @@ async fn an_empty_openrouter_catalogue_or_a_pick_outside_it_never_writes_a_ladde
     choose(&r, "openrouter-free").await;
     let s = r
         .setup()
-        .advance(
-            Some(answer(
-                "setup.openrouter",
-                json!({"picks": ["not/in-the-catalogue:free"]}),
-                json!({}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.openrouter",
+            json!({"picks": ["not/in-the-catalogue:free"]}),
+            json!({}),
+        )))
         .await
         .unwrap();
     assert_eq!(state_of(&s, "models"), StepState::Blocked);
@@ -2059,7 +2001,7 @@ async fn choosing_the_models_again_asks_the_question_again_even_when_a_ladder_is
     assert!(super::state::free_tier_chosen(&r.fake.home));
     r.setup().reopen_models().unwrap();
     assert!(!super::state::free_tier_chosen(&r.fake.home));
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     let form = s.form.expect("asked again");
     assert_eq!(form.form_id, "setup.ladder");
     assert_eq!(
@@ -2070,10 +2012,11 @@ async fn choosing_the_models_again_asks_the_question_again_even_when_a_ladder_is
     // answering ends the reopening
     let s = r
         .setup()
-        .advance(
-            Some(answer("setup.ladder", json!({"choice": "free"}), json!({}))),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.ladder",
+            json!({"choice": "free"}),
+            json!({}),
+        )))
         .await
         .unwrap();
     assert!(s.done);
@@ -2198,7 +2141,7 @@ async fn the_models_question_offers_the_subscription_with_a_note_when_claude_cod
         Some(&json!({"loggedIn": false})),
     );
     r.setup().reopen_models().unwrap();
-    let form = r.setup().advance(None, false).await.unwrap().form.unwrap();
+    let form = r.setup().advance(None).await.unwrap().form.unwrap();
     assert!(
         form.body.contains("installed but not signed in")
             && form.body.contains("claude auth login"),
@@ -2213,7 +2156,7 @@ async fn the_models_question_offers_the_subscription_with_a_note_when_claude_cod
     // signed in: the note says it is ready and that boopis never sees the login
     r.claude.signed_in("2.1.328 (Claude Code)");
     r.setup().reopen_models().unwrap();
-    let form = r.setup().advance(None, false).await.unwrap().form.unwrap();
+    let form = r.setup().advance(None).await.unwrap().form.unwrap();
     assert!(
         form.body.contains("is signed in (Claude Max)")
             && form.body.contains("never sees your Claude login"),
@@ -2253,7 +2196,7 @@ async fn not_installed_shows_the_install_command_and_changes_nothing() {
     // "Check again" with nothing changed asks the same thing again, and is not an error
     let again = r
         .setup()
-        .advance(Some(answer("setup.claude", json!({}), json!({}))), false)
+        .advance(Some(answer("setup.claude", json!({}), json!({}))))
         .await
         .unwrap();
     assert_eq!(again.form.unwrap().form_id, "setup.claude");
@@ -2307,7 +2250,7 @@ async fn signed_out_offers_sign_in_to_claude_through_claude_code_s_own_login() {
     );
     let form = r
         .setup()
-        .advance(Some(answer("setup.claude", json!({}), json!({}))), false)
+        .advance(Some(answer("setup.claude", json!({}), json!({}))))
         .await
         .unwrap()
         .form
@@ -2356,7 +2299,7 @@ async fn once_claude_code_is_signed_in_the_bundled_plugin_s_ladder_is_written_wi
     // Check again: no review, no install, straight to the ladder
     let s = r
         .setup()
-        .advance(Some(answer("setup.claude", json!({}), json!({}))), false)
+        .advance(Some(answer("setup.claude", json!({}), json!({}))))
         .await
         .unwrap();
     assert!(s.done && s.form.is_none(), "{:?}", s.steps);
@@ -2392,7 +2335,7 @@ async fn once_claude_code_is_signed_in_the_bundled_plugin_s_ladder_is_written_wi
 
     // running it again changes nothing
     let sets = r.fake.sets.lock().unwrap().len();
-    let again = r.setup().advance(None, false).await.unwrap();
+    let again = r.setup().advance(None).await.unwrap();
     assert!(again.done);
     assert_eq!(r.fake.sets.lock().unwrap().len(), sets);
 }
@@ -2440,7 +2383,7 @@ async fn choose_another_model_goes_back_to_the_models_question() {
     choose_subscription(&r).await;
     let mut other = answer("setup.claude", json!({}), json!({}));
     other.cancelled = true;
-    let s = r.setup().advance(Some(other), false).await.unwrap();
+    let s = r.setup().advance(Some(other)).await.unwrap();
     let form = s.form.unwrap();
     assert_eq!(form.form_id, "setup.ladder");
     assert_eq!(enum_of(&form, "choice")[0], "free");
@@ -2632,7 +2575,7 @@ async fn chatgpt_asks_for_the_sign_in_then_writes_the_astra_ladder_from_the_acco
     // "Check again" while still signed out shows the same card
     let s = r
         .setup()
-        .advance(Some(answer("setup.chatgpt", json!({}), json!({}))), false)
+        .advance(Some(answer("setup.chatgpt", json!({}), json!({}))))
         .await
         .unwrap();
     assert_eq!(s.form.unwrap().form_id, "setup.chatgpt");
@@ -2649,7 +2592,7 @@ async fn chatgpt_asks_for_the_sign_in_then_writes_the_astra_ladder_from_the_acco
     ];
     let s = r
         .setup()
-        .advance(Some(answer("setup.chatgpt", json!({}), json!({}))), false)
+        .advance(Some(answer("setup.chatgpt", json!({}), json!({}))))
         .await
         .unwrap();
     assert!(s.done && s.form.is_none(), "{:?}", s.steps);
@@ -2682,7 +2625,7 @@ async fn chatgpt_asks_for_the_sign_in_then_writes_the_astra_ladder_from_the_acco
     back.cancelled = true;
     assert_eq!(
         r.setup()
-            .advance(Some(back), false)
+            .advance(Some(back))
             .await
             .unwrap()
             .form
@@ -2723,14 +2666,11 @@ async fn gemini_asks_for_a_key_with_the_link_keeps_it_in_the_keychain_and_writes
 
     let s = r
         .setup()
-        .advance(
-            Some(answer(
-                "setup.credential.gemini",
-                json!({}),
-                json!({"value": KEY}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.credential.gemini",
+            json!({}),
+            json!({"value": KEY}),
+        )))
         .await
         .unwrap();
     assert!(s.done, "{:?}", s.steps);
@@ -2867,7 +2807,7 @@ async fn a_chatgpt_plan_with_no_sol_or_astra_writes_no_ladder_and_says_governed_
     ];
     let s = r
         .setup()
-        .advance(Some(answer("setup.chatgpt", json!({}), json!({}))), false)
+        .advance(Some(answer("setup.chatgpt", json!({}), json!({}))))
         .await
         .unwrap();
     assert!(s.done && s.form.is_none(), "{:?}", s.steps);
@@ -2920,7 +2860,7 @@ async fn a_ladder_setup_wrote_with_cheap_tiers_is_rewritten_once_to_the_frontier
         "{}",
         c.reason
     );
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done, "{:?}", s.steps);
     assert_eq!(
         ladder_names(&r).await,
@@ -2951,7 +2891,7 @@ async fn the_chatgpt_and_gemini_ladders_of_an_earlier_setup_are_rewritten_too() 
     )
     .await;
     assert!(r.setup().check().await.unwrap().needed);
-    assert!(r.setup().advance(None, false).await.unwrap().done);
+    assert!(r.setup().advance(None).await.unwrap().done);
     assert_eq!(
         ladder_names(&r).await,
         ["astra"],
@@ -2966,7 +2906,7 @@ async fn the_chatgpt_and_gemini_ladders_of_an_earlier_setup_are_rewritten_too() 
             {"name": "pro", "model": "gemini/gemini-3.1-pro-preview"}]}),
     )
     .await;
-    assert!(r.setup().advance(None, false).await.unwrap().done);
+    assert!(r.setup().advance(None).await.unwrap().done);
     assert_eq!(
         r.fake.config_get(LADDER).await.unwrap().unwrap(),
         json!({"tiers": [{"name": "hydrogen", "model": "gemini/gemini-4-hydrogen"}]})
@@ -2981,7 +2921,7 @@ async fn a_ladder_setup_wrote_that_cannot_be_rewritten_is_reported_not_guessed()
         {"name": "luna", "model": "openai-codex/gpt-6-luna"},
         {"name": "sol", "model": "openai-codex/gpt-6-sol"}]});
     finished_with(&r, &legacy).await;
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done);
     assert_eq!(r.fake.config_get(LADDER).await.unwrap().unwrap(), legacy);
     let receipt = s.receipt.unwrap().lines.join("\n");
@@ -3007,7 +2947,7 @@ async fn a_ladder_the_user_wrote_by_hand_is_never_rewritten_only_reported() {
     st.frontier_checked = false;
     st.ladders_checked = false;
     super::state::save(&r.fake.home, &st).unwrap();
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done);
     assert_eq!(r.fake.config_get(LADDER).await.unwrap().unwrap(), hand);
     let receipt = s.receipt.unwrap().lines.join("\n");
@@ -3077,7 +3017,7 @@ async fn fable_joins_the_subscription_ladder_only_when_the_user_opted_in_and_cla
 /// "Change models": the question is asked again and the user picks `choice`.
 async fn choose_again(r: &Rig, choice: &str) -> super::Status {
     r.setup().reopen_models().unwrap();
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert_eq!(s.form.as_ref().unwrap().form_id, "setup.ladder");
     choose(r, choice).await
 }
@@ -3155,13 +3095,7 @@ async fn on_an_anthropic_key_the_default_ladder_is_opus_alone_and_fable_is_the_s
         .set("boopis.provider.anthropic", "api_key", KEY)
         .unwrap();
     r.claude.signed_in("2.1.328 (Claude Code)");
-    let s = r.setup().advance(None, false).await.unwrap();
-    assert_eq!(s.form.as_ref().unwrap().form_id, "setup.config");
-    let s = r
-        .setup()
-        .advance(Some(answer("setup.config", json!({}), json!({}))), false)
-        .await
-        .unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done, "{:?}", s.steps);
     let receipt = s.receipt.unwrap().lines.join("\n");
     assert!(
@@ -3219,7 +3153,7 @@ async fn chatgpt_ladder_for(listed: &[&str]) -> (Option<Value>, String) {
     *r.fake.chatgpt_models.lock().unwrap() = models(listed);
     let s = r
         .setup()
-        .advance(Some(answer("setup.chatgpt", json!({}), json!({}))), false)
+        .advance(Some(answer("setup.chatgpt", json!({}), json!({}))))
         .await
         .unwrap();
     assert!(s.done && s.form.is_none(), "{:?}", s.steps);
@@ -3485,14 +3419,11 @@ async fn the_xai_choice_asks_for_a_key_and_wires_it() {
     );
     let s = r
         .setup()
-        .advance(
-            Some(answer(
-                "setup.credential.xai",
-                json!({}),
-                json!({"value": KEY}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.credential.xai",
+            json!({}),
+            json!({"value": KEY}),
+        )))
         .await
         .unwrap();
     assert!(s.done, "{:?}", s.steps);
@@ -3519,7 +3450,7 @@ async fn the_candidates_opus_and_fable_ladder_is_rewritten_to_opus_unless_the_us
     finished_with(&r, &ladder).await;
     let c = r.setup().check().await.unwrap();
     assert!(c.needed, "{}", c.reason);
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done, "{:?}", s.steps);
     assert_eq!(ladder_names(&r).await, ["opus"]);
     assert!(!r.setup().check().await.unwrap().needed);
@@ -3548,7 +3479,7 @@ async fn the_candidates_astra_only_ladder_becomes_sol_then_astra_and_stays_when_
     *r.fake.chatgpt_models.lock().unwrap() = models(&["gpt-6.2-sol", "gpt-6.2-astra"]);
     finished_with(&r, &astra).await;
     assert!(r.setup().check().await.unwrap().needed);
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done, "{:?}", s.steps);
     assert_eq!(
         r.fake.config_get(LADDER).await.unwrap().unwrap(),
@@ -3566,7 +3497,7 @@ async fn the_candidates_astra_only_ladder_becomes_sol_then_astra_and_stays_when_
     let r = rig(main_provider());
     *r.fake.chatgpt_models.lock().unwrap() = models(&["gpt-6.2-astra"]);
     finished_with(&r, &astra).await;
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done);
     assert_eq!(r.fake.config_get(LADDER).await.unwrap().unwrap(), astra);
     assert!(!r.setup().check().await.unwrap().needed);
@@ -3581,13 +3512,13 @@ async fn the_candidates_carbon_only_ladder_becomes_hydrogen_then_neon_and_stays_
         models(&["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"]);
     finished_with(&r, &carbon).await;
     assert!(r.setup().check().await.unwrap().needed);
-    assert!(r.setup().advance(None, false).await.unwrap().done);
+    assert!(r.setup().advance(None).await.unwrap().done);
     assert_eq!(ladder_names(&r).await, ["hydrogen", "neon"]);
 
     let r = rig(main_provider());
     *r.fake.gemini_models.lock().unwrap() = models(&["gemini-4-carbon"]);
     finished_with(&r, &carbon).await;
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done);
     assert_eq!(
         r.fake.config_get(LADDER).await.unwrap().unwrap(),
@@ -3619,7 +3550,7 @@ async fn a_hand_written_ladder_that_names_a_heavy_model_is_the_users_own_and_is_
         st.frontier_checked = false;
         st.ladders_checked = false;
         super::state::save(&r.fake.home, &st).unwrap();
-        assert!(r.setup().advance(None, false).await.unwrap().done);
+        assert!(r.setup().advance(None).await.unwrap().done);
         assert_eq!(r.fake.config_get(LADDER).await.unwrap().unwrap(), hand);
         let v = r.setup().models_view().await.unwrap();
         assert!(v.governed.available, "{hand}");
@@ -3862,7 +3793,7 @@ async fn the_candidates_carbon_ladder_keeps_carbon_only_for_a_user_who_turned_it
     // never asked for it: Hydrogen then Neon, as before
     let r = gemini_rig(GEMINI_ALL);
     finished_with(&r, &carbon).await;
-    assert!(r.setup().advance(None, false).await.unwrap().done);
+    assert!(r.setup().advance(None).await.unwrap().done);
     assert_eq!(tier_names(&r).await, ["hydrogen", "neon"]);
     // turned on first: the rewritten ladder carries Carbon again
     let r = gemini_rig(GEMINI_ALL);
@@ -3870,7 +3801,7 @@ async fn the_candidates_carbon_ladder_keeps_carbon_only_for_a_user_who_turned_it
     let mut st = super::state::load(&r.fake.home).unwrap();
     st.set_heavy("carbon", true);
     super::state::save(&r.fake.home, &st).unwrap();
-    assert!(r.setup().advance(None, false).await.unwrap().done);
+    assert!(r.setup().advance(None).await.unwrap().done);
     assert_eq!(tier_names(&r).await, ["hydrogen", "neon", "carbon"]);
 }
 
@@ -3881,7 +3812,7 @@ async fn a_hand_written_gemini_ladder_with_carbon_is_the_users_own() {
         {"name": "big", "model": "gemini/gemini-4-carbon"}]});
     let r = gemini_rig(GEMINI_ALL);
     finished_with(&r, &hand).await;
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done);
     assert_eq!(r.fake.config_get(LADDER).await.unwrap().unwrap(), hand);
     let v = r.setup().models_view().await.unwrap();
@@ -3920,7 +3851,7 @@ async fn the_0_1_6_chatgpt_ladder_gains_terra_once_when_the_account_lists_it() {
         r.setup().check().await.unwrap().needed,
         "the Terra check is new"
     );
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done, "{:?}", s.steps);
     assert_eq!(
         r.fake.config_get(LADDER).await.unwrap().unwrap(),
@@ -3945,7 +3876,7 @@ async fn the_0_1_6_chatgpt_ladder_gains_terra_once_when_the_account_lists_it() {
     let hand = json!({"tiers": [{"name": "sol", "model": "openai-codex/gpt-6.2-sol"}]});
     r.fake.config_set(LADDER, &hand.to_string()).await.unwrap();
     assert!(!r.setup().check().await.unwrap().needed);
-    r.setup().advance(None, false).await.unwrap();
+    r.setup().advance(None).await.unwrap();
     assert_eq!(r.fake.config_get(LADDER).await.unwrap().unwrap(), hand);
 }
 
@@ -3959,7 +3890,7 @@ async fn the_0_1_6_ladders_of_one_rung_gain_terra_too() {
         *r.fake.chatgpt_models.lock().unwrap() =
             models(&["gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.2-astra"]);
         finished_0_1_6(&r, &old).await;
-        assert!(r.setup().advance(None, false).await.unwrap().done);
+        assert!(r.setup().advance(None).await.unwrap().done);
         let names = ladder_names(&r).await;
         assert_eq!(names[0], "terra");
         assert!(names.len() >= 2);
@@ -3972,7 +3903,7 @@ async fn without_terra_listed_the_0_1_6_ladder_stays_and_is_recorded_as_checked(
     *r.fake.chatgpt_models.lock().unwrap() =
         models(&["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-terra"]);
     finished_0_1_6(&r, &chatgpt_06()).await;
-    let s = r.setup().advance(None, false).await.unwrap();
+    let s = r.setup().advance(None).await.unwrap();
     assert!(s.done);
     assert_eq!(
         r.fake.config_get(LADDER).await.unwrap().unwrap(),
@@ -3996,7 +3927,7 @@ async fn a_hand_written_chatgpt_ladder_is_never_given_terra() {
         *r.fake.chatgpt_models.lock().unwrap() =
             models(&["gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.2-astra"]);
         finished_0_1_6(&r, &hand).await;
-        r.setup().advance(None, false).await.unwrap();
+        r.setup().advance(None).await.unwrap();
         assert_eq!(
             r.fake.config_get(LADDER).await.unwrap().unwrap(),
             hand,
@@ -4029,14 +3960,11 @@ async fn the_openai_key_choice_asks_for_a_key_wires_it_and_writes_terra_sol_astr
     assert_eq!(form.links.len(), 1);
     let s = r
         .setup()
-        .advance(
-            Some(answer(
-                "setup.credential.openai-api",
-                json!({}),
-                json!({"value": KEY}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.credential.openai-api",
+            json!({}),
+            json!({"value": KEY}),
+        )))
         .await
         .unwrap();
     assert!(s.done, "{:?}", s.steps);
@@ -4118,23 +4046,21 @@ async fn a_bad_answer_to_the_openai_key_form_is_invalid() {
     choose(&r, "openai-key").await;
     let e = r
         .setup()
-        .advance(
-            Some(answer("setup.credential.openai-api", json!({}), json!({}))),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.credential.openai-api",
+            json!({}),
+            json!({}),
+        )))
         .await
         .unwrap_err();
     assert_eq!(e.code(), "hx.setup.invalid_answer");
     let e = r
         .setup()
-        .advance(
-            Some(answer(
-                "setup.credential.xai",
-                json!({}),
-                json!({"value": KEY}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.credential.xai",
+            json!({}),
+            json!({"value": KEY}),
+        )))
         .await
         .unwrap_err();
     assert_eq!(
@@ -4181,10 +4107,10 @@ fn xai_rig_with(r: &Rig, signed_in: bool, program: &Arc<FakeGrok>) -> Setup {
 /// "Change models" with a Setup that knows the xAI sign-in and the grok program, then the pick.
 async fn choose_with(r: &Rig, setup: Setup, choice: &str) -> super::Status {
     r.setup().reopen_models().unwrap();
-    let s = setup.advance(None, false).await.unwrap();
+    let s = setup.advance(None).await.unwrap();
     assert_eq!(s.form.as_ref().unwrap().form_id, "setup.ladder");
     let a = answer("setup.ladder", json!({"choice": choice}), json!({}));
-    setup.advance(Some(a), false).await.unwrap()
+    setup.advance(Some(a)).await.unwrap()
 }
 
 #[tokio::test]
@@ -4194,13 +4120,8 @@ async fn the_models_question_offers_the_program_only_while_the_supergrok_sign_in
     let program = grok(GrokState::SignedIn);
     let form = {
         let setup = xai_rig_with(&r, false, &program);
-        setup.advance(None, false).await.unwrap();
-        setup
-            .advance(Some(answer("setup.config", json!({}), json!({}))), false)
-            .await
-            .unwrap()
-            .form
-            .unwrap()
+        setup.advance(None).await.unwrap();
+        setup.advance(None).await.unwrap().form.unwrap()
     };
     let ids = enum_of(&form, "choice");
     assert!(
@@ -4213,13 +4134,8 @@ async fn the_models_question_offers_the_program_only_while_the_supergrok_sign_in
     let r = rig(json!({}));
     let form = {
         let setup = xai_rig_with(&r, true, &program);
-        setup.advance(None, false).await.unwrap();
-        setup
-            .advance(Some(answer("setup.config", json!({}), json!({}))), false)
-            .await
-            .unwrap()
-            .form
-            .unwrap()
+        setup.advance(None).await.unwrap();
+        setup.advance(None).await.unwrap().form.unwrap()
     };
     let ids = enum_of(&form, "choice");
     assert!(ids.contains(&"xai-subscription".to_owned()));
@@ -4311,16 +4227,13 @@ async fn the_program_choice_looks_at_grok_says_how_to_install_it_and_writes_its_
     let ready = grok(GrokState::SignedIn);
     r.setup().reopen_models().unwrap();
     let setup = xai_rig_with(&r, false, &ready);
-    setup.advance(None, false).await.unwrap();
+    setup.advance(None).await.unwrap();
     let e = setup
-        .advance(
-            Some(answer(
-                "setup.ladder",
-                json!({"choice": "grok-cli"}),
-                json!({}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.ladder",
+            json!({"choice": "grok-cli"}),
+            json!({}),
+        )))
         .await;
     assert!(
         format!("{e:?}").contains("subscription_unavailable") || e.is_err(),
@@ -4420,7 +4333,7 @@ async fn continue_reads_what_is_connected_and_writes_the_route_and_ladder_from_i
     );
     // running it again changes nothing that is already right
     let sets = r.fake.sets.lock().unwrap().len();
-    let again = r.setup().advance(None, false).await.unwrap();
+    let again = r.setup().advance(None).await.unwrap();
     assert!(again.done);
     assert_eq!(r.fake.sets.lock().unwrap().len(), sets);
 }
@@ -4436,14 +4349,11 @@ async fn continue_prefers_the_claude_login_over_the_other_labs_and_a_signed_out_
     let a = at_models(&r).await;
     assert_eq!(a.form.as_ref().unwrap().form_id, "setup.ladder");
     let s = setup
-        .advance(
-            Some(answer(
-                "setup.ladder",
-                json!({"choice": "connected"}),
-                json!({}),
-            )),
-            false,
-        )
+        .advance(Some(answer(
+            "setup.ladder",
+            json!({"choice": "connected"}),
+            json!({}),
+        )))
         .await
         .unwrap();
     assert!(
@@ -4492,6 +4402,6 @@ async fn do_it_later_is_the_free_choice_and_says_where_to_connect_when_the_free_
     );
     assert!(r.fake.config_get(LADDER).await.unwrap().is_none());
     // and it is not asked again
-    let again = r.setup().advance(None, false).await.unwrap();
+    let again = r.setup().advance(None).await.unwrap();
     assert!(again.done && again.form.is_none());
 }

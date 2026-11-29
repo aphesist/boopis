@@ -12,7 +12,7 @@ export interface SetupBridge {
   check(): Promise<Check>;
   /** run setup as far as it goes; `answer` replies to the open form, `reconsider` asks about a declined consent again. Calling it
       with neither runs every step again from reality: that is what "Retry" and "Check again" are */
-  advance(answer: Answer | null, reconsider: boolean): Promise<SetupStatus>;
+  advance(answer: Answer | null): Promise<SetupStatus>;
   /** which engine this run uses (the one boopis carries, or the machine's), so the first screen says what setup is about to
       do; null when the host cannot say */
   source(): Promise<SourceInfo | null>;
@@ -31,7 +31,7 @@ async function call<T>(p: Promise<T>): Promise<T> {
 export function tauriSetupBridge(): SetupBridge {
   return {
     check: () => call(commands.setupCheck(null)),
-    advance: async (answer, reconsider) => (await call(commands.setupAdvance(null, answer, reconsider))) as SetupStatus,
+    advance: async (answer) => (await call(commands.setupAdvance(null, answer))) as SetupStatus,
     source: () => Promise.resolve(commands.engineSourceGet()).catch(() => null),
     onProgress: (cb) => events.setupProgress.listen((e) => { cb(e.payload); }),
     modelsView: () => call(commands.setupModelsView(null)),

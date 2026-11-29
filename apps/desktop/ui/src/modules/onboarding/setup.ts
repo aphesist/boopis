@@ -6,7 +6,7 @@
 
    Replaces the v6 first-run view (`host/first-run.ts`: a checklist, the hub of every provider, a summary with the ladder, optional
    Connectors and Store steps): round 3 draws one model question, and the rest lives in Settings › Models and Connectors. */
-import { card as hostCard, icon, kit, labMark, markHTML } from '@boopis/ui';
+import { card as hostCard, kit, labMark, markHTML } from '@boopis/ui';
 import type { SetupAction, SetupPageOpts } from '@boopis/ui';
 import '../cards';
 import { useFormsHost } from '../cards/forms-host';
@@ -33,10 +33,10 @@ import { inTauri, asHostError } from '../../host/bridge';
 import { loginFor } from '../../host/logins';
 import { windowControls as hostWindowControls } from '../../host/window-controls';
 import type { WindowControls } from '../../host/window-controls';
-import { esc, reduced } from '../../core/dom';
+import { reduced } from '../../core/dom';
 import { logger } from '../../core/log';
 import { asV7 } from '../session/s0';
-import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, offerRows, planTiles, primaryOf, settingsOf } from './model';
+import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, offerRows, planTiles, primaryOf } from './model';
 import type { LabTile, ModelRow } from './model';
 import { startParts } from './ledger';
 
@@ -201,20 +201,12 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       skip: skip()
     });
 
-    /* what the host's status asks for now: the consent, the model question, another form, a stop, or the end */
+    /* what the host's status asks for now: the model question, another form, a stop, or the end (the engine settings are a step of the
+       host's with no question: owner test 1, ADR-0014 amended) */
     const drawStatus = (error: string): void => {
       const st = status;
       if (!st) return page({ ...helloPage(null), noticeHTML: error ? kit.html.notice({ tone: 'red', icon: 'alert', text: error }) : '' });
       const form = st.form ?? null;
-      if (form?.form_id === 'setup.config') {
-        const rows = settingsOf(form);
-        return page({
-          title: 'Settings boopis needs', lede: 'boopis changes three engine settings, and only these. It asks before it changes any other.',
-          bodyHTML: kit.html.card({ variant: 'settings', rows: rows.map((r) => ({ label: r.label, subHTML: '<span class="k7-mono">' + esc(r.line) + '</span>', control: '<span class="hx-fr__on" role="img" aria-label="Changed">' + icon('check') + '</span>' })), attrs: { 'aria-label': 'The settings it changes' } }),
-          actions: [{ label: 'Apply the changes', primary: true, value: 'apply', busy }, { label: 'Not now', value: 'decline', disabled: busy }],
-          ...(error ? { noticeHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: error }) } : {})
-        });
-      }
       if (form?.form_id === 'setup.ladder') { screen = { k: 'model', mode: 'found', chosen: null, error, busy: false }; void readProviders(true); return; }
       if (form) return drawForm(form, error);
       /* a step stopped: what failed in boopis's words, and the way out (no engine: the documented install command) */
@@ -226,16 +218,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
           actions: [{ label: st.install_command ? 'Check again' : 'Try again', primary: true, value: 'retry' }], skip: skip()
         });
       }
-      const declined = st.steps.find((x) => x.state === 'declined');
-      if (declined && !st.done) return void run(null, false);
-      if (declined) {
-        return page({
-          title: 'Settings boopis needs', lede: declined.detail || 'Not changed.', mark: 'top',
-          actions: [{ label: 'Review the settings', primary: true, value: 'reconsider' }, { label: 'Continue', value: 'finish' }]
-        });
-      }
       if (st.done) return finish();
-      void run(null, false);
+      void run(null);
     };
     /* any other question the host asks (a key it needs): the kit's form card on the page, answered through `setup_advance` */
     const drawForm = (form: NonNullable<SetupStatus['form']>, error: string): void => {
@@ -245,7 +229,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const slot = root.querySelector<HTMLElement>('[data-fr-form]');
       const c = hostCard('form', model.spec as unknown as Record<string, unknown>, { size: 'inline' });
       slot?.append(c);
-      const more = formExtras(form, deps, () => { void run({ form_id: form.form_id, cancelled: false, values: {}, secrets: {} }, false); });
+      const more = formExtras(form, deps, () => { void run({ form_id: form.form_id, cancelled: false, values: {}, secrets: {} }); });
       if (more) { slot?.append(more.node); const prev = detachExtras; detachExtras = () => { prev(); more.destroy(); }; }
       queueMicrotask(() => { focusForm(c); });
     };
@@ -471,11 +455,11 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     /* ───────── running the host's steps ───────── */
     const ask = async (answer: Answer): Promise<void> => {
       let next: SetupStatus;
-      try { next = await bridge.advance(answer, false); } catch (e) { const err = asHostError(e); log.warn('setup step failed', err.code); throw new Error(err.message); }
+      try { next = await bridge.advance(answer); } catch (e) { const err = asHostError(e); log.warn('setup step failed', err.code); throw new Error(err.message); }
       status = next;
       window.setTimeout(() => { screen = { k: 'status', error: '' }; drawStatus(''); }, reduced() ? 0 : 200);
     };
-    const run = async (answer: Answer | null, reconsider: boolean): Promise<void> => {
+    const run = async (answer: Answer | null): Promise<void> => {
       if (busy) return;
       busy = true;
       root.setAttribute('aria-busy', 'true');
@@ -483,7 +467,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       try {
         if (screen.k === 'hello' || screen.k === 'working') { screen = { k: 'working', progress: null }; draw(); }
         stop = await bridge.onProgress((p) => { if (screen.k === 'working') { screen = { k: 'working', progress: p }; page(helloPage(p)); } }).catch(() => () => undefined);
-        status = await bridge.advance(answer, reconsider);
+        status = await bridge.advance(answer);
         busy = false;
         screen = { k: 'status', error: '' };
         drawStatus('');
@@ -516,22 +500,15 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const b = t.closest<HTMLElement>('[data-setup]');
       if (!b || (b as HTMLButtonElement).disabled) return;
       const v = b.dataset['setup'];
-      if (v === 'start') { void run(null, false); return; }
+      if (v === 'start') { void run(null); return; }
       if (v === 'skip') {
         skipping = true;
-        if (screen.k === 'hello') { void run(null, false); return; }
+        if (screen.k === 'hello') { void run(null); return; }
         if (screen.k === 'model') { void answerLadder(offered().includes('later') ? 'later' : 'free').catch((err: unknown) => { if (screen.k === 'model') { screen = { ...screen, error: String(err instanceof Error ? err.message : err) }; draw(); } }); return; }
         if (screen.k === 'try' || status?.done) { leave(); return; }
         return;
       }
-      if (v === 'apply' || v === 'decline') {
-        busy = true; drawStatus('');
-        void ask({ form_id: 'setup.config', cancelled: v === 'decline', values: {}, secrets: {} }).catch((err: unknown) => { busy = false; drawStatus(err instanceof Error ? err.message : String(err)); }).then(() => { busy = false; });
-        return;
-      }
-      if (v === 'retry') { void run(null, false); return; }
-      if (v === 'reconsider') { void run(null, true); return; }
-      if (v === 'finish') { leave(); return; }
+      if (v === 'retry') { void run(null); return; }
       if (screen.k === 'model') {
         const sc = screen;
         if (v === 'more') { entering = true; openedKey = null; typedKey = ''; screen = { ...sc, mode: 'all', chosen: null }; draw(); return; }
@@ -582,6 +559,6 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     window.addEventListener('online', () => { if (screen.k === 'model' && root.isConnected) void readProviders(true); });
     window.addEventListener('offline', () => { if (screen.k === 'model' && root.isConnected) draw(); });
 
-    if (opts.autostart) void run(null, false); else draw();
+    if (opts.autostart) void run(null); else draw();
   });
 }

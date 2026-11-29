@@ -62,8 +62,9 @@ const IDENTITY: &[&str] = &[
     "auth.json",
     "state.db",
 ];
-/// The settings the user agreed to in setup's consent form, carried to every bot the way the root has them.
-pub const CONSENTED: &[&str] = &[
+/// The engine settings setup applies by itself (`setup::wanted`; ADR-0006, amended 29 November 2026), carried to every bot the way
+/// the root has them. boopis changes these and no others.
+pub const SETUP_SETTINGS: &[&str] = &[
     "tools.tool_search.enabled",
     "delegation.backend",
     "plugins.entries.boopis.allow_gateway_injection",
@@ -236,8 +237,8 @@ pub fn check_name(name: &str) -> Result<()> {
 pub struct RootView {
     /// `secrets.boopis_host` of the root: which provider keys the host's keychain gives, and that the source is on.
     pub secrets: Option<Value>,
-    /// The consented settings the root has, by key.
-    pub consented: BTreeMap<String, Value>,
+    /// The setup settings the root has, by key.
+    pub setup_settings: BTreeMap<String, Value>,
     /// `hosted_rooms.profiles` of the root.
     pub rooms: BTreeMap<String, Value>,
     /// `providers` of the root (the user's named providers and endpoints).
@@ -250,10 +251,10 @@ impl RootView {
     /// # Errors
     /// The engine's, when its CLI cannot run.
     pub async fn read(engine: &dyn Engine, root: &Path) -> Result<Self> {
-        let mut consented = BTreeMap::new();
-        for key in CONSENTED {
+        let mut setup_settings = BTreeMap::new();
+        for key in SETUP_SETTINGS {
             if let Some(v) = engine.config_get(root, key).await? {
-                consented.insert((*key).to_owned(), v);
+                setup_settings.insert((*key).to_owned(), v);
             }
         }
         let map = |v: Option<Value>| -> BTreeMap<String, Value> {
@@ -266,7 +267,7 @@ impl RootView {
                 .config_get(root, "secrets.boopis_host")
                 .await?
                 .filter(Value::is_object),
-            consented,
+            setup_settings,
             rooms: map(engine.config_get(root, ROOMS).await?),
             providers: map(engine.config_get(root, "providers").await?),
         })
@@ -276,7 +277,8 @@ impl RootView {
     #[must_use]
     pub fn fingerprint(&self) -> String {
         use sha2::{Digest, Sha256};
-        let text = json!({"s": self.secrets, "c": self.consented, "p": self.providers}).to_string();
+        let text =
+            json!({"s": self.secrets, "c": self.setup_settings, "p": self.providers}).to_string();
         hex::encode(&Sha256::digest(text.as_bytes())[..8])
     }
 }
@@ -539,7 +541,7 @@ struct BotConfig {
     secrets: Option<Value>,
 }
 
-/// Step 2 of `prepare`: the keys the bot's home lacks, the root's first (secrets, consent, its named provider), then the
+/// Step 2 of `prepare`: the keys the bot's home lacks, the root's first (secrets, the setup settings, its named provider), then the
 /// plugin's settings. The second value says whether any of the root's changed (the gateway must then reload the bot).
 async fn config_writes(
     engine: &dyn Engine,
@@ -551,7 +553,7 @@ async fn config_writes(
     done: &mut Prepared,
 ) -> (Vec<(String, Value)>, bool) {
     let mut writes = secrets_writes(view.secrets.as_ref(), have.secrets.as_ref());
-    for (key, value) in &view.consented {
+    for (key, value) in &view.setup_settings {
         match engine.config_get(home, key).await {
             Ok(got) if got.as_ref() == Some(value) => {}
             Ok(_) => writes.push((key.clone(), value.clone())),

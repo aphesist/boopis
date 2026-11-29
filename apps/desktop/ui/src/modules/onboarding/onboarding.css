@@ -7,7 +7,6 @@
 .hx-fr__bar { position: absolute; inset: 0 0 auto; height: var(--drag-h); z-index: 1; }
 .hx-first-run .k7-setup__wc { z-index: 2; }
 /* O-P02: each setting's check, in the accent (ob3 consent) */
-.hx-fr__on { display: inline-flex; color: var(--accent-text); }
 /* O-P03: the rows in the Block, 2 apart, and a key's Field under them */
 .hx-fr__rows { display: flex; flex-direction: column; gap: var(--gap-hair); }
 .hx-fr__rows > [data-kit~="OptionRow"] { width: 100%; }

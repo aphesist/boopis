@@ -21,10 +21,9 @@ export const commands = {
 	setupCheck: (profile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Check>("setup_check", { profile }, options),
 	/**
 	 *  Run first-run setup as far as it goes. `answer` replies to the form the last call returned (secret values go to the
-	 *  keychain here and nowhere else); `reconsider` asks again about a declined consent. Calling it with neither is
-	 *  "Check again". It never runs an installer.
+	 *  keychain here and nowhere else). Calling it with none is "Check again". It never runs an installer.
 	 */
-	setupAdvance: (profile: string | null, answer: Answer | null, reconsider: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Status_Serialize>("setup_advance", { profile, answer, reconsider }, options),
+	setupAdvance: (profile: string | null, answer: Answer | null, options?: InvokeOptions) => __TAURI_INVOKE<Status_Serialize>("setup_advance", { profile, answer }, options),
 	/**
 	 *  Choose the models again, from a notice that the free tier's limit was hit or at any time: forgets the earlier choice so
 	 *  the next `setup_advance` asks it with every choice Hermes can still offer. It changes nothing in Hermes by itself.
@@ -1271,10 +1270,10 @@ export type DictationKind =
 /**  The dictation is over; nothing follows. */
 "ended";
 
-/**  One change to Hermes's configuration, as shown in the consent form. */
+/**  One change to Hermes's configuration that setup applies. */
 export type DiffLine = DiffLine_Serialize | DiffLine_Deserialize;
 
-/**  One change to Hermes's configuration, as shown in the consent form. */
+/**  One change to Hermes's configuration that setup applies. */
 export type DiffLine_Deserialize = {
 	/**  The dotted key. */
 	key: string,
@@ -1284,7 +1283,7 @@ export type DiffLine_Deserialize = {
 	to: unknown,
 };
 
-/**  One change to Hermes's configuration, as shown in the consent form. */
+/**  One change to Hermes's configuration that setup applies. */
 export type DiffLine_Serialize = {
 	/**  The dotted key. */
 	key: string,
@@ -2993,7 +2992,7 @@ export type Status_Deserialize = {
 	steps: Step_Deserialize[],
 	/**  The question to show, if one is open. */
 	form?: Form_Deserialize | null,
-	/**  Every step is done, skipped or declined. */
+	/**  Every step is done or skipped. */
 	done: boolean,
 	/**  When Hermes is missing: the documented install command (nothing was run). */
 	install_command?: string | null,
@@ -3007,7 +3006,7 @@ export type Status_Serialize = {
 	steps: Step_Serialize[],
 	/**  The question to show, if one is open. */
 	form: Form_Serialize | null,
-	/**  Every step is done, skipped or declined. */
+	/**  Every step is done or skipped. */
 	done: boolean,
 	/**  When Hermes is missing: the documented install command (nothing was run). */
 	install_command: string | null,
@@ -3028,8 +3027,6 @@ export type StepState =
 "needs_input" | 
 /**  Stopped; `code` and `detail` say why and what to do. */
 "blocked" | 
-/**  The user declined; the detail says what will not work. */
-"declined" | 
 /**  Left out on purpose; the detail says what it costs. */
 "skipped";
 

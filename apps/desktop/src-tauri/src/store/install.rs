@@ -160,7 +160,7 @@ fn governed_for(kind: ItemKind) -> GovernedNote {
 }
 
 fn step_ok(s: StepState) -> bool {
-    !matches!(s, StepState::Blocked | StepState::Declined)
+    !matches!(s, StepState::Blocked)
 }
 
 impl Store {

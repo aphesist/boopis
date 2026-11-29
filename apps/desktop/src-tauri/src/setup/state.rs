@@ -10,16 +10,18 @@ use crate::error::{Error, Result};
 /// The file's schema version.
 pub const VERSION: u32 = 1;
 
-/// The user's answer to the Hermes configuration form.
+/// Whether setup applied the engine settings boopis needs. There is no question any more (ADR-0006, amended 29 November 2026):
+/// the step applies them by itself and records `Granted`. The names are the file's from when a form asked, kept so a file from
+/// 0.1.10 or earlier reads; its `declined` is read as not yet applied, and the next setup applies the settings.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Consent {
-    /// Not asked yet, or asked again.
+    /// Not applied yet.
     #[default]
     Unasked,
-    /// The user accepted the diff.
+    /// Applied.
     Granted,
-    /// The user declined.
+    /// An old file's decline: read as not yet applied.
     Declined,
 }
 
@@ -30,7 +32,7 @@ pub enum Consent {
 pub struct State {
     /// The schema version.
     pub schema_version: u32,
-    /// The configuration consent.
+    /// Whether the engine settings were applied (`consent`: the file's name from when a form asked).
     pub consent: Consent,
     /// The ladder choice (`provider/model`), when the user made one.
     pub choice: Option<String>,

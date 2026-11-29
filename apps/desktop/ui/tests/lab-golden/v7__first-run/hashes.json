@@ -139,16 +139,6 @@
   "w": 1440,
   "h": 900
  },
- "o-p02-the-settings-boopis-needs@dark": {
-  "sha": "9880b70144b847e47915b7cf888508aebaba314a",
-  "w": 1440,
-  "h": 900
- },
- "o-p02-the-settings-boopis-needs@light": {
-  "sha": "bbcdabba915ceed496989df560f4d137dad91529",
-  "w": 1440,
-  "h": 900
- },
  "o-p03-a-model-found@dark": {
   "sha": "b0d1c4d6492933dbb0339506b98c971f3077d942",
   "w": 1440,
@@ -226,16 +216,6 @@
  },
  "the-close-glyph-hovered@light": {
   "sha": "8547d600af838e0d5f03e616291449e022c02dfe",
-  "w": 1440,
-  "h": 900
- },
- "the-settings-declined@dark": {
-  "sha": "a926142b66dca520a84171fbfded6b69fdb93192",
-  "w": 1440,
-  "h": 900
- },
- "the-settings-declined@light": {
-  "sha": "327ad188e80a6d73a45dce2d849b1d56d40b5c70",
   "w": 1440,
   "h": 900
  }

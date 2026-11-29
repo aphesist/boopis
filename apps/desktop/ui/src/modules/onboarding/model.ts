@@ -1,37 +1,9 @@
-/* The first run's setup, as data (boards O-P02, O-P03 to O-P03e): the three settings the consent changes, and the model question's
+/* The first run's setup, as data (boards O-P03 to O-P03e): the model question's
    rows from the catalogue and the host's states. Pure: no DOM, no host. */
 import { entries, ways } from '../../data/providers';
 import type { Entry, Way } from '../../data/providers';
 import type { ProviderState } from '../../host/providers-bridge';
 import { loginFor } from '../../host/logins';
-
-/* ───────── O-P02: the settings boopis needs ───────── */
-/** each setting the host's consent names, in the board's words; one the board does not name keeps the host's own reason */
-const SETTING_WORDS: Readonly<Record<string, string>> = {
-  'tools.tool_search.enabled': 'Show boopis’s tools directly',
-  'delegation.backend': 'Route governed work to each model tier',
-  'plugins.entries.boopis.allow_gateway_injection': 'Let a held message continue a turn'
-};
-export interface Setting { label: string; line: string }
-/** the consent's settings: its `diff` (key, from, to) where the host sends one, else its body, one line per setting
-    ("tools.tool_search.enabled = off (so pack, ship and dispatch show directly)") */
-export function settingsOf(form: { body: string; diff?: unknown }): Setting[] {
-  const reasons = new Map<string, string>();
-  const out: Setting[] = [];
-  for (const raw of form.body.split('\n')) {
-    const m = /^\s*([\w.-]+)\s*=\s*([^\s(]+)\s*(?:\((.*)\))?\s*$/.exec(raw);
-    if (!m) continue;
-    const [, key = '', value = '', why = ''] = m;
-    reasons.set(key, why.replace(/^so\s+/i, '').trim());
-    out.push({ label: '', line: key + ' = ' + value });
-  }
-  const diff = Array.isArray(form.diff) ? (form.diff as Array<{ key?: unknown; to?: unknown }>).filter((d) => typeof d.key === 'string') : [];
-  const rows = diff.length ? diff.map((d) => ({ key: String(d.key), line: String(d.key) + ' = ' + String(d.to) })) : out.map((o) => ({ key: o.line.split(' = ')[0] ?? '', line: o.line }));
-  return rows.map(({ key, line }) => {
-    const reason = reasons.get(key) ?? '';
-    return { label: SETTING_WORDS[key] ?? (reason ? reason.charAt(0).toUpperCase() + reason.slice(1) : key), line };
-  });
-}
 
 /* ───────── O-P03: a model to think with ───────── */
 /** the host's choice for a way in `setup.ladder`, when its enum has one: the way's id, its slug or engine, or the id it used before the
