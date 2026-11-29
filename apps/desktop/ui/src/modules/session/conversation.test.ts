@@ -329,7 +329,8 @@ describe('a change that waits', () => {
   });
   it('typing while it waits declines it with those words, and sends them', async () => {
     waiting();
-    expect(q('.ss-composer .k7-composer__text').dataset['placeholder']).toBe('Send feedback to decline this request');
+    expect(q('.ss-composer .k7-composer__text').dataset['placeholder'], 'one placeholder through a run (QA C1)').toBe('Message');
+    expect(q('.ss-composer .k7-composer__hint').textContent).toBe('Your words decline the request');
     type('Keep the transform');
     expect(q<HTMLButtonElement>('.ss-composer [data-send]').hidden).toBe(false);
     enter();
@@ -378,9 +379,9 @@ describe('a blank', () => {
 
 describe('the composer', () => {
   const idle = (): void => boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent({ status: 'done' })]);
-  it('sends on Enter with what the text was read as, and asks "What next?" after a turn', async () => {
+  it('sends on Enter with what the text was read as; after a turn the placeholder is the one it had (QA C1)', async () => {
     idle();
-    expect(q('.ss-composer .k7-composer__text').dataset['placeholder']).toBe('What next?');
+    expect(q('.ss-composer .k7-composer__text').dataset['placeholder']).toBe('Message');
     type('now the tests');
     enter();
     await tick(); await tick();
@@ -498,7 +499,7 @@ describe('the composer', () => {
     await tick();
     expect(asked).toEqual(['high']);
   });
-  it('while a turn runs and nothing waits the placeholder is "Message" (S33); after a turn "What next?" (S23)', () => {
+  it('while a turn runs the placeholder is "Message" (S33), the same as before and after it (QA C1)', () => {
     boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent()]);
     expect(q('.ss-composer .k7-composer__text').dataset['placeholder']).toBe('Message');
   });

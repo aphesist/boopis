@@ -156,7 +156,10 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
   const present = (): Attached[] => [...(text()?.querySelectorAll<HTMLElement>('[data-att]') ?? [])].map((n) => attached.get(n.dataset['att'] ?? '')).filter((a): a is Attached => !!a);
 
   /* as the boards write it: S20 while a change waits, S23 after a turn, "Message" otherwise (S33 and the later boards) */
-  const placeholder = (): string => (o.waits() ? 'Send feedback to decline this request' : o.after() ? 'What next?' : 'Message');
+  /* one placeholder for a session's conversation, the same before, during and after a run (QA C1: it switched between "What next?"
+     and "Message" while a turn ran); what typing does while a request waits is the line's hint */
+  const placeholder = (): string => 'Message';
+  const waitHint = (): string => (o.waits() ? 'Your words decline the request' : '');
   /* the session's line, then what its mods say (2b: a mod's status joins the composer's own line, nothing rises) */
   const line = (): LineItem[] => [...lineItems({ text: value(), attachments: present().length, sessionId: o.sessionId(), hidden }), ...(surface.lineItems?.() ?? [])];
   /* a model named in the text ("@sonnet") still routes that message (ADR-0036); "@" itself lists files and bots (QA B4) */
@@ -166,7 +169,7 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
   let hintNow = '';
   function draw(): void {
     const keep = text()?.innerHTML ?? esc(o.draft);
-    ph = placeholder(); hintNow = routeHint(value() || o.draft);
+    ph = placeholder(); hintNow = routeHint(value() || o.draft) || waitHint();
     const items = line();
     lineSig = JSON.stringify([items, hintNow]);
     slot.replaceChildren(kit.composer({ kind: 'session', placeholder: ph, label: 'Message the coding agent', running, line: items, ...(hintNow ? { hint: hintNow } : {}), voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), queueOff: !later('queue') && !o.waits(), stopKeys: 'mod+period', ...(keep ? { textHTML: keep } : {}) }));
@@ -179,7 +182,7 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
   }
   /** the line alone, again (typing changes what Smart would pick and to whom the message goes): the text and its caret are not touched */
   function drawLine(): void {
-    const items = line(), hint = routeHint(value()), sig = JSON.stringify([items, hint]);
+    const items = line(), hint = routeHint(value()) || waitHint(), sig = JSON.stringify([items, hint]);
     if (sig === lineSig) return;
     lineSig = sig; hintNow = hint;
     const fresh = kit.composer({ kind: 'session', line: items, ...(hint ? { hint } : {}) }).querySelector('.k7-composer__line');
