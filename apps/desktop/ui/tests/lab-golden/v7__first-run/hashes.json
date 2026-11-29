@@ -119,6 +119,16 @@
   "w": 1440,
   "h": 900
  },
+ "o-p01-hello-no-guide-after-it@dark": {
+  "sha": "9f5b1d32bc940a9d02e92481d2a95185210a139b",
+  "w": 1440,
+  "h": 900
+ },
+ "o-p01-hello-no-guide-after-it@light": {
+  "sha": "a89d14d90aa7e37f433b63982d7f67846e135b0c",
+  "w": 1440,
+  "h": 900
+ },
  "o-p01-hello@dark": {
   "sha": "75ae340763767a3c5c43a9c1ab3017e123dfbad4",
   "w": 1440,

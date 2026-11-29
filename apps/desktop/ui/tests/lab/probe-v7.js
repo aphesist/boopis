@@ -16,7 +16,7 @@
      mark.rest          a dashed underline at rest outside feedforward, an AskCard or a blank; an info label's mark at rest (section 17)
      sweep              in a still: a status phrase frozen mid-shimmer, or a breath frozen mid-cycle; [data-motion] is exempt (9.2, P4)
      contrast.accent    a derived accent token under 4.5:1 on its surface (section 18), when the theme defines them
-     centre             a logomark's eyes off its box's centre, a SetupPage's mark off its actions' centre line, or a centred Dialog
+     centre             a logomark's eyes off its box's centre line, a SetupPage's mark off its actions' centre line, or a centred Dialog
                         off the window's centre, by more than 1 px (owner test 1: the hero's eyes 10 px right, the Settings dialog 70 high)
    and the same-component signatures (`sigs`: [class, geometry]) the checker compares across every render. */
 (() => {
@@ -239,8 +239,9 @@
       for (const box of scope.querySelectorAll('.k7-logomark')) {
         const logo = box.querySelector('boopis-logo');
         if (!logo || !vis(box)) continue;
-        const e = eyesOf(logo), b = mid(box), dx = e.x - b.x, dy = e.y - b.y;
-        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) add('centre', box, `the logomark's eyes sit ${r1(dx)}px, ${r1(dy)}px from its box's centre`);
+        /* across only: the eyes' height in their box is the drawing's (they sit on the letters' band, and a glance or a pose moves them up and down) */
+        const dx = eyesOf(logo).x - mid(box).x;
+        if (Math.abs(dx) > 1) add('centre', box, `the logomark's eyes sit ${r1(dx)}px off its box's centre line`);
       }
       for (const pg of scope.querySelectorAll('[data-kit~="SetupPage"]')) {
         const box = pg.querySelector('[data-kit-part~="SetupMark"] .k7-logomark'), acts = pg.querySelector('[data-kit-part~="SetupActions"]');
