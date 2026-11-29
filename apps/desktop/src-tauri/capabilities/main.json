@@ -135,6 +135,12 @@
     "allow-onboarding-places",
     "allow-onboarding-answer",
     "allow-onboarding-propose",
-    "allow-onboarding-connector"
+    "allow-onboarding-connector",
+    "allow-places-list",
+    "allow-place-add-server",
+    "allow-place-trust-hostkey",
+    "allow-place-test",
+    "allow-place-remove",
+    "allow-bot-set-place"
   ]
 }

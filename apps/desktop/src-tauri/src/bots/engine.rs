@@ -191,6 +191,12 @@ impl Service {
         ask.fresh = fresh && ask.fresh;
         let mut done = super::prepare(self.engine.as_ref(), layout, &mut view, name, ask).await?;
         done.problems.extend(super::project_problem(&records, name));
+        // a bot made just now works where new bots work (ADR-0067), written once
+        if fresh
+            && let Some(p) = crate::places::adopt_default(self.engine.as_ref(), layout, name).await
+        {
+            done.problems.push(p);
+        }
         given.note(&done);
         if done.skills_given || done.toolsets_given || done.kanban_given {
             given.save(&layout.root, &mut done.problems);
@@ -228,6 +234,38 @@ impl Service {
         let rpc = link.unwrap_or(&own);
         super::model::check(rpc, name, asked, true).await?;
         super::model::write(rpc, self.engine.as_ref(), &home, name, asked, confirm).await
+    }
+
+    /// Make `place` where the bot `name` works (ADR-0067, `places::assign`), one operation at a time with the others on the
+    /// bot's home. A governed bot stays on this computer: its `ship` writes the workspace here while its file tools would
+    /// read the other place.
+    ///
+    /// # Errors
+    /// `hx.bots.not_found`; `hx.places.refused` for a governed bot; as `places::assign` otherwise.
+    pub async fn set_place(&self, layout: &super::Layout, name: &str, place: &str) -> Result<()> {
+        layout.home(name)?;
+        let _one = self.lock.lock().await;
+        if place != crate::places::HERE {
+            let records = self
+                .engine
+                .call(
+                    &layout.root,
+                    "plugin.boopis.bots.read",
+                    serde_json::json!({}),
+                )
+                .await?;
+            if super::governed_of(&records)
+                .get(name)
+                .copied()
+                .unwrap_or(false)
+            {
+                return Err(Error::Bots(
+                    "hx.places.refused",
+                    "Governed bots work on this computer.".to_owned(),
+                ));
+            }
+        }
+        crate::places::assign(self.engine.as_ref(), layout, name, place).await
     }
 
     /// One gateway restart for the bots prepared one after another (bots that appeared together, made elsewhere): it runs

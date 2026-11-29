@@ -556,13 +556,19 @@ export const commands = {
 	onboardingState: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("onboarding_state", undefined, options),
 	/**  The names this computer knows the person by: `{full, login}`, null where it has none. Read here, sent nowhere. */
 	onboardingNames: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("onboarding_names", undefined, options),
-	/**  Where bots may work, the recommended one first: `[{id, label, hint, recommended}]`, only what exists on this computer. */
+	/**
+	 *  Where bots may work, the recommended one first: `[{id, label, hint, recommended, state}]`, only places that exist and can
+	 *  take a bot now (this computer, a container that answers, a server that passed its test).
+	 */
 	onboardingPlaces: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("onboarding_places", undefined, options),
 	/**
 	 *  Keep one answer as it was given: `goals` (a list), `place` (a place's id), `name` (`""` for none) or `bots` (`todo`,
 	 *  `later`, `done`). Returns what `onboarding_state` returns.
 	 * 
 	 *  Errors: `hx.invalid_params` for another step or a value that does not fit it; `hx.host.store_failed`.
+	 * 
+	 *  The place becomes where new bots work, so the bots the plan makes work there (`places::adopt_default`); a container's
+	 *  image starts downloading, and `onboarding_state`'s `setup` follows it.
 	 */
 	onboardingAnswer: (step: string, value: Json, options?: InvokeOptions) => __TAURI_INVOKE<Json>("onboarding_answer", { step, value }, options),
 	/**
@@ -574,6 +580,48 @@ export const commands = {
 	onboardingPropose: (goals: string[], options?: InvokeOptions) => __TAURI_INVOKE<string>("onboarding_propose", { goals }, options),
 	/**  One connector of the store's collection that the proposed plan's bots would use: `{id, name, why}`, or null. */
 	onboardingConnector: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("onboarding_connector", undefined, options),
+	/**
+	 *  Every place bots may work, this computer first: `[{id, kind, label, hint, state, reason, bots, ...}]`. `kind` is `here`,
+	 *  `container` (only where `docker` or `podman` answers) or `server`; a server's `state` is `untrusted`, `untested`, `ok` or
+	 *  `failed` (with `reason`), and it carries `fingerprint` and, for a key boopis made, `public_key`.
+	 */
+	placesList: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("places_list", undefined, options),
+	/**
+	 *  Add a server bots may work on, over SSH. No `key_path`: boopis makes a key, keeps it in the secret store and returns its
+	 *  `public_key` to copy into the server's `authorized_keys`. Its host key is read and shown (`fingerprint`), trusted only by
+	 *  `place_trust_hostkey`. Returns the server's place.
+	 * 
+	 *  Errors: `hx.invalid_params`, `hx.places.unreachable`, `hx.places.refused`.
+	 */
+	placeAddServer: (name: string, host: string, port: number | null, user: string, keyPath: string | null, folder: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_add_server", { name, host, port, user, keyPath, folder }, options),
+	/**
+	 *  Trust the server's host key the person was shown, by its `fingerprint` (trust on first use). Returns the server's place.
+	 * 
+	 *  Errors: `hx.places.not_found`, `hx.places.refused` (not the key shown).
+	 */
+	placeTrustHostkey: (id: string, fingerprint: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_trust_hostkey", { id, fingerprint }, options),
+	/**
+	 *  Test a server: its host key again (a changed one is refused), then a harmless command over SSH as the engine connects.
+	 *  Returns its place, `ok` or `failed` with one short `reason`.
+	 * 
+	 *  Errors: `hx.places.not_found`, `hx.places.refused` (its key is not trusted yet).
+	 */
+	placeTest: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_test", { id }, options),
+	/**
+	 *  Remove a server. While bots work there it is refused (`hx.places.in_use`), unless `move_bots`, the person's yes: those
+	 *  bots then work on this computer again. Returns the places left.
+	 * 
+	 *  Errors: `hx.places.not_found`, `hx.places.in_use`, and a bot's move's own.
+	 */
+	placeRemove: (id: string, moveBots: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_remove", { id, moveBots }, options),
+	/**
+	 *  Make `place` where the bot `name` works: written into the bot's own engine configuration, from its next new conversation.
+	 *  A server is tested first and must pass; the container's image is fetched first when it is not here; a governed bot stays
+	 *  on this computer. Returns the places.
+	 * 
+	 *  Errors: `hx.bots.not_found`, `hx.places.not_found`, `hx.places.refused`.
+	 */
+	botSetPlace: (name: string, place: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("bot_set_place", { name, place }, options),
 };
 
 /** Events */
@@ -583,6 +631,7 @@ export const events = {
 	connectorRestartEvent: makeEvent<ConnectorRestartEvent, ConnectorRestartEvent>("connector-restart-event"),
 	engineUpdateEvent: makeEvent<EngineUpdateEvent, EngineUpdateEvent>("engine-update-event"),
 	fileDragEvent: makeEvent<FileDragEvent_Serialize, FileDragEvent_Deserialize>("file-drag-event"),
+	placeChangedEvent: makeEvent<PlaceChangedEvent, PlaceChangedEvent>("place-changed-event"),
 	plansChangedEvent: makeEvent<PlansChangedEvent, PlansChangedEvent>("plans-changed-event"),
 	providerSigninEvent: makeEvent<ProviderSigninEvent, ProviderSigninEvent>("provider-signin-event"),
 	roomHeldEvent: makeEvent<RoomHeldEvent, RoomHeldEvent>("room-held-event"),
@@ -2379,6 +2428,14 @@ export type PickedFolder = {
 	path: string,
 	/**  Whether `path` is relative to the home (starts with `~/`). */
 	home_relative: boolean,
+};
+
+/**  A place changed: added, trusted, tested, removed, a bot moved, or the container's download moved on. */
+export type PlaceChangedEvent = {
+	/**  The place's id. */
+	id: string,
+	/**  Its state now (`ready`, `download`, `downloading`, `untrusted`, `untested`, `ok`, `failed`, `removed`). */
+	state: string,
 };
 
 /**  A plan changed: proposed, applied, failed, rejected, expired, or an undo was planned. The plans list shows these. */

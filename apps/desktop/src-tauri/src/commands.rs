@@ -93,6 +93,8 @@ pub struct AppState {
     /// Dictation (ADR-0059): the one holder of the microphone. Only `dictation_start` and `dictation_stop` use it, and the
     /// app's own shutdown paths in `lib.rs`.
     pub dictation: boopis_dictation::service::Dictation,
+    /// Where bots work (ADR-0067): this computer, a container, the servers.
+    pub places: Arc<crate::places::Places>,
 }
 
 /// Where the bots live and what each gets: the root home, and boopis plus the plugins the bundled runtime carries.
@@ -2570,7 +2572,11 @@ pub fn host_capabilities() -> Vec<String> {
 #[specta::specta]
 #[must_use]
 pub fn onboarding_state(state: State<'_, AppState>) -> Json {
-    Json(onboarding_ledger(&state).read().view())
+    Json(
+        onboarding_ledger(&state)
+            .read()
+            .view_with(state.places.setup()),
+    )
 }
 
 /// The names this computer knows the person by: `{full, login}`, null where it has none. Read here, sent nowhere.
@@ -2580,29 +2586,46 @@ pub async fn onboarding_names() -> Json {
     Json(serde_json::to_value(crate::onboarding::names::read().await).unwrap_or_default())
 }
 
-/// Where bots may work, the recommended one first: `[{id, label, hint, recommended}]`, only what exists on this computer.
+/// Where bots may work, the recommended one first: `[{id, label, hint, recommended, state}]`, only places that exist and can
+/// take a bot now (this computer, a container that answers, a server that passed its test).
 #[tauri::command]
 #[specta::specta]
-#[must_use]
-pub fn onboarding_places() -> Json {
-    Json(serde_json::Value::Array(crate::onboarding::places()))
+pub async fn onboarding_places(state: State<'_, AppState>) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    Ok(Json(serde_json::Value::Array(crate::onboarding::offered(
+        &state.places.list(&root).await,
+    ))))
 }
 
 /// Keep one answer as it was given: `goals` (a list), `place` (a place's id), `name` (`""` for none) or `bots` (`todo`,
 /// `later`, `done`). Returns what `onboarding_state` returns.
 ///
 /// Errors: `hx.invalid_params` for another step or a value that does not fit it; `hx.host.store_failed`.
+///
+/// The place becomes where new bots work, so the bots the plan makes work there (`places::adopt_default`); a container's
+/// image starts downloading, and `onboarding_state`'s `setup` follows it.
 #[tauri::command]
 #[specta::specta]
-pub fn onboarding_answer(
+pub async fn onboarding_answer(
     state: State<'_, AppState>,
     step: String,
     value: Json,
 ) -> std::result::Result<Json, HostError> {
-    onboarding_ledger(&state)
-        .answer(&step, &value.0, boopis_hostops::now_ms())
-        .map(|s| Json(s.view()))
-        .map_err(crate::house::host_error)
+    let root = state.supervisor.environment().hermes_root();
+    let offered = crate::onboarding::offered(&state.places.list(&root).await);
+    let known: Vec<String> = offered
+        .iter()
+        .filter_map(|p| p["id"].as_str().map(str::to_owned))
+        .collect();
+    let kept = onboarding_ledger(&state)
+        .answer_with(&step, &value.0, boopis_hostops::now_ms(), &known)
+        .map_err(crate::house::host_error)?;
+    if step == "place"
+        && let Some(id) = value.0.as_str()
+    {
+        state.places.set_default(&root, id).await?;
+    }
+    Ok(Json(kept.view_with(state.places.setup())))
 }
 
 /// Ask the boopis bot for a starter team for `goals`: a turn of the main bot, whose plan arrives through team ops and is
@@ -2641,4 +2664,132 @@ pub fn onboarding_connector(state: State<'_, AppState>) -> Json {
         .and_then(|h| state.house.plans().get(&h))
         .and_then(|plan| crate::onboarding::connector(&plan, &crate::onboarding::collection()));
     Json(picked.unwrap_or(serde_json::Value::Null))
+}
+
+/* ───────── where bots work (ADR-0067, `places`) ───────── */
+
+/// Every place bots may work, this computer first: `[{id, kind, label, hint, state, reason, bots, ...}]`. `kind` is `here`,
+/// `container` (only where `docker` or `podman` answers) or `server`; a server's `state` is `untrusted`, `untested`, `ok` or
+/// `failed` (with `reason`), and it carries `fingerprint` and, for a key boopis made, `public_key`.
+#[tauri::command]
+#[specta::specta]
+pub async fn places_list(state: State<'_, AppState>) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    Ok(Json(serde_json::Value::Array(
+        state.places.list(&root).await,
+    )))
+}
+
+/// Add a server bots may work on, over SSH. No `key_path`: boopis makes a key, keeps it in the secret store and returns its
+/// `public_key` to copy into the server's `authorized_keys`. Its host key is read and shown (`fingerprint`), trusted only by
+/// `place_trust_hostkey`. Returns the server's place.
+///
+/// Errors: `hx.invalid_params`, `hx.places.unreachable`, `hx.places.refused`.
+#[tauri::command]
+#[specta::specta]
+pub async fn place_add_server(
+    state: State<'_, AppState>,
+    name: String,
+    host: String,
+    port: Option<u16>,
+    user: String,
+    key_path: Option<String>,
+    folder: Option<String>,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    let new = crate::places::NewServer {
+        name,
+        host,
+        port,
+        user,
+        key_path: key_path.filter(|k| !k.trim().is_empty()),
+        folder: folder.filter(|f| !f.trim().is_empty()),
+    };
+    Ok(Json(state.places.add_server(&root, &new).await?))
+}
+
+/// Trust the server's host key the person was shown, by its `fingerprint` (trust on first use). Returns the server's place.
+///
+/// Errors: `hx.places.not_found`, `hx.places.refused` (not the key shown).
+#[tauri::command]
+#[specta::specta]
+pub async fn place_trust_hostkey(
+    state: State<'_, AppState>,
+    id: String,
+    fingerprint: String,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    Ok(Json(state.places.trust(&root, &id, &fingerprint)?))
+}
+
+/// Test a server: its host key again (a changed one is refused), then a harmless command over SSH as the engine connects.
+/// Returns its place, `ok` or `failed` with one short `reason`.
+///
+/// Errors: `hx.places.not_found`, `hx.places.refused` (its key is not trusted yet).
+#[tauri::command]
+#[specta::specta]
+pub async fn place_test(
+    state: State<'_, AppState>,
+    id: String,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    Ok(Json(state.places.test(&root, &id).await?))
+}
+
+/// Remove a server. While bots work there it is refused (`hx.places.in_use`), unless `move_bots`, the person's yes: those
+/// bots then work on this computer again. Returns the places left.
+///
+/// Errors: `hx.places.not_found`, `hx.places.in_use`, and a bot's move's own.
+#[tauri::command]
+#[specta::specta]
+pub async fn place_remove(
+    state: State<'_, AppState>,
+    id: String,
+    move_bots: bool,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    if id == crate::places::HERE || id == crate::places::CONTAINER {
+        return Err(crate::error::Error::Bots(
+            "hx.places.refused",
+            "Only a server can be removed.".to_owned(),
+        )
+        .into());
+    }
+    let on = crate::places::Record::load(&root).bots_on(&id);
+    if !on.is_empty() && move_bots {
+        let layout = bots_layout(&state);
+        for name in &on {
+            state
+                .bots
+                .set_place(&layout, name, crate::places::HERE)
+                .await?;
+        }
+    }
+    state.places.forget(&root, &id).await?;
+    Ok(Json(serde_json::Value::Array(
+        state.places.list(&root).await,
+    )))
+}
+
+/// Make `place` where the bot `name` works: written into the bot's own engine configuration, from its next new conversation.
+/// A server is tested first and must pass; the container's image is fetched first when it is not here; a governed bot stays
+/// on this computer. Returns the places.
+///
+/// Errors: `hx.bots.not_found`, `hx.places.not_found`, `hx.places.refused`.
+#[tauri::command]
+#[specta::specta]
+pub async fn bot_set_place(
+    state: State<'_, AppState>,
+    name: String,
+    place: String,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    state.places.ready_for(&root, &place).await?;
+    state
+        .bots
+        .set_place(&bots_layout(&state), &name, &place)
+        .await?;
+    Ok(Json(serde_json::Value::Array(
+        state.places.list(&root).await,
+    )))
 }

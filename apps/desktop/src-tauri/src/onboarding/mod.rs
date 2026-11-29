@@ -5,17 +5,18 @@
 //!   as it was given (the goals, the place, the name), where the bot part stands (`todo`, `later`, `done`; none for an install
 //!   that never started it) and the plan the bot proposed.
 //! - **Names** ([`names`]): the operating system's own account name and login, read on this computer and sent nowhere.
-//! - **Places** ([`places`]): only places that exist here. Today that is this computer alone: no part of boopis runs bots in a
-//!   container yet (the sandbox runs one command or one cell, never a bot), so no container is offered (REPASS rule 2).
+//! - **Places** ([`offered`]): the places of `crate::places` (ADR-0067) that can take a bot now: this computer, a container
+//!   where `docker` or `podman` answers, a server that passed its test. The answer becomes where new bots work, so the bots
+//!   the plan makes work there; a container's image download is the setup watch.
 //! - **Propose** ([`propose`]): a real turn of the main bot, asked for a starter team; the plan arrives through team ops (its
 //!   `house_propose_team` tool, the host-ops channel's `team.plan`), so it is a plan like any other, applied only by the
 //!   owner's hold. The turn names the job `onboarding`, and the plan of that job is the answer.
 //! - **The connector** ([`connector`]): one connector of the store's own collection that the plan's bots would use, picked by
 //!   a fixed rule from what the plan says and what the collection says, or none.
 //!
-//! What the answers change beyond the ledger: nothing yet. Where bots work has no setting of its own (every bot works on this
-//! computer), and what bots call the person has no documented engine setting (the engine's user profile is its memory's
-//! `USER.md`, written only by its `memory` tool inside a turn), so both are kept in the ledger only.
+//! What the answers change beyond the ledger: the place is where new bots work (`places::Record::default`). What bots call
+//! the person has no documented engine setting (the engine's user profile is its memory's `USER.md`, written only by its
+//! `memory` tool inside a turn), so the name is kept in the ledger only.
 
 pub mod names;
 #[cfg(test)]
@@ -71,12 +72,19 @@ pub struct State {
 }
 
 impl State {
-    /// What the window reads (`onboarding_state`): the ledger, the capability and what is being set up (nothing, today).
+    /// What the window reads (`onboarding_state`) when nothing is being set up.
     #[must_use]
     pub fn view(&self) -> Value {
+        self.view_with(Value::Null)
+    }
+
+    /// What the window reads (`onboarding_state`): the ledger, the capability and what is being set up for the chosen place
+    /// (`{label, done, total}`, the container's download; null when nothing is).
+    #[must_use]
+    pub fn view_with(&self, setup: Value) -> Value {
         json!({
             "capability": CAPABILITY, "bots": self.bots, "answers": self.answers, "plan": self.plan,
-            "setup": Value::Null, "updated_at": self.updated_at,
+            "setup": setup, "updated_at": self.updated_at,
         })
     }
 }
@@ -136,6 +144,20 @@ impl Ledger {
     /// # Errors
     /// `hx.invalid_params` for another step or a value that does not fit it; `hx.host.store_failed` when it cannot be written.
     pub fn answer(&self, step: &str, value: &Value, now_ms: u64) -> Result<State, Refusal> {
+        self.answer_with(step, value, now_ms, &[HERE.to_owned()])
+    }
+
+    /// [`Self::answer`], with `places` the ids a `place` may be (the places offered now).
+    ///
+    /// # Errors
+    /// As [`Self::answer`].
+    pub fn answer_with(
+        &self,
+        step: &str,
+        value: &Value,
+        now_ms: u64,
+        places: &[String],
+    ) -> Result<State, Refusal> {
         match step {
             "goals" => {
                 let goals = goals_of(value)?;
@@ -143,8 +165,8 @@ impl Ledger {
             }
             "place" => {
                 let id = value.as_str().unwrap_or_default();
-                if !places().iter().any(|p| p["id"] == id) {
-                    return Err(invalid("That place is not on this computer."));
+                if !places.iter().any(|p| p == id) {
+                    return Err(invalid("That place cannot take bots now."));
                 }
                 self.change(now_ms, |s| s.answers.place = Some(id.to_owned()))
             }
@@ -200,7 +222,24 @@ fn goals_of(value: &Value) -> Result<Vec<String>, Refusal> {
     Ok(goals)
 }
 
-/// Where bots may work, the recommended one first: only what exists on this computer.
+/// The places the onboarding offers, from `crate::places`'s list: those that can take a bot now, as
+/// `{id, label, hint, recommended?, state}`.
+#[must_use]
+pub fn offered(list: &[Value]) -> Vec<Value> {
+    list.iter()
+        .filter(|p| crate::places::usable(p["state"].as_str().unwrap_or_default()))
+        .map(|p| {
+            let mut o =
+                json!({"id": p["id"], "label": p["label"], "hint": p["hint"], "state": p["state"]});
+            if p["recommended"] == true {
+                o["recommended"] = json!(true);
+            }
+            o
+        })
+        .collect()
+}
+
+/// This computer alone, as the onboarding offers it (the place that is always there).
 #[must_use]
 pub fn places() -> Vec<Value> {
     vec![

@@ -129,6 +129,12 @@ const COMMANDS: &[&str] = &[
     "onboarding_answer",
     "onboarding_propose",
     "onboarding_connector",
+    "places_list",
+    "place_add_server",
+    "place_trust_hostkey",
+    "place_test",
+    "place_remove",
+    "bot_set_place",
 ];
 
 fn main() {
