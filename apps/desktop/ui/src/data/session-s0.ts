@@ -71,6 +71,12 @@ export type ThreadLine =
       what?: 'model';
     }
   | {
+      /** a message that was not sent (owner test 1, 20b: drawn as the agent's reply before): one short reason, and the way to fix it */
+      kind: 'failed'; id: string; afterTurn: string | null; text: string;
+      /** what the line offers: `folder` opens the folder picker (no folder was chosen) */
+      action?: 'folder';
+    }
+  | {
       kind: 'checkpoint'; id: string; afterTurn: string | null; at: string;
       action: 'rewound' | 'undone';
       /** the ship rewound to (null: before the session's changes) and the words for it */

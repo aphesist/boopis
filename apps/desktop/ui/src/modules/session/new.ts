@@ -37,7 +37,7 @@ export function firstRunStep(v: Pick<LaunchView, 'folder' | 'model'>, handoff: {
 export const HANDOFF_SECONDS = 3;
 export const handoffClock = { hold: false };
 
-export function mountNew(root: HTMLElement, o: { actions: LaunchActions; send(text: string, background: boolean): void; /** draw it again (the launch settings changed) */ redraw?(): void }): NewScreen {
+export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** false: not sent, the text stays in the composer */ send(text: string, background: boolean): boolean | void; /** draw it again (the launch settings changed) */ redraw?(): void }): NewScreen {
   const host = el('div', { class: 'ss-new', hidden: true });
   const canvasSlot = el('div', { class: 'ss-new__slot' });
   const zone = el('div', { class: 'ss-new__zone' });
@@ -75,8 +75,8 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; send(te
   }
   const tools = composeTools(composerSlot, { botId: () => null });
   noticeSlot.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-dismiss]')) { dismissed = noticeSlot.querySelector<HTMLElement>('[data-limit]')?.dataset['limit'] ?? null; drawNotice(); } });
-  composerSlot.addEventListener('ui:send', (e) => { o.send((e as CustomEvent<{ text: string }>).detail.text, false); });
-  composerSlot.addEventListener('ui:steer', (e) => { o.send((e as CustomEvent<{ text: string }>).detail.text, true); });   /* ctrl Enter: in the background */
+  composerSlot.addEventListener('ui:send', (e) => { if (o.send((e as CustomEvent<{ text: string }>).detail.text, false) === false) e.preventDefault(); });
+  composerSlot.addEventListener('ui:steer', (e) => { if (o.send((e as CustomEvent<{ text: string }>).detail.text, true) === false) e.preventDefault(); });   /* ctrl Enter: in the background */
   data().limits?.subscribe(() => { drawNotice(); });
   on('hx:onboarding', () => { if (!host.hidden) o.redraw?.(); });
   return {

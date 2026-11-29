@@ -20,7 +20,7 @@
 .bt-view { overflow: hidden; }
 .bt-room, .bt-new { position: absolute; inset: 0; }
 .bt-scroll, .bt-new-scroll { position: absolute; inset: 0; }   /* scroll areas (.ui-scroll) */
-.bt-scroll { padding-bottom: calc(var(--bt-composer-h, 96px) + var(--hx-dock-space, 0px) + var(--composer-gap) + var(--sp-5) + var(--hx-notify-room, 0px)); }
+.bt-scroll { --hx-dock-space: var(--hx-dock-space-to); padding-bottom: calc(var(--bt-composer-h, 96px) + var(--hx-dock-space, 0px) + var(--composer-gap) + var(--sp-5) + var(--hx-notify-room, 0px)); }
 .bt-col, .bt-new-col {
   width: var(--hx-col-w, var(--col-w)); max-width: 100%;
   margin-left: calc(var(--hx-col-left, 0px) - var(--hx-view-left, 0px));
@@ -40,7 +40,7 @@
 .bt-state .k7-card { padding: calc(var(--r-card) - var(--r-tile)); }   /* the tasks' rows sit concentric in their column's card */
 /* ================================================================ the new-bot and new-group forms (step 2a: the kit's Dialog in its form
    shape, drawn in the view in place of the room): placement only */
-.bt-new-scroll { padding-bottom: calc(var(--hx-dock-space, 0px) + var(--sp-6)); }
+.bt-new-scroll { --hx-dock-space: var(--hx-dock-space-to); padding-bottom: calc(var(--hx-dock-space, 0px) + var(--sp-6)); }
 .bt-new-col { position: relative; display: flex; justify-content: center; padding: var(--sp-6) 0; }
 .bt-new-col > .k7-dialog { width: min(var(--dialog-form), 100%); }
 /* New bot, one view (owner test 1, 14, the lead's design): the view's whole width, the card centred and as tall as its content. Where the
@@ -112,7 +112,7 @@ orb-avatar.is-live { cursor: pointer; }
    720 wide (600 beside the open details pane), centred, 24 over the window's foot; what is said about it (a hint, held messages)
    sits over it, 8 apart. */
 #hx-view-bots { background: var(--bg-2); }   /* the Bots view's ground runs up under the floating chrome (shell.css) */
-.bt-room .bt-scroll { padding-bottom: calc(var(--bt-composer-h, 68px) + var(--composer-bottom) + var(--sp-5) + var(--hx-notify-room, 0px)); }   /* a Notice that shows takes its own room (notices.ts) */
+.bt-room .bt-scroll { --hx-dock-space: var(--hx-dock-space-to); padding-bottom: calc(var(--bt-composer-h, 68px) + var(--composer-bottom) + var(--sp-5) + var(--hx-notify-room, 0px)); }   /* a Notice that shows takes its own room (notices.ts) */
 .bt-room .bt-col { width: var(--col-w); max-width: calc(100% - 2 * var(--sp-5)); margin: 0 auto; padding-top: calc(var(--thread-top) - var(--drag-h)); }
 .bt-log > .k7-time { align-self: center; }
 .bt-log > .k7-time[data-unread] { align-self: stretch; }

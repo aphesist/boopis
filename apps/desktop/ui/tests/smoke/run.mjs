@@ -1,6 +1,6 @@
 /* Playwright smoke: boot without console errors, the four theme presets (and their contrast), the keyboard walk-through
    (KEYMAP.md), the owner's decisions and the dock's gestures, and an axe scan with zero violations.
-   `node tests/smoke/run.mjs [boot|ground|themes|keys|owner|live|forms|mods|controls|store|corners|concentric|dock-empty|dock-motion|dock-presence|lab-probe|details|newbot|orbs|first-run|pill|axe]` runs one part. Exit code 1 on any failure. */
+   `node tests/smoke/run.mjs [boot|ground|themes|keys|owner|live|forms|mods|controls|store|corners|concentric|dock-empty|dock-motion|dock-presence|lab-probe|details|thread|newbot|orbs|first-run|pill|axe]` runs one part. Exit code 1 on any failure. */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { check, errorsAll, results, scenario, start } from './harness.mjs';
@@ -18,7 +18,7 @@ import { controls } from './controls.mjs';
 import { mentions } from './mention.mjs';
 import { store } from './store.mjs';
 import { labProbe } from './lab-probe.mjs';
-import { detailsToggle } from './details.mjs';
+import { detailsToggle, threadRoom } from './details.mjs';
 import { newBot } from './newbot.mjs';
 import { orbsStay } from './orbs-stay.mjs';
 import { firstRun } from './first-run.mjs';
@@ -95,6 +95,7 @@ if (want('mention')) await mentions(env);
 if (want('store')) await store(env);
 if (want('lab-probe')) await labProbe(env);
 if (want('details')) await detailsToggle(env);
+if (want('thread')) await threadRoom(env);
 if (want('newbot')) await newBot(env);
 if (want('orbs')) await orbsStay(env);
 if (want('first-run')) await firstRun(env);

@@ -250,8 +250,8 @@ describe('asking a council, end to end over fake frames', () => {
     provider.sessions.send(s.id, 'hi', { governed: false, smart: false, model: '', assume: [] });
     await tick(30);
     expect(provider.council.armed(s.id)).toBeNull();
-    const turn = provider.sessions.conversation(s.id).snapshot().turns.find((t): t is AgentTurn => t.role === 'assistant');
-    expect(turn?.paragraphs.join(' ')).toMatch(/not sent/);
-    expect(turn?.council).toBeUndefined();
+    const snap = provider.sessions.conversation(s.id).snapshot();
+    expect(snap.turns.some((t) => t.role === 'assistant')).toBe(false);   /* a line, not a reply (owner test 1, 20b) */
+    expect((snap.lines ?? []).some((l) => l.kind === 'failed' && /not sent/i.test(l.text))).toBe(true);
   });
 });

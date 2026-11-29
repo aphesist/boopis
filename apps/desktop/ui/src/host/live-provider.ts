@@ -4,6 +4,7 @@
    (`details.ts`). Only `bots`, `schedules` and the feedforward catalog are the MOCK provider's, named in MOCK_SOURCES and
    announced as previews through `info.preview`; nothing falls back to the mock when the gateway fails (the failure is
    shown), and a mock source is never mistaken for live. */
+import { reasonOf } from '../core/reason';
 import { logger } from '../core/log';
 import { createMockProvider } from '../data/mock-provider';
 import type { DataProvider, EngineSource, EngineState, SessionsSource, WaitsEvent, WaitsSource } from '../data/provider';
@@ -729,8 +730,10 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
           log.error('the message was not accepted', e);
           c.once = null; setCouncil(c, null);
           await abortOnce?.();   /* nothing started: the one-message exception is taken back (the session's model was never changed) */
-          startTurn(c);
-          finishTurn(c, 'The message was not sent: ' + (e instanceof Error ? e.message : String(e)), true);
+          /* not a reply (owner test 1, 20b): a line that says the innermost reason in one sentence, the whole chain kept for Diagnostics */
+          const why = reasonOf(e, 'hx.session.send');
+          const folder = /folder/i.test(why);
+          addLine(c, { kind: 'failed', text: folder ? 'Choose a folder first.' : 'Not sent. ' + why, ...(folder ? { action: 'folder' as const } : {}) });
         });
     },
     stop(id) {

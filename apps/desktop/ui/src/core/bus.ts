@@ -31,6 +31,8 @@ export interface EventMap {
   'hx:open-panel': { panel: PanelName | string; from?: string; source?: string };
   /** the view in front may have gained or lost its details (core/registry `provideDetails`): the shell shows or hides "Show details" */
   'hx:details': { tab?: Tab };
+  /** the rail was drawn again (patched in place): the shell puts its attention marks back on the rail's tab switch */
+  'hx:rail-drawn': Record<string, never>;
   'hx:new': { tab: Tab };
   'hx:new-session': { from?: string; project?: string };
   'hx:new-bot': { from?: string; source?: string };

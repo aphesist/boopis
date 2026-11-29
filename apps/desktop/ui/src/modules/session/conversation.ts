@@ -381,7 +381,7 @@ function editFrom(id: string): void {
 const syncFeet = (): void => { for (const id of TURNS.keys()) drawAgent(id); };
 function placeLine(col: HTMLElement, l: ThreadLine): void {
   col.querySelector('.ss-s0-line[data-line-id="' + l.id + '"]')?.remove();
-  const node = lineEl(l, (ship) => { void undoRewind(ship); });
+  const node = lineEl(l, (ship) => { void undoRewind(ship); }, () => { void openFolder(); });
   const after = l.afterTurn ? col.querySelector<HTMLElement>('[data-turn-id="' + l.afterTurn + '"]') : null;
   if (!after) { if (l.afterTurn) col.append(node); else (col.querySelector('.k7-time') ?? col).after(node); if (!node.isConnected) col.prepend(node); return; }
   let at: Element = after;
@@ -685,6 +685,8 @@ export function mountView(root: HTMLElement): void {
     redraw: () => { if (NEW?.shown) NEW.show(launchView()); },
     /* ctrl Enter starts it in the background: the session starts and takes its row, and a new session's canvas stays in front */
     send: (text, background) => {
+      /* no folder yet (owner test 1, 20c): nothing is sent, the text stays, and the folder picker opens; Enter sends it once one is chosen */
+      if (controls() && launchView().folder === null) { void openFolder(); return false; }
       const g = data().details.governance.get();
       sessions().send(VIEW.current, text, { governed: g.governed, smart: g.smart, model: g.model, assume: [], attachments: [] });
       if (background) newSession();

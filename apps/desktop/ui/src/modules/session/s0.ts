@@ -196,11 +196,20 @@ export function watchTyping(canvas: HTMLElement, input: HTMLElement): () => void
 
 /* ───────── the lines the thread says about itself (SystemLine) ───────── */
 export function lineText(l: ThreadLine): string {
-  if (l.kind === 'settings') return l.text;
+  if (l.kind === 'settings' || l.kind === 'failed') return l.text;
   const files = l.files + (l.files === 1 ? ' file' : ' files');
   return l.action === 'undone' ? 'Rewind undone · ' + files : 'Files rewound to ' + l.to.label + ' · ' + files;
 }
-export function lineEl(l: ThreadLine, onUndo?: (shipId: string) => void): HTMLElement {
+export function lineEl(l: ThreadLine, onUndo?: (shipId: string) => void, onFolder?: () => void): HTMLElement {
+  if (l.kind === 'failed') {
+    /* a message that was not sent is not a reply (owner test 1, 20b): the kit's SystemLine, in red, one sentence and its fix */
+    const f = kit.systemLine({ variant: 'error', text: l.text, icon: 'alert', ...(l.action === 'folder' && onFolder ? { action: 'Add a folder' } : {}), attrs: { 'data-line-id': l.id, role: 'status' } });
+    if (l.action === 'folder' && onFolder) f.querySelector('[data-line]')?.addEventListener('click', onFolder);
+    const w = document.createElement('div');
+    w.className = 'ss-s0-line'; w.setAttribute('data-line-id', l.id); w.setAttribute('data-line-what', 'failed');
+    w.append(f);
+    return asV7(w);
+  }
   const undo = l.kind === 'checkpoint' && l.undoShipId !== null && onUndo ? l.undoShipId : null;
   /* a changed setting says what it costs on the next reply at its end, in mono (board S33: "+$0.04"), and in full in its tip */
   const cost = l.kind === 'settings' ? l.cost : null;

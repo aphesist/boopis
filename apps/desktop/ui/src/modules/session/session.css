@@ -20,7 +20,10 @@
 }
 .ss-view::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: var(--scroll-fade); pointer-events: none; background: linear-gradient(var(--bg-2), transparent); opacity: 0; }
 .ss-view:has(> .ss-scroll[data-more-top])::before { opacity: 1; }
-.ss-scroll { padding-bottom: calc(var(--ss-comp-h, 68px) + var(--hx-dock-space, 0px) + var(--composer-bottom) + var(--sp-5) + var(--hx-notify-room, 0px)); }   /* a Notice that shows takes its own room (notices.ts) */
+/* the thread's foot keeps the room of the whole stack under it: the composer, the dock under the composer, a Notice that shows (notices.ts).
+   --hx-dock-space is the shell's animated length, which never inherits: the scroller takes its own, as the composer does (QA on 0.1.10, B3:
+   with the dock showing, the newest line sat under the composer) */
+.ss-scroll { --hx-dock-space: var(--hx-dock-space-to); padding-bottom: calc(var(--ss-comp-h, 68px) + var(--hx-dock-space, 0px) + var(--composer-bottom) + var(--sp-5) + var(--hx-notify-room, 0px)); }
 
 /* ================================================================ boards S20 and S23 (docs/design/v7/boards: sessiontab.js shell, s2, s4)
    The thread's column: 640 wide on the work's centre, its first line 72 under the window's top. A turn is the kit's session thread
@@ -33,8 +36,9 @@
 .ss-turn:focus { outline: none; }
 .ss-turn:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); border-radius: var(--r-xs); }
 .ss-turn .k7-bubble { min-width: 0; max-width: min(var(--bubble-max), 100%); }
-/* an answer's hover actions stay in the column: beside the bubble, and over the end of its padding where the bubble is as wide as it may be */
-.ss-turn .k7-gutter > .k7-hoverrow > .k7-hoverbar { left: min(100%, calc(var(--col-w) - var(--gutter) - 2 * var(--hover-ctl) - var(--gap-hair) - var(--gap-s))); }
+/* an answer's hover actions stay in the column, beside the bubble and never on it (owner test 1, 20a: Copy and the more button sat on the
+   bubble's edge): the bubble leaves the column room for them */
+@media (min-width: 900px) { .ss-turn .k7-gutter > .k7-hoverrow { max-width: min(var(--bubble-max), calc(100% - 2 * var(--hover-ctl) - var(--gap-hair) - var(--gap-s))); } }
 .ss-turn .k7-bubble > .ui-md { font-size: var(--fs-l); line-height: var(--lh-l); }
 .ss-turn .k7-bubble > .ui-md > :first-child { margin-top: 0; }
 .ss-turn .k7-bubble > .ui-md > :last-child { margin-bottom: 0; }

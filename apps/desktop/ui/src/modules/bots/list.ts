@@ -270,6 +270,7 @@ export function drawRail(): void {
   morph(host, html);
   kit.wire(host);
   for (const b of S.bots) patchTile(b.id);
+  emit('hx:rail-drawn', {});   /* the tab switch's "needs you" marks are the shell's */
 }
 /** a bot's tile follows its state in place: its name and state in words, the flag, the orb's reaction */
 function patchTile(id: string): void {

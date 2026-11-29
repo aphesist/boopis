@@ -51,3 +51,23 @@ export async function detailsToggle(env) {
   });
   await s.close();
 }
+
+/* the thread's last line stays above the composer with the dock showing (QA on 0.1.10, B3); a message's hover actions stand outside its
+   bubble (owner test 1, 20a) */
+export async function threadRoom(env) {
+  const s = scenario(env);
+  await s.safe('thread', async () => {
+    const page = await s.fresh({ settle: 900 });
+    await page.evaluate(() => { const x = __hx.data().sessions.list.get().find((r) => !r.draft); if (x) __hx.emit('hx:session-select', { id: x.id, from: 'smoke' }); });
+    await page.waitForTimeout(700);
+    const r = await page.evaluate(() => {
+      const sc = document.querySelector('#hx-view-session .ss-scroll'); sc.scrollTop = sc.scrollHeight;
+      const last = [...sc.querySelectorAll('[data-hx-turn]')].pop(), comp = document.querySelector('#hx-view-session .ss-composer');
+      const bars = [...document.querySelectorAll('#hx-view-session .k7-hoverbar')].map((bar) => { bar.setAttribute('data-shown', ''); const bub = bar.closest('.k7-hoverrow')?.querySelector('.k7-bubble'); if (!bub) return 0; const a = bar.getBoundingClientRect(), b = bub.getBoundingClientRect(); return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top ? 1 : 0; });
+      return { dock: __hx.state.dock, lastBottom: Math.round(last.getBoundingClientRect().bottom), compTop: Math.round(comp.getBoundingClientRect().top), overlaps: bars.reduce((a, b) => a + b, 0), bars: bars.length };
+    });
+    check('thread', 'with the dock showing, the newest turn scrolls clear of the composer', r.dock === 'on' && r.lastBottom <= r.compTop, r);
+    check('thread', 'a message\'s hover actions never sit on its bubble', r.bars > 0 && r.overlaps === 0, r);
+  });
+  await s.close();
+}

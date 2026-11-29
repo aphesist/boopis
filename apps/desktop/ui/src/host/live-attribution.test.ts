@@ -63,6 +63,7 @@ async function setup(o: Opts = {}): Promise<{ host: FakeHost; provider: LiveProv
 /** the frames that switch a model, submit a message or arm the plugin's exception */
 const SWITCHES = /^(config\.set|session\.mutate|prompt\.submit|plugin\.boopis\.mode\.once)/;
 const after = (all: string[], from: string): string[] => all.slice(all.findIndex((x) => x.startsWith(from)));
+const failedLine = (p: ReturnType<typeof createLiveProvider>): string => (p.sessions.conversation(SESSION).snapshot().lines ?? []).filter((l) => l.kind === 'failed').map((l) => (l.kind === 'failed' ? l.text : '')).join(' ');
 const lastTurn = (p: LiveProvider): AgentTurn => p.sessions.conversation(SESSION).snapshot().turns.filter((t): t is AgentTurn => t.role === 'assistant').at(-1) as AgentTurn;
 
 describe('"@model" on an ungoverned session', () => {
@@ -121,7 +122,7 @@ describe('"@model" on an ungoverned session', () => {
     provider.sessions.send(SESSION, '@GPT-6 Luna fix', META);
     await tick(); await tick(); await tick(); await tick();
     expect(frames().slice(before).filter((f) => SWITCHES.test(f))).toEqual(['prompt.submit gpt-6-luna --provider openai-codex']);
-    expect(lastTurn(provider).paragraphs.join(' ')).toMatch(/not sent/);
+    expect(failedLine(provider)).toMatch(/not sent/i);
   });
   it('a completed turn is bound to its stored rows, so a resume knows who answered', async () => {
     const { host, provider } = await setup();
@@ -162,7 +163,7 @@ describe('"@model" on a governed session', () => {
     await tick(); await tick(); await tick(); await tick();
     const f = frames().slice(before);
     expect(f.filter((x) => x.startsWith('plugin.boopis.mode.once'))).toEqual(['plugin.boopis.mode.once true', 'plugin.boopis.mode.once false']);
-    expect(lastTurn(provider).paragraphs.join(' ')).toMatch(/not sent/);
+    expect(failedLine(provider)).toMatch(/not sent/i);
   });
   it('a plugin that does not arm it refuses the message rather than running it governed under another name', async () => {
     const { provider, frames } = await setup({ governed: true, armed: false });

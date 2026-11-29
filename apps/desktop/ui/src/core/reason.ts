@@ -4,18 +4,27 @@
    goes to Diagnostics (host/errors.ts keepDetail) and the log. */
 import { keepDetail } from '../host/errors';
 
-/** the innermost reason of a chained message, as one sentence */
+/* a layer that only says the outcome ("The message was not sent", "The session was not started", "It was not made"): the reason is
+   what follows it */
+const OUTCOME = /^(the |it |this )?[\w.' -]{0,40}\b(was|were) not (sent|started|made|accepted|saved|done)$/i;
+/** the reason of a chained message, as one sentence: the outcome layers in front are dropped, then the first reason, without the
+    explanation after its colon or a second sentence */
 export function innermost(text: string): string {
-  const t = text.replace(/\s+/g, ' ').trim();
+  let t = text.replace(/\s+/g, ' ').trim();
   if (!t) return t;
-  /* the layers: a colon followed by a capital letter starts the next one in */
-  const layers = t.split(/:\s+(?=[A-Z])/);
-  let last = (layers[layers.length - 1] ?? t).trim();
-  /* its own explanation after a colon (lower case) is dropped: one sentence */
-  const own = last.indexOf(': ');
-  if (own > 0) last = last.slice(0, own);
-  last = last.replace(/[\s.:;,]+$/, '');
-  return last.charAt(0).toUpperCase() + last.slice(1) + '.';
+  for (;;) {
+    const at = t.indexOf(': ');
+    if (at < 0 || !OUTCOME.test(t.slice(0, at).trim())) break;
+    t = t.slice(at + 2).trim();
+  }
+  let r = t;
+  const own = r.indexOf(': ');
+  if (own > 0) r = r.slice(0, own);
+  const dot = r.search(/\.\s/);   /* one sentence */
+  if (dot > 0) r = r.slice(0, dot);
+  r = r.replace(/[\s.:;,]+$/, '');
+  /* a sentence starts with a capital, but a file's or the app's name keeps its own case */
+  return (/^[a-z][a-z']*(\s|$)/.test(r) && !/^boopis/.test(r) ? r.charAt(0).toUpperCase() + r.slice(1) : r) + '.';
 }
 
 /** what went wrong, said in one sentence, the whole chain kept for Diagnostics when it was longer */

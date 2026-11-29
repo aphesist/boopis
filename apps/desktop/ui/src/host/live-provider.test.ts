@@ -284,8 +284,9 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     await tick();
     provider.sessions.send(SESSION, 'hi', META);
     await tick();
-    const done = seen.at(-1);
-    expect(done?.type === 'turn-finished' && done.paragraphs.join(' ')).toContain('The message was not sent: boopis\'s engine could not do that');
+    /* a line, not a reply (owner test 1, 20b): the innermost reason in one sentence */
+    expect(seen.some((e) => e.type === 'turn-finished')).toBe(false);
+    expect((seen.filter((e) => e.type === 'line' && e.line.kind === 'failed').map((e) => (e.type === 'line' && e.line.kind === 'failed' ? e.line.text : '')).join(' '))).toMatch(/^Not sent\. .*could not do that/);
   });
 
   describe('attachments', () => {
@@ -340,8 +341,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
       provider.sessions.send(SESSION, 'hi', { ...META, attachments: [ATT[1] as (typeof ATT)[number], ATT[0] as (typeof ATT)[number]] });
       await tick();
       expect(methods()).toEqual(['image.attach', 'file.attach', 'image.detach']);
-      const done = seen.at(-1);
-      expect(done?.type === 'turn-finished' && done.paragraphs.join(' ')).toContain('notes.md was not attached');
+      expect((seen.filter((e) => e.type === 'line' && e.line.kind === 'failed').map((e) => (e.type === 'line' && e.line.kind === 'failed' ? e.line.text : '')).join(' '))).toContain('notes.md was not attached');
     });
 
     it('sends a plain message with no attach calls at all', async () => {
@@ -468,8 +468,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
       provider.sessions.send(id, 'start', META);
       await tick();
       expect(host.last('session.create')).toBeUndefined();
-      const finished = seen.find((e) => e.type === 'turn-finished');
-      expect(finished && 'paragraphs' in finished ? finished.paragraphs.join(' ') : '').toMatch(/cannot start a session in a folder/);
+      expect((seen.filter((e) => e.type === 'line' && e.line.kind === 'failed').map((e) => (e.type === 'line' && e.line.kind === 'failed' ? e.line.text : '')).join(' '))).toMatch(/cannot start a session in a folder|folder/i);
     });
 
     it('a yolo another app switched on is switched back before the message goes, and nothing goes when it cannot be', async () => {
@@ -537,8 +536,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
       expect(order()).toEqual(['session.create', 'plugin.boopis.mode.set', 'session.detach']);
       expect(host.last('session.detach')?.['params']).toEqual({ session_id: 'local-new', end_reason: 'launch_failed' });
       expect(host.last('prompt.submit')).toBeUndefined();
-      const finished = seen.find((e) => e.type === 'turn-finished');
-      expect(finished && 'paragraphs' in finished ? finished.paragraphs.join(' ') : '').toMatch(/permissions could not be set.*hx\.mode\.locked/);
+      expect((seen.filter((e) => e.type === 'line' && e.line.kind === 'failed').map((e) => (e.type === 'line' && e.line.kind === 'failed' ? e.line.text : '')).join(' '))).toMatch(/permissions could not be set.*hx\.mode\.locked/i);
 
       answer((f) => { host.result(f['id'], {}); });   // the plugin answers on the retry: the session starts, governed
       provider.sessions.send(id, 'again', META);

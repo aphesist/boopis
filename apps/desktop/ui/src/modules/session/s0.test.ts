@@ -72,3 +72,34 @@ describe('the rewind sheet (6e)', () => {
     expect(closed).toHaveBeenCalledOnce();
   });
 });
+
+/* owner test 1, 20b and 20c: a message that was not sent is a line with its fix, never the agent's reply; with no folder, Enter keeps the
+   text and opens the folder picker */
+describe('a send that failed, and no folder yet', () => {
+  it('is a red SystemLine with one sentence and "Add a folder", which opens the picker', async () => {
+    const { lineEl } = await import('./s0');
+    const opened = vi.fn();
+    const n = lineEl({ kind: 'failed', id: 'l1', afterTurn: null, text: 'Choose a folder first.', action: 'folder' }, undefined, opened);
+    const line = n.querySelector('[data-kit~="SystemLine"]') as HTMLElement;
+    expect(line.getAttribute('data-variant')).toBe('error');
+    expect(line.textContent).toContain('Choose a folder first.');
+    expect(n.querySelector('[data-kit~="Bubble"], [data-turn]')).toBeNull();
+    (n.querySelector('[data-line]') as HTMLElement).click();
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+  it('the new session\'s composer keeps the text when the send is refused for want of a folder', async () => {
+    const { mountNew } = await import('./new');
+    const { setProvider } = await import('../../data');
+    const { createMockProvider } = await import('../../data/mock-provider');
+    setProvider(createMockProvider({ simulate: false }));
+    const root = document.createElement('div'); document.body.append(root);
+    let calls = 0;
+    const scr = mountNew(root, { actions: {} as LaunchActions, send: () => { calls++; return false; } });
+    scr.show({ folder: null, model: 'Smart', effort: null, careful: null, waiting: [] } as unknown as LaunchView);
+    const t = root.querySelector<HTMLElement>('.k7-composer__text') as HTMLElement;
+    t.textContent = 'fix the tests'; t.dispatchEvent(new Event('input', { bubbles: true }));
+    t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(calls).toBe(1);
+    expect(t.textContent).toBe('fix the tests');
+  });
+});
