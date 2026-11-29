@@ -234,13 +234,12 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
       while (botById(id)) id = base + '-' + n++;
       const role = shortRole(draft.role);
       const nb: Bot = {
-        id, name: draft.name.trim() || id, role, shape: draft.shape, color: draft.color, state: 'happy', attention: null, paused: false, activity: '', spent: '0.00', last: null, ideas: M.ideasFor(role),
-        cfg: { instructions: draft.instructions, gov: 'governed', model: 'sonnet 5.5', cap: '', cron: '', channels: { app: true, slack: false, telegram: false, email: false }, approvals: { deploys: 'allow', push: 'allow', network: 'allow', spend: 'ask', people: 'allow', outside: 'allow', delete: 'allow', commands: 'allow' }, workspace: 'worktree' }
+        id, name: draft.name.trim() || id, role, shape: draft.shape, color: draft.color, state: 'idle', attention: null, paused: false, activity: '', spent: '0.00', last: null, ideas: M.ideasFor(role),
+        cfg: { instructions: draft.instructions, gov: 'ungoverned', model: 'sonnet 5.5', cap: '', cron: '', channels: { app: true, slack: false, telegram: false, email: false }, approvals: { deploys: 'allow', push: 'allow', network: 'allow', spend: 'ask', people: 'allow', outside: 'allow', delete: 'allow', commands: 'allow' }, workspace: 'worktree' }
       };
       bots.push(nb);
       botsEv.emit({ type: 'bot-created', bot: cloneBot(nb) });
-      /* it says nothing by itself: a new bot's greeting is the app's (its interview, modules/bots/new-bot.ts), as with a real profile */
-      later(() => { const c = botById(id); if (c && c.state === 'happy') setBotState(id, 'idle'); }, 3000);
+      /* idle and ungoverned, as a real profile is made (OWN_SETTINGS); it says nothing by itself: a new bot's greeting is the app's */
       return cloneBot(nb);
     },
     discard(id) {
