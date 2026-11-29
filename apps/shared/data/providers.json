@@ -49,7 +49,7 @@
           "id": "anthropic.signin",
           "kind": "signin",
           "label": "Claude subscription",
-          "hint": "Runs on your own Claude Code login. boopis never sees your Claude login.",
+          "hint": "Runs on your Claude Code login, which boopis never sees.",
           "engine": "claude-subscription-directsdk-experimental",
           "slug": null,
           "config": "external",
@@ -74,14 +74,14 @@
               "id": "own-claude-code",
               "kind": "terms",
               "where": "detail",
-              "text": "Anthropic lets you sign in to the unmodified Claude Code with your own subscription. boopis runs that program and never holds or forwards your Claude login.",
+              "text": "boopis runs your own Claude Code and never holds your Claude login.",
               "source": "https://code.claude.com/docs/en/legal-and-compliance"
             },
             {
               "id": "fable-credits",
               "kind": "limit",
               "where": "detail",
-              "text": "On a Claude Pro plan, Claude Fable bills usage credits from the first request, which is why it stays off until you turn it on."
+              "text": "On a Claude Pro plan, Fable bills usage credits from the first request."
             }
           ],
           "offered_when": "always"
@@ -128,7 +128,7 @@
               "id": "token-vars",
               "kind": "info",
               "where": "detail",
-              "text": "Only ANTHROPIC_API_KEY and ANTHROPIC_TOKEN hold a key; CLAUDE_CODE_OAUTH_TOKEN is a sign-in token that the engine also reads."
+              "text": "Paste an API key, not a sign-in token."
             }
           ],
           "offered_when": "always"
@@ -189,13 +189,13 @@
               "id": "plan-limits",
               "kind": "limit",
               "where": "detail",
-              "text": "Your plan's own limits apply, and Astra and Sol depend on what your plan includes."
+              "text": "Your plan's limits apply, including which of Astra and Sol you get."
             },
             {
               "id": "signin-program",
               "kind": "terms",
               "where": "detail",
-              "text": "boopis signs in through OpenAI's Sign in with ChatGPT program for open-source apps. It does not pool, resell or share your sign-in, and you pay boopis nothing for it.",
+              "text": "boopis uses OpenAI's Sign in with ChatGPT program and never pools, resells or shares your sign-in.",
               "source": "https://openai.com/policies/sign-in-with-chatgpt-terms/"
             }
           ],
@@ -242,7 +242,7 @@
               "id": "listing-is-final",
               "kind": "info",
               "where": "detail",
-              "text": "OpenAI lists only what your key can use, so a model that is not on that list is turned down."
+              "text": "Models your key can't use are turned down."
             }
           ],
           "slug_spike": "openai-key-slug",
@@ -270,7 +270,7 @@
           "id": "google.key",
           "kind": "key",
           "label": "Gemini API key",
-          "hint": "A free key from Google AI Studio works. Google sets its daily limits.",
+          "hint": "A free key from Google AI Studio works, within its daily limits.",
           "engine": "gemini",
           "slug": null,
           "config": "builtin",
@@ -307,14 +307,14 @@
               "id": "no-subscription-signin",
               "kind": "terms",
               "where": "row",
-              "text": "Google has no sign-in that other apps may use with a Google AI Pro or Ultra subscription, so Gemini here is by API key only.",
+              "text": "Gemini is by API key only, with no subscription sign-in for other apps.",
               "source": "https://discuss.ai.google.dev/t/gemini-subscription-access-for-third-party-apps-is-a-sanctioned-program-planned/175577"
             },
             {
               "id": "model-access",
               "kind": "info",
               "where": "detail",
-              "text": "Which Gemini models a key can use is Google's decision. A refusal at run time says so."
+              "text": "Google decides which Gemini models your key can use."
             }
           ],
           "offered_when": "always"
@@ -452,7 +452,7 @@
           "id": "xai.signin",
           "kind": "signin",
           "label": "SuperGrok subscription",
-          "hint": "Sign in with your X or xAI account. boopis keeps the sign-in in your OS keychain.",
+          "hint": "Sign in with your X or xAI account.",
           "engine": "xai-oauth",
           "slug": null,
           "config": "external",
@@ -485,7 +485,7 @@
               "id": "plan-gating",
               "kind": "limit",
               "where": "detail",
-              "text": "xAI may refuse the sign-in on some plans, whatever your subscription says. The key way below works then."
+              "text": "xAI may refuse this sign-in on some plans, and an API key still works."
             }
           ],
           "offered_when": "always"
@@ -531,7 +531,7 @@
               "id": "grok-heavy",
               "kind": "info",
               "where": "detail",
-              "text": "Grok 4.7 and later is a heavy model: governed mode uses it only when you turn it on in Settings > Models."
+              "text": "Governed mode uses Grok 4.7 and later only once you turn it on."
             }
           ],
           "offered_when": "always"
@@ -540,7 +540,7 @@
           "id": "xai.cli",
           "kind": "signin",
           "label": "Your own Grok program",
-          "hint": "Runs on the grok program already installed and signed in on this computer.",
+          "hint": "Runs on the grok program signed in on this computer.",
           "engine": "grok-acp",
           "slug": null,
           "config": "external",
@@ -566,7 +566,7 @@
               "id": "own-program",
               "kind": "info",
               "where": "detail",
-              "text": "boopis starts your grok program and keeps no xAI login of its own. Shown only when the SuperGrok sign-in is not possible or not in use."
+              "text": "boopis starts your grok program and keeps no xAI login."
             }
           ]
         }
@@ -629,7 +629,7 @@
               "id": "coding-plan",
               "kind": "terms",
               "where": "detail",
-              "text": "A GLM Coding Plan key is not for boopis: Z.ai limits that plan to its list of supported tools, and boopis is not on it. Use a pay-as-you-go key.",
+              "text": "Use a pay-as-you-go key, as Z.ai's GLM Coding Plan doesn't cover boopis.",
               "source": "https://docs.z.ai/devpack/overview"
             }
           ],
@@ -694,7 +694,7 @@
               "id": "code-plan",
               "kind": "terms",
               "where": "detail",
-              "text": "A Kimi Code key is not for boopis: that membership works only in the tools Kimi lists, and boopis is not one. Use a pay-as-you-go key.",
+              "text": "Use a pay-as-you-go key, as a Kimi Code membership doesn't cover boopis.",
               "source": "https://www.kimi.com/en/help/kimi-code/third-party-agents"
             }
           ],
@@ -853,7 +853,7 @@
           "id": "ollama.local",
           "kind": "local",
           "label": "Ollama on this computer",
-          "hint": "Models you run yourself. No account and no cost.",
+          "hint": "Models you run yourself, with no account or cost.",
           "engine": null,
           "slug": "custom-ollama",
           "config": "endpoint",
@@ -893,13 +893,13 @@
               "id": "loopback",
               "kind": "info",
               "where": "detail",
-              "text": "Found only on this computer: boopis asks 127.0.0.1 when Settings > Models opens and when you choose Check again."
+              "text": "Looked for when this page opens or you choose Check again."
             },
             {
               "id": "never-frontier",
               "kind": "info",
               "where": "detail",
-              "text": "Models on this computer are available, not in governed mode."
+              "text": "Available, but not in governed mode."
             }
           ],
           "offered_when": "always"
@@ -924,7 +924,7 @@
           "id": "lm-studio.local",
           "kind": "local",
           "label": "LM Studio on this computer",
-          "hint": "Models you run yourself. No account and no cost.",
+          "hint": "Models you run yourself, with no account or cost.",
           "engine": "lmstudio",
           "slug": null,
           "config": "builtin",
@@ -967,7 +967,7 @@
               "id": "loopback",
               "kind": "info",
               "where": "detail",
-              "text": "Found only on this computer: boopis asks 127.0.0.1 when Settings > Models opens and when you choose Check again."
+              "text": "Looked for when this page opens or you choose Check again."
             },
             {
               "id": "loaded-only",
@@ -979,7 +979,7 @@
               "id": "never-frontier",
               "kind": "info",
               "where": "detail",
-              "text": "Models on this computer are available, not in governed mode."
+              "text": "Available, but not in governed mode."
             }
           ],
           "offered_when": "always"
@@ -1005,7 +1005,7 @@
           "id": "llama-cpp.local",
           "kind": "local",
           "label": "llama.cpp on this computer",
-          "hint": "Models you run yourself. No account and no cost.",
+          "hint": "Models you run yourself, with no account or cost.",
           "engine": null,
           "slug": "custom-llama-cpp",
           "config": "endpoint",
@@ -1044,13 +1044,13 @@
               "id": "loopback",
               "kind": "info",
               "where": "detail",
-              "text": "Found only on this computer: boopis asks 127.0.0.1 when Settings > Models opens and when you choose Check again."
+              "text": "Looked for when this page opens or you choose Check again."
             },
             {
               "id": "never-frontier",
               "kind": "info",
               "where": "detail",
-              "text": "Models on this computer are available, not in governed mode."
+              "text": "Available, but not in governed mode."
             }
           ],
           "offered_when": "always"
@@ -1074,7 +1074,7 @@
           "id": "vllm.local",
           "kind": "local",
           "label": "vLLM on this computer",
-          "hint": "Models you run yourself. No account and no cost.",
+          "hint": "Models you run yourself, with no account or cost.",
           "engine": null,
           "slug": "custom-vllm",
           "config": "endpoint",
@@ -1114,13 +1114,13 @@
               "id": "loopback",
               "kind": "info",
               "where": "detail",
-              "text": "Found only on this computer: boopis asks 127.0.0.1 when Settings > Models opens and when you choose Check again."
+              "text": "Looked for when this page opens or you choose Check again."
             },
             {
               "id": "never-frontier",
               "kind": "info",
               "where": "detail",
-              "text": "Models on this computer are available, not in governed mode."
+              "text": "Available, but not in governed mode."
             }
           ],
           "offered_when": "always"
@@ -1147,7 +1147,7 @@
           "id": "custom.endpoint",
           "kind": "custom",
           "label": "Add an endpoint",
-          "hint": "Any server that speaks the OpenAI or Anthropic API, with or without a key.",
+          "hint": "Any OpenAI- or Anthropic-compatible server, with or without a key.",
           "engine": null,
           "slug": null,
           "config": "endpoint",
@@ -1185,7 +1185,7 @@
               "id": "never-frontier",
               "kind": "info",
               "where": "detail",
-              "text": "Models on your own endpoint are available, not in governed mode."
+              "text": "Available, but not in governed mode."
             }
           ],
           "offered_when": "always"
@@ -1209,7 +1209,7 @@
           "id": "github-copilot.signin",
           "kind": "signin",
           "label": "GitHub Copilot subscription",
-          "hint": "Sign in with your GitHub account. boopis keeps the sign-in in your OS keychain.",
+          "hint": "Sign in with your GitHub account.",
           "engine": "copilot",
           "slug": null,
           "config": "external",
@@ -1240,7 +1240,7 @@
               "id": "models-are-others",
               "kind": "info",
               "where": "detail",
-              "text": "Copilot serves models from several labs under your plan. A model is frontier by its name, as everywhere."
+              "text": "Copilot serves models from several labs under your plan."
             },
             {
               "id": "billing",
@@ -1308,7 +1308,7 @@
               "id": "preview",
               "kind": "limit",
               "where": "detail",
-              "text": "Meta's model API is a paid public preview. Whether your account can use it is Meta's decision.",
+              "text": "Meta's model API is a paid preview that Meta opens per account.",
               "source": "https://developer.meta.com/ai/products/meta-model-api/"
             }
           ],
@@ -1378,7 +1378,7 @@
           "slug": null,
           "config": "external",
           "hidden": true,
-          "hidden_reason": "Qwen's free sign-in tier ended on 15 April 2026, so nothing works behind this sign-in.",
+          "hidden_reason": "Qwen's free sign-in tier ended on 15 April 2026.",
           "key": null,
           "base_url": {
             "default": "https://portal.qwen.ai/v1",
@@ -1520,7 +1520,7 @@
               "id": "step-plan",
               "kind": "info",
               "where": "detail",
-              "text": "This key is for StepFun's Step Plan. boopis has not checked that plan's terms for other apps."
+              "text": "For StepFun's Step Plan, whose terms for other apps are unchecked."
             }
           ],
           "offered_when": "always"
@@ -2386,7 +2386,7 @@
       "id": "fable",
       "family": "claude-fable",
       "label": "Climb to Fable",
-      "reason": "Fable is token-heavy: Ramp's benchmark measured $3.79 a task against Opus's $1.53, and on a Claude Pro plan it bills usage credits from the first request. So boopis never adds it by itself. Off: governed work stays on Opus, and a failed gate retries there. On: Fable is the top tier, and a failed gate climbs to it.",
+      "reason": "Top tier for retries, and costs more per task.",
       "engines": [
         "claude-subscription-directsdk-experimental",
         "anthropic"
@@ -2394,7 +2394,7 @@
       "key_way": "anthropic.key",
       "applies_when_unset": true,
       "pick": "route_alias",
-      "not_applicable": "The saved ladder is not a Claude one, so there is no Fable choice to make. Change models sets that up.",
+      "not_applicable": "Needs a Claude ladder.",
       "none_listed": null,
       "empty_ladder": "keep"
     },
@@ -2402,7 +2402,7 @@
       "id": "grok",
       "family": "grok",
       "label": "Use Grok",
-      "reason": "Grok 4.7 is token-heavy: Ramp's benchmark measured it at $4.32 a task, with the most tool calls of any model (161 a task). So boopis never adds it by itself. Off: boopis does not run governed work on it. On: Grok is the top tier of the ladder.",
+      "reason": "Top tier of the ladder, and costs more per task.",
       "engines": [
         "xai",
         "xai-oauth",
@@ -2411,23 +2411,23 @@
       "key_way": "xai.key",
       "applies_when_unset": true,
       "pick": "lowest_in_family",
-      "not_applicable": "There is no xAI key, or the saved ladder is not an xAI one, so there is no Grok choice to make. Change models sets that up.",
-      "none_listed": "Your xAI key lists no Grok 4.7 or later, so there is nothing to turn on.",
+      "not_applicable": "Needs an xAI key and an xAI ladder.",
+      "none_listed": "Your xAI key lists no Grok 4.7 or later.",
       "empty_ladder": "unset"
     },
     {
       "id": "carbon",
       "family": "gemini-carbon",
       "label": "Use Gemini 4 Carbon",
-      "reason": "Gemini 4 Carbon is the costliest frontier model in Ramp's benchmark: $5.19 a task against Neon's $4.38 and Hydrogen's $3.24, and it solved 72.6% where Neon solved 76.2%. So boopis never adds it by itself. Off: governed work stays on Hydrogen and Neon. On: Carbon is the top tier of the ladder.",
+      "reason": "Top tier of the ladder, and costs more per task.",
       "engines": [
         "gemini"
       ],
       "key_way": "google.key",
       "applies_when_unset": false,
       "pick": "lowest_in_family",
-      "not_applicable": "There is no Google key, or the saved ladder is not a Gemini one, so there is no Carbon choice to make. Change models sets that up.",
-      "none_listed": "Your Google key lists no Gemini 4 Carbon or later, so there is nothing to turn on.",
+      "not_applicable": "Needs a Google key and a Gemini ladder.",
+      "none_listed": "Your Google key lists no Gemini 4 Carbon or later.",
       "empty_ladder": "keep"
     }
   ],

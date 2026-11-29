@@ -3017,7 +3017,7 @@ async fn the_models_view_says_whether_governed_mode_can_run_on_what_is_saved() {
             .collect::<Vec<_>>(),
         [false, false, true]
     );
-    assert!(v.governed.why.unwrap().starts_with("tier 'haiku' runs"));
+    assert!(v.governed.why.unwrap().starts_with("The haiku tier"));
 
     r.fake
         .config_set(
@@ -3359,14 +3359,11 @@ async fn xai_alone_has_no_governed_mode_until_grok_is_turned_on_and_the_choice_i
     let v = r.setup().models_view().await.unwrap();
     assert!(!v.governed.available);
     let why = v.governed.why.clone().unwrap();
-    assert!(
-        why.contains("heavy") && why.contains("Turn on Grok"),
-        "{why}"
-    );
+    assert!(why.contains("Turn on Grok"), "{why}");
     assert_eq!(heavy_of(&v, "grok"), (true, false, true));
     assert!(!heavy_of(&v, "fable").0);
     let grok = v.heavy.iter().find(|c| c.id == "grok").unwrap();
-    assert!(grok.reason.contains("token-heavy"), "{}", grok.reason);
+    assert!(grok.reason.contains("costs more"), "{}", grok.reason);
 
     // choosing xAI in setup with the switch off writes no ladder and says so
     at_models(&r).await;

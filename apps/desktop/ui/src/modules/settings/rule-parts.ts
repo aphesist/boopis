@@ -9,7 +9,7 @@ import type { Rule, RulesView } from '../../data';
 import { actionsHTML, buttonHTML, esc } from './rows';
 
 /** where a rule came from, as the quiet word at its row's end */
-export const SOURCE_WORDS: Readonly<Record<Rule['source'], string>> = { default: 'default', owner: 'yours', card: 'from a card', chat: 'from a chat' };
+export const SOURCE_WORDS: Readonly<Record<Rule['source'], string>> = { default: '', owner: 'yours', card: 'from a card', chat: 'from a chat' };
 /** the kinds of action a rule is checked against, in words ("What this catches") */
 export const KIND_WORDS: Readonly<Record<string, string>> = {
   reads: 'reading files', writes: 'writing files', commands: 'running commands', code: 'running code', network: 'network requests', connector_write: 'changes through a connector',
@@ -26,7 +26,7 @@ export const everyBot = (r: Rule): boolean => !r.bots || !r.bots.length;
 /** a rule of this bot's own: it names the bot (by its id or its name) */
 export const ofBot = (r: Rule, b: { id: string; name: string }): boolean => !!r.bots && r.bots.some((n) => n === b.id || n === b.name);
 /** the quiet word of a rule from the rules list */
-export const originWord = (r: Rule): string => (r.edited ? 'edited default' : SOURCE_WORDS[r.source]);
+export const originWord = (r: Rule): string => (r.edited ? 'edited' : SOURCE_WORDS[r.source]);
 
 export interface RuleRowOpts {
   /** the key the row's controls carry (a rule's id; a bot's kind of action is `tier:<kind>`) */
@@ -68,7 +68,7 @@ export function draftBlock(r: Rule, view: RulesView | null, o: { forWhom?: boole
   const excepts = (r.excepts ?? []).map((id) => view?.rules.find((x) => x.id === id)?.text ?? id);
   const who = o.forWhom !== false && r.bots && r.bots.length ? 'For ' + r.bots.join(', ') : '';
   return kit.html.block({ attrs: { 'data-draft': r.id }, body:
-    kit.html.field({ id: 'hx-draft-' + r.id, label: 'Always allow', value: r.text, hint: [who, excepts.length ? 'Lets through: ' + excepts.join('; ') : '', (r.match ?? []).length ? 'Only: ' + (r.match ?? []).join(', ') : ''].filter(Boolean).join('. ') || 'Does nothing until you save it.', attrs: { maxlength: '200', 'data-draft-input': '' } }) +
+    kit.html.field({ id: 'hx-draft-' + r.id, label: 'Always allow', value: r.text, hint: [who, excepts.length ? 'Lets through: ' + excepts.join('; ') : '', (r.match ?? []).length ? 'Only: ' + (r.match ?? []).join(', ') : ''].filter(Boolean).join(' · ') || 'Does nothing until you save it.', attrs: { maxlength: '200', 'data-draft-input': '' } }) +
     actionsHTML(buttonHTML('Save rule', { variant: 'primary', attrs: { 'data-draft-save': r.id } }), buttonHTML('Discard', { variant: 'ghost', attrs: { 'data-draft-discard': r.id } })) });
 }
 
@@ -84,4 +84,4 @@ export const ruleLimit = (text: string): string | null => (!text ? 'Write the ru
 
 /** The protections built in, whatever a rules list says (docs/specs/host-protections.md; policy/bot_tiers.json `never_allow`): no bot may
     answer an approval meant for you, change these rules or read boopis's own keys, and paying with a saved card always asks */
-export const BUILT_IN = 'Built in: no bot can answer an approval for you, change these rules or read boopis’s keys, and paying with a saved card always asks.';
+export const BUILT_IN = 'Bots can’t approve for you, edit rules, read keys or pay unasked.';

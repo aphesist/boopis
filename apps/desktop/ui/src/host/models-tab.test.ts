@@ -26,9 +26,9 @@ const CLAUDE: Record<'ready' | 'out' | 'missing' | 'old' | 'metered', Claude> = 
 const ALLOWED = ['Claude Opus 5.5', 'Claude Fable 5.2', 'GPT-6.1 Terra', 'GPT-6.2 Astra', 'GPT-6.2 Sol', 'Gemini 4 Carbon', 'Gemini 4 Neon', 'Gemini 4 Hydrogen', 'Grok 4.7'];
 const HEAVY_NAMES = ['Claude Fable 5.2', 'Gemini 4 Carbon', 'Grok 4.7'];
 const GOV_OK: ModelsView['governed'] = { allowed: ALLOWED, heavy: HEAVY_NAMES, sentence: 'Claude Opus 5.5 or later, Claude Fable 5.2 or later, GPT-6.1 Terra or later, GPT-6.2 Astra or later, GPT-6.2 Sol or later, Gemini 4 Carbon or later, Gemini 4 Neon or later, Gemini 4 Hydrogen or later and Grok 4.7 or later', tiers: [], available: true, why: null };
-const FABLE_WHY = 'Fable is token-heavy: Ramp\'s benchmark measured $3.79 a task against Opus\'s $1.53, and on a Claude Pro plan it bills usage credits from the first request. So boopis never adds it by itself.';
-const GROK_WHY = 'Grok 4.7 is token-heavy: Ramp\'s benchmark measured it at $4.32 a task, with the most tool calls of any model (161 a task). So boopis never adds it by itself.';
-const CARBON_WHY = 'Gemini 4 Carbon is the costliest frontier model in Ramp\'s benchmark: $5.19 a task against Neon\'s $4.38 and Hydrogen\'s $3.24, and it solved 72.6% where Neon solved 76.2%. So boopis never adds it by itself.';
+const FABLE_WHY = 'Top tier for retries, and costs more per task.';
+const GROK_WHY = 'Top tier of the ladder, and costs more per task.';
+const CARBON_WHY = 'Top tier of the ladder, and costs more per task.';
 const SWITCHES = { fable: ['Climb to Fable', FABLE_WHY], grok: ['Use Grok', GROK_WHY], carbon: ['Use Gemini 4 Carbon', CARBON_WHY] } as const;
 const choice = (id: 'fable' | 'grok' | 'carbon', over: Partial<ModelsView['heavy'][number]> = {}): ModelsView['heavy'][number] => ({ id, label: SWITCHES[id][0], reason: SWITCHES[id][1], applies: false, on: false, blocked: null, ...over });
 const NO_HEAVY: ModelsView['heavy'] = [choice('fable'), choice('grok'), choice('carbon')];
@@ -48,15 +48,15 @@ describe('Settings > Models', () => {
     await mountModels(panel, deps());
     const heads = [...panel.querySelectorAll('h3')].map((h) => h.textContent);
     expect(heads).toEqual(['Plan', 'Governed mode', 'Model ladder', 'Providers', 'Change']);
-    expect(panel.textContent).toContain('Free (Nous · free tier)');
-    expect(panel.textContent).toContain('nous/welcome');
+    expect(panel.textContent).toContain('Nous · free tier');
+    expect(panel.textContent).not.toContain('Welcome');
     const rows = [...panel.querySelectorAll('[data-tier]')];
     expect(rows).toHaveLength(2);
     expect(rows[0]?.querySelector('.k7-row__label')?.textContent).toContain('A 3B');
     expect(rows[0]?.querySelector('.k7-row__value')?.textContent).toBe('small');
     expect(rows[1]?.querySelector('.k7-row__value')?.textContent).toBe('big');
     expect(rows[0]?.getAttribute('aria-current'), 'the first tier is where a task starts').toBe('step');
-    expect(panel.textContent).toContain('A task moves up only when its gate fails');
+    expect(panel.textContent).toContain('climbing when a gate fails');
     expect(panel.querySelector('[data-kit~="Card"][aria-label="Model ladder"]')).toBeTruthy();
   });
 
@@ -74,7 +74,7 @@ describe('Settings > Models', () => {
     expect(odd.querySelector('[data-tier]')).toBeNull();
     const down = document.createElement('div');
     await mountModels(down, deps({ ladder: () => Promise.reject(new Error('hermes is not installed')) }));
-    expect(down.textContent).toContain('The ladder can’t be read: hermes is not installed');
+    expect(down.textContent).toContain('hermes is not installed');
     expect(down.querySelector('#hx-models-change'), 'the button is still there: choosing models does not need the read').toBeTruthy();
   });
 
@@ -166,21 +166,21 @@ describe('Settings > Models: governed mode (ADR-0037)', () => {
     expect(rows).not.toContain('opus, not used');
   });
   it('says it could not be read when the host could not be asked', () => {
-    expect(text(governedRows({ error: 'no engine' }))).toContain('Not read: no engine');
+    expect(text(governedRows({ error: 'no engine' }))).toContain('no engine');
   });
 });
 
 describe('Settings > Models: the heavy models\' switches (ADR-0037)', () => {
   const fableView = (on: boolean, blocked: string | null = null): ModelsView => ({ ...SET, state: 'set', claude: CLAUDE.ready, claude_plugin: true, heavy: [choice('fable', { applies: true, on, blocked }), choice('grok')] });
-  const grokView = (on: boolean): ModelsView => ({ ...SET, state: on ? 'set' : 'default', tiers: on ? [{ name: 'grok', model: 'xai/grok-4.7' }] : [], claude: CLAUDE.missing, heavy: [choice('fable'), choice('grok', { applies: true, on })], governed: on ? { ...GOV_OK, tiers: [{ name: 'grok', model: 'xai/grok-4.7', frontier: true, heavy: true }] } : { ...GOV_OK, available: false, why: 'no ladder is saved, and the only frontier model an xAI key reaches is Grok 4.7 or later, a heavy model that governed mode runs only when you turn it on. Turn on Grok below' } });
+  const grokView = (on: boolean): ModelsView => ({ ...SET, state: on ? 'set' : 'default', tiers: on ? [{ name: 'grok', model: 'xai/grok-4.7' }] : [], claude: CLAUDE.missing, heavy: [choice('fable'), choice('grok', { applies: true, on })], governed: on ? { ...GOV_OK, tiers: [{ name: 'grok', model: 'xai/grok-4.7', frontier: true, heavy: true }] } : { ...GOV_OK, available: false, why: 'Turn on Grok, the only frontier model your xAI key reaches.' } });
   const text = (v: ModelsView): string => { const d = document.createElement('div'); d.innerHTML = card(governedRows(v)); return d.textContent ?? ''; };
 
-  it('says plainly why Fable is off by default: usage credits from the first request on a Pro plan, and token-heavy', () => {
+  it('says in one line what Fable does on and that it costs more', () => {
     const t = text(fableView(false));
     expect(t).toContain('Climb to Fable');
-    expect(t).toContain('bills usage credits from the first request');
-    expect(t).toContain('token-heavy');
-    expect(t).toContain('never adds it by itself');
+    expect(t).toContain('Top tier for retries');
+    expect(t).toContain('costs more per task');
+    expect(t).not.toMatch(/benchmark|\$\d/);
   });
   it('lives in the governed section, not the Claude one, and marks the heavy models in the allowed list', () => {
     const d = document.createElement('div');
@@ -191,8 +191,7 @@ describe('Settings > Models: the heavy models\' switches (ADR-0037)', () => {
     const v: ModelsView = { ...SET, heavy: [choice('fable'), choice('grok'), choice('carbon', { applies: true })] };
     const t = text(v);
     expect(t).toContain('Use Gemini 4 Carbon');
-    expect(t).toContain('72.6%');
-    expect(t).toContain('never adds it by itself');
+    expect(t).toContain('costs more per task');
     expect(t).not.toContain('Gemini 4 Carbon on the ladder');
     expect(card(governedRows(v))).toContain('id="hx-heavy-carbon"');
     // off the Gemini ladder there is no switch to show, and Neon never has one
@@ -240,10 +239,10 @@ describe('Settings > Models: the heavy models\' switches (ADR-0037)', () => {
   it('with an xAI key alone, governed mode is unavailable in words, and the Grok switch is right there', async () => {
     const t = text(grokView(false));
     expect(t).toContain('Unavailable');
-    expect(t).toContain('only frontier model an xAI key reaches is Grok 4.7 or later, a heavy model');
-    expect(t).toContain('Turn on Grok below');
+    expect(t).toContain('the only frontier model your xAI key reaches');
+    expect(t).toContain('Turn on Grok');
     expect(t).toContain('Use Grok');
-    expect(t).toContain('token-heavy');
+    expect(t).toContain('costs more per task');
     const calls: string[] = [];
     let view = grokView(false);
     const panel = document.createElement('div');
@@ -333,7 +332,7 @@ describe('Settings > Models: Providers', () => {
     expect(bad.textContent).toContain('Anthropic refused the key.');
     expect([...bad.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Change key', 'Remove']);
     expect(rowOf(panel, 'OpenAI API key')?.querySelector('.k7-row__sub'), 'no hint where the label stands alone (2c)').toBeNull();
-    expect(rowOf(panel, 'Gemini API key')?.querySelector('.k7-row__sub')?.textContent, 'a cost the label cannot say, one sentence').toBe('A free key from Google AI Studio works.');
+    expect(rowOf(panel, 'Gemini API key')?.querySelector('.k7-row__sub')?.textContent, 'a cost the label cannot say, one sentence').toBe('A free key from Google AI Studio works, within its daily limits.');
     expect(rowOf(panel, 'Ollama on this computer')?.querySelector('[data-status]')?.textContent).toBe('Not checked');
   });
 
@@ -394,7 +393,7 @@ describe('Settings > Models: Providers', () => {
     const infos = [...section(panel).querySelectorAll<HTMLElement>('.k7-shead [data-kit-part="SectionInfo"]')];
     for (const i of infos) { expect(i.getAttribute('data-tip')).toBe(i.getAttribute('aria-label')); expect(i.hasAttribute('data-tip-wrap')).toBe(true); }
     const notes = infos.map((n) => n.getAttribute('aria-label') ?? '');
-    expect(notes.some((n) => n.includes('Google has no sign-in'))).toBe(true);
+    expect(notes.some((n) => n.includes('no subscription sign-in'))).toBe(true);
     expect(notes.some((n) => n.includes('GLM Coding Plan'))).toBe(true);
     expect(notes.some((n) => n.includes('Kimi Code'))).toBe(true);
   });

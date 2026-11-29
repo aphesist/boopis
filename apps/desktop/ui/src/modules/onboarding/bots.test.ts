@@ -62,6 +62,6 @@ describe('scene: the boopis bot\'s part', () => {
     box.querySelector('[data-ob="team"] [data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true })); await tick(60);
     expect(box.querySelector('[data-ob="rules"]')).toBeTruthy();
     expect(box.querySelectorAll('[data-ob="rules"] [data-rule-switch]').length).toBeGreaterThan(0);
-    expect(box.textContent).toContain('paying with a saved card always asks');
+    expect(box.textContent).toContain('read keys or pay unasked');
   });
 });

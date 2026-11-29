@@ -20,9 +20,9 @@ describe('the plan view', () => {
   it('names the plan, the one model and says no usage figures are sent for it', () => {
     const v = planView({ status: status(), options: null, limit: null }, NOW);
     expect(v).toMatchObject({ kind: 'free', state: 'ready', label: 'Nous · free tier', model: 'nous/welcome' });
-    expect(v.detail).toContain('one model, nous/welcome, no account');
+    expect(v.detail).toBe('One model, no account.');
     expect(v.gauges).toEqual([]);
-    expect(v.gaugesNote).toMatch(/No usage figures are reported/);
+    expect(v.gaugesNote).toBe('Limits show here when one is reached.');
   });
   it('shows gauges only where Hermes sent them, from the fraction it sent, in its order', () => {
     const options: ModelOptionsResult = { providers: [{ slug: 'nous', name: 'Nous', plan_usage: { kind: 'window', gauges: [{ label: 'day', left_fraction: 0.75, style: 'ok', resets_at_ms: NOW + 3_600_000, title: 'Today' }, { label: 'week', left_fraction: 0.2, style: 'warn' }] } }, { slug: 'x', name: 'X' }] };
@@ -35,7 +35,7 @@ describe('the plan view', () => {
     expect(planView({ status: status({ available: false, enabled: true }), options: null, limit: null }).state).toBe('claimable');
     const failed = planView({ status: status({ available: false, error: 'Lots of people are getting started right now', retry_after: 300 }), options: null, limit: null });
     expect(failed.state).toBe('failed');
-    expect(failed.detail).toBe('Lots of people are getting started right now. It suggests trying again in about 5 minutes.');
+    expect(failed.detail).toBe('Lots of people are getting started right now, try again in about 5 minutes.');
     const unknown = planView({ status: null, options: null, limit: null });
     expect(unknown).toMatchObject({ kind: 'unknown', model: null });
   });
@@ -44,14 +44,14 @@ describe('the plan view', () => {
     expect(limit).toEqual({ code: 'free_tier_rate_limited', message: expect.stringContaining('allowance') as string, resetsAtMs: NOW + 300_000 });
     const v = planView({ status: status({ challenge: { type: 'browser', url: 'https://portal.nousresearch.com/challenge/x', required: true, expires_in: 300, message: 'm' } }), options: null, limit }, NOW);
     expect(v.checking).toBe(true);
-    expect(v.detail).toContain('in about 5 minutes');
+    expect(v.detail).toBe('The free allowance is used up for now.');
   });
   it('words a wait and a reset the way a person reads them', () => {
     expect(inWords(20_000)).toBe('in under a minute');
     expect(inWords(300_000)).toBe('in about 5 minutes');
     expect(inWords(2 * 3_600_000)).toBe('in about 2 hours');
     expect(resetText(null, NOW)).toBe('');
-    expect(resetText(NOW - 1, NOW)).toBe('It should lift shortly.');
+    expect(resetText(NOW - 1, NOW)).toBe('Lifts shortly.');
     expect(resetText(NOW + 300_000, NOW)).toContain('in about 5 minutes');
   });
 });
@@ -126,7 +126,7 @@ describe('where it is shown', () => {
     const plan = planView({ status: status(), options: null, limit: limitFromSurface(surface()) }, NOW);
     const text = reportText({ ...base, plan }, display);
     expect(text).toContain('models plan: free (ready), Nous · free tier, model nous/welcome');
-    expect(text).toContain('No usage figures are reported for this plan');
+    expect(text).toContain('Limits show here when one is reached.');
     expect(text).toContain('last limit: free_tier_rate_limited');
     expect(reportText(base, display), 'without a live connection the report is as it was').not.toContain('models plan');
     expect(planLines(plan, NOW).every((l) => !l.includes('undefined'))).toBe(true);
@@ -134,7 +134,8 @@ describe('where it is shown', () => {
   it('Settings: rows with the plan, the model, the limit with its reset and the empty-gauge note', () => {
     const plan = planView({ status: status(), options: null, limit: limitFromSurface(surface()) }, NOW);
     const html = JSON.stringify(planRows(plan, NOW));
-    for (const word of ['Plan', 'Free (Nous · free tier)', 'Model', 'nous/welcome', 'Limit', 'rate limited', 'in about 5 minutes', 'Usage']) expect(html).toContain(word);
+    expect(html).not.toContain('Welcome');
+    for (const word of ['Plan', 'Nous · free tier', 'Limit', 'rate limited', 'in about 5 minutes', 'Usage']) expect(html).toContain(word);
     const sec = planSection(plan, NOW);
     expect(sec.querySelector('.k7-shead__title')?.textContent).toBe('Plan');
     expect(sec.querySelector('[data-kit~="Card"]')).not.toBeNull();
@@ -147,6 +148,6 @@ describe('where it is shown', () => {
     answer = planView({ status: status(), options: null, limit: null }, NOW);
     await mounted.refresh();
     expect(panel.querySelectorAll('section')).toHaveLength(1);
-    expect(panel.textContent).toContain('nous/welcome');
+    expect(panel.textContent).toContain('Nous · free tier');
   });
 });

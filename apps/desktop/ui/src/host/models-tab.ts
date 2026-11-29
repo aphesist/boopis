@@ -45,8 +45,6 @@ export const realModelsDeps = (closeSettings: () => void): ModelsDeps => ({
   login: async (provider) => (await import('./connectors-bridge')).tauriConnectorsBridge().login(provider)
 });
 
-const SCOPE = 'A task moves up only when its gate fails.';
-
 const esc = (t: string): string => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 
 /** a tier's second line: its name, and when governed mode will not run it, that, or that it is a heavy model the user chose (ADR-0037) */
@@ -75,10 +73,10 @@ const button = (label: string, id: string): string => kit.html.button({ label, s
     The heavy models (Fable, Carbon, Grok) are on a ladder only when their switch, right under the status, is on. The allowed list and the
     heavy mark are the plugin's data file as the host reads it, never typed here. */
 export function governedRows(view: ModelsView | { error: string }): RowOpts[] {
-  if ('error' in view) return [{ label: 'Governed mode', sub: `Not read: ${view.error}` }];
+  if ('error' in view) return [{ label: 'Governed mode', sub: view.error }];
   const g = view.governed;
   const status: RowOpts = g.available
-    ? { label: 'Status', sub: view.state === 'set' ? 'Every tier is a frontier model.' : 'Uses the built-in ladder: Opus on your Anthropic key.', value: 'Available' }
+    ? { label: 'Status', ...(view.state === 'set' ? {} : { sub: 'Runs Opus on your Anthropic key.' }), value: 'Available' }
     : {
       label: 'Status',
       sub: g.why ?? 'Needs one of the allowed models above.',
@@ -95,15 +93,15 @@ export function governedRows(view: ModelsView | { error: string }): RowOpts[] {
 /** the ladder section's rows for what the host read, or for why it could not: each tier a row (its model, its name), cheapest first; the
     first is where a task starts */
 export function ladderRows(view: ModelsView | { error: string }): RowOpts[] {
-  if ('error' in view) return [{ label: 'Tiers', sub: `The ladder can’t be read: ${view.error}` }];
+  if ('error' in view) return [{ label: 'Tiers', sub: view.error }];
   if (view.state === 'set') {
     return [
-      { label: 'Tiers', sub: `Cheapest first. ${SCOPE}` },
+      { label: 'Tiers', sub: 'Cheapest first, climbing when a gate fails.' },
       ...view.tiers.map((t, i): RowOpts => ({ label: modelMark.called(t.model) || t.model, value: tierRule(view, t), attrs: { 'data-tier': String(i), ...(i === 0 ? { 'aria-current': 'step' } : {}) } }))
     ];
   }
   if (view.state === 'default') return [{ label: 'Tiers', sub: 'The built-in ladder: Opus.' }];
-  return [{ label: 'Tiers', sub: 'The saved ladder can’t be shown. Change models saves a new one.' }];
+  return [{ label: 'Tiers', sub: 'The saved ladder can’t be shown.' }];
 }
 
 const section = (panel: HTMLElement, id: string): HTMLElement => {
@@ -142,7 +140,7 @@ export async function mountModels(panel: HTMLElement, deps: ModelsDeps): Promise
       ...(deps.login ? { login: deps.login } : {}), ...(deps.chatgpt ? { chatgpt: deps.chatgpt } : {})
     });
   } else {
-    fill(providersEl, kit.section('Providers', kit.html.card({ variant: 'settings', rows: [{ label: 'Providers', sub: 'Not read: the host is not connected.' }] })).replace('<h3 ', '<h3 id="hx-set-providers-h" '));
+    fill(providersEl, kit.section('Providers', kit.html.card({ variant: 'settings', rows: [{ label: 'Providers', sub: 'The host is not connected.' }] })).replace('<h3 ', '<h3 id="hx-set-providers-h" '));
   }
   /* one read of the host feeds governed mode and the ladder */
   const drawAll = async (): Promise<void> => {

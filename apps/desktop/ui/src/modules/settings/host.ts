@@ -39,7 +39,7 @@ async function realDiagnostics(): Promise<DiagnosticsHost> {
     async measure(ms) {
       const rate = m.hz((await m.loadReport().catch(() => null))?.frame_rate.refresh_millihertz);
       frames = await m.measureFrames(ms);
-      return m.describeFrames(frames, rate) + ': Copy report includes it';
+      return m.describeFrames(frames, rate);
     },
     gpuPage: () => m.openGpuPage(),
     async gpu() {
@@ -49,7 +49,7 @@ async function realDiagnostics(): Promise<DiagnosticsHost> {
         policy,
         lines: (chosen) => {
           const pending = chosen !== g.policy && g.policy_source !== 'environment';
-          const lines: string[] = [g.policy_source === 'environment' ? `BOOPIS_GPU (${m.gpuLabel(g.policy)}) overrides this.` : pending ? 'Applies after a restart.' : g.restart_advice ? `Restart to switch to the ${g.restart_advice === 'to_dedicated' ? 'dedicated' : 'integrated'} GPU.` : `Running on the ${g.set.length ? 'dedicated' : 'integrated'} GPU.`];
+          const lines: string[] = [g.policy_source === 'environment' ? `BOOPIS_GPU (${m.gpuLabel(g.policy)}) overrides this.` : pending ? 'Applies after a restart.' : g.restart_advice ? `Restart to switch to the ${g.restart_advice === 'to_dedicated' ? 'dedicated' : 'integrated'} GPU.` : g.set.length ? 'Running on the dedicated GPU.' : 'Running on the system’s default GPU.'];
           if (g.warning === 'may_crash_on_wayland') lines.push('The dedicated GPU may show a blank window here.');
           return lines;
         },

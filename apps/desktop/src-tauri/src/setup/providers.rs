@@ -500,18 +500,20 @@ pub fn governed_view(state: LadderState, tiers: &[LadderTier], keys: &Keys) -> G
         })
         .collect();
     let why = match state {
-        LadderState::Set => non_frontier(tiers).into_iter().next(),
-        LadderState::Default if !keys.has("anthropic.key") && keys.has("xai.key") => Some(
-            "no ladder is saved, and the only frontier model an xAI key reaches is Grok 4.7 or later, a heavy model that governed mode runs only when you turn it on. Turn on Grok below".to_owned(),
-        ),
-        LadderState::Default if !keys.has("anthropic.key") => Some(format!(
-            "no ladder is saved, and boopis's own ladder runs on Claude through an Anthropic key, which is not set up; governed mode runs only on {}",
-            crate::frontier::allowed_sentence()
-        )),
+        LadderState::Set => checks
+            .iter()
+            .find(|c| !c.frontier)
+            .map(|c| format!("The {} tier is not a frontier model.", c.name)),
+        LadderState::Default if !keys.has("anthropic.key") && keys.has("xai.key") => {
+            Some("Turn on Grok, the only frontier model your xAI key reaches.".to_owned())
+        }
+        LadderState::Default if !keys.has("anthropic.key") => {
+            Some("Needs an Anthropic key or a ladder of frontier models.".to_owned())
+        }
         LadderState::Default => None,
-        LadderState::Unreadable => Some(
-            "the saved ladder does not read as a list of named tiers, so governed mode cannot use it".to_owned(),
-        ),
+        LadderState::Unreadable => {
+            Some("The saved ladder can't be read as named tiers.".to_owned())
+        }
     };
     GovernedView {
         allowed: crate::frontier::allowed(),

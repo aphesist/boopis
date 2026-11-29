@@ -61,7 +61,7 @@ export function approvalsPage(rules: RulesSource | undefined = data().rules): Pa
     const keepKey = keep ? ['data-rule-switch', 'data-rule-edit', 'data-draft-save', 'data-rule-save'].map((a) => (keep.hasAttribute(a) ? '[' + a + '="' + CSS.escape(keep.getAttribute(a) ?? '') + '"]' : '')).find(Boolean) : '';
     if (!view && !readOnce) { fill(body, '<p class="k7-page__note" role="status">Reading your rules.</p>'); return; }
     if (!view) {
-      fill(body, kit.html.notice({ tone: 'red', icon: 'shield', title: 'Rules can’t be read, so every action asks.', text: readError ? ' ' + readError : '', actions: [{ label: 'Read again', value: 'reread' }] }));
+      fill(body, kit.html.notice({ tone: 'red', icon: 'shield', title: 'Every action asks until the rules can be read.', text: readError ? ' ' + readError : '', actions: [{ label: 'Read again', value: 'reread' }] }));
       return;
     }
     const v = view;
@@ -70,11 +70,11 @@ export function approvalsPage(rules: RulesSource | undefined = data().rules): Pa
     const drafts = all.filter(isDraft), asks = all.filter((r) => r.type === 'ask'), allowed = all.filter((r) => r.type === 'exception' && !isDraft(r));
     const on = asks.filter((r) => r.enabled).length;
     const change = last ? kit.html.systemLine({ icon: 'sliders', text: last.what, action: 'Undo', attrs: { 'data-last': '' } }) : '';
-    const reviewerSub = v.reviewerStatus === 'none' ? 'No reviewer yet, so checks hold actions.' : v.reviewerStatus === 'failing' ? 'Failing, so checks hold actions until it answers.' : 'Checks each action against your rules.';
+    const reviewerSub = v.reviewerStatus === 'none' ? 'Checks wait for you until one is connected.' : v.reviewerStatus === 'failing' ? 'Not answering, and checks wait for you.' : 'Checks each action against your rules.';
     fill(body,
       outside +
       (drafts.length ? sectionOf('Drafts', drafts.map((r) => draftBlock(r, v)).join(''), { 'data-part': 'drafts', id: 'hx-set-drafts' }) : '') +
-      (asks.length ? card('Your approval rules, for every bot', asks, 'asks', on + ' on') : sectionOf('Your approval rules, for every bot', kit.html.emptyState({ text: 'No rules, so nothing asks.' }), { 'data-part': 'asks' })) +
+      (asks.length ? card('Your approval rules, for every bot', asks, 'asks', on + ' on') : sectionOf('Your approval rules, for every bot', kit.html.emptyState({ text: 'No rules yet.' }), { 'data-part': 'asks' })) +
       (adding ? editor(null) : '<div class="hx-set__acts">' + buttonHTML('Add a rule', { attrs: { 'data-rule-add': '' } }) + '</div>') +
       card('Bots go ahead without asking', allowed, 'allowed') +
       '<p class="k7-page__note">Anything not on the list runs on its own.</p>' +
@@ -152,7 +152,7 @@ export function approvalsPage(rules: RulesSource | undefined = data().rules): Pa
       const v = view;
       const pick = (): void => openSelect(sel, {
         label: 'Reviewer model', value: v.reviewer.mode === 'auto' ? 'auto' : (v.reviewer.provider ?? '') + '/' + (v.reviewer.model ?? ''),
-        choices: [{ value: 'auto', label: 'Automatic', desc: 'The cheapest model you have connected' }, ...reviewers.map((c) => ({ value: c.provider + '/' + c.model, label: c.model, desc: c.provider + (c.estimateUsd != null ? ', about $' + c.estimateUsd.toFixed(4) + ' a check' : '') }))],
+        choices: [{ value: 'auto', label: 'Automatic', desc: 'Your cheapest connected model' }, ...reviewers.map((c) => ({ value: c.provider + '/' + c.model, label: c.model, desc: c.provider + (c.estimateUsd != null ? ', about $' + c.estimateUsd.toFixed(4) + ' a check' : '') }))],
         onPick: (val2) => {
           const c = reviewers.find((x) => x.provider + '/' + x.model === val2) ?? null;
           run(async () => { const problems = await src.setReviewer(val2 === 'auto' ? 'auto' : 'pinned', c); if (problems.length) kit.notify('The reviewer could not be set for: ' + problems.join('; ')); }, null);

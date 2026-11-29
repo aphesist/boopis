@@ -38,7 +38,7 @@ export function inWords(ms: number): string {
 const clock = (ms: number): string => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 /** when a limit lifts, as Hermes said it; '' when Hermes did not say */
 export function resetText(resetsAtMs: number | null, now: number): string {
-  return resetsAtMs === null ? '' : resetsAtMs <= now ? 'It should lift shortly.' : `The provider says it lifts ${inWords(resetsAtMs - now)}, at ${clock(resetsAtMs)}.`;
+  return resetsAtMs === null ? '' : resetsAtMs <= now ? 'Lifts shortly.' : `Lifts ${inWords(resetsAtMs - now)}, at ${clock(resetsAtMs)}.`;
 }
 
 const FREE_TITLES: Readonly<Record<string, string>> = {
@@ -75,18 +75,18 @@ export function gaugesOf(options: ModelOptionsResult | null | undefined): GaugeV
 export interface PlanInput { status: FreeTierStatusResult | null; options: ModelOptionsResult | null; limit: LimitView | null }
 
 /** what to say about the plan: Hermes's own words and numbers, and where it said nothing, that it said nothing */
-export function planView({ status, options, limit }: PlanInput, now = Date.now()): PlanView {
+export function planView({ status, options, limit }: PlanInput, _now = Date.now()): PlanView {
   const gauges = gaugesOf(options);
-  const note = gauges.length ? null : 'No usage figures are reported for this plan. Its limits show here when one is reached.';
+  const note = gauges.length ? null : 'Limits show here when one is reached.';
   const base = { gauges, gaugesNote: note, limit, checking: !!status?.challenge, label: status?.label ?? '', model: status?.model ?? null };
-  if (!status) return { ...base, kind: 'unknown', state: 'unknown', detail: 'boopis\'s engine did not report the plan.', gaugesNote: gauges.length ? null : 'No usage figures were reported.', model: null };
+  if (!status) return { ...base, kind: 'unknown', state: 'unknown', detail: '', gaugesNote: null, model: null };
   if (status.error && !status.available) {
-    const wait = status.retry_after ? ` It suggests trying again ${inWords(status.retry_after * 1000)}.` : '';
-    return { ...base, kind: 'none', state: 'failed', detail: `${status.error}.${wait}`.replace(/\.\./g, '.'), gaugesNote: null };
+    const wait = status.retry_after ? `, try again ${inWords(status.retry_after * 1000)}` : '';
+    return { ...base, kind: 'none', state: 'failed', detail: `${status.error.replace(/\.$/, '')}${wait}.`, gaugesNote: null };
   }
-  if (status.available) return { ...base, kind: 'free', state: 'ready', detail: `${status.label || 'Free tier'}: one model${status.model ? `, ${status.model}` : ''}, no account.` + (limit ? ` ${limitTitle(limit.code)}.${limit.message ? ' ' + limit.message : ''} ${resetText(limit.resetsAtMs, now)}`.trimEnd() : '') };
-  if (status.enabled) return { ...base, kind: 'none', state: 'claimable', detail: 'The free tier is not set up yet. Choose it in setup.', gaugesNote: null };
-  return { ...base, kind: 'none', state: 'unavailable', detail: 'The free tier is not in use here.', gaugesNote: null };
+  if (status.available) return { ...base, kind: 'free', state: 'ready', detail: limit ? limitTitle(limit.code) + '.' : 'One model, no account.' };
+  if (status.enabled) return { ...base, kind: 'none', state: 'claimable', detail: 'Set it up with Change models.', gaugesNote: null };
+  return { ...base, kind: 'none', state: 'unavailable', detail: '', gaugesNote: null };
 }
 
 /** the last limit a turn named, kept so Settings and Diagnostics can show it after the notice is gone */
@@ -104,7 +104,7 @@ export async function loadPlan(client: Asker, now = Date.now()): Promise<PlanVie
 
 /** the plan lines of the Diagnostics report: one fact a line */
 export function planLines(p: PlanView, now = Date.now()): string[] {
-  const out = [`models plan: ${p.kind}${p.state === 'unknown' ? '' : ` (${p.state})`}${p.label ? `, ${p.label}` : ''}${p.model ? `, model ${p.model}` : ''}`, `  ${p.detail}`];
+  const out = [`models plan: ${p.kind}${p.state === 'unknown' ? '' : ` (${p.state})`}${p.label ? `, ${p.label}` : ''}${p.model ? `, model ${p.model}` : ''}`, ...(p.detail ? [`  ${p.detail}`] : [])];
   if (p.checking) out.push('  a browser check from the account service is running');
   for (const g of p.gauges) out.push(`  ${g.provider} ${g.title}: ${String(g.usedPercent)}% used${g.resetsAtMs === null ? '' : `, resets ${inWords(g.resetsAtMs - now)}`}`);
   if (p.gaugesNote) out.push(`  ${p.gaugesNote}`);

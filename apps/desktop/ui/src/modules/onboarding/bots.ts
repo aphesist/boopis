@@ -96,7 +96,7 @@ async function exchange(src: OnboardingSource): Promise<string> {
       const rows = S.rules.map((r) => ruleRow({ key: r.id, text: r.text, enabled: r.enabled }));
       return time + you(S.you) + say('Before they start: these are the things every bot asks you about first. Keep, edit or remove any of them.') +
         kit.html.askCard({ variant: 'form', state: 'asked', who: 'Your approval rules, for every bot', lead: '<span class="hx-ob__glyph" aria-hidden="true">' + icon('shield', { size: 's' }) + '</span>', word: { text: String(on) + ' on' }, ask: 'Your bots ask you before',
-          fields: S.rules.length ? kit.html.card({ variant: 'settings', rows, attrs: { 'data-mark-reveal': 'hover' } }) : kit.html.emptyState({ text: 'No rules yet.' }), effect: BUILT_IN.replace(/^Built in: /, 'Built in, whatever the list says: '),
+          fields: S.rules.length ? kit.html.card({ variant: 'settings', rows, attrs: { 'data-mark-reveal': 'hover' } }) : kit.html.emptyState({ text: 'No rules yet.' }), effect: BUILT_IN,
           answers: [{ label: 'Keep these rules', primary: true, value: 'keep' }, { label: 'Add a rule', value: 'add' }, { label: 'Open in Settings', value: 'settings' }], attrs: { 'data-ob': 'rules' } });
     }
     case 'built':

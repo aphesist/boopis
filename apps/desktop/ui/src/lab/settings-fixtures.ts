@@ -85,7 +85,7 @@ export const fakeDiagnostics = (): DiagnosticsHost => ({
   report: async () => 'boopis 0.2.0\nrenderer: WebKitGTK 2.54.2, GPU',
   measure: async () => '60 fps, p95 17 ms over 5 s: Copy report includes it',
   gpuPage: async () => undefined,
-  gpu: async () => ({ policy: 'auto', lines: (chosen) => [chosen !== 'auto' ? 'Applies after a restart.' : 'Running on the integrated GPU.'], restart: (chosen) => chosen !== 'auto' }),
+  gpu: async () => ({ policy: 'auto', lines: (chosen) => [chosen !== 'auto' ? 'Applies after a restart.' : 'Running on the system’s default GPU.'], restart: (chosen) => chosen !== 'auto' }),
   setGpu: async () => undefined,
   restart: async () => undefined
 });

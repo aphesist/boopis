@@ -18,7 +18,7 @@ export function diagnosticsPage(): Page {
   const draw = (): void => {
     if (!host) { fill(body, kit.html.emptyState({ text: 'Diagnostics are in the desktop app.' })); return; }
     fill(body,
-      section('Graphics', [{ label: 'Graphics card', sub: (gpu ? gpu.lines(chosen) : ['Reading what runs now.']).join(' '), control: (gpu ? segHTML('gpu', 'Graphics card', [{ value: 'auto', label: 'Auto' }, { value: 'integrated', label: 'Integrated' }, { value: 'dedicated', label: 'Dedicated' }], chosen) : '') + (gpu?.restart(chosen) ? actionsHTML(buttonHTML('Restart to switch', { attrs: { 'data-act': 'restart' } })) : '') }], { 'data-part': 'gpu' }) +
+      section('Graphics', [{ label: 'Graphics card', sub: (gpu ? gpu.lines(chosen) : ['Reading what runs now.']).join(' · '), control: (gpu ? segHTML('gpu', 'Graphics card', [{ value: 'auto', label: 'Auto' }, { value: 'integrated', label: 'Integrated' }, { value: 'dedicated', label: 'Dedicated' }], chosen) : '') + (gpu?.restart(chosen) ? actionsHTML(buttonHTML('Restart to switch', { attrs: { 'data-act': 'restart' } })) : '') }], { 'data-part': 'gpu' }) +
       section('Renderer', [
         { label: 'Graphics renderer', sub: measured ? 'Includes the frames you measured.' : 'For when the app is slow or blank.', control: buttonHTML('Copy report', { attrs: { 'data-act': 'copy' } }) },
         { label: 'Motion', sub: 'Move the pointer along the dock for 5 seconds.', control: buttonHTML('Measure frames', { variant: 'ghost', attrs: { 'data-act': 'measure' } }) },
@@ -45,7 +45,7 @@ export function diagnosticsPage(): Page {
     switch (b.dataset['act']) {
       case 'restart': void h.restart().catch(fail); return;
       case 'copy': void h.report(measured).then(async (text) => { try { await navigator.clipboard.writeText(text); kit.notify('Copied'); } catch { kit.notify('Copy is blocked here'); } }, fail); return;
-      case 'measure': kit.notify('Measuring: move the pointer along the dock', { ms: 6000 }); void h.measure(5000).then((words) => { measured = true; kit.notify(words, { ms: 6000 }); draw(); }, fail); return;
+      case 'measure': kit.notify('Move the pointer along the dock', { ms: 6000 }); void h.measure(5000).then((words) => { measured = true; kit.notify(words, { ms: 6000 }); draw(); }, fail); return;
       case 'gpu-page': void h.gpuPage().catch(fail); return;
       default: return;
     }

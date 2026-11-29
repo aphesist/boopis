@@ -205,7 +205,7 @@ describe('Approvals', () => {
     const rows = [...page().querySelectorAll('[data-rule]')];
     expect(rows).toHaveLength(8);
     expect(rows[0]?.querySelector('.k7-row > [data-kit~="Switch"]')).not.toBeNull();
-    expect(rows[0]?.textContent).toContain('default');
+    expect(rows[0]?.querySelector('.k7-row__value'), 'a shipped rule carries no "default" word').toBeNull();
     expect(page().querySelector('.k7-shead__count')?.textContent).toBe('8 on');
     expect(page().textContent).toContain('Anything not on the list runs on its own.');
   });
@@ -292,9 +292,9 @@ describe('Approvals', () => {
   });
   it('rules that cannot be read say so in the spec\'s words; an empty list says nothing asks', async () => {
     await open(fakeRules({ unreadable: true }));
-    expect(page().textContent).toContain('Rules can’t be read, so every action asks.');
+    expect(page().textContent).toContain('Every action asks until the rules can be read.');
     await open(fakeRules({ rules: [] }));
-    expect(page().textContent).toContain('No rules, so nothing asks.');
+    expect(page().textContent).toContain('No rules yet.');
   });
   it('Restore defaults asks first; the reviewer is a select of Automatic and the ranked models', async () => {
     await open(rules);
@@ -316,7 +316,7 @@ describe('Approvals', () => {
     expect(page().textContent).not.toContain('kai may force-push');
     expect(page().textContent).not.toContain('nina may restart');
     expect(page().querySelector('[data-part="allowed"]')).toBeNull();
-    expect(page().querySelector('[data-part="built-in"]')?.textContent).toContain('no bot can answer an approval for you');
+    expect(page().querySelector('[data-part="built-in"]')?.textContent).toContain('Bots can’t approve for you');
     const line = q('[data-part="own"]');
     /* the mock: nina asks before deploying, nimbus may never message people; kai has a draft, nina an exception too */
     expect([...line.querySelectorAll('[data-own-bot]')].map((a) => a.textContent)).toEqual(['nina', 'kai', 'nimbus']);
@@ -518,7 +518,7 @@ describe('Appearance, Keyboard, Diagnostics', () => {
     boot({ desktop: true });
     openSettings('diagnostics');
     await tick(6);
-    expect(rowOf('Graphics card').textContent).toContain('Running on the integrated GPU');
+    expect(rowOf('Graphics card').textContent).toContain('Running on the system’s default GPU');
     q<HTMLElement>('[data-set="gpu"] [data-value="dedicated"]').click();
     await tick(6);
     expect(rowOf('Graphics card').textContent).toContain('Applies after a restart.');

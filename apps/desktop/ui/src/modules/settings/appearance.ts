@@ -14,7 +14,7 @@ import type { AccentId, UiSize, WindowControlsPref } from '../../core/settings';
 import { onWindowChange, setWindowPref, windowPref } from '../shell/window';
 import { setLook } from '../../styles/v7-look';
 import { themeApi } from '../../styles/theme';
-import { canZoom, onUiSizeChange, setUiSize, uiSize } from '../shell/ui-size';
+import { onUiSizeChange, setUiSize, uiSize } from '../shell/ui-size';
 import { pageEl, fill } from './page';
 import type { Page } from './page';
 import { openSelect, section, segHTML, selectHTML, switchHTML } from './rows';
@@ -57,18 +57,15 @@ export function wireLook(host: HTMLElement, redraw: () => void): void {
 }
 
 const SIZE_LABELS: Readonly<Record<UiSize, string>> = { default: 'Default', larger: 'Larger', largest: 'Largest' };
-/* the size needs words only where it cannot apply (a browser, the lab): the label says the rest (RULES section 7) */
-const sizeHint = (): string | undefined => (canZoom() ? undefined : 'Applies in the desktop app.');
 const setRail = (v: unknown): void => { saveChrome({ ...loadChrome(), rail: v === 'a' || v === 'b' ? v : 'auto' }); emit('hx:chrome', {}); };
 
 export function appearancePage(): Page {
   const { el, body } = pageEl('appearance', 'Appearance');
   const draw = (): void => {
-    const hint = sizeHint();
     fill(body,
       section('Theme', lookRows(), { 'data-part': 'look' }) +
       section('Size', [
-        { label: 'Interface size', ...(hint ? { sub: hint } : {}), control: segHTML('size', 'Interface size', UI_SIZES.map((s) => ({ value: s, label: SIZE_LABELS[s] })), uiSize()) },
+        { label: 'Interface size', control: segHTML('size', 'Interface size', UI_SIZES.map((s) => ({ value: s, label: SIZE_LABELS[s] })), uiSize()) },
         { label: 'Rail size', control: segHTML('rail', 'Rail size', [{ value: 'auto', label: 'Automatic' }, { value: 'a', label: 'Standard' }, { value: 'b', label: 'Compact' }], loadChrome().rail) }
       ], { 'data-part': 'size' }) +
       section('Dock', [
