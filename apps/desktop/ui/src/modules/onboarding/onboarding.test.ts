@@ -5,8 +5,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { allRows, foundRows, keyMeaning, keyTiles, nameOf, offerRows, planTiles, primaryOf } from './model';
 import { runFirstRun, percentOf } from './setup';
-import { ledger, startParts, writeLedger } from './ledger';
-import { AT_MODELS, DONE, FOUND, NOT_SIGNED_IN, OLLAMA, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
+import { ledger, markSetup, setupMark, startParts, writeLedger } from './ledger';
+import { AT_MODELS, DONE, FOUND, NO_ENGINE, NOT_SIGNED_IN, OLLAMA, REFUSED, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 import { way } from '../../data/providers';
 import { launchCanvas } from '../session/s0';
 import type { LaunchView } from '../session/s0';
@@ -182,6 +182,46 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     expect(document.querySelector('[data-kit~="Notice"]')?.textContent).toContain('Recorded example.');
     press('[data-fr-reading] [data-kit~="MenuRow"]'); await flush();
     expect(title()).toBe('Keep reading your drafts?');
+  });
+});
+
+/* QA on 0.1.10: the first run dead-ended (G1, G2) and a relaunch began again at the welcome (G5) */
+describe('scene: the first run never dead-ends', { timeout: 15000 }, () => {
+  const open = (host: ScriptedSetup, states = providerStates(FOUND)): void => { void runFirstRun(host, document.body, { providers: providersHost(states), signins: signinsFor(), windowControls: controls }); };
+  it('Skip lands in the app from every step: the welcome, the model question, no engine, a refused model', async () => {
+    for (const [name, script, step] of [['welcome', [AT_MODELS, DONE], null], ['model', [AT_MODELS, DONE], 'start'], ['no engine', [NO_ENGINE], 'start']] as const) {
+      document.body.replaceChildren(); localStorage.clear();
+      open(new ScriptedSetup([...script]));
+      await flush();
+      if (step) { press('[data-setup="' + step + '"]'); await flush(); }
+      press('[data-setup="skip"]'); await flush();
+      expect(document.querySelector('.hx-first-run'), name).toBeNull();
+      expect(setupMark(), name).toBe('skipped');
+    }
+  });
+  it('a model the engine refuses: the choice is dropped, the question comes back with one sentence, and that way is not offered again', async () => {
+    const host = new ScriptedSetup([AT_MODELS, REFUSED, AT_MODELS, DONE]);
+    open(host);
+    await flush();
+    press('[data-setup="start"]'); await flush();
+    expect(document.querySelector('[data-fr-models] [aria-checked="true"]')?.textContent).toContain('Claude');
+    press('[data-setup="use"]'); await flush(); await flush();
+    expect(host.reopened).toBe(1);
+    expect(title()).toBe('A model to think with');
+    expect(document.querySelector('.k7-setup [data-kit~="Notice"]')?.textContent?.trim()).toBe('This engine does not include the Claude subscription.');
+    expect(document.querySelector('[data-fr-models]')?.textContent).not.toContain('Claude Code, signed in');
+    expect(document.querySelector('[data-setup="retry"]'), 'never Try again alone').toBeNull();
+  });
+  it('a skipped setup opens the app on the next launch; one started resumes at the host\'s step, not the welcome', async () => {
+    markSetup('skipped');
+    open(new ScriptedSetup([AT_MODELS]));
+    await flush();
+    expect(document.querySelector('.hx-first-run')).toBeNull();
+    document.body.replaceChildren(); localStorage.clear();
+    markSetup('started');
+    open(new ScriptedSetup([AT_MODELS, DONE]));
+    await flush();
+    expect(title()).toBe('A model to think with');
   });
 });
 

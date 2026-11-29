@@ -21,9 +21,41 @@ export function ledger(): Ledger {
   return { sessions: SESSIONS.includes(s as SessionsPart) ? (s as SessionsPart) : 'done', bots: BOTS.includes(b as BotsPart) ? (b as BotsPart) : 'done' };
 }
 export function writeLedger(patch: Partial<Ledger>): void {
-  const now = ledger();
-  writeJSON(KEYS.onboarding, { version: 3, sessions: patch.sessions ?? now.sessions, bots: patch.bots ?? now.bots });
+  const now = ledger(), o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {};
+  writeJSON(KEYS.onboarding, { ...o, version: 3, sessions: patch.sessions ?? now.sessions, bots: patch.bots ?? now.bots });
   emit('hx:onboarding', ledger());
+}
+
+/* Where setup itself stands for this computer (QA on 0.1.10, G1 and G5: a skip did nothing and every launch came back to the screen
+   that failed; a relaunch began at the welcome again). `started`: the person pressed Let's start, so a relaunch resumes at the step the
+   host is on; `skipped`: setup was skipped and the app opens straight away (Settings › General › Getting started runs it again);
+   `refused`: the ways the engine refused here, never offered again on this computer. The host keeps the steps themselves. */
+export type SetupMark = 'none' | 'started' | 'skipped';
+export function setupMark(): SetupMark {
+  const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['setup'];
+  return v === 'started' || v === 'skipped' ? v : 'none';
+}
+export function markSetup(mark: SetupMark): void {
+  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: 3 };
+  writeJSON(KEYS.onboarding, { ...o, setup: mark });
+}
+export function refusedWays(): string[] {
+  const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['refused'];
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+export function refuseWay(way: string): void {
+  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: 3 };
+  writeJSON(KEYS.onboarding, { ...o, refused: [...new Set([...refusedWays(), way])] });
 }
 /** setup has just run on a new computer: the Sessions part comes next (or not, when setup was skipped) and the Bots part after it */
 export function startParts(skipped: boolean): void { writeLedger({ sessions: skipped ? 'skipped' : 'careful', bots: 'todo' }); }
+
+/* whether the boopis bot's own part follows setup (`DataProvider.onboarding`, from the host's `onboarding-v1` once it carries it): known
+   only once a provider is up, which is after setup, so the last provider's answer is kept for the next first run's hello (owner test 1,
+   finding 6: the lede promises the bots' part only where it exists) */
+export function knownGuided(): boolean { return readJSON<Record<string, unknown>>(KEYS.onboarding)?.['guided'] === true; }
+export function rememberGuided(on: boolean): void {
+  if (knownGuided() === on) return;
+  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: 3 };
+  writeJSON(KEYS.onboarding, { ...o, guided: on });
+}

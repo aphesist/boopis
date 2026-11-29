@@ -39,7 +39,7 @@ import { logger } from '../../core/log';
 import { asV7 } from '../session/s0';
 import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, offerRows, planTiles, primaryOf } from './model';
 import type { LabTile, ModelRow } from './model';
-import { startParts } from './ledger';
+import { markSetup, refuseWay, refusedWays, setupMark, startParts } from './ledger';
 
 const log = logger('first-run');
 
@@ -158,6 +158,7 @@ function handOff(root: HTMLElement): void {
 export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = document.body, opts: FirstRunOptions = {}): Promise<void> {
   const check = await bridge.check();
   if (!check.needed) return;
+  if (!opts.autostart && setupMark() === 'skipped') return;   /* skipped: the app opens; Settings › General › Getting started runs it again */
   const root = asV7(document.createElement('div'));
   root.className = 'hx-first-run';
   root.setAttribute('role', 'dialog');
@@ -173,7 +174,13 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
   const deps = (): SetupSignins => (signins ??= tauriSignins());
 
   return new Promise<void>((resolve) => {
-    let screen: Screen = opts.autostart ? { k: 'working', progress: null } : { k: 'hello' };
+    /* a relaunch after Let's start resumes at the step the host is on, never the welcome again (QA on 0.1.10, G5) */
+    const resume = !opts.autostart && setupMark() === 'started';
+    let screen: Screen = opts.autostart || resume ? { k: 'working', progress: null } : { k: 'hello' };
+    /* the ways the engine refused on this computer are not offered again (QA, G1); the last way used, to remember a refusal by */
+    const refused = new Set(refusedWays());
+    let lastWay: string | null = null, refusalNote = '';
+    const takeNote = (): string => { const n = refusalNote; refusalNote = ''; return n; };
     let status: SetupStatus | null = null;
     let states: ReadonlyMap<string, ProviderState> = new Map();
     let skipping = false, busy = false, typedKey = '';
@@ -183,6 +190,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
 
     const leave = (): void => {
       stopSignin(); detach(); useFormsHost(null);
+      if (!opts.autostart) markSetup(skipping ? 'skipped' : 'none');
       if (!opts.autostart) startParts(skipping);
       handOff(root);
       resolve();
@@ -228,10 +236,19 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const st = status;
       if (!st) return page({ ...helloPage(null), noticeHTML: error ? kit.html.notice({ tone: 'red', icon: 'alert', text: error }) : '' });
       const form = st.form ?? null;
-      if (form?.form_id === 'setup.ladder') { screen = { k: 'model', mode: 'found', chosen: null, error, busy: false }; void readProviders(true); return; }
+      if (form?.form_id === 'setup.ladder') { screen = { k: 'model', mode: 'found', chosen: null, error: error || takeNote(), busy: false }; void readProviders(true); return; }
       if (form) return drawForm(form, error);
       /* a step stopped: what failed in boopis's words, and the way out (no engine: the documented install command) */
       const stopped = st.steps.find((x) => x.state === 'blocked');
+      /* the engine refused the model chosen (QA, G1: "This engine does not include the Claude subscription" with Try again alone, which
+         failed the same way on every launch): the choice is dropped, that way is not offered again here, and the model question comes
+         back with the reason in one sentence */
+      if (stopped && stopped.id === 'models' && bridge.reopen) {
+        if (lastWay) { refuseWay(lastWay); refused.add(lastWay); }
+        refusalNote = (stopped.detail || stopped.title).split(/(?<=\.)\s/)[0] ?? '';
+        void bridge.reopen().then(() => run(null), (e: unknown) => { const said = takeNote(); log.warn('the model question did not reopen', asHostError(e).code); screen = { k: 'status', error: said }; page({ title: 'A model to think with', lede: said || stopped.title, mark: 'top', markState: 'sleeping', actions: [{ label: 'Try again', primary: true, value: 'retry' }], skip: skip() }); });
+        return;
+      }
       if (stopped) {
         return page({
           title: 'Getting boopis ready', lede: stopped.detail || stopped.title, mark: 'top', markState: 'sleeping',
@@ -266,7 +283,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const p = ((status?.form?.schema as { properties?: Record<string, { enum?: unknown[] }> } | null)?.properties ?? {})['choice'];
       return (p?.enum ?? []).map(String);
     };
-    const rowsFor = (mode: ModelMode): ModelRow[] => (mode === 'found' ? foundRows(states).slice(0, 3) : mode === 'offer' ? offerRows() : allRows(states));
+    const usable = (rows: ModelRow[]): ModelRow[] => rows.filter((r) => !refused.has(r.way));
+    const rowsFor = (mode: ModelMode): ModelRow[] => usable(mode === 'found' ? foundRows(states) : mode === 'offer' ? offerRows() : allRows(states)).slice(0, mode === 'found' ? 3 : Infinity);
     const readProviders = async (probe: boolean): Promise<void> => {
       if (!providers) { if (status?.form) drawForm(status.form, ''); return; }
       const [list, local] = await Promise.allSettled([providers.list(), probe ? providers.probe() : Promise.resolve([] as ProviderState[])]);
@@ -275,7 +293,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (local.status === 'fulfilled') for (const s of local.value) next.set(s.way, s);
       states = next;
       if (screen.k !== 'model') return;
-      const mode: ModelMode = screen.mode === 'all' ? 'all' : foundRows(states).length ? 'found' : 'offer';
+      const mode: ModelMode = screen.mode === 'all' ? 'all' : usable(foundRows(states)).length ? 'found' : 'offer';
       const rows = rowsFor(mode);
       const chosen = rows.find((r) => r.way === (screen as { chosen: string | null }).chosen)?.way ?? rows[0]?.way ?? null;
       screen = { ...screen, mode, chosen, error: list.status === 'rejected' ? asHostError(list.reason).message : screen.error };
@@ -364,6 +382,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     /* the chosen row: use what is there, take a key, or sign in */
     const useRow = async (r: ModelRow): Promise<void> => {
       if (screen.k !== 'model') return;
+      lastWay = r.way;
       screen = { ...screen, busy: true, error: '' }; draw();
       const cat = catalogueWay(r.way);
       try {
@@ -521,12 +540,20 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const b = t.closest<HTMLElement>('[data-setup]');
       if (!b || (b as HTMLButtonElement).disabled) return;
       const v = b.dataset['setup'];
-      if (v === 'start') { void run(null); return; }
+      if (v === 'start') { markSetup('started'); void run(null); return; }
+      /* Skip always lands in the app, whatever the host answers (QA, G1 and G2: it did nothing on a refused model or with no engine).
+         Where the model question is open the free models (or "later") are asked for on the way, and the app opens without waiting */
       if (v === 'skip') {
         skipping = true;
-        if (screen.k === 'hello') { void run(null); return; }
-        if (screen.k === 'model') { void answerLadder(offered().includes('later') ? 'later' : 'free').catch((err: unknown) => { if (screen.k === 'model') { screen = { ...screen, error: String(err instanceof Error ? err.message : err) }; draw(); } }); return; }
-        if (screen.k === 'try' || status?.done) { leave(); return; }
+        void (async () => {
+          try {
+            const st = status?.form?.form_id === 'setup.ladder' ? status : await bridge.advance(null);
+            if (st.form?.form_id !== 'setup.ladder') return;
+            const offers = ((((st.form.schema as { properties?: Record<string, { enum?: unknown[] }> } | null)?.properties ?? {})['choice'])?.enum ?? []).map(String);
+            await bridge.advance({ form_id: 'setup.ladder', cancelled: false, values: { choice: offers.includes('later') ? 'later' : 'free' }, secrets: {} });
+          } catch (err) { log.warn('skip: the free models were not set', asHostError(err).code); }
+        })();
+        leave();
         return;
       }
       if (v === 'retry') { void run(null); return; }
@@ -580,6 +607,6 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     window.addEventListener('online', () => { if (screen.k === 'model' && root.isConnected) void readProviders(true); });
     window.addEventListener('offline', () => { if (screen.k === 'model' && root.isConnected) draw(); });
 
-    if (opts.autostart) void run(null); else draw();
+    if (opts.autostart || resume) void run(null); else draw();
   });
 }

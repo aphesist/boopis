@@ -46,11 +46,23 @@ async function start(): Promise<void> {
     /* an install set up before gets this app's engine code by itself (no screen): its one line is listened for before the
        check that starts it, and waits for the shell; a failed update offers the setup screen's Set up */
     await import('./host/engine-update-notice').then((m) => m.listenEngineUpdates(noticeWhenReady, () => { void runFirstRun(tauriSetupBridge(), document.body, { autostart: true }); })).catch((e: unknown) => { log.warn('engine update notices are not listened for', e); });
-    await runFirstRun(tauriSetupBridge(), document.body);
+    const { knownGuided } = await import('./modules/onboarding/ledger');
+    await runFirstRun(tauriSetupBridge(), document.body, { guided: knownGuided() });
+  }
+  if (__HX_TEST_API__ && !inTauri()) {
+    /* the smoke's first run (e2e build only): the real module over a scripted host, so Skip can be pressed at every step */
+    const script = new URLSearchParams(location.search).get('firstrun');
+    if (script) {
+      const [{ runFirstRun }, fx] = await Promise.all([import('./modules/onboarding/setup'), import('./lab/onboarding-fixtures')]);
+      const steps = { welcome: [fx.AT_MODELS, fx.DONE], model: [fx.AT_MODELS, fx.DONE], noengine: [fx.NO_ENGINE], refused: [fx.AT_MODELS, fx.REFUSED, fx.AT_MODELS, fx.DONE] }[script] ?? [fx.AT_MODELS];
+      await runFirstRun(new fx.ScriptedSetup([...steps]), document.body, { providers: fx.providersHost(fx.providerStates(fx.FOUND)), signins: fx.signinsFor() });
+    }
   }
   const provider = await selectProvider();
   setProvider(provider);
   await provider.ready;
+  /* the next first run's hello promises the boopis bot's part only when the provider has it (the host's onboarding-v1) */
+  void import('./modules/onboarding/ledger').then((m) => { m.rememberGuided(!!provider.onboarding); }).catch(() => undefined);
   startGlance();
   tooltip.enable();
   boot();

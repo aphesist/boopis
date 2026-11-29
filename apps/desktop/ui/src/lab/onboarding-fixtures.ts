@@ -14,6 +14,10 @@ const STEPS = (s: Record<string, SetupStatus['steps'][number]['state']>, detail:
   [['runtime', 'boopis engine'], ['plugin', 'boopis plugin'], ['config', 'Settings boopis needs'], ['models', 'Models and keys']].map(([id = '', t = '']) => step(id, t, s[id] ?? 'pending', detail[id] ?? ''));
 export const AT_MODELS = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'needs_input' }), form: LADDER as never });
 export const DONE = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'done' }), done: true, receipt: { lines: [] } });
+/** the engine refused the model chosen (QA on 0.1.10, G1): the models step stopped with the host's sentence */
+export const REFUSED = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'blocked' }, { models: 'This engine does not include the Claude subscription. It comes with boopis\'s own engine; choose another model, or start boopis with its own engine.' }) });
+/** no engine on this computer: its install command (QA, G2) */
+export const NO_ENGINE = status({ steps: STEPS({ runtime: 'blocked' }, { runtime: 'boopis\'s engine is not on this computer.' }), install_command: 'curl -fsSL https://example.invalid/install.sh | sh' });
 export const BLOCKED = status({ steps: STEPS({ runtime: 'blocked' }, { runtime: 'The engine could not be unpacked: the disk is full.' }) });
 
 /** a setup host that answers from a script, one status per call; `hang` holds the first call with the unpack 62% through */
@@ -21,7 +25,9 @@ export class ScriptedSetup implements SetupBridge {
   private i = 0;
   answers: unknown[] = [];
   private listeners = new Set<(p: SetupProgress) => void>();
+  reopened = 0;
   constructor(private script: SetupStatus[], private hang = false) {}
+  reopen() { this.reopened += 1; return Promise.resolve(); }
   check() { return Promise.resolve({ hermes_installed: true, needed: true, reason: 'lab' }); }
   source() { return Promise.resolve(null); }
   onProgress(cb: (p: SetupProgress) => void) { this.listeners.add(cb); return Promise.resolve(() => { this.listeners.delete(cb); }); }
