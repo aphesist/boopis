@@ -1,6 +1,6 @@
 /* Playwright smoke: boot without console errors, the four theme presets (and their contrast), the keyboard walk-through
    (KEYMAP.md), the owner's decisions and the dock's gestures, and an axe scan with zero violations.
-   `node tests/smoke/run.mjs [boot|ground|themes|keys|owner|live|forms|mods|controls|store|corners|concentric|dock-empty|dock-motion|dock-presence|lab-probe|axe]` runs one part. Exit code 1 on any failure. */
+   `node tests/smoke/run.mjs [boot|ground|themes|keys|owner|live|forms|mods|controls|store|corners|concentric|dock-empty|dock-motion|dock-presence|lab-probe|details|axe]` runs one part. Exit code 1 on any failure. */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { check, errorsAll, results, scenario, start } from './harness.mjs';
@@ -18,6 +18,7 @@ import { controls } from './controls.mjs';
 import { mentions } from './mention.mjs';
 import { store } from './store.mjs';
 import { labProbe } from './lab-probe.mjs';
+import { detailsToggle } from './details.mjs';
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -89,6 +90,7 @@ if (want('controls')) await controls(env, AXE);
 if (want('mention')) await mentions(env);
 if (want('store')) await store(env);
 if (want('lab-probe')) await labProbe(env);
+if (want('details')) await detailsToggle(env);
 if (want('forms')) { await formCards(env); await liveForms(env); await liveRequests(env); }
 
 if (want('axe')) {

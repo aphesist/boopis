@@ -1,7 +1,7 @@
 /* What the keys, the palette and the menus do. */
 import { emit } from '../../core/bus';
 import { KEYS, readText, writeText } from '../../core/settings';
-import { getDockApi } from '../../core/registry';
+import { getDockApi, viewHasDetails } from '../../core/registry';
 import { setState, state, toggle } from '../../core/state';
 import { themeApi } from '../../styles/theme';
 import { kit } from '@boopis/ui';
@@ -29,12 +29,14 @@ export function openNewMenu(anchor: HTMLElement): void {
   });
 }
 export function openPanel(panel: string): void {
+  if (!viewHasDetails(state.tab)) return;   /* no details here: nothing to open (owner test 1, 13) */
   setState({ right: 'open' });
   emit('hx:open-panel', { panel, from: 'shell' });
 }
 /** mod+I: the session's details panel, or the open bot's settings (the bots tab provides that) */
 export function togglePanel(): void {
-  /* the details pane is the window's (board 11, S40): the session's details, or the open bot's */
+  /* the details pane is the window's (board 11, S40): the session's details, or the open bot's; a view without details has none to open */
+  if (state.right !== 'open' && !viewHasDetails(state.tab)) return;
   toggle('right');
 }
 export const dockMode = (): string | null => { const r = sh.app.querySelector<HTMLElement>('#hx-dock [data-mode]'); return r ? r.dataset['mode'] ?? null : null; };

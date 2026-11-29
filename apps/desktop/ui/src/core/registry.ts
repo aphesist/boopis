@@ -36,6 +36,24 @@ export function callProvided(name: ProviderName, detail: ProvideDetail): boolean
   return false;
 }
 
+/* ───────── which views have details (owner test 1, 13) ─────────
+   The chrome's "Show details" shows only where the view in front has a details pane with real content: a started session, a bot's or a
+   group's chat. Each tab's module says so for the view it shows now (`provideDetails`), and tells the shell when that may have changed
+   (`hx:details`, or a view change's `hx:title`); the shell decides in one place (`viewHasDetails`, modules/shell/index.ts). A tab with
+   no provider has no details. */
+export type DetailsTab = 'session' | 'bots';
+const detailsOf: Partial<Record<DetailsTab, () => boolean>> = {};
+export function provideDetails(tab: DetailsTab, has: () => boolean): () => void {
+  detailsOf[tab] = has;
+  return () => { if (detailsOf[tab] === has) delete detailsOf[tab]; };
+}
+/** the view in front of `tab` has a details pane with content now */
+export function viewHasDetails(tab: string): boolean {
+  const fn = detailsOf[tab as DetailsTab];
+  if (!fn) return false;
+  try { return fn(); } catch (err) { log.error('details of ' + tab + ' failed', err); return false; }
+}
+
 /* ───────── the dock's hooks for the shell (`window.hxDock` of the mock-up): the shell never imports the dock ───────── */
 export interface DockApi {
   /** 'expanded' opens the asks (v7 has one row and one open size); anything else returns to the row */

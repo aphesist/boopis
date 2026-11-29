@@ -1,0 +1,53 @@
+/* "Show details" (the right panel's toggle) shows only where the view in front has details (owner test 1, 13): a started session, a
+   bot's chat and a group's; never the new session's canvas or New bot. Moving to a view without details closes an open panel, and
+   mod+I opens nothing there, so an empty panel is never drawn. */
+import { check, scenario } from './harness.mjs';
+
+const look = (page) => page.evaluate(() => {
+  const b = document.getElementById('hx-btn-right'), right = document.getElementById('hx-right-shell');
+  return { shown: !!b && !b.hidden && b.getBoundingClientRect().width > 0, right: __hx.state.right, panel: (right?.textContent ?? '').trim().length };
+});
+
+export async function detailsToggle(env) {
+  const s = scenario(env);
+  await s.safe('details', async () => {
+    const page = await s.fresh({ settle: 600, q: 'fixture=groups' });
+    /* a started session: the toggle shows and opens its details */
+    await page.evaluate(() => { const x = __hx.data().sessions.list.get().find((r) => !r.draft); if (x) __hx.emit('hx:session-select', { id: x.id, from: 'smoke' }); });
+    await page.waitForTimeout(400);
+    let r = await look(page);
+    check('details', 'a started session shows "Show details"', r.shown, r);
+    await page.keyboard.press('Control+i'); await page.waitForTimeout(400);
+    r = await look(page);
+    check('details', 'and opens a panel with content', r.right === 'open' && r.panel > 0, r);
+    /* a new session's canvas: hidden, and the open panel closes */
+    await page.evaluate(() => __hx.emit('hx:new-session', { from: 'smoke' })); await page.waitForTimeout(500);
+    r = await look(page);
+    check('details', 'the new session\'s canvas hides it and closes the open panel', !r.shown && r.right === 'closed', r);
+    await page.keyboard.press('Control+i'); await page.waitForTimeout(300);
+    r = await look(page);
+    check('details', 'mod+I on the canvas opens nothing', r.right === 'closed', r);
+    /* a bot's chat: shown */
+    await page.keyboard.press('Alt+2'); await page.waitForTimeout(500);
+    await page.evaluate(() => { const b = __hx.data().bots.snapshot().bots[0]; if (b) __hx.emit('hx:bot-select', { id: b.id, from: 'smoke' }); });
+    await page.waitForTimeout(400);
+    r = await look(page);
+    check('details', 'a bot\'s chat shows it', r.shown, r);
+    await page.keyboard.press('Control+i'); await page.waitForTimeout(400);
+    r = await look(page);
+    check('details', 'and opens the bot\'s details', r.right === 'open' && r.panel > 0, r);
+    /* New bot: hidden, the panel closes */
+    await page.evaluate(() => __hx.emit('hx:new-bot', { from: 'smoke' })); await page.waitForTimeout(500);
+    r = await look(page);
+    check('details', 'New bot hides it and closes the open panel (no empty panel)', !r.shown && r.right === 'closed', r);
+    await page.keyboard.press('Control+i'); await page.waitForTimeout(300);
+    r = await look(page);
+    check('details', 'mod+I on New bot opens nothing', r.right === 'closed', r);
+    /* a group's chat: shown */
+    const g = await page.evaluate(() => { const row = document.querySelector('.hx-side__inner [data-gid]'); row?.click(); return row?.getAttribute('data-gid') ?? null; });
+    await page.waitForTimeout(500);
+    r = await look(page);
+    check('details', 'a group\'s chat shows it', !!g && r.shown, { ...r, g });
+  });
+  await s.close();
+}

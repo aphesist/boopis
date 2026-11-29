@@ -28,6 +28,7 @@ import { followEngine } from '../chat/engine';
 import { outsideDescription, outsideRoomMark } from './outside';
 import { mountHeld } from './held';
 import { botsPartShown, mountBotsPart } from '../onboarding/bots';
+import { provideDetails } from '../../core/registry';
 import { mentionCtx, resolvePaths, wireRefs } from '../chat/refs';
 
 const bots = () => data().bots;
@@ -66,6 +67,13 @@ export function mountView(root: HTMLElement): void {
   mountGroupPane(root); mountNewGroupPane(root);
   watchClips(root);
   buildRoom();
+  /* the details pane has content for a bot's chat and a group's, never for New bot, a new group or the first run's part (owner test 1, 13) */
+  provideDetails('bots', () => {
+    if (S.view === 'group') return !!S.groupSel && S.groups.some((g) => g.id === S.groupSel);
+    if (S.view !== 'bot') return false;
+    const b = bot(S.sel);
+    return !!b && !botsPartShown(b);
+  });
   if (S.view === 'new' || !S.bots.length) openNew(); else openBot(S.sel);
   /* the new-bot view is ours to close: Esc leaves it for the bot you came from */
   nb.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.bots.length && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); openBot(S.sel); focusConversation(); } });

@@ -11,7 +11,7 @@
 import { followZone, atEnd } from '../chat/follow-zone';
 import { emit, on } from '../../core/bus';
 import { el, isMac, reduced } from '../../core/dom';
-import { provide } from '../../core/registry';
+import { provide, provideDetails } from '../../core/registry';
 import { announce, card as hostCard, esc, inlineCodeHTML, kit, markdown, scrollClass } from '@boopis/ui';
 import { data } from '../../data';
 import type { AgentTurn, GateFail, ConversationEvent, FormSpec, FormStatus, SessionSummary, ThreadLine, Turn, UserTurn } from '../../data';
@@ -423,13 +423,21 @@ let NEW: NewScreen | null = null;
 export const isDraft = (id: string): boolean => !!controls() && !!sessions().list.get().find((s) => s.id === id)?.draft && !sessions().conversation(id).snapshot().turns.length;
 function showNew(): boolean {
   if (!controls() || !NEW) return false;
+  const was = NEW.shown;
   NEW.show(launchView());
+  if (!was) emit('hx:details', { tab: 'session' });   /* the canvas has no details (owner test 1, 13) */
   stopWatch?.();
   const input = NEW.input(), canvas = VIEW.root?.querySelector<HTMLElement>('.ss-new__canvas');
   if (input && canvas) stopWatch = watchTyping(canvas, input);
   return true;
 }
-function hideNew(): void { NEW?.hide(); stopWatch?.(); stopWatch = null; }
+function hideNew(): void { const was = !!NEW?.shown; NEW?.hide(); stopWatch?.(); stopWatch = null; if (was) emit('hx:details', { tab: 'session' }); }
+/** the session in front has a details pane with content: it has started (not the new session's canvas) (owner test 1, 13) */
+export const sessionHasDetails = (): boolean => {
+  if (NEW?.shown || !VIEW.current) return false;
+  const s = sessions().list.get().find((x) => x.id === VIEW.current);
+  return !!s && !(s.draft && !sessions().conversation(s.id).snapshot().turns.length);   /* a new session with nothing in it yet is the empty start */
+};
 /** the canvas again, after a launch setting changed (only while the session has not started) */
 export function redrawCanvas(): void { if (NEW?.shown) showNew(); }
 
@@ -661,6 +669,8 @@ export function mountView(root: HTMLElement): void {
   /* the app opens on a new session: the row of the session that was last worked in keeps its mark */
   if (first && isDraft(first.id)) VIEW.from = sessions().list.get().find((x) => !isDraft(x.id))?.id ?? null;
   changed();   /* the list was drawn before the view knew which session is open */
+  provideDetails('session', sessionHasDetails);
+  sessions().list.subscribe(() => { emit('hx:details', { tab: 'session' }); });   /* a session started (its first message), or the open one went */
   data().details.follow(VIEW.current);
   NEW = mountNew(root, {
     actions: {

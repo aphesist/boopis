@@ -29,6 +29,8 @@ export interface EventMap {
   /** something needs the user: the shell and the dock show a dot */
   'hx:attention': { source: string; count: number; tab?: Tab; ids?: readonly string[] };
   'hx:open-panel': { panel: PanelName | string; from?: string; source?: string };
+  /** the view in front may have gained or lost its details (core/registry `provideDetails`): the shell shows or hides "Show details" */
+  'hx:details': { tab?: Tab };
   'hx:new': { tab: Tab };
   'hx:new-session': { from?: string; project?: string };
   'hx:new-bot': { from?: string; source?: string };

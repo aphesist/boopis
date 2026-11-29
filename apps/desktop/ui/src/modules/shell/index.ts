@@ -6,7 +6,7 @@ import { emit, on } from '../../core/bus';
 import { $, $$, isMac } from '../../core/dom';
 import { ariaKeys } from '../../core/keys';
 import { logger } from '../../core/log';
-import { callProvided, registered, SLOTS } from '../../core/registry';
+import { callProvided, registered, SLOTS, viewHasDetails } from '../../core/registry';
 import type { SlotName } from '../../core/registry';
 import { followScheme, followWindowWidth, prefs, setMounting, setState, setStateHooks, state, toggle, urlQuery } from '../../core/state';
 import { loadLook, TABS } from '../../core/settings';
@@ -69,6 +69,7 @@ function applyState(): void {
   el.rightShell.dataset['right'] = state.right;
   el.rightSlot.dataset['right'] = state.right;
   const ropen = state.right === 'open';
+  el.btnRight.hidden = !viewHasDetails(state.tab);   /* "Show details" only where the view has details (owner test 1, 13; syncDetails) */
   el.btnRight.dataset['tip'] = state.tab === 'bots' ? (ropen ? 'Hide details' : 'Show details') : ropen ? 'Hide session details' : 'Show session details';
   el.btnRight.setAttribute('aria-label', el.btnRight.dataset['tip']);
   el.btnRight.setAttribute('aria-expanded', String(ropen));
@@ -77,6 +78,16 @@ function applyState(): void {
   app.dataset['dockCentre'] = state.dockCentred ? 'on' : 'off';
   updateTitle();
   updateAttentionDots();
+}
+
+/** "Show details" shows only where the view in front has a details pane with content (owner test 1, 13): a started session, a bot's or a
+    group's chat; never New bot, a new session's canvas, the first run or a view with no provider. Moving to a view without details
+    closes an open panel, so an empty one is never drawn. The one place that decides it */
+export function syncDetails(): void {
+  const has = viewHasDetails(state.tab);
+  if (!has && state.right === 'open') { setState({ right: 'closed' }); return; }   /* applyState hides the button */
+  const btn = els().btnRight;
+  if (btn.hidden === has) btn.hidden = !has;
 }
 
 /* ───────── the keyboard ───────── */
@@ -204,6 +215,7 @@ export function boot(): void {
 
   emit('hx:state', { state, changed: ['tab', 'left', 'right', 'dock', 'theme', 'orbGrow', 'dockCentred', 'dockCompact'], initial: true });
   emit('hx:tab', { tab: state.tab, initial: true });
+  syncDetails();
   layoutNow(false);
   requestAnimationFrame(() => requestAnimationFrame(() => { app.classList.remove('is-booting'); emit('hx:ready', { state }); }));
   if (document.fonts && document.fonts.ready) void document.fonts.ready.then(() => queueLayout(false));
@@ -216,6 +228,7 @@ function wire(): void {
     after: (changed, patch) => {
       if (changed.includes('tab') && !patch._fromHistory) pushHistory({ tab: state.tab, sel: sh.selection[state.tab] });
       if (changed.some((k) => k === 'left' || k === 'right' || k === 'dock' || k === 'tab')) queueLayout(true);
+      if (changed.some((k) => k === 'tab' || k === 'right')) queueMicrotask(syncDetails);   /* a panel opened, or another tab: is there a details pane? */
     }
   });
   // chrome
@@ -298,11 +311,13 @@ function wire(): void {
     const bots = data().bots.snapshot().bots, members = d.members?.map((id) => bots.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b);
     setTitleOverride((TABS as readonly string[]).includes(d.tab ?? '') ? (d.tab as Tab) : state.tab, d.title || d.text || null, members?.length ? { members } : d.sub != null ? { sub: d.sub || null } : null);
     updateTitle();
+    syncDetails();   /* a new title is a new view: it may have details or not */
   });
+  on('hx:details', () => { syncDetails(); });
   on('hx:open-settings', (d) => { if (d) openSettings(d.section, d.find, d.focus); });
   on('hx:open-store', (d) => { openStore(d?.screen); });
   /* a part of the session's panel was asked for: the panel opens, and the window is laid out again (the diff is wider than the details) */
-  on('hx:open-panel', (d) => { if (d && d.from !== 'shell' && state.right !== 'open') setState({ right: 'open' }); else queueLayout(true); });
+  on('hx:open-panel', (d) => { if (!viewHasDetails(state.tab)) return; if (d && d.from !== 'shell' && state.right !== 'open') setState({ right: 'open' }); else queueLayout(true); });
   on('hx:attention', (d) => { if (d) reportAttention(d.source || 'unknown', d.count, d.tab, d.ids); });
   on('hx:view-inset', (d) => {
     if (!d) return;
