@@ -11,7 +11,7 @@
 
    The thread is the one session open. Starting over (`fresh`) or opening another replaces it; a bot that is replying is
    never switched away from, because its reply would land in the wrong thread. */
-import { ruleCard, ruleChoice } from './rules';
+import { cardWords, ruleCard, ruleChoice } from './rules';
 import { logger } from '../../core/log';
 import type { BotDecision, BotsEvent } from '../../data/provider';
 import type { ApprovalMessage, FileMessage, NoteMessage, TextMessage, ThreadMessage, ToolMessage } from '../../data/types';
@@ -51,7 +51,10 @@ interface Chat {
   generation: number;
   /** while a session is being made or opened: a second message waits for it */
   busy: Promise<unknown> | null;
-  approvals: Map<string, { prompt: string; generation: number; description: string }>;
+  approvals: Map<string, { prompt: string; generation: number; description: string; command: string }>;
+  /** the call the person just allowed on a rule's card: the engine's own card for the same command, asked next in the same run, takes
+      the same answer without asking again (QA D5: one approval per action). Used once */
+  granted: { command: string; choice: 'once' | 'session'; generation: number; until: number } | null;
   /** the folder the session works in, as the engine said when it made or opened it (paths in its replies resolve there) */
   cwd: string | null;
 }
@@ -75,6 +78,8 @@ export function threadFrom(rows: readonly TranscriptMessage[], botId: string, pr
 
 /** the tools whose row leads with the terminal's glyph, and those that write a file (a written file is its card) */
 const SHELL = new Set(['terminal', 'process', 'execute_code']);
+/** how long the answer on a rule's card stands for the engine's own card of the same call */
+const GRANT_MS = 60_000;
 const FILE_TOOLS = new Set(['write_file', 'patch']);
 const baseName = (path: string): string => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
 /** a written file as its card: its name and one line about it ("41 lines", "+12 −3"); null when the engine did not say which file */
@@ -100,7 +105,7 @@ export function createBotChat(deps: ChatDeps) {
   const nextId = (p: string): string => p + (++counter).toString(36);
   const chat = (botId: string): Chat => {
     let c = chats.get(botId);
-    if (!c) { c = { gw: null, stored: null, thread: [], running: null, tools: new Map(), generation: 0, busy: null, approvals: new Map(), cwd: null }; chats.set(botId, c); }
+    if (!c) { c = { gw: null, stored: null, thread: [], running: null, tools: new Map(), generation: 0, busy: null, approvals: new Map(), granted: null, cwd: null }; chats.set(botId, c); }
     return c;
   };
   const t = (): string => clock(deps.now());
@@ -161,6 +166,8 @@ export function createBotChat(deps: ChatDeps) {
       .then((l) => l.requestRaw('approval.respond', { session_id: gw, execution_generation: route.generation, prompt_id: route.prompt, choice: ruleChoice(answer) }))   /* the canonical shape the main provider uses */
       .then(() => {
         const how = decision === 'approved' ? (answer === 'turn' || answer === 'always' ? answer : 'once') : undefined;
+        const choice = ruleChoice(answer);
+        if (choice !== 'deny' && route.command && ruleCard(route.description)) c.granted = { command: route.command, choice, generation: route.generation, until: Date.now() + GRANT_MS };
         settled(botId, c, messageId, decision, how);
         /* "Always allow": the host keeps the narrowest exception as a draft; once it says it kept one, the receipt says so */
         if (answer === 'always' && deps.keepDraft) deps.keepDraft(gw, route.description).then((id) => { if (id) drafted(botId, c, messageId); }, (e: unknown) => { log.warn('the exception could not be drafted', e); });
@@ -330,11 +337,19 @@ export function createBotChat(deps: ChatDeps) {
         const command = str(p['command']), what = str(p['description']);
         const mid = 'ap-' + id;
         if (c.thread.some((x) => x.id === mid)) break;
-        cut(start());   /* the card comes after what the bot said before it asked (QA D6) */
         const gen = typeof p['execution_generation'] === 'number' ? p['execution_generation'] : c.generation;
-        c.approvals.set(mid, { prompt: id, generation: gen, description: what });
+        const words = cardWords(command, what);
+        /* the engine's own card for the call the person just allowed on the rule's card: answered with that answer, not asked again (QA D5) */
+        const g = c.granted;
+        if (g && !ruleCard(what) && words.command === g.command && gen === g.generation && Date.now() < g.until) {
+          c.granted = null;
+          void deps.link(botId).then((l) => l.requestRaw('approval.respond', { session_id: ev.session_id, execution_generation: gen, prompt_id: id, choice: g.choice })).catch((e: unknown) => { log.warn('the engine\'s second card was not answered', e); });
+          break;
+        }
+        cut(start());   /* the card comes after what the bot said before it asked (QA D6) */
+        c.approvals.set(mid, { prompt: id, generation: gen, description: what, command: words.command });
         /* a rules card carries its rule and its scope (host/live/rules.ts, ADR-0060) */
-        const m: ApprovalMessage = { kind: 'approval', id: mid, who: botId, t: t(), data: { id: mid, title: command || what || 'Approval needed', quote: command, meta: what, from: botId, item: [], ...(ruleCard(what) ?? {}) } };
+        const m: ApprovalMessage = { kind: 'approval', id: mid, who: botId, t: t(), data: { id: mid, title: words.title, ...(words.command && words.command !== words.title ? { quote: words.command } : {}), ...(words.meta && words.meta !== words.title ? { meta: words.meta } : {}), from: botId, item: [], ...(ruleCard(what) ?? {}) } };
         add(botId, c, m);
         deps.live(botId, { state: 'needs', activity: '', attention: 'approval' });
         break;

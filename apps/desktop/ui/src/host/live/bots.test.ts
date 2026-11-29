@@ -753,6 +753,27 @@ describe('a conversation with a teammate is a session of its own profile', () =>
     expect(events.find((e) => e.type === 'message-resolved')).toMatchObject({ resolved: 'approved' });
     expect(botOf(bots, 'atlas')!.attention).toBeNull();
   });
+  it('a rule\'s card names the real command, and the engine\'s own card for the same call takes the person\'s answer, not a second ask (QA D4, D5)', async () => {
+    const { h, bots } = await open();
+    bots.source.send('atlas', 'hello', 'bots');
+    await tickAll();
+    const link = h.links.get('atlas')!;
+    const ev = (type: string, payload: Record<string, unknown>): void => { link.emit({ type, session_id: 'gw-atlas', payload }); };
+    ev('message.start', {});
+    ev('approval.request', { prompt_id: 'r1', execution_generation: 7, command: '<terminal> (plugin approval rule)', description: 'atlas asks: Run a command · git push\ngit push origin notes-0.2\nRule: “Pushes to a shared branch”\n(plugin approval rule)' });
+    const card = bots.source.snapshot().threads['atlas']!.find((m) => m.kind === 'approval');
+    expect(card?.kind === 'approval' && card.data.title).toBe('git push origin notes-0.2');
+    expect(card?.kind === 'approval' && card.data.rule).toBe('Pushes to a shared branch');
+    bots.source.decide('atlas', 'ap-r1', 'approved');
+    await tickAll();
+    ev('approval.request', { prompt_id: 'e1', execution_generation: 7, command: 'git push origin notes-0.2', description: 'Command flagged as dangerous' });
+    await tickAll();
+    expect(bots.source.snapshot().threads['atlas']!.filter((m) => m.kind === 'approval')).toHaveLength(1);
+    expect(link.calls.filter((c) => c.method === 'approval.respond').map((c) => [c.params['prompt_id'], c.params['choice']])).toEqual([['r1', 'once'], ['e1', 'once']]);
+    /* used once: another card for it asks again */
+    ev('approval.request', { prompt_id: 'e2', execution_generation: 7, command: 'git push origin notes-0.2', description: 'Command flagged as dangerous' });
+    expect(bots.source.snapshot().threads['atlas']!.filter((m) => m.kind === 'approval')).toHaveLength(2);
+  });
   it('a thread card takes the dock’s standing answers: turn is session, always is once and keeps a draft', async () => {
     for (const [answer, choice] of [['turn', 'session'], ['always', 'once'], ['denied', 'deny']] as const) {
       const h = new FakeHermes();

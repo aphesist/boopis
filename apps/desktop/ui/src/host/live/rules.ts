@@ -42,6 +42,22 @@ export function ruleCard(description: string): RuleCard | null {
   return out;
 }
 
+/** the engine's label for a call a plugin's rule asks about ("<terminal> (plugin approval rule)"): not a command */
+const PLACEHOLDER = /^<[\w.-]+>( \(plugin approval rule\))?$/;
+const ENGINE_TAIL = /\s*\(plugin approval rule\)\s*$/;
+/** what an approval card says (QA D4): the real command as its title, never the engine's "<terminal> (plugin approval rule)". A rules
+    card carries the command on the line under its head; the engine's own card (a dangerous command) carries it as `command`. `command`
+    is then the call's real command, '' when the card names none */
+export function cardWords(command: string, description: string): { title: string; command: string; meta: string } {
+  const lines = description.split('\n').map((l) => l.replace(ENGINE_TAIL, '').trim()).filter(Boolean);
+  const head = HEAD_LINE.exec(lines[0] ?? '');
+  const placeholder = PLACEHOLDER.test(command.trim());
+  const below = head ? lines[1] ?? '' : '';
+  const real = placeholder ? (below && !RULE_LINE.test(below) && !below.startsWith('(') ? below : '') : command.trim();
+  const what = head ? (head[1] ?? '').split(' · ')[0] ?? '' : lines[0] ?? '';
+  return { title: real || what || 'Approval needed', command: real, meta: what };
+}
+
 /** The engine's answer for the UI's outcome: `turn` is the engine's `session`, `always` is `once` (the standing part is the
     draft), approved is `once`, anything else is a denial (fail closed). */
 export function ruleChoice(outcome: WaitOutcome): 'once' | 'session' | 'deny' {
