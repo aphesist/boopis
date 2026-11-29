@@ -364,7 +364,7 @@ def hide_and_return(s: str, display_file: Path, agent_text) -> None:
     # about 700 deltas: the engine streams them at its own pace (tens to hundreds a second on a runner)
     long_reply = "Hidden " + ("streaming while the window is away. " * 240)
     marker = "window-came-back"
-    prompt = "@@reply " + long_reply + marker + "@@"
+    prompt = "go@@reply " + long_reply + marker + "@@"
     # the first turn has ended (the composer no longer says a turn runs), then the long prompt goes in and Enter sends
     # it. The session has started, so its own composer shows now.
     box = ".ss-composer .k7-composer"
