@@ -4,6 +4,7 @@
    is hidden from assistive tech; shortcuts go in aria-keyshortcuts. */
 import { tooltipInner } from './v7/tooltip/tooltip';
 import { parsePos, placeAt } from './place';
+import { keyboardFocus } from './modality';
 import type { Side } from './place';
 
 let node: HTMLElement | null = null, timer = 0, warm = 0, cur: Element | null = null, enabled = false;
@@ -40,10 +41,11 @@ function enable(): void {
   if (enabled) return; enabled = true;
   document.addEventListener('pointerover', (e) => { const t = tipTarget(e); if (!t || t === cur || e.pointerType === 'touch') return; show(t, false); });
   document.addEventListener('pointerout', (e) => { const t = tipTarget(e); if (t && (!e.relatedTarget || !t.contains(e.relatedTarget as Node))) hide(); });
-  document.addEventListener('focusin', (e) => { const t = tipTarget(e); if (t && t.matches(':focus-visible')) show(t, true); else hide(); });
+  /* a tip opens on focus only from the keyboard (QA A6: a menu's trigger got its tip back after Esc), and closes on blur and Esc */
+  document.addEventListener('focusin', (e) => { const t = tipTarget(e); if (t && keyboardFocus(t)) show(t, true); else hide(); });
   document.addEventListener('focusout', hide);
   document.addEventListener('pointerdown', hide, true);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); }, true);   /* capture: a menu that takes its Esc still closes the tip */
   /* a window that resizes moves its controls (the dock slides to the new centre) and the tip does not follow: it hides, as an open menu closes (layer.ts), instead of standing where its control was */
   window.addEventListener('resize', hide);
 }

@@ -57,6 +57,7 @@ export type { MarkdownCtx, MdBot, PathTarget, Block as MarkdownBlock, MentionSpa
 /* the floating layer (one open at a time, placed by place.ts), the tooltip that names a control, the corners, the scroll areas */
 export { layer, popover } from './layer';
 export { tooltip } from './tooltip';
+export { keyboardFocus, modality, startModality } from './modality';
 export { squircle } from './squircle';
 export { scrollClass, SCROLL_AXES } from './scroll';
 export type { ScrollAxis, ScrollOpts } from './scroll';

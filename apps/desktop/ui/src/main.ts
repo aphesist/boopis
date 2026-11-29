@@ -5,6 +5,7 @@ import '../vendor/boopis-logo.js';
 import { card, kit, popover, scrollEdges, squircle, tooltip } from '@boopis/ui';
 import { notifyWhenReady } from './modules/shell/notices';
 import { startGlance } from '@boopis/ui';
+import { startModality } from '@boopis/ui';
 import { orbState, setupOrbs } from '@boopis/ui';
 import { logger } from './core/log';
 import { getDockApi } from './core/registry';
@@ -29,6 +30,8 @@ syncV7Theme();
 const orbs = setupOrbs();
 /* the continuous corners: observe the document before anything is drawn (each module binds its own surfaces at import) */
 squircle.start();
+/* the focus ring and the focus tips are the keyboard's (QA A6) */
+startModality();
 scrollEdges.start();
 
 /* the watchdog's and the engine update's notices wait for the shell (`notifyWhenReady`): a notice shown while the app is still
