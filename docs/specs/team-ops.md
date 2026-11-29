@@ -239,4 +239,5 @@ None for the owner. Package w32 decides the house tools' wording and the plan ca
 | Apply and undo from the window | `team_plan_apply` and `team_plan_undo` run `boopis team apply --hash` / `team undo` with `BOOPIS_SURFACE=gui` |
 | Run table keys | written `pending` before the verb acts; a key found `pending` is `hx.host.in_progress` and never acted on again; a failed verb frees its key |
 | `prompt.submit` by `submission_id` | still [verify]; the run table is the guard |
+| House tools | one: `house_propose_team` (plugin `tools/house.py`), offered only to the main bot (ADR-0066) and only with the channel; it calls `team.plan` with key `house/<job>/<digest>` |
 | Not built | `POST /v1/jobs/<id>/stop`, `POST /v1/house/stop-all`, `plans.changed` / `jobs.changed` on the local API's stream, notification kind `plan`, the 4.4 32 KiB message cap beyond the per-verb caps |
