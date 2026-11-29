@@ -144,13 +144,13 @@ export async function dockPresence(env) {
       return { compact: __hx.dock().state.compact, kind: k.dataset.dk, geom: k.dataset.geom, h: r.height, w: r.width, onEdge: Math.abs(r.bottom - innerHeight) <= 1, orb: o.width, canvas: document.querySelector('#hx-dock .k7-dock__orb:not([data-out]) orb-avatar').getBoundingClientRect().width, pill: a ? a.getBoundingClientRect().height : 0, gap: Math.round(innerHeight - box.getBoundingClientRect().bottom), setting: __hx.state.dockCompact }; });
     const row = await geo();
     check('presence', 'compact when idle is off by default: the row is the row', !row.setting && !row.compact && row.kind === 'row' && Math.abs(row.h - 72) <= 0.5 && row.orb === 40 && row.canvas === 40, row);
-    /* the switch in Settings, General */
-    await page.keyboard.press('Control+Comma'); await wait(500);
-    const SW = '#hx-set-general [data-set="dock-compact"]';
+    /* the switch in Settings, Appearance (owner test 1, 10: every look option is there) */
+    await page.keyboard.press('Control+Shift+Comma'); await wait(500);
+    const SW = '#hx-set-appearance [data-set="dock-compact"]';
     const sw = await page.evaluate((q) => { const i = document.querySelector(q); if (!i) return null; return { on: i.getAttribute('aria-checked') === 'true', words: i.closest('.k7-row')?.querySelector('.k7-row__label')?.firstChild?.textContent }; }, SW);
     await page.click(SW); await wait(200);
     const set = await page.evaluate(() => ({ state: __hx.state.dockCompact, stored: /"dockCompact"\s*:\s*true/.test(localStorage.getItem('hx.v6.shell') || '') }));
-    check('presence', 'Settings, General has "Compact dock when idle": off, and switching it on is kept', !!sw && sw.on === false && sw.words === 'Compact dock when idle' && set.state && set.stored, { sw, set });
+    check('presence', 'Settings, Appearance has "Compact dock when idle": off, and switching it on is kept', !!sw && sw.on === false && sw.words === 'Compact dock when idle' && set.state && set.stored, { sw, set });
     await page.keyboard.press('Escape'); await wait(400);
     /* idle: the dock's clock runs four times faster here, so its ten seconds are two and a half */
     await page.mouse.move(700, 300); await page.evaluate(() => { document.activeElement?.blur(); __hx.dock().timeScale(4); __hx.setState({ dockCompact: false }); __hx.setState({ dockCompact: true }); });

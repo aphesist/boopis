@@ -45,7 +45,6 @@
 .k7-title__lead[data-show="none"] { display: none; }
 /* Search as its glyph alone where the pill needs the room (data-compact, set by the shell) */
 .k7-search-hint__ic { display: none; width: var(--icon-s); height: var(--icon-s); }
-.k7-search-hint__words { display: inline-flex; align-items: center; gap: var(--sp-2); }
-.k7-search-hint[data-compact] { width: var(--ctl); padding: 0; justify-content: center; }
+.k7-search-hint[data-compact] { width: var(--ctl); padding: 0; justify-content: center; font-size: 0; gap: 0; }   /* the word goes (its name stays in aria-label) */
 .k7-search-hint[data-compact] > .k7-search-hint__ic { display: block; }
-.k7-search-hint[data-compact] > .k7-search-hint__words { display: none; }
+.k7-search-hint[data-compact] > .k7-kbd { display: none; }

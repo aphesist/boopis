@@ -314,7 +314,7 @@
         if (meets) add('geometry.apart', bar, 'the hover actions overlap their bubble');
       }
       /* the title pill never meets the chrome's other items (QA on 0.1.10: at 960 and 1000 px it covered Search) */
-      for (const pill of scope.querySelectorAll('.k7-chrome .k7-title')) {
+      for (const pill of scope.querySelectorAll('#hx-chrome .k7-chrome .k7-title')) {   /* the app's (the shell fits it, chrome.ts fitChrome) */
         if (!vis(pill)) continue;
         const a = pill.getBoundingClientRect();
         for (const it of pill.closest('.k7-chrome').querySelectorAll('.k7-chrome__end > *, .k7-chrome__start > *')) {

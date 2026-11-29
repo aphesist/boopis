@@ -130,12 +130,12 @@
   "h": 108
  },
  "dictation-getting-the-speech-model@dark": {
-  "sha": "c574bcf0276cd368a752ad9af402da058b740b7d",
+  "sha": "c87ce1c86a4e833d82961291fe97af109a4896b3",
   "w": 744,
   "h": 68
  },
  "dictation-getting-the-speech-model@light": {
-  "sha": "9d4e661bbca3fc992c2e0be9083295b611ec5621",
+  "sha": "7797880c3a5e3eb0ef200f60d74ac9128dd926f5",
   "w": 744,
   "h": 68
  },
@@ -160,12 +160,12 @@
   "h": 68
  },
  "dictation-the-words-arriving@dark": {
-  "sha": "ff091088a341b47e9e48b54e5ea437a0ff7211da",
+  "sha": "b3d029517269c6a3108998f080f966c9c7c1475a",
   "w": 744,
   "h": 96
  },
  "dictation-the-words-arriving@light": {
-  "sha": "f3e5dc16aaf0ee6ac1432a7f3baf29d95aef0469",
+  "sha": "e6488a8fbf738b949f7c7e43cf5fbc0af59b760c",
   "w": 744,
   "h": 96
  },
@@ -229,13 +229,33 @@
   "w": 744,
   "h": 68
  },
+ "listening-the-wave-owner-test-1-16@dark": {
+  "sha": "a6e8593af5160763b5e8269b68ec23467333bf0b",
+  "w": 744,
+  "h": 104
+ },
+ "listening-the-wave-owner-test-1-16@light": {
+  "sha": "d124ec477af8251cef9b209fd07f116936d2f9c8",
+  "w": 744,
+  "h": 104
+ },
+ "listening-the-words-surfacing-owner-test-1-16@dark": {
+  "sha": "df828a0fecfe7e3fed9d31cbdc47299b9052cc36",
+  "w": 744,
+  "h": 104
+ },
+ "listening-the-words-surfacing-owner-test-1-16@light": {
+  "sha": "d316af3ba23b6148df716db2c01638da0e083e8a",
+  "w": 744,
+  "h": 104
+ },
  "listening@dark": {
-  "sha": "7c6abfb8ca2b4d22d91149f805aae9bf39e6231f",
+  "sha": "56a34ad3b0492c9b8978b19bcb03a855aa1db68f",
   "w": 744,
   "h": 156
  },
  "listening@light": {
-  "sha": "1b80113043ca358d2072fb10a9bc07c1462a2653",
+  "sha": "fd10284bf3ca4a557fe28a6e176db14280a72daf",
   "w": 744,
   "h": 156
  },
@@ -490,12 +510,12 @@
   "h": 96
  },
  "the-send-tooltip@dark": {
-  "sha": "4069f63b8e251f33c78a63d57bf7c42d313e3f36",
+  "sha": "0b42b9dfe60ffdb74bee2037f03d9e7ee746f8b4",
   "w": 766,
   "h": 96
  },
  "the-send-tooltip@light": {
-  "sha": "f1df2ff18d0871366a86c594b046cc5eb6885723",
+  "sha": "ffe97d41db3dd4cc66790dfae6b8fff9ddc4389d",
   "w": 766,
   "h": 96
  },

@@ -55,10 +55,13 @@ span.k7-composer__item { cursor: default; }
 /* ── listening (owner test 1, 16): the line is × / the wave and the words / ✓, over the box at its height, corners and width; the
    rest of the box stays where it is under it (nothing reflows). Reduced motion: the words fade in with no blur ── */
 .k7-composer__box { position: relative; }
-.k7-composer__listen { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--composer-pad, var(--sp-2)); border-radius: inherit; background: var(--sq-bg, var(--bg-3));
+.k7-composer__listen { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--composer-pad, var(--sp-2)); border-radius: inherit;
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out), visibility 0s linear var(--dur-2); }
 .k7-composer[data-listening] .k7-composer__listen { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--dur-2) var(--ease-out), visibility 0s; }
 .k7-composer[data-listening] .k7-composer__listen { -webkit-app-region: no-drag; }
+/* the box's own parts step out while the row is over them (no second surface: the row paints nothing, R-colour-4) */
+.k7-composer__box > :not(.k7-composer__listen) { transition: opacity var(--dur-2) var(--ease-out); }
+.k7-composer[data-listening] .k7-composer__box > :not(.k7-composer__listen) { opacity: 0; pointer-events: none; }
 .k7-composer__wavebox { position: relative; flex: 1 1 auto; min-width: 0; align-self: stretch; }
 .k7-composer__wave { position: absolute; inset: var(--sp-2) 0; width: 100%; height: calc(100% - 2 * var(--sp-2)); color: color-mix(in srgb, var(--text) 55%, transparent);
   -webkit-mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--sp-6), var(--mask-solid) calc(100% - var(--sp-6)), transparent);
