@@ -37,10 +37,15 @@ impl Gateway {
             .collect()
     }
     fn record(&self, name: &str) -> Value {
-        std::fs::read_to_string(self.root.join("profiles").join(name).join("boopis/bot.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or(Value::Null)
+        std::fs::read_to_string(
+            self.root
+                .join("profiles")
+                .join(name)
+                .join("boopis/bot.json"),
+        )
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(Value::Null)
     }
     fn write_record(&self, name: &str, patch: &Value) {
         let mut r = self.record(name);
@@ -94,9 +99,13 @@ impl Engine for Gateway {
                 if self.create_fails {
                     return Err(Error::Unavailable("the engine refused".into()));
                 }
-                let home = self.root.join("profiles").join(params["name"].as_str().unwrap());
+                let home = self
+                    .root
+                    .join("profiles")
+                    .join(params["name"].as_str().unwrap());
                 std::fs::create_dir_all(&home).unwrap();
-                std::fs::write(home.join("SOUL.md"), params["soul"].as_str().unwrap_or("")).unwrap();
+                std::fs::write(home.join("SOUL.md"), params["soul"].as_str().unwrap_or(""))
+                    .unwrap();
                 std::fs::write(home.join("config.yaml"), "model: {}\n").unwrap();
                 Ok(json!({"path": home}))
             }
@@ -141,7 +150,10 @@ async fn a_fresh_install_gets_the_main_bot_through_the_bots_form_s_calls_and_mar
     let (_tmp, layout) = installed(&[]);
     let gw = Gateway::new(&layout.root);
     let made = main::ensure(&gw, &layout).await.unwrap();
-    assert!(made.created && made.marked && made.problems.is_empty(), "{made:?}");
+    assert!(
+        made.created && made.marked && made.problems.is_empty(),
+        "{made:?}"
+    );
     assert_eq!(
         gw.methods(),
         [
@@ -164,7 +176,10 @@ async fn a_fresh_install_gets_the_main_bot_through_the_bots_form_s_calls_and_mar
     assert_eq!(calls[2].1["look"]["shape"], "squircle");
     let home = layout.root.join("profiles/boopis");
     assert!(main::is_main(&home));
-    assert!(layout.bots().contains(&"boopis".to_owned()), "the repair prepares it next, like any bot");
+    assert!(
+        layout.bots().contains(&"boopis".to_owned()),
+        "the repair prepares it next, like any bot"
+    );
     assert!(Marker::load(&layout.root).main_made);
 }
 
@@ -187,7 +202,11 @@ async fn an_existing_install_gets_it_at_its_next_start_without_a_question() {
     assert!(made.created && made.marked);
     assert_eq!(layout.bots(), ["boopis", "iris", "kai"]);
     for b in ["kai", "iris"] {
-        assert_eq!(gw.record(b), Value::Null, "the owner's bots are not touched");
+        assert_eq!(
+            gw.record(b),
+            Value::Null,
+            "the owner's bots are not touched"
+        );
     }
 }
 
@@ -196,7 +215,10 @@ async fn nothing_is_made_before_setup_put_the_plugin_in_place() {
     let tmp = tempfile::tempdir().unwrap();
     let layout = Layout::new(tmp.path().join("engine"), &[]);
     let gw = Gateway::new(&layout.root);
-    assert_eq!(main::ensure(&gw, &layout).await.unwrap(), main::Made::default());
+    assert_eq!(
+        main::ensure(&gw, &layout).await.unwrap(),
+        main::Made::default()
+    );
     assert!(gw.methods().is_empty());
 }
 
@@ -209,7 +231,10 @@ async fn a_bot_the_owner_called_boopis_before_is_left_as_theirs() {
     assert_eq!(made.problems.len(), 1, "{made:?}");
     assert!(gw.methods().is_empty());
     assert!(!main::is_main(&layout.root.join("profiles/boopis")));
-    assert!(main::stays(&layout, "boopis").is_ok(), "the owner's own bot may go");
+    assert!(
+        main::stays(&layout, "boopis").is_ok(),
+        "the owner's own bot may go"
+    );
 }
 
 #[tokio::test]
@@ -236,7 +261,10 @@ async fn an_engine_that_refuses_leaves_nothing_half_remembered() {
     assert!(main::ensure(&gw, &layout).await.is_err());
     assert!(!Marker::load(&layout.root).main_made);
     gw.create_fails = false;
-    assert!(main::ensure(&gw, &layout).await.unwrap().created, "the next start makes it");
+    assert!(
+        main::ensure(&gw, &layout).await.unwrap().created,
+        "the next start makes it"
+    );
 }
 
 #[tokio::test]

@@ -29,6 +29,7 @@ pub mod local;
 pub mod local_api;
 pub mod migrate;
 pub mod model_names;
+pub mod onboarding;
 pub mod os;
 pub mod paths;
 pub mod providers;
@@ -188,6 +189,13 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::parked_answer,
             commands::voice_settings_get,
             commands::voice_settings_set,
+            commands::host_capabilities,
+            commands::onboarding_state,
+            commands::onboarding_names,
+            commands::onboarding_places,
+            commands::onboarding_answer,
+            commands::onboarding_propose,
+            commands::onboarding_connector,
         ])
         .events(collect_events![
             ConnectionStateEvent,

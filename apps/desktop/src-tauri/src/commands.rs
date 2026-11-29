@@ -2520,3 +2520,125 @@ pub fn voice_settings_set(
     store.save().map_err(|e| Error::Io(e.to_string()))?;
     Ok(Json(value.view()))
 }
+
+/* ───────── the first run's bot part (ADR-0066, `onboarding`) ───────── */
+
+/// The main bot reached the way the local API's `say` reaches a bot: a new conversation, then the message, as the owner's.
+pub struct OnboardingApi(pub Arc<crate::local_api::LocalApi>);
+
+#[async_trait::async_trait]
+impl crate::onboarding::Asker for OnboardingApi {
+    async fn ask(
+        &self,
+        bot: &str,
+        text: &str,
+        submission_id: &str,
+    ) -> std::result::Result<(), boopis_hostops::Refusal> {
+        self.0
+            .service()
+            .say_as_house(bot, text, submission_id)
+            .await
+            .map(|_| ())
+            .map_err(|e| boopis_hostops::Refusal {
+                code: if e.status == 404 {
+                    "hx.bots.not_found"
+                } else {
+                    "hx.host.unavailable"
+                },
+                message: e.message.clone(),
+            })
+    }
+}
+
+fn onboarding_ledger(state: &AppState) -> crate::onboarding::Ledger {
+    crate::onboarding::Ledger::under(state.house.dir())
+}
+
+/// What this host has beyond the commands every host has: `onboarding-v1` (the first run's bot part: names, places,
+/// answers, propose, the connector).
+#[tauri::command]
+#[specta::specta]
+#[must_use]
+pub fn host_capabilities() -> Vec<String> {
+    vec![crate::onboarding::CAPABILITY.to_owned()]
+}
+
+/// The first run's bot part as the host keeps it: `{capability, bots, answers: {goals, place, name}, plan, setup,
+/// updated_at}`. `bots` is `todo`, `later`, `done` or null (never started here); `setup` is what is being set up for the
+/// chosen place, null when nothing is.
+#[tauri::command]
+#[specta::specta]
+#[must_use]
+pub fn onboarding_state(state: State<'_, AppState>) -> Json {
+    Json(onboarding_ledger(&state).read().view())
+}
+
+/// The names this computer knows the person by: `{full, login}`, null where it has none. Read here, sent nowhere.
+#[tauri::command]
+#[specta::specta]
+pub async fn onboarding_names() -> Json {
+    Json(serde_json::to_value(crate::onboarding::names::read().await).unwrap_or_default())
+}
+
+/// Where bots may work, the recommended one first: `[{id, label, hint, recommended}]`, only what exists on this computer.
+#[tauri::command]
+#[specta::specta]
+#[must_use]
+pub fn onboarding_places() -> Json {
+    Json(serde_json::Value::Array(crate::onboarding::places()))
+}
+
+/// Keep one answer as it was given: `goals` (a list), `place` (a place's id), `name` (`""` for none) or `bots` (`todo`,
+/// `later`, `done`). Returns what `onboarding_state` returns.
+///
+/// Errors: `hx.invalid_params` for another step or a value that does not fit it; `hx.host.store_failed`.
+#[tauri::command]
+#[specta::specta]
+pub fn onboarding_answer(
+    state: State<'_, AppState>,
+    step: String,
+    value: Json,
+) -> std::result::Result<Json, HostError> {
+    onboarding_ledger(&state)
+        .answer(&step, &value.0, boopis_hostops::now_ms())
+        .map(|s| Json(s.view()))
+        .map_err(crate::house::host_error)
+}
+
+/// Ask the boopis bot for a starter team for `goals`: a turn of the main bot, whose plan arrives through team ops and is
+/// listed by `team_plans_list`. Resolves with the plan's hash; applying it stays the owner's hold.
+///
+/// Errors: `hx.invalid_params`, `hx.bots.not_found` (the main bot is not there yet), `hx.host.unavailable` (no plan came).
+#[tauri::command]
+#[specta::specta]
+pub async fn onboarding_propose(
+    state: State<'_, AppState>,
+    goals: Vec<String>,
+) -> std::result::Result<String, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    let ready = crate::bots::main::is_main(&root.join("profiles").join(crate::bots::main::NAME));
+    let asker = OnboardingApi(state.local_api.clone());
+    crate::onboarding::propose(
+        &onboarding_ledger(&state),
+        &state.house,
+        &asker,
+        ready,
+        &goals,
+        crate::onboarding::PROPOSE_WAIT,
+    )
+    .await
+    .map_err(crate::house::host_error)
+}
+
+/// One connector of the store's collection that the proposed plan's bots would use: `{id, name, why}`, or null.
+#[tauri::command]
+#[specta::specta]
+#[must_use]
+pub fn onboarding_connector(state: State<'_, AppState>) -> Json {
+    let picked = onboarding_ledger(&state)
+        .read()
+        .plan
+        .and_then(|h| state.house.plans().get(&h))
+        .and_then(|plan| crate::onboarding::connector(&plan, &crate::onboarding::collection()));
+    Json(picked.unwrap_or(serde_json::Value::Null))
+}

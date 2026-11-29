@@ -100,14 +100,13 @@ pub async fn ensure(engine: &dyn Engine, layout: &Layout) -> Result<Made> {
         if !text("soul").trim().is_empty() {
             params["soul"] = json!(format!("{}\n", text("soul").trim()));
         }
-        engine
-            .call(&layout.root, "profiles.create", params)
-            .await?;
+        engine.call(&layout.root, "profiles.create", params).await?;
         done.created = true;
         // remembered at once: from here on a profile called boopis without the mark is the one boopis made
         Marker::update(&layout.root, |m| m.main_made = true)?;
         // a bot is ungoverned until the owner turns Governed on (ADR-0042); no cap and no tiers (ADR-0050)
-        let mut body = json!({"name": NAME, "settings": {"gov": "ungoverned", "workspace": "worktree"}});
+        let mut body =
+            json!({"name": NAME, "settings": {"gov": "ungoverned", "workspace": "worktree"}});
         if let Some(look) = main.get("look").filter(|l| l.is_object()) {
             body["look"] = look.clone();
         }

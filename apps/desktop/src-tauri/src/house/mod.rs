@@ -91,6 +91,8 @@ pub struct House {
     dir: PathBuf,
     grants: Arc<Grants>,
     app: Option<tauri::AppHandle>,
+    /// Each plan that came in as a proposal, by hash, for whoever waits for one (the onboarding's `propose`).
+    proposed: tokio::sync::broadcast::Sender<String>,
 }
 
 impl std::fmt::Debug for House {
@@ -118,6 +120,7 @@ impl House {
             dir,
             grants: Arc::new(Grants::default()),
             app,
+            proposed: tokio::sync::broadcast::channel(16).0,
         })
     }
 
@@ -141,8 +144,18 @@ impl House {
         self.grants.mint(purpose, boopis_hostops::now_ms())
     }
 
-    /// Tell the windows that a plan changed.
+    /// The plans that come in as proposals from now on, by hash (a proposal made again is told again).
+    #[must_use]
+    pub fn proposals(&self) -> tokio::sync::broadcast::Receiver<String> {
+        self.proposed.subscribe()
+    }
+
+    /// Tell the windows that a plan changed, and whoever waits for proposals that one came in.
     pub fn changed(&self, plan_hash: &str, state: &str) {
+        if state == "proposed" {
+            // nobody listening is not a failure
+            let _ = self.proposed.send(plan_hash.to_owned());
+        }
         let Some(app) = &self.app else { return };
         let event = PlansChangedEvent {
             plan_hash: plan_hash.to_owned(),

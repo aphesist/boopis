@@ -543,6 +543,37 @@ export const commands = {
 	 *  or https.
 	 */
 	voiceSettingsSet: (provider: string | null, localUrl: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("voice_settings_set", { provider, localUrl }, options),
+	/**
+	 *  What this host has beyond the commands every host has: `onboarding-v1` (the first run's bot part: names, places,
+	 *  answers, propose, the connector).
+	 */
+	hostCapabilities: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("host_capabilities", undefined, options),
+	/**
+	 *  The first run's bot part as the host keeps it: `{capability, bots, answers: {goals, place, name}, plan, setup,
+	 *  updated_at}`. `bots` is `todo`, `later`, `done` or null (never started here); `setup` is what is being set up for the
+	 *  chosen place, null when nothing is.
+	 */
+	onboardingState: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("onboarding_state", undefined, options),
+	/**  The names this computer knows the person by: `{full, login}`, null where it has none. Read here, sent nowhere. */
+	onboardingNames: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("onboarding_names", undefined, options),
+	/**  Where bots may work, the recommended one first: `[{id, label, hint, recommended}]`, only what exists on this computer. */
+	onboardingPlaces: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("onboarding_places", undefined, options),
+	/**
+	 *  Keep one answer as it was given: `goals` (a list), `place` (a place's id), `name` (`""` for none) or `bots` (`todo`,
+	 *  `later`, `done`). Returns what `onboarding_state` returns.
+	 * 
+	 *  Errors: `hx.invalid_params` for another step or a value that does not fit it; `hx.host.store_failed`.
+	 */
+	onboardingAnswer: (step: string, value: Json, options?: InvokeOptions) => __TAURI_INVOKE<Json>("onboarding_answer", { step, value }, options),
+	/**
+	 *  Ask the boopis bot for a starter team for `goals`: a turn of the main bot, whose plan arrives through team ops and is
+	 *  listed by `team_plans_list`. Resolves with the plan's hash; applying it stays the owner's hold.
+	 * 
+	 *  Errors: `hx.invalid_params`, `hx.bots.not_found` (the main bot is not there yet), `hx.host.unavailable` (no plan came).
+	 */
+	onboardingPropose: (goals: string[], options?: InvokeOptions) => __TAURI_INVOKE<string>("onboarding_propose", { goals }, options),
+	/**  One connector of the store's collection that the proposed plan's bots would use: `{id, name, why}`, or null. */
+	onboardingConnector: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("onboarding_connector", undefined, options),
 };
 
 /** Events */
