@@ -233,7 +233,11 @@ def main() -> int:
         time.sleep(1)
         print("streamed reply seen in the window:", REPLY)
         hide_and_return(s, display_file, agent_text)
-        onboarding(s, Path(info["home"]))
+        try:
+            onboarding(s, Path(info["home"]))
+        except (AssertionError, SystemExit):
+            dump_logs(Path(info["home"]))
+            raise
         # A fresh first start, a whole session and a hide later: the engine has installed no plugin of its own accord.
         foreign = foreign_plugins(Path(info["home"]))
         assert not foreign, f"the engine installed plugins by itself into the private home: {foreign}"
