@@ -1,151 +1,151 @@
 {
  "appearance-rounder-corners-chosen@dark": {
-  "sha": "f6265a123aa16e671915602037bf89d09946a961",
+  "sha": "f268e12a73d6e49cc9c1f54d88aa16028ad19199",
   "w": 924,
   "h": 724
  },
  "appearance-rounder-corners-chosen@light": {
-  "sha": "04b11de05eccec30f28fef76043004d77cf45e58",
+  "sha": "3fe619e780a716803b8bf467ad2468d6bc01a49e",
   "w": 924,
   "h": 724
  },
  "appearance-the-accent-menu-open@dark": {
-  "sha": "121e3d19f4aeb745a2c4f7f00b3151788ec92d13",
+  "sha": "de08c005cb1902fe9cdf5d9fb1e1edc290d67389",
   "w": 924,
   "h": 724
  },
  "appearance-the-accent-menu-open@light": {
-  "sha": "08c0f5f174f4222c076e2a8d2f3cdc38b9cc77e1",
+  "sha": "79a2134084b5da6a9675f78f35bab3a97c2a75bd",
   "w": 924,
   "h": 724
  },
  "appearance@dark": {
-  "sha": "48bdb6c534f4e4b53ddc138d12afd97ce9f051fa",
+  "sha": "309e1eb3eaa7098aed27b2df816d3a83177b73fb",
   "w": 924,
   "h": 724
  },
  "appearance@light": {
-  "sha": "e923112c1a1b19d39ade4a0d087b5de4f0046acf",
+  "sha": "63f2e373505ff91a5022e0df3a2fd0c85abaa374",
   "w": 924,
   "h": 724
  },
  "approvals-a-bot-s-link-focused@dark": {
-  "sha": "31b17ee06cb92f553b1c23662f79379f995601db",
+  "sha": "565a7a339f5c1b0a186443d5a8108bf27cef89a1",
   "w": 924,
   "h": 724
  },
  "approvals-a-bot-s-link-focused@light": {
-  "sha": "2b36accefdeee354d8fd9619435f73448a8f2e28",
+  "sha": "bca5eba6d9e846f3cba9452cbe5d3874bd5d8a9a",
   "w": 924,
   "h": 724
  },
  "approvals-a-draft-from-always-allow-opened-at-it@dark": {
-  "sha": "f9ed3077142665eac1b69120da7bde61471b2505",
+  "sha": "b29fc8871b8874791a4b210381e18d7fb8e525da",
   "w": 924,
   "h": 724
  },
  "approvals-a-draft-from-always-allow-opened-at-it@light": {
-  "sha": "022880c607a76e941131ac82fc24904f82e7ebd9",
+  "sha": "095dd8723330cea10ad320b151de6f3b4bd12805",
   "w": 924,
   "h": 724
  },
  "approvals-a-row-hovered-edit-and-remove@dark": {
-  "sha": "52d18cb053f1cd7fabc9223bc320e47f560bde13",
+  "sha": "56c6787373af9298465e8b950512e486dfa520bc",
   "w": 924,
   "h": 724
  },
  "approvals-a-row-hovered-edit-and-remove@light": {
-  "sha": "600f9d660fa6f3221408103a71f7c8b31bf7c369",
+  "sha": "5cd7a3b9ed0763175febf886f8fac5a5b0d0bfa9",
   "w": 924,
   "h": 724
  },
  "approvals-a-rule-opened-to-edit@dark": {
-  "sha": "1f38e016a3c5bd62db15c83d11b0d48de5eb49f7",
+  "sha": "08056afe5df003782d052737f614ea597c521dce",
   "w": 924,
   "h": 724
  },
  "approvals-a-rule-opened-to-edit@light": {
-  "sha": "999bfa334b47d73cd07230d42633257ba788b71e",
+  "sha": "0c66a4f190f5b716d9fa1695e504834151f541e8",
   "w": 924,
   "h": 724
  },
  "approvals-adding-a-rule@dark": {
-  "sha": "2731fb94ad939be1869a49b0ac59af70f9adddab",
+  "sha": "87fed69a638110915a1069863ffc973411757481",
   "w": 924,
   "h": 724
  },
  "approvals-adding-a-rule@light": {
-  "sha": "5601654c5a9b4752f0908bd231be6055faac2103",
+  "sha": "d9fb8c2b249e9a0e84cf2753dedf40911682d84e",
   "w": 924,
   "h": 724
  },
  "approvals-after-a-change-undo@dark": {
-  "sha": "e2e25fb54968a1037b2a389ad58103b12dbb1394",
+  "sha": "c5130c6851d0c4a1af2d63f6410fa35bb9f61d1f",
   "w": 924,
   "h": 724
  },
  "approvals-after-a-change-undo@light": {
-  "sha": "94fe568ec61fd2b6ae63884ca07685f16a8cf2b1",
+  "sha": "ac1935ee27149fb717df67e3a255592a15244ee0",
   "w": 924,
   "h": 724
  },
  "approvals-no-bot-has-rules-of-its-own-scrolled@dark": {
-  "sha": "39635a9a93cabb3936d8f0882200afc4df0fb6c5",
+  "sha": "238c0c9d2e9d0532976e668c62a5d553025ee2b7",
   "w": 924,
   "h": 724
  },
  "approvals-no-bot-has-rules-of-its-own-scrolled@light": {
-  "sha": "d01f0841096869720ecb7f6aca43fcec390a953a",
+  "sha": "f6289e8786121c8925205572fea2388dfb0f0d77",
   "w": 924,
   "h": 724
  },
  "approvals-nothing-asks@dark": {
-  "sha": "eec693804f524a1988840e156363b05e9ce7e796",
+  "sha": "ca38f5fa6c213d8cfeaf1c196d10b1a1b2a200b6",
   "w": 924,
   "h": 724
  },
  "approvals-nothing-asks@light": {
-  "sha": "e7dbc7076d80f7cc7d639dab8db0257c0ee73b42",
+  "sha": "51d4d98aeb1836546815dea3519d1d734104f2ba",
   "w": 924,
   "h": 724
  },
  "approvals-restore-defaults-asks-first@dark": {
-  "sha": "5755542a843cefafceef7fd590c7440abca66f1f",
+  "sha": "2988297b03132b56ee70493c80cf77f337a8dd19",
   "w": 924,
   "h": 724
  },
  "approvals-restore-defaults-asks-first@light": {
-  "sha": "fa58a645a869430b521e496dab8f9bde18f36817",
+  "sha": "d2254018e37336d581cf7ec13df40c4568a90f36",
   "w": 924,
   "h": 724
  },
  "approvals-the-bots-with-rules-of-their-own-scrolled@dark": {
-  "sha": "75b990e1f65b16fdea8ee895f29699f58d7cde99",
+  "sha": "5b81855f4c603ef46e891fe7630997bfacceaded",
   "w": 924,
   "h": 724
  },
  "approvals-the-bots-with-rules-of-their-own-scrolled@light": {
-  "sha": "4525c73b9082487f809f036410880c8d2c044bf6",
+  "sha": "c55ca350993d2032af0b533c5d8364f5d8334d77",
   "w": 924,
   "h": 724
  },
  "approvals-the-file-changed-outside-boopis@dark": {
-  "sha": "a279090a4e21abf23125bb6e4a0a0d6355a87c05",
+  "sha": "9b920415805c46a5af8555d1c297fd378674b42b",
   "w": 924,
   "h": 724
  },
  "approvals-the-file-changed-outside-boopis@light": {
-  "sha": "f56fbdcb23c5d97eb87edba3c174a81d7bae320e",
+  "sha": "e1f3b973cb57ab710cd8e506cb24b57371f641ac",
   "w": 924,
   "h": 724
  },
  "approvals-the-reviewer-failing@dark": {
-  "sha": "a9481933fc66ef042f330423d32f814b9314d894",
+  "sha": "b9a98ee445f4a9944f70f021275f948e07aeb857",
   "w": 924,
   "h": 724
  },
  "approvals-the-reviewer-failing@light": {
-  "sha": "4ac1ba5e5e1c86698e0ce5758c5ee686a3af4562",
+  "sha": "650580678ae9c0918adfba8e04cd7e5a3beb741b",
   "w": 924,
   "h": 724
  },
@@ -160,12 +160,12 @@
   "h": 724
  },
  "approvals@dark": {
-  "sha": "50d4cd7646baf33922b902584663e09ee5ea3c7e",
+  "sha": "ee217372b7c699ac97830d0744fa9a160764fd2a",
   "w": 924,
   "h": 724
  },
  "approvals@light": {
-  "sha": "481ccd1e43cf4c28f1e07c7355a802e6bf184d71",
+  "sha": "c4c2e198e246db3555db8850a6766df6625191a7",
   "w": 924,
   "h": 724
  },
@@ -350,12 +350,12 @@
   "h": 724
  },
  "keyboard-scrolled@dark": {
-  "sha": "2d2298eb4d9d6d16c232a36ff448e01c8258d2d9",
+  "sha": "2b8308ceb4ae33d37afffbc03fd758aa2b037d7a",
   "w": 924,
   "h": 724
  },
  "keyboard-scrolled@light": {
-  "sha": "045cb04977201bcd0c41df16296d314985dcc687",
+  "sha": "f55efe50a245eac0467832619e454e4138a138ca",
   "w": 924,
   "h": 724
  },

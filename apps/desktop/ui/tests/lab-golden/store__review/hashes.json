@@ -1,21 +1,21 @@
 {
  "a-connector-with-a-key@bone": {
-  "sha": "1b45f58743250c370902e28bc0876dc69bc5b98e",
+  "sha": "8c9b08d02716a881518fb7323593a08b51201c9f",
   "w": 1416,
   "h": 664
  },
  "a-connector-with-a-key@catalog": {
-  "sha": "63417f513add7eaca1efe81935b255bb4da2f113",
+  "sha": "382bbe9815be2316fad90e0933d1bcf6d2ca95fc",
   "w": 1416,
   "h": 664
  },
  "a-connector-with-a-key@graphite": {
-  "sha": "10914d8f44071213a03a10d6fc71b9dcc7b8eaaf",
+  "sha": "32cac235b18c301acfab42e9b5535e2e597704c6",
   "w": 1416,
   "h": 664
  },
  "a-connector-with-a-key@typewriter": {
-  "sha": "1abcf7dea65d1ccc9455aed561d635befffaa403",
+  "sha": "624a8e41accd2a49147e08dbeaf7c41f47b3a018",
   "w": 1416,
   "h": 664
  },
@@ -40,22 +40,22 @@
   "h": 664
  },
  "an-engine-plugin-strong-warning@bone": {
-  "sha": "ae904fa3b17cda70e3123e1097e967b413a1ba73",
+  "sha": "a9071008a5a4ba4e994f86d471de1e04d1142e0b",
   "w": 1416,
   "h": 664
  },
  "an-engine-plugin-strong-warning@catalog": {
-  "sha": "97b405040b6e2188f866cbb60f6c3cd5b6f69400",
+  "sha": "5f41f4e0893e5912ee6efc620b34dc5b8bf6f4be",
   "w": 1416,
   "h": 664
  },
  "an-engine-plugin-strong-warning@graphite": {
-  "sha": "c2b3928b326ea2275dce4083a6c001b761312703",
+  "sha": "5f41f4e0893e5912ee6efc620b34dc5b8bf6f4be",
   "w": 1416,
   "h": 664
  },
  "an-engine-plugin-strong-warning@typewriter": {
-  "sha": "fd0fe88802781ef6a2c41ce3cd4407c69bbbffbe",
+  "sha": "5f41f4e0893e5912ee6efc620b34dc5b8bf6f4be",
   "w": 1416,
   "h": 664
  },

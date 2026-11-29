@@ -1,41 +1,41 @@
 {
  "14-settings-general@bone": {
-  "sha": "2533774ee473178c20cfd3315e7050f168e68011",
+  "sha": "4a699fe1f97f2ac71c4c990e5be3ce3867ce5d56",
   "w": 1440,
   "h": 900
  },
  "14-settings-general@catalog": {
-  "sha": "65cf0298aa5f148b151b2a2772372a4faabd632a",
+  "sha": "edf4a2a0f9d9d8014c5b2f2cdc19b1fdf4a6e33b",
   "w": 1440,
   "h": 900
  },
  "14-settings-general@graphite": {
-  "sha": "de3da51575de691b41dbb0bb7e9f8cbc37a8f454",
+  "sha": "6e261cdd5f67fa8de52ddc7556dd953c63931530",
   "w": 1440,
   "h": 900
  },
  "14-settings-general@typewriter": {
-  "sha": "b4102fd5e7e03a65503c35852cb64526f702ba49",
+  "sha": "5d8fac6c8c1725727388ff8b1195a77b2969ab82",
   "w": 1440,
   "h": 900
  },
  "s39-settings-sessions@bone": {
-  "sha": "0e3f4d1d17e0ecb4fe7cbcf40e987b32171aee49",
+  "sha": "085095332fdd09f6db312da6d29f1298dd0173b8",
   "w": 1440,
   "h": 900
  },
  "s39-settings-sessions@catalog": {
-  "sha": "8adeeca962d7ab05c49ac8c487d24d44007e5ad4",
+  "sha": "a6519e5b519e7b44eae11a9b616de69487d8c47c",
   "w": 1440,
   "h": 900
  },
  "s39-settings-sessions@graphite": {
-  "sha": "b4dbc49760f3c75b84120a1f4aaca37738bd6216",
+  "sha": "37b60b11182b3db0e49163e83045ec68232875db",
   "w": 1440,
   "h": 900
  },
  "s39-settings-sessions@typewriter": {
-  "sha": "c0504414c72f52fe21eee45f1d2952d187823f45",
+  "sha": "ab1ecfa5f08decf5e0953424e4cb77278a5cbbce",
   "w": 1440,
   "h": 900
  }

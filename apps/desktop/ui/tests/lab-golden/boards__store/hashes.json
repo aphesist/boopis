@@ -1,21 +1,21 @@
 {
  "15-the-store@bone": {
-  "sha": "cea3b4df2bc1c9717327dcc438d0dce349cff03a",
+  "sha": "f2beb9128ddef2fd794ca6bb667bda183eed7250",
   "w": 1440,
   "h": 900
  },
  "15-the-store@catalog": {
-  "sha": "6531af3d4ec158d1a2c302a8e55ea3683a40713f",
+  "sha": "7940ae519d66576e32c825acc848998e0fc32004",
   "w": 1440,
   "h": 900
  },
  "15-the-store@graphite": {
-  "sha": "ea67609ea6af17bde40135e56b8f913c66a3f7b7",
+  "sha": "02eac6d821aa3d87ff607011b7f0ca4d8e72574a",
   "w": 1440,
   "h": 900
  },
  "15-the-store@typewriter": {
-  "sha": "ea67609ea6af17bde40135e56b8f913c66a3f7b7",
+  "sha": "7940ae519d66576e32c825acc848998e0fc32004",
   "w": 1440,
   "h": 900
  }
