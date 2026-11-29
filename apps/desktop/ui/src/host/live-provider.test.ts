@@ -439,11 +439,12 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     });
   });
 
-  it('stops by interrupting the live session', async () => {
+  it('stops by interrupting the live session, naming the generation the engine stops (QA B2: without it the gateway answers stale_generation)', async () => {
     provider.sessions.conversation(SESSION);
     await tick();
+    host.emit({ jsonrpc: '2.0', method: 'event', params: { type: 'message.start', session_id: SESSION, payload: {}, seq: 0, replay_epoch: 'e1', execution_generation: 4 } });
     provider.sessions.stop(SESSION);
-    expect(host.last('session.interrupt')?.['params']).toEqual({ session_id: SESSION });
+    expect(host.last('session.interrupt')?.['params']).toEqual({ session_id: SESSION, execution_generation: 4 });
   });
 
   it('reloads a session whose events were lost', async () => {

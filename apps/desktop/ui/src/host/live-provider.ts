@@ -184,7 +184,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     return c;
   };
   const bind = (c: Convo, gwId: string): void => { c.gwId = gwId; byGw.set(gwId, c.uiId); };
-  const details = createDetails({ client, onModelChanged: (id, o) => { modelLine(id, o); }, ...(hasHostDialogs() ? { hostLadder: async () => { const v = await loadModelsView(); return v.state === 'set' ? tiersFromHost(v.tiers) : []; }, hostGoverned: async () => (await loadModelsView()).governed } : {}), ...(opts.connectors ? { connectors: opts.connectors } : hasHostDialogs() ? { connectors: tauriConnectorActions() } : {}), now: () => now().getTime(), gwId: (id) => convos.get(id)?.gwId ?? (id.startsWith('new-') ? null : id), onRefreshed: (id) => { const c = convos.get(id); if (c) syncBlanks(c); } });
+  const details = createDetails({ client, onModelChanged: (id, o) => { modelLine(id, o); }, ...(hasHostDialogs() ? { hostLadder: async () => { const v = await loadModelsView(); return v.state === 'set' ? tiersFromHost(v.tiers) : []; }, hostGoverned: async () => (await loadModelsView()).governed } : {}), ...(opts.connectors ? { connectors: opts.connectors } : hasHostDialogs() ? { connectors: tauriConnectorActions() } : {}), now: () => now().getTime(), gwId: (id) => convos.get(id)?.gwId ?? (id.startsWith('new-') ? null : id), generation: (id) => convos.get(id)?.generation ?? 0, onRefreshed: (id) => { const c = convos.get(id); if (c) syncBlanks(c); } });
   const councilHost = createCouncil({ client, gwId: (id) => convos.get(id)?.gwId ?? null, context: (id) => details.councilContext(id) });
   /* Claude Code mods: what a session's mods draw (`mod.*` events) and the answers sent back; one `ModSession` per session */
   const modsHost = createModsHost({ client, uiOf: (gw) => byGw.get(gw), gwOf: (id) => convos.get(id)?.gwId ?? null });
@@ -811,7 +811,9 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     stop(id) {
       const c = convos.get(id), gw = c?.gwId;
       if (!c || !gw) return;
-      const interrupt = (): void => { client.request('session.interrupt', { session_id: gw }).catch((e: unknown) => { log.warn('could not stop', e); }); };
+      /* the engine stops only the turn of the generation it is told (QA B2: without it the gateway answered `stale_generation` and
+         Stop did nothing); the vendored contract does not list the field yet */
+      const interrupt = (): void => { client.requestRaw('session.interrupt', { session_id: gw, execution_generation: c.generation }).catch((e: unknown) => { log.warn('could not stop', e); }); };
       interrupt();
       /* Stop ends the turn within about 2 s whatever the provider is doing (QA B2): when the engine has not ended it by then, it is
          asked again and the turn ends here; what the engine still sends of it is dropped up to its end */

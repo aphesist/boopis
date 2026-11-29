@@ -20,10 +20,12 @@ export function triggerKinds(): { files: boolean; slash: boolean } {
   const f = data().files;
   return { files: typeof f.complete === 'function', slash: typeof f.slash === 'function' };
 }
-/** what the placeholder promises after its question: only the lists that exist (REPASS rule 2) */
-export function triggerHint(): string {
+/** what the placeholder promises after its question: only the lists that exist (REPASS rule 2). The engine lists files only for a
+    session it has (a new session's composer has none yet), so there "@" names bots, and is promised only when there are some */
+export function triggerHint(started = false): string {
   const k = triggerKinds();
-  return [k.files ? '@ files' : '', k.slash ? '$ skills' : '', k.slash ? '/ commands' : ''].filter(Boolean).join(', ');
+  const at = k.files && started ? '@ files' : data().bots.snapshot().bots.length ? '@ bots' : '';
+  return [at, k.slash ? '$ skills' : '', k.slash ? '/ commands' : ''].filter(Boolean).join(', ');
 }
 
 const fileRows = async (q: string, h: TriggerHost): Promise<Row[]> => {
@@ -46,7 +48,7 @@ export function wireTriggers(c: HTMLElement, h: TriggerHost): void {
   if (k.files) {
     kit.mentions(c, {
       label: 'Mention', entries: () => [],
-      query: async (q) => [...(await fileRows(q, h).catch(() => [])), ...botRows(q)],
+      query: async (q) => [...(h.sessionId() ? await fileRows(q, h).catch(() => []) : []), ...botRows(q)],
       /* a folder keeps the list open on what is inside it */
       write: (v) => '@' + v + (/[:/]$/.test(v) ? '' : ' ')
     });

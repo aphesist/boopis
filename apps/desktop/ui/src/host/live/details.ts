@@ -35,6 +35,8 @@ export interface DetailsDeps {
   client: GatewayClient;
   /** the gateway's id of a UI session, null while it is only a placeholder here */
   gwId(uiId: string): string | null;
+  /** the session's last execution generation (what the engine's Stop names); 0 when unknown */
+  generation?(uiId: string): number;
   now?: () => number;
   /** a read of a session finished (its blanks may have changed): the provider syncs its conversation and waits */
   onRefreshed?(uiId: string): void;
@@ -332,7 +334,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
   };
   const runSource: RunSource = {
     current: watch(run),
-    stop() { const gw = deps.gwId(runFocus()); if (gw) client.request('session.interrupt', { session_id: gw }).catch((e: unknown) => { log.warn('could not stop', e); }); },
+    stop() { const id = runFocus(), gw = deps.gwId(id); if (gw) client.requestRaw('session.interrupt', { session_id: gw, execution_generation: deps.generation?.(id) ?? 0 }).catch((e: unknown) => { log.warn('could not stop', e); }); },   /* the engine stops only the generation it is told (QA B2) */
     setSetting(key, on) { if (key === 'governed') void source.setGovernance({ governed: on }); else log.warn('the sandbox network switch is not wired yet'); }
   };
 

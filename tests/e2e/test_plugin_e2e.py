@@ -283,7 +283,16 @@ def test_a_failing_provider_says_it_retries_and_stop_ends_the_turn_at_once(
         assert payload.get("status") == "error", first  # the window says it failed, with Retry
         return
     asked = time.time()
-    gateway.result("session.interrupt", {"session_id": sid})
+    # the engine stops only the turn of the generation it is told (without it: stale_generation, and Stop did nothing)
+    gen = next(
+        (
+            e["execution_generation"]
+            for e in reversed(gateway.events_of("message.start", sid))
+            if "execution_generation" in e
+        ),
+        first.get("execution_generation", 0),
+    )
+    gateway.result("session.interrupt", {"session_id": sid, "execution_generation": gen})
     _, done = gateway.wait_event(ended, 15, start)
     assert time.time() - asked < 3, "the turn did not stop within about two seconds"
     assert (done.get("payload") or {}).get("status") != "complete", done

@@ -149,7 +149,7 @@ export function createBotChat(deps: ChatDeps) {
     const c = chats.get(botId);
     if (!c?.gw || (!c.running && !c.busy)) return false;
     const gw = c.gw;
-    void deps.link(botId).then((l) => l.request('session.interrupt', { session_id: gw })).catch((e: unknown) => { log.warn('could not stop ' + botId, e); });
+    void deps.link(botId).then((l) => l.requestRaw('session.interrupt', { session_id: gw, execution_generation: c.generation })).catch((e: unknown) => { log.warn('could not stop ' + botId, e); });   /* the engine stops only the generation it is told (QA B2) */
     return true;
   }
 
