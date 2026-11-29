@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { placeFrom, placesSource } from './places';
 import type { PlacesDeps } from './places';
 
-const HERE = { id: 'here', kind: 'here', label: 'This computer', hint: 'Works right away. Nothing to download.', recommended: true, state: 'ready', bots: ['kai'] };
+const HERE = { id: 'here', kind: 'here', label: 'This computer', hint: 'Works right away, with nothing to download.', recommended: true, state: 'ready', bots: ['kai'] };
 const VPS = { id: 'server-vps', kind: 'server', label: 'vps', hint: 'deploy@vps.example.org', host: 'vps.example.org', port: 2222, user: 'deploy', folder: '~', state: 'untrusted', reason: null, fingerprint: 'SHA256:abc', public_key: 'ssh-ed25519 AAAA boopis', bots: [] };
 const deps = (o: Partial<PlacesDeps> = {}): PlacesDeps => ({
   list: vi.fn(() => Promise.resolve([HERE, VPS, { id: 'odd' }])), addServer: vi.fn(() => Promise.resolve(VPS)),

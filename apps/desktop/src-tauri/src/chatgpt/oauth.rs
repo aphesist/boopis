@@ -216,9 +216,10 @@ fn failed(code: &'static str, message: impl Into<String>) -> Error {
 /// What the card says when OpenAI could not be reached; the transport's own words go to Diagnostics.
 pub const UNREACHABLE: &str = "boopis could not reach OpenAI to sign you in. Check your internet connection or proxy, then try again. Nothing was saved.";
 /// What the card says when OpenAI's sign-in service answered with a server error.
-const TROUBLE: &str = "OpenAI's sign-in service is having trouble right now. Try again in a few minutes. Nothing was saved.";
+const TROUBLE: &str = "OpenAI's sign-in service is having trouble, and nothing was saved.";
 /// What the card says for an answer boopis could not use (an unexpected status, a missing field).
-const UNUSABLE: &str = "OpenAI's sign-in service sent an answer boopis could not use. Try again; if it happens again, the details are in Settings, General, Diagnostics. Nothing was saved.";
+const UNUSABLE: &str =
+    "OpenAI's sign-in service sent an answer boopis could not use, and nothing was saved.";
 
 fn send(t: &dyn Transport, url: &str, content_type: &str, body: &str) -> Result<Reply> {
     t.post(url, content_type, body)

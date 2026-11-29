@@ -82,7 +82,7 @@ describe('the SuperGrok sign-in card', () => {
     expect(host.querySelector('[role="status"]')?.textContent).toBe('The sign-in was cancelled.');
     expect(act(host, 'start')?.textContent).toBe('Try again');
     for (const [outcome, message, at] of [
-      ['timed_out', 'The code expired before the sign-in finished. Start again for a new code.', 'code expired'],
+      ['timed_out', 'The code expired before the sign-in finished.', 'code expired'],
       ['failed', 'The sign-in was declined on xAI’s page.', 'declined'],
       ['failed', 'xAI did not allow this account to use the SuperGrok sign-in. An xAI API key works instead', 'API key']
     ] as const) {

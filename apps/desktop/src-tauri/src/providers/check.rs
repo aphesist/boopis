@@ -217,9 +217,9 @@ fn result_of(last: Option<(Attempt, String)>, loopback: bool) -> EndpointTestRes
         loopback,
         code: Some("hx.provider.unreachable".into()),
         detail: Some(if loopback {
-            "Nothing answered. Check the address, and that the server is running.".into()
+            "Nothing answered at that address.".into()
         } else {
-            "Nothing answered. Check the address, and your internet connection or proxy.".into()
+            "Nothing answered at that address.".into()
         }),
     };
     let Some((Attempt::Answered(outcome, models, status), url)) = last else {
@@ -241,18 +241,15 @@ fn result_of(last: Option<(Attempt, String)>, loopback: bool) -> EndpointTestRes
         }
         EndpointOutcome::Empty => {
             r.code = Some("hx.provider.no_models".into());
-            r.detail =
-                Some("The server answered but lists no models. Add the model ids by hand.".into());
+            r.detail = Some("The server lists no models, so add their ids by hand.".into());
         }
         EndpointOutcome::NeedsKey => {
             r.code = Some("hx.provider.key_rejected".into());
-            r.detail = Some(
-                "The server wants a key, or did not accept the one given. Add its key, or check the one you gave.".into(),
-            );
+            r.detail = Some("The server wants a key, or refused the one given.".into());
         }
         EndpointOutcome::NotAModelServer => {
             r.code = Some("hx.provider.not_a_model_server".into());
-            r.detail = Some("That address answered, but not like a model server. Check the address and the wire.".into());
+            r.detail = Some("That address answered, but not like a model server.".into());
         }
         EndpointOutcome::Unreachable => {}
     }

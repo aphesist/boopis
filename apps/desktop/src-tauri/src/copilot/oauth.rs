@@ -173,12 +173,12 @@ fn unexpected(r: &Reply, step: &str) -> Error {
     } else if r.status >= 500 {
         failed(
             "hx.provider.signin_failed",
-            "GitHub is having trouble right now. Try again in a few minutes. Nothing was saved.",
+            "GitHub is having trouble, and nothing was saved.",
         )
     } else {
         failed(
             "hx.provider.signin_failed",
-            "GitHub sent an answer boopis could not use. Try again; if it happens again, the details are in Settings, General, Diagnostics. Nothing was saved.",
+            "GitHub sent an answer boopis could not use, and nothing was saved.",
         )
     };
     kept(e, raw)

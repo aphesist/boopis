@@ -260,8 +260,8 @@ fn is_older(has_tokens: bool, reg: &Registration, has_address: bool) -> bool {
 /// The `ended` mark of an older sign-in that was cut off.
 const ENDED_OLDER: &str = "older_route";
 const NOTICE_OLDER_CUT: &str = "OpenAI's Sign in with ChatGPT program replaced the older sign-in that boopis used before it, so that sign-in was ended on this computer. Sign in with ChatGPT again to use your plan.";
-const NOTICE_ENDED: &str = "OpenAI no longer accepts the saved ChatGPT sign-in (it was disconnected, or it expired). Sign in again to keep using your ChatGPT plan.";
-const NOTICE_PLAN: &str = "You signed in last time without letting boopis use your ChatGPT plan. Sign in again and allow it.";
+const NOTICE_ENDED: &str = "OpenAI no longer accepts the saved ChatGPT sign-in.";
+const NOTICE_PLAN: &str = "Sign in again and allow boopis to use your ChatGPT plan.";
 
 impl ChatGpt {
     /// A service that keeps the tokens in `store` and reaches OpenAI through `transport`.
@@ -551,7 +551,7 @@ impl ChatGpt {
             (Some(saved), Some(back)) if saved != back => {
                 return (
                     "failed",
-                    "OpenAI answered for another registration than boopis's own. Nothing was signed in.".into(),
+                    "OpenAI answered for another registration, and nothing was signed in.".into(),
                 );
             }
             (Some(saved), _) => saved.to_owned(),
@@ -583,10 +583,7 @@ impl ChatGpt {
                         })
                         .await;
                 }
-                (
-                    "failed",
-                    "OpenAI did not accept the sign-in code. Try again.".into(),
-                )
+                ("failed", "OpenAI did not accept the sign-in code.".into())
             }
             Err(e) => ("failed", crate::error::shown(e)),
         }
@@ -728,8 +725,7 @@ fn complete(
     };
     let Some(id_token) = tokens.id.as_deref() else {
         return Ok(Completed::Refused(
-            "OpenAI did not send the ID token that proves who signed in. Nothing was signed in."
-                .into(),
+            "OpenAI did not prove who signed in, and nothing was signed in.".into(),
         ));
     };
     let identity = oauth::verify_id_token(t, ep, id_token, client_id, &attempt.nonce, now())?;

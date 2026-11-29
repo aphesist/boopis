@@ -69,7 +69,7 @@ const hosted = (s: StoreProvider): StoreProvider => withItems((i) => (i.id === '
   review: async (id, sc) => { const r = await s.review(id, sc); return { ...r, plan: { ...r.plan, pinned: { ...r.plan.pinned, repo: 'remote:https://mcp.example.com/' } } }; }
 });
 /* the host's own sentences for a source that could not be read (store/reasons.rs) */
-const HUB_DOWN = 'The engine is not running yet. This source is read through it: read the sources again once it has started.';
+const HUB_DOWN = 'This source is read once the engine has started.';
 const REG_DOWN = 'Could not reach registry.modelcontextprotocol.io. Check the connection or proxy, then read the sources again.';
 const PROXY_PAGE = 'example.com answered with something that is not its list (a proxy or a sign-in page can do that). Check the connection or proxy, then read it again.';
 const NEVER = { ms: Number.POSITIVE_INFINITY };

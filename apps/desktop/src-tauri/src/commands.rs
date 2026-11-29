@@ -2261,7 +2261,7 @@ fn plan_hash_ok(plan_hash: &str) -> std::result::Result<(), HostError> {
     } else {
         Err(crate::house::host_error(boopis_hostops::Refusal::new(
             "hx.team.plan_not_found",
-            "There is no such plan. Make a new one.",
+            "That plan is not there any more.",
         )))
     }
 }
@@ -2311,7 +2311,7 @@ pub fn team_plan_get(
         .ok_or_else(|| {
             crate::house::host_error(boopis_hostops::Refusal::new(
                 "hx.team.plan_not_found",
-                "There is no such plan. Make a new one.",
+                "That plan is not there any more.",
             ))
         })
 }

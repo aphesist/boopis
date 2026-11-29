@@ -515,7 +515,7 @@ async fn a_sign_in_without_plan_use_keeps_no_token_and_asks_for_consent_next_tim
     assert!(
         st.notice
             .unwrap()
-            .contains("without letting boopis use your ChatGPT plan")
+            .contains("allow boopis to use your ChatGPT plan")
     );
 
     r.events.lock().unwrap().clear();
@@ -816,7 +816,7 @@ async fn a_transport_that_panics_ends_the_sign_in_in_plain_words() {
     for raw in ["panicked", "CryptoProvider", "i/o", "task"] {
         assert!(!e.message.contains(raw), "{raw}: {}", e.message);
     }
-    assert!(e.message.contains("Try again"), "{}", e.message);
+    assert!(e.message.contains("nothing was"), "{}", e.message);
     assert!(
         crate::error::recent()
             .iter()

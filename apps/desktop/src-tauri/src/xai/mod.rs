@@ -431,7 +431,7 @@ impl Xai {
             tokio::select! {
                 () = cancel.cancelled() => return ("cancelled", "The sign-in was cancelled.".into()),
                 () = tokio::time::sleep_until(deadline) => {
-                    return ("timed_out", "The code expired before the sign-in finished. Start again for a new code.".into());
+                    return ("timed_out", "The code expired before the sign-in finished.".into());
                 }
                 () = tokio::time::sleep(every) => {}
             }

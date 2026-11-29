@@ -15,7 +15,7 @@ describe('the heartbeat', () => {
     let t = 0, visible = true;
     const beats: [boolean, number][] = [];
     const notices: string[] = [];
-    let owed: string | null = 'The window stopped responding, so boopis reloaded it. Your sessions are as they were.';
+    let owed: string | null = 'The window reloaded after it stopped responding, and your sessions are as they were.';
     const hb = heartbeat({
       now: () => t, visible: () => visible,
       beat: (v, s) => { beats.push([v, s]); const n = owed; owed = null; return Promise.resolve({ notice: n }); },

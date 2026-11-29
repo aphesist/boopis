@@ -313,7 +313,7 @@ impl Copilot {
             tokio::select! {
                 () = cancel.cancelled() => return ("cancelled", "The sign-in was cancelled.".into()),
                 () = tokio::time::sleep_until(deadline) => {
-                    return ("timed_out", "The code expired before the sign-in finished. Start again for a new code.".into());
+                    return ("timed_out", "The code expired before the sign-in finished.".into());
                 }
                 () = tokio::time::sleep(every) => {}
             }
@@ -334,8 +334,7 @@ impl Copilot {
                 Ok(Poll::Expired) => {
                     return (
                         "timed_out",
-                        "The code expired before the sign-in finished. Start again for a new code."
-                            .into(),
+                        "The code expired before the sign-in finished.".into(),
                     );
                 }
                 // a rate limit while waiting is GitHub asking to slow down: keep waiting, more slowly

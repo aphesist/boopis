@@ -338,9 +338,7 @@ impl Providers {
             Ok(false) => pending(
                 "Saved. boopis's engine uses it after its next restart: a turn is running now.",
             ),
-            Err(_) => {
-                pending("Saved, but boopis could not restart its engine. Restart boopis to use it.")
-            }
+            Err(_) => pending("Saved, and it works once you restart boopis."),
         }
     }
 
@@ -775,7 +773,7 @@ pub fn key_state(
             w,
             WayKind::Key,
             "hx.provider.key_rejected",
-            "The provider did not accept that key. Check it, or make a new one.",
+            "The provider did not accept that key.",
         ),
         Ok(KeyCheck::Public) => {
             let mut c = ProviderState::connected(e, w, WayKind::Key);

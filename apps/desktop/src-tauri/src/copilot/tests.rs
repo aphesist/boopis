@@ -319,7 +319,7 @@ async fn refusals_end_the_sign_in_with_words_and_store_nothing() {
     let e = svc.start().await.unwrap_err();
     assert_eq!(e.code(), "hx.provider.signin_failed");
     assert!(!e.to_string().contains("415"), "{e}");
-    assert!(e.to_string().contains("Try again"), "{e}");
+    assert!(e.to_string().contains("could not use"), "{e}");
 
     // an account with no Copilot, and a token of a kind the Copilot API does not take
     for (token, check, want) in [

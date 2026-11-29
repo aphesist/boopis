@@ -166,12 +166,12 @@ fn unexpected(r: &Reply, step: &str) -> Error {
     } else if r.status >= 500 {
         failed(
             "hx.provider.signin_failed",
-            "xAI's sign-in service is having trouble right now. Try again in a few minutes. Nothing was saved.",
+            "xAI's sign-in service is having trouble, and nothing was saved.",
         )
     } else {
         failed(
             "hx.provider.signin_failed",
-            "xAI's sign-in service sent an answer boopis could not use. Try again; if it happens again, the details are in Settings, General, Diagnostics. Nothing was saved.",
+            "xAI's sign-in service sent an answer boopis could not use, and nothing was saved.",
         )
     };
     kept(e, raw)
@@ -327,7 +327,7 @@ pub fn poll(t: &dyn Transport, ep: &Endpoints, code: &DeviceCode) -> Result<Poll
                 "slow_down" => Ok(Poll::SlowDown),
                 "expired_token" => Err(failed(
                     "hx.provider.signin_expired",
-                    "The code expired before the sign-in finished. Start again for a new code.",
+                    "The code expired before the sign-in finished.",
                 )),
                 "access_denied" => Err(failed(
                     "hx.provider.signin_refused",

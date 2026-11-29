@@ -454,7 +454,7 @@ pub enum ContainerState {
 #[must_use]
 pub fn view(record: &Record, container: &ContainerState) -> Vec<Value> {
     let mut out = vec![json!({
-        "id": HERE, "kind": "here", "label": "This computer", "hint": "Works right away. Nothing to download.",
+        "id": HERE, "kind": "here", "label": "This computer", "hint": "Works right away, with nothing to download.",
         "recommended": true, "state": "ready", "bots": record.bots_on(HERE),
     })];
     if let ContainerState::Present {
@@ -473,7 +473,7 @@ pub fn view(record: &Record, container: &ContainerState) -> Vec<Value> {
         let hint = if *image {
             "Apart from your files."
         } else {
-            "Apart from your files. Downloads once."
+            "Apart from your files, downloaded once."
         };
         out.push(json!({
             "id": CONTAINER, "kind": "container", "label": "A container here", "hint": hint, "state": state,
@@ -776,7 +776,7 @@ impl Places {
                 w.failed = done
                     .as_ref()
                     .err()
-                    .map(|_| "The download stopped. Try again.".to_owned());
+                    .map(|_| "The download stopped.".to_owned());
             }
             match done {
                 Ok(()) => me.tell(CONTAINER, "ready"),

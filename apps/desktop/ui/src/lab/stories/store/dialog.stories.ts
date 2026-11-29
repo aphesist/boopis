@@ -21,7 +21,7 @@ const MOCK = { url: '/__boards/screen.html?s=store', note: 'board 15 (v7/15-stor
 const FX = (fixtureFile as unknown as { items: StoreItem[] }).items;
 
 /* the host's own sentences for a source that could not be read (store/reasons.rs) */
-const HUB_DOWN = 'The engine is not running yet. This source is read through it: read the sources again once it has started.';
+const HUB_DOWN = 'This source is read once the engine has started.';
 const REG_DOWN = 'Could not reach registry.modelcontextprotocol.io. Check the connection or proxy, then read the sources again.';
 const PROXY_PAGE = 'example.com answered with something that is not its list (a proxy or a sign-in page can do that). Check the connection or proxy, then read it again.';
 const NEVER = { ms: Number.POSITIVE_INFINITY };

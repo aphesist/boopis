@@ -5,7 +5,7 @@ import type { OnboardingDeps } from './onboarding';
 
 const deps = (o: Partial<OnboardingDeps> = {}): OnboardingDeps => ({
   capabilities: vi.fn(() => Promise.resolve(['onboarding-v1'])), state: vi.fn(() => Promise.resolve({ capability: 'onboarding-v1', bots: 'todo', answers: {}, plan: null, setup: null })),
-  names: vi.fn(() => Promise.resolve({ full: 'Sam Rivera', login: 'sam' })), places: vi.fn(() => Promise.resolve([{ id: 'here', label: 'This computer', hint: 'Works right away. Nothing to download.', recommended: true }])),
+  names: vi.fn(() => Promise.resolve({ full: 'Sam Rivera', login: 'sam' })), places: vi.fn(() => Promise.resolve([{ id: 'here', label: 'This computer', hint: 'Works right away, with nothing to download.', recommended: true }])),
   answer: vi.fn(() => Promise.resolve({})), propose: vi.fn(() => Promise.resolve('a'.repeat(64))), connector: vi.fn(() => Promise.resolve({ id: 'github', name: 'GitHub', why: 'kai uses it.' })), ...o
 });
 
@@ -18,7 +18,7 @@ describe('the onboarding source', () => {
   it('reads the names, the places and the connector as the host says them', async () => {
     const src = await onboardingSource(deps());
     expect(await src?.names()).toEqual({ full: 'Sam Rivera', login: 'sam' });
-    expect(await src?.places()).toEqual([{ id: 'here', label: 'This computer', hint: 'Works right away. Nothing to download.', recommended: true }]);
+    expect(await src?.places()).toEqual([{ id: 'here', label: 'This computer', hint: 'Works right away, with nothing to download.', recommended: true }]);
     expect(await src?.connector()).toEqual({ id: 'github', name: 'GitHub', why: 'kai uses it.' });
     expect(src?.setup.get()).toBeNull();
     const bare = await onboardingSource(deps({ names: () => Promise.resolve({ full: null, login: '' }), connector: () => Promise.resolve(null) }));

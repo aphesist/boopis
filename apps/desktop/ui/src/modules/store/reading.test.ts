@@ -20,7 +20,7 @@ const src = (o: Partial<StoreSource> & { id: string }): StoreSource => ({
   label: o.id, kinds: [], fetch: 'http-json', default_tier: 'not-reviewed', default_on: true, user_added: false, engine_origin: false, enabled: true, ...o
 });
 const READ = ['engine-plugins', 'skills-hub', 'anthropic', 'mcp-registry'];
-const HUB_DOWN = 'The engine is not running yet. This source is read through it: read the sources again once it has started.';
+const HUB_DOWN = 'This source is read once the engine has started.';
 const REG_DOWN = 'Could not reach registry.modelcontextprotocol.io. Check the connection or proxy, then read the sources again.';
 
 describe('which sources a read covers', () => {

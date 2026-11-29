@@ -76,13 +76,13 @@ impl Why {
     pub const fn notice(self) -> &'static str {
         match self {
             Self::Crashed | Self::Ended => {
-                "The window's page stopped working, so boopis reloaded it. Your sessions are as they were."
+                "The window reloaded after its page stopped working, and your sessions are as they were."
             }
             Self::OutOfMemory => {
-                "The window's page ran out of memory, so boopis reloaded it. Your sessions are as they were."
+                "The window reloaded after running out of memory, and your sessions are as they were."
             }
             Self::Unresponsive => {
-                "The window stopped responding, so boopis reloaded it. Your sessions are as they were."
+                "The window reloaded after it stopped responding, and your sessions are as they were."
             }
         }
     }

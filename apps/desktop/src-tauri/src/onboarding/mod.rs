@@ -243,7 +243,7 @@ pub fn offered(list: &[Value]) -> Vec<Value> {
 #[must_use]
 pub fn places() -> Vec<Value> {
     vec![
-        json!({"id": HERE, "label": "This computer", "hint": "Works right away. Nothing to download.", "recommended": true}),
+        json!({"id": HERE, "label": "This computer", "hint": "Works right away, with nothing to download.", "recommended": true}),
     ]
 }
 

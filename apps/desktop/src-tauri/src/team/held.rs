@@ -128,7 +128,7 @@ fn replan(doc: &Value, now: &Current) -> Result<(Team, Plan), Refusal> {
     let tampered = || {
         Refusal::new(
             "hx.team.plan_tampered",
-            "That plan's file was changed after it was made. Ask for a new one.",
+            "That plan's file was changed after it was made.",
         )
     };
     let merged = doc["merged"].as_str().ok_or_else(tampered)?;
@@ -159,10 +159,7 @@ pub async fn apply_held(
 ) -> Result<Value, Refusal> {
     let store = PlanStore::under(house);
     let doc = store.get(hash).ok_or_else(|| {
-        Refusal::new(
-            "hx.team.plan_not_found",
-            "There is no such plan. Make a new one.",
-        )
+        Refusal::new("hx.team.plan_not_found", "That plan is not there any more.")
     })?;
     let now = backend.read().await.map_err(|_| unreadable())?;
     let (current, export_v) = exported(&now)?;
@@ -217,10 +214,7 @@ pub async fn undo(
 ) -> Result<Value, Refusal> {
     let store = PlanStore::under(house);
     let doc = store.get(hash).ok_or_else(|| {
-        Refusal::new(
-            "hx.team.plan_not_found",
-            "There is no such plan. Make a new one.",
-        )
+        Refusal::new("hx.team.plan_not_found", "That plan is not there any more.")
     })?;
     if doc["state"] != "applied" && doc["state"] != "failed" {
         return Err(Refusal::new(
@@ -283,12 +277,9 @@ pub fn reject(
     let store = PlanStore::under(house);
     store.reject(hash, words, surface, now_ms)?;
     answer_line(house, "reject", hash, "rejected", surface, now_ms);
-    store.public(hash, now_ms).ok_or_else(|| {
-        Refusal::new(
-            "hx.team.plan_not_found",
-            "There is no such plan. Make a new one.",
-        )
-    })
+    store
+        .public(hash, now_ms)
+        .ok_or_else(|| Refusal::new("hx.team.plan_not_found", "That plan is not there any more."))
 }
 
 /// One line in `audit/client-answers.jsonl` for an apply, an undo or a reject (section 3.2 step 6). `house` is

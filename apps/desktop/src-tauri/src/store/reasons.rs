@@ -40,13 +40,13 @@ pub fn reason(s: &StoreSource, e: &Error) -> String {
     let engine = through_engine(s);
     match code {
         "hx.engine.unavailable" if engine => {
-            "The engine is not running yet. This source is read through it: read the sources again once it has started.".into()
+            "This source is read once the engine has started.".into()
         }
         "hx.engine.incompatible" if engine => {
-            "The engine is a version this app cannot use, so this source was not read. Reinstall boopis to get a matching one.".into()
+            "Reinstall boopis to read this source with a matching engine.".into()
         }
         "hx.engine.refused" | "hx.store.install_failed" | "hx.config.invalid" if engine => {
-            "The engine could not read its hub just now. Try again later.".into()
+            "The engine could not read its hub just now.".into()
         }
         // A blocking read that never answered (a panic in the transport) arrives as one of these from a network source: it is
         // boopis's failure, not the engine's, whatever the code's own sentence says.
@@ -172,16 +172,13 @@ mod tests {
     fn the_hub_says_the_engine_is_not_running_yet() {
         let hub = src("skills-hub", SourceFetch::EngineGateway, None);
         let t = reason(&hub, &Error::Unavailable("no gateway".into()));
-        assert!(t.starts_with("The engine is not running yet."), "{t}");
+        assert!(t.starts_with("This source is read once the engine"), "{t}");
         plain(&t);
         let t = reason(
             &hub,
             &Error::Store("hx.store.install_failed", "skills.manage: boom".into()),
         );
-        assert_eq!(
-            t,
-            "The engine could not read its hub just now. Try again later."
-        );
+        assert_eq!(t, "The engine could not read its hub just now.");
     }
 
     #[test]
