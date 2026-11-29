@@ -264,6 +264,7 @@ def test_a_failing_provider_says_it_retries_and_stop_ends_the_turn_at_once(
     """QA B2: a provider answering HTTP 500 looked like minutes of work. The engine says each retry (``thinking.delta``,
     the window's "Retrying"), and ``session.interrupt`` ends the turn within about two seconds, even mid-wait."""
     sid = create_session(gateway, stack)
+    gateway.result("plugin.boopis.mode.set", {"session_id": sid, "mode": "ungoverned"})  # a custom endpoint: ungoverned
     start = len(gateway.events)
     gateway.result(
         "prompt.submit", {"session_id": sid, "text": "@@fail 500@@", "submission_id": f"sub-{time.time_ns()}"}
@@ -280,7 +281,7 @@ def test_a_failing_provider_says_it_retries_and_stop_ends_the_turn_at_once(
     _, first = gateway.wait_event(lambda e: retrying(e) or ended(e), 120, start)
     if ended(first):
         payload = first.get("payload") or {}
-        assert payload.get("status") == "error", first  # the window says it failed, with Retry
+        assert payload.get("status") == "error", json.dumps(payload)[:800]  # the window says it failed, with Retry
         return
     asked = time.time()
     # the engine stops only the turn of the generation it is told (without it: stale_generation, and Stop did nothing)
