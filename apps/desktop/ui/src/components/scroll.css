@@ -26,8 +26,6 @@
 } }
 :where(:root, .ui-root, .ui-scope, [data-layer-host], .ui-scroll):is(::-webkit-scrollbar-track, ::-webkit-scrollbar-corner), :where(:root, .ui-root, .ui-scope, [data-layer-host], .ui-scroll) :is(::-webkit-scrollbar-track, ::-webkit-scrollbar-corner) { background: transparent; }
 :where(:root, .ui-root, .ui-scope, [data-layer-host], .ui-scroll)::-webkit-scrollbar-button, :where(:root, .ui-root, .ui-scope, [data-layer-host], .ui-scroll) ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-/* an engine with no ::-webkit-scrollbar (none the app ships on today): the standard pair, thin and the same quiet thumb, no track */
-@supports not selector(::-webkit-scrollbar) { :where(.ui-scroll, .k7-field__input, .k7-composer__text) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--scroll-thumb-color) calc(var(--sb-a) * 100%), transparent) transparent; } }
 /* the scroller itself (R-scroll-6 to 8): vertical by default (rows ellipsise, so it never scrolls sideways); --x a strip, code or a
    diff; --both a wide code block; --bare hides the bar (a tab strip, which fades its cut edge instead, R-scroll-7 and 9). It contains
    its scroll, so a wheel at its end never moves what is behind a dialog or a panel (R-scroll-8).

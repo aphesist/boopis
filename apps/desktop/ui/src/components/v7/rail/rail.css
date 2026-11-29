@@ -28,7 +28,7 @@
 /* the cluster's orbs stand on the rail's axis like every other item (owner test 1, 12), so the "+N" does not take room beside them: it
    sits just right of the orbs, on their middle (with three shown the orbs fill 2.07 orbs of the 2.5 box) */
 .k7-rail__cluster { position: relative; display: inline-flex; align-items: center; line-height: 0; }
-.k7-rail__more-at { position: absolute; top: 0; bottom: 0; left: calc(50% + 1.04 * var(--s) + var(--gap-hair)); display: flex; align-items: center; }   /* holds the zoomed chip in place, unzoomed */
+.k7-rail__more-at { position: absolute; top: 0; bottom: 0; left: calc(50% + 1.04 * var(--s) + var(--gap-hair) - var(--hl)); display: flex; align-items: center; }   /* holds the zoomed chip in place, unzoomed; a hairline in, so the chip stays inside its tile (lab geometry.contain: 0.8 px out) */
 .k7-rail__more::before, .k7-ask__more::before { content: attr(data-more); }
 /* also an AskCard's several askers (ask-card.css .k7-ask__askers): the same chip at half a 16 orb */
 .k7-rail__more, .k7-ask__more {
