@@ -66,7 +66,7 @@ const OTHER: &str = "AAAAC3NzaC1lZDI1NTE5AAAAIBBBqnkVzrm0SdG6UOoqKLsabgH5C9okWi0
 /// OpenSSH scripted: the keys a scan gives, and what a login says.
 struct FakeSsh {
     blob: Mutex<String>,
-    login: Mutex<Result<(), String>>,
+    login: Mutex<std::result::Result<(), String>>,
 }
 
 impl FakeSsh {
