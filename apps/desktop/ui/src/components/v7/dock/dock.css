@@ -10,7 +10,8 @@
 .k7-dock__slab { position: absolute; bottom: 0; left: 50%; margin-left: calc(var(--dk-stage-w) / -2); z-index: -1; overflow: visible; fill: var(--dock-bg); pointer-events: none; }
 .k7-dock__slab > path { pointer-events: auto; }   /* the notch itself takes the pointer: a click on its black never reaches what is under it */
 
-/* the row: a band at the notch's foot; its items stand on its middle line, each at its place from the axis */
+/* the row: a band at the notch's foot, the row's 72 in every geometry (the compact row's items stand `--y` lower in it); its items stand
+   on its middle line, each at its place from the axis */
 .k7-dock__row { position: absolute; left: 0; right: 0; bottom: 0; height: var(--dk-row); }
 .k7-dock__orb, .k7-dock__row > [data-more] {
   position: absolute; left: 50%; top: 50%; flex: none; box-sizing: border-box;

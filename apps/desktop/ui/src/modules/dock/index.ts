@@ -197,8 +197,10 @@ function drawMore(n: number): void {
   if (!n) { X.more?.remove(); X.more = null; return; }
   if (X.more?.dataset['n'] === String(n)) return;
   const was = X.more;
-  X.row.insertAdjacentHTML('beforeend', P.more(n));
-  X.more = X.row.lastElementChild as HTMLElement;
+  /* always right after the orbs, before the end slots: the row's markup is the same however it got there */
+  const orbs = X.row.querySelectorAll('.k7-dock__orb'), last = orbs[orbs.length - 1];
+  if (last) last.insertAdjacentHTML('afterend', P.more(n)); else X.row.insertAdjacentHTML('afterbegin', P.more(n));
+  X.more = (last ? last.nextElementSibling : X.row.firstElementChild) as HTMLElement;
   if (was) { for (const v of ['--x', '--s']) X.more.style.setProperty(v, was.style.getPropertyValue(v)); was.remove(); }
   X.more.dataset['n'] = String(n); X.more.dataset['act'] = 'more'; X.more.tabIndex = -1;
   kit.wire(X.more);

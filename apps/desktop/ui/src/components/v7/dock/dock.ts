@@ -70,7 +70,7 @@ function rowHTML(o: DockOpts, sh: NotchShape, hovered: DockBot | undefined): str
     ? dockCap(hovered.name ?? '', stateOf(hovered)[0], stateOf(hovered)[1])
     : needs.length ? dockAsk(needs.length === 1 ? (needs[0]?.name ?? '') + ' needs you' : needs.length + ' need you') : '';
   const more = o.more && sh.more ? dockMore(o.more, orbPlace(sh.more.x + sh.more.w / 2, sh.more.w)) : '';
-  return '<div class="k7-dock__row"' + partAttrs('DockRow', { role: 'toolbar', 'aria-label': 'Your bots', 'aria-orientation': 'horizontal', style: slot ? '--dk-slot-x:' + px(slot.x) + ';--dk-slot-w:' + px(slot.w) : null }) + '>' + orbs + more + end + '</div>';
+  return '<div class="k7-dock__row"' + partAttrs('DockRow', { role: 'toolbar', 'aria-label': 'Your bots', 'aria-orientation': 'horizontal', style: '--y:' + px((DOCK_GEOMETRY.row.h - sh.rowH) / 2) + (slot ? ';--dk-slot-x:' + px(slot.x) + ';--dk-slot-w:' + px(slot.w) : '') }) + '>' + orbs + more + end + '</div>';
 }
 /** the slab's path for a shape, drawn in an SVG of `stage` (its width centred on the dock's axis, its foot on the dock's foot) */
 export function slabFor(sh: Pick<NotchShape, 'w' | 'h' | 'R' | 'F'>, stage: { w: number; h: number }): string {
@@ -99,7 +99,7 @@ export function dock(o: DockOpts): string {
   const panel = kind === 'open' && o.open ? dockPanel(o.open) : '';
   return '<div class="k7-dock"' + kitAttrs('Dock', {
     'data-dk': kind, 'data-geom': sh.w + ',' + sh.h + ',' + sh.R + ',' + sh.F, 'data-pad': sh.pad,
-    style: '--dk-w:' + sh.w + 'px;--dk-h:' + sh.h + 'px;--dk-row:' + sh.rowH + 'px;--dk-panel:' + (sh.h - sh.rowH) + 'px;--dk-r:' + sh.R + 'px;--dk-f:' + sh.F + 'px;--dk-stage-w:' + stage.w + 'px;--dk-stage-h:' + stage.h + 'px',
+    style: '--dk-w:' + sh.w + 'px;--dk-h:' + sh.h + 'px;--dk-row:' + DOCK_GEOMETRY.row.h + 'px;--dk-panel:' + (sh.h - sh.rowH) + 'px;--dk-r:' + sh.R + 'px;--dk-f:' + sh.F + 'px;--dk-stage-w:' + stage.w + 'px;--dk-stage-h:' + stage.h + 'px',
     'data-theme': 'dark', ...(o.attrs ?? {})
   }) + '>' + '<svg class="k7-dock__slab" aria-hidden="true"' + attrs({ viewBox: '0 0 ' + stage.w + ' ' + stage.h, width: stage.w, height: stage.h }) + '><path d="' + slabFor(sh, stage) + '"/></svg>' +
     panel + rowHTML({ ...o, bots: shown, more }, sh, hovered) + '</div>';

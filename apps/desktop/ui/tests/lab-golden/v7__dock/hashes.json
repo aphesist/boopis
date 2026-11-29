@@ -1,11 +1,121 @@
 {
  "120-bots-n-more@dark": {
-  "sha": "17a68e70aba3435c2dc4ec24e386ff94ce5b542d",
+  "sha": "9414aa2646202cec59001a52f908a7af52998fa2",
   "w": 1440,
   "h": 84
  },
  "120-bots-n-more@light": {
-  "sha": "b837aa69b14787e6873d76c389a1e9e920830617",
+  "sha": "53032979d5760b75d2bf572f43b4aaa868b27d75",
+  "w": 1440,
+  "h": 84
+ },
+ "2-bots-the-last-hovered@dark": {
+  "sha": "a1edbbe50e162f0b63b42c121b2309728eadbc4e",
+  "w": 1440,
+  "h": 84
+ },
+ "2-bots-the-last-hovered@light": {
+  "sha": "be20417a5c6a008742ccb4a10a615acf85e97266",
+  "w": 1440,
+  "h": 84
+ },
+ "2-bots@dark": {
+  "sha": "61538bd7e88c6285a4725c9b4d4f9aab8a5f67c2",
+  "w": 1440,
+  "h": 84
+ },
+ "2-bots@light": {
+  "sha": "513b7b649b4596308c219a9ff08dfe5630b68c4b",
+  "w": 1440,
+  "h": 84
+ },
+ "3-bots-the-last-hovered@dark": {
+  "sha": "19d78f460b6887417fe82c3c1584bec2e1404e65",
+  "w": 1440,
+  "h": 84
+ },
+ "3-bots-the-last-hovered@light": {
+  "sha": "b37bd74752ccca7393ce0d00a087941839aca285",
+  "w": 1440,
+  "h": 84
+ },
+ "3-bots@dark": {
+  "sha": "8a19a6bf65a5d779a9c8accfa6b8c42720d73477",
+  "w": 1440,
+  "h": 84
+ },
+ "3-bots@light": {
+  "sha": "bd083abecbd66a3704ab596251683add4ffe0937",
+  "w": 1440,
+  "h": 84
+ },
+ "4-bots-the-last-hovered@dark": {
+  "sha": "ba32b70b05da6933cd64bb16271e80d2ccc24ab6",
+  "w": 1440,
+  "h": 84
+ },
+ "4-bots-the-last-hovered@light": {
+  "sha": "88cf6b803753dc010764b1d07f8d0492722805ff",
+  "w": 1440,
+  "h": 84
+ },
+ "4-bots@dark": {
+  "sha": "156af99f9521d9748821ab5d4a41fd8cc75d77ce",
+  "w": 1440,
+  "h": 84
+ },
+ "4-bots@light": {
+  "sha": "05450bbb7e963a68fbe5b75d1abad8404b9c6812",
+  "w": 1440,
+  "h": 84
+ },
+ "5-bots-the-last-hovered@dark": {
+  "sha": "6dfc30d8f9ff9fab7ce0d7e7a3e240c6fc34bd6f",
+  "w": 1440,
+  "h": 84
+ },
+ "5-bots-the-last-hovered@light": {
+  "sha": "eca17a2eee24a22a87729ae1a6b6f64d35879aa9",
+  "w": 1440,
+  "h": 84
+ },
+ "5-bots@dark": {
+  "sha": "e80fb6f1a386a680fee85085febc7e6502737421",
+  "w": 1440,
+  "h": 84
+ },
+ "5-bots@light": {
+  "sha": "509725e900017d067de50c915d6fa855d5c318a4",
+  "w": 1440,
+  "h": 84
+ },
+ "6-bots-the-last-hovered@dark": {
+  "sha": "bcf81f2d179132be2b8f3452af9bdb0346b8887a",
+  "w": 1440,
+  "h": 84
+ },
+ "6-bots-the-last-hovered@light": {
+  "sha": "73d7979450092f7b901650fdac0b9013a0930d9c",
+  "w": 1440,
+  "h": 84
+ },
+ "6-bots@dark": {
+  "sha": "f42b183b7691249b404c825bf882e523ff56ecf1",
+  "w": 1440,
+  "h": 84
+ },
+ "6-bots@light": {
+  "sha": "a8ac1a573c40f175776aa51c3e42c273f0ea953d",
+  "w": 1440,
+  "h": 84
+ },
+ "a-card-then-another-bot-s@dark": {
+  "sha": "b1fb98e7b203da1d381f0c0d49c7883ad5a8c1f7",
+  "w": 1440,
+  "h": 84
+ },
+ "a-card-then-another-bot-s@light": {
+  "sha": "8b7023d7ce07423e0bee4fafe9cccdd17532940f",
   "w": 1440,
   "h": 84
  },
@@ -20,12 +130,12 @@
   "h": 84
  },
  "a-long-named-bot-hovered@dark": {
-  "sha": "bcd5ea8df9a6f07dc34fecd19fcaa794816e28a7",
+  "sha": "4a4ad7c8d4f1a316d3469a72f0a85d6189fafce2",
   "w": 1440,
   "h": 84
  },
  "a-long-named-bot-hovered@light": {
-  "sha": "14628d972c958340a00892861720b71238cc57d3",
+  "sha": "8a0994ec76090616d5119e84cd92096b5ff7193b",
   "w": 1440,
   "h": 84
  },
@@ -40,12 +150,12 @@
   "h": 84
  },
  "a-long-named-bot@dark": {
-  "sha": "585cfaa1ff607f7333a53cc216c5881695a207da",
+  "sha": "bb86b93709a729c57fb9967fc4d041203202c326",
   "w": 1440,
   "h": 84
  },
  "a-long-named-bot@light": {
-  "sha": "1ef28d6bf2c3d9206a4aa80db9d8ad440ef3e3c5",
+  "sha": "a0448bc1158038c78dba87fb23c3f9b9eba5bcd4",
   "w": 1440,
   "h": 84
  },
@@ -60,32 +170,32 @@
   "h": 84
  },
  "an-orb-focused@dark": {
-  "sha": "8ef29d3c896dd0da4271a5f8b8a31cc13625f700",
+  "sha": "d091590a168b28613a67d5dee61f96de4441c35c",
   "w": 1440,
   "h": 84
  },
  "an-orb-focused@light": {
-  "sha": "e751de23175ab21559bd68f859d526d1a3ab6000",
+  "sha": "fcfa83669eac052e9c7e54ee8ac034a16945afe8",
   "w": 1440,
   "h": 84
  },
  "an-orb-hovered@dark": {
-  "sha": "f9707493daf993a5e8c97cda7cba2d731fc07710",
+  "sha": "cd61715c742302cd0fb4b906e7b17cb3d0391b8a",
   "w": 1440,
   "h": 84
  },
  "an-orb-hovered@light": {
-  "sha": "700ea31dab5d07e90df008c5c400c51ff0b0f4c4",
+  "sha": "7db2d7b9b268e2fa7eead10ae773b5c108d8956d",
   "w": 1440,
   "h": 84
  },
  "at-rest-the-mock-s-bots@dark": {
-  "sha": "730339f3424564e9d64c4895ea3e403c968dfb7d",
+  "sha": "2e79319ba73697083fb695e933743e68338e3fef",
   "w": 1440,
   "h": 84
  },
  "at-rest-the-mock-s-bots@light": {
-  "sha": "4214363905f7028f3dde6035aa45be37d4335a8f",
+  "sha": "8b29b9e395f57b1878422a726d575bb245c17d94",
   "w": 1440,
   "h": 84
  },
@@ -100,32 +210,32 @@
   "h": 84
  },
  "centred-in-the-window@dark": {
-  "sha": "bde17873bc7aabdca8d81b6d3a1e467af0a49dc4",
+  "sha": "c752fa22fbea40e20d80f07d0d90d9dd044af2b1",
   "w": 1440,
   "h": 84
  },
  "centred-in-the-window@light": {
-  "sha": "d19cd18bb5a4140d00f0fbcf7018ecc31378f677",
+  "sha": "da3f9a38a01d74e76fe0cf9b6b11a4436e04aa65",
   "w": 1440,
   "h": 84
  },
  "compact-when-idle@dark": {
-  "sha": "874f14204949228040954f0cf827e852a8ddd564",
+  "sha": "acd7633f8490bf2f3aa4a89bde61249384a55f10",
   "w": 1440,
   "h": 84
  },
  "compact-when-idle@light": {
-  "sha": "c3d4b83b5899201cd7629e3f59cff2ad2d442f38",
+  "sha": "288f2de35338eeffec02d815e33fdc2b16219540",
   "w": 1440,
   "h": 84
  },
  "larger-112@dark": {
-  "sha": "79697ffb315343c27ac1a0e46a9544224d5b9e16",
+  "sha": "e021c4fbf9a3e10c2baa3010efdaf72148b2e9b5",
   "w": 1440,
   "h": 94
  },
  "larger-112@light": {
-  "sha": "c76e2dd2552af2724afc78e824949c689d44b050",
+  "sha": "4eddb579ebb84b7676aa066fb75cdfd9d1d71eab",
   "w": 1440,
   "h": 94
  },
@@ -140,12 +250,12 @@
   "h": 105
  },
  "larger-125@dark": {
-  "sha": "8f25a0adb84f7b5de17cbcbab4a7de7d24bf3ed4",
+  "sha": "25abea106a6455250316c52c80954e9800a9ce73",
   "w": 1440,
   "h": 105
  },
  "larger-125@light": {
-  "sha": "488a3793831773145db352e1f74fd064260dc84d",
+  "sha": "0d110f33bc98cb9d7b6fd7f98e1c1a5d1a5e0f98",
   "w": 1440,
   "h": 105
  },

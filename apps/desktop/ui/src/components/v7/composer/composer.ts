@@ -101,7 +101,7 @@ export const contract = defineContract<ComposerOpts>({
   ],
   parts: ['k7-composer__box', 'k7-composer__text', 'k7-composer__line', 'k7-composer__stop'],
   tokens: [
-    '--bg-1', '--bg-3', '--line-strong', '--gap-xs', '--r-pill', '--fs-s', '--lh-s', '--composer-h', '--composer-line', '--composer-max-h', '--composer-pad', '--ctl', '--ctl-s', '--dur-1', '--dur-2', '--dur-dip', '--dur-word', '--sp-6', '--ease-out',
+    '--bg-2', '--bg-3', '--line-strong', '--sp-1', '--r-pill', '--fs-s', '--lh-s', '--composer-h', '--composer-line', '--composer-max-h', '--composer-pad', '--ctl', '--ctl-s', '--dur-1', '--dur-2', '--dur-dip', '--dur-word', '--sp-6', '--ease-out',
     '--focus', '--fs-m', '--fs-xs', '--gap-hair', '--gap-s', '--hl', '--lh-m', '--line-field', '--notch-ctl', '--pad-kbd',
     '--pad-text', '--r-bubble', '--r-composer', '--r-stop', '--r-xs', '--shadow-composer', '--sp-1', '--sp-2', '--sp-3',
     '--stop-glyph', '--text', '--text-dim', '--text-quiet'

@@ -2,6 +2,8 @@
    (Enter queues), held, no model). */
 import { kit } from '@boopis/ui';
 import { fill, forced, frames, stage } from '../../../lab/story';
+/** the dock's own composer on the notch it lives on: the black, in the dark theme (the dock's inside is always dark) */
+const notch = (c: HTMLElement): HTMLElement => { const w = document.createElement('div'); w.className = 'k7-lab-notch'; w.dataset['theme'] = 'dark'; w.append(c); return w; };
 import type { State, Story } from '../../../lab/types';
 import { KAI, LONG_BOT, MOSS, NINA } from '../../../lab/stories/kit/_bots';
 import { LONG_TITLE, RTL, UNBROKEN } from '../../../lab/kit-fixtures';
@@ -45,7 +47,7 @@ export default {
     held: stage(['variant'], ({ root }) => { fill(root, kit.queue({ variant: 'held' })); fill(root, kit.composer({ kind: 'room', running: true, line: [{ label: 'Members', value: '3 members' }, { label: 'Cost', value: '$0.12', end: true, mono: true }] })); }, { width: 720 }),
     'no model': stage(['variant'], ({ root }) => { fill(root, kit.composer({ line: [{ label: 'Model', value: '+ Choose a model', need: true }] })); }, { width: 720 }),
     bot: stage(['variant'], ({ root }) => { fill(root, kit.composer({ kind: 'bot', text: 'Ship it', fill: kit.botFill(NINA.color), line: [{ label: 'Model', value: 'Claude Sonnet 4.5' }, { label: 'Cost', value: '$0.04', end: true, mono: true }] })); }, { width: 720 }),
-    dock: stage(['variant'], ({ root }) => { fill(root, kit.composer({ kind: 'dock' })); }, { width: 624, ground: 'dock' }),
+    dock: stage(['variant'], ({ root }) => { fill(root, notch(kit.composer({ kind: 'dock' }))); }, { width: 624, ground: 'dock' }),
     notch: stage(['variant'], ({ root }) => { fill(root, kit.composer({ kind: 'notch' })); }, { width: 420 }),
     'quick menu open': stage(['open'], async ({ root, wait }) => {
       const c = kit.composer({ line: LINE }); fill(root, c);
@@ -80,7 +82,7 @@ export default {
     'idle: no Stop': stage(['variant'], ({ root }) => { fill(root, kit.composer({ kind: 'bot', text: 'and the changelog?' })); }, { width: 720 }),
     'Stop hovered': stage(['hover'], ({ root }) => { fill(root, kit.composer({ kind: 'room', running: true })); }, { width: 720, force: [{ sel: '[data-stop]', state: 'hover' }] }),
     'Stop focused': stage(['focus'], ({ root }) => { fill(root, kit.composer({ kind: 'room', running: true })); }, { width: 720, force: [{ sel: '[data-stop]', state: 'focus' }] }),
-    'running, narrow': stage(['size'], ({ root }) => { fill(root, kit.composer({ kind: 'dock', running: true, text: 'a message long enough to wrap in a narrow composer' })); }, { width: 328, ground: 'dock' }),
+    'running, narrow': stage(['size'], ({ root }) => { fill(root, notch(kit.composer({ kind: 'dock', running: true, text: 'a message long enough to wrap in a narrow composer' }))); }, { width: 328, ground: 'dock' }),
     /* the voice circle always shows (owner, 26 November): with no voice model it is drawn the same and its name and tip say what it needs */
     'no voice model yet: the voice circle as ever, then the send': stage(['variant', 'owner'], ({ root }) => { fill(root, kit.composer({ kind: 'session', voiceSetup: true, line: S20 })); fill(root, kit.composer({ kind: 'session', voiceSetup: true, text: 'Describe the change' })); }, { width: 720 }),
     'no voice model yet: what the circle opens': stage(['open', 'owner'], async ({ root, wait }) => {
@@ -140,7 +142,7 @@ export default {
     'the add tooltip': tip('[data-plus]'),
     'the mic tooltip': tip('[data-mic]'),
     'the send tooltip': tip('[data-send]'),
-    'dock, typed': stage(['variant', 'owner'], ({ root }) => { fill(root, kit.composer({ kind: 'dock', placeholder: 'Message nina', text: 'can you stage it first?' })); }, { width: 400, ground: 'dock' }),
+    'dock, typed': stage(['variant', 'owner'], ({ root }) => { fill(root, notch(kit.composer({ kind: 'dock', placeholder: 'Message nina', text: 'can you stage it first?' }))); }, { width: 400, ground: 'dock' }),
     /* drafts no board draws (derived: the one row grows with its text, the buttons stay on the last line) */
     'a long unbroken word': stage(['long'], ({ root }) => { fill(root, kit.composer({ kind: 'session', line: S20, text: UNBROKEN + ' ' + UNBROKEN })); }, { width: 720, allow: LINES }),
     'a tall draft scrolls': stage(['long', 'scroll'], ({ root }) => { fill(root, kit.composer({ kind: 'session', line: S20, text: Array.from({ length: 30 }, (_, i) => 'line ' + (i + 1) + ' ' + LONG_TITLE).join('\n') })); }, { width: 720, allow: LINES }),
