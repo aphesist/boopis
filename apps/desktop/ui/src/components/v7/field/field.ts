@@ -20,7 +20,7 @@ export function field(o: FieldOpts): string {
   const k = o.kind ?? 'text', err = o.error ? o.id + '-err' : null, hint = o.hint ? o.id + '-hint' : null;
   const common = attrs({ id: o.id, placeholder: o.placeholder, disabled: !!o.disabled, 'aria-invalid': o.error ? 'true' : null, 'aria-describedby': [hint, err].filter(Boolean).join(' ') || null, 'aria-label': o.label ? null : o.ariaLabel ?? o.placeholder, ...(o.secret ? { autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off' } : {}), ...(o.attrs ?? {}) });
   const control = k === 'multiline'
-    ? '<textarea class="' + cls('k7-field__input', o.mono && 'k7-mono') + '" rows="' + (o.rows ?? 3) + '"' + common + '>' + esc(o.value ?? '') + '</textarea>'
+    ? '<textarea class="' + cls('k7-field__input', o.mono && 'k7-mono') + '" rows="' + (o.rows ?? 3) + '" style="--field-rows:' + Math.max(1, Math.floor(o.rows ?? 3)) + '"' + common + '>' + esc(o.value ?? '') + '</textarea>'
     : '<input class="' + cls('k7-field__input', (o.mono || o.secret) && 'k7-mono') + '" type="' + (o.secret ? 'password' : k === 'search' ? 'search' : o.inputType ?? 'text') + '"' + attrs({ value: o.value }) + common + '>';
   /* a secret's Show and Hide: a ghost Button at the box's end, pressed while the secret shows */
   const reveal = o.secret ? button({ label: 'Show', variant: 'ghost', size: 28, attrs: { 'data-reveal': '', 'aria-pressed': 'false', 'aria-controls': o.id, 'aria-label': 'Show ' + (o.label ?? 'the secret').toLowerCase() } }) : '';
@@ -51,7 +51,7 @@ export const contract = defineContract<FieldOpts>({
     disabled: 'it cannot be changed now',
     keys: 'the keys that do the same, shown in its tooltip, at the box\'s end',
     mono: 'the value in mono',
-    rows: 'multiline: how many lines it shows',
+    rows: 'multiline: how many lines it starts at; it grows with its text to --field-lines-max (8), then scrolls',
     ariaLabel: 'the accessible name where no label shows',
     attrs: 'extra attributes on its root: the app\'s handles (an id, data-*, aria-*) on the control',
     secret: 'a key or a token: typed unseen, with Show and Hide at its end',
@@ -61,10 +61,10 @@ export const contract = defineContract<FieldOpts>({
     inputType: 'email or url: the kind of text, for the platform\'s keyboard'
   },
   events: [],
-  states: ['data-kind', 'data-error', 'aria-invalid', 'data-disabled', 'data-secret', 'aria-pressed (Show)'],
+  states: ['data-kind', 'data-error', 'aria-invalid', 'data-disabled', 'data-secret', 'aria-pressed (Show)', 'data-grow (multiline, where the engine has no field-sizing)'],
   parts: ['k7-field__box', 'k7-field__label', 'k7-field__hint', 'k7-field__error'],
   tokens: [
-    '--ctl', '--ctl-s', '--dur-1', '--dur-out', '--ease-out', '--fill-2', '--focus', '--focus-off', '--focus-w', '--fs-s',
+    '--ctl', '--ctl-s', '--dur-1', '--dur-out', '--ease-out', '--field-lines-max', '--fill-2', '--focus', '--focus-off', '--focus-w', '--fs-s',
     '--fs-xs', '--gap-label', '--gap-s', '--hl', '--icon-quiet', '--icon-s', '--lh-s', '--lh-xs', '--line', '--line-field', '--mono',
     '--pad-field', '--pad-field-y', '--r-field', '--r-floor', '--r-pill', '--red', '--red-text', '--sp-1', '--sp-2', '--text',
     '--text-dim', '--text-faint', '--text-quiet', '--track', '--track-s'

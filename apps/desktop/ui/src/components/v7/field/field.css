@@ -13,6 +13,14 @@
 }
 .k7-field__box[data-kind="search"] { border-radius: var(--r-pill); background: var(--fill-2); box-shadow: inset 0 0 0 var(--hl) var(--line); padding: 0 var(--sp-2) 0 var(--gap-s); }   /* the boards' `.input.search`: its glyph 6 in (board 15's search); a kbd 8 in from the pill's end, a pill (8.2) */
 .k7-field__box[data-kind="multiline"] { align-items: flex-start; padding: var(--pad-field-y) var(--pad-field); }
+/* a multi-line field grows as you type (owner test 1, 8): from its starting rows to --field-lines-max lines (or 40% of the window, if
+   that is less), then it scrolls with the kit's bar. The engine sizes it where it has field-sizing; elsewhere behaviour.ts sets its
+   height from scrollHeight on input (data-grow). Its box is never resized by hand. */
+.k7-field__box[data-kind="multiline"] > .k7-field__input {
+  field-sizing: content; box-sizing: content-box;
+  min-height: calc(var(--field-rows, 3) * var(--lh-s)); max-height: min(calc(var(--field-lines-max) * var(--lh-s)), 40vh);
+  overflow-y: auto; overscroll-behavior: contain;
+}
 .k7-field__glyph { width: var(--icon-s); height: var(--icon-s); color: var(--icon-quiet); }
 .k7-field__input { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-s); line-height: var(--lh-s); letter-spacing: var(--track); color: var(--text); outline: none; resize: none; }   /* the boards' `.input` keeps the root's tracking (kit.css) */
 .k7-field__input::placeholder { color: var(--text-quiet); }

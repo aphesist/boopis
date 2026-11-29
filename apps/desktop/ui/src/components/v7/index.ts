@@ -20,6 +20,7 @@ import { segmented, SEGMENTED_VARIANTS } from './segmented/segmented';
 import { SELECTOR_VARIANTS, selectorItem, swatchDot } from './selector-item/selector-item';
 import { switchHTML } from './switch/switch';
 import { field, FIELD_KINDS } from './field/field';
+import { fitField } from './field/behaviour';
 import { tooltip } from './tooltip/tooltip';
 import { swatches } from './swatches/swatches';
 import { avatar, AVATAR_VARIANTS, ORB_SIZES } from './avatar/avatar';
@@ -187,7 +188,7 @@ setModMenu(openMenu);
 const modViewCheck = (tree: unknown): { ok: true } | { ok: false; reason: string } => { const v = validateTree(tree); return v.ok ? { ok: true } : v; };
 
 export const kit = {
-  html, ...factories, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, mentions, section, dockGeometry: DOCK_GEOMETRY,
+  html, ...factories, fitField, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, mentions, section, dockGeometry: DOCK_GEOMETRY,
   /** the Dock's parts as markup, for the app's live dock, which keeps its orbs connected and writes each part in place */
   dockParts: { slab: slabPath, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
   /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */

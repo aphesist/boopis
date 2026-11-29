@@ -11,6 +11,7 @@ import { wireCommandPalette } from './command-palette/behaviour';
 import { wireComposer } from './composer/behaviour';
 import { wireDisclosure } from './disclosure/behaviour';
 import { paintDock } from './dock/behaviour';
+import { wireFieldGrow } from './field/behaviour';
 import { wireHoverBar } from './hover-bar/behaviour';
 import { wireTiles } from './tiles/behaviour';
 import { wireInfo, wireMark } from './mark/behaviour';
@@ -38,6 +39,7 @@ const WIRES: ReadonlyArray<readonly [string, (el: HTMLElement) => void]> = [
   ['.k7-mark', wireMark],                                         /* mark/ */
   ['.k7-info', wireInfo],                                         /* mark/: an info label */
   ['.k7-composer', wireComposer],                                 /* composer/ */
+  ['.k7-field__box[data-kind="multiline"] > textarea', (el) => wireFieldGrow(el as HTMLTextAreaElement)],   /* field/: it grows as you type */
   ['.k7-row[data-action]', wireRowAction],                        /* card/: a Row that is a control */
   ['.k7-row[data-check]', wireCheckRow],                          /* card/: a Row that is a checkbox */
   ['.k7-file[data-action]', wireRowAction],                       /* file-card/: a FileCard that opens */

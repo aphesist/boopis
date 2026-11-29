@@ -22,6 +22,8 @@ export default {
       fill(root, kit.field({ id: 'f-v', label: 'The result was', control: kit.html.segmented({ label: 'The result was', value: 'right', items: [{ value: 'right', label: 'Right' }, { value: 'partly', label: 'Partly right' }, { value: 'wrong', label: 'Wrong' }] }) }));
       fill(root, kit.field({ id: 'f-n', label: 'Allow network during the gate', inline: true, control: kit.html.switch({ labelledby: 'f-n-label' }), hint: 'Off keeps the gate hermetic.' }));
     }, { width: 440 }),
+    'multi-line, grown to two lines (owner test 1, 8)': stage(['variant'], ({ root }) => { fill(root, kit.field({ id: 'f-g2', kind: 'multiline', rows: 1, label: 'What it does', value: 'Reviews pull requests before I merge.\nAsks before it pushes.' })); }, { width: 440 }),
+    'multi-line, at its eight lines, scrolling (owner test 1, 8)': stage(['long'], ({ root }) => { fill(root, kit.field({ id: 'f-g8', kind: 'multiline', rows: 3, label: 'Instructions', value: Array.from({ length: 14 }, (_, i) => 'Line ' + (i + 1) + ' of what it should do.').join('\n') })); }, { width: 440 }),
     long: stage(['long'], ({ root }) => { fill(root, kit.field({ id: 'f-l', label: 'Folder', value: '/home/someone/code/a-project-with-a-very-long-name/apps/desktop/ui/src', mono: true })); }, { width: 440 })
   }
 } satisfies Story;
