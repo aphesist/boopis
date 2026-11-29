@@ -92,6 +92,15 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     press('[data-setup="free"]'); await flush();
     expect(host.answers.at(-1)).toEqual({ form_id: 'setup.ladder', cancelled: false, values: { choice: 'free' }, secrets: {} });
   });
+  it('a plan this engine cannot run is not offered, found or not (QA F2)', async () => {
+    const none = { 'anthropic.signin': { status: 'error' as const, code: 'hx.setup.subscription_unavailable', detail: 'Not available in this build.' } };
+    void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(none)), signins: signinsFor(), windowControls: controls, autostart: true });
+    await flush();
+    const rows = [...document.querySelectorAll('[data-fr-models] [data-kit~="OptionRow"]')].map((r) => r.getAttribute('data-value'));
+    expect(rows).not.toContain('anthropic.signin');
+    expect(rows[0]).toBe('openai.signin');
+    expect(document.querySelector('[data-fr-models]')?.textContent).not.toMatch(/Claude/);
+  });
   it('a key way asks for the key in place, and the primary waits for it', async () => {
     void runFirstRun(new ScriptedSetup([AT_MODELS]), document.body, { providers: providersHost(providerStates()), signins: signinsFor(), windowControls: controls, autostart: true });
     await flush();

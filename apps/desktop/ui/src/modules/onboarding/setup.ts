@@ -37,7 +37,7 @@ import { reduced } from '../../core/dom';
 import { on } from '../../core/bus';
 import { logger } from '../../core/log';
 import { asV7 } from '../session/s0';
-import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, offerRows, planTiles, primaryOf } from './model';
+import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, offerRows, planTiles, primaryOf, unavailableHere } from './model';
 import type { LabTile, ModelRow } from './model';
 import { markSetup, refuseWay, refusedWays, setupMark, startParts } from './ledger';
 
@@ -283,7 +283,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const p = ((status?.form?.schema as { properties?: Record<string, { enum?: unknown[] }> } | null)?.properties ?? {})['choice'];
       return (p?.enum ?? []).map(String);
     };
-    const usable = (rows: ModelRow[]): ModelRow[] => rows.filter((r) => !refused.has(r.way));
+    const usable = (rows: ModelRow[]): ModelRow[] => rows.filter((r) => !refused.has(r.way) && !unavailableHere(states.get(r.way)));
     const rowsFor = (mode: ModelMode): ModelRow[] => usable(mode === 'found' ? foundRows(states) : mode === 'offer' ? offerRows() : allRows(states)).slice(0, mode === 'found' ? 3 : Infinity);
     const readProviders = async (probe: boolean): Promise<void> => {
       if (!providers) { if (status?.form) drawForm(status.form, ''); return; }
@@ -333,7 +333,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
        signs in (or uses one signed in); "Or add a key": a tile per lab, a press opens its key in place under the tiles */
     const keyTileOf = (tiles: readonly LabTile[], way: string | null): LabTile | undefined => (way ? tiles.find((t) => t.way === way || t.regions?.some((r) => r.way === way)) : undefined);
     const drawAdd = (s: Extract<Screen, { k: 'model' }>): void => {
-      const plans = planTiles(states), keys = keyTiles(states);
+      const plans = planTiles(states).filter((t) => !unavailableHere(states.get(t.way))), keys = keyTiles(states);
       const open = keyTileOf(keys, s.chosen);
       const opening = !!open && open.entry !== openedKey;
       openedKey = open?.entry ?? null;

@@ -35,6 +35,12 @@ describe('the Settings row of the Claude subscription', () => {
     for (const s of [STATES.missing, STATES.old, STATES.metered, STATES.out]) expect(failed(s)).toBe(false);
     expect(actionsFor(way, STATES.missing, true).map((a) => a.label)).toEqual(['Copy command', 'Install guide', 'Check again']);
   });
+  it('where the engine cannot run the subscription (QA F2) it is unavailable in one calm line, never Connected, with nothing to press', () => {
+    const none = claude('error', { code: 'hx.setup.subscription_unavailable', detail: 'Not available in this build.' });
+    expect(statusWord(none)).toBe('Unavailable');
+    expect(failed(none)).toBe(false);
+    expect(actionsFor(way, none, true)).toEqual([]);
+  });
 
   beforeEach(() => { document.body.replaceChildren(); });
   const bridge = (list: ProviderState[]): ProvidersBridge => ({

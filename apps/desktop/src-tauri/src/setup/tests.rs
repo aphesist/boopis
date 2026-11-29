@@ -2390,6 +2390,46 @@ async fn choose_another_model_goes_back_to_the_models_question() {
     assert!(r.fake.config_get(LADDER).await.unwrap().is_none());
 }
 
+/// QA F2: Claude Code signed in, an engine without the plugin. The offer is the refusal's own check: "Continue" does not pick
+/// the subscription, and it does once the engine lists the plugin.
+#[tokio::test]
+async fn continue_skips_the_claude_login_where_the_engine_cannot_run_it() {
+    let r = rig(json!({}));
+    r.claude.signed_in("2.1.328");
+    {
+        let mut f = r.fake.free.lock().unwrap();
+        f.before = welcome(true, true);
+        f.after = welcome(true, true);
+    }
+    assert!(!super::providers::engine_has_subscription(r.fake.as_ref()).await);
+    at_models(&r).await;
+    let s = choose(&r, "connected").await;
+    assert!(s.done, "{:?}", s.steps);
+    let ladder = r
+        .fake
+        .config_get(LADDER)
+        .await
+        .unwrap()
+        .unwrap()
+        .to_string();
+    assert!(!ladder.contains(PROVIDER_ID), "{ladder}");
+
+    let r = rig(json!({}));
+    r.claude.signed_in("2.1.328");
+    r.fake.bundled_claude();
+    assert!(super::providers::engine_has_subscription(r.fake.as_ref()).await);
+    at_models(&r).await;
+    choose(&r, "connected").await;
+    let ladder = r
+        .fake
+        .config_get(LADDER)
+        .await
+        .unwrap()
+        .unwrap()
+        .to_string();
+    assert!(ladder.contains(PROVIDER_ID), "{ladder}");
+}
+
 #[tokio::test]
 async fn an_engine_without_the_claude_plugin_says_so_and_installs_nothing() {
     let r = rig(json!({}));

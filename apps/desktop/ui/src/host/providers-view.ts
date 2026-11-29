@@ -82,12 +82,12 @@ export interface ProvidersLayout {
 /* ───────── what to say and what to offer: pure, tested ───────── */
 const CODE_WORDS: Readonly<Record<string, string>> = {
   'hx.provider.not_installed': 'Not installed', 'hx.provider.cli_failed': 'Did not start', 'hx.provider.needs_update': 'Needs an update', 'hx.provider.metered': 'Not your subscription',
-  'hx.provider.key_rejected': 'Key refused', 'hx.provider.unreachable': 'Not reachable'
+  'hx.provider.key_rejected': 'Key refused', 'hx.provider.unreachable': 'Not reachable', 'hx.setup.subscription_unavailable': 'Unavailable'
 };
 
 /** Problems a person fixes with an ordinary step (update the program, sign in with the right account): said calmly, never as a
     failure. Everything else in `error` is a real failure. */
-export const CALM_CODES: ReadonlySet<string> = new Set(['hx.provider.needs_update', 'hx.provider.metered']);
+export const CALM_CODES: ReadonlySet<string> = new Set(['hx.provider.needs_update', 'hx.provider.metered', 'hx.setup.subscription_unavailable']);
 /** whether a state is a real failure (drawn as one), not a calm step to take */
 export const failed = (state: ProviderState | null | undefined): boolean => state?.status === 'error' && !CALM_CODES.has(state.code ?? '');
 
@@ -135,6 +135,8 @@ export function actionsFor(way: Way, state: ProviderState | null | undefined, ca
       return s === 'found_local' ? [{ do: 'use', label: 'Use', primary: true }] : [{ do: 'recheck', label: 'Check again' }];
     case 'signin': {
       const flow = way.signin?.flow;
+      /* the engine cannot run it (QA F2): nothing to press */
+      if (s === 'error' && state.code === 'hx.setup.subscription_unavailable') return [];
       if (s === 'connected') return flow === 'device_code' || flow === 'official_program' ? [{ do: 'signout', label: 'Sign out', ghost: true }] : [];
       if (flow === 'cli') {
         const out: Action[] = [];

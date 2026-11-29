@@ -16,6 +16,11 @@ export function choiceFor(way: Way, offered: readonly string[]): string | null {
   return [way.id, LEGACY[way.id], way.slug, way.engine].filter((x): x is string => !!x).find((c) => offered.includes(c)) ?? null;
 }
 
+/** a way this engine cannot run (QA F2: the Claude subscription where the engine lacks its plugin): the host says so by setup's own
+    refusal code, and it is never offered */
+export const UNAVAILABLE_CODE = 'hx.setup.subscription_unavailable';
+export const unavailableHere = (s: ProviderState | undefined): boolean => s?.status === 'error' && s.code === UNAVAILABLE_CODE;
+
 /** what a row does when it is the choice: use it (it is connected, or a runtime answered), sign in, or take a key */
 export type RowKind = 'use' | 'local' | 'signin' | 'key';
 export interface ModelRow { way: string; kind: RowKind; name: string; meaning: string; /** the provider's mark, by a model of its family */ model: string | null }

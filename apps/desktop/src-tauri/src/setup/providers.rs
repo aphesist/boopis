@@ -756,7 +756,7 @@ pub async fn connected_choice(
     if key_in_place(store, &env, "anthropic.key") {
         return "anthropic".to_owned();
     }
-    if input.claude.probe().await.usable() {
+    if input.claude.probe().await.usable() && engine_has_subscription(ops).await {
         return CLAUDE_SUBSCRIPTION.to_owned();
     }
     if input.chatgpt_signed_in {
@@ -1509,6 +1509,19 @@ pub fn subscription_tiers(
 
 fn listed(plugins: &[super::ops::PluginEntry]) -> Option<&super::ops::PluginEntry> {
     plugins.iter().find(|p| p.name == PROVIDER_ID)
+}
+
+/// Whether the engine can run the Claude subscription: it lists the subscription's provider plugin, the one check
+/// [`subscription`] refuses on (QA F2: Settings said "Connected" and setup "signed in", then the engine refused). Claude Code
+/// signed in is not enough. A list that cannot be read counts as no.
+pub async fn engine_has_subscription(ops: &dyn HermesOps) -> bool {
+    match ops.plugins().await {
+        Ok(plugins) => listed(&plugins).is_some(),
+        Err(e) => {
+            tracing::debug!(error = %e, "the engine's plugins could not be listed");
+            false
+        }
+    }
 }
 
 /// The Claude subscription (ADR-0029, ADR-0030): look at the user's Claude Code, check that the engine carries the Claude

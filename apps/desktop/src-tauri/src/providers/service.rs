@@ -211,6 +211,9 @@ impl Providers {
         if who == "claude.rs"
             && let Some(c) = &self.claude
         {
+            if !crate::setup::providers::engine_has_subscription(self.ops.as_ref()).await {
+                return Some(subscription_unavailable(entry, way));
+            }
             return Some(claude_state(entry, way, &c.probe().await));
         }
         match owned {
@@ -704,6 +707,20 @@ fn builtin_local(way_id: &str) -> Result<(&'static Entry, &'static Way)> {
         ));
     }
     Ok((entry, way))
+}
+
+/// The Claude subscription where the engine cannot run it (QA F2): unavailable in one line, never "Connected", whatever Claude
+/// Code says. The code is setup's own refusal, so the offer and the refusal are one check.
+fn subscription_unavailable(entry: &Entry, way: &Way) -> ProviderState {
+    let mut s = ProviderState::error(
+        &entry.id,
+        &way.id,
+        WayKind::Signin,
+        "hx.setup.subscription_unavailable",
+        "Not available in this build.",
+    );
+    s.checked_at = Some(now_ms());
+    s
 }
 
 fn claude_state(entry: &Entry, way: &Way, p: &claude::Probe) -> ProviderState {
