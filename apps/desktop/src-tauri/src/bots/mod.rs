@@ -451,13 +451,33 @@ pub fn secrets_writes(root: Option<&Value>, bot: Option<&Value>) -> Vec<(String,
         out.push((format!("{base}.enabled"), on.clone()));
     }
     if let Some(env) = root.get("env").and_then(Value::as_object) {
-        for (var, reference) in env {
-            if bot.and_then(|b| b.get("env")).and_then(|e| e.get(var)) != Some(reference) {
-                out.push((format!("{base}.env.{var}"), reference.clone()));
+        for (var, shown) in env {
+            let Some(reference) = reference_of(var, shown) else {
+                continue;
+            };
+            if bot.and_then(|b| b.get("env")).and_then(|e| e.get(var)) != Some(&reference) {
+                out.push((format!("{base}.env.{var}"), reference));
             }
         }
     }
     out
+}
+
+/// The reference the root's `secrets.boopis_host.env.<var>` holds. The engine's `config get` shows a value under a variable that
+/// names a key masked (`secr...key`), and writing that mask to a bot is refused ("a masked display value is not the credential"),
+/// so no key reached a bot (QA batch B, on the real app). A value that is a reference is kept; a masked one is the reference the
+/// host itself writes for that variable (`provider_set_key`: the key way whose `wire_var` it is); anything else is not copied.
+fn reference_of(var: &str, shown: &Value) -> Option<Value> {
+    if let Some(text) = shown.as_str()
+        && crate::secrets::refs::SecretRef::parse(text).is_ok()
+    {
+        return Some(shown.clone());
+    }
+    crate::providers::catalogue()
+        .ways()
+        .filter(|(_, w)| w.key.as_ref().and_then(|k| k.wire_var.as_deref()) == Some(var))
+        .find_map(|(_, w)| w.secret_ref())
+        .map(Value::String)
 }
 
 /// The root's named provider a bot's model uses, when the bot lacks it: `(key, value)` per field. An entry that holds a key

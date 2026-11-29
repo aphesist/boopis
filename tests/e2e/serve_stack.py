@@ -37,11 +37,17 @@ def main() -> int:
         return 3
     governed = "--governed-default" in sys.argv[1:]
     extra = {"model": {"provider": GOVERNED_PROVIDER, "default": "claude-opus-5-5"}} if governed else None
+    # the governed ladder first-run setup writes (`plugins.entries.boopis.settings.ladder`): without one the host
+    # reads that governed mode cannot run ("no ladder is saved", and no Anthropic key for boopis's own), which a
+    # keychain that did not answer used to hide
+    settings = (
+        {"ladder": {"tiers": [{"name": "opus", "model": GOVERNED_PROVIDER + "/claude-opus-5-5"}]}} if governed else None
+    )
     # the main bot's starter team (ADR-0066), for each model the stack serves: the smoke's propose is a real turn
     script = {**ONBOARDING_SCRIPT, **INTERVIEW_SCRIPT}  # and a new bot's interview (bots/interview.py)
     scripts = dict.fromkeys(FakeModelServer.default_models, script)
     with tempfile.TemporaryDirectory(prefix="hx-host-") as tmp, FakeModelServer(scripts=scripts) as fake:
-        stack = HermesStack(install, Path(tmp), fake.url, extra_config=extra)
+        stack = HermesStack(install, Path(tmp), fake.url, plugin_settings=settings, extra_config=extra)
         try:
             stack.start(gateway="--app-gateway" not in sys.argv[1:])
             info = {

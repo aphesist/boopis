@@ -858,6 +858,16 @@ fn the_roots_secrets_and_providers_are_copied_leaf_by_leaf_without_inline_keys()
             json!("secret://x/b")
         )]
     );
+    // the engine shows a provider key's reference masked: the bot gets the reference the host writes for it, never the mask
+    let masked =
+        json!({"enabled": true, "env": {"OPENROUTER_API_KEY": "secr...key", "ODD": "****"}});
+    assert_eq!(
+        secrets_writes(Some(&masked), Some(&json!({"enabled": true}))),
+        vec![(
+            "secrets.boopis_host.env.OPENROUTER_API_KEY".to_owned(),
+            json!("secret://provider.openrouter/api_key")
+        )]
+    );
     let mut providers = BTreeMap::new();
     providers.insert(
         "custom-lab".to_owned(),
