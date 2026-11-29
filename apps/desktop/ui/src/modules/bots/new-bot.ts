@@ -99,7 +99,8 @@ async function make(f: Flow): Promise<string | null> {
   const admin = data().bots.admin;
   let id: string;
   try {
-    id = admin ? (await admin.create(draft, { model: f.model || null })).id : data().bots.create(draft).id;
+    if (admin) id = (await admin.create(draft, { model: f.model || null })).id;
+    else { id = data().bots.create(draft).id; if (f.model) data().bots.update(id, { cfg: { model: f.model } }); }   /* the mock's create takes no model */
   } catch (e) {
     log.warn('a new bot could not be made', e);
     if (F === f) failMake(f, e);
