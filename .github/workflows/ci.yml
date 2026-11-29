@@ -374,7 +374,7 @@ jobs:
         run: |
           PYTHONPATH="$HX_E2E_RUNTIME/hermes-agent" \
           uv run --no-project --python 3.11 --with pytest --with hypothesis --with ruamel.yaml --with "$CONTRAPROVA_SPEC" \
-            pytest -q ../../tests/e2e tests/test_exec_sandbox.py
+            pytest -q -rs ../../tests/e2e tests/test_exec_sandbox.py
       - name: what the engine's gateways logged (the e2e homes are temp dirs, gone when the job ends)
         if: always()
         run: |
