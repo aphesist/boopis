@@ -16,6 +16,8 @@
      mark.rest          a dashed underline at rest outside feedforward, an AskCard or a blank; an info label's mark at rest (section 17)
      sweep              in a still: a status phrase frozen mid-shimmer, or a breath frozen mid-cycle; [data-motion] is exempt (9.2, P4)
      contrast.accent    a derived accent token under 4.5:1 on its surface (section 18), when the theme defines them
+     centre             a logomark's eyes off its box's centre, a SetupPage's mark off its actions' centre line, or a centred Dialog
+                        off the window's centre, by more than 1 px (owner test 1: the hero's eyes 10 px right, the Settings dialog 70 high)
    and the same-component signatures (`sigs`: [class, geometry]) the checker compares across every render. */
 (() => {
   const r1 = (n) => Math.round(n * 10) / 10;
@@ -64,7 +66,7 @@
 
   function run(o) {
     const T = o.targets || {};
-    const want = new Set(o.checks || ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep', 'contrast.accent']);
+    const want = new Set(o.checks || ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep', 'contrast.accent', 'centre']);
     const scope = o.scope ? document.querySelector(o.scope) : (window.__lab && window.__lab.scope && window.__lab.scope()) || document.body;
     if (!scope) return { findings: [], sigs: [] };
     /* the story's cell: a stage state's cell (or the scope it names apart from the cell), an app state's window */
@@ -222,6 +224,36 @@
         const clipText = /text/.test(cs.backgroundClip) || /text/.test(cs.webkitBackgroundClip || '');
         if (clipText && /gradient/.test(cs.backgroundImage) && ownText(el)) add('sweep', el, 'a status phrase frozen mid-sweep: a gradient clipped to its text in a still');
         else if (reduced && cs.animationName !== 'none' && cs.animationIterationCount === 'infinite' && cs.animationPlayState !== 'paused' && (matches(el, T.live) || ownText(el) || el.children.length === 0)) add('sweep', el, 'a breath frozen mid-cycle: "' + cs.animationName + '" still loops in a still');
+      }
+    }
+
+    /* centre: what the kit centres is centred. The eyes are read from the logo's own drawing (its shadow root's eye paths, the layer
+       shown), so a box that holds the mark off its centre and a drawing off its box both show; a glance moves them well under 1 px */
+    if (want.has('centre')) {
+      const eyesOf = (logo) => {
+        const es = logo.shadowRoot ? [...logo.shadowRoot.querySelectorAll('g.y:not(.f) path.e')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0) : [];
+        const r = es.length ? { left: Math.min(...es.map((e) => e.left)), right: Math.max(...es.map((e) => e.right)), top: Math.min(...es.map((e) => e.top)), bottom: Math.max(...es.map((e) => e.bottom)) } : logo.getBoundingClientRect();
+        return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+      };
+      const mid = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+      for (const box of scope.querySelectorAll('.k7-logomark')) {
+        const logo = box.querySelector('boopis-logo');
+        if (!logo || !vis(box)) continue;
+        const e = eyesOf(logo), b = mid(box), dx = e.x - b.x, dy = e.y - b.y;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) add('centre', box, `the logomark's eyes sit ${r1(dx)}px, ${r1(dy)}px from its box's centre`);
+      }
+      for (const pg of scope.querySelectorAll('[data-kit~="SetupPage"]')) {
+        const box = pg.querySelector('[data-kit-part~="SetupMark"] .k7-logomark'), acts = pg.querySelector('[data-kit-part~="SetupActions"]');
+        const logo = box && box.querySelector('boopis-logo');
+        if (!logo || !acts || !vis(box) || !vis(acts)) continue;
+        const dx = eyesOf(logo).x - mid(acts).x;
+        if (Math.abs(dx) > 1) add('centre', box, `the mark's eyes sit ${r1(dx)}px off the actions' centre line`);
+      }
+      /* a Dialog the kit centres (data-place="centre"): its box's centre is the window's */
+      for (const d of document.querySelectorAll('[data-kit~="Dialog"][data-place="centre"]')) {
+        if (!vis(d)) continue;
+        const c = mid(d), dx = c.x - innerWidth / 2, dy = c.y - innerHeight / 2;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) add('centre', d, `the dialog's centre sits ${r1(dx)}px, ${r1(dy)}px from the window's`);
       }
     }
 

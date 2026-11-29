@@ -70,7 +70,7 @@ const DRAW_ONLY = flag('draw-only');
 const FORCES = ['hover', 'focus', 'active'];
 const FORCED_CHECKS = ['geometry.contain', 'concentric', 'tokens.computed', 'overlay', 'concentric.strict'];
 /* the v7 checks (probe-v7.js, LAB-v7 section 4); same-component is compared across renders below */
-const V7_CHECKS = ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep'];
+const V7_CHECKS = ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep', 'centre'];
 const MAX_CROPS = 900;
 /* while the v7 checks are report-only (LAB_V7_BLOCKING, gate.mjs), a v7 finding gets no crop: a crop is a full-page screenshot, and
    today's v6 screens' v7 findings would spend the run's time (and its 900 crops) on what the gate does not block on */

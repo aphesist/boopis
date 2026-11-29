@@ -121,6 +121,19 @@ describe('mark.rest', () => {
   });
 });
 
+describe('centre', () => {
+  const box = (track: string) => '<span class="k7-logomark" style="display:inline-grid;place-items:center;width:72px;height:72px' + track + '"><boopis-logo style="display:block;width:111px;height:40px"></boopis-logo></span>';
+  it('fires on a logomark wider than its box held at the box\'s left (an auto track: the hero\'s eyes 19.5 px right), passes it centred', async () => {
+    expect(of(await probe(page(box('')), ['centre']), 'centre')).toHaveLength(1);
+    expect(of(await probe(page(box(';grid-template:minmax(0,1fr)/minmax(0,1fr)')), ['centre']), 'centre')).toEqual([]);
+  });
+  it('fires on a centred dialog off the window\'s centre (the Settings dialog 70 high), passes it centred', async () => {
+    const dlg = (top: string) => '<div data-kit="Dialog" data-place="centre" style="position:fixed;left:100px;width:200px;height:200px;' + top + '"></div>';
+    expect(of(await probe(page(dlg('top:30px')), ['centre']), 'centre')).toHaveLength(1);
+    expect(of(await probe(page(dlg('top:100px')), ['centre']), 'centre')).toEqual([]);
+  });
+});
+
 describe('sweep', () => {
   const css = '@keyframes br{to{opacity:.4}} .run{animation:br 1.4s infinite} .sh{background:linear-gradient(90deg,#888,#fff,#888);-webkit-background-clip:text;background-clip:text;color:transparent}';
   it('flags a shimmer and a breath frozen in a still, and exempts a labelled motion strip', async () => {
