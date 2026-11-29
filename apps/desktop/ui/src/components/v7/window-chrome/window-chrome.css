@@ -45,8 +45,9 @@
 .k7-title__lead[data-show="none"] { display: none; }
 /* Search as its glyph alone where the pill needs the room (data-compact, set by the shell) */
 .k7-search-hint__ic { display: none; width: var(--icon-s); height: var(--icon-s); }
-.k7-search-hint[data-compact] { position: relative; width: var(--ctl); padding: 0; justify-content: center; gap: 0; }
-/* the word steps out of the drawing but stays the button's words (its name, label in name): no font size of 0, which is no token */
-.k7-search-hint[data-compact] > .k7-search-hint__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.k7-search-hint[data-compact] { width: var(--ctl); padding: 0; justify-content: center; gap: 0; }
+/* the word (drawn from data-word, so it can go) and the keys go, with no font size of 0 (no token); the name is the aria-label */
+.k7-search-hint::before { content: attr(data-word); }
+.k7-search-hint[data-compact] > .k7-keys, .k7-search-hint[data-compact]::before { display: none; }
 .k7-search-hint[data-compact] > .k7-search-hint__ic { display: block; }
-.k7-search-hint[data-compact] > .k7-kbd { display: none; }
+.k7-search-hint[data-compact] > .k7-kbd { display: none; }   /* a bare key, where the keys are not wrapped */
