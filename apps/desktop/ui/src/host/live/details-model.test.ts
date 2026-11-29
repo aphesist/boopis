@@ -83,6 +83,15 @@ describe('choicesFrom', () => {
     expect(c.map((x) => x.model)).toEqual(['haiku', 'sonnet', 'opus', 'claude-fable-5-2[1m]', 'gpt-6-luna', 'gpt-5.1-codex-mini']);
     expect(c.find((x) => x.provider === 'openai-codex')?.providerName).toBe('ChatGPT subscription');
   });
+  it('lists one model once, whoever serves it, and offers no tier on a provider the engine cannot use (QA B5)', () => {
+    const opts = { providers: [
+      { slug: 'deepseek', name: 'DeepSeek', authenticated: true, models: ['deepseek-v4-pro', 'deepseek-v4.1-flash', 'deepseek-v4-pro'] },
+      { slug: 'openrouter', name: 'OpenRouter', authenticated: true, models: ['deepseek/deepseek-v4-pro', 'deepseek/deepseek-v4.1-flash', 'qwen/qwen3-coder'] },
+      { slug: 'anthropic', name: 'Anthropic API', authenticated: false, models: ['claude-opus-5-5'] }
+    ] } as never;
+    const got = choicesFrom(opts, [{ name: 'heavy', provider: 'anthropic', id: 'claude-opus-5-5' }]);
+    expect(got.map((x) => x.value)).toEqual(['deepseek/deepseek-v4-pro', 'deepseek/deepseek-v4.1-flash', 'openrouter/qwen/qwen3-coder']);
+  });
   it('reads the host\'s saved ladder, splitting the provider at the first slash', () => {
     expect(tiersFromHost([{ name: 'a', model: 'p/x/y' }])).toEqual([{ name: 'a', provider: 'p', id: 'x/y' }]);
   });

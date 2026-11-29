@@ -22,10 +22,16 @@ export const valueOf = (provider: string, model: string): string => (provider ? 
 export const tiersFromHost = (tiers: readonly { name: string; model: string }[]): LadderTier[] =>
   tiers.map((t) => { const s = splitValue(t.model); return { name: t.name, provider: s.provider, id: s.model }; });
 
+/** a model's own id, whoever serves it ("deepseek/deepseek-v4-pro" and "deepseek-v4-pro" are one model): the menu lists each once (QA B5) */
+export const modelKey = (id: string): string => (id.split('/').pop() ?? id).trim().toLowerCase();
+
 export function choicesFrom(options: ModelOptionsWire | null, ladder: readonly LadderTier[]): ModelChoice[] {
   const out: ModelChoice[] = [];
   const engineName = new Map((options?.providers ?? []).map((p) => [p.slug, p.name]));
+  /* a provider the engine says it cannot use (no key, not signed in) offers nothing, a tier on it included (QA B5) */
+  const unusable = new Set((options?.providers ?? []).filter((p) => p.authenticated === false).map((p) => p.slug));
   ladder.forEach((t, i) => {
+    if (unusable.has(t.provider)) return;
     out.push({ value: valueOf(t.provider, t.id), provider: t.provider, model: t.id, providerName: modelMark.provider(t.provider, engineName.get(t.provider)), tier: i, tierName: t.name });
   });
   for (const p of options?.providers ?? []) {
@@ -33,6 +39,7 @@ export function choicesFrom(options: ModelOptionsWire | null, ladder: readonly L
     const featured = p.featured_models?.length ? p.featured_models : (p.models ?? []).slice(0, FEATURED_LIMIT);
     for (const m of featured) {
       if (out.some((c) => c.provider === p.slug && modelMark.same(c.model, m))) continue;   /* the pinned id of a tier is the tier */
+      if (out.some((c) => modelKey(c.model) === modelKey(m))) continue;   /* one model is listed once, by the first that serves it (QA B5) */
       out.push({ value: valueOf(p.slug, m), provider: p.slug, model: m, providerName: modelMark.provider(p.slug, p.name) });
     }
   }

@@ -95,7 +95,7 @@ export function modelMenu(o: { current: string; governed: boolean; smart: boolea
     if ('options' in e) {
       out.push({ heading: e.label ?? '' });
       /* S19's two-line rows: the model's mark and name, and what it is on the second line, whole */
-      for (const x of e.options) out.push({ label: x.label ?? '', value: x.value, meaning: x.desc ?? '', leadHTML: markHTML(x.value, { size: 16, label: false }), chosen: x.value === now, ...(x.disabled ? { disabled: true } : {}) });
+      for (const x of e.options) out.push({ label: x.label ?? '', value: x.value, meaning: x.desc ?? '', leadHTML: markHTML(x.value, { size: 16, label: false }), chosen: x.value === now || (now !== SMART_VALUE && modelMark.same(x.value, now)), ...(x.disabled ? { disabled: true } : {}) });
     } else out.push({ label: e.label ?? '', value: e.value, meaning: e.desc ?? '', ...(e.icon ? { icon: e.icon } : {}), ...(e.keys ? { keys: e.keys } : {}), chosen: e.value === SMART_VALUE && now === SMART_VALUE, ...(e.disabled ? { disabled: true } : {}) });
   }
   return [...out, ...effortEntries(), '-', { heading: o.governed ? FOOT_GOVERNED : FOOT_UNGOVERNED }];
