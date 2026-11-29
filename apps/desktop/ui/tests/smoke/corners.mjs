@@ -55,7 +55,7 @@ export async function corners(env) {
       page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
       await page.goto(env.srv.origin + '/index.html'); await page.evaluate(() => { try { localStorage.clear(); } catch { /* blocked */ } });
       await page.goto(env.srv.origin + '/index.html'); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(1500);
-      const r = await page.evaluate(() => { const b = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }; return { left: __hx.state.left, side: b('.hx-side'), comp: b('.ss-composer'), dock: b('#hx-dock .k7-dock__slab'), hscroll: document.documentElement.scrollWidth > innerWidth, W: innerWidth }; });
+      const r = await page.evaluate(() => { const b = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }; return { left: __hx.state.left, side: b('.hx-side'), comp: b('.ss-composer'), dock: b('#hx-dock .k7-dock__slab path'), hscroll: document.documentElement.scrollWidth > innerWidth, W: innerWidth }; });
       const overlap = r.comp && r.dock ? Math.min(r.comp.b, r.dock.b) - Math.max(r.comp.t, r.dock.t) : 0;
       const wantSide = w >= 900;
       check('corners', `${w}x${h}@${d}: the sidebar follows the width, the dock never covers the composer, nothing scrolls sideways`, (wantSide ? r.left === 'open' && r.side && r.side.r - r.side.l > 200 : r.left !== 'open') && overlap <= 0 && !r.hscroll && !page.errors.length, { ...r, overlap });

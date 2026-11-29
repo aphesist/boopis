@@ -28,9 +28,9 @@
 .k7-composer[data-listening] .k7-composer__box { --sq-line: var(--line-field); }
 .k7-composer[data-drop] .k7-composer__box { --sq-line: var(--focus); }
 /* the dock's own: one line on the notch's black, quiet (the owner, 29 November: "darker colors, simpler design"). An ink field with a hairline,
-   no shadow, the controls of 28 concentric in its 36 (4 all round), its words starting past the round end; its words and placeholder in
+   no shadow, the controls of 28 concentric in its 40 (6 all round, room for their focus ring), its words starting past the round end; its words and placeholder in
    the black ground's text colours (--text-quiet on #000 is 5:1) */
-.k7-composer[data-kind="dock"] .k7-composer__box { --sq-bg: var(--bg-2); --sq-line: var(--line-strong); --sq-shadow: none; align-items: center; min-height: var(--ctl); padding: var(--sp-1) var(--sp-1) var(--sp-1) calc(var(--ctl) / 2 + var(--sp-1)); gap: var(--sp-1); border-radius: var(--r-pill); }
+.k7-composer[data-kind="dock"] .k7-composer__box { --sq-bg: var(--bg-2); --sq-line: var(--line-strong); --sq-shadow: none; align-items: center; min-height: calc(var(--ctl-s) + 2 * var(--gap-s)); padding: var(--gap-s) var(--gap-s) var(--gap-s) calc(var(--ctl-s) / 2 + var(--gap-s) + var(--sp-1)); gap: var(--sp-1); border-radius: var(--r-pill); }
 .k7-composer[data-kind="dock"] .k7-composer__box:focus-within { --sq-line: var(--line-field); }
 .k7-composer[data-kind="dock"] .k7-composer__text { min-height: var(--ctl-s); max-height: var(--ctl-s); padding: var(--sp-1) 0; font-size: var(--fs-s); line-height: var(--lh-s); white-space: nowrap; overflow: hidden; }
 .k7-composer[data-kind="notch"] .k7-composer__box { min-height: var(--ctl); padding: var(--gap-s); gap: var(--gap-s); border-radius: var(--r-bubble); }

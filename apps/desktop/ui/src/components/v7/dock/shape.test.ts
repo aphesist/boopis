@@ -42,9 +42,9 @@ describe('notchShape', () => {
   it('open: the open width (at most the room), and a card as tall as its lines, the asks and an ask the open size', () => {
     expect(notchShape({ kind: 'open', n: 3, openH: 432 }).w).toBe(640);
     expect(notchShape({ kind: 'open', n: 3, room: 501 }).w).toBe(500);
-    expect(cardHeight(0, false)).toBe(208);
-    expect(cardHeight(4, false)).toBe(292);
-    expect(cardHeight(9, false)).toBe(292);
+    expect(cardHeight(0, false)).toBe(212);
+    expect(cardHeight(4, false)).toBe(296);
+    expect(cardHeight(9, false)).toBe(296);
     expect(cardHeight(1, true)).toBe(432);
   });
 });

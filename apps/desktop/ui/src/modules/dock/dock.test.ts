@@ -197,7 +197,7 @@ describe('a bot\'s card', () => {
     mount({ needs: ['nina'] });
     orb('kai').click();
     const card = q('#hx-dock .k7-dock__panel[data-open="card"]'), head = q('.k7-dock__head orb-avatar', card);
-    expect(q('#hx-dock .k7-dock').getAttribute('data-geom')).toBe('640,208,30,30');   /* no messages yet: one quiet line */
+    expect(q('#hx-dock .k7-dock').getAttribute('data-geom')).toBe('640,212,30,30');   /* no messages yet: one quiet line */
     expect(all('#hx-dock .k7-dock__log .k7-dock__line').map((l) => l.textContent)).toEqual(['No messages yet']);
     orb('moss').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
     orb('moss').click();

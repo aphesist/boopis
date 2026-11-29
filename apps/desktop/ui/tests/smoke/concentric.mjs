@@ -39,12 +39,14 @@ function cornerFaults(m, state) {
     const name = c.name + ' ' + state;
     const ring = Math.max(0, c.ring);
     if (Math.min(c.l, c.r, c.t, c.b) - ring < 1 - 0.01) out.push(name + ': crosses or touches the border ' + JSON.stringify(c));
-    if (!c.corner) continue;
+    /* a corner control is an end control standing in the box's corner zone (R-corner-3): the dock's own composer has no "+", so its
+       first control (the mic) stands beside the send, not in a corner */
+    if (!c.corner || Math.min(c.l, c.r) > box.rad + 1) continue;
     const side = c.l < c.r ? c.l : c.r;
     if (state !== 'pressed' && !(near(side, c.b) && near(side, c.t))) out.push(name + ': not equally inset (side ' + side + ', top ' + c.t + ', bottom ' + c.b + ')');
     if (!near(side + c.rad, box.rad)) out.push(name + ': not concentric (radius ' + c.rad + ', inset ' + side + ', box ' + box.rad + ')');
   }
-  const corners = m.ctl.filter((c) => c.corner);
+  const corners = m.ctl.filter((c) => c.corner && Math.min(c.l, c.r) <= box.rad + 1);
   if (corners.length >= 2 && state !== 'pressed' && !near(corners[0].b, corners[corners.length - 1].b)) out.push('corner controls not equally inset ' + state);
   return out;
 }

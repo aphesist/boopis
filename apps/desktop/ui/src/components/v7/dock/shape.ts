@@ -14,7 +14,7 @@ export const DOCK_GEOMETRY = {
   compact: { w: 380, h: 48, R: 24, F: 24, pad: 24, orb: 24, grow: null, gap: 8, slot: 64, more: 40 },
   open: { w: 640, h: 432, R: 30, F: 30, pad: 8, orb: 40, grow: [52, 46] as const, gap: 14, slot: 110, more: 56 },
   /** a bot's card: its head, up to `lines` messages of one line each, its composer, `foot` over the row */
-  card: { head: 36, line: 28, lines: 4, composer: 36, inset: 8, gap: 8, foot: 12 }
+  card: { head: 36, line: 28, lines: 4, composer: 40, inset: 8, gap: 8, foot: 12 }
 } as const;
 export type DockKind = 'row' | 'compact' | 'open';
 

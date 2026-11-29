@@ -1,23 +1,23 @@
 {
  "a-card-with-no-messages-yet@dark": {
-  "sha": "422a625e99a2ad67f344b106f88d9f19c4862077",
+  "sha": "97bfc3b8de80757b2b67be429628a4a7e6dfeaaf",
   "w": 784,
-  "h": 256
+  "h": 260
  },
  "a-card-with-no-messages-yet@light": {
-  "sha": "0d4f328f3fc58ab4b087467c405d337ad17f7e42",
+  "sha": "6b32222dce55fec1bc9cc4561cc915966ec1788e",
   "w": 784,
-  "h": 256
+  "h": 260
  },
  "a-working-bot-s-card@dark": {
-  "sha": "711873f9e02f0a537910607c17a13570b32eb689",
+  "sha": "ecadfac159bbbd497cb6d033288a8333a560936b",
   "w": 784,
-  "h": 284
+  "h": 288
  },
  "a-working-bot-s-card@light": {
-  "sha": "7826e4f02d20edf4d3234f11bfe8227a3b10fe5b",
+  "sha": "132c4ee6a7ca83ac0c551a18cb3f099eca2de3af",
   "w": 784,
-  "h": 284
+  "h": 288
  },
  "asks-open@dark": {
   "sha": "515be251b4749085382db1e78c93b1723c21413b",
@@ -30,12 +30,12 @@
   "h": 480
  },
  "card-open@dark": {
-  "sha": "6c7295f9e397414d0646a19188c1b1706068e73a",
+  "sha": "75433f8775996614e0473ec335e0d93e0c368fb6",
   "w": 784,
   "h": 480
  },
  "card-open@light": {
-  "sha": "99b925335483a63a8e8b1e337e63c604894cd8e9",
+  "sha": "a84f0e2fcb70dfa62bb9e0394e0849df22009a50",
   "w": 784,
   "h": 480
  },
@@ -80,12 +80,12 @@
   "h": 120
  },
  "larger-125-a-card-open@dark": {
-  "sha": "c89fe158efac90958bfad9a734f743c3f09d6d5b",
+  "sha": "c82e9f9c82fffc4197565ab4462a0ad7cd61c6c7",
   "w": 980,
   "h": 600
  },
  "larger-125-a-card-open@light": {
-  "sha": "e3cf29c52ba256c23f3d16fead94ab2f7711b11c",
+  "sha": "235043f3c04b2b8fb8b3e7c1259d157bedcb56b9",
   "w": 980,
   "h": 600
  },

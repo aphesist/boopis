@@ -170,24 +170,24 @@
   "h": 96
  },
  "dock-typed@dark": {
-  "sha": "7cb1acaa952c015e78bbbfe8361613763c3f2ad7",
+  "sha": "7606b7358bd01160dd5c6c05237b4ed2965bafcb",
   "w": 424,
-  "h": 76
+  "h": 80
  },
  "dock-typed@light": {
-  "sha": "7cb1acaa952c015e78bbbfe8361613763c3f2ad7",
+  "sha": "7606b7358bd01160dd5c6c05237b4ed2965bafcb",
   "w": 424,
-  "h": 76
+  "h": 80
  },
  "dock@dark": {
-  "sha": "8a03090dc1a1934eb8956cb478aee3df56836797",
+  "sha": "22f394bf75acd593103065cc3e46c996cf821221",
   "w": 648,
-  "h": 76
+  "h": 80
  },
  "dock@light": {
-  "sha": "8a03090dc1a1934eb8956cb478aee3df56836797",
+  "sha": "22f394bf75acd593103065cc3e46c996cf821221",
   "w": 648,
-  "h": 76
+  "h": 80
  },
  "focus@dark": {
   "sha": "1b104d16739e918d9b8acf6b9ca102ac31831337",
@@ -360,14 +360,14 @@
   "h": 96
  },
  "running-narrow@dark": {
-  "sha": "8810a87394d7fc3604736d49c2bdd1b1efdc4bb8",
+  "sha": "b5e4454404042c712a21de554fbdb0783d86df6a",
   "w": 352,
-  "h": 76
+  "h": 80
  },
  "running-narrow@light": {
-  "sha": "8810a87394d7fc3604736d49c2bdd1b1efdc4bb8",
+  "sha": "b5e4454404042c712a21de554fbdb0783d86df6a",
   "w": 352,
-  "h": 76
+  "h": 80
  },
  "running-stop-beside-the-mic@dark": {
   "sha": "80920afa59d57743729b777a3f22b2bfbf6fa8b1",

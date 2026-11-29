@@ -11,7 +11,7 @@ const WATCH = () => {
   const scan = (n, set) => { if (n.nodeType !== 1) return; if (n.tagName === 'ORB-AVATAR') set.add(n); for (const o of n.querySelectorAll?.('orb-avatar') ?? []) set.add(o); };
   new MutationObserver((ms) => { for (const m of ms) for (const n of m.removedNodes) scan(n, removed); }).observe(document.documentElement, { childList: true, subtree: true });
   const place = (o) => {
-    const r = o.closest('#hx-rail, #hx-list-bots, #hx-list-session, .hx-side__inner, .k7-dock__head, #hx-dock, #hx-btn-title, #hx-chrome, #hx-right-shell, .bt-new, .bt-room, #hx-view-session, #hx-settings, #hx-store');
+    const r = o.closest('#hx-rail, #hx-list-bots, #hx-list-session, .hx-side__inner, .k7-dock__head, #hx-dock [data-kit~="AskCard"], #hx-dock, #hx-btn-title, #hx-chrome, #hx-right-shell, .bt-new, .bt-room, #hx-view-session, #hx-settings, #hx-store');
     return r ? (r.id || r.className.split(' ')[0]) : 'other';
   };
   const key = (o) => place(o) + '|' + (o.closest('[data-bot]')?.getAttribute('data-bot') ?? o.closest('[data-value]')?.getAttribute('data-value') ?? o.closest('[data-gid]')?.getAttribute('data-gid') ?? o.getAttribute('label') ?? '?');
