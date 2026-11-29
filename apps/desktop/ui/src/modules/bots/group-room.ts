@@ -551,7 +551,7 @@ export function onGroupsEvent(ev: GroupsEvent): void {
       break;
     }
     case 'message': {
-      const g = group(ev.groupId); if (g) appendMsg(g, ev.message);
+      const g = group(ev.groupId); if (g) { appendMsg(g, ev.message); drawGroups(); }   /* the row's last words follow (QA D18) */
       break;
     }
     case 'thread': {

@@ -124,7 +124,8 @@ describe('talking to a group', () => {
       e.working = true; e.activity = [{ member_id: 'atlas', status: 'running' }, { member_id: 'nina', status: 'queued' }];
       e.push('r1', 'message.member', { member_id: 'atlas', text: 'Eleven commits.' }, { kind: 'member', id: 'atlas', profile: 'atlas' });
       await vi.advanceTimersByTimeAsync(1300);
-      expect(g.source.snapshot().groups[0]!.working).toEqual(['atlas', 'nina']);
+      /* atlas answered: the engine's state still lists it from before its answer, and it is no longer replying (QA D18) */
+      expect(g.source.snapshot().groups[0]!.working).toEqual(['nina']);
       e.working = false; e.activity = [];
       e.push('r1', 'message.member', { member_id: 'nina', text: 'Staging is green.' }, { kind: 'member', id: 'nina', profile: 'nina' });
       await vi.advanceTimersByTimeAsync(4000);

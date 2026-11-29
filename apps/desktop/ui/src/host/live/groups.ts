@@ -65,6 +65,8 @@ interface Rec {
   loaded: boolean;
   working: string[];
   /** what each member at work is doing (`member_activity`) */
+  /** when each member last answered (ms): a stale "replying" from before it is not drawn */
+  replied: Map<string, number>;
   activity: MemberActivity[];
   watching: boolean;
   /** the member who answers a new conversation first, when the room routes through a lead (`groups.state` context) */
@@ -174,6 +176,19 @@ export function createLiveGroups(deps: GroupsDeps) {
       default: break;
     }
   }
+  /** a member's answer (or its turn's end) ends its "replying" at once (QA D18: it stayed 20 s after the reply, until the engine's state
+      caught up); a later read that still lists it from before that answer does not bring it back */
+  function answered(r: Rec, e: RoomEvent): void {
+    if (e.kind !== 'message.member' && e.kind !== 'turn.failed' && e.kind !== 'turn.cancelled') return;
+    const p = e.payload ?? {};
+    const who = String(p['member_id'] ?? e.actor?.id ?? '');
+    if (!who) return;
+    r.replied.set(who, (e.created_at ?? now().getTime() / 1000) * 1000);
+    if (!r.working.includes(who)) return;
+    r.working = r.working.filter((x) => x !== who);
+    r.activity = r.activity.filter((a) => a.member !== who);
+    publish(r);
+  }
   function ingest(r: Rec, evs: readonly RoomEvent[], announce: boolean): void {
     for (const e of evs) {
       if (r.seen.has(e.seq)) continue;
@@ -181,6 +196,7 @@ export function createLiveGroups(deps: GroupsDeps) {
       r.cursor = Math.max(r.cursor, e.seq);
       follow(r, e);
       if (announce) r.aliveAt = Date.now();
+      answered(r, e);
       const m = messageOf(r, e);
       if (!m || r.thread.some((x) => x.id === m.id)) continue;
       r.thread.push(m);
@@ -203,7 +219,8 @@ export function createLiveGroups(deps: GroupsDeps) {
     const st = await client.request('groups.state', { room_id: r.room.room_id }) as GroupsStateResult;
     r.room = { ...r.room, ...st.room };
     const d = st.driver_status;
-    const acts = d?.working ? (d.member_activity ?? []) : [];
+    /* a member that answered after its listed start is no longer replying (the engine's state can lag its log) */
+    const acts = (d?.working ? (d.member_activity ?? []) : []).filter((a) => { const at = r.replied.get(a.member_id); return at === undefined || a.status === 'queued' || (typeof a.started_at === 'number' && a.started_at * 1000 > at); });
     const active = acts.map((a) => a.member_id);
     const was = signature(r);
     r.working = active;
@@ -273,7 +290,7 @@ export function createLiveGroups(deps: GroupsDeps) {
         for (const room of rooms) {
           const had = recs.get(room.room_id);
           if (!had) {
-            const r: Rec = { room, thread: [], seen: new Set(), cursor: 0, loaded: false, working: [], activity: [], watching: false, lead: null, queue: [], latest: new Map(), done: new Map(), continued: new Map(), stopped: 0, aliveAt: 0 };
+            const r: Rec = { room, thread: [], seen: new Set(), cursor: 0, loaded: false, working: [], activity: [], watching: false, lead: null, queue: [], latest: new Map(), done: new Map(), continued: new Map(), stopped: 0, aliveAt: 0, replied: new Map() };
             recs.set(room.room_id, r);
             if (!archivedIds.has(room.room_id)) events.emit({ type: 'group-created', group: toGroup(r) });
           } else if (had.room.name !== room.name || had.room.revision !== room.revision) {
