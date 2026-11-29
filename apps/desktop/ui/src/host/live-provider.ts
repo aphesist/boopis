@@ -201,7 +201,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     if (creating.size > 0) await Promise.allSettled([...creating]);
     const t = now();
     /* a session made here keeps the id the UI knows it by, even after the gateway names it */
-    const named = (r: (typeof active.sessions)[number]): SessionSummary => { const id = byGw.get(r.id) ?? r.id; return { ...sessionRowToSummary(r, t), id, running: convos.get(id)?.running != null }; };
+    const named = (r: (typeof active.sessions)[number]): SessionSummary => { const id = byGw.get(r.id) ?? r.id, needs = needsOf(id); return { ...sessionRowToSummary(r, t), id, running: convos.get(id)?.running != null, ...(needs ? { needs } : {}) }; };
     const rows = active.sessions.map(named);
     const known = new Set(rows.map((r) => r.id));
     const placeholders = list.get().filter((s) => s.id.startsWith('new-') && convos.get(s.id)?.gwId === null && !known.has(s.id));
@@ -323,6 +323,17 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   }
 
   const waitList: Wait[] = [];
+  /* the session each wait belongs to: a session with one shows "Needs you" in the list (QA B9, board S17), as a bot does */
+  const waitOwner = new Map<string, string>();
+  const needsOf = (uiId: string): 'approval' | 'question' | null => {
+    const mine = waitList.filter((w) => waitOwner.get(w.id) === uiId);
+    return mine.some((w) => w.kind === 'approval') ? 'approval' : mine.length ? 'question' : null;
+  };
+  function syncNeeds(uiId: string): void {
+    const needs = needsOf(uiId);
+    list.update((l) => l.map((s) => { if (s.id !== uiId || (s.needs ?? null) === needs) return s; const { needs: _was, ...rest } = s; return needs ? { ...rest, needs } : rest; }));
+  }
+  function own(waitId: string, uiId: string): void { waitOwner.set(waitId, uiId); syncNeeds(uiId); }
   const waitsEv = emitter<WaitsEvent>();
   /** the turn a form or a blank raised in this session belongs to: the one running, else the last answer */
   const raisingTurn = (c: Convo): AgentTurn | undefined => {
@@ -345,6 +356,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         if (waitList.some((x) => x.id === entry.spec.id)) return;
         const w: FormWait = { id: entry.spec.id, kind: 'form', who: 'agent', title: entry.spec.title, data: entry.spec };
         waitList.push(w); waitsEv.emit({ type: 'added', wait: w });
+        if (uiId) own(w.id, uiId);
         const t = c ? raisingTurn(c) : undefined;
         if (c && t) { t.forms = [...(t.forms ?? []), entry.spec]; c.events.emit({ type: 'form-opened', turnId: t.id, form: entry.spec }); }
       },
@@ -477,6 +489,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         approvalRoute.set(w.id, { gwSession: ev.session_id ?? '', generation: gen, description: typeof p['description'] === 'string' ? p['description'] : '' });
         waitList.push(w);
         waitsEv.emit({ type: 'added', wait: w });
+        own(w.id, uiId);
         break;
       }
       case 'approval.settled': {
@@ -500,6 +513,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         const w: BlankWait = { id: b.id, kind: 'blank', who: 'agent', title: data.short, data };
         blankRoute.set(b.id, c.uiId);
         waitList.push(w); waitsEv.emit({ type: 'added', wait: w });
+        own(w.id, c.uiId);
         const i = turnIdx(), t = c.turns[i];
         if (t && t.role === 'assistant' && !t.blank) { t.blank = data; c.events.emit({ type: 'blank-opened', turnId: t.id, blank: data }); }
       } else if (b.answer !== null && seen !== 'answered') {
@@ -529,6 +543,9 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     const i = waitList.findIndex((w) => w.id === id);
     if (i < 0) return;
     waitList.splice(i, 1);
+    const was = waitOwner.get(id);
+    waitOwner.delete(id);
+    if (was) syncNeeds(was);
     approvalRoute.delete(id);
     blankRoute.delete(id);
     waitsEv.emit({ type: 'resolved', id, outcome });

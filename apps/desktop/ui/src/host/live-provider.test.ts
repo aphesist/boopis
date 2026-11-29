@@ -330,6 +330,16 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     expect(seen.length).toBe(before + 1);   /* the next turn is drawn again */
   });
 
+  it('a session with an approval waiting shows "Needs you" in the list until it is answered (QA B9)', async () => {
+    provider.sessions.conversation(SESSION);
+    await tick();
+    host.event('message.start', SESSION);
+    host.event('approval.request', SESSION, { prompt_id: 'p9', command: 'rm -rf build', description: 'dangerous' });
+    expect(provider.sessions.list.get().find((s) => s.id === SESSION)?.needs).toBe('approval');
+    host.event('approval.settled', SESSION, { prompt_id: 'p9' });
+    expect(provider.sessions.list.get().find((s) => s.id === SESSION)?.needs).toBeUndefined();
+  });
+
   it('says so, in the conversation, when a message is not accepted', async () => {
     host.autoReply = (f) => { if (f['method'] === 'prompt.submit') host.error(f['id'], -32000, 'refused'); else gateway(f); };
     const conv = provider.sessions.conversation(SESSION);
