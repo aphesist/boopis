@@ -9,7 +9,7 @@ import { on } from '../../core/bus';
 import { provide, register } from '../../core/registry';
 import { state } from '../../core/state';
 import { data } from '../../data';
-import { announceAttention, bot, group, initGroups, initModel, S } from './model';
+import { announceAttention, bot, group, initGroups, initModel, quietly, S } from './model';
 import { leadOrb, repaintOrbs } from './orbs';
 import { adoptDraftRow, drawGroups, makeRow, mountList, syncListVisibility, syncRail, syncRoving } from './list';
 import { allTurns, focusTurn, mountView, onBotsEvent, openBot, stopRun } from './room';
@@ -48,7 +48,7 @@ function subscribeBots(): () => void {
       const r = S.rows.get(ev.id); if (r) r.li.remove(); S.rows.delete(ev.id);
       if (gone?.attention) announceAttention();
       /* the open bot went (archived or deleted here, or from Hermes's own command line): open the next, or the new-bot form */
-      if (S.sel === ev.id) { if (S.sheetFor === ev.id) closeSettings(true); S.sel = S.bots[0]?.id ?? null; if (S.view === 'bot' && S.room) { if (S.sel) openBot(S.sel); else openNew(); } }
+      if (S.sel === ev.id) { if (S.sheetFor === ev.id) closeSettings(true); S.sel = S.bots[0]?.id ?? null; if (S.view === 'bot' && S.room) quietly(() => { if (S.sel) openBot(S.sel); else openNew(); }); }
       syncRoving();
       return;
     }
@@ -68,7 +68,7 @@ function subscribeGroups(): () => void {
       S.groups.splice(i, 1);
       drawGroups();
       /* the open group went: open the next, or the bots */
-      if (S.groupSel === ev.id) { S.groupSel = S.groups[0]?.id ?? null; if (S.view === 'group') { if (S.groupSel) openGroup(S.groupSel); else if (S.sel) openBot(S.sel); else openNew(); } }
+      if (S.groupSel === ev.id) { S.groupSel = S.groups[0]?.id ?? null; if (S.view === 'group') quietly(() => { if (S.groupSel) openGroup(S.groupSel); else if (S.sel) openBot(S.sel); else openNew(); }); }
       return;
     }
     onGroupsEvent(ev);

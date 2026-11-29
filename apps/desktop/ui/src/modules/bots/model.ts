@@ -12,6 +12,8 @@ type Row = { li: HTMLElement; btn: HTMLElement };
 export interface RunMark { id: string }
 
 export const S = {
+  /** set while a background event (a bot or a group that went, a bot made late) redraws the view: nothing then changes the tab (QA A3) */
+  quiet: false,
   bots: [] as Bot[], threads: {} as Record<string, ThreadMessage[]>, sel: null as string | null, view: 'bot' as 'bot' | 'new' | 'group' | 'new-group',
   /** the groups (team chat), their threads and the open one */
   groups: [] as Group[], groupThreads: {} as Record<string, GroupMessage[]>, groupSel: null as string | null,
@@ -69,3 +71,6 @@ export function announceAttention(): void {
 }
 
 export type { BotsEvent };
+
+/** run `fn` as a background redraw: the bots' view may change, the tab the person is on never does (QA A3) */
+export function quietly(fn: () => void): void { const was = S.quiet; S.quiet = true; try { fn(); } finally { S.quiet = was; } }

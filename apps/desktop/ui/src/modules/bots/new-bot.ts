@@ -21,7 +21,7 @@ import type { LookTab } from './look-picker';
 import { rollLook } from '@boopis/ui';
 import { gentleFollow, orbButton, setReact } from './orbs';
 import { modelFieldHTML, openModelMenu, wireModelField } from './model-pick';
-import { S } from './model';
+import { quietly, S } from './model';
 import type { Draft } from './model';
 import { markSelected, paintDraftRow } from './list';
 import { closeSettings } from './settings';
@@ -33,7 +33,7 @@ export const NAME_MAX = 60;
 
 export function openNew(seed?: Partial<Draft>): void {
   S.view = 'new';
-  if (state.tab !== 'bots') setState({ tab: 'bots' });
+  if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });   /* a background event never navigates (QA A3) */
   if (!S.room) { markSelected(); return; }
   closeSettings(true);
   S.room.hidden = true; (S.newPane as HTMLElement).hidden = false;
@@ -192,7 +192,12 @@ function buildNew(seed?: Partial<Draft>): void {
   function arrive(id: string): void {
     const t0 = performance.now();
     const ready = (): void => {
-      if (S.bots.some((b) => b.id === id)) { handoff = { from: preview.getBoundingClientRect(), id }; lock(false); setReact(preview, 'done'); openBot(id); emit('hx:bot-select', { id, from: 'bots-new' }); travel(); return; }
+      if (S.bots.some((b) => b.id === id)) {
+        lock(false); setReact(preview, 'done');
+        /* the person left the form while the bot was being made (QA A3: the app moved to Bots by itself): it is selected, never opened */
+        if (state.tab !== 'bots' || S.view !== 'new' || !preview.isConnected) { if (S.view === 'new') quietly(() => { openBot(id); }); else S.sel = id; return; }
+        handoff = { from: preview.getBoundingClientRect(), id }; openBot(id); emit('hx:bot-select', { id, from: 'bots-new' }); travel(); return;
+      }
       if (performance.now() - t0 > 15000) { fail(new Error('The bot was made but has not appeared yet.')); return; }
       window.setTimeout(ready, 50);
     };

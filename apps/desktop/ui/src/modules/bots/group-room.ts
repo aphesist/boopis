@@ -101,7 +101,7 @@ export function openGroup(id: string | null): void {
   initGroups();
   const g = group(id) ?? S.groups[0]; if (!g) return;
   S.groupSel = g.id; S.view = 'group';
-  if (state.tab !== 'bots') setState({ tab: 'bots' });
+  if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });   /* a background event never navigates (QA A3) */
   closeSettings(true);
   if (S.room) S.room.hidden = true;
   if (S.newPane) S.newPane.hidden = true;

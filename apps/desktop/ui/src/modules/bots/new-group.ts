@@ -27,7 +27,7 @@ export function mountNewGroupPane(root: HTMLElement): HTMLElement {
 export function openNewGroup(opts: { edit?: string } = {}): void {
   initGroups();
   S.view = 'new-group';
-  if (state.tab !== 'bots') setState({ tab: 'bots' });
+  if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });   /* a background event never navigates (QA A3) */
   if (!S.room || !S.newGroupPane) { markSelected(); return; }
   closeSettings(true);
   S.room.hidden = true;

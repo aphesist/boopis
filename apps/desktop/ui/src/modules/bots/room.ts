@@ -108,7 +108,7 @@ export function openBot(id: string | null): void {
   initModel();
   const b = bot(id) ?? S.bots[0]; if (!b) return;
   S.sel = b.id; S.view = 'bot'; S.transient = null;
-  if (state.tab !== 'bots') setState({ tab: 'bots' });
+  if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });   /* a background event never navigates (QA A3) */
   markSelected();
   if (!S.room) return;
   const again = RENDERED === b.id && !S.room.hidden;   /* the open bot chosen again: its thread is already drawn (owner test 1, 15) */
