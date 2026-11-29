@@ -36,7 +36,13 @@ function libraryHTML(b: Bot): string {
     : '<p class="k7-pane__none">' + esc(info.sessions === null ? 'Its sessions are unknown. ' + (info.notes.sessions ?? '') : b.name + ' has not run a session yet.') + '</p>') +
     '<h3 class="k7-pane__sec">It can use</h3>' + kit.html.card({ variant: 'pane', rows: [{ label: 'Skills', value: on(info.skills), action: 'opens its settings', attrs: { 'data-settings': 'role' } }, { label: 'Toolsets', value: on(info.toolsets), action: 'opens its settings', attrs: { 'data-settings': 'role' } }] });
 }
+/** what the bot is for, its description (the profile's own), at the top of either tab, always (row rule K02 shows it in the row only
+    until its first reply; the pane and the settings keep it) */
+const aboutHTML = (b: Bot): string => (b.role.trim() ? '<p class="k7-pane__note bt-about" data-bot-about>' + esc(b.role.trim()) + '</p>' : '');
 function bodyHTML(b: Bot): string {
+  return aboutHTML(b) + tabHTML(b);
+}
+function tabHTML(b: Bot): string {
   if (tab === 'library') return libraryHTML(b);
   const rows = schedulesOf(b);
   const upcoming = rows.length

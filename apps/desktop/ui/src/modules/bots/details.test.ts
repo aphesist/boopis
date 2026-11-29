@@ -45,6 +45,15 @@ describe('a bot\'s details pane', () => {
     expect(labels).toContain('Model');
     expect(labels).toContain('Workspace');
   });
+  it('shows what the bot is for, its description, on either tab, whatever its row shows', () => {
+    mount(); openBot('kai');
+    const role = S.bots.find((x) => x.id === 'kai')?.role ?? '';
+    expect(role).not.toBe('');
+    expect(q('#hx-right-shell [data-bot-about]').textContent).toBe(role);
+    q<HTMLElement>('#hx-right-shell .k7-seg__item[data-value="library"]').click();
+    expect(q('#hx-right-shell [data-bot-about]').textContent).toBe(role);
+    q<HTMLElement>('#hx-right-shell .k7-seg__item[data-value="activity"]').click();
+  });
   it('a Work row opens the bot\'s settings (the pane is the pointer\'s way to them), by click and by Enter', () => {
     mount(); openBot('kai');
     const row = q('#hx-right-shell [data-settings="model"]');
