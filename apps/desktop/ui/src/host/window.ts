@@ -31,13 +31,6 @@ export function resolveControls(pref: ControlsPref, info: Pick<WindowInfo, 'plat
   return info?.platform === 'macos' ? 'mac' : 'all';
 }
 
-/** the words under the setting, so a person can see what was found */
-export function describeDesktop(info: Pick<WindowInfo, 'desktop' | 'tiling'> | null): string {
-  if (!info) return 'Nothing detected outside the desktop app.';
-  if (!info.desktop) return 'Desktop not recognised, so all three show.';
-  return info.tiling ? `${info.desktop} tiles windows, so only close shows.` : `Detected ${info.desktop}.`;
-}
-
 export interface WindowHost {
   info(): Promise<WindowInfo>;
   control(action: WindowAction): Promise<void>;

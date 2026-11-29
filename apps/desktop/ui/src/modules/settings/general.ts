@@ -1,16 +1,13 @@
-/* Settings › General (board 14; O-X02's Getting started, last): Layout (Show the dock, When the sidebar collapses, Rail size, Show search, Search shows as), Under
-   the composer (what the session composer's line shows, one check each: the quick menu's list, S05 B), Appearance (Theme, Accent,
-   Corners: board 14's card, the same choices as the Appearance page). Then what board 14 does not draw and today's General had:
-   the dock's two choices (Keep the dock centred, Compact dock when idle; decided for General), Window (which title-bar buttons show)
-   and, in the desktop app, the Local API. Every row writes at once and follows a change made elsewhere (mod+J, the account menu). */
+/* Settings › General (board 14; O-X02's Getting started, last): Layout (Show the dock, When the sidebar collapses, Show search, Search
+   shows as), Under the composer (what the session composer's line shows, one check each: the quick menu's list, S05 B), Getting
+   started and, in the desktop app, the Local API. The look options (board 14's Appearance card, Rail size, the dock's choices, Window)
+   are on Appearance alone (the owner, test 1, 10, over board 14). Every row writes at once and follows a change made elsewhere (mod+J,
+   the account menu). */
 import { emit, on } from '../../core/bus';
 import { prefs, saveState, setState, state } from '../../core/state';
 import { LINE_ITEMS, LINE_NAMES, loadChrome, loadLineHidden, saveChrome, saveLineHidden } from '../../core/settings';
-import type { ChromePrefs, LineItemId, SearchAs, WindowControlsPref } from '../../core/settings';
+import type { ChromePrefs, LineItemId, SearchAs } from '../../core/settings';
 import { data } from '../../data';
-import { describeDesktop } from '../../host/window';
-import { onWindowChange, setWindowPref, windowInfo, windowPref } from '../shell/window';
-import { lookRows, wireLook } from './appearance';
 import { mountLocalApi } from './local-api';
 import { fill, pageEl } from './page';
 import type { Page } from './page';
@@ -48,33 +45,21 @@ export function generalPage(): Page {
       section('Layout', [
         { label: 'Show the dock', control: switchHTML('dock', 'Show the dock', state.dock === 'on') },
         { label: 'When the sidebar collapses', control: segHTML('collapse', 'When the sidebar collapses', [{ value: 'rail', label: 'Rail' }, { value: 'closed', label: 'Hide' }], prefs.collapse) },
-        { label: 'Rail size', control: segHTML('rail', 'Rail size', [{ value: 'auto', label: 'Automatic' }, { value: 'a', label: 'Standard' }, { value: 'b', label: 'Compact' }], c.rail) },
         { label: 'Show search', control: switchHTML('search', 'Show search', c.search) },
         ...(c.search ? [{ label: 'Search shows as', control: selectHTML('search-as', 'Search shows as', SEARCH_LABELS[c.searchAs]) }] : [])
       ], { 'data-part': 'layout' }) +
       section('Under the composer', lines.map((i) => ({ label: LINE_NAMES[i], check: !hidden.includes(i), attrs: { 'data-line': i } })), { 'data-part': 'line' }) +
-      section('Appearance', lookRows(), { 'data-part': 'look' }) +
-      section('Dock', [
-        { label: 'Keep the dock centred in the window', control: switchHTML('dock-centre', 'Keep the dock centred in the window', state.dockCentred) },
-        { label: 'Compact dock when idle', sub: 'Smaller until something needs you.', control: switchHTML('dock-compact', 'Compact dock when idle', state.dockCompact) }
-      ]) +
-      section('Window', [{ label: 'Window controls', sub: describeDesktop(windowInfo()), control: segHTML('window', 'Window controls', [{ value: 'auto', label: 'Automatic' }, { value: 'close', label: 'Close only' }, { value: 'all', label: 'All' }], windowPref()) }], { 'data-part': 'window' }) +
       /* O-X02 draws Getting started at the top of General, board 14 draws Layout there (COVERAGE conflict 17): board 14 keeps the top */
       section('Getting started', gettingStartedRows({ desktop: inTauri(), bots: !!data().onboarding }), { 'data-part': 'start' }));
   };
   draw();
   void mountLocalApi(api);
-  wireLook(main, draw);
   main.addEventListener('ui:change', (e) => {
     const t = e.target as HTMLElement, v = (e as CustomEvent<{ value: unknown }>).detail.value;
     switch (t.dataset['set']) {
       case 'dock': setState({ dock: v ? 'on' : 'off' }); return;
       case 'collapse': prefs.collapse = v === 'closed' ? 'closed' : 'rail'; saveState(); if (state.left !== 'open') setState({ left: prefs.collapse }); return;
-      case 'rail': setChrome({ rail: v === 'a' || v === 'b' ? v : 'auto' }); return;
       case 'search': setChrome({ search: !!v }); draw(); main.querySelector<HTMLElement>('[data-set="search"]')?.focus(); return;
-      case 'dock-centre': setState({ dockCentred: !!v }); return;
-      case 'dock-compact': setState({ dockCompact: !!v }); return;
-      case 'window': setWindowPref(v as WindowControlsPref); return;
       default: break;
     }
     const line = t.closest<HTMLElement>('[data-line]')?.dataset['line'] as LineItemId | undefined;
@@ -98,7 +83,6 @@ export function generalPage(): Page {
     openSelect(sel, { label: 'Search shows as', value: loadChrome().searchAs, choices: (['hint', 'button', 'pill'] as const).map((v) => ({ value: v, label: SEARCH_LABELS[v] })), onPick: (v) => { setChrome({ searchAs: v as SearchAs }); draw(); } });
   });
   /* a change made elsewhere (mod+J, the account menu, the theme keys): the rows follow, unless the person is in the middle of one */
-  on('hx:state', (d) => { if (d?.changed.some((k) => k === 'dock' || k === 'dockCentred' || k === 'dockCompact' || k === 'theme' || k === 'left') && !main.contains(document.activeElement)) draw(); });
-  onWindowChange(() => { if (!main.contains(document.activeElement)) draw(); });
+  on('hx:state', (d) => { if (d?.changed.some((k) => k === 'dock' || k === 'left') && !main.contains(document.activeElement)) draw(); });
   return { el, refresh: async () => { draw(); } };
 }

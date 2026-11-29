@@ -101,15 +101,13 @@ describe('General', () => {
     rowOf('When the sidebar collapses').querySelector<HTMLElement>('[data-value="closed"]')?.click();
     expect(prefs.collapse).toBe('closed');
     const told: unknown[] = []; const off = on('hx:chrome', (d) => { told.push(d); });
-    rowOf('Rail size').querySelector<HTMLElement>('[data-value="b"]')?.click();
-    expect(loadChrome().rail).toBe('b');
     q<HTMLElement>('[data-select="search-as"]').click();
     menuPick('A pill');
     expect(loadChrome().searchAs).toBe('pill');
     rowOf('Show search').querySelector<HTMLButtonElement>('[data-set="search"]')?.click();
     expect(loadChrome().search).toBe(false);
     expect(page().querySelector('[data-select="search-as"]'), 'no "shows as" while search is off').toBeNull();
-    expect(told.length).toBe(3);
+    expect(told.length).toBe(2);
     off();
   });
   it('Under the composer: each item is a check that the session composer\'s line follows', async () => {
@@ -126,14 +124,37 @@ describe('General', () => {
     expect(loadLineHidden()).toEqual([]);
     off();
   });
-  it('the dock\'s choices and the window controls keep working, and a change made elsewhere shows', async () => {
+  it('keeps only its own rows: no look, size, dock or window option (owner test 1, 10: they are on Appearance)', async () => {
     openSettings('general');
     await tick();
+    const labels = [...page().querySelectorAll('.k7-row')].map(label);
+    for (const gone of ['Theme', 'Accent', 'Corners', 'Interface size', 'Rail size', 'Grow bots on hover', 'Compact dock when idle', 'Keep the dock centred in the window', 'Window controls']) expect(labels, gone).not.toContain(gone);
+    for (const kept of ['Show the dock', 'When the sidebar collapses', 'Show search']) expect(labels, kept).toContain(kept);
+    expect([...page().querySelectorAll('.k7-shead__title, .k7-section__title, h3')].map((n) => n.textContent?.trim())).not.toContain('Appearance');
+  });
+});
+
+describe('Appearance (owner test 1, 10)', () => {
+  it('holds every look option under Theme, Size, Dock and Window, each written where the app reads it', async () => {
+    openSettings('appearance');
+    await tick();
+    const labels = [...page().querySelectorAll('.k7-row')].map(label);
+    expect(labels).toEqual(['Theme', 'Accent', 'Corners', 'Interface size', 'Rail size', 'Grow bots on hover', 'Compact dock when idle', 'Keep the dock centred in the window', 'Window controls']);
+    const told: unknown[] = []; const off = on('hx:chrome', (d) => { told.push(d); });
+    rowOf('Rail size').querySelector<HTMLElement>('[data-value="b"]')?.click();
+    expect(loadChrome().rail).toBe('b');
+    expect(told).toHaveLength(1);
+    off();
     rowOf('Compact dock when idle').querySelector<HTMLButtonElement>('[data-set="dock-compact"]')?.click();
     expect(state.dockCompact).toBe(true);
     setState({ dockCompact: false });
     expect(rowOf('Compact dock when idle').querySelector('[data-set="dock-compact"]')?.getAttribute('aria-checked')).toBe('false');
-    expect(rowOf('Window controls').querySelector('[data-kit~="Segmented"]')).not.toBeNull();
+    rowOf('Keep the dock centred in the window').querySelector<HTMLButtonElement>('[data-set="dock-centre"]')?.click();
+    expect(state.dockCentred).toBe(true);
+    setState({ dockCentred: false });
+    const win = rowOf('Window controls');
+    expect(win.querySelector('[data-kit~="Segmented"]')).not.toBeNull();
+    expect(win.querySelector('.k7-row__sub'), 'Window controls has no hint').toBeNull();
   });
 });
 

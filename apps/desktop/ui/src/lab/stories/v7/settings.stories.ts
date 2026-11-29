@@ -40,7 +40,7 @@ const story: Story = {
   covers: ['surface:settings', 'surface:settings-general', 'surface:settings-models', 'surface:settings-connectors', 'surface:settings-appearance', 'surface:settings-keys'],
   states: {
     general: st(['typical'], 'general'),
-    'general, scrolled to Dock, Window and the Local API': st(['scroll'], 'general', { then: scrollEnd }),
+    'general, scrolled to Getting started and the Local API': st(['scroll'], 'general', { then: scrollEnd }),
     'general, a nav row hovered': st(['hover'], 'general', {}, { force: [{ sel: '#hx-settings .k7-dialog__navrow:not([aria-current])', state: 'hover' }] }),
     'general, the nav focused': st(['focus'], 'general', {}, { force: [{ sel: '#hx-settings .k7-dialog__navrow[aria-current]', state: 'focus' }] }),
     'general, a check focused': st(['focus'], 'general', {}, { force: [{ sel: '#hx-settings [data-check]', state: 'focus' }] }),

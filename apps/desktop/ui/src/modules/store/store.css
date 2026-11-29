@@ -1,8 +1,8 @@
 /* The Store's placement (board 15: screens.js store). Every look is the kit's: the wide Dialog, the search Field, filter Chips, the
    StatusLine, SectionHeads, item ListRows, Cards of rows, Notices, Switches and Buttons. Only where they stand lives here. */
 .hx-dialog.hx-store-dialog, .hx-dialog.hx-keysheet { padding: 0; border: 0; background: transparent; color: inherit; overflow: visible;
-  width: min(var(--dialog-l), calc(100% - 2 * var(--sp-4))); height: min(var(--wide-h), calc(100% - var(--drag-h) - var(--sp-3) - var(--gap-hair) - var(--sp-4))); max-width: none; max-height: none;
-  margin: calc(var(--drag-h) + var(--sp-3) + var(--gap-hair)) auto auto; }   /* board 15: 900 by 640, 70 from the window's top */
+  width: min(var(--dialog-l), calc(100% - 2 * var(--sp-4))); height: min(var(--wide-h), calc(100% - 2 * var(--sp-4))); max-width: none; max-height: none;
+  margin: auto; }   /* board 15: 900 by 640; centred in the window with equal margins, as Settings (the owner, test 1, 10, over board 15's 70 from the top) */
 .hx-dialog.hx-store-dialog::backdrop, .hx-dialog.hx-keysheet::backdrop { background: var(--scrim); }
 :is(.hx-store-dialog, .hx-keysheet) > .k7-dialog { width: 100%; height: 100%; }
 
