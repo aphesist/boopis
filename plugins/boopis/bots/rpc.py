@@ -111,10 +111,13 @@ def bots_main(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
 
 
 def bots_interview(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
+    from ..hermes_api import home_secret_scope
     from ..hooks import runtime
     from .interview import handle
 
-    return handle(runtime().reviewer(), params)
+    # called over the bot's own link: its scope, so the model's credentials are the bot's (outside every turn)
+    with home_secret_scope():
+        return handle(runtime().reviewer(), params)
 
 
 HANDLERS: dict[str, Handler] = {

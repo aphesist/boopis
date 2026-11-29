@@ -379,8 +379,10 @@ class Runtime:
             session_id = state.session_id
 
             def emit(event: LedgerEvent) -> None:
-                # the full envelope, as plugin.boopis.ledger.appended (docs/PROTOCOL.md section 3)
-                self.ctx.emit_to_session(session_id, "ledger.appended", event)
+                # the full envelope, as plugin.boopis.ledger.appended (docs/PROTOCOL.md section 3); a side call made
+                # outside any session (a new bot's interview, bots/interview.py) has no viewer to tell
+                if session_id:
+                    self.ctx.emit_to_session(session_id, "ledger.appended", event)
 
             state.ledger = SessionLedger(self.ledger_path(session_id, state.settings), emit, self.redact)
         return state.ledger

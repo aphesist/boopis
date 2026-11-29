@@ -169,7 +169,7 @@ export function showDraftRow(on: boolean): void {
   if (!on) { if (S.draftRow) { S.draftRow.li.remove(); S.draftRow = null; syncRoving(); } return; }
   const d = S.draft ?? { color: DRAFT_COLOR, shape: 'circle', name: '', role: '', tab: 'colour' };
   if (!S.draftRow) {
-    const row = frag(kit.html.listRow({ variant: 'bot', title: d.name || 'New bot', sub: 'New', bot: { ...d, id: '__draft', name: d.name || 'New bot' }, current: S.sel === '__new', attrs: { 'data-value': '__draft' } }));
+    const row = frag(kit.html.listRow({ variant: 'bot', title: d.name || 'New bot', sub: '', bot: { ...d, id: '__draft', name: d.name || 'New bot' }, current: S.sel === '__new', attrs: { 'data-value': '__draft' } }));
     row.classList.add('bt-row--draft');
     livenIn(row);
     S.rowsEl.prepend(row);

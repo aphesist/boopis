@@ -6,7 +6,8 @@ pass a recording implementation of this protocol; Hermes passes its real context
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+import contextlib
+from collections.abc import Callable, Generator, Mapping
 from typing import Any, Protocol
 
 
@@ -70,3 +71,29 @@ def hermes_home() -> str:
     from hermes_constants import get_hermes_home  # pyright: ignore[reportMissingImports]
 
     return str(get_hermes_home())
+
+
+@contextlib.contextmanager
+def home_secret_scope() -> Generator[None]:
+    """The active profile's secret scope, bound around work done outside every turn (a sign-in's pool sync, a plugin
+    RPC's side call of the model): on the multiplexed gateway the engine refuses to read a profile's secret outside a
+    scope, and its auxiliary client finds no credential for the profile's provider. Only the engine's public API
+    (``agent.secret_scope``, on its plugin API list): the mapping it builds for the home
+    (``build_profile_secret_scope``: its ``.env`` and secret sources), stamped with the home, and reset afterwards.
+    Elsewhere nothing is bound and the engine reads as it always has."""
+    try:
+        from agent import secret_scope  # pyright: ignore[reportMissingImports]  # the engine's public plugin API
+    except ImportError:  # outside the engine (a test without one): there is no scope to bind
+        yield
+        return
+    if not secret_scope.is_multiplex_active():
+        yield
+        return
+    from pathlib import Path
+
+    home = Path(hermes_home())
+    token = secret_scope.set_secret_scope(secret_scope.build_profile_secret_scope(home), profile_home=str(home))
+    try:
+        yield
+    finally:
+        secret_scope.reset_secret_scope(token)

@@ -27,7 +27,6 @@ import threading
 import uuid
 from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Literal
 
 from ..util.log import get_logger
@@ -76,29 +75,12 @@ def pool_api() -> Any:
 
 @contextlib.contextmanager
 def root_scope() -> Generator[None]:
-    """The root profile's secret scope, bound around the pool calls of one sync on the multiplexed gateway: there the
-    engine refuses to read a profile's secret outside a scope (``agent.secret_scope.get_secret`` raises
-    ``UnscopedSecretError``), and this thread runs outside every turn. Only the engine's public API
-    (``agent.secret_scope``, on its plugin API list): the mapping it builds for the home
-    (``build_profile_secret_scope``: its ``.env`` and secret sources), stamped with the home, and reset afterwards.
-    Elsewhere nothing is bound and the engine reads as it always has. The sign-ins run only in the root home, so the
-    active home is the root."""
-    try:
-        from agent import secret_scope  # pyright: ignore[reportMissingImports]  # the engine's public plugin API
-    except ImportError:  # outside the engine (a test without one): there is no scope to bind
-        yield
-        return
-    if not secret_scope.is_multiplex_active():
-        yield
-        return
-    from ..hermes_api import hermes_home
+    """The root profile's secret scope, bound around the pool calls of one sync on the multiplexed gateway
+    (``hermes_api.home_secret_scope``). The sign-ins run only in the root home, so the active home is the root."""
+    from ..hermes_api import home_secret_scope
 
-    home = Path(hermes_home())
-    token = secret_scope.set_secret_scope(secret_scope.build_profile_secret_scope(home), profile_home=str(home))
-    try:
+    with home_secret_scope():
         yield
-    finally:
-        secret_scope.reset_secret_scope(token)
 
 
 def holds_ours(api: Any, row: Row) -> bool:

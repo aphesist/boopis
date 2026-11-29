@@ -240,3 +240,63 @@ def test_a_bot_prepared_while_the_gateway_runs_loads_the_plugin_without_a_restar
         time.sleep(2)
     assert described["config"]["mode"] == "ungoverned"
     assert "iris" in seatable(stack)
+
+
+def test_a_new_bot_s_interview_runs_on_its_own_model_through_the_plugin(
+    stack: HermesStack, fake_model: FakeModelServer
+) -> None:
+    """New bot's interview (plugins/boopis/bots/interview.py) on a real engine: over the bot's own link the plugin's
+    side call reaches the bot's model (the fake model's interview script), its answer comes back checked, the
+    description and instructions are written, and the cost is in the bot's ledger with ``purpose: interview``."""
+    from fake_model_server import INTERVIEW_NEXT, INTERVIEW_PROFILE, INTERVIEW_SCRIPT, INTERVIEW_STYLE
+
+    script = dict(INTERVIEW_SCRIPT)
+    fake_model.scripts = dict.fromkeys(fake_model.models, script)
+    make_bot(stack, "pip")
+    prepare(stack, "pip")
+    answers = [{"q": "What should I help with most?", "a": "Research and summaries"}]
+    deadline = time.monotonic() + 60
+    try:
+        while True:
+            bot = connect(stack, "pip")
+            try:
+                first = bot.result(
+                    "plugin.boopis.bots.interview",
+                    {"step": "next", "name": "Pip", "answers": answers, "want": "narrow"},
+                    timeout=60,
+                )
+                break
+            except RpcError:  # the plugin is still loading in the new home
+                if time.monotonic() > deadline:
+                    raise
+            finally:
+                bot.close()
+            time.sleep(2)
+        assert first == {"ok": True, **INTERVIEW_NEXT}, first
+        bot = connect(stack, "pip")
+        try:
+            answers.append({"q": INTERVIEW_NEXT["ask"], "a": INTERVIEW_NEXT["choices"][0]})
+            second = bot.result(
+                "plugin.boopis.bots.interview",
+                {"step": "next", "name": "Pip", "answers": answers, "want": "style"},
+                timeout=60,
+            )
+            assert second == {"ok": True, **INTERVIEW_STYLE}, second
+            answers.append({"q": INTERVIEW_STYLE["ask"], "a": INTERVIEW_STYLE["choices"][0]})
+            written = bot.result(
+                "plugin.boopis.bots.interview", {"step": "write", "name": "Pip", "answers": answers}, timeout=60
+            )
+        finally:
+            bot.close()
+        assert written == {"ok": True, **INTERVIEW_PROFILE}, written
+        assert len(str(written["description"]).split()) <= 8
+        asked = [r for r in fake_model.chat_requests() if "boopis_interview" in json.dumps(r.messages)]
+        assert len(asked) >= 3, [r.messages for r in fake_model.chat_requests()][-3:]
+        assert all("Research and summaries" not in json.dumps(r.messages[0]) for r in asked)  # answers are data
+        ledgers = list((stack.home / "profiles" / "pip" / "boopis" / "ledger").glob("*.jsonl"))
+        purposes = [
+            json.loads(line).get("payload", {}).get("purpose") for f in ledgers for line in f.read_text().splitlines()
+        ]
+        assert purposes.count("interview") >= 3, purposes
+    finally:
+        fake_model.scripts = {}
