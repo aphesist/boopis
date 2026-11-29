@@ -37,7 +37,7 @@ export function openNewGroup(opts: { edit?: string } = {}): void {
   const editing = opts.edit ? group(opts.edit) : undefined;
   build(editing?.id ?? null);
   markSelected();
-  emit('hx:title', { tab: 'bots', title: editing ? 'Members of ' + editing.name : 'New group' });
+  emit('hx:title', { tab: 'bots', title: editing ? 'Members of ' + editing.name : 'New group', icon: 'bots' });
 }
 
 function leave(editId: string | null): void {

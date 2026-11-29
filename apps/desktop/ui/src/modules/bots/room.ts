@@ -119,7 +119,7 @@ export function openBot(id: string | null): void {
   paintComposer(b);
   paintNewSession();
   S.composer?.setRunning(S.runs.has(b.id));
-  emit('hx:title', { tab: 'bots', title: b.name });
+  emit('hx:title', { tab: 'bots', title: b.name, bot: b.id });
   if (b.info) void data().bots.admin?.open(b.id).catch(() => undefined);   /* its model, routines and sessions are read as it opens */
   if (S.sheetOpen && S.sheetFor !== b.id) openSettings(b.id, null, { keepFocus: true });
 }

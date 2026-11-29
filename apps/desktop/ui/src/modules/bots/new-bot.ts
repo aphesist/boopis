@@ -41,7 +41,7 @@ export function openNew(seed?: Partial<Draft>): void {
   if (S.newGroupPane) S.newGroupPane.hidden = true;
   buildNew(seed);
   markSelected();
-  emit('hx:title', { tab: 'bots', title: 'New bot' });
+  emit('hx:title', { tab: 'bots', title: 'New bot', icon: 'bots' });
 }
 
 /** the models a new bot may start on, and the person's default first: the live provider's, else the session's choices */

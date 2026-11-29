@@ -162,6 +162,7 @@ export function setTitle(name: string, lead: TitleLead, label: string): void {
   const kind = paintLead(pill, lead);
   pill.toggleAttribute('data-lead', kind !== 'none');
   pill.setAttribute('aria-label', label);
+  if (pill.dataset['tip'] !== name) pill.dataset['tip'] = name;   /* its name, whole, where the pill cuts it (QA A4: no tooltip) */
   fitChrome();
 }
 

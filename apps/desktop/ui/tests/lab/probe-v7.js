@@ -313,6 +313,16 @@
         const meets = a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
         if (meets) add('geometry.apart', bar, 'the hover actions overlap their bubble');
       }
+      /* the title pill never meets the chrome's other items (QA on 0.1.10: at 960 and 1000 px it covered Search) */
+      for (const pill of scope.querySelectorAll('.k7-chrome .k7-title')) {
+        if (!vis(pill)) continue;
+        const a = pill.getBoundingClientRect();
+        for (const it of pill.closest('.k7-chrome').querySelectorAll('.k7-chrome__end > *, .k7-chrome__start > *')) {
+          if (!vis(it)) continue;
+          const b = it.getBoundingClientRect();
+          if (a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5) add('geometry.apart', pill, 'the title pill overlaps ' + describe(it));
+        }
+      }
     }
 
     /* contrast.accent: the derived accent tokens on their surfaces, when the theme defines them */

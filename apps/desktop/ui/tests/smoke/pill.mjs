@@ -1,0 +1,36 @@
+/* The title pill (owner test 1, 17; QA on 0.1.10): its lead is the open bot's own orb, morphing in place bot to bot (the same element);
+   New bot and New group show the glyph; at 960, 1000 and 1440 px it never meets Search or the other items at the chrome's ends. */
+import { check, scenario } from './harness.mjs';
+
+const overlap = () => {
+  const p = document.querySelector('#hx-btn-title').getBoundingClientRect();
+  return [...document.querySelectorAll('#hx-chrome .k7-chrome__end > *, #hx-chrome .k7-chrome__start > *')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && p.left < b.right && p.right > b.left && p.top < b.bottom && p.bottom > b.top; }).map((e) => e.className || e.tagName);
+};
+export async function pill(env) {
+  const s = scenario(env);
+  await s.safe('pill', async () => {
+    const page = await s.fresh({ settle: 600 });
+    await page.keyboard.press('Alt+2'); await page.waitForTimeout(500);
+    const ids = await page.evaluate(() => __hx.data().bots.snapshot().bots.map((b) => b.id));
+    await page.evaluate((id) => __hx.emit('hx:bot-select', { id, from: 'smoke' }), ids[1]); await page.waitForTimeout(400);
+    const first = await page.evaluate(() => { const o = document.querySelector('#hx-btn-title [data-layer="orb"] orb-avatar'); window.__pillOrb = o; return { shape: o?.getAttribute('shape'), bot: o?.closest('.ui-orb')?.getAttribute('data-bot') }; });
+    await page.evaluate((id) => __hx.emit('hx:bot-select', { id, from: 'smoke' }), ids[2]); await page.waitForTimeout(400);
+    const next = await page.evaluate(() => { const o = document.querySelector('#hx-btn-title [data-layer="orb"] orb-avatar'); return { same: o === window.__pillOrb, bot: o?.closest('.ui-orb')?.getAttribute('data-bot'), show: document.querySelector('#hx-btn-title .k7-title__lead')?.dataset.show }; });
+    check('pill', 'a bot\'s chat leads with its own orb, and the next bot\'s look is written into the same orb', first.bot === ids[1] && next.same && next.bot === ids[2] && next.show === 'orb', { first, next });
+    for (const ev of ['hx:new-bot', 'hx:new-group']) {
+      await page.evaluate((e) => __hx.emit(e, { from: 'smoke' }), ev); await page.waitForTimeout(400);
+      const show = await page.evaluate(() => document.querySelector('#hx-btn-title .k7-title__lead')?.dataset.show);
+      check('pill', ev.replace('hx:', '') + ' shows the glyph, never another bot\'s orb', show === 'icon', show);
+    }
+  });
+  for (const w of [960, 1000, 1440]) {
+    await s.safe('pill', async () => {
+      const page = await s.fresh({ w, h: 800, settle: 600 });
+      await page.evaluate(() => __hx.emit('hx:title', { tab: 'session', title: 'A very long session name that would run into the search hint at the top of the window' }));
+      await page.waitForTimeout(400);
+      const bad = await page.evaluate(overlap);
+      check('pill', `${w} px: the pill never meets Search or the chrome's ends`, bad.length === 0, bad);
+    });
+  }
+  await s.close();
+}

@@ -309,7 +309,10 @@ function wire(): void {
     if (!d) return;
     /* a room's title pill wears its members' stack (screen 12); a bot's its orb (updateTitle) */
     const bots = data().bots.snapshot().bots, members = d.members?.map((id) => bots.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b);
-    setTitleOverride((TABS as readonly string[]).includes(d.tab ?? '') ? (d.tab as Tab) : state.tab, d.title || d.text || null, members?.length ? { members } : d.sub != null ? { sub: d.sub || null } : null);
+    /* the pill's lead is the view's own (owner test 1, 17; QA A4: a new group wore another bot's orb): a room's cluster, the chat's bot,
+       or the view's glyph; a view that names none keeps the tab's */
+    const own = d.bot ? bots.find((b) => b.id === d.bot) : undefined;
+    setTitleOverride((TABS as readonly string[]).includes(d.tab ?? '') ? (d.tab as Tab) : state.tab, d.title || d.text || null, members?.length ? { members } : own ? { bot: own } : d.icon ? { icon: d.icon } : d.sub != null ? { sub: d.sub || null } : null);
     updateTitle();
     syncDetails();   /* a new title is a new view: it may have details or not */
   });
