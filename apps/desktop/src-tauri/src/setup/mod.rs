@@ -750,9 +750,13 @@ impl Setup {
                 // Only with `--engine existing` (a build that carries its engine never gets here): the command stays in
                 // the status for the command line and the docs, and the step says what to do in boopis's words.
                 run.install_command = Some(self.install_command.clone());
-                run.push("hermes", ENGINE_TITLE, StepState::Blocked,
-                    "No engine was found on this computer. Install it as the boopis docs describe, then choose Check again; or start boopis without --engine existing to use the engine it carries.",
-                    Some("hx.setup.engine_missing"));
+                run.push(
+                    "hermes",
+                    ENGINE_TITLE,
+                    StepState::Blocked,
+                    "No engine was found on this computer.",
+                    Some("hx.setup.engine_missing"),
+                );
                 return;
             }
             Err(e) => return run.blocked("hermes", ENGINE_TITLE, "hx.setup.engine_missing", &e),

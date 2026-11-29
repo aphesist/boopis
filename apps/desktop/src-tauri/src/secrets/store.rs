@@ -163,8 +163,7 @@ fn get_in_parts(entries: &dyn SecretStore, service: &str, account: &str) -> Resu
                 &format!("{service} {account}: part {i} of {n} is missing"),
             );
             return Err(Error::Secrets(
-                "Part of a saved key is missing from the keychain. Sign in or add the key again."
-                    .into(),
+                "Part of a saved key is missing from the keychain.".into(),
             ));
         };
         whole.push_str(&part);
@@ -194,7 +193,7 @@ fn map(e: &keyring::Error) -> Error {
         }
         other => {
             crate::error::keep("hx.secrets.failed", &other.to_string());
-            Error::Secrets("The keychain refused that. Unlock it and try again.".into())
+            Error::Secrets("The keychain refused that.".into())
         }
     }
 }
@@ -202,11 +201,11 @@ fn map(e: &keyring::Error) -> Error {
 /// What a person reads when the platform's keychain does not answer, and what to do about it.
 const fn unavailable_words() -> &'static str {
     if cfg!(target_os = "linux") {
-        "Your keychain didn't answer. Unlock it and try again."
+        "Unlock your keychain and try again."
     } else if cfg!(windows) {
-        "Windows Credential Manager did not answer. Restart boopis and try again; if it happens again, restart Windows."
+        "Restart boopis to reach the keychain again."
     } else {
-        "The macOS keychain did not answer. Unlock the login keychain in Keychain Access, then try again."
+        "Unlock your login keychain and try again."
     }
 }
 
@@ -487,10 +486,7 @@ mod tests {
         assert_eq!(e.code(), "hx.secrets.unavailable");
         let shown = e.to_string();
         if cfg!(target_os = "linux") {
-            assert_eq!(
-                shown,
-                "Your keychain didn't answer. Unlock it and try again."
-            );
+            assert_eq!(shown, "Unlock your keychain and try again.");
         }
         for named in ["GNOME", "KWallet", "Secret Service"] {
             assert!(!shown.contains(named), "{shown}");

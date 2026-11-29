@@ -44,11 +44,12 @@ use crate::hermes::idle::{Waited, when_idle};
 pub const WAITING_LINE: &str = "Updating once the bots are done.";
 /// The line while the gateway that runs is not one boopis started (the end-to-end stack's, the user's own Hermes with
 /// `--engine existing`, or one whose start cannot be shown).
-pub const NOT_OURS_LINE: &str = "The engine running now was not started by boopis, so boopis leaves it running and updates its code the next time it starts the engine.";
+pub const NOT_OURS_LINE: &str = "The engine update applies the next time boopis starts it.";
 /// The line when the gateway that ran was never one boopis started, the whole time the update could wait.
-pub const NOT_OURS_LATER_LINE: &str = "The engine running now was not started by boopis and kept running, so boopis left it as it was and updates its code the next time it starts the engine.";
+pub const NOT_OURS_LATER_LINE: &str =
+    "The engine kept running and updates the next time boopis starts it.";
 /// The line when the bots worked the whole time the update could wait.
-pub const LATER_LINE: &str = "The bots were working the whole time, so boopis keeps the earlier engine code for now and updates it when it next starts.";
+pub const LATER_LINE: &str = "The bots kept working, and the engine updates when it next starts.";
 
 /// What an automatic update came to, as the app shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -78,7 +78,7 @@ fn damaged(detail: &str) -> Error {
         "hx.secrets.failed",
         &format!("the key file store: {detail}"),
     );
-    Error::Secrets("Saved keys can't be read. Add them again.".into())
+    Error::Secrets("Saved keys can't be read and need adding again.".into())
 }
 
 /// A file operation failed: what a person reads, after keeping what the system said.
@@ -87,7 +87,7 @@ fn io_failed(what: &str, e: &std::io::Error) -> Error {
         "hx.secrets.failed",
         &format!("the key file store: {what}: {e}"),
     );
-    Error::Secrets("Keys couldn't be saved here. Try again.".into())
+    Error::Secrets("Keys couldn't be saved here.".into())
 }
 
 fn tighten(path: &Path, mode: u32) -> Result<()> {
@@ -477,7 +477,10 @@ mod tests {
         fs::write(s.dir().join(KEY_FILE), [7u8; KEY_LEN]).unwrap();
         let e = s.get("boopis.x", "k").unwrap_err();
         assert_eq!(e.code(), "hx.secrets.failed");
-        assert_eq!(e.to_string(), "Saved keys can't be read. Add them again.");
+        assert_eq!(
+            e.to_string(),
+            "Saved keys can't be read and need adding again."
+        );
         assert!(s.all().is_err());
         // a key of the wrong length, and a missing key with entries, are damage too
         fs::write(s.dir().join(KEY_FILE), [7u8; 5]).unwrap();
