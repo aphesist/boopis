@@ -37,6 +37,8 @@ import { notifyWhenReady } from '../modules/shell/notices';
 import { inTauri } from './bridge';
 import { commands, events } from './bindings';
 import { parkedSource, teamPlansSource } from './live/held';
+import { placesSource } from './live/places';
+
 import type { HeldDeps } from './live/held';
 import { onboardingSource } from './live/onboarding';
 import { enableRules, keepDraft } from './live/rules';
@@ -59,6 +61,13 @@ import type { CarefulStep, NewLine, ThreadLine } from '../data/session-s0';
 import type { Step } from '../data/types';
 import { approvalToWait, choiceFor, clock, elapsed, failedStep, paragraphs, reduceLedger, sessionRowToSummary, sessionTitle, toolStep, transcriptToTurns } from './map';
 import type { LedgerTotals } from './map';
+
+/** listen to a host event for as long as the returned stop is not called (the listen itself is async) */
+function listenHost(ev: { listen(cb: () => void): Promise<() => void> }, cb: () => void): () => void {
+  let off: (() => void) | null = null, gone = false;
+  void ev.listen(() => { cb(); }).then((u) => { if (gone) u(); else off = u; });
+  return () => { gone = true; off?.(); };
+}
 
 const log = logger('live');
 
@@ -786,8 +795,15 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   /* the first run's bot part (ADR-0066): only where the desktop host says onboarding-v1; set before the app boots (`ready`) */
   const onboardingReady = inTauri() ? onboardingSource({
     capabilities: () => commands.hostCapabilities(), state: () => commands.onboardingState(), names: () => commands.onboardingNames(), places: () => commands.onboardingPlaces(),
-    answer: (step, value) => commands.onboardingAnswer(step, value), propose: (goals) => commands.onboardingPropose(goals), connector: () => commands.onboardingConnector()
+    answer: (step, value) => commands.onboardingAnswer(step, value), propose: (goals) => commands.onboardingPropose(goals), connector: () => commands.onboardingConnector(),
+    onPlaceChanged: (cb) => listenHost(events.placeChangedEvent, cb)
   }) : Promise.resolve(null);
+  /* where bots work (ADR-0067): the host's places, for Settings and a bot's "Works on" row */
+  const places = inTauri() ? placesSource({
+    list: () => commands.placesList(), addServer: (n, h, p, u, k, f) => commands.placeAddServer(n, h, p, u, k, f), trust: (id, fp) => commands.placeTrustHostkey(id, fp),
+    test: (id) => commands.placeTest(id), remove: (id, m) => commands.placeRemove(id, m), setBotPlace: (n, p) => commands.botSetPlace(n, p),
+    onChanged: (cb) => listenHost(events.placeChangedEvent, cb)
+  }) : null;
   const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined);
   void ready.then(() => enableRules(rulesDeps, later));
   const flag = readFlag('feedforward');
@@ -803,6 +819,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     ready, sessions, waits, user, engine, sessionControls: controls, forms: formsHost.source, bots: liveBots.source, groups: liveGroups.source, schedules: liveBots.schedules,
     details: details.source, run: details.run, mods: modsHost.source, store: liveStore, kanban: liveKanban(),
     ...(held ? { teamPlans: teamPlansSource(held), parked: parkedSource(held) } : {}),
+    ...(places ? { places } : {}),
     council: councilHost, files: { pick: (kind) => pickAttachments(kind), drops: dropsFromHost(), complete: (word, id) => details.files.complete(word, id), paths: hostPaths() },
     dictation: hostDictation(), // the host hears and writes it down (host/dictation.ts, ADR-0059)
     /* Settings › Approvals and Models › Voice and speech: the host's rules, its speech model and the voice choice (desktop only) */

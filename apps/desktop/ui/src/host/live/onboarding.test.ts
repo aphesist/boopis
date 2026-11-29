@@ -44,4 +44,20 @@ describe('the onboarding source', () => {
     const src = await onboardingSource(deps({ propose: () => Promise.reject({ code: 'hx.host.unavailable', message: 'No team came back. Try again.' }) }));
     await expect(src?.propose(['Code'])).rejects.toThrow('No team came back. Try again.');
   });
+  it('the setup watch follows the container being fetched (ADR-0067), and a total the host does not know yet is no number', async () => {
+    let cb: (() => void) | null = null;
+    let setup: unknown = null;
+    const d = deps({
+      state: () => Promise.resolve({ bots: 'todo', setup }),
+      answer: vi.fn(() => Promise.resolve({ setup: { label: 'Downloading the bots\' container', done: 0, total: null } })),
+      onPlaceChanged: (f) => { cb = f; return () => undefined; }
+    });
+    const src = await onboardingSource(d);
+    await src?.answer('place', 'container');
+    expect(src?.setup.get()).toBeNull();
+    setup = { label: 'Downloading the bots\' container', done: 2, total: 5 };
+    (cb as unknown as () => void)();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(src?.setup.get()).toEqual({ label: 'Downloading the bots\' container', done: 2, total: 5 });
+  });
 });

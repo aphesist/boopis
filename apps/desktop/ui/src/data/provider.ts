@@ -482,6 +482,46 @@ export interface DataProvider {
       them: the live provider sets it when the desktop host says `onboarding-v1` (ADR-0066); elsewhere the hand-off and the bot's
       first-run chat stay hidden (REPASS rule 2) */
   onboarding?: OnboardingSource;
+  /** where bots work (ADR-0067): this computer, a container that answers, the servers the owner added. The desktop host's; Settings
+      and a bot's "Works on" row read it in the UI pass */
+  places?: PlacesSource;
+}
+
+/** One place bots may work, in the host's words. A server's `state` is `untrusted` (its key waits for a yes), `untested`, `ok` or
+    `failed` (with `reason`); this computer and the container are `ready`, or `download`/`downloading` for a container's image. */
+export interface Place {
+  id: string;
+  kind: 'here' | 'container' | 'server';
+  label: string;
+  hint: string;
+  state: string;
+  recommended?: boolean;
+  /** one short line when it failed its test */
+  reason: string | null;
+  /** the bots that work there, by name */
+  bots: readonly string[];
+  /** a server's host key as OpenSSH prints it (`SHA256:...`), shown before it is trusted */
+  fingerprint: string | null;
+  /** the public half of a key boopis made, to copy into the server's `authorized_keys` */
+  publicKey: string | null;
+  /** a server's address, port, user and the folder bots work in there */
+  host?: string; port?: number; user?: string; folder?: string;
+}
+
+/** What Settings and a bot's "Works on" row use: the places, and the owner's changes to them. */
+export interface PlacesSource {
+  list: Watch<readonly Place[]>;
+  refresh(): Promise<void>;
+  /** add a server over SSH; no `keyPath`: boopis makes a key and the answer carries its public half */
+  addServer(form: { name: string; host: string; port?: number; user: string; keyPath?: string; folder?: string }): Promise<Place>;
+  /** trust the server's key the person was shown, by its fingerprint */
+  trust(id: string, fingerprint: string): Promise<Place>;
+  /** test a server: OK, or one short reason */
+  test(id: string): Promise<Place>;
+  /** remove a server; while bots work there it is refused unless `moveBots`, the person's yes */
+  remove(id: string, moveBots: boolean): Promise<void>;
+  /** where the bot `name` works, from its next new conversation */
+  setBotPlace(name: string, place: string): Promise<void>;
 }
 
 /** What the boopis bot's first-run chat reads and answers. Each answer is kept by the host as it is given (board O01, "the ledger"). */
@@ -489,7 +529,7 @@ export interface OnboardingSource {
   /** the names this computer knows the person by (O-B05): their full name and their login name, null where it has none */
   names(): Promise<{ full: string | null; login: string | null }>;
   /** where bots may work (O-B04), in the host's words, the one it recommends first */
-  places(): Promise<ReadonlyArray<{ id: string; label: string; hint: string; recommended?: boolean }>>;
+  places(): Promise<ReadonlyArray<{ id: string; label: string; hint: string; recommended?: boolean; state?: string }>>;
   /** keep an answer: the goals picked (O-B03), where bots work (O-B04), what to call the person (O-B05; '' for no name), and where the
       bot part stands (`bots`: todo, later, done) */
   answer(step: 'goals' | 'place' | 'name' | 'bots', value: string | readonly string[]): Promise<void>;
