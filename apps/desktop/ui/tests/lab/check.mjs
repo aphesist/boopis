@@ -141,6 +141,7 @@ async function openState(browser, origin, row, o = {}) {
   const z = row.zoom || 1;   /* a zoomed window: laid out at 1/z of its width, drawn z times larger (the desktop's interface size) */
   const ctx = await browser.newContext({ viewport: { width: Math.round(1440 / z), height: Math.round(900 / z) }, deviceScaleFactor: (o.dpr ?? DPR) * z, reducedMotion: o.motion ? 'no-preference' : 'reduce' });
   const page = await ctx.newPage();
+  if (!o.motion) await page.addInitScript(REST_LOGOS);   /* a still: the logo at rest (the motion checks keep its live eyes) */
   page.errorsSeen = [];
   page.on('console', (m) => { if (m.type() === 'error') page.errorsSeen.push('console: ' + m.text().slice(0, 300)); });
   page.on('pageerror', (e) => page.errorsSeen.push('pageerror: ' + e.message.slice(0, 300)));
@@ -190,31 +191,16 @@ async function redraw(page, row) {
 /* The checks read the resting state: a colour still travelling from the previous preset (a CSS transition that the 80 ms settle did not outlast) is not a value the design set, so running transitions are finished first (animations that loop are left alone) */
 /* probe.js's checks, then probe-v7.js's (injected here when a reload dropped it): one list of findings, and the v7 run's
    same-component signatures when `sigs` asks for them */
-/* The logo's live eyes glance and blink on their own (vendor/boopis-logo.js; reduced motion does not stop a glance), so a still read mid-glance
-   puts them a few pixels off where they rest: the centre check measures them at rest. Every logo on the page has its glances and blinks
-   turned off and lets go of where it looked, then the eyes are given the time a glance takes to come back; once measured, each logo is
-   given back what it had (the render checks compare the page as the story drew it) */
-const restLogos = async (page) => {
-  const moved = await page.evaluate(() => {
-    const held = (window.__labRested = []);
-    for (const l of document.querySelectorAll('boopis-logo')) {
-      if (l.getAttribute('gaze') === 'off' && l.getAttribute('blink') === 'off') continue;
-      held.push([l, l.getAttribute('gaze'), l.getAttribute('blink')]);
-      l.setAttribute('gaze', 'off'); l.setAttribute('blink', 'off'); try { l.look?.(); } catch { /* an older logo */ }
-    }
-    return held.length;
-  }).catch(() => 0);
-  if (moved) await settle(page, 700);
-};
-const wakeLogos = (page) => page.evaluate(() => {
-  for (const [l, gaze, blink] of window.__labRested ?? []) {
-    if (gaze === null) l.removeAttribute('gaze'); else l.setAttribute('gaze', gaze);
-    if (blink === null) l.removeAttribute('blink'); else l.setAttribute('blink', blink);
-  }
-  window.__labRested = [];
-}).catch(() => undefined);
+/* The logo's live eyes glance and blink on their own (vendor/boopis-logo.js; reduced motion does not stop a glance), so a still read
+   mid-glance puts them pixels off where they rest, and the centre check measured a glance (CI's slower runs met it). In a still the
+   lab checks, every logo is drawn at rest from its first frame: each one has its glances and blinks off as it enters the page, before
+   it is laid out, so nothing moves under a placed layer and every render draws it the same way */
+const REST_LOGOS = `(() => {
+  const rest = (l) => { if (l.getAttribute('gaze') !== 'off') l.setAttribute('gaze', 'off'); if (l.getAttribute('blink') !== 'off') l.setAttribute('blink', 'off'); };
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.localName === 'boopis-logo') rest(n); for (const l of n.querySelectorAll ? n.querySelectorAll('boopis-logo') : []) rest(l); } })
+    .observe(document, { childList: true, subtree: true });
+})();`;
 const probe = async (page, checks, overlay, sigs = false) => {
-  await restLogos(page);
   if (!(await page.evaluate(() => !!window.__labProbeV7))) await page.addScriptTag({ path: PROBE_V7 });
   const v7 = checks ? V7_CHECKS.filter((c) => checks.includes(c)) : V7_CHECKS;
   const found = await page.evaluate(([c, t, ov, b, v7c, forced, targets, pairs, sg]) => {
@@ -227,7 +213,6 @@ const probe = async (page, checks, overlay, sigs = false) => {
     const r7 = v7c.length || sg ? window.__labProbeV7.run({ checks: v7c, forced, targets, accentPairs: pairs, signatures: sg }) : { findings: [], sigs: [] };
     return { ...r, findings: [...(r.findings || []), ...r7.findings], sigs: r7.sigs };
   }, [checks, TOKEN_NAMES, overlay, BRAND_ALLOW, v7, !!checks, V7_TARGETS, ACCENT_PAIRS, sigs]);
-  await wakeLogos(page);
   return found;
 };
 /* same-component: every render's geometry per component class, at the first preset and 1440, at rest */
