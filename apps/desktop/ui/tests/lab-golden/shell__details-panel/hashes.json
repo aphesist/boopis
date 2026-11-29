@@ -1,121 +1,121 @@
 {
  "a-finished-session@bone": {
-  "sha": "eb5e4a2fab09485d9cec272a9cc2a39709218919",
+  "sha": "1cddc3aa9858e850d09c4be8bbf34ce0b9d91b5a",
   "w": 368,
   "h": 900
  },
  "a-finished-session@catalog": {
-  "sha": "5dbc5eb78560a499c9400ba7ad5b9d85717e20d8",
+  "sha": "cd67cd138082a70718349e3a63fb0100b48a4b7c",
   "w": 368,
   "h": 900
  },
  "a-finished-session@graphite": {
-  "sha": "b02cc5a46c6ca93f5c09e3338e1fa386e287b978",
+  "sha": "9165d859c6421d0b9723e234f6d121341e021769",
   "w": 368,
   "h": 900
  },
  "a-finished-session@typewriter": {
-  "sha": "935a76c9199a3d431e6b31f8a54623ef1320551e",
+  "sha": "9165d859c6421d0b9723e234f6d121341e021769",
   "w": 368,
   "h": 900
  },
  "a-row-hovered-a-selector-focused@bone": {
-  "sha": "cc81894eef67b965ae705da51801ab336ec06355",
+  "sha": "83623cc0433c9cbfb972cc5a7abc6bcdf95cdf75",
   "w": 368,
   "h": 900
  },
  "a-row-hovered-a-selector-focused@catalog": {
-  "sha": "bc1bdd577afda23851de2068e91aa4f62e3a0eb2",
+  "sha": "c6fb0b4fb3ed736b2b396421283a5f0369fb820c",
   "w": 368,
   "h": 900
  },
  "a-row-hovered-a-selector-focused@graphite": {
-  "sha": "174ed1741944ee2f6598496e1eefdc6cb978e726",
+  "sha": "9fc7737e766f48b1eb09e1a5fb9981be62e54c3b",
   "w": 368,
   "h": 900
  },
  "a-row-hovered-a-selector-focused@typewriter": {
-  "sha": "5a9ca7dbe751e8690c78797b8f67adb237de02b5",
+  "sha": "a9cc89f3312fd8b1ca1488c17a5062a52eb51770",
   "w": 368,
   "h": 900
  },
  "a-running-session@bone": {
-  "sha": "230eaf8eada41c93cd0f2e1581c9f4a9525151f9",
+  "sha": "6ffc9f45f20c29e6755cfe3657407f7ff15bae57",
   "w": 368,
   "h": 900
  },
  "a-running-session@catalog": {
-  "sha": "cd3c2bf020d44d89d9ab770645fff86c03f3c07f",
+  "sha": "69bc8f5ffdbc1fa970f1bfe894bc9d12233c5c91",
   "w": 368,
   "h": 900
  },
  "a-running-session@graphite": {
-  "sha": "2e0ad9ffea5adddb7bf07cd8c45d0de7c4e5230e",
+  "sha": "374c2d75bd2811260cdcd8c1d6789218f999eb90",
   "w": 368,
   "h": 900
  },
  "a-running-session@typewriter": {
-  "sha": "f19172502bf5ed26800ed62f063d5a09a489a81c",
+  "sha": "8204934d11d6cb491456e2e1bfd82f2acdf9970e",
   "w": 368,
   "h": 900
  },
  "changing-the-cap-derived@bone": {
-  "sha": "34cd90456d40c23b671b8691a54a902947474df3",
+  "sha": "7db11d8e2b8c6a8c84a991f6b743fdfbff8147b7",
   "w": 368,
   "h": 900
  },
  "changing-the-cap-derived@catalog": {
-  "sha": "ee9b606e770d793a27f949673a901357d6d8acfc",
+  "sha": "ac49e05330047f060d5e27a13fbdc31235ffa6ea",
   "w": 368,
   "h": 900
  },
  "changing-the-cap-derived@graphite": {
-  "sha": "065262977fa855fb40dac3d9841197eb664d3781",
+  "sha": "b54d232b4428c44d30572f923486286243f3bac8",
   "w": 368,
   "h": 900
  },
  "changing-the-cap-derived@typewriter": {
-  "sha": "30ae845acbf961d68389f92cd4343953b6abebf4",
+  "sha": "e9b2d6c4d1507524c3f6d4a8430926d122293296",
   "w": 368,
   "h": 900
  },
  "closed@bone": {
-  "sha": "15ba7e4a49674418ee3026252525a014aef2fd5b",
+  "sha": "0fb9a71a566965e2de992d52e31193240e86a887",
   "w": 1440,
   "h": 900
  },
  "closed@catalog": {
-  "sha": "82e7b36f6ece0512d5502ce49a55b7fce2a09363",
+  "sha": "3f126ac2ea8aa38fc02d0df944a5c1166fbcbaca",
   "w": 1440,
   "h": 900
  },
  "closed@graphite": {
-  "sha": "019afb99290c278d2bf9a8898fe18a3442e192e0",
+  "sha": "4f08ef7f6d0d81578ef19af05fc721499b897fd7",
   "w": 1440,
   "h": 900
  },
  "closed@typewriter": {
-  "sha": "3410cc8e135311033c7c6877f66a05c8eec6a3f7",
+  "sha": "1b0720730749265bac8b140a941d734d7aebf376",
   "w": 1440,
   "h": 900
  },
  "everything-the-session-knows-the-mock-s-session-environment-connectors-the-project-s-switch@bone": {
-  "sha": "67528a9a1ff92345bfc1b50ea03164d4c0ce010a",
+  "sha": "9427d3e46ba9a11fcd79137d0f2518610c0b77cf",
   "w": 368,
   "h": 900
  },
  "everything-the-session-knows-the-mock-s-session-environment-connectors-the-project-s-switch@catalog": {
-  "sha": "3f24277b93f2107592477bf5420d963302afd084",
+  "sha": "c265ecc0bfff6b020ec48008924d5aa413e6f408",
   "w": 368,
   "h": 900
  },
  "everything-the-session-knows-the-mock-s-session-environment-connectors-the-project-s-switch@graphite": {
-  "sha": "3f24277b93f2107592477bf5420d963302afd084",
+  "sha": "7ac96a973ea9c491ec30c904d81108e31eb7dd6f",
   "w": 368,
   "h": 900
  },
  "everything-the-session-knows-the-mock-s-session-environment-connectors-the-project-s-switch@typewriter": {
-  "sha": "253f02ef9b86b839c9887f0415f4bbb324ab938c",
+  "sha": "376c767f964c28faf15a9dd739f634f3f25b861d",
   "w": 368,
   "h": 900
  },
@@ -140,22 +140,22 @@
   "h": 900
  },
  "the-context-open-what-fills-it-compact-conversation-derived@bone": {
-  "sha": "cd89de075055e0cfa09865fc1cea5fe172d34bd6",
+  "sha": "de396eb90ca6fac95a880647279b399b23f732dc",
   "w": 368,
   "h": 900
  },
  "the-context-open-what-fills-it-compact-conversation-derived@catalog": {
-  "sha": "51f43ad74a8f326f9fd56ff7c7c2f0c248dd01c7",
+  "sha": "4a1049f3e54954c52984d0d1f88a75279ee37f61",
   "w": 368,
   "h": 900
  },
  "the-context-open-what-fills-it-compact-conversation-derived@graphite": {
-  "sha": "51f43ad74a8f326f9fd56ff7c7c2f0c248dd01c7",
+  "sha": "4a1049f3e54954c52984d0d1f88a75279ee37f61",
   "w": 368,
   "h": 900
  },
  "the-context-open-what-fills-it-compact-conversation-derived@typewriter": {
-  "sha": "d5e9d5834987ac84aa2dfd07b6db502a637f53ae",
+  "sha": "443f4f1b377699ef19bf16575b9126269270735e",
   "w": 368,
   "h": 900
  },
@@ -180,42 +180,42 @@
   "h": 900
  },
  "the-diff-every-file-open@bone": {
-  "sha": "22c7b92846e7f55b2b1479655fbd525a59d014fe",
+  "sha": "2f55fa14a5b8446040797c0c9e8b668e586a646f",
   "w": 532,
   "h": 900
  },
  "the-diff-every-file-open@catalog": {
-  "sha": "16cdf794df3aad73fcfabf0d0ac581e0d6d7cf1c",
+  "sha": "9d75753dfaf569b928a9d51e20231208873eb766",
   "w": 532,
   "h": 900
  },
  "the-diff-every-file-open@graphite": {
-  "sha": "16cdf794df3aad73fcfabf0d0ac581e0d6d7cf1c",
+  "sha": "9d75753dfaf569b928a9d51e20231208873eb766",
   "w": 532,
   "h": 900
  },
  "the-diff-every-file-open@typewriter": {
-  "sha": "16cdf794df3aad73fcfabf0d0ac581e0d6d7cf1c",
+  "sha": "9d75753dfaf569b928a9d51e20231208873eb766",
   "w": 532,
   "h": 900
  },
  "the-overflow-open@bone": {
-  "sha": "12fae79173e0cc3c679379cf2b3b51c97514b483",
+  "sha": "7487d595a140fe6429c5f7045813f3f5417e3c09",
   "w": 368,
   "h": 900
  },
  "the-overflow-open@catalog": {
-  "sha": "ee8f4c00fd44ccddf4e51968efd98cbc841f76f2",
+  "sha": "38ae4b44ac2261d2bafe77400ce507da02f9ea32",
   "w": 368,
   "h": 900
  },
  "the-overflow-open@graphite": {
-  "sha": "bacf2080725879a01d605d608fa7eb34858cdb80",
+  "sha": "8b6518ad476ceced69f0ead162c8a793432b45f1",
   "w": 368,
   "h": 900
  },
  "the-overflow-open@typewriter": {
-  "sha": "51d2eb442bfb0224ea0613045435cc77833645d5",
+  "sha": "c3fb23203b7e33f3b80136e663724e35aa69ed4f",
   "w": 368,
   "h": 900
  }

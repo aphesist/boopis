@@ -90,14 +90,22 @@ fn read_choice(dir: &Path) -> Option<Kind> {
 
 #[cfg(target_os = "linux")]
 fn write_choice(dir: &Path, kind: Kind) {
-    use std::os::unix::fs::DirBuilderExt;
-    let made = std::fs::DirBuilder::new()
+    use std::io::Write;
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+    let written = std::fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
-        .create(dir);
-    if let Err(e) =
-        made.and_then(|()| std::fs::write(dir.join(CHOICE_FILE), format!("{}\n", kind.word())))
-    {
+        .create(dir)
+        .and_then(|()| {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(dir.join(CHOICE_FILE))
+        })
+        .and_then(|mut f| f.write_all(format!("{}\n", kind.word()).as_bytes()));
+    if let Err(e) = written {
         tracing::warn!(error = %e, "could not keep the key store's choice; it is made again next start");
     }
 }
@@ -262,6 +270,14 @@ mod tests {
                 .trim(),
             "file"
         );
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(dir.join(CHOICE_FILE))
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
         // a later start reads the choice and the file
         let again = HostStore::new(kc, Some(dir), true);
         assert_eq!(again.kind(), Kind::File);
