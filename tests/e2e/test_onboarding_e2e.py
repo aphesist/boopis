@@ -146,6 +146,8 @@ def make_main_bot(stack: HermesStack) -> Path:
     (home / "plugins").mkdir(exist_ok=True)
     os.symlink(os.path.relpath(stack.home / "plugins" / "boopis", home / "plugins"), home / "plugins" / "boopis")
     stack.hermes("-p", "boopis", "config", "set", "providers.main", json.dumps(stack.config()["providers"]["main"]))
+    # one of the settings setup asked for, which the host gives every bot (`bots::CONSENTED`): tools are offered whole
+    stack.hermes("-p", "boopis", "config", "set", "tools.tool_search.enabled", "off")
     stack.hermes("-p", "boopis", "config", "set", "model.provider", "main")
     stack.hermes("-p", "boopis", "config", "set", "model.default", MODEL)
     stack.hermes("-p", "boopis", "config", "set", "plugins.entries.boopis.settings.mode", "ungoverned", timeout=120)
@@ -209,7 +211,8 @@ def test_the_main_bot_proposes_its_starter_team_through_the_host(
     }
     assert sent["id"].startswith("house/onboarding/") and sent["dry_run"] is False
     asked = fake_model.chat_requests()[before:]
-    assert any("house_propose_team" in r.tool_names for r in asked), "the main bot is offered the tool"
+    offered = [r.tool_names for r in asked]
+    assert any("house_propose_team" in names for names in offered), f"the main bot is offered the tool: {offered}"
     results = [m for r in asked for m in r.messages if m.get("role") == "tool"]
     assert any(PLAN in json.dumps(m) for m in results), "the plan's hash came back to the model"
 
@@ -231,6 +234,8 @@ def test_no_other_bot_and_not_the_owner_s_own_sessions_are_offered_the_house_too
     (home / "plugins").mkdir(exist_ok=True)
     os.symlink(os.path.relpath(stack.home / "plugins" / "boopis", home / "plugins"), home / "plugins" / "boopis")
     stack.hermes("-p", "iris", "config", "set", "providers.main", json.dumps(stack.config()["providers"]["main"]))
+    # one of the settings setup asked for, which the host gives every bot (`bots::CONSENTED`): tools are offered whole
+    stack.hermes("-p", "iris", "config", "set", "tools.tool_search.enabled", "off")
     stack.hermes("-p", "iris", "config", "set", "model.provider", "main")
     stack.hermes("-p", "iris", "config", "set", "model.default", MODEL)
     stack.hermes("-p", "iris", "config", "set", "plugins.entries.boopis.settings.mode", "ungoverned", timeout=120)
