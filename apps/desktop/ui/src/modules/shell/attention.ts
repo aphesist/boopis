@@ -12,11 +12,18 @@ import type { TitleLead } from './chrome';
 const titleOverride: Record<Tab, string | null> = { session: null, bots: null };
 const leadOverride: Record<Tab, TitleLead | null> = { session: null, bots: null };
 export function setTitleOverride(tab: Tab, title: string | null, lead?: TitleLead | null): void { titleOverride[tab] = title; leadOverride[tab] = lead ?? null; }
+/** a lead's bots as the roster has them now: an override keeps the bot it was given, and its look may have changed since (its record
+    read after the roster, a look saved): the pill wears the bot's own look, never the one it had when the view was opened */
+function fresh(lead: TitleLead): TitleLead {
+  if (!lead.bot && !lead.members?.length) return lead;
+  const bots = data().bots.snapshot().bots, now = <T extends { id?: string | undefined }>(b: T): T => (bots.find((x) => x.id === b.id) as T | undefined) ?? b;
+  return { ...lead, ...(lead.bot ? { bot: now(lead.bot) } : {}), ...(lead.members?.length ? { members: lead.members.map(now) } : {}) };
+}
 /** the title pill: the open session (its glyph and title), the open bot (its orb and name) or a room (its stack and name) */
 export function updateTitle(): void {
   const el = els();
   if (!el || !el.btnTitle) return;
-  let t: string | null = titleOverride[state.tab], lead: TitleLead = leadOverride[state.tab] ?? {};
+  let t: string | null = titleOverride[state.tab], lead: TitleLead = fresh(leadOverride[state.tab] ?? {});
   if (state.tab === 'session') {
     const ss = data().sessions.list.get();
     const s = ss.find((x) => x.id === sh.selection.session) ?? ss.find((x) => x.running) ?? ss[0];
