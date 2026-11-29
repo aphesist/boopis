@@ -654,7 +654,7 @@ async fn a_source_says_whether_a_read_reaches_it_and_why_a_read_failed() {
         s("skills-hub")
             .error
             .unwrap()
-            .starts_with("The engine is not running yet."),
+            .starts_with("This source is read once the engine"),
         "{:?}",
         s("skills-hub").error
     );

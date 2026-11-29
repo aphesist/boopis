@@ -3077,11 +3077,7 @@ async fn the_models_tab_turns_fable_on_and_off_on_the_subscription_and_setup_run
     let v = r.setup().models_view().await.unwrap();
     assert_eq!(heavy_of(&v, "fable"), (true, false, true));
     assert!(!heavy_of(&v, "grok").0, "no xAI key: no Grok choice");
-    assert!(
-        v.heavy[0]
-            .reason
-            .contains("usage credits from the first request")
-    );
+    assert!(v.heavy[0].reason.contains("costs more per task"));
 
     let v = r.setup().set_heavy("fable", true).await.unwrap();
     assert!(heavy_of(&v, "fable").1);
@@ -3665,11 +3661,7 @@ async fn carbon_is_a_switch_on_a_gemini_ladder_off_by_default_and_remembered() {
         (carbon.label.as_str(), carbon.reason.as_str()),
         (sw.label.as_str(), sw.reason.as_str())
     );
-    assert!(
-        carbon.reason.contains("$5.19")
-            && carbon.reason.contains("$4.38")
-            && carbon.reason.contains("72.6%")
-    );
+    assert!(carbon.reason.contains("costs more") && !carbon.reason.contains('$'));
     assert!(
         v.governed
             .heavy

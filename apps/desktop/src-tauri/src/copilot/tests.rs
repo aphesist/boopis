@@ -271,7 +271,7 @@ async fn a_cancelled_denied_expired_or_forgotten_code_stores_nothing() {
     svc.start().await.unwrap();
     let e = ended(&events).await;
     assert_eq!(e.outcome, "timed_out");
-    assert!(e.message.contains("Start again"), "{}", e.message);
+    assert!(e.message.contains("code expired"), "{}", e.message);
 }
 
 #[tokio::test(start_paused = true)]
