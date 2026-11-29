@@ -327,7 +327,7 @@ export function createBotChat(deps: ChatDeps) {
           patch(botId, c, id, text);
           deps.emit({ type: 'message-end', botId, messageId: id, text });
         }
-        if (outcome !== 'completed' && !text.trim() && !r.said.length) note(botId, c, 'The reply was stopped.');
+        if ((outcome !== 'completed' || p['status'] === 'interrupted') && !text.trim() && !r.said.length) note(botId, c, 'The reply was stopped.');
         deps.changed(botId);
         break;
       }

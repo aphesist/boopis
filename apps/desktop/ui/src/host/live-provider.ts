@@ -447,7 +447,9 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
            the turn ends with what it said before, and a line says it failed in one sentence, with Retry */
         const failed = p['status'] === 'error';
         const raw = typeof p['error'] === 'string' && p['error'] ? p['error'] : typeof p['failure_reason'] === 'string' ? p['failure_reason'] : text ?? '';
-        const finished = finishTurn(c, failed ? (c.running?.text ?? '') : text, outcome !== 'completed' || failed, typeof usage?.model === 'string' ? usage.model : undefined);
+        /* the engine says how the turn ended in `status` (complete, interrupted, error); `outcome` is an older field */
+        const stopped = outcome !== 'completed' || p['status'] === 'interrupted';
+        const finished = finishTurn(c, failed ? (c.running?.text ?? '') : text, stopped || failed, typeof usage?.model === 'string' ? usage.model : undefined);
         if (failed) { if (raw.trim()) keepDetail(turnFailedCode(raw, typeof p['failure_reason'] === 'string' ? p['failure_reason'] : null), raw.trim()); addLine(c, { kind: 'failed', text: turnFailedLine(raw, typeof p['failure_reason'] === 'string' ? p['failure_reason'] : null), action: 'retry' }); }
         c.once = null;   /* the engine has put the session's model back; the plugin governs the next message again */
         if (ev.session_id) bindTurn(client, ev.session_id, p['persisted_turn'], { council: finished?.council, children: finished?.children });   /* who answered, and what the turn showed, kept for a resume */

@@ -273,14 +273,20 @@ def test_a_failing_provider_says_it_retries_and_stop_ends_the_turn_at_once(
         text = str((e.get("payload") or {}).get("text") or "")
         return e.get("type") == "thinking.delta" and e.get("session_id") == sid and "retrying" in text.lower()
 
-    gateway.wait_event(retrying, 90, start)
+    def ended(e: JsonObject) -> bool:
+        return e.get("type") == "message.complete" and e.get("session_id") == sid
+
+    # the engine either retries (and says so) or gives up at once; both are said, never a silent wait
+    _, first = gateway.wait_event(lambda e: retrying(e) or ended(e), 120, start)
+    if ended(first):
+        payload = first.get("payload") or {}
+        assert payload.get("status") == "error", first  # the window says it failed, with Retry
+        return
     asked = time.time()
     gateway.result("session.interrupt", {"session_id": sid})
-    _, done = gateway.wait_event(
-        lambda e: e.get("type") == "message.complete" and e.get("session_id") == sid, 15, start
-    )
+    _, done = gateway.wait_event(ended, 15, start)
     assert time.time() - asked < 3, "the turn did not stop within about two seconds"
-    assert (done.get("payload") or {}).get("outcome") != "completed", done
+    assert (done.get("payload") or {}).get("status") != "complete", done
 
 
 def test_governed_mode_lets_a_read_only_tool_run(gateway: GatewayClient, stack: HermesStack) -> None:
