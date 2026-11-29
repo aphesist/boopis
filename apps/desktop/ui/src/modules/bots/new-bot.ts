@@ -64,11 +64,14 @@ function buildNew(seed?: Partial<Draft>): void {
   const follow = S.newFollow = gentleFollow(() => preview, 0.55);
 
   /* the name: the kit's Field, its note under it (what the name will become), the dice at its end */
-  const nameF = kit.wire(frag(kit.html.field({ id: 'bt-new-name', label: 'Name', placeholder: 'Name your bot', value: d.name, hint: ' ', keys: 'alt+R', attrs: { maxlength: '24', autocomplete: 'off', spellcheck: 'false', 'aria-keyshortcuts': 'Alt+R', 'data-hx-focus': 'messages', 'data-new-name': '' } })));
+  /* the dice is a ghost IconButton inside the field at its end (owner test 1, 11), its keys in its tooltip */
+  const nameF = kit.wire(frag(kit.html.field({ id: 'bt-new-name', label: 'Name', placeholder: 'Name your bot', value: d.name, hint: ' ',
+    end: kit.html.iconButton({ icon: 'dice', label: 'Roll a name', keys: 'alt+R', variant: 'ghost', attrs: { 'data-dice': '', 'aria-keyshortcuts': 'Alt+R' } }),
+    attrs: { maxlength: '24', autocomplete: 'off', spellcheck: 'false', 'aria-keyshortcuts': 'Alt+R', 'data-hx-focus': 'messages', 'data-new-name': '' } })));
   const nameIn = nameF.querySelector<HTMLInputElement>('input') as HTMLInputElement;
   const note = nameF.querySelector<HTMLElement>('.k7-field__hint') as HTMLElement;
   note.textContent = ''; note.setAttribute('aria-live', 'polite');
-  const dice = kit.iconButton({ icon: 'dice', label: 'Surprise me with a name, colour and shape', tip: 'Surprise me', keys: 'alt+R', variant: 'ghost', attrs: { 'data-dice': '', 'aria-keyshortcuts': 'Alt+R' } });
+  const dice = nameF.querySelector<HTMLButtonElement>('[data-dice]') as HTMLButtonElement;
   /* Colour and Shape: the look picker the look editor uses too */
   const picker = lookPicker({
     value: d, tab: d.tab === 'shape' ? 'shape' : 'colour',
@@ -81,9 +84,9 @@ function buildNew(seed?: Partial<Draft>): void {
   const roleF = kit.wire(frag(kit.html.field({ id: 'bt-new-role', kind: 'multiline', rows: 3, label: 'What it does', placeholder: 'Reviews pull requests before I merge', value: d.role })));
   const roleIn = roleF.querySelector<HTMLTextAreaElement>('textarea') as HTMLTextAreaElement;
 
-  const form = el('div', { class: 'bt-new-form' }, [
+  const form = el('div', { class: 'bt-new-form', 'data-edges': '' }, [
     el('div', { class: 'bt-stage' }, pv),
-    el('div', { class: 'bt-name-row' }, [nameF, dice]),
+    nameF,
     picker.el,
     roleF
   ]);

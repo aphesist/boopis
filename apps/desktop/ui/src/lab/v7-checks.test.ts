@@ -134,6 +134,35 @@ describe('centre', () => {
   });
 });
 
+describe('centre: a Field\'s end control and the rail\'s axis (owner test 1, 11 and 12)', () => {
+  it('fires on a dice 5 px low in its field, passes it centred', async () => {
+    const f = (pad: string) => '<span class="k7-field__box" data-end style="display:flex;align-items:' + pad + ';width:300px;height:36px;box-sizing:border-box"><input style="flex:1"><button class="k7-ib" style="width:28px;height:28px' + '"></button></span>';
+    expect(of(await probe(page(f('flex-end')), ['centre']), 'centre')).toHaveLength(1);
+    expect(of(await probe(page(f('center')), ['centre']), 'centre')).toEqual([]);
+  });
+  it('fires on a rail item 10 px off the rail\'s axis, passes them centred', async () => {
+    const rail = (off: string) => '<nav data-kit="Rail" style="display:flex;flex-direction:column;align-items:center;width:78px"><button class="k7-tile" style="width:54px;height:54px"></button><div class="k7-rail__foot" style="display:flex;flex-direction:column;align-items:center"><button class="k7-ib" style="width:32px;height:32px;' + off + '"></button></div></nav>';
+    expect(of(await probe(page(rail('margin-right:20px')), ['centre']), 'centre')).toHaveLength(1);
+    expect(of(await probe(page(rail('')), ['centre']), 'centre')).toEqual([]);
+  });
+});
+
+describe('geometry.edges', () => {
+  it('fires on a field 32 px short of the column, passes shared edges', async () => {
+    const col = (w: string) => '<div data-edges style="display:flex;flex-direction:column;width:300px"><div class="k7-field"><span class="k7-field__box" style="display:block;height:36px;width:' + w + '"></span></div><div class="k7-field"><span class="k7-field__box" style="display:block;height:36px"></span></div></div>';
+    expect(of(await probe(page(col('268px')), ['geometry.edges']), 'geometry.edges')).toHaveLength(1);
+    expect(of(await probe(page(col('auto')), ['geometry.edges']), 'geometry.edges')).toEqual([]);
+  });
+});
+
+describe('geometry.apart', () => {
+  it('fires on hover actions over their bubble\'s edge, passes them beside it', async () => {
+    const msg = (left: string) => '<div data-turn style="position:relative;height:60px"><div data-kit="Bubble" style="position:absolute;left:0;top:0;width:200px;height:40px"></div><div class="k7-hoverbar" style="position:absolute;top:8px;width:56px;height:28px;left:' + left + '"></div></div>';
+    expect(of(await probe(page(msg('180px')), ['geometry.apart']), 'geometry.apart')).toHaveLength(1);
+    expect(of(await probe(page(msg('208px')), ['geometry.apart']), 'geometry.apart')).toEqual([]);
+  });
+});
+
 describe('sweep', () => {
   const css = '@keyframes br{to{opacity:.4}} .run{animation:br 1.4s infinite} .sh{background:linear-gradient(90deg,#888,#fff,#888);-webkit-background-clip:text;background-clip:text;color:transparent}';
   it('flags a shimmer and a breath frozen in a still, and exempts a labelled motion strip', async () => {

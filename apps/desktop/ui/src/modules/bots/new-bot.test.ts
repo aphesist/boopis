@@ -30,10 +30,13 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); });
 
 describe('the new-bot form: names', () => {
-  it('has a dice button that says what it does and what its key is', () => {
+  it('has a dice button inside the name field that says what it does, its key in its tooltip (owner test 1, 11)', () => {
     const dice = q('[data-dice]');
-    expect(dice.getAttribute('aria-label')).toBe('Surprise me with a name, colour and shape');
-    expect(dice.getAttribute('data-tip')).toBe('Surprise me');
+    expect(dice.getAttribute('aria-label')).toBe('Roll a name');
+    expect(dice.getAttribute('data-tip')).toBe('Roll a name');
+    expect(dice.getAttribute('data-kbd')).toBe('alt+R');
+    expect(dice.closest('.k7-field__box[data-end]')).toBe(q('[data-new-name]').closest('.k7-field__box'));
+    expect(q('[data-new-name]').closest('.k7-field__box')?.querySelector('.k7-kbd'), 'no keycaps in the field').toBeNull();
     expect(dice.getAttribute('aria-keyshortcuts')).toBe('Alt+R');
     expect(dice.querySelector('svg')).toBeTruthy();
     expect(q('[data-new-name]').getAttribute('aria-keyshortcuts')).toBe('Alt+R');

@@ -17,7 +17,11 @@
      sweep              in a still: a status phrase frozen mid-shimmer, or a breath frozen mid-cycle; [data-motion] is exempt (9.2, P4)
      contrast.accent    a derived accent token under 4.5:1 on its surface (section 18), when the theme defines them
      centre             a logomark's eyes off its box's centre line, a SetupPage's mark off its actions' centre line, or a centred Dialog
-                        off the window's centre, by more than 1 px (owner test 1: the hero's eyes 10 px right, the Settings dialog 70 high)
+                        off the window's centre, a Field's end control off the field's middle, or a rail item off the rail's centre
+                        axis, by more than 1 px (owner test 1: the hero's eyes 10 px right, the Settings dialog 70 high, the dice 5 low,
+                        the collapsed rail's pill and foot 10 px left)
+     geometry.edges     the fields of a form column ([data-edges]) not sharing their left and right edges within 1 px (owner test 1, 11)
+     geometry.apart     a message's hover actions overlapping their bubble (owner test 1, 20a)
    and the same-component signatures (`sigs`: [class, geometry]) the checker compares across every render. */
 (() => {
   const r1 = (n) => Math.round(n * 10) / 10;
@@ -66,7 +70,7 @@
 
   function run(o) {
     const T = o.targets || {};
-    const want = new Set(o.checks || ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep', 'contrast.accent', 'centre']);
+    const want = new Set(o.checks || ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep', 'contrast.accent', 'centre', 'geometry.edges', 'geometry.apart']);
     const scope = o.scope ? document.querySelector(o.scope) : (window.__lab && window.__lab.scope && window.__lab.scope()) || document.body;
     if (!scope) return { findings: [], sigs: [] };
     /* the story's cell: a stage state's cell (or the scope it names apart from the cell), an app state's window */
@@ -255,6 +259,57 @@
         if (!vis(d)) continue;
         const c = mid(d), dx = c.x - innerWidth / 2, dy = c.y - innerHeight / 2;
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) add('centre', d, `the dialog's centre sits ${r1(dx)}px, ${r1(dy)}px from the window's`);
+      }
+      /* a control set at a Field's end (the new bot's dice, owner test 1, 11): inside the box, on its middle */
+      for (const c of scope.querySelectorAll('.k7-field__box[data-end] > .k7-ib')) {
+        const box = c.parentElement;
+        if (!vis(c) || !vis(box)) continue;
+        const a = c.getBoundingClientRect(), b = box.getBoundingClientRect();
+        const dy = (a.top + a.height / 2) - (b.top + b.height / 2);
+        if (Math.abs(dy) > 1) add('centre', c, `the control at the field's end sits ${r1(dy)}px off the field's middle`);
+        if (a.left < b.left - 0.5 || a.right > b.right + 0.5 || a.top < b.top - 0.5 || a.bottom > b.bottom + 0.5) add('centre', c, 'the control at the field\'s end leaves the field\'s box');
+      }
+      /* the rail's one centre axis (owner test 1, 12): the toggle over it, the tab switch, every tile, orb and cluster, the rule and the
+         foot's buttons sit on the rail's middle line, within 1 px */
+      for (const rl of scope.querySelectorAll('[data-kit~="Rail"]')) {
+        if (!vis(rl)) continue;
+        const rr = rl.getBoundingClientRect(), axis = rr.left + rl.clientWidth / 2;   /* the client box: a bar, if any, is not the rail */
+        const items = [...rl.querySelectorAll(':scope > .k7-seg, .k7-tile, .k7-tile .ui-orb, .k7-rail__cluster, .k7-rail__rule, .k7-rail__foot > .k7-ib')];
+        const toggle = document.querySelector('#hx-chrome .k7-chrome__start > .k7-ib');
+        if (toggle && vis(toggle) && toggle.getBoundingClientRect().right <= rr.right + 1) items.push(toggle);
+        for (const it of items) {
+          if (!vis(it)) continue;
+          const b = it.getBoundingClientRect(), dx = b.left + b.width / 2 - axis;
+          if (Math.abs(dx) > 1) add('centre', it, `sits ${r1(dx)}px off the rail's centre axis`);
+        }
+      }
+    }
+
+    /* geometry.edges: the fields of one form column share their left and right edges (owner test 1, 11: the new bot's Name ended 32
+       px short of the others). A column marks itself `data-edges`; each Field's box, SelectorItem and Segmented in it is measured */
+    if (want.has('geometry.edges')) {
+      for (const col of scope.querySelectorAll('[data-edges]')) {
+        if (!vis(col)) continue;
+        const boxes = [...col.querySelectorAll('.k7-field__box, .k7-field > .k7-sel, .k7-field > .k7-seg')].filter(vis);
+        if (boxes.length < 2) continue;
+        const r0 = boxes[0].getBoundingClientRect();
+        for (const b of boxes.slice(1)) {
+          const r = b.getBoundingClientRect();
+          if (Math.abs(r.left - r0.left) > 1 || Math.abs(r.right - r0.right) > 1) add('geometry.edges', b, `its edges (${r1(r.left)}, ${r1(r.right)}) are not the column's first field's (${r1(r0.left)}, ${r1(r0.right)})`);
+        }
+      }
+    }
+
+    /* geometry.apart: a message's hover actions never touch its bubble (owner test 1, 20a: Copy and the more button sat on the bubble's
+       edge); they stand outside it by the kit's gap */
+    if (want.has('geometry.apart')) {
+      for (const bar of scope.querySelectorAll('.k7-hoverbar')) {
+        const host = bar.closest('[data-hx-turn], [data-turn], .k7-msg, [data-kit~="Bubble"]') || bar.parentElement;
+        const bub = host && (host.matches('[data-kit~="Bubble"]') ? host : host.querySelector('[data-kit~="Bubble"]'));
+        if (!bub || !vis(bar) || !vis(bub)) continue;
+        const a = bar.getBoundingClientRect(), b = bub.getBoundingClientRect();
+        const meets = a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+        if (meets) add('geometry.apart', bar, 'the hover actions overlap their bubble');
       }
     }
 

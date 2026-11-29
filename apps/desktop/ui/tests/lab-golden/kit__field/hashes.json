@@ -59,6 +59,26 @@
   "w": 464,
   "h": 82
  },
+ "multi-line-at-its-eight-lines-scrolling-owner-test-1-8@dark": {
+  "sha": "05dfafdac2aa8ad9069ab0d82916e0d6bba366cc",
+  "w": 464,
+  "h": 206
+ },
+ "multi-line-at-its-eight-lines-scrolling-owner-test-1-8@light": {
+  "sha": "8d2faebb9a2018cbac86fe981bc9e5ab63198ab6",
+  "w": 464,
+  "h": 206
+ },
+ "multi-line-grown-to-two-lines-owner-test-1-8@dark": {
+  "sha": "5c86e9cbb778b25cfbe08631e1785ed0dcd2ea2c",
+  "w": 464,
+  "h": 98
+ },
+ "multi-line-grown-to-two-lines-owner-test-1-8@light": {
+  "sha": "8d98065a4f00361aba1707357994adbe3c86a9ca",
+  "w": 464,
+  "h": 98
+ },
  "pressed@dark": {
   "sha": "4660db55bc586eeef404f798c6e57dd1fab68199",
   "w": 464,
