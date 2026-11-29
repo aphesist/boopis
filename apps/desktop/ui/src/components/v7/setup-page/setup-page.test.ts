@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { kit } from '../index';
 import { contract } from './setup-page';
+import { wire } from '../wire';
 
 const put = <T extends HTMLElement>(n: T): T => { document.body.replaceChildren(n); return n; };
 beforeEach(() => { document.body.replaceChildren(); });
@@ -39,5 +40,27 @@ describe('story: SetupPage', () => {
     expect(el.querySelector('.k7-setup__skip [data-setup="skip"]')?.textContent).toContain('Skip setup');
     expect(el.querySelector('.k7-setup__wc [data-win="close"]')).toBeTruthy();
     expect(put(kit.setupPage({ title: 'x', windowControls: false })).querySelector('.k7-setup__wc')).toBeNull();
+  });
+});
+
+describe('scene: SetupPage', () => {
+  it('entering as hello draws the mark with its eyes shut and opens them when the mark has arrived', () => {
+    const el = put(kit.setupPage({ title: 'Hi, I’m boopis', mark: 'hero', enter: 'hello' }));
+    expect(el.dataset['enter']).toBe('hello');
+    const logo = el.querySelector('boopis-logo') as HTMLElement & { morph?: (s?: string) => unknown };
+    expect(logo.getAttribute('state')).toBe('sleeping');
+    const morphs: (string | undefined)[] = [];
+    logo.morph = (s?: string) => { morphs.push(s); return logo; };
+    wire(el);
+    const box = el.querySelector('[data-kit-part~="SetupMark"]')!;
+    box.dispatchEvent(new Event('animationend', { bubbles: true }));
+    expect(morphs).toEqual(['idle']);
+    expect(logo.hasAttribute('state')).toBe(false);
+  });
+  it('a later step rises with its eyes open; no enter draws it at once', () => {
+    const step = put(kit.setupPage({ title: 'A model', enter: 'step' }));
+    expect(step.dataset['enter']).toBe('step');
+    expect(step.querySelector('boopis-logo')?.hasAttribute('state')).toBe(false);
+    expect(put(kit.setupPage({ title: 'A model' })).hasAttribute('data-enter')).toBe(false);
   });
 });

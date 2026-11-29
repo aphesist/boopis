@@ -41,3 +41,31 @@
   .k7-setup__skip { position: static; margin-top: var(--sp-3); }
 }
 @media (max-height: 760px), (max-width: 639px) { .k7-setup[data-flow] .k7-setup__skip { position: static; } }
+
+/* ── the entrance (owner test 1; the lead's decision where the boards are silent, onboarding's motion: 8 up on the sharp ease, beats
+   --stagger apart and a little more). hello, once per launch: the ground is there; the mark arrives (a fade and a scale from .92), then
+   opens its eyes (behaviour.ts); the heading rises 8 and fades in, then the lede, then the actions; the way out and the glyphs last.
+   All of it within about 0.7 s. step: a later step's quieter rise, its parts in reading order one beat apart, the way out and the
+   glyphs standing. Reduced motion: nothing travels or scales, every part one plain short fade together. ── */
+.k7-setup[data-enter="hello"] [data-kit-part~="SetupMark"] { animation: k7-setup-arrive var(--dur-3) var(--ease-sharp) both; }
+.k7-setup[data-enter="hello"] .k7-setup__title { animation: k7-setup-rise var(--dur-3) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 4); }
+.k7-setup[data-enter="hello"] .k7-setup__lede { animation: k7-setup-rise var(--dur-3) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 5.5); }
+.k7-setup[data-enter="hello"] .k7-setup__acts { animation: k7-setup-rise var(--dur-3) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 7); }
+.k7-setup[data-enter="hello"] .k7-setup__skip, .k7-setup[data-enter="hello"] .k7-setup__wc { animation: k7-setup-fade var(--dur-2) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 8.5); }
+.k7-setup[data-enter="step"] .k7-setup__mark { animation: k7-setup-fade var(--dur-2) var(--ease-sharp) both; }
+.k7-setup[data-enter="step"] .k7-setup__title { animation: k7-setup-rise var(--dur-2) var(--ease-sharp) both; }
+.k7-setup[data-enter="step"] .k7-setup__lede { animation: k7-setup-rise var(--dur-2) var(--ease-sharp) both; animation-delay: var(--stagger); }
+.k7-setup[data-enter="step"] .k7-setup__notice,
+.k7-setup[data-enter="step"] .k7-setup__scene,
+.k7-setup[data-enter="step"] .k7-setup__body { animation: k7-setup-rise var(--dur-2) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 2); }
+.k7-setup[data-enter="step"] .k7-setup__acts { animation: k7-setup-rise var(--dur-2) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 3); }
+@keyframes k7-setup-arrive { from { opacity: 0; transform: scale(.92); } }
+@keyframes k7-setup-rise { from { opacity: 0; transform: translateY(var(--sp-2)); } }
+@keyframes k7-setup-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .k7-setup[data-enter] [data-kit-part~="SetupMark"], .k7-setup[data-enter] .k7-setup__title, .k7-setup[data-enter] .k7-setup__lede,
+  .k7-setup[data-enter] .k7-setup__notice, .k7-setup[data-enter] .k7-setup__scene, .k7-setup[data-enter] .k7-setup__body,
+  .k7-setup[data-enter] .k7-setup__acts, .k7-setup[data-enter="hello"] .k7-setup__skip, .k7-setup[data-enter="hello"] .k7-setup__wc {
+    animation: k7-setup-fade var(--dur-dip) var(--ease-out) both; animation-delay: 0s;
+  }
+}

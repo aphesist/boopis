@@ -194,7 +194,11 @@ const probe = async (page, checks, overlay, sigs = false) => {
   if (!(await page.evaluate(() => !!window.__labProbeV7))) await page.addScriptTag({ path: PROBE_V7 });
   const v7 = checks ? V7_CHECKS.filter((c) => checks.includes(c)) : V7_CHECKS;
   return page.evaluate(([c, t, ov, b, v7c, forced, targets, pairs, sg]) => {
-    for (const a of document.getAnimations()) if (typeof CSSTransition !== 'undefined' && a instanceof CSSTransition) { try { a.finish(); } catch { /* already done */ } }
+    /* and an entrance that has an end (a CSS animation that does not loop: reduced motion's short fade, owner test 1) is read where it ends */
+    for (const a of document.getAnimations()) {
+      const once = typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation && Number.isFinite(a.effect?.getComputedTiming?.().iterations ?? Infinity);
+      if ((typeof CSSTransition !== 'undefined' && a instanceof CSSTransition) || once) { try { a.finish(); } catch { /* already done */ } }
+    }
     const r = window.__labProbe.run({ checks: c, tokenNames: t, overlay: ov, brandAllow: b });
     const r7 = v7c.length || sg ? window.__labProbeV7.run({ checks: v7c, forced, targets, accentPairs: pairs, signatures: sg }) : { findings: [], sigs: [] };
     return { ...r, findings: [...(r.findings || []), ...r7.findings], sigs: r7.sigs };
@@ -214,6 +218,7 @@ async function axeRun(page) {
 async function axeRect(page, target) { return page.evaluate((t) => { try { const e = document.querySelector(t); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }; } catch { return null; } }, target); }
 
 async function shot(page, row) {
+  await page.evaluate(() => { for (const a of document.getAnimations()) if (typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation && Number.isFinite(a.effect?.getComputedTiming?.().iterations ?? Infinity)) { try { a.finish(); } catch { /* already done */ } } });
   await page.addStyleTag({ content: 'orb-avatar, .ui-hold__fx, canvas { visibility: hidden !important } * { caret-color: transparent !important; animation-play-state: paused !important }' });
   await settle(page, 60);
   const clip = await page.evaluate((app) => {

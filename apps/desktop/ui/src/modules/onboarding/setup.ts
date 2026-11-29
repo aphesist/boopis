@@ -164,10 +164,16 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       resolve();
     };
     /* ───────── drawing: one SetupPage per screen, its glyphs wired to the window ───────── */
+    /* the entrance (owner test 1): the hello screen builds up the first time it is drawn in this run (once per launch); a later step
+       rises in when the step changes (its heading); a redraw of the same step (a busy button, the unpack's figure) stands still */
+    let shown: string | null = null;
     const page = (o: Omit<SetupPageOpts, 'windowParts'>): void => {
       const keep = (document.activeElement as HTMLElement | null)?.dataset['setup'] ?? null;
       detach(); detachExtras(); detachExtras = () => undefined;
-      root.innerHTML = kit.html.setupPage({ ...o, windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } }) +
+      const step = o.title + '|' + (o.mark ?? 'top');
+      const enter: SetupPageOpts['enter'] = o.enter ?? (shown === null ? (screen.k === 'hello' ? 'hello' : 'step') : shown !== step ? 'step' : undefined);
+      shown = step;
+      root.innerHTML = kit.html.setupPage({ ...o, ...(enter ? { enter } : {}), windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } }) +
         /* the window is undecorated: a strip along its top moves it (and a double press there maximises it), under the glyphs */
         '<div class="hx-fr__bar" data-tauri-drag-region="deep"></div>';
       kit.wire(root);
