@@ -172,7 +172,7 @@ export function showDraftRow(on: boolean): void {
     const row = frag(kit.html.listRow({ variant: 'bot', title: d.name || 'New bot', sub: '', bot: { ...d, id: '__draft', name: d.name || 'New bot' }, current: S.sel === '__new', attrs: { 'data-value': '__draft' } }));
     row.classList.add('bt-row--draft');
     livenIn(row);
-    S.rowsEl.prepend(row);
+    S.rowsEl.append(row);   /* where the made bot stands in the roster (the boopis bot heads it): nothing moves on the next read */
     S.draftRow = { li: row, o: $('orb-avatar', row), name: $('.k7-lrow__title', row), btn: row };
   }
   paintDraftRow(); syncRoving();

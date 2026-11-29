@@ -195,6 +195,13 @@ describe('New bot opens the new bot’s chat at once (the owner, 29 November: li
     expect(q('.bt-rows [data-value="' + id + '"]')).toBe(draft);
     expect(q('.bt-iv [data-iv-name]').textContent).toBe((call?.args[0] as { name: string }).name);
   });
+  it('the boopis bot still heads the list: the new bot’s row stands where the roster puts it, last', async () => {
+    mount([{ ...atlas(), id: 'boopis', name: 'boopis' }, atlas()]); f.provider.info.unavailable = {};
+    f.hold = new Promise(() => undefined);
+    openNew();
+    expect([...document.querySelectorAll<HTMLElement>('.bt-rows > [data-kit~="ListRow"]')].map((r) => r.dataset['value'])).toEqual(['boopis', 'atlas', '__draft']);
+    await flush();
+  });
   it('an answer collapses its card to the question and the answer; the model’s acknowledgement and next card follow', async () => {
     f.interview = (req) => Promise.resolve(req.want === 'style' ? THIRD : NEXT);
     await start();
