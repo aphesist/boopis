@@ -2,8 +2,8 @@
    and a page to its right with a title, section heads and cards of rows. The nav is S39's order with Diagnostics last (board 14):
    General, Sessions, Bots, Models, Approvals, Connectors, Appearance, Keyboard, Diagnostics. A page whose feature is absent is not
    in the nav (rule 2: Approvals without the rules engine, Diagnostics outside the desktop app). Each page is built the first time it
-   shows and asked again every time it shows (what it reads moves while the dialog is closed). On Appearance the dialog steps to
-   the window's right edge and drops its scrim, so a change shows on the whole app as it is made (today's behaviour, kept). */
+   shows and asked again every time it shows (what it reads moves while the dialog is closed). The dialog stays centred with its scrim
+   on every page, Appearance too: a theme, accent, corners or size applies as it is picked and the dialog itself shows it (owner test 1). */
 import { kit } from '@boopis/ui';
 import { inTauri } from '../../host/bridge';
 import { data } from '../../data';
@@ -56,8 +56,8 @@ const pageHost = (): HTMLElement | null => dialog?.querySelector<HTMLElement>('.
 /** draw the dialog's frame into the shell's <dialog> (once; the nav is drawn again on every open, as pages come and go) */
 export function mountSettings(d: HTMLDialogElement): void {
   dialog = d;   /* a v7 root in the app's theme: the shell's syncV7Theme writes its data-ui and data-theme (V7_SURFACES) */
+  d.dataset['place'] = 'centre';   /* the lab's centre check reads it */
   drawFrame();
-  d.addEventListener('close', () => { d.removeAttribute('data-side'); });
 }
 function drawFrame(): void {
   const d = dialog; if (!d) return;
@@ -101,7 +101,6 @@ export function show(section?: string, o: { find?: string; focus?: string } = {}
   } else void page.refresh?.().catch((e: unknown) => { log.warn('the page did not refresh: ' + def.id, e); });
   for (const [id, p] of built) p.el.hidden = id !== def.id;
   host.scrollTop = 0;
-  d.toggleAttribute('data-side', def.id === 'appearance');
   if (o.find || o.focus) void page.reveal?.(o);
 }
 

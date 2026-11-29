@@ -81,12 +81,13 @@ describe('the dialog', () => {
     q<HTMLButtonElement>('[data-dialog-close]').click();
     expect(dlg.hasAttribute('open')).toBe(false);
   });
-  it('steps aside on Appearance (no scrim), and back on any other page', async () => {
+  it('stays centred with its scrim on every page, Appearance too (owner test 1: it no longer steps aside)', async () => {
     openSettings('appearance');
     await tick();
-    expect(dlg.hasAttribute('data-side')).toBe(true);
-    openSettings('general');
     expect(dlg.hasAttribute('data-side')).toBe(false);
+    expect(dlg.dataset['place']).toBe('centre');
+    openSettings('general');
+    expect(dlg.dataset['place']).toBe('centre');
   });
 });
 

@@ -1,12 +1,10 @@
 /* Settings (boards 14 and S39): placement only. The dialog's look is the kit's Dialog (large), its rows the kit's Card; this places the
-   kit's dialog in the shell's <dialog> (64 under the window's top as the boards draw it, centred; on Appearance at the right edge with no
-   scrim, so a change shows on the app) and lays out what a row holds at its end. */
+   kit's dialog in the shell's <dialog>, centred in the window on every page with its scrim (the owner overrides the boards' 64 from the
+   window's top, owner test 1), and lays out what a row holds at its end. */
 .hx-dialog.hx-settings { padding: 0; border: 0; background: transparent; color: inherit; overflow: visible;
-  width: min(var(--dialog-l), calc(100% - 2 * var(--sp-4))); height: min(700px, calc(100% - var(--drag-h) - var(--sp-2) - var(--sp-4))); max-width: none; max-height: none;
-  margin: calc(var(--drag-h) + var(--sp-2)) auto auto; }   /* boards 14 and S39: 900 by 700, 64 from the window's top */
+  width: min(var(--dialog-l), calc(100% - 2 * var(--sp-4))); height: min(700px, calc(100% - 2 * var(--sp-4))); max-width: none; max-height: none;
+  margin: auto; }   /* boards 14 and S39: 900 by 700; centred, equal margins on a short window (the page scrolls inside) */
 .hx-dialog.hx-settings::backdrop { background: var(--scrim); }
-.hx-dialog.hx-settings[data-side] { margin-right: var(--sp-3); }
-.hx-dialog.hx-settings[data-side]::backdrop { background: transparent; }
 .hx-settings > .k7-dialog { width: 100%; height: 100%; }
 .hx-settings .k7-dialog__page:focus { outline: none; }
 .hx-settings .k7-dialog__page > [hidden] { display: none; }

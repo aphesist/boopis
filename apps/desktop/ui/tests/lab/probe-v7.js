@@ -249,8 +249,8 @@
         const dx = eyesOf(logo).x - mid(acts).x;
         if (Math.abs(dx) > 1) add('centre', box, `the mark's eyes sit ${r1(dx)}px off the actions' centre line`);
       }
-      /* a Dialog the kit centres (data-place="centre"): its box's centre is the window's */
-      for (const d of document.querySelectorAll('[data-kit~="Dialog"][data-place="centre"]')) {
+      /* a dialog placed at the window's centre (data-place="centre": Settings, owner test 1): its box's centre is the window's */
+      for (const d of document.querySelectorAll('[data-place="centre"]')) {
         if (!vis(d)) continue;
         const c = mid(d), dx = c.x - innerWidth / 2, dy = c.y - innerHeight / 2;
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) add('centre', d, `the dialog's centre sits ${r1(dx)}px, ${r1(dy)}px from the window's`);
