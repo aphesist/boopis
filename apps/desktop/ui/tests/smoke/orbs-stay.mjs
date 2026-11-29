@@ -11,7 +11,7 @@ const WATCH = () => {
   const scan = (n, set) => { if (n.nodeType !== 1) return; if (n.tagName === 'ORB-AVATAR') set.add(n); for (const o of n.querySelectorAll?.('orb-avatar') ?? []) set.add(o); };
   new MutationObserver((ms) => { for (const m of ms) for (const n of m.removedNodes) scan(n, removed); }).observe(document.documentElement, { childList: true, subtree: true });
   const place = (o) => {
-    const r = o.closest('#hx-rail, #hx-list-bots, #hx-list-session, .hx-side__inner, #hx-dock, #hx-btn-title, #hx-chrome, #hx-right-shell, .bt-new, .bt-room, #hx-view-session, #hx-settings, #hx-store');
+    const r = o.closest('#hx-rail, #hx-list-bots, #hx-list-session, .hx-side__inner, .k7-dock__head, #hx-dock, #hx-btn-title, #hx-chrome, #hx-right-shell, .bt-new, .bt-room, #hx-view-session, #hx-settings, #hx-store');
     return r ? (r.id || r.className.split(' ')[0]) : 'other';
   };
   const key = (o) => place(o) + '|' + (o.closest('[data-bot]')?.getAttribute('data-bot') ?? o.closest('[data-value]')?.getAttribute('data-value') ?? o.closest('[data-gid]')?.getAttribute('data-gid') ?? o.getAttribute('label') ?? '?');
@@ -49,6 +49,14 @@ export async function orbsStay(env) {
     ['Settings opens over it', (p) => p.keyboard.press('Control+Comma')],
     ['Settings closes', (p) => p.keyboard.press('Escape')],
     ['the dock opens the asks and closes', async (p) => { await p.evaluate(() => __hx.dock()?.openAsks()); await p.waitForTimeout(700); await p.evaluate(() => __hx.dock()?.closeSession()); await p.keyboard.press('Escape'); }],
+    /* the dock's states and switches (finding 15 over the dock rework): its row's orbs and a card's head orb are made once */
+    ['the dock: back to Sessions', (p) => p.keyboard.press('Alt+1')],
+    ['the dock: a hover along the row', async (p) => { const r = await p.evaluate(() => { const b = document.querySelector('#hx-dock .k7-dock__row').getBoundingClientRect(); return [b.left, b.right, (b.top + b.bottom) / 2]; }); for (let x = r[0]; x < r[1]; x += 20) { await p.mouse.move(x, r[2]); await p.waitForTimeout(16); } await p.mouse.move(700, 300); }],
+    ['the dock: a card opens', (p) => p.evaluate(() => __hx.dock().openSession(__hx.dock().botAt(1)))],
+    ['the dock: the card switches between three bots, quickly', async (p) => { for (const n of [2, 3, 2, 3]) { await p.locator('#hx-dock .k7-dock__orb[data-bot="' + (await p.evaluate((k) => __hx.dock().botAt(k), n)) + '"]').click(); await p.waitForTimeout(60); } }],
+    ['the dock: the card closes', (p) => p.keyboard.press('Escape')],
+    ['the dock: compact and back', async (p) => { await p.evaluate(() => __hx.dock().setMode('compact')); await p.waitForTimeout(500); await p.evaluate(() => __hx.dock().setMode('normal')); }],
+    ['the dock: the asks open and fold', async (p) => { await p.evaluate(() => __hx.dock().openAsks()); await p.waitForTimeout(600); await p.evaluate(() => __hx.dock().setMode('normal')); }],
     ['the window resizes', async (p) => { await p.setViewportSize({ width: 1300, height: 860 }); await p.waitForTimeout(400); await p.setViewportSize({ width: 1440, height: 900 }); }],
     ['a minute idle', (p) => p.waitForTimeout(61000)],
     ['a bot is made', async (p) => { await p.evaluate(() => __hx.data().bots.create({ name: 'Made now', role: 'r', shape: 'circle', color: '#3b82f6', instructions: '' })); await p.waitForTimeout(1500); }]

@@ -10,7 +10,6 @@ import { wireChip } from './chip/behaviour';
 import { wireCommandPalette } from './command-palette/behaviour';
 import { wireComposer } from './composer/behaviour';
 import { wireDisclosure } from './disclosure/behaviour';
-import { paintDock } from './dock/behaviour';
 import { wireFieldGrow } from './field/behaviour';
 import { wireHoverBar } from './hover-bar/behaviour';
 import { wireTiles } from './tiles/behaviour';
@@ -48,7 +47,6 @@ const WIRES: ReadonlyArray<readonly [string, (el: HTMLElement) => void]> = [
   ['.k7-queue[data-variant="mod"]', wireQueue],                   /* queue/: a mod's band folds */
   ['.k7-mv', wireModView],                                        /* mod-view/ */
   ['.k7-setup[data-enter]', wireSetupPage],                       /* setup-page/: the hello entrance opens the mark's eyes */
-  ['.k7-dock', paintDock],                                        /* dock/ */
   ['.ui-orb[data-orb-rest]', wireRestOrb]                         /* avatar/: a bot at rest wakes under the pointer */
 ];
 /** wire every kit component under root (and root itself) once */

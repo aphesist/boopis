@@ -158,7 +158,7 @@ export async function dockPresence(env) {
     const early = await geo();
     await wait(1800);
     const idle = await geo();
-    check('presence', 'idle for its ten seconds, the row eases to compact: 48 tall on the window\'s edge, bots of 24 drawn at 24, the pill small, the composer where it was', !early.compact && idle.compact && idle.kind === 'compact' && idle.geom === 'fit,48,24,24' && Math.abs(idle.h - 48) <= 0.5 && idle.onEdge && idle.orb === 24 && idle.canvas === 24 && idle.pill === 24 && idle.w < row.w && idle.gap === row.gap, { early: early.compact, idle, row: { w: row.w, gap: row.gap } });
+    check('presence', 'idle for its ten seconds, the row eases to compact: 48 tall on the window\'s edge, bots of 24 drawn at 24, the pill small, the composer where it was', !early.compact && idle.compact && idle.kind === 'compact' && /^\d+,48,24,24$/.test(idle.geom) && +idle.geom.split(',')[0] === Math.round(idle.w) && Math.abs(idle.h - 48) <= 0.5 && idle.onEdge && idle.orb === 24 && idle.canvas === 24 && idle.pill === 24 && idle.w < row.w && idle.gap === row.gap, { early: early.compact, idle, row: { w: row.w, gap: row.gap } });
     const y = await page.evaluate(() => innerHeight - 20);
     await page.mouse.move(720, y); await wait(700);
     const back = await geo();

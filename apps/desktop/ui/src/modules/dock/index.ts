@@ -2,17 +2,24 @@
 
    What it is for: reaching your bots and their asks while you work in a session. It is the Sessions tab's alone (never in the
    Bots tab), and it is not drawn until you have a bot of your own (boopis alone does not count; a session alone never draws it).
-   One component, three geometries (the kit's): the row at rest (orbs 40, gap 14, 72 tall, its width fitting its content, at most
-   640: D01 B shows the bots that matter now, then "N more" to the Bots tab), and open (640 x 432) for the stack of asks (D03 C:
-   the amber ask pill at the row's end opens it) or a bot's card (its head, its last messages as Bubbles, its AskCard, a composer),
-   with the row under it as the switcher. A hover or focus names the bot and its state in the row's end slot. Removed with v7:
-   "+", the expanded roster, the pages (Run, Needs you, Scheduled, Context) and their nub, Arrange, the minimised pill, the
-   card's strip of mini orbs and the orb tooltips.
 
-   WebKitGTK (tests/e2e/dock_webkit.py): the row's live orbs are made once, in place, and never taken out of the page: a bot's rank
-   is its button's CSS `order`, a bot past the fit is out of the row but still drawn (`data-out`), a hover writes its size (`--s`, `--g`). Nothing is clipped with
-   `clip` or `clip-path`: the open panel clips by its own overflow, and the dock is centred on its anchor by layout, never by a
-   -50% translation.
+   One shape (the owner, 29 November: "it feels bad, looks bad, and is badly drawn"). Where the notch's edges are and where every orb
+   stands come from one function, the kit's `notchShape` (components/v7/dock/shape.ts), fed the count, the state and the open card's
+   lines: never a measured element, so there is no race with a layout that has not painted, and the same input always draws the same
+   shape. The orbs sit on the notch's centre axis with equal padding on both sides; the end slots (a hovered bot's name and state, or
+   the ask pill) stand on both sides at the same distance, so a hover never moves the orb under the pointer.
+
+   One motion. The dock's box takes the shape it is going to at once; what you see moves there:
+   - the slab's path follows a critically damped spring on its width, its height and how open it is (retargeted mid-flight, never
+     queued, never overshooting): one continuous shape from the row into a card or the asks and back;
+   - the orbs move by transform alone (their place from the axis, a gentle growth in place on a hover), by CSS transitions that
+     retarget from where they are;
+   - the open panel fades in once the shape has nearly reached it, and out before it shrinks, so nothing stands outside the black.
+   Reduced motion: the shape is there at once, and the panel fades in a short cross-fade.
+
+   WebKitGTK (tests/e2e/dock_webkit.py): the live orbs are made once, in place, and never taken out of the page (finding 15). A bot past
+   what fits is out of the row but still drawn (`data-out`). Nothing is clipped with `clip` or `clip-path`, nothing is centred by a
+   -50% translation. A card's head orb is made once and takes the next bot's look in place when the card changes bot (finding 17).
 
    Listens: hx:layout, hx:state, hx:theme, hx:nav, and the provider's bots and waits. Emits: hx:dock (the room the composer keeps
    above it), hx:bot-select. Every decision and message is a provider command. */
@@ -20,43 +27,48 @@ import { emit, on } from '../../core/bus';
 import { register, setDockApi } from '../../core/registry';
 import { getLayout, setState, state as appState } from '../../core/state';
 import { $$, clamp, isMac, onReducedChange, reduced } from '../../core/dom';
-import { announce, botLabel, botState, FACE_SCALE_MAX, kit, lookOf, oc, orbHtml, paintLook, repaintLook, restReact } from '@boopis/ui';
-import type { AskCardOpts, DockBot } from '@boopis/ui';
+import { announce, botLabel, botState, drawnColour, FACE_SCALE_MAX, kit, lookOf, oc, orbHtml, paintLook, repaintLook, restReact } from '@boopis/ui';
+import type { AskCardOpts, DockBot, DockLine, NotchShape } from '@boopis/ui';
 import { data } from '../../data';
 import type { Bot, ThreadMessage, Wait } from '../../data';
-import { asksOf, askWords, BOOPIS_ID, fit, ordered, ownBots, shows } from './model';
+import { asksOf, askWords, BOOPIS_ID, ordered, ownBots, shows } from './model';
 import { composeTools, later, mentionChips, micUnavailable, voiceNeedsSetup } from '../chat/compose';
 import { mentionCtx } from '../chat/refs';
 import { dockRoom } from './geometry';
 
-/* the kit's geometry (tokens.v7.json dock.geometry): the row, the compact row (board K08) and open */
-const G = kit.dockGeometry;
+/* the kit's geometry (shape.ts): the row, the compact row (board K08) and open */
+const G = kit.dockGeometry, P = kit.dockParts;
 const ROW = G.row, OPEN = G.open, COMPACT = G.compact;
-const GROW_EXTRA = ROW.grow[0] + 2 * ROW.grow[1] - 3 * ROW.orb;
+/** the slab's stage: an SVG as large as the largest shape, its foot on the dock's foot and its middle on the axis */
+const STAGE = { w: OPEN.w + 2 * OPEN.F, h: OPEN.h };
 /** "Compact dock when idle": how long nothing new has to need you, and nobody point at the dock, before the row eases to compact */
 const IDLE_MS = 10000;
-/** messages a bot's card shows */
-const LOG_N = 4;
+/** the 200 ms the dock's arrival and departure take (--dur-2) */
+const ROW_MS = 200;
 
 type Open = null | { kind: 'stack' } | { kind: 'card'; id: string };
 const S = {
   bots: [] as Bot[], threads: {} as Record<string, ThreadMessage[]>, waits: [] as Wait[], runs: new Set<string>(),
-  open: null as Open, hover: null as string | null, focus: null as string | null, /** the ask pill's width at rest (0 without one) */ pillW: 0,
+  open: null as Open, hover: null as string | null, focus: null as string | null,
   /** drawn now (risen), and wanted (it is rising or will) */
   shown: false, want: false, seq: 0,
   /** the row is in its compact geometry now (the setting on, and idle) */
   compact: false,
   /** bot ids in the row's order, and how many show */
   rank: [] as string[], fitN: 0,
-  timeScale: 1, mounted: false, width: 0
+  timeScale: 1, mounted: false, width: 0,
+  /** the shape the dock is going to (the box has it already; the slab is on its way) */
+  shape: null as NotchShape | null
 };
 const ph = (): HTMLElement => document.createElement('div');
 const X = {
   slot: ph(), root: ph(), dock: ph(), row: ph(), path: null as SVGPathElement | null, svg: null as SVGSVGElement | null,
-  more: null as HTMLElement | null, end: null as HTMLElement | null, panel: null as HTMLElement | null,
+  more: null as HTMLElement | null, end: null as HTMLElement | null,
+  /** the two panels, each made once: a bot's card (it changes bot in place) and the asks */
+  card: null as HTMLElement | null, stack: null as HTMLElement | null, cardBot: null as string | null,
   orbs: new Map<string, HTMLButtonElement>(), composers: new Map<string, CardComposer>()
 };
-/** a bot's composer in its card: the kit's one-row Composer in a slot of its own, kept per bot so a draft survives the card closing */
+/** a bot's composer in its card: the kit's dock Composer in a slot of its own, kept per bot so a draft survives the card closing */
 interface CardComposer { slot: HTMLElement; listening: boolean; draw(): void; stop(): void }
 const T = (ms: number): number => (reduced() ? 0 : ms / S.timeScale);
 const botById = (id: string | null | undefined): Bot | undefined => S.bots.find((b) => b.id === id);
@@ -65,34 +77,81 @@ const asks = (): Wait[] => asksOf(S.waits, S.bots);
 const stateWords = (b: Bot): [string, 'owe' | 'neutral'] => { const s = botState(b); return [s.word, s.attention ? 'owe' : 'neutral']; };
 const dockBot = (b: Bot): DockBot => ({ id: b.id, name: b.name, shape: b.shape, color: b.color, state: b.state, attention: b.attention, paused: b.paused, needs: !!botState(b).attention, ink: b.id === BOOPIS_ID });
 const HINT = `Enter opens its card, and ${isMac ? 'Command' : 'Control'}+Enter the full chat.`;
+const panelOf = (o: Open): HTMLElement | null => (o?.kind === 'card' ? X.card : o?.kind === 'stack' ? X.stack : null);
 
-/* ───────── the geometry: one set of attributes, the kit's ───────── */
-/** the dock takes a geometry: its attributes and size variables are the kit's own Dock's for that geometry (`kit.html.dock`) */
-function setKind(kind: 'row' | 'open' | 'compact'): void {
-  if (X.dock.dataset['dk'] === kind) return;
-  const tpl = document.createElement('template');
-  tpl.innerHTML = kit.html.dock({ kind, bots: [] });
-  const ref = tpl.content.firstElementChild;
-  if (!ref) return;
-  for (const n of ['data-dk', 'data-geom', 'data-pad']) X.dock.setAttribute(n, ref.getAttribute(n) ?? '');
-  for (const v of ['--dk-h', '--dk-r', '--dk-f', '--dk-pad', '--dk-gap', '--dk-max']) X.dock.style.setProperty(v, (ref as HTMLElement).style.getPropertyValue(v));
+/* ───────── the slab: one spring, retargeted, never queued ───────── */
+/** each channel is a critically damped spring (no overshoot) at its own rate: the width leads the height a little on the way out, so
+    the panel's room is there before its height is; `o` is how open the dock is (0 the row, 1 a panel), the panel's fade */
+const RATE = { w: 26, h: 18, o: 18 };
+const M = { w: 0, h: 0, o: 0, vw: 0, vh: 0, vo: 0, tw: 0, th: 0, to: 0, raf: 0, last: 0, at: 0 };
+/** the corner and flares of a shape `h` tall: the compact row's (24) at 48, the row's and the open dock's (30) from 72 */
+function cornerAt(h: number): { R: number; F: number } {
+  const t = clamp((h - COMPACT.h) / (ROW.h - COMPACT.h), 0, 1);
+  return { R: COMPACT.R + (ROW.R - COMPACT.R) * t, F: COMPACT.F + (ROW.F - COMPACT.F) * t };
 }
-/** the slab's path for the box as laid out now: its width follows the content and eases, its height grows to the open size */
-function paintSlab(w: number, h: number): void {
-  if (!X.svg || !X.path || !w || !h) return;
-  /* the corner and the flares are the geometry's (30; 24 in the compact row) and ease with its height between the two */
-  const t = clamp((h - COMPACT.h) / (ROW.h - COMPACT.h), 0, 1), F = COMPACT.F + (OPEN.F - COMPACT.F) * t, R = COMPACT.R + (OPEN.R - COMPACT.R) * t;
-  X.svg.setAttribute('viewBox', '0 0 ' + (w + 2 * F) + ' ' + h); X.svg.setAttribute('width', String(w + 2 * F)); X.svg.setAttribute('height', String(h));
-  X.svg.style.left = -F + 'px';
-  X.path.setAttribute('d', kit.dockParts.slab(w, h, R, F));
+/** the slab and the panels as the spring has them now: paint only (the path's `d`, the panels' opacity), nothing laid out */
+function paintSlab(): void {
+  if (!X.path) return;
+  const w = Math.max(0, M.w), h = Math.max(0, M.h), { R, F } = cornerAt(h);
+  if (w && h) {
+    X.path.setAttribute('d', P.slabFor({ w, h, R, F }, STAGE));
+    X.path.setAttribute('transform', 'translate(0 ' + (Math.round((STAGE.h - h) * 100) / 100) + ')');
+  }
+  /* the panel shows once the shape has nearly reached it (what it holds never stands outside the black), and goes before it shrinks */
+  const p = panelOf(S.open) ?? panelOf(lastOpen);
+  const a = reduced() ? (S.open ? 1 : 0) : clamp((Math.min(M.o, M.w / Math.max(1, OPEN.w)) - 0.82) / 0.18, 0, 1);
+  for (const el of [X.card, X.stack]) {
+    if (!el) continue;
+    const v = el === p ? a : 0;
+    const s = String(Math.round(v * 1000) / 1000);
+    if (el.style.opacity !== s) el.style.opacity = s;
+    const t = v >= 1 ? '' : 'translate(0px, ' + Math.round((1 - v) * 8) + 'px)';
+    if (el.style.transform !== t) el.style.transform = t;
+    const gone = v === 0 && (el !== panelOf(S.open));
+    if (el.hasAttribute('data-gone') !== gone) el.toggleAttribute('data-gone', gone);
+  }
+}
+/** the last panel open: it fades out with the shrinking shape after it was closed */
+let lastOpen: Open = null;
+function frame(now: number): void {
+  M.raf = 0;
+  let dt = Math.min(0.064, Math.max(0, (now - M.last) / 1000)) * S.timeScale;
+  M.last = now;
+  /* small fixed steps: a long frame (a busy machine) never throws the spring past its target */
+  while (dt > 0) {
+    const s = Math.min(dt, 0.004); dt -= s;
+    for (const k of ['w', 'h', 'o'] as const) {
+      const vk = ('v' + k) as 'vw' | 'vh' | 'vo', tk = ('t' + k) as 'tw' | 'th' | 'to', r = RATE[k];
+      M[vk] += (-r * r * (M[k] - M[tk]) - 2 * r * M[vk]) * s;
+      M[k] += M[vk] * s;
+    }
+  }
+  const near = (k: 'w' | 'h' | 'o', eps: number): boolean => Math.abs(M[k] - M[('t' + k) as 'tw']) < eps && Math.abs(M[('v' + k) as 'vw']) < eps * 4;
+  const done = near('w', 0.2) && near('h', 0.2) && near('o', 0.002);
+  if (done) { M.w = M.tw; M.h = M.th; M.o = M.to; M.vw = M.vh = M.vo = 0; }
+  paintSlab();
+  if (!done) M.raf = requestAnimationFrame(frame);
+  else if (!S.open) lastOpen = null;
+}
+/** the slab goes to a shape from wherever it is (and as fast as it is going): a new target mid-flight retargets it */
+function slabTo(sh: NotchShape, snap: boolean): void {
+  M.tw = sh.w; M.th = sh.h; M.to = S.open ? 1 : 0;
+  if (snap || reduced() || !M.w) {
+    M.w = M.tw; M.h = M.th; M.o = M.to; M.vw = M.vh = M.vo = 0;
+    if (M.raf) { cancelAnimationFrame(M.raf); M.raf = 0; }
+    if (!S.open) lastOpen = null;
+    paintSlab(); return;
+  }
+  if (!M.raf) { M.last = performance.now(); M.raf = requestAnimationFrame(frame); }
 }
 
 /* ───────── the row ───────── */
 function orbAttrs(b: Bot): Record<string, string> { return { 'aria-label': botLabel(b), 'aria-describedby': 'dk-hint' }; }
 /** a bot's orb: made once, in place in the row (an orb made in a template and moved in is not painted by its worker) */
 function addOrb(b: Bot): HTMLButtonElement {
-  const html = kit.dockParts.orb(dockBot(b), row().orb, { attrs: orbAttrs(b) });
-  if (X.more) X.more.insertAdjacentHTML('beforebegin', html); else X.row.insertAdjacentHTML('beforeend', html);
+  const html = P.orb(dockBot(b), row().orb, { attrs: orbAttrs(b) });
+  const orbs = X.row.querySelectorAll('.k7-dock__orb'), last = orbs[orbs.length - 1];
+  if (last) last.insertAdjacentHTML('afterend', html); else X.row.insertAdjacentHTML('afterbegin', html);
   const btn = X.row.querySelector<HTMLButtonElement>('.k7-dock__orb[data-bot="' + CSS.escape(b.id) + '"]');
   if (!btn) throw new Error('the dock could not draw ' + b.id);
   kit.wire(btn);
@@ -109,45 +168,40 @@ function patchOrb(b: Bot): void {
   const o = btn.querySelector('orb-avatar');
   if (o) { paintLook(o, lookOf(b)); restReact(o, X.composers.get(b.id)?.listening ? 'listening' : s.reaction); }
 }
-/** the end slot's own size, watched: the pill changes size with the geometry (small in the compact row) and with its font, sometimes
-    a frame after the row was fitted (where reduced motion cuts every transition to a millisecond): the row is fitted again then */
-let refit = 0;
-const endSize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { cancelAnimationFrame(refit); refit = requestAnimationFrame(() => { if (S.shown) layoutRow(); }); }) : null;   /* in the next frame: a fit inside the observer's own turn would loop it */
-/** the end slot: the hovered bot's name and state, else the ask pill, else nothing. A bot focused by the keyboard takes the Iris ring
-    and the slot keeps the pill (board DK1, "focus"): the pill is the row's last stop, so the keys reach it */
+/** what the end slots hold: the hovered bot's name and state (the full row), else the ask pill (the row and the compact row, not open) */
+function endWanted(): { html: string; sig: string } {
+  const who = S.open || S.compact ? undefined : botById(S.hover), a = asks();
+  if (who) { const [w, tone] = stateWords(who); return { html: P.cap(who.name, w, tone), sig: 'cap:' + who.id + ':' + w }; }
+  if (a.length && !S.open) { const t = askWords(a, nameOf); return { html: P.ask(t), sig: 'ask:' + t }; }
+  return { html: '', sig: '' };
+}
+/** the end slots, written in place when what they hold changes. A keyboard's focus on the pill that gives way goes to the first bot */
 function drawEnd(): void {
-  const who = botById(S.hover), a = asks();
-  /* the pill is the row's at rest: an open card or stack draws the row without it (K03, K04) */
-  const html = who ? kit.dockParts.cap(who.name, ...stateWords(who)) : a.length && !S.open ? kit.dockParts.ask(askWords(a, nameOf)) : '';
-  const sig = who ? 'cap:' + who.id + ':' + stateWords(who)[0] : html;
-  if (X.end?.dataset['sig'] === sig && (html !== '' || !X.end)) return;
-  /* the pill gives way to a hovered bot's name: a keyboard's focus on it goes to the row's first bot, never to the page */
-  const held = !!X.end && X.end === document.activeElement;
-  X.end?.remove(); X.end = null;
+  const want = endWanted();
+  if ((X.end?.dataset['sig'] ?? '') === want.sig) return;
+  const held = !!X.end && X.end.contains(document.activeElement);
+  for (const el of X.row.querySelectorAll('.k7-dock__cap, .k7-dock__ask')) el.remove();
+  X.end = null;
   if (held) visibleOrbs()[0]?.focus({ preventScroll: true });
-  if (!html) return;
-  X.row.insertAdjacentHTML('beforeend', html);
-  X.end = X.row.lastElementChild as HTMLElement;
-  endSize?.observe(X.end);
-  X.end.dataset['sig'] = sig;
-  X.end.style.order = '1001';
+  if (!want.html) return;
+  X.row.insertAdjacentHTML('beforeend', want.html);
+  const parts = [...X.row.querySelectorAll<HTMLElement>('.k7-dock__cap, .k7-dock__ask')];
+  X.end = parts[parts.length - 1] ?? null;
+  if (!X.end) return;
+  X.end.dataset['sig'] = want.sig;
+  if (!reduced()) for (const el of parts) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T(120), easing: 'linear' });
   /* one tab stop for the row (a toolbar): the arrows reach the pill */
-  if (X.end.matches('.k7-dock__ask')) { X.end.setAttribute('aria-label', askWords(a, nameOf) + ', open the asks'); X.end.tabIndex = -1; }
+  if (X.end.matches('.k7-dock__ask')) { X.end.setAttribute('aria-label', askWords(asks(), nameOf) + ', open the asks'); X.end.tabIndex = -1; }
 }
 function drawMore(n: number): void {
   if (!n) { X.more?.remove(); X.more = null; return; }
   if (X.more?.dataset['n'] === String(n)) return;
-  X.more?.remove();
-  X.row.insertAdjacentHTML('beforeend', kit.dockParts.more(n));
+  const was = X.more;
+  X.row.insertAdjacentHTML('beforeend', P.more(n));
   X.more = X.row.lastElementChild as HTMLElement;
-  X.more.dataset['n'] = String(n); X.more.dataset['act'] = 'more'; X.more.style.order = '1000'; X.more.tabIndex = -1;
+  if (was) { for (const v of ['--x', '--s']) X.more.style.setProperty(v, was.style.getPropertyValue(v)); was.remove(); }
+  X.more.dataset['n'] = String(n); X.more.dataset['act'] = 'more'; X.more.tabIndex = -1;
   kit.wire(X.more);
-}
-/** the sizes on the row now: the hovered orb 52, its neighbours 46, the rest 40 ("Grow bots on hover" off: all 40) */
-function sizeOf(i: number, hi: number): number {
-  if (S.compact) return COMPACT.orb;
-  if (hi < 0 || appState.orbGrow === false) return ROW.orb;
-  return i === hi ? ROW.grow[0] : Math.abs(i - hi) === 1 ? ROW.grow[1] : ROW.orb;
 }
 /** the row's geometry now: the row's, or the compact one's */
 const row = (): { w: number; h: number; pad: number; orb: number; gap: number } => (S.compact ? COMPACT : ROW);
@@ -155,43 +209,52 @@ const row = (): { w: number; h: number; pad: number; orb: number; gap: number } 
 function room(): number {
   const L = getLayout(), vw = innerWidth;
   const r = dockRoom({ centred: appState.dockCentred, viewportW: L ? L.viewportW : vw, centerX: L ? L.centerX : vw / 2, viewLeft: L ? L.viewLeft : 0, viewRight: L ? L.viewRight : vw, flare: OPEN.F });
-  return Math.min(S.compact ? COMPACT.w : ROW.w, r > 0 ? r : vw - 2 * OPEN.F);
+  return Math.min(OPEN.w, r > 0 ? r : vw - 2 * OPEN.F);
 }
-/** the least width a hovered bot's name takes in the end slot (the kit's `--dk-cap-min`) */
-const capMin = (): number => parseFloat(getComputedStyle(X.dock).getPropertyValue('--dk-cap-min')) || 150;
-/** order, fit, sizes and width: every bot's rank is its button's `order`, a bot past the fit is out of the row (`data-out`), the width is the content's */
-function layoutRow(): void {
+/** a card's lines: its bot's last messages */
+function logOf(id: string): DockLine[] {
+  return (S.threads[id] ?? []).filter((m): m is Extract<ThreadMessage, { kind: 'text' }> => m.kind === 'text' && !!m.text.trim()).slice(-G.card.lines).map((m) => ({ kind: m.who === 'you' ? 'user' : 'agent', text: m.text }));
+}
+/** the open notch's height for what is open: a card as tall as its lines (an ask: the open size), the asks the open size */
+function openH(): number {
+  const o = S.open; if (!o) return ROW.h;
+  if (o.kind === 'stack') return OPEN.h;
+  return P.cardHeight(logOf(o.id).length, asks().some((w) => w.bot === o.id));
+}
+/** the dock takes its shape: order and fit, then the one function's shape, written on the box and the row's items; the slab follows */
+function layoutRow(snap = false): void {
   const list = ordered(S.bots);
   S.rank = list.map((b) => b.id);
-  drawEnd();
-  const endW = X.end ? X.end.offsetWidth : 0;
-  let moreW = 0;
-  if (list.length > 1) { drawMore(list.length); moreW = X.more ? X.more.offsetWidth : 0; }
-  const g = row();
-  /* the end slot's room is the same at rest and under a hover, so a hover never changes which bots show: the ask pill's width (K05:
-     six bots, "13 more" and the pill fill the 640), or with no pill the least a hovered bot's name takes (`--dk-cap-min`). The
-     compact row names nobody */
-  const cap = !!X.end?.matches('.k7-dock__cap');
-  if (!cap) S.pillW = endW;
-  const endRoom = S.compact || S.pillW > 0 ? S.pillW : capMin();
-  const f = fit(list.length, { room: room(), pad: g.pad, orb: g.orb, gap: g.gap, grow: S.compact || appState.orbGrow === false ? 0 : GROW_EXTRA, end: endRoom, more: moreW });
+  const f = P.fit(list.length, room());
   S.fitN = f.shown;
   drawMore(f.more);
+  drawEnd();
   const vis = list.slice(0, f.shown), hi = vis.findIndex((b) => b.id === S.hover);
+  const kind = S.open ? 'open' : S.compact ? 'compact' : 'row';
+  const sh = P.shape({ kind, n: vis.length, more: f.more > 0, slot: !!X.end, hover: hi, grow: appState.orbGrow !== false, room: room(), openH: openH() });
+  S.shape = sh;
+  const items: HTMLElement[] = [];
   list.forEach((b, i) => {
     const btn = X.orbs.get(b.id); if (!btn) return;
-    btn.style.order = String(i);
+    btn.style.order = String(i);   /* its rank, for whoever reads the row's order */
     const show = i < f.shown;
-    /* a bot past what fits is out of the row (`data-out`: no room, not seen, inert), never `hidden`: see dock.css */
+    /* a bot past what fits is out of the row (`data-out`: not seen, inert), never `hidden`: see dock.css */
     if (btn.hasAttribute('data-out') === show) { btn.toggleAttribute('data-out', !show); btn.inert = !show; if (show) btn.removeAttribute('aria-hidden'); else btn.setAttribute('aria-hidden', 'true'); }
-    const s = show ? sizeOf(i, hi) : g.orb;
-    if (btn.style.getPropertyValue('--s') !== s + 'px') btn.style.setProperty('--s', s + 'px');
-    /* K02: a bot grown past 44 (the hovered one at 52, its neighbours at 46) is drawn without the small orbs' face scale, as the
-       board's still draws it, and takes it back at 40 (the lead, 26 November; ORBS.md: 1.25 for orbs of 44 and under) */
+    if (show) items.push(btn);
+    const s = show ? (sh.orbs[i]?.s ?? sh.orb) : sh.orb, was = parseFloat(btn.style.getPropertyValue('--s')) || s;
+    /* a new size (the row and the compact row) is drawn at once at the size it shows, and eases there by a scale from the old one */
+    if (was !== s && !snap && !reduced() && S.shown) btn.animate([{ transform: 'scale(' + (was / s) + ')' }, { transform: 'none' }], { duration: T(300), easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    if (!show) btn.style.setProperty('--s', s + 'px');
     const face = btn.querySelector('orb-avatar'), small = s <= FACE_SCALE_MAX;
     if (face && face.hasAttribute('face-scale') !== small) { if (small) face.setAttribute('face-scale', '1.25'); else face.removeAttribute('face-scale'); }
     btn.toggleAttribute('data-awake', show && i === hi);
   });
+  P.place(X.dock, sh, items, X.more, { rowH: ROW.h });
+  /* the open panel is as tall as the shape above the row; a panel closing keeps the height it had while it fades */
+  const op = panelOf(S.open), ph = (sh.h - ROW.h) + 'px';
+  if (op && op.style.getPropertyValue('--dk-ph') !== ph) op.style.setProperty('--dk-ph', ph);
+  if (sh.w !== S.width) S.width = sh.w;
+  X.dock.style.setProperty('--dk-rest', ROW.h + 'px');
   /* one tab stop: the focused orb, else the first */
   const stop = X.orbs.get(S.focus && vis.some((b) => b.id === S.focus) ? S.focus : vis[0]?.id ?? '');
   for (const btn of X.orbs.values()) {
@@ -199,27 +262,15 @@ function layoutRow(): void {
     if (btn.tabIndex !== t) btn.tabIndex = t;
     if (btn === stop) btn.setAttribute('data-hx-focus', 'dock'); else btn.removeAttribute('data-hx-focus');
   }
-  /* a hovered bot's name takes the room the row has left for it, never more: a row that is full (K05) cuts a long name sooner, and the
-     row never leaves the slab */
-  if (cap && X.end) {
-    const before = [...vis.map((_, i) => sizeOf(i, hi)), ...(f.more ? [X.more ? X.more.offsetWidth : moreW] : [])];
-    const left = Math.max(endRoom, room() - 2 * g.pad - before.reduce((a, b) => a + b, 0) - before.length * g.gap);
-    X.end.style.maxWidth = left + 'px'; X.end.style.minWidth = Math.min(capMin(), left) + 'px';
-  }
-  const items = [...vis.map((_, i) => sizeOf(i, hi)), ...(f.more ? [X.more ? X.more.offsetWidth : moreW] : []), ...(X.end ? [X.end.offsetWidth] : [])];
-  /* as the boards fit it (dockv7.js refit): the content's width, to a whole pixel */
-  const content = Math.round(2 * g.pad + items.reduce((a, b) => a + b, 0) + Math.max(0, items.length - 1) * g.gap);
-  const w = S.open ? Math.min(OPEN.w, room()) : content;
-  if (w !== S.width) { S.width = w; X.dock.style.width = w + 'px'; }
   centre();
+  slabTo(sh, snap || !S.shown);
   const cur = S.open?.kind === 'card' ? S.open.id : null;
   for (const [id, btn] of X.orbs) { if (id === cur) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current'); }
 }
 
-/** the dock on its centre line, to the device pixel. Its box is laid out on whole pixels (a box laid out on a half pixel has every
-    child snapped on its own: the slab a pixel one way, the pill a pixel the other), so where the centre line and an odd width leave
-    half a pixel, the layout takes the whole pixel right of true (`data-half`: dock.css) and a translation takes back what a device
-    pixel can show of it: half a pixel on a 2x screen, nothing at 1x. The boards centre it the same way (a translation of half its width) */
+/** the dock on its centre line, to the device pixel. The shape's width is even, so its halves are whole pixels; where the centre line
+    itself falls on a half pixel, the layout takes the whole pixel right of true (`data-half`: dock.css) and a translation takes back what
+    a device pixel can show of it: half a pixel on a 2x screen, nothing at 1x */
 function centre(): void {
   const L = getLayout(), cx = appState.dockCentred || !L ? innerWidth / 2 : L.centerX;
   const half = Math.abs(((2 * cx - S.width) % 2 + 2) % 2 - 1) < 0.01;
@@ -232,12 +283,11 @@ function centre(): void {
 
 /* ───────── compact when idle (board K08; Settings, General, "Compact dock when idle", off by default) ───────── */
 let idleTimer = 0;
-/** the row and the compact row are one dock in two geometries: 72 tall with bots of 40, or 48 with bots of 24 and the pill small */
+/** the row and the compact row are one dock in two shapes: 72 tall with bots of 40, or 48 with bots of 24 and the pill small */
 function setCompact(on: boolean): void {
   if (S.compact === on || (on && S.open)) return;
   S.compact = on;
   if (on) { awake(S.hover, false); S.hover = null; }
-  setKind(on ? 'compact' : 'row');
   layoutRow();
 }
 /** something woke the dock (a pointer on it, the focus in it, a new ask, a panel): the full row, and the count to idle starts again */
@@ -263,11 +313,9 @@ function askOpts(w: Wait): AskCardOpts {
     plain: true, rest: true, attrs: { 'data-wait': w.id }
   };
 }
-function logOf(id: string): { kind: 'user' | 'agent'; text: string }[] {
-  return (S.threads[id] ?? []).filter((m): m is Extract<ThreadMessage, { kind: 'text' }> => m.kind === 'text').slice(-LOG_N).map((m) => ({ kind: m.who === 'you' ? 'user' : 'agent', text: m.text }));
-}
-/** one composer per bot, kept so a draft survives: the kit's Composer (the one every chat has), sending to the bot's thread. "+" adds a
-    file as a chip, "@" names a teammate, the mic dictates (the bot's orbs listen meanwhile), Stop stops the bot's run */
+/** one composer per bot, kept so a draft survives: the kit's dock Composer (one line on the notch's black: the field, the mic, send),
+    sending to the bot's thread. "@" names a teammate, the mic dictates (the bot's orbs listen meanwhile), Stop stops the bot's run, and
+    Control+Enter opens the full chat in Bots */
 function composerFor(id: string): CardComposer | null {
   const b = botById(id); if (!b || data().info.unavailable['bots.send']) return null;
   const had = X.composers.get(id);
@@ -288,7 +336,7 @@ function composerFor(id: string): CardComposer | null {
   const listen = (on: boolean): void => {
     made.listening = on;
     const x = botById(id); if (x) patchOrb(x);
-    const head = S.open?.kind === 'card' && S.open.id === id ? X.panel?.querySelector('.k7-dock__head orb-avatar') : null;
+    const head = X.cardBot === id ? X.card?.querySelector('.k7-dock__head orb-avatar') : null;
     if (head) { if (on) head.setAttribute('reaction', 'listening'); else head.removeAttribute('reaction'); }
   };
   const made: CardComposer = {
@@ -296,104 +344,149 @@ function composerFor(id: string): CardComposer | null {
     draw() {
       const x = botById(id); if (!x) return;
       const keep = text()?.textContent ?? '';
-      slot.replaceChildren(kit.composer({ kind: 'dock', placeholder: 'Message ' + x.name, label: 'Message ' + x.name, hears: x.name, running: S.runs.has(id), voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(keep ? { text: keep } : {}) }));   /* K04: the dock's own composer, its primary circle white (the bot's fill is its bubbles') */
+      slot.replaceChildren(kit.composer({ kind: 'dock', placeholder: 'Message ' + x.name, label: 'Message ' + x.name, hears: x.name, running: S.runs.has(id), voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(keep ? { text: keep } : {}) }));
       tools.drawn();
     },
     stop() { tools.stop(); if (made.listening) listen(false); }
   };
-  const send = (ev: Event): void => {
+  slot.addEventListener('ui:send', (ev) => {
     const t = (ev as CustomEvent<{ text: string }>).detail.text, x = botById(id);
     if (!t || !x) return;
     data().bots.send(id, t, 'dock');
     announce(`Sent to ${x.name}`);
-  };
-  slot.addEventListener('ui:send', send);
-  slot.addEventListener('ui:steer', send);   /* ctrl Enter sends as Enter does until the keys get their own pass (owner, 25 November) */
+  });
+  slot.addEventListener('ui:steer', () => openInBots(id));   /* Control+Enter: the full chat */
   slot.addEventListener('ui:stop', () => { if (data().bots.stop(id)) announce('Stopped ' + nameOf(id)); });
   slot.addEventListener('ui:dictate', (ev) => listen((ev as CustomEvent<{ on: boolean }>).detail.on));
-  /* Esc while dictating stops dictating (the card stays), and alt+V switches the mic or talks while held: the kit Composer's own keys */
   made.draw();
   X.composers.set(id, made);
   return made;
 }
-function panelHTML(open: NonNullable<Open>): string {
-  if (open.kind === 'stack') return kit.dockParts.panel({ kind: 'stack', asks: asks().map(askOpts) });
-  const b = botById(open.id); if (!b) return '';
-  const w = asks().find((x) => x.bot === b.id);
-  return kit.dockParts.panel({ kind: 'card', bot: dockBot(b), state: stateWords(b)[0], log: logOf(b.id), ...(w ? { ask: askOpts(w) } : {}), composerHTML: '<div class="dk-composer-slot"></div>' });
-}
-/** the panel above the row, written in place (its orb is painted where it is made), then wired */
-function drawPanel(): void {
-  const open = S.open; if (!open) return;
-  const old = X.panel;
-  X.row.insertAdjacentHTML('beforebegin', panelHTML(open));
-  X.panel = X.row.previousElementSibling as HTMLElement;
-  old?.remove();
-  const p = X.panel;
+/** a panel, written in place above the row once (its orbs are painted where they are made) and wired */
+function makePanel(html: string): HTMLElement {
+  X.row.insertAdjacentHTML('beforebegin', html);
+  const p = X.row.previousElementSibling as HTMLElement;
   p.setAttribute('role', 'group');
-  p.dataset['open'] = open.kind;
-  const head = p.querySelector('.k7-dock__head');
-  const close = head?.querySelector<HTMLElement>('[aria-label="Close"]');
-  close?.setAttribute('data-act', 'close');
-  if (open.kind === 'card') {
-    const b = botById(open.id);
-    p.setAttribute('aria-label', 'Card of ' + (b?.name ?? ''));
-    close?.setAttribute('aria-label', 'Close the card of ' + (b?.name ?? ''));
-    const go = head?.querySelector<HTMLElement>('[aria-label="Open in Bots"]');
-    go?.setAttribute('data-act', 'open-chat'); go?.setAttribute('aria-label', 'Open ' + (b?.name ?? '') + ' in Bots');
-    const log = p.querySelector<HTMLElement>('.k7-dock__log');
-    if (log) { log.setAttribute('role', 'log'); log.setAttribute('aria-label', 'Recent messages with ' + (b?.name ?? '')); }
-    const slot = p.querySelector('.dk-composer-slot'), c = composerFor(open.id);
-    if (slot && c) slot.replaceWith(c.slot); else slot?.remove();
-  } else {
-    p.setAttribute('aria-label', 'Waiting on you');
-    close?.setAttribute('aria-label', 'Close the asks');
-  }
-  kit.wire(p);
-  p.scrollTop = p.scrollHeight;
+  p.style.opacity = '0';
+  p.toggleAttribute('data-gone', true);
+  return p;
 }
-/** a card's log follows the bot's thread in place */
-function drawLog(id: string): void {
-  if (S.open?.kind !== 'card' || S.open.id !== id || !X.panel) return;
-  const log = X.panel.querySelector<HTMLElement>('.k7-dock__log'); if (!log) return;
-  const tpl = document.createElement('template'); tpl.innerHTML = panelHTML(S.open);
-  const next = tpl.content.querySelector('.k7-dock__log');
-  if (next && next.innerHTML !== log.innerHTML) { log.innerHTML = next.innerHTML; X.panel.scrollTop = X.panel.scrollHeight; }
+/** the card's ask, its composer and its words for the bot it shows now */
+function fillCard(b: Bot): void {
+  const p = X.card; if (!p) return;
+  p.setAttribute('aria-label', 'Card of ' + b.name);
+  const head = p.querySelector('.k7-dock__head');
+  head?.querySelector('[data-act="close"]')?.setAttribute('aria-label', 'Close the card of ' + b.name);
+  head?.querySelector('[data-act="open-chat"]')?.setAttribute('aria-label', 'Open ' + b.name + ' in Bots');
+  const log = p.querySelector<HTMLElement>('.k7-dock__log');
+  if (log) { log.setAttribute('role', 'log'); log.setAttribute('aria-label', 'Recent messages with ' + b.name); }
+  drawCardAsk(b.id);
+  const slot = p.querySelector<HTMLElement>('.dk-composer-slot');
+  const c = composerFor(b.id);
+  if (slot && c && c.slot.parentElement !== slot) slot.replaceChildren(c.slot);
+  else if (slot && !c) slot.replaceChildren();
+}
+/** the card shows a bot: made once, then the same card takes the next bot in place. Its head orb takes the next bot's look (orb2 morphs
+    shape and colour, the title pill's transition: a poke for a new shape, a blink for a colour), its name, state and lines follow */
+function showCard(id: string): void {
+  const b = botById(id); if (!b) return;
+  if (!X.card) {
+    X.card = makePanel(P.panel({ kind: 'card', bot: dockBot(b), state: stateWords(b)[0], log: logOf(id), composerHTML: '<div class="dk-composer-slot"></div>' }));
+    const head = X.card.querySelector('.k7-dock__head');
+    head?.querySelector<HTMLElement>('[aria-label="Close"]')?.setAttribute('data-act', 'close');
+    head?.querySelector<HTMLElement>('[aria-label="Open in Bots"]')?.setAttribute('data-act', 'open-chat');
+    head?.querySelector('.ui-orb')?.setAttribute('data-bot', id);
+    kit.wire(X.card);
+  } else if (X.cardBot !== id) {
+    const orb = X.card.querySelector<HTMLElement>('.k7-dock__head orb-avatar');
+    if (orb) {
+      const reshape = orb.getAttribute('shape') !== (b.shape ?? 'circle'), recolour = orb.getAttribute('color') !== drawnColour(b.color ?? '');
+      orb.closest('.ui-orb')?.setAttribute('data-bot', id);   /* the bot's look changes reach it (repaintLook) */
+      paintLook(orb, lookOf(b));
+      if (!reduced()) { if (reshape) oc(orb, 'poke', 0.5, { react: false }); else if (recolour) oc(orb, 'blink'); }
+      orb.setAttribute('label', b.name);
+    }
+    const name = X.card.querySelector('.k7-dock__name'); if (name) name.textContent = b.name;
+    X.cardBot = id;
+    drawCardWords(b);
+    drawLog(id, true);
+  }
+  X.cardBot = id;
+  fillCard(b);
+}
+function drawCardWords(b: Bot): void {
+  const w = X.card?.querySelector('.k7-dock__head [data-kit~="StatusWord"]');
+  if (w) w.outerHTML = kit.html.statusWord({ text: stateWords(b)[0], tone: stateWords(b)[1] });
+}
+/** the card's ask comes and goes in place, over its composer; its composer keeps its draft and focus */
+function drawCardAsk(id: string): void {
+  const p = X.card; if (!p) return;
+  const had = p.querySelector<HTMLElement>('[data-kit~="AskCard"]'), w = asks().find((x) => x.bot === id);
+  if (had && had.dataset['wait'] !== w?.id) had.remove();
+  if (w && !p.querySelector('[data-wait="' + CSS.escape(w.id) + '"]')) {
+    p.querySelector('.dk-composer-slot')?.insertAdjacentHTML('beforebegin', kit.html.askCard(askOpts(w)));
+    kit.wire(p);
+  }
+}
+/** the asks: written again when they change (their cards are the asks, each a new one) */
+function drawStack(): void {
+  const html = P.panel({ kind: 'stack', asks: asks().map(askOpts) });
+  const old = X.stack;
+  X.stack = makePanel(html);
+  if (old) { X.stack.style.opacity = old.style.opacity; X.stack.style.transform = old.style.transform; X.stack.toggleAttribute('data-gone', old.hasAttribute('data-gone')); old.remove(); }
+  X.stack.setAttribute('aria-label', 'Waiting on you');
+  const close = X.stack.querySelector<HTMLElement>('.k7-dock__head [aria-label="Close"]');
+  close?.setAttribute('data-act', 'close'); close?.setAttribute('aria-label', 'Close the asks');
+  kit.wire(X.stack);
+}
+/** a card's lines follow the bot's thread in place */
+function drawLog(id: string, fade = false): void {
+  if (X.cardBot !== id || !X.card) return;
+  const log = X.card.querySelector<HTMLElement>('.k7-dock__log'); if (!log) return;
+  const html = P.log(logOf(id), nameOf(id));
+  if (log.innerHTML !== html) {
+    log.innerHTML = html;
+    if (fade && !reduced()) log.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: T(160), easing: 'linear' });
+  }
+  if (S.open?.kind === 'card' && S.open.id === id) layoutRow();   /* its height follows its lines */
 }
 function openPanel(open: NonNullable<Open>, focus = true): void {
   if (!S.shown) return;
   if (open.kind === 'card' && !botById(open.id)) return;
   if (open.kind === 'stack' && !asks().length) return;
   clearTimeout(idleTimer); S.compact = false;
-  S.open = open;
-  drawPanel();
-  setKind('open');
-  awake(S.hover, false); S.hover = null;
+  const was = S.open;
+  if (was?.kind === 'card') X.composers.get(was.id)?.stop();
+  S.open = open; lastOpen = open;
+  if (open.kind === 'card') showCard(open.id); else drawStack();
+  const p = panelOf(open);
+  for (const el of [X.card, X.stack]) if (el) { el.inert = el !== p; el.dataset['shown'] = el === p ? '' : 'no'; }
+  if (p) p.dataset['open'] = open.kind;
+  /* a panel taking another's place while the dock is open fades in at once (the shape is already open); reduced motion: every panel
+     comes in as a short cross-fade */
+  if (p && (reduced() ? !was : was && was.kind !== open.kind)) p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduced() ? 150 : T(160), easing: 'linear' });
   layoutRow();
   document.getElementById('hx-app')?.setAttribute('data-dock-open', open.kind);
   if (focus) {
-    const to = open.kind === 'card' ? X.panel?.querySelector<HTMLElement>('.k7-composer__text') : X.panel?.querySelector<HTMLElement>('[data-kit~="AskCard"] [data-hold]');
-    (to ?? X.panel?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
+    const to = open.kind === 'card' ? p?.querySelector<HTMLElement>('.k7-composer__text') : p?.querySelector<HTMLElement>('[data-kit~="AskCard"] [data-hold]');
+    (to ?? p?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
   }
+  if (p) p.scrollTop = p.scrollHeight;
   if (open.kind === 'card') announce('Card of ' + nameOf(open.id)); else announce('Waiting on you');
   emitDock();
 }
-/** back to the row: the panel shrinks with the slab (it clips by its own overflow) and goes once the slab has settled */
+/** back to the row: the panel fades as the shape shrinks around it, and is inert at once */
 function closePanel(refocus: boolean): void {
   const was = S.open; if (!was) return;
   S.open = null;
   document.getElementById('hx-app')?.removeAttribute('data-dock-open');
-  setKind('row');
-  layoutRow();
-  const p = X.panel; X.panel = null;
+  for (const el of [X.card, X.stack]) if (el) { el.inert = true; el.dataset['shown'] = 'no'; }
   if (was.kind === 'card') X.composers.get(was.id)?.stop();
-  if (p) { p.setAttribute('inert', ''); setTimeout(() => p.remove(), T(ROW_MS)); }
+  layoutRow();
   if (refocus) (was.kind === 'card' ? X.orbs.get(was.id) : (X.end?.matches('.k7-dock__ask') ? X.end : X.orbs.get(S.rank[0] ?? '')))?.focus({ preventScroll: true });
   emitDock();
   wake();
 }
-/** the 200 ms every change of the slab takes (--dur-2, --ease-sharp) */
-const ROW_MS = 200;
 function toggleCard(id: string): void {
   if (S.open?.kind === 'card' && S.open.id === id) closePanel(true); else openPanel({ kind: 'card', id });
 }
@@ -419,7 +512,7 @@ function follow(animate: boolean): void {
   const my = ++S.seq;
   if (want) {
     X.root.removeAttribute('inert'); X.root.removeAttribute('aria-hidden');
-    S.shown = true; layoutRow();
+    S.shown = true; layoutRow(true);
     emitDock();
     wake();
     if (!animate) { X.root.classList.add('is-snap'); X.root.dataset['in'] = ''; void X.root.offsetWidth; X.root.classList.remove('is-snap'); X.root.style.visibility = ''; return; }
@@ -479,8 +572,16 @@ function awake(id: string | null, on: boolean): void {
   o._hover = true;   /* restReact leaves a woken orb alone until the pointer has left */
   o.setAttribute('reaction', 'idle'); o.setAttribute('idle-motion', 'lively');
 }
-/** the last orb a pointer clicked, and when: a double-click opens that bot's full chat, wherever its second click lands (the first
-    click opened the card, and the row under the pointer has moved since) */
+/** the pointer over the dock: an orb of the row is hovered (it grows in place; nothing else moves, so the orb under the pointer is the
+    one a click opens), the panel hovers nothing, the notch's black between the orbs keeps what was hovered */
+function onPointer(e: PointerEvent): void {
+  if (e.pointerType === 'touch') return;
+  const t = e.target as Element;
+  const o = t.closest<HTMLElement>('.k7-dock__orb');
+  if (o && X.row.contains(o) && !o.hasAttribute('data-out')) setHover(o.dataset['bot'] ?? null);
+  else if (t.closest('.k7-dock__panel')) setHover(null);
+}
+/** the last orb a pointer clicked, and when: a double-click opens that bot's full chat, wherever its second click lands */
 let lastClick: { id: string; t: number } | null = null;
 const DOUBLE_MS = 500;
 function onClick(e: MouseEvent): void {
@@ -544,6 +645,7 @@ function onBots(): void {
       const i = S.bots.findIndex((x) => x.id === ev.id); if (i < 0) return;
       S.bots.splice(i, 1);
       if (S.open?.kind === 'card' && S.open.id === ev.id) closePanel(false);
+      if (X.cardBot === ev.id) { X.card?.remove(); X.card = null; X.cardBot = null; }
       const btn = X.orbs.get(ev.id); X.orbs.delete(ev.id);
       X.composers.get(ev.id)?.stop(); X.composers.delete(ev.id); S.runs.delete(ev.id);
       const last = !S.bots.length;
@@ -554,15 +656,17 @@ function onBots(): void {
       const look = lookOf(ev.bot); b.shape = look.shape; b.color = look.color;
       repaintLook(X.root, b.id, look);
       patchOrb(b);
+      if (X.cardBot === b.id) drawCardWords(b);
       layoutRow();
-      if (S.open?.kind === 'card' && S.open.id === b.id) { const w = X.panel?.querySelector('.k7-dock__head [data-kit~="StatusWord"]'); if (w) w.outerHTML = kit.html.statusWord({ text: stateWords(b)[0], tone: stateWords(b)[1] }); }
     } else if (ev.type === 'message') {
       if (ev.streaming || !botById(ev.botId)) return;
       (S.threads[ev.botId] ??= []).push(ev.message); drawLog(ev.botId);
     } else if (ev.type === 'message-end') {
       if (!botById(ev.botId)) return;
       const th = (S.threads[ev.botId] ??= []);
-      if (!th.find((x) => x.id === ev.messageId)) th.push({ kind: 'text', id: ev.messageId, who: ev.botId, t: new Date().toTimeString().slice(0, 5), text: ev.text });
+      const i = th.findIndex((x) => x.id === ev.messageId), m = th[i];
+      if (!m) th.push({ kind: 'text', id: ev.messageId, who: ev.botId, t: new Date().toTimeString().slice(0, 5), text: ev.text });
+      else if (m.kind === 'text') th[i] = { ...m, text: ev.text };
       drawLog(ev.botId);
     } else if (ev.type === 'thread') {
       if (!botById(ev.botId)) return;
@@ -577,16 +681,8 @@ function onBots(): void {
     if (ev.type === 'added') { if (!S.waits.some((w) => w.id === ev.wait.id)) { S.waits.push(ev.wait); if (asksOf([ev.wait], S.bots).length) wake(); } }   /* a new ask brings the row back */
     else S.waits = S.waits.filter((w) => w.id !== ev.id);
     const open = S.open;
-    if (open?.kind === 'stack') { if (asks().length) drawPanel(); else closePanel(X.root.contains(document.activeElement)); }
-    else if (open?.kind === 'card') {
-      /* the card's ask comes and goes in place; its composer keeps its draft and focus */
-      const had = X.panel?.querySelector<HTMLElement>('[data-kit~="AskCard"]'), w = asks().find((x) => x.bot === open.id);
-      if (had && had.dataset['wait'] !== w?.id) had.remove();
-      if (w && !X.panel?.querySelector('[data-wait="' + CSS.escape(w.id) + '"]')) {
-        X.panel?.querySelector('.dk-composer')?.insertAdjacentHTML('beforebegin', kit.html.askCard(askOpts(w)));
-        if (X.panel) kit.wire(X.panel);
-      }
-    }
+    if (open?.kind === 'stack') { if (asks().length) { drawStack(); if (X.stack) { X.stack.inert = false; X.stack.dataset['shown'] = ''; X.stack.dataset['open'] = 'stack'; } } else closePanel(X.root.contains(document.activeElement)); }
+    else if (open?.kind === 'card') drawCardAsk(open.id);
     layoutRow();
   });
 }
@@ -605,8 +701,10 @@ function build(slot: HTMLElement): void {
   X.row = X.dock.querySelector<HTMLElement>('.k7-dock__row') as HTMLElement;
   X.svg = X.dock.querySelector<SVGSVGElement>('.k7-dock__slab');
   X.path = X.svg?.querySelector('path') ?? null;
+  /* the stage: as large as the largest shape, once; the spring draws the path in it */
+  X.svg?.setAttribute('viewBox', '0 0 ' + STAGE.w + ' ' + STAGE.h); X.svg?.setAttribute('width', String(STAGE.w)); X.svg?.setAttribute('height', String(STAGE.h));
+  X.dock.style.setProperty('--dk-stage-w', STAGE.w + 'px'); X.dock.style.setProperty('--dk-stage-h', STAGE.h + 'px');
   for (const b of ordered(S.bots)) addOrb(b);
-  if (typeof ResizeObserver === 'function') new ResizeObserver((es) => { for (const e of es) { const s = e.borderBoxSize?.[0]; paintSlab(s ? s.inlineSize : X.dock.offsetWidth, s ? s.blockSize : X.dock.offsetHeight); } }).observe(X.dock, { box: 'border-box' });
 }
 
 function setTimeScale(f: number): void {
@@ -624,17 +722,21 @@ function mount(slot: HTMLElement): void {
   build(slot);
   S.mounted = true;
   X.root.style.visibility = 'hidden'; X.root.setAttribute('inert', ''); X.root.setAttribute('aria-hidden', 'true');
-  layoutRow();
+  layoutRow(true);
   follow(false);
   emitDock();
 
   X.root.addEventListener('click', onClick);
   X.root.addEventListener('keydown', onKey);
   X.root.addEventListener('ui:commit', (e) => { const card = (e.target as Element).closest<HTMLElement>('[data-wait]'); if (card) decide(card.dataset['wait'] ?? '', true); });
-  X.row.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const o = (e.target as Element).closest<HTMLElement>('.k7-dock__orb'); setHover(o ? o.dataset['bot'] ?? null : S.hover); });
-  X.row.addEventListener('pointerleave', () => setHover(null));
+  X.dock.addEventListener('pointerover', onPointer);
+  X.dock.addEventListener('pointermove', onPointer);
+  /* leaving the notch puts everything back: nothing stays grown */
+  X.dock.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') setHover(null); });
+  X.row.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && !X.dock.matches(':hover')) setHover(null); });
   /* pointing at the dock, or the focus coming into it, brings the full row back from compact */
   X.root.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') wake(); });
+  X.dock.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') wake(); });
   X.root.addEventListener('focusin', () => wake());
   X.row.addEventListener('focusin', (e) => { const o = (e.target as Element).closest<HTMLElement>('.k7-dock__orb'); const id = o && o.matches(':focus-visible') ? o.dataset['bot'] ?? null : null; for (const b of X.orbs.values()) b.toggleAttribute('data-focus', b === o && !!id); if (S.focus !== id) { S.focus = id; layoutRow(); } });
   X.row.addEventListener('focusout', (e) => { if (X.row.contains(e.relatedTarget as Node | null)) return; for (const b of X.orbs.values()) b.removeAttribute('data-focus'); if (S.focus) { S.focus = null; layoutRow(); } });
@@ -645,8 +747,7 @@ function mount(slot: HTMLElement): void {
     if (!t || X.root.contains(t) || t.closest('[data-floating], .k7-pop, .k7-tip')) return;
     closePanel(false);
   }, true);
-  if (document.fonts?.addEventListener) document.fonts.addEventListener('loadingdone', () => layoutRow());
-  onReducedChange(() => layoutRow());
+  onReducedChange(() => layoutRow(true));
   on('hx:layout', (l) => { if (typeof l.centerX === 'number') X.root.style.setProperty('--dk-cx', l.centerX + 'px'); layoutRow(); });
   on('hx:state', (ev) => {
     if (ev.changed.includes('orbGrow') || ev.changed.includes('dockCentred')) layoutRow();
@@ -661,7 +762,8 @@ function mount(slot: HTMLElement): void {
   });
   on('hx:nav', (n) => {
     if (n.region !== 'dock') return;
-    const all = S.open && X.panel ? $$<HTMLElement>('button:not([disabled])', X.panel) : visibleOrbs();
+    const p = panelOf(S.open);
+    const all = S.open && p ? $$<HTMLElement>('button:not([disabled])', p) : visibleOrbs();
     (n.action === 'last' ? all[all.length - 1] : all[0])?.focus({ preventScroll: true });
   });
   onBots();
@@ -671,11 +773,12 @@ register('dock', { mount });
 
 /** for tests: the dock is mounted once in the app's life; a test that mounts it again on a fresh page forgets the last one first */
 export function forgetDock(): void {
-  clearTimeout(idleTimer); cancelAnimationFrame(refit);
-  Object.assign(S, { bots: [], threads: {}, waits: [], open: null, hover: null, focus: null, pillW: 0, shown: false, want: false, seq: S.seq + 1, compact: false, rank: [], fitN: 0, timeScale: 1, mounted: false, width: 0 });
+  clearTimeout(idleTimer); if (M.raf) cancelAnimationFrame(M.raf);
+  Object.assign(M, { w: 0, h: 0, o: 0, vw: 0, vh: 0, vo: 0, tw: 0, th: 0, to: 0, raf: 0, last: 0 });
+  Object.assign(S, { bots: [], threads: {}, waits: [], open: null, hover: null, focus: null, shown: false, want: false, seq: S.seq + 1, compact: false, rank: [], fitN: 0, timeScale: 1, mounted: false, width: 0, shape: null });
   S.runs.clear(); X.orbs.clear(); X.composers.clear();
-  X.more = null; X.end = null; X.panel = null; X.path = null; X.svg = null;
-  sent = '';
+  X.more = null; X.end = null; X.card = null; X.stack = null; X.cardBot = null; X.path = null; X.svg = null;
+  lastOpen = null; sent = '';
 }
 
 /** what the shell, the lab and the tests may call */

@@ -83,23 +83,48 @@ describe('the row', () => {
       expect(b.querySelector('.ui-orb')?.hasAttribute('data-orb-rest')).toBe(true);
     }
   });
-  it('a hovered bot grows to 52 and its neighbours to 46; the end slot names it and its state; "Grow bots on hover" off keeps 40', () => {
+  it('a hovered bot grows in place (a scale about its centre) and nothing moves: its name left of the row, its state right; leaving puts it back; "Grow bots on hover" off keeps it 40', () => {
     mount({ needs: ['nina'] });
     dock().hover(null);
-    orb('kai').dispatchEvent(new MouseEvent('pointermove', { bubbles: true }));
-    expect(['nina', 'kai', 'moss', 'iris'].map((id) => orb(id).style.getPropertyValue('--s'))).toEqual(['46px', '52px', '46px', '40px']);
-    /* K02: a bot grown past 44 drops the small orbs' face scale, as the board's still draws it; at 40 it has it */
-    expect(['nina', 'kai', 'moss', 'iris'].map((id) => orb(id).querySelector('orb-avatar')?.getAttribute('face-scale') ?? null)).toEqual([null, null, null, '1.25']);
-    expect(q('#hx-dock .k7-dock__cap').textContent).toBe('kai' + 'idle');
+    const place = (): string[] => ['nina', 'kai', 'moss', 'iris'].map((id) => orb(id).style.getPropertyValue('--x'));
+    const at = place();
+    expect(at).toEqual(['-81px', '-27px', '27px', '81px']);   /* four orbs of 40, 14 apart, on the axis */
+    orb('kai').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+    expect(['nina', 'kai', 'moss', 'iris'].map((id) => orb(id).style.getPropertyValue('--k'))).toEqual(['1', '1.15', '1', '1']);
+    expect(['nina', 'kai', 'moss', 'iris'].map((id) => orb(id).style.getPropertyValue('--s'))).toEqual(['40px', '40px', '40px', '40px']);
+    expect(place()).toEqual(at);   /* E1: the orb under the pointer never slides away */
+    expect(all('#hx-dock .k7-dock__cap').map((c) => c.textContent)).toEqual(['kai', 'idle']);
     expect(document.querySelector('#hx-dock .k7-dock__ask')).toBeNull();
-    q('#hx-dock .k7-dock__row').dispatchEvent(new MouseEvent('pointerleave'));
-    expect(orb('kai').style.getPropertyValue('--s')).toBe('40px');
+    q('#hx-dock .k7-dock').dispatchEvent(new MouseEvent('pointerleave'));
+    expect(orb('kai').style.getPropertyValue('--k')).toBe('1');
     expect(q('#hx-dock .k7-dock__ask').textContent).toBe('nina needs you');
-    expect(['nina', 'kai', 'moss'].map((id) => orb(id).querySelector('orb-avatar')?.getAttribute('face-scale'))).toEqual(['1.25', '1.25', '1.25']);
     setState({ orbGrow: false });
-    orb('kai').dispatchEvent(new MouseEvent('pointermove', { bubbles: true }));
-    expect(orb('kai').style.getPropertyValue('--s')).toBe('40px');
-    expect(q('#hx-dock .k7-dock__cap').textContent).toBe('kai' + 'idle');
+    orb('kai').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+    expect(orb('kai').style.getPropertyValue('--k')).toBe('1');
+    expect(all('#hx-dock .k7-dock__cap').map((c) => c.textContent)).toEqual(['kai', 'idle']);
+  });
+  it('the orbs sit on the notch\'s axis with equal padding at every count, at rest, hovered, compact and open; the shape is the one function\'s', () => {
+    for (let n = 1; n <= 6; n++) {
+      const ids = ['nina', 'kai', 'moss', 'iris', 'atlas', 'terra'].slice(0, n);
+      mount({ ids });
+      const check = (kind: string): void => {
+        const k = q('#hx-dock .k7-dock'), w = Number((k.dataset['geom'] ?? '').split(',')[0]);
+        const xs = ids.map((id) => parseFloat(orb(id).style.getPropertyValue('--x'))), s = parseFloat(orb(ids[0] as string).style.getPropertyValue('--s'));
+        const left = w / 2 + Math.min(...xs) - s / 2, right = w / 2 - Math.max(...xs) - s / 2;
+        expect(Math.min(...xs) + Math.max(...xs), kind + ' ' + n).toBe(0);
+        expect(left, kind + ' ' + n).toBe(right);
+        expect(left, kind + ' ' + n).toBeGreaterThanOrEqual(kind === 'compact' ? 24 : kind === 'open' ? 8 : 30);
+      };
+      check('rest');
+      orb(ids[n - 1] as string).dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+      check('hover');
+      q('#hx-dock .k7-dock').dispatchEvent(new MouseEvent('pointerleave'));
+      dock().setMode('compact');
+      check('compact');
+      dock().setMode('normal');
+      dock().openSession(ids[0] as string);
+      check('open');
+    }
   });
   it('a bot at rest holds the pose; hovered it comes alive, and settles back when the pointer leaves; a bot in a state keeps its state', () => {
     mount({ needs: ['nina'], working: ['moss'] });
@@ -139,14 +164,14 @@ describe('the row', () => {
 });
 
 describe('a bot\'s card', () => {
-  it('a press opens it: the head, the last messages (yours in the bot\'s fill), its ask, its composer; the row keeps no pill and marks the bot', () => {
+  it('a press opens it: the head, the last messages one line each, its ask, its composer; the row keeps no pill and marks the bot', () => {
     mount({ needs: ['nina'] });
     orb('nina').click();
     expect(dock().state.open).toBe('card');
     expect(dock().state.card).toBe('nina');
     const p = q('#hx-dock .k7-dock__panel[data-open="card"]');
     expect(q('.k7-dock__name', p).textContent).toBe('nina');
-    expect(all('#hx-dock .k7-dock__log [data-kit~="Bubble"]').map((b) => b.textContent)).toEqual(['Ship 0.2.0 when the notes are in.', 'The notes are in. Staging is ready.']);
+    expect(all('#hx-dock .k7-dock__log .k7-dock__line').map((b) => b.textContent)).toEqual(['You' + 'Ship 0.2.0 when the notes are in.', 'nina' + 'The notes are in. Staging is ready.']);
     expect(q('[data-kit~="AskCard"]', p).getAttribute('data-wait')).toBe('w-nina');
     expect(q('[data-kit~="Composer"]', p).getAttribute('data-kind')).toBe('dock');
     expect(document.querySelector('#hx-dock .k7-dock__ask')).toBeNull();
@@ -168,11 +193,25 @@ describe('a bot\'s card', () => {
     expect(document.activeElement).toBe(orb('kai'));
     expect(q('#hx-app').hasAttribute('data-dock-open')).toBe(false);
   });
-  it('another bot\'s orb changes the card in place', () => {
-    mount();
-    orb('kai').click(); orb('moss').click();
+  it('another bot\'s orb changes the card in place (E2): the same card and its head orb take the next bot, as tall as its lines; never an empty void (E3)', () => {
+    mount({ needs: ['nina'] });
+    orb('kai').click();
+    const card = q('#hx-dock .k7-dock__panel[data-open="card"]'), head = q('.k7-dock__head orb-avatar', card);
+    expect(q('#hx-dock .k7-dock').getAttribute('data-geom')).toBe('640,208,30,30');   /* no messages yet: one quiet line */
+    expect(all('#hx-dock .k7-dock__log .k7-dock__line').map((l) => l.textContent)).toEqual(['No messages yet']);
+    orb('moss').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+    orb('moss').click();
     expect(dock().state.card).toBe('moss');
+    expect(q('#hx-dock .k7-dock__panel[data-open="card"]')).toBe(card);
+    expect(q('.k7-dock__head orb-avatar', card)).toBe(head);
+    expect(q('.k7-dock__name', card).textContent).toBe('moss');
+    expect(head.closest('.ui-orb')?.getAttribute('data-bot')).toBe('moss');
     expect(all('#hx-dock .k7-dock__panel:not([inert])')).toHaveLength(1);
+    orb('nina').click();
+    expect(q('.k7-dock__name', card).textContent).toBe('nina');
+    expect(q('#hx-dock .k7-dock').getAttribute('data-geom')).toBe('640,432,30,30');   /* an ask: the open size */
+    q('#hx-dock .k7-dock').dispatchEvent(new MouseEvent('pointerleave'));
+    expect(all('#hx-dock .k7-dock__orb').map((o) => o.style.getPropertyValue('--k'))).toEqual(['1', '1', '1', '1']);   /* leaving resets everything */
   });
   it('its composer sends to the bot and keeps a draft while the card is closed; Stop stops the bot\'s run', () => {
     mount();
@@ -305,7 +344,7 @@ describe('"Compact dock when idle" (K08)', () => {
     expect(dock().state.compact).toBe(true);
     const k = q('#hx-dock .k7-dock');
     expect(k.getAttribute('data-dk')).toBe('compact');
-    expect(k.getAttribute('data-geom')).toBe('fit,48,24,24');
+    expect(k.getAttribute('data-geom')).toBe('312,48,24,24');   /* 4 orbs of 24, 8 apart, 24 each side, the pill's slot on both sides */
     expect(orb('kai').style.getPropertyValue('--s')).toBe('24px');
     expect(q('#hx-dock .k7-dock__ask').textContent).toBe('nina needs you');
     /* a new ask */

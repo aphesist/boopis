@@ -42,8 +42,16 @@ describe('scene: Composer, Stop', () => {
     for (const kind of ['session', 'bot', 'room', 'dock'] as const) {
       const c = put(kit.composer({ kind, running: true }));
       const order = [...c.querySelectorAll('.k7-composer__box > button')].map((b) => (b.hasAttribute('data-plus') ? 'plus' : b.hasAttribute('data-stop') ? 'stop' : b.hasAttribute('data-mic') ? 'mic' : 'primary'));
-      expect(order).toEqual(['plus', 'stop', 'mic', 'primary']);
+      /* the dock's own composer has no "+" (owner, 29 November: "a lot simpler"): the field, then stop, mic, primary */
+      expect(order).toEqual(kind === 'dock' ? ['stop', 'mic', 'primary'] : ['plus', 'stop', 'mic', 'primary']);
     }
+  });
+  it('the dock\'s own is one line on the notch: no "+", no line under it, whatever it is given', () => {
+    const c = put(kit.composer({ kind: 'dock', line: [{ label: 'Model', value: 'sonnet' }], hint: 'a hint' }));
+    expect(c.querySelector('[data-plus]')).toBeNull();
+    expect(c.querySelector('.k7-composer__line')).toBeNull();
+    expect(c.querySelector('[role="textbox"]')?.getAttribute('aria-multiline')).toBe('false');
+    expect(put(kit.composer({ kind: 'bot' })).querySelector('[data-plus]')).not.toBeNull();
   });
   it('is named Stop, says its key, and fires ui:stop only while a turn runs', () => {
     const c = put(kit.composer({ kind: 'bot', running: true })), stop = vi.fn();

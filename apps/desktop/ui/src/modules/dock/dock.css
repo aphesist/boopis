@@ -4,7 +4,7 @@
    `.dk` is a 0x0 anchor on the bottom edge, on the column's centre line (or the window's middle with "Keep the dock centred in
    the window"). The Dock is centred on it by layout (insets of 100vw on both sides and auto margins), never by a -50% translation
    (WebKitGTK repainted such a child with only its left half; modules/dock/clip.guard.test.ts). Nothing is clipped with `clip` or
-   `clip-path`: the open panel clips by its own overflow as the slab grows and shrinks. */
+   `clip-path`: the open panel fades in once the slab has nearly reached it and out before it shrinks. */
 
 .dk {
   position: fixed;
@@ -26,28 +26,30 @@
   left: -100vw;
   right: -100vw;
   margin-inline: auto;
-  pointer-events: auto;
-  /* the slab's one motion (200 ms, --ease-sharp): its width follows its content, its height the open size, and it rises and sinks */
-  transition: width var(--dur-2) var(--ease-sharp), height var(--dur-2) var(--ease-sharp), translate var(--dur-2) var(--ease-sharp);
-  translate: var(--dk-nudge, 0px) calc(100% + var(--dk-f));
+  /* the box is the shape the dock is going to (shape.ts), at once and never animated: what you see moves there by the slab's path, and
+     the orbs by their own places (index.ts). Only what is drawn takes the pointer: the slab's path, the orbs, the slots and an open panel */
+  pointer-events: none;
+  transition: translate var(--dur-2) var(--ease-sharp);
+  translate: var(--dk-nudge, 0px) calc(var(--dk-rest, 100%) + var(--dk-f));
 }
 .dk[data-in] > .k7-dock { translate: var(--dk-nudge, 0px) 0; }
-/* a centre line and a width that leave half a pixel: the box is laid out on the whole pixel right of true, and `--dk-nudge` takes
-   back what a device pixel can show of it (index.ts `centre`). Never a -50% translation: clip.guard.test.ts */
+/* a centre line that leaves half a pixel: the box is laid out on the whole pixel right of true, and `--dk-nudge` takes back what a
+   device pixel can show of it (index.ts `centre`). Never a -50% translation: clip.guard.test.ts */
 .dk > .k7-dock[data-half] { right: calc(-100vw - 1px); }
 .dk.is-snap > .k7-dock, .dk.is-snap .k7-dock__orb { transition: none; }
+.dk .k7-dock__orb, .dk .k7-dock__row > [data-more], .dk .k7-dock__ask { pointer-events: auto; }
+.dk .k7-dock__cap { pointer-events: none; }
 
-/* a bot past what fits is out of the row: no room, not seen, inert (index.ts), but still drawn. Never `hidden` or `display: none`:
-   an orb is not drawn while it has no box, and WebKitGTK showed the two bots that join the row when the asks open as empty circles
-   until their worker's next commit (tests/e2e/dock_webkit.py, "the asks keep both halves as they open") */
-.dk .k7-dock__orb[data-out] { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; }
-/* a long name in the end slot is cut (and whole in the orb's accessible name); the slot never takes more than the room kept for it */
-.dk .k7-dock__cap { overflow: hidden; }
-.dk .k7-dock__cap > b { max-width: calc(var(--dk-orb) * 4); overflow: hidden; text-overflow: ellipsis; }
+/* a bot past what fits is out of the row: not seen, inert (index.ts), but still drawn. Never `hidden` or `display: none`: an orb is
+   not drawn while it has no box, and WebKitGTK showed the bots that join the row as empty circles until their worker's next commit
+   (tests/e2e/dock_webkit.py, "the asks keep both halves as they open") */
+.dk .k7-dock__orb[data-out] { position: absolute; opacity: 0; pointer-events: none; }
 
-/* the open panel takes the room above the row and clips by its own overflow while the slab grows from the row and back */
-.dk .k7-dock__panel { overflow-x: hidden; }
-.dk .k7-dock__panel > .dk-composer { flex: none; }
+/* an open panel stands above the row at the height the shape gives it, and fades with the shape (index.ts `paintSlab`); one that is not
+   shown takes no pointer */
+.dk .k7-dock__panel { height: var(--dk-ph, var(--dk-panel)); overflow-x: hidden; pointer-events: auto; }
+.dk .k7-dock__panel[data-gone], .dk .k7-dock__panel[data-shown="no"] { pointer-events: none; }
+.dk .k7-dock__panel .dk-composer-slot, .dk .k7-dock__panel .dk-composer { flex: none; }
 
 /* the session's composer steps aside while the dock shows the stack or a card (fades out, focus in the dock), until Esc */
 .hx[data-dock-open] .ss-composer { opacity: 0; pointer-events: none; transition: opacity var(--dur-1) var(--ease); }

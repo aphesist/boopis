@@ -1,47 +1,70 @@
-/* The v7 dock (DESIGN-SYSTEM.md v7 21.4; dockv7.js). Black in both themes, flush, its flares; its inside the dark theme (dock.ts
-   sets data-theme="dark" on it). Height, corner, flares, padding, orb size and gap never change; a row's width fits its content. */
+/* The v7 dock (DESIGN-SYSTEM.md v7 21.4). Black in both themes, flush, its flares; its inside the dark theme (dock.ts sets
+   data-theme="dark" on it). Where everything stands is shape.ts (`notchShape`), written as variables: the box is the shape (`--dk-w`,
+   `--dk-h`), each item of the row stands at its centre's offset from the axis (`--x`) at its size (`--s`) and scale (`--k`), the end
+   slots at `--dk-slot-x`. Nothing here is laid out by its content, so nothing waits for a measurement; what moves moves by transform. */
 .k7-dock {
-  position: relative; display: inline-flex; flex-direction: column; justify-content: flex-end; width: max-content; max-width: var(--dk-max); height: var(--dk-h);
-  color: var(--text); background: transparent; isolation: isolate; transition: width var(--dur-2) var(--ease-sharp);
+  position: relative; display: block; width: var(--dk-w); height: var(--dk-h); box-sizing: border-box;
+  color: var(--text); background: transparent; isolation: isolate;
 }
-.k7-dock[data-dk="open"] { width: var(--dk-max); }
-.k7-dock__slab { position: absolute; top: 0; left: calc(-1 * var(--dk-f)); z-index: -1; overflow: visible; fill: var(--dock-bg); }
-.k7-dock__row { display: flex; align-items: center; justify-content: center; gap: var(--dk-gap); flex: none; height: var(--dk-row-h); padding: 0 var(--dk-pad); box-sizing: border-box; }
-.k7-dock[data-dk="compact"] .k7-dock__row { height: var(--dk-compact-h); }
-.k7-dock[data-dk="open"] .k7-dock__row { padding: 0 var(--dk-r); }
-.k7-dock__orb { position: relative; display: inline-grid; place-items: center; flex: none; width: var(--s); height: var(--s); border-radius: var(--r-pill);
-  transition: width var(--dur-2) var(--ease-sharp), height var(--dur-2) var(--ease-sharp); }
-/* the orb fills its button and is drawn at the size it shows: a hover grows the button, and the orb with it (never a larger picture scaled down) */
+/* the slab: an SVG of the stage's size, its foot on the dock's foot and its middle on the axis; the path is the shape */
+.k7-dock__slab { position: absolute; bottom: 0; left: 50%; margin-left: calc(var(--dk-stage-w) / -2); z-index: -1; overflow: visible; fill: var(--dock-bg); pointer-events: none; }
+.k7-dock__slab > path { pointer-events: auto; }   /* the notch itself takes the pointer: a click on its black never reaches what is under it */
+
+/* the row: a band at the notch's foot; its items stand on its middle line, each at its place from the axis */
+.k7-dock__row { position: absolute; left: 0; right: 0; bottom: 0; height: var(--dk-row); }
+.k7-dock__orb, .k7-dock__row > [data-more] {
+  position: absolute; left: 50%; top: 50%; flex: none; box-sizing: border-box;
+  translate: var(--x, 0px) var(--y, 0px); scale: var(--k, 1);
+  transition: translate var(--dur-3) var(--spring), scale var(--dur-2) var(--spring), opacity var(--dur-2) var(--ease-sharp);
+}
+.k7-dock__orb { display: grid; place-items: center; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); border-radius: var(--r-pill); }
+/* the orb fills its button and is drawn at the size it shows; a hover scales the button about its own centre */
 .k7-dock__orb > .ui-orb { width: 100%; height: 100%; }
 .k7-dock__orb > .ui-orb > orb-avatar { width: 100% !important; height: 100% !important; }   /* over the width its `size` attribute writes on the element itself */
 .k7-dock__orb[data-focus] { outline: var(--focus-w) solid var(--focus); outline-offset: var(--gap-xs); }
+/* "N more": a chip of the shape's width, its words centred and cut where they run out */
+.k7-dock__row > [data-more] { width: var(--s); height: var(--ctl-card); margin: calc(var(--ctl-card) / -2) 0 0 calc(var(--s) / -2); justify-content: center; padding: 0 var(--sp-1); }
+.k7-dock__row > [data-more] .k7-chip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* dockv7's `.dk7-flag`: 1 px out at the right, 1 px down */
 .k7-dock__orb .k7-flag { right: calc(-1 * var(--mark-thick)); top: var(--mark-thick); bottom: auto; box-shadow: 0 0 0 var(--gap-hair) var(--dock-bg); }
 .k7-dock[data-dk="compact"] .k7-dock__orb .k7-flag { width: var(--gap-s); height: var(--gap-s); }
 /* the open bot is marked by the accent dot under its orb */
 .k7-dock__orb[aria-current="true"]::after { content: ''; position: absolute; left: 50%; bottom: calc(-1 * var(--gap-row)); width: var(--sp-1); height: var(--sp-1); margin-left: calc(-1 * var(--gap-hair)); border-radius: var(--r-pill); background: var(--accent-text); }
-/* the ask pill (D03 C): amber, at the row's end; small in the compact dock */
-.k7-dock__ask { display: inline-flex; align-items: center; gap: var(--gap-s); flex: none; height: var(--ctl-card); padding: 0 var(--sp-3); border-radius: var(--r-pill); background: var(--owe-soft); color: var(--owe-text); font-size: var(--fs-s); line-height: var(--lh-s); white-space: nowrap; }
-.k7-dock__ask > .k7-dot { background: var(--owe); }
-.k7-dock[data-dk="compact"] .k7-dock__ask { height: var(--dk-orb-compact); padding: 0 var(--gap-row); font-size: var(--fs-xs); line-height: var(--lh-xs); gap: var(--dk-ask-gap-compact); }
+
+/* the end slots, either side of the orbs at the same distance: a hovered bot's name (left, against the orbs) and its state (right), or the
+   ask pill (right). Of the shape's width; what is longer is cut */
+.k7-dock__cap, .k7-dock__ask { position: absolute; top: 50%; left: 50%; max-width: var(--dk-slot-w); height: var(--ctl-card); margin-top: calc(var(--ctl-card) / -2); box-sizing: border-box; white-space: nowrap; translate: var(--dk-slot-x) var(--y, 0px); }
+.k7-dock__cap { display: flex; align-items: center; width: var(--dk-slot-w); padding: 0 var(--sp-1); font-size: var(--fs-s); line-height: var(--lh-s); }
+.k7-dock__cap[data-side="start"] { justify-content: flex-end; translate: calc(-1 * var(--dk-slot-x) - var(--dk-slot-w)) var(--y, 0px); }
+.k7-dock__cap > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--text); }
+.k7-dock__cap > .k7-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* the ask pill (D03 C): amber; small in the compact dock */
+.k7-dock__ask { display: inline-flex; align-items: center; gap: var(--gap-s); padding: 0 var(--sp-3); border-radius: var(--r-pill); background: var(--owe-soft); color: var(--owe-text); font-size: var(--fs-s); line-height: var(--lh-s); }
+.k7-dock__ask > .k7-dot { flex: none; background: var(--owe); }
+.k7-dock__ask-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.k7-dock[data-dk="compact"] .k7-dock__ask { height: var(--dk-orb-compact); margin-top: calc(var(--dk-orb-compact) / -2); padding: 0 var(--gap-row); font-size: var(--fs-xs); line-height: var(--lh-xs); gap: var(--dk-ask-gap-compact); }
 .k7-dock[data-dk="compact"] .k7-dock__ask > .k7-dot { width: var(--gap-s); height: var(--gap-s); }
-/* a hover names the bot and its state in the row's end slot (a tooltip would cover the composer's line) */
-.k7-dock__cap { display: inline-flex; align-items: center; gap: var(--gap-s); flex: none; min-width: var(--dk-cap-min); height: var(--ctl-card); padding: 0 var(--sp-1); box-sizing: border-box; font-size: var(--fs-s); line-height: var(--lh-s); white-space: nowrap; }
-.k7-dock__cap > b { font-weight: 500; color: var(--text); }
-/* open: 640 x 432; the panel takes the room above the row, its content on an 8 inset from the top */
-.k7-dock[data-dk="open"] { height: var(--dk-open-h); }
-.k7-dock__panel { display: flex; flex-direction: column; gap: var(--sp-2); flex: 1 1 0; min-height: 0; padding: var(--dk-inset) var(--dk-inset) 0; overflow-y: auto; overscroll-behavior: contain; }
-.k7-dock__head { display: flex; align-items: center; gap: var(--sp-2); flex: none; height: var(--composer-h); padding: 0 var(--sp-2); }
-/* where the card is taller than the room (a phone's width) its log scrolls under the head, which stays at the top on the dock's ground (6f) */
+
+/* open: the panel takes the room above the row (the shape's height less the row's), its content on an 8 inset */
+.k7-dock__panel {
+  position: absolute; left: 0; right: 0; bottom: var(--dk-row); height: var(--dk-panel); box-sizing: border-box;
+  display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--dk-inset) var(--dk-inset) 0; overflow-y: auto; overscroll-behavior: contain;
+}
+.k7-dock__head { display: flex; align-items: center; gap: var(--sp-2); flex: none; height: var(--ctl); padding: 0 var(--sp-2); }
+/* where the panel is taller than the room its content scrolls under the head, which stays at the top on the dock's ground */
 .k7-dock__panel > .k7-dock__head { position: sticky; top: 0; z-index: 1; background: var(--dock-bg); }
 .k7-dock__title { font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); padding-inline-start: var(--sp-1); }
 .k7-dock__count { font-size: var(--fs-2xs); color: var(--text-dim); }
 .k7-dock__name { font-size: var(--fs-m); line-height: var(--lh-m); font-weight: 500; margin-inline-start: var(--gap-hair);
-  /* a long name stays on the head's one line, cut with an ellipsis (whole in the card's name), never wrapping over the log (lab, pages/window at 390) */
+  /* a long name stays on the head's one line, cut with an ellipsis (whole in the card's name) */
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* the card's messages take the room the card has: its ask and its composer stay at the card's foot, 12 over the row as K04 draws
-   them, and a card with no messages yet is empty above them (the lead, 26 November) */
-.k7-dock__log { flex: 1 0 auto; padding: var(--sp-1) var(--sp-1) 0; }
+/* a bot's card: its last messages, one line each (who, then what), quiet on the black; the card is as tall as its lines (shape.ts) */
+.k7-dock__log { display: flex; flex-direction: column; flex: 1 0 auto; min-width: 0; }
+.k7-dock__line { display: flex; align-items: center; gap: var(--sp-2); flex: none; height: var(--ctl-s); padding: 0 var(--sp-2); min-width: 0; font-size: var(--fs-s); line-height: var(--lh-s); white-space: nowrap; }
+.k7-dock__who { flex: none; max-width: 30%; overflow: hidden; text-overflow: ellipsis; color: var(--text-quiet); }
+.k7-dock__said { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
+.k7-dock__line[data-kind="agent"] .k7-dock__said { color: var(--text); }
+.k7-dock__line[data-empty] { color: var(--text-quiet); }
 .k7-dock__panel:has(> .k7-dock__log) { padding-bottom: var(--sp-3); }
 /* K03, K04 (dockv7.js `.dk7-q`): an ask is as wide as the panel, its words 6 over its Well */
 .k7-dock__panel > .k7-ask { width: auto; max-width: none; flex: none; }
@@ -54,4 +77,5 @@
 /* dockv7.js `approval`: Deny's key is the kit's own 20, 4 after the gap */
 .k7-dock__panel > .k7-ask .k7-ask__answers .k7-chip > .k7-keys { margin-inline-start: var(--sp-1); }
 .k7-dock__panel > .k7-ask .k7-ask__answers .k7-chip .k7-kbd { height: var(--kbd-h); }
-.k7-dock__panel > .k7-composer { flex: none; }
+.k7-dock__panel > .k7-composer, .k7-dock__panel > .dk-composer { flex: none; }
+@media (prefers-reduced-motion: reduce) { .k7-dock__orb, .k7-dock__row > [data-more] { transition: opacity var(--dur-1) linear; } }

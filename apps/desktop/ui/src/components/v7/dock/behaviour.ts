@@ -1,22 +1,30 @@
-/* Dock: its behaviour, moved as it was from wire.ts; wire.ts wires it on every Dock once (docs/kit/RULES.md). State lives in ARIA and data attributes. */
-import { slabPath } from '../../squircle-path';
-import { DOCK_GEOMETRY } from './dock';
-import type { DockKind } from './dock';
+/* Dock: its behaviour (docs/kit/RULES.md). The still dock's markup already holds its shape (dock.ts); a live dock that changes shape
+   writes the new one with `placeDock`, the same variables the markup writes, so both draw a shape one way. State lives in ARIA and data
+   attributes. */
+import type { NotchShape } from './shape';
 
-/** draw a row or compact dock's slab for its laid-out width (the width fits the content, 21.4): one path per size, written once */
-export function paintDock(d: HTMLElement): void {
-  const kind = d.getAttribute('data-dk') as DockKind | null;
-  if (!kind || kind === 'open') return;
-  const g = DOCK_GEOMETRY[kind];
-  const draw = (): void => {
-    const w = d.offsetWidth, h = g.h;
-    if (!w || d.dataset['dkW'] === String(w)) return;
-    d.dataset['dkW'] = String(w);
-    const svg = d.querySelector('.k7-dock__slab'), path = svg?.querySelector('path');
-    if (!svg || !path) return;
-    svg.setAttribute('viewBox', '0 0 ' + (w + 2 * g.F) + ' ' + h); svg.setAttribute('width', String(w + 2 * g.F)); svg.setAttribute('height', String(h));
-    path.setAttribute('d', slabPath(w, h, g.R, g.F));
-  };
-  draw();
-  if (typeof ResizeObserver === 'function') new ResizeObserver(draw).observe(d);
+const px = (v: number): string => (Math.round(v * 100) / 100) + 'px';
+const set = (el: HTMLElement, name: string, v: string): void => { if (el.style.getPropertyValue(name) !== v) el.style.setProperty(name, v); };
+
+/** write a shape on a dock: its box, its row's band, its end slots, and each item's place (`items[i]` stands where `sh.orbs[i]` says;
+    `more` where "N more" goes). Only what changed is written, and nothing is measured */
+export function placeDock(d: HTMLElement, sh: NotchShape, items: readonly HTMLElement[], more?: HTMLElement | null, o: { rowH?: number } = {}): void {
+  if (d.dataset['dk'] !== sh.kind) d.dataset['dk'] = sh.kind;
+  const geom = sh.w + ',' + sh.h + ',' + sh.R + ',' + sh.F;
+  if (d.dataset['geom'] !== geom) d.dataset['geom'] = geom;
+  if (d.dataset['pad'] !== String(sh.pad)) d.dataset['pad'] = String(sh.pad);
+  const band = o.rowH ?? sh.rowH;
+  set(d, '--dk-w', sh.w + 'px'); set(d, '--dk-h', sh.h + 'px'); set(d, '--dk-row', band + 'px'); set(d, '--dk-panel', (sh.h - sh.rowH) + 'px');
+  set(d, '--dk-r', sh.R + 'px'); set(d, '--dk-f', sh.F + 'px');
+  const row = d.querySelector<HTMLElement>(':scope > .k7-dock__row');
+  if (row) {
+    /* a row in a band taller than its own (the compact row in the row's band) stands on its own middle line: down by the difference */
+    set(row, '--y', px((band - sh.rowH) / 2));
+    if (sh.slot) { set(row, '--dk-slot-x', px(sh.slot.x)); set(row, '--dk-slot-w', px(sh.slot.w)); }
+  }
+  items.forEach((el, i) => {
+    const p = sh.orbs[i]; if (!p) return;
+    set(el, '--x', px(p.x)); set(el, '--s', px(p.s)); set(el, '--k', String(p.k));
+  });
+  if (more && sh.more) { set(more, '--x', px(sh.more.x + sh.more.w / 2)); set(more, '--s', px(sh.more.w)); }
 }

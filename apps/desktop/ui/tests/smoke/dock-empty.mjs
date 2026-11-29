@@ -26,7 +26,7 @@ const MEASURE = () => {
   const root = document.querySelector('#hx-dock .dk'), k = root.querySelector('.k7-dock'), svg = k.querySelector('.k7-dock__slab');
   const live = (sel) => [...root.querySelectorAll(sel)].filter((e) => !e.closest('[hidden], [data-out]') && e.getClientRects().length > 0);
   const items = live('.k7-dock__row > *').map((e) => ({ cls: e.className.toString().replace('k7-reset ', '').slice(0, 20), ...r(e) }));
-  return { body: r(k), svg: r(svg), d: svg.querySelector('path').getAttribute('d'), items, orbs: live('.k7-dock__orb').length, add: live('[aria-label*="New bot"], .dk-add, [data-act="add"]').length, geom: k.dataset.geom, kind: k.dataset.dk, innerH: innerHeight };
+  return { body: r(k), svg: r(svg), path: r(svg.querySelector('path')), d: svg.querySelector('path').getAttribute('d'), items, orbs: live('.k7-dock__orb').length, add: live('[aria-label*="New bot"], .dk-add, [data-act="add"]').length, geom: k.dataset.geom, kind: k.dataset.dk, innerH: innerHeight };
 };
 
 export async function dockEmpty(env) {
@@ -48,12 +48,15 @@ export async function dockEmpty(env) {
     /* the dock with the default bots: the row's geometry */
     const page = await s.fresh({ settle: 1200 });
     const m = await page.evaluate(MEASURE);
-    check('dock', 'with bots the dock is the row: the kit\'s Dock in its row geometry, with bots in it and no "+"', m.kind === 'row' && m.geom === 'fit,72,30,30' && m.orbs > 3 && m.add === 0, { kind: m.kind, geom: m.geom, orbs: m.orbs, add: m.add });
-    check('dock', 'the slab is 72 tall, flush to the window\'s edge, and as wide as its content (at most 640)', Math.abs(m.body.h - 72) <= 0.5 && Math.abs(m.body.b - m.innerH) <= 0.5 && m.body.w <= 640.5 && m.body.w > 200, m.body);
-    const left = Math.min(...m.items.map((k) => k.l)) - m.body.l, right = m.body.r - Math.max(...m.items.map((k) => k.r));
-    check('dock', 'its width is its content\'s: the first and last things in the row sit 30 from the slab\'s sides, out of the corner zones', Math.abs(left - 30) <= 0.5 && Math.abs(right - 30) <= 0.5, { left, right });
+    check('dock', 'with bots the dock is the row: the kit\'s Dock in its row geometry (its shape written as width,72,30,30), with bots in it and no "+"', m.kind === 'row' && /^\d+,72,30,30$/.test(m.geom) && +m.geom.split(',')[0] === Math.round(m.body.w) && m.orbs > 3 && m.add === 0, { kind: m.kind, geom: m.geom, orbs: m.orbs, add: m.add });
+    check('dock', 'the slab is 72 tall, flush to the window\'s edge, and as wide as its shape (at most 640)', Math.abs(m.body.h - 72) <= 0.5 && Math.abs(m.body.b - m.innerH) <= 0.5 && m.body.w <= 640.5 && m.body.w > 200, m.body);
+    /* the bots (and "N more") are one group on the notch's axis, the same distance from both sides; the end slots stand either side of it */
+    const group = m.items.filter((k) => /k7-dock__orb|k7-chip/.test(k.cls));
+    const left = Math.min(...group.map((k) => k.l)) - m.body.l, right = m.body.r - Math.max(...group.map((k) => k.r));
+    const outL = Math.min(...m.items.map((k) => k.l)) - m.body.l, outR = m.body.r - Math.max(...m.items.map((k) => k.r));
+    check('dock', 'its bots sit on its centre axis: the same padding on both sides, and nothing in the row nearer than 30 to the slab\'s sides (out of the corner zones)', Math.abs(left - right) <= 0.5 && outL >= 29.5 && outR >= 29.5, { left, right, outL, outR });
     check('dock', 'everything in the row is inside the slab\'s body, top to bottom', m.items.every((k) => k.t >= m.body.t && k.b <= m.body.b + 0.5 && k.l >= m.body.l && k.r <= m.body.r), m.items.map((k) => [k.cls, Math.round(k.t - m.body.t), Math.round(m.body.b - k.b)]));
-    check('dock', 'no tombstone: the slab\'s drawn path is the body plus its two 30 flares, with a flat top between the corners', Math.abs(m.svg.w - (m.body.w + 60)) <= 0.5 && m.body.w > 2 * 30 + 8 && /^M0 72/.test(m.d), { svg: m.svg.w, body: m.body.w, d: m.d.slice(0, 24) });
+    check('dock', 'no tombstone: the slab\'s drawn path is the body plus its two 30 flares, with a flat top between the corners, on the body', Math.abs(m.path.w - (m.body.w + 60)) <= 0.5 && Math.abs(m.path.l - (m.body.l - 30)) <= 0.5 && Math.abs(m.path.h - 72) <= 0.5 && m.body.w > 2 * 30 + 8, { path: m.path, body: m.body });
     await page.screenshot({ path: join(OUT, 'dock-row.png'), clip: { x: Math.max(0, (m.body.l + m.body.r) / 2 - 400), y: m.body.t - 60, width: 800, height: m.body.h + 60 } });
     check('dock', 'no console errors', page.errors.length === 0, page.errors);
   });

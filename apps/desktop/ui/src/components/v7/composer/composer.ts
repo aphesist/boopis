@@ -44,7 +44,7 @@ export function composer(o: ComposerOpts): string {
   /* Stop (owner, 25 November): a tinted 28 circle with a filled rounded square, at the start of the right cluster while a turn runs:
      [stop] [mic] [primary]. It is there only then, takes its own place (the text gives the width), and is the one way Stop is shown */
   const stop = '<button class="k7-reset k7-ib k7-composer__stop"' + kitAttrs('IconButton') + attrs({ type: 'button', 'data-variant': 'tinted', 'data-stop': '', 'aria-label': 'Stop', 'data-tip': 'Stop', 'data-kbd': o.stopKeys ?? 'mod+period', 'aria-keyshortcuts': o.stopKeys === 'esc' ? 'Escape' : 'Control+.' }) + '><span class="k7-composer__stop-glyph" aria-hidden="true"></span></button>';
-  const line = (o.line ?? []).length || o.hint || o.hintEnd
+  const line = k !== 'dock' && ((o.line ?? []).length || o.hint || o.hintEnd)
     ? '<div class="k7-composer__line">' + (o.line ?? []).filter((x) => !x.end).map((x) => x.plain
       ? (x.still ? '<span class="k7-composer__item"' + attrs({ 'aria-label': x.label + ': ' + x.value, 'data-fold': x.fold ? '' : null, ...(x.attrs ?? {}) }) : '<button class="k7-reset k7-composer__item" type="button"' + attrs({ 'aria-label': x.label + ': ' + x.value, 'data-model': x.model ? '' : null, 'data-fold': x.fold ? '' : null, ...(x.attrs ?? {}) })) + '>' +
         (x.model ? markHTML(x.model, { size: 12, label: false }) : x.icon ? glyph(x.icon) : '') + '<span' + (x.mono ? ' class="k7-mono"' : '') + '>' + esc(x.value) + '</span>' + (x.ticks != null ? ticks5(x.ticks) : '') + (x.still ? '</span>' : '</button>')
@@ -54,8 +54,10 @@ export function composer(o: ComposerOpts): string {
     : '';
   return '<div class="k7-composer"' + kitAttrs('Composer', { 'data-kind': k, 'data-typed': typed ? '' : null, 'data-running': o.running ? '' : null, 'data-voice-setup': o.voiceSetup ? '' : null, 'data-mic-off': o.micOff ? '' : null, 'data-queue-off': o.queueOff ? '' : null, 'data-hears': o.hears || null, ...(o.attrs ?? {}) }) + '>' +
     '<div class="k7-composer__box" data-sq data-sq-mode="frame" data-mark-context>' +
-    iconButton({ icon: 'plus', label: 'Add a file', variant: 'tinted', attrs: { 'data-plus': '' } }) +
-    '<div class="k7-composer__text" contenteditable="plaintext-only" tabindex="0" role="textbox" aria-multiline="true"' + attrs({ 'aria-label': o.label ?? ph, 'data-placeholder': ph }) + '>' + (o.textHTML ?? esc(o.text ?? '')) + '</div>' +
+    /* the dock's own (owner, 29 November: "a lot simpler and more on theme with the notch"): one line on the notch's black, the field, the
+       mic and send; no "+", no line under it */
+    (k === 'dock' ? '' : iconButton({ icon: 'plus', label: 'Add a file', variant: 'tinted', attrs: { 'data-plus': '' } })) +
+    '<div class="k7-composer__text" contenteditable="plaintext-only" tabindex="0" role="textbox"' + attrs({ 'aria-multiline': k === 'dock' ? 'false' : 'true' }) + attrs({ 'aria-label': o.label ?? ph, 'data-placeholder': ph }) + '>' + (o.textHTML ?? esc(o.text ?? '')) + '</div>' +
     stop + (k === 'notch' ? '' : iconButton({ icon: 'mic', label: 'Dictate', variant: 'tinted', pressed: false, keys: 'alt+V', attrs: { 'data-mic': '' } })) + send +
     /* listening (owner test 1, 16): the line becomes × / the wave with the words over it / ✓ while the mic is on (listening.ts) */
     (k === 'notch' ? '' : '<div class="k7-composer__listen" aria-hidden="true">' + iconButton({ icon: 'close', label: 'Cancel dictation', variant: 'tinted', keys: 'Escape', attrs: { 'data-listen': 'cancel', tabindex: '-1' } }) +
@@ -99,7 +101,7 @@ export const contract = defineContract<ComposerOpts>({
   ],
   parts: ['k7-composer__box', 'k7-composer__text', 'k7-composer__line', 'k7-composer__stop'],
   tokens: [
-    '--bg-3', '--composer-h', '--composer-line', '--composer-max-h', '--composer-pad', '--ctl', '--ctl-s', '--dur-1', '--dur-2', '--dur-dip', '--dur-word', '--sp-6', '--ease-out',
+    '--bg-1', '--bg-3', '--line-strong', '--gap-xs', '--r-pill', '--fs-s', '--lh-s', '--composer-h', '--composer-line', '--composer-max-h', '--composer-pad', '--ctl', '--ctl-s', '--dur-1', '--dur-2', '--dur-dip', '--dur-word', '--sp-6', '--ease-out',
     '--focus', '--fs-m', '--fs-xs', '--gap-hair', '--gap-s', '--hl', '--lh-m', '--line-field', '--notch-ctl', '--pad-kbd',
     '--pad-text', '--r-bubble', '--r-composer', '--r-stop', '--r-xs', '--shadow-composer', '--sp-1', '--sp-2', '--sp-3',
     '--stop-glyph', '--text', '--text-dim', '--text-quiet'

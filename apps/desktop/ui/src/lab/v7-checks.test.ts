@@ -173,13 +173,26 @@ describe('sweep', () => {
 });
 
 describe('same-component', () => {
-  const dock = (geom: string, w: number) => `<div data-kit="Dock" data-dk="row" data-geom="${geom}" data-pad="30" style="width:${w}px;height:72px;background:#000"><div data-kit-part="DockRow" style="display:flex;column-gap:14px;padding:0 30px;height:72px;align-items:center"><i style="width:40px;height:40px;display:block;background:#555"></i><i style="width:40px;height:40px;display:block;background:#555"></i></div></div>`;
-  it('gives two docks of different geometry different signatures, and flags a dock that does not fit its content', async () => {
-    const r = await probe(page(dock('640x72 r30', 154) + dock('640x72 r24', 154)), [], { signatures: true });
+  /* a dock as the kit draws it (components/v7/dock): a box of the shape's size, its slab's path the body plus its flares, its items
+     placed from the axis; `xs` the orbs' left edges in the box, `pathW` the drawn body (the shape's width unless a misdraw cuts it) */
+  const dock = (geom: string, w: number, xs: number[], pathW = w) => {
+    const f = Number(geom.split(',')[3]);
+    return `<div data-kit="Dock" data-dk="row" data-geom="${geom}" data-pad="30" style="position:relative;width:${w}px;height:72px;--dk-f:${f}px;margin:20px 60px">` +
+      `<svg class="k7-dock__slab" width="${pathW + 2 * f}" height="72" style="position:absolute;left:${(w - pathW) / 2 - f}px;bottom:0;overflow:visible"><path d="M0 0H${pathW + 2 * f}V72H0Z" fill="#000"/></svg>` +
+      `<div data-kit-part="DockRow" style="position:absolute;left:0;right:0;bottom:0;height:72px">` +
+      xs.map((x) => `<button class="k7-dock__orb" style="position:absolute;left:${x}px;top:16px;width:40px;height:40px;background:#555"></button>`).join('') + '</div></div>';
+  };
+  it('gives two docks of different geometry different signatures, and passes bots on the notch\'s axis inside it', async () => {
+    const r = await probe(page(dock('154,72,30,30', 154, [30, 84]) + dock('154,72,24,24', 154, [30, 84])), [], { signatures: true });
     const geoms = new Set(r.sigs.filter((s) => s[0] === 'dock:row').map((s) => s[1]));
     expect(geoms.size).toBe(2);
     expect(of(r, 'same-component')).toEqual([]);
-    expect(of(await probe(page(dock('640x72 r30', 300)), [], { signatures: true }), 'same-component').some((m) => /does not fit its content/.test(m))).toBe(true);
+  });
+  it('flags bots off the notch\'s axis (the owner: "it doesn\'t center the bots inside of it")', async () => {
+    expect(of(await probe(page(dock('300,72,30,30', 300, [30, 84])), [], { signatures: true }), 'same-component').some((m) => /off its centre axis/.test(m))).toBe(true);
+  });
+  it('flags an orb outside the notch as drawn (the owner: "the notch is cut short and the orbs spill outside it")', async () => {
+    expect(of(await probe(page(dock('154,72,30,30', 154, [30, 84], 60)), [], { signatures: true }), 'same-component').some((m) => /outside its notch/.test(m))).toBe(true);
   });
   it('flags a dock drawn outside the one component', async () => {
     expect(of(await probe(page('<div data-kit="Dock" style="height:72px;background:#000">bots</div>'), [], { signatures: true }), 'same-component')).toHaveLength(1);

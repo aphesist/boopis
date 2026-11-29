@@ -37,7 +37,14 @@ Phases:
   only what lay left of the centre line was painted again. So in every snapshot of this phase, the panel must hold
   content right of the dock's centre line wherever it holds some left of it;
 - presence (a first install, `?fixture=fresh`): no dock at all; a session alone draws none; the first bot makes it rise
-  in; a second bot joins the row in place.
+  in; a second bot joins the row in place;
+- shape (a first install, then one to six bots made in turn): the dock's one shape function (components/v7/dock/shape.ts) is
+  what WebKitGTK draws. At rest, with the last bot hovered, with a card open and closed again, once the motion has settled:
+  the slab's drawn path is exactly the shape the function gave (`data-geom`: its width, height, corner and flares), the bots
+  sit on the notch's centre axis with the same padding on both sides, and every orb stands inside the notch.
+
+And in every snapshot of every phase, every orb that can be judged stands inside the notch as it is drawn in that snapshot (the
+owner's "it's random how fucked up it can draw itself": the notch cut short, the orbs spilling out of it).
 
 Gone with the v7 dock, and with them their phases: the expanded roster, the minimised pill, the pages (Run, Needs you,
 Scheduled) and the "Dock pages" arrange panel.
@@ -79,6 +86,7 @@ MIN_ORB = 16  # px: an orb smaller than this has no centre to judge
 ORB_LIT = 3  # luminance above which a pixel of an orb is drawn: the slab is 0, and the darkest orb is well above 3
 MIN_ORB_LIT = 12  # pixels drawn in an orb's centre (a drawn orb has hundreds: its body, its eyes)
 MIN_ORB_SNAPS = 3  # orb judgements a phase must make, or it saw too few orbs to say
+INSIDE = 2  # px: how far an orb's box may reach past the notch's body as drawn in its snapshot (anti-aliasing, a hovered orb's growth)
 ORB_MOVED = (
     8  # px: an orb that moved more than this between a snapshot's two reads is not judged (where it is is unknown)
 )
@@ -393,6 +401,18 @@ def orb_lit(img: Any, a: dict[str, Any], b: dict[str, Any], slab: tuple[dict[str
     return sum(centre.histogram()[ORB_LIT + 1 :])
 
 
+def orb_outside(a: dict[str, Any], b: dict[str, Any] | None, s1: dict[str, Any], s2: dict[str, Any]) -> float | None:
+    """How far (px) an orb's box reaches past the notch's body (the slab less its flares) in a snapshot: judged only where the orb
+    and the slab both held still between the snapshot's two reads and the slab has risen; None where it cannot be judged."""
+    if b is None or max(abs(a[k] - b[k]) for k in ("l", "t", "r", "b")) > 0.5:
+        return None
+    if max(abs(s1[k] - s2[k]) for k in ("l", "t", "r", "b")) > 0.5 or s1["b"] - s1["t"] < MIN_SLAB or a["a"] < 0.99:
+        return None
+    if a["b"] > s1["h"]:  # still rising from below the window's edge
+        return None
+    return max(0.0, (s1["l"] + FLARE) - a["l"], a["r"] - (s1["r"] - FLARE), s1["t"] - a["t"])
+
+
 def halves_lit(img: Any, a: dict[str, Any], b: dict[str, Any]) -> tuple[int, int] | None:
     """Lit pixels of one box left and right of the dock's centre line in one snapshot (the box read before and after).
 
@@ -468,6 +488,7 @@ class Run:
         end = time.time() + seconds
         judged, lowest, k = 0, None, 0
         orb_snaps, orb_lowest, orb_blank = 0, None, []
+        outside: list[str] = []
         notes: list[str] = []
         seen: dict[str, list[tuple[int, int, int]]] = {}
         while time.time() < end:
@@ -486,6 +507,9 @@ class Run:
                     seen.setdefault(x["id"], []).append((k, *got_halves))
             for o in orbs_before:
                 o2 = orbs_after.get(o["id"])
+                out_by = orb_outside(o, o2, before, after)
+                if out_by is not None and out_by > INSIDE:
+                    outside.append(f"{o['id']} by {out_by:.1f}px in shot {k + 0}")
                 lit = orb_lit(img, o, o2, (before, after)) if o2 else None
                 if lit is None:
                     continue
@@ -509,7 +533,7 @@ class Run:
         half_cut, judged_shots = judge_halves(seen)
         half_snaps = len(judged_shots)
         halves_ok = not halves or (not half_cut and half_snaps >= MIN_JUDGED)
-        passed = ok and orbs_ok and halves_ok
+        passed = ok and orbs_ok and halves_ok and not outside
         self.rows.append((name, judged, lowest, passed))
         print(
             f"{'PASS' if passed else 'FAIL'}  {name:46s} judged {judged:2d}  fewest lit pixels {lowest}"
@@ -517,6 +541,8 @@ class Run:
             + (f"  halves judged {half_snaps:2d}" if halves else ""),
             flush=True,
         )
+        if outside:
+            print(f"      an orb stood outside the notch: {', '.join(outside[:8])}", flush=True)
         if half_cut:
             print(f"      the right half was not painted: {', '.join(half_cut[:6])}", flush=True)
         elif halves and half_snaps < MIN_JUDGED:
@@ -649,10 +675,83 @@ def presence(run: Run) -> None:
     run.check("both bots are in the row", g["bots"] == ["orbit", "comet"], g)
 
 
+SHAPE = (
+    "const k = document.querySelector('#hx-dock .k7-dock'), path = k.querySelector('.k7-dock__slab path').getBoundingClientRect();"
+    "const [w, h, R, F] = k.dataset.geom.split(',').map(Number), kr = k.getBoundingClientRect();"
+    "const items = [...k.querySelectorAll('.k7-dock__row .k7-dock__orb:not([data-out]), .k7-dock__row [data-more]')]"
+    " .map((e) => { const r = e.getBoundingClientRect(); return {l: r.left, r: r.right, t: r.top, b: r.bottom}; });"
+    "return {geom: [w, h, R, F], kind: k.dataset.dk, path: {l: path.left, r: path.right, t: path.top, b: path.bottom},"
+    " box: {l: kr.left, r: kr.right}, items, H: innerHeight};"
+)
+
+
+def shape_holds(g: dict[str, Any]) -> list[str]:
+    """What differs between the slab WebKitGTK drew and the shape function's output, and where the row's items stand."""
+    w, h, _r, f = g["geom"]
+    p, bad = g["path"], []
+    if abs((p["r"] - p["l"]) - (w + 2 * f)) > 1 or abs((p["b"] - p["t"]) - h) > 1:
+        bad.append(f"drawn {p['r'] - p['l'] - 2 * f:.1f} x {p['b'] - p['t']:.1f}, the shape {w} x {h}")
+    if abs(p["b"] - g["H"]) > 1:
+        bad.append(f"its foot {p['b']:.1f} is off the window's edge {g['H']}")
+    body_l, body_r = p["l"] + f, p["r"] - f
+    if abs((body_l + body_r) / 2 - (g["box"]["l"] + g["box"]["r"]) / 2) > 1:
+        bad.append("the slab is off the dock's axis")
+    items = g["items"]
+    if items:
+        left, right = min(i["l"] for i in items) - body_l, body_r - max(i["r"] for i in items)
+        if abs(left - right) > 3.5:
+            bad.append(f"the bots are off the axis: {left:.1f} px on the left, {right:.1f} on the right")
+        for i in items:
+            if i["l"] < body_l - INSIDE or i["r"] > body_r + INSIDE or i["t"] < p["t"] - INSIDE or i["b"] > p["b"] + INSIDE:
+                bad.append(f"an item at {i['l']:.0f}..{i['r']:.0f} stands outside the notch {body_l:.0f}..{body_r:.0f}")
+    return bad
+
+
+def shape(run: Run) -> None:
+    p = run.page
+    p.open("fixture=fresh")
+    p.run("__hx.dock().timeScale(1)")
+    p.move(300, 300)
+    for n in range(1, 7):
+        name = ["orbit", "comet", "lumen", "quill", "ember", "drift"][n - 1]
+        p.run(f"__hx.data().bots.create({{name: '{name}', role: 'r', shape: 'circle', color: '#4ac6a0', eyes: 'pill'}})")
+        time.sleep(1.6)
+        bad = shape_holds(p.run(SHAPE))
+        run.check(f"{n} bots at rest: the drawn slab is the shape, the bots on its axis", not bad, bad)
+        last = p.run(
+            "const o = [...document.querySelectorAll('#hx-dock .k7-dock__orb:not([data-out])')].pop().getBoundingClientRect();"
+            "return [o.left + o.width / 2, o.top + o.height / 2]"
+        )
+        p.move(last[0], last[1], 100)
+        time.sleep(1.0)
+        g = p.run(SHAPE)
+        bad = shape_holds(g)
+        under = p.run(
+            "const e = document.elementFromPoint(arguments[0], arguments[1]);"
+            "return e && e.closest('.k7-dock__orb') ? e.closest('.k7-dock__orb').dataset.bot : null",
+            last[0],
+            last[1],
+        )
+        run.check(
+            f"{n} bots, the last hovered: the same, and the orb under the pointer is still the one hovered",
+            not bad and under == p.run("return __hx.dock().state.hover"),
+            {"bad": bad, "under": under},
+        )
+        p.run("__hx.dock().openSession(__hx.dock().botAt(1))")
+        time.sleep(1.2)
+        bad = shape_holds(p.run(SHAPE))
+        run.check(f"{n} bots, a card open: the drawn slab is the card's shape", not bad, bad)
+        p.run("__hx.dock().closeSession()")
+        p.move(300, 300)
+        time.sleep(1.2)
+        bad = shape_holds(p.run(SHAPE))
+        run.check(f"{n} bots, the card closed: back to the row's shape", not bad, bad)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dist", type=Path, default=DEFAULT_DIST)
-    ap.add_argument("--phases", default="core,panel,presence")
+    ap.add_argument("--phases", default="core,panel,presence,shape")
     ap.add_argument(
         "--frames",
         type=Path,
@@ -685,6 +784,8 @@ def main() -> int:
             panel(run)
         if "presence" in phases:
             presence(run)
+        if "shape" in phases:
+            shape(run)
     finally:
         page.close()
     bad = [r for r in run.rows if not r[3]]

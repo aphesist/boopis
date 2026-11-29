@@ -354,13 +354,23 @@
         const kind = d.getAttribute('data-dk');
         if (!kind) { add('same-component', d, 'a dock drawn outside the one component (no data-dk geometry: the kit\'s Dock draws every dock)'); continue; }
         const row = d.querySelector('[data-kit-part~="DockRow"]'), geom = d.getAttribute('data-geom') || '';
-        sigs.push(['dock:' + kind, [geom, row ? pick(row, 'paddingLeft', 'paddingRight', 'columnGap', 'height') : 'no row'].join(' | '), describe(d)]);
-        if (kind !== 'open' && row) {
-          const kids = [...row.children].filter((k) => cs(k).position !== 'absolute'), z = zoomOf(d);
-          /* from the leftmost item to the rightmost as they are laid out: the app's dock orders its bots by their rank (CSS `order`), not by where they stand in the markup */
+        /* one geometry per kind: its corner and flares and its row's band (the width follows the count, an open card's height its lines) */
+        sigs.push(['dock:' + kind, [geom.split(',').slice(kind === 'open' ? 2 : 1).join(','), row ? pick(row, 'height') : 'no row'].join(' | '), describe(d)]);
+        if (row) {
+          /* the dock's one shape (components/v7/dock/shape.ts): its row's items (the orbs and "N more") are one group on the notch's centre
+             axis with the same padding on both sides, and every orb stands inside the notch's black as its slab is drawn */
+          const kids = [...row.children].filter((k) => k.matches('.k7-dock__orb:not([data-out]), [data-more]')), z = zoomOf(d);
           const boxes = kids.map((k) => k.getBoundingClientRect());
-          const content = kids.length ? (Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left))) / z : 0, pad = +d.getAttribute('data-pad');
-          if (Math.abs(content + 2 * pad - d.offsetWidth) > 1) add('same-component', d, `the dock does not fit its content: width ${d.offsetWidth} != content ${r1(content)} + 2 x ${pad}`);
+          const slab = d.querySelector('.k7-dock__slab path')?.getBoundingClientRect(), dr = d.getBoundingClientRect(), f = parseFloat(cs(d).getPropertyValue('--dk-f')) || 0;
+          if (boxes.length && slab && slab.width) {
+            const lo = Math.min(...boxes.map((b) => b.left)), hi = Math.max(...boxes.map((b) => b.right));
+            const left = (lo - (slab.left + f * z)) / z, right = (slab.right - f * z - hi) / z;
+            if (Math.abs(left - right) > 3.5) add('same-component', d, `the dock's bots are off its centre axis: ${r1(left)} px of padding on the left, ${r1(right)} on the right`);
+            if (Math.abs((dr.left + dr.right) / 2 - (slab.left + slab.right) / 2) > 1) add('same-component', d, 'the dock\'s slab is not drawn on its box\'s axis');
+            for (const [i, b] of boxes.entries()) {
+              if (b.left < slab.left + f * z - 1 || b.right > slab.right - f * z + 1 || b.top < slab.top - 1 || b.bottom > slab.bottom + 1) add('same-component', kids[i], 'an item of the dock stands outside its notch');
+            }
+          }
         }
       }
       for (const c of all(document, T.same.composer)) if (vis(c)) sigs.push(['composer', pick(c, 'borderTopLeftRadius', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'minHeight'), describe(c)]);
