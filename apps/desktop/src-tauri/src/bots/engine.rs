@@ -312,6 +312,18 @@ impl Service {
         let me = self.clone();
         tauri::async_runtime::spawn(async move {
             let _one = me.lock.lock().await;
+            // the main bot first (ADR-0066), so the repair below prepares it with the others; a failure is tried next start
+            match super::main::ensure(me.engine.as_ref(), &layout).await {
+                Ok(made) => {
+                    if made.created || made.marked {
+                        tracing::info!(created = made.created, "the main bot is there");
+                    }
+                    for p in &made.problems {
+                        tracing::warn!(problem = %p, "the main bot");
+                    }
+                }
+                Err(e) => tracing::warn!(error = %e, "the main bot could not be made; trying again next start"),
+            }
             match super::repair(me.engine.as_ref(), &layout).await {
                 Ok(done) => {
                     let changed: Vec<&str> = done

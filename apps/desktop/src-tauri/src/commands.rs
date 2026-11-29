@@ -1904,6 +1904,8 @@ pub async fn bots_release(
     state: State<'_, AppState>,
     name: String,
 ) -> std::result::Result<(), HostError> {
+    // the main bot stays (ADR-0066): it is never archived or deleted, so it never leaves its groups either
+    crate::bots::main::stays(&bots_layout(&state), &name)?;
     let root = state.supervisor.environment().hermes_root();
     state.bots.release(&root, &name).await?;
     Ok(())
