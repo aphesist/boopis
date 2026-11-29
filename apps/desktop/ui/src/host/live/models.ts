@@ -24,6 +24,8 @@ export const tiersFromHost = (tiers: readonly { name: string; model: string }[])
 
 /** a model's own id, whoever serves it ("deepseek/deepseek-v4-pro" and "deepseek-v4-pro" are one model): the menu lists each once (QA B5) */
 export const modelKey = (id: string): string => (id.split('/').pop() ?? id).trim().toLowerCase();
+/** a model as the menu names it, for telling two rows apart */
+const seen = (id: string): string => (modelMark.called(id) || modelKey(id)).trim().toLowerCase();
 
 export function choicesFrom(options: ModelOptionsWire | null, ladder: readonly LadderTier[]): ModelChoice[] {
   const out: ModelChoice[] = [];
@@ -40,6 +42,9 @@ export function choicesFrom(options: ModelOptionsWire | null, ladder: readonly L
     for (const m of featured) {
       if (out.some((c) => c.provider === p.slug && modelMark.same(c.model, m))) continue;   /* the pinned id of a tier is the tier */
       if (out.some((c) => modelKey(c.model) === modelKey(m))) continue;   /* one model is listed once, by the first that serves it (QA B5) */
+      /* a provider's dated snapshots read as the model they snapshot ("deepseek-v4-pro-0813" is "DeepSeek V4 Pro"): a row the person
+         cannot tell from another is listed once (QA B5, seen on the real app's OpenRouter) */
+      if (out.some((c) => c.provider === p.slug && seen(c.model) === seen(m))) continue;
       out.push({ value: valueOf(p.slug, m), provider: p.slug, model: m, providerName: modelMark.provider(p.slug, p.name) });
     }
   }
