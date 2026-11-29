@@ -14,6 +14,7 @@ import type { AskAnswer, MarkdownCtx } from '@boopis/ui';
 import { data } from '../../data';
 import type { ApprovalMessage, Bot, BotsEvent, ThreadMessage } from '../../data';
 import { bot, initModel, S, thread } from './model';
+import { morphEl } from '../../core/morph';
 import { livenIn } from './orbs';
 import { markSelected, updateRow } from './list';
 import { openNew } from './new-bot';
@@ -56,6 +57,7 @@ function paintNewSession(): void {
 /* ───────── view ───────── */
 export function mountView(root: HTMLElement): void {
   initModel();
+  RENDERED = null;
   S.viewRoot = root;
   root.textContent = '';
   root.classList.add('bt-view');
@@ -109,10 +111,11 @@ export function openBot(id: string | null): void {
   if (state.tab !== 'bots') setState({ tab: 'bots' });
   markSelected();
   if (!S.room) return;
+  const again = RENDERED === b.id && !S.room.hidden;   /* the open bot chosen again: its thread is already drawn (owner test 1, 15) */
   S.room.hidden = false; (S.newPane as HTMLElement).hidden = true;
   if (S.groupPane) S.groupPane.hidden = true;
   if (S.newGroupPane) S.newGroupPane.hidden = true;
-  renderThread(b);
+  if (!again) renderThread(b);
   paintComposer(b);
   paintNewSession();
   S.composer?.setRunning(S.runs.has(b.id));
@@ -130,15 +133,21 @@ export function refreshPresence(): void {
 }
 
 /* ───────── thread ───────── */
+/** the bot whose thread the log shows now; a thread drawn again is never redrawn just for being chosen again (its orbs stay) */
+let RENDERED: string | null = null;
 function renderThread(b: Bot): void {
-  const log = S.log as HTMLElement; log.textContent = '';
-  NODE.clear(); STATUS = null;
+  RENDERED = b.id;
+  const log = S.log as HTMLElement;
+  /* the same bot's status line stays (its orb is on screen across a redraw, owner test 1, 15); the rest is drawn again */
+  const keep = STATUS && STATUS.isConnected && STATUS.dataset['key'] === 'status:' + b.id ? STATUS : null;
+  for (const c of [...log.childNodes]) if (c !== keep) c.remove();
+  NODE.clear(); STATUS = keep;
   const msgs = thread(b.id);
   /* the first run's part in the boopis bot's own chat (modules/onboarding/bots.ts): its choice cards, one exchange at a time */
   if (botsPartShown(b)) {
     const box = el('div', { class: 'hx-ob' });
-    log.append(box);
-    mountBotsPart(box, { draft: (t) => { setDraft(t); }, redraw: () => { openBot(b.id); } });
+    placeInLog(box);
+    mountBotsPart(box, { draft: (t) => { setDraft(t); }, redraw: () => { RENDERED = null; openBot(b.id); } });
   } else if (!msgs.length) {
     /* EmptyState: one line where the conversation would be (why it cannot be messaged, when it cannot); the bot's own ideas as answer
        chips (the AskCard's) to start from. A live bot's earlier sessions are in its details, under Library (no board draws an empty
@@ -149,17 +158,17 @@ function renderThread(b: Bot): void {
       e.append(ideas);
     }
     e.classList.add('bt-empty');
-    log.append(e);
+    placeInLog(e);
   } else {
     let prev: ThreadMessage | null = null, entry: HTMLElement | null = null;
     /* a time separator heads the thread (12 --text-dim, centred); there is no other on a gap the data can tell */
     const first = msgs.find((m) => m.t);
-    if (first) log.append(kit.timeSeparator({ text: first.t }));
+    if (first) placeInLog(kit.timeSeparator({ text: first.t }));
     for (const m of msgs) { entry = renderMsg(b, m, prev, entry); prev = m; }
   }
   /* what the host holds for the owner in this bot's thread (6e): the team changes it proposed, its steps a rule paused */
   HELD = el('div', { class: 'bt-held', hidden: true });
-  log.append(HELD);
+  if (STATUS) STATUS.before(HELD); else log.append(HELD);
   if (!botsPartShown(b)) mountHeld(HELD, b, () => S.bots, notify);   /* the first run's plan is its own card while the part runs */
   syncTurns();
   paintStatus(b.id);
@@ -253,9 +262,12 @@ function paintStatus(id: string): void {
   const sig = phrase + '|' + (waits ? 'w' : 'r');
   if (!phrase || !b) { STATUS?.remove(); STATUS = null; return; }
   if (STATUS && STATUS.isConnected && STATUS.dataset['sig'] === sig) return;
+  const html = kit.html.statusLine({ kind: 'bot', bot: waits ? { ...b, state: 'needs' } : b, phrase, working: !waits, attrs: { 'data-sig': sig, 'data-key': 'status:' + b.id } });
+  /* a new phrase is written into the line in place: its orb stays the same element, never drawn again (owner test 1, 15) */
+  if (STATUS && STATUS.isConnected && STATUS.dataset['key'] === 'status:' + b.id && morphEl(STATUS, html)) return;
   /* written into the page as markup: an orb made in a template and moved in is not painted by its worker */
   STATUS?.remove();
-  log.insertAdjacentHTML('beforeend', kit.html.statusLine({ kind: 'bot', bot: waits ? { ...b, state: 'needs' } : b, phrase, working: !waits, attrs: { 'data-sig': sig } }));
+  log.insertAdjacentHTML('beforeend', html);
   STATUS = log.lastElementChild as HTMLElement;
 }
 const paintPending = paintStatus;

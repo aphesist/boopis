@@ -8,7 +8,7 @@
    the palette, the dialogs) keep v6's tokens until their wave C branches move them; then the root moves up to the body. */
 import { emit } from '../../core/bus';
 import { $, frag } from '../../core/dom';
-import { esc, kit } from '@boopis/ui';
+import { drawnColour, esc, kit, lookOf, oc, paintLook } from '@boopis/ui';
 import type { BotLike } from '@boopis/ui';
 import { data } from '../../data';
 import { loadChrome } from '../../core/settings';
@@ -101,11 +101,57 @@ export function selectTab(seg: HTMLElement, value: string): void {
 
 /* ── the title pill: the open bot's orb (24), a room's stack, or a session's glyph, then the name ── */
 export interface TitleLead { bot?: BotLike | null; members?: readonly BotLike[] | null; icon?: string | null; /** a session's branch, after its name */ sub?: string | null }
-let leadSig = '';
+/* The pill's lead (owner test 1, 17): the open bot's own orb (its colour and shape, its eyes cut to the pill), a room's cluster, a
+   session's glyph. One lead box holds the three as layers; the one in use is shown and the others fade out of it, kept (never
+   removed: finding 15). Bot to bot, the same orb takes the next bot's look in place, and orb2 morphs shape and colour as New bot's
+   preview does when you pick a look or roll (the same calls: a poke for a new shape, a blink for a colour); a rapid switch writes
+   the next look over the one still morphing, so it retargets with no queue. Bot, room and session cross-fade (--dur-2); reduced
+   motion: the cross-fade alone. */
+const LAYERS = ['orb', 'stack', 'icon'] as const;
+type LeadKind = typeof LAYERS[number] | 'none';
+let stackSig = '', iconSig = '';
+function leadBox(pill: HTMLElement): HTMLElement {
+  let box = pill.querySelector<HTMLElement>(':scope > .k7-title__lead');
+  if (!box) {
+    pill.querySelector('.k7-title__name')?.previousElementSibling?.remove();   /* the kit's first draw: one lead, now the box's */
+    pill.insertAdjacentHTML('afterbegin', '<span class="k7-title__lead" aria-hidden="true" data-show="none">' + LAYERS.map((l) => '<span class="k7-title__layer" data-layer="' + l + '"></span>').join('') + '</span>');
+    box = pill.querySelector<HTMLElement>(':scope > .k7-title__lead') as HTMLElement;
+  }
+  return box;
+}
+/** the lead's markup for one layer, as the kit draws it in a pill */
+function leadHTML(o: Parameters<typeof kit.html.titlePill>[0]): string {
+  const next = frag(kit.html.titlePill(o));
+  return next.querySelector('.k7-title__name')?.previousElementSibling?.outerHTML ?? '';
+}
+function paintLead(pill: HTMLElement, lead: TitleLead): LeadKind {
+  const kind: LeadKind = lead.members?.length ? 'stack' : lead.bot ? 'orb' : lead.icon ? 'icon' : 'none';
+  const box = leadBox(pill), layer = (k: string): HTMLElement => box.querySelector<HTMLElement>('[data-layer="' + k + '"]') as HTMLElement;
+  if (kind === 'orb' && lead.bot) {
+    const L = layer('orb'), b = lead.bot;
+    const orb = L.querySelector<HTMLElement>('orb-avatar');
+    /* written into the page as markup once (an orb made in a template and moved in is not painted by its worker), then kept */
+    if (!orb) L.innerHTML = leadHTML({ title: '', bot: b });
+    else {
+      const wrap = orb.closest<HTMLElement>('.ui-orb');
+      if (wrap && b.id) wrap.setAttribute('data-bot', b.id);   /* the bot's look changes reach it (repaintLook) */
+      const reshape = orb.getAttribute('shape') !== (b.shape ?? 'circle'), recolour = orb.getAttribute('color') !== drawnColour(b.color ?? '');
+      paintLook(orb, lookOf(b));
+      if (reshape) oc(orb, 'poke', 0.5, { react: false }); else if (recolour) oc(orb, 'blink');
+      if (b.name) orb.setAttribute('label', b.name);
+    }
+  }
+  if (kind === 'stack' && lead.members) {
+    const sig = lead.members.map((m) => (m.id ?? '') + (m.color ?? '') + (m.shape ?? '')).join();
+    if (sig !== stackSig) { stackSig = sig; layer('stack').innerHTML = leadHTML({ title: '', members: lead.members }); }
+  }
+  if (kind === 'icon' && lead.icon && lead.icon !== iconSig) { iconSig = lead.icon; layer('icon').innerHTML = leadHTML({ title: '', icon: lead.icon }); }
+  if (box.dataset['show'] !== kind) box.dataset['show'] = kind;
+  return kind;
+}
 export function setTitle(name: string, lead: TitleLead, label: string): void {
   const pill = sh.el?.btnTitle;
   if (!pill) return;
-  const sig = lead.members?.length ? 'm:' + lead.members.map((m) => m.id + (m.color ?? '') + (m.shape ?? '')).join() : lead.bot ? 'b:' + lead.bot.id + (lead.bot.color ?? '') + (lead.bot.shape ?? '') : 'i:' + (lead.icon ?? '');
   const nameEl = pill.querySelector('.k7-title__name');
   if (nameEl && nameEl.textContent !== name) nameEl.textContent = name;
   /* a session's branch follows its name (board S20) */
@@ -113,15 +159,30 @@ export function setTitle(name: string, lead: TitleLead, label: string): void {
   if (!lead.sub) subEl?.remove();
   else if (subEl) { if (subEl.textContent !== lead.sub) subEl.textContent = lead.sub; }
   else nameEl?.insertAdjacentHTML('afterend', ' <span class="k7-title__sub k7-mono">' + esc(lead.sub) + '</span>');   /* a word break before it: the pill's name holds its visible words (the pill is a flex row: the space takes no room) */
-  if (sig !== leadSig) {
-    leadSig = sig;
-    const next = frag(kit.html.titlePill({ title: name, ...(lead.members?.length ? { members: lead.members } : lead.bot ? { bot: lead.bot } : lead.icon ? { icon: lead.icon } : {}) }));
-    const old = pill.querySelector('.k7-title__name')?.previousElementSibling;
-    if (old) old.remove();
-    /* the lead's markup is written into the page (an orb made in a template and moved in is not painted by its worker) */
-    const newLead = next.querySelector('.k7-title__name')?.previousElementSibling;
-    if (newLead) pill.insertAdjacentHTML('afterbegin', newLead.outerHTML);
-    pill.toggleAttribute('data-lead', !!newLead);
-  }
+  const kind = paintLead(pill, lead);
+  pill.toggleAttribute('data-lead', kind !== 'none');
   pill.setAttribute('aria-label', label);
+  fitChrome();
+}
+
+/* The pill and the chrome's other items never meet (owner test 1, QA at 960 and 1000 px: the pill covered Search): where the pill would
+   reach the end group, Search shows as its glyph alone first (`data-compact` on the hint), then the pill is held to the room left and
+   its name is cut. Read everything, then write; run when the title or the layout changes, never per frame. */
+let fitQueued = 0;
+export function fitChrome(): void {
+  if (fitQueued) return;
+  fitQueued = requestAnimationFrame(() => { fitQueued = 0; fitNow(); });
+}
+function fitNow(): void {
+  const bar = sh.el?.btnTitle?.closest<HTMLElement>('.k7-chrome'); if (!bar) return;
+  const centre = bar.querySelector<HTMLElement>('.k7-chrome__centre'), end = bar.querySelector<HTMLElement>('.k7-chrome__end'), hint = end?.querySelector<HTMLElement>('.k7-search-hint, .k7-search-pill');
+  if (!centre || !end) return;
+  const gap = 8;
+  centre.style.removeProperty('--title-max');
+  if (hint) hint.removeAttribute('data-compact');
+  const pill = centre.getBoundingClientRect(), endL = end.getBoundingClientRect().left;
+  if (pill.right + gap <= endL || !pill.width) return;
+  if (hint) hint.setAttribute('data-compact', '');
+  const endL2 = end.getBoundingClientRect().left, mid = pill.left + pill.width / 2;
+  if (pill.right + gap > endL2) centre.style.setProperty('--title-max', Math.max(0, 2 * (endL2 - gap - mid)) + 'px');
 }

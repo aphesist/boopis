@@ -17,7 +17,7 @@ const rail = (pick?: string) => async (c: AppCtx): Promise<void> => {
   if (bad.length) throw new Error('the rail is laid out wrong: ' + bad.join('; '));
 };
 const openGroup = (gid: string) => async (c: AppCtx): Promise<void> => { await rail()(c); await c.click('#hx-rail .k7-tile[data-gid="' + gid + '"]'); await c.wait(500); const bad = await railSettled(); if (bad.length) throw new Error('the rail is laid out wrong: ' + bad.join('; ')); };
-const scrolledToEnd = async (c: AppCtx): Promise<void> => { await rail('iris')(c); const l = document.querySelector<HTMLElement>('#hx-rail .k7-rail'); if (l) l.scrollTop = l.scrollHeight; await c.wait(300); };
+const scrolledToEnd = async (c: AppCtx): Promise<void> => { await rail('iris')(c); const l = document.querySelector<HTMLElement>('#hx-rail'); if (l) l.scrollTop = l.scrollHeight; await c.wait(300); };
 /** a row's tooltip, shown as keyboard focus shows it; not where the window is too narrow for a rail (under 640 the sidebar is a drawer and
     the rail takes no width), since a hidden row cannot be focused or pointed at */
 const tipOn = (sel: string) => async (c: AppCtx): Promise<void> => {

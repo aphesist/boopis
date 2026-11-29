@@ -11,7 +11,7 @@ import { logger } from '../../core/log';
 import { later } from '../chat/compose';
 import { settingsHost } from './host';
 import type { Page } from './page';
-import { closeDialog } from './page';
+import { closeDialog, flushPage } from './page';
 import { generalPage } from './general';
 import { sessionsPage } from './sessions';
 import { botsPage } from './bots';
@@ -100,6 +100,7 @@ export function show(section?: string, o: { find?: string; focus?: string } = {}
     host.appendChild(page.el);
   } else void page.refresh?.().catch((e: unknown) => { log.warn('the page did not refresh: ' + def.id, e); });
   for (const [id, p] of built) p.el.hidden = id !== def.id;
+  flushPage(page.el);   /* what it was given while hidden (owner test 1, 15) */
   host.scrollTop = 0;
   if (o.find || o.focus) void page.reveal?.(o);
 }

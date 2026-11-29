@@ -3,6 +3,7 @@
 import { kit } from '@boopis/ui';
 import type { SegItem } from '@boopis/ui';
 import { frag } from '../../core/dom';
+import { morph } from '../../core/morph';
 
 export interface Page {
   el: HTMLElement;
@@ -18,10 +19,29 @@ export function pageEl(id: string, title: string, scope?: { items: readonly SegI
   return { el, body: el.querySelector<HTMLElement>('.k7-page__body') as HTMLElement };
 }
 
+/* a page part is drawn only while it can be seen, and in place (owner test 1, 15: the hidden Settings › Bots page drew its twelve orbs
+   again on every roster poll, every 15 s): a hidden page keeps what it was last given and draws it when it shows (`flushPage`, from
+   the dialog's `show`); a page in sight is patched (core/morph), so a row that stays keeps its element and its orb */
+const pending = new WeakMap<HTMLElement, string>();
+const parts = new WeakMap<HTMLElement, Set<HTMLElement>>();
+const shown = (host: HTMLElement): boolean => host.isConnected && !host.closest('[hidden]') && (!host.closest('dialog') || !!host.closest('dialog[open]'));
 /** fill a page part with kit markup, wired */
 export function fill(host: HTMLElement, html: string): void {
-  host.innerHTML = html;
+  const page = host.closest<HTMLElement>('[data-page]');
+  if (host.firstChild && page && !shown(host)) {
+    pending.set(host, html);
+    let set = parts.get(page); if (!set) parts.set(page, (set = new Set())); set.add(host);
+    return;
+  }
+  pending.delete(host);
+  if (host.firstChild) morph(host, html); else host.innerHTML = html;
   kit.wire(host);
+}
+/** a page shows: what it was given while hidden is drawn now */
+export function flushPage(page: HTMLElement): void {
+  const set = parts.get(page); if (!set) return;
+  for (const host of set) { const html = pending.get(host); if (html != null) fill(host, html); }
+  set.clear();
 }
 
 /** scroll a part into view in the dialog's page, and move the focus to it */

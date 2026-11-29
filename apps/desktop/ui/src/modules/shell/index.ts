@@ -12,7 +12,7 @@ import { followScheme, followWindowWidth, prefs, setMounting, setState, setState
 import { loadLook, TABS } from '../../core/settings';
 import type { Tab } from '../../core/types';
 import { icon, kit, popover, squircle } from '@boopis/ui';
-import { applyChromePrefs, drawChrome, drawSideFoot, drawSideHead, selectTab, syncV7Theme } from './chrome';
+import { applyChromePrefs, drawChrome, drawSideFoot, drawSideHead, fitChrome, selectTab, syncV7Theme } from './chrome';
 import { mountSettings } from '../settings';
 import { applyLook } from '../../styles/v7-look';
 import { data } from '../../data';
@@ -314,6 +314,7 @@ function wire(): void {
     syncDetails();   /* a new title is a new view: it may have details or not */
   });
   on('hx:details', () => { syncDetails(); });
+  on('hx:layout', () => { fitChrome(); });   /* the pill and Search never meet (owner test 1, QA) */
   on('hx:open-settings', (d) => { if (d) openSettings(d.section, d.find, d.focus); });
   on('hx:open-store', (d) => { openStore(d?.screen); });
   /* a part of the session's panel was asked for: the panel opens, and the window is laid out again (the diff is wider than the details) */

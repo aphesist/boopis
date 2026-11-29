@@ -11,6 +11,7 @@
 import { railSizeNow } from '../../core/settings';
 import { emit, on } from '../../core/bus';
 import { $, el, frag, reduced } from '../../core/dom';
+import { morph } from '../../core/morph';
 import { setState, state } from '../../core/state';
 import { botLabel, botState, icon, kit } from '@boopis/ui';
 import { BOOPIS_ID, data } from '../../data';
@@ -263,9 +264,12 @@ export function drawRail(): void {
   /* on the Sessions tab the rail shows no bots (owner: "the Sessions tab shows no bots except the dock"): the switch, and at the foot New
      session, Store and Settings */
   const tabs = { value: state.tab, items: [{ value: 'session', label: 'Sessions', icon: 'session', keys: 'alt+1', controls: 'hx-list-session' }, { value: 'bots', label: 'Bots', icon: 'bots', keys: 'alt+2', controls: 'hx-list-bots' }] };
-  const rail = kit.rail({ size, bots: sessions ? [] : tiles, groups: sessions ? [] : groups, tabs, newLabel: sessions ? 'New session' : 'New bot', foot: { newBot: { 'data-rail-act': 'new', 'data-kbd': 'mod+shift+O' }, store: { 'data-rail-act': 'store' }, settings: { 'data-rail-act': 'settings', 'data-kbd': 'mod+,' } } });
-  rail.classList.add('ui-scroll', 'ui-scroll--bare');   /* a long rail scrolls with no bar: the kit's bare scroll area (owner test 1, 9: no module draws a scrollbar) */
-  host.replaceChildren(rail);
+  const html = kit.html.rail({ size, bots: sessions ? [] : tiles, groups: sessions ? [] : groups, tabs, newLabel: sessions ? 'New session' : 'New bot', foot: { newBot: { 'data-rail-act': 'new', 'data-kbd': 'mod+shift+O' }, store: { 'data-rail-act': 'store' }, settings: { 'data-rail-act': 'settings', 'data-kbd': 'mod+,' } } });
+  /* in place (owner test 1, 15): a tile that stays keeps its element and its orb; a look change is written into the orb, which morphs;
+     the host is the kit's bare scroll area (index.html), so a long rail scrolls with no bar */
+  morph(host, html);
+  kit.wire(host);
+  for (const b of S.bots) patchTile(b.id);
 }
 /** a bot's tile follows its state in place: its name and state in words, the flag, the orb's reaction */
 function patchTile(id: string): void {

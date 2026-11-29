@@ -122,7 +122,7 @@ body[data-ui="v7"] { background: var(--bg-2); }
 
 /* the rail: the kit's Rail, shown while the sidebar is collapsed to it */
 .hx-rail { position: absolute; inset: 0 auto 0 0; width: var(--hx-rail-w); opacity: 0; visibility: hidden; transition: opacity var(--dur-out) var(--ease-out), visibility 0s linear var(--dur-out); }
-.hx-rail > .k7-rail { height: 100%; min-height: 0; }   /* it scrolls as the kit's bare scroll area (bots/list.ts): no bar, its cut edges fade */
+.hx-rail > .k7-rail { min-height: 100%; }   /* the host scrolls as the kit's bare scroll area (index.html): no bar, its cut edges fade */
 .hx[data-left="rail"] .hx-rail { opacity: 1; visibility: visible; transition: opacity var(--dur-2) var(--ease-out) var(--dur-out), visibility 0s; }
 .hx[data-left="rail"] .hx-side__inner { opacity: 0; visibility: hidden; transition: opacity var(--dur-press) var(--ease-out), visibility 0s linear var(--dur-press); }
 

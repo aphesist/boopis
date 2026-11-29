@@ -8,7 +8,7 @@
 /* the sidebar toggle sits over the rail's middle: (88 - 36) / 2 in, (64 - 36) / 2 on the compact rail */
 .k7-chrome__start { flex: none; width: var(--sb-rail-w); display: flex; justify-content: center; }
 .k7-chrome[data-rail="b"] .k7-chrome__start { width: var(--rail-b-w); }
-.k7-chrome__centre { position: absolute; left: var(--chrome-centre, 50%); top: var(--chrome-y); transform: translateX(-50%); max-width: calc(100% - 2 * var(--sb-rail-w) - 2 * var(--ctl) - var(--sp-6)); }
+.k7-chrome__centre { position: absolute; left: var(--chrome-centre, 50%); top: var(--chrome-y); transform: translateX(-50%); max-width: min(var(--title-max, 100vw), calc(100% - 2 * var(--sb-rail-w) - 2 * var(--ctl) - var(--sp-6))); }   /* --title-max: the room the end group leaves (owner test 1, QA: never over Search) */
 .k7-chrome__end { grid-column: 3; display: flex; align-items: flex-start; gap: var(--sp-2); }
 .k7-chrome__wc { display: inline-flex; gap: var(--gap-hair); margin-inline-start: var(--sp-1); }
 .k7-chrome__wc > .k7-ib { width: var(--wc-w); height: var(--wc-h); }
@@ -36,3 +36,16 @@
 }
 .k7-search-pill .k7-kbd { border-radius: var(--r-pill); }
 .k7-search-pill__label { flex: 1 1 auto; min-width: 0; }   /* the word takes what is left, as the kit's grow does (its own name, so a rule can name it) */
+/* the pill's lead (owner test 1, 17): the bot's orb, a room's cluster or a session's glyph as layers of one box; the one in use is in
+   the flow and the others fade out over it, kept */
+.k7-title__lead { position: relative; display: inline-grid; flex: none; }
+.k7-title__layer { display: inline-flex; align-items: center; transition: opacity var(--dur-2) var(--ease-out); }
+.k7-title__lead > .k7-title__layer { position: absolute; left: 0; top: 50%; translate: 0 -50%; opacity: 0; pointer-events: none; }
+.k7-title__lead[data-show="orb"] > [data-layer="orb"], .k7-title__lead[data-show="stack"] > [data-layer="stack"], .k7-title__lead[data-show="icon"] > [data-layer="icon"] { position: relative; top: auto; translate: none; opacity: 1; }
+.k7-title__lead[data-show="none"] { display: none; }
+/* Search as its glyph alone where the pill needs the room (data-compact, set by the shell) */
+.k7-search-hint__ic { display: none; width: var(--icon-s); height: var(--icon-s); }
+.k7-search-hint__words { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.k7-search-hint[data-compact] { width: var(--ctl); padding: 0; justify-content: center; }
+.k7-search-hint[data-compact] > .k7-search-hint__ic { display: block; }
+.k7-search-hint[data-compact] > .k7-search-hint__words { display: none; }

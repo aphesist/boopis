@@ -6,6 +6,7 @@
 import { on } from '../../core/bus';
 import { el, esc } from '../../core/dom';
 import { state } from '../../core/state';
+import { morph } from '../../core/morph';
 import { kit, markHTML, modelMark } from '@boopis/ui';
 import { data } from '../../data';
 import type { Bot, Schedule } from '../../data';
@@ -90,7 +91,7 @@ export function paintDetails(_newSession?: () => void): void {
     const next = roomPaneSig(g);
     if (next === sig || host.contains(document.activeElement) && document.activeElement?.matches('input')) return;
     sig = next;
-    host.innerHTML = roomPaneHTML(g, () => { paintDetails(); });
+    morph(host, roomPaneHTML(g, () => { paintDetails(); }), { orbState: true });   /* in place: its orbs stay (owner test 1, 15) */
     kit.wire(host);
     return;
   }
@@ -102,7 +103,8 @@ export function paintDetails(_newSession?: () => void): void {
   const next = [b.id, b.name, b.shape, b.color, b.state, tab, body].join('\u0000');
   if (next === sig) return;
   sig = next;
-  /* written into the page as markup: an orb made in a template and moved in is not painted by its worker */
-  host.innerHTML = kit.html.pane({ variant: 'details', bot: b, title: b.name, tab, body, label: b.name + ', details' });
+  /* written into the page as markup (an orb made in a template and moved in is not painted by its worker), in place: the pane's orb and
+     its rows stay the same elements across a redraw, so a visible orb is never drawn again (owner test 1, 15) */
+  morph(host, kit.html.pane({ variant: 'details', bot: b, title: b.name, tab, body, label: b.name + ', details' }), { orbState: true });
   kit.wire(host);
 }
