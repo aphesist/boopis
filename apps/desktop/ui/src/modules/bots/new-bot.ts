@@ -18,7 +18,7 @@ import { data } from '../../data';
 import { DRAFT_COLOR, paintOrb } from './paint';
 import { lookPicker, lookWords, offeredShapes } from './look-picker';
 import type { LookTab } from './look-picker';
-import { rollLook, SWATCHES } from '@boopis/ui';
+import { rollLook } from '@boopis/ui';
 import { gentleFollow, orbButton, setReact } from './orbs';
 import { modelFieldHTML, openModelMenu, wireModelField } from './model-pick';
 import { S } from './model';
@@ -52,8 +52,6 @@ function modelChoices(): { models: string[]; value: string } {
   const g = data().details.governance.get();
   return { models, value: (g.model && models.includes(g.model) ? g.model : models[0]) ?? '' };
 }
-/** columns that give even rows: as many as fit in seven, then evened out (12 colours: two rows of six) */
-const evenCols = (n: number): number => { const rows = Math.max(1, Math.ceil(n / 7)); return Math.ceil(n / rows); };
 
 /** the preview orb's rect, kept when Create succeeds, for the hand-off's FLIP */
 let handoff: { from: DOMRect; id: string } | null = null;
@@ -102,7 +100,7 @@ function buildNew(seed?: Partial<Draft>): void {
   const go = kit.button({ label: 'Create bot', variant: 'primary', attrs: { 'data-go': '' } }) as HTMLButtonElement;
   const goLabel = go.querySelector('.k7-btn__label') as HTMLElement;
 
-  const look = el('div', { class: 'bt-new-look', style: '--cols-colour:' + evenCols(SWATCHES.length) + ';--cols-shape:' + evenCols(offeredShapes().length) }, [el('div', { class: 'bt-stage' }, pv), picker.el]);
+  const look = el('div', { class: 'bt-new-look' }, [el('div', { class: 'bt-stage' }, pv), picker.el]);
   const form = el('div', { class: 'bt-new-form', 'data-edges': '' }, [nameF, roleF, ...(modelF ? [modelF] : []), el('div', { class: 'bt-new-acts' }, [err, go])]);
   const grid = el('div', { class: 'bt-new-grid' }, [look, form]);
   dbody.append(grid);

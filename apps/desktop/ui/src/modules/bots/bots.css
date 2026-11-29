@@ -53,8 +53,6 @@
   .bt-new-grid { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--sp-5); }
 }
 .bt-new-look { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
-.bt-new-look .k7-swatches { display: grid; grid-template-columns: repeat(var(--cols-colour), var(--ctl-s)); justify-content: center; }
-.bt-new-look .bt-look__panel[data-kind="shape"] .k7-swatches { grid-template-columns: repeat(var(--cols-shape), var(--ctl-s)); }
 .bt-new-form { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-3); }
 .bt-new-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
 .bt-new-acts > .bt-new-err { flex: 1 1 auto; min-width: 0; }
@@ -65,6 +63,7 @@
 /* the look picker (look-picker.ts): the kit's Segmented tabs, the dice at their end in the sheet, the Swatches under them */
 .bt-look { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
 .bt-look__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.bt-look__panel > .k7-swatches { display: grid; grid-template-columns: repeat(var(--sw-cols, 6), var(--ctl-s)); justify-content: center; }   /* even rows (look-picker.ts) */
 .bt-look--sheet { align-items: stretch; }
 .bt-look--sheet .bt-look__panel { display: flex; }
 

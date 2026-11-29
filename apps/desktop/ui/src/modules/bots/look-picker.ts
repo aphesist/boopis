@@ -34,6 +34,9 @@ export const offeredShapes = (): string[] => (window.OrbAvatar && window.OrbAvat
 /** "mint circle": a look in words (an announcement, a section's meta) */
 export const lookWords = (l: LookValue): string => (SWATCHES.find(([c]) => c === l.color)?.[1] ?? 'new colour').toLowerCase() + ' ' + l.shape;
 
+/** columns that give even rows: as many as fit in seven, then evened out (12 colours: two rows of six; 13 shapes: seven and six) */
+export const evenCols = (n: number): number => { const rows = Math.max(1, Math.ceil(n / 7)); return Math.ceil(n / rows); };
+
 let seq = 0;
 export function lookPicker(o: LookPickerOpts): LookPicker {
   const value: LookValue = { shape: o.value.shape, color: o.value.color };
@@ -64,6 +67,7 @@ export function lookPicker(o: LookPickerOpts): LookPicker {
       ? SWATCHES.map(([hex, label]) => ({ label, hex: drawnColour(hex), value: hex }))   /* the shade the theme draws (Bone, Ink), the swatch as the value */
       : offeredShapes().map((s) => ({ label: cap1(s), hex: value.color, value: s, face: kit.html.avatar({ bot: { shape: s, color: value.color, name: cap1(s) }, size: 28, still: true }) }));
     panel.replaceChildren(kit.swatches({ label: cap1(tab), choose: true, value: current(), items, attrs: { 'data-look-kind': tab } }));
+    panel.style.setProperty('--sw-cols', String(evenCols(items.length)));   /* even rows (QA on 0.1.10, D16: 11 + 1 in New bot, 8 + 5 in the sheet) */
   }
   panel.addEventListener('ui:change', (e) => {
     if (e.target !== group()) return;
