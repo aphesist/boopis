@@ -36,13 +36,11 @@ export async function detailsToggle(env) {
     await page.keyboard.press('Control+i'); await page.waitForTimeout(400);
     r = await look(page);
     check('details', 'and opens the bot\'s details', r.right === 'open' && r.panel > 0, r);
-    /* New bot: hidden, the panel closes */
-    await page.evaluate(() => __hx.emit('hx:new-bot', { from: 'smoke' })); await page.waitForTimeout(500);
+    /* New bot is the new bot's chat: its details are its orb and its name (the owner, 29 November) */
+    await page.evaluate(() => __hx.emit('hx:new-bot', { from: 'smoke' })); await page.waitForTimeout(700);
     r = await look(page);
-    check('details', 'New bot hides it and closes the open panel (no empty panel)', !r.shown && r.right === 'closed', r);
-    await page.keyboard.press('Control+i'); await page.waitForTimeout(300);
-    r = await look(page);
-    check('details', 'mod+I on New bot opens nothing', r.right === 'closed', r);
+    const pane = await page.evaluate(() => ({ name: document.querySelector('#hx-right-bots .k7-pane__name')?.textContent ?? '', head: document.querySelector('.bt-iv [data-iv-name]')?.textContent ?? '', orb: !!document.querySelector('#hx-right-bots .k7-pane__head orb-avatar') }));
+    check('details', 'New bot\'s chat shows them: the new bot\'s orb and name', r.shown && r.right === 'open' && pane.orb && !!pane.name && pane.name === pane.head, { ...r, ...pane });
     /* a group's chat: shown */
     const g = await page.evaluate(() => { const row = document.querySelector('.hx-side__inner [data-gid]'); row?.click(); return row?.getAttribute('data-gid') ?? null; });
     await page.waitForTimeout(500);

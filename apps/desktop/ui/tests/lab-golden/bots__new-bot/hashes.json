@@ -1,101 +1,101 @@
 {
- "dice-hover@bone": {
-  "sha": "4ff1d5d2009def5791831a3f9b7fff53dfd53432",
+ "a-choice-hovered@bone": {
+  "sha": "d38c7d86a108c4e2a72c7bb86ae4975974e72b4d",
   "w": 1152,
   "h": 856
  },
- "dice-hover@catalog": {
-  "sha": "ddcf3f4a5c36098318aabcaf3509cf6773e79c2d",
+ "a-choice-hovered@catalog": {
+  "sha": "00398fab8fe181513f1c6762accfc0762161bf45",
   "w": 1152,
   "h": 856
  },
- "dice-hover@graphite": {
-  "sha": "7024a6c8cb349abb5b6e4eebce850cf1d3bc04fb",
+ "a-choice-hovered@graphite": {
+  "sha": "2034978d0d35433010226f73a469a9312946f2e1",
   "w": 1152,
   "h": 856
  },
- "dice-hover@typewriter": {
-  "sha": "ddcf3f4a5c36098318aabcaf3509cf6773e79c2d",
+ "a-choice-hovered@typewriter": {
+  "sha": "2034978d0d35433010226f73a469a9312946f2e1",
+  "w": 1152,
+  "h": 856
+ },
+ "every-card-answered-the-first-reply@bone": {
+  "sha": "2e4a0d9294742e0baa7e462ca668a508d5604700",
+  "w": 1152,
+  "h": 856
+ },
+ "every-card-answered-the-first-reply@catalog": {
+  "sha": "48b4426c76f2257b6a6d3349ca97da1cff7b457b",
+  "w": 1152,
+  "h": 856
+ },
+ "every-card-answered-the-first-reply@graphite": {
+  "sha": "ac387e01b6c07b1d867af4d67c24f05e632b28b2",
+  "w": 1152,
+  "h": 856
+ },
+ "every-card-answered-the-first-reply@typewriter": {
+  "sha": "ad35094c8afd115e7f07ff63994a6b6cda5d2fbd",
   "w": 1152,
   "h": 856
  },
  "from-no-bots@bone": {
-  "sha": "d56251e78114091d48e476be9628f0865968956e",
+  "sha": "115528dbf8bc493ed02c6af08f6537a96bf7889f",
   "w": 1152,
   "h": 856
  },
  "from-no-bots@catalog": {
-  "sha": "c036d0b5edefa60ce3e9cb5af017c7470f96872c",
+  "sha": "00d148d0a38dc17c8567ab72cf33bf5723272325",
   "w": 1152,
   "h": 856
  },
  "from-no-bots@graphite": {
-  "sha": "c036d0b5edefa60ce3e9cb5af017c7470f96872c",
+  "sha": "2c59d506f5a81c28eabb741360fef3d896dc3c5d",
   "w": 1152,
   "h": 856
  },
  "from-no-bots@typewriter": {
-  "sha": "cb00dd1a64efdbc1b5229577febfd477eff4bf92",
+  "sha": "00d148d0a38dc17c8567ab72cf33bf5723272325",
   "w": 1152,
   "h": 856
  },
- "the-name-focused@bone": {
-  "sha": "658b9e0ee21df7b965027987b3a3c3849de4dfcc",
+ "the-first-card-answered@bone": {
+  "sha": "2048255ba10a1d230f40a99e1cd9a41e647989d3",
   "w": 1152,
   "h": 856
  },
- "the-name-focused@catalog": {
-  "sha": "46dfffc9a032b5d6ac9fb931ea9571506b42a33e",
+ "the-first-card-answered@catalog": {
+  "sha": "fc073c86804d8c811fd0f71eed5a53b64de41913",
   "w": 1152,
   "h": 856
  },
- "the-name-focused@graphite": {
-  "sha": "7c0c2a69be137703b1663bcba94a6f963ac5ad82",
+ "the-first-card-answered@graphite": {
+  "sha": "d52f9394a137377579b3f6ba47bcb5af0fa5ce3e",
   "w": 1152,
   "h": 856
  },
- "the-name-focused@typewriter": {
-  "sha": "46dfffc9a032b5d6ac9fb931ea9571506b42a33e",
-  "w": 1152,
-  "h": 856
- },
- "the-shape-tab@bone": {
-  "sha": "957b63ffe52ad33493ff802796cb77f749a87ceb",
-  "w": 1152,
-  "h": 856
- },
- "the-shape-tab@catalog": {
-  "sha": "e0fd3100983597a262bc8f7636525c06fd27e0ff",
-  "w": 1152,
-  "h": 856
- },
- "the-shape-tab@graphite": {
-  "sha": "3c8a9beadb0169d4514d2bbdbcdf9079a6734a64",
-  "w": 1152,
-  "h": 856
- },
- "the-shape-tab@typewriter": {
-  "sha": "baed680736fabd24f2aa0f79c49a2c58ddcc106f",
+ "the-first-card-answered@typewriter": {
+  "sha": "5e14238071ee4d2edf1a2df9af6bc82694e67d5d",
   "w": 1152,
   "h": 856
  },
  "typical@bone": {
-  "sha": "658b9e0ee21df7b965027987b3a3c3849de4dfcc",
+  "sha": "268946904b8542bdc2e54c2746d92c22bee78184",
   "w": 1152,
   "h": 856
  },
  "typical@catalog": {
-  "sha": "7c0c2a69be137703b1663bcba94a6f963ac5ad82",
+  "sha": "225ead7ad168dd4b6ee39f5e23585f9600fb5312",
   "w": 1152,
   "h": 856
  },
  "typical@graphite": {
-  "sha": "d498a5b763c606708cfae0f27604548b42d0fc77",
+  "sha": "602023ea9c2103adb462f8020c031c4576a6e6f4",
   "w": 1152,
   "h": 856
  },
  "typical@typewriter": {
-  "sha": "7c0c2a69be137703b1663bcba94a6f963ac5ad82",
+  "sha": "de552255946a8b8d151a4027c4760cc36a256e48",
   "w": 1152,
   "h": 856
  }

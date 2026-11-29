@@ -62,9 +62,9 @@ export async function liveSessions(env) {
     await page.waitForTimeout(700);
     const bots = await page.evaluate(() => ({
       note: document.querySelector('.bt-preview')?.textContent ?? '', rows: document.querySelectorAll('.bt-rows [data-kit~="ListRow"]:not(.bt-row--draft)').length,
-      form: !!document.querySelector('.bt-new:not([hidden]) [data-new-name]'), attention: [...document.querySelectorAll('[role="tab"][data-value="bots"] .ui-dot[data-show]')].length
+      empty: document.querySelector('.bt-log [data-kit~="EmptyState"]')?.textContent?.includes('No bots yet.') && !!document.querySelector('.bt-log [data-action="new-bot"]'), attention: [...document.querySelectorAll('[role="tab"][data-value="bots"] .ui-dot[data-show]')].length
     }));
-    check('live', 'the Bots tab is not a preview, lists no sample bot, and opens on the form that makes the first', bots.note === '' && bots.rows === 0 && bots.form && bots.attention === 0, bots);
+    check('live', 'the Bots tab is not a preview, lists no sample bot, and says so with New bot (nothing is made by itself)', bots.note === '' && bots.rows === 0 && bots.empty && bots.attention === 0, bots);
   });
   await s.close();
 }

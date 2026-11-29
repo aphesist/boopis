@@ -43,20 +43,10 @@
 .bt-new-scroll { --hx-dock-space: var(--hx-dock-space-to); padding-bottom: calc(var(--hx-dock-space, 0px) + var(--sp-6)); }
 .bt-new-col { position: relative; display: flex; justify-content: center; padding: var(--sp-6) 0; }
 .bt-new-col > .k7-dialog { width: min(var(--dialog-form), 100%); }
-/* New bot, one view (owner test 1, 14, the lead's design): the view's whole width, the card centred and as tall as its content. Where the
-   view holds two columns (640 and up: the 1000 by 625 window with its sidebar open too) the look stands left of the form; under it, one
-   column. The templates run under both. A short window scrolls the view (the kit's bar) */
-.bt-new-col:has(> [data-new-bot]) { width: 100%; margin-left: 0; padding: var(--sp-5) var(--sp-4); box-sizing: border-box; container-type: inline-size; }
-.bt-new-col > [data-new-bot] { width: min(var(--dialog-l), 100%); }
-.bt-new-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
-@container (min-width: 640px) {
-  .bt-new-grid { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--sp-5); }
-}
-.bt-new-look { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
-.bt-new-form { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-3); }
-.bt-new-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
-.bt-new-acts > .bt-new-err { flex: 1 1 auto; min-width: 0; }
-.bt-stage { align-self: center; width: 168px; height: 160px; display: grid; place-items: center; }
+/* a new bot's interview (new-bot.ts): the first run's exchange (onboarding.css `.hx-ob`) in the bot's own chat; its head's orb is a button
+   that rolls another look (the orb's own morph), its ring the kit's focus ring */
+.bt-iv-orb { display: inline-grid; place-items: center; width: var(--chat-head-orb-w); height: var(--chat-head-orb-h); border-radius: var(--r-pill); cursor: pointer; }
+.bt-iv-orb:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: var(--gap-hair); }
 .bt-members { display: flex; flex-direction: column; gap: var(--gap-hair); }
 .bt-review__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
 

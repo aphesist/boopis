@@ -70,7 +70,7 @@ let leadDone = false;
 export function leadOrb(): void {
   if (leadDone) return;
   leadDone = true;
-  glance.lead(() => (S.view === 'new' ? S.newPane?.querySelector('.bt-stage orb-avatar') : S.presence), { skip: (o) => !!(o as Live)._hover || !!(o as Live)._held });
+  glance.lead(() => (S.log?.querySelector('.bt-iv-head orb-avatar') ?? S.presence), { skip: (o) => !!(o as Live)._hover || !!(o as Live)._held });
 }
 /** orb2 resolves var() colours once per attribute change: re-read them when the theme changes */
 export function repaintOrbs(): void {

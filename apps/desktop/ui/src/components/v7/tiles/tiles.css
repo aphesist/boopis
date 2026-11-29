@@ -57,20 +57,3 @@
   .k7-tiles[data-variant="labs"] > .k7-tiles__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .k7-tiles[data-variant="labs"][data-compact] > .k7-tiles__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* ── templates (owner test 1, 14): four across (two in a narrow column), each the orb beside its name over one quiet line, 52 tall, on the
-   Card's surface like a lab's tile ── */
-.k7-tiles[data-variant="templates"] { container-type: inline-size; }
-.k7-tiles[data-variant="templates"] > .k7-tiles__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
-@container (max-width: 560px) { .k7-tiles[data-variant="templates"] > .k7-tiles__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.k7-tiles__tpl {
-  display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: var(--item-h); padding: var(--sp-2) var(--sp-3); box-sizing: border-box; text-align: start;
-  border-radius: var(--r-card); background: transparent; box-shadow: inset 0 0 0 var(--hl) var(--line);   /* on a raised surface (a dialog): its line only, never raised on raised (R-colour-4) */
-  transition: background-color var(--dur-out) var(--ease-out), transform var(--dur-press) var(--ease-sharp);
-}
-.k7-tiles__tpl > .k7-tiles__lead { flex: none; width: auto; height: auto; }
-.k7-tiles__text { display: flex; flex-direction: column; min-width: 0; }
-.k7-tiles__tpl .k7-tiles__name { font-size: var(--fs-s); line-height: var(--lh-s); }
-.k7-tiles__sub { font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (hover: hover) and (pointer: fine) { .k7-tiles__tpl:hover { background: var(--hover); transition-duration: var(--dur-1); } }
-.k7-tiles__tpl:active { transform: scale(.98); }
-.k7-tiles__tpl:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }

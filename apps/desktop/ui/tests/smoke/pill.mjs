@@ -17,11 +17,13 @@ export async function pill(env) {
     await page.evaluate((id) => __hx.emit('hx:bot-select', { id, from: 'smoke' }), ids[2]); await page.waitForTimeout(400);
     const next = await page.evaluate(() => { const o = document.querySelector('#hx-btn-title [data-layer="orb"] orb-avatar'); return { same: o === window.__pillOrb, bot: o?.closest('.ui-orb')?.getAttribute('data-bot'), show: document.querySelector('#hx-btn-title .k7-title__lead')?.dataset.show }; });
     check('pill', 'a bot\'s chat leads with its own orb, and the next bot\'s look is written into the same orb', first.bot === ids[1] && next.same && next.bot === ids[2] && next.show === 'orb', { first, next });
-    for (const ev of ['hx:new-bot', 'hx:new-group']) {
-      await page.evaluate((e) => __hx.emit(e, { from: 'smoke' }), ev); await page.waitForTimeout(400);
-      const show = await page.evaluate(() => document.querySelector('#hx-btn-title .k7-title__lead')?.dataset.show);
-      check('pill', ev.replace('hx:', '') + ' shows the glyph, never another bot\'s orb', show === 'icon', show);
-    }
+    /* New bot is the new bot's chat: the pill wears its own orb, on the same element, in its look */
+    await page.evaluate(() => __hx.emit('hx:new-bot', { from: 'smoke' })); await page.waitForTimeout(700);
+    const nb = await page.evaluate(() => { const o = document.querySelector('#hx-btn-title [data-layer="orb"] orb-avatar'), h = document.querySelector('.bt-iv-head orb-avatar'); return { same: o === window.__pillOrb, show: document.querySelector('#hx-btn-title .k7-title__lead')?.dataset.show, look: o?.getAttribute('shape') + o?.getAttribute('color') === h?.getAttribute('shape') + h?.getAttribute('color') }; });
+    check('pill', 'new-bot wears the new bot\'s orb in its look, on the same element', nb.show === 'orb' && nb.same && nb.look, nb);
+    await page.evaluate(() => __hx.emit('hx:new-group', { from: 'smoke' })); await page.waitForTimeout(400);
+    const show = await page.evaluate(() => document.querySelector('#hx-btn-title .k7-title__lead')?.dataset.show);
+    check('pill', 'new-group shows the glyph, never another bot\'s orb', show === 'icon', show);
   });
   for (const w of [960, 1000, 1440]) {
     await s.safe('pill', async () => {

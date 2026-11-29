@@ -565,7 +565,13 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       await release(id);
       await refreshRoster();
     },
-    note: () => rosterNote
+    note: () => rosterNote,
+    /* over the bot's own link: the plugin's side call runs in its scope, so the engine's auto route is the bot's own model */
+    async interview(id, req) {
+      need(id);
+      const c = await link(id);
+      return c.requestRaw('plugin.boopis.bots.interview', { ...req, answers: req.answers.map((x) => ({ q: x.q, a: x.a })) });
+    }
   };
   /** brings an archived teammate back under its old name. A name that is in use again is refused before anything moves (the plugin refuses it too) */
   async function restoreArchived(name: string): Promise<void> {
@@ -618,6 +624,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     },
     create() { throw new Error('a bot is a folder of its own and is made with `admin.create`'); },
     archive(id) { admin.archive(id).catch((e: unknown) => { log.error('the bot was not archived', e); }); },
+    discard: (id) => admin.remove(id, id),
     archived: archivedNow,
     restore: restoreArchived,
     async runLimit(id) {

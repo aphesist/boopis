@@ -13,6 +13,7 @@ import { markSelected } from './list';
 import { closeSettings } from './settings';
 import { openGroup } from './group-room';
 import { openBot } from './room';
+import { leaveFresh } from './new-bot';
 
 const sentence = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -26,6 +27,7 @@ export function mountNewGroupPane(root: HTMLElement): HTMLElement {
 /** `edit`: the id of a group whose members are being changed */
 export function openNewGroup(opts: { edit?: string } = {}): void {
   initGroups();
+  leaveFresh();
   S.view = 'new-group';
   if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });   /* a background event never navigates (QA A3) */
   if (!S.room || !S.newGroupPane) { markSelected(); return; }

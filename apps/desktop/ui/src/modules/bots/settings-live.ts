@@ -19,8 +19,7 @@ import { bot, S } from './model';
 import { checkClips } from './clips';
 import { approvalsOf, armArchive, cardOf, closeSettings, errorOf, fieldOf, focusOpen, hintOf, inputOf, kitEl, lookSection, openSettings, paintPresets, presetChips, runLimitRow, sayError, sectionOf, segFieldOf, setMeta, setSeg, sheetFrame, switchHTML, whoOf, wireSectionKeys } from './settings';
 import { modelFieldHTML, openModelMenu, wireModelField } from './model-pick';
-import { focusConversation, openBot, refreshPresence } from './room';
-import { openNew } from './new-bot';
+import { focusConversation, openBot, refreshPresence, showNoBots } from './room';
 import { updateRow } from './list';
 import { deleteFlow } from './delete-flow';
 
@@ -279,7 +278,7 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
   function afterGone(): void {
     closeSettings(true);
     const next = S.bots[0];
-    if (next) { openBot(next.id); focusConversation(); } else openNew();
+    if (next) { openBot(next.id); focusConversation(); } else showNoBots();
   }
 
   checkClips();

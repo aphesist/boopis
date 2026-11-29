@@ -24,9 +24,8 @@ export const S = {
   scroll: null as HTMLElement | null, log: null as HTMLElement | null, zone: null as HTMLElement | null, pLine: null as HTMLElement | null, pActs: null as HTMLElement | null,
   composer: null as import('./room').RoomComposer | null, transient: null as string | null, typing: false,
   /** New bot is making a bot now: the provider's bot-created takes the draft row as its own (owner test 1, 18) */ creating: false,
+  /** the new bot's stand-in while it is being made (new-bot.ts): its chat is open already */ fresh: null as Bot | null,
   follow: null as Follower | null,
-  /** the new-bot preview's own follower, disposed when the form is built again */
-  newFollow: null as Follower | null,
   draft: null as Draft | null, draftRow: null as { li: HTMLElement; o: HTMLElement; name: HTMLElement; btn: HTMLElement } | null,
   runs: new Set<string>(),
   /** each bot's current run against its cap per run, as the plugin last said (`spend` events); a bot not in it: unknown */
@@ -57,7 +56,7 @@ export const group = (id: string | null | undefined): Group | undefined => S.gro
 export const groupThread = (id: string): GroupMessage[] => (S.groupThreads[id] ??= []);
 /** the sidebar is a rail of orbs: names and states move into tooltips */
 export const railOn = (): boolean => state.left === 'rail';
-export const bot = (id: string | null | undefined): Bot | undefined => S.bots.find((b) => b.id === id);
+export const bot = (id: string | null | undefined): Bot | undefined => S.bots.find((b) => b.id === id) ?? (S.fresh && S.fresh.id === id ? S.fresh : undefined);
 export const thread = (id: string): ThreadMessage[] => (S.threads[id] ??= []);
 export const pending = (): Bot[] => S.bots.filter((b) => b.attention);
 /** the one state map (botState); a transient reaction (listening while you type) overlays it */

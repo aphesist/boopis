@@ -12,8 +12,8 @@ import { data } from '../../data';
 import { announceAttention, bot, group, initGroups, initModel, quietly, S } from './model';
 import { leadOrb, repaintOrbs } from './orbs';
 import { adoptDraftRow, drawGroups, makeRow, mountList, syncListVisibility, syncRail, syncRoving } from './list';
-import { allTurns, focusTurn, mountView, onBotsEvent, openBot, stopRun } from './room';
-import { openNew } from './new-bot';
+import { allTurns, focusTurn, mountView, onBotsEvent, openBot, showNoBots, stopRun } from './room';
+import { leaveFresh, openNew } from './new-bot';
 import { onGroupsEvent, openGroup, repaintRoom, stopTalk } from './group-room';
 import { openNewGroup } from './new-group';
 import { closeSettings, openSettings, toggleSettings } from './settings';
@@ -48,7 +48,7 @@ function subscribeBots(): () => void {
       const r = S.rows.get(ev.id); if (r) r.li.remove(); S.rows.delete(ev.id);
       if (gone?.attention) announceAttention();
       /* the open bot went (archived or deleted here, or from Hermes's own command line): open the next, or the new-bot form */
-      if (S.sel === ev.id) { if (S.sheetFor === ev.id) closeSettings(true); S.sel = S.bots[0]?.id ?? null; if (S.view === 'bot' && S.room) quietly(() => { if (S.sel) openBot(S.sel); else openNew(); }); }
+      if (S.sel === ev.id) { if (S.sheetFor === ev.id) closeSettings(true); S.sel = S.bots[0]?.id ?? null; if (S.view === 'bot' && S.room) quietly(() => { if (S.sel) openBot(S.sel); else showNoBots(); }); }
       syncRoving();
       return;
     }
@@ -68,7 +68,7 @@ function subscribeGroups(): () => void {
       S.groups.splice(i, 1);
       drawGroups();
       /* the open group went: open the next, or the bots */
-      if (S.groupSel === ev.id) { S.groupSel = S.groups[0]?.id ?? null; if (S.view === 'group') quietly(() => { if (S.groupSel) openGroup(S.groupSel); else if (S.sel) openBot(S.sel); else openNew(); }); }
+      if (S.groupSel === ev.id) { S.groupSel = S.groups[0]?.id ?? null; if (S.view === 'group') quietly(() => { if (S.groupSel) openGroup(S.groupSel); else if (S.sel) openBot(S.sel); else showNoBots(); }); }
       return;
     }
     onGroupsEvent(ev);
@@ -89,7 +89,7 @@ function wireBus(): void {
     const t = allTurns(); if (!t.length) return;
     focusTurn(d.action === 'last' ? t[t.length - 1] : t[0]);
   });
-  const onState = (): void => { syncListVisibility(); syncRail(); };
+  const onState = (): void => { syncListVisibility(); syncRail(); if (state.tab !== 'bots') leaveFresh(); };   /* another tab leaves a new bot's chat */
   on('hx:state', onState); on('hx:tab', onState);
   on('hx:theme', () => requestAnimationFrame(repaintOrbs));
   /* mod+I on the Bots tab always answers: from the new-bot form it returns to the open bot's settings, as in v6 */

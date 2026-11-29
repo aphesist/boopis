@@ -49,13 +49,15 @@ export async function ownerDecisions(env) {
   const dockBots = () => ev(() => ({ ids: [...document.querySelectorAll('#hx-dock .k7-dock__orb')].sort((a, b) => +a.style.order - +b.style.order).map((b) => b.dataset.bot), more: __hx.dock().state.more, shown: __hx.dock().state.shown }));
   const before = await dockBots();
   await page.keyboard.press('Alt+2'); await page.waitForTimeout(500);
-  await ev(() => __hx.emit('hx:new-bot', { from: 'test' })); await page.waitForTimeout(400);
-  await page.fill('[data-new-name]', 'rex'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
+  await ev(() => __hx.emit('hx:new-bot', { from: 'test' })); await page.waitForTimeout(900);
+  /* answered, so it stays when the tab changes (a new bot left untouched is removed) */
+  const rex = await ev(() => { const n = document.querySelector('.bt-iv [data-iv-name]')?.textContent; document.querySelector('.bt-iv [data-iv="0"] .k7-ask__choice')?.click(); return __hx.data().bots.snapshot().bots.find((b) => b.name === n)?.id ?? null; });
+  await page.waitForTimeout(1500);
   const hiddenOnBots = (await dockBots()).shown;
   await page.keyboard.press('Alt+1'); await page.waitForTimeout(700);
   const after = await dockBots();
-  const orbIn = await ev(() => { const b = document.querySelector('#hx-dock .k7-dock__orb[data-bot="rex"]'); return !!b && !!b.querySelector('.ui-orb[data-bot="rex"] orb-avatar'); });
-  check('owner', 'a bot created in the Bots tab joins the dock, last, with its orb, no reload', after.ids.length === before.ids.length + 1 && after.ids.at(-1) === 'rex' && orbIn && after.more === before.more + 1 && after.shown && !hiddenOnBots && before.ids.every((id, i) => after.ids[i] === id), { before: before.ids.length, after: after.ids.slice(-2), more: [before.more, after.more] });
+  const orbIn = await page.evaluate((x) => { const b = document.querySelector('#hx-dock .k7-dock__orb[data-bot="' + x + '"]'); return !!b && !!b.querySelector('.ui-orb[data-bot="' + x + '"] orb-avatar'); }, rex);
+  check('owner', 'a bot created in the Bots tab joins the dock, last, with its orb, no reload', !!rex && after.ids.length === before.ids.length + 1 && after.ids.at(-1) === rex && orbIn && after.more === before.more + 1 && after.shown && !hiddenOnBots && before.ids.every((id, i) => after.ids[i] === id), { before: before.ids.length, after: after.ids.slice(-2), more: [before.more, after.more] });
 
   /* a click outside returns the dock to rest (gone with v7's dock: the minimised pill, 21.4) */
   page = await s.fresh();

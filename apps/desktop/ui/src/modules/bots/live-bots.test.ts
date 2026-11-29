@@ -38,24 +38,27 @@ const atlas = (): Bot => ({
   cfg: { instructions: 'You review.\n', gov: 'governed', model: 'main/fake-a', cap: '0.60', cron: '0 9 * * 1-5', channels: { app: true }, approvals: { deploys: 'ask' }, workspace: 'worktree' }, info: INFO
 });
 
-interface Fake { provider: DataProvider; calls: { fn: string; args: unknown[] }[]; events: ReturnType<typeof emitter<BotsEvent>>; bots: Bot[]; admin: BotsAdmin; failCreate: string | null; saveError: unknown; kept: Map<string, number> }
+interface Fake { provider: DataProvider; calls: { fn: string; args: unknown[] }[]; events: ReturnType<typeof emitter<BotsEvent>>; bots: Bot[]; admin: BotsAdmin; failCreate: string | null; saveError: unknown; kept: Map<string, number>;
+  /** what the plugin's `bots.interview` answers (a rejection: it could not be asked) */ interview: (req: { step: string; want?: string }) => Promise<unknown>; /** a create that waits for this */ hold: Promise<void> | null }
 function fake(bots: Bot[]): Fake {
   const mock = createMockProvider({ simulate: false });
   const events = emitter<BotsEvent>();
   const calls: Fake['calls'] = [];
   const rec = <T>(fn: string, out: T) => (...args: unknown[]): T => { calls.push({ fn, args }); return out; };
-  const f = { calls, events, bots, failCreate: null as string | null, saveError: null as unknown, kept: new Map<string, number>() } as Fake;
+  const f = { calls, events, bots, failCreate: null as string | null, saveError: null as unknown, kept: new Map<string, number>(), interview: () => Promise.reject(new Error('no link')), hold: null as Promise<void> | null } as unknown as Fake;
   const admin: BotsAdmin = {
     models: () => ['main/fake-a', 'nous/hermes-4'],
     open: (id) => { calls.push({ fn: 'open', args: [id] }); return Promise.resolve(INFO); },
     planCreate: (name) => ({ profile: name === 'default' ? 'default-2' : name, folder: '/h/profiles/' + name, model: 'main/fake-a', notes: name === 'default' ? ['It will be called default-2.'] : [] }),
-    create: (draft, opts) => {
+    create: async (draft, opts) => {
       calls.push({ fn: 'create', args: [draft, opts] });
-      if (f.failCreate) return Promise.reject(new Error(f.failCreate));
-      const nb = { ...atlas(), id: draft.name, name: draft.name };
+      if (f.hold) await f.hold;
+      if (f.failCreate) throw new Error(f.failCreate);
+      const nb = { ...atlas(), id: draft.name.toLowerCase(), name: draft.name, role: draft.role, shape: draft.shape, color: draft.color, info: { ...INFO, model: (opts.model ?? 'main/fake-a') } };
       bots.push(nb); events.emit({ type: 'bot-created', bot: nb });
-      return Promise.resolve(nb);
+      return nb;
     },
+    interview: (id, req) => { calls.push({ fn: 'interview', args: [id, req] }); return f.interview(req); },
     review: (id, patch: BotPatch) => {
       const out = [];
       if (patch.role !== undefined) out.push({ file: 'profiles/atlas/profile.yaml: role', diff: '- reviews pull requests\n+ ' + patch.role });
@@ -92,7 +95,7 @@ let f: Fake;
 function mount(bots: Bot[]): void {
   f = fake(bots);
   setProvider(f.provider);
-  S.bots = []; S.rows.clear(); S.draftRow = null; S.view = 'bot'; S.sel = null; S.sheetOpen = false; S.sheetFor = null;
+  S.bots = []; S.rows.clear(); S.draftRow = null; S.view = 'bot'; S.sel = null; S.sheetOpen = false; S.sheetFor = null; S.fresh = null; S.creating = false; S.draft = null;
   document.body.replaceChildren();
   const list = document.createElement('div'), root = document.createElement('div'), shell = document.createElement('aside');
   shell.id = 'hx-right-shell';
@@ -132,45 +135,187 @@ describe('a live bot’s room shows what Hermes reports and nothing it made up',
   it('opening it asks the provider to read it', () => { expect(f.calls.some((c) => c.fn === 'open' && c.args[0] === 'atlas')).toBe(true); });
 });
 
-describe('with no teammates yet the tab is the new-bot form', () => {
-  it('opens the form, with no close button to go back to', () => {
+describe('with no teammates yet the tab says so, and New bot is there', () => {
+  it('one quiet line and New bot; nothing is made by itself', () => {
     mount([]);
-    expect(q('.bt-new').hidden).toBe(false);
-    expect(q('.bt-new [data-dialog-close]').hidden).toBe(true);
+    expect(q('.bt-log [data-kit~="EmptyState"]').textContent).toContain('No bots yet.');
+    expect(f.calls.some((c) => c.fn === 'create')).toBe(false);
   });
-  it('the first bot made is opened', async () => {
+  it('New bot makes one and opens its chat', async () => {
     mount([]);
-    q<HTMLInputElement>('[data-new-name]').value = 'kai'; q('[data-new-name]').dispatchEvent(new Event('input'));
-    q('[data-go]').click();
-    await flush(); await vi.advanceTimersByTimeAsync(1000); await tick();
-    expect(S.sel).toBe('kai');
+    q('[data-action="new-bot"]').click();
+    await flush(); await vi.advanceTimersByTimeAsync(200); await tick();
+    expect(f.calls.some((c) => c.fn === 'create')).toBe(true);
+    expect(S.sel).toBe(f.bots[0]?.id);
     expect(q('.bt-room').hidden).toBe(false);
   });
 });
 
-describe('making a bot: one view, no second stage (owner test 1, 14 and 18)', () => {
-  beforeEach(() => { mount([atlas()]); openNew(); });
-  const type = (name: string): void => { const i = q<HTMLInputElement>('[data-new-name]'); i.value = name; i.dispatchEvent(new Event('input')); };
-  it('shows no folder or path, and a Model field on the person\'s default', () => {
-    expect(document.querySelector('[data-confirm], .bt-confirm__path')).toBeNull();
-    expect(q('.bt-new').textContent).not.toContain('/h/profiles');
-    expect(q('[data-model-pick="new-model"]').dataset['value']).toBeTruthy();
+describe('New bot opens the new bot’s chat at once (the owner, 29 November: like the reference app)', () => {
+  const NEXT = { ok: true, ack: 'Great, writing it is.', ask: 'What kind of writing do you do most?', choices: ['Blog posts', 'Emails', 'Docs'] };
+  const THIRD = { ok: true, ack: 'Blog posts, nice.', ask: 'What tone should your writing have?', choices: ['Warm', 'Crisp', 'Playful'] };
+  const WRITTEN = { ok: true, description: 'Drafts and edits your blog posts', instructions: 'You draft blog posts in a warm tone.\n' };
+  const talk = (): void => { mount([atlas()]); f.provider.info.unavailable = {}; };
+  const start = async (): Promise<string> => { openNew(); await flush(); await vi.advanceTimersByTimeAsync(100); await tick(); return (f.calls.find((c) => c.fn === 'create')?.args[0] as { name: string }).name; };
+  const choose = async (label: string): Promise<void> => {
+    const cards = [...document.querySelectorAll<HTMLElement>('.bt-iv [data-iv]:not([data-state="answered"])')];
+    const c = [...(cards[cards.length - 1]?.querySelectorAll<HTMLElement>('.k7-ask__choice') ?? [])].find((x) => x.querySelector('.k7-ask__label')?.textContent === label || (!x.dataset['value'] && label === 'Something else'));
+    if (!c) throw new Error('no choice ' + label);
+    c.click(); await flush(); await vi.advanceTimersByTimeAsync(50); await tick();
+  };
+  const sendText = async (text: string): Promise<void> => { q('.bt-composer').dispatchEvent(new CustomEvent('ui:send', { detail: { text }, bubbles: true })); await flush(); await vi.advanceTimersByTimeAsync(50); await tick(); };
+  beforeEach(talk);
+
+  it('no form: the bot’s head, its greeting and the first card, drawn at once; the model is the composer line’s one setting', async () => {
+    f.hold = new Promise(() => undefined);   /* still being made: the chat is open already */
+    openNew();
+    const name = q('.bt-iv [data-iv-name]').textContent ?? '';
+    expect(name.length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-new-name], [data-go], [data-templates], .bt-new-form')).toBeNull();
+    expect(q('.bt-iv').textContent).toContain('Hi, I’m ' + name + '. Let’s figure out how I can help.');
+    const card = q('.bt-iv [data-iv="0"]');
+    expect(card.querySelector('.k7-ask__title')?.textContent).toBe('What should I help with most?');
+    expect([...card.querySelectorAll('.k7-ask__choice')].map((c) => c.textContent?.replace(/^[A-E]/, ''))).toEqual(['Research and summaries', 'Writing and drafting', 'Code and reviews', 'Email, calendar and errands', 'Something else']);
+    expect([...document.querySelectorAll('.k7-composer__item')].map((x) => (x as HTMLElement).dataset['line'])).toEqual(['model']);
+    expect(q('[data-value="__draft"]').textContent).toContain(name);
+    await flush(); await tick();
   });
-  it('makes it on Create, with the model chosen and the role as instructions, then opens its chat', async () => {
-    type('kai'); pickModel('.bt-new-form', 'nous/hermes-4');
-    q('[data-go]').click(); await flush();
-    const call = f.calls.find((c) => c.fn === 'create')!;
-    expect(call.args[1]).toEqual({ model: 'nous/hermes-4' });
-    expect(call.args[0]).toMatchObject({ name: 'kai' });
-    await vi.advanceTimersByTimeAsync(1000); await tick();
-    expect(S.sel).toBe('kai');
+  it('the bot is made on open with the default model and the name shown; its row takes the draft row’s place, the same node', async () => {
+    let go: () => void = () => undefined;
+    f.hold = new Promise((ok) => { go = ok; });
+    openNew();
+    const draft = q('[data-value="__draft"]');
+    go(); await flush(); await vi.advanceTimersByTimeAsync(100); await tick();
+    const call = f.calls.find((c) => c.fn === 'create');
+    expect(call?.args[1]).toEqual({ model: 'main/fake-a' });
+    const id = f.bots[f.bots.length - 1]?.id as string;
+    expect(S.sel).toBe(id);
+    expect(document.querySelectorAll('[data-value="__draft"]')).toHaveLength(0);
+    expect(document.querySelectorAll('.bt-rows [data-value="' + id + '"]')).toHaveLength(1);
+    expect(q('.bt-rows [data-value="' + id + '"]')).toBe(draft);
+    expect(q('.bt-iv [data-iv-name]').textContent).toBe((call?.args[0] as { name: string }).name);
   });
-  it('a refusal says the innermost reason in one line, offers Try again, and keeps the form', async () => {
-    f.failCreate = 'profile ‘kai’ already exists';
-    type('kai'); q('[data-go]').click(); await flush();
-    expect(q('.bt-new-err').textContent).toBe('Profile ‘kai’ already exists.');
-    expect(q('[data-go] .k7-btn__label').textContent).toBe('Try again');
-    expect(q<HTMLInputElement>('[data-new-name]').value).toBe('kai');
+  it('an answer collapses its card to the question and the answer; the model’s acknowledgement and next card follow', async () => {
+    f.interview = (req) => Promise.resolve(req.want === 'style' ? THIRD : NEXT);
+    await start();
+    await choose('Writing and drafting');
+    const done = q('.bt-iv [data-iv="0"]');
+    expect(done.dataset['state']).toBe('answered');
+    expect(done.textContent).toContain('What should I help with most?');
+    expect(done.textContent).toContain('Writing and drafting');
+    expect(done.querySelector('.k7-ask__choice')).toBeNull();
+    const ask = f.calls.find((c) => c.fn === 'interview')?.args[1] as { step: string; want: string; answers: unknown[] };
+    expect(ask).toMatchObject({ step: 'next', want: 'narrow', answers: [{ q: 'What should I help with most?', a: 'Writing and drafting' }] });
+    expect(q('.bt-iv').textContent).toContain('Great, writing it is.');
+    expect(q('.bt-iv [data-iv="1"] .k7-ask__title').textContent).toBe('What kind of writing do you do most?');
+    expect(q('.bt-iv [data-iv="1"]').querySelectorAll('.k7-ask__choice')).toHaveLength(4);
+  });
+  it('a failed call gives the fixed card; so does a reply out of shape, and one that takes longer than 8 s', async () => {
+    await start();
+    await choose('Writing and drafting');
+    expect(q('.bt-iv [data-iv="1"] .k7-ask__title').textContent).toBe('What kind of writing do you do most?');
+    f.interview = () => Promise.resolve({ ok: true, ack: 'Hm', ask: 'No question mark', choices: ['a', 'b', 'c'] });
+    await choose('Blog posts and articles');
+    expect(q('.bt-iv [data-iv="2"] .k7-ask__title').textContent).toBe('What tone should I use?');
+  });
+  it('a call that does not answer within 8 s gives the fixed card', async () => {
+    f.interview = () => new Promise(() => undefined);
+    await start();
+    await choose('Research and summaries');
+    expect(document.querySelector('.bt-iv [data-iv="1"]')).toBeNull();
+    expect(document.querySelector('.bt-iv [data-iv-busy]')).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(8000); await tick();
+    expect(q('.bt-iv [data-iv="1"] .k7-ask__title').textContent).toBe('What do you research most?');
+  });
+  it('after the third answer the description (8 words at most) and instructions are saved as the owner’s action, then the bot’s first turn', async () => {
+    f.interview = (req) => Promise.resolve(req.step === 'write' ? WRITTEN : req.want === 'style' ? THIRD : NEXT);
+    await start();
+    const id = S.sel as string;
+    await choose('Writing and drafting'); await choose('Blog posts'); await choose('Warm');
+    const write = f.calls.find((c) => c.fn === 'interview' && (c.args[1] as { step: string }).step === 'write')?.args[1] as { answers: unknown[] };
+    expect(write.answers).toHaveLength(3);
+    const save = f.calls.find((c) => c.fn === 'save');
+    expect(save?.args.slice(0, 2)).toEqual([id, { role: 'Drafts and edits your blog posts', instructions: 'You draft blog posts in a warm tone.\n' }]);
+    expect((save?.args[1] as { role: string }).role.split(' ').length).toBeLessThanOrEqual(8);
+    expect(q('.bt-rows [data-value="' + id + '"]').textContent).toContain('Drafts and edits your blog posts');
+    const sent = f.calls.find((c) => c.fn === 'send');
+    expect(sent?.args).toEqual([id, 'Writing and drafting. Blog posts. Warm.', 'bots']);
+    /* the first message is the cards' answers: it is not drawn again as a bubble */
+    Element.prototype.animate = (() => ({ cancel: () => undefined })) as unknown as Element['animate'];
+    Element.prototype.scrollTo = (() => undefined) as Element['scrollTo'];
+    f.events.emit({ type: 'message', botId: id, message: { id: 'u1', kind: 'text', who: 'you', text: 'Writing and drafting. Blog posts. Warm.', t: '' }, streaming: false });
+    f.events.emit({ type: 'message', botId: id, message: { id: 'a1', kind: 'text', who: id, text: 'Ready. What should I start on?', t: '' }, streaming: false });
+    expect(q('.bt-log').textContent).not.toContain('Writing and drafting. Blog posts. Warm.');
+    expect(q('.bt-log').textContent).toContain('Ready. What should I start on?');
+    expect([...document.querySelectorAll('.k7-composer__item')].map((x) => (x as HTMLElement).dataset['line'])).toContain('gov');
+  });
+  it('a write that fails saves the template from the answers', async () => {
+    await start();
+    await choose('Email, calendar and errands'); await choose('Warm and friendly'); await choose('At each step');
+    const save = f.calls.find((c) => c.fn === 'save')?.args[1] as { role: string; instructions: string };
+    expect(save.role).toBe('Helps with email, calendar and errands');
+    expect(save.instructions).toContain('When should I check in: at each step.');
+  });
+  it('typing in the composer skips the rest: the message is the answer, then the bot replies to it as sent', async () => {
+    f.interview = (req) => Promise.resolve(req.step === 'write' ? WRITTEN : NEXT);
+    await start();
+    const id = S.sel as string;
+    await sendText('Help me plan my week');
+    const write = f.calls.find((c) => c.fn === 'interview' && (c.args[1] as { step: string }).step === 'write')?.args[1] as { answers: unknown[] };
+    expect(write.answers).toEqual([{ q: 'What should I help with most?', a: 'Help me plan my week' }]);
+    expect(f.calls.find((c) => c.fn === 'send')?.args).toEqual([id, 'Help me plan my week', 'bots']);
+    expect(q('.bt-iv [data-iv="0"]').dataset['state']).toBe('answered');
+    expect(q('.bt-iv [data-iv="0"]').textContent).toContain('Help me plan my week');
+    expect(document.querySelectorAll('.bt-iv .k7-ask__choice')).toHaveLength(0);
+  });
+  it('"Something else" takes the card’s answer from the composer, and the interview goes on', async () => {
+    await start();
+    await choose('Something else');
+    await sendText('Gardening');
+    expect(q('.bt-iv [data-iv="0"]').textContent).toContain('Gardening');
+    expect(q('.bt-iv [data-iv="1"] .k7-ask__title').textContent).toBe('What tone should I use?');
+    expect(f.calls.some((c) => c.fn === 'send')).toBe(false);
+  });
+  it('left before any answer, the bot is removed silently: no row, no draft row', async () => {
+    const name = await start();
+    const id = name.toLowerCase();
+    openBot('atlas'); await flush(); await tick();
+    expect(f.calls.find((c) => c.fn === 'remove')?.args).toEqual([id, id]);
+    expect(document.querySelectorAll('[data-value="__draft"], .bt-rows [data-value="' + id + '"]')).toHaveLength(0);
+    expect(document.querySelectorAll('.bt-rows [data-kit~="ListRow"]')).toHaveLength(1);
+    expect(document.querySelector('[data-kit~="Notice"]')).toBeNull();
+  });
+  it('left while it is still being made, it is removed once it exists', async () => {
+    let go: () => void = () => undefined;
+    f.hold = new Promise((ok) => { go = ok; });
+    openNew(); await flush();
+    expect(q('[data-value="__draft"]')).toBeTruthy();
+    openBot('atlas'); await flush();
+    expect(document.querySelectorAll('[data-value="__draft"]')).toHaveLength(0);
+    go(); await flush(); await vi.advanceTimersByTimeAsync(100); await tick();
+    expect(f.calls.some((c) => c.fn === 'remove')).toBe(true);
+    expect(S.sel).toBe('atlas');
+  });
+  it('another tab is leaving too; a bot that was answered stays', async () => {
+    await start();
+    await choose('Code and reviews');
+    openBot('atlas'); await flush();
+    expect(f.calls.some((c) => c.fn === 'remove')).toBe(false);
+    await start();
+    setState({ tab: 'session' }); await flush();
+    expect(f.calls.filter((c) => c.fn === 'remove')).toHaveLength(1);
+  });
+  it('a press on its orb rolls another look in place: the same orb element, its look written, the look saved', async () => {
+    await start();
+    const id = S.sel as string;
+    const orb = q('.bt-iv-head orb-avatar');
+    const before = orb.getAttribute('shape') + '|' + orb.getAttribute('color');
+    q('[data-iv-roll]').click(); await flush();
+    expect(q('.bt-iv-head orb-avatar')).toBe(orb);
+    expect(orb.getAttribute('shape') + '|' + orb.getAttribute('color')).not.toBe(before);
+    const b = S.bots.find((x) => x.id === id) as Bot;
+    expect(orb.getAttribute('shape')).toBe(b.shape);
+    expect(q('.bt-rows [data-value="' + id + '"] orb-avatar').getAttribute('shape')).toBe(b.shape);
   });
 });
 
@@ -311,12 +456,13 @@ describe('deleting asks, archives by default, and says what goes', () => {
     expect(document.querySelector('.k7-notify [data-kit~="Button"]')?.textContent).toBe('Undo');
     expect(S.bots.map((b) => b.id)).toEqual(['nina']);
   });
-  it('archiving the last bot opens the new-bot form', async () => {
+  it('archiving the last bot leaves the tab empty, with New bot; nothing is made by itself', async () => {
     openBot('nina'); openSettings('nina'); await flush();
     f.bots.splice(0, 1); f.events.emit({ type: 'bot-archived', id: 'atlas' }); await flush();
     label('Archive nina').click(); label('Click again to archive').click(); await flush();
     expect(S.bots).toEqual([]);
-    expect(q('.bt-new').hidden).toBe(false);
+    expect(q('.bt-log [data-kit~="EmptyState"]').textContent).toContain('No bots yet.');
+    expect(f.calls.some((c) => c.fn === 'create')).toBe(false);
   });
 });
 

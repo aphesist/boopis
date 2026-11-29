@@ -134,14 +134,14 @@ describe('sessions, bots and governance commands', () => {
     p.sessions.restore(s.id);
     expect(p.sessions.list.get().some((x) => x.id === s.id)).toBe(true);
   });
-  it('a new bot arrives with its greeting; archiving the last bot is refused', () => {
+  it('a new bot says nothing by itself (its greeting is the app’s); a duplicate name takes the next id', () => {
     const events: BotsEvent[] = [];
     p.bots.subscribe((e) => events.push(e));
     const b = p.bots.create({ name: 'Rex', role: 'Reviews pull requests. Fast.', shape: 'circle', color: '#fff', instructions: 'Reviews pull requests.' });
     expect(b.id).toBe('rex');
     expect(b.role).toBe('reviews pull requests');
     vi.advanceTimersByTime(900 + 3000);
-    expect(events.some((e) => e.type === 'message-end' && e.text.includes('I’m rex'))).toBe(true);
+    expect(events.some((e) => e.type === 'message' || e.type === 'message-end')).toBe(false);
     const dup = p.bots.create({ name: 'rex', role: '', shape: 'circle', color: '#fff', instructions: '' });
     expect(dup.id).toBe('rex-2');
   });

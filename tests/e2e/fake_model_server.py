@@ -163,6 +163,33 @@ ONBOARDING_LINES: tuple[str, ...] = (
 ONBOARDING_SCRIPT: dict[str, tuple[str, ...]] = {"starter team": ONBOARDING_LINES}
 
 
+#: A new bot's interview (``plugins/boopis/bots/interview.py``): the plugin's side calls carry their instructions in the
+#: last user message, so each is picked by a phrase of them, and answered as the strict JSON the plugin checks. Then the
+#: bot's first turn answers the person's answers. Data only, neutral words; ``serve_stack.py`` serves it with the
+#: onboarding script for the stack's models.
+INTERVIEW_NEXT = {
+    "ack": "Great, research it is.",
+    "ask": "Which topics should I research?",
+    "choices": ["Work topics", "News and trends", "Papers"],
+}
+INTERVIEW_STYLE = {
+    "ack": "Work topics, got it.",
+    "ask": "What tone should your summaries have?",
+    "choices": ["Plain and short", "Detailed", "Friendly"],
+}
+INTERVIEW_PROFILE = {
+    "description": "Researches work topics and sums them up",
+    "instructions": "You research work topics for one person and sum them up in plain notes.\nKeep replies short.",
+}
+INTERVIEW_READY = "Ready. I will dig into work topics and sum them up. What should I look into first?"
+INTERVIEW_SCRIPT: dict[str, tuple[str, ...]] = {
+    "boopis_interview_profile": ("reply " + json.dumps(INTERVIEW_PROFILE),),
+    "narrows down the work": ("reply " + json.dumps(INTERVIEW_NEXT),),
+    "either the tone": ("reply " + json.dumps(INTERVIEW_STYLE),),
+    "Research and summaries. Work topics.": ("reply " + INTERVIEW_READY,),
+}
+
+
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
     server: FakeModelServer  # type: ignore[assignment]

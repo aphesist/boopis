@@ -17,7 +17,7 @@ import { bot, initModel, S, thread } from './model';
 import { morphEl } from '../../core/morph';
 import { livenIn } from './orbs';
 import { markSelected, updateRow } from './list';
-import { openNew } from './new-bot';
+import { freshModelMenu, freshOf, freshSend, interviewing, leaveFresh, mountInterview, NEW, openNew } from './new-bot';
 import { mountGroupPane } from './group-room';
 import { mountNewGroupPane } from './new-group';
 import { openSettings } from './settings';
@@ -76,9 +76,19 @@ export function mountView(root: HTMLElement): void {
     const b = bot(S.sel);
     return !!b && !botsPartShown(b);
   });
-  if (S.view === 'new' || !S.bots.length) openNew(); else openBot(S.sel);
-  /* the new-bot view is ours to close: Esc leaves it for the bot you came from */
-  nb.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.bots.length && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); openBot(S.sel); focusConversation(); } });
+  if (S.fresh) openBot(NEW); else if (S.bots.length) openBot(S.sel); else showNoBots();
+}
+/** no bot at all: one quiet line and New bot, where the conversation would be */
+export function showNoBots(): void {
+  const log = S.log; if (!log || S.bots.length || S.fresh) return;
+  RENDERED = null; S.view = 'bot'; S.sel = null;
+  log.replaceChildren();
+  const e = kit.emptyState({ text: 'No bots yet.' });
+  const go = kit.button({ label: 'New bot', variant: 'primary', icon: 'plus', attrs: { 'data-action': 'new-bot' } });
+  go.addEventListener('click', () => { openNew(); });
+  e.append(go); e.classList.add('bt-empty');
+  log.append(e);
+  emit('hx:title', { tab: 'bots', title: 'Bots', icon: 'bots' });
 }
 function buildRoom(): void {
   const scroll = el('div', { class: 'bt-scroll ' + scrollClass({ ground: true }) });
@@ -106,7 +116,8 @@ function buildRoom(): void {
 
 export function openBot(id: string | null): void {
   initModel();
-  const b = bot(id) ?? S.bots[0]; if (!b) return;
+  leaveFresh(id);   /* a new bot left before its first answer goes (new-bot.ts) */
+  const b = bot(id) ?? S.bots[0]; if (!b) { showNoBots(); return; }
   S.sel = b.id; S.view = 'bot'; S.transient = null;
   if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });   /* a background event never navigates (QA A3) */
   markSelected();
@@ -119,12 +130,21 @@ export function openBot(id: string | null): void {
   paintComposer(b);
   paintNewSession();
   S.composer?.setRunning(S.runs.has(b.id));
-  emit('hx:title', { tab: 'bots', title: b.name, bot: b.id });
+  emit('hx:title', { tab: 'bots', title: b.name, bot: b.id, ...(b.id === NEW ? { look: { id: NEW, name: b.name, color: b.color, shape: b.shape } } : {}) });
   if (b.info) void data().bots.admin?.open(b.id).catch(() => undefined);   /* its model, routines and sessions are read as it opens */
   if (S.sheetOpen && S.sheetFor !== b.id) openSettings(b.id, null, { keepFocus: true });
 }
 
 /** what the room says about the open bot outside the thread: the composer's line, the status line and the details pane */
+/** the log is drawn again on the next open of `id` (a new bot's stand-in, a different one each time under one id) */
+export function forgetThread(id: string): void { if (RENDERED === id) RENDERED = null; }
+/** the new bot made: the stand-in's drawn thread and composer are the made bot's now, nothing drawn again (new-bot.ts) */
+export function adoptThread(from: string, to: string): void {
+  if (RENDERED === from) RENDERED = to;
+  S.threads[to] ??= [];
+  REBIND?.(from, to);
+}
+let REBIND: ((from: string, to: string) => void) | null = null;
 export function refreshPresence(): void {
   const b = bot(S.sel); if (!b) return;
   paintToolbar(b);
@@ -142,7 +162,16 @@ function renderThread(b: Bot): void {
   const keep = STATUS && STATUS.isConnected && STATUS.dataset['key'] === 'status:' + b.id ? STATUS : null;
   for (const c of [...log.childNodes]) if (c !== keep) c.remove();
   NODE.clear(); STATUS = keep;
-  const msgs = thread(b.id);
+  const fresh = freshOf(b.id);
+  const msgs = fresh?.kick ? thread(b.id).filter((m) => !(m.who === 'you' && m.kind === 'text' && m.text.trim() === fresh.kick?.trim())) : thread(b.id);
+  /* a new bot's interview (new-bot.ts): its head, its greeting and its cards, then the conversation that follows them */
+  if (fresh) {
+    const box = el('div');
+    placeInLog(box);
+    mountInterview(box, b.id);
+    let prev: ThreadMessage | null = null, entry: HTMLElement | null = null;
+    for (const m of msgs) { entry = renderMsg(b, m, prev, entry); prev = m; }
+  } else
   /* the first run's part in the boopis bot's own chat (modules/onboarding/bots.ts): its choice cards, one exchange at a time */
   if (botsPartShown(b)) {
     const box = el('div', { class: 'hx-ob' });
@@ -232,6 +261,8 @@ function appendMsg(id: string, m: ThreadMessage, streaming: boolean): void {
   const list = thread(id), prev = list[list.length - 1] ?? null;
   list.push(m);
   if (id !== S.sel || S.view !== 'bot') return;
+  const fresh = freshOf(id);   /* the new bot's first message is the cards' answers, drawn by them already */
+  if (fresh?.kick && m.who === 'you' && m.kind === 'text' && m.text.trim() === fresh.kick.trim()) return;
   paintNewSession();
   const log = S.log as HTMLElement;
   log.querySelector('.bt-empty')?.remove();
@@ -404,7 +435,10 @@ function buildComposer(host: HTMLElement): void {
   const lineOf = (b: Bot): { items: Parameters<typeof kit.composer>[0]['line']; sig: string } => {
     const gov = b.cfg.gov === 'governed';
     const run = S.spend[b.id], cap = run?.cap ?? (b.cfg.cap ? '$' + b.cfg.cap : null), spent = run?.spent ?? (b.spent ? '$' + b.spent : null);
-    const model = b.info?.model ?? b.cfg.model;
+    const asking = interviewing(b.id);
+    const model = asking ? freshOf(b.id)?.model ?? '' : b.info?.model ?? b.cfg.model;
+    /* while a new bot's interview runs, its model is the one setting shown */
+    if (asking) { const items = model ? [{ label: 'Model', value: modelMark.short(model) || model, model, plain: true, attrs: { 'data-line': 'model', 'data-kbd': 'alt+M' } }] : []; return { items, sig: JSON.stringify(items) }; }
     const items = [
       { label: 'Governance', value: gov ? 'Governed' : 'Not governed', icon: 'ladder', plain: true, attrs: { 'data-line': 'gov', 'data-kbd': 'alt+G', 'aria-pressed': String(gov) } },
       ...(model ? [{ label: 'Model', value: modelMark.short(model) || model, model, plain: true, attrs: { 'data-line': 'model', 'data-kbd': 'alt+M' } }] : []),
@@ -419,11 +453,13 @@ function buildComposer(host: HTMLElement): void {
     if (botId && botId !== b.id) { if (here.trim()) drafts.set(botId, here); else drafts.delete(botId); }
     const keep = botId === b.id ? here : drafts.get(b.id) ?? '';
     const l = lineOf(b);
+    const hadFocus = slot.contains(document.activeElement);
     const c = kit.composer({ kind: 'bot', placeholder: botsPartShown(b) ? 'Type your answer, or ask something else' : 'Message ' + b.name, label: 'Message ' + b.name, hears: b.name, running, line: l.items, voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(b.color ? { fill: kit.botFill(b.color) } : {}), ...(keep ? { text: keep } : {}) });
     slot.replaceChildren(c);
     tools.drawn();
     botId = b.id; sig = l.sig;
     text().setAttribute('data-hx-focus', 'composer');
+    if (hadFocus) text().focus();
   };
   const api: RoomComposer & { paint(b: Bot): void } = {
     el: slot,
@@ -451,6 +487,7 @@ function buildComposer(host: HTMLElement): void {
     const t = e.target as Element;
     const item = t.closest<HTMLElement>('[data-line]'), b = bot(S.sel);
     if (!item || !b) return;
+    if (item.dataset['line'] === 'model' && interviewing(b.id)) { freshModelMenu(item); return; }
     if (item.dataset['line'] === 'gov') setGov(b, b.cfg.gov === 'governed' ? 'ungoverned' : 'governed');
     else if (item.dataset['line'] === 'model') openModelMenu(item);
   });
@@ -466,12 +503,15 @@ function buildComposer(host: HTMLElement): void {
       return;
     }
     if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      if (e.code === 'KeyG' && interviewing(S.sel)) return;
       if (e.code === 'KeyG') { e.preventDefault(); const b = bot(S.sel); if (b) setGov(b, b.cfg.gov === 'governed' ? 'ungoverned' : 'governed'); return; }
+      if (e.code === 'KeyM' && interviewing(S.sel)) { e.preventDefault(); freshModelMenu(slot.querySelector<HTMLElement>('[data-line="model"]') ?? text()); return; }
       if (e.code === 'KeyM') { e.preventDefault(); openModelMenu(slot.querySelector<HTMLElement>('[data-line="model"]') ?? text()); }
     }
   });
   S.composer = api;
   PAINT = (b) => { api.paint(b); };
+  REBIND = (from, to) => { if (botId === from) botId = to; };
 }
 let PAINT: ((b: Bot) => void) | null = null;
 /** the bot's governance, as the composer's line, alt+G and the settings sheet all change it */
@@ -512,6 +552,7 @@ function settleTransient(): void { if (S.transient === 'listening') S.transient 
 function send(text: string): void {
   const b = bot(S.sel); if (!b) return;
   S.typing = false;
+  if (freshSend(b.id, text)) return;   /* a new bot's interview: an answer, or the rest skipped (new-bot.ts) */
   bots().send(b.id, text, 'bots');
 }
 export function stopRun(quiet?: boolean, id?: string): boolean {

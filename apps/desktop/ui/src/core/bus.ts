@@ -25,7 +25,7 @@ export interface EventMap {
   /** the first run's ledger changed (modules/onboarding/ledger.ts): the canvas and the boopis bot's chat draw their step again */
   'hx:onboarding': { sessions: string; bots: string };
   'hx:session-select': { id: string; from?: string; title?: string; project?: string };
-  'hx:title': { tab?: Tab; title?: string | null; text?: string; project?: string; /** a session's branch, after its name in the pill ('' for none) */ sub?: string; /** a room's members (bot ids): the title pill's stack */ members?: readonly string[]; /** the bot whose chat this is: the pill's orb (owner test 1, 17) */ bot?: string; /** a glyph for a view with no bot yet (New bot, New group) */ icon?: string };
+  'hx:title': { tab?: Tab; title?: string | null; text?: string; project?: string; /** a session's branch, after its name in the pill ('' for none) */ sub?: string; /** a room's members (bot ids): the title pill's stack */ members?: readonly string[]; /** the bot whose chat this is: the pill's orb (owner test 1, 17) */ bot?: string; /** a glyph for a view with no bot yet (New bot, New group) */ icon?: string; /** the look of a bot that is not in the roster yet (a new bot being made) */ look?: { id: string; name: string; color: string; shape: string } };
   /** something needs the user: the shell and the dock show a dot */
   'hx:attention': { source: string; count: number; tab?: Tab; ids?: readonly string[] };
   'hx:open-panel': { panel: PanelName | string; from?: string; source?: string };

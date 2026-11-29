@@ -239,10 +239,14 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
       };
       bots.push(nb);
       botsEv.emit({ type: 'bot-created', bot: cloneBot(nb) });
-      later(() => stream(id, 'Hi, I’m ' + id + '. ' + (nb.cfg.instructions ? 'My brief: “' + nb.cfg.instructions.replace(/\s+/g, ' ') + '”' : 'Tell me what you need.') + ' I follow your approval rules. Open settings to give me a schedule, more channels or rules of my own.', () => {
-        later(() => { const c = botById(id); if (c && c.state === 'happy') setBotState(id, 'idle'); }, 3000);
-      }), 900);
+      /* it says nothing by itself: a new bot's greeting is the app's (its interview, modules/bots/new-bot.ts), as with a real profile */
+      later(() => { const c = botById(id); if (c && c.state === 'happy') setBotState(id, 'idle'); }, 3000);
       return cloneBot(nb);
+    },
+    discard(id) {
+      const i = bots.findIndex((b) => b.id === id);
+      if (i >= 0) { bots.splice(i, 1); botsEv.emit({ type: 'bot-archived', id }); }
+      return Promise.resolve();
     },
     archive(id) {
       const i = bots.findIndex((b) => b.id === id); if (i < 0) return;

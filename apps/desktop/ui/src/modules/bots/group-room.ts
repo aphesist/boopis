@@ -37,6 +37,7 @@ import { mentionCtx, resolvePaths, wireRefs } from '../chat/refs';
 import { composeTools, mentionChips, micUnavailable, voiceNeedsSetup } from '../chat/compose';
 import { followEngine } from '../chat/engine';
 import { approvalCard } from './room';
+import { leaveFresh } from './new-bot';
 import { paintDetails } from './details';
 import { forgetLimit } from './group-details';
 
@@ -100,6 +101,7 @@ export function mountGroupPane(root: HTMLElement): HTMLElement {
 export function openGroup(id: string | null): void {
   initGroups();
   const g = group(id) ?? S.groups[0]; if (!g) return;
+  leaveFresh();
   S.groupSel = g.id; S.view = 'group';
   if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });   /* a background event never navigates (QA A3) */
   closeSettings(true);

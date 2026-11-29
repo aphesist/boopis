@@ -26,7 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
-from fake_model_server import ONBOARDING_SCRIPT, FakeModelServer  # noqa: E402
+from fake_model_server import INTERVIEW_SCRIPT, ONBOARDING_SCRIPT, FakeModelServer  # noqa: E402
 from stack import GOVERNED_PROVIDER, HermesStack, find_install  # noqa: E402
 
 
@@ -38,7 +38,8 @@ def main() -> int:
     governed = "--governed-default" in sys.argv[1:]
     extra = {"model": {"provider": GOVERNED_PROVIDER, "default": "claude-opus-5-5"}} if governed else None
     # the main bot's starter team (ADR-0066), for each model the stack serves: the smoke's propose is a real turn
-    scripts = dict.fromkeys(FakeModelServer.default_models, ONBOARDING_SCRIPT)
+    script = {**ONBOARDING_SCRIPT, **INTERVIEW_SCRIPT}  # and a new bot's interview (bots/interview.py)
+    scripts = dict.fromkeys(FakeModelServer.default_models, script)
     with tempfile.TemporaryDirectory(prefix="hx-host-") as tmp, FakeModelServer(scripts=scripts) as fake:
         stack = HermesStack(install, Path(tmp), fake.url, extra_config=extra)
         try:

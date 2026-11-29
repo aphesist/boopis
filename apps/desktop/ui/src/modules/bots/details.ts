@@ -13,6 +13,7 @@ import type { Bot, Schedule } from '../../data';
 import { bot, group, S } from './model';
 import { onRoomPaneBlur, onRoomPaneClick, onRoomPaneKey, roomPaneHTML, roomPaneSig } from './group-details';
 import { openSettings } from './settings';
+import { freshOf, NEW, reroll } from './new-bot';
 
 let host: HTMLElement | null = null;
 let tab: 'activity' | 'library' = 'activity';
@@ -68,6 +69,9 @@ export function paintDetails(_newSession?: () => void): void {
       if (S.view === 'group') { onRoomPaneClick(e, () => { sig = ''; paintDetails(); }); return; }
       const t = e.target as Element, b = bot(S.sel);
       if (!b || t.closest('.k7-switch')) return;
+      /* a new bot's orb rolls another look while its interview runs (new-bot.ts); the stand-in has no settings yet */
+      if (freshOf(b.id) && t.closest('.k7-pane__head .ui-orb, .k7-pane__head orb-avatar')) { reroll(); return; }
+      if (b.id === NEW) return;
       const set = t.closest<HTMLElement>('[data-settings]'), ses = t.closest<HTMLElement>('[data-session]');
       if (set) openSettings(b.id, set.dataset['settings'] ?? null);
       else if (ses) void data().bots.sessions?.open(b.id, ses.dataset['session'] as string).catch((err: unknown) => { kit.notify(err instanceof Error ? err.message : 'The session could not be opened.'); });

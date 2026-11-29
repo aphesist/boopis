@@ -49,7 +49,7 @@ export function mountList(root: HTMLElement): void {
   S.groupsEl = groupsHost;
   (root || document.body).append(wrap);
   wireList(ul, (id) => {
-    if (id === '__draft') { S.newPane?.querySelector<HTMLElement>('[data-new-name]')?.focus(); return; }
+    if (id === '__draft') { openBot('__new'); focusConversation(); return; }
     if (id && bot(id)) { openBot(id); emit('hx:bot-select', { id, from: 'bots-list' }); }
   });
   S.listWrap = wrap; S.rowsEl = ul;
@@ -169,7 +169,7 @@ export function showDraftRow(on: boolean): void {
   if (!on) { if (S.draftRow) { S.draftRow.li.remove(); S.draftRow = null; syncRoving(); } return; }
   const d = S.draft ?? { color: DRAFT_COLOR, shape: 'circle', name: '', role: '', tab: 'colour' };
   if (!S.draftRow) {
-    const row = frag(kit.html.listRow({ variant: 'bot', title: 'New bot', sub: 'Draft', bot: { ...d, id: '__draft', name: 'New bot' }, current: true, attrs: { 'data-value': '__draft' } }));
+    const row = frag(kit.html.listRow({ variant: 'bot', title: d.name || 'New bot', sub: 'New', bot: { ...d, id: '__draft', name: d.name || 'New bot' }, current: S.sel === '__new', attrs: { 'data-value': '__draft' } }));
     row.classList.add('bt-row--draft');
     livenIn(row);
     S.rowsEl.prepend(row);
@@ -182,7 +182,7 @@ export function paintDraftRow(): void {
   paintOrb(r.o, d);
   const n = d.name.trim() || 'New bot';
   r.name.textContent = n;
-  r.btn.setAttribute('aria-label', n + ', draft');
+  r.btn.setAttribute('aria-label', n + ', new');
   checkClips();
 }
 export function markSelected(): void {
@@ -195,7 +195,8 @@ export function markSelected(): void {
   /* a tile's flag follows the selection too: the open bot's tile carries none (board 11), and the bot you just left takes its own back
      at once (it used to wait for the rail's next redraw, so the same screen could show it or not) */
   if (RAIL.host?.firstElementChild) for (const b of S.bots) patchTile(b.id);
-  showDraftRow(S.view === 'new');
+  showDraftRow(S.creating && !!S.draft);
+  if (S.draftRow) setCurrent(S.draftRow.btn, S.view === 'bot' && S.sel === '__new');
   syncRoving();
 }
 function setCurrent(row: HTMLElement, on: boolean): void {

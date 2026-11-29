@@ -162,14 +162,24 @@ const sheet: Story = {
 
 /* the kit Dialog's close: a 28 capsule 10 in from its 20 corner, as the kit draws it (dialog.css, R-corner-9; S23's form dialog), drawn in place */
 const DIALOG_CLOSE = { concentric: 'the kit Dialog\'s close, a 28 capsule 10 in from its 20 corner (dialog.css, R-corner-9)' };
+/* New bot (the owner, 29 November 2026): + makes the bot and opens its chat; its head, its greeting and the first card at once; an answer
+   collapses its card to the question and the answer; on the mock (no side calls) the fixed cards and the template follow */
+const RANDOM = { 'stability.render': 'the new bot\'s name and look are rolled at random' };
+const answerCard = async (c: AppCtx, label: string): Promise<void> => {
+  const cards = [...document.querySelectorAll<HTMLElement>('#hx-view-bots .bt-iv [data-iv]:not([data-state="answered"])')];
+  const ch = [...(cards[cards.length - 1]?.querySelectorAll<HTMLElement>('.k7-ask__choice') ?? [])].find((x) => x.querySelector('.k7-ask__label')?.textContent === label);
+  if (!ch) throw new Error('no choice ' + label);
+  ch.click(); await c.wait(500);
+};
+const opened = async (c: AppCtx): Promise<void> => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(700); if (!document.querySelector('#hx-view-bots .bt-iv [data-iv="0"]')) throw new Error('the first card is not drawn'); };
 const newBot: Story = {
   id: 'bots/new-bot', title: 'New bot', area: 'bots', kind: 'surface', covers: ['surface:bots-new'], scope: '#hx-view-bots', mock: MOCK,
   states: {
-    typical: st(['typical'], {}, async (c) => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(600); fitsOneScreen(); }, { allow: { ...DIALOG_CLOSE, 'stability.render': 'the dice and autoname pick at random' } }),
-    'from no bots': st(['empty', 'owner'], { bots: 'none' }, async (c) => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(600); }, { allow: { ...DIALOG_CLOSE, 'stability.render': 'the dice and autoname pick at random' } }),
-    'the name focused': st(['focus'], {}, async (c) => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(600); }, { force: [{ sel: '#hx-view-bots [data-new-name]', state: 'focus' }], allow: { ...DIALOG_CLOSE, 'stability.render': 'the dice and autoname pick at random' } }),
-    'the shape tab': st(['variant'], {}, async (c) => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(600); [...document.querySelectorAll<HTMLElement>('#hx-view-bots [data-look] [role="tab"]')].find((x) => x.textContent === 'Shape')?.click(); await c.wait(400); }, { allow: { ...DIALOG_CLOSE, 'stability.render': 'the dice and autoname pick at random' } }),
-    'dice hover': st(['hover'], {}, async (c) => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(600); }, { force: [{ sel: '#hx-view-bots [data-dice]', state: 'hover' }], allow: { ...DIALOG_CLOSE, 'stability.render': 'random by design' } })
+    typical: st(['typical', 'owner'], {}, opened, { allow: RANDOM, note: 'the chat opens on the bot\'s head, its greeting and the first card; the composer\'s line holds the model alone' }),
+    'the first card answered': st(['variant'], {}, async (c) => { await opened(c); await answerCard(c, 'Writing and drafting'); }, { allow: RANDOM, note: 'the card is its question and the answer; the second card follows' }),
+    'every card answered, the first reply': st(['success'], {}, async (c) => { await opened(c); await answerCard(c, 'Writing and drafting'); await answerCard(c, 'Blog posts and articles'); await answerCard(c, 'Warm and friendly'); await c.wait(1500); }, { allow: RANDOM }),
+    'a choice hovered': st(['hover'], {}, opened, { force: [{ sel: '#hx-view-bots .bt-iv [data-iv="0"] .k7-ask__choice', state: 'hover' }], allow: RANDOM }),
+    'from no bots': st(['empty'], { bots: 'none' }, async (c) => { await bots(c); await c.wait(300); }, { note: 'one quiet line and New bot; nothing is made by itself' })
   }
 };
 
@@ -257,12 +267,3 @@ const newGroup: Story = {
 };
 
 export default [roster, room, sheet, newBot, groupRoom, groupDetails, groupBoard, newGroup];
-
-/** New bot fits one screen (owner test 1, 14): from 1000 px wide and 625 tall the view does not scroll and "Create bot" is in sight */
-function fitsOneScreen(): void {
-  if (innerWidth < 1000 || innerHeight < 625) return;
-  const sc = document.querySelector<HTMLElement>('.bt-new-scroll'), go = document.querySelector<HTMLElement>('[data-go]');
-  if (!sc || !go) throw new Error('New bot is not drawn');
-  if (sc.scrollHeight > sc.clientHeight + 1) throw new Error('New bot scrolls: ' + sc.scrollHeight + ' > ' + sc.clientHeight);
-  if (go.getBoundingClientRect().bottom > innerHeight) throw new Error('"Create bot" is below the window');
-}

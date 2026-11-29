@@ -156,6 +156,9 @@ export interface BotsAdmin {
   remove(id: string, confirm: string): Promise<void>;
   /** the models a bot can be set to, from the configured providers: [`provider/model`, ...] */
   models(): readonly string[];
+  /** a new bot's interview: one side call of the bot's own model (the plugin's `bots.interview`, over its link). Resolves with the
+      plugin's answer as it came (the caller checks its shape); rejects when it could not be asked */
+  interview?(id: string, req: { step: 'next'; name: string; answers: ReadonlyArray<{ q: string; a: string }>; want: 'narrow' | 'style' } | { step: 'write'; name: string; answers: ReadonlyArray<{ q: string; a: string }> }): Promise<unknown>;
   /** why the roster could not be read (Hermes said no), null when it could */
   note(): string | null;
 }
@@ -196,6 +199,8 @@ export interface BotsSource extends Feed<BotsSnapshot, BotsEvent> {
   update(id: string, patch: { role?: string; cfg?: Partial<BotConfig>; look?: { shape?: string; color?: string } }): void;
   create(draft: BotDraft & { instructions: string }): Bot;
   archive(id: string): void;
+  /** removes a bot made a moment ago that was never used (a new bot left before its first answer): gone, not archived */
+  discard?(id: string): Promise<void>;
   /** archived teammates (profiles renamed out of the way, newest first): `id` is the profile's name now, `was` the name it returns to */
   archived: Watch<readonly ArchivedBot[]>;
   /** brings an archived teammate back under its old name (it arrives as `bot-created`); rejects, with a sentence for the user, when that name is taken again */

@@ -240,6 +240,13 @@ def main() -> int:
         except (AssertionError, SystemExit):
             dump_logs(Path(info["home"]))
             raise
+        try:
+            new_bot(s, Path(info["home"]))
+        except (AssertionError, SystemExit):
+            with contextlib.suppress(Exception):
+                print("--- the window's text:", text().strip()[:1500], sep="\n")
+            dump_logs(Path(info["home"]))
+            raise
         # A fresh first start, a whole session and a hide later: the engine has installed no plugin of its own accord.
         foreign = foreign_plugins(Path(info["home"]))
         assert not foreign, f"the engine installed plugins by itself into the private home: {foreign}"
@@ -324,6 +331,94 @@ def onboarding(s: str, home: Path) -> None:
     offer = invoke(s, "onboarding_connector")
     assert offer is None or offer["id"], offer
     print("the main bot proposed plan", plan[:12], "for the onboarding; the connector offered:", offer)
+
+
+def new_bot(s: str, home: Path) -> None:
+    """New bot against the real host and engine (the owner, 29 November 2026): + makes the bot at once and opens its
+    chat on the first card; the next two cards come from the bot's own model (the fake model's interview script, through
+    the plugin's ``bots.interview``); the answers are saved as its description and instructions; then it replies."""
+    from fake_model_server import (
+        INTERVIEW_NEXT,
+        INTERVIEW_PROFILE,
+        INTERVIEW_READY,
+        INTERVIEW_STYLE,
+    )
+    from ruamel.yaml import YAML
+
+    def js(script: str, *args: object):
+        return call("POST", f"{s}/execute/sync", {"script": script, "args": list(args)})["value"]
+
+    def choose(label: str) -> bool:
+        return bool(
+            js(
+                "const cards = [...document.querySelectorAll('.bt-iv [data-iv]:not([data-state=\"answered\"])')];"
+                "const c = [...(cards.at(-1)?.querySelectorAll('.k7-ask__choice') ?? [])]"
+                ".find((x) => x.querySelector('.k7-ask__label')?.textContent === arguments[0]);"
+                "c?.click(); return !!c;",
+                label,
+            )
+        )
+
+    def card(i: int) -> str | None:
+        return js(f"return document.querySelector('.bt-iv [data-iv=\"{i}\"] .k7-ask__title')?.textContent ?? null")
+
+    js('document.querySelector(\'[role="tab"][data-value="bots"]\')?.click(); return true')
+    time.sleep(1)
+    js("document.querySelector('#hx-btn-new').click(); return true")
+    wait_for(
+        lambda: js("return !!document.querySelector('.k7-menu[data-floating] [data-value=\"bot\"]')"),
+        "the + menu",
+        20,
+    )
+    js("document.querySelector('.k7-menu[data-floating] [data-value=\"bot\"]').click(); return true")
+    assert wait_for(lambda: card(0), "the new bot's first card", 20) == "What should I help with most?"
+    name = js("return document.querySelector('.bt-iv [data-iv-name]').textContent")
+
+    def made() -> str | None:
+        return js(
+            "const r = document.querySelector('.bt-rows [data-kit~=\"ListRow\"][aria-current]');"
+            "return r && r.dataset.value !== '__draft' ? r.dataset.value : null"
+        )
+
+    bot = wait_for(made, "the new bot made and its row adopted", 120)
+    print("new bot made at once:", name, "as", bot)
+    time.sleep(4)  # the gateway loads the new bot's plugin after its preparation
+    assert choose("Research and summaries")
+    assert wait_for(lambda: card(1), "the second card", 60) == INTERVIEW_NEXT["ask"], (
+        "the second card is not the model's"
+    )
+    assert choose(INTERVIEW_NEXT["choices"][0])
+    assert wait_for(lambda: card(2), "the third card", 60) == INTERVIEW_STYLE["ask"], (
+        "the third card is not the model's"
+    )
+    assert choose(INTERVIEW_STYLE["choices"][0])
+    profile = home / "profiles" / bot
+
+    def saved() -> bool:
+        try:
+            soul = (profile / "SOUL.md").read_text()
+            meta = YAML(typ="safe").load((profile / "profile.yaml").read_text()) or {}
+        except (OSError, ValueError):
+            return False
+        return INTERVIEW_PROFILE["instructions"].splitlines()[0] in soul and INTERVIEW_PROFILE["description"] in str(
+            meta
+        )
+
+    wait_for(saved, "the description and instructions saved in the bot's profile", 60)
+    row = js(f"return document.querySelector('.bt-rows [data-value=\"{bot}\"]')?.textContent ?? ''")
+    assert INTERVIEW_PROFILE["description"] in row, row
+    wait_for(
+        lambda: INTERVIEW_READY in js("return document.querySelector('.bt-log')?.innerText ?? ''"),
+        "the bot's first reply",
+        120,
+    )
+    print(
+        "the interview saved",
+        repr(INTERVIEW_PROFILE["description"]),
+        "and",
+        bot,
+        "replied",
+    )
 
 
 def hide_and_return(s: str, display_file: Path, agent_text) -> None:
