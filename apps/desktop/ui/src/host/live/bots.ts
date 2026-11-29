@@ -359,6 +359,11 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     if (!split) throw new Error('"' + label + '" is not a model of a configured provider');
     return split;
   };
+  /** the model, read again from the engine when the list read at start does not have it: a key saved since (Settings › Models) makes
+      its provider's models pickable, and a bot made on one must not fail on the old list (QA batch B, on the real app) */
+  const resolveFresh = async (label: string): Promise<{ provider: string; model: string }> => {
+    try { return resolveModel(label); } catch { await readModels(); return resolveModel(label); }
+  };
 
   /* ───────── the plugin ───────── */
   const plug = <T>(method: string, params: Record<string, unknown>): Promise<T> => client.requestRaw('plugin.boopis.' + method, params) as Promise<T>;
@@ -392,7 +397,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       if (draft.instructions.trim()) params['soul'] = draft.instructions.trim() + '\n';
       /* made on the main profile's model; its own is set by the host once its home has its provider's plugin (the engine could
          not resolve the provider for it before), and read back */
-      const next = opts.model ? resolveModel(opts.model) : null;
+      const next = opts.model ? await resolveFresh(opts.model) : null;
       if (next && !deps.bridge) throw new Error(NO_MODEL_HOST);
       preparing.add(plan.profile);
       const made = await client.requestRaw('profiles.create', params).catch((e: unknown) => { preparing.delete(plan.profile); throw e; }) as { path?: string; warnings?: string[]; model_set?: boolean };
@@ -436,7 +441,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       if (patch.instructions !== undefined) params['soul'] = patch.instructions;
       let next: { provider: string; model: string } | null = null;
       if (patch.model !== undefined) {
-        next = resolveModel(patch.model);
+        next = await resolveFresh(patch.model);
         const refused = governed(r) ? governedRefusal(botName(r.row), next.provider, next.model) : null;
         if (refused) throw new Error(refused);
         if (!deps.bridge) throw new Error(NO_MODEL_HOST);

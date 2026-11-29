@@ -57,6 +57,8 @@ class FakeHermes {
   links = new Map<string, FakeLink>();
   linkOpens: string[] = [];
 
+  /** providers that come later (a key saved after the app read the list) */
+  extraProviders: Json[] = [];
   linkTo = (profile: string): Promise<GatewayClient> => {
     this.linkOpens.push(profile);
     if (this.failLink) return Promise.reject(new Error('the gateway does not serve ' + profile));
@@ -68,7 +70,7 @@ class FakeHermes {
     switch (method) {
       case 'profiles.list': if (this.failProfilesList) throw new Error('gateway down'); return { profiles: this.profiles };
       case 'profiles.describe': return this.describes[p['name']] ?? (() => { throw new Error('not found'); })();
-      case 'model.options': return { providers: [{ slug: 'main', name: 'Main', models: ['fake-a', 'fake-b'], authenticated: true }, { slug: 'nous', name: 'Nous', models: ['hermes-4'], featured_models: ['hermes-4'], authenticated: true }, { slug: 'old', name: 'Old', models: ['x'], authenticated: false }], provider: 'main', model: 'fake-a' };
+      case 'model.options': return { providers: [{ slug: 'main', name: 'Main', models: ['fake-a', 'fake-b'], authenticated: true }, { slug: 'nous', name: 'Nous', models: ['hermes-4'], featured_models: ['hermes-4'], authenticated: true }, { slug: 'old', name: 'Old', models: ['x'], authenticated: false }, ...this.extraProviders], provider: 'main', model: 'fake-a' };
       case 'profiles.create': {
         this.profiles.push({ name: p['name'], path: HOME + '/profiles/' + p['name'], description: p['description'] });
         this.describes[p['name']] = { name: p['name'], description: p['description'], soul: p['soul'] ?? '', model: { provider: p['provider'] ?? '', default: p['model'] ?? '' }, skills: [], toolsets: [] };
@@ -294,6 +296,15 @@ describe('making a bot is Hermes’s profiles.create, then the look in boopis’
     expect(made).toMatchObject({ id: 'kai', shape: 'drop' });
     expect(made.info?.model).toBe('nous/hermes-4');
     expect(events.map((e) => e.type)).toContain('bot-created');
+  });
+  it('a provider whose key was saved after the list was read is read again, and the bot is made on it', async () => {
+    const h = new FakeHermes();
+    const host = modelHost(h);
+    const { bots } = await open(h, host.bridge);
+    h.extraProviders = [{ slug: 'openrouter', name: 'OpenRouter', models: ['claude-opus-5-5'], authenticated: true }];
+    const made = await bots.source.admin!.create({ name: 'kai', role: '', shape: 'drop', color: '#4fc9a8', instructions: '' }, { model: 'openrouter/claude-opus-5-5' });
+    expect(made.info?.model).toBe('openrouter/claude-opus-5-5');
+    expect(h.main.calls.filter((c) => c.method === 'model.options').length).toBeGreaterThanOrEqual(2);
   });
   it('a model that no configured provider has is refused before anything is made', async () => {
     const { h, bots } = await open();

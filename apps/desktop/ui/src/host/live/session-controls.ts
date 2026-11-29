@@ -120,6 +120,15 @@ export function createControls(deps: ControlsDeps): LiveControls {
     const { step, fellBack } = launchStep(l.pick, capsOf(uiId), !!pending);
     return { folder: l.folder, careful: step, effort: l.effort, fellBack };
   };
+  /** the step a session starts on, at the moment it starts: the folder has been read (`prepare`) or could not be, so a pick that
+      still needs a gate falls back to Supervised now, as S02 B says, instead of refusing the first message (the CI smoke's
+      "Not sent. Auto-accept edits is not available." when the folder's read had failed) */
+  const startView = (uiId: string): LaunchSettings => {
+    const v = launchView(uiId);
+    if (deps.started(uiId)) return v;
+    const { step, fellBack } = launchStep(launchOf(uiId).pick, capsOf(uiId), false);
+    return { ...v, careful: step, fellBack: v.fellBack || fellBack };
+  };
   const launch = store<LaunchSettings>({ folder: null, careful: DEFAULT_CAREFUL, effort: null, fellBack: false });
 
   function publish(): void {
@@ -203,7 +212,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
       } catch (e) { return { status: 'refused', isolation: 'refused', why: 'Nothing was rewound: ' + reason(e), files: [] }; }
     },
     createParams(uiId) {
-      const caps = capsOf(uiId), l = launchView(uiId);
+      const caps = capsOf(uiId), l = startView(uiId);
       if (!caps.launch.create.ok) return { refused: caps.launch.create.why };
       if (!l.folder) return { refused: 'Add a folder to start: a session works in a project folder.' };
       const a = caps.launch.careful[l.careful];
@@ -235,7 +244,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
     },
     prepare: (uiId) => readFolder(deps.started(uiId) ? details.model(uiId).info?.cwd ?? null : launchOf(uiId).folder),
     modeParams(uiId, gw) {
-      const step = launchView(uiId).careful;
+      const step = startView(uiId).careful;
       return { session_id: gw, mode: step === 'full' ? 'ungoverned' : 'governed', careful: step, surface: 'session' };
     },
     async yoloCheck(uiId, gw) {

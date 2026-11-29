@@ -21,7 +21,7 @@ export async function liveSessions(env) {
     /* the session's details are the kit's pane (board S40): what the recorded session knows is in its rows; its changed files are the
        diff the panel shows in their place; its tasks are in the thread while a turn runs (below) */
     const panel = await text(page, '#hx-right');
-    const want = { connectors: /fakemcp/i, environment: /\/work\/proj/, runtime: /boopis engine/ };
+    const want = { connectors: /fakemcp/i, environment: /\/work\/proj/, version: /Version\s*\d+\.\d+\.\d+/ };   /* the app's version, never the engine's (QA B8) */
     const missing = Object.entries(want).filter(([, re]) => !re.test(panel)).map(([k]) => k);
     const ungoverned = await page.evaluate(() => ({ governed: window.__hx.data().details.governance.get().governed, cap: !!document.querySelector('#hx-right [data-pane="cap"]') }));
     await page.evaluate(() => window.__hx.emit('hx:open-panel', { panel: 'changes', from: 'smoke' }));
@@ -30,7 +30,9 @@ export async function liveSessions(env) {
     if (!/a\.py/.test(diff)) missing.push('changes');
     if (ungoverned.governed || ungoverned.cap) missing.push('governance');
     check('live', 'the details pane shows the recorded session (connectors, environment, no cap for an ungoverned session), and its diff the changed files', missing.length === 0, { missing, ungoverned, panel: panel.slice(-700), diff: diff.slice(0, 300) });
-    check('live', 'the details pane says what it cannot do instead of pretending', /compact|fork/i.test(panel) && /unknown|Not available/i.test(panel), panel.slice(0, 600));
+    /* what the engine cannot do is drawn as what it changes (no Fork, Compact off), and its method names are Diagnostics' alone (QA B8) */
+    const cannot = await page.evaluate(() => ({ fork: (window.__hx.data().info.unavailable ?? {})['sessions.fork'] !== undefined, compact: window.__hx.data().details.can.get().compact }));
+    check('live', 'the details pane says what it cannot do instead of pretending, in the person\'s words (no method names)', !/sessions\.|schedules\.|runNow|no price for/.test(panel) && (cannot.compact === false || !cannot.fork), { panel: panel.slice(0, 600), cannot });
     /* Compact, by its name, where the Context row opens it */
     await page.evaluate(() => window.__hx.emit('hx:open-panel', { panel: 'context', from: 'smoke' }));
     await page.waitForTimeout(400);
