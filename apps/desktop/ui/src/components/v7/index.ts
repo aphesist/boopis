@@ -78,9 +78,9 @@ import { dialog, DIALOG_VARIANTS } from './dialog/dialog';
 import { rail } from './rail/rail';
 import { sidebarFoot } from './sidebar-foot/sidebar-foot';
 import { notch } from './notch/notch';
-import { dock, dockAsk, dockCap, dockLog, dockMore, dockOrb, dockPanel, openHeight, slabFor, DOCK_GEOMETRY } from './dock/dock';
+import { dock, dockAsk, dockCap, dockLabels, dockLog, dockMore, dockOrb, dockPanel, forgetWidths, openHeight, slabFor, DOCK_GEOMETRY } from './dock/dock';
 import { placeDock } from './dock/behaviour';
-import { cardHeight, fitRow, notchShape } from './dock/shape';
+import { cardHeight, fitRow, notchShape, slotRoomLeft } from './dock/shape';
 
 const html = {
   button, iconButton, kbd, chip, segmented,
@@ -192,7 +192,7 @@ const modViewCheck = (tree: unknown): { ok: true } | { ok: false; reason: string
 export const kit = {
   html, ...factories, fitField, setBusy, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, hoverActions: actionsMenu, mentions, section, dockGeometry: DOCK_GEOMETRY,
   /** the Dock's parts as markup, for the app's live dock, which keeps its orbs connected and writes each part in place */
-  dockParts: { slab: slabPath, slabFor, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel, log: dockLog, shape: notchShape, fit: fitRow, cardHeight, openHeight, place: placeDock }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
+  dockParts: { slab: slabPath, slabFor, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel, log: dockLog, shape: notchShape, fit: fitRow, cardHeight, openHeight, place: placeDock, labels: dockLabels, forgetWidths, slotRoomLeft }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
   /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */
   modViewCheck, modViewUpdate, modH, modLimits: MOD_LIMITS, sanitizeSvg
 };

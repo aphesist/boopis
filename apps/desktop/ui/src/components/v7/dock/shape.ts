@@ -37,6 +37,11 @@ export interface NotchInput {
   room?: number;
   /** open: the panel's height and the row under it (a card's `cardHeight`, the asks the open size) */
   openH?: number;
+  /** the end slots' width: what their words take (`dockLabels`, from the words and the fonts, never a laid-out element); the
+      geometry's `slot` without it */
+  slotW?: number;
+  /** "N more"'s width, the same way; the geometry's `more` without it */
+  moreW?: number;
 }
 export interface NotchShape {
   kind: DockKind;
@@ -55,6 +60,12 @@ export interface NotchShape {
 /** an even number of px at most `v` (the notch's halves are whole pixels, so the axis and every orb's centre are too) */
 const even = (v: number): number => 2 * Math.floor(v / 2);
 
+/** the end slots' room left for a hovered bot's words in a row of `n` orbs: what the room leaves either side */
+export function slotRoomLeft(n: number, room: number): number {
+  const g = DOCK_GEOMETRY.row, group = n * g.orb + Math.max(0, n - 1) * g.gap;
+  return Math.max(0, Math.floor((Math.min(room, g.w) - 2 * g.pad - group) / 2 - g.gap));
+}
+
 /** a bot's card's height (the open notch) for `lines` messages and whether it carries an ask (an ask is the one open size: its
     words and command are not one line) */
 export function cardHeight(lines: number, ask: boolean): number {
@@ -72,26 +83,27 @@ export function notchShape(i: NotchInput): NotchShape {
   const items: number[] = Array<number>(n).fill(g.orb);
   const group = items.reduce((a, b) => a + b, 0) + Math.max(0, items.length - 1) * g.gap;
   const slot = !open && (!!i.slot || !!i.more);
+  const SW = Math.ceil(i.slotW ?? g.slot), MW = Math.ceil(i.moreW ?? g.more);
   const room = i.room && i.room > 0 ? i.room : open ? o.w : g.w;
-  const w = open ? even(Math.min(o.w, room)) : 2 * g.pad + group + (slot ? 2 * (g.gap + g.slot) : 0);
+  const w = open ? even(Math.min(o.w, room)) : 2 * g.pad + group + (slot ? 2 * (g.gap + SW) : 0);
   const h = open ? Math.max(DOCK_GEOMETRY.row.h, Math.round(i.openH ?? o.h)) : g.h;
   const hov = i.kind !== 'compact' && i.grow !== false && i.hover != null ? i.hover : -1;
   let at = -group / 2;
   const orbs = items.slice(0, n).map((s, k) => { const c = at + s / 2; at += s + g.gap; return { x: c, s, k: k === hov ? HOVER_SIZE / g.orb : 1 }; });
   /* "N more" against the orbs in the left end slot, as far from the first orb as the right slot's content from the last */
-  const more = i.more ? { x: -group / 2 - g.gap - g.more, w: g.more } : null;
+  const more = i.more ? { x: -group / 2 - g.gap - MW, w: MW } : null;
   return {
     kind: i.kind, w, h, R: open ? o.R : g.R, F: open ? o.F : g.F, rowH: g.h, pad: g.pad, gap: g.gap, orb: g.orb,
-    orbs, more, slot: slot ? { x: group / 2 + g.gap, w: g.slot } : null
+    orbs, more, slot: slot ? { x: group / 2 + g.gap, w: SW } : null
   };
 }
 
 /** how many of `total` bots the row shows, and how many "N more" counts: the most whose row (with both end slots: "N more" takes the
     left one) fits
     the room; at least one. Counted in the row's geometry in every state, so the compact row and the open one show the same bots */
-export function fitRow(total: number, room: number): { shown: number; more: number } {
+export function fitRow(total: number, room: number, slotW?: number): { shown: number; more: number } {
   if (total <= 0) return { shown: 0, more: 0 };
-  const width = (n: number): number => notchShape({ kind: 'row', n, slot: true }).w;
+  const width = (n: number): number => notchShape({ kind: 'row', n, slot: true, ...(slotW != null ? { slotW } : {}) }).w;
   const max = Math.min(room, DOCK_GEOMETRY.row.w);
   let n = total;
   while (n > 1 && width(n) > max) n--;

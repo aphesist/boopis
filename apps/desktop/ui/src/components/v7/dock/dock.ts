@@ -55,6 +55,32 @@ export const dockLine = (m: DockLine, name: string): string =>
 /** a card's lines: its last messages, or one quiet line */
 export const dockLog = (log: readonly DockLine[], name: string): string =>
   log.length ? log.slice(-DOCK_GEOMETRY.card.lines).map((m) => dockLine(m, name)).join('') : '<div class="k7-dock__line" data-empty>No messages yet</div>';
+/* ── the end slots' words, measured from the words and the fonts (a canvas's text metrics), never from a laid-out element: the same
+   words always give the same width. The padding, dot and gap are the CSS's tokens (dock.css, chip.css, status-word.css) ── */
+let ctx: CanvasRenderingContext2D | null | undefined;
+const widths = new Map<string, number>();
+const sans = (): string => (typeof document !== 'undefined' && getComputedStyle(document.documentElement).getPropertyValue('--sans').trim()) || "'Geist', system-ui, sans-serif";
+/** a line of text's width in px at `size` and `weight` in the UI's sans; without a canvas (a test's jsdom) a generous estimate */
+export function textWidth(text: string, size: number, weight = 400, track = 0): number {
+  const key = size + '|' + weight + '|' + track + '|' + text;
+  const had = widths.get(key); if (had != null) return had;
+  if (ctx === undefined) { try { ctx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null; } catch { ctx = null; } }
+  let w = text.length * size * 0.56;
+  if (ctx) { ctx.font = weight + ' ' + size + 'px ' + sans(); w = ctx.measureText(text).width; }
+  w += track * size * text.length;
+  widths.set(key, w);
+  return w;
+}
+/** forget measured widths (the fonts arrived: the same words now take their real width) */
+export const forgetWidths = (): void => { widths.clear(); };
+const SLACK = 4;
+/** what the end slots and "N more" take for their words: the ask pill ("nina needs you"), a hovered bot's name and state, "N more" */
+export function dockLabels(o: { compact?: boolean; ask?: string | null; cap?: { name: string; state: string } | null; more?: number | null }): { slot: number; more: number } {
+  const pill = o.ask ? (o.compact ? 2 * 10 + 6 + 5 + textWidth(o.ask, 12) : 2 * 12 + 8 + 6 + textWidth(o.ask, 13)) : 0;   /* --gap-row or --sp-3 each side, the dot, the gap */
+  const cap = o.cap ? 2 * 4 + textWidth(o.cap.name, 13, 500) + 6 + textWidth(o.cap.state, 12) : 0;   /* --sp-1 each side, the name, --gap-s, the state's words */
+  const more = o.more ? 2 * 4 + textWidth(o.more + ' more', 13, 400, 0.015) : 0;   /* --sp-1 each side, the chip's words at --track-s */
+  return { slot: Math.ceil(Math.max(pill, cap, more) + (pill || cap || more ? SLACK : 0)), more: Math.ceil(more + (more ? SLACK : 0)) };
+}
 /** the open notch's height for what it holds */
 export function openHeight(open: NonNullable<DockOpts['open']>): number {
   return open.kind === 'stack' ? DOCK_GEOMETRY.open.h : cardHeight(open.log.length, !!open.ask);
@@ -90,11 +116,14 @@ export function dockPanel(open: NonNullable<DockOpts['open']>): string {
 }
 export function dock(o: DockOpts): string {
   const kind = o.kind ?? 'row';
-  const fit = fitRow(o.bots.length, o.room ?? DOCK_GEOMETRY.row.w);
+  const fit = fitRow(o.bots.length, o.room ?? DOCK_GEOMETRY.row.w, dockLabels({ ask: o.bots.some((b) => b.needs) ? '9 need you' : null, more: o.more ?? (o.bots.length > 6 ? o.bots.length : null) }).slot || undefined);
   const shown = o.bots.slice(0, fit.shown), more = o.more ?? fit.more;
   const hi = shown.findIndex((b) => b.id === o.hover), hovered = kind === 'open' ? undefined : shown[hi];
   const needs = shown.some((b) => b.needs) || o.bots.some((b) => b.needs);
-  const sh = notchShape({ kind, n: shown.length, more: more > 0, slot: kind === 'row' ? !!hovered || needs : kind === 'compact' && needs, hover: hi, ...(o.room ? { room: o.room } : {}), ...(kind === 'open' && o.open ? { openH: openHeight(o.open) } : {}) });
+  const needsN = o.bots.filter((b) => b.needs);
+  const askText = needsN.length === 1 ? (needsN[0]?.name ?? '') + ' needs you' : needsN.length + ' need you';
+  const lab = dockLabels({ compact: kind === 'compact', ask: needs && kind !== 'open' ? askText : null, cap: hovered ? { name: hovered.name ?? '', state: stateOf(hovered)[0] } : null, more });
+  const sh = notchShape({ kind, n: shown.length, more: more > 0, slot: kind === 'row' ? !!hovered || needs : kind === 'compact' && needs, hover: hi, slotW: lab.slot, moreW: lab.more, ...(o.room ? { room: o.room } : {}), ...(kind === 'open' && o.open ? { openH: openHeight(o.open) } : {}) });
   const stage = { w: sh.w + 2 * sh.F, h: sh.h };
   const panel = kind === 'open' && o.open ? dockPanel(o.open) : '';
   return '<div class="k7-dock"' + kitAttrs('Dock', {

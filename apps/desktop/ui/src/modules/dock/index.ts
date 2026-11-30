@@ -79,76 +79,120 @@ const dockBot = (b: Bot): DockBot => ({ id: b.id, name: b.name, shape: b.shape, 
 const HINT = `Enter opens its card, and ${isMac ? 'Command' : 'Control'}+Enter the full chat.`;
 const panelOf = (o: Open): HTMLElement | null => (o?.kind === 'card' ? X.card : o?.kind === 'stack' ? X.stack : null);
 
-/* ───────── the slab: one spring, retargeted, never queued ───────── */
-/** each channel is a critically damped spring (no overshoot) at its own rate: the width leads the height a little on the way out, so
-    the panel's room is there before its height is; `o` is how open the dock is (0 the row, 1 a panel), the panel's fade */
-const RATE = { w: 26, h: 18, o: 18 };
-const M = { w: 0, h: 0, o: 0, vw: 0, vh: 0, vo: 0, tw: 0, th: 0, to: 0, raf: 0, last: 0, at: 0 };
+/* ───────── the motion: one pose, the notch and everything in it together ───────── */
+/* What is drawn is a pose: the notch's width, height and how open it is, and each item's place from the axis, its seen size and how
+   visible it is. A change of shape sets a new target pose; on every frame the pose drawn is the one between where it was and the target
+   at one progress `p`, a critically damped spring, so the notch, the orbs, their gaps and the end slots move as one and never apart.
+   Every rule the two poses keep (an orb inside the notch, two orbs apart) is linear in the pose, so every pose between them keeps it
+   too. A new target mid-flight starts from the pose drawn now, keeping its speed: never a queue, a jump or a stutter. Only paint
+   and transforms are written per frame (the path, `--x`/`--k`/`--y`, opacity), never layout. */
+interface Item { x: number; v: number; a: number }
+interface Pose { w: number; h: number; o: number; y: number; sx: number; sw: number; items: Map<HTMLElement, Item> }
+const pose = (): Pose => ({ w: 0, h: 0, o: 0, y: 0, sx: 0, sw: 0, items: new Map() });
+const M = { from: pose(), to: pose(), cur: pose(), p: 1, v: 0, raf: 0, last: 0 };
+/** the spring's rate (per second): settles in about 0.35 s */
+const RATE = 18;
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** the corner and flares of a shape `h` tall: the compact row's (24) at 48, the row's and the open dock's (30) from 72 */
 function cornerAt(h: number): { R: number; F: number } {
   const t = clamp((h - COMPACT.h) / (ROW.h - COMPACT.h), 0, 1);
   return { R: COMPACT.R + (ROW.R - COMPACT.R) * t, F: COMPACT.F + (ROW.F - COMPACT.F) * t };
 }
-/** the slab and the panels as the spring has them now: paint only (the path's `d`, the panels' opacity), nothing laid out */
-function paintSlab(): void {
+/** the pose between `from` and `to` at `t` */
+function between(a: Pose, b: Pose, t: number): Pose {
+  const items = new Map<HTMLElement, Item>();
+  for (const [el, q] of b.items) { const f = a.items.get(el) ?? q; items.set(el, { x: mix(f.x, q.x, t), v: mix(f.v, q.v, t), a: mix(f.a, q.a, t) }); }
+  return { w: mix(a.w, b.w, t), h: mix(a.h, b.h, t), o: mix(a.o, b.o, t), y: mix(a.y, b.y, t), sx: mix(a.sx, b.sx, t), sw: mix(a.sw, b.sw, t), items };
+}
+const px = (v: number): string => Math.round(v * 100) / 100 + 'px';
+const setVar = (el: HTMLElement, n: string, v: string): void => { if (el.style.getPropertyValue(n) !== v) el.style.setProperty(n, v); };
+/** draw a pose: the slab's path, the row's items, the end slots and the panels. Paint and transforms only */
+function paint(q: Pose): void {
   if (!X.path) return;
-  const w = Math.max(0, M.w), h = Math.max(0, M.h), { R, F } = cornerAt(h);
+  const w = Math.max(0, q.w), h = Math.max(0, q.h), { R, F } = cornerAt(h);
   if (w && h) {
     X.path.setAttribute('d', P.slabFor({ w, h, R, F }, STAGE));
     X.path.setAttribute('transform', 'translate(0 ' + (Math.round((STAGE.h - h) * 100) / 100) + ')');
   }
-  fadeSlots(w);
+  setVar(X.row, '--y', px(q.y));
+  /* the slots travel with the edge; their width is the words' they hold now, never squeezed between two widths (no word is cut) */
+  setVar(X.row, '--dk-slot-x', px(q.sx)); setVar(X.row, '--dk-slot-w', px(M.to.sw));
+  for (const [el, it] of q.items) {
+    const s = parseFloat(el.style.getPropertyValue('--s')) || it.v;
+    setVar(el, '--x', px(it.x)); setVar(el, '--k', String(Math.round((it.v / s) * 10000) / 10000));
+    const a = it.a >= 0.999 ? '' : String(Math.round(it.a * 1000) / 1000);
+    if (el.style.opacity !== a) el.style.opacity = a;
+  }
+  /* the end slots' words show as the notch's width reaches them, never outside the black */
+  const lag = Math.max(0, M.to.w - w), ea = clamp(1 - lag / 24, 0, 1), ev = ea >= 0.999 || S.open ? '' : String(Math.round(ea * 1000) / 1000);
+  for (const el of X.row.querySelectorAll<HTMLElement>('.k7-dock__cap, .k7-dock__ask')) if (el.style.opacity !== ev) el.style.opacity = ev;
   /* the panel shows once the shape has nearly reached it (what it holds never stands outside the black), and goes before it shrinks */
-  const p = panelOf(S.open) ?? panelOf(lastOpen);
-  const a = reduced() ? (S.open ? 1 : 0) : clamp((Math.min(M.o, M.w / Math.max(1, OPEN.w)) - 0.82) / 0.18, 0, 1);
+  const panel = panelOf(S.open) ?? panelOf(lastOpen);
+  const pa = reduced() ? (S.open ? 1 : 0) : clamp((Math.min(q.o, q.w / Math.max(1, OPEN.w)) - 0.82) / 0.18, 0, 1);
   for (const el of [X.card, X.stack]) {
     if (!el) continue;
-    const v = el === p ? a : 0;
-    const s = String(Math.round(v * 1000) / 1000);
-    if (el.style.opacity !== s) el.style.opacity = s;
+    const v = el === panel ? pa : 0;
+    const o = String(Math.round(v * 1000) / 1000);
+    if (el.style.opacity !== o) el.style.opacity = o;
     const t = v >= 1 ? '' : 'translate(0px, ' + Math.round((1 - v) * 8) + 'px)';
     if (el.style.transform !== t) el.style.transform = t;
     const gone = v === 0 && (el !== panelOf(S.open));
     if (el.hasAttribute('data-gone') !== gone) el.toggleAttribute('data-gone', gone);
   }
 }
-/** the end slots stand at the notch's edges: what they hold shows as the slab's width reaches them, never outside the black */
-function fadeSlots(w: number): void {
-  const lag = S.shape && !S.open ? Math.max(0, S.shape.w - w) : 0, a = Math.round(clamp(1 - lag / 24, 0, 1) * 1000) / 1000, v = a === 1 ? '' : String(a);
-  for (const el of X.row.querySelectorAll<HTMLElement>('.k7-dock__cap, .k7-dock__ask, [data-more]')) if (el.style.opacity !== v) el.style.opacity = v;
-}
 /** the last panel open: it fades out with the shrinking shape after it was closed */
 let lastOpen: Open = null;
+/** the orbs' drawn size once the motion has settled: the size they show (a canvas drawn at the size it is seen, never scaled) */
+function settleSizes(): void {
+  for (const [el, it] of M.to.items) {
+    if (!el.classList.contains('k7-dock__orb') || it.a < 0.5) continue;
+    const want = el.dataset['s'] ?? '';
+    if (want && el.style.getPropertyValue('--s') !== want) { el.style.setProperty('--s', want); setVar(el, '--k', String(Math.round((it.v / parseFloat(want)) * 10000) / 10000)); }
+  }
+}
 function frame(now: number): void {
   M.raf = 0;
   let dt = Math.min(0.064, Math.max(0, (now - M.last) / 1000)) * S.timeScale;
   M.last = now;
-  /* small fixed steps: a long frame (a busy machine) never throws the spring past its target */
-  while (dt > 0) {
-    const s = Math.min(dt, 0.004); dt -= s;
-    for (const k of ['w', 'h', 'o'] as const) {
-      const vk = ('v' + k) as 'vw' | 'vh' | 'vo', tk = ('t' + k) as 'tw' | 'th' | 'to', r = RATE[k];
-      M[vk] += (-r * r * (M[k] - M[tk]) - 2 * r * M[vk]) * s;
-      M[k] += M[vk] * s;
-    }
+  while (dt > 0) {   /* small fixed steps: a long frame never throws the spring past its target */
+    const st = Math.min(dt, 0.004); dt -= st;
+    M.v += (-RATE * RATE * (M.p - 1) - 2 * RATE * M.v) * st;
+    M.p = Math.min(1, M.p + M.v * st);
   }
-  const near = (k: 'w' | 'h' | 'o', eps: number): boolean => Math.abs(M[k] - M[('t' + k) as 'tw']) < eps && Math.abs(M[('v' + k) as 'vw']) < eps * 4;
-  const done = near('w', 0.2) && near('h', 0.2) && near('o', 0.002);
-  if (done) { M.w = M.tw; M.h = M.th; M.o = M.to; M.vw = M.vh = M.vo = 0; }
-  paintSlab();
+  const done = 1 - M.p < 0.0015 && Math.abs(M.v) < 0.02;
+  if (done) { M.p = 1; M.v = 0; }
+  M.cur = between(M.from, M.to, M.p);
+  paint(M.cur);
   if (!done) M.raf = requestAnimationFrame(frame);
-  else if (!S.open) lastOpen = null;
+  else { settleSizes(); if (!S.open) lastOpen = null; }
 }
-/** the slab goes to a shape from wherever it is (and as fast as it is going): a new target mid-flight retargets it */
-function slabTo(sh: NotchShape, snap: boolean): void {
-  M.tw = sh.w; M.th = sh.h; M.to = S.open ? 1 : 0;
-  if (snap || reduced() || !M.w) {
-    M.w = M.tw; M.h = M.th; M.o = M.to; M.vw = M.vh = M.vo = 0;
+/** the dock goes to a pose from the one drawn now; `snap` (and reduced motion) puts it there at once */
+function poseTo(to: Pose, snap: boolean): void {
+  const was = { dw: M.to.w - M.from.w, dh: M.to.h - M.from.h }, speed = M.v;
+  M.from = M.cur; M.to = to;
+  if (snap || reduced() || !M.cur.w) {
+    M.p = 1; M.v = 0; M.cur = between(to, to, 1);
     if (M.raf) { cancelAnimationFrame(M.raf); M.raf = 0; }
     if (!S.open) lastOpen = null;
-    paintSlab(); return;
+    paint(M.cur); settleSizes(); return;
   }
+  /* keep the notch's speed where the new target lies the same way: the speed in px carries into the new way's progress */
+  const dw = to.w - M.from.w, dh = to.h - M.from.h, big = Math.abs(dh) >= Math.abs(dw) ? [was.dh, dh] : [was.dw, dw];
+  const [o, n] = big as [number, number];
+  M.v = M.p < 1 && o * n > 0 && Math.abs(n) > 0.5 ? clamp((speed * o) / n, 0, 12) : 0;
+  M.p = 0;
+  /* drawn at once as the pose it starts from: an orb whose drawn size just changed is seen at its old size until the next frame */
+  paint(M.cur);
   if (!M.raf) { M.last = performance.now(); M.raf = requestAnimationFrame(frame); }
+}
+/** the target pose for a shape: each shown orb at its place, seen at its size and scale; a bot past what fits faded out where it is;
+    "N more" in the left end slot */
+function poseOf(sh: NotchShape, shown: readonly HTMLElement[], out: readonly HTMLElement[]): Pose {
+  const q: Pose = { w: sh.w, h: sh.h, o: S.open ? 1 : 0, y: (ROW.h - sh.rowH) / 2, sx: sh.slot?.x ?? M.cur.sx, sw: sh.slot?.w ?? M.cur.sw, items: new Map() };
+  shown.forEach((el, i) => { const o = sh.orbs[i]; if (o) q.items.set(el, { x: o.x, v: o.s * o.k, a: 1 }); });
+  for (const el of out) { const c = M.cur.items.get(el); q.items.set(el, { x: c?.x ?? 0, v: c?.v ?? sh.orb, a: 0 }); }
+  if (X.more && sh.more) q.items.set(X.more, { x: sh.more.x + sh.more.w / 2, v: sh.more.w, a: 1 });
+  return q;
 }
 
 /* ───────── the row ───────── */
@@ -251,31 +295,41 @@ function openH(): number {
 function layoutRow(snap = false): void {
   const list = ordered(S.bots);
   S.rank = list.map((b) => b.id);
-  const f = P.fit(list.length, room());
+  /* the end slots are as wide as their words: the ask pill's and "N more"'s count which bots fit (a hover never changes it), and a
+     hovered bot's name and state take what the row leaves them */
+  const a = asks(), askText = a.length ? askWords(a, nameOf) : null;
+  const rest = P.labels({ ask: askText, more: list.length > 1 ? list.length : null });
+  const f = P.fit(list.length, room(), rest.slot || undefined);
   S.fitN = f.shown;
   drawMore(f.more);
   drawEnd();
   const vis = list.slice(0, f.shown), hi = vis.findIndex((b) => b.id === S.hover);
   const kind = S.open ? 'open' : S.compact ? 'compact' : 'row';
-  const sh = P.shape({ kind, n: vis.length, more: f.more > 0, slot: !!X.end, hover: hi, grow: appState.orbGrow !== false, room: room(), openH: openH() });
+  const who = X.end?.matches('.k7-dock__cap') ? botById(S.hover) : undefined;
+  const lab = P.labels({ compact: kind === 'compact', ask: X.end?.matches('.k7-dock__ask') ? askText : null, cap: who ? { name: who.name, state: stateWords(who)[0] } : null, more: f.more || null });
+  const slotW = Math.min(lab.slot, Math.max(rest.slot, P.slotRoomLeft(vis.length, room())));
+  const sh = P.shape({ kind, n: vis.length, more: f.more > 0, slot: !!X.end, hover: hi, grow: appState.orbGrow !== false, room: room(), openH: openH(), slotW, moreW: lab.more });
   S.shape = sh;
-  const items: HTMLElement[] = [];
+  const items: HTMLElement[] = [], outs: HTMLElement[] = [];
   list.forEach((b, i) => {
     const btn = X.orbs.get(b.id); if (!btn) return;
     btn.style.order = String(i);   /* its rank, for whoever reads the row's order */
     const show = i < f.shown;
     /* a bot past what fits is out of the row (`data-out`: not seen, inert), never `hidden`: see dock.css */
     if (btn.hasAttribute('data-out') === show) { btn.toggleAttribute('data-out', !show); btn.inert = !show; if (show) btn.removeAttribute('aria-hidden'); else btn.setAttribute('aria-hidden', 'true'); }
-    if (show) items.push(btn);
+    if (show) items.push(btn); else outs.push(btn);
+    /* its drawn size: the size it shows once settled; while it moves between two sizes it is drawn at the larger and seen at the size
+       of the pose (a canvas is drawn down, never blown up) */
     const s = show ? (sh.orbs[i]?.s ?? sh.orb) : sh.orb, was = parseFloat(btn.style.getPropertyValue('--s')) || s;
-    /* a new size (the row and the compact row) is drawn at once at the size it shows, and eases there by a scale from the old one */
-    if (was !== s && !snap && !reduced() && S.shown) btn.animate([{ transform: 'scale(' + (was / s) + ')' }, { transform: 'none' }], { duration: T(300), easing: 'cubic-bezier(.22, 1, .36, 1)' });
-    if (!show) btn.style.setProperty('--s', s + 'px');
+    btn.dataset['s'] = s + 'px';
+    const drawn = snap || reduced() || !S.shown ? s : Math.max(was, s);
+    if (was !== drawn || !btn.style.getPropertyValue('--s')) btn.style.setProperty('--s', drawn + 'px');
     const face = btn.querySelector('orb-avatar'), small = s <= FACE_SCALE_MAX;
     if (face && face.hasAttribute('face-scale') !== small) { if (small) face.setAttribute('face-scale', '1.25'); else face.removeAttribute('face-scale'); }
     btn.toggleAttribute('data-awake', show && i === hi);
   });
-  P.place(X.dock, sh, items, X.more, { rowH: ROW.h });
+  P.place(X.dock, sh, [], null, { rowH: ROW.h, motion: true });
+  if (X.more && sh.more) setVar(X.more, '--s', px(sh.more.w));
   /* the open panel is as tall as the shape above the row; a panel closing keeps the height it had while it fades */
   const op = panelOf(S.open), ph = (sh.h - ROW.h) + 'px';
   if (op && op.style.getPropertyValue('--dk-ph') !== ph) op.style.setProperty('--dk-ph', ph);
@@ -289,8 +343,7 @@ function layoutRow(snap = false): void {
     if (btn === stop) btn.setAttribute('data-hx-focus', 'dock'); else btn.removeAttribute('data-hx-focus');
   }
   centre();
-  slabTo(sh, snap || !S.shown);
-  fadeSlots(M.w);
+  poseTo(poseOf(sh, items, outs), snap || !S.shown);
   const cur = S.open?.kind === 'card' ? S.open.id : null;
   for (const [id, btn] of X.orbs) { if (id === cur) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current'); }
 }
@@ -777,6 +830,8 @@ function mount(slot: HTMLElement): void {
     closePanel(false);
   }, true);
   onReducedChange(() => layoutRow(true));
+  /* the fonts arrived: the end slots' words take their real width */
+  if (document.fonts?.addEventListener) document.fonts.addEventListener('loadingdone', () => { P.forgetWidths(); layoutRow(); });
   on('hx:layout', (l) => { if (typeof l.centerX === 'number') X.root.style.setProperty('--dk-cx', l.centerX + 'px'); layoutRow(); });
   on('hx:state', (ev) => {
     if (ev.changed.includes('orbGrow') || ev.changed.includes('dockCentred')) layoutRow();
@@ -803,7 +858,7 @@ register('dock', { mount });
 /** for tests: the dock is mounted once in the app's life; a test that mounts it again on a fresh page forgets the last one first */
 export function forgetDock(): void {
   clearTimeout(idleTimer); if (M.raf) cancelAnimationFrame(M.raf);
-  Object.assign(M, { w: 0, h: 0, o: 0, vw: 0, vh: 0, vo: 0, tw: 0, th: 0, to: 0, raf: 0, last: 0 });
+  Object.assign(M, { from: pose(), to: pose(), cur: pose(), p: 1, v: 0, raf: 0, last: 0 });
   Object.assign(S, { bots: [], threads: {}, waits: [], open: null, hover: null, focus: null, shown: false, want: false, seq: S.seq + 1, compact: false, rank: [], fitN: 0, timeScale: 1, mounted: false, width: 0, shape: null });
   S.runs.clear(); X.orbs.clear(); X.composers.clear();
   X.more = null; X.end = null; X.card = null; X.stack = null; X.cardBot = null; X.path = null; X.svg = null;

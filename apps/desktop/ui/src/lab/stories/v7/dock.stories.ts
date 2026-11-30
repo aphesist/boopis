@@ -38,7 +38,7 @@ const dock: Story = {
        with equal padding, every orb inside the drawn notch (the probe's same-component check), at rest and with the last bot hovered */
     ...Object.fromEntries([2, 3, 4, 5, 6].flatMap((n) => [
       [n + ' bots', st(['variant'], { bots: n })],
-      [n + ' bots, the last hovered', st(['hover'], { bots: n }, hover(n - 1), { note: 'it grows in place; its name stands left of the row and its state right, the same distance out' })]
+      [n + ' bots, the last hovered', st(['hover'], { bots: n }, hover(n - 1), { note: 'it grows in place; its name and state in the right end slot', allow: { ...ALLOW, 'orb.rest': 'the hovered bot is woken by the dock\'s own hover (the lab moves no pointer, so it is not :hover): awake, not at rest' } })]
     ])),
     'a card, then another bot\'s': st(['open'], {}, async (c) => { await card('nina')(c); await card('atlas')(c); }, { note: 'the same card takes the next bot in place: its head orb morphs, its lines and its height follow' }),
     'no bots of your own (no dock)': st(['empty', 'owner'], { bots: 'none' }, undefined, { note: 'boopis alone does not count: no dock, and the composer keeps no room for it (K06)', allow: NO_DOCK }),

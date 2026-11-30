@@ -38,15 +38,15 @@ Phases:
   content right of the dock's centre line wherever it holds some left of it;
 - presence (a first install, `?fixture=fresh`): no dock at all; a session alone draws none; the first bot makes it rise
   in; a second bot joins the row in place;
-- - shape (a first install, then one to six bots made in turn): the dock's one shape function
+- shape (a first install, then one to six bots made in turn): the dock's one shape function
   (components/v7/dock/shape.ts) is what WebKitGTK draws. At rest, with the last bot hovered, with a card open and
-  closed again, once the motion has settled: the slab's drawn path is exactly the shape the function gave (`data-
-  geom`: its width, height, corner and flares), the bots sit on the notch's centre axis with the same padding on both
-  sides, and every orb stands inside the notch.
-
-- - frames: on every animation frame at full speed (a script in the page, so no snapshot can miss one), through a
-  hover sweep, card switches, the asks, the sidebar and the compact row, at two widths: every item of the row that is
-  seen stands inside the notch as it is drawn on that frame.
+  closed again, once the motion has settled: the slab's drawn path is exactly the shape the function gave
+  (`data-geom`: its width, height, corner and flares), the bots sit on the notch's centre axis with the same padding
+  on both sides, and every orb stands inside the notch;
+- frames: on every animation frame at full speed (a script in the page, so no snapshot can miss one), at two widths,
+  through compact and back, open and back, rapid card switches, a hover sweep, a bot made and archived, the asks and
+  the sidebar: no orb overlaps another, nothing of the row stands outside the notch as drawn on that frame (left,
+  right, top or bottom), and no end slot's words are cut.
 
 And in every snapshot of every phase, every orb that can be judged stands inside the notch as it is drawn in that
 snapshot (the owner's "it's random how fucked up it can draw itself": the notch cut short, the orbs spilling out of
@@ -768,25 +768,41 @@ def shape(run: Run) -> None:
 
 
 FRAME_WATCH = (
-    "window.__bad = []; window.__seen = 0; const F = 30;"
+    "window.__bad = []; window.__seen = 0; const TOL = arguments[0];"
+    "const vis = (e) => { for (let x = e; x && x.id !== 'hx-dock'; x = x.parentElement)"
+    "  if (+getComputedStyle(x).opacity < 0.5) return false; return true; };"
     "const tick = () => { const k = document.querySelector('#hx-dock .k7-dock'); if (!k) return;"
     " const pr = k.querySelector('.k7-dock__slab path').getBoundingClientRect();"
-    " if (pr.height > 30 && pr.bottom <= innerHeight + 1) { window.__seen++;"
-    "  for (const o of k.querySelectorAll('.k7-dock__row > *:not([data-out])')) {"
-    "   const r = o.getBoundingClientRect(); if (!r.width || +getComputedStyle(o).opacity < 0.5) continue;"
-    "   const out = Math.max(pr.left + F - r.left, r.right - (pr.right - F), pr.top - r.top);"
-    "   if (out > arguments[0])"
-    "    window.__bad.push((o.dataset.bot || o.className) + ' by ' + Math.round(out) + 'px'); } }"
+    " const F = parseFloat(getComputedStyle(k).getPropertyValue('--dk-f')) || 30, t = Math.round(performance.now());"
+    " const up = !document.querySelector('#hx-dock .dk').inert;"
+    " if (pr.height > 30 && pr.bottom <= innerHeight + 1 && up) { window.__seen++;"
+    "  const bad = (m) => { if (window.__bad.length < 400) window.__bad.push(t + 'ms ' + m); };"
+    "  const items = [...k.querySelectorAll('.k7-dock__row > *:not([data-out])')].filter((o) => vis(o));"
+    "  for (const o of items) { const r = o.getBoundingClientRect(); if (!r.width) continue;"
+    "   const name = o.dataset.bot || (o.matches('[data-more]') ? 'N more' : o.className.split(' ').pop());"
+    "   const out = Math.max(pr.left + F - r.left, r.right - (pr.right - F), pr.top - r.top, r.bottom - pr.bottom);"
+    "   if (out > TOL) bad(name + ' outside the notch by ' + Math.round(out) + 'px'); }"
+    "  const orbs = items.filter((o) => o.matches('.k7-dock__orb'))"
+    "   .map((o) => [o.dataset.bot, o.getBoundingClientRect()])"
+    "   .sort((a, b) => a[1].left - b[1].left);"
+    "  for (let i = 1; i < orbs.length; i++) { const lap = orbs[i - 1][1].right - orbs[i][1].left;"
+    "   if (lap > TOL) bad(orbs[i - 1][0] + ' and ' + orbs[i][0] + ' overlap by ' + Math.round(lap) + 'px'); }"
+    "  for (const e of k.querySelectorAll('.k7-dock__cap, .k7-dock__cap > b, .k7-dock__cap .k7-word,"
+    "   .k7-dock__ask-words, .k7-dock__row > [data-more] .k7-chip__label')) {"
+    "   if (vis(e) && e.getClientRects().length && e.scrollWidth > e.clientWidth + 0.5)"
+    "    bad('cut words: ' + JSON.stringify(e.textContent.trim().slice(0, 24))); } }"
     " requestAnimationFrame(tick); };"
     "requestAnimationFrame(tick);"
 )
 
 
 def frames(run: Run) -> None:
-    """On every animation frame, at full speed, through a hover sweep, card switches, the asks, the sidebar and the
-    compact row: every item of the row that is seen (an orb, "N more", the ask pill, a hovered bot's name) stands
-    inside the notch as it is drawn on that frame. The owner's misdraw: before the one shape function, nina stood 52
-    px and the ask pill 102 px outside."""
+    """On every animation frame, at full speed (a script in the page, so no snapshot can miss one), through
+    compact to rest and back, rest to open and back, rapid card switches, a hover in and out, a bot made and
+    archived, the asks and the sidebar, at two widths: no part of an item of the row is outside the notch as it
+    is drawn on that frame (left, right, top or bottom), no two orbs overlap, and no end slot's words are cut.
+    Before the shape and its content moved as one pose, the compact row drew its orbs at 40 over each other and
+    below the notch, with "5 m..." and "nina..." cut."""
     p = run.page
     for width in (1440, 1000):
         p.call("POST", f"/session/{p.sid}/window/rect", {"width": width, "height": 860})
@@ -807,18 +823,24 @@ def frames(run: Run) -> None:
             "__hx.dock().closeSession()",
             "__hx.dock().openAsks()",
             "__hx.dock().setMode('normal')",
-            "__hx.setState({left: 'rail'})",
-            "__hx.setState({left: 'open'})",
             "__hx.setState({dockCompact: true}); __hx.dock().setMode('compact')",
             "__hx.dock().setMode('normal')",
+            "__hx.dock().setMode('compact')",
+            "__hx.dock().openSession(__hx.dock().botAt(2))",
+            "__hx.dock().closeSession()",
+            f"__hx.data().bots.create({NEW_BOT})",
+            "__hx.data().bots.archive('orbit')",
+            "__hx.setState({left: 'rail'})",
+            "__hx.setState({left: 'open'})",
         ):
             p.run(script)
             time.sleep(0.6)
+        p.run("__hx.setState({dockCompact: false})")
         seen, bad = p.run("return [window.__seen, window.__bad]")
         run.check(
-            f"at {width} wide, every frame ({seen}): every item of the row stands inside the notch as drawn",
-            seen > 100 and not bad,
-            bad[:8],
+            f"at {width} wide, every frame ({seen}): inside the notch, no orbs overlapping, no words cut",
+            seen > 150 and not bad,
+            bad[:10],
         )
     p.call("POST", f"/session/{p.sid}/window/rect", {"width": 1280, "height": 800})
 

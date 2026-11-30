@@ -16,11 +16,10 @@
 .k7-dock__orb, .k7-dock__row > [data-more] {
   position: absolute; left: 50%; top: 50%; flex: none; box-sizing: border-box;
   translate: var(--x, 0px) var(--y, 0px); scale: var(--k, 1);
-  transition: translate var(--dur-3) var(--spring), scale var(--dur-2) var(--spring), opacity var(--dur-2) var(--ease-sharp);
 }
 .k7-dock__orb { display: grid; place-items: center; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); border-radius: var(--r-pill); }
 /* the orb fills its button and is drawn at the size it shows; a hover scales the button about its own centre */
-.k7-dock__orb > .ui-orb { width: 100%; height: 100%; }
+.k7-dock__orb > .ui-orb { width: 100% !important; height: 100% !important; }   /* over the orb's own size (orb.css, outside the kit's layer): the compact row's orbs are 24 */
 .k7-dock__orb > .ui-orb > orb-avatar { width: 100% !important; height: 100% !important; }   /* over the width its `size` attribute writes on the element itself */
 .k7-dock__orb[data-focus] { outline: var(--focus-w) solid var(--focus); outline-offset: var(--gap-xs); }
 /* "N more": a chip of the shape's width, its words centred and cut where they run out */
@@ -34,8 +33,7 @@
 
 /* the end slots, either side of the orbs at the same distance: "N more" in the left one (dock.ts places it), and in the right one a
    hovered bot's name and state, or the ask pill. Of the shape's width; what is longer is cut */
-.k7-dock__cap, .k7-dock__ask { position: absolute; top: 50%; left: 50%; max-width: var(--dk-slot-w); height: var(--ctl-card); margin-top: calc(var(--ctl-card) / -2); box-sizing: border-box; white-space: nowrap; translate: var(--dk-slot-x) var(--y, 0px);
-  transition: translate var(--dur-3) var(--spring); }   /* it travels with the notch's edge, as the orbs travel with theirs */
+.k7-dock__cap, .k7-dock__ask { position: absolute; top: 50%; left: 50%; max-width: var(--dk-slot-w); height: var(--ctl-card); margin-top: calc(var(--ctl-card) / -2); box-sizing: border-box; white-space: nowrap; translate: var(--dk-slot-x) var(--y, 0px); }
 .k7-dock__cap { display: flex; align-items: center; gap: var(--gap-s); width: var(--dk-slot-w); padding: 0 var(--sp-1); font-size: var(--fs-s); line-height: var(--lh-s); }
 .k7-dock__cap > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--text); }
 .k7-dock__cap > .k7-word { flex: none; }
@@ -79,4 +77,3 @@
 .k7-dock__panel > .k7-ask .k7-ask__answers .k7-chip > .k7-keys { margin-inline-start: var(--sp-1); }
 .k7-dock__panel > .k7-ask .k7-ask__answers .k7-chip .k7-kbd { height: var(--kbd-h); }
 .k7-dock__panel > .k7-composer, .k7-dock__panel > .dk-composer { flex: none; }
-@media (prefers-reduced-motion: reduce) { .k7-dock__orb, .k7-dock__row > [data-more], .k7-dock__cap, .k7-dock__ask { transition: opacity var(--dur-1) linear; } }
