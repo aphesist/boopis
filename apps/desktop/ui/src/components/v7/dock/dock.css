@@ -34,7 +34,8 @@
 
 /* the end slots, either side of the orbs at the same distance: "N more" in the left one (dock.ts places it), and in the right one a
    hovered bot's name and state, or the ask pill. Of the shape's width; what is longer is cut */
-.k7-dock__cap, .k7-dock__ask { position: absolute; top: 50%; left: 50%; max-width: var(--dk-slot-w); height: var(--ctl-card); margin-top: calc(var(--ctl-card) / -2); box-sizing: border-box; white-space: nowrap; translate: var(--dk-slot-x) var(--y, 0px); }
+.k7-dock__cap, .k7-dock__ask { position: absolute; top: 50%; left: 50%; max-width: var(--dk-slot-w); height: var(--ctl-card); margin-top: calc(var(--ctl-card) / -2); box-sizing: border-box; white-space: nowrap; translate: var(--dk-slot-x) var(--y, 0px);
+  transition: translate var(--dur-3) var(--spring); }   /* it travels with the notch's edge, as the orbs travel with theirs */
 .k7-dock__cap { display: flex; align-items: center; gap: var(--gap-s); width: var(--dk-slot-w); padding: 0 var(--sp-1); font-size: var(--fs-s); line-height: var(--lh-s); }
 .k7-dock__cap > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--text); }
 .k7-dock__cap > .k7-word { flex: none; }
@@ -78,4 +79,4 @@
 .k7-dock__panel > .k7-ask .k7-ask__answers .k7-chip > .k7-keys { margin-inline-start: var(--sp-1); }
 .k7-dock__panel > .k7-ask .k7-ask__answers .k7-chip .k7-kbd { height: var(--kbd-h); }
 .k7-dock__panel > .k7-composer, .k7-dock__panel > .dk-composer { flex: none; }
-@media (prefers-reduced-motion: reduce) { .k7-dock__orb, .k7-dock__row > [data-more] { transition: opacity var(--dur-1) linear; } }
+@media (prefers-reduced-motion: reduce) { .k7-dock__orb, .k7-dock__row > [data-more], .k7-dock__cap, .k7-dock__ask { transition: opacity var(--dur-1) linear; } }

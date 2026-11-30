@@ -97,6 +97,7 @@ function paintSlab(): void {
     X.path.setAttribute('d', P.slabFor({ w, h, R, F }, STAGE));
     X.path.setAttribute('transform', 'translate(0 ' + (Math.round((STAGE.h - h) * 100) / 100) + ')');
   }
+  fadeSlots(w);
   /* the panel shows once the shape has nearly reached it (what it holds never stands outside the black), and goes before it shrinks */
   const p = panelOf(S.open) ?? panelOf(lastOpen);
   const a = reduced() ? (S.open ? 1 : 0) : clamp((Math.min(M.o, M.w / Math.max(1, OPEN.w)) - 0.82) / 0.18, 0, 1);
@@ -110,6 +111,11 @@ function paintSlab(): void {
     const gone = v === 0 && (el !== panelOf(S.open));
     if (el.hasAttribute('data-gone') !== gone) el.toggleAttribute('data-gone', gone);
   }
+}
+/** the end slots stand at the notch's edges: what they hold shows as the slab's width reaches them, never outside the black */
+function fadeSlots(w: number): void {
+  const lag = S.shape && !S.open ? Math.max(0, S.shape.w - w) : 0, a = Math.round(clamp(1 - lag / 24, 0, 1) * 1000) / 1000, v = a === 1 ? '' : String(a);
+  for (const el of X.row.querySelectorAll<HTMLElement>('.k7-dock__cap, .k7-dock__ask, [data-more]')) if (el.style.opacity !== v) el.style.opacity = v;
 }
 /** the last panel open: it fades out with the shrinking shape after it was closed */
 let lastOpen: Open = null;
@@ -189,7 +195,6 @@ function drawEnd(): void {
   X.end = parts[parts.length - 1] ?? null;
   if (!X.end) return;
   X.end.dataset['sig'] = want.sig;
-  if (!reduced()) for (const el of parts) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T(120), easing: 'linear' });
   /* one tab stop for the row (a toolbar): the arrows reach the pill */
   if (X.end.matches('.k7-dock__ask')) { X.end.setAttribute('aria-label', askWords(asks(), nameOf) + ', open the asks'); X.end.tabIndex = -1; }
 }
@@ -266,6 +271,7 @@ function layoutRow(snap = false): void {
   }
   centre();
   slabTo(sh, snap || !S.shown);
+  fadeSlots(M.w);
   const cur = S.open?.kind === 'card' ? S.open.id : null;
   for (const [id, btn] of X.orbs) { if (id === cur) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current'); }
 }

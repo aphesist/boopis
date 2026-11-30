@@ -43,6 +43,10 @@ Phases:
   the slab's drawn path is exactly the shape the function gave (`data-geom`: its width, height, corner and flares), the bots
   sit on the notch's centre axis with the same padding on both sides, and every orb stands inside the notch.
 
+- frames: on every animation frame at full speed (a script in the page, so no snapshot can miss one), through a hover sweep,
+  card switches, the asks, the sidebar and the compact row, at two widths: every item of the row that is seen stands inside the
+  notch as it is drawn on that frame.
+
 And in every snapshot of every phase, every orb that can be judged stands inside the notch as it is drawn in that snapshot (the
 owner's "it's random how fucked up it can draw itself": the notch cut short, the orbs spilling out of it).
 
@@ -749,10 +753,54 @@ def shape(run: Run) -> None:
         run.check(f"{n} bots, the card closed: back to the row's shape", not bad, bad)
 
 
+FRAME_WATCH = (
+    "window.__bad = []; window.__seen = 0; const F = 30;"
+    "const tick = () => { const k = document.querySelector('#hx-dock .k7-dock'); if (!k) return;"
+    " const pr = k.querySelector('.k7-dock__slab path').getBoundingClientRect();"
+    " if (pr.height > 30 && pr.bottom <= innerHeight + 1) { window.__seen++;"
+    "  for (const o of k.querySelectorAll('.k7-dock__row > *:not([data-out])')) {"
+    "   const r = o.getBoundingClientRect(); if (!r.width || +getComputedStyle(o).opacity < 0.5) continue;"
+    "   const out = Math.max(pr.left + F - r.left, r.right - (pr.right - F), pr.top - r.top);"
+    "   if (out > arguments[0]) window.__bad.push((o.dataset.bot || o.className) + ' by ' + Math.round(out) + 'px'); } }"
+    " requestAnimationFrame(tick); };"
+    "requestAnimationFrame(tick);"
+)
+
+
+def frames(run: Run) -> None:
+    """On every animation frame, at full speed, through a hover sweep, card switches, the asks, the sidebar and the compact row:
+    every item of the row that is seen (an orb, "N more", the ask pill, a hovered bot's name) stands inside the notch as it is
+    drawn on that frame. The owner's misdraw: before the one shape function, nina stood 52 px and the ask pill 102 px outside."""
+    p = run.page
+    for width in (1440, 1000):
+        p.call("POST", f"/session/{p.sid}/window/rect", {"width": width, "height": 860})
+        p.open("x=1")
+        p.run("__hx.dock().timeScale(1)")
+        p.run(FRAME_WATCH, INSIDE)
+        p.move(50, 300)
+        s = p.slab()
+        y = (s["t"] + s["b"]) / 2
+        for x in range(int(s["l"]), int(s["r"]), 18):
+            p.move(x, y, 16)
+        p.move(50, 300, 50)
+        time.sleep(0.4)
+        for n in (1, 2, 3, 2, 4, 1):
+            p.run(f"__hx.dock().openSession(__hx.dock().botAt({n}))")
+            time.sleep(0.15)
+        for script in ("__hx.dock().closeSession()", "__hx.dock().openAsks()", "__hx.dock().setMode('normal')",
+                       "__hx.setState({left: 'rail'})", "__hx.setState({left: 'open'})",
+                       "__hx.setState({dockCompact: true}); __hx.dock().setMode('compact')", "__hx.dock().setMode('normal')"):
+            p.run(script)
+            time.sleep(0.6)
+        seen, bad = p.run("return [window.__seen, window.__bad]")
+        run.check(f"at {width} wide, every frame ({seen}): every item of the row stands inside the notch as drawn", seen > 100 and not bad, bad[:8])
+    p.call("POST", f"/session/{p.sid}/window/rect", {"width": 1280, "height": 800})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dist", type=Path, default=DEFAULT_DIST)
-    ap.add_argument("--phases", default="core,panel,presence,shape")
+    ap.add_argument("--phases", default="core,panel,presence,shape,frames")
     ap.add_argument(
         "--frames",
         type=Path,
@@ -787,6 +835,8 @@ def main() -> int:
             presence(run)
         if "shape" in phases:
             shape(run)
+        if "frames" in phases:
+            frames(run)
     finally:
         page.close()
     bad = [r for r in run.rows if not r[3]]
