@@ -21,7 +21,7 @@ export { DOCK_GEOMETRY, cardHeight, fitRow, notchShape };
 export type { DockKind, NotchShape };
 export interface DockBot extends BotLike { color?: string; working?: boolean; needs?: boolean; resting?: boolean; /** the boopis bot, in ink (light on the dock) */ ink?: boolean }
 /** one message of a bot's card, in the dock's compact style: one line, who and what */
-export interface DockLine { kind: 'user' | 'agent'; text: string }
+export interface DockLine { kind: 'user' | 'agent'; text: string; /** who says it, where it is not you or the bot ("Last session") */ who?: string }
 export interface DockOpts {
   kind?: U<DockKind>; bots: readonly DockBot[]; hover?: U<string>; focus?: U<string>; current?: U<string>; more?: U<number>;
   /** open: the stack of asks (D03 C) or a bot's card (`state` its state in words; `composerHTML` the place of the composer when the app
@@ -51,7 +51,7 @@ export const dockAsk = (text: string): string =>
 export const dockMore = (n: number, place?: string): string => chip({ label: n + ' more', attrs: { 'aria-label': n + ' more bots, in the Bots tab', 'data-more': '', ...(place ? { style: place } : {}) } });
 /** a card's message on one line: who (you, or the bot) and what was said, cut where the line ends */
 export const dockLine = (m: DockLine, name: string): string =>
-  '<div class="k7-dock__line" data-kind="' + m.kind + '"><span class="k7-dock__who">' + esc(m.kind === 'user' ? 'You' : name) + '</span><span class="k7-dock__said">' + esc(m.text.replace(/\s+/g, ' ').trim()) + '</span></div>';
+  '<div class="k7-dock__line" data-kind="' + m.kind + '"><span class="k7-dock__who">' + esc(m.who ?? (m.kind === 'user' ? 'You' : name)) + '</span><span class="k7-dock__said">' + esc(m.text.replace(/\s+/g, ' ').trim()) + '</span></div>';
 /** a card's lines: its last messages, or one quiet line */
 export const dockLog = (log: readonly DockLine[], name: string): string =>
   log.length ? log.slice(-DOCK_GEOMETRY.card.lines).map((m) => dockLine(m, name)).join('') : '<div class="k7-dock__line" data-empty>No messages yet</div>';

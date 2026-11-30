@@ -38,17 +38,19 @@ Phases:
   content right of the dock's centre line wherever it holds some left of it;
 - presence (a first install, `?fixture=fresh`): no dock at all; a session alone draws none; the first bot makes it rise
   in; a second bot joins the row in place;
-- shape (a first install, then one to six bots made in turn): the dock's one shape function (components/v7/dock/shape.ts) is
-  what WebKitGTK draws. At rest, with the last bot hovered, with a card open and closed again, once the motion has settled:
-  the slab's drawn path is exactly the shape the function gave (`data-geom`: its width, height, corner and flares), the bots
-  sit on the notch's centre axis with the same padding on both sides, and every orb stands inside the notch.
+- - shape (a first install, then one to six bots made in turn): the dock's one shape function
+  (components/v7/dock/shape.ts) is what WebKitGTK draws. At rest, with the last bot hovered, with a card open and
+  closed again, once the motion has settled: the slab's drawn path is exactly the shape the function gave (`data-
+  geom`: its width, height, corner and flares), the bots sit on the notch's centre axis with the same padding on both
+  sides, and every orb stands inside the notch.
 
-- frames: on every animation frame at full speed (a script in the page, so no snapshot can miss one), through a hover sweep,
-  card switches, the asks, the sidebar and the compact row, at two widths: every item of the row that is seen stands inside the
-  notch as it is drawn on that frame.
+- - frames: on every animation frame at full speed (a script in the page, so no snapshot can miss one), through a
+  hover sweep, card switches, the asks, the sidebar and the compact row, at two widths: every item of the row that is
+  seen stands inside the notch as it is drawn on that frame.
 
-And in every snapshot of every phase, every orb that can be judged stands inside the notch as it is drawn in that snapshot (the
-owner's "it's random how fucked up it can draw itself": the notch cut short, the orbs spilling out of it).
+And in every snapshot of every phase, every orb that can be judged stands inside the notch as it is drawn in that
+snapshot (the owner's "it's random how fucked up it can draw itself": the notch cut short, the orbs spilling out of
+it).
 
 Gone with the v7 dock, and with them their phases: the expanded roster, the minimised pill, the pages (Run, Needs you,
 Scheduled) and the "Dock pages" arrange panel.
@@ -90,7 +92,8 @@ MIN_ORB = 16  # px: an orb smaller than this has no centre to judge
 ORB_LIT = 3  # luminance above which a pixel of an orb is drawn: the slab is 0, and the darkest orb is well above 3
 MIN_ORB_LIT = 12  # pixels drawn in an orb's centre (a drawn orb has hundreds: its body, its eyes)
 MIN_ORB_SNAPS = 3  # orb judgements a phase must make, or it saw too few orbs to say
-INSIDE = 2  # px: how far an orb's box may reach past the notch's body as drawn in its snapshot (anti-aliasing, a hovered orb's growth)
+# px: how far an orb's box may reach past the notch's body as drawn (anti-aliasing, a hovered orb's growth)
+INSIDE = 2
 ORB_MOVED = (
     8  # px: an orb that moved more than this between a snapshot's two reads is not judged (where it is is unknown)
 )
@@ -406,8 +409,9 @@ def orb_lit(img: Any, a: dict[str, Any], b: dict[str, Any], slab: tuple[dict[str
 
 
 def orb_outside(a: dict[str, Any], b: dict[str, Any] | None, s1: dict[str, Any], s2: dict[str, Any]) -> float | None:
-    """How far (px) an orb's box reaches past the notch's body (the slab less its flares) in a snapshot: judged only where the orb
-    and the slab both held still between the snapshot's two reads and the slab has risen; None where it cannot be judged."""
+    """How far (px) an orb's box reaches past the notch's body (the slab less its flares) in a snapshot: judged only
+    where the orb and the slab both held still between the snapshot's two reads and the slab has risen; None where it
+    cannot be judged."""
     if b is None or max(abs(a[k] - b[k]) for k in ("l", "t", "r", "b")) > 0.5:
         return None
     if max(abs(s1[k] - s2[k]) for k in ("l", "t", "r", "b")) > 0.5 or s1["b"] - s1["t"] < MIN_SLAB or a["a"] < 0.99:
@@ -680,10 +684,12 @@ def presence(run: Run) -> None:
 
 
 SHAPE = (
-    "const k = document.querySelector('#hx-dock .k7-dock'), path = k.querySelector('.k7-dock__slab path').getBoundingClientRect();"
+    "const k = document.querySelector('#hx-dock .k7-dock');"
+    "const path = k.querySelector('.k7-dock__slab path').getBoundingClientRect();"
     "const [w, h, R, F] = k.dataset.geom.split(',').map(Number), kr = k.getBoundingClientRect();"
     "const items = [...k.querySelectorAll('.k7-dock__row .k7-dock__orb:not([data-out]), .k7-dock__row [data-more]')]"
-    " .map((e) => { const r = e.getBoundingClientRect(); return {l: r.left, r: r.right, t: r.top, b: r.bottom, orb: e.matches('.k7-dock__orb')}; });"
+    " .map((e) => { const r = e.getBoundingClientRect();"
+    "  return {l: r.left, r: r.right, t: r.top, b: r.bottom, orb: e.matches('.k7-dock__orb')}; });"
     "return {geom: [w, h, R, F], kind: k.dataset.dk, path: {l: path.left, r: path.right, t: path.top, b: path.bottom},"
     " box: {l: kr.left, r: kr.right}, items, H: innerHeight};"
 )
@@ -707,7 +713,12 @@ def shape_holds(g: dict[str, Any]) -> list[str]:
         if abs(left - right) > 3.5:
             bad.append(f"the bots are off the axis: {left:.1f} px on the left, {right:.1f} on the right")
         for i in items:
-            if i["l"] < body_l - INSIDE or i["r"] > body_r + INSIDE or i["t"] < p["t"] - INSIDE or i["b"] > p["b"] + INSIDE:
+            if (
+                i["l"] < body_l - INSIDE
+                or i["r"] > body_r + INSIDE
+                or i["t"] < p["t"] - INSIDE
+                or i["b"] > p["b"] + INSIDE
+            ):
                 bad.append(f"an item at {i['l']:.0f}..{i['r']:.0f} stands outside the notch {body_l:.0f}..{body_r:.0f}")
     return bad
 
@@ -719,12 +730,15 @@ def shape(run: Run) -> None:
     p.move(300, 300)
     for n in range(1, 7):
         name = ["orbit", "comet", "lumen", "quill", "ember", "drift"][n - 1]
-        p.run(f"__hx.data().bots.create({{name: '{name}', role: 'r', shape: 'circle', color: '#4ac6a0', eyes: 'pill'}})")
+        p.run(
+            f"__hx.data().bots.create({{name: '{name}', role: 'r', shape: 'circle', color: '#4ac6a0', eyes: 'pill'}})"
+        )
         time.sleep(1.6)
         bad = shape_holds(p.run(SHAPE))
         run.check(f"{n} bots at rest: the drawn slab is the shape, the bots on its axis", not bad, bad)
         last = p.run(
-            "const o = [...document.querySelectorAll('#hx-dock .k7-dock__orb:not([data-out])')].pop().getBoundingClientRect();"
+            "const o = [...document.querySelectorAll('#hx-dock .k7-dock__orb:not([data-out])')].pop()"
+            " .getBoundingClientRect();"
             "return [o.left + o.width / 2, o.top + o.height / 2]"
         )
         p.move(last[0], last[1], 100)
@@ -761,16 +775,18 @@ FRAME_WATCH = (
     "  for (const o of k.querySelectorAll('.k7-dock__row > *:not([data-out])')) {"
     "   const r = o.getBoundingClientRect(); if (!r.width || +getComputedStyle(o).opacity < 0.5) continue;"
     "   const out = Math.max(pr.left + F - r.left, r.right - (pr.right - F), pr.top - r.top);"
-    "   if (out > arguments[0]) window.__bad.push((o.dataset.bot || o.className) + ' by ' + Math.round(out) + 'px'); } }"
+    "   if (out > arguments[0])"
+    "    window.__bad.push((o.dataset.bot || o.className) + ' by ' + Math.round(out) + 'px'); } }"
     " requestAnimationFrame(tick); };"
     "requestAnimationFrame(tick);"
 )
 
 
 def frames(run: Run) -> None:
-    """On every animation frame, at full speed, through a hover sweep, card switches, the asks, the sidebar and the compact row:
-    every item of the row that is seen (an orb, "N more", the ask pill, a hovered bot's name) stands inside the notch as it is
-    drawn on that frame. The owner's misdraw: before the one shape function, nina stood 52 px and the ask pill 102 px outside."""
+    """On every animation frame, at full speed, through a hover sweep, card switches, the asks, the sidebar and the
+    compact row: every item of the row that is seen (an orb, "N more", the ask pill, a hovered bot's name) stands
+    inside the notch as it is drawn on that frame. The owner's misdraw: before the one shape function, nina stood 52
+    px and the ask pill 102 px outside."""
     p = run.page
     for width in (1440, 1000):
         p.call("POST", f"/session/{p.sid}/window/rect", {"width": width, "height": 860})
@@ -787,13 +803,23 @@ def frames(run: Run) -> None:
         for n in (1, 2, 3, 2, 4, 1):
             p.run(f"__hx.dock().openSession(__hx.dock().botAt({n}))")
             time.sleep(0.15)
-        for script in ("__hx.dock().closeSession()", "__hx.dock().openAsks()", "__hx.dock().setMode('normal')",
-                       "__hx.setState({left: 'rail'})", "__hx.setState({left: 'open'})",
-                       "__hx.setState({dockCompact: true}); __hx.dock().setMode('compact')", "__hx.dock().setMode('normal')"):
+        for script in (
+            "__hx.dock().closeSession()",
+            "__hx.dock().openAsks()",
+            "__hx.dock().setMode('normal')",
+            "__hx.setState({left: 'rail'})",
+            "__hx.setState({left: 'open'})",
+            "__hx.setState({dockCompact: true}); __hx.dock().setMode('compact')",
+            "__hx.dock().setMode('normal')",
+        ):
             p.run(script)
             time.sleep(0.6)
         seen, bad = p.run("return [window.__seen, window.__bad]")
-        run.check(f"at {width} wide, every frame ({seen}): every item of the row stands inside the notch as drawn", seen > 100 and not bad, bad[:8])
+        run.check(
+            f"at {width} wide, every frame ({seen}): every item of the row stands inside the notch as drawn",
+            seen > 100 and not bad,
+            bad[:8],
+        )
     p.call("POST", f"/session/{p.sid}/window/rect", {"width": 1280, "height": 800})
 
 

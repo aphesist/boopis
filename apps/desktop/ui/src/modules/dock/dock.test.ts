@@ -197,8 +197,10 @@ describe('a bot\'s card', () => {
     mount({ needs: ['nina'] });
     orb('kai').click();
     const card = q('#hx-dock .k7-dock__panel[data-open="card"]'), head = q('.k7-dock__head orb-avatar', card);
-    expect(q('#hx-dock .k7-dock').getAttribute('data-geom')).toBe('640,212,30,30');   /* no messages yet: one quiet line */
-    expect(all('#hx-dock .k7-dock__log .k7-dock__line').map((l) => l.textContent)).toEqual(['No messages yet']);
+    expect(q('#hx-dock .k7-dock').getAttribute('data-geom')).toBe('640,212,30,30');   /* one line */
+    /* no thread in this run: the last thing kai said as the roster knows it, never an empty void */
+    const kai = bots.find((b) => b.id === 'kai');
+    expect(all('#hx-dock .k7-dock__log .k7-dock__line').map((l) => l.textContent)).toEqual([kai?.last ? 'kai' + kai.last.text : 'No messages yet']);
     orb('moss').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
     orb('moss').click();
     expect(dock().state.card).toBe('moss');
@@ -212,6 +214,17 @@ describe('a bot\'s card', () => {
     expect(q('#hx-dock .k7-dock').getAttribute('data-geom')).toBe('640,432,30,30');   /* an ask: the open size */
     q('#hx-dock .k7-dock').dispatchEvent(new MouseEvent('pointerleave'));
     expect(all('#hx-dock .k7-dock__orb').map((o) => o.style.getPropertyValue('--k'))).toEqual(['1', '1', '1', '1']);   /* leaving resets everything */
+  });
+  it('a bot with nothing said in this run shows its last words, else one quiet line; a bot at work says what it is doing', () => {
+    mount({ working: ['kai'] });
+    for (const b of bots) emitBots({ type: 'bot', bot: { ...b, last: null, ...(b.id === 'kai' ? { activity: 'drafting the changelog' } : {}) } });
+    orb('moss').click();
+    expect(all('#hx-dock .k7-dock__log .k7-dock__line').map((l) => l.textContent)).toEqual(['No messages yet']);
+    const kai = bots.find((b) => b.id === 'kai') as Bot;
+    emitBots({ type: 'bot', bot: { ...kai, activity: 'drafting the changelog', last: { t: '14:21', text: 'The changelog is drafted.' } } });
+    orb('kai').click();
+    expect(all('#hx-dock .k7-dock__log .k7-dock__line').map((l) => l.textContent)).toEqual(['kai' + 'The changelog is drafted.']);
+    expect(q('#hx-dock .k7-dock__head [data-kit~="StatusWord"]').textContent).toBe('drafting the changelog');
   });
   it('its composer sends to the bot and keeps a draft while the card is closed; Stop stops the bot\'s run', () => {
     mount();

@@ -218,9 +218,28 @@ function room(): number {
   const r = dockRoom({ centred: appState.dockCentred, viewportW: L ? L.viewportW : vw, centerX: L ? L.centerX : vw / 2, viewLeft: L ? L.viewLeft : 0, viewRight: L ? L.viewRight : vw, flare: OPEN.F });
   return Math.min(OPEN.w, r > 0 ? r : vw - 2 * OPEN.F);
 }
-/** a card's lines: its bot's last messages */
+/** the newest session Hermes names for a bot whose thread this run has not read (`bots.admin.open`, read-only), by bot */
+const recent = new Map<string, string>();
+/** a card's lines (QA E3: never an empty void): its bot's last messages; with none in this run, the last thing it said as the roster
+    knows it, else the title of its newest session */
 function logOf(id: string): DockLine[] {
-  return (S.threads[id] ?? []).filter((m): m is Extract<ThreadMessage, { kind: 'text' }> => m.kind === 'text' && !!m.text.trim()).slice(-G.card.lines).map((m) => ({ kind: m.who === 'you' ? 'user' : 'agent', text: m.text }));
+  const said = (S.threads[id] ?? []).filter((m): m is Extract<ThreadMessage, { kind: 'text' }> => m.kind === 'text' && !!m.text.trim()).slice(-G.card.lines).map((m): DockLine => ({ kind: m.who === 'you' ? 'user' : 'agent', text: m.text }));
+  if (said.length) return said;
+  const b = botById(id), last = b?.last?.text.trim(), title = recent.get(id);
+  return last ? [{ kind: 'agent', text: last }] : title ? [{ kind: 'agent', text: title, who: 'Last session' }] : [];
+}
+/** a bot with nothing to show yet: what Hermes reports about it is read (as its chat does when it opens), and its newest session's
+    title takes the card's line once it is in */
+function readRecent(id: string): void {
+  const admin = data().bots.admin;
+  if (!admin || recent.has(id) || logOf(id).length) return;
+  recent.set(id, '');
+  void admin.open(id).then((info) => { const t = info.sessions?.[0]?.title?.trim(); if (t) { recent.set(id, t); drawLog(id); } }).catch(() => undefined);
+}
+/** a card's state words: what a bot at work is doing (its activity), else its state */
+function cardWords(b: Bot): [string, 'owe' | 'neutral'] {
+  const [w, tone] = stateWords(b), s = botState(b);
+  return [!s.attention && s.busy && b.activity?.trim() ? b.activity.trim() : w, tone];
 }
 /** the open notch's height for what is open: a card as tall as its lines (an ask: the open size), the asks the open size */
 function openH(): number {
@@ -399,7 +418,7 @@ function fillCard(b: Bot): void {
 function showCard(id: string): void {
   const b = botById(id); if (!b) return;
   if (!X.card) {
-    X.card = makePanel(P.panel({ kind: 'card', bot: dockBot(b), state: stateWords(b)[0], log: logOf(id), composerHTML: '<div class="dk-composer-slot"></div>' }));
+    X.card = makePanel(P.panel({ kind: 'card', bot: dockBot(b), state: cardWords(b)[0], log: logOf(id), composerHTML: '<div class="dk-composer-slot"></div>' }));
     const head = X.card.querySelector('.k7-dock__head');
     head?.querySelector<HTMLElement>('[aria-label="Close"]')?.setAttribute('data-act', 'close');
     head?.querySelector<HTMLElement>('[aria-label="Open in Bots"]')?.setAttribute('data-act', 'open-chat');
@@ -421,10 +440,12 @@ function showCard(id: string): void {
   }
   X.cardBot = id;
   fillCard(b);
+  readRecent(id);
 }
 function drawCardWords(b: Bot): void {
   const w = X.card?.querySelector('.k7-dock__head [data-kit~="StatusWord"]');
-  if (w) w.outerHTML = kit.html.statusWord({ text: stateWords(b)[0], tone: stateWords(b)[1] });
+  const [text, tone] = cardWords(b);
+  if (w) w.outerHTML = kit.html.statusWord({ text, tone });
 }
 /** the card's ask comes and goes in place, over its composer; its composer keeps its draft and focus */
 function drawCardAsk(id: string): void {
@@ -660,11 +681,11 @@ function onBots(): void {
       if (last) { follow(true); setTimeout(() => btn?.remove(), T(ROW_MS) + 40); } else { btn?.remove(); layoutRow(); }
     } else if (ev.type === 'bot') {
       const b = botById(ev.bot.id); if (!b) return;
-      Object.assign(b, { state: ev.bot.state, attention: ev.bot.attention, activity: ev.bot.activity, role: ev.bot.role, paused: ev.bot.paused });
+      Object.assign(b, { state: ev.bot.state, attention: ev.bot.attention, activity: ev.bot.activity, role: ev.bot.role, paused: ev.bot.paused, last: ev.bot.last });
       const look = lookOf(ev.bot); b.shape = look.shape; b.color = look.color;
       repaintLook(X.root, b.id, look);
       patchOrb(b);
-      if (X.cardBot === b.id) drawCardWords(b);
+      if (X.cardBot === b.id) { drawCardWords(b); drawLog(b.id); }
       layoutRow();
     } else if (ev.type === 'message') {
       if (ev.streaming || !botById(ev.botId)) return;
