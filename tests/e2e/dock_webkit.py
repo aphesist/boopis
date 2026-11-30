@@ -679,7 +679,7 @@ SHAPE = (
     "const k = document.querySelector('#hx-dock .k7-dock'), path = k.querySelector('.k7-dock__slab path').getBoundingClientRect();"
     "const [w, h, R, F] = k.dataset.geom.split(',').map(Number), kr = k.getBoundingClientRect();"
     "const items = [...k.querySelectorAll('.k7-dock__row .k7-dock__orb:not([data-out]), .k7-dock__row [data-more]')]"
-    " .map((e) => { const r = e.getBoundingClientRect(); return {l: r.left, r: r.right, t: r.top, b: r.bottom}; });"
+    " .map((e) => { const r = e.getBoundingClientRect(); return {l: r.left, r: r.right, t: r.top, b: r.bottom, orb: e.matches('.k7-dock__orb')}; });"
     "return {geom: [w, h, R, F], kind: k.dataset.dk, path: {l: path.left, r: path.right, t: path.top, b: path.bottom},"
     " box: {l: kr.left, r: kr.right}, items, H: innerHeight};"
 )
@@ -698,7 +698,8 @@ def shape_holds(g: dict[str, Any]) -> list[str]:
         bad.append("the slab is off the dock's axis")
     items = g["items"]
     if items:
-        left, right = min(i["l"] for i in items) - body_l, body_r - max(i["r"] for i in items)
+        orbs = [i for i in items if i["orb"]] or items
+        left, right = min(i["l"] for i in orbs) - body_l, body_r - max(i["r"] for i in orbs)
         if abs(left - right) > 3.5:
             bad.append(f"the bots are off the axis: {left:.1f} px on the left, {right:.1f} on the right")
         for i in items:

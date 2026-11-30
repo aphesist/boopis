@@ -83,7 +83,7 @@ describe('the row', () => {
       expect(b.querySelector('.ui-orb')?.hasAttribute('data-orb-rest')).toBe(true);
     }
   });
-  it('a hovered bot grows in place (a scale about its centre) and nothing moves: its name left of the row, its state right; leaving puts it back; "Grow bots on hover" off keeps it 40', () => {
+  it('a hovered bot grows in place (a scale about its centre) and nothing moves: its name and state in the right end slot; leaving puts it back; "Grow bots on hover" off keeps it 40', () => {
     mount({ needs: ['nina'] });
     dock().hover(null);
     const place = (): string[] => ['nina', 'kai', 'moss', 'iris'].map((id) => orb(id).style.getPropertyValue('--x'));
@@ -93,7 +93,7 @@ describe('the row', () => {
     expect(['nina', 'kai', 'moss', 'iris'].map((id) => orb(id).style.getPropertyValue('--k'))).toEqual(['1', '1.15', '1', '1']);
     expect(['nina', 'kai', 'moss', 'iris'].map((id) => orb(id).style.getPropertyValue('--s'))).toEqual(['40px', '40px', '40px', '40px']);
     expect(place()).toEqual(at);   /* E1: the orb under the pointer never slides away */
-    expect(all('#hx-dock .k7-dock__cap').map((c) => c.textContent)).toEqual(['kai', 'idle']);
+    expect(all('#hx-dock .k7-dock__cap').map((c) => c.textContent)).toEqual(['kai' + 'idle']);
     expect(document.querySelector('#hx-dock .k7-dock__ask')).toBeNull();
     q('#hx-dock .k7-dock').dispatchEvent(new MouseEvent('pointerleave'));
     expect(orb('kai').style.getPropertyValue('--k')).toBe('1');
@@ -101,7 +101,7 @@ describe('the row', () => {
     setState({ orbGrow: false });
     orb('kai').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
     expect(orb('kai').style.getPropertyValue('--k')).toBe('1');
-    expect(all('#hx-dock .k7-dock__cap').map((c) => c.textContent)).toEqual(['kai', 'idle']);
+    expect(all('#hx-dock .k7-dock__cap').map((c) => c.textContent)).toEqual(['kai' + 'idle']);
   });
   it('the orbs sit on the notch\'s axis with equal padding at every count, at rest, hovered, compact and open; the shape is the one function\'s', () => {
     for (let n = 1; n <= 6; n++) {

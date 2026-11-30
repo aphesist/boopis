@@ -357,13 +357,13 @@
         /* one geometry per kind: its corner and flares and its row's band (the width follows the count, an open card's height its lines) */
         sigs.push(['dock:' + kind, [geom.split(',').slice(kind === 'open' ? 2 : 1).join(','), row ? pick(row, 'height') : 'no row'].join(' | '), describe(d)]);
         if (row) {
-          /* the dock's one shape (components/v7/dock/shape.ts): its row's items (the orbs and "N more") are one group on the notch's centre
-             axis with the same padding on both sides, and every orb stands inside the notch's black as its slab is drawn */
+          /* the dock's one shape (components/v7/dock/shape.ts): its orbs are one group on the notch's centre axis with the same padding on
+             both sides ("N more" stands in the left end slot), and every item stands inside the notch's black as its slab is drawn */
           const kids = [...row.children].filter((k) => k.matches('.k7-dock__orb:not([data-out]), [data-more]')), z = zoomOf(d);
-          const boxes = kids.map((k) => k.getBoundingClientRect());
+          const boxes = kids.map((k) => k.getBoundingClientRect()), orbBoxes = kids.filter((k) => k.matches('.k7-dock__orb')).map((k) => k.getBoundingClientRect());
           const slab = d.querySelector('.k7-dock__slab path')?.getBoundingClientRect(), dr = d.getBoundingClientRect(), f = parseFloat(cs(d).getPropertyValue('--dk-f')) || 0;
-          if (boxes.length && slab && slab.width) {
-            const lo = Math.min(...boxes.map((b) => b.left)), hi = Math.max(...boxes.map((b) => b.right));
+          if (orbBoxes.length && slab && slab.width) {
+            const lo = Math.min(...orbBoxes.map((b) => b.left)), hi = Math.max(...orbBoxes.map((b) => b.right));
             const left = (lo - (slab.left + f * z)) / z, right = (slab.right - f * z - hi) / z;
             if (Math.abs(left - right) > 3.5) add('same-component', d, `the dock's bots are off its centre axis: ${r1(left)} px of padding on the left, ${r1(right)} on the right`);
             if (Math.abs((dr.left + dr.right) / 2 - (slab.left + slab.right) / 2) > 1) add('same-component', d, 'the dock\'s slab is not drawn on its box\'s axis');

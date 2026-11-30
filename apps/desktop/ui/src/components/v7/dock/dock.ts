@@ -41,9 +41,9 @@ export function dockOrb(b: DockBot, s: number, o: { focus?: boolean; current?: b
     'data-focus': o.focus ? '' : null, 'data-awake': o.awake ? '' : null, tabindex: o.tabbable ? '0' : '-1', style: orbPlace(o.x ?? 0, s, o.k ?? 1), ...(o.attrs ?? {})
   }) + '>' + ((h: string) => (b.ink ? inkOrb(h) : h))(orbHtml(b, { size: s, rest: true, surface: '--dock-bg', state: b.needs ? 'needs' : b.working ? 'working' : b.resting ? 'sleeping' : undefined })) + (b.needs ? '<span class="k7-flag" aria-hidden="true"></span>' : '') + '</button>';
 }
-/** the end slots under a hover or focus: the bot's name left of the orbs and its state right of them (a tooltip would cover the composer's line) */
+/** the right end slot under a hover or focus: the bot's name and its state (a tooltip would cover the composer's line) */
 export const dockCap = (name: string, state: string, tone: 'owe' | 'neutral' = 'neutral'): string =>
-  '<span class="k7-dock__cap" data-side="start"><b>' + esc(name) + '</b></span><span class="k7-dock__cap" data-side="end">' + statusWord({ text: state, tone }) + '</span>';
+  '<span class="k7-dock__cap"><b>' + esc(name) + '</b>' + statusWord({ text: state, tone }) + '</span>';
 /** D03 C: the amber ask pill in the right end slot ("nina needs you", "3 need you"); it opens the stack */
 export const dockAsk = (text: string): string =>
   '<button class="k7-reset k7-dock__ask" type="button" aria-haspopup="dialog"><span class="k7-dot" aria-hidden="true"></span><span class="k7-dock__ask-words">' + esc(text) + '</span></button>';
@@ -110,12 +110,12 @@ export const contract = defineContract<DockOpts>({
   name: 'Dock',
   folder: 'dock',
   layer: 'dock',
-  summary: 'One component and one shape function (shape.ts): the row (its bots on the centre axis, an end slot on each side when one is drawn), compact (48 tall, bots of 24) and open (640 wide, a card as tall as its lines, the asks 432). Black in both themes, flush, its inside the dark theme; the bots that matter now, "N more", the amber ask pill.',
+  summary: 'One component and one shape function (shape.ts): the row (its bots on the centre axis; an end slot on each side when one is drawn, "N more" in the left one), compact (48 tall, bots of 24) and open (640 wide, a card as tall as its lines, the asks 432). Black in both themes, flush, its inside the dark theme; the bots that matter now, "N more", the amber ask pill.',
   exports: ['dock'],
   props: {
     kind: 'row (the default), compact or open',
     bots: 'its bots (a colour, working, needs, resting, ink)',
-    hover: 'the bot under the pointer: it grows in place and its name and state show either side of the row',
+    hover: 'the bot under the pointer: it grows in place and its name and state show in the right end slot',
     focus: 'the bot with the focus',
     current: 'the bot whose card is open',
     more: 'how many more bots ("N more", to the Bots tab)',

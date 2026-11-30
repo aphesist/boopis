@@ -32,13 +32,12 @@
 /* the open bot is marked by the accent dot under its orb */
 .k7-dock__orb[aria-current="true"]::after { content: ''; position: absolute; left: 50%; bottom: calc(-1 * var(--gap-row)); width: var(--sp-1); height: var(--sp-1); margin-left: calc(-1 * var(--gap-hair)); border-radius: var(--r-pill); background: var(--accent-text); }
 
-/* the end slots, either side of the orbs at the same distance: a hovered bot's name (left, against the orbs) and its state (right), or the
-   ask pill (right). Of the shape's width; what is longer is cut */
+/* the end slots, either side of the orbs at the same distance: "N more" in the left one (dock.ts places it), and in the right one a
+   hovered bot's name and state, or the ask pill. Of the shape's width; what is longer is cut */
 .k7-dock__cap, .k7-dock__ask { position: absolute; top: 50%; left: 50%; max-width: var(--dk-slot-w); height: var(--ctl-card); margin-top: calc(var(--ctl-card) / -2); box-sizing: border-box; white-space: nowrap; translate: var(--dk-slot-x) var(--y, 0px); }
-.k7-dock__cap { display: flex; align-items: center; width: var(--dk-slot-w); padding: 0 var(--sp-1); font-size: var(--fs-s); line-height: var(--lh-s); }
-.k7-dock__cap[data-side="start"] { justify-content: flex-end; translate: calc(-1 * var(--dk-slot-x) - var(--dk-slot-w)) var(--y, 0px); }
+.k7-dock__cap { display: flex; align-items: center; gap: var(--gap-s); width: var(--dk-slot-w); padding: 0 var(--sp-1); font-size: var(--fs-s); line-height: var(--lh-s); }
 .k7-dock__cap > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--text); }
-.k7-dock__cap > .k7-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.k7-dock__cap > .k7-word { flex: none; }
 /* the ask pill (D03 C): amber; small in the compact dock */
 .k7-dock__ask { display: inline-flex; align-items: center; gap: var(--gap-s); padding: 0 var(--sp-3); border-radius: var(--r-pill); background: var(--owe-soft); color: var(--owe-text); font-size: var(--fs-s); line-height: var(--lh-s); }
 .k7-dock__ask > .k7-dot { flex: none; background: var(--owe); }

@@ -3,9 +3,9 @@
    geometry's constants and the state alone: never from a measured element, which may not have painted yet. The same input always
    gives the same shape, and every renderer draws it this way (the kit's still dock, the app's live one, the lab).
 
-   - The orbs (and "N more" after them) are one group on the notch's centre axis, with the same padding on both sides.
-   - The end slots are of a fixed width, one on each side of the orbs: a hovered bot's name on the left and its state on the right,
-     or the ask pill on the right. The orbs never leave the axis, so a hover never moves the orb under the pointer.
+   - The orbs are one group on the notch's centre axis, with the same padding on both sides.
+   - The end slots are of a fixed width, one on each side of the orbs: "N more" in the left one, and in the right one a hovered
+     bot's name and state, or the ask pill. The orbs never leave the axis, so a hover never moves the orb under the pointer.
    - A hover grows the orb in place (a scale about its own centre); its neighbours do not move.
    - Open, the notch is the open width and the panel's height: a bot's card is as tall as its lines, the asks are the one open size. */
 
@@ -25,9 +25,9 @@ export interface NotchInput {
   kind: DockKind;
   /** the orbs the row shows */
   n: number;
-  /** "N more" follows the orbs */
+  /** "N more" (in the left end slot) */
   more?: boolean;
-  /** the end slot is drawn (the ask pill, or a hovered bot's name): the row and compact only */
+  /** the right end slot is drawn (the ask pill, or a hovered bot's name and state): the row and compact only. "N more" draws both too */
   slot?: boolean;
   /** the hovered orb's index in the row, -1 for none */
   hover?: number;
@@ -69,30 +69,31 @@ export function notchShape(i: NotchInput): NotchShape {
   const open = i.kind === 'open';
   const g = DOCK_GEOMETRY[i.kind === 'compact' ? 'compact' : 'row'], o = DOCK_GEOMETRY.open;
   const n = Math.max(0, i.n | 0);
-  const items: number[] = [...Array<number>(n).fill(g.orb), ...(i.more ? [g.more] : [])];
+  const items: number[] = Array<number>(n).fill(g.orb);
   const group = items.reduce((a, b) => a + b, 0) + Math.max(0, items.length - 1) * g.gap;
-  const slot = !open && !!i.slot;
+  const slot = !open && (!!i.slot || !!i.more);
   const room = i.room && i.room > 0 ? i.room : open ? o.w : g.w;
   const w = open ? even(Math.min(o.w, room)) : 2 * g.pad + group + (slot ? 2 * (g.gap + g.slot) : 0);
   const h = open ? Math.max(DOCK_GEOMETRY.row.h, Math.round(i.openH ?? o.h)) : g.h;
   const hov = i.kind !== 'compact' && i.grow !== false && i.hover != null ? i.hover : -1;
   let at = -group / 2;
   const orbs = items.slice(0, n).map((s, k) => { const c = at + s / 2; at += s + g.gap; return { x: c, s, k: k === hov ? HOVER_SIZE / g.orb : 1 }; });
-  const more = i.more ? { x: at, w: g.more } : null;
+  /* "N more" against the orbs in the left end slot, as far from the first orb as the right slot's content from the last */
+  const more = i.more ? { x: -group / 2 - g.gap - g.more, w: g.more } : null;
   return {
     kind: i.kind, w, h, R: open ? o.R : g.R, F: open ? o.F : g.F, rowH: g.h, pad: g.pad, gap: g.gap, orb: g.orb,
     orbs, more, slot: slot ? { x: group / 2 + g.gap, w: g.slot } : null
   };
 }
 
-/** how many of `total` bots the row shows, and how many "N more" counts: the most whose row (with "N more" and both end slots) fits
+/** how many of `total` bots the row shows, and how many "N more" counts: the most whose row (with both end slots: "N more" takes the
+    left one) fits
     the room; at least one. Counted in the row's geometry in every state, so the compact row and the open one show the same bots */
 export function fitRow(total: number, room: number): { shown: number; more: number } {
   if (total <= 0) return { shown: 0, more: 0 };
-  const width = (n: number, more: boolean): number => notchShape({ kind: 'row', n, more, slot: true }).w;
+  const width = (n: number): number => notchShape({ kind: 'row', n, slot: true }).w;
   const max = Math.min(room, DOCK_GEOMETRY.row.w);
-  if (width(total, false) <= max) return { shown: total, more: 0 };
-  let n = total - 1;
-  while (n > 1 && width(n, true) > max) n--;
-  return { shown: Math.max(1, n), more: total - Math.max(1, n) };
+  let n = total;
+  while (n > 1 && width(n) > max) n--;
+  return { shown: n, more: total - n };
 }

@@ -52,12 +52,15 @@ describe('notchShape', () => {
 describe('fitRow', () => {
   it('shows every bot that fits with both end slots, else as many as fit with "N more"; never wider than the room', () => {
     expect(fitRow(6, 640)).toEqual({ shown: 6, more: 0 });
-    expect(fitRow(19, 640)).toEqual({ shown: 5, more: 14 });
+    expect(fitRow(19, 640)).toEqual({ shown: 6, more: 13 });   /* K05: six, then "13 more" */
     for (const room of [200, 320, 480, 640]) for (let n = 1; n <= 30; n++) {
       const f = fitRow(n, room);
       expect(f.shown + f.more).toBe(n);
       expect(f.shown).toBeGreaterThanOrEqual(1);
       if (f.shown > 1) expect(notchShape({ kind: 'row', n: f.shown, more: f.more > 0, slot: true }).w).toBeLessThanOrEqual(room);
+      /* "N more" stands in the left end slot, against the orbs, inside the notch */
+      const sh = notchShape({ kind: 'row', n: f.shown, more: f.more > 0 });
+      if (sh.more && sh.slot) { expect(sh.more.x + sh.more.w).toBe(-sh.slot.x); expect(sh.more.x).toBeGreaterThanOrEqual(-sh.w / 2 + sh.pad); }
     }
   });
 });
