@@ -39,6 +39,9 @@
 .dk.is-snap > .k7-dock, .dk.is-snap .k7-dock__orb { transition: none; }
 .dk .k7-dock__orb, .dk .k7-dock__row > [data-more], .dk .k7-dock__ask { pointer-events: auto; }
 .dk .k7-dock__cap { pointer-events: none; }
+/* the live dock writes each item's place as its own transform on every frame (index.ts `paint`), not through the kit's `--x`/`--k`
+   under `translate`/`scale`: WebKitGTK repainted those custom properties frames late */
+.dk .k7-dock__orb, .dk .k7-dock__row > [data-more], .dk .k7-dock__cap, .dk .k7-dock__ask { translate: none; scale: none; }
 
 /* a bot past what fits is out of the row: not seen, inert (index.ts), but still drawn. Never `hidden` or `display: none`: an orb is
    not drawn while it has no box, and WebKitGTK showed the bots that join the row as empty circles until their worker's next commit

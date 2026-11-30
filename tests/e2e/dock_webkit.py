@@ -46,7 +46,9 @@ Phases:
 - frames: on every animation frame at full speed (a script in the page, so no snapshot can miss one), at two widths,
   through compact and back, open and back, rapid card switches, a hover sweep, a bot made and archived, the asks and
   the sidebar: no orb overlaps another, nothing of the row stands outside the notch as drawn on that frame (left,
-  right, top or bottom), and no end slot's words are cut.
+  right, top or bottom), and no end slot's words are cut;
+- pixels: what WebKitGTK paints, in snapshots through compact and back, open and back and quick switches: the notch's
+  row band is black outside its items' boxes (an orb painted larger than its box lights it).
 
 And in every snapshot of every phase, every orb that can be judged stands inside the notch as it is drawn in that
 snapshot (the owner's "it's random how fucked up it can draw itself": the notch cut short, the orbs spilling out of
@@ -835,20 +837,107 @@ def frames(run: Run) -> None:
         ):
             p.run(script)
             time.sleep(0.6)
-        p.run("__hx.setState({dockCompact: false})")
         seen, bad = p.run("return [window.__seen, window.__bad]")
+        # settled, every orb is seen at the size its geometry gives it: 24 compact, 40 in the row
+        sizes = {}
+        for mode, want in (("compact", 24), ("normal", 40)):
+            p.run(f"__hx.dock().setMode('{mode}')")
+            time.sleep(1.2)
+            sizes[mode] = p.run(
+                "return [...document.querySelectorAll('#hx-dock .k7-dock__orb:not([data-out])')]"
+                " .map((o) => Math.round(o.getBoundingClientRect().width * 10) / 10)"
+            )
+            bad += [f"{mode}: an orb seen at {w} px, not {want}" for w in sizes[mode] if abs(w - want) > 1]
+        p.run("__hx.setState({dockCompact: false})")
         run.check(
             f"at {width} wide, every frame ({seen}): inside the notch, no orbs overlapping, no words cut",
             seen > 150 and not bad,
             bad[:10],
         )
+    # the bot count changing from one to five: each new orb takes its place as the others make room
+    p.call("POST", f"/session/{p.sid}/window/rect", {"width": 1440, "height": 860})
+    p.open("fixture=fresh")
+    p.run("__hx.dock().timeScale(1)")
+    p.run(FRAME_WATCH, INSIDE)
+    for i, name in enumerate(("orbit", "comet", "lumen", "quill", "ember")):
+        p.run(
+            f"__hx.data().bots.create({{name: '{name}', role: 'r', shape: 'circle', color: '#4ac6a0', eyes: 'pill'}})"
+        )
+        time.sleep(0.9 if i else 1.4)
+    p.run("__hx.data().bots.archive('comet')")
+    time.sleep(0.8)
+    seen, bad = p.run("return [window.__seen, window.__bad]")
+    run.check(
+        f"one to five bots, every frame ({seen}): inside the notch, no orbs overlapping",
+        seen > 100 and not bad,
+        bad[:10],
+    )
     p.call("POST", f"/session/{p.sid}/window/rect", {"width": 1280, "height": 800})
+
+
+PIXEL_BOXES = (
+    "const k = document.querySelector('#hx-dock .k7-dock');"
+    "const pr = k.querySelector('.k7-dock__slab path').getBoundingClientRect();"
+    "const F = parseFloat(getComputedStyle(k).getPropertyValue('--dk-f')) || 30;"
+    "const items = [...k.querySelectorAll('.k7-dock__row > *:not([data-out])')]"
+    " .filter((o) => +getComputedStyle(o).opacity > 0.05)"
+    " .map((o) => { const r = o.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });"
+    "return {l: pr.left + F, t: Math.max(pr.top, pr.bottom - 72), r: pr.right - F,"
+    " b: Math.min(pr.bottom, innerHeight), items};"
+)
+PIXEL_PAD = 3  # px around an item's box that its drawing may reach (anti-aliasing, the flag's ring)
+PIXEL_MAX = 40  # lit pixels in the row's band outside every item's box: the black notch has none
+
+
+def pixels(run: Run) -> None:
+    """What WebKitGTK paints, not what the DOM says: in snapshots through compact and back, open and back and
+    quick card switches (the dock slowed four times), the row's band of the notch holds lit pixels only inside
+    its items' boxes. An orb painted larger or elsewhere than its box (the owner's recording: the compact row's
+    orbs at 40 over each other while the DOM said 24) lights the black around it."""
+    p = run.page
+    p.open("x=1")
+    p.run("__hx.dock().timeScale(0.25)")
+    p.move(50, 300)
+    bad: list[str] = []
+    judged = 0
+    for script in (
+        "__hx.setState({dockCompact: true}); __hx.dock().setMode('compact')",
+        "__hx.dock().setMode('normal')",
+        "__hx.dock().openSession(__hx.dock().botAt(1))",
+        "__hx.dock().openSession(__hx.dock().botAt(3))",
+        "__hx.dock().closeSession()",
+        "__hx.dock().setMode('compact')",
+        "__hx.dock().setMode('normal')",
+    ):
+        p.run(script)
+        end = time.time() + 2.2
+        while time.time() < end:
+            a = p.run(PIXEL_BOXES)
+            img = p.shot()
+            b = p.run(PIXEL_BOXES)
+            if a != b or a["b"] - a["t"] < 20:
+                continue
+            judged += 1
+            lum = img.convert("L")
+            px = lum.load()
+            n = 0
+            for y in range(int(a["t"]) + 1, int(a["b"]) - 1):
+                for x in range(int(a["l"]) + 1, int(a["r"]) - 1):
+                    if px[x, y] > LIT and not any(
+                        i[0] - PIXEL_PAD <= x <= i[2] + PIXEL_PAD and i[1] - PIXEL_PAD <= y <= i[3] + PIXEL_PAD
+                        for i in a["items"]
+                    ):
+                        n += 1
+            if n > PIXEL_MAX:
+                bad.append(f"{script[:40]}: {n} lit pixels outside the items")
+    p.run("__hx.setState({dockCompact: false}); __hx.dock().timeScale(1)")
+    run.check(f"what is painted is where the DOM says ({judged} snapshots)", judged >= MIN_JUDGED and not bad, bad[:8])
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dist", type=Path, default=DEFAULT_DIST)
-    ap.add_argument("--phases", default="core,panel,presence,shape,frames")
+    ap.add_argument("--phases", default="core,panel,presence,shape,frames,pixels")
     ap.add_argument(
         "--frames",
         type=Path,
@@ -885,6 +974,8 @@ def main() -> int:
             shape(run)
         if "frames" in phases:
             frames(run)
+        if "pixels" in phases:
+            pixels(run)
     finally:
         page.close()
     bad = [r for r in run.rows if not r[3]]

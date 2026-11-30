@@ -17,9 +17,9 @@
   position: absolute; left: 50%; top: 50%; flex: none; box-sizing: border-box;
   translate: var(--x, 0px) var(--y, 0px); scale: var(--k, 1);
 }
-.k7-dock__orb { display: grid; place-items: center; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); border-radius: var(--r-pill); }
+.k7-dock__orb { display: block; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); border-radius: var(--r-pill); }
 /* the orb fills its button and is drawn at the size it shows; a hover scales the button about its own centre */
-.k7-dock__orb > .ui-orb { width: 100% !important; height: 100% !important; }   /* over the orb's own size (orb.css, outside the kit's layer): the compact row's orbs are 24 */
+.k7-dock__orb > .ui-orb { display: block; width: 100% !important; height: 100% !important; }   /* the button's own size, whatever the orb was made at: the compact row's are 24 (a grid's track grew to the picture, 40) */
 .k7-dock__orb > .ui-orb > orb-avatar { width: 100% !important; height: 100% !important; }   /* over the width its `size` attribute writes on the element itself */
 .k7-dock__orb[data-focus] { outline: var(--focus-w) solid var(--focus); outline-offset: var(--gap-xs); }
 /* "N more": a chip of the shape's width, its words centred and cut where they run out */

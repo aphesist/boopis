@@ -12,8 +12,8 @@
    One motion. The dock's box takes the shape it is going to at once; what you see moves there:
    - the slab's path follows a critically damped spring on its width, its height and how open it is (retargeted mid-flight, never
      queued, never overshooting): one continuous shape from the row into a card or the asks and back;
-   - the orbs move by transform alone (their place from the axis, a gentle growth in place on a hover), by CSS transitions that
-     retarget from where they are;
+   - the orbs, "N more" and the end slots move by their own transform alone (their place from the axis, a gentle growth in place on
+     a hover), drawn from the same pose as the slab on every frame;
    - the open panel fades in once the shape has nearly reached it, and out before it shrinks, so nothing stands outside the black.
    Reduced motion: the shape is there at once, and the panel fades in a short cross-fade.
 
@@ -85,7 +85,7 @@ const panelOf = (o: Open): HTMLElement | null => (o?.kind === 'card' ? X.card : 
    at one progress `p`, a critically damped spring, so the notch, the orbs, their gaps and the end slots move as one and never apart.
    Every rule the two poses keep (an orb inside the notch, two orbs apart) is linear in the pose, so every pose between them keeps it
    too. A new target mid-flight starts from the pose drawn now, keeping its speed: never a queue, a jump or a stutter. Only paint
-   and transforms are written per frame (the path, `--x`/`--k`/`--y`, opacity), never layout. */
+   and transforms are written per frame (the path, each item's transform, opacity), never layout. */
 interface Item { x: number; v: number; a: number }
 interface Pose { w: number; h: number; o: number; y: number; sx: number; sw: number; items: Map<HTMLElement, Item> }
 const pose = (): Pose => ({ w: 0, h: 0, o: 0, y: 0, sx: 0, sw: 0, items: new Map() });
@@ -101,7 +101,9 @@ function cornerAt(h: number): { R: number; F: number } {
 /** the pose between `from` and `to` at `t` */
 function between(a: Pose, b: Pose, t: number): Pose {
   const items = new Map<HTMLElement, Item>();
-  for (const [el, q] of b.items) { const f = a.items.get(el) ?? q; items.set(el, { x: mix(f.x, q.x, t), v: mix(f.v, q.v, t), a: mix(f.a, q.a, t) }); }
+  /* an item new to the row (a bot made, a bot that now fits) grows from nothing at its place as the others make room for it: it never
+     stands over a neighbour that has not moved yet */
+  for (const [el, q] of b.items) { const f = a.items.get(el) ?? { x: q.x, v: 0, a: 0 }; items.set(el, { x: mix(f.x, q.x, t), v: mix(f.v, q.v, t), a: mix(f.a, q.a, t) }); }
   return { w: mix(a.w, b.w, t), h: mix(a.h, b.h, t), o: mix(a.o, b.o, t), y: mix(a.y, b.y, t), sx: mix(a.sx, b.sx, t), sw: mix(a.sw, b.sw, t), items };
 }
 const px = (v: number): string => Math.round(v * 100) / 100 + 'px';
@@ -117,15 +119,21 @@ function paint(q: Pose): void {
   setVar(X.row, '--y', px(q.y));
   /* the slots travel with the edge; their width is the words' they hold now, never squeezed between two widths (no word is cut) */
   setVar(X.row, '--dk-slot-x', px(q.sx)); setVar(X.row, '--dk-slot-w', px(M.to.sw));
+  /* each item's place and seen size as its own `transform`, written whole: WebKitGTK repainted a change of the `--x`/`--k` custom
+     properties under `translate`/`scale` frames late (the owner's recording: the compact row's orbs at 40 over each other), and a
+     style property it repaints at once. `--x`/`--k` say the same for whoever reads them */
   for (const [el, it] of q.items) {
-    const s = parseFloat(el.style.getPropertyValue('--s')) || it.v;
-    setVar(el, '--x', px(it.x)); setVar(el, '--k', String(Math.round((it.v / s) * 10000) / 10000));
+    const s = parseFloat(el.style.getPropertyValue('--s')) || it.v, k = Math.round((it.v / s) * 10000) / 10000;
+    setVar(el, '--x', px(it.x)); setVar(el, '--k', String(k));
+    const tf = 'translate(' + px(it.x) + ', ' + px(q.y) + ') scale(' + k + ')';
+    if (el.style.transform !== tf) el.style.transform = tf;
     const a = it.a >= 0.999 ? '' : String(Math.round(it.a * 1000) / 1000);
     if (el.style.opacity !== a) el.style.opacity = a;
   }
   /* the end slots' words show as the notch's width reaches them, never outside the black */
   const lag = Math.max(0, M.to.w - w), ea = clamp(1 - lag / 24, 0, 1), ev = ea >= 0.999 || S.open ? '' : String(Math.round(ea * 1000) / 1000);
-  for (const el of X.row.querySelectorAll<HTMLElement>('.k7-dock__cap, .k7-dock__ask')) if (el.style.opacity !== ev) el.style.opacity = ev;
+  const stf = 'translate(' + px(q.sx) + ', ' + px(q.y) + ')';
+  for (const el of X.row.querySelectorAll<HTMLElement>('.k7-dock__cap, .k7-dock__ask')) { if (el.style.opacity !== ev) el.style.opacity = ev; if (el.style.transform !== stf) el.style.transform = stf; }
   /* the panel shows once the shape has nearly reached it (what it holds never stands outside the black), and goes before it shrinks */
   const panel = panelOf(S.open) ?? panelOf(lastOpen);
   const pa = reduced() ? (S.open ? 1 : 0) : clamp((Math.min(q.o, q.w / Math.max(1, OPEN.w)) - 0.82) / 0.18, 0, 1);
@@ -142,13 +150,23 @@ function paint(q: Pose): void {
 }
 /** the last panel open: it fades out with the shrinking shape after it was closed */
 let lastOpen: Open = null;
+/** an orb drawn at `s`: its button and its picture (the orb's `size`, which sizes the canvas its worker draws; the button's size alone
+    left the picture at its old size, the compact row's orbs drawn at 40 in boxes of 24) */
+function setDrawn(btn: HTMLElement, s: number): void {
+  const v = s + 'px';
+  if (btn.style.getPropertyValue('--s') !== v) btn.style.setProperty('--s', v);
+  const wrap = btn.querySelector<HTMLElement>(':scope > .ui-orb'), face = btn.querySelector('orb-avatar');
+  if (wrap && wrap.style.getPropertyValue('--o') !== String(s)) wrap.style.setProperty('--o', String(s));   /* orb.css sizes the wrapper by it */
+  if (face && face.getAttribute('size') !== String(s)) face.setAttribute('size', String(s));
+}
 /** the orbs' drawn size once the motion has settled: the size they show (a canvas drawn at the size it is seen, never scaled) */
 function settleSizes(): void {
   for (const [el, it] of M.to.items) {
     if (!el.classList.contains('k7-dock__orb') || it.a < 0.5) continue;
     const want = el.dataset['s'] ?? '';
-    if (want && el.style.getPropertyValue('--s') !== want) { el.style.setProperty('--s', want); setVar(el, '--k', String(Math.round((it.v / parseFloat(want)) * 10000) / 10000)); }
+    if (want) setDrawn(el, parseFloat(want));
   }
+  paint(M.cur);   /* the same pose, its scales for the sizes now drawn */
 }
 function frame(now: number): void {
   M.raf = 0;
@@ -323,7 +341,7 @@ function layoutRow(snap = false): void {
     const s = show ? (sh.orbs[i]?.s ?? sh.orb) : sh.orb, was = parseFloat(btn.style.getPropertyValue('--s')) || s;
     btn.dataset['s'] = s + 'px';
     const drawn = snap || reduced() || !S.shown ? s : Math.max(was, s);
-    if (was !== drawn || !btn.style.getPropertyValue('--s')) btn.style.setProperty('--s', drawn + 'px');
+    if (was !== drawn || !btn.style.getPropertyValue('--s')) setDrawn(btn, drawn);
     const face = btn.querySelector('orb-avatar'), small = s <= FACE_SCALE_MAX;
     if (face && face.hasAttribute('face-scale') !== small) { if (small) face.setAttribute('face-scale', '1.25'); else face.removeAttribute('face-scale'); }
     btn.toggleAttribute('data-awake', show && i === hi);
@@ -616,12 +634,13 @@ function follow(animate: boolean): void {
     setTimeout(done, T(ROW_MS) + 20);
   }
 }
-/** orbs pop in left to right (100 ms each, 40 ms apart, from scale .98); reduced motion: they are simply there */
+/** orbs fade in left to right (100 ms each, 40 ms apart); reduced motion: they are simply there */
 function popIn(ids: readonly string[], blink?: string): void {
   if (reduced()) return;
   ids.forEach((id, i) => {
     const btn = X.orbs.get(id); if (!btn || btn.hasAttribute('data-out')) return;
-    const a = btn.animate([{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: T(100), delay: T(i * 40), easing: 'cubic-bezier(.165, .84, .44, 1)', fill: 'backwards' });
+    /* opacity alone: its transform is its place in the row (paint) */
+    const a = btn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T(100), delay: T(i * 40), easing: 'cubic-bezier(.165, .84, .44, 1)', fill: 'backwards' });
     if (id === blink) a.addEventListener('finish', () => oc(btn.querySelector('orb-avatar'), 'blink'));
   });
 }
