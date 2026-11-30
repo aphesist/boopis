@@ -55,4 +55,4 @@
 .dk .k7-dock__panel .dk-composer-slot, .dk .k7-dock__panel .dk-composer { flex: none; }
 
 /* the session's composer steps aside while the dock shows the stack or a card (fades out, focus in the dock), until Esc */
-.hx[data-dock-open] .ss-composer { opacity: 0; pointer-events: none; transition: opacity var(--dur-1) var(--ease); }
+.hx[data-dock-open] .ss-composer, .hx[data-dock-open] .ss-new__composer { opacity: 0; pointer-events: none; transition: opacity var(--dur-1) var(--ease); }   /* a session's, and a new session's (the real app's first screen: its edges showed beside a card) */
