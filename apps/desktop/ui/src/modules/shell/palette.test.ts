@@ -99,3 +99,20 @@ describe('"Restore bot…" in the palette', () => {
     expect(rows()).toEqual(['Restore bot…']);   // nina is still archived
   });
 });
+
+describe('a new session with nothing in it is no palette row (QA A13)', () => {
+  const list = (): HTMLElement => document.getElementById('hx-palette-list') as HTMLElement;
+  const labels = (): string[] => [...list().querySelectorAll('.k7-cpal__label')].map((r) => r.textContent ?? '');
+  it('is left out until it has a turn', () => {
+    const p = createMockProvider({ simulate: false });
+    setProvider(p);
+    document.body.innerHTML = '<div id="hx-palette" hidden><input id="hx-palette-input"><div id="hx-palette-list"></div></div><button id="hx-btn-search"></button>';
+    sh.el = { palette: document.getElementById('hx-palette'), palInput: document.getElementById('hx-palette-input'), palList: list(), btnSearch: document.getElementById('hx-btn-search'), settings: { open: false } } as unknown as Els;
+    Element.prototype.scrollIntoView = (): void => undefined;
+    data().sessions.create(null);
+    openPalette({ scope: 'items' });
+    expect(labels()).not.toContain('New session');
+    expect(labels()).toContain('proration drift in src/billing');
+    closePalette(true);
+  });
+});

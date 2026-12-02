@@ -70,7 +70,7 @@ export const contract = defineContract<ChromeOpts>({
     parts: 'the app\'s handles on each control'
   },
   events: [],
-  states: ['data-rail', 'data-running (the pill)'],
+  states: ['data-rail', 'data-running (the pill)', 'data-inert (the pill, where the view has no details to open)'],
   parts: ['TitlePill', 'k7-search-hint', 'k7-chrome__wc'],
   tokens: [
     '--bg-3', '--bg-4', '--chrome-y', '--ctl', '--drag-h', '--dur-1', '--dur-2', '--icon-s', '--dur-out', '--ease-out', '--fs-l', '--fs-s', '--fs-xs',

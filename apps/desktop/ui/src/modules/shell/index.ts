@@ -70,6 +70,7 @@ function applyState(): void {
   el.rightSlot.dataset['right'] = state.right;
   const ropen = state.right === 'open';
   el.btnRight.hidden = !viewHasDetails(state.tab);   /* "Show details" only where the view has details (owner test 1, 13; syncDetails) */
+  pillOpens(viewHasDetails(state.tab));
   el.btnRight.dataset['tip'] = state.tab === 'bots' ? (ropen ? 'Hide details' : 'Show details') : ropen ? 'Hide session details' : 'Show session details';
   el.btnRight.setAttribute('aria-label', el.btnRight.dataset['tip']);
   el.btnRight.setAttribute('aria-expanded', String(ropen));
@@ -83,8 +84,17 @@ function applyState(): void {
 /** "Show details" shows only where the view in front has a details pane with content (owner test 1, 13): a started session, a bot's or a
     group's chat; never New bot, a new session's canvas, the first run or a view with no provider. Moving to a view without details
     closes an open panel, so an empty one is never drawn. The one place that decides it */
+/** the title pill opens the details, so where the view has none (a new session, New bot, the first run) it is a name and nothing else:
+    no hover wash, no popup role, and the press is ignored (QA A5: a button that did nothing) */
+function pillOpens(has: boolean): void {
+  const pill = els().btnTitle;
+  pill.toggleAttribute('data-inert', !has);
+  if (has) { pill.setAttribute('aria-haspopup', 'dialog'); pill.setAttribute('aria-description', 'Opens the details'); }
+  else { pill.removeAttribute('aria-haspopup'); pill.removeAttribute('aria-description'); }
+}
 export function syncDetails(): void {
   const has = viewHasDetails(state.tab);
+  pillOpens(has);
   if (!has && state.right === 'open') { setState({ right: 'closed' }); return; }   /* applyState hides the button */
   const btn = els().btnRight;
   if (btn.hidden === has) btn.hidden = !has;
@@ -94,9 +104,21 @@ export function syncDetails(): void {
 const typingIn = (n: Element | null): boolean => !!n && (n.matches('input, textarea, select, [contenteditable="true"], [role="textbox"]') || !!n.closest('[contenteditable="true"]'));
 const layerOpen = (): boolean => !els().palette.hidden || els().settings.open || !!(document.getElementById('hx-store') as HTMLDialogElement | null)?.open || !!(document.getElementById('hx-keys-sheet') as HTMLDialogElement | null)?.open || !!popover.current;
 
+/** select all outside a field (QA A9): the window is not a page, so it never selects the whole app; with the caret or the last press in a
+    conversation it selects that conversation's text, anywhere else nothing */
+function selectAll(e: KeyboardEvent): void {
+  e.preventDefault();
+  const a = getSelection()?.anchorNode, from = (a instanceof Element ? a : a?.parentElement) ?? document.activeElement;
+  const col = from instanceof Element ? from.closest('.ss-col, .bt-col') : null;
+  if (!col) return;
+  const r = document.createRange(), s = getSelection();
+  r.selectNodeContents(col); s?.removeAllRanges(); s?.addRange(r);
+}
+
 function onKey(e: KeyboardEvent): void {
   if (e.defaultPrevented || e.isComposing) return;
   if (leaderActive() && leaderKey(e)) return;
+  if (e.code === 'KeyA' && (isMac ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey && !typingIn(document.activeElement)) { selectAll(e); return; }
   const c = classifyKey(e, { isMac, typing: typingIn(document.activeElement), layerOpen: layerOpen() });
   if (!c) return;
   const cmd = c.command;

@@ -27,6 +27,7 @@ const botIcon = (b: NonNullable<Parameters<typeof kit.html.avatar>[0]['bot']>): 
 function paletteItems(): Item[] {
   const out: Item[] = [];
   for (const s of data().sessions.list.get()) {
+    if (s.draft && !data().sessions.conversation(s.id).snapshot().turns.length) continue;   /* a new session with nothing in it is no row (QA A13), as in the sidebar */
     out.push({ group: 'sessions', label: s.title, meta: s.project, trail: s.when, icon: ICON('session'), keys: s.project + ' session',
       run: () => { setState({ tab: 'session' }); sh.selection.session = s.id; emit('hx:session-select', { id: s.id, from: 'palette' }); pushHistory({ tab: 'session', sel: s.id }); updateTitle(); } });
   }
