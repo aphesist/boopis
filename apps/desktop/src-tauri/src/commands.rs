@@ -583,6 +583,8 @@ pub fn app_settings_set(
         serde_json::to_value(&settings).map_err(|e| Error::Config(e.to_string()))?,
     );
     store.save().map_err(|e| Error::Io(e.to_string()))?;
+    // the window's own ground follows the theme the person chose, now and at the next launch (QA G6)
+    crate::settings::apply_window_ground(&app, settings.window_theme);
     Ok(())
 }
 

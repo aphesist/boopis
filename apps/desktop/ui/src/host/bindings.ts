@@ -688,6 +688,12 @@ export type AppSettings_Deserialize = {
 	 *  seam for a larger model (ADR-0059). Added without a version bump: a file from before has none.
 	 */
 	speech_model?: string | null,
+	/**
+	 *  The theme the person chose in the app, for the window's ground before the page paints (QA G6). The page writes it
+	 *  whenever the theme or "Follow system" changes; read at launch and on every change. Added without a version bump: a
+	 *  file from before has none and gets `dark`, the app's default.
+	 */
+	window_theme?: WindowTheme,
 };
 
 /**  What the host remembers. */
@@ -709,6 +715,12 @@ export type AppSettings_Serialize = {
 	 *  seam for a larger model (ADR-0059). Added without a version bump: a file from before has none.
 	 */
 	speech_model: string | null,
+	/**
+	 *  The theme the person chose in the app, for the window's ground before the page paints (QA G6). The page writes it
+	 *  whenever the theme or "Follow system" changes; read at launch and on every change. Added without a version bump: a
+	 *  file from before has none and gets `dark`, the app's default.
+	 */
+	window_theme: WindowTheme,
 };
 
 /**  One attached path. */
@@ -3897,6 +3909,18 @@ export type WindowStateEvent = {
 	/**  Whether the window is full screen. */
 	fullscreen: boolean,
 };
+
+/**
+ *  Which ground the window shows before the page paints: the theme the person chose in the app. The page keeps its own
+ *  copy of the choice; this is the host's, so the first frame of the next launch is the app's own ground (QA G6).
+ */
+export type WindowTheme = 
+/**  The dark ground, the app's default. */
+"dark" | 
+/**  The light ground. */
+"light" | 
+/**  The system's scheme: the app follows it. */
+"system";
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

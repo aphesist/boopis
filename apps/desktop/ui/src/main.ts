@@ -69,6 +69,8 @@ async function start(): Promise<void> {
   startGlance();
   tooltip.enable();
   boot();
+  /* the host paints the next launch's first frame in the theme chosen here (QA G6) */
+  if (inTauri()) void import('./host/window-ground').then((m) => { m.keepWindowGround(); }).catch((e: unknown) => { log.warn('the window ground is not kept', e); });
   if (inTauri()) void import('./host/links').then((m) => m.wireExternalLinks(undefined, (e) => { kit.notify(e instanceof Error ? e.message : 'The link did not open'); }));
   if (inTauri()) void import('./host/connectors-notice').then((m) => m.listenConnectorRestarts()).catch((e: unknown) => { log.warn('connector notices are not listened for', e); });
   if (__HX_TEST_API__) {

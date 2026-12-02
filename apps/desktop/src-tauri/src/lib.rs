@@ -431,6 +431,20 @@ pub fn run() {
                     dictation::stop_for_window(&state.dictation);
                 }
             }
+            // The system's scheme changed: an app that follows it has a new ground (QA G6); one that does not keeps its own.
+            if window.label() == "main"
+                && matches!(event, tauri::WindowEvent::ThemeChanged(_))
+                && let Ok(app_settings) = settings::AppSettings::migrate(
+                    window
+                        .app_handle()
+                        .store("settings.json")
+                        .ok()
+                        .and_then(|s| s.get("app"))
+                        .as_ref(),
+                )
+            {
+                settings::apply_window_ground(window.app_handle(), app_settings.window_theme);
+            }
             // A window dragged to another monitor may have another refresh rate (ADR-0025); a look at a rate that has
             // not changed is one GDK query.
             if window.label() == "main"
@@ -474,14 +488,15 @@ pub fn run() {
                 source: gpu_source,
                 decision: gpu_decision,
             });
-            // The window's own ground before the page paints (owner test 1: a flash of another colour between the first run
-            // and the app): the v7 ground, dark in tauri.conf.json, light where the system's scheme is light. The page sets the
-            // theme's own ground from its first paint.
-            if let Some(main) = app.get_webview_window("main")
-                && matches!(main.theme(), Ok(tauri::Theme::Light))
-            {
-                let _ = main.set_background_color(Some(tauri::window::Color(0xfc, 0xfc, 0xfc, 0xff)));
-            }
+            // The window's own ground before the page paints (owner test 1, QA G6): the ground of the theme the person chose
+            // in the app, which the page saved here (`window_theme`): dark, the app's default, unless that theme is light or
+            // follows a light system. Never the system's scheme by itself: the page does not follow it unless asked to.
+            let ground = settings::AppSettings::migrate(
+                app.store("settings.json").ok().and_then(|s| s.get("app")).as_ref(),
+            )
+            .map(|s| s.window_theme)
+            .unwrap_or_default();
+            settings::apply_window_ground(app.handle(), ground);
             // Lift WebKit's 60 fps preference on a display faster than 60 Hz (ADR-0025).
             let fps = frame_rate::State::new(frame_rate::Policy::from_env());
             app.manage(fps.clone());

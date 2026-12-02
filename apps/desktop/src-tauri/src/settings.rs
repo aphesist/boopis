@@ -9,6 +9,58 @@ use crate::error::{Error, Result};
 /// The current schema version.
 pub const SCHEMA_VERSION: u32 = 1;
 
+/// Which ground the window shows before the page paints: the theme the person chose in the app. The page keeps its own
+/// copy of the choice; this is the host's, so the first frame of the next launch is the app's own ground (QA G6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum WindowTheme {
+    /// The dark ground, the app's default.
+    #[default]
+    Dark,
+    /// The light ground.
+    Light,
+    /// The system's scheme: the app follows it.
+    System,
+}
+
+/// The v7 dark ground (`--bg-2` in dark), the same as `backgroundColor` in `tauri.conf.json`.
+const GROUND_DARK: tauri::window::Color = tauri::window::Color(0x12, 0x12, 0x12, 0xff);
+/// The v7 light ground (`--bg-2` in light).
+const GROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xfc, 0xfc, 0xfc, 0xff);
+
+impl WindowTheme {
+    /// Parse a stored word; anything unknown is `None`.
+    #[must_use]
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "dark" => Some(Self::Dark),
+            "light" => Some(Self::Light),
+            "system" => Some(Self::System),
+            _ => None,
+        }
+    }
+
+    /// The ground this choice paints, given the system's scheme (`None` when the system does not say: dark, the app's default).
+    #[must_use]
+    pub fn ground(self, system: Option<tauri::Theme>) -> tauri::window::Color {
+        let light = match self {
+            Self::Dark => false,
+            Self::Light => true,
+            Self::System => matches!(system, Some(tauri::Theme::Light)),
+        };
+        if light { GROUND_LIGHT } else { GROUND_DARK }
+    }
+}
+
+/// Put the window's own ground where the saved choice says: before the page paints at launch, and again when the choice or
+/// the system's scheme changes. A window that is not there is left alone.
+pub fn apply_window_ground(app: &tauri::AppHandle, theme: WindowTheme) {
+    use tauri::Manager;
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.set_background_color(Some(theme.ground(main.theme().ok())));
+    }
+}
+
 /// What the host remembers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct AppSettings {
@@ -27,6 +79,11 @@ pub struct AppSettings {
     /// seam for a larger model (ADR-0059). Added without a version bump: a file from before has none.
     #[serde(default)]
     pub speech_model: Option<String>,
+    /// The theme the person chose in the app, for the window's ground before the page paints (QA G6). The page writes it
+    /// whenever the theme or "Follow system" changes; read at launch and on every change. Added without a version bump: a
+    /// file from before has none and gets `dark`, the app's default.
+    #[serde(default)]
+    pub window_theme: WindowTheme,
 }
 
 impl Default for AppSettings {
@@ -37,6 +94,7 @@ impl Default for AppSettings {
             notifications: true,
             gpu: crate::gpu::Policy::Auto,
             speech_model: None,
+            window_theme: WindowTheme::Dark,
         }
     }
 }
@@ -117,6 +175,12 @@ impl AppSettings {
                 .and_then(|m| m.as_str())
                 .filter(|m| boopis_dictation::model::MODELS.iter().any(|k| k.id == *m))
                 .map(str::to_owned),
+            // a word this build does not know reads as the default, like the GPU's
+            window_theme: v
+                .get("window_theme")
+                .and_then(|t| t.as_str())
+                .and_then(WindowTheme::parse)
+                .unwrap_or_default(),
         };
         settings.validate()?;
         Ok(settings)
@@ -145,8 +209,34 @@ mod tests {
                 notifications: false,
                 gpu: crate::gpu::Policy::Auto,
                 speech_model: None,
+                window_theme: WindowTheme::Dark,
             }
         );
+    }
+
+    #[test]
+    fn the_window_ground_is_the_apps_own_theme_not_the_systems() {
+        use tauri::Theme::{Dark, Light};
+        // a file from before, and a word from a newer build, read as dark: the app's default, whatever the system is
+        let old = AppSettings::migrate(Some(&json!({"version": 1}))).unwrap();
+        assert_eq!(old.window_theme, WindowTheme::Dark);
+        let newer =
+            AppSettings::migrate(Some(&json!({"version": 1, "window_theme": "sepia"}))).unwrap();
+        assert_eq!(newer.window_theme, WindowTheme::Dark);
+        assert_eq!(WindowTheme::Dark.ground(Some(Light)), GROUND_DARK);
+        assert_eq!(WindowTheme::Dark.ground(None), GROUND_DARK);
+        // the saved light theme is light on a dark system
+        assert_eq!(WindowTheme::Light.ground(Some(Dark)), GROUND_LIGHT);
+        // only "Follow system" reads the system, and an unknown system is dark
+        assert_eq!(WindowTheme::System.ground(Some(Light)), GROUND_LIGHT);
+        assert_eq!(WindowTheme::System.ground(Some(Dark)), GROUND_DARK);
+        assert_eq!(WindowTheme::System.ground(None), GROUND_DARK);
+        // what the page writes is what the next launch reads
+        let s =
+            AppSettings::migrate(Some(&json!({"version": 1, "window_theme": "light"}))).unwrap();
+        assert_eq!(s.window_theme, WindowTheme::Light);
+        let back = AppSettings::migrate(Some(&serde_json::to_value(&s).unwrap())).unwrap();
+        assert_eq!(back, s);
     }
 
     #[test]

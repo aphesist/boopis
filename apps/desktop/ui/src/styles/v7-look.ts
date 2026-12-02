@@ -6,6 +6,7 @@
 import { ACCENTS, loadLook, saveLook } from '../core/settings';
 import type { LookPrefs } from '../core/settings';
 import { kit } from '@boopis/ui';
+import { emit } from '../core/bus';
 
 const RADII = ['--r-bubble', '--r-dialog', '--r-menu', '--r-card', '--r-tile', '--r-field', '--r-nav', '--r-tip', '--r-composer'] as const;
 const DARK = '[data-ui="v7"], [data-ui="v7"][data-theme="dark"], [data-ui="v7"] [data-theme="dark"]';
@@ -56,5 +57,6 @@ export function setLook(patch: Partial<LookPrefs>): LookPrefs {
   const next = { ...loadLook(), ...patch };
   saveLook(next);
   applyLook(next);
+  emit('hx:look', {});
   return next;
 }
