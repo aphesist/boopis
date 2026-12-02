@@ -28,10 +28,10 @@
 .k7-tiles__note { margin-inline-start: auto; padding-inline-end: var(--gap-s); font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); }
 
 /* ── labs (2c, derived; ob3-boards.js O03's tile: the Card's surface, its line and its light shadow, radius 14, 14 in): a grid with no
-   frame and no foot; four tiles across, each its mark (24) over its name and one status word; compact: the mark (20) beside its name,
-   three across ── */
-.k7-tiles[data-variant="labs"] > .k7-tiles__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
-.k7-tiles[data-variant="labs"][data-compact] > .k7-tiles__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+   frame and no foot; a column per tile (--n, set from the count: four at most), each its mark (24) over its name and one status word, so
+   three plans span the width four would and the same edges a row of keys has; compact: the mark (20) beside its name, three at most ── */
+.k7-tiles[data-variant="labs"] > .k7-tiles__grid { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: var(--sp-2); }
+.k7-tiles[data-variant="labs"][data-compact] > .k7-tiles__grid { grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
 .k7-tiles__lab {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); min-width: 0; height: var(--tile-h);
   padding: var(--sp-3) var(--sp-2); box-sizing: border-box; border-radius: var(--r-card); background: var(--bg-3); box-shadow: inset 0 0 0 var(--hl) var(--line), var(--shadow-inline);
@@ -48,6 +48,13 @@
 .k7-tiles__lab:active { transform: scale(.98); }
 .k7-tiles__lab[aria-expanded="true"] { background: color-mix(in srgb, var(--bg-3), var(--accent) 8%); box-shadow: inset 0 0 0 var(--focus-w) var(--accent); }   /* no shadow after it: the dark sheet's --shadow-inline is none, which a list cannot hold */
 .k7-tiles__lab:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
+/* a window under 880 tall (the first run's default is 840; the page with a key's field and an error needs 876): a plan's tile loses its reserved
+   status line and 32 of its height, a key's row is a control tall, so the page holds with no scroll */
+@media (max-height: 879px) {
+  .k7-tiles[data-variant="labs"]:not([data-compact]) .k7-tiles__lab { height: calc(var(--tile-h) - var(--sp-6)); padding-block: var(--sp-2); }
+  .k7-tiles[data-variant="labs"] .k7-tiles__noword { display: none; }
+  .k7-tiles[data-variant="labs"][data-compact] .k7-tiles__lab { height: var(--ctl); }
+}
 /* the entrance (onboarding's motion: 200 ms on the sharp ease, 55 apart, 8 up); reduced motion: no travel, at once */
 .k7-tiles[data-enter] .k7-tiles__lab { animation: k7-tiles-in var(--dur-2) var(--ease-sharp) both; animation-delay: calc((var(--enter-at, 0) + var(--i, 0)) * var(--stagger)); }
 @keyframes k7-tiles-in { from { opacity: 0; transform: translateY(var(--sp-2)); } }

@@ -129,6 +129,16 @@
   "w": 544,
   "h": 124
  },
+ "labs-three-plans@dark": {
+  "sha": "01126a03f706d37aacbc4da4d436d5253737a33d",
+  "w": 544,
+  "h": 272
+ },
+ "labs-three-plans@light": {
+  "sha": "c91213c42a37dd946055f5205a81e470e3cd0e0b",
+  "w": 544,
+  "h": 272
+ },
  "long@dark": {
   "sha": "cd0e79611daa5df14096b8e186e8ee85eb6034ff",
   "w": 444,

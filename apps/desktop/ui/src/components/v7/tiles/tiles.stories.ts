@@ -33,6 +33,7 @@ export default {
     'a goal hovered': stage(['hover'], ({ root }) => { fill(root, kit.tiles(goals())); }, { width: 608, force: [{ sel: '.k7-tiles__tile[data-value="research"]', state: 'hover' }] }),
     'a goal focused': stage(['focus'], ({ root }) => { fill(root, kit.tiles(goals())); }, { width: 608, force: [{ sel: '.k7-tiles__tile[data-value="research"]', state: 'focus' }] }),
     'labs: plans': stage(['variant'], ({ root }) => { fill(root, kit.tiles(labs())); }, { width: 520, note: '2c, derived: the first run\'s "Add another", a plan per tile' }),
+    'labs: three plans': stage(['variant'], ({ root }) => { fill(root, kit.tiles(labs({ tiles: PLANS.slice(0, 3) })), kit.tiles(keys())); }, { width: 520, note: 'a row has a column per tile: three plans span the width a row of keys does, the same edges' }),
     'labs: keys, compact': stage(['variant'], ({ root }) => { fill(root, kit.tiles(keys())); }, { width: 520 }),
     'labs: a key open': stage(['open'], ({ root }) => { fill(root, kit.tiles(keys({ tiles: KEYS.map((t) => ({ ...t, chosen: t.value === 'moonshot' })) }))); }, { width: 520 }),
     'labs: a key connected': stage(['success'], ({ root }) => { fill(root, kit.tiles(keys({ tiles: KEYS.map((t) => (t.value === 'deepseek' ? { ...t, opens: false, word: { text: 'Connected', tone: 'ok' as const } } : t)) }))); }, { width: 520 }),

@@ -12,7 +12,8 @@ import { defineContract } from '../contract';
    the bot's colour as its line and a tenth of its ground), a head line with what is still free at its end, the foot's action and "n of 3".
    `bots`: each a bot over a chip of its job, the foot's action and a quiet line.
    `labs` (2c, derived for the first run's "Add another", no board): a grid of a lab's tiles on the Card's surface, each its coloured mark,
-   its name and one status word, no frame and no foot; four across, or `compact` (a mark beside its name, three across). A tile that opens
+   its name and one status word, no frame and no foot; as many across as there are tiles, four at most, or `compact` (a mark beside its name, three at most), so a row of
+   three plans spans the width a row of keys does. A tile that opens
    something in place says so (aria-expanded). `enter` staggers the tiles in (compact ones a row at a time), from that place in the page's order ── */
 export interface Tile {
   label: string; value: string; /** a glyph of the kit's set in the tile's circle */ icon?: U<string>; /** what leads it in place of the glyph (an orb, a lab's mark), trusted kit markup */ leadHTML?: U<string>; chosen?: U<boolean>; /** the colour a chosen tile takes (its bot's) */ colour?: U<string>;
@@ -35,7 +36,7 @@ function labs(o: TilesOpts): string {
     /* no word: its line is kept, so every tile's mark and name stand at one height */
     (t.word ? statusWord({ text: t.word.text, tone: t.word.tone }) : o.compact ? '' : '<span class="k7-tiles__noword" aria-hidden="true"></span>') + '</button>').join('');
   return '<div class="k7-tiles"' + kitAttrs('Tiles', { role: 'group', 'aria-label': o.label, 'data-variant': 'labs', 'data-compact': o.compact ? '' : null, 'data-enter': o.enter != null ? '' : null, style: o.enter != null ? '--enter-at:' + String(o.enter) : null, ...(o.attrs ?? {}) }) + '>' +
-    '<div class="k7-tiles__grid">' + cells + '</div></div>';
+    '<div class="k7-tiles__grid" style="--n:' + String(Math.max(1, Math.min(o.tiles.length, o.compact ? 3 : 4))) + '">' + cells + '</div></div>';
 }
 export function tiles(o: TilesOpts): string {
   const v = o.variant ?? 'goals';
@@ -80,7 +81,7 @@ export const contract = defineContract<TilesOpts>({
     '--accent', '--bg-3', '--hover', '--ctl', '--ctl-s', '--dur-1', '--dur-2', '--dur-out', '--dur-press', '--ease-out', '--ease-sharp', '--fill-2',
     '--focus-w', '--fs-l', '--fs-m', '--fs-s', '--fs-xs', '--gap-row', '--gap-s', '--hl', '--hover-ctl', '--icon', '--icon-s', '--lh-l',
     '--lh-m', '--lh-xs', '--line', '--pad-block', '--pad-chip', '--r-bubble', '--r-card', '--r-pill', '--shadow-inline', '--sp-1',
-    '--sp-2', '--sp-3', '--sp-4', '--stagger', '--text', '--text-dim', '--text-strong', '--tile-h'
+    '--sp-2', '--sp-3', '--sp-4', '--sp-6', '--stagger', '--text', '--text-dim', '--text-strong', '--tile-h'
   ],
   a11y: 'A group named by its label; a goal is a toggle button (aria-pressed), and a goal past the most that may be chosen is refused; the count is a polite live region. A lab tile is a button named by its name and word; one that opens something says so with aria-expanded.',
   boards: ['O-B02', 'O-B03', 'O-B03b']

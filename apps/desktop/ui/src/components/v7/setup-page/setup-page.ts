@@ -87,7 +87,7 @@ export const contract = defineContract<SetupPageOpts>({
     '--bg-2', '--chrome-y', '--ctl', '--dur-2', '--dur-3', '--dur-dip', '--ease-out', '--ease-sharp', '--fs-3xl', '--fs-l', '--fs-m', '--fs-xs', '--gap-hair', '--lh-3xl', '--lh-l', '--setup-acts-w',
     '--setup-acts-y', '--setup-card-w', '--setup-gap', '--setup-head-y', '--setup-hero-h', '--setup-hero-logo', '--setup-hero-w',
     '--setup-lede-w', '--setup-mark-y', '--setup-scene-h', '--setup-scene-w', '--setup-skip-x', '--setup-skip-y', '--sp-1', '--sp-2',
-    '--sp-3', '--sp-5', '--sp-6', '--stagger', '--text', '--text-dim', '--text-strong', '--wc-h', '--wc-w'
+    '--sp-3', '--sp-4', '--sp-5', '--sp-6', '--stagger', '--text', '--text-dim', '--text-strong', '--wc-h', '--wc-w'
   ],
   a11y: 'A region named by its heading; the actions are Buttons in reading order, the status a live region; the window\'s glyphs a group named Window. Its entrance is a plain short fade under reduced motion.',
   boards: ['O-P01', 'O-P01b', 'O-P03', 'O-P03b', 'O-P03c', 'O-P03d', 'O-P03e', 'O-P04d', 'O-P04c']

@@ -39,6 +39,26 @@
   "w": 1440,
   "h": 900
  },
+ "an-error-under-the-actions@dark": {
+  "sha": "4d8a5782744fb61667846159d4be60cce678c787",
+  "w": 1440,
+  "h": 900
+ },
+ "an-error-under-the-actions@light": {
+  "sha": "d2ce65be866ae58afb6d298ffd0d3d5c7dee5950",
+  "w": 1440,
+  "h": 900
+ },
+ "checking-a-key@dark": {
+  "sha": "5839f8f53b3ea0cf270c456067ef06d98d1a5394",
+  "w": 1440,
+  "h": 900
+ },
+ "checking-a-key@light": {
+  "sha": "6eaf4f3b3a67e592770a1816f16aae5df6724375",
+  "w": 1440,
+  "h": 900
+ },
  "entering-as-a-later-step@dark": {
   "sha": "b3a8f76f4dbd7fedb2406951431a7f9e3c986077",
   "w": 1440,

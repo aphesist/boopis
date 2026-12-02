@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 /* SetupPage: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. It has no
    behaviour of its own (its buttons are the kit's Buttons; the screen listens for their presses). */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { kit } from '../index';
 import { contract } from './setup-page';
@@ -84,5 +86,18 @@ describe('scene: SetupPage', () => {
     expect(step.dataset['enter']).toBe('step');
     expect(step.querySelector('boopis-logo')?.hasAttribute('state')).toBe(false);
     expect(put(kit.setupPage({ title: 'A model' })).hasAttribute('data-enter')).toBe(false);
+  });
+});
+
+describe('story: SetupPage, a short window', () => {
+  const css = readFileSync(join(process.cwd(), 'src/components/v7/setup-page/setup-page.css'), 'utf8');
+  const media = (q: string): string => css.slice(css.indexOf('@media (' + q)).split(/\n\}\n/)[0] ?? '';
+  it('the body keeps its height under the actions: the page scrolls, the body never shrinks into a scroll box of its own', () => {
+    expect(media('max-height: 760px), (max-width: 639px)')).toContain('.k7-setup:not([data-scene]) .k7-setup__body { flex-shrink: 0; }');
+  });
+  it('a flow page holds with no scroll at 960 x 640: the way out stays at the foot, the actions sit side by side', () => {
+    expect(media('max-height: 900px) and (min-width: 640px)')).toContain('.k7-setup[data-flow] { padding-bottom: var(--sp-4); }');
+    expect(media('max-height: 760px) and (min-width: 640px)')).toMatch(/\.k7-setup\[data-flow\] \.k7-setup__acts \{[^}]*flex-direction: row/);
+    expect(css).toContain('@media (max-width: 639px) { .k7-setup[data-flow] .k7-setup__skip { position: static; } }');
   });
 });

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 /* Tiles: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its behaviour in
    jsdom, presses to events and ARIA. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { kit } from '../index';
 import { contract } from './tiles';
@@ -41,6 +43,15 @@ describe('story: Tiles', () => {
     expect(el.getAttribute('style')).toBe('--enter-at:2');
     expect(t[2]?.getAttribute('style')).toBe('--i:2');
     expect(put(kit.tiles({ variant: 'labs', label: 'Keys', compact: true, tiles: [{ label: 'A', value: 'a' }] })).hasAttribute('data-compact')).toBe(true);
+  });
+  it('labs: a row has a column per tile, four at most (three when compact), so three plans span the width a row of keys does', () => {
+    const cols = (n: number, compact = false): string | null => put(kit.tiles({ variant: 'labs', label: 'L', ...(compact ? { compact } : {}), tiles: Array.from({ length: n }, (_, i) => ({ label: 'T' + String(i), value: 't' + String(i) })) })).querySelector('.k7-tiles__grid')?.getAttribute('style') ?? null;
+    expect([cols(1), cols(3), cols(4), cols(7)]).toEqual(['--n:1', '--n:3', '--n:4', '--n:4']);
+    expect([cols(2, true), cols(9, true)]).toEqual(['--n:2', '--n:3']);
+    const css = readFileSync(join(process.cwd(), 'src/components/v7/tiles/tiles.css'), 'utf8');
+    expect(css, 'the grid reads its column count').toMatch(/\[data-variant="labs"\] > \.k7-tiles__grid \{ grid-template-columns: repeat\(var\(--n, 4\), minmax\(0, 1fr\)\)/);
+    expect(css, 'a window under 880 tall takes the shorter tiles').toMatch(/@media \(max-height: 879px\) \{[^}]*\.k7-tiles__lab \{ height: calc\(var\(--tile-h\) - var\(--sp-6\)\)/);
+    expect(css, 'the narrow window keeps two columns').toMatch(/max-width: 639px[\s\S]*repeat\(2, minmax\(0, 1fr\)\)/);
   });
 });
 

@@ -41,11 +41,26 @@
   .k7-setup__title { margin-top: calc(var(--setup-head-y) / 2); }
   .k7-setup__mark { top: calc(var(--setup-head-y) / 2 - var(--setup-head-y) + var(--setup-mark-y)); }
   .k7-setup__title { white-space: normal; text-align: center; }
+  /* the page scrolls, not the body: a body squeezed under the actions would become a scroll box of its own, and a line that comes in under the actions
+     (QA G4) would shrink it, moving what is above */
+  .k7-setup:not([data-scene]) .k7-setup__body { flex-shrink: 0; }
   .k7-setup__acts { position: static; translate: none; margin-top: var(--sp-5); max-width: calc(100% - 2 * var(--sp-5)); }
   .k7-setup__alert { position: static; translate: none; margin-top: var(--sp-3); }
   .k7-setup__skip { position: static; margin-top: var(--sp-3); }
 }
-@media (max-height: 760px), (max-width: 639px) { .k7-setup[data-flow] .k7-setup__skip { position: static; } }
+/* a window under 900 tall holds the flow page with no scroll: the way out stays at the window's foot, the column leaves it room, so it takes none
+   under the actions; under 760 the page's parts and the actions sit closer, the actions side by side */
+@media (max-height: 900px) and (min-width: 640px) {
+  .k7-setup[data-flow] { padding-bottom: var(--sp-4); }
+}
+@media (max-height: 760px) and (min-width: 640px) {
+  .k7-setup[data-flow] .k7-setup__body { margin-top: calc(var(--sp-4) - var(--sp-1)); }
+  .k7-setup[data-flow] .k7-setup__acts { margin-top: var(--sp-4); flex-direction: row; gap: var(--sp-2); }
+  .k7-setup[data-flow] .k7-setup__acts > [data-kit~="Button"] { width: auto; flex: 1 1 0; }
+  .k7-setup[data-flow] .k7-setup__alert { margin-top: var(--sp-2); }
+  .k7-setup[data-flow] .k7-setup__skip { margin-top: 0; }
+}
+@media (max-width: 639px) { .k7-setup[data-flow] .k7-setup__skip { position: static; } }
 
 /* ── the entrance (owner test 1; the lead's decision where the boards are silent, onboarding's motion: 8 up on the sharp ease, beats
    --stagger apart and a little more). hello, once per launch: the ground is there; the mark arrives (a fade and a scale from .92), then
