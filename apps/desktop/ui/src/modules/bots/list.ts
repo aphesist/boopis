@@ -83,7 +83,7 @@ function wireList(list: HTMLElement, choose: (value: string) => void): void {
 }
 /** a message as one plain line for a row: the markdown it was written in is gone (QA D10: "**Done.** The migration" and "## Plan" showed their marks) */
 export const oneLine = (t: string): string => t
-  .replace(/```[\s\S]*?(```|$)/g, ' ').replace(/`([^`]*)`/g, '$1').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/\x60{3}[\s\S]*?(\x60{3}|$)/g, ' ').replace(/\x60([^\x60]*)\x60/g, '$1').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
   .replace(/^[ \t]*(#{1,6}[ \t]+|>[ \t]?|[-*+][ \t]+|\d+[.)][ \t]+)/gm, '')
   .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/~~([^~]+)~~/g, '$1').replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,;:!?]|$)/g, '$1$2')
   .replace(/\s+/g, ' ').trim();
