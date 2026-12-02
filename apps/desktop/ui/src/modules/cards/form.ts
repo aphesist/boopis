@@ -124,7 +124,7 @@ function fieldHTML(c: Ctx, st: FormState, name: string, p: FieldSchema): string 
     return wrap(H.field({ ...base, control: H.swatches({ label, choose: true, items: p.enum.map((v) => ({ label: optLabel(p, v), hex: String(v), value: String(v) })), value: String(st.vals[name] ?? p.default ?? ''), attrs: { 'data-group': name, 'aria-labelledby': id + '-label' } }) }));
   }
   if (p.enum && isSegmented(p)) {
-    const v = String(st.vals[name] ?? p.default ?? '');
+    const v = String(st.vals[name] ?? p.default ?? p.enum[0] ?? '');   /* a Segmented always has one chosen: the first, where the form names no default (QA B15) */
     return wrap(H.field({ ...base, control: H.segmented({ label, value: v, items: p.enum.map((x) => ({ value: String(x), label: optLabel(p, x) })), attrs: { 'data-group': name, 'aria-labelledby': id + '-label' } }) }));
   }
   if (p.enum) {
@@ -466,7 +466,11 @@ export function wireForm(card: HxCard): void {
   kit.wire(root);
   const d = spec(card.data), st = fst(card), props0 = d.schema.properties ?? {};
   const clearErr = (): void => { if (card.state === 'invalid') paintErrors(card, validate(card)); };
-  for (const [name, p] of Object.entries(props0)) if (st.vals[name] === undefined && p.default !== undefined && !p['x-secret']) st.vals[name] = p.default;
+  for (const [name, p] of Object.entries(props0)) {
+    if (st.vals[name] !== undefined || p['x-secret']) continue;
+    if (p.default !== undefined) st.vals[name] = p.default;
+    else if (isSegmented(p) && p.enum?.[0] !== undefined) st.vals[name] = p.enum[0];   /* what the control shows chosen is what is sent */
+  }
   /* a name or a why cut to one line is whole on hover */
   for (const w of root.querySelectorAll<HTMLElement>('.k7-ask__who, .k7-ask__sub')) w.addEventListener('pointerenter', () => { if (w.scrollWidth > w.clientWidth + 1) w.dataset['tip'] = w.textContent ?? ''; else delete w.dataset['tip']; });
   /* the AskCard's answers run through the card (card.ts: each chip's data-action, the hold its commit); a question's chips answer it,

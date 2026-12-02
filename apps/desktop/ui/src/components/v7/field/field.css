@@ -37,6 +37,8 @@
 /* a Field round another kit part (6d): the label over it, or beside it on one line (a Switch at the line's end) */
 .k7-field__line { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: var(--ctl-s); }
 .k7-field__line > .k7-field__label { font-size: var(--fs-s); line-height: var(--lh-s); color: var(--text); }
+/* a Segmented framed by a Field fills the field's width in equal columns (QA B15: its words stood crammed at the start of a full track) */
+.k7-field > .k7-seg > .k7-seg__item { flex: 1 1 0; min-width: 0; }
 .k7-field[data-error] :is(.k7-seg, .k7-sel) { box-shadow: inset 0 0 0 var(--hl) var(--red); }
 .k7-field__hint { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); overflow-wrap: anywhere; }
 /* a secret's Show and Hide sit at the box's end, 4 in from it; so does a control set at its end (`end`: the new bot's dice, a ghost

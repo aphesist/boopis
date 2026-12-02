@@ -120,6 +120,13 @@ describe('every field', () => {
     (seg.querySelectorAll<HTMLElement>('[role="radio"]')[1] as HTMLElement).click();
     expect(seg.querySelectorAll('[role="radio"]')[1]?.getAttribute('aria-checked')).toBe('true');
   });
+  it('a Segmented has the first option chosen where the form names no default, and sends it (QA B15)', async () => {
+    const c = mount(fixture('feedback'));
+    const radios = Array.from(c.querySelectorAll<HTMLElement>('.k7-seg[data-group="verdict"] [role="radio"]'));
+    expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+    answer(c, 'Send').click(); await tick();
+    expect(host.submitted[0]?.outcome.values).toEqual({ verdict: 'right' });
+  });
   it('several picks are OptionRows with checks, and every pick is kept in the answer', async () => {
     const c = mount(spec({ s: { type: 'string', title: 'Suites', 'x-multi': true, enum: ['a', 'b', 'c'] } }));
     const rows = Array.from(c.querySelectorAll<HTMLElement>('.k7-orow'));
