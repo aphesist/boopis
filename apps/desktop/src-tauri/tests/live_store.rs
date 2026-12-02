@@ -118,7 +118,9 @@ async fn every_source_a_read_reaches_loads_and_browse_lists_it() {
             failures.push(format!("{id}: the row shows raw words ({w}): {row}"));
         }
         let verdict = match (id.as_str(), &read) {
-            ("skills-hub", Err(_)) if row.starts_with("This source is read once the engine has started.") => {
+            ("skills-hub", Err(_))
+                if row.starts_with("This source is read once the engine has started.") =>
+            {
                 "pass (no engine here)"
             }
             ("skills-hub", _) => {
