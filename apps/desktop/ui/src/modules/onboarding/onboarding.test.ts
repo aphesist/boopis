@@ -108,6 +108,43 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     expect(document.querySelector('#hx-fr-key')).toBeTruthy();
     expect(document.querySelector<HTMLButtonElement>('[data-setup="use"]')?.disabled).toBe(true);
   });
+  describe('a key is checked (QA G4)', () => {
+    /** the key step with Gemini's key typed, and a provider whose answer waits until `answer` is called */
+    const checking = async (): Promise<{ answer: (s: { status: string; code?: string; detail?: string }) => Promise<void>; calls: string[] }> => {
+      const calls: string[] = [];
+      let answer: (s: never) => void = () => undefined;
+      const host = providersHost(providerStates());
+      host.setKey = (w: string) => { calls.push('set ' + w); return new Promise((r) => { answer = r as never; }); };
+      host.remove = (w: string) => { calls.push('remove ' + w); return Promise.resolve(undefined as never); };
+      void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: host, signins: signinsFor(), windowControls: controls, autostart: true });
+      await flush();
+      press('[data-value="google.key"]'); await flush();
+      const field = document.querySelector<HTMLInputElement>('#hx-fr-key')!;
+      field.value = 'not-a-key'; field.dispatchEvent(new Event('input', { bubbles: true })); await flush();
+      press('[data-setup="use"]'); await tick(10);
+      return { calls, answer: async (s) => { answer(s as never); await flush(); } };
+    };
+    it('while it is checked the primary is the Button\'s busy state, still focusable, and a second press does not send the key again', async () => {
+      const { calls } = await checking();
+      const go = document.querySelector<HTMLButtonElement>('[data-setup="use"]')!;
+      expect(go.hasAttribute('data-busy')).toBe(true);
+      expect(go.getAttribute('aria-busy')).toBe('true');
+      expect(go.disabled, 'not natively disabled: it keeps its focus').toBe(false);
+      go.click(); go.click(); await tick(10);
+      expect(calls).toEqual(['set google.key']);
+    });
+    it('a refused key shows its line under the actions, not between the lede and the card, and the card has not moved in the tree', async () => {
+      const before = (): string[] => [...document.querySelector('.k7-setup')!.children].map((c) => c.className.split(' ')[0] ?? '');
+      const { answer, calls } = await checking();
+      const during = before();
+      await answer({ status: 'error', code: 'hx.provider.key_rejected', detail: 'The provider did not accept that key.' });
+      expect(calls).toEqual(['set google.key', 'remove google.key']);
+      expect(document.querySelector('.k7-setup__alert')?.textContent).toContain('The provider did not accept that key.');
+      expect(document.querySelector('.k7-setup__notice'), 'no banner between the lede and the card').toBeNull();
+      expect(before().filter((c) => c !== 'k7-setup__alert'), 'the same parts in the same order as while it was checked').toEqual(during);
+      expect(document.querySelector('[data-setup="use"]')?.hasAttribute('data-busy')).toBe(false);
+    });
+  });
   it('Add another: the page holds the plans and the keys as tiles; a key tile opens its key in place, a plan tile signs in', async () => {
     const host = new ScriptedSetup([AT_MODELS, DONE]);
     void runFirstRun(host, document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, autostart: true });

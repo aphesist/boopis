@@ -229,6 +229,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       detach = group ? controls.attach(group) : (): void => undefined;
       const again = keep ? root.querySelector<HTMLElement>('[data-setup="' + CSS.escape(keep) + '"]') : null;
       (again ?? root.querySelector<HTMLElement>('.k7-setup__acts [data-kit~="Button"]:not([disabled]), .k7-setup__body [aria-checked="true"]'))?.focus({ preventScroll: true });
+      /* where the actions follow the card (a short window) the error is under them: it is brought into view, nothing else moves */
+      root.querySelector<HTMLElement>('.k7-setup__alert')?.scrollIntoView?.({ block: 'nearest' });
     };
     const skip = (label = 'Skip setup'): SetupPageOpts['skip'] => (opts.autostart ? undefined : { label, value: 'skip' });
     const draw = (): void => {
@@ -250,7 +252,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
        host's with no question: owner test 1, ADR-0014 amended) */
     const drawStatus = (error: string): void => {
       const st = status;
-      if (!st) return page({ ...helloPage(null), noticeHTML: error ? kit.html.notice({ tone: 'red', icon: 'alert', text: error }) : '' });
+      if (!st) return page({ ...helloPage(null), alertHTML: error ? kit.html.notice({ tone: 'red', icon: 'alert', text: error }) : '' });
       const form = st.form ?? null;
       if (form?.form_id === 'setup.ladder') { screen = { k: 'model', mode: 'found', chosen: null, error: error || takeNote(), busy: false }; void readProviders(true); return; }
       if (form) return drawForm(form, error);
@@ -282,7 +284,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     const drawForm = (form: NonNullable<SetupStatus['form']>, error: string): void => {
       useFormsHost(hostForms());
       const model = fromConnectorForm(form);
-      page({ title: form.title, mark: 'top', bodyHTML: '<div data-fr-form></div>', ...(error ? { noticeHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: error }) } : {}), skip: skip() });
+      page({ title: form.title, mark: 'top', bodyHTML: '<div data-fr-form></div>', ...(error ? { alertHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: error }) } : {}), skip: skip() });
       const slot = root.querySelector<HTMLElement>('[data-fr-form]');
       const c = hostCard('form', model.spec as unknown as Record<string, unknown>, { size: 'inline' });
       slot?.append(c);
@@ -343,7 +345,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       page({
         title: opts.title ?? 'A model to think with', lede: ledes[s.mode],
         ...(offline ? { noticeHTML: kit.html.notice({ icon: 'clock', title: 'No internet right now.', text: ' Your answers are saved.', actions: [{ label: 'Try again', ghost: true, value: 'online' }] }) }
-          : s.error ? { noticeHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: s.error }) } : {}),
+          : {}),
+        ...(s.error && !offline ? { alertHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: s.error }) } : {}),
         bodyHTML: kit.html.block({ body: '<div class="hx-fr__rows" role="radiogroup" aria-label="Models">' + list + '</div>' + (keyField ? '<div class="hx-fr__key">' + keyField + '</div>' : ''), attrs: { 'data-fr-models': s.mode } }),
         actions, skip: skip()
       });
@@ -370,7 +373,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       page({
         title: opts.title ?? 'A model to think with', flow: true,
         ...(offline ? { noticeHTML: kit.html.notice({ icon: 'clock', title: 'No internet right now.', text: ' Your answers are saved.', actions: [{ label: 'Try again', ghost: true, value: 'online' }] }) }
-          : s.error ? { noticeHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: s.error }) } : {}),
+          : {}),
+        ...(s.error && !offline ? { alertHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: s.error }) } : {}),
         bodyHTML: '<div class="hx-fr__add" data-fr-models="all"' + (enter ? ' data-enter' : '') + '>' +
           '<div class="hx-fr__part"' + at(0) + '>' + kit.html.sectionHead({ title: 'Use a plan you have', level: 2 }) + '</div>' +
           kit.html.tiles({ variant: 'labs', label: 'Use a plan you have', tiles: plans.map((t) => ({ label: t.name, value: t.way, leadHTML: labMark(t.entry, { size: 24 }), ...word(t) })), ...(enter ? { enter: 1 } : {}), attrs: { 'data-fr-plans': '' } }) +
@@ -560,10 +564,11 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const tile = t.closest<HTMLElement>('[data-fr-models="all"] .k7-tiles__lab');
       if (tile) { pressTile(tile.dataset['value'] ?? ''); return; }
       const orow = t.closest<HTMLElement>('[data-fr-models] [data-kit~="OptionRow"]');
-      if (orow && screen.k === 'model') { screen = { ...screen, chosen: orow.dataset['value'] ?? null, error: '' }; draw(); return; }
+      if (orow && screen.k === 'model' && !screen.busy) { screen = { ...screen, chosen: orow.dataset['value'] ?? null, error: '' }; draw(); return; }
       if (t.closest('[data-kit~="Notice"] [data-value="online"]')) { void readProviders(true); return; }
       const b = t.closest<HTMLElement>('[data-setup]');
-      if (!b || (b as HTMLButtonElement).disabled) return;
+      /* a busy button is the Button's spinner: it keeps its focus and is not natively disabled, so a second press is ignored here */
+      if (!b || (b as HTMLButtonElement).disabled || b.getAttribute('aria-disabled') === 'true') return;
       const v = b.dataset['setup'];
       if (v === 'start') { markSetup('started'); void run(null); return; }
       /* Skip always lands in the app, whatever the host answers (QA, G1 and G2: it did nothing on a refused model or with no engine).

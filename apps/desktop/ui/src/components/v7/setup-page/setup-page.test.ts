@@ -23,12 +23,28 @@ describe('story: SetupPage', () => {
     expect(el.querySelector('.k7-setup__mark')).toBeNull();
     expect(put(kit.setupPage({ title: 'x', mark: 'none' })).querySelector('boopis-logo')).toBeNull();
   });
-  it('stacks its actions in order, the primary first, each with its value; busy is disabled and says so', () => {
+  it('stacks its actions in order, the primary first, each with its value; busy is the Button\'s spinner and says so, and stays focusable', () => {
     const el = put(kit.setupPage({ title: 'x', actions: [{ label: 'Use Claude', primary: true, value: 'use', busy: true }, { label: 'Add another', value: 'more' }] }));
     const b = [...el.querySelectorAll<HTMLButtonElement>('.k7-setup__acts [data-kit~="Button"]')];
     expect(b.map((x) => x.dataset['setup'])).toEqual(['use', 'more']);
     expect(b[0]?.getAttribute('aria-busy')).toBe('true');
-    expect(b[0]?.disabled).toBe(true);
+    expect(b[0]?.hasAttribute('data-busy')).toBe(true);
+    expect(b[0]?.getAttribute('aria-disabled')).toBe('true');
+    expect(b[0]?.disabled).toBe(false);
+    expect(b[1]?.hasAttribute('data-busy')).toBe(false);
+  });
+  it('a disabled action is natively disabled and not busy', () => {
+    const b = put(kit.setupPage({ title: 'x', actions: [{ label: 'Use Claude', primary: true, value: 'use', disabled: true }] })).querySelector<HTMLButtonElement>('[data-setup="use"]');
+    expect(b?.disabled).toBe(true);
+    expect(b?.hasAttribute('data-busy')).toBe(false);
+  });
+  it('an alert stands after the actions, out of the flow above them: it is not between the lede and the body (QA G4)', () => {
+    const el = put(kit.setupPage({ title: 'x', lede: 'y', bodyHTML: '<p>card</p>', actions: [{ label: 'Go', value: 'go' }], alertHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: 'The provider did not accept that key.' }) }));
+    const kids = [...el.children].map((c) => c.className.split(' ')[0]);
+    expect(kids.indexOf('k7-setup__alert')).toBe(kids.indexOf('k7-setup__acts') + 1);
+    expect(el.querySelector('.k7-setup__notice')).toBeNull();
+    expect(el.querySelector('.k7-setup__alert [data-kit~="Notice"]')).toBeTruthy();
+    expect(put(kit.setupPage({ title: 'x' })).querySelector('.k7-setup__alert')).toBeNull();
   });
   it('a status takes the actions\' place as a live region', () => {
     const el = put(kit.setupPage({ title: 'x', actions: [{ label: 'Go', value: 'go' }], status: { text: 'Getting boopis ready', figure: '62%' } }));

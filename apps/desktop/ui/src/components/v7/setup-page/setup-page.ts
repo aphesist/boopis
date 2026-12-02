@@ -19,7 +19,8 @@ export interface SetupPageOpts {
   /** what the step shows under the lede, as kit markup (a Card, a Block of OptionRows, a Composer) */ bodyHTML?: U<string>;
   /** the body is a scene of its own height (Try it's composer), not a card under the lede */ scene?: U<boolean>;
   /** the page holds a body of any length (2c, "Add another"): no scroll box of its own, the actions follow it, the page scrolls */ flow?: U<boolean>;
-  /** a Notice over the body (offline), as kit markup */ noticeHTML?: U<string>;
+  /** a Notice over the body (offline), as kit markup: it takes its own room, so what is under it stands lower */ noticeHTML?: U<string>;
+  /** a Notice about what the person just did (a key the provider refused), as kit markup: it stands under the actions and takes no room above them, so nothing the person is looking at moves (QA G4) */ alertHTML?: U<string>;
   actions?: U<readonly SetupAction[]>;
   /** in place of the actions: what is happening, with its figure ("Getting boopis ready", "62%") */ status?: U<{ text: string; figure?: U<string> }>;
   /** the quiet way out at the foot's start ("Skip setup", "Finish later") */ skip?: U<{ label: string; value: string }>;
@@ -37,7 +38,7 @@ export function setupPage(o: SetupPageOpts): string {
   const logo = avatar({ variant: 'logomark', label: 'boopis', ...(state ? { state } : {}) });
   const acts = o.status
     ? '<div class="k7-setup__status" role="status"><span class="k7-setup__working">' + esc(o.status.text) + '</span>' + (o.status.figure ? '<span class="k7-mono k7-setup__figure">' + esc(o.status.figure) + '</span>' : '') + '</div>'
-    : (o.actions ?? []).map((a) => button({ label: a.label, variant: a.primary ? 'primary' : 'secondary', disabled: a.disabled || a.busy, attrs: { 'data-setup': a.value, 'aria-busy': a.busy ? 'true' : null } })).join('');
+    : (o.actions ?? []).map((a) => button({ label: a.label, variant: a.primary ? 'primary' : 'secondary', disabled: a.disabled, busy: a.busy, attrs: { 'data-setup': a.value } })).join('');
   return '<section class="k7-setup"' + kitAttrs('SetupPage', { 'aria-labelledby': 'k7-setup-title', 'data-mark': mark, 'data-scene': o.scene ? '' : null, 'data-flow': o.flow && !o.scene ? '' : null, 'data-enter': o.enter ?? null, ...(o.attrs ?? {}) }) + '>' +
     (mark === 'top' ? '<div class="k7-setup__mark"' + partAttrs('SetupMark') + '>' + logo + '</div>' : '') +
     '<h1 class="k7-setup__title" id="k7-setup-title">' + esc(o.title) + '</h1>' +
@@ -46,6 +47,7 @@ export function setupPage(o: SetupPageOpts): string {
     (mark === 'hero' ? '<div class="k7-setup__scene" data-hero><div class="k7-setup__hero"' + partAttrs('SetupMark') + '>' + logo + '</div></div>' : '') +
     (o.bodyHTML ? '<div class="k7-setup__body"' + partAttrs('SetupBody') + '>' + o.bodyHTML + '</div>' : '') +
     '<div class="k7-setup__acts"' + partAttrs('SetupActions') + '>' + acts + '</div>' +
+    (o.alertHTML ? '<div class="k7-setup__alert">' + o.alertHTML + '</div>' : '') +
     (o.skip ? '<div class="k7-setup__skip">' + button({ label: o.skip.label, variant: 'ghost', attrs: { 'data-setup': o.skip.value } }) + '</div>' : '') +
     (o.windowControls === false ? '' : '<div class="k7-setup__wc" role="group" aria-label="Window"' + attrs(w.group ?? {}) + '>' +
       iconButton({ icon: 'minimize', label: 'Minimize', variant: 'ghost', attrs: w.min }) + iconButton({ icon: 'maximize', label: 'Maximize', variant: 'ghost', attrs: w.max }) +
@@ -69,7 +71,8 @@ export const contract = defineContract<SetupPageOpts>({
     scene: 'the body is a scene with its own height (Try it), not a card',
     flow: 'the page holds a body of any length: no scroll box of its own, the actions follow it, the page scrolls',
     noticeHTML: 'a Notice over the body, as kit markup',
-    actions: 'the buttons, stacked: each a label, primary or not, its value (data-setup), disabled, busy',
+    alertHTML: 'a Notice about what the person just did, as kit markup: under the actions, taking no room above them',
+    actions: 'the buttons, stacked: each a label, primary or not, its value (data-setup), disabled, or busy (the Button\'s spinner, kept pressable-looking and focused)',
     status: 'in place of the actions: what is happening, and its figure',
     skip: 'the quiet way out at the foot\'s start: its label and value',
     enter: 'how it comes in: hello (the build-up, once per launch), step (a later step\'s quieter rise), or at once',
