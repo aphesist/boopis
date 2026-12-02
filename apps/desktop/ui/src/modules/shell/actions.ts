@@ -24,7 +24,7 @@ export function openNewMenu(anchor: HTMLElement): void {
   const why = data().groups.note();
   kit.openMenu(anchor, {
     label: 'New', place: 'below', align: 'end',
-    entries: [{ label: 'New bot', value: 'bot', icon: 'plus', keys: 'mod+shift+O' }, { label: 'New group', value: 'group', icon: 'bots', ...(why ? { desc: why, disabled: true } : {}) }],
+    entries: [{ label: 'New bot', value: 'bot', icon: 'plus', keys: 'mod+shift+O' }, { label: 'New group', value: 'group', icon: 'group', ...(why ? { desc: why, disabled: true } : {}) }],
     onSelect: (v) => { if (v === 'group') emit('hx:new-group', { from: 'shell' }); else newThing('bots'); }
   });
 }

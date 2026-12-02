@@ -47,7 +47,11 @@
    that rolls another look (the orb's own morph), its ring the kit's focus ring */
 .bt-iv-orb { display: inline-grid; place-items: center; width: var(--chat-head-orb-w); height: var(--chat-head-orb-h); border-radius: var(--r-pill); cursor: pointer; }
 .bt-iv-orb:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: var(--gap-hair); }
-.bt-members { display: flex; flex-direction: column; gap: var(--gap-hair); }
+/* the bots to pick from, two to a row (QA D19: twelve bots made a column taller than the window); a role stands under its bot's name, not under its orb */
+.bt-members { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-hair); }
+.bt-members .k7-orow__meaning { margin-inline-start: calc(var(--icon-s) + var(--sp-2)); }
+.bt-members .k7-orow__label { white-space: nowrap; }
+.bt-new .k7-dialog .k7-pane__note { margin-inline: 0; }   /* the notes start where the title and the fields do */
 .bt-review__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
 
 /* the look picker (look-picker.ts): the kit's Segmented tabs, the dice at their end in the sheet, the Swatches under them */

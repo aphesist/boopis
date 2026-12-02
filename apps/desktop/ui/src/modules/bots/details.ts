@@ -10,7 +10,7 @@ import { morph } from '../../core/morph';
 import { kit, markHTML, modelMark } from '@boopis/ui';
 import { data } from '../../data';
 import type { Bot, Schedule } from '../../data';
-import { bot, group, S } from './model';
+import { bot, group, S, thread } from './model';
 import { onRoomPaneBlur, onRoomPaneClick, onRoomPaneKey, roomPaneHTML, roomPaneSig } from './group-details';
 import { openSettings } from './settings';
 import { freshOf, NEW, reroll } from './new-bot';
@@ -19,6 +19,7 @@ let host: HTMLElement | null = null;
 let tab: 'activity' | 'library' = 'activity';
 let sig = '';
 let watching = false;
+let startNew: (() => void) | null = null;   /* the room's new session, handed over when it paints the pane */
 
 const base = (path: string): string => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
 function schedulesOf(b: Bot): readonly Schedule[] { return data().schedules.list.get().filter((s) => s.bot === b.id); }
@@ -39,8 +40,11 @@ function libraryHTML(b: Bot): string {
 /** what the bot is for, its description (the profile's own), at the top of either tab, always (row rule K02 shows it in the row only
     until its first reply; the pane and the settings keep it) */
 const aboutHTML = (b: Bot): string => (b.role.trim() ? '<p class="k7-pane__note bt-about" data-bot-about>' + esc(b.role.trim()) + '</p>' : '');
+/** a fresh conversation with the bot starts here, not above its first bubble (QA D17): the pane's first row, once there is a thread to leave */
+const freshHTML = (b: Bot): string => (data().bots.sessions && thread(b.id).length > 0
+  ? kit.html.card({ variant: 'pane', rows: [{ label: 'New session', action: 'starts a new session', attrs: { 'data-new-session': '' } }] }) : '');
 function bodyHTML(b: Bot): string {
-  return aboutHTML(b) + tabHTML(b);
+  return aboutHTML(b) + freshHTML(b) + tabHTML(b);
 }
 function tabHTML(b: Bot): string {
   if (tab === 'library') return libraryHTML(b);
@@ -53,7 +57,7 @@ function tabHTML(b: Bot): string {
     : '';
   const model = b.info?.model ?? b.cfg.model;
   const run = S.spend[b.id], cap = run?.cap ?? (b.cfg.cap ? '$' + b.cfg.cap : null), spent = run?.spent ?? (b.spent ? '$' + b.spent : null);
-  const where = data().bots.workspace?.(b.id);
+  const where = data().bots.workspace?.(b.id) || b.info?.project;   /* where its chat runs, else its project folder: never the bare word (QA D22) */
   /* each row opens the bot's settings where its value is set: the pane is the pointer's way to them (board 11 draws no other) */
   const work = [
     ...(model ? [{ label: 'Model', valueHTML: markHTML(model, { size: 14, label: false }) + esc(modelMark.short(model) || model), value: modelMark.short(model) || model, action: 'opens its settings', attrs: { 'data-settings': 'model' } }] : []),
@@ -63,8 +67,9 @@ function tabHTML(b: Bot): string {
   return upcoming + '<h3 class="k7-pane__sec">Work</h3>' + kit.html.card({ variant: 'pane', rows: work });
 }
 
-/** draw the pane for the open bot; `newSession` is kept for the pane's own actions as they arrive (no board draws one yet) */
-export function paintDetails(_newSession?: () => void): void {
+/** draw the pane for the open bot; `newSession` is what the Library's first row starts (no board draws one: the row was a link over the thread's first bubble) */
+export function paintDetails(newSession?: () => void): void {
+  if (newSession) startNew = newSession;
   const shell = document.getElementById('hx-right-shell');
   if (!shell) return;
   if (!host || host.parentElement !== shell) {
@@ -79,7 +84,8 @@ export function paintDetails(_newSession?: () => void): void {
       if (freshOf(b.id) && t.closest('.k7-pane__head .ui-orb, .k7-pane__head orb-avatar')) { reroll(); return; }
       if (b.id === NEW) return;
       const set = t.closest<HTMLElement>('[data-settings]'), ses = t.closest<HTMLElement>('[data-session]');
-      if (set) openSettings(b.id, set.dataset['settings'] ?? null);
+      if (t.closest('[data-new-session]')) startNew?.();
+      else if (set) openSettings(b.id, set.dataset['settings'] ?? null);
       else if (ses) void data().bots.sessions?.open(b.id, ses.dataset['session'] as string).catch((err: unknown) => { kit.notify(err instanceof Error ? err.message : 'The session could not be opened.'); });
     });
     host.addEventListener('keydown', (e) => { if (S.view === 'group') onRoomPaneKey(e); });

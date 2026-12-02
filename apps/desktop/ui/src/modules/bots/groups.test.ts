@@ -580,8 +580,8 @@ describe('a live bot’s room has a live composer', () => {
     expect(q('.bt-note').matches('[data-kit~="SystemLine"]')).toBe(true);
     expect(q('.bt-note').textContent).toContain('not sent');
     expect(q('.bt-log').textContent).toContain('Looks fine.');
-    expect(q('.bt-topline [data-action="new-session"]')).toBeTruthy();
-    q('[data-action="new-session"]').click();
+    expect(document.querySelector('.bt-topline [data-action="new-session"]')).toBeNull();   // no link over the first bubble (QA D17)
+    q('#hx-right-bots [data-new-session]').click();
     expect(l.fresh).toEqual([id]);
   });
 });

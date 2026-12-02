@@ -81,7 +81,12 @@ function wireList(list: HTMLElement, choose: (value: string) => void): void {
     if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); focusConversation(); }
   });
 }
-const oneLine = (t: string): string => t.replace(/\s+/g, ' ').trim();
+/** a message as one plain line for a row: the markdown it was written in is gone (QA D10: "**Done.** The migration" and "## Plan" showed their marks) */
+export const oneLine = (t: string): string => t
+  .replace(/```[\s\S]*?(```|$)/g, ' ').replace(/`([^`]*)`/g, '$1').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/^[ \t]*(#{1,6}[ \t]+|>[ \t]?|[-*+][ \t]+|\d+[.)][ \t]+)/gm, '')
+  .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/~~([^~]+)~~/g, '$1').replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,;:!?]|$)/g, '$1$2')
+  .replace(/\s+/g, ' ').trim();
 /** the row's one line: what it waits on you for (in its own words, else the ask's), what it is doing, its last words, or what it is for */
 function lineOf(b: Bot): { sub: string; needs: string | null } {
   const s = botState(b);
@@ -409,5 +414,5 @@ function mountGroups(host: HTMLElement): void {
   S.offGroupsArchived = data().groups.archived.subscribe(drawArchived);
 }
 function archivedGroupRow(a: ArchivedGroup): string {
-  return kit.html.listRow({ variant: 'item', title: a.name, sub: 'Group of ' + namesOf(a.members), markHTML: icon('bots'), action: 'Restore', actionAttrs: { 'data-act': 'restore-group', 'data-id': a.id, 'aria-label': 'Restore ' + a.name }, attrs: { 'data-id': a.id, 'data-archived-group': '', 'aria-label': a.name + ', archived group' } });
+  return kit.html.listRow({ variant: 'item', title: a.name, sub: 'Group of ' + namesOf(a.members), markHTML: icon('group'), action: 'Restore', actionAttrs: { 'data-act': 'restore-group', 'data-id': a.id, 'aria-label': 'Restore ' + a.name }, attrs: { 'data-id': a.id, 'data-archived-group': '', 'aria-label': a.name + ', archived group' } });
 }

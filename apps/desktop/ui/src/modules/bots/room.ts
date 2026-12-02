@@ -44,14 +44,13 @@ function newSession(): void {
 function paintNewSession(): void {
   paintDetails(newSession);
   const top = S.pActs, b = bot(S.sel); if (!top) return;
-  const fresh = !!b && !!bots().sessions && thread(b.id).length > 0, outside = !!b?.madeOutside;
-  const sig = (b?.id ?? '') + '|' + fresh + '|' + outside;
+  const outside = !!b?.madeOutside;
+  const sig = (b?.id ?? '') + '|' + outside;
   if (top.dataset['sig'] === sig) return;
   top.dataset['sig'] = sig;
   top.replaceChildren();
-  top.hidden = !fresh && !outside;
+  top.hidden = !outside;
   if (outside) top.append(outsideRoomMark('bt-outside-room'), outsideDescription('bt-outside-room'));
-  if (fresh && b) { const ns = kit.button({ label: 'New session', variant: 'ghost', size: 28, icon: 'plus', attrs: { 'data-action': 'new-session', 'aria-label': 'New session with ' + b.name } }); ns.addEventListener('click', newSession); top.append(el('span', { class: 'k7-grow' }), ns); }
 }
 
 /* ───────── view ───────── */
@@ -165,7 +164,7 @@ function renderThread(b: Bot): void {
   for (const c of [...log.childNodes]) if (c !== keep) c.remove();
   NODE.clear(); STATUS = keep;
   const fresh = freshOf(b.id);
-  const msgs = fresh?.kick ? thread(b.id).filter((m) => !(m.who === 'you' && m.kind === 'text' && m.text.trim() === fresh.kick?.trim())) : thread(b.id);
+  const msgs = (fresh?.kick ? thread(b.id).filter((m) => !(m.who === 'you' && m.kind === 'text' && m.text.trim() === fresh.kick?.trim())) : thread(b.id)).filter((m) => !blank(m));
   /* a new bot's interview (new-bot.ts): its head, its greeting and its cards, then the conversation that follows them */
   if (fresh) {
     const box = el('div');
@@ -263,6 +262,8 @@ function renderMsg(b: Bot, m: ThreadMessage, prev: ThreadMessage | null, prevEnt
   checkClips();
   return entry;
 }
+/** a reply that has begun and has no words yet: no bubble stands for it, the status line says the bot is at work (QA D7: an empty capsule) */
+const blank = (m: ThreadMessage): boolean => m.kind === 'text' && m.who !== 'you' && !m.text.trim();
 function appendMsg(id: string, m: ThreadMessage, streaming: boolean): void {
   const list = thread(id), prev = list[list.length - 1] ?? null;
   list.push(m);
@@ -272,6 +273,7 @@ function appendMsg(id: string, m: ThreadMessage, streaming: boolean): void {
   paintNewSession();
   const log = S.log as HTMLElement;
   log.querySelector('.bt-empty')?.remove();
+  if (blank(m)) { if (streaming) log.setAttribute('aria-busy', 'true'); paintStatus(id); return; }   /* drawn with its first words (`message-text`) */
   const follow = S.scroll ? atEnd(S.scroll) : true;
   const lastEl = STATUS && STATUS.isConnected ? STATUS.previousElementSibling : log.lastElementChild;
   const lastEntry = lastEl && lastEl.matches('[data-hx-turn]') ? (lastEl as HTMLElement) : null;
@@ -295,7 +297,7 @@ function paintStatus(id: string): void {
   const b = bot(id), log = S.log; if (!log) return;
   const list = thread(id), last = list[list.length - 1];
   const waits = !!b && list.some((m) => m.kind === 'approval' && !m.resolved);
-  const replying = !!last && last.who !== 'you' && last.kind === 'text' && log.getAttribute('aria-busy') === 'true';
+  const replying = !!last && last.who !== 'you' && last.kind === 'text' && !blank(last) && log.getAttribute('aria-busy') === 'true';
   const works = !!b && (S.runs.has(id) || botState(b).busy) && !replying;
   const phrase = waits ? 'Waiting for you' : works ? cap1((b as Bot).activity || botState(b as Bot).word || 'Working') : '';
   const sig = phrase + '|' + (waits ? 'w' : 'r');
@@ -596,7 +598,12 @@ export function onBotsEvent(ev: BotsEvent, handlers: { announce: () => void }): 
       const list = thread(ev.botId), i = list.findIndex((x) => x.id === ev.messageId), m = list[i];
       if (!m || m.kind !== 'text') return;
       list[i] = { ...m, text: ev.text };
-      const node = NODE.get(ev.messageId);
+      let node = NODE.get(ev.messageId);
+      /* the first words of a reply that was held back as blank: its bubble is drawn now */
+      if (!node && ev.botId === S.sel && S.view === 'bot' && S.log && ev.text.trim()) {
+        const b0 = bot(ev.botId), prev = list[i - 1] ?? null, lastEl = STATUS && STATUS.isConnected ? STATUS.previousElementSibling : S.log.lastElementChild;
+        if (b0) { S.log.querySelector('.bt-empty')?.remove(); renderMsg(b0, list[i] as ThreadMessage, prev, lastEl && lastEl.matches('[data-hx-turn]') ? (lastEl as HTMLElement) : null); syncTurns(); node = NODE.get(ev.messageId); paintStatus(ev.botId); }
+      }
       if (node && node.isConnected) {
         /* block by block: finished blocks stay as they are, the open one is redrawn, a new one fades in */
         const follow = S.scroll ? atEnd(S.scroll) : false;

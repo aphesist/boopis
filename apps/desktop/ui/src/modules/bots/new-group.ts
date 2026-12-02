@@ -39,7 +39,7 @@ export function openNewGroup(opts: { edit?: string } = {}): void {
   const editing = opts.edit ? group(opts.edit) : undefined;
   build(editing?.id ?? null);
   markSelected();
-  emit('hx:title', { tab: 'bots', title: editing ? 'Members of ' + editing.name : 'New group', icon: 'bots' });
+  emit('hx:title', { tab: 'bots', title: editing ? 'Members of ' + editing.name : 'New group', icon: 'group' });
 }
 
 function leave(editId: string | null): void {
@@ -57,16 +57,15 @@ function build(editId: string | null): void {
   const why = src.note();
   const enough = S.bots.length >= min;
 
-  const lead = old
-    ? 'Makes a new group with your picks and archives this one.'
-    : 'A conversation with ' + min + ' to ' + max + ' of your bots.';
-  const rows = S.bots.map((b) => kit.html.optionRow({ label: b.name, meaning: b.role || ' ', check: true, value: b.id, leadHTML: kit.html.avatar({ bot: b, size: 20, still: true }), attrs: { role: 'checkbox', tabindex: '0', 'data-member': b.id, 'aria-label': b.name } }));
+  /* a new group needs no lede (QA D19); changing the members of one says what that does to the old one */
+  const lead = old ? 'Makes a new group with your picks and archives this one.' : '';
+  const rows = S.bots.map((b) => kit.html.optionRow({ label: b.name, meaning: b.role || ' ', check: true, value: b.id, leadHTML: kit.html.avatar({ bot: b, size: 16, still: true }), attrs: { role: 'checkbox', tabindex: '0', 'data-member': b.id, 'aria-label': b.name } }));
   const members = enough
     ? '<div class="bt-members" role="group" aria-label="Members">' + rows.join('') + '</div><p class="k7-pane__note bt-count" role="status" aria-live="polite"></p>'
     : kit.html.emptyState({ text: 'A group needs two bots.' });
   const dlg = kit.wire(frag(kit.html.dialog({
     title: old ? 'Members of ' + old.name : 'New group', scrim: false, id: 'bt-new-group-dialog',
-    body: '<p class="k7-pane__note">' + esc(lead) + '</p>' +
+    body: (lead ? '<p class="k7-pane__note">' + esc(lead) + '</p>' : '') +
       kit.html.field({ id: 'bt-group-name', label: 'Name', placeholder: 'Name the group', value: old?.name ?? '', disabled: !!old, attrs: { maxlength: '200', autocomplete: 'off', spellcheck: 'false', 'data-group-name': '' } }) +
       members + (why ? '<p class="k7-pane__note" role="note">' + esc(why) + '</p>' : '') + '<p class="k7-pane__note bt-sheet__error" role="alert" data-group-error hidden></p>',
     actions: [{ label: old ? 'Make the new group' : 'Create group', variant: 'primary' }],
@@ -98,10 +97,11 @@ function build(editId: string | null): void {
   });
   /* the arrows move between the bots (each is its own tab stop too: several can be checked) */
   dlg.querySelector('.bt-members')?.addEventListener('keydown', (e) => {
+    /* the bots stand in two columns: left and right step one, up and down a row */
     const ke = e as KeyboardEvent, list = [...dlg.querySelectorAll<HTMLElement>('[data-member]')], i = list.indexOf(document.activeElement as HTMLElement);
-    const n = ({ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: list.length - 1 } as Record<string, number>)[ke.key];
+    const n = ({ ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + 2, ArrowUp: i - 2, Home: 0, End: list.length - 1 } as Record<string, number>)[ke.key];
     if (i < 0 || n == null) return;
-    ke.preventDefault(); list[(n + list.length) % list.length]?.focus();
+    ke.preventDefault(); list[Math.min(list.length - 1, Math.max(0, n))]?.focus();
   });
   go.addEventListener('click', () => {
     go.disabled = true; err.hidden = true;

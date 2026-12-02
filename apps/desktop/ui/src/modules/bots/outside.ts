@@ -12,7 +12,9 @@ export const OUTSIDE_WORDS = 'Made outside boopis, such as on the command line.'
 export const OUTSIDE_SHORT = 'outside';
 
 /** a visually hidden copy of the sentence for `aria-describedby`; one per surface, ids differ */
-export const outsideDescription = (id: string): HTMLElement => el('span', { class: 'ui-sr', id, text: OUTSIDE_WORDS });
+/** hidden from the reading order, so a screen reader reaches it only through `aria-describedby`, where a bot is marked (QA D22: it read
+    "Made outside boopis" in the roster for bots made in the app) */
+export const outsideDescription = (id: string): HTMLElement => el('span', { class: 'ui-sr', id, 'aria-hidden': 'true', text: OUTSIDE_WORDS });
 
 /** in a roster row (markup for the row's end slot; the row is a button, so the mark is not a control: the row's description carries the sentence) */
 export const outsideRowMark = (): string => kit.html.badge({ text: OUTSIDE_SHORT, attrs: { 'data-outside': '', 'data-tip': OUTSIDE_WORDS, 'data-tip-pos': 'right' } });
