@@ -191,7 +191,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     let states: ReadonlyMap<string, ProviderState> = new Map();
     let skipping = false, busy = false, typedKey = '';
     /* "Add another" comes in once, staggered, when it is opened; a key's field once, when its tile opens (redraws stand still) */
-    let entering = false, openedKey: string | null = null;
+    let entering = false, openedKey: string | null = null, fadeOut = false;   /* fadeOut: the next draw replaces the step's body in place (Add another, Back): the old one fades out */
     let detach = (): void => undefined, stopSignin = (): void => undefined, detachExtras = (): void => undefined;
 
     const leave = (): void => {
@@ -212,9 +212,9 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const enter: SetupPageOpts['enter'] = o.enter ?? (shown === null ? (screen.k === 'hello' ? 'hello' : 'step') : shown !== step ? 'step' : undefined);
       /* a later step: the step it leaves stays one beat as a ghost and fades out over the new one, so nothing is cut (QA G8) */
       const was = shown;
-      const old = enter === 'step' && was !== null ? root.querySelector<HTMLElement>('.k7-setup') : null;
+      const old = (enter === 'step' || fadeOut) && was !== null ? root.querySelector<HTMLElement>('.k7-setup') : null;
       const ghost = old && typeof old.animate === 'function' && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? old.cloneNode(true) as HTMLElement : null;
-      shown = step;
+      shown = step; fadeOut = false;
       root.innerHTML = kit.html.setupPage({ ...o, ...(enter ? { enter } : {}), windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } }) +
         /* the window is undecorated: a strip along its top moves it (and a double press there maximises it), under the glyphs */
         '<div class="hx-fr__bar" data-tauri-drag-region="deep"></div>';
@@ -584,8 +584,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (v === 'retry') { void run(null); return; }
       if (screen.k === 'model') {
         const sc = screen;
-        if (v === 'more') { entering = true; openedKey = null; typedKey = ''; screen = { ...sc, mode: 'all', chosen: null }; draw(); return; }
-        if (v === 'back') { screen = { ...sc, mode: foundRows(states).length ? 'found' : 'offer', chosen: null }; void readProviders(false); return; }
+        if (v === 'more') { entering = true; fadeOut = true; openedKey = null; typedKey = ''; screen = { ...sc, mode: 'all', chosen: null }; draw(); return; }
+        if (v === 'back') { fadeOut = true; screen = { ...sc, mode: foundRows(states).length ? 'found' : 'offer', chosen: null }; void readProviders(false); return; }
         if (v === 'free') { screen = { ...sc, busy: true }; draw(); void answerLadder('free').catch((err: unknown) => { screen = { ...sc, busy: false, error: err instanceof Error ? err.message : String(err) }; draw(); }); return; }
         if (v === 'use') { const r = rowsFor(sc.mode).find((x) => x.way === sc.chosen); if (r) void useRow(r); return; }
       }
