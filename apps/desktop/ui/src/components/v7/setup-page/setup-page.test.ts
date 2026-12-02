@@ -46,6 +46,12 @@ describe('story: SetupPage', () => {
     expect(el.querySelector('.k7-setup__alert [data-kit~="Notice"]')).toBeTruthy();
     expect(put(kit.setupPage({ title: 'x' })).querySelector('.k7-setup__alert')).toBeNull();
   });
+  it('a body that scrolls in its place is the kit\'s scroller, so a scrolled list fades at its cut edges instead of ending flat (QA W2-02)', () => {
+    const body = (o: Parameters<typeof kit.setupPage>[0]): Element | null => put(kit.setupPage(o)).querySelector('.k7-setup__body');
+    expect(body({ title: 'x', bodyHTML: '<p>list</p>' })?.classList.contains('ui-scroll')).toBe(true);
+    expect(body({ title: 'x', bodyHTML: '<p>tiles</p>', flow: true })?.classList.contains('ui-scroll'), 'a flow page scrolls as a whole').toBe(false);
+    expect(body({ title: 'x', bodyHTML: '<p>composer</p>', scene: true })?.classList.contains('ui-scroll'), 'a scene has its own height').toBe(false);
+  });
   it('a status takes the actions\' place as a live region', () => {
     const el = put(kit.setupPage({ title: 'x', actions: [{ label: 'Go', value: 'go' }], status: { text: 'Getting boopis ready', figure: '62%' } }));
     expect(el.querySelector('[role="status"]')?.textContent).toBe('Getting boopis ready62%');

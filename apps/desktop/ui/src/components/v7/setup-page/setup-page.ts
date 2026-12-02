@@ -45,7 +45,7 @@ export function setupPage(o: SetupPageOpts): string {
     (o.lede ? '<p class="k7-setup__lede">' + esc(o.lede) + '</p>' : '') +
     (o.noticeHTML ? '<div class="k7-setup__notice">' + o.noticeHTML + '</div>' : '') +
     (mark === 'hero' ? '<div class="k7-setup__scene" data-hero><div class="k7-setup__hero"' + partAttrs('SetupMark') + '>' + logo + '</div></div>' : '') +
-    (o.bodyHTML ? '<div class="k7-setup__body"' + partAttrs('SetupBody') + '>' + o.bodyHTML + '</div>' : '') +
+    (o.bodyHTML ? '<div class="k7-setup__body' + (o.scene || o.flow ? '' : ' ui-scroll') + '"' + partAttrs('SetupBody') + '>' + o.bodyHTML + '</div>' : '') +
     '<div class="k7-setup__acts"' + partAttrs('SetupActions') + '>' + acts + '</div>' +
     (o.alertHTML ? '<div class="k7-setup__alert">' + o.alertHTML + '</div>' : '') +
     (o.skip ? '<div class="k7-setup__skip">' + button({ label: o.skip.label, variant: 'ghost', attrs: { 'data-setup': o.skip.value } }) + '</div>' : '') +
