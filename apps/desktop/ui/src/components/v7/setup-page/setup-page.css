@@ -59,6 +59,9 @@
 .k7-setup[data-enter="step"] .k7-setup__scene,
 .k7-setup[data-enter="step"] .k7-setup__body { animation: k7-setup-rise var(--dur-2) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 2); }
 .k7-setup[data-enter="step"] .k7-setup__acts { animation: k7-setup-rise var(--dur-2) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 3); }
+/* the step that is left: a ghost over the new one, fading out (the app draws it; nothing else lets it be pressed or read) */
+.k7-setup.k7-setup--out { z-index: 1; pointer-events: none; animation: k7-setup-out var(--dur-2) var(--ease-sharp) both; }
+@keyframes k7-setup-out { to { opacity: 0; } }
 @keyframes k7-setup-arrive { from { opacity: 0; transform: scale(.92); } }
 @keyframes k7-setup-rise { from { opacity: 0; transform: translateY(var(--sp-2)); } }
 @keyframes k7-setup-fade { from { opacity: 0; } }

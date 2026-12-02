@@ -24,6 +24,12 @@ import { CHATGPT_COPY } from '../../host/chatgpt-signin';
 import { COPILOT_COPY } from '../../host/copilot-signin';
 import { XAI_COPY } from '../../host/xai-signin';
 import { offSite, openOnSite } from '../../host/signin-card';
+
+/** the browser did not open (no launcher on this computer): the plain line, never the launcher's own text or the page's address */
+const NOT_OPENED = 'The browser did not open.';
+async function openPage(copy: Parameters<typeof openOnSite>[0], url: string, open: Parameters<typeof openOnSite>[2]): Promise<'opened' | 'refused' | 'closed'> {
+  try { return (await openOnSite(copy, url, open)) ? 'opened' : 'refused'; } catch { return 'closed'; }
+}
 import type { SigninCopy } from '../../host/signin-card';
 import type { SetupBridge, SetupProgress, SetupStatus } from '../../host/setup-bridge';
 import { tauriProvidersBridge } from '../../host/providers-bridge';
@@ -204,11 +210,21 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       detach(); detachExtras(); detachExtras = () => undefined;
       const step = o.title + '|' + (o.mark ?? 'top');
       const enter: SetupPageOpts['enter'] = o.enter ?? (shown === null ? (screen.k === 'hello' ? 'hello' : 'step') : shown !== step ? 'step' : undefined);
+      /* a later step: the step it leaves stays one beat as a ghost and fades out over the new one, so nothing is cut (QA G8) */
+      const was = shown;
+      const old = enter === 'step' && was !== null ? root.querySelector<HTMLElement>('.k7-setup') : null;
+      const ghost = old && typeof old.animate === 'function' && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? old.cloneNode(true) as HTMLElement : null;
       shown = step;
       root.innerHTML = kit.html.setupPage({ ...o, ...(enter ? { enter } : {}), windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } }) +
         /* the window is undecorated: a strip along its top moves it (and a double press there maximises it), under the glyphs */
         '<div class="hx-fr__bar" data-tauri-drag-region="deep"></div>';
       kit.wire(root);
+      if (ghost) {
+        ghost.classList.add('k7-setup--out'); ghost.removeAttribute('data-enter'); ghost.setAttribute('aria-hidden', 'true'); ghost.setAttribute('inert', '');
+        root.append(ghost);
+        ghost.addEventListener('animationend', () => ghost.remove(), { once: true });
+        window.setTimeout(() => ghost.remove(), 600);
+      }
       const group = root.querySelector<HTMLElement>('[data-win-group]');
       detach = group ? controls.attach(group) : (): void => undefined;
       const again = keep ? root.querySelector<HTMLElement>('[data-setup="' + CSS.escape(keep) + '"]') : null;
@@ -331,6 +347,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         bodyHTML: kit.html.block({ body: '<div class="hx-fr__rows" role="radiogroup" aria-label="Models">' + list + '</div>' + (keyField ? '<div class="hx-fr__key">' + keyField + '</div>' : ''), attrs: { 'data-fr-models': s.mode } }),
         actions, skip: skip()
       });
+      /* in a short window the list scrolls in its place: the open key field (and the chosen row above it) stays in view */
+      if (keyField) root.querySelector<HTMLElement>('.hx-fr__key')?.scrollIntoView?.({ block: 'nearest' });
     };
     /* "Add another" (2c, derived; the lead's design): the page holds it, no box of its own. "Use a plan you have": a tile per plan, a press
        signs in (or uses one signed in); "Or add a key": a tile per lab, a press opens its key in place under the tiles */
@@ -397,6 +415,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         if (r.kind === 'key' && providers) {
           const st = await providers.setKey(r.way, typedKey);
           typedKey = '';
+          /* a key the provider refused is not kept: it would come back as "found" on the next start (QA wave 2) */
+          if (st.status !== 'connected' && st.code === 'hx.provider.key_rejected') await providers.remove(r.way).catch(() => undefined);
           if (st.status !== 'connected') throw new Error(st.detail ?? 'The key did not work.');
           states = new Map(states).set(r.way, st);
         }
@@ -427,7 +447,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         stopSignin = () => { gone = true; off?.(); };
         void c.onEnd((e) => { if (gone) return; if (e.outcome === 'signed_in') signedIn(); else failed(e.message); }).then((f) => { if (gone) f(); else off = f; });
         c.start().then(async (code) => {
-          if (!(await openOnSite(CHATGPT_COPY, code.verification_url, (u) => c.open(u)))) { stopSignin(); void c.cancel().catch(() => undefined); failed(offSite(CHATGPT_COPY)); }
+          const opened = await openPage(CHATGPT_COPY, code.verification_url, (u) => c.open(u));
+          if (opened !== 'opened') { stopSignin(); void c.cancel().catch(() => undefined); failed(opened === 'refused' ? offSite(CHATGPT_COPY) : NOT_OPENED); }
         }).catch((e: unknown) => { failed(asHostError(e).message); });
         return;
       }
@@ -437,9 +458,10 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         void providers.onSigninEnd((e) => { if (gone || e.way !== wayId) return; if (e.outcome === 'signed_in') signedIn(); else failed(e.message); }).then((f) => { if (gone) f(); else off = f; });
         const copy = SIGNIN_COPY[wayId], pr = providers;
         pr.signinStart(wayId).then(async (code) => {
-          if (!copy || !(await openOnSite(copy, code.verification_url, deps().open))) {
+          const opened = copy ? await openPage(copy, code.verification_url, deps().open) : 'refused';
+          if (opened !== 'opened') {
             stopSignin(); void pr.signinCancel(wayId).catch(() => undefined);
-            failed(copy ? offSite(copy) : 'This sign-in has no known page to open.');
+            failed(!copy ? 'This sign-in has no known page to open.' : opened === 'refused' ? offSite(copy) : NOT_OPENED);
           }
         }).catch((e: unknown) => { failed(asHostError(e).message); });
       }

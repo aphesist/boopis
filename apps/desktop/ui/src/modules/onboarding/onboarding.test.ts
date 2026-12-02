@@ -154,6 +154,18 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
       expect(document.querySelector('.k7-setup__lede')?.textContent).toBe('The sign-in page was not on github.com and was not opened.');
       expect(document.querySelector('[data-setup="reopen"]')?.textContent).toBe('Try again');
     });
+    it('a computer with no browser launcher: the plain line, never the launcher\'s text or the address', async () => {
+      const cancelled: string[] = [];
+      const providers = { ...providersHost(providerStates(FOUND)), signinStart: () => Promise.resolve({ verification_url: 'https://github.com/login/device', user_code: 'ABCD-1234', expires_at: null } as never), signinCancel: (w: string) => { cancelled.push(w); return Promise.resolve(); } };
+      const signins = { ...signinsFor(), open: () => Promise.reject(new Error('Launcher "gio" "open" "https://github.com/login/device" failed with ExitStatus(unix_wait_status(32512))')) };
+      void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers, signins, windowControls: controls, autostart: true });
+      await flush();
+      press('[data-setup="more"]'); await flush();
+      press('[data-fr-plans] [data-value="github-copilot.signin"]'); await flush();
+      expect(document.querySelector('.k7-setup__lede')?.textContent).toBe('The browser did not open.');
+      expect(cancelled).toEqual(['github-copilot.signin']);
+      expect(document.querySelector('[data-setup="reopen"]')?.textContent).toBe('Try again');
+    });
     it('plain http, or another lab\'s host: not opened', async () => {
       expect((await start('github-copilot.signin', 'http://github.com/login/device')).opened).toEqual([]);
       document.body.replaceChildren();
