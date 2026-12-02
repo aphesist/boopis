@@ -49,7 +49,7 @@ describe('the work line', () => {
   });
   it('a refused call is its own row: its words, "refused" in red and why; the line counts it apart from the work (QA B1)', () => {
     const steps: Step[] = [{ title: 'read_file', mono: true, meta: ['a.ts'], time: '' }, { title: 'write_file', mono: true, meta: ['src/a.ts'], time: '', kind: 'refused', why: 'Only ship changes files here.' }];
-    expect(stepRows(turn({ steps, status: 'done' }))[1]).toEqual({ text: 'Changed a.ts  Only ship changes files here.', state: 'log', icon: 'pen', word: 'refused' });
+    expect(stepRows(turn({ steps, status: 'done' }))[1]).toEqual({ text: 'Changed a.ts. Only ship changes files here.', state: 'log', icon: 'pen', word: 'refused' });
     expect(workSummary(steps)).toBe('Read 1 file, 1 call refused');
     expect(workSummary([steps[1] as Step])).toBe('1 call refused');
     expect(workLine({ steps: [steps[1] as Step], stepCount: 1, status: 'done', time: '0m 2s' })).toBe('Worked for 2s: 1 call refused');

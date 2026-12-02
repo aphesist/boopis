@@ -37,7 +37,7 @@ export function stepRow(s: Step, now = false, counts?: (path: string) => readonl
     : cap1(toolWords(s.title)) + (what ? '  ' + what : '');
   /* a tool call that failed keeps its words and its glyph; the failure is the row's word, in red, before its time (S10's row) */
   /* a call that never ran: the same words, "refused" in red, and why in one line after them (QA B1) */
-  const said = s.kind === 'refused' && s.why ? text + '  ' + s.why : text;
+  const said = s.kind === 'refused' && s.why ? text + '. ' + s.why : text;   /* two sentences: the call, then why (a bare space ran them together) */
   return { text: said, state: now && s.kind !== 'refused' ? 'now' : 'log', icon: kind === 'changed' ? 'pen' : kind === 'ran' ? 'terminal' : 'session', ...(s.kind === 'fail' ? { word: 'failed' } : s.kind === 'refused' ? { word: 'refused' } : {}), ...more };
 }
 const sameCall = (a: Step, b: Step): boolean => a.title === b.title && (a.meta?.[0] ?? '') === (b.meta?.[0] ?? '');
