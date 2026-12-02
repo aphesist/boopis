@@ -16,6 +16,8 @@
 .k7-foot__btn:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }   /* the ring inside the pill: the foot ends a turn, and a ring outside it stood past the turn's edge (the SystemLine's action does the same) */
 .k7-foot__btn[aria-disabled="true"] { color: var(--text-faint); cursor: default; }
 @media (hover: hover) and (pointer: fine) { .k7-foot__btn:not([aria-disabled="true"]):hover { background: var(--hover); color: var(--text); } }
+/* with no checkpoint and no actions (a turn that changed nothing) the model, time and cost keep to the answer's left edge: there is no grow
+   span to push them to the far end of the column, away from the answer (QA B10) */
 .k7-foot__meta { flex: none; white-space: pre; letter-spacing: 0; }
 .k7-foot__meta > svg { vertical-align: baseline; color: var(--text-dim); }
 .k7-foot__note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

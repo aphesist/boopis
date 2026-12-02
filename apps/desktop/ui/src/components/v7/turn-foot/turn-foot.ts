@@ -27,7 +27,7 @@ export function turnFoot(o: TurnFootOpts): string {
     const said = [o.modelName, o.time, o.cost].filter(Boolean).join(' ');
     return '<div class="k7-foot"' + kitAttrs('TurnFoot', { 'data-kind': k, ...(o.attrs ?? {}) }) + '>' + (o.label ? '<span class="k7-foot__label">' + esc(o.label) + '</span>' : '') +
       (list.length ? '<span class="k7-foot__acts">' + list.map((x) => '<button class="k7-reset k7-foot__btn" type="button"' + attrs({ 'data-value': x.value, 'aria-disabled': x.disabled ? 'true' : null, 'data-tip': x.tip }) + '>' + glyph(x.icon) + esc(x.label) + '</button>').join('') + '</span>' : '') +
-      '<span class="k7-grow"></span>' + extra + (said || o.model || o.marks ? '<span class="k7-foot__meta k7-mono">' + (o.marks?.length ? markStack(o.marks, 12) + ' ' : o.model ? markHTML(o.model, { size: 12, label: false }) + ' ' : '') + esc(said) + '</span>' : '') + '</div>';
+      (o.label || list.length ? '<span class="k7-grow"></span>' : '') + extra + (said || o.model || o.marks ? '<span class="k7-foot__meta k7-mono">' + (o.marks?.length ? markStack(o.marks, 12) + ' ' : o.model ? markHTML(o.model, { size: 12, label: false }) + ' ' : '') + esc(said) + '</span>' : '') + '</div>';
   }
   const meta = (o.model ? '<span class="k7-foot__model">' + markHTML(o.model, { size: 14, label: false }) + esc(o.modelName ?? '') + '</span>' : o.modelName ? '<span class="k7-foot__model">' + esc(o.modelName) + '</span>' : '') + extra +
     (o.time ? '<span class="k7-mono">' + esc(o.time) + '</span>' : '') + (o.cost ? '<span class="k7-mono">' + esc(o.cost) + '</span>' : '');
