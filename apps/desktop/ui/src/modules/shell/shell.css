@@ -226,7 +226,8 @@ html[data-right-tools] :is(.hx, .hx-probe) { --right-w: min(520px, 100vw); }   /
 /* the floating Notice (conflict 31, step 2a: the v7 spec's "floating (bottom centre)"): on the column's centre line, just above the open
    view's composer (`--hx-notify-bottom`, notices.ts), or above the dock where the view has none */
 .hx-notify { position: absolute; inset: 0; z-index: var(--z-notify); pointer-events: none; }
-.hx-notify > .k7-notify { --hx-center-x: var(--hx-center-x-to); left: var(--hx-center-x, 50%); bottom: calc(var(--hx-notify-bottom, var(--hx-dock-space-to, 0px)) + var(--sp-3)); }
+/* its place is read from the layout's target directly: through the registered --hx-center-x the web view kept `left` at 0 (the notice half off the window's left edge) */
+.hx-notify > .k7-notify { left: var(--hx-center-x-to, 50vw); bottom: calc(var(--hx-notify-bottom, var(--hx-dock-space-to, 0px)) + var(--sp-3)); }
 /* the rail's width (88, v7 7) for the whole window: the layout reads it from the probe */
 .hx, .hx-probe { --sb-rail-w: 88px; --hx-rail-w: 88px; }
 @media (max-width: 1199px) { .hx, .hx-probe { --sb-rail-w: 64px; --hx-rail-w: 64px; } }
