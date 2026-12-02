@@ -3,7 +3,7 @@
    host (no settings question, a model found and used, nothing found and the free models, a sign-in that did not finish, Skip setup, Try it), the
    ledger, and the canvas's steps. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { allRows, foundRows, keyMeaning, keyTiles, nameOf, offerRows, planTiles, primaryOf } from './model';
+import { allRows, foundRows, keyMeaning, keyTiles, nameOf, planTiles, primaryOf } from './model';
 import { runFirstRun, percentOf } from './setup';
 import { ledger, markSetup, setupMark, startParts, writeLedger } from './ledger';
 import { AT_MODELS, DONE, FOUND, NO_ENGINE, NOT_SIGNED_IN, OLLAMA, REFUSED, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
@@ -21,12 +21,10 @@ beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); });
 afterEach(() => { document.body.replaceChildren(); });
 
 describe('story: the first run\'s data', () => {
-  it('finds what this computer has, sign-ins first; offers every plan and a free key when nothing is found', () => {
+  it('finds what this computer has, sign-ins first', () => {
     const found = foundRows(new Map(providerStates({ ...FOUND, 'ollama.local': OLLAMA }).map((s) => [s.way, s])));
     expect(found.map((r) => [r.name, r.meaning])).toEqual([['Claude', 'Claude Code, signed in'], ['ChatGPT', 'Your ChatGPT plan, signed in'], ['Ollama', '2 models on this computer']]);
     expect(primaryOf(found[0] as never)).toBe('Use Claude');
-    expect(offerRows().map((r) => r.name), '2c: all four plans (the board draws two)').toEqual(['Sign in with Claude', 'Sign in with ChatGPT', 'Sign in with SuperGrok', 'Sign in with GitHub Copilot', 'Use a Gemini key']);
-    expect(offerRows()[4]?.meaning).toBe('Paste a key from Google AI Studio');
     expect(allRows(new Map()).length).toBeGreaterThan(5);
     const k = way('anthropic.key');
     expect(k && keyMeaning(k.way)).toBe('Paste a key from the Anthropic console');
@@ -82,24 +80,64 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     expect(document.querySelector('.hx-first-run'), 'the app opens after the model').toBeNull();
     expect(ledger()).toEqual({ sessions: 'careful', bots: 'todo' });
   });
-  it('nothing found: every plan and a key; "Use the free models" answers free', async () => {
+  it('nothing found: the tile page, the plans and the keys with no box and no way back; "Use the free models" answers free', async () => {
     const host = new ScriptedSetup([AT_MODELS, DONE]);
     void runFirstRun(host, document.body, { providers: providersHost(providerStates()), signins: signinsFor(), windowControls: controls, autostart: true });
     await flush();
-    expect([...document.querySelectorAll('[data-fr-models] [data-kit~="OptionRow"]')].map((r) => r.getAttribute('data-value'))).toEqual(['anthropic.signin', 'openai.signin', 'xai.signin', 'github-copilot.signin', 'google.key']);
-    expect([...document.querySelectorAll('[data-fr-models] [data-kit~="OptionRow"]')].map((r) => r.querySelector('.hx-lab-mark')?.getAttribute('data-lab')), 'each row its lab\'s real mark, one colour (2c)').toEqual(['anthropic', 'openai', 'xai', 'github-copilot', 'google']);
-    expect(document.querySelectorAll('[data-fr-models] .hx-lab-mark[data-mono]').length).toBe(5);
+    expect(document.querySelector('[data-kit~="SetupPage"]')?.hasAttribute('data-flow'), 'no scroll box of its own').toBe(true);
+    expect(document.querySelector('[data-fr-models="offer"] [data-kit~="Block"], [data-fr-models] [data-kit~="OptionRow"]'), 'no boxed list').toBeNull();
+    expect([...document.querySelectorAll('[data-fr-plans] .k7-tiles__lab')].map((t) => t.getAttribute('data-value'))).toEqual(['anthropic.signin', 'openai.signin', 'xai.signin', 'github-copilot.signin']);
+    expect(document.querySelectorAll('[data-fr-plans] .k7-tiles__lab [data-lab]').length, 'each plan its lab\'s real mark').toBe(4);
+    expect(document.querySelectorAll('[data-fr-keys] .k7-tiles__lab').length).toBe(keyTiles(new Map()).length);
+    expect(document.querySelector('[data-fr-keys]')?.hasAttribute('data-compact'), 'the keys are compact tiles').toBe(true);
+    expect(document.querySelector('.k7-setup__lede')?.textContent).toBe('Use a plan you already pay for, or a key. Nothing is signed in on this computer yet.');
+    expect(document.querySelector('[data-fr-models="offer"]')?.hasAttribute('data-enter'), 'the step comes in as every step does, the tiles do not stagger on top of it').toBe(false);
+    expect(document.querySelector('[data-setup="back"]'), 'nothing to go back to').toBeNull();
+    expect(document.querySelector('[data-setup="use"]'), 'no primary until a key is open').toBeNull();
+    expect([...document.querySelectorAll('.k7-setup__acts [data-setup]')].map((b) => b.getAttribute('data-setup'))).toEqual(['free']);
+    expect(document.querySelector('.k7-setup [data-setup="skip"]')).toBeNull();
     press('[data-setup="free"]'); await flush();
     expect(host.answers.at(-1)).toEqual({ form_id: 'setup.ladder', cancelled: false, values: { choice: 'free' }, secrets: {} });
+  });
+  it('nothing found: a key tile opens its field under the grid with the primary beside the free models, a plan tile signs in, a second press shuts the field', async () => {
+    void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates()), signins: signinsFor(), windowControls: controls });
+    await flush();
+    press('[data-setup="start"]'); await flush();
+    press('[data-fr-keys] [data-value="google.key"]'); await flush();
+    const field = document.querySelector('.hx-fr__add > .hx-fr__keyin #hx-fr-key');
+    expect(field, 'the field is the last part of the page body, under the grid').toBeTruthy();
+    expect(document.querySelector('.hx-fr__add')?.lastElementChild?.className).toContain('hx-fr__keyin');
+    expect(document.querySelector('[data-fr-keys] [data-value="google.key"]')?.getAttribute('aria-expanded')).toBe('true');
+    expect([...document.querySelectorAll('.k7-setup__acts [data-setup]')].map((b) => b.getAttribute('data-setup'))).toEqual(['use', 'free']);
+    expect(document.querySelector('[data-setup="use"]')?.textContent).toBe('Use Gemini');
+    press('[data-fr-keys] [data-value="google.key"]'); await flush();
+    expect(document.querySelector('#hx-fr-key')).toBeNull();
+    press('[data-fr-plans] [data-value="github-copilot.signin"]'); await flush();
+    expect(document.querySelector('.k7-setup__lede')?.textContent).toContain('Finish signing in');
+  });
+  it('nothing found: the error is the page\'s own line under the actions (G4), and the tiles stay', async () => {
+    const host = providersHost(providerStates());
+    host.setKey = () => Promise.resolve({ status: 'error', code: 'hx.provider.key_rejected', detail: 'The provider did not accept that key.' } as never);
+    host.remove = () => Promise.resolve(undefined as never);
+    void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: host, signins: signinsFor(), windowControls: controls, autostart: true });
+    await flush();
+    press('[data-fr-keys] [data-value="google.key"]'); await flush();
+    const f = document.querySelector<HTMLInputElement>('#hx-fr-key')!;
+    f.value = 'x'; f.dispatchEvent(new Event('input', { bubbles: true })); await flush();
+    press('[data-setup="use"]'); await flush();
+    expect(document.querySelector('.k7-setup__alert')?.textContent).toContain('The provider did not accept that key.');
+    expect(document.querySelector('.k7-setup__acts')?.nextElementSibling?.className, 'under the actions').toContain('k7-setup__alert');
+    expect(document.querySelector('[data-fr-keys] [data-value="google.key"]')?.getAttribute('aria-expanded'), 'its field stays open').toBe('true');
+    expect(document.querySelectorAll('[data-fr-plans] .k7-tiles__lab').length).toBe(4);
   });
   it('a plan this engine cannot run is not offered, found or not (QA F2)', async () => {
     const none = { 'anthropic.signin': { status: 'error' as const, code: 'hx.setup.subscription_unavailable', detail: 'Not available in this build.' } };
     void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(none)), signins: signinsFor(), windowControls: controls, autostart: true });
     await flush();
-    const rows = [...document.querySelectorAll('[data-fr-models] [data-kit~="OptionRow"]')].map((r) => r.getAttribute('data-value'));
-    expect(rows).not.toContain('anthropic.signin');
-    expect(rows[0]).toBe('openai.signin');
-    expect(document.querySelector('[data-fr-models]')?.textContent).not.toMatch(/Claude/);
+    const plans = [...document.querySelectorAll('[data-fr-plans] .k7-tiles__lab')].map((r) => r.getAttribute('data-value'));
+    expect(plans).not.toContain('anthropic.signin');
+    expect(plans[0]).toBe('openai.signin');
+    expect(document.querySelector('[data-fr-plans]')?.textContent).not.toMatch(/Claude/);
   });
   it('a key way asks for the key in place, and the primary waits for it', async () => {
     void runFirstRun(new ScriptedSetup([AT_MODELS]), document.body, { providers: providersHost(providerStates()), signins: signinsFor(), windowControls: controls, autostart: true });
@@ -107,6 +145,9 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     press('[data-value="google.key"]'); await flush();
     expect(document.querySelector('#hx-fr-key')).toBeTruthy();
     expect(document.querySelector<HTMLButtonElement>('[data-setup="use"]')?.disabled).toBe(true);
+    const f = document.querySelector<HTMLInputElement>('#hx-fr-key')!;
+    f.value = 'k'; f.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(document.querySelector<HTMLButtonElement>('[data-setup="use"]')?.disabled).toBe(false);
   });
   describe('a key is checked (QA G4)', () => {
     /** the key step with Gemini's key typed, and a provider whose answer waits until `answer` is called */
@@ -212,7 +253,7 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
   it('Claude Code not signed in: the line to run in a terminal, and Check again', async () => {
     void runFirstRun(new ScriptedSetup([AT_MODELS]), document.body, { providers: providersHost(providerStates()), signins: signinsFor(() => Promise.resolve(NOT_SIGNED_IN)), windowControls: controls, autostart: true });
     await flush();
-    press('[data-setup="use"]'); await flush();
+    press('[data-fr-plans] [data-value="anthropic.signin"]'); await flush();
     expect(document.querySelector('.k7-setup__lede')?.textContent).toContain('isn’t signed in');
     expect(document.querySelector('[data-kit~="Well"]')?.textContent).toContain('claude auth login');
     expect(document.querySelector('[data-setup="recheck"]')).toBeTruthy();

@@ -79,15 +79,6 @@ export function foundRows(states: ReadonlyMap<string, ProviderState>): ModelRow[
   }
   return rows.sort((a, b) => a.o - b.o).map(({ o: _o, ...r }) => r);
 }
-/** nothing found (O-P03b): the plans most people already pay for, then a free key: every plan (2c: all four, Claude, ChatGPT, SuperGrok
-    and GitHub Copilot; the board draws two) and the first key of a lab with no sign-in */
-export function offerRows(): ModelRow[] {
-  const ordered = [...entries()].sort((a, b) => a.rank - b.rank).filter((e) => e.shown === 'default');
-  const signins = ordered.flatMap((e) => e.ways.filter(isPlanWay).map((w) => offerRow(e, w)));
-  const keyEntry = ordered.find((e) => !e.ways.some((w) => w.kind === 'signin') && e.ways.some((w) => w.kind === 'key' && !w.hidden));
-  const key = keyEntry?.ways.find((w) => w.kind === 'key' && !w.hidden);
-  return [...signins, ...(keyEntry && key ? [offerRow(keyEntry, key)] : [])];
-}
 /** "Add another": every way there is, those found first as they are, the rest to set up */
 export function allRows(states: ReadonlyMap<string, ProviderState>): ModelRow[] {
   const found = foundRows(states);

@@ -9,20 +9,21 @@
 .hx-fr__bar { position: absolute; inset: 0 0 auto; height: var(--drag-h); z-index: 1; }
 .hx-first-run .k7-setup__wc { z-index: 2; }
 /* O-P02: each setting's check, in the accent (ob3 consent) */
-/* O-P03: the rows in the Block, 2 apart, and a key's Field under them */
+/* O-P03: what this computer has, the rows in the Block, 2 apart */
 .hx-fr__rows { display: flex; flex-direction: column; gap: var(--gap-hair); }
 .hx-fr__rows > [data-kit~="OptionRow"] { width: 100%; }
-.hx-fr__key { padding: var(--sp-2) var(--pad-text) var(--sp-1); }
 .hx-fr__extras { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
 .hx-fr__say { margin: 0; color: var(--text-dim); }
 .hx-fr__out { margin: 0; white-space: pre-wrap; color: var(--text-dim); }
 /* "Add another" (2c, derived): the two parts on the page, each a quiet head over its tiles; a key's field 8 under the tiles. The parts
    come in once, 55 apart on the sharp ease, 8 up (onboarding's motion, ob2-boards.js C01); reduced motion: a dip, nothing travels */
 .hx-fr__add { display: flex; flex-direction: column; }
-.hx-fr__add > .hx-fr__part > .k7-shead { padding: 0 var(--sp-1) var(--sp-2); }
+.hx-fr__add > .hx-fr__part > .k7-shead { padding: 0 0 var(--sp-2); }   /* the head starts at the tiles' left edge */
 .hx-fr__add > [data-fr-keys] { margin-bottom: 0; }
 .hx-fr__add > .hx-fr__part:not(:first-child) { margin-top: var(--setup-gap); }
 .hx-fr__keyin { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
+/* a short window: the parts and the key's field sit closer, so the page holds with no scroll at the smallest window */
+@media (max-height: 760px) { .hx-fr__add > .hx-fr__part:not(:first-child) { margin-top: var(--sp-4); } .hx-fr__keyin { margin-top: var(--sp-2); } }
 .hx-fr__keyin > [data-kit~="Segmented"] { align-self: flex-start; }
 .hx-fr__add[data-enter] > .hx-fr__part, .hx-first-run [data-flow] .k7-setup__acts[style] { animation: hx-fr-in var(--dur-2) var(--ease-sharp) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
 .hx-fr__keyin[data-enter] { animation: hx-fr-in var(--dur-2) var(--ease-sharp) both; }

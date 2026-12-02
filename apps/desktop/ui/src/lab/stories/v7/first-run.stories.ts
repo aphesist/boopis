@@ -4,18 +4,18 @@
 import { runFirstRun } from '../../../modules/onboarding/setup';
 import type { FirstRunOptions } from '../../../modules/onboarding/setup';
 import type { LaterFeature } from '../../../data/types';
-import type { ProviderState } from '../../../host/providers-bridge';
+import type { ProviderState, ProvidersBridge } from '../../../host/providers-bridge';
 import type { SetupStatus } from '../../../host/setup-bridge';
 import { AT_MODELS, BLOCKED, DONE, FOUND, NO_ENGINE, NOT_SIGNED_IN, OLLAMA, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../onboarding-fixtures';
 import { emit } from '../../../core/bus';
 import { frames } from '../../story';
 import type { Render, State, Story } from '../../types';
 
-interface Run { script: SetupStatus[]; hang?: boolean; list?: ProviderState[]; probe?: ProviderState[]; opts?: Partial<FirstRunOptions>; start?: boolean; then?: (root: HTMLElement) => Promise<void> | void; layout?: 'close' | 'mac' }
+interface Run { script: SetupStatus[]; hang?: boolean; list?: ProviderState[]; probe?: ProviderState[]; host?: Partial<ProvidersBridge>; opts?: Partial<FirstRunOptions>; start?: boolean; then?: (root: HTMLElement) => Promise<void> | void; layout?: 'close' | 'mac' }
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const press = async (root: HTMLElement, sel: string, ms = 500): Promise<void> => { root.querySelector<HTMLElement>(sel)?.click(); await wait(ms); };
 export const drawSetup = (r: Run): Render => async ({ root }) => {
-  void runFirstRun(new ScriptedSetup(r.script, r.hang), root, { providers: providersHost(r.list ?? providerStates(), r.probe ?? []), signins: signinsFor(), ...r.opts });
+  void runFirstRun(new ScriptedSetup(r.script, r.hang), root, { providers: { ...providersHost(r.list ?? providerStates(), r.probe ?? []), ...r.host }, signins: signinsFor(), ...r.opts });
   await wait(200);
   if (r.layout) { emit('hx:window-controls', { layout: r.layout }); await frames(2); }
   if (r.start !== false) await press(root, '[data-setup="start"]', 600);
@@ -28,15 +28,28 @@ const DRAFTS: ReadonlySet<LaterFeature> = new Set(['drafts']);
 const found = (): ProviderState[] => providerStates(FOUND);
 const ollama = (): ProviderState[] => providerStates({ 'ollama.local': OLLAMA }).filter((s) => s.way === 'ollama.local');
 const onTry = async (root: HTMLElement): Promise<void> => { await press(root, '[data-setup="use"]', 700); };
+/* nothing found: Claude's plan tile signs in */
+const onSignin = async (root: HTMLElement): Promise<void> => { await press(root, '[data-fr-plans] [data-value="anthropic.signin"]', 700); };
 
 export const SETUP_STATES = {
   'O-P01 hello': S(['typical', 'owner'], { script: [AT_MODELS], start: false, opts: { guided: true } }, { note: 'board O-P01: the hero logomark, "Let’s start", Skip setup (with the boopis bot’s part after it, as the board draws)' }),
   'O-P01 hello, no guide after it': S(['variant'], { script: [AT_MODELS], start: false }, { note: 'owner test 1: no provider has the boopis bot’s part yet, so the lede claims only the setup' }),
   'O-P01b the engine getting ready': S(['loading', 'owner'], { script: [AT_MODELS], hang: true, opts: { guided: true } }, { note: 'board O-P01b: the unpack’s figure from the host' }),
   'O-P03 a model found': S(['variant', 'owner'], { script: [AT_MODELS], list: found(), probe: ollama() }, { note: 'board O-P03: what this computer has, Claude chosen' }),
-  'O-P03b nothing found': S(['empty', 'owner'], { script: [AT_MODELS] }, { note: 'board O-P03b: two plans and a free key (2c: all four plans, the lead\'s decision)' }),
-  'O-P03c signing in': S(['loading', 'owner'], { script: [AT_MODELS], then: onTry }, { note: 'board O-P03c: Claude’s sign-in waits in the browser' }),
-  'O-P03d the sign-in did not finish': S(['error', 'owner'], { script: [AT_MODELS], opts: { signins: signinsFor(() => Promise.resolve(NOT_SIGNED_IN)) }, then: onTry }, { note: 'board O-P03d: Claude Code is here and not signed in; the line to run' }),
+  'O-P03b nothing found': S(['empty', 'owner'], { script: [AT_MODELS] }, { note: 'board O-P03b as the owner redrew it: the plans and the keys as tiles, the same page as Add another with no way back' }),
+  'O-P03b a key open': S(['open'], { script: [AT_MODELS], then: async (root) => { await press(root, '[data-fr-keys] [data-value="google.key"]'); } }, { note: 'the owner\'s redesign: a key tile opens its field under the grid, the free models beside its primary' }),
+  'O-P03b a key refused': S(['error'], {
+    script: [AT_MODELS],
+    host: { setKey: () => Promise.resolve({ way: 'google.key', status: 'error', code: 'hx.provider.key_rejected', detail: 'The provider did not accept that key.' } as ProviderState), remove: () => Promise.resolve(undefined as never) },
+    then: async (root) => {
+      await press(root, '[data-fr-keys] [data-value="google.key"]');
+      const f = root.querySelector<HTMLInputElement>('#hx-fr-key');
+      if (f) { f.value = 'not-a-key'; f.dispatchEvent(new Event('input', { bubbles: true })); }
+      await press(root, '[data-setup="use"]', 700);
+    }
+  }, { note: 'QA G4, W2-02: the error under the actions with a key open; the whole step fits the smallest window' }),
+  'O-P03c signing in': S(['loading', 'owner'], { script: [AT_MODELS], then: onSignin }, { note: 'board O-P03c: Claude’s sign-in waits in the browser' }),
+  'O-P03d the sign-in did not finish': S(['error', 'owner'], { script: [AT_MODELS], opts: { signins: signinsFor(() => Promise.resolve(NOT_SIGNED_IN)) }, then: onSignin }, { note: 'board O-P03d: Claude Code is here and not signed in; the line to run' }),
   'O-P03e offline': S(['error', 'owner'], { script: [AT_MODELS], list: found(), probe: ollama(), opts: { online: () => false } }, { note: 'board O-P03e: the Notice over the models' }),
   'more ways (Add another)': S(['open'], { script: [AT_MODELS], list: found(), probe: ollama(), then: async (root) => { await press(root, '[data-setup="more"]'); } }),
   'Add another: a key open': S(['open'], { script: [AT_MODELS], list: found(), probe: ollama(), then: async (root) => { await press(root, '[data-setup="more"]'); await press(root, '[data-fr-keys] [data-value="moonshot.key"]'); } }, { note: '2c, derived: a key tile opens its key in place, its region beside it' }),

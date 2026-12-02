@@ -43,7 +43,7 @@ import { reduced } from '../../core/dom';
 import { on } from '../../core/bus';
 import { logger } from '../../core/log';
 import { asV7 } from '../session/s0';
-import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, offerRows, planTiles, primaryOf, unavailableHere } from './model';
+import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, planTiles, primaryOf, unavailableHere } from './model';
 import type { LabTile, ModelRow } from './model';
 import { markSetup, refuseWay, refusedWays, setupMark, startParts } from './ledger';
 
@@ -124,7 +124,8 @@ export interface FirstRunOptions {
   online?: () => boolean;
 }
 
-/** the three ways a step's model question stands: what this computer has, the plans to sign in to, or every way there is */
+/** the three ways a step's model question stands: what this computer has (rows), or, with nothing found (`offer`, the first run's page) and
+    after "Add another" (`all`), the plans and the keys as tiles */
 type ModelMode = 'found' | 'offer' | 'all';
 type Screen =
   | { k: 'hello' }
@@ -305,7 +306,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       return (p?.enum ?? []).map(String);
     };
     const usable = (rows: ModelRow[]): ModelRow[] => rows.filter((r) => !refused.has(r.way) && !unavailableHere(states.get(r.way)));
-    const rowsFor = (mode: ModelMode): ModelRow[] => usable(mode === 'found' ? foundRows(states) : mode === 'offer' ? offerRows() : allRows(states)).slice(0, mode === 'found' ? 3 : Infinity);
+    const rowsFor = (mode: ModelMode): ModelRow[] => usable(mode === 'found' ? foundRows(states) : allRows(states)).slice(0, mode === 'found' ? 3 : Infinity);
     const readProviders = async (probe: boolean): Promise<void> => {
       if (!providers) { if (status?.form) drawForm(status.form, ''); return; }
       const [list, local] = await Promise.allSettled([providers.list(), probe ? providers.probe() : Promise.resolve([] as ProviderState[])]);
@@ -316,7 +317,9 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (screen.k !== 'model') return;
       const mode: ModelMode = screen.mode === 'all' ? 'all' : usable(foundRows(states)).length ? 'found' : 'offer';
       const rows = rowsFor(mode);
-      const chosen = rows.find((r) => r.way === (screen as { chosen: string | null }).chosen)?.way ?? rows[0]?.way ?? null;
+      const was = (screen as { chosen: string | null }).chosen;
+      /* tiles: only a key's tile is ever open, so nothing is chosen until one is pressed */
+      const chosen = mode === 'found' ? rows.find((r) => r.way === was)?.way ?? rows[0]?.way ?? null : keyTileOf(keyTiles(states), was) ? was : null;
       screen = { ...screen, mode, chosen, error: list.status === 'rejected' ? asHostError(list.reason).message : screen.error };
       if (skipping) { void answerLadder(offered().includes('later') ? 'later' : 'free'); return; }
       draw();
@@ -328,36 +331,27 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       return m ? { leadHTML: m } : r.model ? { leadHTML: markHTML(r.model, { size: 16, label: false }) } : { icon: 'terminal' };
     };
     const drawModel = (s: Extract<Screen, { k: 'model' }>): void => {
-      if (s.mode === 'all') return drawAdd(s);
-      const rows = rowsFor(s.mode);
+      if (s.mode !== 'found') return drawTiles(s);
+      const rows = rowsFor('found');
       const row = rows.find((r) => r.way === s.chosen) ?? null;
-      const ledes: Record<ModelMode, string> = {
-        found: 'I found these on this computer, so you only need to confirm.',
-        offer: 'Use a plan you already pay for, or a key. Nothing is signed in on this computer yet.',
-        all: 'Sign in with a plan you already pay for, or add a key.'
-      };
       const list = rows.map((r) => kit.html.optionRow({ variant: 'question', label: r.name, meaning: r.meaning, chosen: r.way === s.chosen, value: r.way, ...leadOf(r), attrs: { role: 'radio' } })).join('');
-      const keyField = row?.kind === 'key' ? kit.html.field({ id: 'hx-fr-key', secret: true, ariaLabel: row.name.replace(/^Use an? /, '') , placeholder: 'Paste the key', value: typedKey }) : '';
       const offline = !online();
-      const actions: SetupAction[] = s.mode === 'offer'
-        ? [{ label: row ? primaryOf(row) : 'Continue', primary: true, value: 'use', busy: s.busy, disabled: !row || (row.kind === 'key' && !typedKey) }, { label: 'Use the free models', value: 'free', disabled: s.busy }]
-        : [{ label: row ? primaryOf(row) : 'Continue', primary: true, value: 'use', busy: s.busy, disabled: !row || (row.kind === 'key' && !typedKey) }, ...(s.mode === 'found' ? [{ label: 'Add another', value: 'more', disabled: s.busy }] : [{ label: 'Back', value: 'back', disabled: s.busy }])];
+      const actions: SetupAction[] = [{ label: row ? primaryOf(row) : 'Continue', primary: true, value: 'use', busy: s.busy, disabled: !row }, { label: 'Add another', value: 'more', disabled: s.busy }];
       page({
-        title: opts.title ?? 'A model to think with', lede: ledes[s.mode],
+        title: opts.title ?? 'A model to think with', lede: 'I found these on this computer, so you only need to confirm.',
         ...(offline ? { noticeHTML: kit.html.notice({ icon: 'clock', title: 'No internet right now.', text: ' Your answers are saved.', actions: [{ label: 'Try again', ghost: true, value: 'online' }] }) }
           : {}),
         ...(s.error && !offline ? { alertHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: s.error }) } : {}),
-        bodyHTML: kit.html.block({ body: '<div class="hx-fr__rows" role="radiogroup" aria-label="Models">' + list + '</div>' + (keyField ? '<div class="hx-fr__key">' + keyField + '</div>' : ''), attrs: { 'data-fr-models': s.mode } }),
+        bodyHTML: kit.html.block({ body: '<div class="hx-fr__rows" role="radiogroup" aria-label="Models">' + list + '</div>', attrs: { 'data-fr-models': s.mode } }),
         actions, skip: skip()
       });
-      /* in a short window the list scrolls in its place: the open key field (and the chosen row above it) stays in view */
-      if (keyField) root.querySelector<HTMLElement>('.hx-fr__key')?.scrollIntoView?.({ block: 'nearest' });
     };
-    /* "Add another" (2c, derived; the lead's design): the page holds it, no box of its own. "Use a plan you have": a tile per plan, a press
-       signs in (or uses one signed in); "Or add a key": a tile per lab, a press opens its key in place under the tiles */
+    /* The tile page (2c, derived; the lead's design), the first run's offer when nothing is found and "Add another": the page holds it, no box
+       of its own. "Use a plan you have": a tile per plan, a press signs in (or uses one signed in); "Or add a key": a tile per lab, a press
+       opens its key in place under the tiles. The offer has a lede, the free models and no way back; Add another has Back */
     const keyTileOf = (tiles: readonly LabTile[], way: string | null): LabTile | undefined => (way ? tiles.find((t) => t.way === way || t.regions?.some((r) => r.way === way)) : undefined);
-    const drawAdd = (s: Extract<Screen, { k: 'model' }>): void => {
-      const plans = planTiles(states).filter((t) => !unavailableHere(states.get(t.way))), keys = keyTiles(states);
+    const drawTiles = (s: Extract<Screen, { k: 'model' }>): void => {
+      const plans = planTiles(states).filter((t) => !unavailableHere(states.get(t.way)) && !refused.has(t.way)), keys = keyTiles(states).filter((t) => !refused.has(t.way));
       const open = keyTileOf(keys, s.chosen);
       const opening = !!open && open.entry !== openedKey;
       openedKey = open?.entry ?? null;
@@ -372,23 +366,27 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const offline = !online();
       page({
         title: opts.title ?? 'A model to think with', flow: true,
+        ...(s.mode === 'offer' ? { lede: 'Use a plan you already pay for, or a key. Nothing is signed in on this computer yet.' } : {}),
         ...(offline ? { noticeHTML: kit.html.notice({ icon: 'clock', title: 'No internet right now.', text: ' Your answers are saved.', actions: [{ label: 'Try again', ghost: true, value: 'online' }] }) }
           : {}),
         ...(s.error && !offline ? { alertHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: s.error }) } : {}),
-        bodyHTML: '<div class="hx-fr__add" data-fr-models="all"' + (enter ? ' data-enter' : '') + '>' +
-          '<div class="hx-fr__part"' + at(0) + '>' + kit.html.sectionHead({ title: 'Use a plan you have', level: 2 }) + '</div>' +
-          kit.html.tiles({ variant: 'labs', label: 'Use a plan you have', tiles: plans.map((t) => ({ label: t.name, value: t.way, leadHTML: labMark(t.entry, { size: 24 }), ...word(t) })), ...(enter ? { enter: 1 } : {}), attrs: { 'data-fr-plans': '' } }) +
-          '<div class="hx-fr__part"' + at(plans.length + 1) + '>' + kit.html.sectionHead({ title: 'Or add a key', level: 2 }) + '</div>' +
-          kit.html.tiles({ variant: 'labs', compact: true, label: 'Or add a key', tiles: keys.map((t) => ({ label: t.name, value: t.way, leadHTML: labMark(t.entry, { size: 20 }), opens: t.kind === 'key', chosen: t === open, ...word(t) })), ...(enter ? { enter: plans.length + 2 } : {}), attrs: { 'data-fr-keys': '' } }) +
+        bodyHTML: '<div class="hx-fr__add" data-fr-models="' + s.mode + '"' + (enter ? ' data-enter' : '') + '>' +
+          (plans.length ? '<div class="hx-fr__part"' + at(0) + '>' + kit.html.sectionHead({ title: 'Use a plan you have', level: 2 }) + '</div>' +
+            kit.html.tiles({ variant: 'labs', label: 'Use a plan you have', tiles: plans.map((t) => ({ label: t.name, value: t.way, leadHTML: labMark(t.entry, { size: 24 }), ...word(t) })), ...(enter ? { enter: 1 } : {}), attrs: { 'data-fr-plans': '' } }) : '') +
+          (keys.length ? '<div class="hx-fr__part"' + at(plans.length + 1) + '>' + kit.html.sectionHead({ title: 'Or add a key', level: 2 }) + '</div>' +
+            kit.html.tiles({ variant: 'labs', compact: true, label: 'Or add a key', tiles: keys.map((t) => ({ label: t.name, value: t.way, leadHTML: labMark(t.entry, { size: 20 }), opens: t.kind === 'key', chosen: t === open, ...word(t) })), ...(enter ? { enter: plans.length + 2 } : {}), attrs: { 'data-fr-keys': '' } }) : '') +
           panel + '</div>',
-        actions: [...(open && open.kind === 'key' ? [{ label: 'Use ' + open.name, primary: true, value: 'use', busy: s.busy, disabled: !typedKey }] : []), { label: 'Back', value: 'back', disabled: s.busy }],
+        actions: [
+          ...(open && open.kind === 'key' ? [{ label: 'Use ' + open.name, primary: true, value: 'use', busy: s.busy, disabled: !typedKey }] : []),
+          ...(s.mode === 'offer' ? [{ label: 'Use the free models', value: 'free', disabled: s.busy }] : [{ label: 'Back', value: 'back', disabled: s.busy }])
+        ],
         skip: skip()
       });
       if (enter) root.querySelector('.k7-setup__acts')?.setAttribute('style', '--i:' + String(plans.length + Math.ceil(keys.length / 3) + 2));
-      if (opening) root.querySelector<HTMLElement>('#hx-fr-key')?.focus({ preventScroll: true });
+      if (opening) { root.querySelector<HTMLElement>('#hx-fr-key')?.focus({ preventScroll: true }); root.querySelector<HTMLElement>('.hx-fr__keyin')?.scrollIntoView?.({ block: 'nearest' }); }
     };
     const pressTile = (way: string): void => {
-      if (screen.k !== 'model' || screen.mode !== 'all' || screen.busy) return;
+      if (screen.k !== 'model' || screen.mode === 'found' || screen.busy) return;
       const plan = planTiles(states).find((t) => t.way === way);
       const key = plan ? undefined : keyTileOf(keyTiles(states), way);
       const t = plan ?? key;
@@ -561,7 +559,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     /* ───────── what the person does ───────── */
     root.addEventListener('click', (e) => {
       const t = e.target as Element;
-      const tile = t.closest<HTMLElement>('[data-fr-models="all"] .k7-tiles__lab');
+      const tile = t.closest<HTMLElement>('[data-fr-models] .k7-tiles__lab');
       if (tile) { pressTile(tile.dataset['value'] ?? ''); return; }
       const orow = t.closest<HTMLElement>('[data-fr-models] [data-kit~="OptionRow"]');
       if (orow && screen.k === 'model' && !screen.busy) { screen = { ...screen, chosen: orow.dataset['value'] ?? null, error: '' }; draw(); return; }

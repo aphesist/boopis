@@ -1,11 +1,11 @@
 {
  "a-key-in-place@dark": {
-  "sha": "df0e1fb6f5e4a069282497416b029ea8c07325aa",
+  "sha": "5fa6036f2fba766b1b54cae138efca52eefb8027",
   "w": 1440,
   "h": 900
  },
  "a-key-in-place@light": {
-  "sha": "698b847a445906fa958e0c1e5121b9606f8eb581",
+  "sha": "56c231b4c14c19510cc76fb297a1a9dad6417dcc",
   "w": 1440,
   "h": 900
  },
@@ -119,6 +119,16 @@
   "w": 1440,
   "h": 900
  },
+ "no-engine-with-its-install-command@dark": {
+  "sha": "7474b00c1195f6cded9a39da21841cd05a83ab2f",
+  "w": 1440,
+  "h": 900
+ },
+ "no-engine-with-its-install-command@light": {
+  "sha": "90a868314a5b74dfefd31949caa4cec8ad70509a",
+  "w": 1440,
+  "h": 900
+ },
  "o-p01-hello-no-guide-after-it@dark": {
   "sha": "9f5b1d32bc940a9d02e92481d2a95185210a139b",
   "w": 1440,
@@ -159,13 +169,33 @@
   "w": 1440,
   "h": 900
  },
+ "o-p03b-a-key-open@dark": {
+  "sha": "5fa6036f2fba766b1b54cae138efca52eefb8027",
+  "w": 1440,
+  "h": 900
+ },
+ "o-p03b-a-key-open@light": {
+  "sha": "56c231b4c14c19510cc76fb297a1a9dad6417dcc",
+  "w": 1440,
+  "h": 900
+ },
+ "o-p03b-a-key-refused@dark": {
+  "sha": "b43af8cb1d728c3fc8485de8b82b003d5ad25eb3",
+  "w": 1440,
+  "h": 900
+ },
+ "o-p03b-a-key-refused@light": {
+  "sha": "a0688049dbf42bb45aa2ae7a257bc7d4cf3b71d1",
+  "w": 1440,
+  "h": 900
+ },
  "o-p03b-nothing-found@dark": {
-  "sha": "136b3efba34cdddfb4154ec2bbc32564e6aae2eb",
+  "sha": "546f9c0278a584b411605ec17cc32ccf22eaff8f",
   "w": 1440,
   "h": 900
  },
  "o-p03b-nothing-found@light": {
-  "sha": "8a0f4beba1bac17c2254f69a8b6d13bcf8521022",
+  "sha": "eae2054902fa156438f20ae52483df9edc96f566",
   "w": 1440,
   "h": 900
  },
