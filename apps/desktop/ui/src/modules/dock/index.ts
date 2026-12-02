@@ -316,7 +316,8 @@ function layoutRow(snap = false): void {
   /* the end slots are as wide as their words: the ask pill's and "N more"'s count which bots fit (a hover never changes it), and a
      hovered bot's name and state take what the row leaves them */
   const a = asks(), askText = a.length ? askWords(a, nameOf) : null;
-  const rest = P.labels({ ask: askText, more: list.length > 1 ? list.length : null });
+  /* how many fit is counted from the words alone (never from fonts that may not have arrived): every render counts the same */
+  const rest = P.labels({ ask: askText, more: list.length > 1 ? list.length : null, estimate: true });
   const f = P.fit(list.length, room(), rest.slot || undefined);
   S.fitN = f.shown;
   drawMore(f.more);

@@ -61,7 +61,10 @@ let ctx: CanvasRenderingContext2D | null | undefined;
 const widths = new Map<string, number>();
 const sans = (): string => (typeof document !== 'undefined' && getComputedStyle(document.documentElement).getPropertyValue('--sans').trim()) || "'Geist', system-ui, sans-serif";
 /** a line of text's width in px at `size` and `weight` in the UI's sans; without a canvas (a test's jsdom) a generous estimate */
-export function textWidth(text: string, size: number, weight = 400, track = 0): number {
+export function textWidth(text: string, size: number, weight = 400, track = 0, estimate = false): number {
+  /* the estimate: about what a line of the UI's sans takes (Geist averages near 0.5 em), from the words alone; it never
+     depends on whether the fonts have arrived, so whatever counts with it counts the same in every render */
+  if (estimate) return text.length * size * (0.56 + track);
   const key = size + '|' + weight + '|' + track + '|' + text;
   const had = widths.get(key); if (had != null) return had;
   if (ctx === undefined) { try { ctx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null; } catch { ctx = null; } }
@@ -75,10 +78,11 @@ export function textWidth(text: string, size: number, weight = 400, track = 0): 
 export const forgetWidths = (): void => { widths.clear(); };
 const SLACK = 4;
 /** what the end slots and "N more" take for their words: the ask pill ("nina needs you"), a hovered bot's name and state, "N more" */
-export function dockLabels(o: { compact?: boolean; ask?: string | null; cap?: { name: string; state: string } | null; more?: number | null }): { slot: number; more: number } {
-  const pill = o.ask ? (o.compact ? 2 * 10 + 6 + 5 + textWidth(o.ask, 12) : 2 * 12 + 8 + 6 + textWidth(o.ask, 13)) : 0;   /* --gap-row or --sp-3 each side, the dot, the gap */
-  const cap = o.cap ? 2 * 4 + textWidth(o.cap.name, 13, 500) + 6 + textWidth(o.cap.state, 12) : 0;   /* --sp-1 each side, the name, --gap-s, the state's words */
-  const more = o.more ? 2 * 4 + textWidth(o.more + ' more', 13, 400, 0.015) : 0;   /* --sp-1 each side, the chip's words at --track-s */
+export function dockLabels(o: { compact?: boolean; ask?: string | null; cap?: { name: string; state: string } | null; more?: number | null; /** from the words alone (`textWidth`'s estimate): how many bots fit is counted this way, so it never changes with the fonts */ estimate?: boolean }): { slot: number; more: number } {
+  const tw = (t: string, size: number, weight = 400, track = 0): number => textWidth(t, size, weight, track, !!o.estimate);
+  const pill = o.ask ? (o.compact ? 2 * 10 + 6 + 5 + tw(o.ask, 12) : 2 * 12 + 8 + 6 + tw(o.ask, 13)) : 0;   /* --gap-row or --sp-3 each side, the dot, the gap */
+  const cap = o.cap ? 2 * 4 + tw(o.cap.name, 13, 500) + 6 + tw(o.cap.state, 12) : 0;   /* --sp-1 each side, the name, --gap-s, the state's words */
+  const more = o.more ? 2 * 4 + tw(o.more + ' more', 13, 400, 0.015) : 0;   /* --sp-1 each side, the chip's words at --track-s */
   return { slot: Math.ceil(Math.max(pill, cap, more) + (pill || cap || more ? SLACK : 0)), more: Math.ceil(more + (more ? SLACK : 0)) };
 }
 /** the open notch's height for what it holds */
@@ -116,7 +120,7 @@ export function dockPanel(open: NonNullable<DockOpts['open']>): string {
 }
 export function dock(o: DockOpts): string {
   const kind = o.kind ?? 'row';
-  const fit = fitRow(o.bots.length, o.room ?? DOCK_GEOMETRY.row.w, dockLabels({ ask: o.bots.some((b) => b.needs) ? '9 need you' : null, more: o.more ?? (o.bots.length > 6 ? o.bots.length : null) }).slot || undefined);
+  const fit = fitRow(o.bots.length, o.room ?? DOCK_GEOMETRY.row.w, dockLabels({ ask: o.bots.some((b) => b.needs) ? '9 need you' : null, more: o.more ?? (o.bots.length > 6 ? o.bots.length : null), estimate: true }).slot || undefined);
   const shown = o.bots.slice(0, fit.shown), more = o.more ?? fit.more;
   const hi = shown.findIndex((b) => b.id === o.hover), hovered = kind === 'open' ? undefined : shown[hi];
   const needs = shown.some((b) => b.needs) || o.bots.some((b) => b.needs);
