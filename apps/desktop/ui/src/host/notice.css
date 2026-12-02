@@ -1,10 +1,6 @@
 /* The startup notice (host/notice.ts): when the app cannot start, a layer over the whole window with the window's own title bar; in its
-   middle board S36's line (the kit's SystemLine), the code under it in small muted mono, and the engine's words behind Details.
+   middle board S36's line (the kit's SystemLine) and, where the engine is missing, the install command with Copy under it.
    Placement only: the looks are the kit's. */
 .hx-notice { position: fixed; inset: 0; z-index: var(--z-palette); display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--bg-2); color: var(--text); }
 .hx-notice__body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); padding: var(--sp-6) var(--sp-4); min-width: 0; }
-.hx-notice__code { display: block; margin: 0; font-size: var(--fs-2xs); line-height: var(--lh-xs); color: var(--text-dim); overflow-wrap: anywhere; text-align: center; }
-.hx-notice__body > [data-kit~="Disclosure"] { align-items: center; width: min(100%, var(--dialog-form)); }
-.hx-notice__body > [data-kit~="Disclosure"] > .k7-disc__sum { align-self: center; }
-.hx-notice__body > [data-kit~="Disclosure"] .k7-disc__after { align-items: center; }
-.hx-notice__reason { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); overflow-wrap: anywhere; text-align: center; }
+.hx-notice__body > [data-kit~="Well"] { width: min(100%, var(--setup-card-w)); margin-top: var(--sp-3); }
