@@ -337,7 +337,7 @@ export function codeHTML(lang: string, code: readonly string[], ctx: MarkdownCtx
     '<div class="ui-codeblock__head ui-corners" data-edge="both"><span class="ui-codeblock__lang">' + esc(name) + '</span><span class="ui-codeblock__n">' + esc(count) + '</span>' +
     button({ label: 'Wrap', size: 28, variant: 'ghost', tip: 'Wrap long lines', attrs: { 'aria-pressed': 'false', 'data-code': 'wrap' } }) +
     iconButton({ icon: 'copy', label: 'Copy the code', variant: 'ghost', tip: 'Copy', attrs: { 'data-tip-pos': 'top', 'data-code': 'copy' } }) + '</div>' +
-    '<pre class="ui-codeblock__pre" tabindex="0"' + attrs({ 'aria-label': name + ' code' }) + '><code>' + body + '</code></pre>' +
+    '<pre class="ui-codeblock__pre ui-scroll ui-scroll--x" tabindex="0"' + attrs({ 'aria-label': name + ' code' }) + '><code>' + body + '</code></pre>' +
     (folded ? '<div class="ui-codeblock__foot">' + button({ label: 'Show ' + (n - show) + ' more lines', size: 28, variant: 'ghost', attrs: { 'aria-expanded': 'false', 'data-more': String(n - show), 'data-code': 'fold' } }) + '</div>' : '') +
     '</div>';
 }
@@ -351,7 +351,7 @@ export function blockHTML(b: Block, ctx: MarkdownCtx = {}): string {
       const body = lines.slice(1, b.open ? undefined : -1);
       return codeHTML(f?.[2] ?? '', body, ctx);
     }
-    case 'h': { const m = HEAD.exec(lines[0] ?? ''); return '<p class="ui-md__h" role="heading" aria-level="' + Math.min(6, Math.max(3, (m?.[1] ?? '###').length + 2)) + '">' + inlineHTML(m?.[2] ?? '', ctx) + '</p>'; }
+    case 'h': { const m = HEAD.exec(lines[0] ?? ''); const depth = (m?.[1] ?? '###').length; return '<p class="ui-md__h" role="heading" data-h="' + Math.min(3, depth) + '" aria-level="' + Math.min(6, Math.max(3, depth + 2)) + '">' + inlineHTML(m?.[2] ?? '', ctx) + '</p>'; }
     case 'hr': return '<hr class="ui-md__hr">';
     case 'quote': {
       const paras: string[][] = [[]];

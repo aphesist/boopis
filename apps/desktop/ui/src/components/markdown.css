@@ -10,7 +10,7 @@
 
 /* ───────────── markdown (markdown.ts): what bots and agents write, one renderer for every conversation ─────────────
    The prose above, plus the styles the subset adds. Bold is 600 in --text-strong, italics are the bundled italic faces (fonts.ts),
-   struck text steps back; one heading size (14/600); quotes are a 2px rule and --text-dim; a hairline for ---. Links are words in
+   struck text steps back; three heading sizes (17, 15 and 14, all 600); quotes are a 2px rule and --text-dim; a hairline for ---. Links are words in
    --text-strong over a --line-strong underline (never brass, never an arrow: R-copy-4). */
 .ui-md { width: 100%; min-width: 0; }
 .ui-md p { text-wrap: pretty; }
@@ -21,6 +21,8 @@
 .ui-md__lists { margin: 0 0 var(--sp-3); }
 .ui-md__lists > :last-child { margin-bottom: 0; }
 .ui-md__h { margin: var(--sp-4) 0 var(--sp-2); font: 600 var(--fs-m)/var(--lh-tight) var(--sans); color: var(--text-strong); text-wrap: balance; }
+.ui-md__h[data-h="1"] { font: 600 var(--fs-xl)/var(--lh-xl) var(--sans); }   /* three steps (QA B13): # 17, ## 15 (the body's size, in 600), ### and below 14 */
+.ui-md__h[data-h="2"] { font: 600 var(--fs-l)/var(--lh-l) var(--sans); }
 .ui-md > .ui-md__h:first-child { margin-top: 0; }
 .ui-md__quote { margin: 0 0 var(--sp-3); padding: 0 0 0 var(--sp-3); border-left: 2px solid var(--line-strong); color: var(--text-dim); }
 .ui-md__quote p { margin: 0 0 var(--sp-1); }
@@ -49,7 +51,7 @@
 .ui-md { overflow-wrap: anywhere; }   /* a long link or name breaks inside the column, never past it */
 
 /* a code block: the well (--bg-0, mono 11/1.6), its language and line count, Wrap and Copy (the kit's ghost Button and IconButton) in its head,
-   sideways scroll by default, folded past 14 lines to 12 with "Show N more lines" (no fade mask), diffs in the add and del tints */
+   sideways scroll by default on the kit's scroller (`ui-scroll--x`: the bar shows while it scrolls, the edge fades), folded past 14 lines to 12 with "Show N more lines" (no fade mask), diffs in the add and del tints */
 .ui-codeblock { position: relative; --r-outer: var(--r-m); --pad: var(--pad-menu); width: 100%; min-width: 0; box-sizing: border-box; margin: 0 0 var(--sp-3); border-radius: var(--r-outer); --sq-bg: var(--bg-0); background: var(--sq-bg); }
 .ui-codeblock__head {
   display: flex; align-items: center; gap: var(--sp-3); min-height: calc(var(--corner-inset) * 2 + var(--corner-size)); box-sizing: border-box;
@@ -59,13 +61,13 @@
 .ui-codeblock [data-code="wrap"] { margin-left: auto; }
 .ui-codeblock [data-code="wrap"][aria-pressed="true"] { color: var(--text-strong); background: var(--current); }
 .ui-codeblock__pre {
-  margin: 0; padding: 0 var(--sp-4) var(--sp-4); overflow-x: auto; overscroll-behavior: contain; border-radius: 0 0 var(--r-outer) var(--r-outer);
+  margin: 0; padding: 0 0 var(--sp-4); border-radius: 0 0 var(--r-outer) var(--r-outer);
   font: 400 var(--fs-2xs)/1.6 var(--mono); letter-spacing: var(--track-mono); color: var(--text); white-space: pre; tab-size: 2;
 }
 .ui-codeblock[data-folded] .ui-codeblock__pre, .ui-codeblock:has(.ui-codeblock__foot) .ui-codeblock__pre { padding-bottom: var(--sp-2); }
 .ui-codeblock__pre:focus-visible { outline: none; }
 .ui-codeblock:has(.ui-codeblock__pre:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--corner-ring); }
-.ui-codeblock__pre > code { display: block; min-width: fit-content; font: inherit; letter-spacing: inherit; }
+.ui-codeblock__pre > code { display: block; min-width: fit-content; padding: 0 var(--sp-4); font: inherit; letter-spacing: inherit; }   /* the side room is the code's own, so a sideways scroll ends with it: the last character never meets the edge (QA B12) */
 .ui-codeblock[data-wrap] .ui-codeblock__pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ui-codeblock[data-wrap] .ui-codeblock__pre > code { min-width: 0; }
 .ui-codeblock__l { display: block; min-height: 1.6em; }

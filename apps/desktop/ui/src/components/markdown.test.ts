@@ -20,6 +20,14 @@ describe('markdown blocks', () => {
     expect(d.querySelector('img, b')).toBeNull();
     expect(d.textContent).toContain('<b>hi</b>');
   });
+  it('draws three heading steps, never one size (QA B13)', () => {
+    const d = dom(markdownHTML('# One\n\n## Two\n\n### Three\n\n#### Four'));
+    expect([...d.querySelectorAll('.ui-md__h')].map((h) => h.getAttribute('data-h'))).toEqual(['1', '2', '3', '3']);
+  });
+  it('a code block scrolls on the kit\'s scroller, not a bar of its own (QA B12)', () => {
+    const d = dom(markdownHTML('```js\nconst a = 1;\n```'));
+    expect(d.querySelector('.ui-codeblock__pre')?.className).toContain('ui-scroll--x');
+  });
   it('draws headings, rules, quotes, lists and tables', () => {
     const d = dom(markdownHTML('# Title\n\n---\n\n> **Before:** a\n> **After:** b\n\n- one\n- two\n  - nested\n3. three\n\n| a | b |\n|---|--:|\n| 1 | 2 |'));
     expect(d.querySelector('.ui-md__h')?.textContent).toBe('Title');
