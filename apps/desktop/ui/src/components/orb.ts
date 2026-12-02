@@ -35,15 +35,19 @@ export function oc<K extends keyof OrbAvatar>(o: Element | null | undefined, m: 
 export const orbIsStill = (o: Pick<OrbOpts, 'live' | 'still'>, size: number): boolean => (o.live ? false : (!!o.still || size <= 16));
 
 /** <span class="ui-orb"><orb-avatar …></span> as a string */
+/** the boopis bot is drawn in the theme's ink wherever it is drawn (kit `inkOrb`): its stored colour is the dark ink, which is the pill's own
+    ground in the dark theme (QA W1: the title pill and the details pane showed a dark orb on a dark ground) */
+export const isInkBot = (b: Pick<BotLike, 'id'>): boolean => b.id === 'boopis';
 export function orbHtml(b: BotLike, o: OrbOpts = {}): string {
   const size = o.size ?? 20, s = botState(o.state ? { ...b, state: o.state } : b);
   const still = orbIsStill(o, size);
   const look = lookAttrs(lookOf(b));   /* the one resolver: the bot's own look, else its name's */
+  const ink = isInkBot(b);
   const render = o.render && o.render !== size ? o.render : null;
   /* orb3 (ORBS.md §23): every bot carries the home orientation, which holds only at rest; at rest on a rest surface it wears the pose */
   const rest = !!o.rest, atRest = rest && s.reaction === 'idle';
   return '<span class="ui-orb"' + attrs({ 'data-bot': b.id, 'data-render': render ? '' : null, style: '--o:' + size + (render ? ';--r:' + render : ''), 'data-size': size >= 40 ? 'l' : null, 'data-orb-rest': rest ? '' : null }) + '>' +
-    '<orb-avatar' + attrs({ size: render ?? size, shape: look.shape, color: look.color, 'eye-color': look['eye-color'] ?? 'var(' + (o.surface ?? '--bg-2') + ')', 'data-surface': o.surface ?? null, home: HOME, 'face-scale': size <= FACE_SCALE_MAX ? '1.25' : null,
+    '<orb-avatar' + attrs({ size: render ?? size, shape: ink ? 'squircle' : look.shape, color: ink ? 'var(--text-strong)' : look.color, 'data-ink': ink ? '' : null, 'eye-color': look['eye-color'] ?? 'var(' + (o.surface ?? '--bg-2') + ')', 'data-surface': o.surface ?? null, home: HOME, 'face-scale': size <= FACE_SCALE_MAX ? '1.25' : null,
       /* at rest on a rest surface: the pose, drifting, its idle off; a bot in a state there is awake as the boards draw it (kit.js orb: lively, mode fixed) */
       reaction: atRest ? REST_REACTION : s.reaction, 'idle-motion': atRest ? 'off' : o.motion ?? (rest ? 'lively' : 'calm'), mode: atRest ? 'drift' : rest ? 'fixed' : o.mode ?? 'drift', static: still && !rest,
       jelly: rest ? '0' : !still && reduced() ? '.12' : !still ? '.25' : null,

@@ -8,7 +8,7 @@
    the palette, the dialogs) keep v6's tokens until their wave C branches move them; then the root moves up to the body. */
 import { emit } from '../../core/bus';
 import { $, frag } from '../../core/dom';
-import { drawnColour, esc, kit, lookOf, oc, paintLook } from '@boopis/ui';
+import { drawnColour, esc, isInkBot, kit, lookOf, oc, paintLook } from '@boopis/ui';
 import type { BotLike } from '@boopis/ui';
 import { data } from '../../data';
 import { loadChrome } from '../../core/settings';
@@ -135,8 +135,12 @@ function paintLead(pill: HTMLElement, lead: TitleLead): LeadKind {
     else {
       const wrap = orb.closest<HTMLElement>('.ui-orb');
       if (wrap && b.id) wrap.setAttribute('data-bot', b.id);   /* the bot's look changes reach it (repaintLook) */
-      const reshape = orb.getAttribute('shape') !== (b.shape ?? 'circle'), recolour = orb.getAttribute('color') !== drawnColour(b.color ?? '');
+      const ink = isInkBot(b), was = orb.hasAttribute('data-ink');
+      const reshape = ink ? !was : orb.getAttribute('shape') !== (b.shape ?? 'circle'), recolour = ink ? false : was || orb.getAttribute('color') !== drawnColour(b.color ?? '');
       paintLook(orb, lookOf(b));
+      /* the boopis bot wears the theme's ink and the next bot its own colour: the orb is the same element, so the mark follows the bot */
+      if (isInkBot(b)) { orb.setAttribute('data-ink', ''); orb.setAttribute('color', 'var(--text-strong)'); orb.setAttribute('shape', 'squircle'); }
+      else if (orb.hasAttribute('data-ink')) { orb.removeAttribute('data-ink'); paintLook(orb, lookOf(b)); }
       if (reshape) oc(orb, 'poke', 0.5, { react: false }); else if (recolour) oc(orb, 'blink');
       if (b.name) orb.setAttribute('label', b.name);
     }
