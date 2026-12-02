@@ -47,6 +47,8 @@ class FakeHermes {
   own: Record<string, Json> = { atlas: { look: { shape: 'triangle', color: '#f23b5a', eyes: 'pill' }, settings: { gov: 'ungoverned' } } };
   archived: Record<string, Json> = {};
   failProfilesList = false;
+  /** a create that answers only after this */
+  createGate: Promise<void> | null = null;
   /** a delete that waits for this before it removes the profile */
   deleteGate: Promise<void> | null = null;
   /** the plugin's read answers nothing, or reports a store it could not read */
@@ -77,7 +79,9 @@ class FakeHermes {
         this.profiles.push({ name: p['name'], path: HOME + '/profiles/' + p['name'], description: p['description'] });
         this.describes[p['name']] = { name: p['name'], description: p['description'], soul: p['soul'] ?? '', model: { provider: p['provider'] ?? '', default: p['model'] ?? '' }, skills: [], toolsets: [] };
         this.jobs[p['name']] = [];
-        return { ok: true, name: p['name'], path: HOME + '/profiles/' + p['name'], model_set: !!p['model'], mirrored: {}, warnings: [] };
+        const made = { ok: true, name: p['name'], path: HOME + '/profiles/' + p['name'], model_set: !!p['model'], mirrored: {}, warnings: [] };
+        /* the profile is on disk and the roster sees it before the call answers */
+        return this.createGate ? this.createGate.then(() => made) : made;
       }
       case 'profiles.configure': {
         const d = this.describes[p['name']] as Json;
@@ -618,6 +622,33 @@ describe('archived bots, restored from the Archived group and the palette', () =
     await done;
     expect(h.main.calls.find((c) => c.method === 'plugin.boopis.bots.delete')!.params).toEqual({ name: 'nina', confirm: 'nina' });
     expect(bots.source.snapshot().bots.map((b) => b.id)).toEqual(['atlas']);
+    expect(events.filter((e) => e.type === 'bot-archived')).toHaveLength(1);
+  });
+  it('a new bot left untouched while it is still being made never stands in the list: the roster sees its profile, and the discard hides it and deletes it once it exists (QA W2-07)', async () => {
+    const h = new FakeHermes();
+    let finish: () => void = () => undefined;
+    h.createGate = new Promise<void>((ok) => { finish = ok; });
+    const { bots, events } = await open(h);
+    const admin = bots.source.admin!;
+    const planned = admin.planCreate('Orion').profile;
+    const made = admin.create({ name: 'Orion', role: '', shape: 'circle', color: '#3b82f6', instructions: '' }, { model: null });
+    made.catch(() => undefined);
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    h.main.reconnect();   /* the roster is read while it is being made */
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(bots.source.snapshot().bots.map((b) => b.id), 'the roster showed it before it was made').toContain(planned);
+    const done = bots.source.discard!(planned);
+    await Promise.resolve();
+    expect(events.filter((e) => e.type === 'bot-archived').map((e) => (e as { id: string }).id), 'gone at once').toEqual([planned]);
+    expect(bots.source.snapshot().bots.map((b) => b.id)).not.toContain(planned);
+    expect(h.main.calls.some((c) => c.method === 'plugin.boopis.bots.delete'), 'not deleted while it is being made').toBe(false);
+    const created = events.filter((e) => e.type === 'bot-created').length;
+    finish();
+    await expect(made).rejects.toThrow(/discarded/);
+    await done;
+    expect(h.main.calls.find((c) => c.method === 'plugin.boopis.bots.delete')!.params).toEqual({ name: planned, confirm: planned });
+    expect(events.filter((e) => e.type === 'bot-created').length, 'it is not shown again').toBe(created);
+    expect(bots.source.snapshot().bots.map((b) => b.id)).not.toContain(planned);
     expect(events.filter((e) => e.type === 'bot-archived')).toHaveLength(1);
   });
   it('a discard whose delete fails puts the bot back with the next read, and says why', async () => {

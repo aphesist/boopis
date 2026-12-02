@@ -6,7 +6,9 @@
 <title>boopis</title>
 <link rel="icon" href="data:,">
 </head>
-<body>
+<body data-ui="v7">
+<!-- the first frame's ground in the saved theme: the body is a v7 root, and this classic script (public/early-theme.js; the CSP allows scripts of its own origin only) puts the saved theme on it before anything paints -->
+<script src="./early-theme.js"></script>
 <div id="hx-app" class="hx ui-root is-booting" data-tab="session" data-left="open" data-right="closed" data-dock="on">
 
   <!-- the floating chrome (DESIGN-SYSTEM.md v7 7, 19; the kit's WindowChrome, drawn by the shell at boot): no bar, a 56 px drag region -->

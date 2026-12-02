@@ -25,7 +25,7 @@ import { scheduleWords } from '../../data/cron';
 import { lineDiff, valueDiff } from '../../data/diff';
 import type { BotPatch, BotSessions, BotsAdmin, BotsEvent, BotsSource, BotsSnapshot, CreatePlan, PlannedWrite, RemovalNote, SchedulesSource } from '../../data/provider';
 import { emitter, feed, store } from '../../data/store';
-import type { ArchivedBot, Bot, BotCatalog, BotInfo, BotJob, BotSession, Schedule, ThreadMessage } from '../../data/types';
+import type { ArchivedBot, Bot, BotCatalog, BotDraft, BotInfo, BotJob, BotSession, Schedule, ThreadMessage } from '../../data/types';
 import type { CronManageResult, ModelOptionsResult, ProfileRow, ProfilesDescribeResult, SessionListRow } from '../../vendor/hermes-shared/gateway-contract.generated';
 import type { GatewayClient, GatewayEvent } from '../gateway';
 import { whenLabel } from '../map';
@@ -112,6 +112,8 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
   let rosterSeen = false;
   /** bots this module makes or restores itself, which it prepares in that flow */
   const preparing = new Set<string>();
+  /** the bots being made now, by profile: a discard of one waits for it to exist, then deletes it (QA W2-07) */
+  const making = new Map<string, Promise<unknown>>();
   const pending = new Set<Promise<unknown>>();
   const track = <T>(p: Promise<T>): Promise<T> => { pending.add(p); const done = (): void => { pending.delete(p); }; p.then(done, done); return p; };
 
@@ -394,35 +396,11 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       await loadDetail(id);
       return toBot(need(id)).info as BotInfo;
     },
-    async create(draft, opts) {
+    create(draft, opts) {
       const plan = planCreate(draft.name);
-      const params: Record<string, unknown> = { name: plan.profile, description: draft.role.trim(), no_alias: true };
-      if (draft.instructions.trim()) params['soul'] = draft.instructions.trim() + '\n';
-      /* made on the main profile's model; its own is set by the host once its home has its provider's plugin (the engine could
-         not resolve the provider for it before), and read back */
-      const next = opts.model ? await resolveFresh(opts.model) : null;
-      if (next && !deps.bridge) throw new Error(NO_MODEL_HOST);
-      preparing.add(plan.profile);
-      const made = await client.requestRaw('profiles.create', params).catch((e: unknown) => { preparing.delete(plan.profile); throw e; }) as { path?: string; warnings?: string[]; model_set?: boolean };
-      try {
-        /* a bot is ungoverned until the owner turns Governed on in its settings (ADR-0042) */
-        await plug('bots.write', { name: plan.profile, look: { shape: draft.shape, color: draft.color }, settings: { gov: OWN_SETTINGS.gov, workspace: OWN_SETTINGS.workspace }, ...(draft.name.trim() ? { display: draft.name.trim().slice(0, 64) } : {}) });   /* the name as typed: the slug is never shown */   /* no cap, and the plugin's default tiers until the owner chooses (ADR-0050) */
-      } catch (e) { log.warn('the new teammate’s own record was not saved', e); }
-      if (made.warnings?.length) log.warn('Hermes warned while making ' + plan.profile + ': ' + made.warnings.join(' '));
-      try {
-        await refreshRoster(); await prepare(plan.profile, true);
-        if (next && opts.model) {
-          const asked = opts.model;
-          /* it is made: a model it could not take is said on the bot, never as a bot that was not made */
-          await setModel(plan.profile, next, false).catch((e: unknown) => {
-            log.warn('a new teammate kept the main model', e);
-            noteSetup(plan.profile, ['it runs on the main profile’s model, not ' + asked + ': ' + why(e) + (e instanceof NeedsConfirmation ? ' Pick it in its settings to confirm it.' : '')]);
-          });
-        }
-      } finally { preparing.delete(plan.profile); }
-      const r = need(plan.profile);
-      await loadDetail(plan.profile);
-      return toBot(r);
+      const run = makeBot(plan, draft, opts);
+      making.set(plan.profile, run);
+      return run.finally(() => { making.delete(plan.profile); });
     },
     review(id, patch) {
       const r = need(id);
@@ -613,6 +591,38 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     reserved: ['default']
   });
   const sessionsOf: BotSessions = { open: (id, sessionId) => { need(id); return chat.open(id, sessionId); }, fresh: (id) => { chat.fresh(id); }, current: (id) => chat.current(id) };
+  /** makes the profile, its record, its model; one at a time per profile, so a discard can wait for it */
+  async function makeBot(plan: CreatePlan, draft: BotDraft & { instructions: string }, opts: { model: string | null }): Promise<Bot> {
+    const params: Record<string, unknown> = { name: plan.profile, description: draft.role.trim(), no_alias: true };
+    if (draft.instructions.trim()) params['soul'] = draft.instructions.trim() + '\n';
+    /* made on the main profile's model; its own is set by the host once its home has its provider's plugin (the engine could
+       not resolve the provider for it before), and read back */
+    const next = opts.model ? await resolveFresh(opts.model) : null;
+    if (next && !deps.bridge) throw new Error(NO_MODEL_HOST);
+    preparing.add(plan.profile);
+    const made = await client.requestRaw('profiles.create', params).catch((e: unknown) => { preparing.delete(plan.profile); throw e; }) as { path?: string; warnings?: string[]; model_set?: boolean };
+    try {
+      /* a bot is ungoverned until the owner turns Governed on in its settings (ADR-0042) */
+      await plug('bots.write', { name: plan.profile, look: { shape: draft.shape, color: draft.color }, settings: { gov: OWN_SETTINGS.gov, workspace: OWN_SETTINGS.workspace }, ...(draft.name.trim() ? { display: draft.name.trim().slice(0, 64) } : {}) });   /* the name as typed: the slug is never shown */   /* no cap, and the plugin's default tiers until the owner chooses (ADR-0050) */
+    } catch (e) { log.warn('the new teammate’s own record was not saved', e); }
+    if (made.warnings?.length) log.warn('Hermes warned while making ' + plan.profile + ': ' + made.warnings.join(' '));
+    try {
+      await refreshRoster(); await prepare(plan.profile, true);
+      if (next && opts.model) {
+        const asked = opts.model;
+        /* it is made: a model it could not take is said on the bot, never as a bot that was not made */
+        await setModel(plan.profile, next, false).catch((e: unknown) => {
+          log.warn('a new teammate kept the main model', e);
+          noteSetup(plan.profile, ['it runs on the main profile’s model, not ' + asked + ': ' + why(e) + (e instanceof NeedsConfirmation ? ' Pick it in its settings to confirm it.' : '')]);
+        });
+      }
+    } finally { preparing.delete(plan.profile); }
+    /* discarded while it was being made: it is not shown, and the discard that waits for this deletes it */
+    if (discarding.has(plan.profile)) throw new Error('This bot was discarded before it was made.');
+    const r = need(plan.profile);
+    await loadDetail(plan.profile);
+    return toBot(r);
+  }
   const source: BotsSource = {
     ...feed<BotsSnapshot, BotsEvent>(() => ({ bots: snapshotBots(), threads: emptyThreads() }), events),
     catalog,
@@ -632,14 +642,16 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     },
     create() { throw new Error('a bot is a folder of its own and is made with `admin.create`'); },
     archive(id) { admin.archive(id).catch((e: unknown) => { log.error('the bot was not archived', e); }); },
-    /* an untouched new bot the person left (QA W2-07): its row and orb go at once, as `bot-archived` says it, and the profile is deleted after;
-       the delete takes seconds, and until it ended the bot stood in the list and the dock. A delete that fails puts it back with the next read */
+    /* an untouched new bot the person left (QA W2-07): its row and orb go at once, as `bot-archived` says it, and the profile is deleted
+       after; the delete takes seconds, and a bot still being made is deleted when it exists. Until then it was in the list and the dock
+       as a ghost. A delete that fails puts the bot back with the next read */
     async discard(id) {
-      need(id);
       discarding.add(id);
-      recs.delete(id); chat.forget(id);
-      events.emit({ type: 'bot-archived', id });
+      const drop = (): void => { if (recs.delete(id)) { chat.forget(id); events.emit({ type: 'bot-archived', id }); } };
+      drop();
       try {
+        await making.get(id)?.catch(() => undefined);
+        drop();
         await closeLink(id);
         await plug('bots.delete', { name: id, confirm: id });
         await release(id);

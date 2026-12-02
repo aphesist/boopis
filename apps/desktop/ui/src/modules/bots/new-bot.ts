@@ -48,6 +48,10 @@ interface Flow {
   /** the message the first turn answers: drawn by the cards above it, so not again as a bubble */
   kick: string | null;
   left: boolean;
+  /** the profile the provider will make it as, known before it exists: a bot left untouched while it is still being made is discarded by it */
+  planned: string | null;
+  /** its discard was asked for already (left before it existed) */
+  discarded: boolean;
   made: Promise<string | null>;
   box: HTMLElement | null;
   /** the description and instructions, once written (tests read them) */
@@ -82,7 +86,7 @@ export function openNew(): void {
   const name = botNames.pick();
   const look = rollLook({ shapes: offeredShapes(), taken: S.bots.length ? S.bots : data().bots.snapshot().bots });
   const choice = modelChoices();
-  const f: Flow = F = { id: null, name, color: look.color, shape: look.shape, model: choice.value, cards: [{ card: Q1 }], elseFor: null, typed: null, busy: null, done: false, kick: null, left: false, made: Promise.resolve(null), box: null, written: null };
+  const f: Flow = F = { id: null, name, color: look.color, shape: look.shape, model: choice.value, cards: [{ card: Q1 }], elseFor: null, typed: null, busy: null, done: false, kick: null, left: false, planned: data().bots.admin?.planCreate(name).profile ?? null, discarded: false, made: Promise.resolve(null), box: null, written: null };
   S.fresh = standIn(f);
   S.draft = { name, role: '', color: f.color, shape: f.shape, tab: 'colour' };
   S.creating = true;
@@ -109,7 +113,7 @@ async function make(f: Flow): Promise<string | null> {
   const t0 = performance.now();
   while (!S.bots.some((b) => b.id === id) && performance.now() - t0 < 15000) await new Promise((ok) => window.setTimeout(ok, 50));
   if (!F || F === f) { S.creating = false; S.draft = null; }   /* a newer flow's draft is its own */
-  if (f.left) { void discard(id); return null; }
+  if (f.left) { if (!f.discarded) void discard(id); return null; }
   /* answered, then left (another tab, another New bot) before it arrived: the bot stays, and takes its look and name quietly */
   if (F !== f) { keepLeft(f, id); return id; }
   adopt(f, id);
@@ -161,6 +165,9 @@ export function leaveFresh(next?: string | null): void {
   S.fresh = null;
   if (S.creating) { S.creating = false; S.draft = null; markSelected(); }
   if (f.id) void discard(f.id);
+  /* still being made: its row and orb may already be there (the roster sees the profile first); the provider takes them away now and
+     deletes the bot as soon as it exists */
+  else if (f.planned) { f.discarded = true; void discard(f.planned); }
 }
 
 /* ───────── the chat's part: the head, the greeting, the cards ───────── */

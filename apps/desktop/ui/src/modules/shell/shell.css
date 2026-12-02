@@ -20,9 +20,10 @@
 @property --hx-shift      { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
 html, body { height: 100%; }
-/* the window's ground (owner test 1): until the script has put the theme's v7 ground on the body (syncV7Theme, the first thing main.ts
-   does), the page paints nothing and the window's own ground shows (the host sets it to the system scheme's v7 ground); the app's
-   root stays hidden until it is themed, so no frame shows v6's warm ground or the other scheme's */
+/* the window's ground (owner test 1, QA G6): the body is a v7 root (index.html) and takes the theme the app saved (public/early-theme.js puts it on the body,
+   the first thing in it), so the page's canvas is the theme's own ground, the one the host paints the window with, and not
+   the engine's default for a dark or a light page (a frame of #1e1e1e between the two). The app's root stays hidden until it is themed (syncV7Theme),
+   so no frame shows v6's warm ground or the other scheme's */
 body {
   margin: 0;
   background: transparent;
@@ -32,7 +33,7 @@ body {
   text-rendering: optimizeLegibility;
   overflow: hidden;
 }
-body[data-ui="v7"] { background: var(--bg-2); }
+body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 .hx:not([data-theme]) { visibility: hidden; }
 [hidden] { display: none !important; }
 

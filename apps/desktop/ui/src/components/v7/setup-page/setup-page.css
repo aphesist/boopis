@@ -43,6 +43,8 @@
   .k7-setup__title { white-space: normal; text-align: center; }
   .k7-setup__acts { position: static; translate: none; margin-top: var(--sp-5); max-width: calc(100% - 2 * var(--sp-5)); }
   .k7-setup__alert { position: static; translate: none; margin-top: var(--sp-3); }
+  /* a line that comes in under the actions pushes the way out down and the page scrolls: the body keeps its height, so nothing above moves (QA G4) */
+  .k7-setup:not([data-scene]) .k7-setup__body { flex-shrink: 0; }
   .k7-setup__skip { position: static; margin-top: var(--sp-3); }
 }
 @media (max-height: 760px), (max-width: 639px) { .k7-setup[data-flow] .k7-setup__skip { position: static; } }
