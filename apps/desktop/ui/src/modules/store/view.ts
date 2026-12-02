@@ -126,20 +126,24 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
   /* an item is board 15's row: its tile, its name, what it does (with "Not reviewed" first when nobody has), and at its end Get, or Open
      once it is installed; a word before it only where the person needs one (an update, taken down, a key it needs). Get and Open both
      open its page: installing starts there, with the review. */
-  function itemRow(item: StoreItem): string {
+  function itemRow(item: StoreItem, same?: ReadonlySet<string>): string {
     const st = stateOf(item, installedList(), updatesList()), w = endWord(item, st);
     const word = st === 'installed' ? '' : w.word;
+    /* two items of one name (a skill and the plugin that carries it) say which they are, so the rows are not twins (QA F9) */
+    const kind = same?.has(item.title) ? KIND_SHORT[item.kind] + ' · ' : '';
     return kit.html.listRow({
-      variant: 'item', title: item.title, sub: (item.tier === 'not-reviewed' ? 'Not reviewed · ' : '') + item.summary.trim(), ...tile(item),
+      variant: 'item', title: item.title, sub: kind + (item.tier === 'not-reviewed' ? 'Not reviewed · ' : '') + item.summary.trim(), ...tile(item),
       action: st ? 'Open' : 'Get', actionAttrs: { 'data-store-open': item.id, 'aria-label': (st ? 'Open ' : 'Get ') + item.title },
       ...(word ? { endHTML: kit.html.statusWord({ text: word, tone: w.tone === 'attention' ? 'owe' : 'neutral' }) } : {}),
       attrs: { [STORE_ITEM]: '', 'data-store-item-row': item.id }
     });
   }
+  /** the titles a list holds more than once */
+  const twins = (items: readonly StoreItem[]): ReadonlySet<string> => { const seen = new Set<string>(), dup = new Set<string>(); for (const i of items) { if (seen.has(i.title)) dup.add(i.title); seen.add(i.title); } return dup; };
   /** a list of rows under its head, two columns wide (board 15) */
   function rowsSection(id: string, label: string, items: readonly StoreItem[]): HTMLElement {
-    const s = el('section', { class: 'hx-store__group', 'aria-labelledby': id });
-    s.innerHTML = head(id, label) + '<div class="hx-store__grid" role="list" aria-labelledby="' + id + '">' + items.map(itemRow).join('') + '</div>';
+    const s = el('section', { class: 'hx-store__group', 'aria-labelledby': id }), dup = twins(items);
+    s.innerHTML = head(id, label) + '<div class="hx-store__grid" role="list" aria-labelledby="' + id + '">' + items.map((i) => itemRow(i, dup)).join('') + '</div>';
     kit.wire(s);
     return s;
   }

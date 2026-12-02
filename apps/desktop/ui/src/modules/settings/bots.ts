@@ -50,14 +50,15 @@ export function botsPage(): Page {
         control: actionsHTML(buttonHTML('Open', { attrs: { 'data-bot-open': b.id, 'aria-label': 'Open ' + b.name + '’s settings' } }),
           kit.html.iconButton({ icon: 'more', label: 'More for ' + b.name, variant: 'ghost', attrs: { 'data-bot-menu': b.id, 'aria-haspopup': 'menu' } })),
         attrs: { 'data-bot': b.id } })), { 'data-part': 'bots' })
-      : sectionOf('Your bots', kit.html.emptyState({ text: 'No bots yet.' }), { 'data-part': 'bots' });
+      : sectionOf('Your bots', kit.html.emptyState({ text: 'No bots yet.', action: 'New bot' }), { 'data-part': 'bots' });   /* the one action stands in the empty state (QA F4: a New bot button alone under it) */
     const change = last ? kit.html.systemLine({ icon: 'archive', text: last.what, action: 'Undo', attrs: { 'data-last': '' } }) : '';
     const arch = gone.length
       ? section('Archived', gone.map((a) => ({ label: a.was, sub: 'Archived' + (a.when ? ' ' + a.when : ''),
         control: actionsHTML(buttonHTML('Restore', { attrs: { 'data-bot-restore': a.id, 'aria-label': 'Restore ' + a.was } }), canDelete ? buttonHTML('Delete', { variant: 'ghost', attrs: { 'data-bot-delete': a.id, 'aria-label': 'Delete ' + a.was } }) : ''),
         attrs: { 'data-archived': a.id } })), { 'data-part': 'archived' }) : '';
     fill(body, defaults + yours + change + '<div data-part="delete"' + (deleting ? '' : ' hidden') + '></div>' +
-      '<div class="hx-set__acts hx-set__more">' + buttonHTML('New bot', { attrs: { 'data-new-bot': '' } }) + '</div>' + arch);
+      (list.length ? '<div class="hx-set__acts hx-set__more">' + buttonHTML('New bot', { attrs: { 'data-new-bot': '' } }) + '</div>' : '') + arch);
+    body.querySelector('[data-part="bots"] .k7-empty .k7-btn')?.setAttribute('data-new-bot', '');
     if (deleting) startDelete(deleting);
   }
   const host = (): HTMLElement => body.querySelector<HTMLElement>('[data-part="delete"]') as HTMLElement;

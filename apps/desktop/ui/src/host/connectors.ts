@@ -95,13 +95,13 @@ export function matches(query: string, ...fields: ReadonlyArray<string | null | 
   const text = fields.filter(Boolean).join(' ').toLowerCase();
   return words.every((w) => text.includes(w));
 }
-/** a collection entry as its row says it: by whom (unless the name says it) and what it does; its ways to run at the end, or
-    that it is added already (an installed connector of the same name, as the host names a collection install) */
+/** a collection entry as its row says it: what it does, with the room to say it (QA F9: the publisher's name took the line's start; the
+    install card and the search still name it); its ways to run at the end, or that it is added already (an installed connector of
+    the same name, as the host names a collection install) */
 export function collectionRow(c: Pick<ConnectorCatalogEntry, 'id' | 'name' | 'publisher' | 'description' | 'variants'>, installed: ReadonlySet<string>): { sub: string; end: string } {
-  const by = c.publisher.trim().toLowerCase() === c.name.trim().toLowerCase() ? '' : c.publisher;
   const ways = c.variants.map((v) => v.label.toLowerCase()).join(' · ');
   /* the ways it can run, by their own names while they are short; else how many there are (the menu names them) */
-  return { sub: [by, c.description.trim()].filter(Boolean).join(' · '), end: installed.has(c.id) ? 'added' : ways.length <= 24 ? ways : plural(c.variants.length, 'way') };
+  return { sub: c.description.trim(), end: installed.has(c.id) ? 'added' : ways.length <= 24 ? ways : plural(c.variants.length, 'way') };
 }
 
 /** the host reads every value as text: a form's values, whatever the field's type */

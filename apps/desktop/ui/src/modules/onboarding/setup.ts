@@ -6,7 +6,7 @@
 
    Replaces the v6 first-run view (`host/first-run.ts`: a checklist, the hub of every provider, a summary with the ladder, optional
    Connectors and Store steps): round 3 draws one model question, and the rest lives in Settings › Models and Connectors. */
-import { card as hostCard, kit, labMark, markHTML } from '@boopis/ui';
+import { card as hostCard, copyText, kit, labMark, markHTML } from '@boopis/ui';
 import type { SetupAction, SetupPageOpts } from '@boopis/ui';
 import '../cards';
 import { useFormsHost } from '../cards/forms-host';
@@ -250,11 +250,14 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         return;
       }
       if (stopped) {
-        return page({
+        /* the command has a Copy beside it (QA G3: a block to type out by hand) */
+        page({
           title: 'Getting boopis ready', lede: stopped.detail || stopped.title, mark: 'top', markState: 'sleeping',
-          ...(st.install_command ? { bodyHTML: kit.html.well({ kind: 'terminal', text: st.install_command }) } : {}),
+          ...(st.install_command ? { bodyHTML: kit.html.well({ kind: 'terminal', text: st.install_command }) + kit.html.button({ label: 'Copy', variant: 'ghost', size: 28, icon: 'copy', attrs: { 'data-copy-install': '' } }) } : {}),
           actions: [{ label: st.install_command ? 'Check again' : 'Try again', primary: true, value: 'retry' }], skip: skip()
         });
+        root.querySelector('[data-copy-install]')?.addEventListener('click', () => { if (st.install_command) void copyText(st.install_command); });
+        return;
       }
       if (st.done) return finish();
       void run(null);
