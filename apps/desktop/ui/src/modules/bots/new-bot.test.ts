@@ -7,7 +7,7 @@ import { data, setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import '../cards';
 import { S } from './model';
-import { flowForTests, NEW, openNew } from './new-bot';
+import { flowForTests, leaveFresh, NEW, openNew } from './new-bot';
 import { openBot } from './room';
 import { registered } from '../../core/registry';
 import './index';
@@ -82,6 +82,24 @@ describe('New bot: no form, the bot made at once', () => {
     expect(data().bots.snapshot().bots.some((b) => b.id === id)).toBe(false);
     expect(data().bots.archived.get().some((a) => a.was === id)).toBe(false);
     expect(document.querySelectorAll('.bt-rows [data-value="' + id + '"], [data-value="__draft"]')).toHaveLength(0);
+  });
+  it('a bot that is slow to arrive stays when its first card was answered and the person left before it came', async () => {
+    const bots = data().bots, real = bots.create.bind(bots), made: string[] = [];
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((ok) => { release = ok; });
+    (bots as { admin?: unknown }).admin = {
+      models: () => ['sonnet 5.5'], planCreate: () => ({ model: 'sonnet 5.5' }),
+      create: async (d: Parameters<typeof real>[0]) => { await gate; const b = real(d); made.push(b.id); return b; },
+      remove: async (id: string) => { await bots.discard?.(id); }
+    };
+    openNew(); await tick();
+    await choose('Code and reviews');
+    leaveFresh();   /* another tab */
+    openNew(); await tick();   /* and another New bot, the first one still on its way */
+    release(); await tick(); await tick();
+    expect(made.length).toBeGreaterThan(0);
+    expect(bots.snapshot().bots.some((b) => b.id === made[0])).toBe(true);   /* the answered one is not discarded */
+    (bots as { admin?: unknown }).admin = undefined;
   });
   it('a second New bot replaces an untouched first one, and draws its own chat', async () => {
     openNew(); await tick();

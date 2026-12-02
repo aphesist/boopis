@@ -108,10 +108,19 @@ async function make(f: Flow): Promise<string | null> {
   }
   const t0 = performance.now();
   while (!S.bots.some((b) => b.id === id) && performance.now() - t0 < 15000) await new Promise((ok) => window.setTimeout(ok, 50));
-  S.creating = false; S.draft = null;
-  if (f.left || F !== f) { void discard(id); return null; }
+  if (!F || F === f) { S.creating = false; S.draft = null; }   /* a newer flow's draft is its own */
+  if (f.left) { void discard(id); return null; }
+  /* answered, then left (another tab, another New bot) before it arrived: the bot stays, and takes its look and name quietly */
+  if (F !== f) { keepLeft(f, id); return id; }
   adopt(f, id);
   return id;
+}
+function keepLeft(f: Flow, id: string): void {
+  f.id = id;
+  const b = S.bots.find((x) => x.id === id);
+  if (b && (b.color !== f.color || b.shape !== f.shape)) { b.color = f.color; b.shape = f.shape; data().bots.update(id, { look: { color: f.color, shape: f.shape } }); }
+  if (b && b.name !== f.name) b.name = f.name;
+  if (b) updateRow(id);
 }
 /** the made bot takes the stand-in's place: the chat, the row, the pill; its look is the one shown now (rolled again meanwhile, maybe) */
 function adopt(f: Flow, id: string): void {
