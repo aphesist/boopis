@@ -47,6 +47,8 @@ class FakeHermes {
   own: Record<string, Json> = { atlas: { look: { shape: 'triangle', color: '#f23b5a', eyes: 'pill' }, settings: { gov: 'ungoverned' } } };
   archived: Record<string, Json> = {};
   failProfilesList = false;
+  /** a delete that waits for this before it removes the profile */
+  deleteGate: Promise<void> | null = null;
   /** the plugin's read answers nothing, or reports a store it could not read */
   failOwn = false;
   /** the hand-off skill: the host gives it when it prepares a bot (`bots::prepare`), so the UI never asks for it */
@@ -108,7 +110,12 @@ class FakeHermes {
         delete this.archived[p['name']]; this.jobs[was] = this.jobs[p['name']] ?? []; this.own[was] = this.own[p['name']] ?? {};
         return { name: was, path: row['path'], paused_jobs: paused };
       }
-      case 'plugin.boopis.bots.delete': { if (p['confirm'] !== p['name']) throw new Error('hx.bots.refused'); this.profiles = this.profiles.filter((x) => x['name'] !== p['name']); return { deleted: p['name'] }; }
+      case 'plugin.boopis.bots.delete': {
+        if (p['confirm'] !== p['name']) throw new Error('hx.bots.refused');
+        const done = (): Json => { this.profiles = this.profiles.filter((x) => x['name'] !== p['name']); return { deleted: p['name'] }; };
+        /* the real delete takes seconds: the profile is there until it ends */
+        return this.deleteGate ? this.deleteGate.then(done) : done();
+      }
       default: throw new Error('unknown method ' + method);
     }
   }
@@ -588,6 +595,38 @@ describe('archived bots, restored from the Archived group and the palette', () =
     await admin.remove('archived--hex', 'archived--hex');
     expect(h.main.calls.find((c) => c.method === 'plugin.boopis.bots.delete')!.params).toEqual({ name: 'archived--hex', confirm: 'archived--hex' });
     expect(bots.source.archived.get()).toEqual([]);
+  });
+  it('discarding an untouched new bot takes its row and orb away at once, while its profile is still being deleted (QA W2-07)', async () => {
+    const h = new FakeHermes();
+    let finish: () => void = () => undefined;
+    h.deleteGate = new Promise<void>((ok) => { finish = ok; });
+    const { bots } = await open(h);
+    const events: BotsEvent[] = [];
+    bots.source.subscribe((e) => { events.push(e); });
+    const done = bots.source.discard!('nina');
+    await Promise.resolve();
+    expect(events.filter((e) => e.type === 'bot-archived')).toEqual([{ type: 'bot-archived', id: 'nina' }]);
+    expect(bots.source.snapshot().bots.map((b) => b.id), 'gone before the delete ended').toEqual(['atlas']);
+    expect(h.profiles.some((p) => p['name'] === 'nina'), 'its profile is still there').toBe(true);
+    /* a read of the roster meanwhile still sees the profile and does not bring the bot back */
+    h.main.reconnect();
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(h.main.calls.filter((c) => c.method === 'profiles.list').length, 'the roster was read meanwhile').toBeGreaterThan(1);
+    expect(events.some((e) => e.type === 'bot-created'), 'not shown again as a ghost').toBe(false);
+    expect(bots.source.snapshot().bots.map((b) => b.id)).toEqual(['atlas']);
+    finish();
+    await done;
+    expect(h.main.calls.find((c) => c.method === 'plugin.boopis.bots.delete')!.params).toEqual({ name: 'nina', confirm: 'nina' });
+    expect(bots.source.snapshot().bots.map((b) => b.id)).toEqual(['atlas']);
+    expect(events.filter((e) => e.type === 'bot-archived')).toHaveLength(1);
+  });
+  it('a discard whose delete fails puts the bot back with the next read, and says why', async () => {
+    const h = new FakeHermes();
+    h.deleteGate = Promise.reject(new Error('the folder is busy'));
+    h.deleteGate.catch(() => undefined);
+    const { bots } = await open(h);
+    await expect(bots.source.discard!('nina')).rejects.toThrow('the folder is busy');
+    expect(bots.source.snapshot().bots.map((b) => b.id).sort()).toEqual(['atlas', 'nina']);
   });
   it('a restore the plugin refuses reaches the user as the plugin said it', async () => {
     const h = new FakeHermes();

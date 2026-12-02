@@ -120,6 +120,17 @@ describe('the rail', () => {
     expect(tile.querySelectorAll('orb-avatar')).toHaveLength(1);
     expect(q('.k7-rail__more', tile).getAttribute('data-more')).toBe('+2');
   });
+  it('a bot that goes (a new bot discarded) loses its tile at once, and the other tiles keep their elements and their orbs (QA W2-07)', async () => {
+    const gone = S.bots[1]!.id, stay = S.bots.filter((b) => b.id !== gone).map((b) => b.id);
+    const before = new Map(stay.map((id) => [id, q('.k7-tile[data-bot="' + id + '"] orb-avatar', rail())]));
+    const tile = q('.k7-tile[data-bot="' + gone + '"]', rail());
+    expect(tile).toBeTruthy();
+    const { data } = await import('../../data');
+    await data().bots.discard?.(gone);
+    expect(rail().querySelector('.k7-tile[data-bot="' + gone + '"]'), 'its tile is gone').toBeNull();
+    expect(tile.isConnected).toBe(false);
+    for (const id of stay) expect(q('.k7-tile[data-bot="' + id + '"] orb-avatar', rail()), 'the orb of ' + id + ' is the element it was').toBe(before.get(id));
+  });
   it('marks the open bot\'s tile, and follows a bot\'s state in place, on the same orb', async () => {
     const { openBot } = await import('./room');
     const id = S.bots[1]!.id;

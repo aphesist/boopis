@@ -18,4 +18,17 @@ describe('keyed reconciliation (owner test 1, 15)', () => {
     expect(host.querySelector('[data-bot="b"]')).toBeNull();
     expect(host.querySelector('[data-bot="c"]')?.textContent).toBe('C');
   });
+  it('a keyed node that is gone from the middle is removed and the ones after it keep their elements and their orbs (QA W2-07)', () => {
+    const host = document.createElement('div');
+    const tile = (id: string): string => '<button data-bot="' + id + '"><orb-avatar shape="circle" color="#111"></orb-avatar></button>';
+    host.innerHTML = tile('a') + tile('b') + tile('c') + tile('d');
+    const before = new Map([...host.querySelectorAll('[data-bot]')].map((e) => [e.getAttribute('data-bot'), e]));
+    const orbs = new Map([...host.querySelectorAll('[data-bot]')].map((e) => [e.getAttribute('data-bot'), e.querySelector('orb-avatar')]));
+    morph(host, tile('a') + tile('c') + tile('d'));
+    expect([...host.children].map((e) => e.getAttribute('data-bot'))).toEqual(['a', 'c', 'd']);
+    for (const id of ['a', 'c', 'd']) {
+      expect(host.querySelector('[data-bot="' + id + '"]'), id).toBe(before.get(id));
+      expect(host.querySelector('[data-bot="' + id + '"] orb-avatar'), id + ' orb').toBe(orbs.get(id));
+    }
+  });
 });

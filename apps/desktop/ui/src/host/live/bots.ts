@@ -178,6 +178,8 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     if (!before) events.emit({ type: 'bot-created', bot: after });
     else if (JSON.stringify(before) !== JSON.stringify(after)) events.emit({ type: 'bot', bot: after });
   };
+  /** the bots being discarded: gone from the list at once, their profile still being deleted */
+  const discarding = new Set<string>();
   let refreshing: Promise<void> | null = null;
   let again = false;
   /** reads the roster; callers that arrive meanwhile share the next read, so a burst of events costs two reads at most */
@@ -204,7 +206,8 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     profileNames = new Set(rows.map((r) => r.name));
     defaultHome = rows.find((r) => r.is_default)?.path ?? defaultHome;
     const mine = rows.filter((r) => !r.is_default && r.name !== 'default');
-    const live = mine.filter((r) => !isArchived(r.name, ownRecords.get(r.name)));
+    /* a bot being discarded is already gone from the list (`discard`): a read that still sees its profile does not bring it back */
+    const live = mine.filter((r) => !isArchived(r.name, ownRecords.get(r.name)) && !discarding.has(r.name));
     const gone = new Set([...recs.keys()].filter((id) => !live.some((r) => r.name === id)));
     const hadBefore = new Set(recs.keys());
     for (const row of live) {
@@ -629,7 +632,22 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     },
     create() { throw new Error('a bot is a folder of its own and is made with `admin.create`'); },
     archive(id) { admin.archive(id).catch((e: unknown) => { log.error('the bot was not archived', e); }); },
-    discard: (id) => admin.remove(id, id),
+    /* an untouched new bot the person left (QA W2-07): its row and orb go at once, as `bot-archived` says it, and the profile is deleted after;
+       the delete takes seconds, and until it ended the bot stood in the list and the dock. A delete that fails puts it back with the next read */
+    async discard(id) {
+      need(id);
+      discarding.add(id);
+      recs.delete(id); chat.forget(id);
+      events.emit({ type: 'bot-archived', id });
+      try {
+        await closeLink(id);
+        await plug('bots.delete', { name: id, confirm: id });
+        await release(id);
+      } finally {
+        discarding.delete(id);
+        await refreshRoster();
+      }
+    },
     archived: archivedNow,
     restore: restoreArchived,
     async runLimit(id) {

@@ -11,7 +11,7 @@ import { state } from '../../core/state';
 import { data } from '../../data';
 import { announceAttention, bot, group, initGroups, initModel, quietly, S } from './model';
 import { leadOrb, repaintOrbs } from './orbs';
-import { adoptDraftRow, drawGroups, makeRow, mountList, syncListVisibility, syncRail, syncRoving } from './list';
+import { adoptDraftRow, drawGroups, drawRail, makeRow, mountList, syncListVisibility, syncRail, syncRoving } from './list';
 import { allTurns, focusTurn, mountView, onBotsEvent, openBot, showNoBots, stopRun } from './room';
 import { leaveFresh, openNew } from './new-bot';
 import { onGroupsEvent, openGroup, repaintRoom, stopTalk } from './group-room';
@@ -40,6 +40,7 @@ function subscribeBots(): () => void {
       S.bots.push({ ...ev.bot });
       S.threads[ev.bot.id] ??= [];
       if (S.rowsEl) { const b = bot(ev.bot.id) as NonNullable<ReturnType<typeof bot>>; const row = adoptDraftRow(b) ?? makeRow(b); if (!row.isConnected) S.rowsEl.append(row); syncRoving(); }
+      drawRail();   /* the collapsed sidebar's tile comes in place: the tiles that stay keep their orbs (core/morph) */
       return;
     }
     if (ev.type === 'bot-archived') {
@@ -50,6 +51,7 @@ function subscribeBots(): () => void {
       /* the open bot went (archived or deleted here, or from Hermes's own command line): open the next, or the new-bot form */
       if (S.sel === ev.id) { if (S.sheetFor === ev.id) closeSettings(true); S.sel = S.bots[0]?.id ?? null; if (S.view === 'bot' && S.room) quietly(() => { if (S.sel) openBot(S.sel); else showNoBots(); }); }
       syncRoving();
+      drawRail();   /* its tile goes at once, in place: the other tiles keep their elements and their orbs (core/morph) */
       return;
     }
     onBotsEvent(ev, { announce: announceAttention });

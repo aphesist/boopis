@@ -4,7 +4,8 @@
    and its clock: only attributes and text that differ are written. A node with no match is inserted, one left over is removed. An orb
    (`orb-avatar`) is never entered and keeps the attributes its runtime writes (its reaction, its glance, its gaze); its look attributes
    follow the markup, so a look change is written in place and orb2 morphs to it. Elements are never moved: a keyed node found later in
-   the list is left where it is and the ones before it are replaced instead (moving an orb's element is taking it out and putting it
+   the list is left where it is and the ones before it are replaced instead, except one the new markup does not have at all, which is
+   removed so the nodes after it keep their elements (moving an orb's element is taking it out and putting it
    back, which WebKitGTK paints as a blank frame). */
 
 const ORB_LOOK = new Set(['shape', 'color', 'eye-color', 'size', 'label', 'surface', 'face-scale', 'home', 'shadow', 'still', 'static']);
@@ -50,7 +51,10 @@ function morphChildren(cur: ParentNode, next: ParentNode): void {
   const want = [...next.childNodes];
   let i = 0;
   for (const w of want) {
-    const c = cur.childNodes[i] ?? null;
+    let c = cur.childNodes[i] ?? null;
+    /* a keyed node the new markup no longer has (a bot that went) is removed, so the keyed nodes after it stay where they are with their
+       elements and their orbs, instead of each being replaced by a copy because it sits one place off */
+    while (c && !same(c, w) && keyOf(c) !== null && !want.some((x) => same(c as Node, x))) { const dead = c; c = c.nextSibling; dead.remove(); }
     if (c && same(c, w)) morphNode(c, w);
     else cur.insertBefore(w, c);
     i++;
