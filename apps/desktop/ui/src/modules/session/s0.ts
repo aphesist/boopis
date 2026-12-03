@@ -160,6 +160,7 @@ export function launchCanvas(v: LaunchView, act: LaunchActions): HTMLElement {
     (row ? '<div class="ss-new__launch" role="group" aria-label="How the session starts">' + row + '</div>' : '') + (first ? first.after : '') +
     /* no model yet (board S37): said kindly inside the canvas, with the sign-ins that exist one press away */
     (!first && v.folder !== null && v.model === null ? kit.html.block({ variant: 'offer', text: NO_MODEL, body: '', attrs: { role: 'group', 'aria-label': 'Sign in to a model' }, actions: LABS.map(([name, model]) => kit.html.button({ label: name, size: 28, leadHTML: markHTML(model, { size: 14, label: false }), attrs: { 'data-signin': name } })).join('') + kit.html.button({ label: 'More', size: 28, variant: 'ghost', attrs: { 'data-signin': '' } }) }) : '') + (first ? '' : waiting);
+  kit.wire(c);   /* its Actions group stacks when the room is too narrow for the row */
   c.addEventListener('keydown', (e) => { const r = (e.target as Element).closest<HTMLElement>('[data-open]'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });
   c.addEventListener('click', (e) => {
     const t = e.target as Element;

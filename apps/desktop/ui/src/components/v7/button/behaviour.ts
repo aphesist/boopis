@@ -39,18 +39,20 @@ const ACTS = new WeakSet<Element>();
 export function wireActions(g: HTMLElement): void {
   if (ACTS.has(g) || g.hasAttribute('data-column')) return;
   ACTS.add(g);
-  const host = g.parentElement;
+  let ro: ResizeObserver | null = null, watched: Element | null = null;
   const fit = (): void => {
+    const host = g.parentElement;   /* drawn in a fragment, it has none yet: it is read when it is placed */
     if (!host) return;
+    if (ro && watched !== host) { ro.observe(host); watched = host; }
     g.removeAttribute('data-stack');
-    const was = g.style.width;
-    g.style.width = 'max-content'; g.style.maxWidth = 'none';
+    const was = g.style.cssText;
+    g.style.cssText = was + ';width:max-content;max-width:none;flex:none';   /* as wide as the row needs, not shrunk by its host */
     const natural = g.getBoundingClientRect().width;
-    g.style.width = was; g.style.maxWidth = '';
+    g.style.cssText = was;
     const cs = getComputedStyle(host), room = host.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
     if (room > 0 && natural > room + 0.5) g.setAttribute('data-stack', '');
   };
+  if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(fit); ro.observe(g); }
   fit();
-  if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(fit); ro.observe(g); if (host) ro.observe(host); }
   void document.fonts?.ready.then(fit);
 }
