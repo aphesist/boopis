@@ -11,7 +11,7 @@ import { glyph } from './util';
 import { wire } from './wire';
 import { applyTheme, botFill, deriveAccent } from './theme/theme';
 /* the components, in the kit's order (contract.ts LAYERS): controls, inline, rows, blocks, surfaces, the thread, the composer, the dock */
-import { button, BUTTON_SIZES, BUTTON_VARIANTS, setBusy } from './button/button';
+import { actions, button, BUTTON_SIZES, BUTTON_VARIANTS, setBusy } from './button/button';
 import { wireHold } from './button/behaviour';
 import { iconButton, ICON_BUTTON_VARIANTS } from './icon-button/icon-button';
 import { kbd, kbdSpec, keyNames } from './kbd/kbd';
@@ -83,7 +83,7 @@ import { placeDock } from './dock/behaviour';
 import { cardHeight, fitRow, notchShape, slotRoomLeft } from './dock/shape';
 
 const html = {
-  button, iconButton, kbd, chip, segmented,
+  button, actions, iconButton, kbd, chip, segmented,
   selectorItem, switch: switchHTML, kbdSpec, field, tooltip, swatches,
   inlineChip, mark, statusWord, badge, statusLine, avatar,
   card, block, menu, menuRow, optionRow, listRow, sectionHead, commandPalette, commandPaletteList,
@@ -197,7 +197,7 @@ export const kit = {
   modViewCheck, modViewUpdate, modH, modLimits: MOD_LIMITS, sanitizeSvg
 };
 export type Kit = typeof kit;
-export type { ButtonOpts } from './button/button';
+export type { ActionsOpts, ButtonOpts } from './button/button';
 export type { IconButtonOpts } from './icon-button/icon-button';
 export type { KbdOpts } from './kbd/kbd';
 export type { ChipOpts } from './chip/chip';

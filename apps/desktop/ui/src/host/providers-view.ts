@@ -236,7 +236,7 @@ const plainButton = (a: Action, way: string, label: string): string => kit.html.
 const word = (state: ProviderState | null | undefined): string => kit.html.statusWord({ text: statusWord(state), tone: failed(state) ? 'red' : state?.status === 'connected' ? 'ok' : state?.status === 'error' ? 'owe' : 'neutral', attrs: { 'data-status': state?.status ?? 'unread' } });
 /** the host's words with `a command` as the kit's inline code, never raw backticks */
 export const withCode = (text: string): string => text.split('`').map((part, i) => (i % 2 ? kit.html.inlineChip({ kind: 'code', text: part }) : esc(part))).join('');
-const acts = (html: string): string => '<span class="hx-set__acts">' + html + '</span>';
+const acts = (lead: string, buttons: string): string => '<span class="hx-set__acts">' + lead + (buttons ? kit.html.actions({ buttonsHTML: buttons }) : '') + '</span>';
 /** the command line under a row: where to paste it, then the command as the kit's inline code */
 const installLine = (hint: InstallHint): string => `<p class="k7-page__note" data-install>In ${esc(hint.shell)}: <span class="k7-mono">${esc(hint.command)}</span></p>`;
 
@@ -244,7 +244,7 @@ const installLine = (hint: InstallHint): string => `<p class="k7-page__note" dat
 export function rowOpts(r: Row, canSignin: (w: Way) => boolean, calm = false): RowOpts {
   const actions = actionsFor(r.way, r.state, canSignin(r.way));
   /* the add-an-endpoint row is an action, not a state: it says no word */
-  const control = acts((r.way.kind === 'custom' ? '' : word(r.state)) + actions.map((a) => button(a, r.way.id, r.way.label, calm)).join(''));
+  const control = acts(r.way.kind === 'custom' ? '' : word(r.state), actions.map((a) => button(a, r.way.id, r.way.label, calm)).join(''));
   const sub = hintOf(r.way, r.state);
   return { label: r.way.label, ...(sub ? { subHTML: withCode(sub) } : {}), control, attrs: { 'data-row-way': r.way.id } };
 }
@@ -253,7 +253,7 @@ const rowNotes = (r: Row): string => (r.state?.install ? installLine(r.state.ins
 function endpointRow(s: ProviderState, calm = false): RowOpts {
   const slug = s.way.slice('custom.'.length);
   const sub = [s.base_url, s.detail].filter(Boolean).join(' ');
-  return { label: slug, ...(sub ? { sub } : {}), control: acts(word(s) + button({ do: 'remove', label: 'Remove', ghost: true }, s.way, slug, calm)), attrs: { 'data-row-way': s.way } };
+  return { label: slug, ...(sub ? { sub } : {}), control: acts(word(s), button({ do: 'remove', label: 'Remove', ghost: true }, s.way, slug, calm)), attrs: { 'data-row-way': s.way } };
 }
 /** a lab's section: its head (the lab's mark, its name, its terms behind the info button), a card of its ways, then an install line */
 export const blockHtml = (b: Block, canSignin: (w: Way) => boolean, calm = false): string =>

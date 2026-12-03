@@ -4,6 +4,7 @@ import type { BotLike } from '../../bot-state';
 import { scrollClass } from '../../scroll';
 import { orbHtml } from '../../orb';
 import { kitStack } from '../avatar/avatar';
+import { actions } from '../button/button';
 import { iconButton } from '../icon-button/icon-button';
 import { segmented } from '../segmented/segmented';
 import type { SegItem } from '../segmented/segmented';
@@ -49,7 +50,7 @@ export function pane(o: PaneOpts): string {
     /* a settings sheet: the title at the start and the close at the end, a scrolling body, the actions at the foot */
     return '<aside class="k7-pane"' + a + '><div class="k7-pane__head"><div class="k7-pane__title"><h2 class="k7-pane__name">' + esc(o.title ?? '') + '</h2>' +
       iconButton({ icon: 'close', label: o.closeLabel ?? 'Close', variant: 'tinted', ...(o.closeKeys ? { keys: o.closeKeys } : {}), attrs: { 'data-pane-close': '' } }) + '</div></div>' +
-      '<div class="k7-pane__body ' + scrollClass() + '">' + (o.body ?? '') + '</div>' + (o.foot ? '<div class="k7-pane__foot">' + o.foot + '</div>' : '') + '</aside>';
+      '<div class="k7-pane__body ' + scrollClass() + '">' + (o.body ?? '') + '</div>' + (o.foot ? '<div class="k7-pane__foot">' + actions({ buttonsHTML: o.foot }) + '</div>' : '') + '</aside>';
   }
   if (v === 'session') {
     const where = (o.folder ? glyph('folder') + '<span class="k7-mono k7-ell">' + esc(o.folder) + '</span>' : '') + (o.branch ? glyph('fork') + '<span class="k7-mono k7-ell">' + esc(o.branch) + '</span>' : '');

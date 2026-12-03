@@ -1,5 +1,6 @@
 /* Block: its view (typed props to markup) and its contract. Its look is block.css, its stories and tests stand beside it
    (docs/kit/RULES.md). */
+import { actions } from '../button/button';
 import { esc, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
@@ -11,7 +12,7 @@ export interface BlockOpts {
       kit Buttons as markup) */ variant?: U<'offer'>; text?: U<string>; actions?: U<string>;
 }
 export function block(o: BlockOpts): string {
-  const body = o.variant === 'offer' ? '<p class="k7-type-s k7-block__say">' + esc(o.text ?? '') + '</p><div class="k7-block__ways">' + (o.actions ?? '') + '</div>' + o.body : o.body;
+  const body = o.variant === 'offer' ? '<p class="k7-type-s k7-block__say">' + esc(o.text ?? '') + '</p><div class="k7-block__ways">' + actions({ buttonsHTML: o.actions ?? '' }) + '</div>' + o.body : o.body;
   return '<div class="k7-block"' + kitAttrs('Block', { 'data-sq': '', 'data-sq-mode': 'frame', 'data-variant': o.variant ?? null, ...(o.attrs ?? {}) }) + '>' + body + '</div>';
 }
 

@@ -119,3 +119,17 @@ board-drawn and legal words, each with its reason.
    (that a delete cannot be undone, that something leaves the computer).
 
 For example, "Cap per run": the hint "Pauses and asks you when it's reached.", the placeholder "No cap".
+
+## 8. Buttons
+
+One rule for every Button, in every container. The Button's own CSS keeps it, so no caller can break it. `pnpm lab:check`
+(`button.rule`, probe-v7.js) reads it on every story and state, at the lab's widths and in the 960 × 640 window, and blocks on it.
+
+1. **The label is centred**, across and on its optical vertical centre, within 1 px. It never touches or crosses the padding: the
+   label box stays at least the button's `--pad-btn*` from each edge.
+2. **A button never shrinks below its label plus its padding**, in a flex row or a grid, in any container (`min-width: max-content`
+   in `button.css`). A container that is too narrow scrolls or wraps its buttons; it never squeezes them.
+3. **Buttons in one action group** (siblings) **share a height and a size, and their edges line up.** Side by side they are equal
+   widths, each as wide as the longest label needs (or wider, where the group sets a minimum), with their tops level. Stacked they are
+   one width, on one left edge. The group is centred on its page's axis (SetupPage's actions are).
+4. **A disabled button keeps the exact size and position it has enabled.** Only its colours change.

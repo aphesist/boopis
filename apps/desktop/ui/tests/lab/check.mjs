@@ -60,6 +60,8 @@ const AREA = opt('area', '') ? opt('area', '').split(',').map(areaOf) : null;
 const STORY = opt('story', '');
 const STATE = opt('state', '');
 const ONLY_OVERLAY = flag('only-overlay');
+/* --only button.rule: just that check, at every width and in the short window, no forced states, axe, screenshots or stability (a fast loop for one rule) */
+const ONLY = opt('only', '');
 const JOBS = Number(opt('jobs', '3'));
 const DPR = Number(opt('dpr', '1'));   /* --dpr 1.6: the owner's fractional scale, as the device pixel ratio */
 const UPDATE = flag('update');
@@ -70,7 +72,7 @@ const DRAW_ONLY = flag('draw-only');
 const FORCES = ['hover', 'focus', 'active'];
 const FORCED_CHECKS = ['geometry.contain', 'concentric', 'tokens.computed', 'overlay', 'concentric.strict'];
 /* the v7 checks (probe-v7.js, LAB-v7 section 4); same-component is compared across renders below */
-const V7_CHECKS = ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep', 'centre', 'geometry.edges', 'geometry.apart'];
+const V7_CHECKS = ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep', 'centre', 'geometry.edges', 'geometry.apart', 'button.rule'];
 const MAX_CROPS = 900;
 /* while the v7 checks are report-only (LAB_V7_BLOCKING, gate.mjs), a v7 finding gets no crop: a crop is a full-page screenshot, and
    today's v6 screens' v7 findings would spend the run's time (and its 900 crops) on what the gate does not block on */
@@ -162,9 +164,11 @@ const settle = async (page, ms) => {
   await page.waitForTimeout(ms);
   await page.evaluate(() => (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))).catch(() => {});
 };
-async function setWidth(page, row, w) {
+const SHORT = { width: 960, height: 640 };
+async function setWidth(page, row, w) { return setWindow(page, row, w, w <= 390 ? 844 : 900); }
+async function setWindow(page, row, w, h) {
   const z = row.zoom || 1;
-  const size = { width: Math.round(w / z), height: Math.round((w <= 390 ? 844 : 900) / z) };
+  const size = { width: Math.round(w / z), height: Math.round(h / z) };
   const cur = page.viewportSize();
   if (cur && cur.width === size.width && cur.height === size.height) return;
   await page.setViewportSize(size);
@@ -318,7 +322,7 @@ async function checkRow(browser, origin, row, log) {
         if (!row.app && row.width && row.width + 48 > w) continue;   /* a fixed-width cell wider than this window: not meaningful */
         await setWidth(page, row, w);
         const where = preset + '/' + w;
-        const rest = await probe(page, null, row.overlayDecl, preset === presetsOf(row)[0] && w === 1440 && !skip('same-component'));
+        const rest = await probe(page, ONLY ? [ONLY] : null, row.overlayDecl, !ONLY && preset === presetsOf(row)[0] && w === 1440 && !skip('same-component'));
         /* the v7 kit's renders are compared among themselves: the v6 screens that draw the same job differently are wave C's */
         for (const [cls0, geom, el] of rest.sigs || []) { const cls = (isV7(row) ? 'kit ' : '') + cls0; let m = sigMap.get(cls); if (!m) sigMap.set(cls, (m = new Map())); let l = m.get(geom); if (!l) m.set(geom, (l = [])); if (!l.some((x) => x.row === row)) l.push({ row, el }); }
         if (rest.overlapMs != null) { overlapCost.n++; overlapCost.sum += rest.overlapMs; overlapCost.max = Math.max(overlapCost.max, rest.overlapMs); }
@@ -328,7 +332,7 @@ async function checkRow(browser, origin, row, log) {
         let c0 = crops;
         for (const f of rest.findings || []) { if (skip(f.check, f)) continue; const x = record(row, f, where); await cropFor(page, x, f); }
         await reopen(c0);
-        if (w === 1440 || (w === 390 && preset === 'catalog')) {
+        if (!ONLY && (w === 1440 || (w === 390 && preset === 'catalog'))) {
           for (const fs of FORCES) {
             c0 = crops;
             await page.evaluate((s) => window.__lab.force(null, s, true), fs);
@@ -339,7 +343,7 @@ async function checkRow(browser, origin, row, log) {
             await reopen(c0);
           }
         }
-        if (w === 1440 && AXE_ON && !whole('axe')) {
+        if (!ONLY && w === 1440 && AXE_ON && !whole('axe')) {
           for (const v of await axeRun(page)) for (const n of v.nodes) {
             if (skip('axe', { el: n.target + ' ' + v.id })) continue;   /* an axe finding's description: its target and the rule's id */
             const rect = await axeRect(page, n.target);
@@ -347,7 +351,7 @@ async function checkRow(browser, origin, row, log) {
             await cropFor(page, x, { rect });
           }
         }
-        if (w === 1440 && VISUAL && !whole('visual')) {
+        if (!ONLY && w === 1440 && VISUAL && !whole('visual')) {
           const buf = await shot(page, row);
           const bad = compareGolden(row, preset, buf);
           if (bad) { const x = record(row, { check: 'visual', msg: bad.msg, key: 'visual|' + preset }, where); x.diff = bad.diff ?? null; if (!x.crop) { const name = 'crops/' + (++crops) + '.png'; writeFileSync(join(REPORT, name), buf); x.crop = name; } }
@@ -355,8 +359,15 @@ async function checkRow(browser, origin, row, log) {
         }
       }
     }
+    /* the owner's smallest window, 960 x 640: where the first run's actions stand side by side and the page scrolls; the Button's rule is read there too */
+    if (!row.zoom && !(row.width && row.width + 48 > SHORT.width) && !skip('button.rule')) {
+      const preset = presetsOf(row)[0];
+      await page.evaluate((p) => window.__lab.preset(p), preset);
+      await setWindow(page, row, SHORT.width, SHORT.height);
+      for (const f of (await probe(page, ['button.rule'], row.overlayDecl)).findings || []) { if (skip(f.check, f)) continue; const x = record(row, f, preset + '/' + SHORT.width + 'x' + SHORT.height); await cropFor(page, x, f); }
+    }
     for (const e of page.errorsSeen) record(row, { check: 'errors', msg: e, key: 'errors|' + e.slice(0, 120) }, 'load');
-    if (!STABLE) return;
+    if (!STABLE || ONLY) return;
     /* render twice */
     if (!skip('stability.render')) {
       await page.evaluate(() => window.__lab.preset('catalog'));
@@ -383,7 +394,7 @@ async function checkRow(browser, origin, row, log) {
     log(row, Date.now() - t0);
   }
   /* interactions, with full motion, on a fresh load */
-  if (STABLE && !DRAW_ONLY && row.interact && typeof (row.allow || {})['stability.interact'] !== 'string') {
+  if (STABLE && !ONLY && !DRAW_ONLY && row.interact && typeof (row.allow || {})['stability.interact'] !== 'string') {
     const second = await openState(browser, origin, row, { motion: true });
     try {
       if (second.ready) {

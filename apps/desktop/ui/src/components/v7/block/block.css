@@ -7,7 +7,8 @@
 /* S37 (kit.css `.ns-hello`): an offer: 470 wide, 14 by 16 inside, the sentence centred and balanced over the ways, 10 apart */
 .k7-block[data-variant="offer"] { display: flex; flex-direction: column; gap: var(--gap-row); width: var(--offer-w); max-width: 100%; padding: var(--pad-chip) var(--sp-4); text-align: center; color: var(--text-dim); }
 .k7-block__say { margin: 0; text-wrap: balance; }
-.k7-block__ways { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap-s); }
+.k7-block__ways { display: flex; justify-content: center; }
+.k7-block__ways > .k7-acts { gap: var(--gap-s); }
 /* a text row inside starts 4 further in, so text keeps its 12 from the Block's start; a row that starts with a control does not
    (kit.css: `.qcard > *, .blk > *, .toolrow > * { padding-left: 4px }`, the start only: a row's end keeps the Block's own 8) */
 .k7-text { padding-inline-start: var(--pad-text); }

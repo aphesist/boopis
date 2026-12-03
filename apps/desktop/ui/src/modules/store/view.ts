@@ -352,7 +352,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     const hero = make('<div class="hx-store__hero" role="list" aria-label="' + it.title.replace(/[&<>"]/g, '') + '">' + kit.html.listRow({ variant: 'item', title: it.title, sub: meta, ...tile(it), ...(primary ? { action: primary, actionAttrs: { 'data-store-review': it.id, ...(blocked ? { 'aria-disabled': 'true', 'data-tip': store.can.reason ?? 'This build cannot install' } : {}) } } : {}), attrs: { [STORE_ITEM]: '' } }) + '</div>');
     /* an installed item's own actions: Roll back when a version is kept, Remove */
     const have = installedList().find((r) => r.item_id === it.id);
-    const acts = have ? make('<div class="hx-store__acts">' + [have.previous ? kit.html.button({ label: 'Roll back', size: 28, variant: 'tint', attrs: { 'data-store-rollback': it.id } }) : '', kit.html.button({ label: 'Remove', size: 28, variant: 'ghost', attrs: { 'data-store-remove': it.id } })].join('') + '</div>') : null;
+    const acts = have ? make('<div class="hx-store__acts">' + kit.html.actions({ buttonsHTML: [have.previous ? kit.html.button({ label: 'Roll back', size: 28, variant: 'tint', attrs: { 'data-store-rollback': it.id } }) : '', kit.html.button({ label: 'Remove', size: 28, variant: 'ghost', attrs: { 'data-store-remove': it.id } })].join('') }) + '</div>') : null;
     const body = el('div', { class: 'hx-store__sheet', 'aria-label': 'About ' + it.title, role: 'region' });
     body.innerHTML = facts;
     kit.wire(body);
@@ -416,7 +416,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     const rows = [...r.steps.map((s) => ({ label: s.name, value: s.ok ? 'done' : 'failed', ...(s.note ? { sub: s.note } : {}) })), ...r.notes.map((n) => ({ label: n, wrap: true }))];
     const box = make('<section class="hx-store__facts" aria-labelledby="hx-store-done">' + head('hx-store-done', `${r.title ?? r.item_id} is installed`) + kit.html.card({ variant: 'settings', rows }) +
       (r.restart_needed ? kit.html.notice({ text: 'The engine restarts when no turn is running.' }) : '') + '<div class="hx-store__acts">' +
-      kit.html.button({ label: 'See what is installed', variant: 'primary', size: 28, attrs: { 'data-store-done': 'installed' } }) + kit.html.button({ label: 'Back to the store', variant: 'ghost', size: 28, attrs: { 'data-store-done': 'back' } }) + '</div></section>');
+      kit.html.actions({ buttonsHTML: kit.html.button({ label: 'See what is installed', variant: 'primary', size: 28, attrs: { 'data-store-done': 'installed' } }) + kit.html.button({ label: 'Back to the store', variant: 'ghost', size: 28, attrs: { 'data-store-done': 'back' } }) }) + '</div></section>');
     box.querySelector('[data-store-done="installed"]')?.addEventListener('click', () => { show('installed'); });
     box.querySelector('[data-store-done="back"]')?.addEventListener('click', () => { show(from === 'installed' ? 'installed' : 'browse'); });
     into.replaceChildren(box);

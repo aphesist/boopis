@@ -23,7 +23,7 @@
      Svg      sanitised (svg.ts), its colours through the same map as Text. */
 import { iconNames } from '../../icons';
 import { markdownHTML } from '../../markdown';
-import { button } from '../button/button';
+import { actions, button } from '../button/button';
 import { diffView } from '../diff-view/diff-view';
 import type { DiffLine } from '../diff-view/diff-view';
 import { field } from '../field/field';
@@ -142,7 +142,10 @@ function buildBox(p: Props, kids: readonly ModChild[], path: string): string {
   if (p['overflow'] === 'hidden') paint.set('overflow', 'hidden');
   const lab = str(p['aria-label']) || str(p['label']);
   return '<div class="k7-mv__box"' + attrs({ 'data-border': border ? '' : null, 'data-filled': filled ? '' : null, role: lab ? 'group' : null, 'aria-label': lab || null, ...paint.attrs() }) + '>' +
-    kids.map((c, i) => build(c, path + '.' + i)).join('') + '</div>';
+    /* a box of nothing but labelled Buttons is the kit's Actions group: one height and one width (RULES.md section 8) */
+    (kids.length > 1 && kids.every((c) => typeof c === 'object' && c !== null && (c as ModElement).type === 'Button' && !!((c as ModElement).props?.['label'] != null || textOf(kidsOf(c as ModElement))))
+      ? actions({ buttonsHTML: kids.map((c, i) => build(c, path + '.' + i)).join('') })
+      : kids.map((c, i) => build(c, path + '.' + i)).join('')) + '</div>';
 }
 
 function buildText(node: ModElement, path: string): string {

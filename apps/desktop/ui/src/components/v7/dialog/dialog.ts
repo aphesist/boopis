@@ -1,6 +1,6 @@
 /* Dialog: its view (typed props to markup) and its contract. Its look is dialog.css, its stories and tests stand beside it
    (docs/kit/RULES.md). */
-import { button } from '../button/button';
+import { actions, button } from '../button/button';
 import { iconButton } from '../icon-button/icon-button';
 import { attrs, esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
@@ -28,7 +28,7 @@ export function dialog(o: DialogOpts): string {
     ? '<nav class="k7-dialog__nav" aria-label="' + esc(o.title) + '">' + (o.nav ?? []).map((n) => '<button class="k7-reset k7-dialog__navrow" type="button"' + attrs({ 'aria-current': n.current ? 'page' : null, 'data-page': n.value, 'aria-label': n.label, ...(n.attrs ?? {}) }) + '>' + glyph(n.icon) + '<span class="k7-ell">' + esc(n.label) + '</span></button>').join('') + '</nav>' +
       '<div class="k7-dialog__page"' + attrs(o.pageAttrs ?? {}) + '>' + o.body + '</div>'
     : '<h2 class="k7-dialog__title" id="' + esc(id) + '-t">' + esc(o.title) + '</h2><div class="k7-dialog__body">' + o.body + '</div>' +
-      ((o.actions ?? []).length ? '<div class="k7-dialog__foot">' + (o.actions ?? []).map((x) => button({ label: x.label, variant: x.variant ?? 'secondary', size: 32, menuLabel: x.label + ' options', ...(x.tip ? { tip: x.tip } : {}), ...(x.disabled ? { attrs: { 'aria-disabled': 'true', 'data-disabled': '' } } : {}) })).join('') + '</div>' : '');
+      ((o.actions ?? []).length ? '<div class="k7-dialog__foot">' + actions({ buttonsHTML: (o.actions ?? []).map((x) => button({ label: x.label, variant: x.variant ?? 'secondary', size: 32, menuLabel: x.label + ' options', ...(x.tip ? { tip: x.tip } : {}), ...(x.disabled ? { attrs: { 'aria-disabled': 'true', 'data-disabled': '' } } : {}) })).join('') }) + '</div>' : '');
   const dlg = '<div class="k7-dialog"' + kitAttrs('Dialog', { role: 'dialog', 'aria-modal': 'true', 'data-variant': v, id, 'aria-labelledby': v !== 'large' ? id + '-t' : null, 'aria-label': v === 'large' ? o.title : null, 'data-sq': '', 'data-sq-mode': 'surface', ...(o.attrs ?? {}) }) + '>' + inner + close + '</div>';
   return o.scrim === false ? dlg : '<div class="k7-scrim" data-layer-host>' + dlg + '</div>';
 }

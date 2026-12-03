@@ -4,7 +4,7 @@
    ui:change {value} (Segmented, Switch, Chip, a check Row), ui:commit (a hold finished), ui:toggle {open} (Disclosure, Card's danger
    zone, FilesCard, DiffView). State lives in ARIA and data attributes (R-state-2). */
 import { wireRestOrb } from './avatar/behaviour';
-import { wireHold } from './button/behaviour';
+import { wireActions, wireHold } from './button/behaviour';
 import { wireCheckRow, wireRowAction } from './card/behaviour';
 import { wireChip } from './chip/behaviour';
 import { wireCommandPalette } from './command-palette/behaviour';
@@ -31,6 +31,7 @@ const WIRES: ReadonlyArray<readonly [string, (el: HTMLElement) => void]> = [
   ['.k7-switch', (el) => wireSwitch(el as HTMLButtonElement)],   /* switch/ */
   ['.k7-chip', (el) => wireChip(el as HTMLButtonElement)],       /* chip/ */
   ['.k7-swatches[role="radiogroup"]', wireSwatches],              /* swatches/ */
+  ['.k7-acts', wireActions],                                      /* button/: a group of buttons that stand together */
   ['[data-hold]', wireHold],                                      /* button/: a Button or Chip that holds */
   ['[data-disclose]', wireDisclosure],                            /* disclosure/: and every collapsed summary */
   ['[data-kit~="Menu"]', wireMenu],                               /* menu/ */

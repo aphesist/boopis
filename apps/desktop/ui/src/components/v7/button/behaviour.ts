@@ -31,3 +31,16 @@ export function wireHold(b: HTMLElement): void {
   b.addEventListener('blur', () => { if (armed) disarm(); });
   b.addEventListener('keyup', (e) => { if (e.key === ' ') stop(); });
 }
+
+/** an Actions group (RULES.md section 8): in a row it is equal columns; when the room is too narrow for the row it stacks, one width, so no
+    Button is squeezed. Read again when the room changes, and when the faces load */
+export function wireActions(g: HTMLElement): void {
+  const host = g.parentElement;
+  const fit = (): void => {
+    g.removeAttribute('data-stack');
+    if (g.scrollWidth > g.clientWidth + 1) g.setAttribute('data-stack', '');
+  };
+  fit();
+  if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(fit); ro.observe(g); if (host) ro.observe(host); }
+  void document.fonts?.ready.then(fit);
+}

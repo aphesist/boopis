@@ -35,8 +35,8 @@ export const selectHTML = (name: string, label: string, value: string, leadHTML?
 export const valueHTML = (text: string, attrs?: Record<string, string>): string =>
   '<span class="k7-row__value"' + attrsOf(attrs) + '>' + esc(text) + '</span>';
 
-/** buttons at a row's end, 28 tall, 8 apart */
-export const actionsHTML = (...buttons: string[]): string => '<span class="hx-set__acts">' + buttons.filter(Boolean).join('') + '</span>';
+/** buttons at a row's end: the kit's Actions group (28 tall, 8 apart, one width: RULES.md section 8) */
+export const actionsHTML = (...buttons: string[]): string => '<span class="hx-set__acts">' + (buttons.some(Boolean) ? kit.html.actions({ buttonsHTML: buttons.filter(Boolean).join('') }) : '') + '</span>';
 /** a button in a row: tinted by default (a card is raised: a raised button on it would paint the same, R-colour), 28 tall */
 export const buttonHTML = (label: string, o: { variant?: 'primary' | 'ghost' | 'tint' | 'danger'; attrs?: Record<string, string | null> } = {}): string =>
   kit.html.button({ label, variant: o.variant ?? 'tint', size: 28, ...(o.attrs ? { attrs: o.attrs } : {}) });

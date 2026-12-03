@@ -1,6 +1,9 @@
 /* The first run never dead-ends (QA on 0.1.10, G1 and G2): Skip, pressed at every step (the welcome, the model question, no engine, a
    model the engine refused), lands in the app. The real module over a scripted host (`?firstrun=`, the e2e build only). */
+import { fileURLToPath } from 'node:url';
 import { check, scenario } from './harness.mjs';
+
+const PROBE_V7 = fileURLToPath(new URL('../lab/probe-v7.js', import.meta.url));
 
 export async function firstRun(env) {
   const s = scenario(env);
@@ -9,11 +12,28 @@ export async function firstRun(env) {
       const page = await s.fresh({ q: 'firstrun=' + script, settle: 300, ready: false });
       await page.waitForSelector('.hx-first-run [data-setup="skip"]', { timeout: 15000 });
       for (const b of before) { await page.click('.hx-first-run [data-setup="' + b + '"]'); await page.waitForTimeout(900); }
-      const refusedNote = script === 'refused' ? await page.evaluate(() => document.querySelector('.hx-first-run .k7-setup [data-kit~="Notice"]')?.textContent?.trim() ?? '') : '';
+      const refusedNote = script === 'refused' ? await page.evaluate(() => document.querySelector('.hx-first-run .k7-setup__alert')?.textContent?.trim() ?? '') : '';
       await page.click('.hx-first-run [data-setup="skip"]');
       await page.waitForFunction(() => !document.querySelector('.hx-first-run') && !!window.__hx, null, { timeout: 15000 }).catch(() => undefined);
       const r = await page.evaluate(() => ({ gone: !document.querySelector('.hx-first-run'), app: !document.getElementById('hx-app')?.classList.contains('is-booting') }));
       check('first-run', `Skip at ${script} lands in the app` + (script === 'refused' ? ', after the refusal brought the model question back with one sentence' : ''), r.gone && r.app && (script !== 'refused' || refusedNote === 'This engine does not include the Claude subscription.'), { ...r, refusedNote });
+    });
+  }
+  /* the Button's rule (docs/kit/RULES.md, section 8) on the model step the owner photographed: a refused key at 960 x 640 and at 1280 x 840,
+     the error one line of plain red text under the actions */
+  for (const [w, h] of [[960, 640], [1280, 840]]) {
+    await s.safe('first-run', async () => {
+      const page = await s.fresh({ q: 'firstrun=refused', settle: 300, ready: false, w, h });
+      await page.waitForSelector('.hx-first-run [data-setup="start"]', { timeout: 15000 });
+      await page.click('.hx-first-run [data-setup="start"]'); await page.waitForTimeout(900);
+      await page.click('.hx-first-run [data-setup="use"]'); await page.waitForTimeout(900);
+      await page.addScriptTag({ path: PROBE_V7 });
+      const r = await page.evaluate(() => {
+        const e = document.querySelector('.hx-first-run .k7-setup__alert'), cs = e && getComputedStyle(e);
+        const found = window.__labProbeV7.run({ scope: '.hx-first-run', checks: ['button.rule'], targets: {} }).findings.map((f) => f.msg);
+        return { text: e?.textContent?.trim() ?? '', plain: !!cs && cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.boxShadow === 'none' && cs.borderTopWidth === '0px' && e.children.length === 0, live: e?.getAttribute('role'), found };
+      });
+      check('first-run', `the refused key is one line of plain red text under the actions, and every button holds the rule, at ${w} x ${h}`, r.text.length > 0 && r.plain && r.live === 'alert' && r.found.length === 0, r);
     });
   }
   await s.close();

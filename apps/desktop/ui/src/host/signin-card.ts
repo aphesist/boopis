@@ -152,9 +152,9 @@ export function mountSigninCard(host: HTMLElement, bridge: SigninBridge, copy: S
     waiting = true;
     const kids: Node[] = [
       el('p', { role: 'status', style: 'margin:0', 'data-waiting': '' }, 'Finish signing in in your browser.'),
-      el('div', { style: 'display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center' },
+      kit.wire(el('div', { class: 'k7-acts' },
         button('Open the page again', 'primary', () => { void bridge.open(page.url); }, { 'data-act': 'open' }),
-        button('Cancel', 'ghost', () => { void bridge.cancel(); }, { 'data-act': 'cancel' }))
+        button('Cancel', 'ghost', () => { void bridge.cancel(); }, { 'data-act': 'cancel' })))
     ];
     if (page.code !== '') {
       const copied = el('span', { role: 'status', style: 'color:var(--text-dim);font:var(--fs-2xs)/1.45 var(--sans)' });

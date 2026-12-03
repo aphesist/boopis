@@ -70,7 +70,7 @@
 
   function run(o) {
     const T = o.targets || {};
-    const want = new Set(o.checks || ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep', 'contrast.accent', 'centre', 'geometry.edges', 'geometry.apart']);
+    const want = new Set(o.checks || ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep', 'contrast.accent', 'centre', 'geometry.edges', 'geometry.apart', 'button.rule']);
     const scope = o.scope ? document.querySelector(o.scope) : (window.__lab && window.__lab.scope && window.__lab.scope()) || document.body;
     if (!scope) return { findings: [], sigs: [] };
     /* the story's cell: a stage state's cell (or the scope it names apart from the cell), an app state's window */
@@ -322,6 +322,73 @@
           const b = it.getBoundingClientRect();
           if (a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5) add('geometry.apart', pill, 'the title pill overlaps ' + describe(it));
         }
+      }
+    }
+
+    /* button.rule: the Button's rule (docs/kit/RULES.md, section 8). The label is centred, and never touches or crosses the padding; a
+       button is never narrower than its label plus its padding; a disabled button keeps the size and place it has enabled; the buttons
+       of one group share a height and their edges line up (a row's tops and bottoms, a column's left and right) */
+    if (want.has('button.rule')) {
+      for (const b of scope.querySelectorAll('.k7-btn')) {
+        if (!inScope(b)) continue;
+        const cs = getComputedStyle(b), z = zoomOf(b), r = b.getBoundingClientRect();
+        const padL = px(cs.paddingLeft) * z, padR = px(cs.paddingRight) * z;
+        const items = [...b.children].filter((c) => !c.matches('.k7-btn__sweep') && c.getBoundingClientRect().width > 0);
+        if (items.length) {
+          const boxes = items.map((c) => c.getBoundingClientRect());
+          const lo = Math.min(...boxes.map((x) => x.left)), hi = Math.max(...boxes.map((x) => x.right));
+          const label = b.querySelector('.k7-btn__label') || items[0], lb = label.getBoundingClientRect();
+          const need = hi - lo + padL + padR;
+          if (need > r.width + 0.5 || b.scrollWidth > b.clientWidth + 1) add('button.rule', b, `the button is ${r1(Math.max(need - r.width, b.scrollWidth - b.clientWidth))}px narrower than its label plus its padding`);
+          else if (lo < r.left + padL - 0.5 || hi > r.right - padR + 0.5) add('button.rule', b, `the label stands ${r1(lo - r.left)}px from the left edge and ${r1(r.right - hi)}px from the right, inside a padding of ${r1(padL)}px`);
+          const dx = (lo + hi) / 2 - (r.left + r.right) / 2, dy = (lb.top + lb.bottom) / 2 - (r.top + r.bottom) / 2;
+          if (Math.abs(dx) > 1) add('button.rule', b, `the label sits ${r1(dx)}px off the button's horizontal centre`);
+          if (Math.abs(dy) > 1) add('button.rule', b, `the label sits ${r1(dy)}px off the button's vertical centre`);
+        }
+        /* disabled keeps its size and place: the same button enabled, measured, and put back */
+        const nat = b.disabled, aria = b.getAttribute('aria-disabled') === 'true' && !b.hasAttribute('data-busy');
+        if (nat || aria) {
+          if (nat) b.disabled = false; else b.removeAttribute('aria-disabled');
+          const q = b.getBoundingClientRect();
+          if (nat) b.disabled = true; else b.setAttribute('aria-disabled', 'true');
+          if (Math.abs(q.width - r.width) > 0.5 || Math.abs(q.height - r.height) > 0.5 || Math.abs(q.left - r.left) > 0.5 || Math.abs(q.top - r.top) > 0.5) add('button.rule', b, `disabled it is ${r1(r.width)} x ${r1(r.height)} at ${r1(r.left)}, ${r1(r.top)}; enabled ${r1(q.width)} x ${r1(q.height)} at ${r1(q.left)}, ${r1(q.top)}`);
+        }
+      }
+      /* a group: the buttons (a split counts as one) that are siblings share a height, and a row's middles are level. A group that is only
+         buttons (an action group: a dialog's foot, a pane's, the ways of an offer, a row's actions) is one width too, in a row or a stack,
+         and a stack stands on one axis; buttons set among other content (a Notice's words and its actions) are held to height and row only */
+      const seenParent = new Set();
+      for (const b of scope.querySelectorAll('.k7-btn, .k7-split')) {
+        const par = b.parentElement;
+        if (!par || seenParent.has(par) || par.classList.contains('k7-split')) continue;
+        seenParent.add(par);
+        const group = [...par.children].filter((c) => c.matches('.k7-btn, .k7-split') && inScope(c));
+        if (group.length < 2) continue;
+        const only = [...par.children].every((c) => c.matches('.k7-btn, .k7-split') || !vis(c));
+        /* sizes are the layout's (a pressed button is drawn at .96, which is not its size); places are the drawn middles, which a scale about the middle keeps */
+        const z0 = zoomOf(group[0]);
+        const ds = group.map((g) => { const r = g.getBoundingClientRect(); return { w: g.offsetWidth * z0, h: g.offsetHeight * z0, x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
+        const d0 = ds[0];
+        const rows = [];
+        for (const d of ds) { const row = rows.find((q) => Math.abs(q[0].y - d.y) < Math.min(q[0].h, d.h) / 2); if (row) row.push(d); else rows.push([d]); }
+        const stack = rows.length === ds.length;
+        for (const [i, g] of group.entries()) {
+          if (i === 0) continue;
+          const d = ds[i], row = rows.find((q) => q.includes(d)), mate = row[0];
+          if (Math.abs(d.h - d0.h) > 0.5) add('button.rule', g, `the buttons of one group differ in height: ${r1(d0.h)} and ${r1(d.h)}`);
+          else if (Math.abs(d.y - mate.y) > 0.5) add('button.rule', g, `side by side, their middles are ${r1(Math.abs(d.y - mate.y))}px apart`);
+          if (!only) continue;
+          if (Math.abs(d.w - d0.w) > 0.5) add('button.rule', g, `${stack ? 'stacked' : 'side by side'}, they differ in width: ${r1(d0.w)} and ${r1(d.w)}`);
+          else if (stack && Math.abs(d.x - d0.x) > 0.5) add('button.rule', g, `stacked, their middles are ${r1(Math.abs(d.x - d0.x))}px apart`);
+        }
+      }
+      /* a SetupPage's actions stand on the page's own axis */
+      for (const pg of scope.querySelectorAll('[data-kit~="SetupPage"]')) {
+        const acts = pg.querySelector('[data-kit-part~="SetupActions"]');
+        if (!acts || !vis(acts) || !acts.querySelector('.k7-btn')) continue;
+        const a = acts.getBoundingClientRect(), p = pg.getBoundingClientRect();
+        const dx = (a.left + a.right) / 2 - (p.left + p.right) / 2;
+        if (Math.abs(dx) > 1) add('button.rule', acts, `the actions' centre is ${r1(dx)}px off the page's axis`);
       }
     }
 

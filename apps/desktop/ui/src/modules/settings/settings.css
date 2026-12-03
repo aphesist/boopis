@@ -12,7 +12,7 @@
 .hx-set__part { display: contents; }
 .hx-set__part[hidden] { display: none; }
 /* a row's end: its value or word, then its buttons, 8 apart, never wrapping under the label */
-.hx-set__acts { display: inline-flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--sp-2); min-width: 0; }
+.hx-set__acts { display: inline-flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--sp-2); min-width: 0; }   /* a word, then the kit's Actions group */
 .hx-set__tile { display: inline-flex; vertical-align: middle; margin-inline-end: var(--sp-2); }
 /* a row's Edit and Remove show with the pointer or the focus on it (board O-B07) */
 .hx-set__hover { display: inline-flex; gap: var(--gap-xs); opacity: 0; }
