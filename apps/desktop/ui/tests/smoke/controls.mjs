@@ -64,19 +64,19 @@ export async function controls(env, AXE) {
     });
   }
 
-  /* Settings > Appearance (board 14's rows on the kit): the accent select opens its Menu inside the modal dialog, on top, the choice applies */
+  /* Settings > Appearance (board 14's rows on the kit): the theme select opens its Menu inside the modal dialog, on top, the choice applies; there is no Accent row and the accent is Iris */
   const page = await s.fresh({ q: 'preset=catalog' });
   await s.safe('controls', async () => {
     await page.addScriptTag({ content: AXE });
     await page.keyboard.press('Control+Shift+Comma'); await page.waitForTimeout(700);
-    await page.click('#hx-set-appearance [data-select="accent"]'); await page.waitForTimeout(350);
+    await page.click('#hx-set-appearance [data-select="theme"]'); await page.waitForTimeout(350);
     const f = await page.evaluate(() => { const m = document.querySelector('.k7-menu[data-floating]'); const r = m?.getBoundingClientRect(); const top = r && document.elementFromPoint(r.left + r.width / 2, r.top + 20); return { inDialog: !!m?.closest('dialog'), rows: m?.querySelectorAll('[role^="menuitem"]').length, onTop: !!(top && m.contains(top)), native: document.querySelectorAll('select, input[type="color"]').length }; });
-    check('controls', 'Appearance: the accent menu opens inside the dialog, on top, and nothing the platform draws is left', f.inDialog && f.rows === 5 && f.onTop && f.native === 0, f);
+    check('controls', 'Appearance: the theme menu opens inside the dialog, on top, and nothing the platform draws is left', f.inDialog && f.rows === 3 && f.onTop && f.native === 0, f);
     const bad = await AXE_RUN(page);
-    check('controls', 'axe: Appearance with the accent menu open', bad.length === 0, bad);
+    check('controls', 'axe: Appearance with the theme menu open', bad.length === 0, bad);
     await page.locator('.k7-menu[data-floating] [role^="menuitem"]').nth(1).click(); await page.waitForTimeout(400);
-    const picked = await page.evaluate(() => ({ text: document.querySelector('#hx-set-appearance [data-select="accent"] .k7-sel__value').textContent, accent: getComputedStyle(document.getElementById('hx-app')).getPropertyValue('--accent').trim() }));
-    check('controls', 'choosing an accent applies it to the app', picked.text === 'Indigo' && picked.accent === '#4f46e5', picked);
+    const picked = await page.evaluate(() => ({ text: document.querySelector('#hx-set-appearance [data-select="theme"] .k7-sel__value').textContent, theme: document.getElementById('hx-app').getAttribute('data-theme'), accentRow: !!document.querySelector('#hx-set-appearance [data-select="accent"], #hx-set-appearance [aria-label^="Accent"]'), accent: getComputedStyle(document.getElementById('hx-app')).getPropertyValue('--accent').trim() }));
+    check('controls', 'choosing a theme applies it, and Appearance has no Accent row', picked.text === 'Dark' && picked.theme === 'dark' && !picked.accentRow, picked);
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   });
 

@@ -16,7 +16,7 @@ export interface EventMap {
   'hx:state': { state: Readonly<AppState>; changed: ReadonlyArray<keyof AppState>; initial?: boolean };
   'hx:tab': { tab: Tab; initial?: boolean };
   'hx:theme': { preset: string; scheme: ThemeScheme };
-  /** the look changed (`setLook`: the accent, the corners, or following the system): what keeps a copy of it (the host's window ground) reads it again */
+  /** the look changed (`setLook`: the corners, or following the system): what keeps a copy of it (the host's window ground) reads it again */
   'hx:look': Record<string, never>;
   /** a preview of colours started or ended (`theme.preview`, `theme.endPreview`) */
   'hx:theme-preview': { previewing: boolean };

@@ -3,7 +3,7 @@
    General, Sessions, Bots, Models, Approvals, Connectors, Appearance, Keyboard, Diagnostics. A page whose feature is absent is not
    in the nav (rule 2: Approvals without the rules engine, Diagnostics outside the desktop app). Each page is built the first time it
    shows and asked again every time it shows (what it reads moves while the dialog is closed). The dialog stays centred with its scrim
-   on every page, Appearance too: a theme, accent, corners or size applies as it is picked and the dialog itself shows it (owner test 1). */
+   on every page, Appearance too: a theme, corners or size applies as it is picked and the dialog itself shows it (owner test 1). */
 import { kit } from '@boopis/ui';
 import { inTauri } from '../../host/bridge';
 import { data } from '../../data';

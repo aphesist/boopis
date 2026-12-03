@@ -1,7 +1,6 @@
 /* UI preferences persistence (STANDARDS sections 2 and 9: `ui/core/settings`). Storage can be missing, full or
    blocked (private windows, previews, thumbnails), so every read and write is wrapped and the app renders
    without it. What is written carries a schema version `v`. Keys keep the v6 names, so a saved theme survives the port. */
-import accentData from '../styles/accents.v7.json';
 import { logger } from './log';
 
 const log = logger('settings');
@@ -22,7 +21,7 @@ export const KEYS = {
   sessionLine: 'hx.v7.sessionLine',
   /** the chrome's own choices (Settings › General, board 14): the rail's size and how search shows */
   chrome: 'hx.v7.chrome',
-  /** the v7 look (Settings › Appearance, board 14): the accent and the corners */
+  /** the v7 look (Settings › Appearance, board 14): the corners and following the system */
   look: 'hx.v7.look',
   /** the first run's ledger (board O01: "only for resume, skip and returning users"): which parts are done, put off or skipped */
   onboarding: 'hx.v7.onboarding'
@@ -142,18 +141,14 @@ export const loadChrome = (): ChromePrefs => {
 export const railSizeNow = (): 'a' | 'b' => { const r = loadChrome().rail; return r !== 'auto' ? r : typeof window !== 'undefined' && window.innerWidth < 1200 ? 'b' : 'a'; };
 export const saveChrome = (p: ChromePrefs): boolean => writeJSON(KEYS.chrome, { rail: p.rail, search: p.search, searchAs: p.searchAs });
 
-/* ───────── the v7 look (Settings › Appearance, board 14, P1): the accent and the corners ───────── */
-/** the accents a person chooses from: Iris, the owner's pick (P1), then the other candidates board P1 drew, each fill as P1 wrote it;
-    the text, focus and on-accent shades are derived per theme (kit theme.ts `deriveAccent`, section 18). The fills are data
-    (`styles/accents.v7.json`) */
-export const ACCENTS: ReadonlyArray<{ id: AccentId; label: string; hex: string }> = accentData.accents as ReadonlyArray<{ id: AccentId; label: string; hex: string }>;
-export type AccentId = 'iris' | 'indigo' | 'ultramarine' | 'violet' | 'soft';
+/* ───────── the v7 look (Settings › Appearance, board 14): the corners and following the system ───────── */
 export const CORNERS_V7 = ['standard', 'rounder'] as const;
 export type CornersV7 = (typeof CORNERS_V7)[number];
-/** `followSystem`: the theme follows the system's light or dark (board 14's "Follow system"); off, the theme is the one chosen */
-export interface LookPrefs { accent: AccentId; corners: CornersV7; followSystem: boolean }
+/** `followSystem`: the theme follows the system's light or dark (board 14's "Follow system"); off, the theme is the one chosen.
+    The accent is Iris, the one there is: a saved choice of another is ignored, and its key is dropped the next time the look is saved */
+export interface LookPrefs { corners: CornersV7; followSystem: boolean }
 export const loadLook = (): LookPrefs => {
   const o = readJSON<Record<string, unknown>>(KEYS.look) ?? {};
-  return { accent: ACCENTS.find((a) => a.id === o['accent'])?.id ?? 'iris', corners: o['corners'] === 'rounder' ? 'rounder' : 'standard', followSystem: o['followSystem'] === true };
+  return { corners: o['corners'] === 'rounder' ? 'rounder' : 'standard', followSystem: o['followSystem'] === true };
 };
-export const saveLook = (p: LookPrefs): boolean => writeJSON(KEYS.look, { accent: p.accent, corners: p.corners, followSystem: p.followSystem });
+export const saveLook = (p: LookPrefs): boolean => writeJSON(KEYS.look, { corners: p.corners, followSystem: p.followSystem });

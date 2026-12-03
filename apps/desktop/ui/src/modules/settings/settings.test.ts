@@ -128,7 +128,7 @@ describe('General', () => {
     openSettings('general');
     await tick();
     const labels = [...page().querySelectorAll('.k7-row')].map(label);
-    for (const gone of ['Theme', 'Accent', 'Corners', 'Interface size', 'Rail size', 'Grow bots on hover', 'Compact dock when idle', 'Keep the dock centred in the window', 'Window controls']) expect(labels, gone).not.toContain(gone);
+    for (const gone of ['Theme', 'Corners', 'Interface size', 'Rail size', 'Grow bots on hover', 'Compact dock when idle', 'Keep the dock centred in the window', 'Window controls']) expect(labels, gone).not.toContain(gone);
     for (const kept of ['Show the dock', 'When the sidebar collapses', 'Show search']) expect(labels, kept).toContain(kept);
     expect([...page().querySelectorAll('.k7-shead__title, .k7-section__title, h3')].map((n) => n.textContent?.trim())).not.toContain('Appearance');
   });
@@ -139,7 +139,7 @@ describe('Appearance (owner test 1, 10)', () => {
     openSettings('appearance');
     await tick();
     const labels = [...page().querySelectorAll('.k7-row')].map(label);
-    expect(labels).toEqual(['Theme', 'Accent', 'Corners', 'Interface size', 'Rail size', 'Grow bots on hover', 'Compact dock when idle', 'Keep the dock centred in the window', 'Window controls']);
+    expect(labels).toEqual(['Theme', 'Corners', 'Interface size', 'Rail size', 'Grow bots on hover', 'Compact dock when idle', 'Keep the dock centred in the window', 'Window controls']);
     const told: unknown[] = []; const off = on('hx:chrome', (d) => { told.push(d); });
     rowOf('Rail size').querySelector<HTMLElement>('[data-value="b"]')?.click();
     expect(loadChrome().rail).toBe('b');
@@ -495,13 +495,11 @@ describe('Models › Voice and speech', () => {
 });
 
 describe('Appearance, Keyboard, Diagnostics', () => {
-  it('Appearance writes the theme, the accent and the corners', async () => {
+  it('Appearance writes the theme and the corners, and has no accent to choose', async () => {
     openSettings('appearance');
     await tick();
-    q<HTMLElement>('[data-select="accent"]').click();
-    menuPick('Indigo');
-    expect(loadLook().accent).toBe('indigo');
-    expect(document.getElementById('hx-v7-look')?.textContent).toContain('--accent:#4f46e5');
+    expect(page().querySelector('[data-select="accent"]')).toBeNull();
+    expect(page().textContent).not.toContain('Accent');
     q<HTMLElement>('[data-set="corners"] [data-value="rounder"]').click();
     expect(loadLook().corners).toBe('rounder');
     q<HTMLElement>('[data-select="theme"]').click();

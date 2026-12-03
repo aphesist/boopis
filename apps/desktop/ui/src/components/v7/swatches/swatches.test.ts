@@ -6,7 +6,7 @@ import { kit } from '../index';
 import { contract } from './swatches';
 
 const put = <T extends HTMLElement>(n: T): T => { document.body.replaceChildren(n); return n; };
-const EX: Parameters<typeof kit.html.swatches>[0] = { label: 'Accent', items: [{ label: 'Iris', hex: '#7c6cf0' }, { label: 'Moss', hex: '#5f9e6e' }] };
+const EX: Parameters<typeof kit.html.swatches>[0] = { label: 'Colour', items: [{ label: 'Iris', hex: '#7c6cf0' }, { label: 'Moss', hex: '#5f9e6e' }] };
 beforeEach(() => { document.body.replaceChildren(); });
 
 describe('story: Swatches', () => {

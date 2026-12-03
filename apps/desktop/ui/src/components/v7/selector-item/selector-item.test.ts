@@ -21,10 +21,8 @@ describe('story: SelectorItem', () => {
     expect(s.getAttribute('aria-label')).toBe('Model: Opus');
     expect(s.getAttribute('aria-expanded')).toBe('true');
   });
-  it('draws its ticks, and a colour as a swatch dot', () => {
+  it('draws its ticks', () => {
     const s = put(kit.selectorItem({ value: 'Careful', ticks: { of: 4, on: 2 } }));
     expect(s.querySelectorAll('.k7-ticks i[data-on]').length).toBe(2);
-    const c = put(kit.selectorItem({ value: 'Iris', swatch: '#7c6cf0' }));
-    expect(c.querySelector('.k7-swatch-dot')).not.toBeNull();
   });
 });

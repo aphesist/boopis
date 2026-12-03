@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KEYS, SCHEMA_VERSION, UI_ZOOM, clearAll, loadBots, loadShell, loadUiSize, readJSON, readText, saveBots, saveUiSize, writeJSON, writeText } from './settings';
+import { KEYS, SCHEMA_VERSION, UI_ZOOM, clearAll, loadBots, loadLook, loadShell, saveLook, loadUiSize, readJSON, readText, saveBots, saveUiSize, writeJSON, writeText } from './settings';
 
 afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
 
@@ -78,5 +78,14 @@ describe('the interface size', () => {
   });
   it('zooms by 100%, 112% and 125%', () => {
     expect(UI_ZOOM).toEqual({ default: 1, larger: 1.12, largest: 1.25 });
+  });
+});
+
+describe('the look', () => {
+  it('a saved accent other than Iris is ignored, and its key is dropped the next time the look is saved', () => {
+    localStorage.setItem(KEYS.look, JSON.stringify({ accent: 'indigo', corners: 'rounder', followSystem: true }));
+    expect(loadLook()).toEqual({ corners: 'rounder', followSystem: true });
+    saveLook(loadLook());
+    expect(readJSON(KEYS.look)).toEqual({ v: SCHEMA_VERSION, corners: 'rounder', followSystem: true });
   });
 });

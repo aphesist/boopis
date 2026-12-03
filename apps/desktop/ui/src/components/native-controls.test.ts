@@ -17,7 +17,7 @@ const RULES: readonly Rule[] = [
   { id: 'select', what: 'a native <select>, <option> or <datalist> (its popup is the platform\'s)', instead: 'the kit\'s SelectorItem opening the kit\'s Menu (kit.openMenu; modules/settings/rows.ts openSelect)', re: /<(?:select|option|datalist)\b|createElement\(\s*['"](?:select|option|datalist)['"]|\bel\(\s*['"](?:select|option|datalist)['"]/i },
   { id: 'select-css', what: 'a stylesheet rule for a native select or option', instead: 'the kit\'s SelectorItem and Menu (components/v7)', re: /(?:^|[\s,>}])(?:select|option)(?:\.|\s*[{,:[])/m, kinds: ['.css'] },
   { id: 'date-time', what: 'a date, time or month field (a platform picker)', instead: 'a text field with a format hint, or a select', re: TYPE('date|time|datetime-local|month|week'), kinds: ['.ts', '.html'] },
-  { id: 'colour', what: 'a colour field (the platform\'s colour chooser)', instead: 'the kit\'s Swatches, a choice of named colours (Settings › Appearance\'s accent)', re: TYPE('color'), kinds: ['.ts', '.html'] },
+  { id: 'colour', what: 'a colour field (the platform\'s colour chooser)', instead: 'the kit\'s Swatches, a choice of named colours (a bot\'s look)', re: TYPE('color'), kinds: ['.ts', '.html'] },
   { id: 'range', what: 'a range slider', instead: 'a segmented control, or a text field', re: TYPE('range'), kinds: ['.ts', '.html'] },
   { id: 'number', what: 'a number field (spin buttons)', instead: 'a text field with inputmode="decimal" or "numeric" (modules/cards/form.ts)', re: TYPE('number'), kinds: ['.ts', '.html'] },
   { id: 'file', what: 'a file input (the platform\'s chooser)', instead: 'keep the input hidden behind a button of the library', re: TYPE('file'), kinds: ['.ts', '.html'] },

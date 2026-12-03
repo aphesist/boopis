@@ -17,7 +17,7 @@ import { iconButton, ICON_BUTTON_VARIANTS } from './icon-button/icon-button';
 import { kbd, kbdSpec, keyNames } from './kbd/kbd';
 import { chip, CHIP_VARIANTS } from './chip/chip';
 import { segmented, SEGMENTED_VARIANTS } from './segmented/segmented';
-import { SELECTOR_VARIANTS, selectorItem, swatchDot } from './selector-item/selector-item';
+import { SELECTOR_VARIANTS, selectorItem } from './selector-item/selector-item';
 import { switchHTML } from './switch/switch';
 import { field, FIELD_KINDS } from './field/field';
 import { fitField } from './field/behaviour';
@@ -84,7 +84,7 @@ import { cardHeight, fitRow, notchShape, slotRoomLeft } from './dock/shape';
 
 const html = {
   button, iconButton, kbd, chip, segmented,
-  selectorItem, switch: switchHTML, swatchDot, kbdSpec, field, tooltip, swatches,
+  selectorItem, switch: switchHTML, kbdSpec, field, tooltip, swatches,
   inlineChip, mark, statusWord, badge, statusLine, avatar,
   card, block, menu, menuRow, optionRow, listRow, sectionHead, commandPalette, commandPaletteList,
   notice, systemLine, bubble, well, steps, disclosure, turnFoot, hoverBar,

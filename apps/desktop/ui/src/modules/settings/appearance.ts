@@ -1,16 +1,14 @@
 /* Settings › Appearance (board 14's Appearance card; its page is derived from those rows). The owner (test 1, 10) put every look option
-   here, under four heads: Theme (Theme: Follow system, Dark, Light; Accent: Iris and the other candidates board P1 drew, each a colour
-   beside its name; Corners: Standard, Rounder), Size (Interface size, Rail size), Dock (Grow bots on hover, Compact dock when idle, Keep
+   here, under four heads: Theme (Theme: Follow system, Dark, Light; Corners: Standard, Rounder; the accent is Iris, with no choice), Size (Interface size, Rail size), Dock (Grow bots on hover, Compact dock when idle, Keep
    the dock centred in the window) and Window (Window controls, with no hint: Automatic is the value). General keeps none of them (it
    drew board 14's Appearance card, the dock's two and Window before). Each row keeps its storage and its behaviour.
    v6's theme customizer (its presets, fonts, case, density, colour editing, contrast list and JSON) is gone: the app is a v7 root since
    the repass, and those changed only v6's tokens, which no converted screen reads. */
-import { kit } from '@boopis/ui';
 import { on } from '../../core/bus';
 import { emit } from '../../core/bus';
 import { setState, state } from '../../core/state';
-import { ACCENTS, UI_SIZES, loadChrome, loadLook, saveChrome } from '../../core/settings';
-import type { AccentId, UiSize, WindowControlsPref } from '../../core/settings';
+import { UI_SIZES, loadChrome, loadLook, saveChrome } from '../../core/settings';
+import type { UiSize, WindowControlsPref } from '../../core/settings';
 import { onWindowChange, setWindowPref, windowPref } from '../shell/window';
 import { setLook } from '../../styles/v7-look';
 import { themeApi } from '../../styles/theme';
@@ -22,15 +20,11 @@ import type { RowOpts } from './rows';
 
 const THEMES = [{ value: 'system', label: 'Follow system' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }] as const;
 const themeNow = (): string => (loadLook().followSystem ? 'system' : themeApi.scheme());
-const dot = (hex: string): string => kit.html.swatchDot(hex);
-const accentNow = (): (typeof ACCENTS)[number] => ACCENTS.find((a) => a.id === loadLook().accent) ?? { id: 'iris', label: 'Iris', hex: '' };
 
-/** the three look rows (board 14): Theme, Accent, Corners */
+/** the two look rows (board 14): Theme, Corners */
 export function lookRows(): RowOpts[] {
-  const a = accentNow();
   return [
     { label: 'Theme', control: selectHTML('theme', 'Theme', THEMES.find((t) => t.value === themeNow())?.label ?? 'Dark') },
-    { label: 'Accent', control: kit.html.selectorItem({ variant: 'field', label: 'Accent', value: a.label, swatch: a.hex, attrs: { 'data-select': 'accent' } }) },
     { label: 'Corners', control: segHTML('corners', 'Corners', [{ value: 'standard', label: 'Standard' }, { value: 'rounder', label: 'Rounder' }], loadLook().corners) }
   ];
 }
@@ -38,17 +32,13 @@ export function lookRows(): RowOpts[] {
 /** wire the look rows under `host`; `redraw` draws them again after a choice (a select's value changes) */
 export function wireLook(host: HTMLElement, redraw: () => void): void {
   host.addEventListener('click', (e) => {
-    const sel = (e.target as Element).closest<HTMLElement>('[data-select="theme"], [data-select="accent"]');
+    const sel = (e.target as Element).closest<HTMLElement>('[data-select="theme"]');
     if (!sel || !host.contains(sel)) return;
-    if (sel.dataset['select'] === 'theme') {
-      openSelect(sel, { label: 'Theme', value: themeNow(), choices: THEMES, onPick: (v) => {
-        if (v === 'system') setLook({ followSystem: true });
-        else { setLook({ followSystem: false }); setState({ theme: v }); }
-        redraw();
-      } });
-    } else {
-      openSelect(sel, { label: 'Accent', value: loadLook().accent, choices: ACCENTS.map((x) => ({ value: x.id, label: x.label, leadHTML: dot(x.hex) })), onPick: (v) => { setLook({ accent: v as AccentId }); redraw(); } });
-    }
+    openSelect(sel, { label: 'Theme', value: themeNow(), choices: THEMES, onPick: (v) => {
+      if (v === 'system') setLook({ followSystem: true });
+      else { setLook({ followSystem: false }); setState({ theme: v }); }
+      redraw();
+    } });
   });
   host.addEventListener('ui:change', (e) => {
     const t = e.target as HTMLElement;

@@ -81,7 +81,7 @@ const story: Story = {
     'approvals, the reviewer failing': st(['error'], 'approvals', { rules: rules({ reviewerStatus: 'failing' }), then: scrollEnd }),
     connectors: st(['empty'], 'connectors', {}, { note: 'the page build: connectors are added in the desktop app (the desktop page is v7/settings-connectors)' }),
     appearance: st(['typical'], 'appearance'),
-    'appearance, the accent menu open': st(['open'], 'appearance', { then: click('#hx-settings [data-select="accent"]') }, { overlay: { anchor: '#hx-settings [data-select="accent"]', layer: '[data-kit~="Menu"]' } }),
+    'appearance, the theme menu open': st(['open'], 'appearance', { then: click('#hx-settings [data-select="theme"]') }, { overlay: { anchor: '#hx-settings [data-select="theme"]', layer: '[data-kit~="Menu"]' } }),
     'appearance, rounder corners chosen': st(['variant'], 'appearance', { then: click('#hx-settings [data-set="corners"] [data-value="rounder"]') }),
     keyboard: st(['typical', 'long'], 'keys'),
     'keyboard, scrolled': st(['scroll'], 'keys', { then: scrollEnd }),

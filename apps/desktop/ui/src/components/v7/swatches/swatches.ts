@@ -4,7 +4,7 @@ import { esc, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
-/* ── Swatches (6d, derived from P1's accent candidates): colours as a row of circles, each named; `choose` makes it one choice (a radio
+/* ── Swatches (6d): colours as a row of circles, each named; `choose` makes it one choice (a radio
    group, the chosen circle ringed in the focus colour), else it only shows them ── */
 export interface SwatchItem {
   label: string; hex: string; value?: U<string>;
