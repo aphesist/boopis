@@ -4,7 +4,7 @@ import { line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
 
 const SUNSET = [{ label: 'Accent', hex: '#e0a458' }, { label: 'Ground', hex: '#1b1712' }, { label: 'Text', hex: '#f3e9da' }];
-const COLOURS = [{ label: 'Iris', hex: '#5b5bd6' }, { label: 'Indigo', hex: '#4f46e5' }, { label: 'Ultramarine', hex: '#3e4fd8' }, { label: 'Violet-indigo', hex: '#5e4ad9' }, { label: 'Soft indigo', hex: '#6366f1' }];
+const COLOURS = [{ label: 'Cobalt', hex: '#5b5bd6' }, { label: 'Royal', hex: '#4f46e5' }, { label: 'Sapphire', hex: '#3e4fd8' }, { label: 'Amethyst', hex: '#5e4ad9' }, { label: 'Periwinkle', hex: '#6366f1' }];
 export default {
   id: 'kit/swatches', title: 'Swatches', area: 'components', kind: 'component', covers: ['kit.swatches'],
   states: {

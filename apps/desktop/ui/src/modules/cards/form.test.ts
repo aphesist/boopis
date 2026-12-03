@@ -155,10 +155,10 @@ describe('every field', () => {
     expect(c.querySelector('[data-preview-for="r"] [data-kit~="Well"]')?.textContent).toContain('round(x)');
   });
   it('colours to choose one of are Swatches, a radio group of circles', () => {
-    const c = mount(spec({ a: { type: 'string', title: 'Accent', enum: ['#5b5bd6', '#4f46e5'], enumNames: ['Iris', 'Indigo'] } }));
+    const c = mount(spec({ a: { type: 'string', title: 'Colour', enum: ['#3b82f6', '#2fd26a'], enumNames: ['Blue', 'Green'] } }));
     const g = c.querySelector('.k7-swatches[role="radiogroup"]') as HTMLElement;
     const items = g.querySelectorAll<HTMLElement>('[role="radio"]');
-    expect(items[1]?.getAttribute('aria-label')).toBe('Indigo');
+    expect(items[1]?.getAttribute('aria-label')).toBe('Green');
     items[1]?.click();
     expect(items[1]?.getAttribute('aria-checked')).toBe('true');
   });
