@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 /* Button: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
    behaviour in jsdom, keys and clicks to events and ARIA. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '../index';
 import { contract } from './button';
+import { wireActions } from './behaviour';
 
 const put = <T extends HTMLElement>(n: T): T => { document.body.replaceChildren(n); return n; };
 const EX: Parameters<typeof kit.html.button>[0] = { label: 'Allow' };
@@ -54,5 +57,44 @@ describe('scene: Button', () => {
     expect(b.textContent).toContain('Press again to confirm');
     b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     expect(n).toBe(1);
+  });
+});
+
+describe('story: Button, the rule (docs/kit/RULES.md section 8)', () => {
+  const css = readFileSync(join(__dirname, 'button.css'), 'utf8');
+  it('never shrinks below its label and padding: the Button\'s own CSS says so, so no container can', () => {
+    expect(css).toMatch(/\.k7-btn \{[^}]*min-width: max-content/);
+  });
+  it('Actions draws the buttons together, equal columns by CSS, a column when asked', () => {
+    const g = put(kit.actions({ buttonsHTML: kit.html.button({ label: 'Use Gemini' }) + kit.html.button({ label: 'Use the free models' }) }));
+    expect(g.matches('.k7-acts[data-kit-part~="Actions"]')).toBe(true);
+    expect(g.querySelectorAll('[data-kit~="Button"]').length).toBe(2);
+    expect(g.hasAttribute('data-column')).toBe(false);
+    expect(css).toMatch(/\.k7-acts \{[^}]*grid-auto-flow: column; grid-auto-columns: 1fr/);
+    expect(put(kit.actions({ buttonsHTML: '', column: true })).hasAttribute('data-column')).toBe(true);
+  });
+});
+
+/** markup into the page, not wired by the kit: the test wires it itself */
+const bare = (html: string): HTMLElement => { const t = document.createElement('template'); t.innerHTML = html; const el = t.content.firstElementChild as HTMLElement; document.body.replaceChildren(el); return el; };
+describe('scene: Button, Actions', () => {
+  it('stacks when the row overflows, and goes back to a row when there is room', () => {
+    const g = bare(kit.html.actions({ buttonsHTML: kit.html.button({ label: 'A' }) + kit.html.button({ label: 'B' }) }));
+    let over = true;
+    Object.defineProperty(g, 'scrollWidth', { get: () => (over ? 400 : 100) });
+    Object.defineProperty(g, 'clientWidth', { get: () => 200 });
+    const ro: Array<() => void> = [];
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { ro.push(cb); } observe(): void { /* the test calls it */ } });
+    wireActions(g);
+    expect(g.hasAttribute('data-stack')).toBe(true);
+    over = false; ro[0]?.();
+    expect(g.hasAttribute('data-stack')).toBe(false);
+    vi.unstubAllGlobals();
+  });
+  it('a column the caller draws is never measured', () => {
+    const g = bare(kit.html.actions({ buttonsHTML: kit.html.button({ label: 'A' }) + kit.html.button({ label: 'B' }), column: true }));
+    Object.defineProperty(g, 'scrollWidth', { get: () => 400 });
+    wireActions(g);
+    expect(g.hasAttribute('data-stack')).toBe(false);
   });
 });

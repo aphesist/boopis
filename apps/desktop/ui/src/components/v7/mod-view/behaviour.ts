@@ -5,6 +5,7 @@
 import { isMac } from '../../../core/dom';
 import { on as onBus } from '../../../core/bus';
 import { emit } from '../events';
+import { wireActions } from '../button/behaviour';
 import type { MenuOpts } from '../menu/menu';
 import { paintLiterals } from './colours';
 import type { Surface } from './colours';
@@ -82,6 +83,7 @@ export function modViewUpdate(root: HTMLElement, tree: unknown): boolean {
   tpl.innerHTML = modView({ tree, surface: surfaceOf(root) });
   root.replaceChildren(...(tpl.content.firstElementChild?.childNodes ?? []));
   paintLiterals(root, surfaceOf(root));
+  for (const g of root.querySelectorAll<HTMLElement>('.k7-acts')) wireActions(g);
   if (key) {
     const n = root.querySelector<HTMLInputElement>('[data-mv-key="' + CSS.escape(key) + '"]');
     if (n) {

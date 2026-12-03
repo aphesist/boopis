@@ -40,9 +40,9 @@ export function button(o: ButtonOpts): string {
 /* ── Actions: the Button's group (RULES.md section 8). The buttons that stand together (a dialog's foot, a pane's, the ways of an offer, a row's
    actions, a form's) are drawn in one of these: side by side as equal columns, each as wide as the longest label needs, and when the room is
    too narrow for the row, stacked at one width (behaviour.ts). A Button is never squeezed ── */
-export interface ActionsOpts { /** the buttons, as kit markup */ buttonsHTML: U<string>; attrs?: U<Attrs> }
+export interface ActionsOpts { /** the buttons, as kit markup */ buttonsHTML: U<string>; /** always stacked, one width (a column the caller draws), not only when the room is narrow */ column?: U<boolean>; attrs?: U<Attrs> }
 export function actions(o: ActionsOpts): string {
-  return '<div class="k7-acts"' + partAttrs('Actions', o.attrs ?? {}) + '>' + o.buttonsHTML + '</div>';
+  return '<div class="k7-acts"' + partAttrs('Actions', { 'data-column': o.column ? '' : null, ...(o.attrs ?? {}) }) + '>' + o.buttonsHTML + '</div>';
 }
 
 /** what Button promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
@@ -71,7 +71,7 @@ export const contract = defineContract<ButtonOpts>({
   events: ['ui:commit'],
   states: [
     'data-variant', 'data-size', 'disabled', 'data-hold', 'data-holding', 'data-held', 'data-armed',
-    'aria-expanded (the split menu half)', 'data-busy', 'aria-busy'
+    'aria-expanded (the split menu half)', 'data-busy', 'aria-busy', 'data-stack (Actions: too narrow for a row)', 'data-column (Actions: always a column)'
   ],
   parts: ['k7-split__main', 'k7-split__menu', 'k7-btn__sweep', 'k7-btn__end', 'Actions'],
   tokens: [

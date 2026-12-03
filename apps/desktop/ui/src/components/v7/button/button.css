@@ -53,6 +53,6 @@
 /* Actions (RULES.md section 8): the buttons that stand together are equal columns, each as wide as the longest label needs (a Button never
    shrinks below its label and padding, so the tracks cannot squeeze one); too narrow for the row, behaviour.ts stacks them at one width */
 .k7-acts { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: center; justify-items: stretch; gap: var(--sp-2); max-width: 100%; min-width: 0; }
-.k7-acts[data-stack] { grid-auto-flow: row; grid-auto-columns: auto; }
+.k7-acts:is([data-stack], [data-column]) { grid-auto-flow: row; grid-auto-columns: auto; }
 .k7-acts > .k7-split { display: flex; }
 .k7-acts > .k7-split > .k7-split__main { flex: 1; }

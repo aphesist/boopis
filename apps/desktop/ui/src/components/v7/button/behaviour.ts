@@ -34,7 +34,10 @@ export function wireHold(b: HTMLElement): void {
 
 /** an Actions group (RULES.md section 8): in a row it is equal columns; when the room is too narrow for the row it stacks, one width, so no
     Button is squeezed. Read again when the room changes, and when the faces load */
+const ACTS = new WeakSet<Element>();
 export function wireActions(g: HTMLElement): void {
+  if (ACTS.has(g) || g.hasAttribute('data-column')) return;
+  ACTS.add(g);
   const host = g.parentElement;
   const fit = (): void => {
     g.removeAttribute('data-stack');

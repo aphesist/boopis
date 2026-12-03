@@ -144,7 +144,7 @@ function buildBox(p: Props, kids: readonly ModChild[], path: string): string {
   return '<div class="k7-mv__box"' + attrs({ 'data-border': border ? '' : null, 'data-filled': filled ? '' : null, role: lab ? 'group' : null, 'aria-label': lab || null, ...paint.attrs() }) + '>' +
     /* a box of nothing but labelled Buttons is the kit's Actions group: one height and one width (RULES.md section 8) */
     (kids.length > 1 && kids.every((c) => typeof c === 'object' && c !== null && (c as ModElement).type === 'Button' && !!((c as ModElement).props?.['label'] != null || textOf(kidsOf(c as ModElement))))
-      ? actions({ buttonsHTML: kids.map((c, i) => build(c, path + '.' + i)).join('') })
+      ? actions({ buttonsHTML: kids.map((c, i) => build(c, path + '.' + i)).join(''), column: dir === 'column' || dir === 'column-reverse' })
       : kids.map((c, i) => build(c, path + '.' + i)).join('')) + '</div>';
 }
 
