@@ -80,20 +80,22 @@ const bare = (html: string): HTMLElement => { const t = document.createElement('
 describe('scene: Button, Actions', () => {
   it('stacks when the row overflows, and goes back to a row when there is room', () => {
     const g = bare(kit.html.actions({ buttonsHTML: kit.html.button({ label: 'A' }) + kit.html.button({ label: 'B' }) }));
-    let over = true;
-    Object.defineProperty(g, 'scrollWidth', { get: () => (over ? 400 : 100) });
-    Object.defineProperty(g, 'clientWidth', { get: () => 200 });
+    let natural = 400;
     const ro: Array<() => void> = [];
+    const host = g.parentElement as HTMLElement;
+    Object.defineProperty(host, 'clientWidth', { get: () => 200, configurable: true });
+    g.getBoundingClientRect = () => ({ width: natural }) as DOMRect;
     vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { ro.push(cb); } observe(): void { /* the test calls it */ } });
     wireActions(g);
     expect(g.hasAttribute('data-stack')).toBe(true);
-    over = false; ro[0]?.();
+    natural = 150; ro[0]?.();
     expect(g.hasAttribute('data-stack')).toBe(false);
     vi.unstubAllGlobals();
   });
   it('a column the caller draws is never measured', () => {
     const g = bare(kit.html.actions({ buttonsHTML: kit.html.button({ label: 'A' }) + kit.html.button({ label: 'B' }), column: true }));
-    Object.defineProperty(g, 'scrollWidth', { get: () => 400 });
+    g.getBoundingClientRect = () => ({ width: 400 }) as DOMRect;
+    Object.defineProperty(g.parentElement, 'clientWidth', { get: () => 200, configurable: true });
     wireActions(g);
     expect(g.hasAttribute('data-stack')).toBe(false);
   });

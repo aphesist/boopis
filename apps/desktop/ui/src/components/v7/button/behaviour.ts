@@ -32,16 +32,23 @@ export function wireHold(b: HTMLElement): void {
   b.addEventListener('keyup', (e) => { if (e.key === ' ') stop(); });
 }
 
-/** an Actions group (RULES.md section 8): in a row it is equal columns; when the room is too narrow for the row it stacks, one width, so no
-    Button is squeezed. Read again when the room changes, and when the faces load */
+/** an Actions group (RULES.md section 8): in a row it is equal columns; when the row at its natural width (every column as wide as the
+    longest label needs) does not fit the room its host gives it, it stacks, one width, so no Button is squeezed. Read again when the room
+    changes, and when the faces load */
 const ACTS = new WeakSet<Element>();
 export function wireActions(g: HTMLElement): void {
   if (ACTS.has(g) || g.hasAttribute('data-column')) return;
   ACTS.add(g);
   const host = g.parentElement;
   const fit = (): void => {
+    if (!host) return;
     g.removeAttribute('data-stack');
-    if (g.scrollWidth > g.clientWidth + 1) g.setAttribute('data-stack', '');
+    const was = g.style.width;
+    g.style.width = 'max-content'; g.style.maxWidth = 'none';
+    const natural = g.getBoundingClientRect().width;
+    g.style.width = was; g.style.maxWidth = '';
+    const cs = getComputedStyle(host), room = host.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    if (room > 0 && natural > room + 0.5) g.setAttribute('data-stack', '');
   };
   fit();
   if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(fit); ro.observe(g); if (host) ro.observe(host); }
