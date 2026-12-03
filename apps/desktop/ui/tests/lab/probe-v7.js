@@ -387,7 +387,8 @@
         const acts = pg.querySelector('[data-kit-part~="SetupActions"]');
         if (!acts || !vis(acts) || !acts.querySelector('.k7-btn')) continue;
         const a = acts.getBoundingClientRect(), p = pg.getBoundingClientRect();
-        const dx = (a.left + a.right) / 2 - (p.left + p.right) / 2;
+        /* the page's axis is the middle of what it lays out in: a page that scrolls has a scrollbar, which is no part of it */
+        const dx = (a.left + a.right) / 2 - (p.left + pg.clientLeft + pg.clientWidth / 2);
         if (Math.abs(dx) > 1) add('button.rule', acts, `the actions' centre is ${r1(dx)}px off the page's axis`);
       }
     }
