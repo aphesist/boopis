@@ -40,10 +40,17 @@ export function wireActions(g: HTMLElement): void {
   if (ACTS.has(g) || g.hasAttribute('data-column')) return;
   ACTS.add(g);
   let ro: ResizeObserver | null = null, watched: Element | null = null;
+  /* the host and the boxes around it: a host that is as wide as its Buttons (a row of its own, a shrink-wrapped stage) does not change
+     when its container widens, so a stacked group would never be read again; the container it grows with does */
+  const watch = (host: Element): void => {
+    watched = host;
+    let e: Element | null = host;
+    for (let i = 0; e && e !== document.body && i < 4; i++, e = e.parentElement) ro?.observe(e);
+  };
   const fit = (): void => {
     const host = g.parentElement;   /* drawn in a fragment, it has none yet: it is read when it is placed */
     if (!host) return;
-    if (ro && watched !== host) { ro.observe(host); watched = host; }
+    if (ro && watched !== host) watch(host);
     g.removeAttribute('data-stack');
     const was = g.style.cssText;
     g.style.cssText = was + ';width:max-content;max-width:none;flex:none';   /* as wide as the row needs, not shrunk by its host */
