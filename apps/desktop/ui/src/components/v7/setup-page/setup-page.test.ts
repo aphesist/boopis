@@ -97,7 +97,7 @@ describe('story: SetupPage, a short window', () => {
   });
   it('a flow page holds with no scroll at 960 x 640: the way out stays at the foot, the actions sit side by side', () => {
     expect(media('max-height: 900px) and (min-width: 640px)')).toContain('.k7-setup[data-flow] { padding-bottom: var(--sp-4); }');
-    expect(media('max-height: 760px) and (min-width: 640px)')).toMatch(/\.k7-setup\[data-flow\] \.k7-setup__acts \{[^}]*flex-direction: row/);
+    expect(media('max-height: 760px) and (min-width: 640px)')).toMatch(/\.k7-setup\[data-flow\] \.k7-setup__acts \{[^}]*grid-auto-flow: column; grid-auto-columns: 1fr/);
     expect(css).toContain('@media (max-width: 639px) { .k7-setup[data-flow] .k7-setup__skip { position: static; } }');
   });
 });

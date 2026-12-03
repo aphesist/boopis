@@ -55,8 +55,7 @@
 }
 @media (max-height: 760px) and (min-width: 640px) {
   .k7-setup[data-flow] .k7-setup__body { margin-top: calc(var(--sp-4) - var(--sp-1)); }
-  .k7-setup[data-flow] .k7-setup__acts { margin-top: var(--sp-4); flex-direction: row; gap: var(--sp-2); }
-  .k7-setup[data-flow] .k7-setup__acts > [data-kit~="Button"] { width: auto; flex: 1 1 0; }
+  .k7-setup[data-flow] .k7-setup__acts { margin-top: var(--sp-4); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--sp-2); }   /* equal widths, each as wide as the longest label needs */
   .k7-setup[data-flow] .k7-setup__alert { margin-top: var(--sp-2); }
   .k7-setup[data-flow] .k7-setup__skip { margin-top: 0; }
 }
