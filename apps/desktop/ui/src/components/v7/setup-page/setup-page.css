@@ -8,9 +8,10 @@
 .k7-setup__lede { margin: var(--sp-2) 0 0; width: var(--setup-lede-w); max-width: calc(100% - 2 * var(--sp-5)); text-align: center; font-size: var(--fs-l); line-height: var(--lh-l); color: var(--text-dim); text-wrap: balance; }
 /* a Notice over the card (O-P03e: 20 under the lede, 8 closer to the card) */
 .k7-setup__notice { width: var(--setup-card-w); max-width: calc(100% - 2 * var(--sp-5)); margin: calc(var(--sp-5) - var(--sp-1)) 0 calc(0px - var(--sp-2)); }
-/* a Notice about what the person just did (QA G4): under the actions, out of the flow, so the card and the buttons stay where they were.
-   The actions are 2 buttons at most where it shows, 12 apart. In a short window, where the actions follow the body, it follows them */
-.k7-setup__alert { position: absolute; top: calc(var(--setup-acts-y) + 2 * var(--ctl) + 2 * var(--sp-3)); left: 50%; translate: -50% 0; width: var(--setup-card-w); max-width: calc(100% - 2 * var(--sp-5)); }
+/* what went wrong with what the person just did (QA G4; owner test 2: plain red text, no box): one centred line under the actions, out of the
+   flow, so the card and the buttons stay where they were. The actions are 2 buttons at most where it shows, 12 apart. In a short window,
+   where the actions follow the body, it follows them */
+.k7-setup__alert { position: absolute; top: calc(var(--setup-acts-y) + 2 * var(--ctl) + 2 * var(--sp-3)); left: 50%; translate: -50% 0; margin: 0; width: var(--setup-card-w); max-width: calc(100% - 2 * var(--sp-5)); text-align: center; text-wrap: balance; overflow-wrap: anywhere; font-size: var(--fs-s); line-height: var(--lh-s); color: var(--red-text); }
 /* the hero's scene: the logomark at 96, centred in its stage */
 .k7-setup__scene { position: relative; display: grid; place-items: center; width: var(--setup-scene-w); max-width: 100%; height: var(--setup-scene-h); margin-top: var(--setup-gap); flex: none; }
 .k7-setup__hero { display: grid; place-items: center; width: var(--setup-hero-w); height: var(--setup-hero-h); }

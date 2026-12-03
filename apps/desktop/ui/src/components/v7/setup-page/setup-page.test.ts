@@ -41,11 +41,14 @@ describe('story: SetupPage', () => {
     expect(b?.hasAttribute('data-busy')).toBe(false);
   });
   it('an alert stands after the actions, out of the flow above them: it is not between the lede and the body (QA G4)', () => {
-    const el = put(kit.setupPage({ title: 'x', lede: 'y', bodyHTML: '<p>card</p>', actions: [{ label: 'Go', value: 'go' }], alertHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: 'The provider did not accept that key.' }) }));
+    const el = put(kit.setupPage({ title: 'x', lede: 'y', bodyHTML: '<p>card</p>', actions: [{ label: 'Go', value: 'go' }], error: 'The provider did not accept that key.' }));
     const kids = [...el.children].map((c) => c.className.split(' ')[0]);
     expect(kids.indexOf('k7-setup__alert')).toBe(kids.indexOf('k7-setup__acts') + 1);
     expect(el.querySelector('.k7-setup__notice')).toBeNull();
-    expect(el.querySelector('.k7-setup__alert [data-kit~="Notice"]')).toBeTruthy();
+    const line = el.querySelector('.k7-setup__alert');
+    expect(line?.tagName, 'plain text, not a Notice').toBe('P');
+    expect(line?.getAttribute('role'), 'a live region').toBe('alert');
+    expect(line?.children.length, 'no icon, no box').toBe(0);
     expect(put(kit.setupPage({ title: 'x' })).querySelector('.k7-setup__alert')).toBeNull();
   });
   it('a body that scrolls in its place is the kit\'s scroller, so a scrolled list fades at its cut edges instead of ending flat (QA W2-02)', () => {

@@ -253,7 +253,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
        host's with no question: owner test 1, ADR-0014 amended) */
     const drawStatus = (error: string): void => {
       const st = status;
-      if (!st) return page({ ...helloPage(null), alertHTML: error ? kit.html.notice({ tone: 'red', icon: 'alert', text: error }) : '' });
+      if (!st) return page({ ...helloPage(null), error });
       const form = st.form ?? null;
       if (form?.form_id === 'setup.ladder') { screen = { k: 'model', mode: 'found', chosen: null, error: error || takeNote(), busy: false }; void readProviders(true); return; }
       if (form) return drawForm(form, error);
@@ -285,7 +285,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     const drawForm = (form: NonNullable<SetupStatus['form']>, error: string): void => {
       useFormsHost(hostForms());
       const model = fromConnectorForm(form);
-      page({ title: form.title, mark: 'top', bodyHTML: '<div data-fr-form></div>', ...(error ? { alertHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: error }) } : {}), skip: skip() });
+      page({ title: form.title, mark: 'top', bodyHTML: '<div data-fr-form></div>', ...(error ? { error } : {}), skip: skip() });
       const slot = root.querySelector<HTMLElement>('[data-fr-form]');
       const c = hostCard('form', model.spec as unknown as Record<string, unknown>, { size: 'inline' });
       slot?.append(c);
@@ -341,7 +341,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         title: opts.title ?? 'A model to think with', lede: 'I found these on this computer, so you only need to confirm.',
         ...(offline ? { noticeHTML: kit.html.notice({ icon: 'clock', title: 'No internet right now.', text: ' Your answers are saved.', actions: [{ label: 'Try again', ghost: true, value: 'online' }] }) }
           : {}),
-        ...(s.error && !offline ? { alertHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: s.error }) } : {}),
+        ...(s.error && !offline ? { error: s.error } : {}),
         bodyHTML: kit.html.block({ body: '<div class="hx-fr__rows" role="radiogroup" aria-label="Models">' + list + '</div>', attrs: { 'data-fr-models': s.mode } }),
         actions, skip: skip()
       });
@@ -369,7 +369,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         ...(s.mode === 'offer' ? { lede: 'Use a plan you already pay for, or a key. Nothing is signed in on this computer yet.' } : {}),
         ...(offline ? { noticeHTML: kit.html.notice({ icon: 'clock', title: 'No internet right now.', text: ' Your answers are saved.', actions: [{ label: 'Try again', ghost: true, value: 'online' }] }) }
           : {}),
-        ...(s.error && !offline ? { alertHTML: kit.html.notice({ tone: 'red', icon: 'alert', text: s.error }) } : {}),
+        ...(s.error && !offline ? { error: s.error } : {}),
         bodyHTML: '<div class="hx-fr__add" data-fr-models="' + s.mode + '"' + (enter ? ' data-enter' : '') + '>' +
           (plans.length ? '<div class="hx-fr__part"' + at(0) + '>' + kit.html.sectionHead({ title: 'Use a plan you have', level: 2 }) + '</div>' +
             kit.html.tiles({ variant: 'labs', label: 'Use a plan you have', tiles: plans.map((t) => ({ label: t.name, value: t.way, leadHTML: labMark(t.entry, { size: 24 }), ...word(t) })), ...(enter ? { enter: 1 } : {}), attrs: { 'data-fr-plans': '' } }) : '') +

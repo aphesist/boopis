@@ -20,7 +20,7 @@ export interface SetupPageOpts {
   /** the body is a scene of its own height (Try it's composer), not a card under the lede */ scene?: U<boolean>;
   /** the page holds a body of any length (2c, "Add another"): no scroll box of its own, the actions follow it, the page scrolls */ flow?: U<boolean>;
   /** a Notice over the body (offline), as kit markup: it takes its own room, so what is under it stands lower */ noticeHTML?: U<string>;
-  /** a Notice about what the person just did (a key the provider refused), as kit markup: it stands under the actions and takes no room above them, so nothing the person is looking at moves (QA G4) */ alertHTML?: U<string>;
+  /** what went wrong with what the person just did (a key the provider refused): one line of plain red text, centred under the actions, taking no room above them, so nothing the person is looking at moves (QA G4); a live region */ error?: U<string>;
   actions?: U<readonly SetupAction[]>;
   /** in place of the actions: what is happening, with its figure ("Getting boopis ready", "62%") */ status?: U<{ text: string; figure?: U<string> }>;
   /** the quiet way out at the foot's start ("Skip setup", "Finish later") */ skip?: U<{ label: string; value: string }>;
@@ -47,7 +47,7 @@ export function setupPage(o: SetupPageOpts): string {
     (mark === 'hero' ? '<div class="k7-setup__scene" data-hero><div class="k7-setup__hero"' + partAttrs('SetupMark') + '>' + logo + '</div></div>' : '') +
     (o.bodyHTML ? '<div class="k7-setup__body' + (o.scene || o.flow ? '' : ' ui-scroll') + '"' + partAttrs('SetupBody') + '>' + o.bodyHTML + '</div>' : '') +
     '<div class="k7-setup__acts"' + partAttrs('SetupActions') + '>' + acts + '</div>' +
-    (o.alertHTML ? '<div class="k7-setup__alert">' + o.alertHTML + '</div>' : '') +
+    (o.error ? '<p class="k7-setup__alert" role="alert">' + esc(o.error) + '</p>' : '') +
     (o.skip ? '<div class="k7-setup__skip">' + button({ label: o.skip.label, variant: 'ghost', attrs: { 'data-setup': o.skip.value } }) + '</div>' : '') +
     (o.windowControls === false ? '' : '<div class="k7-setup__wc" role="group" aria-label="Window"' + attrs(w.group ?? {}) + '>' +
       iconButton({ icon: 'minimize', label: 'Minimize', variant: 'ghost', attrs: w.min }) + iconButton({ icon: 'maximize', label: 'Maximize', variant: 'ghost', attrs: w.max }) +
@@ -71,7 +71,7 @@ export const contract = defineContract<SetupPageOpts>({
     scene: 'the body is a scene with its own height (Try it), not a card',
     flow: 'the page holds a body of any length: no scroll box of its own, the actions follow it, the page scrolls',
     noticeHTML: 'a Notice over the body, as kit markup',
-    alertHTML: 'a Notice about what the person just did, as kit markup: under the actions, taking no room above them',
+    error: 'what went wrong with what the person just did: one line of plain red text, centred under the actions, taking no room above them',
     actions: 'the buttons, stacked: each a label, primary or not, its value (data-setup), disabled, or busy (the Button\'s spinner, kept pressable-looking and focused)',
     status: 'in place of the actions: what is happening, and its figure',
     skip: 'the quiet way out at the foot\'s start: its label and value',
@@ -84,9 +84,9 @@ export const contract = defineContract<SetupPageOpts>({
   states: ['data-mark', 'data-scene', 'data-flow', 'data-enter', 'aria-busy'],
   parts: ['SetupMark', 'SetupBody', 'SetupActions'],
   tokens: [
-    '--bg-2', '--chrome-y', '--ctl', '--dur-2', '--dur-3', '--dur-dip', '--ease-out', '--ease-sharp', '--fs-3xl', '--fs-l', '--fs-m', '--fs-xs', '--gap-hair', '--lh-3xl', '--lh-l', '--setup-acts-w',
+    '--bg-2', '--chrome-y', '--ctl', '--dur-2', '--dur-3', '--dur-dip', '--ease-out', '--ease-sharp', '--fs-3xl', '--fs-l', '--fs-m', '--fs-s', '--fs-xs', '--gap-hair', '--lh-3xl', '--lh-l', '--lh-s', '--setup-acts-w',
     '--setup-acts-y', '--setup-card-w', '--setup-gap', '--setup-head-y', '--setup-hero-h', '--setup-hero-logo', '--setup-hero-w',
-    '--setup-lede-w', '--setup-mark-y', '--setup-scene-h', '--setup-scene-w', '--setup-skip-x', '--setup-skip-y', '--sp-1', '--sp-2',
+    '--setup-lede-w', '--setup-mark-y', '--setup-scene-h', '--setup-scene-w', '--red-text', '--setup-skip-x', '--setup-skip-y', '--sp-1', '--sp-2',
     '--sp-3', '--sp-4', '--sp-5', '--sp-6', '--stagger', '--text', '--text-dim', '--text-strong', '--wc-h', '--wc-w'
   ],
   a11y: 'A region named by its heading; the actions are Buttons in reading order, the status a live region; the window\'s glyphs a group named Window. Its entrance is a plain short fade under reduced motion.',

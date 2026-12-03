@@ -307,7 +307,7 @@ describe('scene: the first run never dead-ends', { timeout: 15000 }, () => {
     press('[data-setup="use"]'); await flush(); await flush();
     expect(host.reopened).toBe(1);
     expect(title()).toBe('A model to think with');
-    expect(document.querySelector('.k7-setup [data-kit~="Notice"]')?.textContent?.trim()).toBe('This engine does not include the Claude subscription.');
+    expect(document.querySelector('.k7-setup__alert')?.textContent?.trim()).toBe('This engine does not include the Claude subscription.');
     expect(document.querySelector('[data-fr-models]')?.textContent).not.toContain('Claude Code, signed in');
     expect(document.querySelector('[data-setup="retry"]'), 'never Try again alone').toBeNull();
   });
