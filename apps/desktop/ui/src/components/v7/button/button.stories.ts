@@ -13,7 +13,7 @@ const typical = stage(['typical', 'variant', 'size'], ({ root }) => {
 });
 
 export default {
-  id: 'kit/button', title: 'Button', area: 'components', kind: 'component', covers: ['kit.button'],
+  id: 'kit/button', title: 'Button', area: 'components', kind: 'component', covers: ['kit.button', 'kit.actions'],
   states: {
     typical,
     ...forced(typical, '[data-kit~="Button"], .k7-btn'),
