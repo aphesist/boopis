@@ -12,11 +12,15 @@ export function g1(j) {
   const longText = lg ? lg.count + (lg.count ? ' (max ' + lg.max + ')' : '') + (lg.probe ? ' probe' : '') : 'unknown';
   return [`p95 ${t.p95} / max ${t.max} ms, >20 ms: ${t.over20}, over budget ${t.pctOver}%, long ${longText}`, ok];
 }
+/* the 24 px limit as the lead reads it (snap.js); a report from before it has only the raw jump, which can prove a pass but not a fail */
+const snapOk = (g) => (g.maxSnap !== undefined ? g.maxSnap === 0 : g.maxJump <= 24 ? true : null);
+const and3 = (...v) => (v.includes(false) ? false : v.includes(null) ? null : true);
 export function g2(j) {
   const s = j.sample; if (!s) return ['-', undefined]; if (s.error) return ['error: ' + s.error.slice(0, 80), undefined];
   const g = s.g2; if (g.minSteps === null) return ['nothing moved', undefined];
-  const ok = g.minSteps >= 5 && g.maxJump <= 24 && (g.maxFirst ?? 0) <= 1 && !g.pops.length;
-  return [`steps min ${g.minSteps}, jump max ${g.maxJump} px, first change frame ${g.maxFirst ?? '-'}, snaps ${g.snaps.length}, late ${g.pops.length}`, ok];
+  const ok = and3(g.minSteps >= 5, snapOk(g), (g.maxFirst ?? 0) <= 1, !g.pops.length);
+  const snap = g.maxSnap === undefined ? 'snap unknown (old report)' : g.worstSnap ? 'worst snap ' + g.worstSnap : 'no snap';
+  return [`steps min ${g.minSteps}, ${snap}, jump max ${g.maxJump} px, first change frame ${g.maxFirst ?? '-'}, snaps ${g.snaps.length}, late ${g.pops.length}`, ok];
 }
 export function g3(j) {
   const g = j.timing && j.timing.g3; if (!g) return ['', undefined];
@@ -39,8 +43,8 @@ export const GOALS = {
   G2: (j) => (j.sample && j.sample.error ? 'error' : state(g2(j)[1])),
   G3: (j) => (j.timing && j.timing.error ? 'error' : state(g3(j)[1])),
   G4: (j) => (j.rest && (j.rest.error || !j.rest.runs) ? 'error' : state(g4(j)[1])),
-  /* R3: the jump detector, no mover snapping or jumping over 24 px in a frame (G2's motion half) */
-  R3: (j) => (j.sample && j.sample.error ? 'error' : !moved(j) ? 'n/a' : state(j.sample.g2.maxJump <= 24 && !j.sample.g2.snaps.length)),
+  /* R3: the jump detector, no mover snapping, in one frame or over 24 px as snap.js reads it (G2's motion half) */
+  R3: (j) => (j.sample && j.sample.error ? 'error' : !moved(j) ? 'n/a' : state(and3(!j.sample.g2.snaps.length, snapOk(j.sample.g2)))),
   /* R8: the G4 counts themselves, rAF, timers, ports and infinite animations over 10 s at rest */
   R8: (j) => GOALS.G4(j),
   /* R9: the late-pop check, nothing moving again after it settled (G2's pop half) */
