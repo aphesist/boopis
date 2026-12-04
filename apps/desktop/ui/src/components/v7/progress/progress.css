@@ -1,0 +1,25 @@
+/* Progress's look (L-code-18). Tokens only; kit-v7.css imports it in the kit's cascade order. Only transform and opacity move (R1). */
+
+/* ── Progress: a 4 px pill track in the switch's off colour, an Iris fill scaled from the start edge ── */
+.k7-progress { display: flex; flex-direction: column; gap: var(--gap-s); min-width: 0; --pg-dir: 1; }
+.k7-progress:dir(rtl) { --pg-dir: -1; }
+.k7-progress__bar { position: relative; height: var(--progress-h); border-radius: var(--r-pill); background: var(--track-off); overflow: hidden; isolation: isolate; }
+/* the value as a scale on a full-width fill; the sharp ease never passes its end, so the bar never shows more than it has (the person's
+   spring would overshoot under Snappy and Bouncy) */
+.k7-progress__fill, .k7-progress__run { position: absolute; inset: 0; border-radius: inherit; background: var(--accent); }
+.k7-progress__fill { transform: scaleX(var(--pg-v, 0)); transform-origin: 0 50%; transition: transform var(--dur-3) var(--ease-sharp); }
+.k7-progress:dir(rtl) .k7-progress__fill { transform-origin: 100% 50%; }
+.k7-progress[data-jump] .k7-progress__fill { transition: none; }
+/* indeterminate: a segment two fifths of the track runs across it from the start edge, only while the bar is seen (data-run, behaviour.ts) */
+.k7-progress__run { inset-inline-end: auto; width: 40%; opacity: 0; }
+.k7-progress[data-indeterminate] .k7-progress__fill { opacity: 0; }
+.k7-progress[data-indeterminate] .k7-progress__run { opacity: 1; transform: translateX(calc(-100% * var(--pg-dir))); }
+.k7-progress[data-indeterminate][data-run] .k7-progress__run { animation: k7-progress-run var(--dur-shimmer) var(--ease-io) infinite; }
+@keyframes k7-progress-run { from { transform: translateX(calc(-100% * var(--pg-dir))); } to { transform: translateX(calc(250% * var(--pg-dir))); } }
+/* reduced motion (R10): nothing travels; the whole track breathes, calm and never frozen */
+@media (prefers-reduced-motion: reduce) {
+  .k7-progress[data-indeterminate] .k7-progress__run { width: 100%; transform: none; opacity: .45; }
+  .k7-progress[data-indeterminate][data-run] .k7-progress__run { animation: k7-progress-calm var(--dur-breathe) var(--ease-io) infinite; }
+}
+@keyframes k7-progress-calm { 0%, 100% { opacity: .3; } 50% { opacity: .7; } }
+.k7-progress__caption { font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
