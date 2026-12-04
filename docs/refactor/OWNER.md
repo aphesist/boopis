@@ -49,6 +49,8 @@ Reading confirmed (4 Dec): "second option there would be "b" in both (fade only,
 
 - Scroll edges (L-scroll-7), relayed by the lead (4 Dec): "1 - dont know. 2 - can be B. as for the options, i liked C, the masked bands best, but i like the plain strip too. it just needs to be correctly positioned." Lead's reading: (b) a blur where the engine draws backdrop-filter, a strip elsewhere, detected at runtime; the blur is construction C (masked bands); the strip correctly positioned everywhere; the DMABUF question is with the owner (do not assume the GL path).
 
+- Relayed by the lead (4 Dec): Q-9 A3 "shake is good" (ship the damped shake, L-motion-13); scroll edge "lighter C for the edge" (three masked bands, 1, 2, 4 px, wherever a blur draws; strip elsewhere; A and full C removed, L-scroll-10).
+
 ## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and REPASS)
 
 - No visible orb is ever redrawn; an orb morphs in place.
