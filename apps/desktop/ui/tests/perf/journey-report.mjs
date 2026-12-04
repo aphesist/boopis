@@ -19,7 +19,7 @@ L.push(`Measured ${first ? first.when.slice(0, 10) : '?'} by \`apps/desktop/ui/t
 L.push('Engines: ' + Object.entries(data).map(([e, d]) => `\`${e}\` (${d.engine}, timing median of ${d.repeat})`).join(', ') + '.');
 L.push('Thresholds are PLAN.md section 2:',
   '- G1: no frame over 20 ms, at most 5% over the 60 Hz budget (16.7 ms + 1 ms jitter), no long task over 50 ms.',
-  '- G2: every mover at least 5 intermediate positions, no one-frame jump over 24 px, the first change within one frame, nothing moving again after it settled.',
+  '- G2: every mover at least 5 intermediate positions, no snap (a frame over 24 px read as in tests/perf/snap.js: a lone spike, a move under 3 frames, or one that does not rise and settle over 3 frames each side), the first change within one frame, nothing moving again after it settled.',
   '- G3: the scroll position moves on at least 90% of frames while scrolling, no step over twice the median.',
   '- G4: no rAF, timer or infinite animation at rest, the ambient orbs\' drift excepted (owner, 4 December).',
   '"unknown" means a number the run could not measure, never a pass.', '');

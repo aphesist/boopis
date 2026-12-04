@@ -158,7 +158,7 @@ node tests/perf/journey-report.mjs $S     # journeys.md from journeys-<engine>.j
   frame: what runs at rest (G4) by source file through the source maps, and the orbs' drift in the worker. Once with the orbs
   drifting, once with `orbs-static`.
 - `sample`: an identical run that reads every mover's box once per frame after layout, so the timing run is not perturbed. Per
-  input and mover: intermediate positions, the largest one-frame jump, the first frame that changed (for J14's resizes, counted from
+  input and mover: intermediate positions, the largest one-frame jump (information), the worst snap (below), the first frame that changed (for J14's resizes, counted from
   the page's resize event), a second burst. It also lists every animated property that is not transform or opacity (R1) and every
   scroller with a mask or clip-path (R5).
 - `probe`: WebKitGTK only, the busy probe in its own run; its gaps over 50 ms are the long tasks.
@@ -169,6 +169,23 @@ node tests/perf/journey-report.mjs $S     # journeys.md from journeys-<engine>.j
 - Wheel input: Chromium through CDP `Input.synthesizeScrollGesture` (a mouse-wheel gesture at the notches' speed, which Chromium
   plays per frame); WebKitGTK through real X wheel clicks (XTest buttons 4 and 5, one every 40 ms).
 - J12 opens `?firstrun=welcome` (the e2e build's scripted first run). J14's maximise is a one-step resize: Xvfb has no window manager.
+
+## G2's 24 px limit (`snap.js`)
+
+The lead's reading (4 Dec, PLAN section 2 G2, STANDARDS section 6): "A frame counts as a snap when its displacement is over 24 px and either neighbouring frame moved less than a quarter of it, or when the move takes fewer than 3 frames from start to rest. Continuous motion over 24 px a frame passes only if it rises and settles across at least 3 frames on each side of the peak."
+
+- `snap.js` is a classic script with one copy: `run.mjs` puts it in the page before `journeys.js`, and node imports it.
+  `snapFrames(d)` takes each frame's move in px (`d[0]` is the rest before the input) and returns the snap frames; `worstSnap(d)`
+  the largest. A move is a run of frames over 0.5 px.
+- Per mover the sample pass keeps `snapPx` and `snapAt` (the worst snap and its frame) beside `jump`, the raw max, as information;
+  `g2.maxSnap` and `g2.worstSnap` are what G2 and R3 judge. A mover whose jump is over 24 px also keeps `disp`, its frame moves,
+  so a stored report can be judged again.
+- `node --test tests/perf/snap.test.mjs` (CI: the `checks` job). At 60 Hz over 356 px, Apple's 0.5 s springs peak at 27.3 (Smooth),
+  30.3 (Snappy) and 34.1 (Bouncy) px a frame, and all three pass.
+- The stored baseline (`docs/refactor/baseline/`, 4 Dec) has only each mover's max jump, no frame moves. Judged again, no G2
+  verdict changes (every failing cell also fails on steps, pops or a one-frame snap); R3 on J5 and J16 goes from fail to unknown in
+  all three engines (their only cause is an animated mover's 66-84 px jump with 1-6 positions). A report from before the rule
+  reads a jump over 24 px as unknown, never a pass; the next recorded baseline carries the snap fields.
 
 ## Q4 in CI (`journey-check.mjs`, `journey-goals.mjs`, `baselines/`)
 
@@ -186,7 +203,7 @@ node tests/perf/journey-check.mjs --dir r1,r2,r3 --engines chromium --class loca
 ```
 
 Goals, per journey and engine, each pass, fail, unknown, n/a or error:
-- G1-G4 as in journeys.md. R3: no mover snaps or jumps over 24 px in a frame. R8: the G4 counts at rest, so R8 duplicates G4.
+- G1-G4 as in journeys.md. R3: no mover snaps, in one frame or over 24 px as `snap.js` reads it (below). R8: the G4 counts at rest, so R8 duplicates G4.
   R9: nothing moves again after it settled. R10 (Chromium): nothing snaps under reduced motion; a run in which the media query
   did not match is an error.
 - Not measured yet, printed in every check, each with a LEDGER.md row: R4 (exit frames, L-code-23), R11 (a trace against
