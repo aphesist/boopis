@@ -1,4 +1,4 @@
-/* The light pass's shared primitives (PLAN §8 P2), each shown working: the layout scheduler's passes, flip. */
+/* The light pass's shared primitives (PLAN §8 P2), each shown working: the layout scheduler's passes, flip, presence. */
 import { kit } from '@boopis/ui';
 import { read, write } from '../../../core/frame';
 import { fill, frames, stage } from '../../story';
@@ -47,7 +47,34 @@ function rows(root: HTMLElement, names: readonly string[], wrap = false): { box:
 const toTop = (box: HTMLElement) => (): void => { box.prepend(box.lastElementChild as Node); };
 const MOVE = [{ name: 'move the last row up', steps: [{ do: 'click', sel: '[data-lab-move]' }], sample: 900 }] as const;
 
+/* a Notice put away and shown again: it enters from scale .97 and opacity 0 and is hidden only once its exit ends */
+function shown(root: HTMLElement, n = 1): { toggle: HTMLElement; items: HTMLElement[] } {
+  const items = Array.from({ length: n }, (_, i) => kit.notice({ text: n > 1 ? 'Saved the draft, ' + String(i + 1) + ' of ' + String(n) : 'Saved the draft', tone: 'neutral', place: 'composer' }));
+  for (const it of items) it.hidden = true;
+  const toggle = kit.button({ label: 'Show or put away', variant: 'secondary', attrs: { 'data-lab-toggle': '' } });
+  toggle.addEventListener('click', () => { for (const it of items) void kit.presence(it, it.dataset['presence'] !== 'shown' && it.dataset['presence'] !== 'entering'); });
+  fill(root, toggle, ...items);
+  return { toggle, items };
+}
+const TOGGLE = [{ name: 'put it away and show it again', steps: [{ do: 'click', sel: '[data-lab-toggle]' }, { do: 'wait', ms: 700 }, { do: 'click', sel: '[data-lab-toggle]' }], sample: 900 }] as const;
+
 export default [
+  cmp('presence', 'Presence', ['primitive:presence'], {
+    typical: stage(['typical'], async ({ root }) => { const s = shown(root); await Promise.all(s.items.map((it) => kit.presence(it, true))); }, { width: 420, interact: TOGGLE, note: 'in from scale .97 and opacity 0 on the person\'s spring' }),
+    'put away': stage(['empty'], async ({ root }) => {
+      const s = shown(root);
+      await Promise.all(s.items.map((it) => kit.presence(it, true)));
+      await Promise.all(s.items.map((it) => kit.presence(it, false)));
+    }, { width: 420, note: 'hidden only once its exit has ended (R4)' }),
+    'turned back mid-way': stage(['variant'], async ({ root }) => {
+      const s = shown(root), it = s.items[0] as HTMLElement;
+      await kit.presence(it, true);
+      void kit.presence(it, false);
+      await frames(4);
+      await kit.presence(it, true);
+    }, { width: 420, note: 'turned back four frames into its exit: it goes on from where it is, never hidden' }),
+    long: stage(['long'], async ({ root }) => { const s = shown(root, 8); await Promise.all(s.items.map((it) => kit.presence(it, true))); }, { width: 420 })
+  }),
   cmp('flip', 'Flip', ['primitive:flip'], {
     typical: stage(['typical'], async ({ root }) => { const r = rows(root, NAMES); await kit.flip(r.items, toTop(r.box)); }, { width: 320, interact: MOVE, note: 'the last row moved to the top: every row springs from its old box' }),
     'reversed mid-way': stage(['variant'], async ({ root }) => {

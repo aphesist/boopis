@@ -11,6 +11,7 @@ import { glyph } from './util';
 import { wire } from './wire';
 import { applyTheme, botFill, deriveAccent } from './theme/theme';
 import { flip } from './flip';
+import { presence } from './presence';
 /* the components, in the kit's order (contract.ts LAYERS): controls, inline, rows, blocks, surfaces, the thread, the composer, the dock */
 import { actions, button, BUTTON_SIZES, BUTTON_VARIANTS, setBusy } from './button/button';
 import { wireHold } from './button/behaviour';
@@ -208,6 +209,8 @@ export const kit = {
   setProgress, progressValue,
   /** spring elements from their old boxes to their new ones around a layout change (R3), velocity kept on a retarget */
   flip,
+  /** show or put away an element: in from scale .97 and opacity 0, hidden only once its exit ends (R4), velocity kept on a reversal */
+  presence,
   /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */
   modViewCheck, modViewUpdate, modH, modLimits: MOD_LIMITS, sanitizeSvg
 };
@@ -274,6 +277,7 @@ export type { StatusLineOpts } from './status-line/status-line';
 export type { ProgressOpts, ProgressAmount } from './progress/progress';
 export type { NotifyOpts } from './notice/notify';
 export type { FlipOpts } from './flip';
+export type { PresenceOpts } from './presence';
 export type { DictationState, DictationPhase } from './composer/editing';
 export type { KitMentions, ComposerChip, ComposerMark } from './composer/behaviour';
 export type { ThemeOpts, Mode as KitMode, AccentTokens } from './theme/theme';
