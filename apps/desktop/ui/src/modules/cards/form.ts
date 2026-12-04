@@ -312,8 +312,7 @@ function paintErrors(card: HxCard, errs: FieldError[]): void {
 /** show errors on submit: paint them, say the first one, and move focus to it */
 function showErrors(card: HxCard, errs: FieldError[]): void {
   paintErrors(card, errs);
-  const first = errs[0];
-  if (!first) return;
+  const first = errs[0]; if (!first) return;
   card.announce((errs.length === 1 ? 'Check ' + first.title + ': ' : 'Check ' + errs.length + ' fields. ' + first.title + ': ') + first.msg);
   fieldEl(card, first.name)?.querySelector<HTMLElement>(CONTROL)?.focus({ preventScroll: false });
 }
@@ -332,6 +331,7 @@ export async function submitForm(card: HxCard, viaHold: boolean): Promise<boolea
   if (!LIVE_FORM.includes(card.state)) return false;
   const errs = validate(card);
   showErrors(card, errs);
+  for (const e of errs) { const p = fieldEl(card, e.name)?.querySelector('.k7-field__box, .k7-seg, .k7-sel'); if (p) kit.shake(p); }   /* each wrong field's red edge, on every failed submit, a repeat too (L-motion-13) */
   if (errs.length) return false;
   if (holdForm(d) && !viaHold && d.kind !== 'permission') {
     card.holdButton()?.focus();

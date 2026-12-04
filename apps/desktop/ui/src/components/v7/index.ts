@@ -21,6 +21,7 @@ import { SELECTOR_VARIANTS, selectorItem } from './selector-item/selector-item';
 import { switchHTML } from './switch/switch';
 import { field, FIELD_KINDS } from './field/field';
 import { fitField } from './field/behaviour';
+import { shake } from './motion';
 import { tooltip } from './tooltip/tooltip';
 import { swatches } from './swatches/swatches';
 import { selectedMark, SELECTED_MARK_VARIANTS } from './selected-mark/selected-mark';
@@ -201,6 +202,8 @@ export const kit = {
   html, ...factories, fitField, setBusy, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, hoverActions: actionsMenu, mentions, frameScroller, edgeLook, applyEdgeLook, section, dockGeometry: DOCK_GEOMETRY,
   /** the Dock's parts as markup, for the app's live dock, which keeps its orbs connected and writes each part in place */
   dockParts: { slab: slabPath, slabFor, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel, log: dockLog, shape: notchShape, fit: fitRow, cardHeight, openHeight, place: placeDock, labels: dockLabels, forgetWidths, slotRoomLeft }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
+  /** the wrong-entry shake (L-motion-13): a failed submit shakes each wrong field's red-edged part, every time */
+  shake,
   /** slide a group's SelectedMark tile to an item chosen from code (one marked from code is placed at once otherwise) */
   syncSelectedMark,
   /** move a drawn Progress to a value (0..1, { read, total }, or null for unknown) in place, with the words under it if given */

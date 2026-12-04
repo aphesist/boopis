@@ -3,8 +3,8 @@
    one, and the script helper reads the same tokens. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { standardMotion, standardMove } from './motion';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { shake, standardMotion, standardMove } from './motion';
 
 const SHEET = readFileSync(join(__dirname, '..', '..', 'styles', 'tokens.v7.css'), 'utf8');
 const token = (name: string): string => new RegExp('\\s' + name + ': ([^;]+);').exec(SHEET)?.[1] ?? '';
@@ -50,5 +50,49 @@ describe('the standard motion', () => {
     Object.assign(window, { matchMedia: (q: string) => ({ matches: q.includes('reduce') }) });
     try { standardMove(el, [{ transform: 'translateX(4px)' }, { transform: 'none' }]); } finally { Object.assign(window, { matchMedia: mm }); }
     expect(calls).toEqual([[[{ transform: 'translateX(4px)' }, { transform: 'none' }], { easing: 'linear(0, 1)', duration: 592 }], [[{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'linear' }]]);
+  });
+});
+
+describe('the wrong-entry shake (L-motion-13, q9-shake)', () => {
+  const EASE = 'linear(0, -1, 0.5, 0)';
+  const runs: Array<[Element, Keyframe[], KeyframeAnimationOptions]> = [];
+  let reduce = false;
+  const record = function (this: Element, k: Keyframe[], o: KeyframeAnimationOptions) { runs.push([this, k, o]); return { cancel: vi.fn(), finished: new Promise(() => undefined) } as unknown as Animation; } as Element['animate'];
+  beforeEach(() => {
+    runs.length = 0;
+    document.documentElement.style.setProperty('--dur-shake', '500ms');
+    document.documentElement.style.setProperty('--ease-shake', EASE);
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(prefers-reduced-motion: reduce)' && reduce }));
+    Element.prototype.animate = record;
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); reduce = false; delete (Element.prototype as Partial<Element>).animate; });
+
+  it('the tokens are the approved clip: 500 ms and the README\'s 100-stop linear(), damped to a tenth', () => {
+    const stops = token('--ease-shake').replace(/^linear\(|\)$/g, '').split(', ').map(Number);
+    expect([token('--dur-shake'), stops.length, stops[0], stops[6], stops[100]]).toEqual(['500ms', 101, 0, -1, 0]);
+    expect(Math.min(...stops.slice(88))).toBeGreaterThan(-0.1);
+  });
+  it('swings transform only, from 0 to 5% of the width capped at 18 px, on the tokens read once from the root', () => {
+    const cs = vi.spyOn(window, 'getComputedStyle');
+    const el = document.createElement('span'); document.body.append(el);
+    shake(el); shake(el);
+    expect(cs).toHaveBeenCalledTimes(1);
+    expect(runs).toHaveLength(2);
+    expect(runs[0]?.[1]).toEqual([{ transform: 'translateX(0)' }, { transform: 'translateX(min(5%, 18px))' }]);
+    expect(runs[0]?.[2]).toEqual({ duration: 500, easing: EASE });
+    expect(el.hasAttribute('data-shake')).toBe(true);   /* a Field clips its box while it swings */
+  });
+  it('does nothing under reduced motion: the red edge alone marks the error', () => {
+    reduce = true;
+    expect(shake(document.body)).toBeNull();
+    expect(runs).toHaveLength(0);
+  });
+  it('an engine without linear() gets the same curve as evenly spaced keyframes', () => {
+    Element.prototype.animate = function (this: Element, k: Keyframe[], o: KeyframeAnimationOptions) {
+      if (o.easing !== 'linear') throw new TypeError('easing');
+      return record.call(this, k, o);
+    } as Element['animate'];
+    shake(document.body);
+    expect(runs[0]?.[1].map((x) => x.transform)).toEqual(['0', '-1', '0.5', '0'].map((v) => 'translateX(calc(' + v + ' * min(5%, 18px)))'));
   });
 });

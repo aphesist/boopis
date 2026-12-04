@@ -33,6 +33,9 @@
 @media (hover: hover) and (pointer: fine) { .k7-field__box:hover { box-shadow: inset 0 0 0 var(--hl) var(--text-quiet); transition-duration: var(--dur-1); } }
 .k7-field__box:focus-within { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
 .k7-field[data-error] .k7-field__box { box-shadow: inset 0 0 0 var(--hl) var(--red); }
+/* while the wrong-entry shake swings its box (`data-shake`, motion.ts) the field clips it, so no scroller gains a sideways scroll; the
+   margin keeps the focus ring */
+.k7-field:has(> [data-shake]) { overflow: clip; overflow-clip-margin: var(--focus-reach); }
 .k7-field__error { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--red-text); }
 /* a Field round another kit part (6d): the label over it, or beside it on one line (a Switch at the line's end) */
 .k7-field__line { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: var(--ctl-s); }
