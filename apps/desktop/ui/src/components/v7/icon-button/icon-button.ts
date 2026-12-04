@@ -40,7 +40,7 @@ export const contract = defineContract<IconButtonOpts>({
   states: ['data-variant', 'aria-pressed', 'aria-expanded', 'disabled'],
   parts: [],
   tokens: [
-    '--accent-text', '--bg-3', '--bg-4', '--ctl', '--ctl-s', '--dur-1', '--dur-out', '--dur-press', '--ease-out', '--ease-sharp',
+    '--accent-text', '--bg-3', '--bg-4', '--ctl', '--ctl-s', '--dur-1', '--dur-out', '--ease-out', '--ease-sharp',
     '--fill-2', '--hl', '--hover', '--icon', '--icon-off', '--icon-quiet', '--line', '--r-pill', '--selected', '--selected-hover',
     '--shadow-inline', '--text-on-light'
   ],

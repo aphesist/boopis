@@ -100,3 +100,17 @@ describe('scene: Button, Actions', () => {
     expect(g.hasAttribute('data-stack')).toBe(false);
   });
 });
+
+describe('contract: the press (owner Q-9 A2, 4 Dec): Button, Chip, IconButton, Tiles', () => {
+  it('each presses over --dur-1 (120 ms) for a pointer, a key and a touch alike: no hover rule changes the press\'s time', () => {
+    const tok = readFileSync(join(__dirname, '..', '..', '..', 'styles', 'tokens.v7.css'), 'utf8');
+    expect(/\s--dur-1: 120ms;/.test(tok)).toBe(true);
+    for (const [file, cls, scale] of [['button/button.css', 'k7-btn', '.96'], ['chip/chip.css', 'k7-chip', '.96'], ['icon-button/icon-button.css', 'k7-ib', '.96'], ['tiles/tiles.css', 'k7-tiles__lab', '.98']] as const) {
+      const css = readFileSync(join(__dirname, '..', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(css, file).toMatch(new RegExp('\\.' + cls + ' \\{[^}]*transform var\\(--dur-1\\) var\\(--ease-sharp\\)'));
+      expect(css, file).toMatch(new RegExp('\\.' + cls + '(:not\\(:disabled\\))?:active \\{ transform: scale\\(' + scale.replace('.', '\\.') + '\\); \\}'));
+      expect(css, file).not.toContain('--dur-press');
+      for (const m of css.matchAll(new RegExp('\\.' + cls + '[^{,]*:hover[^{]*\\{([^}]*)\\}', 'g'))) expect(m[1] ?? '', file + ' hover').not.toMatch(/transition-duration: (?!var\(--dur-1\))/);
+    }
+  });
+});

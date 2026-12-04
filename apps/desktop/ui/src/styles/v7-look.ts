@@ -1,4 +1,4 @@
-/* The v7 look a person chooses in Settings › Appearance (board 14: Theme, Corners). The rounder corners are the tokens' own `data-radii="c"` values, read once
+/* The v7 look a person chooses in Settings › Appearance (board 14: Theme, Corners; and Motion, owner Q-3). The rounder corners are the tokens' own `data-radii="c"` values, read once
    from the tokens and written as one stylesheet after the tokens, over every v7 root (the app's surfaces, its menus and
    dialogs, the dock), with the tokens' own selectors. The accent is Iris, the tokens' own, and so are the standard corners: nothing is
    written for them.
@@ -38,6 +38,8 @@ export function applyLook(p: LookPrefs = loadLook(), setScheme?: (scheme: 'dark'
   const css = lookCSS(p);
   if (!css) el?.remove();
   else { if (!el) { el = document.createElement('style'); el.id = 'hx-v7-look'; } document.head.appendChild(el); el.textContent = css; }
+  /* the standard motion's spring: the tokens swap it on every v7 root under this attribute */
+  document.documentElement.setAttribute('data-motion', p.motion);
   if (setScheme) follow = setScheme;
   if (typeof matchMedia !== 'function') return;
   mq ??= matchMedia('(prefers-color-scheme: light)');

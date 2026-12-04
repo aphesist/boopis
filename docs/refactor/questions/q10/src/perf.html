@@ -4,11 +4,13 @@
 .k7-swatches{display:grid;grid-template-columns:repeat(5,var(--ctl-s))}
 /* WebKitGTK clips a filter's result at the filtered box: the face grows by the ring's reach and gives it back as margin (in Chromium this
    padding squared off a circle's ring, so q10.html does not use it) */
+/* part: the kit's SelectedMark (L-code-17), with the Swatch's own ring off */
+.opt-part .k7-swatches__item[aria-checked="true"]{box-shadow:none}
 .opt-d .k7-swatches__face{--sel-reach:calc(var(--sel-gap) + var(--sel-w) + 1px);padding:var(--sel-reach);margin:calc(-1 * var(--sel-reach))}</style></head>
 <body><div id="g" class="opt-d" data-theme="dark"></div>
 <script type="module">
 /* D's cost in the engine: N shape grids (15 faces each), the selection moving to the next face in every grid on every frame.
-   ?m=none (no mark), today (the accent ring), svg (D, SVG filter: blur and cut), morph (D, SVG feMorphology), shadow (D, 16 drop-shadows); ?probe=1 measures the
+   ?m=none (no mark), today (the accent ring), svg (D, SVG filter: blur and cut), part (the kit's SelectedMark contour), morph (D, SVG feMorphology), shadow (D, 16 drop-shadows); ?probe=1 measures the
    main thread's busy time instead of frame intervals (on WebKitGTK's CPU path it reads about one whole frame in every mode, so perf.mjs leaves it out); ?all=1 marks half the faces anew each frame. Results go to the runner through window.webkit.messageHandlers.perf. */
 import { kit, SHAPES, setupOrbs } from '/kit/boopis-ui.js';
 const q = new URLSearchParams(location.search), M = q.get('m'), N = +(q.get('n') ?? 6), FR = 300;
@@ -17,7 +19,7 @@ try {
   while (!getComputedStyle(document.documentElement).getPropertyValue('--bg-3').trim()) await new Promise((r) => requestAnimationFrame(r));
   let mode = 'none'; try { mode = await setupOrbs(); } catch (e) { mode = 'failed: ' + e; }
   const g = document.getElementById('g');
-  g.className = M === 'today' ? 'opt-today' : M === 'shadow' ? 'opt-d shadow' : (M === 'svg' || M === 'morph') ? 'opt-d' : 'opt-none';
+  g.className = M === 'part' ? 'opt-part' : M === 'today' ? 'opt-today' : M === 'shadow' ? 'opt-d shadow' : (M === 'svg' || M === 'morph') ? 'opt-d' : 'opt-none';
   /* the SVG filter, its colours read from the same tokens */
   const cs = getComputedStyle(g), c = document.createElement('canvas').getContext('2d');
   const rgb = (v) => { c.fillStyle = '#000'; c.fillStyle = v; c.fillRect(0, 0, 1, 1); const p = c.getImageData(0, 0, 1, 1).data; return 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')'; };
@@ -33,7 +35,7 @@ try {
       return [[a, '0'], [n(a), '0'], ['0', a], ['0', n(a)], [b, b], [n(b), n(b)], [b, n(b)], [n(b), b]].map(([x, y]) => `drop-shadow(${x} ${y} 0 ${col})`).join(' '); };
     document.head.insertAdjacentHTML('beforeend', `<style>.opt-d.shadow .k7-swatches__item[aria-checked="true"] > .k7-swatches__face { filter: ${oct(gap, gr)} ${oct(w, ring)}; }</style>`);
   }
-  const items = SHAPES.map((s) => ({ label: s, hex: '#4fc9a8', value: s, face: kit.html.avatar({ bot: { shape: s, color: '#4fc9a8', name: s }, size: 28, still: true }) }));
+  const items = SHAPES.map((s) => ({ label: s, hex: '#4fc9a8', value: s, face: ((f) => (M === 'part' ? kit.html.selectedMark({ variant: 'contour', face: f }) : f))(kit.html.avatar({ bot: { shape: s, color: '#4fc9a8', name: s }, size: 28, still: true })) }));
   const groups = [];
   for (let i = 0; i < N; i++) { const sw = kit.swatches({ label: 'Shape', choose: true, value: SHAPES[0], items }); g.append(sw); groups.push([...sw.querySelectorAll('[role="radio"]')]); }
   const t0 = performance.now();

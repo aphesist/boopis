@@ -28,7 +28,7 @@
     "apps/desktop/ui/src/data/mock-groups.ts": 1,
     "apps/desktop/ui/src/data/providers.ts": 4,
     "apps/desktop/ui/src/data/smart.ts": 5,
-    "apps/desktop/ui/src/guards/scan.ts": 5,
+    "apps/desktop/ui/src/guards/scan.ts": 4,
     "apps/desktop/ui/src/host/copilot-signin.ts": 1,
     "apps/desktop/ui/src/host/forms.ts": 1,
     "apps/desktop/ui/src/host/free-tier.ts": 2,

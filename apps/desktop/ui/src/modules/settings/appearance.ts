@@ -1,5 +1,5 @@
 /* Settings › Appearance (board 14's Appearance card; its page is derived from those rows). The owner (test 1, 10) put every look option
-   here, under four heads: Theme (Theme: Follow system, Dark, Light; Corners: Standard, Rounder; the accent is Iris, with no choice), Size (Interface size, Rail size), Dock (Grow bots on hover, Compact dock when idle, Keep
+   here, under four heads: Theme (Theme: Follow system, Dark, Light; Corners: Standard, Rounder; Motion: Smooth, Snappy, Bouncy, owner Q-3; the accent is Iris, with no choice), Size (Interface size, Rail size), Dock (Grow bots on hover, Compact dock when idle, Keep
    the dock centred in the window) and Window (Window controls, with no hint: Automatic is the value). General keeps none of them (it
    drew board 14's Appearance card, the dock's two and Window before). Each row keeps its storage and its behaviour.
    v6's theme customizer (its presets, fonts, case, density, colour editing, contrast list and JSON) is gone: the app is a v7 root since
@@ -7,7 +7,7 @@
 import { on } from '../../core/bus';
 import { emit } from '../../core/bus';
 import { setState, state } from '../../core/state';
-import { UI_SIZES, loadChrome, loadLook, saveChrome } from '../../core/settings';
+import { MOTIONS, UI_SIZES, loadChrome, loadLook, saveChrome } from '../../core/settings';
 import type { UiSize, WindowControlsPref } from '../../core/settings';
 import { onWindowChange, setWindowPref, windowPref } from '../shell/window';
 import { setLook } from '../../styles/v7-look';
@@ -21,11 +21,12 @@ import type { RowOpts } from './rows';
 const THEMES = [{ value: 'system', label: 'Follow system' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }] as const;
 const themeNow = (): string => (loadLook().followSystem ? 'system' : themeApi.scheme());
 
-/** the two look rows (board 14): Theme, Corners */
+/** the look rows: Theme, Corners (board 14), Motion (owner Q-3) */
 export function lookRows(): RowOpts[] {
   return [
     { label: 'Theme', control: selectHTML('theme', 'Theme', THEMES.find((t) => t.value === themeNow())?.label ?? 'Dark') },
-    { label: 'Corners', control: segHTML('corners', 'Corners', [{ value: 'standard', label: 'Standard' }, { value: 'rounder', label: 'Rounder' }], loadLook().corners) }
+    { label: 'Corners', control: segHTML('corners', 'Corners', [{ value: 'standard', label: 'Standard' }, { value: 'rounder', label: 'Rounder' }], loadLook().corners) },
+    { label: 'Motion', control: segHTML('motion', 'Motion', [{ value: 'smooth', label: 'Smooth' }, { value: 'snappy', label: 'Snappy' }, { value: 'bouncy', label: 'Bouncy' }], loadLook().motion) }
   ];
 }
 
@@ -42,7 +43,9 @@ export function wireLook(host: HTMLElement, redraw: () => void): void {
   });
   host.addEventListener('ui:change', (e) => {
     const t = e.target as HTMLElement;
-    if (t.dataset['set'] === 'corners') setLook({ corners: (e as CustomEvent<{ value: string }>).detail.value === 'rounder' ? 'rounder' : 'standard' });
+    const v = (e as CustomEvent<{ value: string }>).detail.value;
+    if (t.dataset['set'] === 'corners') setLook({ corners: v === 'rounder' ? 'rounder' : 'standard' });
+    if (t.dataset['set'] === 'motion') setLook({ motion: MOTIONS.find((m) => m === v) ?? 'smooth' });
   });
 }
 

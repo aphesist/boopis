@@ -21,7 +21,7 @@ export const KEYS = {
   sessionLine: 'hx.v7.sessionLine',
   /** the chrome's own choices (Settings › General, board 14): the rail's size and how search shows */
   chrome: 'hx.v7.chrome',
-  /** the v7 look (Settings › Appearance, board 14): the corners and following the system */
+  /** the v7 look (Settings › Appearance, board 14): the corners, following the system and the motion */
   look: 'hx.v7.look',
   /** the first run's ledger (board O01: "only for resume, skip and returning users"): which parts are done, put off or skipped */
   onboarding: 'hx.v7.onboarding'
@@ -141,14 +141,18 @@ export const loadChrome = (): ChromePrefs => {
 export const railSizeNow = (): 'a' | 'b' => { const r = loadChrome().rail; return r !== 'auto' ? r : typeof window !== 'undefined' && window.innerWidth < 1200 ? 'b' : 'a'; };
 export const saveChrome = (p: ChromePrefs): boolean => writeJSON(KEYS.chrome, { rail: p.rail, search: p.search, searchAs: p.searchAs });
 
-/* ───────── the v7 look (Settings › Appearance, board 14): the corners and following the system ───────── */
+/* ───────── the v7 look (Settings › Appearance, board 14): the corners, following the system, the motion ───────── */
 export const CORNERS_V7 = ['standard', 'rounder'] as const;
 export type CornersV7 = (typeof CORNERS_V7)[number];
 /** `followSystem`: the theme follows the system's light or dark (board 14's "Follow system"); off, the theme is the one chosen.
     The accent is Iris, the one there is: a saved choice of another is ignored, and its key is dropped the next time the look is saved */
-export interface LookPrefs { corners: CornersV7; followSystem: boolean }
+/** the standard motion's spring (owner Q-3, 4 Dec): every standard move in the app takes it; Smooth by default */
+export const MOTIONS = ['smooth', 'snappy', 'bouncy'] as const;
+type MotionPref = (typeof MOTIONS)[number];
+export interface LookPrefs { corners: CornersV7; followSystem: boolean; motion: MotionPref }
 export const loadLook = (): LookPrefs => {
   const o = readJSON<Record<string, unknown>>(KEYS.look) ?? {};
-  return { corners: o['corners'] === 'rounder' ? 'rounder' : 'standard', followSystem: o['followSystem'] === true };
+  const motion = MOTIONS.find((m) => m === o['motion']) ?? 'smooth';
+  return { corners: o['corners'] === 'rounder' ? 'rounder' : 'standard', followSystem: o['followSystem'] === true, motion };
 };
-export const saveLook = (p: LookPrefs): boolean => writeJSON(KEYS.look, { corners: p.corners, followSystem: p.followSystem });
+export const saveLook = (p: LookPrefs): boolean => writeJSON(KEYS.look, { corners: p.corners, followSystem: p.followSystem, motion: p.motion });

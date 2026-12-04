@@ -23,6 +23,8 @@ import { field, FIELD_KINDS } from './field/field';
 import { fitField } from './field/behaviour';
 import { tooltip } from './tooltip/tooltip';
 import { swatches } from './swatches/swatches';
+import { selectedMark, SELECTED_MARK_VARIANTS } from './selected-mark/selected-mark';
+import { sync as syncSelectedMark } from './selected-mark/tile';
 import { avatar, AVATAR_VARIANTS, ORB_SIZES } from './avatar/avatar';
 import { INLINE_KINDS, inlineChip } from './inline-chip/inline-chip';
 import { mark, MARK_KINDS, MARK_STATES } from './mark/mark';
@@ -86,7 +88,7 @@ import { cardHeight, fitRow, notchShape, slotRoomLeft } from './dock/shape';
 
 const html = {
   button, actions, iconButton, kbd, chip, segmented,
-  selectorItem, switch: switchHTML, kbdSpec, field, tooltip, swatches,
+  selectorItem, switch: switchHTML, kbdSpec, field, tooltip, swatches, selectedMark,
   inlineChip, mark, statusWord, badge, statusLine, avatar,
   card, block, menu, menuRow, optionRow, listRow, sectionHead, commandPalette, commandPaletteList,
   notice, systemLine, bubble, well, steps, disclosure, turnFoot, hoverBar,
@@ -104,6 +106,7 @@ export const kitVariants = {
   iconButton: { variant: ICON_BUTTON_VARIANTS },
   chip: { variant: CHIP_VARIANTS },
   segmented: { variant: SEGMENTED_VARIANTS },
+  selectedMark: { variant: SELECTED_MARK_VARIANTS },
   selectorItem: { variant: SELECTOR_VARIANTS },
   field: { kind: FIELD_KINDS },
   avatar: { variant: AVATAR_VARIANTS, size: ORB_SIZES },
@@ -196,6 +199,8 @@ export const kit = {
   html, ...factories, fitField, setBusy, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, hoverActions: actionsMenu, mentions, frameScroller, edgeLook, applyEdgeLook, section, dockGeometry: DOCK_GEOMETRY,
   /** the Dock's parts as markup, for the app's live dock, which keeps its orbs connected and writes each part in place */
   dockParts: { slab: slabPath, slabFor, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel, log: dockLog, shape: notchShape, fit: fitRow, cardHeight, openHeight, place: placeDock, labels: dockLabels, forgetWidths, slotRoomLeft }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
+  /** slide a group's SelectedMark tile to an item chosen from code (one marked from code is placed at once otherwise) */
+  syncSelectedMark,
   /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */
   modViewCheck, modViewUpdate, modH, modLimits: MOD_LIMITS, sanitizeSvg
 };
@@ -210,6 +215,7 @@ export type { SwitchOpts } from './switch/switch';
 export type { FieldOpts } from './field/field';
 export type { TooltipOpts } from './tooltip/tooltip';
 export type { SwatchesOpts } from './swatches/swatches';
+export type { SelectedMarkOpts } from './selected-mark/selected-mark';
 export type { ChromeOpts, ChromeParts } from './window-chrome/window-chrome';
 export type { PageOpts, PageNoteOpts, PageNotePart } from './page/page';
 export type { PaneOpts } from './pane/pane';
