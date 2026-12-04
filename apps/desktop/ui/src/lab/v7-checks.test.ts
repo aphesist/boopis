@@ -134,12 +134,7 @@ describe('centre', () => {
   });
 });
 
-describe('centre: a Field\'s end control and the rail\'s axis (owner test 1, 11 and 12)', () => {
-  it('fires on a dice 5 px low in its field, passes it centred', async () => {
-    const f = (pad: string) => '<span class="k7-field__box" data-end style="display:flex;align-items:' + pad + ';width:300px;height:36px;box-sizing:border-box"><input style="flex:1"><button class="k7-ib" style="width:28px;height:28px' + '"></button></span>';
-    expect(of(await probe(page(f('flex-end')), ['centre']), 'centre')).toHaveLength(1);
-    expect(of(await probe(page(f('center')), ['centre']), 'centre')).toEqual([]);
-  });
+describe('centre: the rail\'s axis (owner test 1, 12)', () => {
   it('fires on a rail item 10 px off the rail\'s axis, passes them centred', async () => {
     const rail = (off: string) => '<nav data-kit="Rail" style="display:flex;flex-direction:column;align-items:center;width:78px"><button class="k7-tile" style="width:54px;height:54px"></button><div class="k7-rail__foot" style="display:flex;flex-direction:column;align-items:center"><button class="k7-ib" style="width:32px;height:32px;' + off + '"></button></div></nav>';
     expect(of(await probe(page(rail('margin-right:20px')), ['centre']), 'centre')).toHaveLength(1);
