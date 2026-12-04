@@ -17,6 +17,13 @@ Verbatim, with dates. They rank first among this pass's sources (PLAN.md section
 
 - On the plan: "plan approved, go ahead with phase 1 when ready"
 
+## 4 December 2026, answers to QUESTIONS.md (relayed by the lead)
+
+- Q-1 (Settings fade): "same as how it looks at the bottom, but flipped at the top. that looked good. you could then apply that same blur effect throughout the entire app (right now there's a really ugly opacity effect on the session/chats themselves, at the top and bottom, i think something that actually blurs the content a little and works more like how ios does it with the liquid glass design system looks better. make sure you divise a way to apply the same visual configuration to the entire app, whenever it'd be necessary, like in the settings and in chats, be it session or bot)"
+- Q-2 (orbs at rest): "yes, the way they do now. with our fixed angle."
+- Q-3 (tab thumb): "can be smooth and a little bouncy. give me a few options. make whatever movements i decide the standard for the rest of the app/standard for our design system itself"
+- Q-4 (bot switch): "just like it looks now, with those visual problems fixed (no jumps, no cuts, everything transitions, etc)."
+
 ## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and REPASS)
 
 - No visible orb is ever redrawn; an orb morphs in place.
