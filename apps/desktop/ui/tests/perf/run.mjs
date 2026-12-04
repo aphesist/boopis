@@ -12,10 +12,13 @@ import { JOURNEYS, runJourneys } from './journey-run.mjs';
 const require = createRequire(import.meta.url);
 void require;
 const HERE = dirname(fileURLToPath(import.meta.url));
-/* the in-page code: the scenarios and the frame recorder, then the journey instruments and the journeys */
-const SCENARIOS_JS = join(OUT, 'perf', '.inpage.js');
+/* the in-page code: the scenarios and the frame recorder, then the journey instruments and the journeys; J15's rest pass gets a
+   copy that sets the flag for its counters before anything boots */
+const SCENARIOS_JS = join(OUT, 'perf', '.inpage.js'), REST_JS = join(OUT, 'perf', '.inpage-rest.js');
 mkdirSync(join(OUT, 'perf'), { recursive: true });
-writeFileSync(SCENARIOS_JS, ['scenarios.js', 'journeys.js', 'journey-list.js'].map((f) => readFileSync(join(HERE, f), 'utf8')).join('\n'));
+const inpage = ['scenarios.js', 'journeys.js', 'journey-rest.js', 'journey-list.js'].map((f) => readFileSync(join(HERE, f), 'utf8')).join('\n');
+writeFileSync(SCENARIOS_JS, inpage);
+writeFileSync(REST_JS, 'window.__perfRestPass = true;\n' + inpage);
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
 if (opt('help', false)) {
@@ -25,7 +28,10 @@ if (opt('help', false)) {
                                 webkit: WebKitGTK's default (GL compositing; llvmpipe under Xvfb); chromium: Playwright's Chromium
                                 (default: webkit-cpu,webkit,chromium; also webkit-shm = WEBKIT_DMABUF_RENDERER_FORCE_SHM=1,
                                 webkit-nocomp = WEBKIT_DISABLE_COMPOSITING_MODE=1)
-  --scenarios a,b               ${'idle,idle-bots,dock-morph,dock-magnify,dock-pages,dock-keys,dock-session,create-bot,tab-switch,resize'} (default: all but idle-bots), and dock-morph-load, dock-pages-load, tab-switch-load: the same with a 30 ms task every 200 ms; dock-morph-stall, dock-pages-stall: one 30 ms task 70 ms into each animation
+  --scenarios a,b               idle,idle-bots,dock-morph,dock-magnify,dock-keys,dock-session,create-bot,tab-switch,resize (default: all but
+                                idle-bots); -load: the same with a 30 ms task every 200 ms; -stall: one 30 ms task 70 ms into each animation.
+                                Stale for the v7 dock: dock-pages (and its -load, -stall) call the removed goPage; dock-morph (and its -load,
+                                -stall) ask for 'minimal', which the v7 dock treats as 'normal'
   --variants baseline,orbs-static  one candidate cause off at a time (${Object.keys(VARIANTS).join(', ')})
   --repeat N                    runs per cell; the median of each statistic is reported (default 1)
   --scale 2                     device pixel ratio: GDK_SCALE for WebKitGTK, deviceScaleFactor for Chromium (default 2, the owner's laptop)
@@ -39,7 +45,8 @@ if (opt('help', false)) {
   --probe                       also measure main-thread work per frame with a message-channel probe (WebKitGTK reports no task time);
                                 it perturbs the frame times, so run it apart from the fps numbers
   --journeys                    the journeys J1-J16 (PLAN.md section 5), each in a fresh page; same as --scenarios j1,...,j16
-  --passes timing,sample        journeys only: timing (frames, long tasks, scroll, rest; --repeat times), sample (mover positions per
+  --passes timing,sample        journeys only: timing (frames, long tasks, scroll; --repeat times), rest (J15's G4, its counters and the
+                                orb worker wrapped, with the orbs drifting and with orbs-static), sample (mover positions per
                                 frame, the animation and scroller audits), strip (frame strips), probe (WebKitGTK long tasks from the
                                 busy probe), reduced (Chromium, prefers-reduced-motion: reduce, positions per frame)
   --strips DIR                  where the strip pass writes <engine>/<journey>.jpg
@@ -50,7 +57,7 @@ if (opt('help', false)) {
 }
 const engines = String(opt('engines', 'webkit-cpu,webkit,chromium')).split(',');
 const WEBKIT_ENV = { 'webkit-cpu': { WEBKIT_DISABLE_DMABUF_RENDERER: '1' }, webkit: {}, 'webkit-shm': { WEBKIT_DMABUF_RENDERER_FORCE_SHM: '1' }, 'webkit-nocomp': { WEBKIT_DISABLE_COMPOSITING_MODE: '1' } };
-const scenarios = opt('journeys', false) ? JOURNEYS : String(opt('scenarios', 'idle,dock-morph,dock-magnify,dock-pages,dock-keys,dock-session,create-bot,tab-switch,resize')).split(',');
+const scenarios = opt('journeys', false) ? JOURNEYS : String(opt('scenarios', 'idle,dock-morph,dock-magnify,dock-keys,dock-session,create-bot,tab-switch,resize')).split(',');
 const variants = String(opt('variants', 'baseline')).split(',');
 const repeat = +opt('repeat', 1), scale = +opt('scale', 2), W = +opt('width', 1800), H = +opt('height', 1125);
 const label = String(opt('label', 'run'));
@@ -87,10 +94,12 @@ const results = {};   /* engine -> variant -> scenario -> stats */
 /* x: a journey cell's extras: mode (timing, sample, strip), probe, query (the page's query string), ready (a boot condition), grab */
 async function webkitOnce(eng, variant, names, tmp, x = {}) {
   const v = VARIANTS[variant] ?? {};
-  const py = [PYTHON, join(HERE, 'webkit-runner.py'), '--url', x.query ? url + (url.includes('?') ? '&' : '?') + x.query : url, '--scenarios', names.join(','), '--scenarios-js', SCENARIOS_JS, '--width', String(W), '--height', String(H), '--out', tmp, '--timeout', String(x.timeout || 400)];
+  const page = x.query ? url + (url.includes('?') ? '&' : '?') + x.query : url;
+  const py = [PYTHON, join(HERE, 'webkit-runner.py'), '--url', page, '--scenarios', names.join(','), '--scenarios-js', x.rest ? REST_JS : SCENARIOS_JS,
+    '--width', String(W), '--height', String(H), '--out', tmp, '--timeout', String(x.timeout || 400)];
   const args = realDisplay ? py.slice(1) : ['-a', '-s', `-screen 0 ${W * scale}x${H * scale}x24`, ...py];
   if (x.ready) args.push('--ready', x.ready);
-  if (x.grab) args.push('--grab', `${W * scale}x${H * scale}+0+0`, '--grab-clock');
+  if (x.grab) args.push('--grab', `${W * scale}x${H * scale}+0+0`, '--grab-clock', ...(x.early ? ['--grab-early'] : []));
   if (v.css) { writeFileSync(tmp + '.css', v.css); args.push('--css', tmp + '.css'); }
   const pre = (PROBE || x.probe ? 'window.__perf.useProbe = true;\n' : '') + (x.mode ? `window.__perf.mode = '${x.mode}';\n` : '');
   if (v.js || pre) { writeFileSync(tmp + '.js', pre + (v.js || '')); args.push('--js', tmp + '.js'); }
@@ -109,21 +118,33 @@ async function webkitOnce(eng, variant, names, tmp, x = {}) {
 async function chromiumOnce(browser, variant, names, x = {}) {
   const v = VARIANTS[variant] ?? {};
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: scale, reducedMotion: x.reduced ? 'reduce' : 'no-preference' });
+  const screencast = { format: 'jpeg', quality: 80, maxWidth: W, maxHeight: H, everyNthFrame: 1 };
   const page = await ctx.newPage();
   const cdp0 = await ctx.newCDPSession(page), shots = [];
-  cdp0.on('Page.screencastFrame', (f) => { shots.push({ t: f.metadata.timestamp * 1000, data: f.data }); cdp0.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
+  cdp0.on('Page.screencastFrame', (f) => {
+    shots.push({ t: f.metadata.timestamp * 1000, data: f.data });
+    cdp0.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+  });
   await page.addInitScript(() => { window.__perfPost = () => {}; });
   await page.exposeFunction('__perfNative', async (op, args) => {
-    if (op === 'resize') for (let i = 1; i <= args.steps; i++) { await page.setViewportSize({ width: Math.round(args.from + (args.to - args.from) * i / args.steps), height: H }); await page.waitForTimeout(args.ms); }
+    if (op === 'resize') {
+      for (let i = 1; i <= args.steps; i++) { await page.setViewportSize({ width: Math.round(args.from + (args.to - args.from) * i / args.steps), height: H }); await page.waitForTimeout(args.ms); }
+    }
     /* a mouse-wheel gesture Chromium synthesises itself, per frame, at the notches' speed (Playwright's wheel steps are not animated) */
-    if (op === 'wheel') { await page.mouse.move(args.x, args.y); await cdp0.send('Input.synthesizeScrollGesture', { x: args.x, y: args.y, yDistance: -args.dy * args.steps, speed: Math.round(Math.abs(args.dy) * 1000 / args.ms), gestureSourceType: 'mouse', preventFling: true }); }
-    if (op === 'strip' && args.on) await cdp0.send('Page.startScreencast', { format: 'jpeg', quality: 80, maxWidth: W, maxHeight: H, everyNthFrame: 1 });
+    if (op === 'wheel') {
+      await page.mouse.move(args.x, args.y);
+      const speed = Math.round(Math.abs(args.dy) * 1000 / args.ms);
+      await cdp0.send('Input.synthesizeScrollGesture', { x: args.x, y: args.y, yDistance: -args.dy * args.steps, speed, gestureSourceType: 'mouse', preventFling: true });
+    }
+    if (op === 'strip' && args.on) await cdp0.send('Page.startScreencast', screencast);
     if (op === 'strip' && !args.on) await cdp0.send('Page.stopScreencast');
   });
-  await page.addInitScript({ content: scenariosSrc });
+  await page.addInitScript({ content: x.rest ? 'window.__perfRestPass = true;\n' + scenariosSrc : scenariosSrc });
+  if (x.early) await cdp0.send('Page.startScreencast', screencast);   /* J1's strip starts before the page loads */
   page.on('pageerror', (e) => console.error('pageerror', e.message));
   await page.goto(x.query ? url + (url.includes('?') ? '&' : '?') + x.query : url);
-  await page.waitForFunction(x.ready || (() => window.__hx && document.querySelector('#hx-dock .k7-dock__row') && !document.getElementById('hx-app').classList.contains('is-booting')), null, { timeout: 30000 });
+  const booted = () => window.__hx && document.querySelector('#hx-dock .k7-dock__row') && !document.getElementById('hx-app').classList.contains('is-booting');
+  await page.waitForFunction(x.ready || booted, null, { timeout: 30000 });
   if (v.css) await page.addStyleTag({ content: v.css });
   if (v.js) await page.evaluate((s) => (0, eval)(s), v.js);
   if (PROBE || x.probe) await page.evaluate(() => { window.__perf.useProbe = true; });
@@ -145,7 +166,8 @@ async function chromiumOnce(browser, variant, names, x = {}) {
     const tracing = /-(load|stall)$/.test(n);
     const events = [];
     if (tracing) { cdp.on('Tracing.dataCollected', (e) => events.push(...e.value)); await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['viz', 'cc'] } }); }
-    const r = journey ? await page.evaluate((x) => window.__perf.run(x).catch((e) => ({ name: x, error: String(e && e.stack || e) })), n) : await page.evaluate((x) => { const sc = window.__perf.scenarios[x]; window.__perf.loadOn = !!sc.load; return window.__perf.record(sc.run).then((q) => { window.__perf.loadOn = false; return Object.assign(q, { name: x }); }); }, n);
+    const r = journey ? await page.evaluate((x) => window.__perf.run(x).catch((e) => ({ name: x, error: String(e && e.stack || e) })), n)
+      : await page.evaluate((x) => { const sc = window.__perf.scenarios[x]; window.__perf.loadOn = !!sc.load; return window.__perf.record(sc.run).then((q) => { window.__perf.loadOn = false; return Object.assign(q, { name: x }); }); }, n);
     const m1 = await metrics();
     if (tracing) {
       const done = new Promise((res) => cdp.once('Tracing.tracingComplete', res));

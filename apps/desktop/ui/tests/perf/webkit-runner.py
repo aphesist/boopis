@@ -12,6 +12,7 @@ other Python on PATH (hence the explicit interpreter).
   --out FILE           the JSON result
   --ready JS           the boot condition (default: the app booted with its dock row)
   --grab-clock         with --grab: write <out>.nut with wall-clock timestamps (for the journeys' frame strips)
+  --grab-early         with --grab: start before the page loads (J1's boot)
 """
 import argparse, json, sys, time
 import gi
@@ -32,6 +33,7 @@ ap.add_argument('--timeout', type=int, default=240)
 ap.add_argument('--grab', help='record the screen region WxH+X+Y (device pixels) with ffmpeg x11grab to this .mkv while the scenarios run')
 ap.add_argument('--grab-fps', type=int, default=30)
 ap.add_argument('--grab-clock', action='store_true')
+ap.add_argument('--grab-early', action='store_true', help='start the grab before the page loads (the boot)')
 ap.add_argument('--ready', default="window.__hx && document.querySelector('#hx-dock .k7-dock__row') && !document.getElementById('hx-app').classList.contains('is-booting')")
 a = ap.parse_args()
 
@@ -60,7 +62,7 @@ grab = {'p': None}
 
 
 def grab_start():
-    if not a.grab:
+    if not a.grab or grab['p']:
         return
     import os, subprocess
     size, _, rest = a.grab.partition('+')
@@ -210,5 +212,7 @@ def on_load(_v, ev):
 
 view.connect('load-changed', on_load)
 GLib.timeout_add_seconds(a.timeout, lambda: (print('timeout', file=sys.stderr), finish(2)))
+if a.grab_early:
+    grab_start()
 view.load_uri(a.url)
 Gtk.main()

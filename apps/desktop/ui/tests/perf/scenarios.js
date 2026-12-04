@@ -59,7 +59,13 @@
   P.busyProbe = () => {
     const ch = new MessageChannel(); let on = true, last = nowMs(), busy = 0, n = 0, long = 0, longMax = 0;
     /* a gap over 50 ms is a long task: WebKitGTK has no longtask observer */
-    ch.port1.onmessage = () => { if (!on) return; const t = nowMs(), g = t - last; last = t; n++; if (g > 0.4) busy += g; if (g > 50) { long++; longMax = Math.max(longMax, g); } ch.port2.postMessage(0); };
+    ch.port1.onmessage = () => {
+      if (!on) return;
+      const t = nowMs(), g = t - last; last = t; n++;
+      if (g > 0.4) busy += g;
+      if (g > 50) { long++; longMax = Math.max(longMax, g); }
+      ch.port2.postMessage(0);
+    };
     ch.port2.postMessage(0);
     return { stop: () => { on = false; ch.port1.close(); return { busy, n, long, longMax }; } };
   };
@@ -194,11 +200,18 @@
   const stall = (ms) => { const t = nowMs(); while (nowMs() - t < ms) { /* a long task */ } };
   S['dock-pages-stall'] = { label: 'dock: switch pages x8, a 30 ms task 70 ms into each', run: async () => { const d = dock(); for (let k = 0; k < 2; k++) for (const p of ['run', 'wait', 'sched', 'bots']) { d.goPage(p); await sleep(70); stall(30); await sleep(560); } } };
   S['dock-morph-stall'] = { label: 'dock: expand, collapse, minimise, restore x3, a 30 ms task 70 ms into each', run: async () => { const d = dock(); for (let i = 0; i < 3; i++) for (const m of ['expanded', 'normal', 'minimal', 'normal']) { d.setMode(m); await sleep(70); stall(30); await sleep(630); } } };
-  P.run = async (name) => { if (S[name] && S[name].journey) return P.J.run(name); await P.reset(); const sc = S[name]; if (!sc) throw new Error('no scenario ' + name); P.loadOn = !!sc.load; const r = await P.record(sc.run); P.loadOn = false; r.name = name; return r; };
+  P.run = async (name) => {
+    if (S[name] && S[name].journey) return P.J.run(name);
+    await P.reset();
+    const sc = S[name]; if (!sc) throw new Error('no scenario ' + name);
+    P.loadOn = !!sc.load; const r = await P.record(sc.run); P.loadOn = false; r.name = name; return r;
+  };
   P.names = () => Object.keys(S);
   P.info = () => {
     const os = [...document.querySelectorAll('orb-avatar')];
-    return { orbMode: window.__hx && window.__hx.orbs ? window.__hx.orbs.mode + (window.__hx.orbs.why ? ' (' + window.__hx.orbs.why + ')' : '') : '?', orbs: os.length, live: os.filter((o) => !o.hasAttribute('static') && o._visible && o._cw).length, canvasPx: os.filter((o) => !o.hasAttribute('static') && o._visible && o._cw).reduce((a, o) => a + o._cw * o._cw, 0), quality: window.OrbAvatar && window.OrbAvatar.qualityLevel, bots: window.__hx ? bots().length : 0, dpr: devicePixelRatio, w: innerWidth, h: innerHeight };
+    const live = os.filter((o) => !o.hasAttribute('static') && o._visible && o._cw), hx = window.__hx;
+    return { orbMode: hx && hx.orbs ? hx.orbs.mode + (hx.orbs.why ? ' (' + hx.orbs.why + ')' : '') : '?', orbs: os.length, live: live.length,
+      canvasPx: live.reduce((a, o) => a + o._cw * o._cw, 0), quality: window.OrbAvatar && window.OrbAvatar.qualityLevel, bots: window.__hx ? bots().length : 0, dpr: devicePixelRatio, w: innerWidth, h: innerHeight };
   };
   /* resolved by the host when a native step (a window resize) is done */
   const pending = new Map(); let seq = 0;
