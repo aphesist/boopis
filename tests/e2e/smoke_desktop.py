@@ -334,9 +334,10 @@ def onboarding(s: str, home: Path) -> None:
 
 
 def new_bot(s: str, home: Path) -> None:
-    """New bot against the real host and engine (the owner, 29 November 2026): + opens a popup (a rolled name and look), Create
-    makes the bot as named and opens its chat on the first card; the next two cards come from the bot's own model (the fake model's interview script, through
-    the plugin's ``bots.interview``); the answers are saved as its description and instructions; then it replies."""
+    """New bot against the real host and engine (the owner, 29 November 2026; 4 December: a popup first): + opens a
+    popup with a rolled name and look, and Create makes the bot as named and opens its chat on the first card; the next
+    two cards come from the bot's own model (the fake model's interview script, through the plugin's
+    ``bots.interview``); the answers are saved as its description and instructions; then it replies."""
     from fake_model_server import (
         INTERVIEW_NEXT,
         INTERVIEW_PROFILE,
@@ -371,7 +372,7 @@ def new_bot(s: str, home: Path) -> None:
         20,
     )
     js("document.querySelector('.k7-menu[data-floating] [data-value=\"bot\"]').click(); return true")
-    # the popup comes first (the owner, 4 December): the orb, a rolled name in focus, the look; nothing is made until Create
+    # the popup comes first: the orb, a rolled name in focus, the look; nothing is made until Create
     popup = wait_for(
         lambda: js(
             "const d = document.querySelector('#hx-new-bot'), n = d?.querySelector('[data-new-name]');"
