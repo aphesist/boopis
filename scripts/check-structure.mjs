@@ -137,7 +137,7 @@ function scan() {
 }
 
 /* this compare is separate from the vitest guards' (src/guards/scan.ts): it runs on plain node in CI, with nothing installed */
-function compare(found, listed, limitOf) {
+export function compare(found, listed, limitOf) {
   const bad = [], stale = [];
   for (const [p, v] of Object.entries(found)) {
     const was = listed[p] ?? 0;
@@ -150,7 +150,7 @@ function compare(found, listed, limitOf) {
   return { bad, stale };
 }
 
-const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+export const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
 const save = (red) => writeFileSync(RED, '{\n' + Object.entries(red).map(([k, v]) => '  ' + JSON.stringify(k) + ': {' +
   Object.entries(v).map(([p, n]) => '\n    ' + JSON.stringify(p) + ': ' + n).join(',') + '\n  }').join(',\n') + '\n}\n');
 
