@@ -18,7 +18,8 @@ node tests/perf/run.mjs --scenarios j4,j8,j13 --engines chromium --passes timing
 V=edge-blur,edge-c node ../../../docs/refactor/questions/scroll-edge/src/table.mjs $D
 ```
 
-## Numbers
+## Numbers (busy box)
+
 
 Chromium 158 headless (SwiftShader), the e2e build on the mock provider, 1800x1125 at 2x under Xvfb, `--passes timing`; three
 rounds with the order of the two variants rotated; each cell is the median of the three (`V=edge-blur,edge-c src/table.mjs runs-c`;
@@ -47,3 +48,48 @@ What the numbers say:
 - Per L-scroll-10, these go to the lead before C ships as the blur: C is the owner's pick and looks right (`look-gl-c.png`), and on
   the chat it costs about twice A's slow frames in Chromium. WebKitGTK GL is not priced here (llvmpipe), and webkit-cpu draws the
   strip, so neither construction costs anything on the owner's current path.
+
+## Lighter C against A (the lead, 4 Dec)
+
+Until the owner answers, the kit draws A wherever a blur draws (`scroll-frame.css`); C stays behind `blur: 'c'` and ships nowhere.
+Lighter C is three full-height masked bands of 1, 2 and 4 px, C's feathers in thirds (variant `edge-c-lite`). Measured as C was:
+Chromium, J4, J8, J13, `--passes timing`, three rounds with the order rotated, medians; `pgrep` checked before every round, no other
+perf run active. Run 11:54-11:57 UTC on a quiet box (load average 1.1-2.4). JSONs in `runs-clite/`.
+
+| Journey | Construction | runs | p95 ms | max ms | % over budget | >20 ms | G3 % frames moved | G3 max/median step |
+|---|---|---|---|---|---|---|---|---|
+| J4 | A (`edge-blur`) | 3 | 16.8 | 33.4 | 0.8 | 2 | 100 | 1.95 (82/42 px) |
+| J4 | lighter C (`edge-c-lite`) | 3 | 16.8 | 33.4 | 0.8 | 2 | 100 | 1.98 (83/42 px) |
+| J8 | A | 3 | 16.7 | 33.3 | 0.3 | 2 | 100 | 1.95 (80/42 px) |
+| J8 | lighter C | 3 | 16.7 | 33.4 | 0.4 | 3 | 100 | 1.57 (66/42 px) |
+| J13 | A | 3 | 16.8 | 33.3 | 0.2 | 1 | 100 | 1.07 (43/40 px) |
+| J13 | lighter C | 3 | 16.8 | 16.8 | 0 | 0 | 100 | 1.05 (43/41 px) |
+
+J4 round by round (A, then lighter C): p95 16.8, 16.8, 16.8 against 16.8, 16.8, 16.8 ms; frames over 20 ms 2, 2, 4 against 1, 3, 2;
+% over budget 0.8, 0.8, 1.6 against 0.4, 1.2, 0.8.
+
+**Lighter C meets G1 on J4**: 0.8% over budget (limit 5%) and the same p95 as A. On J8 and J13 it is the same as A within noise.
+
+## C against A again, on the quiet box
+
+The first C run (above) was on a busy box. The same three rounds again right after lighter C's, 11:58-12:01 UTC, load average
+1.2-3.2 (`runs-c-quiet/`):
+
+| Journey | Construction | runs | p95 ms | max ms | % over budget | >20 ms | G3 % frames moved | G3 max/median step |
+|---|---|---|---|---|---|---|---|---|
+| J4 | A | 3 | 16.8 | 33.4 | 0.8 | 2 | 100 | 1.93 (81/42 px) |
+| J4 | C | 3 | 16.8 | 33.4 | 0.8 | 2 | 100 | 1.88 (79/42 px) |
+| J8 | A | 3 | 16.7 | 33.3 | 0.1 | 1 | 100 | 1.48 (62/42 px) |
+| J8 | C | 3 | 16.7 | 33.3 | 0.1 | 1 | 100 | 1.52 (64/42 px) |
+| J13 | A | 3 | 16.7 | 33.4 | 0.5 | 2 | 100 | 1.05 (42/40 px) |
+| J13 | C | 3 | 16.8 | 33.3 | 0.5 | 2 | 100 | 1.05 (43/41 px) |
+
+J4 round by round (A, then C): p95 16.7, 16.8, 16.8 against 16.7, 16.8, 16.8 ms; frames over 20 ms 2, 1, 2 against 2, 2, 2;
+% over budget 0.8, 0.4, 0.8 against 0.8, 0.8, 0.8.
+
+**Reading both runs:** on a quiet box full C costs the same as A in Chromium on all three journeys. Under load it was worse than A
+in every round on the chat (busy-box table above), so it costs more CPU when there is little to spare: Chromium here rasterises on
+the CPU (SwiftShader), and C blurs twice as wide over the full edge. A real GPU and WebKitGTK GL are not priced here.
+
+`chat-c-lite-a.png`: C, lighter C and A on the chat, the same frame and scroll position, Chromium, 2x (`src/c-lite-still.mjs`,
+`src/side.py`).

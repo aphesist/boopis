@@ -19,17 +19,26 @@
 .k7-sframe__foot { display: none; position: absolute; left: 0; right: var(--sframe-bar); bottom: 0; height: var(--sframe-foot); background: var(--sframe-ground); }
 .k7-sframe[data-foot] > .k7-sframe__edges > .k7-sframe__foot { display: block; }
 
-/* blur, construction C (owner, 4 Dec): four full-height bands of 1, 2, 4 and 8 times --scroll-edge-blur, each feathered by a mask on
-   the band, strongest at the edge, under a tint of the ground. The bands never move and the scroller is never masked (R5). */
-.k7-sframe__band, .k7-sframe__tint { display: none; position: absolute; inset: 0; }
+/* blur, construction A (the lead, 4 Dec, until the owner answers L-scroll-10): four bands nested from the edge, 28, 21, 14 and 7 px
+   tall, blurring 1, 1.5, 2 and 3 times --scroll-edge-blur, so the blur compounds toward the edge; a tint of the ground over them. */
+.k7-sframe__band, .k7-sframe__tint { display: none; position: absolute; left: 0; right: 0; }
+.k7-sframe__tint { inset: 0; background: linear-gradient(var(--sframe-dir), transparent, color-mix(in srgb, var(--sframe-ground) var(--scroll-edge-tint), transparent)); }
 :is(.k7-sframe[data-look="blur"], :root[data-edge-look="blur"] .k7-sframe:not([data-look])) > .k7-sframe__edges > .k7-sframe__edge { background: none; }
 :is(.k7-sframe[data-look="blur"], :root[data-edge-look="blur"] .k7-sframe:not([data-look])) > .k7-sframe__edges > .k7-sframe__edge > :is(.k7-sframe__band, .k7-sframe__tint) { display: block; }
-.k7-sframe__band:nth-child(1) { --b: 1; --m: linear-gradient(var(--sframe-dir), transparent 0%, var(--mask-solid) 25%, var(--mask-solid) 50%, transparent 75%); }
-.k7-sframe__band:nth-child(2) { --b: 2; --m: linear-gradient(var(--sframe-dir), transparent 25%, var(--mask-solid) 50%, var(--mask-solid) 75%, transparent 100%); }
-.k7-sframe__band:nth-child(3) { --b: 4; --m: linear-gradient(var(--sframe-dir), transparent 50%, var(--mask-solid) 75%, var(--mask-solid) 100%); }
-.k7-sframe__band:nth-child(4) { --b: 8; --m: linear-gradient(var(--sframe-dir), transparent 75%, var(--mask-solid) 100%); }
-.k7-sframe__band {
-  -webkit-backdrop-filter: blur(calc(var(--b) * var(--scroll-edge-blur))); backdrop-filter: blur(calc(var(--b) * var(--scroll-edge-blur)));
-  -webkit-mask-image: var(--m); mask-image: var(--m);
-}
-.k7-sframe__tint { background: linear-gradient(var(--sframe-dir), transparent, color-mix(in srgb, var(--sframe-ground) var(--scroll-edge-tint), transparent)); }
+.k7-sframe__edge[data-edge="top"] > .k7-sframe__band { top: 0; }
+.k7-sframe__edge[data-edge="bottom"] > .k7-sframe__band { bottom: 0; }
+.k7-sframe__band:nth-child(1) { --b: 1; --k: 1; }
+.k7-sframe__band:nth-child(2) { --b: 1.5; --k: .75; }
+.k7-sframe__band:nth-child(3) { --b: 2; --k: .5; }
+.k7-sframe__band:nth-child(4) { --b: 3; --k: .25; }
+.k7-sframe__band { height: calc(var(--k) * var(--scroll-edge));
+  -webkit-backdrop-filter: blur(calc(var(--b) * var(--scroll-edge-blur))); backdrop-filter: blur(calc(var(--b) * var(--scroll-edge-blur))); }
+
+/* construction C, the owner's pick, kept for when L-scroll-10 is answered (`blur: 'c'`): four full-height bands of 1, 2, 4 and 8,
+   each feathered by a mask on the band, strongest at the edge. The bands never move and the scroller is never masked (R5). */
+.k7-sframe[data-blur="c"] .k7-sframe__band { height: 100%; }
+.k7-sframe[data-blur="c"] .k7-sframe__band:nth-child(1) { --b: 1; --m: linear-gradient(var(--sframe-dir), transparent 0%, var(--mask-solid) 25%, var(--mask-solid) 50%, transparent 75%); }
+.k7-sframe[data-blur="c"] .k7-sframe__band:nth-child(2) { --b: 2; --m: linear-gradient(var(--sframe-dir), transparent 25%, var(--mask-solid) 50%, var(--mask-solid) 75%, transparent 100%); }
+.k7-sframe[data-blur="c"] .k7-sframe__band:nth-child(3) { --b: 4; --m: linear-gradient(var(--sframe-dir), transparent 50%, var(--mask-solid) 75%, var(--mask-solid) 100%); }
+.k7-sframe[data-blur="c"] .k7-sframe__band:nth-child(4) { --b: 8; --m: linear-gradient(var(--sframe-dir), transparent 75%, var(--mask-solid) 100%); }
+.k7-sframe[data-blur="c"] .k7-sframe__band { -webkit-mask-image: var(--m); mask-image: var(--m); }

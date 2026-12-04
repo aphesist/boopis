@@ -137,6 +137,22 @@ The owner's construction C (masked bands) against A, Chromium only; the method a
 C costs clearly more on the chat (J4): p95 33.3 against 16.8 ms, 5.4% over budget against 1.2%. On Settings and the Store the
 two are the same within noise.
 
+### Lighter C, and C again on a quiet box
+
+Lighter C (three masked bands, 1, 2 and 4 px) against A, quiet box:
+
+| Journey | Construction | runs | p95 ms | max ms | % over budget | >20 ms | G3 % frames moved | G3 max/median step |
+|---|---|---|---|---|---|---|---|---|
+| J4 | A (`edge-blur`) | 3 | 16.8 | 33.4 | 0.8 | 2 | 100 | 1.95 (82/42 px) |
+| J4 | lighter C (`edge-c-lite`) | 3 | 16.8 | 33.4 | 0.8 | 2 | 100 | 1.98 (83/42 px) |
+| J8 | A | 3 | 16.7 | 33.3 | 0.3 | 2 | 100 | 1.95 (80/42 px) |
+| J8 | lighter C | 3 | 16.7 | 33.4 | 0.4 | 3 | 100 | 1.57 (66/42 px) |
+| J13 | A | 3 | 16.8 | 33.3 | 0.2 | 1 | 100 | 1.07 (43/40 px) |
+| J13 | lighter C | 3 | 16.8 | 16.8 | 0 | 0 | 100 | 1.05 (43/41 px) |
+
+Full C against A again on the same quiet box: the same within noise on J4, J8 and J13 (J4 p95 16.8 both, 0.8% over budget both).
+The kit draws A until the owner answers; details in `c-vs-a.md`.
+
 ## Files
 
 | File | What |
@@ -157,7 +173,7 @@ two are the same within noise.
 | `audit.md` | L-scroll-11: every scroller today, its edges, what is wrong |
 | `look-check.md`, `src/look-check.html`, `src/look-check.py`, `look-gl-c.png` | L-scroll-9: the blur-or-strip check, measured in every engine |
 | `*-before.png`, `*-after.png`, `chat-after-start.png`, `chat-after-end.png`, `*-bar.png`, `src/frame-shots.mjs`, `src/bars.py` | L-scroll-11: today, then the kit's ScrollFrame (variant `edge-frame`), webkit-cpu, 2x |
-| `c-vs-a.md`, `runs-c/` | L-scroll-10: construction C against A (variant `edge-c` against `edge-blur`), and the run JSONs |
+| `c-vs-a.md`, `runs-c/`, `runs-clite/`, `runs-c-quiet/`, `chat-c-lite-a.png`, `src/c-lite-still.mjs`, `src/side.py` | L-scroll-10: C, lighter C (`edge-c-lite`) and A (`edge-blur`), the run JSONs and the still |
 
 The stills are screenshots of the real e2e build with the variant injected. The clip's frames come from a fixed clock: `scrollTop`
 is set once per 1/60 s along a cosine ease and each frame is screenshotted, so it shows the look while moving, not the frame rate.
