@@ -18,6 +18,7 @@
 @import './field/field.css';
 @import './tooltip/tooltip.css';
 @import './swatches/swatches.css';
+@import './selected-mark/selected-mark.css';
 /* inline */
 @import './inline-chip/inline-chip.css';
 @import './mark/mark.css';

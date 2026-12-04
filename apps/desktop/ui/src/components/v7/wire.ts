@@ -18,6 +18,7 @@ import { wireMenu } from './menu/behaviour';
 import { wireModView } from './mod-view/behaviour';
 import { wireQueue } from './queue/behaviour';
 import { wireSegmented } from './segmented/behaviour';
+import { wireSelectedMark } from './selected-mark/behaviour';
 import { wireSetupPage } from './setup-page/behaviour';
 import { wireSwatches } from './swatches/behaviour';
 import { wireSwitch } from './switch/behaviour';
@@ -31,6 +32,7 @@ const WIRES: ReadonlyArray<readonly [string, (el: HTMLElement) => void]> = [
   ['.k7-switch', (el) => wireSwitch(el as HTMLButtonElement)],   /* switch/ */
   ['.k7-chip', (el) => wireChip(el as HTMLButtonElement)],       /* chip/ */
   ['.k7-swatches[role="radiogroup"]', wireSwatches],              /* swatches/ */
+  ['.k7-selmark', wireSelectedMark],                              /* selected-mark/: a contour's filter, once per document */
   ['.k7-acts', wireActions],                                      /* button/: a group of buttons that stand together */
   ['[data-hold]', wireHold],                                      /* button/: a Button or Chip that holds */
   ['[data-disclose]', wireDisclosure],                            /* disclosure/: and every collapsed summary */

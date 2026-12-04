@@ -23,6 +23,7 @@ import { field, FIELD_KINDS } from './field/field';
 import { fitField } from './field/behaviour';
 import { tooltip } from './tooltip/tooltip';
 import { swatches } from './swatches/swatches';
+import { selectedMark, SELECTED_MARK_VARIANTS } from './selected-mark/selected-mark';
 import { avatar, AVATAR_VARIANTS, ORB_SIZES } from './avatar/avatar';
 import { INLINE_KINDS, inlineChip } from './inline-chip/inline-chip';
 import { mark, MARK_KINDS, MARK_STATES } from './mark/mark';
@@ -84,7 +85,7 @@ import { cardHeight, fitRow, notchShape, slotRoomLeft } from './dock/shape';
 
 const html = {
   button, actions, iconButton, kbd, chip, segmented,
-  selectorItem, switch: switchHTML, kbdSpec, field, tooltip, swatches,
+  selectorItem, switch: switchHTML, kbdSpec, field, tooltip, swatches, selectedMark,
   inlineChip, mark, statusWord, badge, statusLine, avatar,
   card, block, menu, menuRow, optionRow, listRow, sectionHead, commandPalette, commandPaletteList,
   notice, systemLine, bubble, well, steps, disclosure, turnFoot, hoverBar,
@@ -102,6 +103,7 @@ export const kitVariants = {
   iconButton: { variant: ICON_BUTTON_VARIANTS },
   chip: { variant: CHIP_VARIANTS },
   segmented: { variant: SEGMENTED_VARIANTS },
+  selectedMark: { variant: SELECTED_MARK_VARIANTS },
   selectorItem: { variant: SELECTOR_VARIANTS },
   field: { kind: FIELD_KINDS },
   avatar: { variant: AVATAR_VARIANTS, size: ORB_SIZES },
@@ -207,6 +209,7 @@ export type { SwitchOpts } from './switch/switch';
 export type { FieldOpts } from './field/field';
 export type { TooltipOpts } from './tooltip/tooltip';
 export type { SwatchesOpts } from './swatches/swatches';
+export type { SelectedMarkOpts } from './selected-mark/selected-mark';
 export type { ChromeOpts, ChromeParts } from './window-chrome/window-chrome';
 export type { PageOpts, PageNoteOpts, PageNotePart } from './page/page';
 export type { PaneOpts } from './pane/pane';

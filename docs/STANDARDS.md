@@ -148,6 +148,7 @@ Before writing any of these, use the existing one.
 | Logging | `tracing` setup in `hx-proto::log` | `boopis.util.log` | `ui/core/log` |
 | Event bus | — | — | `ui/core/bus` (the v6 `HX.on/emit`) |
 | UI primitives | — | — | `ui/components` (the v6 `HX.ui.*` library) |
+| A chosen item's mark (no accent rings copied per picker) | — | — | `ui/components/v7/selected-mark` (`kit.html.selectedMark`: `contour` rings any face's outline) |
 | HTTPS (TLS) in the desktop host | `boopis-host::tls` (`config()`: rustls, ring named on every agent, the system's trust store) | — | — |
 | Words a person reads for an error | `boopis-host::error` (`user_message`, `shown`; `kept` keeps the raw words for Diagnostics, `joined` maps a failed blocking task) | — | `ui/host/errors` (`sentenceFor`, `keepDetail`) |
 

@@ -57,6 +57,12 @@ dark.push('--shadow-inline: none;', '--shadow-pop: none;', '--shadow-modal: none
 dark.push('--look-bone: #efece6;', '--look-ink: #42424d;');
 light.push('--look-bone: #ddd2bd;', '--look-ink: #1c1c24;');
 
+/* the selected mark (Q-10 D, the owner, 4 Dec): a neutral ring the surface's lightness moved 12% toward the ink. Each theme root declares
+   its ground, so a light surface inside a dark window gets its own */
+dark.push('--sel-ground: var(--bg-3);', '--sel-step: .12;');
+light.push('--sel-ground: var(--bg-3);', '--sel-step: -.12;');
+both.push('--sel-w: 1.5px;', '--sel-gap: 2px;');
+
 /* the board constants that change with the theme (ds-v7/src/kit.css and build-v7-css.mjs's last two rules) */
 dark.push('--composer-line: var(--line-strong);', '--float-line: var(--line);', '--bubble-ring: var(--hair);', '--knob: #f5f5f5e6;', '--knob-sh: none;',
   '--track-off: var(--fill-2);', '--seg-on: var(--current);', '--seg-on-sh: none;', '--card-line: var(--hair);');

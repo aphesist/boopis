@@ -61,6 +61,8 @@
   --shadow-window: none;
   --look-bone: #efece6;
   --look-ink: #42424d;
+  --sel-ground: var(--bg-3);
+  --sel-step: .12;
   --composer-line: var(--line-strong);
   --float-line: var(--line);
   --bubble-ring: var(--hair);
@@ -133,6 +135,8 @@
   --shadow-window: 0 22px 70px 4px #1c1c1c8f, 0 0 0 0.5px #1c1c1c1a;
   --look-bone: #ddd2bd;
   --look-ink: #1c1c24;
+  --sel-ground: var(--bg-3);
+  --sel-step: -.12;
   --composer-line: #1c1c1c14;
   --float-line: #1c1c1c0d;
   --bubble-ring: transparent;
@@ -249,6 +253,8 @@
   --shadow-composer: 0 2px 8px -1px rgba(0,0,0,.05), 0 1px 2px rgba(0,0,0,.03), 0 0 0 1px rgba(228,228,228,.04);
   --find-hit: color-mix(in srgb, var(--accent) 24%, transparent);
   --find-hit-now: color-mix(in srgb, var(--accent) 48%, transparent);
+  --sel-w: 1.5px;
+  --sel-gap: 2px;
   --pad-bubble-y: 7px;
   --pad-bubble-x: 12px;
   --pad-row-y: 6px;

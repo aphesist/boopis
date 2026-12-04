@@ -1,0 +1,25 @@
+/* SelectedMark's look (Q-10 D, the owner, 4 Dec). Tokens only; kit-v7.css imports it in the kit's cascade order. */
+
+/* ── SelectedMark: a neutral ring, the surface's lightness moved one step toward the ink, 1.5 px wide and 2 px out from the face ── */
+.k7-selmark { display: inline-grid; place-items: center; flex: none; border-radius: var(--r-pill); }
+/* computed where it is used, so a surface that sets its own --sel-ground gets its own ring */
+.k7-selmark, .k7-selmark__defs { --sel-ring: oklch(from var(--sel-ground) calc(l + var(--sel-step)) c h); }
+/* any outline: an SVG filter rings the silhouette (behaviour.ts). WebKitGTK clips a filter at the box, so the box grows by the ring's
+   reach and gives it back as margin */
+.k7-selmark[data-variant="contour"]:not([data-round]) {
+  --sel-reach: calc(var(--sel-gap) + var(--sel-w) + 1px); padding: var(--sel-reach); margin: calc(-1 * var(--sel-reach));
+}
+:is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [data-selected]) .k7-selmark[data-variant="contour"]:not([data-round]),
+.k7-selmark[data-variant="contour"][data-on]:not([data-round]) { filter: var(--sel-filter); }
+/* a circle: two spread shadows on its round box (an outline's width snaps to whole pixels in Chromium, so 1.5 px would draw as 1) */
+:is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [data-selected]) .k7-selmark[data-variant="contour"][data-round],
+.k7-selmark[data-variant="contour"][data-on][data-round] {
+  box-shadow: 0 0 0 var(--sel-gap) var(--sel-ground), 0 0 0 calc(var(--sel-gap) + var(--sel-w)) var(--sel-ring);
+}
+/* the filter is drawn once per theme; the closest theme root picks its own */
+[data-ui="v7"], [data-theme="dark"] { --sel-filter: url(#k7-selmark-dark); }
+[data-theme="light"] { --sel-filter: url(#k7-selmark-light); }
+.k7-selmark__defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+.k7-selmark__defs feFlood { flood-color: var(--sel-ring); }
+/* keyboard focus keeps the accent outline, moved past the ring so focus and choice never look alike */
+:focus-visible:has(.k7-selmark[data-variant="contour"]) { outline-offset: calc(var(--sel-gap) + var(--sel-w) + var(--focus-off)); }
