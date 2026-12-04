@@ -2,7 +2,7 @@
 /* flip (PLAN R3, L-motion-4): boxes read only in read passes, the change in a write, a spring from the old box to the new one, and a
    reversal mid-way that goes on from where it is with its velocity instead of starting again. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { animsOf, boxOf, fakeFrames, frames, reduce } from '../../lab/fake-frame';
+import { animsOf, boxOf, fakeFrames, frames, reduce } from '../../test/fake-frame';
 import { springAt, springNamed } from './spring';
 
 type Mod = typeof import('./flip');
@@ -36,7 +36,7 @@ describe('flip', () => {
     const [a] = animsOf(el);
     expect(tx(a?.keyframes[0])).toBe(-120);
     expect(a?.keyframes.at(-1)).toEqual({ translate: '0px 0px' });
-    expect(a?.options).toMatchObject({ easing: 'linear' });
+    expect(a?.options).toMatchObject({ easing: 'linear', composite: 'add' });   /* on top of the element's own translate */
     a?.finish();
     await expect(done).resolves.toBeUndefined();
   });
@@ -60,7 +60,7 @@ describe('flip', () => {
     /* and keeps moving right for a while before it turns back: the velocity was handed on, not dropped */
     expect(v).toBeGreaterThan(0);
     expect(tx(second?.keyframes[1])).toBeGreaterThan(tx(second?.keyframes[0]));
-    expect(tx(second?.keyframes[1]) - tx(second?.keyframes[0])).toBeCloseTo(springAt(springNamed('smooth'), 200 + x, v, 1 / 60)[0] - (200 + x), 3);
+    expect(tx(second?.keyframes[1]) - tx(second?.keyframes[0])).toBeCloseTo(springAt(springNamed('smooth'), 200 + x, v, 1 / 120)[0] - (200 + x), 3);
   });
   it('springs a size change by scale when asked, and leaves a row that did not move alone', async () => {
     const at = { x: 0 }, w = { v: 100 };

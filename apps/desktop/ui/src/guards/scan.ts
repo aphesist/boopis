@@ -18,7 +18,7 @@ export const read = (p: string): string => {
 
 /* tests, stories, the lab, vendored code, generated bindings and these guards never ship, so their motion is not the app's */
 const notApp = (p: string): boolean =>
-  /\.(test|stories)\.ts$/.test(p) || /^src\/(lab|vendor|guards)\//.test(p) || p === 'src/host/bindings.ts';
+  /\.(test|stories)\.ts$/.test(p) || /^src\/(lab|vendor|guards|test)\//.test(p) || p === 'src/host/bindings.ts';
 export const APP_TS = ALL.filter((p) => p.endsWith('.ts') && !notApp(p));
 export const APP_CSS = ALL.filter((p) => p.endsWith('.css') && !notApp(p));
 /* the token sheets are where durations and curves are defined, so literals there are the point */

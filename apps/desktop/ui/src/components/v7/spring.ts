@@ -26,8 +26,9 @@ export function springAt(s: Spring, x0: number, v0: number, t: number): [number,
   return [e * (x0 * c + b * sn), e * (v0 * c - (a * b + x0 * wd) * sn)];
 }
 
-const STEP = 1000 / 60;
-/** values from `from` to `to` (each channel its own spring, all on one clock) one 60 Hz frame apart: at least `ms` long, then on until
+/* one 120 Hz frame (STANDARDS §6): a 120 Hz display steps through the samples instead of drawing straight lines between them */
+const STEP = 1000 / 120;
+/** values from `from` to `to` (each channel its own spring, all on one clock) one 120 Hz frame apart: at least `ms` long, then on until
     every channel is within its `rest` of the target and slow, at most twice `ms`; the last sample is the target exactly */
 export function sampleSpring(s: Spring, from: readonly number[], to: readonly number[], vel: readonly number[], ms: number, rest: readonly number[]): number[][] {
   const out: number[][] = [];
@@ -71,14 +72,22 @@ export interface Drive {
   duration: number;
   /** hold the last frame after the end (an exit, until its element is hidden) */
   hold?: boolean;
+  /** `add`: the values move on top of the element's own (a base translate or scale stays); `replace` by default */
+  composite?: CompositeOperation;
 }
-/** move `el` along a sampled spring as `key`, replacing any `key` motion it had; keyframes one frame apart on a linear clock */
+/** how long a unit step of `s` takes to come within .005 of its end, in ms: the tokens' durations (Smooth 592) */
+export function settleMs(s: Spring): number {
+  let t = 0;
+  while (t < 5000 && Math.abs(springAt(s, 1, 0, t / 1000)[0]) > 0.005) t += 1;
+  return t;
+}
+/** move `el` along a sampled spring as `key`, replacing any `key` motion it had; keyframes one 120 Hz frame apart on a linear clock */
 export function drive(el: Element, key: string, o: Drive): Animation {
   stopTrack(el, key);
   const vel = o.velocity ? [...o.velocity] : o.from.map(() => 0);
   const values = sampleSpring(o.spring, o.from, o.to, vel, o.duration, o.rest);
   const time = Math.max(1, (values.length - 1) * STEP);
-  const anim = el.animate(values.map(o.frame), { duration: time, easing: 'linear', fill: o.hold ? 'forwards' : 'none' });
+  const anim = el.animate(values.map(o.frame), { duration: time, easing: 'linear', fill: o.hold ? 'forwards' : 'none', composite: o.composite ?? 'replace' });
   let m = tracks.get(el);
   if (!m) { m = new Map(); tracks.set(el, m); }
   const tr: Track = { anim, s: o.spring, from: [...o.from], to: [...o.to], vel };

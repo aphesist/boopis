@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { drive, sampleSpring, springAt, springNamed, springOf, stopTrack, trackNow, SPRINGS } from './spring';
-import { anims, fakeFrames } from '../../lab/fake-frame';
+import { anims, fakeFrames } from '../../test/fake-frame';
 
 const SHEET = readFileSync(join(__dirname, '..', '..', 'styles', 'tokens.v7.css'), 'utf8');
 const token = (name: string): string => new RegExp('\\s' + name + ': ([^;]+);').exec(SHEET)?.[1] ?? '';
@@ -37,14 +37,14 @@ describe('the spring', () => {
     expect(springOf(el)).toEqual({ omega: 4 * Math.PI, zeta: 0.7 });
     expect(springNamed('wobbly')).toEqual(springNamed('smooth'));
   });
-  it('samples a run one 60 Hz frame apart that starts where it is, ends on the target, and runs on while a fast start has not settled', () => {
+  it('samples a run one 120 Hz frame apart that starts where it is, ends on the target, and runs on while a fast start has not settled', () => {
     const s = springNamed('smooth');
     const calm = sampleSpring(s, [100], [0], [0], 592, [0.5]);
     expect(calm[0]).toEqual([100]); expect(calm.at(-1)).toEqual([0]);
-    expect(calm.length).toBe(37);
+    expect(calm.length).toBe(Math.ceil(592 / (1000 / 120)) + 1);
     const fast = sampleSpring(s, [100], [0], [6000], 592, [0.5]);
     expect(fast.length).toBeGreaterThan(calm.length);
-    expect(fast.length).toBeLessThanOrEqual(73);
+    expect(fast.length).toBeLessThanOrEqual(2 * Math.ceil(592 / (1000 / 120)) + 1);
     expect(Math.abs((fast.at(-2) ?? [0])[0] ?? 0)).toBeLessThan(2);
   });
   it('knows where a running motion stands and hands on its velocity; stopping it forgets it', () => {
@@ -52,7 +52,7 @@ describe('the spring', () => {
     drive(el, 'k', { from: [100], to: [0], rest: [0.5], frame: ([x]) => ({ translate: String(x) + 'px 0' }), spring: springNamed('smooth'), duration: 592 });
     const a = anims[0];
     if (!a) throw new Error('no animation');
-    expect(a.options).toMatchObject({ easing: 'linear', fill: 'none' });
+    expect(a.options).toMatchObject({ easing: 'linear', fill: 'none', composite: 'replace' });
     expect(a.keyframes[0]).toEqual({ translate: '100px 0' });
     a.currentTime = 100;
     const now = trackNow(el, 'k');

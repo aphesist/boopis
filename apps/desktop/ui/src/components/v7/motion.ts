@@ -1,6 +1,6 @@
 /* The standard motion for a script (owner Q-3, 4 Dec): the curve and the duration the person chose in Settings › Appearance, read from the
    same tokens the stylesheets read (--ease-motion, --dur-motion), so animate() and a CSS transition move alike. */
-import { springOf } from './spring';
+import { settleMs, springNamed, springOf } from './spring';
 import type { Spring } from './spring';
 
 export interface Motion { easing: string; duration: number }
@@ -26,9 +26,12 @@ export function standardMove(el: Element, keyframes: Keyframe[] | null): Animati
     duration and whether motion is reduced */
 export interface MotionRead extends Motion { spring: Spring; dip: number; reduced: boolean }
 export function readMotion(el: Element): MotionRead {
-  const cs = getComputedStyle(el);
-  return { easing: cs.getPropertyValue('--ease-motion').trim() || 'linear', duration: ms(cs.getPropertyValue('--dur-motion')), spring: springOf(el), dip: ms(cs.getPropertyValue('--dur-dip')), reduced: reducedMotion() };
+  const cs = getComputedStyle(el), spring = springOf(el);
+  /* a missing or zero token never makes a snap: the spring's own time, and the sheet's dip */
+  return { easing: cs.getPropertyValue('--ease-motion').trim() || 'linear', duration: msOr(cs, '--dur-motion', settleMs(spring)), spring, dip: msOr(cs, '--dur-dip', DIP), reduced: reducedMotion() };
 }
+const DIP = settleMs(springNamed('smooth')) * 0.27;   /* about --dur-dip's 160 ms, for a page without the sheet */
+const msOr = (cs: CSSStyleDeclaration, name: string, fallback: number): number => ms(cs.getPropertyValue(name)) || fallback;
 /** the reduced-motion dip (R10): `el` fades in over `dip` ms, or out and holds there until its owner hides it */
 export const dipFade = (el: Element, dip: number, out = false): Animation =>
   el.animate(out ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dip, easing: 'linear', fill: out ? 'forwards' : 'none' });

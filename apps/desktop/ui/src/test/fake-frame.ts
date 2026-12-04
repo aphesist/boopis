@@ -1,4 +1,4 @@
-/* Stand-ins for the motion primitives' unit tests in jsdom, which has no frame clock, no ResizeObserver and no Web Animations: a frame is
+/* Test-only stand-ins for the motion primitives in jsdom, which has no frame clock, no ResizeObserver and no Web Animations: a frame is
    the rAF callbacks, then the layout tick's observers; an animation records its keyframes and finishes when told. */
 import { vi } from 'vitest';
 
