@@ -25,9 +25,9 @@ const looks = (where: Where, extra: ScrollFrameOpts = {}) => async ({ root }: { 
   for (const look of ['strip', 'blur'] as FrameLook[]) await framed(root, { look, where, ...extra });
 };
 const grounds = async ({ root }: { root: HTMLElement }): Promise<void> => {
-  for (const ground of ['room', 'pane', 'float', 'dock'] as FrameGround[]) {
+  for (const ground of ['room', 'pane', 'float', 'dock', 'side', 'well'] as FrameGround[]) {
     const f = await framed(root, { ground, where: 'middle', w: 220, h: 200 });
-    f.style.background = 'var(' + ({ room: '--bg-2', pane: '--bg-pane', float: '--bg-3', dock: '--dock-bg' } as const)[ground] + ')';
+    f.style.background = 'var(' + ({ room: '--bg-2', pane: '--bg-pane', float: '--bg-3', dock: '--dock-bg', side: '--bg-1', well: '--bg-0' } as const)[ground] + ')';
   }
 };
 
