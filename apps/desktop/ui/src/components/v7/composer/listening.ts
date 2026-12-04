@@ -4,11 +4,11 @@
    composer's own height, corners and width. Esc is ×, Enter is ✓.
 
    The wave: bars 2 px wide, 3 apart, rounded, in --text at 55%; at silence a bar is a dot. The newest bar enters at the right and the
-   row scrolls left; both ends fade (a static mask on the canvas). It is drawn on a canvas in one rAF (no layout per frame) from the
+   row scrolls left; both ends fade under strips of the box's ground (composer.css). It is drawn on a canvas in one rAF (no layout per frame) from the
    microphone's level, which the host reports about 30 times a second (`level`, 0 to 1000: the RMS of the last 20 ms frames).
    The words: what was transcribed so far (the dictation's real partials and finals, never made up) surfaces over the wave, centred, at
-   the composer's text size. A new word comes in blurred and faint for 350 ms, then resolves; older words slide out under the left fade.
-   Reduced motion: words fade in with no blur, and the wave is a still row of the current level. */
+   the composer's text size. A new word comes in faint for 350 ms, then resolves (opacity only, L-scroll-6); older words slide out under the left strip.
+   Reduced motion: words fade in from nothing, and the wave is a still row of the current level. */
 
 /** a bar's height for a level (0 to 1000, the RMS in thousandths of full scale): a dot at silence, then by loudness in decibels from
     -60 dBFS (silence) to 0, so quiet speech still moves the wave */
