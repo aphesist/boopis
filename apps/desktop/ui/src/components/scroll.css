@@ -43,14 +43,14 @@
 .ui-scroll--inset-end::-webkit-scrollbar-track { margin-block-end: var(--r-outer, 0px); }
 .ui-scroll--inset-both::-webkit-scrollbar-track { margin-block: var(--r-outer, 0px); }
 .ui-scroll--stable { overflow-y: scroll; --scroll-gutter: var(--scroll-size); }
-/* A scroller draws no fade of its own (R5): its cut edges are the overlay edges of a ScrollFrame (v7/scroll-frame), which reads the
-   flags scroll-edges.ts keeps (data-more-top, data-more-bottom). A sideways scroller (a code block, a table) ends with a straight cut. */
-/* LEGACY, L-scroll-13 (the feature track's locks): the new-bot card, the new-group scroller and the setup page's body keep the 16 px mask they
-   had, until their areas move onto a ScrollFrame. Nothing else may use it (R5 red list). */
-:is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body):is(.ui-scroll) { --fade-t: 0px; --fade-b: 0px; }
-:is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body).ui-scroll[data-more-top] { --fade-t: var(--scroll-fade); }
-:is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body).ui-scroll[data-more-bottom] { --fade-b: var(--scroll-fade); }
-:is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body).ui-scroll:is([data-more-top], [data-more-bottom]) {
+/* A scroller draws no fade of its own (R5): its cut edges are the overlay edges of a ScrollFrame (v7/scroll-frame), which reads the flags
+   scroll-edges.ts keeps. Two legacy masks remain, below and in scroll-sideways.css. */
+/* LEGACY, L-scroll-13 (the feature track's locks): the new-bot card, the new-group scroller, the setup page's body, the bot settings sheet's body and an
+   unframed menu list keep the 16 px mask they had, until those areas move onto a ScrollFrame. Nothing else may use it (R5 red list). */
+:is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body, .k7-pane[data-variant="sheet"] > .k7-pane__body, .k7-menu__list:not(.k7-sframe__scroller)).ui-scroll { --fade-t: 0px; --fade-b: 0px; }
+:is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body, .k7-pane[data-variant="sheet"] > .k7-pane__body, .k7-menu__list:not(.k7-sframe__scroller)).ui-scroll[data-more-top] { --fade-t: var(--scroll-fade); }
+:is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body, .k7-pane[data-variant="sheet"] > .k7-pane__body, .k7-menu__list:not(.k7-sframe__scroller)).ui-scroll[data-more-bottom] { --fade-b: var(--scroll-fade); }
+:is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body, .k7-pane[data-variant="sheet"] > .k7-pane__body, .k7-menu__list:not(.k7-sframe__scroller)).ui-scroll:is([data-more-top], [data-more-bottom]) {
   -webkit-mask-image: linear-gradient(to bottom, transparent, var(--mask-solid) var(--fade-t), var(--mask-solid) calc(100% - var(--fade-b)), transparent), linear-gradient(var(--mask-solid), var(--mask-solid));
   mask-image: linear-gradient(to bottom, transparent, var(--mask-solid) var(--fade-t), var(--mask-solid) calc(100% - var(--fade-b)), transparent), linear-gradient(var(--mask-solid), var(--mask-solid));
   -webkit-mask-size: 100% 100%, var(--scroll-size) 100%; mask-size: 100% 100%, var(--scroll-size) 100%;

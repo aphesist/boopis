@@ -1,11 +1,12 @@
 /* Menu: its view (typed props to markup) and its contract. Its look is menu.css, its stories and tests stand beside it, its behaviour is behaviour.ts
    (docs/kit/RULES.md). */
+import { scrollClass } from '../../scroll';
 import { menuRow } from '../menu-row/menu-row';
 import type { MenuRowOpts } from '../menu-row/menu-row';
 import { optionRow } from '../option-row/option-row';
 import { scrollFrame } from '../scroll-frame/scroll-frame';
 import type { OptionRowOpts } from '../option-row/option-row';
-import { esc, kitAttrs } from '../util';
+import { attrs, cls, esc, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
@@ -15,7 +16,8 @@ export const MENU_VARIANTS = ['menu', 'quick', 'palette', 'snooze', 'split', 'op
 export type MenuVariant = typeof MENU_VARIANTS[number];
 export type MenuEntry = MenuRowOpts | OptionRowOpts | '-' | { heading: string };
 export interface MenuOpts { label: string; entries: readonly MenuEntry[]; variant?: U<MenuVariant>; query?: U<string>; attrs?: U<Attrs>;
-  /** what follows the rows, as kit markup (6e, derived: a council's combiner and "Ask the council" under S19's rows) */ foot?: U<string> }
+  /** what follows the rows, as kit markup (6e, derived: a council's combiner and "Ask the council" under S19's rows) */ foot?: U<string>;
+  /** the rows are a ScrollFrame's scroller (kit.openMenu sets it); a menu drawn in place keeps its masked list (the first-run example, L-scroll-13) */ frame?: U<boolean> }
 const entryHTML = (e: MenuEntry): string => e === '-' ? '<div class="k7-menu__sep" role="separator"></div>'
   : 'heading' in e ? '<div class="k7-menu__head" role="presentation">' + esc(e.heading) + '</div>'
   : 'meaning' in e ? optionRow(e) : menuRow(e);
@@ -25,7 +27,8 @@ export function menu(o: MenuOpts): string {
   /* with a foot (its own controls, not menu items) the rows alone are the menu, and the whole a group of the menu and its foot (6f) */
   const role = o.foot ? { role: 'group', 'aria-label': o.label } : { role: 'menu', 'aria-label': o.label };
   return '<div class="k7-menu"' + kitAttrs('Menu', { ...role, 'data-variant': v, 'data-sq': '', 'data-sq-mode': 'surface', ...(o.attrs ?? {}) }) + '>' + head +
-    scrollFrame({ ground: 'float', inset: 'both', class: 'k7-menu__frame', body: o.entries.map(entryHTML).join(''), attrs: { class: 'k7-menu__list', ...(o.foot ? { role: 'menu', 'aria-label': o.label } : {}) } }) + (o.foot ? '<div class="k7-menu__foot">' + o.foot + '</div>' : '') + '</div>';
+    (o.frame ? scrollFrame({ ground: 'float', inset: 'both', class: 'k7-menu__frame', body: o.entries.map(entryHTML).join(''), attrs: { class: 'k7-menu__list', ...(o.foot ? { role: 'menu', 'aria-label': o.label } : {}) } })
+      : '<div class="' + cls('k7-menu__list', scrollClass({ inset: 'both' })) + '"' + attrs(o.foot ? { role: 'menu', 'aria-label': o.label } : {}) + '>' + o.entries.map(entryHTML).join('') + '</div>') + (o.foot ? '<div class="k7-menu__foot">' + o.foot + '</div>' : '') + '</div>';
 }
 
 /** what Menu promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
@@ -40,6 +43,7 @@ export const contract = defineContract<MenuOpts>({
     entries: 'its rows, \'-\' for a separator, { heading } for a heading',
     variant: 'menu (the default), quick, palette, snooze, split, options or list',
     query: 'palette: the sigil it was opened with (/ @ $)',
+    frame: 'the rows are a ScrollFrame scroller (kit.openMenu sets it); a menu drawn in place keeps its masked list',
     attrs: 'extra attributes on its root: the app\'s handles (an id, data-*, aria-*)',
     foot: 'what follows the rows, as kit markup (its own controls, not menu items)'
   },
