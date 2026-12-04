@@ -12,8 +12,6 @@ export const FRAME_GROUNDS = ['room', 'pane', 'float', 'dock'] as const;
 export type FrameGround = (typeof FRAME_GROUNDS)[number];
 export const FRAME_LOOKS = ['auto', 'strip', 'blur'] as const;
 export type FrameLook = (typeof FRAME_LOOKS)[number];
-export const FRAME_BLURS = ['a', 'c'] as const;
-export type FrameBlur = (typeof FRAME_BLURS)[number];
 
 export interface ScrollFrameOpts {
   /** the scroller's content (trusted markup) */
@@ -28,8 +26,6 @@ export interface ScrollFrameOpts {
   stickyInset?: U<string>;
   /** auto (the default) takes what the engine draws; strip or blur force one (the lab's stories) */
   look?: U<FrameLook>;
-  /** which blur where one draws: a (nested bands, the default until the owner answers L-scroll-10) or c (the owner's masked bands) */
-  blur?: U<FrameBlur>;
   /** the scroller keeps its gutter while its content changes length (`.ui-scroll--stable`) */
   stable?: U<boolean>;
   /** the scroller ends at a curved corner: its track stops short of the curve (`.ui-scroll--inset-*`) */
@@ -44,12 +40,12 @@ export interface ScrollFrameOpts {
 
 const edge = (side: 'top' | 'bottom'): string =>
   '<div class="k7-sframe__edge"' + partAttrs('Edge', { 'data-edge': side }) + '>' +
-  '<i class="k7-sframe__band"></i><i class="k7-sframe__band"></i><i class="k7-sframe__band"></i><i class="k7-sframe__band"></i><i class="k7-sframe__tint"></i></div>';
+  '<i class="k7-sframe__band"></i><i class="k7-sframe__band"></i><i class="k7-sframe__band"></i><i class="k7-sframe__tint"></i></div>';
 
 export function scrollFrame(o: ScrollFrameOpts = {}): string {
   const scroller = cls('k7-sframe__scroller ui-scroll ui-scroll--ground', o.stable && 'ui-scroll--stable', o.inset && 'ui-scroll--inset-' + o.inset);
   return '<div class="' + cls('k7-sframe', o.class) + '"' + kitAttrs('ScrollFrame', {
-    'data-ground': o.ground ?? 'room', 'data-look': o.look && o.look !== 'auto' ? o.look : null, 'data-blur': o.blur === 'c' ? 'c' : null,
+    'data-ground': o.ground ?? 'room', 'data-look': o.look && o.look !== 'auto' ? o.look : null,
     'data-foot': o.foot ? '' : null, 'data-sticky': o.sticky ?? null, style: [o.foot && '--sframe-foot:' + o.foot, o.sticky && o.stickyInset && '--sframe-inset:' + o.stickyInset].filter(Boolean).join(';') || null
   }) + '>' +
     '<div class="' + scroller + '"' + partAttrs('Scroller', { tabindex: o.label ? '0' : null, role: o.label ? 'region' : null, 'aria-label': o.label, ...(o.attrs ?? {}) }) + '>' + (o.body ?? '') + '</div>' +
@@ -64,7 +60,7 @@ export const contract = defineContract<ScrollFrameOpts>({
   name: 'ScrollFrame',
   folder: 'scroll-frame',
   layer: 'surface',
-  summary: 'A scroller with overlay edges: where content lies beyond an edge, a 28 px strip of the ground (or a soft blur where the engine draws one) covers it. Top mirrors bottom; nothing is masked on the scroller.',
+  summary: 'A scroller with overlay edges: where content lies beyond an edge, a 28 px strip of the ground (or, where the engine draws a blur, three masked blur bands of 1, 2 and 4 px) covers it. Top mirrors bottom; nothing is masked on the scroller.',
   exports: ['scrollFrame'],
   props: {
     body: 'the scroller\'s content (trusted markup)',
@@ -73,7 +69,6 @@ export const contract = defineContract<ScrollFrameOpts>({
     sticky: 'a selector of a sticky header inside the scroller, found again when the scroller\'s children change: the top edge sits under it',
     stickyInset: 'a CSS length above the sticky header where it sticks (the scroller\'s top padding, as the dock panel\'s): added to the top edge\'s offset',
     look: 'auto (what the engine draws), or strip or blur forced',
-    blur: 'which blur where one draws: a, nested bands (the default), or c, the owner\'s masked bands, held until L-scroll-10 is answered',
     stable: 'the scroller keeps its gutter while its content changes length',
     inset: 'the scroller ends at a curved corner: end or both',
     label: 'the scroller\'s accessible name, which also gives it a tab stop',
@@ -81,7 +76,7 @@ export const contract = defineContract<ScrollFrameOpts>({
     attrs: 'extra attributes on the scroller: the app\'s handles'
   },
   events: [],
-  states: ['data-more-top', 'data-more-bottom', 'data-look', 'data-blur', 'data-ground', 'data-foot', 'data-sticky', ':root[data-edge-look]'],
+  states: ['data-more-top', 'data-more-bottom', 'data-look', 'data-ground', 'data-foot', 'data-sticky', ':root[data-edge-look]'],
   parts: ['Scroller', 'Edges (no z-index: a positioned descendant of the scroller with z-index 1 or more paints above the edges)', 'Edge', 'k7-sframe__band', 'k7-sframe__tint', 'k7-sframe__foot'],
   tokens: ['--focus-w', '--bg-2', '--bg-pane', '--bg-3', '--dock-bg', '--scroll-size', '--scroll-edge', '--scroll-edge-blur', '--scroll-edge-tint'],
   a11y: 'The edges are aria-hidden and take no pointer; the scroller is a plain scroll area, and a scroller of text alone gets a name and a tab stop (label).',

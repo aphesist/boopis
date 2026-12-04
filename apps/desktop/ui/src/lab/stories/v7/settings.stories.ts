@@ -5,16 +5,17 @@ import type { AppCtx, State, Story } from '../../types';
 import { DEFAULT_RULES, DRAFT, EXCEPTION, KAI_ASK, MODEL, fakeDiagnostics, fakeRules, fakeSpeech, withBotAdmin, withCaps, withSettings } from '../../settings-fixtures';
 import type { FakeRules } from '../../settings-fixtures';
 import { setSettingsHost } from '../../../modules/settings/host';
+import type { DiagnosticsHost } from '../../../modules/settings/host';
 import type { DataProvider, RulesSource, SpeechSource } from '../../../data';
 import type { LocalApiStatus } from '../../../host/local-api';
 import { boardS20 } from '../../board-fixtures';
 
 const ON: LocalApiStatus = { enabled: true, running: true, url: 'http://127.0.0.1:47821', token_file: '~/.local/share/boopis/client-token', streams: 1, version: 1, problem: null };
-const desktop = (): void => {
-  setSettingsHost({ desktop: () => false, diagnostics: fakeDiagnostics, localApi: () => ({ status: () => Promise.resolve(ON), setEnabled: () => Promise.resolve(ON), rotate: () => Promise.resolve(ON) }) });
+const desktop = (diagnostics: () => DiagnosticsHost = fakeDiagnostics): void => {
+  setSettingsHost({ desktop: () => false, diagnostics, localApi: () => ({ status: () => Promise.resolve(ON), setEnabled: () => Promise.resolve(ON), rotate: () => Promise.resolve(ON) }) });
 };
-const open = (section: string, focus?: string, then?: (c: AppCtx) => Promise<void>) => async (c: AppCtx): Promise<void> => {
-  desktop();
+const open = (section: string, focus?: string, then?: (c: AppCtx) => Promise<void>, diagnostics?: () => DiagnosticsHost) => async (c: AppCtx): Promise<void> => {
+  desktop(diagnostics);
   c.hx.setState({ tab: 'bots', left: 'rail', right: 'closed' });
   await c.wait(300);
   c.hx.emit('hx:open-settings', { section, from: 'lab', ...(focus ? { focus } : {}) });
@@ -22,9 +23,9 @@ const open = (section: string, focus?: string, then?: (c: AppCtx) => Promise<voi
   if (then) { await then(c); await c.wait(400); }
 };
 const scrollEnd = async (c: AppCtx): Promise<void> => { const p = c.$('#hx-settings .k7-dialog__page'); p.scrollTop = p.scrollHeight; await c.wait(200); };
-const st = (tags: State['tags'], section: string, o: { rules?: RulesSource | null; speech?: SpeechSource | null; focus?: string; then?: (c: AppCtx) => Promise<void>; patch?: (p: DataProvider) => DataProvider; note?: string } = {}, extra: Partial<State> = {}): State => ({
+const st = (tags: State['tags'], section: string, o: { rules?: RulesSource | null; speech?: SpeechSource | null; focus?: string; then?: (c: AppCtx) => Promise<void>; diagnostics?: () => DiagnosticsHost; patch?: (p: DataProvider) => DataProvider; note?: string } = {}, extra: Partial<State> = {}): State => ({
   tags, ...(o.note ? { note: o.note } : {}),
-  app: { provider: { patch: (p) => withSettings(o.patch ? o.patch(p) : p, { rules: o.rules === undefined ? fakeRules() : o.rules, speech: o.speech === undefined ? fakeSpeech() : o.speech }) }, setup: open(section, o.focus, o.then) },
+  app: { provider: { patch: (p) => withSettings(o.patch ? o.patch(p) : p, { rules: o.rules === undefined ? fakeRules() : o.rules, speech: o.speech === undefined ? fakeSpeech() : o.speech }) }, setup: open(section, o.focus, o.then, o.diagnostics) },
   ...extra
 });
 const click = (sel: string) => async (c: AppCtx): Promise<void> => { await c.click(sel); };
@@ -86,6 +87,8 @@ const story: Story = {
     keyboard: st(['typical', 'long'], 'keys'),
     'keyboard, scrolled': st(['scroll'], 'keys', { then: scrollEnd }),
     diagnostics: st(['typical'], 'diagnostics'),
+    'diagnostics, measuring, nothing measured yet': st(['empty'], 'diagnostics', { diagnostics: () => fakeDiagnostics({ on: true, frames: null }) }),
+    'diagnostics, measuring, a result': st(['variant'], 'diagnostics', { diagnostics: () => fakeDiagnostics({ on: true }) }),
     'diagnostics, the dedicated GPU chosen (restart to switch)': st(['variant'], 'diagnostics', { then: click('#hx-settings [data-set="gpu"] [data-value="dedicated"]') })
   }
 };

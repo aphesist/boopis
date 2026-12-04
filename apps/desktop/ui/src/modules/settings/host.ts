@@ -5,6 +5,8 @@ import { keptLines } from '../../core/kept';
 import { inTauri } from '../../host/bridge';
 import { tauriLocalApiBridge } from '../../host/local-api';
 import type { LocalApiBridge } from '../../host/local-api';
+import { interactionOn, lastInteraction, onInteractionDone, startInteractionProbe, stopInteractionProbe } from '../../host/interaction-frames';
+import type { InteractionFrames } from '../../host/interaction-frames';
 
 export interface DiagnosticsHost {
   /** the renderer report as text to copy (the frames measured, when they were) */
@@ -17,6 +19,10 @@ export interface DiagnosticsHost {
   gpu(): Promise<{ policy: 'auto' | 'integrated' | 'dedicated'; lines: (chosen: 'auto' | 'integrated' | 'dedicated') => string[]; restart: (chosen: 'auto' | 'integrated' | 'dedicated') => boolean }>;
   setGpu(policy: 'auto' | 'integrated' | 'dedicated'): Promise<void>;
   restart(): Promise<void>;
+  /** the renderer in plain words, or null when the host cannot say */
+  renderer(): Promise<{ label: string; note: string | null; policy: string } | null>;
+  /** measuring the last interaction's frames: on or off (off at start), the last result, a call when one ends (returns how to stop) */
+  interaction(): { on: () => boolean; set: (on: boolean) => void; last: () => InteractionFrames | null; onDone: (fn: () => void) => () => void };
 }
 
 export interface SettingsHost {
@@ -57,7 +63,9 @@ async function realDiagnostics(): Promise<DiagnosticsHost> {
       };
     },
     async setGpu(policy) { const { settings } = await m.loadGpuChoice(); await m.saveGpuChoice(settings, policy); },
-    restart: () => m.restartApp()
+    restart: () => m.restartApp(),
+    renderer: async () => { try { return m.rendererWords(await m.loadReport()); } catch { return null; } },
+    interaction: () => ({ on: interactionOn, set: (on) => { if (on) startInteractionProbe(); else stopInteractionProbe(); }, last: lastInteraction, onDone: onInteractionDone })
   };
 }
 

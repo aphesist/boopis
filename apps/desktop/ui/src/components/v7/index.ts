@@ -10,6 +10,8 @@ import { emit, on } from './events';
 import { glyph } from './util';
 import { wire } from './wire';
 import { applyTheme, botFill, deriveAccent } from './theme/theme';
+import { flip } from './flip';
+import { presence } from './presence';
 /* the components, in the kit's order (contract.ts LAYERS): controls, inline, rows, blocks, surfaces, the thread, the composer, the dock */
 import { actions, button, BUTTON_SIZES, BUTTON_VARIANTS, setBusy } from './button/button';
 import { wireHold } from './button/behaviour';
@@ -21,6 +23,7 @@ import { SELECTOR_VARIANTS, selectorItem } from './selector-item/selector-item';
 import { switchHTML } from './switch/switch';
 import { field, FIELD_KINDS } from './field/field';
 import { fitField } from './field/behaviour';
+import { shake } from './motion';
 import { tooltip } from './tooltip/tooltip';
 import { swatches } from './swatches/swatches';
 import { selectedMark, SELECTED_MARK_VARIANTS } from './selected-mark/selected-mark';
@@ -51,7 +54,7 @@ import { well } from './well/well';
 import { disclosure, steps } from './disclosure/disclosure';
 import { turnFoot } from './turn-foot/turn-foot';
 import { hoverBar } from './hover-bar/hover-bar';
-import { scrollFrame, frameScroller, FRAME_BLURS, FRAME_GROUNDS, FRAME_LOOKS } from './scroll-frame/scroll-frame';
+import { scrollFrame, frameScroller, FRAME_GROUNDS, FRAME_LOOKS } from './scroll-frame/scroll-frame';
 import { progress, progressValue } from './progress/progress';
 import { setProgress } from './progress/behaviour';
 import { applyEdgeLook, edgeLook } from './scroll-frame/look';
@@ -80,7 +83,10 @@ import { CHROME_RAILS, SEARCH_SHOWS, searchHint, titlePill, windowChrome } from 
 import { page, pageNote, section } from './page/page';
 import { setupPage } from './setup-page/setup-page';
 import { pane } from './pane/pane';
+import { drawer, DRAWER_SIDES } from './drawer/drawer';
+import { setDrawer } from './drawer/behaviour';
 import { dialog, DIALOG_VARIANTS } from './dialog/dialog';
+import { closeDialog, openDialog } from './dialog/presence';
 import { rail } from './rail/rail';
 import { sidebarFoot } from './sidebar-foot/sidebar-foot';
 import { notch } from './notch/notch';
@@ -96,7 +102,7 @@ const html = {
   notice, systemLine, bubble, well, steps, disclosure, turnFoot, hoverBar,
   timeSeparator, emptyState, list, findBar, scrollFrame,
   toolRow, askCard, filesCard, fileCard, queue, modView, diffView, composer, teamPlan, tiles,
-  windowChrome, titlePill, searchHint, page, pageNote, setupPage, pane, dialog, rail, sidebarFoot, notch, dock
+  windowChrome, titlePill, searchHint, page, pageNote, setupPage, pane, drawer, dialog, rail, sidebarFoot, notch, dock
 };
 type Html = typeof html;
 type Factories = { [K in keyof Html]: (o: Parameters<Html[K]>[0]) => HTMLElement };
@@ -127,8 +133,9 @@ export const kitVariants = {
   composer: { kind: COMPOSER_KINDS },
   windowChrome: { rail: CHROME_RAILS, search: SEARCH_SHOWS },
   dialog: { variant: DIALOG_VARIANTS },
+  drawer: { side: DRAWER_SIDES },
   dock: { kind: ['row', 'compact', 'open'] as const },
-  scrollFrame: { ground: FRAME_GROUNDS, look: FRAME_LOOKS, blur: FRAME_BLURS }
+  scrollFrame: { ground: FRAME_GROUNDS, look: FRAME_LOOKS }
 } as const;
 
 /** a Menu opened against an anchor: one open at a time, placed by place.ts, Esc or an outside press closes it and focus returns
@@ -201,10 +208,20 @@ export const kit = {
   html, ...factories, fitField, setBusy, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, hoverActions: actionsMenu, mentions, frameScroller, edgeLook, applyEdgeLook, section, dockGeometry: DOCK_GEOMETRY,
   /** the Dock's parts as markup, for the app's live dock, which keeps its orbs connected and writes each part in place */
   dockParts: { slab: slabPath, slabFor, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel, log: dockLog, shape: notchShape, fit: fitRow, cardHeight, openHeight, place: placeDock, labels: dockLabels, forgetWidths, slotRoomLeft }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
+  /** the wrong-entry shake (L-motion-13): a failed submit shakes each wrong field's red-edged part, every time */
+  shake,
   /** slide a group's SelectedMark tile to an item chosen from code (one marked from code is placed at once otherwise) */
   syncSelectedMark,
   /** move a drawn Progress to a value (0..1, { read, total }, or null for unknown) in place, with the words under it if given */
   setProgress, progressValue,
+  /** spring elements from their old boxes to their new ones around a layout change (R3), velocity kept on a retarget */
+  flip,
+  /** show or put away an element: in from scale .97 and opacity 0, hidden only once its exit ends (R4), velocity kept on a reversal */
+  presence,
+  /** open or close a Drawer: it slides by translate and its push partners move with it, in lockstep */
+  setDrawer,
+  /** a native <dialog>'s card and backdrop in together (@starting-style) and out together before close() (L-dialogs-1) */
+  dialogPresence: { open: openDialog, close: closeDialog },
   /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */
   modViewCheck, modViewUpdate, modH, modLimits: MOD_LIMITS, sanitizeSvg
 };
@@ -223,6 +240,8 @@ export type { SelectedMarkOpts } from './selected-mark/selected-mark';
 export type { ChromeOpts, ChromeParts } from './window-chrome/window-chrome';
 export type { PageOpts, PageNoteOpts, PageNotePart } from './page/page';
 export type { PaneOpts } from './pane/pane';
+export type { DrawerOpts } from './drawer/drawer';
+export type { DrawerMove, DrawerPush } from './drawer/behaviour';
 export type { DialogOpts } from './dialog/dialog';
 export type { RailOpts, RailBot, RailGroup } from './rail/rail';
 export type { SidebarFootOpts } from './sidebar-foot/sidebar-foot';
@@ -256,7 +275,7 @@ export type { WellOpts } from './well/well';
 export type { DisclosureOpts, StepOpts } from './disclosure/disclosure';
 export type { TurnFootOpts } from './turn-foot/turn-foot';
 export type { HoverBarOpts, HoverAction } from './hover-bar/hover-bar';
-export type { ScrollFrameOpts, FrameGround, FrameLook, FrameBlur } from './scroll-frame/scroll-frame';
+export type { ScrollFrameOpts, FrameGround, FrameLook } from './scroll-frame/scroll-frame';
 export type { EdgeLook } from './scroll-frame/look';
 export type { TimeSeparatorOpts } from './time-separator/time-separator';
 export type { EmptyStateOpts } from './empty-state/empty-state';
@@ -270,6 +289,8 @@ export type { BadgeOpts } from './badge/badge';
 export type { StatusLineOpts } from './status-line/status-line';
 export type { ProgressOpts, ProgressAmount } from './progress/progress';
 export type { NotifyOpts } from './notice/notify';
+export type { FlipOpts } from './flip';
+export type { PresenceOpts } from './presence';
 export type { DictationState, DictationPhase } from './composer/editing';
 export type { KitMentions, ComposerChip, ComposerMark } from './composer/behaviour';
 export type { ThemeOpts, Mode as KitMode, AccentTokens } from './theme/theme';

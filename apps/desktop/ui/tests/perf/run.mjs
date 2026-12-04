@@ -16,7 +16,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
    copy that sets the flag for its counters before anything boots */
 const SCENARIOS_JS = join(OUT, 'perf', '.inpage.js'), REST_JS = join(OUT, 'perf', '.inpage-rest.js');
 mkdirSync(join(OUT, 'perf'), { recursive: true });
-const inpage = ['scenarios.js', 'journeys.js', 'journey-rest.js', 'journey-list.js'].map((f) => readFileSync(join(HERE, f), 'utf8')).join('\n');
+const inpage = ['scenarios.js', 'snap.js', 'journeys.js', 'journey-rest.js', 'journey-list.js'].map((f) => readFileSync(join(HERE, f), 'utf8')).join('\n');
 writeFileSync(SCENARIOS_JS, inpage);
 writeFileSync(REST_JS, 'window.__perfRestPass = true;\n' + inpage);
 const argv = process.argv.slice(2);

@@ -1,9 +1,9 @@
-/* L-scroll-7's edge treatments on the chat, Settings and the Store, priced side by side without touching src/
-   (docs/refactor/questions/scroll-edge/README.md); `c` is the owner's masked bands, `c-lite` three of them (L-scroll-10), `frame` the kit's ScrollFrame. */
+/* L-scroll-7's and L-scroll-10's edge treatments on the chat, Settings and the Store, priced side by side without touching src/; kept as
+   the measurement history (scroll-edge/c-vs-a.md). `c` is full C, `c-lite` the lighter C the kit ships, `frame` the kit's ScrollFrame. */
 export const EDGE = { h: 28, blur: [1, 1.5, 2, 3], tint: 50, c: [1, 2, 4, 8], cLite: [1, 2, 4] };
-/* construction C's feather per band, from the edge inward (src/probe.html; scroll-frame.css has the same stops) */
+/* full C's feather per band, from the edge inward (src/probe.html); the kit no longer draws it */
 const C_MASK = ['transparent 0%, #000 25%, #000 50%, transparent 75%', 'transparent 25%, #000 50%, #000 75%, transparent 100%', 'transparent 50%, #000 75%, #000 100%', 'transparent 75%, #000 100%'];
-/* lighter C (the lead, 4 Dec): three bands, at most 4 px, the same feathers in thirds */
+/* lighter C (the lead, 4 Dec): three bands, at most 4 px, the same feathers in thirds; scroll-frame.css has these stops */
 const C_LITE_MASK = ['transparent 0%, #000 33%, #000 67%, transparent 100%', 'transparent 33%, #000 67%, #000 100%', 'transparent 67%, #000 100%'];
 
 /* today's edges, taken off in every variant: the chat's strips and the Settings page's bottom mask */

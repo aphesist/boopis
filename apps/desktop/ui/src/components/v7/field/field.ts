@@ -64,10 +64,10 @@ export const contract = defineContract<FieldOpts>({
     inputType: 'email or url: the kind of text, for the platform\'s keyboard'
   },
   events: [],
-  states: ['data-kind', 'data-error', 'aria-invalid', 'data-disabled', 'data-secret', 'data-boxed', 'aria-pressed (Show)', 'data-grow (multiline, where the engine has no field-sizing)'],
+  states: ['data-kind', 'data-error', 'data-shake (on the box while it shakes: the field clips it)', 'aria-invalid', 'data-disabled', 'data-secret', 'data-boxed', 'aria-pressed (Show)', 'data-grow (multiline, where the engine has no field-sizing)'],
   parts: ['k7-field__box', 'k7-field__label', 'k7-field__hint', 'k7-field__error'],
   tokens: [
-    '--ctl', '--ctl-s', '--dur-1', '--dur-out', '--ease-out', '--field-lines-max', '--fill-2', '--focus', '--focus-off', '--focus-w', '--fs-s',
+    '--ctl', '--ctl-s', '--dur-1', '--dur-dip', '--dur-out', '--ease-out', '--field-lines-max', '--fill-2', '--focus', '--focus-off', '--focus-reach', '--focus-w', '--fs-s',
     '--fs-xs', '--gap-label', '--gap-s', '--hl', '--icon-quiet', '--icon-s', '--lh-s', '--lh-xs', '--line', '--line-field', '--mono',
     '--pad-field', '--pad-field-y', '--r-field', '--r-floor', '--r-pill', '--red', '--red-text', '--sp-1', '--sp-2', '--text',
     '--text-dim', '--text-faint', '--text-quiet', '--track', '--track-s'

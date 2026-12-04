@@ -43,3 +43,21 @@
 .k7-dialog__end { display: inline-flex; align-items: center; gap: var(--sp-2); flex: none; min-width: 0; }
 .k7-dialog__body[data-wide] { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--pad-wide) var(--pad-wide); color: var(--text); gap: 0; }
 .k7-dialog__body[data-wide]:focus { outline: none; }
+
+/* ── dialogPresence (L-dialogs-1, presence.ts): a native dialog's card and its ::backdrop move as one, in from scale .97 and opacity 0 by
+   @starting-style, out the same way before close(); the card's own entrance stands down inside it (one motion, not two) ── */
+dialog[data-presence] { transition: opacity var(--dur-motion) var(--ease-motion), scale var(--dur-motion) var(--ease-motion); }
+dialog[data-presence]::backdrop { transition: opacity var(--dur-motion) var(--ease-motion); }
+dialog[data-presence][data-leaving] { opacity: 0; scale: .97; }
+dialog[data-presence][data-leaving]::backdrop { opacity: 0; }
+@starting-style {
+  dialog[data-presence][open] { opacity: 0; scale: .97; }
+  dialog[data-presence][open]::backdrop { opacity: 0; }
+}
+dialog[data-presence] .k7-dialog { animation: none; }
+/* reduced motion (R10): the two fade over the dip, nothing scales */
+@media (prefers-reduced-motion: reduce) {
+  dialog[data-presence], dialog[data-presence]::backdrop { transition: opacity var(--dur-dip) linear; }
+  dialog[data-presence][data-leaving] { scale: none; }
+  @starting-style { dialog[data-presence][open] { scale: none; } }
+}

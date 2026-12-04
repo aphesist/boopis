@@ -79,16 +79,19 @@ function summarizeRest(runs, dist) {
 
 function summarizeSample(r) {
   if (!r || r.error) return { error: r ? firstLines(r.error) : 'no result' };
-  const pick = (s) => ({ cls: s.cls, steps: s.steps, jump: s.jump, first: s.first, bursts: s.bursts, travel: s.travel, minOp: s.minOp });
+  /* the frame moves are kept only where a snap is possible (a move over 24 px), so a stored report can be judged again */
+  const pick = (s) => ({ cls: s.cls, steps: s.steps, jump: s.jump, snapPx: s.snapPx, snapAt: s.snapAt, first: s.first, bursts: s.bursts, travel: s.travel,
+    minOp: s.minOp, ...(s.jump > 24 && s.disp ? { disp: s.disp } : {}) });
   const segs = (r.segs || []).map((g) => ({ label: g.label, frames: g.frames, first: g.firstChange, land: g.land,
     movers: Object.fromEntries(Object.entries(g.movers).map(([m, s]) => [m, pick(s)])) }));
-  const g2 = { minSteps: null, maxJump: 0, maxFirst: null, snaps: [], pops: [], noChange: [] };
+  const g2 = { minSteps: null, maxJump: 0, maxSnap: 0, worstSnap: null, maxFirst: null, snaps: [], pops: [], noChange: [] };
   for (const g of segs) {
     if (g.first === null) g2.noChange.push(g.label); else g2.maxFirst = Math.max(g2.maxFirst ?? 0, g.first);
     for (const [m, s] of Object.entries(g.movers)) {
       if (s.cls === 'still') { if (s.bursts > 0) g2.pops.push(g.label + ': ' + m + ' moved and came back'); continue; }
       g2.minSteps = g2.minSteps === null ? s.steps : Math.min(g2.minSteps, s.steps);
       g2.maxJump = Math.max(g2.maxJump, s.jump);
+      if (s.snapPx > g2.maxSnap) { g2.maxSnap = s.snapPx; g2.worstSnap = g.label + ': ' + m + ' ' + s.snapPx + ' px at frame ' + s.snapAt; }
       if (s.cls === 'snapped' || s.cls === 'dipped') g2.snaps.push(g.label + ': ' + m + ' (' + s.travel + ' px)');
       if (s.bursts > 1) g2.pops.push(g.label + ': ' + m + ' x' + s.bursts);
     }
@@ -98,11 +101,13 @@ function summarizeSample(r) {
 }
 
 /* R10: per mover and input, whether it animated, dipped (an opacity dip with the position snapped) or snapped */
+export const R10_METERS = ['progress'];
 function summarizeReduced(r) {
   const s = summarizeSample(r);
   if (s.error) return s;
   const cls = { animated: [], dipped: [], snapped: [] };
-  for (const g of s.segs) for (const [m, v] of Object.entries(g.movers)) if (cls[v.cls]) cls[v.cls].push(g.label + ': ' + m);
+  /* the one R10 exception (lead, 4 Dec): a meter steps to its value; only a mover named progress (.k7-progress__fill) */
+  for (const g of s.segs) for (const [m, v] of Object.entries(g.movers)) if (cls[v.cls] && !(v.cls === 'snapped' && R10_METERS.includes(m))) cls[v.cls].push(g.label + ': ' + m);
   return { reduced: s.reduced, counts: Object.fromEntries(Object.entries(cls).map(([k, v]) => [k, v.length])), ...cls };
 }
 
@@ -186,7 +191,7 @@ export async function runJourneys(o) {
         const t = J.timing || {}, g2 = J.sample && J.sample.g2, g4 = J.rest && J.rest.g4;
         console.log(`${eng} ${variant} ${name}: p95 ${t.p95} max ${t.max} >20 ${t.over20} over% ${t.pctOver} long ${t.long ? t.long.count + '/' + t.long.max : 'unknown'}` +
           (t.g3 ? ` g3 ${t.g3.sharePct}% ${t.g3.maxOverMedian}x` : '') + (g4 ? ` g4 other raf ${g4.other.raf} timers ${g4.other.timers}` : '') +
-          (g2 ? ` g2 steps>=${g2.minSteps} jump ${g2.maxJump} first ${g2.maxFirst} snaps ${g2.snaps.length}` : '') + (t.error ? ' ERR ' + t.error.slice(0, 120) : ''));
+          (g2 ? ` g2 steps>=${g2.minSteps} snap ${g2.maxSnap} jump ${g2.maxJump} first ${g2.maxFirst} snaps ${g2.snaps.length}` : '') + (t.error ? ' ERR ' + t.error.slice(0, 120) : ''));
       }
     }
     const file = String(o.opt('out', join(o.OUT, 'perf', 'journeys-<engine>.json'))).replace('<engine>', eng);

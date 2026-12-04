@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { morph } from './morph';
+import { morph, patch } from './morph';
 
 describe('keyed reconciliation (owner test 1, 15)', () => {
   it('keeps matching elements, writes what differs, inserts and removes the rest', () => {
@@ -30,5 +30,51 @@ describe('keyed reconciliation (owner test 1, 15)', () => {
       expect(host.querySelector('[data-bot="' + id + '"]'), id).toBe(before.get(id));
       expect(host.querySelector('[data-bot="' + id + '"] orb-avatar'), id + ' orb').toBe(orbs.get(id));
     }
+  });
+});
+
+/* live patching (PLAN R7): a mounted region brought to new markup in place, never drawn again with innerHTML */
+describe('patch', () => {
+  const mount = (html: string): HTMLElement => { const t = document.createElement('template'); t.innerHTML = html; const el = t.content.firstElementChild as HTMLElement; document.body.replaceChildren(el); return el; };
+  it('writes the root\'s attributes and the text that changed, and keeps every node that stays, listeners and all', () => {
+    const el = mount('<ul class="rows" data-count="2"><li data-key="a">atlas <b>idle</b></li><li data-key="b">iris</li></ul>');
+    const a = el.querySelector('[data-key="a"]') as HTMLElement, word = a.querySelector('b') as HTMLElement, text = word.firstChild;
+    let clicks = 0;
+    a.addEventListener('click', () => { clicks++; });
+    expect(patch(el, '<ul class="rows on" data-count="3"><li data-key="a">atlas <b>working</b></li><li data-key="b">iris</li><li data-key="c">moss</li></ul>')).toBe(true);
+    expect([el.className, el.dataset['count']]).toEqual(['rows on', '3']);
+    expect(el.querySelector('[data-key="a"]')).toBe(a);
+    expect(a.querySelector('b')).toBe(word);
+    expect(word.firstChild).toBe(text);
+    expect(text?.nodeValue).toBe('working');
+    expect([...el.children].map((c) => c.textContent)).toEqual(['atlas working', 'iris', 'moss']);
+    a.click();
+    expect(clicks).toBe(1);
+  });
+  it('drops a keyed child that went and keeps the ones after it', () => {
+    const el = mount('<ul><li data-key="a">a</li><li data-key="b">b</li><li data-key="c">c</li></ul>');
+    const c = el.querySelector('[data-key="c"]');
+    patch(el, '<ul><li data-key="a">a</li><li data-key="c">c2</li></ul>');
+    expect(el.querySelector('[data-key="c"]')).toBe(c);
+    expect(el.textContent).toBe('ac2');
+  });
+  it('takes a built element too, and says false for another kind of element (the caller replaces it)', () => {
+    const el = mount('<p title="x">one</p>');
+    const next = document.createElement('p'); next.textContent = 'two';
+    expect(patch(el, next)).toBe(true);
+    expect([el.textContent, el.hasAttribute('title')]).toEqual(['two', false]);
+    expect(patch(el, '<div>three</div>')).toBe(false);
+    expect(el.textContent).toBe('two');
+  });
+  it('leaves what the motion primitives own: presence\'s hidden, a dialog\'s open, a drawer\'s state and a partner\'s translate', () => {
+    const el = mount('<div><section data-key="s">s</section><aside data-key="d" class="k7-drawer">d</aside><dialog data-key="g">g</dialog></div>');
+    const s = el.querySelector('section') as HTMLElement, d = el.querySelector('aside') as HTMLElement, g = el.querySelector('dialog') as HTMLDialogElement;
+    s.setAttribute('data-presence', 'hidden'); s.hidden = true;
+    d.dataset['drawer'] = 'open'; d.setAttribute('data-built', ''); s.style.translate = '-178px';
+    g.setAttribute('data-presence', ''); g.setAttribute('open', ''); g.setAttribute('data-leaving', '');
+    patch(el, '<div><section data-key="s">s2</section><aside data-key="d" class="k7-drawer">d2</aside><dialog data-key="g">g2</dialog></div>');
+    expect([s.hidden, s.dataset['presence'], s.style.translate, s.textContent]).toEqual([true, 'hidden', '-178px', 's2']);
+    expect([d.dataset['drawer'], d.hasAttribute('data-built'), d.textContent]).toEqual(['open', true, 'd2']);
+    expect([g.hasAttribute('open'), g.hasAttribute('data-leaving'), g.textContent]).toEqual([true, true, 'g2']);
   });
 });

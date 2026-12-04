@@ -63,7 +63,8 @@ light.push('--look-bone: #ddd2bd;', '--look-ink: #1c1c24;');
 dark.push('--sel-ground: var(--bg-3);', '--sel-step: .12;');
 light.push('--sel-ground: var(--bg-3);', '--sel-step: -.12;');
 both.push('--sel-w: 1.5px;', '--sel-gap: 2px;', '--sel-pad: 5px;');   /* the ring; the tile stands 5 px out from its item (Q-10 A) */
-both.push('--progress-h: 4px;');   /* the progress bar's track (L-code-18): a thin pill, the owner's update reference */
+both.push('--progress-h: 4px;');
+both.push('--drawer-run: 10%;');   /* a push panel's run-past beyond its outer edge: covers a Snappy or Bouncy overshoot (lead, option i) */   /* the progress bar's track (L-code-18): a thin pill, the owner's update reference */
 /* the tile is --current drawn as opaque pieces in a group that carries its alpha (no seams where the pieces meet) */
 for (const [list, hex] of [[dark, cur?.dark], [light, cur?.light]]) {
   if (!/^#[0-9a-f]{8}$/i.test(hex ?? '')) throw new Error('--current must be #rrggbbaa for --current-alpha, got ' + hex);
@@ -119,6 +120,7 @@ for (const [k, v] of Object.entries(NAMED)) both.push(`${k}: ${v}px;`);
 both.push('--search-pill-w: 300px;', '--notch-h: 60px;', '--diff-n: 36px;', '--diff-g: 16px;', '--notch-ctl: 24px;', '--composer-max-h: 204px;', '--menu-w: 240px;', '--menu-list-w: 360px;', '--options-w: 372px;', '--pop-w: 260px;', '--on-danger: #ffffff;', '--logo-box: 72px;', '--logo-w: 32px;', '--tick: 6px;', '--seg-item-h: 26px;', '--kbd-h: 20px;', '--switch-w: 32px;', '--switch-h: 20px;', '--knob-d: 16px;', '--line-h: 26px;', '--line-h-act: 32px;', '--item-h: 60px;',
   '--item-mark: 40px;', '--session-h: 44px;', '--compact-h: 36px;', '--badge-h: 18px;', '--dot: 8px;', '--letter: 20px;', '--icon-s: 16px;',
   '--flag-ring: 2.5px;', '--hold-ring: 2px;', '--focus-w: 2px;', '--focus-off: 2px;', '--mark-gap-ch: 7ch;', '--tools-w: 520px;', '--sb-open-w: 300px;',
+  '--focus-reach: 4px;',   /* how far a focus ring reaches out of its box (--focus-w + --focus-off) as one length: overflow-clip-margin takes no calc() */
   '--rail-b-w: 64px;', '--tile-b: 44px;', '--pane-orb: 64px;', '--dk-row-h: 72px;', '--dk-compact-h: 48px;', '--dk-open-w: 640px;', '--dk-open-h: 432px;',
   '--dk-row-max: 640px;', '--dk-compact-max: 380px;', '--dk-orb: 40px;', '--dk-orb-hover: 52px;', '--dk-orb-near: 46px;', '--dk-orb-compact: 24px;',
   '--dk-gap: 14px;', '--dk-gap-compact: 8px;', '--dk-r-compact: 24px;', '--dk-inset: 8px;', '--dk-cap-min: 150px;', '--dk-ask-gap-compact: 5px;', '--hl: 1px;');
@@ -145,7 +147,7 @@ both.push('--file-w: 260px;',                       /* a file card (kit.css .fil
   '--scroll-size: 8px;', '--scroll-thumb: 6px;', '--scroll-thumb-active: 8px;', '--scroll-thumb-min: 32px;',   /* one kit scrollbar (owner test 1, 9): a 6 thumb in an 8 bar, the whole 8 under the pointer */
   '--scroll-thumb-color: color-mix(in srgb, var(--text) 24%, transparent);', '--scroll-thumb-color-active: color-mix(in srgb, var(--text) 40%, transparent);',   /* quiet, from the theme's text; no track */
   '--scroll-idle: 800ms;',   /* the bar shows while a scroller scrolls or is under the pointer, and fades this long after the scrolling stops */
-  '--scroll-edge: 28px;', '--scroll-edge-blur: 1px;', '--scroll-edge-tint: 50%;',   /* the scroll frame's edges (owner Q-1): Settings' 28 px foot fade, top mirrors bottom; blur bands are 1, 2, 4, 8 times the unit */
+  '--scroll-edge: 28px;', '--scroll-edge-blur: 1px;', '--scroll-edge-tint: 50%;',   /* the scroll frame's edges (owner Q-1): Settings' 28 px foot fade, top mirrors bottom; blur bands are 1, 2 and 4 times the unit (lighter C) */
   '--field-lines-max: 8;',
   '--dur-spin: 700ms;',   
   '--dur-handoff: 450ms;',
@@ -153,6 +155,7 @@ both.push('--file-w: 260px;',                       /* a file card (kit.css .fil
   '--dur-morph: 380ms;', '--dur-morph-fade: 110ms;', '--delay-morph-body: 200ms;', '--delay-morph-fade: 220ms;', '--delay-morph-wake: 600ms;', '--delay-morph-happy: 900ms;', '--delay-morph-tab: 1300ms;',   /* the morph (O-M8): the eyes shrink and the body grows over 380 on the spring, the body from 200, the eyes fade inside it from 220 over 110, the bot wakes at 600 and is happy at 900, and the tab switches at 1300 (clip O-M8: 2900 to 4200) */
   '--dur-word: 350ms;',   /* a dictated word comes in blurred and faint this long, then resolves (owner test 1, 16) */   /* New bot's hand-off: the preview travels to the new bot's row and title pill (owner test 1, 18); a look's morph in the pill (17) */   /* one turn of a busy Button's ring (owner test 1, 18) */   /* a multi-line Field grows with its text to this many lines, then scrolls (owner test 1, 8) */
   '--dur-dip: 160ms;',   /* reduced motion's plain short fade (an entrance where nothing travels; owner test 1): kept out of the 1 ms list, so it still fades */   /* onboarding's motion: a page's parts come in 200 ms, 50 to 60 ms apart (ob2-boards.js C01); the travel ease (ob3-boards.js C01, NEW easings) */
+  '--dur-shake: 500ms;', '--ease-shake: linear(0, -0.28, -0.529, -0.735, -0.886, -0.975, -1, -0.962, -0.866, -0.721, -0.537, -0.329, -0.109, 0.107, 0.307, 0.479, 0.613, 0.704, 0.747, 0.741, 0.69, 0.599, 0.475, 0.326, 0.165, 0, -0.157, -0.298, -0.413, -0.498, -0.548, -0.562, -0.541, -0.487, -0.405, -0.302, -0.185, -0.062, 0.06, 0.173, 0.269, 0.345, 0.396, 0.42, 0.417, 0.388, 0.337, 0.267, 0.184, 0.093, 0, -0.088, -0.167, -0.232, -0.28, -0.308, -0.316, -0.304, -0.274, -0.228, -0.17, -0.104, -0.035, 0.034, 0.097, 0.151, 0.194, 0.223, 0.236, 0.234, 0.218, 0.189, 0.15, 0.103, 0.052, 0, -0.05, -0.094, -0.131, -0.158, -0.173, -0.178, -0.171, -0.154, -0.128, -0.096, -0.058, -0.019, 0.019, 0.055, 0.085, 0.109, 0.125, 0.133, 0.132, 0.123, 0.107, 0.084, 0.058, 0.029, 0);',   /* the wrong-entry shake (L-motion-13, q9-shake): 4 damped cycles from translateX(5%), the last swing a tenth of the first */
   '--ns-top: 64px;', '--ns-bottom: 250px;', '--ns-wait-w: 520px;', '--ns-wait-top: 40px;', '--ns-mark: 72px;', '--ns-logo: 44px;', '--offer-w: 470px;', '--ns-offer-top: 22px;');   /* the new session's canvas (kit.css .ns, .ns-wait, .ns-mark; sessionnew.js brand) */
 
 const css = `/* Generated from tokens.v7.json by scripts/build-tokens-v7.mjs. Do not edit: run \`pnpm tokens\`. */

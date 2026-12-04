@@ -4,6 +4,7 @@
   const P = window.__perf;
   if (!P || P.J) return;
   const J = (P.J = {});
+  P.snap = window.__perfSnap;
   const nowMs = () => performance.now();
   const raf0 = P.raf0, sleep = P.sleep;
   P.mode = 'timing';
@@ -144,22 +145,22 @@
       maxStep: +max.toFixed(1), maxOverMedian: med ? +(max / med).toFixed(2) : null, travel: J.wins.map((w) => Math.round(w.to - w.from)) };
   };
 
-  /* ---- per segment, per mover: steps, the largest one-frame jump, snaps, and a second burst (a late pop) ---- */
+  /* ---- per segment, per mover: steps, the largest one-frame jump, snaps (snap.js), and a second burst (a late pop) ---- */
   const d4 = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]), Math.abs(a[3] - b[3]));
   const same = (a, b, tol) => (a === null) === (b === null) && (a === null || d4(a, b) <= tol);
   const moverStats = (s) => {
     const a = s[0], z = s[s.length - 1];
     const moved = !same(a, z, 0.5), opA = a ? a[4] : 0, opZ = z ? z[4] : 0, faded = Math.abs(opA - opZ) > 0.02;
-    let jump = 0, first = null, bursts = 0, still = 99, minOp = 1;
-    const pos = new Set(), ops = new Set();
+    let first = null, bursts = 0, still = 99, minOp = 1;
+    const pos = new Set(), ops = new Set(), disp = [0];
     for (let i = 1; i < s.length; i++) {
       const p = s[i - 1], q = s[i];
       const ch = !same(p, q, 0.5) || Math.abs((p ? p[4] : 0) - (q ? q[4] : 0)) > 0.005;
       if (ch && first === null) first = i;
       if (ch) { if (still >= 4) bursts++; still = 0; } else still++;
-      if (p && q) { if (Math.max(p[4], q[4]) > 0.05) jump = Math.max(jump, d4(p, q)); }
-      /* in or out at half opacity or more in one frame: its smaller side (a pane growing from 0 shows its width) */
-      else if ((p || q) && (p || q)[4] >= 0.5) jump = Math.max(jump, Math.min((p || q)[2], (p || q)[3]));
+      /* in or out at half opacity or more in one frame moves its smaller side (a pane growing from 0 shows its width) */
+      const o = p || q;
+      disp.push(p && q ? (Math.max(p[4], q[4]) > 0.05 ? d4(p, q) : 0) : o && o[4] >= 0.5 ? Math.min(o[2], o[3]) : 0);
       if (!q) continue;
       minOp = Math.min(minOp, q[4]);
       if (!same(q, a, 0.5) && !same(q, z, 0.5)) pos.add(q.slice(0, 4).map((v) => Math.round(v * 2)).join(','));
@@ -169,7 +170,10 @@
     const steps = both && moved ? pos.size : Math.max(pos.size, ops.size);
     const dip = minOp < Math.min(opA || 1, opZ || 1) - 0.1;
     const cls = !changed ? 'still' : steps > 0 ? 'animated' : dip ? 'dipped' : 'snapped';
-    return { moved, faded, changed, steps, posSteps: pos.size, opSteps: ops.size, jump: +jump.toFixed(1), first, bursts, snapped: changed && steps === 0,
+    /* disp[i] is frame i's move; the raw max jump stays as information, the worst snap is what G2 and R3 judge */
+    const snap = P.snap.worstSnap(disp), jump = Math.max(0, ...disp);
+    return { moved, faded, changed, steps, posSteps: pos.size, opSteps: ops.size, jump: +jump.toFixed(1), snapPx: snap ? snap.px : 0,
+      snapAt: snap ? snap.frame : null, disp: disp.map((v) => +v.toFixed(1)), first, bursts, snapped: changed && steps === 0,
       cls, minOp: +minOp.toFixed(2), travel: a && z ? Math.round(d4(a, z)) : null };
   };
   const segStats = () => J.segs.map((g) => {

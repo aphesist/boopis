@@ -33,6 +33,9 @@
 @media (hover: hover) and (pointer: fine) { .k7-field__box:hover { box-shadow: inset 0 0 0 var(--hl) var(--text-quiet); transition-duration: var(--dur-1); } }
 .k7-field__box:focus-within { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
 .k7-field[data-error] .k7-field__box { box-shadow: inset 0 0 0 var(--hl) var(--red); }
+/* while the wrong-entry shake swings its box (`data-shake`, motion.ts) the field clips it, so no scroller gains a sideways scroll; the
+   margin keeps the focus ring */
+.k7-field:has(> [data-shake]) { overflow: clip; overflow-clip-margin: var(--focus-reach); }
 .k7-field__error { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--red-text); }
 /* a Field round another kit part (6d): the label over it, or beside it on one line (a Switch at the line's end) */
 .k7-field__line { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: var(--ctl-s); }
@@ -40,6 +43,8 @@
 /* a Segmented framed by a Field fills the field's width in equal columns (QA B15: its words stood crammed at the start of a full track) */
 .k7-field > .k7-seg > .k7-seg__item { flex: 1 1 0; min-width: 0; }
 .k7-field[data-error] :is(.k7-seg, .k7-sel) { box-shadow: inset 0 0 0 var(--hl) var(--red); }
+/* reduced motion swaps moves for dissolves, not cuts: the error edge still fades (lead, L-motion-15) */
+@media (prefers-reduced-motion: reduce) { .k7-field__box { transition-duration: var(--dur-dip); } }
 .k7-field__hint { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); overflow-wrap: anywhere; }
 /* a secret's Show and Hide sit at the box's end, 4 in from it */
 .k7-field__box[data-secret] { padding-inline-end: var(--sp-1); }
