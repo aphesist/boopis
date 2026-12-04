@@ -1,0 +1,23 @@
+# The owner's directives for the light pass
+
+Verbatim, with dates. They rank first among this pass's sources (PLAN.md section 3). Add new ones on the day they are given.
+
+## 4 December 2026
+
+- "the UI animations themselves are really slow/not smooth at all sometimes. here's an example. the title thing there just jumps, the fps looks really low, there's no smoothness here. we need a "smooth animation pass" to all the animations in the entire app."
+- "look at how bad this scrolling animation is. also, the little fade at the bottom there looks clean but for some reason there's no fade at the top."
+- "the app needs to feel light, smooth, and performatic. right now it feels heavy and stuttery. we need to define a specific model/quality assurance flow and apply it to the entire app."
+- "these problems we are hitting here ... shouldn't happen at all. why would you redraw the entire page for every scroll tick? we need more consistency in this project."
+- "divise a plan for a full codebase pass/refactor for all the animations, code, performance, rendering, etc that we have. that refactor should have a base and a clear goal stipulated."
+- "we already have most of the screens, there's a few left (the bot's computer, feedforward added, the entire app actually functioning) so we can keep that going at the same time"
+- "what i want in the end: a succint, readable codebase, that's organized, has no redundancy (the least ammount of redundancy needed, so no useless code. you can delete code if it doesn't need to be there), with clear standardization between files and code and structure and organization. and then the full app with every feature built, no lag, good performance, and all the options."
+- "we have both the ui-kit, most of the screens on our sheets, multiple animations i recorded and sent you, our plans and the app itself. so divise a plan that takes all of our own material in consideration and doesn't let a model decide on his own what to actually do."
+- On bots at work: "go for a more grokbotty route. we have a bunch of animations, they're there for a reson. make the bot 'work', spin, change its eyes to those grid like eyes (working state), etc. grok also has an animation where the bot itself turns into 3 dots who animate like a 'working' animation ... everything should be more visual so the user can actually see if something is indeed happening or not."
+- On the boopis row in the Bots sidebar: "this menu here is clearly misaligned too."
+
+## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and REPASS)
+
+- No visible orb is ever redrawn; an orb morphs in place.
+- The accent is Iris only. Settings dialogs are centred. Look settings live in Appearance.
+- A control whose feature does not exist yet is not shown (25 November), except the voice circle (26 November).
+- Nothing invented: where no board covers something, it is an owner question (REPASS rule 6).
