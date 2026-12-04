@@ -2,7 +2,7 @@
    width. Open, closed, from the start edge, long; the toggle plays the push for the stability check. */
 import { kit } from '@boopis/ui';
 import type { DrawerOpts } from '@boopis/ui';
-import { fill, stage } from '../../../lab/story';
+import { fill, settled, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
 import { UNBROKEN } from '../../../lab/kit-fixtures';
 
@@ -22,7 +22,7 @@ async function windowed(root: HTMLElement, o: Partial<DrawerOpts> & { open?: boo
   toggle.addEventListener('click', () => { void kit.setDrawer(d, d.dataset['drawer'] !== 'open' && d.dataset['drawer'] !== 'opening'); });
   win.append(col, d, toggle);
   fill(root, win);
-  if (o.open) await kit.setDrawer(d, true, { push: [col] }); else void kit.setDrawer(d, false, { push: [col] });
+  await settled(root, kit.setDrawer(d, !!o.open, { push: [col] }));
   return d;
 }
 const PUSH = [{ name: 'open and close the details', steps: [{ do: 'click', sel: '[data-lab-drawer]' }, { do: 'wait', ms: 700 }, { do: 'click', sel: '[data-lab-drawer]' }], sample: 900 }] as const;
@@ -35,7 +35,7 @@ export default {
     'from the start edge': stage(['variant'], async ({ root }) => { await windowed(root, { open: true, side: 'start' }); }, { width: 760 }),
     'built when first opened': stage(['variant'], async ({ root }) => {
       const d = await windowed(root, { body: '' });
-      await kit.setDrawer(d, true, { build: () => pane(2) });
+      await settled(root, kit.setDrawer(d, true, { build: () => pane(2) }));
     }, { width: 760 }),
     long: stage(['long'], async ({ root }) => { await windowed(root, { open: true, body: pane(12, ' ' + UNBROKEN) }); }, { width: 760 })
   }
