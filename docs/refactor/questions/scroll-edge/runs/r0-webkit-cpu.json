@@ -1,0 +1,391 @@
+{
+ "when": "2026-12-04T09:00:25.224Z",
+ "engine": "webkitgtk 2.52.6",
+ "window": "1800x1125 at 2x",
+ "repeat": 1,
+ "passes": [
+  "timing"
+ ],
+ "variants": {
+  "baseline": {
+   "j4": {
+    "timing": {
+     "runs": 1,
+     "frames": 170,
+     "p50": 11,
+     "p95": 83,
+     "p99": 105,
+     "max": 112,
+     "over16": 61,
+     "over20": 59,
+     "pctOver": 35.9,
+     "fps": 35.7,
+     "scriptMsPerFrame": 0.25,
+     "wallMs": 4816,
+     "long": null,
+     "g3": {
+      "travel": [
+       -3240,
+       3240
+      ],
+      "frames": 56,
+      "changed": 56,
+      "sharePct": 100,
+      "medianStep": 82,
+      "maxStep": 792,
+      "maxOverMedian": 9.66
+     },
+     "label": "J4 scroll a 60-message conversation with the wheel (30 turns seeded into a session, up then down)"
+    }
+   },
+   "j8": {
+    "timing": {
+     "runs": 1,
+     "frames": 1003,
+     "p50": 8,
+     "p95": 60,
+     "p99": 71,
+     "max": 123,
+     "over16": 103,
+     "over20": 96,
+     "pctOver": 10.3,
+     "fps": 78.3,
+     "scriptMsPerFrame": 0.02,
+     "wallMs": 12950,
+     "long": null,
+     "g3": {
+      "travel": [
+       338,
+       -338,
+       3240,
+       -3240
+      ],
+      "frames": 70,
+      "changed": 70,
+      "sharePct": 100,
+      "medianStep": 64,
+      "maxStep": 807,
+      "maxOverMedian": 12.61
+     },
+     "note": "pages that overflow at this window: bots 338px, keys 3310px",
+     "label": "J8 Settings: open, every page (wheel through those that overflow), close"
+    }
+   },
+   "j13": {
+    "timing": {
+     "runs": 1,
+     "frames": 689,
+     "p50": 8,
+     "p95": 29,
+     "p99": 57,
+     "max": 134,
+     "over16": 47,
+     "over20": 42,
+     "pctOver": 6.8,
+     "fps": 98.1,
+     "scriptMsPerFrame": 0.02,
+     "wallMs": 7167,
+     "long": null,
+     "g3": {
+      "travel": [
+       206,
+       -206
+      ],
+      "frames": 27,
+      "changed": 27,
+      "sharePct": 100,
+      "medianStep": 9,
+      "maxStep": 65,
+      "maxOverMedian": 7.22
+     },
+     "label": "J13 Store: open, wheel down and up, open an item, back, close"
+    }
+   }
+  },
+  "edge-strip": {
+   "j4": {
+    "timing": {
+     "runs": 1,
+     "frames": 191,
+     "p50": 10,
+     "p95": 77,
+     "p99": 95,
+     "max": 96,
+     "over16": 61,
+     "over20": 61,
+     "pctOver": 31.9,
+     "fps": 39.4,
+     "scriptMsPerFrame": 0.43,
+     "wallMs": 4891,
+     "long": null,
+     "g3": {
+      "travel": [
+       -3240,
+       3240
+      ],
+      "frames": 58,
+      "changed": 58,
+      "sharePct": 100,
+      "medianStep": 71,
+      "maxStep": 665,
+      "maxOverMedian": 9.37
+     },
+     "label": "J4 scroll a 60-message conversation with the wheel (30 turns seeded into a session, up then down)"
+    }
+   },
+   "j8": {
+    "timing": {
+     "runs": 1,
+     "frames": 1011,
+     "p50": 9,
+     "p95": 52,
+     "p99": 66,
+     "max": 111,
+     "over16": 134,
+     "over20": 124,
+     "pctOver": 13.3,
+     "fps": 76.2,
+     "scriptMsPerFrame": 0.03,
+     "wallMs": 13407,
+     "long": null,
+     "g3": {
+      "travel": [
+       338,
+       -338,
+       3240,
+       -3240
+      ],
+      "frames": 89,
+      "changed": 89,
+      "sharePct": 100,
+      "medianStep": 51,
+      "maxStep": 649,
+      "maxOverMedian": 12.73
+     },
+     "note": "pages that overflow at this window: bots 338px, keys 3310px",
+     "label": "J8 Settings: open, every page (wheel through those that overflow), close"
+    }
+   },
+   "j13": {
+    "timing": {
+     "runs": 1,
+     "frames": 713,
+     "p50": 8,
+     "p95": 18,
+     "p99": 60,
+     "max": 168,
+     "over16": 38,
+     "over20": 32,
+     "pctOver": 5.3,
+     "fps": 103.4,
+     "scriptMsPerFrame": 0.03,
+     "wallMs": 7086,
+     "long": null,
+     "g3": {
+      "travel": [
+       206,
+       -206
+      ],
+      "frames": 19,
+      "changed": 18,
+      "sharePct": 94.7,
+      "medianStep": 17,
+      "maxStep": 71,
+      "maxOverMedian": 4.18
+     },
+     "label": "J13 Store: open, wheel down and up, open an item, back, close"
+    }
+   }
+  },
+  "edge-mask": {
+   "j4": {
+    "timing": {
+     "runs": 1,
+     "frames": 91,
+     "p50": 9,
+     "p95": 245,
+     "p99": 305,
+     "max": 305,
+     "over16": 21,
+     "over20": 21,
+     "pctOver": 23.1,
+     "fps": 19.6,
+     "scriptMsPerFrame": 1.37,
+     "wallMs": 4688,
+     "long": null,
+     "g3": {
+      "travel": [
+       -3240,
+       3240
+      ],
+      "frames": 17,
+      "changed": 17,
+      "sharePct": 100,
+      "medianStep": 164,
+      "maxStep": 2159,
+      "maxOverMedian": 13.16
+     },
+     "label": "J4 scroll a 60-message conversation with the wheel (30 turns seeded into a session, up then down)"
+    }
+   },
+   "j8": {
+    "timing": {
+     "runs": 1,
+     "frames": 894,
+     "p50": 8,
+     "p95": 90,
+     "p99": 133,
+     "max": 156,
+     "over16": 84,
+     "over20": 75,
+     "pctOver": 9.4,
+     "fps": 69,
+     "scriptMsPerFrame": 0.06,
+     "wallMs": 13244,
+     "long": null,
+     "g3": {
+      "travel": [
+       338,
+       -338,
+       3240,
+       -3240
+      ],
+      "frames": 45,
+      "changed": 44,
+      "sharePct": 97.8,
+      "medianStep": 85,
+      "maxStep": 1663,
+      "maxOverMedian": 19.56
+     },
+     "note": "pages that overflow at this window: bots 338px, keys 3310px",
+     "label": "J8 Settings: open, every page (wheel through those that overflow), close"
+    }
+   },
+   "j13": {
+    "timing": {
+     "runs": 1,
+     "frames": 613,
+     "p50": 7,
+     "p95": 19,
+     "p99": 111,
+     "max": 210,
+     "over16": 37,
+     "over20": 28,
+     "pctOver": 6,
+     "fps": 88.6,
+     "scriptMsPerFrame": 0.05,
+     "wallMs": 7213,
+     "long": null,
+     "g3": {
+      "travel": [
+       206,
+       -206
+      ],
+      "frames": 16,
+      "changed": 16,
+      "sharePct": 100,
+      "medianStep": 16,
+      "maxStep": 108,
+      "maxOverMedian": 6.75
+     },
+     "label": "J13 Store: open, wheel down and up, open an item, back, close"
+    }
+   }
+  },
+  "edge-blur": {
+   "j4": {
+    "timing": {
+     "runs": 1,
+     "frames": 176,
+     "p50": 10,
+     "p95": 87,
+     "p99": 116,
+     "max": 131,
+     "over16": 57,
+     "over20": 56,
+     "pctOver": 32.4,
+     "fps": 35.8,
+     "scriptMsPerFrame": 0.65,
+     "wallMs": 4968,
+     "long": null,
+     "g3": {
+      "travel": [
+       -3240,
+       3240
+      ],
+      "frames": 51,
+      "changed": 51,
+      "sharePct": 100,
+      "medianStep": 85,
+      "maxStep": 558,
+      "maxOverMedian": 6.56
+     },
+     "label": "J4 scroll a 60-message conversation with the wheel (30 turns seeded into a session, up then down)"
+    }
+   },
+   "j8": {
+    "timing": {
+     "runs": 1,
+     "frames": 1060,
+     "p50": 8,
+     "p95": 42,
+     "p99": 61,
+     "max": 90,
+     "over16": 132,
+     "over20": 126,
+     "pctOver": 12.5,
+     "fps": 83.2,
+     "scriptMsPerFrame": 0.03,
+     "wallMs": 12850,
+     "long": null,
+     "g3": {
+      "travel": [
+       338,
+       -338,
+       3240,
+       -3240
+      ],
+      "frames": 92,
+      "changed": 92,
+      "sharePct": 100,
+      "medianStep": 57,
+      "maxStep": 510,
+      "maxOverMedian": 8.95
+     },
+     "note": "pages that overflow at this window: bots 338px, keys 3310px",
+     "label": "J8 Settings: open, every page (wheel through those that overflow), close"
+    }
+   },
+   "j13": {
+    "timing": {
+     "runs": 1,
+     "frames": 708,
+     "p50": 8,
+     "p95": 29,
+     "p99": 46,
+     "max": 146,
+     "over16": 40,
+     "over20": 38,
+     "pctOver": 5.6,
+     "fps": 103.5,
+     "scriptMsPerFrame": 0.02,
+     "wallMs": 7002,
+     "long": null,
+     "g3": {
+      "travel": [
+       206,
+       -206
+      ],
+      "frames": 28,
+      "changed": 28,
+      "sharePct": 100,
+      "medianStep": 9,
+      "maxStep": 76,
+      "maxOverMedian": 8.44
+     },
+     "label": "J13 Store: open, wheel down and up, open an item, back, close"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,9 @@
+{
+  "path": ["apps/desktop/ui/src", "apps/desktop/ui/tests", "apps/desktop/ui/kit-docs", "apps/desktop/ui/scripts", "apps/desktop/src-tauri", "apps/shared", "crates", "plugins", "scripts", "tests"],
+  "format": ["typescript", "css", "rust", "python"],
+  "minTokens": 50,
+  "absolute": true,
+  "ignore": ["**/node_modules/**", "**/target/**", "**/vendor/**", "**/_vendor/**", "**/*.min.js", "**/bindings.ts", "**/*.generated.ts", "**/tokens.v7.css", "**/hx/types.py", "**/dist*/**"],
+  "reporters": ["json"],
+  "silent": true
+}

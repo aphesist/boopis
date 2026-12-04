@@ -1,0 +1,81 @@
+/* Q-10 options, as overrides on the real kit (swatches.css, segmented.css). Each column's panel carries one class:
+   .opt-d (the owner's reference), .opt-today (nothing changes), .opt-a, .opt-b, .opt-c. Focus-visible keeps the kit's own look
+   (base.css:14, swatches.css:10, segmented.css:15), a 2 px --focus outline; only D moves it further out on a swatch. */
+/* declared on every theme root, so each var() resolves in its own theme (a token set once on the root would carry the dark value into a
+   light panel) */
+[data-ui="v7"], [data-ui="v7"] [data-theme] {
+  --q10-tile: var(--current);   /* the ink at 8% (#f5f5f514 dark, #1c1c1c14 light): the rows', rail tiles' and palette's selected fill */
+  --q10-pad: 5px;               /* the tile stands 5 px out from a 28 px item: a 38 px tile */
+  --q10-r: var(--r-tile);       /* 12 px, the rail tile's corner */
+  --q10-scale: 1.1;             /* 28 px becomes 30.8 px */
+}
+
+/* D, the owner's reference: a neutral ring, not the accent, that follows the item's own contour with a gap; the item does not change.
+   The ring is the surface it sits on moved 12% in OKLCH lightness toward the ink (lighter on dark, darker on light). */
+[data-ui="v7"], [data-ui="v7"] [data-theme] {
+  --sel-ground: var(--bg-3);    /* the surface under the picker: the form dialog's --bg-3 */
+  --sel-step: .12;              /* + toward white on dark */
+  --sel-ring: oklch(from var(--sel-ground) calc(l + var(--sel-step)) c h);
+  --sel-w: 1.5px;
+  --sel-gap: 2px;
+}
+[data-ui="v7"] [data-theme="light"] { --sel-step: -.12; }
+/* the contour: two regular octagons summed from eight hard drop-shadows each (axis shadows at 0.414 r, diagonal ones at 0.293 r make an
+   octagon of inradius r): first the gap in the ground's colour, then the ring around both */
+[data-ui="v7"], [data-ui="v7"] [data-theme] {
+  --sel-g1: calc(var(--sel-gap) * .4142); --sel-g2: calc(var(--sel-gap) * .2929);
+  --sel-w1: calc(var(--sel-w) * .4142); --sel-w2: calc(var(--sel-w) * .2929);
+  --sel-contour:
+    drop-shadow(var(--sel-g1) 0 0 var(--sel-ground)) drop-shadow(calc(-1 * var(--sel-g1)) 0 0 var(--sel-ground))
+    drop-shadow(0 var(--sel-g1) 0 var(--sel-ground)) drop-shadow(0 calc(-1 * var(--sel-g1)) 0 var(--sel-ground))
+    drop-shadow(var(--sel-g2) var(--sel-g2) 0 var(--sel-ground)) drop-shadow(calc(-1 * var(--sel-g2)) calc(-1 * var(--sel-g2)) 0 var(--sel-ground))
+    drop-shadow(var(--sel-g2) calc(-1 * var(--sel-g2)) 0 var(--sel-ground)) drop-shadow(calc(-1 * var(--sel-g2)) var(--sel-g2) 0 var(--sel-ground))
+    drop-shadow(var(--sel-w1) 0 0 var(--sel-ring)) drop-shadow(calc(-1 * var(--sel-w1)) 0 0 var(--sel-ring))
+    drop-shadow(0 var(--sel-w1) 0 var(--sel-ring)) drop-shadow(0 calc(-1 * var(--sel-w1)) 0 var(--sel-ring))
+    drop-shadow(var(--sel-w2) var(--sel-w2) 0 var(--sel-ring)) drop-shadow(calc(-1 * var(--sel-w2)) calc(-1 * var(--sel-w2)) 0 var(--sel-ring))
+    drop-shadow(var(--sel-w2) calc(-1 * var(--sel-w2)) 0 var(--sel-ring)) drop-shadow(calc(-1 * var(--sel-w2)) var(--sel-w2) 0 var(--sel-ring));
+}
+.opt-d .k7-swatches__item[aria-checked="true"] { box-shadow: none; }
+/* a shape: the contour filter on its face (the orb's canvas), so the ring is the silhouette's own offset. The renders use the SVG filter;
+   .shadow swaps in the drop-shadow chain (q10-d-methods.png) */
+.opt-d .k7-swatches__item[aria-checked="true"] > .k7-swatches__face { filter: var(--sel-svg); }
+/* WebKitGTK clips the filter's result at the face's box; perf.html pads the face by the ring's reach for it (see the README) */
+.opt-d.shadow .k7-swatches__item[aria-checked="true"] > .k7-swatches__face { filter: var(--sel-contour); }
+/* a colour: the same ring and gap as a circle (exact, two spread shadows) */
+.opt-d .k7-swatches__item[aria-checked="true"] > .k7-swatches__dot { box-shadow: inset 0 0 0 var(--hl) var(--hair), 0 0 0 var(--sel-gap) var(--sel-ground), 0 0 0 calc(var(--sel-gap) + var(--sel-w)) var(--sel-ring); }
+/* focus stays the kit's 2 px --focus outline, moved out past the ring so the two never overlap */
+.opt-d .k7-swatches__item[role="radio"]:focus-visible { outline-offset: calc(var(--sel-gap) + var(--sel-w) + var(--focus-off)); }
+/* a Segmented item: no fill; the ring on the pill's edge, inside it (the track's 2 px leaves no room for a gap outside) */
+.opt-d .k7-seg__item:is([aria-checked="true"], [aria-selected="true"]) { background: transparent; box-shadow: inset 0 0 0 var(--sel-w) var(--sel-ring); }
+
+/* ── swatches and shapes ── */
+:is(.opt-a, .opt-b, .opt-c) .k7-swatches__item[aria-checked="true"] { box-shadow: none; }
+:is(.opt-a, .opt-c) .k7-swatches { isolation: isolate; }
+:is(.opt-a, .opt-c) .k7-swatches__item { position: relative; }
+:is(.opt-a, .opt-c) .k7-swatches__item::before { content: ''; position: absolute; inset: calc(-1 * var(--q10-pad)); z-index: -1; border-radius: var(--q10-r); background: var(--q10-tile); opacity: 0; }
+:is(.opt-a, .opt-c) .k7-swatches__item[aria-checked="true"]::before { opacity: 1; }
+:is(.opt-b, .opt-c) .k7-swatches__item[aria-checked="true"] > * { transform: scale(var(--q10-scale)); }
+/* C: the tile does not scale with the item (only the face grows inside it) */
+
+/* ── Segmented ── */
+:is(.opt-a, .opt-c) .k7-seg__item:is([aria-checked="true"], [aria-selected="true"]) { background: var(--q10-tile); box-shadow: none; }
+.opt-b .k7-seg__item:is([aria-checked="true"], [aria-selected="true"]) { background: transparent; box-shadow: none; }
+:is(.opt-b, .opt-c) .k7-seg__item:is([aria-checked="true"], [aria-selected="true"]) { transform: scale(var(--q10-scale)); }
+
+/* ── clips: one tile per group moves by transform (as the Q-3 thumb does); the per-item tile and scale are driven by motion.js ── */
+.moving .k7-swatches__item::before { display: none; }
+.moving .k7-swatches__item[aria-checked] > * { transform: none; }
+.moving:is(.opt-a, .opt-b, .opt-c) .k7-seg__item[aria-checked] { background: transparent !important; box-shadow: none !important; transform: none; }
+.moving .k7-swatches, .moving .k7-seg { position: relative; isolation: isolate; }
+.q10-thumb { position: absolute; left: 0; top: 0; z-index: -1; border-radius: var(--q10-r); background: var(--q10-tile); pointer-events: none; will-change: transform; }
+.k7-seg > .q10-thumb { border-radius: var(--r-pill); }
+.opt-today.moving .k7-swatches__item[aria-checked="true"] { box-shadow: 0 0 0 var(--focus-w) var(--focus); }
+.opt-today.moving .k7-seg__item[aria-checked="true"] { background: var(--seg-on) !important; box-shadow: var(--seg-on-sh) !important; }
+
+/* D's SVG filter: the silhouette (alpha cut at half) dilated by the gap and by gap + width, each a blur cut low (feMorphology, the
+   square dilation, is .morph), the band between flooded with the ring colour; its colours are read from the tokens and baked into the filter, so one filter per theme */
+.opt-d[data-theme="dark"] { --sel-svg: url(#q10-ring-dark); }
+.opt-d[data-theme="light"] { --sel-svg: url(#q10-ring-light); }
+.opt-d.morph[data-theme="dark"] { --sel-svg: url(#q10-morph-dark); }
+.opt-d.morph[data-theme="light"] { --sel-svg: url(#q10-morph-light); }
+.moving.opt-d .k7-swatches__item > .k7-swatches__face { transform: none; }

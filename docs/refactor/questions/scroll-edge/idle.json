@@ -1,0 +1,170 @@
+[
+ {
+  "where": "chat",
+  "kind": "today",
+  "webkitCpu": [
+   1.2,
+   1.2,
+   1.3
+  ],
+  "chromium": [
+   2.2,
+   2.1,
+   2.4
+  ]
+ },
+ {
+  "where": "chat",
+  "kind": "strip",
+  "webkitCpu": [
+   1.2,
+   1.1,
+   1.2
+  ],
+  "chromium": [
+   2.4,
+   2.4,
+   2.1
+  ]
+ },
+ {
+  "where": "chat",
+  "kind": "mask",
+  "webkitCpu": [
+   1.2,
+   1.2,
+   1.1
+  ],
+  "chromium": [
+   2.99,
+   2.9,
+   3
+  ]
+ },
+ {
+  "where": "chat",
+  "kind": "blur",
+  "webkitCpu": [
+   1.2,
+   1.1,
+   1.3
+  ],
+  "chromium": [
+   2.3,
+   2.4,
+   1.9
+  ]
+ },
+ {
+  "where": "settings",
+  "kind": "today",
+  "webkitCpu": [
+   0.6,
+   0.8,
+   0.8
+  ],
+  "chromium": [
+   1.9,
+   1.7,
+   1.9
+  ]
+ },
+ {
+  "where": "settings",
+  "kind": "strip",
+  "webkitCpu": [
+   0.6,
+   0.8,
+   0.9
+  ],
+  "chromium": [
+   1.8,
+   1.8,
+   1.8
+  ]
+ },
+ {
+  "where": "settings",
+  "kind": "mask",
+  "webkitCpu": [
+   0.7,
+   0.7,
+   0.9
+  ],
+  "chromium": [
+   1.9,
+   1.6,
+   1.8
+  ]
+ },
+ {
+  "where": "settings",
+  "kind": "blur",
+  "webkitCpu": [
+   0.7,
+   0.8,
+   0.9
+  ],
+  "chromium": [
+   1.9,
+   1.9,
+   2.2
+  ]
+ },
+ {
+  "where": "store",
+  "kind": "today",
+  "webkitCpu": [
+   1,
+   0.9,
+   1
+  ],
+  "chromium": [
+   2.5,
+   2.6,
+   2.4
+  ]
+ },
+ {
+  "where": "store",
+  "kind": "strip",
+  "webkitCpu": [
+   1,
+   1,
+   1.1
+  ],
+  "chromium": [
+   2.3,
+   2.3,
+   2.4
+  ]
+ },
+ {
+  "where": "store",
+  "kind": "mask",
+  "webkitCpu": [
+   1,
+   1.1,
+   1.1
+  ],
+  "chromium": [
+   2.1,
+   2.2,
+   2.89
+  ]
+ },
+ {
+  "where": "store",
+  "kind": "blur",
+  "webkitCpu": [
+   1.1,
+   1.2,
+   1.3
+  ],
+  "chromium": [
+   2.1,
+   2.2,
+   2.3
+  ]
+ }
+]

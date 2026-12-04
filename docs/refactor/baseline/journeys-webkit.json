@@ -1,0 +1,3203 @@
+{
+ "when": "2026-12-04T08:06:08.026Z",
+ "engine": "webkitgtk 2.52.6",
+ "window": "1800x1125 at 2x",
+ "repeat": 3,
+ "passes": [
+  "timing",
+  "rest",
+  "sample",
+  "probe",
+  "strip"
+ ],
+ "variants": {
+  "baseline": {
+   "j1": {
+    "timing": {
+     "runs": 3,
+     "frames": 19,
+     "p50": 74,
+     "p95": 473,
+     "max": 473,
+     "over20": 19,
+     "pctOver": 100,
+     "interactiveMs": 1580,
+     "long": null,
+     "label": "J1 launch to interactive (the boot, recorded from the first frame)"
+    },
+    "strip": {
+     "file": "webkit/j1.jpg",
+     "frames": 12,
+     "input": "navigation start",
+     "from": -13,
+     "to": 2187
+    }
+   },
+   "j2": {
+    "timing": {
+     "runs": 3,
+     "frames": 30,
+     "p50": 79,
+     "p95": 267,
+     "p99": 319,
+     "max": 319,
+     "over16": 30,
+     "over20": 30,
+     "pctOver": 100,
+     "fps": 8.5,
+     "scriptMsPerFrame": 7.37,
+     "wallMs": 3817,
+     "long": null,
+     "label": "J2 Sessions and Bots tab switch, by the segmented control (x2)"
+    },
+    "probe": {
+     "long": 6,
+     "longMax": 101,
+     "busyMsPerFrame": 125.13
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 0,
+      "maxJump": 1069,
+      "maxFirst": 1,
+      "snaps": [
+       "to Bots: viewS (null px)",
+       "to Bots: pill (162 px)",
+       "to Bots: dock (null px)",
+       "to Bots: ssCol (null px)",
+       "to Sessions: pill (162 px)",
+       "to Sessions: dock (null px)",
+       "to Bots: pill (162 px)",
+       "to Bots: dock (null px)",
+       "to Sessions: pill (162 px)",
+       "to Sessions: dock (null px)"
+      ],
+      "pops": [],
+      "noChange": []
+     },
+     "segs": [
+      {
+       "label": "to Bots",
+       "frames": 8,
+       "first": 1,
+       "movers": {
+        "listS": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 300,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "listB": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 8,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "viewS": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 1069,
+         "first": 2,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "viewB": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 12,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 161.5,
+         "first": 1,
+         "bursts": 1,
+         "travel": 162,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 72,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "col": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 12,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "ssCol": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 640,
+         "first": 2,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "to Sessions",
+       "frames": 9,
+       "first": 1,
+       "movers": {
+        "listS": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 1.3,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "listB": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 7.2,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0.01
+        },
+        "viewS": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 8,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "viewB": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 9.1,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 161.5,
+         "first": 1,
+         "bursts": 1,
+         "travel": 162,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 72,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "col": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 9.1,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "ssCol": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 8,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "to Bots",
+       "frames": 7,
+       "first": 1,
+       "movers": {
+        "listS": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 7.3,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "listB": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 1.1,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0.38
+        },
+        "viewS": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 9.8,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "viewB": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 1069,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0.77
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 161.5,
+         "first": 1,
+         "bursts": 1,
+         "travel": 162,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 72,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "col": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 346,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0.77
+        },
+        "ssCol": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 9.8,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "to Sessions",
+       "frames": 8,
+       "first": 1,
+       "movers": {
+        "listS": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 3.2,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "listB": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 5.6,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "viewS": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 11.5,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "viewB": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 7.2,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 161.5,
+         "first": 1,
+         "bursts": 1,
+         "travel": 162,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 72,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "col": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 7.2,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "ssCol": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 11.5,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      }
+     ],
+     "r1": [
+      {
+       "el": "button.k7-reset.k7-seg__item",
+       "kind": "transition",
+       "prop": "background-color",
+       "frames": 8
+      },
+      {
+       "el": "button.k7-reset.k7-seg__item",
+       "kind": "transition",
+       "prop": "color",
+       "frames": 8
+      },
+      {
+       "el": "section#hx-view-session.hx-view.ss-view",
+       "kind": "transition",
+       "prop": "--hx-dock-space",
+       "frames": 7
+      },
+      {
+       "el": "div.ss-col",
+       "kind": "transition",
+       "prop": "--hx-dock-space",
+       "frames": 7
+      },
+      {
+       "el": "div.ss-composer",
+       "kind": "transition",
+       "prop": "--hx-dock-space",
+       "frames": 7
+      },
+      {
+       "el": "section.bt-room",
+       "kind": "transition",
+       "prop": "--hx-dock-space",
+       "frames": 7
+      },
+      {
+       "el": "div.bt-scroll.ui-scroll",
+       "kind": "transition",
+       "prop": "--hx-dock-space",
+       "frames": 7
+      },
+      {
+       "el": "div.bt-composer-zone",
+       "kind": "transition",
+       "prop": "--hx-dock-space",
+       "frames": 7
+      },
+      {
+       "el": "section#hx-view-session.hx-view.ss-view",
+       "kind": "transition",
+       "prop": "--hx-shift",
+       "frames": 6
+      },
+      {
+       "el": "section#hx-view-bots.hx-view.bt-view",
+       "kind": "transition",
+       "prop": "--hx-shift",
+       "frames": 6
+      },
+      {
+       "el": "button#hx-tab-session.k7-reset.k7-seg__item",
+       "kind": "transition",
+       "prop": "background-color",
+       "frames": 4
+      },
+      {
+       "el": "button#hx-tab-session.k7-reset.k7-seg__item",
+       "kind": "transition",
+       "prop": "color",
+       "frames": 4
+      },
+      {
+       "el": "button#hx-tab-bots.k7-reset.k7-seg__item",
+       "kind": "transition",
+       "prop": "background-color",
+       "frames": 4
+      },
+      {
+       "el": "button#hx-tab-bots.k7-reset.k7-seg__item",
+       "kind": "transition",
+       "prop": "color",
+       "frames": 4
+      }
+     ],
+     "r1ok": 7,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 30
+    },
+    "strip": {
+     "file": "webkit/j2.jpg",
+     "frames": 12,
+     "input": "to Bots",
+     "from": -11,
+     "to": 722
+    }
+   },
+   "j3": {
+    "timing": {
+     "runs": 3,
+     "frames": 51,
+     "p50": 68,
+     "p95": 95,
+     "p99": 124,
+     "max": 124,
+     "over16": 51,
+     "over20": 51,
+     "pctOver": 100,
+     "fps": 14.3,
+     "scriptMsPerFrame": 0.16,
+     "wallMs": 3680,
+     "long": null,
+     "label": "J3 open a bot's chat from the sidebar (atlas, iris, moss)"
+    },
+    "probe": {
+     "long": 0,
+     "longMax": 0,
+     "busyMsPerFrame": 81
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 0,
+      "maxJump": 170,
+      "maxFirst": 1,
+      "snaps": [
+       "open atlas: col (170 px)",
+       "open atlas: pill (3 px)",
+       "open iris: col (26 px)",
+       "open iris: pill (12 px)",
+       "open moss: col (32 px)",
+       "open moss: pill (16 px)"
+      ],
+      "pops": [],
+      "noChange": []
+     },
+     "segs": [
+      {
+       "label": "open atlas",
+       "frames": 17,
+       "first": 1,
+       "movers": {
+        "col": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 170,
+         "first": 1,
+         "bursts": 1,
+         "travel": 170,
+         "minOp": 1
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 3.5,
+         "first": 1,
+         "bursts": 1,
+         "travel": 3,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "open iris",
+       "frames": 17,
+       "first": 1,
+       "movers": {
+        "col": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 26,
+         "first": 1,
+         "bursts": 1,
+         "travel": 26,
+         "minOp": 1
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 11.8,
+         "first": 1,
+         "bursts": 1,
+         "travel": 12,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "open moss",
+       "frames": 17,
+       "first": 1,
+       "movers": {
+        "col": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 32,
+         "first": 1,
+         "bursts": 1,
+         "travel": 32,
+         "minOp": 1
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 16,
+         "first": 1,
+         "bursts": 1,
+         "travel": 16,
+         "minOp": 1
+        }
+       }
+      }
+     ],
+     "r1": [
+      {
+       "el": "span.k7-status__phrase.k7-shimmer",
+       "kind": "css-animation k7-sweep",
+       "prop": "backgroundPositionY",
+       "frames": 17
+      },
+      {
+       "el": "span.k7-status__phrase.k7-shimmer",
+       "kind": "css-animation k7-sweep",
+       "prop": "backgroundPositionX",
+       "frames": 17
+      },
+      {
+       "el": "div.k7-lrow",
+       "kind": "transition",
+       "prop": "background-color",
+       "frames": 6
+      },
+      {
+       "el": "button.k7-reset.k7-tile",
+       "kind": "transition",
+       "prop": "background-color",
+       "frames": 6
+      }
+     ],
+     "r1ok": 0,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 50
+    },
+    "strip": {
+     "file": "webkit/j3.jpg",
+     "frames": 12,
+     "input": "open atlas",
+     "from": -25,
+     "to": 708
+    }
+   },
+   "j4": {
+    "timing": {
+     "runs": 3,
+     "frames": 18,
+     "p50": 234,
+     "p95": 526,
+     "p99": 526,
+     "max": 526,
+     "over16": 18,
+     "over20": 18,
+     "pctOver": 100,
+     "fps": 3.5,
+     "scriptMsPerFrame": 3.5,
+     "wallMs": 4985,
+     "long": null,
+     "g3": {
+      "travel": [
+       -3240,
+       3240
+      ],
+      "frames": 12,
+      "changed": 12,
+      "sharePct": 100,
+      "medianStep": 492,
+      "maxStep": 1069,
+      "maxOverMedian": 2.17
+     },
+     "label": "J4 scroll a 60-message conversation with the wheel (30 turns seeded into a session, up then down)"
+    },
+    "probe": {
+     "long": 2,
+     "longMax": 77,
+     "busyMsPerFrame": 258.2
+    },
+    "sample": {
+     "g2": {
+      "minSteps": null,
+      "maxJump": 0,
+      "maxFirst": null,
+      "snaps": [],
+      "pops": [],
+      "noChange": [
+       "wheel up",
+       "wheel down"
+      ]
+     },
+     "segs": [
+      {
+       "label": "wheel up",
+       "frames": 9,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "wheel down",
+       "frames": 12,
+       "first": null,
+       "movers": {}
+      }
+     ],
+     "r1": [
+      {
+       "el": "div.ss-scroll.ui-scroll",
+       "kind": "transition",
+       "prop": "--sb-a",
+       "frames": 1
+      }
+     ],
+     "r1ok": 1,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 19
+    },
+    "strip": {
+     "file": "webkit/j4.jpg",
+     "frames": 12,
+     "input": "wheel up",
+     "from": -11,
+     "to": 723
+    }
+   },
+   "j5": {
+    "timing": {
+     "runs": 3,
+     "frames": 129,
+     "p50": 71,
+     "p95": 91,
+     "p99": 111,
+     "max": 160,
+     "over16": 129,
+     "over20": 129,
+     "pctOver": 100,
+     "fps": 13.6,
+     "scriptMsPerFrame": 0.09,
+     "wallMs": 9643,
+     "long": null,
+     "label": "J5 a reply streaming while the bot works (iris: send, think, stream, work, stream)"
+    },
+    "probe": {
+     "long": 0,
+     "longMax": 0,
+     "busyMsPerFrame": 83.5
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 3,
+      "maxJump": 66,
+      "maxFirst": 2,
+      "snaps": [],
+      "pops": [
+       "send: col x4"
+      ],
+      "noChange": []
+     },
+     "segs": [
+      {
+       "label": "send",
+       "frames": 128,
+       "first": 2,
+       "movers": {
+        "col": {
+         "cls": "animated",
+         "steps": 3,
+         "jump": 66,
+         "first": 2,
+         "bursts": 4,
+         "travel": 6,
+         "minOp": 1
+        }
+       }
+      }
+     ],
+     "r1": [
+      {
+       "el": "span.k7-status__phrase.k7-shimmer",
+       "kind": "css-animation k7-sweep",
+       "prop": "backgroundPositionY",
+       "frames": 73
+      },
+      {
+       "el": "span.k7-status__phrase.k7-shimmer",
+       "kind": "css-animation k7-sweep",
+       "prop": "backgroundPositionX",
+       "frames": 73
+      },
+      {
+       "el": "div.k7-composer__box",
+       "kind": "transition",
+       "prop": "box-shadow",
+       "frames": 2
+      }
+     ],
+     "r1ok": 3,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 127
+    },
+    "strip": {
+     "file": "webkit/j5.jpg",
+     "frames": 12,
+     "input": "send",
+     "from": -30,
+     "to": 703
+    }
+   },
+   "j6": {
+    "timing": {
+     "runs": 3,
+     "frames": 41,
+     "p50": 109,
+     "p95": 163,
+     "p99": 168,
+     "max": 168,
+     "over16": 41,
+     "over20": 41,
+     "pctOver": 100,
+     "fps": 8.6,
+     "scriptMsPerFrame": 5.29,
+     "wallMs": 4891,
+     "long": null,
+     "label": "J6 open and close the bot panel from the title pill (kai, a notice up; x2)"
+    },
+    "probe": {
+     "long": 1,
+     "longMax": 56,
+     "busyMsPerFrame": 135.33
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 0,
+      "maxJump": 343,
+      "maxFirst": 1,
+      "snaps": [
+       "open panel: pill (178 px)",
+       "open panel: notice (178 px)",
+       "close panel: pill (178 px)",
+       "open panel: pill (178 px)",
+       "open panel: notice (178 px)",
+       "close panel: pill (178 px)",
+       "close panel: notice (178 px)"
+      ],
+      "pops": [
+       "close panel: notice x2"
+      ],
+      "noChange": []
+     },
+     "segs": [
+      {
+       "label": "open panel",
+       "frames": 10,
+       "first": 1,
+       "movers": {
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 178,
+         "first": 1,
+         "bursts": 1,
+         "travel": 178,
+         "minOp": 1
+        },
+        "col": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 159.7,
+         "first": 2,
+         "bursts": 1,
+         "travel": 178,
+         "minOp": 1
+        },
+        "composer": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 159.7,
+         "first": 1,
+         "bursts": 1,
+         "travel": 120,
+         "minOp": 1
+        },
+        "right": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 319.4,
+         "first": 2,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "notice": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 178,
+         "first": 1,
+         "bursts": 1,
+         "travel": 178,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "close panel",
+       "frames": 11,
+       "first": 1,
+       "movers": {
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 178,
+         "first": 1,
+         "bursts": 1,
+         "travel": 178,
+         "minOp": 1
+        },
+        "col": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 163.3,
+         "first": 2,
+         "bursts": 1,
+         "travel": 178,
+         "minOp": 1
+        },
+        "composer": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 163.3,
+         "first": 1,
+         "bursts": 1,
+         "travel": 120,
+         "minOp": 1
+        },
+        "right": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 326.5,
+         "first": 2,
+         "bursts": 1,
+         "travel": 356,
+         "minOp": 1
+        },
+        "notice": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 178,
+         "first": 1,
+         "bursts": 2,
+         "travel": 178,
+         "minOp": 0.54
+        }
+       }
+      },
+      {
+       "label": "open panel",
+       "frames": 10,
+       "first": 1,
+       "movers": {
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 178,
+         "first": 1,
+         "bursts": 1,
+         "travel": 178,
+         "minOp": 1
+        },
+        "col": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 171.5,
+         "first": 2,
+         "bursts": 1,
+         "travel": 178,
+         "minOp": 1
+        },
+        "composer": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 171.5,
+         "first": 1,
+         "bursts": 1,
+         "travel": 120,
+         "minOp": 1
+        },
+        "right": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 343,
+         "first": 2,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "notice": {
+         "cls": "dipped",
+         "steps": 0,
+         "jump": 178,
+         "first": 1,
+         "bursts": 1,
+         "travel": 178,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "close panel",
+       "frames": 9,
+       "first": 1,
+       "movers": {
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 178,
+         "first": 1,
+         "bursts": 1,
+         "travel": 178,
+         "minOp": 1
+        },
+        "col": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 166.2,
+         "first": 2,
+         "bursts": 1,
+         "travel": 178,
+         "minOp": 1
+        },
+        "composer": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 166.2,
+         "first": 1,
+         "bursts": 1,
+         "travel": 120,
+         "minOp": 1
+        },
+        "right": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 332.4,
+         "first": 2,
+         "bursts": 1,
+         "travel": 356,
+         "minOp": 1
+        },
+        "notice": {
+         "cls": "dipped",
+         "steps": 0,
+         "jump": 0,
+         "first": 1,
+         "bursts": 1,
+         "travel": 178,
+         "minOp": 0
+        }
+       }
+      }
+     ],
+     "r1": [
+      {
+       "el": "span.k7-status__phrase.k7-shimmer",
+       "kind": "css-animation k7-sweep",
+       "prop": "backgroundPositionY",
+       "frames": 40
+      },
+      {
+       "el": "span.k7-status__phrase.k7-shimmer",
+       "kind": "css-animation k7-sweep",
+       "prop": "backgroundPositionX",
+       "frames": 40
+      },
+      {
+       "el": "section#hx-view-session.hx-view.ss-view",
+       "kind": "transition",
+       "prop": "--hx-view-right",
+       "frames": 11
+      },
+      {
+       "el": "div.ss-composer",
+       "kind": "transition",
+       "prop": "--hx-center-x",
+       "frames": 11
+      },
+      {
+       "el": "section#hx-view-bots.hx-view.bt-view",
+       "kind": "transition",
+       "prop": "--hx-view-right",
+       "frames": 11
+      },
+      {
+       "el": "div.bt-col",
+       "kind": "transition",
+       "prop": "--hx-col-left",
+       "frames": 11
+      },
+      {
+       "el": "div.bt-composer-zone",
+       "kind": "transition",
+       "prop": "--hx-center-x",
+       "frames": 11
+      },
+      {
+       "el": "aside#hx-right-shell.hx-right",
+       "kind": "transition",
+       "prop": "--hx-right-vw",
+       "frames": 11
+      },
+      {
+       "el": "div.dk",
+       "kind": "transition",
+       "prop": "--hx-center-x",
+       "frames": 11
+      },
+      {
+       "el": "aside#hx-right-shell.hx-right",
+       "kind": "transition",
+       "prop": "background-color",
+       "frames": 4
+      }
+     ],
+     "r1ok": 2,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 39
+    },
+    "strip": {
+     "file": "webkit/j6.jpg",
+     "frames": 12,
+     "input": "open panel",
+     "from": -9,
+     "to": 725
+    }
+   },
+   "j7": {
+    "timing": {
+     "runs": 3,
+     "frames": 40,
+     "p50": 74,
+     "p95": 274,
+     "p99": 284,
+     "max": 284,
+     "over16": 40,
+     "over20": 40,
+     "pctOver": 100,
+     "fps": 10.3,
+     "scriptMsPerFrame": 2.41,
+     "wallMs": 4055,
+     "long": null,
+     "label": "J7 collapse the sidebar to the rail and back, by its button (x2)"
+    },
+    "probe": {
+     "long": 0,
+     "longMax": 0,
+     "busyMsPerFrame": 111.36
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 0,
+      "maxJump": 185.7,
+      "maxFirst": 1,
+      "snaps": [
+       "to rail: pill (106 px)",
+       "to rail: listS (0 px)",
+       "open: rail (null px)",
+       "open: pill (106 px)",
+       "to rail: pill (106 px)",
+       "open: pill (106 px)"
+      ],
+      "pops": [],
+      "noChange": []
+     },
+     "segs": [
+      {
+       "label": "to rail",
+       "frames": 11,
+       "first": 1,
+       "movers": {
+        "side": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 182.4,
+         "first": 3,
+         "bursts": 1,
+         "travel": 212,
+         "minOp": 1
+        },
+        "rail": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 0,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "ssCol": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 91.2,
+         "first": 3,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "ssComposer": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 91.2,
+         "first": 3,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 91.2,
+         "first": 3,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 106,
+         "first": 2,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "listS": {
+         "cls": "dipped",
+         "steps": 0,
+         "jump": 0,
+         "first": 2,
+         "bursts": 1,
+         "travel": 0,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "open",
+       "frames": 10,
+       "first": 1,
+       "movers": {
+        "side": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 178,
+         "first": 2,
+         "bursts": 1,
+         "travel": 212,
+         "minOp": 1
+        },
+        "rail": {
+         "cls": "dipped",
+         "steps": 0,
+         "jump": 0,
+         "first": 2,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "ssCol": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 89,
+         "first": 2,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "ssComposer": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 89,
+         "first": 2,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 89,
+         "first": 2,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 106,
+         "first": 1,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "listS": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 0,
+         "first": 2,
+         "bursts": 1,
+         "travel": 0,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "to rail",
+       "frames": 10,
+       "first": 1,
+       "movers": {
+        "side": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 185.7,
+         "first": 2,
+         "bursts": 1,
+         "travel": 212,
+         "minOp": 1
+        },
+        "rail": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 0,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "ssCol": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 92.8,
+         "first": 2,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "ssComposer": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 92.8,
+         "first": 2,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 92.8,
+         "first": 2,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 106,
+         "first": 1,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "listS": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 0,
+         "first": 1,
+         "bursts": 1,
+         "travel": 0,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "open",
+       "frames": 12,
+       "first": 1,
+       "movers": {
+        "side": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 173,
+         "first": 2,
+         "bursts": 1,
+         "travel": 212,
+         "minOp": 1
+        },
+        "rail": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 0,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0.39
+        },
+        "ssCol": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 86.5,
+         "first": 2,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "ssComposer": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 86.5,
+         "first": 2,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 86.5,
+         "first": 2,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 106,
+         "first": 1,
+         "bursts": 1,
+         "travel": 106,
+         "minOp": 1
+        },
+        "listS": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 0,
+         "first": 1,
+         "bursts": 1,
+         "travel": 0,
+         "minOp": 0.64
+        }
+       }
+      }
+     ],
+     "r1": [
+      {
+       "el": "aside#hx-side.hx-side",
+       "kind": "transition",
+       "prop": "--hx-side-w",
+       "frames": 10
+      },
+      {
+       "el": "section#hx-view-session.hx-view.is-active",
+       "kind": "transition",
+       "prop": "--hx-view-left",
+       "frames": 10
+      },
+      {
+       "el": "div.ss-composer",
+       "kind": "transition",
+       "prop": "--hx-center-x",
+       "frames": 10
+      },
+      {
+       "el": "section#hx-view-bots.hx-view.bt-view",
+       "kind": "transition",
+       "prop": "--hx-view-left",
+       "frames": 10
+      },
+      {
+       "el": "div.bt-col",
+       "kind": "transition",
+       "prop": "--hx-col-left",
+       "frames": 10
+      },
+      {
+       "el": "div.bt-col",
+       "kind": "transition",
+       "prop": "--hx-view-left",
+       "frames": 10
+      },
+      {
+       "el": "div.bt-composer-zone",
+       "kind": "transition",
+       "prop": "--hx-center-x",
+       "frames": 10
+      },
+      {
+       "el": "div.bt-composer-zone",
+       "kind": "transition",
+       "prop": "--hx-view-left",
+       "frames": 10
+      },
+      {
+       "el": "div.dk",
+       "kind": "transition",
+       "prop": "--hx-center-x",
+       "frames": 10
+      }
+     ],
+     "r1ok": 2,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 40
+    },
+    "strip": {
+     "file": "webkit/j7.jpg",
+     "frames": 12,
+     "input": "to rail",
+     "from": -19,
+     "to": 714
+    }
+   },
+   "j8": {
+    "timing": {
+     "runs": 3,
+     "frames": 118,
+     "p50": 115,
+     "p95": 162,
+     "p99": 217,
+     "max": 245,
+     "over16": 118,
+     "over20": 118,
+     "pctOver": 100,
+     "fps": 9,
+     "scriptMsPerFrame": 0.25,
+     "wallMs": 13447,
+     "long": null,
+     "g3": {
+      "travel": [
+       338,
+       -338,
+       3240,
+       -3240
+      ],
+      "frames": 31,
+      "changed": 31,
+      "sharePct": 100,
+      "medianStep": 247,
+      "maxStep": 362,
+      "maxOverMedian": 1.47
+     },
+     "note": "pages that overflow at this window: bots 338px, keys 3310px",
+     "label": "J8 Settings: open, every page (wheel through those that overflow), close"
+    },
+    "probe": {
+     "long": 1,
+     "longMax": 88,
+     "busyMsPerFrame": 122.91
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 0,
+      "maxJump": 700,
+      "maxFirst": 1,
+      "snaps": [
+       "close: dialog (null px)",
+       "close: page (null px)"
+      ],
+      "pops": [],
+      "noChange": [
+       "page general",
+       "page sessions",
+       "page bots",
+       "wheel down",
+       "wheel up",
+       "page models",
+       "page connectors",
+       "page appearance",
+       "page keys",
+       "wheel down",
+       "wheel up"
+      ]
+     },
+     "segs": [
+      {
+       "label": "open",
+       "frames": 10,
+       "first": 1,
+       "movers": {
+        "dialog": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 17.7,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        },
+        "page": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 13.8,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "page general",
+       "frames": 9,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "page sessions",
+       "frames": 9,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "page bots",
+       "frames": 4,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "wheel down",
+       "frames": 6,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "wheel up",
+       "frames": 4,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "page models",
+       "frames": 8,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "page connectors",
+       "frames": 8,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "page appearance",
+       "frames": 8,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "page keys",
+       "frames": 5,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "wheel down",
+       "frames": 15,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "wheel up",
+       "frames": 15,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "close",
+       "frames": 12,
+       "first": 1,
+       "movers": {
+        "dialog": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 700,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "page": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 680,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        }
+       }
+      }
+     ],
+     "r1": [
+      {
+       "el": "div.ss-scroll.ui-scroll",
+       "kind": "transition",
+       "prop": "--sb-a",
+       "frames": 1
+      }
+     ],
+     "r1ok": 5,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": true,
+       "shown": true
+      }
+     ],
+     "reduced": false,
+     "frames": 110,
+     "note": "pages that overflow at this window: bots 338px, keys 3310px"
+    },
+    "strip": {
+     "file": "webkit/j8.jpg",
+     "frames": 12,
+     "input": "open",
+     "from": -23,
+     "to": 710
+    }
+   },
+   "j9": {
+    "timing": {
+     "runs": 3,
+     "frames": 100,
+     "p50": 69,
+     "p95": 111,
+     "p99": 224,
+     "max": 224,
+     "over16": 100,
+     "over20": 100,
+     "pctOver": 100,
+     "fps": 13,
+     "scriptMsPerFrame": 0.37,
+     "wallMs": 7836,
+     "long": null,
+     "note": "the popover is opened through __hx.popover on the title pill (the mock has no hover card in view)",
+     "label": "J9 a tooltip, two menus, the command palette and a popover, each in and out"
+    },
+    "probe": {
+     "long": 1,
+     "longMax": 93,
+     "busyMsPerFrame": 86.64
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 0,
+      "maxJump": 520,
+      "maxFirst": 9,
+      "snaps": [
+       "tip out: tip (3 px)",
+       "palette out: palette (null px)"
+      ],
+      "pops": [],
+      "noChange": []
+     },
+     "segs": [
+      {
+       "label": "tip in",
+       "frames": 21,
+       "first": 9,
+       "movers": {
+        "tip": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 3,
+         "first": 9,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "tip out",
+       "frames": 8,
+       "first": 1,
+       "movers": {
+        "tip": {
+         "cls": "dipped",
+         "steps": 0,
+         "jump": 2.8,
+         "first": 1,
+         "bursts": 1,
+         "travel": 3,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "menu in",
+       "frames": 9,
+       "first": 1,
+       "movers": {
+        "menu": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 4.8,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "menu out",
+       "frames": 10,
+       "first": 1,
+       "movers": {
+        "menu": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 3.4,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "composer menu in",
+       "frames": 10,
+       "first": 1,
+       "movers": {
+        "menu": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 4.8,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "composer menu out",
+       "frames": 9,
+       "first": 1,
+       "movers": {
+        "menu": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 4.7,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "palette in",
+       "frames": 6,
+       "first": 1,
+       "movers": {
+        "palette": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 520,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0.64
+        }
+       }
+      },
+      {
+       "label": "palette out",
+       "frames": 10,
+       "first": 1,
+       "movers": {
+        "palette": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 520,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "popover in",
+       "frames": 10,
+       "first": 1,
+       "movers": {
+        "pop": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 5.2,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "popover out",
+       "frames": 9,
+       "first": 1,
+       "movers": {
+        "tip": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 3.3,
+         "first": 1,
+         "bursts": 1,
+         "travel": 994,
+         "minOp": 0
+        },
+        "pop": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 5,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      }
+     ],
+     "r1": [
+      {
+       "el": "button.k7-reset.k7-mrow",
+       "kind": "transition",
+       "prop": "background-color",
+       "frames": 5
+      }
+     ],
+     "r1ok": 16,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 100,
+     "note": "the popover is opened through __hx.popover on the title pill (the mock has no hover card in view)"
+    },
+    "strip": {
+     "file": "webkit/j9.jpg",
+     "frames": 12,
+     "input": "tip in",
+     "from": -13,
+     "to": 720
+    }
+   },
+   "j10": {
+    "timing": {
+     "runs": 3,
+     "frames": 93,
+     "p50": 75,
+     "p95": 162,
+     "p99": 346,
+     "max": 346,
+     "over16": 93,
+     "over20": 93,
+     "pctOver": 100,
+     "fps": 11.2,
+     "scriptMsPerFrame": 0.38,
+     "wallMs": 8455,
+     "long": null,
+     "label": "J10 New bot: the menu, the dialog, a name, Create, the first message"
+    },
+    "probe": {
+     "long": 2,
+     "longMax": 87,
+     "busyMsPerFrame": 98.26
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 0,
+      "maxJump": 460,
+      "maxFirst": 2,
+      "snaps": [
+       "create: dialog (null px)",
+       "create: col (78 px)",
+       "create: pill (21 px)"
+      ],
+      "pops": [
+       "first message: col x3"
+      ],
+      "noChange": [
+       "name"
+      ]
+     },
+     "segs": [
+      {
+       "label": "new menu",
+       "frames": 9,
+       "first": 1,
+       "movers": {
+        "menu": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 4.8,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "New bot",
+       "frames": 10,
+       "first": 1,
+       "movers": {
+        "menu": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 3.9,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0.2
+        },
+        "dialog": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 460,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0.61
+        }
+       }
+      },
+      {
+       "label": "name",
+       "frames": 4,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "create",
+       "frames": 27,
+       "first": 1,
+       "movers": {
+        "dialog": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 460,
+         "first": 2,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "col": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 78,
+         "first": 1,
+         "bursts": 1,
+         "travel": 78,
+         "minOp": 1
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 21.2,
+         "first": 1,
+         "bursts": 1,
+         "travel": 21,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "first message",
+       "frames": 49,
+       "first": 2,
+       "movers": {
+        "col": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 166,
+         "first": 2,
+         "bursts": 3,
+         "travel": 130,
+         "minOp": 1
+        }
+       }
+      }
+     ],
+     "r1": [
+      {
+       "el": "span.k7-status__phrase.k7-shimmer",
+       "kind": "css-animation k7-sweep",
+       "prop": "backgroundPositionY",
+       "frames": 41
+      },
+      {
+       "el": "span.k7-status__phrase.k7-shimmer",
+       "kind": "css-animation k7-sweep",
+       "prop": "backgroundPositionX",
+       "frames": 41
+      },
+      {
+       "el": "button.k7-reset.k7-ib",
+       "kind": "transition",
+       "prop": "color",
+       "frames": 3
+      },
+      {
+       "el": "button.k7-reset.k7-mrow",
+       "kind": "transition",
+       "prop": "background-color",
+       "frames": 2
+      },
+      {
+       "el": "div.k7-lrow",
+       "kind": "transition",
+       "prop": "background-color",
+       "frames": 2
+      },
+      {
+       "el": "button.k7-reset.k7-tile",
+       "kind": "transition",
+       "prop": "background-color",
+       "frames": 2
+      },
+      {
+       "el": "button.k7-reset.k7-btn",
+       "kind": "transition",
+       "prop": "background-color",
+       "frames": 2
+      },
+      {
+       "el": "button.k7-reset.k7-btn",
+       "kind": "transition",
+       "prop": "color",
+       "frames": 2
+      },
+      {
+       "el": "div.k7-composer__box",
+       "kind": "transition",
+       "prop": "box-shadow",
+       "frames": 2
+      }
+     ],
+     "r1ok": 12,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 97
+    },
+    "strip": {
+     "file": "webkit/j10.jpg",
+     "frames": 12,
+     "input": "New bot",
+     "from": -31,
+     "to": 702
+    }
+   },
+   "j11": {
+    "timing": {
+     "runs": 3,
+     "frames": 67,
+     "p50": 75,
+     "p95": 93,
+     "p99": 133,
+     "max": 133,
+     "over16": 67,
+     "over20": 67,
+     "pctOver": 100,
+     "fps": 13.1,
+     "scriptMsPerFrame": 1.73,
+     "wallMs": 5309,
+     "long": null,
+     "note": "driven through the e2e dock API, as the existing dock scenarios are; the v7 dock has no pages (no goPage), so none are switched",
+     "label": "J11 dock: a bot's card open and closed, expand, minimise (compact), restore (through __hx.dock)"
+    },
+    "probe": {
+     "long": 0,
+     "longMax": 0,
+     "busyMsPerFrame": 86.07
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 0,
+      "maxJump": 360,
+      "maxFirst": 1,
+      "snaps": [
+       "open card: dock (168 px)",
+       "close card: dock (168 px)",
+       "close card: ssComposer (0 px)",
+       "expand: dock (360 px)",
+       "normal: dock (360 px)",
+       "normal: ssComposer (0 px)",
+       "minimise: dock (166 px)",
+       "restore: dock (166 px)"
+      ],
+      "pops": [],
+      "noChange": []
+     },
+     "segs": [
+      {
+       "label": "open card",
+       "frames": 13,
+       "first": 1,
+       "movers": {
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 168,
+         "first": 1,
+         "bursts": 1,
+         "travel": 168,
+         "minOp": 1
+        },
+        "ssComposer": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 0,
+         "first": 2,
+         "bursts": 1,
+         "travel": 0,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "close card",
+       "frames": 11,
+       "first": 1,
+       "movers": {
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 168,
+         "first": 1,
+         "bursts": 1,
+         "travel": 168,
+         "minOp": 1
+        },
+        "ssComposer": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 0,
+         "first": 1,
+         "bursts": 1,
+         "travel": 0,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "expand",
+       "frames": 11,
+       "first": 1,
+       "movers": {
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 360,
+         "first": 1,
+         "bursts": 1,
+         "travel": 360,
+         "minOp": 1
+        },
+        "ssComposer": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 0,
+         "first": 1,
+         "bursts": 1,
+         "travel": 0,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "normal",
+       "frames": 11,
+       "first": 1,
+       "movers": {
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 360,
+         "first": 1,
+         "bursts": 1,
+         "travel": 360,
+         "minOp": 1
+        },
+        "ssComposer": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 0,
+         "first": 1,
+         "bursts": 1,
+         "travel": 0,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "minimise",
+       "frames": 13,
+       "first": 1,
+       "movers": {
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 166,
+         "first": 1,
+         "bursts": 1,
+         "travel": 166,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "restore",
+       "frames": 13,
+       "first": 1,
+       "movers": {
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 166,
+         "first": 1,
+         "bursts": 1,
+         "travel": 166,
+         "minOp": 1
+        }
+       }
+      }
+     ],
+     "r1": [],
+     "r1ok": 2,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 70,
+     "note": "driven through the e2e dock API, as the existing dock scenarios are; the v7 dock has no pages (no goPage), so none are switched"
+    },
+    "strip": {
+     "file": "webkit/j11.jpg",
+     "frames": 12,
+     "input": "open card",
+     "from": -11,
+     "to": 722
+    }
+   },
+   "j12": {
+    "timing": {
+     "runs": 3,
+     "frames": 33,
+     "p50": 81,
+     "p95": 494,
+     "p99": 753,
+     "max": 753,
+     "over16": 33,
+     "over20": 33,
+     "pctOver": 100,
+     "fps": 7.8,
+     "scriptMsPerFrame": 3.76,
+     "wallMs": 4365,
+     "long": null,
+     "label": "J12 onboarding: the welcome, the model step, Use, into the app (?firstrun=welcome, the scripted host)"
+    },
+    "probe": {
+     "long": 5,
+     "longMax": 261,
+     "busyMsPerFrame": 126.94
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 0,
+      "maxJump": 1125,
+      "maxFirst": 3,
+      "snaps": [
+       "use: setup (null px)",
+       "use: pill (null px)",
+       "use: ssCol (null px)",
+       "use: side (null px)",
+       "use: dock (null px)"
+      ],
+      "pops": [],
+      "noChange": [
+       "start"
+      ]
+     },
+     "segs": [
+      {
+       "label": "start",
+       "frames": 16,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "use",
+       "frames": 24,
+       "first": 3,
+       "movers": {
+        "setup": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 1125,
+         "first": 5,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 40,
+         "first": 3,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "ssCol": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 640,
+         "first": 3,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "side": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 300,
+         "first": 3,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 72,
+         "first": 3,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        }
+       }
+      }
+     ],
+     "r1": [],
+     "r1ok": 12,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 38
+    },
+    "strip": {
+     "file": "webkit/j12.jpg",
+     "frames": 12,
+     "input": "start",
+     "from": -26,
+     "to": 707
+    }
+   },
+   "j13": {
+    "timing": {
+     "runs": 3,
+     "frames": 65,
+     "p50": 111,
+     "p95": 141,
+     "p99": 214,
+     "max": 214,
+     "over16": 65,
+     "over20": 65,
+     "pctOver": 100,
+     "fps": 9.2,
+     "scriptMsPerFrame": 0.28,
+     "wallMs": 7430,
+     "long": null,
+     "g3": {
+      "travel": [
+       206,
+       -206
+      ],
+      "frames": 4,
+      "changed": 4,
+      "sharePct": 100,
+      "medianStep": 130,
+      "maxStep": 131,
+      "maxOverMedian": 1.12
+     },
+     "label": "J13 Store: open, wheel down and up, open an item, back, close"
+    },
+    "probe": {
+     "long": 0,
+     "longMax": 0,
+     "busyMsPerFrame": 119.98
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 0,
+      "maxJump": 640,
+      "maxFirst": 1,
+      "snaps": [
+       "close: dialog (null px)"
+      ],
+      "pops": [],
+      "noChange": [
+       "wheel down",
+       "wheel up",
+       "open item",
+       "back"
+      ]
+     },
+     "segs": [
+      {
+       "label": "open",
+       "frames": 11,
+       "first": 1,
+       "movers": {
+        "dialog": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 18,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 0
+        }
+       }
+      },
+      {
+       "label": "wheel down",
+       "frames": 12,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "wheel up",
+       "frames": 11,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "open item",
+       "frames": 12,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "back",
+       "frames": 8,
+       "first": null,
+       "movers": {}
+      },
+      {
+       "label": "close",
+       "frames": 12,
+       "first": 1,
+       "movers": {
+        "dialog": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 640,
+         "first": 1,
+         "bursts": 1,
+         "travel": null,
+         "minOp": 1
+        }
+       }
+      }
+     ],
+     "r1": [
+      {
+       "el": "div.ss-scroll.ui-scroll",
+       "kind": "transition",
+       "prop": "--sb-a",
+       "frames": 1
+      }
+     ],
+     "r1ok": 5,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 64
+    },
+    "strip": {
+     "file": "webkit/j13.jpg",
+     "frames": 12,
+     "input": "open",
+     "from": -22,
+     "to": 712
+    }
+   },
+   "j14": {
+    "timing": {
+     "runs": 3,
+     "frames": 34,
+     "p50": 71,
+     "p95": 277,
+     "p99": 278,
+     "max": 278,
+     "over16": 34,
+     "over20": 34,
+     "pctOver": 100,
+     "fps": 9,
+     "scriptMsPerFrame": 6.26,
+     "wallMs": 3921,
+     "long": null,
+     "label": "J14 window resize (60 steps of 16 px) and maximise and restore (one step each; no window manager under Xvfb)"
+    },
+    "probe": {
+     "long": 9,
+     "longMax": 107,
+     "busyMsPerFrame": 122.81
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 0,
+      "maxJump": 240,
+      "maxFirst": 1,
+      "snaps": [
+       "restore down: pill (240 px)",
+       "restore down: ssCol (240 px)",
+       "restore down: ssComposer (240 px)",
+       "restore down: dock (240 px)",
+       "maximise: pill (240 px)",
+       "maximise: ssCol (240 px)",
+       "maximise: ssComposer (240 px)",
+       "maximise: dock (240 px)"
+      ],
+      "pops": [],
+      "noChange": []
+     },
+     "segs": [
+      {
+       "label": "drag narrower",
+       "frames": 5,
+       "first": 1,
+       "land": 2,
+       "movers": {
+        "pill": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 96,
+         "first": 2,
+         "bursts": 1,
+         "travel": 192,
+         "minOp": 1
+        },
+        "ssCol": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 96,
+         "first": 1,
+         "bursts": 1,
+         "travel": 192,
+         "minOp": 1
+        },
+        "ssComposer": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 96,
+         "first": 1,
+         "bursts": 1,
+         "travel": 192,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 96,
+         "first": 2,
+         "bursts": 1,
+         "travel": 192,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "drag wider",
+       "frames": 7,
+       "first": 1,
+       "land": 0,
+       "movers": {
+        "pill": {
+         "cls": "animated",
+         "steps": 3,
+         "jump": 80,
+         "first": 1,
+         "bursts": 1,
+         "travel": 192,
+         "minOp": 1
+        },
+        "ssCol": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 80,
+         "first": 2,
+         "bursts": 1,
+         "travel": 224,
+         "minOp": 1
+        },
+        "ssComposer": {
+         "cls": "animated",
+         "steps": 2,
+         "jump": 80,
+         "first": 2,
+         "bursts": 1,
+         "travel": 224,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "animated",
+         "steps": 3,
+         "jump": 80,
+         "first": 1,
+         "bursts": 1,
+         "travel": 192,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "restore down",
+       "frames": 17,
+       "first": 1,
+       "land": 1,
+       "movers": {
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 240,
+         "first": 2,
+         "bursts": 1,
+         "travel": 240,
+         "minOp": 1
+        },
+        "ssCol": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 240,
+         "first": 1,
+         "bursts": 1,
+         "travel": 240,
+         "minOp": 1
+        },
+        "ssComposer": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 240,
+         "first": 1,
+         "bursts": 1,
+         "travel": 240,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 240,
+         "first": 2,
+         "bursts": 1,
+         "travel": 240,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "maximise",
+       "frames": 14,
+       "first": 1,
+       "land": 1,
+       "movers": {
+        "pill": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 240,
+         "first": 2,
+         "bursts": 1,
+         "travel": 240,
+         "minOp": 1
+        },
+        "ssCol": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 240,
+         "first": 1,
+         "bursts": 1,
+         "travel": 240,
+         "minOp": 1
+        },
+        "ssComposer": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 240,
+         "first": 1,
+         "bursts": 1,
+         "travel": 240,
+         "minOp": 1
+        },
+        "dock": {
+         "cls": "snapped",
+         "steps": 0,
+         "jump": 240,
+         "first": 2,
+         "bursts": 1,
+         "travel": 240,
+         "minOp": 1
+        }
+       }
+      }
+     ],
+     "r1": [],
+     "r1ok": 0,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 41
+    },
+    "strip": {
+     "file": "webkit/j14.jpg",
+     "frames": 12,
+     "input": "restore down",
+     "from": -14,
+     "to": 720
+    }
+   },
+   "j15": {
+    "timing": {
+     "runs": 3,
+     "frames": 673,
+     "p50": 73,
+     "p95": 85,
+     "p99": 94,
+     "max": 116,
+     "over16": 673,
+     "over20": 673,
+     "pctOver": 100,
+     "fps": 13.5,
+     "scriptMsPerFrame": 0,
+     "wallMs": 50041,
+     "long": null,
+     "label": "J15 60 s at rest with six bots in view (a room of six; G4 over 10 s after the recording, rest pass only)"
+    },
+    "rest": {
+     "runs": 3,
+     "g4": {
+      "ms": 10000,
+      "infiniteList": [],
+      "by": [
+       [
+        "interval src/data/mock-provider.ts:442 every 1000",
+        10
+       ]
+      ],
+      "raf": 0,
+      "timeouts": 0,
+      "intervals": 10,
+      "toWorker": 0,
+      "fromWorker": 0,
+      "ports": 0,
+      "infinite": 0,
+      "orbsInView": 33,
+      "orbs": {
+       "raf": 0,
+       "timers": 0,
+       "ports": 0
+      },
+      "other": {
+       "raf": 0,
+       "timers": 10,
+       "ports": 0
+      },
+      "drift": {
+       "mode": "worker",
+       "workerFramesPerS": 66,
+       "canvasesPerS": 786.8,
+       "canvasesPerOrbPerS": 23.8,
+       "drawsPerS": 3049.5,
+       "workerMsPerS": 391.7,
+       "mainBusyMsPerS": 616.9,
+       "idleGapMs": 0,
+       "mainLong": 0,
+       "modes": [
+        "worker"
+       ]
+      }
+     }
+    },
+    "restStill": {
+     "runs": 3,
+     "g4": {
+      "ms": 10000,
+      "infiniteList": [],
+      "by": [
+       [
+        "interval src/data/mock-provider.ts:442 every 1000",
+        10
+       ]
+      ],
+      "raf": 0,
+      "timeouts": 0,
+      "intervals": 10,
+      "toWorker": 0,
+      "fromWorker": 0,
+      "ports": 0,
+      "infinite": 0,
+      "orbsInView": 33,
+      "orbs": {
+       "raf": 0,
+       "timers": 0,
+       "ports": 0
+      },
+      "other": {
+       "raf": 0,
+       "timers": 10,
+       "ports": 0
+      },
+      "drift": {
+       "mode": "worker",
+       "workerFramesPerS": 0,
+       "canvasesPerS": 0,
+       "canvasesPerOrbPerS": 0,
+       "drawsPerS": 0,
+       "workerMsPerS": 0.5,
+       "mainBusyMsPerS": 214.3,
+       "idleGapMs": 0,
+       "mainLong": 0,
+       "modes": [
+        "worker"
+       ]
+      }
+     }
+    },
+    "probe": {
+     "long": 0,
+     "longMax": 0,
+     "busyMsPerFrame": 85.32
+    },
+    "sample": {
+     "g2": {
+      "minSteps": null,
+      "maxJump": 0,
+      "maxFirst": null,
+      "snaps": [],
+      "pops": [],
+      "noChange": []
+     },
+     "segs": [],
+     "r1": [],
+     "r1ok": 0,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 659
+    },
+    "strip": {
+     "file": "webkit/j15.jpg",
+     "frames": 12,
+     "input": "at rest",
+     "from": -18,
+     "to": 982
+    }
+   },
+   "j16": {
+    "timing": {
+     "runs": 3,
+     "frames": 110,
+     "p50": 86,
+     "p95": 109,
+     "p99": 145,
+     "max": 171,
+     "over16": 110,
+     "over20": 110,
+     "pctOver": 100,
+     "fps": 11.5,
+     "scriptMsPerFrame": 0.37,
+     "wallMs": 9747,
+     "long": null,
+     "label": "J16 a room with six bots replying (two messages)"
+    },
+    "probe": {
+     "long": 2,
+     "longMax": 76,
+     "busyMsPerFrame": 96.33
+    },
+    "sample": {
+     "g2": {
+      "minSteps": 1,
+      "maxJump": 84,
+      "maxFirst": 2,
+      "snaps": [],
+      "pops": [
+       "send: col x7",
+       "send @kai: col x2"
+      ],
+      "noChange": []
+     },
+     "segs": [
+      {
+       "label": "send",
+       "frames": 78,
+       "first": 2,
+       "movers": {
+        "col": {
+         "cls": "animated",
+         "steps": 6,
+         "jump": 73,
+         "first": 2,
+         "bursts": 7,
+         "travel": 442,
+         "minOp": 1
+        }
+       }
+      },
+      {
+       "label": "send @kai",
+       "frames": 31,
+       "first": 1,
+       "movers": {
+        "col": {
+         "cls": "animated",
+         "steps": 1,
+         "jump": 84,
+         "first": 1,
+         "bursts": 2,
+         "travel": 125,
+         "minOp": 1
+        }
+       }
+      }
+     ],
+     "r1": [
+      {
+       "el": "span.k7-status__phrase.k7-shimmer",
+       "kind": "css-animation k7-sweep",
+       "prop": "backgroundPositionY",
+       "frames": 70
+      },
+      {
+       "el": "span.k7-status__phrase.k7-shimmer",
+       "kind": "css-animation k7-sweep",
+       "prop": "backgroundPositionX",
+       "frames": 70
+      },
+      {
+       "el": "div.k7-composer__box",
+       "kind": "transition",
+       "prop": "box-shadow",
+       "frames": 1
+      }
+     ],
+     "r1ok": 5,
+     "r1filter": [],
+     "r5": [
+      {
+       "el": "div#hx-settings-page.k7-dialog__page",
+       "mask": "linear-gradient(rgb(245, 245, 245) calc(100% - 28px), rgba(0, 0, 0, 0))",
+       "clip": "none",
+       "scrolls": false,
+       "shown": false
+      }
+     ],
+     "reduced": false,
+     "frames": 107
+    },
+    "strip": {
+     "file": "webkit/j16.jpg",
+     "frames": 12,
+     "input": "send",
+     "from": -18,
+     "to": 716
+    }
+   }
+  }
+ }
+}

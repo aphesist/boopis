@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@6.51.0/schema.json",
+  "entry": ["src/main.ts", "src/lab/main.ts", "kit-docs/main.ts", "vite.kit-docs.config.ts", "scripts/*.mjs", "tests/**/*.{mjs,js}", "public/early-theme.js"],
+  "project": ["**/*.{ts,mjs,js}"],
+  "ignoreBinaries": ["ffmpeg", "ffprobe"],
+  "ignoreDependencies": ["jscpd"],
+  "ignore": ["src/host/bindings.ts", "src/vendor/**", "vendor/**"]
+}

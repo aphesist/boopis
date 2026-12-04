@@ -1,0 +1,22 @@
+<!doctype html><html data-ui="v7" data-theme="dark"><head><title>q8-b5</title>
+<script type="module">import { head } from './shell.js'; document.head.insertAdjacentHTML('beforeend', head);</script>
+<link rel="stylesheet" href="/shared.css">
+<style>
+  #shot { display: grid; grid-auto-flow: row; grid-template-columns: 500px 500px; gap: 14px 24px; padding: 20px; background: var(--bg-1); }
+  .ch { font-size: 13px; line-height: 17px; color: var(--text-dim); } .ch b { display: block; color: var(--text); font-weight: 600; font-size: 14px; }
+  .box { zoom: 1.5; background: var(--bg-3); border-radius: 12px; padding: 4px 0; }
+  .r { white-space: nowrap; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; font-size: 14px; line-height: 20px; color: var(--text); }
+  .r .k7-ic { color: var(--icon); } .r .w { margin-left: auto; font: 400 10.5px/14px var(--mono); color: var(--text-quiet); }
+  .r[data-w="400"] { font-weight: 400; } .r[data-w="500"] { font-weight: 500; } .r[data-w="600"] { font-weight: 600; }
+  .after .r[data-w="400"] .ui-icon * { stroke-width: 1.18; } .after .r[data-w="500"] .ui-icon * { stroke-width: 1.48; } .after .r[data-w="600"] .ui-icon * { stroke-width: 1.79; }
+</style></head><body><div id="shot"></div>
+<script type="module">
+import { icon } from '/kit/boopis-ui.js';
+import { tokensReady } from './shell.js';
+await tokensReady();
+const rows = [['copy', 'Copy path', 400], ['folder', 'Open folder', 400], ['terminal', 'Terminal', 500], ['file', 'Files', 500], ['shield', 'How careful', 600], ['clock', 'Last run', 600]];
+const stem = { 400: '1.18', 500: '1.48', 600: '1.79' };
+const box = (after) => '<div class="box' + (after ? ' after' : '') + '">' + rows.map(([n, l, w]) => '<div class="r" data-w="' + w + '">' + icon(n, { size: 'm', class: 'k7-ic' }) + '<span>' + l + '</span><span class="w">' + w + ' / ' + (after ? stem[w] : '1.5') + ' px</span></div>').join('') + '</div>';
+document.getElementById('shot').innerHTML = '<div class="ch"><b>Before</b>every icon at the kit\'s 1.5 px stroke</div><div class="ch"><b>After (B5)</b>stroke = the label\'s stem: 0.084, 0.106, 0.128 of its size (Geist 400, 500, 600) at 14 px</div>' + box(0) + box(1);
+window.ready = true;
+</script></body></html>

@@ -121,6 +121,7 @@ both.push('--file-w: 260px;',                       /* a file card (kit.css .fil
   '--scroll-size: 8px;', '--scroll-thumb: 6px;', '--scroll-thumb-active: 8px;', '--scroll-thumb-min: 32px;',   /* one kit scrollbar (owner test 1, 9): a 6 thumb in an 8 bar, the whole 8 under the pointer */
   '--scroll-thumb-color: color-mix(in srgb, var(--text) 24%, transparent);', '--scroll-thumb-color-active: color-mix(in srgb, var(--text) 40%, transparent);',   /* quiet, from the theme's text; no track */
   '--scroll-idle: 800ms;',   /* the bar shows while a scroller scrolls or is under the pointer, and fades this long after the scrolling stops */
+  '--scroll-edge: 28px;', '--scroll-edge-blur: 1px;', '--scroll-edge-tint: 50%;',   /* the scroll frame's edges (owner Q-1): Settings' 28 px foot fade, top mirrors bottom; blur bands are 1, 2, 4, 8 times the unit */
   '--field-lines-max: 8;',
   '--dur-spin: 700ms;',   
   '--dur-handoff: 450ms;',

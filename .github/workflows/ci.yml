@@ -11,6 +11,10 @@ on:
         description: "Also build and test dictation (whisper.cpp, the microphone crate, the recording through the real speech model) on Windows and macOS"
         type: boolean
         default: false
+      q4_record:
+        description: "Record the Q4 journeys baseline: three runs per engine, merged by journey-check.mjs --init into one artefact to commit"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -22,6 +26,9 @@ env:
   # The v7 lab checks (docs/UI-LAB.md, "The v7 checks"): tests/lab/gate.mjs blocks on them for the v7 kit's own stories and source
   # ("kit") and reports them for today's v6 screens; "1" blocks everywhere, once wave C has moved the screens onto the kit.
   LAB_V7_BLOCKING: "kit"
+  # Q4 journeys (apps/desktop/ui/tests/perf/README.md, "Q4 in CI"): report, goals or all, or per engine (chromium=goals). Each step up
+  # follows a set count of clean runs, never a date: report -> chromium=goals -> webkit-cpu goals too -> all (numbers).
+  Q4_BLOCKING: "report"
   # The toolchain CI builds with (see docs/RELEASING.md). RUSTUP_TOOLCHAIN overrides rust-toolchain.toml's "stable".
   RUSTUP_TOOLCHAIN: "1.97.0"
   # ubuntu-22.04 on purpose: hx-sandbox needs unprivileged user namespaces, which 24.04 restricts with AppArmor.
@@ -132,6 +139,8 @@ jobs:
         run: scripts/sync-shared-data.sh --check
       - name: generated hx types match the schema
         run: python3 scripts/gen-hx-types.py --check
+      - name: structure lint (R12 file length, R13 comment length; the red lists only shrink)
+        run: node scripts/check-structure.mjs
       - name: vendored contraprova is a byte-exact copy of its pinned commit (ADR-0015)
         # The source repository may be private: add the repository secret CONTRAPROVA_TOKEN (a fine-grained,
         # read-only token for aphesist/contraprova). Without it the default public URL is tried.
@@ -145,6 +154,32 @@ jobs:
           scripts/vendor-contraprova.sh --check
       - name: vendored orb-avatar is a byte-exact copy of its pinned orb3 commit (ADR-0051)
         run: scripts/vendor-orb.sh --check
+
+  q1:
+    # Dead code and duplication (PLAN §6 R12): knip, jscpd, cargo-machete and vulture at pinned versions (scripts/check-q1.mjs).
+    # Today's findings are red lists in scripts/q1-red.json that only shrink; no Rust toolchain is needed.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/ui/pnpm-lock.yaml
+      - name: the UI's packages (knip and jscpd are pinned there; knip resolves imports and reads the Vite and Vitest configs)
+        working-directory: apps/desktop/ui
+        run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: vulture
+        run: python -m pip install vulture==2.16
+      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960  # v2.90.13
+        with: { tool: cargo-machete@0.9.1 }
+      - name: knip, jscpd, cargo-machete and vulture (a new finding fails; a fixed one fails until the list is lowered)
+        run: node scripts/check-q1.mjs
 
   rust:
     runs-on: ubuntu-22.04
@@ -585,3 +620,130 @@ jobs:
           name: lab-orbs-report
           path: apps/desktop/ui/lab-report-orbs/
           retention-days: 14
+
+
+  changes:
+    # the journeys run when the UI or this workflow changed, and on demand
+    runs-on: ubuntu-24.04
+    outputs:
+      ui: ${{ steps.diff.outputs.ui }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: diff
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "ui=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --name-only "$base" HEAD | grep -qE '^(apps/desktop/ui/|\.github/workflows/ci\.yml$)'; then echo "ui=true"; else echo "ui=false"; fi >> "$GITHUB_OUTPUT"
+
+  journeys:
+    # Q4 (PLAN.md section 7): J1-J16 on the e2e build, one engine per job, one journey at a time; Q4_BLOCKING decides what fails.
+    # Findings go to the job summary and the artefact; a finding fails only if a rerun of its journeys fails too.
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit-cpu]
+        run: ${{ fromJSON(inputs.q4_record && '[1,2,3]' || '[1]') }}
+        include:
+          - engine: chromium
+            passes: timing,rest,sample,reduced
+          - engine: webkit-cpu
+            passes: timing,rest,sample,probe
+    defaults:
+      run:
+        working-directory: apps/desktop/ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/ui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium (cached by Playwright's version)
+        if: matrix.engine == 'chromium'
+        id: pw-version
+        run: echo "v=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: matrix.engine == 'chromium'
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu-24.04-${{ steps.pw-version.outputs.v }}
+      - run: pnpm exec playwright install --with-deps chromium
+        if: matrix.engine == 'chromium' && steps.pw-cache.outputs.cache-hit != 'true'
+      - run: pnpm exec playwright install-deps chromium
+        if: matrix.engine == 'chromium' && steps.pw-cache.outputs.cache-hit == 'true'
+      # the system Python's gi with WebKit2 4.1, Xvfb, XTest for the wheel clicks; ffmpeg is the grab (strips are skipped here)
+      - name: WebKitGTK, PyGObject and Xvfb
+        if: matrix.engine == 'webkit-cpu'
+        run: sudo apt-get update && sudo apt-get install -y gir1.2-webkit2-4.1 python3-gi xvfb libxtst6 ffmpeg
+      - run: pnpm exec vite build --mode e2e
+      # timing three times, each number the middle run; no strips. About 25 minutes for Chromium, 40 for WebKitGTK
+      - name: the journeys J1-J16
+        run: >-
+          node tests/perf/run.mjs --journeys --engines ${{ matrix.engine }} --passes ${{ matrix.passes }} --repeat 3
+          --python /usr/bin/python3 --out q4-report/journeys-${{ matrix.engine }}.json
+      # the clean-run count of this branch (a cache holds the last one; a pull request starts from its base branch's)
+      - uses: actions/cache/restore@v4
+        with:
+          path: apps/desktop/ui/q4-streak
+          key: q4-streak-${{ matrix.engine }}-${{ github.run_id }}-${{ matrix.run }}
+          restore-keys: q4-streak-${{ matrix.engine }}-
+      - name: goals against the red list, numbers against the baseline (runner class gha-ubuntu-24.04)
+        id: check
+        continue-on-error: true
+        run: >-
+          node tests/perf/journey-check.mjs --dir q4-report --engines ${{ matrix.engine }} --class gha-ubuntu-24.04
+          --streak q4-streak/${{ matrix.engine }}.json
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('apps/desktop/ui/q4-streak/*.json') != ''
+        with:
+          path: apps/desktop/ui/q4-streak
+          key: q4-streak-${{ matrix.engine }}-${{ github.run_id }}-${{ matrix.run }}
+      # no retry list: no baseline, or more than four journeys flagged
+      - name: the journeys with a finding, once more
+        if: steps.check.outcome == 'failure'
+        run: |
+          j=$(cat q4-report/q4-retry-${{ matrix.engine }}.txt 2>/dev/null || true)
+          if [ -z "$j" ]; then exit 1; fi
+          node tests/perf/run.mjs --scenarios "$j" --engines ${{ matrix.engine }} --passes ${{ matrix.passes }} --repeat 3 \
+            --python /usr/bin/python3 --out q4-report/retry/journeys-${{ matrix.engine }}.json
+          node tests/perf/journey-check.mjs --dir q4-report/retry --journeys "$j" --engines ${{ matrix.engine }} --class gha-ubuntu-24.04
+      # the report, the verdict and the baseline this run would record (baseline/<class>/)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: q4-journeys-${{ matrix.engine }}-${{ matrix.run }}
+          path: apps/desktop/ui/q4-report/
+          retention-days: 30
+
+  journeys-baseline:
+    # q4_record: one baseline per engine from the three runs (--init); a maintainer commits it to tests/perf/baselines/gha-ubuntu-24.04/
+    needs: journeys
+    if: always() && inputs.q4_record
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: q4-journeys-*, path: q4 }
+      - name: --init over the three runs of each engine
+        run: |
+          for e in chromium webkit-cpu; do
+            node apps/desktop/ui/tests/perf/journey-check.mjs --class gha-ubuntu-24.04 --engines "$e" --init \
+              --dir "q4/q4-journeys-$e-1,q4/q4-journeys-$e-2,q4/q4-journeys-$e-3"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: q4-baseline-gha-ubuntu-24.04
+          path: apps/desktop/ui/tests/perf/baselines/gha-ubuntu-24.04/
