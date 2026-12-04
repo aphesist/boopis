@@ -435,6 +435,35 @@ impl<'a> Live<'a> {
         }
     }
 
+    /// Move out of the way a folder under `profiles/` that no bot lives in: a profile the engine began and never finished,
+    /// or one a failed apply left. The engine's `profiles.create` refuses a name whose folder exists ("already exists"), and
+    /// the app's list shows only folders with a profile's marks, so such a name was planned as new and could never be made.
+    /// An empty folder is removed; one with something in it is renamed beside the others (`.stale-<name>-<ms>`, which no list
+    /// reads), so nothing is lost.
+    fn clear_stale(&self, name: &str) -> Result<()> {
+        bots::check_name(name)?;
+        let dir = self.layout.root.join("profiles").join(name);
+        if !dir.is_dir() || self.layout.bots().iter().any(|b| b == name) {
+            return Ok(());
+        }
+        let in_the_way = |e: &std::io::Error| {
+            tracing::warn!(error = %e, bot = name, "a leftover folder could not be moved out of the way");
+            Error::Bots(
+                "hx.bots.exists",
+                format!("A leftover folder for {name} could not be moved out of the way."),
+            )
+        };
+        if std::fs::remove_dir(&dir).is_ok() {
+            return Ok(());
+        }
+        let aside = self
+            .layout
+            .root
+            .join("profiles")
+            .join(format!(".stale-{name}-{}", boopis_hostops::now_ms()));
+        std::fs::rename(&dir, &aside).map_err(|e| in_the_way(&e))
+    }
+
     async fn prepare(&self, name: &str, fresh: bool) -> Result<()> {
         let done = self.service.prepare(&self.layout, name, fresh).await?;
         if done.problems.is_empty() {
@@ -446,6 +475,16 @@ impl<'a> Live<'a> {
             ))
         }
     }
+}
+
+/// Say how long one step of making a bot took (the log, at `info`): where the time of a team goes is read from here.
+fn took(bot: &str, step: &str, began: std::time::Instant) {
+    tracing::info!(
+        bot,
+        step,
+        ms = began.elapsed().as_millis(),
+        "a step of making a bot"
+    );
 }
 
 fn text(v: &Value, key: &str) -> String {
@@ -523,8 +562,13 @@ impl Backend for Live<'_> {
                 if let Some(a) = &asked {
                     self.check_reach(name, a, false).await?;
                 }
+                // A folder nobody lives in (a making that was cut short) is moved out of the way: the engine refuses a name
+                // whose folder exists, and the roster does not list it.
+                self.clear_stale(name)?;
+                let began = std::time::Instant::now();
                 // Made on the main profile's model; its own is set below, once its home has its provider's plugin.
                 self.root.call("profiles.create", params).await?;
+                took(name, "the engine made the profile", began);
                 let (provider, model) = asked.clone().unwrap_or_default();
                 let gov = bot.governed == Some(true);
                 if gov && !crate::frontier::is_frontier(&provider, &model) {
@@ -540,14 +584,20 @@ impl Backend for Live<'_> {
                 if let Some(l) = &bot.look {
                     body["look"] = json!({"shape": l.shape, "color": l.color});
                 }
+                let began = std::time::Instant::now();
                 self.plugin("bots.write", body).await?;
+                took(name, "boopis kept its record", began);
+                let began = std::time::Instant::now();
                 self.prepare(name, true).await?;
+                took(name, "it was prepared", began);
                 if let Some(a) = &asked {
+                    let began = std::time::Instant::now();
                     self.write_model(name, a).await.map_err(|e| {
                         Error::Bots("hx.bots.not_saved", format!("{name} was made, but {e}"))
                     })?;
                     // its ladder follows its model
                     self.prepare(name, false).await?;
+                    took(name, "its model was set and it was prepared again", began);
                 }
                 if let Some(n) = bot.max_turns {
                     self.service

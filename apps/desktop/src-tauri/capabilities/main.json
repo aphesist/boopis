@@ -123,6 +123,7 @@
     "allow-team-plans-list",
     "allow-team-plan-get",
     "allow-team-plan-apply",
+    "allow-team-plan-retry",
     "allow-team-plan-reject",
     "allow-team-plan-undo",
     "allow-house-jobs",

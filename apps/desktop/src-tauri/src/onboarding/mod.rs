@@ -10,7 +10,9 @@
 //!   the plan makes work there; a container's image download is the setup watch.
 //! - **Propose** ([`propose`]): a real turn of the main bot, asked for a starter team; the plan arrives through team ops (its
 //!   `house_propose_team` tool, the host-ops channel's `team.plan`), so it is a plan like any other, applied only by the
-//!   owner's hold. The turn names the job `onboarding`, and the plan of that job is the answer.
+//!   owner's hold. The turn names the job `onboarding`, and the plan of that job is the answer. While it waits, the host says
+//!   what the main bot is doing (`propose-progress-event`: `asked`, `thinking`, `tool`, `ready`, `failed`) from the local
+//!   API's presence of the bot, and a turn that ends without a plan is asked once more before it is called a failure.
 //! - **The connector** ([`connector`]): one connector of the store's own collection that the plan's bots would use, picked by
 //!   a fixed rule from what the plan says and what the collection says, or none.
 //!
@@ -34,8 +36,13 @@ use serde_json::{Value, json};
 pub const CAPABILITY: &str = "onboarding-v1";
 /// The job the main bot's onboarding plan belongs to (its tool's `job_id`).
 pub const JOB: &str = "onboarding";
-/// How long `propose` waits for the main bot's plan.
-pub const PROPOSE_WAIT: Duration = Duration::from_mins(3);
+/// How long `propose` waits for the main bot's plan, the second ask included: a turn with a tool call is seconds on a good
+/// model and a minute on a slow one, so anything longer is a turn that is not going to come back.
+pub const PROPOSE_WAIT: Duration = Duration::from_secs(100);
+/// How long a turn that has ended is given for its plan to arrive before it is called an answer with no team.
+const AFTER_END: Duration = Duration::from_secs(3);
+/// A second ask is made only while at least this much of the wait is left.
+const SECOND_ASK_NEEDS: Duration = Duration::from_secs(30);
 /// The id of the one place that exists today.
 pub const HERE: &str = "here";
 const FILE: &str = "onboarding.json";
@@ -247,11 +254,31 @@ pub fn places() -> Vec<Value> {
     ]
 }
 
+/// What the main bot's turn is doing, as the host sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Seen {
+    /// Thinking, or writing words (`tool` is none), or using a tool (`tool` says which, in a few words).
+    Working {
+        /// The tool in use, in words, when one is.
+        tool: Option<String>,
+        /// What it touches, in a few safe words, when it says.
+        detail: Option<String>,
+    },
+    /// The turn ended (it finished, failed or was stopped).
+    Ended,
+}
+
 /// How the window's propose reaches the main bot: one new conversation with it and one message, as the owner's own.
 #[async_trait]
 pub trait Asker: Send + Sync {
     /// Start a conversation with `bot` and send `text` with `submission_id`.
     async fn ask(&self, bot: &str, text: &str, submission_id: &str) -> Result<(), Refusal>;
+
+    /// What `bot` does from now on, where the host can see it; `None` where it cannot (then only a plan or the clock ends
+    /// the wait).
+    fn watch(&self, _bot: &str) -> Option<tokio::sync::mpsc::UnboundedReceiver<Seen>> {
+        None
+    }
 }
 
 /// What the main bot is asked for the goals (the job it names is how its plan is told apart).
@@ -263,13 +290,108 @@ pub fn ask_text(goals: &[String]) -> String {
     )
 }
 
+/// A tool of the main bot's in the words a person reads: its own tool is named by what it does, any other as the host's
+/// presence words it.
+#[must_use]
+pub fn tool_words(tool: &str) -> String {
+    let t = tool.to_ascii_lowercase().replace(' ', "_");
+    if t.contains("house_propose_team") {
+        "Putting the team together".to_owned()
+    } else {
+        tool.to_owned()
+    }
+}
+
+fn event(state: &str, attempt: u32) -> crate::house::ProposeProgressEvent {
+    crate::house::ProposeProgressEvent {
+        state: state.to_owned(),
+        tool: None,
+        detail: None,
+        plan_hash: None,
+        reason: None,
+        attempt,
+    }
+}
+
+/// How one wait for a plan ended.
+enum Waited {
+    Plan(String),
+    /// The turn ended and no plan came.
+    Ended,
+    /// The clock ran out first.
+    Late,
+}
+
+/// The next thing the watcher says; for ever when there is no watcher.
+async fn next(seen: &mut Option<tokio::sync::mpsc::UnboundedReceiver<Seen>>) -> Option<Seen> {
+    match seen {
+        Some(rx) => rx.recv().await,
+        None => std::future::pending().await,
+    }
+}
+
+/// Wait for the plan of the job [`JOB`] until `deadline`, telling `progress` what the main bot does meanwhile.
+async fn wait_for_plan(
+    ledger: &Ledger,
+    house: &crate::house::House,
+    proposals: &mut tokio::sync::broadcast::Receiver<String>,
+    seen: &mut Option<tokio::sync::mpsc::UnboundedReceiver<Seen>>,
+    deadline: tokio::time::Instant,
+    attempt: u32,
+    progress: &(dyn Fn(&crate::house::ProposeProgressEvent) + Sync),
+) -> Result<Waited, Refusal> {
+    let mut active = false;
+    let mut ended: Option<tokio::time::Instant> = None;
+    loop {
+        let until = ended.map_or(deadline, |e| e.min(deadline));
+        tokio::select! {
+            got = proposals.recv() => {
+                let hash = match got {
+                    Ok(hash) => hash,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return Ok(Waited::Late),
+                };
+                let Some(doc) = house.plans().get(&hash) else { continue };
+                if doc["job_id"] == JOB && doc["state"] == "proposed" {
+                    ledger.keep_plan(&hash, boopis_hostops::now_ms())?;
+                    return Ok(Waited::Plan(hash));
+                }
+            }
+            said = next(seen) => match said {
+                Some(Seen::Working { tool, detail }) => {
+                    active = true;
+                    ended = None;
+                    let mut e = event(if tool.is_some() { "tool" } else { "thinking" }, attempt);
+                    e.tool = tool.as_deref().map(tool_words);
+                    e.detail = detail;
+                    progress(&e);
+                }
+                Some(Seen::Ended) => {
+                    if active && ended.is_none() {
+                        ended = Some(tokio::time::Instant::now() + AFTER_END);
+                    }
+                }
+                None => *seen = None,
+            },
+            () = tokio::time::sleep_until(until) => {
+                return Ok(if ended.is_some() { Waited::Ended } else { Waited::Late });
+            }
+        }
+    }
+}
+
 /// Ask the main bot for a starter team for `goals` and wait for its plan: a real turn on its profile, whose plan arrives
 /// through team ops (`team.plan`), with `job_id` [`JOB`]. Keeps the goals first and the plan's hash after. `main_ready` says
-/// the main bot exists and is marked; `wait` is how long its turn may take.
+/// the main bot exists and is marked; `wait` is how long its turns may take in all.
+///
+/// `progress` hears each step as it happens: `asked`, then `thinking` and `tool` while the main bot works, then `ready` with
+/// the plan's hash or `failed` with the reason. A turn that ends without a plan is asked once more (the main bot's tool was not
+/// there yet, or the model did not call it) while at least half a minute of `wait` is left; a second end is a failure, and so
+/// is the clock.
 ///
 /// # Errors
 /// `hx.invalid_params` for goals that do not fit; `hx.bots.not_found` when the main bot is not there yet;
-/// `hx.host.unavailable` when no plan came in time; the asker's refusal.
+/// `hx.host.unavailable` when no plan came in time or the main bot answered without one; the asker's refusal.
 pub async fn propose(
     ledger: &Ledger,
     house: &crate::house::House,
@@ -277,6 +399,46 @@ pub async fn propose(
     main_ready: bool,
     goals: &[String],
     wait: Duration,
+    progress: &(dyn Fn(&crate::house::ProposeProgressEvent) + Sync),
+) -> Result<String, Refusal> {
+    let mut attempt = 1;
+    let result = ask_for_team(
+        ledger,
+        house,
+        asker,
+        main_ready,
+        goals,
+        wait,
+        &mut attempt,
+        progress,
+    )
+    .await;
+    let done = match &result {
+        Ok(hash) => {
+            let mut e = event("ready", attempt);
+            e.plan_hash = Some(hash.clone());
+            e
+        }
+        Err(r) => {
+            let mut e = event("failed", attempt);
+            e.reason = Some(r.message.clone());
+            e
+        }
+    };
+    progress(&done);
+    result
+}
+
+#[allow(clippy::too_many_arguments)] // `propose`'s own, with the attempt it counts
+async fn ask_for_team(
+    ledger: &Ledger,
+    house: &crate::house::House,
+    asker: &dyn Asker,
+    main_ready: bool,
+    goals: &[String],
+    wait: Duration,
+    attempt: &mut u32,
+    progress: &(dyn Fn(&crate::house::ProposeProgressEvent) + Sync),
 ) -> Result<String, Refusal> {
     let goals = goals_of(&json!(goals))?;
     if goals.is_empty() {
@@ -292,30 +454,53 @@ pub async fn propose(
     ledger.answer("goals", &json!(goals), now)?;
     // listening before the turn starts: the plan can come back before `ask` returns
     let mut proposals = house.proposals();
-    let key = format!("house/{JOB}/{now}");
-    asker
-        .ask(
-            crate::bots::main::NAME,
-            &ask_text(&goals),
-            &boopis_hostops::protocol::submission_id(&key),
-        )
-        .await?;
-    let late = || Refusal::new("hx.host.unavailable", "No team came back. Try again.");
     let deadline = tokio::time::Instant::now() + wait;
     loop {
-        let hash = match tokio::time::timeout_at(deadline, proposals.recv()).await {
-            Ok(Ok(hash)) => hash,
-            Ok(Err(tokio::sync::broadcast::error::RecvError::Lagged(_))) => continue,
-            Err(_) | Ok(Err(tokio::sync::broadcast::error::RecvError::Closed)) => {
-                return Err(late());
+        let key = if *attempt == 1 {
+            format!("house/{JOB}/{now}")
+        } else {
+            format!("house/{JOB}/{now}/{attempt}")
+        };
+        let mut seen = asker.watch(crate::bots::main::NAME);
+        progress(&event("asked", *attempt));
+        asker
+            .ask(
+                crate::bots::main::NAME,
+                &ask_text(&goals),
+                &boopis_hostops::protocol::submission_id(&key),
+            )
+            .await?;
+        match wait_for_plan(
+            ledger,
+            house,
+            &mut proposals,
+            &mut seen,
+            deadline,
+            *attempt,
+            progress,
+        )
+        .await?
+        {
+            Waited::Plan(hash) => return Ok(hash),
+            Waited::Ended
+                if *attempt == 1
+                    && deadline.saturating_duration_since(tokio::time::Instant::now())
+                        >= SECOND_ASK_NEEDS =>
+            {
+                *attempt = 2;
             }
-        };
-        let Some(doc) = house.plans().get(&hash) else {
-            continue;
-        };
-        if doc["job_id"] == JOB && doc["state"] == "proposed" {
-            ledger.keep_plan(&hash, boopis_hostops::now_ms())?;
-            return Ok(hash);
+            Waited::Ended => {
+                return Err(Refusal::new(
+                    "hx.host.unavailable",
+                    "boopis answered without a team. Try again.",
+                ));
+            }
+            Waited::Late => {
+                return Err(Refusal::new(
+                    "hx.host.unavailable",
+                    "boopis took too long to put a team together. Try again.",
+                ));
+            }
         }
     }
 }

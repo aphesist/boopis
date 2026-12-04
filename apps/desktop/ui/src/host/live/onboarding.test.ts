@@ -1,6 +1,6 @@
 /* The first run's bot part read from the desktop host (ADR-0066): offered only with `onboarding-v1`, each answer passed as given. */
 import { describe, expect, it, vi } from 'vitest';
-import { onboardingSource } from './onboarding';
+import { onboardingSource, proposeFrom } from './onboarding';
 import type { OnboardingDeps } from './onboarding';
 
 const deps = (o: Partial<OnboardingDeps> = {}): OnboardingDeps => ({
@@ -59,5 +59,30 @@ describe('the onboarding source', () => {
     (cb as unknown as () => void)();
     await new Promise((r) => setTimeout(r, 0));
     expect(src?.setup.get()).toEqual({ label: 'Downloading the bots\' container', done: 2, total: 5 });
+  });
+});
+
+describe('the propose progress', () => {
+  it('reads each of the host\'s steps, and nothing else', () => {
+    expect(proposeFrom({ state: 'asked', tool: null, detail: null, plan_hash: null, reason: null, attempt: 1 })).toEqual({ state: 'asked', attempt: 1 });
+    expect(proposeFrom({ state: 'tool', tool: 'Putting the team together', detail: null, plan_hash: null, reason: null, attempt: 2 })).toEqual({ state: 'tool', tool: 'Putting the team together', attempt: 2 });
+    expect(proposeFrom({ state: 'ready', plan_hash: 'a'.repeat(64), attempt: 1 })).toEqual({ state: 'ready', hash: 'a'.repeat(64), attempt: 1 });
+    expect(proposeFrom({ state: 'failed', reason: 'boopis took too long to put a team together. Try again.', attempt: 2 })).toEqual({ state: 'failed', reason: 'boopis took too long to put a team together. Try again.', attempt: 2 });
+    expect(proposeFrom({ state: 'dancing' })).toBeNull();
+    expect(proposeFrom(null)).toBeNull();
+  });
+  it('is offered only where the host sends the event, and stops listening when told', async () => {
+    expect((await onboardingSource(deps()))?.proposing).toBeUndefined();
+    let send: ((e: unknown) => void) | null = null;
+    const off = vi.fn();
+    const src = await onboardingSource(deps({ onProposing: (cb) => { send = cb; return off; } }));
+    const heard: unknown[] = [];
+    const stop = src?.proposing?.((e) => { heard.push(e); });
+    send!({ state: 'thinking', attempt: 1 });
+    send!({ state: 'nonsense' });
+    send!({ state: 'failed', reason: 'boopis answered without a team. Try again.', attempt: 2 });
+    expect(heard).toEqual([{ state: 'thinking', attempt: 1 }, { state: 'failed', reason: 'boopis answered without a team. Try again.', attempt: 2 }]);
+    stop?.();
+    expect(off).toHaveBeenCalledOnce();
   });
 });

@@ -7,6 +7,11 @@
 //! problems); [`PlanStore::hold`] writes the snapshot and marks it `held`; [`PlanStore::finish`] keeps the report.
 //!
 //! States: `proposed` → `held` → `applied` | `failed`; `proposed` → `rejected` | `expired`; a tampered file → `failed`.
+//! A `failed` plan can be tried again ([`PlanStore::successor`]): a new plan of what is still to do, which names the one it
+//! follows (`retry_of`) and is named by it (`successor`).
+//!
+//! What the window and the model see of an action ([`shown_action`]): `{id, mark, target, what, kind, name?, look?}`, and
+//! once an apply began `state` (`pending`, `making`, `made`, `failed`, `skipped`) and `reason` ([`PlanStore::progress`]).
 
 use std::path::{Path, PathBuf};
 
@@ -123,6 +128,49 @@ fn ops_of(actions: &[Value]) -> Vec<Value> {
         .collect()
 }
 
+/// The bot an action is about (`bot kai` is `kai`).
+fn bot_of(action: &Value) -> Option<&str> {
+    action["target"].as_str()?.strip_prefix("bot ")
+}
+
+/// The look an action gives a bot: the one a new bot is made with, or the one an update changes it to.
+fn look_of(action: &Value) -> Option<Value> {
+    let op = &action["op"];
+    let look = match op["op"].as_str()? {
+        "create_bot" => &op["bot"]["look"],
+        "update_bot" => &op["look"],
+        _ => return None,
+    };
+    (look["shape"].is_string() && look["color"].is_string())
+        .then(|| json!({"shape": look["shape"], "color": look["color"]}))
+}
+
+/// One action as the window and the model see it: `{id, mark, target, what, kind}`, with the bot's `name` and its `look`
+/// (`{shape, color}`) when the action is about a bot, so every planned bot can be drawn before it exists. `id` is the
+/// action's place in the plan (`a0`, `a1`, ...); `kind` is the operation (`create_bot`, `add_connector`, ...).
+#[must_use]
+pub fn shown_action(index: usize, action: &Value) -> Value {
+    let mut out = json!({
+        "id": format!("a{index}"), "mark": action["mark"], "target": action["target"], "what": action["what"],
+        "kind": action["op"]["op"].as_str().unwrap_or("thing"),
+    });
+    if let Some(name) = bot_of(action) {
+        out["name"] = name.into();
+    }
+    if let Some(look) = look_of(action) {
+        out["look"] = look;
+    }
+    out
+}
+
+fn shown_actions(actions: &[Value]) -> Vec<Value> {
+    actions
+        .iter()
+        .enumerate()
+        .map(|(i, a)| shown_action(i, a))
+        .collect()
+}
+
 /// How many bots, rooms, boards and jobs `actions` touch.
 #[must_use]
 pub fn counts(actions: &[Value]) -> Value {
@@ -225,6 +273,11 @@ pub struct Proposal {
     pub only: Option<Vec<String>>,
     /// For an undo: the plan it undoes.
     pub undoes: Option<String>,
+    /// For a retry: the failed plan it follows.
+    pub retry_of: Option<String>,
+    /// The bots of the fragment that are there already and stay as they are, `{name, look?}`: the card says so, and the bot
+    /// that planned is told.
+    pub kept: Vec<Value>,
 }
 
 /// Whether `hash` is a plan hash (64 lowercase hex).
@@ -294,22 +347,33 @@ impl PlanStore {
     /// `hx.host.store_failed` when the file cannot be written.
     pub fn propose(&self, p: &Proposal, now: u64) -> Result<Value, Refusal> {
         let hash = plan_hash(&ops_of(&p.actions), &p.base_export_hash);
-        let shown: Vec<Value> = p
-            .actions
-            .iter()
-            .map(|a| json!({"mark": a["mark"], "target": a["target"], "what": a["what"]}))
-            .collect();
         let mut answer = json!({
             "plan_hash": hash,
             "base_export_hash": p.base_export_hash,
-            "plan": {"actions": shown, "problems": p.problems, "notes": p.notes},
+            "plan": {"actions": shown_actions(&p.actions), "problems": p.problems, "notes": p.notes, "kept": p.kept},
             "state": "nothing_to_do",
             "expires_at": Value::Null,
         });
         if p.actions.is_empty() {
             return Ok(answer);
         }
-        let doc = if let Some(d) = self.get(&hash) {
+        let doc = if let Some(mut d) = self.get(&hash) {
+            // a retry that plans what an earlier try planned: that plan, opened again (its report and progress are the
+            // earlier try's and go)
+            if p.retry_of.is_some() && d["state"] == "failed" {
+                d["state"] = "proposed".into();
+                d["created_ms"] = now.into();
+                d["created_at"] = rfc3339(now).into();
+                d["expires_ms"] = (now + TTL_MS).into();
+                d["expires_at"] = rfc3339(now + TTL_MS).into();
+                d["attempts"] = (d["attempts"].as_u64().unwrap_or(1) + 1).into();
+                if let Some(m) = d.as_object_mut() {
+                    m.remove("report");
+                    m.remove("progress");
+                    m.remove("successor");
+                }
+                self.save(&d)?;
+            }
             d
         } else {
             let mut doc = json!({
@@ -321,7 +385,7 @@ impl PlanStore {
                 "fragment": p.fragment,
                 "merged": p.merged,
                 "prune": p.prune,
-                "plan": {"actions": p.actions, "problems": p.problems, "notes": p.notes},
+                "plan": {"actions": p.actions, "problems": p.problems, "notes": p.notes, "kept": p.kept},
                 "lints": [],
                 "estimate": Value::Null,
                 "state": "proposed",
@@ -338,6 +402,9 @@ impl PlanStore {
             }
             if let Some(u) = &p.undoes {
                 doc["undoes"] = u.as_str().into();
+            }
+            if let Some(r) = p.retry_of.as_ref().filter(|r| **r != hash) {
+                doc["retry_of"] = r.as_str().into();
             }
             self.save(&doc)?;
             doc
@@ -396,12 +463,19 @@ impl PlanStore {
     #[must_use]
     pub fn public(&self, hash: &str, now: u64) -> Option<Value> {
         let d = self.get(hash)?;
-        let actions: Vec<Value> = d["plan"]["actions"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|a| json!({"mark": a["mark"], "target": a["target"], "what": a["what"]}))
-            .collect();
+        let mut actions = shown_actions(
+            d["plan"]["actions"]
+                .as_array()
+                .map_or(&[][..], Vec::as_slice),
+        );
+        for step in d["progress"].as_array().into_iter().flatten() {
+            if let Some(a) = actions.iter_mut().find(|a| a["id"] == step["id"]) {
+                a["state"] = step["state"].clone();
+                if let Some(reason) = step["reason"].as_str() {
+                    a["reason"] = reason.into();
+                }
+            }
+        }
         Some(json!({
             "plan_hash": d["plan_hash"], "title": d["title"], "reason": d["reason"],
             "job_id": d.get("job_id").cloned().unwrap_or(Value::Null),
@@ -411,6 +485,9 @@ impl PlanStore {
             "report": d.get("report").cloned().unwrap_or(Value::Null),
             "answered_by": d.get("answered_by").cloned().unwrap_or(Value::Null),
             "undoes": d.get("undoes").cloned().unwrap_or(Value::Null),
+            "retry_of": d.get("retry_of").cloned().unwrap_or(Value::Null),
+            "successor": d.get("successor").cloned().unwrap_or(Value::Null),
+            "kept": d["plan"].get("kept").cloned().unwrap_or_else(|| json!([])),
             "words": d.get("words").cloned().unwrap_or(Value::Null),
             "permanent": d["plan"]["actions"].as_array().is_some_and(|a| a.iter().any(|x| x["mark"] == "-" && x["target"].as_str().is_some_and(|t| t.starts_with("room ")))),
         }))
@@ -529,6 +606,88 @@ impl PlanStore {
         Ok(doc)
     }
 
+    /// Every action of the plan `hash` is `pending`, before the first one begins (the apply's progress, shown by [`Self::public`]).
+    ///
+    /// # Errors
+    /// `hx.team.plan_not_found`, `hx.host.store_failed`.
+    pub fn start_progress(&self, hash: &str) -> Result<(), Refusal> {
+        let mut doc = self.get(hash).ok_or_else(no_plan)?;
+        let steps: Vec<Value> = (0..doc["plan"]["actions"].as_array().map_or(0, Vec::len))
+            .map(|i| json!({"id": format!("a{i}"), "state": "pending", "reason": Value::Null}))
+            .collect();
+        doc["progress"] = Value::Array(steps);
+        self.save(&doc)
+    }
+
+    /// One action's progress: `state` is `pending`, `making`, `made`, `failed` or `skipped`; `reason` says why in plain words
+    /// for the last two.
+    ///
+    /// # Errors
+    /// `hx.team.plan_not_found`, `hx.host.store_failed`.
+    pub fn progress(
+        &self,
+        hash: &str,
+        id: &str,
+        state: &str,
+        reason: Option<&str>,
+    ) -> Result<(), Refusal> {
+        let mut doc = self.get(hash).ok_or_else(no_plan)?;
+        let reason = reason.map_or(Value::Null, |r| Value::String(r.to_owned()));
+        if let Some(steps) = doc["progress"].as_array_mut() {
+            if let Some(step) = steps.iter_mut().find(|s| s["id"] == id) {
+                step["state"] = state.into();
+                step["reason"] = reason;
+            }
+            self.save(&doc)?;
+        }
+        Ok(())
+    }
+
+    /// Make `successor` the plan that follows the failed plan `hash` (the window follows it from the failed plan's card).
+    ///
+    /// # Errors
+    /// `hx.team.plan_not_found`, `hx.host.store_failed`.
+    pub fn follow(&self, hash: &str, successor: &str) -> Result<(), Refusal> {
+        let mut doc = self.get(hash).ok_or_else(no_plan)?;
+        if hash == successor {
+            return Ok(());
+        }
+        doc["successor"] = successor.into();
+        self.save(&doc)
+    }
+
+    /// A plan still `held` when the app starts was cut short (the app closed, or the apply was killed): it is `failed`, with
+    /// what was done kept, so it can be tried again. How many.
+    #[must_use = "how many plans were cut short"]
+    pub fn recover_held(&self, now: u64) -> usize {
+        let mut n = 0;
+        for mut d in self.all() {
+            if d["state"] != "held" {
+                continue;
+            }
+            let done: Vec<Value> = d["progress"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|s| {
+                    let mut s = s.clone();
+                    if s["state"] == "pending" || s["state"] == "making" {
+                        s["state"] = "failed".into();
+                        s["reason"] = "boopis closed before it was made.".into();
+                    }
+                    s
+                })
+                .collect();
+            d["progress"] = Value::Array(done);
+            d["report"] = json!({"done": [], "warnings": [], "summary": "boopis closed before it finished.", "interrupted": true});
+            d["answered_by"] = json!({"surface": "gui", "at": rfc3339(now)});
+            if self.set_state(&mut d, "failed").is_ok() {
+                n += 1;
+            }
+        }
+        n
+    }
+
     /// The owner says no; `words` are kept for the bot to read.
     ///
     /// # Errors
@@ -581,6 +740,9 @@ fn expired(doc: &Value, now: u64) -> bool {
 fn shown_state(doc: &Value, now: u64) -> Value {
     if doc["state"] == "proposed" && expired(doc, now) {
         "expired".into()
+    } else if doc["state"] == "held" {
+        // held is the moment between the hold and the report: the actions are being done
+        "applying".into()
     } else {
         doc["state"].clone()
     }

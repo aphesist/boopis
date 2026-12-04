@@ -30,7 +30,7 @@ ROLE = "Your main bot. It makes and runs the others."
 #: the logomark's look: its squircle (the app draws the main bot in the theme's ink whatever the colour says)
 LOOK = {"shape": "squircle", "color": "#1d1d1f"}
 SKILL_NAME = "boopis-team"
-SKILL_VERSION = 1
+SKILL_VERSION = 2
 _MARK = re.compile(r"^<!-- boopis-managed: (\d+) -->$", re.MULTILINE)
 
 SOUL = """\
@@ -73,10 +73,13 @@ button on it.
    circle, squircle, soft, wide, tall, bean, drop, ghost, triangle, hexagon, diamond, cloud, clover, flower, star; a
    `#rrggbb` colour). Leave `model` out: a new bot works on the owner's own model. Never name the bot `boopis`: that
    is you.
-3. **A starter team** has one bot per goal the owner picked, three at most, and no rooms, boards or jobs unless asked.
-4. **Pass `job_id`** when the message you were given names one, exactly as written.
-5. **After the call**, say in one sentence what the plan makes. If the call is refused, say why in one sentence and
-   stop.
+3. **A bot that is there already is never new.** The owner may have a bot with the name you chose. The plan keeps it
+   (or updates its role or look), and the answer lists it under `kept`: say it is already there, and give a bot you
+   do mean to be new another name. Only the bots under `actions` are made.
+4. **A starter team** has one bot per goal the owner picked, three at most, and no rooms, boards or jobs unless asked.
+5. **Pass `job_id`** when the message you were given names one, exactly as written.
+6. **After the call**, say in one sentence what the plan makes. If the call is refused, say why in one sentence and
+   stop. If it says the app could not be reached, call it again once with the same plan.
 """
 
 

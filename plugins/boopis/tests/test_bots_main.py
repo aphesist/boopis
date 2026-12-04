@@ -256,3 +256,143 @@ def test_the_tool_is_quiet_and_never_reviewed() -> None:
 
     assert "house_propose_team" in load().quiet_tools
     assert "house_propose_team" in tables().inert
+
+
+def _serve(path: str, plan: dict[str, Any] | None = None, state: str = "proposed") -> socket.socket:
+    """A host that comes up on ``path`` now: answers the probe and `team.plan`."""
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(path)
+    server.listen(4)
+
+    def loop() -> None:
+        while True:
+            try:
+                conn, _ = server.accept()
+            except OSError:
+                return
+            with conn:
+                buf = b""
+                while b"\n" not in buf:
+                    chunk = conn.recv(65536)
+                    if not chunk:
+                        break
+                    buf += chunk
+                req = json.loads(buf.split(b"\n")[0])
+                result: dict[str, Any] = {"jobs": []}
+                if req["op"] == "team.plan":
+                    result = {
+                        "plan_hash": "b" * 64,
+                        "state": state,
+                        "plan": plan or {"actions": [], "problems": [], "notes": [], "kept": []},
+                        "expires_at": "x",
+                    }
+                conn.sendall(
+                    (json.dumps({"v": 1, "protocol": ch.PROTOCOL, "ok": True, "result": result}) + "\n").encode()
+                )
+
+    threading.Thread(target=loop, daemon=True).start()
+    return server
+
+
+def test_a_host_that_comes_up_after_the_load_probe_still_gets_the_tool_and_its_plan(
+    root: Path,
+    svc: BotService,
+    at_home: Callable[[str], None],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The race: the probe at load ran before the host's listener was up, so it never answered. The tool must not stay
+    hidden, the first ask must say plainly to ask again, and the next ask must reach the host."""
+    if sys.platform == "win32":
+        pytest.skip("the channel is a Unix socket")
+    monkeypatch.delitem(sys.modules, ch.SLOT, raising=False)
+    monkeypatch.setattr(ch, "RETRY_AFTER_S", 0.0)
+    path = str(tmp_path / "late.sock")
+    monkeypatch.setenv(ch.SOCKET_ENV, path)
+    monkeypatch.setenv(ch.TOKEN_ENV, "tok")
+    make_profile(root, "boopis")
+    svc.mark_main()
+    at_home("boopis")
+    assert ch.capture_environment() is not None
+    assert not ch.probe(), "nothing listens yet: the probe at load lost the race"
+    assert not ch.available()
+    assert house.house_ready(), "the tool is offered: the app started this gateway"
+    out = json.loads(house.propose_team_handler({"fragment": FRAGMENT, "reason": "A team"}))
+    assert out["status"] == "refused" and out["retry"] is True and out["code"] == "hx.host.unavailable"
+    assert "ask again" in out["error"].lower() and "hermes" not in out["error"].lower()
+    server = _serve(path)
+    try:
+        out = json.loads(house.propose_team_handler({"fragment": FRAGMENT, "reason": "A team"}))
+        assert out["status"] == "proposed" and out["plan_hash"] == "b" * 64, out
+        assert ch.available(), "the answer is remembered"
+    finally:
+        server.close()
+        sys.modules.pop(ch.SLOT, None)
+
+
+def test_a_miss_is_not_asked_again_at_once_and_a_gateway_without_the_app_asks_nothing(
+    root: Path,
+    svc: BotService,
+    at_home: Callable[[str], None],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delitem(sys.modules, ch.SLOT, raising=False)
+    asked: list[float] = []
+
+    def miss(timeout: float = 0.0) -> bool:
+        asked.append(timeout)
+        sys.modules[ch.SLOT].failed_at = __import__("time").monotonic()  # type: ignore[attr-defined]
+        return False
+
+    monkeypatch.setattr(ch, "probe", miss)
+    assert not ch.ready(), "no host, nothing asked"
+    assert asked == []
+    monkeypatch.setenv(ch.SOCKET_ENV, str(tmp_path / "never.sock"))
+    monkeypatch.setenv(ch.TOKEN_ENV, "tok")
+    assert ch.capture_environment() is not None
+    assert not ch.ready() and len(asked) == 1
+    assert not ch.ready() and len(asked) == 1, "a tool check every turn does not ask every time"
+    monkeypatch.setattr(ch, "RETRY_AFTER_S", 0.0)
+    assert not ch.ready() and len(asked) == 2
+    sys.modules.pop(ch.SLOT, None)
+
+
+def test_a_bot_that_is_there_is_said_to_be_there_and_never_new(
+    root: Path, svc: BotService, at_home: Callable[[str], None], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if sys.platform == "win32":
+        pytest.skip("the channel is a Unix socket")
+    monkeypatch.delitem(sys.modules, ch.SLOT, raising=False)
+    path = str(tmp_path / "kept.sock")
+    monkeypatch.setenv(ch.SOCKET_ENV, path)
+    monkeypatch.setenv(ch.TOKEN_ENV, "tok")
+    make_profile(root, "boopis")
+    svc.mark_main()
+    at_home("boopis")
+    plan = {
+        "actions": [{"id": "a0", "mark": "+", "target": "bot pixel", "kind": "create_bot", "name": "pixel"}],
+        "problems": [],
+        "notes": [],
+        "kept": [{"name": "kai", "look": {"shape": "circle", "color": "#4fc9a8"}}],
+    }
+    server = _serve(path, plan)
+    try:
+        out = json.loads(house.propose_team_handler({"fragment": FRAGMENT, "reason": "A team"}))
+        assert out["plan"]["kept"][0]["name"] == "kai"
+        assert "kai is already there" in out["next"] and "only the bots in the plan's actions are new" in out["next"]
+    finally:
+        server.close()
+    server = _serve(
+        str(tmp_path / "none.sock"), {"actions": [], "kept": [{"name": "kai"}, {"name": "iris"}]}, "nothing_to_do"
+    )
+    try:
+        monkeypatch.setenv(ch.SOCKET_ENV, str(tmp_path / "none.sock"))
+        sys.modules.pop(ch.SLOT, None)
+        monkeypatch.setenv(ch.TOKEN_ENV, "tok")
+        out = json.loads(house.propose_team_handler({"fragment": FRAGMENT, "reason": "A team"}))
+        assert out["status"] == "nothing_to_do"
+        assert "kai and iris are already there" in out["next"] and out["next"].startswith("Nothing to make")
+    finally:
+        server.close()
+        sys.modules.pop(ch.SLOT, None)

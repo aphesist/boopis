@@ -1,7 +1,7 @@
 /* The first run's bot part on the desktop host (ADR-0066): the host's `onboarding_*` commands as the data seam's OnboardingSource. The
    provider offers it only when the host says `onboarding-v1` (`host_capabilities`); an older host has no such command, and then there
    is no source and the hand-off stays hidden. Nothing is invented: a field the host did not send is left empty. */
-import type { OnboardingSource } from '../../data/provider';
+import type { OnboardingSource, ProposeProgress } from '../../data/provider';
 import { store } from '../../data/store';
 
 export const CAPABILITY = 'onboarding-v1';
@@ -16,6 +16,16 @@ export interface OnboardingDeps {
   answer(step: string, value: unknown): Promise<unknown>; propose(goals: string[]): Promise<string>; connector(): Promise<unknown>;
   /** the host's place-changed event (ADR-0067: a container's download moving on); returns how to stop listening */
   onPlaceChanged?(cb: () => void): () => void;
+  /** the host's `propose-progress-event` while the boopis bot puts a team together; returns how to stop listening */
+  onProposing?(cb: (e: unknown) => void): () => void;
+}
+const PROPOSING = ['asked', 'thinking', 'tool', 'ready', 'failed'] as const;
+/** a `propose-progress-event` in the data seam's shape; null for anything that is not one */
+export function proposeFrom(e: unknown): ProposeProgress | null {
+  const o = (e && typeof e === 'object' ? e : {}) as Obj, state = str(o['state']) as (typeof PROPOSING)[number];
+  if (!PROPOSING.includes(state)) return null;
+  const tool = str(o['tool']), detail = str(o['detail']), hash = str(o['plan_hash']), reason = str(o['reason']);
+  return { state, attempt: typeof o['attempt'] === 'number' ? o['attempt'] : 1, ...(tool ? { tool } : {}), ...(detail ? { detail } : {}), ...(hash ? { hash } : {}), ...(reason ? { reason } : {}) };
 }
 const why = (e: unknown): Error => new Error(e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e));
 const setupFrom = (v: unknown): { label: string; done: number; total: number } | null => {
@@ -30,7 +40,7 @@ const partOf = (v: unknown): Part | null => { const p = (v && typeof v === 'obje
 export async function onboardingSource(d: OnboardingDeps): Promise<OnboardingSource | null> {
   const caps = await d.capabilities().catch(() => [] as readonly string[]);
   if (!caps.includes(CAPABILITY)) return null;
-  const first = await d.state().catch(() => null);
+  const first = await d.state().catch(() => null), onProposing = d.onProposing?.bind(d);
   const part = store<Part | null>(partOf(first));
   /* the host's setup watch (ADR-0067): a container's image being fetched, `{label, done, total}` in layers; null when nothing is, or
      while the host does not know the total yet */
@@ -57,6 +67,7 @@ export async function onboardingSource(d: OnboardingDeps): Promise<OnboardingSou
     },
     setup,
     async propose(goals) { try { return await d.propose([...goals]); } catch (e) { throw why(e); } },
+    ...(onProposing ? { proposing: (fn: (e: ProposeProgress) => void) => onProposing((e) => { const got = proposeFrom(e); if (got) fn(got); }) } : {}),
     async connector() {
       const o = await d.connector().catch(() => null) as Obj | null;
       const id = str(o?.['id']), name = str(o?.['name']);
