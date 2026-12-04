@@ -512,6 +512,16 @@ export const commands = {
 	 */
 	teamPlanReject: (planHash: string, words: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("team_plan_reject", { planHash, words }, options),
 	/**
+	 *  Try a plan that failed again: only what is still to do is done, as a new plan the old one names (`successor`; the new
+	 *  one's `retry_of` names the old), applied at once, because the owner's hold on "Try again" is the go-ahead. Returns the plan
+	 *  that was applied, with its report, or the failed plan with `nothing_left` when everything is there now. While it runs,
+	 *  `plan-progress-event` tells each action's state, and `plan-successor-event` the plan to follow.
+	 * 
+	 *  Errors: `hx.team.plan_not_found`, `hx.team.plan_not_open` (the plan did not fail), `hx.team.unreadable`,
+	 *  `hx.team.plan_*` as an apply, `hx.host.unavailable`.
+	 */
+	teamPlanRetry: (planHash: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("team_plan_retry", { planHash }, options),
+	/**
 	 *  Plan the way back from an applied plan: a new proposal (`undoes` names this one), applied by the same hold.
 	 * 
 	 *  Errors: `hx.team.plan_not_found`, `hx.team.plan_not_open` (not applied), `hx.team.unreadable`.
@@ -636,7 +646,10 @@ export const events = {
 	engineUpdateEvent: makeEvent<EngineUpdateEvent, EngineUpdateEvent>("engine-update-event"),
 	fileDragEvent: makeEvent<FileDragEvent_Serialize, FileDragEvent_Deserialize>("file-drag-event"),
 	placeChangedEvent: makeEvent<PlaceChangedEvent, PlaceChangedEvent>("place-changed-event"),
+	planProgressEvent: makeEvent<PlanProgressEvent, PlanProgressEvent>("plan-progress-event"),
+	planSuccessorEvent: makeEvent<PlanSuccessorEvent, PlanSuccessorEvent>("plan-successor-event"),
 	plansChangedEvent: makeEvent<PlansChangedEvent, PlansChangedEvent>("plans-changed-event"),
+	proposeProgressEvent: makeEvent<ProposeProgressEvent, ProposeProgressEvent>("propose-progress-event"),
 	providerSigninEvent: makeEvent<ProviderSigninEvent, ProviderSigninEvent>("provider-signin-event"),
 	roomHeldEvent: makeEvent<RoomHeldEvent, RoomHeldEvent>("room-held-event"),
 	rulesChangedOutsideEvent: makeEvent<RulesChangedOutsideEvent, RulesChangedOutsideEvent>("rules-changed-outside-event"),
@@ -2458,6 +2471,39 @@ export type PlaceChangedEvent = {
 	state: string,
 };
 
+/**
+ *  One action of a plan being applied moved on (`team_plan_apply`, `team_plan_retry`). Every action is `pending` when the apply
+ *  begins, then `making`, then `made`, `failed` or `skipped`; a `failed` or `skipped` action carries its `reason` in plain
+ *  words. The plan's file keeps the same (`team_plan_get`: each action's `state` and `reason`).
+ */
+export type PlanProgressEvent = {
+	/**  The plan. */
+	plan_hash: string,
+	/**  The action's id in the plan (`a0`, `a1`, ...), as `team_plan_get` names it. */
+	id: string,
+	/**  The action's place in the plan, from 0. */
+	action: number,
+	/**  What it is about (`bot kai`). */
+	target: string,
+	/**  The bot it is about, when it is about one. */
+	name: string | null,
+	/**  `pending`, `making`, `made`, `failed` or `skipped`. */
+	state: string,
+	/**  Why it failed or was skipped, in plain words. */
+	reason: string | null,
+};
+
+/**
+ *  A failed plan is being tried again as another plan (`team_plan_retry`): follow `plan_hash`. It is the same plan when the
+ *  retry plans what the failed one did.
+ */
+export type PlanSuccessorEvent = {
+	/**  The plan that follows. */
+	plan_hash: string,
+	/**  The failed plan it follows. */
+	retry_of: string,
+};
+
 /**  A plan changed: proposed, applied, failed, rejected, expired, or an undo was planned. The plans list shows these. */
 export type PlansChangedEvent = {
 	/**  The plan. */
@@ -2550,6 +2596,26 @@ export type Probe_Serialize = {
 	aliases: string[],
 	/**  How to install it (not installed, or it did not start) or update it (too old), for this computer's system. */
 	install: InstallHint | null,
+};
+
+/**
+ *  The main bot is putting a team together (`onboarding_propose`): `asked`, `thinking`, `tool` (it is using a tool; `tool`
+ *  says which, in words), `ready` (the plan is in `team_plans_list`: `plan_hash`) or `failed` (`reason`, in plain words).
+ *  `attempt` is 1, or 2 when the first answer came back with no plan and boopis asked once more.
+ */
+export type ProposeProgressEvent = {
+	/**  `asked`, `thinking`, `tool`, `ready` or `failed`. */
+	state: string,
+	/**  The tool the main bot is using now, in a few words, while `state` is `tool`. */
+	tool: string | null,
+	/**  What the tool touches, in a few safe words, when it says. */
+	detail: string | null,
+	/**  The plan, when `state` is `ready`. */
+	plan_hash: string | null,
+	/**  Why, when `state` is `failed`. */
+	reason: string | null,
+	/**  Which ask this is: 1, or 2 after a retry. */
+	attempt: number,
 };
 
 /**  Where an item came from and how far that can be checked. */

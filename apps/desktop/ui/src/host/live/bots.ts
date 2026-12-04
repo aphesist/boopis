@@ -58,6 +58,8 @@ export interface LiveBots {
   schedules: SchedulesSource;
   /** the first roster is read (a failure is a note on the list, never a failed start) */
   ready: Promise<void>;
+  /** read the roster now: a bot the host made while the owner watches (its apply tells `made`) is in the list when it says so, not at the next poll */
+  refresh(): Promise<void>;
   /** tests: every read and refresh in flight has finished */
   settled(): Promise<void>;
   /** merged into `provider.info.unavailable` */
@@ -695,7 +697,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
 
   const ready = Promise.all([readModels(), refreshRoster()]).then(() => undefined);
   return {
-    source, schedules: schedulesSource, ready,
+    source, schedules: schedulesSource, ready, refresh: refreshRoster,
     settled: async () => { while (pending.size) await Promise.allSettled([...pending]); },
     unavailable: { ...(deps.linkTo ? {} : { 'bots.send': NO_TEAMMATE_LINK }), 'schedules.runNow': NO_RUN_NOW }
   };
