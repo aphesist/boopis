@@ -425,6 +425,16 @@
   --field-lines-max: 8;
   --dur-spin: 700ms;
   --dur-handoff: 450ms;
+  --dur-land: 680ms;
+  --dur-pick: 660ms;
+  --pick-arc: 40px;
+  --dur-morph: 380ms;
+  --dur-morph-fade: 110ms;
+  --delay-morph-body: 200ms;
+  --delay-morph-fade: 220ms;
+  --delay-morph-wake: 600ms;
+  --delay-morph-happy: 900ms;
+  --delay-morph-tab: 1300ms;
   --dur-word: 350ms;
   --dur-dip: 160ms;
   --ns-top: 64px;

@@ -17,10 +17,10 @@ export function flyIn(to: HTMLElement, from: DOMRect): void {
   const orb = to.querySelector('orb-avatar'), r = to.getBoundingClientRect();
   if (!r.width || typeof to.animate !== 'function') return;
   if (reducedMotion()) { dip(to); return; }
-  const [fx, fy] = centre(from), [tx, ty] = centre(r), k = from.width / r.width, d = dur('--dur-handoff', to);
+  const [fx, fy] = centre(from), [tx, ty] = centre(r), k = from.width / r.width, d = dur('--dur-pick', to), arc = read('--pick-arc', to) || '40px';
   oc(orb, 'spin', 'turntable');
   to.animate([{ transform: `translate(${fx - tx}px, ${fy - ty}px) scale(${k})` }, { transform: 'none' }], { duration: d, easing: ease('--ease-travel', to) });
-  orb?.animate([{ transform: 'none', easing: ease('--ease-out', to) }, { offset: 0.5, transform: 'translateY(-40px)', easing: ease('--ease-io', to) }, { transform: 'none' }], { duration: d, easing: 'linear' });
+  orb?.animate([{ transform: 'none', easing: ease('--ease-out', to) }, { offset: 0.5, transform: `translateY(-${arc})`, easing: ease('--ease-io', to) }, { transform: 'none' }], { duration: d, easing: 'linear' });
   later(d, () => { settle(orb, 'happy'); oc(orb, 'poke', 0.4, { react: false }); later(dur('--dur-hold', to), () => { settle(orb, 'idle'); }); });
 }
 
@@ -41,44 +41,45 @@ export function wakeTeam(box: HTMLElement): void {
 /* ── O-M8, the hand-off: the oo mark on the canvas becomes the boopis bot where it stands, then the bot travels to its chat's head ── */
 let born: DOMRect | null = null, bornEl: HTMLElement | null = null;
 const letGo = (): void => { bornEl?.remove(); bornEl = null; };
-/** the mark's eyes shrink and drop into the body as it grows round them (opaque from its first frame, so never two faces); `orbHTML` is
-    the boopis bot as the chat draws it, at a size. Resolves when the bot stands where the mark stood; `landed` then takes where it is */
-export function morphMark(mark: HTMLElement, orbHTML: (size: number) => string): Promise<void> {
+/** the mark's eyes shrink and drop into the body as it grows round them, never two faces (times from the morph's tokens, ONBOARDING.md);
+    `orbHTML` draws the boopis bot at a size and state. Resolves when the tab is due to switch; `landed` then takes where the bot stands */
+export function morphMark(mark: HTMLElement, orbHTML: (size: number, state?: string) => string): Promise<void> {
   const r = mark.getBoundingClientRect();
   born = r.width ? r : null;
   if (!born || reducedMotion() || typeof mark.animate !== 'function') return Promise.resolve();
   const host = document.createElement('div');
   host.className = 'hx-ob-born'; host.setAttribute('aria-hidden', 'true');
-  host.style.cssText = `left:${String(r.left)}px;top:${String(r.top)}px;width:${String(r.width)}px;height:${String(r.height)}px`;
-  host.innerHTML = orbHTML(Math.round(r.width));
+  /* hidden until its body appears, so the bot is opaque from its first frame and never there before the eyes have started to drop */
+  host.style.cssText = `left:${String(r.left)}px;top:${String(r.top)}px;width:${String(r.width)}px;height:${String(r.height)}px;opacity:0`;
+  host.innerHTML = orbHTML(Math.round(r.width), 'sleeping');
   document.body.append(host);
-  const spring = ease('--spring', mark), grow = dur('--dur-3', mark), lead = dur('--dur-2', mark);
-  mark.animate([{ transform: 'none', opacity: 1 }, { transform: `translateY(${String(r.height * 0.18)}px) scale(.35)`, opacity: 0 }], { duration: grow, easing: spring, fill: 'forwards' });
-  host.animate([{ transform: 'scale(.45)' }, { transform: 'none' }], { duration: grow, delay: lead, easing: spring, fill: 'backwards' });
+  const spring = ease('--spring', mark), grow = dur('--dur-morph', mark), body = dur('--delay-morph-body', mark);
+  mark.animate([{ transform: 'none' }, { transform: `translateY(${String(r.width * 0.18)}px) scale(.35)` }], { duration: grow, easing: spring, fill: 'forwards' });
+  mark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur('--dur-morph-fade', mark), delay: dur('--delay-morph-fade', mark), easing: 'linear', fill: 'forwards' });
+  host.animate([{ opacity: 1, transform: 'scale(.45)' }, { opacity: 1, transform: 'none' }], { duration: grow, delay: body, easing: spring, fill: 'forwards' });
   const orb = host.querySelector('orb-avatar');
   return new Promise((done) => {
-    later(lead + grow, () => { oc(orb, 'emote', 'wake'); });
-    later(lead + grow + dur('--dur-3', mark), () => { settle(orb, 'happy'); oc(orb, 'poke', 0.5, { react: false }); });
+    later(dur('--delay-morph-wake', mark), () => { settle(orb, 'idle'); oc(orb, 'emote', 'wake'); });
+    later(dur('--delay-morph-happy', mark), () => { settle(orb, 'happy'); oc(orb, 'poke', 0.5, { react: false }); });
     /* it stays where it was born until the chat's head takes over (landed), so no frame is without it; never longer than a hold */
-    later(lead + grow + 2 * dur('--dur-3', mark) + lead, () => { born = host.getBoundingClientRect(); bornEl = host; later(dur('--dur-hold', mark), () => { if (bornEl === host) letGo(); }); done(); });
+    later(dur('--delay-morph-tab', mark), () => { born = host.getBoundingClientRect(); bornEl = host; later(dur('--dur-hold', mark), () => { if (bornEl === host) letGo(); }); done(); });
   });
 }
-/** the chat's head orb, once drawn: it travels from where the bot was born (a hop as it lands), and the greeting comes in line by line;
-    false when no hand-off is in flight */
+/** the bot born on the canvas travels to the chat's head (a hop as it lands) while the chat comes in, and the greeting follows line by line;
+    false when no hand-off is in flight. The bot flies in its own layer, so no frame is without it, and the head waits where it lands */
 export function landed(head: HTMLElement | null, lines: readonly HTMLElement[]): boolean {
-  const from = born; born = null;
-  letGo();
-  if (!from || !head) return false;
+  const from = born, fly = bornEl; born = null; bornEl = null;
+  if (!from || !head || !fly) { fly?.remove(); return false; }
   const r = head.getBoundingClientRect();
-  if (!r.width || typeof head.animate !== 'function') return false;
-  if (reducedMotion()) { dip(head); for (const l of lines) dip(l); return true; }
-  const [fx, fy] = centre(from), [tx, ty] = centre(r), travel = dur('--dur-handoff', head);
-  /* it flies over the greeting, which comes after it in the log */
-  const lift = head.parentElement;
-  lift?.setAttribute('data-flying', '');
-  later(travel, () => { lift?.removeAttribute('data-flying'); });
-  head.animate([{ transform: `translate(${fx - tx}px, ${fy - ty}px) scale(${from.width / r.width})` }, { transform: 'none' }], { duration: travel, easing: ease('--ease-travel', head) });
-  later(travel, () => { const o = head.querySelector('orb-avatar'); oc(o, 'poke', 0.45, { react: false }); settle(o, 'happy'); later(dur('--dur-hold', head), () => { settle(o, 'idle'); }); });
+  if (!r.width || typeof head.animate !== 'function' || typeof fly.animate !== 'function') { fly.remove(); return false; }
+  if (reducedMotion()) { fly.remove(); dip(head); for (const l of lines) dip(l); return true; }
+  const [fx, fy] = centre(from), [tx, ty] = centre(r), travel = dur('--dur-land', head);
+  head.style.visibility = 'hidden';
+  fly.animate([{ transform: 'none' }, { transform: `translate(${tx - fx}px, ${ty - fy}px) scale(${r.width / from.width})` }], { duration: travel, easing: ease('--ease-travel', head), fill: 'forwards' });
+  later(travel, () => {
+    head.style.visibility = ''; fly.remove();
+    const o = head.querySelector('orb-avatar'); oc(o, 'poke', 0.45, { react: false }); settle(o, 'happy'); later(dur('--dur-hold', head), () => { settle(o, 'idle'); });
+  });
   lines.forEach((l, i) => {
     l.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: dur('--dur-2', l), delay: travel + i * dur('--dur-3', l), easing: ease('--ease-sharp', l), fill: 'backwards' });
   });

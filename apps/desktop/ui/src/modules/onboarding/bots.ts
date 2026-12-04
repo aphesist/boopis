@@ -122,8 +122,8 @@ async function exchange(src: OnboardingSource, redraw: () => void): Promise<stri
 }
 /* O-B05's download (L-onboard-1): the boopis bot at work beside a real bar and its size; drawn once, then moved in place (followSetup) */
 const BOOPIS = { id: 'boopis', name: 'boopis', state: 'working', attention: null } as never;
-/** the boopis bot as its chat's head draws it, at `size`: what the hand-off's morph grows (session/new.ts) */
-export const boopisOrb = (size: number): string => kit.html.avatar({ bot: { id: 'boopis', name: 'boopis', state: 'idle', attention: null } as never, size, ink: true });
+/** the boopis bot as its chat's head draws it, at `size` (asleep for the hand-off's morph, which wakes it): what the morph grows (session/new.ts) */
+export const boopisOrb = (size: number, state = 'idle'): string => kit.html.avatar({ bot: { id: 'boopis', name: 'boopis', state, attention: null } as never, size, ink: true });
 const gb = (p: { done: number; total: number }): string => (p.done / 1e9).toFixed(1) + ' of ' + (p.total / 1e9).toFixed(1) + ' GB';
 const setupLine = (p: { label: string; done: number; total: number }): string => '<div class="hx-ob__setup" data-ob-setup>' +
   kit.html.statusLine({ kind: 'bot', bot: BOOPIS, phrase: p.label }) + kit.html.progress({ label: p.label, value: { read: p.done, total: p.total }, caption: gb(p) }) + '</div>';

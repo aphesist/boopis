@@ -67,13 +67,15 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     }
   };
   /* the switch (O-H01, clip O-M8): the oo mark becomes the boopis bot where it stands, then the Bots tab opens on its chat (motion.ts) */
-  let switching = false;
+  let switching = false, leaving = false;
   const toBots = (): void => {
     if (switching) return;
     switching = true; window.clearInterval(tick); tick = 0;
     const mark = canvasSlot.querySelector<HTMLElement>('.k7-logomark');
     void (mark ? morphMark(mark, boopisOrb) : Promise.resolve()).then(() => {
       switching = false; handoffClock.due = false; count = null;
+      /* the canvas stays as it is while the tab switches: a plain new-session canvas drawn now would show a second mark under the bot */
+      leaving = true; window.setTimeout(() => { leaving = false; }, tokenMs('--dur-hold', 1000) * 2);
       writeLedger({ sessions: 'done' }); emit('hx:onboarding-bots', { from: 'handoff' });
     });
   };
@@ -122,6 +124,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   return {
     show(v0) {
       last = v0;
+      if (leaving) return;
       const v: LaunchView = { ...v0, firstRun: v0.firstRun !== undefined ? v0.firstRun : firstRunStep(v0, { count }) ?? null };
       /* the hand-off counts down once, then opens Bots by itself (O-H01, the owner's recommended way; Later stops it) */
       if (v.firstRun?.step === 'handoff' && !tick && count !== null) {
@@ -144,7 +147,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
       host.hidden = false;
       root.setAttribute('data-new', '');
     },
-    hide() { host.hidden = true; root.removeAttribute('data-new'); stopDwell(); if (tick) { window.clearInterval(tick); count = null; } },
+    hide() { leaving = false; host.hidden = true; root.removeAttribute('data-new'); stopDwell(); if (tick) { window.clearInterval(tick); count = null; } },
     get shown() { return !host.hidden; },
     focus() { text()?.focus(); },
     input: text
