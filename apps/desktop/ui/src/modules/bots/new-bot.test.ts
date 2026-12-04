@@ -110,7 +110,11 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
   });
   it('the orb flies to the chat head: the head\'s own orb animates from the popup\'s place', async () => {
     const calls: Array<{ el: Element; frames: unknown }> = [];
-    Element.prototype.animate = function (this: Element, frames: unknown) { calls.push({ el: this, frames }); return { cancel: () => undefined } as Animation; } as Element['animate'];
+    const done: Array<() => void> = [];
+    Element.prototype.animate = function (this: Element, frames: unknown) {
+      calls.push({ el: this, frames });
+      return { cancel: () => undefined, addEventListener: (ev: string, fn: () => void) => { if (ev === 'finish') done.push(fn); } } as unknown as Animation;
+    } as Element['animate'];
     const box = { x: 10, y: 10, left: 10, top: 10, right: 74, bottom: 74, width: 64, height: 64, toJSON: () => ({}) } as DOMRect;
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(box);
     await make('Maple');
@@ -118,6 +122,10 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
     const fly = calls.find((c) => c.el === head);
     expect(fly).toBeTruthy();
     expect(head.style.opacity).toBe('');
+    const lifted = q('.bt-iv-head');
+    expect(lifted.style.zIndex).toBe('2');   /* it flies over the greeting and the card, not behind them */
+    for (const f of done) f();
+    expect(lifted.style.zIndex).toBe('');
   });
   it('a taken name says so under the field and Create cannot be pressed; no name, the same', async () => {
     const taken = data().bots.snapshot().bots[0]?.name as string;
