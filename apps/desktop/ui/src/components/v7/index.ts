@@ -49,7 +49,7 @@ import { well } from './well/well';
 import { disclosure, steps } from './disclosure/disclosure';
 import { turnFoot } from './turn-foot/turn-foot';
 import { hoverBar } from './hover-bar/hover-bar';
-import { scrollFrame, frameScroller, FRAME_GROUNDS, FRAME_LOOKS } from './scroll-frame/scroll-frame';
+import { scrollFrame, frameScroller, FRAME_BLURS, FRAME_GROUNDS, FRAME_LOOKS } from './scroll-frame/scroll-frame';
 import { applyEdgeLook, edgeLook } from './scroll-frame/look';
 import { actionsMenu, hoverBeside } from './hover-bar/behaviour';
 import { findBar } from './find-bar/find-bar';
@@ -123,7 +123,7 @@ export const kitVariants = {
   windowChrome: { rail: CHROME_RAILS, search: SEARCH_SHOWS },
   dialog: { variant: DIALOG_VARIANTS },
   dock: { kind: ['row', 'compact', 'open'] as const },
-  scrollFrame: { ground: FRAME_GROUNDS, look: FRAME_LOOKS }
+  scrollFrame: { ground: FRAME_GROUNDS, look: FRAME_LOOKS, blur: FRAME_BLURS }
 } as const;
 
 /** a Menu opened against an anchor: one open at a time, placed by place.ts, Esc or an outside press closes it and focus returns
@@ -246,7 +246,7 @@ export type { WellOpts } from './well/well';
 export type { DisclosureOpts, StepOpts } from './disclosure/disclosure';
 export type { TurnFootOpts } from './turn-foot/turn-foot';
 export type { HoverBarOpts, HoverAction } from './hover-bar/hover-bar';
-export type { ScrollFrameOpts, FrameGround, FrameLook } from './scroll-frame/scroll-frame';
+export type { ScrollFrameOpts, FrameGround, FrameLook, FrameBlur } from './scroll-frame/scroll-frame';
 export type { EdgeLook } from './scroll-frame/look';
 export type { TimeSeparatorOpts } from './time-separator/time-separator';
 export type { EmptyStateOpts } from './empty-state/empty-state';

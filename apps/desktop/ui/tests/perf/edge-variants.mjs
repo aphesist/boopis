@@ -1,8 +1,10 @@
 /* L-scroll-7's edge treatments on the chat, Settings and the Store, priced side by side without touching src/
-   (docs/refactor/questions/scroll-edge/README.md); `c` is the owner's masked bands (L-scroll-10), `frame` the kit's ScrollFrame. */
-export const EDGE = { h: 28, blur: [1, 1.5, 2, 3], tint: 50, c: [1, 2, 4, 8] };
+   (docs/refactor/questions/scroll-edge/README.md); `c` is the owner's masked bands, `c-lite` three of them (L-scroll-10), `frame` the kit's ScrollFrame. */
+export const EDGE = { h: 28, blur: [1, 1.5, 2, 3], tint: 50, c: [1, 2, 4, 8], cLite: [1, 2, 4] };
 /* construction C's feather per band, from the edge inward (src/probe.html; scroll-frame.css has the same stops) */
 const C_MASK = ['transparent 0%, #000 25%, #000 50%, transparent 75%', 'transparent 25%, #000 50%, #000 75%, transparent 100%', 'transparent 50%, #000 75%, #000 100%', 'transparent 75%, #000 100%'];
+/* lighter C (the lead, 4 Dec): three bands, at most 4 px, the same feathers in thirds */
+const C_LITE_MASK = ['transparent 0%, #000 33%, #000 67%, transparent 100%', 'transparent 33%, #000 67%, #000 100%', 'transparent 67%, #000 100%'];
 
 /* today's edges, taken off in every variant: the chat's strips and the Settings page's bottom mask */
 const HIDE = `
@@ -19,10 +21,11 @@ const css = (kind) => {
   if (kind === 'strip') return base + `
 .pe-band.t { background: linear-gradient(var(--pe-ground), transparent); }
 .pe-band.b { background: linear-gradient(transparent, var(--pe-ground)); }`;
-  if (kind === 'c') {
+  if (kind === 'c' || kind === 'c-lite') {
+    const [blurs, masks] = kind === 'c' ? [EDGE.c, C_MASK] : [EDGE.cLite, C_LITE_MASK];
     const tintC = `color-mix(in srgb, var(--pe-ground) ${tint}%, transparent)`;
-    const layers = EDGE.c.map((b, i) => `.pe-band > i:nth-child(${i + 1}) { -webkit-backdrop-filter: blur(${b}px); backdrop-filter: blur(${b}px);
-  -webkit-mask-image: linear-gradient(var(--pe-dir), ${C_MASK[i]}); mask-image: linear-gradient(var(--pe-dir), ${C_MASK[i]}); }`).join('\n');
+    const layers = blurs.map((b, i) => `.pe-band > i:nth-child(${i + 1}) { -webkit-backdrop-filter: blur(${b}px); backdrop-filter: blur(${b}px);
+  -webkit-mask-image: linear-gradient(var(--pe-dir), ${masks[i]}); mask-image: linear-gradient(var(--pe-dir), ${masks[i]}); }`).join('\n');
     return base + `
 .pe-band.t { --pe-dir: to top; } .pe-band.b { --pe-dir: to bottom; }
 .pe-band > i { position: absolute; inset: 0; display: block; }
@@ -69,7 +72,8 @@ const js = (kind) => `(() => {
       const box = document.createElement('div'); box.className = 'pe-edges'; box.style.setProperty('--pe-ground', t.ground);
       if (t.foot) box.style.setProperty('--pe-foot', t.foot);
       const band = (c) => { const b = document.createElement('div'); b.className = 'pe-band ' + c; b.hidden = true;
-        if (KIND === 'blur' || KIND === 'c') b.innerHTML = '<i></i><i></i><i></i><i></i><i class="tint"></i>'; return b; };
+        if (KIND === 'blur' || KIND === 'c') b.innerHTML = '<i></i><i></i><i></i><i></i><i class="tint"></i>';
+        if (KIND === 'c-lite') b.innerHTML = '<i></i><i></i><i></i><i class="tint"></i>'; return b; };
       o.top = band('t'); o.bot = band('b'); box.append(o.top, o.bot);
       if (t.foot) { const f = document.createElement('div'); f.className = 'pe-foot'; box.append(f); }
       sc.after(box); o.box = box;
@@ -125,4 +129,4 @@ const frameJs = `(() => {
   scan();
   window.__peEdge = { kind: 'frame', look: document.documentElement.dataset.edgeLook };
 })();`;
-export const EDGE_VARIANTS = { ...Object.fromEntries(['strip', 'mask', 'blur', 'c'].map((k) => ['edge-' + k, { js: js(k) }])), 'edge-frame': { js: frameJs } };
+export const EDGE_VARIANTS = { ...Object.fromEntries(['strip', 'mask', 'blur', 'c', 'c-lite'].map((k) => ['edge-' + k, { js: js(k) }])), 'edge-frame': { js: frameJs } };
