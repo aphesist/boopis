@@ -1,4 +1,24 @@
 {
+ "a-colour-chosen-every-shape-recoloured@bone": {
+  "sha": "2940f54effcb2b3de9cbc72dd844d2c953e701de",
+  "w": 484,
+  "h": 556
+ },
+ "a-colour-chosen-every-shape-recoloured@catalog": {
+  "sha": "83249a5e2fefd81ced0975680220a40b82d2923e",
+  "w": 484,
+  "h": 556
+ },
+ "a-colour-chosen-every-shape-recoloured@graphite": {
+  "sha": "a4d70592af22c54cd1fbe8392bef572a3d833e81",
+  "w": 484,
+  "h": 556
+ },
+ "a-colour-chosen-every-shape-recoloured@typewriter": {
+  "sha": "a4d70592af22c54cd1fbe8392bef572a3d833e81",
+  "w": 484,
+  "h": 556
+ },
  "a-long-name@bone": {
   "sha": "35792611602f59a94f72b9c0ec2fd6bf7e3ffa42",
   "w": 484,

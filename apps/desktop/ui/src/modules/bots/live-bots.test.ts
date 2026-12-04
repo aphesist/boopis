@@ -267,9 +267,7 @@ describe('New bot: the popup, then the bot’s chat (the owner, 29 November: lik
     expect(spins.length).toBeGreaterThan(0);   /* and a spin now and then */
     await vi.advanceTimersByTimeAsync(17100); await tick();
     expect(head().getAttribute('reaction')).toBe('happy');
-    await vi.advanceTimersByTimeAsync(4000);
-    expect(head().getAttribute('reaction')).toBe('happy');   /* done holds the happy eyes 4.2 s (MOTION-SPEC 4.2) */
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(4000); expect(head().getAttribute('reaction')).toBe('happy'); await vi.advanceTimersByTimeAsync(300);   /* held 4.2 s */
     expect(head().getAttribute('reaction')).toBe('idle');
   });
   it('a call that does not answer within 8 s gives the fixed card', async () => {
