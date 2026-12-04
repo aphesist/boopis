@@ -190,6 +190,10 @@ export function openNewBotDialog(o: NewBotDialogOpts): NewBotDialog {
   d.replaceChildren(dlg);
   check();
   if (!d.open) { try { d.showModal(); } catch { d.setAttribute('open', ''); } }
+  /* orb2 reads the eye colour's var() when the orb is drawn, and the dialog was closed (display: none) then: the eyes came out the body's own
+     colour, so the preview had none (seen in the app). Saying it again, now that the dialog is shown, draws them */
+  const eyes = preview.getAttribute('eye-color');
+  if (eyes) preview.setAttribute('eye-color', eyes);
   nameIn.focus({ preventScroll: true }); nameIn.select();
 
   const api: NewBotDialog = {

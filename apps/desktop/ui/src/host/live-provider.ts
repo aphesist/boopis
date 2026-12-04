@@ -72,6 +72,13 @@ function listenHost(ev: { listen(cb: () => void): Promise<() => void> }, cb: () 
   return () => { gone = true; off?.(); };
 }
 
+/** the same, for an event that carries something: `cb` gets its payload */
+function listenHostWith<T>(ev: { listen(cb: (e: { payload: T }) => void): Promise<() => void> }, cb: (payload: T) => void): () => void {
+  let off: (() => void) | null = null, gone = false;
+  void ev.listen((e) => { cb(e.payload); }).then((u) => { if (gone) u(); else off = u; });
+  return () => { gone = true; off?.(); };
+}
+
 const log = logger('live');
 
 
@@ -886,7 +893,8 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   const onboardingReady = inTauri() ? onboardingSource({
     capabilities: () => commands.hostCapabilities(), state: () => commands.onboardingState(), names: () => commands.onboardingNames(), places: () => commands.onboardingPlaces(),
     answer: (step, value) => commands.onboardingAnswer(step, value), propose: (goals) => commands.onboardingPropose(goals), connector: () => commands.onboardingConnector(),
-    onPlaceChanged: (cb) => listenHost(events.placeChangedEvent, cb)
+    onPlaceChanged: (cb) => listenHost(events.placeChangedEvent, cb),
+    onProposing: (cb) => listenHostWith(events.proposeProgressEvent, cb)
   }) : Promise.resolve(null);
   /* where bots work (ADR-0067): the host's places, for Settings and a bot's "Works on" row */
   const places = inTauri() ? placesSource({
@@ -898,9 +906,15 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   void ready.then(() => enableRules(rulesDeps, later));
   const flag = readFlag('feedforward');
   /* what the host holds for the owner (6e): a team change a bot proposed, a step a rule paused; only in the desktop app */
+  /* a bot the host made is in the roster when its action says `made` (and when the plan ends), not at the next poll */
+  if (inTauri()) {
+    listenHostWith(events.planProgressEvent, (e) => { if (e.state === 'made') void liveBots.refresh(); });
+    listenHost(events.plansChangedEvent, () => { void liveBots.refresh(); });
+  }
   const held: HeldDeps | null = inTauri() ? {
     plansList: (all) => commands.teamPlansList(all), planGet: (h) => commands.teamPlanGet(h), planApply: (h) => commands.teamPlanApply(h), planReject: (h, w) => commands.teamPlanReject(h, w), planUndo: (h) => commands.teamPlanUndo(h),
-    onPlansChanged: (cb) => events.plansChangedEvent.listen(() => { cb(); }), parkedList: () => commands.parkedList(), parkedAnswer: (id, c) => commands.parkedAnswer(id, c),
+    onPlansChanged: (cb) => events.plansChangedEvent.listen(() => { cb(); }), planRetry: (h) => commands.teamPlanRetry(h),
+    onPlanProgress: (cb) => events.planProgressEvent.listen((e) => { cb({ ...e.payload }); }), onPlanSuccessor: (cb) => events.planSuccessorEvent.listen((e) => { cb({ ...e.payload }); }), parkedList: () => commands.parkedList(), parkedAnswer: (id, c) => commands.parkedAnswer(id, c),
     onFront: (cb) => { const f = (): void => { if (document.visibilityState === 'visible') cb(); }; document.addEventListener('visibilitychange', f); window.addEventListener('focus', cb); return () => { document.removeEventListener('visibilitychange', f); window.removeEventListener('focus', cb); }; }
   } : null;
   const provider: LiveProvider = {

@@ -254,10 +254,23 @@ impl RootView {
     /// # Errors
     /// The engine's, when its CLI cannot run.
     pub async fn read(engine: &dyn Engine, root: &Path) -> Result<Self> {
+        // Each read is a start of the engine's command line: they are independent, so they run together, not one after another
+        // (a new bot's preparation reads the root first, and it did so six starts in a row).
+        let settings = futures_util::future::join_all(
+            SETUP_SETTINGS
+                .iter()
+                .map(|key| async move { (*key, engine.config_get(root, key).await) }),
+        );
+        let (settings, secrets, rooms, providers) = tokio::join!(
+            settings,
+            engine.config_get(root, "secrets.boopis_host"),
+            engine.config_get(root, ROOMS),
+            engine.config_get(root, "providers"),
+        );
         let mut setup_settings = BTreeMap::new();
-        for key in SETUP_SETTINGS {
-            if let Some(v) = engine.config_get(root, key).await? {
-                setup_settings.insert((*key).to_owned(), v);
+        for (key, got) in settings {
+            if let Some(v) = got? {
+                setup_settings.insert(key.to_owned(), v);
             }
         }
         let map = |v: Option<Value>| -> BTreeMap<String, Value> {
@@ -266,13 +279,10 @@ impl RootView {
                 .unwrap_or_default()
         };
         Ok(Self {
-            secrets: engine
-                .config_get(root, "secrets.boopis_host")
-                .await?
-                .filter(Value::is_object),
+            secrets: secrets?.filter(Value::is_object),
             setup_settings,
-            rooms: map(engine.config_get(root, ROOMS).await?),
-            providers: map(engine.config_get(root, "providers").await?),
+            rooms: map(rooms?),
+            providers: map(providers?),
         })
     }
 
@@ -576,25 +586,40 @@ async fn config_writes(
     done: &mut Prepared,
 ) -> (Vec<(String, Value)>, bool) {
     let mut writes = secrets_writes(view.secrets.as_ref(), have.secrets.as_ref());
-    for (key, value) in &view.setup_settings {
-        match engine.config_get(home, key).await {
+    // the reads are independent starts of the engine's command line: they run together, the writes after them in order
+    let provider = &have.model.0;
+    let provider_key = (!provider.is_empty() && view.providers.contains_key(provider))
+        .then(|| format!("providers.{provider}"));
+    let setting_reads = futures_util::future::join_all(
+        view.setup_settings
+            .iter()
+            .map(|(key, value)| async move { (key, value, engine.config_get(home, key).await) }),
+    );
+    let provider_read = async {
+        match &provider_key {
+            Some(key) => Some(engine.config_get(home, key).await.unwrap_or(None)),
+            None => None,
+        }
+    };
+    let (setting_reads, mine, approvers) = tokio::join!(
+        setting_reads,
+        provider_read,
+        engine.config_get(home, APPROVERS)
+    );
+    for (key, value, got) in setting_reads {
+        match got {
             Ok(got) if got.as_ref() == Some(value) => {}
             Ok(_) => writes.push((key.clone(), value.clone())),
             Err(e) => done.problems.push(done_problem(key, &e)),
         }
     }
-    let provider = &have.model.0;
-    if !provider.is_empty() && view.providers.contains_key(provider) {
-        let mine = engine
-            .config_get(home, &format!("providers.{provider}"))
-            .await
-            .unwrap_or(None);
+    if let Some(mine) = mine {
         writes.extend(provider_writes(&view.providers, provider, mine.as_ref()));
     }
     let roots = !writes.is_empty();
     // H6 (ADR-0062): on a chat platform the engine bridges, only the requester and the platform's admins answer this bot's
     // approvals; the engine's default `["*"]` lets any admitted member answer for the owner.
-    match engine.config_get(home, APPROVERS).await {
+    match approvers {
         Ok(Some(v)) if v == json!([]) => {}
         Ok(_) => writes.push((APPROVERS.to_owned(), json!([]))),
         Err(e) => done.problems.push(done_problem(APPROVERS, &e)),
@@ -657,10 +682,10 @@ pub async fn prepare(
     // 1. the plugins
     let placed = place_plugins(layout, &home, &mut done);
     // 2. its configuration
-    let read = (
-        engine.config_get(&home, "plugins").await,
-        engine.config_get(&home, "model").await,
-        engine.config_get(&home, "secrets.boopis_host").await,
+    let read = tokio::join!(
+        engine.config_get(&home, "plugins"),
+        engine.config_get(&home, "model"),
+        engine.config_get(&home, "secrets.boopis_host"),
     );
     let have = match read {
         (Ok(plugins), Ok(model), Ok(secrets)) => BotConfig {

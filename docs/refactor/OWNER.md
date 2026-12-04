@@ -15,6 +15,21 @@ Verbatim, with dates. They rank first among this pass's sources (PLAN.md section
 - On bots at work: "go for a more grokbotty route. we have a bunch of animations, they're there for a reson. make the bot 'work', spin, change its eyes to those grid like eyes (working state), etc. grok also has an animation where the bot itself turns into 3 dots who animate like a 'working' animation ... everything should be more visual so the user can actually see if something is indeed happening or not."
 - On the boopis row in the Bots sidebar: "this menu here is clearly misaligned too."
 
+- On the plan: "plan approved, go ahead with phase 1 when ready"
+
+## 4 December 2026, answers to QUESTIONS.md (relayed by the lead)
+
+- Q-1 (Settings fade): "same as how it looks at the bottom, but flipped at the top. that looked good. you could then apply that same blur effect throughout the entire app (right now there's a really ugly opacity effect on the session/chats themselves, at the top and bottom, i think something that actually blurs the content a little and works more like how ios does it with the liquid glass design system looks better. make sure you divise a way to apply the same visual configuration to the entire app, whenever it'd be necessary, like in the settings and in chats, be it session or bot)"
+- Q-2 (orbs at rest): "yes, the way they do now. with our fixed angle." Asked which reading: "keep the a" (keep today's ambient drift at the fixed angle).
+- Q-3 (tab thumb): "can be smooth and a little bouncy. give me a few options. make whatever movements i decide the standard for the rest of the app/standard for our design system itself"
+- Q-4 (bot switch): "just like it looks now, with those visual problems fixed (no jumps, no cuts, everything transitions, etc)."
+
+- Q-5 (disclosure reveal), relayed by the lead: "slides open, everything should feel smooth."
+- Direction: "here are two video examples from instagram reels, but base yourself on how modern interfaces feel. especially apple's. use those rules throughout the app" (two reels of motion and styling rules; their captions as the lead paraphrased them are in LEDGER.md rows L-motion-4 to L-motion-10 and QUESTIONS.md Q-8, Q-9)
+
+- New bot popup, shape grid and the selection ring, relayed by the lead (4 Dec): "make the shapes the bots themselves, not just a shape. like how grokbot does it. also that circle thing that appears when something is selected (the focus circle) should be redone to something more modular and that actually works most of the ime (for example, here it doesn't really work, a simple clearer gray bg behind the icon would work better i think, or making the shape itself "bigger" because it's selected while changing nothing else visually). my point is, there's clearly a better, cleaner way to do most of these "selected" states than simply copy and pasting the same accent circle over what is selected." Split by the lead: shapes as bots go to the feature track (bots lock); the selected-state standard is the light pass's (Q-10, L-code-17).
+- Shape grid and updates, with two third-party reference recordings (not committed), relayed by the lead (4 Dec): "the shapes there shouldn't be live either way (just the bot itself). grokbot just has the bot miniature icon there with the fixed angle. here we can also see that that circle isn't the accent's color and follows the lines between the actual shape selected. it's cleaner and more modern. there's also a quick example of how an update looks (as you can see, the bot actually moves and i can see what's happening, there's a bar there and all. we should apply this in our onboardings and stuff, when things are downloading. right now nothing really happens)." Split by the lead: the reference ring is Q-10 option D (light pass, L-code-17); downloads and waits show the bot working plus a real progress bar (feature track, onboarding lock, L-onboard-1); a shared progress-bar kit part is the light pass's (L-code-18).
+
 ## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and REPASS)
 
 - No visible orb is ever redrawn; an orb morphs in place.

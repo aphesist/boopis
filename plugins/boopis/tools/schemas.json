@@ -348,7 +348,7 @@
   },
   "house_propose_team": {
     "name": "house_propose_team",
-    "description": "Propose a change to the owner's team (new bots, a changed role or look) as a plan. The plan is stored and shown to the owner, who applies it by holding a button in boopis; nothing changes until then, and you cannot apply it. Give a team file fragment in YAML (version: 1, bots: {name: {role, look}}) with only what changes, merged over the team as it is; nothing is removed. Returns the plan's hash and what it does, or why it was refused.",
+    "description": "Propose a change to the owner's team (new bots, a changed role or look) as a plan. The plan is stored and shown to the owner, who applies it by holding a button in boopis; nothing changes until then, and you cannot apply it. Give a team file fragment in YAML (version: 1, bots: {name: {role, look}}) with only what changes, merged over the team as it is; nothing is removed. A bot that is there already is kept or updated, never made again: the answer lists those under kept. Returns the plan's hash and what it does, or why it was refused (retry is true when the app could not be reached: ask again once).",
     "parameters": {
       "type": "object",
       "properties": {

@@ -116,6 +116,7 @@ const COMMANDS: &[&str] = &[
     "team_plans_list",
     "team_plan_get",
     "team_plan_apply",
+    "team_plan_retry",
     "team_plan_reject",
     "team_plan_undo",
     "house_jobs",

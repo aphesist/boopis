@@ -132,6 +132,8 @@ jobs:
         run: scripts/sync-shared-data.sh --check
       - name: generated hx types match the schema
         run: python3 scripts/gen-hx-types.py --check
+      - name: structure lint (R12 file length, R13 comment length; the red lists only shrink)
+        run: node scripts/check-structure.mjs
       - name: vendored contraprova is a byte-exact copy of its pinned commit (ADR-0015)
         # The source repository may be private: add the repository secret CONTRAPROVA_TOKEN (a fine-grained,
         # read-only token for aphesist/contraprova). Without it the default public URL is tried.

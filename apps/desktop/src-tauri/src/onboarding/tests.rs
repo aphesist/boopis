@@ -10,8 +10,8 @@ use boopis_hostops::plans::Proposal;
 use serde_json::{Value, json};
 
 use super::names::{Names, from_gecos, from_passwd};
-use super::{Asker, HERE, Item, JOB, Ledger, ask_text, connector, places, propose};
-use crate::house::House;
+use super::{Asker, HERE, Item, JOB, Ledger, Seen, ask_text, connector, places, propose};
+use crate::house::{House, ProposeProgressEvent};
 
 const NOW: u64 = 1_764_400_000_000;
 
@@ -248,6 +248,25 @@ struct Bot {
     job: Option<&'static str>,
     /// It answers without proposing anything.
     silent: bool,
+    /// What the host sees of each turn, one list per turn, in order.
+    script: Mutex<Vec<Vec<Seen>>>,
+    /// The turn whose answer is the plan (the first, unless it is told otherwise).
+    plan_on: usize,
+    asks: Mutex<usize>,
+}
+
+impl Bot {
+    fn new(house: &Arc<House>, job: Option<&'static str>, silent: bool) -> Self {
+        Self {
+            house: house.clone(),
+            asked: Mutex::new(Vec::new()),
+            job,
+            silent,
+            script: Mutex::new(Vec::new()),
+            plan_on: 1,
+            asks: Mutex::new(0),
+        }
+    }
 }
 
 #[async_trait]
@@ -257,7 +276,12 @@ impl Asker for Bot {
             .lock()
             .unwrap()
             .push((bot.to_owned(), text.to_owned()));
-        if self.silent {
+        let turn = {
+            let mut n = self.asks.lock().unwrap();
+            *n += 1;
+            *n
+        };
+        if self.silent || turn < self.plan_on {
             return Ok(());
         }
         let (house, job) = (self.house.clone(), self.job);
@@ -283,6 +307,20 @@ impl Asker for Bot {
         });
         Ok(())
     }
+
+    fn watch(&self, _bot: &str) -> Option<tokio::sync::mpsc::UnboundedReceiver<Seen>> {
+        let mut script = self.script.lock().unwrap();
+        if script.is_empty() {
+            return None;
+        }
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        for seen in script.remove(0) {
+            tx.send(seen).unwrap();
+        }
+        // the sender stays with the receiver's life: the host's feed does not hang up on a turn
+        std::mem::forget(tx);
+        Some(rx)
+    }
 }
 
 fn house() -> (tempfile::TempDir, Arc<House>, Ledger) {
@@ -295,14 +333,9 @@ fn house() -> (tempfile::TempDir, Arc<House>, Ledger) {
 #[tokio::test]
 async fn propose_is_a_turn_of_the_main_bot_and_resolves_with_its_plan_of_the_onboarding_job() {
     let (_tmp, h, l) = house();
-    let bot = Bot {
-        house: h.clone(),
-        asked: Mutex::new(Vec::new()),
-        job: Some(JOB),
-        silent: false,
-    };
+    let bot = Bot::new(&h, Some(JOB), false);
     let goals = ["Code and reviews".to_owned()];
-    let hash = propose(&l, &h, &bot, true, &goals, Duration::from_secs(5))
+    let hash = propose(&l, &h, &bot, true, &goals, Duration::from_secs(5), &|_| {})
         .await
         .unwrap();
     let asked = bot.asked.lock().unwrap().clone();
@@ -324,12 +357,7 @@ async fn propose_is_a_turn_of_the_main_bot_and_resolves_with_its_plan_of_the_onb
 #[tokio::test]
 async fn propose_waits_no_longer_than_it_is_told() {
     let (_tmp, h, l) = house();
-    let bot = Bot {
-        house: h.clone(),
-        asked: Mutex::new(Vec::new()),
-        job: None,
-        silent: true,
-    };
+    let bot = Bot::new(&h, None, true);
     let e = propose(
         &l,
         &h,
@@ -337,6 +365,7 @@ async fn propose_waits_no_longer_than_it_is_told() {
         true,
         &["Data and reports".to_owned()],
         Duration::from_millis(200),
+        &|_| {},
     )
     .await
     .unwrap_err();
@@ -347,12 +376,7 @@ async fn propose_waits_no_longer_than_it_is_told() {
 #[tokio::test]
 async fn a_plan_of_another_job_is_never_taken_for_the_onboarding_s() {
     let (_tmp, h, l) = house();
-    let bot = Bot {
-        house: h.clone(),
-        asked: Mutex::new(Vec::new()),
-        job: Some("someone-else"),
-        silent: false,
-    };
+    let bot = Bot::new(&h, Some("someone-else"), false);
     let e = propose(
         &l,
         &h,
@@ -360,6 +384,7 @@ async fn a_plan_of_another_job_is_never_taken_for_the_onboarding_s() {
         true,
         &["Code and reviews".to_owned()],
         Duration::from_millis(400),
+        &|_| {},
     )
     .await
     .unwrap_err();
@@ -369,12 +394,7 @@ async fn a_plan_of_another_job_is_never_taken_for_the_onboarding_s() {
 #[tokio::test]
 async fn propose_asks_nothing_without_the_main_bot_or_a_goal() {
     let (_tmp, h, l) = house();
-    let bot = Bot {
-        house: h.clone(),
-        asked: Mutex::new(Vec::new()),
-        job: Some(JOB),
-        silent: false,
-    };
+    let bot = Bot::new(&h, Some(JOB), false);
     let e = propose(
         &l,
         &h,
@@ -382,13 +402,216 @@ async fn propose_asks_nothing_without_the_main_bot_or_a_goal() {
         false,
         &["Code".to_owned()],
         Duration::from_secs(1),
+        &|_| {},
     )
     .await
     .unwrap_err();
     assert_eq!(e.code, "hx.bots.not_found");
-    let e = propose(&l, &h, &bot, true, &[], Duration::from_secs(1))
+    let e = propose(&l, &h, &bot, true, &[], Duration::from_secs(1), &|_| {})
         .await
         .unwrap_err();
     assert_eq!(e.code, "hx.invalid_params");
     assert!(bot.asked.lock().unwrap().is_empty());
+}
+
+/// What `propose` told, as the window would hear it.
+struct Heard(Mutex<Vec<ProposeProgressEvent>>);
+
+impl Heard {
+    fn new() -> Self {
+        Self(Mutex::new(Vec::new()))
+    }
+    fn tell(&self, e: &ProposeProgressEvent) {
+        self.0.lock().unwrap().push(e.clone());
+    }
+    fn states(&self) -> Vec<String> {
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|e| e.state.clone())
+            .collect()
+    }
+}
+
+fn working(tool: Option<&str>, detail: Option<&str>) -> Seen {
+    Seen::Working {
+        tool: tool.map(str::to_owned),
+        detail: detail.map(str::to_owned),
+    }
+}
+
+#[tokio::test]
+async fn propose_tells_each_step_from_asked_to_the_plan() {
+    let (_tmp, h, l) = house();
+    let bot = Bot::new(&h, Some(JOB), false);
+    let heard = Heard::new();
+    let hash = propose(
+        &l,
+        &h,
+        &bot,
+        true,
+        &["Code and reviews".to_owned()],
+        Duration::from_secs(5),
+        &|e| heard.tell(e),
+    )
+    .await
+    .unwrap();
+    let all = heard.0.lock().unwrap().clone();
+    assert_eq!(all.first().unwrap().state, "asked");
+    let last = all.last().unwrap();
+    assert_eq!(last.state, "ready");
+    assert_eq!(last.plan_hash.as_deref(), Some(hash.as_str()));
+    assert!(
+        all.iter()
+            .all(|e| e.attempt == 1 && e.reason.is_none() || e.state == "failed")
+    );
+}
+
+#[tokio::test]
+async fn propose_tells_what_the_main_bot_is_doing_while_it_works() {
+    let (_tmp, h, l) = house();
+    let bot = Bot::new(&h, Some(JOB), false);
+    bot.script.lock().unwrap().push(vec![
+        working(None, None),
+        working(Some("house_propose_team"), None),
+        working(Some("Searching the web"), Some("betting limits")),
+    ]);
+    let heard = Heard::new();
+    propose(
+        &l,
+        &h,
+        &bot,
+        true,
+        &["Data and reports".to_owned()],
+        Duration::from_secs(5),
+        &|e| heard.tell(e),
+    )
+    .await
+    .unwrap();
+    let all = heard.0.lock().unwrap().clone();
+    let states: Vec<&str> = all.iter().map(|e| e.state.as_str()).collect();
+    assert_eq!(&states[..2], ["asked", "thinking"], "{states:?}");
+    assert_eq!(states.last(), Some(&"ready"));
+    let tools: Vec<_> = all.iter().filter(|e| e.state == "tool").collect();
+    assert_eq!(
+        tools[0].tool.as_deref(),
+        Some("Putting the team together"),
+        "its own tool is told by what it does"
+    );
+    assert_eq!(tools[1].detail.as_deref(), Some("betting limits"));
+    assert_eq!(tools[1].tool.as_deref(), Some("Searching the web"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_turn_that_ends_without_a_plan_is_asked_once_more() {
+    let (_tmp, h, l) = house();
+    let mut bot = Bot::new(&h, Some(JOB), false);
+    bot.plan_on = 2;
+    bot.script.lock().unwrap().extend([
+        vec![working(None, None), Seen::Ended],
+        vec![working(None, None)],
+    ]);
+    let heard = Heard::new();
+    let hash = propose(
+        &l,
+        &h,
+        &bot,
+        true,
+        &["Code and reviews".to_owned()],
+        Duration::from_secs(100),
+        &|e| heard.tell(e),
+    )
+    .await
+    .unwrap();
+    assert_eq!(bot.asked.lock().unwrap().len(), 2, "asked twice");
+    assert_eq!(
+        heard.states(),
+        ["asked", "thinking", "asked", "thinking", "ready"]
+    );
+    let all = heard.0.lock().unwrap().clone();
+    assert_eq!(all[2].attempt, 2);
+    assert_eq!(
+        all.last().unwrap().plan_hash.as_deref(),
+        Some(hash.as_str())
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn two_turns_without_a_plan_are_an_honest_failure_not_a_long_wait() {
+    let (_tmp, h, l) = house();
+    let mut bot = Bot::new(&h, None, true);
+    bot.plan_on = 99;
+    bot.script.lock().unwrap().extend([
+        vec![working(None, None), Seen::Ended],
+        vec![working(None, None), Seen::Ended],
+    ]);
+    let heard = Heard::new();
+    let began = tokio::time::Instant::now();
+    let e = propose(
+        &l,
+        &h,
+        &bot,
+        true,
+        &["Code and reviews".to_owned()],
+        Duration::from_secs(100),
+        &|e| heard.tell(e),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(e.code, "hx.host.unavailable");
+    assert_eq!(e.message, "boopis answered without a team. Try again.");
+    assert!(
+        began.elapsed() < Duration::from_secs(20),
+        "a turn that ended is not waited out: {:?}",
+        began.elapsed()
+    );
+    assert_eq!(bot.asked.lock().unwrap().len(), 2);
+    let all = heard.0.lock().unwrap().clone();
+    let last = all.last().unwrap();
+    assert_eq!(last.state, "failed");
+    assert_eq!(last.reason.as_deref(), Some(e.message.as_str()));
+    assert_eq!(l.read().plan, None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_turn_that_never_ends_stops_at_the_clock_and_says_so() {
+    let (_tmp, h, l) = house();
+    let bot = Bot::new(&h, None, true);
+    bot.script.lock().unwrap().push(vec![working(None, None)]);
+    let heard = Heard::new();
+    let began = tokio::time::Instant::now();
+    let e = propose(
+        &l,
+        &h,
+        &bot,
+        true,
+        &["Code and reviews".to_owned()],
+        Duration::from_secs(100),
+        &|e| heard.tell(e),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(
+        e.message,
+        "boopis took too long to put a team together. Try again."
+    );
+    assert!(
+        began.elapsed() >= Duration::from_secs(100) && began.elapsed() < Duration::from_secs(101)
+    );
+    assert_eq!(heard.states().last().map(String::as_str), Some("failed"));
+    assert_eq!(
+        bot.asked.lock().unwrap().len(),
+        1,
+        "no second ask on the clock"
+    );
+}
+
+#[test]
+fn the_team_tool_is_told_by_what_it_does_and_other_words_stay() {
+    assert_eq!(
+        super::tool_words("house_propose_team"),
+        "Putting the team together"
+    );
+    assert_eq!(super::tool_words("Searching the web"), "Searching the web");
 }

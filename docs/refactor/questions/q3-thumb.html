@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Q-3 tab thumb</title>
+<!-- the kit's own CSS, loaded by path: tokens, foundations, glyph stroke, Segmented -->
+<link rel="stylesheet" href="../../../apps/desktop/ui/node_modules/@fontsource/geist/latin-400.css">
+<link rel="stylesheet" href="../../../apps/desktop/ui/node_modules/@fontsource/geist/latin-500.css">
+<link rel="stylesheet" href="../../../apps/desktop/ui/src/styles/tokens.v7.css">
+<link rel="stylesheet" href="../../../apps/desktop/ui/src/components/icons.css">
+<link rel="stylesheet" href="../../../apps/desktop/ui/src/components/v7/base.css">
+<link rel="stylesheet" href="../../../apps/desktop/ui/src/components/v7/segmented/segmented.css">
+<style>
+  html, body { margin: 0; }
+  /* the open sidebar's ground (shell.css .hx-side: --bg-1), padded 16 like .hx-side__open */
+  body { background: var(--bg-1); }
+  .stage { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); width: 380px; height: 120px; box-sizing: border-box; padding: var(--sp-4); background: var(--bg-1); }
+  .lbl { margin: 0; font-size: var(--fs-2xs); line-height: var(--lh-2xs); color: var(--text-quiet); font-variant-numeric: tabular-nums; }
+  .lbl b { font-weight: 500; color: var(--text-dim); }
+
+  /* The new part. The thumb is the chosen item's fill, so the item draws none; the items keep their word widths, so the thumb is
+     two caps and a middle that move by transform alone, drawn opaque in a group whose opacity is --seg-on's alpha (no seams). */
+  .k7-seg .k7-seg__item:is([aria-selected="true"], [aria-selected="false"]) { background: transparent; box-shadow: none; transition: none; }
+  .k7-seg__thumb.q3 { display: block; position: absolute; top: var(--pad-seg); left: 0; width: 0; height: var(--seg-item-h); pointer-events: none; opacity: .0784; }
+  .q3 > i { position: absolute; top: 0; left: 0; height: 100%; background: rgb(from var(--seg-on) r g b / 1); transform-origin: 0 0; will-change: transform; }
+  .q3 > .cap { width: var(--seg-item-h); border-radius: var(--r-pill); }
+  .q3 > .mid { width: 1px; }
+</style>
+</head>
+<body data-ui="v7" data-theme="dark">
+<div class="stage" id="stage">
+  <div class="k7-seg" role="tablist" aria-label="View" data-variant="tabs" id="seg">
+    <span class="k7-seg__thumb q3" aria-hidden="true"><i class="cap" id="capL"></i><i class="mid" id="mid"></i><i class="cap" id="capR"></i></span>
+    <button class="k7-reset k7-seg__item" type="button" role="tab" aria-selected="true">Sessions</button>
+    <button class="k7-reset k7-seg__item" type="button" role="tab" aria-selected="false">Bots</button>
+  </div>
+  <p class="lbl" id="lbl"></p>
+</div>
+<script>
+/* window.setup(opt) builds every Web Animation of the clip, paused; window.seek(ms) puts them all at one time (the recorder's clock) */
+const all = [];
+window.setup = function (opt) {
+  document.getElementById('lbl').innerHTML = opt.label;
+  const items = [...document.querySelectorAll('.k7-seg__item')];
+  const h = items[0].offsetHeight, r = h / 2;
+  const geo = items.map((it) => ({ L: it.offsetLeft, W: it.offsetWidth }));
+  const place = (g) => ({ capL: 'translateX(' + g.L + 'px)', capR: 'translateX(' + (g.L + g.W - h) + 'px)', mid: 'translateX(' + (g.L + r) + 'px) scaleX(' + (g.W - h) + ')' });
+  const at = place(geo[0]);
+  for (const id of ['capL', 'capR', 'mid']) document.getElementById(id).style.transform = at[id];
+  const css = getComputedStyle(items[0]);
+  const dim = getComputedStyle(document.body).getPropertyValue('--text-dim').trim(), on = getComputedStyle(document.body).getPropertyValue('--text').trim();
+  items[0].style.color = on; items[1].style.color = dim;
+  let cur = 0;
+  for (const t0 of opt.moves) {
+    const to = 1 - cur, a = place(geo[cur]), b = place(geo[to]);
+    for (const id of ['capL', 'capR', 'mid']) all.push({ t0, an: document.getElementById(id).animate([{ transform: a[id] }, { transform: b[id] }], { duration: opt.duration, easing: opt.easing, fill: 'forwards' }) });
+    /* the words' colour keeps today's transition (segmented.css: --dur-out, --ease-out) */
+    all.push({ t0, an: items[cur].animate([{ color: on }, { color: dim }], { duration: opt.colorDur, easing: opt.colorEase, fill: 'forwards' }) });
+    all.push({ t0, an: items[to].animate([{ color: dim }, { color: on }], { duration: opt.colorDur, easing: opt.colorEase, fill: 'forwards' }) });
+    cur = to;
+  }
+  for (const x of all) x.an.pause();
+  return { geo, h };
+};
+window.seek = function (ms) { for (const x of all) x.an.currentTime = ms - x.t0; };
+</script>
+</body>
+</html>

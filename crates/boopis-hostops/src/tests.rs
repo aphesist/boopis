@@ -600,7 +600,7 @@ fn a_plan_is_stored_once_by_its_hash() {
     assert_eq!(a["state"], "proposed");
     assert_eq!(
         a["plan"]["actions"][0],
-        json!({"mark": "+", "target": "bot kai", "what": "new"})
+        json!({"id": "a0", "mark": "+", "target": "bot kai", "what": "new", "kind": "create_bot", "name": "kai"})
     );
     let hash = a["plan_hash"].as_str().unwrap();
     assert_eq!(hash, plans::plan_hash(&[op.clone()], &base));
@@ -706,6 +706,201 @@ fn a_rejected_plan_keeps_the_owners_words() {
     );
     assert!(store.reject(h, None, "gui", NOW).is_err());
     assert_eq!(store.clear_old(NOW + plans::CLEAR_AFTER_MS + 1), 1);
+}
+
+fn make_bot(name: &str, look: Option<(&str, &str)>) -> Value {
+    let mut bot = json!({"role": "reads"});
+    if let Some((shape, color)) = look {
+        bot["look"] = json!({"shape": shape, "color": color});
+    }
+    action(
+        "+",
+        &format!("bot {name}"),
+        &json!({"op": "create_bot", "name": name, "bot": bot}),
+    )
+}
+
+#[test]
+fn every_planned_bot_shows_its_name_and_its_look_before_it_exists() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = PlanStore::under(dir.path());
+    let connector = action(
+        "+",
+        "bot kai",
+        &json!({"op": "add_connector", "bot": "kai", "connector": {"name": "git"}}),
+    );
+    let made = store
+        .propose(
+            &proposal(
+                "b",
+                vec![
+                    make_bot("kai", Some(("star", "#4fc9a8"))),
+                    connector,
+                    make_bot("pixel", Some(("drop", "#f23b5a"))),
+                ],
+            ),
+            NOW,
+        )
+        .unwrap();
+    // the model reads the same fields the window does
+    let said = made["plan"]["actions"].as_array().unwrap();
+    assert_eq!(
+        said[0]["look"],
+        json!({"shape": "star", "color": "#4fc9a8"})
+    );
+    let hash = made["plan_hash"].as_str().unwrap();
+    let shown = store.public(hash, NOW).unwrap();
+    let acts = shown["actions"].as_array().unwrap();
+    assert_eq!(
+        acts.iter()
+            .map(|a| a["id"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["a0", "a1", "a2"]
+    );
+    assert_eq!(
+        (acts[0]["name"].as_str(), acts[0]["kind"].as_str()),
+        (Some("kai"), Some("create_bot"))
+    );
+    assert_eq!(
+        acts[0]["look"],
+        json!({"shape": "star", "color": "#4fc9a8"})
+    );
+    // an action that is not a bot's making has no look of its own
+    assert_eq!(acts[1]["name"], "kai");
+    assert!(acts[1].get("look").is_none());
+    assert_eq!(acts[2]["name"], "pixel");
+    assert_eq!(
+        acts[2]["look"],
+        json!({"shape": "drop", "color": "#f23b5a"})
+    );
+    // a bot made without a look says none: the planner gives one before it gets here
+    let plain = store
+        .propose(&proposal("c", vec![make_bot("sage", None)]), NOW)
+        .unwrap();
+    assert!(plain["plan"]["actions"][0].get("look").is_none());
+}
+
+#[test]
+fn an_apply_reports_each_action_and_the_plan_shows_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = PlanStore::under(dir.path());
+    let base = plans::export_hash(&export());
+    let ops = [
+        make_bot("kai", Some(("star", "#4fc9a8"))),
+        make_bot("pixel", Some(("drop", "#f23b5a"))),
+    ];
+    let live: Vec<Value> = ops.iter().map(|a| a["op"].clone()).collect();
+    let made = store.propose(&proposal(&base, ops.to_vec()), NOW).unwrap();
+    let h = made["plan_hash"].as_str().unwrap();
+    // nothing is said of progress before the hold
+    assert!(
+        store.public(h, NOW).unwrap()["actions"][0]
+            .get("state")
+            .is_none()
+    );
+    store.begin_apply(h, &base, &live, NOW).unwrap();
+    store.hold(h, "version: 1\n", NOW).unwrap();
+    store.start_progress(h).unwrap();
+    assert_eq!(store.public(h, NOW).unwrap()["state"], "applying");
+    store.progress(h, "a0", "making", None).unwrap();
+    store.progress(h, "a0", "made", None).unwrap();
+    store
+        .progress(
+            h,
+            "a1",
+            "failed",
+            Some("A folder for pixel was in the way."),
+        )
+        .unwrap();
+    let acts = store.public(h, NOW).unwrap()["actions"].clone();
+    assert_eq!(acts[0]["state"], "made");
+    assert!(acts[0].get("reason").is_none());
+    assert_eq!(acts[1]["state"], "failed");
+    assert_eq!(acts[1]["reason"], "A folder for pixel was in the way.");
+    // an action that is not in the plan is not invented
+    store.progress(h, "a9", "made", None).unwrap();
+    assert_eq!(
+        store.get(h).unwrap()["progress"].as_array().unwrap().len(),
+        2
+    );
+}
+
+#[test]
+fn a_failed_plan_is_opened_again_by_a_retry_that_plans_the_same_and_followed_by_the_one_that_plans_less()
+ {
+    let dir = tempfile::tempdir().unwrap();
+    let store = PlanStore::under(dir.path());
+    let base = plans::export_hash(&export());
+    let first = store
+        .propose(
+            &proposal(&base, vec![make_bot("kai", None), make_bot("sage", None)]),
+            NOW,
+        )
+        .unwrap();
+    let a = first["plan_hash"].as_str().unwrap().to_owned();
+    store.start_progress(&a).unwrap();
+    store
+        .finish(&a, &json!({"done": []}), false, "gui", NOW)
+        .unwrap();
+    // kai was made; what is left is sage alone, over the team as it is now
+    let rest = proposal("after", vec![make_bot("sage", None)]);
+    let retry = Proposal {
+        retry_of: Some(a.clone()),
+        ..rest
+    };
+    let second = store.propose(&retry, NOW + 10).unwrap();
+    let b = second["plan_hash"].as_str().unwrap().to_owned();
+    assert_ne!(a, b);
+    assert_eq!(second["state"], "proposed");
+    store.follow(&a, &b).unwrap();
+    let shown = store.public(&a, NOW).unwrap();
+    assert_eq!(shown["successor"], b.as_str());
+    assert_eq!(store.public(&b, NOW).unwrap()["retry_of"], a.as_str());
+    // it fails again, the same way: asking again opens that same plan, with the earlier try's report gone
+    store.start_progress(&b).unwrap();
+    store
+        .finish(&b, &json!({"done": [], "summary": "x"}), false, "gui", NOW)
+        .unwrap();
+    let third = store.propose(&retry, NOW + 20).unwrap();
+    assert_eq!(third["plan_hash"], b.as_str());
+    assert_eq!(third["state"], "proposed");
+    let doc = store.get(&b).unwrap();
+    assert!(doc.get("report").is_none() && doc.get("progress").is_none());
+    assert_eq!(doc["attempts"], 2);
+    // a plan that is not a retry never reopens a failed plan
+    store
+        .finish(&b, &json!({"done": []}), false, "gui", NOW)
+        .unwrap();
+    let plain = store
+        .propose(&proposal("after", vec![make_bot("sage", None)]), NOW + 30)
+        .unwrap();
+    assert_eq!(plain["state"], "failed");
+}
+
+#[test]
+fn a_plan_cut_short_is_failed_when_the_app_starts_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = PlanStore::under(dir.path());
+    let base = plans::export_hash(&export());
+    let ops = [make_bot("kai", None), make_bot("pixel", None)];
+    let live: Vec<Value> = ops.iter().map(|a| a["op"].clone()).collect();
+    let made = store.propose(&proposal(&base, ops.to_vec()), NOW).unwrap();
+    let h = made["plan_hash"].as_str().unwrap();
+    store.begin_apply(h, &base, &live, NOW).unwrap();
+    store.hold(h, "version: 1\n", NOW).unwrap();
+    store.start_progress(h).unwrap();
+    store.progress(h, "a0", "made", None).unwrap();
+    store.progress(h, "a1", "making", None).unwrap();
+    assert_eq!(store.recover_held(NOW + 5), 1);
+    let shown = store.public(h, NOW + 5).unwrap();
+    assert_eq!(shown["state"], "failed");
+    assert_eq!(shown["actions"][0]["state"], "made");
+    assert_eq!(shown["actions"][1]["state"], "failed");
+    assert_eq!(
+        shown["actions"][1]["reason"],
+        "boopis closed before it was made."
+    );
+    assert_eq!(store.recover_held(NOW + 6), 0);
 }
 
 #[test]
