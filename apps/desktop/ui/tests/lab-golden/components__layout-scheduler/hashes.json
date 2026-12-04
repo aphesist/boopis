@@ -1,0 +1,42 @@
+{
+ "long@bone": {
+  "sha": "8e94291d8aa3b0b88e5c09c6ab7d9c39f4a9b5fd",
+  "w": 384,
+  "h": 1224
+ },
+ "long@catalog": {
+  "sha": "70724fae1a38be673c1ad8b5fb78513cc88310d6",
+  "w": 384,
+  "h": 1224
+ },
+ "long@graphite": {
+  "sha": "70724fae1a38be673c1ad8b5fb78513cc88310d6",
+  "w": 384,
+  "h": 1224
+ },
+ "long@typewriter": {
+  "sha": "70724fae1a38be673c1ad8b5fb78513cc88310d6",
+  "w": 384,
+  "h": 1224
+ },
+ "typical@bone": {
+  "sha": "fbbf904dd771f0d4d39f38784305d4c3ea4066b0",
+  "w": 384,
+  "h": 272
+ },
+ "typical@catalog": {
+  "sha": "54901b84ca94c388bfec50626ed4b0ac9250e358",
+  "w": 384,
+  "h": 272
+ },
+ "typical@graphite": {
+  "sha": "54901b84ca94c388bfec50626ed4b0ac9250e358",
+  "w": 384,
+  "h": 272
+ },
+ "typical@typewriter": {
+  "sha": "54901b84ca94c388bfec50626ed4b0ac9250e358",
+  "w": 384,
+  "h": 272
+ }
+}

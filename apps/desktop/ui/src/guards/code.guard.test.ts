@@ -5,7 +5,7 @@ import { APP_TS, ast, isFn, isRef, kid, kids, lineAt, nameOf, propOf, read, redL
 import type { Hit, Node } from './scan';
 
 /* R6: a handler is followed into the same file's functions it names or calls (and `x.m()` to a class method), rAF and timers too:
-   a deferred read still lands in a frame. The shared scheduler (P2) will be the one place exempt. */
+   a deferred read still lands in a frame. A read handed to the layout scheduler (core/frame.ts `read`) is the one exempt. */
 const EVENTS = new Set(['transitionend', 'transitioncancel', 'animationend', 'animationcancel', 'scroll', 'scrollend', 'resize', 'finish']);
 const ON_PROPS = new Set(['onscroll', 'onscrollend', 'onresize', 'ontransitionend', 'onanimationend', 'onfinish']);
 const OBSERVERS = new Set(['ResizeObserver', 'IntersectionObserver', 'MutationObserver']);
@@ -52,6 +52,15 @@ function readOf(n: Node, parent: Node | null, key: string): string {
   return n.type === 'MemberExpression' && PROP_READS.has(propOf(n)) && !written ? propOf(n) : '';
 }
 
+/* `read(fn)` imported from the scheduler, or `frame.read(fn)`: what it is handed runs in a read pass, never in the handler */
+const SCHEDULER = /from '(\.\.?\/)+(core\/)?frame'/;
+function scheduled(n: Node, file: string): boolean {
+  if (n.type !== 'CallExpression') return false;
+  const c = kid(n, 'callee');
+  if (c?.type === 'Identifier') return nameOf(c) === 'read' && SCHEDULER.test(read(file));
+  return propOf(c) === 'read' && nameOf(kid(c as Node, 'object')) === 'frame';
+}
+
 function r6Hits(): Hit[] {
   const hits: Hit[] = [];
   for (const file of APP_TS) {
@@ -82,6 +91,7 @@ function r6Hits(): Hit[] {
         if (visited.has(fn)) return;
         visited.add(fn);
         walk(fn, (n, parent, key) => {
+          if (scheduled(n, file)) return false;
           const r = readOf(n, parent, key);
           if (r && !seenRead.has(n.start)) {
             seenRead.add(n.start);
