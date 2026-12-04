@@ -70,64 +70,64 @@
   "h": 24
  },
  "the-bots-list-a-row-hovered-the-head-hovered@dark": {
-  "sha": "51991f79399690617a73ad72ac105bbda9b58be9",
+  "sha": "8d72f65ecd4ddfe0669d7e835742666dcdc513b0",
   "w": 324,
-  "h": 380
+  "h": 390
  },
  "the-bots-list-a-row-hovered-the-head-hovered@light": {
-  "sha": "89d0b45db637121911cac9e0e9e03bb984c77f8c",
+  "sha": "5ade4dec08ad6bb19f33547ec83d976384502e6c",
   "w": 324,
-  "h": 380
+  "h": 390
  },
  "the-bots-list-board-k02@dark": {
-  "sha": "c8d2758605d8c6fede81a0afdce8f97f59cc2c7d",
+  "sha": "04b545a6d377a13b10f387713946f01be04951c8",
   "w": 324,
-  "h": 380
+  "h": 390
  },
  "the-bots-list-board-k02@light": {
-  "sha": "86444f5209b521c67b13faffeed5c878c6e97e89",
+  "sha": "eadad2d48cc575b8fd301f8083f2f7209091ddfa",
   "w": 324,
-  "h": 380
+  "h": 390
  },
  "the-bots-list-focus@dark": {
-  "sha": "d9510abf16fb9ef9fe4303e1502d075402dcdf30",
+  "sha": "3d17fb58bc6382086cb2bd207e86bf05c512fef9",
   "w": 324,
-  "h": 380
+  "h": 390
  },
  "the-bots-list-focus@light": {
-  "sha": "d589289e8f808dd8cebf7824afdb0cf67d5c4990",
+  "sha": "9586ef3348519aa9dd6de7fe1329254ffcb8d6d0",
   "w": 324,
-  "h": 380
+  "h": 390
  },
  "the-bots-list-narrow-long-names@dark": {
-  "sha": "60cb40fdb62de1e66e8b5e34e1f629af2a33c93a",
+  "sha": "7ae723dfc63dd375b53c6b5cc5111a588dafdee6",
   "w": 244,
-  "h": 218
+  "h": 228
  },
  "the-bots-list-narrow-long-names@light": {
-  "sha": "e9a7d5176e99e991b54fc20a826a098bfcffcb80",
+  "sha": "d51163ce46cd549e2fe203db09b596f2ce2d69ef",
   "w": 244,
-  "h": 218
+  "h": 228
  },
  "the-bots-list-pressed@dark": {
-  "sha": "c8d2758605d8c6fede81a0afdce8f97f59cc2c7d",
+  "sha": "04b545a6d377a13b10f387713946f01be04951c8",
   "w": 324,
-  "h": 380
+  "h": 390
  },
  "the-bots-list-pressed@light": {
-  "sha": "86444f5209b521c67b13faffeed5c878c6e97e89",
+  "sha": "eadad2d48cc575b8fd301f8083f2f7209091ddfa",
   "w": 324,
-  "h": 380
+  "h": 390
  },
  "the-bots-list-the-main-bot-open@dark": {
-  "sha": "51e91723b1ea11be89a34ebceed1ce00c266ac0d",
+  "sha": "481c19f8b14d06e465698a662177df4499a13c7c",
   "w": 324,
-  "h": 380
+  "h": 390
  },
  "the-bots-list-the-main-bot-open@light": {
-  "sha": "a3e2c5917f72dafc3dda90a6e2b1f975397dbf1a",
+  "sha": "d756169e9a365f8dfc42364d8c059edc57e02b2f",
   "w": 324,
-  "h": 380
+  "h": 390
  },
  "typical@dark": {
   "sha": "02cfb887d002019463ed640f1530d6a30852d708",

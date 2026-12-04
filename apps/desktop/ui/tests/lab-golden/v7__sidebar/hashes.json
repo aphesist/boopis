@@ -1,26 +1,26 @@
 {
  "120-bots-scrolling@dark": {
-  "sha": "415d4f3d65281a7eb529e3a9221747f7582db19f",
+  "sha": "53cfe00461fa3827e572a26b4344b3d5f15f2d21",
   "w": 304,
   "h": 820
  },
  "120-bots-scrolling@light": {
-  "sha": "ef6e057cdadbe0651c64a4e739cdae7e6aab8b5c",
+  "sha": "88c10fbbc2b067a845b8f05ce416766ef765c615",
   "w": 304,
   "h": 820
  },
  "a-long-name-and-the-made-outside-mark@dark": {
-  "sha": "13ef24333ab002676ce2c9143dfbaef27d80cd3a",
+  "sha": "0b25cfeb33dc1a29b5cda9fc659e26a0f9a18f41",
   "w": 304,
   "h": 726
  },
  "a-long-name-and-the-made-outside-mark@light": {
-  "sha": "af502e9cfb3f6800d30ef99f0b6f159ac0bf0fe6",
+  "sha": "b1abd420329cd926b3517c309c35af2ff020685b",
   "w": 304,
   "h": 726
  },
  "a-row-focused@dark": {
-  "sha": "c219d6d8425870fefa564c4931e99b03a54061d8",
+  "sha": "bcc35306f9a9013c2f2c538f48a4ce7c623c0488",
   "w": 304,
   "h": 618
  },
@@ -30,7 +30,7 @@
   "h": 618
  },
  "a-row-hovered@dark": {
-  "sha": "3a8fe721091328f14d8e38e3713026ae698c6a40",
+  "sha": "1659d5c6c357a464e25b1b478385294da57ee026",
   "w": 304,
   "h": 618
  },
@@ -40,27 +40,27 @@
   "h": 618
  },
  "no-bots@dark": {
-  "sha": "7693a1641ea63d625da5efb940628daa8c193c07",
+  "sha": "1b12922e9f15b314a8fc8d5bc75d0991bf6f18c3",
   "w": 304,
-  "h": 78
+  "h": 24
  },
  "no-bots@light": {
-  "sha": "e295fbaa9a371e216293f6e4766b5fbac38d152d",
+  "sha": "06da8ea88a53584db123657007cfae21a12a85a0",
   "w": 304,
-  "h": 78
+  "h": 24
  },
  "one-bot@dark": {
-  "sha": "df2842acdefa73cfd64ea531514dc6e206a63b0d",
+  "sha": "36b3b7d4b1235cdf92c7ae17e7b688c0e824be1b",
   "w": 304,
   "h": 78
  },
  "one-bot@light": {
-  "sha": "21a0c48ad863465c6a41025b6e16561cd223dc42",
+  "sha": "119b19051b023ba225970cfaf3d8bd5d7398acb2",
   "w": 304,
   "h": 78
  },
  "the-foot-you-store-settings@dark": {
-  "sha": "92eaf9b5bff6dd42f4c78a04b084218e6dfa7a7f",
+  "sha": "b525b36c996ce5b2756d0202ebff2d7c97ac4a8a",
   "w": 324,
   "h": 64
  },
@@ -90,7 +90,7 @@
   "h": 168
  },
  "the-head-new-hovered@dark": {
-  "sha": "8575de6fc5ec3eea72d4fd2637bdbf7bd6ba22a1",
+  "sha": "1e7f958381cf5ba738d5ba6328174d4be8d60cbd",
   "w": 324,
   "h": 60
  },
@@ -100,12 +100,12 @@
   "h": 60
  },
  "the-head-sessions-bots-and-new@dark": {
-  "sha": "051481ef2e61db54dc2c441c37e15bd3e3bc005d",
+  "sha": "ae3a7b4813c84e1d3356be697de63e01bb2062f7",
   "w": 324,
   "h": 60
  },
  "the-head-sessions-bots-and-new@light": {
-  "sha": "88d173421412f4b7e44c74ea1f2f2adb91452750",
+  "sha": "25e7d7cf1feec6e93e8d99c7b59e57c29c70d28c",
   "w": 324,
   "h": 60
  },

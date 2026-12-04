@@ -11,9 +11,14 @@
 }
 .k7-lrow[data-variant="bot"] { height: var(--row-h-2); padding-block: 0; border-radius: var(--r-tile); }
 .k7-lrow[data-variant="item"] { height: var(--item-h); padding-block: 0; gap: var(--sp-3); border-radius: var(--r-tile); }
-/* the head (board K02, kit.css `.sb-main`): the main bot's 44 orb over its name (13/18), 6 apart, 6 over and 12 under; a row like the
-   others to the pointer and the keys (hover, current, focus), though no board draws those states on it (an owner question) */
-.k7-lrow[data-variant="head"] { flex-direction: column; justify-content: flex-start; gap: var(--gap-s); min-height: 0; padding: var(--gap-s) 0 var(--sp-3); border-radius: var(--r-tile); }
+/* the head (board K02, kit.css `.sb-main`): the main bot's 44 orb over its name (13/18), a row like the others to the pointer and the keys
+   (hover, current, focus), though no board draws those states on it (an owner question). The orb at rest wears the home pose (orb-pose.ts:
+   38 22 -24, turned and rolled out of its square), whose paint reaches past the 44 box: measured in the app, 4 each side and 2 over and
+   under (52 by 48). The layout holds that overhang (`--pose-bleed`, a margin on the orb), so the orb as it is drawn lies inside the tile
+   and its space over it equals the space under the name: --sp-3 each, the orb and the name on the tile's middle line (the owner, 4
+   December: the orb was jammed against the top edge, with more room under the name than over the orb) */
+.k7-lrow[data-variant="head"] { --pose-bleed: calc(var(--sp-1) / 2); flex-direction: column; justify-content: flex-start; gap: var(--gap-s); min-height: 0; padding: var(--sp-3) 0; border-radius: var(--r-tile); }
+.k7-lrow[data-variant="head"] > .ui-orb { margin-block: var(--pose-bleed); }
 .k7-lrow[data-variant="head"] > .k7-lrow__title { max-width: 100%; padding-inline: var(--gap-row); box-sizing: border-box; font-size: var(--fs-s); line-height: var(--lh-s); }
 .k7-lrow[data-variant="head"] > .k7-dot { position: absolute; inset-block-start: var(--sp-2); inset-inline-end: var(--gap-row); }
 .k7-lrow[data-variant="compact"] { min-height: var(--compact-h); padding-block: 0; }

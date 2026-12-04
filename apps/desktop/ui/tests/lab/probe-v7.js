@@ -254,6 +254,19 @@
         const dx = eyesOf(logo).x - mid(acts).x;
         if (Math.abs(dx) > 1) add('centre', box, `the mark's eyes sit ${r1(dx)}px off the actions' centre line`);
       }
+      /* the head row (the Bots list's first): its orb as it is drawn (the box, less the pose's overhang that the layout holds as the orb's
+         margin) lies inside the row, has the same space over it as the name has under it (1 px), and the orb and the name stand on the
+         row's middle line */
+      for (const row of scope.querySelectorAll('.k7-lrow[data-variant="head"]')) {
+        const orb = row.querySelector(':scope > .ui-orb'), name = row.querySelector(':scope > .k7-lrow__title');
+        if (!orb || !name || !vis(row) || !vis(orb)) continue;
+        const R = row.getBoundingClientRect(), O = orb.getBoundingClientRect(), N = name.getBoundingClientRect(), bleed = parseFloat(getComputedStyle(orb).marginTop) || 0;
+        const over = O.top - bleed - R.top, under = R.bottom - N.bottom;
+        if (O.left < R.left - 0.5 || O.right > R.right + 0.5 || over < -0.5 || O.bottom + bleed > N.top + 0.5) add('centre', row, 'the head row\'s orb, drawn with its pose\'s overhang, leaves the row or reaches the name');
+        if (Math.abs(over - under) > 1) add('centre', row, `the head row has ${r1(over)}px over its orb and ${r1(under)}px under its name`);
+        const dx = O.left + O.width / 2 - (R.left + R.width / 2), dn = N.left + N.width / 2 - (R.left + R.width / 2);
+        if (Math.abs(dx) > 1 || Math.abs(dn) > 1) add('centre', row, `the head row's orb sits ${r1(dx)}px and its name ${r1(dn)}px off the row's middle line`);
+      }
       /* a dialog placed at the window's centre (data-place="centre": Settings, owner test 1): its box's centre is the window's */
       for (const d of document.querySelectorAll('[data-place="centre"]')) {
         if (!vis(d)) continue;
