@@ -7,6 +7,8 @@
 .ss-view { min-height: 0; overflow: hidden; background: var(--bg-2); font: 400 var(--fs-m)/var(--lh) var(--sans); color: var(--text); }
 .ss-view *, .ss-view *::before, .ss-view *::after { box-sizing: border-box; }
 .ss-frame { position: absolute; inset: 0; }
+/* the thread fills the frame by position, not as a grid item: WebKitGTK paints a scrolling grid item slower (J4, 10 points more frames over budget) */
+.ss-frame > .ss-scroll { position: absolute; inset: 0; }
 /* the thread's foot keeps the room of the whole stack under it: the composer, the dock under the composer, a Notice that shows (notices.ts).
    --hx-dock-space is the shell's animated length, which never inherits: the scroller takes its own, as the composer does (QA on 0.1.10, B3:
    with the dock showing, the newest line sat under the composer) */

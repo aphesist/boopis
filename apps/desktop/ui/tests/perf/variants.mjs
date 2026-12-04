@@ -29,6 +29,10 @@ export const VARIANTS = {
   'no-transitions': { css: '*, *::before, *::after { transition: none !important; }' },
   'no-dock': { css: '#hx-dock { display: none !important; }' },
   'no-resnap': { js: noResnap },
+  /* P3 scroll: every ScrollFrame's edges and foot off, to price them */
+  /* the chat's thread by position instead of as a grid item (what session.css does now; J4 in webkit-cpu) */
+  'chat-abs2': { css: '.ss-frame > .k7-sframe__scroller { position: absolute !important; inset: 0 !important; }' },
+  'no-edges': { css: '.k7-sframe__edges { display: none !important; }' },
   /* --sb-a (scroll.css) held at one value, so its inherited transition never runs: the thumb stays drawn */
   'no-sb-alpha': { css: ':where(.ui-scroll, .k7-field__input, .k7-composer__text), :where(.ui-scroll) > * { --sb-a: 1 !important; }' },
   /* a fake regression, to prove the Q4 check fails: 30 ms of busy script on every click of the title pill (J6's panel toggle) */
