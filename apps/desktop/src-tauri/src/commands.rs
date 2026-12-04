@@ -2330,7 +2330,28 @@ pub async fn team_plan_apply(
     plan_hash: String,
 ) -> std::result::Result<Json, HostError> {
     plan_hash_ok(&plan_hash)?;
+    state.house.changed(&plan_hash, "applying");
     crate::house::held_cli(&state.house, &["apply", "--hash", &plan_hash])
+        .await
+        .map(Json)
+        .map_err(crate::house::host_error)
+}
+
+/// Try a plan that failed again: only what is still to do is done, as a new plan the old one names (`successor`; the new
+/// one's `retry_of` names the old), applied at once, because the owner's hold on "Try again" is the go-ahead. Returns the plan
+/// that was applied, with its report, or the failed plan with `nothing_left` when everything is there now. While it runs,
+/// `plan-progress-event` tells each action's state, and `plan-successor-event` the plan to follow.
+///
+/// Errors: `hx.team.plan_not_found`, `hx.team.plan_not_open` (the plan did not fail), `hx.team.unreadable`,
+/// `hx.team.plan_*` as an apply, `hx.host.unavailable`.
+#[tauri::command]
+#[specta::specta]
+pub async fn team_plan_retry(
+    state: State<'_, AppState>,
+    plan_hash: String,
+) -> std::result::Result<Json, HostError> {
+    plan_hash_ok(&plan_hash)?;
+    crate::house::held_cli(&state.house, &["retry", &plan_hash])
         .await
         .map(Json)
         .map_err(crate::house::host_error)
@@ -2559,6 +2580,57 @@ impl crate::onboarding::Asker for OnboardingApi {
                 message: e.message.clone(),
             })
     }
+
+    /// The bot's presence on the local API's feed, as what the propose waits on: working (with the tool in use, when one is)
+    /// and ended. The feed is polled while this lives.
+    fn watch(
+        &self,
+        bot: &str,
+    ) -> Option<tokio::sync::mpsc::UnboundedReceiver<crate::onboarding::Seen>> {
+        use crate::local_api::model::{Event, State};
+        use crate::onboarding::Seen;
+        let sub = self.0.feed().subscribe(None);
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let bot = bot.to_owned();
+        tokio::spawn(async move {
+            let mut feed = sub.rx;
+            let _polling = sub.consumer;
+            loop {
+                let got = tokio::select! {
+                    got = feed.recv() => got,
+                    () = tx.closed() => break, // the propose ended: stop polling
+                };
+                let said = match got {
+                    Ok(stamped) => match &stamped.event {
+                        Event::Presence(p) if p.profile == bot => Some(match p.state {
+                            State::Idle | State::Done | State::Error | State::Sleeping => {
+                                Seen::Ended
+                            }
+                            State::Working | State::Compute if !p.activity.is_empty() => {
+                                Seen::Working {
+                                    tool: Some(p.activity.clone()),
+                                    detail: p.detail.clone(),
+                                }
+                            }
+                            _ => Seen::Working {
+                                tool: None,
+                                detail: None,
+                            },
+                        }),
+                        _ => None,
+                    },
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => None,
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                };
+                if let Some(said) = said
+                    && tx.send(said).is_err()
+                {
+                    break; // the propose ended
+                }
+            }
+        });
+        Some(rx)
+    }
 }
 
 fn onboarding_ledger(state: &AppState) -> crate::onboarding::Ledger {
@@ -2640,7 +2712,12 @@ pub async fn onboarding_answer(
 /// Ask the boopis bot for a starter team for `goals`: a turn of the main bot, whose plan arrives through team ops and is
 /// listed by `team_plans_list`. Resolves with the plan's hash; applying it stays the owner's hold.
 ///
-/// Errors: `hx.invalid_params`, `hx.bots.not_found` (the main bot is not there yet), `hx.host.unavailable` (no plan came).
+/// While it waits, `propose-progress-event` says how it goes: `asked`, `thinking`, `tool` (with `tool`, and `detail` when the
+/// main bot's step names what it touches), then `ready` (with `plan_hash`) or `failed` (with `reason`); `attempt` is 2 when the
+/// first turn ended with no plan and the main bot was asked once more. It waits 100 seconds at most.
+///
+/// Errors: `hx.invalid_params`, `hx.bots.not_found` (the main bot is not there yet), `hx.host.unavailable` (no plan came, or the
+/// main bot answered without one: the sentence says which, and the call can be made again).
 #[tauri::command]
 #[specta::specta]
 pub async fn onboarding_propose(
@@ -2650,6 +2727,7 @@ pub async fn onboarding_propose(
     let root = state.supervisor.environment().hermes_root();
     let ready = crate::bots::main::is_main(&root.join("profiles").join(crate::bots::main::NAME));
     let asker = OnboardingApi(state.local_api.clone());
+    let house = state.house.clone();
     crate::onboarding::propose(
         &onboarding_ledger(&state),
         &state.house,
@@ -2657,6 +2735,7 @@ pub async fn onboarding_propose(
         ready,
         &goals,
         crate::onboarding::PROPOSE_WAIT,
+        &move |e| house.proposing(e),
     )
     .await
     .map_err(crate::house::host_error)

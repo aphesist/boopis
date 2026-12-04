@@ -184,6 +184,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::team_plans_list,
             commands::team_plan_get,
             commands::team_plan_apply,
+            commands::team_plan_retry,
             commands::team_plan_reject,
             commands::team_plan_undo,
             commands::house_jobs,
@@ -215,6 +216,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             EngineUpdateEvent,
             RoomHeldEvent,
             house::PlansChangedEvent,
+            house::PlanProgressEvent,
+            house::PlanSuccessorEvent,
+            house::ProposeProgressEvent,
             places::PlaceChangedEvent,
             rules::RulesChangedOutsideEvent,
             commands::ConnectorRestartEvent

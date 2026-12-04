@@ -11,7 +11,8 @@ use serde_json::json;
 use super::args::{Args, Kind};
 use crate::team::apply::{self, Backend};
 use crate::team::export;
-use crate::team::held;
+use crate::team::held::{self, Progress};
+use crate::team::plan::Action;
 use crate::team::plan::{self, Plan};
 use crate::team::spec::Team;
 
@@ -78,7 +79,7 @@ pub async fn team(args: &[String], ctx: &mut Ctx<'_>) -> i32 {
     };
     match sub.as_str() {
         "check" => check(rest, ctx),
-        "apply" | "undo" => {
+        "apply" | "undo" | "retry" => {
             // B47, H5: every form of apply, and undo, is the owner's; a process the engine started is refused before
             // anything is read
             if let Some(rule) = ctx.bot_caller {
@@ -88,6 +89,8 @@ pub async fn team(args: &[String], ctx: &mut Ctx<'_>) -> i32 {
             }
             if sub == "undo" {
                 undo_cmd(rest, ctx).await
+            } else if sub == "retry" {
+                retry_cmd(rest, ctx).await
             } else if rest
                 .iter()
                 .any(|a| a == "--hash" || a.starts_with("--hash="))
@@ -373,9 +376,50 @@ async fn plan_cmd(rest: &[String], ctx: &mut Ctx<'_>) -> i32 {
     }
 }
 
-/// `boopis team apply --hash <plan_hash> [--json]`: apply a stored plan after the hold's checks.
+/// What an apply says as it goes with `--progress`: one JSON line on standard output for each step, which the app that ran
+/// the command turns into its events. The report is the last line, as ever.
+struct Lines;
+
+impl Lines {
+    fn say(line: &serde_json::Value) {
+        use std::io::Write as _;
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "{line}");
+        let _ = out.flush();
+    }
+}
+
+impl Progress for Lines {
+    fn successor(&self, hash: &str, retry_of: &str) {
+        Self::say(&json!({"type": "successor", "plan_hash": hash, "retry_of": retry_of}));
+    }
+
+    fn step(
+        &self,
+        hash: &str,
+        index: usize,
+        action: &Action,
+        state: &'static str,
+        reason: Option<&str>,
+    ) {
+        Self::say(&json!({
+            "type": "progress", "plan_hash": hash, "action": index, "id": format!("a{index}"),
+            "target": action.target, "name": action.target.strip_prefix("bot "),
+            "state": state, "reason": reason,
+        }));
+    }
+}
+
+/// `boopis team apply --hash <plan_hash> [--json] [--progress]`: apply a stored plan after the hold's checks.
 async fn apply_hash_cmd(rest: &[String], ctx: &mut Ctx<'_>) -> i32 {
-    let a = match Args::read(rest, &[("json", Kind::Switch), ("hash", Kind::Value)]) {
+    let a = match Args::read(
+        rest,
+        &[
+            ("json", Kind::Switch),
+            ("hash", Kind::Value),
+            ("progress", Kind::Switch),
+        ],
+    ) {
         Ok(a) => a,
         Err(u) => {
             fail(ctx, &u.0);
@@ -387,18 +431,68 @@ async fn apply_hash_cmd(rest: &[String], ctx: &mut Ctx<'_>) -> i32 {
         return 2;
     };
     let Some(house) = house(ctx) else { return 1 };
-    match held::apply_held(
+    let told: &dyn Progress = if a.has("progress") {
+        &Lines
+    } else {
+        &held::Silent
+    };
+    match held::apply_held_with(
         ctx.backend,
         house,
         &hash,
         surface(),
         boopis_hostops::now_ms(),
+        told,
     )
     .await
     {
         Ok(v) => {
             print_held(ctx, &v, a.has("json"));
             i32::from(v["state"] != "applied")
+        }
+        Err(r) => refused(ctx, &r, a.has("json")),
+    }
+}
+
+/// `boopis team retry <plan_hash> [--json] [--progress]`: try a failed plan again. What is still to do is planned as a new
+/// plan that names the failed one, and applied at once.
+async fn retry_cmd(rest: &[String], ctx: &mut Ctx<'_>) -> i32 {
+    let a = match Args::read(rest, &[("json", Kind::Switch), ("progress", Kind::Switch)]) {
+        Ok(a) => a,
+        Err(u) => {
+            fail(ctx, &u.0);
+            return 2;
+        }
+    };
+    let [hash] = a.plain.as_slice() else {
+        fail(
+            ctx,
+            &format!(
+                "team retry takes one plan's hash. {}",
+                super::help::hint("team")
+            ),
+        );
+        return 2;
+    };
+    let Some(house) = house(ctx) else { return 1 };
+    let told: &dyn Progress = if a.has("progress") {
+        &Lines
+    } else {
+        &held::Silent
+    };
+    match held::retry(
+        ctx.backend,
+        house,
+        hash,
+        surface(),
+        boopis_hostops::now_ms(),
+        told,
+    )
+    .await
+    {
+        Ok(v) => {
+            print_held(ctx, &v, a.has("json"));
+            i32::from(v["state"] != "applied" && v["nothing_left"] != true)
         }
         Err(r) => refused(ctx, &r, a.has("json")),
     }

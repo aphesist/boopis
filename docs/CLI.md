@@ -186,8 +186,9 @@ boopis team check <file>
 boopis team apply <file> [--dry-run] [--prune] [--json]
 boopis team export [--output FILE [--force]] [--json]
 boopis team plan <file|-> [--reason TEXT] [--job ID] [--json]
-boopis team apply --hash <plan_hash> [--json]
+boopis team apply --hash <plan_hash> [--json] [--progress]
 boopis team undo <plan_hash> [--json]
+boopis team retry <plan_hash> [--json] [--progress]
 ```
 
 A team file holds a whole team: bots (role, instructions, model, look, skills, connectors, the Governed switch, `max_turns`, `toolsets`, `project`), rooms
@@ -213,6 +214,13 @@ kept plan after the same checks the app's hold runs: refused when it expired, wh
 when its file was edited; a snapshot of the team is written first. `undo` plans the way back from an applied plan to its
 snapshot, kept to what that plan touched, as a new proposal applied by its own hash. `apply --hash` and `undo` are the
 owner's (exit 2 for a bot's process, as above); with `--json` a refusal is `{"ok": false, "code", "message"}`.
+
+`retry` tries a plan that failed again (ADR-0068): the plan's own file is planned again over the team as it is, so what was made
+is not made twice, and what is still to do is kept as a new plan that names the failed one (`retry_of`, and the failed plan's
+`successor`) and applied at once. It answers `nothing_left: true` when nothing is left to do. With `--progress`, `apply --hash` and
+`retry` print one JSON line on standard output for each step before the last line (the plan): `{"type": "progress", "plan_hash",
+"action", "id", "target", "name", "state", "reason"}`, `state` being `pending`, `making`, `made`, `failed` or `skipped`; `retry` also
+prints `{"type": "successor", "plan_hash", "retry_of"}` once the new plan is kept.
 
 What each part does:
 

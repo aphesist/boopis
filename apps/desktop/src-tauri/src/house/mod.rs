@@ -86,6 +86,56 @@ pub struct PlansChangedEvent {
     pub state: String,
 }
 
+/// One action of a plan being applied moved on (`team_plan_apply`, `team_plan_retry`). Every action is `pending` when the apply
+/// begins, then `making`, then `made`, `failed` or `skipped`; a `failed` or `skipped` action carries its `reason` in plain
+/// words. The plan's file keeps the same (`team_plan_get`: each action's `state` and `reason`).
+#[derive(Debug, Clone, Serialize, Type, tauri_specta::Event)]
+pub struct PlanProgressEvent {
+    /// The plan.
+    pub plan_hash: String,
+    /// The action's id in the plan (`a0`, `a1`, ...), as `team_plan_get` names it.
+    pub id: String,
+    /// The action's place in the plan, from 0.
+    pub action: u32,
+    /// What it is about (`bot kai`).
+    pub target: String,
+    /// The bot it is about, when it is about one.
+    pub name: Option<String>,
+    /// `pending`, `making`, `made`, `failed` or `skipped`.
+    pub state: String,
+    /// Why it failed or was skipped, in plain words.
+    pub reason: Option<String>,
+}
+
+/// A failed plan is being tried again as another plan (`team_plan_retry`): follow `plan_hash`. It is the same plan when the
+/// retry plans what the failed one did.
+#[derive(Debug, Clone, Serialize, Type, tauri_specta::Event)]
+pub struct PlanSuccessorEvent {
+    /// The plan that follows.
+    pub plan_hash: String,
+    /// The failed plan it follows.
+    pub retry_of: String,
+}
+
+/// The main bot is putting a team together (`onboarding_propose`): `asked`, `thinking`, `tool` (it is using a tool; `tool`
+/// says which, in words), `ready` (the plan is in `team_plans_list`: `plan_hash`) or `failed` (`reason`, in plain words).
+/// `attempt` is 1, or 2 when the first answer came back with no plan and boopis asked once more.
+#[derive(Debug, Clone, Serialize, Type, tauri_specta::Event)]
+pub struct ProposeProgressEvent {
+    /// `asked`, `thinking`, `tool`, `ready` or `failed`.
+    pub state: String,
+    /// The tool the main bot is using now, in a few words, while `state` is `tool`.
+    pub tool: Option<String>,
+    /// What the tool touches, in a few safe words, when it says.
+    pub detail: Option<String>,
+    /// The plan, when `state` is `ready`.
+    pub plan_hash: Option<String>,
+    /// Why, when `state` is `failed`.
+    pub reason: Option<String>,
+    /// Which ask this is: 1, or 2 after a retry.
+    pub attempt: u32,
+}
+
 /// The host's team-ops state for this run.
 pub struct House {
     dir: PathBuf,
@@ -109,6 +159,13 @@ impl House {
     #[must_use]
     pub fn new(app_data: &Path, app: Option<tauri::AppHandle>) -> Arc<Self> {
         let dir = app_data.join("house");
+        let cut_short = PlanStore::under(&dir).recover_held(boopis_hostops::now_ms());
+        if cut_short > 0 {
+            tracing::info!(
+                cut_short,
+                "team plans that were cut short were marked failed"
+            );
+        }
         let cleared = PlanStore::under(&dir).clear_old(boopis_hostops::now_ms());
         if cleared > 0 {
             tracing::info!(
@@ -148,6 +205,34 @@ impl House {
     #[must_use]
     pub fn proposals(&self) -> tokio::sync::broadcast::Receiver<String> {
         self.proposed.subscribe()
+    }
+
+    /// Tell the windows how one action of a plan being applied went (`plan-progress-event`).
+    pub fn step(&self, event: &PlanProgressEvent) {
+        let Some(app) = &self.app else { return };
+        if let Err(e) = tauri_specta::Event::emit(event, app) {
+            tracing::debug!(error = %e, "could not tell the windows how a plan's action went");
+        }
+    }
+
+    /// Tell the windows a retry's plan follows a failed one (`plan-successor-event`).
+    pub fn followed(&self, plan_hash: &str, retry_of: &str) {
+        let Some(app) = &self.app else { return };
+        let event = PlanSuccessorEvent {
+            plan_hash: plan_hash.to_owned(),
+            retry_of: retry_of.to_owned(),
+        };
+        if let Err(e) = tauri_specta::Event::emit(&event, app) {
+            tracing::debug!(error = %e, "could not tell the windows a plan was followed");
+        }
+    }
+
+    /// Tell the windows how the main bot's team proposal goes (`propose-progress-event`).
+    pub fn proposing(&self, event: &ProposeProgressEvent) {
+        let Some(app) = &self.app else { return };
+        if let Err(e) = tauri_specta::Event::emit(event, app) {
+            tracing::debug!(error = %e, "could not tell the windows how the proposal goes");
+        }
     }
 
     /// Tell the windows that a plan changed, and whoever waits for proposals that one came in.
@@ -233,7 +318,20 @@ async fn run_cli(
     stdin: &str,
     wait: Duration,
 ) -> std::result::Result<Value, Refusal> {
-    use tokio::io::AsyncWriteExt;
+    run_cli_with(exe, args, envs, stdin, wait, &mut |_| {}).await
+}
+
+/// [`run_cli`], handing each progress line the command prints (`{"type": "progress" | "successor", ...}`, `--progress`) to
+/// `told` as it comes, before the last line.
+async fn run_cli_with(
+    exe: &Path,
+    args: &[String],
+    envs: &[(&str, &str)],
+    stdin: &str,
+    wait: Duration,
+    told: &mut (dyn FnMut(&Value) + Send),
+) -> std::result::Result<Value, Refusal> {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
     let failed = || {
         Refusal::new(
             "hx.host.unavailable",
@@ -257,17 +355,33 @@ async fn run_cli(
             .await
             .map_err(|_| failed())?;
     }
-    let out = tokio::time::timeout(wait, child.wait_with_output())
+    let out = child.stdout.take().ok_or_else(failed)?;
+    let mut lines = tokio::io::BufReader::new(out).lines();
+    let read = async {
+        let mut last: Option<String> = None;
+        while let Ok(Some(line)) = lines.next_line().await {
+            if !line.trim_start().starts_with('{') {
+                continue;
+            }
+            if let Ok(v) = serde_json::from_str::<Value>(&line)
+                && matches!(v["type"].as_str(), Some("progress" | "successor"))
+            {
+                told(&v);
+                continue;
+            }
+            last = Some(line);
+        }
+        last
+    };
+    let last = tokio::time::timeout(wait, read)
         .await
         .map_err(|_| failed())?
-        .map_err(|_| failed())?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    let last = text
-        .lines()
-        .rev()
-        .find(|l| l.trim_start().starts_with('{'))
         .ok_or_else(failed)?;
-    let v: Value = serde_json::from_str(last).map_err(|_| failed())?;
+    // the command has said all it will: it is reaped, not waited for
+    tokio::spawn(async move {
+        let _ = tokio::time::timeout(Duration::from_secs(30), child.wait()).await;
+    });
+    let v: Value = serde_json::from_str(&last).map_err(|_| failed())?;
     if v.get("ok") == Some(&Value::Bool(false)) {
         let code = v["code"].as_str().unwrap_or_default();
         let code: &'static str = match code {
@@ -544,8 +658,10 @@ pub async fn start(
     })
 }
 
-/// Run `team apply --hash <plan_hash>` or `team undo <plan_hash>` on this binary's command line for the owner's hold, as
-/// the window's surface (`BOOPIS_SURFACE=gui`). `args` are the command's words after `team`; `--json` is added.
+/// Run `team apply --hash <plan_hash>`, `team undo <plan_hash>` or `team retry <plan_hash>` on this binary's command line for the
+/// owner's hold, as the window's surface (`BOOPIS_SURFACE=gui`). `args` are the command's words after `team`; `--json` is added,
+/// and `--progress` for an apply and a retry, whose steps become `plan-progress-event`s as the command prints them (a retry's
+/// new plan, a `plan-successor-event`).
 ///
 /// # Errors
 /// The command's refusal (`hx.team.*`), or `hx.host.unavailable`.
@@ -559,17 +675,44 @@ pub async fn held_cli(house: &House, args: &[&str]) -> std::result::Result<Value
     let mut words: Vec<String> = vec!["team".into()];
     words.extend(args.iter().map(|a| (*a).to_owned()));
     words.push("--json".into());
+    let streams = matches!(args.first(), Some(&("apply" | "retry")));
+    if streams {
+        words.push("--progress".into());
+    }
+    let mut forward = |v: &Value| window_hears(house, v);
     // A whole team can take a while to make: bots are made one at a time, each with its engine settings.
-    let v = run_cli(
+    let v = run_cli_with(
         &exe,
         &words,
         &[("BOOPIS_SURFACE", "gui")],
         "",
         Duration::from_mins(10),
+        &mut forward,
     )
     .await?;
     if let Some(h) = v["plan_hash"].as_str() {
         house.changed(h, v["state"].as_str().unwrap_or_default());
     }
     Ok(v)
+}
+
+/// A progress line of the command, as the window's event.
+fn window_hears(house: &House, v: &Value) {
+    let said = |key: &str| str_of(v, key).to_owned();
+    match v["type"].as_str() {
+        Some("progress") => house.step(&PlanProgressEvent {
+            plan_hash: said("plan_hash"),
+            id: said("id"),
+            action: v["action"]
+                .as_u64()
+                .and_then(|n| u32::try_from(n).ok())
+                .unwrap_or_default(),
+            target: said("target"),
+            name: v["name"].as_str().map(str::to_owned),
+            state: said("state"),
+            reason: v["reason"].as_str().map(str::to_owned),
+        }),
+        Some("successor") => house.followed(&said("plan_hash"), &said("retry_of")),
+        _ => {}
+    }
 }

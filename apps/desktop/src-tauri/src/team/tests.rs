@@ -619,6 +619,93 @@ async fn a_skill_that_is_not_installed_is_said_and_a_failed_bot_skips_what_needs
 }
 
 #[tokio::test]
+async fn the_report_says_each_state_and_one_plain_line() {
+    let team = example();
+    let mut model = Model::new(base());
+    model.fail_bot = Some("kai".into());
+    let report = apply_to(&model, &team, false).await;
+    assert_eq!(report.failed, 1, "{report:?}");
+    assert!(report.skipped >= 3, "{report:?}");
+    assert_eq!(
+        report.made + report.failed + report.skipped,
+        report.done.len()
+    );
+    assert!(
+        report.summary.contains("kai could not be made."),
+        "{}",
+        report.summary
+    );
+    assert!(report.summary.starts_with("Made "), "{}", report.summary);
+    let kai = report
+        .done
+        .iter()
+        .find(|d| d.name.as_deref() == Some("kai") && d.state == "failed")
+        .unwrap();
+    assert_eq!((kai.kind.as_str(), kai.result), ("create_bot", "failed"));
+    for (i, d) in report.done.iter().enumerate() {
+        assert_eq!(d.state == "made", d.result == "ok", "{d:?}");
+        assert_eq!(d.id, format!("a{i}"));
+    }
+    let skipped = report.done.iter().find(|d| d.state == "skipped").unwrap();
+    assert_eq!(skipped.error.as_deref(), Some("kai was not made."));
+    // everything went well: the line says what was made
+    let model = Model::new(base());
+    let ok = apply_to(&model, &team, false).await;
+    assert!(
+        ok.all_ok() && ok.summary.starts_with("Made "),
+        "{}",
+        ok.summary
+    );
+    assert_eq!(ok.failed + ok.skipped, 0);
+}
+
+#[test]
+fn a_plain_line_names_the_bots_that_were_made_and_the_ones_that_were_not() {
+    let one = |state: &'static str, kind: &str, name: &str| super::apply::Done {
+        id: "a0".into(),
+        name: Some(name.into()),
+        kind: kind.into(),
+        state,
+        mark: '+',
+        target: format!("bot {name}"),
+        what: "new".into(),
+        result: if state == "made" { "ok" } else { state },
+        error: None,
+        took_ms: 0,
+    };
+    let say = |done: Vec<super::apply::Done>| super::apply::summary_of(&done);
+    assert_eq!(say(vec![one("made", "create_bot", "kai")]), "Made kai.");
+    assert_eq!(
+        say(vec![
+            one("made", "create_bot", "kai"),
+            one("made", "create_bot", "pixel"),
+            one("made", "create_bot", "sage")
+        ]),
+        "Made kai, pixel and sage."
+    );
+    assert_eq!(
+        say(vec![
+            one("made", "create_bot", "kai"),
+            one("failed", "create_bot", "sage")
+        ]),
+        "Made kai. sage could not be made."
+    );
+    assert_eq!(
+        say(vec![one("failed", "create_bot", "sage")]),
+        "sage could not be made."
+    );
+    // a connector that failed is not a bot that could not be made
+    assert_eq!(
+        say(vec![
+            one("made", "create_bot", "kai"),
+            one("failed", "add_connector", "kai")
+        ]),
+        "Made kai. Some changes did not go through."
+    );
+    assert_eq!(say(vec![one("made", "set_project", "kai")]), "Done.");
+}
+
+#[tokio::test]
 async fn export_then_plan_is_empty_and_the_file_reads_back() {
     let team = example();
     let model = Model::new(base());
