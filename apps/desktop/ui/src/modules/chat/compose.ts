@@ -9,7 +9,7 @@
    provider's `voice`), and until then says what it needs, with the way to Settings, Models (`voiceTool`). */
 import { emit } from '../../core/bus';
 import { kit, markdown } from '@boopis/ui';
-import { REST_REACTION, restReact } from '@boopis/ui';
+import { REST_REACTION, restReact, settle } from '@boopis/ui';
 import type { ComposerChip, KitMentions, MarkdownCtx } from '@boopis/ui';
 import { data } from '../../data';
 import type { Attached, LaterFeature } from '../../data/types';
@@ -127,13 +127,13 @@ function orbsListen(id: string | null, on: boolean, was: Map<Element, string | n
     for (const o of document.querySelectorAll('.ui-orb[data-bot="' + id.replace(/["\\]/g, '') + '"] > orb-avatar')) {
       if (o.closest('#hx-dock') || was.has(o)) continue;
       was.set(o, o.getAttribute('reaction'));
-      if (o.parentElement?.hasAttribute('data-orb-rest')) restReact(o, 'listening'); else o.setAttribute('reaction', 'listening');
+      if (o.parentElement?.hasAttribute('data-orb-rest')) restReact(o, 'listening'); else settle(o, 'listening');
     }
     return;
   }
   for (const [o, r] of was) {
     if (o.getAttribute('reaction') !== 'listening') continue;   /* something else changed it meanwhile: it keeps that */
-    if (o.parentElement?.hasAttribute('data-orb-rest')) restReact(o, !r || r === REST_REACTION ? 'idle' : r); else if (r === null) o.removeAttribute('reaction'); else o.setAttribute('reaction', r);
+    if (o.parentElement?.hasAttribute('data-orb-rest')) restReact(o, !r || r === REST_REACTION ? 'idle' : r); else if (r === null) o.removeAttribute('reaction'); else settle(o, r);
   }
   was.clear();
 }

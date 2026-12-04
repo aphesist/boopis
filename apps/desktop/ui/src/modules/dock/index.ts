@@ -27,7 +27,7 @@ import { emit, on } from '../../core/bus';
 import { register, setDockApi } from '../../core/registry';
 import { getLayout, setState, state as appState } from '../../core/state';
 import { $$, clamp, isMac, onReducedChange, reduced } from '../../core/dom';
-import { announce, botLabel, botState, drawnColour, FACE_SCALE_MAX, kit, lookOf, oc, orbHtml, paintLook, repaintLook, restReact } from '@boopis/ui';
+import { announce, botLabel, botState, drawnColour, FACE_SCALE_MAX, kit, lookOf, oc, orbHtml, paintLook, repaintLook, restReact, settle } from '@boopis/ui';
 import type { AskCardOpts, DockBot, DockLine, NotchShape } from '@boopis/ui';
 import { data } from '../../data';
 import type { Bot, ThreadMessage, Wait } from '../../data';
@@ -436,7 +436,7 @@ function composerFor(id: string): CardComposer | null {
     made.listening = on;
     const x = botById(id); if (x) patchOrb(x);
     const head = X.cardBot === id ? X.card?.querySelector('.k7-dock__head orb-avatar') : null;
-    if (head) { if (on) head.setAttribute('reaction', 'listening'); else head.removeAttribute('reaction'); }
+    if (head) settle(head, on ? 'listening' : x ? botState(x).reaction : 'idle');   /* back at rest, the pose at the home */
   };
   const made: CardComposer = {
     slot, listening: false,

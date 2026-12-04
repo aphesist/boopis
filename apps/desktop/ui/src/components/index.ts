@@ -22,7 +22,7 @@ export { copyText } from './clipboard';
 export { esc } from '../core/dom';
 
 /* the orbs: a bot's face, its state map, its look; the runtime the dock, the rooms and the rail wire */
-export { orb, orbHtml, isInkBot, liven, glance, oc, startGlance, paintLook, repaintLook, restReact, followState } from './orb';
+export { orb, orbHtml, isInkBot, liven, glance, oc, startGlance, paintLook, repaintLook, restReact, followState, settle } from './orb';
 export { forget as forgetState } from './orb-follow';
 export { DONE_HOLD_MS } from './orb-states';
 export type { OrbOpts } from './orb';

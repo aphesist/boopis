@@ -68,7 +68,12 @@
 .bt-look__panel > .k7-swatches { display: grid; grid-template-columns: repeat(var(--sw-cols, 6), var(--ctl-s)); justify-content: center; }   /* even rows (look-picker.ts) */
 .bt-look--sheet, .bt-look--dialog { align-items: stretch; }
 .bt-look--sheet .bt-look__panel, .bt-look--dialog .bt-look__panel { display: flex; }
-.bt-look--dialog .bt-look__panel { flex-direction: column; gap: var(--sp-3); }   /* the shapes over the colours, no tabs */
+.bt-look--dialog .bt-look__panel { flex-direction: column; gap: var(--sp-6); }   /* the shapes over the colours, no tabs */
+/* the popup's selector, measured on the reference against its dialog's width and scaled to ours (--dialog-form): each shape 8% of it (36,
+   --ctl) and 13% apart (a --sp-5 gap, room for the contour ring), centred rows of five; the colours a --sp-3 apart in two centred rows */
+.bt-look--dialog [data-look-kind="shape"] { grid-template-columns: repeat(var(--sw-cols, 5), var(--ctl)); gap: var(--sp-5); }
+.bt-look--dialog [data-look-kind="shape"] :is(.k7-swatches__item, .k7-swatches__face) { width: var(--ctl); height: var(--ctl); }
+.bt-look--dialog [data-look-kind="colour"] { gap: var(--sp-3); }
 
 /* ================================================================ a bot's settings sheet (settings.ts, step 2a): the kit's Pane as a sheet,
    placed flush right in the view, --right-w wide; it slides in */
