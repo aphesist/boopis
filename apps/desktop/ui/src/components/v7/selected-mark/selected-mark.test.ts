@@ -3,7 +3,7 @@
    model against what Chromium and WebKitGTK draw, and the filters written once per page. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '../index';
 import { contract } from './selected-mark';
 import { contourFilter, edgeBlur } from './behaviour';
@@ -52,5 +52,30 @@ describe('scene: SelectedMark', () => {
     kit.selectedMark({ variant: 'contour', round: true });
     expect([...document.querySelectorAll('.k7-selmark__defs')].map((s) => s.getAttribute('data-theme'))).toEqual(['dark', 'light']);
     expect(document.getElementById('k7-selmark-light')?.querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('2');
+  });
+  it('a tile sits in the chosen item and slides to the next choice by transform, on the standard motion; a cancelled choice keeps it', async () => {
+    document.body.style.setProperty('--ease-motion', 'linear(0, 0.9 40%, 1)');
+    document.body.style.setProperty('--dur-motion', '592ms');
+    const calls: Array<[Keyframe[], KeyframeAnimationOptions]> = [];
+    Object.assign(HTMLElement.prototype, { animate: vi.fn((k: Keyframe[], o: KeyframeAnimationOptions) => { calls.push([k, o]); return {}; }), getAnimations: () => [] });
+    /* the tile is put once in its group's markup, as a picker draws it */
+    const t = document.createElement('template');
+    t.innerHTML = kit.html.swatches({ label: 'Colour', choose: true, value: 'b', items: ['a', 'b', 'c'].map((v) => ({ label: v, hex: '#123456', value: v })) });
+    t.content.firstElementChild?.insertAdjacentHTML('afterbegin', kit.html.selectedMark({ variant: 'tile' }));
+    const g = put(kit.wire(t.content.firstElementChild as HTMLElement));
+    const tile = (): HTMLElement | null => g.querySelector('[data-variant="tile"]');
+    expect(tile()?.getAttribute('aria-hidden')).toBe('true');
+    expect(tile()?.parentElement?.dataset['value']).toBe('b');
+    const items = [...g.querySelectorAll<HTMLElement>('[role="radio"]')];
+    items[2]?.click();
+    await Promise.resolve();
+    expect(tile()?.parentElement?.dataset['value']).toBe('c');
+    expect(calls).toHaveLength(1);
+    expect(Object.keys(calls[0]?.[0][0] ?? {})).toEqual(['transform']);
+    expect(calls[0]?.[1]).toEqual({ easing: 'linear(0, 0.9 40%, 1)', duration: 592 });
+    g.addEventListener('ui:change', (e) => { e.preventDefault(); });
+    items[0]?.click();
+    await Promise.resolve();
+    expect([tile()?.parentElement?.dataset['value'], calls.length]).toEqual(['c', 1]);
   });
 });

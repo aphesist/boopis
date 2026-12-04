@@ -23,3 +23,10 @@
 .k7-selmark__defs feFlood { flood-color: var(--sel-ring); }
 /* keyboard focus keeps the accent outline, moved past the ring so focus and choice never look alike */
 :focus-visible:has(.k7-selmark[data-variant="contour"]) { outline-offset: calc(var(--sel-gap) + var(--sel-w) + var(--focus-off)); }
+/* the tile (Q-10 A): the ink's 8% over the ground, flattened, so it reads the same over anything it passes; it lives in the chosen item
+   and slides there by transform (behaviour.ts) */
+.k7-selmark[data-variant="tile"] {
+  position: absolute; inset: calc(-1 * var(--sel-pad)); z-index: -1; border-radius: var(--r-tile); pointer-events: none;
+  background: linear-gradient(var(--current), var(--current)), var(--sel-ground);
+}
+:has(> .k7-selmark[data-variant="tile"]) { position: relative; isolation: isolate; }

@@ -149,7 +149,7 @@ Before writing any of these, use the existing one.
 | Event bus | — | — | `ui/core/bus` (the v6 `HX.on/emit`) |
 | UI primitives | — | — | `ui/components` (the v6 `HX.ui.*` library) |
 | The standard motion (a spring the person chooses) | — | — | tokens `--ease-motion` and `--dur-motion` (`tokens.v7.css`; the root's `data-motion` swaps Smooth, Snappy, Bouncy); for `animate()`, `standardMotion()` in `ui/components/v7/motion.ts` |
-| A chosen item's mark (no accent rings copied per picker) | — | — | `ui/components/v7/selected-mark` (`kit.html.selectedMark`: `contour` rings any face's outline) |
+| A chosen item's mark (no accent rings copied per picker) | — | — | `ui/components/v7/selected-mark` (`kit.html.selectedMark`: `contour` rings any face's outline; `tile`, put once in a group, slides to the chosen item) |
 | HTTPS (TLS) in the desktop host | `boopis-host::tls` (`config()`: rustls, ring named on every agent, the system's trust store) | — | — |
 | Words a person reads for an error | `boopis-host::error` (`user_message`, `shown`; `kept` keeps the raw words for Diagnostics, `joined` maps a failed blocking task) | — | `ui/host/errors` (`sentenceFor`, `keepDetail`) |
 

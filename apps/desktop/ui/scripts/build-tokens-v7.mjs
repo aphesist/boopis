@@ -61,7 +61,7 @@ light.push('--look-bone: #ddd2bd;', '--look-ink: #1c1c24;');
    its ground, so a light surface inside a dark window gets its own */
 dark.push('--sel-ground: var(--bg-3);', '--sel-step: .12;');
 light.push('--sel-ground: var(--bg-3);', '--sel-step: -.12;');
-both.push('--sel-w: 1.5px;', '--sel-gap: 2px;');
+both.push('--sel-w: 1.5px;', '--sel-gap: 2px;', '--sel-pad: 5px;');   /* the ring; the tile stands 5 px out from its item (Q-10 A) */
 
 /* the standard motion (owner Q-3): Apple's 0.5 s springs, bounce 0, .15, .3 (WWDC23 "Animate with springs"), as linear() pinned to 1
    once within 0.5% of the target (questions/q3-springs.json); Settings › Appearance chooses one, Smooth by default */
