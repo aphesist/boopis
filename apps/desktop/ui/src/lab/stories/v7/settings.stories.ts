@@ -87,7 +87,8 @@ const story: Story = {
     keyboard: st(['typical', 'long'], 'keys'),
     'keyboard, scrolled': st(['scroll'], 'keys', { then: scrollEnd }),
     diagnostics: st(['typical'], 'diagnostics'),
-    'diagnostics, nothing measured yet': st(['empty'], 'diagnostics', { diagnostics: () => fakeDiagnostics({ frames: null }) }),
+    'diagnostics, measuring, nothing measured yet': st(['empty'], 'diagnostics', { diagnostics: () => fakeDiagnostics({ on: true, frames: null }) }),
+    'diagnostics, measuring, a result': st(['variant'], 'diagnostics', { diagnostics: () => fakeDiagnostics({ on: true }) }),
     'diagnostics, the dedicated GPU chosen (restart to switch)': st(['variant'], 'diagnostics', { then: click('#hx-settings [data-set="gpu"] [data-value="dedicated"]') })
   }
 };

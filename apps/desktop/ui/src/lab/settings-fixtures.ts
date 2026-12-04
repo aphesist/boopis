@@ -82,16 +82,19 @@ export function withSettings(p: DataProvider, o: { rules?: RulesSource | null; s
 }
 
 /** a desktop host for Diagnostics: the GPU and what runs now, a report, frames */
-export const fakeDiagnostics = (o: { frames?: InteractionFrames | null } = {}): DiagnosticsHost => ({
-  report: async () => 'boopis 0.2.0\nrenderer: WebKitGTK 2.54.2, GPU',
-  measure: async () => '60 fps, p95 17 ms over 5 s: Copy report includes it',
-  gpuPage: async () => undefined,
-  gpu: async () => ({ policy: 'auto', lines: (chosen) => [chosen !== 'auto' ? 'Applies after a restart.' : 'Running on the system’s default GPU.'], restart: (chosen) => chosen !== 'auto' }),
-  setGpu: async () => undefined,
-  restart: async () => undefined,
-  renderer: async () => ({ label: 'WebKit default', note: null, policy: 'auto' }),
-  interaction: () => ({ last: () => (o.frames === undefined ? { p95: 12.4, max: 31.2, over20: 2, frames: 58 } : o.frames), onDone: () => () => undefined })
-});
+export const fakeDiagnostics = (o: { frames?: InteractionFrames | null; on?: boolean } = {}): DiagnosticsHost => {
+  let on = o.on ?? false;
+  return {
+    report: async () => 'boopis 0.2.0\nrenderer: WebKitGTK 2.54.2, GPU',
+    measure: async () => '60 fps, p95 17 ms over 5 s: Copy report includes it',
+    gpuPage: async () => undefined,
+    gpu: async () => ({ policy: 'auto', lines: (chosen) => [chosen !== 'auto' ? 'Applies after a restart.' : 'Running on the system’s default GPU.'], restart: (chosen) => chosen !== 'auto' }),
+    setGpu: async () => undefined,
+    restart: async () => undefined,
+    renderer: async () => ({ label: 'WebKit default', note: null, policy: 'auto' }),
+    interaction: () => ({ on: () => on, set: (v) => { on = v; }, last: () => (o.frames === undefined ? { p95: 12.4, max: 31.2, over20: 2, frames: 58 } : o.frames), onDone: () => () => undefined })
+  };
+};
 
 /** the bots' own settings as a provider that can delete keeps them (Settings › Bots' Delete, the sheet's flow): the removal note as the
     plugin counts it, archive with its way back, delete by name; scripted, nothing is removed but the roster's row */

@@ -14,7 +14,6 @@ import { emit, on } from './core/bus';
 import { setProvider } from './data';
 import { selectProvider } from './data/select';
 import { inTauri } from './host/bridge';
-import { startInteractionProbe } from './host/interaction-frames';
 import { themeApi } from './styles/theme';
 import './modules/cards';
 import './modules/session';
@@ -34,8 +33,6 @@ squircle.start();
 /* the focus ring and the focus tips are the keyboard's (QA A6) */
 startModality();
 scrollEdges.start();
-/* Diagnostics' last-interaction frame times: a rAF loop for one second after an input, nothing at rest */
-startInteractionProbe();
 
 /* the watchdog's and the engine update's notices wait for the shell (`notifyWhenReady`): a notice shown while the app is still
    booting has no work to sit over. The update's may offer an action (Set up) */

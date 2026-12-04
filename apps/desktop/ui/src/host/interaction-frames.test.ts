@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /* The last-interaction probe: it starts on an input, stops after its second, and never runs at rest (G4, R8). */
-import { describe, expect, it } from 'vitest';
-import { createProbe } from './interaction-frames';
+import { describe, expect, it, vi } from 'vitest';
+import { createProbe, interactionOn, lastInteraction, startInteractionProbe, stopInteractionProbe } from './interaction-frames';
 
 /* a rAF the test turns by hand: `frame(dt)` runs what is queued, `dt` ms after the last frame */
 function fakeFrames(): { deps: Parameters<typeof createProbe>[0]; frame: (dt: number) => void; queued: () => number; hide: (v: boolean) => void } {
@@ -72,5 +72,27 @@ describe('the interaction probe', () => {
     off();
     p.input(); for (let t = 0; t < WINDOW_MS + 32; t += 16) f.frame(16);
     expect(calls).toBe(1);
+  });
+});
+
+describe('switching the measuring on and off', () => {
+  it('listens to nothing until it is switched on, and switching off detaches it', () => {
+    const add = vi.spyOn(window, 'addEventListener'), remove = vi.spyOn(window, 'removeEventListener');
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(raf).not.toHaveBeenCalled();
+    expect(interactionOn()).toBe(false);
+    startInteractionProbe();
+    expect(interactionOn()).toBe(true);
+    expect(add.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['pointerdown', 'keydown']));
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(raf).toHaveBeenCalledTimes(1);
+    stopInteractionProbe();
+    expect(interactionOn()).toBe(false);
+    expect(lastInteraction()).toBeNull();
+    expect(remove.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['pointerdown', 'keydown']));
+    window.dispatchEvent(new Event('pointerdown')); window.dispatchEvent(new KeyboardEvent('keydown'));
+    expect(raf).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
   });
 });

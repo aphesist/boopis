@@ -1,5 +1,5 @@
-/* The frame times of the last interaction, for Settings > Diagnostics. A click or a key starts one rAF loop that ends a second
-   later; at rest nothing runs (G4, R8). The answer is kept in memory only. */
+/* The frame times of the last interaction, for Settings > Diagnostics. Off until the person switches it on (no listener, no loop);
+   then a click or a key starts one rAF loop that ends a second later, and at rest nothing runs (G4, R8). In memory only. */
 import { summarizeFrames } from './frame-stats';
 
 /** what the last interaction's frames came to */
@@ -53,16 +53,22 @@ export function createProbe(deps: ProbeDeps): Probe {
   };
 }
 
-let shared: Probe | null = null;
-/** the page's one probe, listening for a pointer press or a key (passive, capture: it never delays an input) */
-export function startInteractionProbe(): Probe {
-  if (shared) return shared;
-  const p = (shared = createProbe({ raf: (cb) => requestAnimationFrame(cb), cancel: (i) => { cancelAnimationFrame(i); }, hidden: () => document.hidden }));
+let shared: { probe: Probe; off: () => void } | null = null;
+const done = new Set<() => void>();
+/** switch the measuring on: the probe listens for a pointer press or a key (passive, capture: it never delays an input) */
+export function startInteractionProbe(): void {
+  if (shared) return;
+  const p = createProbe({ raf: (cb) => requestAnimationFrame(cb), cancel: (i) => { cancelAnimationFrame(i); }, hidden: () => document.hidden });
   const o = { capture: true, passive: true } as const;
-  addEventListener('pointerdown', () => { p.input(); }, o);
-  addEventListener('keydown', (e) => { if (!e.repeat) p.input(); }, o);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) p.hide(); });
-  return p;
+  const down = (): void => { p.input(); }, key = (e: KeyboardEvent): void => { if (!e.repeat) p.input(); };
+  const vis = (): void => { if (document.hidden) p.hide(); };
+  addEventListener('pointerdown', down, o); addEventListener('keydown', key, o); document.addEventListener('visibilitychange', vis);
+  const un = p.onDone(() => { done.forEach((fn) => { fn(); }); });
+  shared = { probe: p, off: () => { removeEventListener('pointerdown', down, o); removeEventListener('keydown', key, o); document.removeEventListener('visibilitychange', vis); un(); p.hide(); } };
 }
-/** the probe if it has started (Diagnostics reads it; nothing starts it from there) */
-export const interactionProbe = (): Probe | null => shared;
+/** switch it off: no listener stays, and what was measured is dropped */
+export function stopInteractionProbe(): void { shared?.off(); shared = null; }
+export const interactionOn = (): boolean => shared !== null;
+export const lastInteraction = (): InteractionFrames | null => shared?.probe.last() ?? null;
+/** a call whenever a window ends (kept across off and on); returns how to stop */
+export function onInteractionDone(fn: () => void): () => void { done.add(fn); return () => { done.delete(fn); }; }

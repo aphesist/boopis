@@ -35,7 +35,7 @@ describe('Diagnostics: Rendering', () => {
     reducedNow = true;
     document.documentElement.setAttribute('data-edge-look', 'blur');
     localStorage.setItem(KEYS.look, JSON.stringify({ motion: 'snappy' }));
-    const el = await show();
+    const el = await show(fakeDiagnostics({ on: true }));
     expect(el.querySelector('.k7-section [data-part="rendering"]')).not.toBeNull();
     expect(valueOf(el, 'Reduced motion')).toBe('On');
     expect(valueOf(el, 'Renderer policy')).toBe('WebKit default');
@@ -44,22 +44,35 @@ describe('Diagnostics: Rendering', () => {
     expect(valueOf(el, 'Last interaction')).toBe('p95 12.4 ms · max 31.2 ms · 2 over 20 ms');
   });
   it('says so before any interaction was measured', async () => {
-    const el = await show(fakeDiagnostics({ frames: null }));
+    const el = await show(fakeDiagnostics({ on: true, frames: null }));
     expect(valueOf(el, 'Last interaction')).toBe('No interaction measured yet');
     expect(valueOf(el, 'Reduced motion')).toBe('Off');
   });
   it('shows Unknown for a renderer the host cannot report and for scroll edges not yet chosen', async () => {
-    const el = await show({ ...fakeDiagnostics(), renderer: async () => null });
+    const el = await show({ ...fakeDiagnostics({ on: true }), renderer: async () => null });
     expect(valueOf(el, 'Renderer policy')).toBe('Unknown');
     expect(valueOf(el, 'Scroll edges')).toBe('Unknown');
   });
   it('redraws the frame line when a new interaction is measured', async () => {
     let done = (): void => undefined, frames: { p95: number; max: number; over20: number; frames: number } | null = null;
-    const base = fakeDiagnostics();
-    const el = await show({ ...base, interaction: () => ({ last: () => frames, onDone: (fn) => { done = fn; return () => undefined; } }) });
+    const base = fakeDiagnostics({ on: true });
+    const el = await show({ ...base, interaction: () => ({ on: () => true, set: () => undefined, last: () => frames, onDone: (fn) => { done = fn; return () => undefined; } }) });
     expect(valueOf(el, 'Last interaction')).toBe('No interaction measured yet');
     frames = { p95: 9, max: 12, over20: 0, frames: 60 };
     done(); await settle();
     expect(valueOf(el, 'Last interaction')).toBe('p95 9 ms · max 12 ms · 0 over 20 ms');
+  });
+  it('says Off while measuring is off, and the switch turns it on and off', async () => {
+    const host = fakeDiagnostics();
+    const el = await show(host);
+    expect(valueOf(el, 'Last interaction')).toBe('Off');
+    el.querySelector<HTMLElement>('[data-set="frames"]')?.click();
+    await settle();
+    expect(host.interaction().on()).toBe(true);
+    expect(valueOf(el, 'Last interaction')).not.toBe('Off');
+    el.querySelector<HTMLElement>('[data-set="frames"]')?.click();
+    await settle();
+    expect(host.interaction().on()).toBe(false);
+    expect(valueOf(el, 'Last interaction')).toBe('Off');
   });
 });
