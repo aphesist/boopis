@@ -22,6 +22,8 @@ export interface ScrollFrameOpts {
   foot?: U<string>;
   /** a selector, inside the scroller, of a sticky header: the top edge sits under it */
   sticky?: U<string>;
+  /** a CSS length between the scroller's top and where the sticky header sticks (the scroller's own top padding) */
+  stickyInset?: U<string>;
   /** auto (the default) takes what the engine draws; strip or blur force one (the lab's stories) */
   look?: U<FrameLook>;
   /** the scroller keeps its gutter while its content changes length (`.ui-scroll--stable`) */
@@ -44,7 +46,7 @@ export function scrollFrame(o: ScrollFrameOpts = {}): string {
   const scroller = cls('k7-sframe__scroller ui-scroll ui-scroll--ground', o.stable && 'ui-scroll--stable', o.inset && 'ui-scroll--inset-' + o.inset);
   return '<div class="' + cls('k7-sframe', o.class) + '"' + kitAttrs('ScrollFrame', {
     'data-ground': o.ground ?? 'room', 'data-look': o.look && o.look !== 'auto' ? o.look : null,
-    'data-foot': o.foot ? '' : null, 'data-sticky': o.sticky ?? null, style: o.foot ? '--sframe-foot:' + o.foot : null
+    'data-foot': o.foot ? '' : null, 'data-sticky': o.sticky ?? null, style: [o.foot && '--sframe-foot:' + o.foot, o.sticky && o.stickyInset && '--sframe-inset:' + o.stickyInset].filter(Boolean).join(';') || null
   }) + '>' +
     '<div class="' + scroller + '"' + partAttrs('Scroller', { tabindex: o.label ? '0' : null, role: o.label ? 'region' : null, 'aria-label': o.label, ...(o.attrs ?? {}) }) + '>' + (o.body ?? '') + '</div>' +
     '<div class="k7-sframe__edges"' + partAttrs('Edges', { 'aria-hidden': 'true' }) + '>' + edge('top') + edge('bottom') + '<div class="k7-sframe__foot"></div></div>' +
@@ -64,7 +66,8 @@ export const contract = defineContract<ScrollFrameOpts>({
     body: 'the scroller\'s content (trusted markup)',
     ground: 'the surface under the edges, so the strip matches it: room, pane, float or dock',
     foot: 'a CSS length kept clear at the foot (the composer zone): the bottom edge sits above it, on solid ground',
-    sticky: 'a selector of a sticky header inside the scroller: the top edge sits under it',
+    sticky: 'a selector of a sticky header inside the scroller, found again when the scroller\'s children change: the top edge sits under it',
+    stickyInset: 'a CSS length above the sticky header where it sticks (the scroller\'s top padding, as the dock panel\'s): added to the top edge\'s offset',
     look: 'auto (what the engine draws), or strip or blur forced',
     stable: 'the scroller keeps its gutter while its content changes length',
     inset: 'the scroller ends at a curved corner: end or both',
@@ -74,7 +77,7 @@ export const contract = defineContract<ScrollFrameOpts>({
   },
   events: [],
   states: ['data-more-top', 'data-more-bottom', 'data-look', 'data-ground', 'data-foot', 'data-sticky', ':root[data-edge-look]'],
-  parts: ['Scroller', 'Edges', 'Edge', 'k7-sframe__band', 'k7-sframe__tint', 'k7-sframe__foot'],
+  parts: ['Scroller', 'Edges (no z-index: a positioned descendant of the scroller with z-index 1 or more paints above the edges)', 'Edge', 'k7-sframe__band', 'k7-sframe__tint', 'k7-sframe__foot'],
   tokens: ['--focus-w', '--bg-2', '--bg-pane', '--bg-3', '--dock-bg', '--scroll-size', '--scroll-edge', '--scroll-edge-blur', '--scroll-edge-tint'],
   a11y: 'The edges are aria-hidden and take no pointer; the scroller is a plain scroll area, and a scroller of text alone gets a name and a tab stop (label).',
   boards: ['14-settings', '15-store', '11-botchat', 'S20-running']

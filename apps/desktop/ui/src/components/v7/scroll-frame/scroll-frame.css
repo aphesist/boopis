@@ -1,7 +1,7 @@
 /* ScrollFrame: the scroller and its edges share one grid cell, so an edge starts at the scroller's visible edge with nothing measured.
    No opacity, filter or mask on the frame or the edges box: each would cut the blur off from what it sits over. */
 .k7-sframe { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0;
-  --sframe-ground: var(--bg-2); --sframe-top: 0px; --sframe-foot: 0px; --sframe-bar: var(--scroll-size); }
+  --sframe-ground: var(--bg-2); --sframe-top: 0px; --sframe-inset: 0px; --sframe-foot: 0px; --sframe-bar: var(--scroll-size); }
 .k7-sframe[data-ground="pane"] { --sframe-ground: var(--bg-pane); }
 .k7-sframe[data-ground="float"] { --sframe-ground: var(--bg-3); }
 .k7-sframe[data-ground="dock"] { --sframe-ground: var(--dock-bg); }
@@ -11,7 +11,7 @@
 /* the bar's column stays clear: an edge shows only while its scroller overflows, and then the bar has its column */
 .k7-sframe__edge { position: absolute; left: 0; right: var(--sframe-bar); height: var(--scroll-edge); visibility: hidden;
   background: linear-gradient(var(--sframe-dir), transparent, var(--sframe-ground)); }
-.k7-sframe__edge[data-edge="top"] { top: var(--sframe-top); --sframe-dir: to top; }
+.k7-sframe__edge[data-edge="top"] { top: calc(var(--sframe-inset) + var(--sframe-top)); --sframe-dir: to top; }
 .k7-sframe__edge[data-edge="bottom"] { bottom: var(--sframe-foot); --sframe-dir: to bottom; }
 .k7-sframe[data-more-top] > .k7-sframe__edges > .k7-sframe__edge[data-edge="top"],
 .k7-sframe[data-more-bottom] > .k7-sframe__edges > .k7-sframe__edge[data-edge="bottom"] { visibility: visible; }

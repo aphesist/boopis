@@ -48,4 +48,9 @@ kept out of the mask. It is mispositioned nowhere, but it is a mask on the scrol
 `chat-before.png` / `chat-after.png`, `settings-before.png` / `settings-after.png` (Keyboard page), `store-before.png` /
 `store-after.png`: today, then `kit.scrollFrame` put around the same scroller by the harness variant `edge-frame`
 (`tests/perf/edge-variants.mjs`; no screen edited). webkit-cpu cannot draw backdrop-filter, so the frame's check gives the strip
-there. Made by `src/frame-shots.mjs`.
+there. The bar is held showing in every shot (`data-scrolling`, `--sb-a: 1`). Made by `src/frame-shots.mjs`.
+
+- `chat-after-start.png`, `chat-after-end.png`: the chat at its start (bottom edge only) and its end (top edge only).
+- `chat-bar.png`, `chat-start-bar.png`, `chat-end-bar.png`, `settings-bar.png`, `store-bar.png`: the scroller's right 160 px at
+  full height, before beside after (`src/bars.py`). At the chat's end today's always-on bottom strip covers the thumb (row 1:
+  "over the scrollbar's column"); with the frame the thumb shows to the scroller's foot.

@@ -54,6 +54,16 @@ function geo(el: HTMLElement, g: { scrollTop: number; scrollHeight: number; clie
   for (const [k, v] of Object.entries(g)) Object.defineProperty(el, k, { configurable: true, value: v });
 }
 
+/* a ResizeObserver that records what it watches and lets a test report a size */
+function fakeRO(): { seen: Element[]; gone: Element[]; size(t: Element, h: number): void } {
+  const out = { seen: [] as Element[], gone: [] as Element[], cb: null as ResizeObserverCallback | null, size(t: Element, h: number): void {
+    out.cb?.([{ target: t, borderBoxSize: [{ blockSize: h, inlineSize: 300 }], contentRect: { height: h } } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+  } };
+  vi.stubGlobal('ResizeObserver', class { constructor(c: ResizeObserverCallback) { out.cb = c; } observe(t: Element): void { out.seen.push(t); } unobserve(t: Element): void { out.gone.push(t); } disconnect(): void { /* none */ } });
+  return out;
+}
+const settle = (): Promise<void> => new Promise((r) => { setTimeout(r, 0); });
+
 describe('scene: ScrollFrame', () => {
   it('an edge shows only while content lies beyond it: the scroll area\'s flags are mirrored on the frame', () => {
     const f = put(kit.scrollFrame({ body: '<p>x</p>' }));
@@ -83,6 +93,38 @@ describe('scene: ScrollFrame', () => {
     expect(seen).toEqual([[head, { box: 'border-box' }]]);
     cb([{ target: head, borderBoxSize: [{ blockSize: 41.5, inlineSize: 300 }], contentRect: { height: 20 } } as unknown as ResizeObserverEntry], {} as ResizeObserver);
     expect(f.style.getPropertyValue('--sframe-top')).toBe('41.5px');
+  });
+  it('a header that arrives with its content after the frame is drawn is found and watched', async () => {
+    const ro = fakeRO();
+    const f = put(kit.scrollFrame({ sticky: '.head' }));
+    expect(ro.seen).toEqual([]);
+    const sc = kit.frameScroller(f) as HTMLElement;
+    const head = document.createElement('div'); head.className = 'head';
+    const p = document.createElement('p'); p.textContent = 'x';
+    sc.append(head, p); await settle();
+    expect(ro.seen).toEqual([head]);
+    ro.size(head, 36);
+    expect(f.style.getPropertyValue('--sframe-top')).toBe('36px');
+  });
+  it('a replaced header: the old one is let go, the new one watched; with none the top edge goes back to the scroller\'s edge', async () => {
+    const ro = fakeRO();
+    const f = put(kit.scrollFrame({ sticky: '.head', body: '<div class="head">A</div><p>x</p>' }));
+    const sc = kit.frameScroller(f) as HTMLElement, old = sc.querySelector('.head') as HTMLElement;
+    ro.size(old, 40);
+    const next = document.createElement('div'); next.className = 'head';
+    old.replaceWith(next); await settle();
+    expect([ro.seen, ro.gone]).toEqual([[old, next], [old]]);
+    ro.size(old, 99);   /* a late size of the old header changes nothing */
+    expect(f.style.getPropertyValue('--sframe-top')).toBe('40px');
+    ro.size(next, 52);
+    expect(f.style.getPropertyValue('--sframe-top')).toBe('52px');
+    next.remove(); await settle();
+    expect([ro.gone, f.style.getPropertyValue('--sframe-top')]).toEqual([[old, next], '']);
+  });
+  it('the header\'s inset (the scroller\'s top padding, as the dock panel has) is added to the top edge\'s offset', () => {
+    const f = put(kit.scrollFrame({ sticky: '.head', stickyInset: 'var(--sp-2)', foot: '40px' }));
+    expect([f.style.getPropertyValue('--sframe-inset'), f.style.getPropertyValue('--sframe-foot')]).toEqual(['var(--sp-2)', '40px']);
+    expect(put(kit.scrollFrame({ stickyInset: '8px' })).hasAttribute('style')).toBe(false);   /* no header, no inset */
   });
 });
 
