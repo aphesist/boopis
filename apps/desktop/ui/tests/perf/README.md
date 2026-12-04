@@ -131,6 +131,8 @@ commit (`vite build --mode e2e`) and compare.
 Each switches one candidate cause off after the app has booted, to price it: `orbs-hidden`, `orbs-static`, `orbs-dock-only`, `orbs-not-dock`,
 `orbs-q0`, `orbs-q2`, `orbs-sync-q2`, `no-squircle-clip`, `no-stage-clip`, `no-dock-slab`, `no-box-shadow`, `no-mask`,
 `no-transitions`, `no-dock`, `no-resnap` (the squircle re-snap pass never runs), `no-sb-alpha` (`--sb-a` held at one value).
+`edge-strip`, `edge-mask`, `edge-blur` (`edge-variants.mjs`) are not causes but the three scroll-edge treatments of L-scroll-7, one
+configuration on the chat, Settings and the Store; `docs/refactor/questions/scroll-edge` has what they draw and what they cost.
 
 ## Journeys (`journeys.js`, `journey-rest.js`, `journey-list.js`, `journey-run.mjs`, `journey-report.mjs`)
 
