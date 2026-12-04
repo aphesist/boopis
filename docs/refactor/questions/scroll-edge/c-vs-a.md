@@ -20,4 +20,5 @@ V=edge-blur,edge-c node ../../../docs/refactor/questions/scroll-edge/src/table.m
 
 ## Numbers
 
-Pending.
+Not run yet: another worker's Chromium journey suites ran back to back on this machine from 10:20 to past 11:18 UTC on
+4 Dec, and two perf suites must never run at once. Run the commands above when the machine is free.
