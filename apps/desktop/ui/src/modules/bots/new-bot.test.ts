@@ -88,6 +88,18 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
     expect(document.querySelectorAll('.bt-rows [data-value="' + id + '"]')).toHaveLength(1);
     expect(document.activeElement?.closest('.bt-composer')).toBeTruthy();
   });
+  it('the preview\'s eye colour is said again once the dialog is shown (orb2 reads its var() at draw time: the eyes were the body\'s colour)', () => {
+    const writes: boolean[] = [];
+    const set = HTMLElement.prototype.setAttribute;
+    const spy = vi.spyOn(HTMLElement.prototype, 'setAttribute').mockImplementation(function (this: HTMLElement, k: string, v: string) {
+      if (k === 'eye-color' && this.closest('#hx-new-bot')) writes.push(!!this.closest('#hx-new-bot')?.hasAttribute('open'));
+      set.call(this, k, v);
+    });
+    try { openNew(); } finally { spy.mockRestore(); }
+    expect(writes.length).toBeGreaterThan(0);
+    expect(writes[writes.length - 1]).toBe(true);   /* the last write came with the dialog open */
+    expect(q('#hx-new-bot orb-avatar').getAttribute('eye-color')).toMatch(/^var\(--bg-/);
+  });
   it('a look change morphs the popup\'s own orb; it is never drawn again', () => {
     openNew();
     const orb = q('#hx-new-bot .bt-nb__orb orb-avatar');
