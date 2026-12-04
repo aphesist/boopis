@@ -413,6 +413,7 @@ pub async fn undo(
             prune: true,
             only: Some(touched),
             undoes: Some(hash.to_owned()),
+            ..Proposal::default()
         },
         now_ms,
     )?;
