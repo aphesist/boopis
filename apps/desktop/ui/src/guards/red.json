@@ -29,7 +29,7 @@
   "R6": {
     "src/components/orb-worker/host.ts": [5, "ResizeObserver reads; 4 added by w33/repass 93814204; L-code-16"],
     "src/components/scroll-edges.ts": [5, "no row yet"],
-    "src/components/squircle.ts": [7, "L-scroll-5"],
+    "src/components/squircle.ts": [6, "L-scroll-5"],
     "src/components/v7/button/behaviour.ts": [3, "no row yet"],
     "src/components/v7/composer/listening.ts": [2, "no row yet"],
     "src/core/clip.ts": [4, "no row yet"],
