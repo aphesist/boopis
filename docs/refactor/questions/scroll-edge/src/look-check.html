@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>look check</title>
+<body style="margin:0;background:#fff">
+<!-- black and white 2 px stripes under a 4 px backdrop blur: drawn, they turn grey; not drawn, they stay black and white -->
+<div style="position:relative;width:64px;height:16px;background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 4px)">
+  <div style="position:absolute;inset:0;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)"></div></div>
+<script>
+  /* the same expression as apps/desktop/ui/src/components/v7/scroll-frame/look.ts */
+  window.lookCheck = () => {
+    const accepts = CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)');
+    const composites = matchMedia('(-webkit-transform-3d)').matches;
+    return { accepts, composites, look: accepts && composites ? 'blur' : 'strip' };
+  };
+</script>

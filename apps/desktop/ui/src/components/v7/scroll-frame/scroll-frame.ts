@@ -1,0 +1,81 @@
+/* ScrollFrame: its view (typed props to markup) and its contract. Its look is scroll-frame.css, its behaviour behaviour.ts, the
+   blur-or-strip check look.ts (docs/kit/RULES.md). */
+import { cls, kitAttrs, partAttrs } from '../util';
+import type { Attrs, U } from '../util';
+import { defineContract } from '../contract';
+
+/* One way for a scroller to fade its cut edges (owner Q-1, 4 Dec; PLAN R5): overlay edges in the scroller's grid cell, shown
+   while content lies beyond, never a mask on the scroller. The look is a strip, or the masked-band blur where it draws (look.ts). */
+
+/** the ground an edge fades into: the surface the scroller sits on */
+export const FRAME_GROUNDS = ['room', 'pane', 'float', 'dock'] as const;
+export type FrameGround = (typeof FRAME_GROUNDS)[number];
+export const FRAME_LOOKS = ['auto', 'strip', 'blur'] as const;
+export type FrameLook = (typeof FRAME_LOOKS)[number];
+
+export interface ScrollFrameOpts {
+  /** the scroller's content (trusted markup) */
+  body?: U<string>;
+  /** the surface under the edges: room (a chat's ground), pane (Settings, the Store, a panel), float (a menu, the palette), dock */
+  ground?: U<FrameGround>;
+  /** a CSS length kept clear at the foot (a composer zone): the bottom edge sits above it, and it stays solid ground */
+  foot?: U<string>;
+  /** a selector, inside the scroller, of a sticky header: the top edge sits under it */
+  sticky?: U<string>;
+  /** auto (the default) takes what the engine draws; strip or blur force one (the lab's stories) */
+  look?: U<FrameLook>;
+  /** the scroller keeps its gutter while its content changes length (`.ui-scroll--stable`) */
+  stable?: U<boolean>;
+  /** the scroller ends at a curved corner: its track stops short of the curve (`.ui-scroll--inset-*`) */
+  inset?: U<'end' | 'both'>;
+  /** a scroller that holds only text needs a tab stop and a name so the keyboard can scroll it */
+  label?: U<string>;
+  /** extra classes on the frame (its place in the caller's layout) */
+  class?: U<string>;
+  /** attributes on the scroller: the app's handles (an id, data-*) */
+  attrs?: U<Attrs>;
+}
+
+const edge = (side: 'top' | 'bottom'): string =>
+  '<div class="k7-sframe__edge"' + partAttrs('Edge', { 'data-edge': side }) + '>' +
+  '<i class="k7-sframe__band"></i><i class="k7-sframe__band"></i><i class="k7-sframe__band"></i><i class="k7-sframe__band"></i><i class="k7-sframe__tint"></i></div>';
+
+export function scrollFrame(o: ScrollFrameOpts = {}): string {
+  const scroller = cls('k7-sframe__scroller ui-scroll ui-scroll--ground', o.stable && 'ui-scroll--stable', o.inset && 'ui-scroll--inset-' + o.inset);
+  return '<div class="' + cls('k7-sframe', o.class) + '"' + kitAttrs('ScrollFrame', {
+    'data-ground': o.ground ?? 'room', 'data-look': o.look && o.look !== 'auto' ? o.look : null,
+    'data-foot': o.foot ? '' : null, 'data-sticky': o.sticky ?? null, style: o.foot ? '--sframe-foot:' + o.foot : null
+  }) + '>' +
+    '<div class="' + scroller + '"' + partAttrs('Scroller', { tabindex: o.label ? '0' : null, role: o.label ? 'region' : null, 'aria-label': o.label, ...(o.attrs ?? {}) }) + '>' + (o.body ?? '') + '</div>' +
+    '<div class="k7-sframe__edges"' + partAttrs('Edges', { 'aria-hidden': 'true' }) + '>' + edge('top') + edge('bottom') + '<div class="k7-sframe__foot"></div></div>' +
+    '</div>';
+}
+/** the scroller of a frame (where a screen puts its content and reads its position) */
+export const frameScroller = (frame: Element): HTMLElement | null => frame.querySelector<HTMLElement>(':scope > .k7-sframe__scroller');
+
+/** what ScrollFrame promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
+export const contract = defineContract<ScrollFrameOpts>({
+  name: 'ScrollFrame',
+  folder: 'scroll-frame',
+  layer: 'surface',
+  summary: 'A scroller with overlay edges: where content lies beyond an edge, a 28 px strip of the ground (or a soft blur where the engine draws one) covers it. Top mirrors bottom; nothing is masked on the scroller.',
+  exports: ['scrollFrame'],
+  props: {
+    body: 'the scroller\'s content (trusted markup)',
+    ground: 'the surface under the edges, so the strip matches it: room, pane, float or dock',
+    foot: 'a CSS length kept clear at the foot (the composer zone): the bottom edge sits above it, on solid ground',
+    sticky: 'a selector of a sticky header inside the scroller: the top edge sits under it',
+    look: 'auto (what the engine draws), or strip or blur forced',
+    stable: 'the scroller keeps its gutter while its content changes length',
+    inset: 'the scroller ends at a curved corner: end or both',
+    label: 'the scroller\'s accessible name, which also gives it a tab stop',
+    class: 'extra classes on the frame: its place in the caller\'s layout',
+    attrs: 'extra attributes on the scroller: the app\'s handles'
+  },
+  events: [],
+  states: ['data-more-top', 'data-more-bottom', 'data-look', 'data-ground', 'data-foot', 'data-sticky', ':root[data-edge-look]'],
+  parts: ['Scroller', 'Edges', 'Edge', 'k7-sframe__band', 'k7-sframe__tint', 'k7-sframe__foot'],
+  tokens: ['--focus-w', '--bg-2', '--bg-pane', '--bg-3', '--dock-bg', '--scroll-size', '--scroll-edge', '--scroll-edge-blur', '--scroll-edge-tint'],
+  a11y: 'The edges are aria-hidden and take no pointer; the scroller is a plain scroll area, and a scroller of text alone gets a name and a tab stop (label).',
+  boards: ['14-settings', '15-store', '11-botchat', 'S20-running']
+});

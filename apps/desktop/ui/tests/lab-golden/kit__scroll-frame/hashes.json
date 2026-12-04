@@ -1,0 +1,92 @@
+{
+ "at-the-end-only-the-top-edge@dark": {
+  "sha": "97399b4942d43299acf48dc1818cdd317b4dfd0f",
+  "w": 744,
+  "h": 560
+ },
+ "at-the-end-only-the-top-edge@light": {
+  "sha": "e34d5de260e544f77b6f00cfc961f34b76a5c665",
+  "w": 744,
+  "h": 560
+ },
+ "at-the-start-only-the-bottom-edge@dark": {
+  "sha": "79ffcb2ab922584427c15c0d62646a8fc1523a68",
+  "w": 744,
+  "h": 560
+ },
+ "at-the-start-only-the-bottom-edge@light": {
+  "sha": "685921f2a64d1a04a8cca542c6bd162a190dc166",
+  "w": 744,
+  "h": 560
+ },
+ "content-that-fits-no-edge@dark": {
+  "sha": "396899b0948450df06d0d59a41e2672983d1f69a",
+  "w": 744,
+  "h": 560
+ },
+ "content-that-fits-no-edge@light": {
+  "sha": "bfeed8d2846a89e25143ec4311ef91918ad70059",
+  "w": 744,
+  "h": 560
+ },
+ "every-ground@dark": {
+  "sha": "27e0ee396ee36b6579b6c3cf4d45c4838901b968",
+  "w": 984,
+  "h": 872
+ },
+ "every-ground@light": {
+  "sha": "d4817ff40f98a162605a4b79f4b140593ebc8aa4",
+  "w": 984,
+  "h": 872
+ },
+ "long@dark": {
+  "sha": "8bb350177aebec0e6c7262dccf416754bc7ec6cb",
+  "w": 504,
+  "h": 284
+ },
+ "long@light": {
+  "sha": "2d28f7fd20ab870f630eb9b6e6222f1712c13903",
+  "w": 504,
+  "h": 284
+ },
+ "over-a-composer-zone@dark": {
+  "sha": "244484bbc39cf9b8ac5a8f8418d9beee4450eea5",
+  "w": 744,
+  "h": 560
+ },
+ "over-a-composer-zone@light": {
+  "sha": "2681fb0d0e54982c82535698e2ab764bfff4251b",
+  "w": 744,
+  "h": 560
+ },
+ "this-engine-s-look-auto@dark": {
+  "sha": "ad5f779ff650d46a1c0b458eea8dfff1ef88dbeb",
+  "w": 424,
+  "h": 284
+ },
+ "this-engine-s-look-auto@light": {
+  "sha": "67de124c6ab61a310339ebac8d15bd70635252cc",
+  "w": 424,
+  "h": 284
+ },
+ "typical@dark": {
+  "sha": "3aaf3d2228ed0ef1d2c7994c1ae5059344e54c66",
+  "w": 744,
+  "h": 560
+ },
+ "typical@light": {
+  "sha": "7209cc3211ad9ab979b86fd99a47b5446ea9111d",
+  "w": 744,
+  "h": 560
+ },
+ "under-a-sticky-header@dark": {
+  "sha": "4c0972b059d79ebf6d9c537e0def1f4994505203",
+  "w": 744,
+  "h": 560
+ },
+ "under-a-sticky-header@light": {
+  "sha": "5214e92c13fa59647f37df0da4fea93ae270e4b3",
+  "w": 744,
+  "h": 560
+ }
+}

@@ -17,7 +17,9 @@ for (const f of readdirSync(dir).filter((f) => /^r\d+-.+\.json$/.test(f))) {
   }
 }
 const idle = existsSync(join(OUT, 'idle.json')) ? JSON.parse(readFileSync(join(OUT, 'idle.json'), 'utf8')) : [];
-const WHERE = { j4: 'chat', j8: 'settings', j13: 'store' }, V = ['baseline', 'edge-strip', 'edge-mask', 'edge-blur'];
+const WHERE = { j4: 'chat', j8: 'settings', j13: 'store' };
+/* V=edge-blur,edge-c for L-scroll-10's table */
+const V = (process.env.V || 'baseline,edge-strip,edge-mask,edge-blur').split(',');
 console.log('| Journey | Engine | Treatment | runs | p95 ms | max ms | % over budget | >20 ms | G3 % frames moved | G3 max/median step | idle CPU % |');
 console.log('|---|---|---|---|---|---|---|---|---|---|---|');
 for (const n of ['j4', 'j8', 'j13']) for (const eng of ['chromium', 'webkit-cpu']) for (const v of V) {

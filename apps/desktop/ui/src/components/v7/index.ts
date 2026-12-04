@@ -49,6 +49,8 @@ import { well } from './well/well';
 import { disclosure, steps } from './disclosure/disclosure';
 import { turnFoot } from './turn-foot/turn-foot';
 import { hoverBar } from './hover-bar/hover-bar';
+import { scrollFrame, frameScroller, FRAME_GROUNDS, FRAME_LOOKS } from './scroll-frame/scroll-frame';
+import { applyEdgeLook, edgeLook } from './scroll-frame/look';
 import { actionsMenu, hoverBeside } from './hover-bar/behaviour';
 import { findBar } from './find-bar/find-bar';
 import { timeSeparator } from './time-separator/time-separator';
@@ -88,7 +90,7 @@ const html = {
   inlineChip, mark, statusWord, badge, statusLine, avatar,
   card, block, menu, menuRow, optionRow, listRow, sectionHead, commandPalette, commandPaletteList,
   notice, systemLine, bubble, well, steps, disclosure, turnFoot, hoverBar,
-  timeSeparator, emptyState, list, findBar,
+  timeSeparator, emptyState, list, findBar, scrollFrame,
   toolRow, askCard, filesCard, fileCard, queue, modView, diffView, composer, teamPlan, tiles,
   windowChrome, titlePill, searchHint, page, pageNote, setupPage, pane, dialog, rail, sidebarFoot, notch, dock
 };
@@ -120,7 +122,8 @@ export const kitVariants = {
   composer: { kind: COMPOSER_KINDS },
   windowChrome: { rail: CHROME_RAILS, search: SEARCH_SHOWS },
   dialog: { variant: DIALOG_VARIANTS },
-  dock: { kind: ['row', 'compact', 'open'] as const }
+  dock: { kind: ['row', 'compact', 'open'] as const },
+  scrollFrame: { ground: FRAME_GROUNDS, look: FRAME_LOOKS }
 } as const;
 
 /** a Menu opened against an anchor: one open at a time, placed by place.ts, Esc or an outside press closes it and focus returns
@@ -190,7 +193,7 @@ setModMenu(openMenu);
 const modViewCheck = (tree: unknown): { ok: true } | { ok: false; reason: string } => { const v = validateTree(tree); return v.ok ? { ok: true } : v; };
 
 export const kit = {
-  html, ...factories, fitField, setBusy, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, hoverActions: actionsMenu, mentions, section, dockGeometry: DOCK_GEOMETRY,
+  html, ...factories, fitField, setBusy, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, hoverActions: actionsMenu, mentions, frameScroller, edgeLook, applyEdgeLook, section, dockGeometry: DOCK_GEOMETRY,
   /** the Dock's parts as markup, for the app's live dock, which keeps its orbs connected and writes each part in place */
   dockParts: { slab: slabPath, slabFor, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel, log: dockLog, shape: notchShape, fit: fitRow, cardHeight, openHeight, place: placeDock, labels: dockLabels, forgetWidths, slotRoomLeft }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
   /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */
@@ -243,6 +246,8 @@ export type { WellOpts } from './well/well';
 export type { DisclosureOpts, StepOpts } from './disclosure/disclosure';
 export type { TurnFootOpts } from './turn-foot/turn-foot';
 export type { HoverBarOpts, HoverAction } from './hover-bar/hover-bar';
+export type { ScrollFrameOpts, FrameGround, FrameLook } from './scroll-frame/scroll-frame';
+export type { EdgeLook } from './scroll-frame/look';
 export type { TimeSeparatorOpts } from './time-separator/time-separator';
 export type { EmptyStateOpts } from './empty-state/empty-state';
 export type { SetupPageOpts, SetupAction } from './setup-page/setup-page';

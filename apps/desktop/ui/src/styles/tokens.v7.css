@@ -401,6 +401,9 @@
   --scroll-thumb-color: color-mix(in srgb, var(--text) 24%, transparent);
   --scroll-thumb-color-active: color-mix(in srgb, var(--text) 40%, transparent);
   --scroll-idle: 800ms;
+  --scroll-edge: 28px;
+  --scroll-edge-blur: 1px;
+  --scroll-edge-tint: 50%;
   --field-lines-max: 8;
   --dur-spin: 700ms;
   --dur-handoff: 450ms;

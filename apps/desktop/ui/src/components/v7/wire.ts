@@ -12,6 +12,7 @@ import { wireComposer } from './composer/behaviour';
 import { wireDisclosure } from './disclosure/behaviour';
 import { wireFieldGrow } from './field/behaviour';
 import { wireHoverBar } from './hover-bar/behaviour';
+import { wireScrollFrame } from './scroll-frame/behaviour';
 import { wireTiles } from './tiles/behaviour';
 import { wireInfo, wireMark } from './mark/behaviour';
 import { wireMenu } from './menu/behaviour';
@@ -44,6 +45,7 @@ const WIRES: ReadonlyArray<readonly [string, (el: HTMLElement) => void]> = [
   ['.k7-row[data-check]', wireCheckRow],                          /* card/: a Row that is a checkbox */
   ['.k7-file[data-action]', wireRowAction],                       /* file-card/: a FileCard that opens */
   ['.k7-hoverbar', wireHoverBar],
+  ['.k7-sframe', wireScrollFrame],                                /* scroll-frame/: the look, a sticky header's height */
   ['.k7-tiles[data-variant="goals"], .k7-tiles[data-variant="labs"]', wireTiles],                /* tiles/ */                                 /* hover-bar/ */
   ['.k7-queue[data-variant="mod"]', wireQueue],                   /* queue/: a mod's band folds */
   ['.k7-mv', wireModView],                                        /* mod-view/ */
