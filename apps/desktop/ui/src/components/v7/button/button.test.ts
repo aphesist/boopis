@@ -100,3 +100,15 @@ describe('scene: Button, Actions', () => {
     expect(g.hasAttribute('data-stack')).toBe(false);
   });
 });
+
+describe('contract: Button, the press (owner Q-9 A2, 4 Dec)', () => {
+  it('scales to .96 over --dur-1 (120 ms) for a pointer, a key and a touch alike: hover does not change the press\'s time', () => {
+    const css = readFileSync(join(__dirname, 'button.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const tok = readFileSync(join(__dirname, '..', '..', '..', 'styles', 'tokens.v7.css'), 'utf8');
+    expect(/\s--dur-1: 120ms;/.test(tok)).toBe(true);
+    expect(css).toMatch(/\.k7-btn \{[^}]*transform var\(--dur-1\) var\(--ease-sharp\)/);
+    expect(css).toContain('.k7-btn:not(:disabled):active { transform: scale(.96); }');
+    expect(css).not.toMatch(/\.k7-btn[^{]*\{[^}]*--dur-press/);
+    for (const m of css.matchAll(/\.k7-btn[^{,]*:hover[^{]*\{([^}]*)\}/g)) expect(m[1] ?? '', 'a hover rule').not.toMatch(/transition-duration: (?!var\(--dur-1\))/);
+  });
+});
