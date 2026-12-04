@@ -48,3 +48,8 @@
 .hx-ob > :is(.k7-bubble, [data-kit~="Bubble"]) + :is(.k7-bubble, [data-kit~="Bubble"], .k7-ask, .k7-tiles) { margin-top: var(--gap-s); }
 /* your answer, then the bot's first line 16 under it (ob3-screens.js: bsay(…, 'margin-top:16px') after `you`) */
 .hx-ob > [data-kit~="Bubble"][data-kind="user"] + [data-kit~="Bubble"][data-kind="agent"] { margin-top: var(--sp-4); }
+/* O-B05's download: the bot at work over its bar and size, as wide as the card (L-onboard-1) */
+.hx-ob__setup { display: flex; flex-direction: column; gap: var(--sp-2); align-self: stretch; margin-top: var(--gap-s); }
+/* the hand-off (O-M8): the boopis bot born where the oo mark stood, over everything until it travels to its chat's head (motion.ts) */
+.hx-ob-born { position: fixed; z-index: var(--z-palette); display: grid; place-items: center; pointer-events: none; }
+.hx-ob__head[data-flying] { position: relative; z-index: 2; }

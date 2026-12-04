@@ -9,6 +9,9 @@ import { ledger, markSetup, setupMark, startParts, writeLedger } from './ledger'
 import { AT_MODELS, DONE, FOUND, NO_ENGINE, NOT_SIGNED_IN, OLLAMA, REFUSED, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 import { way } from '../../data/providers';
 import { launchCanvas } from '../session/s0';
+import { firstRunStep, handoffClock } from '../session/new';
+import { setProvider } from '../../data';
+import type { DataProvider } from '../../data';
 import type { LaunchView } from '../session/s0';
 import type { WindowControls } from '../../host/window-controls';
 
@@ -348,5 +351,26 @@ describe('scene: the ledger and the canvas', () => {
     const h = launchCanvas({ ...V, firstRun: { step: 'handoff', count: 3 } }, { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined });
     expect(h.textContent).toContain('Opening Bots in 3 s');
     expect(h.querySelector('[data-first="later"]')).toBeTruthy();
+  });
+  it('walks the canvas in order: a folder first (O-S01), how careful, Ready, then the hand-off once Ready has stood its while', () => {
+    setProvider({ onboarding: { answer: () => Promise.resolve() } } as unknown as DataProvider);
+    try {
+      startParts(false);
+      expect(firstRunStep({ folder: null, model: 'opus' }, { count: 3 })).toEqual({ step: 'folder' });
+      const f = launchCanvas({ ...V, folder: null, firstRun: { step: 'folder' } }, { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined });
+      expect(f.querySelector('.ss-new__h')?.textContent).toBe('Add a folder to start');
+      expect(f.querySelector('.ss-new__say')?.textContent).toBe('A session works in one project folder. Nothing in it changes until you say so.');
+      expect(f.querySelector('[data-launch="folder"]')?.textContent).toContain('Add a project');
+      expect(firstRunStep(V, { count: 3 })).toEqual({ step: 'careful' });
+      writeLedger({ sessions: 'ready' });
+      handoffClock.due = false;
+      expect(firstRunStep(V, { count: 3 }), 'Ready stands first').toEqual({ step: 'ready' });
+      handoffClock.due = true;
+      expect(firstRunStep(V, { count: 2 })).toEqual({ step: 'handoff', count: 2 });
+      writeLedger({ bots: 'later' });
+      expect(firstRunStep(V, { count: 2 }), 'Later comes back to Ready, to type').toEqual({ step: 'ready' });
+      writeLedger({ sessions: 'done' });
+      expect(firstRunStep(V, { count: 2 })).toBeNull();
+    } finally { handoffClock.due = false; }
   });
 });

@@ -57,10 +57,29 @@ describe('story: SetupPage', () => {
     expect(body({ title: 'x', bodyHTML: '<p>tiles</p>', flow: true })?.classList.contains('ui-scroll'), 'a flow page scrolls as a whole').toBe(false);
     expect(body({ title: 'x', bodyHTML: '<p>composer</p>', scene: true })?.classList.contains('ui-scroll'), 'a scene has its own height').toBe(false);
   });
-  it('a status takes the actions\' place as a live region', () => {
-    const el = put(kit.setupPage({ title: 'x', actions: [{ label: 'Go', value: 'go' }], status: { text: 'Getting boopis ready', figure: '62%' } }));
-    expect(el.querySelector('[role="status"]')?.textContent).toBe('Getting boopis ready62%');
+  it('a status takes the actions\' place: its words a live region, its bar a Progress named by them; the mark works beside it', () => {
+    const el = put(kit.setupPage({ title: 'x', actions: [{ label: 'Go', value: 'go' }], status: { text: 'Getting boopis ready', progress: { read: 62, total: 100 }, caption: '62%' } }));
+    expect(el.querySelector('[role="status"]')?.textContent).toBe('Getting boopis ready');
+    const bar = el.querySelector('[role="progressbar"]');
+    expect(bar?.getAttribute('aria-valuenow')).toBe('62');
+    expect(document.getElementById(bar?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Getting boopis ready');
+    expect(el.querySelector('.k7-progress__caption')?.textContent).toBe('62%');
+    expect(el.hasAttribute('data-working')).toBe(true);
     expect(el.querySelector('[data-setup="go"]')).toBeNull();
+    const unknown = put(kit.setupPage({ title: 'x', status: { text: 'Getting boopis ready', progress: null } }));
+    expect(unknown.querySelector('[role="progressbar"]')?.getAttribute('aria-busy'), 'no total yet: indeterminate').toBe('true');
+    expect(put(kit.setupPage({ title: 'x', status: { text: 'Checking' } })).querySelector('.k7-progress'), 'no progress given: no bar').toBeNull();
+  });
+  it('the mark is alive: it follows the pointer and turns happy at the actions', () => {
+    const el = put(kit.setupPage({ title: 'x', mark: 'hero', actions: [{ label: 'Go', value: 'go' }] }));
+    const logo = el.querySelector('boopis-logo') as HTMLElement & { follow?: unknown };
+    const said: [string, boolean][] = [];
+    logo.follow = (s: string, on: boolean) => { said.push([s, on]); };
+    wire(el);
+    expect(logo.hasAttribute('look')).toBe(true);
+    const acts = el.querySelector('.k7-setup__acts') as HTMLElement;
+    acts.dispatchEvent(new Event('pointerenter')); acts.dispatchEvent(new Event('pointerleave'));
+    expect(said).toEqual([['happy', true], ['happy', false]]);
   });
   it('the way out and the window glyphs, with the app\'s handles; none on a tiling desktop', () => {
     const el = put(kit.setupPage({ title: 'x', skip: { label: 'Skip setup', value: 'skip' }, windowParts: { close: { 'data-win': 'close' } } }));

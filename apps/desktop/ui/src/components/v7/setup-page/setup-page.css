@@ -24,8 +24,19 @@
 /* the actions at 640 from the window's top, stacked, 288 wide; a status line in their place */
 .k7-setup__acts { position: absolute; top: var(--setup-acts-y); left: 50%; translate: -50% 0; display: flex; flex-direction: column; gap: var(--sp-3); width: max-content; min-width: var(--setup-acts-w); max-width: calc(100% - 2 * var(--sp-5)); }
 .k7-setup__acts > [data-kit~="Button"] { width: 100%; }
-.k7-setup__status { height: var(--ctl); display: flex; align-items: center; justify-content: center; gap: var(--sp-2); font-size: var(--fs-m); color: var(--text-dim); }
-.k7-setup__figure { font-size: var(--fs-xs); }
+.k7-setup__status { min-height: var(--ctl); display: flex; flex-direction: column; justify-content: center; gap: var(--sp-2); text-align: center; font-size: var(--fs-m); color: var(--text-dim); }
+.k7-setup__status > .k7-progress { width: var(--setup-acts-w); max-width: 100%; align-self: center; }
+/* a wait (L-onboard-1): the mark works beside the bar, a bob per breath (ob2-speaker.js `bob`: up on the out ease, down on the spring, a
+   landing squash); under reduced motion it stands, and the bar breathes for it */
+.k7-setup[data-working] [data-kit-part~="SetupMark"] .k7-logomark { transform-origin: 50% 100%; animation: k7-setup-bob var(--dur-breathe) var(--ease-out) infinite; }
+@keyframes k7-setup-bob {
+  0% { transform: none; animation-timing-function: var(--ease-out); }
+  10% { transform: translateY(calc(var(--setup-hero-logo) * -.07)) scale(.975, 1.035); animation-timing-function: var(--spring); }
+  24% { transform: none; animation-timing-function: var(--ease-io); }
+  30% { transform: scale(1.03, .96); }
+  36%, 100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .k7-setup[data-working] [data-kit-part~="SetupMark"] .k7-logomark { animation: none; } }
 .k7-setup__skip { position: absolute; left: var(--setup-skip-x); bottom: var(--setup-skip-y); }
 .k7-setup__wc { position: absolute; right: var(--sp-3); top: var(--chrome-y); display: inline-flex; gap: var(--gap-hair); -webkit-app-region: no-drag; }
 .k7-setup__wc > .k7-ib { width: var(--wc-w); height: var(--wc-h); }

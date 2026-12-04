@@ -91,7 +91,7 @@
     "apps/desktop/ui/src/modules/bots/group-room.ts": 567,
     "apps/desktop/ui/src/modules/bots/groups.test.ts": 624,
     "apps/desktop/ui/src/modules/bots/live-bots.test.ts": 633,
-    "apps/desktop/ui/src/modules/bots/room.ts": 652,
+    "apps/desktop/ui/src/modules/bots/room.ts": 651,
     "apps/desktop/ui/src/modules/cards/form.test.ts": 537,
     "apps/desktop/ui/src/modules/cards/form.ts": 618,
     "apps/desktop/ui/src/modules/dock/index.ts": 905,

@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { data, setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import type { Bot, PlanProgress, PlanSuccessor, TeamPlan, TeamPlansSource } from '../../data';
-import { followed, latestOf, noteProgress, noteSuccessor, NOTHING_LEFT, planBody, RETRY_LABEL, rootOf } from './team-card';
+import { buildPhrase, followed, latestOf, noteProgress, noteSuccessor, NOTHING_LEFT, planBody, RETRY_LABEL, rootOf } from './team-card';
 import { mountHeld, planCard, wirePlan } from './held';
 
 beforeAll(() => { setProvider(createMockProvider()); });
@@ -108,5 +108,19 @@ describe('in a bot\'s thread', () => {
     expect(card.dataset['planHash']).not.toBe(first.hash);
     expect(orbOf(rowsOf(card)[0])).toBe(pixel);
     delete (data() as { teamPlans?: TeamPlansSource }).teamPlans;
+  });
+});
+
+describe('the build, said under the card', () => {
+  it('names what is being made from the host\'s steps; before and after any, it says the build is starting or finishing', () => {
+    const p = plan({ state: 'applying' });
+    expect(buildPhrase(p)).toBe('Starting the build');
+    noteProgress({ hash: p.hash, id: 'a0', index: 0, target: 'a0', state: 'making' });
+    expect(buildPhrase(p)).toBe('Making pixel');
+    noteProgress({ hash: p.hash, id: 'a0', index: 0, target: 'a0', state: 'made' });
+    noteProgress({ hash: p.hash, id: 'a2', index: 2, target: 'a2', state: 'making' });
+    expect(buildPhrase(p)).toBe('Adding room crew');
+    noteProgress({ hash: p.hash, id: 'a2', index: 2, target: 'a2', state: 'made' });
+    expect(buildPhrase(p)).toBe('Finishing the build');
   });
 });

@@ -52,7 +52,6 @@ function paintNewSession(): void {
   top.hidden = !outside;
   if (outside) top.append(outsideRoomMark('bt-outside-room'), outsideDescription('bt-outside-room'));
 }
-
 /* ───────── view ───────── */
 export function mountView(root: HTMLElement): void {
   initModel();
@@ -114,7 +113,6 @@ function buildRoom(): void {
   zone.hidden = !!data().info.unavailable['bots.send'];
   followZone(zone, () => S.scroll, () => S.viewRoot, '--bt-composer-h')();
 }
-
 export function openBot(id: string | null): void {
   initModel();
   leaveFresh(id);   /* a new bot's interview ends when its chat is left (new-bot.ts) */
@@ -135,7 +133,6 @@ export function openBot(id: string | null): void {
   if (b.info) void data().bots.admin?.open(b.id).catch(() => undefined);   /* its model, routines and sessions are read as it opens */
   if (S.sheetOpen && S.sheetFor !== b.id) openSettings(b.id, null, { keepFocus: true });
 }
-
 /** what the room says about the open bot outside the thread: the composer's line, the status line and the details pane */
 export function refreshPresence(): void {
   const b = bot(S.sel); if (!b) return;
@@ -146,9 +143,11 @@ export function refreshPresence(): void {
 
 /* ───────── thread ───────── */
 /** the bot whose thread the log shows now; a thread drawn again is never redrawn just for being chosen again (its orbs stay) */
-let RENDERED: string | null = null;
+let RENDERED: string | null = null, PART = false, DRAWS = 0;   /* PART: the first run's part was drawn in it; DRAWS: threads drawn */
+/** the ledger moved (hx:onboarding), or `run` starts the part over: the open chat is drawn again only where what it shows changed */
+export function syncFirstRun(run?: () => void): void { const n = DRAWS, b = (run?.(), bot(S.sel)); if (b && S.view === 'bot' && RENDERED === b.id && DRAWS === n && (run || botsPartShown(b) !== PART)) { RENDERED = null; openBot(b.id); } }
 function renderThread(b: Bot): void {
-  RENDERED = b.id;
+  RENDERED = b.id; PART = botsPartShown(b); DRAWS++;
   const log = S.log as HTMLElement;
   /* the same bot's status line stays (its orb is on screen across a redraw, owner test 1, 15); the rest is drawn again */
   const keep = STATUS && STATUS.isConnected && STATUS.dataset['key'] === 'status:' + b.id ? STATUS : null;

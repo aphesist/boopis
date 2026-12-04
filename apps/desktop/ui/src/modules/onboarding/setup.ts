@@ -137,8 +137,7 @@ type Screen =
 
 /** "62%": how far the unpack has come, from the host's own figures; nothing is estimated */
 export function percentOf(p: SetupProgress | null): string {
-  if (!p || p.read === null || p.total === null || !(p.total > 0)) return '';
-  return String(Math.min(100, Math.floor((p.read / p.total) * 100))) + '%';
+  const v = kit.progressValue(p); return v === null ? '' : String(Math.floor(v * 100)) + '%';   /* floored, as the bar's aria-valuenow */
 }
 
 /** The first run hands the window to the app (owner test 1: a frame of another colour between the model step and the app): the
@@ -204,7 +203,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     };
     /* ───────── drawing: one SetupPage per screen, its glyphs wired to the window ───────── */
     /* the entrance (owner test 1): the hello screen builds up the first time it is drawn in this run (once per launch); a later step
-       rises in when the step changes (its heading); a redraw of the same step (a busy button, the unpack's figure) stands still */
+       rises in when the step changes (its heading); a redraw of the same step (a busy button) stands still */
     let shown: string | null = null;
     const page = (o: Omit<SetupPageOpts, 'windowParts'>): void => {
       const keep = (document.activeElement as HTMLElement | null)?.dataset['setup'] ?? null;
@@ -245,7 +244,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     };
     const helloPage = (p: SetupProgress | null): Omit<SetupPageOpts, 'windowParts'> => ({
       title: opts.title ?? 'Hi, I’m boopis', lede: opts.autostart ? '' : opts.guided ? 'A minute of setup here, then sessions, then your bots. I’ll walk you through it.' : 'A minute of setup, then you can start.', mark: 'hero',
-      ...(screen.k === 'working' ? { status: { text: 'Getting boopis ready', figure: percentOf(p) } } : { actions: [{ label: 'Let’s start', primary: true, value: 'start' }] }),
+      ...(screen.k === 'working' ? { status: { text: 'Getting boopis ready', progress: p, caption: percentOf(p) } } : { actions: [{ label: 'Let’s start', primary: true, value: 'start' }] }),
       skip: skip()
     });
 
@@ -533,7 +532,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       let stop: () => void = () => undefined;
       try {
         if (screen.k === 'hello' || screen.k === 'working') { screen = { k: 'working', progress: null }; draw(); }
-        stop = await bridge.onProgress((p) => { if (screen.k === 'working') { screen = { k: 'working', progress: p }; page(helloPage(p)); } }).catch(() => () => undefined);
+        stop = await bridge.onProgress((p) => {   /* the bar is drawn once per wait and moved in place (R7) */
+          if (screen.k !== 'working') return; screen = { k: 'working', progress: p }; const bar = root.querySelector<HTMLElement>('.k7-setup__status .k7-progress'); if (bar) kit.setProgress(bar, p, percentOf(p)); else page(helloPage(p)); }).catch(() => () => undefined);
         status = await bridge.advance(answer);
         busy = false;
         screen = { k: 'status', error: '' };

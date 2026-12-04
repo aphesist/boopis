@@ -3,7 +3,7 @@
    the dock sits (24 where it does not): a usage limit that is close as a Notice, then the kit's one-row Composer with its two hints.
    It is the session view's while the open session has not started; the first message starts it. */
 import { triggerHint, wireTriggers } from './triggers';
-import { el } from '../../core/dom';
+import { el, tokenMs } from '../../core/dom';
 import { kit } from '@boopis/ui';
 import { data } from '../../data';
 import type { LaunchActions, LaunchView } from './s0';
@@ -12,6 +12,8 @@ import { composeTools, later, micUnavailable, voiceNeedsSetup } from '../chat/co
 import { emit, on } from '../../core/bus';
 import { ledger, writeLedger } from '../onboarding/ledger';
 import { isStep, setDefaultCareful } from '../settings/sessions';
+import { morphMark } from '../onboarding/motion';
+import { boopisOrb } from '../onboarding/bots';
 
 export interface NewScreen {
   /** draw it (again) for these launch settings and show it */
@@ -24,19 +26,22 @@ export interface NewScreen {
 }
 const HINT = 'Enter starts the session', HINT_END = 'ctrl Enter starts it in the background';
 
-/** the first run's step on this canvas, from the ledger (modules/onboarding/ledger.ts): only once a folder and a model are there, and the
-    hand-off only where the boopis bot's part exists (`DataProvider.onboarding`) */
+/** the first run's step on this canvas, from the ledger: a folder (O-S01), how careful (O-S03), Ready (O-S04), then the hand-off (O-H01)
+    once Ready has stood its while, where the boopis bot's part exists. Sessions stay `ready` until the switch or a session starts */
 export function firstRunStep(v: Pick<LaunchView, 'folder' | 'model'>, handoff: { count: number | null } | null): NonNullable<LaunchView['firstRun']> | null {
-  if (v.folder === null || v.model === null) return null;
   const l = ledger();
-  if (l.sessions === 'careful' || l.sessions === 'ready') return { step: l.sessions };
-  if (l.sessions === 'done' && l.bots === 'todo' && handoff && data().onboarding) return { step: 'handoff', count: handoff.count };
-  return null;
+  if (l.sessions !== 'careful' && l.sessions !== 'ready') return null;
+  if (v.folder === null) return { step: 'folder' };
+  if (v.model === null) return null;
+  if (l.sessions === 'ready' && handoffClock.due && l.bots === 'todo' && handoff && data().onboarding) return { step: 'handoff', count: handoff.count };
+  return { step: l.sessions };
 }
-/** the hand-off counts down from this many seconds, then opens the Bots tab by itself (board O-H01: "Opening Bots in 3 s"); Later is there
-    the whole time. `hold` keeps the count where it is (the lab draws the board's still) */
+/** Ready stands this many seconds, then the hand-off begins by itself (O-S04: "The hand-off begins from here"); typing or a pick holds it */
+export const READY_SECONDS = 3;
+/** the hand-off counts down from this many seconds, then opens Bots by itself (O-H01: "Opening Bots in 3 s"), Later there the whole time.
+    `hold` stops both clocks (the lab's stills); `due`: Ready has stood its while */
 export const HANDOFF_SECONDS = 3;
-export const handoffClock = { hold: false };
+export const handoffClock = { hold: false, due: false };
 
 export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** false: not sent, the text stays in the composer */ send(text: string, background: boolean): boolean | void; /** draw it again (the launch settings changed) */ redraw?(): void }): NewScreen {
   const host = el('div', { class: 'ss-new', hidden: true });
@@ -55,17 +60,44 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     firstRun(what, value) {
       if (what === 'pick') { if (isStep(value)) { setDefaultCareful(value); o.redraw?.(); } return; }
       if (what === 'careful') { if (isStep(value)) setDefaultCareful(value); writeLedger({ sessions: 'ready' }); o.redraw?.(); return; }
-      if (what === 'suggest') { const t = text(); if (t) { t.textContent = value; t.dispatchEvent(new Event('input', { bubbles: true })); t.focus(); } writeLedger({ sessions: 'done' }); return; }
+      if (what === 'suggest') { const t = text(); if (t) { t.textContent = value; t.dispatchEvent(new Event('input', { bubbles: true })); t.focus(); } return; }
       window.clearInterval(tick);
-      if (what === 'later') { writeLedger({ bots: 'later' }); o.redraw?.(); return; }
-      if (what === 'bots') { emit('hx:onboarding-bots', { from: 'handoff' }); }
+      if (what === 'later') { if (switching) return; handoffClock.due = false; writeLedger({ bots: 'later' }); o.redraw?.(); return; }
+      if (what === 'bots') toBots();
     }
   };
+  /* the switch (O-H01, clip O-M8): the oo mark becomes the boopis bot where it stands, then the Bots tab opens on its chat (motion.ts) */
+  let switching = false;
+  const toBots = (): void => {
+    if (switching) return;
+    switching = true; window.clearInterval(tick); tick = 0;
+    const mark = canvasSlot.querySelector<HTMLElement>('.k7-logomark');
+    void (mark ? morphMark(mark, boopisOrb) : Promise.resolve()).then(() => {
+      switching = false; handoffClock.due = false; count = null;
+      writeLedger({ sessions: 'done' }); emit('hx:onboarding-bots', { from: 'handoff' });
+    });
+  };
+  /* Ready's while: it runs while Ready shows with nothing typed, and stops for good once the person types or picks a way to start */
+  let dwell = 0, held = false;
+  const stopDwell = (): void => { window.clearTimeout(dwell); dwell = 0; };
+  const startDwell = (v: LaunchView): void => {
+    if (dwell || held || handoffClock.due || v.firstRun?.step !== 'ready' || ledger().bots !== 'todo' || !data().onboarding) return;
+    dwell = window.setTimeout(() => { dwell = 0; if (handoffClock.hold || held || host.hidden) return; handoffClock.due = true; o.redraw?.(); }, READY_SECONDS * 1000);
+  };
+  /* O-H01: as the hand-off's line comes, the mark looks over at the Bots tab with a blink, and back at you (the speaker's turn) */
+  const lookOver = (v: LaunchView): void => {
+    const logo = canvasSlot.querySelector<HTMLElement & { look?: (x?: number, y?: number) => unknown; blink?: () => unknown }>('boopis-logo');
+    if (v.firstRun?.step !== 'handoff' || !logo?.look) return;
+    logo.look(-1, 1); logo.blink?.();
+    window.setTimeout(() => { logo.look?.(); }, tokenMs('--dur-hold', 1000));
+  };
+  composerSlot.addEventListener('input', () => { if (dwell && text()?.textContent) { held = true; stopDwell(); } });
   const text = (): HTMLElement | null => composerSlot.querySelector<HTMLElement>('.k7-composer__text');
   function drawComposer(v: LaunchView): void {
     const ph = v.folder === null ? 'Add a folder to start' : v.model === null ? 'Choose a model to start' : v.firstRun?.step === 'careful' ? 'Pick how careful first' : 'What should change?' + (triggerHint() ? ' ' + triggerHint() : '');
     const keep = text()?.textContent ?? data().sessions.draft();
-    composerSlot.replaceChildren(kit.composer({ kind: 'session', placeholder: ph, label: 'Message', hint: HINT, hintEnd: HINT_END, voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(keep ? { text: keep } : {}) }));
+    const hints = v.firstRun?.step === 'folder' ? { hint: 'Sessions start in a folder' } : { hint: HINT, hintEnd: HINT_END };   /* O-S01's line under it */
+    composerSlot.replaceChildren(kit.composer({ kind: 'session', placeholder: ph, label: 'Message', ...hints, voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(keep ? { text: keep } : {}) }));
     tools.drawn();
     const c = composerSlot.querySelector<HTMLElement>('[data-kit~="Composer"]');
     if (c) wireTriggers(c, { sessionId: () => null, cwd: () => data().sessionControls?.launch.get()?.folder ?? null });   /* QA B4: idle too */
@@ -78,8 +110,13 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   }
   const tools = composeTools(composerSlot, { botId: () => null });
   noticeSlot.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-dismiss]')) { dismissed = noticeSlot.querySelector<HTMLElement>('[data-limit]')?.dataset['limit'] ?? null; drawNotice(); } });
-  composerSlot.addEventListener('ui:send', (e) => { if (o.send((e as CustomEvent<{ text: string }>).detail.text, false) === false) e.preventDefault(); });
-  composerSlot.addEventListener('ui:steer', (e) => { if (o.send((e as CustomEvent<{ text: string }>).detail.text, true) === false) e.preventDefault(); });   /* ctrl Enter: in the background */
+  /* a session started from the first run's canvas ends its Sessions part (a Later at the hand-off came back here to type) */
+  const send = (e: Event, background: boolean): void => {
+    if (o.send((e as CustomEvent<{ text: string }>).detail.text, background) === false) { e.preventDefault(); return; }
+    if (ledger().sessions === 'ready') { stopDwell(); handoffClock.due = false; writeLedger({ sessions: 'done' }); }
+  };
+  composerSlot.addEventListener('ui:send', (e) => { send(e, false); });
+  composerSlot.addEventListener('ui:steer', (e) => { send(e, true); });   /* ctrl Enter: in the background */
   data().limits?.subscribe(() => { drawNotice(); });
   on('hx:onboarding', () => { if (!host.hidden) o.redraw?.(); });
   return {
@@ -91,17 +128,23 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
         tick = window.setInterval(() => {
           if (count === null || handoffClock.hold) return;
           count -= 1;
-          if (count <= 0) { window.clearInterval(tick); count = null; emit('hx:onboarding-bots', { from: 'handoff' }); return; }
           if (last && !host.hidden) this.show(last);
+          if (count <= 1) toBots();   /* the morph plays through the last second (O-M8: the mark becomes the bot, then the tab switches) */
         }, 1000);
       }
       const next = JSON.stringify(v);
-      if (next !== sig || !canvasSlot.firstElementChild) { sig = next; canvasSlot.replaceChildren(launchCanvas(v, actions)); drawComposer(v); }
+      /* the countdown's seconds change its words in place: the mark is never drawn again while it looks over at the Bots tab */
+      const said = v.firstRun?.step === 'handoff' && v.firstRun.count != null ? canvasSlot.querySelector('[data-first-count]') : null;
+      if (said && next !== sig && sig === JSON.stringify({ ...v, firstRun: { ...v.firstRun, count: Number(said.getAttribute('data-first-count')) } })) {
+        said.textContent = 'Opening Bots in ' + String(v.firstRun?.count) + ' s'; said.setAttribute('data-first-count', String(v.firstRun?.count)); sig = next;
+      }
+      if (next !== sig || !canvasSlot.firstElementChild) { sig = next; canvasSlot.replaceChildren(launchCanvas(v, actions)); drawComposer(v); lookOver(v); }
       drawNotice();
+      startDwell(v);
       host.hidden = false;
       root.setAttribute('data-new', '');
     },
-    hide() { host.hidden = true; root.removeAttribute('data-new'); if (tick) { window.clearInterval(tick); count = null; } },
+    hide() { host.hidden = true; root.removeAttribute('data-new'); stopDwell(); if (tick) { window.clearInterval(tick); count = null; } },
     get shown() { return !host.hidden; },
     focus() { text()?.focus(); },
     input: text

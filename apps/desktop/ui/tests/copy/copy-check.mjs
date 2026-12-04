@@ -35,6 +35,7 @@ export const ALLOW = [
   { text: 'I read what you write before you send it, and mark what I’d otherwise ask you later. Open a mark to answer it.', why: 'board O-S01 draws this lede word for word' },
   { text: 'Recorded example. Connect a model and boopis reads your own drafts.', why: 'board O-S01 draws this notice word for word' },
   { text: 'Pick up to three. Each pick gets a bot.', why: 'board O-B02 draws this head word for word' },
+  { text: 'A session works in one project folder. Nothing in it changes until you say so.', why: 'board O-S01 (round 3, ob3-screens.js) draws this line word for word' },
   { text: 'I found these on this computer, so you only need to confirm.', why: 'board O-P03 draws this lede word for word' },
   { text: 'Use a plan you already pay for, or a key. Nothing is signed in on this computer yet.', why: 'board O-P03 draws this lede word for word' },
   { text: 'I found X here, but it isn’t signed in. Sign in once in a terminal, then check again.', why: 'board O-P06 draws this lede, with the program\'s name' },

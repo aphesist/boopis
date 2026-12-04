@@ -12,27 +12,28 @@ import type { DataProvider } from '../../../data/provider';
 import type { TeamPlan } from '../../../data';
 
 const at = (h: number, m: number): Date => { const d = new Date(2026, 10, 27, h, m); return d; };
-const canvas = (tags: State['tags'], note: string, ledger: Partial<Ledger>, patch: (p: DataProvider) => DataProvider = boardFirstRunCanvas): State => ({
+const canvas = (tags: State['tags'], note: string, ledger: Partial<Ledger>, patch: (p: DataProvider) => DataProvider = boardFirstRunCanvas, due = false): State => ({
   tags, note,
   app: {
     provider: { sessions: 'none', patch },
     setup: async (c: AppCtx) => {
+      handoffClock.hold = true; handoffClock.due = due;
+      (window as unknown as Record<string, unknown>)['__handoff'] = handoffClock;   /* a frame strip lets the clock run (O-M8) */
       writeLedger({ sessions: 'done', bots: 'done', ...ledger });
-      handoffClock.hold = true;
       c.hx.setState({ tab: 'session', left: 'open', right: 'closed' });
       await c.wait(900);
       (document.activeElement as HTMLElement | null)?.blur();
     }
   }
 });
-const chat = (tags: State['tags'], note: string, step: BotsStep, o: Parameters<typeof botsAt>[1], time: Date, team = false, host: (p: DataProvider) => DataProvider = (p) => p): State => ({
+const chat = (tags: State['tags'], note: string, step: BotsStep, o: Parameters<typeof botsAt>[1], time: Date, team = false, host: (p: DataProvider) => DataProvider = (p) => p, bots: Ledger['bots'] = 'todo'): State => ({
   tags, note,
   app: {
     provider: { sessions: 'none', patch: (p) => host(boardFirstRunBots(team)(p)) },
     setup: async (c: AppCtx) => {
-      writeLedger({ sessions: 'done', bots: 'todo' });
       botsClock.now = () => time; botsClock.hold = true; handoffClock.hold = true;
       botsAt(step, o);
+      writeLedger({ sessions: 'done', bots });
       c.hx.setState({ tab: 'bots', left: 'open', right: 'closed' });
       await c.wait(300);
       c.hx.emit('hx:bot-select', { id: 'boopis', from: 'lab' });
@@ -47,6 +48,11 @@ const proposing = (p: DataProvider): DataProvider => (p.onboarding ? { ...p, onb
   proposing: (fn) => { window.setTimeout(() => { fn({ state: 'tool', tool: 'Putting the team together', detail: 'kai and moss', attempt: 1 }); }, 0); return () => undefined; } } } : p);
 const FAILED: TeamPlan = { ...FIRST_RUN_PLAN, state: 'failed', result: { summary: 'Made kai. moss could not be made.', made: 1, failed: 1, skipped: 1, warnings: [], done: [{ id: 'a0', kind: 'create_bot', state: 'made', target: 'kai', tookMs: 44000 }] },
   actions: FIRST_RUN_PLAN.actions.map((a, i) => ({ ...a, id: 'a' + String(i), state: i === 0 ? 'made' : i === 1 ? 'failed' : 'skipped', ...(i === 1 ? { reason: 'No model is signed in for it.' } : i === 2 ? { reason: 'It needed moss.' } : {}) })) };
+/* O-M4's line: the build under way, kai made, moss being made, the boopis bot saying so under the card */
+const BUILDING: TeamPlan = { ...FIRST_RUN_PLAN, state: 'applying', actions: FIRST_RUN_PLAN.actions.map((a, i) => ({ ...a, id: 'a' + String(i), state: i === 0 ? 'made' : i === 1 ? 'making' : 'pending' })) };
+const building = (p: DataProvider): DataProvider => (p.teamPlans ? { ...p, teamPlans: { ...p.teamPlans, list: () => Promise.resolve([BUILDING]),
+  /* a frame strip tells the build's next steps through the host's own event (window.__buildStep) */
+  progress: (fn) => { (window as unknown as Record<string, unknown>)['__buildStep'] = fn; return () => undefined; } } } : p);
 const failedBuild = (p: DataProvider): DataProvider => (p.teamPlans ? { ...p, teamPlans: { ...p.teamPlans, list: () => Promise.resolve([FAILED]), retry: () => new Promise<TeamPlan>(() => undefined) } } : p);
 
 export default {
@@ -55,7 +61,7 @@ export default {
     'O-S01 add a folder': canvas(['empty', 'owner'], 'board O-S01 (S41\'s canvas): no folder yet', { sessions: 'careful' }, boardFirstRunNoFolder),
     'O-S03 how careful': canvas(['typical', 'owner'], 'board O-S03: the four steps, Auto-accept edits chosen and recommended', { sessions: 'careful' }),
     'O-S04 ready': canvas(['variant', 'owner'], 'board O-S04: the whole launch row and three ways to start', { sessions: 'ready' }),
-    'O-H01 the hand-off': canvas(['variant', 'owner'], 'board O-H01: the countdown with Later', { sessions: 'done', bots: 'todo' }, boardFirstRunBots(false)),
+    'O-H01 the hand-off': canvas(['variant', 'owner'], 'board O-H01: the countdown with Later, once Ready has stood its while', { sessions: 'ready', bots: 'todo' }, boardFirstRunBots(false), true),
     'O-B01 boopis greets you': chat(['typical', 'owner'], 'board O-B01', 'greet', {}, at(9, 42)),
     'O-B02 what bots are': chat(['variant', 'owner'], 'board O-B02', 'what', { you: 'Tell me what bots are first' }, at(9, 42)),
     'O-B03 the goals': chat(['variant', 'owner'], 'board O-B03', 'goals', { you: 'Got it', goals: ['Code and reviews'] }, at(9, 43)),
@@ -64,9 +70,11 @@ export default {
     'O-B05 your name': chat(['variant', 'owner'], 'board O-B05', 'name', { you: 'This computer, in a container' }, at(9, 43)),
     'O-B06 the starter team': chat(['variant', 'owner'], 'board O-B06', 'team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'] }, at(9, 45)),
     'O-B06 putting the team together': chat(['loading'], 'ADR-0069: the bot\'s steps, live, while it proposes', 'team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'] }, at(9, 45), false, proposing),
+    'O-B06 building, the bot says what it makes': chat(['loading'], 'clip O-M4: "Making moss" under the card while the rows fill in from the host\'s steps', 'team', { you: 'Hold to build this team', name: 'Alex', goals: ['Code and reviews'], plan: 'p-crew' }, at(9, 46), false, building),
     'O-B06 the build failed, try again': chat(['error'], 'ADR-0069: the host\'s report, each row where it stopped, and the hold to try again', 'team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: 'p-crew' }, at(9, 45), false, failedBuild),
     'O-B07 the approval rules': chat(['variant', 'owner'], 'board O-B07', 'rules', { you: 'Hold to build this team', plan: 'p-crew' }, at(9, 46), true),
     'O-B08 the build': chat(['success', 'owner'], 'board O-B08', 'built', { you: 'Keep these rules', plan: 'p-crew', built: 'Built at 09:47: 3 bots, 1 room, 1 routine (paused)' }, at(9, 47), true),
+    'O-X04 back for your bots': chat(['variant', 'owner'], 'board O-X04: the first open after Later, the oo mark at the head before it becomes the bot', 'greet', {}, at(10, 15), false, (p) => p, 'later'),
     'O-B09 reach': chat(['variant', 'owner'], 'board O-B09', 'reach', { plan: 'p-crew' }, at(9, 48), true)
   }
 } satisfies Story;
