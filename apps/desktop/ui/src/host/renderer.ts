@@ -8,6 +8,8 @@ import type { AppSettings, GpuPolicy, RendererReport } from './bindings';
 import { asHostError } from './bridge';
 import { currentPlan, planLines } from './free-tier';
 import type { PlanView } from './free-tier';
+import { summarizeFrames } from './frame-stats';
+import type { FrameStats } from './frame-stats';
 
 /** what only the page knows; the GL strings are the GPU the web process really draws on (WebGL goes through the same EGL display as the page) */
 export interface DisplayFacts { devicePixelRatio: number; innerWidth: number; innerHeight: number; userAgent: string; glRenderer?: string | null; glVendor?: string | null; orbs?: string }
@@ -30,16 +32,8 @@ export const displayFacts = (): DisplayFacts => {
   return { devicePixelRatio: window.devicePixelRatio, innerWidth: window.innerWidth, innerHeight: window.innerHeight, userAgent: navigator.userAgent, glRenderer: gl.renderer, glVendor: gl.vendor, orbs: orbState.mode + (orbState.why ? ` (${orbState.why})` : '') };
 };
 
-/** frame timing over a few seconds, from requestAnimationFrame deltas (what the perf harness measures) */
-export interface FrameStats { seconds: number; frames: number; fps: number; p50: number; p95: number; p99: number; max: number; over33: number }
-
-/** pure: the statistics of a list of frame deltas in ms */
-export function summarizeFrames(deltas: readonly number[]): FrameStats {
-  const sorted = [...deltas].sort((a, b) => a - b), n = sorted.length, sum = deltas.reduce((a, b) => a + b, 0);
-  const at = (p: number): number => sorted[Math.min(n - 1, Math.floor(p * n))] ?? 0;
-  const r1 = (x: number): number => Math.round(x * 10) / 10;
-  return { seconds: r1(sum / 1000), frames: n, fps: n && sum ? r1(n / (sum / 1000)) : 0, p50: r1(at(0.5)), p95: r1(at(0.95)), p99: r1(at(0.99)), max: r1(sorted[n - 1] ?? 0), over33: deltas.filter((d) => d > 34.4).length };
-}
+export { summarizeFrames } from './frame-stats';
+export type { FrameStats } from './frame-stats';
 /** a rate in millihertz as Hz: 120000 -> 120, 59940 -> 59.9 */
 export function hz(millihertz: number | null | undefined): number | null {
   return millihertz && millihertz > 0 ? Math.round(millihertz / 100) / 10 : null;
@@ -132,6 +126,18 @@ export function reportText(r: Report, d: DisplayFacts, f?: FrameStats | null): s
     ...(f ? [`frames over ${f.seconds} s: ${describeFrames(f, rate)} (p50 ${f.p50} ms, p95 ${f.p95} ms, max ${f.max} ms, ${f.over33} over 33 ms, ${f.frames} frames)`] : []),
     ...errorLines(r.errors ?? [], engineDetails())
   ].join('\n');
+}
+
+const switchOn = (r: RendererReport, name: string): boolean => r.environment.some(([k, v]) => k === name && v !== '' && v !== '0');
+/** what the webview's renderer does, in plain words, from the switches in force (the host's or the user's): the acceleration
+    and compositing it kept, and the host's own sentence when the renderer limits motion */
+export function rendererWords(r: RendererReport): { label: string; note: string | null; policy: string } {
+  const label = switchOn(r, 'WEBKIT_DISABLE_COMPOSITING_MODE') ? 'Compositing off, the CPU paints'
+    : switchOn(r, 'WEBKIT_DISABLE_DMABUF_RENDERER') ? 'DMABUF off, the CPU paints'
+    : switchOn(r, 'WEBKIT_DMABUF_RENDERER_FORCE_SHM') ? 'DMABUF off, shared memory'
+    : switchOn(r, '__NV_DISABLE_EXPLICIT_SYNC') ? 'WebKit default, explicit sync off'
+    : 'WebKit default';
+  return { label, note: r.note ?? null, policy: r.policy };
 }
 
 export async function loadReport(): Promise<Report> {

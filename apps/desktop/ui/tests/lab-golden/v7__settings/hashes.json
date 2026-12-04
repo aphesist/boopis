@@ -259,23 +259,33 @@
   "w": 924,
   "h": 724
  },
+ "diagnostics-nothing-measured-yet@dark": {
+  "sha": "1def36283aa1e0da51128ce944eb8c8440420c9f",
+  "w": 924,
+  "h": 724
+ },
+ "diagnostics-nothing-measured-yet@light": {
+  "sha": "c584958b1f719dffa6ee9229692c11ce46c0c40e",
+  "w": 924,
+  "h": 724
+ },
  "diagnostics-the-dedicated-gpu-chosen-restart-to-switch@dark": {
-  "sha": "ecdb9a96127c5c6df76c9b2fa4bf8540c7f9288c",
+  "sha": "097542e26fdc4e388202ff0d67c6d36cfd3a1a55",
   "w": 924,
   "h": 724
  },
  "diagnostics-the-dedicated-gpu-chosen-restart-to-switch@light": {
-  "sha": "625f49adfa1179e3a572a0417f1ce4a3c4d62a04",
+  "sha": "13d6c6de61d6ba6c893b64743b3d029dd85b6851",
   "w": 924,
   "h": 724
  },
  "diagnostics@dark": {
-  "sha": "88164c275e99c0cf79391a51f66cccc5e34b7cbf",
+  "sha": "858042a70d8c7eecfd6829ba106ccd19f436950f",
   "w": 924,
   "h": 724
  },
  "diagnostics@light": {
-  "sha": "95d54d9f854f928bf53ef7dc9ee531988d830431",
+  "sha": "7f7e0b115a1f3111f8345bc53ac653ed8c14b6c6",
   "w": 924,
   "h": 724
  },

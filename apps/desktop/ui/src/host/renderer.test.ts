@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeFrames, hz, reportText, summarizeFrames } from './renderer';
+import { describeFrames, hz, rendererWords, reportText, summarizeFrames } from './renderer';
 import type { RendererReport } from './bindings';
 
 const base: RendererReport = {
@@ -96,5 +96,19 @@ describe('the frame meter', () => {
     expect(t).toContain('last run: boopis 0.1.8, started 2026-11-18 11:06:40 UTC; 1 recovery; longest page stall 3300 ms; outbox peak 512 frames');
     expect(t).toContain('  2026-11-18 11:08:20 UTC  terminated (crashed)');
     expect(reportText(base, display)).not.toContain('window watchdog');
+  });
+});
+
+describe('the renderer in plain words', () => {
+  const env = (...k: string[]): RendererReport => ({ ...base, environment: [['XDG_SESSION_TYPE', 'wayland'], ...k.map((x): [string, string] => [x, '1'])] });
+  it('names the acceleration the switches in force leave', () => {
+    expect(rendererWords(base).label).toBe('WebKit default');
+    expect(rendererWords(env('WEBKIT_DISABLE_DMABUF_RENDERER')).label).toBe('DMABUF off, the CPU paints');
+    expect(rendererWords(env('WEBKIT_DMABUF_RENDERER_FORCE_SHM')).label).toBe('DMABUF off, shared memory');
+    expect(rendererWords(env('WEBKIT_DISABLE_COMPOSITING_MODE')).label).toBe('Compositing off, the CPU paints');
+  });
+  it('carries the host sentence and the policy, and a switch set to 0 is off', () => {
+    expect(rendererWords({ ...base, note: 'a sentence' })).toMatchObject({ note: 'a sentence', policy: 'auto' });
+    expect(rendererWords({ ...base, environment: [['WEBKIT_DISABLE_DMABUF_RENDERER', '0']] }).label).toBe('WebKit default');
   });
 });
