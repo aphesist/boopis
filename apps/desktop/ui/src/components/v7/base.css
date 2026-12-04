@@ -7,6 +7,8 @@
   font-family: var(--sans); font-size: var(--fs-m); line-height: var(--lh-m); letter-spacing: var(--track); font-weight: 400;
   color: var(--text); -webkit-font-smoothing: antialiased; caret-color: var(--focus);
 }
+/* presence (presence.ts) puts an element away with `hidden` once its exit ends: always display: none, whatever its own display */
+[data-presence][hidden] { display: none !important; }
 [data-ui="v7"] ::selection { background: var(--accent-soft); color: var(--text-strong); }
 /* a visible 2 px ring in --focus everywhere (section 14). At the root's weight only (:where), so a component's own ring (inside a
    track, inside a row) wins over it, the kit's and, inside an app surface already on the kit, a v6 component's that has not moved yet */
