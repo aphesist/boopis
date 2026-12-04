@@ -57,7 +57,7 @@
 /* the New bot popup (new-bot-dialog.ts): the kit's form Dialog in a modal <dialog>, centred; a short window or the largest text scrolls it
    inside; its orb stands centred over the Name and the Look */
 .hx-dialog.hx-newbot { padding: 0; border: 0; background: transparent; color: inherit; overflow: visible; margin: auto; max-width: none; max-height: none;
-  width: min(var(--dialog-form), calc(100% - 2 * var(--sp-4))); height: auto; }
+  width: min(var(--dialog-form), calc(100% - 2 * var(--sp-4))); height: fit-content; }   /* not `auto`: a modal dialog is placed at top and bottom 0, and `auto` would stretch it to the window, the card at its top */
 .hx-dialog.hx-newbot::backdrop { background: var(--scrim); }
 .hx-newbot > .k7-dialog { width: 100%; max-height: calc(100dvh - 2 * var(--sp-4)); }   /* the kit's scroller (.ui-scroll) */
 .bt-nb__orb { display: flex; justify-content: center; padding-top: var(--sp-1); }
