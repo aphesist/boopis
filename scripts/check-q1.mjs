@@ -12,8 +12,9 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RED = join(REPO, 'scripts', 'q1-red.json');
 const UI = 'apps/desktop/ui';
 const PLUGIN = 'plugins/boopis';
-/* exact versions, so a tool upgrade is a reviewed change and not a red list that moves by itself */
-const KNIP = 'knip@6.51.0', JSCPD = 'jscpd@5.4.3';
+/* knip and jscpd are exact devDependencies of the UI, so the lockfile pins them and an upgrade is a reviewed change */
+const BIN = UI + '/node_modules/.bin/';
+const NEEDS_UI = 'run pnpm install in ' + UI;
 const JSCPD_LIMIT = 3;
 const VULTURE_ARGS = ['.', '../../scripts/vulture-whitelist.py', '--min-confidence', '60', '--exclude', '_vendor,tests,hx/types.py'];
 
@@ -25,7 +26,7 @@ function run(cmd, args, cwd, install) {
 
 /* knip: every issue it reports, per type and per file. exports and types are today's red lists; any other type starts at zero */
 function knip() {
-  const r = run('pnpm', ['dlx', KNIP, '--no-progress', '--reporter', 'json'], UI, 'install pnpm, then pnpm install in ' + UI);
+  const r = run(join(REPO, BIN, 'knip'), ['--no-progress', '--reporter', 'json'], UI, NEEDS_UI);
   let report;
   try { report = JSON.parse(r.stdout); } catch { throw new Error('knip gave no report:\n' + r.stderr + r.stdout); }
   const out = {};
@@ -42,7 +43,8 @@ function knip() {
 /* a glob of .jscpd.json's ignore list as a regular expression over repo paths */
 const globRe = (g) => new RegExp('(^|/)' + g.replace(/^\*\*\//, '').replace(/[.+^${}()|[\]\\]/g, '\\$&')
   .replace(/\*\*\//g, '(.*/)?').replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*') + '$');
-const EXT = { '.ts': 'typescript', '.tsx': 'typescript', '.mts': 'typescript', '.cts': 'typescript', '.css': 'css', '.rs': 'rust', '.py': 'python' };
+const EXT = { '.ts': 'typescript', '.tsx': 'typescript', '.mts': 'typescript', '.cts': 'typescript',
+  '.css': 'css', '.rs': 'rust', '.py': 'python' };
 const extOf = (p) => EXT[p.slice(p.lastIndexOf('.'))];
 
 /* an area is a crate, the host, the plugin, a UI source folder, or a top-level folder; small enough to show where copies pile up */
@@ -62,8 +64,10 @@ function jscpd() {
   const out = mkdtempSync(join(tmpdir(), 'q1-jscpd-'));
   let report;
   try {
-    const r = run('pnpm', ['dlx', JSCPD, '--config', '.jscpd.json', '--output', out], '.', 'install pnpm');
-    try { report = JSON.parse(readFileSync(join(out, 'jscpd-report.json'), 'utf8')); } catch { throw new Error('jscpd gave no report:\n' + r.stderr + r.stdout); }
+    const r = run(join(REPO, BIN, 'jscpd'), ['--config', '.jscpd.json', '--output', out], '.', NEEDS_UI);
+    try {
+      report = JSON.parse(readFileSync(join(out, 'jscpd-report.json'), 'utf8'));
+    } catch { throw new Error('jscpd gave no report:\n' + r.stderr + r.stdout); }
   } finally { rmSync(out, { recursive: true, force: true }); }
   const found = {};
   const pct = (dup, lines) => Math.round((dup / lines) * 10000) / 100;
@@ -95,7 +99,10 @@ function jscpd() {
 /* cargo-machete prints "<crate> -- <path>/Cargo.toml:" and then one tab-indented line per unused dependency */
 function machete() {
   const r = run('cargo-machete', ['crates', 'apps'], '.', 'cargo install cargo-machete@0.9.1 --locked');
-  if (r.status !== 0 && r.status !== 1) throw new Error('cargo-machete failed:\n' + r.stderr + r.stdout);
+  /* it exits 1 both for findings and for a manifest it could not read, so an exit 1 must come with findings */
+  if ((r.status !== 0 && r.status !== 1) || /error when handling/.test(r.stderr)) {
+    throw new Error('cargo-machete failed:\n' + r.stderr + r.stdout);
+  }
   const found = {};
   let manifest = null;
   for (const line of r.stdout.split('\n')) {
@@ -104,6 +111,9 @@ function machete() {
     const dep = /^\t(\S+)$/.exec(line);
     if (dep && manifest) found[manifest + ': ' + dep[1]] = 1;
     else if (!line.startsWith('\t')) manifest = null;
+  }
+  if (r.status === 1 && !Object.keys(found).length) {
+    throw new Error('cargo-machete exited 1 with no finding read:\n' + r.stderr + r.stdout);
   }
   return { machete: found };
 }
@@ -117,6 +127,7 @@ function vulture() {
     const m = /^(.+?):\d+: (.+?) \(\d+% confidence/.exec(line);
     if (m) { const key = PLUGIN + '/' + m[1] + ': ' + m[2]; found[key] = (found[key] ?? 0) + 1; }
   }
+  if (r.status === 3 && !Object.keys(found).length) throw new Error('vulture exited 3 with no finding read:\n' + r.stderr + r.stdout);
   return { vulture: found };
 }
 
@@ -124,17 +135,26 @@ const TOOLS = { knip, jscpd, machete, vulture };
 const ownedBy = (section, tool) => section === tool || section.startsWith(tool + '-');
 const limitOf = (section) => (section === 'jscpd' ? 'at most ' + JSCPD_LIMIT + '%' : '0');
 const save = (red) => writeFileSync(RED, '{\n' + Object.entries(sorted(red)).map(([k, v]) => '  ' + JSON.stringify(k) + ': {' +
-  Object.entries(sorted(v)).map(([p, n]) => '\n    ' + JSON.stringify(p) + ': ' + n).join(',') + (Object.keys(v).length ? '\n  }' : '}'))
+  Object.entries(sorted(v)).map(([p, n]) => '\n    ' + JSON.stringify(p) + ': ' + n).join(',') +
+  (Object.keys(v).length ? '\n  }' : '}'))
   .join(',\n') + '\n}\n');
 const total = (o) => Math.round(Object.values(o ?? {}).reduce((a, b) => a + b, 0) * 100) / 100;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2), mode = args.find((a) => a.startsWith('--'));
-  const names = args.filter((a) => !a.startsWith('--'));
-  for (const n of names) if (!TOOLS[n]) { console.error('unknown tool: ' + n + ' (one of ' + Object.keys(TOOLS).join(', ') + ')'); process.exit(2); }
+  const args = process.argv.slice(2), flags = args.filter((a) => a.startsWith('-')), mode = flags[0];
+  const names = args.filter((a) => !a.startsWith('-'));
+  if (flags.length > 1 || (mode && mode !== '--write' && mode !== '--init')) {
+    console.error('unknown or extra flag: ' + flags.join(' ') + ' (use at most one of --write, --init)');
+    process.exit(2);
+  }
+  for (const n of names) {
+    if (!TOOLS[n]) { console.error('unknown tool: ' + n + ' (one of ' + Object.keys(TOOLS).join(', ') + ')'); process.exit(2); }
+  }
   const tools = names.length ? names : Object.keys(TOOLS);
   let red = {};
-  try { red = JSON.parse(readFileSync(RED, 'utf8')); } catch { if (mode !== '--init') throw new Error('no ' + RED + '; run with --init'); }
+  try { red = JSON.parse(readFileSync(RED, 'utf8')); } catch {
+    if (mode !== '--init') throw new Error('no ' + RED + '; run with --init');
+  }
   const found = {};
   for (const t of tools) {
     try { Object.assign(found, TOOLS[t]()); } catch (e) { console.error('q1 ' + t + ': ' + e.message); process.exit(2); }
@@ -155,17 +175,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     stale.push(...c.stale.map((x) => s + ' ' + x));
   }
   if (mode === '--write' && !bad.length) {
-    const lower = (f = {}, l = {}) => Object.fromEntries(Object.entries(l).filter(([p]) => f[p]).map(([p, n]) => [p, Math.min(n, f[p])]));
+    const lower = (f = {}, l = {}) =>
+      Object.fromEntries(Object.entries(l).filter(([p]) => f[p]).map(([p, n]) => [p, Math.min(n, f[p])]));
     save({ ...keep, ...Object.fromEntries(mine.filter((s) => red[s]).map((s) => [s, lower(found[s], red[s])])) });
     console.log('q1: red lists lowered for ' + tools.join(', '));
     process.exit(0);
   }
   for (const s of mine) {
     const n = Object.keys(found[s] ?? {}).length;
-    console.log('q1 ' + s + ': ' + (s === 'jscpd' ? n + ' over ' + JSCPD_LIMIT + '% (' + Object.entries(found[s] ?? {}).map(([k, v]) => k + ' ' + v + '%').join(', ') + ')'
-      : total(found[s]) + ' in ' + n + ' entries'));
+    const over = Object.entries(found[s] ?? {}).map(([k, v]) => k + ' ' + v + '%').join(', ');
+    const what = s === 'jscpd' ? n + ' over ' + JSCPD_LIMIT + '% (' + over + ')' : total(found[s]) + ' in ' + n + ' entries';
+    console.log('q1 ' + s + ': ' + what);
   }
   for (const x of bad) console.error('new: ' + x);
   for (const x of stale) console.error('stale: ' + x);
+  if (mode === '--write') console.error('q1: --write refused: ' + bad.length + ' new or grown entries; fix them, nothing was written');
   process.exit(bad.length || stale.length ? 1 : 0);
 }

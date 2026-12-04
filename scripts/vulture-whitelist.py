@@ -38,6 +38,19 @@ hermes.task_parameters
 hermes.route_task
 hermes.config_schema
 
+# hostsecrets/source.py: the SecretSource class attributes Hermes reads by name
+hermes.shape
+hermes.override_existing_default
+hermes.token_env_key
+hermes.default_token_env
+hermes.remediation_hints
+# hermes_api.py: the PluginCtx protocol's members and parameter names mirror Hermes's signatures, so they stay as written
+hermes.plugin_id
+hermes.arguments
+hermes.callback
+hermes.hook_name
+hermes.position
+
 stdlib = Whitelist()
 # urllib's OpenerDirector calls <scheme>_open and reads max_redirections; io reads writable; logging and shlex read these fields
 stdlib.http_open
@@ -46,3 +59,4 @@ stdlib.max_redirections
 stdlib.writable
 stdlib.exc_text
 stdlib.whitespace_split
+
