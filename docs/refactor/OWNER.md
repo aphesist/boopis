@@ -45,6 +45,8 @@ The lead's reading (4 Dec): Q-10 D on bot looks (New bot shapes, swatches, later
 
 Reading confirmed (4 Dec): "second option there would be "b" in both (fade only, and today with a mouse)"
 
+- Bot shape selector, relayed by the lead (4 Dec): "i'd prefer if the bot shape selector mirrored grokbot's and instead of placing the bots shapes right on, it placed them on our fixed angle (the fixed angle should be the default state of an idle / non-animated bot when it's possible)" The feature track builds it (the picker takes the reference's proportions; every idle or still bot rests at the home angle, K08 B). For the light pass: build L-code-17's contour variant early in P2 so the picker swaps to D first.
+
 ## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and REPASS)
 
 - No visible orb is ever redrawn; an orb morphs in place.
