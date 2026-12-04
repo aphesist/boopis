@@ -1,0 +1,52 @@
+<!doctype html><html data-ui="v7" data-theme="dark"><head><title>q9-shake</title>
+<script type="module">import { head } from './shell.js'; document.head.insertAdjacentHTML('beforeend', head);</script>
+<link rel="stylesheet" href="/shared.css">
+<style>
+  #shot { padding: 20px; gap: 18px; }
+  .panel { width: 380px; gap: 14px; padding: 14px; } .panel .cap { min-height: 58px; }
+  .panel .k7-field__error { visibility: hidden; } .panel [data-error] .k7-field__error { visibility: visible; }
+  /* Colour: nothing added. The kit's own Field error state (field.css) sets the --red edge and fades it over --dur-out. */
+  /* a) the old shake (q9-a3 b): translateX 0, -8, 8, -6, 6, -3, 3, 0 px, 360 ms ease-in-out */
+  .panel.a .k7-field[data-error] .k7-field__box { animation: shake-old 360ms ease-in-out; }
+  @keyframes shake-old { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-8px); } 30% { transform: translateX(8px); } 45% { transform: translateX(-6px); } 60% { transform: translateX(6px); } 75% { transform: translateX(-3px); } 90% { transform: translateX(3px); } }
+  /* b) the new shake: a damped sine as a linear() easing over one keyframe pair, translateX only (rule written by the script from curve.mjs) */
+  @keyframes shake-new { from { transform: translateX(0); } to { transform: translateX(5%); } }
+  .trace { display: block; width: 100%; height: 86px; border-radius: 10px; background: var(--bg-3); }
+  .trace .zero { stroke: var(--line); stroke-width: 1; } .trace .line { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; }
+  .trace text { fill: var(--text-dim); font: 10px var(--sans); }
+  .row { display: flex; gap: 10px; }
+</style><style id="newrule"></style></head><body><div id="shot"></div>
+<script type="module">
+import { kit } from '/kit/boopis-ui.js';
+import { installStepper, tokensReady } from './shell.js';
+import { linearCss, xPct, DURATION_MS } from './curve.mjs';
+await tokensReady();
+document.getElementById('newrule').textContent = '.panel.b .k7-field[data-error] .k7-field__box { animation: shake-new ' + DURATION_MS + 'ms ' + linearCss() + '; }';
+const h = kit.html;
+const body = (i) => h.field({ id: 'k' + i, label: 'API key', value: 'sk-12x', error: 'That key is not valid.', mono: true }) + '<div class="row">' + h.button({ label: 'Check key', variant: 'primary' }) + '</div>';
+const W = 352, H = 86, X0 = 8, X1 = W - 8, TMAX = 0.6, YMAX = 20;
+const trace = '<svg class="trace" viewBox="0 0 ' + W + ' ' + H + '"><line class="zero" x1="' + X0 + '" x2="' + X1 + '" y1="' + H / 2 + '" y2="' + H / 2 + '"/><polyline class="line" points=""/><text x="' + X0 + '" y="12">sideways distance (up is left), +-' + YMAX + ' px, 0.6 s from the wrong entry</text></svg>';
+const caps = ['<b>a) Before: the first A3 clip</b>8, 8, 6, 6, 3, 3 px, 360 ms, each swing eased in and out, so it stops at every turn', '<b>b) New: damped, macOS login style</b>4 shakes in 500 ms, first swing 5% of the width (about 18 px here), decaying to 10% by the last'];
+const shot = document.getElementById('shot');
+shot.innerHTML = caps.map((c, i) => '<div class="panel ' + 'ab'[i] + '"><div class="cap">' + c + '</div>' + body(i) + trace + '</div>').join('');
+const fields = [...shot.querySelectorAll('.k7-field')];
+const boxes = [...shot.querySelectorAll('.k7-field__box')];
+const lines = [...shot.querySelectorAll('.trace .line')];
+const pts = [[], []];
+installStepper();
+const base = window.stepAnim;
+// the trace is the box's real computed offset, read after each step
+window.stepAnim = (T) => {
+  base(T);
+  boxes.forEach((b, i) => {
+    if (T < 0.5 - 1e-9) pts[i] = []; else {
+      const x = new DOMMatrix(getComputedStyle(b).transform).m41;
+      pts[i].push([X0 + ((T - 0.5) / TMAX) * (X1 - X0), H / 2 + (x / YMAX) * (H / 2 - 14)]);
+    }
+    lines[i].setAttribute('points', pts[i].map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '));
+  });
+};
+window.frame = (T) => { fields.forEach((f) => f.toggleAttribute('data-error', T >= 0.5)); return { hover: [], active: [] }; };
+window.frame(0);
+window.ready = true;
+</script></body></html>
