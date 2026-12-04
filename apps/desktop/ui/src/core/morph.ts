@@ -19,10 +19,12 @@ const same = (a: Node, b: Node): boolean => a.nodeType === b.nodeType && a.nodeN
 
 /* attributes the kit's runtimes write on elements a view drew (the squircle's corners, the scroll area's flags, the tooltip's link, an
    orb's glance): kept when the markup does not name them */
-const RUNTIME = /^(data-sq-|data-more-|data-scrolling$|data-glance$|data-lab-|aria-describedby$|role$|data-presence$|data-drawer$|data-leaving$|data-built$|data-dip$)/;
-/* the motion primitives put an element away with `hidden` and a dialog is opened with `open`: theirs while they run it */
-const owned = (cur: Element, name: string): boolean =>
-  (name === 'hidden' && cur.hasAttribute('data-presence')) || (name === 'open' && cur.tagName === 'DIALOG' && cur.hasAttribute('data-presence'));
+const RUNTIME = /^(data-sq-|data-more-|data-scrolling$|data-glance$|data-lab-|aria-describedby$|role$)/;
+/* the motion primitives' state: never written or removed by a patch, either way (a drawer stays open, an exit keeps running); and the
+   `hidden` presence puts an element away with, the `open` of a dialog it shows, the `inert` of a closing drawer */
+const MOTION = /^(data-presence|data-drawer|data-leaving|data-built|data-dip)$/;
+const owned = (cur: Element, name: string): boolean => MOTION.test(name) ||
+  ((name === 'hidden' || name === 'open') && cur.hasAttribute('data-presence')) || (name === 'inert' && cur.hasAttribute('data-drawer'));
 let orbAll = false;
 function syncAttrs(cur: Element, next: Element): void {
   const orb = cur.tagName === 'ORB-AVATAR' && !orbAll;
@@ -52,6 +54,8 @@ function morphNode(cur: Node, next: Node): void {
   morphChildren(c, n);
 }
 function morphChildren(cur: ParentNode, next: ParentNode): void {
+  /* a body a drawer built when it first opened is its own: markup that gives it no children leaves it be */
+  if (!next.childNodes.length && (cur as Element).parentElement?.hasAttribute('data-built') && (cur as Element).classList?.contains('k7-drawer__body')) return;
   const want = [...next.childNodes];
   let i = 0;
   for (const w of want) {
