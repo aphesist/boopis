@@ -536,6 +536,9 @@ export interface PlacesSource {
   setBotPlace(name: string, place: string): Promise<void>;
 }
 
+/** the boopis bot's work on a starter team, as the host tells it */
+export interface ProposeProgress { state: 'asked' | 'thinking' | 'tool' | 'ready' | 'failed'; tool?: string; detail?: string; hash?: string; reason?: string; attempt: number }
+
 /** What the boopis bot's first-run chat reads and answers. Each answer is kept by the host as it is given (board O01, "the ledger"). */
 export interface OnboardingSource {
   /** the names this computer knows the person by (O-B05): their full name and their login name, null where it has none */
@@ -552,6 +555,9 @@ export interface OnboardingSource {
   setup: Watch<{ label: string; done: number; total: number } | null>;
   /** ask the boopis bot for a starter team for the goals; resolves with the plan's hash once it is in `teamPlans` (O-B06) */
   propose(goals: readonly string[]): Promise<string>;
+  /** while `propose` waits: what the boopis bot is doing (`asked`, `thinking`, `tool` with `tool` in words, `ready` with `hash`, `failed` with
+      `reason`), from the host's `propose-progress-event`. `attempt` is 2 when the first answer came back with no plan and it was asked again */
+  proposing?(fn: (e: ProposeProgress) => void): () => void;
   /** the one connector the plan's bots would use, from the store's collection, or null (O-B06: "Optional, from the Store") */
   connector(): Promise<{ id: string; name: string; why: string } | null>;
 }

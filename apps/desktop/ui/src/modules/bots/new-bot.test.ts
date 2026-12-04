@@ -88,6 +88,18 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
     expect(document.querySelectorAll('.bt-rows [data-value="' + id + '"]')).toHaveLength(1);
     expect(document.activeElement?.closest('.bt-composer')).toBeTruthy();
   });
+  it('the preview\'s eye colour is said again once the dialog is shown (orb2 reads its var() at draw time: the eyes were the body\'s colour)', () => {
+    const writes: boolean[] = [];
+    const set = HTMLElement.prototype.setAttribute;
+    const spy = vi.spyOn(HTMLElement.prototype, 'setAttribute').mockImplementation(function (this: HTMLElement, k: string, v: string) {
+      if (k === 'eye-color' && this.closest('#hx-new-bot')) writes.push(!!this.closest('#hx-new-bot')?.hasAttribute('open'));
+      set.call(this, k, v);
+    });
+    try { openNew(); } finally { spy.mockRestore(); }
+    expect(writes.length).toBeGreaterThan(0);
+    expect(writes[writes.length - 1]).toBe(true);   /* the last write came with the dialog open */
+    expect(q('#hx-new-bot orb-avatar').getAttribute('eye-color')).toMatch(/^var\(--bg-/);
+  });
   it('a look change morphs the popup\'s own orb; it is never drawn again', () => {
     openNew();
     const orb = q('#hx-new-bot .bt-nb__orb orb-avatar');
@@ -98,7 +110,11 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
   });
   it('the orb flies to the chat head: the head\'s own orb animates from the popup\'s place', async () => {
     const calls: Array<{ el: Element; frames: unknown }> = [];
-    Element.prototype.animate = function (this: Element, frames: unknown) { calls.push({ el: this, frames }); return { cancel: () => undefined } as Animation; } as Element['animate'];
+    const done: Array<() => void> = [];
+    Element.prototype.animate = function (this: Element, frames: unknown) {
+      calls.push({ el: this, frames });
+      return { cancel: () => undefined, addEventListener: (ev: string, fn: () => void) => { if (ev === 'finish') done.push(fn); } } as unknown as Animation;
+    } as Element['animate'];
     const box = { x: 10, y: 10, left: 10, top: 10, right: 74, bottom: 74, width: 64, height: 64, toJSON: () => ({}) } as DOMRect;
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(box);
     await make('Maple');
@@ -106,6 +122,10 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
     const fly = calls.find((c) => c.el === head);
     expect(fly).toBeTruthy();
     expect(head.style.opacity).toBe('');
+    const lifted = q('.bt-iv-head');
+    expect(lifted.style.zIndex).toBe('2');   /* it flies over the greeting and the card, not behind them */
+    for (const f of done) f();
+    expect(lifted.style.zIndex).toBe('');
   });
   it('a taken name says so under the field and Create cannot be pressed; no name, the same', async () => {
     const taken = data().bots.snapshot().bots[0]?.name as string;

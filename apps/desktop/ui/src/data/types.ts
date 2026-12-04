@@ -722,8 +722,29 @@ export interface KanbanView { board: KanbanBoardInfo; tasks: readonly KanbanTask
 
 /* ───────── what the host holds for the owner (6e): a team change a bot proposed, a step a rule paused ───────── */
 /** one action of a team plan as the host shows it (`team_plan_get`): its mark (+ added, ~ changed, - removed), what it is about, what changes */
-export interface PlanAction { mark: string; target: string; what: string }
-export type PlanState = 'proposed' | 'applied' | 'rejected' | 'expired' | 'failed';
+export interface PlanAction {
+  mark: string; target: string; what: string;
+  /** its place in the plan (`a0`, `a1`, ...): what the progress events name it by */ id?: string;
+  /** what kind of change: `create_bot`, `update_bot`, `add_connector`, ... */ kind?: string;
+  /** the bot it is about, when it is about one (a planned bot's name, never "new" while it is there) */ name?: string;
+  /** the bot's look as it will be made: the plan's own, or the one the host rolled for it (never absent for a bot made new) */ look?: PlanLook;
+  /** where the apply is: `pending` (waiting), `making`, `made`, `failed` or `skipped` (what it needed failed); none before an apply */ state?: ActionState;
+  /** why it failed or was skipped, in plain words */ reason?: string;
+}
+/** a bot's look: a shape of the picker's fifteen and a colour of its twelve (`#rrggbb`) */
+export interface PlanLook { shape: string; color: string }
+export type ActionState = 'pending' | 'making' | 'made' | 'failed' | 'skipped';
+/** `applying` is the moment between the owner's hold and the report: the actions are being done (the host's `plan-progress-event` says each) */
+export type PlanState = 'proposed' | 'applying' | 'applied' | 'rejected' | 'expired' | 'failed';
+/** what an apply did, action by action, and one plain line of it */
+export interface PlanResult {
+  summary: string; made: number; failed: number; skipped: number; warnings: readonly string[];
+  done: ReadonlyArray<{ id: string; name?: string; kind: string; state: 'made' | 'failed' | 'skipped'; target: string; reason?: string; tookMs: number }>;
+}
+/** one action of an apply changed state (the host's `plan-progress-event`) */
+export interface PlanProgress { hash: string; id: string; index: number; target: string; name?: string; state: ActionState; reason?: string }
+/** a failed plan was tried again as another plan, which is the one to follow now (the host's `plan-successor-event`) */
+export interface PlanSuccessor { hash: string; retryOf: string }
 /** a change to the team a bot proposed (docs/specs/team-ops.md), held until the owner's hold applies it; never its fragment */
 export interface TeamPlan {
   hash: string; title: string; reason: string; actions: readonly PlanAction[]; problems: readonly string[]; notes: readonly string[]; state: PlanState;
@@ -733,6 +754,11 @@ export interface TeamPlan {
   /** what applying it did, or why it failed, in the host's words */ report: string | null;
   /** who proposed it: the bot whose thread it stands in (the house bot, boopis, when the host does not say) */ bot: string;
   createdAt: string; expiresAt: string | null;
+  /** what an apply did, action by action, once it has (applied or failed) */ result?: PlanResult;
+  /** the failed plan this one tries again */ retryOf?: string | null;
+  /** the plan that tried this failed one again: follow it */ successor?: string | null;
+  /** a retry found nothing left to do: everything the failed plan was after is there now (the plan stays failed; say so) */ nothingLeft?: boolean;
+  /** bots the plan names that are there already and keeps (or only updates): said as "already there", never drawn as new */ kept?: ReadonlyArray<{ name: string; look?: PlanLook }>;
 }
 export interface TeamPlansSource {
   /** every plan kept (newest first): the ones that wait, and the ones answered, for their receipts */
@@ -745,6 +771,13 @@ export interface TeamPlansSource {
   undo(hash: string): Promise<TeamPlan>;
   /** a plan was proposed or changed state (the host's `plans-changed-event`) */
   subscribe(fn: () => void): () => void;
+  /** try a failed plan again for what is left: resolves with the plan that does it as it is when the work is over (applied or failed); `successor` of the
+      old plan names it, and `progress` tells each action as it goes. Rejects with a plain sentence (only a failed plan can be tried again) */
+  retry?(hash: string): Promise<TeamPlan>;
+  /** each action of an apply as it goes (`plan-progress-event`); the plan itself is read again from `list` */
+  progress?(fn: (e: PlanProgress) => void): () => void;
+  /** a failed plan's retry became another plan (`plan-successor-event`) */
+  successors?(fn: (e: PlanSuccessor) => void): () => void;
 }
 /** a step of a scheduled run a rule refused while the owner was away (docs/specs/rules-engine.md 8.3): never its arguments */
 export interface ParkedStep {

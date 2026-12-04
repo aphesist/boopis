@@ -152,7 +152,14 @@ export function flipFrom(target: HTMLElement, from: DOMRect): Animation | null {
   if (!to.width) return null;
   if (reduced()) return target.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs('--dur-dip', 160), easing: 'ease-out' });
   const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2), k = from.width / to.width;
-  return target.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transform: 'none' }], { duration: tokenMs('--dur-handoff', 450), easing: getComputedStyle(document.body).getPropertyValue('--ease-travel').trim() || 'ease-out' });
+  /* it flies over the greeting and the card, which come after the head in the log and would be drawn over it (seen in the app: the orb went
+     behind the bubble for the first frames of its flight) */
+  const lift = target.closest<HTMLElement>('.bt-iv-head') ?? target, was = { position: lift.style.position, zIndex: lift.style.zIndex };
+  lift.style.position = 'relative'; lift.style.zIndex = '2';
+  const a = target.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transform: 'none' }], { duration: tokenMs('--dur-handoff', 450), easing: getComputedStyle(document.body).getPropertyValue('--ease-travel').trim() || 'ease-out' });
+  const down = (): void => { lift.style.position = was.position; lift.style.zIndex = was.zIndex; };
+  a.addEventListener('finish', down); a.addEventListener('cancel', down);
+  return a;
 }
 
 /** the person left the new bot's chat: the interview ends; the bot stays */

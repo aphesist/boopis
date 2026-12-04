@@ -19,6 +19,7 @@ import os
 import socket
 import sys
 import threading
+import time
 import types
 from dataclasses import dataclass, field
 from typing import Any
@@ -32,6 +33,8 @@ SOCKET_ENV = "BOOPIS_HOST_OPS_SOCKET"
 TOKEN_ENV = "BOOPIS_HOST_OPS_TOKEN"  # noqa: S105 - the name of the variable, not a secret
 TIMEOUT_S = 10.0  # the host's own limit for one exchange
 PROBE_TIMEOUT_S = 2.0
+#: a probe that failed is not repeated for this long (a tool check runs every turn)
+RETRY_AFTER_S = 3.0
 #: the process-wide slot every copy of the plugin shares: ``(socket, token)`` once captured, and whether the probe
 #: passed
 SLOT = "_boopis_host_ops_channel"
@@ -59,6 +62,7 @@ def _slot() -> types.ModuleType:
         made = types.ModuleType(SLOT, "boopis's host-ops channel, shared by every copy of the plugin (memory only)")
         made.held = None  # type: ignore[attr-defined]
         made.answered = False  # type: ignore[attr-defined]
+        made.failed_at = None  # type: ignore[attr-defined]
         made.lock = threading.Lock()  # type: ignore[attr-defined]
         found = sys.modules.setdefault(SLOT, made)
     return found
@@ -128,19 +132,45 @@ def probe(timeout: float = PROBE_TIMEOUT_S) -> bool:
     """Ask ``jobs.get`` once; remember whether the host answered.
 
     ``describe.capabilities`` says ``host-ops-v1`` once it did."""
+    slot = _slot()
     try:
         HostOps(timeout=timeout).ask("jobs.get", {})
     except HostOpsError:
+        with slot.lock:  # pyright: ignore[reportAttributeAccessIssue]
+            slot.failed_at = time.monotonic()  # pyright: ignore[reportAttributeAccessIssue]
         return False
-    slot = _slot()
     with slot.lock:  # pyright: ignore[reportAttributeAccessIssue]
         slot.answered = True  # pyright: ignore[reportAttributeAccessIssue]
+        slot.failed_at = None  # pyright: ignore[reportAttributeAccessIssue]
     return True
 
 
 def available() -> bool:
     """Whether the host answered the probe in this gateway."""
     return bool(getattr(_slot(), "answered", False))
+
+
+def has_host() -> bool:
+    """Whether this gateway was started by the desktop app (it handed over its socket and token), answered or not."""
+    return capture_environment() is not None
+
+
+def ready(timeout: float = PROBE_TIMEOUT_S) -> bool:
+    """Whether the host answers, asking now when the probe at load has not answered yet.
+
+    The probe at load runs in the background and can lose a race (the host's listener is not up yet, or the tool check
+    runs first), so a tool that needs the host asks once itself, at most ``timeout`` seconds, and not again for
+    ``RETRY_AFTER_S`` after a miss."""
+    if available():
+        return True
+    if not has_host():
+        return False
+    slot = _slot()
+    with slot.lock:  # pyright: ignore[reportAttributeAccessIssue]
+        failed: float | None = slot.failed_at  # pyright: ignore[reportAttributeAccessIssue]
+    if failed is not None and time.monotonic() - failed < RETRY_AFTER_S:
+        return False
+    return probe(timeout)
 
 
 def require_owner_grant(params: Any, purpose: str) -> None:

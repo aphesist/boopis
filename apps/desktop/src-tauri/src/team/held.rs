@@ -14,9 +14,10 @@ use boopis_hostops::Refusal;
 use boopis_hostops::plans::{self, PlanStore, Proposal};
 use serde_json::{Value, json};
 
-use super::apply::{self, Backend};
+use super::apply::{self, Backend, Sink};
 use super::export;
-use super::plan::{self, Current, Plan};
+use super::looks;
+use super::plan::{self, Action, Current, Plan};
 use super::spec::Team;
 
 /// The fields of a team file that name another file: a fragment may not use them (a plan reads no file of the machine).
@@ -91,7 +92,7 @@ pub async fn propose(
     let (_, export_v) = exported(&now)?;
     let base = plans::export_hash(&export_v);
     let merged_v = plans::merge(&export_v, &frag)?;
-    let team: Team = serde_json::from_value(merged_v).map_err(|e| {
+    let mut team: Team = serde_json::from_value(merged_v).map_err(|e| {
         Refusal::new(
             "hx.invalid_params",
             &format!("The fragment does not make a team file: {e}"),
@@ -104,7 +105,11 @@ pub async fn propose(
             &format!("The team would not be usable:\n{}", problems.join("\n")),
         ));
     }
+    // a bot that is not there and has no look gets one no other bot wears, once, here: the card draws it before the bot is
+    // made and the bot is made with it
+    let _ = looks::assign(&mut team, &now);
     let p = plan::plan(&team, &now, false);
+    let kept = kept_by(&frag, &team, &now, &p);
     let merged = team.to_yaml().map_err(|_| unreadable())?;
     PlanStore::under(house).propose(
         &Proposal {
@@ -116,10 +121,33 @@ pub async fn propose(
             fragment: fragment.to_owned(),
             merged,
             job_id: job_id.map(str::to_owned),
+            kept,
             ..Proposal::default()
         },
         now_ms,
     )
+}
+
+/// The bots the fragment names that are there already and that the plan leaves as they are, `{name, look}`: a bot that is
+/// there is never planned as new. The plan makes a name that is not there; one that is there is changed by an action of the
+/// plan (`~`), or kept, and says so here.
+fn kept_by(frag: &Value, team: &Team, now: &Current, p: &Plan) -> Vec<Value> {
+    let Some(named) = frag.get("bots").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    named
+        .keys()
+        .filter(|name| team.bots.contains_key(*name))
+        .filter_map(|name| {
+            let here = now.bots.get(name)?;
+            let target = format!("bot {name}");
+            if p.actions.iter().any(|a| a.target == target) {
+                return None;
+            }
+            let look = here.look.clone().unwrap_or_else(|| looks::look_for(name));
+            Some(json!({"name": name, "look": {"shape": look.shape, "color": look.color}}))
+        })
+        .collect()
 }
 
 /// The plan a stored file makes against `now`: its merged file planned again, with the file's prune, kept to its targets
@@ -144,6 +172,50 @@ fn replan(doc: &Value, now: &Current) -> Result<(Team, Plan), Refusal> {
     Ok((team, p))
 }
 
+/// Where an apply of a stored plan says how it goes, action by action (the app turns it into events; the command line prints
+/// it as lines). The plan's file keeps the same progress whether anyone listens or not.
+pub trait Progress: Send + Sync {
+    /// The plan `hash` is a retry of `retry_of`: the one the window follows from the failed plan.
+    fn successor(&self, hash: &str, retry_of: &str);
+    /// One action of the plan `hash`: `pending`, `making`, `made`, `failed` or `skipped`, with the reason in plain words for
+    /// the last two.
+    fn step(
+        &self,
+        hash: &str,
+        index: usize,
+        action: &Action,
+        state: &'static str,
+        reason: Option<&str>,
+    );
+}
+
+/// Nobody is told (a plain apply).
+pub struct Silent;
+
+impl Progress for Silent {
+    fn successor(&self, _: &str, _: &str) {}
+    fn step(&self, _: &str, _: usize, _: &Action, _: &'static str, _: Option<&str>) {}
+}
+
+/// An apply's sink that keeps each step in the plan's file, then tells `outer`.
+struct Recorder<'a> {
+    store: &'a PlanStore,
+    hash: &'a str,
+    outer: &'a dyn Progress,
+}
+
+impl Sink for Recorder<'_> {
+    fn step(&self, index: usize, action: &Action, state: &'static str, reason: Option<&str>) {
+        if let Err(e) = self
+            .store
+            .progress(self.hash, &format!("a{index}"), state, reason)
+        {
+            tracing::warn!(error = %e, "a plan's progress could not be kept");
+        }
+        self.outer.step(self.hash, index, action, state, reason);
+    }
+}
+
 /// Apply the stored plan `hash` (section 3.2): only the owner's hold calls this (`team_plan_apply`, or `boopis team apply
 /// --hash` in the owner's terminal). The checks first, then the snapshot, then the actions; the report is kept in the plan.
 ///
@@ -156,6 +228,22 @@ pub async fn apply_held(
     hash: &str,
     surface: &str,
     now_ms: u64,
+) -> Result<Value, Refusal> {
+    apply_held_with(backend, house, hash, surface, now_ms, &Silent).await
+}
+
+/// [`apply_held`], telling `progress` how each action goes. The plan's file shows the same: each action's `state`
+/// (`pending`, `making`, `made`, `failed`, `skipped`) and `reason`, and the report's `summary`.
+///
+/// # Errors
+/// As [`apply_held`].
+pub async fn apply_held_with(
+    backend: &dyn Backend,
+    house: &Path,
+    hash: &str,
+    surface: &str,
+    now_ms: u64,
+    progress: &dyn Progress,
 ) -> Result<Value, Refusal> {
     let store = PlanStore::under(house);
     let doc = store.get(hash).ok_or_else(|| {
@@ -171,19 +259,28 @@ pub async fn apply_held(
     store.begin_apply(hash, &plans::export_hash(&export_v), &live_ops, now_ms)?;
     let snapshot = current.to_yaml().map_err(|_| unreadable())?;
     store.hold(hash, &snapshot, now_ms)?;
+    store.start_progress(hash)?;
     let wanted: BTreeMap<String, Vec<String>> = team
         .bots
         .iter()
         .filter(|(_, b)| !b.skills.is_empty())
         .map(|(n, b)| (n.clone(), b.skills.clone()))
         .collect();
-    let (report, all_ok) = match apply::apply(backend, &live, &wanted).await {
+    let recorder = Recorder {
+        store: &store,
+        hash,
+        outer: progress,
+    };
+    let (report, all_ok) = match apply::apply_with(backend, &live, &wanted, &recorder).await {
         Ok(r) => {
             let ok = r.all_ok();
             (serde_json::to_value(&r).unwrap_or(Value::Null), ok)
         }
         Err(e) => (
-            json!({"done": [], "warnings": [], "error": e.to_string()}),
+            json!({
+                "done": [], "warnings": [], "error": e.to_string(), "summary": "That plan could not be applied.",
+                "made": 0, "failed": 0, "skipped": 0,
+            }),
             false,
         ),
     };
@@ -197,6 +294,73 @@ pub async fn apply_held(
         now_ms,
     );
     Ok(store.public(hash, now_ms).unwrap_or(done))
+}
+
+/// Try a failed plan again: what is still to do, planned over the team as it is now (the plan's own file planned again, so
+/// the bots that were made are not made twice), as a new plan that names the one it follows, applied at once: the owner's
+/// hold on "Try again" is the go-ahead. Only the actions that failed or were skipped are left to plan, plus whatever a
+/// half-made bot still lacks. Answers the new plan with its report (`retry_of` names the failed one, whose `successor` names
+/// it). When nothing is left to do the failed plan is answered as it is, with `nothing_left`.
+///
+/// # Errors
+/// `hx.team.plan_not_found`; `hx.team.plan_not_open` for a plan that did not fail; `hx.team.unreadable`;
+/// `hx.host.store_failed`; the checks' refusals as [`apply_held`].
+pub async fn retry(
+    backend: &dyn Backend,
+    house: &Path,
+    hash: &str,
+    surface: &str,
+    now_ms: u64,
+    progress: &dyn Progress,
+) -> Result<Value, Refusal> {
+    let store = PlanStore::under(house);
+    let doc = store.get(hash).ok_or_else(|| {
+        Refusal::new("hx.team.plan_not_found", "That plan is not there any more.")
+    })?;
+    if doc["state"] != "failed" {
+        return Err(Refusal::new(
+            "hx.team.plan_not_open",
+            "Only a plan that failed can be tried again.",
+        ));
+    }
+    let now = backend.read().await.map_err(|_| unreadable())?;
+    let (_, export_v) = exported(&now)?;
+    let (_, live) = replan(&doc, &now)?;
+    if live.actions.is_empty() && live.problems.is_empty() {
+        let mut shown = store.public(hash, now_ms).unwrap_or(Value::Null);
+        shown["nothing_left"] = true.into();
+        return Ok(shown);
+    }
+    let made = store.propose(
+        &Proposal {
+            base_export_hash: plans::export_hash(&export_v),
+            actions: actions_json(&live),
+            problems: live.problems,
+            notes: live.notes,
+            reason: doc["reason"].as_str().unwrap_or_default().to_owned(),
+            fragment: doc["fragment"].as_str().unwrap_or_default().to_owned(),
+            merged: doc["merged"].as_str().unwrap_or_default().to_owned(),
+            job_id: doc["job_id"].as_str().map(str::to_owned),
+            prune: doc["prune"].as_bool().unwrap_or(false),
+            only: doc["only"].as_array().map(|o| {
+                o.iter()
+                    .filter_map(|t| t.as_str().map(str::to_owned))
+                    .collect()
+            }),
+            undoes: doc["undoes"].as_str().map(str::to_owned),
+            retry_of: Some(hash.to_owned()),
+            kept: Vec::new(),
+        },
+        now_ms,
+    )?;
+    let next = made["plan_hash"]
+        .as_str()
+        .ok_or_else(|| Refusal::new("hx.team.plan_not_found", "That plan is not there any more."))?
+        .to_owned();
+    store.follow(hash, &next)?;
+    progress.successor(&next, hash);
+    answer_line(house, "retry", hash, "proposed", surface, now_ms);
+    apply_held_with(backend, house, &next, surface, now_ms, progress).await
 }
 
 /// Plan the way back from an applied plan (section 3.3): its snapshot planned over the team as it is, with prune, kept to
@@ -249,6 +413,7 @@ pub async fn undo(
             prune: true,
             only: Some(touched),
             undoes: Some(hash.to_owned()),
+            ..Proposal::default()
         },
         now_ms,
     )?;
