@@ -23,7 +23,6 @@
     "src/modules/shell/shell.css": [17, "L-shell-8, L-dialogs-1, L-dialogs-2 (v6 --ease); L-motion-1 (1 ms)"]
   },
   "R5": {
-    "src/components/scroll-sideways.css": [3, "L-scroll-12, Q-11: the sideways scrollers keep their R-scroll-9 mask until a horizontal frame (owner)"],
     "src/components/scroll.css": [1, "L-scroll-13 (feature track): new-bot, new-group, setup, the bot sheet and an unframed menu keep their mask until their locks end"]
   },
   "R6": {

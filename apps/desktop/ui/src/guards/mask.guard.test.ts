@@ -5,6 +5,8 @@ import { APP_CSS, redList, sheet, subjects, transitioned } from './scan';
 import type { Hit, Rule } from './scan';
 
 const MASK = /^(-webkit-)?(mask|mask-image)$|^clip-path$/;
+/* the one accepted mask: sideways scrollers keep their fade (owner's R-scroll-9, 22 Nov; lead 4 Dec, Q-11) until a horizontal frame */
+const ACCEPTED: Record<string, string> = { 'src/components/scroll-sideways.css': 'R-scroll-9, Q-11' };
 
 const BY_KEY = new Map<string, Rule[]>();
 for (const p of APP_CSS) for (const r of sheet(p).rules) for (const keys of subjects(r.selector)) {
@@ -20,7 +22,7 @@ function r5Hits(): Hit[] {
   const hits: Hit[] = [];
   for (const file of APP_CSS) for (const r of sheet(file).rules) {
     const mask = r.decls.find((d) => MASK.test(d.prop) && d.value !== 'none');
-    if (!mask) continue;
+    if (!mask || ACCEPTED[file]) continue;
     const why = subjects(r.selector).flatMap((keys) => keys.flatMap((k) => {
       if (/^ui-scroll/.test(k) && !k.includes('::')) return ['a .ui-scroll'];
       const related = [r, ...(BY_KEY.get(k) ?? [])];
