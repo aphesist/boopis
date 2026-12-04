@@ -98,11 +98,13 @@ function summarizeSample(r) {
 }
 
 /* R10: per mover and input, whether it animated, dipped (an opacity dip with the position snapped) or snapped */
+export const R10_METERS = ['progress'];
 function summarizeReduced(r) {
   const s = summarizeSample(r);
   if (s.error) return s;
   const cls = { animated: [], dipped: [], snapped: [] };
-  for (const g of s.segs) for (const [m, v] of Object.entries(g.movers)) if (cls[v.cls]) cls[v.cls].push(g.label + ': ' + m);
+  /* the one R10 exception (lead, 4 Dec): a meter steps to its value; only a mover named progress (.k7-progress__fill) */
+  for (const g of s.segs) for (const [m, v] of Object.entries(g.movers)) if (cls[v.cls] && !(v.cls === 'snapped' && R10_METERS.includes(m))) cls[v.cls].push(g.label + ': ' + m);
   return { reduced: s.reduced, counts: Object.fromEntries(Object.entries(cls).map(([k, v]) => [k, v.length])), ...cls };
 }
 
