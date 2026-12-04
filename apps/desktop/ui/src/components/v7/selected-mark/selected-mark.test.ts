@@ -54,7 +54,7 @@ describe('scene: SelectedMark', () => {
     expect(document.getElementById('k7-selmark-light')?.querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('2');
   });
   /* jsdom lays nothing out: each piece reports a box from its chosen item's index, so a move has somewhere to go */
-  function tileGroup(value: string | undefined): { g: HTMLElement; tile: () => HTMLElement; items: HTMLElement[]; calls: Array<[Element, Keyframe[]]> } {
+  function tileGroup(value: string | undefined, measure = false): { g: HTMLElement; tile: () => HTMLElement; items: HTMLElement[]; calls: Array<[Element, Keyframe[]]> } {
     document.body.style.setProperty('--ease-motion', 'linear(0, 0.9 40%, 1)');
     document.body.style.setProperty('--dur-motion', '592ms');
     const calls: Array<[Element, Keyframe[]]> = [];
@@ -62,14 +62,18 @@ describe('scene: SelectedMark', () => {
     const t = document.createElement('template');
     t.innerHTML = kit.html.swatches({ label: 'Colour', choose: true, value, items: ['a', 'b', 'c'].map((v) => ({ label: v, hex: '#123456', value: v })) });
     t.content.firstElementChild?.insertAdjacentHTML('afterbegin', kit.html.selectedMark({ variant: 'tile' }));
+    if (measure) t.content.firstElementChild?.setAttribute('data-sel-measure', '');
     const g = put(kit.wire(t.content.firstElementChild as HTMLElement));
     const items = [...g.querySelectorAll<HTMLElement>('[role="radio"]')];
     const tile = (): HTMLElement => g.querySelector<HTMLElement>(':scope > [data-variant="tile"]') as HTMLElement;
+    g.getBoundingClientRect = () => new DOMRect(100, 50, 200, 40);
+    items.forEach((x, i) => { x.getBoundingClientRect = () => new DOMRect(110 + i * 40, 55, 28 + i * 4, 28); });
     for (const [i, p] of [...tile().children].entries()) {
       (p as HTMLElement).getBoundingClientRect = () => { const at = items.findIndex((x) => x.hasAttribute('data-sel-at')); return new DOMRect(at * 40 + i * 10, 0, i === 1 ? 10 + at * 5 : 12, 38); };
     }
     return { g, tile, items, calls };
   }
+  beforeEach(() => { Object.assign(globalThis, { CSS: { supports: (p: string) => p === 'anchor-name' } }); });
   it('a tile is the group\'s, after its items, anchored to the chosen item; a choice slides its caps and stretches its middle on the standard motion', async () => {
     const { g, tile, items, calls } = tileGroup('b');
     expect(tile().getAttribute('aria-hidden')).toBe('true');
@@ -100,5 +104,37 @@ describe('scene: SelectedMark', () => {
     items[2]?.setAttribute('aria-checked', 'false');
     await Promise.resolve();
     expect([items.some((x) => x.hasAttribute('data-sel-at')), tile().hasAttribute('data-at')]).toEqual([false, false]);
+  });
+  it('where anchor positioning is missing it is measured: placed after the first layout, slid by the same caps and middle on a choice', async () => {
+    const { g, tile, items, calls } = tileGroup('b', true);
+    expect([tile().hasAttribute('data-measured'), tile().hasAttribute('data-at')]).toEqual([true, false]);
+    await new Promise((r) => requestAnimationFrame(r));
+    expect([tile().hasAttribute('data-at'), tile().style.transform, tile().style.width]).toEqual([true, 'translate(50px, 5px)', 'calc(32px + 2 * var(--sel-pad))']);
+    items[2]?.click();
+    await Promise.resolve();
+    expect([tile().style.transform, tile().style.width]).toEqual(['translate(90px, 5px)', 'calc(36px + 2 * var(--sel-pad))']);
+    expect(calls.map(([, k]) => k[0]?.transform)).toEqual(['translate(-40px, 0px)', 'translate(-40px, 0px) scaleX(0.75)', 'translate(-40px, 0px)']);
+    /* a choice made from code is never measured in the observer: the tile hides until kit.syncSelectedMark */
+    items[2]?.setAttribute('aria-checked', 'false'); items[0]?.setAttribute('aria-checked', 'true');
+    await Promise.resolve();
+    expect(tile().hasAttribute('data-at')).toBe(false);
+    kit.syncSelectedMark(g);
+    expect([tile().hasAttribute('data-at'), tile().style.transform]).toEqual([true, 'translate(10px, 5px)']);
+  });
+  it('wires a group once, whatever tile it holds after a redraw; under reduced motion a placement from code dips (CSS)', async () => {
+    const { g, tile, items, calls } = tileGroup('a');
+    tile().remove();
+    g.insertAdjacentHTML('afterbegin', kit.html.selectedMark({ variant: 'tile' }));
+    kit.wire(g);
+    expect([g.querySelectorAll('[data-variant="tile"]').length, g.lastElementChild?.matches('[data-variant="tile"]'), tile().hasAttribute('data-at')]).toEqual([1, true, true]);
+    for (const [i, p] of [...tile().children].entries()) (p as HTMLElement).getBoundingClientRect = () => { const at = items.findIndex((x) => x.hasAttribute('data-sel-at')); return new DOMRect(at * 40 + i * 10, 0, 12, 38); };
+    items[1]?.click();
+    await Promise.resolve();
+    expect(calls).toHaveLength(3);
+    const dip = tile().dataset['dip'];
+    items[1]?.setAttribute('aria-checked', 'false'); items[2]?.setAttribute('aria-checked', 'true');
+    await Promise.resolve();
+    expect(tile().dataset['dip']).not.toBe(dip);
+    expect(readFileSync(join(__dirname, 'selected-mark.css'), 'utf8')).toMatch(/prefers-reduced-motion: reduce\) \{\n  \.k7-selmark\[data-variant="tile"\]\[data-dip="a"\] > \.k7-selmark__piece \{ animation: k7-selmark-dip-a var\(--dur-dip\) linear; \}/);
   });
 });

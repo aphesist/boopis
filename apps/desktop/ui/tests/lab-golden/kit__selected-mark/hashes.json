@@ -49,6 +49,26 @@
   "w": 264,
   "h": 134
  },
+ "tile-measured-mid-slide@dark": {
+  "sha": "b89e62528650ca864da808cbfe4f259387f6c859",
+  "w": 1416,
+  "h": 60
+ },
+ "tile-measured-mid-slide@light": {
+  "sha": "5f7dbd7d44be6c6592796efde8dbec21709c9165",
+  "w": 1416,
+  "h": 60
+ },
+ "tile-mid-slide@dark": {
+  "sha": "0226d7ca45d961bcd59dee265813ce6f517d3dfb",
+  "w": 1416,
+  "h": 60
+ },
+ "tile-mid-slide@light": {
+  "sha": "0db5e0a2561c6cbe36bfad2c7ce0be7852177755",
+  "w": 1416,
+  "h": 60
+ },
  "tile-widths@dark": {
   "sha": "b56647c7b847474741919dcde1c82567025325c4",
   "w": 1416,

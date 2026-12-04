@@ -10,9 +10,10 @@ const words = () => '<div class="k7-swatches w" role="radiogroup" aria-label="Si
 const out = [];
 async function make(host, html, name, a, b, t) {
   const tpl = document.createElement('template'); tpl.innerHTML = html; tpl.content.firstElementChild.insertAdjacentHTML('afterbegin', kit.html.selectedMark({ variant: 'tile' }));
-  const g = kit.wire(tpl.content.firstElementChild); const lab = document.createElement('span'); lab.textContent = name + ' ' + a + '→' + b + ' @' + t + 'ms'; host.append(lab, g);
+  if (new URLSearchParams(location.search).get('measure')) tpl.content.firstElementChild.setAttribute('data-sel-measure', '');
+  const g = kit.wire(tpl.content.firstElementChild); const lab = document.createElement('span'); lab.textContent = name + ' ' + a + '→' + b + ' @' + t + 'ms'; host.append(lab, g); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const it = () => [...g.querySelectorAll('[role="radio"]')];
-  it().forEach((x, i) => x.setAttribute('aria-checked', String(i === a))); await new Promise((r) => setTimeout(r, 30));
+  it().forEach((x, i) => x.setAttribute('aria-checked', String(i === a))); kit.syncSelectedMark(g); await new Promise((r) => setTimeout(r, 700));
   it()[b].click(); await Promise.resolve(); await Promise.resolve();
   const ps = [...g.querySelector('.k7-selmark').children], an = ps.map((p) => p.getAnimations()[0]);
   for (const x of an) if (x) { x.pause(); x.currentTime = t; }

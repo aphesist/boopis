@@ -46,8 +46,9 @@ describe('the standard motion', () => {
     Object.assign(el, { animate: (k: Keyframe[], o: KeyframeAnimationOptions) => { calls.push([k, o]); return {}; } });
     document.body.style.setProperty('--ease-motion', 'linear(0, 1)'); document.body.style.setProperty('--dur-motion', '592ms'); document.body.style.setProperty('--dur-dip', '160ms');
     standardMove(el, [{ transform: 'translateX(4px)' }, { transform: 'none' }]);
+    const mm = window.matchMedia;
     Object.assign(window, { matchMedia: (q: string) => ({ matches: q.includes('reduce') }) });
-    standardMove(el, [{ transform: 'translateX(4px)' }, { transform: 'none' }]);
+    try { standardMove(el, [{ transform: 'translateX(4px)' }, { transform: 'none' }]); } finally { Object.assign(window, { matchMedia: mm }); }
     expect(calls).toEqual([[[{ transform: 'translateX(4px)' }, { transform: 'none' }], { easing: 'linear(0, 1)', duration: 592 }], [[{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'linear' }]]);
   });
 });

@@ -28,7 +28,7 @@ export const contract = defineContract<SelectedMarkOpts>({
   name: 'SelectedMark',
   folder: 'selected-mark',
   layer: 'control',
-  summary: 'How a chosen item shows it is chosen. Contour: a neutral ring, the surface one step lighter (darker in light), round any face\'s own outline with a gap. Tile: one grey tile per group that slides to the chosen item and takes its width as it goes.',
+  summary: 'How a chosen item shows it is chosen. Contour: a neutral ring, the surface one step lighter (darker in light), round any face\'s own outline with a gap. Tile: one grey tile per group that slides to the chosen item and takes its width as it goes (not its height, which changes at once).',
   exports: ['selectedMark'],
   props: {
     variant: 'contour: a ring around the face\'s outline; tile: a grey tile behind the chosen item, put once in its group',
@@ -38,12 +38,15 @@ export const contract = defineContract<SelectedMarkOpts>({
     attrs: 'extra attributes on its root: the app\'s handles (an id, data-*, aria-*)'
   },
   events: [],
-  states: ['data-on', 'aria-checked, aria-selected, aria-pressed or data-selected on the item around it', 'data-variant', 'data-round'],
+  states: [
+    'data-on', 'aria-checked, aria-selected, aria-pressed or data-selected on the item around it', 'data-variant', 'data-round',
+    'data-sel-at (the item a tile holds)', 'data-at, data-measured (a tile placed; measured where anchor positioning is missing)'
+  ],
   parts: ['k7-selmark__defs', 'k7-selmark__piece'],
   tokens: [
     '--current', '--current-alpha', '--dur-dip', '--dur-motion', '--ease-motion', '--focus-off', '--hl', '--r-pill', '--r-tile', '--sel-gap', '--sel-ground', '--sel-pad',
     '--sel-step', '--sel-w'
   ],
-  a11y: 'Drawn only: the item around it carries the choice (a radio\'s aria-checked, a tab\'s aria-selected). Keyboard focus keeps the accent outline, set past the neutral ring so the two never meet. The tile moves with the choice, by pointer, keys or code; reduced motion fades it in.',
+  a11y: 'Drawn only: the item around it carries the choice (a radio\'s aria-checked, a tab\'s aria-selected). Keyboard focus keeps the accent outline, set past the neutral ring so the two never meet. The tile moves with the choice, by pointer, keys or code (where it is measured, code calls kit.syncSelectedMark); reduced motion fades it in.',
   boards: []
 });

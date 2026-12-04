@@ -58,13 +58,16 @@ dark.push('--shadow-inline: none;', '--shadow-pop: none;', '--shadow-modal: none
 dark.push('--look-bone: #efece6;', '--look-ink: #42424d;');
 light.push('--look-bone: #ddd2bd;', '--look-ink: #1c1c24;');
 
-/* the selected mark (Q-10 D): a neutral ring, the ground's lightness moved 12% toward the ink. Each theme root declares its ground; a
-   contour follows the theme, not the surface (one filter per theme), a circle and the tile read the surface's own */
+/* the selected mark (Q-10): a neutral ring, the ground's lightness moved 12% toward the ink. Each theme root declares its ground; a
+   contour follows the theme, not the surface (one filter per theme), a circle's ring reads the surface's own --sel-ground */
 dark.push('--sel-ground: var(--bg-3);', '--sel-step: .12;');
 light.push('--sel-ground: var(--bg-3);', '--sel-step: -.12;');
-both.push('--sel-w: 1.5px;', '--sel-gap: 2px;', '--sel-pad: 5px;');
+both.push('--sel-w: 1.5px;', '--sel-gap: 2px;', '--sel-pad: 5px;');   /* the ring; the tile stands 5 px out from its item (Q-10 A) */
 /* the tile is --current drawn as opaque pieces in a group that carries its alpha (no seams where the pieces meet) */
-for (const [list, hex] of [[dark, cur.dark], [light, cur.light]]) list.push(`--current-alpha: ${+(parseInt(hex.slice(7, 9), 16) / 255).toFixed(4)};`);   /* the ring; the tile stands 5 px out from its item (Q-10 A) */
+for (const [list, hex] of [[dark, cur?.dark], [light, cur?.light]]) {
+  if (!/^#[0-9a-f]{8}$/i.test(hex ?? '')) throw new Error('--current must be #rrggbbaa for --current-alpha, got ' + hex);
+  list.push(`--current-alpha: ${+(parseInt(hex.slice(7, 9), 16) / 255).toFixed(4)};`);
+}
 
 /* the standard motion (owner Q-3): Apple's 0.5 s springs, bounce 0, .15, .3 (WWDC23 "Animate with springs"), as linear() pinned to 1
    once within 0.5% of the target (questions/q3-springs.json); Settings › Appearance chooses one, Smooth by default */
