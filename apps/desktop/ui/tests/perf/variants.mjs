@@ -33,6 +33,8 @@ export const VARIANTS = {
   'no-sb-alpha': { css: ':where(.ui-scroll, .k7-field__input, .k7-composer__text), :where(.ui-scroll) > * { --sb-a: 1 !important; }' },
   /* a fake regression, to prove the Q4 check fails: 30 ms of busy script on every click of the title pill (J6's panel toggle) */
   'slow-panel': { js: "document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#hx-btn-title')) { const t = performance.now(); while (performance.now() - t < 30); } }, true);" },
+  /* the same on a sidebar row (J3), where G1 passes today, so goals mode must catch it too */
+  'slow-row': { js: "document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.k7-lrow')) { const t = performance.now(); while (performance.now() - t < 30); } }, true);" },
   /* L-scroll-7: the three scroll-edge treatments on the chat, Settings and the Store (edge-variants.mjs) */
   ...EDGE_VARIANTS
 };

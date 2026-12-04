@@ -46,11 +46,14 @@ export const GOALS = {
   /* R9: the late-pop check, nothing moving again after it settled (G2's pop half) */
   R9: (j) => (j.sample && j.sample.error ? 'error' : !moved(j) ? 'n/a' : state(!j.sample.g2.pops.length)),
   /* R10: under reduced motion nothing snaps (Chromium only; the WebKitGTK runner has no switch for the media query) */
-  R10: (j) => (!j.reduced ? 'n/a' : j.reduced.error ? 'error' : state(j.reduced.counts.snapped === 0))
+  /* a run where the media query did not match measured nothing: an error, not a pass */
+  R10: (j) => (!j.reduced ? 'n/a' : j.reduced.error || j.reduced.reduced !== true ? 'error' : state(j.reduced.counts.snapped === 0))
 };
 /* what the harness does not measure yet; each has a LEDGER.md row */
 export const NOT_MEASURED = {
   R4: 'every surface that enters also exits, no hidden or display:none mid-transition: no exit-frame check yet (L-code-23)',
   R11: 'motion against MOTION-SPEC (duration within a frame, curve, parts): no trace comparison yet (L-code-24)',
+  'R10 freeze': 'the "never a freeze" half of reduced motion: nothing checks that a dip shows at all (L-code-26)',
+  'G4 CPU': 'CPU under 1% at rest with six bots in view: J15 counts callbacks, not CPU time (L-code-28)',
   'R10 webkit': 'reduced motion in WebKitGTK: the runner cannot set prefers-reduced-motion (L-code-25)'
 };
