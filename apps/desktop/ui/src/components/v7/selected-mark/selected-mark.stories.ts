@@ -12,6 +12,10 @@ function group(label: string, faces: readonly string[], chosen: number, round = 
     '<button type="button" class="k7-reset" role="radio" style="display:inline-grid;border-radius:var(--r-pill)" aria-label="' + label + ' ' + String(i + 1) + '" aria-checked="' + String(i === chosen) + '" tabindex="' + (i === chosen ? '0' : '-1') + '">' +
     (tile ? f : kit.html.selectedMark({ variant: 'contour', face: f, round })) + '</button>').join('') + '</div></div>';
 }
+const WORDS = ['Default', 'Larger', 'Largest by far', 'S'];
+/* items of different widths: the tile takes each one's width as it slides */
+const words = (chosen: number): string => '<div style="padding:var(--sel-pad)"><div class="k7-swatches" role="radiogroup" aria-label="Size">' + kit.html.selectedMark({ variant: 'tile' }) +
+  WORDS.map((w, i) => '<button type="button" class="k7-reset" role="radio" style="height:var(--seg-item-h);padding:0 var(--pad-chip)" aria-checked="' + String(i === chosen) + '" tabindex="' + (i === chosen ? '0' : '-1') + '">' + w + '</button>').join('') + '</div></div>';
 const dot = (hex: string): string => '<i style="display:block;width:var(--ctl-s);height:var(--ctl-s);border-radius:var(--r-pill);background:' + hex + '"></i>';
 const glyphFace = '<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path fill="#d0607a" d="M14 1l3.6 9.2h9.9l-8 6 3 9.8L14 20.3 5.5 26l3-9.8-8-6h9.9z"/></svg>';
 
@@ -28,6 +32,7 @@ export default {
     }),
     long: stage(['long'], ({ root }) => { line(root, group('Shape', SHAPES.map(orb), 14)); kit.wire(root); }, { width: 240, ...OUT }),
     tile: stage(['variant'], ({ root }) => { line(root, group('Shape', SHAPES.slice(0, 5).map(orb), 1, false, true)); line(root, group('Colour', COLOURS.map(dot), 2, false, true)); kit.wire(root); }, OUT),
+    'tile, widths': stage(['variant'], ({ root }) => { line(root, words(2)); kit.wire(root); }, OUT),
     'tile, long': stage(['long'], ({ root }) => { line(root, group('Shape', SHAPES.map(orb), 9, false, true)); kit.wire(root); }, { width: 240, ...OUT }),
     'tile, focus': stage(['focus'], ({ root }) => { line(root, group('Shape', SHAPES.slice(0, 5).map(orb), 1, false, true)); kit.wire(root); }, { force: [{ sel: '[role="radio"]:is(:nth-child(3), :nth-child(5))', state: 'focus' }], ...OUT }),
     /* focus on an item that is not chosen and on one that is: the accent outline, past the neutral ring */

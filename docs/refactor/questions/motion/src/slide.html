@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/kit/boopis-ui.css">
+<style>body{margin:0;background:var(--bg-3)} .p{padding:10px 24px;background:var(--bg-3);display:grid;grid-template-columns:110px auto;gap:10px 16px;align-items:center;font:12px sans-serif;color:var(--text-dim)}
+.k7-swatches__item[aria-checked="true"]{box-shadow:none} .w{display:inline-flex;gap:var(--gap-hair)} .w button{height:26px;padding:0 14px;color:var(--text)}</style></head>
+<body data-ui="v7" data-theme="dark"><div class="p" id="d"></div><div class="p" id="l" data-theme="light"></div><script type="module">
+import { kit, SHAPES, setupOrbs } from '/kit/boopis-ui.js';
+try { await setupOrbs(); } catch {}
+const WORDS = ['Default', 'Larger', 'Largest by far', 'S', 'Medium'];
+const shapes = () => kit.html.swatches({ label: 'Shape', choose: true, value: SHAPES[0], items: SHAPES.slice(0, 6).map((s) => ({ label: s, hex: '#4fc9a8', value: s, face: kit.html.avatar({ bot: { shape: s, color: '#4fc9a8', name: s }, size: 28, still: true }) })) });
+const words = () => '<div class="k7-swatches w" role="radiogroup" aria-label="Size">' + WORDS.map((w, i) => '<button type="button" class="k7-reset" role="radio" aria-checked="' + (i === 0) + '" data-value="' + w + '">' + w + '</button>').join('') + '</div>';
+const out = [];
+async function make(host, html, name, a, b, t) {
+  const tpl = document.createElement('template'); tpl.innerHTML = html; tpl.content.firstElementChild.insertAdjacentHTML('afterbegin', kit.html.selectedMark({ variant: 'tile' }));
+  const g = kit.wire(tpl.content.firstElementChild); const lab = document.createElement('span'); lab.textContent = name + ' ' + a + '→' + b + ' @' + t + 'ms'; host.append(lab, g);
+  const it = () => [...g.querySelectorAll('[role="radio"]')];
+  it().forEach((x, i) => x.setAttribute('aria-checked', String(i === a))); await new Promise((r) => setTimeout(r, 30));
+  it()[b].click(); await Promise.resolve(); await Promise.resolve();
+  const ps = [...g.querySelector('.k7-selmark').children], an = ps.map((p) => p.getAnimations()[0]);
+  for (const x of an) if (x) { x.pause(); x.currentTime = t; }
+  const r = ps.map((p) => p.getBoundingClientRect()), A = it()[a].getBoundingClientRect(), B = it()[b].getBoundingClientRect();
+  const W0 = A.width + 10, W1 = B.width + 10, L0 = A.left - 5, L1 = B.left - 5, p = (r[0].left - L0) / (L1 - L0);
+  out.push({ name, a, b, t, p: +p.toFixed(3), width: +(r[2].right - r[0].left).toFixed(2), want: +(W0 + (W1 - W0) * p).toFixed(2), caps: [r[0].width, r[2].width], capR: getComputedStyle(ps[0]).borderTopLeftRadius });
+}
+for (const id of ['d', 'l']) for (const [nm, f] of [['shapes', shapes], ['words', words]]) for (const [a, b] of [[1, 4], [4, 0]]) for (const t of [40, 190]) await make(document.getElementById(id), f(), nm, a, b, t);
+const s = JSON.stringify(out.filter((_, i) => i < 8)); document.title = s; window.webkit?.messageHandlers?.perf?.postMessage(s); window.ready = true;
+</script></body></html>

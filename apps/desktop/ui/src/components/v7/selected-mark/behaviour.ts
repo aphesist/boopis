@@ -1,7 +1,6 @@
 /* SelectedMark: its behaviour (docs/kit/RULES.md). A contour of any outline is an SVG filter, written once per document and theme, and
-   again when the pixel ratio changes; its colour is read where it stands, so a theme switch needs no rebuild. A tile follows the choice. */
-import { tokenMs } from '../../../core/dom';
-import { standardMotion } from '../motion';
+   again when the pixel ratio changes; its colour is read where it stands, so a theme switch needs no rebuild. The tile is tile.ts. */
+import { wireTile } from './tile';
 
 const NS = 'http://www.w3.org/2000/svg';
 const THEMES = ['dark', 'light'] as const;
@@ -58,30 +57,6 @@ function writeDefs(doc: Document): boolean {
     old?.remove();
   }
   return true;
-}
-
-const CHOSEN = '[aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [aria-current]:not([aria-current="false"]), [data-selected]';
-const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/** a tile: it sits in its group's chosen item; when a choice is made (ui:change, not cancelled) it moves into the new item and slides
-    there from where it was seen, by transform only. Reduced motion fades it in. Read once per choice, at the input, never in a frame */
-function wireTile(tile: HTMLElement): void {
-  const group = tile.parentElement;
-  if (!group) return;
-  const chosen = (): HTMLElement | null => group.querySelector<HTMLElement>(CHOSEN);
-  chosen()?.append(tile);
-  group.addEventListener('ui:change', (e) => {
-    queueMicrotask(() => {
-      const to = chosen();
-      if (e.defaultPrevented || !to || to === tile.parentElement) return;
-      const from = tile.getBoundingClientRect();
-      for (const a of tile.getAnimations()) a.cancel();
-      to.append(tile);
-      if (reduced()) { tile.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs('--dur-dip', 160), easing: 'linear' }); return; }
-      const at = tile.getBoundingClientRect(), m = standardMotion(tile);
-      tile.animate([{ transform: `translate(${String(from.left - at.left)}px, ${String(from.top - at.top)}px)` }, { transform: 'none' }], m);
-    });
-  });
 }
 
 /** a contour mark: its document gets the filters if it has none (a mark drawn before the stylesheet waits for the next one), and they

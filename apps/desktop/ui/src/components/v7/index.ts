@@ -24,6 +24,7 @@ import { fitField } from './field/behaviour';
 import { tooltip } from './tooltip/tooltip';
 import { swatches } from './swatches/swatches';
 import { selectedMark, SELECTED_MARK_VARIANTS } from './selected-mark/selected-mark';
+import { sync as syncSelectedMark } from './selected-mark/tile';
 import { avatar, AVATAR_VARIANTS, ORB_SIZES } from './avatar/avatar';
 import { INLINE_KINDS, inlineChip } from './inline-chip/inline-chip';
 import { mark, MARK_KINDS, MARK_STATES } from './mark/mark';
@@ -195,6 +196,8 @@ export const kit = {
   html, ...factories, fitField, setBusy, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, hoverActions: actionsMenu, mentions, section, dockGeometry: DOCK_GEOMETRY,
   /** the Dock's parts as markup, for the app's live dock, which keeps its orbs connected and writes each part in place */
   dockParts: { slab: slabPath, slabFor, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel, log: dockLog, shape: notchShape, fit: fitRow, cardHeight, openHeight, place: placeDock, labels: dockLabels, forgetWidths, slotRoomLeft }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
+  /** slide a group's SelectedMark tile to an item chosen from code (one marked from code is placed at once otherwise) */
+  syncSelectedMark,
   /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */
   modViewCheck, modViewUpdate, modH, modLimits: MOD_LIMITS, sanitizeSvg
 };

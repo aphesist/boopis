@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { standardMotion } from './motion';
+import { standardMotion, standardMove } from './motion';
 
 const SHEET = readFileSync(join(__dirname, '..', '..', 'styles', 'tokens.v7.css'), 'utf8');
 const token = (name: string): string => new RegExp('\\s' + name + ': ([^;]+);').exec(SHEET)?.[1] ?? '';
@@ -38,5 +38,16 @@ describe('the standard motion', () => {
     expect(standardMotion()).toEqual({ easing: 'linear(0, 0.5 40%, 1)', duration: 539 });
     document.body.style.setProperty('--dur-motion', '.5s');
     expect(standardMotion().duration).toBe(500);
+  });
+  it('moves by keyframes on the standard motion, and under reduced motion fades in over --dur-dip instead (R10)', () => {
+    const calls: unknown[] = [];
+    const el = document.createElement('i');
+    document.body.append(el);
+    Object.assign(el, { animate: (k: Keyframe[], o: KeyframeAnimationOptions) => { calls.push([k, o]); return {}; } });
+    document.body.style.setProperty('--ease-motion', 'linear(0, 1)'); document.body.style.setProperty('--dur-motion', '592ms'); document.body.style.setProperty('--dur-dip', '160ms');
+    standardMove(el, [{ transform: 'translateX(4px)' }, { transform: 'none' }]);
+    Object.assign(window, { matchMedia: (q: string) => ({ matches: q.includes('reduce') }) });
+    standardMove(el, [{ transform: 'translateX(4px)' }, { transform: 'none' }]);
+    expect(calls).toEqual([[[{ transform: 'translateX(4px)' }, { transform: 'none' }], { easing: 'linear(0, 1)', duration: 592 }], [[{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'linear' }]]);
   });
 });

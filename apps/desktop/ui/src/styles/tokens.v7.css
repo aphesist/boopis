@@ -63,6 +63,7 @@
   --look-ink: #42424d;
   --sel-ground: var(--bg-3);
   --sel-step: .12;
+  --current-alpha: 0.0784;
   --composer-line: var(--line-strong);
   --float-line: var(--line);
   --bubble-ring: var(--hair);
@@ -137,6 +138,7 @@
   --look-ink: #1c1c24;
   --sel-ground: var(--bg-3);
   --sel-step: -.12;
+  --current-alpha: 0.0784;
   --composer-line: #1c1c1c14;
   --float-line: #1c1c1c0d;
   --bubble-ring: transparent;

@@ -3,7 +3,7 @@
    model against what Chromium and WebKitGTK draw, and the filters written once per page. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { kit } from '../index';
 import { contract } from './selected-mark';
 import { contourFilter, edgeBlur } from './behaviour';
@@ -53,29 +53,52 @@ describe('scene: SelectedMark', () => {
     expect([...document.querySelectorAll('.k7-selmark__defs')].map((s) => s.getAttribute('data-theme'))).toEqual(['dark', 'light']);
     expect(document.getElementById('k7-selmark-light')?.querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('2');
   });
-  it('a tile sits in the chosen item and slides to the next choice by transform, on the standard motion; a cancelled choice keeps it', async () => {
+  /* jsdom lays nothing out: each piece reports a box from its chosen item's index, so a move has somewhere to go */
+  function tileGroup(value: string | undefined): { g: HTMLElement; tile: () => HTMLElement; items: HTMLElement[]; calls: Array<[Element, Keyframe[]]> } {
     document.body.style.setProperty('--ease-motion', 'linear(0, 0.9 40%, 1)');
     document.body.style.setProperty('--dur-motion', '592ms');
-    const calls: Array<[Keyframe[], KeyframeAnimationOptions]> = [];
-    Object.assign(HTMLElement.prototype, { animate: vi.fn((k: Keyframe[], o: KeyframeAnimationOptions) => { calls.push([k, o]); return {}; }), getAnimations: () => [] });
-    /* the tile is put once in its group's markup, as a picker draws it */
+    const calls: Array<[Element, Keyframe[]]> = [];
+    Object.assign(HTMLElement.prototype, { animate(this: Element, k: Keyframe[]) { calls.push([this, k]); return {}; }, getAnimations: () => [] });
     const t = document.createElement('template');
-    t.innerHTML = kit.html.swatches({ label: 'Colour', choose: true, value: 'b', items: ['a', 'b', 'c'].map((v) => ({ label: v, hex: '#123456', value: v })) });
+    t.innerHTML = kit.html.swatches({ label: 'Colour', choose: true, value, items: ['a', 'b', 'c'].map((v) => ({ label: v, hex: '#123456', value: v })) });
     t.content.firstElementChild?.insertAdjacentHTML('afterbegin', kit.html.selectedMark({ variant: 'tile' }));
     const g = put(kit.wire(t.content.firstElementChild as HTMLElement));
-    const tile = (): HTMLElement | null => g.querySelector('[data-variant="tile"]');
-    expect(tile()?.getAttribute('aria-hidden')).toBe('true');
-    expect(tile()?.parentElement?.dataset['value']).toBe('b');
     const items = [...g.querySelectorAll<HTMLElement>('[role="radio"]')];
+    const tile = (): HTMLElement => g.querySelector<HTMLElement>(':scope > [data-variant="tile"]') as HTMLElement;
+    for (const [i, p] of [...tile().children].entries()) {
+      (p as HTMLElement).getBoundingClientRect = () => { const at = items.findIndex((x) => x.hasAttribute('data-sel-at')); return new DOMRect(at * 40 + i * 10, 0, i === 1 ? 10 + at * 5 : 12, 38); };
+    }
+    return { g, tile, items, calls };
+  }
+  it('a tile is the group\'s, after its items, anchored to the chosen item; a choice slides its caps and stretches its middle on the standard motion', async () => {
+    const { g, tile, items, calls } = tileGroup('b');
+    expect(tile().getAttribute('aria-hidden')).toBe('true');
+    expect(g.lastElementChild).toBe(tile());
+    expect(tile().querySelectorAll('.k7-selmark__piece')).toHaveLength(3);
+    expect(g.style.getPropertyValue('--sel-anchor')).toMatch(/^--k7-sel-\d+$/);
+    expect([items[1]?.hasAttribute('data-sel-at'), tile().hasAttribute('data-at')]).toEqual([true, true]);
     items[2]?.click();
     await Promise.resolve();
-    expect(tile()?.parentElement?.dataset['value']).toBe('c');
-    expect(calls).toHaveLength(1);
-    expect(Object.keys(calls[0]?.[0][0] ?? {})).toEqual(['transform']);
-    expect(calls[0]?.[1]).toEqual({ easing: 'linear(0, 0.9 40%, 1)', duration: 592 });
+    expect(items.map((x) => x.hasAttribute('data-sel-at'))).toEqual([false, false, true]);
+    expect(calls.map(([, k]) => k[0]?.transform)).toEqual(['translate(-40px, 0px)', 'translate(-40px, 0px) scaleX(0.75)', 'translate(-40px, 0px)']);
+    expect(calls.every(([, k]) => Object.keys(k[0] ?? {}).join() === 'transform' && k[1]?.transform === 'none')).toBe(true);
     g.addEventListener('ui:change', (e) => { e.preventDefault(); });
     items[0]?.click();
     await Promise.resolve();
-    expect([tile()?.parentElement?.dataset['value'], calls.length]).toEqual(['c', 1]);
+    expect([items[2]?.hasAttribute('data-sel-at'), calls.length]).toEqual([true, 3]);
+  });
+  it('follows a choice made from code (placed at once, or slid with kit.syncSelectedMark), and hides when nothing is chosen', async () => {
+    const { g, tile, items, calls } = tileGroup(undefined);
+    expect(tile().hasAttribute('data-at')).toBe(false);
+    items[0]?.setAttribute('aria-checked', 'true');
+    await Promise.resolve();
+    expect([items[0]?.hasAttribute('data-sel-at'), tile().hasAttribute('data-at'), calls.length]).toEqual([true, true, 0]);
+    items[0]?.setAttribute('aria-checked', 'false'); items[2]?.setAttribute('aria-checked', 'true');
+    kit.syncSelectedMark(g);
+    expect(items[2]?.hasAttribute('data-sel-at')).toBe(true);
+    expect(calls[0]?.[1][0]?.transform).toBe('translate(-80px, 0px)');
+    items[2]?.setAttribute('aria-checked', 'false');
+    await Promise.resolve();
+    expect([items.some((x) => x.hasAttribute('data-sel-at')), tile().hasAttribute('data-at')]).toEqual([false, false]);
   });
 });

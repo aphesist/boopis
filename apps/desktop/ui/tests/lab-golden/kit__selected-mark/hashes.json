@@ -49,6 +49,16 @@
   "w": 264,
   "h": 134
  },
+ "tile-widths@dark": {
+  "sha": "b56647c7b847474741919dcde1c82567025325c4",
+  "w": 1416,
+  "h": 60
+ },
+ "tile-widths@light": {
+  "sha": "87a50e1bc077a172f3bc9b196da7e20f34f003ee",
+  "w": 1416,
+  "h": 60
+ },
  "tile@dark": {
   "sha": "55b6a7e7a5b75df2104423b5c4e8c78ab1ebfe85",
   "w": 1416,
