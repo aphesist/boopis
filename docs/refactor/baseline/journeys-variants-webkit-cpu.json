@@ -1,0 +1,329 @@
+{
+ "when": "2026-12-04T05:13:57.848Z",
+ "engine": "webkitgtk 2.52.6",
+ "window": "1800x1125 at 2x",
+ "repeat": 3,
+ "passes": [
+  "timing"
+ ],
+ "variants": {
+  "baseline": {
+   "j6": {
+    "timing": {
+     "runs": 3,
+     "frames": 459,
+     "p50": 8,
+     "p95": 45,
+     "p99": 53,
+     "max": 58,
+     "over16": 42,
+     "over20": 42,
+     "pctOver": 9,
+     "fps": 95.3,
+     "scriptMsPerFrame": 0.33,
+     "wallMs": 4870,
+     "long": null,
+     "label": "J6 open and close the bot panel from the title pill (kai, a notice up; x2)"
+    }
+   },
+   "j8": {
+    "timing": {
+     "runs": 3,
+     "frames": 1064,
+     "p50": 8,
+     "p95": 49,
+     "p99": 53,
+     "max": 110,
+     "over16": 125,
+     "over20": 124,
+     "pctOver": 11.7,
+     "fps": 82.4,
+     "scriptMsPerFrame": 0.02,
+     "wallMs": 13044,
+     "long": null,
+     "g3": {
+      "frames": 102,
+      "changed": 86,
+      "sharePct": 85.7,
+      "medianStep": 52,
+      "maxStep": 714,
+      "maxOverMedian": 14.45,
+      "travel": [
+       338,
+       -338,
+       3240,
+       -3240
+      ]
+     },
+     "note": "pages that overflow at this window: bots 338px, keys 3310px",
+     "label": "J8 Settings: open, every page (wheel through those that overflow), close"
+    }
+   }
+  },
+  "no-mask": {
+   "j6": {
+    "timing": {
+     "runs": 3,
+     "frames": 470,
+     "p50": 8,
+     "p95": 44,
+     "p99": 55,
+     "max": 69,
+     "over16": 39,
+     "over20": 39,
+     "pctOver": 8.3,
+     "fps": 97.8,
+     "scriptMsPerFrame": 0.32,
+     "wallMs": 4869,
+     "long": null,
+     "label": "J6 open and close the bot panel from the title pill (kai, a notice up; x2)"
+    }
+   },
+   "j8": {
+    "timing": {
+     "runs": 3,
+     "frames": 1108,
+     "p50": 9,
+     "p95": 39,
+     "p99": 44,
+     "max": 62,
+     "over16": 140,
+     "over20": 136,
+     "pctOver": 12.6,
+     "fps": 88.1,
+     "scriptMsPerFrame": 0.02,
+     "wallMs": 12701,
+     "long": null,
+     "g3": {
+      "frames": 114,
+      "changed": 99,
+      "sharePct": 87.6,
+      "medianStep": 41,
+      "maxStep": 541,
+      "maxOverMedian": 13.2,
+      "travel": [
+       338,
+       -338,
+       3240,
+       -3240
+      ]
+     },
+     "note": "pages that overflow at this window: bots 338px, keys 3310px",
+     "label": "J8 Settings: open, every page (wheel through those that overflow), close"
+    }
+   }
+  },
+  "no-squircle-clip": {
+   "j6": {
+    "timing": {
+     "runs": 3,
+     "frames": 474,
+     "p50": 8,
+     "p95": 44,
+     "p99": 52,
+     "max": 62,
+     "over16": 41,
+     "over20": 40,
+     "pctOver": 8.7,
+     "fps": 98.5,
+     "scriptMsPerFrame": 0.31,
+     "wallMs": 4870,
+     "long": null,
+     "label": "J6 open and close the bot panel from the title pill (kai, a notice up; x2)"
+    }
+   },
+   "j8": {
+    "timing": {
+     "runs": 3,
+     "frames": 1084,
+     "p50": 8,
+     "p95": 48,
+     "p99": 51,
+     "max": 94,
+     "over16": 122,
+     "over20": 121,
+     "pctOver": 11.3,
+     "fps": 84.4,
+     "scriptMsPerFrame": 0.02,
+     "wallMs": 12965,
+     "long": null,
+     "g3": {
+      "frames": 104,
+      "changed": 88,
+      "sharePct": 84.6,
+      "medianStep": 49,
+      "maxStep": 710,
+      "maxOverMedian": 14.49,
+      "travel": [
+       338,
+       -338,
+       3240,
+       -3240
+      ]
+     },
+     "note": "pages that overflow at this window: bots 338px, keys 3310px",
+     "label": "J8 Settings: open, every page (wheel through those that overflow), close"
+    }
+   }
+  },
+  "orbs-static": {
+   "j6": {
+    "timing": {
+     "runs": 3,
+     "frames": 247,
+     "p50": 16,
+     "p95": 41,
+     "p99": 49,
+     "max": 53,
+     "over16": 39,
+     "over20": 37,
+     "pctOver": 15.9,
+     "fps": 51.5,
+     "scriptMsPerFrame": 0.61,
+     "wallMs": 4867,
+     "long": null,
+     "label": "J6 open and close the bot panel from the title pill (kai, a notice up; x2)"
+    }
+   },
+   "j8": {
+    "timing": {
+     "runs": 3,
+     "frames": 684,
+     "p50": 16,
+     "p95": 26,
+     "p99": 37,
+     "max": 61,
+     "over16": 165,
+     "over20": 164,
+     "pctOver": 24,
+     "fps": 54.8,
+     "scriptMsPerFrame": 0.03,
+     "wallMs": 12630,
+     "long": null,
+     "g3": {
+      "frames": 158,
+      "changed": 151,
+      "sharePct": 95.3,
+      "medianStep": 14,
+      "maxStep": 161,
+      "maxOverMedian": 11.5,
+      "travel": [
+       338,
+       -338,
+       3240,
+       -3240
+      ]
+     },
+     "note": "pages that overflow at this window: bots 338px, keys 3310px",
+     "label": "J8 Settings: open, every page (wheel through those that overflow), close"
+    }
+   }
+  },
+  "no-resnap": {
+   "j6": {
+    "timing": {
+     "runs": 3,
+     "frames": 492,
+     "p50": 7,
+     "p95": 41,
+     "p99": 49,
+     "max": 62,
+     "over16": 43,
+     "over20": 39,
+     "pctOver": 8.5,
+     "fps": 102.2,
+     "scriptMsPerFrame": 0.24,
+     "wallMs": 4866,
+     "long": null,
+     "label": "J6 open and close the bot panel from the title pill (kai, a notice up; x2)"
+    }
+   },
+   "j8": {
+    "timing": {
+     "runs": 3,
+     "frames": 1066,
+     "p50": 9,
+     "p95": 45,
+     "p99": 49,
+     "max": 93,
+     "over16": 126,
+     "over20": 126,
+     "pctOver": 11.9,
+     "fps": 83.1,
+     "scriptMsPerFrame": 0.01,
+     "wallMs": 12897,
+     "long": null,
+     "g3": {
+      "frames": 106,
+      "changed": 91,
+      "sharePct": 84.9,
+      "medianStep": 44,
+      "maxStep": 696,
+      "maxOverMedian": 15.87,
+      "travel": [
+       338,
+       -338,
+       3240,
+       -3240
+      ]
+     },
+     "note": "pages that overflow at this window: bots 338px, keys 3310px",
+     "label": "J8 Settings: open, every page (wheel through those that overflow), close"
+    }
+   }
+  },
+  "no-sb-alpha": {
+   "j6": {
+    "timing": {
+     "runs": 3,
+     "frames": 488,
+     "p50": 7,
+     "p95": 40,
+     "p99": 50,
+     "max": 61,
+     "over16": 44,
+     "over20": 42,
+     "pctOver": 9,
+     "fps": 101.5,
+     "scriptMsPerFrame": 0.3,
+     "wallMs": 4868,
+     "long": null,
+     "label": "J6 open and close the bot panel from the title pill (kai, a notice up; x2)"
+    }
+   },
+   "j8": {
+    "timing": {
+     "runs": 3,
+     "frames": 1087,
+     "p50": 8,
+     "p95": 46,
+     "p99": 50,
+     "max": 104,
+     "over16": 126,
+     "over20": 124,
+     "pctOver": 11.5,
+     "fps": 84.5,
+     "scriptMsPerFrame": 0.02,
+     "wallMs": 12968,
+     "long": null,
+     "g3": {
+      "frames": 109,
+      "changed": 91,
+      "sharePct": 82.7,
+      "medianStep": 47,
+      "maxStep": 691,
+      "maxOverMedian": 15.86,
+      "travel": [
+       338,
+       -338,
+       3240,
+       -3240
+      ]
+     },
+     "note": "pages that overflow at this window: bots 338px, keys 3310px",
+     "label": "J8 Settings: open, every page (wheel through those that overflow), close"
+    }
+   }
+  }
+ }
+}

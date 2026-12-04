@@ -1,0 +1,119 @@
+{
+ "when": "2026-12-04T06:27:22.841Z",
+ "engine": "webkitgtk 2.52.6",
+ "window": "1800x1125 at 2x",
+ "repeat": 3,
+ "passes": [
+  "timing"
+ ],
+ "variants": {
+  "baseline": {
+   "j15": {
+    "timing": {
+     "runs": 3,
+     "frames": 883,
+     "p50": 67,
+     "p95": 78,
+     "p99": 84,
+     "max": 116,
+     "over16": 883,
+     "over20": 883,
+     "pctOver": 100,
+     "fps": 14.7,
+     "scriptMsPerFrame": 0,
+     "wallMs": 60103,
+     "long": null,
+     "g4": {
+      "ms": 10000,
+      "raf": 0,
+      "timeouts": 0,
+      "intervals": 10,
+      "infinite": 0,
+      "infiniteList": [],
+      "by": [
+       [
+        "interval src/data/mock-provider.ts:442 every 1000",
+        10
+       ]
+      ],
+      "orbsInView": 33,
+      "drift": {
+       "mode": "worker",
+       "workerFramesPerS": 67,
+       "canvasesPerS": 915.2,
+       "drawsPerS": 3568.4,
+       "workerMsPerS": 347.4,
+       "postsToWorker": 0,
+       "mainBusyMsPerS": 625.9,
+       "idleGapMs": 0,
+       "mainLong": 0
+      },
+      "orbs": {
+       "raf": 0,
+       "timers": 0
+      },
+      "other": {
+       "raf": 0,
+       "timers": 10
+      }
+     },
+     "label": "J15 60 s at rest with six bots in view (a room of six; G4 counted over the last 10 s)"
+    }
+   }
+  },
+  "orbs-static": {
+   "j15": {
+    "timing": {
+     "runs": 3,
+     "frames": 3725,
+     "p50": 16,
+     "p95": 17,
+     "p99": 17,
+     "max": 33,
+     "over16": 4,
+     "over20": 1,
+     "pctOver": 0.1,
+     "fps": 62,
+     "scriptMsPerFrame": 0,
+     "wallMs": 60104,
+     "long": null,
+     "g4": {
+      "ms": 10000,
+      "raf": 0,
+      "timeouts": 0,
+      "intervals": 10,
+      "infinite": 0,
+      "infiniteList": [],
+      "by": [
+       [
+        "interval src/data/mock-provider.ts:442 every 1000",
+        10
+       ]
+      ],
+      "orbsInView": 33,
+      "drift": {
+       "mode": "worker",
+       "workerFramesPerS": 0,
+       "canvasesPerS": 0,
+       "drawsPerS": 0,
+       "workerMsPerS": 0.8,
+       "postsToWorker": 0,
+       "mainBusyMsPerS": 212.5,
+       "idleGapMs": 0,
+       "mainLong": 0
+      },
+      "orbs": {
+       "raf": 0,
+       "timers": 0
+      },
+      "other": {
+       "raf": 0,
+       "timers": 10
+      }
+     },
+     "label": "J15 60 s at rest with six bots in view (a room of six; G4 counted over the last 10 s)"
+    }
+   }
+  }
+ }
+}
