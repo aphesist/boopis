@@ -63,6 +63,7 @@ export default {
     'O-S04 ready': canvas(['variant', 'owner'], 'board O-S04: the whole launch row and three ways to start', { sessions: 'ready' }),
     'O-H01 the hand-off': canvas(['variant', 'owner'], 'board O-H01: the countdown with Later, once Ready has stood its while', { sessions: 'ready', bots: 'todo' }, boardFirstRunBots(false), true),
     'O-B01 boopis greets you': chat(['typical', 'owner'], 'board O-B01', 'greet', {}, at(9, 42)),
+    'O-B01 after Later': chat(['variant', 'owner'], 'owner answer (4 December): Later at the greeting; the greeting stays, its card is answered and one line follows it', 'greet', { later: true }, at(9, 42), false, (p) => p, 'later'),
     'O-B02 what bots are': chat(['variant', 'owner'], 'board O-B02', 'what', { you: 'Tell me what bots are first' }, at(9, 42)),
     'O-B03 the goals': chat(['variant', 'owner'], 'board O-B03', 'goals', { you: 'Got it', goals: ['Code and reviews'] }, at(9, 43)),
     'O-B03b two goals picked': chat(['variant', 'owner'], 'board O-B03b', 'goals', { you: 'Got it', goals: ['Code and reviews', 'Research and writing'] }, at(9, 43)),

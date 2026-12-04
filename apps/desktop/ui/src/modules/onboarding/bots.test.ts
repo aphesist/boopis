@@ -53,6 +53,17 @@ describe('scene: the boopis bot\'s part', () => {
     botsAt('greet'); await mount();
     box.querySelector<HTMLElement>('[data-ob="greet"] [data-value="later"]')?.click(); await tick();
     expect(ledger().bots).toBe('later');
+    expect(box.querySelector('[data-ob="greet"]'), 'the card is answered').toBeNull();
+    expect(box.textContent, 'the greeting stays').toContain('Shall we build your team?');
+    const says = [...box.querySelectorAll('[data-kit~="Bubble"]')].map((b) => b.textContent);
+    expect(says[says.length - 1], 'one short line follows it').toBe('Whenever you’re ready.');
+  });
+  it('after Later, a first open of the chat starts from the morph, with no line and the card back once it has played', async () => {
+    setProvider(boardFirstRunBots(false)(createMockProvider()));
+    writeLedger({ sessions: 'done', bots: 'later' });
+    botsAt('greet'); await mount();
+    expect(box.querySelector('.hx-ob__what')?.textContent).toBe('Back for your bots? One moment.');
+    expect(box.textContent).not.toContain('Whenever you’re ready.');
   });
   it('the team is the plan the host holds, built only by the hold; the rules are the list for every bot', async () => {
     setProvider(boardFirstRunBots(false)(createMockProvider()));

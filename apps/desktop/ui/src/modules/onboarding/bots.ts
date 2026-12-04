@@ -38,12 +38,15 @@ interface State {
   rules: readonly Rule[]; built: string;
   /** the boopis bot is putting the team together (the host's propose-progress-event), and what it last said it does */ asking: number; proposing: ProposeProgress | null;
   /** O-X04: back after Later, the oo mark waits at the head before it becomes the bot */ back: boolean;
+  /** Later was pressed at the greeting just now: the greeting stays, its card is answered, and one line follows it */ later: boolean;
 }
-const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, rules: [], built: '', asking: 0, proposing: null, back: false };
+const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, rules: [], built: '', asking: 0, proposing: null, back: false, later: false };
 /** start the bot's part over from its greeting (Settings › General's "Start", the hand-off) */
-export function restartBots(step: BotsStep = 'greet'): void { Object.assign(S, { step, you: '', error: '', asking: 0, proposing: null }); }
+export function restartBots(step: BotsStep = 'greet'): void { Object.assign(S, { step, you: '', error: '', asking: 0, proposing: null, later: false }); }
 /** the lab's way to put the conversation at a step with the board's answers */
-export function botsAt(step: BotsStep, o: Partial<Pick<State, 'you' | 'goals' | 'name' | 'plan' | 'built'>> = {}): void { Object.assign(S, { step, error: '', asking: 0, proposing: null }, o); }
+export function botsAt(step: BotsStep, o: Partial<Pick<State, 'you' | 'goals' | 'name' | 'plan' | 'built'>> & { later?: boolean } = {}): void {
+  Object.assign(S, { step, error: '', asking: 0, proposing: null, later: false }, o); laterHere = !!o.later;
+}
 
 /** whether the bot's chat is the first run's now: the part exists and is not done */
 export function botsPartShown(b: Pick<Bot, 'id'>): boolean {
@@ -73,6 +76,7 @@ async function exchange(src: OnboardingSource, redraw: () => void): Promise<stri
   switch (S.step) {
     case 'greet':
       if (S.back) return '<div class="hx-ob__head">' + kit.html.avatar({ variant: 'logomark', label: 'boopis' }) + '<p class="k7-type-l hx-ob__name">boopis</p><p class="k7-type-xs hx-ob__what">Back for your bots? One moment.</p></div>';
+      if (S.later) return head() + time + say('Hi again. Same eyes, now with a body.') + say('I’m the boopis bot. I make your bots, hand them work, and tell you what it cost. Shall we build your team?') + say('Whenever you’re ready.');
       return head() + time + say('Hi again. Same eyes, now with a body.') + say('I’m the boopis bot. I make your bots, hand them work, and tell you what it cost. Shall we build your team?') +
         kit.html.askCard({ variant: 'choices', heading: true, ask: 'Build your team now?', something: false, choices: [{ label: 'Yes, let’s go', hint: 'about two minutes', value: 'yes' }, { label: 'Tell me what bots are first', value: 'what' }, { label: 'Later', hint: 'I’ll be here, in Bots', value: 'later' }], attrs: { 'data-ob': 'greet' } });
     case 'what':
@@ -176,13 +180,14 @@ const connectorCard = (offer: { id: string; name: string; why: string }): string
   kit.html.askCard({ variant: 'form', state: 'asked', who: 'Optional, from the Store', lead: '', word: { text: '' }, ask: '', fields: '<div role="list">' + kit.html.listRow({ variant: 'item', title: offer.name, sub: offer.why, ...itemTile({ name: offer.name, collection: offer.id }), action: 'Add ' + offer.name, actionAttrs: { 'data-ob-act': 'connector', 'data-value': offer.id } }) + '</div>',
     foot: 'Asks before every change. Remove it any time in Settings, Connectors.', attrs: { 'data-ob': 'connector' } });
 
-/** Later was pressed in this chat just now: its redraw is not a first open after Later (O-X04) */
+/** Later was pressed in this chat just now: its redraw is not a first open after Later (O-X04), and shows the one line after it */
 let laterHere = false;
 /** draw the bot's part into `box` (its chat's log), and answer what the person picks; `redraw` draws it again */
 export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; redraw(): void }): void {
   const src = data().onboarding;
   if (!src) return;
   S.back = ledger().bots === 'later' && S.step === 'greet' && !laterHere;
+  S.later = laterHere && S.step === 'greet';
   laterHere = false;
   let gone = false, seq = 0, drawn: BotsStep | null = null;
   const draw = async (): Promise<void> => {
@@ -198,7 +203,7 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     /* O-X04: the mark at the head becomes the boopis bot after a beat, then it greets you as after the hand-off */
     const mark = S.back ? box.querySelector<HTMLElement>('.hx-ob__head .k7-logomark') : null;
     if (mark && !botsClock.hold) window.setTimeout(() => {
-      void morphMark(mark, boopisOrb).then(() => { if (gone) return; S.back = false; drawn = null; writeLedger({ bots: 'todo' }); void draw(); });
+      void morphMark(mark, boopisOrb).then(() => { if (gone) return; S.back = false; S.later = false; drawn = null; writeLedger({ bots: 'todo' }); void draw(); });
     }, tokenMs('--dur-hold', 1000));
     followRows(box);
     const p = box.querySelector('[data-ob-propose] orb-avatar'), at = S.proposing?.state;
@@ -233,7 +238,7 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     const card = t.closest<HTMLElement>('[data-ob]')?.dataset['ob'];
     const label = ch?.querySelector('.k7-ask__label')?.textContent ?? '';
     const v = ch?.dataset['value'] ?? t.closest<HTMLElement>('[data-value]')?.dataset['value'] ?? '';
-    if (card === 'greet' && ch) { if (v === 'later') { laterHere = true; writeLedger({ bots: 'later' }); o.redraw(); return; } next(v === 'what' ? 'what' : 'goals', label); return; }
+    if (card === 'greet' && ch) { if (v === 'later') { laterHere = true; S.later = true; writeLedger({ bots: 'later' }); void draw(); o.redraw(); return; } next(v === 'what' ? 'what' : 'goals', label); return; }
     if (card === 'what' && t.closest('[data-tiles-act]')) { next('goals', 'Got it'); return; }
     if (card === 'goals' && t.closest('[data-tiles-act]:not([aria-disabled="true"])')) { void src.answer('goals', S.goals); next('place', S.goals.join(', ')); return; }
     if (card === 'place' && ch) { void src.answer('place', v); next('name', label); return; }

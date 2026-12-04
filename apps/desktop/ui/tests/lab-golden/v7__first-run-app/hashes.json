@@ -1,4 +1,14 @@
 {
+ "o-b01-after-later@dark": {
+  "sha": "d2a97bc528723844972f81b5f9c45800a6b83728",
+  "w": 1440,
+  "h": 900
+ },
+ "o-b01-after-later@light": {
+  "sha": "70b52fdd33bf94e9ac08c4ba581ecc1a068cf3b5",
+  "w": 1440,
+  "h": 900
+ },
  "o-b01-boopis-greets-you@dark": {
   "sha": "e32292d7e0acd07902300bb763b44888577cf460",
   "w": 1440,
