@@ -506,12 +506,6 @@ export const commands = {
 	 */
 	teamPlanApply: (planHash: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("team_plan_apply", { planHash }, options),
 	/**
-	 *  Say no to a plan; `words` are kept for the bot to read. Returns the plan (`state: rejected`).
-	 * 
-	 *  Errors: `hx.team.plan_not_found`, `hx.team.plan_not_open`.
-	 */
-	teamPlanReject: (planHash: string, words: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("team_plan_reject", { planHash, words }, options),
-	/**
 	 *  Try a plan that failed again: only what is still to do is done, as a new plan the old one names (`successor`; the new
 	 *  one's `retry_of` names the old), applied at once, because the owner's hold on "Try again" is the go-ahead. Returns the plan
 	 *  that was applied, with its report, or the failed plan with `nothing_left` when everything is there now. While it runs,
@@ -521,6 +515,12 @@ export const commands = {
 	 *  `hx.team.plan_*` as an apply, `hx.host.unavailable`.
 	 */
 	teamPlanRetry: (planHash: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("team_plan_retry", { planHash }, options),
+	/**
+	 *  Say no to a plan; `words` are kept for the bot to read. Returns the plan (`state: rejected`).
+	 * 
+	 *  Errors: `hx.team.plan_not_found`, `hx.team.plan_not_open`.
+	 */
+	teamPlanReject: (planHash: string, words: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("team_plan_reject", { planHash, words }, options),
 	/**
 	 *  Plan the way back from an applied plan: a new proposal (`undoes` names this one), applied by the same hold.
 	 * 
@@ -589,7 +589,12 @@ export const commands = {
 	 *  Ask the boopis bot for a starter team for `goals`: a turn of the main bot, whose plan arrives through team ops and is
 	 *  listed by `team_plans_list`. Resolves with the plan's hash; applying it stays the owner's hold.
 	 * 
-	 *  Errors: `hx.invalid_params`, `hx.bots.not_found` (the main bot is not there yet), `hx.host.unavailable` (no plan came).
+	 *  While it waits, `propose-progress-event` says how it goes: `asked`, `thinking`, `tool` (with `tool`, and `detail` when the
+	 *  main bot's step names what it touches), then `ready` (with `plan_hash`) or `failed` (with `reason`); `attempt` is 2 when the
+	 *  first turn ended with no plan and the main bot was asked once more. It waits 100 seconds at most.
+	 * 
+	 *  Errors: `hx.invalid_params`, `hx.bots.not_found` (the main bot is not there yet), `hx.host.unavailable` (no plan came, or the
+	 *  main bot answered without one: the sentence says which, and the call can be made again).
 	 */
 	onboardingPropose: (goals: string[], options?: InvokeOptions) => __TAURI_INVOKE<string>("onboarding_propose", { goals }, options),
 	/**  One connector of the store's collection that the proposed plan's bots would use: `{id, name, why}`, or null. */
@@ -646,10 +651,10 @@ export const events = {
 	engineUpdateEvent: makeEvent<EngineUpdateEvent, EngineUpdateEvent>("engine-update-event"),
 	fileDragEvent: makeEvent<FileDragEvent_Serialize, FileDragEvent_Deserialize>("file-drag-event"),
 	placeChangedEvent: makeEvent<PlaceChangedEvent, PlaceChangedEvent>("place-changed-event"),
-	planProgressEvent: makeEvent<PlanProgressEvent, PlanProgressEvent>("plan-progress-event"),
+	planProgressEvent: makeEvent<PlanProgressEvent_Serialize, PlanProgressEvent_Deserialize>("plan-progress-event"),
 	planSuccessorEvent: makeEvent<PlanSuccessorEvent, PlanSuccessorEvent>("plan-successor-event"),
 	plansChangedEvent: makeEvent<PlansChangedEvent, PlansChangedEvent>("plans-changed-event"),
-	proposeProgressEvent: makeEvent<ProposeProgressEvent, ProposeProgressEvent>("propose-progress-event"),
+	proposeProgressEvent: makeEvent<ProposeProgressEvent_Serialize, ProposeProgressEvent_Deserialize>("propose-progress-event"),
 	providerSigninEvent: makeEvent<ProviderSigninEvent, ProviderSigninEvent>("provider-signin-event"),
 	roomHeldEvent: makeEvent<RoomHeldEvent, RoomHeldEvent>("room-held-event"),
 	rulesChangedOutsideEvent: makeEvent<RulesChangedOutsideEvent, RulesChangedOutsideEvent>("rules-changed-outside-event"),
@@ -2476,7 +2481,36 @@ export type PlaceChangedEvent = {
  *  begins, then `making`, then `made`, `failed` or `skipped`; a `failed` or `skipped` action carries its `reason` in plain
  *  words. The plan's file keeps the same (`team_plan_get`: each action's `state` and `reason`).
  */
-export type PlanProgressEvent = {
+export type PlanProgressEvent = PlanProgressEvent_Serialize | PlanProgressEvent_Deserialize;
+
+/**
+ *  One action of a plan being applied moved on (`team_plan_apply`, `team_plan_retry`). Every action is `pending` when the apply
+ *  begins, then `making`, then `made`, `failed` or `skipped`; a `failed` or `skipped` action carries its `reason` in plain
+ *  words. The plan's file keeps the same (`team_plan_get`: each action's `state` and `reason`).
+ */
+export type PlanProgressEvent_Deserialize = {
+	/**  The plan. */
+	plan_hash: string,
+	/**  The action's id in the plan (`a0`, `a1`, ...), as `team_plan_get` names it. */
+	id: string,
+	/**  The action's place in the plan, from 0. */
+	action: number,
+	/**  What it is about (`bot kai`). */
+	target: string,
+	/**  The bot it is about, when it is about one. */
+	name?: string | null,
+	/**  `pending`, `making`, `made`, `failed` or `skipped`. */
+	state: string,
+	/**  Why it failed or was skipped, in plain words. */
+	reason?: string | null,
+};
+
+/**
+ *  One action of a plan being applied moved on (`team_plan_apply`, `team_plan_retry`). Every action is `pending` when the apply
+ *  begins, then `making`, then `made`, `failed` or `skipped`; a `failed` or `skipped` action carries its `reason` in plain
+ *  words. The plan's file keeps the same (`team_plan_get`: each action's `state` and `reason`).
+ */
+export type PlanProgressEvent_Serialize = {
 	/**  The plan. */
 	plan_hash: string,
 	/**  The action's id in the plan (`a0`, `a1`, ...), as `team_plan_get` names it. */
@@ -2603,7 +2637,34 @@ export type Probe_Serialize = {
  *  says which, in words), `ready` (the plan is in `team_plans_list`: `plan_hash`) or `failed` (`reason`, in plain words).
  *  `attempt` is 1, or 2 when the first answer came back with no plan and boopis asked once more.
  */
-export type ProposeProgressEvent = {
+export type ProposeProgressEvent = ProposeProgressEvent_Serialize | ProposeProgressEvent_Deserialize;
+
+/**
+ *  The main bot is putting a team together (`onboarding_propose`): `asked`, `thinking`, `tool` (it is using a tool; `tool`
+ *  says which, in words), `ready` (the plan is in `team_plans_list`: `plan_hash`) or `failed` (`reason`, in plain words).
+ *  `attempt` is 1, or 2 when the first answer came back with no plan and boopis asked once more.
+ */
+export type ProposeProgressEvent_Deserialize = {
+	/**  `asked`, `thinking`, `tool`, `ready` or `failed`. */
+	state: string,
+	/**  The tool the main bot is using now, in a few words, while `state` is `tool`. */
+	tool?: string | null,
+	/**  What the tool touches, in a few safe words, when it says. */
+	detail?: string | null,
+	/**  The plan, when `state` is `ready`. */
+	plan_hash?: string | null,
+	/**  Why, when `state` is `failed`. */
+	reason?: string | null,
+	/**  Which ask this is: 1, or 2 after a retry. */
+	attempt: number,
+};
+
+/**
+ *  The main bot is putting a team together (`onboarding_propose`): `asked`, `thinking`, `tool` (it is using a tool; `tool`
+ *  says which, in words), `ready` (the plan is in `team_plans_list`: `plan_hash`) or `failed` (`reason`, in plain words).
+ *  `attempt` is 1, or 2 when the first answer came back with no plan and boopis asked once more.
+ */
+export type ProposeProgressEvent_Serialize = {
 	/**  `asked`, `thinking`, `tool`, `ready` or `failed`. */
 	state: string,
 	/**  The tool the main bot is using now, in a few words, while `state` is `tool`. */
