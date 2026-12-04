@@ -30,6 +30,19 @@ Verbatim, with dates. They rank first among this pass's sources (PLAN.md section
 - New bot popup, shape grid and the selection ring, relayed by the lead (4 Dec): "make the shapes the bots themselves, not just a shape. like how grokbot does it. also that circle thing that appears when something is selected (the focus circle) should be redone to something more modular and that actually works most of the ime (for example, here it doesn't really work, a simple clearer gray bg behind the icon would work better i think, or making the shape itself "bigger" because it's selected while changing nothing else visually). my point is, there's clearly a better, cleaner way to do most of these "selected" states than simply copy and pasting the same accent circle over what is selected." Split by the lead: shapes as bots go to the feature track (bots lock); the selected-state standard is the light pass's (Q-10, L-code-17).
 - Shape grid and updates, with two third-party reference recordings (not committed), relayed by the lead (4 Dec): "the shapes there shouldn't be live either way (just the bot itself). grokbot just has the bot miniature icon there with the fixed angle. here we can also see that that circle isn't the accent's color and follows the lines between the actual shape selected. it's cleaner and more modern. there's also a quick example of how an update looks (as you can see, the bot actually moves and i can see what's happening, there's a bar there and all. we should apply this in our onboardings and stuff, when things are downloading. right now nothing really happens)." Split by the lead: the reference ring is Q-10 option D (light pass, L-code-17); downloads and waits show the bot working plus a real progress bar (feature track, onboarding lock, L-onboard-1); a shared progress-bar kit part is the light pass's (L-code-18).
 
+## Answers to the batch (4 Dec, relayed by the lead), verbatim
+
+```
+q-10: for the bots specifically, like in the bot creator screen, D. for the rest of the app (like those tabs there, or the settings screen), A, animated.
+q-3 - all the apple options are valid. make sure all 3 make the cut and add make it optional in the settings. let's use smooth as the standard one.
+q-7 - maintain today
+q-8 - didn't quite catch what this is supposed to be. but the second option is the best one (for both the composer thing and the button clicking thing).
+q-9 - like the shake, but it's badly animated. could be more like apple's.
+the other images (colors and shit) look good. i'd need to see those actually applied in examples to be sure but all the after images look good. not sure i have to decide anything on there.
+```
+
+The lead's reading (4 Dec): Q-10 D on bot looks (New bot shapes, swatches, later bot-look pickers), A animated (the tile slides, no scale) everywhere else. Q-3 Smooth, Snappy, Bouncy all ship, chosen in Settings > Appearance, Smooth by default; D dropped. Q-7 keep today. "the second option" = B7 b (fade and shrink, no blur) and A2 b (today's .96 press, 120 ms everywhere). A3 a shake based on Apple's, re-rendered before it ships. B2-B5 provisionally yes, shown on real screens after P2's tokens.
+
 ## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and REPASS)
 
 - No visible orb is ever redrawn; an orb morphs in place.
