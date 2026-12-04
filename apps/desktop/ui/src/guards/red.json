@@ -36,5 +36,10 @@
     "src/modules/dock/dock.css": [1, "L-dock-1"],
     "src/modules/dock/index.ts": [7, "L-dock-1"],
     "src/modules/shell/shell.css": [17, "L-shell-8, L-dialogs-1, L-dialogs-2 (v6 --ease); L-motion-1 (1 ms)"]
+  },
+  "R5": {
+    "src/components/scroll.css": [3, "L-scroll-2"],
+    "src/components/v7/composer/composer.css": [1, "L-scroll-6"],
+    "src/components/v7/dialog/dialog.css": [1, "L-scroll-1"]
   }
 }
