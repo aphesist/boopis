@@ -47,7 +47,7 @@ const prefersDark = (): boolean => { try { return matchMedia('(prefers-color-sch
 const env = (): { dpr: number; reduced: boolean; dark: boolean } => ({ dpr: window.devicePixelRatio || 1, reduced: reduced(), dark: prefersDark() });
 
 /* ───────── the element ───────── */
-interface Proxy extends HTMLElement { _id: number; _made: boolean; _vis: boolean; _w: number; _targeted: boolean; resolveStyle(): StyleSnap; snap(): void }
+interface Proxy extends HTMLElement { _id: number; _made: boolean; _vis: boolean; _w: number; _targeted: boolean; _blind: boolean; resolveStyle(): StyleSnap; snap(): void; recolour(): void }
 const proxies = new Map<number, Proxy>();
 let nextId = 1;
 const COLOUR_ATTRS = new Set(['color', 'eye-color']);
@@ -57,7 +57,7 @@ let io: IntersectionObserver | null = null, ro: ResizeObserver | null = null;
 const byEl = new WeakMap<Element, Proxy>();
 function observers(): { io: IntersectionObserver; ro: ResizeObserver } {
   io ??= new IntersectionObserver((es) => { for (const e of es) { const p = byEl.get(e.target); if (p && p._made && e.isIntersecting !== p._vis) { p._vis = e.isIntersecting; post({ t: 'vis', id: p._id, v: p._vis }); } } }, { rootMargin: '120px' });
-  ro ??= new ResizeObserver((es) => { for (const e of es) { const p = byEl.get(e.target); if (p && p._made) { p._w = e.contentRect.width; post({ t: 'size', id: p._id, w: p._w }); p.snap(); } } });
+  ro ??= new ResizeObserver((es) => { for (const e of es) { const p = byEl.get(e.target); if (p && p._made) { p._w = e.contentRect.width; post({ t: 'size', id: p._id, w: p._w }); p.snap(); if (p._blind && p.getClientRects().length) p.recolour(); } } });
   return { io, ro };
 }
 const rectOf = (el: Element): RectLike => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
@@ -65,7 +65,7 @@ const rectOf = (el: Element): RectLike => { const r = el.getBoundingClientRect()
 function buildElementClass(observed: string[]): CustomElementConstructor {
   class OrbProxy extends HTMLElement {
     static get observedAttributes(): string[] { return observed; }
-    _id = nextId++; _made = false; _vis = true; _w = 0; _targeted = false;
+    _id = nextId++; _made = false; _vis = true; _w = 0; _targeted = false; _blind = false;
     private _canvas: HTMLCanvasElement; private _probe: HTMLElement;
     constructor() {
       super();
@@ -79,7 +79,9 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
       const cs = getComputedStyle(this);
       return { color: cs.color, particle: cs.getPropertyValue('--orb-particle-color').trim(), spark: cs.getPropertyValue('--orb-spark-color').trim() };
     }
-    private resolve(v: string): string { const p = this._probe; p.style.color = ''; p.style.color = v; return getComputedStyle(p).color || v; }
+    /* WebKitGTK answers a stale colour for an element that is not drawn (a closed <dialog>, display:none): such a colour is resolved
+       again once the element is drawn (the ResizeObserver above), so a still orb made in a closed dialog keeps its eyes */
+    private resolve(v: string): string { if (!this.getClientRects().length) this._blind = true; const p = this._probe; p.style.color = ''; p.style.color = v; return getComputedStyle(p).color || v; }
     private attrsNow(): Record<string, string> {
       const a: Record<string, string> = {};
       for (const n of observed) { const v = this.getAttribute(n); if (v !== null) a[n] = COLOUR_ATTRS.has(n) ? this.resolve(v) : v; }
@@ -120,6 +122,7 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
     /** re-resolve every colour (the theme changed) */
     recolour(): void {
       if (!this._made) return;
+      this._blind = false;
       this._style = this.resolveStyle();
       for (const n of STYLE_ATTRS) { const v = this.getAttribute(n); if (v !== null) post({ t: 'attr', id: this._id, name: n, value: COLOUR_ATTRS.has(n) ? this.resolve(v) : v, style: this._style }); }
     }
