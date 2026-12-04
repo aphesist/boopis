@@ -31,6 +31,15 @@ function propOk(prop: string, leaf: string, seen = new Set<string>()): boolean {
   return p.startsWith('--') ? customOk(p, leaf, seen) : false;
 }
 
+/* the named exception (owner Q-7, 4 Dec, "maintain today"; L-code-21): a kit control's hover, press or focus colour fades over the kit's
+   100 or 120 ms (DESIGN-SYSTEM rule 11). It repaints a small box and moves nothing; any other property or time still fails */
+const PAINT = new Set(['background-color', 'color', 'box-shadow']);
+const PAINT_TIME = /^var\(--dur-(out|1)\)$/;
+function paintFade(file: string, item: string): boolean {
+  const toks = splitTop(item, ' ');
+  return file.startsWith('src/components/v7/') && PAINT.has(toks[0] ?? '') && PAINT_TIME.test(toks[1] ?? '');
+}
+
 /* a rule with only transition-duration animates `all`, unless another rule on the same class names the properties */
 const LISTED = new Set<string>();
 for (const p of APP_CSS) for (const r of sheet(p).rules) if (r.decls.some((d) => /^transition(-property)?$/.test(d.prop))) {
@@ -47,7 +56,8 @@ function r1Hits(): Hit[] {
       const names = r.decls.map((d) => d.prop), sel = r.selector.slice(0, 60);
       const bare = !names.includes('transition') && !names.includes('transition-property') && durationOnly(r.selector);
       for (const d of r.decls) {
-        const props = d.prop === 'transition' ? transitioned(d.value) : d.prop === 'transition-property' ? splitTop(d.value, ',') :
+        const items = d.prop === 'transition' ? splitTop(d.value, ',').filter((i) => !paintFade(file, i)).join(', ') : '';
+        const props = d.prop === 'transition' ? transitioned(items) : d.prop === 'transition-property' ? splitTop(d.value, ',') :
           d.prop === 'transition-duration' && bare ? ['all'] : [];
         for (const p of props) if (!propOk(p, r.selector)) hits.push({ file, line: d.line, what: sel + ' transitions ' + p });
       }

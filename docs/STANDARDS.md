@@ -91,7 +91,7 @@ Measured in CI where possible. A regression past a budget fails the build.
 | Plugin import time inside Hermes | < 150 ms (lazy-load heavy modules) |
 
 Motion rules (ADR-0025):
-- Animate only `transform` and `opacity` (and `filter` where needed) on composited layers, so the compositor thread runs the motion and a busy main thread can't drop it. Springs become CSS `linear()` curves or Web Animations, not per-frame JavaScript.
+- Animate only `transform` and `opacity` (and `filter` where needed) on composited layers, so the compositor thread runs the motion and a busy main thread can't drop it. Springs become CSS `linear()` curves or Web Animations, not per-frame JavaScript. One exception (owner Q-7, 4 December 2026): a kit control's hover, press or focus colour (`background-color`, `color`, `box-shadow`) may fade over `--dur-out` or `--dur-1`; the R1 guard names it.
 - Per-frame JavaScript is the exception (the orbs' drawing), and it runs off the main thread where the engine allows it (OffscreenCanvas in a worker).
 - No layout reads inside a frame, and no style recalculation of large subtrees during motion.
 
