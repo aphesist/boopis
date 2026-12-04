@@ -2,7 +2,7 @@
 
 The plan for making boopis light, smooth and consistent, built on our own material, while the remaining features land.
 
-**Status:** written 4 December 2026, waiting for the owner's OK. Phase 0 runs meanwhile; it changes no app code.
+**Status:** written 4 December 2026; approved by the owner the same day ("plan approved, go ahead with phase 1 when ready").
 
 ## 1. Why this pass exists
 
