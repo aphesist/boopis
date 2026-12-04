@@ -693,13 +693,16 @@
         const overflowX = isRoot ? false : /auto|scroll/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1;
         if (!overflowY && !overflowX) continue;
         /* R-scroll-9: where more lies beyond a vertical edge, a ScrollFrame's edge shows on that side (sideways scrollers have none);
-           the bot rooms, new-bot, new-group and setup wait for the feature track's lock (L-scroll-13) */
+           the bot rooms (strips of their own) and the legacy masked three wait for the feature track (L-scroll-13) */
         if (!isRoot && e.classList.contains('ui-scroll')) {
           const more = { top: overflowY && e.scrollTop > 1, bottom: overflowY && e.scrollTop + e.clientHeight < e.scrollHeight - 1 };
           const wrong = Object.entries(more).filter(([k, v]) => v !== e.hasAttribute('data-more-' + k)).map(([k]) => k);
           const frame = e.parentElement && e.parentElement.classList.contains('k7-sframe') ? e.parentElement : null;
           if (wrong.length) add('scrollbar', e, 'its edge flags do not match where it is scrolled (' + wrong.join(', ') + '): scroll-edges.ts did not see it (R-scroll-9)');
-          else if (!e.matches('.ui-scroll--ground, .ui-scroll--x, .bt-new-scroll, .k7-setup__body, .hx-newbot > .k7-dialog')) {
+          else if (e.matches('.bt-new-scroll, .k7-setup__body, .hx-newbot > .k7-dialog')) {
+            const m = s.maskImage || s.webkitMaskImage || '';
+            if (Object.values(more).some(Boolean) && (!m || m === 'none')) add('scrollbar', e, 'more lies beyond an edge, and the edge is a straight cut: no fade (R-scroll-9)');
+          } else if (!e.matches('.ui-scroll--ground, .ui-scroll--x')) {
             for (const [k, v] of Object.entries(more)) {
               const edge = frame && frame.querySelector(':scope > .k7-sframe__edges > .k7-sframe__edge[data-edge="' + k + '"]');
               if (v && (!edge || getComputedStyle(edge).visibility !== 'visible')) add('scrollbar', e, 'more lies beyond the ' + k + ' edge, and it is a straight cut: no ScrollFrame edge (R-scroll-9)');

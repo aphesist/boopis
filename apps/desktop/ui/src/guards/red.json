@@ -23,6 +23,7 @@
     "src/modules/shell/shell.css": [17, "L-shell-8, L-dialogs-1, L-dialogs-2 (v6 --ease); L-motion-1 (1 ms)"]
   },
   "R5": {
+    "src/components/scroll.css": [1, "L-scroll-13 (feature track: the new-bot card, new-group and setup scrollers keep their mask until their locks end)"]
   },
   "R6": {
     "src/components/orb-worker/host.ts": [5, "ResizeObserver reads; 4 added by w33/repass 93814204; L-code-16"],
