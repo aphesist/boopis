@@ -148,6 +148,7 @@ Before writing any of these, use the existing one.
 | Logging | `tracing` setup in `hx-proto::log` | `boopis.util.log` | `ui/core/log` |
 | Event bus | — | — | `ui/core/bus` (the v6 `HX.on/emit`) |
 | UI primitives | — | — | `ui/components` (the v6 `HX.ui.*` library) |
+| Scroll edges (a scroller's cut edges: overlay strip, or the masked-band blur where the engine draws it; never a mask on the scroller) | — | — | `kit.scrollFrame` (`ui/components/v7/scroll-frame`; the look check `look.ts`, the flags `ui/components/scroll-edges`) |
 | HTTPS (TLS) in the desktop host | `boopis-host::tls` (`config()`: rustls, ring named on every agent, the system's trust store) | — | — |
 | Words a person reads for an error | `boopis-host::error` (`user_message`, `shown`; `kept` keeps the raw words for Diagnostics, `joined` maps a failed blocking task) | — | `ui/host/errors` (`sentenceFor`, `keepDetail`) |
 

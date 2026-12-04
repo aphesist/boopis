@@ -138,6 +138,10 @@ What the numbers say (no choice made):
 | `src/wkshot.py`, `src/shot.py`, `src/compose.py` | WebKitGTK screen grabs and CPU sampling; the labelled crops |
 | `src/probe.html` | the construction probe |
 | `src/table.mjs` | the table above from the run JSONs |
+| `audit.md` | L-scroll-11: every scroller today, its edges, what is wrong |
+| `look-check.md`, `src/look-check.html`, `src/look-check.py`, `look-gl-c.png` | L-scroll-9: the blur-or-strip check, measured in every engine |
+| `*-before.png`, `*-after.png`, `chat-after-start.png`, `chat-after-end.png`, `*-bar.png`, `src/frame-shots.mjs`, `src/bars.py` | L-scroll-11: today, then the kit's ScrollFrame (variant `edge-frame`), webkit-cpu, 2x |
+| `c-vs-a.md` | L-scroll-10: construction C against A (variant `edge-c` against `edge-blur`) |
 
 The stills are screenshots of the real e2e build with the variant injected. The clip's frames come from a fixed clock: `scrollTop`
 is set once per 1/60 s along a cosine ease and each frame is screenshotted, so it shows the look while moving, not the frame rate.

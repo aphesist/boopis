@@ -25,6 +25,9 @@ const FLAGS = [['top', 'data-more-top'], ['bottom', 'data-more-bottom'], ['left'
 /** write a scroller's flags from `e` (only those that changed) */
 function write(el: Element, e: Edges): void {
   for (const [k, attr] of FLAGS) if (el.hasAttribute(attr) !== e[k]) el.toggleAttribute(attr, e[k]);
+  /* a ScrollFrame draws its edges beside the scroller, so it carries the vertical flags too */
+  const frame = el.parentElement;
+  if (frame?.classList.contains('k7-sframe')) for (const [k, attr] of FLAGS.slice(0, 2)) if (frame.hasAttribute(attr) !== e[k]) frame.toggleAttribute(attr, e[k]);
 }
 
 /** read and write one scroller now (a caller that just changed a scroller's content or position and cannot wait a frame) */

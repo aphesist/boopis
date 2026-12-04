@@ -61,6 +61,7 @@
 @import './setup-page/setup-page.css';
 @import './pane/pane.css';
 @import './dialog/dialog.css';
+@import './scroll-frame/scroll-frame.css';
 @import './rail/rail.css';
 @import './notch/notch.css';
 @import './sidebar-foot/sidebar-foot.css';
