@@ -43,6 +43,8 @@ the other images (colors and shit) look good. i'd need to see those actually app
 
 The lead's reading (4 Dec): Q-10 D on bot looks (New bot shapes, swatches, later bot-look pickers), A animated (the tile slides, no scale) everywhere else. Q-3 Smooth, Snappy, Bouncy all ship, chosen in Settings > Appearance, Smooth by default; D dropped. Q-7 keep today. "the second option" = B7 b (fade and shrink, no blur) and A2 b (today's .96 press, 120 ms everywhere). A3 a shake based on Apple's, re-rendered before it ships. B2-B5 provisionally yes, shown on real screens after P2's tokens.
 
+Reading confirmed (4 Dec): "second option there would be "b" in both (fade only, and today with a mouse)"
+
 ## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and REPASS)
 
 - No visible orb is ever redrawn; an orb morphs in place.
