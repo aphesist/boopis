@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>edge probe</title>
+<style>
+  /* Three blur constructions over the same scrolling text, for checking what an engine draws. */
+  html, body { margin: 0; background: #121212; color: #e8e8e8; font: 15px/22px sans-serif; }
+  .row { display: flex; gap: 24px; padding: 24px; }
+  .box { position: relative; width: 360px; height: 360px; background: #121212; outline: 1px solid #333; }
+  .box h3 { position: absolute; top: -22px; margin: 0; font-size: 12px; color: #aaa; }
+  .sc { position: absolute; inset: 0; overflow-y: auto; padding: 0 16px; }
+  .sc p { margin: 0 0 10px; } .sc b { color: #8fb4ff; }
+  .edge { position: absolute; left: 0; right: 0; height: 28px; pointer-events: none; }
+  .top { top: 0; } .bot { bottom: 0; }
+  .edge > i { position: absolute; left: 0; right: 0; display: block; }
+  /* A: nested bands from the edge, each its own backdrop blur, so the blur compounds toward the edge */
+  .A .edge > i:nth-child(1) { height: 28px; -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px); }
+  .A .edge > i:nth-child(2) { height: 21px; -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
+  .A .edge > i:nth-child(3) { height: 14px; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+  .A .edge > i:nth-child(4) { height: 7px; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  .A .top > i { top: 0; } .A .bot > i { bottom: 0; }
+  /* B: adjacent 7 px tiles, one blur each, more toward the edge */
+  .B .edge > i { height: 7px; }
+  .B .top > i:nth-child(1), .B .bot > i:nth-child(1) { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+  .B .top > i:nth-child(2), .B .bot > i:nth-child(2) { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  .B .top > i:nth-child(3), .B .bot > i:nth-child(3) { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+  .B .top > i:nth-child(4), .B .bot > i:nth-child(4) { -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px); }
+  .B .top > i:nth-child(n) { top: calc((var(--n) - 1) * 7px); } .B .bot > i:nth-child(n) { bottom: calc((var(--n) - 1) * 7px); }
+  /* C: four full bands of 1, 2, 4, 8 px, each feathered by a mask on the band (not on the scroller) */
+  .C .edge > i { height: 28px; top: 0; }
+  .C .edge > i:nth-child(1) { -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px); --m: linear-gradient(to top, transparent 0, #000 25%, #000 50%, transparent 75%); }
+  .C .edge > i:nth-child(2) { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); --m: linear-gradient(to top, transparent 25%, #000 50%, #000 75%, transparent 100%); }
+  .C .edge > i:nth-child(3) { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); --m: linear-gradient(to top, transparent 50%, #000 75%, #000 100%); }
+  .C .edge > i:nth-child(4) { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); --m: linear-gradient(to top, transparent 75%, #000 100%); }
+  .C .edge > i { -webkit-mask-image: var(--m); mask-image: var(--m); }
+  .C .bot { transform: scaleY(-1); }
+  /* the tint: the ground fading in toward the edge, drawn over the blur */
+  .tint .top { background: linear-gradient(rgb(18 18 18 / .55), transparent); }
+  .tint .bot { background: linear-gradient(transparent, rgb(18 18 18 / .55)); }
+  /* reference: no blur, only the strip of ground */
+  .S .top { background: linear-gradient(#121212, transparent); } .S .bot { background: linear-gradient(transparent, #121212); }
+</style>
+<div class="row" id="row"></div>
+<script>
+  const text = 'Here is the next part of the work. The helpers in <b>src/billing</b> now take and return Cents, the rounding happens once at the edge, and the property test splits windows five thousand ways. ';
+  const kinds = [['A', 'A nested bands'], ['B', 'B tiles'], ['C', 'C masked bands'], ['S', 'strip (no blur)']];
+  for (const [k, label] of kinds) {
+    const b = document.createElement('div'); b.className = 'box ' + k; b.innerHTML = '<h3>' + label + '</h3>';
+    const sc = document.createElement('div'); sc.className = 'sc';
+    for (let i = 0; i < 20; i++) sc.insertAdjacentHTML('beforeend', '<p>' + (i + 1) + '. ' + text + '</p>');
+    b.append(sc);
+    for (const pos of ['top', 'bot']) { const e = document.createElement('div'); e.className = 'edge ' + pos; if (k !== 'S') for (let n = 1; n <= 4; n++) { const i = document.createElement('i'); i.style.setProperty('--n', n); e.append(i); } b.append(e); }
+    document.getElementById('row').append(b);
+    sc.scrollTop = 211;
+  }
+  if (location.hash.includes('tint')) document.body.classList.add('tint');
+</script>

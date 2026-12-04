@@ -1,5 +1,6 @@
 /* Variants: one candidate cause switched off (or one fix applied) at a time, injected after the app has booted, so a
    scenario can be measured with and without it. `css` is a stylesheet, `js` a script run in the page. */
+import { EDGE_VARIANTS } from './edge-variants.mjs';
 const staticOrbs = `(() => { const s = (o) => o.setAttribute('static', ''); document.querySelectorAll('orb-avatar').forEach(s);
   new MutationObserver((m) => { for (const r of m) for (const n of r.addedNodes) if (n.nodeType === 1) { if (n.tagName === 'ORB-AVATAR') s(n); n.querySelectorAll && n.querySelectorAll('orb-avatar').forEach(s); } }).observe(document.documentElement, { childList: true, subtree: true });
   new MutationObserver((m) => { for (const r of m) if (r.target.tagName === 'ORB-AVATAR' && !r.target.hasAttribute('static')) s(r.target); }).observe(document.documentElement, { attributes: true, attributeFilter: ['static'], subtree: true }); })();`;
@@ -29,5 +30,7 @@ export const VARIANTS = {
   'no-dock': { css: '#hx-dock { display: none !important; }' },
   'no-resnap': { js: noResnap },
   /* --sb-a (scroll.css) held at one value, so its inherited transition never runs: the thumb stays drawn */
-  'no-sb-alpha': { css: ':where(.ui-scroll, .k7-field__input, .k7-composer__text), :where(.ui-scroll) > * { --sb-a: 1 !important; }' }
+  'no-sb-alpha': { css: ':where(.ui-scroll, .k7-field__input, .k7-composer__text), :where(.ui-scroll) > * { --sb-a: 1 !important; }' },
+  /* L-scroll-7: the three scroll-edge treatments on the chat, Settings and the Store (edge-variants.mjs) */
+  ...EDGE_VARIANTS
 };
