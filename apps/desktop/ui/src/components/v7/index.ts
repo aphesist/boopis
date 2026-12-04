@@ -52,6 +52,8 @@ import { disclosure, steps } from './disclosure/disclosure';
 import { turnFoot } from './turn-foot/turn-foot';
 import { hoverBar } from './hover-bar/hover-bar';
 import { scrollFrame, frameScroller, FRAME_BLURS, FRAME_GROUNDS, FRAME_LOOKS } from './scroll-frame/scroll-frame';
+import { progress, progressValue } from './progress/progress';
+import { setProgress } from './progress/behaviour';
 import { applyEdgeLook, edgeLook } from './scroll-frame/look';
 import { actionsMenu, hoverBeside } from './hover-bar/behaviour';
 import { findBar } from './find-bar/find-bar';
@@ -89,7 +91,7 @@ import { cardHeight, fitRow, notchShape, slotRoomLeft } from './dock/shape';
 const html = {
   button, actions, iconButton, kbd, chip, segmented,
   selectorItem, switch: switchHTML, kbdSpec, field, tooltip, swatches, selectedMark,
-  inlineChip, mark, statusWord, badge, statusLine, avatar,
+  inlineChip, mark, statusWord, badge, statusLine, avatar, progress,
   card, block, menu, menuRow, optionRow, listRow, sectionHead, commandPalette, commandPaletteList,
   notice, systemLine, bubble, well, steps, disclosure, turnFoot, hoverBar,
   timeSeparator, emptyState, list, findBar, scrollFrame,
@@ -201,6 +203,8 @@ export const kit = {
   dockParts: { slab: slabPath, slabFor, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel, log: dockLog, shape: notchShape, fit: fitRow, cardHeight, openHeight, place: placeDock, labels: dockLabels, forgetWidths, slotRoomLeft }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
   /** slide a group's SelectedMark tile to an item chosen from code (one marked from code is placed at once otherwise) */
   syncSelectedMark,
+  /** move a drawn Progress to a value (0..1, { read, total }, or null for unknown) in place, with the words under it if given */
+  setProgress, progressValue,
   /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */
   modViewCheck, modViewUpdate, modH, modLimits: MOD_LIMITS, sanitizeSvg
 };
@@ -264,6 +268,7 @@ export type { MarkOpts } from './mark/mark';
 export type { StatusWordOpts } from './status-word/status-word';
 export type { BadgeOpts } from './badge/badge';
 export type { StatusLineOpts } from './status-line/status-line';
+export type { ProgressOpts, ProgressAmount } from './progress/progress';
 export type { NotifyOpts } from './notice/notify';
 export type { DictationState, DictationPhase } from './composer/editing';
 export type { KitMentions, ComposerChip, ComposerMark } from './composer/behaviour';
