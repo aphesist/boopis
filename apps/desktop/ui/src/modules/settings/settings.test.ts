@@ -128,7 +128,7 @@ describe('General', () => {
     openSettings('general');
     await tick();
     const labels = [...page().querySelectorAll('.k7-row')].map(label);
-    for (const gone of ['Theme', 'Corners', 'Interface size', 'Rail size', 'Grow bots on hover', 'Compact dock when idle', 'Keep the dock centred in the window', 'Window controls']) expect(labels, gone).not.toContain(gone);
+    for (const gone of ['Theme', 'Corners', 'Motion', 'Interface size', 'Rail size', 'Grow bots on hover', 'Compact dock when idle', 'Keep the dock centred in the window', 'Window controls']) expect(labels, gone).not.toContain(gone);
     for (const kept of ['Show the dock', 'When the sidebar collapses', 'Show search']) expect(labels, kept).toContain(kept);
     expect([...page().querySelectorAll('.k7-shead__title, .k7-section__title, h3')].map((n) => n.textContent?.trim())).not.toContain('Appearance');
   });
@@ -139,7 +139,7 @@ describe('Appearance (owner test 1, 10)', () => {
     openSettings('appearance');
     await tick();
     const labels = [...page().querySelectorAll('.k7-row')].map(label);
-    expect(labels).toEqual(['Theme', 'Corners', 'Interface size', 'Rail size', 'Grow bots on hover', 'Compact dock when idle', 'Keep the dock centred in the window', 'Window controls']);
+    expect(labels).toEqual(['Theme', 'Corners', 'Motion', 'Interface size', 'Rail size', 'Grow bots on hover', 'Compact dock when idle', 'Keep the dock centred in the window', 'Window controls']);
     const told: unknown[] = []; const off = on('hx:chrome', (d) => { told.push(d); });
     rowOf('Rail size').querySelector<HTMLElement>('[data-value="b"]')?.click();
     expect(loadChrome().rail).toBe('b');

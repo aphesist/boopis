@@ -1,0 +1,48 @@
+/* SelectedMark's look (Q-10 D, the owner, 4 Dec). Tokens only; kit-v7.css imports it in the kit's cascade order. */
+
+/* ── SelectedMark: a neutral ring, the surface's lightness moved one step toward the ink, 1.5 px wide and 2 px out from the face ── */
+.k7-selmark { display: inline-grid; place-items: center; flex: none; border-radius: var(--r-pill); }
+/* computed where it is used: a circle follows the surface's own --sel-ground; a contour's filter is drawn once per theme, so it follows
+   the theme's ground, not the surface */
+.k7-selmark, .k7-selmark__defs { --sel-ring: oklch(from var(--sel-ground) calc(l + var(--sel-step)) c h); }
+/* any outline: an SVG filter rings the silhouette (behaviour.ts). WebKitGTK clips a filter at the box, so the box grows past the ring's
+   3.5 px (by the tile's 5) and gives it back as margin */
+.k7-selmark[data-variant="contour"]:not([data-round]) { padding: var(--sel-pad); margin: calc(-1 * var(--sel-pad)); }
+:is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [data-selected]) .k7-selmark[data-variant="contour"]:not([data-round]),
+.k7-selmark[data-variant="contour"][data-on]:not([data-round]) { filter: var(--sel-filter); }
+/* a circle: a spread shadow on an empty circle the gap past it, so the gap stays the surface's own (an outline's or a border's width
+   snaps to whole pixels in Chromium, so 1.5 px would draw as 1) */
+.k7-selmark[data-variant="contour"][data-round] { position: relative; }
+:is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [data-selected]) .k7-selmark[data-variant="contour"][data-round]::after,
+.k7-selmark[data-variant="contour"][data-on][data-round]::after {
+  content: ''; position: absolute; inset: calc(-1 * var(--sel-gap)); border-radius: var(--r-pill); pointer-events: none;
+  box-shadow: 0 0 0 var(--sel-w) var(--sel-ring);
+}
+/* the filter is drawn once per theme; the closest theme root picks its own */
+[data-ui="v7"], [data-theme="dark"] { --sel-filter: url(#k7-selmark-dark); }
+[data-theme="light"] { --sel-filter: url(#k7-selmark-light); }
+.k7-selmark__defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+.k7-selmark__defs feFlood { flood-color: var(--sel-ring); }
+/* keyboard focus keeps the accent outline, moved past the ring so focus and choice never look alike */
+:focus-visible:has(.k7-selmark[data-variant="contour"]) { outline-offset: calc(var(--sel-gap) + var(--sel-w) + var(--focus-off)); }
+/* the tile (Q-10 A): under its items, anchored to the chosen one, or placed by tile.ts where anchors are missing (data-measured). Two
+   caps and a middle, opaque, overlapping by 2 × --hl (at least 1 device px), in a group carrying --current's alpha: no seams */
+[data-sel-group] { position: relative; isolation: isolate; }
+[data-sel-at] { anchor-name: var(--sel-anchor); }
+.k7-selmark[data-variant="tile"] {
+  position: absolute; position-anchor: var(--sel-anchor); top: anchor(top); right: anchor(right); bottom: anchor(bottom); left: anchor(left);
+  margin: calc(-1 * var(--sel-pad)); z-index: -1; pointer-events: none; opacity: var(--current-alpha);
+}
+.k7-selmark[data-variant="tile"][data-measured] { top: 0; right: auto; bottom: auto; left: 0; }
+.k7-selmark[data-variant="tile"]:not([data-at]) { visibility: hidden; }
+.k7-selmark__piece { position: absolute; top: 0; bottom: 0; transform-origin: 0 0; background: rgb(from var(--current) r g b / 1); }
+.k7-selmark__piece:first-child { left: 0; width: var(--r-tile); border-radius: var(--r-tile) 0 0 var(--r-tile); }
+.k7-selmark__piece:nth-child(2) { left: calc(var(--r-tile) - var(--hl) * 2); right: calc(var(--r-tile) - var(--hl) * 2); min-width: calc(var(--hl) * 2); }
+.k7-selmark__piece:last-child { right: 0; width: var(--r-tile); border-radius: 0 var(--r-tile) var(--r-tile) 0; }
+/* reduced motion: a tile placed from code dips in where it lands (R10); the two names restart the fade on each placement */
+@media (prefers-reduced-motion: reduce) {
+  .k7-selmark[data-variant="tile"][data-dip="a"] > .k7-selmark__piece { animation: k7-selmark-dip-a var(--dur-dip) linear; }
+  .k7-selmark[data-variant="tile"][data-dip="b"] > .k7-selmark__piece { animation: k7-selmark-dip-b var(--dur-dip) linear; }
+}
+@keyframes k7-selmark-dip-a { from { opacity: 0; } to { opacity: 1; } }
+@keyframes k7-selmark-dip-b { from { opacity: 0; } to { opacity: 1; } }

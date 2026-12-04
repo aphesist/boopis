@@ -1,9 +1,9 @@
 /* R1 and R2 (PLAN §6, ledger L-code-1, L-code-2): only transform and opacity animate, and every duration and curve is a token.
    Today's hits are red.json's list (scan.ts): a new hit fails, and so does a fixed one until the list is lowered. */
 import { describe, expect, it } from 'vitest';
-import { APP_CSS, APP_TS, TOKEN_CSS, ast, initOf, isNotMotion, isRef, kid, kids, lineAt, nameOf, propOf, read, redList, sheet, splitTop,
+import { APP_CSS, APP_TS, TOKEN_CSS, ast, parseCss, initOf, isNotMotion, isRef, kid, kids, lineAt, nameOf, propOf, read, redList, sheet, splitTop,
   subjects, transitioned, walk } from './scan';
-import type { Hit, Node } from './scan';
+import type { Hit, Node, Sheet } from './scan';
 
 const COMPOSITOR = new Set(['transform', 'translate', 'scale', 'rotate', 'opacity']);
 /* these switch at one moment and never interpolate, so they are not motion; nor is an item whose duration is 0 (scan.ts) */
@@ -31,6 +31,15 @@ function propOk(prop: string, leaf: string, seen = new Set<string>()): boolean {
   return p.startsWith('--') ? customOk(p, leaf, seen) : false;
 }
 
+/* the named exception (owner Q-7, 4 Dec, "maintain today"; L-code-21): a kit control's hover, press or focus colour fades over the kit's
+   100 or 120 ms (DESIGN-SYSTEM rule 11). It repaints a small box and moves nothing; any other property or time still fails */
+const PAINT = new Set(['background-color', 'color', 'box-shadow']);
+const PAINT_TIME = /^var\(--dur-(out|1)\)$/;
+function paintFade(file: string, item: string): boolean {
+  const toks = splitTop(item, ' ');
+  return file.startsWith('src/components/v7/') && PAINT.has(toks[0] ?? '') && PAINT_TIME.test(toks[1] ?? '');
+}
+
 /* a rule with only transition-duration animates `all`, unless another rule on the same class names the properties */
 const LISTED = new Set<string>();
 for (const p of APP_CSS) for (const r of sheet(p).rules) if (r.decls.some((d) => /^transition(-property)?$/.test(d.prop))) {
@@ -38,24 +47,27 @@ for (const p of APP_CSS) for (const r of sheet(p).rules) if (r.decls.some((d) =>
 }
 const durationOnly = (selector: string): boolean => subjects(selector).some((keys) => !keys.some((k) => LISTED.has(k)));
 
-function r1Hits(): Hit[] {
+function cssR1(file: string, s: Sheet): Hit[] {
   const hits: Hit[] = [];
-  for (const file of APP_CSS) {
-    const s = sheet(file);
-    for (const r of s.rules) {
-      if (isNotMotion(r.selector)) continue;
-      const names = r.decls.map((d) => d.prop), sel = r.selector.slice(0, 60);
-      const bare = !names.includes('transition') && !names.includes('transition-property') && durationOnly(r.selector);
-      for (const d of r.decls) {
-        const props = d.prop === 'transition' ? transitioned(d.value) : d.prop === 'transition-property' ? splitTop(d.value, ',') :
-          d.prop === 'transition-duration' && bare ? ['all'] : [];
-        for (const p of props) if (!propOk(p, r.selector)) hits.push({ file, line: d.line, what: sel + ' transitions ' + p });
-      }
-    }
-    for (const k of s.keyframes) for (const d of k.decls) {
-      if (!propOk(d.prop, k.name)) hits.push({ file, line: d.line, what: '@keyframes ' + k.name + ' animates ' + d.prop });
+  for (const r of s.rules) {
+    if (isNotMotion(r.selector)) continue;
+    const names = r.decls.map((d) => d.prop), sel = r.selector.slice(0, 60);
+    const bare = !names.includes('transition') && !names.includes('transition-property') && durationOnly(r.selector);
+    for (const d of r.decls) {
+      const items = d.prop === 'transition' ? splitTop(d.value, ',').filter((i) => !paintFade(file, i)).join(', ') : '';
+      const props = d.prop === 'transition' ? transitioned(items) : d.prop === 'transition-property' ? splitTop(d.value, ',') :
+        d.prop === 'transition-duration' && bare ? ['all'] : [];
+      for (const p of props) if (!propOk(p, r.selector)) hits.push({ file, line: d.line, what: sel + ' transitions ' + p });
     }
   }
+  for (const k of s.keyframes) for (const d of k.decls) {
+    if (!propOk(d.prop, k.name)) hits.push({ file, line: d.line, what: '@keyframes ' + k.name + ' animates ' + d.prop });
+  }
+  return hits;
+}
+
+function r1Hits(): Hit[] {
+  const hits: Hit[] = APP_CSS.flatMap((f) => cssR1(f, sheet(f)));
   for (const file of APP_TS) {
     const src = read(file);
     for (const c of animateCalls(file)) for (const p of keyframeProps(file, c.keyframes)) {
@@ -201,6 +213,13 @@ describe('motion guards (R1, R2)', () => {
       .toEqual(['opacity', 'all']);
     expect(literalsIn('opacity 200ms cubic-bezier(.2,.8,.2,1), transform var(--dur-1) 0s ease-out, x 1s linear'))
       .toEqual(['200ms', '1s', 'cubic-bezier(', 'ease-out']);
+  });
+  it('R1 allows a kit control\'s colour fade over 100 or 120 ms, and nothing else (fixtures)', () => {
+    const r1 = (css: string, file = 'src/components/v7/x/x.css'): string[] => cssR1(file, parseCss(css)).map((h) => h.what.split(' transitions ')[1] ?? '');
+    expect(r1('.a { transition: background-color var(--dur-1) var(--ease-out), color var(--dur-out) var(--ease-out), box-shadow var(--dur-1); }')).toEqual([]);
+    expect(r1('.a { transition: width var(--dur-1) var(--ease-out); }')).toEqual(['width']);
+    expect(r1('.a { transition: background-color var(--dur-2) var(--ease-out); }')).toEqual(['background-color']);
+    expect(r1('.a { transition: background-color var(--dur-1); }', 'src/modules/x.css')).toEqual(['background-color']);
   });
   it('R1: only transform and opacity animate', () => { expect(redList('R1', r1Hits())).toEqual({ unexpected: [], stale: [] }); });
   it('R2: durations and curves are tokens', () => { expect(redList('R2', r2Hits())).toEqual({ unexpected: [], stale: [] }); });

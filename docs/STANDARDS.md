@@ -91,7 +91,7 @@ Measured in CI where possible. A regression past a budget fails the build.
 | Plugin import time inside Hermes | < 150 ms (lazy-load heavy modules) |
 
 Motion rules (ADR-0025):
-- Animate only `transform` and `opacity` (and `filter` where needed) on composited layers, so the compositor thread runs the motion and a busy main thread can't drop it. Springs become CSS `linear()` curves or Web Animations, not per-frame JavaScript.
+- Animate only `transform` and `opacity` (and `filter` where needed) on composited layers, so the compositor thread runs the motion and a busy main thread can't drop it. Springs become CSS `linear()` curves or Web Animations, not per-frame JavaScript. One exception (owner Q-7, 4 December 2026): a kit control's hover, press or focus colour (`background-color`, `color`, `box-shadow`) may fade over `--dur-out` or `--dur-1`; the R1 guard names it.
 - Per-frame JavaScript is the exception (the orbs' drawing), and it runs off the main thread where the engine allows it (OffscreenCanvas in a worker).
 - No layout reads inside a frame, and no style recalculation of large subtrees during motion.
 
@@ -148,7 +148,9 @@ Before writing any of these, use the existing one.
 | Logging | `tracing` setup in `hx-proto::log` | `boopis.util.log` | `ui/core/log` |
 | Event bus | — | — | `ui/core/bus` (the v6 `HX.on/emit`) |
 | UI primitives | — | — | `ui/components` (the v6 `HX.ui.*` library) |
-| Scroll edges (a scroller's cut edges: overlay strip, or the masked-band blur where the engine draws it; never a mask on the scroller) | — | — | `kit.scrollFrame` (`ui/components/v7/scroll-frame`; the look check `look.ts`, the flags `ui/components/scroll-edges`) |
+| Scroll edges (a scroller's cut edges: overlay strip, or a soft blur where the engine draws one; never a mask on the scroller) | — | — | `kit.scrollFrame` (`ui/components/v7/scroll-frame`; the look check `look.ts`, the flags `ui/components/scroll-edges`) |
+| The standard motion (a spring the person chooses) | — | — | tokens `--ease-motion` and `--dur-motion` (`tokens.v7.css`; the root's `data-motion` swaps Smooth, Snappy, Bouncy); for `animate()`, `standardMotion()` and `standardMove()` (a short fade under reduced motion) in `ui/components/v7/motion.ts` |
+| A chosen item's mark (no accent rings copied per picker) | — | — | `ui/components/v7/selected-mark` (`kit.html.selectedMark`: `contour` rings any face's outline; `tile`, put once in a group, slides to the chosen item; `kit.syncSelectedMark` for a choice made from code) |
 | HTTPS (TLS) in the desktop host | `boopis-host::tls` (`config()`: rustls, ring named on every agent, the system's trust store) | — | — |
 | Words a person reads for an error | `boopis-host::error` (`user_message`, `shown`; `kept` keeps the raw words for Diagnostics, `joined` maps a failed blocking task) | — | `ui/host/errors` (`sentenceFor`, `keepDetail`) |
 

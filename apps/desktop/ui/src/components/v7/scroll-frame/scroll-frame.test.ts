@@ -27,7 +27,7 @@ describe('story: ScrollFrame', () => {
     const sc = kit.frameScroller(put(kit.scrollFrame({ stable: true, inset: 'end' })));
     expect(sc?.className.split(' ')).toEqual(['k7-sframe__scroller', 'ui-scroll', 'ui-scroll--ground', 'ui-scroll--stable', 'ui-scroll--inset-end']);
   });
-  it('each edge holds construction C: four bands and a tint; the edges are hidden from the reader', () => {
+  it('each edge holds four blur bands and a tint; the edges are hidden from the reader', () => {
     const f = put(kit.scrollFrame({}));
     for (const e of f.querySelectorAll('[data-edge]')) {
       expect(e.querySelectorAll('.k7-sframe__band')).toHaveLength(4);
@@ -166,9 +166,15 @@ describe('scene: the edge look check', () => {
 
 describe('scene: the look\'s CSS keeps R1 and R5', () => {
   const css = readFileSync(join(__dirname, 'scroll-frame.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  it('masks only the bands, never the scroller or the frame', () => {
+  it('masks only the bands, and only for construction C, never the scroller or the frame', () => {
     const masked = [...css.matchAll(/([^{}]+)\{[^}]*mask-image/g)].map((m) => (m[1] as string).trim());
-    expect(masked).toEqual(['.k7-sframe__band']);
+    expect(masked).toEqual(['.k7-sframe[data-blur="c"] .k7-sframe__band']);
+  });
+  it('the default blur is A, nested bands with no mask; C only when asked for', () => {
+    expect(put(kit.scrollFrame({})).hasAttribute('data-blur')).toBe(false);
+    expect(put(kit.scrollFrame({ blur: 'a' })).hasAttribute('data-blur')).toBe(false);
+    expect(put(kit.scrollFrame({ blur: 'c' })).getAttribute('data-blur')).toBe('c');
+    expect(css).toMatch(/\.k7-sframe__band:nth-child\(4\) \{ --b: 3; --k: \.25; \}/);
   });
   it('animates nothing (an edge shows and goes with its flag; a fading parent would cut the blur off)', () => {
     expect(css).not.toMatch(/transition|animation|opacity/);

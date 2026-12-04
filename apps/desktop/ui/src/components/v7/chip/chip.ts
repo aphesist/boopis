@@ -35,7 +35,7 @@ export const contract = defineContract<ChipOpts>({
   states: ['data-variant', 'aria-pressed', 'data-chosen', 'data-hold'],
   parts: ['k7-chip__label'],
   tokens: [
-    '--ctl-s', '--current', '--dur-1', '--dur-out', '--dur-press', '--ease-out', '--ease-sharp', '--fill-2', '--fs-s', '--fs-xs',
+    '--ctl-s', '--current', '--dur-1', '--dur-out', '--ease-out', '--ease-sharp', '--fill-2', '--fs-s', '--fs-xs',
     '--gap-s', '--hl', '--hover', '--lh-s', '--lh-xs', '--line', '--pad-chip', '--pad-chip-mode', '--r-pill', '--selected',
     '--selected-hover', '--text', '--text-dim', '--text-on-light', '--track-s'
   ],

@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/kit/boopis-ui.css">
+<style>body{margin:0;background:var(--bg-2)} #s{display:flex;gap:28px;align-items:center;padding:28px 36px;width:640px;font:13px var(--sans);color:var(--text-dim)} #t{position:absolute;left:36px;bottom:10px;font:12px var(--mono);color:var(--text-quiet)}</style></head>
+<body data-ui="v7" data-theme="dark"><div id="s"></div><div id="t"></div><script type="module">
+import { kit } from '/kit/boopis-ui.js';
+const s = document.getElementById('s');
+s.append(kit.button({ label: 'Allow', variant: 'primary' }), kit.button({ label: 'Not now' }), kit.chip({ label: 'Plan' }), kit.iconButton({ icon: 'search', label: 'Search', variant: 'tinted' }));
+s.insertAdjacentHTML('beforeend', kit.html.tiles({ variant: 'labs', label: 'Labs', tiles: [{ label: 'Groq', value: 'groq', icon: 'key' }] }));
+window.ready = true;
+</script></body></html>

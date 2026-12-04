@@ -8,7 +8,7 @@ const REPEAT = +(process.env.REPEAT ?? 3), TMP = process.env.TMP_DIR ?? '/tmp';
 const { server, base } = await serve(process.env.KIT_DIR);
 const med = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
 const rows = [];
-for (const load of ['move', 'all']) for (const m of ['none', 'today', 'svg', 'morph', 'shadow']) {
+for (const load of ['move', 'all']) for (const m of (process.env.MODES ?? 'none,today,svg,morph,shadow,part').split(',')) {
   const runs = [];
   for (const probe of [0]) for (let r = 0; r < REPEAT; r++) {
     const out = path.join(TMP, `perf-${load}-${m}-${r}.json`);

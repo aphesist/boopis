@@ -4,7 +4,7 @@
 .k7-ib {
   display: inline-grid; place-items: center; flex: none; width: var(--ctl); height: var(--ctl); border-radius: var(--r-pill);
   color: var(--icon); background: var(--bg-3); box-shadow: inset 0 0 0 var(--hl) var(--line), var(--shadow-inline);
-  transition: background-color var(--dur-out) var(--ease-out), color var(--dur-out) var(--ease-out), transform var(--dur-press) var(--ease-sharp);
+  transition: background-color var(--dur-out) var(--ease-out), color var(--dur-out) var(--ease-out), transform var(--dur-1) var(--ease-sharp);
 }
 .k7-ib[data-variant="tinted"] { width: var(--ctl-s); height: var(--ctl-s); background: var(--fill-2); box-shadow: inset 0 0 0 var(--hl) var(--line); color: var(--icon-quiet); }
 .k7-ib[data-variant="ghost"] { width: var(--ctl-s); height: var(--ctl-s); background: transparent; box-shadow: none; color: var(--icon-quiet); }

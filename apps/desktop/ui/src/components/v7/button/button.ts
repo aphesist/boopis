@@ -75,7 +75,7 @@ export const contract = defineContract<ButtonOpts>({
   ],
   parts: ['k7-split__main', 'k7-split__menu', 'k7-btn__sweep', 'k7-btn__end', 'Actions'],
   tokens: [
-    '--bg-3', '--bg-4', '--ctl', '--ctl-card', '--ctl-s', '--dur-1', '--dur-breathe', '--dur-hold', '--dur-spin', '--ease-io', '--focus-w', '--icon-s', '--dur-out', '--dur-press', '--ease-out',
+    '--bg-3', '--bg-4', '--ctl', '--ctl-card', '--ctl-s', '--dur-1', '--dur-breathe', '--dur-hold', '--dur-spin', '--ease-io', '--focus-w', '--icon-s', '--dur-out', '--ease-out',
     '--ease-sharp', '--fill-2', '--fs-m', '--fs-s', '--gap-hair', '--gap-s', '--hl', '--hover', '--icon-off', '--line',
     '--on-danger', '--pad-btn', '--pad-btn-card', '--pad-btn-s', '--r-pill', '--red', '--selected', '--selected-hover',
     '--selected-off', '--sp-2', '--text', '--text-dim', '--text-on-light', '--track'
