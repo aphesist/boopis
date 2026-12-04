@@ -1,5 +1,5 @@
 /* The look picker: Colour and Shape, as the kit's Segmented tabs over one panel of choices (the kit's Swatches: the colours as circles, the
-   shapes as the bot's still orb at 28 in its colour). The new-bot form makes a look with it and a bot's settings change one with it (the
+   shapes as the bot itself in that shape at 28, in its colour: the rest pose at the home, drawn once, as a miniature). The new-bot form makes a look with it and a bot's settings change one with it (the
    look editor), so a look is chosen the same way in both. Each panel is the Swatches' radio group (a press, the arrows, Home and End
    choose; ui:change). The panel is drawn when the tab changes, never on a choice: rebuilding 15 orb canvases (each with its 3D body) on
    every click cost 45-90 ms in WebKitGTK right as the morph started, so its first frames dropped and the change read as a jump. A choice
@@ -68,7 +68,7 @@ export function lookPicker(o: LookPickerOpts): LookPicker {
        for the bot itself when its look is repainted */
     const items = kind === 'colour'
       ? SWATCHES.map(([hex, label]) => ({ label, hex: drawnColour(hex), value: hex }))   /* the shade the theme draws (Bone, Ink), the swatch as the value */
-      : offeredShapes().map((s) => ({ label: cap1(s), hex: value.color, value: s, face: kit.html.avatar({ bot: { shape: s, color: value.color, name: cap1(s) }, size: 28, still: true }) }));
+      : offeredShapes().map((s) => ({ label: cap1(s), hex: value.color, value: s, face: kit.html.avatar({ bot: { shape: s, color: value.color, name: cap1(s) }, size: 28, still: true, rest: true }) }));
     const g = kit.swatches({ label: cap1(kind), choose: true, value: current(kind), items, attrs: { 'data-look-kind': kind } });
     g.style.setProperty('--sw-cols', String(evenCols(items.length)));   /* even rows (QA on 0.1.10, D16: 11 + 1 in New bot, 8 + 5 in the sheet) */
     return g;
