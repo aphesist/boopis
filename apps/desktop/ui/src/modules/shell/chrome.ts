@@ -8,7 +8,7 @@
    the palette, the dialogs) keep v6's tokens until their wave C branches move them; then the root moves up to the body. */
 import { emit } from '../../core/bus';
 import { $, frag } from '../../core/dom';
-import { drawnColour, esc, isInkBot, kit, lookOf, oc, paintLook } from '@boopis/ui';
+import { botState, drawnColour, esc, followState, forgetState, isInkBot, kit, lookOf, oc, paintLook } from '@boopis/ui';
 import type { BotLike } from '@boopis/ui';
 import { data } from '../../data';
 import { loadChrome } from '../../core/settings';
@@ -134,7 +134,7 @@ function paintLead(pill: HTMLElement, lead: TitleLead): LeadKind {
     if (!orb) L.innerHTML = leadHTML({ title: '', bot: b });
     else {
       const wrap = orb.closest<HTMLElement>('.ui-orb');
-      if (wrap && b.id) wrap.setAttribute('data-bot', b.id);   /* the bot's look changes reach it (repaintLook) */
+      if (wrap && b.id && wrap.getAttribute('data-bot') !== b.id) { wrap.setAttribute('data-bot', b.id); forgetState(orb, botState(b).reaction); }   /* its look changes reach it (repaintLook) */
       const ink = isInkBot(b), was = orb.hasAttribute('data-ink');
       const reshape = ink ? !was : orb.getAttribute('shape') !== (b.shape ?? 'circle'), recolour = ink ? false : was || orb.getAttribute('color') !== drawnColour(b.color ?? '');
       paintLook(orb, lookOf(b));
@@ -144,6 +144,7 @@ function paintLead(pill: HTMLElement, lead: TitleLead): LeadKind {
       if (reshape) oc(orb, 'poke', 0.5, { react: false }); else if (recolour) oc(orb, 'blink');
       if (b.name) orb.setAttribute('label', b.name);
     }
+    followState(L.querySelector('orb-avatar'), botState(b).reaction);   /* board 17: the pill wears the bot's working face */
   }
   if (kind === 'stack' && lead.members) {
     const sig = lead.members.map((m) => (m.id ?? '') + (m.color ?? '') + (m.shape ?? '')).join();

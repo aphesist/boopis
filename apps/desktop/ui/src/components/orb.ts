@@ -11,6 +11,8 @@ import { botState } from './bot-state';
 import type { BotLike } from './bot-state';
 import { lookAttrs, lookOf } from './look';
 import { FACE_SCALE_MAX, HOME, REST_REACTION } from './orb-pose';
+import { modeFor, followReaction } from './orb-follow';
+import { moves, sized } from './orb-states';
 import type { Look } from './look';
 
 export { lumHex } from './look';
@@ -45,11 +47,12 @@ export function orbHtml(b: BotLike, o: OrbOpts = {}): string {
   const ink = isInkBot(b);
   const render = o.render && o.render !== size ? o.render : null;
   /* orb3 (ORBS.md §23): every bot carries the home orientation, which holds only at rest; at rest on a rest surface it wears the pose */
-  const rest = !!o.rest, atRest = rest && s.reaction === 'idle';
-  return '<span class="ui-orb"' + attrs({ 'data-bot': b.id, 'data-render': render ? '' : null, style: '--o:' + size + (render ? ';--r:' + render : ''), 'data-size': size >= 40 ? 'l' : null, 'data-orb-rest': rest ? '' : null }) + '>' +
+  const mini = !!o.rest && !!o.still && !o.live;   /* a miniature (New bot's shapes): the rest pose drawn once, at the home, never woken */
+  const rest = !!o.rest, atRest = rest && s.reaction === 'idle', reaction = sized(s.reaction, size);
+  return '<span class="ui-orb"' + attrs({ 'data-bot': b.id, 'data-render': render ? '' : null, style: '--o:' + size + (render ? ';--r:' + render : ''), 'data-size': size >= 40 ? 'l' : null, 'data-orb-rest': rest && !mini ? '' : null }) + '>' +
     '<orb-avatar' + attrs({ size: render ?? size, shape: ink ? 'squircle' : look.shape, color: ink ? 'var(--text-strong)' : look.color, 'data-ink': ink ? '' : null, 'eye-color': look['eye-color'] ?? 'var(' + (o.surface ?? '--bg-2') + ')', 'data-surface': o.surface ?? null, home: HOME, 'face-scale': size <= FACE_SCALE_MAX ? '1.25' : null,
       /* at rest on a rest surface: the pose, drifting, its idle off; a bot in a state there is awake as the boards draw it (kit.js orb: lively, mode fixed) */
-      reaction: atRest ? REST_REACTION : s.reaction, 'idle-motion': atRest ? 'off' : o.motion ?? (rest ? 'lively' : 'calm'), mode: atRest ? 'drift' : rest ? 'fixed' : o.mode ?? 'drift', static: still && !rest,
+      reaction: atRest ? REST_REACTION : reaction, 'idle-motion': atRest ? 'off' : o.motion ?? (rest ? 'lively' : 'calm'), mode: atRest ? 'drift' : modeFor(reaction, rest ? 'fixed' : o.mode ?? 'drift'), static: still && (!rest || mini),
       jelly: rest ? '0' : !still && reduced() ? '.12' : !still ? '.25' : null,
       'data-glance': still || atRest ? null : '', label: b.name, 'aria-hidden': 'true' }) + '></orb-avatar>' +
     (o.flag && s.attention ? '<span class="ui-dot ui-dot--flag" aria-hidden="true"></span>' : '') + '</span>';
@@ -59,13 +62,20 @@ export const orb = (b: BotLike, o?: OrbOpts): HTMLElement => frag(orbHtml(b, o))
 /** a drawn orb on a rest surface (the dock, the Bots sidebar, the rail; ORBS.md section 23) follows its bot's reaction in place: at rest
     the pose, still; any other state its own reaction, alive. An orb the pointer woke (wireRestOrb) is left to it until it settles */
 export function restReact(o: Element | null | undefined, reaction: string): void {
-  if (!o) return;
-  const atRest = reaction === 'idle', r = atRest ? REST_REACTION : reaction;
-  if ((o as HTMLElement & { _hover?: boolean })._hover) return;
-  if (o.getAttribute('reaction') !== r) o.setAttribute('reaction', r);
-  const motion = atRest ? 'off' : 'calm';
-  if (o.getAttribute('idle-motion') !== motion) o.setAttribute('idle-motion', motion);
+  const held = o as (HTMLElement & { _hover?: boolean; _work?: number }) | null | undefined;
+  if (!held || held._hover || held._work) return;   /* the pointer, or New bot's own work (bots/orbs.ts orbWork), holds it */
+  followReaction(held, reaction, (next) => {
+    const atRest = next === 'idle', r = atRest ? REST_REACTION : next;
+    setIf(held, 'reaction', r); setIf(held, 'idle-motion', atRest ? 'off' : 'calm');
+    if (atRest || moves(next)) setIf(held, 'mode', 'drift');
+  });
 }
+/** an orb that is not on a rest surface (the title pill) following its bot's reaction; `mode` is the one it draws in at rest */
+export function followState(o: Element | null | undefined, reaction: string, mode = 'fixed'): void {
+  if (!o) return;
+  followReaction(o, reaction, (next) => { setIf(o, 'reaction', next); setIf(o, 'mode', modeFor(next, mode)); });
+}
+const setIf = (o: Element, k: string, v: string): void => { if (o.getAttribute(k) !== v) o.setAttribute(k, v); };
 
 /** paint a drawn orb in a look: only the attributes that change are written, so orb2 morphs the body and fades the
     colour instead of starting again (the same attributes `orbHtml` writes: `lookAttrs`) */

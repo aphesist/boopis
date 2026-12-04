@@ -1,4 +1,84 @@
 {
+ "at-work-done@bone": {
+  "sha": "e26397d27802346f9a296efc81155d99c704a9b3",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-done@catalog": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-done@graphite": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-done@typewriter": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-idle@bone": {
+  "sha": "e26397d27802346f9a296efc81155d99c704a9b3",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-idle@catalog": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-idle@graphite": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-idle@typewriter": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-thinking@bone": {
+  "sha": "e26397d27802346f9a296efc81155d99c704a9b3",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-thinking@catalog": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-thinking@graphite": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-thinking@typewriter": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-working@bone": {
+  "sha": "e26397d27802346f9a296efc81155d99c704a9b3",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-working@catalog": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-working@graphite": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
+ "at-work-working@typewriter": {
+  "sha": "b24e3a11b67d933fdd2cdea9e3553336271cc7bf",
+  "w": 1416,
+  "h": 68
+ },
  "long@bone": {
   "sha": "6700e22142f14515711b8b3b7e5697583b2cf1fc",
   "w": 1416,

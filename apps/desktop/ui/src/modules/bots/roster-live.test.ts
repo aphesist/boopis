@@ -58,7 +58,7 @@ describe('a bot changes state while the sidebar shows it', () => {
     expect(row.li).toBe(row.btn);
     expect(row.li.querySelector('orb-avatar')).toBe(orb);
     expect(row.li.querySelector('.ui-orb')).toBe(wrap);
-    expect(orb.getAttribute('reaction')).toBe('working');
+    expect(orb.getAttribute('reaction')).toBe('work');   /* the working face (orb-states.ts) */
     expect(row.btn.textContent).toContain('reading the diff');
     expect(row.btn.getAttribute('aria-label')).toMatch(/working$/);
     expect(w.gone()).toEqual([]);

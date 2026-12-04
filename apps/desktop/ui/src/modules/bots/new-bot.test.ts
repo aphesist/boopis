@@ -190,8 +190,8 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
     release(); await tick();
     expect(popup()).toBe(false);
     expect(S.log?.querySelector('.bt-iv')).toBeTruthy();
-    expect(q('.bt-iv-head orb-avatar').getAttribute('reaction')).toBe('happy');   /* made: happy for a moment, then at rest */
-    await vi.advanceTimersByTimeAsync(2000);
+    expect(q('.bt-iv-head orb-avatar').getAttribute('reaction')).toBe('happy');   /* made: happy for 4.2 s, then at rest */
+    await vi.advanceTimersByTimeAsync(4300);
     expect(q('.bt-iv-head orb-avatar').getAttribute('reaction')).toBe('idle');
     (bots as { admin?: unknown }).admin = undefined;
   });

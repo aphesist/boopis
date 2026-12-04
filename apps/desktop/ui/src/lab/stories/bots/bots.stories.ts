@@ -188,6 +188,7 @@ const popupStory: Story = {
   states: {
     typical: st(['typical', 'owner'], {}, popup, { ...POP, note: 'the orb, a rolled name selected in its field, the look picker, Cancel and Create; no description and no model' }),
     'a shape chosen': st(['variant'], {}, async (c) => { await popup(c); document.querySelector<HTMLElement>('#hx-new-bot [data-look-kind="shape"] [role="radio"]:not([aria-checked="true"])')?.click(); await c.wait(400); }, POP),
+    'a colour chosen, every shape recoloured': st(['variant'], {}, async (c) => { await popup(c); document.querySelector<HTMLElement>('#hx-new-bot [data-look-kind="colour"] [role="radio"]:not([aria-checked="true"])')?.click(); await c.wait(400); }, { ...POP, note: 'each shape is the bot itself at rest, still and at the home angle; a colour repaints them all at once' }),
     'a name taken': st(['error'], {}, typeName('atlas'), { ...POP, note: 'a plain red line under the field; Create keeps its size and waits' }),
     'no name': st(['empty'], {}, typeName(''), POP),
     'a long name': st(['long'], {}, typeName('A name that is as long as a bot\'s name is allowed to be, to the last letter'), POP),

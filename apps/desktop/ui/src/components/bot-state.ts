@@ -1,5 +1,6 @@
 /* Bot states: one map for every module (list, dock, header, cards, tooltips). state -> the orb2 reaction, the one
    word shown beside the name, and its tone. Idle shows no word in lists. */
+import { WORK } from './orb-states';
 
 /** what the library needs to draw and describe a bot */
 export interface BotLike {
@@ -14,7 +15,7 @@ export const STATES: Readonly<Record<string, StateDef>> = {
   idle:      { reaction: 'idle',      word: 'idle' },
   listening: { reaction: 'listening', word: 'listening', tone: 'busy' },
   thinking:  { reaction: 'thinking',  word: 'thinking',  tone: 'busy' },
-  working:   { reaction: 'working',   word: 'working',   tone: 'busy' },
+  working:   { reaction: WORK,        word: 'working',   tone: 'busy' },
   compute:   { reaction: 'compute',   word: 'running',   tone: 'busy' },
   speaking:  { reaction: 'speaking',  word: 'replying',  tone: 'busy' },
   needs:     { reaction: 'needs',     word: 'needs you', tone: 'attention' },

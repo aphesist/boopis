@@ -9,6 +9,8 @@ import type { Bot } from '../../../data/types';
 const MANY = manyBots(120, TEAM_SIX.map((b) => ({ ...b }) as unknown as Bot));
 const stackTypical = stage(['typical', 'size'], ({ root }) => { for (const size of [16, 20, 32]) line(root, stackOf({ members: TEAM_SIX.slice(0, 3), size, still: true })); }, { note: 'one step (a third of an orb), the first member underneath and each next one on top' });
 const stackFocus = stage(['focus'], ({ root }) => { line(root, stackOf({ members: TEAM_SIX, size: 20, max: 4, focusable: true, still: true })); }, { force: [{ sel: '.ui-stack[tabindex]', state: 'focus' }], note: 'with names folded into "+N" the stack takes a tab stop, so every name is reachable in its tooltip' });
+/* a bot at work as MOTION-SPEC section 4 measured it, each drawn still at the start of its loop (the motion is the frame series') */
+const AT_WORK = { idle: 'the idle eyes, nothing moves', thinking: 'the face it pulses into its dots from', working: 'grid eyes on a body at 52%; round dots at 16 px', done: 'the happy eyes, held 4.2 s when work ends' } as const;
 const cmp = (id: string, title: string, covers: string[], states: Story['states']): Story => ({ id: 'components/' + id, title, area: 'components', kind: 'component', covers, states });
 
 export default [
@@ -25,6 +27,7 @@ export default [
     typical: stage(['typical', 'size'], ({ root }) => { line(root, ...[16, 20, 28, 40, 64].map((size) => orb(BOT_LIKE, { size, still: true }))); }, { allow: { visual: 'orbs are drawn still; their idle motion is random by design' } }),
     states: stage(['variant'], ({ root }) => { line(root, ...Object.keys(STATES).map((state) => orb({ ...BOT_LIKE, state }, { size: 40, still: true }))); }, { width: 720 }),
     'with a flag': stage(['variant'], ({ root }) => { line(root, orb(BOT_LIKE, { size: 40, flag: true, still: true }), orb(BOT_LONG, { size: 40, flag: true, still: true })); }),
+    ...Object.fromEntries((['idle', 'thinking', 'working', 'done'] as const).map((state) => ['at work: ' + state, stage(['variant'], ({ root }) => { line(root, ...[16, 28, 44].map((size) => orb({ ...BOT_LIKE, attention: null, state: state === 'done' ? 'happy' : state }, { size, still: true }))); }, { note: AT_WORK[state] })])),
     long: stage(['long'], ({ root }) => { line(root, orb(BOT_LONG, { size: 28, still: true })); }, { note: 'an orb shows no name' }),
     'on the dock': stage(['variant'], ({ root }) => { line(root, ...[28, 40].map((size) => orb(BOT_LIKE, { size, still: true }))); }, { ground: 'dock' })
   }),

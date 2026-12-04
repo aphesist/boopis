@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 /* The boopis bot's part of the first run (modules/onboarding/bots.ts): hidden without a host that keeps its answers; with one, each step's
    exchange, the goals picked, the team built only by the hold, and the rules for every bot. */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
+import type { DataProvider, ProposeProgress, TeamPlan } from '../../data';
+import { FIRST_RUN_PLAN } from '../../lab/board-fixtures';
 import { boardFirstRunBots } from '../../lab/board-fixtures';
 import { botsAt, botsPartShown, mountBotsPart } from './bots';
 import { ledger, writeLedger } from './ledger';
@@ -63,5 +65,47 @@ describe('scene: the boopis bot\'s part', () => {
     expect(box.querySelector('[data-ob="rules"]')).toBeTruthy();
     expect(box.querySelectorAll('[data-ob="rules"] [data-rule-switch]').length).toBeGreaterThan(0);
     expect(box.textContent).toContain('read keys or pay unasked');
+  });
+});
+
+describe('the team, as the host tells it (ADR-0069)', () => {
+  /** the first run's provider with the boopis bot's propose and the plan's build put in the test's hands */
+  function withHost(o: { propose?: () => Promise<string>; apply?: () => Promise<TeamPlan>; retry?: () => Promise<TeamPlan> }): { tell(e: ProposeProgress): void; plans: TeamPlan[] } {
+    const base = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { onboarding: NonNullable<DataProvider['onboarding']>; teamPlans: NonNullable<DataProvider['teamPlans']> };
+    let tell: (e: ProposeProgress) => void = () => undefined;
+    const plans: TeamPlan[] = [FIRST_RUN_PLAN];
+    setProvider({ ...base, onboarding: { ...base.onboarding, ...(o.propose ? { propose: o.propose } : {}), proposing: (fn) => { tell = fn; return () => undefined; } },
+      teamPlans: { ...base.teamPlans, list: () => Promise.resolve(plans), ...(o.apply ? { apply: o.apply } : {}), ...(o.retry ? { retry: o.retry } : {}) } });
+    return { tell: (e) => { tell(e); }, plans };
+  }
+  it('while the boopis bot puts the team together, its steps show in a live line; a propose that failed can be asked again', async () => {
+    let fail: (e: Error) => void = () => undefined;
+    const propose = vi.fn(() => new Promise<string>((_r, j) => { fail = j; }));
+    const h = withHost({ propose });
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount();
+    expect(box.querySelector('[data-ob-propose] .k7-status__phrase')?.textContent).toBe('Thinking');
+    h.tell({ state: 'tool', tool: 'Putting the team together', detail: 'kai', attempt: 1 }); await tick();
+    expect(box.querySelector('[data-ob-propose] .k7-status__phrase')?.textContent).toBe('Putting the team together · kai');
+    fail(new Error('boopis took too long to put a team together. Try again.')); await tick();
+    expect(box.querySelector('[data-ob="team"] .k7-ask__ask')?.textContent).toBe('boopis took too long to put a team together.');
+    box.querySelector<HTMLElement>('[data-ob="team"] [data-value="propose"]')?.click(); await tick();
+    expect(propose).toHaveBeenCalledTimes(2);
+  });
+  it('a build that failed shows the report and holds to try again; the retry that builds goes on to the rules', async () => {
+    const failed: TeamPlan = { ...FIRST_RUN_PLAN, state: 'failed', result: { summary: 'Made kai. moss could not be made.', made: 1, failed: 1, skipped: 1, warnings: [], done: [] } };
+    const retry = vi.fn(() => Promise.resolve({ ...FIRST_RUN_PLAN, hash: 'p-crew-2', retryOf: FIRST_RUN_PLAN.hash, state: 'applied' as const, result: { summary: 'Made moss and iris.', made: 2, failed: 0, skipped: 0, warnings: [], done: [] } }));
+    const h = withHost({ apply: () => { h.plans.splice(0, 1, failed); return Promise.resolve(failed); }, retry });
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount();
+    await vi.waitFor(() => { expect(box.querySelector('[data-ob="team"] [data-value="build"]')).toBeTruthy(); });
+    const card = box.querySelector<HTMLElement>('[data-ob="team"]') as HTMLElement;
+    card.querySelector('[data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
+    await vi.waitFor(() => { expect(box.querySelector('[data-ob="team"] [data-value="retry"]')).toBeTruthy(); });
+    const now = box.querySelector<HTMLElement>('[data-ob="team"]') as HTMLElement;
+    expect(now).toBe(card);   /* the same card, patched */
+    expect(now.textContent).toContain('Made kai. moss could not be made.');
+    expect(now.querySelector('.k7-ask__answers [data-value="retry"]')?.textContent).toContain('Hold to try again');
+    now.querySelector('[data-value="retry"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
+    expect(retry).toHaveBeenCalledWith(FIRST_RUN_PLAN.hash);
+    await vi.waitFor(() => { expect(box.querySelector('[data-ob="rules"]')).toBeTruthy(); });
   });
 });
