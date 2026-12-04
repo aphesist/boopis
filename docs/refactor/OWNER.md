@@ -27,6 +27,8 @@ Verbatim, with dates. They rank first among this pass's sources (PLAN.md section
 - Q-5 (disclosure reveal), relayed by the lead: "slides open, everything should feel smooth."
 - Direction: "here are two video examples from instagram reels, but base yourself on how modern interfaces feel. especially apple's. use those rules throughout the app" (two reels of motion and styling rules; their captions as the lead paraphrased them are in LEDGER.md rows L-motion-4 to L-motion-10 and QUESTIONS.md Q-8, Q-9)
 
+- New bot popup, shape grid and the selection ring, relayed by the lead (4 Dec): "make the shapes the bots themselves, not just a shape. like how grokbot does it. also that circle thing that appears when something is selected (the focus circle) should be redone to something more modular and that actually works most of the ime (for example, here it doesn't really work, a simple clearer gray bg behind the icon would work better i think, or making the shape itself "bigger" because it's selected while changing nothing else visually). my point is, there's clearly a better, cleaner way to do most of these "selected" states than simply copy and pasting the same accent circle over what is selected." Split by the lead: shapes as bots go to the feature track (bots lock); the selected-state standard is the light pass's (Q-10, L-code-17).
+
 ## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and REPASS)
 
 - No visible orb is ever redrawn; an orb morphs in place.
