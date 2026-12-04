@@ -92,5 +92,9 @@
     "src/modules/shell/regions.ts": [1, "re-renders a mounted region; no row yet"],
     "src/modules/store/policy.ts": [1, "re-renders a mounted region; no row yet"],
     "src/modules/store/view.ts": [1, "re-renders a mounted region; no row yet"]
+  },
+  "SEL": {
+    "src/components/v7/swatches/swatches.css": [1, "L-code-17"],
+    "src/components/v7/tiles/tiles.css": [2, "L-code-17"]
   }
 }
