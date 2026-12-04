@@ -1,0 +1,72 @@
+{
+ "almost-done@dark": {
+  "sha": "4016bdf27de0766d10267db8665e77624cae4cc0",
+  "w": 344,
+  "h": 50
+ },
+ "almost-done@light": {
+  "sha": "772868df49dec3e74752db0a910ca5d47013bab7",
+  "w": 344,
+  "h": 50
+ },
+ "complete@dark": {
+  "sha": "10cf4e74ee9262612663b4c74d3a6e1d44905d18",
+  "w": 344,
+  "h": 50
+ },
+ "complete@light": {
+  "sha": "43bc61ef567da89f0c3b142cfc5ca254d76b2cb2",
+  "w": 344,
+  "h": 50
+ },
+ "indeterminate@dark": {
+  "sha": "ff57468356f9bee9e5b8971191c59849e8be4b6c",
+  "w": 344,
+  "h": 28
+ },
+ "indeterminate@light": {
+  "sha": "5d4fec7f219dd3c7b18f5831899c09441e6e45ca",
+  "w": 344,
+  "h": 28
+ },
+ "long-label@dark": {
+  "sha": "342f14e5ba69901062feb1e89e93218c52d9fa80",
+  "w": 264,
+  "h": 66
+ },
+ "long-label@light": {
+  "sha": "e7700180d8768a5cee6f76855447ace9d1a2c6af",
+  "w": 264,
+  "h": 66
+ },
+ "reduced-motion@dark": {
+  "sha": "5134a7e46fbb3c030d94852c4d9646779baff1d0",
+  "w": 344,
+  "h": 70
+ },
+ "reduced-motion@light": {
+  "sha": "4a90b90c5f3e223eac2864f958e872e29c8f014c",
+  "w": 344,
+  "h": 70
+ },
+ "start@dark": {
+  "sha": "ba704913596ae4719a4eee0e27225913c7914b81",
+  "w": 344,
+  "h": 50
+ },
+ "start@light": {
+  "sha": "0344317aaf946c1cc1e5e6a49321ed743c8fc579",
+  "w": 344,
+  "h": 50
+ },
+ "typical@dark": {
+  "sha": "e82507dca2462661cb97d737dfb14d4c2ba140d8",
+  "w": 344,
+  "h": 50
+ },
+ "typical@light": {
+  "sha": "7a34e706df218b01e8ee2e7af4dd4f6cca320fd9",
+  "w": 344,
+  "h": 50
+ }
+}
