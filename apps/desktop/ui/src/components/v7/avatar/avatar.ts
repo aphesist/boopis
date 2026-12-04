@@ -33,8 +33,8 @@ export function avatar(o: AvatarOpts): string {
 }
 /** members as the boards stack them (kit.js `stack`): each at rest, two thirds of an orb apart in whole pixels, the first underneath;
     `surface` is the token of what they sit on (their eyes are cut to it), `rest` the rest pose of a rest surface (the sidebar's rows) */
-export function kitStack(members: readonly BotLike[], size: number, o: { surface?: string; rest?: boolean; label?: string; max?: number; extra?: number } = {}): string {
-  return stack({ members: members.map((m) => ({ ...m, state: 'idle', attention: null })), size, still: !o.rest, tip: false, step: Math.round((size * 2) / 3), orb: { mode: 'fixed', ...(o.rest ? { rest: true } : {}), ...(o.surface ? { surface: o.surface } : {}) }, ...(o.label ? { label: o.label } : {}), ...(o.max ? { max: o.max } : {}), ...(o.extra ? { extra: o.extra } : {}) });
+export function kitStack(members: readonly BotLike[], size: number, o: { surface?: string; rest?: boolean; label?: string; max?: number; extra?: number; state?: string } = {}): string {
+  return stack({ members: members.map((m) => ({ ...m, state: o.state ?? 'idle', attention: null })), size, still: !o.rest && !o.state, tip: false, step: Math.round((size * 2) / 3), orb: { mode: 'fixed', ...(o.state ? { live: true } : {}), ...(o.rest ? { rest: true } : {}), ...(o.surface ? { surface: o.surface } : {}) }, ...(o.label ? { label: o.label } : {}), ...(o.max ? { max: o.max } : {}), ...(o.extra ? { extra: o.extra } : {}) });
 }
 /** a bot's colour as text in each theme (theme.ts botText), for the CSS to pick */
 export const botColours = (hex: string): string => '--bot-dark:' + botText(hex, 'dark') + ';--bot-light:' + botText(hex, 'light');

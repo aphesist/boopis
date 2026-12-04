@@ -15,7 +15,7 @@
 import { emit } from '../../core/bus';
 import { reduced, tokenMs } from '../../core/dom';
 import { reasonOf } from '../../core/reason';
-import { announce, kit, oc, repaintLook, rollLook } from '@boopis/ui';
+import { announce, DONE_HOLD_MS, kit, oc, repaintLook, rollLook } from '@boopis/ui';
 import { data } from '../../data';
 import { logger } from '../../core/log';
 const log = logger('new-bot');
@@ -141,7 +141,7 @@ function celebrate(f: Flow): void {
   const sel = '.ui-orb[data-bot="' + f.id + '"] > orb-avatar';
   botWork(f.id, null);
   for (const o of document.querySelectorAll<HTMLElement>(sel)) if (!o.closest('[data-iv-busy]')) setReact(o, 'happy');
-  window.setTimeout(() => { for (const o of document.querySelectorAll<HTMLElement>(sel)) if (!f.busy && o.dataset['base'] === 'happy') setReact(o, 'idle'); updateRow(f.id); }, 1400);
+  window.setTimeout(() => { for (const o of document.querySelectorAll<HTMLElement>(sel)) if (!f.busy && o.dataset['base'] === 'happy') setReact(o, 'idle'); updateRow(f.id); }, DONE_HOLD_MS);
 }
 
 /** play `target` from where `from` stood to where it stands (transform only, on the compositor): the popup's orb becomes it; reduced

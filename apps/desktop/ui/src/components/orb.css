@@ -6,6 +6,11 @@
 .ui-orb[data-render] > orb-avatar { position: absolute; left: 0; top: 0; width: calc(var(--r) * 1px); height: calc(var(--r) * 1px); transform-origin: 0 0; transform: scale(calc(var(--o) / var(--r))); }
 .ui-orb > .ui-dot--flag { position: absolute; right: 0; top: 0; }
 .ui-orb[data-size="l"] > .ui-dot--flag { right: 1px; top: 1px; }
+/* the thinking pulse's side discs (orb-follow.ts): the bot's colour beside its shrunken body, for the pulse's length (MOTION-SPEC 4.2) */
+.ui-orb[data-dots]::before, .ui-orb[data-dots]::after { content: ''; position: absolute; top: 39%; width: 22%; height: 22%; border-radius: var(--r-pill); background: var(--orb-ink); opacity: 0; pointer-events: none; animation: ui-orb-dots var(--orb-dots-t) linear both; }
+.ui-orb[data-dots]::before { left: 5%; }
+.ui-orb[data-dots]::after { right: 5%; }
+@keyframes ui-orb-dots { 0% { opacity: 0; transform: scale(0); } 38%, 53% { opacity: .6; transform: scale(1); } 100% { opacity: 0; transform: scale(0); } }
 .ui-orb-btn { appearance: none; display: inline-grid; place-items: center; padding: 0; margin: 0; border: 0; border-radius: var(--r-pill); background: transparent; cursor: pointer; }
 .ui-orb-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .ui-orb-btn[aria-pressed="true"], .ui-orb-btn[aria-current="true"] { box-shadow: 0 0 0 1.5px var(--brass); }

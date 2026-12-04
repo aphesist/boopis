@@ -12,6 +12,7 @@ import { onReducedChange, reduced } from '../../core/dom';
 import { logger } from '../../core/log';
 import { installOrbRuntime, setHoldBridge } from '../orb-runtime';
 import { definePose } from '../orb-pose';
+import { defineStates } from '../orb-states';
 import { ORB_CALLS } from './protocol';
 import type { FromWorker, RectLike, StyleSnap, ToWorker } from './protocol';
 
@@ -169,6 +170,7 @@ type OrbStatics = { observedAttributes?: string[]; quality?: unknown; qualityLev
 async function loadMain(): Promise<void> {
   await import('../../../vendor/orb-avatar.min.js');
   definePose((window as unknown as { OrbAvatar?: Parameters<typeof definePose>[0] }).OrbAvatar);
+  defineStates((window as unknown as { OrbAvatar?: Parameters<typeof defineStates>[0] }).OrbAvatar);
   installOrbRuntime();
 }
 
@@ -203,6 +205,7 @@ export async function setupOrbs(): Promise<OrbMode> {
       const statics = await loadStatics();
       if (!statics) throw new Error('the vendored build defined no <orb-avatar>');
       definePose(statics as Parameters<typeof definePose>[0]);   /* the page's statics list the reaction too */
+      defineStates(statics as Parameters<typeof defineStates>[0]);
       worker = w;
       w.onmessage = (e: MessageEvent<FromWorker>): void => { if (e.data.t === 'quality') orbState.level = e.data.level; };
       w.onerror = (e): void => { log.error('the orb worker failed', e.message); };

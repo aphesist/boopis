@@ -57,7 +57,7 @@ export interface StackOpts {
   /** the v7 kit's stacks (the approved boards' kit.js `stack`): neighbours a whole number of pixels apart, two thirds of an orb
       rounded (16 for 24, 11 for 16), and how each orb is drawn (at rest on a rest surface, its eyes cut to the surface it sits on) */
   step?: U<number>;
-  orb?: U<Pick<import('./orb').OrbOpts, 'rest' | 'surface' | 'mode'>>;
+  orb?: U<Pick<import('./orb').OrbOpts, 'rest' | 'surface' | 'mode' | 'live'>>;
 }
 
 /** "atlas", "atlas and nina", "atlas, nina and kai" */
