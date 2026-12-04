@@ -52,7 +52,7 @@ function askAfter(): void {
   if (!sentinel?.isConnected) {
     sentinel = document.createElement('div');
     sentinel.setAttribute('aria-hidden', 'true');
-    sentinel.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;contain:strict';
+    sentinel.style.cssText = 'position:fixed;left:0;top:0;width:var(--hl, 1px);height:var(--hl, 1px);opacity:0;pointer-events:none;contain:strict';
     document.body.append(sentinel);
   }
   ro.unobserve(sentinel);
