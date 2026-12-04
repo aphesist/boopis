@@ -613,3 +613,79 @@ jobs:
           name: lab-orbs-report
           path: apps/desktop/ui/lab-report-orbs/
           retention-days: 14
+
+  journeys:
+    # Q4 (docs/refactor/PLAN.md section 7): the journeys J1-J16 on the e2e build (mock provider), one engine per job and one journey at a
+    # time, since they share the CPU. BLOCKING: a goal that passes must keep passing, a listed one may only start passing (then the red
+    # list is lowered), and the numbers may not regress over 10% past a noise floor. Baselines are per runner class and recorded here,
+    # from this job's artefact (tests/perf/README.md, "Q4 in CI"). WebKitGTK's frame numbers on a shared runner are reported, not held.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: chromium
+            passes: timing,rest,sample,reduced
+            numbers: block
+          - engine: webkit-cpu
+            passes: timing,rest,sample,probe
+            numbers: report
+    defaults:
+      run:
+        working-directory: apps/desktop/ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/ui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium (cached by Playwright's version)
+        if: matrix.engine == 'chromium'
+        id: pw-version
+        run: echo "v=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: matrix.engine == 'chromium'
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu-24.04-${{ steps.pw-version.outputs.v }}
+      - run: pnpm exec playwright install --with-deps chromium
+        if: matrix.engine == 'chromium' && steps.pw-cache.outputs.cache-hit != 'true'
+      - run: pnpm exec playwright install-deps chromium
+        if: matrix.engine == 'chromium' && steps.pw-cache.outputs.cache-hit == 'true'
+      # the system Python's gi with WebKit2 4.1, Xvfb, XTest for the wheel clicks; ffmpeg is the grab (strips are skipped here)
+      - name: WebKitGTK, PyGObject and Xvfb
+        if: matrix.engine == 'webkit-cpu'
+        run: sudo apt-get update && sudo apt-get install -y gir1.2-webkit2-4.1 python3-gi xvfb libxtst6 ffmpeg
+      - run: pnpm exec vite build --mode e2e
+      # timing three times (a median of two is the worse run), no strips; about 25 minutes for Chromium, 40 for WebKitGTK
+      - name: the journeys J1-J16
+        run: >-
+          node tests/perf/run.mjs --journeys --engines ${{ matrix.engine }} --passes ${{ matrix.passes }} --repeat 3
+          --python /usr/bin/python3 --out q4-report/journeys-${{ matrix.engine }}.json
+      - name: goals against the red list, numbers against the baseline (runner class gha-ubuntu-24.04)
+        id: check
+        continue-on-error: true
+        run: node tests/perf/journey-check.mjs --dir q4-report --engines ${{ matrix.engine }} --class gha-ubuntu-24.04 --numbers ${{ matrix.numbers }}
+      # a finding must come back: the journeys it names run once more, and only what fails twice fails the job (no list: no baseline)
+      - name: the journeys with a finding, once more
+        if: steps.check.outcome == 'failure'
+        run: |
+          j=$(cat q4-report/q4-retry-${{ matrix.engine }}.txt 2>/dev/null || true)
+          if [ -z "$j" ]; then exit 1; fi
+          node tests/perf/run.mjs --scenarios "$j" --engines ${{ matrix.engine }} --passes ${{ matrix.passes }} --repeat 3 \
+            --python /usr/bin/python3 --out q4-report/retry/journeys-${{ matrix.engine }}.json
+          node tests/perf/journey-check.mjs --dir q4-report/retry --journeys "$j" --engines ${{ matrix.engine }} --class gha-ubuntu-24.04 \
+            --numbers ${{ matrix.numbers }}
+      # the report, the check's verdict and the baseline this run would record (baseline/<class>/), for a maintainer to commit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: q4-journeys-${{ matrix.engine }}
+          path: apps/desktop/ui/q4-report/
+          retention-days: 30

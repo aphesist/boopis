@@ -2,6 +2,7 @@
    findings, J15's rest, the strips and the variant table. node tests/perf/journey-report.mjs DIR (holds journeys-<engine>.json). */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { g1, g2, g3, g4 } from './journey-goals.mjs';
 
 const dir = process.argv[2] || '.';
 const ENGINES = ['chromium', 'webkit-cpu', 'webkit'];
@@ -11,35 +12,6 @@ const NAMES = Array.from({ length: 16 }, (_, i) => 'j' + (i + 1));
 const base = (e, n) => (data[e].variants.baseline || {})[n];
 const pf = (ok) => (ok === null ? 'unknown' : ok === undefined ? 'n/a' : ok ? 'pass' : '**fail**');
 const L = [];
-const longOf = (j) => (j.timing && j.timing.long ? j.timing.long : j.probe && !j.probe.error ? { count: j.probe.long, max: j.probe.longMax, probe: true } : null);
-
-/* without long-task data G1 cannot pass: it fails on frames, or reads unknown (AGENTS.md invariant 5) */
-function g1(j) {
-  const t = j.timing; if (!t || !t.runs) return ['error: ' + (t && t.error || 'no run').slice(0, 80), undefined];
-  const lg = longOf(j), frames = t.over20 === 0 && t.pctOver <= 5;
-  const ok = !frames ? false : lg ? lg.max <= 50 : null;
-  const longText = lg ? lg.count + (lg.count ? ' (max ' + lg.max + ')' : '') + (lg.probe ? ' probe' : '') : 'unknown';
-  return [`p95 ${t.p95} / max ${t.max} ms, >20 ms: ${t.over20}, over budget ${t.pctOver}%, long ${longText}`, ok];
-}
-function g2(j) {
-  const s = j.sample; if (!s) return ['-', undefined]; if (s.error) return ['error: ' + s.error.slice(0, 80), undefined];
-  const g = s.g2; if (g.minSteps === null) return ['nothing moved', undefined];
-  const ok = g.minSteps >= 5 && g.maxJump <= 24 && (g.maxFirst ?? 0) <= 1 && !g.pops.length;
-  return [`steps min ${g.minSteps}, jump max ${g.maxJump} px, first change frame ${g.maxFirst ?? '-'}, snaps ${g.snaps.length}, late ${g.pops.length}`, ok];
-}
-function g3(j) {
-  const g = j.timing && j.timing.g3; if (!g) return ['', undefined];
-  return [`${g.sharePct}% of frames moved, max/median step ${g.maxOverMedian} (${g.maxStep}/${g.medianStep} px)`, g.sharePct >= 90 && g.maxOverMedian <= 2];
-}
-/* the orb drift is exempt (owner, 4 Dec): G4 is judged on everything else; the orbs' own main-thread scheduling is shown beside it */
-function g4(j) {
-  const g = j.rest && j.rest.g4; if (!g) return ['', undefined];
-  const o = g.other, msgs = g.toWorker + g.fromWorker;
-  return [`everything but the orbs: rAF ${o.raf}, timers ${o.timers}, message ports ${o.ports}, infinite animations ${g.infinite}; ` +
-    `the orbs on the page: rAF ${g.orbs.raf}, timers ${g.orbs.timers}; worker messages ${msgs} (10 s, ${g.orbsInView} orbs in view)`,
-  o.raf === 0 && o.timers === 0 && o.ports === 0 && g.infinite === 0];
-}
-
 const first = Object.values(data)[0];
 L.push('# Journeys baseline (P0)', '');
 L.push(`Measured ${first ? first.when.slice(0, 10) : '?'} by \`apps/desktop/ui/tests/perf\` (\`run.mjs --journeys\`), the e2e build on the mock provider, ` +

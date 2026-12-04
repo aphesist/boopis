@@ -1,7 +1,7 @@
 # WebKitGTK perf harness
 
 Frame times of the built UI in the engine Tauri really uses on Linux (WebKitGTK), next to Chromium for comparison.
-Not in CI. Run from `apps/desktop/ui`:
+The scenarios are not in CI; the journeys are (Q4, below). Run from `apps/desktop/ui`:
 
 ```sh
 pnpm perf:webkit                                   # every scenario, WebKitGTK as the owner runs it, WebKitGTK default, Chromium
@@ -167,6 +167,42 @@ node tests/perf/journey-report.mjs $S     # journeys.md from journeys-<engine>.j
 - Wheel input: Chromium through CDP `Input.synthesizeScrollGesture` (a mouse-wheel gesture at the notches' speed, which Chromium
   plays per frame); WebKitGTK through real X wheel clicks (XTest buttons 4 and 5, one every 40 ms).
 - J12 opens `?firstrun=welcome` (the e2e build's scripted first run). J14's maximise is a one-step resize: Xvfb has no window manager.
+
+## Q4 in CI (`journey-check.mjs`, `journey-goals.mjs`, `baselines/`)
+
+PLAN section 7 Q4 and section 8 P1: the `journeys` job in `.github/workflows/ci.yml` runs J1-J16 once per engine (`chromium`, and
+`webkit-cpu` under Xvfb), one journey at a time, timing three times (the median of two would be the worse run), no strips, and uploads the JSON, the verdict and a candidate baseline
+as the artefact `q4-journeys-<engine>`. Then the check:
+
+```sh
+node tests/perf/journey-check.mjs --dir q4-report --engines chromium --class gha-ubuntu-24.04            # the gate
+node tests/perf/journey-check.mjs --dir q4-report --engines chromium --class local --init                 # record a baseline
+node tests/perf/journey-check.mjs --dir q4-report --engines chromium --class local --write                # lower the red list
+```
+
+- Goals, per journey and engine: G1-G4 as in journeys.md, and R3 (no snap or jump over 24 px), R8 (the G4 counts), R9 (nothing
+  moves again after it settled), R10 (Chromium: nothing snaps under reduced motion). Each is pass, fail, unknown, n/a or error.
+- The red list (`baselines/<class>/journeys-<engine>.json`, `red`) lists every goal that does not pass today, as `journey goal`. A
+  listed goal may stay failing or start passing; when it passes the check fails as `stale` until the list is lowered with
+  `--write`, as with `scripts/check-structure.mjs`. A goal not listed must pass (or stay n/a); unknown and error never pass.
+  `flaky` marks a goal that passed in one of the recorded runs and failed in another: it is counted and allowed either way.
+- Numbers (`numbers`): p95, frames over 20 ms, % over budget, G3's largest step over the median, and G4's count at rest. A number
+  regresses when it is more than 10% over the baseline AND more than its noise floor: 2 ms on p95, 2 frames over 20 ms, 1 point
+  (or two frames' share of a short journey) of % over budget, 0.5 on G3's ratio, nothing on G4's count (exact: any growth). The
+  maximum frame and the long-task numbers are judged by G1 only: one stray frame moves them by more than any floor.
+- Baselines are per runner class: a developer box is not a CI runner. `--class local` is a developer box; CI uses `gha-ubuntu-24.04`.
+  A class with no baseline fails and leaves the file to commit in `<dir>/baseline/<class>/`. Record CI's from CI itself, from at least
+  three runs (`--init --dir r1,r2,r3`, each a downloaded artefact): a goal is listed if it failed in any, `flaky` if it also passed in
+  one, and a number is the worst seen. Fewer runs flake: on the box that recorded `local`, three unchanged Chromium runs flipped G1
+  on six journeys (one frame over 20 ms or not) and moved J2's and J14's p95 from 16.8 to 50 ms. A baseline from another engine
+  build (a new Chromium or WebKitGTK) has its numbers reported, not held, until `--refresh` re-records them.
+- A finding must come back. The check writes the journeys it names to `q4-retry-<engine>.txt`; CI runs just those once more and
+  fails only if the second check (`--journeys` that list) fails too. A real regression reproduces; a stray slow frame rarely does.
+- `webkit-cpu` blocks on the goals only (`--numbers report`): WebKitGTK's rAF under Xvfb is not tied to a display and its frame times
+  on a shared runner swing by more than 10%. Its regressions are printed and kept in `q4-check-webkit-cpu.json`.
+- Not measured yet, printed as such in every check: R4 (exit frames), R11 (a trace against MOTION-SPEC), and R10 in WebKitGTK.
+  Each has a LEDGER.md row.
+- `--variants slow-panel` adds 30 ms of busy script to every title-pill click (J6): the check must fail on it.
 
 ## Scenarios (`scenarios.js`)
 
