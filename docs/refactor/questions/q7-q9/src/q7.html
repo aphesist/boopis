@@ -1,0 +1,40 @@
+<!doctype html><html data-ui="v7" data-theme="dark"><head><title>q7</title>
+<script type="module">
+import { head } from './shell.js'; document.head.insertAdjacentHTML('beforeend', head);
+</script><link rel="stylesheet" href="/shared.css"></head><body><div id="shot"></div>
+<script type="module">
+import { kit } from '/kit/boopis-ui.js';
+import { installStepper, cursorAt, CURSOR } from './shell.js';
+const h = kit.html;
+const inner = () =>
+  '<div class="btns">' + h.button({ label: 'Continue', variant: 'primary' }) + h.button({ label: 'Cancel' }) + h.button({ label: 'Skip', variant: 'ghost' }) + '</div>' +
+  '<div>' + [
+    h.listRow({ title: 'Fix the login redirect', branch: 'fix/login', time: '2m' }),
+    h.listRow({ title: 'Plan the release notes', sub: 'waiting', time: '1h' }),
+    h.listRow({ title: 'Review pull request 482', branch: 'feat/queue', time: '3h' })].join('') + '</div>' +
+  '<div class="pad">' + h.optionRow({ label: 'Ask each time', meaning: 'You approve every change.', chosen: true }) + h.optionRow({ label: 'Allow reads', meaning: 'Reading files never asks.' }) + '</div>';
+const caps = ['<b>a) Today</b>Colour fades over 100 to 120 ms', '<b>b) Colour changes at once</b>No fade on background or text colour'];
+const shot = document.getElementById('shot');
+shot.innerHTML = caps.map((c, i) => '<div class="panel" data-p="' + i + '"><div class="cap">' + c + '</div>' + inner() + '<div class="cur">' + CURSOR + '</div></div>').join('');
+const style = document.createElement('style');
+style.textContent = '.panel[data-p="1"] :is(.k7-btn, .k7-lrow, .k7-orow) { transition: none !important; }';
+document.head.append(style);
+// Hover targets per panel: 3 buttons, 3 list rows, 2 option rows.
+const sel = '.k7-btn, .k7-lrow, .k7-orow';
+const panels = [...shot.querySelectorAll('.panel')];
+panels.forEach((p, pi) => p.querySelectorAll(sel).forEach((el) => el.setAttribute('data-hv', String(pi * 8 + [...p.querySelectorAll(sel)].indexOf(el)))));
+installStepper();
+const rel = (p, el) => { const a = p.getBoundingClientRect(), b = el.getBoundingClientRect(); return { x: b.left - a.left + b.width * 0.45, y: b.top - a.top + b.height * 0.5 }; };
+const first = panels[0], t = [...first.querySelectorAll(sel)].map((el) => rel(first, el));
+// order of visits: out, Continue, Cancel, Skip, row1, row2, row3, option1, option2, out
+const out0 = { x: 322, y: 130 }, out1 = { x: 322, y: 380 };
+const route = [[0, out0], [0.5, t[0]], [1.2, t[0]], [1.4, t[1]], [2.0, t[1]], [2.2, t[2]], [2.7, t[2]], [3.0, t[3]], [3.3, t[3]], [3.5, t[4]], [3.8, t[4]], [4.0, t[5]], [4.3, t[5]], [4.6, t[6]], [5.2, t[6]], [5.4, t[7]], [6.0, t[7]], [6.3, out1], [6.8, out1]].map(([tt, p]) => ({ t: tt, x: p.x, y: p.y }));
+const rects = panels.map((p) => [...p.querySelectorAll(sel)].map((el) => { const a = p.getBoundingClientRect(), b = el.getBoundingClientRect(); return { l: b.left - a.left, r: b.right - a.left, t: b.top - a.top, b: b.bottom - a.top }; }));
+window.frame = (T) => {
+  const c = cursorAt(route, T), hover = [];
+  panels.forEach((p, pi) => { p.querySelector('.cur').style.transform = 'translate(' + c.x + 'px,' + c.y + 'px)'; rects[pi].forEach((r, i) => { if (c.x >= r.l && c.x <= r.r && c.y >= r.t && c.y <= r.b) hover.push(pi * 8 + i); }); });
+  return { hover, active: [] };
+};
+window.TOTAL = 6.8;
+window.ready = true;
+</script></body></html>
