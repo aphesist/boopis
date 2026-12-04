@@ -7,11 +7,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, serve, startServers, OUT } from '../lib.mjs';
 import { VARIANTS } from './variants.mjs';
+import { JOURNEYS, runJourneys } from './journey-run.mjs';
 
 const require = createRequire(import.meta.url);
 void require;
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SCENARIOS_JS = join(HERE, 'scenarios.js');
+/* the in-page code: the scenarios and the frame recorder, then the journey instruments and the journeys */
+const SCENARIOS_JS = join(OUT, 'perf', '.inpage.js');
+mkdirSync(join(OUT, 'perf'), { recursive: true });
+writeFileSync(SCENARIOS_JS, ['scenarios.js', 'journeys.js', 'journey-list.js'].map((f) => readFileSync(join(HERE, f), 'utf8')).join('\n'));
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
 if (opt('help', false)) {
@@ -34,13 +38,19 @@ if (opt('help', false)) {
   --query orbs=main             query string for the page (orbs=main keeps the orbs on the main thread, orbs=worker insists on the worker)
   --probe                       also measure main-thread work per frame with a message-channel probe (WebKitGTK reports no task time);
                                 it perturbs the frame times, so run it apart from the fps numbers
+  --journeys                    the journeys J1-J16 (PLAN.md section 5), each in a fresh page; same as --scenarios j1,...,j16
+  --passes timing,sample        journeys only: timing (frames, long tasks, scroll, rest; --repeat times), sample (mover positions per
+                                frame, the animation and scroller audits), strip (frame strips), probe (WebKitGTK long tasks from the
+                                busy probe), reduced (Chromium, prefers-reduced-motion: reduce, positions per frame)
+  --strips DIR                  where the strip pass writes <engine>/<journey>.jpg
+  --out FILE                    journeys only: the trimmed JSON (default test-results/perf/journeys-<engine>.json per engine)
   --label name                  tag for the JSON written to test-results/perf/
   --json                        print JSON only`);
   process.exit(0);
 }
 const engines = String(opt('engines', 'webkit-cpu,webkit,chromium')).split(',');
 const WEBKIT_ENV = { 'webkit-cpu': { WEBKIT_DISABLE_DMABUF_RENDERER: '1' }, webkit: {}, 'webkit-shm': { WEBKIT_DMABUF_RENDERER_FORCE_SHM: '1' }, 'webkit-nocomp': { WEBKIT_DISABLE_COMPOSITING_MODE: '1' } };
-const scenarios = String(opt('scenarios', 'idle,dock-morph,dock-magnify,dock-pages,dock-keys,dock-session,create-bot,tab-switch,resize')).split(',');
+const scenarios = opt('journeys', false) ? JOURNEYS : String(opt('scenarios', 'idle,dock-morph,dock-magnify,dock-pages,dock-keys,dock-session,create-bot,tab-switch,resize')).split(',');
 const variants = String(opt('variants', 'baseline')).split(',');
 const repeat = +opt('repeat', 1), scale = +opt('scale', 2), W = +opt('width', 1800), H = +opt('height', 1125);
 const label = String(opt('label', 'run'));
@@ -74,40 +84,50 @@ const scenariosSrc = readFileSync(SCENARIOS_JS, 'utf8');
 const results = {};   /* engine -> variant -> scenario -> stats */
 
 /* async on purpose: the static server runs in this process, and a blocking spawn would starve the page it has to serve */
-async function webkitOnce(eng, variant, names, tmp) {
+/* x: a journey cell's extras: mode (timing, sample, strip), probe, query (the page's query string), ready (a boot condition), grab */
+async function webkitOnce(eng, variant, names, tmp, x = {}) {
   const v = VARIANTS[variant] ?? {};
-  const py = [PYTHON, join(HERE, 'webkit-runner.py'), '--url', url, '--scenarios', names.join(','), '--scenarios-js', SCENARIOS_JS, '--width', String(W), '--height', String(H), '--out', tmp, '--timeout', '400'];
+  const py = [PYTHON, join(HERE, 'webkit-runner.py'), '--url', x.query ? url + (url.includes('?') ? '&' : '?') + x.query : url, '--scenarios', names.join(','), '--scenarios-js', SCENARIOS_JS, '--width', String(W), '--height', String(H), '--out', tmp, '--timeout', String(x.timeout || 400)];
   const args = realDisplay ? py.slice(1) : ['-a', '-s', `-screen 0 ${W * scale}x${H * scale}x24`, ...py];
+  if (x.ready) args.push('--ready', x.ready);
+  if (x.grab) args.push('--grab', `${W * scale}x${H * scale}+0+0`, '--grab-clock');
   if (v.css) { writeFileSync(tmp + '.css', v.css); args.push('--css', tmp + '.css'); }
-  if (v.js || PROBE) { writeFileSync(tmp + '.js', (PROBE ? 'window.__perf.useProbe = true;\n' : '') + (v.js || '')); args.push('--js', tmp + '.js'); }
+  const pre = (PROBE || x.probe ? 'window.__perf.useProbe = true;\n' : '') + (x.mode ? `window.__perf.mode = '${x.mode}';\n` : '');
+  if (v.js || pre) { writeFileSync(tmp + '.js', pre + (v.js || '')); args.push('--js', tmp + '.js'); }
   rmSync(tmp, { force: true });
   const stderr = await new Promise((done) => {
     const env = { ...process.env, NO_AT_BRIDGE: '1', ...(realDisplay ? {} : { GDK_SCALE: String(scale), GDK_DPI_SCALE: '1' }), ...WEBKIT_ENV[eng], ...EXTRA_ENV };
     const child = spawn(realDisplay ? PYTHON : 'xvfb-run', args, { env, stdio: ['ignore', 'ignore', 'pipe'] });
     let err = ''; child.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
-    const t = setTimeout(() => child.kill('SIGKILL'), 450000);
+    const t = setTimeout(() => child.kill('SIGKILL'), (x.timeout || 400) * 1000 + 50000);
     child.on('close', () => { clearTimeout(t); done(err); });
   });
   if (!existsSync(tmp)) throw new Error('WebKitGTK run produced nothing: ' + stderr.slice(-600));
   const j = JSON.parse(readFileSync(tmp, 'utf8'));
   return j;
 }
-async function chromiumOnce(browser, variant, names) {
+async function chromiumOnce(browser, variant, names, x = {}) {
   const v = VARIANTS[variant] ?? {};
-  const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: scale });
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: scale, reducedMotion: x.reduced ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
+  const cdp0 = await ctx.newCDPSession(page), shots = [];
+  cdp0.on('Page.screencastFrame', (f) => { shots.push({ t: f.metadata.timestamp * 1000, data: f.data }); cdp0.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
   await page.addInitScript(() => { window.__perfPost = () => {}; });
   await page.exposeFunction('__perfNative', async (op, args) => {
-    if (op !== 'resize') return;
-    for (let i = 1; i <= args.steps; i++) { await page.setViewportSize({ width: Math.round(args.from + (args.to - args.from) * i / args.steps), height: H }); await page.waitForTimeout(args.ms); }
+    if (op === 'resize') for (let i = 1; i <= args.steps; i++) { await page.setViewportSize({ width: Math.round(args.from + (args.to - args.from) * i / args.steps), height: H }); await page.waitForTimeout(args.ms); }
+    /* a mouse-wheel gesture Chromium synthesises itself, per frame, at the notches' speed (Playwright's wheel steps are not animated) */
+    if (op === 'wheel') { await page.mouse.move(args.x, args.y); await cdp0.send('Input.synthesizeScrollGesture', { x: args.x, y: args.y, yDistance: -args.dy * args.steps, speed: Math.round(Math.abs(args.dy) * 1000 / args.ms), gestureSourceType: 'mouse', preventFling: true }); }
+    if (op === 'strip' && args.on) await cdp0.send('Page.startScreencast', { format: 'jpeg', quality: 80, maxWidth: W, maxHeight: H, everyNthFrame: 1 });
+    if (op === 'strip' && !args.on) await cdp0.send('Page.stopScreencast');
   });
   await page.addInitScript({ content: scenariosSrc });
   page.on('pageerror', (e) => console.error('pageerror', e.message));
-  await page.goto(url);
-  await page.waitForFunction(() => window.__hx && document.querySelector('#hx-dock .dk-row') && !document.getElementById('hx-app').classList.contains('is-booting'), null, { timeout: 30000 });
+  await page.goto(x.query ? url + (url.includes('?') ? '&' : '?') + x.query : url);
+  await page.waitForFunction(x.ready || (() => window.__hx && document.querySelector('#hx-dock .k7-dock__row') && !document.getElementById('hx-app').classList.contains('is-booting')), null, { timeout: 30000 });
   if (v.css) await page.addStyleTag({ content: v.css });
   if (v.js) await page.evaluate((s) => (0, eval)(s), v.js);
-  if (PROBE) await page.evaluate(() => { window.__perf.useProbe = true; });
+  if (PROBE || x.probe) await page.evaluate(() => { window.__perf.useProbe = true; });
+  if (x.mode) await page.evaluate((m) => { window.__perf.mode = m; }, x.mode);
   await page.waitForTimeout(1500);
   const out = { engine: 'chromium ' + browser.version(), scenarios: {}, info: await page.evaluate(() => window.__perf.info()) };
   const cdp = await ctx.newCDPSession(page);
@@ -116,7 +136,8 @@ async function chromiumOnce(browser, variant, names) {
   for (const n of names) {
     /* Chromium only: how the frame splits into layout, style recalculation and script (seconds from CDP, here in ms per frame) */
     const profiling = profileOf === n;
-    await page.evaluate(() => window.__perf.reset());
+    const journey = JOURNEYS.includes(n);
+    if (!journey) await page.evaluate(() => window.__perf.reset());
     if (profiling) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start'); }
     const m0 = await metrics();
     /* compositor frames actually drawn (viz's DrawAndSwap), for the loaded scenarios: a main thread stuck in a long task cannot
@@ -124,7 +145,7 @@ async function chromiumOnce(browser, variant, names) {
     const tracing = /-(load|stall)$/.test(n);
     const events = [];
     if (tracing) { cdp.on('Tracing.dataCollected', (e) => events.push(...e.value)); await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['viz', 'cc'] } }); }
-    const r = await page.evaluate((x) => { const sc = window.__perf.scenarios[x]; window.__perf.loadOn = !!sc.load; return window.__perf.record(sc.run).then((q) => { window.__perf.loadOn = false; return Object.assign(q, { name: x }); }); }, n);
+    const r = journey ? await page.evaluate((x) => window.__perf.run(x).catch((e) => ({ name: x, error: String(e && e.stack || e) })), n) : await page.evaluate((x) => { const sc = window.__perf.scenarios[x]; window.__perf.loadOn = !!sc.load; return window.__perf.record(sc.run).then((q) => { window.__perf.loadOn = false; return Object.assign(q, { name: x }); }); }, n);
     const m1 = await metrics();
     if (tracing) {
       const done = new Promise((res) => cdp.once('Tracing.tracingComplete', res));
@@ -140,12 +161,18 @@ async function chromiumOnce(browser, variant, names) {
     out.scenarios[n] = r;
   }
   out.info.after = await page.evaluate(() => window.__perf.info());
+  if (shots.length) out.shots = shots;
   await ctx.close();
   return out;
 }
 
 const browser = engines.includes('chromium') ? await chromium.launch({ args: ['--enable-precise-memory-info'] }) : null;
-mkdirSync(join(OUT, 'perf'), { recursive: true });
+if (scenarios.every((n) => JOURNEYS.includes(n))) {
+  await runJourneys({ engines, variants, names: scenarios, repeat, opt, W, H, scale, OUT, PYTHON, webkitOnce, chromiumOnce: (v, n, x) => chromiumOnce(browser, v, n, x) });
+  if (browser) await browser.close();
+  await srv.close();
+  process.exit(0);
+}
 const infos = {};
 for (const eng of engines) {
   results[eng] = {};

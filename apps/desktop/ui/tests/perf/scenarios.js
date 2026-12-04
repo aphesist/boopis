@@ -7,7 +7,9 @@
 (() => {
   if (window.__perf) return;
   const P = (window.__perf = { script: { raf: 0, ro: 0, ev: 0 }, marks: {}, flicker: null });
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  /* the harness's own timers stay off the app's timer count (journeys.js wraps setTimeout for G4) */
+  const st0 = window.setTimeout.bind(window);
+  const sleep = (ms) => new Promise((r) => st0(r, ms));
   const frames = (n) => new Promise((r) => { let i = 0; const f = () => (++i >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
   P.sleep = sleep;
 
@@ -16,6 +18,7 @@
   const raf0 = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (cb) => raf0((ts) => { const t = nowMs(); try { cb(ts); } finally { P.script.raf += nowMs() - t; } });
   const RO0 = window.ResizeObserver;
+  P.raf0 = raf0; P.RO0 = RO0; P.st0 = st0;
   if (RO0) {
     window.ResizeObserver = class extends RO0 {
       constructor(cb) { super((entries, obs) => { const t = nowMs(); try { cb(entries, obs); } finally { P.script.ro += nowMs() - t; } }); }
@@ -44,6 +47,7 @@
     return {
       frames: d.length, p50: +pct(d, 0.5).toFixed(1), p95: +pct(d, 0.95).toFixed(1), p99: +pct(d, 0.99).toFixed(1), max: +Math.max(0, ...d).toFixed(1),
       over8: d.filter((x) => x > 8.3 + TOL).length, over16: d.filter((x) => x > 16.7 + TOL).length, over33: d.filter((x) => x > 33.4 + TOL).length,
+      over20: d.filter((x) => x > 20).length, pctOver: +(100 * d.filter((x) => x > 16.7 + TOL).length / Math.max(1, d.length)).toFixed(1),
       busyMsPerFrame: +(busyMs / Math.max(1, d.length)).toFixed(2),
       fps: +(d.length / (sum / 1000 || 1)).toFixed(1), scriptMsPerFrame: +(scr / Math.max(1, d.length)).toFixed(2), wallMs: Math.round(wallMs)
     };
@@ -53,10 +57,11 @@
      and the paint a non-composited renderer does all run inside such tasks; what a compositor thread does does not.
      The probe is its own cost (a task every ~0.05 ms), so its numbers are for comparing builds, not absolutes. */
   P.busyProbe = () => {
-    const ch = new MessageChannel(); let on = true, last = nowMs(), busy = 0, n = 0;
-    ch.port1.onmessage = () => { if (!on) return; const t = nowMs(), g = t - last; last = t; n++; if (g > 0.4) busy += g; ch.port2.postMessage(0); };
+    const ch = new MessageChannel(); let on = true, last = nowMs(), busy = 0, n = 0, long = 0, longMax = 0;
+    /* a gap over 50 ms is a long task: WebKitGTK has no longtask observer */
+    ch.port1.onmessage = () => { if (!on) return; const t = nowMs(), g = t - last; last = t; n++; if (g > 0.4) busy += g; if (g > 50) { long++; longMax = Math.max(longMax, g); } ch.port2.postMessage(0); };
     ch.port2.postMessage(0);
-    return { stop: () => { on = false; ch.port1.close(); return { busy, n }; } };
+    return { stop: () => { on = false; ch.port1.close(); return { busy, n, long, longMax }; } };
   };
   /* a synthetic main-thread load (a 30 ms task every 200 ms) while a scenario runs: what a busy page does to its own motion */
   P.useProbe = false; P.loadOn = false; P.loadMs = 30; P.loadEvery = 200;
@@ -70,7 +75,7 @@
   P.record = async (fn) => {
     const ts = []; let on = true;
     const probe0 = P.useProbe ? P.busyProbe() : null, stopLoad = P.loadOn ? startLoad() : null;
-    const loop = (t) => { if (!on) return; ts.push(t); raf0(loop); };
+    const loop = (t) => { if (!on) return; ts.push(t); if (P.onFrame) P.onFrame(t); raf0(loop); };
     const s0 = { ...P.script }, t0 = nowMs();
     P.recording = true; P.clears.length = 0; P.flick = { blank: 0, frames: 0, orbs: new Set() };
     raf0(loop);
@@ -95,7 +100,8 @@
     const busy = probe0 ? probe0.stop() : { busy: 0 };
     await sleep(40);
     const r = stats(ts, nowMs() - t0, s0, { ...P.script }, probe0 ? Math.max(0, busy.busy - spent) : 0);   /* the synthetic load is not the page's work */
-    r.load = !!stopLoad;
+    r.load = !!stopLoad; r.t0 = t0;
+    if (probe0) { r.probeLong = busy.long; r.probeLongMax = +busy.longMax.toFixed(1); }
     r.canvasClears = P.clears.length;
     r.blankOrbFrames = P.flick.blank; r.blankOrbs = [...P.flick.orbs].slice(0, 12).join(',');
     r.qualityChanges = P.flick.q.length; r.qualityLog = P.flick.q.join(' ');
@@ -105,6 +111,7 @@
 
   /* ---- helpers on the app ---- */
   const H = () => window.__hx;
+  P.H = H; P.settle = (ms) => settle(ms);
   const dock = () => H().dock();
   const bots = () => H().data().bots.snapshot().bots;
   const settle = async (ms = 500) => { await sleep(ms); await frames(2); };
@@ -113,7 +120,7 @@
     if (H().state.tab !== 'session') H().setState({ tab: 'session' });
     if (d.state.card) d.closeSession();
     if (d.state.mode !== 'normal') d.setMode('normal');
-    if (d.state.page !== 'bots') d.goPage('bots');
+    if (d.goPage && d.state.page !== 'bots') d.goPage('bots');   /* the v7 dock has no pages */
     d.hover(null); document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 4, clientY: 4, pointerType: 'mouse' }));
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     await settle(700);
@@ -135,7 +142,7 @@
   S['dock-magnify'] = {
     label: 'dock: pointer sweeps across the bot row (hover magnification), 4 passes',
     run: async () => {
-      const row = document.querySelector('#hx-dock .dk-row'); if (!row) throw new Error('no dock row');
+      const row = document.querySelector('#hx-dock .k7-dock__row'); if (!row) throw new Error('no dock row');
       const r = row.getBoundingClientRect(), y = r.top + r.height / 2, x0 = r.left - 20, x1 = r.right + 20;
       const steps = 70; /* 70 events per pass at ~16 ms: a mouse at 60 Hz */
       for (let pass = 0; pass < 4; pass++) {
@@ -151,7 +158,7 @@
   S['dock-keys'] = {
     label: 'dock: arrow keys along the bot row and back (x2)',
     run: async () => {
-      const first = document.querySelector('#hx-dock .dk-bot'); first.focus({ preventScroll: true }); await sleep(250);
+      const first = document.querySelector('#hx-dock .k7-dock__orb'); first.focus({ preventScroll: true }); await sleep(250);
       for (let k = 0; k < 2; k++) for (const key of ['ArrowRight', 'ArrowLeft']) for (let i = 0; i < 8; i++) { keyOn(document.activeElement, key); await sleep(110); }
       document.activeElement.blur(); await sleep(300);
     }
@@ -187,11 +194,11 @@
   const stall = (ms) => { const t = nowMs(); while (nowMs() - t < ms) { /* a long task */ } };
   S['dock-pages-stall'] = { label: 'dock: switch pages x8, a 30 ms task 70 ms into each', run: async () => { const d = dock(); for (let k = 0; k < 2; k++) for (const p of ['run', 'wait', 'sched', 'bots']) { d.goPage(p); await sleep(70); stall(30); await sleep(560); } } };
   S['dock-morph-stall'] = { label: 'dock: expand, collapse, minimise, restore x3, a 30 ms task 70 ms into each', run: async () => { const d = dock(); for (let i = 0; i < 3; i++) for (const m of ['expanded', 'normal', 'minimal', 'normal']) { d.setMode(m); await sleep(70); stall(30); await sleep(630); } } };
-  P.run = async (name) => { await P.reset(); const sc = S[name]; if (!sc) throw new Error('no scenario ' + name); P.loadOn = !!sc.load; const r = await P.record(sc.run); P.loadOn = false; r.name = name; return r; };
+  P.run = async (name) => { if (S[name] && S[name].journey) return P.J.run(name); await P.reset(); const sc = S[name]; if (!sc) throw new Error('no scenario ' + name); P.loadOn = !!sc.load; const r = await P.record(sc.run); P.loadOn = false; r.name = name; return r; };
   P.names = () => Object.keys(S);
   P.info = () => {
     const os = [...document.querySelectorAll('orb-avatar')];
-    return { orbMode: window.__hx && window.__hx.orbs ? window.__hx.orbs.mode + (window.__hx.orbs.why ? ' (' + window.__hx.orbs.why + ')' : '') : '?', orbs: os.length, live: os.filter((o) => !o.hasAttribute('static') && o._visible && o._cw).length, canvasPx: os.filter((o) => !o.hasAttribute('static') && o._visible && o._cw).reduce((a, o) => a + o._cw * o._cw, 0), quality: window.OrbAvatar && window.OrbAvatar.qualityLevel, bots: bots().length, dpr: devicePixelRatio, w: innerWidth, h: innerHeight };
+    return { orbMode: window.__hx && window.__hx.orbs ? window.__hx.orbs.mode + (window.__hx.orbs.why ? ' (' + window.__hx.orbs.why + ')' : '') : '?', orbs: os.length, live: os.filter((o) => !o.hasAttribute('static') && o._visible && o._cw).length, canvasPx: os.filter((o) => !o.hasAttribute('static') && o._visible && o._cw).reduce((a, o) => a + o._cw * o._cw, 0), quality: window.OrbAvatar && window.OrbAvatar.qualityLevel, bots: window.__hx ? bots().length : 0, dpr: devicePixelRatio, w: innerWidth, h: innerHeight };
   };
   /* resolved by the host when a native step (a window resize) is done */
   const pending = new Map(); let seq = 0;

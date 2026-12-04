@@ -10,6 +10,8 @@ other Python on PATH (hence the explicit interpreter).
   --css FILE / --js FILE   a variant: a stylesheet and/or a script applied after the app has booted
   --width/--height     the window in CSS pixels; GDK_SCALE=2 in the environment makes it a 2x display
   --out FILE           the JSON result
+  --ready JS           the boot condition (default: the app booted with its dock row)
+  --grab-clock         with --grab: write <out>.nut with wall-clock timestamps (for the journeys' frame strips)
 """
 import argparse, json, sys, time
 import gi
@@ -29,6 +31,8 @@ ap.add_argument('--scenarios-js', required=True)
 ap.add_argument('--timeout', type=int, default=240)
 ap.add_argument('--grab', help='record the screen region WxH+X+Y (device pixels) with ffmpeg x11grab to this .mkv while the scenarios run')
 ap.add_argument('--grab-fps', type=int, default=30)
+ap.add_argument('--grab-clock', action='store_true')
+ap.add_argument('--ready', default="window.__hx && document.querySelector('#hx-dock .k7-dock__row') && !document.getElementById('hx-app').classList.contains('is-booting')")
 a = ap.parse_args()
 
 scenarios_src = open(a.scenarios_js, encoding='utf8').read()
@@ -61,9 +65,10 @@ def grab_start():
     import os, subprocess
     size, _, rest = a.grab.partition('+')
     x, _, y = rest.partition('+')
+    out = ['-copyts', '-vf', 'scale=iw/3:-2', '-c:v', 'libx264', '-crf', '18', '-preset', 'ultrafast', a.out + '.nut'] if a.grab_clock else \
+        ['-c:v', 'libx264', '-crf', '10', '-preset', 'ultrafast', '-pix_fmt', 'yuv444p', a.out + '.mkv']
     grab['p'] = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'x11grab', '-framerate', str(a.grab_fps), '-video_size', size,
-                                  '-i', '%s+%s,%s' % (os.environ['DISPLAY'], x, y), '-c:v', 'libx264', '-crf', '10', '-preset', 'ultrafast', '-pix_fmt', 'yuv444p', a.out + '.mkv'],
-                                 stdin=subprocess.PIPE)
+                                  '-i', '%s+%s,%s' % (os.environ['DISPLAY'], x, y)] + out, stdin=subprocess.PIPE)
 
 
 def grab_stop():
@@ -75,6 +80,39 @@ def grab_stop():
             p.wait(timeout=20)
         except Exception:  # noqa: BLE001
             p.kill()
+
+
+xt = {}
+
+
+def wheel(args, done):
+    """Wheel notches through the X server (XTest buttons 4 and 5), as a mouse wheel arrives: GTK and WebKit see real input."""
+    import ctypes
+    if not xt:
+        x11, tst = ctypes.CDLL('libX11.so.6'), ctypes.CDLL('libXtst.so.6')
+        x11.XOpenDisplay.restype = ctypes.c_void_p
+        tst.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
+        tst.XTestFakeButtonEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+        x11.XFlush.argtypes = [ctypes.c_void_p]
+        xt.update(x11=x11, tst=tst, dpy=x11.XOpenDisplay(None))
+    gw = view.get_window()
+    _, ox, oy = gw.get_origin()
+    f = view.get_scale_factor()
+    xt['tst'].XTestFakeMotionEvent(xt['dpy'], -1, int((ox + args['x']) * f), int((oy + args['y']) * f), 0)
+    xt['x11'].XFlush(xt['dpy'])
+    button = 5 if args['dy'] > 0 else 4
+    step = {'i': 0}
+
+    def tick():
+        xt['tst'].XTestFakeButtonEvent(xt['dpy'], button, 1, 0)
+        xt['tst'].XTestFakeButtonEvent(xt['dpy'], button, 0, 0)
+        xt['x11'].XFlush(xt['dpy'])
+        step['i'] += 1
+        if step['i'] >= args['steps']:
+            done()
+            return False
+        return True
+    GLib.timeout_add(args['ms'], tick)
 
 
 def run_js(src):
@@ -113,6 +151,11 @@ def on_message(_ucm, jsr):
                 return False
             return True
         GLib.timeout_add(args['ms'], tick)
+    elif t == 'native' and msg.get('op') == 'wheel':
+        mid = msg['id']
+        wheel(msg['args'], lambda: run_js('window.__perfNativeDone(%d)' % mid))
+    elif t == 'native':
+        run_js('window.__perfNativeDone(%d)' % msg['id'])
     elif t == 'result':
         result['scenarios'][msg['name']] = msg['data']
         print('done', msg['name'], file=sys.stderr, flush=True)
@@ -134,7 +177,7 @@ started = {'v': False}
 
 
 def boot_poll():
-    run_js("""(async()=>{ const ok = !!(window.__hx && document.querySelector('#hx-dock .dk-row') && !document.getElementById('hx-app').classList.contains('is-booting'));
+    run_js("""(async()=>{ const ok = !!(%s);""" % a.ready + """
       if(ok) window.__perfPost({type:'log', text:'ready'}); else window.__perfPost({type:'log', text:'waiting'}); })()""")
     return True
 
@@ -153,7 +196,7 @@ def start_run():
         if (V.js) { (0, eval)(V.js); }
         await __perf.sleep(1500);
         window.__perfPost({type:'info', data: __perf.info()});
-        for (const n of %s) { const r = await __perf.run(n); window.__perfPost({type:'result', name:n, data:r}); }
+        for (const n of %s) { const r = await __perf.run(n).catch((e) => ({ name: n, error: String(e && e.stack || e) })); window.__perfPost({type:'result', name:n, data:r}); }
         window.__perfPost({type:'info', data: Object.assign(__perf.info(), {after:true})});
       } catch(e) { window.__perfPost({type:'log', text:'ERROR '+(e&&e.stack||e)}); }
       window.__perfPost({type:'done'});

@@ -130,7 +130,33 @@ commit (`vite build --mode e2e`) and compare.
 
 Each switches one candidate cause off after the app has booted, to price it: `orbs-hidden`, `orbs-static`, `orbs-dock-only`, `orbs-not-dock`,
 `orbs-q0`, `orbs-q2`, `orbs-sync-q2`, `no-squircle-clip`, `no-stage-clip`, `no-dock-slab`, `no-box-shadow`, `no-mask`,
-`no-transitions`, `no-dock`.
+`no-transitions`, `no-dock`, `no-resnap` (the squircle re-snap pass never runs), `no-sb-alpha` (`--sb-a` held at one value).
+
+## Journeys (`journeys.js`, `journey-list.js`, `journey-run.mjs`)
+
+The journeys J1-J16 of `docs/refactor/PLAN.md` section 5, measured against its section 2 (G1-G4) and section 6 (R1, R5, R10).
+
+```sh
+pnpm perf:webkit -- --journeys --engines chromium --passes timing,sample,reduced,strip --repeat 3 --strips ../../../docs/refactor/baseline/strips
+pnpm perf:webkit -- --journeys --engines webkit-cpu --passes timing,sample,probe,strip --repeat 3 --strips ../../../docs/refactor/baseline/strips
+pnpm perf:webkit -- --scenarios j6,j8 --engines webkit-cpu --passes timing --variants baseline,no-mask,no-resnap --out /tmp/v-<engine>.json
+node tests/perf/journey-report.mjs ../../../docs/refactor/baseline     # journeys.md from journeys-<engine>.json
+```
+
+- Each journey runs in a fresh page, once per pass (and `--repeat` times for timing). It drives the app by clicks, keys and
+  wheel input, as a person would; thin mock data is seeded through `__hx.data()` (J4's 60 messages, J15's and J16's room of six).
+- `timing`: frame times, `over20`, `pctOver` (frames over 16.7 ms + 1 ms), long tasks (Chromium's observer), the scroll steps
+  (G3) and, for J15, what runs at rest (G4: rAF, timers, infinite animations over 10 s, by source file through the source maps).
+- `sample`: an identical run that reads every mover's box once per frame after layout, so timing is not perturbed in the timing
+  run. Per input and mover: intermediate positions, the largest one-frame jump, the first frame that changed, a second burst.
+  It also lists every animated property that is not transform or opacity (R1) and every scroller with a mask or clip-path (R5).
+- `probe`: WebKitGTK only, the busy probe in its own run; its gaps over 50 ms are the long tasks.
+- `reduced`: Chromium only, the sample run under `prefers-reduced-motion: reduce` (R10: animated, dipped or snapped).
+- `strip`: about 12 frames from a journey's first marked input as one JPEG (CDP screencast in Chromium; ffmpeg x11grab with
+  wall-clock timestamps in WebKitGTK, `--grab-clock`), laid out by `strip.py` (Pillow, for `/usr/bin/python3.12`).
+- Wheel input: Chromium through CDP `Input.synthesizeScrollGesture` (a mouse-wheel gesture at the notches' speed, which Chromium
+  plays per frame); WebKitGTK through real X wheel clicks (XTest buttons 4 and 5, one every 40 ms).
+- J12 opens `?firstrun=welcome` (the e2e build's scripted first run). J14's maximise is a one-step resize: Xvfb has no window manager.
 
 ## Scenarios (`scenarios.js`)
 
