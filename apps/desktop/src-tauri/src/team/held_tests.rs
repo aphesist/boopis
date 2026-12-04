@@ -222,10 +222,13 @@ async fn a_rejected_plan_keeps_the_words_and_cannot_be_applied() {
     );
 }
 
+/// One step told: the plan's hash, the action's place, its state, and why.
+type Step = (String, usize, String, Option<String>);
+
 /// What an apply told, to read back.
 #[derive(Default)]
 struct Told {
-    steps: Mutex<Vec<(String, usize, String, Option<String>)>>,
+    steps: Mutex<Vec<Step>>,
     followed: Mutex<Vec<(String, String)>>,
 }
 
