@@ -59,6 +59,26 @@
   "w": 1440,
   "h": 900
  },
+ "o-b06-putting-the-team-together@dark": {
+  "sha": "eb3b514eeaf8b920651f0848b0dd30c49df67ece",
+  "w": 1440,
+  "h": 900
+ },
+ "o-b06-putting-the-team-together@light": {
+  "sha": "71ab255a4af449e3d810fccc3fc369c80397c0e6",
+  "w": 1440,
+  "h": 900
+ },
+ "o-b06-the-build-failed-try-again@dark": {
+  "sha": "0b3d9ca98abd6d362f139dd4af4ef83b7fe611be",
+  "w": 1440,
+  "h": 900
+ },
+ "o-b06-the-build-failed-try-again@light": {
+  "sha": "f35b8c564d50a952f6a11dc6d8a1bd9308c89a65",
+  "w": 1440,
+  "h": 900
+ },
  "o-b06-the-starter-team@dark": {
   "sha": "4f305d94c23126f802af233184f611277a6fff41",
   "w": 1440,

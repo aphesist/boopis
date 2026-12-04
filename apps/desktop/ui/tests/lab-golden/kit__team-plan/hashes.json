@@ -1,4 +1,14 @@
 {
+ "a-failed-row-and-the-one-it-took-down@dark": {
+  "sha": "5c696cb0116eebe73dfe4a5f5030de88aea0bc7b",
+  "w": 632,
+  "h": 108
+ },
+ "a-failed-row-and-the-one-it-took-down@light": {
+  "sha": "c1a9780ca448f554072891285c6095eebd16ec0d",
+  "w": 632,
+  "h": 108
+ },
  "a-permanent-action@dark": {
   "sha": "ba5230c80685385b796ad677ff8460303744a2c9",
   "w": 632,
@@ -8,6 +18,16 @@
   "sha": "47b0bc2b29258d753dce111b2da794cbdd3d8e48",
   "w": 632,
   "h": 156
+ },
+ "applying-each-row-where-it-is@dark": {
+  "sha": "e498463e39341812828de80d0cecdceb7439ea00",
+  "w": 632,
+  "h": 136
+ },
+ "applying-each-row-where-it-is@light": {
+  "sha": "762c0d774953c161c70d84e35df1dcf86d9dc77c",
+  "w": 632,
+  "h": 136
  },
  "empty@dark": {
   "sha": "b5b351846fab189ef040015b9285417ce7e68261",

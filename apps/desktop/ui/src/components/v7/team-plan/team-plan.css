@@ -15,3 +15,16 @@
 .k7-plan__problem, .k7-plan__note { margin: 0; padding-inline: var(--pad-text); font-size: var(--fs-xs); line-height: var(--lh-xs); overflow-wrap: anywhere; }
 .k7-plan__problem { color: var(--red-text); }
 .k7-plan__note { color: var(--text-dim); }
+
+/* ── where an apply is (ADR-0069), at the row's end as the Disclosure steps draw it: made a check in ok and its time, making a breathing dot,
+   waiting and skipped a quiet dot, failed a cross in red; why it failed in red in place of what changes, why it was skipped dim ── */
+.k7-plan__state { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); margin-inline-start: auto; }
+.k7-plan__ic { display: inline-grid; place-items: center; width: var(--icon-s); color: var(--text-quiet); }
+.k7-plan__dot { width: var(--gap-s); height: var(--gap-s); border-radius: var(--r-pill); background: var(--mark-off); }
+.k7-plan__dot[data-live] { width: var(--step-dot); height: var(--step-dot); background: var(--text-dim); animation: k7-pulse var(--dur-breathe) var(--ease-io) infinite; }
+.k7-plan__time { font-size: var(--fs-2xs); color: var(--text-dim); }
+.k7-plan__row[data-state="made"] .k7-plan__ic { color: var(--ok-text); }
+.k7-plan__row[data-state="failed"] .k7-plan__ic, .k7-plan__row[data-state="failed"] .k7-plan__what { color: var(--red-text); }
+.k7-plan__row[data-state="pending"] .k7-plan__target, .k7-plan__row[data-state="skipped"] .k7-plan__target { color: var(--text-dim); }
+.k7-plan__row[data-mark="kept"] .k7-plan__target { color: var(--text-dim); }
+@media (prefers-reduced-motion: reduce) { .k7-plan__dot[data-live] { animation: none; } }

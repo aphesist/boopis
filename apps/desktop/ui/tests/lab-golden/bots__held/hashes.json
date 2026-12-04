@@ -99,6 +99,106 @@
   "w": 744,
   "h": 216
  },
+ "build-applied-the-host-s-summary-with-undo@bone": {
+  "sha": "46326006b4a4e80824bee243a0035e15892c37c9",
+  "w": 744,
+  "h": 118
+ },
+ "build-applied-the-host-s-summary-with-undo@catalog": {
+  "sha": "f0aeb56f34353252d16aa720fc008730ab9dccb0",
+  "w": 744,
+  "h": 118
+ },
+ "build-applied-the-host-s-summary-with-undo@graphite": {
+  "sha": "f0aeb56f34353252d16aa720fc008730ab9dccb0",
+  "w": 744,
+  "h": 118
+ },
+ "build-applied-the-host-s-summary-with-undo@typewriter": {
+  "sha": "f0aeb56f34353252d16aa720fc008730ab9dccb0",
+  "w": 744,
+  "h": 118
+ },
+ "build-each-action-as-it-goes@bone": {
+  "sha": "206bef6d2c02ef19617022241b0def041d7dea57",
+  "w": 744,
+  "h": 326
+ },
+ "build-each-action-as-it-goes@catalog": {
+  "sha": "069a017bfa85f588ed7aca898bfbc80f7de4e893",
+  "w": 744,
+  "h": 326
+ },
+ "build-each-action-as-it-goes@graphite": {
+  "sha": "069a017bfa85f588ed7aca898bfbc80f7de4e893",
+  "w": 744,
+  "h": 326
+ },
+ "build-each-action-as-it-goes@typewriter": {
+  "sha": "069a017bfa85f588ed7aca898bfbc80f7de4e893",
+  "w": 744,
+  "h": 326
+ },
+ "build-failed-nothing-left-to-try@bone": {
+  "sha": "aff37ba4d16fa27e91358152c594ece2d2b2029e",
+  "w": 744,
+  "h": 298
+ },
+ "build-failed-nothing-left-to-try@catalog": {
+  "sha": "b19ed433cfb7cf7b23ef2a26fe4ad26d32b013aa",
+  "w": 744,
+  "h": 298
+ },
+ "build-failed-nothing-left-to-try@graphite": {
+  "sha": "b19ed433cfb7cf7b23ef2a26fe4ad26d32b013aa",
+  "w": 744,
+  "h": 298
+ },
+ "build-failed-nothing-left-to-try@typewriter": {
+  "sha": "b19ed433cfb7cf7b23ef2a26fe4ad26d32b013aa",
+  "w": 744,
+  "h": 298
+ },
+ "build-failed-with-the-report-and-try-again@bone": {
+  "sha": "74153b525196f2be384eed4eae2531c47b2f5c5f",
+  "w": 744,
+  "h": 326
+ },
+ "build-failed-with-the-report-and-try-again@catalog": {
+  "sha": "be4392487ebd67dd6df1a142c9c29c4cbd49b000",
+  "w": 744,
+  "h": 326
+ },
+ "build-failed-with-the-report-and-try-again@graphite": {
+  "sha": "be4392487ebd67dd6df1a142c9c29c4cbd49b000",
+  "w": 744,
+  "h": 326
+ },
+ "build-failed-with-the-report-and-try-again@typewriter": {
+  "sha": "be4392487ebd67dd6df1a142c9c29c4cbd49b000",
+  "w": 744,
+  "h": 326
+ },
+ "build-tried-again-as-the-plan-that-tries-it@bone": {
+  "sha": "a12fce103ef6a437e90d1a0aa5d29b419f15d603",
+  "w": 744,
+  "h": 326
+ },
+ "build-tried-again-as-the-plan-that-tries-it@catalog": {
+  "sha": "fa45491ebe01f9a65345f761ab1f2193d3473f87",
+  "w": 744,
+  "h": 326
+ },
+ "build-tried-again-as-the-plan-that-tries-it@graphite": {
+  "sha": "fa45491ebe01f9a65345f761ab1f2193d3473f87",
+  "w": 744,
+  "h": 326
+ },
+ "build-tried-again-as-the-plan-that-tries-it@typewriter": {
+  "sha": "fa45491ebe01f9a65345f761ab1f2193d3473f87",
+  "w": 744,
+  "h": 326
+ },
  "plan-applied-with-undo@bone": {
   "sha": "59fb4c97065c09a9a26fda5461ab4410273cdc17",
   "w": 744,
@@ -200,24 +300,24 @@
   "h": 110
  },
  "plan-failed@bone": {
-  "sha": "7ce1dfc8587efa24f03c78147e0784dc5855c0a5",
+  "sha": "90d2f3c1ed4ff3ca1322161a673ccebb4fa1e969",
   "w": 744,
-  "h": 110
+  "h": 250
  },
  "plan-failed@catalog": {
-  "sha": "009604228377f67dc1b3d6ebf44003b9aa1a65ce",
+  "sha": "42ba7a810582ebc38a4ccd84ac294ff9660bedb7",
   "w": 744,
-  "h": 110
+  "h": 250
  },
  "plan-failed@graphite": {
-  "sha": "1e8f20720cc7193eca7c36ed4d1a6f1ad00b6bb6",
+  "sha": "42ba7a810582ebc38a4ccd84ac294ff9660bedb7",
   "w": 744,
-  "h": 110
+  "h": 250
  },
  "plan-failed@typewriter": {
-  "sha": "1e8f20720cc7193eca7c36ed4d1a6f1ad00b6bb6",
+  "sha": "42ba7a810582ebc38a4ccd84ac294ff9660bedb7",
   "w": 744,
-  "h": 110
+  "h": 250
  },
  "plan-hold-hovered@bone": {
   "sha": "bb99d7e2261a442664d71fa63530bc5cde7f2cf8",

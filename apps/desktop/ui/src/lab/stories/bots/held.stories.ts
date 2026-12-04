@@ -10,6 +10,7 @@ import { LONG_TITLE, UNBROKEN } from '../../fixtures';
 import { data } from '../../../data';
 import type { ApprovalMessage, Bot, LaterFeature, ParkedStep, TeamPlan } from '../../../data';
 import { parkedCard, planCard } from '../../../modules/bots/held';
+import { noteProgress, noteSuccessor } from '../../../modules/bots/team-card';
 import { approvalCard } from '../../../modules/bots/room';
 import { asV7 } from '../../../modules/session/s0';
 
@@ -30,7 +31,18 @@ const PLAN: TeamPlan = {
 };
 const DISBAND: TeamPlan = { ...PLAN, hash: 'b'.repeat(64), title: 'fold the old crew into release crew', actions: [{ mark: '-', target: 'room old crew', what: 'disbanded; its members join release crew' }, { mark: '~', target: 'room release crew', what: 'adds hex and nimbus' }], permanent: true, notes: [] };
 const PROBLEMS: TeamPlan = { ...PLAN, problems: ['moss needs a model, and none is signed in.', 'A room named “crew” already exists.'] };
-const plan = (p: TeamPlan, v: Parameters<typeof planCard>[3] = {}): HTMLElement => thread(kit.bubble({ kind: 'agent', text: 'Here’s a small team for code and reviews.' }), planCard(p, botOf('boopis'), bots(), v));
+const plan = (p: TeamPlan, v: Parameters<typeof planCard>[3] = {}, o: Parameters<typeof planCard>[4] = {}): HTMLElement => thread(kit.bubble({ kind: 'agent', text: 'Here’s a small team for code and reviews.' }), planCard(p, botOf('boopis'), bots(), v, o));
+/* the build as the host tells it (ADR-0069): two bots made new in their own looks, a room, and kai kept */
+const BUILD: TeamPlan = { ...PLAN, hash: 'c'.repeat(64), title: 'a design crew', kept: [{ name: 'kai' }], actions: [
+  { id: 'a0', mark: '+', target: 'bot pixel', name: 'pixel', kind: 'create_bot', what: 'draws the icons and the screens', look: { shape: 'star', color: '#f5a337' } },
+  { id: 'a1', mark: '+', target: 'bot sage', name: 'sage', kind: 'create_bot', what: 'reads the research and sums it up', look: { shape: 'drop', color: '#6d5cf0' } },
+  { id: 'a2', mark: '+', target: 'room studio', kind: 'create_room', what: 'pixel and sage, kai leads' }] };
+const steps = (p: TeamPlan, s: ReadonlyArray<'made' | 'making' | 'pending' | 'failed' | 'skipped'>): TeamPlan => { s.forEach((state, i) => { noteProgress({ hash: p.hash, id: p.actions[i]?.id ?? '', index: i, target: '', state }); }); return p; };
+const done = (summary: string, made: number, failed: number, skipped: number, warnings: string[] = []): NonNullable<TeamPlan['result']> => ({ summary, made, failed, skipped, warnings,
+  done: [{ id: 'a0', kind: 'create_bot', state: 'made', target: 'pixel', tookMs: 41000 }, ...(made > 1 ? [{ id: 'a1', kind: 'create_bot', state: 'made' as const, target: 'sage', tookMs: 38000 }] : [])] });
+const FAILED: TeamPlan = { ...BUILD, hash: 'd'.repeat(64), state: 'failed', result: done('Made pixel. sage could not be made.', 1, 1, 1, ['pixel has no model yet; it uses the default one.']),
+  actions: BUILD.actions.map((a, i) => ({ ...a, state: i === 0 ? 'made' : i === 1 ? 'failed' : 'skipped', ...(i === 1 ? { reason: 'Its folder could not be made: the disk is full.' } : i === 2 ? { reason: 'It needed sage.' } : {}) })) };
+const RETRY: TeamPlan = { ...BUILD, hash: 'e'.repeat(64), state: 'applying', retryOf: FAILED.hash, actions: BUILD.actions.slice(1), kept: [{ name: 'pixel', look: { shape: 'star', color: '#f5a337' } }, { name: 'kai' }] };
 
 const STEP: ParkedStep = { id: 'p1', bot: 'kai', rule: 'Ask before a git force-push', tool: 'Run a command · git push', at: '2026-11-27T02:00:00Z', expiresAt: '2026-12-04T02:00:00Z', choices: ['once', 'always', 'deny'] };
 const parked = (v: Parameters<typeof parkedCard>[2] = {}, f: readonly LaterFeature[] = []): HTMLElement => withLater(f, () => thread(parkedCard(STEP, botOf('kai'), v)));
@@ -55,6 +67,11 @@ export default [{
     'plan put off': stage(['variant'], ({ root }) => { fill(root, plan(PLAN, { later: true })); }, { width: W }),
     'plan, long': stage(['long'], ({ root }) => { fill(root, plan({ ...PLAN, title: LONG_TITLE, reason: UNBROKEN, actions: [{ mark: '+', target: UNBROKEN.slice(0, 40), what: LONG_TITLE }] })); }, { width: 420 }),
     'plan, nothing in it': stage(['empty'], ({ root }) => { fill(root, plan({ ...PLAN, actions: [], notes: [] })); }, { width: W }),
+    'build: each action as it goes': stage(['loading'], ({ root }) => { fill(root, plan(steps({ ...BUILD, hash: 'f'.repeat(64), state: 'applying' }, ['made', 'making', 'pending']), {}, { canRetry: true })); }, { width: W }),
+    'build failed, with the report and Try again': stage(['error'], ({ root }) => { fill(root, plan(FAILED, {}, { canRetry: true })); }, { width: W }),
+    'build failed, nothing left to try': stage(['empty'], ({ root }) => { fill(root, plan({ ...FAILED, nothingLeft: true }, {}, { canRetry: true })); }, { width: W }),
+    'build tried again, as the plan that tries it': stage(['loading', 'variant'], ({ root }) => { noteSuccessor(FAILED.hash, RETRY.hash); fill(root, plan(steps(RETRY, ['making', 'pending']), {}, { root: FAILED.hash, canRetry: true })); }, { width: W }),
+    'build applied, the host\'s summary with Undo': stage(['success'], ({ root }) => { fill(root, plan({ ...BUILD, state: 'applied', result: done('Made pixel and sage, and the room studio.', 2, 0, 0) })); }, { width: W }),
     'step waited': stage(['typical'], ({ root }) => { fill(root, parked()); }, { width: W }),
     'step waited, with approval rules': stage(['variant'], ({ root }) => { fill(root, parked({}, ['approval-rules'])); }, { width: W }),
     'step allowed once': stage(['success'], ({ root }) => { fill(root, parked({ answered: { choice: 'once', drafted: false } })); }, { width: W }),

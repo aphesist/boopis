@@ -30,4 +30,14 @@ describe('story: TeamPlan', () => {
     expect(p.querySelector('[role="alert"]')?.textContent).toBe('no model');
     expect(p.querySelector('[data-permanent]')?.textContent).toBe('Cannot be undone.');
   });
+  it('while applied, each row says where it is at its end; why it failed in place of what changes; a kept bot has no mark', () => {
+    const p = put(kit.teamPlan({ actions: [{ mark: '+', target: 'kai', what: 'reviews', state: 'made', time: '0:12' }, { mark: '+', target: 'moss', what: 'tests', state: 'failed', reason: 'Its folder is taken.' }, { mark: '+', target: 'iris', what: 'notes', state: 'making' }, { mark: '=', target: 'nina', what: 'already there' }] }));
+    const rows = [...p.querySelectorAll<HTMLElement>('[data-kit-part~="PlanRow"]')];
+    expect(rows.map((r) => r.dataset['state'] ?? '')).toEqual(['made', 'failed', 'making', '']);
+    expect(rows[0]?.querySelector('.k7-plan__time')?.textContent).toBe('0:12');
+    expect(rows[0]?.textContent).toContain('made');
+    expect(rows[1]?.querySelector('.k7-plan__what')?.textContent).toBe('Its folder is taken.');
+    expect(rows[2]?.querySelector('.k7-plan__dot[data-live]')).not.toBeNull();
+    expect([rows[3]?.dataset['mark'], rows[3]?.querySelector('.k7-plan__mark')?.textContent]).toEqual(['kept', '']);
+  });
 });

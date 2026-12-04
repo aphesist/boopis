@@ -2,13 +2,14 @@
    and the boopis bot's part in its own chat (O-B01 to O-B09), each state the whole app on the board's content (board-fixtures.ts). The
    bot's part and the hand-off show only with a host that keeps their answers (`DataProvider.onboarding`): the fixture has one. */
 import type { AppCtx, State, Story } from '../../types';
-import { boardFirstRunBots, boardFirstRunCanvas, boardFirstRunNoFolder } from '../../board-fixtures';
+import { boardFirstRunBots, boardFirstRunCanvas, boardFirstRunNoFolder, FIRST_RUN_PLAN } from '../../board-fixtures';
 import { writeLedger } from '../../../modules/onboarding/ledger';
 import type { Ledger } from '../../../modules/onboarding/ledger';
 import { botsAt, botsClock } from '../../../modules/onboarding/bots';
 import type { BotsStep } from '../../../modules/onboarding/bots';
 import { handoffClock } from '../../../modules/session/new';
 import type { DataProvider } from '../../../data/provider';
+import type { TeamPlan } from '../../../data';
 
 const at = (h: number, m: number): Date => { const d = new Date(2026, 10, 27, h, m); return d; };
 const canvas = (tags: State['tags'], note: string, ledger: Partial<Ledger>, patch: (p: DataProvider) => DataProvider = boardFirstRunCanvas): State => ({
@@ -24,10 +25,10 @@ const canvas = (tags: State['tags'], note: string, ledger: Partial<Ledger>, patc
     }
   }
 });
-const chat = (tags: State['tags'], note: string, step: BotsStep, o: Parameters<typeof botsAt>[1], time: Date, team = false): State => ({
+const chat = (tags: State['tags'], note: string, step: BotsStep, o: Parameters<typeof botsAt>[1], time: Date, team = false, host: (p: DataProvider) => DataProvider = (p) => p): State => ({
   tags, note,
   app: {
-    provider: { sessions: 'none', patch: boardFirstRunBots(team) },
+    provider: { sessions: 'none', patch: (p) => host(boardFirstRunBots(team)(p)) },
     setup: async (c: AppCtx) => {
       writeLedger({ sessions: 'done', bots: 'todo' });
       botsClock.now = () => time; botsClock.hold = true; handoffClock.hold = true;
@@ -40,6 +41,13 @@ const chat = (tags: State['tags'], note: string, step: BotsStep, o: Parameters<t
     }
   }
 });
+
+/* ADR-0069: the boopis bot telling its steps while it puts the team together, and a build that failed with the host's report */
+const proposing = (p: DataProvider): DataProvider => (p.onboarding ? { ...p, onboarding: { ...p.onboarding, propose: () => new Promise<string>(() => undefined),
+  proposing: (fn) => { window.setTimeout(() => { fn({ state: 'tool', tool: 'Putting the team together', detail: 'kai and moss', attempt: 1 }); }, 0); return () => undefined; } } } : p);
+const FAILED: TeamPlan = { ...FIRST_RUN_PLAN, state: 'failed', result: { summary: 'Made kai. moss could not be made.', made: 1, failed: 1, skipped: 1, warnings: [], done: [{ id: 'a0', kind: 'create_bot', state: 'made', target: 'kai', tookMs: 44000 }] },
+  actions: FIRST_RUN_PLAN.actions.map((a, i) => ({ ...a, id: 'a' + String(i), state: i === 0 ? 'made' : i === 1 ? 'failed' : 'skipped', ...(i === 1 ? { reason: 'No model is signed in for it.' } : i === 2 ? { reason: 'It needed moss.' } : {}) })) };
+const failedBuild = (p: DataProvider): DataProvider => (p.teamPlans ? { ...p, teamPlans: { ...p.teamPlans, list: () => Promise.resolve([FAILED]), retry: () => new Promise<TeamPlan>(() => undefined) } } : p);
 
 export default {
   id: 'v7/first-run-app', title: 'First run: Sessions and the boopis bot', area: 'bots', kind: 'page', covers: ['page:first-run-app'],
@@ -55,6 +63,8 @@ export default {
     'O-B04 where bots work': chat(['variant', 'owner'], 'board O-B04', 'place', { you: 'Code and reviews, Research and writing', goals: ['Code and reviews', 'Research and writing'] }, at(9, 44)),
     'O-B05 your name': chat(['variant', 'owner'], 'board O-B05', 'name', { you: 'This computer, in a container' }, at(9, 43)),
     'O-B06 the starter team': chat(['variant', 'owner'], 'board O-B06', 'team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'] }, at(9, 45)),
+    'O-B06 putting the team together': chat(['loading'], 'ADR-0069: the bot\'s steps, live, while it proposes', 'team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'] }, at(9, 45), false, proposing),
+    'O-B06 the build failed, try again': chat(['error'], 'ADR-0069: the host\'s report, each row where it stopped, and the hold to try again', 'team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: 'p-crew' }, at(9, 45), false, failedBuild),
     'O-B07 the approval rules': chat(['variant', 'owner'], 'board O-B07', 'rules', { you: 'Hold to build this team', plan: 'p-crew' }, at(9, 46), true),
     'O-B08 the build': chat(['success', 'owner'], 'board O-B08', 'built', { you: 'Keep these rules', plan: 'p-crew', built: 'Built at 09:47: 3 bots, 1 room, 1 routine (paused)' }, at(9, 47), true),
     'O-B09 reach': chat(['variant', 'owner'], 'board O-B09', 'reach', { plan: 'p-crew' }, at(9, 48), true)

@@ -6,15 +6,18 @@
 
    The owner's decisions win over the boards (27 November): only the owner's Approvals list asks (bots have no asks of their own), paying
    with a saved card is a built-in protection, and there is no spending cap by default. */
-import { icon, itemTile, kit } from '@boopis/ui';
+import { botState, followState, icon, itemTile, kit } from '@boopis/ui';
 import type { Tile } from '@boopis/ui';
 import { data } from '../../data';
-import type { Bot, OnboardingSource, TeamPlan } from '../../data';
+import type { Bot, OnboardingSource, ProposeProgress, TeamPlan } from '../../data';
 import type { Rule } from '../../data/settings-host';
 import { emit } from '../../core/bus';
 import { BUILT_IN, everyBot, isDraft, ruleRow } from '../settings/rule-parts';
 import examples from './examples.json';
 import { ledger, writeLedger } from './ledger';
+import { morph } from '../../core/morph';
+import { reasonOf } from '../../core/reason';
+import { followBuild, followRows, latestOf, noteSuccessor, planBody, RETRY_LABEL, rootOf } from '../bots/team-card';
 
 /** where the conversation is: one exchange each (the boards draw each on its own: the time, your last answer, the bot's words, the card) */
 export type BotsStep = 'greet' | 'what' | 'goals' | 'place' | 'name' | 'team' | 'rules' | 'built' | 'reach';
@@ -31,12 +34,13 @@ interface State {
   step: BotsStep; you: string; goals: string[]; name: string | null; plan: string | null; error: string;
   places: ReadonlyArray<{ id: string; label: string; hint: string; recommended?: boolean }>; names: { full: string | null; login: string | null };
   rules: readonly Rule[]; built: string;
+  /** the boopis bot is putting the team together (the host's propose-progress-event), and what it last said it does */ asking: number; proposing: ProposeProgress | null;
 }
-const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, rules: [], built: '' };
+const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, rules: [], built: '', asking: 0, proposing: null };
 /** start the bot's part over from its greeting (Settings › General's "Start", the hand-off) */
-export function restartBots(step: BotsStep = 'greet'): void { Object.assign(S, { step, you: '', error: '' }); }
+export function restartBots(step: BotsStep = 'greet'): void { Object.assign(S, { step, you: '', error: '', asking: 0, proposing: null }); }
 /** the lab's way to put the conversation at a step with the board's answers */
-export function botsAt(step: BotsStep, o: Partial<Pick<State, 'you' | 'goals' | 'name' | 'plan' | 'built'>> = {}): void { Object.assign(S, { step, error: '' }, o); }
+export function botsAt(step: BotsStep, o: Partial<Pick<State, 'you' | 'goals' | 'name' | 'plan' | 'built'>> = {}): void { Object.assign(S, { step, error: '', asking: 0, proposing: null }, o); }
 
 /** whether the bot's chat is the first run's now: the part exists and is not done */
 export function botsPartShown(b: Pick<Bot, 'id'>): boolean {
@@ -60,7 +64,7 @@ async function readRules(): Promise<void> {
   S.rules = (view?.rules ?? []).filter((r) => everyBot(r) && !isDraft(r) && r.type === 'ask');
 }
 /** the exchange for the step, as kit markup */
-async function exchange(src: OnboardingSource): Promise<string> {
+async function exchange(src: OnboardingSource, redraw: () => void): Promise<string> {
   const time = kit.html.timeSeparator({ text: 'Today ' + hhmm(botsClock.now()) });
   switch (S.step) {
     case 'greet':
@@ -89,7 +93,7 @@ async function exchange(src: OnboardingSource): Promise<string> {
       return time + you(S.you) + (p ? say('Setting it up in the background; I’ll tell you when it’s ready.') + line : '') + say(p ? 'While it does, what should I call you?' : 'What should I call you?') +
         kit.html.askCard({ variant: 'choices', heading: true, ask: 'What should I call you?', something: false, foot: 'Your bots use it too. Change it in Settings, Bots.', choices, attrs: { 'data-ob': 'name' } });
     }
-    case 'team': return teamExchange(src, time);
+    case 'team': return teamExchange(src, time, redraw);
     case 'rules': {
       await readRules();
       const on = S.rules.filter((r) => r.enabled).length;
@@ -113,40 +117,66 @@ async function exchange(src: OnboardingSource): Promise<string> {
 }
 /* O-B06: the team the bot proposed for the goals (a `teamPlans` plan: the kit's TeamPlan, built only by the owner's hold), then one connector
    its bots would use, from the store's collection */
-async function teamExchange(src: OnboardingSource, time: string): Promise<string> {
+let asks = 0;
+async function teamExchange(src: OnboardingSource, time: string, redraw: () => void): Promise<string> {
   const plans = data().teamPlans;
-  if (!S.plan && plans) { try { S.plan = await src.propose(S.goals); } catch (e) { S.error = e instanceof Error ? e.message : String(e); } }
-  const plan: TeamPlan | null = plans && S.plan ? (await plans.list().catch(() => [] as TeamPlan[])).find((p) => p.hash === S.plan) ?? null : null;
-  const looks = new Map(GOALS.flatMap((g) => (g.bot ? [[g.bot.id, g.bot] as const] : [])));
+  if (!S.plan && plans && !S.asking && !S.error) {
+    const ask = S.asking = ++asks; S.proposing = null;
+    const mine = (): boolean => S.asking === ask;   /* a propose a restart left behind changes nothing */
+    src.propose(S.goals).then((h) => { if (mine()) S.plan = h; }, (e: unknown) => { if (mine()) S.error = reasonOf(e, 'hx.onboarding.propose'); }).finally(() => { if (mine()) { S.asking = 0; redraw(); } });
+  }
+  const list = plans && S.plan ? await plans.list().catch(() => [] as TeamPlan[]) : [];
+  const plan: TeamPlan | null = S.plan ? list.find((p) => p.hash === latestOf(S.plan as string, list)) ?? null : null;
   const offer = await src.connector().catch(() => null);
   const greet = (S.name ? S.name + ' it is. ' : '') + 'Here’s a small team for ' + words(S.goals.map((g) => g.toLowerCase())) + '. Nothing is made until you hold the button.';
-  const card = plan
-    ? kit.html.askCard({ variant: 'form', state: 'asked', who: 'Team plan', lead: kit.html.avatar({ variant: 'logomark', label: 'boopis' }), word: { text: plan.state === 'proposed' ? 'nothing made yet' : plan.state }, ask: plan.title,
-        fields: kit.html.teamPlan({ actions: plan.actions.map((a) => { const id = a.target.replace(/^(bot|member)\s+/i, ''); const l = looks.get(id); return { mark: a.mark, target: id, what: a.what, ...(l ? { leadHTML: orbOf(l, 16) } : {}) }; }), notes: plan.notes, problems: plan.problems }),
-        answers: [{ label: 'Hold to build this team', primary: true, hold: true, value: 'build' }, { label: 'Change it', value: 'change' }, { label: 'Just you and me', value: 'alone' }], ...(S.error ? { error: S.error } : {}), attrs: { 'data-ob': 'team', 'data-plan-hash': plan.hash } })
-    : kit.html.askCard({ variant: 'form', state: 'asked', who: 'Team plan', lead: kit.html.avatar({ variant: 'logomark', label: 'boopis' }), word: { text: S.error ? 'failed' : 'thinking', tone: S.error ? 'red' : 'neutral' }, ask: S.error || 'Putting a team together.', attrs: { 'data-ob': 'team' } });
-  const connector = offer ? say('They can also use tools you already work in. Each one asks before it does anything.') +
-    kit.html.askCard({ variant: 'form', state: 'asked', who: 'Optional, from the Store', lead: '', word: { text: '' }, ask: '', fields: '<div role="list">' + kit.html.listRow({ variant: 'item', title: offer.name, sub: offer.why, ...itemTile({ name: offer.name, collection: offer.id }), action: 'Add ' + offer.name, actionAttrs: { 'data-ob-act': 'connector', 'data-value': offer.id } }) + '</div>',
-      foot: 'Asks before every change. Remove it any time in Settings, Connectors.', attrs: { 'data-ob': 'connector' } }) : '';
-  return time + you(S.you) + say(greet) + card + connector;
+  const lead = kit.html.avatar({ variant: 'logomark', label: 'boopis' });
+  return time + you(S.you) + say(greet) + (plan ? teamCard(plan, list, lead) : proposingCard(lead)) + (offer ? connectorCard(offer) : '');
 }
+/* the plan, as the host tells its build (team-card.ts, ADR-0069): its bots in their looks, each row where the apply is, the report, and a
+   failed build's "Hold to try again" (team_plan_retry), followed to the plan that tries it as the same card */
+function teamCard(plan: TeamPlan, list: readonly TeamPlan[], lead: string): string {
+  const looks = GOALS.flatMap((g) => (g.bot ? [{ id: g.bot.id, name: g.bot.id, shape: g.bot.shape, color: g.bot.color }] : []));
+  const b = planBody(plan, [...data().bots.snapshot().bots, ...looks], { canRetry: !!data().teamPlans?.retry });
+  const failed = plan.state === 'failed', applying = plan.state === 'applying';
+  const answers = failed ? [...(b.retry ? [{ label: RETRY_LABEL, primary: true, hold: true, value: 'retry' }] : plan.nothingLeft ? [{ label: 'Next', primary: true, value: 'onward' }] : []), { label: 'Just you and me', value: 'alone' }]
+    : [{ label: 'Hold to build this team', primary: true, hold: true, value: 'build' }, { label: 'Change it', value: 'change' }, { label: 'Just you and me', value: 'alone' }];
+  return kit.html.askCard({ variant: 'form', state: 'asked', who: 'Team plan', lead, word: b.word ?? { text: plan.state === 'proposed' ? 'nothing made yet' : applying ? 'making' : plan.state }, ask: plan.title,
+    ...(failed ? { sub: b.sub } : {}), ...(b.countdown ? { countdown: b.countdown } : {}), fields: b.fields, answers, ...(applying || S.asking ? { busy: true } : {}), ...(S.error ? { error: S.error } : {}),
+    attrs: { 'data-ob': 'team', 'data-key': 'plan-' + rootOf(plan, list), 'data-plan-hash': plan.hash, 'data-plan-state': plan.state } });
+}
+/** while the boopis bot puts the team together: its steps as the host tells them (propose-progress-event), or why it could not */
+function proposingCard(lead: string): string {
+  if (S.error) return kit.html.askCard({ variant: 'form', state: 'asked', who: 'Team plan', lead, word: { text: 'failed', tone: 'red' }, ask: S.error, answers: [{ label: 'Try again', primary: true, value: 'propose' }, { label: 'Just you and me', value: 'alone' }], attrs: { 'data-ob': 'team', 'data-key': 'proposing' } });
+  const e = S.proposing, phrase = e?.state === 'tool' && e.tool ? e.tool + (e.detail ? ' · ' + e.detail : '') : 'Thinking';
+  const line = kit.html.statusLine({ kind: 'bot', bot: { id: 'boopis', name: 'boopis', state: 'idle', attention: null }, phrase, attrs: { 'data-ob-propose': e?.state ?? 'asked' } });
+  return kit.html.askCard({ variant: 'form', state: 'asked', who: 'Team plan', lead, word: { text: 'thinking' }, ask: 'Putting a team together.', fields: line, attrs: { 'data-ob': 'team', 'data-key': 'proposing' } });
+}
+const connectorCard = (offer: { id: string; name: string; why: string }): string => say('They can also use tools you already work in. Each one asks before it does anything.') +
+  kit.html.askCard({ variant: 'form', state: 'asked', who: 'Optional, from the Store', lead: '', word: { text: '' }, ask: '', fields: '<div role="list">' + kit.html.listRow({ variant: 'item', title: offer.name, sub: offer.why, ...itemTile({ name: offer.name, collection: offer.id }), action: 'Add ' + offer.name, actionAttrs: { 'data-ob-act': 'connector', 'data-value': offer.id } }) + '</div>',
+    foot: 'Asks before every change. Remove it any time in Settings, Connectors.', attrs: { 'data-ob': 'connector' } });
 
 /** draw the bot's part into `box` (its chat's log), and answer what the person picks; `redraw` draws it again */
 export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; redraw(): void }): void {
   const src = data().onboarding;
   if (!src) return;
-  let gone = false;
+  let gone = false, seq = 0;
   const draw = async (): Promise<void> => {
-    const html = await exchange(src);
-    if (gone || !box.isConnected) return;
-    box.innerHTML = html;
+    const n = ++seq;
+    const html = await exchange(src, () => { void draw(); });
+    if (gone || !box.isConnected || n !== seq) return;
+    morph(box, html);   /* patched in place: an orb on show is never drawn again (the team's rows follow its build) */
     kit.wire(box);
+    followRows(box);
+    const p = box.querySelector('[data-ob-propose] orb-avatar'), at = S.proposing?.state;
+    if (p) followState(p, botState(at === 'tool' ? 'working' : 'thinking').reaction);
     /* after the build the bot goes on by itself: how to keep up without the window (O-B09) */
     if (S.step === 'built' && !botsClock.hold) window.setTimeout(() => { if (S.step === 'built' && !gone) next('reach', ''); }, 1600);
   };
   const next = (step: BotsStep, said: string): void => { S.step = step; S.you = said; S.error = ''; void draw(); };
-  const off = data().onboarding?.setup.subscribe(() => { if (S.step === 'name') void draw(); });
-  new MutationObserver(() => { if (!box.isConnected) { gone = true; off?.(); } }).observe(box.parentElement ?? box, { childList: true });
+  const onTeam = (): void => { if (S.step === 'team') void draw(); };
+  const offs = [data().onboarding?.setup.subscribe(() => { if (S.step === 'name') void draw(); }), followBuild(data().teamPlans, onTeam), data().teamPlans?.subscribe(onTeam),
+    src.proposing?.((e) => { S.proposing = e; onTeam(); })];
+  new MutationObserver(() => { if (!box.isConnected) { gone = true; for (const f of offs) f?.(); } }).observe(box.parentElement ?? box, { childList: true });
   box.addEventListener('ui:change', (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-ob="goals"]')) { const v = (e as CustomEvent<{ value: string }>).detail.value as string; S.goals = S.goals.includes(v) ? S.goals.filter((g) => g !== v) : [...S.goals, v]; }
@@ -172,6 +202,8 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     if (card === 'team') {
       if (v === 'alone') { next('rules', 'Just you and me'); return; }
       if (v === 'change') { o.draft('Change the team: '); return; }
+      if (v === 'propose') { S.error = ''; void draw(); return; }
+      if (v === 'onward') { next('rules', 'Next'); return; }
     }
     if (card === 'rules') {
       if (v === 'keep') { next('built', 'Keep these rules'); return; }
@@ -185,14 +217,17 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
   });
   /* the team is built by the owner's hold on the plan's primary (ui:commit), never by a click */
   box.addEventListener('ui:commit', (e) => {
-    if (!(e.target as Element).closest('[data-ob="team"]') || !S.plan) return;
-    const plans = data().teamPlans;
-    if (!plans) return;
-    plans.apply(S.plan).then((p) => {
-      if (p.state !== 'applied') { S.error = p.report ?? 'The team was not built.'; void draw(); return; }
-      S.built = 'Built at ' + hhmm(botsClock.now()) + ': ' + (p.report ?? p.title);
-      next('rules', 'Hold to build this team');
-    }, (err: unknown) => { S.error = err instanceof Error ? err.message : String(err); void draw(); });
+    const card = (e.target as Element).closest<HTMLElement>('[data-ob="team"][data-plan-hash]'), plans = data().teamPlans;
+    const hash = card?.dataset['planHash'], retry = card?.dataset['planState'] === 'failed';
+    if (!hash || !plans || (retry && !plans.retry)) return;
+    S.error = '';
+    (retry ? plans.retry?.(hash) : plans.apply(hash))?.then((p) => {
+      if (p.hash !== hash) noteSuccessor(hash, p.hash);
+      S.plan = p.hash;
+      if (p.state !== 'applied') { void draw(); return; }   /* the card says what was made and what was not (the host's report) */
+      S.built = 'Built at ' + hhmm(botsClock.now()) + ': ' + (p.result?.summary || p.report || p.title);
+      next('rules', retry ? RETRY_LABEL : 'Hold to build this team');
+    }, (err: unknown) => { S.error = reasonOf(err, 'hx.team.plan'); void draw(); });
   });
   void draw();
 }
