@@ -2,6 +2,7 @@
    (docs/kit/RULES.md). */
 import { actions, button } from '../button/button';
 import { iconButton } from '../icon-button/icon-button';
+import { scrollFrame } from '../scroll-frame/scroll-frame';
 import { attrs, esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
@@ -23,10 +24,10 @@ export function dialog(o: DialogOpts): string {
   const close = iconButton({ icon: 'close', label: 'Close', variant: v === 'form' ? 'tinted' : 'ghost', keys: 'esc', attrs: { 'data-dialog-close': '' } });
   const inner = v === 'wide'
     ? '<div class="k7-dialog__head"><h2 class="k7-dialog__title" id="' + esc(id) + '-t">' + esc(o.title) + '</h2>' + (o.headEnd ? '<span class="k7-dialog__end">' + o.headEnd + '</span>' : '') + '</div>' +
-      '<div class="k7-dialog__body"' + attrs({ 'data-wide': '', ...(o.bodyAttrs ?? {}) }) + '>' + o.body + '</div>'
+      scrollFrame({ ground: 'pane', class: 'k7-dialog__frame', body: o.body, attrs: { class: 'k7-dialog__body', 'data-wide': '', ...(o.bodyAttrs ?? {}) } })
     : v === 'large'
     ? '<nav class="k7-dialog__nav" aria-label="' + esc(o.title) + '">' + (o.nav ?? []).map((n) => '<button class="k7-reset k7-dialog__navrow" type="button"' + attrs({ 'aria-current': n.current ? 'page' : null, 'data-page': n.value, 'aria-label': n.label, ...(n.attrs ?? {}) }) + '>' + glyph(n.icon) + '<span class="k7-ell">' + esc(n.label) + '</span></button>').join('') + '</nav>' +
-      '<div class="k7-dialog__page"' + attrs(o.pageAttrs ?? {}) + '>' + o.body + '</div>'
+      scrollFrame({ ground: 'pane', class: 'k7-dialog__frame', body: o.body, attrs: { class: 'k7-dialog__page', ...(o.pageAttrs ?? {}) } })
     : '<h2 class="k7-dialog__title" id="' + esc(id) + '-t">' + esc(o.title) + '</h2><div class="k7-dialog__body">' + o.body + '</div>' +
       ((o.actions ?? []).length ? '<div class="k7-dialog__foot">' + actions({ buttonsHTML: (o.actions ?? []).map((x) => button({ label: x.label, variant: x.variant ?? 'secondary', size: 32, menuLabel: x.label + ' options', ...(x.tip ? { tip: x.tip } : {}), ...(x.disabled ? { attrs: { 'aria-disabled': 'true', 'data-disabled': '' } } : {}) })).join('') }) + '</div>' : '');
   const dlg = '<div class="k7-dialog"' + kitAttrs('Dialog', { role: 'dialog', 'aria-modal': 'true', 'data-variant': v, id, 'aria-labelledby': v !== 'large' ? id + '-t' : null, 'aria-label': v === 'large' ? o.title : null, 'data-sq': '', 'data-sq-mode': 'surface', ...(o.attrs ?? {}) }) + '>' + inner + close + '</div>';
@@ -55,7 +56,7 @@ export const contract = defineContract<DialogOpts>({
   },
   events: [],
   states: ['data-variant', 'aria-current (the nav row shown)', 'aria-disabled (an action)', 'data-presence and data-leaving on the native dialog element it is shown in (kit.dialogPresence: card and backdrop move as one)'],
-  parts: ['k7-dialog__nav', 'k7-dialog__page', 'k7-dialog__foot', 'k7-dialog__head', 'k7-dialog__end'],
+  parts: ['k7-dialog__nav', 'k7-dialog__page (a ScrollFrame\'s scroller)', 'k7-dialog__foot', 'k7-dialog__head', 'k7-dialog__end'],
   tokens: [
     '--bg-3', '--bg-pane', '--current', '--dialog-form', '--dialog-l', '--dur-2', '--ease-sharp', '--float-line', '--focus-w',
     '--fs-l', '--fs-s', '--gap-hair', '--hl', '--hover', '--icon', '--lh-l', '--lh-s', '--pad-dialog', '--pad-nav-x', '--r-card',

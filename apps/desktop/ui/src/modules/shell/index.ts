@@ -12,7 +12,7 @@ import { followScheme, followWindowWidth, prefs, setMounting, setState, setState
 import { loadLook, TABS } from '../../core/settings';
 import type { Tab } from '../../core/types';
 import { icon, kit, popover, squircle } from '@boopis/ui';
-import { applyChromePrefs, drawChrome, drawSideFoot, drawSideHead, fitChrome, selectTab, syncV7Theme } from './chrome';
+import { applyChromePrefs, drawChrome, drawSideFoot, drawSideHead, drawSideLists, fitChrome, selectTab, syncV7Theme } from './chrome';
 import { mountSettings } from '../settings';
 import { applyLook } from '../../styles/v7-look';
 import { data } from '../../data';
@@ -181,7 +181,7 @@ function mountModule(name: SlotName): void {
 /** a module that failed shows what happened, never invented content */
 function notice(slot: HTMLElement, name: string): void {
   /* the kit's EmptyState: one line and its one action (the copy rules) */
-  slot.innerHTML = '<div class="hx-stub"><div class="hx-stub-empty">' + kit.html.emptyState({ text: 'The ' + name + ' part didn’t load.', action: 'Reload' }) + '</div></div>';
+  slot.innerHTML = kit.html.scrollFrame({ class: 'hx-stub', body: '<div class="hx-stub-empty">' + kit.html.emptyState({ text: 'The ' + name + ' part didn’t load.', action: 'Reload' }) + '</div>' });
   slot.querySelector('.hx-stub-empty button')?.addEventListener('click', () => { location.reload(); });
   slot.dataset['module'] = name + ' (failed)';
 }
@@ -193,6 +193,7 @@ export function boot(): void {
   sh.app = app;
   // the floating chrome, the sidebar's head and foot: the v7 kit (chrome.ts)
   drawChrome(app);
+  drawSideLists(app);
   drawSideHead(app);
   drawSideFoot(app);
   /* the command palette: the kit's CommandPalette in the shell's scrim (#hx-palette); its rows are drawn as it opens and as the query changes */

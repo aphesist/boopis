@@ -24,7 +24,7 @@
                         scrollbar-width) no wider than --scroll-size (8) and a thumb in --scroll-thumb-color, mixed by
                         --sb-a; at rest (not scrolling, not under the pointer) no scroller shows a thumb (--sb-a is 0;
                         owner test 1, 9); and fades an edge it is scrolled off
-                        (R-scroll-9): the edge flags match its position and it is masked (or a conversation's ground)
+                        (R-scroll-9): the edge flags match its position and a ScrollFrame's edge shows on that side
    And two helpers for the stability check: `signature(root)` (the DOM's structure, for render-twice) and
    `sampler(root, {orbs})` (frames of opacity, visibility and boxes during an interaction, plus nodes replaced). */
 (() => {
@@ -692,15 +692,18 @@
         const overflowY = isRoot ? e.scrollHeight > innerHeight + 1 : /auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1;
         const overflowX = isRoot ? false : /auto|scroll/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1;
         if (!overflowY && !overflowX) continue;
-        /* the edge fade (R-scroll-9): a scroller scrolled off an edge fades that edge. The flags are scroll-edges.ts's and the
-           mask the kit's; a conversation (.ui-scroll--ground) fades with strips of its ground instead (session.css, bots.css) */
+        /* R-scroll-9: where more lies beyond a vertical edge, a ScrollFrame's edge shows on that side (sideways scrollers have none);
+           the bot rooms, new-bot, new-group and setup wait for the feature track's lock (L-scroll-13) */
         if (!isRoot && e.classList.contains('ui-scroll')) {
-          const more = { top: overflowY && e.scrollTop > 1, bottom: overflowY && e.scrollTop + e.clientHeight < e.scrollHeight - 1, left: overflowX && e.scrollLeft > 1, right: overflowX && e.scrollLeft + e.clientWidth < e.scrollWidth - 1 };
+          const more = { top: overflowY && e.scrollTop > 1, bottom: overflowY && e.scrollTop + e.clientHeight < e.scrollHeight - 1 };
           const wrong = Object.entries(more).filter(([k, v]) => v !== e.hasAttribute('data-more-' + k)).map(([k]) => k);
-          if (wrong.length) add('scrollbar', e, 'its edge-fade flags do not match where it is scrolled (' + wrong.join(', ') + '): scroll-edges.ts did not see it (R-scroll-9)');
-          else if (Object.values(more).some(Boolean) && !e.classList.contains('ui-scroll--ground')) {
-            const m = s.maskImage || s.webkitMaskImage || '';
-            if (!m || m === 'none') add('scrollbar', e, 'more lies beyond an edge, and the edge is a straight cut: no fade (R-scroll-9)');
+          const frame = e.parentElement && e.parentElement.classList.contains('k7-sframe') ? e.parentElement : null;
+          if (wrong.length) add('scrollbar', e, 'its edge flags do not match where it is scrolled (' + wrong.join(', ') + '): scroll-edges.ts did not see it (R-scroll-9)');
+          else if (!e.matches('.ui-scroll--ground, .ui-scroll--x, .bt-new-scroll, .k7-setup__body, .hx-newbot > .k7-dialog')) {
+            for (const [k, v] of Object.entries(more)) {
+              const edge = frame && frame.querySelector(':scope > .k7-sframe__edges > .k7-sframe__edge[data-edge="' + k + '"]');
+              if (v && (!edge || getComputedStyle(edge).visibility !== 'visible')) add('scrollbar', e, 'more lies beyond the ' + k + ' edge, and it is a straight cut: no ScrollFrame edge (R-scroll-9)');
+            }
           }
         }
         const bar = rules.bar.filter((r) => matchesBase(e, r.base));

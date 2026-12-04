@@ -1,11 +1,11 @@
 /* Menu: its view (typed props to markup) and its contract. Its look is menu.css, its stories and tests stand beside it, its behaviour is behaviour.ts
    (docs/kit/RULES.md). */
-import { scrollClass } from '../../scroll';
 import { menuRow } from '../menu-row/menu-row';
 import type { MenuRowOpts } from '../menu-row/menu-row';
 import { optionRow } from '../option-row/option-row';
+import { scrollFrame } from '../scroll-frame/scroll-frame';
 import type { OptionRowOpts } from '../option-row/option-row';
-import { attrs, cls, esc, kitAttrs } from '../util';
+import { esc, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
@@ -25,7 +25,7 @@ export function menu(o: MenuOpts): string {
   /* with a foot (its own controls, not menu items) the rows alone are the menu, and the whole a group of the menu and its foot (6f) */
   const role = o.foot ? { role: 'group', 'aria-label': o.label } : { role: 'menu', 'aria-label': o.label };
   return '<div class="k7-menu"' + kitAttrs('Menu', { ...role, 'data-variant': v, 'data-sq': '', 'data-sq-mode': 'surface', ...(o.attrs ?? {}) }) + '>' + head +
-    '<div class="' + cls('k7-menu__list', scrollClass({ inset: 'both' })) + '"' + attrs(o.foot ? { role: 'menu', 'aria-label': o.label } : {}) + '>' + o.entries.map(entryHTML).join('') + '</div>' + (o.foot ? '<div class="k7-menu__foot">' + o.foot + '</div>' : '') + '</div>';
+    scrollFrame({ ground: 'float', inset: 'both', class: 'k7-menu__frame', body: o.entries.map(entryHTML).join(''), attrs: { class: 'k7-menu__list', ...(o.foot ? { role: 'menu', 'aria-label': o.label } : {}) } }) + (o.foot ? '<div class="k7-menu__foot">' + o.foot + '</div>' : '') + '</div>';
 }
 
 /** what Menu promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */

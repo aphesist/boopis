@@ -572,7 +572,7 @@ function openPanel(open: NonNullable<Open>, focus = true): void {
     const to = open.kind === 'card' ? p?.querySelector<HTMLElement>('.k7-composer__text') : p?.querySelector<HTMLElement>('[data-kit~="AskCard"] [data-hold]');
     (to ?? p?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
   }
-  if (p) p.scrollTop = p.scrollHeight;
+  const sc = p && kit.frameScroller(p); if (sc) sc.scrollTop = sc.scrollHeight;
   if (open.kind === 'card') announce('Card of ' + nameOf(open.id)); else announce('Waiting on you');
   emitDock();
 }

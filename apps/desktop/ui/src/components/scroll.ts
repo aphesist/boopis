@@ -1,6 +1,5 @@
-/* The scroll area: every scroller in the app is one, so every scrollbar and every cut edge is the design system's (components.css,
-   "scroll area"): where more lies beyond an edge, the content fades out over --scroll-fade (scroll-edges.ts keeps the flags).
-   A module puts `scrollClass(o)` (or the template) on its scroller and declares no overflow or scrollbar of its own; the guard
+/* The scroll area: every scroller in the app is one, so every scrollbar is the design system's (scroll.css). Its cut edges fade
+   only inside a ScrollFrame (v7/scroll-frame; scroll-edges.ts keeps the flags). A module puts `scrollClass(o)` (or the template) on its scroller and declares no overflow or scrollbar of its own; the guard
    (`kit.guard.test.ts`) fails on a module stylesheet that does. */
 import { attrs, cx, esc } from '../core/dom';
 import type { Attrs } from '../core/dom';
@@ -12,12 +11,11 @@ export const SCROLL_AXES = ['y', 'x', 'both'] as const;
 export type ScrollAxis = (typeof SCROLL_AXES)[number];
 export interface ScrollOpts {
   axis?: U<ScrollAxis>;
-  /** no bar at all: a strip that shows there is more with a faded edge instead (the mod pane tabs) */
+  /** no bar at all (the mod pane tabs) */
   bare?: U<boolean>;
   /** the scroller ends at a curved corner of its container: the track stops short of the curve by the container's --r-outer */
   inset?: U<'end' | 'both'>;
-  /** its edges fade with strips of its ground that its view draws, not with the kit's mask: a conversation, whose foot lies under
-   *  the composer and the dock (R-scroll-9) */
+  /** no effect since the masks went; the bot rooms still pass it until they move onto a ScrollFrame (the feature track) */
   ground?: U<boolean>;
 }
 export interface ScrollHtmlOpts extends ScrollOpts {

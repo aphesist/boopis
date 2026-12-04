@@ -12,6 +12,7 @@ import { setState, state } from '../../core/state';
 import '../cards';
 import './index';
 import { S } from './model';
+import { drawSideLists } from '../shell/chrome';
 
 const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const q = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => { const n = root.querySelector<T>(sel); if (!n) throw new Error('missing ' + sel); return n; };
@@ -38,9 +39,10 @@ afterEach(() => { setState({ left: 'open' }); vi.unstubAllGlobals(); vi.restoreA
 describe('the shell\'s rail', () => {
   it('has a place of its own beside the open sidebar, which the bots module fills with the kit\'s Rail', () => {
     const doc = new DOMParser().parseFromString(read('../../../index.html'), 'text/html');
+    drawSideLists(doc.body);   /* the shell draws the rail, and the lists, as ScrollFrames */
     const side = q('#hx-side', doc), inner = q('.hx-side__inner', side), rail = q('#hx-rail', side);
     expect(inner.contains(rail)).toBe(false);
-    expect(rail.classList.contains('hx-rail')).toBe(true);
+    expect(rail.parentElement?.classList.contains('hx-rail')).toBe(true);
     /* the open sidebar's head: Sessions / Bots and New (screen 13); its foot: you, Store, Settings (screen 12) */
     expect(q('.hx-side__head', inner).nextElementSibling?.id).toBe('hx-sidebar-list');
     expect(q('#hx-foot', inner).previousElementSibling?.id).toBe('hx-sidebar-list');

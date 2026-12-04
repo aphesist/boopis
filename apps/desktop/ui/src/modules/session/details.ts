@@ -208,7 +208,7 @@ export function mountDetails(root: HTMLElement): void {
     if (mod) root.querySelector('.ss-pane__mod')?.append(mod);
     kit.wire(root);
     const body = root.querySelector<HTMLElement>('.k7-pane__body');
-    if (body) { body.classList.add('ui-scroll'); body.scrollTop = scroll; }
+    if (body) body.scrollTop = scroll;
     root.querySelector<HTMLElement>('[data-pane="model"], [data-pane-close]')?.setAttribute('data-hx-focus', 'panel');
     /* the focus stays on the control it was on across a redraw */
     if (held) {

@@ -1,33 +1,26 @@
-/* The scroll area's edge fade (scroll.css; R-scroll-9). A scroller never cuts its content with a straight
-   edge: where more lies beyond an edge, the content fades out over --scroll-fade at that edge; at its start and at its end there
-   is nothing beyond, so there is no fade. This module keeps the flags the stylesheet reads, on every .ui-scroll:
-     data-more-top, data-more-bottom   (a vertical scroller, and a code block that scrolls both ways)
-     data-more-left, data-more-right   (a sideways strip, and a code block that scrolls both ways)
-   It reads a scroller when it scrolls (one capture listener for the whole document), when it or its content changes size (one
-   ResizeObserver on each scroller and on its children), and when scrollers or their children appear (one MutationObserver), then
-   writes the flags that changed in the next frame: reads first, writes after, so a frame never interleaves them. */
+/* The scroll area's edge flags (R5: the fade itself is a ScrollFrame's overlay, v7/scroll-frame). Where more lies beyond a vertical
+   scroller's edge, it carries data-more-top or data-more-bottom, and its ScrollFrame the same. A sideways scroller has none.
+   One capture listener reads a scroller when it scrolls; one ResizeObserver reads it when it or its content changes size; one
+   MutationObserver finds scrollers as they appear. Flags that changed are written in the next frame, reads before writes. */
 
 const SLACK = 1;   /* px: a fractional scroll position at an end is still the end */
 
-export interface Edges { top: boolean; bottom: boolean; left: boolean; right: boolean }
+export interface Edges { top: boolean; bottom: boolean }
 
 /** what lies beyond each edge of a scroller now */
 export function edgesOf(el: Element): Edges {
-  const x = el.classList.contains('ui-scroll--x'), both = el.classList.contains('ui-scroll--both'), y = !x || both;
-  const sx = x || both;
-  const top = y && el.scrollTop > SLACK, bottom = y && el.scrollTop + el.clientHeight < el.scrollHeight - SLACK;
-  const left = sx && el.scrollLeft > SLACK, right = sx && el.scrollLeft + el.clientWidth < el.scrollWidth - SLACK;
-  return { top, bottom, left, right };
+  const y = !el.classList.contains('ui-scroll--x') || el.classList.contains('ui-scroll--both');
+  return { top: y && el.scrollTop > SLACK, bottom: y && el.scrollTop + el.clientHeight < el.scrollHeight - SLACK };
 }
 
-const FLAGS = [['top', 'data-more-top'], ['bottom', 'data-more-bottom'], ['left', 'data-more-left'], ['right', 'data-more-right']] as const;
+const FLAGS = [['top', 'data-more-top'], ['bottom', 'data-more-bottom']] as const;
 
 /** write a scroller's flags from `e` (only those that changed) */
 function write(el: Element, e: Edges): void {
   for (const [k, attr] of FLAGS) if (el.hasAttribute(attr) !== e[k]) el.toggleAttribute(attr, e[k]);
-  /* a ScrollFrame draws its edges beside the scroller, so it carries the vertical flags too */
+  /* a ScrollFrame draws its edges beside the scroller, so it carries the flags too */
   const frame = el.parentElement;
-  if (frame?.classList.contains('k7-sframe')) for (const [k, attr] of FLAGS.slice(0, 2)) if (frame.hasAttribute(attr) !== e[k]) frame.toggleAttribute(attr, e[k]);
+  if (frame?.classList.contains('k7-sframe')) for (const [k, attr] of FLAGS) if (frame.hasAttribute(attr) !== e[k]) frame.toggleAttribute(attr, e[k]);
 }
 
 /** read and write one scroller now (a caller that just changed a scroller's content or position and cannot wait a frame) */

@@ -44,14 +44,12 @@
 .k7-dock[data-dk="compact"] .k7-dock__ask { height: var(--dk-orb-compact); margin-top: calc(var(--dk-orb-compact) / -2); padding: 0 var(--gap-row); font-size: var(--fs-xs); line-height: var(--lh-xs); gap: var(--dk-ask-gap-compact); }
 .k7-dock[data-dk="compact"] .k7-dock__ask > .k7-dot { width: var(--gap-s); height: var(--gap-s); }
 
-/* open: the panel takes the room above the row (the shape's height less the row's), its content on an 8 inset */
-.k7-dock__panel {
-  position: absolute; left: 0; right: 0; bottom: var(--dk-row); height: var(--dk-panel); box-sizing: border-box;
-  display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--dk-inset) var(--dk-inset) 0; overflow-y: auto; overscroll-behavior: contain;
-}
+/* open: the panel (a ScrollFrame) takes the room above the row (the shape's height less the row's), its content on an 8 inset */
+.k7-dock__panel { position: absolute; left: 0; right: 0; bottom: var(--dk-row); height: var(--dk-panel); box-sizing: border-box; }
+.k7-dock__scroll { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--dk-inset) var(--dk-inset) 0; }
 .k7-dock__head { display: flex; align-items: center; gap: var(--sp-2); flex: none; height: var(--ctl); padding: 0 var(--sp-2); }
 /* where the panel is taller than the room its content scrolls under the head, which stays at the top on the dock's ground */
-.k7-dock__panel > .k7-dock__head { position: sticky; top: 0; z-index: 1; background: var(--dock-bg); }
+.k7-dock__scroll > .k7-dock__head { position: sticky; top: 0; z-index: 1; background: var(--dock-bg); }
 .k7-dock__title { font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); padding-inline-start: var(--sp-1); }
 .k7-dock__count { font-size: var(--fs-2xs); color: var(--text-dim); }
 .k7-dock__name { font-size: var(--fs-m); line-height: var(--lh-m); font-weight: 500; margin-inline-start: var(--gap-hair);
@@ -64,16 +62,16 @@
 .k7-dock__said { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
 .k7-dock__line[data-kind="agent"] .k7-dock__said { color: var(--text); }
 .k7-dock__line[data-empty] { color: var(--text-quiet); }
-.k7-dock__panel:has(> .k7-dock__log) { padding-bottom: var(--sp-3); }
+.k7-dock__scroll:has(> .k7-dock__log) { padding-bottom: var(--sp-3); }
 /* K03, K04 (dockv7.js `.dk7-q`): an ask is as wide as the panel, its words 6 over its Well */
-.k7-dock__panel > .k7-ask { width: auto; max-width: none; flex: none; }
-.k7-dock__panel > .k7-ask > .k7-ask__ask { margin-bottom: var(--gap-s); }
+.k7-dock__scroll > .k7-ask { width: auto; max-width: none; flex: none; }
+.k7-dock__scroll > .k7-ask > .k7-ask__ask { margin-bottom: var(--gap-s); }
 /* K03, K04 (kit.css `.well`: --r-field): the Well of an ask in the dock keeps the boards' corner of 10, not the corner concentric with
    its Block (14): the board wins (REPASS rule 6; the lead, 26 November) */
-.k7-dock__panel > .k7-ask > .k7-well { border-radius: var(--r-field); }
+.k7-dock__scroll > .k7-ask > .k7-well { border-radius: var(--r-field); }
 /* K03, K04: the command starts where the ask's words do, 4 inside its Well */
-.k7-dock__panel > .k7-ask > .k7-well > .k7-well__pre { padding-inline-start: var(--sp-1); }
+.k7-dock__scroll > .k7-ask > .k7-well > .k7-well__pre { padding-inline-start: var(--sp-1); }
 /* dockv7.js `approval`: Deny's key is the kit's own 20, 4 after the gap */
-.k7-dock__panel > .k7-ask .k7-ask__answers .k7-chip > .k7-keys { margin-inline-start: var(--sp-1); }
-.k7-dock__panel > .k7-ask .k7-ask__answers .k7-chip .k7-kbd { height: var(--kbd-h); }
-.k7-dock__panel > .k7-composer, .k7-dock__panel > .dk-composer { flex: none; }
+.k7-dock__scroll > .k7-ask .k7-ask__answers .k7-chip > .k7-keys { margin-inline-start: var(--sp-1); }
+.k7-dock__scroll > .k7-ask .k7-ask__answers .k7-chip .k7-kbd { height: var(--kbd-h); }
+.k7-dock__scroll > .k7-composer, .k7-dock__scroll > .dk-composer { flex: none; }

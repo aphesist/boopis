@@ -6,20 +6,7 @@
 .ss-view:not(.hx-view) { position: relative; height: 100%; }   /* inside the shell the slot is the absolutely placed .hx-view */
 .ss-view { min-height: 0; overflow: hidden; background: var(--bg-2); font: 400 var(--fs-m)/var(--lh) var(--sans); color: var(--text); }
 .ss-view *, .ss-view *::before, .ss-view *::after { box-sizing: border-box; }
-.ss-scroll { position: absolute; inset: 0; }   /* a scroll area (.ui-scroll) */
-/* The conversation's edges (R-scroll-9; .ui-scroll--ground). It used to be a `mask-image` on the scroller: a mask over the
-   whole reading area, whose edge moves with every frame of the dock's lift (`--hx-dock-space`), made the browser rebuild the
-   masked layer each time, the single most expensive thing in a dock morph on WebKitGTK (it measured at twice the frame
-   time). The scroller sits on the solid reading-room ground, so the fade is a strip of that ground fading in over it, which
-   repaints only the strip: from the composer's top to the window's foot, faded in over --scroll-fade above it, so nothing shows
-   behind the composer or the dock. The top edge fades the same way once the conversation is scrolled. */
-.ss-view::after {
-  content: ""; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; pointer-events: none;
-  height: calc(var(--ss-comp-h, 68px) + var(--hx-dock-space, 0px) + var(--composer-bottom) + var(--scroll-fade));
-  background: linear-gradient(to bottom, transparent, var(--bg-2) var(--scroll-fade));
-}
-.ss-view::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: var(--scroll-fade); pointer-events: none; background: linear-gradient(var(--bg-2), transparent); opacity: 0; }
-.ss-view:has(> .ss-scroll[data-more-top])::before { opacity: 1; }
+.ss-frame { position: absolute; inset: 0; }
 /* the thread's foot keeps the room of the whole stack under it: the composer, the dock under the composer, a Notice that shows (notices.ts).
    --hx-dock-space is the shell's animated length, which never inherits: the scroller takes its own, as the composer does (QA on 0.1.10, B3:
    with the dock showing, the newest line sat under the composer) */
@@ -67,12 +54,12 @@ html[data-right-tools] .hx[data-right="open"] :is(.ss-composer, .ss-new__zone) {
    body; what the Context row opens sits under the Use card, 4 from its pieces; a mod's pane takes the body under the strip. */
 .ss-pane { position: relative; height: 100%; }
 .ss-pane > .k7-pane { position: absolute; inset: 0; width: auto; }
-.ss-pane > .k7-pane > .k7-pane__body { flex: 1 1 0; }   /* it scrolls (the kit's scroll area: details.ts) */
+.ss-pane > .k7-pane > .k7-pane__frame { flex: 1 1 0; }   /* the body scrolls inside it */
 .ss-pane .k7-pane__body > .k7-disc { margin: var(--sp-2) var(--pad-btn-card) 0 var(--sp-1); }   /* its values end where the card's do */
 .ss-pane .k7-disc__after > .k7-pane__note { margin: 0; }
 .ss-pane__mod { min-width: 0; }
 /* the diff's files, 10 apart (board S24) */
-.ss-pane > .k7-pane[data-variant="tools"] > .k7-pane__body { gap: var(--gap-row); }
+.ss-pane > .k7-pane[data-variant="tools"] .k7-pane__body { gap: var(--gap-row); }
 
 /* ── wave S0 on the v7 kit (modules/session/s0.ts) ── */
 .ss-s0-why, .ss-s0-more { margin: var(--sp-2) 0 0; color: var(--text-dim); }
@@ -88,7 +75,7 @@ html[data-right-tools] .hx[data-right="open"] :is(.ss-composer, .ss-new__zone) {
 /* The new session's screen: the canvas between 64 under the window's top and 250 over its foot, its pieces centred: the logomark 16 over
    the greeting, the greeting 14 over the launch row (its selectors 4 apart), Waiting on you 40 under it and 520 wide. At the foot the
    composer, 720 wide on the work's centre line, 24 over the dock; a limit's Notice 8 over it. */
-.ss-view[data-new] > :is(.ss-scroll, .ss-composer, .ss-find) { display: none; }
+.ss-view[data-new] > :is(.ss-frame, .ss-composer, .ss-find) { display: none; }
 .ss-view[data-new]::before, .ss-view[data-new]::after { display: none; }
 .ss-new { position: absolute; inset: 0; }
 .ss-new__canvas { position: absolute; left: 0; right: 0; top: calc(var(--ns-top) - var(--drag-h)); bottom: var(--ns-bottom); display: flex; flex-direction: column; align-items: center; justify-content: center; }

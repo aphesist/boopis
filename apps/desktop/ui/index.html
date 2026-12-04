@@ -25,16 +25,13 @@
         </div>
       </div>
 
-      <div id="hx-sidebar-list" class="hx-side__list">
-        <div class="hx-list ui-scroll ui-scroll--stable is-active" data-list="session" id="hx-list-session" role="tabpanel" aria-labelledby="hx-tab-session"></div>
-        <div class="hx-list ui-scroll ui-scroll--stable" data-list="bots" id="hx-list-bots" role="tabpanel" aria-labelledby="hx-tab-bots" inert></div>
-      </div>
+      <!-- the two lists, one per tab: ScrollFrames, drawn by the shell (chrome.ts) -->
+      <div id="hx-sidebar-list" class="hx-side__list"></div>
 
       <!-- you, Store and Settings at the foot (screen 12); the kit's, drawn by the shell -->
       <div class="hx-foot" id="hx-foot"></div>
     </div>
-    <!-- the rail (sidebar collapsed): the bots' tiles, the kit's Rail, drawn by the bots module (DESIGN-SYSTEM.md v7 7, 21.2 row 40) -->
-    <div class="hx-rail ui-scroll ui-scroll--bare" id="hx-rail" aria-hidden="true"></div>
+    <!-- the rail (sidebar collapsed): a ScrollFrame drawn by the shell (chrome.ts), its scroller #hx-rail filled by the bots module with the kit's Rail -->
   </aside>
 
   <main class="hx-ground" id="hx-ground">

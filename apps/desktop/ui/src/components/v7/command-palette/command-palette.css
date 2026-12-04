@@ -11,7 +11,8 @@
 .k7-cpal > .k7-field { flex: none; }
 /* the field sits in the palette's corner on its 6 inset: its corner is concentric with the palette's (14 - 6 = 8, R-corner-3), not a pill */
 .k7-cpal > .k7-field > .k7-field__box { border-radius: max(var(--r-floor), calc(var(--r-card) - var(--pad-palette))); }
-.k7-cpal__list { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.k7-cpal__frame { min-height: 0; border-radius: max(var(--r-floor), calc(var(--r-card) - var(--pad-palette))); }   /* a ScrollFrame: its edges, top and bottom, over the list, concentric with the palette's corner */
+.k7-cpal__list { display: flex; flex-direction: column; }
 .k7-cpal__head { padding: var(--pad-row-y) var(--pad-row-x) var(--sp-1); font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); }
 /* a row: 32 tall, concentric with the palette's corner (14 - 6 = 8); its lead 16, its label cut where the row ends, its keys at its end */
 .k7-cpal__row {
