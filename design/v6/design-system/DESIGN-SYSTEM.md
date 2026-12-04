@@ -717,14 +717,15 @@ under the pointer.
   reduced motion.
 - **R-scroll-9** A scroller never cuts its content with a straight edge (Owner decision, 22 November 2026: "a straight up
   cut should never happen", amending "two edge cues only"). Where more lies beyond an edge, the content fades out over
-  `--scroll-fade` (16px) at that edge; at its start and at its end nothing lies beyond, so nothing fades. It belongs to the
-  scroll area, so every scroller has it with nothing to opt into: `.ui-scroll` is masked by the flags `scroll-edges.ts`
-  keeps (`data-more-top`, `-bottom`, `-left`, `-right`), on any ground, with the bar's own column left out of the mask so
-  the thumb never fades. The conversations are the one variant (`.ui-scroll--ground`, `scrollClass({ ground: true })`):
-  their foot lies under the composer and the dock, so a strip of their ground lies over everything from the composer's top
-  to the window's foot, faded in over `--scroll-fade` above it (nothing ever shows behind the composer or the dock), and a
-  head pinned inside the scroller fades what passes under it the same way once it is scrolled. A strip, not a mask, there:
-  a mask whose edge moves with the dock's lift is the most expensive thing in a dock morph on WebKitGTK. Still no scroll
+  `--scroll-edge` (28px) at that edge; at its start and at its end nothing lies beyond, so nothing fades. It belongs to the
+  scroll area, so every scroller has it with nothing to opt into: a scroller is a `kit.scrollFrame`, which lays two overlay
+  edges, the top mirroring the bottom, in the scroller's own grid cell, clear of the bar's column and under a sticky head.
+  An edge shows only while the flags `scroll-edges.ts` keeps (`data-more-top`, `-bottom`) say content lies beyond it. Where
+  `backdrop-filter` draws, an edge is blur bands over a tint of its ground; where it does not (WebKitGTK on CPU painting
+  accepts the property and draws nothing, so the frame asks the engine whether it composites, never the user agent) it is a
+  solid strip of the ground fading to transparent. Nothing is masked on the scroller, so the content never moves under a
+  moving mask. A conversation's foot lies under the composer and the dock, so the frame keeps that length (`foot`) as solid
+  ground, which also hides what lies behind them, with its bottom edge above it. Still no scroll
   shadows: a fixed head is separated from its scroller by its hairline or this fade, never by a shadow that appears on
   scroll.
 
