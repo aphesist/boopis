@@ -38,10 +38,10 @@ export function followReaction(o: Element | null | undefined, want: string, writ
     return;
   }
   window.clearTimeout(f.done); f.done = 0;
+  f.was = next;
+  write(next);   /* the reaction first: orb2 drops an emote that a reaction change follows (the pulse never played in 0.1.10 QA) */
   if (next === 'thinking' && was !== 'thinking' && !reduced() && !o.hasAttribute('static')) { call(o, 'emote', DOTS); sideDots(o); }
   if (isWork(next) && !isWork(was) && !reduced()) call(o, 'spin', 'turntable');
-  f.was = next;
-  write(next);
 }
 
 /** the mode a state draws in: the drift lets a body that works move (MOTION-SPEC 4.2 measured it in a sidebar row), else `rest` */

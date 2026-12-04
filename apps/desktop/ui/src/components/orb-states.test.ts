@@ -9,7 +9,7 @@ import { botState } from './bot-state';
 function orbEl(reaction: string, size = 28): HTMLElement & { calls: string[] } {
   const w = document.createElement('span'); w.className = 'ui-orb';
   const o = Object.assign(document.createElement('orb-avatar'), { calls: [] as string[] });
-  (o as unknown as Record<string, unknown>)['emote'] = (n: string): void => { o.calls.push('emote ' + n); };
+  (o as unknown as Record<string, unknown>)['emote'] = (n: string): void => { o.calls.push('emote ' + n); o.setAttribute('data-emoted-on', o.getAttribute('reaction') ?? ''); };
   (o as unknown as Record<string, unknown>)['spin'] = (s: string): void => { o.calls.push('spin ' + s); };
   o.setAttribute('reaction', reaction); o.setAttribute('size', String(size));
   w.append(o); document.body.append(w);
@@ -68,7 +68,7 @@ describe('an orb following its bot in place', () => {
     const o = orbEl('pose');
     restReact(o, 'thinking');
     expect(o.calls).toEqual(['emote ' + DOTS]);
-    expect(o.getAttribute('reaction')).toBe('thinking');
+    expect([o.getAttribute('reaction'), o.getAttribute('data-emoted-on')]).toEqual(['thinking', 'thinking']);   /* the pulse after the reaction, which drops it */
     expect(o.parentElement?.hasAttribute('data-dots')).toBe(true);
     vi.advanceTimersByTime(700);
     expect(o.parentElement?.hasAttribute('data-dots')).toBe(false);
