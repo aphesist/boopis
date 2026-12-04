@@ -130,12 +130,48 @@ commit (`vite build --mode e2e`) and compare.
 
 Each switches one candidate cause off after the app has booted, to price it: `orbs-hidden`, `orbs-static`, `orbs-dock-only`, `orbs-not-dock`,
 `orbs-q0`, `orbs-q2`, `orbs-sync-q2`, `no-squircle-clip`, `no-stage-clip`, `no-dock-slab`, `no-box-shadow`, `no-mask`,
-`no-transitions`, `no-dock`.
+`no-transitions`, `no-dock`, `no-resnap` (the squircle re-snap pass never runs), `no-sb-alpha` (`--sb-a` held at one value).
+
+## Journeys (`journeys.js`, `journey-rest.js`, `journey-list.js`, `journey-run.mjs`, `journey-report.mjs`)
+
+The journeys J1-J16 of `docs/refactor/PLAN.md` section 5, measured against its section 2 (G1-G4) and section 6 (R1, R5, R10).
+
+```sh
+S=../../../docs/refactor/baseline
+pnpm perf:webkit -- --journeys --engines chromium --passes timing,rest,sample,reduced,strip --repeat 3 --strips $S/strips --out "$S/journeys-<engine>.json"
+pnpm perf:webkit -- --journeys --engines webkit-cpu --passes timing,rest,sample,probe,strip --repeat 3 --strips $S/strips --out "$S/journeys-<engine>.json"
+pnpm perf:webkit -- --scenarios j6,j8 --engines webkit-cpu --passes timing --repeat 3 \
+  --variants baseline,no-mask,no-squircle-clip,orbs-static,no-resnap,no-sb-alpha --out "$S/journeys-variants-<engine>.json"
+node tests/perf/journey-report.mjs $S     # journeys.md from journeys-<engine>.json
+```
+
+- Each journey runs in a fresh page, once per pass (and `--repeat` times for timing and rest). It drives the app by clicks, keys
+  and wheel input, as a person would; thin mock data is seeded through `__hx.data()` (J4's 60 messages, J15's and J16's room of six).
+- `timing`: frame times, `over20`, `pctOver` (frames over 16.7 ms + 1 ms), long tasks (Chromium's observer; unknown elsewhere),
+  and the scroll steps (G3, from the first frame that moved to the last).
+- `rest`: J15 only. The runner sets `window.__perfRestPass` before boot, and only then does `journey-rest.js` wrap the page's rAF,
+  timers, message ports and its orb worker (a blob module that imports the real one). After the recording, 10 s with no harness
+  frame: what runs at rest (G4) by source file through the source maps, and the orbs' drift in the worker. Once with the orbs
+  drifting, once with `orbs-static`.
+- `sample`: an identical run that reads every mover's box once per frame after layout, so the timing run is not perturbed. Per
+  input and mover: intermediate positions, the largest one-frame jump, the first frame that changed (for J14's resizes, counted from
+  the page's resize event), a second burst. It also lists every animated property that is not transform or opacity (R1) and every
+  scroller with a mask or clip-path (R5).
+- `probe`: WebKitGTK only, the busy probe in its own run; its gaps over 50 ms are the long tasks.
+- `reduced`: Chromium only, the sample run under `prefers-reduced-motion: reduce` (R10: animated, dipped or snapped).
+- `strip`: about 12 frames from a journey's first marked input as one JPEG (CDP screencast in Chromium; ffmpeg x11grab with
+  wall-clock timestamps in WebKitGTK, `--grab-clock`, from before the load for J1, `--grab-early`), laid out by `strip.py` (Pillow,
+  for `/usr/bin/python3.12`). J1 spreads its frames over the boot, J15 over a second at rest.
+- Wheel input: Chromium through CDP `Input.synthesizeScrollGesture` (a mouse-wheel gesture at the notches' speed, which Chromium
+  plays per frame); WebKitGTK through real X wheel clicks (XTest buttons 4 and 5, one every 40 ms).
+- J12 opens `?firstrun=welcome` (the e2e build's scripted first run). J14's maximise is a one-step resize: Xvfb has no window manager.
 
 ## Scenarios (`scenarios.js`)
 
 `idle` (10 s, every orb live), `dock-morph`, `dock-magnify`, `dock-pages`, `dock-keys`, `dock-session`, `create-bot`,
 `tab-switch`, `resize`, `idle-bots`. They drive the app through the e2e build's `window.__hx`.
+Stale for the v7 dock: `dock-pages`, `dock-pages-load` and `dock-pages-stall` call the removed `goPage` (so `dock-pages` is out of
+the default list), and `dock-morph`, `dock-morph-load` and `dock-morph-stall` ask for `minimal`, which the v7 dock treats as `normal`.
 
 ## What it found (WebKitGTK 2.52.6, `webkit-cpu`, 1800x1125 at 2x)
 
