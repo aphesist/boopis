@@ -1,4 +1,5 @@
-/* The light pass's shared primitives (PLAN §8 P2), each shown working: the layout scheduler's passes, flip, presence. */
+/* The light pass's shared primitives (PLAN §8 P2), each shown working: the layout scheduler's passes, flip, presence (a
+   dialog's presence is the kit/dialog story's). */
 import { kit } from '@boopis/ui';
 import { read, write } from '../../../core/frame';
 import { fill, frames, stage } from '../../story';

@@ -1,4 +1,14 @@
 {
+ "closed-by-its-presence@dark": {
+  "sha": "eedbbfb2781b2ad0779c761917f4cd3d81ac64be",
+  "w": 664,
+  "h": 60
+ },
+ "closed-by-its-presence@light": {
+  "sha": "b422614f9fb9eb25c839457b63220298167456a7",
+  "w": 664,
+  "h": 60
+ },
  "confirm@dark": {
   "sha": "ab09e8ddb6419c592564bee6e96c4bb2b2597ae9",
   "w": 664,
@@ -88,6 +98,16 @@
   "sha": "8e0adbfe543b21657d65d43db94f29ce62cf188e",
   "w": 664,
   "h": 314
+ },
+ "shown-by-its-presence@dark": {
+  "sha": "ba80851306239f60530fab187fe4d3c2184ec12e",
+  "w": 664,
+  "h": 60
+ },
+ "shown-by-its-presence@light": {
+  "sha": "87dcd81af165246ebf513b642cedc771e976aca0",
+  "w": 664,
+  "h": 60
  },
  "typical@dark": {
   "sha": "c1ee5e6da91b81cff996c03107b6d8db3838a4f4",
