@@ -82,6 +82,8 @@ import { CHROME_RAILS, SEARCH_SHOWS, searchHint, titlePill, windowChrome } from 
 import { page, pageNote, section } from './page/page';
 import { setupPage } from './setup-page/setup-page';
 import { pane } from './pane/pane';
+import { drawer, DRAWER_SIDES } from './drawer/drawer';
+import { setDrawer } from './drawer/behaviour';
 import { dialog, DIALOG_VARIANTS } from './dialog/dialog';
 import { rail } from './rail/rail';
 import { sidebarFoot } from './sidebar-foot/sidebar-foot';
@@ -98,7 +100,7 @@ const html = {
   notice, systemLine, bubble, well, steps, disclosure, turnFoot, hoverBar,
   timeSeparator, emptyState, list, findBar, scrollFrame,
   toolRow, askCard, filesCard, fileCard, queue, modView, diffView, composer, teamPlan, tiles,
-  windowChrome, titlePill, searchHint, page, pageNote, setupPage, pane, dialog, rail, sidebarFoot, notch, dock
+  windowChrome, titlePill, searchHint, page, pageNote, setupPage, pane, drawer, dialog, rail, sidebarFoot, notch, dock
 };
 type Html = typeof html;
 type Factories = { [K in keyof Html]: (o: Parameters<Html[K]>[0]) => HTMLElement };
@@ -129,6 +131,7 @@ export const kitVariants = {
   composer: { kind: COMPOSER_KINDS },
   windowChrome: { rail: CHROME_RAILS, search: SEARCH_SHOWS },
   dialog: { variant: DIALOG_VARIANTS },
+  drawer: { side: DRAWER_SIDES },
   dock: { kind: ['row', 'compact', 'open'] as const },
   scrollFrame: { ground: FRAME_GROUNDS, look: FRAME_LOOKS, blur: FRAME_BLURS }
 } as const;
@@ -211,6 +214,8 @@ export const kit = {
   flip,
   /** show or put away an element: in from scale .97 and opacity 0, hidden only once its exit ends (R4), velocity kept on a reversal */
   presence,
+  /** open or close a Drawer: it slides by translate and its push partners move with it, in lockstep */
+  setDrawer,
   /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */
   modViewCheck, modViewUpdate, modH, modLimits: MOD_LIMITS, sanitizeSvg
 };
@@ -229,6 +234,8 @@ export type { SelectedMarkOpts } from './selected-mark/selected-mark';
 export type { ChromeOpts, ChromeParts } from './window-chrome/window-chrome';
 export type { PageOpts, PageNoteOpts, PageNotePart } from './page/page';
 export type { PaneOpts } from './pane/pane';
+export type { DrawerOpts } from './drawer/drawer';
+export type { DrawerMove, DrawerPush } from './drawer/behaviour';
 export type { DialogOpts } from './dialog/dialog';
 export type { RailOpts, RailBot, RailGroup } from './rail/rail';
 export type { SidebarFootOpts } from './sidebar-foot/sidebar-foot';

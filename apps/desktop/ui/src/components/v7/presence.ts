@@ -1,7 +1,8 @@
 /* presence (PLAN R4, R10, L-motion-5): an element enters from scale .97 and opacity 0 on the person's spring and leaves the same way. It is
    hidden only once its exit has ended, never mid-way; a reversal goes on from where it is with its velocity; reduced motion is a dip. */
 import { read, write } from '../../core/frame';
-import { dipFade, readMotion } from './motion';
+import { dipFade, readMotion, takeTurn } from './motion';
+import type { Turn } from './motion';
 import { drive, stopTrack, trackNow } from './spring';
 
 export interface PresenceOpts {
@@ -12,8 +13,7 @@ const KEY = 'presence';
 const FROM = 0.97;
 const look = ([p = 0]: readonly number[]): Keyframe => ({ opacity: p, scale: String(FROM + (1 - FROM) * p) });
 
-interface Job { show: boolean; done: (ok: boolean) => void; promise: Promise<boolean> }
-const jobs = new WeakMap<Element, Job>();
+const jobs = new WeakMap<Element, Turn>();
 const dips = new WeakMap<Element, Animation>();
 const shownNow = (el: HTMLElement): boolean =>
   el.dataset['presence'] ? el.dataset['presence'] !== 'hidden' : !el.hidden && el.style.visibility !== 'hidden';
@@ -21,14 +21,8 @@ const shownNow = (el: HTMLElement): boolean =>
 /** show or put away `el` with its motion; true once it has arrived, false when another call took over first. `data-presence` says where
     it is: entering, shown, leaving, hidden */
 export function presence(el: HTMLElement, show: boolean, o: PresenceOpts = {}): Promise<boolean> {
-  const prev = jobs.get(el);
-  if (prev?.show === show) return prev.promise;
-  if (!prev && shownNow(el) === show) return Promise.resolve(true);
-  prev?.done(false);
-  let done: (ok: boolean) => void = () => undefined;
-  const promise = new Promise<boolean>((r) => { done = r; });
-  const job: Job = { show, done, promise };
-  jobs.set(el, job);
+  const job = takeTurn(jobs, el, show, shownNow(el));
+  if (job instanceof Promise) return job;
   read(() => {
     if (jobs.get(el) !== job) return;
     const m = readMotion(el), now = trackNow(el, KEY);
@@ -44,14 +38,14 @@ export function presence(el: HTMLElement, show: boolean, o: PresenceOpts = {}): 
       void anim.finished.then(() => { if (jobs.get(el) === job) arrived(el, job, o); }, () => undefined);
     });
   });
-  return promise;
+  return job.promise;
 }
 
 /* an exit holds its last frame until the element is put away, so it never shows again for a frame in between */
-function arrived(el: HTMLElement, job: Job, o: PresenceOpts): void {
+function arrived(el: HTMLElement, job: Turn, o: PresenceOpts): void {
   jobs.delete(el);
-  if (!job.show) { if (o.hide === 'visibility') el.style.visibility = 'hidden'; else el.hidden = true; }
-  el.dataset['presence'] = job.show ? 'shown' : 'hidden';
+  if (!job.on) { if (o.hide === 'visibility') el.style.visibility = 'hidden'; else el.hidden = true; }
+  el.dataset['presence'] = job.on ? 'shown' : 'hidden';
   stopTrack(el, KEY);
   dips.get(el)?.cancel(); dips.delete(el);
   job.done(true);

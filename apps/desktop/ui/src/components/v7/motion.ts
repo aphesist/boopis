@@ -32,3 +32,17 @@ export function readMotion(el: Element): MotionRead {
 /** the reduced-motion dip (R10): `el` fades in over `dip` ms, or out and holds there until its owner hides it */
 export const dipFade = (el: Element, dip: number, out = false): Animation =>
   el.animate(out ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dip, easing: 'linear', fill: out ? 'forwards' : 'none' });
+
+/** one motion per element: a request the same way shares the running one's promise, a reversal settles it false and takes over */
+export interface Turn { on: boolean; promise: Promise<boolean>; done: (ok: boolean) => void }
+export function takeTurn(turns: WeakMap<Element, Turn>, el: Element, on: boolean, isOn: boolean): Turn | Promise<boolean> {
+  const prev = turns.get(el);
+  if (prev?.on === on) return prev.promise;
+  if (!prev && isOn === on) return Promise.resolve(true);
+  prev?.done(false);
+  let done: (ok: boolean) => void = () => undefined;
+  const promise = new Promise<boolean>((r) => { done = r; });
+  const t: Turn = { on, promise, done: (ok) => { done(ok); } };
+  turns.set(el, t);
+  return t;
+}
