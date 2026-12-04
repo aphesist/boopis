@@ -1,0 +1,4 @@
+hermes_api.py:25: unused variable 'arguments' (100% confidence)
+hermes_api.py:28: unused variable 'callback' (100% confidence)
+hermes_api.py:28: unused variable 'hook_name' (100% confidence)
+hermes_api.py:35: unused variable 'position' (100% confidence)
