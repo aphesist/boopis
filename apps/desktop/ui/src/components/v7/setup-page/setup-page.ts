@@ -25,7 +25,7 @@ export interface SetupPageOpts {
   /** what went wrong with what the person just did (a key the provider refused): one line of plain red text, centred under the actions, taking no room above them, so nothing the person is looking at moves (QA G4); a live region */ error?: U<string>;
   actions?: U<readonly SetupAction[]>;
   /** in place of the actions: what is happening, and how far it has come as a Progress bar (null while nothing is known) with its
-      caption ("62%"); while it shows, the mark works beside it (L-onboard-1) */ status?: U<{ text: string; progress?: U<ProgressAmount>; caption?: U<string> }>;
+      caption ("62%"); while it shows, the mark works beside it, in its working (grid) eyes in place of the pointer's follow (L-onboard-1) */ status?: U<{ text: string; progress?: U<ProgressAmount>; caption?: U<string> }>;
   /** the quiet way out at the foot's start ("Skip setup", "Finish later") */ skip?: U<{ label: string; value: string }>;
   /** how the page comes in: `hello` builds up once per launch (the mark arrives and opens its eyes, then the heading, the lede, the
       actions, the way out and the glyphs); `step` is a later step's quieter rise; none draws it at once (a redraw of the same step) */
@@ -36,8 +36,8 @@ export interface SetupPageOpts {
 }
 export function setupPage(o: SetupPageOpts): string {
   const mark = o.mark ?? 'top', w = o.windowParts ?? {};
-  /* entering as hello, the eyes are shut until the mark has arrived (behaviour.ts opens them) */
-  const state = o.markState ?? (o.enter === 'hello' ? 'sleeping' : undefined);
+  /* entering as hello, the eyes are shut until the mark has arrived (behaviour.ts opens them); a wait shows the working (grid) eyes */
+  const state = o.markState ?? (o.enter === 'hello' ? 'sleeping' : o.status ? 'compute' : undefined);
   const logo = avatar({ variant: 'logomark', label: 'boopis', ...(state ? { state } : {}) });
   const st = o.status;
   const acts = st
@@ -78,7 +78,7 @@ export const contract = defineContract<SetupPageOpts>({
     noticeHTML: 'a Notice over the body, as kit markup',
     error: 'what went wrong with what the person just did: one line of plain red text, centred under the actions, taking no room above them',
     actions: 'the buttons, stacked: each a label, primary or not, its value (data-setup), disabled, or busy (the Button\'s spinner, kept pressable-looking and focused)',
-    status: 'in place of the actions: what is happening, and with `progress` (0..1, { read, total }, null while unknown) a Progress bar and its caption; the mark bobs beside it',
+    status: 'in place of the actions: what is happening, and with `progress` (0..1, { read, total }, null while unknown) a Progress bar and its caption; the mark bobs beside it in its working (grid) eyes',
     skip: 'the quiet way out at the foot\'s start: its label and value',
     enter: 'how it comes in: hello (the build-up, once per launch), step (a later step\'s quieter rise), or at once',
     windowControls: 'the window\'s glyphs (false on a tiling desktop)',

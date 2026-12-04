@@ -81,6 +81,25 @@ describe('story: SetupPage', () => {
     acts.dispatchEvent(new Event('pointerenter')); acts.dispatchEvent(new Event('pointerleave'));
     expect(said).toEqual([['happy', true], ['happy', false]]);
   });
+  it('a wait wears the working (grid) eyes in place of the pointer\'s follow; a signing-in step looks up and aside (thinking), also without the follow', () => {
+    const wait = put(kit.setupPage({ title: 'x', mark: 'hero', status: { text: 'Getting boopis ready', progress: null } }));
+    wire(wait);
+    expect(wait.querySelector('boopis-logo')?.getAttribute('state')).toBe('compute');
+    expect(wait.querySelector('boopis-logo')?.hasAttribute('look'), 'no pointer follow in a wait').toBe(false);
+    const signing = put(kit.setupPage({ title: 'x', markState: 'thinking', actions: [{ label: 'Cancel', value: 'cancel' }] }));
+    wire(signing);
+    expect(signing.querySelector('boopis-logo')?.getAttribute('state')).toBe('thinking');
+    expect(signing.querySelector('boopis-logo')?.hasAttribute('look')).toBe(false);
+    expect(signing.querySelector('.k7-progress'), 'a sign-in wait is words only, no bar').toBeNull();
+    const logo = signing.querySelector('boopis-logo') as HTMLElement & { follow?: unknown };
+    const said: unknown[] = [];
+    logo.follow = (...a: unknown[]) => { said.push(a); };
+    signing.querySelector('.k7-setup__acts')?.dispatchEvent(new Event('focusin'));
+    expect(said, 'the focus on its button does not turn the thinking mark happy').toEqual([]);
+    const rest = put(kit.setupPage({ title: 'x', mark: 'hero', actions: [{ label: 'Go', value: 'go' }] }));
+    wire(rest);
+    expect(rest.querySelector('boopis-logo')?.hasAttribute('look'), 'the follow is back once the wait is over').toBe(true);
+  });
   it('the way out and the window glyphs, with the app\'s handles; none on a tiling desktop', () => {
     const el = put(kit.setupPage({ title: 'x', skip: { label: 'Skip setup', value: 'skip' }, windowParts: { close: { 'data-win': 'close' } } }));
     expect(el.querySelector('.k7-setup__skip [data-setup="skip"]')?.textContent).toContain('Skip setup');
@@ -102,6 +121,16 @@ describe('scene: SetupPage', () => {
     box.dispatchEvent(new Event('animationend', { bubbles: true }));
     expect(morphs).toEqual(['idle']);
     expect(logo.hasAttribute('state')).toBe(false);
+  });
+  it('a hello that opens straight into the engine wait opens its eyes into the working ones', () => {
+    const el = put(kit.setupPage({ title: 'Hi, I’m boopis', mark: 'hero', enter: 'hello', status: { text: 'Getting boopis ready', progress: null } }));
+    const logo = el.querySelector('boopis-logo') as HTMLElement & { morph?: (s?: string) => unknown };
+    const morphs: (string | undefined)[] = [];
+    logo.morph = (s?: string) => { morphs.push(s); return logo; };
+    wire(el);
+    el.querySelector('[data-kit-part~="SetupMark"]')?.dispatchEvent(new Event('animationend', { bubbles: true }));
+    expect(morphs).toEqual(['compute']);
+    expect(logo.hasAttribute('look')).toBe(false);
   });
   it('a later step rises with its eyes open; no enter draws it at once', () => {
     const step = put(kit.setupPage({ title: 'A model', enter: 'step' }));

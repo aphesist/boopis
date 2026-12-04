@@ -34,7 +34,7 @@ const onSignin = async (root: HTMLElement): Promise<void> => { await press(root,
 export const SETUP_STATES = {
   'O-P01 hello': S(['typical', 'owner'], { script: [AT_MODELS], start: false, opts: { guided: true } }, { note: 'board O-P01: the hero logomark, "Let’s start", Skip setup (with the boopis bot’s part after it, as the board draws)' }),
   'O-P01 hello, no guide after it': S(['variant'], { script: [AT_MODELS], start: false }, { note: 'owner test 1: no provider has the boopis bot’s part yet, so the lede claims only the setup' }),
-  'O-P01b the engine getting ready': S(['loading', 'owner'], { script: [AT_MODELS], hang: true, opts: { guided: true } }, { note: 'board O-P01b: the unpack’s figure from the host' }),
+  'O-P01b the engine getting ready': S(['loading', 'owner'], { script: [AT_MODELS], hang: true, opts: { guided: true } }, { note: 'board O-P01b: the wait, the mark in its working (grid) eyes and the kit bar from the host’s figures' }),
   'O-P03 a model found': S(['variant', 'owner'], { script: [AT_MODELS], list: found(), probe: ollama() }, { note: 'board O-P03: what this computer has, Claude chosen' }),
   'O-P03b nothing found': S(['empty', 'owner'], { script: [AT_MODELS] }, { note: 'board O-P03b as the owner redrew it: the plans and the keys as tiles, the same page as Add another with no way back' }),
   'O-P03b a key open': S(['open'], { script: [AT_MODELS], then: async (root) => { await press(root, '[data-fr-keys] [data-value="google.key"]'); } }, { note: 'the owner\'s redesign: a key tile opens its field under the grid, the free models beside its primary' }),

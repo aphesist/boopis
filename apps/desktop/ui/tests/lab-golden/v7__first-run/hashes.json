@@ -150,12 +150,12 @@
   "h": 900
  },
  "o-p01b-the-engine-getting-ready@dark": {
-  "sha": "2accec1cd1042eded302f289208bbcba6c659f3f",
+  "sha": "01785dbee8f409855eb9d2154c2e22968e6c4ee9",
   "w": 1440,
   "h": 900
  },
  "o-p01b-the-engine-getting-ready@light": {
-  "sha": "1e72d941fc9911aed7dd51dccfec03f9b5c29378",
+  "sha": "2a33afe33fb434532a11f442f95c3cb866cb9719",
   "w": 1440,
   "h": 900
  },
@@ -200,22 +200,22 @@
   "h": 900
  },
  "o-p03c-signing-in@dark": {
-  "sha": "3c8c860fc4de8eff5f23fb90313890d359dc85e1",
+  "sha": "fe0ce9b15cd5aa4b63aec58670010bed1d956a21",
   "w": 1440,
   "h": 900
  },
  "o-p03c-signing-in@light": {
-  "sha": "fb4831c68b29bcea7aeadd7145c941722142978e",
+  "sha": "ff5696fe5d4da9376862de5b1e8a259c99701d3c",
   "w": 1440,
   "h": 900
  },
  "o-p03d-the-sign-in-did-not-finish@dark": {
-  "sha": "0d9040e26c97c45399c794e34ddb3fc66d4430c9",
+  "sha": "40488286394702ef3940e49aabd9bedc33d46e4d",
   "w": 1440,
   "h": 900
  },
  "o-p03d-the-sign-in-did-not-finish@light": {
-  "sha": "cf69b7a8906ce9dcc444f7f6b5ac967f85eec817",
+  "sha": "b60f6ff889860727c30f9ee23f308e8851c86977",
   "w": 1440,
   "h": 900
  },

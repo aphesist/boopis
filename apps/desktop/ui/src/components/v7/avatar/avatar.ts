@@ -13,6 +13,8 @@ import { defineContract } from '../contract';
 /* ── Avatar (35): orb (16 to 64), brand tile (22, the model's mark), stack (overlap a third), logomark (S41 A) ── */
 export const AVATAR_VARIANTS = ['orb', 'brand', 'stack', 'logomark'] as const;
 export type AvatarVariant = typeof AVATAR_VARIANTS[number];
+/** the eye states the logomark wears (the logo's own): asleep, thinking (up and aside), working (the grid eyes) or doubting */
+const LOGO_STATES: readonly string[] = ['sleeping', 'thinking', 'compute', 'skeptic'];
 export const ORB_SIZES = [16, 20, 24, 28, 36, 40, 64, 96] as const;
 export interface AvatarOpts {
   variant?: U<AvatarVariant>; bot?: U<BotLike>; size?: U<number>; state?: U<string>; still?: U<boolean>; live?: U<boolean>; flag?: U<boolean>;
@@ -25,7 +27,7 @@ export function avatar(o: AvatarOpts): string {
   const v = o.variant ?? 'orb';
   const a = (extra: Attrs = {}): string => kitAttrs('Avatar', { 'data-variant': v, ...extra, ...(o.attrs ?? {}) });
   if (v === 'brand') return '<span class="k7-avatar k7-brand"' + a({ role: o.label ? 'img' : null, 'aria-label': o.label, 'aria-hidden': o.label ? null : 'true' }) + '>' + markHTML(o.model ?? null, { size: 14, label: false }) + '</span>';
-  if (v === 'logomark') return '<span class="k7-avatar k7-logomark"' + a() + '><boopis-logo mark' + attrs({ label: o.label ?? 'boopis', state: o.state === 'sleeping' ? 'sleeping' : null }) + '></boopis-logo></span>';
+  if (v === 'logomark') return '<span class="k7-avatar k7-logomark"' + a() + '><boopis-logo mark' + attrs({ label: o.label ?? 'boopis', state: o.state && LOGO_STATES.includes(o.state) ? o.state : null }) + '></boopis-logo></span>';
   if (v === 'stack') return '<span class="k7-avatar"' + a() + '>' + kitStack(o.members ?? [], o.size ?? 24, { ...(o.label ? { label: o.label } : {}), ...(o.rest ? { rest: true } : {}), ...(o.surface ? { surface: o.surface } : {}), max: o.max ?? 4, ...(o.extra ? { extra: o.extra } : {}) }) + '</span>';
   const size = o.size ?? 36;
   const orb = orbHtml(o.bot ?? { id: 'boopis', name: 'boopis' }, { size, state: o.state, still: o.still, live: o.live, flag: o.flag, rest: o.rest });
@@ -52,7 +54,7 @@ export const contract = defineContract<AvatarOpts>({
     variant: 'orb (the default), brand, stack or logomark',
     bot: 'the bot an orb draws',
     size: 'its size in px (an orb: one of the kit\'s sizes)',
-    state: 'the orb\'s state (working, needs, sleeping)',
+    state: 'the orb\'s state (working, needs, sleeping); a logomark\'s: sleeping, thinking, compute or skeptic',
     still: 'drawn still (a mark in text)',
     live: 'its idle motion runs',
     flag: 'the needs-you flag on the orb',
