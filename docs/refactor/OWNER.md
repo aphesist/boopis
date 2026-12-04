@@ -47,6 +47,8 @@ Reading confirmed (4 Dec): "second option there would be "b" in both (fade only,
 
 - Bot shape selector, relayed by the lead (4 Dec): "i'd prefer if the bot shape selector mirrored grokbot's and instead of placing the bots shapes right on, it placed them on our fixed angle (the fixed angle should be the default state of an idle / non-animated bot when it's possible)" The feature track builds it (the picker takes the reference's proportions; every idle or still bot rests at the home angle, K08 B). For the light pass: build L-code-17's contour variant early in P2 so the picker swaps to D first.
 
+- Scroll edges (L-scroll-7), relayed by the lead (4 Dec): "1 - dont know. 2 - can be B. as for the options, i liked C, the masked bands best, but i like the plain strip too. it just needs to be correctly positioned." Lead's reading: (b) a blur where the engine draws backdrop-filter, a strip elsewhere, detected at runtime; the blur is construction C (masked bands); the strip correctly positioned everywhere; the DMABUF question is with the owner (do not assume the GL path).
+
 ## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and REPASS)
 
 - No visible orb is ever redrawn; an orb morphs in place.
