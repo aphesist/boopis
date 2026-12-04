@@ -56,6 +56,8 @@ Tauri command `team_plan_apply {plan_hash}`, called only from the plan card's ho
 5. Sets `state: "held"`, then runs `team::apply::apply` on the stored actions.
 6. Writes the report (`team::apply::Report`: done, failed, skipped) into the plan file, `state: "applied"` (all done) or `"failed"` (some failed; what failed and what was skipped is listed, as `team apply` does), `answered_by: {surface: "gui", at}`; appends `audit/client-answers.jsonl` `{choice: "apply", plan_hash, outcome, surface: "gui"}`; emits `plans.changed`.
 
+While step 5 runs, the host tells each action as it goes (`plan-progress-event`: `pending`, `making`, `made`, `failed`, `skipped`) and keeps the same in the plan file; the plan reads `applying`. A plan still `held` when the app starts again was cut short and becomes `failed`. A `failed` plan can be tried again (`team_plan_retry {plan_hash}`): the stored merged file is planned again over the team as it is, only what is left is done, as a new plan with `retry_of` that the failed one names as its `successor` (`plan-successor-event`), applied at once; ADR-0069 has the shapes.
+
 The owner can also reject (`team_plan_reject {plan_hash, words?}`): `state: "rejected"`, the words kept for the bot to read with `jobs.get`.
 
 ### 3.3 Undo
