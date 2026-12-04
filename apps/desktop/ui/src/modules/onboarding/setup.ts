@@ -532,8 +532,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       let stop: () => void = () => undefined;
       try {
         if (screen.k === 'hello' || screen.k === 'working') { screen = { k: 'working', progress: null }; draw(); }
-        stop = await bridge.onProgress((p) => {   /* the bar is drawn once per wait and moved in place (R7) */
-          if (screen.k !== 'working') return; screen = { k: 'working', progress: p }; const bar = root.querySelector<HTMLElement>('.k7-setup__status .k7-progress'); if (bar) kit.setProgress(bar, p, percentOf(p)); else page(helloPage(p)); }).catch(() => () => undefined);
+        stop = await bridge.onProgress((p) => {   /* the bar is drawn once per wait and moved in place (R7); a reporting wait has entered */
+          if (screen.k !== 'working') return; screen = { k: 'working', progress: p }; const bar = root.querySelector<HTMLElement>('.k7-setup__status .k7-progress'); if (bar) { kit.setProgress(bar, p, percentOf(p)); root.querySelector('.k7-setup')?.removeAttribute('data-enter'); } else page(helloPage(p)); }).catch(() => () => undefined);
         status = await bridge.advance(answer);
         busy = false;
         screen = { k: 'status', error: '' };
