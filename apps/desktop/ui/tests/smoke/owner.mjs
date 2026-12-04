@@ -49,8 +49,8 @@ export async function ownerDecisions(env) {
   const dockBots = () => ev(() => ({ ids: [...document.querySelectorAll('#hx-dock .k7-dock__orb')].sort((a, b) => +a.style.order - +b.style.order).map((b) => b.dataset.bot), more: __hx.dock().state.more, shown: __hx.dock().state.shown }));
   const before = await dockBots();
   await page.keyboard.press('Alt+2'); await page.waitForTimeout(500);
-  await ev(() => __hx.emit('hx:new-bot', { from: 'test' })); await page.waitForTimeout(900);
-  /* answered, so it stays when the tab changes (a new bot left untouched is removed) */
+  await ev(() => __hx.emit('hx:new-bot', { from: 'test' })); await page.waitForTimeout(400); await page.click('#hx-new-bot [data-go]'); await page.waitForTimeout(1300);
+  /* answered (a new bot stays whether or not it was) */
   const rex = await ev(() => { const n = document.querySelector('.bt-iv [data-iv-name]')?.textContent; document.querySelector('.bt-iv [data-iv="0"] .k7-ask__choice')?.click(); return __hx.data().bots.snapshot().bots.find((b) => b.name === n)?.id ?? null; });
   await page.waitForTimeout(1500);
   const hiddenOnBots = (await dockBots()).shown;

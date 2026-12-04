@@ -162,8 +162,9 @@ const sheet: Story = {
 
 /* the kit Dialog's close: a 28 capsule 10 in from its 20 corner, as the kit draws it (dialog.css, R-corner-9; S23's form dialog), drawn in place */
 const DIALOG_CLOSE = { concentric: 'the kit Dialog\'s close, a 28 capsule 10 in from its 20 corner (dialog.css, R-corner-9)' };
-/* New bot (the owner, 29 November 2026): + makes the bot and opens its chat; its head, its greeting and the first card at once; an answer
-   collapses its card to the question and the answer; on the mock (no side calls) the fixed cards and the template follow */
+/* New bot (the owner, 29 November 2026; 4 December: a popup to name it and choose its look): every way into New bot opens a small centred
+   Dialog first (its orb, the Name, the Look); Create makes the bot and opens its chat on the bot's head, its greeting and the first card; an
+   answer collapses its card to the question and the answer; on the mock (no side calls) the fixed cards and the template follow */
 const RANDOM = { 'stability.render': 'the new bot\'s name and look are rolled at random' };
 const answerCard = async (c: AppCtx, label: string): Promise<void> => {
   const cards = [...document.querySelectorAll<HTMLElement>('#hx-view-bots .bt-iv [data-iv]:not([data-state="answered"])')];
@@ -171,14 +172,39 @@ const answerCard = async (c: AppCtx, label: string): Promise<void> => {
   if (!ch) throw new Error('no choice ' + label);
   ch.click(); await c.wait(500);
 };
-const opened = async (c: AppCtx): Promise<void> => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(700); if (!document.querySelector('#hx-view-bots .bt-iv [data-iv="0"]')) throw new Error('the first card is not drawn'); };
+/** the popup, opened as every entry point opens it (its event) */
+const popup = async (c: AppCtx): Promise<void> => { await bots(c); c.hx.emit('hx:new-bot'); await c.wait(500); if (!document.querySelector('#hx-new-bot .k7-dialog')) throw new Error('the popup is not drawn'); };
+const typeName = (text: string) => async (c: AppCtx): Promise<void> => { await popup(c); const i = document.querySelector<HTMLInputElement>('#hx-new-bot [data-new-name]'); if (!i) throw new Error('no name field'); i.value = text; i.dispatchEvent(new Event('input', { bubbles: true })); await c.wait(200); };
+/** a provider whose create waits for ever (busy), or refuses (the red line and Try again) */
+const makes = (how: 'wait' | 'refuse') => async (c: AppCtx): Promise<void> => {
+  await popup(c);
+  (c.hx.data().bots as { admin?: unknown }).admin = { models: () => ['sonnet 5.5'], planCreate: () => ({ model: 'sonnet 5.5' }), create: () => (how === 'wait' ? new Promise(() => undefined) : Promise.reject(new Error('The engine is not running.'))) };
+  document.querySelector<HTMLElement>('#hx-new-bot [data-go]')?.click(); await c.wait(500);
+};
+const created = async (c: AppCtx): Promise<void> => { await popup(c); document.querySelector<HTMLElement>('#hx-new-bot [data-go]')?.click(); await c.wait(1200); if (!document.querySelector('#hx-view-bots .bt-iv [data-iv="0"]')) throw new Error('the first card is not drawn'); };
+const POP = { allow: { ...DIALOG_CLOSE, ...RANDOM } };
+const popupStory: Story = {
+  id: 'bots/new-bot-popup', title: 'New bot: the popup', area: 'bots', kind: 'surface', covers: ['surface:bots-new-popup'], scope: '#hx-new-bot', mock: MOCK,
+  states: {
+    typical: st(['typical', 'owner'], {}, popup, { ...POP, note: 'the orb, a rolled name selected in its field, the look picker, Cancel and Create; no description and no model' }),
+    'a shape chosen': st(['variant'], {}, async (c) => { await popup(c); document.querySelector<HTMLElement>('#hx-new-bot [data-look-kind="shape"] [role="radio"]:not([aria-checked="true"])')?.click(); await c.wait(400); }, POP),
+    'a name taken': st(['error'], {}, typeName('atlas'), { ...POP, note: 'a plain red line under the field; Create keeps its size and waits' }),
+    'no name': st(['empty'], {}, typeName(''), POP),
+    'a long name': st(['long'], {}, typeName('A name that is as long as a bot\'s name is allowed to be, to the last letter'), POP),
+    'making the bot': st(['loading'], {}, makes('wait'), { ...POP, note: 'Create keeps its size under the spinner; the fields are locked; Cancel waits' }),
+    'the bot could not be made': st(['error'], {}, makes('refuse'), { ...POP, note: 'one red line and Try again; nothing was made' }),
+    'dice hovered': st(['hover'], {}, popup, { ...POP, force: [{ sel: '#hx-new-bot [data-dice]', state: 'hover' }] }),
+    'the name field focused': st(['focus'], {}, popup, { ...POP, force: [{ sel: '#hx-new-bot [data-new-name]', state: 'focus' }] }),
+    'largest text (125%)': st(['variant', 'size'], {}, popup, { ...POP, zoom: 1.25 })
+  }
+};
 const newBot: Story = {
   id: 'bots/new-bot', title: 'New bot', area: 'bots', kind: 'surface', covers: ['surface:bots-new'], scope: '#hx-view-bots', mock: MOCK,
   states: {
-    typical: st(['typical', 'owner'], {}, opened, { allow: RANDOM, note: 'the chat opens on the bot\'s head, its greeting and the first card; the composer\'s line holds the model alone' }),
-    'the first card answered': st(['variant'], {}, async (c) => { await opened(c); await answerCard(c, 'Writing and drafting'); }, { allow: RANDOM, note: 'the card is its question and the answer; the second card follows' }),
-    'every card answered, the first reply': st(['success'], {}, async (c) => { await opened(c); await answerCard(c, 'Writing and drafting'); await answerCard(c, 'Blog posts and articles'); await answerCard(c, 'Warm and friendly'); await c.wait(1500); }, { allow: RANDOM }),
-    'a choice hovered': st(['hover'], {}, opened, { force: [{ sel: '#hx-view-bots .bt-iv [data-iv="0"] .k7-ask__choice', state: 'hover' }], allow: RANDOM }),
+    typical: st(['typical', 'owner'], {}, created, { allow: RANDOM, note: 'after Create: the chat opens on the bot\'s head, its greeting and the first card; the composer\'s line holds the model alone' }),
+    'the first card answered': st(['variant'], {}, async (c) => { await created(c); await answerCard(c, 'Writing and drafting'); }, { allow: RANDOM, note: 'the card is its question and the answer; the second card follows' }),
+    'every card answered, the first reply': st(['success'], {}, async (c) => { await created(c); await answerCard(c, 'Writing and drafting'); await answerCard(c, 'Blog posts and articles'); await answerCard(c, 'Warm and friendly'); await c.wait(1500); }, { allow: RANDOM }),
+    'a choice hovered': st(['hover'], {}, created, { force: [{ sel: '#hx-view-bots .bt-iv [data-iv="0"] .k7-ask__choice', state: 'hover' }], allow: RANDOM }),
     'from no bots': st(['empty'], { bots: 'none' }, async (c) => { await bots(c); await c.wait(300); }, { note: 'one quiet line and New bot; nothing is made by itself' })
   }
 };
@@ -266,4 +292,4 @@ const newGroup: Story = {
   }
 };
 
-export default [roster, room, sheet, newBot, groupRoom, groupDetails, groupBoard, newGroup];
+export default [roster, room, sheet, popupStory, newBot, groupRoom, groupDetails, groupBoard, newGroup];

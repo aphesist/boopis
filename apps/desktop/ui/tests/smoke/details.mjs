@@ -37,7 +37,7 @@ export async function detailsToggle(env) {
     r = await look(page);
     check('details', 'and opens the bot\'s details', r.right === 'open' && r.panel > 0, r);
     /* New bot is the new bot's chat: its details are its orb and its name (the owner, 29 November) */
-    await page.evaluate(() => __hx.emit('hx:new-bot', { from: 'smoke' })); await page.waitForTimeout(700);
+    await page.evaluate(() => __hx.emit('hx:new-bot', { from: 'smoke' })); await page.waitForTimeout(400); await page.click('#hx-new-bot [data-go]'); await page.waitForTimeout(1300);
     r = await look(page);
     const pane = await page.evaluate(() => ({ name: document.querySelector('#hx-right-bots .k7-pane__name')?.textContent ?? '', head: document.querySelector('.bt-iv [data-iv-name]')?.textContent ?? '', orb: !!document.querySelector('#hx-right-bots .k7-pane__head orb-avatar') }));
     check('details', 'New bot\'s chat shows them: the new bot\'s orb and name', r.shown && r.right === 'open' && pane.orb && !!pane.name && pane.name === pane.head, { ...r, ...pane });

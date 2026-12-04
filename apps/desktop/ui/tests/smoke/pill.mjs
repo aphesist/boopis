@@ -18,7 +18,7 @@ export async function pill(env) {
     const next = await page.evaluate(() => { const o = document.querySelector('#hx-btn-title [data-layer="orb"] orb-avatar'); return { same: o === window.__pillOrb, bot: o?.closest('.ui-orb')?.getAttribute('data-bot'), show: document.querySelector('#hx-btn-title .k7-title__lead')?.dataset.show }; });
     check('pill', 'a bot\'s chat leads with its own orb, and the next bot\'s look is written into the same orb', first.bot === ids[1] && next.same && next.bot === ids[2] && next.show === 'orb', { first, next });
     /* New bot is the new bot's chat: the pill wears its own orb, on the same element, in its look */
-    await page.evaluate(() => __hx.emit('hx:new-bot', { from: 'smoke' })); await page.waitForTimeout(700);
+    await page.evaluate(() => __hx.emit('hx:new-bot', { from: 'smoke' })); await page.waitForTimeout(400); await page.click('#hx-new-bot [data-go]'); await page.waitForTimeout(1300);
     const nb = await page.evaluate(() => { const o = document.querySelector('#hx-btn-title [data-layer="orb"] orb-avatar'), h = document.querySelector('.bt-iv-head orb-avatar'); return { same: o === window.__pillOrb, show: document.querySelector('#hx-btn-title .k7-title__lead')?.dataset.show, look: o?.getAttribute('shape') + o?.getAttribute('color') === h?.getAttribute('shape') + h?.getAttribute('color') }; });
     check('pill', 'new-bot wears the new bot\'s orb in its look, on the same element', nb.show === 'orb' && nb.same && nb.look, nb);
     await page.evaluate(() => __hx.emit('hx:new-group', { from: 'smoke' })); await page.waitForTimeout(400);

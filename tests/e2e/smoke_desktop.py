@@ -334,8 +334,8 @@ def onboarding(s: str, home: Path) -> None:
 
 
 def new_bot(s: str, home: Path) -> None:
-    """New bot against the real host and engine (the owner, 29 November 2026): + makes the bot at once and opens its
-    chat on the first card; the next two cards come from the bot's own model (the fake model's interview script, through
+    """New bot against the real host and engine (the owner, 29 November 2026): + opens a popup (a rolled name and look), Create
+    makes the bot as named and opens its chat on the first card; the next two cards come from the bot's own model (the fake model's interview script, through
     the plugin's ``bots.interview``); the answers are saved as its description and instructions; then it replies."""
     from fake_model_server import (
         INTERVIEW_NEXT,
@@ -371,8 +371,21 @@ def new_bot(s: str, home: Path) -> None:
         20,
     )
     js("document.querySelector('.k7-menu[data-floating] [data-value=\"bot\"]').click(); return true")
-    assert wait_for(lambda: card(0), "the new bot's first card", 20) == "What should I help with most?"
+    # the popup comes first (the owner, 4 December): the orb, a rolled name in focus, the look; nothing is made until Create
+    popup = wait_for(
+        lambda: js(
+            "const d = document.querySelector('#hx-new-bot'), n = d?.querySelector('[data-new-name]');"
+            "return d?.open && n && n.value && document.activeElement === n ? n.value : null"
+        ),
+        "the New bot popup",
+        20,
+    )
+    assert js("return !!document.querySelector('.bt-iv')") is False
+    js("document.querySelector('#hx-new-bot [data-go]').click(); return true")
+    assert wait_for(lambda: card(0), "the new bot's first card", 120) == "What should I help with most?"
     name = js("return document.querySelector('.bt-iv [data-iv-name]').textContent")
+    assert name == popup, (name, popup)
+    assert js("return !document.querySelector('#hx-new-bot')?.open") is True
 
     def made() -> str | None:
         return js(
