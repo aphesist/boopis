@@ -24,6 +24,9 @@ Verbatim, with dates. They rank first among this pass's sources (PLAN.md section
 - Q-3 (tab thumb): "can be smooth and a little bouncy. give me a few options. make whatever movements i decide the standard for the rest of the app/standard for our design system itself"
 - Q-4 (bot switch): "just like it looks now, with those visual problems fixed (no jumps, no cuts, everything transitions, etc)."
 
+- Q-5 (disclosure reveal), relayed by the lead: "slides open, everything should feel smooth."
+- Direction: "here are two video examples from instagram reels, but base yourself on how modern interfaces feel. especially apple's. use those rules throughout the app" (two reels of motion and styling rules; their captions as the lead paraphrased them are in LEDGER.md rows L-motion-4 to L-motion-10 and QUESTIONS.md Q-8, Q-9)
+
 ## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and REPASS)
 
 - No visible orb is ever redrawn; an orb morphs in place.
