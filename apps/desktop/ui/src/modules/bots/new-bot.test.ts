@@ -192,7 +192,7 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
     expect(S.log?.querySelector('.bt-iv')).toBeTruthy();
     expect(q('.bt-iv-head orb-avatar').getAttribute('reaction')).toBe('happy');   /* made: happy for 4.2 s, then at rest */
     await vi.advanceTimersByTimeAsync(4300);
-    expect(q('.bt-iv-head orb-avatar').getAttribute('reaction')).toBe('idle');
+    expect(q('.bt-iv-head orb-avatar').getAttribute('reaction')).toBe('pose');   /* at rest at the home */
     (bots as { admin?: unknown }).admin = undefined;
   });
   it('a failure keeps the popup with one red line and Try again; nothing is made; the fields are open again', async () => {

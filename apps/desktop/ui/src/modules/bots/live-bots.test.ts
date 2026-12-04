@@ -255,7 +255,7 @@ describe('New bot: the popup, then the bot’s chat (the owner, 29 November: lik
     expect(head().getAttribute('reaction')).toBe('thinking');
     expect(row().getAttribute('reaction')).toBe('thinking');
     await vi.advanceTimersByTimeAsync(8000); await tick();
-    expect(head().getAttribute('reaction')).toBe('idle');
+    expect(head().getAttribute('reaction')).toBe('pose');   /* at rest: the pose at the home */
     await choose('Work topics');
     await vi.advanceTimersByTimeAsync(8000); await tick();
     const spins: number[] = [];
@@ -268,7 +268,7 @@ describe('New bot: the popup, then the bot’s chat (the owner, 29 November: lik
     await vi.advanceTimersByTimeAsync(17100); await tick();
     expect(head().getAttribute('reaction')).toBe('happy');
     await vi.advanceTimersByTimeAsync(4000); expect(head().getAttribute('reaction')).toBe('happy'); await vi.advanceTimersByTimeAsync(300);   /* held 4.2 s */
-    expect(head().getAttribute('reaction')).toBe('idle');
+    expect(head().getAttribute('reaction')).toBe('pose');
   });
   it('a call that does not answer within 8 s gives the fixed card', async () => {
     f.interview = () => new Promise(() => undefined);

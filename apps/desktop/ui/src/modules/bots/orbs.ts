@@ -3,7 +3,7 @@
    jelly and give small glances under reduced motion. Every live orb answers: click pokes (orb2 escalates on repeats),
    hover looks at the pointer and listens, double-click plays an emote. */
 import { el, reduced } from '../../core/dom';
-import { glance, liven as livenOrb, orb, orbHtml } from '@boopis/ui';
+import { glance, liven as livenOrb, orb, orbHtml, settle } from '@boopis/ui';
 import type { OrbOpts } from '@boopis/ui';
 import { oc } from '@boopis/ui';
 import type { BotLike } from '@boopis/ui';
@@ -13,7 +13,8 @@ type Live = HTMLElement & { _hover?: boolean; _held?: boolean; _faceOn?: boolean
 export function liven(o: Live | null, size: number): Live | null {
   if (!o) return o;
   livenOrb(o, { size });   /* the library's rule: live above 16px, lowered jelly and small glances under reduced motion */
-  o.dataset['base'] = o.getAttribute('reaction') ?? 'idle';
+  const r = o.getAttribute('reaction') ?? 'idle';
+  o.dataset['base'] = r === 'pose' ? 'idle' : r;   /* at rest an orb wears the pose at the home: its base is idle */
   play(o);
   return o;
 }
@@ -29,7 +30,7 @@ export const livenIn = <E extends HTMLElement>(root: E): E => { for (const o of 
 export function setReact(o: Live | null | undefined, r: string): void {
   if (!o) return;
   o.dataset['base'] = r;
-  if (!o._hover && o.getAttribute('reaction') !== r) o.setAttribute('reaction', r);
+  if (!o._hover) settle(o, r);   /* idle is the rest pose at the home */
 }
 const EMOTES = ['curious', 'winkswap', 'doubletake', 'shapeshift', 'calibrate'];
 const EMOTES_CALM = ['curious', 'winkswap', 'slowblink', 'calibrate'];
@@ -43,13 +44,13 @@ function play(o: Live): void {
     if (e.pointerType === 'touch') return;
     o._hover = true;
     const base = o.dataset['base'] || 'idle';
-    if (base === 'idle' || base === 'happy' || base === 'done' || base === 'sleeping') { if (base === 'sleeping') oc(o, 'wakeUp'); o.setAttribute('reaction', 'listening'); }
+    if (base === 'idle' || base === 'happy' || base === 'done' || base === 'sleeping') { if (base === 'sleeping') oc(o, 'wakeUp'); settle(o, 'listening'); }
     oc(o, 'lookAt', e.clientX, e.clientY);
   });
   o.addEventListener('pointermove', (e) => { if (o._hover) oc(o, 'lookAt', e.clientX, e.clientY); }, { passive: true });
   o.addEventListener('pointerleave', () => {
     o._hover = false;
-    if (o.getAttribute('reaction') !== (o.dataset['base'] || 'idle')) o.setAttribute('reaction', o.dataset['base'] || 'idle');
+    settle(o, o.dataset['base'] || 'idle');
     oc(o, 'lookAt');
   });
 }
@@ -86,8 +87,8 @@ export function orbButton(b: BotLike, size: number, label: string, opts?: OrbOpt
   const btn = el('button', { class: 'ui-orb-btn bt-orb-btn', type: 'button', 'aria-label': label }, w) as HTMLButtonElement & { orb: Live };
   const o = w.querySelector('orb-avatar') as Live;
   btn.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); oc(o, 'poke', reduced() ? 0.5 : 0.9); } });
-  btn.addEventListener('focus', () => { if (!o._hover && (o.dataset['base'] || 'idle') === 'idle') o.setAttribute('reaction', 'listening'); });
-  btn.addEventListener('blur', () => { if (!o._hover) o.setAttribute('reaction', o.dataset['base'] || 'idle'); });
+  btn.addEventListener('focus', () => { if (!o._hover && (o.dataset['base'] || 'idle') === 'idle') settle(o, 'listening'); });
+  btn.addEventListener('blur', () => { if (!o._hover) settle(o, o.dataset['base'] || 'idle'); });
   btn.orb = o;
   return btn;
 }
