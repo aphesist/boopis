@@ -7,9 +7,9 @@
   height: var(--ctl); padding: 0 var(--pad-btn); border-radius: var(--r-pill); min-width: max-content;   /* never below its label plus its padding, in any flex or grid (RULES.md section 8) */
   font-size: var(--fs-m); line-height: 1; letter-spacing: var(--track); color: var(--text); white-space: nowrap;   /* kit.css `.btn`: line-height 1 */
   background: var(--bg-3); box-shadow: inset 0 0 0 var(--hl) var(--line);
+  /* the press is .96 over 120 ms for a pointer, a key and a touch alike (owner Q-9 A2, 4 Dec), so hover no longer decides it */
   transition: background-color var(--dur-out) var(--ease-out), color var(--dur-out) var(--ease-out), transform var(--dur-1) var(--ease-sharp);
 }
-/* the press is .96 over 120 ms for a pointer, a key and a touch alike (owner Q-9 A2, 4 Dec), so hover no longer decides it */
 .k7-btn[data-size="32"] { height: var(--ctl-card); padding: 0 var(--pad-btn-card); }
 .k7-btn[data-size="28"] { height: var(--ctl-s); padding: 0 var(--pad-btn-s); font-size: var(--fs-s); }
 .k7-btn[data-variant="primary"] { background: var(--selected); color: var(--text-on-light); box-shadow: none; }
