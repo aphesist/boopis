@@ -4,19 +4,20 @@
    One kit bar: a 6 px thumb in an 8 px bar, the whole 8 under the pointer, a quiet mix of the theme's --text, no track. It is hidden at
    rest: it fades in while its scroller scrolls (`data-scrolling`, set by scroll-edges.ts's one passive listener and cleared
    --scroll-idle after the scrolling stops) or while the pointer is over the scroller, and fades out after. The fade is --sb-a, a
-   registered number the thumb's colour is mixed by. The engines draw no transition on a scrollbar's own parts, so the scroller
-   transitions it, and the parts take it with `inherit`: the property does not inherit, so the fade restyles the scroller and
-   its bar and never its content (a scroll start used to restyle the whole subtree). Reduced motion: the --dur-* tokens are 1 ms,
-   so it shows and goes at once. WebKitGTK, WKWebView and WebView2 (Chromium) all draw ::-webkit-scrollbar, and Chromium 121 and later turn those
+   registered number the thumb's colour is mixed by: the engines draw no transition on a scrollbar's own parts, only a property they
+   inherit, so the scroller transitions it and its children each set their own (`> *`), which stops the inheritance one level down
+   (the fade restyles the scroller and its children, never their subtrees). Reduced motion: the --dur-* tokens are 1 ms, so it shows
+   and goes at once. WebKitGTK, WKWebView and WebView2 (Chromium) all draw ::-webkit-scrollbar, and Chromium 121 and later turn those
    rules off on an element that sets scrollbar-width or scrollbar-color, so the standard pair is set only where the engine has no
    ::-webkit-scrollbar at all (the @supports at the end); no engine the app runs in draws an overlay bar with a styled thumb, so the
    bar keeps its 8 px column (--stable keeps it reserved). */
-@property --sb-a { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --sb-a { syntax: '<number>'; inherits: true; initial-value: 0; }
 :where(.ui-scroll, .k7-field__input, .k7-composer__text) { --sb-a: 0; transition: --sb-a var(--dur-3) var(--ease-out); }
+:where(.ui-scroll) > * { --sb-a: 0; }
 :where(.ui-scroll, .k7-field__input, .k7-composer__text):where([data-scrolling], :hover) { --sb-a: 1; transition-duration: var(--dur-1); }
 :where(:root, .ui-root, .ui-scope, [data-layer-host], .ui-scroll)::-webkit-scrollbar, :where(:root, .ui-root, .ui-scope, [data-layer-host], .ui-scroll) ::-webkit-scrollbar { width: var(--scroll-size); height: var(--scroll-size); background: transparent; }
 :where(:root, .ui-root, .ui-scope, [data-layer-host], .ui-scroll)::-webkit-scrollbar-thumb, :where(:root, .ui-root, .ui-scope, [data-layer-host], .ui-scroll) ::-webkit-scrollbar-thumb {
-  --sb-a: inherit; min-width: var(--scroll-thumb-min); min-height: var(--scroll-thumb-min); border-radius: var(--r-pill);
+  min-width: var(--scroll-thumb-min); min-height: var(--scroll-thumb-min); border-radius: var(--r-pill);
   border: calc((var(--scroll-size) - var(--scroll-thumb)) / 2) solid transparent;
   background: color-mix(in srgb, var(--scroll-thumb-color) calc(var(--sb-a) * 100%), transparent) padding-box;
 }
