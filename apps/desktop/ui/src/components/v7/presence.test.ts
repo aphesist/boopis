@@ -2,7 +2,7 @@
 /* presence (PLAN R4, R10, L-motion-5): it enters from scale .97 and opacity 0, it is hidden only after its exit ends (never mid-way), a
    reversal keeps its velocity, and reduced motion dips in opacity both ways. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { animsOf, fakeFrames, frames, reduce } from '../../lab/fake-frame';
+import { animsOf, fakeFrames, frames, reduce } from '../../test/fake-frame';
 
 let presence: typeof import('./presence')['presence'];
 beforeEach(async () => {
@@ -20,12 +20,15 @@ describe('presence', () => {
     const p = presence(el, true);
     expect(el.hidden).toBe(true);   /* the change waits for the frame's write pass */
     await frames(1);
-    const [a] = animsOf(el);
+    const [a, sc] = animsOf(el);
     expect(el.hidden).toBe(false);
     expect(el.dataset['presence']).toBe('entering');
-    expect(a?.keyframes[0]).toEqual({ opacity: 0, scale: '0.97' });
-    expect(a?.keyframes.at(-1)).toEqual({ opacity: 1, scale: '1' });
-    a?.finish();
+    expect([a?.keyframes[0], sc?.keyframes[0]]).toEqual([{ opacity: 0 }, { scale: '0.97' }]);
+    expect([a?.keyframes.at(-1), sc?.keyframes.at(-1)]).toEqual([{ opacity: 1 }, { scale: '1' }]);
+    /* the fade replaces, the scale multiplies the element's own (a scaled element keeps its scale) */
+    expect([a?.options.composite, sc?.options.composite]).toEqual(['replace', 'add']);
+    expect(a?.keyframes.length).toBe(sc?.keyframes.length);
+    a?.finish(); sc?.finish();
     await expect(p).resolves.toBe(true);
     expect(el.dataset['presence']).toBe('shown');
   });
@@ -33,13 +36,13 @@ describe('presence', () => {
     const el = card(false);
     const p = presence(el, false);
     await frames(1);
-    const [a] = animsOf(el);
-    expect(a?.options.fill).toBe('forwards');
+    const [a, sc] = animsOf(el);
+    expect([a?.options.fill, sc?.options.fill]).toEqual(['forwards', 'forwards']);
     expect([el.hidden, el.dataset['presence']]).toEqual([false, 'leaving']);
-    expect(a?.keyframes.at(-1)).toEqual({ opacity: 0, scale: '0.97' });
-    a?.finish();
+    expect([a?.keyframes.at(-1), sc?.keyframes.at(-1)]).toEqual([{ opacity: 0 }, { scale: '0.97' }]);
+    a?.finish(); sc?.finish();
     await expect(p).resolves.toBe(true);
-    expect([el.hidden, el.dataset['presence'], a?.playState]).toEqual([true, 'hidden', 'idle']);
+    expect([el.hidden, el.dataset['presence'], a?.playState, sc?.playState]).toEqual([true, 'hidden', 'idle', 'idle']);
   });
   it('can keep its room instead (visibility)', async () => {
     const el = card(false);
@@ -59,7 +62,7 @@ describe('presence', () => {
     const back = presence(el, true);
     await expect(out).resolves.toBe(false);
     await frames(1);
-    const b = animsOf(el)[1];
+    const b = animsOf(el)[2];
     expect(a.playState).toBe('idle');
     const p0 = Number(b?.keyframes[0]?.['opacity']), p1 = Number(b?.keyframes[1]?.['opacity']);
     expect(p0).toBeGreaterThan(0.2); expect(p0).toBeLessThan(1);
@@ -74,7 +77,7 @@ describe('presence', () => {
     const el = card();
     expect(presence(el, true)).toBe(presence(el, true));
     await frames(1);
-    expect(animsOf(el).length).toBe(1);
+    expect(animsOf(el).length).toBe(2);   /* one fade and its scale */
   });
   it('under reduced motion it dips in opacity over --dur-dip both ways, never snaps (R10)', async () => {
     reduce(true);
@@ -90,5 +93,10 @@ describe('presence', () => {
     expect(el.hidden).toBe(false);
     animsOf(el)[1]?.finish(); await q;
     expect(el.hidden).toBe(true);
+  });
+  it('is put away by a rule of the kit\'s own: [data-presence][hidden] is display: none whatever the page\'s rules', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    expect(readFileSync(join(__dirname, 'base.css'), 'utf8')).toContain('[data-presence][hidden] { display: none !important; }');
   });
 });

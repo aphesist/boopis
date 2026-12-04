@@ -9,9 +9,11 @@ export interface PresenceOpts {
   /** how it is put away once its exit ends: `hidden` (the default: out of the layout) or `visibility` (it keeps its room) */
   hide?: 'hidden' | 'visibility';
 }
-const KEY = 'presence';
+const KEY = 'presence', SCALE = 'presence-scale';
 const FROM = 0.97;
-const look = ([p = 0]: readonly number[]): Keyframe => ({ opacity: p, scale: String(FROM + (1 - FROM) * p) });
+/* the fade replaces the opacity; the scale is added to (multiplies) the element's own, so a scaled element keeps its scale */
+const fade = ([p = 0]: readonly number[]): Keyframe => ({ opacity: p });
+const grow = ([p = 0]: readonly number[]): Keyframe => ({ scale: String(FROM + (1 - FROM) * p) });
 
 const jobs = new WeakMap<Element, Turn>();
 const dips = new WeakMap<Element, Animation>();
@@ -32,8 +34,10 @@ export function presence(el: HTMLElement, show: boolean, o: PresenceOpts = {}): 
       el.dataset['presence'] = show ? 'entering' : 'leaving';
       dips.get(el)?.cancel();
       let anim: Animation;
-      if (m.reduced) { stopTrack(el, KEY); anim = dipFade(el, m.dip, !show); dips.set(el, anim); } else {
-        anim = drive(el, KEY, { from: [now?.value[0] ?? (show ? 0 : 1)], to: [show ? 1 : 0], velocity: [now?.velocity[0] ?? 0], rest: [0.002], frame: look, spring: m.spring, duration: m.duration, hold: !show });
+      if (m.reduced) { stopTrack(el, KEY); stopTrack(el, SCALE); anim = dipFade(el, m.dip, !show); dips.set(el, anim); } else {
+        const run = { from: [now?.value[0] ?? (show ? 0 : 1)], to: [show ? 1 : 0], velocity: [now?.velocity[0] ?? 0], rest: [0.002], spring: m.spring, duration: m.duration, hold: !show };
+        anim = drive(el, KEY, { ...run, frame: fade });
+        drive(el, SCALE, { ...run, frame: grow, composite: 'add' });
       }
       void anim.finished.then(() => { if (jobs.get(el) === job) arrived(el, job, o); }, () => undefined);
     });
@@ -41,12 +45,13 @@ export function presence(el: HTMLElement, show: boolean, o: PresenceOpts = {}): 
   return job.promise;
 }
 
-/* an exit holds its last frame until the element is put away, so it never shows again for a frame in between */
+/* an exit holds its last frame until the element is put away, so it never shows again for a frame in between; `hidden` is display: none
+   by the kit's base.css for [data-presence], whatever display the element's own rules give it */
 function arrived(el: HTMLElement, job: Turn, o: PresenceOpts): void {
   jobs.delete(el);
   if (!job.on) { if (o.hide === 'visibility') el.style.visibility = 'hidden'; else el.hidden = true; }
   el.dataset['presence'] = job.on ? 'shown' : 'hidden';
-  stopTrack(el, KEY);
+  stopTrack(el, KEY); stopTrack(el, SCALE);
   dips.get(el)?.cancel(); dips.delete(el);
   job.done(true);
 }
