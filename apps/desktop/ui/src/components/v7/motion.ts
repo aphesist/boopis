@@ -1,5 +1,8 @@
 /* The standard motion for a script (owner Q-3, 4 Dec): the curve and the duration the person chose in Settings › Appearance, read from the
    same tokens the stylesheets read (--ease-motion, --dur-motion), so animate() and a CSS transition move alike. */
+import { springOf } from './spring';
+import type { Spring } from './spring';
+
 export interface Motion { easing: string; duration: number }
 
 const ms = (v: string): number => { const n = parseFloat(v); return Number.isNaN(n) ? 0 : /ms$/.test(v.trim()) ? n : n * 1000; };
@@ -18,3 +21,14 @@ export function standardMove(el: Element, keyframes: Keyframe[] | null): Animati
   if (!keyframes || reducedMotion()) return el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms(getComputedStyle(el).getPropertyValue('--dur-dip')), easing: 'linear' });
   return el.animate(keyframes, standardMotion(el));
 }
+
+/** what a primitive takes from the tokens, read once in a read pass: the standard curve and duration, the person's spring, the dip's
+    duration and whether motion is reduced */
+export interface MotionRead extends Motion { spring: Spring; dip: number; reduced: boolean }
+export function readMotion(el: Element): MotionRead {
+  const cs = getComputedStyle(el);
+  return { easing: cs.getPropertyValue('--ease-motion').trim() || 'linear', duration: ms(cs.getPropertyValue('--dur-motion')), spring: springOf(el), dip: ms(cs.getPropertyValue('--dur-dip')), reduced: reducedMotion() };
+}
+/** the reduced-motion dip (R10): `el` fades in over `dip` ms, or out and holds there until its owner hides it */
+export const dipFade = (el: Element, dip: number, out = false): Animation =>
+  el.animate(out ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dip, easing: 'linear', fill: out ? 'forwards' : 'none' });

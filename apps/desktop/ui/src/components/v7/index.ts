@@ -10,6 +10,7 @@ import { emit, on } from './events';
 import { glyph } from './util';
 import { wire } from './wire';
 import { applyTheme, botFill, deriveAccent } from './theme/theme';
+import { flip } from './flip';
 /* the components, in the kit's order (contract.ts LAYERS): controls, inline, rows, blocks, surfaces, the thread, the composer, the dock */
 import { actions, button, BUTTON_SIZES, BUTTON_VARIANTS, setBusy } from './button/button';
 import { wireHold } from './button/behaviour';
@@ -205,6 +206,8 @@ export const kit = {
   syncSelectedMark,
   /** move a drawn Progress to a value (0..1, { read, total }, or null for unknown) in place, with the words under it if given */
   setProgress, progressValue,
+  /** spring elements from their old boxes to their new ones around a layout change (R3), velocity kept on a retarget */
+  flip,
   /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */
   modViewCheck, modViewUpdate, modH, modLimits: MOD_LIMITS, sanitizeSvg
 };
@@ -270,6 +273,7 @@ export type { BadgeOpts } from './badge/badge';
 export type { StatusLineOpts } from './status-line/status-line';
 export type { ProgressOpts, ProgressAmount } from './progress/progress';
 export type { NotifyOpts } from './notice/notify';
+export type { FlipOpts } from './flip';
 export type { DictationState, DictationPhase } from './composer/editing';
 export type { KitMentions, ComposerChip, ComposerMark } from './composer/behaviour';
 export type { ThemeOpts, Mode as KitMode, AccentTokens } from './theme/theme';

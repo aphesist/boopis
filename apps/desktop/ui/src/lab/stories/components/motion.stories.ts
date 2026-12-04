@@ -1,4 +1,5 @@
-/* The light pass's shared primitives (PLAN §8 P2), each shown working: the layout scheduler's passes. */
+/* The light pass's shared primitives (PLAN §8 P2), each shown working: the layout scheduler's passes, flip. */
+import { kit } from '@boopis/ui';
 import { read, write } from '../../../core/frame';
 import { fill, frames, stage } from '../../story';
 import type { Story } from '../../types';
@@ -31,7 +32,35 @@ async function passes(root: HTMLElement, n: number): Promise<void> {
   await frames(2);
 }
 
+/* rows that trade places: each springs from its old box to its new one; a second change mid-way goes on from where the rows are */
+const NAMES = ['atlas', 'iris', 'moss', 'kai', 'nina', 'orla'];
+function rows(root: HTMLElement, names: readonly string[], wrap = false): { box: HTMLElement; items: HTMLElement[] } {
+  const box = el('div', 'lab-flip');
+  box.style.cssText = 'display:flex;gap:var(--sp-2);' + (wrap ? 'flex-wrap:wrap' : 'flex-direction:column');
+  const items = names.map((n) => { const r = el('div', 'lab-flip-row', n); r.style.cssText = 'padding:var(--sp-2) var(--sp-3);border-radius:var(--r-card);background:var(--bg-3);color:var(--text)'; return r; });
+  box.append(...items);
+  const move = kit.button({ label: 'Move the last to the top', variant: 'secondary', attrs: { 'data-lab-move': '' } });
+  move.addEventListener('click', () => { void kit.flip(items, () => { box.prepend(box.lastElementChild as Node); }); });
+  fill(root, move, box);
+  return { box, items };
+}
+const toTop = (box: HTMLElement) => (): void => { box.prepend(box.lastElementChild as Node); };
+const MOVE = [{ name: 'move the last row up', steps: [{ do: 'click', sel: '[data-lab-move]' }], sample: 900 }] as const;
+
 export default [
+  cmp('flip', 'Flip', ['primitive:flip'], {
+    typical: stage(['typical'], async ({ root }) => { const r = rows(root, NAMES); await kit.flip(r.items, toTop(r.box)); }, { width: 320, interact: MOVE, note: 'the last row moved to the top: every row springs from its old box' }),
+    'reversed mid-way': stage(['variant'], async ({ root }) => {
+      const r = rows(root, NAMES);
+      const there = kit.flip(r.items, toTop(r.box));
+      await frames(4);
+      await Promise.all([there, kit.flip(r.items, () => { r.box.append(r.box.firstElementChild as Node); })]);
+    }, { width: 320, note: 'turned back four frames in: it goes on from where it is, with its velocity (L-motion-4)' }),
+    long: stage(['long'], async ({ root }) => {
+      const r = rows(root, Array.from({ length: 24 }, (_, i) => (NAMES[i % NAMES.length] ?? '') + ' ' + String(i + 1)), true);
+      await kit.flip(r.items, toTop(r.box));
+    }, { width: 480 })
+  }),
   cmp('layout-scheduler', 'Layout scheduler', ['primitive:frame'], {
     typical: stage(['typical'], async ({ root }) => { await passes(root, 6); }, { width: 360, note: 'reads first, then writes; a read asked for in a write waits for the engine\'s layout, in the same frame' }),
     long: stage(['long'], async ({ root }) => { await passes(root, 40); }, { width: 360 })
