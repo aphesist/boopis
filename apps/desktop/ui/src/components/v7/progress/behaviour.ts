@@ -25,6 +25,7 @@ function watch(el: HTMLElement): void {
 /** Progress: an indeterminate bar runs while it is seen */
 export function wireProgress(el: HTMLElement): void { watch(el); }
 
+let caps = 0;   /* a slot made at run time takes a fresh id: two bars may share their words */
 const setAttr = (el: Element, k: string, v: string | null): void => {
   if (v === null) el.removeAttribute(k); else if (el.getAttribute(k) !== v) el.setAttribute(k, v);
 };
@@ -39,7 +40,8 @@ export function setProgress(target: HTMLElement, amount: ProgressAmount, caption
   const aria = progressAria(v);
   for (const k of ['aria-busy', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow']) setAttr(bar, k, (aria[k] as string | undefined) ?? null);
   el.toggleAttribute('data-indeterminate', v === null);
-  if (v === null) fill.style.removeProperty('--pg-v');
+  /* an unknown spell drops the fill at once, so a value after it rises from 0 and never slides back from a half-shrunk fill */
+  if (v === null) { el.setAttribute('data-jump', ''); fill.style.removeProperty('--pg-v'); }
   else if (shown !== String(v)) {
     /* set with the value in one style change, so the transition is already off (or on) when the fill moves */
     el.toggleAttribute('data-jump', shown !== '' && v < parseFloat(shown));
@@ -48,6 +50,9 @@ export function setProgress(target: HTMLElement, amount: ProgressAmount, caption
   watch(el);
   if (caption === undefined) return;
   let cap = el.querySelector<HTMLElement>('.k7-progress__caption');
-  if (!cap) { cap = document.createElement('div'); cap.className = 'k7-progress__caption'; cap.dataset['kitPart'] = 'Caption'; el.append(cap); }
+  if (!cap) {
+    cap = document.createElement('div'); cap.className = 'k7-progress__caption'; cap.dataset['kitPart'] = 'Caption'; cap.id = 'k7-pg-cap-' + String(++caps);
+    el.append(cap); bar.setAttribute('aria-describedby', cap.id);
+  }
   if (cap.textContent !== caption) cap.textContent = caption;
 }

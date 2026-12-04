@@ -52,11 +52,17 @@ describe('story: Progress', () => {
     expect([{ read: 150, total: 100 }, { read: -1, total: 100 }, { read: 5, total: 0 }].map(progressValue)).toEqual([1, 0, null]);
     expect(aria(put(kit.progress({ label: 'x', value: 0.999 })))[0]).toBe('99');
   });
-  it('is named by visible words instead when given their id, and holds the caller\'s caption, with no words of its own', () => {
-    const el = put(kit.progress({ label: 'x', labelledBy: 'dl-head', value: 0.1, caption: '<b>10%</b>' }));
+  it('is named by visible words instead when given their id (label then optional), and holds the caller\'s caption, with no words of its own', () => {
+    const el = put(kit.progress({ labelledBy: 'dl-head', value: 0.1, caption: '<b>10%</b>' }));
     expect([barOf(el).getAttribute('aria-labelledby'), barOf(el).hasAttribute('aria-label')]).toEqual(['dl-head', false]);
-    expect(el.querySelector('[data-kit-part="Caption"] b')?.textContent).toBe('10%');
-    expect(put(kit.progress({ label: 'x', value: 0.1 })).textContent).toBe('');
+    const cap = el.querySelector<HTMLElement>('[data-kit-part="Caption"]');
+    expect([cap?.textContent, cap?.children.length]).toEqual(['<b>10%</b>', 0]);   /* caption is text, escaped */
+    expect(barOf(el).getAttribute('aria-describedby')).toBe(cap?.id);
+    expect(cap?.id).toMatch(/^k7-pg-cap-/);
+    const trusted = put(kit.progress({ label: 'x', value: 0.1, captionHTML: '<b>10%</b>' }));
+    expect(trusted.querySelector('[data-kit-part="Caption"] b')?.textContent).toBe('10%');
+    const bare = put(kit.progress({ label: 'x', value: 0.1 }));
+    expect([bare.textContent, barOf(bare).hasAttribute('aria-describedby')]).toEqual(['', false]);
   });
   it('its look: the fill scales from the start edge on a curve that never passes its end; only transform and opacity move', () => {
     expect(CSS).toMatch(/\.k7-progress__fill \{[^}]*transform: scaleX\(var\(--pg-v, 0\)\); transform-origin: 0 50%; transition: transform var\(--dur-3\) var\(--ease-sharp\)/);
@@ -90,11 +96,19 @@ describe('scene: Progress', () => {
     expect(el.hasAttribute('data-jump')).toBe(false);
     expect(CSS).toContain('.k7-progress[data-jump] .k7-progress__fill { transition: none; }');
   });
+  it('an unknown spell drops the fill at once, so the next value rises from 0 and never slides back from a half-shrunk fill', () => {
+    const el = put(kit.progress({ label: 'x', value: 0.9 }));
+    kit.setProgress(el, null);
+    expect([el.hasAttribute('data-jump'), fillOf(el)]).toEqual([true, '']);
+    kit.setProgress(el, 0.4);
+    expect([el.hasAttribute('data-jump'), fillOf(el)]).toEqual([false, '0.4']);
+  });
   it('writes the caption as text, making the slot when the bar was drawn without one', () => {
     const el = put(kit.progress({ label: 'x', value: 0 }));
     kit.setProgress(el, 0.62, '<i>62%</i>');
     const cap = el.querySelector<HTMLElement>('[data-kit-part="Caption"]');
     expect([cap?.textContent, cap?.children.length]).toEqual(['<i>62%</i>', 0]);
+    expect(barOf(el).getAttribute('aria-describedby')).toBe(cap?.id);
     kit.setProgress(el, 0.7);
     expect(cap?.textContent).toBe('<i>62%</i>');
   });

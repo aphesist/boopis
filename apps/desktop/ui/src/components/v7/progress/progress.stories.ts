@@ -6,7 +6,7 @@ import { fill, frames, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
 
 const LABEL = 'Downloading the model';
-const bar = (o: Partial<ProgressOpts>): string => kit.html.progress({ label: LABEL, ...o });
+const bar = (o: Pick<ProgressOpts, 'value' | 'caption'> & { label?: string }): string => kit.html.progress({ ...o, label: o.label ?? LABEL });
 const W = { width: 320 } as const;
 /* a looping run cannot rest in a still: it is held at its mid point, so every render draws the same frame */
 async function held(root: HTMLElement, ...html: string[]): Promise<void> {
