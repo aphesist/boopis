@@ -1,7 +1,7 @@
 # WebKitGTK perf harness
 
 Frame times of the built UI in the engine Tauri really uses on Linux (WebKitGTK), next to Chromium for comparison.
-Not in CI. Run from `apps/desktop/ui`:
+The scenarios are not in CI; the journeys are (Q4, below). Run from `apps/desktop/ui`:
 
 ```sh
 pnpm perf:webkit                                   # every scenario, WebKitGTK as the owner runs it, WebKitGTK default, Chromium
@@ -167,6 +167,71 @@ node tests/perf/journey-report.mjs $S     # journeys.md from journeys-<engine>.j
 - Wheel input: Chromium through CDP `Input.synthesizeScrollGesture` (a mouse-wheel gesture at the notches' speed, which Chromium
   plays per frame); WebKitGTK through real X wheel clicks (XTest buttons 4 and 5, one every 40 ms).
 - J12 opens `?firstrun=welcome` (the e2e build's scripted first run). J14's maximise is a one-step resize: Xvfb has no window manager.
+
+## Q4 in CI (`journey-check.mjs`, `journey-goals.mjs`, `baselines/`)
+
+PLAN section 7 Q4 and section 8 P1. The `journeys` job in `.github/workflows/ci.yml` runs J1-J16 once per engine (`chromium`,
+and `webkit-cpu` under Xvfb), one journey at a time, with no strips. It runs when `apps/desktop/ui/` or the workflow changed
+(the `changes` job) and on demand. Timing runs three times and each number is the middle run (the harness takes the value at
+index floor(N/2) of the sorted runs: of two runs that is the worse one, so CI uses three). The JSON, the verdict
+(`q4-check-<engine>.json`) and a candidate baseline go up as the artefact `q4-journeys-<engine>-<run>`, and the goals, the numbers
+and every goal not passing go to the job summary.
+
+```sh
+node tests/perf/journey-check.mjs --dir q4-report --engines chromium --class gha-ubuntu-24.04 --blocking goals   # the gate
+node tests/perf/journey-check.mjs --dir r1,r2,r3 --engines chromium --class local --init                        # record a baseline
+node tests/perf/journey-check.mjs --dir r1,r2,r3 --engines chromium --class local --write                       # lower the red list
+```
+
+Goals, per journey and engine, each pass, fail, unknown, n/a or error:
+- G1-G4 as in journeys.md. R3: no mover snaps or jumps over 24 px in a frame. R8: the G4 counts at rest, so R8 duplicates G4.
+  R9: nothing moves again after it settled. R10 (Chromium): nothing snaps under reduced motion; a run in which the media query
+  did not match is an error.
+- Not measured yet, printed in every check, each with a LEDGER.md row: R4 (exit frames, L-code-23), R11 (a trace against
+  MOTION-SPEC, L-code-24), R10's "never a freeze" half (L-code-26), G4's CPU under 1% at rest (L-code-28), R10 in WebKitGTK
+  (L-code-25).
+
+The red list (`baselines/<class>/journeys-<engine>.json`, `red`) holds every goal that does not pass today, as `journey goal`:
+- A goal not listed must pass. A new fail or unknown is a finding.
+- An `error` is a finding unless the entry itself is `error`. An `unknown` where `fail` is listed prints a note.
+- `na` lists the cells that are n/a (J1 has no sample, only J15 has a rest pass). An applicable goal that reads n/a is a finding:
+  a pass is missing.
+- A listed goal that passes is `stale`: a warning, never a failure, because one lucky run proves nothing. `--write --dir r1,r2,r3`
+  lowers an entry only if its goal passed in every one of the K runs given, and is refused while any run has a finding.
+- `flaky: <reason or LEDGER id>` marks a goal that passed in some recorded runs and failed in others. `--init` writes the evidence
+  as the reason (`passed in 2 of 4 runs`); a bare `flaky` is a finding. It is counted, allowed either way, and printed with its
+  state each run. `--write` removes it once it passes in all K runs. P5 needs zero flaky entries.
+
+Numbers (`numbers`): p95, frames over 20 ms, % over budget, G3's largest step over the median, and G4's count at rest.
+- A number regresses when it is more than 10% over the baseline AND more than its noise floor: one frame (16.7 ms) on p95,
+  2 frames over 20 ms, 1 point of % over budget (or two frames' share of a short journey), 0.5 on G3's ratio, and nothing on
+  G4's count (exact: any growth).
+- The maximum frame and the long tasks are judged by G1 only: one stray frame moves them more than any floor.
+- A baseline from another engine build (a new Chromium or WebKitGTK) prints a warning, and its numbers are reported, not held,
+  until `--refresh` re-records them.
+- Numbers are report only for now. A rerun on the same runner does not separate a regression from the runner's noise; that needs
+  an A/B in the job (the merge-base built as a second dist, `run.mjs --dist`, the flagged journeys interleaved base and head, five
+  times each), which is L-code-27.
+
+Baselines are per runner class: a developer box is not a CI runner.
+- `local` is the box that recorded it, from four runs. Its `webkit-cpu` baseline covers J2 and J8 only. CI's class is
+  `gha-ubuntu-24.04`, recorded on CI: run the workflow by hand with `q4_record`, which runs each engine three times and has the
+  `journeys-baseline` job merge them with `--init` into the artefact `q4-baseline-gha-ubuntu-24.04`, for a maintainer to commit.
+- A class with no baseline warns and leaves the candidate in `<dir>/baseline/<class>/`; it fails only above `report`.
+- Fewer than three runs flake: on the box that recorded `local`, three unchanged Chromium runs flipped G1 on six journeys (one
+  frame over 20 ms or not) and moved J2's and J14's p95 from 16.8 to 50 ms.
+
+What fails is `Q4_BLOCKING` (`--blocking`): `report` (the default: nothing fails), `goals` (goal findings fail), `all` (number
+regressions too), for every engine or per engine (`chromium=goals,webkit-cpu=report`).
+- A finding must come back: the check names its journeys in `q4-retry-<engine>.txt`, CI runs just those once more, and fails only
+  if the second check fails too. Past four journeys flagged there is no retry, and the job fails.
+- The phase-in goes up a step after a set count of clean runs, never by date: `report`, then `chromium=goals` after 5 clean runs,
+  then `goals` for both after 5 more clean `webkit-cpu` runs, then `all` once L-code-27 lands and the numbers have had 5 clean runs.
+- A clean run has no goal finding in its first check (for numbers, no regression either). The job summary prints how many clean
+  runs in a row this one makes, counted per engine from a cache the job keeps (`q4-streak`). Caches belong to a branch, and a pull
+  request starts from its base branch's count; read the count of the branch the step is decided on (`develop`).
+- `--variants slow-panel` adds 30 ms of busy script to every title-pill click (J6), `slow-row` to every sidebar-row click (J3):
+  `slow-row` fails in `goals` (J3's G1 passes today), and both fail in `all`. `slow-panel` passes `goals`, because J6's G1 is flaky.
 
 ## Scenarios (`scenarios.js`)
 

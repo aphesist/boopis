@@ -139,7 +139,7 @@ function makeStrip(eng, name, c, dir, PYTHON) {
 
 export async function runJourneys(o) {
   const passes = String(o.opt('passes', 'timing,sample')).split(','), stripsDir = o.opt('strips', null);
-  const dist = join(HERE, '..', '..', 'dist-e2e');
+  const dist = o.opt('dist', null) || join(HERE, '..', '..', 'dist-e2e');   /* --dist: another build's source maps */
   if (passes.includes('rest')) consumer();   /* fail before an hour of runs, not after */
   for (const eng of o.engines) {
     const wk = eng.startsWith('webkit');

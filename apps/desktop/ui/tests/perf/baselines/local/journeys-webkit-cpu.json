@@ -1,0 +1,28 @@
+{
+  "class": "local",
+  "engine": "webkitgtk 2.52.6",
+  "recorded": "2026-12-04",
+  "runs": "4 runs (timing median of 2/2/2/3; timing,sample,probe)",
+  "red": {
+    "j2 G1": "fail",
+    "j2 G2": "fail",
+    "j2 R3": "fail",
+    "j8 G1": "fail",
+    "j8 G2": "fail",
+    "j8 G3": "fail",
+    "j8 R3": "fail"
+  },
+  "na": [
+    "j2 G3",
+    "j2 G4",
+    "j2 R10",
+    "j2 R8",
+    "j8 G4",
+    "j8 R10",
+    "j8 R8"
+  ],
+  "numbers": {
+    "j2": {"p95":108,"over20":34,"pctOver":23},
+    "j8": {"p95":59,"over20":123,"pctOver":12.1,"g3":15.98}
+  }
+}
