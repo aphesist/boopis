@@ -15,6 +15,8 @@ Verbatim, with dates. They rank first among this pass's sources (PLAN.md section
 - On bots at work: "go for a more grokbotty route. we have a bunch of animations, they're there for a reson. make the bot 'work', spin, change its eyes to those grid like eyes (working state), etc. grok also has an animation where the bot itself turns into 3 dots who animate like a 'working' animation ... everything should be more visual so the user can actually see if something is indeed happening or not."
 - On the boopis row in the Bots sidebar: "this menu here is clearly misaligned too."
 
+- On the plan: "plan approved, go ahead with phase 1 when ready"
+
 ## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and REPASS)
 
 - No visible orb is ever redrawn; an orb morphs in place.
