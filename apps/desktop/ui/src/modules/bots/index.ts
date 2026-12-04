@@ -11,7 +11,7 @@ import { state } from '../../core/state';
 import { data } from '../../data';
 import { announceAttention, bot, group, initGroups, initModel, quietly, S } from './model';
 import { leadOrb, repaintOrbs } from './orbs';
-import { adoptDraftRow, drawGroups, drawRail, makeRow, mountList, syncListVisibility, syncRail, syncRoving } from './list';
+import { drawGroups, drawRail, makeRow, mountList, syncListVisibility, syncRail, syncRoving } from './list';
 import { allTurns, focusTurn, mountView, onBotsEvent, openBot, showNoBots, stopRun } from './room';
 import { leaveFresh, openNew } from './new-bot';
 import { onGroupsEvent, openGroup, repaintRoom, stopTalk } from './group-room';
@@ -39,7 +39,7 @@ function subscribeBots(): () => void {
     if (ev.type === 'bot-created') {
       S.bots.push({ ...ev.bot });
       S.threads[ev.bot.id] ??= [];
-      if (S.rowsEl) { const b = bot(ev.bot.id) as NonNullable<ReturnType<typeof bot>>; const row = adoptDraftRow(b) ?? makeRow(b); if (!row.isConnected) S.rowsEl.append(row); syncRoving(); }
+      if (S.rowsEl) { const b = bot(ev.bot.id) as NonNullable<ReturnType<typeof bot>>; const row = makeRow(b); if (!row.isConnected) S.rowsEl.append(row); syncRoving(); }
       drawRail();   /* the collapsed sidebar's tile comes in place: the tiles that stay keep their orbs (core/morph) */
       return;
     }

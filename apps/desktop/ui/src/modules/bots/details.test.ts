@@ -18,7 +18,7 @@ function mount(): void {
   const p = createMockProvider({ simulate: false });
   const provider: DataProvider = { ...p, schedules: { ...p.schedules, setPaused: (id, on) => { paused.push([id, on]); } } };
   setProvider(provider);
-  S.bots = []; S.rows.clear(); S.draftRow = null; S.view = 'bot'; S.sel = null; S.sheetOpen = false; S.sheetFor = null;
+  S.bots = []; S.rows.clear(); S.view = 'bot'; S.sel = null; S.sheetOpen = false; S.sheetFor = null;
   document.body.replaceChildren();
   const list = document.createElement('div'), root = document.createElement('div'), shell = document.createElement('aside');
   shell.id = 'hx-right-shell';

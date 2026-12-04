@@ -24,7 +24,7 @@ const flush = async (): Promise<void> => { await vi.advanceTimersByTimeAsync(20)
 
 function mount(provider: DataProvider): void {
   setProvider(provider);
-  S.bots = []; S.rows.clear(); S.draftRow = null; S.view = 'bot'; S.sel = null; S.sheetOpen = false; S.sheetFor = null;
+  S.bots = []; S.rows.clear(); S.view = 'bot'; S.sel = null; S.sheetOpen = false; S.sheetFor = null;
   document.body.replaceChildren();
   const list = document.createElement('div'), root = document.createElement('div');
   document.body.append(list, root);

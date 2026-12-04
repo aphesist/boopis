@@ -10,7 +10,6 @@ let raf = 0;
 function runChecks(): void {
   const spots: Array<readonly [HTMLElement | null | undefined, HTMLElement | null | undefined, string]> = [];
   if (!railOn()) for (const [id, r] of S.rows) { const b = bot(id); if (b) spots.push([r.btn, r.li.querySelector<HTMLElement>('.k7-lrow__title'), b.name]); }
-  if (S.draftRow && !railOn()) spots.push([S.draftRow.btn, S.draftRow.name, S.draftRow.name.textContent ?? '']);
   const root = S.viewRoot;
   if (root) {
     for (const n of root.querySelectorAll<HTMLElement>('.bt-p-name, .bt-who-name, [data-clip-name] .k7-row__label')) spots.push([n, n, n.textContent ?? '']);

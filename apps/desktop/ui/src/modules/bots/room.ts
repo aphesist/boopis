@@ -17,7 +17,7 @@ import { bot, initModel, S, thread } from './model';
 import { morphEl } from '../../core/morph';
 import { livenIn } from './orbs';
 import { markSelected, updateRow } from './list';
-import { freshModelMenu, freshOf, freshSend, interviewing, leaveFresh, mountInterview, NEW, openNew } from './new-bot';
+import { freshModelMenu, freshOf, freshSend, interviewing, leaveFresh, mountInterview, openNew } from './new-bot';
 import { mountGroupPane } from './group-room';
 import { mountNewGroupPane } from './new-group';
 import { openSettings } from './settings';
@@ -77,11 +77,11 @@ export function mountView(root: HTMLElement): void {
     const b = bot(S.sel);
     return !!b && !botsPartShown(b);
   });
-  if (S.fresh) openBot(NEW); else if (S.bots.length) openBot(S.sel); else showNoBots();
+  if (S.bots.length) openBot(S.sel); else showNoBots();
 }
 /** no bot at all: one quiet line and New bot, where the conversation would be */
 export function showNoBots(): void {
-  const log = S.log; if (!log || S.bots.length || S.fresh) return;
+  const log = S.log; if (!log || S.bots.length) return;
   RENDERED = null; S.view = 'bot'; S.sel = null;
   log.replaceChildren();
   const e = kit.emptyState({ text: 'No bots yet.' });
@@ -117,7 +117,7 @@ function buildRoom(): void {
 
 export function openBot(id: string | null): void {
   initModel();
-  leaveFresh(id);   /* a new bot left before its first answer goes (new-bot.ts) */
+  leaveFresh(id);   /* a new bot's interview ends when its chat is left (new-bot.ts) */
   const b = bot(id) ?? S.bots[0]; if (!b) { showNoBots(); return; }
   S.sel = b.id; S.view = 'bot'; S.transient = null;
   if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });   /* a background event never navigates (QA A3) */
@@ -131,21 +131,12 @@ export function openBot(id: string | null): void {
   paintComposer(b);
   paintNewSession();
   S.composer?.setRunning(S.runs.has(b.id));
-  emit('hx:title', { tab: 'bots', title: b.name, bot: b.id, ...(b.id === NEW ? { look: { id: NEW, name: b.name, color: b.color, shape: b.shape } } : {}) });
+  emit('hx:title', { tab: 'bots', title: b.name, bot: b.id });
   if (b.info) void data().bots.admin?.open(b.id).catch(() => undefined);   /* its model, routines and sessions are read as it opens */
   if (S.sheetOpen && S.sheetFor !== b.id) openSettings(b.id, null, { keepFocus: true });
 }
 
 /** what the room says about the open bot outside the thread: the composer's line, the status line and the details pane */
-/** the log is drawn again on the next open of `id` (a new bot's stand-in, a different one each time under one id) */
-export function forgetThread(id: string): void { if (RENDERED === id) RENDERED = null; }
-/** the new bot made: the stand-in's drawn thread and composer are the made bot's now, nothing drawn again (new-bot.ts) */
-export function adoptThread(from: string, to: string): void {
-  if (RENDERED === from) RENDERED = to;
-  S.threads[to] ??= [];
-  REBIND?.(from, to);
-}
-let REBIND: ((from: string, to: string) => void) | null = null;
 export function refreshPresence(): void {
   const b = bot(S.sel); if (!b) return;
   paintToolbar(b);
@@ -519,7 +510,6 @@ function buildComposer(host: HTMLElement): void {
   });
   S.composer = api;
   PAINT = (b) => { api.paint(b); };
-  REBIND = (from, to) => { if (botId === from) botId = to; };
 }
 let PAINT: ((b: Bot) => void) | null = null;
 /** the bot's governance, as the composer's line, alt+G and the settings sheet all change it */

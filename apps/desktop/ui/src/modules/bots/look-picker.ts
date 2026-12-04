@@ -19,6 +19,9 @@ export interface LookPickerOpts {
   onTab?(tab: LookTab): void;
   /** sits at the end of the tabs' line (the look editor's dice) */
   aside?: HTMLElement | null;
+  /** the shapes and the colours both on show, one over the other, with no tabs (the New bot popup, after the reference app); the line
+      above them says "Look" and holds `aside` */
+  both?: boolean;
   class?: string;
 }
 export interface LookPicker {
@@ -42,42 +45,50 @@ export function lookPicker(o: LookPickerOpts): LookPicker {
   const value: LookValue = { shape: o.value.shape, color: o.value.color };
   let tab: LookTab = o.tab ?? 'colour';
   const panelId = 'bt-look-' + (++seq);
-  const tabs = kit.segmented({ variant: 'tabs', label: 'Look', value: tab, items: [{ value: 'colour', label: 'Colour', controls: panelId }, { value: 'shape', label: 'Shape', controls: panelId }] });
-  const panel = el('div', { class: 'bt-look__panel', role: 'tabpanel', id: panelId });
+  const both = !!o.both;
+  const tabs = both ? el('span', { class: 'k7-field__label', text: 'Look' }) : kit.segmented({ variant: 'tabs', label: 'Look', value: tab, items: [{ value: 'colour', label: 'Colour', controls: panelId }, { value: 'shape', label: 'Shape', controls: panelId }] });
+  const panel = el('div', { class: 'bt-look__panel', ...(both ? { role: 'group', 'aria-label': 'Look' } : { role: 'tabpanel' }), id: panelId });
   const head = el('div', { class: 'bt-look__head' }, o.aside ? [tabs, o.aside] : [tabs]);
   const root = el('div', { class: 'bt-look' + (o.class ? ' ' + o.class : ''), 'data-look': '' }, [head, panel]);
 
-  const current = (): string => (tab === 'colour' ? value.color : value.shape);
-  const group = (): HTMLElement | null => panel.querySelector<HTMLElement>('[data-kit~="Swatches"]');
+  const current = (kind: LookTab = tab): string => (kind === 'colour' ? value.color : value.shape);
+  /** the Swatches of one kind (the one shown, or either of the two with `both`) */
+  const groupOf = (kind: LookTab): HTMLElement | null => panel.querySelector<HTMLElement>('[data-look-kind="' + kind + '"]');
+  const kinds = (): LookTab[] => (both ? ['shape', 'colour'] : [tab]);
   /** the selection follows the look without redrawing the panel */
   function sync(): void {
-    const cur = current();
-    for (const b of panel.querySelectorAll<HTMLElement>('[role="radio"]')) { const on = b.dataset['value'] === cur; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
+    for (const kind of kinds()) for (const b of groupOf(kind)?.querySelectorAll<HTMLElement>('[role="radio"]') ?? []) { const on = b.dataset['value'] === current(kind); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
   }
   function recolour(): void {
-    if (tab === 'colour') return;
-    for (const orb of panel.querySelectorAll('orb-avatar')) paintOrbColour(orb, value.color);
+    const shapes = groupOf('shape'); if (!shapes) return;
+    for (const orb of shapes.querySelectorAll('orb-avatar')) paintOrbColour(orb, value.color);
   }
-  function paint(): void {
-    panel.setAttribute('aria-label', cap1(tab));
-    panel.dataset['kind'] = tab;
+  function swatchesOf(kind: LookTab): HTMLElement {
     /* the picker's faces are the one place orbs stay still: 28px, many at once, a choice not a creature; no id, so a face is never taken
        for the bot itself when its look is repainted */
-    const items = tab === 'colour'
+    const items = kind === 'colour'
       ? SWATCHES.map(([hex, label]) => ({ label, hex: drawnColour(hex), value: hex }))   /* the shade the theme draws (Bone, Ink), the swatch as the value */
       : offeredShapes().map((s) => ({ label: cap1(s), hex: value.color, value: s, face: kit.html.avatar({ bot: { shape: s, color: value.color, name: cap1(s) }, size: 28, still: true }) }));
-    panel.replaceChildren(kit.swatches({ label: cap1(tab), choose: true, value: current(), items, attrs: { 'data-look-kind': tab } }));
-    panel.style.setProperty('--sw-cols', String(evenCols(items.length)));   /* even rows (QA on 0.1.10, D16: 11 + 1 in New bot, 8 + 5 in the sheet) */
+    const g = kit.swatches({ label: cap1(kind), choose: true, value: current(kind), items, attrs: { 'data-look-kind': kind } });
+    g.style.setProperty('--sw-cols', String(evenCols(items.length)));   /* even rows (QA on 0.1.10, D16: 11 + 1 in New bot, 8 + 5 in the sheet) */
+    return g;
+  }
+  function paint(): void {
+    if (!both) { panel.setAttribute('aria-label', cap1(tab)); panel.dataset['kind'] = tab; }
+    panel.replaceChildren(...kinds().map(swatchesOf));
   }
   panel.addEventListener('ui:change', (e) => {
-    if (e.target !== group()) return;
+    const g = (e.target as Element).closest<HTMLElement>('[data-look-kind]');
+    if (!g || e.target !== g) return;
+    const kind = g.dataset['lookKind'] as LookTab;
     const val = String((e as CustomEvent<{ value: string }>).detail.value);
-    const what = tab === 'colour' ? 'color' : 'shape';
+    const what = kind === 'colour' ? 'color' : 'shape';
     if (value[what] === val) return;
     value[what] = val;
+    if (what === 'color') recolour();   /* with both on show, the shapes take the new hue at once */
     o.onPick(what, { ...value });
   });
-  tabs.addEventListener('ui:change', (e) => { tab = (e as CustomEvent<{ value: string }>).detail.value as LookTab; paint(); o.onTab?.(tab); });
+  if (!both) tabs.addEventListener('ui:change', (e) => { tab = (e as CustomEvent<{ value: string }>).detail.value as LookTab; paint(); o.onTab?.(tab); });
   paint();
   return {
     el: root,

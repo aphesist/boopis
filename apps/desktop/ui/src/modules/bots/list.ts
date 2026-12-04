@@ -10,14 +10,12 @@
    draws an orb again: rows and tiles are written in place. */
 import { railSizeNow } from '../../core/settings';
 import { emit, on } from '../../core/bus';
-import { $, el, frag, reduced } from '../../core/dom';
+import { el, frag, reduced } from '../../core/dom';
 import { morph } from '../../core/morph';
 import { setState, state } from '../../core/state';
 import { botLabel, botState, icon, kit } from '@boopis/ui';
 import { BOOPIS_ID, data } from '../../data';
 import { lookOf, oc, paintLook, restReact } from '@boopis/ui';
-import { DRAFT_COLOR, paintOrb } from './paint';
-import { livenIn } from './orbs';
 import { bot, group, initGroups, initModel, railOn, S, thread } from './model';
 import type { ArchivedBot, ArchivedGroup, Bot, Group } from '../../data';
 import { loadBots, saveBots } from '../../core/settings';
@@ -33,7 +31,7 @@ const ROW = '[data-kit~="ListRow"]';
 export function mountList(root: HTMLElement): void {
   initModel(); initGroups();
   if (S.listWrap && S.listWrap.parentNode) S.listWrap.remove();
-  S.listRoot = root; S.rows.clear(); S.draftRow = null; S.groupRows.clear();
+  S.listRoot = root; S.rows.clear(); S.groupRows.clear();
   S.offArchived?.(); S.offArchived = null; S.archivedEl = null;
   S.offGroupsArchived?.(); S.offGroupsArchived = null;
   if (root) root.dataset['rail'] = 'ok';
@@ -49,7 +47,6 @@ export function mountList(root: HTMLElement): void {
   S.groupsEl = groupsHost;
   (root || document.body).append(wrap);
   wireList(ul, (id) => {
-    if (id === '__draft') { openBot('__new'); focusConversation(); return; }
     if (id && bot(id)) { openBot(id); emit('hx:bot-select', { id, from: 'bots-list' }); }
   });
   S.listWrap = wrap; S.rowsEl = ul;
@@ -152,44 +149,6 @@ export function updateRow(id: string): void {
   patchTile(id);
   checkClips();
 }
-/** the bot New bot just made arrives (owner test 1, 18: the draft row and the real bot were both shown): the draft row becomes its row in
-    place, the same node and the same orb, its words and handles written; null when there is no draft row to take */
-export function adoptDraftRow(b: Bot): HTMLElement | null {
-  const r = S.draftRow;
-  if (!S.creating || !r) return null;
-  S.draftRow = null;
-  const row = r.btn;
-  row.classList.remove('bt-row--draft');
-  row.dataset['value'] = b.id;
-  const next = frag(rowHTML(b));
-  patchRow(row, next);
-  const orb = row.querySelector<HTMLElement>('orb-avatar');
-  if (orb) { orb.setAttribute('data-bot', b.id); paintLook(orb, lookOf(b)); }
-  row.querySelector<HTMLElement>('.ui-orb')?.setAttribute('data-bot', b.id);
-  S.rows.set(b.id, { li: row, btn: row });
-  return row;
-}
-export function showDraftRow(on: boolean): void {
-  if (!S.rowsEl) return;
-  if (!on) { if (S.draftRow) { S.draftRow.li.remove(); S.draftRow = null; syncRoving(); } return; }
-  const d = S.draft ?? { color: DRAFT_COLOR, shape: 'circle', name: '', role: '', tab: 'colour' };
-  if (!S.draftRow) {
-    const row = frag(kit.html.listRow({ variant: 'bot', title: d.name || 'New bot', sub: '', bot: { ...d, id: '__draft', name: d.name || 'New bot' }, current: S.sel === '__new', attrs: { 'data-value': '__draft' } }));
-    row.classList.add('bt-row--draft');
-    livenIn(row);
-    S.rowsEl.append(row);   /* where the made bot stands in the roster (the boopis bot heads it): nothing moves on the next read */
-    S.draftRow = { li: row, o: $('orb-avatar', row), name: $('.k7-lrow__title', row), btn: row };
-  }
-  paintDraftRow(); syncRoving();
-}
-export function paintDraftRow(): void {
-  const r = S.draftRow, d = S.draft; if (!r || !d) return;
-  paintOrb(r.o, d);
-  const n = d.name.trim() || 'New bot';
-  r.name.textContent = n;
-  r.btn.setAttribute('aria-label', n + ', new');
-  checkClips();
-}
 export function markSelected(): void {
   for (const [id, r] of S.rows) setCurrent(r.btn, S.view === 'bot' && id === S.sel);
   for (const [id, r] of S.groupRows) setCurrent(r.btn, S.view === 'group' && id === S.groupSel);
@@ -200,8 +159,6 @@ export function markSelected(): void {
   /* a tile's flag follows the selection too: the open bot's tile carries none (board 11), and the bot you just left takes its own back
      at once (it used to wait for the rail's next redraw, so the same screen could show it or not) */
   if (RAIL.host?.firstElementChild) for (const b of S.bots) patchTile(b.id);
-  showDraftRow(S.creating && !!S.draft);
-  if (S.draftRow) setCurrent(S.draftRow.btn, S.view === 'bot' && S.sel === '__new');
   syncRoving();
 }
 function setCurrent(row: HTMLElement, on: boolean): void {

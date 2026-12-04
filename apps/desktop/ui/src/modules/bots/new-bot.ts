@@ -1,41 +1,41 @@
-/* New bot (the owner, 29 November 2026, after the reference app: "too much going on", "make it more like" it): no form. + makes the bot at
-   once, with a rolled name and a random look, and opens its chat; the bot greets and asks what it should help with on a choice card, then
-   two more cards tailored by its own model (interview.ts); its description and instructions are written from the answers, by boopis, and
-   saved as the owner's action; then it sends its first reply, a normal turn.
+/* New bot (the owner, 29 November 2026, after the reference app: "too much going on"; 4 December: "there's no bot creation popup anymore ...
+   i can't name it, i can't choose its shape, color, nothing"): every way into New bot opens a small popup first (new-bot-dialog.ts: the orb,
+   the Name, the Look). Create makes the bot with that name and look; the popup leaves and the bot's chat opens: it greets and asks what it
+   should help with on a choice card, then two more cards tailored by its own model (interview.ts); its description and instructions are
+   written from the answers, by boopis, and saved as the owner's action; then it sends its first reply, a normal turn.
 
    - The chat is the ordinary bot chat (room.ts): its head is the bot's orb and name (a press rolls another look, with the orb's own
      morph); the composer's line holds the model alone while the interview runs. Typing in the composer at any time skips the rest: the
      message counts as the answer ("Something else" on a card asks for that card's answer in the composer instead).
-   - The bot is made as the chat opens (the provider's create, on the model picked, the default first). Until it exists the chat shows a
-     stand-in of it (`S.fresh`, id `NEW`) and the sidebar its draft row; the made bot takes both over in place (no second row, no orb
-     drawn again).
-   - Left before any answer or message (another bot, a group, another tab, another New bot), it is removed silently: no row, no draft. */
+   - The bot is made while the popup waits (its Create busy, its fields locked): the provider's create on the default model, then the
+     roster. A failure keeps the popup with its reason and "Try again"; nothing is left half-made. Cancel makes nothing.
+   - The popup's orb hands over to the chat's head by a FLIP on the head's own orb (never a copy, never drawn again); reduced motion, a dip.
+   - The person named and looked at this bot, so leaving its chat before an answer keeps it (it used to be removed silently, when it was
+     made without being asked for). */
 import { emit } from '../../core/bus';
-import { reduced } from '../../core/dom';
-import { setState, state } from '../../core/state';
-import { announce, kit, oc, paintLook, repaintLook, rollLook } from '@boopis/ui';
+import { reduced, tokenMs } from '../../core/dom';
+import { reasonOf } from '../../core/reason';
+import { announce, kit, oc, repaintLook, rollLook } from '@boopis/ui';
 import { data } from '../../data';
-import type { Bot } from '../../data';
 import { logger } from '../../core/log';
 const log = logger('new-bot');
 import { offeredShapes } from './look-picker';
-import { livenIn } from './orbs';
+import { botWork, livenIn, setReact } from './orbs';
 import { S } from './model';
-import { markSelected, paintDraftRow, updateRow } from './list';
 import { closeSettings } from './settings';
-import { adoptThread, forgetThread, openBot, refreshPresence } from './room';
+import { updateRow } from './list';
+import { openBot, refreshPresence } from './room';
+import { openNewBotDialog } from './new-bot-dialog';
+import type { NewBotChoice, NewBotDialog } from './new-bot-dialog';
 import { botNames } from './names';
 import { modelMenuEntries } from './model-pick';
 import { checkClips } from './clips';
 import { fallbackSecond, fallbackThird, greeting, kickoff, NEXT_MS, Q1, template, validNext, validWritten, within, WRITE_MS } from './interview';
 import type { Answer, Card, Written } from './interview';
 
-/** the stand-in's id while the bot is being made */
-export const NEW = '__new';
-
 interface Flow {
-  /** the made bot's id, null until it exists */
-  id: string | null;
+  /** the made bot's id */
+  id: string;
   name: string; color: string; shape: string; model: string;
   cards: Array<{ card: Card; answer?: string }>;
   /** the card whose "Something else" was chosen: the next message is its answer */
@@ -48,24 +48,19 @@ interface Flow {
   /** the message the first turn answers: drawn by the cards above it, so not again as a bubble */
   kick: string | null;
   left: boolean;
-  /** the profile the provider will make it as, known before it exists: a bot left untouched while it is still being made is discarded by it */
-  planned: string | null;
-  /** its discard was asked for already (left before it existed) */
-  discarded: boolean;
-  made: Promise<string | null>;
   box: HTMLElement | null;
   /** the description and instructions, once written (tests read them) */
   written: Written | null;
 }
 let F: Flow | null = null;
+let DLG: NewBotDialog | null = null;
 
-/** the flow of the bot `id` (the stand-in's or the made bot's), while its chat is the new bot's */
+/** the flow of the bot `id`, while its chat is the new bot's */
 export function freshOf(id: string | null | undefined): Flow | null {
-  return F && !F.left && id && (id === NEW ? !F.id : id === F.id) ? F : null;
+  return F && !F.left && id && id === F.id ? F : null;
 }
 /** whether the interview still asks: the composer's line then holds the model alone */
 export const interviewing = (id: string | null | undefined): boolean => { const f = freshOf(id); return !!f && !f.done; };
-const touched = (f: Flow): boolean => f.typed !== null || f.cards.some((c) => c.answer !== undefined);
 
 /** the models a new bot may start on, and the person's default first: the live provider's, else the catalogue's */
 function modelChoices(): { models: string[]; value: string } {
@@ -74,106 +69,106 @@ function modelChoices(): { models: string[]; value: string } {
   const models = [...data().bots.catalog().models];
   return { models, value: models[0] ?? '' };
 }
-function standIn(f: Flow): Bot {
-  return { id: NEW, name: f.name, role: '', shape: f.shape, color: f.color, state: 'idle', attention: null, paused: false, activity: '', spent: '', last: null, ideas: [],
-    cfg: { instructions: '', gov: 'ungoverned', model: f.model, cap: '', cron: '', channels: { app: true }, approvals: {}, workspace: 'worktree' } };
-}
 
-/** + / New bot: a bot made now, its chat open */
+/** + / New bot (and the palette, the rail, the Bots tab's empty state): the popup, with a rolled name and a look no other bot wears */
 export function openNew(): void {
-  leaveFresh();
+  if (DLG?.isOpen) return;
   closeSettings(true);
-  const name = botNames.pick();
   const look = rollLook({ shapes: offeredShapes(), taken: S.bots.length ? S.bots : data().bots.snapshot().bots });
-  const choice = modelChoices();
-  const f: Flow = F = { id: null, name, color: look.color, shape: look.shape, model: choice.value, cards: [{ card: Q1 }], elseFor: null, typed: null, busy: null, done: false, kick: null, left: false, planned: data().bots.admin?.planCreate(name).profile ?? null, discarded: false, made: Promise.resolve(null), box: null, written: null };
-  S.fresh = standIn(f);
-  S.draft = { name, role: '', color: f.color, shape: f.shape, tab: 'colour' };
-  S.creating = true;
-  if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });
-  forgetThread(NEW);   /* another new bot's stand-in may have drawn the log under the same id */
-  openBot(NEW);
-  f.made = make(f);
-  window.setTimeout(() => { if (F === f && !f.left) S.composer?.focus(); }, reduced() ? 0 : 60);
+  const dlg: NewBotDialog = DLG = openNewBotDialog({
+    name: botNames.pick(), look,
+    onCreate: (c) => { void create(dlg, c); },
+    onCancel: () => { DLG = null; }
+  });
 }
 
-/** the provider makes the bot; it arrives as `bot-created`, which takes the draft row over in place (list.ts `adoptDraftRow`) */
-async function make(f: Flow): Promise<string | null> {
-  const draft = { name: f.name, role: '', shape: f.shape, color: f.color, instructions: '' };
-  const admin = data().bots.admin;
-  let id: string;
+async function create(dlg: NewBotDialog, c: NewBotChoice): Promise<void> {
+  let id: string | null = null;
   try {
-    if (admin) id = (await admin.create(draft, { model: f.model || null })).id;
-    else { id = data().bots.create(draft).id; if (f.model) data().bots.update(id, { cfg: { model: f.model } }); }   /* the mock's create takes no model */
+    id = await make(c);
   } catch (e) {
     log.warn('a new bot could not be made', e);
-    if (F === f) failMake(f, e);
-    return null;
+    if (id) void discard(id);
+    dlg.fail(reasonOf(e, 'hx.bots.create'));
+    return;
   }
+  const f: Flow = { id, name: c.name, color: c.color, shape: c.shape, model: modelChoices().value, cards: [{ card: Q1 }], elseFor: null, typed: null, busy: null, done: false, kick: null, left: false, box: null, written: null };
+  leaveFresh();
+  F = f;
+  /* its chat is drawn behind the popup, its head's orb unseen until the popup's orb has flown to it */
+  openBot(id);
+  emit('hx:bot-select', { id, from: 'bots-new' });
+  const head = S.log?.querySelector<HTMLElement>('.bt-iv-head .ui-orb') ?? null;
+  if (head) head.style.opacity = '0';
+  await frames(2);
+  const from = dlg.rect();
+  dlg.close(); DLG = null;
+  if (head) { head.style.opacity = ''; flipFrom(head, from); }
+  celebrate(f);
+  S.composer?.focus();
+}
+const frames = (n: number): Promise<void> => new Promise((ok) => {
+  let left = n;
+  const step = (): void => { if (--left <= 0) ok(); else requestAnimationFrame(step); };
+  const t = window.setTimeout(ok, 120 * n);   /* a window that does not draw (hidden, a test) never holds the hand-off */
+  requestAnimationFrame(() => { window.clearTimeout(t); step(); });
+});
+
+/** the provider makes the bot and it arrives in the roster; a bot that was made and did not arrive is taken away again */
+async function make(c: NewBotChoice): Promise<string> {
+  const draft = { name: c.name, role: '', shape: c.shape, color: c.color, instructions: '' };
+  const admin = data().bots.admin;
+  const model = modelChoices().value;
+  let id: string;
+  if (admin) id = (await admin.create(draft, { model: model || null })).id;
+  else { id = data().bots.create(draft).id; if (model) data().bots.update(id, { cfg: { model } }); }   /* the mock's create takes no model */
   const t0 = performance.now();
   while (!S.bots.some((b) => b.id === id) && performance.now() - t0 < 15000) await new Promise((ok) => window.setTimeout(ok, 50));
-  if (!F || F === f) { S.creating = false; S.draft = null; }   /* a newer flow's draft is its own */
-  if (f.left) { if (!f.discarded) void discard(id); return null; }
-  /* answered, then left (another tab, another New bot) before it arrived: the bot stays, and takes its look and name quietly */
-  if (F !== f) { keepLeft(f, id); return id; }
-  adopt(f, id);
+  if (!S.bots.some((b) => b.id === id)) { void discard(id); throw new Error('The bot was made but has not appeared yet.'); }
   return id;
 }
-function keepLeft(f: Flow, id: string): void {
-  f.id = id;
-  const b = S.bots.find((x) => x.id === id);
-  if (b && (b.color !== f.color || b.shape !== f.shape)) { b.color = f.color; b.shape = f.shape; data().bots.update(id, { look: { color: f.color, shape: f.shape } }); }
-  if (b && b.name !== f.name) b.name = f.name;
-  if (b) updateRow(id);
-}
-/** the made bot takes the stand-in's place: the chat, the row, the pill; its look is the one shown now (rolled again meanwhile, maybe) */
-function adopt(f: Flow, id: string): void {
-  f.id = id;
-  const b = S.bots.find((x) => x.id === id);
-  if (b && (b.color !== f.color || b.shape !== f.shape)) { b.color = f.color; b.shape = f.shape; data().bots.update(id, { look: { color: f.color, shape: f.shape } }); }
-  if (b && b.name !== f.name) b.name = f.name;
-  if (b && f.model !== modelChoices().value) setModel(f, f.model);
-  if (S.sel === NEW) { S.sel = id; adoptThread(NEW, id); }
-  S.fresh = null;
-  f.box?.querySelectorAll('.ui-orb[data-bot="' + NEW + '"]').forEach((o) => { o.setAttribute('data-bot', id); });
-  markSelected();
-  if (b) updateRow(id);
-  if (S.view === 'bot' && S.sel === id && state.tab === 'bots') { emit('hx:title', { tab: 'bots', title: f.name, bot: id }); emit('hx:bot-select', { id, from: 'bots-new' }); }
-  refreshPresence();
-}
-function failMake(f: Flow, e: unknown): void {
-  S.creating = false; S.draft = null;
-  markSelected();
-  f.done = true;
-  const why = e instanceof Error && e.message ? e.message : 'The bot could not be made.';
-  if (f.box) { f.box.append(frag(kit.html.systemLine({ text: why.length > 90 ? 'The bot could not be made.' : why, action: 'Try again', attrs: { 'data-iv-retry': '' } }))); }
-}
-const frag = (html: string): DocumentFragment => document.createRange().createContextualFragment(html);
 async function discard(id: string): Promise<void> {
   const src = data().bots;
   const admin = src.admin;
-  try { if (src.discard) await src.discard(id); else if (admin) await admin.remove(id, id); else src.archive(id); } catch (e) { log.warn('a new bot left unused was not removed', e); }
+  try { if (src.discard) await src.discard(id); else if (admin) await admin.remove(id, id); else src.archive(id); } catch (e) { log.warn('a new bot that was not finished was not removed', e); }
 }
 
-/** the person left the new bot's chat: an untouched bot goes, silently; one that was answered stays */
+/* The bot shows what it is doing (the owner, 4 December 2026: "everything should be more visual so the user can actually see if something
+   is indeed happening"): while the interview waits on the bot's model it thinks (the dots); while its description is written it works (the
+   grid eyes and a spin); when it is made or written it is happy for a moment, then at rest. Every orb of the bot on show takes it. */
+function atWork(f: Flow): void { botWork(f.id, f.busy === 'write' ? 'compute' : f.busy === 'next' ? 'thinking' : null); if (!f.busy) updateRow(f.id); }
+function celebrate(f: Flow): void {
+  const sel = '.ui-orb[data-bot="' + f.id + '"] > orb-avatar';
+  botWork(f.id, null);
+  for (const o of document.querySelectorAll<HTMLElement>(sel)) if (!o.closest('[data-iv-busy]')) setReact(o, 'happy');
+  window.setTimeout(() => { for (const o of document.querySelectorAll<HTMLElement>(sel)) if (!f.busy && o.dataset['base'] === 'happy') setReact(o, 'idle'); updateRow(f.id); }, 1400);
+}
+
+/** play `target` from where `from` stood to where it stands (transform only, on the compositor): the popup's orb becomes it; reduced
+    motion, a dip */
+export function flipFrom(target: HTMLElement, from: DOMRect): Animation | null {
+  if (typeof target.animate !== 'function') return null;
+  const to = target.getBoundingClientRect();
+  if (!to.width) return null;
+  if (reduced()) return target.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs('--dur-dip', 160), easing: 'ease-out' });
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2), k = from.width / to.width;
+  return target.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transform: 'none' }], { duration: tokenMs('--dur-handoff', 450), easing: getComputedStyle(document.body).getPropertyValue('--ease-travel').trim() || 'ease-out' });
+}
+
+/** the person left the new bot's chat: the interview ends; the bot stays */
 export function leaveFresh(next?: string | null): void {
   const f = F; if (!f || f.left) return;
-  if (next !== undefined && next !== null && (next === NEW || next === f.id)) return;
+  if (next !== undefined && next !== null && next === f.id) return;
   F = null;
-  if (touched(f)) return;
   f.left = true;
-  S.fresh = null;
-  if (S.creating) { S.creating = false; S.draft = null; markSelected(); }
-  if (f.id) void discard(f.id);
-  /* still being made: its row and orb may already be there (the roster sees the profile first); the provider takes them away now and
-     deletes the bot as soon as it exists */
-  else if (f.planned) { f.discarded = true; void discard(f.planned); }
+  if (f.busy) { f.busy = null; atWork(f); }   /* its orbs stop working */
 }
 
 /* ───────── the chat's part: the head, the greeting, the cards ───────── */
+const frag = (html: string): DocumentFragment => document.createRange().createContextualFragment(html);
 const say = (t: string): string => kit.html.bubble({ kind: 'agent', text: t });
 function head(f: Flow): string {
-  const b = { id: f.id ?? NEW, name: f.name, color: f.color, shape: f.shape, state: 'idle', attention: null };
+  const b = { id: f.id, name: f.name, color: f.color, shape: f.shape, state: 'idle', attention: null };
   return '<div class="hx-ob__head bt-iv-head"><button class="k7-reset bt-iv-orb" type="button" data-iv-roll aria-label="Roll a new look" data-tip="Roll a new look">' +
     kit.html.avatar({ bot: b as never, size: 64 }) + '</button><p class="k7-type-l hx-ob__name" data-iv-name>' + esc(f.name) + '</p></div>';
 }
@@ -187,7 +182,7 @@ function cardHTML(f: Flow, i: number): string {
 /** the status while boopis works on the next card or the bot's instructions: the bot's own StatusLine */
 function busyHTML(f: Flow): string {
   if (!f.busy) return '';
-  const b = { id: f.id ?? NEW, name: f.name, color: f.color, shape: f.shape, state: 'thinking', attention: null };
+  const b = { id: f.id, name: f.name, color: f.color, shape: f.shape, state: 'thinking', attention: null };
   return kit.html.statusLine({ kind: 'bot', bot: b as never, phrase: f.busy === 'write' ? 'Getting ready' : 'Thinking', working: true, attrs: { 'data-iv-busy': '' } });
 }
 
@@ -226,7 +221,6 @@ function paintTail(f: Flow): void {
 function onClick(f: Flow, e: Event): void {
   const t = e.target as Element;
   if (t.closest('[data-iv-roll]')) { reroll(); return; }
-  if (t.closest('[data-iv-retry]')) { openNew(); return; }
   const ch = t.closest<HTMLElement>('.k7-ask__choice'); if (!ch || f.busy || f.done) return;
   const card = ch.closest<HTMLElement>('[data-iv]'); const i = Number(card?.dataset['iv'] ?? -1);
   if (i !== f.cards.length - 1 || f.cards[i]?.answer !== undefined) return;
@@ -242,17 +236,17 @@ function onClick(f: Flow, e: Event): void {
 function answer(f: Flow, i: number, text: string): void {
   const c = f.cards[i]; if (!c) return;
   c.answer = text; f.elseFor = null;
-  if (i < 2) { f.busy = 'next'; paintTail(f); void nextCard(f, i); }
-  else { f.busy = 'write'; paintTail(f); void finish(f); }
+  if (i < 2) { f.busy = 'next'; paintTail(f); atWork(f); void nextCard(f, i); }
+  else { f.busy = 'write'; paintTail(f); atWork(f); void finish(f); }
 }
 const answers = (f: Flow): Answer[] => f.cards.filter((c) => c.answer !== undefined).map((c) => ({ q: c.card.ask, a: c.answer as string }));
 
 /** the second or third card: from the bot's model when it answers in shape within NEXT_MS, else the fixed one */
 async function nextCard(f: Flow, i: number): Promise<void> {
-  const id = await f.made;
+  const id = f.id;
   const admin = data().bots.admin;
   let card: Card | null = null;
-  if (id && admin?.interview) {
+  if (admin?.interview) {
     try { card = validNext(await within(admin.interview(id, { step: 'next', name: f.name, answers: answers(f), want: i === 0 ? 'narrow' : 'style' }), NEXT_MS)); }
     catch (e) { log.info('the interview fell back to its fixed card', e); }
   }
@@ -261,6 +255,7 @@ async function nextCard(f: Flow, i: number): Promise<void> {
   const fixed = i === 0 ? fallbackSecond(f.cards[0]?.answer ?? '') : fallbackThird(prev);
   card ??= { ...fixed, ack: ackFor(f.cards[i]?.answer ?? '') };
   f.cards.push({ card }); f.busy = null;
+  atWork(f);
   paintTail(f);
 }
 /** the fixed acknowledgement: the answer said back, in a word */
@@ -276,15 +271,15 @@ export function freshSend(id: string, text: string): boolean {
   const open = f.cards[f.cards.length - 1];
   if (open && open.answer === undefined && !f.busy) open.answer = t;
   f.typed = t; f.busy = 'write';
-  paintTail(f);
+  paintTail(f); atWork(f);
   void finish(f);
   return true;
 }
 
 /** the bot's description and instructions, written from the answers (or the template), saved as the owner's action; then its first turn */
 async function finish(f: Flow): Promise<void> {
-  const id = await f.made;
-  if (!id || F !== f) return;
+  const id = f.id;
+  if (F !== f) return;
   const said = answers(f);
   if (f.typed !== null && !said.some((x) => x.a === f.typed)) said.push({ q: f.cards[f.cards.length - 1]?.card.ask ?? Q1.ask, a: f.typed });
   const admin = data().bots.admin;
@@ -302,6 +297,7 @@ async function finish(f: Flow): Promise<void> {
   const b = S.bots.find((x) => x.id === id);
   if (b) { b.role = w.description; b.cfg.instructions = w.instructions; updateRow(id); }
   f.busy = null; f.done = true;
+  celebrate(f);
   f.kick = f.typed ?? kickoff(said);
   paintTail(f);
   refreshPresence();
@@ -315,15 +311,11 @@ export function reroll(): void {
   const lk = rollLook({ shapes: offeredShapes(), taken: S.bots, avoid: { shape: f.shape, color: f.color } });
   const reshape = lk.shape !== f.shape;
   f.shape = lk.shape; f.color = lk.color;
-  const id = f.id ?? NEW;
-  if (S.fresh) { S.fresh.shape = lk.shape; S.fresh.color = lk.color; }
-  if (S.draft) { S.draft.shape = lk.shape; S.draft.color = lk.color; paintDraftRow(); }
-  const b = f.id ? S.bots.find((x) => x.id === f.id) : undefined;
+  const id = f.id;
+  const b = S.bots.find((x) => x.id === id);
   if (b) { b.shape = lk.shape; b.color = lk.color; data().bots.update(b.id, { look: lk }); }
   repaintLook(document, id, lk);
   for (const o of document.querySelectorAll<HTMLElement>('.ui-orb[data-bot="' + id + '"] > orb-avatar')) { if (reshape) oc(o, 'poke', 0.5, { react: false }); else oc(o, 'blink'); }
-  const pill = document.querySelector<HTMLElement>('#hx-btn-title orb-avatar');
-  if (pill && !f.id) paintLook(pill, lk);
   announce('New look');
 }
 /** the composer's model, while the interview runs: the models a new bot may start on */
@@ -336,8 +328,7 @@ export function freshModelMenu(anchor: HTMLElement): void {
 }
 function setModel(f: Flow, v: string): void {
   f.model = v;
-  if (S.fresh) S.fresh.cfg.model = v;
-  const b = f.id ? S.bots.find((x) => x.id === f.id) : undefined;
+  const b = S.bots.find((x) => x.id === f.id);
   if (!b) return;
   b.cfg.model = v;
   const admin = data().bots.admin;

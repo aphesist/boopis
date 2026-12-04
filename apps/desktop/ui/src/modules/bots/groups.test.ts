@@ -25,7 +25,7 @@ function spyGroups(g: GroupsSource): GroupsSource {
 }
 function mount(p: DataProvider): void {
   provider = p; setProvider(p);
-  S.bots = []; S.rows.clear(); S.groupRows.clear(); S.draftRow = null; S.view = 'bot'; S.sel = null; S.groupSel = null; S.groups = []; S.groupThreads = {}; S.sheetOpen = false; S.sheetFor = null;
+  S.bots = []; S.rows.clear(); S.groupRows.clear(); S.view = 'bot'; S.sel = null; S.groupSel = null; S.groups = []; S.groupThreads = {}; S.sheetOpen = false; S.sheetFor = null;
   document.body.replaceChildren();
   const list = document.createElement('div'), root = document.createElement('div'), shell = document.createElement('aside');
   shell.id = 'hx-right-shell';

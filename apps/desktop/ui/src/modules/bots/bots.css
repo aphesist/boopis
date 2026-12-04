@@ -54,12 +54,21 @@
 .bt-new .k7-dialog .k7-pane__note { margin-inline: 0; }   /* the notes start where the title and the fields do */
 .bt-review__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
 
+/* the New bot popup (new-bot-dialog.ts): the kit's form Dialog in a modal <dialog>, centred; a short window or the largest text scrolls it
+   inside; its orb stands centred over the Name and the Look */
+.hx-dialog.hx-newbot { padding: 0; border: 0; background: transparent; color: inherit; overflow: visible; margin: auto; max-width: none; max-height: none;
+  width: min(var(--dialog-form), calc(100% - 2 * var(--sp-4))); height: auto; }
+.hx-dialog.hx-newbot::backdrop { background: var(--scrim); }
+.hx-newbot > .k7-dialog { width: 100%; max-height: calc(100dvh - 2 * var(--sp-4)); }   /* the kit's scroller (.ui-scroll) */
+.bt-nb__orb { display: flex; justify-content: center; padding-top: var(--sp-1); }
+
 /* the look picker (look-picker.ts): the kit's Segmented tabs, the dice at their end in the sheet, the Swatches under them */
 .bt-look { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
 .bt-look__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .bt-look__panel > .k7-swatches { display: grid; grid-template-columns: repeat(var(--sw-cols, 6), var(--ctl-s)); justify-content: center; }   /* even rows (look-picker.ts) */
-.bt-look--sheet { align-items: stretch; }
-.bt-look--sheet .bt-look__panel { display: flex; }
+.bt-look--sheet, .bt-look--dialog { align-items: stretch; }
+.bt-look--sheet .bt-look__panel, .bt-look--dialog .bt-look__panel { display: flex; }
+.bt-look--dialog .bt-look__panel { flex-direction: column; gap: var(--sp-3); }   /* the shapes over the colours, no tabs */
 
 /* ================================================================ a bot's settings sheet (settings.ts, step 2a): the kit's Pane as a sheet,
    placed flush right in the view, --right-w wide; it slides in */

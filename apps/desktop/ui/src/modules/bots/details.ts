@@ -13,7 +13,7 @@ import type { Bot, Schedule } from '../../data';
 import { bot, group, S, thread } from './model';
 import { onRoomPaneBlur, onRoomPaneClick, onRoomPaneKey, roomPaneHTML, roomPaneSig } from './group-details';
 import { openSettings } from './settings';
-import { freshOf, NEW, reroll } from './new-bot';
+import { freshOf, reroll } from './new-bot';
 
 let host: HTMLElement | null = null;
 let tab: 'activity' | 'library' = 'activity';
@@ -80,9 +80,8 @@ export function paintDetails(newSession?: () => void): void {
       if (S.view === 'group') { onRoomPaneClick(e, () => { sig = ''; paintDetails(); }); return; }
       const t = e.target as Element, b = bot(S.sel);
       if (!b || t.closest('.k7-switch')) return;
-      /* a new bot's orb rolls another look while its interview runs (new-bot.ts); the stand-in has no settings yet */
+      /* a new bot's orb rolls another look while its interview runs (new-bot.ts)*/
       if (freshOf(b.id) && t.closest('.k7-pane__head .ui-orb, .k7-pane__head orb-avatar')) { reroll(); return; }
-      if (b.id === NEW) return;
       const set = t.closest<HTMLElement>('[data-settings]'), ses = t.closest<HTMLElement>('[data-session]');
       if (t.closest('[data-new-session]')) startNew?.();
       else if (set) openSettings(b.id, set.dataset['settings'] ?? null);

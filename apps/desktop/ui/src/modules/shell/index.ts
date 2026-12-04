@@ -102,7 +102,7 @@ export function syncDetails(): void {
 
 /* ───────── the keyboard ───────── */
 const typingIn = (n: Element | null): boolean => !!n && (n.matches('input, textarea, select, [contenteditable="true"], [role="textbox"]') || !!n.closest('[contenteditable="true"]'));
-const layerOpen = (): boolean => !els().palette.hidden || els().settings.open || !!(document.getElementById('hx-store') as HTMLDialogElement | null)?.open || !!(document.getElementById('hx-keys-sheet') as HTMLDialogElement | null)?.open || !!popover.current;
+const layerOpen = (): boolean => !els().palette.hidden || els().settings.open || !!(document.getElementById('hx-store') as HTMLDialogElement | null)?.open || !!(document.getElementById('hx-keys-sheet') as HTMLDialogElement | null)?.open || !!(document.getElementById('hx-new-bot') as HTMLDialogElement | null)?.open || !!popover.current;
 
 /** select all outside a field (QA A9): the window is not a page, so it never selects the whole app; with the caret or the last press in a
     conversation it selects that conversation's text, anywhere else nothing */

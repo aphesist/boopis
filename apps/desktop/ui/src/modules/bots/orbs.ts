@@ -53,6 +53,33 @@ function play(o: Live): void {
     oc(o, 'lookAt');
   });
 }
+/* A bot at work shows it (the owner, 4 December 2026: "make the bot 'work', spin, change its eyes to those grid like eyes ... everything should
+   be more visual so the user can actually see if something is indeed happening"): `compute` is orb2's working face (its grid eyes, the
+   dots), and a spin turns the body now and then; `thinking` is the dots alone. The reaction is written again on every turn of the timer,
+   so a row that is painted meanwhile (updateRow writes its own rest pose) does not stop it. `null` puts the orb at rest. Reduced motion
+   keeps the grid eyes and leaves the spin out. */
+export type Work = 'compute' | 'thinking';
+const SPIN_EVERY = 2400;
+export function orbWork(o: Element | null | undefined, kind: Work | null, rest = 'idle'): void {
+  if (!o) return;
+  const w = o as Live & { _work?: number };
+  window.clearInterval(w._work); w._work = 0;
+  if (!kind) { if (rest !== 'idle' || !o.closest('.k7-lrow, .k7-tile')) setReact(w, rest); return; }
+  const on = (): void => {
+    if (!w.isConnected) { window.clearInterval(w._work); w._work = 0; return; }
+    w.dataset['base'] = kind;
+    if (w.getAttribute('idle-motion') === 'off') w.setAttribute('idle-motion', 'calm');
+    if (!w._hover && w.getAttribute('reaction') !== kind) w.setAttribute('reaction', kind);
+    if (kind === 'compute' && !reduced()) oc(w, 'spin');
+  };
+  on();
+  w._work = window.setInterval(on, SPIN_EVERY);
+}
+/** every orb of the bot `id` on show (its row, tile, chat head, pill) at work or at rest; the picker's faces and a status line's orb have none of its own */
+export function botWork(id: string, kind: Work | null, rest = 'idle'): void {
+  const sel = String(id).replace(/["\\]/g, '');
+  for (const o of document.querySelectorAll('.ui-orb[data-bot="' + sel + '"] > orb-avatar')) { if (!o.closest('[data-iv-busy]')) orbWork(o, kind, rest); }
+}
 /** the orbs you look at (header, preview, settings) sit in a library orb button: Enter or Space pokes, quietly */
 export function orbButton(b: BotLike, size: number, label: string, opts?: OrbOpts): HTMLButtonElement & { orb: Live } {
   const w = orbEl(b, size, opts);

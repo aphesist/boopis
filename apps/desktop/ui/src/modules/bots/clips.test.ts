@@ -14,7 +14,7 @@ const mk = (cls: string, text: string, parent: HTMLElement = document.body): HTM
 const LONG = 'cassiopeia-staging-deploy-guardian';
 
 beforeEach(() => { document.body.replaceChildren(); });
-afterEach(() => { S.viewRoot = null; S.rows.clear(); S.draftRow = null; });
+afterEach(() => { S.viewRoot = null; S.rows.clear(); });
 
 describe('a long name: an ellipsis, and the whole name as a tooltip only while it is cut', () => {
   it('sees a name cut in width (an ellipsis) or in height (the two-line header)', () => {

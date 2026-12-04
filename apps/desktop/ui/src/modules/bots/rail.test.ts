@@ -21,7 +21,7 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0));
   setProvider(createMockProvider({ simulate: false, fixtures: ['groups', 'paper-past'] }));
-  S.bots = []; S.rows.clear(); S.groupRows.clear(); S.draftRow = null; S.view = 'bot'; S.sel = null; S.groupSel = null; S.groups = []; S.groupThreads = {};
+  S.bots = []; S.rows.clear(); S.groupRows.clear(); S.view = 'bot'; S.sel = null; S.groupSel = null; S.groups = []; S.groupThreads = {};
   setState({ tab: 'bots', left: 'rail' });
   document.body.replaceChildren();
   const list = document.createElement('div'), root = document.createElement('div'), railHost = document.createElement('div');
