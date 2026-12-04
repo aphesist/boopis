@@ -4,17 +4,12 @@
    3. no module re-implements a pattern the kit owns: per group, the markup or CSS that would be a second copy, with an allowlist of
       the places the inventory names as known debt (each with its reason). A new copy fails here; an allowlisted one that is gone
       fails too, so the list only shrinks. */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, posix, relative } from 'node:path';
+import { posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
+/* the walk and the reader are the guards' own (one implementation); a test importing them leaves the kit's code pure */
+import { ALL, read } from '../guards/scan';
 
-const ROOT = join(__dirname, '..', '..');
-const SRC = join(ROOT, 'src');
-const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
-const rel = (p: string): string => relative(ROOT, p).split('\\').join('/');
-const ALL = walk(SRC).map(rel);
 const isTest = (p: string): boolean => /\.test\.ts$/.test(p);
-const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
 /* what draws UI outside the kit: the modules, the host's screens, the theme panel, the entry, and the page's own markup */
 const CONSUMER_TS = ALL.filter((p) => p.endsWith('.ts') && !p.startsWith('src/components/') && !p.startsWith('src/vendor/') && p !== 'src/host/bindings.ts' && !isTest(p));
 const MODULE_CSS = ALL.filter((p) => p.endsWith('.css') && p.startsWith('src/modules/'));

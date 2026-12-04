@@ -10,8 +10,8 @@ const EVENTS = new Set(['transitionend', 'transitioncancel', 'animationend', 'an
 const ON_PROPS = new Set(['onscroll', 'onscrollend', 'onresize', 'ontransitionend', 'onanimationend', 'onfinish']);
 const OBSERVERS = new Set(['ResizeObserver', 'IntersectionObserver', 'MutationObserver']);
 const CALL_READS = new Set(['getBoundingClientRect', 'getClientRects', 'getComputedStyle']);
-const PROP_READS = new Set(['offsetWidth', 'offsetHeight', 'offsetTop', 'offsetLeft', 'offsetParent', 'clientWidth', 'clientHeight', 'clientTop', 'clientLeft',
-  'scrollWidth', 'scrollHeight', 'scrollTop', 'scrollLeft']);
+const PROP_READS = new Set(['offsetWidth', 'offsetHeight', 'offsetTop', 'offsetLeft', 'offsetParent',
+  'clientWidth', 'clientHeight', 'clientTop', 'clientLeft', 'scrollWidth', 'scrollHeight', 'scrollTop', 'scrollLeft']);
 
 /* an event name: a literal, a const, or the variable of a `for (const t of ['a', 'b'])` */
 function eventNames(arg: Node | null, up: readonly Node[], root: Node): string[] {
@@ -20,11 +20,14 @@ function eventNames(arg: Node | null, up: readonly Node[], root: Node): string[]
   if (arg.type !== 'Identifier') return [];
   const name = nameOf(arg);
   for (const a of up) if (a.type === 'ForOfStatement') {
-    const left = kid(a, 'left'), right = kid(a, 'right'), id = left?.type === 'VariableDeclaration' ? kid(kids(left, 'declarations')[0] ?? left, 'id') : left;
+    const left = kid(a, 'left'), right = kid(a, 'right');
+    const id = left?.type === 'VariableDeclaration' ? kid(kids(left, 'declarations')[0] ?? left, 'id') : left;
     if (nameOf(id) === name && right?.type === 'ArrayExpression') return kids(right, 'elements').map(nameOf);
   }
   let out: string[] = [];
-  walk(root, (n) => { if (n.type === 'VariableDeclarator' && nameOf(kid(n, 'id')) === name && kid(n, 'init')?.type === 'Literal') out = [nameOf(kid(n, 'init'))]; });
+  walk(root, (n) => {
+    if (n.type === 'VariableDeclarator' && nameOf(kid(n, 'id')) === name && kid(n, 'init')?.type === 'Literal') out = [nameOf(kid(n, 'init'))];
+  });
   return out;
 }
 
@@ -39,6 +42,15 @@ function functionsOf(root: Node): { fns: Map<string, Node[]>; methods: Map<strin
   });
   return { fns, methods };
 }
+/* the layout read a node makes, if any; a plain `=` to scrollTop is a write, `+=` reads first */
+function readOf(n: Node, parent: Node | null, key: string): string {
+  if (n.type === 'CallExpression') {
+    const c = kid(n, 'callee'), name = c?.type === 'Identifier' ? nameOf(c) : propOf(c);
+    return CALL_READS.has(name) ? name + '()' : '';
+  }
+  const written = parent?.type === 'AssignmentExpression' && key === 'left' && parent['operator'] === '=';
+  return n.type === 'MemberExpression' && PROP_READS.has(propOf(n)) && !written ? propOf(n) : '';
+}
 
 function r6Hits(): Hit[] {
   const hits: Hit[] = [];
@@ -47,18 +59,21 @@ function r6Hits(): Hit[] {
     const handlers: Array<{ fn: Node; kind: string }> = [];
     const resolve = (n: Node | null, kind: string): void => {
       if (!n) return;
-      if (isFn(n)) handlers.push({ fn: n, kind });
-      else if (n.type === 'Identifier') for (const f of fns.get(nameOf(n)) ?? []) handlers.push({ fn: f, kind });
-      else if (n.type === 'MemberExpression' && kid(n, 'object')?.type === 'ThisExpression') for (const f of methods.get(propOf(n)) ?? []) handlers.push({ fn: f, kind });
+      const named = isFn(n) ? [n] : n.type === 'Identifier' ? fns.get(nameOf(n)) :
+        n.type === 'MemberExpression' && kid(n, 'object')?.type === 'ThisExpression' ? methods.get(propOf(n)) : [];
+      for (const fn of named ?? []) handlers.push({ fn, kind });
     };
     walk(root, (n, _p, _k, up) => {
       if (n.type === 'CallExpression') {
         const callee = kid(n, 'callee'), args = kids(n, 'arguments');
-        const isAdd = propOf(callee) === 'addEventListener' || (callee?.type === 'Identifier' && nameOf(callee) === 'addEventListener');
-        if (isAdd) { const ev = eventNames(args[0] ?? null, up, root).filter((e) => EVENTS.has(e)); if (ev.length) resolve(args[1] ?? null, ev.join('/')); }
+        if (propOf(callee) === 'addEventListener' || (callee?.type === 'Identifier' && nameOf(callee) === 'addEventListener')) {
+          const ev = eventNames(args[0] ?? null, up, root).filter((e) => EVENTS.has(e));
+          if (ev.length) resolve(args[1] ?? null, ev.join('/'));
+        }
         if (propOf(callee) === 'then' && propOf(kid(callee as Node, 'object')) === 'finished') resolve(args[0] ?? null, 'finished');
-      } else if (n.type === 'NewExpression' && OBSERVERS.has(nameOf(kid(n, 'callee')))) resolve(kids(n, 'arguments')[0] ?? null, nameOf(kid(n, 'callee')));
-      else if (n.type === 'AssignmentExpression' && ON_PROPS.has(propOf(kid(n, 'left')))) resolve(kid(n, 'right'), propOf(kid(n, 'left')));
+      } else if (n.type === 'NewExpression' && OBSERVERS.has(nameOf(kid(n, 'callee')))) {
+        resolve(kids(n, 'arguments')[0] ?? null, nameOf(kid(n, 'callee')));
+      } else if (n.type === 'AssignmentExpression' && ON_PROPS.has(propOf(kid(n, 'left')))) resolve(kid(n, 'right'), propOf(kid(n, 'left')));
     });
     const seenRead = new Set<number>();
     for (const h of handlers) {
@@ -67,10 +82,11 @@ function r6Hits(): Hit[] {
         if (visited.has(fn)) return;
         visited.add(fn);
         walk(fn, (n, parent, key) => {
-          let read = '';
-          if (n.type === 'CallExpression') { const c = kid(n, 'callee'); const name = c?.type === 'Identifier' ? nameOf(c) : propOf(c); if (CALL_READS.has(name)) read = name + '()'; }
-          if (n.type === 'MemberExpression' && PROP_READS.has(propOf(n)) && !(parent?.type === 'AssignmentExpression' && key === 'left' && parent['operator'] === '=')) read = propOf(n);
-          if (read && !seenRead.has(n.start)) { seenRead.add(n.start); hits.push({ file, line: lineAt(src, n.start), what: h.kind + ' handler reads ' + read }); }
+          const r = readOf(n, parent, key);
+          if (r && !seenRead.has(n.start)) {
+            seenRead.add(n.start);
+            hits.push({ file, line: lineAt(src, n.start), what: h.kind + ' handler reads ' + r });
+          }
           if (n.type === 'Identifier' && isRef(parent, key) && n !== fn) for (const f of fns.get(nameOf(n)) ?? []) if (f !== fn) scan(f);
           if (n.type === 'CallExpression') for (const f of methods.get(propOf(kid(n, 'callee'))) ?? []) scan(f);
         });
@@ -87,16 +103,20 @@ const makes = (init: Node | null): boolean => {
   let yes = false;
   if (init) walk(init, (n) => {
     if (isFn(n)) return false;
-    if (n.type === 'CallExpression') { const c = kid(n, 'callee'); if (MAKERS.has(propOf(c)) || (c?.type === 'Identifier' && nameOf(c) === 'el')) yes = true; }
+    const c = n.type === 'CallExpression' ? kid(n, 'callee') : null;
+    if (c && (MAKERS.has(propOf(c)) || (c.type === 'Identifier' && nameOf(c) === 'el'))) yes = true;
   });
   return yes;
 };
 const makesTemplate = (init: Node | null): boolean => {
   let yes = false;
-  if (init) walk(init, (n) => { if (n.type === 'CallExpression' && propOf(kid(n, 'callee')) === 'createElement' && nameOf(kids(n, 'arguments')[0] ?? null) === 'template') yes = true; });
+  if (init) walk(init, (n) => {
+    if (n.type !== 'CallExpression' || propOf(kid(n, 'callee')) !== 'createElement') return;
+    if (nameOf(kids(n, 'arguments')[0] ?? null) === 'template') yes = true;
+  });
   return yes;
 };
-/* is `target` a node this function made, or a template made anywhere in the file */
+/* is `target` a node this function made, or a template made anywhere in the file (a template's content is never mounted) */
 function isBuilt(target: Node | null, up: readonly Node[], root: Node): boolean {
   if (target?.type !== 'Identifier') return false;
   const name = nameOf(target), fn = [...up].reverse().find(isFn) ?? root;
@@ -105,7 +125,9 @@ function isBuilt(target: Node | null, up: readonly Node[], root: Node): boolean 
     if (n.type === 'VariableDeclarator' && nameOf(kid(n, 'id')) === name && makes(kid(n, 'init'))) built = true;
     if (n.type === 'AssignmentExpression' && nameOf(kid(n, 'left')) === name && makes(kid(n, 'right'))) built = true;
   });
-  walk(root, (n) => { if (n.type === 'VariableDeclarator' && nameOf(kid(n, 'id')) === name && makesTemplate(kid(n, 'init'))) built = true; });
+  walk(root, (n) => {
+    if (n.type === 'VariableDeclarator' && nameOf(kid(n, 'id')) === name && makesTemplate(kid(n, 'init'))) built = true;
+  });
   return built;
 }
 
@@ -115,19 +137,30 @@ function r7Hits(): Hit[] {
     const root = ast(file), src = read(file);
     walk(root, (n, _p, _k, up) => {
       let target: Node | null = null, what = '';
-      if (n.type === 'AssignmentExpression' && /^(innerHTML|outerHTML)$/.test(propOf(kid(n, 'left'))) && /^\+?=$/.test(String(n['operator']))) {
-        what = propOf(kid(n, 'left')) + ' ' + String(n['operator']);
+      const left = n.type === 'AssignmentExpression' ? kid(n, 'left') : null;
+      if (left && /^(innerHTML|outerHTML)$/.test(propOf(left)) && /^\+?=$/.test(String(n['operator']))) {
+        what = propOf(left) + ' ' + String(n['operator']);
         if (what.startsWith('outerHTML')) { hits.push({ file, line: lineAt(src, n.start), what }); return; }
-        target = kid(kid(n, 'left') as Node, 'object');
-      } else if (n.type === 'CallExpression' && propOf(kid(n, 'callee')) === 'insertAdjacentHTML') { what = 'insertAdjacentHTML'; target = kid(kid(n, 'callee') as Node, 'object'); }
-      if (what && !isBuilt(target, up, root)) hits.push({ file, line: lineAt(src, n.start), what: what + ' on ' + src.slice(target?.start ?? 0, target?.end ?? 0).slice(0, 40) });
+        target = kid(left, 'object');
+      } else if (n.type === 'CallExpression' && propOf(kid(n, 'callee')) === 'insertAdjacentHTML') {
+        what = 'insertAdjacentHTML';
+        target = kid(kid(n, 'callee') as Node, 'object');
+      }
+      if (what && !isBuilt(target, up, root)) {
+        hits.push({ file, line: lineAt(src, n.start), what: what + ' on ' + src.slice(target?.start ?? 0, target?.end ?? 0).slice(0, 40) });
+      }
     });
   }
   return hits;
 }
 
 describe('code guards (R6, R7)', () => {
-  it('parses the app (a sanity check on the walk)', () => { expect(APP_TS.length).toBeGreaterThan(200); expect(ast('src/main.ts').type).toBe('Program'); });
-  it('R6: no layout reads in transition, scroll, resize or observer handlers', () => { expect(redList('R6', r6Hits())).toEqual({ unexpected: [], stale: [] }); });
+  it('parses the app (a sanity check on the walk)', () => {
+    expect(APP_TS.length).toBeGreaterThan(200);
+    expect(ast('src/main.ts').type).toBe('Program');
+  });
+  it('R6: no layout reads in transition, scroll, resize or observer handlers', () => {
+    expect(redList('R6', r6Hits())).toEqual({ unexpected: [], stale: [] });
+  });
   it('R7: innerHTML only in builders', () => { expect(redList('R7', r7Hits())).toEqual({ unexpected: [], stale: [] }); });
 });

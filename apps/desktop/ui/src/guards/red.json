@@ -6,7 +6,7 @@
     "src/components/v7/card/card.css": [1, "hover or press colour fade (paint only); no row yet"],
     "src/components/v7/chip/chip.css": [1, "hover or press colour fade (paint only); no row yet"],
     "src/components/v7/composer/composer.css": [3, "focus ring box-shadow (no row yet); k7-word-in filter: L-scroll-6"],
-    "src/components/v7/field/field.css": [2, "hover or press colour fade (paint only); no row yet; autofill hold"],
+    "src/components/v7/field/field.css": [1, "hover or press colour fade (paint only); no row yet"],
     "src/components/v7/icon-button/icon-button.css": [2, "hover or press colour fade (paint only); no row yet"],
     "src/components/v7/list-row/list-row.css": [1, "hover or press colour fade (paint only); no row yet"],
     "src/components/v7/menu-row/menu-row.css": [1, "hover or press colour fade (paint only); no row yet"],
@@ -20,15 +20,16 @@
     "src/components/v7/tiles/tiles.css": [4, "hover or press colour fade (paint only); no row yet"],
     "src/components/v7/window-chrome/window-chrome.css": [3, "hover or press colour fade (paint only); no row yet"],
     "src/modules/cards/card.ts": [1, "card height settle (audit B.2); no row yet"],
+    "src/modules/cards/cards.css": [1, "L-motion-1 (reduced motion: 1 ms on every transition)"],
     "src/modules/dock/dock.css": [1, "L-shell-4"],
-    "src/modules/shell/shell.css": [29, "L-shell-3, L-shell-4, L-sidebar-1; colours: L-dialogs-1, no row"]
+    "src/modules/shell/shell.css": [30, "L-shell-3, L-shell-4, L-sidebar-1; colours: L-dialogs-1, no row; .hx * 1 ms: L-motion-1"]
   },
   "R2": {
     "src/components/md-view.ts": [2, "L-chat-2"],
     "src/components/orb.css": [1, "L-dock-1 (v6 --ease, stack cluster)"],
-    "src/components/v7/field/field.css": [1, "autofill colour hold (9999s), not motion"],
     "src/components/v7/status-line/status-line.css": [1, "L-chat-1"],
     "src/modules/bots/group-room.ts": [2, "L-chat-2"],
+    "src/modules/bots/new-bot.ts": [1, "the reduced dip's ease-out keyword; no row yet"],
     "src/modules/bots/room.ts": [2, "L-chat-2"],
     "src/modules/cards/card.ts": [3, "card ghost and fade-in literals; no row yet"],
     "src/modules/cards/cards.css": [1, "L-motion-1"],
