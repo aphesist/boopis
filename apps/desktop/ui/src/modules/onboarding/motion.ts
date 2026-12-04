@@ -5,8 +5,8 @@ import { reduced as reducedMotion } from '../../core/dom';
 
 /** a duration or curve token as the v7 root resolves it (0 ms or linear where no sheet is loaded) */
 const read = (name: string, el: Element): string => getComputedStyle(el).getPropertyValue(name).trim();
-export const dur = (name: string, el: Element = document.body): number => { const v = read(name, el), n = parseFloat(v); return Number.isNaN(n) ? 0 : /ms$/.test(v) ? n : n * 1000; };
-export const ease = (name: string, el: Element = document.body): string => read(name, el) || 'linear';
+const dur = (name: string, el: Element = document.body): number => { const v = read(name, el), n = parseFloat(v); return Number.isNaN(n) ? 0 : /ms$/.test(v) ? n : n * 1000; };
+const ease = (name: string, el: Element = document.body): string => read(name, el) || 'linear';
 const later = (ms: number, fn: () => void): void => { window.setTimeout(fn, ms); };
 const centre = (r: DOMRect): [number, number] => [r.left + r.width / 2, r.top + r.height / 2];
 const dip = (el: Element): Animation => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur('--dur-dip', el), easing: 'linear' });
