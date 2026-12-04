@@ -44,7 +44,7 @@
     "src/components/v7/dialog/dialog.css": [1, "L-scroll-1"]
   },
   "R6": {
-    "src/components/orb-worker/host.ts": [1, "no row yet"],
+    "src/components/orb-worker/host.ts": [5, "ResizeObserver reads; 4 added by w33/repass 93814204; L-code-16"],
     "src/components/scroll-edges.ts": [9, "no row yet"],
     "src/components/squircle.ts": [7, "L-scroll-5"],
     "src/components/v7/button/behaviour.ts": [3, "no row yet"],
@@ -77,7 +77,6 @@
     "src/modules/cards/form.ts": [2, "re-renders a mounted region; no row yet"],
     "src/modules/dock/index.ts": [10, "re-renders a mounted region; no row yet"],
     "src/modules/mods/panes.ts": [1, "re-renders a mounted region; no row yet"],
-    "src/modules/onboarding/bots.ts": [1, "re-renders a mounted region; no row yet"],
     "src/modules/onboarding/setup.ts": [1, "re-renders a mounted region; no row yet"],
     "src/modules/session/children.ts": [1, "re-renders a mounted region; no row yet"],
     "src/modules/session/composer.ts": [1, "re-renders a mounted region; no row yet"],
