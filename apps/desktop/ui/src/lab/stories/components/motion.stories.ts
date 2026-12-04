@@ -1,7 +1,8 @@
-/* The light pass's shared primitives (PLAN §8 P2), each shown working: the layout scheduler's passes, flip, presence (a
-   dialog's presence is the kit/dialog story's). */
+/* The light pass's shared primitives (PLAN §8 P2), each shown working: the layout scheduler's passes, flip, presence, live
+   patching (a dialog's presence is the kit/dialog story's). */
 import { kit } from '@boopis/ui';
 import { read, write } from '../../../core/frame';
+import { patch } from '../../../core/morph';
 import { fill, frames, stage } from '../../story';
 import type { Story } from '../../types';
 
@@ -59,7 +60,36 @@ function shown(root: HTMLElement, n = 1): { toggle: HTMLElement; items: HTMLElem
 }
 const TOGGLE = [{ name: 'put it away and show it again', steps: [{ do: 'click', sel: '[data-lab-toggle]' }, { do: 'wait', ms: 700 }, { do: 'click', sel: '[data-lab-toggle]' }], sample: 900 }] as const;
 
+/* a mounted list patched to new values: names, states and members change in place; the caption counts the rows that kept their element */
+const team = (rows: ReadonlyArray<readonly [string, string]>): string => '<ul class="lab-patch" style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--sp-1)">' +
+  rows.map(([n, st]) => '<li data-key="' + n + '" data-state="' + st + '" style="display:flex;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-1) var(--sp-3);border-radius:var(--r-card);background:var(--bg-3);color:var(--text)"><span>' + n + '</span><span style="color:var(--text-dim)">' + st + '</span></li>').join('') + '</ul>';
+async function patched(root: HTMLElement, steps: ReadonlyArray<ReadonlyArray<readonly [string, string]>>): Promise<void> {
+  const host = el('div', 'lab-patch-host'), cap = el('p', 'lab-patch-cap');
+  cap.style.cssText = 'margin:var(--sp-2) 0 0;color:var(--text-dim)';
+  host.innerHTML = team(steps[0] ?? []);
+  fill(root, host, cap);
+  const list = host.firstElementChild as HTMLElement;
+  for (const next of steps.slice(1)) {
+    const before = new Map([...list.children].map((c) => [c.getAttribute('data-key'), c]));
+    patch(list, team(next));
+    const kept = [...list.children].filter((c) => before.get(c.getAttribute('data-key')) === c).length;
+    const stayed = next.filter(([n]) => before.has(n)).length;
+    cap.textContent = 'Kept ' + String(kept) + ' of the ' + String(stayed) + ' rows that stayed';
+    await frames(1);
+  }
+}
+const ROWS: ReadonlyArray<readonly [string, string]> = [['atlas', 'idle'], ['iris', 'thinking'], ['moss', 'idle'], ['kai', 'working']];
+
 export default [
+  cmp('live-patch', 'Live patching', ['primitive:patch'], {
+    typical: stage(['typical'], async ({ root }) => {
+      await patched(root, [ROWS, [['atlas', 'working'], ['iris', 'done'], ['moss', 'idle'], ['kai', 'working']], [['atlas', 'working'], ['iris', 'done'], ['kai', 'idle'], ['nina', 'thinking']]]);
+    }, { width: 320, note: 'states changed, moss left, nina came: every row that stayed kept its element' }),
+    long: stage(['long'], async ({ root }) => {
+      const many = (k: number): Array<readonly [string, string]> => Array.from({ length: 30 }, (_, i) => [(NAMES[i % NAMES.length] ?? '') + ' ' + String(i + 1), (i + k) % 3 ? 'idle' : 'working'] as const);
+      await patched(root, [many(0), many(1), many(2)]);
+    }, { width: 320 })
+  }),
   cmp('presence', 'Presence', ['primitive:presence'], {
     typical: stage(['typical'], async ({ root }) => { const s = shown(root); await Promise.all(s.items.map((it) => kit.presence(it, true))); }, { width: 420, interact: TOGGLE, note: 'in from scale .97 and opacity 0 on the person\'s spring' }),
     'put away': stage(['empty'], async ({ root }) => {

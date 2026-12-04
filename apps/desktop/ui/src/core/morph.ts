@@ -19,17 +19,21 @@ const same = (a: Node, b: Node): boolean => a.nodeType === b.nodeType && a.nodeN
 
 /* attributes the kit's runtimes write on elements a view drew (the squircle's corners, the scroll area's flags, the tooltip's link, an
    orb's glance): kept when the markup does not name them */
-const RUNTIME = /^(data-sq-|data-more-|data-scrolling$|data-glance$|data-lab-|aria-describedby$|role$)/;
+const RUNTIME = /^(data-sq-|data-more-|data-scrolling$|data-glance$|data-lab-|aria-describedby$|role$|data-presence$|data-drawer$|data-leaving$|data-built$|data-dip$)/;
+/* the motion primitives put an element away with `hidden` and a dialog is opened with `open`: theirs while they run it */
+const owned = (cur: Element, name: string): boolean =>
+  (name === 'hidden' && cur.hasAttribute('data-presence')) || (name === 'open' && cur.tagName === 'DIALOG' && cur.hasAttribute('data-presence'));
 let orbAll = false;
 function syncAttrs(cur: Element, next: Element): void {
   const orb = cur.tagName === 'ORB-AVATAR' && !orbAll;
   for (const a of [...cur.attributes]) {
-    if (next.hasAttribute(a.name) || a.name === 'style' || RUNTIME.test(a.name) || (orb && !ORB_LOOK.has(a.name))) continue;
+    if (next.hasAttribute(a.name) || a.name === 'style' || RUNTIME.test(a.name) || owned(cur, a.name) || (orb && !ORB_LOOK.has(a.name))) continue;
     cur.removeAttribute(a.name);
   }
   for (const a of [...next.attributes]) {
     if (orb && !ORB_LOOK.has(a.name) && cur.hasAttribute(a.name)) continue;   /* its runtime's: reaction, glance, gaze */
     if (a.name === 'style') { mergeStyle(cur as HTMLElement, next as HTMLElement); continue; }
+    if (owned(cur, a.name)) continue;
     if (cur.getAttribute(a.name) !== a.value) cur.setAttribute(a.name, a.value);
   }
 }
@@ -72,12 +76,14 @@ export function morph(host: Element, html: string, o: { orbState?: boolean } = {
 }
 /** the same, from built nodes (a fragment or an element whose children are wanted) */
 export function morphTo(host: Element, next: ParentNode): void { morphChildren(host, next); }
-/** patch one element to the root of `html` (the same tag); false when it is another element, which the caller then replaces */
-export function morphEl(cur: Element, html: string): boolean {
-  const t = document.createElement('template');
-  t.innerHTML = html.trim();
-  const next = t.content.firstElementChild;
-  if (!next || next.tagName !== cur.tagName) return false;
-  morphNode(cur, next);
+/** live patching (R7): bring a mounted element to `next` (markup of one element, or a built one) in place: its attributes, its text and its
+    children by key, so nothing that stays is drawn again. False when `next` is another kind of element: the caller replaces it then */
+export function patch(cur: Element, next: string | Element): boolean {
+  let n: Element | null = typeof next === 'string' ? null : next;
+  if (typeof next === 'string') { const t = document.createElement('template'); t.innerHTML = next.trim(); n = t.content.firstElementChild; }
+  if (!n || n.tagName !== cur.tagName) return false;
+  morphNode(cur, n);
   return true;
 }
+/** patch one element to the root of `html`: `patch` by its older name */
+export const morphEl = (cur: Element, html: string): boolean => patch(cur, html);
