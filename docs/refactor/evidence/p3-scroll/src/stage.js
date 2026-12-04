@@ -6,7 +6,7 @@ window.__p3Stage = async (scene) => {
   document.querySelectorAll('orb-avatar').forEach((o) => o.setAttribute('static', ''));
   H.setState({ theme: 'dark' }); await sleep(400);
   const SC = { chat: '#hx-view-session .ss-scroll', settings: '#hx-settings-page', store: '#hx-store .k7-dialog__body', palette: '#hx-palette-list', dock: '.k7-dock__panel[data-shown] .k7-dock__scroll, .k7-dock__panel[data-shown]' };
-  const [kind, where = 'middle'] = scene.split('-');
+  const [kind0, where = 'middle'] = scene.split('-'), bar = kind0 === 'chatbar', kind = bar ? 'chat' : kind0;   /* chatbar: the chat's right 160 px at full height, the scrollbar's column */
   let sc, box;
   if (kind === 'chat') {
     const ss = H.data().sessions;
@@ -32,5 +32,6 @@ window.__p3Stage = async (scene) => {
   sc.setAttribute('data-scrolling', ''); sc.style.setProperty('--sb-a', '1');
   await sleep(600);
   const r = box.getBoundingClientRect(), s = sc.getBoundingClientRect(), col = kind === 'chat' ? document.querySelector('.ss-col').getBoundingClientRect() : r;
+  if (bar) return { left: s.right - 160, right: s.right, top: s.top, bottom: s.bottom, overflow: max > 0, look: document.documentElement.dataset.edgeLook || null };
   return { left: Math.max(0, col.left - 40), right: Math.min(innerWidth, col.right + 40), top: Math.max(0, r.top - 8), bottom: Math.min(innerHeight, r.bottom + 8), scroller: [s.top, s.bottom], overflow: max > 0, scrollTop: sc.scrollTop, look: document.documentElement.dataset.edgeLook || null };
 };

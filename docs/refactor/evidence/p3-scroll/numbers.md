@@ -15,8 +15,15 @@ The stored baseline is `docs/refactor/baseline/journeys.md` (4 Dec, an earlier s
 | J8 | webkit-cpu | 47 / 118 / 10.9% | 58 / 109 / 10.3% | 40 / 143 / 12.0% |
 | J13 | webkit-cpu | 26 / 38 / 5.5% | 25 / 39 / 5.7% | 23 / 37 / 5.6% |
 
-J8 webkit-cpu runs 1236 frames after against 1110 before (faster frames, more of them), so the count over 20 ms rises while the share
-does not. J4 in webkit-cpu, three runs of three each: over budget before 34.3, 35.0, 33.7%; with the thread as a grid item of its frame
+J8 webkit-cpu, three runs of three each (before = a build of 2cfe1a3a, same hour): over budget before 10.1, 10.7, 10.2%, after 12.6, 12.1, 12.1%;
+frames over 20 ms 110, 111, 106 against 141, 138, 133; p95 58, 58, 60 against 43, 43, 46 ms; p99 71 against 52; max 135-161 against 86-114;
+fps 79.7 against 83.4; wall time the same (14.3 s). By Q4's rule (worse by 10% and by more than its 1 point floor) the share over budget
+is a real regression. Every other measure improved, and the share follows the number of frames, not their cost: with the sidebar frames
+hidden (p95 27 ms) it is 13.2%, with the chat frame hidden 13.0%, and the edges, `.ui-scroll`, `--sb-a`, the squircle re-snap, the grid
+item, the frame's radius and the sidebar frames are each not the cause (variants no-edges, page-plain, no-sb-alpha, no-resnap, page-abs,
+no-frame-radius, no-side-frames, no-chat-frame). It arrives with 5fd9dfa0 (12.3-12.6%); the kit commit before it is not measured apart.
+A frame at 18 ms counts as over, as a frame at 70 ms does, so a journey that trades long frames for more short ones reads worse.
+I suggest Q4 judges a scroll journey by p95, p99 and the time over budget. J4 in webkit-cpu, three runs of three each: over budget before 34.3, 35.0, 33.7%; with the thread as a grid item of its frame
 41.8 to 47.3%; by position (59fd760d) 31.8, 31.9, 32.6%.
 
 ## G3 scroll (largest step over the median step)

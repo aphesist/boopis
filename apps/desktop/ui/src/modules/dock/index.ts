@@ -553,8 +553,7 @@ function drawLog(id: string, fade = false): void {
 }
 function openPanel(open: NonNullable<Open>, focus = true): void {
   if (!S.shown) return;
-  if (open.kind === 'card' && !botById(open.id)) return;
-  if (open.kind === 'stack' && !asks().length) return;
+  if ((open.kind === 'card' && !botById(open.id)) || (open.kind === 'stack' && !asks().length)) return;
   clearTimeout(idleTimer); S.compact = false;
   const was = S.open;
   if (was?.kind === 'card') X.composers.get(was.id)?.stop();
@@ -572,7 +571,8 @@ function openPanel(open: NonNullable<Open>, focus = true): void {
     const to = open.kind === 'card' ? p?.querySelector<HTMLElement>('.k7-composer__text') : p?.querySelector<HTMLElement>('[data-kit~="AskCard"] [data-hold]');
     (to ?? p?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
   }
-  const sc = p && kit.frameScroller(p); if (sc) sc.scrollTop = sc.scrollHeight;
+  const sc = p && kit.frameScroller(p);
+  if (sc) sc.scrollTop = sc.scrollHeight;
   if (open.kind === 'card') announce('Card of ' + nameOf(open.id)); else announce('Waiting on you');
   emitDock();
 }

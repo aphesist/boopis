@@ -51,7 +51,7 @@
 .ui-md { overflow-wrap: anywhere; }   /* a long link or name breaks inside the column, never past it */
 
 /* a code block: the well (--bg-0, mono 11/1.6), its language and line count, Wrap and Copy (the kit's ghost Button and IconButton) in its head,
-   sideways scroll by default on the kit's scroller (`ui-scroll--x`: the bar shows while it scrolls, the edge fades), folded past 14 lines to 12 with "Show N more lines" (no fade mask), diffs in the add and del tints */
+   sideways scroll by default on the kit's scroller (`ui-scroll--x`: the bar shows while it scrolls, its ends fade under the legacy mask of scroll-sideways.css, Q-11), folded past 14 lines to 12 with "Show N more lines" (no fade mask), diffs in the add and del tints */
 .ui-codeblock { position: relative; --r-outer: var(--r-m); --pad: var(--pad-menu); width: 100%; min-width: 0; box-sizing: border-box; margin: 0 0 var(--sp-3); border-radius: var(--r-outer); --sq-bg: var(--bg-0); background: var(--sq-bg); }
 .ui-codeblock__head {
   display: flex; align-items: center; gap: var(--sp-3); min-height: calc(var(--corner-inset) * 2 + var(--corner-size)); box-sizing: border-box;

@@ -11,7 +11,7 @@ import { buildE2E, chromium, ROOT, serve, V6 } from '../../../../../apps/desktop
 const SRC = dirname(fileURLToPath(import.meta.url)), OUT = join(SRC, '..');
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1]; };
 const BEFORE = opt('before', ''); if (!BEFORE) { console.error('--before DIR (a dist-e2e of the base commit)'); process.exit(2); }
-const SCENES = opt('scenes', 'chat-start,chat-middle,chat-end,settings-middle,store-middle,palette-middle,dock-middle').split(',');
+const SCENES = opt('scenes', 'chat-start,chat-middle,chat-end,chatbar-middle,chatbar-end,settings-middle,store-middle,palette-middle,dock-middle').split(',');
 const ENGINES = opt('engines', 'chromium,webkit-cpu').split(',');
 const TMP = process.env.P3_TMP || join(OUT, '.tmp'); mkdirSync(TMP, { recursive: true });
 const W = 1800, H = 1125, STAGE = readFileSync(join(SRC, 'stage.js'), 'utf8');

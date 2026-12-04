@@ -78,7 +78,6 @@ html[data-right-tools] .hx[data-right="open"] :is(.ss-composer, .ss-new__zone) {
    the greeting, the greeting 14 over the launch row (its selectors 4 apart), Waiting on you 40 under it and 520 wide. At the foot the
    composer, 720 wide on the work's centre line, 24 over the dock; a limit's Notice 8 over it. */
 .ss-view[data-new] > :is(.ss-frame, .ss-composer, .ss-find) { display: none; }
-.ss-view[data-new]::before, .ss-view[data-new]::after { display: none; }
 .ss-new { position: absolute; inset: 0; }
 .ss-new__canvas { position: absolute; left: 0; right: 0; top: calc(var(--ns-top) - var(--drag-h)); bottom: var(--ns-bottom); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .ss-new__canvas > .k7-logomark { display: grid; place-items: center; margin-bottom: var(--sp-4); }

@@ -1,14 +1,5 @@
-/* Composer, listening (owner test 1, 16: "mainly an audio-wave, like the one chatgpt has (side fades, inside the composer) and an
-   obfuscated text surging, that'd be your words getting transcribed, right over it"). While the mic is on, the composer's line is
-   × (cancel: stop and drop what was dictated), the wave, ✓ (stop and keep the words in the text, to edit; it does not send), at the
-   composer's own height, corners and width. Esc is ×, Enter is ✓.
-
-   The wave: bars 2 px wide, 3 apart, rounded, in --text at 55%; at silence a bar is a dot. The newest bar enters at the right and the
-   row scrolls left; both ends fade under strips of the box's ground (composer.css). It is drawn on a canvas in one rAF (no layout per frame) from the
-   microphone's level, which the host reports about 30 times a second (`level`, 0 to 1000: the RMS of the last 20 ms frames).
-   The words: what was transcribed so far (the dictation's real partials and finals, never made up) surfaces over the wave, centred, at
-   the composer's text size. A new word comes in faint for 350 ms, then resolves (opacity only, L-scroll-6); older words slide out under the left strip.
-   Reduced motion: words fade in from nothing, and the wave is a still row of the current level. */
+/* Composer, listening (owner test 1, 16): while the mic is on the line is × (cancel) / the wave and the words / ✓ (keep them); Esc is ×, Enter is ✓.
+   The wave is a canvas in one rAF from the host's level; its ends fade under strips (composer.css), a new word enters by opacity alone (L-scroll-6). */
 
 /** a bar's height for a level (0 to 1000, the RMS in thousandths of full scale): a dot at silence, then by loudness in decibels from
     -60 dBFS (silence) to 0, so quiet speech still moves the wave */

@@ -1,6 +1,5 @@
-/* The scroll area: every scroller in the app is one, so every scrollbar is the design system's (scroll.css). Its cut edges fade
-   only inside a ScrollFrame (v7/scroll-frame; scroll-edges.ts keeps the flags). A module puts `scrollClass(o)` (or the template) on its scroller and declares no overflow or scrollbar of its own; the guard
-   (`kit.guard.test.ts`) fails on a module stylesheet that does. */
+/* The scroll area: every scroller is a .ui-scroll with the one scrollbar (scroll.css); cut edges fade inside a ScrollFrame (v7/scroll-frame).
+   A module puts `scrollClass(o)` on its scroller and declares no overflow or scrollbar of its own (kit.guard.test.ts). */
 import { attrs, cx, esc } from '../core/dom';
 import type { Attrs } from '../core/dom';
 
@@ -15,7 +14,7 @@ export interface ScrollOpts {
   bare?: U<boolean>;
   /** the scroller ends at a curved corner of its container: the track stops short of the curve by the container's --r-outer */
   inset?: U<'end' | 'both'>;
-  /** no effect since the masks went; the bot rooms still pass it until they move onto a ScrollFrame (the feature track) */
+  /** the bot rooms draw strips of their own and pass it until they move onto a ScrollFrame (the feature track); no rule reads it now */
   ground?: U<boolean>;
 }
 export interface ScrollHtmlOpts extends ScrollOpts {
