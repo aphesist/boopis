@@ -149,7 +149,7 @@ Before writing any of these, use the existing one.
 | Logging | `tracing` setup in `hx-proto::log` | `boopis.util.log` | `ui/core/log` |
 | Event bus | — | — | `ui/core/bus` (the v6 `HX.on/emit`) |
 | UI primitives | — | — | `ui/components` (the v6 `HX.ui.*` library) |
-| Scroll edges (a scroller's cut edges: overlay strip, or a soft blur where the engine draws one; never a mask on the scroller) | — | — | `kit.scrollFrame` (`ui/components/v7/scroll-frame`; the look check `look.ts`, the flags `ui/components/scroll-edges`) |
+| Scroll edges (a scroller's cut edges: an overlay strip, or where the engine draws a blur, lighter C: three masked blur bands of 1, 2 and 4 px, the only blur; masks on the bands, never on the scroller) | — | — | `kit.scrollFrame` (`ui/components/v7/scroll-frame`; the look check `look.ts`, the flags `ui/components/scroll-edges`) |
 | The standard motion (a spring the person chooses) | — | — | tokens `--ease-motion` and `--dur-motion` (`tokens.v7.css`; the root's `data-motion` swaps Smooth, Snappy, Bouncy); for `animate()`, `standardMotion()` and `standardMove()` (a short fade under reduced motion) in `ui/components/v7/motion.ts` |
 | A chosen item's mark (no accent rings copied per picker) | — | — | `ui/components/v7/selected-mark` (`kit.html.selectedMark`: `contour` rings any face's outline; `tile`, put once in a group, slides to the chosen item; `kit.syncSelectedMark` for a choice made from code) |
 | A progress bar (a download or a wait; no percent-only waits, no hand-made bars) | — | — | `ui/components/v7/progress` (`kit.html.progress({ label, value?, caption?, captionHTML? })`: a value 0..1 or `{ read, total }`, none for unknown; `kit.setProgress(el, value, caption?)` patches it in place; `kit.progressValue` for a figure) |

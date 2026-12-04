@@ -27,10 +27,10 @@ describe('story: ScrollFrame', () => {
     const sc = kit.frameScroller(put(kit.scrollFrame({ stable: true, inset: 'end' })));
     expect(sc?.className.split(' ')).toEqual(['k7-sframe__scroller', 'ui-scroll', 'ui-scroll--ground', 'ui-scroll--stable', 'ui-scroll--inset-end']);
   });
-  it('each edge holds four blur bands and a tint; the edges are hidden from the reader', () => {
+  it('each edge holds three blur bands and a tint; the edges are hidden from the reader', () => {
     const f = put(kit.scrollFrame({}));
     for (const e of f.querySelectorAll('[data-edge]')) {
-      expect(e.querySelectorAll('.k7-sframe__band')).toHaveLength(4);
+      expect(e.querySelectorAll('.k7-sframe__band')).toHaveLength(3);
       expect(e.querySelectorAll('.k7-sframe__tint')).toHaveLength(1);
     }
     expect(f.querySelector('.k7-sframe__edges')?.getAttribute('aria-hidden')).toBe('true');
@@ -166,15 +166,14 @@ describe('scene: the edge look check', () => {
 
 describe('scene: the look\'s CSS keeps R1 and R5', () => {
   const css = readFileSync(join(__dirname, 'scroll-frame.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  it('masks only the bands, and only for construction C, never the scroller or the frame', () => {
+  it('masks only the bands, never the scroller or the frame', () => {
     const masked = [...css.matchAll(/([^{}]+)\{[^}]*mask-image/g)].map((m) => (m[1] as string).trim());
-    expect(masked).toEqual(['.k7-sframe[data-blur="c"] .k7-sframe__band']);
+    expect(masked).toEqual(['.k7-sframe__band']);
   });
-  it('the default blur is A, nested bands with no mask; C only when asked for', () => {
-    expect(put(kit.scrollFrame({})).hasAttribute('data-blur')).toBe(false);
-    expect(put(kit.scrollFrame({ blur: 'a' })).hasAttribute('data-blur')).toBe(false);
-    expect(put(kit.scrollFrame({ blur: 'c' })).getAttribute('data-blur')).toBe('c');
-    expect(css).toMatch(/\.k7-sframe__band:nth-child\(4\) \{ --b: 3; --k: \.25; \}/);
+  it('the one blur is lighter C: three bands of 1, 2 and 4 units, with no other construction or switch', () => {
+    expect([...css.matchAll(/\.k7-sframe__band:nth-child\((\d)\) \{ --b: (\d);/g)].map((m) => [m[1], m[2]])).toEqual([['1', '1'], ['2', '2'], ['3', '4']]);
+    expect(css).not.toMatch(/data-blur|--k:/);
+    expect(put(kit.scrollFrame({ look: 'blur' })).hasAttribute('data-blur')).toBe(false);
   });
   it('animates nothing (an edge shows and goes with its flag; a fading parent would cut the blur off)', () => {
     expect(css).not.toMatch(/transition|animation|opacity/);

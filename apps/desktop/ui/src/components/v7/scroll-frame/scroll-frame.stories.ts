@@ -1,6 +1,6 @@
 /* ScrollFrame: both looks side by side, each edge alone, the composer zone, a sticky header and every ground (owner Q-1, 4 Dec). */
 import { kit } from '@boopis/ui';
-import type { FrameBlur, FrameGround, FrameLook, ScrollFrameOpts } from '@boopis/ui';
+import type { FrameGround, FrameLook, ScrollFrameOpts } from '@boopis/ui';
 import { frames, line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
 import { UNBROKEN } from '../../../lab/kit-fixtures';
@@ -44,9 +44,6 @@ export default {
       for (const look of ['strip', 'blur'] as FrameLook[]) {
         await framed(root, { look, where: 'middle', sticky: '.lab-sframe-head', body: '<div class="lab-sframe-head" style="position:sticky;top:0;padding:10px 0;background:var(--bg-2);font-weight:600">Shortcuts</div>' + text(14) });
       }
-    }, { width: 720 }),
-    'blur A (the default) beside C (held for the owner)': stage(['variant', 'scroll'], async ({ root }) => {
-      for (const blur of ['a', 'c'] as FrameBlur[]) await framed(root, { look: 'blur', blur, where: 'middle' });
     }, { width: 720 }),
     'every ground': stage(['variant', 'scroll'], grounds, { width: 960 }),
     long: stage(['long', 'scroll'], async ({ root }) => { await framed(root, { body: text(40, ' ' + UNBROKEN), where: 'middle', w: 420 }); }, { width: 480 })

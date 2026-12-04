@@ -93,3 +93,8 @@ the CPU (SwiftShader), and C blurs twice as wide over the full edge. A real GPU 
 
 `chat-c-lite-a.png`: C, lighter C and A on the chat, the same frame and scroll position, Chromium, 2x (`src/c-lite-still.mjs`,
 `src/side.py`).
+
+## Outcome
+
+Owner, 4 Dec (OWNER.md): "lighter C for the edge". The kit ships lighter C as its only blur (L-scroll-10 done); A and full C are
+gone from the kit and stay here, and in the harness variants, as measurement history.

@@ -133,6 +133,8 @@ Each switches one candidate cause off after the app has booted, to price it: `or
 `no-transitions`, `no-dock`, `no-resnap` (the squircle re-snap pass never runs), `no-sb-alpha` (`--sb-a` held at one value).
 `edge-strip`, `edge-mask`, `edge-blur` (`edge-variants.mjs`) are not causes but the three scroll-edge treatments of L-scroll-7, one
 configuration on the chat, Settings and the Store; `docs/refactor/questions/scroll-edge` has what they draw and what they cost.
+`edge-c` and `edge-c-lite` are L-scroll-10's constructions C and lighter C. The kit ships lighter C alone; the variants stay as the
+measurement history `c-vs-a.md` reruns.
 
 ## Journeys (`journeys.js`, `journey-rest.js`, `journey-list.js`, `journey-run.mjs`, `journey-report.mjs`)
 
