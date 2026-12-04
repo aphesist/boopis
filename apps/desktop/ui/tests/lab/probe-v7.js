@@ -270,8 +270,10 @@
       /* a dialog placed at the window's centre (data-place="centre": Settings, owner test 1): its box's centre is the window's */
       for (const d of document.querySelectorAll('[data-place="centre"]')) {
         if (!vis(d)) continue;
-        const c = mid(d), dx = c.x - innerWidth / 2, dy = c.y - innerHeight / 2;
-        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) add('centre', d, `the dialog's centre sits ${r1(dx)}px, ${r1(dy)}px from the window's`);
+        /* the card is what is placed: a dialog element that stretches to the window is centred by its box and has its card at the top */
+        const card = d.querySelector(':scope > .k7-dialog') || d;
+        const c = mid(card), dx = c.x - innerWidth / 2, dy = c.y - innerHeight / 2;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) add('centre', card, `the dialog's centre sits ${r1(dx)}px, ${r1(dy)}px from the window's`);
       }
       /* a control set at a Field's end (the new bot's dice, owner test 1, 11): inside the box, on its middle */
       for (const c of scope.querySelectorAll('.k7-field__box[data-end] > .k7-ib')) {
