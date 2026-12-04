@@ -121,6 +121,22 @@ What the numbers say (no choice made):
 - Not measured: the blur's cost where WebKitGTK does draw it (its GL path). Under Xvfb that path runs on llvmpipe at 10-20 fps
   (perf README), which would price software GL, not the blur.
 
+## C against A (L-scroll-10, 4 Dec)
+
+The owner's construction C (masked bands) against A, Chromium only; the method and the reading are in `c-vs-a.md`.
+
+| Journey | Construction | runs | p95 ms | max ms | % over budget | >20 ms | G3 % frames moved | G3 max/median step |
+|---|---|---|---|---|---|---|---|---|
+| J4 | A (`edge-blur`) | 3 | 16.8 | 66.7 | 1.2 | 3 | 100 | 3.83 (161/42 px) |
+| J4 | C (`edge-c`) | 3 | 33.3 | 83.4 | 5.4 | 13 | 100 | 5.23 (222/42 px) |
+| J8 | A | 3 | 16.7 | 50 | 0.7 | 5 | 100 | 2.05 (86/42 px) |
+| J8 | C | 3 | 16.8 | 50.1 | 0.7 | 5 | 100 | 2.48 (104/42 px) |
+| J13 | A | 3 | 16.8 | 116.7 | 1 | 4 | 100 | 1.82 (60/39 px) |
+| J13 | C | 3 | 16.8 | 116.6 | 1.7 | 7 | 100 | 1.98 (81/41 px) |
+
+C costs clearly more on the chat (J4): p95 33.3 against 16.8 ms, 5.4% over budget against 1.2%. On Settings and the Store the
+two are the same within noise.
+
 ## Files
 
 | File | What |
@@ -141,7 +157,7 @@ What the numbers say (no choice made):
 | `audit.md` | L-scroll-11: every scroller today, its edges, what is wrong |
 | `look-check.md`, `src/look-check.html`, `src/look-check.py`, `look-gl-c.png` | L-scroll-9: the blur-or-strip check, measured in every engine |
 | `*-before.png`, `*-after.png`, `chat-after-start.png`, `chat-after-end.png`, `*-bar.png`, `src/frame-shots.mjs`, `src/bars.py` | L-scroll-11: today, then the kit's ScrollFrame (variant `edge-frame`), webkit-cpu, 2x |
-| `c-vs-a.md` | L-scroll-10: construction C against A (variant `edge-c` against `edge-blur`) |
+| `c-vs-a.md`, `runs-c/` | L-scroll-10: construction C against A (variant `edge-c` against `edge-blur`), and the run JSONs |
 
 The stills are screenshots of the real e2e build with the variant injected. The clip's frames come from a fixed clock: `scrollTop`
 is set once per 1/60 s along a cosine ease and each frame is screenshotted, so it shows the look while moving, not the frame rate.
