@@ -1,0 +1,44 @@
+<!doctype html><html data-ui="v7" data-theme="dark"><head><title>q8-b2</title>
+<script type="module">import { head } from './shell.js'; document.head.insertAdjacentHTML('beforeend', head);</script>
+<link rel="stylesheet" href="/shared.css">
+<style>
+  #shot { display: grid; grid-auto-flow: row; grid-template-columns: 110px repeat(3, 320px); gap: 14px 14px; padding: 18px; background: #000; align-items: stretch; }
+  .colh { font-size: 13px; line-height: 17px; color: #bbb; align-self: end; } .colh b { display: block; color: #fff; font-weight: 600; font-size: 14px; }
+  .rowh { font-size: 13px; line-height: 17px; color: #bbb; align-self: center; }
+  .cell { padding: 14px; border-radius: 14px; display: flex; flex-direction: column; gap: 12px; color: var(--text); font-family: var(--sans); background: var(--ground); }
+  .iris { --ground: color-mix(in srgb, var(--accent) 38%, var(--bg-2)); }
+  .page { --ground: var(--bg-2); }
+  .iris .k7-card { --sq-bg: color-mix(in srgb, var(--accent) 26%, var(--bg-3)); }
+</style></head><body><div id="shot"></div>
+<script type="module">
+import { kit } from '/kit/boopis-ui.js';
+import { tokensReady } from './shell.js';
+await tokensReady();
+const h = kit.html;
+const body = () => h.card({ variant: "pane", rows: [{ label: 'Model', value: 'Claude Sonnet' }, { label: 'Approvals', value: 'Ask each time' }] }) +
+  h.field({ id: 'f', label: 'Workspace', placeholder: 'Folder name' });
+const shot = document.getElementById('shot');
+// token alphas: dark card #f5f5f50a field #f5f5f561; light card #1c1c1c0d field #1c1c1c6b (tokens.v7.css)
+const themes = [['dark', 'Dark', 255, [10 / 255, 97 / 255]], ['light', 'Light', 0, [13 / 255, 107 / 255]]];
+const heads = ['<b>Before</b>Today\'s kit: ink at an alpha', '<b>After (B2)</b>White or black at the same alpha', '<b>Reference only</b>A solid grey hex (not used)'];
+let html = '<div></div>' + heads.map((x) => '<div class="colh">' + x + '</div>').join('');
+for (const [th, tn, base, [a1, a2]] of themes) for (const g of ['page', 'iris']) {
+  html += '<div class="rowh">' + tn + '<br>' + (g === 'page' ? 'page ground' : 'Iris ground') + '</div>';
+  for (const v of ['today', 'b2', 'solid']) html += '<div class="cell ' + g + '" data-theme="' + th + '" data-v="' + v + '" data-a="' + a1 + ',' + a2 + '" data-base="' + base + '">' + body().replaceAll('id="f"', 'id="f' + th + g + v + '"').replaceAll('for="f"', 'for="f' + th + g + v + '"') + '</div>';
+}
+shot.innerHTML = html;
+const hex = (v) => '#' + v.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
+const parse = (s) => { s = s.trim(); return [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)); };
+for (const c of shot.querySelectorAll('.cell')) {
+  const [a1, a2] = c.dataset.a.split(',').map(Number), base = +c.dataset.base, cs = getComputedStyle(c);
+  if (c.dataset.v === 'b2') {
+    c.style.setProperty('--card-line', 'rgb(' + base + ' ' + base + ' ' + base + ' / ' + (a1 * 100).toFixed(1) + '%)');
+    c.style.setProperty('--line-field', 'rgb(' + base + ' ' + base + ' ' + base + ' / ' + (a2 * 100).toFixed(1) + '%)');
+  } else if (c.dataset.v === 'solid') {
+    // the alpha line flattened over the normal ground (card fill --bg-3, page --bg-2): what a hex picked on the page ground gives
+    const ink = parse(cs.getPropertyValue('--text-strong')), mix = (bg, a) => hex(ink.map((x, i) => x * a + parse(bg)[i] * (1 - a)));
+    c.style.setProperty('--card-line', mix(cs.getPropertyValue('--bg-3'), a1)); c.style.setProperty('--line-field', mix(cs.getPropertyValue('--bg-2'), a2));
+  }
+}
+window.ready = true;
+</script></body></html>

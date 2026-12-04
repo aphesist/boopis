@@ -1,0 +1,33 @@
+<!doctype html><html data-ui="v7" data-theme="dark"><head><title>q9-a2</title>
+<script type="module">import { head } from './shell.js'; document.head.insertAdjacentHTML('beforeend', head);</script>
+<link rel="stylesheet" href="/shared.css">
+<style>
+  #shot { padding: 20px; gap: 18px; }
+  .panel { width: 280px; gap: 16px; padding: 14px; } .panel .cap { min-height: 72px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  /* c) the reel's press: scale .97 over 150 ms ease-out, in and out, with the mouse over it or not (the kit's hover rule sets one duration for every property, so it is restated) */
+  .panel.c :is(.k7-btn, .k7-ib) { transition: background-color var(--dur-out) var(--ease-out), color var(--dur-out) var(--ease-out), transform 150ms ease-out; }
+  .panel.c :is(.k7-btn, .k7-ib):not(:disabled):hover { transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), transform 150ms ease-out; }
+  .panel.c :is(.k7-btn, .k7-ib):not(:disabled):active { transform: scale(.97); }
+</style></head><body><div id="shot"></div>
+<script type="module">
+import { kit } from '/kit/boopis-ui.js';
+import { installStepper, tokensReady } from './shell.js';
+await tokensReady();
+const h = kit.html;
+const body = () => '<div class="row">' + h.button({ label: 'Save', variant: 'primary' }) + h.button({ label: 'Cancel' }) + '</div><div class="row">' + h.button({ label: 'Add file', variant: 'tint', size: 32 }) + h.iconButton({ icon: 'arrowup', label: 'Send', variant: 'inverted' }) + '</div>';
+const caps = ['<b>a) Today, as written</b>scale .96 over 50 ms (--dur-press); no pointer over it: a key or a touch', '<b>b) Today, with a mouse</b>the same rule, but the hover rule makes it 120 ms (measured)', '<b>c) The reel</b>scale .97 over 150 ms ease-out, with a mouse over it'];
+const shot = document.getElementById('shot');
+shot.innerHTML = caps.map((c, i) => '<div class="panel ' + 'abc'[i] + '"><div class="cap">' + c + '</div>' + body() + '</div>').join('');
+const sel = '.k7-btn, .k7-ib', panels = [...shot.querySelectorAll('.panel')];
+panels.forEach((p, pi) => [...p.querySelectorAll(sel)].forEach((el, i) => el.setAttribute('data-hv', String(pi * 4 + i))));
+installStepper();
+// press k (0..3) held from t0 to t1; panel a presses without hover, b and c with it
+const presses = [[0.3, 0.8], [1.3, 1.8], [2.3, 2.8], [3.3, 3.8]];
+window.frame = (T) => {
+  const hover = [], active = [];
+  presses.forEach(([t0, t1], k) => { if (T >= t0 && T < t1) panels.forEach((p, pi) => { active.push(pi * 4 + k); if (pi) hover.push(pi * 4 + k); }); });
+  return { hover, active };
+};
+window.ready = true;
+</script></body></html>

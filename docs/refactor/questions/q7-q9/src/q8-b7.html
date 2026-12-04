@@ -1,0 +1,35 @@
+<!doctype html><html data-ui="v7" data-theme="dark"><head><title>q8-b7</title>
+<script type="module">import { head } from './shell.js'; document.head.insertAdjacentHTML('beforeend', head);</script>
+<link rel="stylesheet" href="/shared.css">
+<style>
+  #shot { padding: 20px; gap: 18px; }
+  .panel { width: 372px; padding: 14px; gap: 14px; } .panel .cap { min-height: 54px; }
+  /* b and c: the Stop fade the kit's CSS says it has (the box's own opacity rule beats it today); c adds the 4 px blur on whatever leaves */
+  .panel:is(.f, .c) .k7-composer__stop { transition: opacity var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out), filter var(--dur-1) var(--ease-out), display var(--dur-1) allow-discrete; }
+  .panel.c .k7-composer:not([data-running]) .k7-composer__stop { filter: blur(4px); }
+  .sw { display: inline-grid; place-items: center; } .sw > span { grid-area: 1 / 1; display: inline-grid; transition: opacity var(--dur-1) var(--ease-out), filter var(--dur-1) var(--ease-out); }
+  .sw .g2 { opacity: 0; } :is(.f, .c)[data-typed] .sw .g1 { opacity: 0; } .c[data-typed] .sw .g1 { filter: blur(4px); } :is(.f, .c)[data-typed] .sw .g2 { opacity: 1; }
+</style></head><body><div id="shot"></div>
+<script type="module">
+import { kit, icon } from '/kit/boopis-ui.js';
+import { installStepper, tokensReady } from './shell.js';
+await tokensReady();
+const comp = () => kit.html.composer({ kind: 'session', running: true, line: [], placeholder: 'Message boopis' });
+const caps = ['<b>a) Today, as it draws</b>Stop goes at once; Send replaces the voice icon at once', '<b>b) Fade only</b>Stop fades and shrinks over 120 ms (what the kit\'s CSS intends); the voice icon fades out', '<b>c) Fade and blur</b>As b, and the icon that leaves also blurs 4 px as it fades'];
+const shot = document.getElementById('shot');
+shot.innerHTML = caps.map((c, i) => '<div class="panel ' + 'abc'[i] .replace('b', 'f') + '"><div class="cap">' + c + '</div>' + comp() + '</div>').join('');
+const A = shot.querySelector('.a'), F = shot.querySelector('.f'), C = shot.querySelector('.c'), PS = [A, F, C];
+const ic = (n) => icon(n, { size: 'm', class: 'k7-ic' });
+for (const p of [F, C]) p.querySelector('[data-send]').innerHTML = '<span class="sw"><span class="g1">' + ic('waveform') + '</span><span class="g2">' + ic('arrowup') + '</span></span>';
+installStepper();
+let swapped = false;
+window.frame = (T) => {
+  for (const p of PS) p.querySelector('.k7-composer').toggleAttribute('data-running', T < 0.5);
+  const typed = T >= 1.4;
+  for (const p of [F, C]) p.toggleAttribute('data-typed', typed);
+  if (typed && !swapped) { A.querySelector('[data-send]').innerHTML = ic('arrowup'); swapped = true; }
+  for (const p of PS) p.querySelector('.k7-composer__text').textContent = typed ? 'Fix the login redirect' : '';
+  return { hover: [], active: [] };
+};
+window.ready = true;
+</script></body></html>
