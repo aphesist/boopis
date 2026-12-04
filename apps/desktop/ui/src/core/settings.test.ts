@@ -84,8 +84,14 @@ describe('the interface size', () => {
 describe('the look', () => {
   it('a saved accent other than Iris is ignored, and its key is dropped the next time the look is saved', () => {
     localStorage.setItem(KEYS.look, JSON.stringify({ accent: 'indigo', corners: 'rounder', followSystem: true }));
-    expect(loadLook()).toEqual({ corners: 'rounder', followSystem: true });
+    expect(loadLook()).toEqual({ corners: 'rounder', followSystem: true, motion: 'smooth' });
     saveLook(loadLook());
-    expect(readJSON(KEYS.look)).toEqual({ v: SCHEMA_VERSION, corners: 'rounder', followSystem: true });
+    expect(readJSON(KEYS.look)).toEqual({ v: SCHEMA_VERSION, corners: 'rounder', followSystem: true, motion: 'smooth' });
+  });
+  it('keeps the motion chosen, and an unknown one reads as Smooth', () => {
+    localStorage.setItem(KEYS.look, JSON.stringify({ motion: 'bouncy' }));
+    expect(loadLook().motion).toBe('bouncy');
+    localStorage.setItem(KEYS.look, JSON.stringify({ motion: 'wobbly' }));
+    expect(loadLook().motion).toBe('smooth');
   });
 });
