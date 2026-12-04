@@ -1,0 +1,10 @@
+/* Render-page chrome only (labels, panel frames, cursor); the controls come from the kit's own CSS. */
+html, body { margin: 0; background: var(--bg-2); color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+#shot { display: grid; grid-auto-flow: column; gap: 24px; padding: 20px; box-sizing: border-box; background: var(--bg-1); width: max-content; }
+.panel { position: relative; width: 340px; padding: 14px; box-sizing: border-box; background: var(--bg-2); border-radius: 16px; display: flex; flex-direction: column; gap: 12px; }
+.cap { font-size: 13px; line-height: 18px; color: var(--text-dim); }
+.cap b { color: var(--text); font-weight: 600; display: block; font-size: 14px; }
+.cur { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 9; will-change: transform; }
+.pad { background: var(--bg-3); border-radius: 12px; padding: 6px; }
+.btns { display: flex; gap: 8px; }
+.sep { height: 0; }

@@ -1,0 +1,148 @@
+<!doctype html><html data-ui="v7" data-theme="dark"><head><meta charset="utf-8"><title>q10</title>
+<script type="module">import { head } from './shell.js'; document.head.insertAdjacentHTML('beforeend', head);</script>
+<link rel="stylesheet" href="/shared.css">
+<link rel="stylesheet" href="/options.css">
+<style>
+  /* render chrome */
+  #shot { display: grid; grid-auto-flow: row; gap: 14px; padding: 18px; }
+  .grid { display: grid; grid-template-columns: 54px repeat(var(--cols), max-content); gap: 14px; align-items: stretch; }
+  .colh { font-size: 13px; line-height: 18px; color: var(--text-dim); padding: 0 2px; }
+  .colh b { display: block; color: var(--text); font-weight: 600; font-size: 14px; }
+  .rowh { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 13px; color: var(--text-dim); align-self: center; }
+  .title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .title span { font-weight: 400; color: var(--text-dim); font-size: 13px; margin-left: 8px; }
+  .cell { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; box-sizing: border-box; color: var(--text); }
+  .cell.dlg { background: var(--bg-3); border-radius: var(--r-dialog); box-shadow: inset 0 0 0 var(--hl) var(--float-line); }
+  .cell.page { background: var(--bg-pane); border-radius: var(--r-card); }
+  .fcap { font-size: 11px; line-height: 14px; color: var(--text-quiet); }
+  .strip { display: flex; gap: 16px; align-items: flex-start; }
+  .strip > div { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 64px; }
+  .strip > div > span { font-size: 11px; line-height: 13px; color: var(--text-dim); text-align: center; }
+  .segs { display: flex; flex-direction: column; gap: 10px; }
+  .segs > div { display: flex; align-items: center; gap: 10px; } .segs > div > span { font-size: 11px; color: var(--text-dim); width: 92px; }
+  .clock { font: 500 12px var(--mono); color: var(--text-quiet); font-variant-numeric: tabular-nums; }
+  /* the New bot popup's own rules (modules/bots/bots.css:66-71; bots.css is not in the kit build) */
+  .bt-look { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+  .bt-look__panel > .k7-swatches { display: grid; grid-template-columns: repeat(var(--sw-cols, 6), var(--ctl-s)); justify-content: center; }
+  .bt-look--dialog { align-items: stretch; }
+  .bt-look--dialog .bt-look__panel { display: flex; flex-direction: column; gap: var(--sp-3); }
+</style></head><body><div id="shot"></div>
+<script type="module">
+import { kit, SHAPES, SWATCHES, setupOrbs, drawnColour } from '/kit/boopis-ui.js';
+import { tokensReady } from './shell.js';
+await tokensReady();
+await setupOrbs();
+const q = new URLSearchParams(location.search);
+const S = q.get('s') ?? 'shapes', CLIP = q.get('clip');
+const h = kit.html;
+const MINT = '#4fc9a8';
+const shapes = () => (window.OrbAvatar?.bodyShapes ? window.OrbAvatar.bodyShapes.filter((s) => SHAPES.includes(String(s))).map(String) : SHAPES);
+const evenCols = (n) => { const rows = Math.max(1, Math.ceil(n / 7)); return Math.ceil(n / rows); };
+const cap1 = (s) => s[0].toUpperCase() + s.slice(1);
+const OPTS0 = { d: ['D', 'the owner\'s reference: a neutral contour ring'], today: ['today', 'the kit: an accent ring'], a: ['A', 'a grey tile, no ring'], b: ['B', 'scaled up, no ring'], c: ['C', 'A and B together'] };
+const OPTS = S === 'seg' ? { ...OPTS0, today: ['today', 'the kit: no ring here; a grey pill (dark), a raised white pill (light)'] } : OPTS0;
+
+function shapeItems(n) { return shapes().slice(0, n).map((s) => ({ label: cap1(s), hex: MINT, value: s, face: h.avatar({ bot: { shape: s, color: MINT, name: cap1(s) }, size: 28, still: true }) })); }
+function colourItems() { return SWATCHES.map(([hex, label]) => ({ label, hex: drawnColour(hex), value: hex })); }
+function group(kind, items, value) {
+  const g = kit.swatches({ label: cap1(kind), choose: true, value, items, attrs: { 'data-look-kind': kind } });
+  g.style.setProperty('--sw-cols', String(evenCols(items.length)));
+  return g;
+}
+/* the popup's look block: the label line, then the shapes or the colours, as new-bot-dialog.ts draws it (bt-look bt-look--dialog) */
+function look(kind, value) {
+  const root = document.createElement('div'); root.className = 'bt-look bt-look--dialog';
+  root.innerHTML = '<div class="bt-look__head"><span class="k7-field__label">Look</span></div><div class="bt-look__panel" role="group" aria-label="Look"></div>';
+  root.querySelector('.bt-look__panel').append(kind === 'shape' ? group('shape', shapeItems(99), value) : group('colour', colourItems(), value));
+  return root;
+}
+/* focus strip: one item each, its state set and (for focus) forced by the recorder through [data-fv] */
+function strip(kind) {
+  const it = kind === 'shape' ? shapeItems(3) : colourItems().slice(7, 10);
+  const cells = [['selected', it[0], true, false], ['focused, not selected', it[1], false, true], ['focused and selected', it[2], true, true]];
+  const s = document.createElement('div'); s.className = 'strip';
+  for (const [cap, item, sel, foc] of cells) {
+    const d = document.createElement('div');
+    const g = kit.swatches({ label: cap, choose: true, value: sel ? item.value : undefined, items: [item] });
+    if (foc) g.querySelector('[role="radio"]').setAttribute('data-fv', '');
+    d.append(g); d.insertAdjacentHTML('beforeend', '<span>' + cap + '</span>'); s.append(d);
+  }
+  return s;
+}
+const SIZES = [{ value: 'default', label: 'Default' }, { value: 'larger', label: 'Larger' }, { value: 'largest', label: 'Largest' }];
+function segCard(value) { return kit.section('Size', h.card({ variant: 'settings', rows: [{ label: 'Interface size', control: h.segmented({ label: 'Interface size', items: SIZES, value }) }] })); }
+function segStrip() {
+  const s = document.createElement('div'); s.className = 'segs';
+  for (const [cap, fi] of [['focused, not selected', 2], ['focused and selected', 1]]) {
+    const d = document.createElement('div'); d.innerHTML = '<span>' + cap + '</span>' + h.segmented({ label: cap, items: SIZES, value: 'larger' });
+    d.querySelectorAll('.k7-seg__item')[fi].setAttribute('data-fv', ''); s.append(d);
+  }
+  return s;
+}
+function cell(opt, theme) {
+  const c = document.createElement('div');
+  c.className = 'cell opt-' + opt + (S === 'seg' ? ' page' : ' dlg'); c.dataset.theme = theme;
+  if (S === 'seg') { c.insertAdjacentHTML('beforeend', segCard('larger')); c.insertAdjacentHTML('beforeend', '<div class="fcap">Keyboard focus</div>'); c.append(segStrip()); }
+  else { const kind = S === 'shapes' ? 'shape' : 'colour'; c.append(look(kind, kind === 'shape' ? 'soft' : '#4fc9a8')); c.insertAdjacentHTML('beforeend', '<div class="fcap">Keyboard focus</div>'); c.append(strip(kind)); }
+  for (const g of c.querySelectorAll('.k7-swatches, .k7-seg')) kit.wire?.(g);
+  return c;
+}
+
+/* D's SVG variant: one filter per theme, its colours read from the same tokens (the filter cannot read a var() of the element it filters) */
+function svgFilters() {
+  const probe = (theme) => { const d = document.createElement('div'); d.dataset.theme = theme; document.body.append(d); const cs = getComputedStyle(d);
+    const c = document.createElement('canvas').getContext('2d'); const rgb = (v) => { c.fillStyle = '#000'; c.fillStyle = v; c.fillRect(0, 0, 1, 1); const p = c.getImageData(0, 0, 1, 1).data; return 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')'; };
+    const r = { ring: rgb(cs.getPropertyValue('--sel-ring')), ground: rgb(cs.getPropertyValue('--sel-ground')), gap: parseFloat(cs.getPropertyValue('--sel-gap')), w: parseFloat(cs.getPropertyValue('--sel-w')) }; d.remove(); return r; };
+  /* a dilation of the silhouette by D px: round (a blur of the hard alpha, cut low: an even offset, corners rounded) or square (feMorphology) */
+  const dil = (D, res, morph) => morph ? '<feMorphology in="a" operator="dilate" radius="' + D + '" result="' + res + '"/>'
+    : '<feGaussianBlur in="a" stdDeviation="' + (D / 2.15).toFixed(3) + '"/><feComponentTransfer result="' + res + '"><feFuncA type="linear" slope="40" intercept="-0.124"/></feComponentTransfer>';
+  const f = (theme, id = 'ring') => { const morph = id === 'morph'; const t = probe(theme); window.ringOf = Object.assign(window.ringOf ?? {}, { [theme]: t });
+    return '<filter id="q10-' + id + '-' + theme + '" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB">' +
+      '<feComponentTransfer in="SourceAlpha" result="a"><feFuncA type="discrete" tableValues="0 1"/></feComponentTransfer>' +
+      dil(t.gap, 'g', morph) + dil(t.gap + t.w, 'o', morph) +
+      '<feComposite in="o" in2="g" operator="out" result="band"/>' +
+      '<feFlood class="q10-' + id + '" flood-color="' + t.ring + '"/><feComposite in2="band" operator="in" result="ring"/>' +
+      '<feFlood flood-color="' + t.ground + '"/><feComposite in2="g" operator="in" result="gap"/>' +
+      '<feMerge><feMergeNode in="ring"/><feMergeNode in="gap"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'; };
+  document.body.insertAdjacentHTML('afterbegin', '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' + ['dark', 'light'].map((t) => f(t) + f(t, 'in') + f(t, 'out') + f(t, 'morph')).join('') + '</svg>');
+}
+svgFilters();
+const shot = document.getElementById('shot');
+if (S === 'methods' && !CLIP) {
+  shot.innerHTML = '<div class="title">Q-10 · option D, three ways to draw the contour ring<span>same tokens, every shape selected</span></div>';
+  const g = document.createElement('div'); g.className = 'grid'; g.style.setProperty('--cols', '3');
+  g.innerHTML = '<div></div><div class="colh"><b>drop-shadow chain</b>16 hard shadows (CSS); offsets<br>under 1 px snap to whole pixels</div><div class="colh"><b>SVG, feMorphology</b>a square dilation: flat sides<br>on round shapes</div><div class="colh"><b>SVG, blur and cut (used)</b>an even offset of the silhouette,<br>2 px gap, 1.5 px ring</div>';
+  for (const theme of ['dark', 'light']) { g.insertAdjacentHTML('beforeend', '<div class="rowh">' + theme + '</div>');
+    for (const v of [' shadow', ' morph', '']) { const c = document.createElement('div'); c.className = 'cell dlg opt-d' + v; c.dataset.theme = theme;
+      const sh = shapes(); for (const pick of [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14]]) { const items = pick.filter((i) => sh[i]).map((i) => shapeItems(99)[i]);
+        const sw = kit.swatches({ label: 'Shape', choose: true, value: '', items }); sw.querySelectorAll('[role="radio"]').forEach((b) => b.setAttribute('aria-checked', 'true')); sw.style.gap = '18px'; c.append(sw); }
+      g.append(c); } }
+  shot.append(g);
+} else if (!CLIP) {
+  const T = { shapes: ['Q-10 · New bot popup, shape grid', 'the selected shape is Soft'], swatches: ['Q-10 · New bot popup, colour swatches', 'the selected colour is Mint'], seg: ['Q-10 · Settings › Appearance, a Segmented row', 'the selected size is Larger'] }[S];
+  shot.innerHTML = '<div class="title">' + T[0] + '<span>' + T[1] + '; focus is the kit\'s own focus-visible in every column</span></div>';
+  const g = document.createElement('div'); g.className = 'grid'; g.style.setProperty('--cols', '5');
+  g.innerHTML = '<div></div>' + Object.values(OPTS).map(([a, b]) => '<div class="colh"><b>' + a + '</b>' + b + '</div>').join('');
+  for (const theme of ['dark', 'light']) { g.insertAdjacentHTML('beforeend', '<div class="rowh">' + theme + '</div>'); for (const o of Object.keys(OPTS)) g.append(cell(o, theme)); }
+  shot.append(g);
+} else {
+  /* clips: the selection moves; window.setup(cfg) builds paused Web Animations, window.stepAnim(T) seeks them all */
+  shot.innerHTML = '<div class="title" id="ttl"></div>';
+  const g = document.createElement('div'); g.className = 'grid'; shot.append(g);
+  const optsShown = CLIP === 'opts' ? ['d', 'today', 'a', 'b', 'c'] : [CLIP];
+  const themes = CLIP === 'opts' ? ['dark'] : ['dark', 'light'];
+  g.style.setProperty('--cols', String(CLIP === 'opts' ? 5 : 2));
+  g.innerHTML = '<div></div>' + (CLIP === 'opts' ? optsShown.map((o) => '<div class="colh"><b>' + OPTS[o][0] + '</b>' + OPTS[o][1] + '</div>').join('') : themes.map((t) => '<div class="colh"><b>' + t + '</b></div>').join(''));
+  g.insertAdjacentHTML('beforeend', '<div></div>');
+  for (const o of optsShown) for (const theme of themes) {
+    const c = document.createElement('div'); c.className = 'cell dlg opt-' + o + ' moving'; c.dataset.theme = theme;
+    c.append(look('shape', shapes()[0]));
+    c.insertAdjacentHTML('beforeend', h.segmented({ label: 'Interface size', items: SIZES, value: 'default' }));
+    g.append(c);
+  }
+  shot.insertAdjacentHTML('beforeend', '<div class="clock" id="clk"></div>');
+}
+window.ready = true;
+</script>
+<script type="module" src="/motion.js"></script>
+</body></html>
