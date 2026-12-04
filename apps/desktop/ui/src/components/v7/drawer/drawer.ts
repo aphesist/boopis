@@ -20,7 +20,7 @@ export interface DrawerOpts {
 }
 export function drawer(o: DrawerOpts): string {
   return '<aside class="k7-drawer"' + kitAttrs('Drawer', {
-    'data-side': o.side ?? 'end', 'data-drawer': o.open ? 'open' : 'closed', 'data-built': o.body ? '' : null, 'aria-label': o.label, ...(o.attrs ?? {})
+    'data-side': o.side ?? 'end', 'data-drawer': o.open ? 'open' : 'closed', inert: o.open ? null : '', 'data-built': o.body ? '' : null, 'aria-label': o.label, ...(o.attrs ?? {})
   }) + '><div class="k7-drawer__body"' + partAttrs('Body') + '>' + (o.body ?? '') + '</div></aside>';
 }
 
@@ -40,11 +40,11 @@ export const contract = defineContract<DrawerOpts>({
   },
   events: [],
   states: [
-    'data-drawer (closed, opening, open, closing: visibility hidden only when closed)', 'data-dip (reduced motion: it fades where it stands)', 'data-side', 'data-built (its body is drawn)',
+    'data-drawer (closed, opening, open, closing: visibility hidden only when closed)', 'data-dip (reduced motion: it fades where it stands)', 'inert from the moment it starts to close (focus inside goes back to its opener)', 'data-side', 'data-built (its body is drawn)',
     'a push partner\'s translate (by a share of the drawer\'s width, half by default, MOTION-SPEC 2.1)'
   ],
-  parts: ['Body'],
-  tokens: ['--bg-pane', '--right-w'],
+  parts: ['Body', 'k7-drawer::after (the run-past: its ground beyond its outer edge, so an overshoot shows no gap)'],
+  tokens: ['--bg-pane', '--right-w', '--drawer-run', '--dur-motion', '--ease-motion', '--dur-dip'],
   a11y: 'An aside (complementary) named by `label`. Closed it is hidden by visibility, so neither the keyboard nor a screen reader reaches it; it takes no focus of its own when it opens.',
   boards: []
 });

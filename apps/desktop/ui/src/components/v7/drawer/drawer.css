@@ -6,6 +6,12 @@
   min-height: 0; box-sizing: border-box; background: var(--bg-pane); --drawer-out: 100%;
 }
 .k7-drawer[data-side="start"] { inset-inline-end: auto; inset-inline-start: 0; --drawer-out: -100%; }
+.k7-drawer:dir(rtl) { --drawer-out: -100%; }
+.k7-drawer[data-side="start"]:dir(rtl) { --drawer-out: 100%; }
+/* the run-past (L-shell-3, the lead's option i): the panel's own ground carried past its outer edge, so a spring that overshoots never opens
+   a gap at the container's edge; it takes no pointer and draws no line of its own */
+.k7-drawer::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: 100%; width: var(--drawer-run); background: inherit; pointer-events: none; }
+.k7-drawer[data-side="start"]::after { inset-inline-start: auto; inset-inline-end: 100%; }
 .k7-drawer[data-drawer="closed"], .k7-drawer[data-drawer="closing"] { translate: var(--drawer-out) 0; }
 .k7-drawer[data-drawer="closed"] { visibility: hidden; }
 .k7-drawer[data-drawer="closing"][data-dip] { translate: none; }

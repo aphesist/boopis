@@ -63,7 +63,8 @@ light.push('--look-bone: #ddd2bd;', '--look-ink: #1c1c24;');
 dark.push('--sel-ground: var(--bg-3);', '--sel-step: .12;');
 light.push('--sel-ground: var(--bg-3);', '--sel-step: -.12;');
 both.push('--sel-w: 1.5px;', '--sel-gap: 2px;', '--sel-pad: 5px;');   /* the ring; the tile stands 5 px out from its item (Q-10 A) */
-both.push('--progress-h: 4px;');   /* the progress bar's track (L-code-18): a thin pill, the owner's update reference */
+both.push('--progress-h: 4px;');
+both.push('--drawer-run: 10%;');   /* a push panel's run-past beyond its outer edge: covers a Snappy or Bouncy overshoot (lead, option i) */   /* the progress bar's track (L-code-18): a thin pill, the owner's update reference */
 /* the tile is --current drawn as opaque pieces in a group that carries its alpha (no seams where the pieces meet) */
 for (const [list, hex] of [[dark, cur?.dark], [light, cur?.light]]) {
   if (!/^#[0-9a-f]{8}$/i.test(hex ?? '')) throw new Error('--current must be #rrggbbaa for --current-alpha, got ' + hex);
