@@ -80,3 +80,9 @@ test('a still mover that a cover hides and shows again does not move', () => {
   const s = [...rep(5)(box(10, 100, 1, 0)), ...rep(8)(box(10, 100, 1, 1)), ...rep(5)(box(10, 100, 1, 0))];
   assert.deepEqual([moverStats(s).cls, moverStats(s).bursts], ['still', 0]);
 });
+test('a mover that settles, moves 60 px under a cover and is shown there is a late pop (R9 fails) and a snap', () => {
+  const s = [box(0, 100, 1, 0), box(4, 100, 1, 0), box(8, 100, 1, 0), ...rep(6)(box(10, 100, 1, 0)), ...rep(3)(box(10, 100, 1, 1)), ...rep(5)(box(70, 100, 1, 1)), ...rep(6)(box(70, 100, 1, 0))];
+  assert.equal(moverStats(s).bursts, 2);
+  assert.equal(moverStats(s).snapPx, 60);
+  assert.equal(r9(s), 'fail');
+});

@@ -37,20 +37,23 @@
     const moved = !same(a, z, 0.5), opA = a ? a[4] : 0, opZ = z ? z[4] : 0, faded = Math.abs(opA - opZ) > 0.02;
     let first = null, bursts = 0, still = 99, minOp = 1;
     const pos = new Set(), ops = new Set(), disp = [0];
-    /* L-code-36: a covered mover (s[5]) is unseen, as at opacity 0. Moves while unseen under a cover are no burst but still reset
-       its rest; the cover leaving shows it (its arrival, a burst), and a move 4 frames after that is a late pop */
+    /* L-code-36: a covered frame (s[5]) is unseen. A change between unseen frames with a cover is no burst but resets the rest; the
+       first frame seen after a cover is a burst if the mover was never seen or its box differs from where it was last seen */
     const eop = (x) => (x && !x[5] ? x[4] : 0), vis = (x) => eop(x) > 0.05;
-    let seen = vis(a);
+    let seen = vis(a), last = seen ? a : null, wasCovered = false;
     for (let i = 1; i < s.length; i++) {
       const p = s[i - 1], q = s[i];
       const ch = !same(p, q, 0.5) || Math.abs((p ? p[4] : 0) - (q ? q[4] : 0)) > 0.005;
-      const unseen = !vis(p) && !vis(q) && !!(p && p[5] || q && q[5]), arrives = !seen && vis(q) && !!(p && p[5]);
-      if (!unseen && (ch || arrives)) { if (first === null) first = i; if (still >= 4 || !bursts) bursts++; }
+      if (q && q[5]) wasCovered = true;
+      const unseen = !vis(p) && !vis(q) && !!(p && p[5] || q && q[5]), reveal = vis(q) && !vis(p) && wasCovered;
+      const elsewhere = reveal && seen && !!last && !same(q, last, 0.5);
+      if (!unseen && (ch || (reveal && !seen) || elsewhere)) { if (first === null) first = i; if (still >= 4 || !bursts || elsewhere) bursts++; }
       if (ch) still = 0; else still++;
-      if (vis(q)) seen = true;
-      /* in or out at half opacity or more in one frame moves its smaller side (a pane growing from 0 shows its width) */
+      /* in or out at half opacity or more in one frame moves its smaller side (a pane growing from 0 shows its width);
+         back from under a cover, the move is from where it was last seen */
       const o = p || q;
-      disp.push(p && q ? (Math.max(eop(p), eop(q)) > 0.05 ? d4(p, q) : 0) : o && eop(o) >= 0.5 ? Math.min(o[2], o[3]) : 0);
+      disp.push(elsewhere ? d4(last, q) : p && q ? (Math.max(eop(p), eop(q)) > 0.05 ? d4(p, q) : 0) : o && eop(o) >= 0.5 ? Math.min(o[2], o[3]) : 0);
+      if (vis(q)) { seen = true; last = q; wasCovered = false; }
       if (!q) continue;
       minOp = Math.min(minOp, q[4]);
       if (!same(q, a, 0.5) && !same(q, z, 0.5)) pos.add(q.slice(0, 4).map((v) => Math.round(v * 2)).join(','));

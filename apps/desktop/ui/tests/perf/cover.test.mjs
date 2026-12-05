@@ -9,9 +9,12 @@ import { GOALS } from './journey-goals.mjs';
 import { summarizeSample } from './journey-run.mjs';
 
 const inpage = ['scenarios.js', 'snap.js', 'journeys.js'].map((f) => readFileSync(join(HERE, 'perf', f), 'utf8')).join('\n');
-const page = (cover, attrs = '') => `<!doctype html><body style="margin:0;background:#222">
-<div id="app" style="position:relative;height:100vh"><div id="box" style="position:absolute;left:200px;top:200px;width:240px;height:40px;background:#888;display:none"></div></div>
-<div id="cover" style="position:fixed;z-index:10;${cover}" ${attrs}></div></body>`;
+const BOX = 'position:absolute;left:200px;top:200px;width:240px;height:40px;background:#888;display:none';
+/* shadow: the box lives in a shadow root under #host */
+const page = (cover, attrs = '', shadow = false, inner = '') => `<!doctype html><body style="margin:0;background:#222">
+<div id="app" style="position:relative;height:100vh">${shadow ? '<div id="host"></div>' : `<div id="box" style="${BOX}"></div>`}</div>
+<div id="cover" style="position:fixed;z-index:10;${cover}" ${attrs}>${inner}</div>
+${shadow ? `<script>document.getElementById('host').attachShadow({ mode: 'open' }).innerHTML = '<div id="box" style="${BOX}"></div>';</script>` : ''}</body>`;
 const FULL = 'inset:0;background:#111';
 
 let browser;
@@ -19,14 +22,16 @@ before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
 /* one input: the box gets its place (under the cover), changes once there, then what `then` does; R9 and the sampler's cover frames */
-async function run(cover, then, attrs) {
+async function run(cover, then, attrs, shadow, inner) {
   const p = await browser.newPage({ viewport: { width: 900, height: 600 } });
-  await p.route('http://fixture.test/', (r) => r.fulfill({ contentType: 'text/html', body: page(cover, attrs) }));
+  await p.route('http://fixture.test/', (r) => r.fulfill({ contentType: 'text/html', body: page(cover, attrs, shadow, inner) }));
   await p.addInitScript({ content: inpage });
   await p.goto('http://fixture.test/');
   const r = await p.evaluate(async (then) => {
-    const P = window.__perf, J = P.J, box = document.getElementById('box'), cv = document.getElementById('cover');
+    const P = window.__perf, J = P.J, cv = document.getElementById('cover'), host = document.getElementById('host');
+    const box = host ? host.shadowRoot.getElementById('box') : document.getElementById('box');
     J.MOVERS.box = '#box'; P.mode = 'sample';
+    if (host) { const qsa = document.querySelectorAll.bind(document); document.querySelectorAll = (q) => (q === '#box' ? [box] : qsa(q)); }
     const steps = {
       /* w33: the page goes, then the entrance (a fade and a slide) */
       entrance: async () => { box.style.opacity = '0'; cv.remove(); await P.sleep(50); box.animate([{ opacity: 0, transform: 'translateX(-16px)' }, { opacity: 1, transform: 'none' }], { duration: 300, fill: 'forwards' }); },
@@ -69,4 +74,32 @@ test('a cover under the app (lower z-index) hides nothing: R9 fails', async () =
 });
 test('w35 shape: a width jump after the cover has faded out is still a late pop', async () => {
   assert.equal((await run(FULL, 'latePop')).r9, 'fail');
+});
+
+/* fail closed (review of L-code-36): each of these is not a cover, so the change under it is a settle and the entrance a late pop */
+const NOT_COVERS = {
+  'a transparent gradient': 'inset:0;background:linear-gradient(transparent,transparent)',
+  'a translucent gradient': 'inset:0;background:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.3))',
+  'a colour it cannot read': 'inset:0;background:color-mix(in oklch, #111 10%, transparent)',
+  'filter: opacity()': FULL + ';filter:opacity(0.2)',
+  'mix-blend-mode': FULL + ';mix-blend-mode:screen',
+  'background-clip: text': FULL + ';background-clip:text;-webkit-background-clip:text',
+  'a legacy clip': FULL + ';clip:rect(0px,1px,1px,0px)',
+  'a hidden backface': FULL + ';transform:rotateY(180deg);backface-visibility:hidden',
+  'a rotated box': 'left:100px;top:100px;width:600px;height:300px;background:#111;transform:rotate(45deg)',
+  'a 50% radius': 'left:150px;top:150px;width:340px;height:140px;background:#111;border-radius:50%',
+  'a child painter in a layer with a filter': ['inset:0;filter:blur(2px)', '<div style="position:absolute;inset:0;background:#111"></div>']
+};
+for (const [name, c] of Object.entries(NOT_COVERS)) {
+  test(`not a cover: ${name}`, async () => {
+    const [cover, inner] = Array.isArray(c) ? c : [c, ''];
+    const { r9, covered } = await run(cover, 'entrance', '', false, inner);
+    assert.equal(covered, 0);
+    assert.equal(r9, 'fail');
+  });
+}
+test('a mover in a shadow root is never covered: R9 fails', async () => {
+  const { r9, covered } = await run(FULL, 'entrance', '', true);
+  assert.equal(covered, 0);
+  assert.equal(r9, 'fail');
 });

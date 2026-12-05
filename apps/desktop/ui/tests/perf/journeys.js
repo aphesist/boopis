@@ -50,15 +50,28 @@
   /* L-code-36: a mover under an opaque top layer (a fixed or absolute child of body) that covers its whole box is hidden: j12's
      first-run page over the booting app. Not hit testing: that page is inert, and hit tests skip inert and pointer-events:none */
   const inBox = (o, r, m) => o.left <= r.left + m && o.top <= r.top + m && o.right >= r.right - m && o.bottom >= r.bottom - m;
+  /* the background colour's alpha; a colour it cannot read is transparent (fail closed) */
   const alphaOf = (c) => {
-    const m = /\/\s*([\d.]+)(%?)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)(%?)\)$/.exec(c);
-    return c === 'transparent' ? 0 : m ? +m[1] / (m[2] ? 100 : 1) : 1;
+    if (/^rgb\(\s*[\d.]+,\s*[\d.]+,\s*[\d.]+\s*\)$/.test(c)) return 1;
+    const m = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c) || /^rgba?\([\d.\s]+\/\s*([\d.]+)(%?)\s*\)$/.exec(c);
+    return m ? +m[1] / (m[2] ? 100 : 1) : 0;
   };
   const clipped = (cs) => cs.clipPath !== 'none' || (cs.maskImage || cs.webkitMaskImage || 'none') !== 'none';
-  /* paints whole and opaque: a background of alpha 1 or an image, its own opacity, no clip or mask */
-  const solid = (cs) => (cs.backgroundImage !== 'none' || alphaOf(cs.backgroundColor) >= 0.999) && +cs.opacity >= 0.99 && !clipped(cs) && cs.visibility === 'visible';
-  const stacks = (cs) => cs.position === 'fixed' || cs.position === 'sticky' || (cs.position !== 'static' && cs.zIndex !== 'auto') || +cs.opacity < 1 ||
-    cs.transform !== 'none' || cs.filter !== 'none' || cs.isolation === 'isolate' || cs.mixBlendMode !== 'normal' || clipped(cs) ||
+  const flat = (t) => t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)';
+  /* nothing between the layer and its painter changes how it paints: no filter, blend, clip, mask, transform or hidden backface */
+  const plain = (cs) => cs.filter === 'none' && (cs.backdropFilter || cs.webkitBackdropFilter || 'none') === 'none' && cs.mixBlendMode === 'normal' &&
+    !clipped(cs) && (cs.clip || 'auto') === 'auto' && flat(cs.transform) && [cs.translate, cs.rotate, cs.scale].every((v) => !v || v === 'none') &&
+    cs.backfaceVisibility !== 'hidden' && +cs.opacity >= 0.99 && cs.visibility === 'visible';
+  /* paints whole and opaque: a background colour of alpha 1 (an image over a translucent colour does not count) painted to the border box */
+  const solid = (cs) => alphaOf(cs.backgroundColor) >= 0.999 && cs.backgroundClip === 'border-box' && plain(cs);
+  /* the largest corner radius; a percentage is taken as fully rounded (fail closed) */
+  const radiusOf = (cs) => Math.max(...['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'].map((k) => {
+    const v = cs['border' + k + 'Radius'] || '0px';
+    return v.includes('%') ? Infinity : Math.max(0, ...v.split(/\s+/).map((x) => parseFloat(x) || 0));
+  }));
+  const gridish = (el) => !!el && !!el.parentElement && /flex|grid/.test(getComputedStyle(el.parentElement).display);
+  const stacks = (cs, el) => cs.position === 'fixed' || cs.position === 'sticky' || (cs.zIndex !== 'auto' && (cs.position !== 'static' || gridish(el))) ||
+    +cs.opacity < 1 || !flat(cs.transform) || cs.filter !== 'none' || cs.isolation === 'isolate' || cs.mixBlendMode !== 'normal' || clipped(cs) ||
     /transform|opacity|filter/.test(cs.willChange) || /paint|layout|strict|content/.test(cs.contain) || (cs.backdropFilter || 'none') !== 'none';
   const zOf = (cs) => (cs.zIndex === 'auto' ? 0 : +cs.zIndex);
   const topOf = (e) => { try { return !!e.closest(':modal, :popover-open'); } catch { return false; } };
@@ -68,15 +81,14 @@
     if (+bcs.opacity * +hcs.opacity < 0.99) return out;
     for (const l of document.body.children) {
       const cs = getComputedStyle(l);
-      if ((cs.position !== 'fixed' && cs.position !== 'absolute') || +cs.opacity < 0.99 || clipped(cs) || cs.display === 'none') continue;
+      if ((cs.position !== 'fixed' && cs.position !== 'absolute') || cs.display === 'none' || !plain(cs)) continue;
       const lr = l.getBoundingClientRect(), clips = cs.overflowX !== 'visible' || cs.overflowY !== 'visible';
       /* the painter is the layer or one of its children (the first-run page paints in its .k7-setup) */
       for (const p of [l, ...l.children]) {
         const pcs = p === l ? cs : getComputedStyle(p);
         if (!solid(pcs)) continue;
-        const pr = p.getBoundingClientRect(), rad = Math.max(...['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'].map((k) => parseFloat(pcs['border' + k + 'Radius']) || 0));
-        const z = stacks(cs) ? zOf(cs) : p !== l && stacks(pcs) ? zOf(pcs) : 0;
-        out.push({ l, p, box: pr, rad, clip: clips ? lr : null, z, top: topOf(l) });
+        const z = stacks(cs, l) ? zOf(cs) : p !== l && stacks(pcs, p) ? zOf(pcs) : 0;
+        out.push({ l, p, box: p.getBoundingClientRect(), rad: radiusOf(pcs), clip: clips ? lr : null, z, top: topOf(l) });
       }
     }
     return out;
@@ -85,13 +97,14 @@
   const covered = (e, r) => {
     if (!layers) layers = readLayers();
     if (!layers.length || topOf(e)) return false;
-    let mtop = e, zb = 0;
+    /* a mover whose walk never reaches body (in a shadow root) is never covered */
+    let mtop = null, zb = 0;
     for (let n = e; n && n.parentElement; n = n.parentElement) {
       const cs = getComputedStyle(n);
-      if (stacks(cs)) zb = zOf(cs);
+      if (stacks(cs, n)) zb = zOf(cs);
       if (n.parentElement === document.body) { mtop = n; break; }
-      if (n.parentElement === document.documentElement) return false;
     }
+    if (!mtop) return false;
     for (const c of layers) {
       if (c.l === mtop || !inBox(c.box, r, 0.5 - c.rad) || (c.clip && !inBox(c.clip, r, 0.5))) continue;
       const after = !!(mtop.compareDocumentPosition(c.l) & Node.DOCUMENT_POSITION_FOLLOWING);
