@@ -95,6 +95,21 @@ describe('scene: O-X01 on a setup page', { timeout: 15000 }, () => {
     await flush();
     expect([...document.querySelectorAll('.hx-fr__rcpts .k7-step__text')].map((t) => t.textContent), 'the setup page draws again with the new name').toContain('Plan: The crew, renamed');
   });
+  it('a plan the owner undid drops off the receipt, like a deleted one: the setup page and the canvas', async () => {
+    const list: TeamPlan[] = [plan('A small crew', 'p-undo')];
+    setProvider(plansOf(list));
+    markSetup('started'); writeLedger({ sessions: 'careful', bots: 'todo' }); saveAnswers({ model: 'Claude', planHash: 'p-undo', name: 'Alex' });
+    await refreshPlanTitle({ planHash: 'p-undo' });
+    expect(firstRunStep({ folder: null, model: 'opus' }, null)?.lines).toEqual(['Connected: Claude', 'Plan: A small crew', 'Name: Alex']);
+    list.push({ ...plan('Undo: A small crew', 'p-way-back'), state: 'proposed', undoes: 'p-undo' });
+    expect(await refreshPlanTitle({ planHash: 'p-undo' }), 'a way back that is only proposed has not undone it').toBe(false);
+    list[1] = { ...plan('Undo: A small crew', 'p-way-back'), undoes: 'p-undo' };
+    expect(await refreshPlanTitle({ planHash: 'p-undo' }), 'the way back was taken: nothing to draw but the line gone').toBe(true);
+    expect(firstRunStep({ folder: null, model: 'opus' }, null)?.lines, 'the canvas').toEqual(['Connected: Claude', 'Name: Alex']);
+    open({ later: new Set(['drafts']), guided: true });
+    await flush();
+    expect([...document.querySelectorAll('.hx-fr__rcpts .k7-step__text')].map((t) => t.textContent), 'the setup page').toEqual(['Connected: Claude', 'Name: Alex']);
+  });
   it('before a model, no receipt and no bots promised where the bot\'s part does not follow', async () => {
     markSetup('started');
     open();
@@ -191,5 +206,16 @@ describe('scene: O-X01 in the boopis bot\'s chat', () => {
     await flush();
     expect(box.querySelector('[data-ob="place"]'), 'where bots work, with the goals kept').toBeTruthy();
     expect(savedStep()).toBe('place');
+  });
+  it('a plan the owner undid is not in the chat\'s receipt either', async () => {
+    const answered: string[] = [];
+    setProvider({ onboarding: { answer: (k: string) => { answered.push(k); return Promise.resolve(); }, places: () => Promise.resolve([{ id: 'container', label: 'This computer, in a container', hint: 'recommended' }]), names: () => Promise.resolve({ full: null, login: null }), setup: { get: () => null, subscribe: () => () => undefined }, connector: () => Promise.resolve(null), propose: () => new Promise(() => undefined) }, teamPlans: { list: () => Promise.resolve([plan('A small crew', 'p-undo'), { ...plan('Undo', 'p-way-back'), undoes: 'p-undo' }]), subscribe: () => () => undefined }, bots: { snapshot: () => ({ bots: [], threads: {} }), subscribe: () => () => undefined } } as unknown as DataProvider);
+    botsAt('greet', { resume: true });
+    saveStep('place', { you: 'Code and reviews', goals: ['Code and reviews'], model: 'Claude', planHash: 'p-undo', name: 'Alex' });
+    writeLedger({ bots: 'todo' });
+    const box = document.createElement('div'); document.body.append(box);
+    mountBotsPart(box, { draft: () => undefined, redraw: () => undefined });
+    await flush();
+    expect([...box.querySelectorAll('.hx-fr__rcpts .k7-step__text')].map((t) => t.textContent)).toEqual(['Connected: Claude', 'Name: Alex']);
   });
 });

@@ -2,7 +2,7 @@
 /* The first run's motion (motion.ts): the travels and the morph take the spec's times from the tokens (ONBOARDING.md, Motion spec). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emit } from '../../core/bus';
-import { assemble, flyIn, keepSpeaker, landed, landedAll, morphMark, openApp } from './motion';
+import { assemble, flyIn, keepSpeaker, landed, landedAll, morphMark, openApp, seatSpeaker, warmFaces } from './motion';
 
 const mode = vi.hoisted(() => ({ reduced: false }));
 vi.mock('../../core/dom', async (real) => ({ ...(await real<typeof import('../../core/dom')>()), reduced: () => mode.reduced }));
@@ -175,30 +175,83 @@ describe('story: the app opens round the speaker (O-M6b)', () => {
     markA(app); vi.advanceTimersByTime(20);
     expect(travel(part)).toBeTruthy();
   });
-  it('no canvas (the app opens on an existing session): the hold is waited out whole, then the page as a whole fades over 200, its ground with it, and goes', () => {
-    const { root, part, app } = setup();
-    app.querySelector('.ss-new')?.setAttribute('hidden', '');
+  const drawn = (app: HTMLElement): void => { app.querySelector('#hx-view-session')?.setAttribute('data-drawn', ''); app.querySelector('.ss-new')?.setAttribute('hidden', ''); };
+  it('a session drawn and no canvas: the hand-off goes as soon as the view has drawn, the page fading as a whole over 200, its ground with it', () => {
+    const { root, part, app } = setup(); drawn(app);
     openApp(root); ready();
-    vi.advanceTimersByTime(960); expect(calls.some((c) => c.el === root), 'nothing has moved before the hold is up').toBe(false);
-    expect(root.isConnected).toBe(true);
-    vi.advanceTimersByTime(60);
+    expect(root.isConnected, 'no waiting out the hold: it is on its way at the first frame').toBe(true);
     expect(travel(part), 'no mark A: no travel').toBeUndefined();
     expect(calls.find((c) => c.el === root)?.o, 'the hand-off: one fade of the page itself, 200 ms on the sharp ease').toMatchObject({ duration: 200, easing: TOKENS['--ease-sharp'], fill: 'forwards' });
     expect(calls.find((c) => c.el === root)?.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
     expect(root.hasAttribute('data-opening'), 'the page\'s ground stays under its fade, never dropped in one frame').toBe(false);
     expect(calls.some((c) => c.el !== root && c.keyframes.some((k) => k.opacity === 0 && c.o.fill === 'forwards' && c.el.closest('.hx-first-run'))), 'its parts do not fade apart from it').toBe(false);
-    vi.advanceTimersByTime(140); expect(root.isConnected, 'there until the fade has run').toBe(true);
-    vi.advanceTimersByTime(100); expect(root.isConnected).toBe(false);
+    vi.advanceTimersByTime(150); expect(root.isConnected, 'there until the fade has run').toBe(true);
+    vi.advanceTimersByTime(100); expect(root.isConnected, 'gone long before the hold would have been up').toBe(false);
   });
-  it('no canvas under reduced motion: the same single fade, over the dip', () => {
+  it('a canvas still to come (the view has drawn nothing yet): the hold is kept, and a view that draws a session within it ends the wait there', () => {
+    const { root, app } = setup();
+    app.querySelector('.ss-new')?.setAttribute('hidden', '');
+    openApp(root); ready();
+    vi.advanceTimersByTime(600); expect(calls.some((c) => c.el === root), 'still waiting').toBe(false);
+    drawn(app); vi.advanceTimersByTime(20);
+    expect(calls.some((c) => c.el === root && c.o.duration === 200), 'the session has drawn: on its way').toBe(true);
+  });
+  it('nothing ever drawn: the hold is waited out whole, then the same fade', () => {
+    const { root, part, app } = setup();
+    app.querySelector('.ss-new')?.setAttribute('hidden', '');
+    openApp(root); ready();
+    vi.advanceTimersByTime(960); expect(calls.some((c) => c.el === root), 'nothing has moved before the hold is up').toBe(false);
+    vi.advanceTimersByTime(60);
+    expect(travel(part)).toBeUndefined();
+    expect(calls.find((c) => c.el === root)?.o).toMatchObject({ duration: 200 });
+  });
+  it('mark A there keeps its hold and its travel even where a session has drawn too', () => {
+    const { root, part, app } = setup(); const a = markA(app); app.querySelector('#hx-view-session')?.setAttribute('data-drawn', '');
+    openApp(root); ready();
+    expect(travel(part)?.o).toMatchObject({ delay: 120, fill: 'forwards' });
+    expect(a.style.visibility).toBe('hidden');
+  });
+  it('a session drawn under reduced motion: the same single fade, over the dip, as soon as it has drawn', () => {
     mode.reduced = true;
     try {
-      const { root, app } = setup();
-      app.querySelector('.ss-new')?.setAttribute('hidden', '');
-      openApp(root); ready(); vi.advanceTimersByTime(1100);
+      const { root, app } = setup(); drawn(app);
+      openApp(root); ready();
       expect(calls.find((c) => c.el === root)?.o).toMatchObject({ duration: 160, easing: 'linear', fill: 'forwards' });
       expect(root.hasAttribute('data-opening')).toBe(false);
       vi.advanceTimersByTime(170); expect(root.isConnected).toBe(false);
     } finally { mode.reduced = false; }
+  });
+});
+
+/* the logo works out a face the first time it wears a state (~30 ms for `compute`); done at rest on a logo nobody sees, never as Start is pressed */
+describe('story: the faces worked out at rest', () => {
+  it('after the hold, on a hidden logo that is gone again, each face the pages wear is worn once', () => {
+    const worn: string[] = [], was = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (this: Element, n: string, v: string) { if (this.localName === 'boopis-logo' && n === 'state') worn.push(v + (this.closest('.hx-fr-warm') ? ':hidden' : '')); return was.call(this, n, v); } as never;
+    try {
+      warmFaces();
+      vi.advanceTimersByTime(900); expect(worn, 'nothing while the first page builds up').toEqual([]);
+      vi.advanceTimersByTime(200);
+      expect(worn).toEqual(['compute:hidden', 'thinking:hidden']);
+      expect(document.querySelector('.hx-fr-warm'), 'no trace of it on the page').toBeNull();
+    } finally { Element.prototype.setAttribute = was; }
+  });
+});
+
+describe('story: the speaker seated before the page is in', () => {
+  it('the swap is made where nothing is connected, and the travel is read and started once the page is in', () => {
+    const from = document.createElement('boopis-logo'); from.setAttribute('look', ''); box(from, 96);
+    const old = document.createElement('section'); old.innerHTML = '<div data-kit-part="SetupMark"></div>'; old.firstElementChild?.append(from); document.body.append(old);
+    const stage = document.createElement('div'); stage.innerHTML = '<section><div data-kit-part="SetupMark"><boopis-logo state="compute"></boopis-logo></div></section>';
+    const page = stage.firstElementChild as HTMLElement, fresh = page.querySelector('boopis-logo') as HTMLElement;
+    box(page.querySelector('[data-kit-part]') as Element, 44);
+    const finish = seatSpeaker({ logo: from, rect: new DOMRect(300, 400, 96, 96), font: '96px' }, page, true);
+    expect(page.querySelector('boopis-logo'), 'the same element, in the page that is not in yet').toBe(from);
+    expect(fresh.isConnected).toBe(false); expect(from.isConnected).toBe(false);
+    expect(from.getAttribute('state'), 'with the new page\'s attributes').toBe('compute'); expect(from.hasAttribute('look')).toBe(false);
+    expect(calls, 'nothing travels before the page is in').toEqual([]);
+    document.body.append(page); box(from, 44);
+    finish?.();
+    expect(calls[0]?.o).toMatchObject({ duration: 640, delay: 120, easing: TOKENS['--ease-travel'], fill: 'backwards' });
   });
 });

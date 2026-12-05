@@ -9,7 +9,7 @@ import type { Answers } from './ledger';
 type Page = Omit<SetupPageOpts, 'windowParts'>;
 export const receipts = (lines: readonly string[]): string => '<div class="hx-fr__rcpts">' + kit.html.steps(lines.map((text) => ({ text, state: 'done' as const }))) + '</div>';
 
-/* the built plan's title as the host has it now (a rename shows), by the plan's hash; `null`: the host has no such plan, so the line is left out */
+/* the built plan's title as the host has it now (a rename shows), by the plan's hash; `null`: the host has no such plan, or its way back was taken (undone), so the line is left out */
 const titles = new Map<string, string | null>();
 /** ask the host for the plan's title again; true when it changed, so what shows it is drawn again. A host that cannot say keeps what was known */
 export async function refreshPlanTitle(a: Answers): Promise<boolean> {
@@ -17,7 +17,8 @@ export async function refreshPlanTitle(a: Answers): Promise<boolean> {
   if (!hash) return false;
   const list = await Promise.resolve().then(() => data().teamPlans?.list()).catch(() => undefined);
   if (!list) return false;
-  const now = list.find((p) => p.hash === latestOf(hash, list))?.title ?? null, was = titles.get(hash);
+  const plan = list.find((p) => p.hash === latestOf(hash, list)), undone = !!plan && list.some((p) => p.undoes === plan.hash && p.state === 'applied');   /* the way back was taken */
+  const now = plan && !undone ? plan.title : null, was = titles.get(hash);
   titles.set(hash, now);
   return was !== now;
 }

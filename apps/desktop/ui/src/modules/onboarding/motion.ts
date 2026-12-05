@@ -94,22 +94,40 @@ export function speakerOf(root: HTMLElement): Speaker | null {
   const logo = root.querySelector<HTMLElement>('.k7-setup:not(.k7-setup--out) [data-kit-part~="SetupMark"] boopis-logo'), r = logo?.getBoundingClientRect();
   return logo && r?.width ? { logo, rect: r, font: getComputedStyle(logo).fontSize } : null;
 }
+/** the logo works out a face the first time it wears a state (about 30 ms for `compute`, the working page's, 6 for `thinking`): done once, at rest,
+    on a logo nobody sees, so the step that first needs it never takes a frame. A later page wearing the state finds it done */
+export function warmFaces(states: readonly string[] = ['compute', 'thinking'], after = dur('--dur-hold', document.body)): void {
+  const warm = (): void => {
+    const box = document.createElement('div'); box.className = 'hx-fr-warm'; box.setAttribute('aria-hidden', 'true');
+    const logo = document.createElement('boopis-logo');
+    box.append(logo); document.body.append(box);
+    for (const s of states) logo.setAttribute('state', s);
+    box.remove();
+  };
+  later(after, () => { if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 2000 }); else warm(); });
+}
 /** the page just drawn keeps the speaker: its eyes are the old element, with the new page's attributes; a new step (`travel`) moves it
     from where it stood (640 travel, after the old page's parts go), or, under reduced motion, dips it there and shows it here */
-export function keepSpeaker(from: Speaker, page: HTMLElement, travel: boolean): void {
+export function keepSpeaker(from: Speaker, page: HTMLElement, travel: boolean): void { seatSpeaker(from, page, travel)?.(); }
+/** `keepSpeaker` in two parts, so a page built where it is not connected seats the speaker before it is: the swap now (nothing measures), the
+    returned `finish` once the page is in (its place is read and the travel starts) */
+export function seatSpeaker(from: Speaker, page: HTMLElement, travel: boolean): (() => void) | null {
   const part = page.querySelector<HTMLElement>('[data-kit-part~="SetupMark"]'), fresh = part?.querySelector('boopis-logo');
-  if (!part || !fresh || fresh === from.logo) return;
+  if (!part || !fresh || fresh === from.logo) return null;
   /* reduced motion: the old face itself dips out where it stood, and the page's own face dips in */
-  if (travel && reducedMotion() && typeof part.animate === 'function') { dipAcross(part, from, page.parentElement ?? page); return; }
+  if (travel && reducedMotion() && typeof part.animate === 'function') return () => { dipAcross(part, from, page.parentElement ?? page); };
+  from.logo.remove();   /* out of the page it leaves, so its attributes change where nothing is measured */
   for (const a of [...from.logo.attributes]) if (!fresh.hasAttribute(a.name)) from.logo.removeAttribute(a.name);
   for (const a of [...fresh.attributes]) if (from.logo.getAttribute(a.name) !== a.value) from.logo.setAttribute(a.name, a.value);
   fresh.replaceWith(from.logo);
-  const to = from.logo.getBoundingClientRect(), box = part.getBoundingClientRect();
-  if (!travel || !to.width || typeof part.animate !== 'function') return;
-  const [fx, fy] = centre(from.rect), [tx, ty] = centre(to);
-  part.style.transformOrigin = String(tx - box.left) + 'px ' + String(ty - box.top) + 'px';
-  part.animate([{ transform: `translate(${String(fx - tx)}px, ${String(fy - ty)}px) scale(${String(from.rect.width / to.width)})` }, { transform: 'none' }],
-    { duration: dur('--dur-travel', part), delay: dur('--dur-1', part), easing: ease('--ease-travel', part), fill: 'backwards' });
+  return () => {
+    const to = from.logo.getBoundingClientRect(), box = part.getBoundingClientRect();
+    if (!travel || !to.width || typeof part.animate !== 'function') return;
+    const [fx, fy] = centre(from.rect), [tx, ty] = centre(to);
+    part.style.transformOrigin = String(tx - box.left) + 'px ' + String(ty - box.top) + 'px';
+    part.animate([{ transform: `translate(${String(fx - tx)}px, ${String(fy - ty)}px) scale(${String(from.rect.width / to.width)})` }, { transform: 'none' }],
+      { duration: dur('--dur-travel', part), delay: dur('--dur-1', part), easing: ease('--ease-travel', part), fill: 'backwards' });
+  };
 }
 /** reduced motion's dip of one face: out where it stood, hidden a beat, then in where it is (never two faces at once) */
 function dipAcross(to: HTMLElement, from: Speaker, layer: HTMLElement): number {
@@ -129,6 +147,8 @@ function dipAcross(to: HTMLElement, from: Speaker, layer: HTMLElement): number {
 
 /* ── O-M6b: the app opens round the speaker, which lands as mark A on the new session's canvas (there is no dock: no bot of your own yet) ── */
 const MARK_A = '#hx-view-session.is-active .ss-new:not([hidden]) .ss-new__canvas > .k7-logomark';
+/** the session view has drawn a session (`data-drawn`, session/new.ts): there is no canvas, so no mark A is coming */
+const NO_CANVAS = '#hx-view-session.is-active[data-drawn]';
 /** the first run's page hands the window to the app: it stays over it, inert, until the shell has drawn its first frame (`hx:ready`, so no
     blank frame shows between them), then the app opens round the speaker. Where the app is already up (Change models) it fades at once */
 export function openApp(root: HTMLElement): void {
@@ -147,8 +167,8 @@ export function openApp(root: HTMLElement): void {
   const off = on('hx:ready', () => {
     off();
     const until = performance.now() + dur('--dur-hold', root);
-    /* the session view draws its canvas as its data comes: mark A is waited for a moment, else the speaker leaves with the page's parts */
-    const look = (): void => { const a = app.querySelector<HTMLElement>(MARK_A); if (a || performance.now() > until) once(() => { opened(root, app, a); }); else requestAnimationFrame(look); };
+    /* the session view draws its canvas as its data comes: mark A is waited for the hold; a view that has drawn a session instead has none coming, so the hand-off goes at once */
+    const look = (): void => { const a = app.querySelector<HTMLElement>(MARK_A); if (a || performance.now() > until || app.querySelector(NO_CANVAS)) once(() => { opened(root, app, a); }); else requestAnimationFrame(look); };
     look();
   });
   later(8000, () => { off(); once(fade); });   /* a shell that never boots does not leave the first run's page over it */

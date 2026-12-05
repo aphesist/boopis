@@ -161,9 +161,9 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
       drawNotice();
       startDwell(v);
       host.hidden = false;
-      root.setAttribute('data-new', '');
+      root.setAttribute('data-new', ''); root.removeAttribute('data-drawn');
     },
-    hide() { leaving = false; host.hidden = true; root.removeAttribute('data-new'); stopDwell(); if (tick) { window.clearInterval(tick); count = null; } },
+    hide() { leaving = false; host.hidden = true; root.removeAttribute('data-new'); root.setAttribute('data-drawn', '');   /* a session is drawn, no canvas: the first run's hand-off need not wait for mark A */ stopDwell(); if (tick) { window.clearInterval(tick); count = null; } },
     get shown() { return !host.hidden; },
     focus() { text()?.focus(); },
     input: text

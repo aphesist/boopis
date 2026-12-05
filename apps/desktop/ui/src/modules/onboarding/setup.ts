@@ -40,7 +40,7 @@ import { loginFor } from '../../host/logins';
 import { windowControls as hostWindowControls } from '../../host/window-controls';
 import type { WindowControls } from '../../host/window-controls';
 import { reduced } from '../../core/dom';
-import { keepSpeaker, openApp, speakerOf } from './motion';
+import { openApp, seatSpeaker, speakerOf, warmFaces } from './motion';
 import { logger } from '../../core/log';
 import { asV7 } from '../session/s0';
 import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles, primaryOf, unavailableHere } from './model';
@@ -199,21 +199,21 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const ghost = old && typeof old.animate === 'function' && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? old.cloneNode(true) as HTMLElement : null;
       /* one speaker (O-M6a): the next page wears the same eyes, and a new step's travel brings them from where they stood */
       const from = speakerOf(root), travel = !!from && enter === 'step' && was !== null && o.mark !== 'none';
+      if (shown === null) warmFaces();   /* the first page is at rest soon: the faces the next ones wear are worked out then, not as Start is pressed */
       shown = step; fadeOut = false;
-      root.innerHTML = kit.html.setupPage({ ...o, ...(enter ? { enter } : {}), ...(travel ? { travel } : {}), windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } }) +
+      const stage = document.createElement('div');   /* built where nothing is connected, so no logo measures as it comes: one insertion, one layout */
+      stage.innerHTML = kit.html.setupPage({ ...o, ...(enter ? { enter } : {}), ...(travel ? { travel } : {}), windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } }) +
         /* the window is undecorated: a strip along its top moves it (and a double press there maximises it), under the glyphs */
         '<div class="hx-fr__bar" data-tauri-drag-region="deep"></div>';
-      const sec = root.querySelector<HTMLElement>('.k7-setup'); if (from && sec) keepSpeaker(from, sec, travel);
-      kit.wire(root);
-      if (ghost) {
+      const sec = stage.querySelector<HTMLElement>('.k7-setup'), seated = from && sec ? seatSpeaker(from, sec, travel) : null;
+      kit.wire(stage);
+      if (ghost) {   /* after the wiring: the leaving step is a picture, never wired */
         ghost.classList.add('k7-setup--out'); ghost.removeAttribute('data-enter'); ghost.setAttribute('aria-hidden', 'true'); ghost.setAttribute('inert', '');
-        ghost.querySelector<HTMLElement>('[data-kit-part~="SetupMark"]')?.style.setProperty('visibility', 'hidden');
-        root.append(ghost);
-        ghost.addEventListener('animationend', () => ghost.remove(), { once: true });
-        window.setTimeout(() => ghost.remove(), 600);
+        ghost.querySelector<HTMLElement>('[data-kit-part~="SetupMark"]')?.style.setProperty('visibility', 'hidden'); stage.append(ghost);
+        ghost.addEventListener('animationend', () => ghost.remove(), { once: true }); window.setTimeout(() => ghost.remove(), 600);
       }
-      const group = root.querySelector<HTMLElement>('[data-win-group]');
-      detach = group ? controls.attach(group) : (): void => undefined;
+      root.replaceChildren(...stage.childNodes); seated?.();
+      const group = root.querySelector<HTMLElement>('[data-win-group]'); detach = group ? controls.attach(group) : (): void => undefined;
       const again = keep ? root.querySelector<HTMLElement>('[data-setup="' + CSS.escape(keep) + '"]') : null;
       (again ?? root.querySelector<HTMLElement>('.k7-setup__acts [data-kit~="Button"]:not([disabled]), .k7-setup__body [aria-checked="true"]'))?.focus({ preventScroll: true });
       /* where the actions follow the card (a short window) the error is under them: it is brought into view, nothing else moves */
