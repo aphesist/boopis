@@ -13,8 +13,8 @@
 .k7-status__mark[data-pulse] { animation: k7-breath var(--dur-breathe) var(--ease-io) infinite; transform-origin: 50% 50%; }
 @keyframes k7-breath { 0%, 100% { opacity: .55; transform: scale(.92); } 50% { opacity: 1; transform: scale(1); } }
 /* the sweep only brightens: its rest colour is --text-dim (section 14) */
-/* motion only: the band is a layer under the text's mask, moved by transform: Chromium composites each step, webkit-cpu (no
-   compositor) paints it as before, no slower (L-chat-1). inline-block and relative make even a plain span hold and clip the layer */
+/* motion only: a layer under the text's mask, moved by transform: Chromium composites each step, webkit-cpu paints it as before, no
+   slower (L-chat-1). The host must be a block or flex item; inline-block and relative only keep a stray inline host from leaking */
 @media (prefers-reduced-motion: no-preference) {
   /* the mask reads only alpha: --text is opaque in every theme, and a mod's colours are #rgb, #rrggbb or rgb() (mod-view/colours.ts) */
   .k7-shimmer { display: inline-block; position: relative; contain: paint; color: transparent; -webkit-mask-image: linear-gradient(var(--text) 0 0); -webkit-mask-clip: text; }
