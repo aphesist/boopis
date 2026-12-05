@@ -163,7 +163,7 @@ then settles the state with every orb held still (until no orb has changed for 5
 bot's happy eyes, has fired) and restarts every orb at one fixed page time on a frame boundary: a fresh copy of each, Math.random
 seeded again, the orb runtime's frame parity reset, its first size and visibility awaited before time moves. It then reads 48 frames
 32 ms apart (two orb updates each) from every orb's own canvas, as the character probes do: exact pixels, no screenshot. A state
-reads the same frames on every run, so it always fails or never does (L-code-42). A restarted orb has the state's attributes but not
+reads the same frames on every run, so it always fails or never does (L-code-58). A restarted orb has the state's attributes but not
 what a module did to the element it held (a look toward the pointer).
 
 **A coherent reversal** (`abaFrame` in `tests/lab/orb-edges.mjs`) is motion, not shimmer. orb3's bodies are rigid solids, each a convex
