@@ -735,9 +735,11 @@ jobs:
         env:
           BASE_DIST: ${{ steps.base.outputs.dist }}
           BASE_LABEL: ${{ steps.base.outputs.label }}
+          # a q4_record run neither counts nor resets the clean-run count
+          RECORD: ${{ inputs.q4_record && '1' || '' }}
         run: |
           node tests/perf/journey-ab.mjs --dir q4-report --engines ${{ matrix.engine }} --python /usr/bin/python3 --deadline-min 55 \
-            --streak q4-streak/${{ matrix.engine }}.json ${BASE_DIST:+--base-dist "$BASE_DIST"} --base-label "${BASE_LABEL:-none}"
+            --streak q4-streak/${{ matrix.engine }}.json ${BASE_DIST:+--base-dist "$BASE_DIST"} --base-label "${BASE_LABEL:-none}" ${RECORD:+--record}
       - uses: actions/cache/save@v4
         if: always() && hashFiles('apps/desktop/ui/q4-streak/*.json') != ''
         with:

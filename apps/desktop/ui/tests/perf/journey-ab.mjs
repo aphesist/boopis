@@ -6,7 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GOALS, METRICS } from './journey-goals.mjs';
-import { ROUNDS, goalVerdict, numberVerdict, passesFor, pickJourneys, verdicts } from './journey-verdict.mjs';
+import { ROUNDS, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, verdicts } from './journey-verdict.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -19,6 +19,7 @@ if (opt('help', false)) {
   --rounds N            rounds per side (default ${ROUNDS}; the rules are written for ${ROUNDS})
   --base-variant NAME   the variant base runs (default: the one the check judged); a fake regression on head only
   --streak FILE         the previous clean-run counts (JSON); the new counts are written back to it
+  --record              a q4_record run: the clean-run counts stay as they were
   --deadline-min N      start no round pair after N minutes (the job's timeout); the items then stay real, unjudged
   --python PATH         passed to run.mjs`);
   process.exit(0);
@@ -72,9 +73,11 @@ for (const eng of engines) {
   const { rows, clean } = verdicts(items, run, judge);
 
   let streak = null;
+  const record = !!opt('record', false);
+  const streakText = () => (record ? ' Record run, streak unchanged.' : '') + (streak ? ` Clean runs in a row on this branch: goals ${streak.goals}, numbers ${streak.numbers}.` : '');
   if (opt('streak', false)) {
-    const sf = String(opt('streak')), prev = existsSync(sf) ? readJson(sf) : { goals: 0, numbers: 0, runs: 0 };
-    streak = { goals: clean.goals ? prev.goals + 1 : 0, numbers: clean.numbers ? prev.numbers + 1 : 0, runs: prev.runs + 1 };
+    const sf = String(opt('streak'));
+    streak = nextStreak(existsSync(sf) ? readJson(sf) : null, clean, record);
     mkdirSync(dirname(sf), { recursive: true }); writeFileSync(sf, JSON.stringify(streak) + '\n');
   }
   const holdGoals = block !== 'report', holdNumbers = block === 'all';
@@ -86,14 +89,14 @@ for (const eng of engines) {
     (over.length ? `, past the cap: ${over.join(',')}` : '') + `, blocking: ${block} ==`);
   for (const r of rows) console.log(`${verdict(r).padEnd(12)} ${label(r)}: ${r.why}; base ${r.base}; head ${r.head}`);
   console.log(`q4 a/b ${eng}: ${real.length} real of ${rows.length} flagged, ${fails.length} failing the job; clean on goals ${clean.goals}, numbers ${clean.numbers}` +
-    (streak ? `; clean runs in a row: goals ${streak.goals}, numbers ${streak.numbers}` : ''));
-  writeFileSync(join(dir, `q4-verdict-${eng}.json`), JSON.stringify({ engine: eng, block, base: opt('base-label', null), run, over, clean, streak, rows }, null, 1));
+    (record ? '; record run, streak unchanged' : '') + (streak ? `; clean runs in a row: goals ${streak.goals}, numbers ${streak.numbers}` : ''));
+  writeFileSync(join(dir, `q4-verdict-${eng}.json`), JSON.stringify({ engine: eng, block, base: opt('base-label', null), record, run, over, clean, streak, rows }, null, 1));
   const cell = (s) => String(s).replace(/\|/g, '/');
   summary.push(`### Q4 ${eng}: the A/B (base ${cell(opt('base-label', 'none'))}, ${rounds} rounds each side, interleaved)`, '',
     rows.length ? '| item | first pass | base | head | verdict |\n|---|---|---|---|---|\n' +
       rows.map((r) => `| ${cell(label(r))} | ${cell(r.text || '')} | ${cell(r.base)} | ${cell(r.head)} | **${verdict(r)}**: ${cell(r.why)} |`).join('\n') : 'Nothing flagged.', '',
     `This run: ${clean.goals ? 'clean' : 'not clean'} on goals, ${clean.numbers ? 'clean' : 'not clean'} on numbers` +
-      ` (blocking ${block}: ${fails.length} real items fail the job).` + (streak ? ` Clean runs in a row on this branch: goals ${streak.goals}, numbers ${streak.numbers}.` : ''), '');
+      ` (blocking ${block}: ${fails.length} real items fail the job).` + streakText(), '');
 }
 if (summary.length && GH && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join('\n') + '\n');
 process.exit(failed ? 1 : 0);

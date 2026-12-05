@@ -246,6 +246,8 @@ separate a change from the runner's noise; a base build measured beside head in 
 - A goal is real only if head misses it (fail, unknown or error) in at least 4 of 5 rounds and base in at most 1. The states come
   from `journey-goals.mjs`, as in the first pass. A base round that errored, or rounds missing, cannot clear an item: it stays real.
 - A number is real only if head's median of the five rounds is over base's by 10% AND by the floor above.
+- The goal rule's limit: a goal regression that shows in only about half the runs passes as noise. The numbers path (medians of
+  five) is what catches that kind, once the shift is over its floor.
 - Everything else prints as `noise (A/B)` with both sides' values. The job summary has a table: item, first pass, base, head, verdict.
 - At most 4 journeys are rerun: the worst first (most goal findings and regressions, then the largest regression, then flaky
   goals). Past the cap, a goal finding or regression stays real, unjudged; a flaky goal keeps its allowance. No base build (it
@@ -269,7 +271,8 @@ regressions too), for every engine or per engine (`chromium=goals,webkit-cpu=rep
 - Only an item the A/B finds real can fail the job: goals in `goals` and `all`, numbers in `all`.
 - The phase-in goes up a step after a set count of clean runs, never by date: `report`, then `chromium=goals` after 5 clean runs,
   then `goals` for both after 5 more clean `webkit-cpu` runs, then `all` once the numbers have had 5 clean runs (judged by the A/B).
-- A clean run is one where the A/B finds no real goal item (for numbers, no real item at all). The job summary prints how many clean
+- A clean run is one where the A/B finds no real goal item (for numbers, no real item at all). A `q4_record` run leaves the
+  count as it was (`--record`: neither counted nor reset; the summary says "record run, streak unchanged"). The job summary prints how many clean
   runs in a row this one makes, counted per engine from a cache the job keeps (`q4-streak`). Caches belong to a branch, and a pull
   request starts from its base branch's count; read the count of the branch the step is decided on (`develop`).
 - `--variants slow-panel` adds 30 ms of busy script to every title-pill click (J6), `slow-row` to every sidebar-row click (J3),

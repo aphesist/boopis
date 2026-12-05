@@ -59,6 +59,13 @@ export function passesFor(items, eng) {
   return ORDER.filter((n) => p.has(n));
 }
 
+/* the clean-run count after this run; a q4_record run leaves it as it was, neither counted nor reset */
+export function nextStreak(prev, clean, record) {
+  const p = prev || { goals: 0, numbers: 0, runs: 0 };
+  if (record) return { ...p };
+  return { goals: clean.goals ? p.goals + 1 : 0, numbers: clean.numbers ? p.numbers + 1 : 0, runs: p.runs + 1 };
+}
+
 /* every flagged item's verdict. Past the cap, a goal finding or a regression stays real (unjudged, fail closed); a flaky goal
    there keeps its flaky allowance. clean: no real goal item; for numbers, no real item at all */
 export function verdicts(items, run, judge) {

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { metricsFor } from './journey-goals.mjs';
-import { CAP, goalVerdict, numberVerdict, passesFor, pickJourneys, verdicts } from './journey-verdict.mjs';
+import { CAP, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, verdicts } from './journey-verdict.mjs';
 
 const r = (s) => s.split(' ');
 const tj = (frames) => ({ timing: { runs: 1, frames } });
@@ -72,4 +72,12 @@ test('a round runs only the passes its items need', () => {
   assert.deepEqual(passesFor([it('j3', 'goal', 'G1', 'new')], 'webkit-cpu'), ['timing', 'probe']);
   assert.deepEqual(passesFor([it('j6', 'goal', 'R9', 'flaky'), it('j6', 'goal', 'R10', 'new'), it('j15', 'number', 'g4', 'regression')], 'chromium'),
     ['rest', 'sample', 'reduced']);
+});
+
+test('a record run leaves the clean-run count as it was; other runs count or reset it', () => {
+  const prev = { goals: 3, numbers: 1, runs: 7 };
+  assert.deepEqual(nextStreak(prev, { goals: true, numbers: true }, true), prev);
+  assert.deepEqual(nextStreak(prev, { goals: false, numbers: false }, true), prev);
+  assert.deepEqual(nextStreak(prev, { goals: true, numbers: false }, false), { goals: 4, numbers: 0, runs: 8 });
+  assert.deepEqual(nextStreak(null, { goals: true, numbers: true }, false), { goals: 1, numbers: 1, runs: 1 });
 });
