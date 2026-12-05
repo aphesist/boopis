@@ -597,12 +597,16 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -z "$BASE" ] || [ -z "${BASE//0/}" ]; then exit 0; fi
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$BASE&status=completed&per_page=10" --jq '.workflow_runs[].id' | head -n 1)
-          [ -n "$run" ] || { echo "no finished ci run on $BASE"; exit 0; }
-          art=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=lab-report" --jq '.artifacts[] | select(.expired | not) | .id' | head -n 1)
-          [ -n "$art" ] || { echo "run $run kept no lab-report"; exit 0; }
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$art/zip" > "$RUNNER_TEMP/base-lab.zip"
-          unzip -o -q "$RUNNER_TEMP/base-lab.zip" summary.json -d "$RUNNER_TEMP/base-lab" && echo "base run $run, artifact $art"
+          # newest first; a cancelled or skipped run, or one whose lab never wrote a report, is passed over for an older one
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$BASE&status=completed&per_page=10" \
+            --jq '.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped") | .id')
+          for run in $runs; do
+            art=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=lab-report" --jq '.artifacts[] | select(.expired | not) | .id' | head -n 1)
+            [ -n "$art" ] || continue
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$art/zip" > "$RUNNER_TEMP/base-lab.zip" || continue
+            if unzip -o -q "$RUNNER_TEMP/base-lab.zip" summary.json -d "$RUNNER_TEMP/base-lab"; then echo "base run $run, artifact $art"; exit 0; fi
+          done
+          echo "no finished ci run on $BASE kept a lab report"
       # a note, never a failure: stories whose sources changed in this range without their goldens, and whose screenshots differ (L-dock-7)
       - name: goldens that may need a retake (a note)
         if: always()
