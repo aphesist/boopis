@@ -9,7 +9,7 @@ let resized: ((es: Array<{ target: Element; contentRect: { width: number } }>) =
 beforeAll(async () => {
   const g = globalThis as unknown as Record<string, unknown>;
   g['Worker'] = class { onmessage: ((e: { data: unknown }) => void) | null = null; onerror = null;
-    postMessage(m: ToWorker[]): void { if (m[0]?.t === 'init') queueMicrotask(() => this.onmessage?.({ data: { t: 'ready', ok: true } })); else sent.push(...m); }
+    postMessage(m: ToWorker[]): void { if (m[0]?.t === 'init') queueMicrotask(() => this.onmessage?.({ data: { t: 'ready', ok: true, statics: { observedAttributes: ['color', 'eye-color', 'static', 'size'], bodyShapes: [], eyeShapes: [], reactions: [], emotes: [] } } })); else sent.push(...m); }
     terminate(): void { /* nothing to stop */ } };
   g['OffscreenCanvas'] = class {};
   g['matchMedia'] = (): object => ({ matches: false, addEventListener(): void { /* still */ }, addListener(): void { /* still */ } });
@@ -39,5 +39,22 @@ describe('colours of an orb made where it is not drawn', () => {
     resized?.([{ target: o, contentRect: { width: 28 } }]);
     await Promise.resolve();
     expect(colours()).toHaveLength(1);
+  });
+});
+
+describe('orbs connected in one task', () => {
+  it('read no style while the page writes, and send their colours resolved', async () => {
+    const real = window.getComputedStyle.bind(window);
+    let reads = 0;
+    window.getComputedStyle = ((e: Element, p?: string | null) => { reads++; return real(e, p); }) as typeof window.getComputedStyle;
+    try {
+      sent.length = 0;
+      for (let i = 0; i < 3; i++) { const o = document.createElement('orb-avatar'); o.setAttribute('color', 'red'); o.setAttribute('eye-color', 'blue'); document.body.append(o); }
+      expect(reads).toBe(0);
+      await Promise.resolve();
+      const makes = sent.filter((m) => m.t === 'make') as Array<Extract<ToWorker, { t: 'make' }>>;
+      expect(makes).toHaveLength(3);
+      for (const m of makes) { expect(m.attrs['color']).toBe('rgb(255, 0, 0)'); expect(m.attrs['eye-color']).toBe('rgb(0, 0, 255)'); expect(typeof m.style.color).toBe('string'); }
+    } finally { window.getComputedStyle = real; }
   });
 });

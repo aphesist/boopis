@@ -1,6 +1,6 @@
 /* The messages between the page and the orb worker (ADR-0025). The page owns the elements; the worker owns every orb's
    canvas and runs the vendored orb2 build as it is. The page sends state (attributes, calls, visibility, size); the worker
-   sends back only what the page reads (the quality level). Messages are batched into one post per task. */
+   sends back only what the page reads (the build's static lists, the quality level). Messages are batched into one post per task. */
 
 export interface RectLike { left: number; top: number; width: number; height: number }
 /** what orb2 reads from the host's computed style: its colour (the particle ink falls back to it) and two custom properties */
@@ -20,8 +20,11 @@ export type ToWorker =
   | { t: 'env'; dpr: number; reduced: boolean; dark: boolean }
   | { t: 'quality'; q: 'auto' | 0 | 1 | 2 };
 
+/** the build's static data the page reads from `window.OrbAvatar`, read in the worker so the page never runs the build */
+export interface OrbStaticData { observedAttributes: string[]; bodyShapes: string[]; eyeShapes: string[]; reactions: string[]; emotes: string[] }
+
 export type FromWorker =
-  | { t: 'ready'; ok: true }
+  | { t: 'ready'; ok: true; statics: OrbStaticData }
   | { t: 'ready'; ok: false; why: string }
   | { t: 'quality'; level: number };
 

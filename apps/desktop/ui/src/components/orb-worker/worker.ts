@@ -7,7 +7,7 @@ import { installShim, orbClass, provideCanvas, setDpr, setMedia, ShimElement } f
 import { holdOutsideDock, installOrbRuntime, releaseOutsideDock } from '../orb-runtime';
 import { definePose } from '../orb-pose';
 import { defineStates } from '../orb-states';
-import type { FromWorker, RectLike, StyleSnap, ToWorker } from './protocol';
+import type { FromWorker, OrbStaticData, RectLike, StyleSnap, ToWorker } from './protocol';
 
 interface OrbInst extends ShimElement {
   connectedCallback(): void; disconnectedCallback(): void; _resized(w: number): void;
@@ -20,6 +20,13 @@ const orbs = new Map<number, OrbInst>();
 let env = { dpr: 1, reduced: false, dark: true };
 let booted: Promise<void> | null = null;
 let lastLevel = -1;
+
+/** the lists the page reads from `window.OrbAvatar`, taken after the pose and the states are defined */
+function statics(): OrbStaticData {
+  const A = (globalThis as unknown as { OrbAvatar?: Record<string, unknown> }).OrbAvatar ?? {};
+  const list = (k: string): string[] => (Array.isArray(A[k]) ? (A[k] as unknown[]).map(String) : []);
+  return { observedAttributes: list('observedAttributes'), bodyShapes: list('bodyShapes'), eyeShapes: list('eyeShapes'), reactions: list('reactions'), emotes: list('emotes') };
+}
 
 async function boot(): Promise<void> {
   installShim(env);
@@ -87,7 +94,7 @@ ctx.onmessage = (e): void => {
   const first = batch[0];
   if (first && first.t === 'init') {
     env = { dpr: first.dpr, reduced: first.reduced, dark: first.dark };
-    booted = boot().then(() => send({ t: 'ready', ok: true }), (err: unknown) => send({ t: 'ready', ok: false, why: String((err as Error)?.message ?? err) }));
+    booted = boot().then(() => send({ t: 'ready', ok: true, statics: statics() }), (err: unknown) => send({ t: 'ready', ok: false, why: String((err as Error)?.message ?? err) }));
     return;
   }
   void (booted ?? Promise.resolve()).then(() => { for (const m of batch) handle(m); });

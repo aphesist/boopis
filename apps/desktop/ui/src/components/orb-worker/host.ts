@@ -4,9 +4,9 @@
    size, visibility, colours, events) while the worker owns the canvas and the drawing. Anywhere else the vendored
    element is defined as it always was and orb-runtime patches it on the main thread.
 
-   The element keeps orb2's public surface (attributes, `poke`, `blink`, `lookAt`, `emote`...), so no module changes. The
-   vendored build is also loaded on the page, with its `define` captured, only to give `window.OrbAvatar` its static
-   data (shape and eye lists, reaction names); no real orb is ever constructed here. */
+   The element keeps orb2's public surface (attributes, `poke`, `blink`, `lookAt`, `emote`...), so no module changes. In
+   worker mode the vendored build never runs on the page: `window.OrbAvatar` is a plain object with the static lists the
+   worker read from its copy (observed attributes, shapes, eyes, reactions, emotes) and the quality ladder's two members. */
 import { on } from '../../core/bus';
 import { onReducedChange, reduced } from '../../core/dom';
 import { logger } from '../../core/log';
@@ -14,7 +14,7 @@ import { installOrbRuntime, setHoldBridge } from '../orb-runtime';
 import { definePose } from '../orb-pose';
 import { defineStates } from '../orb-states';
 import { ORB_CALLS } from './protocol';
-import type { FromWorker, RectLike, StyleSnap, ToWorker } from './protocol';
+import type { FromWorker, OrbStaticData, RectLike, StyleSnap, ToWorker } from './protocol';
 
 const log = logger('orbs');
 export type OrbMode = 'worker' | 'main';
@@ -41,13 +41,50 @@ function post(m: ToWorker, t?: Transferable): void {
   queue.push(m); if (t) transfer.push(t);
   if (!flushing) { flushing = true; queueMicrotask(flush); }
 }
-function flush(): void { flushing = false; if (!worker || !queue.length) return; const q = queue, t = transfer; queue = []; transfer = []; worker.postMessage(q, t); }
+function flush(): void { flushing = false; if (!worker) return; fill(); if (!queue.length) return; const q = queue, t = transfer; queue = []; transfer = []; worker.postMessage(q, t); }
+
+/* The colours and computed styles a message carries are read as its batch is sent, every read together and never between the page's
+   writes: a list that connects a dozen orbs in one task forced a style recalc per orb. */
+type Colour = { raw: string; set(v: string): void };
+/** `fresh`: the style now; `last`: the cached one, read now if none; `keep`: read now and cached (a recolour) */
+type Job = { p: Proxy; colours: Colour[]; style: 'fresh' | 'last' | 'keep' | null; msgs: Array<{ style: StyleSnap }> };
+let jobs: Job[] = [];
+function later(j: Job): void {
+  if (!worker) return;
+  jobs.push(j);
+  if (!flushing) { flushing = true; queueMicrotask(flush); }
+}
+const NO_STYLE: StyleSnap = { color: '', particle: '', spark: '' };
+function fill(): void {
+  if (!jobs.length) return;
+  const js = jobs; jobs = [];
+  const byProxy = new Map<Proxy, Colour[]>();
+  for (const j of js) if (j.colours.length) { const l = byProxy.get(j.p); if (l) l.push(...j.colours); else byProxy.set(j.p, [...j.colours]); }
+  /* WebKitGTK answers a stale colour for an element that is not drawn (a closed <dialog>, display:none): such a colour is resolved
+     again once the element is drawn (the ResizeObserver above), so a still orb made in a closed dialog keeps its eyes */
+  for (const p of byProxy.keys()) if (!p.getClientRects().length) p._blind = true;
+  /* one probe per orb, so one colour per orb a round: write every probe, then read them all */
+  for (let k = 0; ; k++) {
+    const round: Array<[Proxy, Colour]> = [];
+    for (const [p, l] of byProxy) { const c = l[k]; if (c) round.push([p, c]); }
+    if (!round.length) break;
+    for (const [p, c] of round) p.probe(c.raw);
+    for (const [p, c] of round) c.set(p.probed() || c.raw);
+  }
+  const now = new Map<Proxy, StyleSnap>();
+  const fresh = (p: Proxy): StyleSnap => { let s = now.get(p); if (!s) { s = p.resolveStyle(); now.set(p, s); } return s; };
+  for (const j of js) {
+    if (!j.style) continue;
+    const st = j.style === 'fresh' ? fresh(j.p) : j.style === 'keep' ? (j.p._style = fresh(j.p)) : (j.p._style ??= fresh(j.p));
+    for (const m of j.msgs) m.style = st;
+  }
+}
 
 const prefersDark = (): boolean => { try { return matchMedia('(prefers-color-scheme: dark)').matches; } catch { return true; } };
 const env = (): { dpr: number; reduced: boolean; dark: boolean } => ({ dpr: window.devicePixelRatio || 1, reduced: reduced(), dark: prefersDark() });
 
 /* ───────── the element ───────── */
-interface Proxy extends HTMLElement { _id: number; _made: boolean; _vis: boolean; _w: number; _targeted: boolean; _blind: boolean; resolveStyle(): StyleSnap; snap(): void; recolour(): void }
+interface Proxy extends HTMLElement { _id: number; _made: boolean; _vis: boolean; _w: number; _targeted: boolean; _blind: boolean; _style: StyleSnap | null; resolveStyle(): StyleSnap; probe(v: string): void; probed(): string; snap(): void; recolour(): void }
 const proxies = new Map<number, Proxy>();
 let nextId = 1;
 const COLOUR_ATTRS = new Set(['color', 'eye-color']);
@@ -79,12 +116,13 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
       const cs = getComputedStyle(this);
       return { color: cs.color, particle: cs.getPropertyValue('--orb-particle-color').trim(), spark: cs.getPropertyValue('--orb-spark-color').trim() };
     }
-    /* WebKitGTK answers a stale colour for an element that is not drawn (a closed <dialog>, display:none): such a colour is resolved
-       again once the element is drawn (the ResizeObserver above), so a still orb made in a closed dialog keeps its eyes */
-    private resolve(v: string): string { if (!this.getClientRects().length) this._blind = true; const p = this._probe; p.style.color = ''; p.style.color = v; return getComputedStyle(p).color || v; }
-    private attrsNow(): Record<string, string> {
+    /** the probe turns a colour into rgb() in this element's context: `probe` writes it, `probed` reads it back (fill() batches them) */
+    probe(v: string): void { const p = this._probe; p.style.color = ''; p.style.color = v; }
+    probed(): string { return getComputedStyle(this._probe).color; }
+    /** the attributes as they are, each colour resolved when the batch is sent */
+    private attrsNow(colours: Colour[]): Record<string, string> {
       const a: Record<string, string> = {};
-      for (const n of observed) { const v = this.getAttribute(n); if (v !== null) a[n] = COLOUR_ATTRS.has(n) ? this.resolve(v) : v; }
+      for (const n of observed) { const v = this.getAttribute(n); if (v === null) continue; a[n] = v; if (COLOUR_ATTRS.has(n)) colours.push({ raw: v, set: (c) => { a[n] = c; } }); }
       return a;
     }
     private _dropT = 0;
@@ -95,8 +133,9 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
       if (!this.hasAttribute('role')) this.setAttribute('role', 'img');
       if (!this._made) {
         this._made = true;
-        const off = this._canvas.transferControlToOffscreen();
-        post({ t: 'make', id: this._id, canvas: off, attrs: this.attrsNow(), style: this.resolveStyle(), dock }, off);
+        const off = this._canvas.transferControlToOffscreen(), colours: Colour[] = [];
+        const m = { t: 'make' as const, id: this._id, canvas: off, attrs: this.attrsNow(colours), style: NO_STYLE, dock };
+        post(m, off); later({ p: this as unknown as Proxy, colours, style: 'fresh', msgs: [m] });
       } else post({ t: 'conn', id: this._id, on: true, dock });
       const o = observers(); o.io.observe(this); o.ro.observe(this);
     }
@@ -115,16 +154,23 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
     attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
       if (name === 'size') this.style.width = value == null ? '' : /^\d+(\.\d+)?$/.test(value) ? value + 'px' : value;
       if (!this._made) return;
-      post({ t: 'attr', id: this._id, name, value: value !== null && COLOUR_ATTRS.has(name) ? this.resolve(value) : value, style: STYLE_ATTRS.has(name) ? this.resolveStyle() : this.lastStyle() });
+      const m = { t: 'attr' as const, id: this._id, name, value, style: NO_STYLE }, colours: Colour[] = [];
+      if (value !== null && COLOUR_ATTRS.has(name)) colours.push({ raw: value, set: (c) => { m.value = c; } });
+      post(m); later({ p: this as unknown as Proxy, colours, style: STYLE_ATTRS.has(name) ? 'fresh' : 'last', msgs: [m] });
     }
-    private _style: StyleSnap | null = null;
-    private lastStyle(): StyleSnap { return (this._style ??= this.resolveStyle()); }
+    _style: StyleSnap | null = null;
     /** re-resolve every colour (the theme changed) */
     recolour(): void {
       if (!this._made) return;
       this._blind = false;
-      this._style = this.resolveStyle();
-      for (const n of STYLE_ATTRS) { const v = this.getAttribute(n); if (v !== null) post({ t: 'attr', id: this._id, name: n, value: COLOUR_ATTRS.has(n) ? this.resolve(v) : v, style: this._style }); }
+      const colours: Colour[] = [], msgs: Array<{ style: StyleSnap }> = [];
+      for (const n of STYLE_ATTRS) {
+        const v = this.getAttribute(n); if (v === null) continue;
+        const m = { t: 'attr' as const, id: this._id, name: n, value: v, style: NO_STYLE };
+        if (COLOUR_ATTRS.has(n)) colours.push({ raw: v, set: (c) => { m.value = c; } });
+        post(m); msgs.push(m);
+      }
+      later({ p: this as unknown as Proxy, colours, style: 'keep', msgs });
     }
     call(m: string, a: unknown[], withRect = false): this {
       if (this._made) post({ t: 'call', id: this._id, m, a, rect: withRect ? rectOf(this) : null });
@@ -167,8 +213,6 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
 }
 
 /* ───────── setup ───────── */
-type OrbStatics = { observedAttributes?: string[]; quality?: unknown; qualityLevel?: number } & Record<string, unknown>;
-
 /** load the vendored build on this thread as it always was */
 async function loadMain(): Promise<void> {
   await import('../../../vendor/orb-avatar.min.js');
@@ -177,16 +221,7 @@ async function loadMain(): Promise<void> {
   installOrbRuntime();
 }
 
-/** load it only for its static data, capturing the element it would define */
-async function loadStatics(): Promise<OrbStatics | null> {
-  const real = customElements.define.bind(customElements);
-  let captured: OrbStatics | null = null;
-  customElements.define = ((name: string, ctor: CustomElementConstructor, opts?: ElementDefinitionOptions): void => { if (name === 'orb-avatar') captured = ctor as unknown as OrbStatics; else real(name, ctor, opts); }) as typeof customElements.define;
-  try { await import('../../../vendor/orb-avatar.min.js'); } finally { customElements.define = real; }
-  return captured;
-}
-
-function startWorker(): Promise<Worker> {
+function startWorker(): Promise<{ w: Worker; statics: OrbStaticData }> {
   return new Promise((resolve, reject) => {
     const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     const timer = setTimeout(() => { w.terminate(); reject(new Error('the orb worker did not answer in 4 s')); }, 4000);
@@ -194,7 +229,9 @@ function startWorker(): Promise<Worker> {
     w.onmessage = (e: MessageEvent<FromWorker>): void => {
       if (e.data.t !== 'ready') return;
       clearTimeout(timer);
-      if (e.data.ok) resolve(w); else { w.terminate(); reject(new Error(e.data.why)); }
+      if (!e.data.ok) { w.terminate(); reject(new Error(e.data.why)); return; }
+      if (!e.data.statics || !Array.isArray(e.data.statics.observedAttributes)) { w.terminate(); reject(new Error('the orb worker sent no static data')); return; }
+      resolve({ w, statics: e.data.statics });
     };
     w.postMessage([{ t: 'init', ...env() } satisfies ToWorker]);
   });
@@ -204,19 +241,17 @@ export async function setupOrbs(): Promise<OrbMode> {
   const want = forced();
   if (want !== 'main' && supported()) {
     try {
-      const w = await startWorker();
-      const statics = await loadStatics();
-      if (!statics) throw new Error('the vendored build defined no <orb-avatar>');
-      definePose(statics as Parameters<typeof definePose>[0]);   /* the page's statics list the reaction too */
-      defineStates(statics as Parameters<typeof defineStates>[0]);
+      const { w, statics } = await startWorker();
       worker = w;
       w.onmessage = (e: MessageEvent<FromWorker>): void => { if (e.data.t === 'quality') orbState.level = e.data.level; };
       w.onerror = (e): void => { log.error('the orb worker failed', e.message); };
-      const observed = Array.isArray(statics.observedAttributes) ? statics.observedAttributes : [];
-      customElements.define('orb-avatar', buildElementClass(observed));
-      /* the build's own quality ladder runs in the worker; the page's `OrbAvatar.quality` and `.qualityLevel` talk to it */
-      Object.defineProperty(statics, 'quality', { configurable: true, set(q: 'auto' | 0 | 1 | 2) { post({ t: 'quality', q }); } });
-      Object.defineProperty(statics, 'qualityLevel', { configurable: true, get: () => orbState.level });
+      customElements.define('orb-avatar', buildElementClass(statics.observedAttributes));
+      /* the page's readers (look-picker's shapes, the perf harness's quality) get the worker's lists; the build's own quality ladder
+         runs in the worker, and `OrbAvatar.quality` and `.qualityLevel` talk to it */
+      const page: Record<string, unknown> = { ...statics };
+      Object.defineProperty(page, 'quality', { configurable: true, set(q: 'auto' | 0 | 1 | 2) { post({ t: 'quality', q }); } });
+      Object.defineProperty(page, 'qualityLevel', { configurable: true, get: () => orbState.level });
+      (window as unknown as { OrbAvatar: unknown }).OrbAvatar = page;
       setHoldBridge({ hold: () => post({ t: 'hold' }), release: () => post({ t: 'release' }) });
       onReducedChange(() => post({ t: 'env', ...env() }));
       addEventListener('resize', () => post({ t: 'env', ...env() }), { passive: true });
