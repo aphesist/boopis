@@ -215,10 +215,11 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
 /* ───────── first frames ───────── */
 const drawnIds = new Set<number>();
 const waiters = new Set<() => void>();
-/** resolves once every orb made under `scope` has its first frame from the worker (true), or `ms` after the page's next frame, which
-    gives the orbs their size (false): the shell holds its reveal on it. Main-thread orbs draw as they connect: true at once. */
+/** resolves once every orb under `scope` has its first frame (from the worker, or on this thread its canvas sized and drawn), or
+    `ms` after the page's next frame, which gives the orbs their size (false): the shell holds its reveal on it */
 export function orbsDrawn(scope: Element | null, ms: number): Promise<boolean> {
-  if (!worker || !scope) return Promise.resolve(true);
+  if (!scope) return Promise.resolve(true);
+  if (!worker) return mainDrawn(scope, ms);
   return new Promise((ok) => {
     /* a worker's commit reaches the screen up to two page frames after the page hears of it (both engines, measured): wait them out */
     let t = 0, done = false;
@@ -235,6 +236,21 @@ export function orbsDrawn(scope: Element | null, ms: number): Promise<boolean> {
     };
     requestAnimationFrame(() => setTimeout(() => { if (done) return; sized = true; t = window.setTimeout(() => finish(false), ms); check(); }, 0));
     waiters.add(check); check();
+  });
+}
+
+/** main-thread orbs (no worker): the vendored element sizes its canvas (`_cw`) and draws in the same task (orb-runtime), so a sized,
+    shown orb with a canvas width has drawn; read once a frame while the app is veiled, two frames more for the paint */
+function mainDrawn(scope: Element, ms: number): Promise<boolean> {
+  return new Promise((ok) => {
+    let until = 0;
+    const look = (): void => {
+      const all = [...scope.querySelectorAll<HTMLElement>('orb-avatar')].every((o) => !o.offsetWidth || ((o as unknown as { _cw?: number })._cw ?? 0) > 0);
+      if (all) { requestAnimationFrame(() => requestAnimationFrame(() => ok(true))); return; }
+      if (until && performance.now() > until) { ok(false); return; }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(() => { until = performance.now() + ms; look(); });
   });
 }
 

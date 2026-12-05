@@ -9,7 +9,8 @@ import { data } from '../../data';
 import type { RegionName } from '../../core/bus';
 import type { Tab } from '../../core/types';
 import { els, sh } from './ctx';
-import { updateTitle } from './attention';
+import { attentionFor, updateTitle } from './attention';
+import { mountRest, waiting } from './stages';
 
 export const REGION_ORDER: readonly RegionName[] = ['bar', 'list', 'messages', 'composer', 'panel', 'dock'];
 export const REGION_NAME: Record<RegionName, string> = { bar: 'Title bar', list: 'Sidebar list', messages: 'Conversation', composer: 'Composer', panel: 'Details panel', dock: 'Dock' };
@@ -106,6 +107,10 @@ function attentionTargets(): Array<{ n: HTMLElement; tab: Tab }> {
   return out;
 }
 export function nextAttention(dir: 1 | -1): void {
+  /* what needs you is the store's count (attention.ts, fed by each tab's module, or its `prepare` before it mounts), never the DOM: a
+     tab not mounted yet that the store says needs you is mounted to show what it is */
+  const other: Tab = state.tab === 'session' ? 'bots' : 'session';
+  if (attentionFor(other) > 0 && waiting()) mountRest();
   const list = attentionTargets();
   if (!list.length) { kit.notify('Nothing needs you right now'); return; }
   const cur = list.findIndex((x) => x.n === document.activeElement || x.n.contains(document.activeElement));

@@ -2,10 +2,17 @@
    mark is drawn already and a state change has settled, while the tab switch's own motion still runs. Chromium is the engine that would replay. */
 import { check, scenario } from './harness.mjs';
 
+/* Bots mounts on its first need (shell/stages.ts): each case opens it once and returns to Sessions, so the pane is mounted, then hidden */
+async function mountedThenHidden(page) {
+  await page.click('#hx-tab-bots'); await page.waitForTimeout(900);
+  await page.click('#hx-tab-session'); await page.waitForTimeout(900);
+}
+
 export async function panes(env) {
   const s = scenario(env);
   await s.safe('panes', async () => {
     const page = await s.fresh({ settle: 600 });
+    await mountedThenHidden(page);
     const hidden = await page.evaluate(() => getComputedStyle(document.getElementById('hx-view-bots')).contentVisibility);
     /* while Sessions is in front: a new mark into the Bots view, and a Bots-list row made current (its ground transitions) */
     await page.evaluate(() => {
@@ -35,6 +42,7 @@ export async function panes(env) {
   /* the dock toggled while Bots is hidden: everything in the view, its room's ground strip (a pseudo-element) too, moves from the same lift */
   await s.safe('panes', async () => {
     const page = await s.fresh({ settle: 600 });
+    await mountedThenHidden(page);
     const before = await page.evaluate(() => getComputedStyle(document.querySelector('#hx-view-bots .bt-scroll')).getPropertyValue('--hx-dock-space').trim());
     await page.evaluate(() => __hx.setState({ dock: __hx.state.dock === 'on' ? 'off' : 'on' }));
     await page.waitForTimeout(900);

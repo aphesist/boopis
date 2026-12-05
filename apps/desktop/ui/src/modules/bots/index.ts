@@ -32,7 +32,7 @@ function prepare(): void {
     const p = data().info.preview.has('bots') ? [] : data().bots.snapshot().bots.filter((b) => b.attention), ids = p.map((b) => b.id);
     if (ids.join() !== last) { last = ids.join(); emit('hx:attention', { source: 'bots', tab: 'bots', count: p.length, ids }); }
   };
-  early = data().bots.subscribe((ev) => { if (ev.type === 'bot' || ev.type === 'bot-created' || ev.type === 'bot-archived') count(); });
+  early = data().bots.subscribe((ev) => { if (ev.type !== 'message-text') count(); });   /* a resolved ask clears a bot's attention too */
   setTimeout(() => { if (early) count(); }, 0);
 }
 function wire(): void {

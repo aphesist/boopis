@@ -31,7 +31,7 @@ import { closePalette, openPalette, renderPalette, resetActive, runPal } from '.
 import { cycleRegion, focusRegion, leaderActive, leaderKey, nextAttention, regionOf, rememberFocus, startLeader } from './regions';
 import { getLayout } from '../../core/state';
 import { probeHiddenStyle, stylesHidden } from '../../core/panes';
-import { mountRest, mountStaged, NEEDS_REST, REVEAL_WAIT_MS, showsRest } from './stages';
+import { mountRest, mountStaged, NEEDS_REST, REVEAL_WAIT_MS, showsPending, veiled, wireIntent } from './stages';
 export { mountRest } from './stages';
 /* drawn corners (DESIGN-SYSTEM.md section 8): the shell's surfaces; sheets and menus float, so they are surfaces */
 squircle.auto('.hx-goto', { mode: 'surface' });
@@ -210,7 +210,9 @@ export function boot(): void {
   const app = $('#hx-app');
   sh.app = app;
   /* nothing shows until what the first frame shows is mounted and the dock's orbs have their first frame (stages.ts) */
-  app.classList.add('is-veiled');
+  veiled(app, () => { bootIn(app); });
+}
+function bootIn(app: HTMLElement): void {
   // the floating chrome, the sidebar's head and foot: the v7 kit (chrome.ts)
   drawChrome(app);
   drawSideLists(app);
@@ -260,30 +262,20 @@ export function boot(): void {
   emit('hx:tab', { tab: state.tab, initial: true });
   syncDetails();
   layoutNow(false);
-  /* under the first run's page the app shows only as that page fades (after hx:ready): waiting for the orbs there only held the page
-     longer, a frame over 20 ms each in WebKitGTK on the CPU (J12), so the shell goes two frames after boot, as before */
+  /* under the first run's page the app shows only as that page fades: waiting for the orbs there held the page longer, a frame over
+     20 ms each in WebKitGTK on the CPU (J12), so the shell goes two frames after boot, as before */
   const covered = !!document.querySelector('.hx-first-run');
-  const ready = covered ? new Promise<void>((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }) : orbsDrawn($('#hx-dock', app), REVEAL_WAIT_MS);
-  void ready.then(() => {
+  void (covered ? new Promise<void>((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }) : orbsDrawn($('#hx-dock', app), REVEAL_WAIT_MS)).then(() => {
     /* the frames spent veiled already let the first styles settle: motion comes on with the reveal */
     app.classList.remove('is-veiled', 'is-booting'); emit('hx:ready', { state });
   });
   if (document.fonts && document.fonts.ready) void document.fonts.ready.then(() => queueLayout(false));
 }
 
-/** the Bots stage starts on intent: the pointer or the focus on the Bots tab, before the click or the key that switches */
-function wireIntent(app: HTMLElement): void {
-  const intent = (e: Event): void => {
-    if (!(e.target as Element).closest?.('#hx-tab-bots, [data-rail-tabs] [data-value="bots"]')) return;
-    mountRest(); app.removeEventListener('pointerover', intent); app.removeEventListener('focusin', intent);
-  };
-  app.addEventListener('pointerover', intent, { passive: true }); app.addEventListener('focusin', intent);
-}
-
 function wire(): void {
   const app = sh.app, el = els();
   setStateHooks({
-    apply: () => { if (showsRest()) mountRest(); applyState(); },
+    apply: () => { if (showsPending()) mountRest(); applyState(); },
     after: (changed, patch) => {
       if (changed.includes('tab') && !patch._fromHistory) pushHistory({ tab: state.tab, sel: sh.selection[state.tab] });
       if (changed.some((k) => k === 'left' || k === 'right' || k === 'dock' || k === 'tab')) queueLayout(true);

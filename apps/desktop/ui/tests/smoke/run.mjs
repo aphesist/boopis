@@ -25,6 +25,7 @@ import { firstRun } from './first-run.mjs';
 import { pill } from './pill.mjs';
 import { focusRings } from './focus.mjs';
 import { panes } from './panes.mjs';
+import { firstNeed } from './first-need.mjs';
 import { sweep } from './sweep.mjs';
 
 const require = createRequire(import.meta.url);
@@ -109,6 +110,7 @@ if (want('first-run')) await firstRun(env);
 if (want('pill')) await pill(env);
 if (want('focus')) await focusRings(env);
 if (want('panes')) await panes(env);
+if (want('first-need')) await firstNeed(env);
 if (want('sweep')) await sweep(env);
 if (want('forms')) { await formCards(env); await liveForms(env); await liveRequests(env); }
 
