@@ -14,9 +14,9 @@
    track, inside a row) wins over it, the kit's and, inside an app surface already on the kit, a v6 component's that has not moved yet */
 [data-ui="v7"] :where(:focus) { outline: none; }
 [data-ui="v7"] :where(:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
-/* the ring is the keyboard's (QA A6): after a pointer action a script's focus (a dialog's first page, a menu's trigger after Esc) draws
-   none. `data-modality` is set by the app alone (components/modality.ts), so the lab and the tests draw focus as forced */
-html[data-modality="pointer"] :focus-visible, html[data-modality="pointer"] :has(> :focus-visible) { outline-color: transparent !important; }
+/* the ring is the keyboard's (QA A6): after a pointer action a script's focus draws none. Only the app marks it (modality.ts), so the lab
+   and tests draw focus as forced; the mark is on the focused element and its parent, as one on the root restyled the page at each flip */
+[data-ring-off]:focus-visible, [data-ring-off]:has(> :focus-visible) { outline-color: transparent !important; }
 html[data-modality="pointer"] [data-sq-on]:is([data-sq-mode="clip"], [data-sq-mode="frame"]):focus-visible::after { background: var(--sq-line, transparent); clip-path: var(--sq-edge); }
 
 /* glyphs: the kit's icon set at 16 (18 in the chrome's floating buttons), drawn as the boards draw them (kit.css `.v7 svg.i`): the 1.5

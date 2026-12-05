@@ -12,7 +12,7 @@ const QUERY = { j12: 'firstrun=welcome' };
 const READY = { j12: "!!document.querySelector('.hx-first-run [data-setup]')" };
 const TIMEOUT = { j15: 240 };
 const median = (a) => { const s = a.filter((x) => typeof x === 'number').sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
-const KEYS = ['frames', 'p50', 'p95', 'p99', 'max', 'over16', 'over20', 'pctOver', 'fps', 'scriptMsPerFrame', 'taskMsPerFrame', 'layoutMsPerFrame',
+const KEYS = ['frames', 'p50', 'p95', 'p99', 'max', 'over16', 'over20', 'pctOver', 'overMs', 'fps', 'scriptMsPerFrame', 'taskMsPerFrame', 'layoutMsPerFrame',
   'styleMsPerFrame', 'interactiveMs', 'wallMs'];
 const firstLines = (e) => String(e).split('\n').slice(0, 2).join(' ');
 

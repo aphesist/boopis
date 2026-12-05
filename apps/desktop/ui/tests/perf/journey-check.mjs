@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* Q4 (PLAN.md section 7): the journeys' goals against a red list that can only shrink, and their numbers against a stored baseline,
-   per runner class. Usage and the rule: README.md, "Q4 in CI". */
+   per runner class; it flags, and journey-ab.mjs judges the flags base against head. Usage and the rule: README.md, "Q4 in CI". */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GOALS, NOT_MEASURED } from './journey-goals.mjs';
+import { GOALS, METRICS, metricsFor, NOT_MEASURED, numbersOf, reportedOf, worse } from './journey-goals.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -16,7 +16,6 @@ if (opt('help', false)) {
   --blocking MODE    report, goals or all, or per engine (chromium=goals,webkit-cpu=report); default $Q4_BLOCKING, else report
   --journeys j2,j8   judge only these (default all sixteen; a journey missing from the report is an error)
   --variant NAME     judge this variant of the report (default baseline; slow-panel is the fake regression)
-  --streak FILE      the previous run's clean-run counts (JSON); the new counts are written back to it
   --init             record the baseline from the DIRs: what did not pass, what was n/a, the worst numbers
   --write            lower the red list: an entry goes only if its goal passed in every DIR (refused while anything is new)
   --refresh          re-record the numbers only (refused while any goal is new)`);
@@ -39,18 +38,6 @@ function blockingOf(eng) {
 const GH = !!process.env.GITHUB_ACTIONS;
 const warn = (s) => console.log(GH ? '::warning::' + s : 'warning: ' + s);
 
-/* the numbers held to the baseline, each with its noise floor: a regression is over 10% AND over the floor */
-const tm = (j) => (j.timing && j.timing.runs ? j.timing : null);
-const METRICS = {
-  p95: { get: (j) => tm(j)?.p95, floor: () => 16.7, unit: ' ms' },
-  over20: { get: (j) => tm(j)?.over20, floor: () => 2, unit: ' frames' },
-  /* one point, or two frames' share when a journey is short */
-  pctOver: { get: (j) => tm(j)?.pctOver, floor: (j) => Math.max(1, 200 / (tm(j)?.frames || 200)), unit: '%' },
-  g3: { get: (j) => tm(j)?.g3?.maxOverMedian, floor: () => 0.5, unit: 'x' },
-  /* G4's counts over 10 s at rest, the orbs' drift excepted; exact, so any growth counts */
-  g4: { get: (j) => { const g = j.rest?.g4; return g ? g.other.raf + g.other.timers + g.other.ports + g.infinite : undefined; }, floor: () => 0, unit: '' }
-};
-const numbersOf = (j) => Object.fromEntries(Object.entries(METRICS).map(([k, m]) => [k, m.get(j)]).filter(([, v]) => typeof v === 'number'));
 const statesOf = (j) => Object.fromEntries(Object.entries(GOALS).map(([g, f]) => [g, j ? f(j) : 'error']));
 const isFlaky = (v) => typeof v === 'string' && v.startsWith('flaky');
 const flakyOk = (v) => /^flaky: \S/.test(v);
@@ -84,7 +71,7 @@ function record(eng) {
     const seen = {};
     for (const { base } of runs) {
       for (const [g, s] of Object.entries(statesOf(base[n]))) (seen[g] ??= []).push(s);
-      for (const [k, v] of Object.entries(base[n] ? numbersOf(base[n]) : {})) (numbers[n] ??= {})[k] = Math.max(numbers[n]?.[k] ?? -Infinity, v);
+      for (const [k, v] of Object.entries(base[n] ? { ...numbersOf(base[n], eng, n), ...reportedOf(base[n], eng, n) } : {})) (numbers[n] ??= {})[k] = Math.max(numbers[n]?.[k] ?? -Infinity, v);
     }
     for (const [g, all] of Object.entries(seen)) {
       const k = n + ' ' + g, s = all.filter((x) => x !== 'n/a'), bad = [...new Set(s.filter((x) => NOT_PASS.has(x)))];
@@ -100,18 +87,26 @@ function record(eng) {
     runs: `${runs.length} runs (timing median of ${runs.map((x) => x.r.repeat).join('/')}; ${r0.passes.join(',')})`, red, numbers };
 }
 
-/* one run against the baseline: goal findings block in goals and all, stale entries warn, numbers block in all */
-function judge(base, b, r) {
-  const o = { goals: [], findings: [], stale: [], notes: [], regressions: [], improved: [], flaky: [] };
+/* one run against the baseline. items: what the A/B judges (journey-ab.mjs), a goal finding, a flaky goal not passing, a regression */
+function judge(base, b, r, eng) {
+  const o = { goals: [], findings: [], stale: [], notes: [], regressions: [], improved: [], flaky: [], items: [] };
+  const item = (j, kind, what, x) => o.items.push({ j, kind, what, ...x });
   const na = new Set(b.na || []);
   for (const n of NAMES) {
     for (const [g, s] of Object.entries(statesOf(base[n]))) {
       const k = n + ' ' + g, v = b.red[k];
       o.goals.push({ k, s, listed: v || null });
-      if (s === 'n/a') { if (!na.has(k)) o.findings.push(`${k}: n/a now, applicable in the baseline (a pass missing?)`); continue; }
-      if (s === 'error') { if (v !== 'error') o.findings.push(`${k}: error` + (base[n] ? '' : ' (journey missing from the report)')); continue; }
-      if (isFlaky(v)) { o.flaky.push(`${k}: ${s} (${v})`); if (!flakyOk(v)) o.findings.push(`${k}: flaky with no reason or LEDGER id`); continue; }
-      if (!v) { if (NOT_PASS.has(s)) o.findings.push(`${k}: ${s} (new)`); continue; }
+      /* an error, a missing pass or a bare flaky is a broken run or list, not a timing question: real at once, never rerun */
+      const hard = (t) => { o.findings.push(t); item(n, 'goal', g, { state: s, src: 'hard', text: t }); };
+      if (s === 'n/a') { if (!na.has(k)) hard(`${k}: n/a now, applicable in the baseline (a pass missing?)`); continue; }
+      if (s === 'error') { if (v !== 'error') hard(`${k}: error` + (base[n] ? '' : ' (journey missing from the report)')); continue; }
+      if (isFlaky(v)) {
+        o.flaky.push(`${k}: ${s} (${v})`);
+        if (!flakyOk(v)) hard(`${k}: flaky with no reason or LEDGER id`);
+        else if (s !== 'pass') item(n, 'goal', g, { state: s, src: 'flaky', text: `${k}: ${s} (${v})` });
+        continue;
+      }
+      if (!v) { if (NOT_PASS.has(s)) { o.findings.push(`${k}: ${s} (new)`); item(n, 'goal', g, { state: s, src: 'new', text: `${k}: ${s} (new)` }); } continue; }
       if (s === 'pass') o.stale.push(`${k}: pass now, listed ${v} (lower with --write once it passes in every run)`);
       else if (s !== v) o.notes.push(`${k}: ${s} now, listed ${v}`);
     }
@@ -121,12 +116,18 @@ function judge(base, b, r) {
   for (const n of NAMES) {
     const was = b.numbers[n]; if (!was || !base[n]) continue;
     for (const [m, v0] of Object.entries(was)) {
-      const v = METRICS[m]?.get(base[n]); if (typeof v !== 'number') continue;
-      const fl = METRICS[m].floor(base[n]), u = METRICS[m].unit, d = +(v - v0).toFixed(2);
-      if (v > v0 * 1.1 && d > fl) o.regressions.push(`${n} ${m}: ${v0} -> ${v}${u} (+${d}, over 10% and the ${+fl.toFixed(2)}${u} floor)`);
-      else if (v < v0 / 1.1 && -d > fl) o.improved.push(`${n} ${m}: ${v0} -> ${v}${u}`);
+      if (!metricsFor(eng, n).includes(m)) continue;
+      const v = METRICS[m].get(base[n]); if (typeof v !== 'number') continue;
+      const u = METRICS[m].unit, w = worse(m, v0, v, base[n]);
+      if (w.worse) {
+        o.regressions.push(`${n} ${m}: ${v0} -> ${v}${u} (+${w.d}, over 10% and the ${w.fl}${u} floor)`);
+        if (o.comparable) item(n, 'number', m, { src: 'regression', was: v0, now: v, rel: v0 ? v / v0 : Infinity, text: o.regressions.at(-1) });
+      } else if (w.better) o.improved.push(`${n} ${m}: ${v0} -> ${v}${u}`);
     }
   }
+  /* L-code-30's reported numbers, beside their baseline, never held */
+  o.reported = NAMES.flatMap((n) => Object.entries(base[n] ? reportedOf(base[n], eng, n) : {})
+    .map(([m, v]) => `${n} ${m} ${v}${METRICS[m].unit}` + (b.numbers[n]?.[m] !== undefined ? ` (baseline ${b.numbers[n][m]})` : '')));
   return o;
 }
 
@@ -151,13 +152,13 @@ for (const eng of engines) {
   if (!existsSync(baseFile(eng))) {
     warn(`q4 ${eng}: no baseline for runner class ${cls} (${baseFile(eng)}); the candidate is ${cand}`);
     summary.push(`### Q4 ${eng}: no baseline for \`${cls}\`; the candidate is in the artefact (\`baseline/${cls}/\`)`);
-    if (block !== 'report') failed = true;
+    writeFileSync(join(dirs[0], `q4-check-${eng}.json`), JSON.stringify({ engine: eng, version: r.engine, cls, block, variant, noBaseline: true, items: [] }));
     continue;
   }
   const b = readJson(baseFile(eng));
-  const o = judge(base, b, r);
+  const o = judge(base, b, r, eng);
   if (mode) {
-    const runs = dirs.map((d) => load(d, eng).base), all = runs.map((x) => judge(x, b, r));
+    const runs = dirs.map((d) => load(d, eng).base), all = runs.map((x) => judge(x, b, r, eng));
     const bad = all.flatMap((x) => x.findings);
     if (bad.length) { console.error(`q4 ${eng}: --${mode} refused: ${bad.length} goal findings in the runs; fix them, nothing was written`); bad.forEach((x) => console.error('  ' + x)); failed = true; continue; }
     if (mode === 'write') {
@@ -181,38 +182,27 @@ for (const eng of engines) {
   const nm = Object.entries(NOT_MEASURED).filter(([k]) => !(k === 'R10 webkit' && !eng.startsWith('webkit')));
   for (const [k, why] of nm) console.log(`not measured yet: ${k}: ${why}`);
   if (o.drift) warn(`q4 ${eng}: ${o.drift}`);
+  if (o.reported.length) console.log('reported, not held (L-code-30): ' + o.reported.join('; '));
   for (const x of o.flaky) console.log('flaky: ' + x);
   for (const x of o.notes) console.log('note: ' + x);
   for (const x of o.improved) console.log('improved: ' + x + ' (re-record with --refresh to hold it)');
   for (const x of o.stale) warn('stale: ' + x);
-  const holdGoals = block !== 'report', holdNumbers = block === 'all' && o.comparable;
-  for (const x of o.findings) console.error((holdGoals ? 'finding: ' : 'finding (reported): ') + x);
-  for (const x of o.regressions) console.error((holdNumbers ? 'regression: ' : 'regression (reported): ') + x);
-  /* a clean run has no goal finding (or, for numbers, no regression); the counts gate each step of the phase-in (README) */
-  const clean = { goals: !o.findings.length, numbers: !o.findings.length && !o.regressions.length };
-  let streak = null;
-  if (opt('streak', false)) {
-    const f = String(opt('streak')), prev = existsSync(f) ? readJson(f) : { goals: 0, numbers: 0, runs: 0 };
-    streak = { goals: clean.goals ? prev.goals + 1 : 0, numbers: clean.numbers ? prev.numbers + 1 : 0, runs: prev.runs + 1 };
-    mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify(streak) + '\n');
-  }
-  /* the journeys to run again: CI fails only on a finding that comes back; past four flagged, a retry would not change the verdict */
-  const flagged = [...new Set([...(holdGoals ? o.findings : []), ...(holdNumbers ? o.regressions : [])].map((x) => x.split(' ')[0]))].sort(byKey);
-  if (flagged.length && flagged.length <= 4) writeFileSync(join(dirs[0], `q4-retry-${eng}.txt`), flagged.join(',') + '\n');
-  else if (flagged.length) console.error(`q4 ${eng}: ${flagged.length} journeys flagged: no retry`);
-  writeFileSync(join(dirs[0], `q4-check-${eng}.json`), JSON.stringify({ engine: eng, version: r.engine, cls, block, clean, streak, flagged, ...o }, null, 1));
-  if (flagged.length) failed = true;
-  console.log(`q4 ${eng}: ${o.findings.length} goal findings, ${o.stale.length} stale, ${o.regressions.length} number regressions` +
-    (streak ? `; clean runs in a row: goals ${streak.goals}, numbers ${streak.numbers}` : ''));
+  for (const x of o.findings) console.error('finding: ' + x);
+  for (const x of o.regressions) console.error('regression' + (o.comparable ? ': ' : ' (reported): ') + x);
+  /* the verdict is journey-ab.mjs's: it reruns these base against head and decides what is real, what fails and the clean-run count */
+  writeFileSync(join(dirs[0], `q4-check-${eng}.json`), JSON.stringify({ engine: eng, version: r.engine, cls, block, variant, ...o }, null, 1));
+  const js = [...new Set(o.items.map((x) => x.j))];
+  console.log(`q4 ${eng}: ${o.findings.length} goal findings, ${o.flaky.filter((x) => !x.includes(': pass (')).length} flaky not passing, ` +
+    `${o.stale.length} stale, ${o.regressions.length} number regressions; ${o.items.length} items flagged in ${js.length} journeys (${js.join(',') || 'none'})`);
   const notPassing = o.goals.filter((x) => NOT_PASS.has(x.s)).map((x) => `${x.k} ${x.s}${x.listed ? '' : ' (new)'}`);
   summary.push(`### Q4 ${eng} (${r.engine}), blocking: ${block}`, '', '| goal | pass | not passing | n/a | listed |', '|---|---|---|---|---|',
     ...rows.map((x) => '| ' + x.join(' | ') + ' |'), '',
-    `This run: ${clean.goals ? 'clean' : 'not clean'} on goals, ${clean.numbers ? 'clean' : 'not clean'} on numbers.` +
-      (streak ? ` Clean runs in a row on this branch: goals ${streak.goals}, numbers ${streak.numbers}.` : ''),
+    `First pass: ${o.items.length} items flagged in ${js.length} journeys; the A/B below judges them.`,
     `Red list ${Object.keys(b.red).length} (${flakyN} flaky). Findings: ${o.findings.join('; ') || 'none'}. Regressions: ${o.regressions.join('; ') || 'none'}.`,
+    ...(o.reported.length ? [`Reported, not held (L-code-30): ${o.reported.join('; ')}.`] : []),
     `Stale: ${o.stale.map((x) => x.split(':')[0]).join(', ') || 'none'}. Not measured yet: ${nm.map(([k]) => k).join(', ')}.`, '',
     `<details><summary>Every goal not passing (${notPassing.length})</summary>\n\n${notPassing.join('<br>')}\n</details>`,
-    `<details><summary>Numbers (baseline ${b.recorded})</summary>\n\n${NAMES.map((n) => base[n] ? `${n}: ${JSON.stringify(numbersOf(base[n]))}` : '').filter(Boolean).join('<br>')}\n</details>`, '');
+    `<details><summary>Numbers (baseline ${b.recorded})</summary>\n\n${NAMES.map((n) => base[n] ? `${n}: ${JSON.stringify({ ...numbersOf(base[n], eng, n), ...reportedOf(base[n], eng, n) })}` : '').filter(Boolean).join('<br>')}\n</details>`, '');
 }
 if (summary.length && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join('\n') + '\n');
 process.exit(failed ? 1 : 0);

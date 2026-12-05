@@ -61,3 +61,32 @@ export const NOT_MEASURED = {
   'G4 CPU': 'CPU under 1% at rest with six bots in view: J15 counts callbacks, not CPU time (L-code-28)',
   'R10 webkit': 'reduced motion in WebKitGTK: the runner cannot set prefers-reduced-motion (L-code-25)'
 };
+
+/* the numbers Q4 holds, each with its noise floor: a regression is over 10% AND over the floor (README.md, "Q4 in CI") */
+const tm = (j) => (j && j.timing && j.timing.runs ? j.timing : null);
+const FRAME = 16.7;
+export const METRICS = {
+  p95: { get: (j) => tm(j)?.p95, floor: () => FRAME, unit: ' ms' },
+  p99: { get: (j) => tm(j)?.p99, floor: () => FRAME, unit: ' ms' },
+  over20: { get: (j) => tm(j)?.over20, floor: () => 2, unit: ' frames' },
+  /* one point, or two frames' share when a journey is short */
+  pctOver: { get: (j) => tm(j)?.pctOver, floor: (j) => Math.max(1, 200 / (tm(j)?.frames || 200)), unit: '%' },
+  /* time over budget: the milliseconds past 16.7 summed over the frames that missed it */
+  overMs: { get: (j) => tm(j)?.overMs, floor: () => FRAME, unit: ' ms' },
+  g3: { get: (j) => tm(j)?.g3?.maxOverMedian, floor: () => 0.5, unit: 'x' },
+  /* G4's counts over 10 s at rest, the orbs' drift excepted; exact, so any growth counts */
+  g4: { get: (j) => { const g = j && j.rest?.g4; return g ? g.other.raf + g.other.timers + g.other.ports + g.infinite : undefined; }, floor: () => 0, unit: '' }
+};
+/* L-code-30: WebKitGTK's rAF is uncapped under Xvfb, so cheaper scroll frames mean more of them; frame counts and share are reported there */
+export const WEBKIT_SCROLL = ['j4', 'j8', 'j13'];
+export const metricsFor = (eng, n) => (String(eng).startsWith('webkit') && WEBKIT_SCROLL.includes(n) ? ['p95', 'p99', 'overMs', 'g3'] : ['p95', 'over20', 'pctOver', 'g3', 'g4']);
+/* L-code-30: there frame counts and share stay reported numbers, recorded by --init and printed, never held */
+export const reportedFor = (eng, n) => (String(eng).startsWith('webkit') && WEBKIT_SCROLL.includes(n) ? ['over20', 'pctOver'] : []);
+const pick = (j, ks) => Object.fromEntries(ks.map((k) => [k, METRICS[k].get(j)]).filter(([, v]) => typeof v === 'number'));
+export const numbersOf = (j, eng, n) => pick(j, metricsFor(eng, n));
+export const reportedOf = (j, eng, n) => pick(j, reportedFor(eng, n));
+/* one number over its baseline: over 10% and over its floor */
+export function worse(m, v0, v, j) {
+  const fl = METRICS[m].floor(j), d = +(v - v0).toFixed(2);
+  return { worse: v > v0 * 1.1 && d > fl, better: v < v0 / 1.1 && -d > fl, d, fl: +fl.toFixed(2) };
+}

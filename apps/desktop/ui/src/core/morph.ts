@@ -18,8 +18,8 @@ const keyOf = (n: Node): string | null => {
 const same = (a: Node, b: Node): boolean => a.nodeType === b.nodeType && a.nodeName === b.nodeName && keyOf(a) === keyOf(b);
 
 /* attributes the kit's runtimes write on elements a view drew (the squircle's corners, the scroll area's flags, the tooltip's link, an
-   orb's glance): kept when the markup does not name them */
-const RUNTIME = /^(data-sq-|data-more-|data-scrolling$|data-glance$|data-lab-|aria-describedby$|role$)/;
+   orb's glance, the focus ring's pointer mark): kept when the markup does not name them */
+const RUNTIME = /^(data-sq-|data-more-|data-scrolling$|data-glance$|data-lab-|data-ring-off$|aria-describedby$|role$)/;
 /* the motion primitives' state: never written or removed by a patch, either way (a drawer stays open, an exit keeps running); and the
    `hidden` presence puts an element away with, the `open` of a dialog it shows, the `inert` of a closing drawer */
 const MOTION = /^(data-presence|data-drawer|data-leaving|data-built|data-dip)$/;
