@@ -1,6 +1,6 @@
 /* Playwright smoke: boot without console errors, the four theme presets (and their contrast), the keyboard walk-through
    (KEYMAP.md), the owner's decisions and the dock's gestures, and an axe scan with zero violations.
-   `node tests/smoke/run.mjs [boot|ground|themes|keys|owner|live|forms|mods|controls|store|corners|concentric|dock-empty|dock-motion|dock-presence|lab-probe|details|thread|newbot|orbs|first-run|pill|focus|axe]` runs one part. Exit code 1 on any failure. */
+   `node tests/smoke/run.mjs [boot|ground|themes|keys|owner|live|forms|mods|controls|store|corners|concentric|dock-empty|dock-motion|dock-presence|lab-probe|details|thread|newbot|orbs|first-run|pill|focus|sweep|axe]` runs one part. Exit code 1 on any failure. */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { check, errorsAll, results, scenario, start } from './harness.mjs';
@@ -24,6 +24,7 @@ import { orbsStay } from './orbs-stay.mjs';
 import { firstRun } from './first-run.mjs';
 import { pill } from './pill.mjs';
 import { focusRings } from './focus.mjs';
+import { sweep } from './sweep.mjs';
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -102,6 +103,7 @@ if (want('orbs')) await orbsStay(env);
 if (want('first-run')) await firstRun(env);
 if (want('pill')) await pill(env);
 if (want('focus')) await focusRings(env);
+if (want('sweep')) await sweep(env);
 if (want('forms')) { await formCards(env); await liveForms(env); await liveRequests(env); }
 
 if (want('axe')) {
