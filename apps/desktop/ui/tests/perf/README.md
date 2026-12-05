@@ -249,8 +249,8 @@ separate a change from the runner's noise; a base build measured beside head in 
 - A goal is real only if head misses it (fail, unknown or error) in at least 4 of 5 rounds and base in at most 1. The states come
   from `journey-goals.mjs`, as in the first pass. A base round that errored, or rounds missing, cannot clear an item: it stays real.
 - A number is real only if head's median of the five rounds is over base's by 10% AND by the floor above. The lead's one-frame
-  floor for frames over 20 ms in the A/B was replayed against known noise (same build on both sides) and called three Chromium
-  pairs real (J2 and J14, 0 to 2 frames), so the 2-frame floor stays.
+  floor for frames over 20 ms in the A/B was replayed against known noise (same build on both sides) and called 8 of 192 Chromium
+  pairs real (J2, J9, J14; 3 with two frames), so the 2-frame floor stays.
 - `fails on base too`: both sides miss a goal in 2 rounds or more, or base and head are both over the stored baseline number.
   Real for an unlisted goal (it must pass), for a listed flaky goal that passed in no round (L-code-32: a failure, not flaky), and
   for a number when the stored baseline file was already in base (or that is unknown); a flaky goal that passed somewhere is
