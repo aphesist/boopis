@@ -824,9 +824,9 @@ function mount(slot: HTMLElement): void {
   build(slot);
   S.mounted = true;
   X.root.style.visibility = 'hidden'; X.root.setAttribute('inert', ''); X.root.setAttribute('aria-hidden', 'true');
-  layoutRow(true);
-  follow(false);
-  emitDock();
+  /* the end slots' fonts may not be in yet (the app's first view loads them): the dock is not painted until they are, so its first width is its real one */
+  const fonts = P.fontsIn(X.dock); if (fonts) { X.dock.style.visibility = 'hidden'; void fonts.then(() => { X.dock.style.visibility = ''; P.forgetWidths(); layoutRow(true); }); }
+  layoutRow(true); follow(false); emitDock();
 
   X.root.addEventListener('click', onClick);
   X.root.addEventListener('keydown', onKey);

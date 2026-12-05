@@ -61,6 +61,7 @@ export const dockLog = (log: readonly DockLine[], name: string): string =>
 let ctx: CanvasRenderingContext2D | null | undefined;
 const widths = new Map<string, number>();
 const sans = (): string => (typeof document !== 'undefined' && getComputedStyle(document.documentElement).getPropertyValue('--sans').trim()) || "'Geist', system-ui, sans-serif";
+const fontOf = (size: number, weight: number): string => weight + ' ' + size + 'px ' + sans();
 /** a line of text's width in px at `size` and `weight` in the UI's sans; without a canvas (a test's jsdom) a generous estimate */
 export function textWidth(text: string, size: number, weight = 400, track = 0, estimate = false): number {
   /* the estimate: about what a line of the UI's sans takes (Geist averages near 0.5 em), from the words alone; it never
@@ -70,13 +71,27 @@ export function textWidth(text: string, size: number, weight = 400, track = 0, e
   const had = widths.get(key); if (had != null) return had;
   if (ctx === undefined) { try { ctx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null; } catch { ctx = null; } }
   let w = text.length * size * 0.56;
-  if (ctx) { ctx.font = weight + ' ' + size + 'px ' + sans(); w = ctx.measureText(text).width; }
+  if (ctx) { ctx.font = fontOf(size, weight); w = ctx.measureText(text).width; }
   w += track * size * text.length;
   widths.set(key, w);
   return w;
 }
 /** forget measured widths (the fonts arrived: the same words now take their real width) */
 export const forgetWidths = (): void => { widths.clear(); };
+/** null when the faces the end slots are measured in (and `el` draws its words in) are loaded; else a promise that settles once they
+    are, or after `ms`, so a first draw can wait for its real widths without waiting long */
+export function fontsIn(el: Element | null, ms = 300): Promise<void> | null {
+  const f = typeof document !== 'undefined' ? document.fonts as FontFaceSet | undefined : undefined;
+  if (!f?.load || !f.check) return null;
+  /* fail open: a font check that throws or a load that fails never keeps the dock from showing */
+  try {
+    const fam = el ? getComputedStyle(el).fontFamily : '';
+    const faces = [400, 500].flatMap((wt) => [fontOf(13, wt), ...(fam ? [wt + ' 13px ' + fam] : [])]);
+    if (faces.every((x) => f.check(x))) return null;
+    const loads = Promise.all(faces.map((x) => f.load(x))).then(() => undefined, () => undefined);
+    return Promise.race([loads, new Promise<void>((r) => { setTimeout(r, ms); })]);
+  } catch { return null; }
+}
 const SLACK = 4;
 /** what the end slots and "N more" take for their words: the ask pill ("nina needs you"), a hovered bot's name and state, "N more" */
 export function dockLabels(o: { compact?: boolean; ask?: string | null; cap?: { name: string; state: string } | null; more?: number | null; /** from the words alone (`textWidth`'s estimate): how many bots fit is counted this way, so it never changes with the fonts */ estimate?: boolean }): { slot: number; more: number } {

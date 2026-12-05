@@ -653,7 +653,7 @@ def presence_state(p: Page) -> dict:
     return p.run(
         "const d = document.querySelector('#hx-dock .dk'), s = __hx.dock().state;"
         "return {shown: s.shown, 'in': d.hasAttribute('data-in'), inert: d.inert, mode: d.dataset.mode,"
-        " hidden: getComputedStyle(d).visibility === 'hidden', setting: __hx.state.dock,"
+        " hidden: getComputedStyle(d.querySelector('.k7-dock')).visibility === 'hidden', setting: __hx.state.dock,"
         " bots: [...d.querySelectorAll('.k7-dock__orb:not([data-out])')].map((b) => b.dataset.bot)}"
     )
 
