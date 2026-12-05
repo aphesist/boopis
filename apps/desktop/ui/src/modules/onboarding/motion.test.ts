@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /* The first run's motion (motion.ts): the travels and the morph take the spec's times from the tokens (ONBOARDING.md, Motion spec). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { assemble, flyIn, keepSpeaker, landed, landedAll, morphMark } from './motion';
+import { emit } from '../../core/bus';
+import { assemble, flyIn, keepSpeaker, landed, landedAll, morphMark, openApp } from './motion';
 
 const mode = vi.hoisted(() => ({ reduced: false }));
 vi.mock('../../core/dom', async (real) => ({ ...(await real<typeof import('../../core/dom')>()), reduced: () => mode.reduced }));
@@ -10,7 +11,9 @@ const TOKENS: Record<string, string> = {
   '--dur-pick': '660ms', '--dur-land': '680ms', '--pick-arc': '40px', '--dur-morph': '380ms', '--dur-morph-fade': '110ms', '--delay-morph-body': '200ms',
   '--delay-morph-fade': '220ms', '--delay-morph-wake': '600ms', '--delay-morph-happy': '900ms', '--delay-morph-tab': '1300ms', '--dur-hold': '1000ms',
   '--spring': 'cubic-bezier(.22, 1, .36, 1)', '--ease-travel': 'cubic-bezier(.32, 0, .12, 1)', '--dur-travel': '640ms', '--dur-1': '120ms',
-  '--dur-2': '200ms', '--dur-3': '300ms', '--orb-main': '44px', '--sp-4': '16px', '--sp-7': '48px', '--dur-dip-edge': '90ms', '--dur-dip-gap': '60ms'
+  '--dur-2': '200ms', '--dur-3': '300ms', '--orb-main': '44px', '--sp-4': '16px', '--sp-7': '48px', '--dur-dip-edge': '90ms', '--dur-dip-gap': '60ms',
+  '--delay-open-side': '0ms', '--delay-open-pill': '0ms', '--delay-open-composer': '0ms', '--delay-open-words': '0ms', '--stagger': '20ms', '--sp-1': '4px', '--sp-2': '8px',
+  '--ease-sharp': 'ease', '--ease-out': 'ease-out'
 };
 type Call = { el: Element; keyframes: Keyframe[]; o: KeyframeAnimationOptions };
 let calls: Call[];
@@ -138,5 +141,49 @@ describe('story: one speaker, and the team assembling', () => {
     await done;
     expect(document.querySelector('.hx-ob-born'), 'gone once it has landed').toBeNull();
     await Promise.resolve(); expect(all, 'and goes on once it has landed').toBe(true);
+  });
+});
+
+/* O-M6b's hand-off waits up to --dur-hold for mark A, the logomark of the new session's canvas. Where the app opens on an existing session
+   (the e2e mock has no launch controls, so its session view never draws a canvas; an upgrader has sessions) there is no mark A to wait for. */
+describe('story: the app opens round the speaker (O-M6b)', () => {
+  const ready = (): void => { emit('hx:ready', { state: {} } as never); vi.advanceTimersByTime(20); };
+  const setup = (): { root: HTMLElement; part: HTMLElement; app: HTMLElement } => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="hx-app" class="is-booting"><div id="hx-side"></div><div id="hx-view-session" class="is-active"><div class="ss-new"><div class="ss-new__canvas"></div></div></div></div>' +
+      '<div class="hx-first-run"><section class="k7-setup"><div data-kit-part="SetupMark"><boopis-logo></boopis-logo></div><h1>Hi</h1></section></div>');
+    const root = document.querySelector<HTMLElement>('.hx-first-run') as HTMLElement, part = root.querySelector<HTMLElement>('[data-kit-part]') as HTMLElement;
+    box(part, 96); box(part.querySelector('boopis-logo') as Element, 96);
+    return { root, part, app: document.getElementById('hx-app') as HTMLElement };
+  };
+  const markA = (app: HTMLElement): HTMLElement => {
+    const a = document.createElement('div'); a.className = 'k7-logomark'; a.innerHTML = '<boopis-logo></boopis-logo>'; box(a.firstElementChild as Element, 48);
+    app.querySelector('.ss-new__canvas')?.append(a); return a;
+  };
+  const travel = (part: HTMLElement): Call | undefined => calls.find((c) => c.el === part && c.o.duration === 680);
+  it('mark A there at the shell\'s first frame: the speaker travels into it for 680 from 120, with no waiting out the hold', () => {
+    const { root, part, app } = setup(); const a = markA(app);
+    openApp(root); ready();
+    expect(travel(part)?.o).toMatchObject({ delay: 120, easing: TOKENS['--ease-travel'], fill: 'forwards' });
+    expect(String(travel(part)?.keyframes[1]?.transform)).toMatch(/scale\(0\.5\)/);
+    expect(a.style.visibility, 'mark A shows the frame the speaker lands').toBe('hidden');
+    vi.advanceTimersByTime(800); expect(root.isConnected).toBe(false); expect(a.style.visibility).toBe('');
+  });
+  it('mark A drawn within the hold (the canvas draws as its data comes) still gets the travel', () => {
+    const { root, part, app } = setup();
+    openApp(root); ready();
+    vi.advanceTimersByTime(400); expect(travel(part), 'still waiting').toBeUndefined();
+    markA(app); vi.advanceTimersByTime(20);
+    expect(travel(part)).toBeTruthy();
+  });
+  it('no canvas (the app opens on an existing session): the hold is waited out whole, then the parts fade and the speaker with them, with no travel', () => {
+    const { root, part, app } = setup();
+    app.querySelector('.ss-new')?.setAttribute('hidden', '');
+    openApp(root); ready();
+    vi.advanceTimersByTime(960); expect(calls.some((c) => c.el === part), 'nothing has moved before the hold is up').toBe(false);
+    expect(root.isConnected).toBe(true);
+    vi.advanceTimersByTime(60);
+    expect(travel(part)).toBeUndefined();
+    expect(calls.find((c) => c.el === part)?.o).toMatchObject({ duration: 120, fill: 'forwards' });
+    vi.advanceTimersByTime(200); expect(root.isConnected).toBe(false);
   });
 });

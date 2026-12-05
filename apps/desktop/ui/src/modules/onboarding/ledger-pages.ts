@@ -2,15 +2,30 @@
    one page a returning user gets in place of the first run. setup.ts draws them; their looks are the kit's (SetupPage, Steps, Block). */
 import { kit } from '@boopis/ui';
 import type { SetupPageOpts } from '@boopis/ui';
+import { data } from '../../data';
+import { latestOf } from '../bots/team-card';
 import type { Answers } from './ledger';
 
 type Page = Omit<SetupPageOpts, 'windowParts'>;
 export const receipts = (lines: readonly string[]): string => '<div class="hx-fr__rcpts">' + kit.html.steps(lines.map((text) => ({ text, state: 'done' as const }))) + '</div>';
 
+/* the built plan's title as the host has it now (a rename shows), by the plan's hash; `null`: the host has no such plan, so the line is left out */
+const titles = new Map<string, string | null>();
+/** ask the host for the plan's title again; true when it changed, so what shows it is drawn again. A host that cannot say keeps what was known */
+export async function refreshPlanTitle(a: Answers): Promise<boolean> {
+  const hash = a.planHash;
+  if (!hash) return false;
+  const list = await Promise.resolve().then(() => data().teamPlans?.list()).catch(() => undefined);
+  if (!list) return false;
+  const now = list.find((p) => p.hash === latestOf(hash, list))?.title ?? null, was = titles.get(hash);
+  titles.set(hash, now);
+  return was !== now;
+}
 /** O-X01's receipt, the same on its three surfaces (the setup page, the canvas, the boopis bot's chat): the model setup connected, then the
-    plan and the name once each has been chosen; what is not chosen is not there */
+    plan (its title now) and the name once each has been chosen; what is not chosen is not there. The plan's title is read after `refreshPlanTitle` */
 export function resumeLines(a: Answers): string[] {
-  return [...(a.model ? ['Connected: ' + a.model] : []), ...(a.planTitle ? ['Plan: ' + a.planTitle] : []), ...(a.name ? ['Name: ' + a.name] : [])];
+  const plan = a.planHash ? titles.get(a.planHash) ?? null : null;
+  return [...(a.model ? ['Connected: ' + a.model] : []), ...(plan ? ['Plan: ' + plan] : []), ...(a.name ? ['Name: ' + a.name] : [])];
 }
 export const resumeReceipts = (a: Answers): string => { const lines = resumeLines(a); return lines.length ? receipts(lines) : ''; };
 

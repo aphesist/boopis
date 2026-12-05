@@ -4,17 +4,19 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runFirstRun } from './setup';
 import { ledger, markSetup, olderRecord, saveAnswers, savedStep, saveStep, setupMark, VERSION, writeLedger } from './ledger';
-import { resumeLines, returningPage } from './ledger-pages';
+import { refreshPlanTitle, resumeLines, returningPage } from './ledger-pages';
 import { returningOf } from './returning';
 import { botsAt, mountBotsPart } from './bots';
 import { AT_MODELS, DONE, FOUND, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 import { canvasResume, firstRunStep } from '../session/new';
 import { launchCanvas } from '../session/s0';
 import { setProvider } from '../../data';
-import type { DataProvider } from '../../data';
+import type { DataProvider, TeamPlan } from '../../data';
 import type { LaunchView } from '../session/s0';
 import type { WindowControls } from '../../host/window-controls';
 
+const plan = (title: string, hash = 'p-crew'): TeamPlan => ({ hash, title, state: 'applied' } as TeamPlan);
+const plansOf = (list: TeamPlan[]): DataProvider => ({ teamPlans: { list: () => Promise.resolve([...list]) } } as unknown as DataProvider);
 const tick = (ms = 0): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const flush = async (): Promise<void> => { for (let i = 0; i < 4; i++) await tick(100); };
 const controls: WindowControls = { attach: () => () => undefined } as unknown as WindowControls;
@@ -59,12 +61,39 @@ describe('scene: O-X01 on a setup page', { timeout: 15000 }, () => {
     expect([...document.querySelectorAll('[data-setup]')].map((b) => b.textContent?.trim())).toEqual(['Pick up', 'Start again', 'Finish later']);
   });
   it('adds the plan and the name once each has been chosen, and nothing for what is not', async () => {
-    markSetup('started'); saveAnswers({ model: 'Claude', planTitle: 'A small crew', name: 'Alex' });
+    setProvider(plansOf([plan('A small crew')]));
+    markSetup('started'); saveAnswers({ model: 'Claude', planHash: 'p-crew', name: 'Alex' });
     open({ later: new Set(['drafts']), guided: true });
     await flush();
     expect([...document.querySelectorAll('.hx-fr__rcpts .k7-step__text')].map((t) => t.textContent)).toEqual(['Connected: Claude', 'Plan: A small crew', 'Name: Alex']);
-    expect(resumeLines({ model: 'Claude', name: null, planTitle: null }), 'unchosen items are absent, not placeholders').toEqual(['Connected: Claude']);
-    expect(resumeLines({ planTitle: 'A small crew' })).toEqual(['Plan: A small crew']);
+    expect(resumeLines({ model: 'Claude', name: null, planHash: null }), 'unchosen items are absent, not placeholders').toEqual(['Connected: Claude']);
+    expect(resumeLines({ planHash: 'p-crew' }), 'the plan is read from the host by its hash').toEqual(['Plan: A small crew']);
+  });
+  it('names the plan as the host calls it now: a rename shows, and a plan that is gone leaves the line out', async () => {
+    const list = [plan('A small crew', 'p-rename')];
+    setProvider(plansOf(list));
+    expect(await refreshPlanTitle({ planHash: 'p-rename' })).toBe(true);
+    expect(await refreshPlanTitle({ planHash: 'p-rename' }), 'nothing changed: nothing to draw again').toBe(false);
+    list[0] = plan('The release crew', 'p-rename');
+    expect(await refreshPlanTitle({ planHash: 'p-rename' })).toBe(true);
+    expect(resumeLines({ model: 'Claude', planHash: 'p-rename' })).toEqual(['Connected: Claude', 'Plan: The release crew']);
+    list.splice(0, 1, { ...plan('The release crew', 'p-rename'), successor: 'p-rename-2' }, { ...plan('The crew, again', 'p-rename-2'), hash: 'p-rename-2', retryOf: 'p-rename' });
+    expect(await refreshPlanTitle({ planHash: 'p-rename' }), 'a plan that was tried again is named by the plan that tried it').toBe(true);
+    expect(resumeLines({ planHash: 'p-rename' })).toEqual(['Plan: The crew, again']);
+    list.length = 0;
+    expect(await refreshPlanTitle({ planHash: 'p-rename' })).toBe(true);
+    expect(resumeLines({ model: 'Claude', planHash: 'p-rename' }), 'no such plan any more: no Plan line, no placeholder').toEqual(['Connected: Claude']);
+  });
+  it('on the canvas and the setup page the receipt follows a rename; the chat reads the host as it draws', async () => {
+    const list = [plan('The release crew')];
+    setProvider(plansOf(list));
+    markSetup('started'); writeLedger({ sessions: 'careful', bots: 'todo' }); saveAnswers({ model: 'Claude', planHash: 'p-crew', name: 'Alex' });
+    await refreshPlanTitle({ planHash: 'p-crew' });
+    expect(firstRunStep({ folder: null, model: 'opus' }, null)?.lines, 'the canvas').toEqual(['Connected: Claude', 'Plan: The release crew', 'Name: Alex']);
+    list[0] = plan('The crew, renamed');
+    open({ later: new Set(['drafts']), guided: true });
+    await flush();
+    expect([...document.querySelectorAll('.hx-fr__rcpts .k7-step__text')].map((t) => t.textContent), 'the setup page draws again with the new name').toContain('Plan: The crew, renamed');
   });
   it('before a model, no receipt and no bots promised where the bot\'s part does not follow', async () => {
     markSetup('started');
@@ -149,9 +178,9 @@ describe('scene: O-X03 once, for an upgrade with an older record', { timeout: 15
 describe('scene: O-X01 in the boopis bot\'s chat', () => {
   it('the part stopped beyond its greeting asks to pick up; Pick up goes on at that step with the answers given', async () => {
     const answered: string[] = [];
-    setProvider({ onboarding: { answer: (k: string) => { answered.push(k); return Promise.resolve(); }, places: () => Promise.resolve([{ id: 'container', label: 'This computer, in a container', hint: 'recommended' }]), names: () => Promise.resolve({ full: null, login: null }), setup: { get: () => null, subscribe: () => () => undefined }, connector: () => Promise.resolve(null), propose: () => new Promise(() => undefined) }, bots: { snapshot: () => ({ bots: [], threads: {} }), subscribe: () => () => undefined } } as unknown as DataProvider);
+    setProvider({ onboarding: { answer: (k: string) => { answered.push(k); return Promise.resolve(); }, places: () => Promise.resolve([{ id: 'container', label: 'This computer, in a container', hint: 'recommended' }]), names: () => Promise.resolve({ full: null, login: null }), setup: { get: () => null, subscribe: () => () => undefined }, connector: () => Promise.resolve(null), propose: () => new Promise(() => undefined) }, teamPlans: { list: () => Promise.resolve([plan('A small crew')]), subscribe: () => () => undefined }, bots: { snapshot: () => ({ bots: [], threads: {} }), subscribe: () => () => undefined } } as unknown as DataProvider);
     botsAt('greet', { resume: true });
-    saveStep('place', { you: 'Code and reviews', goals: ['Code and reviews'], model: 'Claude', planTitle: 'A small crew', name: 'Alex' });
+    saveStep('place', { you: 'Code and reviews', goals: ['Code and reviews'], model: 'Claude', planHash: 'p-crew', name: 'Alex' });
     writeLedger({ bots: 'todo' });
     const box = document.createElement('div'); document.body.append(box);
     mountBotsPart(box, { draft: () => undefined, redraw: () => undefined });

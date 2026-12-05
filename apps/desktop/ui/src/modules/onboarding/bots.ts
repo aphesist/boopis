@@ -15,7 +15,7 @@ import { emit } from '../../core/bus';
 import { BUILT_IN, everyBot, isDraft, ruleRow } from '../settings/rule-parts';
 import examples from './examples.json';
 import { ledger, saveAnswers, savedAnswers, savedStep, saveStep, writeLedger } from './ledger';
-import { resumeReceipts } from './ledger-pages';
+import { refreshPlanTitle, resumeReceipts } from './ledger-pages';
 import { morph } from '../../core/morph';
 import { assemble, clearRoom, flyIn, landed, landedAll, morphMark, wakeTeam } from './motion';
 import { tokenMs } from '../../core/dom';
@@ -46,7 +46,7 @@ const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, er
 /** start the bot's part over from its greeting (Settings › General's "Start", the hand-off) */
 export function restartBots(step: BotsStep = 'greet'): void {
   Object.assign(S, { step, you: '', goals: [], name: null, plan: null, built: '', error: '', asking: 0, proposing: null, later: false, resume: null });
-  saveStep(null, { goals: [], name: null, plan: null, planTitle: null });   /* the plan and the name are asked again: the receipt keeps only the model */
+  saveStep(null, { goals: [], name: null, plan: null, planHash: null });   /* the plan and the name are asked again: the receipt keeps only the model */
 }
 /** the lab's way to put the conversation at a step with the board's answers */
 export function botsAt(step: BotsStep, o: Partial<Pick<State, 'you' | 'goals' | 'name' | 'plan' | 'built'>> & { later?: boolean; resume?: boolean } = {}): void {
@@ -86,7 +86,7 @@ async function exchange(src: OnboardingSource, redraw: () => void): Promise<stri
   switch (S.step) {
     case 'greet':
       if (S.resume === 'later') return head() + time + say('Whenever you’re ready.');
-      if (S.resume) return head() + time + resumeReceipts(savedAnswers()) + kit.html.askCard({ variant: 'choices', heading: true, ask: 'Pick up where we left off?', something: false, choices: [{ label: 'Pick up', value: 'pickup' }, { label: 'Start again', value: 'again' }, { label: 'Finish later', value: 'later' }], attrs: { 'data-ob': 'resume' } });
+      if (S.resume) { await refreshPlanTitle(savedAnswers()); return head() + time + resumeReceipts(savedAnswers()) + kit.html.askCard({ variant: 'choices', heading: true, ask: 'Pick up where we left off?', something: false, choices: [{ label: 'Pick up', value: 'pickup' }, { label: 'Start again', value: 'again' }, { label: 'Finish later', value: 'later' }], attrs: { 'data-ob': 'resume' } }); }
       if (S.back) return '<div class="hx-ob__head">' + kit.html.avatar({ variant: 'logomark', label: 'boopis' }) + '<p class="k7-type-l hx-ob__name">boopis</p><p class="k7-type-xs hx-ob__what">Back for your bots? One moment.</p></div>';
       if (S.later) return head() + time + say('Hi again. Same eyes, now with a body.') + say('I’m the boopis bot. I make your bots, hand them work, and tell you what it cost. Shall we build your team?') + say('Whenever you’re ready.');
       return head() + time + say('Hi again. Same eyes, now with a body.') + say('I’m the boopis bot. I make your bots, hand them work, and tell you what it cost. Shall we build your team?') +
@@ -294,7 +294,7 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
       if (p.hash !== hash) noteSuccessor(hash, p.hash);
       S.plan = p.hash;
       if (p.state !== 'applied') { void draw(); return; }   /* the card says what was made and what was not (the host's report) */
-      saveAnswers({ planTitle: p.title });   /* the plan is chosen once it is built: O-X01's receipt names it */
+      saveAnswers({ planHash: p.hash });   /* the plan is chosen once it is built: O-X01's receipt names it, by what the host calls it then */
       S.built = 'Built at ' + hhmm(botsClock.now()) + ': ' + (p.result?.summary || p.report || p.title);
       void landedAll().then(() => { next('rules', retry ? RETRY_LABEL : 'Hold to build this team'); });   /* what comes next is drawn once the last newborn has landed, never under it */
     }, (err: unknown) => { S.error = reasonOf(err, 'hx.team.plan'); void draw(); });

@@ -115,10 +115,10 @@ describe('the team, as the host tells it (ADR-0069)', () => {
     expect(now).toBe(card);   /* the same card, patched */
     expect(now.textContent).toContain('Made kai. moss could not be made.');
     expect(now.querySelector('.k7-ask__answers [data-value="retry"]')?.textContent).toContain('Hold to try again');
-    expect(savedAnswers().planTitle ?? null, 'a plan that was not built is not chosen').toBeNull();
+    expect(savedAnswers().planHash ?? null, 'a plan that was not built is not chosen').toBeNull();
     now.querySelector('[data-value="retry"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
     expect(retry).toHaveBeenCalledWith(FIRST_RUN_PLAN.hash);
     await vi.waitFor(() => { expect(box.querySelector('[data-ob="rules"]')).toBeTruthy(); });
-    expect(savedAnswers().planTitle, 'built: the receipt of a stopped first run names it').toBe(FIRST_RUN_PLAN.title);
+    expect(savedAnswers().planHash, 'built: a reference to the plan, not a copy of its title').toBe('p-crew-2');
   });
 });

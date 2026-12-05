@@ -71,7 +71,7 @@ export function startParts(skipped: boolean): void { startedNow = true; writeLed
 
 /* Resume (O-X01): where the boopis bot's part stopped and the answers given so far, written as each is given (the spec's `step` and
    `answers`), so Pick up goes on from there; the model setup connected, for the setup page's receipt */
-export interface Answers { model?: string; goals?: string[]; name?: string | null; plan?: string | null; /** the built plan's title, for the receipt */ planTitle?: string | null; you?: string }
+export interface Answers { model?: string; goals?: string[]; name?: string | null; plan?: string | null; /** the plan that was built, by its hash: the receipt reads its title from the host as it is now */ planHash?: string | null; you?: string }
 export function savedStep(): string | null { const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['step']; return typeof v === 'string' ? v : null; }
 export function savedAnswers(): Answers { const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['answers']; return v && typeof v === 'object' ? (v as Answers) : {}; }
 export function saveStep(step: string | null, answers: Answers = {}): void {

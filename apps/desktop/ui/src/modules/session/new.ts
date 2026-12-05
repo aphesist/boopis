@@ -11,7 +11,7 @@ import { launchCanvas } from './s0';
 import { composeTools, later, micUnavailable, voiceNeedsSetup } from '../chat/compose';
 import { emit, on } from '../../core/bus';
 import { ledger, partsStartedNow, savedAnswers, writeLedger } from '../onboarding/ledger';
-import { resumeLines } from '../onboarding/ledger-pages';
+import { refreshPlanTitle, resumeLines } from '../onboarding/ledger-pages';
 import { isStep, setDefaultCareful } from '../settings/sessions';
 import { morphMark } from '../onboarding/motion';
 import { boopisOrb } from '../onboarding/bots';
@@ -141,6 +141,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
       last = v0;
       if (leaving) return;
       const v: LaunchView = { ...v0, firstRun: v0.firstRun !== undefined ? v0.firstRun : firstRunStep(v0, { count }) ?? null };
+      if (v.firstRun?.step === 'resume') void refreshPlanTitle(savedAnswers()).then((changed) => { if (changed && !host.hidden) o.redraw?.(); });   /* the receipt names the plan as the host has it now */
       /* the hand-off counts down once, then opens Bots by itself (O-H01, the owner's recommended way; Later stops it) */
       if (v.firstRun?.step === 'handoff' && !tick && count !== null) {
         tick = window.setInterval(() => {

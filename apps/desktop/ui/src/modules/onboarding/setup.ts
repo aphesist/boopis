@@ -46,7 +46,7 @@ import { asV7 } from '../session/s0';
 import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles, primaryOf, unavailableHere } from './model';
 import type { LabTile, ModelRow } from './model';
 import { markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, stampRecord, startParts } from './ledger';
-import { resumePage, returningPage, type Returning } from './ledger-pages';
+import { refreshPlanTitle, resumePage, returningPage, type Returning } from './ledger-pages';
 
 const log = logger('first-run');
 
@@ -227,7 +227,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (s.k === 'model') return drawModel(s);
       if (s.k === 'signin') return drawSignin(s);
       if (s.k === 'try') return drawTry(s);
-      if (s.k === 'resume') return page(resumePage({ answers: savedAnswers(), tryNext: has('drafts'), guided: !!opts.guided }));
+      if (s.k === 'resume') { void refreshPlanTitle(savedAnswers()).then((changed) => { if (changed && screen === s) draw(); }); return page(resumePage({ answers: savedAnswers(), tryNext: has('drafts'), guided: !!opts.guided })); }   /* the plan's title is the host's now: drawn again if it differs */
       if (s.k === 'returning') return page(returningPage(opts.returning ?? { models: [], bots: 0, sessions: 0 }));
       drawStatus(s.error);
     };
