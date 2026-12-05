@@ -6,9 +6,9 @@ import { emit, on } from '../../core/bus';
 import { $, $$, isMac } from '../../core/dom';
 import { ariaKeys } from '../../core/keys';
 import { logger } from '../../core/log';
-import { callProvided, registered, SLOTS, viewHasDetails } from '../../core/registry';
+import { callProvided, registered, viewHasDetails } from '../../core/registry';
 import type { SlotName } from '../../core/registry';
-import { followScheme, followWindowWidth, prefs, setMounting, setState, setStateHooks, state, toggle, urlQuery } from '../../core/state';
+import { followScheme, followWindowWidth, prefs, setState, setStateHooks, state, toggle, urlQuery } from '../../core/state';
 import { loadLook, TABS } from '../../core/settings';
 import type { Tab } from '../../core/types';
 import { icon, kit, popover, squircle } from '@boopis/ui';
@@ -30,6 +30,7 @@ import { computeNow, layoutNow, markResized, queueLayout, setDockHeight, setInse
 import { closePalette, openPalette, renderPalette, resetActive, runPal } from './palette';
 import { cycleRegion, focusRegion, leaderActive, leaderKey, nextAttention, regionOf, rememberFocus, startLeader } from './regions';
 import { getLayout } from '../../core/state';
+import { mountRest, mountStaged } from './stages';
 /* drawn corners (DESIGN-SYSTEM.md section 8): the shell's surfaces; sheets and menus float, so they are surfaces */
 squircle.auto('.hx-goto', { mode: 'surface' });
 
@@ -232,22 +233,20 @@ export function boot(): void {
   wire();
 
   sh.booted = true;
-  setMounting(true);
-  for (const name of SLOTS) mountModule(name);
-  setMounting(false);
+  const rest = mountStaged(mountModule);
 
   emit('hx:state', { state, changed: ['tab', 'left', 'right', 'dock', 'theme', 'orbGrow', 'dockCentred', 'dockCompact'], initial: true });
   emit('hx:tab', { tab: state.tab, initial: true });
   syncDetails();
   layoutNow(false);
-  requestAnimationFrame(() => requestAnimationFrame(() => { app.classList.remove('is-booting'); emit('hx:ready', { state }); }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { void rest.then(() => { app.classList.remove('is-booting'); emit('hx:ready', { state }); }); }));
   if (document.fonts && document.fonts.ready) void document.fonts.ready.then(() => queueLayout(false));
 }
 
 function wire(): void {
   const app = sh.app, el = els();
   setStateHooks({
-    apply: () => applyState(),
+    apply: () => { mountRest(); applyState(); },
     after: (changed, patch) => {
       if (changed.includes('tab') && !patch._fromHistory) pushHistory({ tab: state.tab, sel: sh.selection[state.tab] });
       if (changed.some((k) => k === 'left' || k === 'right' || k === 'dock' || k === 'tab')) queueLayout(true);
