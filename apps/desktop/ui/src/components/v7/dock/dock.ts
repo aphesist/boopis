@@ -60,7 +60,12 @@ export const dockLog = (log: readonly DockLine[], name: string): string =>
    words always give the same width. The padding, dot and gap are the CSS's tokens (dock.css, chip.css, status-word.css) ── */
 let ctx: CanvasRenderingContext2D | null | undefined;
 const widths = new Map<string, number>();
-const sans = (): string => (typeof document !== 'undefined' && getComputedStyle(document.documentElement).getPropertyValue('--sans').trim()) || "'Geist', system-ui, sans-serif";
+/* the family the words are drawn in: the element the end slots sit in (`measureIn`), else the first v7 root's; read once, never per word */
+let family = '';
+const v7Family = (): string => { const r = typeof document !== 'undefined' ? document.querySelector('[data-ui="v7"]') : null; return r ? getComputedStyle(r).fontFamily : ''; };
+const sans = (): string => family || (family = v7Family()) || "'Geist', system-ui, sans-serif";
+/** measure in the family `el` draws its words in (the end slots inherit it): on a mount and a theme change, never in a frame */
+export function measureIn(el: Element): void { const f = getComputedStyle(el).fontFamily; if (f && f !== family) { family = f; widths.clear(); } }
 const fontOf = (size: number, weight: number): string => weight + ' ' + size + 'px ' + sans();
 /** a line of text's width in px at `size` and `weight` in the UI's sans; without a canvas (a test's jsdom) a generous estimate */
 export function textWidth(text: string, size: number, weight = 400, track = 0, estimate = false): number {
@@ -78,15 +83,21 @@ export function textWidth(text: string, size: number, weight = 400, track = 0, e
 }
 /** forget measured widths (the fonts arrived: the same words now take their real width) */
 export const forgetWidths = (): void => { widths.clear(); };
-/** null when the faces the end slots are measured in (and `el` draws its words in) are loaded; else a promise that settles once they
-    are, or after `ms`, so a first draw can wait for its real widths without waiting long */
+const fontSet = (): FontFaceSet | undefined => (typeof document !== 'undefined' ? document.fonts as FontFaceSet | undefined : undefined);
+const FACES = [400, 500];
+/** start loading the faces the end slots are measured in, as the app starts, so the dock's first draw rarely waits (never blocks) */
+export function preloadFonts(): void {
+  try { const f = fontSet(); if (f?.load) for (const wt of FACES) f.load(fontOf(13, wt)).catch(() => undefined); } catch { /* fail open */ }
+}
+/** null when the faces the end slots are measured in (the ones `el` draws its words in) are loaded; else a promise that settles once
+    they are, or after `ms`, so a first draw can wait for its real widths without waiting long */
 export function fontsIn(el: Element | null, ms = 300): Promise<void> | null {
-  const f = typeof document !== 'undefined' ? document.fonts as FontFaceSet | undefined : undefined;
+  const f = fontSet();
   if (!f?.load || !f.check) return null;
   /* fail open: a font check that throws or a load that fails never keeps the dock from showing */
   try {
-    const fam = el ? getComputedStyle(el).fontFamily : '';
-    const faces = [400, 500].flatMap((wt) => [fontOf(13, wt), ...(fam ? [wt + ' 13px ' + fam] : [])]);
+    if (el) measureIn(el);
+    const faces = FACES.map((wt) => fontOf(13, wt));
     if (faces.every((x) => f.check(x))) return null;
     const loads = Promise.all(faces.map((x) => f.load(x))).then(() => undefined, () => undefined);
     return Promise.race([loads, new Promise<void>((r) => { setTimeout(r, ms); })]);

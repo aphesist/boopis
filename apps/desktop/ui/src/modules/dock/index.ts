@@ -862,7 +862,7 @@ function mount(slot: HTMLElement): void {
   });
   on('hx:theme', () => {
     for (const o of $$('orb-avatar', X.root)) { const c = o.getAttribute('color'); if (c) o.setAttribute('color', c); const e = o.getAttribute('eye-color'); if (e) o.setAttribute('eye-color', e); }
-    layoutRow();
+    P.measureIn(X.dock); layoutRow();
   });
   on('hx:nav', (n) => {
     if (n.region !== 'dock') return;
