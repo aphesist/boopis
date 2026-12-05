@@ -82,13 +82,15 @@
     for (const l of document.body.children) {
       const cs = getComputedStyle(l);
       if ((cs.position !== 'fixed' && cs.position !== 'absolute') || cs.display === 'none' || !plain(cs)) continue;
-      const lr = l.getBoundingClientRect(), clips = cs.overflowX !== 'visible' || cs.overflowY !== 'visible';
+      /* overflow or paint containment clips the children to the layer's box; content-visibility other than visible skips them */
+      const lr = l.getBoundingClientRect(), clips = cs.overflowX !== 'visible' || cs.overflowY !== 'visible' || /paint|content|strict/.test(cs.contain);
+      const kids = (cs.contentVisibility || 'visible') === 'visible' ? [...l.children] : [];
       /* the painter is the layer or one of its children (the first-run page paints in its .k7-setup) */
-      for (const p of [l, ...l.children]) {
+      for (const p of [l, ...kids]) {
         const pcs = p === l ? cs : getComputedStyle(p);
         if (!solid(pcs)) continue;
         const z = stacks(cs, l) ? zOf(cs) : p !== l && stacks(pcs, p) ? zOf(pcs) : 0;
-        out.push({ l, p, box: p.getBoundingClientRect(), rad: radiusOf(pcs), clip: clips ? lr : null, z, top: topOf(l) });
+        out.push({ l, p, box: p.getBoundingClientRect(), rad: radiusOf(pcs), clip: clips ? lr : null, clipRad: radiusOf(cs), z, top: topOf(l) });
       }
     }
     return out;
@@ -106,7 +108,7 @@
     }
     if (!mtop) return false;
     for (const c of layers) {
-      if (c.l === mtop || !inBox(c.box, r, 0.5 - c.rad) || (c.clip && !inBox(c.clip, r, 0.5))) continue;
+      if (c.l === mtop || !inBox(c.box, r, 0.5 - c.rad) || (c.clip && !inBox(c.clip, r, 0.5 - c.clipRad))) continue;
       const after = !!(mtop.compareDocumentPosition(c.l) & Node.DOCUMENT_POSITION_FOLLOWING);
       if (c.top || c.z > zb || (c.z === zb && after)) return true;
     }

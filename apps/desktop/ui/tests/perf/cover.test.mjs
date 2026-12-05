@@ -77,6 +77,7 @@ test('w35 shape: a width jump after the cover has faded out is still a late pop'
 });
 
 /* fail closed (review of L-code-36): each of these is not a cover, so the change under it is a settle and the entrance a late pop */
+const CHILD = '<div style="position:absolute;left:0;top:0;width:900px;height:600px;background:#111"></div>';
 const NOT_COVERS = {
   'a transparent gradient': 'inset:0;background:linear-gradient(transparent,transparent)',
   'a translucent gradient': 'inset:0;background:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.3))',
@@ -88,7 +89,10 @@ const NOT_COVERS = {
   'a hidden backface': FULL + ';transform:rotateY(180deg);backface-visibility:hidden',
   'a rotated box': 'left:100px;top:100px;width:600px;height:300px;background:#111;transform:rotate(45deg)',
   'a 50% radius': 'left:150px;top:150px;width:340px;height:140px;background:#111;border-radius:50%',
-  'a child painter in a layer with a filter': ['inset:0;filter:blur(2px)', '<div style="position:absolute;inset:0;background:#111"></div>']
+  'a child painter in a layer with a filter': ['inset:0;filter:blur(2px)', '<div style="position:absolute;inset:0;background:#111"></div>'],
+  'a child painter outside a small layer with contain: paint': ['left:0;top:0;width:10px;height:10px;contain:paint', CHILD],
+  'a child painter in a layer with content-visibility: hidden': ['inset:0;content-visibility:hidden', CHILD],
+  'a child painter in a clipping layer whose radius leaves the box out': ['left:150px;top:150px;width:340px;height:140px;overflow:hidden;border-radius:70px', CHILD]
 };
 for (const [name, c] of Object.entries(NOT_COVERS)) {
   test(`not a cover: ${name}`, async () => {
