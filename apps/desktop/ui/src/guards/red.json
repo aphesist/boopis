@@ -2,7 +2,6 @@
   "R1": {
     "src/components/scroll.css": [1, "L-scroll-4"],
     "src/components/v7/base.css": [3, "mark colour (--mc) and draw-in (--mark-p); no row yet"],
-    "src/components/v7/status-line/status-line.css": [2, "L-chat-1"],
     "src/modules/cards/card.ts": [1, "card height settle (audit B.2); no row yet"],
     "src/modules/cards/cards.css": [1, "L-motion-1 (reduced motion: 1 ms on every transition)"],
     "src/modules/dock/dock.css": [1, "L-shell-4"],
