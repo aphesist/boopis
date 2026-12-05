@@ -66,7 +66,7 @@ export function openStore(screen: 'browse' | 'installed' | 'sources' = 'browse',
     const mounts = !storeMounting;
     storeMounting ??= import('../store/view').then((m) => {
       storeView = m.mountStore($('#hx-store-body', d), { store: data().store, notify: (t) => { kit.notify(t); }, project: () => data().details.environment.get().cwd || null });
-    }).catch((e: unknown) => { log.warn('the store did not mount', e); });
+    }).catch((e: unknown) => { log.warn('the store did not mount', e); storeMounting = null; /* the next open tries again */ });
     void storeMounting.then(() => { go(mounts); });
   }
   const card = $<HTMLElement>('.k7-dialog', d); card.tabIndex = -1; card.focus({ preventScroll: true });
