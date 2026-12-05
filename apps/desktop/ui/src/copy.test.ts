@@ -32,7 +32,7 @@ describe('the copy check', () => {
     expect(checks(`({ sub: 'WebKitGTK’s own graphics report.' })`, 'modules/settings/diagnostics.ts')).toEqual([]);
   });
   it('keeps a short allowlist, each entry with its reason', () => {
-    expect(ALLOW.length).toBeLessThanOrEqual(16);
+    expect(ALLOW.length).toBeLessThanOrEqual(17);
     for (const a of ALLOW) expect(a.why.length, a.text).toBeGreaterThan(10);
   });
 });

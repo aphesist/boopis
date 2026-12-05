@@ -12,6 +12,7 @@ import { themeApi } from '../../styles/theme';
 import { loadFont } from '../../styles/fonts';
 import { CAREFUL, CAREFUL_STEPS, DEFAULT_CAREFUL } from '../../data/session-s0';
 import type { Avail, CarefulStep, RewindResult, ThreadLine } from '../../data/session-s0';
+import { receipts } from '../onboarding/ledger-pages';
 
 /* ───────── the v7 root ───────── */
 /* the scheme of the v7 root the page already is (the app's root once wave C moves it; the lab's body), else the app's own */
@@ -89,7 +90,7 @@ export interface LaunchView {
   waiting: readonly { id: string; title: string; sub: string; word: string; model: string | null }[];
   /** the first run's Sessions part on this canvas (boards O-S01, O-S03, O-S04, O-H01; modules/onboarding/ledger.ts): a folder first, how
       careful, "You're set" with three ways to start, or the hand-off to the Bots tab (`handoff` counts down from `count`, or asks) */
-  firstRun?: { step: 'folder' | 'careful' | 'ready' | 'handoff' | 'resume'; count?: number | null; /** what comes next, when it asks to pick up (O-X01) */ lede?: string } | null;
+  firstRun?: { step: 'folder' | 'careful' | 'ready' | 'handoff' | 'resume'; count?: number | null; /** what comes next, and the receipt's lines, when it asks to pick up (O-X01) */ lede?: string; lines?: readonly string[] } | null;
 }
 export interface LaunchActions {
   folder(anchor: HTMLElement): void;
@@ -115,7 +116,7 @@ function firstRunHTML(v: LaunchView, sel: (o: Parameters<typeof kit.html.selecto
   /* O-X01: a part left open in an earlier launch asks first; Finish later leaves the canvas plain until the next launch */
   if (f?.step === 'resume') {
     const b = (label: string, act: string, variant?: 'primary' | 'ghost'): string => kit.html.button({ label, size: 32, ...(variant ? { variant } : {}), attrs: { 'data-first': act } });
-    return { hello: 'Pick up where we left off?', ...(f.lede ? { lede: f.lede } : {}), row: '', after: '<div class="ss-new__resume"><div class="ss-new__pair">' + b('Pick up', 'pickup', 'primary') + b('Start again', 'again') + '</div>' + b('Finish later', 'finish', 'ghost') + '</div>' };
+    return { hello: 'Pick up where we left off?', ...(f.lede ? { lede: f.lede } : {}), row: '', after: '<div class="ss-new__resume">' + (f.lines?.length ? receipts(f.lines) : '') + '<div class="ss-new__pair">' + b('Pick up', 'pickup', 'primary') + b('Start again', 'again') + '</div>' + b('Finish later', 'finish', 'ghost') + '</div>' };
   }
   if (!f || v.folder === null || v.model === null) return null;
   const folder = sel({ label: 'Folder', value: v.folder, icon: 'folder' }, 'folder');

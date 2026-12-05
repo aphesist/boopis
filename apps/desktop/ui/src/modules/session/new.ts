@@ -10,7 +10,8 @@ import type { LaunchActions, LaunchView } from './s0';
 import { launchCanvas } from './s0';
 import { composeTools, later, micUnavailable, voiceNeedsSetup } from '../chat/compose';
 import { emit, on } from '../../core/bus';
-import { ledger, partsStartedNow, writeLedger } from '../onboarding/ledger';
+import { ledger, partsStartedNow, savedAnswers, writeLedger } from '../onboarding/ledger';
+import { resumeLines } from '../onboarding/ledger-pages';
 import { isStep, setDefaultCareful } from '../settings/sessions';
 import { morphMark } from '../onboarding/motion';
 import { boopisOrb } from '../onboarding/bots';
@@ -33,7 +34,10 @@ export function firstRunStep(v: Pick<LaunchView, 'folder' | 'model'>, handoff: {
   if (l.sessions !== 'careful' && l.sessions !== 'ready') return null;
   if (canvasResume.later) return null;
   const bots = l.bots === 'todo' && !!data().onboarding, what = v.folder === null ? 'a project folder' : l.sessions === 'careful' ? 'how careful sessions should be' : '';
-  if (!canvasResume.asked && !partsStartedNow() && (what || bots)) return { step: 'resume', lede: 'Next: ' + [what, bots ? 'your bots' : ''].filter(Boolean).join(', then ') + '.' };
+  if (!canvasResume.asked && !partsStartedNow() && (what || bots)) {
+    const lines = resumeLines(savedAnswers());
+    return { step: 'resume', lede: 'Next: ' + [what, bots ? 'your bots' : ''].filter(Boolean).join(', then ') + '.', ...(lines.length ? { lines } : {}) };
+  }
   if (v.folder === null) return { step: 'folder' };
   if (v.model === null) return null;
   if (l.sessions === 'ready' && handoffClock.due && l.bots === 'todo' && handoff && data().onboarding) return { step: 'handoff', count: handoff.count };

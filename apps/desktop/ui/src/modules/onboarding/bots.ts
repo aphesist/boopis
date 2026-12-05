@@ -14,9 +14,10 @@ import type { Rule } from '../../data/settings-host';
 import { emit } from '../../core/bus';
 import { BUILT_IN, everyBot, isDraft, ruleRow } from '../settings/rule-parts';
 import examples from './examples.json';
-import { ledger, savedAnswers, savedStep, saveStep, writeLedger } from './ledger';
+import { ledger, saveAnswers, savedAnswers, savedStep, saveStep, writeLedger } from './ledger';
+import { resumeReceipts } from './ledger-pages';
 import { morph } from '../../core/morph';
-import { assemble, flyIn, landed, morphMark, wakeTeam } from './motion';
+import { assemble, clearRoom, flyIn, landed, landedAll, morphMark, wakeTeam } from './motion';
 import { tokenMs } from '../../core/dom';
 import { reasonOf } from '../../core/reason';
 import { buildPhrase, followBuild, followRows, latestOf, noteSuccessor, planBody, RETRY_LABEL, rootOf } from '../bots/team-card';
@@ -43,7 +44,10 @@ interface State {
 }
 const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, rules: [], built: '', asking: 0, proposing: null, back: false, later: false, resume: null };
 /** start the bot's part over from its greeting (Settings › General's "Start", the hand-off) */
-export function restartBots(step: BotsStep = 'greet'): void { Object.assign(S, { step, you: '', error: '', asking: 0, proposing: null, later: false, resume: null }); saveStep(null); }
+export function restartBots(step: BotsStep = 'greet'): void {
+  Object.assign(S, { step, you: '', goals: [], name: null, plan: null, built: '', error: '', asking: 0, proposing: null, later: false, resume: null });
+  saveStep(null, { goals: [], name: null, plan: null, planTitle: null });   /* the plan and the name are asked again: the receipt keeps only the model */
+}
 /** the lab's way to put the conversation at a step with the board's answers */
 export function botsAt(step: BotsStep, o: Partial<Pick<State, 'you' | 'goals' | 'name' | 'plan' | 'built'>> & { later?: boolean; resume?: boolean } = {}): void {
   Object.assign(S, { step, error: '', asking: 0, proposing: null, later: false, resume: null }, o, { resume: null }); laterHere = !!o.later; resumeAsked = !o.resume;
@@ -82,7 +86,7 @@ async function exchange(src: OnboardingSource, redraw: () => void): Promise<stri
   switch (S.step) {
     case 'greet':
       if (S.resume === 'later') return head() + time + say('Whenever you’re ready.');
-      if (S.resume) return head() + time + kit.html.askCard({ variant: 'choices', heading: true, ask: 'Pick up where we left off?', something: false, choices: [{ label: 'Pick up', value: 'pickup' }, { label: 'Start again', value: 'again' }, { label: 'Finish later', value: 'later' }], attrs: { 'data-ob': 'resume' } });
+      if (S.resume) return head() + time + resumeReceipts(savedAnswers()) + kit.html.askCard({ variant: 'choices', heading: true, ask: 'Pick up where we left off?', something: false, choices: [{ label: 'Pick up', value: 'pickup' }, { label: 'Start again', value: 'again' }, { label: 'Finish later', value: 'later' }], attrs: { 'data-ob': 'resume' } });
       if (S.back) return '<div class="hx-ob__head">' + kit.html.avatar({ variant: 'logomark', label: 'boopis' }) + '<p class="k7-type-l hx-ob__name">boopis</p><p class="k7-type-xs hx-ob__what">Back for your bots? One moment.</p></div>';
       if (S.later) return head() + time + say('Hi again. Same eyes, now with a body.') + say('I’m the boopis bot. I make your bots, hand them work, and tell you what it cost. Shall we build your team?') + say('Whenever you’re ready.');
       return head() + time + say('Hi again. Same eyes, now with a body.') + say('I’m the boopis bot. I make your bots, hand them work, and tell you what it cost. Shall we build your team?') +
@@ -205,6 +209,7 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     if (gone || !box.isConnected || n !== seq) return;
     /* where each free bot waits in the goals' head before a pick moves it (O-M7) */
     const waiting = new Map([...box.querySelectorAll<HTMLElement>('[data-ob="goals"] .k7-tiles__free [data-bot]')].map((e) => [e.dataset['bot'] ?? '', e.getBoundingClientRect()] as const));
+    if (S.step !== 'team') clearRoom(box.parentElement);   /* the room the newborns were made leaves with the step (motion.ts makeRoom) */
     morph(box, html);   /* patched in place: an orb on show is never drawn again (the team's rows follow its build) */
     kit.wire(box);
     enter(box, drawn, waiting);
@@ -289,8 +294,9 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
       if (p.hash !== hash) noteSuccessor(hash, p.hash);
       S.plan = p.hash;
       if (p.state !== 'applied') { void draw(); return; }   /* the card says what was made and what was not (the host's report) */
+      saveAnswers({ planTitle: p.title });   /* the plan is chosen once it is built: O-X01's receipt names it */
       S.built = 'Built at ' + hhmm(botsClock.now()) + ': ' + (p.result?.summary || p.report || p.title);
-      next('rules', retry ? RETRY_LABEL : 'Hold to build this team');
+      void landedAll().then(() => { next('rules', retry ? RETRY_LABEL : 'Hold to build this team'); });   /* what comes next is drawn once the last newborn has landed, never under it */
     }, (err: unknown) => { S.error = reasonOf(err, 'hx.team.plan'); void draw(); });
   });
   void draw();
@@ -298,7 +304,7 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
 /** O-M4: a bot the build made comes to its sidebar row (bots/index.ts has drawn it) from above the composer, looking at the boopis bot */
 function newborn(b: Bot): void {
   const row = document.querySelector<HTMLElement>('#hx-list-bots [data-kit~="ListRow"][data-value="' + CSS.escape(b.id) + '"]');
-  if (row) void assemble(row, (size) => kit.html.avatar({ bot: b, size }), document.querySelector('#hx-view-bots .bt-composer-zone'), document.querySelector('#hx-list-bots [data-value="boopis"] orb-avatar'));
+  if (row) void assemble(row, (size) => kit.html.avatar({ bot: b, size }), document.querySelector('#hx-view-bots .bt-composer-zone'), document.querySelector('#hx-list-bots [data-value="boopis"] orb-avatar'), document.querySelector<HTMLElement>('#hx-view-bots .bt-scroll'));
 }
 /** what a step brings on screen as it comes (the clips' motion): the greeting after the hand-off, the example bots waking, a pick's flight */
 function enter(box: HTMLElement, was: BotsStep | null, waiting: ReadonlyMap<string, DOMRect>): void {

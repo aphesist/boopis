@@ -3,8 +3,8 @@
    bot's part and the hand-off show only with a host that keeps their answers (`DataProvider.onboarding`): the fixture has one. */
 import type { AppCtx, State, Story } from '../../types';
 import { boardFirstRunBots, boardFirstRunCanvas, boardFirstRunNoFolder, FIRST_RUN_PLAN } from '../../board-fixtures';
-import { saveStep, writeLedger } from '../../../modules/onboarding/ledger';
-import type { Ledger } from '../../../modules/onboarding/ledger';
+import { saveAnswers, saveStep, writeLedger } from '../../../modules/onboarding/ledger';
+import type { Answers, Ledger } from '../../../modules/onboarding/ledger';
 import { botsAt, botsClock } from '../../../modules/onboarding/bots';
 import type { BotsStep } from '../../../modules/onboarding/bots';
 import { canvasResume, handoffClock } from '../../../modules/session/new';
@@ -14,13 +14,14 @@ import { runFirstRun } from '../../../modules/onboarding/setup';
 import { AT_MODELS, DONE, FOUND, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../onboarding-fixtures';
 
 const at = (h: number, m: number): Date => { const d = new Date(2026, 10, 27, h, m); return d; };
-const canvas = (tags: State['tags'], note: string, ledger: Partial<Ledger>, patch: (p: DataProvider) => DataProvider = boardFirstRunCanvas, due = false, resume = false): State => ({
+const canvas = (tags: State['tags'], note: string, ledger: Partial<Ledger>, patch: (p: DataProvider) => DataProvider = boardFirstRunCanvas, due = false, resume = false, answers: Answers = {}): State => ({
   tags, note,
   app: {
     provider: { sessions: 'none', patch },
     setup: async (c: AppCtx) => {
       handoffClock.hold = true; handoffClock.due = due; canvasResume.asked = !resume; canvasResume.later = false;
       (window as unknown as Record<string, unknown>)['__handoff'] = handoffClock;   /* a frame strip lets the clock run (O-M8) */
+      saveAnswers(answers);   /* O-X01's receipt: what setup and the parts had answered, there before the canvas draws */
       writeLedger({ sessions: 'done', bots: 'done', ...ledger });
       c.hx.setState({ tab: 'session', left: 'open', right: 'closed' });
       await c.wait(900);
@@ -28,14 +29,14 @@ const canvas = (tags: State['tags'], note: string, ledger: Partial<Ledger>, patc
     }
   }
 });
-const chat = (tags: State['tags'], note: string, step: BotsStep, o: Parameters<typeof botsAt>[1], time: Date, team = false, host: (p: DataProvider) => DataProvider = (p) => p, bots: Ledger['bots'] = 'todo', stopped: BotsStep | null = null): State => ({
+const chat = (tags: State['tags'], note: string, step: BotsStep, o: Parameters<typeof botsAt>[1], time: Date, team = false, host: (p: DataProvider) => DataProvider = (p) => p, bots: Ledger['bots'] = 'todo', stopped: BotsStep | null = null, answers: Answers = {}): State => ({
   tags, note,
   app: {
     provider: { sessions: 'none', patch: (p) => host(boardFirstRunBots(team)(p)) },
     setup: async (c: AppCtx) => {
       botsClock.now = () => time; botsClock.hold = true; handoffClock.hold = true;
       botsAt(step, o);
-      if (stopped) saveStep(stopped, { you: 'Code and reviews', goals: ['Code and reviews'] });   /* O-X01: the part stopped there in an earlier launch */
+      if (stopped) saveStep(stopped, { you: 'Code and reviews', goals: ['Code and reviews'], ...answers });   /* O-X01: the part stopped there in an earlier launch */
       writeLedger({ sessions: 'done', bots });
       c.hx.setState({ tab: 'bots', left: 'open', right: 'closed' });
       await c.wait(300);
@@ -91,8 +92,9 @@ export default {
   id: 'v7/first-run-app', title: 'First run: Sessions and the boopis bot', area: 'bots', kind: 'page', covers: ['page:first-run-app'],
   states: {
     'O-M6b the app opens round the speaker': opening,
-    'O-X01 on the canvas': canvas(['variant'], 'O-X01, derived: the Sessions part left open in an earlier launch asks first', { sessions: 'careful', bots: 'todo' }, boardFirstRunBots(false), false, true),
-    'O-X01 in the boopis bot\'s chat': chat(['variant'], 'O-X01, derived: the bot\'s part stopped at where bots work in an earlier launch', 'greet', { resume: true }, at(10, 15), false, (p) => p, 'todo', 'place'),
+    'O-X01 on the canvas': canvas(['variant'], 'O-X01, derived: the Sessions part left open in an earlier launch asks first, with the model setup connected', { sessions: 'careful', bots: 'todo' }, boardFirstRunBots(false), false, true, { model: 'Claude' }),
+    'O-X01 in the boopis bot\'s chat': chat(['variant'], 'O-X01, derived: the bot\'s part stopped at where bots work in an earlier launch; only the model is chosen', 'greet', { resume: true }, at(10, 15), false, (p) => p, 'todo', 'place', { model: 'Claude' }),
+    'O-X01 in the boopis bot\'s chat, the plan and the name chosen': chat(['variant'], 'O-X01, derived: the bot\'s part stopped at the rules; the receipt gains the plan and the name', 'greet', { resume: true }, at(10, 15), true, (p) => p, 'todo', 'rules', { model: 'Claude', name: 'Alex', plan: 'p-crew', planTitle: 'A small crew for ~/projects/boopis' }),
     'O-S01 add a folder': canvas(['empty', 'owner'], 'board O-S01 (S41\'s canvas): no folder yet', { sessions: 'careful' }, boardFirstRunNoFolder),
     'O-S03 how careful': canvas(['typical', 'owner'], 'board O-S03: the four steps, Auto-accept edits chosen and recommended', { sessions: 'careful' }),
     'O-S04 ready': canvas(['variant', 'owner'], 'board O-S04: the whole launch row and three ways to start', { sessions: 'ready' }),

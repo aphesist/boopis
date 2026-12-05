@@ -197,20 +197,65 @@ function opened(root: HTMLElement, app: HTMLElement, markA: HTMLElement | null):
 
 /* ── O-M4: the team assembles (O-B08): each newborn bot is made above the composer, looking at boopis, then flies to its row ── */
 let flights: Promise<void> = Promise.resolve();
-/** a bot the build just made: its row waits hidden while the bot is born 44 over the composer (`above`), looks at `boopis`, turns and
-    flies to the row's orb (640, 44 to 28) as the row opens, at rest before it lands; one at a time; reduced motion dips it */
-export function assemble(row: HTMLElement, orbHTML: (size: number) => string, above: Element | null, boopis: Element | null): Promise<void> {
+/** a bot the build just made: its row waits hidden while the log scrolls up (`scroller`, the chat's scroll area) to leave empty ground, the bot is born
+    44 over the composer (`above`), looks at `boopis`, turns and flies along that ground, out of the chat, up to the row's orb (640, 44 to 28); reduced motion jumps and dips */
+export function assemble(row: HTMLElement, orbHTML: (size: number) => string, above: Element | null, boopis: Element | null, scroller: HTMLElement | null = null): Promise<void> {
   const orb = row.querySelector<HTMLElement>('orb-avatar'), text = row.querySelector<HTMLElement>('.k7-lrow__text');
   if (!orb || typeof row.animate !== 'function') return flights;
   const holds = [orb, text].flatMap((el) => (el ? [el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: dur('--dur-1', row), fill: 'forwards' })] : []));
-  const flight = flights.then(() => fly(row, orb, text, orbHTML, above, boopis)).finally(() => { for (const h of holds) h.cancel(); });
+  const flight = flights.then(() => fly(row, orb, text, orbHTML, above, boopis, scroller)).finally(() => { for (const h of holds) h.cancel(); });
   flights = flight.catch(() => undefined);
   return flights;
 }
-function fly(row: HTMLElement, orb: HTMLElement, text: HTMLElement | null, orbHTML: (size: number) => string, above: Element | null, boopis: Element | null): Promise<void> {
+/** resolves once every newborn made so far has landed: what the build shows next waits for it, so no newborn is drawn over it */
+export const landedAll = (): Promise<void> => flights;
+
+/* the log ends above where the newborn is born: the chat's own scroll area scrolls up by what is missing (a jump when reduced), with a spacer at the log's foot
+   where it ends too soon for that; the spacer goes when the step is over (`clearRoom`) */
+const ROOM = 'hx-ob-room';
+export function clearRoom(scroller: ParentNode | null): void { scroller?.querySelector(':scope > .' + ROOM)?.remove(); }
+/** where the thread's lowest content ends: the log's own children, and a part that has no box of its own (the first run's `display: contents`) by its children */
+function lowest(parent: Element): number {
+  let low = -Infinity;
+  for (const c of parent.children) {
+    if (c.classList.contains(ROOM)) continue;
+    const r = c.getBoundingClientRect();
+    if (r.height > 0 || r.width > 0) low = Math.max(low, r.bottom); else low = Math.max(low, lowest(c));
+  }
+  return low;
+}
+function makeRoom(scroller: HTMLElement | null, top: number): Promise<void> | null {
+  const log = scroller?.querySelector<HTMLElement>('.bt-log');
+  if (!scroller || !log) return null;
+  const need = Math.ceil(lowest(log) + (parseFloat(read('--sp-4', scroller)) || 0) - top);
+  if (need <= 0) return null;
+  const spare = (): number => scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+  /* the scroll area's own padding already gives some of the room: the spacer adds what is still missing, measured a frame after it is there */
+  const gap = (): HTMLElement => log.querySelector<HTMLElement>(':scope > .' + ROOM) ?? log.appendChild(Object.assign(document.createElement('div'), { className: ROOM }));
+  const grow = (by: number): void => { const g = gap(); g.setAttribute('aria-hidden', 'true'); g.style.height = String((parseFloat(g.style.height) || 0) + Math.ceil(by)) + 'px'; };
+  const frames = (n: number, then: () => void): void => { requestAnimationFrame(() => { if (n > 0 && spare() < need) { grow(need - spare()); frames(n - 1, then); } else then(); }); };
+  return new Promise((done) => {
+    const go = (): void => {
+      const to = scroller.scrollTop + need;
+      if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: to, behavior: reducedMotion() ? 'auto' : 'smooth' }); else scroller.scrollTop = to;
+      const until = performance.now() + dur('--dur-hold', scroller) * 2;
+      const look = (): void => { if (Math.abs(scroller.scrollTop - to) < 1 || performance.now() > until) done(); else requestAnimationFrame(look); };
+      look();
+    };
+    if (spare() < need) { grow(need - Math.max(spare(), 0)); frames(4, go); } else go();
+  });
+}
+function fly(row: HTMLElement, orb: HTMLElement, text: HTMLElement | null, orbHTML: (size: number) => string, above: Element | null, boopis: Element | null, scroller: HTMLElement | null): Promise<void> {
   const to = orb.getBoundingClientRect(), size = parseFloat(read('--orb-main', row)) || to.width, z = above?.getBoundingClientRect();
   if (!row.isConnected || !to.width || !z?.width) return Promise.resolve();
-  const host = document.createElement('div'), bx = z.left + z.width / 2, by = z.top - (parseFloat(read('--sp-7', row)) || 0) - size / 2;
+  const bx = z.left + z.width / 2, by = z.top - (parseFloat(read('--sp-7', row)) || 0) - size / 2;
+  const go = (): Promise<void> => (row.isConnected ? newborn(row, orb, text, orbHTML, boopis, to, size, bx, by, scroller?.getBoundingClientRect().left ?? null) : Promise.resolve());
+  const room = makeRoom(scroller, by - size / 2);
+  return room ? room.then(go) : go();
+}
+/** the newborn itself: born at (bx, by), then flying to the row's orb `to`; `areaLeft` is where the chat's area ends on the left (null: straight) */
+function newborn(row: HTMLElement, orb: HTMLElement, text: HTMLElement | null, orbHTML: (size: number) => string, boopis: Element | null, to: DOMRect, size: number, bx: number, by: number, areaLeft: number | null): Promise<void> {
+  const host = document.createElement('div');
   host.className = 'hx-ob-born'; host.setAttribute('aria-hidden', 'true');
   host.style.cssText = `left:${String(bx - size / 2)}px;top:${String(by - size / 2)}px;width:${String(size)}px;height:${String(size)}px;opacity:0`;
   host.innerHTML = orbHTML(size);
@@ -235,7 +280,10 @@ function fly(row: HTMLElement, orb: HTMLElement, text: HTMLElement | null, orbHT
   return new Promise((done) => {
     later(hold - dur('--dur-1', row), () => { oc(bot, 'lookAt'); oc(bot, 'spin', 'turntable'); });
     later(hold, () => {
-      host.animate([{ transform: 'none' }, { transform: `translate(${String(tx - bx)}px, ${String(ty - by)}px) scale(${String(to.width / size)})` }], { duration: travel, easing: ease('--ease-travel', row), fill: 'forwards' });
+      /* along the empty ground to the chat area's edge, then up to the row: over the thread's cards it never passes */
+      const k = to.width / size, wx = areaLeft !== null && tx < areaLeft && areaLeft < bx ? areaLeft : null, a = wx === null ? 1 : Math.abs(bx - wx), f = wx === null ? 1 : a / (a + Math.hypot(tx - wx, ty - by));
+      const frames = [{ transform: 'none' }, ...(wx === null ? [] : [{ offset: f, transform: `translate(${String(wx - bx)}px, 0px) scale(${String(1 + (k - 1) * f)})` }]), { transform: `translate(${String(tx - bx)}px, ${String(ty - by)}px) scale(${String(k)})` }];
+      host.animate(frames, { duration: travel, easing: ease('--ease-travel', row), fill: 'forwards' });
       later(travel - dur('--dur-3', row), () => { settle(bot, 'idle'); });
       show([text], dur('--dur-2', row), travel - dur('--dur-2', row), ease('--ease-sharp', row));
       later(travel, () => { host.remove(); done(); });

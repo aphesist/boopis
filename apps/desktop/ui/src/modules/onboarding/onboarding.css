@@ -62,3 +62,7 @@
 .hx-first-run [data-fr-new] { width: var(--setup-lede-w); max-width: 100%; box-sizing: border-box; margin: var(--sp-5) auto 0; text-align: center; }
 .hx-fr__news { margin: 0; color: var(--text-strong); }
 .hx-fr__news-sub { margin: 0; color: var(--text-dim); }
+/* O-M4: the room a newborn is made in at the log's foot, so the log can scroll up to leave empty ground (motion.ts makeRoom) */
+.hx-ob-room { flex: none; pointer-events: none; }
+/* O-X01's receipt in the boopis bot's chat: a little air round it, above the question */
+.hx-ob > .hx-fr__rcpts { margin-block: var(--sp-3); }

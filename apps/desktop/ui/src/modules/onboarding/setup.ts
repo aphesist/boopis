@@ -45,7 +45,7 @@ import { logger } from '../../core/log';
 import { asV7 } from '../session/s0';
 import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles, primaryOf, unavailableHere } from './model';
 import type { LabTile, ModelRow } from './model';
-import { markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, startParts } from './ledger';
+import { markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, stampRecord, startParts } from './ledger';
 import { resumePage, returningPage, type Returning } from './ledger-pages';
 
 const log = logger('first-run');
@@ -147,7 +147,8 @@ export function percentOf(p: SetupProgress | null): string {
 export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = document.body, opts: FirstRunOptions = {}): Promise<void> {
   const check = await bridge.check(), tryLeft = !opts.autostart && setupMark() === 'started' && !!opts.later?.has('drafts') && !!savedAnswers().model;
   if (!check.needed && !tryLeft && !opts.returning) return;   /* the host is through, unless Try it was left (O-X01) or this is O-X03 */
-  if (!opts.autostart && setupMark() === 'skipped') return;   /* skipped: the app opens; Settings › General › Getting started runs it again */
+  if (!opts.autostart && !opts.returning && setupMark() === 'skipped') return;   /* skipped: the app opens; Settings › General › Getting started runs it again */
+  if (opts.returning) stampRecord();   /* O-X03 shows once: from the moment it opens, whatever answers it, the ledger is no longer an older one */
   const root = asV7(document.createElement('div'));
   root.className = 'hx-first-run';
   root.setAttribute('role', 'dialog');
@@ -179,8 +180,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
 
     const leave = (): void => {
       stopSignin(); detach(); useFormsHost(null);
-      if (!opts.autostart) markSetup(putOff ? 'started' : skipping ? 'skipped' : 'none');
-      if (!opts.autostart && !opts.returning) startParts(skipping || putOff);
+      if (!opts.autostart && !opts.returning) { markSetup(putOff ? 'started' : skipping ? 'skipped' : 'none'); startParts(skipping || putOff); }   /* O-X03 changes neither: what setup and the parts said stands */
       openApp(root);
       resolve();
     };
@@ -227,7 +227,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (s.k === 'model') return drawModel(s);
       if (s.k === 'signin') return drawSignin(s);
       if (s.k === 'try') return drawTry(s);
-      if (s.k === 'resume') return page(resumePage({ model: savedAnswers().model ?? null, tryNext: has('drafts'), guided: !!opts.guided }));
+      if (s.k === 'resume') return page(resumePage({ answers: savedAnswers(), tryNext: has('drafts'), guided: !!opts.guided }));
       if (s.k === 'returning') return page(returningPage(opts.returning ?? { models: [], bots: 0, sessions: 0 }));
       drawStatus(s.error);
     };

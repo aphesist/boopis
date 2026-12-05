@@ -3,8 +3,9 @@
    canvas and the boopis bot's chat, and the one page a returning user gets. No part starts in this file, so each is "from an earlier launch". */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runFirstRun } from './setup';
-import { ledger, markSetup, saveAnswers, savedStep, saveStep, setupMark, writeLedger } from './ledger';
-import { returningPage } from './ledger-pages';
+import { ledger, markSetup, olderRecord, saveAnswers, savedStep, saveStep, setupMark, VERSION, writeLedger } from './ledger';
+import { resumeLines, returningPage } from './ledger-pages';
+import { returningOf } from './returning';
 import { botsAt, mountBotsPart } from './bots';
 import { AT_MODELS, DONE, FOUND, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 import { canvasResume, firstRunStep } from '../session/new';
@@ -31,6 +32,10 @@ describe('scene: O-X01 on the canvas', () => {
     writeLedger({ sessions: 'careful', bots: 'todo' });
     const f = firstRunStep(V, { count: 3 });
     expect(f).toEqual({ step: 'resume', lede: 'Next: how careful sessions should be, then your bots.' });
+    saveAnswers({ model: 'Claude', name: 'Alex' });
+    expect(firstRunStep(V, { count: 3 })?.lines, 'the receipt is the same lines as the other surfaces').toEqual(['Connected: Claude', 'Name: Alex']);
+    expect(launchCanvas({ ...V, firstRun: firstRunStep(V, { count: 3 }) }, { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined }).querySelector('.ss-new__resume')?.textContent).toContain('Connected: ClaudeName: Alex');
+    localStorage.clear(); writeLedger({ sessions: 'careful', bots: 'todo' });
     const seen: string[] = [];
     const c = launchCanvas({ ...V, firstRun: f }, { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined, firstRun: (w) => { seen.push(w); } });
     expect(c.querySelector('.ss-new__h')?.textContent).toBe('Pick up where we left off?');
@@ -52,6 +57,14 @@ describe('scene: O-X01 on a setup page', { timeout: 15000 }, () => {
     expect(document.querySelector('.k7-setup__lede')?.textContent).toBe('Your model is connected. Next: Try it, then sessions and your bots.');
     expect(document.querySelector('.hx-fr__rcpts')?.textContent).toBe('Connected: Claude');
     expect([...document.querySelectorAll('[data-setup]')].map((b) => b.textContent?.trim())).toEqual(['Pick up', 'Start again', 'Finish later']);
+  });
+  it('adds the plan and the name once each has been chosen, and nothing for what is not', async () => {
+    markSetup('started'); saveAnswers({ model: 'Claude', planTitle: 'A small crew', name: 'Alex' });
+    open({ later: new Set(['drafts']), guided: true });
+    await flush();
+    expect([...document.querySelectorAll('.hx-fr__rcpts .k7-step__text')].map((t) => t.textContent)).toEqual(['Connected: Claude', 'Plan: A small crew', 'Name: Alex']);
+    expect(resumeLines({ model: 'Claude', name: null, planTitle: null }), 'unchosen items are absent, not placeholders').toEqual(['Connected: Claude']);
+    expect(resumeLines({ planTitle: 'A small crew' })).toEqual(['Plan: A small crew']);
   });
   it('before a model, no receipt and no bots promised where the bot\'s part does not follow', async () => {
     markSetup('started');
@@ -98,17 +111,53 @@ describe('scene: O-X03, a returning user', { timeout: 15000 }, () => {
   });
 });
 
+describe('scene: O-X03 once, for an upgrade with an older record', { timeout: 15000 }, () => {
+  const provider = (later = true): DataProvider => ({ info: { later: later ? new Set(['drafts']) : new Set() }, bots: { snapshot: () => ({ bots: [{ id: 'boopis' }, { id: 'kai' }], threads: {} }) }, sessions: { list: { get: () => [1, 2, 3] } } }) as unknown as DataProvider;
+  const old = (extra: Record<string, unknown> = {}): void => { localStorage.setItem('hx.v7.onboarding', JSON.stringify({ v: 1, version: 3, sessions: 'done', bots: 'done', ...extra })); };
+  it('an older record is shown the page, a record of this version or a fresh install with nothing found is not', async () => {
+    old();
+    expect(olderRecord()).toBe(true);
+    expect(await returningOf(provider(), null)).toEqual({ models: [], bots: 1, sessions: 3 });
+    expect(await returningOf(provider(false), null), 'still needs reading drafts').toBeNull();
+    localStorage.clear();
+    expect(olderRecord(), 'no record is not an older one').toBe(false);
+    expect(await returningOf({ ...provider(), bots: { snapshot: () => ({ bots: [{ id: 'boopis' }], threads: {} }) }, sessions: { list: { get: () => [] } } } as unknown as DataProvider, null), 'a fresh install keeps the first run').toBeNull();
+    writeLedger({ sessions: 'careful', bots: 'todo' });
+    expect(JSON.parse(localStorage.getItem('hx.v7.onboarding') ?? '{}').version, 'a record this build starts is born stamped').toBe(VERSION);
+    expect(await returningOf(provider(), null)).toBeNull();
+  });
+  it('opening the page stamps the record: it never comes back, whatever the answer, and what setup and the parts said stands', async () => {
+    old({ setup: 'skipped', sessions: 'careful', bots: 'todo' });
+    open({ later: new Set(['drafts']), returning: { models: ['Claude'], bots: 1, sessions: 3 } });
+    await flush();
+    expect(title(), 'a skipped setup does not hide it').toBe('Welcome to the new boopis');
+    expect(JSON.parse(localStorage.getItem('hx.v7.onboarding') ?? '{}').version, 'stamped as it opens').toBe(VERSION);
+    expect(olderRecord()).toBe(false);
+    expect(await returningOf(provider(), null)).toBeNull();
+    press('[data-setup="off"]'); await flush();
+    expect(document.querySelector('.hx-first-run')).toBeNull();
+    expect(setupMark(), 'setup stays skipped').toBe('skipped');
+    expect(ledger(), 'the parts are as they were').toEqual({ sessions: 'careful', bots: 'todo' });
+  });
+  it('an older record keeps its version through other writes until the page has been shown', () => {
+    old();
+    writeLedger({ sessions: 'ready' });
+    expect(olderRecord()).toBe(true);
+  });
+});
+
 describe('scene: O-X01 in the boopis bot\'s chat', () => {
   it('the part stopped beyond its greeting asks to pick up; Pick up goes on at that step with the answers given', async () => {
     const answered: string[] = [];
     setProvider({ onboarding: { answer: (k: string) => { answered.push(k); return Promise.resolve(); }, places: () => Promise.resolve([{ id: 'container', label: 'This computer, in a container', hint: 'recommended' }]), names: () => Promise.resolve({ full: null, login: null }), setup: { get: () => null, subscribe: () => () => undefined }, connector: () => Promise.resolve(null), propose: () => new Promise(() => undefined) }, bots: { snapshot: () => ({ bots: [], threads: {} }), subscribe: () => () => undefined } } as unknown as DataProvider);
     botsAt('greet', { resume: true });
-    saveStep('place', { you: 'Code and reviews', goals: ['Code and reviews'] });
+    saveStep('place', { you: 'Code and reviews', goals: ['Code and reviews'], model: 'Claude', planTitle: 'A small crew', name: 'Alex' });
     writeLedger({ bots: 'todo' });
     const box = document.createElement('div'); document.body.append(box);
     mountBotsPart(box, { draft: () => undefined, redraw: () => undefined });
     await flush();
     expect(box.querySelector('[data-ob="resume"]')?.textContent).toContain('Pick up where we left off?');
+    expect([...box.querySelectorAll('.hx-fr__rcpts .k7-step__text')].map((t) => t.textContent), 'the same receipt: the model, the plan and the name once chosen').toEqual(['Connected: Claude', 'Plan: A small crew', 'Name: Alex']);
     box.querySelector<HTMLElement>('[data-ob="resume"] .k7-ask__choice[data-value="pickup"]')?.click();
     await flush();
     expect(box.querySelector('[data-ob="place"]'), 'where bots work, with the goals kept').toBeTruthy();

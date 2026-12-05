@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 /* The first run's motion (motion.ts): the travels and the morph take the spec's times from the tokens (ONBOARDING.md, Motion spec). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { assemble, flyIn, keepSpeaker, landed, morphMark } from './motion';
+import { assemble, flyIn, keepSpeaker, landed, landedAll, morphMark } from './motion';
+
+const mode = vi.hoisted(() => ({ reduced: false }));
+vi.mock('../../core/dom', async (real) => ({ ...(await real<typeof import('../../core/dom')>()), reduced: () => mode.reduced }));
 
 const TOKENS: Record<string, string> = {
   '--dur-pick': '660ms', '--dur-land': '680ms', '--pick-arc': '40px', '--dur-morph': '380ms', '--dur-morph-fade': '110ms', '--delay-morph-body': '200ms',
   '--delay-morph-fade': '220ms', '--delay-morph-wake': '600ms', '--delay-morph-happy': '900ms', '--delay-morph-tab': '1300ms', '--dur-hold': '1000ms',
   '--spring': 'cubic-bezier(.22, 1, .36, 1)', '--ease-travel': 'cubic-bezier(.32, 0, .12, 1)', '--dur-travel': '640ms', '--dur-1': '120ms',
-  '--dur-2': '200ms', '--dur-3': '300ms', '--orb-main': '44px', '--sp-7': '48px'
+  '--dur-2': '200ms', '--dur-3': '300ms', '--orb-main': '44px', '--sp-4': '16px', '--sp-7': '48px', '--dur-dip-edge': '90ms', '--dur-dip-gap': '60ms'
 };
 type Call = { el: Element; keyframes: Keyframe[]; o: KeyframeAnimationOptions };
 let calls: Call[];
@@ -58,6 +61,53 @@ describe('story: the morph', () => {
   });
 });
 
+/* O-M4 over a long log: the log scrolls up first, the bot is born on empty ground and flies along it, out of the chat's area, then up */
+describe('story: a newborn is never over the chat', () => {
+  const at = (el: Element, l: number, t: number, w: number, h: number): void => { el.getBoundingClientRect = () => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h, x: l, y: t, toJSON: () => ({}) }) as DOMRect; };
+  const scene = (): { row: HTMLElement; zone: HTMLElement; scroller: HTMLElement; scrolls: ScrollToOptions[] } => {
+    const row = document.createElement('div'); row.innerHTML = '<orb-avatar></orb-avatar><div class="k7-lrow__text">kai</div>'; document.body.append(row);
+    at(row.querySelector('orb-avatar') as Element, 20, 200, 28, 28);
+    const zone = document.createElement('div'); at(zone, 400, 600, 400, 72); document.body.append(zone);
+    const scroller = document.createElement('div'); scroller.innerHTML = '<div class="bt-col"><div class="bt-log"><div class="card"></div></div></div>'; document.body.append(scroller);
+    at(scroller, 300, 0, 980, 800); at(scroller.querySelector('.card') as Element, 400, 300, 400, 290);   /* the last card ends at 590 */
+    Object.defineProperties(scroller, { scrollHeight: { value: 2000 }, clientHeight: { value: 800 } });
+    const scrolls: ScrollToOptions[] = [];
+    scroller.scrollTo = ((o: ScrollToOptions) => { scrolls.push(o); if (o.behavior === 'auto') scroller.scrollTop = o.top ?? 0; }) as never;   /* a smooth one arrives later, as the test says */
+    return { row, zone, scroller, scrolls };
+  };
+  it('scrolls the log up by what the bot\'s place needs before it is born', async () => {
+    const { row, zone, scroller, scrolls } = scene();
+    void assemble(row, () => '<orb-avatar></orb-avatar>', zone, null, scroller);
+    await vi.advanceTimersByTimeAsync(0);
+    /* born 48 over the composer (600), 44 tall: its top is 508; the card ends at 590 and keeps 16 */
+    expect(scrolls, 'smooth').toEqual([{ top: 98, behavior: 'smooth' }]);
+    expect(document.querySelector('.hx-ob-born'), 'not born while the log is still scrolling').toBeNull();
+    scroller.scrollTop = 98; await vi.advanceTimersByTimeAsync(100);
+    expect(document.querySelector('.hx-ob-born'), 'born once it has made room').not.toBeNull();
+    await vi.advanceTimersByTimeAsync(3000);
+  });
+  it('under reduced motion the scroll jumps', async () => {
+    const { row, zone, scroller, scrolls } = scene();
+    mode.reduced = true;
+    try {
+      void assemble(row, () => '<orb-avatar></orb-avatar>', zone, null, scroller);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(scrolls).toEqual([{ top: 98, behavior: 'auto' }]);
+      await vi.advanceTimersByTimeAsync(3000);
+    } finally { mode.reduced = false; }
+  });
+  it('flies along the empty ground to the chat area\'s edge, then up to the row', async () => {
+    const { row, zone, scroller } = scene();
+    const done = assemble(row, () => '<orb-avatar></orb-avatar>', zone, null, scroller);
+    await vi.advanceTimersByTimeAsync(200); scroller.scrollTop = 98; await vi.advanceTimersByTimeAsync(2000);
+    const fly = calls.find((c) => c.o.duration === 640 && c.keyframes.length === 3);
+    /* from (600, 530) to the edge at x 300 with y unchanged, then to the row's orb (34, 214) */
+    expect(fly?.keyframes[1]).toMatchObject({ transform: expect.stringMatching(/^translate\(-300px, 0px\) scale\(/) });
+    expect(fly?.keyframes[2]).toMatchObject({ transform: expect.stringMatching(/^translate\(-566px, -316px\) scale\(0\.636/) });
+    await vi.advanceTimersByTimeAsync(700); await done;
+  });
+});
+
 describe('story: one speaker, and the team assembling', () => {
   it('O-M6a: the next setup page wears the same eyes, travelling 640 from where they stood after the old parts go (120)', () => {
     const logo = document.createElement('boopis-logo'); logo.setAttribute('state', 'compute'); document.body.append(logo);
@@ -82,8 +132,11 @@ describe('story: one speaker, and the team assembling', () => {
     const fly = calls.find((c) => c.o.duration === 640);
     expect(fly?.o.easing).toBe(TOKENS['--ease-travel']);
     expect(String(fly?.keyframes[1]?.transform)).toMatch(/scale\(0\.636/);
+    let all = false; void landedAll().then(() => { all = true; });
+    await Promise.resolve(); expect(all, 'what comes next waits while a newborn is on its way').toBe(false);
     vi.advanceTimersByTime(640);
     await done;
     expect(document.querySelector('.hx-ob-born'), 'gone once it has landed').toBeNull();
+    await Promise.resolve(); expect(all, 'and goes on once it has landed').toBe(true);
   });
 });

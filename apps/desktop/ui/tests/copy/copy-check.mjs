@@ -44,7 +44,9 @@ export const ALLOW = [
   { text: 'Asks before every change. Remove it any time in Settings, Connectors.', why: 'board O-B05 draws this foot word for word' },
   { text: 'The gate failed. Fix what it found and ship the change again.', why: 'not copy: "Fix and retry" sends it to the agent as your next message' },
   { text: 'no data provider: call setProvider() before the modules mount', why: 'a programming error thrown before any screen exists; a person never reads it' },
-  { text: 'boopis uses OpenAI\'s Sign in with ChatGPT program and never pools, resells or shares your sign-in.', why: 'legal: the terms of OpenAI\'s sign-in program, which the owner approved; shown behind the lab\'s info button' }
+  { text: 'boopis uses OpenAI\'s Sign in with ChatGPT program and never pools, resells or shares your sign-in.', why: 'legal: the terms of OpenAI\'s sign-in program, which the owner approved; shown behind the lab\'s info button' },
+  /* the owner's call (5 December 2026): the one exception to the copy rules that is a choice, not a board's word for word; the lede keeps its " so " */
+  { text: 'You’re already set up, so this takes a few seconds. One thing is new.', why: 'the owner\'s call: board O-X03 draws this lede word for word, and the owner approved it over the copy rules' }
 ];
 const allowed = new Set(ALLOW.map((a) => a.text));
 

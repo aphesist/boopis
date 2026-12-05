@@ -8,7 +8,7 @@ import type { DataProvider, ProposeProgress, TeamPlan } from '../../data';
 import { FIRST_RUN_PLAN } from '../../lab/board-fixtures';
 import { boardFirstRunBots } from '../../lab/board-fixtures';
 import { botsAt, botsPartShown, mountBotsPart } from './bots';
-import { ledger, writeLedger } from './ledger';
+import { ledger, savedAnswers, writeLedger } from './ledger';
 
 const tick = (ms = 30): Promise<void> => new Promise((r) => setTimeout(r, ms));
 let box: HTMLElement;
@@ -115,8 +115,10 @@ describe('the team, as the host tells it (ADR-0069)', () => {
     expect(now).toBe(card);   /* the same card, patched */
     expect(now.textContent).toContain('Made kai. moss could not be made.');
     expect(now.querySelector('.k7-ask__answers [data-value="retry"]')?.textContent).toContain('Hold to try again');
+    expect(savedAnswers().planTitle ?? null, 'a plan that was not built is not chosen').toBeNull();
     now.querySelector('[data-value="retry"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
     expect(retry).toHaveBeenCalledWith(FIRST_RUN_PLAN.hash);
     await vi.waitFor(() => { expect(box.querySelector('[data-ob="rules"]')).toBeTruthy(); });
+    expect(savedAnswers().planTitle, 'built: the receipt of a stopped first run names it').toBe(FIRST_RUN_PLAN.title);
   });
 });
