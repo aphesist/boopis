@@ -1,5 +1,6 @@
 /* Q4's in-job A/B (L-code-27): which flagged journeys are rerun, the passes they need, and the verdict on base against head.
    Pure, so journey-verdict.test.mjs holds the rules; journey-ab.mjs runs the rounds. README.md, "Q4 in CI". */
+import { createHash } from 'node:crypto';
 import { METRICS, worse } from './journey-goals.mjs';
 
 export const ROUNDS = 5;
@@ -79,16 +80,30 @@ export function passesFor(items, eng) {
   return ORDER.filter((n) => p.has(n));
 }
 
-/* whether the baseline file changed since the stored count (its sha256 in `baseline`); a count with no hash, from an older
-   cache, counts as changed. undefined: the caller does not know the hash, nothing is compared */
+const canon = (v) => (Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
+  : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v));
+/* the baseline's hash: sha256 of canonical JSON (keys sorted, no whitespace) of `red` and `numbers`, so formatting edits keep
+   the count; null for a missing file, and text that does not parse hashes as bytes (any edit to it restarts) */
+export function baselineHashOf(text) {
+  if (text == null) return null;
+  let body;
+  try { const j = JSON.parse(text); body = canon({ red: j.red ?? null, numbers: j.numbers ?? null }); } catch { body = 'unparsed:' + text; }
+  return createHash('sha256').update(body).digest('hex');
+}
+
+/* whether the baseline changed since the stored count (`baseline`: a hash, or null for a missing file); a count with no
+   `baseline` key, from before 5 Dec, counts as changed. undefined: the hash is unknown, nothing is compared */
 export function baselineChanged(prev, baseline) {
-  return !!prev && baseline !== undefined && (prev.baseline ?? null) !== baseline;
+  return !!prev && baseline !== undefined && (!('baseline' in prev) || prev.baseline !== baseline);
 }
 
 /* the job summary's sentence when the count restarted for a changed baseline, else '' */
 export function restartNote(prev, baseline) {
   if (!baselineChanged(prev, baseline)) return '';
-  return prev.baseline ? 'The baseline changed: the count restarted from 0.' : 'The stored count has no baseline hash (an older cache): the count restarted from 0.';
+  const why = !('baseline' in prev) ? 'The stored count has no baseline hash (a cache from before 5 Dec)'
+    : prev.baseline === null ? 'The baseline file was missing on the last run' : baseline === null ? 'The baseline file is missing'
+      : 'The baseline changed (its red list or numbers)';
+  return why + ': the count restarted from 0.';
 }
 
 /* the clean-run count after this run, with the head it judged (the next run's base). A q4_record run leaves it as it was; a
@@ -100,7 +115,7 @@ export function nextStreak(prev, clean, record, head, hold = false, baseline = u
   const step = (ok, n) => (ok ? (hold ? n : n + 1) : 0);
   const hash = baseline !== undefined ? baseline : p.baseline;
   return { goals: step(clean.goals, from.goals), numbers: step(clean.numbers, from.numbers), runs: p.runs + 1,
-    ...(head ? { head } : p.head ? { head: p.head } : {}), ...(hash ? { baseline: hash } : {}) };
+    ...(head ? { head } : p.head ? { head: p.head } : {}), ...(hash !== undefined ? { baseline: hash } : {}) };
 }
 
 /* every item's verdict; past the cap a finding stays real (fail closed), a flaky goal keeps its allowance. Clean: nothing real,

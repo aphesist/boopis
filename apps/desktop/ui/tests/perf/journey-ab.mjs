@@ -2,12 +2,11 @@
 /* Q4's verdict (L-code-27): what journey-check.mjs flagged is rerun on this runner, base build against head, interleaved, five rounds
    each, and judged by journey-verdict.mjs. It writes the job summary's A/B table and the clean-run count. README.md, "Q4 in CI". */
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GOALS, METRICS } from './journey-goals.mjs';
-import { BOTH, ROUNDS, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, restartNote, verdicts } from './journey-verdict.mjs';
+import { BOTH, ROUNDS, baselineHashOf, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, restartNote, verdicts } from './journey-verdict.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -53,11 +52,11 @@ function writeStreak(clean, judged = false, hold = false, baseline = undefined) 
   mkdirSync(dirname(SF), { recursive: true }); writeFileSync(SF, JSON.stringify(s) + '\n');
   return s;
 }
-/* the sha256 of baselines/<class>/journeys-<engine>.json (null when missing; undefined with no class); stored with the count */
+/* the hash of baselines/<class>/journeys-<engine>.json's red list and numbers (null when missing; undefined with no class) */
 const baselineHash = (cls, eng) => {
   if (!cls) return undefined;
   const f = join(HERE, 'baselines', String(cls), `journeys-${eng}.json`);
-  return existsSync(f) ? createHash('sha256').update(readFileSync(f)).digest('hex') : null;
+  return baselineHashOf(existsSync(f) ? readFileSync(f, 'utf8') : null);
 };
 const restartText = (bh) => (SF && !record && restartNote(PREV, bh) ? ' ' + restartNote(PREV, bh) : '');
 const streakText = (s, hold, bh) => (record ? ' Record run, streak unchanged.' : hold ? ' Same UI, streak held.' : '') + restartText(bh) +
