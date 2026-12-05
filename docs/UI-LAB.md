@@ -160,10 +160,13 @@ pnpm exec vitest run src/lab/v7-checks.test.ts   # the checks' own proof: each f
 **The orb run.** `pnpm lab:orbs` loads each state with full motion, the orbs on the main thread (`?orbs=main`, so their canvases
 can be read) and Playwright's clock installed and paused, its page time brought to 2000 ms exactly before the page loads (the clock
 counts the real time between install and pause). Page time moves only between settled steps (`step` in `orbs.mjs`): no request in
-flight or started during the check, twice running; a rendering update passed, so every observer has had its news; the fonts loaded;
+flight or started during the check, twice running; a rendering update passed; every font face the stylesheets declare loaded;
 and every CSS or Web Animation that has an end finished. Such animations run on real time, so the run finishes each one as it starts
 (`transitionrun`, `animationstart`, `Element.animate`), as `story.ts` `settled` does: a state is drawn at its motions' ends, never half
-way through one (infinite ones are left). A page that will not settle in 5 s is an `errors` finding that names what is pending. So whatever the machine's load, every event
+way through one (infinite ones are left). A rendering update can come between any two of the page clock's timers (Playwright's
+`runFor` yields between them), so `ResizeObserver` and `IntersectionObserver` hold their news (the latest entry per element) and give
+it to the page only at a step, where it lands at the same page time on every run. A page that will not settle in 5 s is an `errors`
+finding that names what is pending. So whatever the machine's load, every event
 lands at the same page time: the state is drawn in 50 ms steps, held 1.8 s, then 48 frames are read 32 ms apart (two orb updates
 each) from every orb's own canvas, as the character probes do: exact pixels, no screenshot. Math.random is seeded. The orbs are the
 app's own elements, never copies. A state reads the same frames on every run, so it always fails or never does (L-code-58):

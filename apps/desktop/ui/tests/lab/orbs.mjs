@@ -95,16 +95,47 @@ const STAT = (t) => {
   });
 };
 
+/* in the page, before any script: ResizeObserver and IntersectionObserver hold their news (the latest entry per element) for SETTLED to
+   give out. A rendering update can come between any two timers of `runFor`; given out at a step, the news lands at one page time */
+const OBSERVERS = () => {
+  const held = new Set();
+  const wrap = (Native) => class extends Native {
+    constructor(cb, opts) {
+      const pending = new Map();
+      let self = null;
+      super((entries) => { for (const e of entries) pending.set(e.target, e); held.add(self); }, opts);
+      self = this;
+      this.__pending = pending;
+      this.__give = () => { if (!pending.size) return; const list = [...pending.values()]; pending.clear(); cb(list, this); };
+    }
+    unobserve(t) { this.__pending.delete(t); super.unobserve(t); }
+    disconnect() { this.__pending.clear(); super.disconnect(); }
+  };
+  window.__NativeRO = window.ResizeObserver;
+  window.ResizeObserver = wrap(window.ResizeObserver);
+  window.IntersectionObserver = wrap(window.IntersectionObserver);
+  window.__flushObservers = () => {
+    const list = [...held].filter((o) => o.__pending.size);
+    held.clear();
+    for (const o of list) { try { o.__give(); } catch (e) { reportError(e); } }
+    return list.length;
+  };
+};
 /* in the page: whether it is settled, after one rendering update (a new ResizeObserver's first call comes in one, so every observer's news
-   is in) and a task turn: true once the fonts are loaded and no CSS or Web Animation with an end is running (they run on real time) */
+   is in) and a task turn: true once every font face is loaded and no CSS or Web Animation with an end is running (they run on real time) */
 const SETTLED = () => new Promise((ok) => {
-  const ro = new ResizeObserver(() => {
+  const ro = new window.__NativeRO(() => {
     ro.disconnect();
+    /* the observers' news, held since the last step, is given to the page now (OBSERVERS) */
+    let ran = window.__flushObservers() > 0;
     /* an animation with an end is finished now, as story.ts `settled` does: the state is its end, whatever the machine's speed */
-    let ran = false;
     for (const a of document.getAnimations()) if (a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)) { try { a.finish(); ran = true; } catch { /* left as it is */ } }
+    /* every face the stylesheets declare is loaded before time moves: one loaded late (a text drawn later) reflows the page at a moment
+       the network decides, and an orb sized in between draws a sub-pixel apart */
+    let fonts = document.fonts.status !== 'loaded';
+    for (const f of document.fonts) if (f.status !== 'loaded' && f.status !== 'error') { fonts = true; if (f.status === 'unloaded') f.load().catch(() => {}); }
     const c = new MessageChannel();
-    c.port1.onmessage = () => ok(!ran && document.fonts.status === 'loaded');
+    c.port1.onmessage = () => ok(!ran && !fonts);
     c.port2.postMessage(0);
   });
   ro.observe(document.documentElement);
@@ -133,6 +164,7 @@ async function checkRow(browser, origin, row) {
   await ctx.clock.install({ time: 0 });
   /* the orbs' idle life draws on Math.random: seeded, so with the page's time moved only between settled steps the run is exact */
   await ctx.addInitScript(`window.__frameStats = ${frameStats};`);
+  await ctx.addInitScript(OBSERVERS);
   /* every CSS transition, CSS animation and Web Animation with an end is finished as it starts: they run on real time, and a size read
      half way through one (a ResizeObserver's) would differ run to run. The state is drawn at its ends, as story.ts `settled` does */
   await ctx.addInitScript(() => {
