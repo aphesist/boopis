@@ -101,6 +101,8 @@ export async function open(browser, o) {
      (`is-resizing`): a check that acts then sees no motion, so wait for both (a page still booting after 5 s is left as it is,
      for the boot check to report) */
   if (which !== 'v6') await page.waitForFunction(() => { const a = document.getElementById('hx-app'); return !a || !(a.classList.contains('is-booting') || a.classList.contains('is-resizing')); }, null, { timeout: 5000 }).catch(() => {});
+  /* the other tab and a closed details pane mount in idle time after the reveal (shell/stages.ts): a check sees the whole app */
+  if (which !== 'v6') await page.waitForFunction(() => !document.getElementById('hx-app') || document.querySelectorAll('#hx-app [data-module]').length >= 6, null, { timeout: 10000 }).catch(() => {});
   page.ctx = ctx;
   return page;
 }

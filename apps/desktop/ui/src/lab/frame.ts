@@ -17,7 +17,7 @@ import '../modules/session';
 import '../modules/bots';
 import '../modules/dock';
 import '../modules/mods';
-import { boot } from '../modules/shell';
+import { boot, mountRest } from '../modules/shell';
 import indexHtml from '../../index.html?raw';
 import { clearForced, force, installForcing } from './force';
 import { labProvider } from './provider';
@@ -66,6 +66,7 @@ async function drawApp(st: State): Promise<void> {
   boot();
   const app = document.getElementById('hx-app') as HTMLElement;
   for (let i = 0; i < 100 && app.classList.contains('is-booting'); i++) await wait(20);
+  mountRest();   /* a story shows the app with every part mounted, whichever its setup opens */
   await wait(250);
   if (st.app?.setup) await st.app.setup(appCtx(app));
 }
