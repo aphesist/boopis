@@ -158,25 +158,35 @@ pnpm exec vitest run src/lab/v7-checks.test.ts   # the checks' own proof: each f
 ```
 
 **The orb run.** `pnpm lab:orbs` loads each state with full motion, the orbs on the main thread (`?orbs=main`, so their canvases
-can be read) and Playwright's clock installed and paused. How much page time a load takes depends on the machine's load, so the run
-then settles the state with every orb held still (until no orb has changed for 5 s of page time: a timer the load set, such as a made
-bot's happy eyes, has fired) and restarts every orb at one fixed page time on a frame boundary: a fresh copy of each, Math.random
-seeded again, the orb runtime's frame parity reset, its first size and visibility awaited before time moves. It then reads 48 frames
-32 ms apart (two orb updates each) from every orb's own canvas, as the character probes do: exact pixels, no screenshot. A state
-reads the same frames on every run, so it always fails or never does (L-code-58). A restarted orb has the state's attributes but not
-what a module did to the element it held (a look toward the pointer).
+can be read) and Playwright's clock installed and paused, its page time brought to 2000 ms exactly before the page loads (the clock
+counts the real time between install and pause). Page time moves only between settled steps (`step` in `orbs.mjs`): no request in
+flight or started during the check, twice running; a rendering update passed, so every observer has had its news; the fonts loaded;
+and every CSS or Web Animation that has an end finished. Such animations run on real time, so the run finishes each one as it starts
+(`transitionrun`, `animationstart`, `Element.animate`), as `story.ts` `settled` does: a state is drawn at its motions' ends, never half
+way through one (infinite ones are left). A page that will not settle in 5 s is an `errors` finding that names what is pending. So whatever the machine's load, every event
+lands at the same page time: the state is drawn in 50 ms steps, held 1.8 s, then 48 frames are read 32 ms apart (two orb updates
+each) from every orb's own canvas, as the character probes do: exact pixels, no screenshot. Math.random is seeded. The orbs are the
+app's own elements, never copies. A state reads the same frames on every run, so it always fails or never does (L-code-58):
+`lab-report-orbs/hashes.json` holds each state's frame hash to compare two runs. `--shard i/n` runs every n-th state; CI runs four.
 
-**A coherent reversal** (`abaFrame` in `tests/lab/orb-edges.mjs`) is motion, not shimmer. orb3's bodies are rigid solids, each a convex
-hull of projected discs, so a flat-faced or creased body's outline reverses for a frame when a flat face turns edge-on or the supporting
-pair of discs switches (squircle, hexagon, ghost, soft, triangle; lone pixels on star, clover, flower; never circle, drop, tall, wide,
-bean, cloud). A frame's A-B-A pixels are a coherent reversal when all of these hold: every one stepped the same way (all gained alpha or
-all lost it) and came back; they lie in one band 2 px thick (their rows span at most 2, or their columns do), so along one stretch of
-edge; none is a lone flip (its four neighbours moved); and the orb moved in that step (more pixels changed than the A-B-A ones).
-Scattered flips, flips both ways, a jitter of the whole orb (out on one side, in on the other), a canvas that jumps and a refit are not
-coherent and still fail; `orb.rest` still allows 0 changed pixels. `node --test tests/lab/orb3-residual.test.mjs` (the `lab` job)
-proves it: the vendored orb's working squircle, hexagon, triangle and star for 3000 frames each pass, the five pops of the reproduction
-(frame 915, a spring landing, among them: 3 px gained along one row) are coherent, and a speckle, an edge speckle both ways, a jitter
-and a refit fail.
+**A coherent reversal** (`frameStats` in `tests/lab/orb-edges.mjs`, with `judge`) is motion, not shimmer. orb3's bodies are rigid
+solids, each a convex hull of projected discs, so a flat-faced or creased body's outline reverses for a frame when a flat face turns
+edge-on or the supporting pair of discs switches (squircle, hexagon, ghost, soft, triangle; lone pixels on star, clover, flower; never
+circle, drop, tall, wide, bean, cloud). A frame's A-B-A pixels are a coherent reversal only when every guard holds:
+- **one way**: every one gained alpha, or every one lost it, and came back;
+- **on the outline**: each was partly covered (alpha between 0 and 255) in the frame before or after;
+- **one run**: all lie in one 8-connected stretch of reversing pixels (moved by more than 4, came at least half way back);
+- **small**: at most 0.15 of the orb's perimeter (3.6 times the square root of its covered area) in pixels;
+- **in motion**: in one of the frame's two steps, other pixels whose alpha moved by 8 or more number at least 0.2 of that perimeter;
+- **rare** (per state, in `judge`): at most 4 such reversals in the 48 frames, and never twice on one pixel.
+
+orb3's own frames at most use 3 in 48 frames, 0.115 of the perimeter, and no fewer than 32 moving pixels (0.29 of the perimeter). Anything else stays shimmer, lone flips
+fail on their own, a jump or a refit fails, and `orb.rest` still allows 0 changed pixels. `node --test tests/lab/orb3-residual.test.mjs`
+(the `lab` job) proves it: orb3's working squircle, hexagon, triangle, star, ghost, soft, clover and flower pass every 48-frame window
+of 3000 frames; the five pops of the reproduction are coherent (frame 915, a spring landing, too: 3 px gained along one row, while the
+rest of the shape moved in the next step); and each guard has a fixture that fails with it and passes with only it switched off (a
+one-way run on a still orb, a two-way run, pairs along one edge, a run too long, a run inside the body, one spot 11 times, five spots),
+as do the review's counterexamples, a speckle, a jump and a refit.
 
 **Fonts.** The lab draws only the bundled `@fontsource` faces: the stylesheet's Google Fonts URL is answered from them (`serve.mjs`),
 and a request that still reaches Google is an `errors` finding, in `lab:check` and in `lab:orbs`.

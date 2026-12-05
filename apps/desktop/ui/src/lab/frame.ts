@@ -5,7 +5,7 @@
    exposes `window.__lab` for the checker. */
 import '../styles';
 import '../../vendor/boopis-logo.js';
-import { card, freezeOrbs, kit, popover, resetOrbFrames, scrollEdges, setupOrbs, squircle, startGlance, tooltip } from '@boopis/ui';
+import { card, kit, popover, scrollEdges, setupOrbs, squircle, startGlance, tooltip } from '@boopis/ui';
 import { emit, on } from '../core/bus';
 import { getDockApi } from '../core/registry';
 import { getLayout, setState, state } from '../core/state';
@@ -158,9 +158,7 @@ export async function startFrame(): Promise<void> {
       corners: (c: 'b' | 'c') => kit.applyTheme(document.body, { radii: c }),
       shadow: (x: 'a' | 'b' | 'c') => kit.applyTheme(document.body, { shadow: x })
     } : {}),
-    hx: { state, setState, on, emit, card, squircle, popover, tooltip, theme: themeApi, dock: getDockApi, layout: getLayout },
-    /** lab:orbs: orbs held still while the state settles, and the runtime's frame parity forgotten when they are made again */
-    freezeOrbs, resetOrbFrames
+    hx: { state, setState, on, emit, card, squircle, popover, tooltip, theme: themeApi, dock: getDockApi, layout: getLayout }
   };
   document.documentElement.dataset['labReady'] = '1';
 }

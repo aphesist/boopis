@@ -1,39 +1,85 @@
-/* orb.edges's verdict (ported from the character probes' edges.py), shared by `pnpm lab:orbs` (abaFrame runs in the page, so it closes
-   over nothing) and tests/lab/orb3-residual.test.mjs, which proves it on orb3's own frames and on a speckle, a jitter and a refit. */
+/* orb.edges's verdict (ported from the character probes' edges.py), shared by `pnpm lab:orbs` (frameStats runs in the page, so it closes
+   over nothing) and tests/lab/orb3-residual.test.mjs, which proves each guard of the coherent reversal on orb3's frames and fixtures. */
 
-/** one frame's A-B-A pixels from three RGBA frames, oldest first: alpha moved by more than 24 and came back within 4. `iso`: those whose
-    four neighbours held still (8 or less). `coh`: a coherent reversal, see below */
-export function abaFrame(p2, p1, d, w, h) {
-  let aba = 0, iso = 0, moved = 0, sign = 0, mixed = false, x0 = w, x1 = -1, y0 = h, y1 = -1;
-  for (let i = 3; i < d.length; i += 4) {
-    if (p1[i] !== p2[i]) moved++;
-    const u = Math.abs(p1[i] - p2[i]), v = Math.abs(d[i] - p2[i]);
-    if (!(u > 24 && v <= 4)) continue;
-    aba++;
-    const q = i >> 2, x = q % w, y = (q / w) | 0, s = p1[i] > p2[i] ? 1 : -1;
-    if (sign && s !== sign) mixed = true;
-    sign = s; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+/** one frame's numbers for one canvas from three RGBA frames, newest `d`, then `p1`, then `p2` (either may be null). A-B-A: alpha moved by
+    more than 24 and came back within 4. `iso`: A-B-A pixels whose four neighbours held still. `coh`, `px`: a coherent reversal, below */
+export function frameStats(d, p1, p2, w, h, off = {}) {
+  let ch = 0, d1 = 0, d2 = 0, sa = 0;
+  for (let i = 3; i < d.length; i += 4) sa += d[i];
+  const per = 3.6 * Math.sqrt(Math.max(sa / 255, 1));
+  const out = { ch: 0, aba: 0, iso: 0, coh: false, px: [], d1: 0, d2: 0, a: sa / 255 };
+  if (!p1 || p1.length !== d.length) return out;
+  for (let i = 0; i < d.length; i += 4) if (d[i] !== p1[i] || d[i + 1] !== p1[i + 1] || d[i + 2] !== p1[i + 2] || d[i + 3] !== p1[i + 3]) ch++;
+  out.ch = ch;
+  if (!p2 || p2.length !== d.length) return out;
+  const n = w * h, isA = new Uint8Array(n), inR = new Uint8Array(n), px = [];
+  let sign = 0, mixed = false, edge = true, mov1 = 0, mov2 = 0, iso = 0;
+  for (let q = 0; q < n; q++) {
+    const a2 = p2[q * 4 + 3], a1 = p1[q * 4 + 3], a0 = d[q * 4 + 3], u = Math.abs(a1 - a2), v = Math.abs(a0 - a2);
+    d1 += u; d2 += v;
+    if (u > 4 && v <= u / 2) inR[q] = 1;   /* the reversing stretch: moved and came most of the way back */
+    if (u > 24 && v <= 4) {
+      isA[q] = 1; px.push(q);
+      const s = a1 > a2 ? 1 : -1;
+      if (sign && s !== sign) mixed = true;
+      sign = s;
+      if (!((a2 > 0 && a2 < 255) || (a0 > 0 && a0 < 255))) edge = false;
+    }
+  }
+  for (const q of px) {
+    const x = q % w, y = (q / w) | 0;
     let nb = 0;
     for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + ax, Y = y + ay; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const k = (Y * w + X) * 4 + 3; nb = Math.max(nb, Math.abs(p1[k] - p2[k])); }
     if (nb <= 8) iso++;
   }
-  /* coherent (docs/UI-LAB.md): one stretch of edge stepped one way and back while the orb moved: every A-B-A pixel the same way, all in
-     a band 2 px thick (rows or columns), none lone, more pixels changed in that step. A rigid solid's outline does this; a speckle does not */
-  const coh = aba > 0 && !mixed && iso === 0 && (x1 - x0 <= 1 || y1 - y0 <= 1) && moved > aba;
-  return { aba, iso, coh };
+  /* whole-shape motion: pixels other than the A-B-A ones whose alpha moved by 8 or more, in either of the frame's two steps */
+  for (let q = 0; q < n; q++) if (!isA[q]) { if (Math.abs(p1[q * 4 + 3] - p2[q * 4 + 3]) >= 8) mov1++; if (Math.abs(d[q * 4 + 3] - p1[q * 4 + 3]) >= 8) mov2++; }
+  /* one run: every A-B-A pixel in one 8-connected stretch of reversing pixels */
+  let runs = 0;
+  if (px.length) {
+    const seen = new Uint8Array(n);
+    for (const s of px) {
+      if (seen[s]) continue;
+      runs++; seen[s] = 1;
+      const st = [s];
+      while (st.length) {
+        const q = st.pop(), x = q % w, y = (q / w) | 0;
+        for (let ay = -1; ay <= 1; ay++) for (let ax = -1; ax <= 1; ax++) { const X = x + ax, Y = y + ay; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const k = Y * w + X; if (!seen[k] && (inR[k] || isA[k])) { seen[k] = 1; st.push(k); } }
+      }
+    }
+  }
+  /* coherent (docs/UI-LAB.md): one way, on the silhouette, one run, at most 0.15 of the perimeter, while the whole shape moved by 0.2 of it */
+  const coh = px.length > 0 && (off.mixed || !mixed) && (off.edge || edge) && (off.run || runs === 1) && (off.size || px.length <= 0.15 * per)
+    && (off.moving || Math.max(mov1, mov2) >= 0.2 * per);
+  return { ch, aba: px.length, iso, coh, px: coh ? px : [], d1: d1 / 255, d2: d2 / 255, a: sa / 255 };
 }
 
-/** the findings for one state's frames: `orbs` from SETUP, `S` one array per frame of each orb's numbers (STAT in orbs.mjs) */
-export function judge(orbs, S) {
+/* a coherent reversal is motion at most RECUR times in a state's frames, and never twice on one pixel: an outline that turns over is
+   rare (orb3's flat bodies: at most 3 in 48 frames, no pixel twice); a flicker that keeps coming back is shimmer */
+const RECUR = 4;
+
+/** the findings for one state's frames: `orbs` from SETUP, `S` one array per frame of each orb's numbers (frameStats, plus rest, x, y, w) */
+export function judge(orbs, S, off = {}) {
   const out = [];
   for (const o of orbs) {
     const f = S.map((fr) => fr[o.j]);
     const restFrames = f.filter((x) => x.rest).length;
     const restChanged = f.filter((x) => x.rest && x.ch);
-    /* motion: the shape went out and came back as a whole, moved on by more than 0.15 of its perimeter, or reversed coherently */
-    const turnaround = (x) => { const per = 3.6 * Math.max(x.a, 1) ** 0.5; return (x.d1 > 2 && x.d2 < 0.5 * x.d1) || x.d2 > 0.15 * per || x.coh; };
-    let shimmer = 0, motion = 0, lone = 0, jumps = 0, refits = 0;
-    for (const x of f) if (x.aba) { if (turnaround(x)) motion += x.aba; else shimmer += x.aba; }
+    /* motion: the shape went out and came back as a whole, or moved on by more than 0.15 of its perimeter */
+    const turnaround = (x) => { const per = 3.6 * Math.max(x.a, 1) ** 0.5; return (x.d1 > 2 && x.d2 < 0.5 * x.d1) || x.d2 > 0.15 * per; };
+    let shimmer = 0, motion = 0, lone = 0, jumps = 0, refits = 0, reversals = 0;
+    const reversed = new Set();
+    for (const x of f) {
+      if (!x.aba) continue;
+      let ok = turnaround(x);
+      if (!ok && x.coh) {
+        const again = x.px.some((q) => reversed.has(q));
+        ok = off.recur || (!again && reversals < RECUR);
+        reversals++;
+        for (const q of x.px) reversed.add(q);
+      }
+      if (ok) motion += x.aba; else shimmer += x.aba;
+    }
     for (const x of f) lone += x.iso;
     for (let i = 1; i < f.length; i++) { if (f[i].x !== f[i - 1].x || f[i].y !== f[i - 1].y) jumps++; if (f[i].w !== f[i - 1].w) refits++; }
     if (restChanged.length) out.push({ check: 'orb.rest', el: o.el, msg: `a bot at rest changed pixels in ${restChanged.length} of ${restFrames} resting frames (up to ${Math.max(...restChanged.map((x) => x.ch))} px); at rest it changes 0` });
@@ -45,19 +91,4 @@ export function judge(orbs, S) {
     if (bad.length) out.push({ check: 'orb.edges', el: o.el, msg: bad.join('; ') + ` in ${f.length} frames` + (motion ? ` (and ${motion} px in motion, reported only)` : '') });
   }
   return out;
-}
-
-/** one frame's numbers for one canvas (STAT's, outside the page): `prev` holds the two frames before */
-export function statOf(d, w, h, prev) {
-  let ch = 0, d1 = 0, d2 = 0, sa = 0, r = { aba: 0, iso: 0, coh: false };
-  const [p1, p2] = prev;
-  for (let i = 3; i < d.length; i += 4) sa += d[i];
-  if (p1 && p1.length === d.length) {
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i] !== p1[i] || d[i + 1] !== p1[i + 1] || d[i + 2] !== p1[i + 2] || d[i + 3] !== p1[i + 3]) ch++;
-      if (p2 && p2.length === d.length) { d1 += Math.abs(p1[i + 3] - p2[i + 3]); d2 += Math.abs(d[i + 3] - p2[i + 3]); }
-    }
-    if (p2 && p2.length === d.length) r = abaFrame(p2, p1, d, w, h);
-  }
-  return { ch, ...r, d1: d1 / 255, d2: d2 / 255, a: sa / 255, rest: 0, x: 0, y: 0, w };
 }

@@ -74,12 +74,6 @@ export function holdOutsideDock(): void { if (bridge) bridge.hold(); else holdUn
 /** the dock has settled: the orbs outside it go on at once */
 export function releaseOutsideDock(): void { if (bridge) bridge.release(); else holdUntil = 0; }
 
-let frozen = false;
-/** lab:orbs only: every orb holds still while a state settles (its orbs are made again afterwards, so nothing is owed) */
-export function freezeOrbs(on: boolean): void { frozen = on; }
-/** forget the frame parity and the hold: lab:orbs restarts every orb at a fixed time, where the parity would carry the load's history */
-export function resetOrbFrames(): void { lastNow = Number.NaN; frame = 0; holdUntil = 0; }
-
 /** make a resized orb canvas repaint in the same task; returns whether the patch is in place */
 export function installOrbRuntime(): boolean {
   if (installed) return true;
@@ -100,7 +94,6 @@ export function installOrbRuntime(): boolean {
   const update = proto._update as (this: OrbInternals, dt: number, now: number) => void;
   proto._update = function patchedUpdate(this: OrbInternals, dt: number, now: number): void {
     if (dt > 0) {
-      if (frozen) return;
       if (now !== lastNow) { lastNow = now; frame++; }
       const ph = phaseOf(this);
       if (ph === 1 && performance.now() < holdUntil && ambient(this, now)) {

@@ -35,7 +35,7 @@ export { stack, clusterLayout, namesList, stackSplit } from './stack';
 export type { ClusterPlace, StackOpts } from './stack';
 /** the avatar stack as an element (the lab's specimens) */
 export const stackOf = (o: StackOpts): HTMLElement => frag(stack(o));
-export { freezeOrbs, holdOutsideDock, releaseOutsideDock, resetOrbFrames } from './orb-runtime';
+export { holdOutsideDock, releaseOutsideDock } from './orb-runtime';
 export { orbState, setupOrbs } from './orb-worker/host';
 export { FACE_SCALE_MAX, REST_REACTION } from './orb-pose';
 
