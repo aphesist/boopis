@@ -10,7 +10,7 @@ import { on } from '../../core/bus';
 
 /** the composer stack the person sees now: the open view's, never the dock's (the dock card has its own) nor one under a dialog. The
     stack is the composer and what stands over it in its zone: the held or queued strip, a mod's band (they share that slot) */
-const STACKS = '#hx-view-session.is-active .ss-composer, #hx-view-session.is-active .ss-new__composer, #hx-view-bots.is-active .bt-composer-zone, .hx-view.is-active .hx-stub-composer';
+const STACKS = '#hx-view-session.is-active .ss-composer, #hx-view-session.is-active .ss-new__composer, #hx-view-bots.is-active .bt-composer-zone';
 function stack(): HTMLElement | null {
   for (const c of document.querySelectorAll<HTMLElement>(STACKS)) {
     if (c.closest('[hidden], #hx-dock')) continue;

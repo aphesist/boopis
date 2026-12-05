@@ -17,7 +17,7 @@ export const READERS: Record<string, string> = {
   '--hx-col-w-to': '.bt-col, .bt-new-col, .bt-composer-zone, .ss-composer, .ss-col',
   '--hx-right-vw-to': '.hx-right',
   /* .bt-room for its ::after, which inherits it */
-  '--hx-dock-space-to': '.bt-scroll, .bt-new-scroll, .bt-room, .bt-composer-zone, .ss-col, .ss-scroll, .ss-composer, .ss-new__zone, .hx-stub-empty, .hx-stub-composer, .ss-frame > .k7-sframe__edges, .hx-notify > .k7-notify'
+  '--hx-dock-space-to': '.bt-scroll, .bt-new-scroll, .bt-room, .bt-composer-zone, .ss-col, .ss-scroll, .ss-composer, .ss-new__zone, .hx-stub-empty, .ss-frame > .k7-sframe__edges, .hx-notify > .k7-notify'
 };
 const ANY = [...new Set(Object.values(READERS).flatMap((s) => s.split(',').map((x) => x.trim())))].join(', ');
 /* the class each reader selector ends in: a cheap test before matches() on every element made or added */
@@ -39,6 +39,8 @@ function publish(app: HTMLElement): void { for (const e of app.querySelectorAll<
 export function publishTargets(): void { if (sh.app && Object.keys(targets).length) publish(sh.app); }
 /* the one reader made with createElement after boot: the Notice's layer (kit notify), put in the notice host when the first notice shows */
 let watcher: MutationObserver | null = null;
+/** start watching the notice host; the shell calls it before mountNotices() (observers run in the order they were made) */
+export function watchReaders(): void { if (!watcher && sh.app) watch(sh.app); }
 function watch(app: HTMLElement): void {
   const host = app.querySelector('[data-notify-host]');
   watcher = new MutationObserver((recs) => { for (const r of recs) for (const n of r.addedNodes) if (n instanceof HTMLElement && maybe(n)) stamp(n); });

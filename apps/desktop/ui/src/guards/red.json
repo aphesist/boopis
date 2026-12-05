@@ -6,7 +6,7 @@
     "src/modules/cards/card.ts": [1, "card height settle (audit B.2); no row yet"],
     "src/modules/cards/cards.css": [1, "L-motion-1 (reduced motion: 1 ms on every transition)"],
     "src/modules/dock/dock.css": [1, "L-shell-4"],
-    "src/modules/shell/shell.css": [30, "L-shell-3, L-shell-4, L-sidebar-1; colours: L-dialogs-1, no row; .hx * 1 ms: L-motion-1"]
+    "src/modules/shell/shell.css": [29, "L-shell-3, L-shell-4, L-sidebar-1; colours: L-dialogs-1, no row; .hx * 1 ms: L-motion-1"]
   },
   "R2": {
     "src/components/md-view.ts": [2, "L-chat-2"],

@@ -26,7 +26,7 @@ import { wireWindowControls } from './window';
 import { wireUiSize } from './ui-size';
 import { go, pushHistory } from './history';
 import { classifyKey } from './keymap';
-import { computeNow, layoutNow, markResized, publishTargets, queueLayout, setDockHeight, setInset } from './layout';
+import { computeNow, layoutNow, markResized, publishTargets, queueLayout, setDockHeight, setInset, watchReaders } from './layout';
 import { closePalette, openPalette, renderPalette, resetActive, runPal } from './palette';
 import { cycleRegion, focusRegion, leaderActive, leaderKey, nextAttention, regionOf, rememberFocus, startLeader } from './regions';
 import { getLayout } from '../../core/state';
@@ -205,7 +205,9 @@ export function boot(): void {
   // icons: one set, from the library
   $$('[data-icon]', app).forEach((n) => { n.outerHTML = icon(n.dataset['icon'] ?? ''); });
 
-  /* the floating Notice's place: just above the open view's composer, or above the dock (notices.ts) */
+  /* the floating Notice's place: just above the open view's composer, or above the dock (notices.ts). The layout's observer first, so a new
+     Notice layer has its targets before placeNotice styles it (a later left or bottom transition would slide in from the default) */
+  watchReaders();
   mountNotices();
 
   /* Settings: the kit's large dialog in the shell's <dialog> (modules/settings) */

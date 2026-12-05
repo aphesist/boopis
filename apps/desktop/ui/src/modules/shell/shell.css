@@ -59,7 +59,6 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 .ss-composer { --hx-center-x: var(--hx-center-x-to); --hx-col-w: var(--hx-col-w-to); --hx-dock-space: var(--hx-dock-space-to);
   transition: --hx-center-x var(--dur-3) var(--spring), --hx-col-w var(--dur-3) var(--spring), --hx-dock-space var(--dur-3) var(--spring); }
 .ss-col { --hx-col-w: var(--hx-col-w-to); transition: --hx-dock-space var(--dur-3) var(--spring), --hx-col-w var(--dur-3) var(--spring); }
-.hx-stub-composer { --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
 /* the room's ground strip under the composer (bots.css) is a pseudo-element: a registered property is not inherited, so it animates its own copy of the dock's lift,
    from the target written on its room */
 .bt-room::after { --hx-dock-space-to: inherit; --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
@@ -207,7 +206,6 @@ html[data-right-tools] :is(.hx, .hx-probe) { --right-w: min(520px, 100vw); }   /
 
 /* ───────────── placeholders: shown only when a module never registered (the kit's EmptyState) ───────────── */
 .hx-stub { position: absolute; inset: 0; color: var(--text); }   /* a ScrollFrame */
-.hx-stub-composer { position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--hx-dock-space) + var(--composer-gap)); width: min(var(--composer-w), calc(100% - 48px)); }
 .hx-stub-empty { position: absolute; inset: 0 0 var(--hx-dock-space); display: grid; place-content: center; justify-items: center; }
 
 /* ───────────── narrow windows ───────────── */
