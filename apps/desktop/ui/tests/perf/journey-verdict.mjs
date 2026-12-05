@@ -11,24 +11,43 @@ const MISS = new Set(['fail', 'unknown']);
 
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const count = (a) => `${a.filter((s) => MISS.has(s) || s === 'error').length}/${a.length}`;
+export const REAL = 'real', BOTH = 'fails on base too', NOISE = 'noise (A/B)';
 
-/* states: one goal's state per round on each side (journey-goals.mjs GOALS). A head error counts as a miss; a base that could
-   not run the goal (error, n/a, a round missing) cannot clear head, so the item stays real */
-export function goalVerdict(base, head) {
+/* states: one goal's state per round on each side (journey-goals.mjs GOALS); src: new (unlisted) or flaky (listed). A head error
+   counts as a miss; a base that could not run the goal (error, n/a, a round missing) cannot clear head, so the item stays real */
+export function goalVerdict(base, head, src = 'new') {
   const values = { base: `missed ${count(base)}` + (base.length ? ` (${base.join(' ')})` : ''), head: `missed ${count(head)}` + (head.length ? ` (${head.join(' ')})` : '') };
-  if (base.length < ROUNDS || head.length < ROUNDS) return { real: true, why: 'unjudged: fewer than 5 rounds', ...values };
-  if (base.some((s) => s === 'error' || s === 'n/a')) return { real: true, why: 'unjudged: base could not run it', ...values };
+  if (base.length < ROUNDS || head.length < ROUNDS) return { real: true, verdict: REAL, why: 'unjudged: fewer than 5 rounds', ...values };
+  if (base.some((s) => s === 'error' || s === 'n/a')) return { real: true, verdict: REAL, why: 'unjudged: base could not run it', ...values };
   const h = head.filter((s) => MISS.has(s) || s === 'error' || s === 'n/a').length, b = base.filter((s) => MISS.has(s)).length;
-  return { real: h >= HEAD_MISSES && b <= BASE_MISSES, why: `head ${h} of ${head.length}, base ${b} of ${base.length}`, ...values };
+  const why = `head ${h} of ${head.length}, base ${b} of ${base.length}`;
+  if (h >= HEAD_MISSES && b <= BASE_MISSES) return { real: true, verdict: REAL, why, ...values };
+  /* both sides miss it more than once: not this change's, but an unlisted goal must pass, and a listed one that never passes
+     is a failure, not flaky (L-code-32) */
+  if (h >= 2 && b >= 2) {
+    const passed = head.length + base.length - h - b, total = head.length + base.length;
+    if (src === 'flaky' && passed) return { real: false, verdict: NOISE, why: why + ': fails on base too, flaky as listed', ...values };
+    const row = passed ? `flaky: passed in ${passed} of ${total} A/B rounds` : 'fail';
+    const more = src === 'flaky' ? '; listed flaky, never passed: a failure (L-code-32)' : '; unlisted, so it must pass';
+    return { real: true, verdict: BOTH, why: why + more, fix: `"${row}"`, ...values };
+  }
+  return { real: false, verdict: NOISE, why, ...values };
 }
 
-/* values: one number per round on each side; real when head's median is over base's by 10% AND by the metric's floor */
-export function numberVerdict(metric, base, head, j) {
+/* real when head's median is over base's by 10% AND the floor. Base over the stored baseline (was) too: it predates the change,
+   real when that baseline is older than base (or unknown), else the runner drifted since */
+export function numberVerdict(metric, base, head, j, { was, baselineBeforeBase = null } = {}) {
   const show = (a) => (a.length ? `median ${median(a)} (${a.join(', ')})` : 'none');
   const values = { base: show(base), head: show(head) };
-  if (base.length < 3 || head.length < 3) return { real: true, why: 'unjudged: fewer than 3 rounds with a value', ...values };
-  const b = median(base), h = median(head), w = worse(metric, b, h, j), u = METRICS[metric].unit;
-  return { real: w.worse, why: `${b} -> ${h}${u} (${w.d >= 0 ? '+' : ''}${w.d}; floor ${w.fl}${u})`, ...values };
+  if (base.length < 3 || head.length < 3) return { real: true, verdict: REAL, why: 'unjudged: fewer than 3 rounds with a value', ...values };
+  const b = median(base), h = median(head), u = METRICS[metric].unit, w = worse(metric, b, h, j);
+  const why = `${b} -> ${h}${u} (${w.d >= 0 ? '+' : ''}${w.d}; floor ${w.fl}${u})`;
+  if (w.worse) return { real: true, verdict: REAL, why, ...values };
+  if (typeof was === 'number' && worse(metric, was, b, j).worse && worse(metric, was, h, j).worse) {
+    if (baselineBeforeBase === false) return { real: false, verdict: NOISE, why: `${why}; base over the baseline ${was}${u} too, but the baseline is newer than base`, ...values };
+    return { real: true, verdict: BOTH, why: `${why}; base over the baseline ${was}${u} too`, fix: `the baseline's ${metric} (${was}${u}): fix it, or re-record with --refresh`, ...values };
+  }
+  return { real: false, verdict: NOISE, why, ...values };
 }
 
 /* the journeys to rerun, worst first: most goal findings and regressions, then the largest regression, then flaky goals not
@@ -59,21 +78,25 @@ export function passesFor(items, eng) {
   return ORDER.filter((n) => p.has(n));
 }
 
-/* the clean-run count after this run; a q4_record run leaves it as it was, neither counted nor reset */
-export function nextStreak(prev, clean, record) {
+/* the clean-run count after this run, with the head it judged (the next run's base); a q4_record run leaves it as it was */
+export function nextStreak(prev, clean, record, head) {
   const p = prev || { goals: 0, numbers: 0, runs: 0 };
   if (record) return { ...p };
-  return { goals: clean.goals ? p.goals + 1 : 0, numbers: clean.numbers ? p.numbers + 1 : 0, runs: p.runs + 1 };
+  return { goals: clean.goals ? p.goals + 1 : 0, numbers: clean.numbers ? p.numbers + 1 : 0, runs: p.runs + 1, ...(head ? { head } : p.head ? { head: p.head } : {}) };
 }
 
-/* every flagged item's verdict. Past the cap, a goal finding or a regression stays real (unjudged, fail closed); a flaky goal
-   there keeps its flaky allowance. clean: no real goal item; for numbers, no real item at all */
-export function verdicts(items, run, judge) {
+/* every item's verdict; past the cap a finding stays real (fail closed), a flaky goal keeps its allowance. Clean: nothing real,
+   a base whose UI differs from head's, and for numbers a baseline of this engine build */
+export function verdicts(items, run, judge, { comparable = true, sameUi = false } = {}) {
   const rows = items.map((x) => {
-    if (x.src === 'hard') return { ...x, real: true, why: 'error or missing pass: not rerun', base: '-', head: x.state || '-' };
-    if (!run.includes(x.j)) return { ...x, real: x.src !== 'flaky', why: 'not rerun: past the cap of ' + CAP + ' journeys', base: '-', head: '-' };
-    return { ...x, ...judge(x) };
+    if (x.src === 'hard') return { ...x, real: true, verdict: REAL, why: 'error or missing pass: not rerun', base: '-', head: x.state || '-' };
+    if (!run.includes(x.j)) {
+      const real = x.src !== 'flaky';
+      return { ...x, real, verdict: real ? REAL : NOISE, why: 'not rerun: past the cap of ' + CAP + ' journeys' + (real ? '' : ', flaky as listed'), base: '-', head: '-' };
+    }
+    const v = judge(x);
+    return { ...x, verdict: v.real ? REAL : NOISE, ...v };
   });
-  const real = rows.filter((r) => r.real);
-  return { rows, clean: { goals: !real.some((r) => r.kind === 'goal'), numbers: !real.length } };
+  const real = rows.filter((r) => r.real), goals = !real.some((r) => r.kind === 'goal') && !sameUi;
+  return { rows, clean: { goals, numbers: goals && !real.length && comparable } };
 }

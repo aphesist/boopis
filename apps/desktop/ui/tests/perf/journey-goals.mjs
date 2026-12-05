@@ -80,7 +80,11 @@ export const METRICS = {
 /* L-code-30: WebKitGTK's rAF is uncapped under Xvfb, so cheaper scroll frames mean more of them; frame counts and share are reported there */
 export const WEBKIT_SCROLL = ['j4', 'j8', 'j13'];
 export const metricsFor = (eng, n) => (String(eng).startsWith('webkit') && WEBKIT_SCROLL.includes(n) ? ['p95', 'p99', 'overMs', 'g3'] : ['p95', 'over20', 'pctOver', 'g3', 'g4']);
-export const numbersOf = (j, eng, n) => Object.fromEntries(metricsFor(eng, n).map((k) => [k, METRICS[k].get(j)]).filter(([, v]) => typeof v === 'number'));
+/* L-code-30: there frame counts and share stay reported numbers, recorded by --init and printed, never held */
+export const reportedFor = (eng, n) => (String(eng).startsWith('webkit') && WEBKIT_SCROLL.includes(n) ? ['over20', 'pctOver'] : []);
+const pick = (j, ks) => Object.fromEntries(ks.map((k) => [k, METRICS[k].get(j)]).filter(([, v]) => typeof v === 'number'));
+export const numbersOf = (j, eng, n) => pick(j, metricsFor(eng, n));
+export const reportedOf = (j, eng, n) => pick(j, reportedFor(eng, n));
 /* one number over its baseline: over 10% and over its floor */
 export function worse(m, v0, v, j) {
   const fl = METRICS[m].floor(j), d = +(v - v0).toFixed(2);

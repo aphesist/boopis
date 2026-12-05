@@ -4,7 +4,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GOALS, METRICS, metricsFor, NOT_MEASURED, numbersOf, worse } from './journey-goals.mjs';
+import { GOALS, METRICS, metricsFor, NOT_MEASURED, numbersOf, reportedOf, worse } from './journey-goals.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -71,7 +71,7 @@ function record(eng) {
     const seen = {};
     for (const { base } of runs) {
       for (const [g, s] of Object.entries(statesOf(base[n]))) (seen[g] ??= []).push(s);
-      for (const [k, v] of Object.entries(base[n] ? numbersOf(base[n], eng, n) : {})) (numbers[n] ??= {})[k] = Math.max(numbers[n]?.[k] ?? -Infinity, v);
+      for (const [k, v] of Object.entries(base[n] ? { ...numbersOf(base[n], eng, n), ...reportedOf(base[n], eng, n) } : {})) (numbers[n] ??= {})[k] = Math.max(numbers[n]?.[k] ?? -Infinity, v);
     }
     for (const [g, all] of Object.entries(seen)) {
       const k = n + ' ' + g, s = all.filter((x) => x !== 'n/a'), bad = [...new Set(s.filter((x) => NOT_PASS.has(x)))];
@@ -125,6 +125,9 @@ function judge(base, b, r, eng) {
       } else if (w.better) o.improved.push(`${n} ${m}: ${v0} -> ${v}${u}`);
     }
   }
+  /* L-code-30's reported numbers, beside their baseline, never held */
+  o.reported = NAMES.flatMap((n) => Object.entries(base[n] ? reportedOf(base[n], eng, n) : {})
+    .map(([m, v]) => `${n} ${m} ${v}${METRICS[m].unit}` + (b.numbers[n]?.[m] !== undefined ? ` (baseline ${b.numbers[n][m]})` : '')));
   return o;
 }
 
@@ -179,6 +182,7 @@ for (const eng of engines) {
   const nm = Object.entries(NOT_MEASURED).filter(([k]) => !(k === 'R10 webkit' && !eng.startsWith('webkit')));
   for (const [k, why] of nm) console.log(`not measured yet: ${k}: ${why}`);
   if (o.drift) warn(`q4 ${eng}: ${o.drift}`);
+  if (o.reported.length) console.log('reported, not held (L-code-30): ' + o.reported.join('; '));
   for (const x of o.flaky) console.log('flaky: ' + x);
   for (const x of o.notes) console.log('note: ' + x);
   for (const x of o.improved) console.log('improved: ' + x + ' (re-record with --refresh to hold it)');
@@ -186,7 +190,7 @@ for (const eng of engines) {
   for (const x of o.findings) console.error('finding: ' + x);
   for (const x of o.regressions) console.error('regression' + (o.comparable ? ': ' : ' (reported): ') + x);
   /* the verdict is journey-ab.mjs's: it reruns these base against head and decides what is real, what fails and the clean-run count */
-  writeFileSync(join(dirs[0], `q4-check-${eng}.json`), JSON.stringify({ engine: eng, version: r.engine, cls, block, variant, ...o }, null, 1));
+  writeFileSync(join(dirs[0], `q4-check-${eng}.json`), JSON.stringify({ engine: eng, version: r.engine, cls, block, variant, recorded: b.recorded, ...o }, null, 1));
   const js = [...new Set(o.items.map((x) => x.j))];
   console.log(`q4 ${eng}: ${o.findings.length} goal findings, ${o.flaky.filter((x) => !x.includes(': pass (')).length} flaky not passing, ` +
     `${o.stale.length} stale, ${o.regressions.length} number regressions; ${o.items.length} items flagged in ${js.length} journeys (${js.join(',') || 'none'})`);
@@ -195,9 +199,10 @@ for (const eng of engines) {
     ...rows.map((x) => '| ' + x.join(' | ') + ' |'), '',
     `First pass: ${o.items.length} items flagged in ${js.length} journeys; the A/B below judges them.`,
     `Red list ${Object.keys(b.red).length} (${flakyN} flaky). Findings: ${o.findings.join('; ') || 'none'}. Regressions: ${o.regressions.join('; ') || 'none'}.`,
+    ...(o.reported.length ? [`Reported, not held (L-code-30): ${o.reported.join('; ')}.`] : []),
     `Stale: ${o.stale.map((x) => x.split(':')[0]).join(', ') || 'none'}. Not measured yet: ${nm.map(([k]) => k).join(', ')}.`, '',
     `<details><summary>Every goal not passing (${notPassing.length})</summary>\n\n${notPassing.join('<br>')}\n</details>`,
-    `<details><summary>Numbers (baseline ${b.recorded})</summary>\n\n${NAMES.map((n) => base[n] ? `${n}: ${JSON.stringify(numbersOf(base[n], eng, n))}` : '').filter(Boolean).join('<br>')}\n</details>`, '');
+    `<details><summary>Numbers (baseline ${b.recorded})</summary>\n\n${NAMES.map((n) => base[n] ? `${n}: ${JSON.stringify({ ...numbersOf(base[n], eng, n), ...reportedOf(base[n], eng, n) })}` : '').filter(Boolean).join('<br>')}\n</details>`, '');
 }
 if (summary.length && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join('\n') + '\n');
 process.exit(failed ? 1 : 0);

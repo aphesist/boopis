@@ -124,7 +124,8 @@ GDK_SCALE=2 WEBKIT_DISABLE_DMABUF_RENDERER=1 xvfb-run -a -s "-screen 0 3600x2250
 ```
 
 `--dist DIR` on `run.mjs` serves a `dist-e2e` of an earlier commit with the same harness: build it in a worktree of that
-commit (`vite build --mode e2e`) and compare.
+commit (`vite build --mode e2e`) and compare. It mounts what `startServers` does: `/v6/` and `/__frames/` (the mock provider's
+replays, from the build's own tree when it has `tests/fixtures/frames`, else this one's).
 
 ## Variants (`variants.mjs`)
 
@@ -229,7 +230,7 @@ Numbers (`numbers`): p95, frames over 20 ms, % over budget, G3's largest step ov
   G4's count (exact: any growth).
 - `webkit-cpu` scroll journeys (J4, J8, J13; L-code-30) are held by p95, p99 and the time over budget (the milliseconds past
   16.7 summed over the frames that missed it), each with a one-frame floor, and G3. Frames over 20 ms and % over budget are
-  reported there, not held: WebKitGTK's rAF is uncapped under Xvfb, so cheaper frames mean more frames. A baseline without p99
+  reported there (printed each run beside the baseline, in the summary, and recorded by `--init`), not held: WebKitGTK's rAF is uncapped under Xvfb, so cheaper frames mean more frames. A baseline without p99
   and the time over budget holds p95 and G3 only until `--refresh`.
 - The maximum frame and the long tasks are judged by G1 only: one stray frame moves them more than any floor.
 - A baseline from another engine build (a new Chromium or WebKitGTK) prints a warning, and its numbers are reported, not held,
@@ -238,22 +239,33 @@ Numbers (`numbers`): p95, frames over 20 ms, % over budget, G3's largest step ov
 The A/B (`journey-ab.mjs`, rules in `journey-verdict.mjs`, L-code-27). Absolute numbers and a rerun on the same runner do not
 separate a change from the runner's noise; a base build measured beside head in the same job does.
 - The first pass flags items: a goal finding (a new fail or unknown), a flaky-listed goal that failed this run, a number
-  regression. An error or a missing pass (n/a) is the harness's fault: real at once, never rerun.
-- Base: the `q4_base` dispatch input when given, else `git merge-base HEAD origin/<base>` for a pull request, else `HEAD^1` (the
-  branch before this push, or before the dispatched commit). The job builds it in a worktree into a second `dist-e2e`.
+  regression. An error or a missing pass (n/a) is the harness's fault: real at once, never rerun. Only hard items: no base build.
+- Base: the `q4_base` dispatch input (a full SHA or `origin/<branch>`), else the head the last judged run stored with the
+  clean-run count (`q4-streak/<engine>.json`, `head`), else the push's `github.event.before`, else `HEAD^1` (on a pull request
+  that is the base branch's tip). The job builds it in a worktree into a second `dist-e2e`. When base and head have the same
+  `apps/desktop/ui`, the summary says so and the run is not clean: one UI compared with itself proves nothing.
 - The flagged journeys run base, head, base, head... five rounds each, one run per round (`--repeat 1`), each round a fresh
   `run.mjs` (`--dist` for base), with only the passes the items need (G1 also takes `probe` in `webkit-cpu`).
 - A goal is real only if head misses it (fail, unknown or error) in at least 4 of 5 rounds and base in at most 1. The states come
   from `journey-goals.mjs`, as in the first pass. A base round that errored, or rounds missing, cannot clear an item: it stays real.
-- A number is real only if head's median of the five rounds is over base's by 10% AND by the floor above.
-- The goal rule's limit: a goal regression that shows in only about half the runs passes as noise. The numbers path (medians of
-  five) is what catches that kind, once the shift is over its floor.
+- A number is real only if head's median of the five rounds is over base's by 10% AND by the floor above. The lead's one-frame
+  floor for frames over 20 ms in the A/B was replayed against known noise (same build on both sides) and called three Chromium
+  pairs real (J2 and J14, 0 to 2 frames), so the 2-frame floor stays.
+- `fails on base too`: both sides miss a goal in 2 rounds or more, or base and head are both over the stored baseline number.
+  Real for an unlisted goal (it must pass), for a listed flaky goal that passed in no round (L-code-32: a failure, not flaky), and
+  for a number when the stored baseline file was already in base (or that is unknown); a flaky goal that passed somewhere is
+  noise, as listed. Never clean. The summary names the red-list row to add (`"j6 G1": "fail"`, or `flaky: passed in n of 10`).
+- The goal rule's limit: an intermittent single-frame cost (~30 ms in about half the runs) is below what the hosted A/B can
+  resolve; the local A/B harness covers it. If one of these ever gets through, the upgrade is 9 rounds per side with a one-sided
+  Fisher test (p < 0.05).
 - Everything else prints as `noise (A/B)` with both sides' values. The job summary has a table: item, first pass, base, head, verdict.
 - At most 4 journeys are rerun: the worst first (most goal findings and regressions, then the largest regression, then flaky
   goals). Past the cap, a goal finding or regression stays real, unjudged; a flaky goal keeps its allowance. No base build (it
   failed, or `q4_record`) or `--deadline-min` reached: the unjudged items stay real.
-- Time: the base build is a few minutes; Chromium reruns at most about 15 minutes; `webkit-cpu` stops starting rounds after 55
-  (`--deadline-min`), so the job stays in its 120.
+- Time: the base build is a few minutes. The A/B step has its own timeout (35 minutes for Chromium, 70 for `webkit-cpu`) and
+  starts no round pair after 20 and 55 (`--deadline-min`), so a report-mode run keeps its summary and the job stays in its 120.
+- A baseline from another engine build holds no numbers: the run reads "numbers not held" and is not clean on numbers. A broken
+  first pass (no `q4-check-<engine>.json`) resets the count.
 - Locally: run the journey with `--variants slow-row-long` and check it with `--variant slow-row-long`; `journey-ab.mjs
   --base-variant baseline` runs the fake on head only (real), without it on both sides (noise). `node --test
   tests/perf/journey-verdict.test.mjs` holds the rules (CI: the `checks` job).

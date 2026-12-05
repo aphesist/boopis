@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { metricsFor } from './journey-goals.mjs';
-import { CAP, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, verdicts } from './journey-verdict.mjs';
+import { BOTH, CAP, NOISE, REAL, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, verdicts } from './journey-verdict.mjs';
 
 const r = (s) => s.split(' ');
 const tj = (frames) => ({ timing: { runs: 1, frames } });
@@ -10,10 +10,24 @@ const tj = (frames) => ({ timing: { runs: 1, frames } });
 test('a goal is real only when head misses it in 4 of 5 rounds or more and base in 1 or fewer', () => {
   assert.equal(goalVerdict(r('pass pass pass pass pass'), r('fail fail fail fail fail')).real, true);
   assert.equal(goalVerdict(r('fail pass pass pass pass'), r('fail fail pass fail fail')).real, true);
-  assert.equal(goalVerdict(r('fail fail pass pass pass'), r('fail fail fail fail fail')).real, false);
   assert.equal(goalVerdict(r('pass pass pass pass pass'), r('fail fail fail pass pass')).real, false);
-  /* the same build on both sides: a flaky single-frame goal */
-  assert.equal(goalVerdict(r('fail pass fail pass pass'), r('pass fail pass fail pass')).real, false);
+  /* a flaky single-frame goal on the same build, listed flaky: noise */
+  assert.equal(goalVerdict(r('fail pass fail pass pass'), r('pass fail pass fail pass'), 'flaky').verdict, NOISE);
+  /* a head miss or two with base clean is a fluke */
+  assert.equal(goalVerdict(r('pass pass pass pass pass'), r('fail pass pass pass pass')).verdict, NOISE);
+});
+
+test('a goal that fails on base too: real when unlisted, or listed flaky with no pass on either side (L-code-32)', () => {
+  const unlisted = goalVerdict(r('fail fail pass pass pass'), r('fail fail fail fail fail'), 'new');
+  assert.deepEqual([unlisted.real, unlisted.verdict, unlisted.fix], [true, BOTH, '"flaky: passed in 3 of 10 A/B rounds"']);
+  const never = goalVerdict(r('fail fail fail fail fail'), r('fail fail fail fail fail'), 'flaky');
+  assert.deepEqual([never.real, never.verdict, never.fix], [true, BOTH, '"fail"']);
+  assert.equal(goalVerdict(r('fail fail fail fail fail'), r('fail fail fail fail fail'), 'new').fix, '"fail"');
+  const flaky = goalVerdict(r('fail fail pass fail pass'), r('fail fail fail fail fail'), 'flaky');
+  assert.deepEqual([flaky.real, flaky.verdict], [false, NOISE]);
+  /* fails on base too never counts the run clean */
+  const v = verdicts([{ j: 'j6', kind: 'goal', what: 'G1', src: 'new' }], ['j6'], () => unlisted);
+  assert.deepEqual([v.rows[0].verdict, v.clean.goals], [BOTH, false]);
   /* unknown misses as fail does (never a pass) */
   assert.equal(goalVerdict(r('pass pass pass pass pass'), r('unknown unknown unknown unknown pass')).real, true);
 });
@@ -33,6 +47,7 @@ test('a number is real when head\'s median is over base\'s by 10% and the floor'
   /* medians: two bad head rounds do not make a regression */
   assert.equal(numberVerdict('p95', [16.8, 16.8, 16.8, 16.8, 16.8], [50, 50, 16.8, 16.8, 16.8]).real, false);
   assert.equal(numberVerdict('over20', [0, 1, 0, 0, 1], [4, 3, 5, 3, 4]).real, true);
+  /* the 2-frame floor holds in the A/B too: a 1-frame floor called known noise real in the replay (L-code-27) */
   assert.equal(numberVerdict('over20', [0, 1, 0, 0, 1], [2, 2, 1, 2, 2]).real, false);
   /* % over budget: one point, or two frames' share of a short journey */
   assert.equal(numberVerdict('pctOver', [1, 1, 1, 1, 1], [2.5, 2.5, 2.5, 2.5, 2.5], tj(1000)).real, true);
@@ -40,6 +55,25 @@ test('a number is real when head\'s median is over base\'s by 10% and the floor'
   assert.equal(numberVerdict('g4', [0, 0, 0, 0, 0], [1, 1, 1, 0, 1]).real, true);
   assert.equal(numberVerdict('overMs', [400, 410, 390, 420, 405], [600, 610, 590, 620, 605]).real, true);
   assert.equal(numberVerdict('p95', [16.8, 16.8], [50, 50, 50, 50, 50]).real, true, 'too few base values: unjudged, real');
+});
+
+test('a number over the stored baseline on both sides fails on base too when the baseline is older than base', () => {
+  const b = [9, 9, 10, 9, 9], h = [9, 10, 9, 9, 9];
+  const older = numberVerdict('over20', b, h, undefined, { was: 2, baselineBeforeBase: true });
+  assert.deepEqual([older.real, older.verdict], [true, BOTH]);
+  assert.equal(numberVerdict('over20', b, h, undefined, { was: 2 }).verdict, BOTH, 'unknown counts as older (fail closed)');
+  const newer = numberVerdict('over20', b, h, undefined, { was: 2, baselineBeforeBase: false });
+  assert.deepEqual([newer.real, newer.verdict], [false, NOISE]);
+  assert.equal(numberVerdict('over20', [2, 2, 2, 2, 2], [2, 3, 2, 2, 2], undefined, { was: 2 }).verdict, NOISE);
+});
+
+test('a run is not clean when base has the same UI, or numbers are not held on another engine build', () => {
+  const noise = () => ({ real: false, verdict: NOISE, why: '', base: '', head: '' });
+  const items = [{ j: 'j2', kind: 'number', what: 'p95', src: 'regression' }];
+  assert.deepEqual(verdicts(items, ['j2'], noise).clean, { goals: true, numbers: true });
+  assert.deepEqual(verdicts(items, ['j2'], noise, { sameUi: true }).clean, { goals: false, numbers: false });
+  assert.deepEqual(verdicts([], [], noise, { comparable: false }).clean, { goals: true, numbers: false });
+  assert.equal(verdicts(items, ['j2'], () => ({ real: true, why: '', base: '', head: '' })).rows[0].verdict, REAL);
 });
 
 test('webkit-cpu scroll journeys are held by p95, p99 and time over budget, not frame share (L-code-30)', () => {
@@ -80,4 +114,8 @@ test('a record run leaves the clean-run count as it was; other runs count or res
   assert.deepEqual(nextStreak(prev, { goals: false, numbers: false }, true), prev);
   assert.deepEqual(nextStreak(prev, { goals: true, numbers: false }, false), { goals: 4, numbers: 0, runs: 8 });
   assert.deepEqual(nextStreak(null, { goals: true, numbers: true }, false), { goals: 1, numbers: 1, runs: 1 });
+  /* the judged head is kept as the next run's base; a record run keeps the old one */
+  assert.equal(nextStreak(prev, { goals: true, numbers: true }, false, 'abc').head, 'abc');
+  assert.equal(nextStreak({ ...prev, head: 'old' }, { goals: true, numbers: true }, true, 'abc').head, 'old');
+  assert.equal(nextStreak({ ...prev, head: 'old' }, { goals: false, numbers: false }, false).head, 'old');
 });

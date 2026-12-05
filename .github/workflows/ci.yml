@@ -16,7 +16,7 @@ on:
         type: boolean
         default: false
       q4_base:
-        description: "Q4's A/B base (a commit or ref) when the journeys flag anything; empty: the merge-base for a pull request, else HEAD^1"
+        description: "Q4's A/B base when the journeys flag anything: a full SHA or origin/<branch>; empty: the last judged head, else the push's before, else HEAD^1"
         type: string
         default: ""
 permissions:
@@ -661,8 +661,12 @@ jobs:
         include:
           - engine: chromium
             passes: timing,rest,sample,reduced
+            ab_deadline: 20
+            ab_timeout: 35
           - engine: webkit-cpu
             passes: timing,rest,sample,probe
+            ab_deadline: 55
+            ab_timeout: 70
     defaults:
       run:
         working-directory: apps/desktop/ui
@@ -709,37 +713,48 @@ jobs:
           restore-keys: q4-streak-${{ matrix.engine }}-
       - name: goals against the red list, numbers against the baseline (runner class gha-ubuntu-24.04)
         run: node tests/perf/journey-check.mjs --dir q4-report --engines ${{ matrix.engine }} --class gha-ubuntu-24.04
-      # the A/B's base when anything is flagged: the q4_base input, else the merge-base for a pull request, else HEAD^1 (the branch
-      # before this push). A base that fails to build clears nothing: the A/B then holds every flagged item as real
+      # the A/B's base when anything but hard items is flagged: q4_base, else the head the last judged run stored with the clean-run
+      # count, else the push's before, else HEAD^1. A base that fails to build clears nothing: every flagged item stays real
       - name: the base build for the A/B
         id: base
         if: ${{ !inputs.q4_record }}
         continue-on-error: true
         env:
           Q4_BASE: ${{ inputs.q4_base }}
-          EVENT: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+          ENGINE: ${{ matrix.engine }}
         run: |
-          n=$(node -p "(require('./q4-report/q4-check-${{ matrix.engine }}.json').items || []).length")
-          if [ "$n" = "0" ]; then echo "nothing flagged"; exit 0; fi
+          n=$(node -p "(require('./q4-report/q4-check-$ENGINE.json').items || []).filter((x) => x.src !== 'hard').length")
+          if [ "$n" = "0" ]; then echo "nothing to rerun"; exit 0; fi
+          last=$(node -p "try { require('./q4-streak/$ENGINE.json').head || '' } catch { '' }")
+          ok() { [ -n "$1" ] && git cat-file -e "$1^{commit}" 2>/dev/null && [ "$(git rev-parse "$1^{commit}")" != "$(git rev-parse HEAD)" ]; }
           if [ -n "$Q4_BASE" ]; then base=$(git rev-parse --verify "$Q4_BASE^{commit}"); kind="q4_base"
-          elif [ "$EVENT" = "pull_request" ]; then base=$(git merge-base HEAD "origin/$BASE_REF"); kind="merge-base"
+          elif ok "$last"; then base=$(git rev-parse "$last^{commit}"); kind="last judged head"
+          elif ok "$BEFORE"; then base=$(git rev-parse "$BEFORE^{commit}"); kind="push before"
           else base=$(git rev-parse --verify "HEAD^1"); kind="HEAD^1"; fi
+          if git diff --quiet "$base" HEAD -- .; then echo "same_ui=1" >> "$GITHUB_OUTPUT"; fi
           git worktree add --detach "$RUNNER_TEMP/q4-base" "$base"
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
+          echo "label=$kind ${base:0:10}" >> "$GITHUB_OUTPUT"
           cd "$RUNNER_TEMP/q4-base/apps/desktop/ui" && pnpm install --frozen-lockfile && pnpm exec vite build --mode e2e
           echo "dist=$RUNNER_TEMP/q4-base/apps/desktop/ui/dist-e2e" >> "$GITHUB_OUTPUT"
-          echo "label=$kind ${base:0:10}" >> "$GITHUB_OUTPUT"
-      # the flagged journeys (at most the 4 worst), base and head interleaved, 5 rounds each, only the passes their items need: at most
-      # about 15 minutes in Chromium, 55 in WebKitGTK (the deadline). Q4_BLOCKING decides whether a real item fails the job
+      # the flagged journeys (at most the 4 worst), base and head interleaved, 5 rounds each, only the passes their items need. Its
+      # own timeout and a shorter deadline keep a report-mode run from timing out red without its summary; a broken first pass resets
       - name: the A/B and the verdict
+        if: ${{ !cancelled() }}
+        timeout-minutes: ${{ matrix.ab_timeout }}
         env:
           BASE_DIST: ${{ steps.base.outputs.dist }}
           BASE_LABEL: ${{ steps.base.outputs.label }}
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+          SAME_UI: ${{ steps.base.outputs.same_ui }}
           # a q4_record run neither counts nor resets the clean-run count
           RECORD: ${{ inputs.q4_record && '1' || '' }}
         run: |
-          node tests/perf/journey-ab.mjs --dir q4-report --engines ${{ matrix.engine }} --python /usr/bin/python3 --deadline-min 55 \
-            --streak q4-streak/${{ matrix.engine }}.json ${BASE_DIST:+--base-dist "$BASE_DIST"} --base-label "${BASE_LABEL:-none}" ${RECORD:+--record}
+          node tests/perf/journey-ab.mjs --dir q4-report --engines ${{ matrix.engine }} --python /usr/bin/python3 \
+            --deadline-min ${{ matrix.ab_deadline }} --streak q4-streak/${{ matrix.engine }}.json --head-sha "$(git rev-parse HEAD)" \
+            ${BASE_DIST:+--base-dist "$BASE_DIST"} ${BASE_SHA:+--base-sha "$BASE_SHA"} --base-label "${BASE_LABEL:-none}" \
+            ${SAME_UI:+--same-ui} ${RECORD:+--record}
       - uses: actions/cache/save@v4
         if: always() && hashFiles('apps/desktop/ui/q4-streak/*.json') != ''
         with:

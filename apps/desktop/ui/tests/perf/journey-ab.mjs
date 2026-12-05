@@ -6,7 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GOALS, METRICS } from './journey-goals.mjs';
-import { ROUNDS, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, verdicts } from './journey-verdict.mjs';
+import { BOTH, ROUNDS, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, verdicts } from './journey-verdict.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -15,7 +15,10 @@ if (opt('help', false)) {
   console.log(`node tests/perf/journey-ab.mjs --dir DIR --engines chromium [options]
   --dir DIR             holds q4-check-<engine>.json from journey-check.mjs; the rounds go to DIR/ab/<side>-<n>/
   --base-dist DIR       the base build's dist-e2e (vite build --mode e2e of the base commit); without it nothing can be cleared
-  --base-label TEXT     what base is, for the summary (e.g. merge-base abc1234)
+  --base-label TEXT     what base is, for the summary (e.g. HEAD^1 abc1234)
+  --base-sha SHA        base's commit: whether the stored baseline was already in it ("fails on base too" for numbers)
+  --head-sha SHA        stored with the clean-run count; the next run's base
+  --same-ui             base and head have the same apps/desktop/ui: the run cannot count as clean
   --rounds N            rounds per side (default ${ROUNDS}; the rules are written for ${ROUNDS})
   --base-variant NAME   the variant base runs (default: the one the check judged); a fake regression on head only
   --streak FILE         the previous clean-run counts (JSON); the new counts are written back to it
@@ -30,6 +33,25 @@ const GH = !!process.env.GITHUB_ACTIONS;
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const summary = [];
 let failed = false;
+const record = !!opt('record', false), sameUi = !!opt('same-ui', false);
+/* the clean-run count; record runs leave it alone, and a broken or unjudged run resets it */
+function writeStreak(clean) {
+  if (!opt('streak', false)) return null;
+  const sf = String(opt('streak')), s = nextStreak(existsSync(sf) ? readJson(sf) : null, clean, record, opt('head-sha', false) ? String(opt('head-sha')) : null);
+  mkdirSync(dirname(sf), { recursive: true }); writeFileSync(sf, JSON.stringify(s) + '\n');
+  return s;
+}
+const streakText = (s) => (record ? ' Record run, streak unchanged.' : '') + (s ? ` Clean runs in a row on this branch: goals ${s.goals}, numbers ${s.numbers}.` : '');
+const NOT_CLEAN = { goals: false, numbers: false };
+/* whether base already held the stored baseline file (same blob); null when unknown, which counts as before (fail closed) */
+function baselineBeforeBase(file) {
+  if (!opt('base-sha', false) || !existsSync(file)) return null;
+  const git = (...a) => spawnSync('git', a, { cwd: HERE, encoding: 'utf8' });
+  const top = git('rev-parse', '--show-toplevel').stdout.trim(), rel = file.slice(top.length + 1);
+  const inBase = git('rev-parse', `${opt('base-sha')}:${rel}`), now = git('hash-object', file);
+  if (now.status !== 0) return null;
+  return inBase.status === 0 && inBase.stdout.trim() === now.stdout.trim();
+}
 
 /* one round on one side: every rerun journey once, in a fresh run.mjs (its own server, so base and head never share a page) */
 function round(eng, side, n, names, passes, variant) {
@@ -42,13 +64,25 @@ function round(eng, side, n, names, passes, variant) {
   return readJson(out).variants[variant] || null;
 }
 
+/* "fails on base too": the red-list rows (or baseline numbers) to add, so the item stops being flagged */
+function fixes(rows, c, eng) {
+  const both = rows.filter((r) => r.verdict === BOTH);
+  if (!both.length) return [];
+  return [`Fails on base too: add to \`tests/perf/baselines/${c.cls}/journeys-${eng}.json\` (with a LEDGER row): ` +
+    both.map((r) => (r.kind === 'goal' ? `\`"${r.j} ${r.what}": ${r.fix}\`` : `${r.j} ${r.fix}`)).join('; ') + '.', ''];
+}
 for (const eng of engines) {
   const f = join(dir, `q4-check-${eng}.json`);
-  if (!existsSync(f)) { console.error(`q4 a/b ${eng}: no ${f} (run journey-check.mjs first)`); failed = true; continue; }
+  if (!existsSync(f)) {
+    const st = writeStreak(NOT_CLEAN);
+    console.error(`q4 a/b ${eng}: no ${f}: the first pass broke; the clean-run count is reset`);
+    summary.push(`### Q4 ${eng}: the first pass broke (no \`q4-check-${eng}.json\`); not clean.` + streakText(st), '');
+    failed = true; continue;
+  }
   const c = readJson(f), block = c.block || 'report', variant = c.variant || 'baseline';
   const baseVariant = String(opt('base-variant', variant));
   if (c.noBaseline) {
-    summary.push(`### Q4 ${eng}: no verdict, no baseline for \`${c.cls}\``, '');
+    summary.push(`### Q4 ${eng}: no verdict, no baseline for \`${c.cls}\`; not clean.` + streakText(writeStreak(NOT_CLEAN)), '');
     if (block !== 'report') failed = true;
     continue;
   }
@@ -68,35 +102,33 @@ for (const eng of engines) {
   } else if (run.length) console.error(`q4 a/b ${eng}: no base build (--base-dist ${baseDist}): the flagged items stay real`);
   const goalStates = (side, x) => sides[side].map((r) => (r ? GOALS[x.what](r[x.j] || {}) : 'error'));
   const numbers = (side, x) => sides[side].map((r) => r && r[x.j] && METRICS[x.what].get(r[x.j])).filter((v) => typeof v === 'number');
-  const judge = (x) => (x.kind === 'goal' ? goalVerdict(goalStates('base', x), goalStates('head', x))
-    : numberVerdict(x.what, numbers('base', x), numbers('head', x), sides.head.find((r) => r && r[x.j])?.[x.j]));
-  const { rows, clean } = verdicts(items, run, judge);
-
-  let streak = null;
-  const record = !!opt('record', false);
-  const streakText = () => (record ? ' Record run, streak unchanged.' : '') + (streak ? ` Clean runs in a row on this branch: goals ${streak.goals}, numbers ${streak.numbers}.` : '');
-  if (opt('streak', false)) {
-    const sf = String(opt('streak'));
-    streak = nextStreak(existsSync(sf) ? readJson(sf) : null, clean, record);
-    mkdirSync(dirname(sf), { recursive: true }); writeFileSync(sf, JSON.stringify(streak) + '\n');
-  }
+  const before = items.some((x) => x.kind === 'number') ? baselineBeforeBase(join(HERE, 'baselines', c.cls, `journeys-${eng}.json`)) : null;
+  const judge = (x) => (x.kind === 'goal' ? goalVerdict(goalStates('base', x), goalStates('head', x), x.src)
+    : numberVerdict(x.what, numbers('base', x), numbers('head', x), sides.head.find((r) => r && r[x.j])?.[x.j], { was: x.was, baselineBeforeBase: before }));
+  const comparable = c.comparable !== false;
+  const { rows, clean } = verdicts(items, run, judge, { comparable, sameUi });
+  const streak = writeStreak(clean);
   const holdGoals = block !== 'report', holdNumbers = block === 'all';
   const real = rows.filter((r) => r.real), fails = real.filter((r) => (r.kind === 'goal' ? holdGoals : holdNumbers));
   if (fails.length) failed = true;
   const label = (r) => `${r.j} ${r.what}` + (r.src === 'flaky' ? ' (flaky)' : '');
-  const verdict = (r) => (r.real ? 'real' : 'noise (A/B)');
+  const verdict = (r) => r.verdict;
   console.log(`\n== q4 a/b ${eng}: base ${opt('base-label', baseDist || 'none')}, ${sides.head.length ? run.join(',') + ' rerun' : 'nothing rerun'}` +
     (over.length ? `, past the cap: ${over.join(',')}` : '') + `, blocking: ${block} ==`);
-  for (const r of rows) console.log(`${verdict(r).padEnd(12)} ${label(r)}: ${r.why}; base ${r.base}; head ${r.head}`);
-  console.log(`q4 a/b ${eng}: ${real.length} real of ${rows.length} flagged, ${fails.length} failing the job; clean on goals ${clean.goals}, numbers ${clean.numbers}` +
-    (record ? '; record run, streak unchanged' : '') + (streak ? `; clean runs in a row: goals ${streak.goals}, numbers ${streak.numbers}` : ''));
-  writeFileSync(join(dir, `q4-verdict-${eng}.json`), JSON.stringify({ engine: eng, block, base: opt('base-label', null), record, run, over, clean, streak, rows }, null, 1));
+  for (const r of rows) console.log(`${verdict(r).padEnd(17)} ${label(r)}: ${r.why}; base ${r.base}; head ${r.head}` + (r.fix ? `; red list: ${r.fix}` : ''));
+  const notes = [...(sameUi ? ['base and head have the same apps/desktop/ui: this A/B compares one UI with itself, so the run is not clean'] : []),
+    ...(comparable ? [] : [`numbers not held: ${c.drift || 'the baseline is from another engine build'}`])];
+  notes.forEach((x) => console.log('note: ' + x));
+  console.log(`q4 a/b ${eng}: ${real.length} real of ${rows.length} flagged, ${fails.length} failing the job; clean on goals ${clean.goals}, numbers ${clean.numbers};` +
+    streakText(streak));
+  writeFileSync(join(dir, `q4-verdict-${eng}.json`), JSON.stringify({ engine: eng, block, base: opt('base-label', null), record, sameUi, comparable, run, over, clean, streak, rows }, null, 1));
   const cell = (s) => String(s).replace(/\|/g, '/');
   summary.push(`### Q4 ${eng}: the A/B (base ${cell(opt('base-label', 'none'))}, ${rounds} rounds each side, interleaved)`, '',
     rows.length ? '| item | first pass | base | head | verdict |\n|---|---|---|---|---|\n' +
       rows.map((r) => `| ${cell(label(r))} | ${cell(r.text || '')} | ${cell(r.base)} | ${cell(r.head)} | **${verdict(r)}**: ${cell(r.why)} |`).join('\n') : 'Nothing flagged.', '',
-    `This run: ${clean.goals ? 'clean' : 'not clean'} on goals, ${clean.numbers ? 'clean' : 'not clean'} on numbers` +
-      ` (blocking ${block}: ${fails.length} real items fail the job).` + streakText(), '');
+    ...fixes(rows, c, eng), ...notes.map((x) => `Note: ${x}.`),
+    `This run: ${clean.goals ? 'clean' : 'not clean'} on goals, ${clean.numbers ? 'clean' : comparable ? 'not clean' : 'not clean (numbers not held)'} on numbers` +
+      ` (blocking ${block}: ${fails.length} real items fail the job).` + streakText(streak), '');
 }
 if (summary.length && GH && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join('\n') + '\n');
 process.exit(failed ? 1 : 0);
