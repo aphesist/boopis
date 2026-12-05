@@ -17,8 +17,8 @@
      sweep              in a still: a status phrase frozen mid-shimmer, or a breath frozen mid-cycle; [data-motion] is exempt (9.2, P4)
      contrast.accent    a derived accent token under 4.5:1 on its surface (section 18), when the theme defines them
      centre             a logomark's eyes off its box's centre line, a SetupPage's mark off its actions' centre line, or a centred Dialog
-                        off the window's centre, a Field's end control off the field's middle, or a rail item off the rail's centre
-                        axis, by more than 1 px (owner test 1: the hero's eyes 10 px right, the Settings dialog 70 high, the dice 5 low,
+                        off the window's centre, or a rail item off the rail's centre
+                        axis, by more than 1 px (owner test 1: the hero's eyes 10 px right, the Settings dialog 70 high,
                         the collapsed rail's pill and foot 10 px left)
      geometry.edges     the fields of a form column ([data-edges]) not sharing their left and right edges within 1 px (owner test 1, 11)
      geometry.apart     a message's hover actions overlapping their bubble (owner test 1, 20a)
@@ -274,15 +274,6 @@
         const card = d.querySelector(':scope > .k7-dialog') || d;
         const c = mid(card), dx = c.x - innerWidth / 2, dy = c.y - innerHeight / 2;
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) add('centre', card, `the dialog's centre sits ${r1(dx)}px, ${r1(dy)}px from the window's`);
-      }
-      /* a control set at a Field's end (the new bot's dice, owner test 1, 11): inside the box, on its middle */
-      for (const c of scope.querySelectorAll('.k7-field__box[data-end] > .k7-ib')) {
-        const box = c.parentElement;
-        if (!vis(c) || !vis(box)) continue;
-        const a = c.getBoundingClientRect(), b = box.getBoundingClientRect();
-        const dy = (a.top + a.height / 2) - (b.top + b.height / 2);
-        if (Math.abs(dy) > 1) add('centre', c, `the control at the field's end sits ${r1(dy)}px off the field's middle`);
-        if (a.left < b.left - 0.5 || a.right > b.right + 0.5 || a.top < b.top - 0.5 || a.bottom > b.bottom + 0.5) add('centre', c, 'the control at the field\'s end leaves the field\'s box');
       }
       /* the rail's one centre axis (owner test 1, 12): the toggle over it, the tab switch, every tile, orb and cluster, the rule and the
          foot's buttons sit on the rail's middle line, within 1 px */

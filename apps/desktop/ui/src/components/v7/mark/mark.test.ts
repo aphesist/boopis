@@ -37,4 +37,15 @@ describe('scene: Mark', () => {
     if (m.hasAttribute('data-mark-new')) m.dispatchEvent(new Event('animationend'));
     expect(m.hasAttribute('data-mark-new')).toBe(false);
   });
+  it('a new mark in a pane that is not shown is drawn already, so it never draws in when the pane comes back (L-code-39)', () => {
+    document.body.innerHTML = '<div class="hx" data-left="open"><section class="hx-view is-active" data-view="session"><p id="shown"></p></section>' +
+      '<section class="hx-view" data-view="bots"><p id="hidden"></p></section></div>';
+    const into = (id: string): HTMLElement => {
+      const p = document.getElementById(id) as HTMLElement; p.innerHTML = kit.html.mark({ text: 'page', isNew: true }); kit.wire(p);
+      return p.querySelector('.k7-mark') as HTMLElement;
+    };
+    const shown = into('shown'), hidden = into('hidden');
+    expect(hidden.hasAttribute('data-mark-new')).toBe(false);
+    expect(shown.hasAttribute('data-mark-new')).toBe(true);
+  });
 });

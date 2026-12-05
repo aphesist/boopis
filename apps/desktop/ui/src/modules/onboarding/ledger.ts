@@ -16,6 +16,15 @@ export interface Ledger { sessions: SessionsPart; bots: BotsPart }
 const SESSIONS: readonly SessionsPart[] = ['careful', 'ready', 'done', 'skipped'];
 const BOTS: readonly BotsPart[] = ['todo', 'later', 'done'];
 
+/** The record's version: 3 until O-X03, 4 from it. A record older than this is an upgrade's, and the upgrade page (O-X03) shows for it once;
+    stamping the record ends that (`stampRecord`, as the page opens), and a record this build starts is born stamped. */
+export const VERSION = 4;
+export function olderRecord(): boolean {
+  const o = readJSON<Record<string, unknown>>(KEYS.onboarding), v = o?.['version'];
+  return o !== null && !(typeof v === 'number' && v >= VERSION);
+}
+export function stampRecord(): void { writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}), version: VERSION }); }
+
 /** the host's source of the bot part, where there is one (none before a provider is set: the lab, a test) */
 function host(): ReturnType<typeof data>['onboarding'] {
   try { return data().onboarding; } catch { return undefined; }
@@ -29,7 +38,7 @@ export function ledger(): Ledger {
 export function writeLedger(patch: Partial<Ledger>): void {
   if (patch.bots) void host()?.answer('bots', patch.bots).catch(() => undefined);   /* the host's part changes at once (its watch) */
   const now = ledger(), o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {};
-  writeJSON(KEYS.onboarding, { ...o, version: 3, sessions: patch.sessions ?? now.sessions, bots: patch.bots ?? now.bots });
+  writeJSON(KEYS.onboarding, { version: VERSION, ...o, sessions: patch.sessions ?? now.sessions, bots: patch.bots ?? now.bots });
   emit('hx:onboarding', ledger());
 }
 
@@ -43,7 +52,7 @@ export function setupMark(): SetupMark {
   return v === 'started' || v === 'skipped' ? v : 'none';
 }
 export function markSetup(mark: SetupMark): void {
-  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: 3 };
+  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION };
   writeJSON(KEYS.onboarding, { ...o, setup: mark });
 }
 export function refusedWays(): string[] {
@@ -51,11 +60,25 @@ export function refusedWays(): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 }
 export function refuseWay(way: string): void {
-  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: 3 };
+  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION };
   writeJSON(KEYS.onboarding, { ...o, refused: [...new Set([...refusedWays(), way])] });
 }
+/** the parts started in this launch: a part still open from an earlier launch asks first whether to pick up (O-X01) */
+let startedNow = false;
+export const partsStartedNow = (): boolean => startedNow;
 /** setup has just run on a new computer: the Sessions part comes next (or not, when setup was skipped) and the Bots part after it */
-export function startParts(skipped: boolean): void { writeLedger({ sessions: skipped ? 'skipped' : 'careful', bots: 'todo' }); }
+export function startParts(skipped: boolean): void { startedNow = true; writeLedger({ sessions: skipped ? 'skipped' : 'careful', bots: 'todo' }); }
+
+/* Resume (O-X01): where the boopis bot's part stopped and the answers given so far, written as each is given (the spec's `step` and
+   `answers`), so Pick up goes on from there; the model setup connected, for the setup page's receipt */
+export interface Answers { model?: string; goals?: string[]; name?: string | null; plan?: string | null; /** the plan that was built, by its hash: the receipt reads its title from the host as it is now */ planHash?: string | null; you?: string }
+export function savedStep(): string | null { const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['step']; return typeof v === 'string' ? v : null; }
+export function savedAnswers(): Answers { const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['answers']; return v && typeof v === 'object' ? (v as Answers) : {}; }
+export function saveStep(step: string | null, answers: Answers = {}): void {
+  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION };
+  writeJSON(KEYS.onboarding, { ...o, step, answers: { ...savedAnswers(), ...answers } });
+}
+export const saveAnswers = (a: Answers): void => { saveStep(savedStep(), a); };
 
 /* whether the boopis bot's own part follows setup (`DataProvider.onboarding`, from the host's `onboarding-v1` once it carries it): known
    only once a provider is up, which is after setup, so the last provider's answer is kept for the next first run's hello (owner test 1,
@@ -63,6 +86,6 @@ export function startParts(skipped: boolean): void { writeLedger({ sessions: ski
 export function knownGuided(): boolean { return readJSON<Record<string, unknown>>(KEYS.onboarding)?.['guided'] === true; }
 export function rememberGuided(on: boolean): void {
   if (knownGuided() === on) return;
-  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: 3 };
+  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION };
   writeJSON(KEYS.onboarding, { ...o, guided: on });
 }

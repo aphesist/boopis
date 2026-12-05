@@ -1,5 +1,6 @@
 /* Composer, listening (owner test 1, 16): while the mic is on the line is × (cancel) / the wave and the words / ✓ (keep them); Esc is ×, Enter is ✓.
    The wave is a canvas in one rAF from the host's level; its ends fade under strips (composer.css), a new word enters by opacity alone (L-scroll-6). */
+import { inHiddenPane } from '../../../core/panes';
 
 /** a bar's height for a level (0 to 1000, the RMS in thousandths of full scale): a dot at silence, then by loudness in decibels from
     -60 dBFS (silence) to 0, so quiet speech still moves the wave */
@@ -89,8 +90,8 @@ export function wireListening(c: HTMLElement): Listening | null {
         const had = spans[i];
         if (had && !fresh[i]) { if (had.textContent !== wd) had.textContent = wd; return; }
         const s = document.createElement('span');
-        s.className = 'k7-composer__word'; s.setAttribute('data-new', ''); s.textContent = wd;
-        window.setTimeout(() => { s.removeAttribute('data-new'); }, REVEAL_MS);
+        s.className = 'k7-composer__word'; s.textContent = wd;
+        if (!inHiddenPane(heard)) { s.setAttribute('data-new', ''); window.setTimeout(() => { s.removeAttribute('data-new'); }, REVEAL_MS); }
         if (had) had.replaceWith(s); else heard.append(s);
       });
       for (const x of [...heard.children].slice(words.length)) x.remove();

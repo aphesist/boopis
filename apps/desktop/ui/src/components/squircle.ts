@@ -37,6 +37,7 @@ interface State {
   r: readonly [number, number, number, number] | null; /** the radii as a cache key, read with them */ rk: string; key: string; ringKey: string; on: boolean; focusable: boolean; at: string | null;
   /** the --r-outer it declares or inherits (px, NaN for none), read with the radii; and the one this module exposed */
   declared: number; exposed: number;
+  /** measured once (its observer or `settle`): a shape in a pane that was never rendered is not */ seen?: boolean;
 }
 interface Built { key: string; clip: string; edge?: string; outer?: string; inner?: (t: number) => string; ring?: string; t2?: number }
 interface Snap { ox: number; oy: number; w: number; h: number; t: number; t2: number; D: number }
@@ -163,7 +164,7 @@ function onEntries(entries: ResizeObserverEntry[]): void {
     const el = e.target as HTMLElement, s = state.get(el);
     if (!s) continue;
     const b = e.borderBoxSize?.[0];
-    s.w = b ? b.inlineSize : el.offsetWidth; s.h = b ? b.blockSize : el.offsetHeight;
+    s.w = b ? b.inlineSize : el.offsetWidth; s.h = b ? b.blockSize : el.offsetHeight; s.seen = true;
     const rc = el.getBoundingClientRect(); s.x = rc.left; s.y = rc.top;
     if (!s.r) readRadii(el, s);
     todo.push([el, s]);
@@ -197,6 +198,22 @@ export function unbind(el: Element): void {
   el.removeAttribute('data-sq-on'); el.removeAttribute('data-sq-mode');
   for (const k of ['--sq-clip', '--sq-edge', '--sq-ring']) (el as HTMLElement).style.removeProperty(k);
   if (!Number.isNaN(s.exposed)) (el as HTMLElement).style.removeProperty('--r-outer');
+}
+
+/** draw now the shapes under root its observer never measured (a pane that was not rendered: shell `land`, L-code-39); every read first,
+    then every write. Whether it measured any (one it leaves to the browser counts too) */
+function settle(root: Element): boolean {
+  const todo: Array<[HTMLElement, State]> = [];
+  for (const el of root.querySelectorAll<HTMLElement>('[data-sq-mode]')) {
+    const s = state.get(el);
+    if (!s || s.seen) continue;
+    s.w = el.offsetWidth; s.h = el.offsetHeight; s.seen = true;
+    const rc = el.getBoundingClientRect(); s.x = rc.left; s.y = rc.top;
+    if (!s.r) readRadii(el, s);
+    todo.push([el, s]);
+  }
+  for (const [el, s] of todo) apply(el, s);
+  return todo.length > 0;
 }
 
 function scan(root: Element): void {
@@ -297,7 +314,7 @@ export function startSquircle(): void {
 }
 
 export const squircle = {
-  path: squirclePath, slab: slabPath, bind, unbind, auto, refresh, resnap: resnapSoon, start: startSquircle,
+  path: squirclePath, slab: slabPath, bind, unbind, auto, refresh, settle, resnap: resnapSoon, start: startSquircle,
   stats: (): SquircleStats => ({ bound: bound.size, cached: cache.size, smoothing, ...stats }),
   get smoothing(): number { return smoothing; }
 };

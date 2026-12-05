@@ -6,7 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GOALS, METRICS } from './journey-goals.mjs';
-import { BOTH, ROUNDS, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, verdicts } from './journey-verdict.mjs';
+import { BOTH, ROUNDS, baselineHashOf, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, restartNote, verdicts } from './journey-verdict.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -23,6 +23,7 @@ if (opt('help', false)) {
   --rounds N            rounds per side (default ${ROUNDS}; the rules are written for ${ROUNDS})
   --base-variant NAME   the variant base runs (default: the one the check judged); a fake regression on head only
   --streak FILE         the previous clean-run counts (JSON); the new counts are written back to it
+  --class NAME          the runner class, for the baseline's hash when the first pass broke (else the check's class)
   --record              a q4_record run: the clean-run counts stay as they were
   --deadline-min N      start no round N minutes after --start (the job's timeout); the items then stay real, unjudged
   --step-timeout-min N  the step's own timeout (from this process's start): no round starts in its last ${MARGIN_MIN} minutes
@@ -45,13 +46,21 @@ const record = !!opt('record', false), sameUi = opt('same-ui', false);
    only a run that judged everything it flagged stores its head as the next run's base */
 const SF = opt('streak', false) ? String(opt('streak')) : null;
 const PREV = SF && existsSync(SF) ? readJson(SF) : null;
-function writeStreak(clean, judged = false, hold = false) {
+function writeStreak(clean, judged = false, hold = false, baseline = undefined) {
   if (!SF) return null;
-  const s = nextStreak(PREV, clean, record, judged && opt('head-sha', false) ? String(opt('head-sha')) : null, hold);
+  const s = nextStreak(PREV, clean, record, judged && opt('head-sha', false) ? String(opt('head-sha')) : null, hold, baseline);
   mkdirSync(dirname(SF), { recursive: true }); writeFileSync(SF, JSON.stringify(s) + '\n');
   return s;
 }
-const streakText = (s, hold) => (record ? ' Record run, streak unchanged.' : hold ? ' Same UI, streak held.' : '') + (s ? ` Clean runs in a row on this branch: goals ${s.goals}, numbers ${s.numbers}.` : '');
+/* the hash of baselines/<class>/journeys-<engine>.json's red list and numbers (null when missing; undefined with no class) */
+const baselineHash = (cls, eng) => {
+  if (!cls) return undefined;
+  const f = join(HERE, 'baselines', String(cls), `journeys-${eng}.json`);
+  return baselineHashOf(existsSync(f) ? readFileSync(f, 'utf8') : null);
+};
+const restartText = (bh) => (SF && !record && restartNote(PREV, bh) ? ' ' + restartNote(PREV, bh) : '');
+const streakText = (s, hold, bh) => (record ? ' Record run, streak unchanged.' : hold ? ' Same UI, streak held.' : '') + restartText(bh) +
+  (s ? ` Clean runs in a row on this branch: goals ${s.goals}, numbers ${s.numbers}.` : '');
 const NOT_CLEAN = { goals: false, numbers: false };
 /* whether base already held the stored baseline file: true for the same blob, false only when a base that resolves lacks the
    file, null otherwise (unknown, or changed since), which counts as before (fail closed) */
@@ -91,17 +100,17 @@ for (const eng of engines) {
   const f = join(dir, `q4-check-${eng}.json`);
   const stub = (why, st) => writeFileSync(join(dir, `q4-verdict-${eng}.json`), JSON.stringify({ engine: eng, record, why, clean: NOT_CLEAN, streak: st, rows: [] }, null, 1));
   if (!existsSync(f)) {
-    const st = writeStreak(NOT_CLEAN);
+    const bh = baselineHash(opt('class', false), eng), st = writeStreak(NOT_CLEAN, false, false, bh);
     console.error(`q4 a/b ${eng}: no ${f}: the first pass broke; the clean-run count is reset`);
-    summary.push(`### Q4 ${eng}: the first pass broke (no \`q4-check-${eng}.json\`); not clean.` + streakText(st), '');
+    summary.push(`### Q4 ${eng}: the first pass broke (no \`q4-check-${eng}.json\`); not clean.` + streakText(st, false, bh), '');
     mkdirSync(dir, { recursive: true }); stub('the first pass broke', st);
     failed = true; continue;
   }
   const c = readJson(f), block = c.block || 'report', variant = c.variant || 'baseline';
-  const baseVariant = String(opt('base-variant', variant));
+  const baseVariant = String(opt('base-variant', variant)), bh = baselineHash(c.cls || opt('class', false), eng);
   if (c.noBaseline) {
-    const st = writeStreak(NOT_CLEAN);
-    summary.push(`### Q4 ${eng}: no verdict, no baseline for \`${c.cls}\`; not clean.` + streakText(st), '');
+    const st = writeStreak(NOT_CLEAN, false, false, bh);
+    summary.push(`### Q4 ${eng}: no verdict, no baseline for \`${c.cls}\`; not clean.` + streakText(st, false, bh), '');
     stub('no baseline for ' + c.cls, st);
     if (block !== 'report') failed = true;
     continue;
@@ -113,7 +122,7 @@ for (const eng of engines) {
   if (run.length && baseDist && existsSync(join(baseDist, 'index.html'))) {
     const passes = passesFor(rerun, eng);
     /* interleaved, base first: a drift in the runner over the job lands on both sides alike */
-    writeStreak(NOT_CLEAN);   /* a run killed mid-A/B must not keep the last clean count */
+    writeStreak(NOT_CLEAN, false, false, bh);   /* a run killed mid-A/B must not keep the last clean count */
     /* checked before every round; a round with no time left returns undefined and ends the A/B */
     outer: for (let n = 1; n <= rounds; n++) {
       for (const [side, v] of [['base', baseVariant], ['head', variant]]) {
@@ -132,7 +141,7 @@ for (const eng of engines) {
   const { rows, clean, hold } = verdicts(items, run, judge, { comparable, sameUi: !!sameUi });
   /* judged: every item that needed the A/B got all its rounds on a base build, nothing past the cap, no hard item */
   const judged = !over.length && !items.some((x) => x.src === 'hard') && (!rerun.length || (sides.base.length === rounds && sides.head.length === rounds && sides.base.every(Boolean) && sides.head.every(Boolean)));
-  const streak = writeStreak(clean, judged, hold);
+  const streak = writeStreak(clean, judged, hold, bh);
   const holdGoals = block !== 'report', holdNumbers = block === 'all';
   const real = rows.filter((r) => r.real), fails = real.filter((r) => (r.kind === 'goal' ? holdGoals : holdNumbers));
   if (fails.length) failed = true;
@@ -146,7 +155,7 @@ for (const eng of engines) {
     ...(comparable ? [] : [`numbers not held: ${c.drift || 'the baseline is from another engine build'}`])];
   notes.forEach((x) => console.log('note: ' + x));
   console.log(`q4 a/b ${eng}: ${real.length} real of ${rows.length} flagged, ${fails.length} failing the job; clean on goals ${clean.goals}, numbers ${clean.numbers};` +
-    streakText(streak, hold && clean.goals));
+    streakText(streak, hold && clean.goals, bh));
   writeFileSync(join(dir, `q4-verdict-${eng}.json`), JSON.stringify({ engine: eng, block, base: opt('base-label', null), record, sameUi, comparable, run, over, clean, streak, rows }, null, 1));
   const cell = (s) => String(s).replace(/\|/g, '/');
   summary.push(`### Q4 ${eng}: the A/B (base ${cell(opt('base-label', 'none'))}, ${rounds} rounds each side, interleaved)`, '',
@@ -154,7 +163,7 @@ for (const eng of engines) {
       rows.map((r) => `| ${cell(label(r))} | ${cell(r.text || '')} | ${cell(r.base)} | ${cell(r.head)} | **${verdict(r)}**: ${cell(r.why)} |`).join('\n') : 'Nothing flagged.', '',
     ...fixes(rows, c, eng), ...notes.map((x) => `Note: ${x}.`),
     `This run: ${clean.goals ? 'clean' : 'not clean'} on goals, ${clean.numbers ? 'clean' : comparable ? 'not clean' : 'not clean (numbers not held)'} on numbers` +
-      ` (blocking ${block}: ${fails.length} real items fail the job).` + streakText(streak, hold && clean.goals), '');
+      ` (blocking ${block}: ${fails.length} real items fail the job).` + streakText(streak, hold && clean.goals, bh), '');
 }
 if (summary.length && GH && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join('\n') + '\n');
 process.exit(failed ? 1 : 0);

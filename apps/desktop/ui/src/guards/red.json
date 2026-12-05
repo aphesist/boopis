@@ -2,7 +2,6 @@
   "R1": {
     "src/components/scroll.css": [1, "L-scroll-4"],
     "src/components/v7/base.css": [3, "mark colour (--mc) and draw-in (--mark-p); no row yet"],
-    "src/components/v7/status-line/status-line.css": [2, "L-chat-1"],
     "src/modules/cards/card.ts": [1, "card height settle (audit B.2); no row yet"],
     "src/modules/cards/cards.css": [1, "L-motion-1 (reduced motion: 1 ms on every transition)"],
     "src/modules/dock/dock.css": [1, "L-shell-4"],
@@ -59,7 +58,6 @@
     "src/modules/cards/form.ts": [2, "re-renders a mounted region; no row yet"],
     "src/modules/dock/index.ts": [10, "re-renders a mounted region; no row yet"],
     "src/modules/mods/panes.ts": [1, "re-renders a mounted region; no row yet"],
-    "src/modules/onboarding/setup.ts": [1, "re-renders a mounted region; no row yet"],
     "src/modules/session/children.ts": [1, "re-renders a mounted region; no row yet"],
     "src/modules/session/composer.ts": [1, "re-renders a mounted region; no row yet"],
     "src/modules/session/conversation.ts": [1, "re-renders a mounted region; no row yet"],
@@ -76,7 +74,6 @@
     "src/modules/store/view.ts": [1, "re-renders a mounted region; no row yet"]
   },
   "SEL": {
-    "src/components/v7/swatches/swatches.css": [1, "L-code-17"],
     "src/components/v7/tiles/tiles.css": [2, "L-code-17"]
   }
 }

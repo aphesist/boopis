@@ -812,7 +812,7 @@ jobs:
           RECORD: ${{ inputs.q4_record && '1' || '' }}
         run: |
           node tests/perf/journey-ab.mjs --dir q4-report --engines ${{ matrix.engine }} --python /usr/bin/python3 \
-            --start ${{ steps.start.outputs.t }} --deadline-min ${{ matrix.ab_deadline }} --streak q4-streak/${{ matrix.engine }}.json --head-sha "$(git rev-parse HEAD)" \
+            --start ${{ steps.start.outputs.t }} --deadline-min ${{ matrix.ab_deadline }} --streak q4-streak/${{ matrix.engine }}.json --class gha-ubuntu-24.04 --head-sha "$(git rev-parse HEAD)" \
             ${BASE_DIST:+--base-dist "$BASE_DIST"} ${BASE_SHA:+--base-sha "$BASE_SHA"} --base-label "${BASE_LABEL:-none}" \
             --step-timeout-min ${{ matrix.ab_timeout }} ${SAME_UI:+--same-ui "$SAME_UI"} ${RECORD:+--record}
       - uses: actions/cache/save@v4

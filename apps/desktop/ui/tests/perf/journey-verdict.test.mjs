@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { metricsFor } from './journey-goals.mjs';
-import { BOTH, CAP, NOISE, REAL, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, verdicts } from './journey-verdict.mjs';
+import { BOTH, CAP, NOISE, REAL, baselineHashOf, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, restartNote, verdicts } from './journey-verdict.mjs';
 
 const r = (s) => s.split(' ');
 const tj = (frames) => ({ timing: { runs: 1, frames } });
@@ -125,4 +125,58 @@ test('a record run leaves the clean-run count as it was; other runs count or res
   assert.equal(nextStreak(prev, { goals: true, numbers: true }, false, 'abc').head, 'abc');
   assert.equal(nextStreak({ ...prev, head: 'old' }, { goals: true, numbers: true }, true, 'abc').head, 'old');
   assert.equal(nextStreak({ ...prev, head: 'old' }, { goals: false, numbers: false }, false).head, 'old');
+});
+
+test('a changed baseline restarts the count from 0, then this run counts (lead ruling 5 Dec)', () => {
+  const clean = { goals: true, numbers: true }, prev = { goals: 2, numbers: 1, runs: 5, head: 'old', baseline: 'aaa' };
+  assert.deepEqual(nextStreak(prev, clean, false, 'new', false, 'bbb'), { goals: 1, numbers: 1, runs: 6, head: 'new', baseline: 'bbb' });
+  assert.deepEqual(nextStreak(prev, { goals: true, numbers: false }, false, null, false, 'bbb'), { goals: 1, numbers: 0, runs: 6, head: 'old', baseline: 'bbb' });
+  assert.equal(restartNote(prev, 'bbb'), 'The baseline changed (its red list or numbers): the count restarted from 0.');
+  /* same-UI after a change: from 0 and held */
+  assert.equal(nextStreak(prev, clean, false, null, true, 'bbb').goals, 0);
+  /* the same hash keeps counting, and says nothing */
+  assert.deepEqual(nextStreak(prev, clean, false, 'new', false, 'aaa'), { goals: 3, numbers: 2, runs: 6, head: 'new', baseline: 'aaa' });
+  assert.equal(restartNote(prev, 'aaa'), '');
+  /* an older cache with no hash counts as changed */
+  const old = { goals: 2, numbers: 2, runs: 5 };
+  assert.deepEqual(nextStreak(old, clean, false, null, false, 'aaa'), { goals: 1, numbers: 1, runs: 6, baseline: 'aaa' });
+  assert.match(restartNote(old, 'aaa'), /no baseline hash .* restarted from 0/);
+  /* no cache at all: a first count, not a restart; a record run keeps count and hash */
+  assert.equal(restartNote(null, 'aaa'), '');
+  assert.deepEqual(nextStreak(null, clean, false, null, false, 'aaa'), { goals: 1, numbers: 1, runs: 1, baseline: 'aaa' });
+  assert.deepEqual(nextStreak(prev, clean, true, 'new', false, 'bbb'), prev);
+});
+
+test('the baseline hash reads the red list, the n/a list and numbers, not the formatting', () => {
+  const base = { class: 'c', recorded: '2026-12-05', red: { 'j1 G1': 'fail', 'j6 G1': 'flaky: passed in 11 of 12' }, na: ['j1 G2'],
+    numbers: { j1: { p95: 16.8, over20: 2 }, j2: { p95: 33.2, over20: 11 } } };
+  const h = baselineHashOf(JSON.stringify(base, null, 1)), prev = { goals: 2, numbers: 2, runs: 5, baseline: h };
+  const keeps = (text) => assert.deepEqual(nextStreak(prev, { goals: true, numbers: true }, false, null, false, baselineHashOf(text)).goals, 3);
+  const resets = (text) => assert.deepEqual(nextStreak(prev, { goals: true, numbers: true }, false, null, false, baselineHashOf(text)).goals, 1);
+  /* whitespace only, keys reordered at every level, other sections edited: the same hash */
+  keeps(JSON.stringify(base));
+  keeps(JSON.stringify({ numbers: { j2: { over20: 11, p95: 33.2 }, j1: { over20: 2, p95: 16.8 } }, red: { 'j6 G1': 'flaky: passed in 11 of 12', 'j1 G1': 'fail' }, na: ['j1 G2'] }, null, 4));
+  keeps(JSON.stringify({ ...base, recorded: '2026-12-06' }));
+  /* a changed label, a red-list addition, a lowered entry, a changed number, a changed n/a list: restart */
+  resets(JSON.stringify({ ...base, red: { ...base.red, 'j6 G1': 'flaky: passed in 10 of 12' } }));
+  resets(JSON.stringify({ ...base, red: { ...base.red, 'j12 R9': 'fail' } }));
+  resets(JSON.stringify({ ...base, red: { 'j1 G1': 'fail' } }));
+  resets(JSON.stringify({ ...base, numbers: { ...base.numbers, j2: { p95: 33.3, over20: 11 } } }));
+  resets(JSON.stringify({ ...base, na: ['j1 G2', 'j2 G4'] }));
+});
+
+test('a deleted baseline resets once, then holds; an unknown hash keeps the stored one', () => {
+  const clean = { goals: true, numbers: true }, prev = { goals: 2, numbers: 2, runs: 5, baseline: 'aaa' };
+  const gone = nextStreak(prev, clean, false, null, false, null);
+  assert.deepEqual(gone, { goals: 1, numbers: 1, runs: 6, baseline: null });
+  assert.equal(restartNote(prev, null), 'The baseline file is missing: the count restarted from 0.');
+  assert.deepEqual(nextStreak(gone, clean, false, null, false, null), { goals: 2, numbers: 2, runs: 7, baseline: null });
+  assert.equal(restartNote(gone, null), '');
+  /* the file back: a restart that names the missing file, not an older cache */
+  assert.equal(restartNote(gone, 'bbb'), 'The baseline file was missing on the last run: the count restarted from 0.');
+  assert.equal(nextStreak(gone, clean, false, null, false, 'bbb').goals, 1);
+  /* undefined (no class known): nothing compared, the stored hash kept */
+  assert.deepEqual(nextStreak(prev, clean, false, null, false, undefined), { goals: 3, numbers: 3, runs: 6, baseline: 'aaa' });
+  assert.equal(restartNote(prev, undefined), '');
+  assert.equal(baselineHashOf(null), null);
 });

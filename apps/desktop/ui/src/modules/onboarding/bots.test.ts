@@ -8,7 +8,7 @@ import type { DataProvider, ProposeProgress, TeamPlan } from '../../data';
 import { FIRST_RUN_PLAN } from '../../lab/board-fixtures';
 import { boardFirstRunBots } from '../../lab/board-fixtures';
 import { botsAt, botsPartShown, mountBotsPart } from './bots';
-import { ledger, writeLedger } from './ledger';
+import { ledger, savedAnswers, writeLedger } from './ledger';
 
 const tick = (ms = 30): Promise<void> => new Promise((r) => setTimeout(r, ms));
 let box: HTMLElement;
@@ -53,6 +53,17 @@ describe('scene: the boopis bot\'s part', () => {
     botsAt('greet'); await mount();
     box.querySelector<HTMLElement>('[data-ob="greet"] [data-value="later"]')?.click(); await tick();
     expect(ledger().bots).toBe('later');
+    expect(box.querySelector('[data-ob="greet"]'), 'the card is answered').toBeNull();
+    expect(box.textContent, 'the greeting stays').toContain('Shall we build your team?');
+    const says = [...box.querySelectorAll('[data-kit~="Bubble"]')].map((b) => b.textContent);
+    expect(says[says.length - 1], 'one short line follows it').toBe('Whenever you’re ready.');
+  });
+  it('after Later, a first open of the chat starts from the morph, with no line and the card back once it has played', async () => {
+    setProvider(boardFirstRunBots(false)(createMockProvider()));
+    writeLedger({ sessions: 'done', bots: 'later' });
+    botsAt('greet'); await mount();
+    expect(box.querySelector('.hx-ob__what')?.textContent).toBe('Back for your bots? One moment.');
+    expect(box.textContent).not.toContain('Whenever you’re ready.');
   });
   it('the team is the plan the host holds, built only by the hold; the rules are the list for every bot', async () => {
     setProvider(boardFirstRunBots(false)(createMockProvider()));
@@ -104,8 +115,10 @@ describe('the team, as the host tells it (ADR-0069)', () => {
     expect(now).toBe(card);   /* the same card, patched */
     expect(now.textContent).toContain('Made kai. moss could not be made.');
     expect(now.querySelector('.k7-ask__answers [data-value="retry"]')?.textContent).toContain('Hold to try again');
+    expect(savedAnswers().planHash ?? null, 'a plan that was not built is not chosen').toBeNull();
     now.querySelector('[data-value="retry"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
     expect(retry).toHaveBeenCalledWith(FIRST_RUN_PLAN.hash);
     await vi.waitFor(() => { expect(box.querySelector('[data-ob="rules"]')).toBeTruthy(); });
+    expect(savedAnswers().planHash, 'built: a reference to the plan, not a copy of its title').toBe('p-crew-2');
   });
 });

@@ -59,7 +59,11 @@ export function lookPicker(o: LookPickerOpts): LookPicker {
   const kinds = (): LookTab[] => (both ? ['shape', 'colour'] : [tab]);
   /** the selection follows the look without redrawing the panel */
   function sync(): void {
-    for (const kind of kinds()) for (const b of groupOf(kind)?.querySelectorAll<HTMLElement>('[role="radio"]') ?? []) { const on = b.dataset['value'] === current(kind); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
+    for (const kind of kinds()) {
+      const g = groupOf(kind);
+      for (const b of g?.querySelectorAll<HTMLElement>('[role="radio"]') ?? []) { const on = b.dataset['value'] === current(kind); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
+      if (g) kit.syncSelectedMark(g);
+    }
   }
   function recolour(): void {
     const shapes = groupOf('shape'); if (!shapes) return;

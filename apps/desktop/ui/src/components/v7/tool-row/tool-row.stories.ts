@@ -26,6 +26,12 @@ export default {
       kit.toolRow({ variant: 'bot', icon: 'terminal', tool: 'Terminal', target: 'git push --force origin main', state: 'failed', word: 'refused', wordTone: 'red', why: 'That path is protected.' }),
       kit.toolRow({ variant: 'bot', icon: 'terminal', tool: 'Terminal', target: 'make', state: 'failed', why: 'exit 2' }),
       kit.toolRow({ kind: 'edit', tool: 'Write', target: 'src/billing.ts', state: 'failed', word: 'refused', why: 'Only ship changes files here.' }))); }, { width: 560 }),
+    /* QA D3: a bot's call running (its name sweeps), done, failed and refused, as its chat draws them */
+    'bot: running, done, failed, refused': stage(['variant', 'loading'], ({ root }) => { fill(root, col(
+      kit.toolRow({ variant: 'bot', icon: 'terminal', tool: 'Terminal', target: 'pnpm test', state: 'running' }),
+      kit.toolRow({ variant: 'bot', icon: 'terminal', tool: 'Terminal', target: 'pnpm build' }),
+      kit.toolRow({ variant: 'bot', icon: 'terminal', tool: 'Terminal', target: 'make', state: 'failed', why: 'exit 2' }),
+      kit.toolRow({ variant: 'bot', icon: 'terminal', tool: 'Terminal', target: 'git push --force origin main', state: 'failed', word: 'refused', wordTone: 'red', why: 'That path is protected.' }))); }, { width: 560 }),
     long: stage(['long'], ({ root }) => { fill(root, kit.toolRow({ kind: 'edit', tool: 'Edit', target: 'src/billing/integrations/stripe/webhooks/handlers/invoice_payment_succeeded.ts' })); }, { width: 420 }),
     /* boards S09 and S20: a change waiting on its row, then what became of it */
     'a change waiting, S20': stage(['variant', 'owner'], ({ root }) => { fill(root, kit.toolRow({ kind: 'edit', state: 'waiting', tool: 'modules/dock/dock.css', model: 'sonnet 5.5', add: 12, del: 3, ask: { ask: 'Allow this change?', answers: S20 } })); }, { width: 610 }),

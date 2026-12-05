@@ -87,6 +87,21 @@ describe('a send that failed, and no folder yet', () => {
     (n.querySelector('[data-line]') as HTMLElement).click();
     expect(opened).toHaveBeenCalledTimes(1);
   });
+  it('the view says a session is drawn (no canvas) once the canvas is put away, and not while the canvas is up', async () => {
+    const { mountNew } = await import('./new');
+    const { setProvider } = await import('../../data');
+    const { createMockProvider } = await import('../../data/mock-provider');
+    setProvider(createMockProvider({ simulate: false }));
+    const root = document.createElement('div'); document.body.append(root);
+    const scr = mountNew(root, { actions: {} as LaunchActions, send: () => false });
+    expect(root.hasAttribute('data-drawn'), 'nothing drawn yet: the first run\'s hand-off keeps waiting').toBe(false);
+    scr.show({ folder: null, model: 'Smart', effort: null, careful: null, waiting: [] } as unknown as LaunchView);
+    expect(root.hasAttribute('data-drawn')).toBe(false);
+    scr.hide();
+    expect(root.hasAttribute('data-drawn'), 'a session is in front of the canvas').toBe(true);
+    scr.show({ folder: null, model: 'Smart', effort: null, careful: null, waiting: [] } as unknown as LaunchView);
+    expect(root.hasAttribute('data-drawn')).toBe(false);
+  });
   it('the new session\'s composer keeps the text when the send is refused for want of a folder', async () => {
     const { mountNew } = await import('./new');
     const { setProvider } = await import('../../data');

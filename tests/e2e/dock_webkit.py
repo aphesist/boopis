@@ -169,7 +169,8 @@ class Page:
                 return json.loads(r.read() or b"{}")
         except urllib.error.HTTPError as e:
             # the driver's error body says what failed (a script error, a crashed web process); keep it in the log
-            raise RuntimeError(f"WebDriver {method} {path}: HTTP {e.code} {e.read()[:2000].decode(errors='replace')}") from e
+            detail = e.read()[:2000].decode(errors="replace")
+            raise RuntimeError(f"WebDriver {method} {path}: HTTP {e.code} {detail}") from e
 
     def wait_ready(self) -> None:
         for _ in range(60):

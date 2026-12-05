@@ -28,24 +28,17 @@ export const isTaken = (name: string, used: ReadonlySet<string>): boolean => use
 export const availableNames = (pool: readonly string[], used: ReadonlySet<string>): string[] => pool.filter((n) => !used.has(n));
 export const isExhausted = (pool: readonly string[], used: ReadonlySet<string>): boolean => !availableNames(pool, used).length;
 export interface PickOpts {
-  /** names to keep out of the answer while another is free: a reroll never lands on what is already in the field */
-  avoid?: string | readonly string[];
   /** a number in [0, 1); Math.random by default */
   random?: () => number;
 }
 /** a random free name; with none free, a list name with a number */
 export function pickName(pool: readonly string[], used: ReadonlySet<string>, o: PickOpts = {}): string {
   const rand = o.random ?? Math.random;
-  const avoid = new Set(([] as string[]).concat(o.avoid ?? []).map((s) => String(s).toLowerCase()));
-  const free = availableNames(pool, used), fresh = free.filter((n) => !avoid.has(n));
-  const from = fresh.length ? fresh : free;
-  if (from.length) return from[Math.floor(rand() * from.length)] as string;
+  const free = availableNames(pool, used);
+  if (free.length) return free[Math.floor(rand() * free.length)] as string;
   const base = pool[Math.floor(rand() * pool.length)] ?? 'bot';
-  return numbered(base, (n) => used.has(n) || avoid.has(n));
+  return numbered(base, (n) => used.has(n));
 }
-/** alt+R rolls a name: matched by code, since Option+R types a symbol on a Mac */
-export const isRollKey = (e: Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'code'>): boolean =>
-  e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyR';
 
 /** the bots whose names are in use: the module's copy, kept current by the provider's events, else the provider's own list */
 const existing = (): ReadonlyArray<{ id: string; name: string }> => [
