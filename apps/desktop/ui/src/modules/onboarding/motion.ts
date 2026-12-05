@@ -169,15 +169,16 @@ function opened(root: HTMLElement, app: HTMLElement, markA: HTMLElement | null):
   for (const c of app.querySelectorAll('#hx-chrome :is(.k7-chrome__start, .k7-chrome__centre, .k7-chrome__end > :not(.k7-chrome__wc))')) fadeIn(c, t('--dur-2'), t('--delay-open-pill'));
   show(app.querySelector('#hx-view-session.is-active .ss-new__composer'), y('--sp-2'), t('--dur-2'), t('--delay-open-composer'));
   [...(markA?.parentElement?.children ?? [])].filter((w) => w !== markA).forEach((w, i) => { show(w, y('--sp-1'), t('--dur-2'), t('--delay-open-words') + i * t('--stagger')); });
-  /* the setup page's parts go; its ground is the app's own from here */
-  root.setAttribute('data-opening', '');
-  for (const p of page.children) if (p !== part && !p.contains(part ?? null)) p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: red ? edge : t('--dur-1'), easing: red ? 'linear' : ease('--ease-out', app), fill: 'forwards' });
   const target = markA?.querySelector<HTMLElement>('boopis-logo'), to = target?.getBoundingClientRect(), at = logo?.getBoundingClientRect();
-  if (!part || !logo || !markA || !to?.width || !at?.width) {
-    part?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: red ? edge : t('--dur-1'), easing: 'linear', fill: 'forwards' });
-    later(red ? edge : t('--dur-1'), () => { root.remove(); });
+  if (!part || !logo || !markA || !to?.width || !at?.width) {   /* no mark A (the app opened on a session): the page as a whole fades into the app, its ground with it */
+    const d = red ? dip : t('--dur-2');
+    root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: d, easing: red ? 'linear' : sharp, fill: 'forwards' });
+    later(d, () => { root.remove(); });
     return;
   }
+  /* the setup page's parts go; its ground is the app's own from here */
+  root.setAttribute('data-opening', '');
+  for (const p of page.children) if (p !== part && !p.contains(part)) p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: red ? edge : t('--dur-1'), easing: red ? 'linear' : ease('--ease-out', app), fill: 'forwards' });
   if (red) {
     part.animate([{ opacity: 1 }, { opacity: 0 }], { duration: edge, easing: 'linear', fill: 'forwards' });
     const gap = t('--dur-dip-gap'), whole = edge + gap + edge;

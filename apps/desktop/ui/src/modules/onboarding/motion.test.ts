@@ -11,7 +11,7 @@ const TOKENS: Record<string, string> = {
   '--dur-pick': '660ms', '--dur-land': '680ms', '--pick-arc': '40px', '--dur-morph': '380ms', '--dur-morph-fade': '110ms', '--delay-morph-body': '200ms',
   '--delay-morph-fade': '220ms', '--delay-morph-wake': '600ms', '--delay-morph-happy': '900ms', '--delay-morph-tab': '1300ms', '--dur-hold': '1000ms',
   '--spring': 'cubic-bezier(.22, 1, .36, 1)', '--ease-travel': 'cubic-bezier(.32, 0, .12, 1)', '--dur-travel': '640ms', '--dur-1': '120ms',
-  '--dur-2': '200ms', '--dur-3': '300ms', '--orb-main': '44px', '--sp-4': '16px', '--sp-7': '48px', '--dur-dip-edge': '90ms', '--dur-dip-gap': '60ms',
+  '--dur-2': '200ms', '--dur-3': '300ms', '--orb-main': '44px', '--sp-4': '16px', '--sp-7': '48px', '--dur-dip-edge': '90ms', '--dur-dip-gap': '60ms', '--dur-dip': '160ms',
   '--delay-open-side': '0ms', '--delay-open-pill': '0ms', '--delay-open-composer': '0ms', '--delay-open-words': '0ms', '--stagger': '20ms', '--sp-1': '4px', '--sp-2': '8px',
   '--ease-sharp': 'ease', '--ease-out': 'ease-out'
 };
@@ -175,15 +175,30 @@ describe('story: the app opens round the speaker (O-M6b)', () => {
     markA(app); vi.advanceTimersByTime(20);
     expect(travel(part)).toBeTruthy();
   });
-  it('no canvas (the app opens on an existing session): the hold is waited out whole, then the parts fade and the speaker with them, with no travel', () => {
+  it('no canvas (the app opens on an existing session): the hold is waited out whole, then the page as a whole fades over 200, its ground with it, and goes', () => {
     const { root, part, app } = setup();
     app.querySelector('.ss-new')?.setAttribute('hidden', '');
     openApp(root); ready();
-    vi.advanceTimersByTime(960); expect(calls.some((c) => c.el === part), 'nothing has moved before the hold is up').toBe(false);
+    vi.advanceTimersByTime(960); expect(calls.some((c) => c.el === root), 'nothing has moved before the hold is up').toBe(false);
     expect(root.isConnected).toBe(true);
     vi.advanceTimersByTime(60);
-    expect(travel(part)).toBeUndefined();
-    expect(calls.find((c) => c.el === part)?.o).toMatchObject({ duration: 120, fill: 'forwards' });
-    vi.advanceTimersByTime(200); expect(root.isConnected).toBe(false);
+    expect(travel(part), 'no mark A: no travel').toBeUndefined();
+    expect(calls.find((c) => c.el === root)?.o, 'the hand-off: one fade of the page itself, 200 ms on the sharp ease').toMatchObject({ duration: 200, easing: TOKENS['--ease-sharp'], fill: 'forwards' });
+    expect(calls.find((c) => c.el === root)?.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+    expect(root.hasAttribute('data-opening'), 'the page\'s ground stays under its fade, never dropped in one frame').toBe(false);
+    expect(calls.some((c) => c.el !== root && c.keyframes.some((k) => k.opacity === 0 && c.o.fill === 'forwards' && c.el.closest('.hx-first-run'))), 'its parts do not fade apart from it').toBe(false);
+    vi.advanceTimersByTime(140); expect(root.isConnected, 'there until the fade has run').toBe(true);
+    vi.advanceTimersByTime(100); expect(root.isConnected).toBe(false);
+  });
+  it('no canvas under reduced motion: the same single fade, over the dip', () => {
+    mode.reduced = true;
+    try {
+      const { root, app } = setup();
+      app.querySelector('.ss-new')?.setAttribute('hidden', '');
+      openApp(root); ready(); vi.advanceTimersByTime(1100);
+      expect(calls.find((c) => c.el === root)?.o).toMatchObject({ duration: 160, easing: 'linear', fill: 'forwards' });
+      expect(root.hasAttribute('data-opening')).toBe(false);
+      vi.advanceTimersByTime(170); expect(root.isConnected).toBe(false);
+    } finally { mode.reduced = false; }
   });
 });
