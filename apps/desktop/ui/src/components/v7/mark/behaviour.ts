@@ -1,12 +1,14 @@
 /* Mark: its behaviour, moved as it was from wire.ts; wire.ts wires it on every Mark once (docs/kit/RULES.md). State lives in ARIA and data attributes. */
 import { frag, reduced } from '../../../core/dom';
+import { inHiddenPane } from '../../../core/panes';
 import { layer } from '../../layer';
 import { esc } from '../util';
 
 /** a feedforward or blank mark that is new draws in once, then loses the flag (17.1); reduced motion shows it whole */
 export function wireMark(mk: HTMLElement): void {
   if (!mk.hasAttribute('data-mark-new')) return;
-  if (reduced()) { mk.removeAttribute('data-mark-new'); return; }
+  /* in a pane that is not shown it is drawn already: started there, Chromium would play it when the pane comes back */
+  if (reduced() || inHiddenPane(mk)) { mk.removeAttribute('data-mark-new'); return; }
   mk.addEventListener('animationend', () => mk.removeAttribute('data-mark-new'), { once: true });
 }
 /** an info label (17.1): hovering it opens its explanation after 300 ms, 8 from the label; Enter or Space opens it; Esc closes and
