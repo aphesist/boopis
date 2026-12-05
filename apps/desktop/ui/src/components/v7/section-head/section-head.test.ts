@@ -48,6 +48,6 @@ describe('look: SectionHead', () => {
     const css = readFileSync(join(__dirname, 'section-head.css'), 'utf8');
     const rules = [...css.matchAll(/([^{}]*\.k7-shead__chev[^{}]*)\{([^}]*)\}/g)].map((m) => m[2]);
     expect(rules.length).toBeGreaterThan(0);
-    for (const r of rules) expect(r).not.toMatch(/align-self\s*:\s*(?!center)/);
+    for (const r of rules) expect(r).not.toMatch(/align-self\s*:\s*(?!\s|center)/);
   });
 });
