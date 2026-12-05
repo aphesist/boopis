@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
       q4_record:
-        description: "Record the Q4 journeys baseline: three runs per engine, merged by journey-check.mjs --init into one artefact to commit"
+        description: "Record the Q4 journeys baseline: twelve runs per engine, each on its own runner, merged by journey-check.mjs --init into one artefact to commit"
         type: boolean
         default: false
       q4_base:
@@ -660,7 +660,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit-cpu]
-        run: ${{ fromJSON(inputs.q4_record && '[1,2,3]' || '[1]') }}
+        run: ${{ fromJSON(inputs.q4_record && '[1,2,3,4,5,6,7,8,9,10,11,12]' || '[1]') }}
         include:
           - engine: chromium
             passes: timing,rest,sample,reduced
@@ -787,7 +787,7 @@ jobs:
           retention-days: 30
 
   journeys-baseline:
-    # q4_record: one baseline per engine from the three runs (--init); a maintainer commits it to tests/perf/baselines/gha-ubuntu-24.04/
+    # q4_record: one baseline per engine from the twelve runs (--init); a maintainer commits it to tests/perf/baselines/gha-ubuntu-24.04/
     needs: journeys
     if: always() && inputs.q4_record
     runs-on: ubuntu-24.04
@@ -797,11 +797,13 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { pattern: q4-journeys-*, path: q4 }
-      - name: --init over the three runs of each engine
+      # twelve runs on separate runners, so one machine's speed doesn't set the labels (lead, 5 Dec)
+      - name: --init over the twelve runs of each engine
         run: |
           for e in chromium webkit-cpu; do
+            dirs=$(for i in $(seq 1 12); do printf 'q4/q4-journeys-%s-%s,' "$e" "$i"; done)
             node apps/desktop/ui/tests/perf/journey-check.mjs --class gha-ubuntu-24.04 --engines "$e" --init \
-              --dir "q4/q4-journeys-$e-1,q4/q4-journeys-$e-2,q4/q4-journeys-$e-3"
+              --dir "${dirs%,}"
           done
       - uses: actions/upload-artifact@v4
         with:
