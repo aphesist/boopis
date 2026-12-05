@@ -199,8 +199,8 @@ function poseTo(to: Pose, snap: boolean): void {
   const [o, n] = big as [number, number];
   M.v = M.p < 1 && o * n > 0 && Math.abs(n) > 0.5 ? clamp((speed * o) / n, 0, 12) : 0;
   M.p = 0;
-  /* drawn at once as the pose it starts from: an orb whose drawn size just changed is seen at its old size until the next frame */
-  paint(M.cur);
+  /* drawn at once as the pose it starts from (an orb new to the row from nothing at its place, never unpainted at the axis till a frame) */
+  M.from = M.cur = between(M.cur, to, 0); paint(M.cur);
   if (!M.raf) { M.last = performance.now(); M.raf = requestAnimationFrame(frame); }
 }
 /** the target pose for a shape: each shown orb at its place, seen at its size and scale; a bot past what fits faded out where it is;
