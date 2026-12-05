@@ -109,7 +109,7 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 .hx-list {
   position: absolute; inset: 0;   /* a ScrollFrame: its edges fade with it */
   opacity: 0; visibility: hidden; transform: translateX(var(--list-shift, calc(-1 * var(--sp-2))));
-  transition: opacity var(--dur-out) var(--ease-out), transform var(--dur-2) var(--ease-sharp), visibility 0s linear var(--dur-2);
+  transition: opacity var(--dur-out) var(--ease-out), transform var(--dur-2) var(--ease-sharp), visibility 0s linear var(--dur-2), content-visibility 0s linear var(--dur-2) allow-discrete;
 }
 .hx-list[data-list="bots"] { --list-shift: var(--sp-2); }
 .hx-list.is-active { opacity: 1; visibility: visible; transform: none; transition: opacity var(--dur-2) var(--ease-out) calc(var(--dur-out) / 2), transform var(--dur-3) var(--spring), visibility 0s; }
@@ -121,10 +121,13 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 .hx[data-tab="session"] .hx-foot .k7-sfoot__me { display: none; }
 
 /* the rail: the kit's Rail, shown while the sidebar is collapsed to it */
-.hx-rail { position: absolute; inset: 0 auto 0 0; width: var(--hx-rail-w); opacity: 0; visibility: hidden; transition: opacity var(--dur-out) var(--ease-out), visibility 0s linear var(--dur-out); }
+.hx-rail { position: absolute; inset: 0 auto 0 0; width: var(--hx-rail-w); opacity: 0; visibility: hidden; transition: opacity var(--dur-out) var(--ease-out), visibility 0s linear var(--dur-out), content-visibility 0s linear var(--dur-out) allow-discrete; }
 #hx-rail > .k7-rail { min-height: 100%; }   /* the frame's scroller has no bar; its cut edges fade */
 .hx[data-left="rail"] .hx-rail { opacity: 1; visibility: visible; transition: opacity var(--dur-2) var(--ease-out) var(--dur-out), visibility 0s; }
-.hx[data-left="rail"] .hx-side__inner { opacity: 0; visibility: hidden; transition: opacity var(--dur-press) var(--ease-out), visibility 0s linear var(--dur-press); }
+.hx[data-left="rail"] .hx-side__inner { opacity: 0; visibility: hidden; transition: opacity var(--dur-press) var(--ease-out), visibility 0s linear var(--dur-press), content-visibility 0s linear var(--dur-press) allow-discrete; }
+/* A pane that is not shown is not rendered either: a modal's open and close restyle every rendered element (L-code-39). It goes
+   with visibility, after the fade; it comes back at once, with its scroll kept. */
+.hx-list:not(.is-active), .hx[data-left="rail"] .hx-side__inner, .hx:not([data-left="rail"]) .hx-rail, .hx-view:not(.is-active) { content-visibility: hidden; }
 
 /* ───────────── ground and views ───────────── */
 .hx-ground { position: absolute; top: var(--chrome-h); left: 0; right: 0; bottom: 0; background: var(--bg-2); }
@@ -134,7 +137,7 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
   position: absolute; top: 0; bottom: 0;
   left: calc(var(--hx-view-left) + var(--hx-shift)); right: calc(var(--hx-view-right) - var(--hx-shift));
   --hx-shift: -12px; opacity: 0; visibility: hidden;
-  transition: opacity var(--dur-out) var(--ease), --hx-shift var(--dur-2) var(--ease), visibility 0s linear var(--dur-2), --hx-view-left var(--dur-3) var(--spring), --hx-view-right var(--dur-3) var(--spring);
+  transition: opacity var(--dur-out) var(--ease), --hx-shift var(--dur-2) var(--ease), visibility 0s linear var(--dur-2), content-visibility 0s linear var(--dur-2) allow-discrete, --hx-view-left var(--dur-3) var(--spring), --hx-view-right var(--dur-3) var(--spring);
 }
 .hx-view[data-view="bots"] { --hx-shift: 12px; }
 .hx-view.is-active { --hx-shift: 0px; opacity: 1; visibility: visible; transition: opacity var(--dur-2) var(--ease) calc(var(--dur-out) / 2), --hx-shift var(--dur-3) var(--spring) calc(var(--dur-out) / 4), visibility 0s, --hx-view-left var(--dur-3) var(--spring), --hx-view-right var(--dur-3) var(--spring); }
