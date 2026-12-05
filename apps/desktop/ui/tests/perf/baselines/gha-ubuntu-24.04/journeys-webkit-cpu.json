@@ -8,7 +8,7 @@
     "j2 G1": "fail",
     "j2 G2": "fail",
     "j2 R3": "fail",
-    "j3 G1": "flaky: passed in 1 of 6 runs",
+    "j3 G1": "fail",
     "j3 G2": "fail",
     "j3 R3": "fail",
     "j4 G1": "fail",

@@ -5,7 +5,7 @@
   "runs": "6 runs (timing median of 3/3/3/3/3/3; timing,rest,sample,reduced)",
   "red": {
     "j1 G1": "fail",
-    "j2 G1": "flaky: passed in 1 of 6 runs",
+    "j2 G1": "fail",
     "j2 G2": "fail",
     "j2 R10": "fail",
     "j2 R3": "fail",
