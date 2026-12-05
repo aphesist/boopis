@@ -79,6 +79,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -163,8 +164,12 @@ class Page:
             data=None if body is None else json.dumps(body).encode(),
             headers={"Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return json.loads(r.read() or b"{}")
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            # the driver's error body says what failed (a script error, a crashed web process); keep it in the log
+            raise RuntimeError(f"WebDriver {method} {path}: HTTP {e.code} {e.read()[:2000].decode(errors='replace')}") from e
 
     def wait_ready(self) -> None:
         for _ in range(60):
