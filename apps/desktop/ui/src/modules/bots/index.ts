@@ -12,7 +12,7 @@ import { data } from '../../data';
 import { announceAttention, bot, group, initGroups, initModel, quietly, S } from './model';
 import { leadOrb, repaintOrbs } from './orbs';
 import { drawGroups, drawRail, makeRow, mountList, syncListVisibility, syncRail, syncRoving } from './list';
-import { allTurns, focusTurn, mountView, onBotsEvent, openBot, showNoBots, stopRun } from './room';
+import { allTurns, focusTurn, mountView, onBotsEvent, openBot, showNoBots, stopRun, syncFirstRun } from './room';
 import { leaveFresh, openNew } from './new-bot';
 import { onGroupsEvent, openGroup, repaintRoom, stopTalk } from './group-room';
 import { openNewGroup } from './new-group';
@@ -94,8 +94,8 @@ function wireBus(): void {
   on('hx:bot-select', (d) => { if (d.from && String(d.from).startsWith('bots')) return; if (d.id && bot(d.id)) openBot(d.id); });
   on('hx:new-bot', () => openNew());
   /* the first run's hand-off (board O-H01): the Bots tab opens on the boopis bot, whose chat takes it from there */
-  on('hx:onboarding-bots', () => { startBotsPart(); });
-  on('hx:onboarding', () => { if (S.sel === 'boopis' && S.view === 'bot') openBot('boopis'); });
+  on('hx:onboarding-bots', () => { syncFirstRun(startBotsPart); });
+  on('hx:onboarding', () => { syncFirstRun(); });
   /* a caller may name the bot and the section (Settings › Bots' Open, a receipt's Open for a bot's own rule: its Approvals) */
   on('hx:bot-settings', (d) => { if (!d.open) return; const id = d.id && bot(d.id) ? d.id : S.sel; if (d.section || !S.sheetOpen || S.sheetFor !== id) openSettings(id, d.section ?? null); });
   on('hx:nav', (d) => {

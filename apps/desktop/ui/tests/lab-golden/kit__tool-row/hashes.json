@@ -59,6 +59,16 @@
   "w": 634,
   "h": 102
  },
+ "bot-running-done-failed-refused@dark": {
+  "sha": "290ff585feb24363c4206287e56f7065179556b1",
+  "w": 584,
+  "h": 242
+ },
+ "bot-running-done-failed-refused@light": {
+  "sha": "1900c6e3c3bd2fae3a11da6f85c922dba85444b6",
+  "w": 584,
+  "h": 242
+ },
  "error@dark": {
   "sha": "5b70560a1e3de727c18df581f36f3d533030d898",
   "w": 584,

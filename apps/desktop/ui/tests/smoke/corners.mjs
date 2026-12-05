@@ -14,6 +14,23 @@ export async function corners(env) {
     let page = await s.fresh();
     const css = await page.evaluate(() => [...document.styleSheets].flatMap((sh) => { try { return [...sh.cssRules].map((r) => r.cssText); } catch { return []; } }).filter((t) => /corner-shape/.test(t)).length);
     check('corners', 'no stylesheet uses corner-shape: the corner is a path in every engine', css === 0, css);
+    /* fewer shapes are drawn at boot by design (L-code-39): a pane not shown is not rendered, and the squircle's ResizeObserver reports
+       nothing there. They are drawn as the pane shows (the shell's `land`), so count once both tabs have been in front */
+    const first = await page.evaluate(() => new Promise((done) => {
+      const panes = ['#hx-view-bots', '#hx-list-bots'];
+      const drawn = (e) => { const c = getComputedStyle(e), half = Math.min(e.offsetWidth, e.offsetHeight) / 2 - 0.5;
+        return ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'].some((k) => { const r = parseFloat(c[k]); return r > 0 && r < half; }); };
+      document.getElementById('hx-tab-bots').click();
+      requestAnimationFrame(() => {   /* the first frame after the reveal, before its paint */
+        const shapes = panes.flatMap((p) => [...document.querySelectorAll(p + ' [data-sq-mode]')]).filter((e) => e.getClientRects().length && drawn(e));
+        /* frame and surface draw the corner on a clipped ::before; clip and slab clip the element; concave carries the path as --sq-clip */
+        const cut = (e) => (/^(frame|surface)$/.test(e.dataset.sqMode) ? getComputedStyle(e, '::before').clipPath !== 'none'
+          : getComputedStyle(e).clipPath !== 'none' || (e.dataset.sqMode === 'concave' && !!e.style.getPropertyValue('--sq-clip')));
+        done({ shapes: shapes.length, without: shapes.filter((e) => !e.hasAttribute('data-sq-on') || !cut(e)).map((e) => e.className.toString().slice(0, 40)) });
+      });
+    }));
+    check('corners', 'every shape in a pane just shown has its corner in that pane\'s first frame', first.shapes > 0 && first.without.length === 0, first);
+    await page.waitForTimeout(700); await page.keyboard.press('Alt+1'); await page.waitForTimeout(700);
     const modes = await page.evaluate((leaf) => ({ clipped: [...document.querySelectorAll('[data-sq-mode="clip"]')].filter((e) => !e.matches(leaf)).length, any: [...document.querySelectorAll('[data-sq-on]')].length, nonLeafClip: [...document.querySelectorAll('[data-sq-on]')].filter((e) => !e.matches(leaf) && getComputedStyle(e).clipPath !== 'none' && !/slab|concave/.test(e.dataset.sqMode)).length }), LEAF);
     check('corners', 'only leaf controls are clipped: a container never clips what overflows it', modes.clipped === 0 && modes.nonLeafClip === 0 && modes.any > 20, modes);
     const frame = await page.evaluate(() => { const b = document.querySelector('.ss-composer .k7-composer__box'); return { before: getComputedStyle(b, '::before').content, bg: getComputedStyle(b).backgroundColor, clip: getComputedStyle(b).clipPath, mode: b.dataset.sqMode }; });

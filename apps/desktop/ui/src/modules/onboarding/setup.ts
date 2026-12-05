@@ -40,12 +40,13 @@ import { loginFor } from '../../host/logins';
 import { windowControls as hostWindowControls } from '../../host/window-controls';
 import type { WindowControls } from '../../host/window-controls';
 import { reduced } from '../../core/dom';
-import { on } from '../../core/bus';
+import { openApp, seatSpeaker, speakerOf, warmFaces } from './motion';
 import { logger } from '../../core/log';
 import { asV7 } from '../session/s0';
-import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, planTiles, primaryOf, unavailableHere } from './model';
+import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles, primaryOf, unavailableHere } from './model';
 import type { LabTile, ModelRow } from './model';
-import { markSetup, refuseWay, refusedWays, setupMark, startParts } from './ledger';
+import { markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, stampRecord, startParts } from './ledger';
+import { refreshPlanTitle, resumePage, returningPage, type Returning } from './ledger-pages';
 
 const log = logger('first-run');
 
@@ -122,6 +123,8 @@ export interface FirstRunOptions {
   guided?: boolean;
   /** whether the computer is online (the page says so over the model question); the browser's own when absent */
   online?: () => boolean;
+  /** an upgrade that already has sign-ins, bots or sessions (O-X03): one page with what was found and the one new thing, no first run */
+  returning?: Returning;
 }
 
 /** the three ways a step's model question stands: what this computer has (rows), or, with nothing found (`offer`, the first run's page) and
@@ -133,39 +136,19 @@ type Screen =
   | { k: 'status'; error: string }
   | { k: 'model'; mode: ModelMode; chosen: string | null; error: string; busy: boolean }
   | { k: 'signin'; way: string; phase: 'waiting' | 'failed'; message: string }
-  | { k: 'try'; phase: 'open' | 'ask' };
+  | { k: 'try'; phase: 'open' | 'ask' } | { k: 'resume' } | { k: 'returning' };
 
 /** "62%": how far the unpack has come, from the host's own figures; nothing is estimated */
 export function percentOf(p: SetupProgress | null): string {
-  if (!p || p.read === null || p.total === null || !(p.total > 0)) return '';
-  return String(Math.min(100, Math.floor((p.read / p.total) * 100))) + '%';
-}
-
-/** The first run hands the window to the app (owner test 1: a frame of another colour between the model step and the app): the
-    page stays over the app, inert, until the shell has drawn its first frame (`hx:ready`), then fades out into it, so no blank frame
-    shows between them. Where the app is already up (Change models) or not there at all, it fades at once. */
-function handOff(root: HTMLElement): void {
-  root.setAttribute('inert', '');
-  const app = document.getElementById('hx-app');
-  let gone = false;
-  const fade = (): void => {
-    if (gone) return; gone = true;
-    if (reduced() || !root.isConnected) { root.remove(); return; }
-    root.setAttribute('data-leaving', '');
-    root.addEventListener('transitionend', () => { root.remove(); }, { once: true });
-    window.setTimeout(() => { root.remove(); }, 600);   /* a transition that never ran (a hidden window) */
-  };
-  if (!app) { root.remove(); return; }
-  if (!app.classList.contains('is-booting')) { fade(); return; }
-  const off = on('hx:ready', () => { off(); fade(); });
-  window.setTimeout(() => { off(); fade(); }, 8000);   /* a shell that never boots does not leave the first run's page over it */
+  const v = kit.progressValue(p); return v === null ? '' : String(Math.floor(v * 100)) + '%';   /* floored, as the bar's aria-valuenow */
 }
 
 /** Shows the first run's setup if the host says it is needed, and resolves when the person is through it (or it was not needed). */
 export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = document.body, opts: FirstRunOptions = {}): Promise<void> {
-  const check = await bridge.check();
-  if (!check.needed) return;
-  if (!opts.autostart && setupMark() === 'skipped') return;   /* skipped: the app opens; Settings › General › Getting started runs it again */
+  const check = await bridge.check(), tryLeft = !opts.autostart && setupMark() === 'started' && !!opts.later?.has('drafts') && !!savedAnswers().model;
+  if (!check.needed && !tryLeft && !opts.returning) return;   /* the host is through, unless Try it was left (O-X01) or this is O-X03 */
+  if (!opts.autostart && !opts.returning && setupMark() === 'skipped') return;   /* skipped: the app opens; Settings › General › Getting started runs it again */
+  if (opts.returning) stampRecord();   /* O-X03 shows once: from the moment it opens, whatever answers it, the ledger is no longer an older one */
   const root = asV7(document.createElement('div'));
   root.className = 'hx-first-run';
   root.setAttribute('role', 'dialog');
@@ -181,30 +164,29 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
   const deps = (): SetupSignins => (signins ??= tauriSignins());
 
   return new Promise<void>((resolve) => {
-    /* a relaunch after Let's start resumes at the step the host is on, never the welcome again (QA on 0.1.10, G5) */
+    /* a relaunch after Let's start asks to pick up (O-X01), then goes on at the step the host is on, never the welcome again (QA G5) */
     const resume = !opts.autostart && setupMark() === 'started';
-    let screen: Screen = opts.autostart || resume ? { k: 'working', progress: null } : { k: 'hello' };
+    let screen: Screen = opts.returning ? { k: 'returning' } : opts.autostart ? { k: 'working', progress: null } : resume ? { k: 'resume' } : { k: 'hello' };
     /* the ways the engine refused on this computer are not offered again (QA, G1); the last way used, to remember a refusal by */
     const refused = new Set(refusedWays());
     let lastWay: string | null = null, refusalNote = '';
     const takeNote = (): string => { const n = refusalNote; refusalNote = ''; return n; };
     let status: SetupStatus | null = null;
     let states: ReadonlyMap<string, ProviderState> = new Map();
-    let skipping = false, busy = false, typedKey = '';
+    let skipping = false, putOff = false, busy = false, typedKey = '';   /* putOff: Finish later, so the next launch asks again (O-X01) */
     /* "Add another" comes in once, staggered, when it is opened; a key's field once, when its tile opens (redraws stand still) */
     let entering = false, openedKey: string | null = null, fadeOut = false;   /* fadeOut: the next draw replaces the step's body in place (Add another, Back): the old one fades out */
     let detach = (): void => undefined, stopSignin = (): void => undefined, detachExtras = (): void => undefined;
 
     const leave = (): void => {
       stopSignin(); detach(); useFormsHost(null);
-      if (!opts.autostart) markSetup(skipping ? 'skipped' : 'none');
-      if (!opts.autostart) startParts(skipping);
-      handOff(root);
+      if (!opts.autostart && !opts.returning) { markSetup(putOff ? 'started' : skipping ? 'skipped' : 'none'); startParts(skipping || putOff); }   /* O-X03 changes neither: what setup and the parts said stands */
+      openApp(root);
       resolve();
     };
     /* ───────── drawing: one SetupPage per screen, its glyphs wired to the window ───────── */
     /* the entrance (owner test 1): the hello screen builds up the first time it is drawn in this run (once per launch); a later step
-       rises in when the step changes (its heading); a redraw of the same step (a busy button, the unpack's figure) stands still */
+       rises in when the step changes (its heading); a redraw of the same step (a busy button) stands still */
     let shown: string | null = null;
     const page = (o: Omit<SetupPageOpts, 'windowParts'>): void => {
       const keep = (document.activeElement as HTMLElement | null)?.dataset['setup'] ?? null;
@@ -215,19 +197,23 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const was = shown;
       const old = (enter === 'step' || fadeOut) && was !== null ? root.querySelector<HTMLElement>('.k7-setup') : null;
       const ghost = old && typeof old.animate === 'function' && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? old.cloneNode(true) as HTMLElement : null;
+      /* one speaker (O-M6a): the next page wears the same eyes, and a new step's travel brings them from where they stood */
+      const from = speakerOf(root), travel = !!from && enter === 'step' && was !== null && o.mark !== 'none';
+      if (shown === null) warmFaces();   /* the first page is at rest soon: the faces the next ones wear are worked out then, not as Start is pressed */
       shown = step; fadeOut = false;
-      root.innerHTML = kit.html.setupPage({ ...o, ...(enter ? { enter } : {}), windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } }) +
+      const stage = document.createElement('div');   /* built where nothing is connected, so no logo measures as it comes: one insertion, one layout */
+      stage.innerHTML = kit.html.setupPage({ ...o, ...(enter ? { enter } : {}), ...(travel ? { travel } : {}), windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } }) +
         /* the window is undecorated: a strip along its top moves it (and a double press there maximises it), under the glyphs */
         '<div class="hx-fr__bar" data-tauri-drag-region="deep"></div>';
-      kit.wire(root);
-      if (ghost) {
+      const sec = stage.querySelector<HTMLElement>('.k7-setup'), seated = from && sec ? seatSpeaker(from, sec, travel) : null;
+      kit.wire(stage);
+      if (ghost) {   /* after the wiring: the leaving step is a picture, never wired */
         ghost.classList.add('k7-setup--out'); ghost.removeAttribute('data-enter'); ghost.setAttribute('aria-hidden', 'true'); ghost.setAttribute('inert', '');
-        root.append(ghost);
-        ghost.addEventListener('animationend', () => ghost.remove(), { once: true });
-        window.setTimeout(() => ghost.remove(), 600);
+        ghost.querySelector<HTMLElement>('[data-kit-part~="SetupMark"]')?.style.setProperty('visibility', 'hidden'); stage.append(ghost);
+        ghost.addEventListener('animationend', () => ghost.remove(), { once: true }); window.setTimeout(() => ghost.remove(), 600);
       }
-      const group = root.querySelector<HTMLElement>('[data-win-group]');
-      detach = group ? controls.attach(group) : (): void => undefined;
+      root.replaceChildren(...stage.childNodes); seated?.();
+      const group = root.querySelector<HTMLElement>('[data-win-group]'); detach = group ? controls.attach(group) : (): void => undefined;
       const again = keep ? root.querySelector<HTMLElement>('[data-setup="' + CSS.escape(keep) + '"]') : null;
       (again ?? root.querySelector<HTMLElement>('.k7-setup__acts [data-kit~="Button"]:not([disabled]), .k7-setup__body [aria-checked="true"]'))?.focus({ preventScroll: true });
       /* where the actions follow the card (a short window) the error is under them: it is brought into view, nothing else moves */
@@ -241,11 +227,13 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (s.k === 'model') return drawModel(s);
       if (s.k === 'signin') return drawSignin(s);
       if (s.k === 'try') return drawTry(s);
+      if (s.k === 'resume') { void refreshPlanTitle(savedAnswers()).then((changed) => { if (changed && screen === s) draw(); }); return page(resumePage({ answers: savedAnswers(), tryNext: has('drafts'), guided: !!opts.guided })); }   /* the plan's title is the host's now: drawn again if it differs */
+      if (s.k === 'returning') return page(returningPage(opts.returning ?? { models: [], bots: 0, sessions: 0 }));
       drawStatus(s.error);
     };
     const helloPage = (p: SetupProgress | null): Omit<SetupPageOpts, 'windowParts'> => ({
       title: opts.title ?? 'Hi, I’m boopis', lede: opts.autostart ? '' : opts.guided ? 'A minute of setup here, then sessions, then your bots. I’ll walk you through it.' : 'A minute of setup, then you can start.', mark: 'hero',
-      ...(screen.k === 'working' ? { status: { text: 'Getting boopis ready', figure: percentOf(p) } } : { actions: [{ label: 'Let’s start', primary: true, value: 'start' }] }),
+      ...(screen.k === 'working' ? { status: { text: 'Getting boopis ready', progress: p, caption: percentOf(p) } } : { actions: [{ label: 'Let’s start', primary: true, value: 'start' }] }),
       skip: skip()
     });
 
@@ -533,7 +521,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       let stop: () => void = () => undefined;
       try {
         if (screen.k === 'hello' || screen.k === 'working') { screen = { k: 'working', progress: null }; draw(); }
-        stop = await bridge.onProgress((p) => { if (screen.k === 'working') { screen = { k: 'working', progress: p }; page(helloPage(p)); } }).catch(() => () => undefined);
+        stop = await bridge.onProgress((p) => {   /* the bar is drawn once per wait and moved in place (R7); a reporting wait has entered */
+          if (screen.k !== 'working') return; screen = { k: 'working', progress: p }; const bar = root.querySelector<HTMLElement>('.k7-setup__status .k7-progress'); if (bar) { kit.setProgress(bar, p, percentOf(p)); root.querySelector('.k7-setup')?.removeAttribute('data-enter'); } else page(helloPage(p)); }).catch(() => () => undefined);
         status = await bridge.advance(answer);
         busy = false;
         screen = { k: 'status', error: '' };
@@ -552,6 +541,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     };
     /* the host is through: Try it where it exists (not on Change models, not when skipped), then the app */
     const finish = (): void => {
+      const used = lastWay ? catalogueWay(lastWay) : null; if (used) saveAnswers({ model: nameOf(used.entry, used.way) });   /* O-X01's receipt */
       if (!opts.autostart && !skipping && has('drafts')) { screen = { k: 'try', phase: 'open' }; draw(); return; }
       leave();
     };
@@ -585,6 +575,10 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         return;
       }
       if (v === 'retry') { void run(null); return; }
+      if (v === 'pickup') { screen = { k: 'working', progress: null }; if (check.needed) void run(null); else finish(); return; }
+      if (v === 'again') { screen = { k: 'hello' }; draw(); return; }
+      if (v === 'later') { putOff = true; leave(); return; }
+      if (screen.k === 'returning') { if (v === 'show') { screen = { k: 'try', phase: 'open' }; draw(); } else leave(); return; }
       if (screen.k === 'model') {
         const sc = screen;
         if (v === 'more') { entering = true; fadeOut = true; openedKey = null; typedKey = ''; screen = { ...sc, mode: 'all', chosen: null }; draw(); return; }
@@ -635,6 +629,6 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     window.addEventListener('online', () => { if (screen.k === 'model' && root.isConnected) void readProviders(true); });
     window.addEventListener('offline', () => { if (screen.k === 'model' && root.isConnected) draw(); });
 
-    if (opts.autostart || resume) void run(null); else draw();
+    if (opts.autostart) void run(null); else draw();
   });
 }

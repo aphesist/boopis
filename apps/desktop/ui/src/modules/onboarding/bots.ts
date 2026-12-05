@@ -6,7 +6,7 @@
 
    The owner's decisions win over the boards (27 November): only the owner's Approvals list asks (bots have no asks of their own), paying
    with a saved card is a built-in protection, and there is no spending cap by default. */
-import { botState, followState, icon, itemTile, kit } from '@boopis/ui';
+import { botState, followState, icon, itemTile, kit, oc } from '@boopis/ui';
 import type { Tile } from '@boopis/ui';
 import { data } from '../../data';
 import type { Bot, OnboardingSource, ProposeProgress, TeamPlan } from '../../data';
@@ -14,10 +14,13 @@ import type { Rule } from '../../data/settings-host';
 import { emit } from '../../core/bus';
 import { BUILT_IN, everyBot, isDraft, ruleRow } from '../settings/rule-parts';
 import examples from './examples.json';
-import { ledger, writeLedger } from './ledger';
+import { ledger, saveAnswers, savedAnswers, savedStep, saveStep, writeLedger } from './ledger';
+import { refreshPlanTitle, resumeReceipts } from './ledger-pages';
 import { morph } from '../../core/morph';
+import { assemble, clearRoom, flyIn, landed, landedAll, morphMark, wakeTeam } from './motion';
+import { tokenMs } from '../../core/dom';
 import { reasonOf } from '../../core/reason';
-import { followBuild, followRows, latestOf, noteSuccessor, planBody, RETRY_LABEL, rootOf } from '../bots/team-card';
+import { buildPhrase, followBuild, followRows, latestOf, noteSuccessor, planBody, RETRY_LABEL, rootOf } from '../bots/team-card';
 
 /** where the conversation is: one exchange each (the boards draw each on its own: the time, your last answer, the bot's words, the card) */
 export type BotsStep = 'greet' | 'what' | 'goals' | 'place' | 'name' | 'team' | 'rules' | 'built' | 'reach';
@@ -35,12 +38,25 @@ interface State {
   places: ReadonlyArray<{ id: string; label: string; hint: string; recommended?: boolean }>; names: { full: string | null; login: string | null };
   rules: readonly Rule[]; built: string;
   /** the boopis bot is putting the team together (the host's propose-progress-event), and what it last said it does */ asking: number; proposing: ProposeProgress | null;
+  /** O-X04: back after Later, the oo mark waits at the head before it becomes the bot */ back: boolean;
+  /** Later was pressed at the greeting just now: the greeting stays, its card is answered, and one line follows it */ later: boolean;
+  /** O-X01: the part stopped mid-way in an earlier launch; `asked` asks to pick up, `later` is Finish later's one line */ resume: 'asked' | 'later' | null;
 }
-const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, rules: [], built: '', asking: 0, proposing: null };
+const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, rules: [], built: '', asking: 0, proposing: null, back: false, later: false, resume: null };
 /** start the bot's part over from its greeting (Settings › General's "Start", the hand-off) */
-export function restartBots(step: BotsStep = 'greet'): void { Object.assign(S, { step, you: '', error: '', asking: 0, proposing: null }); }
+export function restartBots(step: BotsStep = 'greet'): void {
+  Object.assign(S, { step, you: '', goals: [], name: null, plan: null, built: '', error: '', asking: 0, proposing: null, later: false, resume: null });
+  saveStep(null, { goals: [], name: null, plan: null, planHash: null });   /* the plan and the name are asked again: the receipt keeps only the model */
+}
 /** the lab's way to put the conversation at a step with the board's answers */
-export function botsAt(step: BotsStep, o: Partial<Pick<State, 'you' | 'goals' | 'name' | 'plan' | 'built'>> = {}): void { Object.assign(S, { step, error: '', asking: 0, proposing: null }, o); }
+export function botsAt(step: BotsStep, o: Partial<Pick<State, 'you' | 'goals' | 'name' | 'plan' | 'built'>> & { later?: boolean; resume?: boolean } = {}): void {
+  Object.assign(S, { step, error: '', asking: 0, proposing: null, later: false, resume: null }, o, { resume: null }); laterHere = !!o.later; resumeAsked = !o.resume;
+}
+/* O-X01 in the chat: asked once per launch, where the part stopped beyond its greeting in an earlier one (the step saved as it went) */
+const STEPS: readonly BotsStep[] = ['greet', 'what', 'goals', 'place', 'name', 'team', 'rules', 'built', 'reach'];
+let resumeAsked = false;
+const stoppedAt = (): BotsStep | null => { const st = savedStep() as BotsStep | null; return st && st !== 'greet' && STEPS.includes(st) ? st : null; };
+const resumable = (): boolean => !resumeAsked && S.step === 'greet' && !S.back && !S.later && ledger().bots === 'todo' && !!stoppedAt();
 
 /** whether the bot's chat is the first run's now: the part exists and is not done */
 export function botsPartShown(b: Pick<Bot, 'id'>): boolean {
@@ -49,12 +65,13 @@ export function botsPartShown(b: Pick<Bot, 'id'>): boolean {
 const hhmm = (d: Date): string => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 const say = (t: string): string => kit.html.bubble({ kind: 'agent', text: t });
 const you = (t: string): string => (t ? kit.html.bubble({ kind: 'user', text: t }) : '');
-const orbOf = (b: { id: string; color: string; shape: string }, size: number): string => kit.html.avatar({ bot: { id: b.id, name: b.id, color: b.color, shape: b.shape, state: 'idle', attention: null } as never, size, still: true });
+/* an example bot: at rest at the home angle, or alive where it moves (O-M3's wake, O-M7's free bots and their flight) */
+const orbOf = (b: { id: string; color: string; shape: string }, size: number, live = false): string => kit.html.avatar({ bot: { id: b.id, name: b.id, color: b.color, shape: b.shape, state: 'idle', attention: null } as never, size, ...(live ? {} : { still: true }) });
 const words = (list: readonly string[]): string => (list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + (list[list.length - 1] ?? ''));
 
-/** the head of the bot's chat where the first run starts (O-B01, O01's morph lands here): its orb at 64, its name, what it is */
+/** the head of the bot's chat where the first run starts (O-B01, O01's morph lands here): its orb at 64, alive, its name, what it is */
 function head(): string {
-  return '<div class="hx-ob__head">' + kit.html.avatar({ bot: { id: 'boopis', name: 'boopis', state: 'idle', attention: null } as never, size: 64, ink: true, still: true }) +
+  return '<div class="hx-ob__head">' + kit.html.avatar({ bot: { id: 'boopis', name: 'boopis', state: 'idle', attention: null } as never, size: 64, ink: true }) +
     '<p class="k7-type-l hx-ob__name">boopis</p><p class="k7-type-xs hx-ob__what">Your main bot. It makes and runs the others.</p></div>';
 }
 
@@ -68,16 +85,20 @@ async function exchange(src: OnboardingSource, redraw: () => void): Promise<stri
   const time = kit.html.timeSeparator({ text: 'Today ' + hhmm(botsClock.now()) });
   switch (S.step) {
     case 'greet':
+      if (S.resume === 'later') return head() + time + say('Whenever you’re ready.');
+      if (S.resume) { await refreshPlanTitle(savedAnswers()); return head() + time + resumeReceipts(savedAnswers()) + kit.html.askCard({ variant: 'choices', heading: true, ask: 'Pick up where we left off?', something: false, choices: [{ label: 'Pick up', value: 'pickup' }, { label: 'Start again', value: 'again' }, { label: 'Finish later', value: 'later' }], attrs: { 'data-ob': 'resume' } }); }
+      if (S.back) return '<div class="hx-ob__head">' + kit.html.avatar({ variant: 'logomark', label: 'boopis' }) + '<p class="k7-type-l hx-ob__name">boopis</p><p class="k7-type-xs hx-ob__what">Back for your bots? One moment.</p></div>';
+      if (S.later) return head() + time + say('Hi again. Same eyes, now with a body.') + say('I’m the boopis bot. I make your bots, hand them work, and tell you what it cost. Shall we build your team?') + say('Whenever you’re ready.');
       return head() + time + say('Hi again. Same eyes, now with a body.') + say('I’m the boopis bot. I make your bots, hand them work, and tell you what it cost. Shall we build your team?') +
         kit.html.askCard({ variant: 'choices', heading: true, ask: 'Build your team now?', something: false, choices: [{ label: 'Yes, let’s go', hint: 'about two minutes', value: 'yes' }, { label: 'Tell me what bots are first', value: 'what' }, { label: 'Later', hint: 'I’ll be here, in Bots', value: 'later' }], attrs: { 'data-ob': 'greet' } });
     case 'what':
       return time + you(S.you) + say('A bot is a teammate with one job. It works on its own computer, on its own time, and asks you before anything your rules name.') + say('Here are three I could make for you:') +
-        kit.html.tiles({ variant: 'bots', label: 'Three bots I could make', tiles: EXAMPLES.map((b): Tile => ({ label: b.job, value: b.id, leadHTML: orbOf(b, 40) })), action: { label: 'Got it', value: 'got' }, note: 'Yours get their own jobs next', attrs: { 'data-ob': 'what' } });
+        kit.html.tiles({ variant: 'bots', label: 'Three bots I could make', tiles: EXAMPLES.map((b): Tile => ({ label: b.job, value: b.id, leadHTML: orbOf(b, 40, true) })), action: { label: 'Got it', value: 'got' }, note: 'Yours get their own jobs next', attrs: { 'data-ob': 'what' } });
     case 'goals': {
-      const free = GOALS.filter((g) => g.bot && !S.goals.includes(g.label)).map((g) => orbOf(g.bot as { id: string; color: string; shape: string }, 24)).join('');
+      const free = GOALS.filter((g) => g.bot && !S.goals.includes(g.label)).map((g) => orbOf(g.bot as { id: string; color: string; shape: string }, 24, true)).join('');
       return time + you(S.you) + say('So what should your bots work on first?') +
         kit.html.tiles({ label: 'What your bots work on first', head: 'Pick up to three. Each pick gets a bot.', headEndHTML: free, max: 3, action: { label: 'Next', on: S.goals.length > 0, value: 'next' },
-          tiles: GOALS.map((g): Tile => ({ label: g.label, value: g.label, icon: g.icon, chosen: S.goals.includes(g.label), ...(g.bot ? { colour: g.bot.color, leadHTML: orbOf(g.bot, 24) } : {}) })), attrs: { 'data-ob': 'goals' } });
+          tiles: GOALS.map((g): Tile => ({ label: g.label, value: g.label, icon: g.icon, chosen: S.goals.includes(g.label), ...(g.bot ? { colour: g.bot.color, leadHTML: orbOf(g.bot, 24, true) } : {}) })), attrs: { 'data-ob': 'goals' } });
     }
     case 'place': {
       S.places = await src.places();
@@ -87,7 +108,7 @@ async function exchange(src: OnboardingSource, redraw: () => void): Promise<stri
     case 'name': {
       S.names = await src.names();
       const p = src.setup.get();
-      const line = p ? kit.html.statusLine({ kind: 'system', phrase: p.label, count: (p.done / 1e9).toFixed(1) + ' of ' + (p.total / 1e9).toFixed(1) + ' GB', attrs: { 'data-ob-setup': '' } }) : '';
+      const line = p ? setupLine(p) : '';
       const choices = [...(S.names.full ? [{ label: S.names.full, hint: 'your name on this computer', value: 'full' }] : []), ...(S.names.login ? [{ label: S.names.login, hint: 'your login name', value: 'login' }] : []),
         { label: 'Something else', value: 'else' }, { label: 'Don’t use a name', value: 'none' }];
       return time + you(S.you) + (p ? say('Setting it up in the background; I’ll tell you when it’s ready.') + line : '') + say(p ? 'While it does, what should I call you?' : 'What should I call you?') +
@@ -115,6 +136,20 @@ async function exchange(src: OnboardingSource, redraw: () => void): Promise<stri
           answers: [{ label: 'Done with this', primary: true, value: 'done' }, { label: 'Skip', value: 'skip', end: true, ghost: true }], attrs: { 'data-ob': 'reach' } });
   }
 }
+/* O-B05's download (L-onboard-1): the boopis bot at work beside a real bar and its size; drawn once, then moved in place (followSetup) */
+const BOOPIS = { id: 'boopis', name: 'boopis', state: 'working', attention: null } as never;
+/** the boopis bot as its chat's head draws it, at `size` (asleep for the hand-off's morph, which wakes it): what the morph grows (session/new.ts) */
+export const boopisOrb = (size: number, state = 'idle'): string => kit.html.avatar({ bot: { id: 'boopis', name: 'boopis', state, attention: null } as never, size, ink: true });
+const gb = (p: { done: number; total: number }): string => (p.done / 1e9).toFixed(1) + ' of ' + (p.total / 1e9).toFixed(1) + ' GB';
+const setupLine = (p: { label: string; done: number; total: number }): string => '<div class="hx-ob__setup" data-ob-setup>' +
+  kit.html.statusLine({ kind: 'bot', bot: BOOPIS, phrase: p.label }) + kit.html.progress({ label: p.label, value: { read: p.done, total: p.total }, caption: gb(p) }) + '</div>';
+/** move the drawn bar; false when there is none to move (the exchange is drawn again) */
+function followSetup(box: HTMLElement, p: { label: string; done: number; total: number } | null): boolean {
+  const bar = box.querySelector<HTMLElement>('[data-ob-setup] .k7-progress');
+  if (!p || !bar) return false;
+  kit.setProgress(bar, { read: p.done, total: p.total }, gb(p));
+  return true;
+}
 /* O-B06: the team the bot proposed for the goals (a `teamPlans` plan: the kit's TeamPlan, built only by the owner's hold), then one connector
    its bots would use, from the store's collection */
 let asks = 0;
@@ -130,7 +165,9 @@ async function teamExchange(src: OnboardingSource, time: string, redraw: () => v
   const offer = await src.connector().catch(() => null);
   const greet = (S.name ? S.name + ' it is. ' : '') + 'Here’s a small team for ' + words(S.goals.map((g) => g.toLowerCase())) + '. Nothing is made until you hold the button.';
   const lead = kit.html.avatar({ variant: 'logomark', label: 'boopis' });
-  return time + you(S.you) + say(greet) + (plan ? teamCard(plan, list, lead) : proposingCard(lead)) + (offer ? connectorCard(offer) : '');
+  /* while it builds, the bot says what it is making under the card (O-M4), its orb at work; the card's rows fill in as the host tells them */
+  const building = plan?.state === 'applying' ? kit.html.statusLine({ kind: 'bot', bot: BOOPIS, phrase: buildPhrase(plan), attrs: { 'data-ob-build': '' } }) : '';
+  return time + you(S.you) + say(greet) + (plan ? teamCard(plan, list, lead) + building : proposingCard(lead)) + (offer ? connectorCard(offer) : '');
 }
 /* the plan, as the host tells its build (team-card.ts, ADR-0069): its bots in their looks, each row where the apply is, the report, and a
    failed build's "Hold to try again" (team_plan_retry), followed to the plan that tries it as the same card */
@@ -155,31 +192,57 @@ const connectorCard = (offer: { id: string; name: string; why: string }): string
   kit.html.askCard({ variant: 'form', state: 'asked', who: 'Optional, from the Store', lead: '', word: { text: '' }, ask: '', fields: '<div role="list">' + kit.html.listRow({ variant: 'item', title: offer.name, sub: offer.why, ...itemTile({ name: offer.name, collection: offer.id }), action: 'Add ' + offer.name, actionAttrs: { 'data-ob-act': 'connector', 'data-value': offer.id } }) + '</div>',
     foot: 'Asks before every change. Remove it any time in Settings, Connectors.', attrs: { 'data-ob': 'connector' } });
 
+/** Later was pressed in this chat just now: its redraw is not a first open after Later (O-X04), and shows the one line after it */
+let laterHere = false;
 /** draw the bot's part into `box` (its chat's log), and answer what the person picks; `redraw` draws it again */
 export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; redraw(): void }): void {
   const src = data().onboarding;
   if (!src) return;
-  let gone = false, seq = 0;
+  S.back = ledger().bots === 'later' && S.step === 'greet' && !laterHere;
+  S.later = laterHere && S.step === 'greet';
+  laterHere = false;
+  let gone = false, seq = 0, drawn: BotsStep | null = null;
   const draw = async (): Promise<void> => {
     const n = ++seq;
+    if (!S.resume && resumable()) S.resume = 'asked';
     const html = await exchange(src, () => { void draw(); });
     if (gone || !box.isConnected || n !== seq) return;
+    /* where each free bot waits in the goals' head before a pick moves it (O-M7) */
+    const waiting = new Map([...box.querySelectorAll<HTMLElement>('[data-ob="goals"] .k7-tiles__free [data-bot]')].map((e) => [e.dataset['bot'] ?? '', e.getBoundingClientRect()] as const));
+    if (S.step !== 'team') clearRoom(box.parentElement);   /* the room the newborns were made leaves with the step (motion.ts makeRoom) */
     morph(box, html);   /* patched in place: an orb on show is never drawn again (the team's rows follow its build) */
     kit.wire(box);
+    enter(box, drawn, waiting);
+    drawn = S.step;
+    /* O-X04: the mark at the head becomes the boopis bot after a beat, then it greets you as after the hand-off */
+    const mark = S.back ? box.querySelector<HTMLElement>('.hx-ob__head .k7-logomark') : null;
+    if (mark && !botsClock.hold) window.setTimeout(() => {
+      void morphMark(mark, boopisOrb).then(() => { if (gone) return; S.back = false; S.later = false; drawn = null; writeLedger({ bots: 'todo' }); void draw(); });
+    }, tokenMs('--dur-hold', 1000));
     followRows(box);
     const p = box.querySelector('[data-ob-propose] orb-avatar'), at = S.proposing?.state;
     if (p) followState(p, botState(at === 'tool' ? 'working' : 'thinking').reaction);
     /* after the build the bot goes on by itself: how to keep up without the window (O-B09) */
     if (S.step === 'built' && !botsClock.hold) window.setTimeout(() => { if (S.step === 'built' && !gone) next('reach', ''); }, 1600);
   };
-  const next = (step: BotsStep, said: string): void => { S.step = step; S.you = said; S.error = ''; void draw(); };
+  const next = (step: BotsStep, said: string): void => { S.step = step; S.you = said; S.error = ''; saveStep(step, { you: said, goals: S.goals, name: S.name, plan: S.plan }); void draw(); };
   const onTeam = (): void => { if (S.step === 'team') void draw(); };
-  const offs = [data().onboarding?.setup.subscribe(() => { if (S.step === 'name') void draw(); }), followBuild(data().teamPlans, onTeam), data().teamPlans?.subscribe(onTeam),
-    src.proposing?.((e) => { S.proposing = e; onTeam(); })];
+  const offs = [src.setup.subscribe((p) => { if (S.step === 'name' && !followSetup(box, p)) void draw(); }), followBuild(data().teamPlans, onTeam), data().teamPlans?.subscribe(onTeam),
+    src.proposing?.((e) => { S.proposing = e; onTeam(); }), data().bots.subscribe((ev) => { if (ev.type === 'bot-created' && S.step === 'team') newborn(ev.bot); })];
   new MutationObserver(() => { if (!box.isConnected) { gone = true; for (const f of offs) f?.(); } }).observe(box.parentElement ?? box, { childList: true });
+  /* O-M7: the free bots look where the pointer is over the goals, and back when it leaves them */
+  box.addEventListener('pointerover', (e) => {
+    if (!(e.target as Element).closest('[data-ob="goals"] .k7-tiles__tile')) return;
+    for (const o of box.querySelectorAll('[data-ob="goals"] .k7-tiles__free orb-avatar')) oc(o, 'lookAt', e.clientX, e.clientY);
+  });
+  box.addEventListener('pointerout', (e) => {
+    const to = e.relatedTarget as Element | null;
+    if (!(e.target as Element).closest('[data-ob="goals"] .k7-tiles__tile') || to?.closest('[data-ob="goals"] .k7-tiles__tile')) return;
+    for (const o of box.querySelectorAll('[data-ob="goals"] .k7-tiles__free orb-avatar')) oc(o, 'lookAt');
+  });
   box.addEventListener('ui:change', (e) => {
     const t = e.target as HTMLElement;
-    if (t.closest('[data-ob="goals"]')) { const v = (e as CustomEvent<{ value: string }>).detail.value as string; S.goals = S.goals.includes(v) ? S.goals.filter((g) => g !== v) : [...S.goals, v]; }
+    if (t.closest('[data-ob="goals"]')) { const v = (e as CustomEvent<{ value: string }>).detail.value as string; S.goals = S.goals.includes(v) ? S.goals.filter((g) => g !== v) : [...S.goals, v]; void draw(); }   /* its bot leaves the head for its tile (O-M7) */
     const sw = t.closest<HTMLElement>('[data-rule-switch]');
     if (sw && data().rules) { const id = sw.dataset['ruleSwitch'] ?? ''; void data().rules?.get().then((v) => data().rules?.setEnabled(id, !!(e as CustomEvent<{ value: boolean }>).detail.value, v.revision)).catch(() => undefined); }
   });
@@ -189,7 +252,13 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     const card = t.closest<HTMLElement>('[data-ob]')?.dataset['ob'];
     const label = ch?.querySelector('.k7-ask__label')?.textContent ?? '';
     const v = ch?.dataset['value'] ?? t.closest<HTMLElement>('[data-value]')?.dataset['value'] ?? '';
-    if (card === 'greet' && ch) { if (v === 'later') { writeLedger({ bots: 'later' }); o.redraw(); return; } next(v === 'what' ? 'what' : 'goals', label); return; }
+    if (card === 'resume' && ch) {
+      resumeAsked = true; S.resume = v === 'later' ? 'later' : null;
+      if (v === 'later') { laterHere = true; writeLedger({ bots: 'later' }); void draw(); o.redraw(); return; }
+      if (v === 'again') { restartBots(); void draw(); return; }
+      const a = savedAnswers(); Object.assign(S, { goals: a.goals ?? [], name: a.name ?? null, plan: a.plan ?? null }); next(stoppedAt() ?? 'greet', a.you ?? ''); return;
+    }
+    if (card === 'greet' && ch) { if (v === 'later') { laterHere = true; S.later = true; writeLedger({ bots: 'later' }); void draw(); o.redraw(); return; } next(v === 'what' ? 'what' : 'goals', label); return; }
     if (card === 'what' && t.closest('[data-tiles-act]')) { next('goals', 'Got it'); return; }
     if (card === 'goals' && t.closest('[data-tiles-act]:not([aria-disabled="true"])')) { void src.answer('goals', S.goals); next('place', S.goals.join(', ')); return; }
     if (card === 'place' && ch) { void src.answer('place', v); next('name', label); return; }
@@ -225,14 +294,30 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
       if (p.hash !== hash) noteSuccessor(hash, p.hash);
       S.plan = p.hash;
       if (p.state !== 'applied') { void draw(); return; }   /* the card says what was made and what was not (the host's report) */
+      saveAnswers({ planHash: p.hash });   /* the plan is chosen once it is built: O-X01's receipt names it, by what the host calls it then */
       S.built = 'Built at ' + hhmm(botsClock.now()) + ': ' + (p.result?.summary || p.report || p.title);
-      next('rules', retry ? RETRY_LABEL : 'Hold to build this team');
+      void landedAll().then(() => { next('rules', retry ? RETRY_LABEL : 'Hold to build this team'); });   /* what comes next is drawn once the last newborn has landed, never under it */
     }, (err: unknown) => { S.error = reasonOf(err, 'hx.team.plan'); void draw(); });
   });
   void draw();
 }
+/** O-M4: a bot the build made comes to its sidebar row (bots/index.ts has drawn it) from above the composer, looking at the boopis bot */
+function newborn(b: Bot): void {
+  const row = document.querySelector<HTMLElement>('#hx-list-bots [data-kit~="ListRow"][data-value="' + CSS.escape(b.id) + '"]');
+  if (row) void assemble(row, (size) => kit.html.avatar({ bot: b, size }), document.querySelector('#hx-view-bots .bt-composer-zone'), document.querySelector('#hx-list-bots [data-value="boopis"] orb-avatar'), document.querySelector<HTMLElement>('#hx-view-bots .bt-scroll'));
+}
+/** what a step brings on screen as it comes (the clips' motion): the greeting after the hand-off, the example bots waking, a pick's flight */
+function enter(box: HTMLElement, was: BotsStep | null, waiting: ReadonlyMap<string, DOMRect>): void {
+  if (S.step === 'greet' && was === null) landed(box.querySelector('.hx-ob__head .k7-avatar'), [...box.querySelectorAll<HTMLElement>(':scope > .k7-time, :scope > [data-kit~="Bubble"], :scope > [data-ob="greet"]')]);
+  const what = box.querySelector<HTMLElement>('[data-ob="what"]');
+  if (S.step === 'what' && was !== 'what' && what) wakeTeam(what);
+  for (const [id, from] of waiting) {
+    const to = box.querySelector<HTMLElement>('[data-ob="goals"] .k7-tiles__tile[aria-pressed="true"] [data-bot="' + CSS.escape(id) + '"]');
+    if (to) flyIn(to, from);
+  }
+}
 /** the bot's part is over: the chat is the bot's own from here */
-function finish(): void { writeLedger({ bots: 'done' }); }
+function finish(): void { writeLedger({ bots: 'done' }); saveStep(null); }
 /** the hand-off and Settings › General's "Start": the Bots tab opens on the boopis bot, whose chat starts the part */
 export function startBotsPart(): void {
   if (!data().onboarding) return;

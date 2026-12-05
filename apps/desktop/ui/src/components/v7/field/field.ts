@@ -17,8 +17,7 @@ export interface FieldOpts { id: string; kind?: U<FieldKind>; label?: U<string>;
   /** the label and the control on one line (a Switch) */ inline?: U<boolean>;
   /** a SelectorItem `control` drawn as the field's box, full width with its chevron at the end, so it lines up with the fields over it
       (owner test 1, 14: New bot's Model) */ boxed?: U<boolean>;
-  /** a single-line field's kind of text, for the platform's keyboard and checks */ inputType?: U<'email' | 'url'>;
-  /** a control inside the box at its end, as markup: a ghost IconButton (the new bot's dice), vertically centred, 4 in (owner test 1, 11) */ end?: U<string> }
+  /** a single-line field's kind of text, for the platform's keyboard and checks */ inputType?: U<'email' | 'url'> }
 export function field(o: FieldOpts): string {
   const k = o.kind ?? 'text', err = o.error ? o.id + '-err' : null, hint = o.hint ? o.id + '-hint' : null;
   const common = attrs({ id: o.id, placeholder: o.placeholder, disabled: !!o.disabled, 'aria-invalid': o.error ? 'true' : null, 'aria-describedby': [hint, err].filter(Boolean).join(' ') || null, 'aria-label': o.label ? null : o.ariaLabel ?? o.placeholder, ...(o.secret ? { autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off' } : {}), ...(o.attrs ?? {}) });
@@ -27,7 +26,7 @@ export function field(o: FieldOpts): string {
     : '<input class="' + cls('k7-field__input', (o.mono || o.secret) && 'k7-mono') + '" type="' + (o.secret ? 'password' : k === 'search' ? 'search' : o.inputType ?? 'text') + '"' + attrs({ value: o.value }) + common + '>';
   /* a secret's Show and Hide: a ghost Button at the box's end, pressed while the secret shows */
   const reveal = o.secret ? button({ label: 'Show', variant: 'ghost', size: 28, attrs: { 'data-reveal': '', 'aria-pressed': 'false', 'aria-controls': o.id, 'aria-label': 'Show ' + (o.label ?? 'the secret').toLowerCase() } }) : '';
-  const box = '<span class="k7-field__box"' + attrs({ 'data-kind': k, 'data-secret': o.secret ? '' : null, 'data-end': o.end ? '' : null }) + '>' + (k === 'search' ? glyph('search', 'k7-field__glyph') : '') + control + reveal + (o.keys && !o.end ? kbd({ keys: o.keys, inPill: k === 'search' }) : '') + (o.end ?? '') + '</span>';
+  const box = '<span class="k7-field__box"' + attrs({ 'data-kind': k, 'data-secret': o.secret ? '' : null }) + '>' + (k === 'search' ? glyph('search', 'k7-field__glyph') : '') + control + reveal + (o.keys ? kbd({ keys: o.keys, inPill: k === 'search' }) : '') + '</span>';
   const opt = o.optional ? ' <span class="k7-field__opt">optional</span>' : '';
   const label = o.control != null
     ? (o.label ? '<span class="k7-field__label" id="' + esc(o.id) + '-label">' + esc(o.label) + opt + '</span>' : '')
@@ -62,11 +61,10 @@ export const contract = defineContract<FieldOpts>({
     control: 'another kit control as markup, framed by the label, hint and error',
     inline: 'the label and the control on one line (a Switch)',
     boxed: 'a SelectorItem control drawn as the field\'s box, full width, its chevron at the end',
-    inputType: 'email or url: the kind of text, for the platform\'s keyboard',
-    end: 'a control inside the box at its end (a ghost IconButton), vertically centred; its keys go in its tooltip, not as keycaps'
+    inputType: 'email or url: the kind of text, for the platform\'s keyboard'
   },
   events: [],
-  states: ['data-kind', 'data-error', 'data-shake (on the box while it shakes: the field clips it)', 'aria-invalid', 'data-disabled', 'data-secret', 'data-end', 'data-boxed', 'aria-pressed (Show)', 'data-grow (multiline, where the engine has no field-sizing)'],
+  states: ['data-kind', 'data-error', 'data-shake (on the box while it shakes: the field clips it)', 'aria-invalid', 'data-disabled', 'data-secret', 'data-boxed', 'aria-pressed (Show)', 'data-grow (multiline, where the engine has no field-sizing)'],
   parts: ['k7-field__box', 'k7-field__label', 'k7-field__hint', 'k7-field__error'],
   tokens: [
     '--ctl', '--ctl-s', '--dur-1', '--dur-dip', '--dur-out', '--ease-out', '--field-lines-max', '--fill-2', '--focus', '--focus-off', '--focus-reach', '--focus-w', '--fs-s',

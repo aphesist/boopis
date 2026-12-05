@@ -30,6 +30,7 @@ import { computeNow, layoutNow, markResized, queueLayout, setDockHeight, setInse
 import { closePalette, openPalette, renderPalette, resetActive, runPal } from './palette';
 import { cycleRegion, focusRegion, leaderActive, leaderKey, nextAttention, regionOf, rememberFocus, startLeader } from './regions';
 import { getLayout } from '../../core/state';
+import { probeHiddenStyle, stylesHidden } from '../../core/panes';
 import { mountRest, mountStaged, NEEDS_REST, REVEAL_WAIT_MS, showsRest } from './stages';
 export { mountRest } from './stages';
 /* drawn corners (DESIGN-SYSTEM.md section 8): the shell's surfaces; sheets and menus float, so they are surfaces */
@@ -43,9 +44,23 @@ function setActive_(node: HTMLElement, on0: boolean): void {
   node.inert = !on0;
   if (on0) node.removeAttribute('aria-hidden'); else node.setAttribute('aria-hidden', 'true');
 }
+/* A pane not shown is not rendered (L-code-39), and Chromium styles it only when it shows: a change made while it was hidden, or a corner
+   never drawn, would then transition in view. `land` settles those first, transitions off; WebKitGTK only after shapes bound while hidden. */
+function land(node: Element | null): void {
+  const first = node?.firstElementChild;
+  if (!node || !first || getComputedStyle(node).contentVisibility !== 'hidden') return;
+  /* the corners first, so they are there in the first frame; drawn inside the pass below, a row's own ground would fade out in view.
+     WebKitGTK runs the pass only when this measured new shapes: a first show, or shapes bound while hidden (once per batch) */
+  if (!squircle.settle(node) && stylesHidden() === true) return;
+  node.setAttribute('data-landing', ''); void getComputedStyle(first).color;
+  node.removeAttribute('data-landing'); void getComputedStyle(first).color;
+}
 function applyState(): void {
   const app = sh.app, el = els();
   if (!app) return;
+  /* before any write: the panes that come back (a read in the state change, never in a frame) */
+  if (app.dataset['tab'] !== state.tab) for (const p of $$('.hx-view, .hx-list', app)) if ((p.dataset['view'] ?? p.dataset['list']) === state.tab) land(p);
+  if (app.dataset['left'] !== state.left) land(state.left === 'rail' ? $('.hx-rail', app) : app.dataset['left'] === 'rail' ? $('.hx-side__inner', app) : null);
   app.dataset['tab'] = state.tab;
   app.dataset['left'] = state.left;
   app.dataset['right'] = state.right;
@@ -81,6 +96,7 @@ function applyState(): void {
   app.dataset['dockCentre'] = state.dockCentred ? 'on' : 'off';
   updateTitle();
   updateAttentionDots();
+  probeHiddenStyle();
 }
 
 /** "Show details" shows only where the view in front has a details pane with content (owner test 1, 13): a started session, a bot's or a

@@ -160,7 +160,7 @@ md += `
   in headless Chromium; a flicker that needs the owner's 120 Hz panel or CPU painting can hide from it.
 - **Fractional scale.** The matrix runs at a device pixel ratio of 1; \`--dpr 1.6\` runs it at the owner's scale (without
   goldens, which are kept at 1).
-- **States that differ by design.** Recorded-frame replays, the new-bot dice and a hold in progress are excused from
+- **States that differ by design.** Recorded-frame replays, the new bot's rolled name and look and a hold in progress are excused from
   \`stability.render\` (each with its reason in its story); their other checks run.
 - **Rules without a check.** ${s.rules ? s.rules.total - s.rules.covered.length : 'Most'} of RULES.md's rules have no lab check yet; the report lists them. Each
   is a row in \`tests/lab/rules.mjs\` and a function in \`probe.js\` away.
