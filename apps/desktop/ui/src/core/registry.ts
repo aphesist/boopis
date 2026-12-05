@@ -8,18 +8,17 @@ export const SLOTS = ['session-list', 'bots-list', 'session', 'bots', 'session-r
 export type SlotName = (typeof SLOTS)[number];
 
 export interface UiModule {
-  /** `root` is the slot element; the shell owns it and its placeholder if the module throws. Steps it returns finish the mount: the
-      shell may run each in a task of its own (modules/shell/stages.ts), in order, before anything else of this module */
-  mount(root: HTMLElement): void | Array<() => void>;
+  /** `root` is the slot element; the shell owns it and its placeholder if the module throws */
+  mount(root: HTMLElement): void;
+  /** for a slot mounted on first need: what must run from boot all the same (cheap, no DOM), such as counting what needs the user */
+  prepare?(): void;
 }
 
 const registry = new Map<SlotName, UiModule>();
-export function register(name: SlotName, mod: UiModule | ((root: HTMLElement) => void | Array<() => void>)): void {
+export function register(name: SlotName, mod: UiModule | ((root: HTMLElement) => void)): void {
   registry.set(name, typeof mod === 'function' ? { mount: mod } : mod);
 }
 export const registered = (name: SlotName): UiModule | undefined => registry.get(name);
-/** mounts a module with all its steps at once (the tests; the shell stages them) */
-export function mountNow(name: SlotName, root: HTMLElement): void { for (const f of registry.get(name)?.mount(root) ?? []) f(); }
 
 /* ───────── provided actions: the shell takes a key from the browser only when someone answers it ───────── */
 export interface ProvideDetail { tab?: string; toggle?: boolean; from?: string }

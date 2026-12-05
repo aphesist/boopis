@@ -2,7 +2,7 @@
 /* A bot's details pane (board 11): only what exists, each row a way into the bot's settings, a routine's switch the provider's. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setState } from '../../core/state';
-import { mountNow } from '../../core/registry';
+import { registered } from '../../core/registry';
 import { setProvider } from '../../data';
 import type { DataProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -24,7 +24,7 @@ function mount(): void {
   shell.id = 'hx-right-shell';
   document.body.append(list, root, shell);
   Element.prototype.scrollIntoView = (): void => undefined;
-  mountNow('bots-list', list); mountNow('bots', root);
+  registered('bots-list')?.mount(list); registered('bots')?.mount(root);
   setState({ tab: 'bots', right: 'open' });
 }
 beforeEach(() => {

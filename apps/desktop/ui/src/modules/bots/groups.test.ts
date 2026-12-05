@@ -10,7 +10,7 @@ import { emitter } from '../../data/store';
 import '../cards';
 import { setState } from '../../core/state';
 import { S } from './model';
-import { mountNow } from '../../core/registry';
+import { registered } from '../../core/registry';
 import './index';
 
 const q = <T extends HTMLElement>(sel: string): T => { const n = document.querySelector<T>(sel); if (!n) throw new Error('missing ' + sel); return n; };
@@ -33,7 +33,7 @@ function mount(p: DataProvider): void {
   Element.prototype.scrollIntoView = (): void => undefined;
   (Element.prototype as unknown as { animate: () => void }).animate = (): void => undefined;
   Element.prototype.scrollTo = (): void => undefined;
-  mountNow('bots-list', list); mountNow('bots', root);
+  registered('bots-list')?.mount(list); registered('bots')?.mount(root);
   setState({ tab: 'bots', right: 'open' });   /* the details pane is open: a room's own controls are there */
 }
 /* the room's composer is the kit's: its text, its end button, what is typed into it */

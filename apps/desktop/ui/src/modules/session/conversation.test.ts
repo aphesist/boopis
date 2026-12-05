@@ -37,7 +37,7 @@ function boot(start: Turn[], more: Partial<DataProvider> = {}): void {
   setProvider(p);
   document.body.innerHTML = '<div id="v"></div>';
   root = document.getElementById('v') as HTMLElement;
-  for (const f of mountView(root)) f();
+  mountView(root);
 }
 const type = (t: string): void => { const c = q('.ss-composer .k7-composer__text'); c.textContent = t; c.dispatchEvent(new Event('input', { bubbles: true })); };
 const enter = (): void => { q('.ss-composer .k7-composer__text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); };

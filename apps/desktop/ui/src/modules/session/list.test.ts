@@ -56,7 +56,7 @@ describe('no sessions (board S41)', () => {
     const titles: string[] = [];
     on('hx:title', (d) => { titles.push(d.title ?? ''); });
     mountList(document.getElementById('l') as HTMLElement);
-    for (const f of mountView(document.getElementById('v') as HTMLElement)) f();
+    mountView(document.getElementById('v') as HTMLElement);
     return { list: document.getElementById('l') as HTMLElement, titles, launch };
   }
   beforeEach(() => {

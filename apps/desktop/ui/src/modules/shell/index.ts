@@ -2,7 +2,7 @@
    the dock slot, the command palette, the account menu, Settings, tooltips and the keyboard. It mounts each registered
    module into its slot (a module that throws leaves a plain notice in its slot, never fabricated content).
    Layout contract: see layout.ts. Keymap: keymap.ts. */
-import { emit, on } from '../../core/bus';
+import { emit, on, setBeforeEmit } from '../../core/bus';
 import { $, $$, isMac } from '../../core/dom';
 import { ariaKeys } from '../../core/keys';
 import { logger } from '../../core/log';
@@ -30,7 +30,7 @@ import { computeNow, layoutNow, markResized, queueLayout, setDockHeight, setInse
 import { closePalette, openPalette, renderPalette, resetActive, runPal } from './palette';
 import { cycleRegion, focusRegion, leaderActive, leaderKey, nextAttention, regionOf, rememberFocus, startLeader } from './regions';
 import { getLayout } from '../../core/state';
-import { mountRest, mountStaged, REVEAL_WAIT_MS } from './stages';
+import { mountRest, mountStaged, NEEDS_REST, REVEAL_WAIT_MS, showsRest } from './stages';
 export { mountRest } from './stages';
 /* drawn corners (DESIGN-SYSTEM.md section 8): the shell's surfaces; sheets and menus float, so they are surfaces */
 squircle.auto('.hx-goto', { mode: 'surface' });
@@ -174,14 +174,11 @@ function slotFor(name: SlotName): HTMLElement | null {
     default: return null;
   }
 }
-function mountModule(name: SlotName): Array<() => void> {
+function mountModule(name: SlotName): void {
   const mod = registered(name), slot = slotFor(name);
-  if (!mod || !slot) { if (slot) notice(slot, name); return []; }
-  const failed = (err: unknown): void => { log.error('module "' + name + '" failed to mount', err); notice(slot, name); };
-  try {
-    const steps = mod.mount(slot) ?? []; slot.dataset['module'] = name;
-    return steps.map((f) => () => { if (slot.dataset['module'] === name) try { f(); } catch (err) { failed(err); } });
-  } catch (err) { failed(err); return []; }
+  if (!mod || !slot) { if (slot) notice(slot, name); return; }
+  try { mod.mount(slot); slot.dataset['module'] = name; }
+  catch (err) { log.error('module "' + name + '" failed to mount', err); notice(slot, name); }
 }
 /** a module that failed shows what happened, never invented content */
 function notice(slot: HTMLElement, name: string): void {
@@ -239,24 +236,38 @@ export function boot(): void {
   wire();
 
   sh.booted = true;
-  const staged = mountStaged(mountModule);
-  void staged.shown.then(() => {
-    emit('hx:state', { state, changed: ['tab', 'left', 'right', 'dock', 'theme', 'orbGrow', 'dockCentred', 'dockCompact'], initial: true });
-    emit('hx:tab', { tab: state.tab, initial: true });
-    syncDetails();
-    layoutNow(false);
-    return orbsDrawn($('#hx-dock', app), REVEAL_WAIT_MS);
-  }).then(() => {
+  mountStaged(mountModule, (name) => { try { registered(name)?.prepare?.(); } catch (err) { log.error('module "' + name + '" failed to prepare', err); } });
+  setBeforeEmit((type) => { if (NEEDS_REST.has(type)) mountRest(); });
+  wireIntent(app);
+
+  emit('hx:state', { state, changed: ['tab', 'left', 'right', 'dock', 'theme', 'orbGrow', 'dockCentred', 'dockCompact'], initial: true });
+  emit('hx:tab', { tab: state.tab, initial: true });
+  syncDetails();
+  layoutNow(false);
+  /* under the first run's page the app shows only as that page fades (after hx:ready): waiting for the orbs there only held the page
+     longer, a frame over 20 ms each in WebKitGTK on the CPU (J12), so the shell goes two frames after boot, as before */
+  const covered = !!document.querySelector('.hx-first-run');
+  const ready = covered ? new Promise<void>((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }) : orbsDrawn($('#hx-dock', app), REVEAL_WAIT_MS);
+  void ready.then(() => {
     /* the frames spent veiled already let the first styles settle: motion comes on with the reveal */
-    app.classList.remove('is-veiled', 'is-booting'); emit('hx:ready', { state }); void staged.rest();
+    app.classList.remove('is-veiled', 'is-booting'); emit('hx:ready', { state });
   });
   if (document.fonts && document.fonts.ready) void document.fonts.ready.then(() => queueLayout(false));
+}
+
+/** the Bots stage starts on intent: the pointer or the focus on the Bots tab, before the click or the key that switches */
+function wireIntent(app: HTMLElement): void {
+  const intent = (e: Event): void => {
+    if (!(e.target as Element).closest?.('#hx-tab-bots, [data-rail-tabs] [data-value="bots"]')) return;
+    mountRest(); app.removeEventListener('pointerover', intent); app.removeEventListener('focusin', intent);
+  };
+  app.addEventListener('pointerover', intent, { passive: true }); app.addEventListener('focusin', intent);
 }
 
 function wire(): void {
   const app = sh.app, el = els();
   setStateHooks({
-    apply: () => { mountRest(); applyState(); },
+    apply: () => { if (showsRest()) mountRest(); applyState(); },
     after: (changed, patch) => {
       if (changed.includes('tab') && !patch._fromHistory) pushHistory({ tab: state.tab, sel: sh.selection[state.tab] });
       if (changed.some((k) => k === 'left' || k === 'right' || k === 'dock' || k === 'tab')) queueLayout(true);

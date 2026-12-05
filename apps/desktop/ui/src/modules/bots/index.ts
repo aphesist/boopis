@@ -5,7 +5,7 @@
    Listens: hx:bot-select {id}, hx:new-bot, hx:bot-settings {open}, hx:nav {action}, hx:state, hx:tab, hx:theme
    Emits: hx:attention {source:'bots', tab:'bots', count, ids}, hx:bot-select {id, from}, hx:view-inset, hx:title
    Provides: bot-settings, stop. The provider owns the bots, their threads, their runs and their approvals. */
-import { on } from '../../core/bus';
+import { emit, on } from '../../core/bus';
 import { provide, register } from '../../core/registry';
 import { state } from '../../core/state';
 import { data } from '../../data';
@@ -23,7 +23,20 @@ let wired = false;
 /** the provider the module listens to: a different one (tests; a provider swapped at boot) is listened to instead */
 let listening: { source: unknown; off: () => void } | null = null;
 let listeningGroups: { source: unknown; off: () => void } | null = null;
+/* until the Bots tab mounts (on first need, shell/stages.ts), what needs you there is counted from the provider's roster as wire() would */
+let early: (() => void) | null = null;
+function prepare(): void {
+  if (early || wired) return;
+  let last: string | null = null;
+  const count = (): void => {
+    const p = data().info.preview.has('bots') ? [] : data().bots.snapshot().bots.filter((b) => b.attention), ids = p.map((b) => b.id);
+    if (ids.join() !== last) { last = ids.join(); emit('hx:attention', { source: 'bots', tab: 'bots', count: p.length, ids }); }
+  };
+  early = data().bots.subscribe((ev) => { if (ev.type === 'bot' || ev.type === 'bot-created' || ev.type === 'bot-archived') count(); });
+  setTimeout(() => { if (early) count(); }, 0);
+}
 function wire(): void {
+  early?.(); early = null;
   initModel();
   const source = data().bots;
   if (listening?.source !== source) { listening?.off(); listening = { source, off: subscribeBots() }; }
@@ -101,8 +114,8 @@ function wireBus(): void {
 }
 
 leadOrb();
-register('bots-list', { mount(root) { wire(); return mountList(root); } });
-register('bots', { mount(root) { wire(); return mountView(root); } });
+register('bots-list', { prepare, mount(root) { wire(); mountList(root); } });
+register('bots', { prepare, mount(root) { wire(); mountView(root); } });
 
 /** HX.bots of the mock-up: open a bot, make one, its settings */
 export const bots = {

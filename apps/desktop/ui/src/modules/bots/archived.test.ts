@@ -10,7 +10,7 @@ import type { ArchivedBot, Bot, BotsEvent, DataProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { emitter, store } from '../../data/store';
 import { KEYS } from '../../core/settings';
-import { mountNow } from '../../core/registry';
+import { registered } from '../../core/registry';
 import '../cards';
 import './index';
 import { S } from './model';
@@ -29,7 +29,7 @@ function mount(provider: DataProvider): void {
   const list = document.createElement('div'), root = document.createElement('div');
   document.body.append(list, root);
   Element.prototype.scrollIntoView = (): void => undefined;
-  mountNow('bots-list', list); mountNow('bots', root);
+  registered('bots-list')?.mount(list); registered('bots')?.mount(root);
 }
 const mock = (fixtures: string[] = []): DataProvider => createMockProvider({ simulate: false, fixtures });
 beforeEach(() => {
