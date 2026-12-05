@@ -6,7 +6,25 @@
 let started = false;
 
 export type Modality = 'pointer' | 'keyboard';
-const set = (m: Modality): void => { if (document.documentElement.dataset['modality'] !== m) document.documentElement.dataset['modality'] = m; };
+
+/* base.css hides the ring on `data-ring-off`, set on the focused element and its parent under the pointer: a rule on the root's
+   attribute restyled every element at each flip (Ctrl+K after a click: 4263 elements in the key's task) */
+const RING_OFF = 'data-ring-off';
+let marked: Element[] = [];
+function markFocus(): void {
+  for (const e of marked) e.removeAttribute(RING_OFF);
+  marked = [];
+  const a = document.activeElement;
+  if (modality() !== 'pointer' || !a || a === document.body || a === document.documentElement) return;
+  marked = a.parentElement ? [a, a.parentElement] : [a];
+  for (const e of marked) e.setAttribute(RING_OFF, '');
+}
+
+const set = (m: Modality): void => {
+  if (document.documentElement.dataset['modality'] === m) return;
+  document.documentElement.dataset['modality'] = m;
+  markFocus();
+};
 
 /** the current modality: `keyboard` where nothing tracks it (the lab, the tests), so focus draws as it always did */
 export const modality = (): Modality => (document.documentElement.dataset['modality'] === 'pointer' ? 'pointer' : 'keyboard');
@@ -19,4 +37,7 @@ export function startModality(): void {
   set('pointer');
   window.addEventListener('pointerdown', () => { set('pointer'); }, true);
   window.addEventListener('keydown', (e) => { if (e.key !== 'Escape') set('keyboard'); }, true);
+  window.addEventListener('focusin', markFocus, true);
+  /* focus that leaves to nothing (blur to the body) takes the marks with it */
+  window.addEventListener('focusout', (e) => { if (!e.relatedTarget) queueMicrotask(markFocus); }, true);
 }

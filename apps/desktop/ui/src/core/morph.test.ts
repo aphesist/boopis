@@ -3,6 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { morph, patch } from './morph';
 
 describe('keyed reconciliation (owner test 1, 15)', () => {
+  it('keeps the focus ring\'s pointer mark on a focused element and its parent (modality.ts)', () => {
+    const host = document.createElement('div'); document.body.appendChild(host);
+    host.innerHTML = '<div data-key="row" class="r"><button id="go">Go</button></div>';
+    const row = host.querySelector('[data-key="row"]') as HTMLElement, go = host.querySelector('#go') as HTMLButtonElement;
+    go.focus(); row.setAttribute('data-ring-off', ''); go.setAttribute('data-ring-off', '');
+    morph(host, '<div data-key="row" class="r2"><button id="go">Go now</button></div>');
+    expect(host.querySelector('#go')).toBe(go);
+    expect(document.activeElement).toBe(go);
+    expect(go.hasAttribute('data-ring-off') && row.hasAttribute('data-ring-off')).toBe(true);
+    expect(row.className).toBe('r2');
+    host.remove();
+  });
   it('keeps matching elements, writes what differs, inserts and removes the rest', () => {
     const host = document.createElement('div');
     host.innerHTML = '<p data-bot="a">A <orb-avatar shape="circle" color="#111" reaction="idle"></orb-avatar></p><p data-bot="b">B</p>';

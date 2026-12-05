@@ -174,7 +174,12 @@ html[data-right-tools] :is(.hx, .hx-probe) { --right-w: min(520px, 100vw); }   /
 @keyframes hx-drop { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes hx-fade { from { opacity: 0; } }
 
-.hx-palette { position: absolute; inset: 0; z-index: var(--z-palette); background: var(--scrim); animation: hx-fade var(--dur-2) var(--ease); }
+.hx-palette { position: absolute; inset: 0; z-index: var(--z-palette); }
+/* the scrim is its own layer under the palette: as the palette's background, its fade made the whole window one faded group, which a
+   software compositor drew twice over every frame of the fade */
+.hx-palette + .hx-palette-scrim { position: absolute; inset: 0; z-index: calc(var(--z-palette) - 1); background: var(--scrim); pointer-events: none; }
+.hx-palette, .hx-palette + .hx-palette-scrim { animation: hx-fade var(--dur-2) var(--ease); }
+.hx-palette[hidden] + .hx-palette-scrim { display: none; }
 /* the kit's CommandPalette (placement only): 48 under the window's top, on its centre line, 16 clear of its sides */
 .hx-palette > .k7-cpal { position: absolute; top: var(--sp-7); left: 50%; translate: -50% 0; width: min(var(--palette-w), calc(100% - 2 * var(--sp-4))); max-height: min(var(--palette-h), calc(100% - 2 * var(--sp-7))); animation: hx-drop var(--dur-2) var(--ease); }
 

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '@boopis/ui';
 import { data, setProvider } from '../../data';
@@ -114,5 +116,17 @@ describe('a new session with nothing in it is no palette row (QA A13)', () => {
     expect(labels()).not.toContain('New session');
     expect(labels()).toContain('proration drift in src/billing');
     closePalette(true);
+  });
+});
+
+/* the scrim as the palette's background made the whole window one faded group, which the software compositor drew again every frame */
+describe('the palette scrim', () => {
+  it('is its own layer after the palette, shown with it, and the palette has no background', () => {
+    const css = readFileSync(join(__dirname, 'shell.css'), 'utf8'), page = readFileSync(join(__dirname, '..', '..', '..', 'index.html'), 'utf8');
+    expect(css.match(/^\.hx-palette \{[^}]*\}/m)?.[0]).not.toMatch(/background/);
+    expect(css).toMatch(/\.hx-palette \+ \.hx-palette-scrim \{[^}]*background: var\(--scrim\)/);
+    expect(css).toMatch(/\.hx-palette, \.hx-palette \+ \.hx-palette-scrim \{ animation: hx-fade/);
+    expect(css).toMatch(/\.hx-palette\[hidden\] \+ \.hx-palette-scrim \{ display: none; \}/);
+    expect(page).toMatch(/<div class="hx-palette" id="hx-palette" hidden><\/div>\s*<div class="hx-palette-scrim" aria-hidden="true"><\/div>/);
   });
 });
