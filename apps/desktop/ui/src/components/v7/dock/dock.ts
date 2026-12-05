@@ -83,11 +83,14 @@ export const forgetWidths = (): void => { widths.clear(); };
 export function fontsIn(el: Element | null, ms = 300): Promise<void> | null {
   const f = typeof document !== 'undefined' ? document.fonts as FontFaceSet | undefined : undefined;
   if (!f?.load || !f.check) return null;
-  const fam = el ? getComputedStyle(el).fontFamily : '';
-  const faces = [400, 500].flatMap((wt) => [fontOf(13, wt), ...(fam ? [wt + ' 13px ' + fam] : [])]);
-  if (faces.every((x) => f.check(x))) return null;
-  const loads = Promise.all(faces.map((x) => f.load(x))).then(() => undefined, () => undefined);
-  return Promise.race([loads, new Promise<void>((r) => { setTimeout(r, ms); })]);
+  /* fail open: a font check that throws or a load that fails never keeps the dock from showing */
+  try {
+    const fam = el ? getComputedStyle(el).fontFamily : '';
+    const faces = [400, 500].flatMap((wt) => [fontOf(13, wt), ...(fam ? [wt + ' 13px ' + fam] : [])]);
+    if (faces.every((x) => f.check(x))) return null;
+    const loads = Promise.all(faces.map((x) => f.load(x))).then(() => undefined, () => undefined);
+    return Promise.race([loads, new Promise<void>((r) => { setTimeout(r, ms); })]);
+  } catch { return null; }
 }
 const SLACK = 4;
 /** what the end slots and "N more" take for their words: the ask pill ("nina needs you"), a hovered bot's name and state, "N more" */
