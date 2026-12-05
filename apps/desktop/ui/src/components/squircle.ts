@@ -17,14 +17,15 @@
 
    Crisp lines at any device pixel ratio: a native border snaps to device pixels, a clip path does not, so the path's
    straight edges are snapped inward to device pixels (from the element's place on screen) and the line is a whole number
-   of device pixels thick. Positions change without a resize (a sidebar opening), so `resnap` re-reads them after
-   transitions, animations, scrolling and layout.
+   of device pixels thick. Positions change without a resize (a sidebar opening), so `resnap` re-reads them when the layout moves,
+   when a bound shape's own move ends, and once when a scroll ends.
 
    Nesting (DESIGN-SYSTEM.md §8.2): a drawn container (frame or surface) exposes the radius it draws as --r-outer when
    the radius it declares there is not that one (it declared none, so it would hand its children an ancestor's), so
    what sits in its corners derives --r-in, --r-corner and --corner-inset from the curve it actually sees. A capsule
    exposes half its height: a round piece inside a pill stays a pill. Read with the radii, written with the path. */
 import { on } from '../core/bus';
+import { read, write } from '../core/frame';
 import { concavePath, DEFAULT_SMOOTHING, slabPath, squirclePath } from './squircle-path';
 import type { Radii } from './squircle-path';
 
@@ -204,25 +205,30 @@ function scan(root: Element): void {
   for (const el of root.querySelectorAll(SELECTOR)) bind(el);
 }
 
-/** positions only: every bound element's place on screen, read first, then the paths whose snap changed */
-let snapRaf = 0, snapTimer = 0;
+/** positions only: every bound element's place is read in a read pass, then the paths whose snap changed are redrawn in the write pass */
+let snapQueued = false, settleTimer = 0, scrollTimer = 0;
 function resnap(): void {
-  snapRaf = 0;
-  const t0 = performance.now(), todo: Array<[HTMLElement, State]> = [];
-  for (const el of bound) {
-    const s = state.get(el);
-    if (!s || !s.on || s.mode === 'slab' || s.mode === 'concave' || !el.isConnected) continue;
-    const rc = el.getBoundingClientRect();
-    if (Math.abs(rc.left - s.x) > 0.004 || Math.abs(rc.top - s.y) > 0.004) { s.x = rc.left; s.y = rc.top; todo.push([el as HTMLElement, s]); }
-  }
-  for (const [el, s] of todo) apply(el, s);
-  stats.snaps++; stats.snapMs = performance.now() - t0;
+  if (snapQueued) return;
+  snapQueued = true;
+  read(() => {
+    snapQueued = false;
+    const t0 = performance.now(), todo: Array<[HTMLElement, State]> = [];
+    for (const el of bound) {
+      const s = state.get(el);
+      if (!s || !s.on || s.mode === 'slab' || s.mode === 'concave' || !el.isConnected) continue;
+      const rc = el.getBoundingClientRect();
+      if (Math.abs(rc.left - s.x) > 0.004 || Math.abs(rc.top - s.y) > 0.004) { s.x = rc.left; s.y = rc.top; todo.push([el as HTMLElement, s]); }
+    }
+    write(() => { for (const [el, s] of todo) apply(el, s); stats.snaps++; stats.snapMs = performance.now() - t0; });
+  });
 }
-/** now (next frame) and again once motion has settled */
+const MOVES = /^(transform|translate|scale|rotate|top|left|right|bottom|inset|width|height)/;
+const holdsShape = (t: EventTarget | null): boolean => t instanceof Element && (bound.has(t) || t.querySelector('[data-sq-mode]') !== null);
+/** the layout moved: next frame, and again once the motion it started has settled */
 export function resnapSoon(): void {
-  if (!snapRaf) snapRaf = requestAnimationFrame(resnap);
-  clearTimeout(snapTimer);
-  snapTimer = window.setTimeout(() => { if (!snapRaf) snapRaf = requestAnimationFrame(resnap); }, 420);
+  resnap();
+  clearTimeout(settleTimer);
+  settleTimer = window.setTimeout(resnap, 420);
 }
 
 /** the radii tokens as the engine resolved them: a change (preset, corners, density, a custom theme) redraws every path */
@@ -274,10 +280,13 @@ export function startSquircle(): void {
   }).observe(document.documentElement, { childList: true, subtree: true });
   on('hx:theme', () => { refresh(true); });
   for (const ty of ['hx:layout', 'hx:dock', 'hx:state', 'hx:tab'] as const) on(ty, resnapSoon);
-  for (const ty of ['transitionend', 'animationend', 'scrollend']) document.addEventListener(ty, resnapSoon, true);
   window.addEventListener('resize', resnapSoon);
-  let scrollT = 0;
-  document.addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = window.setTimeout(resnapSoon, 120); }, { capture: true, passive: true });
+  /* a surface that moves by CSS alone (a menu or a dialog scaling in) says when it rests: only a move of a bound shape counts, never a fade, a colour or the scrollbar's --sb-a */
+  document.addEventListener('transitionend', (e) => { if (MOVES.test(e.propertyName) && holdsShape(e.target)) resnap(); }, true);
+  document.addEventListener('animationend', (e) => { if (holdsShape(e.target)) resnap(); }, true);
+  /* a scroll moves what is bound inside it: one re-snap when it ends (`scrollend`, else 120 ms after the last scroll), never one per transition */
+  if ('onscrollend' in window) document.addEventListener('scrollend', resnap, true);
+  else document.addEventListener('scroll', () => { clearTimeout(scrollTimer); scrollTimer = window.setTimeout(resnap, 120); }, { capture: true, passive: true });
   document.fonts?.addEventListener?.('loadingdone', resnapSoon);
   /* the corner setting, the preset and the density change the radii (theme.ts sets these on <html>) */
   new MutationObserver(() => { refresh(false); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-hx-corners', 'data-hx-preset', 'data-hx-density', 'style'] });

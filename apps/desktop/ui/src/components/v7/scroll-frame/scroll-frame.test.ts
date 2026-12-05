@@ -25,7 +25,7 @@ describe('story: ScrollFrame', () => {
   });
   it('the scroller is a kit scroll area that draws no fade of its own (no mask on it, R5)', () => {
     const sc = kit.frameScroller(put(kit.scrollFrame({ stable: true, inset: 'end' })));
-    expect(sc?.className.split(' ')).toEqual(['k7-sframe__scroller', 'ui-scroll', 'ui-scroll--ground', 'ui-scroll--stable', 'ui-scroll--inset-end']);
+    expect(sc?.className.split(' ')).toEqual(['k7-sframe__scroller', 'ui-scroll', 'ui-scroll--stable', 'ui-scroll--inset-end']);
   });
   it('each edge holds three blur bands and a tint; the edges are hidden from the reader', () => {
     const f = put(kit.scrollFrame({}));
@@ -37,11 +37,17 @@ describe('story: ScrollFrame', () => {
   });
   it('the ground, a forced look, the composer zone and a sticky header are attributes', () => {
     const f = put(kit.scrollFrame({ ground: 'pane', look: 'blur', foot: 'calc(68px + var(--sp-5))', sticky: '.head' }));
-    expect([f.dataset['ground'], f.dataset['look'], f.dataset['sticky']]).toEqual(['pane', 'blur', '.head']);
+    expect([f.dataset['frameGround'], f.dataset['look'], f.dataset['sticky']]).toEqual(['pane', 'blur', '.head']);
     expect(f.hasAttribute('data-foot')).toBe(true);
-    expect(f.style.getPropertyValue('--sframe-foot')).toBe('calc(68px + var(--sp-5))');
+    expect((f.querySelector('.k7-sframe__edges') as HTMLElement).style.getPropertyValue('--sframe-foot')).toBe('calc(68px + var(--sp-5))');
     const d = put(kit.scrollFrame({ look: 'auto' }));
-    expect([d.dataset['ground'], d.hasAttribute('data-look'), d.hasAttribute('data-foot')]).toEqual(['room', false, false]);
+    expect([d.dataset['frameGround'], d.hasAttribute('data-look'), d.hasAttribute('data-foot')]).toEqual(['room', false, false]);
+  });
+  it('a surface that is the frame keeps its handles on it, the scroller\'s class is added to, and a bar-less scroller says so', () => {
+    const f = put(kit.scrollFrame({ class: 'k7-dock__panel', frameAttrs: { 'data-open': 'card' }, attrs: { class: 'k7-dock__scroll', id: 'x' }, bare: true, ground: 'side' }));
+    expect([f.dataset['open'], f.dataset['bare'], f.dataset['frameGround']]).toEqual(['card', '', 'side']);
+    const sc = kit.frameScroller(f);
+    expect([sc?.id, sc?.className.split(' ')]).toEqual(['x', ['k7-sframe__scroller', 'ui-scroll', 'ui-scroll--bare', 'k7-dock__scroll']]);
   });
   it('a scroller of text alone gets a name and a tab stop', () => {
     const sc = kit.frameScroller(put(kit.scrollFrame({ label: 'Shortcuts' })));
@@ -123,7 +129,7 @@ describe('scene: ScrollFrame', () => {
   });
   it('the header\'s inset (the scroller\'s top padding, as the dock panel has) is added to the top edge\'s offset', () => {
     const f = put(kit.scrollFrame({ sticky: '.head', stickyInset: 'var(--sp-2)', foot: '40px' }));
-    expect([f.style.getPropertyValue('--sframe-inset'), f.style.getPropertyValue('--sframe-foot')]).toEqual(['var(--sp-2)', '40px']);
+    expect([f.style.getPropertyValue('--sframe-inset'), (f.querySelector('.k7-sframe__edges') as HTMLElement).style.getPropertyValue('--sframe-foot')]).toEqual(['var(--sp-2)', '40px']);
     expect(put(kit.scrollFrame({ stickyInset: '8px' })).hasAttribute('style')).toBe(false);   /* no header, no inset */
   });
 });

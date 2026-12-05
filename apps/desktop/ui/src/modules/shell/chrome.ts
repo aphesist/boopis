@@ -64,6 +64,13 @@ export function drawChrome(app: HTMLElement): void {
   host.querySelector('.k7-chrome__wc')?.classList.add('hx-win');
 }
 
+/** the sidebar's two lists and the rail: each a ScrollFrame on the sidebar's ground, the frame the element that fades between tabs and the scroller what the modules fill */
+export function drawSideLists(app: HTMLElement): void {
+  const lists = (['session', 'bots'] as const).map((k) => kit.scrollFrame({ ground: 'side', stable: true, class: 'hx-list', frameAttrs: { 'data-list': k }, attrs: { id: 'hx-list-' + k, role: 'tabpanel', 'aria-labelledby': 'hx-tab-' + k } }));
+  $('#hx-sidebar-list', app).replaceChildren(...lists);
+  $('#hx-side', app).append(kit.scrollFrame({ ground: 'side', bare: true, class: 'hx-rail', frameAttrs: { 'aria-hidden': 'true' }, attrs: { id: 'hx-rail' } }));
+}
+
 /** the open sidebar's head: Sessions / Bots (the kit's Segmented, a tab list over the two lists) and New, a floating 36 circle */
 export function drawSideHead(app: HTMLElement): void {
   const seg = kit.segmented({

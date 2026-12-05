@@ -22,6 +22,7 @@
 /* a tool shown alone (S24's Diff until a second tab exists): what it holds is said where the tabs would stand */
 .k7-pane__summary { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: 0 var(--sp-1); font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); }
 /* the body's sections (kit.css `.pane-in`, `.pane-sec`): 4 between its pieces, a section's name 12 --text-dim with 14 over it and 6 under */
+.k7-pane__frame { min-height: 0; }   /* a ScrollFrame: the body is its scroller */
 .k7-pane__body { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-1) var(--sp-4) var(--sp-4); min-height: 0; }
 .k7-pane__none { margin: var(--pane-sec-top) var(--sp-1) 0; font-size: var(--fs-s); line-height: var(--lh-s); color: var(--text-dim); }
 /* a sentence under a card: what a part cannot know, what a control just did (13 --text-dim, 8 under the card) */

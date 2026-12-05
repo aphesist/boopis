@@ -8,6 +8,7 @@
 }
 .k7-menu[data-sq-on]:not(#sq), .k7-pop[data-sq-on]:not(#sq) { box-shadow: var(--sq-shadow); }
 .k7-menu { display: flex; flex-direction: column; width: var(--menu-w); max-width: 100%; max-height: var(--float-room, none); padding: var(--pad-menu); }
+.k7-menu__frame { min-height: 0; border-radius: max(var(--r-floor), calc(var(--r-menu) - var(--pad-menu))); }   /* a ScrollFrame: its edges over the rows, concentric with the menu's corner */
 .k7-menu__list { display: flex; flex-direction: column; min-height: 0; overscroll-behavior: contain; }
 .k7-menu[data-variant="palette"] { width: var(--palette-w); border-radius: var(--r-card); padding: var(--pad-palette); }
 .k7-menu[data-variant="options"] { width: var(--options-w); }

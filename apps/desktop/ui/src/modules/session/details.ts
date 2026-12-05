@@ -150,7 +150,7 @@ export function detailsHTML(o: { overlay?: boolean; strip?: Parameters<typeof ki
   const s = summary(), e = d().environment.get();
   const title = s?.title ?? 'New session';
   return kit.html.pane({
-    variant: 'session', title, label: title + ', details', ...(o.overlay ? { overlay: true } : {}), ...(o.strip ? { strip: o.strip } : {}),
+    variant: 'session', frame: true, title, label: title + ', details', ...(o.overlay ? { overlay: true } : {}), ...(o.strip ? { strip: o.strip } : {}),
     ...(s?.project || e.cwd ? { folder: s?.project || base(e.cwd) } : {}), ...(e.branch || s?.branch ? { branch: e.branch || s?.branch } : {}), more: overflowEntries().length > 0,
     body: sessionCard() + useCard() + environmentCard() + connectorsCard()
   });
@@ -180,9 +180,9 @@ export function diffHTML(o: { overlay?: boolean; tabs?: PanelTabs | null } = {})
   /* a mod's panes are tabs after the fixed ones (Diff, the one this screen has): the strip shows only while there is one */
   if (o.tabs) {
     const modTab = o.tabs.value !== 'diff';
-    return kit.html.pane({ variant: 'tools', fixed: ['diff'], extra: o.tabs.items, tab: o.tabs.value, label: modTab ? o.tabs.label : 'Diff', ...(o.overlay ? { overlay: true } : {}), body: modTab ? '<div class="ss-pane__mod" role="tabpanel" aria-label="' + esc(o.tabs.label) + '"></div>' : body + note('changes') });
+    return kit.html.pane({ variant: 'tools', frame: true, fixed: ['diff'], extra: o.tabs.items, tab: o.tabs.value, label: modTab ? o.tabs.label : 'Diff', ...(o.overlay ? { overlay: true } : {}), body: modTab ? '<div class="ss-pane__mod" role="tabpanel" aria-label="' + esc(o.tabs.label) + '"></div>' : body + note('changes') });
   }
-  return kit.html.pane({ variant: 'tools', tabs: false, summary: summaryHTML, label: 'Diff', ...(o.overlay ? { overlay: true } : {}), body: body + note('changes') });
+  return kit.html.pane({ variant: 'tools', frame: true, tabs: false, summary: summaryHTML, label: 'Diff', ...(o.overlay ? { overlay: true } : {}), body: body + note('changes') });
 }
 
 /* ───────── drawing and wiring ───────── */
@@ -208,7 +208,7 @@ export function mountDetails(root: HTMLElement): void {
     if (mod) root.querySelector('.ss-pane__mod')?.append(mod);
     kit.wire(root);
     const body = root.querySelector<HTMLElement>('.k7-pane__body');
-    if (body) { body.classList.add('ui-scroll'); body.scrollTop = scroll; }
+    if (body) body.scrollTop = scroll;
     root.querySelector<HTMLElement>('[data-pane="model"], [data-pane-close]')?.setAttribute('data-hx-focus', 'panel');
     /* the focus stays on the control it was on across a redraw */
     if (held) {

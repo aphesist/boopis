@@ -2,6 +2,7 @@
    it, its behaviour is behaviour.ts (docs/kit/RULES.md). */
 import { field } from '../field/field';
 import { kbd } from '../kbd/kbd';
+import { scrollFrame } from '../scroll-frame/scroll-frame';
 import { statusWord } from '../status-word/status-word';
 import { attrs, esc, glyph, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
@@ -56,7 +57,7 @@ export function commandPalette(o: CommandPaletteOpts): string {
   return '<div class="k7-cpal"' + kitAttrs('CommandPalette', { role: 'dialog', 'aria-modal': 'true', 'aria-label': o.label, 'data-sq': '', 'data-sq-mode': 'surface', ...(o.attrs ?? {}) }) + '>' +
     field({ id: o.id + '-input', kind: 'search', ariaLabel: o.label, placeholder: o.placeholder, value: o.value, keys: 'esc',
       attrs: { role: 'combobox', 'aria-expanded': 'true', 'aria-controls': o.id + '-list', 'aria-autocomplete': 'list', 'aria-activedescendant': rows ? o.id + '-' + String(o.active ?? 0) : null, autocomplete: 'off', spellcheck: 'false' } }) +
-    '<div class="k7-cpal__list"' + attrs({ id: o.id + '-list', ...list }) + '>' + commandPaletteList(o) + '</div></div>';
+    scrollFrame({ ground: 'float', class: 'k7-cpal__frame', body: commandPaletteList(o), attrs: { class: 'k7-cpal__list', id: o.id + '-list', ...list } }) + '</div>';
 }
 
 /** what CommandPalette promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */

@@ -43,36 +43,17 @@
 .ui-scroll--inset-end::-webkit-scrollbar-track { margin-block-end: var(--r-outer, 0px); }
 .ui-scroll--inset-both::-webkit-scrollbar-track { margin-block: var(--r-outer, 0px); }
 .ui-scroll--stable { overflow-y: scroll; --scroll-gutter: var(--scroll-size); }
-/* the edge fade (R-scroll-9): a scroller never cuts its content with a straight edge. Where more lies beyond an edge the content
-   fades out over --scroll-fade (16px) at that edge; at its start and at its end nothing lies beyond, so nothing fades. The flags
-   are scroll-edges.ts's (data-more-top, -bottom, -left, -right). It is a mask, so it works on every ground with no colour to
-   match; the bar's own column stays out of it (the second layer), so the thumb never fades. The conversations are the one
-   exception: their foot lies under the composer and the dock, so they fade with a strip of their ground instead
-   (.ui-scroll--ground, session.css and bots.css), which also hides what scrolls behind the composer. */
-.ui-scroll { --fade-t: 0px; --fade-b: 0px; --fade-l: 0px; --fade-r: 0px; }
-.ui-scroll[data-more-top] { --fade-t: var(--scroll-fade); }
-.ui-scroll[data-more-bottom] { --fade-b: var(--scroll-fade); }
-.ui-scroll[data-more-left] { --fade-l: var(--scroll-fade); }
-.ui-scroll[data-more-right] { --fade-r: var(--scroll-fade); }
-.ui-scroll:not(.ui-scroll--ground):is([data-more-top], [data-more-bottom]) {
+/* A scroller draws no fade of its own (R5): its cut edges are the overlay edges of a ScrollFrame (v7/scroll-frame), which reads the flags
+   scroll-edges.ts keeps. Two legacy masks remain, below and in scroll-sideways.css. */
+/* LEGACY, L-scroll-13 (the feature track's locks): the new-bot card, the new-group scroller, the setup page's body, the bot settings sheet's body and an
+   unframed menu list keep the 16 px mask they had, until those areas move onto a ScrollFrame. Nothing else may use it (R5 red list). */
+:is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body, .k7-pane[data-variant="sheet"] > .k7-pane__body, .k7-menu__list:not(.k7-sframe__scroller)).ui-scroll { --fade-t: 0px; --fade-b: 0px; }
+:is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body, .k7-pane[data-variant="sheet"] > .k7-pane__body, .k7-menu__list:not(.k7-sframe__scroller)).ui-scroll[data-more-top] { --fade-t: var(--scroll-fade); }
+:is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body, .k7-pane[data-variant="sheet"] > .k7-pane__body, .k7-menu__list:not(.k7-sframe__scroller)).ui-scroll[data-more-bottom] { --fade-b: var(--scroll-fade); }
+:is(.hx-newbot > .k7-dialog, .bt-new-scroll, .k7-setup__body, .k7-pane[data-variant="sheet"] > .k7-pane__body, .k7-menu__list:not(.k7-sframe__scroller)).ui-scroll:is([data-more-top], [data-more-bottom]) {
   -webkit-mask-image: linear-gradient(to bottom, transparent, var(--mask-solid) var(--fade-t), var(--mask-solid) calc(100% - var(--fade-b)), transparent), linear-gradient(var(--mask-solid), var(--mask-solid));
   mask-image: linear-gradient(to bottom, transparent, var(--mask-solid) var(--fade-t), var(--mask-solid) calc(100% - var(--fade-b)), transparent), linear-gradient(var(--mask-solid), var(--mask-solid));
   -webkit-mask-size: 100% 100%, var(--scroll-size) 100%; mask-size: 100% 100%, var(--scroll-size) 100%;
   -webkit-mask-position: 0 0, 100% 0; mask-position: 0 0, 100% 0;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
-.ui-scroll:not(.ui-scroll--ground):is([data-more-left], [data-more-right]) {
-  -webkit-mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--fade-l), var(--mask-solid) calc(100% - var(--fade-r)), transparent), linear-gradient(var(--mask-solid), var(--mask-solid));
-  mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--fade-l), var(--mask-solid) calc(100% - var(--fade-r)), transparent), linear-gradient(var(--mask-solid), var(--mask-solid));
-  -webkit-mask-size: 100% 100%, 100% var(--scroll-size); mask-size: 100% 100%, 100% var(--scroll-size);
-  -webkit-mask-position: 0 0, 0 100%; mask-position: 0 0, 0 100%;
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-}
-/* a block that scrolls both ways and has more on both axes: both fades, intersected (the bars keep their columns) */
-.ui-scroll--both:not(.ui-scroll--ground):is([data-more-top], [data-more-bottom]):is([data-more-left], [data-more-right]) {
-  -webkit-mask-image: linear-gradient(to bottom, transparent, var(--mask-solid) var(--fade-t), var(--mask-solid) calc(100% - var(--fade-b)), transparent), linear-gradient(to right, transparent, var(--mask-solid) var(--fade-l), var(--mask-solid) calc(100% - var(--fade-r)), transparent);
-  mask-image: linear-gradient(to bottom, transparent, var(--mask-solid) var(--fade-t), var(--mask-solid) calc(100% - var(--fade-b)), transparent), linear-gradient(to right, transparent, var(--mask-solid) var(--fade-l), var(--mask-solid) calc(100% - var(--fade-r)), transparent);
-  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-position: 0 0; mask-position: 0 0;
-  -webkit-mask-composite: source-in; mask-composite: intersect;
-}
-.ui-scroll--bare:not(.ui-scroll--ground):is([data-more-top], [data-more-bottom], [data-more-left], [data-more-right]) { -webkit-mask-size: 100% 100%, 0 0; mask-size: 100% 100%, 0 0; }   /* no bar: no column to keep */

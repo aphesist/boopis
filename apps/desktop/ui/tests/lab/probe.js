@@ -24,7 +24,7 @@
                         scrollbar-width) no wider than --scroll-size (8) and a thumb in --scroll-thumb-color, mixed by
                         --sb-a; at rest (not scrolling, not under the pointer) no scroller shows a thumb (--sb-a is 0;
                         owner test 1, 9); and fades an edge it is scrolled off
-                        (R-scroll-9): the edge flags match its position and it is masked (or a conversation's ground)
+                        (R-scroll-9): the edge flags match its position and a ScrollFrame's edge shows on that side
    And two helpers for the stability check: `signature(root)` (the DOM's structure, for render-twice) and
    `sampler(root, {orbs})` (frames of opacity, visibility and boxes during an interaction, plus nodes replaced). */
 (() => {
@@ -692,15 +692,21 @@
         const overflowY = isRoot ? e.scrollHeight > innerHeight + 1 : /auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1;
         const overflowX = isRoot ? false : /auto|scroll/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1;
         if (!overflowY && !overflowX) continue;
-        /* the edge fade (R-scroll-9): a scroller scrolled off an edge fades that edge. The flags are scroll-edges.ts's and the
-           mask the kit's; a conversation (.ui-scroll--ground) fades with strips of its ground instead (session.css, bots.css) */
+        /* R-scroll-9: where more lies beyond an edge it fades: a ScrollFrame's edge on a vertical side, else the legacy mask (the locked areas, an
+           unframed menu or sheet, the sideways scrollers: L-scroll-12, -13); the bot rooms draw strips of their own */
         if (!isRoot && e.classList.contains('ui-scroll')) {
           const more = { top: overflowY && e.scrollTop > 1, bottom: overflowY && e.scrollTop + e.clientHeight < e.scrollHeight - 1, left: overflowX && e.scrollLeft > 1, right: overflowX && e.scrollLeft + e.clientWidth < e.scrollWidth - 1 };
           const wrong = Object.entries(more).filter(([k, v]) => v !== e.hasAttribute('data-more-' + k)).map(([k]) => k);
-          if (wrong.length) add('scrollbar', e, 'its edge-fade flags do not match where it is scrolled (' + wrong.join(', ') + '): scroll-edges.ts did not see it (R-scroll-9)');
-          else if (Object.values(more).some(Boolean) && !e.classList.contains('ui-scroll--ground')) {
+          const frame = e.parentElement && e.parentElement.classList.contains('k7-sframe') ? e.parentElement : null;
+          if (wrong.length) add('scrollbar', e, 'its edge flags do not match where it is scrolled (' + wrong.join(', ') + '): scroll-edges.ts did not see it (R-scroll-9)');
+          else if (e.matches('.bt-new-scroll, .k7-setup__body, .hx-newbot > .k7-dialog, .k7-pane[data-variant="sheet"] > .k7-pane__body, .ui-scroll--x, .ui-scroll--both, .k7-menu__list:not(.k7-sframe__scroller)')) {
             const m = s.maskImage || s.webkitMaskImage || '';
-            if (!m || m === 'none') add('scrollbar', e, 'more lies beyond an edge, and the edge is a straight cut: no fade (R-scroll-9)');
+            if (Object.values(more).some(Boolean) && (!m || m === 'none')) add('scrollbar', e, 'more lies beyond an edge, and the edge is a straight cut: no fade (R-scroll-9)');
+          } else if (!e.matches('.ui-scroll--ground')) {
+            for (const k of ['top', 'bottom']) {
+              const edge = frame && frame.querySelector(':scope > .k7-sframe__edges > .k7-sframe__edge[data-edge="' + k + '"]');
+              if (more[k] && (!edge || getComputedStyle(edge).visibility !== 'visible')) add('scrollbar', e, 'more lies beyond the ' + k + ' edge, and it is a straight cut: no ScrollFrame edge (R-scroll-9)');
+            }
           }
         }
         const bar = rules.bar.filter((r) => matchesBase(e, r.base));
@@ -767,11 +773,11 @@
         const [outer, inner] = A.el.contains(B.el) ? [A.el, B.el] : B.el.contains(A.el) ? [B.el, A.el] : [null, null];
         if (outer) { let flow = true; for (let p = inner; p && p !== outer; p = p.parentElement) { const ps = cs.get(p) || getComputedStyle(p); if (ps.position === 'absolute' || ps.position === 'fixed') { flow = false; break; } } if (flow) continue; }
         if (inOverlay(A.el) || inOverlay(B.el)) continue;
-        /* a conversation's own composer zone floats over the conversation's foot by design, with the conversation's ground strip
+        /* a bot room's composer zone floats over the room's foot by design, with the room's ground strip
            between them (.ui-scroll--ground); while the zone grows, the strip follows it a frame later (its height is the zone's
            measured height), so a probe between the two would see text the strip is about to hide */
-        { const zoneOf = (e) => e.closest('.bt-composer-zone, .ss-composer'), convOf = (e) => e.closest('.ui-scroll--ground');
-          const pane = (e) => e.closest('.bt-room, .ss-view');
+        { const zoneOf = (e) => e.closest('.bt-composer-zone'), convOf = (e) => e.closest('.ui-scroll--ground');
+          const pane = (e) => e.closest('.bt-room');
           const z = zoneOf(A.el) || zoneOf(B.el), c = convOf(A.el) || convOf(B.el);
           if (z && c && !zoneOf(A.el) !== !zoneOf(B.el) && pane(z) === pane(c)) continue; }
         /* a drawn copy of the same words, hidden from assistive technology, is the reveal layer of a control (the hold button's inverted label), not other text */
