@@ -79,13 +79,28 @@ export function passesFor(items, eng) {
   return ORDER.filter((n) => p.has(n));
 }
 
+/* whether the baseline file changed since the stored count (its sha256 in `baseline`); a count with no hash, from an older
+   cache, counts as changed. undefined: the caller does not know the hash, nothing is compared */
+export function baselineChanged(prev, baseline) {
+  return !!prev && baseline !== undefined && (prev.baseline ?? null) !== baseline;
+}
+
+/* the job summary's sentence when the count restarted for a changed baseline, else '' */
+export function restartNote(prev, baseline) {
+  if (!baselineChanged(prev, baseline)) return '';
+  return prev.baseline ? 'The baseline changed: the count restarted from 0.' : 'The stored count has no baseline hash (an older cache): the count restarted from 0.';
+}
+
 /* the clean-run count after this run, with the head it judged (the next run's base). A q4_record run leaves it as it was; a
-   same-UI run (hold) neither counts nor resets a clean count, but a real finding still resets it (lead, 5 Dec) */
-export function nextStreak(prev, clean, record, head, hold = false) {
+   same-UI run (hold) holds it, a real finding resets it; a changed baseline zeroes it first (lead, 5 Dec) */
+export function nextStreak(prev, clean, record, head, hold = false, baseline = undefined) {
   const p = prev || { goals: 0, numbers: 0, runs: 0 };
   if (record) return { ...p };
+  const from = baselineChanged(prev, baseline) ? { goals: 0, numbers: 0 } : p;
   const step = (ok, n) => (ok ? (hold ? n : n + 1) : 0);
-  return { goals: step(clean.goals, p.goals), numbers: step(clean.numbers, p.numbers), runs: p.runs + 1, ...(head ? { head } : p.head ? { head: p.head } : {}) };
+  const hash = baseline !== undefined ? baseline : p.baseline;
+  return { goals: step(clean.goals, from.goals), numbers: step(clean.numbers, from.numbers), runs: p.runs + 1,
+    ...(head ? { head } : p.head ? { head: p.head } : {}), ...(hash ? { baseline: hash } : {}) };
 }
 
 /* every item's verdict; past the cap a finding stays real (fail closed), a flaky goal keeps its allowance. Clean: nothing real,
