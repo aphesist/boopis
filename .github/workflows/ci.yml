@@ -572,6 +572,9 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit != 'true'
       - run: pnpm exec playwright install-deps chromium
         if: steps.pw-cache.outputs.cache-hit == 'true'
+      # G2's cover rule fails closed only if it runs: fixture pages need this job's Chromium (L-code-36)
+      - name: G2's cover rule on fixture pages (apps/desktop/ui/tests/perf/cover.test.mjs, L-code-36)
+        run: node --test tests/perf/cover.test.mjs
       # the whole matrix: about 40 minutes at two at a time. The run itself always finishes; the next step decides
       - run: pnpm lab:check --jobs 2
       # every check but the screenshot comparison blocks; the v7 checks block on the v7 kit (LAB_V7_BLOCKING=kit) and are reported for the v6 screens (docs/UI-LAB.md)
