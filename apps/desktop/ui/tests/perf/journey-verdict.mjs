@@ -27,9 +27,10 @@ export function goalVerdict(base, head, src = 'new') {
   if (h >= 2 && b >= 2) {
     const passed = head.length + base.length - h - b, total = head.length + base.length;
     if (src === 'flaky' && passed) return { real: false, verdict: NOISE, why: why + ': fails on base too, flaky as listed', ...values };
-    const row = passed ? `flaky: passed in ${passed} of ${total} A/B rounds` : 'fail';
     const more = src === 'flaky' ? '; listed flaky, never passed: a failure (L-code-32)' : '; unlisted, so it must pass';
-    return { real: true, verdict: BOTH, why: why + more, fix: `"${row}"`, ...values };
+    /* head missing it nearly always is a failure to list or fix, whatever base did; only a goal that flips both ways is flaky */
+    const fix = !passed ? '"fail"' : h >= HEAD_MISSES ? `"fail", or fix it (head missed it in ${h} of ${head.length})` : `"flaky: passed in ${passed} of ${total} A/B rounds"`;
+    return { real: true, verdict: BOTH, why: why + more, fix, ...values };
   }
   return { real: false, verdict: NOISE, why, ...values };
 }

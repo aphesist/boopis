@@ -661,11 +661,11 @@ jobs:
         include:
           - engine: chromium
             passes: timing,rest,sample,reduced
-            ab_deadline: 20
+            ab_deadline: 50
             ab_timeout: 35
           - engine: webkit-cpu
             passes: timing,rest,sample,probe
-            ab_deadline: 55
+            ab_deadline: 100
             ab_timeout: 70
     defaults:
       run:
@@ -673,6 +673,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
+      # the job's start, from which the A/B's deadline counts
+      - id: start
+        run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
+      # the clean-run count and the last judged head of this branch, restored first so a failed step later cannot skip it (a pull
+      # request starts from its base branch's); each attempt saves its own key, the newest by prefix is restored
+      - uses: actions/cache/restore@v4
+        with:
+          path: apps/desktop/ui/q4-streak
+          key: q4-streak-${{ matrix.engine }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.run }}
+          restore-keys: q4-streak-${{ matrix.engine }}-
       - uses: pnpm/action-setup@v4
         with: { version: 10 }
       - uses: actions/setup-node@v4
@@ -705,46 +715,48 @@ jobs:
         run: >-
           node tests/perf/run.mjs --journeys --engines ${{ matrix.engine }} --passes ${{ matrix.passes }} --repeat 3
           --python /usr/bin/python3 --out q4-report/journeys-${{ matrix.engine }}.json
-      # the clean-run count of this branch (a cache holds the last one; a pull request starts from its base branch's)
-      - uses: actions/cache/restore@v4
-        with:
-          path: apps/desktop/ui/q4-streak
-          key: q4-streak-${{ matrix.engine }}-${{ github.run_id }}-${{ matrix.run }}
-          restore-keys: q4-streak-${{ matrix.engine }}-
       - name: goals against the red list, numbers against the baseline (runner class gha-ubuntu-24.04)
         run: node tests/perf/journey-check.mjs --dir q4-report --engines ${{ matrix.engine }} --class gha-ubuntu-24.04
-      # the A/B's base when anything but hard items is flagged: q4_base, else the head the last judged run stored with the clean-run
-      # count, else the push's before, else HEAD^1. A base that fails to build clears nothing: every flagged item stays real
-      - name: the base build for the A/B
+      # the A/B's base: q4_base, else the head the last judged run stored with the clean-run count, else the push's before, else
+      # HEAD^1. Worked out whatever was flagged: a base with the same UI as head, or a last judged head equal to HEAD, is not clean
+      - name: the base for the A/B
         id: base
-        if: ${{ !inputs.q4_record }}
-        continue-on-error: true
+        if: ${{ !cancelled() && !inputs.q4_record }}
         env:
           Q4_BASE: ${{ inputs.q4_base }}
           BEFORE: ${{ github.event.before }}
           ENGINE: ${{ matrix.engine }}
         run: |
-          n=$(node -p "(require('./q4-report/q4-check-$ENGINE.json').items || []).filter((x) => x.src !== 'hard').length")
-          if [ "$n" = "0" ]; then echo "nothing to rerun"; exit 0; fi
+          head=$(git rev-parse HEAD)
           last=$(node -p "try { require('./q4-streak/$ENGINE.json').head || '' } catch { '' }")
-          ok() { [ -n "$1" ] && git cat-file -e "$1^{commit}" 2>/dev/null && [ "$(git rev-parse "$1^{commit}")" != "$(git rev-parse HEAD)" ]; }
+          ok() { [ -n "$1" ] && git cat-file -e "$1^{commit}" 2>/dev/null && [ "$(git rev-parse "$1^{commit}")" != "$head" ]; }
           if [ -n "$Q4_BASE" ]; then base=$(git rev-parse --verify "$Q4_BASE^{commit}"); kind="q4_base"
           elif ok "$last"; then base=$(git rev-parse "$last^{commit}"); kind="last judged head"
           elif ok "$BEFORE"; then base=$(git rev-parse "$BEFORE^{commit}"); kind="push before"
           else base=$(git rev-parse --verify "HEAD^1"); kind="HEAD^1"; fi
-          if git diff --quiet "$base" HEAD -- .; then echo "same_ui=1" >> "$GITHUB_OUTPUT"; fi
-          git worktree add --detach "$RUNNER_TEMP/q4-base" "$base"
-          echo "sha=$base" >> "$GITHUB_OUTPUT"
-          echo "label=$kind ${base:0:10}" >> "$GITHUB_OUTPUT"
+          if [ -n "$last" ] && [ "$(git rev-parse "$last^{commit}" 2>/dev/null)" = "$head" ]; then same=1
+          elif git diff --quiet "$base" HEAD -- .; then same=1; else same=; fi
+          n=$(node -p "try { require('./q4-report/q4-check-$ENGINE.json').items.filter((x) => x.src !== 'hard').length } catch { 0 }")
+          { echo "sha=$base"; echo "label=$kind ${base:0:10}"; echo "same_ui=$same"; } >> "$GITHUB_OUTPUT"
+          if [ "$n" != "0" ]; then echo "build=1" >> "$GITHUB_OUTPUT"; fi
+      # only when something but hard items was flagged; a base that fails to build clears nothing: every flagged item stays real
+      - name: the base build for the A/B
+        id: build
+        if: ${{ !cancelled() && steps.base.outputs.build == '1' }}
+        continue-on-error: true
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/q4-base" "$BASE"
           cd "$RUNNER_TEMP/q4-base/apps/desktop/ui" && pnpm install --frozen-lockfile && pnpm exec vite build --mode e2e
           echo "dist=$RUNNER_TEMP/q4-base/apps/desktop/ui/dist-e2e" >> "$GITHUB_OUTPUT"
       # the flagged journeys (at most the 4 worst), base and head interleaved, 5 rounds each, only the passes their items need. Its
-      # own timeout and a shorter deadline keep a report-mode run from timing out red without its summary; a broken first pass resets
+      # own timeout and a deadline from the job's start keep a report-mode run from timing out red without its summary
       - name: the A/B and the verdict
         if: ${{ !cancelled() }}
         timeout-minutes: ${{ matrix.ab_timeout }}
         env:
-          BASE_DIST: ${{ steps.base.outputs.dist }}
+          BASE_DIST: ${{ steps.build.outputs.dist }}
           BASE_LABEL: ${{ steps.base.outputs.label }}
           BASE_SHA: ${{ steps.base.outputs.sha }}
           SAME_UI: ${{ steps.base.outputs.same_ui }}
@@ -752,14 +764,14 @@ jobs:
           RECORD: ${{ inputs.q4_record && '1' || '' }}
         run: |
           node tests/perf/journey-ab.mjs --dir q4-report --engines ${{ matrix.engine }} --python /usr/bin/python3 \
-            --deadline-min ${{ matrix.ab_deadline }} --streak q4-streak/${{ matrix.engine }}.json --head-sha "$(git rev-parse HEAD)" \
+            --start ${{ steps.start.outputs.t }} --deadline-min ${{ matrix.ab_deadline }} --streak q4-streak/${{ matrix.engine }}.json --head-sha "$(git rev-parse HEAD)" \
             ${BASE_DIST:+--base-dist "$BASE_DIST"} ${BASE_SHA:+--base-sha "$BASE_SHA"} --base-label "${BASE_LABEL:-none}" \
             ${SAME_UI:+--same-ui} ${RECORD:+--record}
       - uses: actions/cache/save@v4
         if: always() && hashFiles('apps/desktop/ui/q4-streak/*.json') != ''
         with:
           path: apps/desktop/ui/q4-streak
-          key: q4-streak-${{ matrix.engine }}-${{ github.run_id }}-${{ matrix.run }}
+          key: q4-streak-${{ matrix.engine }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.run }}
       # the report, the verdict and the baseline this run would record (baseline/<class>/)
       - uses: actions/upload-artifact@v4
         if: always()

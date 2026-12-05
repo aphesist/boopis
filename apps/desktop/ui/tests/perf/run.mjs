@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, serve, startServers, OUT, V6 } from '../lib.mjs';
 import { VARIANTS } from './variants.mjs';
@@ -84,7 +84,7 @@ const KEYS = ['layoutMsPerFrame', 'styleMsPerFrame', 'taskMsPerFrame', 'busyMsPe
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
 /* --dist DIR serves another build of the UI (a `dist-e2e` of an earlier commit) with this harness, for a before-and-after */
-const distArg = opt('dist', null);
+const distArg = opt('dist', null) ? resolve(String(opt('dist'))) : null;
 /* the same mounts as startServers: the mock provider replays /__frames/, taken from the build's own tree when it has one */
 const ownFrames = distArg && join(distArg, '..', 'tests', 'fixtures', 'frames');
 const srv = distArg ? await serve({ '/': distArg, '/v6/': V6, '/__fonts/': join(OUT, '..', 'node_modules', '@fontsource'),

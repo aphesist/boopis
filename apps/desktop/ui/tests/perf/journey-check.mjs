@@ -190,7 +190,7 @@ for (const eng of engines) {
   for (const x of o.findings) console.error('finding: ' + x);
   for (const x of o.regressions) console.error('regression' + (o.comparable ? ': ' : ' (reported): ') + x);
   /* the verdict is journey-ab.mjs's: it reruns these base against head and decides what is real, what fails and the clean-run count */
-  writeFileSync(join(dirs[0], `q4-check-${eng}.json`), JSON.stringify({ engine: eng, version: r.engine, cls, block, variant, recorded: b.recorded, ...o }, null, 1));
+  writeFileSync(join(dirs[0], `q4-check-${eng}.json`), JSON.stringify({ engine: eng, version: r.engine, cls, block, variant, ...o }, null, 1));
   const js = [...new Set(o.items.map((x) => x.j))];
   console.log(`q4 ${eng}: ${o.findings.length} goal findings, ${o.flaky.filter((x) => !x.includes(': pass (')).length} flaky not passing, ` +
     `${o.stale.length} stale, ${o.regressions.length} number regressions; ${o.items.length} items flagged in ${js.length} journeys (${js.join(',') || 'none'})`);

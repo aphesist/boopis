@@ -19,7 +19,9 @@ test('a goal is real only when head misses it in 4 of 5 rounds or more and base 
 
 test('a goal that fails on base too: real when unlisted, or listed flaky with no pass on either side (L-code-32)', () => {
   const unlisted = goalVerdict(r('fail fail pass pass pass'), r('fail fail fail fail fail'), 'new');
-  assert.deepEqual([unlisted.real, unlisted.verdict, unlisted.fix], [true, BOTH, '"flaky: passed in 3 of 10 A/B rounds"']);
+  assert.deepEqual([unlisted.real, unlisted.verdict, unlisted.fix], [true, BOTH, '"fail", or fix it (head missed it in 5 of 5)']);
+  const flips = goalVerdict(r('fail fail pass pass pass'), r('fail pass fail pass fail'), 'new');
+  assert.deepEqual([flips.real, flips.verdict, flips.fix], [true, BOTH, '"flaky: passed in 5 of 10 A/B rounds"']);
   const never = goalVerdict(r('fail fail fail fail fail'), r('fail fail fail fail fail'), 'flaky');
   assert.deepEqual([never.real, never.verdict, never.fix], [true, BOTH, '"fail"']);
   assert.equal(goalVerdict(r('fail fail fail fail fail'), r('fail fail fail fail fail'), 'new').fix, '"fail"');

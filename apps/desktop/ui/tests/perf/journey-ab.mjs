@@ -3,7 +3,7 @@
    each, and judged by journey-verdict.mjs. It writes the job summary's A/B table and the clean-run count. README.md, "Q4 in CI". */
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GOALS, METRICS } from './journey-goals.mjs';
 import { BOTH, ROUNDS, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, verdicts } from './journey-verdict.mjs';
@@ -23,34 +23,43 @@ if (opt('help', false)) {
   --base-variant NAME   the variant base runs (default: the one the check judged); a fake regression on head only
   --streak FILE         the previous clean-run counts (JSON); the new counts are written back to it
   --record              a q4_record run: the clean-run counts stay as they were
-  --deadline-min N      start no round pair after N minutes (the job's timeout); the items then stay real, unjudged
+  --deadline-min N      start no round pair N minutes after --start (the job's timeout); the items then stay real, unjudged
+  --start EPOCH         the job's start in epoch seconds (default: now)
   --python PATH         passed to run.mjs`);
   process.exit(0);
 }
 const dir = String(opt('dir', 'q4-report')), engines = String(opt('engines', 'chromium')).split(',');
 const rounds = +opt('rounds', ROUNDS), baseDist = opt('base-dist', false) ? resolve(String(opt('base-dist'))) : null;
-const GH = !!process.env.GITHUB_ACTIONS;
+const GH = !!process.env.GITHUB_ACTIONS, ROUND_MIN = 20;
+/* the deadline counts from the job's start (--start, epoch seconds from an early step) when given, else from now */
+const T0 = opt('start', false) ? +opt('start') * 1000 : Date.now();
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const summary = [];
 let failed = false;
 const record = !!opt('record', false), sameUi = !!opt('same-ui', false);
-/* the clean-run count; record runs leave it alone, and a broken or unjudged run resets it */
-function writeStreak(clean) {
-  if (!opt('streak', false)) return null;
-  const sf = String(opt('streak')), s = nextStreak(existsSync(sf) ? readJson(sf) : null, clean, record, opt('head-sha', false) ? String(opt('head-sha')) : null);
-  mkdirSync(dirname(sf), { recursive: true }); writeFileSync(sf, JSON.stringify(s) + '\n');
+/* the clean-run count, from the count this process found: record runs leave it alone, a broken or unjudged run resets it, and
+   only a run that judged everything it flagged stores its head as the next run's base */
+const SF = opt('streak', false) ? String(opt('streak')) : null;
+const PREV = SF && existsSync(SF) ? readJson(SF) : null;
+function writeStreak(clean, judged = false) {
+  if (!SF) return null;
+  const s = nextStreak(PREV, clean, record, judged && opt('head-sha', false) ? String(opt('head-sha')) : null);
+  mkdirSync(dirname(SF), { recursive: true }); writeFileSync(SF, JSON.stringify(s) + '\n');
   return s;
 }
 const streakText = (s) => (record ? ' Record run, streak unchanged.' : '') + (s ? ` Clean runs in a row on this branch: goals ${s.goals}, numbers ${s.numbers}.` : '');
 const NOT_CLEAN = { goals: false, numbers: false };
-/* whether base already held the stored baseline file (same blob); null when unknown, which counts as before (fail closed) */
+/* whether base already held the stored baseline file: true for the same blob, false only when a base that resolves lacks the
+   file, null otherwise (unknown, or changed since), which counts as before (fail closed) */
 function baselineBeforeBase(file) {
-  if (!opt('base-sha', false) || !existsSync(file)) return null;
+  const sha = opt('base-sha', false);
+  if (!sha || !existsSync(file)) return null;
   const git = (...a) => spawnSync('git', a, { cwd: HERE, encoding: 'utf8' });
-  const top = git('rev-parse', '--show-toplevel').stdout.trim(), rel = file.slice(top.length + 1);
-  const inBase = git('rev-parse', `${opt('base-sha')}:${rel}`), now = git('hash-object', file);
-  if (now.status !== 0) return null;
-  return inBase.status === 0 && inBase.stdout.trim() === now.stdout.trim();
+  if (git('cat-file', '-e', `${sha}^{commit}`).status !== 0) return null;
+  const top = git('rev-parse', '--show-toplevel').stdout.trim(), rel = relative(top, file);
+  const inBase = git('rev-parse', '--verify', '--quiet', `${sha}:${rel}`), now = git('hash-object', file);
+  if (inBase.status !== 0) return false;
+  return now.status === 0 && inBase.stdout.trim() === now.stdout.trim() ? true : null;
 }
 
 /* one round on one side: every rerun journey once, in a fresh run.mjs (its own server, so base and head never share a page) */
@@ -59,8 +68,9 @@ function round(eng, side, n, names, passes, variant) {
   const args = [join(HERE, 'run.mjs'), '--scenarios', names.join(','), '--engines', eng, '--passes', passes.join(','), '--repeat', '1',
     '--variants', variant, '--out', out, ...(side === 'base' ? ['--dist', baseDist] : []), ...(opt('python', false) ? ['--python', String(opt('python'))] : [])];
   console.log(`q4 a/b ${eng}: ${side} round ${n}/${rounds}: ${names.join(',')} (${passes.join(',')})`);
-  const r = spawnSync(process.execPath, args, { stdio: ['ignore', 'inherit', 'inherit'] });
-  if (r.status !== 0 || !existsSync(out)) { console.error(`q4 a/b ${eng}: ${side} round ${n} failed (exit ${r.status})`); return null; }
+  /* a hung round must not eat the job: past ROUND_MIN it is killed and counts as a missing round */
+  const r = spawnSync(process.execPath, args, { stdio: ['ignore', 'inherit', 'inherit'], timeout: ROUND_MIN * 60000, killSignal: 'SIGKILL' });
+  if (r.status !== 0 || !existsSync(out)) { console.error(`q4 a/b ${eng}: ${side} round ${n} failed (exit ${r.status}${r.error ? ', ' + r.error.code : ''})`); return null; }
   return readJson(out).variants[variant] || null;
 }
 
@@ -93,9 +103,10 @@ for (const eng of engines) {
   if (run.length && baseDist && existsSync(join(baseDist, 'index.html'))) {
     const passes = passesFor(rerun, eng);
     /* interleaved, base first: a drift in the runner over the job lands on both sides alike */
-    const t0 = Date.now(), deadline = +opt('deadline-min', 0) * 60000;
+    const deadline = +opt('deadline-min', 0) * 60000;
+    writeStreak(NOT_CLEAN);   /* a run killed mid-A/B must not keep the last clean count */
     for (let n = 1; n <= rounds; n++) {
-      if (deadline && Date.now() - t0 > deadline) { console.error(`q4 a/b ${eng}: past ${opt('deadline-min')} minutes after ${n - 1} rounds: stopped`); break; }
+      if (deadline && Date.now() - T0 > deadline) { console.error(`q4 a/b ${eng}: past ${opt('deadline-min')} minutes after ${n - 1} rounds: stopped`); break; }
       sides.base.push(round(eng, 'base', n, run, passes, baseVariant));
       sides.head.push(round(eng, 'head', n, run, passes, variant));
     }
@@ -107,7 +118,9 @@ for (const eng of engines) {
     : numberVerdict(x.what, numbers('base', x), numbers('head', x), sides.head.find((r) => r && r[x.j])?.[x.j], { was: x.was, baselineBeforeBase: before }));
   const comparable = c.comparable !== false;
   const { rows, clean } = verdicts(items, run, judge, { comparable, sameUi });
-  const streak = writeStreak(clean);
+  /* judged: every item that needed the A/B got all its rounds on a base build, and nothing was past the cap */
+  const judged = !over.length && (!rerun.length || (sides.base.length === rounds && sides.base.every(Boolean) && sides.head.every(Boolean)));
+  const streak = writeStreak(clean, judged);
   const holdGoals = block !== 'report', holdNumbers = block === 'all';
   const real = rows.filter((r) => r.real), fails = real.filter((r) => (r.kind === 'goal' ? holdGoals : holdNumbers));
   if (fails.length) failed = true;
