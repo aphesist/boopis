@@ -38,4 +38,6 @@ export function startModality(): void {
   window.addEventListener('pointerdown', () => { set('pointer'); }, true);
   window.addEventListener('keydown', (e) => { if (e.key !== 'Escape') set('keyboard'); }, true);
   window.addEventListener('focusin', markFocus, true);
+  /* focus that leaves to nothing (blur to the body) takes the marks with it */
+  window.addEventListener('focusout', (e) => { if (!e.relatedTarget) queueMicrotask(markFocus); }, true);
 }

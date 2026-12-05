@@ -41,6 +41,12 @@ describe('modality', () => {
     expect(ring()).toEqual(['a', 'one']);
   });
 
+  it('a blur to nothing clears the marks', async () => {
+    (document.getElementById('one') as HTMLElement).blur();
+    await Promise.resolve();
+    expect(ring()).toEqual([]);
+  });
+
   /* a rule on the root's attribute with a bare :focus-visible or :has() on its right restyles every element at each flip */
   it('base.css hides the ring by the mark, never by the root\'s attribute alone', () => {
     expect(BASE).toMatch(/\[data-ring-off\]:focus-visible/);
