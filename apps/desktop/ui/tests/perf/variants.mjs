@@ -45,6 +45,8 @@ export const VARIANTS = {
   'slow-panel': { js: "document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#hx-btn-title')) { const t = performance.now(); while (performance.now() - t < 30); } }, true);" },
   /* the same on a sidebar row (J3), where G1 passes today, so goals mode must catch it too */
   'slow-row': { js: "document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.k7-lrow')) { const t = performance.now(); while (performance.now() - t < 30); } }, true);" },
+  /* 60 ms, a long task on every row click: slow-row's 30 ms shows as a frame over 20 ms in only some single runs, too few for the A/B */
+  'slow-row-long': { js: "document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.k7-lrow')) { const t = performance.now(); while (performance.now() - t < 60); } }, true);" },
   /* L-scroll-7: the three scroll-edge treatments on the chat, Settings and the Store (edge-variants.mjs) */
   ...EDGE_VARIANTS
 };

@@ -48,6 +48,7 @@
       frames: d.length, p50: +pct(d, 0.5).toFixed(1), p95: +pct(d, 0.95).toFixed(1), p99: +pct(d, 0.99).toFixed(1), max: +Math.max(0, ...d).toFixed(1),
       over8: d.filter((x) => x > 8.3 + TOL).length, over16: d.filter((x) => x > 16.7 + TOL).length, over33: d.filter((x) => x > 33.4 + TOL).length,
       over20: d.filter((x) => x > 20).length, pctOver: +(100 * d.filter((x) => x > 16.7 + TOL).length / Math.max(1, d.length)).toFixed(1),
+      overMs: +d.reduce((a, x) => a + (x > 16.7 + TOL ? x - 16.7 : 0), 0).toFixed(1),
       busyMsPerFrame: +(busyMs / Math.max(1, d.length)).toFixed(2),
       fps: +(d.length / (sum / 1000 || 1)).toFixed(1), scriptMsPerFrame: +(scr / Math.max(1, d.length)).toFixed(2), wallMs: Math.round(wallMs)
     };

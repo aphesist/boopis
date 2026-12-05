@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
@@ -34,8 +34,10 @@ export function serve(mounts) {
     const url = decodeURIComponent((req.url || '/').split('?')[0]);
     const m = Object.keys(mounts).sort((a, b) => b.length - a.length).find((k) => url.startsWith(k));
     if (!m) { res.writeHead(404); res.end(); return; }
-    let file = normalize(join(mounts[m], url.slice(m.length)));
-    if (!file.startsWith(mounts[m])) { res.writeHead(403); res.end(); return; }
+    /* inside the mount or the mount itself: a sibling folder that shares its prefix is outside */
+    const root = resolve(mounts[m]);
+    let file = normalize(join(root, url.slice(m.length)));
+    if (file !== root && !file.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
     if (!existsSync(file)) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
