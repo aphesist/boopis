@@ -30,6 +30,8 @@ const freeze = (t) => {
   return { paused: n, boxes };
 };
 const at = (img, x, y, c) => img.data[(y * img.width + x) * 4 + c];
+/* a box cut to the image, or null when none of it is on screen: a box past an edge would read the next row */
+const onScreen = (img, [x0, y0, x1, y1]) => { const b = [Math.max(0, x0), Math.max(0, y0), Math.min(img.width, x1), Math.min(img.height, y1)]; return b[0] < b[2] && b[1] < b[3] ? b : null; };
 /* The bound (lead, 5 Dec): a band 0.5 px off the old snapped tile moves a pixel by half the band's largest step between neighbours;
    +2 as both frames dither on their own (±1 each). The step: the band frame's column medians (rows dither apart), inside the edge */
 const boundOf = (band, [x0, y0, x1, y1]) => {
@@ -79,7 +81,7 @@ export async function sweep(env) {
       const now = await shot();
       await page.addStyleTag({ content: OLD });
       const was = await shot();
-      const boxes = seen[0].boxes;
+      const boxes = seen[0].boxes.map((b) => onScreen(now, b)).filter(Boolean);
       const d = diffs(now, was, boxes);
       if (c.still) {
         const max = Math.max(d.out, ...d.inBox);
@@ -89,8 +91,8 @@ export async function sweep(env) {
       await page.addStyleTag({ content: BAND });
       const band = await shot();
       const per = boxes.map((b, i) => ({ ...boundOf(band, b), max: d.inBox[i] }));
-      /* a motion case that paused nothing or drew no sweep proves nothing (a renamed state) */
-      const live = seen.every((x) => x.paused > 0 && x.boxes.length > 0);
+      /* a motion case that paused nothing or drew no sweep on screen proves nothing (a renamed state, a row moved off screen) */
+      const live = seen.every((x) => x.paused > 0 && x.boxes.some((b) => onScreen(now, b)));
       check('sweep', name + ' is the old sweep within each sweep\'s derived bound', live && d.out === 0 && per.every((p) => p.max <= p.bound), { per, outside: d.out, live });
     } catch (e) {
       check('sweep', name, false, String(e.message).split('\n')[0]);
