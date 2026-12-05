@@ -79,15 +79,17 @@ export function passesFor(items, eng) {
   return ORDER.filter((n) => p.has(n));
 }
 
-/* the clean-run count after this run, with the head it judged (the next run's base); a q4_record run leaves it as it was */
-export function nextStreak(prev, clean, record, head) {
+/* the clean-run count after this run, with the head it judged (the next run's base). A q4_record run leaves it as it was; a
+   same-UI run (hold) neither counts nor resets a clean count, but a real finding still resets it (lead, 5 Dec) */
+export function nextStreak(prev, clean, record, head, hold = false) {
   const p = prev || { goals: 0, numbers: 0, runs: 0 };
   if (record) return { ...p };
-  return { goals: clean.goals ? p.goals + 1 : 0, numbers: clean.numbers ? p.numbers + 1 : 0, runs: p.runs + 1, ...(head ? { head } : p.head ? { head: p.head } : {}) };
+  const step = (ok, n) => (ok ? (hold ? n : n + 1) : 0);
+  return { goals: step(clean.goals, p.goals), numbers: step(clean.numbers, p.numbers), runs: p.runs + 1, ...(head ? { head } : p.head ? { head: p.head } : {}) };
 }
 
 /* every item's verdict; past the cap a finding stays real (fail closed), a flaky goal keeps its allowance. Clean: nothing real,
-   a base whose UI differs from head's, and for numbers a baseline of this engine build */
+   and for numbers a baseline of this engine build; hold: base has head's UI, so the count holds instead of rising */
 export function verdicts(items, run, judge, { comparable = true, sameUi = false } = {}) {
   const rows = items.map((x) => {
     if (x.src === 'hard') return { ...x, real: true, verdict: REAL, why: 'error or missing pass: not rerun', base: '-', head: x.state || '-' };
@@ -98,6 +100,6 @@ export function verdicts(items, run, judge, { comparable = true, sameUi = false 
     const v = judge(x);
     return { ...x, verdict: v.real ? REAL : NOISE, ...v };
   });
-  const real = rows.filter((r) => r.real), goals = !real.some((r) => r.kind === 'goal') && !sameUi;
-  return { rows, clean: { goals, numbers: goals && !real.length && comparable } };
+  const real = rows.filter((r) => r.real), goals = !real.some((r) => r.kind === 'goal');
+  return { rows, clean: { goals, numbers: goals && !real.length && comparable }, hold: sameUi };
 }

@@ -69,11 +69,16 @@ test('a number over the stored baseline on both sides fails on base too when the
   assert.equal(numberVerdict('over20', [2, 2, 2, 2, 2], [2, 3, 2, 2, 2], undefined, { was: 2 }).verdict, NOISE);
 });
 
-test('a run is not clean when base has the same UI, or numbers are not held on another engine build', () => {
+test('a same-UI run holds the count; numbers on another engine build are not clean', () => {
   const noise = () => ({ real: false, verdict: NOISE, why: '', base: '', head: '' });
   const items = [{ j: 'j2', kind: 'number', what: 'p95', src: 'regression' }];
   assert.deepEqual(verdicts(items, ['j2'], noise).clean, { goals: true, numbers: true });
-  assert.deepEqual(verdicts(items, ['j2'], noise, { sameUi: true }).clean, { goals: false, numbers: false });
+  const same = verdicts(items, ['j2'], noise, { sameUi: true });
+  assert.deepEqual([same.clean, same.hold], [{ goals: true, numbers: true }, true]);
+  const prev = { goals: 3, numbers: 2, runs: 7 };
+  assert.deepEqual(nextStreak(prev, same.clean, false, null, same.hold), { goals: 3, numbers: 2, runs: 8 }, 'held: no increment, no reset');
+  const realSame = verdicts([{ j: 'j3', kind: 'goal', what: 'G1', src: 'new' }], ['j3'], () => ({ real: true, why: '', base: '', head: '' }), { sameUi: true });
+  assert.deepEqual(nextStreak(prev, realSame.clean, false, null, realSame.hold), { goals: 0, numbers: 0, runs: 8 }, 'a real finding still resets');
   assert.deepEqual(verdicts([], [], noise, { comparable: false }).clean, { goals: true, numbers: false });
   assert.equal(verdicts(items, ['j2'], () => ({ real: true, why: '', base: '', head: '' })).rows[0].verdict, REAL);
 });

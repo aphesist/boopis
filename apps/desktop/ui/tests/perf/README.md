@@ -240,13 +240,14 @@ The A/B (`journey-ab.mjs`, rules in `journey-verdict.mjs`, L-code-27). Absolute 
 separate a change from the runner's noise; a base build measured beside head in the same job does.
 - The first pass flags items: a goal finding (a new fail or unknown), a flaky-listed goal that failed this run, a number
   regression. An error or a missing pass (n/a) is the harness's fault: real at once, never rerun. Only hard items: no base build.
-- Base: the `q4_base` dispatch input (a full SHA or `origin/<branch>`), else the head the last judged run stored with the
+- Base: the `q4_base` dispatch input (a full SHA or `origin/<branch>`; one that is not a commit warns and is ignored), else the head the last judged run stored with the
   clean-run count (`q4-streak/<engine>.json`, `head`), else the push's `github.event.before`, else `HEAD^1` (on a pull request
   that is the base branch's tip). The job builds it in a worktree into a second `dist-e2e`. The base is worked out on every run,
   flagged or not: when base and head have the same `apps/desktop/ui`, or the last judged head is HEAD itself (a dispatch of the
-  same commit; base then falls back), the summary says so and the run is not clean: one UI compared with itself proves nothing.
-- The stored head moves only on a run that judged everything it flagged (not a broken, no-baseline, no-base-build, short or
-  past-cap run). A number's stored baseline counts as older than base unless a base commit that resolves lacks the file.
+  same commit; base then falls back), the summary says which, and the clean-run count holds: no increment, no reset (lead,
+  5 Dec). Its findings are still reported, and a real one still resets the count.
+- The stored head moves only on a run that judged everything it flagged (not a broken, no-baseline, no-base-build, short,
+  past-cap or hard-item run). A number's stored baseline counts as older than base unless a base commit that resolves lacks the file.
 - The flagged journeys run base, head, base, head... five rounds each, one run per round (`--repeat 1`), each round a fresh
   `run.mjs` (`--dist` for base), with only the passes the items need (G1 also takes `probe` in `webkit-cpu`).
 - A goal is real only if head misses it (fail, unknown or error) in at least 4 of 5 rounds and base in at most 1. The states come
@@ -265,9 +266,10 @@ separate a change from the runner's noise; a base build measured beside head in 
 - At most 4 journeys are rerun: the worst first (most goal findings and regressions, then the largest regression, then flaky
   goals). Past the cap, a goal finding or regression stays real, unjudged; a flaky goal keeps its allowance. No base build (it
   failed, or `q4_record`) or `--deadline-min` reached: the unjudged items stay real.
-- Time: the base build is a few minutes. The A/B step has its own timeout (35 minutes for Chromium, 70 for `webkit-cpu`), each
-  round is killed after 20, and no round pair starts 50 and 100 minutes after the job's start (`--start`, `--deadline-min`), so
-  a report-mode run keeps its summary and the job stays in its 120. A not-clean count is written before the rounds start, so a
+- Time: the base build is a few minutes. The A/B step has its own timeout (35 minutes for Chromium, 70 for `webkit-cpu`). Before
+  every round the A/B stops at whichever comes first: 50 or 75 minutes after the job's start (`--start`, `--deadline-min`), or
+  the step's timeout less 10 minutes (`--step-timeout-min`). A round is killed after 20 minutes or 2 minutes before that stop.
+  Every path writes the summary and `q4-verdict-<engine>.json`, and the job stays in its 120. A not-clean count is written before the rounds start, so a
   run killed mid-A/B never keeps the last clean count.
 - The count is restored before the journeys run (a failed step cannot skip it), and each attempt saves its own cache key.
 - A baseline from another engine build holds no numbers: the run reads "numbers not held" and is not clean on numbers. A broken
