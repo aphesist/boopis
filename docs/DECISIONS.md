@@ -451,6 +451,11 @@ The decision of every `$` call is `policy.check` with the mod as principal; the 
 - A card that moved between two views took its origin orb with it, so a wait's compact card now has one element per place that shows it (the key `card:<id>:<size>` is shared, so the morph still carries one to the other). The one in the session is marked `data-mirror`, and the cards module does not count it in `hx:attention`: it is the same ask, not a second one.
 - Guards: the lab's `orbs: 'stay'` is on for every dock interaction, and `tests/e2e/dock_webkit.py` looks for lit pixels over each orb in a real WebKitGTK.
 
+**Addendum (the layout targets are written where they are read, L-code-56, 5 December 2026).**
+- The shell published its layout targets (`--hx-dock-space-to` and the seven other `--hx-*-to`) as plain custom properties on `#hx-app`. They inherit, so a target that changed restyled every element of the page: each tab switch changes the dock's room (72 px in Sessions, 0 in Bots with no bot open), one whole-page recalc (about 2400 elements) per switch.
+- Now the targets are registered non-inherited (`shell.css`) and `layout.ts` writes each one on the elements that read it (`READERS`): on every layout, on an element as `el()` or `frag()` makes it, and on one put in the page from other markup (a MutationObserver). `layout.test.ts` fails when a stylesheet reads a target on a selector `READERS` does not list. `--hx-margin-w` had no reader and is gone.
+- Chromium J2, traced, three runs each: whole-page recalcs 4 to 0 per journey, style CPU 307-358 to 245-273 ms, elements styled 35.8-37.4k to 24.7-26.5k; one change of the dock's room costs 2-3 ms of style in WebKitGTK, not 57-65. Pixels at 2x, before and after, in Chromium and WebKitGTK, at rest and frozen mid-motion: identical, but for the New group dialog's entrance in Chromium (at most 10 of 255, no geometry change).
+
 ## ADR-0026 The terminal art is data, with one renderer per language that cannot link the others
 **Context.**
 - boopis has three terminal faces: the installers (`install.sh` for Linux and macOS, `install.ps1` for Windows), the app's own binary (`boopis --version`, `boopis doctor`) and the Arch package's install script. All three show the logo and the bots.

@@ -55,7 +55,7 @@ ${layers}
 /* the page script: finds the three scrollers as they appear, lays an overlay over each and keeps its edge flags */
 const js = (kind) => `(() => {
   const KIND = ${JSON.stringify(kind)};
-  const FOOT = 'calc(var(--ss-comp-h, 68px) + var(--hx-dock-space-to, 0px) + var(--composer-bottom))';
+  const FOOT = 'calc(var(--ss-comp-h, 68px) + ' + (window.__hx.layout()?.dockSpace || 0) + 'px + var(--composer-bottom))';
   const TARGETS = [
     { sel: '#hx-view-session .ss-scroll', ground: 'var(--bg-2)', foot: FOOT },
     { sel: '#hx-settings-page', ground: 'var(--sq-bg, var(--bg-pane))' },
@@ -108,7 +108,7 @@ const js = (kind) => `(() => {
 /* the kit's ScrollFrame put around each scroller (its own markup, CSS and look check through the e2e build's __hx.kit) */
 const frameJs = `(() => {
   const kit = window.__hx.kit;
-  const FOOT = 'calc(var(--ss-comp-h, 68px) + var(--hx-dock-space-to, 0px) + var(--composer-bottom))';
+  const FOOT = 'calc(var(--ss-comp-h, 68px) + ' + (window.__hx.layout()?.dockSpace || 0) + 'px + var(--composer-bottom))';
   const TARGETS = [
     { sel: '#hx-view-session .ss-scroll', ground: 'room', foot: FOOT, place: 'position:absolute;inset:0' },
     { sel: '#hx-settings-page', ground: 'pane', place: 'flex:1 1 auto' },

@@ -28,7 +28,7 @@ const send = async (page) => {
 };
 const composerTop = (page) => page.evaluate(() => document.querySelector('.ss-composer .ss-composer__slot').getBoundingClientRect().top);
 /** the room the shell keeps for the dock: none until a session has started (this recording has no bots, and the dock only rises with the first message) */
-const dockSpace = (page) => page.evaluate(() => parseFloat(document.getElementById('hx-app').style.getPropertyValue('--hx-dock-space-to')) || 0);
+const dockSpace = (page) => page.evaluate(() => window.__hx.layout()?.dockSpace || 0);
 
 export async function mods(env, AXE) {
   const s = scenario(env);

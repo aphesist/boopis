@@ -28,11 +28,16 @@ let uid = 0;
 export const nid = (prefix = 'ui'): string => prefix + (++uid).toString(36);
 
 /** The first element of an HTML string, parsed through a template (nothing runs). */
+let made: ((n: HTMLElement) => void) | null = null;
+/** a hook on every element el() and frag() make, before the page has it: the shell writes its layout targets on readers there (layout.ts) */
+export function onMade(fn: (n: HTMLElement) => void): void { made = fn; }
+
 export function frag<T extends HTMLElement = HTMLElement>(html: string): T {
   const t = document.createElement('template');
   t.innerHTML = html.trim();
   const first = t.content.firstElementChild;
   if (!first) throw new Error('frag: no element in ' + html.slice(0, 40));
+  if (made && first instanceof HTMLElement) made(first);
   return first as T;
 }
 
@@ -77,6 +82,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, a?: Record<str
     else n.append(c as Node | string);
   };
   add(kids);
+  if (made && a && a['class']) made(n);
   return n;
 }
 

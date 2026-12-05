@@ -26,7 +26,7 @@ import { wireWindowControls } from './window';
 import { wireUiSize } from './ui-size';
 import { go, pushHistory } from './history';
 import { classifyKey } from './keymap';
-import { computeNow, layoutNow, markResized, queueLayout, setDockHeight, setInset } from './layout';
+import { computeNow, layoutNow, markResized, publishTargets, queueLayout, setDockHeight, setInset } from './layout';
 import { closePalette, openPalette, renderPalette, resetActive, runPal } from './palette';
 import { cycleRegion, focusRegion, leaderActive, leaderKey, nextAttention, regionOf, rememberFocus, startLeader } from './regions';
 import { getLayout } from '../../core/state';
@@ -235,6 +235,7 @@ export function boot(): void {
   setMounting(true);
   for (const name of SLOTS) mountModule(name);
   setMounting(false);
+  publishTargets();
 
   emit('hx:state', { state, changed: ['tab', 'left', 'right', 'dock', 'theme', 'orbGrow', 'dockCentred', 'dockCompact'], initial: true });
   emit('hx:tab', { tab: state.tab, initial: true });

@@ -1,5 +1,7 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { solveLayout } from './layout';
+import { READERS, solveLayout } from './layout';
 import type { LayoutIn } from './layout';
 
 const base: LayoutIn = { W: 1440, left: 'open', right: 'closed', tab: 'session', dock: 'on', sb: 288, rail: 56, rw: 340, rr: 28, col: 720, dockRest: 72, dockHeight: null, inset: { left: 0, right: 0 } };
@@ -63,5 +65,30 @@ describe('the layout (LAYOUT.md): the dock is always centred with the chatbox', 
     expect(solveLayout({ ...base, dock: 'off', dockHeight: 180 }).dockSpace).toBe(0);
     expect(solveLayout({ ...base, dockHeight: 0 }).dockSpace).toBe(0);   // an empty dock (nothing in it) keeps no room; unknown keeps the default
     expect(solveLayout({ ...base, dockHeight: null }).dockSpace).toBe(72);
+  });
+});
+
+/* the targets do not inherit (L-code-56): a rule that reads one gets it only if layout.ts writes it on that element */
+describe('every reader of a layout target is one layout.ts writes it on', () => {
+  const css = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? css(join(d, e.name)) : e.name.endsWith('.css') ? [join(d, e.name)] : []);
+  const top = (sel: string): string[] => { const out: string[] = []; let depth = 0, cur = ''; for (const c of sel) { if (c === '(') depth++; if (c === ')') depth--; if (c === ',' && !depth) { out.push(cur); cur = ''; } else cur += c; } return [...out, cur].map((x) => x.trim()).filter(Boolean); };
+  const expand = (sel: string): string[] => top(sel).flatMap((s) => { const m = /^:is\((.*)\)$/.exec(s); return m ? top(m[1] ?? '') : [s]; });
+  it('covers each selector that reads --hx-*-to', () => {
+    const missing: string[] = [];
+    for (const f of css(join(__dirname, '..', '..'))) {
+      const text = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const m of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const [, sel = '', body = ''] = m;
+        for (const v of body.matchAll(/var\((--hx-[a-z-]+-to)\b/g)) {
+          const k = v[1] ?? '', list = (READERS[k] ?? '').split(',').map((x) => x.trim());
+          for (const s of expand(sel)) {
+            /* a pseudo-element inherits it from its element; a compound reads it from the element it ends in */
+            const own = s.replace(/::[a-z-]+$/, ''), last = own.split(/\s*[ >+~]\s*/).pop() ?? own;
+            if (!list.includes(own) && !list.includes(last)) missing.push(f.split('/src/')[1] + ': ' + s + ' reads ' + k);
+          }
+        }
+      }
+    }
+    expect(missing).toEqual([]);
   });
 });
