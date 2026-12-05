@@ -39,6 +39,8 @@
 .k7-btool__head { display: flex; align-items: center; gap: var(--gap-s); width: calc(100% + 2 * var(--gap-hair)); margin-inline: calc(-1 * var(--gap-hair)); padding-inline: var(--gap-hair); box-sizing: border-box; font-size: var(--fs-s); line-height: var(--lh-m); color: var(--text-dim); text-align: start; min-width: 0; border-radius: calc(var(--r-bubble) - var(--gap-row)); }
 .k7-btool__head:not([aria-expanded]) { cursor: default; }
 .k7-btool__name { flex: none; font-weight: 500; color: var(--text); }
+.k7-btool__name.k7-shimmer { color: transparent; }   /* a running bot tool's name sweeps: the colour above outranked the kit's shimmer and hid it (QA D3) */
+@media (prefers-reduced-motion: reduce) { .k7-btool__name.k7-shimmer { color: var(--text-dim); } }   /* the still sweep's rest colour, as the session row's */
 .k7-btool__target { flex: 0 1 auto; }
 .k7-btool__chev { transition: transform var(--dur-1) var(--ease-sharp); }
 .k7-btool[data-open] .k7-btool__chev { transform: rotate(90deg); }   /* open, the chevron points down (the boards' chevron-down) */
