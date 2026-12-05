@@ -161,6 +161,7 @@ pnpm exec vitest run src/lab/v7-checks.test.ts   # the checks' own proof: each f
 can be read) and Playwright's clock installed and paused, then reads 48 frames 32 ms apart (two orb updates each) from every orb's
 own canvas, as the character probes do: exact pixels, no screenshot. Math.random is seeded; the frames still differ from run to run
 by a pixel here and there.
+`node --test tests/lab/orb3-residual.test.mjs` (report-only, a todo) shows orb3 3.0.2's residual edge shimmer (`ORB3_MOTION`) on the build alone; it passes once orb3 is fixed.
 
 **Fonts.** The lab draws only the bundled `@fontsource` faces: the stylesheet's Google Fonts URL is answered from them (`serve.mjs`),
 and a request that still reaches Google is an `errors` finding, in `lab:check` and in `lab:orbs`.
