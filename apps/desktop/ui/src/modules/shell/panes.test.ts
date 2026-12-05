@@ -30,8 +30,9 @@ describe('panes not shown are not rendered', () => {
   it('the code that skips an entrance in a hidden pane knows the same panes (core/panes.ts)', () => {
     expect(splitTop(HIDDEN_PANES, ',')).toEqual(HIDDEN);
   });
-  it('a pane about to show settles with no transition (index.ts land)', () => {
-    expect(decl('.hx [data-landing] *', 'transition')).toBe('none !important');
+  it('a pane about to show settles with no transition, pseudo-elements too (index.ts land)', () => {
+    const sel = '.hx [data-landing] *, .hx [data-landing] *::before, .hx [data-landing] *::after';
+    expect(decl(sel, 'transition')).toBe('none !important');
   });
   it.each(PANES)('%s stops rendering when visibility goes, and %s renders again at once', (hide, show) => {
     expect(delayOf(hide, 'visibility')).not.toBeNull();

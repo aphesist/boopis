@@ -17,8 +17,9 @@ export function probeHiddenStyle(doc: Document = document): void {
   box.style.cssText = 'content-visibility:hidden;position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
   c.style.cssText = 'display:block;opacity:0;transition:opacity var(--dur-breathe) linear';   /* long enough to still run two frames on */
   box.setAttribute('aria-hidden', 'true'); box.append(c); doc.body.append(box);
-  requestAnimationFrame(() => {
+  /* two frames before the change, so the box has been through a frame whatever else boot does */
+  requestAnimationFrame(() => requestAnimationFrame(() => {
     c.style.opacity = '1';
     requestAnimationFrame(() => { styled = typeof c.getAnimations === 'function' && c.getAnimations().length > 0; box.remove(); });
-  });
+  }));
 }

@@ -201,8 +201,8 @@ export function unbind(el: Element): void {
 }
 
 /** draw now the shapes under root its observer never measured (a pane that was not rendered: shell `land`, L-code-39); every read first,
-    then every write */
-export function settle(root: Element): void {
+    then every write. Whether it drew any */
+export function settle(root: Element): boolean {
   const todo: Array<[HTMLElement, State]> = [];
   for (const el of root.querySelectorAll<HTMLElement>('[data-sq-mode]')) {
     const s = state.get(el);
@@ -213,6 +213,7 @@ export function settle(root: Element): void {
     todo.push([el, s]);
   }
   for (const [el, s] of todo) apply(el, s);
+  return todo.length > 0;
 }
 
 function scan(root: Element): void {

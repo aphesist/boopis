@@ -32,5 +32,19 @@ export async function panes(env) {
     check('panes', 'a row made current in the hidden list does not transition when the list comes back', frames.every((f) => !f.changed.length), frames);
     check('panes', 'the tab switch\'s own motion still runs in the view that comes back (its lift above the dock)', frames.some((f) => f.switch > 0), frames);
   });
+  /* the dock toggled while Bots is hidden: everything in the view, its room's ground strip (a pseudo-element) too, moves from the same lift */
+  await s.safe('panes', async () => {
+    const page = await s.fresh({ settle: 600 });
+    await page.evaluate(() => __hx.setState({ dock: __hx.state.dock === 'on' ? 'off' : 'on' }));
+    await page.waitForTimeout(900);
+    const lifts = await page.evaluate(async () => {
+      const view = document.getElementById('hx-view-bots'), room = view.querySelector('.bt-room'), sc = view.querySelector('.bt-scroll'), out = [];
+      const lift = (el, pe) => getComputedStyle(el, pe).getPropertyValue('--hx-dock-space').trim();
+      document.getElementById('hx-tab-bots').click();
+      for (let i = 0; i < 4; i++) { await new Promise(requestAnimationFrame); out.push({ strip: lift(room, '::after'), scroll: lift(sc, null) }); }
+      return out;
+    });
+    check('panes', 'after a dock change while hidden, the room\'s ground strip moves with the view (the same lift each frame)', lifts.every((f) => f.strip === f.scroll), lifts);
+  });
   await s.close();
 }

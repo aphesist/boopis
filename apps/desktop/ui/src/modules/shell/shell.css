@@ -129,7 +129,7 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
    with visibility, after the fade; it comes back at once, with its scroll kept. */
 .hx-list:not(.is-active), .hx[data-left="rail"] .hx-side__inner, .hx:not([data-left="rail"]) .hx-rail, .hx-view:not(.is-active) { content-visibility: hidden; }
 /* a pane about to show settles what changed while it was hidden with no transition (index.ts `land`) */
-.hx [data-landing] * { transition: none !important; }
+.hx [data-landing] *, .hx [data-landing] *::before, .hx [data-landing] *::after { transition: none !important; }
 
 /* ───────────── ground and views ───────────── */
 .hx-ground { position: absolute; top: var(--chrome-h); left: 0; right: 0; bottom: 0; background: var(--bg-2); }
