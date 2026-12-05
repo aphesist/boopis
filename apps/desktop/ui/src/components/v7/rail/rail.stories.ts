@@ -3,7 +3,7 @@
 import { kit } from '@boopis/ui';
 import { line, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
-import { BOOPIS, HEX, IRIS, KAI, MOSS, NINA, NIMBUS, ORB3_MOTION } from '../../../lab/stories/kit/_bots';
+import { BOOPIS, HEX, IRIS, KAI, MOSS, NINA, NIMBUS } from '../../../lab/stories/kit/_bots';
 
 const TABS = [{ value: 'session', label: 'Sessions', icon: 'session', keys: 'alt+1' }, { value: 'bots', label: 'Bots', icon: 'bots', keys: 'alt+2' }];
 const BOTS = [{ ...BOOPIS, ink: true }, { ...KAI, current: true }, { ...NINA, needs: true }, { ...MOSS, working: true }, { ...IRIS }, { ...HEX }];
@@ -11,11 +11,11 @@ const GROUPS = [{ name: 'release', members: [KAI, NINA, MOSS] }, { name: 'triage
 export default {
   id: 'kit/rail', title: 'Rail', area: 'bots', kind: 'component', covers: ['kit.rail'],
   states: {
-    typical: stage(['typical', 'variant'], ({ root }) => { line(root, kit.rail({ bots: BOTS, groups: GROUPS }), kit.rail({ size: 'b', bots: BOTS, groups: GROUPS })); }, { ground: 'frame', allow: { 'orb.edges': ORB3_MOTION } }),
-    long: stage(['long', 'many'], ({ root }) => { line(root, kit.rail({ bots: [...BOTS, { id: 'cassiopeia-staging-deploy-guardian', name: 'cassiopeia-staging-deploy-guardian', shape: 'star', color: '#e8b04a' }] })); }, { ground: 'frame', allow: { 'orb.edges': ORB3_MOTION } }),
+    typical: stage(['typical', 'variant'], ({ root }) => { line(root, kit.rail({ bots: BOTS, groups: GROUPS }), kit.rail({ size: 'b', bots: BOTS, groups: GROUPS })); }, { ground: 'frame' }),
+    long: stage(['long', 'many'], ({ root }) => { line(root, kit.rail({ bots: [...BOTS, { id: 'cassiopeia-staging-deploy-guardian', name: 'cassiopeia-staging-deploy-guardian', shape: 'star', color: '#e8b04a' }] })); }, { ground: 'frame' }),
     /* owner, 25 November (option B): the tab switch, upright, under the sidebar toggle; on the Sessions tab the rail shows no bots */
-    'the tab switch: Bots': stage(['variant', 'owner'], ({ root }) => { line(root, kit.rail({ bots: BOTS, groups: GROUPS, tabs: { value: 'bots', items: TABS } }), kit.rail({ size: 'b', bots: BOTS, groups: GROUPS, tabs: { value: 'bots', items: TABS } })); }, { ground: 'frame', allow: { 'orb.edges': ORB3_MOTION } }),
-    'the tab switch: Sessions, no bots': stage(['variant', 'empty', 'owner'], ({ root }) => { line(root, kit.rail({ bots: [], tabs: { value: 'session', items: TABS }, newLabel: 'New session' }), kit.rail({ size: 'b', bots: [], tabs: { value: 'session', items: TABS }, newLabel: 'New session' })); }, { ground: 'frame', allow: { 'orb.edges': ORB3_MOTION } }),
+    'the tab switch: Bots': stage(['variant', 'owner'], ({ root }) => { line(root, kit.rail({ bots: BOTS, groups: GROUPS, tabs: { value: 'bots', items: TABS } }), kit.rail({ size: 'b', bots: BOTS, groups: GROUPS, tabs: { value: 'bots', items: TABS } })); }, { ground: 'frame' }),
+    'the tab switch: Sessions, no bots': stage(['variant', 'empty', 'owner'], ({ root }) => { line(root, kit.rail({ bots: [], tabs: { value: 'session', items: TABS }, newLabel: 'New session' }), kit.rail({ size: 'b', bots: [], tabs: { value: 'session', items: TABS }, newLabel: 'New session' })); }, { ground: 'frame' }),
     'the tab switch, a tab hovered': stage(['hover'], ({ root }) => { line(root, kit.rail({ bots: BOTS, tabs: { value: 'bots', items: TABS } })); }, { ground: 'frame', force: [{ sel: '[data-rail-tabs] .k7-seg__item[aria-selected="false"]', state: 'hover' }] }),
     'the tab switch, a tab focused': stage(['focus'], ({ root }) => { line(root, kit.rail({ bots: BOTS, tabs: { value: 'bots', items: TABS } })); }, { ground: 'frame', force: [{ sel: '[data-rail-tabs] .k7-seg__item[aria-selected="true"]', state: 'focus' }] })
   }

@@ -146,7 +146,7 @@ accents of the contrast matrix and the surfaces where a bot is at rest.
 | `kit.single` | kit.single | 21 | a merged name (QueueStrip, LimitNotice, Toast, Banner, ScopePicker, SettingsLine, SteerLine, CheckpointBar, ChoiceCards, LaunchCard, ReferenceChip) in the UI's source, in any spelling; a kit component without `src/components/v7/<name>/<name>.stories.ts` | `static-v7.mjs` |
 | `tokens.loose` | the token check | R-space-1 | a literal padding, margin, gap or inset (px, rem; not 0 or the 1px hairline) in the UI's CSS outside the token files. Colours, font sizes and radii stay `tokens.static`'s | `static-v7.mjs` |
 | `orb.rest` | orb flicker | 10, 21.4, ORBS G5 | a bot at rest (in the dock's row, the Bots sidebar or the rail; the head of a bot's card in the open dock is a chat's bot, alive, as board K04 draws it, a rest reaction, not hovered, no attribute changed for 1.5 s) changes any canvas pixel between frames | `orbs.mjs` |
-| `orb.edges` | edge checks | ORBS G6, G7 | on any orb: shimmer (edge pixels that step out and back while the shape holds), a lone flipping pixel, a canvas that jumps or refits. A-B-A inside real motion is reported, not blocking | `orbs.mjs` |
+| `orb.edges` | edge checks | ORBS G6, G7 | on any orb: shimmer (edge pixels that step out and back while the shape holds), a lone flipping pixel, a canvas that jumps or refits. A-B-A inside real motion is reported, not blocking: the shape went out and came back as a whole, moved on by more than 0.15 of its perimeter, or reversed coherently (below) | `orbs.mjs`, `orb-edges.mjs` |
 
 ```sh
 pnpm lab:check [--area dock]       # every check above but the orbs, in the whole matrix; lab-report/summary.json
@@ -165,7 +165,18 @@ seeded again, the orb runtime's frame parity reset, its first size and visibilit
 32 ms apart (two orb updates each) from every orb's own canvas, as the character probes do: exact pixels, no screenshot. A state
 reads the same frames on every run, so it always fails or never does (L-code-42). A restarted orb has the state's attributes but not
 what a module did to the element it held (a look toward the pointer).
-`node --test tests/lab/orb3-residual.test.mjs` (report-only, a todo) shows orb3 3.0.2's residual edge shimmer (`ORB3_MOTION`) on the build alone; it passes once orb3 is fixed.
+
+**A coherent reversal** (`abaFrame` in `tests/lab/orb-edges.mjs`) is motion, not shimmer. orb3's bodies are rigid solids, each a convex
+hull of projected discs, so a flat-faced or creased body's outline reverses for a frame when a flat face turns edge-on or the supporting
+pair of discs switches (squircle, hexagon, ghost, soft, triangle; lone pixels on star, clover, flower; never circle, drop, tall, wide,
+bean, cloud). A frame's A-B-A pixels are a coherent reversal when all of these hold: every one stepped the same way (all gained alpha or
+all lost it) and came back; they lie in one band 2 px thick (their rows span at most 2, or their columns do), so along one stretch of
+edge; none is a lone flip (its four neighbours moved); and the orb moved in that step (more pixels changed than the A-B-A ones).
+Scattered flips, flips both ways, a jitter of the whole orb (out on one side, in on the other), a canvas that jumps and a refit are not
+coherent and still fail; `orb.rest` still allows 0 changed pixels. `node --test tests/lab/orb3-residual.test.mjs` (the `lab` job)
+proves it: the vendored orb's working squircle, hexagon, triangle and star for 3000 frames each pass, the five pops of the reproduction
+(frame 915, a spring landing, among them: 3 px gained along one row) are coherent, and a speckle, an edge speckle both ways, a jitter
+and a refit fail.
 
 **Fonts.** The lab draws only the bundled `@fontsource` faces: the stylesheet's Google Fonts URL is answered from them (`serve.mjs`),
 and a request that still reaches Google is an `errors` finding, in `lab:check` and in `lab:orbs`.

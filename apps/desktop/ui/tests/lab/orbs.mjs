@@ -11,7 +11,8 @@
      orb.edges   for every orb: shimmer, silhouette pixels that step out and back (A-B-A, alpha moved by more than 24 and came back
                  within 4) while the shape holds or creeps; lone flips, A-B-A pixels whose four neighbours held still; a canvas that
                  jumps on the screen or refits its backing store. Each must be 0 (G6, G7). A-B-A inside real motion (the shape went
-                 out and came back, or moved on by more than 0.15 of its perimeter) is reported in the summary and does not block.
+                 out and came back, moved on by more than 0.15 of its perimeter, or one stretch of edge reversed coherently: orb-edges.mjs)
+                 is reported in the summary and does not block.
 
    pnpm lab:orbs [--story v7/dock] [--state "one bot"] [--frames 48] [--jobs 3]
    Writes lab-report-orbs/summary.json (the lab's summary shape: findings[] with check, story, state, el, msg); gate.mjs reads it. */
@@ -22,6 +23,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { join, normalize } from 'node:path';
 import { labRoute, localFonts, typeOf, UI_ROOT } from './serve.mjs';
 import { ORB_REST_SURFACES, ORB_REST_REACTIONS } from './v7.mjs';
+import { abaFrame, judge } from './orb-edges.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -110,49 +112,21 @@ const STAT = (t) => {
     if (o.matches(':hover')) o.__chg = t;
     let d;
     try { d = w && h ? cv.getContext('2d').getImageData(0, 0, w, h).data : new Uint8ClampedArray(0); } catch { d = new Uint8ClampedArray(0); }
-    let ch = 0, aba = 0, iso = 0, d1 = 0, d2 = 0, sa = 0;
+    let ch = 0, d1 = 0, d2 = 0, sa = 0, e = { aba: 0, iso: 0, coh: false };
     const p1 = o.__p1, p2 = o.__p2;
     for (let i = 3; i < d.length; i += 4) sa += d[i];
-    if (p1 && p1.length === d.length) for (let i = 0; i < d.length; i += 4) {
-      if (d[i] !== p1[i] || d[i + 1] !== p1[i + 1] || d[i + 2] !== p1[i + 2] || d[i + 3] !== p1[i + 3]) ch++;
-      if (p2 && p2.length === d.length) {
-        const u = Math.abs(p1[i + 3] - p2[i + 3]), v = Math.abs(d[i + 3] - p2[i + 3]); d1 += u; d2 += v;
-        if (u > 24 && v <= 4) {
-          aba++;
-          const q = i >> 2, x = q % w, y = (q / w) | 0; let nb = 0;
-          for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + ax, Y = y + ay; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const k = (Y * w + X) * 4 + 3; nb = Math.max(nb, Math.abs(p1[k] - p2[k])); }
-          if (nb <= 8) iso++;
-        }
+    if (p1 && p1.length === d.length) {
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] !== p1[i] || d[i + 1] !== p1[i + 1] || d[i + 2] !== p1[i + 2] || d[i + 3] !== p1[i + 3]) ch++;
+        if (p2 && p2.length === d.length) { d1 += Math.abs(p1[i + 3] - p2[i + 3]); d2 += Math.abs(d[i + 3] - p2[i + 3]); }
       }
+      if (p2 && p2.length === d.length) e = window.__abaFrame(p2, p1, d, w, h);
     }
     o.__p2 = p1; o.__p1 = d;
     const rest = o.__restSurface && o.__restReactions.includes(o.getAttribute('reaction') || 'idle') && !o.matches(':hover') && t - o.__chg >= 1.5 ? 1 : 0;
-    return { ch, aba, iso, d1: d1 / 255, d2: d2 / 255, a: sa / 255, rest, x: Math.round(r.left * dpr * 100) / 100, y: Math.round(r.top * dpr * 100) / 100, w };
+    return { ch, aba: e.aba, iso: e.iso, coh: e.coh, d1: d1 / 255, d2: d2 / 255, a: sa / 255, rest, x: Math.round(r.left * dpr * 100) / 100, y: Math.round(r.top * dpr * 100) / 100, w };
   });
 };
-
-/* edges.py's verdict on one state's frames */
-function judge(orbs, S) {
-  const out = [];
-  for (const o of orbs) {
-    const f = S.map((fr) => fr[o.j]);
-    const restFrames = f.filter((x) => x.rest).length;
-    const restChanged = f.filter((x) => x.rest && x.ch);
-    const turnaround = (x) => { const per = 3.6 * Math.max(x.a, 1) ** 0.5; return (x.d1 > 2 && x.d2 < 0.5 * x.d1) || x.d2 > 0.15 * per; };
-    let shimmer = 0, motion = 0, lone = 0, jumps = 0, refits = 0;
-    for (const x of f) if (x.aba) { if (turnaround(x)) motion += x.aba; else shimmer += x.aba; }
-    for (const x of f) lone += x.iso;
-    for (let i = 1; i < f.length; i++) { if (f[i].x !== f[i - 1].x || f[i].y !== f[i - 1].y) jumps++; if (f[i].w !== f[i - 1].w) refits++; }
-    if (restChanged.length) out.push({ check: 'orb.rest', el: o.el, msg: `a bot at rest changed pixels in ${restChanged.length} of ${restFrames} resting frames (up to ${Math.max(...restChanged.map((x) => x.ch))} px); at rest it changes 0` });
-    const bad = [];
-    if (shimmer) bad.push(`${shimmer} px of shimmer (A-B-A while the shape holds)`);
-    if (lone) bad.push(`${lone} lone flipping px`);
-    if (jumps) bad.push(`the canvas jumped ${jumps} time${jumps > 1 ? 's' : ''}`);
-    if (refits) bad.push(`its backing store refit ${refits} time${refits > 1 ? 's' : ''}`);
-    if (bad.length) out.push({ check: 'orb.edges', el: o.el, msg: bad.join('; ') + ` in ${f.length} frames` + (motion ? ` (and ${motion} px in fast motion, reported only)` : '') });
-  }
-  return out;
-}
 
 async function checkRow(browser, origin, row) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
@@ -166,6 +140,7 @@ async function checkRow(browser, origin, row) {
     window.requestAnimationFrame = (cb) => raf((t) => cb(t + shift));
     window.__orbEpoch = (epoch) => { shift = epoch - now(); };
   });
+  await ctx.addInitScript(`window.__abaFrame = ${abaFrame};`);
   await ctx.addInitScript(() => { let a = 0x9e3779b9; window.__reseed = () => { a = 0x9e3779b9; }; Math.random = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });
   const page = await ctx.newPage();
   const errors = [];

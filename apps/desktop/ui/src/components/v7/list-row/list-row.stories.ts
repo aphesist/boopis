@@ -2,7 +2,7 @@
 import { itemTile, kit, serviceMarks } from '@boopis/ui';
 import { fill, stage } from '../../../lab/story';
 import type { Story } from '../../../lab/types';
-import { BOOPIS, KAI, LONG_BOT, MOSS, NINA, ORB3_MOTION } from '../../../lab/stories/kit/_bots';
+import { BOOPIS, KAI, LONG_BOT, MOSS, NINA } from '../../../lab/stories/kit/_bots';
 
 const all = (): HTMLElement => {
   const w = document.createElement('div'); w.className = 'k7-list'; w.setAttribute('role', 'listbox'); w.setAttribute('aria-label', 'Rows');
@@ -29,8 +29,8 @@ const botsList = (current = 'room'): HTMLElement => kit.list({ label: 'Bots', ro
 export default {
   id: 'kit/list-row', title: 'ListRow', area: 'components', kind: 'component', covers: ['kit.listRow', 'kit.list'],
   states: {
-    typical: stage(['typical', 'variant'], ({ root }) => { fill(root, all()); }, { width: 380, allow: { 'orb.edges': ORB3_MOTION } }),
-    hover: stage(['hover'], ({ root }) => { fill(root, all()); }, { width: 380, force: [{ sel: '[data-kit~="ListRow"]', state: 'hover' }], allow: { 'orb.edges': ORB3_MOTION } }),
+    typical: stage(['typical', 'variant'], ({ root }) => { fill(root, all()); }, { width: 380 }),
+    hover: stage(['hover'], ({ root }) => { fill(root, all()); }, { width: 380, force: [{ sel: '[data-kit~="ListRow"]', state: 'hover' }] }),
     long: stage(['long'], ({ root }) => {
       fill(root, kit.list({ label: 'Long rows', rows: [{ variant: 'session', title: 'Reconcile the invoices against the ledger before the quarterly close', sub: '/home/someone/code/billing' },
         { variant: 'bot', title: LONG_BOT.name, sub: 'Watching the staging deploy and its health checks', bot: LONG_BOT }] }));
@@ -38,11 +38,11 @@ export default {
     items: stage(['variant'], ({ root }) => { fill(root, kit.list({ label: 'Store', rows: [{ variant: 'item', title: 'GitHub', sub: 'Pull requests, issues and checks', markText: 'GH', action: 'Install' }, { variant: 'item', title: 'Linear', sub: 'Issues and projects', markText: 'LN', action: 'Install' }] })); }, { width: 380 }),
 
     /* board K02: the Bots list. The main bot at 44 over its name, rows of 28 orbs (working, needs you with the amber dot, at rest, asleep), a room's row with its members' stack */
-    'the Bots list (board K02)': stage(['variant', 'owner'], ({ root }) => { fill(root, botsList()); }, { width: 300, allow: { 'orb.edges': ORB3_MOTION } }),
-    'the Bots list: a row hovered, the head hovered': stage(['hover'], ({ root }) => { fill(root, botsList()); }, { width: 300, force: [{ sel: '[data-variant="bot"]:nth-child(3)', state: 'hover' }, { sel: '[data-variant="head"]', state: 'hover' }], allow: { 'orb.edges': ORB3_MOTION } }),
-    'the Bots list: focus': stage(['focus'], ({ root }) => { fill(root, botsList()); }, { width: 300, force: [{ sel: '[data-variant="bot"]:nth-child(2)', state: 'focus' }], allow: { 'orb.edges': ORB3_MOTION } }),
-    'the Bots list: pressed': stage(['active'], ({ root }) => { fill(root, botsList()); }, { width: 300, force: [{ sel: '[data-variant="bot"]:nth-child(2)', state: 'active' }], allow: { 'orb.edges': ORB3_MOTION } }),
-    'the Bots list: the main bot open': stage(['variant'], ({ root }) => { fill(root, botsList('boopis')); }, { width: 300, allow: { 'orb.edges': ORB3_MOTION } }),
+    'the Bots list (board K02)': stage(['variant', 'owner'], ({ root }) => { fill(root, botsList()); }, { width: 300 }),
+    'the Bots list: a row hovered, the head hovered': stage(['hover'], ({ root }) => { fill(root, botsList()); }, { width: 300, force: [{ sel: '[data-variant="bot"]:nth-child(3)', state: 'hover' }, { sel: '[data-variant="head"]', state: 'hover' }] }),
+    'the Bots list: focus': stage(['focus'], ({ root }) => { fill(root, botsList()); }, { width: 300, force: [{ sel: '[data-variant="bot"]:nth-child(2)', state: 'focus' }] }),
+    'the Bots list: pressed': stage(['active'], ({ root }) => { fill(root, botsList()); }, { width: 300, force: [{ sel: '[data-variant="bot"]:nth-child(2)', state: 'active' }] }),
+    'the Bots list: the main bot open': stage(['variant'], ({ root }) => { fill(root, botsList('boopis')); }, { width: 300 }),
     'the Bots list: narrow, long names': stage(['long', 'size'], ({ root }) => {
       fill(root, kit.list({ label: 'Bots', rows: [
         { variant: 'head', title: 'boopis-the-one-that-runs-the-whole-team', bot: BOOPIS, ink: true },

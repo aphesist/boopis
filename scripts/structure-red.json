@@ -560,7 +560,6 @@
     "apps/desktop/ui/src/lab/stories/composer/children.stories.ts": 1,
     "apps/desktop/ui/src/lab/stories/composer/composer.stories.ts": 1,
     "apps/desktop/ui/src/lab/stories/composer/council.stories.ts": 1,
-    "apps/desktop/ui/src/lab/stories/kit/_bots.ts": 1,
     "apps/desktop/ui/src/lab/stories/kit/session-s0.stories.ts": 1,
     "apps/desktop/ui/src/lab/stories/settings/signin-card.stories.ts": 1,
     "apps/desktop/ui/src/lab/stories/settings/xai-signin.stories.ts": 1,
