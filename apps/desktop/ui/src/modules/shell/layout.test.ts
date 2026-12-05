@@ -73,6 +73,10 @@ describe('every reader of a layout target is one layout.ts writes it on', () => 
   const css = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? css(join(d, e.name)) : e.name.endsWith('.css') ? [join(d, e.name)] : []);
   const top = (sel: string): string[] => { const out: string[] = []; let depth = 0, cur = ''; for (const c of sel) { if (c === '(') depth++; if (c === ')') depth--; if (c === ',' && !depth) { out.push(cur); cur = ''; } else cur += c; } return [...out, cur].map((x) => x.trim()).filter(Boolean); };
   const expand = (sel: string): string[] => top(sel).flatMap((s) => { const m = /^:is\((.*)\)$/.exec(s); return m ? top(m[1] ?? '') : [s]; });
+  it('ends each reader selector in a class (layout.ts tests the class before matches())', () => {
+    const bad = Object.values(READERS).flatMap((v) => v.split(',').map((x) => x.trim())).filter((x) => !/\.[\w-]+$/.test(x));
+    expect(bad).toEqual([]);
+  });
   it('covers each selector that reads --hx-*-to', () => {
     const missing: string[] = [];
     for (const f of css(join(__dirname, '..', '..'))) {
@@ -82,8 +86,9 @@ describe('every reader of a layout target is one layout.ts writes it on', () => 
         for (const v of body.matchAll(/var\((--hx-[a-z-]+-to)\b/g)) {
           const k = v[1] ?? '', list = (READERS[k] ?? '').split(',').map((x) => x.trim());
           for (const s of expand(sel)) {
-            /* a pseudo-element inherits it from its element; a compound reads it from the element it ends in */
-            const own = s.replace(/::[a-z-]+$/, ''), last = own.split(/\s*[ >+~]\s*/).pop() ?? own;
+            /* a non-inherited target reaches a pseudo-element only when its rule says `inherit`; a compound reads it from the element it ends in */
+            const pseudo = /::[a-z-]+$/.test(s), own = s.replace(/::[a-z-]+$/, ''), last = own.split(/\s*[ >+~]\s*/).pop() ?? own;
+            if (pseudo && !new RegExp(k + '\\s*:\\s*inherit\\b').test(body)) missing.push(f.split('/src/')[1] + ': ' + s + ' reads ' + k + ' without inheriting it');
             if (!list.includes(own) && !list.includes(last)) missing.push(f.split('/src/')[1] + ': ' + s + ' reads ' + k);
           }
         }

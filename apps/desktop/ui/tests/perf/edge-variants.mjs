@@ -55,7 +55,11 @@ ${layers}
 /* the page script: finds the three scrollers as they appear, lays an overlay over each and keeps its edge flags */
 const js = (kind) => `(() => {
   const KIND = ${JSON.stringify(kind)};
-  const FOOT = 'calc(var(--ss-comp-h, 68px) + ' + (window.__hx.layout()?.dockSpace || 0) + 'px + var(--composer-bottom))';
+  const FOOT = 'calc(var(--ss-comp-h, 68px) + var(--pe-dock, 0px) + var(--composer-bottom))';
+  /* the dock's room, followed on the elements that use FOOT (the shell no longer puts it on the root, L-code-56) */
+  const feet = new Set(), room = () => (window.__hx.layout()?.dockSpace || 0) + 'px';
+  const foot = (n) => { feet.add(n); n.style.setProperty('--pe-dock', room()); };
+  window.__hx.on('hx:layout', () => { for (const n of feet) n.style.setProperty('--pe-dock', room()); });
   const TARGETS = [
     { sel: '#hx-view-session .ss-scroll', ground: 'var(--bg-2)', foot: FOOT },
     { sel: '#hx-settings-page', ground: 'var(--sq-bg, var(--bg-pane))' },
@@ -67,10 +71,10 @@ const js = (kind) => `(() => {
   function attach(sc, t) {
     const host = sc.parentElement; if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
     const o = { sc, t, box: null, top: null, bot: null };
-    if (KIND === 'mask') { sc.classList.add('pe-masked'); if (t.foot) sc.style.setProperty('--pe-foot', t.foot); }
+    if (KIND === 'mask') { sc.classList.add('pe-masked'); if (t.foot) { sc.style.setProperty('--pe-foot', t.foot); foot(sc); } }
     else {
       const box = document.createElement('div'); box.className = 'pe-edges'; box.style.setProperty('--pe-ground', t.ground);
-      if (t.foot) box.style.setProperty('--pe-foot', t.foot);
+      if (t.foot) { box.style.setProperty('--pe-foot', t.foot); foot(box); }
       const band = (c) => { const b = document.createElement('div'); b.className = 'pe-band ' + c; b.hidden = true;
         if (KIND === 'blur' || KIND === 'c') b.innerHTML = '<i></i><i></i><i></i><i></i><i class="tint"></i>';
         if (KIND === 'c-lite') b.innerHTML = '<i></i><i></i><i></i><i class="tint"></i>'; return b; };
@@ -108,7 +112,11 @@ const js = (kind) => `(() => {
 /* the kit's ScrollFrame put around each scroller (its own markup, CSS and look check through the e2e build's __hx.kit) */
 const frameJs = `(() => {
   const kit = window.__hx.kit;
-  const FOOT = 'calc(var(--ss-comp-h, 68px) + ' + (window.__hx.layout()?.dockSpace || 0) + 'px + var(--composer-bottom))';
+  const FOOT = 'calc(var(--ss-comp-h, 68px) + var(--pe-dock, 0px) + var(--composer-bottom))';
+  /* the dock's room, followed on the elements that use FOOT (the shell no longer puts it on the root, L-code-56) */
+  const feet = new Set(), room = () => (window.__hx.layout()?.dockSpace || 0) + 'px';
+  const foot = (n) => { feet.add(n); n.style.setProperty('--pe-dock', room()); };
+  window.__hx.on('hx:layout', () => { for (const n of feet) n.style.setProperty('--pe-dock', room()); });
   const TARGETS = [
     { sel: '#hx-view-session .ss-scroll', ground: 'room', foot: FOOT, place: 'position:absolute;inset:0' },
     { sel: '#hx-settings-page', ground: 'pane', place: 'flex:1 1 auto' },
@@ -120,6 +128,7 @@ const frameJs = `(() => {
     done.add(sc);
     const f = kit.scrollFrame({ ground: t.ground, ...(t.foot ? { foot: t.foot } : {}) });
     f.style.cssText += ';' + t.place;
+    if (t.foot) foot(f);
     kit.frameScroller(f).remove();
     sc.before(f); f.prepend(sc);
     sc.classList.add('k7-sframe__scroller', 'ui-scroll', 'ui-scroll--ground');

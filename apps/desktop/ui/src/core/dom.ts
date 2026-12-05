@@ -27,11 +27,11 @@ export const onReducedChange = (fn: (reduced: boolean) => void): void => {
 let uid = 0;
 export const nid = (prefix = 'ui'): string => prefix + (++uid).toString(36);
 
-/** The first element of an HTML string, parsed through a template (nothing runs). */
 let made: ((n: HTMLElement) => void) | null = null;
-/** a hook on every element el() and frag() make, before the page has it: the shell writes its layout targets on readers there (layout.ts) */
+/** a hook on every element el() (given a class) and frag() make, before the page has it: the shell writes its layout targets there (layout.ts) */
 export function onMade(fn: (n: HTMLElement) => void): void { made = fn; }
 
+/** The first element of an HTML string, parsed through a template (nothing runs). */
 export function frag<T extends HTMLElement = HTMLElement>(html: string): T {
   const t = document.createElement('template');
   t.innerHTML = html.trim();

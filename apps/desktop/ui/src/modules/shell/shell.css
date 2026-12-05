@@ -5,11 +5,8 @@
    Layout moves run on registered custom properties set by shell.js, so sidebars, views, corners, composer and
    dock travel on one curve. */
 
-/* None of them inherits. The shell writes each target, `--hx-<name>-to`, on the elements that read it (layout.ts, READERS), and an
-   element that uses one declares its own copy and transitions it: `--hx-<name>: var(--hx-<name>-to)`. A frame of the travel then
-   restyles those few elements. An inherited animated property on .hx restyled the whole page on every frame of every dock morph and
-   sidebar move (measured: 3.7 ms of a 7.8 ms Chromium frame): STANDARDS section 6. The targets do not inherit either: written on
-   #hx-app, one target that changed (the dock's room on a tab switch) restyled all 2400 elements (L-code-56, ADR-0025). */
+/* None of these inherits (STANDARDS section 6): each user declares `--hx-<name>: var(--hx-<name>-to)` and transitions its own copy.
+   The targets, `--hx-<name>-to`, do not inherit either; layout.ts writes them on their readers (L-code-56, ADR-0025). */
 @property --hx-side-w     { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --hx-view-left  { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --hx-view-right { syntax: "<length>"; inherits: false; initial-value: 0px; }

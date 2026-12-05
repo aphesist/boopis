@@ -183,6 +183,7 @@ function notice(slot: HTMLElement, name: string): void {
   /* the kit's EmptyState: one line and its one action (the copy rules) */
   slot.innerHTML = kit.html.scrollFrame({ class: 'hx-stub', body: '<div class="hx-stub-empty">' + kit.html.emptyState({ text: 'The ' + name + ' part didn’t load.', action: 'Reload' }) + '</div>' });
   slot.querySelector('.hx-stub-empty button')?.addEventListener('click', () => { location.reload(); });
+  publishTargets();   /* the stub is markup: its readers are not made by el()/frag() */
   slot.dataset['module'] = name + ' (failed)';
 }
 

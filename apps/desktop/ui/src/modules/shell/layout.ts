@@ -1,15 +1,13 @@
-/* Layout: on every change the shell emits `hx:layout` with VIEWPORT coordinates { centerX, colLeft, colWidth, ... }
-   and writes the targets (--hx-center-x-to, --hx-col-left-to, --hx-col-w-to, --hx-view-left-to, --hx-view-right-to,
-   --hx-side-w-to, --hx-right-vw-to, --hx-dock-space-to) on the elements that read them (READERS). They are registered
-   non-inherited (shell.css), so a change restyles those elements and not the page (L-code-56); each animates its own copy,
-   --hx-<name>, on the shell's one curve. OWNER RULE: the dock is always centred with the chatbox. */
+/* Layout: emits `hx:layout` (viewport coordinates) and writes the --hx-*-to targets on the elements that read them, not on #hx-app,
+   so a change restyles those elements, not the page (L-code-56). OWNER RULE: the dock is always centred with the chatbox. */
 import { emit } from '../../core/bus';
 import { $$, onMade } from '../../core/dom';
 import { setLayout, state } from '../../core/state';
 import type { Layout, Tab } from '../../core/types';
 import { els, sh } from './ctx';
 
-/* every selector that reads a target (shell.css, session.css, bots.css, dock.css); a new reader is added here, or it gets nothing */
+/* every selector that reads a target (layout.test.ts checks). A reader gets them when el()/frag() builds it, when the modules mount and on each
+   layout; one made otherwise after boot, or by a class change, waits for the next layout (the notice host is watched below) */
 export const READERS: Record<string, string> = {
   '--hx-side-w-to': '.hx-side',
   '--hx-view-left-to': '.hx-view, .bt-col, .bt-new-col, .bt-composer-zone',
@@ -22,39 +20,29 @@ export const READERS: Record<string, string> = {
   '--hx-dock-space-to': '.bt-scroll, .bt-new-scroll, .bt-room, .bt-composer-zone, .ss-col, .ss-scroll, .ss-composer, .ss-new__zone, .hx-stub-empty, .hx-stub-composer, .ss-frame > .k7-sframe__edges, .hx-notify > .k7-notify'
 };
 const ANY = [...new Set(Object.values(READERS).flatMap((s) => s.split(',').map((x) => x.trim())))].join(', ');
+/* the class each reader selector ends in: a cheap test before matches() on every element made or added */
+const KEYS = new Set(ANY.split(',').map((x) => /\.([\w-]+)$/.exec(x.trim())?.[1] ?? ''));
+const maybe = (n: HTMLElement): boolean => { for (const c of n.classList) if (KEYS.has(c)) return true; return false; };
+const KEYSEL = [...KEYS].map((k) => '.' + k).join(', ');   /* classes only: a fast query, matches() then decides */
 const targets: Record<string, string> = {};
-/** the current targets onto one reader; true when it had none yet (a reader just added) */
-function stamp(e: HTMLElement): boolean {
-  let first = false;
+/** the current targets onto one reader */
+function stamp(e: HTMLElement): void {
   for (const [k, sel] of Object.entries(READERS)) {
     const v = targets[k];
-    if (v === undefined || !e.matches(sel)) continue;
-    const was = e.style.getPropertyValue(k);
-    if (was !== v) { e.style.setProperty(k, v); first ||= !was; }
+    if (v !== undefined && e.style.getPropertyValue(k) !== v && e.matches(sel)) e.style.setProperty(k, v);
   }
-  return first;
 }
 /* a reader made with el() or frag() takes them as it is made, before a module reads its geometry (a thread scrolled to its end) */
-onMade((n) => { if (n.matches(ANY)) stamp(n); if (n.firstElementChild) for (const e of n.querySelectorAll<HTMLElement>(ANY)) stamp(e); });
-function publish(app: HTMLElement): void { for (const e of app.querySelectorAll<HTMLElement>(ANY)) stamp(e); }
+onMade((n) => { if (maybe(n)) stamp(n); if (n.firstElementChild) for (const e of n.querySelectorAll<HTMLElement>(KEYSEL)) stamp(e); });
+function publish(app: HTMLElement): void { for (const e of app.querySelectorAll<HTMLElement>(KEYSEL)) stamp(e); }
 /** the targets onto every reader now: the shell calls it once the modules are mounted, before they draw and read their scroll heights */
 export function publishTargets(): void { if (sh.app && Object.keys(targets).length) publish(sh.app); }
-/* a reader put in the page from markup (a notice, a stub) gets them before the frame. One styled before that (a forced style in the
-   task that added it) would ease from 0 to them: it starts on them, as it did when they were inherited */
+/* the one reader made with createElement after boot: the Notice's layer (kit notify), put in the notice host when the first notice shows */
 let watcher: MutationObserver | null = null;
 function watch(app: HTMLElement): void {
-  watcher = new MutationObserver((recs) => {
-    const fresh: HTMLElement[] = [];
-    for (const r of recs) for (const n of r.addedNodes) {
-      if (!(n instanceof HTMLElement)) continue;
-      if (n.matches(ANY) && stamp(n)) fresh.push(n);
-      if (n.firstElementChild) for (const e of n.querySelectorAll<HTMLElement>(ANY)) if (stamp(e)) fresh.push(e);
-    }
-    if (!fresh.length || app.classList.contains('is-booting') || typeof CSSTransition === 'undefined') return;
-    /* in the frame's own style pass (rAF), not a forced one here */
-    requestAnimationFrame(() => { for (const e of fresh) for (const a of e.getAnimations()) if (a instanceof CSSTransition && a.transitionProperty.startsWith('--hx-')) a.finish(); });
-  });
-  watcher.observe(app, { childList: true, subtree: true });
+  const host = app.querySelector('[data-notify-host]');
+  watcher = new MutationObserver((recs) => { for (const r of recs) for (const n of r.addedNodes) if (n instanceof HTMLElement && maybe(n)) stamp(n); });
+  if (host) watcher.observe(host, { childList: true });
 }
 
 let probes: Record<string, number> = {};
