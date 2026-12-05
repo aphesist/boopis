@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
       q4_record:
-        description: "Record the Q4 journeys baseline: three runs per engine, merged by journey-check.mjs --init into one artefact to commit"
+        description: "Record the Q4 journeys baseline: twelve runs per engine, each on its own runner, merged by journey-check.mjs --init into one artefact to commit"
         type: boolean
         default: false
       q4_base:
@@ -515,6 +515,8 @@ jobs:
           cache-dependency-path: apps/desktop/ui/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - name: the lab's stale-goldens note (tests/lab/stale-goldens.test.mjs, L-code-41)
+        run: node --test tests/lab/stale-goldens.test.mjs
       # Chromium comes before the unit tests: src/lab/overlap.test.ts runs the lab's probe in a real browser.
       - name: Chromium (cached by Playwright's version)
         id: pw-version
@@ -547,11 +549,17 @@ jobs:
     # a developer machine, and the runner's font rasteriser differs, so a pixel diff here is not a defect by itself.
     runs-on: ubuntu-22.04
     timeout-minutes: 180
+    # actions: read lets the note fetch the base run's lab-report artifact
+    permissions:
+      contents: read
+      actions: read
     defaults:
       run:
         working-directory: apps/desktop/ui
     steps:
       - uses: actions/checkout@v4
+        # history without file contents, so the stale-goldens note can diff against its base (the push's before or a pull request's base)
+        with: { fetch-depth: 0, filter: "blob:none" }
       - uses: pnpm/action-setup@v4
         with: { version: 10 }
       - uses: actions/setup-node@v4
@@ -572,11 +580,41 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit != 'true'
       - run: pnpm exec playwright install-deps chromium
         if: steps.pw-cache.outputs.cache-hit == 'true'
+      # G2's cover rule fails closed only if it runs: fixture pages need this job's Chromium (L-code-36)
+      - name: G2's cover rule on fixture pages (apps/desktop/ui/tests/perf/cover.test.mjs, L-code-36)
+        run: node --test tests/perf/cover.test.mjs
       # the whole matrix: about 40 minutes at two at a time. The run itself always finishes; the next step decides
       - run: pnpm lab:check --jobs 2
       # every check but the screenshot comparison blocks; the v7 checks block on the v7 kit (LAB_V7_BLOCKING=kit) and are reported for the v6 screens (docs/UI-LAB.md)
       - name: every check but the screenshot comparison passes (v7 checks block on the kit, report on the v6 screens)
         run: node tests/lab/gate.mjs lab-report/summary.json
+      # the lab report of the last finished ci run on the base commit, so the note below flags only differences that rose (L-code-41)
+      - name: the base run's lab report (for the note below)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ -z "${BASE//0/}" ]; then exit 0; fi
+          # newest first; a cancelled or skipped run, or one whose lab never wrote a report, is passed over for an older one
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$BASE&status=completed&per_page=10" \
+            --jq '.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped") | .id')
+          for run in $runs; do
+            art=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=lab-report" --jq '.artifacts[] | select(.expired | not) | .id' | head -n 1)
+            [ -n "$art" ] || continue
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$art/zip" > "$RUNNER_TEMP/base-lab.zip" || continue
+            if unzip -o -q "$RUNNER_TEMP/base-lab.zip" summary.json -d "$RUNNER_TEMP/base-lab"; then echo "base run $run, artifact $art"; exit 0; fi
+          done
+          echo "no finished ci run on $BASE kept a lab report"
+      # a note, never a failure: stories whose sources changed in this range without their goldens, and whose screenshots differ (L-dock-7)
+      - name: goldens that may need a retake (a note)
+        if: always()
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SUMMARY: ${{ runner.temp }}/base-lab/summary.json
+        run: node tests/lab/stale-goldens.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -657,7 +695,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit-cpu]
-        run: ${{ fromJSON(inputs.q4_record && '[1,2,3]' || '[1]') }}
+        run: ${{ fromJSON(inputs.q4_record && '[1,2,3,4,5,6,7,8,9,10,11,12]' || '[1]') }}
         include:
           - engine: chromium
             passes: timing,rest,sample,reduced
@@ -784,7 +822,7 @@ jobs:
           retention-days: 30
 
   journeys-baseline:
-    # q4_record: one baseline per engine from the three runs (--init); a maintainer commits it to tests/perf/baselines/gha-ubuntu-24.04/
+    # q4_record: one baseline per engine from the twelve runs (--init); a maintainer commits it to tests/perf/baselines/gha-ubuntu-24.04/
     needs: journeys
     if: always() && inputs.q4_record
     runs-on: ubuntu-24.04
@@ -794,11 +832,13 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { pattern: q4-journeys-*, path: q4 }
-      - name: --init over the three runs of each engine
+      # twelve runs on separate runners, so one machine's speed doesn't set the labels (lead, 5 Dec)
+      - name: --init over the twelve runs of each engine
         run: |
           for e in chromium webkit-cpu; do
+            dirs=$(for i in $(seq 1 12); do printf 'q4/q4-journeys-%s-%s,' "$e" "$i"; done)
             node apps/desktop/ui/tests/perf/journey-check.mjs --class gha-ubuntu-24.04 --engines "$e" --init \
-              --dir "q4/q4-journeys-$e-1,q4/q4-journeys-$e-2,q4/q4-journeys-$e-3"
+              --dir "${dirs%,}"
           done
       - uses: actions/upload-artifact@v4
         with:

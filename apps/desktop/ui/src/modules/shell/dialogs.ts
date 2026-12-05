@@ -58,14 +58,16 @@ export function openStore(screen: 'browse' | 'installed' | 'sources' = 'browse',
   const ret = document.activeElement as HTMLElement | null;
   /* every time it opens, the store reads the sources that are due (never read, failed last time, or old), with its progress on
      the page: a source is never left at "Not read yet" with no attempt */
-  const go = (): void => { storeView?.show(screen, item); void storeView?.readDue(); };
+  /* a view mounted by this open has drawn Browse already: drawing it again rebuilt the page during the dialog's entrance (L-code-38) */
+  const go = (mounted = false): void => { if (!mounted || screen !== 'browse' || item) storeView?.show(screen, item); void storeView?.readDue(); };
   if (!d.open) { try { d.showModal(); } catch { d.setAttribute('open', ''); } }
   d.addEventListener('close', () => { ret?.focus?.(); }, { once: true });
   if (storeView) { go(); } else {
+    const mounts = !storeMounting;
     storeMounting ??= import('../store/view').then((m) => {
       storeView = m.mountStore($('#hx-store-body', d), { store: data().store, notify: (t) => { kit.notify(t); }, project: () => data().details.environment.get().cwd || null });
-    }).catch((e: unknown) => { log.warn('the store did not mount', e); });
-    void storeMounting.then(go);
+    }).catch((e: unknown) => { log.warn('the store did not mount', e); storeMounting = null; /* the next open tries again */ });
+    void storeMounting.then(() => { go(mounts); });
   }
   const card = $<HTMLElement>('.k7-dialog', d); card.tabIndex = -1; card.focus({ preventScroll: true });
 }

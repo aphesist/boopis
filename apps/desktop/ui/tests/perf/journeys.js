@@ -47,11 +47,78 @@
     (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
   const resolve = (sel) => { for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) return e; } return null; };
   const opOf = (e) => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o; };
+  /* L-code-36: a mover under an opaque top layer (a fixed or absolute child of body) that covers its whole box is hidden: j12's
+     first-run page over the booting app. Not hit testing: that page is inert, and hit tests skip inert and pointer-events:none */
+  const inBox = (o, r, m) => o.left <= r.left + m && o.top <= r.top + m && o.right >= r.right - m && o.bottom >= r.bottom - m;
+  /* the background colour's alpha; a colour it cannot read is transparent (fail closed) */
+  const alphaOf = (c) => {
+    if (/^rgb\(\s*[\d.]+,\s*[\d.]+,\s*[\d.]+\s*\)$/.test(c)) return 1;
+    const m = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c) || /^rgba?\([\d.\s]+\/\s*([\d.]+)(%?)\s*\)$/.exec(c);
+    return m ? +m[1] / (m[2] ? 100 : 1) : 0;
+  };
+  const clipped = (cs) => cs.clipPath !== 'none' || (cs.maskImage || cs.webkitMaskImage || 'none') !== 'none';
+  const flat = (t) => t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)';
+  /* nothing between the layer and its painter changes how it paints: no filter, blend, clip, mask, transform or hidden backface */
+  const plain = (cs) => cs.filter === 'none' && (cs.backdropFilter || cs.webkitBackdropFilter || 'none') === 'none' && cs.mixBlendMode === 'normal' &&
+    !clipped(cs) && (cs.clip || 'auto') === 'auto' && flat(cs.transform) && [cs.translate, cs.rotate, cs.scale].every((v) => !v || v === 'none') &&
+    cs.backfaceVisibility !== 'hidden' && +cs.opacity >= 0.99 && cs.visibility === 'visible';
+  /* paints whole and opaque: a background colour of alpha 1 (an image over a translucent colour does not count) painted to the border box */
+  const solid = (cs) => alphaOf(cs.backgroundColor) >= 0.999 && cs.backgroundClip === 'border-box' && plain(cs);
+  /* the largest corner radius; a percentage is taken as fully rounded (fail closed) */
+  const radiusOf = (cs) => Math.max(...['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'].map((k) => {
+    const v = cs['border' + k + 'Radius'] || '0px';
+    return v.includes('%') ? Infinity : Math.max(0, ...v.split(/\s+/).map((x) => parseFloat(x) || 0));
+  }));
+  const gridish = (el) => !!el && !!el.parentElement && /flex|grid/.test(getComputedStyle(el.parentElement).display);
+  const stacks = (cs, el) => cs.position === 'fixed' || cs.position === 'sticky' || (cs.zIndex !== 'auto' && (cs.position !== 'static' || gridish(el))) ||
+    +cs.opacity < 1 || !flat(cs.transform) || cs.filter !== 'none' || cs.isolation === 'isolate' || cs.mixBlendMode !== 'normal' || clipped(cs) ||
+    /transform|opacity|filter/.test(cs.willChange) || /paint|layout|strict|content/.test(cs.contain) || (cs.backdropFilter || 'none') !== 'none';
+  const zOf = (cs) => (cs.zIndex === 'auto' ? 0 : +cs.zIndex);
+  const topOf = (e) => { try { return !!e.closest(':modal, :popover-open'); } catch { return false; } };
+  let layers = null;   /* this frame's opaque top layers, read once for every mover */
+  const readLayers = () => {
+    const out = [], bcs = getComputedStyle(document.body), hcs = getComputedStyle(document.documentElement);
+    if (+bcs.opacity * +hcs.opacity < 0.99) return out;
+    for (const l of document.body.children) {
+      const cs = getComputedStyle(l);
+      if ((cs.position !== 'fixed' && cs.position !== 'absolute') || cs.display === 'none' || !plain(cs)) continue;
+      /* overflow or paint containment clips the children to the layer's box; content-visibility other than visible skips them */
+      const lr = l.getBoundingClientRect(), clips = cs.overflowX !== 'visible' || cs.overflowY !== 'visible' || /paint|content|strict/.test(cs.contain);
+      const kids = (cs.contentVisibility || 'visible') === 'visible' ? [...l.children] : [];
+      /* the painter is the layer or one of its children (the first-run page paints in its .k7-setup) */
+      for (const p of [l, ...kids]) {
+        const pcs = p === l ? cs : getComputedStyle(p);
+        if (!solid(pcs)) continue;
+        const z = stacks(cs, l) ? zOf(cs) : p !== l && stacks(pcs, p) ? zOf(pcs) : 0;
+        out.push({ l, p, box: p.getBoundingClientRect(), rad: radiusOf(pcs), clip: clips ? lr : null, clipRad: radiusOf(cs), z, top: topOf(l) });
+      }
+    }
+    return out;
+  };
+  /* above the mover: by the z-index of the outermost stacking context on the mover's path under body, then by tree order */
+  const covered = (e, r) => {
+    if (!layers) layers = readLayers();
+    if (!layers.length || topOf(e)) return false;
+    /* a mover whose walk never reaches body (in a shadow root) is never covered */
+    let mtop = null, zb = 0;
+    for (let n = e; n && n.parentElement; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (stacks(cs, n)) zb = zOf(cs);
+      if (n.parentElement === document.body) { mtop = n; break; }
+    }
+    if (!mtop) return false;
+    for (const c of layers) {
+      if (c.l === mtop || !inBox(c.box, r, 0.5 - c.rad) || (c.clip && !inBox(c.clip, r, 0.5 - c.clipRad))) continue;
+      const after = !!(mtop.compareDocumentPosition(c.l) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (c.top || c.z > zb || (c.z === zb && after)) return true;
+    }
+    return false;
+  };
   const sampleOf = (e) => {
     if (!e || !e.isConnected) return null;
     const r = e.getBoundingClientRect();
     if ((r.width === 0 && r.height === 0) || getComputedStyle(e).visibility === 'hidden') return null;
-    return [r.left, r.top, r.width, r.height, opOf(e)];
+    return [r.left, r.top, r.width, r.height, opOf(e), covered(e, r) ? 1 : 0];
   };
   J.segs = []; let cur = null, sampling = false;
   const anims = new Map();
@@ -80,6 +147,7 @@
   };
   const take = () => {
     if (!cur) return;
+    layers = null;
     for (const m of cur.movers) { if (!cur.el[m]) cur.el[m] = resolve(J.MOVERS[m]); cur.s[m].push(sampleOf(cur.el[m])); }
     cur.t.push(nowMs());
     audit();
@@ -108,6 +176,7 @@
   J.act = async (label, fn, o = {}) => {
     if (P.mode === 'sample') scanScrollers();
     const seg = { label, t0: nowMs(), epoch: performance.timeOrigin + nowMs(), movers: o.movers || J.cur.movers, el: {}, s: {}, t: [], strip: !!o.strip, span: o.span };
+    layers = null;
     if (P.mode === 'sample') for (const m of seg.movers) { seg.el[m] = resolve(J.MOVERS[m]); seg.s[m] = [sampleOf(seg.el[m])]; }
     /* a runner-driven input lands later than the call that asks for it: frames are counted from its resize event */
     if (o.land === 'resize') addEventListener('resize', () => { if (seg.land === undefined) seg.land = seg.t.length; }, { once: true });
@@ -145,37 +214,8 @@
       maxStep: +max.toFixed(1), maxOverMedian: med ? +(max / med).toFixed(2) : null, travel: J.wins.map((w) => Math.round(w.to - w.from)) };
   };
 
-  /* ---- per segment, per mover: steps, the largest one-frame jump, snaps (snap.js), and a second burst (a late pop) ---- */
-  const d4 = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]), Math.abs(a[3] - b[3]));
-  const same = (a, b, tol) => (a === null) === (b === null) && (a === null || d4(a, b) <= tol);
-  const moverStats = (s) => {
-    const a = s[0], z = s[s.length - 1];
-    const moved = !same(a, z, 0.5), opA = a ? a[4] : 0, opZ = z ? z[4] : 0, faded = Math.abs(opA - opZ) > 0.02;
-    let first = null, bursts = 0, still = 99, minOp = 1;
-    const pos = new Set(), ops = new Set(), disp = [0];
-    for (let i = 1; i < s.length; i++) {
-      const p = s[i - 1], q = s[i];
-      const ch = !same(p, q, 0.5) || Math.abs((p ? p[4] : 0) - (q ? q[4] : 0)) > 0.005;
-      if (ch && first === null) first = i;
-      if (ch) { if (still >= 4) bursts++; still = 0; } else still++;
-      /* in or out at half opacity or more in one frame moves its smaller side (a pane growing from 0 shows its width) */
-      const o = p || q;
-      disp.push(p && q ? (Math.max(p[4], q[4]) > 0.05 ? d4(p, q) : 0) : o && o[4] >= 0.5 ? Math.min(o[2], o[3]) : 0);
-      if (!q) continue;
-      minOp = Math.min(minOp, q[4]);
-      if (!same(q, a, 0.5) && !same(q, z, 0.5)) pos.add(q.slice(0, 4).map((v) => Math.round(v * 2)).join(','));
-      if (q[4] > Math.min(opA, opZ) + 0.01 && q[4] < Math.max(opA, opZ) - 0.01) ops.add(q[4].toFixed(3));
-    }
-    const changed = moved || faded, both = !!(a && z);
-    const steps = both && moved ? pos.size : Math.max(pos.size, ops.size);
-    const dip = minOp < Math.min(opA || 1, opZ || 1) - 0.1;
-    const cls = !changed ? 'still' : steps > 0 ? 'animated' : dip ? 'dipped' : 'snapped';
-    /* disp[i] is frame i's move; the raw max jump stays as information, the worst snap is what G2 and R3 judge */
-    const snap = P.snap.worstSnap(disp), jump = Math.max(0, ...disp);
-    return { moved, faded, changed, steps, posSteps: pos.size, opSteps: ops.size, jump: +jump.toFixed(1), snapPx: snap ? snap.px : 0,
-      snapAt: snap ? snap.frame : null, disp: disp.map((v) => +v.toFixed(1)), first, bursts, snapped: changed && steps === 0,
-      cls, minOp: +minOp.toFixed(2), travel: a && z ? Math.round(d4(a, z)) : null };
-  };
+  /* ---- per segment, per mover: steps, the largest one-frame jump, snaps and a second burst (snap.js moverStats) ---- */
+  const moverStats = (s) => P.snap.moverStats(s);
   const segStats = () => J.segs.map((g) => {
     const out = { label: g.label, frames: g.t.length, movers: {}, land: g.land };
     let first = null;

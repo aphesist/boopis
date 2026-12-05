@@ -181,6 +181,8 @@ The lead's reading (4 Dec, PLAN section 2 G2, STANDARDS section 6): "A frame cou
 - Per mover the sample pass keeps `snapPx` and `snapAt` (the worst snap and its frame) beside `jump`, the raw max, as information;
   `g2.maxSnap` and `g2.worstSnap` are what G2 and R3 judge. A mover whose jump is over 24 px also keeps `disp`, its frame moves,
   so a stored report can be judged again.
+- Covered frames (L-code-36, j12's first-run page): a change between two unseen frames with a cover is no burst but resets the rest,
+  and the first frame seen after it is a burst if the mover was never seen or its box moved (`snap.js` `moverStats`, `cover.test.mjs`).
 - `node --test tests/perf/snap.test.mjs` (CI: the `checks` job). At 60 Hz over 356 px, Apple's 0.5 s springs peak at 27.3 (Smooth),
   30.3 (Snappy) and 34.1 (Bouncy) px a frame, and all three pass.
 - The stored baseline (`docs/refactor/baseline/`, 4 Dec) has only each mover's max jump, no frame moves. Judged again, no G2

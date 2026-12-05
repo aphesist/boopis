@@ -77,7 +77,7 @@ function summarizeRest(runs, dist) {
   return out;
 }
 
-function summarizeSample(r) {
+export function summarizeSample(r) {
   if (!r || r.error) return { error: r ? firstLines(r.error) : 'no result' };
   /* the frame moves are kept only where a snap is possible (a move over 24 px), so a stored report can be judged again */
   const pick = (s) => ({ cls: s.cls, steps: s.steps, jump: s.jump, snapPx: s.snapPx, snapAt: s.snapAt, first: s.first, bursts: s.bursts, travel: s.travel,

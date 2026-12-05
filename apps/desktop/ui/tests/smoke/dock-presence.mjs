@@ -20,7 +20,7 @@ const STATE = () => {
   const live = (sel) => [...d.querySelectorAll(sel)].filter((e) => !e.closest('[hidden], [data-out]') && e.getClientRects().length > 0);
   const box = document.querySelector('.ss-composer .k7-composer__box');
   return {
-    mode: d.dataset.mode, shown: __hx.dock().state.shown, in: d.hasAttribute('data-in'), vis: getComputedStyle(d).visibility, inert: d.inert, hidden: d.getAttribute('aria-hidden'),
+    mode: d.dataset.mode, shown: __hx.dock().state.shown, in: d.hasAttribute('data-in'), vis: getComputedStyle(k).visibility, inert: d.inert, hidden: d.getAttribute('aria-hidden'),
     top: r.top, h: r.height, w: r.width, innerH: innerHeight, onEdge: Math.abs(r.bottom - innerHeight) <= 1, setting: __hx.state.dock, open: __hx.dock().state.open,
     bots: live('.k7-dock__orb').map((b) => b.dataset.bot), drawn: live('.k7-dock__orb orb-avatar').length,
     room: parseFloat(document.getElementById('hx-app').style.getPropertyValue('--hx-dock-space-to')) || 0, gap: box ? Math.round(innerHeight - box.getBoundingClientRect().bottom) : null,
@@ -30,7 +30,7 @@ const STATE = () => {
 /* the slab's top edge and the composer's bottom gap on every frame */
 const REC = () => {
   window.__rec = []; window.__on = true;
-  const tick = () => { const p = document.querySelector('#hx-dock .k7-dock').getBoundingClientRect(), d = document.querySelector('#hx-dock .dk'), c = document.querySelector('.ss-composer .k7-composer__box'); window.__rec.push({ t: performance.now(), top: p.top, vis: getComputedStyle(d).visibility === 'visible' && d.hasAttribute('data-in'), gap: c ? innerHeight - c.getBoundingClientRect().bottom : 0 }); if (window.__on) requestAnimationFrame(tick); };
+  const tick = () => { const p = document.querySelector('#hx-dock .k7-dock').getBoundingClientRect(), d = document.querySelector('#hx-dock .dk'), c = document.querySelector('.ss-composer .k7-composer__box'); window.__rec.push({ t: performance.now(), top: p.top, vis: getComputedStyle(d.querySelector('.k7-dock')).visibility === 'visible' && d.hasAttribute('data-in'), gap: c ? innerHeight - c.getBoundingClientRect().bottom : 0 }); if (window.__on) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 };
 const STOP = () => { window.__on = false; return window.__rec; };
