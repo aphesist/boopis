@@ -158,9 +158,13 @@ pnpm exec vitest run src/lab/v7-checks.test.ts   # the checks' own proof: each f
 ```
 
 **The orb run.** `pnpm lab:orbs` loads each state with full motion, the orbs on the main thread (`?orbs=main`, so their canvases
-can be read) and Playwright's clock installed and paused, then reads 48 frames 32 ms apart (two orb updates each) from every orb's
-own canvas, as the character probes do: exact pixels, no screenshot. Math.random is seeded; the frames still differ from run to run
-by a pixel here and there.
+can be read) and Playwright's clock installed and paused. How much page time a load takes depends on the machine's load, so the run
+then settles the state with every orb held still (until no orb has changed for 5 s of page time: a timer the load set, such as a made
+bot's happy eyes, has fired) and restarts every orb at one fixed page time on a frame boundary: a fresh copy of each, Math.random
+seeded again, the orb runtime's frame parity reset, its first size and visibility awaited before time moves. It then reads 48 frames
+32 ms apart (two orb updates each) from every orb's own canvas, as the character probes do: exact pixels, no screenshot. A state
+reads the same frames on every run, so it always fails or never does (L-code-42). A restarted orb has the state's attributes but not
+what a module did to the element it held (a look toward the pointer).
 `node --test tests/lab/orb3-residual.test.mjs` (report-only, a todo) shows orb3 3.0.2's residual edge shimmer (`ORB3_MOTION`) on the build alone; it passes once orb3 is fixed.
 
 **Fonts.** The lab draws only the bundled `@fontsource` faces: the stylesheet's Google Fonts URL is answered from them (`serve.mjs`),
