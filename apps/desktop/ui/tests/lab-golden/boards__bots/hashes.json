@@ -20,42 +20,42 @@
   "h": 900
  },
  "12-a-group-room-the-sidebar-open@bone": {
-  "sha": "c1347f1f8b31f09125af448aaecb45071f32f985",
+  "sha": "3301a5dafb324821d44a80bf103000ee4a0783d5",
   "w": 1440,
   "h": 900
  },
  "12-a-group-room-the-sidebar-open@catalog": {
-  "sha": "66281ee91e6d19c1c58c4e6bb9c995d027bd88d4",
+  "sha": "2a5ea4203dd4313cbff230ab1e553cb793529505",
   "w": 1440,
   "h": 900
  },
  "12-a-group-room-the-sidebar-open@graphite": {
-  "sha": "98b4fc5d4d8b9bf4711bbadeb8ba5214d242ded7",
+  "sha": "df0399fa251d64019242e305fc9e19deaf2a770c",
   "w": 1440,
   "h": 900
  },
  "12-a-group-room-the-sidebar-open@typewriter": {
-  "sha": "eb9365ffb4fddfd7bcb154c5c6cb0416b130bd60",
+  "sha": "2a5ea4203dd4313cbff230ab1e553cb793529505",
   "w": 1440,
   "h": 900
  },
  "12-a-message-held@bone": {
-  "sha": "3ad7da5ce4921b2e90ad11413ee37bd1d1233b87",
+  "sha": "acde0959f53230e087b1be0db81f5c4f1c6bf2bd",
   "w": 1440,
   "h": 900
  },
  "12-a-message-held@catalog": {
-  "sha": "5be8904267b1c36b58ea1643ae9dc4759d1baa45",
+  "sha": "f52727a9b286c92576bb66a6690b9994f48be220",
   "w": 1440,
   "h": 900
  },
  "12-a-message-held@graphite": {
-  "sha": "75e8c7d395d05560275629539c0aca7730bf51a5",
+  "sha": "251c0cbb09bfdef906fe45c21669a1df17399fcd",
   "w": 1440,
   "h": 900
  },
  "12-a-message-held@typewriter": {
-  "sha": "1179b4aa8664eea01c47fe0a9ec4ab67a5581263",
+  "sha": "4ec7cd5c5d06256e62d9667f2c728030be870dbf",
   "w": 1440,
   "h": 900
  },
@@ -100,22 +100,22 @@
   "h": 900
  },
  "the-engine-stopped-in-a-room-derived-from-s36@bone": {
-  "sha": "cbfa184a497de4888a50de2d3330fabb3176f710",
+  "sha": "a32f2b16f27f34027a6e428574cc631305aecfb1",
   "w": 1440,
   "h": 900
  },
  "the-engine-stopped-in-a-room-derived-from-s36@catalog": {
-  "sha": "9d75429998507ea5b443b2577cdc19c67b267b03",
+  "sha": "05e8f0eed19b258b7adb183b1bbe50d097dcd78d",
   "w": 1440,
   "h": 900
  },
  "the-engine-stopped-in-a-room-derived-from-s36@graphite": {
-  "sha": "c0597fdc997a46b0ec6ae49da8a8fef6fbc27218",
+  "sha": "5ac8712e062ac95687b778ed9146053c4b76ae68",
   "w": 1440,
   "h": 900
  },
  "the-engine-stopped-in-a-room-derived-from-s36@typewriter": {
-  "sha": "c0597fdc997a46b0ec6ae49da8a8fef6fbc27218",
+  "sha": "5ac8712e062ac95687b778ed9146053c4b76ae68",
   "w": 1440,
   "h": 900
  }
