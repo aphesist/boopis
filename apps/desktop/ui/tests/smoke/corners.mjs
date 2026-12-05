@@ -14,6 +14,14 @@ export async function corners(env) {
     let page = await s.fresh();
     const css = await page.evaluate(() => [...document.styleSheets].flatMap((sh) => { try { return [...sh.cssRules].map((r) => r.cssText); } catch { return []; } }).filter((t) => /corner-shape/.test(t)).length);
     check('corners', 'no stylesheet uses corner-shape: the corner is a path in every engine', css === 0, css);
+    /* a pane not shown is not rendered, and its shapes are drawn when it first shows (L-code-39): count once both tabs have been in front */
+    await page.keyboard.press('Alt+2'); await page.waitForTimeout(700); await page.keyboard.press('Alt+1'); await page.waitForTimeout(700);
+    const unbound = await page.evaluate(() => [...document.querySelectorAll('[data-sq-mode]')].filter((e) => {
+      if (e.hasAttribute('data-sq-on') || !e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })) return false;
+      const r = parseFloat(getComputedStyle(e).borderTopLeftRadius);
+      return r > 0 && r < Math.min(e.offsetWidth, e.offsetHeight) / 2 - 0.5;
+    }).map((e) => e.className.toString().slice(0, 40)));
+    check('corners', 'every shape on screen that the squircle draws has its corner drawn', unbound.length === 0, unbound);
     const modes = await page.evaluate((leaf) => ({ clipped: [...document.querySelectorAll('[data-sq-mode="clip"]')].filter((e) => !e.matches(leaf)).length, any: [...document.querySelectorAll('[data-sq-on]')].length, nonLeafClip: [...document.querySelectorAll('[data-sq-on]')].filter((e) => !e.matches(leaf) && getComputedStyle(e).clipPath !== 'none' && !/slab|concave/.test(e.dataset.sqMode)).length }), LEAF);
     check('corners', 'only leaf controls are clipped: a container never clips what overflows it', modes.clipped === 0 && modes.nonLeafClip === 0 && modes.any > 20, modes);
     const frame = await page.evaluate(() => { const b = document.querySelector('.ss-composer .k7-composer__box'); return { before: getComputedStyle(b, '::before').content, bg: getComputedStyle(b).backgroundColor, clip: getComputedStyle(b).clipPath, mode: b.dataset.sqMode }; });
