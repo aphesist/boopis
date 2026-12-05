@@ -43,11 +43,12 @@ function setActive_(node: HTMLElement, on0: boolean): void {
   if (on0) node.removeAttribute('aria-hidden'); else node.setAttribute('aria-hidden', 'true');
 }
 /* A pane not shown is not rendered (L-code-39), and Chromium styles it only when it shows: a change made while it was hidden, or a corner
-   never drawn, would then transition in view. `land` settles those first, transitions off; WebKitGTK styles hidden panes, so only new corners. */
+   never drawn, would then transition in view. `land` settles those first, transitions off; WebKitGTK only after shapes bound while hidden. */
 function land(node: Element | null): void {
   const first = node?.firstElementChild;
   if (!node || !first || getComputedStyle(node).contentVisibility !== 'hidden') return;
-  /* the corners first, so they are there in the first frame; drawn inside the pass below, a row's own ground would fade out in view */
+  /* the corners first, so they are there in the first frame; drawn inside the pass below, a row's own ground would fade out in view.
+     WebKitGTK runs the pass only when this measured new shapes: a first show, or shapes bound while hidden (once per batch) */
   if (!squircle.settle(node) && stylesHidden() === true) return;
   node.setAttribute('data-landing', ''); void getComputedStyle(first).color;
   node.removeAttribute('data-landing'); void getComputedStyle(first).color;

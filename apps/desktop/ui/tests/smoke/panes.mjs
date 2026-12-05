@@ -35,6 +35,7 @@ export async function panes(env) {
   /* the dock toggled while Bots is hidden: everything in the view, its room's ground strip (a pseudo-element) too, moves from the same lift */
   await s.safe('panes', async () => {
     const page = await s.fresh({ settle: 600 });
+    const before = await page.evaluate(() => getComputedStyle(document.querySelector('#hx-view-bots .bt-scroll')).getPropertyValue('--hx-dock-space').trim());
     await page.evaluate(() => __hx.setState({ dock: __hx.state.dock === 'on' ? 'off' : 'on' }));
     await page.waitForTimeout(900);
     const lifts = await page.evaluate(async () => {
@@ -45,6 +46,7 @@ export async function panes(env) {
       return out;
     });
     check('panes', 'after a dock change while hidden, the room\'s ground strip moves with the view (the same lift each frame)', lifts.every((f) => f.strip === f.scroll), lifts);
+    check('panes', 'the dock change moved the lift (the check above is not vacuous)', lifts.length > 0 && lifts[0].scroll !== before, { before, first: lifts[0] });
   });
   await s.close();
 }

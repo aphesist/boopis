@@ -23,7 +23,10 @@ export async function corners(env) {
       document.getElementById('hx-tab-bots').click();
       requestAnimationFrame(() => {   /* the first frame after the reveal, before its paint */
         const shapes = panes.flatMap((p) => [...document.querySelectorAll(p + ' [data-sq-mode]')]).filter((e) => e.getClientRects().length && drawn(e));
-        done({ shapes: shapes.length, without: shapes.filter((e) => !e.hasAttribute('data-sq-on') || getComputedStyle(e, '::before').clipPath === 'none').map((e) => e.className.toString().slice(0, 40)) });
+        /* frame and surface draw the corner on a clipped ::before; clip and slab clip the element; concave carries the path as --sq-clip */
+        const cut = (e) => (/^(frame|surface)$/.test(e.dataset.sqMode) ? getComputedStyle(e, '::before').clipPath !== 'none'
+          : getComputedStyle(e).clipPath !== 'none' || (e.dataset.sqMode === 'concave' && !!e.style.getPropertyValue('--sq-clip')));
+        done({ shapes: shapes.length, without: shapes.filter((e) => !e.hasAttribute('data-sq-on') || !cut(e)).map((e) => e.className.toString().slice(0, 40)) });
       });
     }));
     check('corners', 'every shape in a pane just shown has its corner in that pane\'s first frame', first.shapes > 0 && first.without.length === 0, first);
