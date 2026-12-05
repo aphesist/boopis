@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 /* SectionHead: its tests at the kit's two unit levels (docs/kit/TERMS.md). Story: its props drawn as markup and states. Scene: its
    behaviour in jsdom, keys and clicks to events and ARIA. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { kit } from '../index';
 import { contract } from './section-head';
@@ -39,3 +41,13 @@ describe('story: SectionHead (2c)', () => {
   });
 });
 
+describe('look: SectionHead', () => {
+  /* the chevron (16) on the 20 line was pinned to its top, 2 px above the row's middle (L-shell-10); the lab's geometry.center skips a
+     flex-start item, so this keeps it from coming back unseen */
+  it('a folding head\'s chevron is centred on the line, not pinned to its top or foot', () => {
+    const css = readFileSync(join(__dirname, 'section-head.css'), 'utf8');
+    const rules = [...css.matchAll(/([^{}]*\.k7-shead__chev[^{}]*)\{([^}]*)\}/g)].map((m) => m[2]);
+    expect(rules.length).toBeGreaterThan(0);
+    for (const r of rules) expect(r).not.toMatch(/align-self\s*:\s*(?!\s|center)/);
+  });
+});

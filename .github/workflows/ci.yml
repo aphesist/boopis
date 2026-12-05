@@ -515,6 +515,8 @@ jobs:
           cache-dependency-path: apps/desktop/ui/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - name: the lab's stale-goldens note (tests/lab/stale-goldens.test.mjs, L-code-41)
+        run: node --test tests/lab/stale-goldens.test.mjs
       # Chromium comes before the unit tests: src/lab/overlap.test.ts runs the lab's probe in a real browser.
       - name: Chromium (cached by Playwright's version)
         id: pw-version
@@ -547,11 +549,17 @@ jobs:
     # a developer machine, and the runner's font rasteriser differs, so a pixel diff here is not a defect by itself.
     runs-on: ubuntu-22.04
     timeout-minutes: 180
+    # actions: read lets the note fetch the base run's lab-report artifact
+    permissions:
+      contents: read
+      actions: read
     defaults:
       run:
         working-directory: apps/desktop/ui
     steps:
       - uses: actions/checkout@v4
+        # history without file contents, so the stale-goldens note can diff against its base (the push's before or a pull request's base)
+        with: { fetch-depth: 0, filter: "blob:none" }
       - uses: pnpm/action-setup@v4
         with: { version: 10 }
       - uses: actions/setup-node@v4
@@ -580,6 +588,29 @@ jobs:
       # every check but the screenshot comparison blocks; the v7 checks block on the v7 kit (LAB_V7_BLOCKING=kit) and are reported for the v6 screens (docs/UI-LAB.md)
       - name: every check but the screenshot comparison passes (v7 checks block on the kit, report on the v6 screens)
         run: node tests/lab/gate.mjs lab-report/summary.json
+      # the lab report of the last finished ci run on the base commit, so the note below flags only differences that rose (L-code-41)
+      - name: the base run's lab report (for the note below)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ -z "${BASE//0/}" ]; then exit 0; fi
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$BASE&status=completed&per_page=10" --jq '.workflow_runs[].id' | head -n 1)
+          [ -n "$run" ] || { echo "no finished ci run on $BASE"; exit 0; }
+          art=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=lab-report" --jq '.artifacts[] | select(.expired | not) | .id' | head -n 1)
+          [ -n "$art" ] || { echo "run $run kept no lab-report"; exit 0; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$art/zip" > "$RUNNER_TEMP/base-lab.zip"
+          unzip -o -q "$RUNNER_TEMP/base-lab.zip" summary.json -d "$RUNNER_TEMP/base-lab" && echo "base run $run, artifact $art"
+      # a note, never a failure: stories whose sources changed in this range without their goldens, and whose screenshots differ (L-dock-7)
+      - name: goldens that may need a retake (a note)
+        if: always()
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SUMMARY: ${{ runner.temp }}/base-lab/summary.json
+        run: node tests/lab/stale-goldens.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
