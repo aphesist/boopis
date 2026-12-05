@@ -298,7 +298,7 @@ regressions too), for every engine or per engine (`chromium=goals,webkit-cpu=rep
   runs in a row this one makes, counted per engine from a cache the job keeps (`q4-streak`). Caches belong to a branch, and a pull
   request starts from its base branch's count; read the count of the branch the step is decided on (`develop`).
 - The streak resets when the baseline changes: the count stores `baseline`, the sha256 of the canonical JSON (keys sorted, no
-  whitespace) of the baseline file's `red` and `numbers`, or null when the file is missing. A different value, or a count stored
+  whitespace) of the baseline file's `red`, `na` and `numbers`, or null when the file is missing. A different value, or a count stored
   before 5 Dec with none, starts it from 0 before this run counts, and the summary says why; formatting edits keep it (lead, 5 Dec).
 - `--variants slow-panel` adds 30 ms of busy script to every title-pill click (J6), `slow-row` to every sidebar-row click (J3),
   `slow-row-long` 60 ms (a long task) to every row click. 30 ms shows as a frame over 20 ms in only some single Chromium runs

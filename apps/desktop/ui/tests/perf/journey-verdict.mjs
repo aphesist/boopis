@@ -82,12 +82,12 @@ export function passesFor(items, eng) {
 
 const canon = (v) => (Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
   : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v));
-/* the baseline's hash: sha256 of canonical JSON (keys sorted, no whitespace) of `red` and `numbers`, so formatting edits keep
+/* the baseline's hash: sha256 of canonical JSON (keys sorted, no whitespace) of `red`, `na` and `numbers`, so formatting edits keep
    the count; null for a missing file, and text that does not parse hashes as bytes (any edit to it restarts) */
 export function baselineHashOf(text) {
   if (text == null) return null;
   let body;
-  try { const j = JSON.parse(text); body = canon({ red: j.red ?? null, numbers: j.numbers ?? null }); } catch { body = 'unparsed:' + text; }
+  try { const j = JSON.parse(text); body = canon({ red: j.red ?? null, na: j.na ?? null, numbers: j.numbers ?? null }); } catch { body = 'unparsed:' + text; }
   return createHash('sha256').update(body).digest('hex');
 }
 
