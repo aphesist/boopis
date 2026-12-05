@@ -194,6 +194,9 @@ except the v7 checks while `LAB_V7_BLOCKING` is not `1`. The `lab-orbs` job runs
 report (report-only until the switch is on). The `ui` job runs `src/lab/v7-checks.test.ts` with the unit tests, and the
 inline-chips runs at DPR 2 and 1.6 through the gate.
 
+**Stale goldens** (a note, never a failure; L-dock-7). After the gate, `node tests/lab/stale-goldens.mjs` warns (`::warning::` and the step summary) for each story with a `visual` finding whose sources changed since the push's before (a pull request's base; else `HEAD^1`) while `tests/lab-golden/<story>/` did not.
+A story's sources are its stories file, the `src/` files of its area (`areaOfPath` in `rules.mjs`; tests and other stories left out) and the kit folder named after its area or its `kit/<name>` id.
+
 ## Read the report
 
 `lab-report/index.html` (gitignored; CI uploads it as the `lab-report` artifact): a table of failures by area and

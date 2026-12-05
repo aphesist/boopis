@@ -552,6 +552,8 @@ jobs:
         working-directory: apps/desktop/ui
     steps:
       - uses: actions/checkout@v4
+        # the whole history, for the stale-goldens note's base (the push's before or a pull request's base)
+        with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
         with: { version: 10 }
       - uses: actions/setup-node@v4
@@ -575,11 +577,20 @@ jobs:
       # G2's cover rule fails closed only if it runs: fixture pages need this job's Chromium (L-code-36)
       - name: G2's cover rule on fixture pages (apps/desktop/ui/tests/perf/cover.test.mjs, L-code-36)
         run: node --test tests/perf/cover.test.mjs
+      - name: the stale-goldens note's own test (tests/lab/stale-goldens.test.mjs, L-code-38)
+        run: node --test tests/lab/stale-goldens.test.mjs
       # the whole matrix: about 40 minutes at two at a time. The run itself always finishes; the next step decides
       - run: pnpm lab:check --jobs 2
       # every check but the screenshot comparison blocks; the v7 checks block on the v7 kit (LAB_V7_BLOCKING=kit) and are reported for the v6 screens (docs/UI-LAB.md)
       - name: every check but the screenshot comparison passes (v7 checks block on the kit, report on the v6 screens)
         run: node tests/lab/gate.mjs lab-report/summary.json
+      # a note, never a failure: stories whose sources changed in this range without their goldens, and whose screenshots differ (L-dock-7)
+      - name: goldens that may need a retake (a note)
+        if: always()
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node tests/lab/stale-goldens.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
