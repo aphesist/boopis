@@ -314,7 +314,7 @@ describe('scene: the first run never dead-ends', { timeout: 15000 }, () => {
     expect(document.querySelector('[data-fr-models]')?.textContent).not.toContain('Claude Code, signed in');
     expect(document.querySelector('[data-setup="retry"]'), 'never Try again alone').toBeNull();
   });
-  it('a skipped setup opens the app on the next launch; one started resumes at the host\'s step, not the welcome', async () => {
+  it('a skipped setup opens the app on the next launch; one started asks to pick up (O-X01), then resumes at the host\'s step, not the welcome', async () => {
     markSetup('skipped');
     open(new ScriptedSetup([AT_MODELS]));
     await flush();
@@ -323,6 +323,8 @@ describe('scene: the first run never dead-ends', { timeout: 15000 }, () => {
     markSetup('started');
     open(new ScriptedSetup([AT_MODELS, DONE]));
     await flush();
+    expect(title()).toBe('Pick up where we left off?');
+    press('[data-setup="pickup"]'); await flush();
     expect(title()).toBe('A model to think with');
   });
 });

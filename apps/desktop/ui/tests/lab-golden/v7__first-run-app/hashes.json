@@ -149,6 +149,16 @@
   "w": 1440,
   "h": 900
  },
+ "o-m6b-the-app-opens-round-the-speaker@dark": {
+  "sha": "1b4edd7eeaa7be7b6bdb5023a939b83793577761",
+  "w": 1440,
+  "h": 900
+ },
+ "o-m6b-the-app-opens-round-the-speaker@light": {
+  "sha": "c7b355965db71b1c3593ee927e3ad87cf40c7af0",
+  "w": 1440,
+  "h": 900
+ },
  "o-s01-add-a-folder@dark": {
   "sha": "65be95dd6fc2ff216fbb9195e9759fa1c2a29976",
   "w": 1440,
@@ -176,6 +186,26 @@
  },
  "o-s04-ready@light": {
   "sha": "18b8afbd5e4fb51531b26bafe792fa68b2e4c08f",
+  "w": 1440,
+  "h": 900
+ },
+ "o-x01-in-the-boopis-bot-s-chat@dark": {
+  "sha": "8567cdd89278da987224dde8bdc61acf8db2f0c6",
+  "w": 1440,
+  "h": 900
+ },
+ "o-x01-in-the-boopis-bot-s-chat@light": {
+  "sha": "c0ade074dba47d93c231453f89859a823b0ede0d",
+  "w": 1440,
+  "h": 900
+ },
+ "o-x01-on-the-canvas@dark": {
+  "sha": "15cd7ac8eb8ccfb2892d2702987752cc7017645a",
+  "w": 1440,
+  "h": 900
+ },
+ "o-x01-on-the-canvas@light": {
+  "sha": "a9388b4a1d85b3967a29a1be2872a4c724184d68",
   "w": 1440,
   "h": 900
  },

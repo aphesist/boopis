@@ -1,7 +1,8 @@
-/* The first run's motion (ONBOARDING.md; clips O-M3, O-M7, O-M8): a pick's flight, the example bots waking, the oo mark becoming the
-   boopis bot and the greeting. Transform and opacity only (R1), times and curves from tokens (R2), a dip under reduced motion (R10). */
+/* The first run's motion (ONBOARDING.md; clips O-M3, O-M4, O-M6, O-M7, O-M8): one speaker into the app, a pick's flight, the bots waking,
+   the oo mark becoming the boopis bot, the team assembling. Transform and opacity only (R1), token times (R2), a dip when reduced (R10). */
 import { oc, settle } from '@boopis/ui';
 import { reduced as reducedMotion } from '../../core/dom';
+import { on } from '../../core/bus';
 
 /** a duration or curve token as the v7 root resolves it (0 ms or linear where no sheet is loaded) */
 const read = (name: string, el: Element): string => getComputedStyle(el).getPropertyValue(name).trim();
@@ -84,4 +85,160 @@ export function landed(head: HTMLElement | null, lines: readonly HTMLElement[]):
     l.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: dur('--dur-2', l), delay: travel + i * dur('--dur-3', l), easing: ease('--ease-sharp', l), fill: 'backwards' });
   });
   return true;
+}
+
+/* ── O-M6a: one speaker from setup page to setup page (never redrawn: the next page wears the same eyes) ── */
+export interface Speaker { logo: HTMLElement; rect: DOMRect; font: string }
+/** the setup page's speaker as it stands now, before the page is drawn again; null where it shows none */
+export function speakerOf(root: HTMLElement): Speaker | null {
+  const logo = root.querySelector<HTMLElement>('.k7-setup:not(.k7-setup--out) [data-kit-part~="SetupMark"] boopis-logo'), r = logo?.getBoundingClientRect();
+  return logo && r?.width ? { logo, rect: r, font: getComputedStyle(logo).fontSize } : null;
+}
+/** the page just drawn keeps the speaker: its eyes are the old element, with the new page's attributes; a new step (`travel`) moves it
+    from where it stood (640 travel, after the old page's parts go), or, under reduced motion, dips it there and shows it here */
+export function keepSpeaker(from: Speaker, page: HTMLElement, travel: boolean): void {
+  const part = page.querySelector<HTMLElement>('[data-kit-part~="SetupMark"]'), fresh = part?.querySelector('boopis-logo');
+  if (!part || !fresh || fresh === from.logo) return;
+  /* reduced motion: the old face itself dips out where it stood, and the page's own face dips in */
+  if (travel && reducedMotion() && typeof part.animate === 'function') { dipAcross(part, from, page.parentElement ?? page); return; }
+  for (const a of [...from.logo.attributes]) if (!fresh.hasAttribute(a.name)) from.logo.removeAttribute(a.name);
+  for (const a of [...fresh.attributes]) if (from.logo.getAttribute(a.name) !== a.value) from.logo.setAttribute(a.name, a.value);
+  fresh.replaceWith(from.logo);
+  const to = from.logo.getBoundingClientRect(), box = part.getBoundingClientRect();
+  if (!travel || !to.width || typeof part.animate !== 'function') return;
+  const [fx, fy] = centre(from.rect), [tx, ty] = centre(to);
+  part.style.transformOrigin = String(tx - box.left) + 'px ' + String(ty - box.top) + 'px';
+  part.animate([{ transform: `translate(${String(fx - tx)}px, ${String(fy - ty)}px) scale(${String(from.rect.width / to.width)})` }, { transform: 'none' }],
+    { duration: dur('--dur-travel', part), delay: dur('--dur-1', part), easing: ease('--ease-travel', part), fill: 'backwards' });
+}
+/** reduced motion's dip of one face: out where it stood, hidden a beat, then in where it is (never two faces at once) */
+function dipAcross(to: HTMLElement, from: Speaker, layer: HTMLElement): number {
+  const edge = dur('--dur-dip-edge', to), gap = dur('--dur-dip-gap', to), r = from.rect;
+  const ghost = document.createElement('div');
+  ghost.className = 'hx-fr-dip'; ghost.setAttribute('aria-hidden', 'true');
+  ghost.style.cssText = `left:${String(r.left)}px;top:${String(r.top)}px;width:${String(r.width)}px;height:${String(r.height)}px;font-size:${from.font}`;
+  ghost.append(from.logo);
+  layer.append(ghost);
+  const out = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: edge, easing: 'linear', fill: 'forwards' });
+  const gone = (): void => { ghost.remove(); };
+  if (out.finished) out.finished.then(gone, gone); else later(edge, gone);
+  const whole = edge + gap + edge;
+  to.animate([{ opacity: 0 }, { opacity: 0, offset: (edge + gap) / whole }, { opacity: 1 }], { duration: whole, easing: 'linear' });
+  return whole;
+}
+
+/* ── O-M6b: the app opens round the speaker, which lands as mark A on the new session's canvas (there is no dock: no bot of your own yet) ── */
+const MARK_A = '#hx-view-session.is-active .ss-new:not([hidden]) .ss-new__canvas > .k7-logomark';
+/** the first run's page hands the window to the app: it stays over it, inert, until the shell has drawn its first frame (`hx:ready`, so no
+    blank frame shows between them), then the app opens round the speaker. Where the app is already up (Change models) it fades at once */
+export function openApp(root: HTMLElement): void {
+  root.setAttribute('inert', '');
+  const app = document.getElementById('hx-app');
+  let done = false;
+  const once = (f: () => void): void => { if (!done) { done = true; f(); } };
+  const fade = (): void => {
+    if (reducedMotion() || !root.isConnected) { root.remove(); return; }
+    root.setAttribute('data-leaving', '');
+    root.addEventListener('transitionend', () => { root.remove(); }, { once: true });
+    later(dur('--dur-3', root) * 2, () => { root.remove(); });   /* a transition that never ran (a hidden window) */
+  };
+  if (!app) { root.remove(); return; }
+  if (!app.classList.contains('is-booting')) { once(fade); return; }
+  const off = on('hx:ready', () => {
+    off();
+    const until = performance.now() + dur('--dur-hold', root);
+    /* the session view draws its canvas as its data comes: mark A is waited for a moment, else the speaker leaves with the page's parts */
+    const look = (): void => { const a = app.querySelector<HTMLElement>(MARK_A); if (a || performance.now() > until) once(() => { opened(root, app, a); }); else requestAnimationFrame(look); };
+    look();
+  });
+  later(8000, () => { off(); once(fade); });   /* a shell that never boots does not leave the first run's page over it */
+}
+function opened(root: HTMLElement, app: HTMLElement, markA: HTMLElement | null): void {
+  const page = root.querySelector<HTMLElement>('.k7-setup:not(.k7-setup--out)'), part = page?.querySelector<HTMLElement>('[data-kit-part~="SetupMark"]');
+  const logo = part?.querySelector<HTMLElement & { look?: (x?: number, y?: number) => unknown; morph?: (s?: string | null) => unknown }>('boopis-logo');
+  if (!page || typeof page.animate !== 'function') { root.remove(); return; }
+  const red = reducedMotion(), t = (n: string): number => dur(n, app), sharp = ease('--ease-sharp', app), dip = t('--dur-dip'), edge = t('--dur-dip-edge');
+  /* each part of the app waits hidden from this frame: under reduced motion it only fades, over the dip */
+  const show = (el: Element | null | undefined, from: string, d: number, delay: number, easing = sharp): void => {
+    el?.animate(red ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: red ? dip : d, delay, easing: red ? 'linear' : easing, fill: 'backwards' });
+  };
+  const side = app.querySelector('#hx-side'), y = (n: string): string => 'translateY(' + read(n, app) + ')';
+  if (side && !red) side.animate([{ transform: 'translateX(-' + read('--sp-4', app) + ')' }, { transform: 'none' }], { duration: t('--dur-3'), delay: t('--delay-open-side'), easing: ease('--ease-travel', app), fill: 'backwards' });
+  const fadeIn = (el: Element | null, d: number, delay: number): void => { el?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: red ? dip : d, delay, easing: red ? 'linear' : sharp, fill: 'backwards' }); };
+  fadeIn(side, t('--dur-2'), t('--delay-open-side'));
+  for (const c of app.querySelectorAll('#hx-chrome :is(.k7-chrome__start, .k7-chrome__centre, .k7-chrome__end > :not(.k7-chrome__wc))')) fadeIn(c, t('--dur-2'), t('--delay-open-pill'));
+  show(app.querySelector('#hx-view-session.is-active .ss-new__composer'), y('--sp-2'), t('--dur-2'), t('--delay-open-composer'));
+  [...(markA?.parentElement?.children ?? [])].filter((w) => w !== markA).forEach((w, i) => { show(w, y('--sp-1'), t('--dur-2'), t('--delay-open-words') + i * t('--stagger')); });
+  /* the setup page's parts go; its ground is the app's own from here */
+  root.setAttribute('data-opening', '');
+  for (const p of page.children) if (p !== part && !p.contains(part ?? null)) p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: red ? edge : t('--dur-1'), easing: red ? 'linear' : ease('--ease-out', app), fill: 'forwards' });
+  const target = markA?.querySelector<HTMLElement>('boopis-logo'), to = target?.getBoundingClientRect(), at = logo?.getBoundingClientRect();
+  if (!part || !logo || !markA || !to?.width || !at?.width) {
+    part?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: red ? edge : t('--dur-1'), easing: 'linear', fill: 'forwards' });
+    later(red ? edge : t('--dur-1'), () => { root.remove(); });
+    return;
+  }
+  if (red) {
+    part.animate([{ opacity: 1 }, { opacity: 0 }], { duration: edge, easing: 'linear', fill: 'forwards' });
+    const gap = t('--dur-dip-gap'), whole = edge + gap + edge;
+    markA.animate([{ opacity: 0 }, { opacity: 0, offset: (edge + gap) / whole }, { opacity: 1 }], { duration: whole, easing: 'linear' });
+    later(edge, () => { root.remove(); });
+    return;
+  }
+  /* the speaker faces you and wears mark A's eyes as it travels; mark A shows the frame it lands */
+  logo.removeAttribute('look'); logo.look?.();
+  const st = target?.getAttribute('state'); if (st) logo.morph?.(st);
+  markA.style.visibility = 'hidden';
+  const [fx, fy] = centre(at), [tx, ty] = centre(to), box = part.getBoundingClientRect(), land = t('--dur-land'), wait = t('--dur-1');
+  part.style.transformOrigin = String(fx - box.left) + 'px ' + String(fy - box.top) + 'px';
+  part.animate([{ transform: 'none' }, { transform: `translate(${String(tx - fx)}px, ${String(ty - fy)}px) scale(${String(to.width / at.width)})` }], { duration: land, delay: wait, easing: ease('--ease-travel', app), fill: 'forwards' });
+  later(wait + land, () => { markA.style.visibility = ''; root.remove(); });
+}
+
+/* ── O-M4: the team assembles (O-B08): each newborn bot is made above the composer, looking at boopis, then flies to its row ── */
+let flights: Promise<void> = Promise.resolve();
+/** a bot the build just made: its row waits hidden while the bot is born 44 over the composer (`above`), looks at `boopis`, turns and
+    flies to the row's orb (640, 44 to 28) as the row opens, at rest before it lands; one at a time; reduced motion dips it */
+export function assemble(row: HTMLElement, orbHTML: (size: number) => string, above: Element | null, boopis: Element | null): Promise<void> {
+  const orb = row.querySelector<HTMLElement>('orb-avatar'), text = row.querySelector<HTMLElement>('.k7-lrow__text');
+  if (!orb || typeof row.animate !== 'function') return flights;
+  const holds = [orb, text].flatMap((el) => (el ? [el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: dur('--dur-1', row), fill: 'forwards' })] : []));
+  const flight = flights.then(() => fly(row, orb, text, orbHTML, above, boopis)).finally(() => { for (const h of holds) h.cancel(); });
+  flights = flight.catch(() => undefined);
+  return flights;
+}
+function fly(row: HTMLElement, orb: HTMLElement, text: HTMLElement | null, orbHTML: (size: number) => string, above: Element | null, boopis: Element | null): Promise<void> {
+  const to = orb.getBoundingClientRect(), size = parseFloat(read('--orb-main', row)) || to.width, z = above?.getBoundingClientRect();
+  if (!row.isConnected || !to.width || !z?.width) return Promise.resolve();
+  const host = document.createElement('div'), bx = z.left + z.width / 2, by = z.top - (parseFloat(read('--sp-7', row)) || 0) - size / 2;
+  host.className = 'hx-ob-born'; host.setAttribute('aria-hidden', 'true');
+  host.style.cssText = `left:${String(bx - size / 2)}px;top:${String(by - size / 2)}px;width:${String(size)}px;height:${String(size)}px;opacity:0`;
+  host.innerHTML = orbHTML(size);
+  document.body.append(host);
+  const bot = host.querySelector('orb-avatar'), hold = dur('--dur-hold', row), travel = dur('--dur-travel', row), edge = dur('--dur-dip-edge', row), gap = dur('--dur-dip-gap', row);
+  const show = (els: ReadonlyArray<HTMLElement | null>, d: number, delay: number, easing: string): void => { for (const el of els) el?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: d, delay, easing, fill: 'backwards' }); };
+  if (reducedMotion()) {
+    host.animate([{ opacity: 0 }, { opacity: 1 }], { duration: edge, easing: 'linear', fill: 'forwards' });
+    return new Promise((done) => {
+      later(edge + hold, () => {
+        host.animate([{ opacity: 1 }, { opacity: 0 }], { duration: edge, easing: 'linear', fill: 'forwards' });
+        later(edge, () => { host.remove(); done(); show([orb, text], edge, gap, 'linear'); });
+      });
+    });
+  }
+  host.animate([{ opacity: 0, transform: 'scale(.45)' }, { opacity: 1, transform: 'none' }], { duration: dur('--dur-morph', row), easing: ease('--spring', row), fill: 'forwards' });
+  requestAnimationFrame(() => {
+    settle(bot, 'happy'); oc(bot, 'poke', 0.4, { react: false });
+    const b = boopis?.getBoundingClientRect(); if (b?.width) oc(bot, 'lookAt', ...centre(b));
+  });
+  const [tx, ty] = centre(to);
+  return new Promise((done) => {
+    later(hold - dur('--dur-1', row), () => { oc(bot, 'lookAt'); oc(bot, 'spin', 'turntable'); });
+    later(hold, () => {
+      host.animate([{ transform: 'none' }, { transform: `translate(${String(tx - bx)}px, ${String(ty - by)}px) scale(${String(to.width / size)})` }], { duration: travel, easing: ease('--ease-travel', row), fill: 'forwards' });
+      later(travel - dur('--dur-3', row), () => { settle(bot, 'idle'); });
+      show([text], dur('--dur-2', row), travel - dur('--dur-2', row), ease('--ease-sharp', row));
+      later(travel, () => { host.remove(); done(); });
+    });
+  });
 }

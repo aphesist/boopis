@@ -8,13 +8,17 @@ import type { ProviderState, ProvidersBridge } from '../../../host/providers-bri
 import type { SetupStatus } from '../../../host/setup-bridge';
 import { AT_MODELS, BLOCKED, DONE, FOUND, NO_ENGINE, NOT_SIGNED_IN, OLLAMA, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../onboarding-fixtures';
 import { emit } from '../../../core/bus';
+import { markSetup, saveAnswers } from '../../../modules/onboarding/ledger';
+import { KEYS, writeJSON } from '../../../core/settings';
 import { frames } from '../../story';
 import type { Render, State, Story } from '../../types';
 
-interface Run { script: SetupStatus[]; hang?: boolean; list?: ProviderState[]; probe?: ProviderState[]; host?: Partial<ProvidersBridge>; opts?: Partial<FirstRunOptions>; start?: boolean; then?: (root: HTMLElement) => Promise<void> | void; layout?: 'close' | 'mac' }
+interface Run { before?: () => void; script: SetupStatus[]; hang?: boolean; list?: ProviderState[]; probe?: ProviderState[]; host?: Partial<ProvidersBridge>; opts?: Partial<FirstRunOptions>; start?: boolean; then?: (root: HTMLElement) => Promise<void> | void; layout?: 'close' | 'mac' }
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const press = async (root: HTMLElement, sel: string, ms = 500): Promise<void> => { root.querySelector<HTMLElement>(sel)?.click(); await wait(ms); };
 export const drawSetup = (r: Run): Render => async ({ root }) => {
+  writeJSON(KEYS.onboarding, {});   /* a second render starts from no ledger, as the first did */
+  r.before?.();
   void runFirstRun(new ScriptedSetup(r.script, r.hang), root, { providers: { ...providersHost(r.list ?? providerStates(), r.probe ?? []), ...r.host }, signins: signinsFor(), ...r.opts });
   await wait(200);
   if (r.layout) { emit('hx:window-controls', { layout: r.layout }); await frames(2); }
@@ -58,6 +62,9 @@ export const SETUP_STATES = {
   'a key in place': S(['open'], { script: [AT_MODELS], then: async (root) => { await press(root, '[data-value="google.key"]'); } }),
   'O-P04b Try it, a mark open (recorded)': S(['variant', 'owner'], { script: [AT_MODELS, DONE], list: found(), opts: { later: DRAFTS }, then: onTry }, { note: 'board O-P04d: the recorded example, its reading open above the mark' }),
   'O-P04c keep reading your drafts': S(['variant', 'owner'], { script: [AT_MODELS, DONE], list: found(), opts: { later: DRAFTS }, then: async (root) => { await onTry(root); await press(root, '[data-fr-reading] [data-kit~="MenuRow"]'); } }, { note: 'board O-P04c' }),
+  'O-X01 pick up where we left off': S(['variant', 'owner'], { script: [AT_MODELS, DONE], start: false, opts: { later: DRAFTS, guided: true }, before: () => { markSetup('started'); saveAnswers({ model: 'Claude' }); } }, { note: 'board O-X01: setup stopped after the model, Try it next; Finish later at the foot' }),
+  'O-X01 before the model': S(['variant'], { script: [AT_MODELS], start: false, opts: { guided: true }, before: () => { markSetup('started'); } }, { note: 'O-X01, derived: stopped before a model was connected, so no receipt' }),
+  'O-X03 returning user': S(['variant', 'owner'], { script: [DONE], start: false, opts: { later: DRAFTS, returning: { models: ['Claude', 'ChatGPT'], bots: 4, sessions: 12 } } }, { note: 'board O-X03: the receipts, the one new thing, Show me; Turn it off at the foot' }),
   'a step stopped': S(['error'], { script: [BLOCKED] }),
   'no engine, with its install command': S(['error', 'owner'], { script: [NO_ENGINE] }, { note: 'QA G3: one sentence, the command in its Well, Check again' }),
   'close only (a tiling desktop)': S(['variant'], { script: [AT_MODELS], start: false, layout: 'close' }),

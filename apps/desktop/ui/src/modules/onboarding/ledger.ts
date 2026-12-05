@@ -54,8 +54,22 @@ export function refuseWay(way: string): void {
   const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: 3 };
   writeJSON(KEYS.onboarding, { ...o, refused: [...new Set([...refusedWays(), way])] });
 }
+/** the parts started in this launch: a part still open from an earlier launch asks first whether to pick up (O-X01) */
+let startedNow = false;
+export const partsStartedNow = (): boolean => startedNow;
 /** setup has just run on a new computer: the Sessions part comes next (or not, when setup was skipped) and the Bots part after it */
-export function startParts(skipped: boolean): void { writeLedger({ sessions: skipped ? 'skipped' : 'careful', bots: 'todo' }); }
+export function startParts(skipped: boolean): void { startedNow = true; writeLedger({ sessions: skipped ? 'skipped' : 'careful', bots: 'todo' }); }
+
+/* Resume (O-X01): where the boopis bot's part stopped and the answers given so far, written as each is given (the spec's `step` and
+   `answers`), so Pick up goes on from there; the model setup connected, for the setup page's receipt */
+export interface Answers { model?: string; goals?: string[]; name?: string | null; plan?: string | null; you?: string }
+export function savedStep(): string | null { const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['step']; return typeof v === 'string' ? v : null; }
+export function savedAnswers(): Answers { const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['answers']; return v && typeof v === 'object' ? (v as Answers) : {}; }
+export function saveStep(step: string | null, answers: Answers = {}): void {
+  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: 3 };
+  writeJSON(KEYS.onboarding, { ...o, step, answers: { ...savedAnswers(), ...answers } });
+}
+export const saveAnswers = (a: Answers): void => { saveStep(savedStep(), a); };
 
 /* whether the boopis bot's own part follows setup (`DataProvider.onboarding`, from the host's `onboarding-v1` once it carries it): known
    only once a provider is up, which is after setup, so the last provider's answer is kept for the next first run's hello (owner test 1,

@@ -98,6 +98,8 @@ html[data-right-tools] .hx[data-right="open"] :is(.ss-composer, .ss-new__zone) {
 .ss-new__auto { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
 .ss-new__auto > [data-kit~="Button"] { width: calc(var(--setup-acts-w) / 2 - var(--sp-1)); }
 .ss-new__pair { display: flex; justify-content: center; gap: var(--sp-2); }
+.ss-new__resume { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
+.ss-new__resume > .ss-new__pair > [data-kit~="Button"] { width: calc(var(--setup-acts-w) / 2 - var(--sp-1)); }
 .ss-new__wait { margin-top: var(--ns-wait-top); width: var(--ns-wait-w); max-width: 100%; }
 .ss-new__zone { --hx-dock-space: var(--hx-dock-space-to); position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--hx-dock-space, 0px) + var(--composer-bottom)); width: var(--composer-w); max-width: calc(100% - 2 * var(--sp-5)); }
 .ss-new__notice > .k7-notice { margin-bottom: var(--sp-2); }

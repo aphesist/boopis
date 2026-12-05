@@ -64,6 +64,12 @@ async function start(): Promise<void> {
   const provider = await selectProvider();
   setProvider(provider);
   await provider.ready;
+  /* an upgrade from before the first run's ledger, with sign-ins, bots or sessions: one page for the one new thing (O-X03) */
+  if (inTauri()) {
+    const [{ returningOf }, { runFirstRun }, { tauriSetupBridge }, { tauriProvidersBridge }] = await Promise.all([import('./modules/onboarding/returning'), import('./modules/onboarding/setup'), import('./host/setup-bridge'), import('./host/providers-bridge')]);
+    const returning = await returningOf(provider, tauriProvidersBridge()).catch(() => null);
+    if (returning) await runFirstRun(tauriSetupBridge(), document.body, { returning, guided: !!provider.onboarding, ...(provider.info.later ? { later: provider.info.later } : {}) });
+  }
   /* the next first run's hello promises the boopis bot's part only when the provider has it (the host's onboarding-v1) */
   void import('./modules/onboarding/ledger').then((m) => { m.rememberGuided(!!provider.onboarding); }).catch(() => undefined);
   startGlance();

@@ -249,6 +249,36 @@
   "w": 1440,
   "h": 900
  },
+ "o-x01-before-the-model@dark": {
+  "sha": "16ff44dce9a2d9e322854e09aa9c812a29aec389",
+  "w": 1440,
+  "h": 900
+ },
+ "o-x01-before-the-model@light": {
+  "sha": "786da88ad79f650dffcb5c2dde9dca645693f708",
+  "w": 1440,
+  "h": 900
+ },
+ "o-x01-pick-up-where-we-left-off@dark": {
+  "sha": "5529bee8fdce0576468f56b25369ceb959619acc",
+  "w": 1440,
+  "h": 900
+ },
+ "o-x01-pick-up-where-we-left-off@light": {
+  "sha": "d87dff1fc6287f64e612f81a44633b633168a036",
+  "w": 1440,
+  "h": 900
+ },
+ "o-x03-returning-user@dark": {
+  "sha": "c9bb65080d89c63769a789afdeba29a9f1c66e1a",
+  "w": 1440,
+  "h": 900
+ },
+ "o-x03-returning-user@light": {
+  "sha": "796d0b06ac2162ef1235a7f27ebcee7aa50e883b",
+  "w": 1440,
+  "h": 900
+ },
  "the-close-glyph-hovered@dark": {
   "sha": "7cb2c5b8c6446a80844355fec8686f4b9922c830",
   "w": 1440,

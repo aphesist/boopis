@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+/* The ledger's screens (ONBOARDING.md "The ledger"; boards O-X01, O-X03): picking up where the first run stopped, on a setup page, the
+   canvas and the boopis bot's chat, and the one page a returning user gets. No part starts in this file, so each is "from an earlier launch". */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { runFirstRun } from './setup';
+import { ledger, markSetup, saveAnswers, savedStep, saveStep, setupMark, writeLedger } from './ledger';
+import { returningPage } from './ledger-pages';
+import { botsAt, mountBotsPart } from './bots';
+import { AT_MODELS, DONE, FOUND, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
+import { canvasResume, firstRunStep } from '../session/new';
+import { launchCanvas } from '../session/s0';
+import { setProvider } from '../../data';
+import type { DataProvider } from '../../data';
+import type { LaunchView } from '../session/s0';
+import type { WindowControls } from '../../host/window-controls';
+
+const tick = (ms = 0): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const flush = async (): Promise<void> => { for (let i = 0; i < 4; i++) await tick(100); };
+const controls: WindowControls = { attach: () => () => undefined } as unknown as WindowControls;
+const press = (sel: string): void => { document.querySelector<HTMLElement>(sel)?.click(); };
+const title = (): string => document.querySelector('#k7-setup-title')?.textContent ?? '';
+const open = (o: Parameters<typeof runFirstRun>[2] = {}): void => { void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, ...o }); };
+beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); canvasResume.asked = false; canvasResume.later = false; });
+afterEach(() => { document.body.replaceChildren(); });
+
+/* first: a setup page that opens the app starts the parts in this launch, after which the canvas no longer asks */
+describe('scene: O-X01 on the canvas', () => {
+  const V: LaunchView = { folder: 'boopis', model: 'opus', effort: 'Default', effortTicks: 3, careful: 'auto_edits', fellBack: false, worktree: true, waiting: [] };
+  it('a Sessions part from an earlier launch asks first; once answered it is the part again, and Finish later keeps the canvas plain', () => {
+    setProvider({ onboarding: { answer: () => Promise.resolve() } } as unknown as DataProvider);
+    writeLedger({ sessions: 'careful', bots: 'todo' });
+    const f = firstRunStep(V, { count: 3 });
+    expect(f).toEqual({ step: 'resume', lede: 'Next: how careful sessions should be, then your bots.' });
+    const seen: string[] = [];
+    const c = launchCanvas({ ...V, firstRun: f }, { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined, firstRun: (w) => { seen.push(w); } });
+    expect(c.querySelector('.ss-new__h')?.textContent).toBe('Pick up where we left off?');
+    for (const b of c.querySelectorAll<HTMLElement>('.ss-new__resume [data-first]')) b.click();
+    expect(seen).toEqual(['pickup', 'again', 'finish']);
+    canvasResume.asked = true;
+    expect(firstRunStep(V, { count: 3 })).toEqual({ step: 'careful' });
+    canvasResume.later = true;
+    expect(firstRunStep(V, { count: 3 })).toBeNull();
+  });
+});
+
+describe('scene: O-X01 on a setup page', { timeout: 15000 }, () => {
+  it('says what is connected and what comes next, with Pick up, Start again and Finish later', async () => {
+    markSetup('started'); saveAnswers({ model: 'Claude' });
+    open({ later: new Set(['drafts']), guided: true });
+    await flush();
+    expect(title()).toBe('Pick up where we left off?');
+    expect(document.querySelector('.k7-setup__lede')?.textContent).toBe('Your model is connected. Next: Try it, then sessions and your bots.');
+    expect(document.querySelector('.hx-fr__rcpts')?.textContent).toBe('Connected: Claude');
+    expect([...document.querySelectorAll('[data-setup]')].map((b) => b.textContent?.trim())).toEqual(['Pick up', 'Start again', 'Finish later']);
+  });
+  it('before a model, no receipt and no bots promised where the bot\'s part does not follow', async () => {
+    markSetup('started');
+    open();
+    await flush();
+    expect(document.querySelector('.k7-setup__lede')?.textContent).toBe('Next: a model, then you can start.');
+    expect(document.querySelector('.hx-fr__rcpts')).toBeNull();
+  });
+  it('Start again shows the welcome; Finish later opens the app and asks again next launch', async () => {
+    markSetup('started');
+    open();
+    await flush();
+    press('[data-setup="again"]'); await flush();
+    expect(title()).toBe('Hi, I’m boopis');
+    document.body.replaceChildren();
+    open();
+    await flush();
+    press('[data-setup="later"]'); await flush();
+    expect(document.querySelector('.hx-first-run')).toBeNull();
+    expect(setupMark()).toBe('started');
+    expect(ledger().sessions, 'the canvas does not ask how careful before setup is through').toBe('skipped');
+  });
+});
+
+describe('scene: O-X03, a returning user', { timeout: 15000 }, () => {
+  it('receipts for what was found, the one new thing, Show me opens Try it', async () => {
+    open({ later: new Set(['drafts']), returning: { models: ['Claude', 'ChatGPT'], bots: 4, sessions: 12 } });
+    await flush();
+    expect(title()).toBe('Welcome to the new boopis');
+    expect([...document.querySelectorAll('.hx-fr__rcpts .k7-step__text')].map((t) => t.textContent)).toEqual(['Models: Claude and ChatGPT, as before', 'Settings boopis needs: already set', 'Your 4 bots and 12 sessions: all here']);
+    expect(document.querySelector('[data-fr-new]')?.textContent).toBe('I read what you write before you send it.And mark what I’d otherwise ask you later.');
+    expect(document.querySelector('.k7-setup__skip')?.textContent?.trim()).toBe('Turn it off');
+    press('[data-setup="show"]'); await flush();
+    expect(title()).toBe('One thing boopis does differently');
+  });
+  it('says only what is there, and starts no part', async () => {
+    expect(returningPage({ models: [], bots: 1, sessions: 0 }).bodyHTML).toContain('Your 1 bot: all here');
+    open({ later: new Set(['drafts']), returning: { models: ['Claude'], bots: 0, sessions: 0 } });
+    await flush();
+    press('[data-setup="keep"]'); await flush();
+    expect(document.querySelector('.hx-first-run')).toBeNull();
+    expect(localStorage.getItem('hx.v7.onboarding'), 'seen: the page does not come back').not.toBeNull();
+    expect(ledger()).toEqual({ sessions: 'done', bots: 'done' });
+  });
+});
+
+describe('scene: O-X01 in the boopis bot\'s chat', () => {
+  it('the part stopped beyond its greeting asks to pick up; Pick up goes on at that step with the answers given', async () => {
+    const answered: string[] = [];
+    setProvider({ onboarding: { answer: (k: string) => { answered.push(k); return Promise.resolve(); }, places: () => Promise.resolve([{ id: 'container', label: 'This computer, in a container', hint: 'recommended' }]), names: () => Promise.resolve({ full: null, login: null }), setup: { get: () => null, subscribe: () => () => undefined }, connector: () => Promise.resolve(null), propose: () => new Promise(() => undefined) }, bots: { snapshot: () => ({ bots: [], threads: {} }), subscribe: () => () => undefined } } as unknown as DataProvider);
+    botsAt('greet', { resume: true });
+    saveStep('place', { you: 'Code and reviews', goals: ['Code and reviews'] });
+    writeLedger({ bots: 'todo' });
+    const box = document.createElement('div'); document.body.append(box);
+    mountBotsPart(box, { draft: () => undefined, redraw: () => undefined });
+    await flush();
+    expect(box.querySelector('[data-ob="resume"]')?.textContent).toContain('Pick up where we left off?');
+    box.querySelector<HTMLElement>('[data-ob="resume"] .k7-ask__choice[data-value="pickup"]')?.click();
+    await flush();
+    expect(box.querySelector('[data-ob="place"]'), 'where bots work, with the goals kept').toBeTruthy();
+    expect(savedStep()).toBe('place');
+  });
+});

@@ -3,7 +3,7 @@
 
 /* ── (a) setup: the layer over the whole window ── */
 .hx-first-run { position: fixed; inset: 0; z-index: var(--z-palette); font-family: var(--sans); transition: opacity var(--dur-2) var(--ease-sharp); }
-/* the hand-off: over the app until its first frame, then fading into it (setup.ts handOff) */
+/* the hand-off: over the app until its first frame, then fading into it (motion.ts openApp) */
 .hx-first-run[data-leaving] { opacity: 0; pointer-events: none; }
 /* the drag strip along the window's top, under the window's glyphs */
 .hx-fr__bar { position: absolute; inset: 0 0 auto; height: var(--drag-h); z-index: 1; }
@@ -52,3 +52,13 @@
 .hx-ob__setup { display: flex; flex-direction: column; gap: var(--sp-2); align-self: stretch; margin-top: var(--gap-s); }
 /* the hand-off (O-M8): the boopis bot born where the oo mark stood, over everything until it travels to its chat's head (motion.ts) */
 .hx-ob-born { position: fixed; z-index: var(--z-palette); display: grid; place-items: center; pointer-events: none; }
+/* O-M6b: the app opens round the speaker; the page's ground is the app's own from that frame (motion.ts openApp) */
+.hx-first-run[data-opening] .k7-setup { background: none; }
+/* reduced motion's dip: the face where it stood, fading out over the page before it shows where it is (motion.ts dipAcross) */
+.hx-fr-dip { position: fixed; z-index: 2; display: grid; place-items: center; color: var(--text-strong); pointer-events: none; }
+/* O-X01 and O-X03 (ledger-pages.ts): the receipts centred under the lede as the boards draw them, the one new thing in a Block under them */
+.hx-fr__rcpts { display: flex; justify-content: center; }
+.hx-fr__rcpts > .k7-steps { margin: 0; }
+.hx-first-run [data-fr-new] { width: var(--setup-lede-w); max-width: 100%; box-sizing: border-box; margin: var(--sp-5) auto 0; text-align: center; }
+.hx-fr__news { margin: 0; color: var(--text-strong); }
+.hx-fr__news-sub { margin: 0; color: var(--text-dim); }

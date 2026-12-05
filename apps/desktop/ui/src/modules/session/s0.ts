@@ -89,7 +89,7 @@ export interface LaunchView {
   waiting: readonly { id: string; title: string; sub: string; word: string; model: string | null }[];
   /** the first run's Sessions part on this canvas (boards O-S01, O-S03, O-S04, O-H01; modules/onboarding/ledger.ts): a folder first, how
       careful, "You're set" with three ways to start, or the hand-off to the Bots tab (`handoff` counts down from `count`, or asks) */
-  firstRun?: { step: 'folder' | 'careful' | 'ready' | 'handoff'; count?: number | null } | null;
+  firstRun?: { step: 'folder' | 'careful' | 'ready' | 'handoff' | 'resume'; count?: number | null; /** what comes next, when it asks to pick up (O-X01) */ lede?: string } | null;
 }
 export interface LaunchActions {
   folder(anchor: HTMLElement): void;
@@ -101,8 +101,10 @@ export interface LaunchActions {
   /** no model is signed in: go to where `lab` is signed in ("Claude", "ChatGPT", "Gemini"), or to every way there is ('') */
   signin?(lab: string): void;
   /** the first run's part: a step chosen ("careful" with the step, "suggest" with its words, "bots" or "later" at the hand-off) */
-  firstRun?(what: 'careful' | 'pick' | 'suggest' | 'bots' | 'later', value: string): void;
+  firstRun?(what: FirstRunAct, value: string): void;
 }
+/** what the first run's buttons on the canvas do: how careful, a pick, a suggestion, the hand-off's two, and O-X01's three */
+type FirstRunAct = 'careful' | 'pick' | 'suggest' | 'bots' | 'later' | 'pickup' | 'again' | 'finish';
 /** O-S04's three ways to start, as the board writes them */
 export const FIRST_ASKS: readonly string[] = ['Explain how this project is laid out', 'Find and fix one failing test', 'Review the last 3 commits'];
 /** the first run's step on the canvas: its heading, the launch row's first selectors, and what follows them (ob3-screens.js careful, ready, handoff) */
@@ -110,6 +112,11 @@ function firstRunHTML(v: LaunchView, sel: (o: Parameters<typeof kit.html.selecto
   const f = v.firstRun;
   /* O-S01: S41's no-folder canvas with the board's line (Import sessions is not built, so it is not shown: REPASS rule 2) */
   if (f?.step === 'folder' && v.folder === null) return { hello: NO_FOLDER, lede: FOLDER_LEDE, row: kit.html.button({ label: 'Add a project', variant: 'primary', icon: 'folder', attrs: { 'data-launch': 'folder' } }), after: '' };
+  /* O-X01: a part left open in an earlier launch asks first; Finish later leaves the canvas plain until the next launch */
+  if (f?.step === 'resume') {
+    const b = (label: string, act: string, variant?: 'primary' | 'ghost'): string => kit.html.button({ label, size: 32, ...(variant ? { variant } : {}), attrs: { 'data-first': act } });
+    return { hello: 'Pick up where we left off?', ...(f.lede ? { lede: f.lede } : {}), row: '', after: '<div class="ss-new__resume"><div class="ss-new__pair">' + b('Pick up', 'pickup', 'primary') + b('Start again', 'again') + '</div>' + b('Finish later', 'finish', 'ghost') + '</div>' };
+  }
   if (!f || v.folder === null || v.model === null) return null;
   const folder = sel({ label: 'Folder', value: v.folder, icon: 'folder' }, 'folder');
   const work = v.worktree ? sel({ label: 'Workspace', value: 'New worktree', icon: 'fork' }, 'worktree') : '';
@@ -172,7 +179,7 @@ export function launchCanvas(v: LaunchView, act: LaunchActions): HTMLElement {
     const q = t.closest<HTMLElement>('[data-first-careful]');
     if (q) { act.firstRun?.('pick', q.dataset['firstCareful'] ?? ''); return; }
     const f = t.closest<HTMLElement>('[data-first]');
-    if (f) { act.firstRun?.(f.dataset['first'] as 'careful' | 'suggest' | 'bots' | 'later', f.dataset['value'] ?? ''); return; }
+    if (f) { act.firstRun?.(f.dataset['first'] as FirstRunAct, f.dataset['value'] ?? ''); return; }
     const lab = t.closest<HTMLElement>('[data-signin]');
     if (lab) { act.signin?.(lab.dataset['signin'] ?? ''); return; }
     const b = t.closest<HTMLElement>('[data-launch]');

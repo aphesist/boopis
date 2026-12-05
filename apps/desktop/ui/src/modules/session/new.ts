@@ -10,7 +10,7 @@ import type { LaunchActions, LaunchView } from './s0';
 import { launchCanvas } from './s0';
 import { composeTools, later, micUnavailable, voiceNeedsSetup } from '../chat/compose';
 import { emit, on } from '../../core/bus';
-import { ledger, writeLedger } from '../onboarding/ledger';
+import { ledger, partsStartedNow, writeLedger } from '../onboarding/ledger';
 import { isStep, setDefaultCareful } from '../settings/sessions';
 import { morphMark } from '../onboarding/motion';
 import { boopisOrb } from '../onboarding/bots';
@@ -31,6 +31,9 @@ const HINT = 'Enter starts the session', HINT_END = 'ctrl Enter starts it in the
 export function firstRunStep(v: Pick<LaunchView, 'folder' | 'model'>, handoff: { count: number | null } | null): NonNullable<LaunchView['firstRun']> | null {
   const l = ledger();
   if (l.sessions !== 'careful' && l.sessions !== 'ready') return null;
+  if (canvasResume.later) return null;
+  const bots = l.bots === 'todo' && !!data().onboarding, what = v.folder === null ? 'a project folder' : l.sessions === 'careful' ? 'how careful sessions should be' : '';
+  if (!canvasResume.asked && !partsStartedNow() && (what || bots)) return { step: 'resume', lede: 'Next: ' + [what, bots ? 'your bots' : ''].filter(Boolean).join(', then ') + '.' };
   if (v.folder === null) return { step: 'folder' };
   if (v.model === null) return null;
   if (l.sessions === 'ready' && handoffClock.due && l.bots === 'todo' && handoff && data().onboarding) return { step: 'handoff', count: handoff.count };
@@ -42,6 +45,9 @@ export const READY_SECONDS = 3;
     `hold` stops both clocks (the lab's stills); `due`: Ready has stood its while */
 export const HANDOFF_SECONDS = 3;
 export const handoffClock = { hold: false, due: false };
+/** O-X01 on the canvas: a Sessions part left open in an earlier launch asks first; `asked` once answered (the lab's stills set it),
+    `later`: Finish later, so the canvas stays plain until the next launch */
+export const canvasResume = { asked: false, later: false };
 
 export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** false: not sent, the text stays in the composer */ send(text: string, background: boolean): boolean | void; /** draw it again (the launch settings changed) */ redraw?(): void }): NewScreen {
   const host = el('div', { class: 'ss-new', hidden: true });
@@ -61,6 +67,11 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
       if (what === 'pick') { if (isStep(value)) { setDefaultCareful(value); o.redraw?.(); } return; }
       if (what === 'careful') { if (isStep(value)) setDefaultCareful(value); writeLedger({ sessions: 'ready' }); o.redraw?.(); return; }
       if (what === 'suggest') { const t = text(); if (t) { t.textContent = value; t.dispatchEvent(new Event('input', { bubbles: true })); t.focus(); } return; }
+      if (what === 'pickup' || what === 'again' || what === 'finish') {
+        canvasResume.asked = true; canvasResume.later = what === 'finish';
+        if (what === 'again') writeLedger({ sessions: 'careful' });
+        o.redraw?.(); return;
+      }
       window.clearInterval(tick);
       if (what === 'later') { if (switching) return; handoffClock.due = false; writeLedger({ bots: 'later' }); o.redraw?.(); return; }
       if (what === 'bots') toBots();
