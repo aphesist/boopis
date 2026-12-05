@@ -212,6 +212,32 @@ function buildElementClass(observed: string[]): CustomElementConstructor {
   return OrbProxy as unknown as CustomElementConstructor;
 }
 
+/* ───────── first frames ───────── */
+const drawnIds = new Set<number>();
+const waiters = new Set<() => void>();
+/** resolves once every orb made under `scope` has its first frame from the worker (true), or `ms` after the page's next frame, which
+    gives the orbs their size (false): the shell holds its reveal on it. Main-thread orbs draw as they connect: true at once. */
+export function orbsDrawn(scope: Element | null, ms: number): Promise<boolean> {
+  if (!worker || !scope) return Promise.resolve(true);
+  return new Promise((ok) => {
+    /* a worker's commit reaches the screen up to two page frames after the page hears of it (both engines, measured): wait them out */
+    let t = 0, done = false;
+    const finish = (v: boolean): void => {
+      if (done) return; done = true; clearTimeout(t); waiters.delete(check);
+      if (v) requestAnimationFrame(() => requestAnimationFrame(() => ok(true))); else ok(false);
+    };
+    /* after the frame that sizes them, the orbs drawn at a width (an orb past the row's end is not drawn and is not waited for) */
+    let sized = false;
+    const check = (): void => {
+      if (!sized) return;
+      for (const o of scope.querySelectorAll('orb-avatar')) { const p = byEl.get(o); if (p && p._made && p._w > 0 && p._vis && !drawnIds.has(p._id)) return; }
+      finish(true);
+    };
+    requestAnimationFrame(() => setTimeout(() => { if (done) return; sized = true; t = window.setTimeout(() => finish(false), ms); check(); }, 0));
+    waiters.add(check); check();
+  });
+}
+
 /* ───────── setup ───────── */
 /** load the vendored build on this thread as it always was */
 async function loadMain(): Promise<void> {
@@ -243,7 +269,10 @@ export async function setupOrbs(): Promise<OrbMode> {
     try {
       const { w, statics } = await startWorker();
       worker = w;
-      w.onmessage = (e: MessageEvent<FromWorker>): void => { if (e.data.t === 'quality') orbState.level = e.data.level; };
+      w.onmessage = (e: MessageEvent<FromWorker>): void => {
+        if (e.data.t === 'quality') orbState.level = e.data.level;
+        else if (e.data.t === 'drawn') { drawnIds.add(e.data.id); for (const f of [...waiters]) f(); }
+      };
       w.onerror = (e): void => { log.error('the orb worker failed', e.message); };
       customElements.define('orb-avatar', buildElementClass(statics.observedAttributes));
       /* the page's readers (look-picker's shapes, the perf harness's quality) get the worker's lists; the build's own quality ladder

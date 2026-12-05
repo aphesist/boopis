@@ -11,7 +11,7 @@ import type { SlotName } from '../../core/registry';
 import { followScheme, followWindowWidth, prefs, setState, setStateHooks, state, toggle, urlQuery } from '../../core/state';
 import { loadLook, TABS } from '../../core/settings';
 import type { Tab } from '../../core/types';
-import { icon, kit, popover, squircle } from '@boopis/ui';
+import { icon, kit, orbsDrawn, popover, squircle } from '@boopis/ui';
 import { applyChromePrefs, drawChrome, drawSideFoot, drawSideHead, drawSideLists, fitChrome, selectTab, syncV7Theme } from './chrome';
 import { mountSettings } from '../settings';
 import { applyLook } from '../../styles/v7-look';
@@ -30,7 +30,7 @@ import { computeNow, layoutNow, markResized, queueLayout, setDockHeight, setInse
 import { closePalette, openPalette, renderPalette, resetActive, runPal } from './palette';
 import { cycleRegion, focusRegion, leaderActive, leaderKey, nextAttention, regionOf, rememberFocus, startLeader } from './regions';
 import { getLayout } from '../../core/state';
-import { mountRest, mountStaged } from './stages';
+import { mountRest, mountStaged, REVEAL_WAIT_MS } from './stages';
 /* drawn corners (DESIGN-SYSTEM.md section 8): the shell's surfaces; sheets and menus float, so they are surfaces */
 squircle.auto('.hx-goto', { mode: 'surface' });
 
@@ -173,11 +173,14 @@ function slotFor(name: SlotName): HTMLElement | null {
     default: return null;
   }
 }
-function mountModule(name: SlotName): void {
+function mountModule(name: SlotName): Array<() => void> {
   const mod = registered(name), slot = slotFor(name);
-  if (!mod || !slot) { if (slot) notice(slot, name); return; }
-  try { mod.mount(slot); slot.dataset['module'] = name; }
-  catch (err) { log.error('module "' + name + '" failed to mount', err); notice(slot, name); }
+  if (!mod || !slot) { if (slot) notice(slot, name); return []; }
+  const failed = (err: unknown): void => { log.error('module "' + name + '" failed to mount', err); notice(slot, name); };
+  try {
+    const steps = mod.mount(slot) ?? []; slot.dataset['module'] = name;
+    return steps.map((f) => () => { if (slot.dataset['module'] === name) try { f(); } catch (err) { failed(err); } });
+  } catch (err) { failed(err); return []; }
 }
 /** a module that failed shows what happened, never invented content */
 function notice(slot: HTMLElement, name: string): void {
@@ -192,6 +195,8 @@ export function boot(): void {
   if (sh.booted) return;
   const app = $('#hx-app');
   sh.app = app;
+  /* nothing shows until what the first frame shows is mounted and the dock's orbs have their first frame (stages.ts) */
+  app.classList.add('is-veiled');
   // the floating chrome, the sidebar's head and foot: the v7 kit (chrome.ts)
   drawChrome(app);
   drawSideLists(app);
@@ -233,13 +238,17 @@ export function boot(): void {
   wire();
 
   sh.booted = true;
-  const rest = mountStaged(mountModule);
-
-  emit('hx:state', { state, changed: ['tab', 'left', 'right', 'dock', 'theme', 'orbGrow', 'dockCentred', 'dockCompact'], initial: true });
-  emit('hx:tab', { tab: state.tab, initial: true });
-  syncDetails();
-  layoutNow(false);
-  requestAnimationFrame(() => requestAnimationFrame(() => { void rest.then(() => { app.classList.remove('is-booting'); emit('hx:ready', { state }); }); }));
+  const staged = mountStaged(mountModule);
+  void staged.shown.then(() => {
+    emit('hx:state', { state, changed: ['tab', 'left', 'right', 'dock', 'theme', 'orbGrow', 'dockCentred', 'dockCompact'], initial: true });
+    emit('hx:tab', { tab: state.tab, initial: true });
+    syncDetails();
+    layoutNow(false);
+    return orbsDrawn($('#hx-dock', app), REVEAL_WAIT_MS);
+  }).then(() => {
+    /* the frames spent veiled already let the first styles settle: motion comes on with the reveal */
+    app.classList.remove('is-veiled', 'is-booting'); emit('hx:ready', { state }); void staged.rest();
+  });
   if (document.fonts && document.fonts.ready) void document.fonts.ready.then(() => queueLayout(false));
 }
 

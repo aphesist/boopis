@@ -26,7 +26,9 @@ export interface OrbStaticData { observedAttributes: string[]; bodyShapes: strin
 export type FromWorker =
   | { t: 'ready'; ok: true; statics: OrbStaticData }
   | { t: 'ready'; ok: false; why: string }
-  | { t: 'quality'; level: number };
+  | { t: 'quality'; level: number }
+  /** an orb's first frame is drawn (the page holds its reveal for the dock's, `orbsDrawn`) */
+  | { t: 'drawn'; id: number };
 
 /** the methods of an orb the page forwards (the ones the app calls, and the rest of orb2's public ones) */
 export const ORB_CALLS = ['poke', 'blink', 'lookAt', 'emote', 'wakeUp', 'sleep', 'spin', 'sequence', 'morphEyes'] as const;

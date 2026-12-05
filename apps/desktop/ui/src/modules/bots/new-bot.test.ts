@@ -9,7 +9,7 @@ import '../cards';
 import { S } from './model';
 import { flowForTests, leaveFresh, openNew } from './new-bot';
 import { openBot } from './room';
-import { registered } from '../../core/registry';
+import { mountNow } from '../../core/registry';
 import './index';
 import { NAME_POOL } from './names';
 
@@ -45,7 +45,7 @@ beforeEach(() => {
   document.body.replaceChildren();
   const list = document.createElement('div'), root = document.createElement('div');
   document.body.append(list, root);
-  registered('bots-list')?.mount(list); registered('bots')?.mount(root);
+  mountNow('bots-list', list); mountNow('bots', root);
 });
 afterEach(() => { vi.useRealTimers(); });
 

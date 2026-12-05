@@ -101,8 +101,8 @@ function wireBus(): void {
 }
 
 leadOrb();
-register('bots-list', { mount(root) { wire(); mountList(root); } });
-register('bots', { mount(root) { wire(); mountView(root); } });
+register('bots-list', { mount(root) { wire(); return mountList(root); } });
+register('bots', { mount(root) { wire(); return mountView(root); } });
 
 /** HX.bots of the mock-up: open a bot, make one, its settings */
 export const bots = {

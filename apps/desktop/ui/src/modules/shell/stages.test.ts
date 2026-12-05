@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* The staged boot (L-code-55): what the first frame shows mounts at once, the rest one slot a task after it, and a key or a state
+/* The staged boot (L-code-55): what the first frame shows mounts at once, the rest a step per idle callback after, and a key or a state
    change before then mounts the rest at once. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { state } from '../../core/state';
@@ -21,25 +21,25 @@ describe('the slots shown at boot', () => {
 });
 
 describe('mountStaged', () => {
-  it('mounts the shown slots now and the rest one a task after the first frame', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'requestAnimationFrame'] });
+  it('mounts what is shown at once, the dock first, and the rest a step per idle callback after', async () => {
+    vi.useFakeTimers();
     at('session', 'open', 'closed');
     const order: string[] = [];
-    let settled = false;
-    void mountStaged((n) => order.push(n)).then(() => { settled = true; });
-    expect(order).toEqual(['session-list', 'session', 'dock']);
-    await Promise.resolve();
+    const staged = mountStaged((n) => { order.push(n); return n === 'bots-list' ? [() => { order.push('bots-list+'); }] : []; });
+    expect(order).toEqual(['dock', 'session-list', 'session']);
+    await staged.shown;
+    const rest = staged.rest();
     expect(order.length).toBe(3);
     await vi.runAllTimersAsync();
-    expect(order.slice(3)).toEqual(['bots-list', 'bots', 'session-right']);
-    expect(settled).toBe(true);
+    await rest;
+    expect(order.slice(3)).toEqual(['bots-list', 'bots-list+', 'bots', 'session-right']);
   });
   it('mounts the rest at once when asked before the later tasks', async () => {
     at('session', 'open', 'closed');
     const order: string[] = [];
-    const done = mountStaged((n) => order.push(n));
+    const staged = mountStaged((n) => { order.push(n); return []; });
     mountRest();
-    expect(order).toEqual(['session-list', 'session', 'dock', 'bots-list', 'bots', 'session-right']);
-    await done;
+    expect(order).toEqual(['dock', 'session-list', 'session', 'bots-list', 'bots', 'session-right']);
+    await staged.shown; await staged.rest();
   });
 });

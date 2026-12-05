@@ -54,7 +54,7 @@ function paintNewSession(): void {
 }
 
 /* ───────── view ───────── */
-export function mountView(root: HTMLElement): void {
+export function mountView(root: HTMLElement): Array<() => void> {
   initModel();
   RENDERED = null;
   S.viewRoot = root;
@@ -77,7 +77,7 @@ export function mountView(root: HTMLElement): void {
     const b = bot(S.sel);
     return !!b && !botsPartShown(b);
   });
-  if (S.bots.length) openBot(S.sel); else showNoBots();
+  return [() => { if (S.bots.length) openBot(S.sel); else showNoBots(); }];   /* the open bot's chat in a step of its own (shell/stages.ts) */
 }
 /** no bot at all: one quiet line and New bot, where the conversation would be */
 export function showNoBots(): void {

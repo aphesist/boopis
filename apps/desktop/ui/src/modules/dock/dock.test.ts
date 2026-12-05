@@ -4,7 +4,7 @@
    (`dock-motion`, `dock-presence`), the real WebKitGTK `tests/e2e/dock_webkit.py`. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { on, resetBus } from '../../core/bus';
-import { getDockApi, registered } from '../../core/registry';
+import { getDockApi, mountNow } from '../../core/registry';
 import { setState, state } from '../../core/state';
 import { setProvider } from '../../data';
 import type { DataProvider } from '../../data';
@@ -47,7 +47,7 @@ function mount(o: { ids?: string[]; needs?: string[]; working?: string[]; later?
   setProvider(provider);
   forgetDock();
   document.body.innerHTML = '<div id="hx-app" class="hx"><div id="hx-dock"></div></div>';
-  registered('dock')?.mount(q('#hx-dock'));
+  mountNow('dock', q('#hx-dock'));
 }
 const emitBots = (e: unknown): void => { (provider as unknown as { __emitBots(e: unknown): void }).__emitBots(e); };
 const emitWaits = (e: unknown): void => { (provider as unknown as { __emitWaits(e: unknown): void }).__emitWaits(e); };

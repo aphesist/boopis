@@ -16,7 +16,7 @@ import { createMockProvider } from '../../data/mock-provider';
 import { createLiveBots } from '../../host/live/bots';
 import type { LiveBots } from '../../host/live/bots';
 import type { GatewayClient, GatewayEvent } from '../../host/gateway';
-import { registered } from '../../core/registry';
+import { mountNow } from '../../core/registry';
 import { emit } from '../../core/bus';
 import { sh } from '../shell/ctx';
 import type { Els } from '../shell/ctx';
@@ -119,9 +119,9 @@ async function mount(): Promise<void> {
   document.body.innerHTML = '<div id="list"></div><div id="room"></div><div id="dock"></div><div id="one-look-card"></div>' +
     '<div id="hx-palette" hidden><input id="hx-palette-input"><div id="hx-palette-list"></div></div><button id="hx-btn-search"></button>';
   sh.el = { palette: document.getElementById('hx-palette'), palInput: document.getElementById('hx-palette-input'), palList: document.getElementById('hx-palette-list'), btnSearch: document.getElementById('hx-btn-search'), settings: { open: false } } as unknown as Els;
-  registered('bots-list')?.mount(document.getElementById('list') as HTMLElement);
-  registered('bots')?.mount(document.getElementById('room') as HTMLElement);
-  registered('dock')?.mount(document.getElementById('dock') as HTMLElement);
+  mountNow('bots-list', document.getElementById('list') as HTMLElement);
+  mountNow('bots', document.getElementById('room') as HTMLElement);
+  mountNow('dock', document.getElementById('dock') as HTMLElement);
   await flush();
 }
 /** what the page shows now in every other place (redrawn each time, as they are when they open) */

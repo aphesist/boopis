@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { data, setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import '../cards';
-import { registered } from '../../core/registry';
+import { mountNow } from '../../core/registry';
 import { S } from './model';
 import { openBot } from './room';
 
@@ -20,7 +20,7 @@ beforeEach(() => {
   setProvider(createMockProvider({ simulate: false }));
   document.body.replaceChildren();
   const list = document.createElement('div'), view = document.createElement('div'); document.body.append(list, view);
-  registered('bots-list')!.mount(list); registered('bots')!.mount(view);
+  mountNow('bots-list', list); mountNow('bots', view);
 });
 const box = (): HTMLElement => document.querySelector<HTMLElement>('.bt-composer .k7-composer__text') as HTMLElement;
 const type = (t: string): void => { const b = box(); b.textContent = t; b.dispatchEvent(new Event('input', { bubbles: true })); };

@@ -3,7 +3,7 @@
    frame when they arrived (Q4 j12, R9): it is now first painted with the width the loaded fonts give. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resetBus } from '../../core/bus';
-import { registered } from '../../core/registry';
+import { mountNow } from '../../core/registry';
 import { setState } from '../../core/state';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -43,7 +43,7 @@ it('the dock is first painted with the width the loaded fonts give, and a later 
   const seen: string[] = [], look = (): void => { if (live && painted()) seen.push(width()); };
   const set = CSSStyleDeclaration.prototype.setProperty;
   vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty').mockImplementation(function (this: CSSStyleDeclaration, ...a: Parameters<typeof set>) { set.apply(this, a); if (document.querySelector('#hx-dock .k7-dock')) look(); });
-  registered('dock')?.mount(document.querySelector<HTMLElement>('#hx-dock') as HTMLElement);
+  mountNow('dock', document.querySelector<HTMLElement>('#hx-dock') as HTMLElement);
   live = true;
   const before = width(); look();
   await vi.advanceTimersByTimeAsync(50);
@@ -68,7 +68,7 @@ const mountDock = (fixtures?: string[]): { p: ReturnType<typeof createMockProvid
   setProvider(p);
   forgetDock();
   document.body.innerHTML = '<div id="hx-app" class="hx"><div id="hx-dock"></div></div>';
-  registered('dock')?.mount(document.querySelector<HTMLElement>('#hx-dock') as HTMLElement);
+  mountNow('dock', document.querySelector<HTMLElement>('#hx-dock') as HTMLElement);
   return { p, dock: document.querySelector<HTMLElement>('#hx-dock .k7-dock') as HTMLElement };
 };
 const shown = (dock: HTMLElement): boolean => dock.style.visibility === '' && (dock.parentElement as HTMLElement).style.visibility !== 'hidden';

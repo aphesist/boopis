@@ -12,7 +12,7 @@ import '../cards';
 import { S } from './model';
 import { openNew } from './new-bot';
 import { openBot } from './room';
-import { registered } from '../../core/registry';
+import { mountNow } from '../../core/registry';
 import { setState } from '../../core/state';
 import './index';
 import { openSettings } from './settings';
@@ -101,7 +101,7 @@ function mount(bots: Bot[]): void {
   shell.id = 'hx-right-shell';
   document.body.append(list, root, shell);
   Element.prototype.scrollIntoView = (): void => undefined;
-  registered('bots-list')?.mount(list); registered('bots')?.mount(root);
+  mountNow('bots-list', list); mountNow('bots', root);
   setState({ tab: 'bots', right: 'open' });   /* the details pane is open: what the engine reports about a bot is under its Library */
 }
 const library = (): string => { q('#hx-right-bots [data-kit~="Segmented"] [data-value="library"]').click(); return q('#hx-right-bots').textContent ?? ''; };

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
-import { registered } from '../../core/registry';
+import { mountNow } from '../../core/registry';
 import { setState, state } from '../../core/state';
 import '../cards';
 import './index';
@@ -31,7 +31,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = (): void => undefined;
   (Element.prototype as unknown as { animate: () => void }).animate = (): void => undefined;
   Element.prototype.scrollTo = (): void => undefined;
-  registered('bots-list')?.mount(list); registered('bots')?.mount(root);
+  mountNow('bots-list', list); mountNow('bots', root);
 });
 afterEach(() => { setState({ left: 'open' }); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

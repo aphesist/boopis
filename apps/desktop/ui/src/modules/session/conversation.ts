@@ -705,7 +705,7 @@ export function newSession(project?: string): void {
 }
 export function toConversation(): void { const t = turnsEls().find((x) => x.tabIndex === 0) ?? lastTurn(); if (t) rove(t, true); }
 
-export function mountView(root: HTMLElement): void {
+export function mountView(root: HTMLElement): Array<() => void> {
   VIEW.root = root;
   ASKS.clear();
   root.classList.add('ss-view');
@@ -772,23 +772,23 @@ export function mountView(root: HTMLElement): void {
     stop: () => { sessions().stop(VIEW.current); },
     lastMessage: () => [...USERS.values()].pop()?.text ?? null
   });
-  renderConversation();
-  surface.band = band; surface.place = placeRow; surface.redrawLine = () => { c.redrawLine(); };
-  surface.onConversation?.(VIEW.current);
-  followZone(host, () => VIEW.scroll, () => root, '--ss-comp-h')();
-  requestAnimationFrame(() => c.focus());
-  const c0 = controls();
-  /* a folder chosen (or lost) changes what the pill says of a session that has not started */
-  if (c0) { c0.capabilities.subscribe(() => { syncFeet(); redrawCanvas(); }); c0.launch.subscribe(() => { redrawCanvas(); if (NEW?.shown) emit('hx:title', titleOf(openSession())); }); }
-  for (const w of [data().details.changes, data().details.todos, data().details.output]) (w as { subscribe(fn: () => void): unknown }).subscribe(() => { const id = lastAgent(); if (id) drawAgent(id); });
-  provide('stop', (d) => { if (d.tab !== 'session' || !isRunning(VIEW.current)) return false; sessions().stop(VIEW.current); return true; });
-  provide('find', (d) => (d.tab === 'session' ? openFind() : false));
-  on('hx:nav', (d) => {
-    if (d.region !== 'messages') return;
-    const list = turnsEls(); const t = d.action === 'last' ? list[list.length - 1] : list[0];
-    if (t) rove(t, true);
-  });
-  on('hx:new-session', (d) => newSession(d.project));
-  on('hx:session-select', (d) => { if (d.id && d.from !== 'list' && d.id !== VIEW.current && sessions().list.get().some((x) => x.id === d.id)) selectSession(d.id, { quiet: true }); });
-  emit('hx:title', titleOf(openSession()));
+  return [renderConversation, () => {   /* the thread, then the rest, in steps of their own (shell/stages.ts) */
+    surface.band = band; surface.place = placeRow; surface.redrawLine = () => { c.redrawLine(); };
+    surface.onConversation?.(VIEW.current);
+    followZone(host, () => VIEW.scroll, () => root, '--ss-comp-h')(); requestAnimationFrame(() => c.focus());
+    const c0 = controls();
+    /* a folder chosen (or lost) changes what the pill says of a session that has not started */
+    if (c0) { c0.capabilities.subscribe(() => { syncFeet(); redrawCanvas(); }); c0.launch.subscribe(() => { redrawCanvas(); if (NEW?.shown) emit('hx:title', titleOf(openSession())); }); }
+    for (const w of [data().details.changes, data().details.todos, data().details.output]) (w as { subscribe(fn: () => void): unknown }).subscribe(() => { const id = lastAgent(); if (id) drawAgent(id); });
+    provide('stop', (d) => { if (d.tab !== 'session' || !isRunning(VIEW.current)) return false; sessions().stop(VIEW.current); return true; });
+    provide('find', (d) => (d.tab === 'session' ? openFind() : false));
+    on('hx:nav', (d) => {
+      if (d.region !== 'messages') return;
+      const list = turnsEls(); const t = d.action === 'last' ? list[list.length - 1] : list[0];
+      if (t) rove(t, true);
+    });
+    on('hx:new-session', (d) => newSession(d.project));
+    on('hx:session-select', (d) => { if (d.id && d.from !== 'list' && d.id !== VIEW.current && sessions().list.get().some((x) => x.id === d.id)) selectSession(d.id, { quiet: true }); });
+    emit('hx:title', titleOf(openSession()));
+  }];
 }

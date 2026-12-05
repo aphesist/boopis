@@ -28,7 +28,8 @@ import { OUTSIDE_SHORT, outsideDescription, outsideRowMark } from './outside';
 const LIST_DESC = 'bt-outside-list';
 const ROW = '[data-kit~="ListRow"]';
 
-export function mountList(root: HTMLElement): void {
+const ROWS_PER_STEP = 4;
+export function mountList(root: HTMLElement): Array<() => void> {
   initModel(); initGroups();
   if (S.listWrap && S.listWrap.parentNode) S.listWrap.remove();
   S.listRoot = root; S.rows.clear(); S.groupRows.clear();
@@ -38,9 +39,9 @@ export function mountList(root: HTMLElement): void {
   const wrap = el('nav', { class: 'bt-list', 'aria-label': 'Bots' });
   const ul = el('div', { class: 'k7-list bt-rows', role: 'listbox', 'aria-label': 'Bots' });
   if (data().info.preview.has('bots')) wrap.append(el('p', { class: 'bt-preview', role: 'note', text: 'Preview: sample bots' }));
-  for (const b of S.bots) ul.append(makeRow(b));
-  /* the boopis bot heads the list, whatever the roster's order */
-  const head = S.rows.get(BOOPIS_ID); if (head) ul.prepend(head.li);
+  /* the rows a few at a time and the rest in steps of their own (shell/stages.ts): the list was one long task */
+  const todo = [...S.bots], chunk = (): void => { for (const b of todo.splice(0, ROWS_PER_STEP)) if (bot(b.id) && !S.rows.has(b.id)) ul.append(makeRow(b)); };
+  chunk();
   const groupsHost = el('div', { class: 'bt-groups' });
   const archived = el('div', { class: 'bt-archived' });
   wrap.append(ul, groupsHost, archived, outsideDescription(LIST_DESC));
@@ -51,13 +52,17 @@ export function mountList(root: HTMLElement): void {
   });
   S.listWrap = wrap; S.rowsEl = ul;
   S.archivedEl = archived; archivedOpen = loadBots().archivedOpen === true;
-  mountArchived(archived);
-  mountGroups(groupsHost);
-  mountRail();
-  watchClips(wrap); checkClips();
-  syncListVisibility();
-  syncRail();
-  markSelected();
+  const rows = Array.from({ length: Math.ceil(todo.length / ROWS_PER_STEP) }, () => chunk);
+  return [...rows, () => {
+    /* the boopis bot heads the list, whatever the roster's order */
+    const head = S.rows.get(BOOPIS_ID); if (head) ul.prepend(head.li);
+    mountArchived(archived);
+    mountGroups(groupsHost);
+    mountRail();
+    syncListVisibility();
+    syncRail();
+    markSelected();
+  }, () => { watchClips(wrap); checkClips(); }];
 }
 /** a list of the kit's ListRows: one tab stop, ↑ ↓ (and j k), Home, End move; Enter, Space or a click chooses; Esc goes to the conversation */
 function wireList(list: HTMLElement, choose: (value: string) => void): void {
