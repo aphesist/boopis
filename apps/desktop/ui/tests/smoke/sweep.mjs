@@ -7,7 +7,7 @@ import { googleFontsCss } from '../lab/serve.mjs';
 const require = createRequire(import.meta.url);
 const { PNG } = require('pngjs');
 const MOTION_MAX = 3;
-/* a short name ("Edit", mono 12 px) has a steeper band, so the same sub-pixel shift is worth 5 of 255 there (measured; open for the lead) */
+/* a short name ("Edit", mono 12 px) has a steeper band, so the same sub-pixel shift is worth 5 of 255 there (measured; lead ruling, tool-row running names only) */
 const NARROW_MAX = 5;
 /* the sweep as it was before L-chat-1, put back over the kit's rules, its colour too: a later rule that hides the sweep (L-chat-6) then
    differs. No !important on background-position: it would outrank the animation */
