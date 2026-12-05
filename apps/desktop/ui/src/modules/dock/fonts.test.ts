@@ -18,7 +18,7 @@ const animate = Element.prototype.animate;
 const drawnIn: string[] = [];
 const ctx = { set font(f: string) { drawnIn.push(f); }, measureText: (t: string) => ({ width: t.length * (loaded ? 8 : 7) }) };
 beforeEach(() => {
-  loaded = false; done.length = 0;
+  loaded = false; done.length = 0; kit.dockParts.measureIn(null);
   vi.useFakeTimers();
   vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
@@ -105,12 +105,13 @@ it('a first bot arriving during the wait: the dock ends visible, with the bot in
 it('measures the end slots in the family the dock draws in, never the page root\'s', async () => {
   loaded = true;
   document.documentElement.style.setProperty('--sans', '"Libre Franklin", sans-serif');
-  const { dock } = mountDock();
-  dock.style.fontFamily = 'Geist, system-ui, sans-serif';
-  kit.dockParts.measureIn(dock);
+  const style = document.createElement('style');
+  style.textContent = '.k7-dock { font-family: Geist, system-ui, sans-serif; }';
+  document.head.appendChild(style);
   drawnIn.length = 0;
-  kit.dockParts.labels({ ask: 'orbit needs you' });
+  const { dock } = mountDock();
+  expect(dock.querySelector('.k7-dock__ask')).not.toBeNull();   /* an end slot was measured */
   expect(drawnIn.length).toBeGreaterThan(0);
   expect(drawnIn.every((f) => f.endsWith('px Geist, system-ui, sans-serif'))).toBe(true);
-  document.documentElement.style.removeProperty('--sans');
+  style.remove(); document.documentElement.style.removeProperty('--sans');
 });
