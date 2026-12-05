@@ -64,3 +64,42 @@ describe('binding', () => {
     expect(squircle.stats().bound).toBeLessThan(3);
   });
 });
+
+describe('re-snapping after a scroll (L-scroll-5)', () => {
+  /* WebKitGTK and Chromium have `scrollend`; an engine without it falls back to 120 ms after the last scroll. Fresh module each time, since the branch is taken at start */
+  const run = async (withScrollend: boolean): Promise<() => number> => {
+    vi.resetModules(); vi.useFakeTimers();
+    vi.stubGlobal('ResizeObserver', FakeRO);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ borderTopLeftRadius: '12px', borderTopRightRadius: '12px', borderBottomRightRadius: '12px', borderBottomLeftRadius: '12px', getPropertyValue: () => '0.6' }) as unknown as CSSStyleDeclaration);
+    const w = window as unknown as Record<string, unknown>;
+    if (withScrollend) w['onscrollend'] = null; else delete w['onscrollend'];
+    const { squircle: sq } = await import('./squircle');
+    sq.start();
+    const card = document.createElement('div'); card.setAttribute('data-sq', ''); document.body.append(card);
+    sq.bind(card); size(card, 200, 80);
+    let top = 10; vi.spyOn(card, 'getBoundingClientRect').mockImplementation(() => ({ left: 0, top, width: 200, height: 80, right: 200, bottom: top + 80, x: 0, y: top, toJSON: () => ({}) }) as DOMRect);
+    await vi.advanceTimersByTimeAsync(600);
+    const base = sq.stats().snaps;
+    top = 33.3;
+    for (let i = 0; i < 5; i++) { document.dispatchEvent(new Event('scroll')); await vi.advanceTimersByTimeAsync(30); }
+    if (withScrollend) document.dispatchEvent(new Event('scrollend'));
+    return () => sq.stats().snaps - base;
+  };
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+  it('without scrollend: none while it scrolls, one re-snap 120 ms after the last of five scrolls', async () => {
+    const snaps = await run(false);
+    await vi.advanceTimersByTimeAsync(80);
+    expect(snaps()).toBe(0);
+    await vi.advanceTimersByTimeAsync(60);
+    expect(snaps()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(snaps()).toBe(1);
+  });
+  it('with scrollend: the scrolls re-snap nothing, the scroll end once', async () => {
+    const snaps = await run(true);
+    await vi.advanceTimersByTimeAsync(60);
+    expect(snaps()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(snaps()).toBe(1);
+  });
+});

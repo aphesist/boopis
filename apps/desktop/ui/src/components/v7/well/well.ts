@@ -1,6 +1,7 @@
 /* Well: its view (typed props to markup) and its contract. Its look is well.css, its stories and tests stand beside it
    (docs/kit/RULES.md). */
 import { scrollClass } from '../../scroll';
+import { scrollFrame } from '../scroll-frame/scroll-frame';
 import { attrs, cls, esc, glyph, kitAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
@@ -11,7 +12,7 @@ export interface WellOpts { kind?: U<'code' | 'terminal' | 'thread'>; text: stri
   /** code (2b, derived: a mod's Code): a gutter of line numbers from this one */ start?: U<number>; /** code: long lines wrap instead of scrolling */ wrap?: U<boolean> }
 export function well(o: WellOpts): string {
   const k = o.kind ?? 'code';
-  if (k === 'thread') return '<div class="k7-well"' + kitAttrs('Well', { 'data-kind': k, 'data-sq': '', 'data-sq-mode': 'frame', ...(o.attrs ?? {}) }) + '><div class="' + cls('k7-well__thread', scrollClass({ axis: 'y' })) + '" tabindex="0" role="region"' + attrs({ 'aria-label': o.label ?? 'Transcript' }) + '>' + (o.html ?? '') + '</div></div>';
+  if (k === 'thread') return '<div class="k7-well"' + kitAttrs('Well', { 'data-kind': k, 'data-sq': '', 'data-sq-mode': 'frame', ...(o.attrs ?? {}) }) + '>' + scrollFrame({ ground: 'well', class: 'k7-well__frame', body: o.html, attrs: { class: 'k7-well__thread', tabindex: '0', role: 'region', 'aria-label': o.label ?? 'Transcript' } }) + '</div>';
   /* a terminal's head: its glyph, the folder and the branch; code's (2b): the file's path alone */
   const head = k === 'terminal' ? '<div class="k7-well__head">' + glyph('terminal') + '<span class="k7-mono k7-ell">' + esc(o.path ?? '') + '</span>' + (o.branch ? '<span class="k7-mono k7-dim">' + esc(o.branch) + '</span>' : '') + '</div>'
     : o.path ? '<div class="k7-well__head"><span class="k7-mono k7-ell">' + esc(o.path) + '</span></div>' : '';

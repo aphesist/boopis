@@ -46,7 +46,7 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 .hx-side { --hx-side-w: var(--hx-side-w-to); transition: --hx-side-w var(--dur-3) var(--spring); }
 .hx-right { --hx-right-vw: var(--hx-right-vw-to); }
 .hx-view { --hx-view-left: var(--hx-view-left-to); --hx-view-right: var(--hx-view-right-to); }
-:is(.bt-scroll, .bt-new-scroll, .ss-view, .ss-col, .ssr-strip, .hx-stub-empty) { --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
+:is(.bt-scroll, .bt-new-scroll, .ss-col, .ssr-strip, .hx-stub-empty, .ss-frame > .k7-sframe__edges) { --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
 :is(.bt-col, .bt-new-col) { --hx-col-w: var(--hx-col-w-to); --hx-col-left: var(--hx-col-left-to); --hx-view-left: var(--hx-view-left-to); transition: --hx-col-w var(--dur-3) var(--spring), --hx-col-left var(--dur-3) var(--spring), --hx-view-left var(--dur-3) var(--spring); }
 .bt-composer-zone { --hx-center-x: var(--hx-center-x-to); --hx-col-w: var(--hx-col-w-to); --hx-view-left: var(--hx-view-left-to); --hx-dock-space: var(--hx-dock-space-to);
   transition: --hx-center-x var(--dur-3) var(--spring), --hx-col-w var(--dur-3) var(--spring), --hx-view-left var(--dur-3) var(--spring), --hx-dock-space var(--dur-3) var(--spring); }
@@ -54,11 +54,10 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
   transition: --hx-center-x var(--dur-3) var(--spring), --hx-col-w var(--dur-3) var(--spring), --hx-dock-space var(--dur-3) var(--spring); }
 .ss-col { --hx-col-w: var(--hx-col-w-to); transition: --hx-dock-space var(--dur-3) var(--spring), --hx-col-w var(--dur-3) var(--spring); }
 .hx-stub-composer { --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
-/* the conversations' ground strips under the composer (bots.css, session.css) are pseudo-elements: a registered property is not
-   inherited, so each strip animates its own copy of the dock's lift, like every other user of it */
-:is(.bt-room, .ss-view)::after { --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
+/* the room's ground strip under the composer (bots.css) is a pseudo-element: a registered property is not inherited, so it animates its own copy of the dock's lift */
+.bt-room::after { --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
 .hx.is-booting, .hx.is-booting *, .hx.is-resizing, .hx.is-resizing * { transition: none !important; }
-.hx:is(.is-booting, .is-resizing) :is(.bt-room, .ss-view)::after { transition: none !important; }
+.hx:is(.is-booting, .is-resizing) .bt-room::after { transition: none !important; }
 :where(.hx) button { font: inherit; color: inherit; }
 /* base rules at zero specificity, so a module's own styling always wins */
 
@@ -108,7 +107,7 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 /* list slot: one panel per tab, cross-faded */
 .hx-side__list { position: relative; flex: 1; min-height: 0; }
 .hx-list {
-  position: absolute; inset: 0;   /* a scroll area (.ui-scroll) */
+  position: absolute; inset: 0;   /* a ScrollFrame: its edges fade with it */
   opacity: 0; visibility: hidden; transform: translateX(var(--list-shift, calc(-1 * var(--sp-2))));
   transition: opacity var(--dur-out) var(--ease-out), transform var(--dur-2) var(--ease-sharp), visibility 0s linear var(--dur-2);
 }
@@ -123,7 +122,7 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 
 /* the rail: the kit's Rail, shown while the sidebar is collapsed to it */
 .hx-rail { position: absolute; inset: 0 auto 0 0; width: var(--hx-rail-w); opacity: 0; visibility: hidden; transition: opacity var(--dur-out) var(--ease-out), visibility 0s linear var(--dur-out); }
-.hx-rail > .k7-rail { min-height: 100%; }   /* the host scrolls as the kit's bare scroll area (index.html): no bar, its cut edges fade */
+#hx-rail > .k7-rail { min-height: 100%; }   /* the frame's scroller has no bar; its cut edges fade */
 .hx[data-left="rail"] .hx-rail { opacity: 1; visibility: visible; transition: opacity var(--dur-2) var(--ease-out) var(--dur-out), visibility 0s; }
 .hx[data-left="rail"] .hx-side__inner { opacity: 0; visibility: hidden; transition: opacity var(--dur-press) var(--ease-out), visibility 0s linear var(--dur-press); }
 
@@ -192,7 +191,7 @@ html[data-right-tools] :is(.hx, .hx-probe) { --right-w: min(520px, 100vw); }   /
 
 
 /* ───────────── placeholders: shown only when a module never registered (the kit's EmptyState) ───────────── */
-.hx-stub { position: absolute; inset: 0; overflow: auto; color: var(--text); }
+.hx-stub { position: absolute; inset: 0; color: var(--text); }   /* a ScrollFrame */
 .hx-stub-composer { position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--hx-dock-space) + var(--composer-gap)); width: min(var(--composer-w), calc(100% - 48px)); }
 .hx-stub-empty { position: absolute; inset: 0 0 var(--hx-dock-space); display: grid; place-content: center; justify-items: center; }
 

@@ -7,6 +7,7 @@
    an inline chip is inline-level and never makes its line taller (R-inline-1). A new component's file goes after the ones it builds on. */
 @import '../../styles/tokens.v7.css';
 @import './base.css';
+@import './scroll-frame/scroll-frame.css';   /* before the components that place a frame, so their rules win */
 /* controls */
 @import './button/button.css';
 @import './icon-button/icon-button.css';
@@ -64,7 +65,6 @@
 @import './pane/pane.css';
 @import './drawer/drawer.css';
 @import './dialog/dialog.css';
-@import './scroll-frame/scroll-frame.css';
 @import './rail/rail.css';
 @import './notch/notch.css';
 @import './sidebar-foot/sidebar-foot.css';

@@ -10,6 +10,7 @@ import { inkOrb } from '../avatar/avatar';
 import { chip } from '../chip/chip';
 import { composer } from '../composer/composer';
 import { iconButton } from '../icon-button/icon-button';
+import { scrollFrame } from '../scroll-frame/scroll-frame';
 import { statusWord } from '../status-word/status-word';
 import { attrs, esc, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
@@ -106,17 +107,19 @@ function rowHTML(o: DockOpts, sh: NotchShape, hovered: DockBot | undefined): str
 export function slabFor(sh: Pick<NotchShape, 'w' | 'h' | 'R' | 'F'>, stage: { w: number; h: number }): string {
   return slabPath(sh.w, sh.h, sh.R, sh.F, { x: (stage.w - sh.w) / 2 });
 }
+/* the panel is a ScrollFrame: its content scrolls under the head, which sticks inside the frame's own inset, and the top edge sits under it */
+const panel = (open: string, body: string): string => scrollFrame({ ground: 'dock', class: 'k7-dock__panel', frameAttrs: { 'data-open': open }, sticky: '.k7-dock__head', stickyInset: 'var(--dk-inset)', attrs: { class: 'k7-dock__scroll' }, body });
 /** the open dock's panel (above the row): the stack of asks (D03 C) or a bot's card */
 export function dockPanel(open: NonNullable<DockOpts['open']>): string {
   if (open.kind === 'stack') {
-    return '<div class="k7-dock__panel" data-open="stack"><div class="k7-dock__head"><span class="k7-dock__title">Waiting on you</span><span class="k7-dock__count k7-mono">' + open.asks.length + '</span><span class="k7-grow"></span>' + iconButton({ icon: 'close', label: 'Close', variant: 'ghost', keys: 'esc' }) + '</div>' +
-      open.asks.map((a) => askCard(a)).join('') + '</div>';
+    return panel('stack', '<div class="k7-dock__head"><span class="k7-dock__title">Waiting on you</span><span class="k7-dock__count k7-mono">' + open.asks.length + '</span><span class="k7-grow"></span>' + iconButton({ icon: 'close', label: 'Close', variant: 'ghost', keys: 'esc' }) + '</div>' +
+      open.asks.map((a) => askCard(a)).join(''));
   }
   const b = open.bot;
-  return '<div class="k7-dock__panel" data-open="card"><div class="k7-dock__head">' + orbHtml(b, { size: 28, state: b.needs ? 'needs' : undefined }) + '<span class="k7-dock__name">' + esc(b.name ?? '') + '</span>' + statusWord({ text: open.state ?? stateOf(b)[0], tone: stateOf(b)[1] }) + '<span class="k7-grow"></span>' +
+  return panel('card', '<div class="k7-dock__head">' + orbHtml(b, { size: 28, state: b.needs ? 'needs' : undefined }) + '<span class="k7-dock__name">' + esc(b.name ?? '') + '</span>' + statusWord({ text: open.state ?? stateOf(b)[0], tone: stateOf(b)[1] }) + '<span class="k7-grow"></span>' +
     iconButton({ icon: 'bots', label: 'Open in Bots', variant: 'ghost', keys: 'mod+Enter' }) + iconButton({ icon: 'close', label: 'Close', variant: 'ghost', keys: 'esc' }) + '</div>' +
     '<div class="k7-dock__log">' + dockLog(open.log, b.name ?? '') + '</div>' +
-    (open.ask ? askCard(open.ask) : '') + (open.composerHTML ?? composer({ kind: 'dock', placeholder: 'Message ' + (b.name ?? 'the bot') })) + '</div>';
+    (open.ask ? askCard(open.ask) : '') + (open.composerHTML ?? composer({ kind: 'dock', placeholder: 'Message ' + (b.name ?? 'the bot') })));
 }
 export function dock(o: DockOpts): string {
   const kind = o.kind ?? 'row';

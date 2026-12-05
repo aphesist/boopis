@@ -12,7 +12,7 @@ import { followZone, atEnd } from '../chat/follow-zone';
 import { emit, on } from '../../core/bus';
 import { el, isMac, reduced } from '../../core/dom';
 import { provide, provideDetails } from '../../core/registry';
-import { announce, card as hostCard, esc, inlineCodeHTML, kit, markdown, scrollClass } from '@boopis/ui';
+import { announce, card as hostCard, esc, inlineCodeHTML, kit, markdown } from '@boopis/ui';
 import { data } from '../../data';
 import type { AgentTurn, GateFail, ConversationEvent, FormSpec, FormStatus, SessionSummary, ThreadLine, Turn, UserTurn } from '../../data';
 import { clock } from '../../host/map';
@@ -709,16 +709,16 @@ export function mountView(root: HTMLElement): void {
   VIEW.root = root;
   ASKS.clear();
   root.classList.add('ss-view');
-  VIEW.scroll = el('div', { class: 'ss-scroll ' + scrollClass({ ground: true }) });
+  const frame = kit.scrollFrame({ class: 'ss-frame', foot: 'calc(var(--ss-comp-h, 68px) + var(--hx-dock-space, 0px) + var(--composer-bottom))', attrs: { class: 'ss-scroll' } }), scroller = (VIEW.scroll = kit.frameScroller(frame) as HTMLElement);
   VIEW.col = el('div', { class: 'ss-col', role: 'log', 'aria-label': 'Conversation' });
-  VIEW.scroll.append(VIEW.col);
-  root.replaceChildren(VIEW.scroll);
+  scroller.append(VIEW.col);
+  root.replaceChildren(frame);
   VIEW.col.addEventListener('keydown', onTurnKey);
   VIEW.col.addEventListener('contextmenu', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]'); if (t && !(e.target as Element).closest('a, input, textarea, [contenteditable="true"]') && openTurnMenu(t)) e.preventDefault(); });
   /* a reader at the thread's end stays there while what is drawn grows after it was placed (a card's swatches, a reply settling): the
      end is where the reader left it, read on every scroll */
   let pinned = true;
-  VIEW.scroll.addEventListener('scroll', () => { const sc = VIEW.scroll; if (sc) pinned = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4; }, { passive: true });
+  scroller.addEventListener('scroll', () => { pinned = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4; }, { passive: true });
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const sc = VIEW.scroll; if (pinned && sc) sc.scrollTop = sc.scrollHeight; }).observe(VIEW.col);
   wireRefs(VIEW.col, { bot: () => null });
   VIEW.col.addEventListener('focusin', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]'); if (t && e.target === t) rove(t); });

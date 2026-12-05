@@ -58,7 +58,7 @@ span.k7-composer__item { cursor: default; }
 .k7-composer__hint { color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; }
 .k7-composer + .k7-queue, .k7-queue + .k7-composer { margin-top: var(--sp-2); }
 /* ── listening (owner test 1, 16): the line is × / the wave and the words / ✓, over the box at its height, corners and width; the
-   rest of the box stays where it is under it (nothing reflows). Reduced motion: the words fade in with no blur ── */
+   rest of the box stays where it is under it (nothing reflows). Both ends fade under strips of the box's ground (no mask, R5) ── */
 .k7-composer__box { position: relative; }
 .k7-composer__listen { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--composer-pad, var(--sp-2)); border-radius: inherit;
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out), visibility 0s linear var(--dur-2); }
@@ -68,18 +68,17 @@ span.k7-composer__item { cursor: default; }
 .k7-composer__box > :not(.k7-composer__listen) { transition: opacity var(--dur-2) var(--ease-out); }
 .k7-composer[data-listening] .k7-composer__box > :not(.k7-composer__listen) { opacity: 0; pointer-events: none; }
 .k7-composer__wavebox { position: relative; flex: 1 1 auto; min-width: 0; align-self: stretch; }
-.k7-composer__wave { position: absolute; inset: var(--sp-2) 0; width: 100%; height: calc(100% - 2 * var(--sp-2)); color: color-mix(in srgb, var(--text) 55%, transparent);
-  -webkit-mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--sp-6), var(--mask-solid) calc(100% - var(--sp-6)), transparent);
-  mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--sp-6), var(--mask-solid) calc(100% - var(--sp-6)), transparent); }
-.k7-composer__heard { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--sp-1); overflow: hidden; white-space: nowrap; font-size: var(--fs-m); line-height: var(--lh-m); color: var(--text);
-  -webkit-mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--sp-6), var(--mask-solid) calc(100% - var(--sp-6)), transparent);
-  mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--sp-6), var(--mask-solid) calc(100% - var(--sp-6)), transparent); }
-.k7-composer__heard[data-overflow] { justify-content: flex-end; }   /* a long line keeps its newest words in sight; older ones slide out under the left fade */
+.k7-composer__wavebox::before, .k7-composer__wavebox::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; width: var(--sp-6); pointer-events: none; }
+.k7-composer__wavebox::before { left: 0; background: linear-gradient(to right, var(--sq-bg), transparent); }
+.k7-composer__wavebox::after { right: 0; background: linear-gradient(to left, var(--sq-bg), transparent); }
+.k7-composer__wave { position: absolute; inset: var(--sp-2) 0; width: 100%; height: calc(100% - 2 * var(--sp-2)); color: color-mix(in srgb, var(--text) 55%, transparent); }
+.k7-composer__heard { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--sp-1); overflow: hidden; white-space: nowrap; font-size: var(--fs-m); line-height: var(--lh-m); color: var(--text); }
+.k7-composer__heard[data-overflow] { justify-content: flex-end; }   /* a long line keeps its newest words in sight; older ones slide out under the left strip */
 /* with words over it the wave steps back, so the words read (it keeps moving under them) */
 .k7-composer__wave { transition: opacity var(--dur-2) var(--ease-out); }
 .k7-composer__wavebox:has(> .k7-composer__heard > *) > .k7-composer__wave { opacity: .3; }
 .k7-composer__word { flex: none; }
 .k7-composer__word[data-new] { animation: k7-word-in var(--dur-word) var(--ease-out) both; }
-@keyframes k7-word-in { from { opacity: .35; filter: blur(4px); } to { opacity: 1; filter: none; } }
+@keyframes k7-word-in { from { opacity: .35; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .k7-composer__word[data-new] { animation: k7-word-fade var(--dur-dip) linear both; } }
 @keyframes k7-word-fade { from { opacity: 0; } to { opacity: 1; } }

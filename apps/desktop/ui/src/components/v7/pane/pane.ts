@@ -6,6 +6,7 @@ import { orbHtml } from '../../orb';
 import { kitStack } from '../avatar/avatar';
 import { actions } from '../button/button';
 import { iconButton } from '../icon-button/icon-button';
+import { scrollFrame } from '../scroll-frame/scroll-frame';
 import { segmented } from '../segmented/segmented';
 import type { SegItem } from '../segmented/segmented';
 import { esc, glyph, kitAttrs } from '../util';
@@ -17,6 +18,7 @@ import { defineContract } from '../contract';
 export interface PaneOpts {
   variant?: U<'details' | 'tools' | 'session' | 'sheet'>; open?: U<boolean>; overlay?: U<boolean>; title?: U<string>; bot?: U<BotLike>; tab?: U<string>; sideChat?: U<boolean>;
   body?: U<string>; label?: U<string>; attrs?: U<Attrs>;
+  /** the body is a ScrollFrame's scroller (edges top and bottom); not yet the bot panes' and the bot sheet's, which wait for the feature track (L-scroll-13) */ frame?: U<boolean>;
   /** details of a room: its members' stack (at 32, the orbs still) heads the pane in place of one orb, and there is no Activity |
       Library (a room has no library); no board draws a room's details (an owner question): it follows a bot's */
   members?: U<readonly BotLike[]>;
@@ -38,7 +40,8 @@ export interface PaneOpts {
 export function pane(o: PaneOpts): string {
   const v = o.variant ?? 'details';
   const a = kitAttrs('Pane', { 'data-variant': v, 'data-open': o.open === false ? null : '', 'data-overlay': o.overlay ? '' : null, role: 'complementary', 'aria-label': o.label ?? (v === 'tools' ? 'Tools' : 'Details'), ...(o.attrs ?? {}) });
-  const body = '<div class="k7-pane__body">' + (o.body ?? '') + '</div></aside>';
+  const framed = !o.frame ? '' : scrollFrame({ ground: 'pane', class: 'k7-pane__frame', body: o.body, attrs: { class: 'k7-pane__body' } });
+  const body = (o.frame ? framed : '<div class="k7-pane__body">' + (o.body ?? '') + '</div>') + '</aside>';
   if (v === 'tools') {
     const four: SegItem[] = [{ value: 'diff', label: 'Diff' }, { value: 'files', label: 'Files' }, { value: 'terminal', label: 'Terminal' }, { value: 'pr', label: 'PR' }];
     const tabs: SegItem[] = [...four.filter((t) => !o.fixed || (o.fixed as readonly string[]).includes(t.value)), ...(o.sideChat ? [{ value: 'chat', label: 'Side chat' }] : []), ...(o.extra ?? [])];
@@ -50,7 +53,7 @@ export function pane(o: PaneOpts): string {
     /* a settings sheet: the title at the start and the close at the end, a scrolling body, the actions at the foot */
     return '<aside class="k7-pane"' + a + '><div class="k7-pane__head"><div class="k7-pane__title"><h2 class="k7-pane__name">' + esc(o.title ?? '') + '</h2>' +
       iconButton({ icon: 'close', label: o.closeLabel ?? 'Close', variant: 'tinted', ...(o.closeKeys ? { keys: o.closeKeys } : {}), attrs: { 'data-pane-close': '' } }) + '</div></div>' +
-      '<div class="k7-pane__body ' + scrollClass() + '">' + (o.body ?? '') + '</div>' + (o.foot ? '<div class="k7-pane__foot">' + actions({ buttonsHTML: o.foot }) + '</div>' : '') + '</aside>';
+      (o.frame ? framed : '<div class="k7-pane__body ' + scrollClass() + '">' + (o.body ?? '') + '</div>') + (o.foot ? '<div class="k7-pane__foot">' + actions({ buttonsHTML: o.foot }) + '</div>' : '') + '</aside>';
   }
   if (v === 'session') {
     const where = (o.folder ? glyph('folder') + '<span class="k7-mono k7-ell">' + esc(o.folder) + '</span>' : '') + (o.branch ? glyph('fork') + '<span class="k7-mono k7-ell">' + esc(o.branch) + '</span>' : '');
@@ -81,6 +84,7 @@ export const contract = defineContract<PaneOpts>({
     tab: 'the tab chosen (Activity, Library; or a tool)',
     sideChat: 'tools: a Side chat tab',
     body: 'what it holds, as markup',
+    frame: 'the body is a ScrollFrame scroller; off (the default) keeps the plain body, and the sheet\'s masked one',
     label: 'its accessible name',
     attrs: 'extra attributes on its root: the app\'s handles (an id, data-*, aria-*)',
     members: 'a room\'s details: its members\' stack heads it',

@@ -3,7 +3,7 @@
 import { kit } from '@boopis/ui';
 import { read, write } from '../../../core/frame';
 import { patch } from '../../../core/morph';
-import { fill, frames, stage } from '../../story';
+import { fill, frames, settled, stage } from '../../story';
 import type { Story } from '../../types';
 
 const cmp = (id: string, title: string, covers: string[], states: Story['states']): Story => ({ id: 'components/' + id, title, area: 'components', kind: 'component', covers, states });
@@ -91,32 +91,32 @@ export default [
     }, { width: 320 })
   }),
   cmp('presence', 'Presence', ['primitive:presence'], {
-    typical: stage(['typical'], async ({ root }) => { const s = shown(root); await Promise.all(s.items.map((it) => kit.presence(it, true))); }, { width: 420, interact: TOGGLE, note: 'in from scale .97 and opacity 0 on the person\'s spring' }),
+    typical: stage(['typical'], async ({ root }) => { const s = shown(root); await settled(root, Promise.all(s.items.map((it) => kit.presence(it, true)))); }, { width: 420, interact: TOGGLE, note: 'in from scale .97 and opacity 0 on the person\'s spring' }),
     'put away': stage(['empty'], async ({ root }) => {
       const s = shown(root);
-      await Promise.all(s.items.map((it) => kit.presence(it, true)));
-      await Promise.all(s.items.map((it) => kit.presence(it, false)));
+      await settled(root, Promise.all(s.items.map((it) => kit.presence(it, true))));
+      await settled(root, Promise.all(s.items.map((it) => kit.presence(it, false))));
     }, { width: 420, note: 'hidden only once its exit has ended (R4)' }),
     'turned back mid-way': stage(['variant'], async ({ root }) => {
       const s = shown(root), it = s.items[0] as HTMLElement;
-      await kit.presence(it, true);
+      await settled(root, kit.presence(it, true));
       void kit.presence(it, false);
       await frames(4);
-      await kit.presence(it, true);
+      await settled(root, kit.presence(it, true));
     }, { width: 420, note: 'turned back four frames into its exit: it goes on from where it is, never hidden' }),
-    long: stage(['long'], async ({ root }) => { const s = shown(root, 8); await Promise.all(s.items.map((it) => kit.presence(it, true))); }, { width: 420 })
+    long: stage(['long'], async ({ root }) => { const s = shown(root, 8); await settled(root, Promise.all(s.items.map((it) => kit.presence(it, true)))); }, { width: 420 })
   }),
   cmp('flip', 'Flip', ['primitive:flip'], {
-    typical: stage(['typical'], async ({ root }) => { const r = rows(root, NAMES); await kit.flip(r.items, toTop(r.box)); }, { width: 320, interact: MOVE, note: 'the last row moved to the top: every row springs from its old box' }),
+    typical: stage(['typical'], async ({ root }) => { const r = rows(root, NAMES); await settled(root, kit.flip(r.items, toTop(r.box))); }, { width: 320, interact: MOVE, note: 'the last row moved to the top: every row springs from its old box' }),
     'reversed mid-way': stage(['variant'], async ({ root }) => {
       const r = rows(root, NAMES);
       const there = kit.flip(r.items, toTop(r.box));
       await frames(4);
-      await Promise.all([there, kit.flip(r.items, () => { r.box.append(r.box.firstElementChild as Node); })]);
+      await settled(root, Promise.all([there, kit.flip(r.items, () => { r.box.append(r.box.firstElementChild as Node); })]));
     }, { width: 320, note: 'turned back four frames in: it goes on from where it is, with its velocity (L-motion-4)' }),
     long: stage(['long'], async ({ root }) => {
       const r = rows(root, Array.from({ length: 24 }, (_, i) => (NAMES[i % NAMES.length] ?? '') + ' ' + String(i + 1)), true);
-      await kit.flip(r.items, toTop(r.box));
+      await settled(root, kit.flip(r.items, toTop(r.box)));
     }, { width: 480 })
   }),
   cmp('layout-scheduler', 'Layout scheduler', ['primitive:frame'], {

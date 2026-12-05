@@ -29,6 +29,16 @@ export const VARIANTS = {
   'no-transitions': { css: '*, *::before, *::after { transition: none !important; }' },
   'no-dock': { css: '#hx-dock { display: none !important; }' },
   'no-resnap': { js: noResnap },
+  /* P3 scroll: every ScrollFrame's edges and foot off, to price them */
+  /* the Settings page and the Store body by position instead of as a grid item of their frame (J8, J13) */
+  'page-abs': { css: '.k7-dialog__frame > .k7-sframe__scroller { position: absolute !important; inset: 0 !important; }' },
+  /* J8: the Settings page as a plain scroller again (no .ui-scroll: no edge flags, no bar fade) */
+  'page-plain': { js: "new MutationObserver(() => { for (const e of document.querySelectorAll('.k7-dialog__page.ui-scroll')) { e.classList.remove('ui-scroll'); e.style.overflowY = 'auto'; } }).observe(document.documentElement, { childList: true, subtree: true });" },
+  /* J8 bisect (P3 scroll): what the migration put around the screens behind Settings, one off at a time */
+  'no-side-frames': { css: '.hx-list, .hx-rail { display: none !important; }' },
+  'no-chat-frame': { css: '.ss-frame { display: none !important; }' },
+  'no-frame-radius': { css: '.k7-sframe { border-radius: 0 !important; }' },
+  'no-edges': { css: '.k7-sframe__edges { display: none !important; }' },
   /* --sb-a (scroll.css) held at one value, so its inherited transition never runs: the thumb stays drawn */
   'no-sb-alpha': { css: ':where(.ui-scroll, .k7-field__input, .k7-composer__text), :where(.ui-scroll) > * { --sb-a: 1 !important; }' },
   /* a fake regression, to prove the Q4 check fails: 30 ms of busy script on every click of the title pill (J6's panel toggle) */

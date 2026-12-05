@@ -45,3 +45,15 @@ export function forced(base: State, sel: string, tagSuffix = true): Record<strin
 }
 /** a wait for the next frames */
 export const frames = (n = 2): Promise<void> => new Promise((r) => { const f = (): void => { if (--n <= 0) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
+/** a motion settled without the page's clock: each frame every animation under `root` is finished until `p` resolves. lab:orbs runs on a
+    paused clock, where an end that waits on real time never comes; the state is then its end, as a still */
+export async function settled<T>(root: HTMLElement, p: Promise<T>): Promise<T> {
+  let done = false;
+  void p.then(() => { done = true; }, () => { done = true; });
+  for (let i = 0; i < 30 && !done; i++) {
+    await frames(1);
+    for (const a of root.getAnimations({ subtree: true })) if (a.playState !== 'finished') { try { a.finish(); } catch { /* an endless one: left as it is */ } }
+    await Promise.resolve();
+  }
+  return p;
+}

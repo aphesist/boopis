@@ -30,14 +30,14 @@
   "h": 560
  },
  "every-ground@dark": {
-  "sha": "2f0c918c55d6046c21064f833a6cc4adf8a047ff",
+  "sha": "db279bc302365e5c79e9584be0dc81dc77cbb194",
   "w": 984,
-  "h": 872
+  "h": 1304
  },
  "every-ground@light": {
-  "sha": "d909690bdcd5499d3b905dd60971f707ea424c0c",
+  "sha": "3711385d7f5d8bcf506a095ec80e3761b73dd02b",
   "w": 984,
-  "h": 872
+  "h": 1304
  },
  "long@dark": {
   "sha": "218966ebb989bfe40cb272bfb8c7ce0106f5157b",

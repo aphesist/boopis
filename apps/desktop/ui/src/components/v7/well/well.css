@@ -20,9 +20,9 @@
 
 /* ── Well, a thread (6e, derived: a handed-off task's transcript): the deepest surface, the words in 12 on the code's inset, its turns
    8 apart, at most 240 tall then it scrolls ── */
-.k7-well__thread { display: flex; flex-direction: column; gap: var(--sp-2); max-height: var(--well-thread-h); padding: var(--gap-row) var(--sp-3); font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); overflow-y: auto; overscroll-behavior: contain; border-radius: inherit; }
+.k7-well__thread { display: flex; flex-direction: column; gap: var(--sp-2); max-height: var(--well-thread-h); padding: var(--gap-row) var(--sp-3); font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); border-radius: inherit; }
 .k7-well__thread:focus-visible { outline: none; }
-.k7-well:has(> .k7-well__thread:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.k7-well:has(.k7-well__thread:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
 .k7-well__thread p { margin: 0; overflow-wrap: anywhere; }
 .k7-well__thread [data-role="user"] { color: var(--text); }
 .k7-well__thread .k7-steps { margin: 0; }

@@ -50,7 +50,7 @@
 
 /* an open panel stands above the row at the height the shape gives it, and fades with the shape (index.ts `paintSlab`); one that is not
    shown takes no pointer */
-.dk .k7-dock__panel { height: var(--dk-ph, var(--dk-panel)); overflow-x: hidden; pointer-events: auto; }
+.dk .k7-dock__panel { height: var(--dk-ph, var(--dk-panel)); pointer-events: auto; }
 .dk .k7-dock__panel[data-gone], .dk .k7-dock__panel[data-shown="no"] { pointer-events: none; }
 .dk .k7-dock__panel .dk-composer-slot, .dk .k7-dock__panel .dk-composer { flex: none; }
 

@@ -141,7 +141,7 @@ export const kitVariants = {
 /** a Menu opened against an anchor: one open at a time, placed by place.ts, Esc or an outside press closes it and focus returns
     (layer.ts); choosing a row fires ui:select {value} on the menu (cancelable) and closes it, a quick menu's check toggles in place */
 function openMenu(anchor: HTMLElement, o: MenuOpts & { place?: 'above' | 'below'; align?: 'start' | 'end' | 'center'; onSelect?: (value: string) => void }): HTMLElement | null {
-  const node = wire(frag(menu({ ...o, attrs: { ...(o.attrs ?? {}), 'data-floating': '' } })));
+  const node = wire(frag(menu({ ...o, frame: true, attrs: { ...(o.attrs ?? {}), 'data-floating': '' } })));
   if (!layer.open(anchor, node, { place: o.place, align: o.align })) return null;
   node.addEventListener('click', (e) => {
     const r = (e.target as Element).closest<HTMLElement>('[data-kit~="MenuRow"], [data-kit~="OptionRow"]');
