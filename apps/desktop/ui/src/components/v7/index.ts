@@ -90,7 +90,7 @@ import { closeDialog, openDialog } from './dialog/presence';
 import { rail } from './rail/rail';
 import { sidebarFoot } from './sidebar-foot/sidebar-foot';
 import { notch } from './notch/notch';
-import { dock, dockAsk, dockCap, dockLabels, dockLog, dockMore, dockOrb, dockPanel, fontsIn, forgetWidths, openHeight, slabFor, DOCK_GEOMETRY } from './dock/dock';
+import { dock, dockAsk, dockCap, dockLabels, dockLog, dockMore, dockOrb, dockPanel, fontsIn, forgetWidths, measureIn, openHeight, preloadFonts, slabFor, DOCK_GEOMETRY } from './dock/dock';
 import { placeDock } from './dock/behaviour';
 import { cardHeight, fitRow, notchShape, slotRoomLeft } from './dock/shape';
 
@@ -207,7 +207,7 @@ const modViewCheck = (tree: unknown): { ok: true } | { ok: false; reason: string
 export const kit = {
   html, ...factories, fitField, setBusy, composerInsert, composerInsertChip, composerChips, composerMarks, composerRunning, composerSet, composerUndo, composerDropping, composerDictation, composerDictate, hoverBeside, hoverActions: actionsMenu, mentions, frameScroller, edgeLook, applyEdgeLook, section, dockGeometry: DOCK_GEOMETRY,
   /** the Dock's parts as markup, for the app's live dock, which keeps its orbs connected and writes each part in place */
-  dockParts: { slab: slabPath, slabFor, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel, log: dockLog, shape: notchShape, fit: fitRow, cardHeight, openHeight, place: placeDock, labels: dockLabels, forgetWidths, fontsIn, slotRoomLeft }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
+  dockParts: { slab: slabPath, slabFor, orb: dockOrb, cap: dockCap, ask: dockAsk, more: dockMore, panel: dockPanel, log: dockLog, shape: notchShape, fit: fitRow, cardHeight, openHeight, place: placeDock, labels: dockLabels, forgetWidths, fontsIn, measureIn, preloadFonts, slotRoomLeft }, wire, wireHold, wireMenu, markReveal, openMenu, openNotice, closeMenu: () => layer.close(), applyTheme, deriveAccent, botFill, notify, notifyText, notifyQueued, notifyDismiss, notifyReset, keyNames, variants: kitVariants, on, emit,
   /** the wrong-entry shake (L-motion-13): a failed submit shakes each wrong field's red-edged part, every time */
   shake,
   /** slide a group's SelectedMark tile to an item chosen from code (one marked from code is placed at once otherwise) */

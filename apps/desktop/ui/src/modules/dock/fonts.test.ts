@@ -7,18 +7,20 @@ import { registered } from '../../core/registry';
 import { setState } from '../../core/state';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
+import { kit } from '@boopis/ui';
 import { forgetDock } from './index';
 
 let loaded = false, arrive = (): void => undefined;
 let fonts: { check: () => boolean; load: () => Promise<unknown>; addEventListener: (type: string, fn: () => void) => void };
 const done: (() => void)[] = [];
 const animate = Element.prototype.animate;
+/* one canvas for the file (the kit keeps the first it gets); the loaded faces are wider than the fallback, as Geist is */
+const drawnIn: string[] = [];
+const ctx = { set font(f: string) { drawnIn.push(f); }, measureText: (t: string) => ({ width: t.length * (loaded ? 8 : 7) }) };
 beforeEach(() => {
-  loaded = false; done.length = 0;
+  loaded = false; done.length = 0; kit.dockParts.measureIn(null);
   vi.useFakeTimers();
   vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
-  /* the loaded faces are wider than the fallback, as Geist is */
-  const ctx = { font: '', measureText: (t: string) => ({ width: t.length * (loaded ? 8 : 7) }) };
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
   const arrived = new Promise<void>((r) => { arrive = r; });
   fonts = { check: () => loaded, load: () => arrived.then(() => []), addEventListener: (type, fn) => { if (type === 'loadingdone') done.push(fn); } };
@@ -98,4 +100,18 @@ it('a first bot arriving during the wait: the dock ends visible, with the bot in
   await vi.advanceTimersByTimeAsync(1500);
   expect(shown(dock)).toBe(true);
   expect(dock.querySelector('.k7-dock__orb:not([data-out])')).not.toBeNull();
+});
+
+it('measures the end slots in the family the dock draws in, never the page root\'s', async () => {
+  loaded = true;
+  document.documentElement.style.setProperty('--sans', '"Libre Franklin", sans-serif');
+  const style = document.createElement('style');
+  style.textContent = '.k7-dock { font-family: Geist, system-ui, sans-serif; }';
+  document.head.appendChild(style);
+  drawnIn.length = 0;
+  const { dock } = mountDock();
+  expect(dock.querySelector('.k7-dock__ask')).not.toBeNull();   /* an end slot was measured */
+  expect(drawnIn.length).toBeGreaterThan(0);
+  expect(drawnIn.every((f) => f.endsWith('px Geist, system-ui, sans-serif'))).toBe(true);
+  style.remove(); document.documentElement.style.removeProperty('--sans');
 });
