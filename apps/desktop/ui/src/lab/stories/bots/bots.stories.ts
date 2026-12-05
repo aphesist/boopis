@@ -161,6 +161,9 @@ const sheet: Story = {
 };
 
 /* the kit Dialog's close: a 28 capsule 10 in from its 20 corner, as the kit draws it (dialog.css, R-corner-9; S23's form dialog), drawn in place */
+/* the name field takes the focus 60 ms after New group opens, and whether its ring was drawn at the shot differed by run (a story run
+   drew none, the area run drew it: 100 px of the thumbnail): the ring is forced, as the field has the focus (L-bots-1) */
+const NAME_RING = [{ sel: '#hx-view-bots .bt-new:not([hidden]) [data-group-name]', state: 'focus' as const }];
 const DIALOG_CLOSE = { concentric: 'the kit Dialog\'s close, a 28 capsule 10 in from its 20 corner (dialog.css, R-corner-9)' };
 /* New bot (the owner, 29 November 2026; 4 December: a popup to name it and choose its look): every way into New bot opens a small centred
    Dialog first (its orb, the Name, the Look); Create makes the bot and opens its chat on the bot's head, its greeting and the first card; an
@@ -285,11 +288,11 @@ const groupDetails: Story = {
 const newGroup: Story = {
   id: 'bots/new-group', title: 'New group', area: 'bots', kind: 'surface', covers: ['surface:bots-new-group'], scope: '#hx-view-bots', mock: MOCK,
   states: {
-    typical: st(['typical', 'owner'], grp, async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(500); }, { allow: DIALOG_CLOSE }),
-    'members picked': st(['variant', 'owner'], grp, async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(400); for (const n of [...document.querySelectorAll<HTMLElement>('#hx-view-bots [data-member]')].slice(0, 3)) n.click(); const name = document.querySelector<HTMLInputElement>('#hx-view-bots .bt-new:not([hidden]) [data-group-name]'); if (name) name.value = 'release crew'; await c.wait(300); }, { allow: DIALOG_CLOSE }),
+    typical: st(['typical', 'owner'], grp, async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(500); }, { allow: DIALOG_CLOSE, force: NAME_RING }),
+    'members picked': st(['variant', 'owner'], grp, async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(400); for (const n of [...document.querySelectorAll<HTMLElement>('#hx-view-bots [data-member]')].slice(0, 3)) n.click(); const name = document.querySelector<HTMLInputElement>('#hx-view-bots .bt-new:not([hidden]) [data-group-name]'); if (name) name.value = 'release crew'; await c.wait(300); }, { allow: DIALOG_CLOSE, force: NAME_RING }),
     'changing the members': st(['variant'], grp, async (c) => { await withDetails(openGroup)(c); await c.click('#hx-right-bots [data-room="members"]'); await c.wait(400); }, { allow: DIALOG_CLOSE }),
-    'only one bot': st(['empty'], { bots: 'one' }, async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(500); }, { allow: DIALOG_CLOSE }),
-    'group chat is off': st(['error'], { patch: (p) => ({ ...p, groups: { ...p.groups, note: () => 'Restart boopis to start group chat.' } }) }, async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(500); }, { allow: DIALOG_CLOSE })
+    'only one bot': st(['empty'], { bots: 'one' }, async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(500); }, { allow: DIALOG_CLOSE, force: NAME_RING }),
+    'group chat is off': st(['error'], { patch: (p) => ({ ...p, groups: { ...p.groups, note: () => 'Restart boopis to start group chat.' } }) }, async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(500); }, { allow: DIALOG_CLOSE, force: NAME_RING })
   }
 };
 

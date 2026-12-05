@@ -20,82 +20,82 @@
   "h": 856
  },
  "group-chat-is-off@bone": {
-  "sha": "80b3ea94f2da0cd8d2eef6a1ef4512f9c8185618",
+  "sha": "5c2f143afaa9769cc770ab477b4e8fdacbdcf38f",
   "w": 1152,
   "h": 856
  },
  "group-chat-is-off@catalog": {
-  "sha": "9b04a32c0a82f2972013295c4df99da7c2f4bd3f",
+  "sha": "f1f37905175d8a46d3932aa58aef0ac62a04ca56",
   "w": 1152,
   "h": 856
  },
  "group-chat-is-off@graphite": {
-  "sha": "9b04a32c0a82f2972013295c4df99da7c2f4bd3f",
+  "sha": "f1f37905175d8a46d3932aa58aef0ac62a04ca56",
   "w": 1152,
   "h": 856
  },
  "group-chat-is-off@typewriter": {
-  "sha": "9b04a32c0a82f2972013295c4df99da7c2f4bd3f",
+  "sha": "f1f37905175d8a46d3932aa58aef0ac62a04ca56",
   "w": 1152,
   "h": 856
  },
  "members-picked@bone": {
-  "sha": "4c0a461d4064fc66d0519c1c7530e53ee95155d2",
+  "sha": "eb15b00a0954c0c45f62f7dd74d31442edb4599b",
   "w": 1152,
   "h": 856
  },
  "members-picked@catalog": {
-  "sha": "6ecb44d8eadc5c3f33bca367cbdf9ff2ba3ceadb",
+  "sha": "2cb0d737bbd07873055d3fd4d24eeb55940dea51",
   "w": 1152,
   "h": 856
  },
  "members-picked@graphite": {
-  "sha": "6ecb44d8eadc5c3f33bca367cbdf9ff2ba3ceadb",
+  "sha": "2cb0d737bbd07873055d3fd4d24eeb55940dea51",
   "w": 1152,
   "h": 856
  },
  "members-picked@typewriter": {
-  "sha": "6ecb44d8eadc5c3f33bca367cbdf9ff2ba3ceadb",
+  "sha": "2cb0d737bbd07873055d3fd4d24eeb55940dea51",
   "w": 1152,
   "h": 856
  },
  "only-one-bot@bone": {
-  "sha": "23516e55460c92d2d5ee697ba12aa175596993e4",
+  "sha": "715897bdc52a73e3c2deb41e246e7e4c653b5bd9",
   "w": 1152,
   "h": 856
  },
  "only-one-bot@catalog": {
-  "sha": "100374b7684d824ef6000b671b781645248404d2",
+  "sha": "13ce844df7b66620a85b673ac5f9146e4ce96496",
   "w": 1152,
   "h": 856
  },
  "only-one-bot@graphite": {
-  "sha": "100374b7684d824ef6000b671b781645248404d2",
+  "sha": "13ce844df7b66620a85b673ac5f9146e4ce96496",
   "w": 1152,
   "h": 856
  },
  "only-one-bot@typewriter": {
-  "sha": "100374b7684d824ef6000b671b781645248404d2",
+  "sha": "13ce844df7b66620a85b673ac5f9146e4ce96496",
   "w": 1152,
   "h": 856
  },
  "typical@bone": {
-  "sha": "adef3a356b0f6d770d03792beaf37eb59e6d30a0",
+  "sha": "346f0c7ceabb9e1dc03169a7a75aeac2726bbe08",
   "w": 1152,
   "h": 856
  },
  "typical@catalog": {
-  "sha": "d4049b3229324802e515c4b00eb577e238801441",
+  "sha": "312195bbc579ccd718deafb0f4d648056ebc9152",
   "w": 1152,
   "h": 856
  },
  "typical@graphite": {
-  "sha": "d4049b3229324802e515c4b00eb577e238801441",
+  "sha": "312195bbc579ccd718deafb0f4d648056ebc9152",
   "w": 1152,
   "h": 856
  },
  "typical@typewriter": {
-  "sha": "d4049b3229324802e515c4b00eb577e238801441",
+  "sha": "312195bbc579ccd718deafb0f4d648056ebc9152",
   "w": 1152,
   "h": 856
  }
