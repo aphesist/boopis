@@ -82,6 +82,14 @@ export function planBody(p: TeamPlan, bots: readonly LeadBot[], o: { permanent?:
   return { fields, sub: p.nothingLeft ? NOTHING_LEFT : said, word, retry: p.state === 'failed' && !p.nothingLeft && !!o.canRetry, ...(counts ? { countdown: counts } : {}) };
 }
 
+/** what the boopis bot says it is doing while a plan applies (O-M4's line: "Making kai"), from the host's own steps; nothing is guessed */
+export function buildPhrase(p: TeamPlan): string {
+  const ev = EV.get(p.hash), stateOf = (a: TeamPlan['actions'][number], i: number): string | undefined => ev?.get(a.id ?? 'a' + String(i))?.state ?? a.state;
+  const a = p.actions.find((x, i) => stateOf(x, i) === 'making');
+  if (!a) return p.actions.some((x, i) => stateOf(x, i) === 'made') ? 'Finishing the build' : 'Starting the build';
+  const bot = a.kind === 'create_bot' || (!a.kind && a.mark === '+' && !/\s/.test(a.target));
+  return (bot ? 'Making ' : a.mark === '-' ? 'Removing ' : a.mark === '~' ? 'Changing ' : 'Adding ') + nameOf(a);
+}
 /** after a card is drawn or patched: each row's orb takes its action's face in place (making works, made holds the done eyes, failed) */
 export function followRows(root: ParentNode): void {
   for (const row of root.querySelectorAll<HTMLElement>('[data-kit-part~="PlanRow"][data-state]')) {

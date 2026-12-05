@@ -1,19 +1,17 @@
 /* The New bot popup (the owner, 4 December 2026: "there's no bot creation popup anymore ... i can't name it, i can't choose its shape, color,
    nothing"; earlier: "more like grokbot, less going on"): a small centred kit Dialog that every way into New bot opens first. Three things
-   and no more: the bot's orb, its Name (a rolled one is there, a dice and Alt+R roll another) and its Look (the look picker, a rolled look no
-   other bot wears is chosen, a dice rolls both). No description (boopis writes it from the interview) and no model (the default, as before).
+   and no more: the bot's orb, its Name (a rolled one is there) and its Look (the look picker, a rolled look no other bot wears is chosen),
+   each changed by hand (owner, 4 December). No description (boopis writes it from the interview) and no model (the default, as before).
 
    The orb at the top is the one orb of the dialog: a look change writes the orb's own attributes, so it morphs and is never drawn again.
    Create keeps its size while the bot is made (`setBusy`), the fields locked; on failure the dialog stays, with one red line and "Try again".
    This file draws and answers the dialog; making the bot and handing over to its chat are new-bot.ts's. */
-import { announce, kit, oc, paintLook, rollLook } from '@boopis/ui';
+import { kit, oc, paintLook } from '@boopis/ui';
 import { el, frag } from '../../core/dom';
-import { data } from '../../data';
 import { gentleFollow, orbEl, orbWork } from './orbs';
-import { lookPicker, lookWords, offeredShapes } from './look-picker';
+import { lookPicker } from './look-picker';
 import type { LookValue } from './look-picker';
-import { botNames, isRollKey } from './names';
-import { S } from './model';
+import { botNames } from './names';
 
 /** a bot's name stops here (the old form's limit) */
 export const NAME_MAX = 60;
@@ -49,7 +47,6 @@ function host(): HTMLDialogElement {
 }
 const FOCUSABLE = 'button, input, [role="radio"], [tabindex]';
 const takenName = (name: string): boolean => botNames.taken(name);
-const bots = (): ReadonlyArray<{ id: string; name: string; shape: string; color: string }> => (S.bots.length ? S.bots : data().bots.snapshot().bots) as never;
 
 let live: NewBotDialog | null = null;
 
@@ -68,16 +65,13 @@ export function openNewBotDialog(o: NewBotDialogOpts): NewBotDialog {
   const follow = gentleFollow(() => preview, 0.55);
 
   const nameF = kit.wire(frag(kit.html.field({ id: 'bt-nb-name', label: 'Name', placeholder: 'Name your bot', value: o.name,
-    end: kit.html.iconButton({ icon: 'dice', label: 'Roll a name', keys: 'alt+R', variant: 'ghost', attrs: { 'data-dice': '', 'aria-keyshortcuts': 'Alt+R' } }),
-    attrs: { maxlength: String(NAME_MAX), autocomplete: 'off', spellcheck: 'false', 'aria-keyshortcuts': 'Alt+R', 'data-new-name': '' } })));
+    attrs: { maxlength: String(NAME_MAX), autocomplete: 'off', spellcheck: 'false', 'data-new-name': '' } })));
   const nameIn = nameF.querySelector<HTMLInputElement>('input') as HTMLInputElement;
-  const nameDice = nameF.querySelector<HTMLButtonElement>('[data-dice]') as HTMLButtonElement;
   const taken = el('p', { class: 'k7-field__error', id: 'bt-nb-name-err', hidden: true });
   nameF.append(taken);
 
-  const lookDice = kit.iconButton({ icon: 'dice', label: 'Surprise me with a colour and shape', tip: 'Surprise me', variant: 'ghost', attrs: { 'data-look-dice': '' } });
   const picker = lookPicker({
-    value: look, class: 'bt-look--dialog', aside: lookDice, both: true,
+    value: look, class: 'bt-look--dialog', both: true,
     onPick: (what, now) => {
       if (what === 'shape') { follow.faceOn(560); show(now); oc(preview, 'poke', 0.5, { react: false }); }
       else { show(now); oc(preview, 'blink'); }
@@ -118,25 +112,9 @@ export function openNewBotDialog(o: NewBotDialogOpts): NewBotDialog {
     orbWork(preview, on ? 'compute' : null);   /* the bot is being made: its orb works (grid eyes and a spin) */
     if (on) create.focus({ preventScroll: true });   /* the Button keeps the focus while the fields lock */
     nameIn.readOnly = on; nameIn.toggleAttribute('data-locked', on);
-    for (const b of [nameDice, lookDice] as HTMLElement[]) { if (on) b.setAttribute('disabled', ''); else b.removeAttribute('disabled'); }
     picker.el.toggleAttribute('inert', on);
     off(cancel, on); if (close) { if (on) close.setAttribute('disabled', ''); else close.removeAttribute('disabled'); }
     if (!on) check();
-  }
-  function rollName(): void {
-    if (busy) return;
-    const name = botNames.pick({ avoid: nameIn.value });
-    nameIn.value = name; check();
-    announce('Name: ' + name);
-  }
-  function rollLookNow(): void {
-    if (busy) return;
-    const lk = rollLook({ shapes: offeredShapes(), taken: bots(), avoid: look });
-    const reshape = lk.shape !== look.shape;
-    if (reshape) follow.faceOn(560);
-    picker.set(lk); show(lk);
-    if (reshape) oc(preview, 'poke', 0.5, { react: false }); else oc(preview, 'blink');
-    announce('Look: ' + lookWords(lk));
   }
   function make(): void {
     if (busy || !check()) return;
@@ -162,7 +140,6 @@ export function openNewBotDialog(o: NewBotDialogOpts): NewBotDialog {
   const onCancel = (e: Event): void => { e.preventDefault(); leave(); };   /* Esc: the dialog leaves through `leave`, never by itself */
   const onClick = (e: MouseEvent): void => { if (e.target === d) leave(); };   /* a press on the backdrop */
   function onKey(e: KeyboardEvent): void {
-    if (isRollKey(e)) { e.preventDefault(); e.stopPropagation(); rollName(); return; }
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); leave(); return; }
     const t = e.target as HTMLElement;
     if (e.key === 'Enter' && !e.isComposing && !e.repeat && (t === nameIn || t.matches('[role="radio"]'))) { e.preventDefault(); make(); return; }
@@ -176,8 +153,6 @@ export function openNewBotDialog(o: NewBotDialogOpts): NewBotDialog {
   }
 
   nameIn.addEventListener('input', () => { check(); });
-  nameDice.addEventListener('click', () => { rollName(); nameIn.focus({ preventScroll: true }); });
-  lookDice.addEventListener('click', () => { rollLookNow(); });
   create.addEventListener('click', () => { make(); });
   cancel.addEventListener('click', () => { leave(); });
   close?.addEventListener('click', () => { leave(); });

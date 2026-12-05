@@ -104,7 +104,7 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
     openNew();
     const orb = q('#hx-new-bot .bt-nb__orb orb-avatar');
     const was = String(orb.getAttribute('shape')) + String(orb.getAttribute('color'));
-    q('[data-look-dice]').click();
+    q('#hx-new-bot [data-look-kind="colour"] [role="radio"]:not([aria-checked="true"])').click();
     expect(q('#hx-new-bot .bt-nb__orb orb-avatar')).toBe(orb);
     expect(String(orb.getAttribute('shape')) + String(orb.getAttribute('color'))).not.toBe(was);
   });
@@ -143,16 +143,6 @@ describe('New bot: a popup first, then the bot made with what was chosen', () =>
     expect(q('#hx-new-bot .k7-field__error').hidden).toBe(true);
     nameIn().value = 'Maple'; nameIn().dispatchEvent(new Event('input'));
     expect(create().hasAttribute('aria-disabled')).toBe(false);
-  });
-  it('the dice and Alt+R roll another name', () => {
-    openNew();
-    const first = nameIn().value;
-    q('#hx-new-bot [data-dice]').click();
-    expect(nameIn().value).not.toBe(first);
-    const second = nameIn().value;
-    nameIn().dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', altKey: true, bubbles: true }));
-    expect(nameIn().value).not.toBe(second);
-    expect(NAME_POOL).toContain(nameIn().value);
   });
   it('Enter creates', async () => {
     openNew();

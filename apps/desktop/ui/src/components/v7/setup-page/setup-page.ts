@@ -3,6 +3,8 @@
 import { avatar } from '../avatar/avatar';
 import { button } from '../button/button';
 import { iconButton } from '../icon-button/icon-button';
+import { progress } from '../progress/progress';
+import type { ProgressAmount } from '../progress/progress';
 import { attrs, esc, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
@@ -22,24 +24,28 @@ export interface SetupPageOpts {
   /** a Notice over the body (offline), as kit markup: it takes its own room, so what is under it stands lower */ noticeHTML?: U<string>;
   /** what went wrong with what the person just did (a key the provider refused): one line of plain red text, centred under the actions, taking no room above them, so nothing the person is looking at moves (QA G4); a live region */ error?: U<string>;
   actions?: U<readonly SetupAction[]>;
-  /** in place of the actions: what is happening, with its figure ("Getting boopis ready", "62%") */ status?: U<{ text: string; figure?: U<string> }>;
+  /** in place of the actions: what is happening, and how far it has come as a Progress bar (null while nothing is known) with its
+      caption ("62%"); while it shows, the mark works beside it, in its working (grid) eyes in place of the pointer's follow (L-onboard-1) */ status?: U<{ text: string; progress?: U<ProgressAmount>; caption?: U<string> }>;
   /** the quiet way out at the foot's start ("Skip setup", "Finish later") */ skip?: U<{ label: string; value: string }>;
   /** how the page comes in: `hello` builds up once per launch (the mark arrives and opens its eyes, then the heading, the lede, the
       actions, the way out and the glyphs); `step` is a later step's quieter rise; none draws it at once (a redraw of the same step) */
   enter?: U<'hello' | 'step'>;
+  /** the mark arrives from the page before (the app moves the one speaker, O-M6a): it does not fade in, and the parts wait for it */ travel?: U<boolean>;
   /** the window's glyphs (off on a tiling desktop where the host draws none) */ windowControls?: U<boolean>;
   /** the app's handles on the window's glyphs (data-win), for the shell's controller */ windowParts?: U<{ group?: U<Attrs>; min?: U<Attrs>; max?: U<Attrs>; close?: U<Attrs> }>;
   attrs?: U<Attrs>;
 }
 export function setupPage(o: SetupPageOpts): string {
   const mark = o.mark ?? 'top', w = o.windowParts ?? {};
-  /* entering as hello, the eyes are shut until the mark has arrived (behaviour.ts opens them) */
-  const state = o.markState ?? (o.enter === 'hello' ? 'sleeping' : undefined);
+  /* entering as hello, the eyes are shut until the mark has arrived (behaviour.ts opens them); a wait shows the working (grid) eyes */
+  const state = o.markState ?? (o.enter === 'hello' ? 'sleeping' : o.status ? 'compute' : undefined);
   const logo = avatar({ variant: 'logomark', label: 'boopis', ...(state ? { state } : {}) });
-  const acts = o.status
-    ? '<div class="k7-setup__status" role="status"><span class="k7-setup__working">' + esc(o.status.text) + '</span>' + (o.status.figure ? '<span class="k7-mono k7-setup__figure">' + esc(o.status.figure) + '</span>' : '') + '</div>'
+  const st = o.status;
+  const acts = st
+    ? '<div class="k7-setup__status"><span class="k7-setup__working" id="k7-setup-working" role="status">' + esc(st.text) + '</span>' +
+      ('progress' in st ? progress({ labelledBy: 'k7-setup-working', value: st.progress ?? null, caption: st.caption ?? '' }) : '') + '</div>'
     : (o.actions ?? []).map((a) => button({ label: a.label, variant: a.primary ? 'primary' : 'secondary', disabled: a.disabled, busy: a.busy, attrs: { 'data-setup': a.value } })).join('');
-  return '<section class="k7-setup"' + kitAttrs('SetupPage', { 'aria-labelledby': 'k7-setup-title', 'data-mark': mark, 'data-scene': o.scene ? '' : null, 'data-flow': o.flow && !o.scene ? '' : null, 'data-enter': o.enter ?? null, ...(o.attrs ?? {}) }) + '>' +
+  return '<section class="k7-setup"' + kitAttrs('SetupPage', { 'aria-labelledby': 'k7-setup-title', 'data-mark': mark, 'data-scene': o.scene ? '' : null, 'data-flow': o.flow && !o.scene ? '' : null, 'data-enter': o.enter ?? null, 'data-travel': o.travel ? '' : null, 'data-working': st ? '' : null, ...(o.attrs ?? {}) }) + '>' +
     (mark === 'top' ? '<div class="k7-setup__mark"' + partAttrs('SetupMark') + '>' + logo + '</div>' : '') +
     '<h1 class="k7-setup__title" id="k7-setup-title">' + esc(o.title) + '</h1>' +
     (o.lede ? '<p class="k7-setup__lede">' + esc(o.lede) + '</p>' : '') +
@@ -73,22 +79,23 @@ export const contract = defineContract<SetupPageOpts>({
     noticeHTML: 'a Notice over the body, as kit markup',
     error: 'what went wrong with what the person just did: one line of plain red text, centred under the actions, taking no room above them',
     actions: 'the buttons, stacked: each a label, primary or not, its value (data-setup), disabled, or busy (the Button\'s spinner, kept pressable-looking and focused)',
-    status: 'in place of the actions: what is happening, and its figure',
+    status: 'in place of the actions: what is happening, and with `progress` (0..1, { read, total }, null while unknown) a Progress bar and its caption; the mark bobs beside it in its working (grid) eyes',
     skip: 'the quiet way out at the foot\'s start: its label and value',
     enter: 'how it comes in: hello (the build-up, once per launch), step (a later step\'s quieter rise), or at once',
+    travel: 'the mark arrives from the page before, moved by the app: it does not fade in, and the other parts rise as it lands',
     windowControls: 'the window\'s glyphs (false on a tiling desktop)',
     windowParts: 'the app\'s handles on the window\'s glyphs (data-win)',
     attrs: 'extra attributes on its root: the app\'s handles (an id, data-*, aria-*)'
   },
   events: [],
-  states: ['data-mark', 'data-scene', 'data-flow', 'data-enter', 'aria-busy'],
+  states: ['data-mark', 'data-scene', 'data-flow', 'data-enter', 'data-travel', 'data-working', 'aria-busy'],
   parts: ['SetupMark', 'SetupBody', 'SetupActions'],
   tokens: [
-    '--bg-2', '--chrome-y', '--ctl', '--dur-2', '--dur-3', '--dur-dip', '--ease-out', '--ease-sharp', '--fs-3xl', '--fs-l', '--fs-m', '--fs-s', '--fs-xs', '--gap-hair', '--lh-3xl', '--lh-l', '--lh-s', '--setup-acts-w',
+    '--bg-2', '--chrome-y', '--ctl', '--dur-1', '--dur-2', '--dur-3', '--dur-breathe', '--dur-dip', '--dur-travel', '--ease-io', '--ease-out', '--ease-sharp', '--spring', '--fs-3xl', '--fs-l', '--fs-m', '--fs-s', '--gap-hair', '--lh-3xl', '--lh-l', '--lh-s', '--setup-acts-w',
     '--setup-acts-y', '--setup-card-w', '--setup-gap', '--setup-head-y', '--setup-hero-h', '--setup-hero-logo', '--setup-hero-w',
     '--setup-lede-w', '--setup-mark-y', '--setup-scene-h', '--setup-scene-w', '--red-text', '--setup-skip-x', '--setup-skip-y', '--sp-1', '--sp-2',
     '--sp-3', '--sp-4', '--sp-5', '--sp-6', '--stagger', '--text', '--text-dim', '--text-strong', '--wc-h', '--wc-w'
   ],
-  a11y: 'A region named by its heading; the actions are Buttons in reading order, the status a live region; the window\'s glyphs a group named Window. Its entrance is a plain short fade under reduced motion.',
-  boards: ['O-P01', 'O-P01b', 'O-P03', 'O-P03b', 'O-P03c', 'O-P03d', 'O-P03e', 'O-P04d', 'O-P04c']
+  a11y: 'A region named by its heading; the actions are Buttons in reading order, the status words a live region and its bar a Progress (moved in place, never announced twice); the mark follows the pointer and turns happy by the actions; the window\'s glyphs a group named Window. Its entrance is a plain short fade under reduced motion.',
+  boards: ['O-P01', 'O-P01b', 'O-P03', 'O-P03b', 'O-P03c', 'O-P03d', 'O-P03e', 'O-P04d', 'O-P04c', 'O-X01', 'O-X03']
 });

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { data, setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { S } from './model';
-import { NAME_POOL, availableNames, botNames, isExhausted, isRollKey, isTaken, namesInUse, normaliseNames, numbered, pickName } from './names';
+import { NAME_POOL, availableNames, botNames, isExhausted, isTaken, namesInUse, normaliseNames, numbered, pickName } from './names';
 
 const first = (seed: number) => () => seed;   // a "random" that always answers the same
 const bot = (id: string, name = id): { id: string; name: string } => ({ id, name });
@@ -60,13 +60,6 @@ describe('picking a name', () => {
     const used = namesInUse([bot('atlas')]);
     for (const r of [0, 0.4, 0.99]) expect(['nina', 'kai']).toContain(pickName(pool, used, { random: first(r) }));
   });
-  it('a reroll avoids what is in the field while another is free', () => {
-    expect(pickName(pool, new Set(), { avoid: 'atlas', random: first(0) })).toBe('nina');
-    expect(pickName(pool, new Set(), { avoid: ['atlas', 'nina'], random: first(0) })).toBe('kai');
-  });
-  it('a reroll may repeat the field when it is the only free name', () => {
-    expect(pickName(pool, namesInUse([bot('atlas'), bot('nina')]), { avoid: 'kai', random: first(0) })).toBe('kai');
-  });
   it('falls back to a numbered list name when the list is used up, and says it is', () => {
     const used = namesInUse(pool.map((n) => bot(n)));
     expect(isExhausted(pool, used)).toBe(true);
@@ -82,25 +75,7 @@ describe('picking a name', () => {
     expect(name).toMatch(/^[a-z0-9]+-2$/);
     expect(NAME_POOL).toContain(name.replace(/-2$/, ''));
   });
-  it('the fallback skips a number a reroll would repeat', () => {
-    const used = namesInUse(pool.map((n) => bot(n)));
-    expect(pickName(pool, used, { avoid: 'atlas-2', random: first(0) })).toBe('atlas-3');
-  });
 });
 
-
-describe('the dice keyboard shortcut', () => {
-  const k = (o: Partial<Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'code'>>) => ({ altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, code: 'KeyR', ...o });
-  it('is alt+R, matched by code so Option+R on a Mac (which types a symbol) works', () => {
-    expect(isRollKey(k({ altKey: true }))).toBe(true);
-  });
-  it('is nothing else: not R alone, not with another modifier, not another letter', () => {
-    expect(isRollKey(k({}))).toBe(false);
-    expect(isRollKey(k({ altKey: true, shiftKey: true }))).toBe(false);
-    expect(isRollKey(k({ altKey: true, ctrlKey: true }))).toBe(false);
-    expect(isRollKey(k({ altKey: true, metaKey: true }))).toBe(false);
-    expect(isRollKey(k({ altKey: true, code: 'KeyT' }))).toBe(false);
-  });
-});
 
 beforeEach(() => { S.bots = []; });

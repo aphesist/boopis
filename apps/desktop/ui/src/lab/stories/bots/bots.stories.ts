@@ -1,5 +1,5 @@
-/* The Bots tab: the roster (rail and open), a bot's room and thread, its settings sheet, a new bot (the dice: eyes are
-   never user-settable, they belong to states; the dice agent, w11/dice, fixes), the Archived group and the "made outside
+/* The Bots tab: the roster (rail and open), a bot's room and thread, its settings sheet, a new bot (eyes are never
+   user-settable, they belong to states), the Archived group and the "made outside
    boopis" mark, with no bots, one, many and long names. */
 import { kit } from '@boopis/ui';
 import type { AppCtx, ProviderSpec, State, Story } from '../../types';
@@ -194,7 +194,6 @@ const popupStory: Story = {
     'a long name': st(['long'], {}, typeName('A name that is as long as a bot\'s name is allowed to be, to the last letter'), POP),
     'making the bot': st(['loading'], {}, makes('wait'), { ...POP, note: 'Create keeps its size under the spinner; the fields are locked; Cancel waits' }),
     'the bot could not be made': st(['error'], {}, makes('refuse'), { ...POP, note: 'one red line and Try again; nothing was made' }),
-    'dice hovered': st(['hover'], {}, popup, { ...POP, force: [{ sel: '#hx-new-bot [data-dice]', state: 'hover' }] }),
     'the name field focused': st(['focus'], {}, popup, { ...POP, force: [{ sel: '#hx-new-bot [data-new-name]', state: 'focus' }] }),
     'largest text (125%)': st(['variant', 'size'], {}, popup, { ...POP, zoom: 1.25 })
   }

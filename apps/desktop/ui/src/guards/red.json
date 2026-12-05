@@ -59,7 +59,6 @@
     "src/modules/cards/form.ts": [2, "re-renders a mounted region; no row yet"],
     "src/modules/dock/index.ts": [10, "re-renders a mounted region; no row yet"],
     "src/modules/mods/panes.ts": [1, "re-renders a mounted region; no row yet"],
-    "src/modules/onboarding/setup.ts": [1, "re-renders a mounted region; no row yet"],
     "src/modules/session/children.ts": [1, "re-renders a mounted region; no row yet"],
     "src/modules/session/composer.ts": [1, "re-renders a mounted region; no row yet"],
     "src/modules/session/conversation.ts": [1, "re-renders a mounted region; no row yet"],
@@ -76,7 +75,6 @@
     "src/modules/store/view.ts": [1, "re-renders a mounted region; no row yet"]
   },
   "SEL": {
-    "src/components/v7/swatches/swatches.css": [1, "L-code-17"],
     "src/components/v7/tiles/tiles.css": [2, "L-code-17"]
   }
 }

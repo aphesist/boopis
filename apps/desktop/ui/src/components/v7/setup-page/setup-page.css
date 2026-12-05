@@ -24,8 +24,19 @@
 /* the actions at 640 from the window's top, stacked, 288 wide; a status line in their place */
 .k7-setup__acts { position: absolute; top: var(--setup-acts-y); left: 50%; translate: -50% 0; display: flex; flex-direction: column; gap: var(--sp-3); width: max-content; min-width: var(--setup-acts-w); max-width: calc(100% - 2 * var(--sp-5)); }
 .k7-setup__acts > [data-kit~="Button"] { width: 100%; }
-.k7-setup__status { height: var(--ctl); display: flex; align-items: center; justify-content: center; gap: var(--sp-2); font-size: var(--fs-m); color: var(--text-dim); }
-.k7-setup__figure { font-size: var(--fs-xs); }
+.k7-setup__status { min-height: var(--ctl); display: flex; flex-direction: column; justify-content: center; gap: var(--sp-2); text-align: center; font-size: var(--fs-m); color: var(--text-dim); }
+.k7-setup__status > .k7-progress { width: var(--setup-acts-w); max-width: 100%; align-self: center; }
+/* a wait (L-onboard-1): the mark works beside the bar, a bob per breath (ob2-speaker.js `bob`: up on the out ease, down on the spring, a
+   landing squash); under reduced motion it stands, and the bar breathes for it */
+.k7-setup[data-working] [data-kit-part~="SetupMark"] .k7-logomark { transform-origin: 50% 100%; animation: k7-setup-bob var(--dur-breathe) var(--ease-out) infinite; }
+@keyframes k7-setup-bob {
+  0% { transform: none; animation-timing-function: var(--ease-out); }
+  10% { transform: translateY(calc(var(--setup-hero-logo) * -.07)) scale(.975, 1.035); animation-timing-function: var(--spring); }
+  24% { transform: none; animation-timing-function: var(--ease-io); }
+  30% { transform: scale(1.03, .96); }
+  36%, 100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .k7-setup[data-working] [data-kit-part~="SetupMark"] .k7-logomark { animation: none; } }
 .k7-setup__skip { position: absolute; left: var(--setup-skip-x); bottom: var(--setup-skip-y); }
 .k7-setup__wc { position: absolute; right: var(--sp-3); top: var(--chrome-y); display: inline-flex; gap: var(--gap-hair); -webkit-app-region: no-drag; }
 .k7-setup__wc > .k7-ib { width: var(--wc-w); height: var(--wc-h); }
@@ -80,7 +91,7 @@
 .k7-setup[data-enter="step"] .k7-setup__body { animation: k7-setup-rise var(--dur-2) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 2); }
 .k7-setup[data-enter="step"] .k7-setup__acts { animation: k7-setup-rise var(--dur-2) var(--ease-sharp) both; animation-delay: calc(var(--stagger) * 3); }
 /* the step that is left: a ghost over the new one, fading out (the app draws it; nothing else lets it be pressed or read) */
-.k7-setup.k7-setup--out { z-index: 1; pointer-events: none; animation: k7-setup-out var(--dur-2) var(--ease-sharp) both; }
+.k7-setup.k7-setup--out { z-index: 1; pointer-events: none; animation: k7-setup-out var(--dur-1) var(--ease-out) both; }
 @keyframes k7-setup-out { to { opacity: 0; } }
 @keyframes k7-setup-arrive { from { opacity: 0; transform: scale(.92); } }
 @keyframes k7-setup-rise { from { opacity: 0; transform: translateY(var(--sp-2)); } }
@@ -92,3 +103,13 @@
     animation: k7-setup-fade var(--dur-dip) var(--ease-out) both; animation-delay: 0s;
   }
 }
+/* travel (O-M6a): the one speaker is moved by the app, so its mark never fades; the parts rise as it lands (the old page's 120 and the
+   640 travel, less their own 200). Reduced motion: the app dips the mark, and the parts fade at once as above */
+@media (prefers-reduced-motion: no-preference) {
+  .k7-setup[data-travel] { --setup-wait: calc(var(--dur-1) + var(--dur-travel) - var(--dur-2)); }
+  .k7-setup[data-travel][data-enter="step"] .k7-setup__title { animation-delay: var(--setup-wait); }
+  .k7-setup[data-travel][data-enter="step"] .k7-setup__lede { animation-delay: calc(var(--setup-wait) + var(--stagger)); }
+  .k7-setup[data-travel][data-enter="step"] :is(.k7-setup__notice, .k7-setup__scene, .k7-setup__body) { animation-delay: calc(var(--setup-wait) + var(--stagger) * 2); }
+  .k7-setup[data-travel][data-enter="step"] .k7-setup__acts { animation-delay: calc(var(--setup-wait) + var(--stagger) * 3); }
+}
+.k7-setup[data-travel] [data-kit-part~="SetupMark"], .k7-setup[data-travel] .k7-setup__scene[data-hero] { animation: none; }
