@@ -31,7 +31,7 @@ import { closePalette, openPalette, renderPalette, resetActive, runPal } from '.
 import { cycleRegion, focusRegion, leaderActive, leaderKey, nextAttention, regionOf, rememberFocus, startLeader } from './regions';
 import { getLayout } from '../../core/state';
 import { probeHiddenStyle, stylesHidden } from '../../core/panes';
-import { mountRest, mountStaged, NEEDS_REST, REVEAL_WAIT_MS, showsPending, veiled, wireIntent } from './stages';
+import { mountShown, mountSide, mountStaged, NEEDS, REVEAL_WAIT_MS, veiled, wireIntent } from './stages';
 export { mountRest } from './stages';
 /* drawn corners (DESIGN-SYSTEM.md section 8): the shell's surfaces; sheets and menus float, so they are surfaces */
 squircle.auto('.hx-goto', { mode: 'surface' });
@@ -255,7 +255,7 @@ function bootIn(app: HTMLElement): void {
 
   sh.booted = true;
   mountStaged(mountModule, (name) => { try { registered(name)?.prepare?.(); } catch (err) { log.error('module "' + name + '" failed to prepare', err); } });
-  setBeforeEmit((type) => { if (NEEDS_REST.has(type)) mountRest(); });
+  setBeforeEmit((type) => { const side = NEEDS.get(type); if (side) mountSide(side); });
   wireIntent(app);
 
   emit('hx:state', { state, changed: ['tab', 'left', 'right', 'dock', 'theme', 'orbGrow', 'dockCentred', 'dockCompact'], initial: true });
@@ -275,7 +275,7 @@ function bootIn(app: HTMLElement): void {
 function wire(): void {
   const app = sh.app, el = els();
   setStateHooks({
-    apply: () => { if (showsPending()) mountRest(); applyState(); },
+    apply: () => { mountShown(); applyState(); },
     after: (changed, patch) => {
       if (changed.includes('tab') && !patch._fromHistory) pushHistory({ tab: state.tab, sel: sh.selection[state.tab] });
       if (changed.some((k) => k === 'left' || k === 'right' || k === 'dock' || k === 'tab')) queueLayout(true);

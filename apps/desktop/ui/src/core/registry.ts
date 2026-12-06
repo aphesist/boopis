@@ -77,3 +77,16 @@ export interface DockApi {
 let dockApi: DockApi | null = null;
 export const setDockApi = (a: DockApi): void => { dockApi = a; };
 export const getDockApi = (): DockApi | null => dockApi;
+
+/* ───────── who needs you, per tab (F8): each module answers from the store, so a tab not mounted yet answers too ───────── */
+export interface NeedsSource {
+  /** the bots or sessions that need you, in the tab's order (the store's, never the DOM's) */
+  ids(): string[];
+  /** brings one forward in its tab (the tab mounted, shown, the bot or session open) */
+  open(id: string): void;
+  /** after open: the element that needs you, else the item's row; null while it is not drawn */
+  target(id: string): HTMLElement | null;
+}
+const needs = new Map<'session' | 'bots', NeedsSource>();
+export const provideNeeds = (tab: 'session' | 'bots', src: NeedsSource): void => { needs.set(tab, src); };
+export const needsOf = (tab: 'session' | 'bots'): NeedsSource | null => needs.get(tab) ?? null;

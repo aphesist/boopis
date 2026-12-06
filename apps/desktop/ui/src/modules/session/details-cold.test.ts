@@ -38,7 +38,7 @@ describe('the details pane opened cold', () => {
     const { m, root } = await cold();
     m.openDetails('context');
     expect([m.panelKind(), document.documentElement.hasAttribute('data-right-tools')]).toEqual(['details', false]);
-    expect(root.querySelector('[data-pane-part="context"]')).not.toBeNull();
+    expect(root.querySelector('[data-pane-part="context"]')?.getAttribute('aria-expanded')).toBe('true');
   });
   it('`d` (the details as they are) opens at the pane\'s width', async () => {
     const { m, root } = await cold();

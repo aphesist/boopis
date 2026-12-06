@@ -2,7 +2,8 @@
 /* The staged boot (L-code-55): what the first frame shows mounts at once, the other side only on first need, from either side. */
 import { describe, expect, it } from 'vitest';
 import { state } from '../../core/state';
-import { mountRest, mountStaged, showsPending, shownNow, veiled, waiting } from './stages';
+import { on, resetBus } from '../../core/bus';
+import { mountRest, mountShown, mountSide, mountStaged, NEEDS, shownNow, veiled, waiting } from './stages';
 
 const at = (tab: 'session' | 'bots', left: 'open' | 'rail' | 'closed', right: 'open' | 'closed'): string[] => {
   Object.assign(state, { tab, left, right });
@@ -19,39 +20,46 @@ describe('the slots the state shows', () => {
 });
 
 describe('mountStaged', () => {
-  it('booted on Sessions: mounts what is shown at once, the dock first; Bots only when the state shows it', () => {
+  it('booted on Sessions: mounts what is shown at once, the dock first; each other part only on its own first need', () => {
     at('session', 'open', 'closed');
     const order: string[] = [], prepared: string[] = [];
     mountStaged((n) => { order.push(n); }, (n) => { prepared.push(n); });
     expect(order).toEqual(['dock', 'session-list', 'session']);
     expect(prepared).toEqual(['bots-list', 'bots', 'session-right']);
-    expect(showsPending()).toBe(false);
+    /* the session's own actions: the details pane alone, never the Bots side */
+    mountSide(NEEDS.get('hx:open-panel') ?? 'details');
+    mountSide(NEEDS.get('hx:session-select') ?? 'session');
+    expect(order.slice(3)).toEqual(['session-right']);
+    expect(waiting('bots')).toBe(true);
+    mountShown();
+    expect(order.length).toBe(4);
     at('bots', 'open', 'closed');
-    expect(showsPending()).toBe(true);
-    mountRest();
-    expect(order.slice(3)).toEqual(['bots-list', 'bots', 'session-right']);
-    mountRest();
-    expect(order.length).toBe(6);
+    mountShown();
+    expect(order.slice(4)).toEqual(['bots-list', 'bots']);
     expect(waiting()).toBe(false);
   });
-  it('booted on Bots: the Sessions tab mounts on its first need, the same way', () => {
+  it('booted on Bots: a bot event mounts nothing more; the Sessions side mounts on its first need', () => {
     at('bots', 'open', 'closed');
     const order: string[] = [];
     mountStaged((n) => { order.push(n); }, () => undefined);
     expect(order).toEqual(['dock', 'bots-list', 'bots']);
-    expect(showsPending()).toBe(false);
-    at('session', 'open', 'closed');
-    expect(showsPending()).toBe(true);
+    mountSide(NEEDS.get('hx:bot-select') ?? 'bots');
+    expect(order.length).toBe(3);
+    mountSide(NEEDS.get('hx:session-select') ?? 'session');
+    expect(order.slice(3)).toEqual(['session-list', 'session']);
     mountRest();
-    expect(order.slice(3)).toEqual(['session-list', 'session', 'session-right']);
+    expect(order.slice(5)).toEqual(['session-right']);
   });
 });
 
 describe('veiled', () => {
-  it('drops the veil at once when boot throws, and passes the error on', () => {
-    const app = document.createElement('div');
+  it('when boot throws: shows the app at once, motion on, hx:ready sent, and passes the error on', () => {
+    const app = document.createElement('div'); app.className = 'is-booting';
+    let ready = 0;
+    on('hx:ready', () => { ready++; });
     expect(() => veiled(app, () => { throw new Error('boom'); })).toThrow('boom');
-    expect(app.classList.contains('is-veiled')).toBe(false);
+    expect([app.classList.contains('is-veiled'), app.classList.contains('is-booting'), ready]).toEqual([false, false, 1]);
+    resetBus();
     veiled(app, () => undefined);
     expect(app.classList.contains('is-veiled')).toBe(true);
   });

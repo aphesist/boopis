@@ -6,6 +6,7 @@ import { on, resetBus } from '../../core/bus';
 import { registered } from '../../core/registry';
 import { data, setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
+import type { BotsEvent, DataProvider } from '../../data';
 import '../cards';
 import './index';
 
@@ -47,5 +48,24 @@ describe('the bots prepare', () => {
     registered('bots-list')?.mount(list);
     await vi.advanceTimersByTimeAsync(5);
     expect(dropped).toBe(true);
+  });
+});
+
+describe('the bots prepare, on the store alone', () => {
+  it('a resolved ask alone (no bot event after it) updates the count', async () => {
+    vi.resetModules();
+    const bus = await import('../../core/bus'), reg = await import('../../core/registry'), dataMod = await import('../../data');
+    await import('./index');
+    const bots = [{ id: 'nina', attention: 'approval' as string | null }, { id: 'kai', attention: null as string | null }];
+    const fns: Array<(e: BotsEvent) => void> = [];
+    dataMod.setProvider({ info: { live: false, preview: new Set(), unavailable: {} }, bots: { snapshot: () => ({ bots, threads: {} }), subscribe: (fn: (e: BotsEvent) => void) => { fns.push(fn); return () => undefined; } } } as unknown as DataProvider);
+    const got: number[] = [];
+    bus.on('hx:attention', (d) => { if (d.source === 'bots') got.push(d.count); });
+    reg.registered('bots-list')?.prepare?.();
+    await vi.advanceTimersByTimeAsync(5);
+    expect(got).toEqual([1]);
+    bots[0]!.attention = null;
+    for (const f of fns) f({ type: 'message-resolved', botId: 'nina', messageId: 'm1', resolved: 'denied', resolvedAt: '09:00' } as BotsEvent);
+    expect(got).toEqual([1, 0]);
   });
 });

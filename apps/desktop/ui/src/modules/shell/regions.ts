@@ -2,15 +2,14 @@
    The shell focuses a region's default target and remembers the last focused element of each region (KEYMAP section 3). */
 import { emit } from '../../core/bus';
 import { $, esc } from '../../core/dom';
-import { getDockApi } from '../../core/registry';
+import { getDockApi, needsOf } from '../../core/registry';
 import { setState, state } from '../../core/state';
 import { kit } from '@boopis/ui';
 import { data } from '../../data';
 import type { RegionName } from '../../core/bus';
 import type { Tab } from '../../core/types';
 import { els, sh } from './ctx';
-import { attentionFor, updateTitle } from './attention';
-import { mountRest, waiting } from './stages';
+import { updateTitle } from './attention';
 
 export const REGION_ORDER: readonly RegionName[] = ['bar', 'list', 'messages', 'composer', 'panel', 'dock'];
 export const REGION_NAME: Record<RegionName, string> = { bar: 'Title bar', list: 'Sidebar list', messages: 'Conversation', composer: 'Composer', panel: 'Details panel', dock: 'Dock' };
@@ -95,34 +94,38 @@ export function cycleRegion(dir: 1 | -1): void {
 export function rememberFocus(target: Element): void { const r = regionOf(target); if (r) lastInRegion[r] = target; }
 
 /* ───────── things that need you (F8) ───────── */
-const ATTN = '[data-hx-attention], button.ss-blank, [data-kit~="AskCard"][data-state="needs"] [data-hold]';   /* the last: a bot's approval, the kit's AskCard (v7) */
-function attentionTargets(): Array<{ n: HTMLElement; tab: Tab }> {
+/* The list is the store's: each tab's bots or sessions that need you (registry `needsOf`, answered by its module mounted or not), the tab in
+   front first; each is resolved to its element only once it is open. Cards waiting in the open view (forms) follow as they are drawn. */
+const CARDS = 'hx-card [data-hx-attention]';
+type Need = { tab: Tab; id: string | null; el: HTMLElement | null };
+let lastNeed: { key: string; el: HTMLElement } | null = null;
+const keyOf = (n: Need): string => n.tab + ':' + (n.id ?? '');
+function needs(): Need[] {
   const order: Tab[] = [state.tab, state.tab === 'session' ? 'bots' : 'session'];
-  const out: Array<{ n: HTMLElement; tab: Tab }> = [];
-  for (const t of order) {
-    const v = document.getElementById('hx-view-' + t);
-    if (!v) continue;
-    for (const n of v.querySelectorAll<HTMLElement>(ATTN)) if (!out.some((o) => o.n === n) && n.getClientRects().length + (t === state.tab ? 0 : 1) > 0) out.push({ n, tab: t });
-  }
+  const out: Need[] = order.flatMap((t) => (needsOf(t)?.ids() ?? []).map((id) => ({ tab: t, id, el: null })));
+  const view = document.getElementById('hx-view-' + state.tab);
+  for (const el of view?.querySelectorAll<HTMLElement>(CARDS) ?? []) if (el.getClientRects().length) out.push({ tab: state.tab, id: null, el });
   return out;
 }
 export function nextAttention(dir: 1 | -1): void {
-  /* what needs you is the store's count (attention.ts, fed by each tab's module, or its `prepare` before it mounts), never the DOM: a
-     tab not mounted yet that the store says needs you is mounted to show what it is */
-  const other: Tab = state.tab === 'session' ? 'bots' : 'session';
-  if (attentionFor(other) > 0 && waiting()) mountRest();
-  const list = attentionTargets();
+  const list = needs();
   if (!list.length) { kit.notify('Nothing needs you right now'); return; }
-  const cur = list.findIndex((x) => x.n === document.activeElement || x.n.contains(document.activeElement));
+  const act = document.activeElement;
+  const cur = lastNeed && act && lastNeed.el.contains(act) ? list.findIndex((n) => keyOf(n) === lastNeed?.key && (n.el ? n.el === lastNeed.el : true)) : -1;
   const i = cur < 0 ? (dir > 0 ? 0 : list.length - 1) : (cur + dir + list.length) % list.length;
-  const { n, tab } = list[i] as { n: HTMLElement; tab: Tab };
+  const need = list[i] as Need;
   const show = (): void => {
+    const n = need.el ?? (need.id ? needsOf(need.tab)?.target(need.id) ?? null : null);
+    if (!n) return;
     if (!n.matches(FOCUSABLE)) n.setAttribute('tabindex', '-1');
     n.scrollIntoView({ block: 'center', behavior: 'smooth' });
     n.focus({ preventScroll: true });
+    lastNeed = { key: keyOf(need), el: n };
     const sr = document.getElementById('hx-sr'); if (sr) sr.textContent = (i + 1) + ' of ' + list.length + ' that need you';
   };
-  if (tab !== state.tab) { setState({ tab }); setTimeout(show, 80); } else show();
+  if (need.tab !== state.tab) setState({ tab: need.tab });   /* the state hook mounts that tab on its first need */
+  if (need.id) needsOf(need.tab)?.open(need.id);
+  setTimeout(show, 80);
 }
 
 /* ───────── go to (mod+G, or g outside text fields) ───────── */
