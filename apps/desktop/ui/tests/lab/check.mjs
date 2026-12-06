@@ -252,6 +252,18 @@ async function shot(page, row) {
       const x = Math.max(0, Math.floor(x0 - pad)), y = Math.max(0, Math.floor(y0 - pad));
       return { x, y, width: Math.min(innerWidth - x, Math.ceil(x1 - x0 + 2 * pad)), height: Math.min(1600, Math.ceil(y1 - y0 + 2 * pad)) };
     }, row.app);
+  /* a full-page shot of a page taller than the window grows the window, and a tip a focused control holds closes on that resize: such a
+     clip with a tip open is shot in a window grown to hold it, once the tip is back at its control (L-scroll-16) */
+  const vp = page.viewportSize();
+  if (clip && vp && clip.y + clip.height > vp.height && await page.evaluate(() => !!document.querySelector('.k7-tip.is-in') && document.documentElement.scrollHeight > innerHeight)) {
+    await page.setViewportSize({ width: vp.width, height: Math.ceil(clip.y + clip.height) });
+    await page.waitForTimeout(300);
+    await page.waitForFunction(() => !!document.querySelector('.k7-tip.is-in'), null, { timeout: 2000 }).catch(() => {});
+    await settle(page, 60);
+    const grown = await page.screenshot({ clip, animations: 'disabled' });
+    await page.setViewportSize(vp); await settle(page, 60);
+    return grown;
+  }
   const buf = await page.screenshot({ ...(clip ? { clip, fullPage: true } : {}), animations: 'disabled' });
   return buf;
 }
