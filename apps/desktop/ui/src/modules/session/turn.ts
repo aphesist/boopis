@@ -6,6 +6,7 @@ import type { AskAnswer, AskCardOpts, StepOpts, ToolRowOpts, TurnFootOpts } from
 import { cap1 } from '../../core/dom';
 import type { AgentTurn, FormSpec, FormStatus, Step, Todo } from '../../data';
 import { toolWords, workKind, workSummary } from '../../data/tool-words';
+import { choiceNames, formShape } from '../../data/needs';
 import { UNGOVERNED_TIP, UNKNOWN_MODEL } from './attribution';
 
 /* ───────── the work line ───────── */
@@ -77,17 +78,8 @@ export function tasksCard(todos: readonly Todo[], running = true): ToolRowOpts {
 /** how a form the turn raised is drawn: on a tool row (a change or a command asking to run, S09), as an approval (the AskCard with its
     hold and Deny), or as the form card (every other kind: fields, sign-ins, plans) */
 export type AskShape = 'tool' | 'approval' | 'card';
-const choiceOf = (f: FormSpec): { names: readonly string[] } | null => {
-  const props = Object.entries(f.schema.properties ?? {});
-  const only = props.length === 1 ? props[0] : undefined;
-  const list = only?.[1].enum;
-  return only && only[0] === 'choice' && list?.length ? { names: list.map(String) } : null;
-};
-export function askShape(f: FormSpec): AskShape {
-  if (f.kind === 'permission' && choiceOf(f)) return 'tool';
-  if (f.kind === 'approval' && !Object.keys(f.schema.properties ?? {}).length) return 'approval';
-  return 'card';
-}
+const choiceOf = (f: FormSpec): { names: readonly string[] } | null => { const names = choiceNames(f); return names ? { names } : null; };
+export const askShape = (f: FormSpec): AskShape => formShape(f);   /* one rule with the list's Needs you (data/needs.ts) */
 /** the answers of a change waiting on its tool row, as S20 draws them: Deny (the app's one word for refusing, with esc), the wider
     grants the engine offers, then the hold that allows it once */
 const GRANT: Readonly<Record<string, string>> = { session: 'Always allow this session', always: 'Always allow' };

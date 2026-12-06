@@ -119,6 +119,7 @@ describe('blanks', () => {
     const opened = seen.find((e) => e.type === 'blank-opened');
     expect(opened).toMatchObject({ type: 'blank-opened', blank: { question: 'Keep the old alias?' } });
     expect(provider.waits.snapshot().some((w) => w.id === blankId)).toBe(true);
+    expect(provider.sessions.list.get().find((s) => s.id === SID)?.needs, 'its row says Needs you (data/needs.ts)').toBe('question');
 
     provider.waits.resolve(blankId, 'yes, for one release');
     await tick(); await provider.settled();

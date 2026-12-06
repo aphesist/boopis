@@ -47,6 +47,9 @@ describe('what the plugin raises', () => {
     for (const w of formWaits()) expect(w.data.origin).toEqual({ kind: 'agent', model: 'fake-a' });
     expect(waits.filter((e) => e.type === 'added')).toHaveLength(3);
   });
+  it('makes its session\'s row say Needs you, a question (data/needs.ts)', () => {
+    expect(provider.sessions.list.get().find((s) => s.id === SID)?.needs).toBe('question');
+  });
   it('keeps the whole schema, with its secret reference, the choices and the expiry', () => {
     const [cred, q, setup] = formWaits().map((w) => w.data);
     expect(cred?.schema.properties?.['value']).toMatchObject({ 'x-secret': true, 'x-secret-ref': 'secret://provider.openai/api_key' });

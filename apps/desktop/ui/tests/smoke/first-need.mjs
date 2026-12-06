@@ -11,8 +11,6 @@ const ENTRIES = {
   alt: (p, o) => p.keyboard.press(o.alt),
   /* F8 goes through what needs you in front first, then the other side's (the store's list) */
   f8: async (p, o) => {
-    /* the mock's sessions carry no Needs you flag: one is given it, as a provider would for a waiting approval */
-    if (o.other === 'session') await p.evaluate(() => { const l = __hx.data().sessions.list; l.set(l.get().map((x) => (x.id === 's2' ? { ...x, needs: 'approval' } : x))); });
     for (let i = 0; i < 6 && (await p.evaluate(() => __hx.state.tab)) !== o.other; i++) { await p.keyboard.press('F8'); await p.waitForTimeout(250); }
   },
   select: (p, o) => p.evaluate((other) => {

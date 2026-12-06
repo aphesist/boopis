@@ -7,6 +7,7 @@ import type {
   BotDecision, BotsEvent, BotsSource, BotsSnapshot, DataProvider, DetailsSource, DictationSource, FeedforwardSource, FilesSource, FormsSource, ModsSource, PathsSource, RunSource, SchedulesSource, SessionsSource, WaitsEvent, WaitsSource
 } from './provider';
 import { botIdBase } from './bot-id';
+import { withNeeds } from './needs';
 import { createModsModel } from './mods-model';
 import { emitter, feed, store } from './store';
 import type {
@@ -92,7 +93,6 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
     if (activity !== undefined) b.activity = activity;
     announceBot(b);
   }
-
   const runs = new Map<string, { timers: number[] }>();
   function endRun(id: string, run: { timers: number[] }): void {
     if (runs.get(id) !== run) return;
@@ -161,12 +161,13 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
   if (ninaAsk) waits.push({ id: 'approve-deploy', kind: 'approval', bot: 'nina', who: 'nina', title: ninaAsk.data.title, data: { from: 'nina', title: ninaAsk.data.title, quote: ninaAsk.data.quote ?? '', item: ninaAsk.data.item ?? [], meta: ninaAsk.data.meta ?? '' } });
   const s1Agent = M.S1_TURNS.find((t): t is AgentTurn => t.role === 'assistant' && !!t.blank);
   if (s1Agent?.blank) waits.push({ id: 'blank-alias', kind: 'blank', who: 'proration drift', title: 'keep prorate as a deprecated alias?', data: { model: s1Agent.model, question: s1Agent.blank.question, short: M.BLANK_DOCK_SHORT, options: M.BLANK_DOCK_OPTIONS } });
+  const waitOwner = new Map<string, string>(s1Agent?.blank ? [['blank-alias', 's1']] : []);   /* whose row each wait flags (data/needs.ts) */
   function dropWait(id: string, outcome: string): void {
     const i = waits.findIndex((w) => w.id === id); if (i < 0) return;
-    waits.splice(i, 1);
+    waits.splice(i, 1); const was = waitOwner.get(id); waitOwner.delete(id);
     waitsEv.emit({ type: 'resolved', id, outcome });
+    if (was) sessionList.update((l) => l.map((s) => (s.id === was ? withNeeds(s, waits, waitOwner) : s)));
   }
-
   function decide(botId: string, messageId: string, answer: BotDecision): void {
     const decision = answer === 'denied' ? 'denied' : 'approved';
     const list = threadOf(botId), k = list.findIndex((m) => m.id === messageId);
@@ -191,7 +192,6 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
       later(() => stream(botId, 'Holding. Nothing was deployed; the branch stays on billing/cents until you say otherwise.'), 700);
     }
   }
-
   const botsSource: BotsSource = {
     ...feed<BotsSnapshot, BotsEvent>(() => ({ bots: bots.map(cloneBot), threads: Object.fromEntries(Object.entries(threads).map(([k, v]) => [k, [...v]])) }), botsEv),
     catalog: () => M.CATALOG,
@@ -315,7 +315,7 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
   };
 
   /* ───────── sessions ───────── */
-  const sessionList = store<readonly SessionSummary[]>(M.SESSIONS.map((s) => ({ ...s })));
+  const sessionList = store<readonly SessionSummary[]>(M.SESSIONS.map((s) => withNeeds({ ...s }, waits, waitOwner)));
   const archived = store<readonly SessionSummary[]>([]);
   const convs = new Map<string, Turn[]>();
   const convEv = new Map<string, ReturnType<typeof emitter<ConversationEvent>>>();

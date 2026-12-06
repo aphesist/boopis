@@ -102,6 +102,8 @@ describe('a mod asks a question', () => {
     const w = asks().find((x) => x.data.origin?.kind === 'mod');
     expect(w?.data).toMatchObject({ kind: 'choice', title: 'Which tests should I re-run?', origin: { kind: 'mod', plugin: 'test-runner' } });
     expect(w?.data.schema.properties?.['answer']).toMatchObject({ enum: ['The failing test', 'The billing suite', 'Everything'] });
+    /* owned by its session like every form (live-provider `opened`): its row says Needs you (data/needs.ts) */
+    expect(provider.sessions.list.get().find((s) => s.id === SID)?.needs).toBe('question');
   });
   it('is answered through the plugin, like every form, and leaves the dock', async () => {
     provider.mods.press(SID, '0.h1'); provider.mods.select(SID, '0.h2', 'failing'); provider.mods.press(SID, '0.h3');
