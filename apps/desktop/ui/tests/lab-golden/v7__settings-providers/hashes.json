@@ -30,13 +30,13 @@
   "h": 1600
  },
  "a-lab-s-terms-behind-its-info-focused@dark": {
-  "sha": "751bbf945d05bbda1cf7bb93926f81cee0a3af77",
+  "sha": "f7bd60bc7d0ed480ad005f1d26eed454f58d6da9",
   "w": 560,
   "h": 1600
  },
  "a-lab-s-terms-behind-its-info-focused@light": {
-  "sha": "39403e6993915941acb22811cac1a6c738bb5e4c",
-  "w": 544,
+  "sha": "13e7f5b75d7bff835f3ff8a97934c4f8444d6abe",
+  "w": 560,
   "h": 1600
  },
  "claude-billed-per-use@dark": {

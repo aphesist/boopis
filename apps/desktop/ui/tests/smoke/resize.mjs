@@ -3,12 +3,12 @@
 import { check, scenario } from './harness.mjs';
 
 const SIZES = [[390, 844], [1200, 900], [1440, 900]];
-async function through(page, measure) {
+async function through(page, measure, arg) {
   const seen = [];
-  for (const [w, h] of SIZES) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); seen.push({ w, ...(await page.evaluate(measure)) }); }
+  for (const [w, h] of SIZES) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); seen.push({ w, ...(await page.evaluate(measure, arg)) }); }
   return seen;
 }
-const END = (sel) => () => { const sc = document.querySelector(sel); return { gap: Math.round(sc.scrollHeight - sc.scrollTop - sc.clientHeight) }; };
+const END = (sel) => { const sc = document.querySelector(sel); return { gap: Math.round(sc.scrollHeight - sc.scrollTop - sc.clientHeight) }; };
 
 export async function resizeAnchor(env) {
   const s = scenario(env);
@@ -18,11 +18,11 @@ export async function resizeAnchor(env) {
     await page.waitForTimeout(700);
     await page.evaluate(() => { const sc = document.querySelector('#hx-view-bots .bt-room:not(.bt-group) .bt-scroll'); sc.scrollTop = sc.scrollHeight; });
     await page.waitForTimeout(300);
-    const chat = await through(page, END('#hx-view-bots .bt-room:not(.bt-group) .bt-scroll'));
+    const chat = await through(page, END, '#hx-view-bots .bt-room:not(.bt-group) .bt-scroll');
     check('resize', 'a bot\'s chat read to its end is at its end at 390, 1200 and back at 1440', chat.every((x) => x.gap <= 1), chat);
   });
   await s.safe('resize', async () => {
-    const page = await s.fresh({ settle: 900 });
+    const page = await s.fresh({ settle: 900, q: 'fixture=groups&fixture=paper-past' });
     await page.evaluate(() => { __hx.setState({ tab: 'bots' }); });
     await page.waitForTimeout(500);
     await page.click('.bt-group-rows > [data-kit~="ListRow"]');
@@ -30,9 +30,9 @@ export async function resizeAnchor(env) {
     const sel = '#hx-view-bots .bt-group .bt-scroll';
     await page.evaluate((sel) => { const sc = document.querySelector(sel); sc.scrollTop = sc.scrollHeight; }, sel);
     await page.waitForTimeout(300);
-    const end = await through(page, END(sel));
+    const end = await through(page, END, sel);
     check('resize', 'a room read to its end is at its end at 390, 1200 and back at 1440', end.every((x) => x.gap <= 1), end);
-    /* part way: a message 40 below the view's top, read up to it by the reader */
+    /* part way: a message near the view's top, read up to it by the reader (the end can stop it short of 40) */
     const start = await page.evaluate((sel) => {
       const sc = document.querySelector(sel), msgs = [...sc.querySelectorAll('[data-hx-turn]')], m = msgs[Math.floor(msgs.length / 2)];
       m.id = 'smoke-anchor';
@@ -40,9 +40,10 @@ export async function resizeAnchor(env) {
       return { msgs: msgs.length };
     }, sel);
     await page.waitForTimeout(300);
-    const at = (s) => () => { const sc = document.querySelector(s), r = document.getElementById('smoke-anchor').getBoundingClientRect(), b = sc.getBoundingClientRect(); return { off: Math.round(r.top - b.top), inView: r.bottom > b.top && r.top < b.bottom }; };
-    const part = await through(page, at(sel));
-    check('resize', 'a room read part way keeps its message in view at every width, and where it stood back at 1440', start.msgs > 2 && part.every((x) => x.inView) && Math.abs(part[part.length - 1].off - 40) <= 1, { start, part });
+    const at = (s) => { const sc = document.querySelector(s), r = document.getElementById('smoke-anchor').getBoundingClientRect(), b = sc.getBoundingClientRect(); return { off: Math.round(r.top - b.top), inView: r.bottom > b.top && r.top < b.bottom }; };
+    const was = await page.evaluate(at, sel);
+    const part = await through(page, at, sel);
+    check('resize', 'a room read part way keeps its message in view at every width, and where it stood back at 1440', start.msgs > 2 && was.inView && part.every((x) => x.inView) && Math.abs(part[part.length - 1].off - was.off) <= 1, { start, was, part });
   });
   await s.safe('resize', async () => {
     const page = await s.fresh({ settle: 900 });
@@ -60,10 +61,11 @@ export async function resizeAnchor(env) {
     await page.keyboard.press('Shift');   /* the keyboard's modality: a tip opens on focus only from the keyboard */
     await page.evaluate(() => { document.getElementById('hx-btn-left').focus(); });
     await page.waitForTimeout(300);
-    const tip = () => ({ text: document.querySelector('.k7-tip.is-in')?.textContent ?? null });
+    /* the tip shows the control's words at each size (narrow, the toggle says Show sidebar) */
+    const tip = () => { const b = document.getElementById('hx-btn-left'); return { text: document.querySelector('.k7-tip.is-in')?.textContent ?? null, label: b.getAttribute('data-tip'), focused: document.activeElement === b }; };
     const first = await page.evaluate(tip);
     const seen = await through(page, tip);
-    check('resize', 'a control\'s tip held by the keyboard\'s focus comes back after each resize with its words', !!first.text && seen.every((x) => x.text === first.text), { first, seen });
+    check('resize', 'a control\'s tip held by the keyboard\'s focus comes back after each resize with its words', !!first.text && seen.every((x) => x.focused && !!x.text && x.text.startsWith(x.label)), { first, seen });
   });
   await s.close();
 }
