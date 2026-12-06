@@ -415,8 +415,8 @@ describe('a message written while the members are working', () => {
 
 describe('making a group', () => {
   beforeEach(async () => { mount(withGroups()); const { emit } = await import('../../core/bus'); emit('hx:new-group', { from: 'test' }); });
-  it('opens the form with every bot to pick, and cannot be made with fewer than two', () => {
-    expect(q('.bt-new:not([hidden]) label[for="bt-group-name"]').textContent).toBe('Name');
+  it('opens the form with every bot to pick and the focus in its name (a lost autofocus fails here), and cannot be made with fewer than two', async () => {
+    expect(q('.bt-new:not([hidden]) label[for="bt-group-name"]').textContent).toBe('Name'); await vi.advanceTimersByTimeAsync(100); expect(document.activeElement).toBe(q('.bt-new:not([hidden]) [data-group-name]'));
     expect(document.querySelectorAll('.bt-new:not([hidden]) [data-member]').length).toBe(provider.bots.snapshot().bots.length);
     expect(q<HTMLButtonElement>('.bt-new:not([hidden]) [data-go]').disabled).toBe(true);
     q('.bt-new:not([hidden]) [data-member]').click();

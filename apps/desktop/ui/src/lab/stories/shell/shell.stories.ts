@@ -61,6 +61,7 @@ const menus: Story = {
     'account menu': st(['typical', 'open'], async (c) => { await c.click('#hx-btn-account'); await c.wait(300); }, {}, { overlay: { anchor: '#hx-btn-account', layer: '.k7-menu[data-floating]' } }),
     'attach menu': st(['open', 'owner'], async (c) => { await c.click('#hx-view-session [data-plus]'); await c.wait(300); }, {}, { overlay: { anchor: '#hx-view-session .k7-composer__box', layer: '.k7-menu[data-floating]' } }),
     'model picker': st(['open'], async (c) => { c.$('#hx-view-session [role="textbox"]').focus(); await c.key('m', { altKey: true }); await c.wait(400); }, {}, { overlay: { anchor: '#hx-view-session .k7-composer__box', layer: '.k7-menu[data-floating]' } }),
+    /* the field opens clear of the composer (L-chat-7): no scroll of the story's own, so a field under the composer fails here */
     'the blank\'s own words': st(['open'], async (c) => { await c.click('#hx-view-session [data-blank] [data-value="else"]'); await c.wait(300); }),
     'account menu, rail': st(['open', 'variant'], async (c) => { c.hx.setState({ left: 'rail' }); await c.wait(500); await c.click('#hx-btn-account'); await c.wait(300); }, {}, { overlay: { anchor: '#hx-btn-account', layer: '.k7-menu[data-floating]' } }),
     'a menu item hover': st(['hover'], async (c) => { await c.click('#hx-btn-account'); await c.wait(300); }, {}, { force: [{ sel: '.k7-menu[data-floating] [data-kit~="MenuRow"]:nth-of-type(2)', state: 'hover' }], overlay: { anchor: '#hx-btn-account', layer: '.k7-menu[data-floating]' } })
@@ -68,7 +69,10 @@ const menus: Story = {
 };
 /* the floating Notice in the app (conflict 31, step 2a: the v7 spec's "floating (bottom centre)"): just above the open view's composer,
    one at a time, "+N" for those waiting, its action and its dismiss (kit.notify, the one API) */
-const over = (lines: readonly [string, NotifyOpts?][]) => async (c: AppCtx): Promise<void> => { kit.notifyReset(); await c.wait(200); for (const [t, o] of lines) kit.notify(t, { ms: 60000, ...(o ?? {}) }); await c.wait(500); };
+/* a day, not a minute: on a loaded machine one state's presets and widths took over 60 s, the Notice timed out and the later presets'
+   screenshots showed the thread without it (lab visual backlog, L-shell-11) */
+const HOLD_MS = 24 * 60 * 60 * 1000;
+const over = (lines: readonly [string, NotifyOpts?][]) => async (c: AppCtx): Promise<void> => { kit.notifyReset(); await c.wait(200); for (const [t, o] of lines) kit.notify(t, { ms: HOLD_MS, ...(o ?? {}) }); await c.wait(500); };
 const notices: Story = {
   id: 'shell/notice', title: 'Notice in the app', area: 'shell', kind: 'surface', covers: ['surface:notices'], scope: '#hx-app', mock: MOCK,
   states: {

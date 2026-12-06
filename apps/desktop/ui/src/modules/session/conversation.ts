@@ -8,7 +8,7 @@
    from the provider's conversation feed (a snapshot, then events); a turn is one stop for the keyboard (KEYMAP section 3.2:
    data-hx-turn, roving tabindex, an accessible name). This file composes kit components and wires them; `turn.ts` says what each
    one holds. */
-import { followZone, atEnd } from '../chat/follow-zone';
+import { followZone, atEnd, revealClear } from '../chat/follow-zone';
 import { emit, on } from '../../core/bus';
 import { el, isMac, reduced } from '../../core/dom';
 import { provide, provideDetails } from '../../core/registry';
@@ -188,7 +188,7 @@ function blankCard(a: AgentTurn): HTMLElement {
     const row = card.querySelector<HTMLElement>('.k7-ask__answers'); if (!row) return;
     const field = kit.field({ id: 'ss-blank-own', label: 'Your answer', placeholder: 'Your answer' });
     const input = field.querySelector<HTMLInputElement>('input, textarea');
-    row.hidden = true; row.after(field); input?.focus();
+    row.hidden = true; row.after(field); input?.focus({ preventScroll: true }); if (VIEW.scroll) revealClear(VIEW.scroll, card);
     input?.addEventListener('keydown', (k) => {
       if (k.key === 'Enter' && input.value.trim()) { k.preventDefault(); sessions().answerBlank(VIEW.current, input.value.trim()); }
       if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); field.remove(); row.hidden = false; c.focus(); }
