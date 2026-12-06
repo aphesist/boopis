@@ -61,9 +61,8 @@ const menus: Story = {
     'account menu': st(['typical', 'open'], async (c) => { await c.click('#hx-btn-account'); await c.wait(300); }, {}, { overlay: { anchor: '#hx-btn-account', layer: '.k7-menu[data-floating]' } }),
     'attach menu': st(['open', 'owner'], async (c) => { await c.click('#hx-view-session [data-plus]'); await c.wait(300); }, {}, { overlay: { anchor: '#hx-view-session .k7-composer__box', layer: '.k7-menu[data-floating]' } }),
     'model picker': st(['open'], async (c) => { c.$('#hx-view-session [role="textbox"]').focus(); await c.key('m', { altKey: true }); await c.wait(400); }, {}, { overlay: { anchor: '#hx-view-session .k7-composer__box', layer: '.k7-menu[data-floating]' } }),
-    /* the field's focus scrolls it under the composer and whether the thread then follows its end races a frame (three runs, three
-       scroll positions): the reader is put at the end, so every width keeps it there (L-shell-11) */
-    'the blank\'s own words': st(['open'], async (c) => { await c.click('#hx-view-session [data-blank] [data-value="else"]'); await c.wait(300); const sc = c.$('#hx-view-session .ss-scroll'); sc.scrollTop = sc.scrollHeight; await c.wait(300); }),
+    /* the field opens clear of the composer (L-chat-7): no scroll of the story's own, so a field under the composer fails here */
+    'the blank\'s own words': st(['open'], async (c) => { await c.click('#hx-view-session [data-blank] [data-value="else"]'); await c.wait(300); }),
     'account menu, rail': st(['open', 'variant'], async (c) => { c.hx.setState({ left: 'rail' }); await c.wait(500); await c.click('#hx-btn-account'); await c.wait(300); }, {}, { overlay: { anchor: '#hx-btn-account', layer: '.k7-menu[data-floating]' } }),
     'a menu item hover': st(['hover'], async (c) => { await c.click('#hx-btn-account'); await c.wait(300); }, {}, { force: [{ sel: '.k7-menu[data-floating] [data-kit~="MenuRow"]:nth-of-type(2)', state: 'hover' }], overlay: { anchor: '#hx-btn-account', layer: '.k7-menu[data-floating]' } })
   }

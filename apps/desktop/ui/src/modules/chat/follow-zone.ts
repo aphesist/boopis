@@ -21,3 +21,11 @@ export function followZone(zone: HTMLElement, scroll: () => HTMLElement | null, 
   new ResizeObserver(() => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; measure(); }); }).observe(zone);
   return measure;
 }
+
+/** brings `el` into the scroller's view clear of what floats over its foot (the composer, the dock, a Notice): the scroller's bottom
+ *  padding is that room, so it is read there, wherever the dock's length is declared (L-chat-7) */
+export function revealClear(sc: HTMLElement, el: HTMLElement): void {
+  const room = parseFloat(getComputedStyle(sc).paddingBottom) || 0;
+  const r = el.getBoundingClientRect(), s = sc.getBoundingClientRect(), under = r.bottom - (s.bottom - room);
+  if (under > 0) sc.scrollTop += under; else if (r.top < s.top) sc.scrollTop -= s.top - r.top;
+}

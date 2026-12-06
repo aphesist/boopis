@@ -367,9 +367,9 @@ describe('a blank', () => {
     expect(q('.ss-q').textContent).toBe('It stays as an alias.');
     expect(q('[data-blank] [data-value="as an alias"]').hasAttribute('data-chosen')).toBe(true);
   });
-  it('"Something else" takes your own words', () => {
-    boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent({ status: 'done', blank: BLANK })]);
-    q('[data-blank] [data-value="else"]').click();
+  it('"Something else" takes your own words, its field focused without the browser scrolling it under the composer (L-chat-7)', () => {
+    boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent({ status: 'done', blank: BLANK })]); const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    q('[data-blank] [data-value="else"]').click(); expect(focus).toHaveBeenCalledWith({ preventScroll: true }); focus.mockRestore();
     const input = q<HTMLInputElement>('[data-blank] input');
     input.value = 'for one release';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
