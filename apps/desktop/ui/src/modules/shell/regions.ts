@@ -98,8 +98,8 @@ export function rememberFocus(target: Element): void { const r = regionOf(target
    the sidebar's order), the tab in front first. A stop is opened, then each of its waiting parts is its own stop once drawn. */
 type Need = { tab: Tab; id: string };
 const PART_WAIT_MS = 60, PART_TRIES = 10;   /* a stop's parts are looked for 600 ms at most once it opens, then its row or its view */
-/* the last stop landed on, and the stops' order then: after its part is answered (and gone) F8 goes on past it, never back to the first */
-let lastNeed: { key: string; el: HTMLElement | null; part: number; order: string[] } | null = null;
+/* where F8 last landed: the stop, the part, that stop's parts as drawn then, and the stops' order then; F8 goes on from there, never back */
+let lastNeed: { key: string; el: HTMLElement | null; parts: HTMLElement[]; order: string[] } | null = null;
 let press = 0;   /* each press makes every earlier press's wait stale */
 const keyOf = (n: Need): string => n.tab + ':' + n.id;
 function needs(): Need[] {
@@ -122,25 +122,24 @@ function land(n: HTMLElement, need: Need, list: Need[], i: number): void {
   n.scrollIntoView({ block: 'center', behavior: 'smooth' });
   n.focus({ preventScroll: true });
   if (lent && document.activeElement !== n) n.removeAttribute('tabindex');
-  lastNeed = { key: keyOf(need), el: n, part: Math.max(0, needsOf(need.tab)?.parts(need.id).indexOf(n) ?? 0), order: list.map(keyOf) };
+  lastNeed = { key: keyOf(need), el: n, parts: needsOf(need.tab)?.parts(need.id) ?? [], order: list.map(keyOf) };
   const sr = document.getElementById('hx-sr'); if (sr) sr.textContent = (i + 1) + ' of ' + list.length + ' that need you';
 }
 export function nextAttention(dir: 1 | -1): void {
   const list = needs();
   if (!list.length) { kit.notify('Nothing needs you right now'); return; }
-  const act = document.activeElement, mine = ++press;
-  const held = lastNeed?.el && act && lastNeed.el.contains(act) ? list.findIndex((n) => keyOf(n) === lastNeed?.key) : -1;
-  /* within the stop in hand: its next part, if it has one */
-  if (held >= 0) {
-    const need = list[held] as Need, parts = needsOf(need.tab)?.parts(need.id) ?? [];
-    const at = parts.findIndex((p) => p === lastNeed?.el), next = parts[at + dir];
-    if (at >= 0 && next) { land(next, need, list, held); return; }
+  const mine = ++press;
+  /* within the stop in hand, while its view is that stop's: the next part kept from when F8 landed (the one before, going back) still waiting,
+     else one drawn since on that side of it; none left, or the view now another stop's: the next stop */
+  const here = lastNeed?.el ? list.findIndex((n) => keyOf(n) === lastNeed?.key) : -1;
+  if (lastNeed?.el && here >= 0 && (list[here] as Need).tab === state.tab) {
+    const need = list[here] as Need, now = needsOf(need.tab)?.parts(need.id) ?? [], kept = lastNeed.parts, at = kept.indexOf(lastNeed.el);
+    const ok = (p: HTMLElement): boolean => p.isConnected && now.includes(p);
+    const el = lastNeed.el, side = dir > 0 ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
+    const drawnSince = el.isConnected ? now.filter((p) => !kept.includes(p) && !!(el.compareDocumentPosition(p) & side)) : [];   /* a redraw's new copy */
+    const next = (dir > 0 ? kept.slice(at + 1).find(ok) : kept.slice(0, Math.max(0, at)).reverse().find(ok)) ?? (dir > 0 ? drawnSince[0] : drawnSince.at(-1));
+    if (next) { land(next, need, list, here); return; }
   }
-  /* the part landed on was answered and has gone: the same stop's part now in its place (or the one before, going back), if any is left */
-  const stay = lastNeed?.el && !lastNeed.el.isConnected ? list.findIndex((n) => keyOf(n) === lastNeed?.key) : -1;
-  const kept = stay >= 0 && (list[stay] as Need).tab === state.tab ? needsOf((list[stay] as Need).tab)?.parts((list[stay] as Need).id) ?? [] : [];
-  const into = lastNeed && kept.length ? kept[dir > 0 ? Math.min(lastNeed.part, kept.length - 1) : lastNeed.part - 1] : undefined;
-  if (into) { land(into, list[stay] as Need, list, stay); return; }
   let i = after(list, dir);
   /* the wait gives way to the person: another key, a pointer down or a tab switch stops it (F8 itself starts a newer wait) */
   let gone = false;
@@ -149,7 +148,7 @@ export function nextAttention(dir: 1 | -1): void {
   addEventListener('keydown', onKey, true); addEventListener('pointerdown', quit, true);
   const go = (tries: number): void => {
     const need = list[i] as Need, src = needsOf(need.tab);
-    lastNeed = { key: keyOf(need), el: null, part: 0, order: list.map(keyOf) };   /* a quick second press goes on past it */
+    lastNeed = { key: keyOf(need), el: null, parts: [], order: list.map(keyOf) };   /* a quick second press goes on past it */
     if (need.tab !== state.tab) setState({ tab: need.tab });   /* the state hook mounts that tab on its first need */
     src?.open(need.id);
     let n = 0;

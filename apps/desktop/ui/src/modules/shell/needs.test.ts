@@ -136,11 +136,43 @@ describe('F8 after an answer, and its wait', () => {
     expect(at()).toBe('nina1');
     step();
     expect(at()).toBe('nina2');
+    /* the last part answered: on to the next stop, never back to the part before */
     drawn['nina']?.[2]?.remove();
     step();
-    expect(at()).toBe('nina1');
-    step();
     expect(at()).toBe('iris0');
+  });
+  it('a part drawn before the one in hand is not visited again, nor is the next skipped', () => {
+    bots(['nina', 'iris'], { nina: 2 });
+    step();
+    const extra = document.createElement('button'); extra.textContent = 'new';
+    document.getElementById('hx-view-bots')?.prepend(extra); drawn['nina']?.unshift(extra);
+    step();
+    expect(at()).toBe('nina1');
+  });
+  it('two parts gone, then Shift+F8: the one still before them', () => {
+    bots(['nina', 'iris'], { nina: 3 });
+    step(); step(); step();
+    expect(at()).toBe('nina2');
+    drawn['nina']?.[1]?.remove(); drawn['nina']?.[2]?.remove();
+    nextAttention(-1); vi.advanceTimersByTime(100);
+    expect(at()).toBe('nina0');
+  });
+  it('a redraw replacing the next part, unanswered: its new copy is the next stop', () => {
+    bots(['nina', 'iris'], { nina: 2 });
+    step();
+    const copy = document.createElement('button'); copy.textContent = 'nina1 again';
+    drawn['nina']?.[1]?.replaceWith(copy); (drawn['nina'] as HTMLElement[])[1] = copy;
+    step();
+    expect(at()).toBe('nina1 again');
+  });
+  it('the view now another stop\'s (s1 clicked after F8 landed on s4): F8 lands on s1 as s1, then goes on to s4', () => {
+    let open = '';
+    const view = document.getElementById('hx-view-session') as HTMLElement;
+    const show = (id: string): void => { open = id; view.replaceChildren(); draw(id, 1, 'hx-view-session'); };
+    provideNeeds('session', { ids: () => ['s4', 's1'], open: show, parts: (id) => (open === id ? (drawn[id] ?? []).filter((b) => b.isConnected) : []), row: () => null });
+    const got: string[] = [];
+    for (let k = 0; k < 3; k++) { step(); got.push(at() + ' ' + (document.getElementById('hx-sr')?.textContent ?? '')); if (k === 0) show('s1'); }
+    expect(got).toEqual(['s40 1 of 2 that need you', 's10 2 of 2 that need you', 's40 1 of 2 that need you']);
   });
   for (const [what, act] of [
     ['a keypress', (): void => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' })); }],

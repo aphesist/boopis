@@ -8,7 +8,7 @@ import { provideNeeds, register } from '../../core/registry';
 import { data } from '../../data';
 import { reportAttention } from './state';
 import { sessionParts, sessionStops } from './needs';
-import { mountView, newSession, selectSession } from './conversation';
+import { VIEW, mountView, newSession, selectSession } from './conversation';
 import { mountList } from './list';
 import { mountDetails, openDetails, openDiff } from './details';
 
@@ -20,7 +20,7 @@ function report(): void { if (reporting) return; reporting = true; data().sessio
 provideNeeds('session', {
   ids: sessionStops,
   open: (id) => { emit('hx:session-select', { id, from: 'attention' }); },
-  parts: () => sessionParts(),
+  parts: (id) => (VIEW.current === id ? sessionParts() : []),   /* that session's only while it is the one drawn */
   row: (id) => document.querySelector<HTMLElement>('#hx-list-session [data-id="' + CSS.escape(id) + '"]')
 });
 register('session', { prepare: report, mount: (root) => { mountView(root); report(); } });

@@ -10,8 +10,10 @@ export function wireHold(b: HTMLElement): void {
   const disarm = (): void => { clearTimeout(armed); armed = 0; b.removeAttribute('data-armed'); if (label && !held) label.textContent = words; };
   const commit = (): void => { if (!emit(b, 'ui:commit', undefined, true)) return; held = true; b.setAttribute('data-held', ''); };
   const ms = (): number => tokenMs('--dur-hold', 1000);
+  /* aria-disabled keeps the focus (its reason can be read) but never fires */
+  const off = (): boolean => (b as HTMLButtonElement).disabled || b.getAttribute('aria-disabled') === 'true';
   const start = (): void => {
-    if (held || (b as HTMLButtonElement).disabled) return;
+    if (held || off()) return;
     b.setAttribute('data-holding', '');
     clearTimeout(timer);
     timer = window.setTimeout(() => { b.removeAttribute('data-holding'); commit(); }, ms());
@@ -21,7 +23,7 @@ export function wireHold(b: HTMLElement): void {
   for (const t of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) b.addEventListener(t, stop);
   b.addEventListener('keydown', (e) => {
     if (e.key === ' ' && !e.repeat) { e.preventDefault(); start(); return; }
-    if (e.key !== 'Enter' || e.repeat || held || (b as HTMLButtonElement).disabled) return;
+    if (e.key !== 'Enter' || e.repeat || held || off()) return;
     e.preventDefault();
     if (armed) { disarm(); commit(); return; }
     b.setAttribute('data-armed', '');

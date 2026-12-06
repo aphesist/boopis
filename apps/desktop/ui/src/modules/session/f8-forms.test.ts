@@ -111,29 +111,56 @@ describe('F8 over form cards with a hold, and the open session', () => {
   });
 });
 
-describe('the badge after an answer in the open session', () => {
+describe('F8 after the person opens another session', () => {
+  it('lands on that session as itself, then goes on: s4, s2, s4 (never s2 twice)', async () => {
+    const { session } = await import('./index');
+    provider([{ id: 's1', project: 'b', title: 'one', when: 'now' }, { id: 's4', project: 'b', title: 'four', when: '1h', needs: 'question' }, { id: 's2', project: 'b', title: 'two', when: '2h', needs: 'question' }]);
+    mount();
+    const got: string[] = [];
+    for (let k = 0; k < 3; k++) {
+      nextAttention(1); vi.advanceTimersByTime(200);
+      got.push(VIEW.current + ' ' + (document.getElementById('hx-sr')?.textContent ?? ''));
+      if (k === 0) session.select('s2');   /* the person clicks s2 */
+    }
+    expect(got).toEqual(['s4 1 of 2 that need you', 's2 2 of 2 that need you', 's4 1 of 2 that need you']);
+  });
+});
+
+/* fresh modules: the badge's list subscription and its last count are the module's own */
+async function fresh(first: SessionSummary[]): Promise<{ rows: Store<readonly SessionSummary[]>; ev: ReturnType<typeof emitter<ConversationEvent>>; got: number[]; ids: () => string[] | undefined; current: () => string }> {
+  vi.resetModules();
+  const bus = await import('../../core/bus'), reg = await import('../../core/registry'), st = await import('../../core/state');
+  const dataMod = await import('../../data'), stores = await import('../../data/store');
+  await import('../cards'); await import('./index');
+  const { VIEW: view } = await import('./conversation');
+  const rows = stores.store<readonly SessionSummary[]>(first), ev = stores.emitter<ConversationEvent>(), base = createMockProvider({ simulate: false });
+  dataMod.setProvider({ ...base, details: { ...base.details, todos: stores.store([]) },
+    sessions: { ...base.sessions, draft: () => '', list: rows, conversation: (id: string) => ({ snapshot: (): Conversation => ({ turns: TURNS[id] ?? [] }), subscribe: (fn) => ev.subscribe(fn) }) } } as DataProvider);
+  const got: number[] = [];
+  bus.on('hx:attention', (d) => { if (d.source === 'session') got.push(d.count); });
+  document.body.innerHTML = '<div id="hx-list-session"></div><div id="hx-view-session"></div><div id="hx-sr"></div>';
+  Object.assign(st.state, { tab: 'session' });
+  reg.registered('session-list')?.mount(document.getElementById('hx-list-session') as HTMLElement);
+  reg.registered('session')?.mount(document.getElementById('hx-view-session') as HTMLElement);
+  return { rows, ev, got, ids: () => reg.needsOf('session')?.ids(), current: () => view.current };
+}
+describe('the badge follows what the open session draws', () => {
   it('goes to 0 once the blank is drawn answered, though the list cleared its flag before the redraw', async () => {
-    vi.resetModules();   /* fresh: the badge's list subscription and its last count are the module's own */
-    const bus = await import('../../core/bus'), reg = await import('../../core/registry'), st = await import('../../core/state');
-    const dataMod = await import('../../data'), stores = await import('../../data/store');
-    await import('../cards'); await import('./index');
-    const { VIEW: view } = await import('./conversation');
-    const rows = stores.store<readonly SessionSummary[]>([{ id: 's4', project: 'b', title: 'four', when: 'now', needs: 'question' }, { id: 's1', project: 'b', title: 'one', when: '1h' }]);
-    const ev = stores.emitter<ConversationEvent>(), base = createMockProvider({ simulate: false });
-    dataMod.setProvider({ ...base, details: { ...base.details, todos: stores.store([]) },
-      sessions: { ...base.sessions, draft: () => '', list: rows, conversation: (id: string) => ({ snapshot: (): Conversation => ({ turns: TURNS[id] ?? [] }), subscribe: (fn) => ev.subscribe(fn) }) } } as DataProvider);
-    const got: number[] = [];
-    bus.on('hx:attention', (d) => { if (d.source === 'session') got.push(d.count); });
-    document.body.innerHTML = '<div id="hx-list-session"></div><div id="hx-view-session"></div><div id="hx-sr"></div>';
-    Object.assign(st.state, { tab: 'session' });
-    reg.registered('session-list')?.mount(document.getElementById('hx-list-session') as HTMLElement);
-    reg.registered('session')?.mount(document.getElementById('hx-view-session') as HTMLElement);
-    expect([view.current, got.at(-1)]).toEqual(['s4', 1]);
+    const f = await fresh([{ id: 's4', project: 'b', title: 'four', when: 'now', needs: 'question' }, { id: 's1', project: 'b', title: 'one', when: '1h' }]);
+    expect([f.current(), f.got.at(-1)]).toEqual(['s4', 1]);
     /* the live provider's order: the row's flag goes first, while the blank is still drawn open, then the answer */
-    rows.set([{ id: 's4', project: 'b', title: 'four', when: 'now' }, { id: 's1', project: 'b', title: 'one', when: '1h' }]);
-    ev.emit({ type: 'blank-answered', turnId: 'a4', answer: 'yes' });
-    expect(got.at(-1)).toBe(0);
-    expect(reg.needsOf('session')?.ids()).toEqual([]);
+    f.rows.set([{ id: 's4', project: 'b', title: 'four', when: 'now' }, { id: 's1', project: 'b', title: 'one', when: '1h' }]);
+    f.ev.emit({ type: 'blank-answered', turnId: 'a4', answer: 'yes' });
+    expect(f.got.at(-1)).toBe(0);
+    expect(f.ids()).toEqual([]);
+  });
+  it('a form card opened in the open session counts once drawn, and stops counting once drawn resolved', async () => {
+    const f = await fresh([{ id: 's1', project: 'b', title: 'one', when: 'now' }]);
+    expect([f.current(), f.got.at(-1)]).toEqual(['s1', 0]);
+    f.ev.emit({ type: 'form-opened', turnId: 'a1', form: CARD });
+    expect(f.got.at(-1)).toBe(1);
+    f.ev.emit({ type: 'form-resolved', turnId: 'a1', formId: CARD.id, status: 'cancelled' });
+    expect(f.got.at(-1)).toBe(0);
   });
 });
 

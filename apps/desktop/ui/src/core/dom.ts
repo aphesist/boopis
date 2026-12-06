@@ -85,12 +85,12 @@ export const isField = (n: EventTarget | null): boolean =>
   n instanceof HTMLElement && (n.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName));
 export const hhmm = (d = new Date()): string => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 export const cap1 = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-/** F8's parts of a view, as drawn: holds outside form cards, then open blanks (with `blanks`), then each card's target; each once, no ghost
+/** F8's parts of a view, as drawn: holds outside form cards, then open blanks (with `blanks`), then each card's target, each once, no ghost
     or disabled control; an aria-disabled hold stays, focusable so its reason can be read (a team plan with problems) */
 export function waitingParts(view: HTMLElement, blanks: boolean): HTMLElement[] {
   const live = (el: HTMLElement): boolean => !el.closest('.cd-ghost') && !(el as HTMLButtonElement).disabled;
   const all = (s: string): HTMLElement[] => [...view.querySelectorAll<HTMLElement>(s)].filter(live);
   const holds = all('[data-hold]').filter((el) => !el.closest('hx-card') && (!el.closest('[data-kit~="AskCard"]') || !!el.closest('[data-kit~="AskCard"][data-state="needs"]')));
   const open = blanks ? all('[data-kit~="AskCard"][data-blank][data-state="needs"] button').filter((b, i, a) => a.findIndex((x) => x.closest('[data-blank]') === b.closest('[data-blank]')) === i) : [];
-  return [...new Set([...holds, ...open, ...all('hx-card [data-hx-attention]')])];
+  return [...holds, ...open, ...all('hx-card [data-hx-attention]')];   /* disjoint: holds outside cards, blanks hold nothing, targets inside */
 }
