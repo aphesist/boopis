@@ -99,7 +99,7 @@
     "apps/desktop/ui/src/modules/onboarding/setup.ts": 634,
     "apps/desktop/ui/src/modules/session/composer.ts": 403,
     "apps/desktop/ui/src/modules/session/conversation.test.ts": 518,
-    "apps/desktop/ui/src/modules/session/conversation.ts": 794,
+    "apps/desktop/ui/src/modules/session/conversation.ts": 793,
     "apps/desktop/ui/src/modules/settings/settings.test.ts": 527,
     "apps/desktop/ui/src/modules/store/view.ts": 547,
     "crates/boopis-dictation/src/fetch.rs": 726,

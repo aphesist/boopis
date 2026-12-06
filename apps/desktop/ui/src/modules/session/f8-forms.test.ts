@@ -111,6 +111,32 @@ describe('F8 over form cards with a hold, and the open session', () => {
   });
 });
 
+describe('the badge after an answer in the open session', () => {
+  it('goes to 0 once the blank is drawn answered, though the list cleared its flag before the redraw', async () => {
+    vi.resetModules();   /* fresh: the badge's list subscription and its last count are the module's own */
+    const bus = await import('../../core/bus'), reg = await import('../../core/registry'), st = await import('../../core/state');
+    const dataMod = await import('../../data'), stores = await import('../../data/store');
+    await import('../cards'); await import('./index');
+    const { VIEW: view } = await import('./conversation');
+    const rows = stores.store<readonly SessionSummary[]>([{ id: 's4', project: 'b', title: 'four', when: 'now', needs: 'question' }, { id: 's1', project: 'b', title: 'one', when: '1h' }]);
+    const ev = stores.emitter<ConversationEvent>(), base = createMockProvider({ simulate: false });
+    dataMod.setProvider({ ...base, details: { ...base.details, todos: stores.store([]) },
+      sessions: { ...base.sessions, draft: () => '', list: rows, conversation: (id: string) => ({ snapshot: (): Conversation => ({ turns: TURNS[id] ?? [] }), subscribe: (fn) => ev.subscribe(fn) }) } } as DataProvider);
+    const got: number[] = [];
+    bus.on('hx:attention', (d) => { if (d.source === 'session') got.push(d.count); });
+    document.body.innerHTML = '<div id="hx-list-session"></div><div id="hx-view-session"></div><div id="hx-sr"></div>';
+    Object.assign(st.state, { tab: 'session' });
+    reg.registered('session-list')?.mount(document.getElementById('hx-list-session') as HTMLElement);
+    reg.registered('session')?.mount(document.getElementById('hx-view-session') as HTMLElement);
+    expect([view.current, got.at(-1)]).toEqual(['s4', 1]);
+    /* the live provider's order: the row's flag goes first, while the blank is still drawn open, then the answer */
+    rows.set([{ id: 's4', project: 'b', title: 'four', when: 'now' }, { id: 's1', project: 'b', title: 'one', when: '1h' }]);
+    ev.emit({ type: 'blank-answered', turnId: 'a4', answer: 'yes' });
+    expect(got.at(-1)).toBe(0);
+    expect(reg.needsOf('session')?.ids()).toEqual([]);
+  });
+});
+
 describe('the Session tab\'s prepare', () => {
   it('counts the stops before the tab mounts, and follows the list as its flags change', async () => {
     vi.resetModules();

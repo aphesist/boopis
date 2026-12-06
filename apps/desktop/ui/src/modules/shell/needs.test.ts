@@ -27,7 +27,7 @@ const bots = (ids: string[], parts: Record<string, number> = {}): void => provid
   ids: () => ids,
   /* drawn only once the bot is open, as the real tab would after its first need */
   open: (id) => { opened.push(id); draw(id, parts[id] ?? 1); },
-  parts: (id) => drawn[id] ?? [],
+  parts: (id) => (drawn[id] ?? []).filter((b) => b.isConnected),
   row: () => null
 });
 const at = (): string => document.activeElement?.textContent ?? '';
@@ -119,10 +119,27 @@ describe('F8 after an answer, and its wait', () => {
     step();
     expect(at()).toBe('zed0');
   });
-  it('two quick presses: the second goes on past the first, and only it lands', () => {
+  it('two quick presses: the second goes on past the first, and only it lands (the first wait goes stale)', () => {
     bots(['nina', 'iris']);
+    const focused: string[] = [];
+    document.addEventListener('focusin', (e) => { focused.push((e.target as HTMLElement).textContent ?? ''); });
     nextAttention(1); nextAttention(1);
     vi.advanceTimersByTime(100);
+    expect(focused).toEqual(['iris0']);
+  });
+  it('a part answered in a stop with more: the stop\'s part now in its place, then the next stop', () => {
+    bots(['nina', 'iris'], { nina: 3 });
+    step();
+    expect(at()).toBe('nina0');
+    drawn['nina']?.[0]?.remove();
+    step();
+    expect(at()).toBe('nina1');
+    step();
+    expect(at()).toBe('nina2');
+    drawn['nina']?.[2]?.remove();
+    step();
+    expect(at()).toBe('nina1');
+    step();
     expect(at()).toBe('iris0');
   });
   for (const [what, act] of [
