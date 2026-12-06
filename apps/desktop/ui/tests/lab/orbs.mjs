@@ -8,11 +8,10 @@
    1.5 s, FRAMES frames are read from every orb's own canvas pixels (exact: no screenshot, no encoding):
      orb.rest    an orb at rest (in the dock's row, the Bots sidebar or the rail, its reaction a rest one, not hovered, no attribute
                  changed for 1.5 s) changes 0 pixels between frames (G5)
-     orb.edges   for every orb: shimmer, silhouette pixels that step out and back (A-B-A, alpha moved by more than 24 and came back
-                 within 4) while the shape holds or creeps; lone flips, A-B-A pixels whose four neighbours held still; a canvas that
-                 jumps on the screen or refits its backing store. Each must be 0 (G6, G7). A-B-A inside real motion (the shape went
-                 out and came back, moved on by more than 0.15 of its perimeter, or one stretch of edge reversed coherently: orb-edges.mjs)
-                 is reported in the summary and does not block.
+     orb.edges   for every orb: shimmer, pixels that step out and back (A-B-A, alpha moved by more than 24 and came back within 4);
+                 lone flips, A-B-A pixels whose four neighbours held still; a canvas that
+                 jumps on the screen or refits its backing store. Each must be 0 (G6, G7). An A-B-A frame passes only as a coherent
+                 reversal of the outline (orb-edges.mjs), which is reported in the summary and does not block.
 
    pnpm lab:orbs [--story v7/dock] [--state "one bot"] [--frames 48] [--jobs 3] [--shard 2/4]
    Writes lab-report-orbs/summary.json (the lab's summary shape: findings[] with check, story, state, el, msg; gate.mjs reads it) and
@@ -24,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { join, normalize } from 'node:path';
 import { labRoute, localFonts, typeOf, UI_ROOT } from './serve.mjs';
 import { ORB_REST_SURFACES, ORB_REST_REACTIONS } from './v7.mjs';
-import { frameStats, judge } from './orb-edges.mjs';
+import { frameStats, judge, LIMITS } from './orb-edges.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -36,7 +35,11 @@ const STORY = opt('story', ''), STATE = opt('state', '');
 const FRAMES = Number(opt('frames', '48'));
 const JOBS = Number(opt('jobs', '3'));
 /* --shard i/n: every n-th state from the i-th, so CI splits the run across jobs of even length */
-const [SHARD, SHARDS] = opt('shard', '1/1').split('/').map(Number);
+const [SHARD, SHARDS] = (() => {
+  const m = /^(\d+)\/(\d+)$/.exec(opt('shard', '1/1'));
+  if (!m || +m[1] < 1 || +m[1] > +m[2]) { console.error('lab:orbs: --shard takes i/n with 1 <= i <= n, e.g. 2/4'); process.exit(2); }
+  return [+m[1], +m[2]];
+})();
 const MAX_ORBS = 16;
 const STEP = 32;
 
@@ -88,7 +91,7 @@ const STAT = (t) => {
     if (o.matches(':hover')) o.__chg = t;
     let d;
     try { d = w && h ? cv.getContext('2d').getImageData(0, 0, w, h).data : new Uint8ClampedArray(0); } catch { d = new Uint8ClampedArray(0); }
-    const p1 = o.__p1, p2 = o.__p2, e = window.__frameStats(d, p1, p2, w, h);
+    const p1 = o.__p1, p2 = o.__p2, e = window.__frameStats(d, p1, p2, w, h, {}, window.__orbLimits);
     o.__p2 = p1; o.__p1 = d;
     const rest = o.__restSurface && o.__restReactions.includes(o.getAttribute('reaction') || 'idle') && !o.matches(':hover') && t - o.__chg >= 1.5 ? 1 : 0;
     return { ...e, rest, x: Math.round(r.left * dpr * 100) / 100, y: Math.round(r.top * dpr * 100) / 100, w };
@@ -163,7 +166,7 @@ async function checkRow(browser, origin, row) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
   await ctx.clock.install({ time: 0 });
   /* the orbs' idle life draws on Math.random: seeded, so with the page's time moved only between settled steps the run is exact */
-  await ctx.addInitScript(`window.__frameStats = ${frameStats};`);
+  await ctx.addInitScript(`window.__frameStats = ${frameStats}; window.__orbLimits = ${JSON.stringify(LIMITS)};`);
   await ctx.addInitScript(OBSERVERS);
   /* every CSS transition, CSS animation and Web Animation with an end is finished as it starts: they run on real time, and a size read
      half way through one (a ResizeObserver's) would differ run to run. The state is drawn at its ends, as story.ts `settled` does */

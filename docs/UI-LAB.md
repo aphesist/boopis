@@ -146,7 +146,7 @@ accents of the contrast matrix and the surfaces where a bot is at rest.
 | `kit.single` | kit.single | 21 | a merged name (QueueStrip, LimitNotice, Toast, Banner, ScopePicker, SettingsLine, SteerLine, CheckpointBar, ChoiceCards, LaunchCard, ReferenceChip) in the UI's source, in any spelling; a kit component without `src/components/v7/<name>/<name>.stories.ts` | `static-v7.mjs` |
 | `tokens.loose` | the token check | R-space-1 | a literal padding, margin, gap or inset (px, rem; not 0 or the 1px hairline) in the UI's CSS outside the token files. Colours, font sizes and radii stay `tokens.static`'s | `static-v7.mjs` |
 | `orb.rest` | orb flicker | 10, 21.4, ORBS G5 | a bot at rest (in the dock's row, the Bots sidebar or the rail; the head of a bot's card in the open dock is a chat's bot, alive, as board K04 draws it, a rest reaction, not hovered, no attribute changed for 1.5 s) changes any canvas pixel between frames | `orbs.mjs` |
-| `orb.edges` | edge checks | ORBS G6, G7 | on any orb: shimmer (edge pixels that step out and back while the shape holds), a lone flipping pixel, a canvas that jumps or refits. A-B-A inside real motion is reported, not blocking: the shape went out and came back as a whole, moved on by more than 0.15 of its perimeter, or reversed coherently (below) | `orbs.mjs`, `orb-edges.mjs` |
+| `orb.edges` | edge checks | ORBS G6, G7 | on any orb: shimmer (edge pixels that step out and back while the shape holds), a lone flipping pixel, a canvas that jumps or refits. An A-B-A frame passes only as a coherent reversal of the outline (below), reported, not blocking | `orbs.mjs`, `orb-edges.mjs` |
 
 ```sh
 pnpm lab:check [--area dock]       # every check above but the orbs, in the whole matrix; lab-report/summary.json
@@ -165,31 +165,52 @@ and every CSS or Web Animation that has an end finished. Such animations run on 
 (`transitionrun`, `animationstart`, `Element.animate`), as `story.ts` `settled` does: a state is drawn at its motions' ends, never half
 way through one (infinite ones are left). A rendering update can come between any two of the page clock's timers (Playwright's
 `runFor` yields between them), so `ResizeObserver` and `IntersectionObserver` hold their news (the latest entry per element) and give
-it to the page only at a step, where it lands at the same page time on every run. A page that will not settle in 5 s is an `errors`
-finding that names what is pending. So whatever the machine's load, every event
+it to the page only at a step, where it lands at the same page time on every run. A page that has not settled after 500 checks (at
+least 5 s) is an `errors` finding that names what is pending.
+
+What this costs the check, plainly: an orb's resize and visibility reach it at the next step, so after a size change it can draw one
+step at its old size before it refits (`orb.edges` reads pixels, not timing, so that refit is a step later, not hidden); a motion is
+seen only at its ends, so the new-bot hand-off's 450 ms scaled entrance, a dock's growth or a sheet's slide is never sampled half way,
+and an orb that misbehaves only mid-transition is out of this check's reach (`stability.interact` in `lab:check` watches transitions). So whatever the machine's load, every event
 lands at the same page time: the state is drawn in 50 ms steps, held 1.8 s, then 48 frames are read 32 ms apart (two orb updates
 each) from every orb's own canvas, as the character probes do: exact pixels, no screenshot. Math.random is seeded. The orbs are the
 app's own elements, never copies. A state reads the same frames on every run, so it always fails or never does (L-code-58):
-`lab-report-orbs/hashes.json` holds each state's frame hash to compare two runs. `--shard i/n` runs every n-th state; CI runs four.
+`lab-report-orbs/hashes.json` holds each state's frame hash to compare two runs. `--shard i/n` (1 <= i <= n, anything else exits 2)
+runs every n-th state; CI runs four.
 
-**A coherent reversal** (`frameStats` in `tests/lab/orb-edges.mjs`, with `judge`) is motion, not shimmer. orb3's bodies are rigid
-solids, each a convex hull of projected discs, so a flat-faced or creased body's outline reverses for a frame when a flat face turns
-edge-on or the supporting pair of discs switches (squircle, hexagon, ghost, soft, triangle; lone pixels on star, clover, flower; never
-circle, drop, tall, wide, bean, cloud). A frame's A-B-A pixels are a coherent reversal only when every guard holds:
-- **one way**: every one gained alpha, or every one lost it, and came back;
-- **on the outline**: each was partly covered (alpha between 0 and 255) in the frame before or after;
-- **one run**: all lie in one 8-connected stretch of reversing pixels (moved by more than 4, came at least half way back);
-- **small**: at most 0.15 of the orb's perimeter (3.6 times the square root of its covered area) in pixels;
-- **in motion**: in one of the frame's two steps, other pixels whose alpha moved by 8 or more number at least 0.2 of that perimeter;
-- **rare** (per state, in `judge`): at most 4 such reversals in the 48 frames, and never twice on one pixel.
+**A coherent reversal** (`frameStats` and `judge` in `tests/lab/orb-edges.mjs`, limits in `LIMITS`) is the only way an A-B-A frame
+passes; nothing else excuses one (no "the shape came back as a whole", no "it moves fast"). orb3's bodies are rigid solids, each a
+convex hull of projected discs, so a flat-faced or creased body's outline reverses for a frame when a flat face turns edge-on or the
+supporting pair of discs switches (squircle, hexagon, ghost, soft, triangle; lone pixels on star, clover, flower; never circle, drop,
+tall, wide, bean, cloud). The body is the largest 8-connected region of the middle frame at least 200 opaque; its outline is the partly
+covered pixels (alpha 8 to 254) touching it. A frame's A-B-A pixels are a coherent reversal only when every guard holds:
+- **mixed**: every one gained alpha, or every one lost it, and came back;
+- **edge** (on the silhouette): each is partly covered in one of the three frames, within 2 px of the body and of an empty pixel
+  (alpha under 8) there: an outline stepping out over empty pixels and back is one; a pixel inside the body, or a flash off it, is not;
+- **run**: all lie in one 8-connected stretch of reversing pixels (moved by more than 4, came at least half way back);
+- **size**: at most `LIMITS.size` (0.15) of the orb's perimeter (3.6 times the square root of its covered area) in pixels;
+- **moving**: in one of the two steps, outline pixels away from the reversing stretch and its 1 px fringe whose alpha moved by 8 or
+  more number at least `LIMITS.move` (0.1) of that perimeter: particles, glyphs and the flicker's own fringe are not the outline;
+- **recur** (per state, in `judge`): at most `LIMITS.recur` (8) of them in the 48 frames, and none within `LIMITS.near` (2) px of an
+  earlier one (a spot that comes back, or a crawl).
 
-orb3's own frames at most use 3 in 48 frames, 0.115 of the perimeter, and no fewer than 32 moving pixels (0.29 of the perimeter). Anything else stays shimmer, lone flips
-fail on their own, a jump or a refit fails, and `orb.rest` still allows 0 changed pixels. `node --test tests/lab/orb3-residual.test.mjs`
-(the `lab` job) proves it: orb3's working squircle, hexagon, triangle, star, ghost, soft, clover and flower pass every 48-frame window
-of 3000 frames; the five pops of the reproduction are coherent (frame 915, a spring landing, too: 3 px gained along one row, while the
-rest of the shape moved in the next step); and each guard has a fixture that fails with it and passes with only it switched off (a
-one-way run on a still orb, a two-way run, pairs along one edge, a run too long, a run inside the body, one spot 11 times, five spots),
-as do the review's counterexamples, a speckle, a jump and a refit.
+The limits come from orb3's own frames, drawn in the lab page with the app's reactions and orb runtime, two 16 ms updates a sample
+as the app's loop gives: 15 shapes, 13 reactions (idle, listening, thinking, speaking, happy, done, error, needs, sleeping, work,
+work-dot, dots, pose), sizes 24, 36, 44 and 64, zoom 1 and 1.25, and the chat bots' lively idle on `jelly .25`: 1800 setups of 800
+frames. Of the frames that pass the other guards, size is under 0.084 of the perimeter in 99% and 0.137 in 99.9%; moving keeps 97.7%
+at 0.1 (93.6% at 0.2); at most 11 come in one 48-frame window, 8 or fewer in 99%. Over every 48-frame window of those setups (sliding
+by 8) the rule flags 4.7%, almost all in error, happy and done (where orb3 draws two-way and lone A-B-A on a still body) and in
+lone flips; the loosest limits tried (0.2, 0.05, 20, 1) still flag 4.3%, so the guards' shape, not the numbers, decides. Those are
+real flicker by this rule, and a lab state that shows one fails.
+
+`orb.rest` still allows 0 changed pixels; lone flips, a jump and a refit fail on their own. `node --test tests/lab/orb3-residual.test.mjs`
+(the `lab` job) shows it: the reproduction's five pops (frame 915, the spring landing, among them) are coherent reversals; each
+guard's fixture fails with it on and passes with only it off (a one-way run on a still orb, a two-way run, pairs along one edge, a
+run past the size limit, a run inside the body, one spot 11 times, a crawl, nine spots); and these fail whatever d1 and d2 do: a still
+slab's 6 px flipping 11 times, 360 px both ways, a fast slab's two-way pairs, the review's B with 8 px or to 255, C to 255, D, a still
+body beside a sliding blob or a fading glyph, a flicker bringing its own fringe, a near-transparent flash, a speckle, a jump, a refit
+and a 1 px jitter. It also prints, for orb3's idle squircle, hexagon, triangle, star, ghost, soft, clover and flower over 3000 frames,
+how many windows the rule flags (the squircle's 6 come from frame 260, two runs at once).
 
 **Fonts.** The lab draws only the bundled `@fontsource` faces: the stylesheet's Google Fonts URL is answered from them (`serve.mjs`),
 and a request that still reaches Google is an `errors` finding, in `lab:check` and in `lab:orbs`.
