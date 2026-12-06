@@ -24,7 +24,7 @@ export { esc } from '../core/dom';
 /* the orbs: a bot's face, its state map, its look; the runtime the dock, the rooms and the rail wire */
 export { orb, orbHtml, isInkBot, liven, glance, oc, startGlance, paintLook, repaintLook, restReact, followState, settle } from './orb';
 export { forget as forgetState } from './orb-follow';
-export { DONE_HOLD_MS, defineStates } from './orb-states';
+export { DONE_HOLD_MS } from './orb-states';
 export type { OrbOpts } from './orb';
 export { botLabel, botState, STATES } from './bot-state';
 export type { BotLike } from './bot-state';
@@ -37,7 +37,7 @@ export type { ClusterPlace, StackOpts } from './stack';
 export const stackOf = (o: StackOpts): HTMLElement => frag(stack(o));
 export { holdOutsideDock, releaseOutsideDock } from './orb-runtime';
 export { orbState, setupOrbs } from './orb-worker/host';
-export { FACE_SCALE_MAX, REST_REACTION, definePose } from './orb-pose';
+export { FACE_SCALE_MAX, REST_REACTION } from './orb-pose';
 
 /* a model's mark and name: `modelMark(ref, opts)` draws the mark; its properties read the family and the name from a model id */
 export const modelMark = Object.assign(modelMarkEl, { called: modelName, short: shortName, provider: providerName, same: sameModel, split: splitRef, canon, aliasOf, family: modelFamily, parse: parseRoute, last: lastModel, isRoute, swap: swapMark, families: modelFamilies });

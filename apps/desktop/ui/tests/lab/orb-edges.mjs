@@ -94,8 +94,9 @@ export function judge(orbs, S, bare = []) {
     if (restChanged.length) out.push({ check: 'orb.rest', el: o.el, msg: `a bot at rest changed pixels in ${restChanged.length} of ${restFrames} resting frames (up to ${Math.max(...restChanged.map((x) => x.ch))} px); at rest it changes 0` });
     const b = bare[o.j], bad = [];
     if (!b) bad.push('no bare render');
-    else if (b.bad.length && !b.exact) bad.push(`no exact bare render to compare with (${b.why}); ${b.bad.length} of ${f.length} frames differ`);
-    else if (b.bad.length) bad.push(`differs from the bare orb3 in ${b.bad.length} of ${f.length} frames: ${b.detail}`);
+    else if (b.schedule) { /* listed in inexact.json, not failed: its frames matched the runtime's own calls (orbs.mjs SCHEDULE) */ }
+    /* once the frames part the orbs draw differently, so a replay that ran past its recorded draws only says so */
+    else if (b.bad.length) bad.push(`differs from the bare orb3 in ${b.bad.length} of ${f.length} frames: ${b.detail}` + (b.exact ? '' : ` (the replay was not exact: ${b.why})`));
     if (jumps) bad.push(`the canvas jumped ${jumps} time${jumps > 1 ? 's' : ''}`);
     if (refits) bad.push(`its backing store refit ${refits} time${refits > 1 ? 's' : ''}`);
     if (!bad.length) continue;

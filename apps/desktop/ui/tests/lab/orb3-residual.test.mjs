@@ -1,5 +1,5 @@
 /* orb.edges as a differential check (orb-replay.mjs, docs/UI-LAB.md "The bare render"): orbs driven on the app's path pass against their
-   bare render, orb3's own pops pass, and 25 app-path injections fail.   node --test tests/lab/orb3-residual.test.mjs (builds dist-e2e) */
+   bare render, orb3's own pops pass, and 25 app-path injections and 3 defects made through the runtime fail.   node --test tests/lab/orb3-residual.test.mjs (builds dist-e2e) */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { labRoute, localFonts, typeOf, UI_ROOT } from './serve.mjs';
-import { ORB_RECORDER, ORB_REPLAY } from './orb-replay.mjs';
+import { ORB_RECORDER, ORB_REPLAY, ORB_REPLAY_INTENT, runtimeWhy } from './orb-replay.mjs';
 import { frameStats, judge, LIMITS } from './orb-edges.mjs';
 
 const require = createRequire(import.meta.url);
@@ -51,9 +51,9 @@ const app = await open('/lab.html?frame=1&orbs=main&story=kit%2Frail&state=typic
 const bareRecord = await open('/lab.html?orbbare=1&orbrecord=1');   /* orb3 alone, recorded as the app is */
 const bare = await open('/lab.html?orbbare=1');                      /* where every log is replayed */
 
-/* in a page: one orb driven by hand, two 16 ms updates a frame as the app's loop gives (or one of `step` s), its clock pinned and
+/* in a page: one orb driven by hand, two 16 ms updates a frame (or one of `step` s), the first when it was fitted, clock pinned and
    Math.random seeded; after each frame `inject` (an app-path defect, as source) may touch its canvas; returns each frame's numbers */
-const DRIVE = ([attrs, size, steps, step, inject]) => {
+const DRIVE = ([attrs, size, steps, step, inject, look]) => {
   const hurt = inject ? new Function('k', 'cv', 'g', 'o', inject) : null;
   let a = 0x9e3779b9; const r0 = Math.random;
   Math.random = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -62,11 +62,12 @@ const DRIVE = ([attrs, size, steps, step, inject]) => {
   const o = document.createElement('orb-avatar'); for (const [k, v] of Object.entries(attrs)) o.setAttribute(k, v);
   o.setAttribute('size', String(size)); o.style.width = size + 'px';
   host.append(o); document.body.append(host);
+  if (look) o.lookAt(...look);
   o._visible = false; o._resized(size);
   const cv = o.shadowRoot.querySelector('canvas'), g = cv.getContext('2d');
   const out = []; let p1 = null, p2 = null;
   for (let k = 0; k < steps; k++) {
-    if (step) { T = k * step; o._update(k ? step : 0, T); } else for (let j = 0; j < 2; j++) { T += 0.016; o._update(k || j ? 0.016 : 0, T); }
+    if (step) { T = k * step; o._update(k ? step : 0, T); } else for (let j = 0; j < 2; j++) { if (k || j) T += 0.016; o._update(k || j ? 0.016 : 0, T); }
     if (hurt) hurt(k, cv, g, o);
     const w = cv.width, h = cv.height, d = w ? g.getImageData(0, 0, w, h).data : new Uint8ClampedArray(0);
     let hash = 0x811c9dc5; for (let i = 0; i < d.length; i++) hash = Math.imul(hash ^ d[i], 0x01000193) >>> 0;
@@ -75,35 +76,58 @@ const DRIVE = ([attrs, size, steps, step, inject]) => {
     p2 = p1; p1 = d;
     window.__orbMark(o, k);
   }
-  const log = window.__orbLogOf(o);
+  const log = window.__orbLogOf(o), intent = window.__orbIntentOf(o);
   host.remove(); performance.now = pn; Math.random = r0;
-  return { stats: out.map((x) => ({ ...x, px: [] })), log };
+  return { stats: out.map((x) => ({ ...x, px: [] })), log, intent };
 };
-/** drives an orb in `page`, replays its log on the bare orb; returns the frames, the replay, and orb.edges's verdict on all of them */
-async function check(page, attrs, size, steps, { step = 0, inject = null } = {}) {
-  const { stats, log } = await page.evaluate(DRIVE, [attrs, size, steps, step, inject]);
-  const [rep] = await bare.evaluate(ORB_REPLAY, [[log], null, await page.evaluate(() => window.__orbPatched())]);   /* the methods app code replaced there */
-  const bad = stats.map((x, i) => i).filter((i) => rep.hashes[i] !== stats[i].hash);
-  const findings = judge([{ j: 0, el: 'orb' }], stats.map((x) => [x]), [{ exact: rep.exact, why: rep.why, bad, detail: bad.length ? `frame ${bad[0] + 1} differs` : '' }]);
-  return { stats, rep, bad, findings };
+/** drives an orb in `page` and replays what the page asked of it on the bare orb running its own fit (as lab:orbs does); an orb that
+    differs and that the runtime held back is replayed with the runtime's calls too: if those match, it is listed, not failed */
+async function check(page, attrs, size, steps, { step = 0, inject = null, look = null } = {}) {
+  const { stats, log, intent } = await page.evaluate(DRIVE, [attrs, size, steps, step, inject, look]);
+  const differ = (hashes) => stats.map((x, i) => i).filter((i) => hashes[i] !== stats[i].hash);
+  const [rep] = await bare.evaluate(ORB_REPLAY_INTENT, [[intent], [], null]);
+  let b = { exact: rep.exact, why: rep.why, bad: differ(rep.hashes) };
+  if (b.bad.length && runtimeWhy(intent)) {
+    const [calls] = await bare.evaluate(ORB_REPLAY, [[log], null, await page.evaluate(() => window.__orbPatched())]);   /* the methods app code replaced there */
+    const bad = differ(calls.hashes);
+    b = calls.exact && !bad.length ? { exact: false, schedule: true, why: runtimeWhy(intent), bad: b.bad } : { exact: calls.exact, why: calls.why, bad: bad.length ? bad : b.bad, calls: true };
+  }
+  if (b.bad.length && !b.schedule) b.detail = `frame ${b.bad[0] + 1} differs`;
+  return { stats, rep, held: intent.held, ...b, findings: judge([{ j: 0, el: 'orb' }], stats.map((x) => [x]), [b]) };
 }
 
-test(`the survey on the app's path: ${SHAPES.length} shapes, ${REACTIONS.length} reactions, sizes 24 and 64, 120 frames each, match their bare render`, async () => {
+/* an orb looking at a point (`_target`) is never ambient, so the orb runtime gives it every frame: what the page asked is all it got */
+const LOOK = [300, 200];
+test(`the survey on the app's path: ${SHAPES.length} shapes, ${REACTIONS.length} reactions, sizes 24 and 64, 120 frames each, looking at a point, match their bare render`, async () => {
   const off = [];
   for (const shape of SHAPES) for (const reaction of REACTIONS) for (const size of [24, 64]) {
-    const r = await check(app, { ...MOSS, shape, reaction }, size, 120);
-    if (r.bad.length || !r.rep.exact) off.push(`${shape} ${reaction} ${size}: ${r.bad.length} frames differ ${r.rep.why}`);
+    const r = await check(app, { ...MOSS, shape, reaction }, size, 120, { look: LOOK });
+    if (r.bad.length || !r.exact || r.held) off.push(`${shape} ${reaction} ${size}: ${r.bad.length} frames differ, ${r.held} held ${r.why}`);
   }
   assert.deepEqual(off, []);
 });
+test('the same survey drifting: each orb matches its bare render, or the runtime held it back and it matches given the runtime\'s calls', async () => {
+  const off = [];
+  let listed = 0;
+  for (const shape of SHAPES) for (const reaction of REACTIONS) for (const size of [24, 64]) {
+    const r = await check(app, { ...MOSS, shape, reaction }, size, 120);
+    if (r.schedule) listed++;
+    else if (r.findings.length) off.push(`${shape} ${reaction} ${size}: ${r.findings[0].msg}`);
+  }
+  assert.deepEqual(off, []);
+  console.log(`# drifting: ${listed} of ${SHAPES.length * REACTIONS.length * 2} held back by the runtime (listed), the rest exact`);
+});
 test('orb3 itself: the reproduction\'s moss (the bare build, 32 ms steps, 3000 frames) matches its bare render, its five pops included', async () => {
   const r = await check(bareRecord, MOSS, 36, 3000, { step: 0.032 });
-  assert.deepEqual(r.bad, []);
+  assert.deepEqual([r.bad, r.exact], [[], true]);
   assert.deepEqual(r.findings, []);
   for (const k of [342, 915, 1791, 2155, 2589]) assert.ok(r.stats[k].aba > 0, 'frame ' + k + ' has its pop');
 });
-test('the app\'s path with nothing done to the orb passes', async () => {
-  assert.deepEqual((await check(app, MOSS, 36, FRAMES)).findings, []);
+test('the app\'s path with nothing done to the orb passes: exact when looking, listed when drifting', async () => {
+  const look = await check(app, MOSS, 36, FRAMES, { look: LOOK });
+  assert.deepEqual([look.findings, look.bad, look.exact, look.held], [[], [], true, 0]);
+  const drift = await check(app, MOSS, 36, FRAMES);
+  assert.deepEqual([drift.findings, drift.schedule], [[], true]);
 });
 
 /* app-path defects, each touching the orb's canvas after orb3 drew it (`edge`: its partly covered pixels, alpha 40 to 215) */
@@ -137,10 +161,30 @@ const INJECT = {
 };
 for (const [name, inject] of Object.entries(INJECT)) {
   test(`fails on the app's path: ${name}`, async () => {
-    const r = await check(app, MOSS, 36, FRAMES, { inject });
+    const r = await check(app, MOSS, 36, FRAMES, { inject, look: LOOK });
     assert.equal(r.findings.length, 1, JSON.stringify(r.findings));
     assert.match(r.findings[0].msg, /differs from the bare orb3|jumped|refit/);
   });
 }
+/* defects made through the runtime or the page, not on the canvas: the bare orb, given only what the page asked, draws without them.
+   Each patches the shared prototype and puts it back, so they run last */
+const THROUGH = {
+  'an extra update mid-frame (the runtime updating the orb again 8 ms on in frame 22)': 'if (k !== 20) return; const P = Object.getPrototypeOf(o), was = P._update; P._update = function (dt, now) { P._update = was; was.call(this, dt, now); was.call(this, 0.008, now + 0.008); };',
+  'a wrong fit (the runtime fitting the canvas 4 px wider than its box)': 'if (k !== 0) return; o._resized(o.getBoundingClientRect().width + 4);',
+  'a stale attribute (reaction set to happy after frame 21, app code dropping the change)': 'if (k !== 20) return; const P = Object.getPrototypeOf(o), was = P._show; P._show = function () {}; o.setAttribute("reaction", "happy"); P._show = was;'
+};
+for (const [name, inject] of Object.entries(THROUGH)) {
+  test(`fails on the app's path: ${name}`, async () => {
+    const r = await check(app, { ...MOSS, reaction: 'thinking' }, 36, FRAMES, { inject, look: LOOK });
+    assert.equal(r.findings.length, 1, JSON.stringify(r.findings));
+    assert.match(r.findings[0].msg, /differs from the bare orb3/);
+  });
+}
+test('fails on the app\'s path when the runtime held the orb back too: a stale frame, drifting', async () => {
+  const r = await check(app, MOSS, 36, FRAMES, { inject: INJECT['a stale frame (frame 22 shows frame 21)'] });
+  assert.ok(r.held > 0);
+  assert.equal(r.findings.length, 1, JSON.stringify(r.findings));
+  assert.match(r.findings[0].msg, /differs from the bare orb3/);
+});
 
 test.after(async () => { await browser.close(); server.close(); });
