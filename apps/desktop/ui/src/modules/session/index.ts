@@ -21,7 +21,8 @@ provideNeeds('session', {
   ids: sessionStops,
   open: (id) => { emit('hx:session-select', { id, from: 'attention' }); },
   parts: (id) => (VIEW.current === id ? sessionParts() : []),   /* that session's only while it is the one drawn */
-  row: (id) => document.querySelector<HTMLElement>('#hx-list-session [data-id="' + CSS.escape(id) + '"]')
+  row: (id) => document.querySelector<HTMLElement>('#hx-list-session [data-id="' + CSS.escape(id) + '"]'),
+  shown: () => (VIEW.root ? VIEW.current : null)
 });
 register('session', { prepare: report, mount: (root) => { mountView(root); report(); } });
 register('session-list', { mount: (root) => mountList(root) });

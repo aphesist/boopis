@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 /* The Bots tab's answers to F8 (bots/index.ts): its stops from the store, the boopis bot first as the sidebar shows it; a stop opens through
    the bus; its parts are the open bot's holds, then its form cards; its row is the bot's list row. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { on, resetBus } from '../../core/bus';
-import { needsOf } from '../../core/registry';
+import { needsOf, registered } from '../../core/registry';
+import { setState } from '../../core/state';
 import { BOOPIS_ID, setProvider } from '../../data';
-import type { DataProvider } from '../../data';
+import type { ApprovalMessage, BotsEvent, DataProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { S } from './model';
+import '../cards';
+import { nextAttention } from '../shell/regions';
 import './index';
 
 describe('F8 over the Bots tab', () => {
@@ -37,5 +40,31 @@ describe('F8 over the Bots tab', () => {
     Object.assign(S, { view: 'bot', sel: 'nina' });
     expect(src?.parts('nina').map((b) => b.textContent)).toEqual(['hold', 'card']);
     expect(src?.row('nina')?.getAttribute('data-value')).toBe('nina');
+  });
+});
+
+describe('F8 over a bot whose thread is drawn again', () => {
+  it('a second approval arriving redraws the whole thread: F8 goes on to it, not back to the first, nor to the next bot', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('ResizeObserver', class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    Element.prototype.scrollIntoView = (): void => undefined;
+    const base = createMockProvider({ simulate: false });
+    let tell: ((e: BotsEvent) => void) | null = null;
+    setProvider({ ...base, bots: { ...base.bots, subscribe: (fn: (e: BotsEvent) => void) => { tell = fn; return base.bots.subscribe(fn); } } } as DataProvider);
+    Object.assign(S, { bots: [], view: 'bot', sel: null });
+    document.body.innerHTML = '<div id="hx-list-bots"></div><div id="hx-view-bots"></div><div id="hx-sr"></div>';
+    registered('bots-list')?.mount(document.getElementById('hx-list-bots') as HTMLElement);
+    registered('bots')?.mount(document.getElementById('hx-view-bots') as HTMLElement);
+    setState({ tab: 'bots' });
+    const at = (): string => { const a = document.activeElement as HTMLElement; return String(S.sel) + ':' + (a.closest<HTMLElement>('[data-wait-key]')?.dataset['waitKey'] ?? a.tagName); };
+    const f8 = (): string => { nextAttention(1); vi.advanceTimersByTime(300); return at(); };
+    const first = f8();
+    expect(first.startsWith('nina:ask:')).toBe(true);
+    const thread = [...(S.threads['nina'] ?? [])];
+    const ask = thread.find((m) => m.kind === 'approval') as ApprovalMessage;
+    (tell as unknown as (e: BotsEvent) => void)({ type: 'thread', botId: 'nina', messages: [...thread, { ...ask, id: 'ap-second', data: { ...ask.data, title: 'Deploy again' } }] });
+    expect(f8()).toBe('nina:ask:ap-second');
+    vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks();
   });
 });

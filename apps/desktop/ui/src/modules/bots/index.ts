@@ -33,7 +33,8 @@ provideNeeds('bots', {
   open: (id) => { emit('hx:bot-select', { id, from: 'attention' }); },
   /* that bot's only while its chat is drawn; holds before cards (a hold blocks the run), only an AskCard's hold, a held step's is no ask */
   parts: (id) => { const v = S.view === 'bot' && S.sel === id ? document.getElementById('hx-view-bots') : null; return v ? waitingParts(v, false).filter((el) => !el.matches('[data-hold]') || !!el.closest('[data-kit~="AskCard"]')) : []; },
-  row: (id) => document.querySelector<HTMLElement>('#hx-list-bots .k7-lrow[data-value="' + CSS.escape(id) + '"]')
+  row: (id) => document.querySelector<HTMLElement>('#hx-list-bots .k7-lrow[data-value="' + CSS.escape(id) + '"]'),
+  shown: () => (S.view === 'bot' ? S.sel : null)
 });
 /* until the Bots tab mounts (on first need, shell/stages.ts), what needs you there is counted from the provider's roster as wire() would */
 let early: (() => void) | null = null;

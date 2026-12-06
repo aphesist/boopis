@@ -88,6 +88,8 @@ export interface NeedsSource {
   parts(id: string): HTMLElement[];
   /** its row in the sidebar (F8 falls back to it, where it shows) */
   row(id: string): HTMLElement | null;
+  /** the bot or session the tab has drawn now, if any (F8 goes on from it when the person opened it) */
+  shown(): string | null;
 }
 const needs = new Map<'session' | 'bots', NeedsSource>();
 export const provideNeeds = (tab: 'session' | 'bots', src: NeedsSource): void => { needs.set(tab, src); };

@@ -94,3 +94,17 @@ export function waitingParts(view: HTMLElement, blanks: boolean): HTMLElement[] 
   const open = blanks ? all('[data-kit~="AskCard"][data-blank][data-state="needs"] button').filter((b, i, a) => a.findIndex((x) => x.closest('[data-blank]') === b.closest('[data-blank]')) === i) : [];
   return [...holds, ...open, ...all('hx-card [data-hx-attention]')];   /* disjoint: holds outside cards, blanks hold nothing, targets inside */
 }
+/* an element with no id of its own to key by keeps one for its life: F8 then knows it as long as it stays drawn */
+const own = new WeakMap<Element, string>();
+let owned = 0;
+/** a waiting part's key, the same across redraws: its form card's form id, its form's or ask's id, its blank's turn */
+export function waitKey(el: HTMLElement): string {
+  const card = el.closest('hx-card') as (HTMLElement & { data?: { id?: unknown } }) | null;
+  if (card?.data?.id != null) return 'card:' + String(card.data.id);
+  const tagged = el.closest<HTMLElement>('[data-wait-key],[data-form-id],[data-key]');
+  if (tagged) return 'id:' + (tagged.dataset['waitKey'] ?? tagged.dataset['formId'] ?? tagged.dataset['key'] ?? '');
+  const turn = el.closest('[data-blank]') ? el.closest<HTMLElement>('[data-turn-id]')?.dataset['turnId'] : undefined;
+  if (turn) return 'blank:' + turn;
+  if (!own.has(el)) own.set(el, 'el:' + String(++owned));
+  return own.get(el) as string;
+}

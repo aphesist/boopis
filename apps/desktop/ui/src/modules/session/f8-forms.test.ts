@@ -127,12 +127,12 @@ describe('F8 after the person opens another session', () => {
 });
 
 /* fresh modules: the badge's list subscription and its last count are the module's own */
-async function fresh(first: SessionSummary[]): Promise<{ rows: Store<readonly SessionSummary[]>; ev: ReturnType<typeof emitter<ConversationEvent>>; got: number[]; ids: () => string[] | undefined; current: () => string }> {
+async function fresh(first: SessionSummary[]): Promise<{ rows: Store<readonly SessionSummary[]>; ev: ReturnType<typeof emitter<ConversationEvent>>; got: number[]; ids: () => string[] | undefined; current: () => string; f8: (dir?: 1 | -1) => string; select: (id: string) => void }> {
   vi.resetModules();
   const bus = await import('../../core/bus'), reg = await import('../../core/registry'), st = await import('../../core/state');
   const dataMod = await import('../../data'), stores = await import('../../data/store');
-  await import('../cards'); await import('./index');
-  const { VIEW: view } = await import('./conversation');
+  await import('../cards'); const { session } = await import('./index');
+  const { VIEW: view } = await import('./conversation'), { nextAttention: next } = await import('../shell/regions');
   const rows = stores.store<readonly SessionSummary[]>(first), ev = stores.emitter<ConversationEvent>(), base = createMockProvider({ simulate: false });
   dataMod.setProvider({ ...base, details: { ...base.details, todos: stores.store([]) },
     sessions: { ...base.sessions, draft: () => '', list: rows, conversation: (id: string) => ({ snapshot: (): Conversation => ({ turns: TURNS[id] ?? [] }), subscribe: (fn) => ev.subscribe(fn) }) } } as DataProvider);
@@ -142,8 +142,40 @@ async function fresh(first: SessionSummary[]): Promise<{ rows: Store<readonly Se
   Object.assign(st.state, { tab: 'session' });
   reg.registered('session-list')?.mount(document.getElementById('hx-list-session') as HTMLElement);
   reg.registered('session')?.mount(document.getElementById('hx-view-session') as HTMLElement);
-  return { rows, ev, got, ids: () => reg.needsOf('session')?.ids(), current: () => view.current };
+  /* where F8 lands: the session, and what kind of part */
+  const where = (): string => { const a = document.activeElement as HTMLElement;
+    return view.current + ':' + (a.closest('[data-hold]') ? (a.closest('[data-kit~="AskCard"]') ? 'approval' : 'row') : a.closest('[data-blank]') ? 'blank' : a.closest('hx-card') ? 'card:' + String((a.closest('hx-card') as unknown as { data: { id: string } }).data.id) : a.id || a.tagName); };
+  const f8 = (dir: 1 | -1 = 1): string => { next(dir); vi.advanceTimersByTime(200); return where(); };
+  return { rows, ev, got, ids: () => reg.needsOf('session')?.ids(), current: () => view.current, f8, select: (id) => { session.select(id); } };
 }
+const CARD2: FormSpec = { id: 'f-host', kind: 'setup', title: 'The host', schema: { properties: { host: { type: 'string', title: 'Host' } } } };
+describe('F8 by part keys over real redraws', () => {
+  it('a second card form opening in the same turn rebuilds every card: F8 goes on to it, not to the next session', async () => {
+    const f = await fresh([{ id: 's1', project: 'b', title: 'one', when: 'now' }, { id: 's2', project: 'b', title: 'two', when: '1h', needs: 'question' }, { id: 's3', project: 'b', title: 'three', when: '2h', needs: 'approval' }]);
+    expect(f.f8()).toBe('s2:card:f-key');
+    f.ev.emit({ type: 'form-opened', turnId: 'a2', form: CARD2 });
+    expect([f.f8(), f.f8()]).toEqual(['s2:card:f-host', 's3:approval']);
+  });
+  it('a session reset redraws everything: F8 goes on from the part it was on (row, approval, then blank, card), never back to the row', async () => {
+    const f = await fresh([{ id: 's1', project: 'b', title: 'one', when: 'now' }, { id: 's5', project: 'b', title: 'five', when: '1h', needs: 'approval' }, { id: 's2', project: 'b', title: 'two', when: '2h', needs: 'question' }]);
+    expect([f.f8(), f.f8()]).toEqual(['s5:row', 's5:approval']);
+    f.ev.emit({ type: 'reset' });
+    expect([f.f8(), f.f8(), f.f8()]).toEqual(['s5:blank', 's5:card:f-key', 's2:card:f-key']);
+  });
+  it('the person opens a session that is not the next (three stops): F8 goes on from it', async () => {
+    const f = await fresh([{ id: 's1', project: 'b', title: 'one', when: 'now' }, { id: 's4', project: 'b', title: 'four', when: '1h', needs: 'question' }, { id: 's2', project: 'b', title: 'two', when: '2h', needs: 'question' }, { id: 's3', project: 'b', title: 'three', when: '3h', needs: 'approval' }]);
+    expect(f.f8()).toBe('s4:blank');
+    f.select('s3');
+    expect([f.f8(), f.f8()]).toEqual(['s3:approval', 's4:blank']);
+  });
+  it('a session not drawn answers no parts, though another session\'s parts are on screen', async () => {
+    const f = await fresh([{ id: 's2', project: 'b', title: 'two', when: 'now', needs: 'question' }, { id: 's3', project: 'b', title: 'three', when: '1h', needs: 'approval' }]);
+    expect(f.current()).toBe('s2');
+    const { needsOf: src } = await import('../../core/registry');
+    expect([src('session')?.parts('s2').length, src('session')?.parts('s3').length, src('session')?.shown()]).toEqual([1, 0, 's2']);
+  });
+});
+
 describe('the badge follows what the open session draws', () => {
   it('goes to 0 once the blank is drawn answered, though the list cleared its flag before the redraw', async () => {
     const f = await fresh([{ id: 's4', project: 'b', title: 'four', when: 'now', needs: 'question' }, { id: 's1', project: 'b', title: 'one', when: '1h' }]);

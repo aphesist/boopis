@@ -1,7 +1,7 @@
 /* Regions (F6, go to), the things that need you (F8), and the go-to leader (mod+G, or g outside text fields).
    The shell focuses a region's default target and remembers the last focused element of each region (KEYMAP section 3). */
 import { emit } from '../../core/bus';
-import { $, esc } from '../../core/dom';
+import { $, esc, waitKey } from '../../core/dom';
 import { getDockApi, needsOf } from '../../core/registry';
 import { setState, state } from '../../core/state';
 import { kit } from '@boopis/ui';
@@ -98,8 +98,15 @@ export function rememberFocus(target: Element): void { const r = regionOf(target
    the sidebar's order), the tab in front first. A stop is opened, then each of its waiting parts is its own stop once drawn. */
 type Need = { tab: Tab; id: string };
 const PART_WAIT_MS = 60, PART_TRIES = 10;   /* a stop's parts are looked for 600 ms at most once it opens, then its row or its view */
-/* where F8 last landed: the stop, the part, that stop's parts as drawn then, and the stops' order then; F8 goes on from there, never back */
-let lastNeed: { key: string; el: HTMLElement | null; parts: HTMLElement[]; order: string[] } | null = null;
+/* where F8 last landed: the stop, the part's key (core/dom.ts `waitKey`, the same across redraws), the stop's part keys in their order then;
+   for this pass through the stop going this way, the parts visited, still ahead, and known; the stops' order then. Never back */
+type Pass = { seen: Set<string>; ahead: Set<string>; known: Set<string> };
+let lastNeed: ({ key: string; part: string | null; keys: string[]; dir: 1 | -1; order: string[] } & Pass) | null = null;
+/** a pass that starts at `part`: what lies after it, going `dir`, is ahead */
+const passFrom = (keys: string[], part: string, dir: 1 | -1): Pass => {
+  const walk = dir > 0 ? keys : [...keys].reverse();
+  return { seen: new Set([part]), ahead: new Set(walk.slice(walk.indexOf(part) + 1)), known: new Set(keys) };
+};
 let press = 0;   /* each press makes every earlier press's wait stale */
 const keyOf = (n: Need): string => n.tab + ':' + n.id;
 function needs(): Need[] {
@@ -116,31 +123,48 @@ function after(list: Need[], dir: 1 | -1): number {
   return dir > 0 ? 0 : list.length - 1;
 }
 /** focus a stop's element; one that takes no focus of its own is given it until it loses it, or at once when it takes none */
-function land(n: HTMLElement, need: Need, list: Need[], i: number): void {
+function land(n: HTMLElement, need: Need, list: Need[], i: number, dir: 1 | -1): void {
   const lent = !n.matches(FOCUSABLE) && !n.hasAttribute('tabindex');
   if (lent) { n.setAttribute('tabindex', '-1'); n.addEventListener('blur', () => { n.removeAttribute('tabindex'); }, { once: true }); }
   n.scrollIntoView({ block: 'center', behavior: 'smooth' });
   n.focus({ preventScroll: true });
   if (lent && document.activeElement !== n) n.removeAttribute('tabindex');
-  lastNeed = { key: keyOf(need), el: n, parts: needsOf(need.tab)?.parts(need.id) ?? [], order: list.map(keyOf) };
+  const part = waitKey(n), keys = (needsOf(need.tab)?.parts(need.id) ?? []).map(waitKey), into = keys.includes(part);
+  const was = lastNeed, same = !!was?.part && was.key === keyOf(need) && was.dir === dir && into;
+  /* the same pass: this part visited, and what was drawn since it began is still to visit; else a pass begins here */
+  const pass: Pass = same && was ? { seen: new Set([...was.seen, part]), ahead: new Set([...was.ahead, ...keys.filter((k) => !was.known.has(k))]), known: new Set([...was.known, ...keys]) } : passFrom(keys, part, dir);
+  pass.ahead.delete(part);
+  lastNeed = { key: keyOf(need), part: into ? part : null, keys, dir, order: list.map(keyOf), ...pass };
   const sr = document.getElementById('hx-sr'); if (sr) sr.textContent = (i + 1) + ' of ' + list.length + ' that need you';
+}
+/** the stop in hand's next part, by keys: of the parts still to visit in this pass (ahead of where it began, or drawn since), the first after
+    the part's place in the order drawn now (its key gone: where the next of its old neighbours stands), else the first of them; none: null */
+function nextPart(parts: HTMLElement[], dir: 1 | -1): HTMLElement | null {
+  const last = lastNeed; if (!last?.part) return null;
+  if (last.dir !== dir) Object.assign(last, passFrom(last.keys, last.part, dir));   /* turning round starts a pass from the part in hand */
+  const keys = parts.map(waitKey), walk = dir > 0 ? keys.map((_, k) => k) : keys.map((_, k) => keys.length - 1 - k);
+  const due = (k: string): boolean => !last.seen.has(k) && (last.ahead.has(k) || !last.known.has(k));
+  /* the place to go on from, as a step of `walk`: the part itself, or just before the next of its old neighbours still drawn */
+  const old = dir > 0 ? last.keys : [...last.keys].reverse(), at = old.indexOf(last.part);
+  const next = old.slice(at + 1).find((k) => keys.includes(k)), prev = old.slice(0, Math.max(0, at)).reverse().find((k) => keys.includes(k));
+  const from = keys.includes(last.part) ? walk.indexOf(keys.indexOf(last.part)) : next != null ? walk.indexOf(keys.indexOf(next)) - 1 : prev != null ? walk.indexOf(keys.indexOf(prev)) : -1;
+  const todo = walk.map((k, step) => ({ k, step })).filter((x) => due(keys[x.k] as string));
+  const hit = todo.find((x) => x.step > from) ?? todo[0];
+  return hit ? parts[hit.k] as HTMLElement : null;
 }
 export function nextAttention(dir: 1 | -1): void {
   const list = needs();
   if (!list.length) { kit.notify('Nothing needs you right now'); return; }
   const mine = ++press;
-  /* within the stop in hand, while its view is that stop's: the next part kept from when F8 landed (the one before, going back) still waiting,
-     else one drawn since on that side of it; none left, or the view now another stop's: the next stop */
-  const here = lastNeed?.el ? list.findIndex((n) => keyOf(n) === lastNeed?.key) : -1;
-  if (lastNeed?.el && here >= 0 && (list[here] as Need).tab === state.tab) {
-    const need = list[here] as Need, now = needsOf(need.tab)?.parts(need.id) ?? [], kept = lastNeed.parts, at = kept.indexOf(lastNeed.el);
-    const ok = (p: HTMLElement): boolean => p.isConnected && now.includes(p);
-    const el = lastNeed.el, side = dir > 0 ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
-    const drawnSince = el.isConnected ? now.filter((p) => !kept.includes(p) && !!(el.compareDocumentPosition(p) & side)) : [];   /* a redraw's new copy */
-    const next = (dir > 0 ? kept.slice(at + 1).find(ok) : kept.slice(0, Math.max(0, at)).reverse().find(ok)) ?? (dir > 0 ? drawnSince[0] : drawnSince.at(-1));
-    if (next) { land(next, need, list, here); return; }
+  const shown = needsOf(state.tab)?.shown(), drawnNow = shown ? list.findIndex((n) => n.tab === state.tab && n.id === shown) : -1;
+  const here = lastNeed ? list.findIndex((n) => keyOf(n) === lastNeed?.key) : -1;
+  /* within the stop in hand, while it is the one drawn: its next part not visited this pass (nextPart); none left: the next stop */
+  if (lastNeed?.part != null && here >= 0 && here === drawnNow) {
+    const need = list[here] as Need, next = nextPart(needsOf(need.tab)?.parts(need.id) ?? [], dir);
+    if (next) { land(next, need, list, here, dir); return; }
   }
-  let i = after(list, dir);
+  /* the person opened another stop meanwhile: F8 goes on from the one drawn now, at its first part (its last, going back) */
+  let i = lastNeed && drawnNow >= 0 && drawnNow !== here ? drawnNow : after(list, dir);
   /* the wait gives way to the person: another key, a pointer down or a tab switch stops it (F8 itself starts a newer wait) */
   let gone = false;
   const quit = (): void => { gone = true; removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', quit, true); };
@@ -148,7 +172,7 @@ export function nextAttention(dir: 1 | -1): void {
   addEventListener('keydown', onKey, true); addEventListener('pointerdown', quit, true);
   const go = (tries: number): void => {
     const need = list[i] as Need, src = needsOf(need.tab);
-    lastNeed = { key: keyOf(need), el: null, parts: [], order: list.map(keyOf) };   /* a quick second press goes on past it */
+    lastNeed = { key: keyOf(need), part: null, keys: [], dir, order: list.map(keyOf), seen: new Set(), ahead: new Set(), known: new Set() };   /* a quick second press goes past it */
     if (need.tab !== state.tab) setState({ tab: need.tab });   /* the state hook mounts that tab on its first need */
     src?.open(need.id);
     let n = 0;
@@ -156,12 +180,12 @@ export function nextAttention(dir: 1 | -1): void {
       if (gone || mine !== press || state.tab !== need.tab) { quit(); return; }
       const parts = src?.parts(need.id) ?? [];
       const part = dir > 0 ? parts[0] : parts[parts.length - 1];
-      if (part) { quit(); land(part, need, list, i); return; }
+      if (part) { quit(); land(part, need, list, i, dir); return; }
       if (++n < PART_TRIES) { setTimeout(look, PART_WAIT_MS); return; }
       /* nothing drawn: its row where the sidebar shows it, else its view */
       const row = src?.row(need.id), view = document.getElementById('hx-view-' + need.tab);
       const at = row && row.getClientRects().length ? row : view;
-      if (at) { quit(); land(at, need, list, i); return; }
+      if (at) { quit(); land(at, need, list, i, dir); return; }
       if (tries + 1 < list.length) { i = (i + dir + list.length) % list.length; go(tries + 1); return; }
       quit(); kit.notify('What needs you could not be shown');
     };
