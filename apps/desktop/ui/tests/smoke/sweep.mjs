@@ -32,8 +32,8 @@ const freeze = (t) => {
 const at = (img, x, y, c) => img.data[(y * img.width + x) * 4 + c];
 /* a box cut to the image, or null when none of it is on screen: a box past an edge would read the next row */
 const onScreen = (img, [x0, y0, x1, y1]) => { const b = [Math.max(0, x0), Math.max(0, y0), Math.min(img.width, x1), Math.min(img.height, y1)]; return b[0] < b[2] && b[1] < b[3] ? b : null; };
-/* The bound (lead, 5 Dec): a band 0.5 px off the old snapped tile moves a pixel by half the band's largest step between neighbours;
-   +2 as both frames dither on their own (±1 each). The step: the band frame's column medians (rows dither apart), inside the edge */
+/* The bound (lead): a band 0.5 px off the snapped tile moves a pixel by step/2; +1 as both frames round to whole levels (±0.5 each),
+   +2 as both dither on their own (±1 each). The step: the band frame's column medians (rows dither apart), inside the edge */
 const boundOf = (band, [x0, y0, x1, y1]) => {
   let step = 0;
   for (let c = 0; c < 3; c++) {
@@ -41,7 +41,7 @@ const boundOf = (band, [x0, y0, x1, y1]) => {
     for (let x = x0 + 1; x < x1 - 1; x++) { const v = []; for (let y = y0 + 1; y < y1 - 1; y++) v.push(at(band, x, y, c)); v.sort((a, b) => a - b); col.push(v[v.length >> 1]); }
     for (let i = 1; i < col.length; i++) step = Math.max(step, Math.abs(col[i] - col[i - 1]));
   }
-  return { step, bound: Math.ceil(step / 2) + 2 };
+  return { step, bound: Math.ceil(step / 2) + 3 };
 };
 /* the largest difference inside each box, and outside every box */
 const diffs = (a, b, boxes) => {
