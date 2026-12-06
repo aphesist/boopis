@@ -25,6 +25,21 @@ describe('revealClear', () => {
     revealClear(sc, el);
     expect(sc.scrollTop).toBe(60);
   });
+  it('a tall element whose top is above the view comes down only until its foot reaches the room: the foot wins', () => {
+    const [sc, el] = setup(); box(sc, el, new DOMRect(0, -100, 640, 700));
+    revealClear(sc, el);
+    expect(sc.scrollTop).toBe(60);
+  });
+  it('a tall element under the room goes up until its foot clears it, though its top leaves the view', () => {
+    const [sc, el] = setup(); box(sc, el, new DOMRect(0, -100, 640, 800));
+    revealClear(sc, el);
+    expect(sc.scrollTop).toBe(160);
+  });
+  it('clears the bottom edge band too, where it is deeper than the room\'s gap', () => {
+    const [sc, el] = setup(); sc.style.setProperty('--scroll-edge', '28px'); sc.style.setProperty('--sp-5', '24px'); box(sc, el, new DOMRect(0, 560, 640, 160));
+    revealClear(sc, el);
+    expect(sc.scrollTop).toBe(184);
+  });
   it('leaves an element already clear where it is', () => {
     const [sc, el] = setup(); box(sc, el, new DOMRect(0, 200, 640, 100));
     revealClear(sc, el);
