@@ -50,6 +50,17 @@ describe('what the plugin raises', () => {
   it('makes its session\'s row say Needs you, a question (data/needs.ts)', () => {
     expect(provider.sessions.list.get().find((s) => s.id === SID)?.needs).toBe('question');
   });
+  /* what blocks the turn makes the row an approval (data/needs.ts): Needs you even while the session runs */
+  for (const [what, form] of [
+    ['a hold-to-approve (an approval form with no fields)', { form_id: 'hold', kind: 'approval', title: 'Deploy?', schema: { type: 'object', properties: {} }, submit: {}, origin: 'agent' }],
+    ['a permission\'s tool row (one choice field)', { form_id: 'perm', kind: 'permission', title: 'Allow this change?', schema: { type: 'object', properties: { choice: { type: 'string', enum: ['once', 'session', 'deny'] } } }, submit: {}, origin: 'agent' }]
+  ] as const) {
+    it('makes its session\'s row an approval for ' + what, () => {
+      host.emitEvent('plugin.boopis.form.opened', SID, form);
+      expect(formWaits().some((x) => x.id === form.form_id)).toBe(true);
+      expect(provider.sessions.list.get().find((s) => s.id === SID)?.needs).toBe('approval');
+    });
+  }
   it('keeps the whole schema, with its secret reference, the choices and the expiry', () => {
     const [cred, q, setup] = formWaits().map((w) => w.data);
     expect(cred?.schema.properties?.['value']).toMatchObject({ 'x-secret': true, 'x-secret-ref': 'secret://provider.openai/api_key' });

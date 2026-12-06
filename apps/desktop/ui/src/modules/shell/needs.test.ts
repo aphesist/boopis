@@ -2,16 +2,20 @@
 /* F8 from the store (registry `needsOf`): stops from both tabs, the front one first; each waiting part its own stop once drawn, nothing
    focused before; Shift+F8 back across tabs; nothing drawn: its row or view, else passed; all failed or none: said aloud. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideNeeds } from '../../core/registry';
-import { state } from '../../core/state';
-import { nextAttention } from './regions';
+type Reg = typeof import('../../core/registry');
+/* fresh modules per test: F8 remembers where it last landed */
+let provideNeeds: Reg['provideNeeds'], state: typeof import('../../core/state').state, nextAttention: typeof import('./regions').nextAttention;
 
 const opened: string[] = [];
 let drawn: Record<string, HTMLElement[]> = {};
 const draw = (id: string, n = 1, where = 'hx-view-bots'): void => {
   drawn[id] = Array.from({ length: n }, (_, k) => { const b = document.createElement('button'); b.textContent = id + k; (document.getElementById(where) ?? document.body).append(b); return b; });
 };
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules();
+  ({ provideNeeds } = await import('../../core/registry'));
+  ({ state } = await import('../../core/state'));
+  ({ nextAttention } = await import('./regions'));
   vi.useFakeTimers();
   opened.length = 0; drawn = {};
   document.body.innerHTML = '<div id="hx-view-session"></div><div id="hx-view-bots"></div><div id="hx-sr"></div>';
@@ -90,5 +94,56 @@ describe('F8 from the store', () => {
     const spy = vi.spyOn(kit, 'notify');
     nextAttention(1);
     expect(spy).toHaveBeenCalledWith('Nothing needs you right now');
+  });
+});
+
+describe('F8 after an answer, and its wait', () => {
+  const step = (): void => { nextAttention(1); vi.advanceTimersByTime(100); };
+  it('goes on to the stop after the answered one, wrapping at the end, never back to the first', () => {
+    const ids = ['nina', 'iris', 'zed'];
+    bots(ids);
+    step(); step();
+    expect(at()).toBe('iris0');
+    /* iris answered: her part leaves, and so does she */
+    drawn['iris']?.[0]?.remove(); ids.splice(1, 1);
+    step();
+    expect(at()).toBe('zed0');
+    drawn['zed']?.[0]?.remove(); ids.splice(1, 1);
+    step();
+    expect(at()).toBe('nina0');
+  });
+  it('a stop still listed whose part has gone: the next stop, not the first', () => {
+    bots(['nina', 'iris', 'zed']);
+    step(); step();
+    drawn['iris']?.[0]?.remove();
+    step();
+    expect(at()).toBe('zed0');
+  });
+  it('two quick presses: the second goes on past the first, and only it lands', () => {
+    bots(['nina', 'iris']);
+    nextAttention(1); nextAttention(1);
+    vi.advanceTimersByTime(100);
+    expect(at()).toBe('iris0');
+  });
+  for (const [what, act] of [
+    ['a keypress', (): void => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' })); }],
+    ['a pointer down', (): void => { window.dispatchEvent(new Event('pointerdown')); }],
+    ['a tab switch', (): void => { state.tab = 'session'; }]
+  ] as const) {
+    it('the wait is called off by ' + what + ': nothing takes the focus', () => {
+      bots(['nina']);
+      nextAttention(1);
+      expect(state.tab).toBe('bots');
+      act();
+      vi.advanceTimersByTime(1000);
+      expect(document.activeElement).toBe(document.body);
+    });
+  }
+  it('a view that takes no focus does not keep the tabindex lent to it', () => {
+    provideNeeds('bots', { ids: () => ['ghost'], open: () => undefined, parts: () => [], row: () => null });
+    const view = document.getElementById('hx-view-bots') as HTMLElement;
+    view.focus = (): void => undefined;
+    nextAttention(1); vi.advanceTimersByTime(1000);
+    expect(view.hasAttribute('tabindex')).toBe(false);
   });
 });

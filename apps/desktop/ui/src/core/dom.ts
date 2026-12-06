@@ -85,3 +85,12 @@ export const isField = (n: EventTarget | null): boolean =>
   n instanceof HTMLElement && (n.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName));
 export const hhmm = (d = new Date()): string => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 export const cap1 = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+/** what waits on you in a view, as drawn, in F8's order: holds outside a form card (an approval's AskCard, a permission's tool row), then
+    open blanks (with `blanks`), then each form card's own target; each once, never a ghost copy or a disabled control */
+export function waitingParts(view: HTMLElement, blanks: boolean): HTMLElement[] {
+  const live = (el: HTMLElement): boolean => !el.closest('.cd-ghost') && !(el as HTMLButtonElement).disabled && el.getAttribute('aria-disabled') !== 'true';
+  const all = (s: string): HTMLElement[] => [...view.querySelectorAll<HTMLElement>(s)].filter(live);
+  const holds = all('[data-hold]').filter((el) => !el.closest('hx-card') && (!el.closest('[data-kit~="AskCard"]') || !!el.closest('[data-kit~="AskCard"][data-state="needs"]')));
+  const open = blanks ? all('[data-kit~="AskCard"][data-blank][data-state="needs"] button').filter((b, i, a) => a.findIndex((x) => x.closest('[data-blank]') === b.closest('[data-blank]')) === i) : [];
+  return [...new Set([...holds, ...open, ...all('hx-card [data-hx-attention]')])];
+}

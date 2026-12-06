@@ -98,48 +98,68 @@ export function rememberFocus(target: Element): void { const r = regionOf(target
    the sidebar's order), the tab in front first. A stop is opened, then each of its waiting parts is its own stop once drawn. */
 type Need = { tab: Tab; id: string };
 const PART_WAIT_MS = 60, PART_TRIES = 10;   /* a stop's parts are looked for 600 ms at most once it opens, then its row or its view */
-let lastNeed: { key: string; el: HTMLElement } | null = null;
+/* the last stop landed on, and the stops' order then: after its part is answered (and gone) F8 goes on past it, never back to the first */
+let lastNeed: { key: string; el: HTMLElement | null; order: string[] } | null = null;
+let press = 0;   /* each press makes every earlier press's wait stale */
 const keyOf = (n: Need): string => n.tab + ':' + n.id;
 function needs(): Need[] {
   const order: Tab[] = [state.tab, state.tab === 'session' ? 'bots' : 'session'];
   return order.flatMap((t) => (needsOf(t)?.ids() ?? []).map((id) => ({ tab: t, id })));
 }
-/** focus a stop's element; one that takes no focus of its own is given it until it loses it */
-function land(n: HTMLElement, need: Need, i: number, count: number): void {
-  if (!n.matches(FOCUSABLE) && !n.hasAttribute('tabindex')) { n.setAttribute('tabindex', '-1'); n.addEventListener('blur', () => { n.removeAttribute('tabindex'); }, { once: true }); }
+/** the stop after the last one landed on, in the direction asked: itself gone, the next of the old order still listed */
+function after(list: Need[], dir: 1 | -1): number {
+  if (!lastNeed) return dir > 0 ? 0 : list.length - 1;
+  const now = list.map(keyOf), here = now.indexOf(lastNeed.key);
+  if (here >= 0) return (here + dir + list.length) % list.length;
+  const old = lastNeed.order, at = old.indexOf(lastNeed.key);
+  for (let k = 1; k <= old.length; k++) { const i = now.indexOf(old[(at + dir * k + old.length * k) % old.length] ?? ''); if (i >= 0) return i; }
+  return dir > 0 ? 0 : list.length - 1;
+}
+/** focus a stop's element; one that takes no focus of its own is given it until it loses it, or at once when it takes none */
+function land(n: HTMLElement, need: Need, list: Need[], i: number): void {
+  const lent = !n.matches(FOCUSABLE) && !n.hasAttribute('tabindex');
+  if (lent) { n.setAttribute('tabindex', '-1'); n.addEventListener('blur', () => { n.removeAttribute('tabindex'); }, { once: true }); }
   n.scrollIntoView({ block: 'center', behavior: 'smooth' });
   n.focus({ preventScroll: true });
-  lastNeed = { key: keyOf(need), el: n };
-  const sr = document.getElementById('hx-sr'); if (sr) sr.textContent = (i + 1) + ' of ' + count + ' that need you';
+  if (lent && document.activeElement !== n) n.removeAttribute('tabindex');
+  lastNeed = { key: keyOf(need), el: n, order: list.map(keyOf) };
+  const sr = document.getElementById('hx-sr'); if (sr) sr.textContent = (i + 1) + ' of ' + list.length + ' that need you';
 }
 export function nextAttention(dir: 1 | -1): void {
   const list = needs();
   if (!list.length) { kit.notify('Nothing needs you right now'); return; }
-  const act = document.activeElement;
-  const cur = lastNeed && act && lastNeed.el.contains(act) ? list.findIndex((n) => keyOf(n) === lastNeed?.key) : -1;
+  const act = document.activeElement, mine = ++press;
+  const held = lastNeed?.el && act && lastNeed.el.contains(act) ? list.findIndex((n) => keyOf(n) === lastNeed?.key) : -1;
   /* within the stop in hand: its next part, if it has one */
-  if (cur >= 0) {
-    const need = list[cur] as Need, parts = needsOf(need.tab)?.parts(need.id) ?? [];
+  if (held >= 0) {
+    const need = list[held] as Need, parts = needsOf(need.tab)?.parts(need.id) ?? [];
     const at = parts.findIndex((p) => p === lastNeed?.el), next = parts[at + dir];
-    if (at >= 0 && next) { land(next, need, cur, list.length); return; }
+    if (at >= 0 && next) { land(next, need, list, held); return; }
   }
-  let i = cur < 0 ? (dir > 0 ? 0 : list.length - 1) : (cur + dir + list.length) % list.length;
+  let i = after(list, dir);
+  /* the wait gives way to the person: another key, a pointer down or a tab switch stops it (F8 itself starts a newer wait) */
+  let gone = false;
+  const quit = (): void => { gone = true; removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', quit, true); };
+  const onKey = (e: KeyboardEvent): void => { if (e.key !== 'F8') quit(); };
+  addEventListener('keydown', onKey, true); addEventListener('pointerdown', quit, true);
   const go = (tries: number): void => {
     const need = list[i] as Need, src = needsOf(need.tab);
+    lastNeed = { key: keyOf(need), el: null, order: list.map(keyOf) };   /* a quick second press goes on past it */
     if (need.tab !== state.tab) setState({ tab: need.tab });   /* the state hook mounts that tab on its first need */
     src?.open(need.id);
     let n = 0;
     const look = (): void => {
+      if (gone || mine !== press || state.tab !== need.tab) { quit(); return; }
       const parts = src?.parts(need.id) ?? [];
       const part = dir > 0 ? parts[0] : parts[parts.length - 1];
-      if (part) { land(part, need, i, list.length); return; }
+      if (part) { quit(); land(part, need, list, i); return; }
       if (++n < PART_TRIES) { setTimeout(look, PART_WAIT_MS); return; }
       /* nothing drawn: its row where the sidebar shows it, else its view */
       const row = src?.row(need.id), view = document.getElementById('hx-view-' + need.tab);
       const at = row && row.getClientRects().length ? row : view;
-      if (at) { land(at, need, i, list.length); return; }
+      if (at) { quit(); land(at, need, list, i); return; }
       if (tries + 1 < list.length) { i = (i + dir + list.length) % list.length; go(tries + 1); return; }
-      kit.notify('What needs you could not be shown');
+      quit(); kit.notify('What needs you could not be shown');
     };
     setTimeout(look, PART_WAIT_MS);
   };

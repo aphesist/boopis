@@ -102,6 +102,22 @@ describe('a deferred details request, superseded', () => {
   });
 });
 
+describe('a deferred details request, replayed only by the change that mounts the pane', () => {
+  it('the pane mounted otherwise (the lab mountRest): a later switch to Sessions sends nothing', async () => {
+    resetBus();
+    at('bots', 'open', 'open');
+    mountStaged(() => undefined, () => undefined);
+    const got: string[] = [];
+    on('hx:open-panel', (d) => { got.push(d.panel); });
+    beforeEvent('hx:open-panel', { panel: 'context', from: 'shell' });
+    mountRest();
+    at('session', 'open', 'open'); mountShown();
+    await Promise.resolve();
+    expect(got).toEqual([]);
+    resetBus();
+  });
+});
+
 describe('veiled', () => {
   it('when boot throws: shows the app at once, motion on, hx:ready sent, and passes the error on', () => {
     const app = document.createElement('div'); app.className = 'is-booting';

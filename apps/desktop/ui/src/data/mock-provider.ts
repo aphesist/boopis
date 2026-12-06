@@ -161,7 +161,7 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
   if (ninaAsk) waits.push({ id: 'approve-deploy', kind: 'approval', bot: 'nina', who: 'nina', title: ninaAsk.data.title, data: { from: 'nina', title: ninaAsk.data.title, quote: ninaAsk.data.quote ?? '', item: ninaAsk.data.item ?? [], meta: ninaAsk.data.meta ?? '' } });
   const s1Agent = M.S1_TURNS.find((t): t is AgentTurn => t.role === 'assistant' && !!t.blank);
   if (s1Agent?.blank) waits.push({ id: 'blank-alias', kind: 'blank', who: 'proration drift', title: 'keep prorate as a deprecated alias?', data: { model: s1Agent.model, question: s1Agent.blank.question, short: M.BLANK_DOCK_SHORT, options: M.BLANK_DOCK_OPTIONS } });
-  const waitOwner = new Map<string, string>(s1Agent?.blank ? [['blank-alias', 's1']] : []);   /* whose row each wait flags (data/needs.ts) */
+  const waitOwner = new Map<string, string>(s1Agent?.blank ? [['blank-alias', 's1']] : []);   /* a row's Needs you comes from its own waits, by the live rule (data/needs.ts), so the mock cannot drift from it */
   function dropWait(id: string, outcome: string): void {
     const i = waits.findIndex((w) => w.id === id); if (i < 0) return;
     waits.splice(i, 1); const was = waitOwner.get(id); waitOwner.delete(id);

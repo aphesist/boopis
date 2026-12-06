@@ -22,6 +22,7 @@ const agent = (o: Partial<AgentTurn> = {}): AgentTurn => ({ id: 'a1', role: 'ass
 const TURNS: Record<string, Turn[]> = {
   s1: [agent()], s2: [agent({ id: 'a2', forms: [CARD] })], s3: [agent({ id: 'a3', forms: [APPROVE] })],
   s5: [agent({ id: 'a5', forms: [CARD, PERM, APPROVE], blank: { question: 'Keep the alias?', options: ['yes', 'no'] } } as unknown as Partial<AgentTurn>)],
+  s6: [agent({ id: 'a6', forms: [{ id: 'f-plan', kind: 'plan', title: 'The plan', schema: {} }] })],
   s4: [agent({ id: 'a4', blank: { question: 'Keep the alias?', options: ['yes', 'no'] } } as unknown as Partial<AgentTurn>)]
 };
 let loads: string[] = [], list: Store<readonly SessionSummary[]>;
@@ -55,7 +56,7 @@ describe('F8 over the Session tab', () => {
     mount();
     loads = [];
     expect(needsOf('session')?.ids()).toEqual(['s2', 's3']);
-    expect(loads.filter((id) => id !== VIEW.current)).toEqual([]);   /* the open session's own, already held, is read; no other */
+    expect(loads).toEqual([]);
   });
   it('opens a session whose form card waits, and lands on the card', () => {
     provider([{ id: 's1', project: 'b', title: 'one', when: 'now' }, { id: 's2', project: 'b', title: 'two', when: '2h', needs: 'question' }]);
@@ -89,6 +90,24 @@ describe('F8 inside one session', () => {
     provider([{ id: 's1', project: 'b', title: 'one', when: 'now', running: true, needs: 'question' }, { id: 's3', project: 'b', title: 'three', when: '3h', needs: 'approval' }]);
     mount();
     expect(needsOf('session')?.ids()).toEqual(['s3', 's1']);
+  });
+});
+
+describe('F8 over form cards with a hold, and the open session', () => {
+  it('a plan card (a hold, no fields) is one stop, not stuck on: the next press goes on to the next session', () => {
+    provider([{ id: 's1', project: 'b', title: 'one', when: 'now' }, { id: 's6', project: 'b', title: 'six', when: '1h', needs: 'question' }, { id: 's2', project: 'b', title: 'two', when: '2h', needs: 'question' }]);
+    mount();
+    const got: string[] = [];
+    for (let i = 0; i < 4; i++) { nextAttention(1); vi.advanceTimersByTime(200); got.push(VIEW.current + ':' + String(!!document.activeElement?.closest('hx-card'))); }
+    expect(got).toEqual(['s6:true', 's2:true', 's6:true', 's2:true']);
+  });
+  it('the open session is a stop when its view shows a part unanswered, though its row has no flag; read from the view, nothing loaded', () => {
+    provider([{ id: 's4', project: 'b', title: 'four', when: 'now' }, { id: 's1', project: 'b', title: 'one', when: '1h' }]);
+    mount();
+    expect(VIEW.current).toBe('s4');
+    loads = [];
+    expect(needsOf('session')?.ids()).toEqual(['s4']);
+    expect(loads).toEqual([]);
   });
 });
 

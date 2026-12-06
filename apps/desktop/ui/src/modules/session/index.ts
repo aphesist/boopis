@@ -12,11 +12,11 @@ import { mountView, newSession, selectSession } from './conversation';
 import { mountList } from './list';
 import { mountDetails, openDetails, openDiff } from './details';
 
-/* what needs you in the tab (session/needs.ts) is said from boot, mounted or not, and again as the list changes; the open session's own
-   changes report through the view */
+/* the badge is said from boot, mounted or not, and on each list change, so it counts before the tab is ever opened; the open session's
+   own parts are drawn by the view, which reports them itself */
 let reporting = false;
 function report(): void { if (reporting) return; reporting = true; data().sessions.list.subscribe(reportAttention); reportAttention(); }
-/* F8 asks the same list (shell/regions.ts): a stop is opened through the bus (which mounts the tab), then its parts are visited */
+/* F8 asks the same list as the badge, so the two never disagree; a stop opens through the bus so the tab mounts on that need (stages.ts) */
 provideNeeds('session', {
   ids: sessionStops,
   open: (id) => { emit('hx:session-select', { id, from: 'attention' }); },
