@@ -94,14 +94,14 @@ export function cycleRegion(dir: 1 | -1): void {
 export function rememberFocus(target: Element): void { const r = regionOf(target); if (r) lastInRegion[r] = target; }
 
 /* ───────── things that need you (F8) ───────── */
-/* One source decides every stop: the store, as each tab's module answers it (registry `needsOf`: the bots or sessions that wait on you, in
-   the sidebar's order), the tab in front first. A stop is opened, then each of its waiting parts is its own stop once drawn. */
+/* Every stop from the store (registry `needsOf`), in the sidebar's order, the front tab first; each waiting part its own stop once drawn.
+   F8 goes on from what is drawn now: a tab switch mid-stop leaves that stop's other parts for the next round. */
 type Need = { tab: Tab; id: string };
 const PART_WAIT_MS = 60, PART_TRIES = 10;   /* a stop's parts are looked for 600 ms at most once it opens, then its row or its view */
 /* where F8 last landed: the stop, the part's key (core/dom.ts `waitKey`, the same across redraws), the stop's part keys in their order then;
    for this pass through the stop going this way, the parts visited, still ahead, and known; the stops' order then. Never back */
 type Pass = { seen: Set<string>; ahead: Set<string>; known: Set<string> };
-let lastNeed: ({ key: string; part: string | null; keys: string[]; dir: 1 | -1; order: string[] } & Pass) | null = null;
+let lastNeed: ({ key: string; part: string | null; keys: string[]; dir: 1 | -1; order: string[]; bare: boolean } & Pass) | null = null;
 /** a pass that starts at `part`: what lies after it, going `dir`, is ahead */
 const passFrom = (keys: string[], part: string, dir: 1 | -1): Pass => {
   const walk = dir > 0 ? keys : [...keys].reverse();
@@ -134,20 +134,20 @@ function land(n: HTMLElement, need: Need, list: Need[], i: number, dir: 1 | -1):
   /* the same pass: this part visited, and what was drawn since it began is still to visit; else a pass begins here */
   const pass: Pass = same && was ? { seen: new Set([...was.seen, part]), ahead: new Set([...was.ahead, ...keys.filter((k) => !was.known.has(k))]), known: new Set([...was.known, ...keys]) } : passFrom(keys, part, dir);
   pass.ahead.delete(part);
-  lastNeed = { key: keyOf(need), part: into ? part : null, keys, dir, order: list.map(keyOf), ...pass };
+  lastNeed = { key: keyOf(need), part: into ? part : null, keys, dir, order: list.map(keyOf), bare: !into, ...pass };   /* bare: its row or view */
   const sr = document.getElementById('hx-sr'); if (sr) sr.textContent = (i + 1) + ' of ' + list.length + ' that need you';
 }
 /** the stop in hand's next part, by keys: of the parts still to visit in this pass (ahead of where it began, or drawn since), the first after
-    the part's place in the order drawn now (its key gone: where the next of its old neighbours stands), else the first of them; none: null */
+    the part's place in today's order (its key gone: after its old previous neighbour still drawn, else from the start), else the first; none: null */
 function nextPart(parts: HTMLElement[], dir: 1 | -1): HTMLElement | null {
   const last = lastNeed; if (!last?.part) return null;
   if (last.dir !== dir) Object.assign(last, passFrom(last.keys, last.part, dir));   /* turning round starts a pass from the part in hand */
   const keys = parts.map(waitKey), walk = dir > 0 ? keys.map((_, k) => k) : keys.map((_, k) => keys.length - 1 - k);
   const due = (k: string): boolean => !last.seen.has(k) && (last.ahead.has(k) || !last.known.has(k));
-  /* the place to go on from, as a step of `walk`: the part itself, or just before the next of its old neighbours still drawn */
+  /* the place to go on from, as a step of `walk`: the part itself, or its old previous neighbour still drawn, or the start of the stop */
   const old = dir > 0 ? last.keys : [...last.keys].reverse(), at = old.indexOf(last.part);
-  const next = old.slice(at + 1).find((k) => keys.includes(k)), prev = old.slice(0, Math.max(0, at)).reverse().find((k) => keys.includes(k));
-  const from = keys.includes(last.part) ? walk.indexOf(keys.indexOf(last.part)) : next != null ? walk.indexOf(keys.indexOf(next)) - 1 : prev != null ? walk.indexOf(keys.indexOf(prev)) : -1;
+  const prev = old.slice(0, Math.max(0, at)).reverse().find((k) => keys.includes(k));
+  const from = keys.includes(last.part) ? walk.indexOf(keys.indexOf(last.part)) : prev != null ? walk.indexOf(keys.indexOf(prev)) : -1;
   const todo = walk.map((k, step) => ({ k, step })).filter((x) => due(keys[x.k] as string));
   const hit = todo.find((x) => x.step > from) ?? todo[0];
   return hit ? parts[hit.k] as HTMLElement : null;
@@ -159,8 +159,10 @@ export function nextAttention(dir: 1 | -1): void {
   const shown = needsOf(state.tab)?.shown(), drawnNow = shown ? list.findIndex((n) => n.tab === state.tab && n.id === shown) : -1;
   const here = lastNeed ? list.findIndex((n) => keyOf(n) === lastNeed?.key) : -1;
   /* within the stop in hand, while it is the one drawn: its next part not visited this pass (nextPart); none left: the next stop */
-  if (lastNeed?.part != null && here >= 0 && here === drawnNow) {
-    const need = list[here] as Need, next = nextPart(needsOf(need.tab)?.parts(need.id) ?? [], dir);
+  if (lastNeed && here >= 0 && here === drawnNow) {
+    const need = list[here] as Need, parts = needsOf(need.tab)?.parts(need.id) ?? [];
+    /* F8 landed on its row or view as nothing was drawn yet; drawn since: its first part (its last, going back) */
+    const next = lastNeed.bare ? (dir > 0 ? parts[0] : parts.at(-1)) : lastNeed.part != null ? nextPart(parts, dir) : null;
     if (next) { land(next, need, list, here, dir); return; }
   }
   /* the person opened another stop meanwhile: F8 goes on from the one drawn now, at its first part (its last, going back) */
@@ -172,7 +174,7 @@ export function nextAttention(dir: 1 | -1): void {
   addEventListener('keydown', onKey, true); addEventListener('pointerdown', quit, true);
   const go = (tries: number): void => {
     const need = list[i] as Need, src = needsOf(need.tab);
-    lastNeed = { key: keyOf(need), part: null, keys: [], dir, order: list.map(keyOf), seen: new Set(), ahead: new Set(), known: new Set() };   /* a quick second press goes past it */
+    lastNeed = { key: keyOf(need), part: null, keys: [], dir, order: list.map(keyOf), bare: false, seen: new Set(), ahead: new Set(), known: new Set() };   /* a quick press goes past */
     if (need.tab !== state.tab) setState({ tab: need.tab });   /* the state hook mounts that tab on its first need */
     src?.open(need.id);
     let n = 0;

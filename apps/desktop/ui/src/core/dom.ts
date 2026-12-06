@@ -94,10 +94,11 @@ export function waitingParts(view: HTMLElement, blanks: boolean): HTMLElement[] 
   const open = blanks ? all('[data-kit~="AskCard"][data-blank][data-state="needs"] button').filter((b, i, a) => a.findIndex((x) => x.closest('[data-blank]') === b.closest('[data-blank]')) === i) : [];
   return [...holds, ...open, ...all('hx-card [data-hx-attention]')];   /* disjoint: holds outside cards, blanks hold nothing, targets inside */
 }
-/* an element with no id of its own to key by keeps one for its life: F8 then knows it as long as it stays drawn */
+/* the last resort for a part with no id: the element itself, known only while it stays drawn (a dev build refuses it, `keyedParts`) */
 const own = new WeakMap<Element, string>();
 let owned = 0;
-/** a waiting part's key, the same across redraws: its form card's form id, its form's or ask's id, its blank's turn */
+/** a waiting part's key, the same across redraws: its form card's form id; else `data-wait-key` (a bot's ask), `data-form-id` (a tool row, an
+    approval) or `data-key` (a held plan, a parked step); else its blank's turn; else the element itself */
 export function waitKey(el: HTMLElement): string {
   const card = el.closest('hx-card') as (HTMLElement & { data?: { id?: unknown } }) | null;
   if (card?.data?.id != null) return 'card:' + String(card.data.id);
@@ -107,4 +108,12 @@ export function waitKey(el: HTMLElement): string {
   if (turn) return 'blank:' + turn;
   if (!own.has(el)) own.set(el, 'el:' + String(++owned));
   return own.get(el) as string;
+}
+/** a tab's parts as F8 gets them; a dev build fails loudly on one with no key of its own or a key twice (F8 could then not keep its place) */
+export function keyedParts(parts: HTMLElement[]): HTMLElement[] {
+  if (import.meta.env.DEV) {
+    const keys = parts.map(waitKey), bad = keys.find((k, i) => k.startsWith('el:') || keys.indexOf(k) !== i);
+    if (bad != null) throw new Error('F8: a waiting part has ' + (bad.startsWith('el:') ? 'no key of its own' : 'the key ' + bad + ' twice'));
+  }
+  return parts;
 }

@@ -33,7 +33,7 @@ describe('F8 over the Bots tab', () => {
     expect(got).toEqual(['nina:attention']);
     resetBus();
     document.body.innerHTML = '<div id="hx-list-bots"><div class="k7-lrow" data-value="nina"></div></div><div id="hx-view-bots">'
-      + '<hx-card><button data-hx-attention>card</button></hx-card><div data-kit="AskCard" data-state="needs"><button data-hold>hold</button></div>'
+      + '<hx-card data-wait-key="c"><button data-hx-attention>card</button></hx-card><div data-kit="AskCard" data-state="needs" data-wait-key="a"><button data-hold>hold</button></div>'
       + '<div data-kit="AskCard" data-state="done"><button data-hold>old</button></div></div>';
     const src = needsOf('bots');
     expect(src?.parts('nina')).toEqual([]);   /* not drawn: another bot's chat, or none */

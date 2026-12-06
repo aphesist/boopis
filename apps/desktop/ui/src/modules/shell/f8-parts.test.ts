@@ -103,4 +103,45 @@ describe('F8 by part keys', () => {
     expect([step(), step(), step()]).toEqual(['nina0', 'nina1', 'nina2']);
     expect([step(-1), step(-1), step(-1)]).toEqual(['nina1', 'nina0', 'iris0']);
   });
+  it('F8 landed on the view as nothing was drawn for a second; the parts drawn since: the next press lands on the first', () => {
+    let late = false;
+    provideNeeds('bots', { ids: () => ['nina', 'iris'], open: (id) => { opened.push(id); shown = id; const v = document.getElementById('hx-view-bots') as HTMLElement; v.replaceChildren(); if (id !== 'nina' || late) draw(id, 1); },
+      parts: (id) => (shown === id ? (drawn[id] ?? []).filter((b) => b.isConnected) : []), row: () => null, shown: () => shown || null });
+    nextAttention(1); vi.advanceTimersByTime(1100);
+    expect(document.activeElement?.id).toBe('hx-view-bots');
+    late = true; draw('nina', 2);
+    expect(step()).toBe('nina0');
+  });
+  it('parts arriving between two presses after a landing on the view: walked in order, then the next stop; Shift+F8 takes the last', () => {
+    provideNeeds('bots', { ids: () => ['nina', 'iris'], open: (id) => { opened.push(id); shown = id; const v = document.getElementById('hx-view-bots') as HTMLElement; v.replaceChildren(); if (id !== 'nina') draw(id, 1); },
+      parts: (id) => (shown === id ? (drawn[id] ?? []).filter((b) => b.isConnected) : []), row: () => null, shown: () => shown || null });
+    nextAttention(1); vi.advanceTimersByTime(1100);
+    draw('nina', 2);
+    expect([step(), step(), step()]).toEqual(['nina0', 'nina1', 'iris0']);
+    nextAttention(-1); vi.advanceTimersByTime(1100);   /* back to nina, drawn again with nothing: its view */
+    expect(document.activeElement?.id).toBe('hx-view-bots');
+    draw('nina', 2);
+    expect(step(-1)).toBe('nina1');
+  });
+  it('the part in hand gone with a new one in its place: the new one (next in today\'s order after its old previous neighbour), then the rest', () => {
+    bots(() => ['nina', 'iris'], { nina: 3 });
+    expect([step(), step()]).toEqual(['nina0', 'nina1']);
+    const x = document.createElement('button'); x.textContent = 'X'; x.dataset['waitKey'] = 'x';
+    drawn['nina']?.[1]?.replaceWith(x); drawn['nina'] = [drawn['nina']?.[0] as HTMLElement, x, drawn['nina']?.[2] as HTMLElement];
+    expect([step(), step(), step()]).toEqual(['X', 'nina2', 'iris0']);
+  });
+  it('the part in hand and its previous neighbour both gone: from the stop\'s start, skipping what was visited', () => {
+    bots(() => ['nina', 'iris'], { nina: 4 });
+    expect([step(), step(), step()]).toEqual(['nina0', 'nina1', 'nina2']);
+    drawn['nina']?.[1]?.remove(); drawn['nina']?.[2]?.remove();
+    expect([step(), step()]).toEqual(['nina3', 'iris0']);
+  });
+  it('a reorder while going back: the parts still ahead going back are visited, in today\'s order', () => {
+    bots(() => ['nina', 'iris'], { nina: 4 });
+    expect([step(), step(), step(), step(), step(-1)]).toEqual(['nina0', 'nina1', 'nina2', 'nina3', 'nina2']);
+    const [a, b, c, d] = drawn['nina'] as HTMLElement[];
+    (document.getElementById('hx-view-bots') as HTMLElement).replaceChildren(b as HTMLElement, c as HTMLElement, d as HTMLElement, a as HTMLElement);
+    drawn['nina'] = [b, c, d, a] as HTMLElement[];
+    expect([step(-1), step(-1), step(-1)]).toEqual(['nina1', 'nina0', 'iris0']);
+  });
 });

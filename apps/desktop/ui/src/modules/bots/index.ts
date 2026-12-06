@@ -6,7 +6,7 @@
    Emits: hx:attention {source:'bots', tab:'bots', count, ids}, hx:bot-select {id, from}, hx:view-inset, hx:title
    Provides: bot-settings, stop. The provider owns the bots, their threads, their runs and their approvals. */
 import { emit, on } from '../../core/bus';
-import { waitingParts } from '../../core/dom';
+import { keyedParts, waitingParts } from '../../core/dom';
 import { provide, provideNeeds, register } from '../../core/registry';
 import { state } from '../../core/state';
 import { BOOPIS_ID, data } from '../../data';
@@ -32,7 +32,7 @@ provideNeeds('bots', {
   ids: () => { const ids = needing(); return ids.includes(BOOPIS_ID) ? [BOOPIS_ID, ...ids.filter((x) => x !== BOOPIS_ID)] : ids; },
   open: (id) => { emit('hx:bot-select', { id, from: 'attention' }); },
   /* that bot's only while its chat is drawn; holds before cards (a hold blocks the run), only an AskCard's hold, a held step's is no ask */
-  parts: (id) => { const v = S.view === 'bot' && S.sel === id ? document.getElementById('hx-view-bots') : null; return v ? waitingParts(v, false).filter((el) => !el.matches('[data-hold]') || !!el.closest('[data-kit~="AskCard"]')) : []; },
+  parts: (id) => { const v = S.view === 'bot' && S.sel === id ? document.getElementById('hx-view-bots') : null; return v ? keyedParts(waitingParts(v, false).filter((el) => !el.matches('[data-hold]') || !!el.closest('[data-kit~="AskCard"]'))) : []; },
   row: (id) => document.querySelector<HTMLElement>('#hx-list-bots .k7-lrow[data-value="' + CSS.escape(id) + '"]'),
   shown: () => (S.view === 'bot' ? S.sel : null)
 });

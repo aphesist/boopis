@@ -176,6 +176,15 @@ describe('F8 by part keys over real redraws', () => {
   });
 });
 
+describe('the keys of what waits in a session', () => {
+  it('a tool row, an approval, a blank and a form card: each its own key, none the element fallback, none twice', async () => {
+    const f = await fresh([{ id: 's5', project: 'b', title: 'five', when: 'now', needs: 'approval' }]);
+    expect(f.current()).toBe('s5');
+    const { needsOf: src } = await import('../../core/registry'), { waitKey } = await import('../../core/dom');
+    expect((src('session')?.parts('s5') ?? []).map(waitKey)).toEqual(['id:f-perm', 'id:f-ok', 'blank:a5', 'card:f-key']);
+  });
+});
+
 describe('the badge follows what the open session draws', () => {
   it('goes to 0 once the blank is drawn answered, though the list cleared its flag before the redraw', async () => {
     const f = await fresh([{ id: 's4', project: 'b', title: 'four', when: 'now', needs: 'question' }, { id: 's1', project: 'b', title: 'one', when: '1h' }]);
