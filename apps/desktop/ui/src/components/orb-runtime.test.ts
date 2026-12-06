@@ -51,6 +51,34 @@ describe('the orb runtime patch', () => {
   });
 });
 
+describe('an orb resized out of view', () => {
+  const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));
+  const at = (o: Fake, top: number): void => { o.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: top, width: 40, height: 40 }); };
+  it('is not repainted, and is drawn once on the first frame it is in view', async () => {
+    const o = place(false); (o as unknown as { _visible: boolean })._visible = false; at(o, 5000);
+    o.target = 40; o._fit();
+    expect([o.calls, o._sig]).toEqual([['fit'], null]);   /* dirty, waiting for its view */
+    await nextFrame(); expect(o.calls).toEqual(['fit']);
+    at(o, 10); await nextFrame(); expect(o.calls).toEqual(['fit', 'draw0']);
+    await nextFrame(); expect(o.calls).toEqual(['fit', 'draw0']);
+  });
+  it('is left to orb2\'s loop once orb2 sees it, unless it is still (its loop never visits a still orb)', async () => {
+    const o = place(false), still = place(false);
+    for (const x of [o, still]) { (x as unknown as { _visible: boolean })._visible = false; at(x, 5000); x.target = 40; x._fit(); (x as unknown as { _visible: boolean })._visible = true; }
+    still._static = true; at(still, 10);
+    await nextFrame(); await nextFrame();
+    expect([o.calls, still.calls]).toEqual([['fit'], ['fit', 'draw0']]);
+  });
+  it('is not in view while an ancestor that scrolls clips it', async () => {
+    const box = document.createElement('div'); box.style.overflow = 'auto'; document.body.append(box);
+    box.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 });
+    const o = document.createElement('orb-avatar') as unknown as Fake; box.append(o);
+    (o as unknown as { _visible: boolean })._visible = false; at(o, 300); o.target = 40; o._fit();
+    await nextFrame(); expect(o.calls).toEqual(['fit']);
+    at(o, 50); await nextFrame(); expect(o.calls).toEqual(['fit', 'draw0']);
+  });
+});
+
 describe('ambient orbs update on alternate frames, by group', () => {
   it('gives the dock and the rest opposite frames, and a held-back orb the time it missed', () => {
     const dock = place(true), side = place(false);

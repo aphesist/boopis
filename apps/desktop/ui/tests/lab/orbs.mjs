@@ -23,7 +23,7 @@ import { join, normalize } from 'node:path';
 import { labRoute, localFonts, typeOf, UI_ROOT } from './serve.mjs';
 import { ORB_REST_SURFACES, ORB_REST_REACTIONS } from './v7.mjs';
 import { frameStats, judge, LIMITS } from './orb-edges.mjs';
-import { ORB_RECORDER, ORB_REPLAY, ORB_REPLAY_INTENT, runtimeWhy } from './orb-replay.mjs';
+import { OBSERVERS, ORB_RECORDER, ORB_REPLAY_INTENT, schedulePolicy } from './orb-replay.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -103,32 +103,6 @@ const STAT = ([t, i]) => {
   });
 };
 
-/* in the page, before any script: ResizeObserver and IntersectionObserver hold their news (the latest entry per element) for SETTLED to
-   give out. A rendering update can come between any two timers of `runFor`; given out at a step, the news lands at one page time */
-const OBSERVERS = () => {
-  const held = new Set();
-  const wrap = (Native) => class extends Native {
-    constructor(cb, opts) {
-      const pending = new Map();
-      let self = null;
-      super((entries) => { for (const e of entries) pending.set(e.target, e); held.add(self); }, opts);
-      self = this;
-      this.__pending = pending;
-      this.__give = () => { if (!pending.size) return; const list = [...pending.values()]; pending.clear(); cb(list, this); };
-    }
-    unobserve(t) { this.__pending.delete(t); super.unobserve(t); }
-    disconnect() { this.__pending.clear(); super.disconnect(); }
-  };
-  window.__NativeRO = window.ResizeObserver;
-  window.ResizeObserver = wrap(window.ResizeObserver);
-  window.IntersectionObserver = wrap(window.IntersectionObserver);
-  window.__flushObservers = () => {
-    const list = [...held].filter((o) => o.__pending.size);
-    held.clear();
-    for (const o of list) { try { o.__give(); } catch (e) { reportError(e); } }
-    return list.length;
-  };
-};
 /* in the page: whether it is settled, after one rendering update (a new ResizeObserver's first call comes in one, so every observer's news
    is in) and a task turn: true once every font face is loaded and no CSS or Web Animation with an end is running (they run on real time) */
 const SETTLED = () => new Promise((ok) => {
@@ -164,8 +138,8 @@ async function step(page, net, ms) {
   await page.clock.runFor(ms);
 }
 
-/** per followed orb, the marks whose canvas differs from the bare orbs asked what the page asked (`ORB_REPLAY_INTENT`); one the runtime
-    held back or alone drew is replayed with its calls (`ORB_REPLAY`), and is listed if those match (docs/UI-LAB.md) */
+/** per followed orb, the marks whose canvas differs from the bare orbs given what the page asked and when the runtime drew
+    (`ORB_REPLAY_INTENT`), and what in the runtime's schedule broke its policy (`schedulePolicy`; docs/UI-LAB.md) */
 async function bareRender(ctx, origin, page, S) {
   const [all, ids, ticks] = await page.evaluate(() => [window.__orbAllIntents(), window.__orbs.map((o) => o.__id), window.__orbTicks()]);
   const bare = await ctx.newPage();
@@ -174,27 +148,12 @@ async function bareRender(ctx, origin, page, S) {
     await bare.goto(origin + '/lab.html?orbbare=1', { waitUntil: 'domcontentloaded' });
     for (let i = 0; i < 100 && !(await bare.evaluate(() => document.documentElement.dataset.labReady === '1').catch(() => false)); i++) await bare.clock.runFor(50);
     const rep = await bare.evaluate(ORB_REPLAY_INTENT, [all, ticks, null]);
-    const out = ids.map((id, j) => ({ exact: rep[id].exact, why: rep[id].why, bad: badOf(rep[id].hashes, j) }));
-    const differ = out.map((o, j) => (o.bad.length ? j : -1)).filter((j) => j >= 0);
-    const byRuntime = differ.filter((j) => runtimeWhy(all[ids[j]]));
-    const wantC = byRuntime.map(() => null), wantI = {};
-    if (byRuntime.length) {
-      const [logs, patched] = await page.evaluate((js) => [js.map((j) => window.__orbLogOf(window.__orbs[j])), window.__orbPatched()], byRuntime);
-      const calls = await bare.evaluate(ORB_REPLAY, [logs, null, patched]);
-      for (const [n, j] of byRuntime.entries()) {
-        const o = out[j], bad = badOf(calls[n].hashes, j);
-        if (calls[n].exact && !bad.length) Object.assign(o, { exact: false, schedule: true, why: runtimeWhy(all[ids[j]]) });
-        else { Object.assign(o, { exact: calls[n].exact, why: calls[n].why, bad: bad.length ? bad : o.bad, calls: true }); wantC[n] = around(o.bad[0]); }
-      }
-      if (wantC.some(Boolean)) {
-        const frames = await bare.evaluate(ORB_REPLAY, [logs, wantC, patched]);
-        for (const [n, j] of byRuntime.entries()) if (wantC[n]) out[j].detail = diffDetail(await appFrame(page, j, out[j].bad[0]), frames[n].frames, out[j].bad[0]) + ' (given the runtime\'s calls)';
-      }
-    }
-    for (const j of differ) if (!runtimeWhy(all[ids[j]])) wantI[ids[j]] = around(out[j].bad[0]);
-    if (Object.keys(wantI).length) {
-      const frames = await bare.evaluate(ORB_REPLAY_INTENT, [all, ticks, wantI]);
-      for (const j of differ) if (wantI[ids[j]]) out[j].detail = diffDetail(await appFrame(page, j, out[j].bad[0]), frames[ids[j]].frames, out[j].bad[0]);
+    const out = ids.map((id, j) => ({ exact: rep[id].exact, why: rep[id].why, bad: badOf(rep[id].hashes, j), policy: schedulePolicy(all[id].intent) }));
+    const want = {};
+    for (const [j, o] of out.entries()) if (o.bad.length) want[ids[j]] = around(o.bad[0]);
+    if (Object.keys(want).length) {
+      const frames = await bare.evaluate(ORB_REPLAY_INTENT, [all, ticks, want]);
+      for (const [j, o] of out.entries()) if (want[ids[j]]) o.detail = diffDetail(await appFrame(page, j, o.bad[0]), frames[ids[j]].frames, o.bad[0]);
     }
     return out;
   } finally { await bare.close(); }
@@ -304,7 +263,7 @@ await browser.close().catch(() => {});
 await srv.close();
 const byCheck = {};
 for (const f of findings) byCheck[f.check] = (byCheck[f.check] ?? 0) + 1;
-writeFileSync(join(REPORT, 'inexact.json'), JSON.stringify(inexact, null, 1));   /* orbs with no exact bare render, and why (a finding names any other than the runtime's schedule) */
+writeFileSync(join(REPORT, 'inexact.json'), JSON.stringify(inexact, null, 1));   /* orbs whose replay was not exact, and why: the target is none */
 writeFileSync(join(REPORT, 'hashes.json'), JSON.stringify(hashes, null, 1));   /* each state's frames, to compare two runs */
 writeFileSync(join(REPORT, 'summary.json'), JSON.stringify({ generated: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 1000), states: rows.length, withOrbs, frames: FRAMES, failures: findings.length, byCheck, followed, inexact: inexact.length, findings }, null, 1));
 console.log(`lab:orbs: ${findings.length} findings in ${withOrbs} states with orbs, ${inexact.length} of ${followed} orbs with no exact bare render (${Math.round((Date.now() - t0) / 1000)} s)`, byCheck);

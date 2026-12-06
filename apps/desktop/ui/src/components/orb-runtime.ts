@@ -8,7 +8,8 @@
    The fix keeps orb2 as it is and closes the gap: whenever a canvas is resized, the orb draws itself again before the
    browser can paint, in the same task. Nothing about how an orb looks or moves changes. (A still orb, `static`, has it
    worse: orb2's loop never visits it, so when the ladder steps its canvas is emptied and stays empty until something
-   touches the orb. The same redraw covers it.)
+   touches the orb. The same redraw covers it.) An orb out of view (orb2's `_visible` false) is not redrawn then: it is
+   drawn on the first frame any of it is in view, before that frame paints, and orb2's loop takes it from there.
 
    The second thing is where the cost goes on a machine that paints on the CPU (WebKitGTK started with
    WEBKIT_DISABLE_DMABUF_RENDERER=1 has no GL and no layers). There a frame repaints the BOUNDING BOX of everything that
@@ -33,6 +34,7 @@ interface OrbInternals extends HTMLElement {
   _update?: (dt: number, now: number) => void;
   _cw?: number;
   _static?: boolean;
+  _visible?: boolean;
   _sig?: unknown;
   _slot?: number;
   _owed?: number;
@@ -74,6 +76,38 @@ export function holdOutsideDock(): void { if (bridge) bridge.hold(); else holdUn
 /** the dock has settled: the orbs outside it go on at once */
 export function releaseOutsideDock(): void { if (bridge) bridge.release(); else holdUntil = 0; }
 
+const repaint = (o: OrbInternals): void => { try { o._update?.(0, performance.now() / 1000); } catch { /* not drawable yet: the loop draws it */ } };
+/* orbs resized out of view, cleared and not drawn: each is drawn on the first frame it is in view, before that frame paints */
+const waiting = new Set<OrbInternals>();
+let polling = false;
+function waitForView(o: OrbInternals): void {
+  waiting.add(o);
+  if (!polling) { polling = true; requestAnimationFrame(drawOnceInView); }
+}
+/** each frame: an orb orb2 now sees (and so its loop draws) is left to it; one in view that orb2 has not seen yet, or a still
+    orb its loop never visits, is drawn here once (a jump scroll lands before orb2's IntersectionObserver reports) */
+function drawOnceInView(): void {
+  for (const o of waiting) {
+    if (!o.isConnected || (o._visible && !o._static)) waiting.delete(o);
+    else if (inView(o)) { waiting.delete(o); repaint(o); }
+  }
+  polling = waiting.size > 0;
+  if (polling) requestAnimationFrame(drawOnceInView);
+}
+/** whether any of the orb's box shows: inside the window and inside every ancestor that clips (scrolls or hides overflow) */
+function inView(o: Element): boolean {
+  const r = o.getBoundingClientRect();
+  let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), b = Math.min(r.bottom, innerHeight);
+  for (let a: Element | null = parentOf(o); a && l < rt && t < b; a = parentOf(a)) {
+    const cs = getComputedStyle(a);
+    if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+    const c = a.getBoundingClientRect();
+    l = Math.max(l, c.left); t = Math.max(t, c.top); rt = Math.min(rt, c.right); b = Math.min(b, c.bottom);
+  }
+  return l < rt && t < b;
+}
+const parentOf = (e: Element): Element | null => e.parentElement ?? ((e.getRootNode() as ShadowRoot).host || null);
+
 /** make a resized orb canvas repaint in the same task; returns whether the patch is in place */
 export function installOrbRuntime(): boolean {
   if (installed) return true;
@@ -88,7 +122,9 @@ export function installOrbRuntime(): boolean {
     const before = this._cw;
     fit.call(this);
     if (this._cw !== before && (this._cw ?? 0) > 0 && this.isConnected) {
-      try { this._update?.(0, performance.now() / 1000); } catch { /* not drawable yet: the loop draws it */ }
+      /* out of view it waits, drawn the frame it comes into view (`drawOnceInView`); the worker has no layout to ask */
+      if (this._visible === false && typeof document !== 'undefined') { this._sig = null; waitForView(this); }
+      else repaint(this);
     }
   };
   const update = proto._update as (this: OrbInternals, dt: number, now: number) => void;

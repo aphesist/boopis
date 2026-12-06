@@ -146,7 +146,7 @@ accents of the contrast matrix and the surfaces where a bot is at rest.
 | `kit.single` | kit.single | 21 | a merged name (QueueStrip, LimitNotice, Toast, Banner, ScopePicker, SettingsLine, SteerLine, CheckpointBar, ChoiceCards, LaunchCard, ReferenceChip) in the UI's source, in any spelling; a kit component without `src/components/v7/<name>/<name>.stories.ts` | `static-v7.mjs` |
 | `tokens.loose` | the token check | R-space-1 | a literal padding, margin, gap or inset (px, rem; not 0 or the 1px hairline) in the UI's CSS outside the token files. Colours, font sizes and radii stay `tokens.static`'s | `static-v7.mjs` |
 | `orb.rest` | orb flicker | 10, 21.4, ORBS G5 | a bot at rest (in the dock's row, the Bots sidebar or the rail; the head of a bot's card in the open dock is a chat's bot, alive, as board K04 draws it, a rest reaction, not hovered, no attribute changed for 1.5 s) changes any canvas pixel between frames | `orbs.mjs` |
-| `orb.edges` | edge checks | ORBS G6, G7 | on any orb: a sampled frame the bare orb3, asked what the page asked, does not draw (a speckle, clipping, a stale or doubled draw, an extra update, a wrong fit), a canvas that jumps, or one that refits; orb3's own flicker passes | `orbs.mjs`, `orb-replay.mjs` |
+| `orb.edges` | edge checks | ORBS G6, G7 | on any orb: a sampled frame the bare orb3, asked what the page asked at the runtime's times, does not draw (a speckle, clipping, a stale or doubled draw, a wrong fit), a runtime schedule that breaks its policy (an extra update, a draw while held, a draw off its frame), a canvas that jumps, or one that refits; orb3's own flicker passes | `orbs.mjs`, `orb-replay.mjs` |
 
 ```sh
 pnpm lab:check [--area dock]       # every check above but the orbs, in the whole matrix; lab-report/summary.json
@@ -179,45 +179,58 @@ app's own elements, never copies. A state reads the same frames on every run, so
 runs every n-th state; CI runs four.
 
 **The bare render** (owner, 5 Dec: orb3 3.0.2's flicker is the true outline of a turning solid, motion, and stays; lead, 6 Dec:
-replay intent only). `orb.edges` is a differential check: what the app's canvas shows against what the bare orb3 draws when it is
-asked the same things. The app's page records, per orb, only what the page asks of it (`ORB_RECORDER` in `tests/lab/orb-replay.mjs`,
-an init script: no hook in `@boopis/ui` or the runtime): its attributes (shape, reaction, pose, size, seed and the rest), its public
-calls (`react`, `lookAt`, `poke` and the like), where it was connected, when its box was measured, when it became visible, and the
-values orb3 read there (its `Math.random` draws, the page clock at each event and frame, the colours it resolved). What the orb
-runtime does with the orb (`_fit`, `_update`) is not recorded as intent. After the state's 48 frames every orb the page made is
-replayed, in order, on fresh orbs in the bare page (`lab.html?orbbare=1`, `src/lab/orb-bare.ts`: the vendored build and the app's
-own reactions, pose, work and dots, nothing else) in a page of the same context, so the same Chromium and device pixel ratio draw
-it. The bare orbs run the build's own frame loop at the app's frame times and fit their own CSS boxes. The canvas at each mark is
-compared with the app's, byte for byte. A failure's detail counts pixels off by more than 4 in a channel, the lab's board
-comparison's step (`tests/lab/board.mjs`, pixelmatch threshold 0.015).
-- **Pass**: every sampled frame is the bare orb's.
+replay what the page asked, and the runtime's schedule as timing, checked against its policy). `orb.edges` is a differential check:
+what the app's canvas shows against what the bare orb3 draws when it is asked the same things at the same times. The app's page
+records, per orb (`ORB_RECORDER` in `tests/lab/orb-replay.mjs`, an init script: no hook in `@boopis/ui` or the runtime):
+- what the page asks of it: its attributes (shape, reaction, pose, size, seed and the rest), its public calls (`react`, `lookAt`,
+  `poke` and the like), where it was connected, when its box was measured, when it became visible;
+- the values orb3 read there: its `Math.random` draws, the page clock at each event and frame, the colours it resolved;
+- the runtime's schedule: every time the orb could draw (orb3's loop offering it a frame, a fit that resized its canvas, the
+  runtime's own draw when it comes into view), whether orb3's `_update` ran then and with what step, and what the policy reads
+  there (whether the orb is ambient, its group, whether the dock holds the orbs, the frame count).
+
+After the state's 48 frames every orb the page made is replayed, in order, on fresh orbs in the bare page (`lab.html?orbbare=1`,
+`src/lab/orb-bare.ts`: the vendored build and the app's own reactions, pose, work and dots, nothing else) in a page of the same
+context, so the same Chromium and device pixel ratio draw it. The bare orbs fit their own CSS boxes and draw with orb3's own code;
+only the timing is the app's: orb3's loop runs at the app's frame times, and an orb draws on the frames, with the steps, the app's
+orb drew on. The canvas at each mark is compared with the app's, byte for byte. A failure's detail counts pixels off by more than 4
+in a channel, the lab's board comparison's step (`tests/lab/board.mjs`, pixelmatch threshold 0.015).
+- **Pass**: every sampled frame is the bare orb's, and the schedule keeps the policy.
 - **Fail**: a frame that differs (a speckle, a clipped or cleared strip, a pixel drawn over it, a frame left from before, a shifted
-  drawing, an extra update, a wrong fit, a dropped attribute), a canvas that jumps on the screen, or a backing store that refits.
-  The detail says which frame first differs and how many pixels, or that it shows the bare orb's previous frame (a stale draw) or
-  its next (an extra update). The A-B-A guards (`frameStats` in `orb-edges.mjs`) only describe the orb's frames in the message.
-- **No exact bare render** (`lab-report-orbs/inexact.json`, listed, not failed), two kinds, both from `orb-runtime.ts`:
-  - an orb the runtime held back (its `_update` did not reach orb3: an ambient orb updates on alternate frames and waits while the
-    dock moves) cannot match a bare orb that runs every frame;
-  - an orb out of view at every sampled frame that the runtime repainted after a fit: orb3 leaves that draw to its loop, which
-    skips an orb out of view, so the bare orb never draws it.
+  drawing, a wrong fit, a dropped attribute), a schedule that breaks the policy (an extra update, a draw while held, a draw off its
+  frame), a canvas that jumps on the screen, or a backing store that refits. The detail says which frame first differs and how
+  many pixels, or which frames broke which rule. The A-B-A guards (`frameStats` in `orb-edges.mjs`) only describe the frames.
+- **No exact bare render** (`lab-report-orbs/inexact.json`): a replay that ran short of or past the draws or colours orb3 read, or
+  met an argument it cannot carry. The target is none; any listed one is named with its reason.
 
-  Either is listed only when its frames match the bare orb3 given the runtime's own calls (`ORB_REPLAY`); otherwise those frames
-  fail it.
+**The schedule.** The runtime's policy, as `components/orb-runtime.ts` states it (its header, lines 1 to 27; `ambient`, line 60;
+`phaseOf`, line 68; `patchedUpdate`, line 131), is checked on the recorded schedule (`schedulePolicy` in `orb-replay.mjs`):
+- an ambient orb (idling: no target, override, sequence or morph in progress, its jelly still, no blink, spin or poke in the last
+  0.5 s) draws on alternate frames, the dock's orbs on one parity and the rest on the other, and when it draws it is given the time
+  it missed, at most 80 ms;
+- while the dock holds the orbs (`holdOutsideDock`, 120 ms from the last call) an ambient orb outside the dock draws nothing;
+- a visible orb that is not ambient draws on every frame orb3's loop offers it (orb3 itself skips one that is out of view or still);
+- a resized orb is repainted at once only in view (lines 121 to 128); out of view it is drawn on the first frame any of it shows,
+  before that frame paints (`drawOnceInView`, line 89; lead, 6 Dec; L-code-61);
+- no orb draws more than once in a frame.
 
-The gap: those orbs are checked only against the runtime's own calls, so an extra `_update`, a wrong fit or a dropped attribute
-made through the runtime on one of them draws the same on both sides and passes. Every other orb is checked on intent alone. A
-defect that changes no pixel is not seen on any orb. `orb.rest` still allows 0 changed pixels.
+A schedule that breaks a rule fails on its own, whatever its pixels: the replay draws what the app drew, so only this check sees an
+extra update. The check knows the dock holds the orbs only through the lab's hook (`__labOrbHold`, `src/lab/frame.ts`): no app code
+holds them today, and a hold from anywhere else shows as skipped frames that break the alternate-frame rule. A defect that changes
+no pixel and keeps the policy is not seen. `orb.rest` still allows 0 changed pixels.
 
 `node --test tests/lab/orb3-residual.test.mjs` (the `lab` job, after the lab build) shows it. On the app's path (the lab page, its
-reactions and runtime), 9 shapes, 13 reactions and sizes 24 and 64 looking at a point (never held back) match their bare render in
-every frame, and the same drifting are each held back and listed. The reproduction's moss, drawn by the bare build alone for 3000
-frames, matches, its five pops included. The app's path with nothing done passes. 25 defects injected on the canvas after orb3 drew
-it fail: one-way and two-way runs, pairs at three spots, a long run, a blob inside the body, one spot 11 times, a crawl, nine spots,
-6 px eleven times, every outline pixel both ways, two-way pairs, 8 px to 255, 6 px to 255 eleven times, a pixel that stays 8 off, a
-sliding blob, a fading glyph, a flicker with its own fringe, a near-transparent flash, a speckle, a jump, a refit, a jitter, a stale
-frame, clipping and a doubled draw. Three defects made through the runtime or the page also fail: an extra update mid-frame, a fit 4
-px wider than the box, and a reaction change that app code dropped. A stale frame on a held-back orb fails against the runtime's
-calls.
+reactions and runtime), 9 shapes, 13 reactions and sizes 24 and 64 match their bare render in every frame and keep the policy,
+looking at a point (never held back) and drifting (held back on alternate frames). The reproduction's moss, drawn by the bare build
+alone for 3000 frames, matches, its five pops included. The app's path with nothing done passes, looking, drifting and held by the
+dock. 25 defects injected on the canvas after orb3 drew it fail: one-way and two-way runs, pairs at three spots, a long run, a blob
+inside the body, one spot 11 times, a crawl, nine spots, 6 px eleven times, every outline pixel both ways, two-way pairs, 8 px to
+255, 6 px to 255 eleven times, a pixel that stays 8 off, a sliding blob, a fading glyph, a flicker with its own fringe, a
+near-transparent flash, a speckle, a jump, a refit, a jitter, a stale frame, clipping and a doubled draw. Six defects made through
+the runtime or the page fail: an extra update mid-frame, a fit 4 px wider than the box, a reaction change app code dropped, a double
+draw in one frame, a draw while the dock holds the orbs, and an ambient orb drawn on the frame its group skips. A stale frame on a
+held-back orb fails. And an orb resized out of view is not repainted, and is drawn on the first frame it shows after a jump scroll
+and after a slow one, matching its bare render.
 
 **Fonts.** The lab draws only the bundled `@fontsource` faces: the stylesheet's Google Fonts URL is answered from them (`serve.mjs`),
 and a request that still reaches Google is an `errors` finding, in `lab:check` and in `lab:orbs`.
