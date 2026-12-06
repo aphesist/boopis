@@ -18,7 +18,7 @@
 import { emit } from '../../core/bus';
 import { el, reduced } from '../../core/dom';
 import { setState, state } from '../../core/state';
-import { announce, EVERYONE_HANDLES, kit, markdown, orbHtml, scrollClass } from '@boopis/ui';
+import { announce, EVERYONE_HANDLES, keepPlace, kit, markdown, orbHtml, scrollClass } from '@boopis/ui';
 import type { BotLike, MarkdownCtx, MdBot } from '@boopis/ui';
 import { data } from '../../data';
 import type { ApprovalMessage, Bot, Group, GroupMember, GroupMessage, GroupNote, GroupText, GroupsEvent, MemberActivity } from '../../data';
@@ -91,7 +91,7 @@ export function mountGroupPane(root: HTMLElement): HTMLElement {
   root.append(pane);
   S.groupPane = pane;
   G.boardEl = boardEl; G.board = mountBoard(boardEl, { source: () => data().kanban });
-  G.scroll = scroll; G.log = log; G.zone = zone; G.hint = hint; G.queue = queue; G.jump = jump;
+  G.scroll = scroll; G.log = log; G.zone = zone; G.hint = hint; G.queue = queue; G.jump = jump; keepPlace(scroll, { end: true });   /* a room read to its end stays there through a resize; else its place holds (L-scroll-16) */
   buildComposer(slot);
   wireZone(hint, queue);
   followZone(zone, () => G.scroll, () => S.viewRoot, '--bt-composer-h');

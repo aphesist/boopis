@@ -5,6 +5,8 @@
 import { tooltipInner } from './v7/tooltip/tooltip';
 import { parsePos, placeAt } from './place';
 import { keyboardFocus } from './modality';
+import { afterResize } from './layer';
+import { read } from '../core/frame';
 import type { Side } from './place';
 
 let node: HTMLElement | null = null, timer = 0, warm = 0, cur: Element | null = null, enabled = false;
@@ -46,7 +48,11 @@ function enable(): void {
   document.addEventListener('focusout', hide);
   document.addEventListener('pointerdown', hide, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); }, true);   /* capture: a menu that takes its Esc still closes the tip */
-  /* a window that resizes moves its controls (the dock slides to the new centre) and the tip does not follow: it hides, as an open menu closes (layer.ts), instead of standing where its control was */
-  window.addEventListener('resize', hide);
+  /* a window that resizes moves its controls and the tip does not follow: it hides, as an open menu closes (layer.ts); a tip the keyboard's
+     focus holds comes back at its control's new place once the resize has drawn (L-scroll-16) */
+  window.addEventListener('resize', () => {
+    const t = cur; hide();
+    if (t instanceof HTMLElement && t === document.activeElement && keyboardFocus(t)) afterResize(() => { read(() => { if (document.activeElement === t && !cur) show(t, true); }); });
+  });
 }
 export const tooltip = { enable, show: (t: HTMLElement): void => show(t, true), hide, refresh: (t: HTMLElement): void => { if (cur === t) show(t, true); } };

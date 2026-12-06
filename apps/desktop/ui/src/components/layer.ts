@@ -3,9 +3,15 @@
    its own surface (kit.openMenu, the card layer's blank popover). The v6 menu that drew here went at step 7b: the kit's Menu replaced it. */
 import { attrs, frag, reduced } from '../core/dom';
 import { placeAt } from './place';
+import { keyboardFocus } from './modality';
+import { read, write } from '../core/frame';
 
 export interface PlaceOpts { place?: 'above' | 'below' | undefined; align?: 'start' | 'end' | 'center' | undefined; inset?: number | undefined }
-export interface LayerOpts extends PlaceOpts { layer?: Element | undefined; onClose?: (() => void) | undefined }
+export interface LayerOpts extends PlaceOpts {
+  layer?: Element | undefined; onClose?: (() => void) | undefined;
+  /** a layer the keyboard's focus opened: drawn again at its anchor's new place after a resize, while the anchor keeps the focus */
+  again?: (() => void) | undefined;
+}
 interface OpenLayer { node: HTMLElement; anchor: HTMLElement | null; onClose: (() => void) | undefined; off(): void }
 let openLayer: OpenLayer | null = null;
 
@@ -25,6 +31,15 @@ export function closeLayer(returnFocus?: boolean): void {
   if (returnFocus !== false && L.anchor && L.anchor.isConnected) L.anchor.focus({ preventScroll: true });
   if (L.onClose) L.onClose();
 }
+/** `fn` once the window has stopped resizing and what moved with it has settled (a scroller keeping its place), in a read pass after
+ *  that frame's writes: what is placed then stands at its anchor's last place (L-scroll-16) */
+let settle = 0, settling: Array<() => void> = [];
+export function afterResize(fn: () => void): void {
+  settling.push(fn);
+  const restart = (): void => { clearTimeout(settle); settle = window.setTimeout(() => { window.removeEventListener('resize', restart); const all = settling; settling = []; write(() => { read(() => { for (const f of all) f(); }); }); }, 160); };
+  if (settling.length === 1) window.addEventListener('resize', restart);
+  restart();
+}
 function openLayerAt(anchor: HTMLElement, node: HTMLElement, o: LayerOpts): HTMLElement | null {
   if (openLayer && openLayer.anchor === anchor) { closeLayer(); return null; }
   closeLayer(false);
@@ -34,7 +49,10 @@ function openLayerAt(anchor: HTMLElement, node: HTMLElement, o: LayerOpts): HTML
   place(node, anchor, o);
   requestAnimationFrame(() => node.classList.add('is-in'));
   const outside = (e: Event): void => { const t = e.target as Node; if (!node.contains(t) && !(anchor && anchor.contains(t))) closeLayer(false); };
-  const onResize = (): void => closeLayer(false);
+  const onResize = (): void => {
+    closeLayer(false);
+    if (o.again && anchor === document.activeElement && keyboardFocus(anchor)) afterResize(() => { if (document.activeElement === anchor) o.again?.(); });
+  };
   document.addEventListener('pointerdown', outside, true);
   window.addEventListener('resize', onResize);
   openLayer = { node, anchor, onClose: o.onClose, off() { document.removeEventListener('pointerdown', outside, true); window.removeEventListener('resize', onResize); } };
