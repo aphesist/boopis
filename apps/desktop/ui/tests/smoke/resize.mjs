@@ -62,7 +62,11 @@ export async function resizeAnchor(env) {
     await page.evaluate(() => { document.getElementById('hx-btn-left').focus(); });
     await page.waitForTimeout(300);
     /* the tip shows the control's words at each size (narrow, the toggle says Show sidebar) */
-    const tip = () => { const b = document.getElementById('hx-btn-left'); return { text: document.querySelector('.k7-tip.is-in')?.textContent ?? null, label: b.getAttribute('data-tip'), focused: document.activeElement === b }; };
+    const tip = () => {
+      const b = document.getElementById('hx-btn-left'), t = document.querySelector('.k7-tip.is-in'), cs = t && getComputedStyle(t), r = t?.getBoundingClientRect();
+      const shown = !!t && cs.visibility === 'visible' && Number(cs.opacity) > 0.9 && r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
+      return { text: shown ? t.textContent : null, label: b.getAttribute('data-tip'), focused: document.activeElement === b };
+    };
     const first = await page.evaluate(tip);
     const seen = await through(page, tip);
     check('resize', 'a control\'s tip held by the keyboard\'s focus comes back after each resize with its words', !!first.text && seen.every((x) => x.focused && !!x.text && x.text.startsWith(x.label)), { first, seen });

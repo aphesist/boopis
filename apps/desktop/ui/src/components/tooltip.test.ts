@@ -24,7 +24,10 @@ describe('a tooltip through a resize', () => {
     window.dispatchEvent(new Event('resize'));
     expect(tip()).toBeNull();
     await frames();
-    expect(tip()?.textContent).toContain('The terms of each lab');
+    const back = tip() as HTMLElement | null;   /* open and shown, not only the control still focused */
+    expect(back?.isConnected && back.classList.contains('is-in') && !back.closest('[hidden], [inert]') && back.getAttribute('aria-hidden') === 'true').toBe(true);
+    expect(back?.textContent).toContain('The terms of each lab');
+    expect(document.activeElement).toBe(b);
   });
   it('a hovered tip stays hidden after the resize', async () => {
     (document.querySelectorAll('button')[1] as HTMLElement).dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
@@ -32,5 +35,22 @@ describe('a tooltip through a resize', () => {
     expect(tip()).not.toBeNull();
     window.dispatchEvent(new Event('resize')); await frames();
     expect(tip()).toBeNull();
+  });
+  it('a press or a key while the window settles drops the tip\'s return', async () => {
+    for (const ev of [new PointerEvent('pointerdown', { bubbles: true }), new KeyboardEvent('keydown', { key: 'Shift', bubbles: true })]) {
+      b.blur(); tooltip.hide(); b.focus(); await frames();
+      expect(tip()).not.toBeNull();
+      window.dispatchEvent(new Event('resize'));
+      document.body.dispatchEvent(ev); await frames();
+      expect(tip()).toBeNull();
+    }
+  });
+  it('a tip whose control lost the keyboard\'s focus while the window settled stays hidden', async () => {
+    b.focus(); await frames();
+    window.dispatchEvent(new Event('resize'));
+    document.documentElement.dataset['modality'] = 'pointer';
+    await frames();
+    expect(tip()).toBeNull();
+    delete document.documentElement.dataset['modality'];
   });
 });

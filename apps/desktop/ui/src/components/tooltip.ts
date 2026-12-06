@@ -52,7 +52,7 @@ function enable(): void {
      focus holds comes back at its control's new place once the resize has drawn (L-scroll-16) */
   window.addEventListener('resize', () => {
     const t = cur; hide();
-    if (t instanceof HTMLElement && t === document.activeElement && keyboardFocus(t)) afterResize(t, () => { read(() => { if (document.activeElement === t && !cur) show(t, true); }); });
+    if (t instanceof HTMLElement && t === document.activeElement && keyboardFocus(t)) afterResize(t, () => { read(() => { if (document.activeElement === t && keyboardFocus(t) && !cur) show(t, true); }); });
   });
 }
 export const tooltip = { enable, show: (t: HTMLElement): void => show(t, true), hide, refresh: (t: HTMLElement): void => { if (cur === t) show(t, true); } };

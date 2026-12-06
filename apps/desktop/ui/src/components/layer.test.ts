@@ -30,4 +30,24 @@ describe('a layer through a resize', () => {
     window.dispatchEvent(new Event('resize')); await vi.advanceTimersByTimeAsync(300);
     expect(popover.current).toBeNull();
   });
+  it('a press or a key while the window settles drops the card\'s return', async () => {
+    for (const ev of [new PointerEvent('pointerdown', { bubbles: true }), new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })]) {
+      anchor.focus();
+      const again = (): void => { popover.open(anchor, card(), { focus: false, again }); };
+      again();
+      window.dispatchEvent(new Event('resize'));
+      document.body.dispatchEvent(ev); await vi.advanceTimersByTimeAsync(300);
+      expect(popover.current).toBeNull();
+    }
+  });
+  it('a card whose anchor lost the keyboard\'s focus while the window settled stays closed', async () => {
+    anchor.focus();
+    const again = (): void => { popover.open(anchor, card(), { focus: false, again }); };
+    again();
+    window.dispatchEvent(new Event('resize'));
+    document.documentElement.dataset['modality'] = 'pointer';
+    await vi.advanceTimersByTimeAsync(300);
+    expect(popover.current).toBeNull();
+    delete document.documentElement.dataset['modality'];
+  });
 });

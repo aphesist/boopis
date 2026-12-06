@@ -31,22 +31,25 @@ export function closeLayer(returnFocus?: boolean): void {
   if (returnFocus !== false && L.anchor && L.anchor.isConnected) L.anchor.focus({ preventScroll: true });
   if (L.onClose) L.onClose();
 }
-/** `fn(...)` once the window has stopped resizing and `anchor` has stood still for two frames (the shell's columns and a scroller keeping
- *  its place settle after the last resize event), in a read pass after that frame's writes: placed then, it stays at its anchor (L-scroll-16) */
-let settle = 0, settling: Array<{ fn: () => void; anchor: Element }> = [];
+/** `fn` once the window has stopped resizing and `anchor` has stood still for two frames (the shell's columns and a scroller keeping its
+ *  place settle after the last resize), in a read pass after that frame's writes; a press or a key in the meantime drops it (L-scroll-16) */
+let settle = 0, settling: Array<{ fn: () => void; anchor: Element }> = [], round = 0;
+const drop = (): void => { clearTimeout(settle); settling = []; round++; window.removeEventListener('pointerdown', drop, true); window.removeEventListener('keydown', drop, true); };
 export function afterResize(anchor: Element, fn: () => void): void {
   settling.push({ fn, anchor });
+  const mine = round;
   const still = (left: number, last: string, same: number): void => {
     write(() => { read(() => {
+      if (mine !== round || !settling.length) return;
       const key = settling.map((x) => { const r = x.anchor.getBoundingClientRect(); return r.left + ',' + r.top + ',' + r.width; }).join(';');
       const n = key === last ? same + 1 : 0;
       if (n < 2 && left > 0) { requestAnimationFrame(() => { still(left - 1, key, n); }); return; }
-      const all = settling; settling = [];
+      const all = settling; drop();
       for (const x of all) x.fn();
     }); });
   };
   const restart = (): void => { clearTimeout(settle); settle = window.setTimeout(() => { window.removeEventListener('resize', restart); still(60, '', 0); }, 120); };
-  if (settling.length === 1) window.addEventListener('resize', restart);
+  if (settling.length === 1) { window.addEventListener('resize', restart); window.addEventListener('pointerdown', drop, true); window.addEventListener('keydown', drop, true); }
   restart();
 }
 function openLayerAt(anchor: HTMLElement, node: HTMLElement, o: LayerOpts): HTMLElement | null {
@@ -60,7 +63,7 @@ function openLayerAt(anchor: HTMLElement, node: HTMLElement, o: LayerOpts): HTML
   const outside = (e: Event): void => { const t = e.target as Node; if (!node.contains(t) && !(anchor && anchor.contains(t))) closeLayer(false); };
   const onResize = (): void => {
     closeLayer(false);
-    if (o.again && anchor === document.activeElement && keyboardFocus(anchor)) afterResize(anchor, () => { if (document.activeElement === anchor) o.again?.(); });
+    if (o.again && anchor === document.activeElement && keyboardFocus(anchor)) afterResize(anchor, () => { write(() => { if (document.activeElement === anchor && keyboardFocus(anchor)) o.again?.(); }); });
   };
   document.addEventListener('pointerdown', outside, true);
   window.addEventListener('resize', onResize);

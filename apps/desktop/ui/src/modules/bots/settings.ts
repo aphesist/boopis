@@ -286,7 +286,7 @@ export function openSettings(id: string | null, focusSection?: string | null, op
 }
 export function closeSettings(instant?: boolean): void {
   if (!S.sheet || !S.sheetOpen) return;
-  S.sheetOpen = false;
+  S.sheetOpen = false; place?.disconnect(); place = null;
   S.sheet.classList.remove('is-open');
   showScrim(false, instant);
   emit('hx:view-inset', { source: 'bots', tab: 'bots', right: 0 });

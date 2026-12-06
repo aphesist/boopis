@@ -96,4 +96,29 @@ describe('keeping the reader\'s place through a resize', () => {
     Object.assign(g, { w: 356, h: 692, content: 1792, at: 928 }); resize(body);
     expect(body.scrollTop).toBe(928);
   });
+  it('a reader who scrolls up while the dock or Details changes width is not taken back to the end', async () => {
+    mount(); emit('hx:bot-select', { id: 'atlas', from: 'test' }); await flush();
+    const sc = S.scroll as HTMLElement, g = { w: 1140, h: 844, content: 1986 };
+    const scrolled = layOut(sc, g); resize(sc);
+    scrolled(1142);   /* read to its end */
+    let mid = false;
+    for (const w of [1100, 1040, 980, 920, 860]) {   /* the column narrowing frame by frame as the panel beside it opens */
+      Object.assign(g, { w, content: 1986 + (1140 - w) * 2 });
+      for (const o of watching) if (o.targets.includes(sc)) o.f([{ target: sc }]);
+      if (!mid && w === 980) { mid = true; sc.dispatchEvent(new Event('wheel')); sc.scrollTop = 600; sc.dispatchEvent(new Event('scroll')); }
+      vi.advanceTimersByTime(50);
+    }
+    expect(sc.scrollTop).toBe(600);
+  });
+  it('a reader\'s own scroll after the sheet opens beats the section it opened at', async () => {
+    mount(); emit('hx:bot-select', { id: 'atlas', from: 'test' }); await flush();
+    openSettings('atlas', 'approvals'); await flush();
+    const body = q('.k7-pane__body'), sec = q('.bt-sec[data-name="approvals"]');
+    const g = { w: 356, h: 692, content: 1792, at: 928 };
+    const scrolled = layOut(body, g, sec); resize(body);
+    scrolled(928);
+    body.dispatchEvent(new Event('wheel')); scrolled(400);   /* the reader goes up a little: the section is still in view, no longer the place */
+    Object.assign(g, { w: 390, h: 636, content: 2400, at: 1300 }); resize(body);
+    expect(body.scrollTop).toBe(400);
+  });
 });

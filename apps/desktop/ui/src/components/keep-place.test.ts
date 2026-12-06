@@ -55,17 +55,53 @@ describe('keepPlace', () => {
     g.content = 2600; resize();
     expect(sc.scrollTop).toBe(850);
   });
-  it('keeps the place of a scroller that is not rendered until it is shown again', () => {
+  it('drops the place of a scroller that is hidden: shown again with other content, the view places itself and the first report moves nothing', () => {
     keepPlace(sc, { end: true }); frames();
-    scrolled(1200);
-    Object.assign(g, { w: 0, h: 0 }); resize();
-    Object.assign(g, { w: 1140, h: 800, content: 2400 }); resize();
-    expect(sc.scrollTop).toBe(1600);
+    scrolled(1200);   /* group A read to its end */
+    Object.assign(g, { w: 0, h: 0 }); resize();   /* the bot chat shown: the group pane hidden */
+    Object.assign(g, { w: 1140, h: 800, content: 3000 });   /* group B opened: its log drawn */
+    scrolled(1000);   /* the view puts B's unread divider in view */
+    resize();   /* the pane's first report at its size */
+    expect(sc.scrollTop).toBe(1000);
+    Object.assign(g, { w: 390, at: 1500 }); resize();   /* and B's place is the one kept from there */
+    expect(sc.scrollTop).toBe(1000);
   });
   it('without `end`, a scroller at its end keeps its top element instead (a sheet is not a conversation)', () => {
     keepPlace(sc, { anchor: () => item }); frames();
     scrolled(850);
     g.content = 2600; resize();
     expect(sc.scrollTop).toBe(850);
+  });
+  it('a scroll the view makes never takes a conversation off its end; the reader\'s wheel does', () => {
+    keepPlace(sc, { end: true, anchor: () => item }); frames();
+    scrolled(1200);
+    scrolled(1000);   /* a view's own smooth scroll passing by, no wheel, key or press */
+    g.w = 390; g.content = 2600; resize();
+    expect(sc.scrollTop).toBe(1800);
+    g.w = 1140; g.content = 2000; resize();
+    sc.dispatchEvent(new Event('wheel')); scrolled(850);
+    g.w = 390; g.content = 2600; resize();
+    expect(sc.scrollTop).toBe(850);
+  });
+  it('the named section is the place only until the reader\'s first own scroll', () => {
+    keepPlace(sc, { anchor: () => item }); frames();
+    scrolled(300);   /* the view brought the section in, no reader input: the section stays the place */
+    Object.assign(g, { w: 390, at: 1500 }); resize();
+    expect(sc.scrollTop).toBe(900);
+    Object.assign(g, { w: 1140, at: 900 }); resize();
+    expect(sc.scrollTop).toBe(300);
+    sc.dispatchEvent(new Event('wheel')); scrolled(300);   /* the reader's own scroll: what is at the top is the place from now on */
+    Object.assign(g, { w: 390, at: 1500 }); resize();
+    expect(sc.scrollTop).toBe(300);
+  });
+  it('a reader\'s scroll in the middle of a width change beats the stored place and drops it', () => {
+    keepPlace(sc, { anchor: () => item }); frames();
+    scrolled(850);
+    Object.assign(g, { w: 390, at: 1500 });
+    for (const f of observers) f([{ target: sc }]);   /* the restore is read, its write not yet made */
+    sc.dispatchEvent(new Event('keydown')); sc.scrollTop = 200; sc.dispatchEvent(new Event('scroll')); frames();
+    expect(sc.scrollTop).toBe(200);
+    Object.assign(g, { w: 1140, at: 900 }); resize();
+    expect(sc.scrollTop).toBe(200);
   });
 });
