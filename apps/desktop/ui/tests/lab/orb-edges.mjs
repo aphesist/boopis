@@ -1,7 +1,7 @@
-/* orb.edges's verdict (ported from the character probes' edges.py), shared by `pnpm lab:orbs` (frameStats runs in the page, so it closes
-   over nothing) and tests/lab/orb3-residual.test.mjs, which proves each guard of the coherent reversal on orb3's frames and fixtures. */
+/* orb.edges (ported from the character probes' edges.py): `judge` fails what differs from the bare orb3 (orb-replay.mjs); `frameStats`,
+   run in the page (it closes over nothing), describes each frame's A-B-A pixels for the failure message (docs/UI-LAB.md) */
 
-/* the limits, from orb3 3.0.2's own frames across sizes, zoom and reactions (docs/UI-LAB.md, "A coherent reversal"), with a margin */
+/* the guards' limits, from orb3 3.0.2's own frames across sizes, zoom and reactions: a failure's description, never its verdict */
 export const LIMITS = { size: 0.15, move: 0.1, recur: 8, near: 2 };
 
 /** one frame's numbers for one canvas from three RGBA frames, newest `d`, then `p1`, then `p2` (either may be null). A-B-A: alpha moved by
@@ -81,37 +81,27 @@ export function frameStats(d, p1, p2, w, h, off = {}, lim = { size: 0.15, move: 
   return out;
 }
 
-/** the findings for one state's frames: `orbs` from SETUP, `S` one array per frame of each orb's numbers (frameStats, plus rest, x, y, w).
-    An A-B-A frame is shimmer unless it is a coherent reversal: at most `recur` of those, none within `near` px of an earlier one */
-export function judge(orbs, S, off = {}, lim = LIMITS) {
+/** the findings for one state's frames (`S`: frameStats plus hash, rest, x, y, w per orb) and `bare`, per orb, the frames that differ from
+    the bare orb3 (orbs.mjs `bareRender`): orb.edges fails a difference, a jump or a refit; the A-B-A guards only describe a failure */
+export function judge(orbs, S, bare = []) {
   const out = [];
   for (const o of orbs) {
     const f = S.map((fr) => fr[o.j]);
     const restFrames = f.filter((x) => x.rest).length;
     const restChanged = f.filter((x) => x.rest && x.ch);
-    let shimmer = 0, motion = 0, lone = 0, jumps = 0, refits = 0, reversals = 0;
-    const seen = [];
-    for (const x of f) {
-      if (!x.aba) continue;
-      let ok = x.coh;
-      if (ok) {
-        /* one that comes back, at its spot or beside it (a crawl), or one too many, is a flicker */
-        const near = x.px.some(([a, b]) => seen.some(([c, e]) => Math.max(Math.abs(a - c), Math.abs(b - e)) <= lim.near));
-        ok = off.recur || (!near && reversals < lim.recur);
-        reversals++;
-        seen.push(...x.px);
-      }
-      if (ok) motion += x.aba; else shimmer += x.aba;
-    }
-    for (const x of f) lone += x.iso;
+    let jumps = 0, refits = 0;
     for (let i = 1; i < f.length; i++) { if (f[i].x !== f[i - 1].x || f[i].y !== f[i - 1].y) jumps++; if (f[i].w !== f[i - 1].w) refits++; }
     if (restChanged.length) out.push({ check: 'orb.rest', el: o.el, msg: `a bot at rest changed pixels in ${restChanged.length} of ${restFrames} resting frames (up to ${Math.max(...restChanged.map((x) => x.ch))} px); at rest it changes 0` });
-    const bad = [];
-    if (shimmer) bad.push(`${shimmer} px of shimmer (A-B-A that is no coherent reversal)`);
-    if (lone) bad.push(`${lone} lone flipping px`);
+    const b = bare[o.j], bad = [];
+    if (!b) bad.push('no bare render');
+    else if (b.bad.length && !b.exact) bad.push(`no exact bare render to compare with (${b.why}); ${b.bad.length} of ${f.length} frames differ`);
+    else if (b.bad.length) bad.push(`differs from the bare orb3 in ${b.bad.length} of ${f.length} frames: ${b.detail}`);
     if (jumps) bad.push(`the canvas jumped ${jumps} time${jumps > 1 ? 's' : ''}`);
     if (refits) bad.push(`its backing store refit ${refits} time${refits > 1 ? 's' : ''}`);
-    if (bad.length) out.push({ check: 'orb.edges', el: o.el, msg: bad.join('; ') + ` in ${f.length} frames` + (motion ? ` (and ${motion} px of coherent reversal, reported only)` : '') });
+    if (!bad.length) continue;
+    const aba = f.filter((x) => x.aba), lone = f.reduce((n, x) => n + x.iso, 0);
+    const shape = aba.length ? `; its A-B-A frames: ${aba.length}, ${aba.filter((x) => x.coh).length} coherent reversals, ${lone} lone px` : '';
+    out.push({ check: 'orb.edges', el: o.el, msg: bad.join('; ') + ` in ${f.length} frames` + shape });
   }
   return out;
 }

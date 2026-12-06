@@ -583,8 +583,8 @@ jobs:
       # G2's cover rule fails closed only if it runs: fixture pages need this job's Chromium (L-code-36)
       - name: G2's cover rule on fixture pages (apps/desktop/ui/tests/perf/cover.test.mjs, L-code-36)
         run: node --test tests/perf/cover.test.mjs
-      # orb.edges's rule on known frames: orb3 3.0.2's own outline reversals are motion; each guard of the rule has a fixture that fails (L-code-58)
-      - name: orb.edges on orb3's frames and on fixtures (apps/desktop/ui/tests/lab/orb3-residual.test.mjs, L-code-58)
+      # orb.edges's bare render (it builds dist-e2e): the app's orbs match orb3 replayed alone; 25 defects injected on the app's path fail (L-code-58)
+      - name: orb.edges against the bare orb3 (apps/desktop/ui/tests/lab/orb3-residual.test.mjs, L-code-58)
         run: node --test tests/lab/orb3-residual.test.mjs
       # the whole matrix: about 40 minutes at two at a time. The run itself always finishes; the next step decides
       - run: pnpm lab:check --jobs 2

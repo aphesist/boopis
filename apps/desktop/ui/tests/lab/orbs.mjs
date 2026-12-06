@@ -8,10 +8,9 @@
    1.5 s, FRAMES frames are read from every orb's own canvas pixels (exact: no screenshot, no encoding):
      orb.rest    an orb at rest (in the dock's row, the Bots sidebar or the rail, its reaction a rest one, not hovered, no attribute
                  changed for 1.5 s) changes 0 pixels between frames (G5)
-     orb.edges   for every orb: shimmer, pixels that step out and back (A-B-A, alpha moved by more than 24 and came back within 4);
-                 lone flips, A-B-A pixels whose four neighbours held still; a canvas that
-                 jumps on the screen or refits its backing store. Each must be 0 (G6, G7). An A-B-A frame passes only as a coherent
-                 reversal of the outline (orb-edges.mjs), which is reported in the summary and does not block.
+     orb.edges   for every orb: a frame the bare orb3 does not draw when its recorded calls are replayed (orb-replay.mjs), a canvas
+                 that jumps on the screen or refits its backing store (G6, G7). orb3's own flicker passes; the A-B-A guards
+                 (orb-edges.mjs) only describe a failure.
 
    pnpm lab:orbs [--story v7/dock] [--state "one bot"] [--frames 48] [--jobs 3] [--shard 2/4]
    Writes lab-report-orbs/summary.json (the lab's summary shape: findings[] with check, story, state, el, msg; gate.mjs reads it) and
@@ -24,6 +23,7 @@ import { join, normalize } from 'node:path';
 import { labRoute, localFonts, typeOf, UI_ROOT } from './serve.mjs';
 import { ORB_REST_SURFACES, ORB_REST_REACTIONS } from './v7.mjs';
 import { frameStats, judge, LIMITS } from './orb-edges.mjs';
+import { ORB_RECORDER, ORB_REPLAY } from './orb-replay.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -82,7 +82,7 @@ const SETUP = ([max, restSel, restReactions]) => {
   });
 };
 /* in the page: one frame's numbers per orb, from its canvas (rec.cjs's STAT) */
-const STAT = (t) => {
+const STAT = ([t, i]) => {
   window.__T = t;
   const dpr = devicePixelRatio;
   return window.__orbs.map((o) => {
@@ -93,8 +93,13 @@ const STAT = (t) => {
     try { d = w && h ? cv.getContext('2d').getImageData(0, 0, w, h).data : new Uint8ClampedArray(0); } catch { d = new Uint8ClampedArray(0); }
     const p1 = o.__p1, p2 = o.__p2, e = window.__frameStats(d, p1, p2, w, h, {}, window.__orbLimits);
     o.__p2 = p1; o.__p1 = d;
+    /* the frame as the bare replay will see it: a mark in the orb's call log, its hash, and its pixels kept for a failure's detail */
+    window.__orbMark(o, i);
+    let hash = 0x811c9dc5;
+    for (let k = 0; k < d.length; k++) hash = Math.imul(hash ^ d[k], 0x01000193) >>> 0;
+    (o.__frames ||= [])[i] = d;
     const rest = o.__restSurface && o.__restReactions.includes(o.getAttribute('reaction') || 'idle') && !o.matches(':hover') && t - o.__chg >= 1.5 ? 1 : 0;
-    return { ...e, rest, x: Math.round(r.left * dpr * 100) / 100, y: Math.round(r.top * dpr * 100) / 100, w };
+    return { ...e, hash, rest, x: Math.round(r.left * dpr * 100) / 100, y: Math.round(r.top * dpr * 100) / 100, w };
   });
 };
 
@@ -159,6 +164,39 @@ async function step(page, net, ms) {
   await page.clock.runFor(ms);
 }
 
+/** the bare render: every followed orb's recorded vendor calls replayed on the bare orb (`?orbbare=1`, tests/lab/orb-replay.mjs), in a
+    page of this context; per orb, the marks whose canvas differs from the app's, and for the first the detail a failure prints */
+async function bareRender(ctx, origin, page, S) {
+  const [logs, patched] = await page.evaluate(() => [window.__orbs.map((o) => window.__orbLogOf(o)), window.__orbPatched()]);
+  const bare = await ctx.newPage();
+  try {
+    await bare.goto(origin + '/lab.html?orbbare=1', { waitUntil: 'domcontentloaded' });
+    for (let i = 0; i < 100 && !(await bare.evaluate(() => document.documentElement.dataset.labReady === '1').catch(() => false)); i++) await bare.clock.runFor(50);
+    const rep = await bare.evaluate(ORB_REPLAY, [logs, null, patched]);
+    const out = rep.map((r, j) => ({ exact: r.exact, why: r.why, bad: S.map((fr, i) => i).filter((i) => r.hashes[i] !== S[i][j].hash) }));
+    const want = out.map((o) => (o.bad.length ? [o.bad[0] - 1, o.bad[0], o.bad[0] + 1] : []));
+    if (want.some((w) => w.length)) {
+      const frames = await bare.evaluate(ORB_REPLAY, [logs, want, patched]);
+      for (const [j, o] of out.entries()) {
+        if (!o.bad.length) continue;
+        const i = o.bad[0], app = await page.evaluate(([j, i]) => Array.from(window.__orbs[j].__frames[i] || []), [j, i]);
+        o.detail = diffDetail(app, frames[j].frames, i);
+      }
+    }
+    return out;
+  } finally { await bare.close(); }
+}
+/* the same rasteriser on both sides, so the frames match exactly; a channel within 4 is still counted the same in the detail (the
+   lab's board comparison, tests/lab/board.mjs: pixelmatch's threshold 0.015, a step of 4 levels) */
+function diffDetail(app, bare, i) {
+  const differ = (a, b) => { if (!a || !b || a.length !== b.length) return Infinity; let n = 0; for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) > 4 || Math.abs(a[k + 1] - b[k + 1]) > 4 || Math.abs(a[k + 2] - b[k + 2]) > 4 || Math.abs(a[k + 3] - b[k + 3]) > 4) n++; return n; };
+  const at = differ(app, bare[i] && bare[i].d), before = differ(app, bare[i - 1] && bare[i - 1].d), after = differ(app, bare[i + 1] && bare[i + 1].d);
+  if (at === Infinity) return `a canvas of another size than the bare orb's at frame ${i + 1}`;
+  if (before === 0 && at > 0) return `frame ${i + 1} shows the bare orb's frame before it (a stale draw)`;
+  if (after === 0 && at > 0) return `frame ${i + 1} shows the bare orb's next frame (an extra update)`;
+  return `${at} px differ from the bare orb's at frame ${i + 1}` + (at === 0 ? ' (all within 4 of 255)' : '');
+}
+
 /** a short hash of a state's frames (FNV-1a over their numbers) */
 function hashOf(S) { let x = 0x811c9dc5; for (const c of JSON.stringify(S)) x = Math.imul(x ^ c.charCodeAt(0), 0x01000193) >>> 0; return x.toString(16).padStart(8, '0'); }
 
@@ -168,6 +206,7 @@ async function checkRow(browser, origin, row) {
   /* the orbs' idle life draws on Math.random: seeded, so with the page's time moved only between settled steps the run is exact */
   await ctx.addInitScript(`window.__frameStats = ${frameStats}; window.__orbLimits = ${JSON.stringify(LIMITS)};`);
   await ctx.addInitScript(OBSERVERS);
+  await ctx.addInitScript(ORB_RECORDER);
   /* every CSS transition, CSS animation and Web Animation with an end is finished as it starts: they run on real time, and a size read
      half way through one (a ResizeObserver's) would differ run to run. The state is drawn at its ends, as story.ts `settled` does */
   await ctx.addInitScript(() => {
@@ -203,8 +242,10 @@ async function checkRow(browser, origin, row) {
     if (!orbs.length) return { orbs: 0, findings: [] };
     await run(1500);
     const S = [];
-    for (let i = 0; i < FRAMES; i++) { await run(STEP); S.push(await page.evaluate(STAT, 1.5 + (i + 1) * STEP / 1000)); }
-    return { orbs: orbs.length, hash: hashOf(S), findings: [...judge(orbs, S), ...errors.map((e) => ({ check: 'errors', el: '', msg: e }))] };
+    for (let i = 0; i < FRAMES; i++) { await run(STEP); S.push(await page.evaluate(STAT, [1.5 + (i + 1) * STEP / 1000, i])); }
+    const bare = await bareRender(ctx, origin, page, S);
+    const inexact = bare.map((b, j) => (b.exact ? null : { el: orbs[j].el, why: b.why, differ: b.bad.length })).filter(Boolean);
+    return { orbs: orbs.length, hash: hashOf(S), inexact, findings: [...judge(orbs, S, bare), ...errors.map((e) => ({ check: 'errors', el: '', msg: e }))] };
   } finally { await ctx.close(); }
 }
 
@@ -224,7 +265,7 @@ let rows;
 }
 rows = rows.filter((r) => (!STORY || r.story === STORY || r.story.includes(STORY)) && (!STATE || r.state === STATE || r.state.includes(STATE))).filter((r, k) => k % SHARDS === SHARD - 1);
 console.log(`lab:orbs: ${rows.length} states${SHARDS > 1 ? ` (shard ${SHARD} of ${SHARDS})` : ''}, ${FRAMES} frames of ${STEP} ms each after 1.5 s, ${JOBS} at a time`);
-const findings = [], hashes = {};
+const findings = [], hashes = {}, inexact = [];
 let withOrbs = 0, done = 0;
 const queue = [...rows];
 await Promise.all(Array.from({ length: Math.max(1, JOBS) }, async () => {
@@ -235,6 +276,7 @@ await Promise.all(Array.from({ length: Math.max(1, JOBS) }, async () => {
     try { r = await checkRow(browser, srv.origin, row); } catch (e) { r = { orbs: 0, findings: [], error: String(e.message).split('\n')[0] }; }
     if (r.error) findings.push({ area: row.area, check: 'errors', story: row.story, state: row.state, el: '', msg: 'lab:orbs: ' + r.error });
     if (r.orbs) { withOrbs++; hashes[row.story + ' / ' + row.state] = r.hash; }
+    for (const x of r.inexact || []) inexact.push({ story: row.story, state: row.state, ...x });
     for (const f of r.findings) {
       const a = (row.allow || {})[f.check];
       if (typeof a === 'string' || (a && f.el.includes(a.el))) continue;
@@ -247,6 +289,7 @@ await browser.close().catch(() => {});
 await srv.close();
 const byCheck = {};
 for (const f of findings) byCheck[f.check] = (byCheck[f.check] ?? 0) + 1;
+writeFileSync(join(REPORT, 'inexact.json'), JSON.stringify(inexact, null, 1));   /* orbs whose replay was not exact (their frames matched, or a finding says so) */
 writeFileSync(join(REPORT, 'hashes.json'), JSON.stringify(hashes, null, 1));   /* each state's frames, to compare two runs */
 writeFileSync(join(REPORT, 'summary.json'), JSON.stringify({ generated: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 1000), states: rows.length, withOrbs, frames: FRAMES, failures: findings.length, byCheck, findings }, null, 1));
 console.log(`lab:orbs: ${findings.length} findings in ${withOrbs} states with orbs (${Math.round((Date.now() - t0) / 1000)} s)`, byCheck);
