@@ -94,38 +94,37 @@ export function cycleRegion(dir: 1 | -1): void {
 export function rememberFocus(target: Element): void { const r = regionOf(target); if (r) lastInRegion[r] = target; }
 
 /* ───────── things that need you (F8) ───────── */
-/* The list is the store's: each tab's bots or sessions that need you (registry `needsOf`, answered by its module mounted or not), the tab in
-   front first; each is resolved to its element only once it is open. Cards waiting in the open view (forms) follow as they are drawn. */
-const CARDS = 'hx-card [data-hx-attention]';
-type Need = { tab: Tab; id: string | null; el: HTMLElement | null };
+/* One source decides every stop: the store, as each tab's module answers it (registry `needsOf`: the bots or sessions that need you, in the
+   sidebar's order), the tab in front first; each is opened, then resolved to its first waiting part (an ask, a form card) once drawn. */
+type Need = { tab: Tab; id: string };
 let lastNeed: { key: string; el: HTMLElement } | null = null;
-const keyOf = (n: Need): string => n.tab + ':' + (n.id ?? '');
+const keyOf = (n: Need): string => n.tab + ':' + n.id;
 function needs(): Need[] {
   const order: Tab[] = [state.tab, state.tab === 'session' ? 'bots' : 'session'];
-  const out: Need[] = order.flatMap((t) => (needsOf(t)?.ids() ?? []).map((id) => ({ tab: t, id, el: null })));
-  const view = document.getElementById('hx-view-' + state.tab);
-  for (const el of view?.querySelectorAll<HTMLElement>(CARDS) ?? []) if (el.getClientRects().length) out.push({ tab: state.tab, id: null, el });
-  return out;
+  return order.flatMap((t) => (needsOf(t)?.ids() ?? []).map((id) => ({ tab: t, id })));
 }
 export function nextAttention(dir: 1 | -1): void {
   const list = needs();
   if (!list.length) { kit.notify('Nothing needs you right now'); return; }
   const act = document.activeElement;
-  const cur = lastNeed && act && lastNeed.el.contains(act) ? list.findIndex((n) => keyOf(n) === lastNeed?.key && (n.el ? n.el === lastNeed.el : true)) : -1;
-  const i = cur < 0 ? (dir > 0 ? 0 : list.length - 1) : (cur + dir + list.length) % list.length;
-  const need = list[i] as Need;
-  const show = (): void => {
-    const n = need.el ?? (need.id ? needsOf(need.tab)?.target(need.id) ?? null : null);
-    if (!n) return;
-    if (!n.matches(FOCUSABLE)) n.setAttribute('tabindex', '-1');
-    n.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    n.focus({ preventScroll: true });
-    lastNeed = { key: keyOf(need), el: n };
-    const sr = document.getElementById('hx-sr'); if (sr) sr.textContent = (i + 1) + ' of ' + list.length + ' that need you';
+  const cur = lastNeed && act && lastNeed.el.contains(act) ? list.findIndex((n) => keyOf(n) === lastNeed?.key) : -1;
+  let i = cur < 0 ? (dir > 0 ? 0 : list.length - 1) : (cur + dir + list.length) % list.length;
+  /* each stop is opened, then found once drawn; one that cannot be found is passed for the next, never a stall */
+  const go = (tries: number): void => {
+    const need = list[i] as Need;
+    if (need.tab !== state.tab) setState({ tab: need.tab });   /* the state hook mounts that tab on its first need */
+    needsOf(need.tab)?.open(need.id);
+    setTimeout(() => {
+      const n = needsOf(need.tab)?.target(need.id) ?? null;
+      if (!n) { if (tries + 1 < list.length) { i = (i + dir + list.length) % list.length; go(tries + 1); } return; }
+      if (!n.matches(FOCUSABLE)) n.setAttribute('tabindex', '-1');
+      n.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      n.focus({ preventScroll: true });
+      lastNeed = { key: keyOf(need), el: n };
+      const sr = document.getElementById('hx-sr'); if (sr) sr.textContent = (i + 1) + ' of ' + list.length + ' that need you';
+    }, 80);
   };
-  if (need.tab !== state.tab) setState({ tab: need.tab });   /* the state hook mounts that tab on its first need */
-  if (need.id) needsOf(need.tab)?.open(need.id);
-  setTimeout(show, 80);
+  go(0);
 }
 
 /* ───────── go to (mod+G, or g outside text fields) ───────── */

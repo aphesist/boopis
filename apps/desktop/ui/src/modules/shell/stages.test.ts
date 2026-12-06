@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { state } from '../../core/state';
 import { on, resetBus } from '../../core/bus';
-import { mountRest, mountShown, mountSide, mountStaged, NEEDS, shownNow, veiled, waiting } from './stages';
+import { beforeEvent, mountRest, mountShown, mountSide, mountStaged, NEEDS, shownNow, veiled, waiting } from './stages';
 
 const at = (tab: 'session' | 'bots', left: 'open' | 'rail' | 'closed', right: 'open' | 'closed'): string[] => {
   Object.assign(state, { tab, left, right });
@@ -49,6 +49,25 @@ describe('mountStaged', () => {
     expect(order.slice(3)).toEqual(['session-list', 'session']);
     mountRest();
     expect(order.slice(5)).toEqual(['session-right']);
+  });
+});
+
+describe('a session details request on Bots (1770412d)', () => {
+  it('mounts nothing there, and is sent again once Sessions shows the pane', async () => {
+    resetBus();
+    at('bots', 'open', 'open');
+    const order: string[] = [];
+    mountStaged((n) => { order.push(n); }, () => undefined);
+    const got: string[] = [];
+    on('hx:open-panel', (d) => { got.push(d.panel + ':' + String(d.from)); });
+    beforeEvent('hx:open-panel', { panel: 'context', from: 'shell' });
+    expect(order).toEqual(['dock', 'bots-list', 'bots']);
+    at('session', 'open', 'open');
+    mountShown();
+    expect(order.slice(3)).toEqual(['session-list', 'session', 'session-right']);
+    await Promise.resolve();
+    expect(got).toEqual(['context:shell']);
+    resetBus();
   });
 });
 

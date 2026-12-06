@@ -8,6 +8,7 @@ import { provideNeeds, register } from '../../core/registry';
 import { data } from '../../data';
 import { setAttention } from './state';
 import { mountView, newSession, selectSession, sessionNeedsYou } from './conversation';
+import { sectionOf } from './sections';
 import { mountList } from './list';
 import { mountDetails, openDetails, openDiff } from './details';
 
@@ -26,12 +27,20 @@ function prepare(): void {
   early = (): void => { offList(); offConv?.(); };
   count();
 }
-/* F8 asks the store, mounted or not (shell/regions.ts): every session with a blank waiting, opened through the bus (which mounts the tab) */
+/* F8 asks the store, mounted or not (shell/regions.ts): the sessions that wait on you, the sidebar's Needs you first in its order, then the
+   rest in the list's order; one is opened through the bus (which mounts the tab), then its first waiting part takes the focus */
+/* F8 asks the store, mounted or not (shell/regions.ts): the sessions in the sidebar's Needs you (the list's own flag, so a key press never
+   loads a conversation), in its order; one is opened through the bus, then its waiting part (an approval, a change, a blank, a form) */
+const WAITING = ['[data-kit~="AskCard"][data-state="needs"] [data-hold]', '[data-kit~="AskCard"][data-state="needs"] button', 'hx-card [data-hx-attention]']
+  .map((x) => '#hx-view-session ' + x).join(', ');
+export const sessionNeeds = (): string[] => data().sessions.list.get().filter((x) => !x.draft && sectionOf(x) === 'needs').map((x) => x.id);
 provideNeeds('session', {
-  ids: () => data().sessions.list.get().filter((x) => sessionNeedsYou(x.id)).map((x) => x.id),
+  ids: sessionNeeds,
   open: (id) => { emit('hx:session-select', { id, from: 'attention' }); },
-  target: (id) => document.querySelector<HTMLElement>('#hx-view-session [data-kit~="AskCard"][data-blank][data-state="needs"] button')
-    ?? document.querySelector<HTMLElement>('#hx-list-session [data-id="' + CSS.escape(id) + '"]')
+  target: (id) => {
+    const row = document.querySelector<HTMLElement>('#hx-list-session [data-id="' + CSS.escape(id) + '"]');
+    return document.querySelector<HTMLElement>(WAITING) ?? (row?.getClientRects().length ? row : document.getElementById('hx-view-session'));
+  }
 });
 register('session', { prepare, mount: (root) => { early?.(); early = null; mountView(root); } });
 register('session-list', { mount: (root) => mountList(root) });

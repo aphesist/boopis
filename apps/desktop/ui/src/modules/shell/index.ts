@@ -31,7 +31,7 @@ import { closePalette, openPalette, renderPalette, resetActive, runPal } from '.
 import { cycleRegion, focusRegion, leaderActive, leaderKey, nextAttention, regionOf, rememberFocus, startLeader } from './regions';
 import { getLayout } from '../../core/state';
 import { probeHiddenStyle, stylesHidden } from '../../core/panes';
-import { mountShown, mountSide, mountStaged, NEEDS, REVEAL_WAIT_MS, veiled, wireIntent } from './stages';
+import { beforeEvent, mountShown, mountStaged, REVEAL_WAIT_MS, veiled, wireIntent } from './stages';
 export { mountRest } from './stages';
 /* drawn corners (DESIGN-SYSTEM.md section 8): the shell's surfaces; sheets and menus float, so they are surfaces */
 squircle.auto('.hx-goto', { mode: 'surface' });
@@ -255,8 +255,7 @@ function bootIn(app: HTMLElement): void {
 
   sh.booted = true;
   mountStaged(mountModule, (name) => { try { registered(name)?.prepare?.(); } catch (err) { log.error('module "' + name + '" failed to prepare', err); } });
-  /* a part mounts before its first event goes out; the session's details pane only where it shows, the Sessions tab (Bots draws its own) */
-  setBeforeEmit((type) => { const side = NEEDS.get(type); if (side && (side !== 'details' || state.tab === 'session')) mountSide(side); });
+  setBeforeEmit(beforeEvent);
   wireIntent(app);
 
   emit('hx:state', { state, changed: ['tab', 'left', 'right', 'dock', 'theme', 'orbGrow', 'dockCentred', 'dockCompact'], initial: true });

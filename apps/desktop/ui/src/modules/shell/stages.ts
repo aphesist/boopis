@@ -4,7 +4,7 @@ import { SLOTS } from '../../core/registry';
 import type { SlotName } from '../../core/registry';
 import { setMounting, state } from '../../core/state';
 import { emit } from '../../core/bus';
-import type { EventName } from '../../core/bus';
+import type { EventMap, EventName } from '../../core/bus';
 
 /** the longest the reveal waits for the dock's orbs after the first frame that lays them out, so a dead worker cannot hold the app.
     They come in about 100 ms in Chromium; WebKitGTK painting on the CPU on a box at load 30 took up to 1.5 s (5 Dec) */
@@ -43,8 +43,24 @@ function mountOnly(names: readonly SlotName[]): void {
 export const waiting = (side?: Side): boolean => pending.some((n) => !side || SIDES[side].includes(n));
 /** mount one part on its first need (a no-op once mounted) */
 export function mountSide(side: Side): void { mountOnly(SIDES[side]); }
+/* a session details request made on Bots, while that pane waits: kept, and sent again once Sessions shows the pane */
+let deferred: { type: EventName; detail: unknown } | null = null;
 /** mount the parts the state shows now (the state hook, before the DOM follows it) */
-export function mountShown(): void { if (pending.length) mountOnly([...shownNow()]); }
+export function mountShown(): void {
+  if (pending.length) mountOnly([...shownNow()]);
+  if (deferred && state.tab === 'session' && !waiting('details')) {
+    const d = deferred; deferred = null;
+    queueMicrotask(() => { emit(d.type as 'hx:open-panel', d.detail as EventMap['hx:open-panel']); });   /* after this state change */
+  }
+}
+/** the bus hook: the part an event needs mounts before it goes out; the session's details pane only on the Sessions tab, where it shows
+    (Bots draws its own), a request for it on Bots kept for when Sessions shows */
+export function beforeEvent<K extends EventName>(type: K, detail: EventMap[K]): void {
+  const side = NEEDS.get(type);
+  if (!side) return;
+  if (side === 'details' && state.tab !== 'session') { if (waiting('details')) deferred = { type, detail }; return; }
+  mountSide(side);
+}
 /** mount everything still waiting (the lab draws the whole app) */
 export function mountRest(): void { mountOnly([...pending]); }
 

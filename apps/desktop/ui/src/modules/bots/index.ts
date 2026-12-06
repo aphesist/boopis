@@ -8,7 +8,7 @@
 import { emit, on } from '../../core/bus';
 import { provide, provideNeeds, register } from '../../core/registry';
 import { state } from '../../core/state';
-import { data } from '../../data';
+import { BOOPIS_ID, data } from '../../data';
 import { announceAttention, bot, group, initGroups, initModel, quietly, S } from './model';
 import { leadOrb, repaintOrbs } from './orbs';
 import { drawGroups, drawRail, makeRow, mountList, syncListVisibility, syncRail, syncRoving } from './list';
@@ -25,12 +25,16 @@ let listening: { source: unknown; off: () => void } | null = null;
 let listeningGroups: { source: unknown; off: () => void } | null = null;
 /** the bots that need you, from the store (preview bots are sample data: theirs never counts) */
 const needing = (): string[] => (data().info.preview.has('bots') ? [] : data().bots.snapshot().bots.filter((b) => b.attention).map((b) => b.id));
-/* F8 asks the store, mounted or not (shell/regions.ts): a bot is opened through the bus, which mounts the tab on its first need */
+/* F8 asks the store, mounted or not (shell/regions.ts), in the sidebar's order (the boopis bot heads it); a bot is opened through the
+   bus, which mounts the tab on its first need, then its first waiting part takes the focus */
 provideNeeds('bots', {
-  ids: needing,
+  ids: () => { const ids = needing(); return ids.includes(BOOPIS_ID) ? [BOOPIS_ID, ...ids.filter((x) => x !== BOOPIS_ID)] : ids; },
   open: (id) => { emit('hx:bot-select', { id, from: 'attention' }); },
-  target: (id) => document.querySelector<HTMLElement>('#hx-view-bots [data-kit~="AskCard"][data-state="needs"] [data-hold]')
-    ?? document.querySelector<HTMLElement>('#hx-list-bots .k7-lrow[data-value="' + CSS.escape(id) + '"]')
+  target: (id) => {
+    const row = document.querySelector<HTMLElement>('#hx-list-bots .k7-lrow[data-value="' + CSS.escape(id) + '"]');
+    return document.querySelector<HTMLElement>('#hx-view-bots [data-kit~="AskCard"][data-state="needs"] [data-hold], #hx-view-bots hx-card [data-hx-attention]')
+      ?? (row?.getClientRects().length ? row : document.getElementById('hx-view-bots'));
+  }
 });
 /* until the Bots tab mounts (on first need, shell/stages.ts), what needs you there is counted from the provider's roster as wire() would */
 let early: (() => void) | null = null;
