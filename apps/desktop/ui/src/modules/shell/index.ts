@@ -255,7 +255,8 @@ function bootIn(app: HTMLElement): void {
 
   sh.booted = true;
   mountStaged(mountModule, (name) => { try { registered(name)?.prepare?.(); } catch (err) { log.error('module "' + name + '" failed to prepare', err); } });
-  setBeforeEmit((type) => { const side = NEEDS.get(type); if (side) mountSide(side); });
+  /* a part mounts before its first event goes out; the session's details pane only where it shows, the Sessions tab (Bots draws its own) */
+  setBeforeEmit((type) => { const side = NEEDS.get(type); if (side && (side !== 'details' || state.tab === 'session')) mountSide(side); });
   wireIntent(app);
 
   emit('hx:state', { state, changed: ['tab', 'left', 'right', 'dock', 'theme', 'orbGrow', 'dockCentred', 'dockCompact'], initial: true });
