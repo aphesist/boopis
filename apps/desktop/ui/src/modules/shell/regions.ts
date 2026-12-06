@@ -94,35 +94,54 @@ export function cycleRegion(dir: 1 | -1): void {
 export function rememberFocus(target: Element): void { const r = regionOf(target); if (r) lastInRegion[r] = target; }
 
 /* ───────── things that need you (F8) ───────── */
-/* One source decides every stop: the store, as each tab's module answers it (registry `needsOf`: the bots or sessions that need you, in the
-   sidebar's order), the tab in front first; each is opened, then resolved to its first waiting part (an ask, a form card) once drawn. */
+/* One source decides every stop: the store, as each tab's module answers it (registry `needsOf`: the bots or sessions that wait on you, in
+   the sidebar's order), the tab in front first. A stop is opened, then each of its waiting parts is its own stop once drawn. */
 type Need = { tab: Tab; id: string };
+const PART_WAIT_MS = 60, PART_TRIES = 10;   /* a stop's parts are looked for 600 ms at most once it opens, then its row or its view */
 let lastNeed: { key: string; el: HTMLElement } | null = null;
 const keyOf = (n: Need): string => n.tab + ':' + n.id;
 function needs(): Need[] {
   const order: Tab[] = [state.tab, state.tab === 'session' ? 'bots' : 'session'];
   return order.flatMap((t) => (needsOf(t)?.ids() ?? []).map((id) => ({ tab: t, id })));
 }
+/** focus a stop's element; one that takes no focus of its own is given it until it loses it */
+function land(n: HTMLElement, need: Need, i: number, count: number): void {
+  if (!n.matches(FOCUSABLE) && !n.hasAttribute('tabindex')) { n.setAttribute('tabindex', '-1'); n.addEventListener('blur', () => { n.removeAttribute('tabindex'); }, { once: true }); }
+  n.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  n.focus({ preventScroll: true });
+  lastNeed = { key: keyOf(need), el: n };
+  const sr = document.getElementById('hx-sr'); if (sr) sr.textContent = (i + 1) + ' of ' + count + ' that need you';
+}
 export function nextAttention(dir: 1 | -1): void {
   const list = needs();
   if (!list.length) { kit.notify('Nothing needs you right now'); return; }
   const act = document.activeElement;
   const cur = lastNeed && act && lastNeed.el.contains(act) ? list.findIndex((n) => keyOf(n) === lastNeed?.key) : -1;
+  /* within the stop in hand: its next part, if it has one */
+  if (cur >= 0) {
+    const need = list[cur] as Need, parts = needsOf(need.tab)?.parts(need.id) ?? [];
+    const at = parts.findIndex((p) => p === lastNeed?.el), next = parts[at + dir];
+    if (at >= 0 && next) { land(next, need, cur, list.length); return; }
+  }
   let i = cur < 0 ? (dir > 0 ? 0 : list.length - 1) : (cur + dir + list.length) % list.length;
-  /* each stop is opened, then found once drawn; one that cannot be found is passed for the next, never a stall */
   const go = (tries: number): void => {
-    const need = list[i] as Need;
+    const need = list[i] as Need, src = needsOf(need.tab);
     if (need.tab !== state.tab) setState({ tab: need.tab });   /* the state hook mounts that tab on its first need */
-    needsOf(need.tab)?.open(need.id);
-    setTimeout(() => {
-      const n = needsOf(need.tab)?.target(need.id) ?? null;
-      if (!n) { if (tries + 1 < list.length) { i = (i + dir + list.length) % list.length; go(tries + 1); } return; }
-      if (!n.matches(FOCUSABLE)) n.setAttribute('tabindex', '-1');
-      n.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      n.focus({ preventScroll: true });
-      lastNeed = { key: keyOf(need), el: n };
-      const sr = document.getElementById('hx-sr'); if (sr) sr.textContent = (i + 1) + ' of ' + list.length + ' that need you';
-    }, 80);
+    src?.open(need.id);
+    let n = 0;
+    const look = (): void => {
+      const parts = src?.parts(need.id) ?? [];
+      const part = dir > 0 ? parts[0] : parts[parts.length - 1];
+      if (part) { land(part, need, i, list.length); return; }
+      if (++n < PART_TRIES) { setTimeout(look, PART_WAIT_MS); return; }
+      /* nothing drawn: its row where the sidebar shows it, else its view */
+      const row = src?.row(need.id), view = document.getElementById('hx-view-' + need.tab);
+      const at = row && row.getClientRects().length ? row : view;
+      if (at) { land(at, need, i, list.length); return; }
+      if (tries + 1 < list.length) { i = (i + dir + list.length) % list.length; go(tries + 1); return; }
+      kit.notify('What needs you could not be shown');
+    };
+    setTimeout(look, PART_WAIT_MS);
   };
   go(0);
 }

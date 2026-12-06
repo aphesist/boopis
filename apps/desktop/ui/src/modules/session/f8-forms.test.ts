@@ -7,7 +7,7 @@ import { createMockProvider } from '../../data/mock-provider';
 import { emitter, store } from '../../data/store';
 import type { Store } from '../../data/store';
 import type { AgentTurn, Conversation, ConversationEvent, DataProvider, FormSpec, SessionSummary, Turn } from '../../data';
-import { on, resetBus } from '../../core/bus';
+import { resetBus } from '../../core/bus';
 import { needsOf, registered } from '../../core/registry';
 import { state } from '../../core/state';
 import '../cards';
@@ -17,9 +17,11 @@ import { nextAttention } from '../shell/regions';
 
 const CARD: FormSpec = { id: 'f-key', kind: 'credential', title: 'The deploy key', schema: { properties: { key: { type: 'string', title: 'Key' } }, required: ['key'] } };
 const APPROVE: FormSpec = { id: 'f-ok', kind: 'approval', title: 'Deploy to staging?', schema: {} };
+const PERM: FormSpec = { id: 'f-perm', kind: 'permission', title: 'Allow this change?', file: 'a.css', diff: '+a', schema: { properties: { choice: { type: 'string', enum: ['once', 'session', 'deny'] } } } };
 const agent = (o: Partial<AgentTurn> = {}): AgentTurn => ({ id: 'a1', role: 'assistant', model: 'sonnet 5.5', time: '', cost: '', stepCount: 0, steps: [], paragraphs: ['Done.'], bullets: [], status: 'done', ...o });
 const TURNS: Record<string, Turn[]> = {
   s1: [agent()], s2: [agent({ id: 'a2', forms: [CARD] })], s3: [agent({ id: 'a3', forms: [APPROVE] })],
+  s5: [agent({ id: 'a5', forms: [CARD, PERM, APPROVE], blank: { question: 'Keep the alias?', options: ['yes', 'no'] } } as unknown as Partial<AgentTurn>)],
   s4: [agent({ id: 'a4', blank: { question: 'Keep the alias?', options: ['yes', 'no'] } } as unknown as Partial<AgentTurn>)]
 };
 let loads: string[] = [], list: Store<readonly SessionSummary[]>;
@@ -53,7 +55,7 @@ describe('F8 over the Session tab', () => {
     mount();
     loads = [];
     expect(needsOf('session')?.ids()).toEqual(['s2', 's3']);
-    expect(loads).toEqual([]);
+    expect(loads.filter((id) => id !== VIEW.current)).toEqual([]);   /* the open session's own, already held, is read; no other */
   });
   it('opens a session whose form card waits, and lands on the card', () => {
     provider([{ id: 's1', project: 'b', title: 'one', when: 'now' }, { id: 's2', project: 'b', title: 'two', when: '2h', needs: 'question' }]);
@@ -73,14 +75,36 @@ describe('F8 over the Session tab', () => {
   });
 });
 
+describe('F8 inside one session', () => {
+  it('each waiting part is its own stop: holds (the permission row, the approval), then the blank, then the form card; then the next session', () => {
+    provider([{ id: 's1', project: 'b', title: 'one', when: 'now' }, { id: 's5', project: 'b', title: 'five', when: '1h', needs: 'approval' }, { id: 's2', project: 'b', title: 'two', when: '2h', needs: 'question' }]);
+    mount();
+    const where = (): string => { const a = document.activeElement as HTMLElement;
+      return a.closest('[data-hold]') ? (a.closest('[data-kit~="AskCard"]') ? 'approval' : 'row') : a.closest('[data-blank]') ? 'blank' : a.closest('hx-card') ? 'card' : a.id || a.tagName; };
+    const got: string[] = [];
+    for (let i = 0; i < 5; i++) { nextAttention(1); vi.advanceTimersByTime(200); got.push(VIEW.current + ':' + where()); }
+    expect(got).toEqual(['s5:row', 's5:approval', 's5:blank', 's5:card', 's2:card']);
+  });
+  it('a stop is any session the list flags, a question as much as an approval: running sessions with a question stay in Working but are stops', () => {
+    provider([{ id: 's1', project: 'b', title: 'one', when: 'now', running: true, needs: 'question' }, { id: 's3', project: 'b', title: 'three', when: '3h', needs: 'approval' }]);
+    mount();
+    expect(needsOf('session')?.ids()).toEqual(['s3', 's1']);
+  });
+});
+
 describe('the Session tab\'s prepare', () => {
-  it('counts the session the view would open, and follows the list when its first changes', () => {
-    provider([{ id: 's1', project: 'b', title: 'one', when: 'now' }, { id: 's4', project: 'b', title: 'four', when: '1h' }]);
+  it('counts the stops before the tab mounts, and follows the list as its flags change', async () => {
+    vi.resetModules();
+    const fresh = { bus: await import('../../core/bus'), reg: await import('../../core/registry'), data: await import('../../data'), store: await import('../../data/store') };
+    await import('./index');
+    const rows = fresh.store.store<readonly SessionSummary[]>([{ id: 's1', project: 'b', title: 'one', when: 'now' }, { id: 's4', project: 'b', title: 'four', when: '1h', needs: 'question' }]);
+    const base = createMockProvider({ simulate: false });
+    fresh.data.setProvider({ ...base, sessions: { ...base.sessions, list: rows } } as DataProvider);
     const got: number[] = [];
-    on('hx:attention', (d) => { if (d.source === 'session') got.push(d.count); });
-    registered('session')?.prepare?.();
-    expect(got).toEqual([0]);
-    list.set([{ id: 's4', project: 'b', title: 'four', when: '1h' }, { id: 's1', project: 'b', title: 'one', when: 'now' }]);
-    expect(got).toEqual([0, 1]);
+    fresh.bus.on('hx:attention', (d) => { if (d.source === 'session') got.push(d.count); });
+    fresh.reg.registered('session')?.prepare?.();
+    expect(got).toEqual([1]);
+    rows.set([{ id: 's4', project: 'b', title: 'four', when: '1h', needs: 'question' }, { id: 's1', project: 'b', title: 'one', when: 'now', needs: 'approval' }]);
+    expect(got).toEqual([1, 2]);
   });
 });

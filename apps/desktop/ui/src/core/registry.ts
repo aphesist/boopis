@@ -84,8 +84,10 @@ export interface NeedsSource {
   ids(): string[];
   /** brings one forward in its tab (the tab mounted, shown, the bot or session open) */
   open(id: string): void;
-  /** after open: the element that needs you, else the item's row; null while it is not drawn */
-  target(id: string): HTMLElement | null;
+  /** after open: its waiting parts as drawn, in the order F8 visits them (empty while not drawn yet) */
+  parts(id: string): HTMLElement[];
+  /** its row in the sidebar (F8 falls back to it, where it shows) */
+  row(id: string): HTMLElement | null;
 }
 const needs = new Map<'session' | 'bots', NeedsSource>();
 export const provideNeeds = (tab: 'session' | 'bots', src: NeedsSource): void => { needs.set(tab, src); };

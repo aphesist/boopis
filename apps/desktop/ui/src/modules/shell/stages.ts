@@ -43,22 +43,30 @@ function mountOnly(names: readonly SlotName[]): void {
 export const waiting = (side?: Side): boolean => pending.some((n) => !side || SIDES[side].includes(n));
 /** mount one part on its first need (a no-op once mounted) */
 export function mountSide(side: Side): void { mountOnly(SIDES[side]); }
-/* a session details request made on Bots, while that pane waits: kept, and sent again once Sessions shows the pane */
+/* a session details request made on Bots, while that pane waits: kept, and sent again only by the state change that mounts the pane;
+   any details request made on Sessions supersedes it */
 let deferred: { type: EventName; detail: unknown } | null = null;
 /** mount the parts the state shows now (the state hook, before the DOM follows it) */
 export function mountShown(): void {
+  const cold = waiting('details');
   if (pending.length) mountOnly([...shownNow()]);
-  if (deferred && state.tab === 'session' && !waiting('details')) {
-    const d = deferred; deferred = null;
-    queueMicrotask(() => { emit(d.type as 'hx:open-panel', d.detail as EventMap['hx:open-panel']); });   /* after this state change */
-  }
+  const d = deferred;
+  if (!d || !cold || waiting('details')) return;
+  queueMicrotask(() => {   /* after this state change, unless a newer request came first */
+    if (deferred !== d) return;
+    deferred = null;
+    emit(d.type as 'hx:open-panel', d.detail as EventMap['hx:open-panel']);
+  });
 }
 /** the bus hook: the part an event needs mounts before it goes out; the session's details pane only on the Sessions tab, where it shows
     (Bots draws its own), a request for it on Bots kept for when Sessions shows */
 export function beforeEvent<K extends EventName>(type: K, detail: EventMap[K]): void {
   const side = NEEDS.get(type);
   if (!side) return;
-  if (side === 'details' && state.tab !== 'session') { if (waiting('details')) deferred = { type, detail }; return; }
+  if (side === 'details') {
+    if (state.tab !== 'session') { if (waiting('details')) deferred = { type, detail }; return; }
+    deferred = null;
+  }
   mountSide(side);
 }
 /** mount everything still waiting (the lab draws the whole app) */

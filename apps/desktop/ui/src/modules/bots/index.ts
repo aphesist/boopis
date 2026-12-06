@@ -30,11 +30,9 @@ const needing = (): string[] => (data().info.preview.has('bots') ? [] : data().b
 provideNeeds('bots', {
   ids: () => { const ids = needing(); return ids.includes(BOOPIS_ID) ? [BOOPIS_ID, ...ids.filter((x) => x !== BOOPIS_ID)] : ids; },
   open: (id) => { emit('hx:bot-select', { id, from: 'attention' }); },
-  target: (id) => {
-    const row = document.querySelector<HTMLElement>('#hx-list-bots .k7-lrow[data-value="' + CSS.escape(id) + '"]');
-    return document.querySelector<HTMLElement>('#hx-view-bots [data-kit~="AskCard"][data-state="needs"] [data-hold], #hx-view-bots hx-card [data-hx-attention]')
-      ?? (row?.getClientRects().length ? row : document.getElementById('hx-view-bots'));
-  }
+  /* the open bot's holds (an approval), then its form cards, document order within each */
+  parts: () => { const v = document.getElementById('hx-view-bots'); return v ? [...v.querySelectorAll<HTMLElement>('[data-kit~="AskCard"][data-state="needs"] [data-hold]'), ...v.querySelectorAll<HTMLElement>('hx-card [data-hx-attention]')] : []; },
+  row: (id) => document.querySelector<HTMLElement>('#hx-list-bots .k7-lrow[data-value="' + CSS.escape(id) + '"]')
 });
 /* until the Bots tab mounts (on first need, shell/stages.ts), what needs you there is counted from the provider's roster as wire() would */
 let early: (() => void) | null = null;

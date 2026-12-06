@@ -2,7 +2,7 @@
 /* The staged boot (L-code-55): what the first frame shows mounts at once, the other side only on first need, from either side. */
 import { describe, expect, it } from 'vitest';
 import { state } from '../../core/state';
-import { on, resetBus } from '../../core/bus';
+import { emit, on, resetBus } from '../../core/bus';
 import { beforeEvent, mountRest, mountShown, mountSide, mountStaged, NEEDS, shownNow, veiled, waiting } from './stages';
 
 const at = (tab: 'session' | 'bots', left: 'open' | 'rail' | 'closed', right: 'open' | 'closed'): string[] => {
@@ -67,6 +67,37 @@ describe('a session details request on Bots (1770412d)', () => {
     expect(order.slice(3)).toEqual(['session-list', 'session', 'session-right']);
     await Promise.resolve();
     expect(got).toEqual(['context:shell']);
+    resetBus();
+  });
+});
+
+describe('a deferred details request, superseded', () => {
+  const ask = (panel: string, from: string): void => { beforeEvent('hx:open-panel', { panel, from }); emit('hx:open-panel', { panel, from }); };
+  it('Open context on Bots, then a diff clicked on Sessions: the pane stays on Changes', async () => {
+    resetBus();
+    at('bots', 'open', 'closed');
+    mountStaged(() => undefined, () => undefined);
+    const got: string[] = [];
+    on('hx:open-panel', (d) => { got.push(d.panel + ':' + String(d.from)); });
+    beforeEvent('hx:open-panel', { panel: 'context', from: 'shell' });
+    at('session', 'open', 'closed'); mountShown();
+    ask('changes', 'session');
+    at('session', 'open', 'open'); mountShown();
+    await Promise.resolve();
+    expect(got).toEqual(['changes:session']);
+    resetBus();
+  });
+  it('the pane mounted by the switch, and a diff clicked before the replay: no replay', async () => {
+    resetBus();
+    at('bots', 'open', 'open');
+    mountStaged(() => undefined, () => undefined);
+    const got: string[] = [];
+    on('hx:open-panel', (d) => { got.push(d.panel + ':' + String(d.from)); });
+    beforeEvent('hx:open-panel', { panel: 'context', from: 'shell' });
+    at('session', 'open', 'open'); mountShown();
+    ask('changes', 'session');
+    await Promise.resolve();
+    expect(got).toEqual(['changes:session']);
     resetBus();
   });
 });
