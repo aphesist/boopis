@@ -4,7 +4,7 @@
    inset from the edges of their corner (within 1px) and concentric with it (inset + radius = the box's radius: one centre),
    empty, typed, hovered, focused (the ring inside the box too) and pressed; and such a control's tooltip sits outside it,
    centred on it, inside the window, and never over the text. */
-import { check } from './harness.mjs';
+import { booted, check } from './harness.mjs';
 
 const CASES = [['dark', '', 1], ['light', 'preset=bone', 2], ['dark 1.6', '', 1.6]];
 
@@ -65,19 +65,25 @@ export async function concentric(env) {
   for (const [scheme, q, dsf] of CASES) {
     const ctx = await env.browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: dsf });
     const page = await ctx.newPage();
-    const go = async () => { await page.goto(env.srv.origin + '/index.html' + (q ? '?' + q : '')); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(900); };
+    const go = async () => { await page.goto(env.srv.origin + '/index.html' + (q ? '?' + q : '')); await page.evaluate(() => document.fonts.ready); await booted(page); await page.waitForTimeout(900); };
     const measure = (sel) => page.evaluate(MEASURE, sel);
     const rectOf = (sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }, sel);
     const keyFocus = async (sel) => { await page.mouse.move(2, 2); await page.keyboard.press('Shift'); await page.evaluate((s) => document.querySelector(s).focus(), sel); await page.waitForTimeout(250); };
     try {
       await go();
       /* the session's composer, the Bots tab's, then the one in a bot's card in the dock: empty, typed, hover, focus, pressed, and the tips */
-      for (const [label, sel, to] of [['session', '.ss-composer', null], ['bots', '#hx-view-bots .bt-composer-zone', async () => { await page.keyboard.press('Alt+2'); await page.waitForTimeout(700); }],
+      for (const [label, sel, to] of [['session', '.ss-composer', null], ['bots', '#hx-view-bots .bt-composer-zone', async () => {
+          /* the Bots side mounts on this first need (shell/stages.ts): measured once its composer has drawn, then settled as before */
+          await page.keyboard.press('Alt+2'); await page.waitForSelector('#hx-view-bots .bt-composer-zone [data-kit~="Composer"] .k7-composer__text', { timeout: 20000 }); await page.waitForTimeout(700);
+        }],
         ['dock card', '#hx-dock .k7-dock__panel', async () => { await page.keyboard.press('Alt+1'); await page.waitForTimeout(500); await page.keyboard.press('Control+g'); await page.waitForTimeout(100); await page.keyboard.press('d'); await page.waitForTimeout(400); await page.keyboard.press('Space'); await page.waitForTimeout(1200); }]]) {
         if (to) await to();
         const root = sel + ' [data-kit~="Composer"]', text = root + ' .k7-composer__text';
         const faults = [];
-        if (!(await page.$(text))) { check('corners', `${label} composer (${scheme}, @${dsf})`, false, 'no kit Composer at ' + root); continue; }
+        if (!(await page.$(text))) {
+          const seen = await page.evaluate((r) => { const a = document.getElementById('hx-app'); return { app: a?.className, tab: window.__hx?.state?.tab, host: document.querySelector(r.split(' [')[0])?.outerHTML.slice(0, 200) ?? null, t: Math.round(performance.now()) }; }, root);
+          check('corners', `${label} composer (${scheme}, @${dsf})`, false, { why: 'no kit Composer at ' + root, seen }); continue;
+        }
         await page.click(text); await page.keyboard.press('Control+a'); await page.keyboard.press('Delete'); await page.mouse.move(2, 2); await page.waitForTimeout(300);
         faults.push(...cornerFaults(await measure(root), 'empty'));
         await page.click(text); await page.keyboard.type('testing. does this work?'); await page.mouse.move(2, 2); await page.waitForTimeout(400);

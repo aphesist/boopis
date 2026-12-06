@@ -3,7 +3,7 @@
    squircle's work stays inside its budget (2 ms a frame for 200 bound elements, and through the dock's morphs and a card's
    height animation); the composer is never covered by the dock and the sidebar is there, from 390 to 2880 px at several
    pixel ratios. */
-import { check, scenario } from './harness.mjs';
+import { booted, check, scenario } from './harness.mjs';
 
 const LEAF = '.ui-btn,.ui-ib,.ui-seg__thumb,.ui-file';
 const VIEWPORTS = [[1600, 860, 1.25], [1440, 900, 2], [1920, 1200, 1.5], [2880, 1800, 1], [1366, 768, 1], [390, 844, 1]];
@@ -71,7 +71,7 @@ export async function corners(env) {
       page = await ctx.newPage(); page.errors = []; page.ctx = ctx;
       page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
       await page.goto(env.srv.origin + '/index.html'); await page.evaluate(() => { try { localStorage.clear(); } catch { /* blocked */ } });
-      await page.goto(env.srv.origin + '/index.html'); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(1500);
+      await page.goto(env.srv.origin + '/index.html'); await page.evaluate(() => document.fonts.ready); await booted(page); await page.waitForTimeout(1500);
       const r = await page.evaluate(() => { const b = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }; return { left: __hx.state.left, side: b('.hx-side'), comp: b('.ss-composer'), dock: b('#hx-dock .k7-dock__slab path'), hscroll: document.documentElement.scrollWidth > innerWidth, W: innerWidth }; });
       const overlap = r.comp && r.dock ? Math.min(r.comp.b, r.dock.b) - Math.max(r.comp.t, r.dock.t) : 0;
       const wantSide = w >= 900;
@@ -86,7 +86,7 @@ export async function corners(env) {
         await page.evaluate(() => __hx.setState({ left: 'closed' })); await page.waitForTimeout(200);
         const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('hx.v6.shell') || '{}'));
         check('corners', 'a choice of the person\'s is stored as theirs and then holds', stored.left === 'closed' && stored.leftBy === 'user', stored);
-        await page.reload(); await page.waitForTimeout(1200);
+        await page.reload(); await booted(page); await page.waitForTimeout(1200);
         check('corners', 'and survives a reload', await page.evaluate(() => __hx.state.left === 'closed'));
       }
     }
@@ -94,7 +94,7 @@ export async function corners(env) {
     await page.ctx.close();
     const ctx = await env.browser.newContext({ viewport: { width: 500, height: 800 } });
     page = await ctx.newPage(); page.errors = []; page.ctx = ctx;
-    await page.goto(env.srv.origin + '/index.html'); await page.evaluate(() => localStorage.setItem('hx.v6.shell', JSON.stringify({ left: 'open', leftBy: 'user', right: 'open' }))); await page.reload(); await page.waitForTimeout(1000);
+    await page.goto(env.srv.origin + '/index.html'); await page.evaluate(() => localStorage.setItem('hx.v6.shell', JSON.stringify({ left: 'open', leftBy: 'user', right: 'open' }))); await page.reload(); await booted(page); await page.waitForTimeout(1000);
     check('corners', 'a stored open sidebar or details panel never boots over the work on a narrow window', await page.evaluate(() => __hx.state.left !== 'open' && __hx.state.right === 'closed'));
   });
   await s.close();
