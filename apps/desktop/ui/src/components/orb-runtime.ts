@@ -99,7 +99,7 @@ function drawOnceInView(): void {
         if (v === 'in') { waiting.delete(o); repaint(o); }
         else if (v === 'parked' && typeof IntersectionObserver === 'function') {
           waiting.delete(o);
-          wake ??= new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { wake?.unobserve(e.target); waitForView(e.target as unknown as OrbInternals); } });
+          wake ??= new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { wake?.unobserve(e.target); repaint(e.target as unknown as OrbInternals); } });
           wake.observe(o);
         }
       } catch { waiting.delete(o); }
@@ -139,11 +139,15 @@ export function installOrbRuntime(): boolean {
     const before = this._cw;
     fit.call(this);
     if (this._cw !== before && (this._cw ?? 0) > 0 && this.isConnected) {
-      /* orb2 reports "out of view" after a paint, so a shown orb can still say false: look before deferring. Out of view it
-         waits, drawn the frame it comes into view (`drawOnceInView`); the worker has no layout and repaints as before */
+      /* orb2's "out of view" lags a paint, so look before deferring; out of view it waits (`drawOnceInView`); a worker has no layout */
       if (this._visible === false && onPage() && viewOf(this) !== 'in') { this._sig = null; waitForView(this); }
-      else repaint(this);
+      else { waiting.delete(this); repaint(this); }
     }
+  };
+  const gone = proto['disconnectedCallback'] as ((this: OrbInternals) => void) | undefined;
+  proto['disconnectedCallback'] = function disconnected(this: OrbInternals): void {
+    waiting.delete(this); wake?.unobserve(this);
+    gone?.call(this);
   };
   const update = proto._update as (this: OrbInternals, dt: number, now: number) => void;
   proto._update = function patchedUpdate(this: OrbInternals, dt: number, now: number): void {

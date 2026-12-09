@@ -87,6 +87,13 @@ describe('an orb resized out of view', () => {
       expect([o.calls, reads - n]).toEqual([['fit'], 0]);
     } finally { window.getComputedStyle = real; vi.unstubAllGlobals(); }
   });
+  it('leaves the wait when it is removed', async () => {
+    const o = place(false); (o as unknown as { _visible: boolean })._visible = false; at(o, 5000);
+    o.target = 40; o._fit(); o.remove();
+    (o as unknown as { disconnectedCallback(): void }).disconnectedCallback();
+    document.body.append(o); at(o, 10); await nextFrame(); await nextFrame();
+    expect(o.calls).toEqual(['fit']);
+  });
   it('is not in view while an ancestor that scrolls clips it', async () => {
     const box = document.createElement('div'); box.style.overflow = 'auto'; document.body.append(box);
     box.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 });
