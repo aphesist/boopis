@@ -72,7 +72,7 @@ describe('keepPlace', () => {
     g.content = 2600; resize();
     expect(sc.scrollTop).toBe(850);
   });
-  it('a scroll the view makes never takes a conversation off its end; the reader\'s wheel does', () => {
+  it('a downward scroll the view makes keeps a conversation at its end; the reader\'s wheel takes it off', () => {
     keepPlace(sc, { end: true, anchor: () => item }); frames();
     scrolled(1200);
     g.content = 2600; scrolled(1400);   /* a reply grew; the view's own smooth scroll to the new end passing by, no wheel, key or press */

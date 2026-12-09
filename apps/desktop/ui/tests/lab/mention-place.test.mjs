@@ -43,21 +43,29 @@ async function run(rate) {
   await page.goto('http://127.0.0.1:' + server.address().port + '/lab.html?frame=1&story=bots%2Fgroup&state=' + encodeURIComponent('a mention hovered') + '&preset=bone');
   await page.waitForFunction(() => document.documentElement.dataset.labReady === '1', null, { timeout: 120000 });
   const look = () => page.evaluate(() => {
-    const sc = document.querySelector('#hx-view-bots .bt-group-scroll, #hx-view-bots [data-scroll]') ?? [...document.querySelectorAll('#hx-view-bots *')].find((e) => e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+    const sc = document.querySelector('.bt-group .bt-scroll');
     const m = document.querySelector('#hx-view-bots .k7-bubble .k7-mention'), pop = document.querySelector('.k7-pop');
     const rect = (e) => { const r = e?.getBoundingClientRect(); return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left) } : null; };
-    return { top: sc?.scrollTop, end: sc ? sc.scrollHeight - sc.clientHeight : null, mention: rect(m), pop: rect(pop), vh: innerHeight };
+    return { top: sc.scrollTop, mention: rect(m), pop: rect(pop), vh: innerHeight };
   });
   const first = await look();
-  /* the lab's own walk: a preset, then the windows 390, 1200 and 1440, each given a moment to settle (tests/lab/check.mjs) */
+  /* the lab's own walk: a preset, then the windows 390, 1200 and 1440; each step waits for its size and two frames, not for a time */
+  const frames = (n) => page.evaluate((k) => new Promise((ok) => { const f = () => (--k <= 0 ? ok() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
   await page.evaluate((p) => window.__lab.preset(p), 'bone');
-  await page.waitForTimeout(80);
+  await frames(2);
   for (const w of WALK) {
-    await page.setViewportSize({ width: w, height: w <= 390 ? 844 : 900 });
-    await page.waitForTimeout(260);
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const h = w <= 390 ? 844 : 900;
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForFunction(([x, y]) => innerWidth === x && innerHeight === y && document.querySelector('.bt-group .bt-scroll').clientWidth > 0, [w, h], { timeout: 120000 });
+    await frames(2);
   }
-  await page.waitForTimeout(2500);
+  /* the card is settled when its rect holds over a run of frames */
+  await page.waitForFunction(() => new Promise((ok) => {
+    const key = () => { const r = document.querySelector('.k7-pop')?.getBoundingClientRect(); return r ? [r.top, r.left, r.height].join() : ''; };
+    let last = key(), same = 0;
+    const f = () => { const k = key(); same = k && k === last ? same + 1 : 0; last = k; if (same >= 8) ok(true); else requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  }), null, { timeout: 120000 });
   const later = await look();
   await ctx.close();
   return { first, later };
