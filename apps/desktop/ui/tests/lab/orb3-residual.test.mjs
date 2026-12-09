@@ -194,6 +194,7 @@ test('the runtime: an orb resized out of view is drawn on the first frame it is 
   await own.addInitScript(ORB_RECORDER);
   const p = await own.newPage();
   await p.goto(origin + '/lab.html?frame=1&orbs=main&story=kit%2Frail&state=typical&preset=catalog');
+  await p.clock.pauseAt(Math.ceil(await p.evaluate(() => performance.now())) + 5000);   /* the clock otherwise runs on in real time, and a fit lands at a load-dependent time */
   for (let i = 0; i < 400 && !(await p.evaluate(() => (window.__flushObservers(), document.documentElement.dataset.labReady === '1'))); i++) await p.clock.runFor(50);
   const frame = async () => { await p.clock.runFor(16); const f = await p.evaluate(() => { const o = window.__t, cv = o.shadowRoot.querySelector('canvas'), d = cv.width ? cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data : [];
     let x = 0x811c9dc5, ink = 0; for (let i = 0; i < d.length; i++) { x = Math.imul(x ^ d[i], 0x01000193) >>> 0; if (i % 4 === 3 && d[i]) ink++; }
