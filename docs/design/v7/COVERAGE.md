@@ -693,6 +693,12 @@ the lab from kit components, beside its nearest board.
 17. **Future features with no board** (sections 6, 7, 10, 16): the plan turn; history paging; the split diff; a file opened
     read-only; a PR's other states; a commit's errors; a terminal's second shell; drafting a rule's exception; editing a
     request before approving; notifications when the window is not focused.
+18. **The bot's computer** (a feature with no board; nothing built; design round 1, 9 December 2026): the ask in a bot's
+    chat (needs you, after I'm done, after Skip, while you are in control); the Computer section of its details (awake,
+    asleep, none yet); the full view (connecting, watching, in control in two options); where it is set up (a Computer
+    section in the bot's sheet and its menu of places, and General's This computer as `O-X02` draws it). Lab story
+    `v7/bots-computer`, kit parts only, from the AskCard form, the Pane's Card rows, the Segmented, the floating Notice
+    and the working orb; the screen's frame is the Well's surface, since the kit has no picture part. ADR-0067's places.
 
 ## List 3. Conflicts and doubts
 
