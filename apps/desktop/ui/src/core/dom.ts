@@ -112,8 +112,8 @@ export function waitKey(el: HTMLElement): string {
 /** a tab's parts as F8 gets them; a dev build fails loudly on one with no key of its own or a key twice (F8 could then not keep its place) */
 export function keyedParts(parts: HTMLElement[]): HTMLElement[] {
   if (import.meta.env.DEV) {
-    const keys = parts.map(waitKey), bad = keys.find((k, i) => k.startsWith('el:') || keys.indexOf(k) !== i);
-    if (bad != null) throw new Error('F8: a waiting part has ' + (bad.startsWith('el:') ? 'no key of its own' : 'the key ' + bad + ' twice'));
+    const keys = parts.map(waitKey), bad = keys.find((k, i) => k === 'id:' || k.startsWith('el:') || keys.indexOf(k) !== i);
+    if (bad != null) throw new Error('F8: a waiting part has ' + (bad === 'id:' || bad.startsWith('el:') ? 'no key of its own' : 'the key ' + bad + ' twice'));
   }
   return parts;
 }

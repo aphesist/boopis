@@ -130,6 +130,22 @@ describe('F8 by part keys', () => {
     drawn['nina']?.[1]?.replaceWith(x); drawn['nina'] = [drawn['nina']?.[0] as HTMLElement, x, drawn['nina']?.[2] as HTMLElement];
     expect([step(), step(), step()]).toEqual(['X', 'nina2', 'iris0']);
   });
+  it('the part in hand gone, a new one drawn before the first: on from its previous neighbour (n2), then the new one', () => {
+    bots(() => ['nina', 'iris'], { nina: 3 });
+    expect([step(), step()]).toEqual(['nina0', 'nina1']);
+    const [a, b, c] = drawn['nina'] as HTMLElement[]; b?.remove();
+    const y = document.createElement('button'); y.textContent = 'Y'; y.dataset['waitKey'] = 'y';
+    (document.getElementById('hx-view-bots') as HTMLElement).replaceChildren(y, a as HTMLElement, c as HTMLElement); drawn['nina'] = [y, a, c] as HTMLElement[];
+    expect([step(), step()]).toEqual(['nina2', 'Y']);
+  });
+  it('the same going back: the part in hand gone, a new one after the last: on from its previous neighbour (n0 side), then the new one', () => {
+    bots(() => ['nina', 'iris'], { nina: 3 });
+    expect([step(), step(), step(), step(-1)]).toEqual(['nina0', 'nina1', 'nina2', 'nina1']);
+    const [a, b, c] = drawn['nina'] as HTMLElement[]; b?.remove();
+    const y = document.createElement('button'); y.textContent = 'Y'; y.dataset['waitKey'] = 'y';
+    (document.getElementById('hx-view-bots') as HTMLElement).replaceChildren(a as HTMLElement, c as HTMLElement, y); drawn['nina'] = [a, c, y] as HTMLElement[];
+    expect([step(-1), step(-1)]).toEqual(['nina0', 'Y']);
+  });
   it('the part in hand and its previous neighbour both gone: from the stop\'s start, skipping what was visited', () => {
     bots(() => ['nina', 'iris'], { nina: 4 });
     expect([step(), step(), step()]).toEqual(['nina0', 'nina1', 'nina2']);

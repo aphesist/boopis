@@ -36,6 +36,8 @@ describe('the keys of what waits in a bot\'s thread', () => {
     const v = document.createElement('div'); document.body.replaceChildren(v);
     v.innerHTML = '<div data-kit="AskCard" data-state="needs"><button data-hold>bare</button></div>';
     expect(() => keyedParts(waitingParts(v, false))).toThrow(/no key of its own/);
+    v.innerHTML = '<div data-kit="AskCard" data-state="needs" data-key=""><button data-hold>empty</button></div>';
+    expect(() => keyedParts(waitingParts(v, false))).toThrow(/no key of its own/);
     v.innerHTML = '<div data-kit="AskCard" data-state="needs" data-wait-key="a"><button data-hold>1</button></div><div data-kit="AskCard" data-state="needs" data-wait-key="a"><button data-hold>2</button></div>';
     expect(() => keyedParts(waitingParts(v, false))).toThrow(/the key id:a twice/);
   });
