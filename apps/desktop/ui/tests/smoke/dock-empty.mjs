@@ -17,7 +17,7 @@ const STATE = () => {
   return {
     shown: __hx.dock().state.shown, in: d.hasAttribute('data-in'), vis: cs.visibility, inert: d.inert, aria: d.getAttribute('aria-hidden'), top: r.top, innerH: innerHeight,
     setting: __hx.state.dock, stored: (() => { try { return /"dock"\s*:\s*"off"/.test(localStorage.getItem('hx.v6.shell') || '') ? 'off' : 'not off'; } catch { return null; } })(),
-    room: parseFloat(document.getElementById('hx-app').style.getPropertyValue('--hx-dock-space-to')) || 0, gap: box ? Math.round(innerHeight - box.getBoundingClientRect().bottom) : null,
+    room: window.__hx.layout()?.dockSpace || 0, gap: box ? Math.round(innerHeight - box.getBoundingClientRect().bottom) : null,
     focusable: d.querySelectorAll('button:not([tabindex="-1"])').length && !d.inert
   };
 };

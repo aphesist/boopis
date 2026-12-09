@@ -26,7 +26,7 @@ import { wireWindowControls } from './window';
 import { wireUiSize } from './ui-size';
 import { go, pushHistory } from './history';
 import { classifyKey } from './keymap';
-import { computeNow, layoutNow, markResized, queueLayout, setDockHeight, setInset } from './layout';
+import { computeNow, layoutNow, markResized, publishTargets, queueLayout, setDockHeight, setInset, watchReaders } from './layout';
 import { closePalette, openPalette, renderPalette, resetActive, runPal } from './palette';
 import { cycleRegion, focusRegion, leaderActive, leaderKey, nextAttention, regionOf, rememberFocus, startLeader } from './regions';
 import { getLayout } from '../../core/state';
@@ -201,6 +201,7 @@ function notice(slot: HTMLElement, name: string): void {
   /* the kit's EmptyState: one line and its one action (the copy rules) */
   slot.innerHTML = kit.html.scrollFrame({ class: 'hx-stub', body: '<div class="hx-stub-empty">' + kit.html.emptyState({ text: 'The ' + name + ' part didn’t load.', action: 'Reload' }) + '</div>' });
   slot.querySelector('.hx-stub-empty button')?.addEventListener('click', () => { location.reload(); });
+  publishTargets();   /* the stub is markup: its readers are not made by el()/frag() */
   slot.dataset['module'] = name + ' (failed)';
 }
 
@@ -226,7 +227,9 @@ function bootIn(app: HTMLElement): void {
   // icons: one set, from the library
   $$('[data-icon]', app).forEach((n) => { n.outerHTML = icon(n.dataset['icon'] ?? ''); });
 
-  /* the floating Notice's place: just above the open view's composer, or above the dock (notices.ts) */
+  /* the floating Notice's place: just above the open view's composer, or above the dock (notices.ts). The layout's observer first, so a new
+     Notice layer has its targets before placeNotice styles it (a later left or bottom transition would slide in from the default) */
+  watchReaders();
   mountNotices();
 
   /* Settings: the kit's large dialog in the shell's <dialog> (modules/settings) */
@@ -255,6 +258,8 @@ function bootIn(app: HTMLElement): void {
 
   sh.booted = true;
   mountStaged(mountModule, (name) => { try { registered(name)?.prepare?.(); } catch (err) { log.error('module "' + name + '" failed to prepare', err); } });
+  // the boot-mounted readers made outside el()/frag() (the dock) get their targets; later stages build readers through el()
+  publishTargets();
   setBeforeEmit(beforeEvent);
   wireIntent(app);
 
