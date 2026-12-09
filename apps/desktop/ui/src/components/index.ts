@@ -64,6 +64,8 @@ export { squircle } from './squircle';
 export { scrollClass, SCROLL_AXES } from './scroll';
 export type { ScrollAxis, ScrollOpts } from './scroll';
 export { scrollEdges } from './scroll-edges';
+export { keepPlace } from './keep-place';
+export type { KeepPlace, KeepPlaceOpts } from './keep-place';
 
 /* the card host (`hx-card`): a form drawn with the kit, wherever a card goes */
 export { card, setCardFactory } from './card-registry';

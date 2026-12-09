@@ -7,8 +7,8 @@
    open); mod+I or the close button closes it. */
 import { emit } from '../../core/bus';
 import { cap1, el, frag, reduced } from '../../core/dom';
-import { kit, modelMark } from '@boopis/ui';
-import type { RowOpts } from '@boopis/ui';
+import { keepPlace, kit, modelMark } from '@boopis/ui';
+import type { KeepPlace, RowOpts } from '@boopis/ui';
 import { data } from '../../data';
 import type { Bot, BotConfig } from '../../data';
 import { BOOPIS_ID } from '../../data';
@@ -159,7 +159,10 @@ export function wireSectionKeys(body: HTMLElement): HTMLElement[] {
   return heads;
 }
 /** once the sheet slides in: the focus goes to the section a caller named (it flashes once), else the first head */
+let place: KeepPlace | null = null;
 export function focusOpen(sh: HTMLElement, body: HTMLElement, heads: HTMLElement[], focusSection: string | null, keepFocus: boolean): void {
+  /* the section the sheet opened at, or the focused field, stays where it stands through a resize (L-scroll-16) */
+  place?.disconnect(); place = keepPlace(body, { anchor: () => (focusSection ? body.querySelector('.bt-sec[data-name="' + focusSection + '"]') : null) });
   requestAnimationFrame(() => {
     sh.classList.add('is-open');
     if (keepFocus) return;
@@ -283,7 +286,7 @@ export function openSettings(id: string | null, focusSection?: string | null, op
 }
 export function closeSettings(instant?: boolean): void {
   if (!S.sheet || !S.sheetOpen) return;
-  S.sheetOpen = false;
+  S.sheetOpen = false; place?.disconnect(); place = null;
   S.sheet.classList.remove('is-open');
   showScrim(false, instant);
   emit('hx:view-inset', { source: 'bots', tab: 'bots', right: 0 });

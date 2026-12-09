@@ -138,7 +138,7 @@ export function wireRefs(root: HTMLElement, o: RefsOpts): void {
     const id = b.dataset['mention'] ?? ''; const r = o.bot(id); if (!r) return;
     if (popover.current && carded === b) return;
     carded = b;
-    popover.open(b, mentionCard(r, o), { label: r.bot.name, focus: false, onClose: () => { carded = null; } });
+    popover.open(b, mentionCard(r, o), { label: r.bot.name, focus: false, onClose: () => { carded = null; }, again: () => { showCard(b); } });
   };
   const later = (b: HTMLElement): void => { cancel(); timer = window.setTimeout(() => { if (b.isConnected && (b.matches(':hover') || b.matches(':focus-visible'))) showCard(b); }, HOVER_MS); };
   const target = (e: Event): HTMLElement | null => (e.target as Element | null)?.closest<HTMLElement>('[data-mention], [data-path][data-abs]') ?? null;

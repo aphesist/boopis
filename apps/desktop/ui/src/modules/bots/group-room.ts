@@ -18,7 +18,7 @@
 import { emit } from '../../core/bus';
 import { el, reduced } from '../../core/dom';
 import { setState, state } from '../../core/state';
-import { announce, EVERYONE_HANDLES, kit, markdown, orbHtml, scrollClass } from '@boopis/ui';
+import { announce, EVERYONE_HANDLES, keepPlace, kit, markdown, orbHtml, scrollClass } from '@boopis/ui';
 import type { BotLike, MarkdownCtx, MdBot } from '@boopis/ui';
 import { data } from '../../data';
 import type { ApprovalMessage, Bot, Group, GroupMember, GroupMessage, GroupNote, GroupText, GroupsEvent, MemberActivity } from '../../data';
@@ -54,7 +54,7 @@ const memberOf = (g: Group, idOrProfile: string): GroupMember | undefined => g.m
 /* ───────── view ───────── */
 interface RoomComposer { readonly value: string; setValue(t: string): void; insert(t: string): void; focus(): void; paint(g: Group): void }
 const G = {
-  scroll: null as HTMLElement | null, log: null as HTMLElement | null, zone: null as HTMLElement | null, hint: null as HTMLElement | null, queue: null as HTMLElement | null,
+  scroll: null as HTMLElement | null, log: null as HTMLElement | null, zone: null as HTMLElement | null, hint: null as HTMLElement | null, queue: null as HTMLElement | null, place: null as import('@boopis/ui').KeepPlace | null,
   composer: null as RoomComposer | null, jump: null as HTMLButtonElement | null, status: null as HTMLElement | null,
   boardEl: null as HTMLElement | null, board: null as BoardView | null, boardOpen: false
 };
@@ -91,7 +91,7 @@ export function mountGroupPane(root: HTMLElement): HTMLElement {
   root.append(pane);
   S.groupPane = pane;
   G.boardEl = boardEl; G.board = mountBoard(boardEl, { source: () => data().kanban });
-  G.scroll = scroll; G.log = log; G.zone = zone; G.hint = hint; G.queue = queue; G.jump = jump;
+  G.scroll = scroll; G.log = log; G.zone = zone; G.hint = hint; G.queue = queue; G.jump = jump; G.place?.disconnect(); G.place = keepPlace(scroll, { end: true });   /* a room read to its end stays there through a resize; else its place holds (L-scroll-16) */
   buildComposer(slot);
   wireZone(hint, queue);
   followZone(zone, () => G.scroll, () => S.viewRoot, '--bt-composer-h');
@@ -252,7 +252,7 @@ function renderLog(g: Group): void {
   requestAnimationFrame(() => {
     const sc = G.scroll; if (!sc) return;
     if (U.divider) U.divider.scrollIntoView({ block: 'center' }); else sc.scrollTop = sc.scrollHeight;
-    markSeen(g);
+    markSeen(g); G.place?.mark();   /* the divider or the end it placed itself at is the place, whatever was kept before */
   });
 }
 /** the lead handing the user's message to other members (board K02-12's line, COVERAGE conflict 4): the lead's orb, a chevron, then the

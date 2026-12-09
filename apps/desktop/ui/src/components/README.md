@@ -13,7 +13,7 @@ contract, behaviour, CSS, stories and tests). Its rules are `docs/kit/RULES.md`,
 - **Entry.** `index.ts`: `kit` (every component once: `kit.<name>(opts)` an element already wired, `kit.html.<name>(opts)` its markup)
   and the engines the kit draws with, each a named export: the orbs and a bot's look (`orb`, `orbHtml`, `lookOf`, `stack`), a model's
   mark (`modelMark`, `markHTML`), what a bot or an agent wrote (`markdown`, `inlineCodeHTML`), the floating layer and the tooltip
-  (`layer`, `popover`, `tooltip`), the corners (`squircle`), the scroll areas (`scrollClass`, `scrollEdges`), the card host (`card`),
+  (`layer`, `popover`, `tooltip`), the corners (`squircle`), the scroll areas (`scrollClass`, `scrollEdges`, `keepPlace`: a reader keeps their place through a resize), the card host (`card`),
   the labs' and the Store's marks (`signinButton`, `itemTile`), glyphs and words for assistive tech (`icon`, `announce`).
 - **Pure.** The kit imports nothing from the app: no module, no host, no data provider, no app state or settings. Its only outside
   imports are `core/dom`, `core/keys`, `core/log`, `core/bus` (it re-reads tokens on `hx:theme`), `styles/colour`, the vendored

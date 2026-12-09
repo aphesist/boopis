@@ -12,7 +12,7 @@ import { followZone, atEnd, revealClear } from '../chat/follow-zone';
 import { emit, on } from '../../core/bus';
 import { el, isMac, reduced } from '../../core/dom';
 import { provide, provideDetails } from '../../core/registry';
-import { announce, card as hostCard, esc, inlineCodeHTML, kit, markdown } from '@boopis/ui';
+import { announce, card as hostCard, esc, inlineCodeHTML, keepPlace, kit, markdown } from '@boopis/ui';
 import { data } from '../../data';
 import type { AgentTurn, GateFail, ConversationEvent, FormSpec, FormStatus, SessionSummary, ThreadLine, Turn, UserTurn } from '../../data';
 import { clock } from '../../host/map';
@@ -714,11 +714,11 @@ export function mountView(root: HTMLElement): void {
   root.replaceChildren(frame);
   VIEW.col.addEventListener('keydown', onTurnKey);
   VIEW.col.addEventListener('contextmenu', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]'); if (t && !(e.target as Element).closest('a, input, textarea, [contenteditable="true"]') && openTurnMenu(t)) e.preventDefault(); });
-  /* a reader at the thread's end stays there while what is drawn grows after it was placed (a card's swatches, a reply settling): the
-     end is where the reader left it, read on every scroll */
+  /* a reader at the end stays there in the same frame as the thread grows; one who scrolled up keeps their turn (keepPlace, L-scroll-16).
+     The end is read on every scroll */
   let pinned = true;
   scroller.addEventListener('scroll', () => { pinned = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4; }, { passive: true });
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const sc = VIEW.scroll; if (pinned && sc) sc.scrollTop = sc.scrollHeight; }).observe(VIEW.col);
+  keepPlace(scroller, { hold: () => pinned }); if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const sc = VIEW.scroll; if (pinned && sc) sc.scrollTop = sc.scrollHeight; }).observe(VIEW.col);
   wireRefs(VIEW.col, { bot: () => null });
   VIEW.col.addEventListener('focusin', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]'); if (t && e.target === t) rove(t); });
   followEngine(() => VIEW.col);   /* board S36: the engine stopped mid-session: the thread ends with the line that says so and starts it again */

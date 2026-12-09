@@ -8,7 +8,7 @@ import { emit } from '../../core/bus';
 import { cap1, el, reduced } from '../../core/dom';
 import { setState, state } from '../../core/state';
 import { openDraft } from './rule-route';
-import { botState, copyText as copyToClipboard, kit, lookOf, markdown, modelMark, orbHtml, repaintLook, scrollClass } from '@boopis/ui';
+import { botState, copyText as copyToClipboard, keepPlace, kit, lookOf, markdown, modelMark, orbHtml, repaintLook, scrollClass } from '@boopis/ui';
 import { bubbleOf, placeActs, turnActs, turnBody, turnEntry } from './turn';
 import type { AskAnswer, MarkdownCtx } from '@boopis/ui';
 import { data } from '../../data';
@@ -104,7 +104,7 @@ function buildRoom(): void {
   scroll.append(col);
   const zone = el('div', { class: 'bt-composer-zone' });
   (S.room as HTMLElement).append(scroll, zone);
-  S.scroll = scroll; S.log = log; S.zone = zone;
+  S.scroll = scroll; S.log = log; S.zone = zone; S.place?.disconnect(); S.place = keepPlace(scroll, { end: true });   /* a chat read to its end stays there through a resize; else its place holds (L-scroll-16) */
   log.addEventListener('keydown', turnKeys);
   wireRefs(log, { bot: (id) => { const x = bot(id); return x ? { bot: { ...x, id: x.id, name: x.name }, state: x.state, model: x.info?.model ?? null } : null; } });
   log.addEventListener('focusin', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]'); if (t) rove(t); });
@@ -192,7 +192,7 @@ function renderThread(b: Bot): void {
   if (!botsPartShown(b)) mountHeld(HELD, b, () => S.bots, notify);   /* the first run's plan is its own card while the part runs */
   syncTurns();
   paintStatus(b.id);
-  requestAnimationFrame(() => { if (S.scroll) S.scroll.scrollTop = S.scroll.scrollHeight; });
+  requestAnimationFrame(() => { if (S.scroll) S.scroll.scrollTop = S.scroll.scrollHeight; S.place?.mark(); });   /* its own placing is the place */
 }
 /* what the bot writes: the kit's markdown; its mentions of teammates open their chats, its paths open where the bot works */
 const ctx = (): MarkdownCtx => ({ ...mentionCtx(S.bots.map((x) => ({ ...x, id: x.id, name: x.name }))) });
