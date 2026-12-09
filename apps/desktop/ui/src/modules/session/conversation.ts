@@ -8,7 +8,7 @@
    from the provider's conversation feed (a snapshot, then events); a turn is one stop for the keyboard (KEYMAP section 3.2:
    data-hx-turn, roving tabindex, an accessible name). This file composes kit components and wires them; `turn.ts` says what each
    one holds. */
-import { followZone, atEnd } from '../chat/follow-zone';
+import { followZone, atEnd, revealClear } from '../chat/follow-zone';
 import { emit, on } from '../../core/bus';
 import { el, isMac, reduced } from '../../core/dom';
 import { provide, provideDetails } from '../../core/registry';
@@ -23,7 +23,7 @@ import { openDiff } from './details';
 import { childrenBlock, resetChildren, upsertChild } from './children';
 import type { ChildHost } from './children';
 import { councilAnswers, councilBlock, councilFoot, showsBlock } from './council';
-import { setAttention, changed } from './state';
+import { reportAttention, changed } from './state';
 import { surface } from '../mods/surfaces';
 import { answeredModel, syncDividers } from './attribution';
 import { resolvePaths, wireRefs } from '../chat/refs';
@@ -188,7 +188,7 @@ function blankCard(a: AgentTurn): HTMLElement {
     const row = card.querySelector<HTMLElement>('.k7-ask__answers'); if (!row) return;
     const field = kit.field({ id: 'ss-blank-own', label: 'Your answer', placeholder: 'Your answer' });
     const input = field.querySelector<HTMLInputElement>('input, textarea');
-    row.hidden = true; row.after(field); input?.focus();
+    row.hidden = true; row.after(field); input?.focus({ preventScroll: true }); if (VIEW.scroll) revealClear(VIEW.scroll, card);
     input?.addEventListener('keydown', (k) => {
       if (k.key === 'Enter' && input.value.trim()) { k.preventDefault(); sessions().answerBlank(VIEW.current, input.value.trim()); }
       if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); field.remove(); row.hidden = false; c.focus(); }
@@ -531,7 +531,7 @@ export function renderConversation(): void {
   working();
   syncDividers(col);
   rove(lastTurn());
-  setAttention(!VIEW.blank && openBlankOf(snap) ? 1 : 0);
+  reportAttention();
   unsubConv = c.subscribe(onConversationEvent);
   surface.onConversation?.(VIEW.current);   /* what a mod placed in this session goes back in */
 }
@@ -563,8 +563,8 @@ function onConversationEvent(ev: ConversationEvent): void {
     if (fresh) drawAgent(a.id); else streamText(TURNS.get(a.id) as AgentTurn);
     follow(was);
   } else if (ev.type === 'reset') renderConversation();
-  else if (ev.type === 'blank-opened') { change(ev.turnId, (a) => ({ ...a, blank: ev.blank })); VIEW.blank = ev.blank.answer ?? null; setAttention(VIEW.blank ? 0 : 1); }
-  else if (ev.type === 'form-opened') { change(ev.turnId, (a) => ({ ...a, forms: [...(a.forms ?? []).filter((f) => f.id !== ev.form.id), ev.form] })); VIEW.composer?.sync(); }
+  else if (ev.type === 'blank-opened') { change(ev.turnId, (a) => ({ ...a, blank: ev.blank })); VIEW.blank = ev.blank.answer ?? null; reportAttention(); }
+  else if (ev.type === 'form-opened') { change(ev.turnId, (a) => ({ ...a, forms: [...(a.forms ?? []).filter((f) => f.id !== ev.form.id), ev.form] })); VIEW.composer?.sync(); reportAttention(); }
   else if (ev.type === 'form-resolved') resolveForm(ev.formId, ev.status);
   else if (ev.type === 'child-updated') { change(ev.turnId, (a) => ({ ...a, children: [...(a.children ?? []).filter((c) => c.id !== ev.child.id), ev.child] })); upsertChild(ev.turnId, ev.child, childHost()); }
   else if (ev.type === 'turn-retrying') change(ev.turnId, (a) => ({ ...a, retrying: ev.on }));
@@ -578,9 +578,8 @@ function onConversationEvent(ev: ConversationEvent): void {
   else if (ev.type === 'turn-kept') change(ev.turnId, (a) => ({ ...a, kept: ev.kept }));
   else if (ev.type === 'turn-gate') change(ev.turnId, (a) => ({ ...a, gate: ev.gate ?? undefined }));
   else if (ev.type === 'blank-answered') {
-    VIEW.blank = ev.answer;
-    setAttention(0); changed();
-    change(ev.turnId, () => undefined);
+    VIEW.blank = ev.answer; changed();
+    change(ev.turnId, () => undefined); reportAttention();   /* the count reads the view: only once the blank is drawn answered */
   }
 }
 /** a form was answered, cancelled or lapsed (here, in the dock or by its clock) */
@@ -590,7 +589,7 @@ function resolveForm(formId: string, status: FormStatus): void {
   for (const c of VIEW.col?.querySelectorAll<HTMLElement & { update(p: Record<string, unknown>): unknown; state: string }>('hx-card[data-kind="form"]') ?? []) {
     if ((c as unknown as { data: { id?: string } }).data.id === formId && c.state !== FORM_STATE[status]) c.update({ state: FORM_STATE[status] });
   }
-  VIEW.composer?.sync();
+  VIEW.composer?.sync(); reportAttention();   /* after the redraw: the count reads the view */
 }
 
 /* KEYMAP section 5: the conversation's keys, on a focused turn */

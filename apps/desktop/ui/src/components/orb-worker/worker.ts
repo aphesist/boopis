@@ -7,7 +7,7 @@ import { installShim, orbClass, provideCanvas, setDpr, setMedia, ShimElement } f
 import { holdOutsideDock, installOrbRuntime, releaseOutsideDock } from '../orb-runtime';
 import { definePose } from '../orb-pose';
 import { defineStates } from '../orb-states';
-import type { FromWorker, RectLike, StyleSnap, ToWorker } from './protocol';
+import type { FromWorker, OrbStaticData, RectLike, StyleSnap, ToWorker } from './protocol';
 
 interface OrbInst extends ShimElement {
   connectedCallback(): void; disconnectedCallback(): void; _resized(w: number): void;
@@ -20,6 +20,16 @@ const orbs = new Map<number, OrbInst>();
 let env = { dpr: 1, reduced: false, dark: true };
 let booted: Promise<void> | null = null;
 let lastLevel = -1;
+const told = new Set<number>();
+/** after a batch: each orb that has drawn its first frame (its canvas has a size, and orb-runtime draws a resized canvas at once) */
+function tellDrawn(): void { for (const [id, el] of orbs) if (!told.has(id) && el._cw > 0) { told.add(id); send({ t: 'drawn', id }); } }
+
+/** the lists the page reads from `window.OrbAvatar`, taken after the pose and the states are defined */
+function statics(): OrbStaticData {
+  const A = (globalThis as unknown as { OrbAvatar?: Record<string, unknown> }).OrbAvatar ?? {};
+  const list = (k: string): string[] => (Array.isArray(A[k]) ? (A[k] as unknown[]).map(String) : []);
+  return { observedAttributes: list('observedAttributes'), bodyShapes: list('bodyShapes'), eyeShapes: list('eyeShapes'), reactions: list('reactions'), emotes: list('emotes') };
+}
 
 async function boot(): Promise<void> {
   installShim(env);
@@ -74,7 +84,7 @@ function handle(m: ToWorker): void {
       if (typeof fn === 'function') (fn as (...a: unknown[]) => unknown).apply(el, m.a);
       break;
     }
-    case 'drop': { const el = orbs.get(m.id); if (el && el.isConnected) { el.isConnected = false; el.disconnectedCallback(); } orbs.delete(m.id); break; }
+    case 'drop': { const el = orbs.get(m.id); if (el && el.isConnected) { el.isConnected = false; el.disconnectedCallback(); } orbs.delete(m.id); told.delete(m.id); break; }
     case 'hold': holdOutsideDock(); break;
     case 'release': releaseOutsideDock(); break;
     case 'env': env = { dpr: m.dpr, reduced: m.reduced, dark: m.dark }; setDpr(m.dpr); setMedia({ reduced: m.reduced, dark: m.dark }); break;
@@ -87,8 +97,9 @@ ctx.onmessage = (e): void => {
   const first = batch[0];
   if (first && first.t === 'init') {
     env = { dpr: first.dpr, reduced: first.reduced, dark: first.dark };
-    booted = boot().then(() => send({ t: 'ready', ok: true }), (err: unknown) => send({ t: 'ready', ok: false, why: String((err as Error)?.message ?? err) }));
+    booted = boot().then(() => send({ t: 'ready', ok: true, statics: statics() }), (err: unknown) => send({ t: 'ready', ok: false, why: String((err as Error)?.message ?? err) }));
     return;
   }
-  void (booted ?? Promise.resolve()).then(() => { for (const m of batch) handle(m); });
+  /* told in a later task: the frames drawn in this one are committed to the page's canvases when it ends */
+  void (booted ?? Promise.resolve()).then(() => { for (const m of batch) handle(m); setTimeout(tellDrawn, 0); });
 };

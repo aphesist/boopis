@@ -367,9 +367,9 @@ describe('a blank', () => {
     expect(q('.ss-q').textContent).toBe('It stays as an alias.');
     expect(q('[data-blank] [data-value="as an alias"]').hasAttribute('data-chosen')).toBe(true);
   });
-  it('"Something else" takes your own words', () => {
-    boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent({ status: 'done', blank: BLANK })]);
-    q('[data-blank] [data-value="else"]').click();
+  it('"Something else" takes your own words, its field focused without the browser scrolling it under the composer (L-chat-7)', () => {
+    boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent({ status: 'done', blank: BLANK })]); const focus = vi.spyOn(HTMLElement.prototype, 'focus'); const sc = VIEW.scroll as HTMLElement; sc.style.paddingBottom = '160px'; sc.scrollTop = 100;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) { return this === sc ? new DOMRect(0, 0, 640, 800) : this.matches('[data-blank]') ? new DOMRect(0, 560, 640, 160) : new DOMRect(); }); q('[data-blank] [data-value="else"]').click(); expect(focus).toHaveBeenCalledWith({ preventScroll: true }); expect(sc.scrollTop).toBe(180); focus.mockRestore(); vi.restoreAllMocks();
     const input = q<HTMLInputElement>('[data-blank] input');
     input.value = 'for one release';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));

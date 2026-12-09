@@ -74,7 +74,11 @@ export function on<K extends EventName>(type: K, fn: Handler<K>): () => void {
 export function off<K extends EventName>(type: K, fn: Handler<K>): void {
   handlers.get(type)?.delete(fn as Handler<never>);
 }
+let before: (<K extends EventName>(type: K, detail: EventMap[K]) => void) | null = null;
+/** the shell's one look at an event before it goes out: a part not mounted yet mounts on its first event (modules/shell/stages.ts) */
+export function setBeforeEmit(fn: (<K extends EventName>(type: K, detail: EventMap[K]) => void) | null): void { before = fn; }
 export function emit<K extends EventName>(type: K, detail: EventMap[K]): void {
+  before?.(type, detail);
   const set = handlers.get(type);
   if (!set) return;
   for (const fn of [...set]) {

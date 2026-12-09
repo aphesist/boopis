@@ -23,7 +23,7 @@ const STATE = () => {
     mode: d.dataset.mode, shown: __hx.dock().state.shown, in: d.hasAttribute('data-in'), vis: getComputedStyle(k).visibility, inert: d.inert, hidden: d.getAttribute('aria-hidden'),
     top: r.top, h: r.height, w: r.width, innerH: innerHeight, onEdge: Math.abs(r.bottom - innerHeight) <= 1, setting: __hx.state.dock, open: __hx.dock().state.open,
     bots: live('.k7-dock__orb').map((b) => b.dataset.bot), drawn: live('.k7-dock__orb orb-avatar').length,
-    room: parseFloat(document.getElementById('hx-app').style.getPropertyValue('--hx-dock-space-to')) || 0, gap: box ? Math.round(innerHeight - box.getBoundingClientRect().bottom) : null,
+    room: window.__hx.layout()?.dockSpace || 0, gap: box ? Math.round(innerHeight - box.getBoundingClientRect().bottom) : null,
     stored: (() => { try { return /"dock"\s*:\s*"off"/.test(localStorage.getItem('hx.v6.shell') || '') ? 'off' : 'not off'; } catch { return null; } })()
   };
 };

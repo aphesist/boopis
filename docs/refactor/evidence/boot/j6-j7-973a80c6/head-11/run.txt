@@ -1,0 +1,5 @@
+[chromium] baseline j6 timing  1/1
+chromium baseline j6: p95 33.3 max 49.9 >20 16 over% 5.9 long 0/0
+[chromium] baseline j7 timing  1/1
+chromium baseline j7: p95 16.8 max 33.4 >20 8 over% 3.4 long 0/0
+written $S/ab9/head-11/journeys-chromium.json

@@ -5,10 +5,11 @@
    Listens: hx:bot-select {id}, hx:new-bot, hx:bot-settings {open}, hx:nav {action}, hx:state, hx:tab, hx:theme
    Emits: hx:attention {source:'bots', tab:'bots', count, ids}, hx:bot-select {id, from}, hx:view-inset, hx:title
    Provides: bot-settings, stop. The provider owns the bots, their threads, their runs and their approvals. */
-import { on } from '../../core/bus';
-import { provide, register } from '../../core/registry';
+import { emit, on } from '../../core/bus';
+import { keyedParts, waitingParts } from '../../core/dom';
+import { provide, provideNeeds, register } from '../../core/registry';
 import { state } from '../../core/state';
-import { data } from '../../data';
+import { BOOPIS_ID, data } from '../../data';
 import { announceAttention, bot, group, initGroups, initModel, quietly, S } from './model';
 import { leadOrb, repaintOrbs } from './orbs';
 import { drawGroups, drawRail, makeRow, mountList, syncListVisibility, syncRail, syncRoving } from './list';
@@ -23,7 +24,32 @@ let wired = false;
 /** the provider the module listens to: a different one (tests; a provider swapped at boot) is listened to instead */
 let listening: { source: unknown; off: () => void } | null = null;
 let listeningGroups: { source: unknown; off: () => void } | null = null;
+/** the bots that need you, from the store (preview bots are sample data: theirs never counts) */
+const needing = (): string[] => (data().info.preview.has('bots') ? [] : data().bots.snapshot().bots.filter((b) => b.attention).map((b) => b.id));
+/* F8 asks the store, mounted or not (shell/regions.ts), in the sidebar's order (the boopis bot heads it); a bot is opened through the
+   bus, which mounts the tab on its first need, then its first waiting part takes the focus */
+provideNeeds('bots', {
+  ids: () => { const ids = needing(); return ids.includes(BOOPIS_ID) ? [BOOPIS_ID, ...ids.filter((x) => x !== BOOPIS_ID)] : ids; },
+  open: (id) => { emit('hx:bot-select', { id, from: 'attention' }); },
+  /* that bot's only while its chat is drawn; holds before cards (a hold blocks the run), only an AskCard's hold, a held step's is no ask */
+  parts: (id) => { const v = S.view === 'bot' && S.sel === id ? document.getElementById('hx-view-bots') : null; return v ? keyedParts(waitingParts(v, false).filter((el) => !el.matches('[data-hold]') || !!el.closest('[data-kit~="AskCard"]'))) : []; },
+  row: (id) => document.querySelector<HTMLElement>('#hx-list-bots .k7-lrow[data-value="' + CSS.escape(id) + '"]'),
+  shown: () => (S.view === 'bot' ? S.sel : null)
+});
+/* until the Bots tab mounts (on first need, shell/stages.ts), what needs you there is counted from the provider's roster as wire() would */
+let early: (() => void) | null = null;
+function prepare(): void {
+  if (early || wired) return;
+  let last: string | null = null;
+  const count = (): void => {
+    const ids = needing();
+    if (ids.join() !== last) { last = ids.join(); emit('hx:attention', { source: 'bots', tab: 'bots', count: ids.length, ids }); }
+  };
+  early = data().bots.subscribe((ev) => { if (ev.type !== 'message-text') count(); });   /* a resolved ask clears a bot's attention too */
+  setTimeout(() => { if (early) count(); }, 0);
+}
 function wire(): void {
+  early?.(); early = null;
   initModel();
   const source = data().bots;
   if (listening?.source !== source) { listening?.off(); listening = { source, off: subscribeBots() }; }
@@ -101,8 +127,8 @@ function wireBus(): void {
 }
 
 leadOrb();
-register('bots-list', { mount(root) { wire(); mountList(root); } });
-register('bots', { mount(root) { wire(); mountView(root); } });
+register('bots-list', { prepare, mount(root) { wire(); mountList(root); } });
+register('bots', { prepare, mount(root) { wire(); mountView(root); } });
 
 /** HX.bots of the mock-up: open a bot, make one, its settings */
 export const bots = {

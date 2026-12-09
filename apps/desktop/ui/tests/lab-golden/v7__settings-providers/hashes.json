@@ -10,12 +10,12 @@
   "h": 350
  },
  "a-key-row-focused@dark": {
-  "sha": "69660ee96810c24a60e9518ec8379baa3c689632",
+  "sha": "f8373f798cd62e2e4b10c009f8c2a8d68d0e85c8",
   "w": 544,
   "h": 1600
  },
  "a-key-row-focused@light": {
-  "sha": "0a2c51d02aea99a561030bcf676873ffda0a6771",
+  "sha": "5433ec1b458e46e79b227fb38beab91470818879",
   "w": 544,
   "h": 1600
  },
@@ -60,14 +60,14 @@
   "h": 777
  },
  "claude-not-installed-narrow@dark": {
-  "sha": "69eb75e2ee95617048091474b42961b79e0e191a",
+  "sha": "a361a9f0686a679051ab50c7b3a80b8600b7b1c8",
   "w": 364,
-  "h": 890
+  "h": 926
  },
  "claude-not-installed-narrow@light": {
-  "sha": "e35054be1d3df28916b02892d3ea408272f8ccea",
+  "sha": "685ffad6b7d517bff9405a551003c0e37a7d6e3b",
   "w": 364,
-  "h": 890
+  "h": 926
  },
  "claude-not-installed-with-the-installer@dark": {
   "sha": "3040189b3a7022bb851589ab77ea294b2763d70c",
@@ -140,12 +140,12 @@
   "h": 1600
  },
  "filter-connected@dark": {
-  "sha": "167014e5c93fd056077222353dee65b7f83333c6",
+  "sha": "2c2c5ffbdbb9a44dd449644c22387bcae09836f5",
   "w": 544,
   "h": 683
  },
  "filter-connected@light": {
-  "sha": "de9e658684d51140bffb6f2c8971e1018a129871",
+  "sha": "b0548bb4ff9fa3c5cb892e34e81405d4b8dd4970",
   "w": 544,
   "h": 683
  },
@@ -190,12 +190,12 @@
   "h": 1600
  },
  "long-names-and-reasons@dark": {
-  "sha": "65afec7fd408ddb0dd797bd242a2326c4a6a2569",
+  "sha": "83288feac9f38063c379ad04fec42da642eba534",
   "w": 544,
   "h": 1600
  },
  "long-names-and-reasons@light": {
-  "sha": "21f47e68cecbdf7f550dc8c322228b27ea13a611",
+  "sha": "8e1e88fade2daa2f97bb01fda2c5fd46256f7cf6",
   "w": 544,
   "h": 1600
  },

@@ -23,6 +23,9 @@
     background: linear-gradient(90deg, var(--text-dim) 0%, var(--text-dim) 40%, var(--text) 50%, var(--text-dim) 60%, var(--text-dim) 100%) 0 0 / 50% 100%;
     animation: k7-sweep var(--dur-shimmer) steps(60) infinite;
   }
+  /* above a bound squircle ancestor's line (::after, z-index 1, drawn on its edge band only): below it, the moving layer made
+     Chromium promote the line, and the ancestor's pixels changed */
+  [data-sq-on] .k7-shimmer { z-index: 2; }
 }
 /* a 2x tile from one width left to one width right (as background-position 100% to -100%); the tile is half this layer */
 @keyframes k7-sweep { from { transform: translateX(-75%); } to { transform: translateX(-25%); } }

@@ -50,11 +50,12 @@ const COMPACT_NOTE = 'Summarises older turns, and runs on its own at 90%.';
 
 /* ───────── opening it ───────── */
 function show(kind: PanelKind): void {
+  /* the shell opens the panel and lays the window out again (the width follows what the panel shows). First: a pane mounted on its
+     first need (shell/stages.ts) mounts in it, so its first draw, with the panel still closed, cannot undo what is written below */
+  emit('hx:open-panel', { panel: kind === 'diff' ? 'changes' : 'details', from: 'session' });
   P.kind = kind;
   /* the diff is the tools' width (520), the details the pane's (356): the shell measures `--right-w` (shell.css) */
   document.documentElement.toggleAttribute('data-right-tools', kind === 'diff');
-  /* the shell opens the panel and lays the window out again (the width follows what the panel shows) */
-  emit('hx:open-panel', { panel: kind === 'diff' ? 'changes' : 'details', from: 'session' });
   P.refresh?.();
 }
 /** the session's details; `part` opens what its row holds ("context": what fills the context, with Compact) and scrolls to it */
@@ -187,8 +188,8 @@ export function diffHTML(o: { overlay?: boolean; tabs?: PanelTabs | null } = {})
 
 /* ───────── drawing and wiring ───────── */
 export function mountDetails(root: HTMLElement): void {
+  /* P starts as it is declared: a request that mounted this pane on first need (the diff, the context row) has already written it */
   root.classList.add('ss-pane');
-  P.kind = 'details'; P.context = false; P.note = null; P.folded.clear(); P.opened.clear();
   const isOpen = (): boolean => state.right === 'open';
   const overlay = (): boolean => document.getElementById('hx-app')?.dataset['rightMode'] === 'overlay';
   let last = '';
