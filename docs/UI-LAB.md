@@ -203,15 +203,16 @@ in a channel, the lab's board comparison's step (`tests/lab/board.mjs`, pixelmat
 - **No exact bare render** (`lab-report-orbs/inexact.json`): a replay that ran short of or past the draws or colours orb3 read, or
   met an argument it cannot carry. The target is none; any listed one is named with its reason.
 
-**The schedule.** The runtime's policy, as `components/orb-runtime.ts` states it (its header, lines 1 to 27; `ambient`, line 60;
-`phaseOf`, line 68; `patchedUpdate`, line 131), is checked on the recorded schedule (`schedulePolicy` in `orb-replay.mjs`):
+**The schedule.** The runtime's policy, as `components/orb-runtime.ts` states it (its header; `ambient`, `phaseOf`, `patchedUpdate`), is checked on the recorded schedule (`schedulePolicy` in `orb-replay.mjs`):
 - an ambient orb (idling: no target, override, sequence or morph in progress, its jelly still, no blink, spin or poke in the last
   0.5 s) draws on alternate frames, the dock's orbs on one parity and the rest on the other, and when it draws it is given the time
   it missed, at most 80 ms;
 - while the dock holds the orbs (`holdOutsideDock`, 120 ms from the last call) an ambient orb outside the dock draws nothing;
 - a visible orb that is not ambient draws on every frame orb3's loop offers it (orb3 itself skips one that is out of view or still);
-- a resized orb is repainted at once only in view (lines 121 to 128); out of view it is drawn on the first frame any of it shows,
-  before that frame paints (`drawOnceInView`, line 89; lead, 6 Dec; L-code-61);
+- a fit repaints the orb at once, unless orb2 reports it out of view and it is out of view now: then it is marked dirty and drawn
+  once on the first frame any of it shows, before that frame paints (`drawOnceInView`, read in the frame's read pass; lead, 6 Dec;
+  L-code-61). A visible orb that is not still is then left to orb2's loop, and one in a content-visibility:hidden pane waits for
+  an observer instead of being polled. In the orb worker there is no layout to ask: a fit repaints at once, as before;
 - no orb draws more than once in a frame.
 
 A schedule that breaks a rule fails on its own, whatever its pixels: the replay draws what the app drew, so only this check sees an

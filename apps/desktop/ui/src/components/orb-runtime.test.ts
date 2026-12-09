@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { holdOutsideDock, installOrbRuntime, releaseOutsideDock } from './orb-runtime';
 
 /** a stand-in for orb2 with the members the patch reads, recording what reaches the real `_update` */
@@ -68,6 +68,24 @@ describe('an orb resized out of view', () => {
     still._static = true; at(still, 10);
     await nextFrame(); await nextFrame();
     expect([o.calls, still.calls]).toEqual([['fit'], ['fit', 'draw0']]);
+  });
+  it('is repainted at once when orb2 still says out of view but it is in view now (its observer reports after paint)', () => {
+    const o = place(false); (o as unknown as { _visible: boolean })._visible = false; at(o, 10);
+    o.target = 40; o._fit();
+    expect(o.calls).toEqual(['fit', 'draw0']);
+  });
+  it('is not polled in a pane that skips its contents', async () => {
+    const pane = document.createElement('div'); pane.style.contentVisibility = 'hidden'; document.body.append(pane);
+    const o = document.createElement('orb-avatar') as unknown as Fake; pane.append(o);
+    const real = window.getComputedStyle; let reads = 0;
+    vi.stubGlobal('IntersectionObserver', class { observe(): void { /* never intersects */ } unobserve(): void { /* */ } });
+    window.getComputedStyle = ((e: Element) => { reads++; return e === pane ? ({ contentVisibility: 'hidden', overflowX: 'visible', overflowY: 'visible' } as CSSStyleDeclaration) : real(e); }) as typeof real;
+    try {
+      (o as unknown as { _visible: boolean })._visible = false; at(o, 10); o.target = 40; o._fit();
+      await nextFrame(); await nextFrame(); const n = reads;
+      await nextFrame(); await nextFrame();
+      expect([o.calls, reads - n]).toEqual([['fit'], 0]);
+    } finally { window.getComputedStyle = real; vi.unstubAllGlobals(); }
   });
   it('is not in view while an ancestor that scrolls clips it', async () => {
     const box = document.createElement('div'); box.style.overflow = 'auto'; document.body.append(box);

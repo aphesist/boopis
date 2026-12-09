@@ -26,6 +26,7 @@
    orb2 is a pinned vendored build; the members used here are checked by `orb-runtime.test.ts`, and if a future build
    renames them this does nothing (and says so) instead of breaking the orb. */
 import { logger } from '../core/log';
+import { read } from '../core/frame';
 
 const log = logger('orb-runtime');
 
@@ -80,31 +81,48 @@ const repaint = (o: OrbInternals): void => { try { o._update?.(0, performance.no
 /* orbs resized out of view, cleared and not drawn: each is drawn on the first frame it is in view, before that frame paints */
 const waiting = new Set<OrbInternals>();
 let polling = false;
+/* orbs in a content-visibility:hidden pane are not polled: this observer wakes them when they show */
+let wake: IntersectionObserver | null = null;
+/* only the page has layout to ask: in the orb worker `document` is a shim, so the test is the window's size */
+const onPage = (): boolean => typeof innerWidth === 'number';
 function waitForView(o: OrbInternals): void {
   waiting.add(o);
-  if (!polling) { polling = true; requestAnimationFrame(drawOnceInView); }
+  if (!polling) { polling = true; requestAnimationFrame(() => read(drawOnceInView)); }
 }
-/** each frame: an orb orb2 now sees (and so its loop draws) is left to it; one in view that orb2 has not seen yet, or a still
-    orb its loop never visits, is drawn here once (a jump scroll lands before orb2's IntersectionObserver reports) */
+/** each frame, in the read pass: an orb orb2 now sees (and so its loop draws) is left to it; one in view that orb2 has not seen
+    yet, or a still orb its loop never visits, is drawn here once (a jump scroll lands before orb2's observer reports) */
 function drawOnceInView(): void {
-  for (const o of waiting) {
-    if (!o.isConnected || (o._visible && !o._static)) waiting.delete(o);
-    else if (inView(o)) { waiting.delete(o); repaint(o); }
+  try {
+    for (const o of [...waiting]) {
+      try {
+        if (!o.isConnected || (o._visible && !o._static)) { waiting.delete(o); continue; }
+        const v = viewOf(o);
+        if (v === 'in') { waiting.delete(o); repaint(o); }
+        else if (v === 'parked' && typeof IntersectionObserver === 'function') {
+          waiting.delete(o);
+          wake ??= new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { wake?.unobserve(e.target); waitForView(e.target as unknown as OrbInternals); } });
+          wake.observe(o);
+        }
+      } catch { waiting.delete(o); }
+    }
+  } finally {
+    polling = waiting.size > 0;
+    if (polling) requestAnimationFrame(() => read(drawOnceInView));
   }
-  polling = waiting.size > 0;
-  if (polling) requestAnimationFrame(drawOnceInView);
 }
-/** whether any of the orb's box shows: inside the window and inside every ancestor that clips (scrolls or hides overflow) */
-function inView(o: Element): boolean {
+/** whether any of the orb's box shows (inside the window and inside every ancestor that clips: scrolls or hides overflow), or is
+    in a pane that skips its contents ('parked') */
+function viewOf(o: Element): 'in' | 'out' | 'parked' {
   const r = o.getBoundingClientRect();
   let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), b = Math.min(r.bottom, innerHeight);
   for (let a: Element | null = parentOf(o); a && l < rt && t < b; a = parentOf(a)) {
     const cs = getComputedStyle(a);
+    if (cs.contentVisibility === 'hidden') return 'parked';
     if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
     const c = a.getBoundingClientRect();
     l = Math.max(l, c.left); t = Math.max(t, c.top); rt = Math.min(rt, c.right); b = Math.min(b, c.bottom);
   }
-  return l < rt && t < b;
+  return l < rt && t < b ? 'in' : 'out';
 }
 const parentOf = (e: Element): Element | null => e.parentElement ?? ((e.getRootNode() as ShadowRoot).host || null);
 
@@ -122,8 +140,9 @@ export function installOrbRuntime(): boolean {
     const before = this._cw;
     fit.call(this);
     if (this._cw !== before && (this._cw ?? 0) > 0 && this.isConnected) {
-      /* out of view it waits, drawn the frame it comes into view (`drawOnceInView`); the worker has no layout to ask */
-      if (this._visible === false && typeof document !== 'undefined') { this._sig = null; waitForView(this); }
+      /* orb2 reports "out of view" after a paint, so a shown orb can still say false: look before deferring. Out of view it
+         waits, drawn the frame it comes into view (`drawOnceInView`); the worker has no layout and repaints as before */
+      if (this._visible === false && onPage() && viewOf(this) !== 'in') { this._sig = null; waitForView(this); }
       else repaint(this);
     }
   };

@@ -1,5 +1,5 @@
 /* orb.edges as a differential check (orb-replay.mjs, docs/UI-LAB.md "The bare render"): orbs driven on the app's path pass against their
-   bare render, orb3's own pops pass, and 25 app-path injections and 3 defects made through the runtime fail.   node --test tests/lab/orb3-residual.test.mjs (builds dist-e2e) */
+   bare render, orb3's own pops pass, and 25 app-path injections and 6 defects made through the runtime fail.   node --test tests/lab/orb3-residual.test.mjs (builds dist-e2e) */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
