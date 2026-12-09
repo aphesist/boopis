@@ -23,6 +23,7 @@ import { join, normalize } from 'node:path';
 import { labRoute, localFonts, typeOf, UI_ROOT } from './serve.mjs';
 import { ORB_REST_SURFACES, ORB_REST_REACTIONS } from './v7.mjs';
 import { frameStats, judge, LIMITS } from './orb-edges.mjs';
+import { clockedContext, whereOf } from './orb-clock.mjs';
 import { OBSERVERS, ORB_RECORDER, ORB_REPLAY_INTENT, schedulePolicy } from './orb-replay.mjs';
 
 const require = createRequire(import.meta.url);
@@ -175,8 +176,7 @@ function diffDetail(app, bare, i) {
 function hashOf(S) { let x = 0x811c9dc5; for (const c of JSON.stringify(S)) x = Math.imul(x ^ c.charCodeAt(0), 0x01000193) >>> 0; return x.toString(16).padStart(8, '0'); }
 
 async function checkRow(browser, origin, row) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
-  await ctx.clock.install({ time: 0 });
+  const ctx = await clockedContext(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'no-preference' }, async (ctx) => {
   /* the orbs' idle life draws on Math.random: seeded, so with the page's time moved only between settled steps the run is exact */
   await ctx.addInitScript(`window.__frameStats = ${frameStats}; window.__orbLimits = ${JSON.stringify(LIMITS)};`);
   await ctx.addInitScript(OBSERVERS);
@@ -190,13 +190,13 @@ async function checkRow(browser, origin, row) {
     Element.prototype.animate = function (...args) { const a = animate.apply(this, args); queueMicrotask(() => end(a)); return a; };
   });
   await ctx.addInitScript(() => { let a = 0x9e3779b9; Math.random = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });
+  });
   const page = await ctx.newPage();
   const errors = [], net = { n: 0, seq: 0, open: new Set() };
   page.on('request', (r) => { net.n++; net.seq++; net.open.add(r.url()); if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) errors.push('fetched a font from Google: ' + r.url()); });
   for (const e of ['requestfinished', 'requestfailed']) page.on(e, (r) => { net.n--; net.open.delete(r.url()); });
   const run = (ms) => step(page, net, ms);
   try {
-    await page.clock.pauseAt(1000);
     /* the page's own clock (performance.now, frame times) counts the real time from install to pause: bring it to 2000 exactly */
     await page.goto('data:text/html,');
     const t0 = await page.evaluate(() => performance.now());
@@ -247,7 +247,7 @@ await Promise.all(Array.from({ length: Math.max(1, JOBS) }, async () => {
     const row = queue.shift();
     if (!browser.isConnected()) browser = await chromium.launch();
     let r;
-    try { r = await checkRow(browser, srv.origin, row); } catch (e) { r = { orbs: 0, findings: [], error: String(e.message).split('\n')[0] }; }
+    try { r = await checkRow(browser, srv.origin, row); } catch (e) { r = { orbs: 0, findings: [], error: whereOf(e) }; }
     if (r.error) findings.push({ area: row.area, check: 'errors', story: row.story, state: row.state, el: '', msg: 'lab:orbs: ' + r.error });
     if (r.orbs) { withOrbs++; followed += r.orbs; hashes[row.story + ' / ' + row.state] = r.hash; }
     for (const x of r.inexact || []) inexact.push({ story: row.story, state: row.state, ...x });
