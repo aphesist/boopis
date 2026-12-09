@@ -50,10 +50,10 @@ export function keepPlace(sc: HTMLElement, o: KeepPlaceOpts = {}): KeepPlace {
   const user = userScrolls(sc);
   /* the place and the box it was read in; `own` is where a restore left the view, so the scroll that causes is not read as the reader's;
      `named` holds until the reader's first own scroll */
-  let known = false, atEnd = false, anchor: Element | null = null, offset = 0, w = -1, h = -1, own = -1, busy = false, named = true;
+  let known = false, atEnd = false, last = 0, anchor: Element | null = null, offset = 0, w = -1, h = -1, own = -1, busy = false, named = true;
   const mark = (): void => {
     if (!shown(sc)) return;
-    known = true; own = -1; w = sc.clientWidth; h = sc.clientHeight;
+    known = true; own = -1; last = sc.scrollTop; w = sc.clientWidth; h = sc.clientHeight;
     atEnd = !!o.end && sc.scrollHeight - sc.scrollTop - sc.clientHeight < slack;
     anchor = null;
     if (atEnd) return;
@@ -71,10 +71,12 @@ export function keepPlace(sc: HTMLElement, o: KeepPlaceOpts = {}): KeepPlace {
   const onScroll = (): void => {
     const theirs = user.now();
     read(() => {
+      const was = last; last = sc.scrollTop;
       if (!shown(sc)) return;
       if (theirs) { named = false; busy = false; mark(); return; }
       if (busy || sc.clientWidth !== w || sc.clientHeight !== h || sc.scrollTop === own) return;
-      if (atEnd && sc.scrollHeight - sc.scrollTop - sc.clientHeight >= slack) return;
+      /* a scroll down past the end (a smooth one on its way) keeps the end; one up and away (a focus bringing a mention into view) is a new place */
+      if (atEnd && sc.scrollHeight - sc.scrollTop - sc.clientHeight >= slack && sc.scrollTop >= was) return;
       if (o.hold?.()) return;   /* the end is followed by the view: no walk of the turns on every streaming frame */
       mark();
     });

@@ -75,13 +75,22 @@ describe('keepPlace', () => {
   it('a scroll the view makes never takes a conversation off its end; the reader\'s wheel does', () => {
     keepPlace(sc, { end: true, anchor: () => item }); frames();
     scrolled(1200);
-    scrolled(1000);   /* a view's own smooth scroll passing by, no wheel, key or press */
-    g.w = 390; g.content = 2600; resize();
+    g.content = 2600; scrolled(1400);   /* a reply grew; the view's own smooth scroll to the new end passing by, no wheel, key or press */
+    g.w = 390; resize();
     expect(sc.scrollTop).toBe(1800);
     g.w = 1140; g.content = 2000; resize();
     sc.dispatchEvent(new Event('wheel')); scrolled(850);
     g.w = 390; g.content = 2600; resize();
     expect(sc.scrollTop).toBe(850);
+  });
+  it('a scroll up and away that the engine makes (a focus bringing a mention into view) is the new place: a resize keeps it, not the end', () => {
+    keepPlace(sc, { end: true, anchor: () => item }); frames();
+    scrolled(1200);
+    scrolled(0);   /* no wheel, key or press */
+    g.w = 390; g.content = 3100; resize();
+    expect(sc.scrollTop).toBe(0);
+    g.w = 1140; g.content = 2000; resize();
+    expect(sc.scrollTop).toBe(0);
   });
   it('the named section is the place only until the reader\'s first own scroll', () => {
     keepPlace(sc, { anchor: () => item }); frames();

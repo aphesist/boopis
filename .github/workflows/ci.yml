@@ -586,6 +586,8 @@ jobs:
       # orb.edges's bare render (it builds dist-e2e): the app's orbs match orb3 replayed alone; 25 defects injected on the app's path fail (L-code-58)
       - name: orb.edges against the bare orb3 (apps/desktop/ui/tests/lab/orb3-residual.test.mjs, L-code-58)
         run: node --test tests/lab/orb3-residual.test.mjs
+      - name: a mention's card and the room's place through the lab's window walk, throttled (apps/desktop/ui/tests/lab/mention-place.test.mjs, L-scroll-16)
+        run: node --test tests/lab/mention-place.test.mjs
       - name: lab page clock (apps/desktop/ui/tests/lab/orb-clock.test.mjs, L-code-58)
         run: node --test tests/lab/orb-clock.test.mjs
       # the orb worker (OffscreenCanvas) draws a still orb fitted out of view or behind a hidden pane (L-code-61)
