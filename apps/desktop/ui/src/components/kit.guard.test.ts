@@ -39,8 +39,10 @@ describe('the kit is pure', () => {
 describe('everything reaches the kit through its entry', () => {
   it('no file outside the kit imports src/components by path', () => {
     const bad: string[] = [];
+    /* the one exception (lead, 6 Dec): lab:orbs' bare orb takes the reaction definitions from their modules, so the entry stays as it is */
+    const BY_PATH: Record<string, string[]> = { 'src/lab/orb-bare.ts': ['../components/orb-pose', '../components/orb-states'] };
     for (const p of ALL.filter((x) => x.endsWith('.ts') && !x.startsWith('src/components/'))) {
-      for (const m of read(p).matchAll(/from\s+'([^']*\bcomponents(?:\/[^']*)?)'/g)) bad.push(p + ' -> ' + m[1]);
+      for (const m of read(p).matchAll(/from\s+'([^']*\bcomponents(?:\/[^']*)?)'/g)) if (!BY_PATH[p]?.includes(m[1] ?? '')) bad.push(p + ' -> ' + m[1]);
     }
     expect(bad).toEqual([]);
   });

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { holdOutsideDock, installOrbRuntime, releaseOutsideDock } from './orb-runtime';
 
 /** a stand-in for orb2 with the members the patch reads, recording what reaches the real `_update` */
@@ -48,6 +48,59 @@ describe('the orb runtime patch', () => {
     o._static = true; o.target = 50; o._fit();  /* a still orb is outside orb2's loop: nothing else would redraw it */
     expect(o.calls).toEqual(['fit', 'draw0']);
     expect(installOrbRuntime()).toBe(true);     /* idempotent */
+  });
+});
+
+describe('an orb resized out of view', () => {
+  const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));
+  const at = (o: Fake, top: number): void => { o.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: top, width: 40, height: 40 }); };
+  it('is not repainted, and is drawn once on the first frame it is in view', async () => {
+    const o = place(false); (o as unknown as { _visible: boolean })._visible = false; at(o, 5000);
+    o.target = 40; o._fit();
+    expect([o.calls, o._sig]).toEqual([['fit'], null]);   /* dirty, waiting for its view */
+    await nextFrame(); expect(o.calls).toEqual(['fit']);
+    at(o, 10); await nextFrame(); expect(o.calls).toEqual(['fit', 'draw0']);
+    await nextFrame(); expect(o.calls).toEqual(['fit', 'draw0']);
+  });
+  it('is left to orb2\'s loop once orb2 sees it, unless it is still (its loop never visits a still orb)', async () => {
+    const o = place(false), still = place(false);
+    for (const x of [o, still]) { (x as unknown as { _visible: boolean })._visible = false; at(x, 5000); x.target = 40; x._fit(); (x as unknown as { _visible: boolean })._visible = true; }
+    still._static = true; at(still, 10);
+    await nextFrame(); await nextFrame();
+    expect([o.calls, still.calls]).toEqual([['fit'], ['fit', 'draw0']]);
+  });
+  it('is repainted at once when orb2 still says out of view but it is in view now (its observer reports after paint)', () => {
+    const o = place(false); (o as unknown as { _visible: boolean })._visible = false; at(o, 10);
+    o.target = 40; o._fit();
+    expect(o.calls).toEqual(['fit', 'draw0']);
+  });
+  it('is not polled in a pane that skips its contents', async () => {
+    const pane = document.createElement('div'); pane.style.contentVisibility = 'hidden'; document.body.append(pane);
+    const o = document.createElement('orb-avatar') as unknown as Fake; pane.append(o);
+    const real = window.getComputedStyle; let reads = 0;
+    vi.stubGlobal('IntersectionObserver', class { observe(): void { /* never intersects */ } unobserve(): void { /* */ } });
+    window.getComputedStyle = ((e: Element) => { reads++; return e === pane ? ({ contentVisibility: 'hidden', overflowX: 'visible', overflowY: 'visible' } as CSSStyleDeclaration) : real(e); }) as typeof real;
+    try {
+      (o as unknown as { _visible: boolean })._visible = false; at(o, 10); o.target = 40; o._fit();
+      await nextFrame(); await nextFrame(); const n = reads;
+      await nextFrame(); await nextFrame();
+      expect([o.calls, reads - n]).toEqual([['fit'], 0]);
+    } finally { window.getComputedStyle = real; vi.unstubAllGlobals(); }
+  });
+  it('leaves the wait when it is removed', async () => {
+    const o = place(false); (o as unknown as { _visible: boolean })._visible = false; at(o, 5000);
+    o.target = 40; o._fit(); o.remove();
+    (o as unknown as { disconnectedCallback(): void }).disconnectedCallback();
+    document.body.append(o); at(o, 10); await nextFrame(); await nextFrame();
+    expect(o.calls).toEqual(['fit']);
+  });
+  it('is not in view while an ancestor that scrolls clips it', async () => {
+    const box = document.createElement('div'); box.style.overflow = 'auto'; document.body.append(box);
+    box.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 });
+    const o = document.createElement('orb-avatar') as unknown as Fake; box.append(o);
+    (o as unknown as { _visible: boolean })._visible = false; at(o, 300); o.target = 40; o._fit();
+    await nextFrame(); expect(o.calls).toEqual(['fit']);
+    at(o, 50); await nextFrame(); expect(o.calls).toEqual(['fit', 'draw0']);
   });
 });
 

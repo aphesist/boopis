@@ -5,7 +5,7 @@
    exposes `window.__lab` for the checker. */
 import '../styles';
 import '../../vendor/boopis-logo.js';
-import { card, kit, popover, scrollEdges, setupOrbs, squircle, startGlance, tooltip } from '@boopis/ui';
+import { card, holdOutsideDock, kit, popover, releaseOutsideDock, scrollEdges, setupOrbs, squircle, startGlance, tooltip } from '@boopis/ui';
 import { emit, on } from '../core/bus';
 import { getDockApi } from '../core/registry';
 import { getLayout, setState, state } from '../core/state';
@@ -112,6 +112,12 @@ function scopeOf(s: Story, st: State): Element | null {
   const sel = st.scope ?? s.scope ?? '#hx-app';
   return document.querySelector(sel);
 }
+
+/* lab:orbs' fixtures hold the orbs outside the dock as the dock would, and the schedule check reads when (orb-runtime HOLD_MS) */
+(window as unknown as Record<string, unknown>)['__labOrbHold'] = (on = true): void => {
+  if (on) holdOutsideDock(); else releaseOutsideDock();
+  (window as unknown as Record<string, unknown>)['__orbHoldUntil'] = on ? performance.now() + 120 : 0;
+};
 
 export async function startFrame(): Promise<void> {
   const s = storyById(q.get('story') ?? '');

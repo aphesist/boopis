@@ -240,7 +240,7 @@ export function orbsDrawn(scope: Element | null, ms: number): Promise<boolean> {
 }
 
 /** main-thread orbs (no worker): the vendored element sizes its canvas (`_cw`) and draws in the same task (orb-runtime), so a sized,
-    shown orb with a canvas width has drawn; read once a frame while the app is veiled, two frames more for the paint */
+    shown orb has a canvas width; waits for that (a fit out of view may defer its draw), then two frames for the paint */
 function mainDrawn(scope: Element, ms: number): Promise<boolean> {
   return new Promise((ok) => {
     let until = 0;

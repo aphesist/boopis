@@ -8,7 +8,8 @@
    The fix keeps orb2 as it is and closes the gap: whenever a canvas is resized, the orb draws itself again before the
    browser can paint, in the same task. Nothing about how an orb looks or moves changes. (A still orb, `static`, has it
    worse: orb2's loop never visits it, so when the ladder steps its canvas is emptied and stays empty until something
-   touches the orb. The same redraw covers it.)
+   touches the orb. The same redraw covers it.) An orb out of view (orb2's `_visible` false) is not redrawn then: it is
+   drawn on the first frame any of it is in view, before that frame paints, and orb2's loop takes it from there.
 
    The second thing is where the cost goes on a machine that paints on the CPU (WebKitGTK started with
    WEBKIT_DISABLE_DMABUF_RENDERER=1 has no GL and no layers). There a frame repaints the BOUNDING BOX of everything that
@@ -33,6 +34,7 @@ interface OrbInternals extends HTMLElement {
   _update?: (dt: number, now: number) => void;
   _cw?: number;
   _static?: boolean;
+  _visible?: boolean;
   _sig?: unknown;
   _slot?: number;
   _owed?: number;
@@ -74,6 +76,65 @@ export function holdOutsideDock(): void { if (bridge) bridge.hold(); else holdUn
 /** the dock has settled: the orbs outside it go on at once */
 export function releaseOutsideDock(): void { if (bridge) bridge.release(); else holdUntil = 0; }
 
+const repaint = (o: OrbInternals): void => { try { o._update?.(0, performance.now() / 1000); } catch { /* not drawable yet: the loop draws it */ } };
+/* orbs resized out of view, cleared and not drawn: each is drawn on the first frame it is in view, before that frame paints */
+const waiting = new Set<OrbInternals>();
+let polling = false;
+/* orbs in a content-visibility:hidden pane are not polled: this observer wakes them when they show */
+let wake: IntersectionObserver | null = null;
+const parked = new Set<OrbInternals>();
+/* only the page has layout to ask: in the orb worker `document` is a shim, so the test is the window's size */
+const onPage = (): boolean => typeof innerWidth === 'number';
+function waitForView(o: OrbInternals): void {
+  waiting.add(o);
+  if (!polling) { polling = true; requestAnimationFrame(drawOnceInView); }
+}
+/** each frame: an orb orb2 now sees is left to its loop; one in view it has not reported yet, or a still one, is drawn once here
+    (a jump scroll lands before orb2's observer reports). The layout scheduler's tick can follow the paint, so this runs in its own rAF */
+function drawOnceInView(): void {
+  try {
+    for (const o of [...waiting]) {
+      try {
+        if (!o.isConnected || (o._visible && !o._static)) { waiting.delete(o); continue; }
+        const v = viewOf(o);
+        if (v === 'in') { waiting.delete(o); repaint(o); }
+        else if (v === 'parked' && typeof IntersectionObserver === 'function') {
+          waiting.delete(o); parked.add(o);
+          wake ??= new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { wake?.unobserve(e.target); parked.delete(e.target as unknown as OrbInternals); repaint(e.target as unknown as OrbInternals); } });
+          wake.observe(o);
+        }
+      } catch { waiting.delete(o); }
+    }
+  } finally {
+    polling = waiting.size > 0;
+    if (polling) requestAnimationFrame(drawOnceInView);
+  }
+}
+/** a pane is about to show (the shell's landing pass, before its first frame): the orbs in it that wait for their view are drawn now,
+    not by the observer, which reports after the first paint. No layout is read. */
+export function flushParked(root: Element): void {
+  for (const set of [parked, waiting]) for (const o of [...set]) {
+    if (!root.contains(o)) continue;
+    set.delete(o); wake?.unobserve(o);
+    if (o.isConnected) repaint(o);
+  }
+}
+/** whether any of the orb's box shows (inside the window and inside every ancestor that clips: scrolls or hides overflow), or is
+    in a pane that skips its contents ('parked') */
+function viewOf(o: Element): 'in' | 'out' | 'parked' {
+  const r = o.getBoundingClientRect();
+  let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), b = Math.min(r.bottom, innerHeight);
+  for (let a: Element | null = parentOf(o); a && l < rt && t < b; a = parentOf(a)) {
+    const cs = getComputedStyle(a);
+    if (cs.contentVisibility === 'hidden') return 'parked';
+    if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+    const c = a.getBoundingClientRect();
+    l = Math.max(l, c.left); t = Math.max(t, c.top); rt = Math.min(rt, c.right); b = Math.min(b, c.bottom);
+  }
+  return l < rt && t < b ? 'in' : 'out';
+}
+const parentOf = (e: Element): Element | null => e.parentElement ?? ((e.getRootNode() as ShadowRoot).host || null);
+
 /** make a resized orb canvas repaint in the same task; returns whether the patch is in place */
 export function installOrbRuntime(): boolean {
   if (installed) return true;
@@ -88,8 +149,15 @@ export function installOrbRuntime(): boolean {
     const before = this._cw;
     fit.call(this);
     if (this._cw !== before && (this._cw ?? 0) > 0 && this.isConnected) {
-      try { this._update?.(0, performance.now() / 1000); } catch { /* not drawable yet: the loop draws it */ }
+      /* orb2's "out of view" lags a paint, so look before deferring; out of view it waits (`drawOnceInView`); a worker has no layout */
+      if (this._visible === false && onPage() && viewOf(this) !== 'in') { this._sig = null; waitForView(this); }
+      else { waiting.delete(this); repaint(this); }
     }
+  };
+  const gone = proto['disconnectedCallback'] as ((this: OrbInternals) => void) | undefined;
+  proto['disconnectedCallback'] = function disconnected(this: OrbInternals): void {
+    waiting.delete(this); parked.delete(this); wake?.unobserve(this);
+    gone?.call(this);
   };
   const update = proto._update as (this: OrbInternals, dt: number, now: number) => void;
   proto._update = function patchedUpdate(this: OrbInternals, dt: number, now: number): void {
