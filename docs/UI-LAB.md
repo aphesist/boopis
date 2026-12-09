@@ -210,7 +210,7 @@ in a channel, the lab's board comparison's step (`tests/lab/board.mjs`, pixelmat
 - while the dock holds the orbs (`holdOutsideDock`, 120 ms from the last call) an ambient orb outside the dock draws nothing;
 - a visible orb that is not ambient draws on every frame orb3's loop offers it (orb3 itself skips one that is out of view or still);
 - a fit repaints the orb at once, unless orb2 reports it out of view and it is out of view now: then it is marked dirty and drawn
-  once on the first frame any of it shows, before that frame paints (`drawOnceInView`, read in the frame's read pass; lead, 6 Dec;
+  once on the first frame any of it shows, before that frame paints (`drawOnceInView`, one read per frame; lead, 6 Dec;
   L-code-61). A visible orb that is not still is then left to orb2's loop, and one in a content-visibility:hidden pane waits for
   an observer instead of being polled. In the orb worker there is no layout to ask: a fit repaints at once, as before;
 - no orb draws more than once in a frame.

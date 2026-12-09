@@ -26,7 +26,6 @@
    orb2 is a pinned vendored build; the members used here are checked by `orb-runtime.test.ts`, and if a future build
    renames them this does nothing (and says so) instead of breaking the orb. */
 import { logger } from '../core/log';
-import { read } from '../core/frame';
 
 const log = logger('orb-runtime');
 
@@ -87,10 +86,10 @@ let wake: IntersectionObserver | null = null;
 const onPage = (): boolean => typeof innerWidth === 'number';
 function waitForView(o: OrbInternals): void {
   waiting.add(o);
-  if (!polling) { polling = true; requestAnimationFrame(() => read(drawOnceInView)); }
+  if (!polling) { polling = true; requestAnimationFrame(drawOnceInView); }
 }
-/** each frame, in the read pass: an orb orb2 now sees (and so its loop draws) is left to it; one in view that orb2 has not seen
-    yet, or a still orb its loop never visits, is drawn here once (a jump scroll lands before orb2's observer reports) */
+/** each frame: an orb orb2 now sees is left to its loop; one in view it has not reported yet, or a still one, is drawn once here
+    (a jump scroll lands before orb2's observer reports). The layout scheduler's tick can follow the paint, so this runs in its own rAF */
 function drawOnceInView(): void {
   try {
     for (const o of [...waiting]) {
@@ -107,7 +106,7 @@ function drawOnceInView(): void {
     }
   } finally {
     polling = waiting.size > 0;
-    if (polling) requestAnimationFrame(() => read(drawOnceInView));
+    if (polling) requestAnimationFrame(drawOnceInView);
   }
 }
 /** whether any of the orb's box shows (inside the window and inside every ancestor that clips: scrolls or hides overflow), or is

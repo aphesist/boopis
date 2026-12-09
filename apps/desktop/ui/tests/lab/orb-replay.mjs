@@ -92,6 +92,19 @@ export function ORB_RECORDER() {
       else if (asked(m)) Object.assign(it, { k: 'call', m, a: args.map(plain), bad: args.some((a) => !okArg(a)) });
       if (it.k) { seq++; (el.__intent ||= []).push(it); }
     };
+    /* whether any of the orb's box shows now: in the window and inside every ancestor that clips (what the runtime asks at a fit) */
+    const sees = (el) => {
+      const r = el.getBoundingClientRect();
+      let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), b = Math.min(r.bottom, innerHeight);
+      for (let a = el.parentElement ?? el.getRootNode().host; a && l < rt && t < b; a = a.parentElement ?? a.getRootNode().host) {
+        const cs = getComputedStyle(a);
+        if (cs.contentVisibility === 'hidden') return false;
+        if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+        const c = a.getBoundingClientRect();
+        l = Math.max(l, c.left); t = Math.max(t, c.top); rt = Math.min(rt, c.right); b = Math.min(b, c.bottom);
+      }
+      return l < rt && t < b;
+    };
     /* the runtime's schedule (docs/UI-LAB.md, "The schedule"): each time an orb could draw, when it did, and what the policy reads */
     const scheduled = (el, top, [dt, at]) => {
       /* orb3's loop runs in a frame with a step, the runtime's own frame draw has none (a fit's repaint is the fit's slot) */
@@ -150,7 +163,7 @@ export function ORB_RECORDER() {
             const top = stack[stack.length - 1];
             /* the page reaching a method app code replaced: its intent is the call, not what the replacement made of it */
             if (top === undefined && m !== '_update') ask(this, m, args);
-            const slot = m === '_update' ? scheduled(this, top, args) : m === '_fit' ? { k: 'slot', src: 'fit', tick: -1, draws: [], vis: this._visible !== false, cw: this._cw } : null;
+            const slot = m === '_update' ? scheduled(this, top, args) : m === '_fit' ? { k: 'slot', src: 'fit', tick: -1, draws: [], vis: this._visible !== false, shown: this._visible === false ? sees(this) : true, cw: this._cw } : null;
             const outer = this.__inSlot;
             if (slot) this.__inSlot = slot;
             stack.push('app');
@@ -197,8 +210,10 @@ export function schedulePolicy(intent) {
       else if (n > 1) out.push(`${at}: drew ${n} times in one frame`);
       else if (s.draws[0][0] !== want) out.push(`${at}: given ${s.draws[0][0]} s, not ${want} s`);
     } else if (s.src === 'fit') {
-      if (!s.vis && n) out.push(`${at}: repainted out of view`);
-      if (!s.vis) waiting = true;
+      /* orb2 says out of view: the fit repaints only if the orb shows now (its observer reports after paint) */
+      if (!s.vis && !s.shown && n) out.push(`${at}: repainted out of view`);
+      if (!s.vis && s.shown && !n) out.push(`${at}: not repainted although it shows`);
+      if (!s.vis && !s.shown) waiting = true;
       if (n > 1) out.push(`${at}: repainted ${n} times`);
     } else if (s.src === 'view') {
       if (!waiting && n) out.push(`${at}: drawn on coming into view with no resize out of view before`);
