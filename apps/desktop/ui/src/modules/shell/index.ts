@@ -227,10 +227,8 @@ function bootIn(app: HTMLElement): void {
   // icons: one set, from the library
   $$('[data-icon]', app).forEach((n) => { n.outerHTML = icon(n.dataset['icon'] ?? ''); });
 
-  /* the floating Notice's place: just above the open view's composer, or above the dock (notices.ts). The layout's observer first, so a new
-     Notice layer has its targets before placeNotice styles it (a later left or bottom transition would slide in from the default) */
-  watchReaders();
-  mountNotices();
+  /* the Notice sits above the open view's composer or the dock (notices.ts); the observer first, so a new Notice has its targets */
+  watchReaders(); mountNotices();
 
   /* Settings: the kit's large dialog in the shell's <dialog> (modules/settings) */
   mountSettings($<HTMLDialogElement>('#hx-settings', app));
@@ -258,8 +256,7 @@ function bootIn(app: HTMLElement): void {
 
   sh.booted = true;
   mountStaged(mountModule, (name) => { try { registered(name)?.prepare?.(); } catch (err) { log.error('module "' + name + '" failed to prepare', err); } });
-  // the boot-mounted readers made outside el()/frag() (the dock) get their targets; later stages build readers through el()
-  publishTargets();
+  publishTargets();   // the dock is made outside el()/frag(); panes mounted later build their readers through el()
   setBeforeEmit(beforeEvent);
   wireIntent(app);
 
