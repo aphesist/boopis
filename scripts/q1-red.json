@@ -5,7 +5,6 @@
     "rust crates/hx-pack": 3.89
   },
   "knip-exports": {
-    "apps/desktop/ui/src/components/layer.ts": 1,
     "apps/desktop/ui/src/components/look.ts": 1,
     "apps/desktop/ui/src/components/orb-states.ts": 1,
     "apps/desktop/ui/src/components/orb-worker/shim.ts": 1,

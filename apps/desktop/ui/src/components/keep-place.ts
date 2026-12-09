@@ -23,7 +23,7 @@ export interface KeepPlace {
 const shown = (sc: HTMLElement): boolean => sc.clientHeight > 0 && sc.clientWidth > 0;
 
 /** whether the person moved `sc` just now (a wheel, a key, a press or a drag on it), as against the view or the engine scrolling it */
-export function userScrolls(sc: HTMLElement): { now(): boolean; off(): void } {
+function userScrolls(sc: HTMLElement): { now(): boolean; off(): void } {
   let at = -Infinity;
   const touch = (): void => { at = performance.now(); };
   const evs = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const;
