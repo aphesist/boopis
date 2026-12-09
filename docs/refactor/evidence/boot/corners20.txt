@@ -1,0 +1,21 @@
+run 1 exit 0 25/25 pass load 13.91 13.27 0 fails
+run 2 exit 0 25/25 pass load 13.27 18.81 0 fails
+run 3 exit 0 25/25 pass load 18.81 18.80 0 fails
+run 4 exit 0 25/25 pass load 18.80 18.93 0 fails
+run 5 exit 0 25/25 pass load 18.93 21.24 0 fails
+run 6 exit 0 25/25 pass load 21.24 15.59 0 fails
+run 7 exit 0 25/25 pass load 15.59 17.38 0 fails
+run 8 exit 0 25/25 pass load 17.38 16.29 0 fails
+run 9 exit 0 25/25 pass load 16.29 15.28 0 fails
+run 10 exit 0 25/25 pass load 15.28 14.22 0 fails
+run 11 exit 0 25/25 pass load 14.22 14.44 0 fails
+run 12 exit 0 25/25 pass load 14.44 10.49 0 fails
+run 13 exit 0 25/25 pass load 10.49 7.58 0 fails
+run 14 exit 0 25/25 pass load 7.58 6.19 0 fails
+run 15 exit 0 25/25 pass load 6.19 12.48 0 fails
+run 16 exit 0 25/25 pass load 12.48 14.89 0 fails
+run 17 exit 0 25/25 pass load 14.89 17.12 0 fails
+run 18 exit 0 25/25 pass load 17.12 18.20 0 fails
+run 19 exit 0 25/25 pass load 18.20 17.74 0 fails
+run 20 exit 0 25/25 pass load 17.74 14.36 0 fails
+ALL DONE

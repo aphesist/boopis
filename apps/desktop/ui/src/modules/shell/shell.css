@@ -58,6 +58,8 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 .bt-room::after { --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
 .hx.is-booting, .hx.is-booting *, .hx.is-resizing, .hx.is-resizing * { transition: none !important; }
 .hx:is(.is-booting, .is-resizing) .bt-room::after { transition: none !important; }
+/* while the shell mounts what the first frame shows and the dock's orbs get their first frame (stages.ts): never drawn half made */
+.hx.is-veiled { opacity: 0; }
 :where(.hx) button { font: inherit; color: inherit; }
 /* base rules at zero specificity, so a module's own styling always wins */
 

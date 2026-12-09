@@ -25,6 +25,7 @@ import { firstRun } from './first-run.mjs';
 import { pill } from './pill.mjs';
 import { focusRings } from './focus.mjs';
 import { panes } from './panes.mjs';
+import { firstNeed } from './first-need.mjs';
 import { sweep } from './sweep.mjs';
 
 const require = createRequire(import.meta.url);
@@ -37,8 +38,12 @@ if (want('boot')) {
   const s = scenario(env);
   for (const [w, h] of [[1440, 900], [1920, 1080], [390, 844]]) {
     const page = await s.fresh({ w, h });
-    const r = await page.evaluate(() => ({ tab: __hx.state.tab, orbs: document.querySelectorAll('orb-avatar').length, dock: !!document.querySelector('#hx-dock .dk'), turns: document.querySelectorAll('[data-hx-turn]').length, booting: document.getElementById('hx-app').classList.contains('is-booting') }));
-    check('boot', `boots at ${w}x${h} with no console errors`, page.errors.length === 0 && r.dock && r.turns === 3 && !r.booting && r.orbs > 20, { errors: page.errors, ...r });
+    /* the Bots tab mounts on first need (shell/stages.ts): the app is whole once it is opened */
+    const read = () => page.evaluate(() => ({ tab: __hx.state.tab, orbs: document.querySelectorAll('orb-avatar').length, dock: !!document.querySelector('#hx-dock .dk'), turns: document.querySelectorAll('[data-hx-turn]').length, booting: document.getElementById('hx-app').classList.contains('is-booting'), mounted: document.querySelectorAll('#hx-app [data-module]').length, botsView: !!document.getElementById('hx-view-bots').dataset.module }));
+    const r0 = await read();
+    await page.evaluate(() => { __hx.setState({ tab: 'bots' }); }); await page.waitForTimeout(400);
+    const r = await read();
+    check('boot', `boots at ${w}x${h} with no console errors, the Bots tab on first need`, page.errors.length === 0 && r0.dock && !r0.booting && !r0.botsView && r.botsView && r.turns === 3 && r.orbs > r0.orbs, { errors: page.errors, r0, r });
   }
   await s.close();
 }
@@ -105,6 +110,7 @@ if (want('first-run')) await firstRun(env);
 if (want('pill')) await pill(env);
 if (want('focus')) await focusRings(env);
 if (want('panes')) await panes(env);
+if (want('first-need')) await firstNeed(env);
 if (want('sweep')) await sweep(env);
 if (want('forms')) { await formCards(env); await liveForms(env); await liveRequests(env); }
 

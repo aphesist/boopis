@@ -21,6 +21,11 @@ describe('story: AskCard', () => {
     const first = a.querySelector<HTMLElement>('[data-kit~="Chip"]');
     expect(first?.hasAttribute('data-hold')).toBe(true);
   });
+  it('an answer that cannot act yet says why to a screen reader, not only "dimmed": its reason as its description', () => {
+    const a = put(kit.askCard({ ask: 'Apply the plan?', answers: [{ label: 'Hold to apply', primary: true, hold: true, inert: 'Two members have problems' }] }));
+    const hold = a.querySelector<HTMLElement>('[data-hold]');
+    expect([hold?.getAttribute('aria-disabled'), hold?.getAttribute('aria-description')]).toEqual(['true', 'Two members have problems']);
+  });
   it('answered, it is one row that says what was chosen', () => {
     const a = put(kit.askCard({ ask: 'Run the tests?', state: 'answered', receipt: 'Allowed once' }));
     expect(a.dataset['state']).toBe('answered');

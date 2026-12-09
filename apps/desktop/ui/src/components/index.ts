@@ -36,7 +36,7 @@ export type { ClusterPlace, StackOpts } from './stack';
 /** the avatar stack as an element (the lab's specimens) */
 export const stackOf = (o: StackOpts): HTMLElement => frag(stack(o));
 export { holdOutsideDock, releaseOutsideDock } from './orb-runtime';
-export { orbState, setupOrbs } from './orb-worker/host';
+export { orbsDrawn, orbState, setupOrbs } from './orb-worker/host';
 export { FACE_SCALE_MAX, REST_REACTION } from './orb-pose';
 
 /* a model's mark and name: `modelMark(ref, opts)` draws the mark; its properties read the family and the name from a model id */

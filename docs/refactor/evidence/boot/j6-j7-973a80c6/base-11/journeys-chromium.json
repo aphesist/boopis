@@ -1,0 +1,63 @@
+{
+ "when": "2026-12-06T01:59:28.325Z",
+ "engine": "chromium 158.0.8127.36",
+ "window": "1800x1125 at 2x",
+ "repeat": 1,
+ "passes": [
+  "timing"
+ ],
+ "variants": {
+  "baseline": {
+   "j6": {
+    "timing": {
+     "runs": 1,
+     "frames": 278,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 33.4,
+     "max": 66.6,
+     "over16": 10,
+     "over20": 10,
+     "pctOver": 3.6,
+     "overMs": 199.8,
+     "fps": 57.5,
+     "scriptMsPerFrame": 0.87,
+     "taskMsPerFrame": 7.72,
+     "layoutMsPerFrame": 0.34,
+     "styleMsPerFrame": 2.2,
+     "wallMs": 4884,
+     "long": {
+      "count": 1,
+      "max": 64
+     },
+     "label": "J6 open and close the bot panel from the title pill (kai, a notice up; x2)"
+    }
+   },
+   "j7": {
+    "timing": {
+     "runs": 1,
+     "frames": 216,
+     "p50": 16.7,
+     "p95": 33.3,
+     "p99": 50,
+     "max": 50.1,
+     "over16": 19,
+     "over20": 19,
+     "pctOver": 8.8,
+     "overMs": 382.7,
+     "fps": 54.2,
+     "scriptMsPerFrame": 1.24,
+     "taskMsPerFrame": 4.86,
+     "layoutMsPerFrame": 0.07,
+     "styleMsPerFrame": 1.1,
+     "wallMs": 4049,
+     "long": {
+      "count": 1,
+      "max": 53
+     },
+     "label": "J7 collapse the sidebar to the rail and back, by its button (x2)"
+    }
+   }
+  }
+ }
+}

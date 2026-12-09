@@ -2,16 +2,16 @@
    the dock slot, the command palette, the account menu, Settings, tooltips and the keyboard. It mounts each registered
    module into its slot (a module that throws leaves a plain notice in its slot, never fabricated content).
    Layout contract: see layout.ts. Keymap: keymap.ts. */
-import { emit, on } from '../../core/bus';
+import { emit, on, setBeforeEmit } from '../../core/bus';
 import { $, $$, isMac } from '../../core/dom';
 import { ariaKeys } from '../../core/keys';
 import { logger } from '../../core/log';
-import { callProvided, registered, SLOTS, viewHasDetails } from '../../core/registry';
+import { callProvided, registered, viewHasDetails } from '../../core/registry';
 import type { SlotName } from '../../core/registry';
-import { followScheme, followWindowWidth, prefs, setMounting, setState, setStateHooks, state, toggle, urlQuery } from '../../core/state';
+import { followScheme, followWindowWidth, prefs, setState, setStateHooks, state, toggle, urlQuery } from '../../core/state';
 import { loadLook, TABS } from '../../core/settings';
 import type { Tab } from '../../core/types';
-import { icon, kit, popover, squircle } from '@boopis/ui';
+import { icon, kit, orbsDrawn, popover, squircle } from '@boopis/ui';
 import { applyChromePrefs, drawChrome, drawSideFoot, drawSideHead, drawSideLists, fitChrome, selectTab, syncV7Theme } from './chrome';
 import { mountSettings } from '../settings';
 import { applyLook } from '../../styles/v7-look';
@@ -31,6 +31,8 @@ import { closePalette, openPalette, renderPalette, resetActive, runPal } from '.
 import { cycleRegion, focusRegion, leaderActive, leaderKey, nextAttention, regionOf, rememberFocus, startLeader } from './regions';
 import { getLayout } from '../../core/state';
 import { probeHiddenStyle, stylesHidden } from '../../core/panes';
+import { beforeEvent, mountShown, mountStaged, REVEAL_WAIT_MS, veiled, wireIntent } from './stages';
+export { mountRest } from './stages';
 /* drawn corners (DESIGN-SYSTEM.md section 8): the shell's surfaces; sheets and menus float, so they are surfaces */
 squircle.auto('.hx-goto', { mode: 'surface' });
 
@@ -207,6 +209,10 @@ export function boot(): void {
   if (sh.booted) return;
   const app = $('#hx-app');
   sh.app = app;
+  /* nothing shows until what the first frame shows is mounted and the dock's orbs have their first frame (stages.ts) */
+  veiled(app, () => { bootIn(app); });
+}
+function bootIn(app: HTMLElement): void {
   // the floating chrome, the sidebar's head and foot: the v7 kit (chrome.ts)
   drawChrome(app);
   drawSideLists(app);
@@ -248,22 +254,28 @@ export function boot(): void {
   wire();
 
   sh.booted = true;
-  setMounting(true);
-  for (const name of SLOTS) mountModule(name);
-  setMounting(false);
+  mountStaged(mountModule, (name) => { try { registered(name)?.prepare?.(); } catch (err) { log.error('module "' + name + '" failed to prepare', err); } });
+  setBeforeEmit(beforeEvent);
+  wireIntent(app);
 
   emit('hx:state', { state, changed: ['tab', 'left', 'right', 'dock', 'theme', 'orbGrow', 'dockCentred', 'dockCompact'], initial: true });
   emit('hx:tab', { tab: state.tab, initial: true });
   syncDetails();
   layoutNow(false);
-  requestAnimationFrame(() => requestAnimationFrame(() => { app.classList.remove('is-booting'); emit('hx:ready', { state }); }));
+  /* under the first run's page the app shows only as that page fades: waiting for the orbs there held the page longer, a frame over
+     20 ms each in WebKitGTK on the CPU (J12), so the shell goes two frames after boot, as before */
+  const covered = !!document.querySelector('.hx-first-run');
+  void (covered ? new Promise<void>((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }) : orbsDrawn($('#hx-dock', app), REVEAL_WAIT_MS)).then(() => {
+    /* the frames spent veiled already let the first styles settle: motion comes on with the reveal */
+    app.classList.remove('is-veiled', 'is-booting'); emit('hx:ready', { state });
+  });
   if (document.fonts && document.fonts.ready) void document.fonts.ready.then(() => queueLayout(false));
 }
 
 function wire(): void {
   const app = sh.app, el = els();
   setStateHooks({
-    apply: () => applyState(),
+    apply: () => { mountShown(); applyState(); },
     after: (changed, patch) => {
       if (changed.includes('tab') && !patch._fromHistory) pushHistory({ tab: state.tab, sel: sh.selection[state.tab] });
       if (changed.some((k) => k === 'left' || k === 'right' || k === 'dock' || k === 'tab')) queueLayout(true);

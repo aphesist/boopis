@@ -203,6 +203,7 @@ export function unbind(el: Element): void {
 /** draw now the shapes under root its observer never measured (a pane that was not rendered: shell `land`, L-code-39); every read first,
     then every write. Whether it measured any (one it leaves to the browser counts too) */
 function settle(root: Element): boolean {
+  scan(root);   /* a pane mounted in this task (on first need, shell/stages.ts): its shapes are bound before the observer would */
   const todo: Array<[HTMLElement, State]> = [];
   for (const el of root.querySelectorAll<HTMLElement>('[data-sq-mode]')) {
     const s = state.get(el);
