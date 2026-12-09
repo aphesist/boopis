@@ -15,7 +15,7 @@ beforeEach(() => {
   b = document.querySelector('button') as HTMLButtonElement;
   tooltip.enable(); tooltip.hide();
 });
-afterEach(() => { tooltip.hide(); vi.useRealTimers(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
+afterEach(() => { delete document.documentElement.dataset['modality']; tooltip.hide(); vi.useRealTimers(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
 
 describe('a tooltip through a resize', () => {
   it('a tip the keyboard\'s focus holds hides at the resize and comes back once it has drawn', async () => {
@@ -47,10 +47,22 @@ describe('a tooltip through a resize', () => {
   });
   it('a tip whose control lost the keyboard\'s focus while the window settled stays hidden', async () => {
     b.focus(); await frames();
+    expect(tip()).not.toBeNull();   /* shown before the flip, so the null below is the recheck's */
     window.dispatchEvent(new Event('resize'));
     document.documentElement.dataset['modality'] = 'pointer';
     await frames();
     expect(tip()).toBeNull();
-    delete document.documentElement.dataset['modality'];
+  });
+  it('a key while the window settles leaves nothing behind: the next resize brings the tip back', async () => {
+    b.focus(); await frames();
+    window.dispatchEvent(new Event('resize'));
+    await vi.advanceTimersByTimeAsync(50);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+    await frames();
+    expect(tip()).toBeNull();
+    b.blur(); b.focus(); await frames();
+    expect(tip()).not.toBeNull();
+    window.dispatchEvent(new Event('resize')); await frames();
+    expect(tip()?.textContent).toContain('The terms of each lab');
   });
 });

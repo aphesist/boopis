@@ -121,4 +121,24 @@ describe('keeping the reader\'s place through a resize', () => {
     Object.assign(g, { w: 390, h: 636, content: 2400, at: 1300 }); resize(body);
     expect(body.scrollTop).toBe(400);
   });
+  /* a view that draws itself and puts its own end in view is reported to keepPlace (mark()): a report that came first, with the thread
+     at its top, must not stand as the place */
+  const placedByView = async (sc: () => HTMLElement, open: () => void): Promise<void> => {
+    open();
+    const el = sc(), g = { w: 1140, h: 844, content: 1986 };
+    layOut(el, g);
+    for (const o of watching) if (o.targets.includes(el)) o.f([{ target: el }]);   /* the first report: the thread at its top */
+    await flush();   /* the view's own placing at the end */
+    expect(el.scrollTop).toBe(1986 - 844);
+    Object.assign(g, { w: 390, h: 788, content: 2865 }); resize(el);
+    expect(el.scrollTop).toBe(2865 - 788);
+  };
+  it('a bot\'s chat that places itself at its end keeps that end through a resize', async () => {
+    mount();
+    await placedByView(() => S.scroll as HTMLElement, () => { emit('hx:bot-select', { id: 'atlas', from: 'test' }); });
+  });
+  it('a room that places itself at its end keeps that end through a resize', async () => {
+    mount();
+    await placedByView(() => q('.bt-group .bt-scroll'), () => { q('.bt-group-rows [data-kit~="ListRow"]').click(); });
+  });
 });

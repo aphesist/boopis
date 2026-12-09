@@ -67,4 +67,13 @@ describe('the session\'s thread through a resize', () => {
     Object.assign(g, { w: 800, content: 3000, at: 1200 }); report(sc, col); frames();
     expect(sc.scrollTop).toBe(1000);
   });
+  it('a reader at the end is not pulled off it by the anchor, in that frame or the next, while the turn moves', () => {
+    turn.focus({ preventScroll: true });
+    Object.assign(g, { at: 2500 });
+    scrolled(2400);   /* at the end, the focused turn in view 100 below the top */
+    Object.assign(g, { w: 390, content: 5000, at: 4000 }); report(sc, col);
+    expect(sc.scrollTop).toBe(4400);
+    frames();
+    expect(sc.scrollTop).toBe(4400);
+  });
 });

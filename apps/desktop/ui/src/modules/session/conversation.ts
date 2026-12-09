@@ -714,8 +714,8 @@ export function mountView(root: HTMLElement): void {
   root.replaceChildren(frame);
   VIEW.col.addEventListener('keydown', onTurnKey);
   VIEW.col.addEventListener('contextmenu', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]'); if (t && !(e.target as Element).closest('a, input, textarea, [contenteditable="true"]') && openTurnMenu(t)) e.preventDefault(); });
-  /* a reader at the thread's end stays there, in the same frame, while what is drawn grows (a reply streaming, a resize); one who scrolled
-     up keeps the turn at the view's top through a resize (keepPlace, L-scroll-16). The end is where the reader left it, read on every scroll */
+  /* a reader at the end stays there in the same frame as the thread grows; one who scrolled up keeps their turn (keepPlace, L-scroll-16).
+     The end is read on every scroll */
   let pinned = true;
   scroller.addEventListener('scroll', () => { pinned = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4; }, { passive: true });
   keepPlace(scroller, { hold: () => pinned }); if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const sc = VIEW.scroll; if (pinned && sc) sc.scrollTop = sc.scrollHeight; }).observe(VIEW.col);

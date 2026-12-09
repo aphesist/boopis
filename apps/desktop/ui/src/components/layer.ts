@@ -34,11 +34,14 @@ export function closeLayer(returnFocus?: boolean): void {
 /** `fn` once the window has stopped resizing and `anchor` has stood still for two frames (the shell's columns and a scroller keeping its
  *  place settle after the last resize), in a read pass after that frame's writes; a press or a key in the meantime drops it (L-scroll-16) */
 let settle = 0, settling: Array<{ fn: () => void; anchor: Element }> = [], round = 0;
-const drop = (): void => { clearTimeout(settle); settling = []; round++; window.removeEventListener('pointerdown', drop, true); window.removeEventListener('keydown', drop, true); };
+/* restart is module-level so drop() can remove it: a stale one would clear the next round's timer and leave it never to fire */
+let still: (left: number, last: string, same: number) => void = () => {};
+const restart = (): void => { clearTimeout(settle); settle = window.setTimeout(() => { window.removeEventListener('resize', restart); still(60, '', 0); }, 120); };
+const drop = (): void => { clearTimeout(settle); settling = []; round++; window.removeEventListener('resize', restart); window.removeEventListener('pointerdown', drop, true); window.removeEventListener('keydown', drop, true); };
 export function afterResize(anchor: Element, fn: () => void): void {
   settling.push({ fn, anchor });
   const mine = round;
-  const still = (left: number, last: string, same: number): void => {
+  still = (left: number, last: string, same: number): void => {
     write(() => { read(() => {
       if (mine !== round || !settling.length) return;
       const key = settling.map((x) => { const r = x.anchor.getBoundingClientRect(); return r.left + ',' + r.top + ',' + r.width; }).join(';');
@@ -48,7 +51,6 @@ export function afterResize(anchor: Element, fn: () => void): void {
       for (const x of all) x.fn();
     }); });
   };
-  const restart = (): void => { clearTimeout(settle); settle = window.setTimeout(() => { window.removeEventListener('resize', restart); still(60, '', 0); }, 120); };
   if (settling.length === 1) { window.addEventListener('resize', restart); window.addEventListener('pointerdown', drop, true); window.addEventListener('keydown', drop, true); }
   restart();
 }

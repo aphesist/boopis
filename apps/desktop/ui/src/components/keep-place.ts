@@ -75,6 +75,7 @@ export function keepPlace(sc: HTMLElement, o: KeepPlaceOpts = {}): KeepPlace {
       if (theirs) { named = false; busy = false; mark(); return; }
       if (busy || sc.clientWidth !== w || sc.clientHeight !== h || sc.scrollTop === own) return;
       if (atEnd && sc.scrollHeight - sc.scrollTop - sc.clientHeight >= slack) return;
+      if (o.hold?.()) return;   /* the end is followed by the view: no walk of the turns on every streaming frame */
       mark();
     });
   };

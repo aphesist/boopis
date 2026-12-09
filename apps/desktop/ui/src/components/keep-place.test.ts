@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /* keepPlace on a scroller with a laid-out size: the reader's end and the element at the view's top hold through a resize, a scroll the
-   engine makes with the new size never moves the place, and a scroller that is not rendered keeps it until it is shown (L-scroll-16) */
+   engine makes with the new size never moves the place, and a scroller that is not rendered drops it: shown again, the view places itself (L-scroll-16) */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keepPlace } from './keep-place';
 
