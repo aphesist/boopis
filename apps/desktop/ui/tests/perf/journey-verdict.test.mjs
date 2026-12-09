@@ -1,7 +1,7 @@
 /* Q4's A/B rules (journey-verdict.mjs, L-code-27). node --test tests/perf/journey-verdict.test.mjs; CI runs it in the checks job. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { metricsFor } from './journey-goals.mjs';
+import { GOALS, g3, metricsFor, noData } from './journey-goals.mjs';
 import { BOTH, CAP, NOISE, REAL, baselineHashOf, goalVerdict, nextStreak, numberVerdict, passesFor, pickJourneys, restartNote, verdicts } from './journey-verdict.mjs';
 
 const r = (s) => s.split(' ');
@@ -179,4 +179,20 @@ test('a deleted baseline resets once, then holds; an unknown hash keeps the stor
   assert.deepEqual(nextStreak(prev, clean, false, null, false, undefined), { goals: 3, numbers: 3, runs: 6, baseline: 'aaa' });
   assert.equal(restartNote(prev, undefined), '');
   assert.equal(baselineHashOf(null), null);
+});
+
+test('a gate with no data reads unknown, "no data", never a pass or a fail (L-code-62)', () => {
+  /* J4's run when the scroller did not scroll: travel 0, no step measured */
+  const none = { timing: { runs: 3, g3: { travel: [0, 0], frames: 0, changed: 0, sharePct: null, medianStep: 0, maxStep: 0, maxOverMedian: null } } };
+  assert.equal(GOALS.G3(none), 'unknown');
+  assert.match(g3(none)[0], /^no data/);
+  /* a median of 0 with moved frames is no data too (null <= 2 is true in JS: it used to pass) */
+  assert.equal(GOALS.G3({ timing: { runs: 1, g3: { sharePct: 100, maxOverMedian: null, travel: [5] } } }), 'unknown');
+  assert.equal(GOALS.G3({ timing: { runs: 1, g3: { sharePct: 100, maxOverMedian: 1.5 } } }), 'pass');
+  assert.equal(GOALS.G3({ timing: { runs: 1, g3: { sharePct: 100, maxOverMedian: 2.9 } } }), 'fail');
+  /* a held number the baseline has and the run lacks */
+  assert.equal(noData('g3', none, 1.5), true);
+  assert.equal(noData('g3', { timing: { runs: 1, g3: { maxOverMedian: 1.2 } } }, 1.5), false);
+  assert.equal(noData('g4', none, 0), false);
+  assert.equal(noData('g3', {}, 1.5), false);
 });

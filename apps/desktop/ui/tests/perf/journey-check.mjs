@@ -4,7 +4,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GOALS, METRICS, metricsFor, NOT_MEASURED, numbersOf, reportedOf, worse } from './journey-goals.mjs';
+import { GOALS, METRICS, metricsFor, noData, NOT_MEASURED, numbersOf, reportedOf, worse } from './journey-goals.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -117,6 +117,7 @@ function judge(base, b, r, eng) {
     const was = b.numbers[n]; if (!was || !base[n]) continue;
     for (const [m, v0] of Object.entries(was)) {
       if (!metricsFor(eng, n).includes(m)) continue;
+      if (noData(m, base[n], v0)) { const t = `${n} ${m}: no data now, baseline ${v0}`; o.findings.push(t); item(n, 'goal', m, { state: 'error', src: 'hard', text: t }); continue; }
       const v = METRICS[m].get(base[n]); if (typeof v !== 'number') continue;
       const u = METRICS[m].unit, w = worse(m, v0, v, base[n]);
       if (w.worse) {

@@ -22,8 +22,10 @@ export function g2(j) {
   const snap = g.maxSnap === undefined ? 'snap unknown (old report)' : g.worstSnap ? 'worst snap ' + g.worstSnap : 'no snap';
   return [`steps min ${g.minSteps}, ${snap}, jump max ${g.maxJump} px, first change frame ${g.maxFirst ?? '-'}, snaps ${g.snaps.length}, late ${g.pops.length}`, ok];
 }
+/* a scroll that measured nothing (no frame moved, or no median step) is no data: unknown, never a pass or a fail (invariant 5) */
 export function g3(j) {
   const g = j.timing && j.timing.g3; if (!g) return ['', undefined];
+  if (g.sharePct == null || g.maxOverMedian == null) return [`no data: no scroll step measured (travel ${(g.travel || []).join('/')} px, ${g.frames} frames)`, null];
   return [`${g.sharePct}% of frames moved, max/median step ${g.maxOverMedian} (${g.maxStep}/${g.medianStep} px)`, g.sharePct >= 90 && g.maxOverMedian <= 2];
 }
 /* the orb drift is exempt (owner, 4 Dec): G4 is judged on everything else; the orbs' own main-thread scheduling is shown beside it */
@@ -61,6 +63,9 @@ export const NOT_MEASURED = {
   'G4 CPU': 'CPU under 1% at rest with six bots in view: J15 counts callbacks, not CPU time (L-code-28)',
   'R10 webkit': 'reduced motion in WebKitGTK: the runner cannot set prefers-reduced-motion (L-code-25)'
 };
+
+/* a held timing number the baseline has but this run did not measure: no data, a finding. g4 comes from the rest pass, which a run may skip */
+export const noData = (m, j, was) => typeof was === 'number' && m !== 'g4' && !!tm(j) && typeof METRICS[m].get(j) !== 'number';
 
 /* the numbers Q4 holds, each with its noise floor: a regression is over 10% AND over the floor (README.md, "Q4 in CI") */
 const tm = (j) => (j && j.timing && j.timing.runs ? j.timing : null);

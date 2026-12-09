@@ -70,7 +70,8 @@
         'and the property test splits windows five thousand ways. ';
       for (let i = 0; i < 30; i++) ss.send('s2', (i % 3 ? long : long + long) + '(' + (i + 1) + ')', { model: 'sonnet 5.5', governed: false, smart: false, assume: [] });
       ss.stop('s2');
-      tap(need('#hx-list-session .k7-lrow:nth-child(2)')); await sleep(1500);
+      /* by id: s1 sits under Needs you now, so a position picks another session */
+      tap(need('#hx-list-session .k7-lrow[data-id="s2"]')); await sleep(1500);
     },
     run: async () => {
       const sc = need('#hx-view-session .ss-scroll');
