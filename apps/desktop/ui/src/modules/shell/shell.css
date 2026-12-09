@@ -5,10 +5,8 @@
    Layout moves run on registered custom properties set by shell.js, so sidebars, views, corners, composer and
    dock travel on one curve. */
 
-/* None of them inherits. The shell publishes each target as a plain custom property, `--hx-<name>-to` (set once per change on
-   #hx-app), and an element that uses one declares its own copy and transitions it: `--hx-<name>: var(--hx-<name>-to)`.
-   A frame of the travel then restyles those few elements. An inherited animated property on .hx restyled the whole page
-   on every frame of every dock morph and sidebar move (measured: 3.7 ms of a 7.8 ms Chromium frame): STANDARDS section 6. */
+/* None of these inherits (STANDARDS section 6): each user declares `--hx-<name>: var(--hx-<name>-to)` and transitions its own copy.
+   The targets, `--hx-<name>-to`, do not inherit either; layout.ts writes them on their readers (L-code-56, ADR-0025). */
 @property --hx-side-w     { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --hx-view-left  { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --hx-view-right { syntax: "<length>"; inherits: false; initial-value: 0px; }
@@ -18,6 +16,14 @@
 @property --hx-right-vw   { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --hx-dock-space { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --hx-shift      { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --hx-side-w-to     { syntax: "*"; inherits: false; }
+@property --hx-view-left-to  { syntax: "*"; inherits: false; }
+@property --hx-view-right-to { syntax: "*"; inherits: false; }
+@property --hx-center-x-to   { syntax: "*"; inherits: false; }
+@property --hx-col-left-to   { syntax: "*"; inherits: false; }
+@property --hx-col-w-to      { syntax: "*"; inherits: false; }
+@property --hx-right-vw-to   { syntax: "*"; inherits: false; }
+@property --hx-dock-space-to { syntax: "*"; inherits: false; }
 
 html, body { height: 100%; }
 /* the window's ground (owner test 1, QA G6): the body is a v7 root (index.html) and takes the theme the app saved (public/early-theme.js puts it on the body,
@@ -46,18 +52,20 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 .hx-side { --hx-side-w: var(--hx-side-w-to); transition: --hx-side-w var(--dur-3) var(--spring); }
 .hx-right { --hx-right-vw: var(--hx-right-vw-to); }
 .hx-view { --hx-view-left: var(--hx-view-left-to); --hx-view-right: var(--hx-view-right-to); }
-:is(.bt-scroll, .bt-new-scroll, .ss-col, .ssr-strip, .hx-stub-empty, .ss-frame > .k7-sframe__edges) { --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
+:is(.bt-scroll, .bt-new-scroll, .ss-col, .hx-stub-empty, .ss-frame > .k7-sframe__edges) { --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
 :is(.bt-col, .bt-new-col) { --hx-col-w: var(--hx-col-w-to); --hx-col-left: var(--hx-col-left-to); --hx-view-left: var(--hx-view-left-to); transition: --hx-col-w var(--dur-3) var(--spring), --hx-col-left var(--dur-3) var(--spring), --hx-view-left var(--dur-3) var(--spring); }
 .bt-composer-zone { --hx-center-x: var(--hx-center-x-to); --hx-col-w: var(--hx-col-w-to); --hx-view-left: var(--hx-view-left-to); --hx-dock-space: var(--hx-dock-space-to);
   transition: --hx-center-x var(--dur-3) var(--spring), --hx-col-w var(--dur-3) var(--spring), --hx-view-left var(--dur-3) var(--spring), --hx-dock-space var(--dur-3) var(--spring); }
 .ss-composer { --hx-center-x: var(--hx-center-x-to); --hx-col-w: var(--hx-col-w-to); --hx-dock-space: var(--hx-dock-space-to);
   transition: --hx-center-x var(--dur-3) var(--spring), --hx-col-w var(--dur-3) var(--spring), --hx-dock-space var(--dur-3) var(--spring); }
 .ss-col { --hx-col-w: var(--hx-col-w-to); transition: --hx-dock-space var(--dur-3) var(--spring), --hx-col-w var(--dur-3) var(--spring); }
-.hx-stub-composer { --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
-/* the room's ground strip under the composer (bots.css) is a pseudo-element: a registered property is not inherited, so it animates its own copy of the dock's lift */
-.bt-room::after { --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
+/* the room's ground strip under the composer (bots.css) is a pseudo-element: a registered property is not inherited, so it animates its own copy of the dock's lift,
+   from the target written on its room */
+.bt-room::after { --hx-dock-space-to: inherit; --hx-dock-space: var(--hx-dock-space-to); transition: --hx-dock-space var(--dur-3) var(--spring); }
 .hx.is-booting, .hx.is-booting *, .hx.is-resizing, .hx.is-resizing * { transition: none !important; }
 .hx:is(.is-booting, .is-resizing) .bt-room::after { transition: none !important; }
+/* while the shell mounts what the first frame shows and the dock's orbs get their first frame (stages.ts): never drawn half made */
+.hx.is-veiled { opacity: 0; }
 :where(.hx) button { font: inherit; color: inherit; }
 /* base rules at zero specificity, so a module's own styling always wins */
 
@@ -202,7 +210,6 @@ html[data-right-tools] :is(.hx, .hx-probe) { --right-w: min(520px, 100vw); }   /
 
 /* ───────────── placeholders: shown only when a module never registered (the kit's EmptyState) ───────────── */
 .hx-stub { position: absolute; inset: 0; color: var(--text); }   /* a ScrollFrame */
-.hx-stub-composer { position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--hx-dock-space) + var(--composer-gap)); width: min(var(--composer-w), calc(100% - 48px)); }
 .hx-stub-empty { position: absolute; inset: 0 0 var(--hx-dock-space); display: grid; place-content: center; justify-items: center; }
 
 /* ───────────── narrow windows ───────────── */

@@ -10,6 +10,8 @@ export type SlotName = (typeof SLOTS)[number];
 export interface UiModule {
   /** `root` is the slot element; the shell owns it and its placeholder if the module throws */
   mount(root: HTMLElement): void;
+  /** for a slot mounted on first need: what must run from boot all the same (cheap, no DOM), such as counting what needs the user */
+  prepare?(): void;
 }
 
 const registry = new Map<SlotName, UiModule>();
@@ -75,3 +77,20 @@ export interface DockApi {
 let dockApi: DockApi | null = null;
 export const setDockApi = (a: DockApi): void => { dockApi = a; };
 export const getDockApi = (): DockApi | null => dockApi;
+
+/* ───────── who needs you, per tab (F8): each module answers from the store, so a tab not mounted yet answers too ───────── */
+export interface NeedsSource {
+  /** the bots or sessions that need you, in the tab's order (the store's, never the DOM's) */
+  ids(): string[];
+  /** brings one forward in its tab (the tab mounted, shown, the bot or session open) */
+  open(id: string): void;
+  /** after open: its waiting parts as drawn, in the order F8 visits them (empty while not drawn yet) */
+  parts(id: string): HTMLElement[];
+  /** its row in the sidebar (F8 falls back to it, where it shows) */
+  row(id: string): HTMLElement | null;
+  /** the bot or session the tab has drawn now, if any (F8 goes on from it when the person opened it) */
+  shown(): string | null;
+}
+const needs = new Map<'session' | 'bots', NeedsSource>();
+export const provideNeeds = (tab: 'session' | 'bots', src: NeedsSource): void => { needs.set(tab, src); };
+export const needsOf = (tab: 'session' | 'bots'): NeedsSource | null => needs.get(tab) ?? null;

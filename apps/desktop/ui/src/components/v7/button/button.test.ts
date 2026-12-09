@@ -58,6 +58,17 @@ describe('scene: Button', () => {
     b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     expect(n).toBe(1);
   });
+  it('an aria-disabled hold keeps its focus but never fires: not by Enter twice, not by holding', () => {
+    vi.useFakeTimers();
+    const b = put(kit.button({ label: 'Hold to apply', hold: true }));
+    b.setAttribute('aria-disabled', 'true');
+    let n = 0; b.addEventListener('ui:commit', () => { n++; });
+    for (let k = 0; k < 2; k++) b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    b.dispatchEvent(new PointerEvent('pointerdown', { button: 0 }));
+    vi.advanceTimersByTime(1500);
+    expect([n, b.hasAttribute('data-armed'), b.hasAttribute('data-holding')]).toEqual([0, false, false]);
+    vi.useRealTimers();
+  });
 });
 
 describe('story: Button, the rule (docs/kit/RULES.md section 8)', () => {

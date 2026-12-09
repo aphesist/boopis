@@ -371,7 +371,7 @@ function renderCard(b: Bot, m: ApprovalMessage): HTMLElement {
       variant: editing ? 'form' : 'standalone', state: 'needs', bot: { ...asker, state: 'needs' }, who: asker.name + ' asks', ask: m.data.title || 'Approve this step',
       ...(m.data.rule ? { rule: m.data.rule } : m.data.quote ? { sub: m.data.quote } : {}), ...(!editing && text ? { command: text } : {}),
       ...(editing ? { fields: kit.html.field({ id: 'bt-edit-' + m.id, kind: 'multiline', mono: true, rows: Math.min(8, Math.max(2, value.split('\n').length)), value, ariaLabel: 'The request, edited', attrs: { 'data-edited': '' } }) } : {}),
-      answers: approvalAnswers(editing)
+      answers: approvalAnswers(editing), attrs: { 'data-wait-key': 'ask:' + m.id }   /* F8 knows it across a redraw */
     });
     card.addEventListener('ui:commit', () => {
       if (!editing) { resolveCard(b.id, m, 'approve'); return; }

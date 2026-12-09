@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { emit, off, on, resetBus } from './bus';
+import { emit, off, on, resetBus, setBeforeEmit } from './bus';
 
 afterEach(() => resetBus());
 
@@ -38,5 +38,17 @@ describe('the typed event bus', () => {
     on('hx:tab', () => calls.push(2));
     emit('hx:tab', { tab: 'session' }); emit('hx:tab', { tab: 'session' });
     expect(calls).toEqual([1, 2, 2]);
+  });
+});
+
+describe('setBeforeEmit', () => {
+  it('runs before the handlers are read, so a part it mounts gets the event, exactly once', () => {
+    const got: string[] = [];
+    let mounted = false;
+    setBeforeEmit((type) => { if (type === 'hx:bot-select' && !mounted) { mounted = true; on('hx:bot-select', (d) => { got.push(String(d.id)); }); } });
+    emit('hx:bot-select', { id: 'kai', from: 'test' });
+    emit('hx:bot-select', { id: 'nina', from: 'test' });
+    setBeforeEmit(null);
+    expect(got).toEqual(['kai', 'nina']);
   });
 });

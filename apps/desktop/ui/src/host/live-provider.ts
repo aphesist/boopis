@@ -9,6 +9,7 @@ import { logger } from '../core/log';
 import { createMockProvider } from '../data/mock-provider';
 import type { DataProvider, EngineSource, EngineState, SessionsSource, WaitsEvent, WaitsSource } from '../data/provider';
 import { emitter, feed, store } from '../data/store';
+import { needsFrom } from '../data/needs';
 import type { AgentTurn, BlankData, CouncilChoice, BlankWait, ConversationEvent, FormStatus, FormWait, SendMeta, SessionSummary, Turn, User, UserTurn, Wait, WaitOutcome, LaterFeature } from '../data/types';
 import { readFlag } from '../core/settings';
 import { createDetails } from './live/details';
@@ -342,10 +343,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   const waitList: Wait[] = [];
   /* the session each wait belongs to: a session with one shows "Needs you" in the list (QA B9, board S17), as a bot does */
   const waitOwner = new Map<string, string>();
-  const needsOf = (uiId: string): 'approval' | 'question' | null => {
-    const mine = waitList.filter((w) => waitOwner.get(w.id) === uiId);
-    return mine.some((w) => w.kind === 'approval') ? 'approval' : mine.length ? 'question' : null;
-  };
+  const needsOf = (uiId: string): 'approval' | 'question' | null => needsFrom(waitList.filter((w) => waitOwner.get(w.id) === uiId));
   function syncNeeds(uiId: string): void {
     const needs = needsOf(uiId);
     list.update((l) => l.map((s) => { if (s.id !== uiId || (s.needs ?? null) === needs) return s; const { needs: _was, ...rest } = s; return needs ? { ...rest, needs } : rest; }));

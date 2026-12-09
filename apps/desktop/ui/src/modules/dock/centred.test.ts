@@ -2,7 +2,7 @@
 /* "Keep the dock centred in the window" (owner, 22 November 2026: "put an option that centralizes the dock and makes sure it doesn't
    move with the other bars/animations"), in a real engine with the system's own stylesheets: the shell's registered properties
    (shell.css) and the dock's (dock.css). A sidebar that opens, closes or turns into a rail publishes a new centre line
-   (--hx-center-x-to on the app's root, modules/shell/layout.ts); on the column the dock follows it, centred in the window it
+   (--hx-center-x-to, written on the dock's anchor by modules/shell/layout.ts); on the column the dock follows it, centred in the window it
    stays where it is. The room it then fits in is geometry.test.ts; the real app, sidebar and all, is tests/e2e/dock_webkit.py. */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -28,7 +28,7 @@ async function anchors(centred: boolean, lines: readonly number[]): Promise<numb
     const out: number[] = [];
     for (const x of lines) {
       out.push(await page.evaluate(async (cx) => {
-        document.getElementById('hx-app')?.style.setProperty('--hx-center-x-to', cx + 'px');
+        (document.querySelector('.dk') as HTMLElement).style.setProperty('--hx-center-x-to', cx + 'px');
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         return (document.querySelector('.dk') as HTMLElement).getBoundingClientRect().left;
       }, x));

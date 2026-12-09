@@ -1,13 +1,51 @@
-/* Layout: on every change the shell emits `hx:layout` with VIEWPORT coordinates { centerX, colLeft, colWidth, ... }
-   and publishes the targets as plain custom properties on #hx-app (--hx-center-x-to, --hx-col-left-to, --hx-col-w-to,
-   --hx-view-left-to, --hx-view-right-to, --hx-side-w-to, --hx-right-vw-to, --hx-dock-space-to). Each element that uses
-   one (shell.css) animates its own non-inherited copy, --hx-<name>, on the shell's one curve, so a frame of the travel
-   restyles those elements and not the page. OWNER RULE: the dock is always centred with the chatbox. */
+/* Layout: emits `hx:layout` (viewport coordinates) and writes the --hx-*-to targets on the elements that read them, not on #hx-app,
+   so a change restyles those elements, not the page (L-code-56). OWNER RULE: the dock is always centred with the chatbox. */
 import { emit } from '../../core/bus';
-import { $$ } from '../../core/dom';
+import { $$, onMade } from '../../core/dom';
 import { setLayout, state } from '../../core/state';
 import type { Layout, Tab } from '../../core/types';
 import { els, sh } from './ctx';
+
+/* every selector that reads a target (layout.test.ts checks). A reader gets them when el()/frag() builds it, when the modules mount and on each
+   layout; one made otherwise after boot, or by a class change, waits for the next layout (the notice host is watched below) */
+export const READERS: Record<string, string> = {
+  '--hx-side-w-to': '.hx-side',
+  '--hx-view-left-to': '.hx-view, .bt-col, .bt-new-col, .bt-composer-zone',
+  '--hx-view-right-to': '.hx-view',
+  '--hx-center-x-to': '.dk, .hx-bar .k7-chrome, .hx-notify > .k7-notify, .bt-composer-zone, .ss-composer',
+  '--hx-col-left-to': '.bt-col, .bt-new-col',
+  '--hx-col-w-to': '.bt-col, .bt-new-col, .bt-composer-zone, .ss-composer, .ss-col',
+  '--hx-right-vw-to': '.hx-right',
+  /* .bt-room for its ::after, which inherits it */
+  '--hx-dock-space-to': '.bt-scroll, .bt-new-scroll, .bt-room, .bt-composer-zone, .ss-col, .ss-scroll, .ss-composer, .ss-new__zone, .hx-stub-empty, .ss-frame > .k7-sframe__edges, .hx-notify > .k7-notify'
+};
+const ANY = [...new Set(Object.values(READERS).flatMap((s) => s.split(',').map((x) => x.trim())))].join(', ');
+/* the class each reader selector ends in: a cheap test before matches() on every element made or added */
+const KEYS = new Set(ANY.split(',').map((x) => /\.([\w-]+)$/.exec(x.trim())?.[1] ?? ''));
+const maybe = (n: HTMLElement): boolean => { for (const c of n.classList) if (KEYS.has(c)) return true; return false; };
+const KEYSEL = [...KEYS].map((k) => '.' + k).join(', ');   /* classes only: a fast query, matches() then decides */
+const targets: Record<string, string> = {};
+/** the current targets onto one reader */
+function stamp(e: HTMLElement): void {
+  for (const [k, sel] of Object.entries(READERS)) {
+    const v = targets[k];
+    if (v !== undefined && e.style.getPropertyValue(k) !== v && e.matches(sel)) e.style.setProperty(k, v);
+  }
+}
+/* a reader made with el() or frag() takes them as it is made, before a module reads its geometry (a thread scrolled to its end) */
+onMade((n) => { if (maybe(n)) stamp(n); if (n.firstElementChild) for (const e of n.querySelectorAll<HTMLElement>(KEYSEL)) stamp(e); });
+function publish(app: HTMLElement): void { for (const e of app.querySelectorAll<HTMLElement>(KEYSEL)) stamp(e); }
+/** the targets onto every reader now: the shell calls it once the modules are mounted, before they draw and read their scroll heights */
+export function publishTargets(): void { if (sh.app && Object.keys(targets).length) publish(sh.app); }
+/* the one reader made with createElement after boot: the Notice's layer (kit notify), put in the notice host when the first notice shows */
+let watcher: MutationObserver | null = null;
+/** start watching the notice host; the shell calls it before mountNotices() (observers run in the order they were made) */
+export function watchReaders(): void { if (!watcher && sh.app) watch(sh.app); }
+function watch(app: HTMLElement): void {
+  const host = app.querySelector('[data-notify-host]');
+  watcher = new MutationObserver((recs) => { for (const r of recs) for (const n of r.addedNodes) if (n instanceof HTMLElement && maybe(n)) stamp(n); });
+  if (host) watcher.observe(host, { childList: true });
+}
 
 let probes: Record<string, number> = {};
 const insets: Record<Tab, { left: number; right: number }> = { session: { left: 0, right: 0 }, bots: { left: 0, right: 0 } };
@@ -65,7 +103,7 @@ function computeLayout(): Layout {
   const W = app.clientWidth, H = app.clientHeight;
   const r = app.getBoundingClientRect();
   const s = solveLayout({ W, left: state.left, right: state.right, tab: state.tab, dock: state.dock, sb: probes['sb'] || 288, rail: probes['rail'] || 56, rw: probes['right'] || 340, rr: probes['rrail'] ?? 28   /* 0 in v7: the closed details pane keeps no strip */, col: probes['col'] || 720, dockRest: probes['dock'] || 72, dockHeight, inset: insets[state.tab] ?? { left: 0, right: 0 } });
-  const set = (k: string, v: number): void => { app.style.setProperty(k, Math.round(v * 100) / 100 + 'px'); };
+  const set = (k: string, v: number): void => { targets[k] = Math.round(v * 100) / 100 + 'px'; };
   set('--hx-side-w-to', s.sideW);
   set('--hx-view-left-to', s.viewLeft);
   set('--hx-view-right-to', s.rightPush);
@@ -74,7 +112,8 @@ function computeLayout(): Layout {
   set('--hx-col-w-to', s.colWidth);
   set('--hx-right-vw-to', s.rightVW);
   set('--hx-dock-space-to', s.dockSpace);
-  set('--hx-margin-w', s.marginW);
+  publish(app);
+  if (!watcher) watch(app);
   app.dataset['margin'] = s.marginW ? 'on' : 'off';
   app.dataset['leftMode'] = s.leftMode;
   app.dataset['rightMode'] = s.rightMode;
