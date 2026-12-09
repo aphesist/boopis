@@ -82,6 +82,7 @@ const waiting = new Set<OrbInternals>();
 let polling = false;
 /* orbs in a content-visibility:hidden pane are not polled: this observer wakes them when they show */
 let wake: IntersectionObserver | null = null;
+const parked = new Set<OrbInternals>();
 /* only the page has layout to ask: in the orb worker `document` is a shim, so the test is the window's size */
 const onPage = (): boolean => typeof innerWidth === 'number';
 function waitForView(o: OrbInternals): void {
@@ -98,8 +99,8 @@ function drawOnceInView(): void {
         const v = viewOf(o);
         if (v === 'in') { waiting.delete(o); repaint(o); }
         else if (v === 'parked' && typeof IntersectionObserver === 'function') {
-          waiting.delete(o);
-          wake ??= new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { wake?.unobserve(e.target); repaint(e.target as unknown as OrbInternals); } });
+          waiting.delete(o); parked.add(o);
+          wake ??= new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { wake?.unobserve(e.target); parked.delete(e.target as unknown as OrbInternals); repaint(e.target as unknown as OrbInternals); } });
           wake.observe(o);
         }
       } catch { waiting.delete(o); }
@@ -107,6 +108,15 @@ function drawOnceInView(): void {
   } finally {
     polling = waiting.size > 0;
     if (polling) requestAnimationFrame(drawOnceInView);
+  }
+}
+/** a pane is about to show (the shell's landing pass, before its first frame): the orbs in it that wait for their view are drawn now,
+    not by the observer, which reports after the first paint. No layout is read. */
+export function flushParked(root: Element): void {
+  for (const set of [parked, waiting]) for (const o of [...set]) {
+    if (!root.contains(o)) continue;
+    set.delete(o); wake?.unobserve(o);
+    if (o.isConnected) repaint(o);
   }
 }
 /** whether any of the orb's box shows (inside the window and inside every ancestor that clips: scrolls or hides overflow), or is
@@ -146,7 +156,7 @@ export function installOrbRuntime(): boolean {
   };
   const gone = proto['disconnectedCallback'] as ((this: OrbInternals) => void) | undefined;
   proto['disconnectedCallback'] = function disconnected(this: OrbInternals): void {
-    waiting.delete(this); wake?.unobserve(this);
+    waiting.delete(this); parked.delete(this); wake?.unobserve(this);
     gone?.call(this);
   };
   const update = proto._update as (this: OrbInternals, dt: number, now: number) => void;

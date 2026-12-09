@@ -11,7 +11,7 @@ import type { SlotName } from '../../core/registry';
 import { followScheme, followWindowWidth, prefs, setState, setStateHooks, state, toggle, urlQuery } from '../../core/state';
 import { loadLook, TABS } from '../../core/settings';
 import type { Tab } from '../../core/types';
-import { icon, kit, orbsDrawn, popover, squircle } from '@boopis/ui';
+import { flushParked, icon, kit, orbsDrawn, popover, squircle } from '@boopis/ui';
 import { applyChromePrefs, drawChrome, drawSideFoot, drawSideHead, drawSideLists, fitChrome, selectTab, syncV7Theme } from './chrome';
 import { mountSettings } from '../settings';
 import { applyLook } from '../../styles/v7-look';
@@ -47,7 +47,7 @@ function setActive_(node: HTMLElement, on0: boolean): void {
 /* A pane not shown is not rendered (L-code-39), and Chromium styles it only when it shows: a change made while it was hidden, or a corner
    never drawn, would then transition in view. `land` settles those first, transitions off; WebKitGTK only after shapes bound while hidden. */
 function land(node: Element | null): void {
-  const first = node?.firstElementChild;
+  const first = node?.firstElementChild; if (node) flushParked(node);   /* orbs fitted while hidden: drawn before its first frame */
   if (!node || !first || getComputedStyle(node).contentVisibility !== 'hidden') return;
   /* the corners first, so they are there in the first frame; drawn inside the pass below, a row's own ground would fade out in view.
      WebKitGTK runs the pass only when this measured new shapes: a first show, or shapes bound while hidden (once per batch) */
