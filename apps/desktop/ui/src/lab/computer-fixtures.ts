@@ -1,5 +1,8 @@
 /* The bot's computer, design renders only: the remote screen is a picture of an invented desktop, in its own colours (a screen does not
-   follow the theme). The kit's Screen frames it. */
+   follow the theme). The kit's Screen frames it. The helpers both of its stories share follow it. */
+import { kit } from '@boopis/ui';
+import type { ScreenOpts } from '@boopis/ui';
+import type { AppCtx, State } from './types';
 
 const W = 1600, H = 1000;
 const mono = 'font-family="DejaVu Sans Mono, monospace"', sans = 'font-family="DejaVu Sans, sans-serif"';
@@ -28,3 +31,22 @@ const desktop = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' 
   [0, 1, 2, 3].map((i) => '<rect x="' + (680 + i * 64) + '" y="' + (H - 40) + '" width="28" height="28" rx="6" fill="' + ['#5b6b82', '#6f8f6a', '#8a7a5c', '#6a6f8f'][i] + '"/>').join('') +
   '<text x="' + (W - 30) + '" y="' + (H - 20) + '" text-anchor="end" ' + sans + ' font-size="16" fill="#c9ced6">Wed 14:12</text></svg>';
 export const DESKTOP = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(desktop);
+
+export const IRIS = { id: 'iris', name: 'iris', shape: 'flower', color: '#3b82f6', state: 'idle' } as const;
+export const MOCK = { url: '/v6/__index.html', note: 'no board draws the bot\'s computer: a derived design for the owner (COVERAGE list 2)' };
+export const nodes = (html: string): HTMLElement[] => { const t = document.createElement('template'); t.innerHTML = html.trim(); return [...t.content.children].map((e) => kit.wire(e as HTMLElement)); };
+export const node = (html: string): HTMLElement => nodes(html)[0] as HTMLElement;
+export const st = (tags: State['tags'], setup: (c: AppCtx) => Promise<void>, note: string): State => ({ tags, note, app: { provider: { sessions: 'none' }, setup } });
+export const blur = (): void => { (document.activeElement as HTMLElement | null)?.blur(); };
+/** the Bots tab with iris chosen, its details open or not */
+export const open = (o: { right?: 'open' | 'closed'; left?: 'open' | 'closed' } = {}) => async (c: AppCtx): Promise<void> => {
+  c.hx.setState({ tab: 'bots', right: o.right ?? 'closed', ...(o.left ? { left: o.left } : {}) });
+  await c.wait(400); c.hx.emit('hx:bot-select', { id: 'iris', from: 'lab' }); await c.wait(700);
+};
+export const screen = (o: Partial<ScreenOpts>): string => kit.html.screen({ shows: 'live', src: DESKTOP, label: 'iris\'s computer', bot: IRIS, ...o });
+export const note = (text: string): string => '<p class="k7-pane__note">' + text + '</p>';
+/** a form Dialog in the shell's own modal host, as Settings is, as wide as a form Dialog so it stands centred */
+export function showDialog(c: AppCtx, html: string): void {
+  const d = document.createElement('dialog'); d.className = 'hx-dialog'; d.setAttribute('aria-label', 'boopis'); d.style.width = 'var(--dialog-form)'; d.style.height = 'fit-content';
+  d.append(node(html)); c.$('#hx-app').append(d); d.showModal();
+}

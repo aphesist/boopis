@@ -712,6 +712,19 @@ the lab from kit components, beside its nearest board.
     to confirm, and the host's errors (ADR-0067: SSH is the only way the host reaches a machine). New states: no Docker
     or Podman, a computer that is off. Option A of the in-control pill is gone. New kit parts: `Screen`, `Orbit` and the
     `computer` glyph. Open points go to the owner with the renders.
+    **Round 3** (11 December 2026). The owner's answers to round 2, quoted:
+    1. Another computer of yours: "the more autonomous way, an ssh configured automatically along with the docker if the user so chooses."
+    2. SSH: "something boopis turns on by itself, in the onboarding if the user so chooses (he could choose to do it later or use another option, this could be accessible through the options)."
+    3. Docker: "boopis should probably install docker if the user chooses the docker option itself."
+    4. Wake over the network: "yes, if that's possible."
+    5. Where the add buttons go: "they should all be equal options in the settings."
+    Rendered from them: a computer of yours is paired, not typed in. boopis on it offers to lend it (SSH, waking over the
+    network where it can, Docker if chosen), and a code both computers show confirms the pair, as board O-B06's "paired by
+    a code" says. The SSH form stays for a server you rent. The onboarding asks after where bots work whether other
+    computers may send bots here (now, later or another way), and Settings, General has the same switch. boopis installs
+    Docker (missing, installing, installed, failed) in the details and in Settings. A computer that is off gets Wake it.
+    Settings, General shows the three kinds of place as equal tiles. The story is split into `v7/bots-computer` and
+    `v7/bots-computer-setup`.
 
 ## List 3. Conflicts and doubts
 
