@@ -1,0 +1,14 @@
+/* Screen's look (owner, 11 Dec 2026). Tokens only; kit-v7.css imports it in the kit's cascade order. */
+
+/* ── Screen: the remote desktop at 16 by 10 on the deepest ground, a hairline round it; a frame, so the corner is the squircle ── */
+.k7-screen { --sq-bg: var(--bg-0); --sq-line: var(--hair); position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: var(--screen-ratio); min-width: 0; overflow: hidden; background: var(--sq-bg); box-shadow: inset 0 0 0 var(--hl) var(--hair); border-radius: calc(var(--r-block) - var(--pad-block)); }
+.k7-screen[data-sq-on]:not(#sq) { overflow: visible; }
+/* the picture takes the frame's own path once it is drawn (the path inherits), its radius before that */
+.k7-screen__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; clip-path: var(--sq-clip, none); }
+.k7-screen__face { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); min-width: 0; padding-inline: var(--sp-5); color: var(--text-dim); }
+.k7-screen__glyph { color: var(--icon); }
+.k7-screen__note { font-size: var(--fs-s); line-height: var(--lh-s); text-align: center; }
+/* a details row (a pane Card): 8 from the card's edge, so its corner is the card's less 8, and pulled to that 8 at the end */
+.k7-screen[data-fit="thumb"] { flex: none; width: var(--screen-thumb); border-radius: max(var(--r-floor), calc(var(--r-card) - 2 * var(--pad-queue))); margin-inline-end: calc(2 * var(--pad-queue) - var(--pad-btn-card)); }
+/* the full view: as large as the room allows at its shape */
+.k7-screen[data-fit="view"] { width: auto; height: 100%; max-width: 100%; max-height: 100%; margin: auto; border-radius: var(--r-block); }

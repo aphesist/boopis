@@ -427,6 +427,12 @@
   --field-lines-max: 8;
   --dur-spin: 700ms;
   --dur-handoff: 450ms;
+  --dur-orbit: 1100ms;
+  --orbit-w: 28px;
+  --orbit-dot: 8px;
+  --orbit-sat: 4px;
+  --screen-ratio: 16 / 10;
+  --screen-thumb: calc(var(--ctl) * 2);
   --dur-land: 680ms;
   --dur-pick: 660ms;
   --pick-arc: 40px;

@@ -699,6 +699,19 @@ the lab from kit components, beside its nearest board.
     section in the bot's sheet and its menu of places, and General's This computer as `O-X02` draws it). Lab story
     `v7/bots-computer`, kit parts only, from the AskCard form, the Pane's Card rows, the Segmented, the floating Notice
     and the working orb; the screen's frame is the Well's surface, since the kit has no picture part. ADR-0067's places.
+    **Round 2** (11 December 2026). The owner's answers to round 1, quoted:
+    1. Where it is set up: "a generic setup that encapsulates all bots, and a way to specifically change it if needed."
+    2. Skip: the bot carries on without it.
+    3. In control: yes, the bot pauses and says so.
+    4. The places: "this computer would probably be the automatic configuration of containers (via docker) with the user's own computational power. there should still be option to setup vps (hostinger, others) and specific 'local' computers. like a mac mini you bought, or your computer that you don't use anymore, etc (albeit they'd obviously need to be on)."
+    5. The card while in control: it stays visible, and it folds only once the task is complete.
+    6. Kit parts: yes: a screen frame concentric with its card, a computer glyph, and the orbit loader of MOTION-SPEC 4.5 with its reduced-motion form.
+    Rendered from them: Settings, General holds the default every bot uses and the computers with their Awake; the
+    bot's sheet says "Uses the default" until it is changed. The places are this computer (a container for each bot),
+    a server you rent and a computer of yours (it has to be on); adding either is one SSH form with Test, the host key
+    to confirm, and the host's errors (ADR-0067: SSH is the only way the host reaches a machine). New states: no Docker
+    or Podman, a computer that is off. Option A of the in-control pill is gone. New kit parts: `Screen`, `Orbit` and the
+    `computer` glyph. Open points go to the owner with the renders.
 
 ## List 3. Conflicts and doubts
 

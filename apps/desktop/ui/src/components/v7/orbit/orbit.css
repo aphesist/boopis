@@ -1,0 +1,21 @@
+/* Orbit's look (MOTION-SPEC 4.5). Tokens only; kit-v7.css imports it in the kit's cascade order. Only transform and opacity move (R1). */
+
+/* ── Orbit: a 28 box, an 8 dot at its centre, two 4 satellites on opposite sides ── */
+.k7-orbit { display: inline-flex; flex-direction: column; align-items: center; gap: var(--sp-2); color: var(--text); }
+.k7-orbit__mark { position: relative; display: block; width: var(--orbit-w); height: var(--orbit-w); flex: none; }
+.k7-orbit__ring, .k7-orbit__dot, .k7-orbit__sat { position: absolute; }
+.k7-orbit__ring { inset: 0; animation: k7-orbit-turn var(--dur-orbit) linear infinite; }
+.k7-orbit__dot { inset: calc((var(--orbit-w) - var(--orbit-dot)) / 2); border-radius: 50%; background: currentColor; animation: k7-orbit-disc var(--dur-3) var(--ease-drawer) both; }
+/* each satellite sits at the centre and moves out to the ring's edge as the disc shrinks to the dot (4.5's morph) */
+.k7-orbit__sat { top: calc((var(--orbit-w) - var(--orbit-sat)) / 2); left: calc((var(--orbit-w) - var(--orbit-sat)) / 2); width: var(--orbit-sat); height: var(--orbit-sat); border-radius: 50%; background: currentColor; --out: calc((var(--orbit-w) - var(--orbit-sat)) / 2); transform: translateX(var(--out)); animation: k7-orbit-out var(--dur-3) var(--ease-drawer) both; }
+.k7-orbit__sat + .k7-orbit__sat { --out: calc((var(--orbit-sat) - var(--orbit-w)) / 2); }
+@keyframes k7-orbit-turn { to { transform: rotate(1turn); } }
+@keyframes k7-orbit-disc { from { transform: scale(2); } }
+@keyframes k7-orbit-out { from { transform: none; opacity: 0; } }
+.k7-orbit__label { font-size: var(--fs-s); line-height: var(--lh-s); color: var(--text-dim); }
+.k7-orbit .k7-shimmer::before { animation-duration: var(--dur-orbit); }   /* the word's sweep keeps the orbit's beat (4.5) */
+/* reduced motion (R10): the ring stops where it is and the whole mark breathes, calm and never frozen */
+@media (prefers-reduced-motion: reduce) {
+  .k7-orbit__mark { animation: k7-orbit-calm var(--dur-breathe) var(--ease-io) infinite; }
+}
+@keyframes k7-orbit-calm { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }

@@ -56,6 +56,8 @@ import { turnFoot } from './turn-foot/turn-foot';
 import { hoverBar } from './hover-bar/hover-bar';
 import { scrollFrame, frameScroller, FRAME_GROUNDS, FRAME_LOOKS } from './scroll-frame/scroll-frame';
 import { progress, progressValue } from './progress/progress';
+import { orbit } from './orbit/orbit';
+import { screen, SCREEN_FITS, SCREEN_SHOWS } from './screen/screen';
 import { setProgress } from './progress/behaviour';
 import { applyEdgeLook, edgeLook } from './scroll-frame/look';
 import { actionsMenu, hoverBeside } from './hover-bar/behaviour';
@@ -97,7 +99,7 @@ import { cardHeight, fitRow, notchShape, slotRoomLeft } from './dock/shape';
 const html = {
   button, actions, iconButton, kbd, chip, segmented,
   selectorItem, switch: switchHTML, kbdSpec, field, tooltip, swatches, selectedMark,
-  inlineChip, mark, statusWord, badge, statusLine, avatar, progress,
+  inlineChip, mark, statusWord, badge, statusLine, avatar, progress, orbit, screen,
   card, block, menu, menuRow, optionRow, listRow, sectionHead, commandPalette, commandPaletteList,
   notice, systemLine, bubble, well, steps, disclosure, turnFoot, hoverBar,
   timeSeparator, emptyState, list, findBar, scrollFrame,
@@ -122,6 +124,7 @@ export const kitVariants = {
   mark: { kind: MARK_KINDS, state: MARK_STATES },
   statusWord: { tone: STATUS_TONES },
   statusLine: { kind: STATUS_LINE_KINDS },
+  screen: { shows: SCREEN_SHOWS, fit: SCREEN_FITS },
   card: { variant: CARD_VARIANTS },
   menu: { variant: MENU_VARIANTS },
   listRow: { variant: LIST_ROW_VARIANTS },
@@ -288,6 +291,8 @@ export type { StatusWordOpts } from './status-word/status-word';
 export type { BadgeOpts } from './badge/badge';
 export type { StatusLineOpts } from './status-line/status-line';
 export type { ProgressOpts, ProgressAmount } from './progress/progress';
+export type { OrbitOpts } from './orbit/orbit';
+export type { ScreenOpts, ScreenShows, ScreenFit } from './screen/screen';
 export type { NotifyOpts } from './notice/notify';
 export type { FlipOpts } from './flip';
 export type { PresenceOpts } from './presence';

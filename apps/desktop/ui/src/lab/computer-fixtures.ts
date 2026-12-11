@@ -1,7 +1,5 @@
 /* The bot's computer, design renders only: the remote screen is a picture of an invented desktop, in its own colours (a screen does not
-   follow the theme); the frame round it is tokens alone, since the kit has no picture part yet. */
-import type { BotLike } from '@boopis/ui';
-import { kit } from '@boopis/ui';
+   follow the theme). The kit's Screen frames it. */
 
 const W = 1600, H = 1000;
 const mono = 'font-family="DejaVu Sans Mono, monospace"', sans = 'font-family="DejaVu Sans, sans-serif"';
@@ -30,19 +28,3 @@ const desktop = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' 
   [0, 1, 2, 3].map((i) => '<rect x="' + (680 + i * 64) + '" y="' + (H - 40) + '" width="28" height="28" rx="6" fill="' + ['#5b6b82', '#6f8f6a', '#8a7a5c', '#6a6f8f'][i] + '"/>').join('') +
   '<text x="' + (W - 30) + '" y="' + (H - 20) + '" text-anchor="end" ' + sans + ' font-size="16" fill="#c9ced6">Wed 14:12</text></svg>';
 export const DESKTOP = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(desktop);
-
-/** what the frame holds: the live screen, the bot asleep (its face at rest, eyes shut), or the loader while it connects */
-export type ScreenShows = { kind: 'live' } | { kind: 'asleep'; bot: BotLike; size: number } | { kind: 'connecting'; bot: BotLike };
-/** the frame of a remote screen: the Well's surface (--bg-0 and its hairline), concentric with a Block it stands in (`inBlock`), the
-    screen's own 16 by 10 */
-export function screenFrame(shows: ScreenShows, o: { inBlock?: boolean; width?: string; fill?: boolean; label?: string } = {}): string {
-  const r = o.inBlock ? 'calc(var(--r-block) - var(--pad-block))' : 'var(--r-field)';
-  const box = 'position: relative; display: grid; place-items: center; overflow: hidden; border-radius: ' + r + '; background: var(--bg-0); box-shadow: inset 0 0 0 var(--hl) var(--hair);' +
-    (o.fill ? ' height: 100%; max-width: 100%;' : ' width: ' + (o.width ?? '100%') + ';') + ' aspect-ratio: 16 / 10; flex: none;';
-  const inner = shows.kind === 'live'
-    ? '<img alt="" src="' + DESKTOP + '" style="display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit;">'
-    : shows.kind === 'asleep' ? kit.html.avatar({ bot: { ...shows.bot, state: 'sleeping' }, size: shows.size, state: 'sleeping', still: true })
-      : '<div style="display: grid; justify-items: center; gap: var(--sp-3);">' + kit.html.avatar({ bot: { ...shows.bot, state: 'working' }, size: 40, state: 'working', live: true }) +
-        kit.html.statusLine({ kind: 'system', phrase: 'Connecting', working: true }) + '</div>';
-  return '<div role="img" aria-label="' + (o.label ?? (shows.kind === 'asleep' ? 'Asleep' : shows.kind === 'connecting' ? 'Connecting' : 'The bot\'s screen')) + '" style="' + box + '">' + inner + '</div>';
-}

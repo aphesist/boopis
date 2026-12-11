@@ -151,6 +151,8 @@ both.push('--file-w: 260px;',                       /* a file card (kit.css .fil
   '--field-lines-max: 8;',
   '--dur-spin: 700ms;',   
   '--dur-handoff: 450ms;',
+  '--dur-orbit: 1100ms;', '--orbit-w: 28px;', '--orbit-dot: 8px;', '--orbit-sat: 4px;',   /* the loader's orbit (MOTION-SPEC 4.5): one turn in 1100, a centre dot twice its two satellites' size */
+  '--screen-ratio: 16 / 10;', '--screen-thumb: calc(var(--ctl) * 2);',   /* a bot's computer screen (owner, 11 Dec 2026): the remote desktop's shape, and its thumbnail in the details panel */
   '--dur-land: 680ms;', '--dur-pick: 660ms;', '--pick-arc: 40px;',   /* the first run's travels (ONBOARDING.md, Motion spec): the speaker into mark A and the bot to its chat's head, 680; a goal's pick into its tile, 660 (a 40 px arc, 24 to 28) */
   '--dur-travel: 640ms;',   /* the speaker from setup page to setup page, and a newborn bot to its row (ONBOARDING.md, Motion spec: 640 travel) */
   '--delay-open-side: 140ms;', '--delay-open-pill: 260ms;', '--delay-open-composer: 320ms;', '--delay-open-words: 520ms;',   /* the app opens round the speaker (O-M6b): the sidebar's opacity, the title pill, the composer, the canvas words */
