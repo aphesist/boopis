@@ -726,6 +726,21 @@ the lab from kit components, beside its nearest board.
     Settings, General shows the three kinds of place as equal tiles. The story is split into `v7/bots-computer` and
     `v7/bots-computer-setup`.
 
+    **Round 4** (11 December 2026), the last. The owner approved round 3 ("looks ok") and answered its questions, quoted:
+    1. A computer of yours on another network: "yes, it should. same way a vps would. there's always tailscale, if necessary."
+    2. The onboarding step: "present the three options as equal, maybe with a little choosing animation for their respective
+       setups, and a 'later' button if the user doesn't want to set it up at that moment."
+    3. The tile glyphs: fine as they are.
+    Rendered from them: while it waits (7a), "On another network?" leads to reaching the computer by its address, as a
+    server is reached, and says once that it has to be on (7f). Where the host sees the computer on the tailnet, its
+    Tailscale name is offered (7g). The code both computers show still confirms the pair, and boopis on the other computer
+    shares its key then, so the form asks for no port, user or key. The first run's "where bots work" (8a) shows the same
+    three tiles as Settings, with Later. A pick opens that place's setup in place: Docker for this computer, the server
+    form, or the pairing steps (8e to 8g). The tiles then sit compact, and the open one shuts again when pressed, which is
+    the way back to the three. The choosing motion uses the kit's Flip for the tiles and Presence for the setup. It is
+    drawn as a strip (8a to 8e: rest, pressed, mid, settled, setup shown), and under reduced motion both are a short
+    opacity dip. Build work: pairing over an address, and reading the tailnet's names from Tailscale.
+
 ## List 3. Conflicts and doubts
 
 Both sides as they are written or drawn. None is resolved here.
