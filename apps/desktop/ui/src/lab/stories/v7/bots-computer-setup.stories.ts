@@ -155,16 +155,22 @@ const choosing = (at: number | 'press') => async (c: AppCtx): Promise<void> => {
   if (!pick) return;
   if (at === 'press') { pick.setAttribute('data-lab-press', ''); return; }
   const setup = node(setupCard('here')); setup.hidden = true;
-  void kit.flip(tiles.querySelectorAll('.k7-tiles__lab'), () => {
-    tiles.setAttribute('data-compact', ''); pick.setAttribute('aria-expanded', 'true');
-    for (const w of tiles.querySelectorAll('.k7-tiles__lab > [data-kit~="StatusWord"]')) w.remove();
-    box.querySelector('[data-lab-later]')?.replaceWith(setup);
-  });
-  void kit.presence(setup, true);
-  /* the motion starts a frame or two after the swap: wait for it, then hold every animation at its mid point (again once the second stage has started) */
-  const freeze = (): void => { for (const a of box.getAnimations({ subtree: true })) { a.pause(); a.currentTime = at; } };
-  for (let i = 0; i < 30 && !box.getAnimations({ subtree: true }).length; i++) await frames(1);
-  freeze(); await frames(2); freeze(); await frames(2);
+  /* every animation the pick starts is held `at` ms in the moment it is made, so no machine is too slow or too fast to draw the same frame */
+  const proto = (box.ownerDocument.defaultView ?? window).Element.prototype, animate = proto.animate;
+  proto.animate = function (this: Element, ...args: Parameters<Element['animate']>): Animation {
+    const a = animate.apply(this, args); a.pause(); a.currentTime = at; return a;
+  };
+  try {
+    void kit.flip(tiles.querySelectorAll('.k7-tiles__lab'), () => {
+      tiles.setAttribute('data-compact', ''); pick.setAttribute('aria-expanded', 'true');
+      for (const w of tiles.querySelectorAll('.k7-tiles__lab > [data-kit~="StatusWord"]')) w.remove();
+      box.querySelector('[data-lab-later]')?.replaceWith(setup);
+    });
+    void kit.presence(setup, true);
+    /* the motion starts a frame or two after the swap (a second stage may follow): give it those frames while the hold is in place */
+    await frames(4);
+  } finally { proto.animate = animate; }
+  await frames(2);
 };
 
 const story: Story = {
