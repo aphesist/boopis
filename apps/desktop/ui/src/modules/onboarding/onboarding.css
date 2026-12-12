@@ -46,8 +46,10 @@
 .hx-ob__what { color: var(--text-dim); }
 .hx-ob__glyph { display: inline-flex; color: var(--text-dim); }
 .hx-ob > .k7-tiles, .hx-ob > .k7-ask { align-self: stretch; }
-/* the bot's lines and its card stand apart as the boards draw them (onboarding2.js `bsay`: a bubble of its own each, the card 8 under) */
-.hx-ob > :is(.k7-bubble, [data-kit~="Bubble"]) + :is(.k7-bubble, [data-kit~="Bubble"], .k7-ask, .k7-tiles) { margin-top: var(--gap-s); }
+/* the exchange stacks as the kit's thread does (bubble.css): any block stands the gap under a bubble, a bubble apart from the block above it */
+.hx-ob > :is(.k7-bubble, [data-kit~="Bubble"]) + :not(.k7-bubble, [data-kit~="Bubble"], .k7-time, .k7-sys, .k7-status) { margin-top: var(--gap-s); }
+.hx-ob > :is(.k7-bubble, [data-kit~="Bubble"]) + :is(.k7-bubble, [data-kit~="Bubble"]) { margin-top: var(--gap-s); }
+.hx-ob > :not(.k7-bubble, [data-kit~="Bubble"], .k7-time, .hx-ob__head) + :is(.k7-bubble, [data-kit~="Bubble"])[data-kind="agent"] { margin-top: var(--sp-4); }
 /* your answer, then the bot's first line 16 under it (ob3-screens.js: bsay(…, 'margin-top:16px') after `you`) */
 .hx-ob > [data-kit~="Bubble"][data-kind="user"] + [data-kit~="Bubble"][data-kind="agent"] { margin-top: var(--sp-4); }
 /* O-B05's download: the bot at work over its bar and size, as wide as the card (L-onboard-1) */
