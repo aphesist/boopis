@@ -58,10 +58,10 @@ export const contract = defineContract<DialogOpts>({
   states: ['data-variant', 'aria-current (the nav row shown)', 'aria-disabled (an action)', 'data-presence and data-leaving on the native dialog element it is shown in (kit.dialogPresence: card and backdrop move as one)'],
   parts: ['k7-dialog__nav', 'k7-dialog__page (a ScrollFrame\'s scroller)', 'k7-dialog__foot', 'k7-dialog__head', 'k7-dialog__end'],
   tokens: [
-    '--bg-3', '--bg-pane', '--current', '--dialog-form', '--dialog-l', '--dur-2', '--ease-sharp', '--float-line', '--focus-w',
+    '--bg-3', '--bg-4', '--bg-pane', '--current', '--dialog-form', '--dialog-l', '--dur-2', '--ease-sharp', '--float-line', '--focus-w',
     '--fs-l', '--fs-s', '--gap-hair', '--hl', '--hover', '--icon', '--lh-l', '--lh-s', '--pad-dialog', '--pad-nav-x', '--r-card',
     '--r-dialog', '--r-nav', '--row-h', '--scrim', '--set-nav-w', '--shadow-modal', '--sp-1', '--sp-2', '--sp-3', '--sp-4',
-    '--sp-5', '--sp-6', '--sp-7', '--spec-strong', '--text', '--text-dim', '--wide-h', '--wide-head', '--pad-chrome', '--pad-wide',
+    '--sp-5', '--sp-6', '--sp-7', '--spec-strong', '--text', '--text-strong', '--text-dim', '--wide-h', '--wide-head', '--pad-chrome', '--pad-wide',
     '--dur-motion', '--ease-motion', '--dur-dip'
   ],
   a11y: 'role="dialog", aria-modal; a form or wide dialog is named by its title, a large dialog by `title`. Its close is an IconButton with esc. In a native dialog element opened by kit.dialogPresence, Esc runs the same exit, and focus moves as showModal() and close() move it.',

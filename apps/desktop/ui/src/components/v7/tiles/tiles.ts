@@ -78,7 +78,7 @@ export const contract = defineContract<TilesOpts>({
   states: ['aria-pressed', 'data-variant', 'data-max', 'aria-disabled', 'aria-expanded', 'data-compact', 'data-enter'],
   parts: ['Tile', 'TileBot', 'LabTile', 'k7-tiles__head', 'k7-tiles__foot', 'k7-tiles__noword'],
   tokens: [
-    '--accent', '--bg-3', '--hover', '--ctl', '--ctl-s', '--dur-1', '--dur-2', '--dur-out', '--ease-out', '--ease-sharp', '--fill-2',
+    '--accent', '--bg-3', '--bg-4', '--hover', '--ctl', '--ctl-s', '--dur-1', '--dur-2', '--dur-out', '--ease-out', '--ease-sharp', '--fill-2',
     '--focus-w', '--fs-l', '--fs-m', '--fs-s', '--fs-xs', '--gap-row', '--gap-s', '--hl', '--hover-ctl', '--icon', '--icon-s', '--lh-l',
     '--lh-m', '--lh-xs', '--line', '--pad-block', '--pad-chip', '--r-bubble', '--r-card', '--r-pill', '--shadow-inline', '--sp-1',
     '--sp-2', '--sp-3', '--sp-4', '--sp-6', '--stagger', '--text', '--text-dim', '--text-strong', '--tile-h'

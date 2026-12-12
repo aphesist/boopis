@@ -13,6 +13,9 @@
 .k7-dialog__title { margin: 0; padding-inline-end: var(--sp-4); font-size: var(--fs-l); line-height: var(--lh-l); font-weight: 600; }
 .k7-dialog__body { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; font-size: var(--fs-s); line-height: var(--lh-s); color: var(--text-dim); }
 .k7-dialog__foot { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-2); }
+/* a secondary button on the form Dialog's --bg-3 a step up, never raised on raised (R-colour-4) */
+.k7-dialog .k7-btn[data-variant="secondary"] { background: var(--bg-4); }
+@media (hover: hover) and (pointer: fine) { .k7-dialog .k7-btn[data-variant="secondary"]:not(:disabled):hover { background: color-mix(in srgb, var(--bg-4), var(--text-strong) 4%); } }
 /* the close button: 28, 10 in from a 20 corner, a capsule (R-corner-9) */
 .k7-dialog > [data-dialog-close] { position: absolute; top: var(--pad-dialog); right: var(--pad-dialog); }
 .k7-dialog[data-variant="large"] { --sq-bg: var(--bg-pane); flex-direction: row; gap: 0; width: var(--dialog-l); padding: 0; border-radius: var(--r-card); }
