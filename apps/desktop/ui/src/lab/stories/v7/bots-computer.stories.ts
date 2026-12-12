@@ -33,10 +33,11 @@ const chat = (state: Ask) => async (c: AppCtx): Promise<void> => {
 };
 
 /* ───────── 2. the Computer section of the bot's details: awake, asleep; Docker missing and boopis installing it; waking a computer of yours ───────── */
-type Place = 'awake' | 'asleep' | 'docker' | 'installing' | 'installed' | 'install-failed' | 'off' | 'waking' | 'woken' | 'wake-failed';
+type Place = 'server' | 'awake' | 'asleep' | 'docker' | 'installing' | 'installed' | 'install-failed' | 'off' | 'waking' | 'woken' | 'wake-failed';
 const thumb = (o: Partial<ScreenOpts>): string => screen({ fit: 'thumb', ...o });
 const tint = (label: string): string => kit.html.button({ label, variant: 'tint', size: 28 });
 const ROWS: Record<Place, { label: string; sub: string; control: string; action?: string; after?: string }> = {
+  server: { label: 'build-box', sub: 'Its own computer · Always on', control: thumb({}), action: 'opens its computer', after: note('iris keeps working while this computer is off.') },
   awake: { label: 'This computer', sub: 'Awake', control: thumb({}), action: 'opens its computer' },
   asleep: { label: 'Mac mini', sub: 'Asleep', control: thumb({ shows: 'asleep' }), action: 'wakes it' },
   docker: { label: 'This computer', sub: 'Needs Docker', control: tint('Install Docker'), after: note('Bots here work in containers, and containers need Docker. boopis installs it; your system will ask for your password.') },
@@ -93,6 +94,7 @@ const story: Story = {
     '2h details: waking': st(['loading'], details('waking'), 'Waking…'),
     '2i details: woken': st(['success'], details('woken'), 'awake'),
     '2j details: couldn\'t wake it': st(['error'], details('wake-failed'), 'turn it on by hand'),
+    '2k details: on a server': st(['variant', 'owner'], details('server'), 'a bot on a server you rent: its own computer there, working while this computer is off (owner, 12 Dec 2026)'),
     '3a view: connecting': st(['loading'], view('connecting'), 'the frame replaces the view; the Orbit and Connecting'),
     '3b view: watching': st(['typical'], view('watching'), 'Watching / Take control, and Leave full screen'),
     '3c view: off': st(['error'], view('off'), 'the computer is off: Wake it'),

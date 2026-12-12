@@ -741,6 +741,16 @@ the lab from kit components, beside its nearest board.
     drawn as a strip (8a to 8e: rest, pressed, mid, settled, setup shown), and under reduced motion both are a short
     opacity dip. Build work: pairing over an address, and reading the tailnet's names from Tailscale.
 
+    **Round 5** (12 December 2026). The owner decided where a rented server runs the bots (ADR-0070, amends ADR-0067).
+    Asked whether a server runs the bot itself, only its hands, or both: "both. it can ran the bot itself and give each bot
+    a computer of its own." Rendered from it: Add a server starts from the address (6a), boopis checks it and shows the
+    server's key (6b); then the server already runs the engine and the person pastes its access key (6e), or it is empty
+    and boopis sets it up over SSH (a user and a key boopis makes, 6f), with progress for the engine, boopis and Docker
+    (6g), and the server shown with its bots, each in its own computer (6h). Errors: it can't be reached (6c), the key is
+    refused (6d), the access key is wrong (6i). The server tile's "Over SSH" is replaced by a proposed "Always on". A bot's
+    details on a server say it has its own computer there and keeps working while this computer is off (2k in
+    `v7/bots-computer`). Open for the owner: what an approval does while this computer is off (the default is to wait).
+
 ## List 3. Conflicts and doubts
 
 Both sides as they are written or drawn. None is resolved here.

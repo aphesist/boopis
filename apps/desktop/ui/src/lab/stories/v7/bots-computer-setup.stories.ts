@@ -21,13 +21,13 @@ const DOCKER: Record<Docker, { sub: string; control?: string; after?: string }> 
 const PLACES = [
   { label: 'This computer', desc: 'A container for each bot', value: 'here' },
   { label: 'Mac mini', desc: 'Yours, when it\'s on', value: 'mac-mini' },
-  { label: 'build-box', desc: 'A server you rent', value: 'server-build-box' }
+  { label: 'build-box', desc: 'Always on', value: 'server-build-box' }
 ];
 /* the three kinds, equal (owner, 11 Dec 2026): the Tiles' Settings form, as Models' "Add another" draws its labs */
 type Kind = 'here' | 'server' | 'yours';
 const KIND_LIST: { label: string; value: Kind; icon: string; word: { text: string } }[] = [
   { label: 'This computer', value: 'here', icon: 'computer', word: { text: 'Containers' } },
-  { label: 'A server you rent', value: 'server', icon: 'terminal', word: { text: 'Over SSH' } },
+  { label: 'A server you rent', value: 'server', icon: 'terminal', word: { text: 'Always on' } },
   { label: 'A computer of yours', value: 'yours', icon: 'plug', word: { text: 'Paired by a code' } }];
 const KINDS = kit.html.tiles({ variant: 'labs', label: 'Places bots can work', tiles: KIND_LIST });
 function general(o: { docker?: Docker; lend?: boolean; paired?: boolean } = {}): string {
@@ -70,27 +70,46 @@ const sheet = (k: Pick) => async (c: AppCtx): Promise<void> => {
     entries: [{ label: 'Uses the default', desc: 'This computer', value: 'default', role: 'menuitemradio', checked: true }, '-', ...PLACES.map((r) => ({ ...r, role: 'menuitemradio', checked: false }))] });
 };
 
-/* ───────── 6. adding a server you rent: the host's SSH form (ADR-0067) ───────── */
-type Add = 'form' | 'trust' | 'unreachable' | 'refused';
+/* ───────── 6. adding a server you rent (owner, 12 Dec 2026, ADR-0070): the address first; boopis checks it; then the server already runs the
+   engine (its access key) or it is empty (boopis sets it up over SSH once). Bots there run on the server's engine, each in its own computer ───────── */
+type Add = 'address' | 'trust' | 'unreachable' | 'engine' | 'key-wrong' | 'empty' | 'refused' | 'setting-up' | 'added';
 const PUBLIC = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK7mQ2vTn4Lw8pXe3sYbR1cJ9dHfU6aZo0gV5kNqE2xW boopis';
 const FINGERPRINT = 'SHA256:p4Vt9wq2LxN7cRj3mZ8sKdY1eHb6uGfA0oTiQ5nWvXk';
 const f = (id: string, label: string, value: string, more: Record<string, unknown> = {}): string => kit.html.field({ id: 'lab-add-' + id, label, value, ...more });
-function serverFields(a: Add): string {
-  const keyPart = a === 'trust'
-    ? p('The server answered with this key. If your host shows the same one, trust it.') + kit.html.well({ kind: 'code', text: FINGERPRINT, label: 'The server\'s key', attrs: { 'data-wrap': '' } })
-    : kit.html.field({ id: 'lab-add-key', label: 'Key', control: kit.html.segmented({ label: 'Key', items: [{ value: 'make', label: 'Make one' }, { value: 'file', label: 'Use a key file' }], value: 'make' }) }) +
+const ADDRESS = (error?: string): string => f('host', 'Address', '203.0.113.24', error ? { error } : {});
+const SERVER_WHY = 'A server you rent. Bots there keep working when this computer is off.';
+const setupRows = (done: number): string => kit.html.card({ rows: [['The engine', 'Bots run on it'], ['boopis', 'Rules and approvals'], ['Docker', 'A computer for each bot']].map(([label, sub], i) => ({
+  label: label as string, sub: i < done ? 'Installed' : i === done ? 'Installing' : sub as string, wrap: true })) });
+function serverBody(a: Add): string {
+  switch (a) {
+    case 'address': return p(SERVER_WHY) + ADDRESS();
+    case 'trust': return p('The server answered with this key. If your host shows the same one, trust it.') + ADDRESS() + kit.html.well({ kind: 'code', text: FINGERPRINT, label: 'The server\'s key', attrs: { 'data-wrap': '' } });
+    case 'unreachable': return p(SERVER_WHY) + ADDRESS('The server did not answer. Check the address.');
+    case 'engine': case 'key-wrong': return p('The engine already runs there. Paste its access key.') + f('name', 'Name', 'build-box') + f('access', 'Access key', a === 'engine' ? '' : 'k7Qm2vTn4Lw8pXe3', { secret: true, placeholder: 'Paste the key',
+      ...(a === 'key-wrong' ? { error: 'The server refused that access key.' } : {}) });
+    case 'empty': case 'refused': return p('Nothing runs there yet. boopis sets it up once, over SSH.') + f('name', 'Name', 'build-box') +
+      '<div style="display: flex; gap: var(--sp-3);"><div style="flex: 0 0 calc(var(--ctl) * 3);">' + f('port', 'Port', '22') + '</div><div style="flex: 1 1 auto; min-width: 0;">' + f('user', 'User', 'deploy') + '</div></div>' +
+      kit.html.field({ id: 'lab-add-key', label: 'Key', control: kit.html.segmented({ label: 'Key', items: [{ value: 'make', label: 'Make one' }, { value: 'file', label: 'Use a key file' }], value: 'make' }) }) +
       kit.html.field({ id: 'lab-add-pub', ariaLabel: 'The new key, to copy', hint: 'Put this key on the server for that user, then test.', control: kit.html.well({ kind: 'code', text: PUBLIC, label: 'The new key, to copy', attrs: { 'data-wrap': '' } }),
         ...(a === 'refused' ? { error: 'The server refused the key. Put it on the server for deploy, then test again.' } : {}) });
-  return f('name', 'Name', 'build-box') + f('host', 'Address', '203.0.113.24', a === 'unreachable' ? { error: 'The server did not answer. Check the address and the port.' } : {}) +
-    '<div style="display: flex; gap: var(--sp-3);"><div style="flex: 0 0 calc(var(--ctl) * 3);">' + f('port', 'Port', '22') + '</div><div style="flex: 1 1 auto; min-width: 0;">' + f('user', 'User', 'deploy') + '</div></div>' + keyPart;
+    case 'setting-up': return p('Setting up build-box. This takes a few minutes.') + setupRows(1) + '<div class="k7-pane__note">' + kit.html.progress({ label: 'Setting up build-box', value: { read: 1, total: 3 }, caption: '1 of 3' }) + '</div>';
+    default: return p('build-box is ready. Its bots run there, each in its own computer.') + kit.html.card({ rows: [
+      { label: 'iris', sub: 'Its own computer on build-box', wrap: true },
+      { label: 'moss', sub: 'Its own computer on build-box', wrap: true }] });
+  }
 }
-const SERVER_WHY = 'A server you rent. Bots reach it with a key, never a password.';
-function addServer(a: Add): string {
-  return kit.html.dialog({
-    title: 'Add a server', id: 'lab-add', scrim: false, body: p(SERVER_WHY) + serverFields(a),
-    actions: a === 'trust' ? [{ label: 'Cancel', variant: 'ghost' }, { label: 'Trust and add', variant: 'primary' }] : [{ label: a === 'form' ? 'Test' : 'Test again' }, { label: 'Add', variant: 'primary', disabled: true, tip: 'Test it first' }]
-  });
-}
+const ADD_ACTIONS: Record<Add, { label: string; variant?: 'ghost' | 'primary'; disabled?: boolean; tip?: string }[]> = {
+  address: [{ label: 'Cancel', variant: 'ghost' }, { label: 'Check', variant: 'primary' }],
+  trust: [{ label: 'Cancel', variant: 'ghost' }, { label: 'Trust and continue', variant: 'primary' }],
+  unreachable: [{ label: 'Cancel', variant: 'ghost' }, { label: 'Check again', variant: 'primary' }],
+  engine: [{ label: 'Back', variant: 'ghost' }, { label: 'Add', variant: 'primary' }],
+  'key-wrong': [{ label: 'Back', variant: 'ghost' }, { label: 'Try again', variant: 'primary' }],
+  empty: [{ label: 'Back', variant: 'ghost' }, { label: 'Test' }, { label: 'Set it up', variant: 'primary', disabled: true, tip: 'Test it first' }],
+  refused: [{ label: 'Back', variant: 'ghost' }, { label: 'Test again' }, { label: 'Set it up', variant: 'primary', disabled: true, tip: 'Test it first' }],
+  'setting-up': [{ label: 'Cancel', variant: 'ghost' }],
+  added: [{ label: 'Done', variant: 'primary' }]
+};
+const addServer = (a: Add): string => kit.html.dialog({ title: 'Add a server', id: 'lab-add', scrim: false, body: serverBody(a), actions: ADD_ACTIONS[a] });
 
 /* ───────── 7. pairing a computer of yours: boopis on it sets it up, and a code both computers show confirms the pair ───────── */
 type Pair = 'wait' | 'lend' | 'code-here' | 'code-there' | 'address' | 'tailnet';
@@ -134,7 +153,7 @@ const LATER: AskAnswer = { label: 'Later', value: 'later' };
 const FOOT = 'Change it any time in Settings, General.';
 const SETUP: Record<Kind, { ask: string; sub?: string; html: string; answers: AskAnswer[] }> = {
   here: { ask: 'Bots work here, each in a container', html: kit.html.card({ rows: [{ label: 'Containers', sub: DOCKER.missing.sub, wrap: true }] }), answers: [{ label: 'Install Docker', primary: true }, LATER] },
-  server: { ask: 'A server you rent', sub: 'Bots reach it with a key, never a password.', html: serverFields('form'), answers: [{ label: 'Test', primary: true }, LATER] },
+  server: { ask: 'A server you rent', sub: 'Bots there keep working when this computer is off.', html: ADDRESS(), answers: [{ label: 'Check', primary: true }, LATER] },
   yours: { ask: 'A computer of yours', sub: 'A Mac mini, an old laptop: any computer of yours that stays on. boopis on it sets it up for you.', html: YOURS_STEPS + WAITING, answers: [LATER] }
 };
 /* the same Tiles as Settings, on the thread's ground as the goals' are; once one is open they sit compact, a mark beside each name, and
@@ -184,10 +203,15 @@ const story: Story = {
     '5f bot: uses the default': st(['typical'], sheet('default'), 'the bot\'s sheet until its computer is changed'),
     '5g bot: choosing': st(['open'], sheet('menu'), 'the default, or one computer of its own', { anchor: '[data-lab-where]', layer: '[data-kit~="Menu"]' }),
     '5h bot: its own computer': st(['variant'], sheet('own'), 'an override: only this bot works there'),
-    '6a add a server': st(['typical'], dialog(addServer('form')), 'name, address, port, user, and a key boopis makes'),
-    '6b add a server: check its key': st(['success'], dialog(addServer('trust')), 'after Test: the server\'s key to confirm'),
+    '6a add a server': st(['typical', 'owner'], dialog(addServer('address')), 'the address first; boopis checks it (owner, 12 Dec 2026)'),
+    '6b add a server: check its key': st(['success'], dialog(addServer('trust')), 'after Check: the server\'s key to confirm'),
     '6c add a server: can\'t reach it': st(['error'], dialog(addServer('unreachable')), 'the server did not answer'),
-    '6d add a server: key refused': st(['error'], dialog(addServer('refused')), 'the server refused the key'),
+    '6d add a server: key refused': st(['error'], dialog(addServer('refused')), 'an empty server: the server refused the key boopis made'),
+    '6e add a server: it runs the engine': st(['variant'], dialog(addServer('engine')), 'the engine is already there: its access key, pasted'),
+    '6f add a server: it\'s empty': st(['variant'], dialog(addServer('empty')), 'nothing there yet: a user, and a key boopis makes'),
+    '6g add a server: setting it up': st(['loading'], dialog(addServer('setting-up')), 'boopis installs the engine, itself and Docker, once'),
+    '6h add a server: ready': st(['success'], dialog(addServer('added')), 'the server with its bots, each in its own computer'),
+    '6i add a server: access key wrong': st(['error'], dialog(addServer('key-wrong')), 'the engine refused the access key'),
     '7a computer of yours: waiting': st(['loading'], dialog(pairing('wait')), 'on this computer: what to do on the other one, then wait; or, quietly, another network'),
     '7b computer of yours: lend it': there(['typical'], 'on the other computer, boopis just installed: what it will do, and a clear yes', (c) => { showDialog(c, pairing('lend')); }),
     '7c computer of yours: the code here': st(['variant'], dialog(pairing('code-here')), 'on this computer: the code both show'),

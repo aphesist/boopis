@@ -1407,3 +1407,32 @@ An unpriced model shows unknown cost, never zero. A session with a cost cap bloc
 **Contract.** Commands: `team_plan_retry`. Events: `plan-progress-event`, `plan-successor-event`, `propose-progress-event`. Plan fields: `actions[].{id, kind, name, look, state, reason}`, `retry_of`, `successor`, `kept`, `report.{summary, made, failed, skipped}`, state `applying`. All additive; a window that reads none of them behaves as before.
 
 **Consequences.** The screens draw the card from the plan's `actions[].look` and `kept`, the progress from the events (or from `team_plan_get` after a reload), and a "Try again" that calls `team_plan_retry` and follows `successor`. The held CLI child's stdout now carries progress lines before the result.
+
+
+## ADR-0070 A server you rent runs the bots and gives each its own computer (owner decision, 12 December 2026; amends ADR-0067)
+
+**Status.** Decided (owner), design only: nothing here is built (lab stories `v7/bots-computer-setup` 6a to 6i and `v7/bots-computer` 2k). The question asked: "Should a rented server run the bot itself (the way a one-click VPS template installs the whole engine in Docker behind HTTPS), or only its hands (today: ADR-0067, the engine stays on this computer and only commands/files run on the server over SSH), or both?" Owner, 12 December 2026: "both. it can ran the bot itself and give each bot a computer of its own."
+
+**Context.** ADR-0067 makes a server only the bot's hands: the engine stays on this computer and its tools run on the server over the engine's SSH backend, so a bot stops when this computer sleeps. The engine can also be the thing that runs on a server: its gateway (`docs/research/hermes.md` section 5.1, `hermes-gateway-v1`) is the same wire locally and remotely, behind an access key, and a provider's one-click template installs it in Docker behind HTTPS (`docs/CLOUD.md`).
+
+**Decision.**
+1. **A server you rent does both.** The bots there run on the server's own engine, so they keep working while this computer is off or asleep; boopis reaches that engine by the server's address and an access key (the gateway's wire, as locally), or through an SSH tunnel. And each bot there gets a computer of its own: a container per bot on that server, as *This computer* does locally (ADR-0067, 1).
+2. **Two ways a server is added**, both starting from its address (boopis checks it and shows the server's key to trust, ADR-0067, 3):
+   - *it already runs the engine* (a one-click template): the person pastes the access key; boopis connects, checks the engine and its boopis plugin, and installs or updates the plugin if it is missing or old;
+   - *it is bare*: boopis logs in once over SSH as the user the person names, with a key boopis makes (ADR-0067, 2), installs the engine, the boopis plugin and Docker, then connects as above.
+3. **The boopis plugin runs on the server's engine**, installed and kept current there by boopis, so rules, tiers, approvals and the host protections apply to a bot's calls on a server as they do here.
+4. **ADR-0067's tools-only place is no longer a kind of place.** The engine's SSH backend stays as the internal setup path (and a way in for a server whose engine cannot be reached directly); the person is offered one kind, a server you rent, not "over SSH" as a separate choice. The tile's sub line says what matters to the person (proposal: "Always on").
+5. **A computer of yours** (paired by a code, ADR-0067 as amended by design rounds 3 and 4) is unchanged by this decision.
+
+**Consequences.**
+- The server runs the engine, so it holds the bots' conversations, memory, skills and keys for the bots there, and the model calls leave from the server. A server you add is trusted with all of that, a wider trust than ADR-0067's skills sync.
+- The ledger, approvals and the bots' rooms for a bot there come over the gateway; this computer shows them when it is on.
+- **Default to confirm, not a decision:** an approval a bot asks for while this computer is off waits until the person opens boopis, and the bot waits with it. Whether another way to answer is wanted is open.
+- ADR-0067's "Governed bots stay on this computer" (7) stands until the owner says otherwise for servers.
+
+**Build work.**
+- A remote gateway connection: the server's address and access key, TLS, reconnect and a clear "wrong key" and "can't reach it", through a tunnel where needed (`apps/desktop/src-tauri`, the host's gateway proxy).
+- Installing and updating the engine, the boopis plugin and Docker on a bare server over SSH, once, with progress; updating the plugin on an engine found there.
+- A container per bot on the server (the engine's Docker backend on the server), as locally.
+- The app: Add a server as designed (address, key to trust, access key or setup, progress, the server with its bots), the server tile's sub line, a bot's details on a server.
+- Approvals and notifications for bots on a server while this computer is off (the default above).
