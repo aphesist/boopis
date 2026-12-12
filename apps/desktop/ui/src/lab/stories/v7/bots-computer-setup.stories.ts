@@ -186,8 +186,11 @@ const choosing = (at: number | 'press') => async (c: AppCtx): Promise<void> => {
       box.querySelector('[data-lab-later]')?.replaceWith(setup);
     });
     void kit.presence(setup, true);
-    /* the motion starts a frame or two after the swap (a second stage may follow): give it those frames while the hold is in place */
-    await frames(4);
+    /* the kit starts the motion in a later read/write batch, a slow machine many frames later: keep the hold until the setup is entering
+       and the tiles are moving, whatever the frame count */
+    const started = (): boolean => setup.dataset['presence'] === 'entering' && tiles.getAnimations({ subtree: true }).length > 0;
+    for (let i = 0; i < 600 && !started(); i++) await frames(1);
+    await frames(2);
   } finally { proto.animate = animate; }
   await frames(2);
 };
