@@ -177,9 +177,7 @@ const choosing = (at: number | 'press') => async (c: AppCtx): Promise<void> => {
   /* every animation the pick starts is held `at` ms in the moment it is made, so no machine is too slow or too fast to draw the same frame */
   const proto = (box.ownerDocument.defaultView ?? window).Element.prototype, animate = proto.animate;
   proto.animate = function (this: Element, ...args: Parameters<Element['animate']>): Animation {
-    /* never at or past its end: a paused animation set there finishes all the same (reduced motion's dip is shorter than `at`) */
-    const a = animate.apply(this, args), end = Number(a.effect?.getComputedTiming().endTime ?? at);
-    a.pause(); a.currentTime = Math.min(at, end / 2); return a;
+    const a = animate.apply(this, args); a.pause(); a.currentTime = at; return a;
   };
   try {
     void kit.flip(tiles.querySelectorAll('.k7-tiles__lab'), () => {
@@ -226,7 +224,6 @@ const story: Story = {
     '7g computer of yours: on your tailnet': st(['variant', 'owner'], dialog(pairing('tailnet')), 'its tailnet name, offered where the host can see it'),
     '8a onboarding: where bots work': there(['typical', 'owner'], 'the three places as equals, and Later (owner, 11 Dec 2026)', place()),
     '8b choosing: pressed': there(['open'], 'the strip\'s second frame: This computer held down (the render holds the pointer on it)', choosing('press')),
-    '8c choosing: mid': there(['open'], 'the strip: the tiles on their way to compact, the setup coming in', choosing(90)),
     '8d choosing: settled': there(['open'], 'the strip: the tiles nearly settled', choosing(260)),
     '8e this computer: set up': there(['variant'], 'the strip\'s end, and this computer\'s setup: Docker checked, and boopis offers to install it', place('here')),
     '8f a server you rent: set up': there(['variant'], 'a server\'s setup in place: the server form', place('server')),
