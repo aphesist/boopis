@@ -136,7 +136,7 @@ function patchRow(row: HTMLElement, next: HTMLElement): void {
   /* the end slot (the "outside" mark, the amber dot of a bot that waits on you), after the text */
   const ends = (n: Element): Element[] => { const out: Element[] = []; let x = (n.querySelector('.k7-lrow__text') ?? n.querySelector('.k7-lrow__title'))?.nextElementSibling; while (x) { out.push(x); x = x.nextElementSibling; } return out; };
   const had = ends(row), want = ends(next);
-  if (had.map((x) => x.outerHTML).join() !== want.map((x) => x.outerHTML).join()) { for (const x of had) x.remove(); row.append(...want); }
+  if (had.map((x) => x.outerHTML).join() !== want.map((x) => x.outerHTML).join()) { for (const x of had) x.remove(); ((text ?? row.querySelector('.k7-lrow__title'))?.parentElement ?? row).append(...want); }
 }
 /** a row follows its bot in place: the row and its live orb stay the same nodes (a canvas detached and attached again is painted
     empty until its worker draws once more); only the text, the attributes and the orb's look and reaction are written */

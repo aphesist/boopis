@@ -32,7 +32,7 @@ export function listRow(o: ListRowOpts): string {
     /* board K02's `.sb-main` (src-k02 screens.js sidebarOpen): the bot's 44 orb at rest over its name; it opens that bot as a row does */
     const orb = orbHtml(o.bot ?? { name: o.title }, { size: 44, rest: true, surface: '--bg-1', state: o.bot?.state && o.bot.state !== 'idle' ? undefined : o.needs ? 'needs' : o.working ? 'working' : undefined });
     return '<div class="k7-lrow"' + kitAttrs('ListRow', { role: 'option', tabindex: o.current ? '0' : '-1', 'data-variant': v, 'aria-selected': o.current ? 'true' : 'false', 'data-current': o.current ? '' : null, 'data-needs': o.needs ? '' : null, 'data-working': o.working ? '' : null, 'data-sq': '', 'data-sq-mode': 'frame', ...(o.attrs ?? {}) }) + '>' +
-      (o.ink ? inkOrb(orb) : orb) + '<span class="k7-lrow__title">' + esc(o.title) + '</span>' + (o.needs ? '<span class="k7-dot" data-tone="owe" aria-hidden="true"></span>' : '') + '</div>';
+      '<span class="k7-lrow__hug">' + (o.ink ? inkOrb(orb) : orb) + '<span class="k7-lrow__title">' + esc(o.title) + '</span>' + (o.needs ? '<span class="k7-dot" data-tone="owe" aria-hidden="true"></span>' : '') + '</span></div>';
   }
   const lead = v === 'bot' ? (o.leadHTML ?? ((h: string) => (o.ink ? inkOrb(h) : h))(orbHtml(o.bot ?? { name: o.title }, { size: 28, rest: true, surface: '--bg-1', state: o.bot?.state && o.bot.state !== 'idle' ? undefined : o.needs ? 'needs' : o.working ? 'working' : undefined })   /* the bot's own state when it says one (compute, replying...), else the row's flags */))
     : v === 'item' ? '<span class="k7-lrow__mark" aria-hidden="true">' + (o.markHTML ?? esc(o.markText ?? o.title.slice(0, 2))) + '</span>'
@@ -88,7 +88,7 @@ export const contract = defineContract<ListRowOpts>({
   states: ['aria-selected', 'data-current', 'data-variant', 'data-needs', 'data-working'],
   parts: ['Sidebar (the list)', 'k7-lrow__title', 'k7-lrow__sub'],
   tokens: [
-    '--bg-1', '--bg-4', '--compact-h', '--current', '--dur-1', '--dur-out', '--ease-out', '--flag-ring', '--focus-w', '--fs-2xs',
+    '--bg-1', '--bg-4', '--compact-h', '--focus', '--current', '--dur-1', '--dur-out', '--ease-out', '--flag-ring', '--focus-w', '--fs-2xs',
     '--fs-m', '--fs-s', '--fs-xs', '--gap-row', '--gap-s', '--hair', '--hl', '--hover', '--item-h', '--item-mark', '--lh-s',
     '--lh-m', '--lh-xs', '--line-field', '--mono', '--owe-text', '--pad-kbd', '--r-field', '--r-floor', '--r-tile', '--row-h-2',
     '--session-h', '--sp-1', '--sp-2', '--sp-3', '--text', '--text-dim', '--track-s'

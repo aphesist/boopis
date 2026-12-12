@@ -17,10 +17,18 @@
    under (52 by 48). The layout holds that overhang (`--pose-bleed`, a margin on the orb), so the orb as it is drawn lies inside the tile
    and its space over it equals the space under the name: --sp-3 each, the orb and the name on the tile's middle line (the owner, 4
    December: the orb was jammed against the top edge, with more room under the name than over the orb) */
-.k7-lrow[data-variant="head"] { --pose-bleed: calc(var(--sp-1) / 2); flex-direction: column; justify-content: flex-start; gap: var(--gap-s); min-height: 0; padding: var(--sp-3) 0; border-radius: var(--r-tile); }
-.k7-lrow[data-variant="head"] > .ui-orb { margin-block: var(--pose-bleed); }
-.k7-lrow[data-variant="head"] > .k7-lrow__title { max-width: 100%; padding-inline: var(--gap-row); box-sizing: border-box; font-size: var(--fs-s); line-height: var(--lh-s); }
-.k7-lrow[data-variant="head"] > .k7-dot { position: absolute; inset-block-start: var(--sp-2); inset-inline-end: var(--gap-row); }
+.k7-lrow[data-variant="head"] { --pose-bleed: calc(var(--sp-1) / 2); --hug-bg: transparent; justify-content: center; min-height: 0; padding: 0; border-radius: var(--r-tile); }
+/* its hover, current and focus fill hug it, as a compact tile does (owner: "too wide"): the row keeps the column's width, so the list's rows share their
+   edges, and the fill is its content's own: the orb over the name on the row padding, never below a rail tile's size (the minimum hit target) */
+.k7-lrow[data-variant="head"], .k7-lrow[data-variant="head"][data-current], .k7-lrow[data-variant="head"]:not([data-current]):hover { --sq-bg: transparent; }
+.k7-lrow__hug { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--gap-s); min-width: var(--row-h-2); max-width: 100%; padding: var(--sp-3) 0; box-sizing: border-box; border-radius: var(--r-tile); background: var(--hug-bg); transition: background-color var(--dur-out) var(--ease-out); }
+.k7-lrow[data-variant="head"][data-current] { --hug-bg: var(--current); }
+@media (hover: hover) and (pointer: fine) { .k7-lrow[data-variant="head"]:not([data-current]):hover { --hug-bg: var(--hover); } .k7-lrow[data-variant="head"]:hover > .k7-lrow__hug { transition-duration: var(--dur-1); } }
+.k7-lrow[data-variant="head"]:focus-visible { outline: none; }
+.k7-lrow[data-variant="head"]:focus-visible > .k7-lrow__hug { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+.k7-lrow__hug > .ui-orb { margin-block: var(--pose-bleed); }
+.k7-lrow__hug > .k7-lrow__title { max-width: 100%; padding-inline: var(--gap-row); box-sizing: border-box; font-size: var(--fs-s); line-height: var(--lh-s); }
+.k7-lrow__hug > .k7-dot { position: absolute; inset-block-start: var(--sp-2); inset-inline-end: var(--gap-row); }
 .k7-lrow[data-variant="compact"] { min-height: var(--compact-h); padding-block: 0; }
 .k7-lrow[data-current] { --sq-bg: var(--current); }
 @media (hover: hover) and (pointer: fine) { .k7-lrow:not([data-current]):hover { --sq-bg: var(--hover); transition-duration: var(--dur-1); } }
