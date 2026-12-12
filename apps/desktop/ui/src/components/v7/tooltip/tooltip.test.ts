@@ -22,3 +22,21 @@ describe('story: Tooltip', () => {
     expect(t.querySelector('[data-kit~="Kbd"]')).not.toBeNull();
   });
 });
+
+describe('story: a bot\'s preview', () => {
+  const PV = { markHTML: '<i class="mk"></i>', name: 'iris', text: 'The plan table only shows when signed in.' };
+  it('draws its mark, its name and its last words, and says so in data-preview', () => {
+    const t = put(kit.tooltip({ label: 'iris', preview: PV }));
+    expect(t.hasAttribute('data-preview')).toBe(true);
+    expect(t.querySelector('.k7-tip__mark .mk')).not.toBeNull();
+    expect(t.querySelector('.k7-tip__name')?.textContent).toBe('iris');
+    expect(t.querySelector('.k7-tip__last')?.textContent).toBe(PV.text);
+  });
+  it('escapes what the bot said and leaves the plain tooltip alone without a preview', () => {
+    const t = put(kit.tooltip({ label: 'iris', preview: { ...PV, text: '<b>x</b>' } }));
+    expect(t.querySelector('.k7-tip__last')?.innerHTML).toBe('&lt;b&gt;x&lt;/b&gt;');
+    const plain = put(kit.tooltip({ label: 'iris' }));
+    expect(plain.hasAttribute('data-preview')).toBe(false);
+    expect(plain.querySelector('.k7-tip__last')).toBeNull();
+  });
+});

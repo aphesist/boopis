@@ -17,3 +17,10 @@
 .k7-tip__state[data-tone="attention"] { color: var(--red-text); }
 /* a note (2c): a sentence or two, wrapped at the pop's width, its lines at the tooltip's own size */
 .k7-tip[data-wrap] { display: block; width: max-content; max-width: var(--pop-w); white-space: normal; }
+/* a bot's preview (hover or focus on a bot after the tooltip's own delay): its mark, then its name over its last words, held to two lines with an
+   ellipsis, at the pop's width. It is the one tooltip: it never takes the pointer or the focus and leaves with it (components/tooltip.ts) */
+.k7-tip[data-preview] { display: flex; align-items: center; gap: var(--gap-row); width: max-content; max-width: var(--pop-w); padding: var(--sp-2) var(--sp-3); white-space: normal; }
+.k7-tip__mark { display: inline-flex; flex: none; line-height: 0; }
+.k7-tip__who { display: flex; flex-direction: column; min-width: 0; }
+.k7-tip__name { font-size: var(--fs-s); line-height: var(--lh-s); color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k7-tip__last { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--text-dim); }

@@ -9,6 +9,9 @@ import { afterResize } from './layer';
 import { read } from '../core/frame';
 import type { Side } from './place';
 
+/** what a control with a bot behind it shows beside the name: the bot's mark, its name, its last words (null: the plain tooltip). The bots module sets it */
+export interface Preview { markHTML: string; name: string; text: string }
+let previewOf: ((t: HTMLElement) => Preview | null) | null = null;
 let node: HTMLElement | null = null, timer = 0, warm = 0, cur: Element | null = null, enabled = false;
 /* R-elev-6: under a modal dialog (the top layer) the tip mounts inside it, as the menus do (layer.ts) */
 const host = (t: Element): Element => t.closest('dialog, [data-layer-host]') ?? document.getElementById('hx-app') ?? document.body;
@@ -26,8 +29,10 @@ function show(t: HTMLElement, now: boolean): void {
     const n = node;
     cur = t;
     const state = t.getAttribute('data-tip-state'), tone = t.getAttribute('data-tip-tone'), kbd = t.getAttribute('data-kbd');
-    n.toggleAttribute('data-wrap', t.hasAttribute('data-tip-wrap'));
-    n.innerHTML = tooltipInner({ label, ...(kbd ? { keys: kbd } : {}), ...(state ? { state: { text: state, tone } } : {}) });
+    const preview = t.hasAttribute('data-tip-bot') ? previewOf?.(t) ?? null : null;
+    n.toggleAttribute('data-wrap', t.hasAttribute('data-tip-wrap') || !!preview);
+    n.toggleAttribute('data-preview', !!preview);
+    n.innerHTML = tooltipInner({ label, ...(kbd ? { keys: kbd } : {}), ...(state ? { state: { text: state, tone } } : {}), ...(preview ? { preview } : {}) });
     /* the control's preferred side (its own data-tip-pos or a container's), else below, or above near the window's foot;
        place.ts flips, shifts and keeps clear of a text the container names */
     const pref = parsePos(t.closest('[data-tip-pos]')?.getAttribute('data-tip-pos'));
@@ -55,4 +60,4 @@ function enable(): void {
     if (t instanceof HTMLElement && t === document.activeElement && keyboardFocus(t)) afterResize(t, () => { read(() => { if (document.activeElement === t && keyboardFocus(t) && !cur) show(t, true); }); });
   });
 }
-export const tooltip = { enable, show: (t: HTMLElement): void => show(t, true), hide, refresh: (t: HTMLElement): void => { if (cur === t) show(t, true); } };
+export const tooltip = { enable, previewWith: (fn: ((t: HTMLElement) => Preview | null) | null): void => { previewOf = fn; }, show: (t: HTMLElement): void => show(t, true), hide, refresh: (t: HTMLElement): void => { if (cur === t) show(t, true); } };

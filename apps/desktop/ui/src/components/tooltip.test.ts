@@ -66,3 +66,41 @@ describe('a tooltip through a resize', () => {
     expect(tip()?.textContent).toContain('The terms of each lab');
   });
 });
+
+describe('a bot\'s preview card', () => {
+  const PV = { markHTML: '<i class="mk"></i>', name: 'iris', text: 'Done. The migration ran.' };
+  let bot: HTMLButtonElement, plain: HTMLButtonElement;
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="hx-app"><button data-tip="iris" data-tip-bot="iris">a</button><button data-tip="moss" data-tip-bot="moss">b</button></div>';
+    bot = document.querySelector('[data-tip-bot="iris"]') as HTMLButtonElement; plain = document.querySelector('[data-tip-bot="moss"]') as HTMLButtonElement;
+    tooltip.previewWith((t) => (t.getAttribute('data-tip-bot') === 'iris' ? PV : null));
+  });
+  afterEach(() => { tooltip.previewWith(null); });
+  it('shows on hover, with the mark, the name and the words, and never takes the pointer', async () => {
+    bot.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    await vi.advanceTimersByTimeAsync(700);   /* the tooltip's own delay (480 ms) */
+    const t = tip() as HTMLElement;
+    expect(t.hasAttribute('data-preview') && t.getAttribute('aria-hidden') === 'true' && t.hasAttribute('data-floating')).toBe(true);
+    expect(t.querySelector('.mk')).not.toBeNull();
+    expect(t.querySelector('.k7-tip__name')?.textContent).toBe('iris');
+    expect(t.querySelector('.k7-tip__last')?.textContent).toBe(PV.text);
+  });
+  it('shows on keyboard focus at once and leaves with Escape and with the pointer', async () => {
+    bot.focus(); await frames();
+    expect(tip()?.hasAttribute('data-preview')).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(tip()).toBeNull();
+    bot.blur(); tooltip.hide();
+    bot.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    await vi.advanceTimersByTimeAsync(600);
+    expect(tip()).not.toBeNull();
+    bot.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: document.body }));
+    expect(tip()).toBeNull();
+  });
+  it('a bot with no words keeps the plain tooltip with its name', async () => {
+    plain.focus(); await frames();
+    const t = tip() as HTMLElement;
+    expect(t.hasAttribute('data-preview')).toBe(false);
+    expect(t.textContent).toBe('moss');
+  });
+});

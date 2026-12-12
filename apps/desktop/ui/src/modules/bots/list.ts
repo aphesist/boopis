@@ -13,7 +13,7 @@ import { emit, on } from '../../core/bus';
 import { el, frag, reduced } from '../../core/dom';
 import { morph } from '../../core/morph';
 import { setState, state } from '../../core/state';
-import { botLabel, botState, icon, kit } from '@boopis/ui';
+import { botLabel, botState, icon, kit, tooltip } from '@boopis/ui';
 import { BOOPIS_ID, data } from '../../data';
 import { lookOf, oc, paintLook, restReact } from '@boopis/ui';
 import { bot, group, initGroups, initModel, railOn, S, thread } from './model';
@@ -53,6 +53,7 @@ export function mountList(root: HTMLElement): void {
   S.archivedEl = archived; archivedOpen = loadBots().archivedOpen === true;
   mountArchived(archived);
   mountGroups(groupsHost);
+  tooltip.previewWith(previewOf);
   mountRail();
   watchClips(wrap); checkClips();
   syncListVisibility();
@@ -84,6 +85,16 @@ export const oneLine = (t: string): string => t
   .replace(/^[ \t]*(#{1,6}[ \t]+|>[ \t]?|[-*+][ \t]+|\d+[.)][ \t]+)/gm, '')
   .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/~~([^~]+)~~/g, '$1').replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,;:!?]|$)/g, '$1$2')
   .replace(/\s+/g, ' ').trim();
+/** a bot's last words as one plain line, for the hover preview: the last thing it said in its chat, else its last message from before ('' when it has said nothing) */
+function botWords(b: Bot): string {
+  const said = [...thread(b.id)].reverse().find((m) => m.kind === 'text' && m.who !== 'you');
+  return oneLine(said && said.kind === 'text' ? said.text : b.last?.text ?? '');
+}
+/** the bot behind a control that names one (data-tip-bot), as the preview card draws it; a bot with no words keeps the plain tooltip */
+export function previewOf(t: HTMLElement): { markHTML: string; name: string; text: string } | null {
+  const b = bot(t.getAttribute('data-tip-bot') ?? ''), text = b ? botWords(b) : '';
+  return b && text ? { markHTML: kit.html.avatar({ bot: b, size: 28, still: true }), name: b.name, text } : null;
+}
 /** the row's one line: what it waits on you for (in its own words, else the ask's), what it is doing, its last words, or what it is for */
 function lineOf(b: Bot): { sub: string; needs: string | null } {
   const s = botState(b);
@@ -95,15 +106,14 @@ function lineOf(b: Bot): { sub: string; needs: string | null } {
   }
   if (s.busy) return { sub: b.activity || s.word.charAt(0).toUpperCase() + s.word.slice(1), needs: null };
   if (s.key !== 'idle') return { sub: s.word.charAt(0).toUpperCase() + s.word.slice(1), needs: null };
-  const said = [...thread(b.id)].reverse().find((m) => m.kind === 'text' && m.who !== 'you');
-  return { sub: oneLine(said && said.kind === 'text' ? said.text : b.last?.text ?? '') || b.role, needs: null };
+  return { sub: botWords(b) || b.role, needs: null };
 }
 function rowHTML(b: Bot): string {
   const s = botState(b), outside = !!b.madeOutside, line = lineOf(b);
   return kit.html.listRow({
     variant: b.id === BOOPIS_ID ? 'head' : 'bot', ink: b.id === BOOPIS_ID, title: b.name, sub: line.sub, bot: b, needs: line.needs ?? false, working: s.busy, current: S.view === 'bot' && b.id === S.sel,
     ...(outside ? { endHTML: outsideRowMark() } : {}),
-    attrs: { 'data-value': b.id, 'aria-label': rowLabel(b, line, outside), 'aria-describedby': outside ? LIST_DESC : null }
+    attrs: { 'data-value': b.id, 'aria-label': rowLabel(b, line, outside), 'aria-describedby': outside ? LIST_DESC : null, ...(botWords(b) ? { 'data-tip': b.name, 'data-tip-bot': b.id, 'data-tip-pos': 'right' } : {}) }
   });
 }
 /** the row's name holds its visible words in order (WCAG 2.5.3): the name, its line, "outside"; then the state when the line does not say it */
@@ -127,7 +137,7 @@ function mirror(to: Element, from: Element, names: readonly string[]): void {
     if (v === null) { if (to.hasAttribute(n)) to.removeAttribute(n); } else if (to.getAttribute(n) !== v) to.setAttribute(n, v);
   }
 }
-const ROW_ATTRS = ['aria-label', 'aria-describedby', 'data-needs', 'data-working', 'data-tip'] as const;
+const ROW_ATTRS = ['aria-label', 'aria-describedby', 'data-needs', 'data-working', 'data-tip', 'data-tip-bot', 'data-tip-pos'] as const;
 /** a row's text follows `next`'s, and its attributes; its lead (the orb or the stack) is not touched */
 function patchRow(row: HTMLElement, next: HTMLElement): void {
   mirror(row, next, ROW_ATTRS);
@@ -218,7 +228,7 @@ export function drawRail(): void {
   const sig = size + '|' + state.tab + '|' + S.bots.map((b) => b.id + b.color + b.shape).join() + '|' + S.groups.map((g) => g.id + ':' + g.members.map((m) => m.profile).join('.')).join();
   if (sig === RAIL.sig && host.firstElementChild) { for (const b of S.bots) patchTile(b.id); return; }
   RAIL.sig = sig;
-  const tiles = S.bots.map((b) => { const s = botState(b); const current = S.view === 'bot' && b.id === S.sel; return { ...b, current, ink: b.id === BOOPIS_ID, needs: !!s.attention && !current   /* the open bot's tile carries no flag (board 11): its ask is in front of you */, working: s.busy, attrs: { 'data-bot': b.id, 'aria-label': botLabel(b) } }; });
+  const tiles = S.bots.map((b) => { const s = botState(b); const current = S.view === 'bot' && b.id === S.sel; return { ...b, current, ink: b.id === BOOPIS_ID, needs: !!s.attention && !current   /* the open bot's tile carries no flag (board 11): its ask is in front of you */, working: s.busy, attrs: { 'data-bot': b.id, 'data-tip-bot': b.id, 'aria-label': botLabel(b) } }; });
   /* a room's cluster: its members that are bots, the rest in "+N"; its tooltip its name and who is in it (owner decision, 23 November) */
   const groups = S.groups.map((g) => {
     const members = g.members.map((m) => bot(m.profile)).filter((x): x is Bot => !!x);
