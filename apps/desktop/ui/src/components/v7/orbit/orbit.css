@@ -5,9 +5,9 @@
 .k7-orbit__mark { position: relative; display: block; width: var(--orbit-w); height: var(--orbit-w); flex: none; }
 .k7-orbit__ring, .k7-orbit__dot, .k7-orbit__sat { position: absolute; }
 .k7-orbit__ring { inset: 0; animation: k7-orbit-turn var(--dur-orbit) linear infinite; }
-.k7-orbit__dot { inset: calc((var(--orbit-w) - var(--orbit-dot)) / 2); border-radius: 50%; background: currentColor; animation: k7-orbit-disc var(--dur-3) var(--ease-drawer) both; }
+.k7-orbit__dot { inset: calc((var(--orbit-w) - var(--orbit-dot)) / 2); border-radius: var(--r-pill); background: currentColor; animation: k7-orbit-disc var(--dur-3) var(--ease-drawer) both; }
 /* each satellite sits at the centre and moves out to the ring's edge as the disc shrinks to the dot (4.5's morph) */
-.k7-orbit__sat { top: calc((var(--orbit-w) - var(--orbit-sat)) / 2); left: calc((var(--orbit-w) - var(--orbit-sat)) / 2); width: var(--orbit-sat); height: var(--orbit-sat); border-radius: 50%; background: currentColor; --out: calc((var(--orbit-w) - var(--orbit-sat)) / 2); transform: translateX(var(--out)); animation: k7-orbit-out var(--dur-3) var(--ease-drawer) both; }
+.k7-orbit__sat { top: calc((var(--orbit-w) - var(--orbit-sat)) / 2); left: calc((var(--orbit-w) - var(--orbit-sat)) / 2); width: var(--orbit-sat); height: var(--orbit-sat); border-radius: var(--r-pill); background: currentColor; --out: calc((var(--orbit-w) - var(--orbit-sat)) / 2); transform: translateX(var(--out)); animation: k7-orbit-out var(--dur-3) var(--ease-drawer) both; }
 .k7-orbit__sat + .k7-orbit__sat { --out: calc((var(--orbit-sat) - var(--orbit-w)) / 2); }
 @keyframes k7-orbit-turn { to { transform: rotate(1turn); } }
 @keyframes k7-orbit-disc { from { transform: scale(2); } }

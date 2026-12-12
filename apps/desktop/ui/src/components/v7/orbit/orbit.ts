@@ -27,7 +27,7 @@ export const contract = defineContract<OrbitOpts>({
   events: [],
   states: [],
   parts: ['k7-orbit__ring', 'k7-orbit__dot', 'k7-orbit__sat', 'OrbitLabel'],
-  tokens: ['--dur-3', '--dur-breathe', '--dur-orbit', '--ease-drawer', '--ease-io', '--fs-s', '--lh-s', '--orbit-dot', '--orbit-sat', '--orbit-w', '--sp-2', '--text', '--text-dim'],
+  tokens: ['--dur-3', '--dur-breathe', '--dur-orbit', '--ease-drawer', '--ease-io', '--fs-s', '--lh-s', '--orbit-dot', '--orbit-sat', '--orbit-w', '--r-pill', '--sp-2', '--text', '--text-dim'],
   a11y: 'A status: its word is read once, or "Loading" when it has none. Under reduced motion nothing travels; the dots breathe.',
   boards: []
 });
