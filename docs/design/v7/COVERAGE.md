@@ -749,7 +749,11 @@ the lab from kit components, beside its nearest board.
     (6g), and the server shown with its bots, each in its own computer (6h). Errors: it can't be reached (6c), the key is
     refused (6d), the access key is wrong (6i). The server tile's "Over SSH" is replaced by a proposed "Always on". A bot's
     details on a server say it has its own computer there and keeps working while this computer is off (2k in
-    `v7/bots-computer`). Open for the owner: what an approval does while this computer is off (the default is to wait).
+    `v7/bots-computer`). Answers the same day (ADR-0070's addendum): "Always on" stands; an approval waits until boopis is
+    opened only when the person's own rules mark it as needing one; governed bots work on every place; the add-a-server
+    form says a bot there keeps its conversations, memory and keys on the server (6a); an empty server asks for the admin
+    password once, which boopis uses for that setup and drops (6f); and the person confirms before boopis installs itself
+    on an engine already there (6j).
 
 ## List 3. Conflicts and doubts
 

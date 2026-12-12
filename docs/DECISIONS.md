@@ -1436,3 +1436,18 @@ An unpriced model shows unknown cost, never zero. A session with a cost cap bloc
 - A container per bot on the server (the engine's Docker backend on the server), as locally.
 - The app: Add a server as designed (address, key to trust, access key or setup, progress, the server with its bots), the server tile's sub line, a bot's details on a server.
 - Approvals and notifications for bots on a server while this computer is off (the default above).
+
+**Addendum, 12 December 2026 (owner).** The owner answered six questions about this design (quoted):
+
+1. "Is 'Always on' the right sub line for the server tile?" -> "yes". The tile's sub line is "Always on" (point 4's proposal is settled).
+2. "While this computer is off, should an approval request wait until boopis is opened?" -> "yes only when the approval request is actually something the user previously set as needing approval". A bot on a server never stops for anything except what the person's own rules mark as needing approval; those requests wait until boopis is opened, and the bot waits with them. This replaces the "Default to confirm, not a decision" consequence above.
+3. "Do governed bots stay on this computer (ADR-0067 point 7), or may they run on a server too?" -> "can work everywhere". Governed bots work on every place, servers included. This amends ADR-0067 point 7, and the last consequence above no longer holds: `hx.places.refused` goes.
+4. "A server's engine holds that bot's conversations, memory, skills and keys, and model calls leave from the server. Does it need a line in the UI?" -> "sure". The add-a-server form says in one line that a bot there keeps its conversations, memory and keys on that server.
+5. "Installing Docker on an empty server needs admin rights. Should the form ask for it?" -> "ask". Setting up an empty server asks for the admin password once, to install the engine and Docker. boopis never stores it: it is used for that one setup over the SSH session and dropped.
+6. "If the engine is already there, boopis installs or updates the boopis plugin on it. Should the person confirm that?" -> "yes". When the engine is already there, the person confirms before boopis installs or updates itself on it, the way lending a computer is confirmed.
+
+**Build work, added.**
+- Governed mode's `ship` must write the workspace where the bot works: on the server, for a bot on a server.
+- Approvals for a bot on a server while this computer is off: only what the person's own rules mark as needing approval is held, until boopis is opened.
+- The admin password for an empty server: asked once in the form, sent over the setup's SSH session, never written to disk or the keychain.
+- A confirmation before boopis installs or updates itself on a server whose engine is already there (lab state 6j).
