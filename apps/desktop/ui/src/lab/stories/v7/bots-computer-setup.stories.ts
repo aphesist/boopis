@@ -4,7 +4,7 @@ import { kit } from '@boopis/ui';
 import type { AskAnswer } from '@boopis/ui';
 import { frames } from '../../story';
 import type { AppCtx, State, Story } from '../../types';
-import { blur, MOCK, node, nodes, open, showDialog, st } from '../../computer-fixtures';
+import { blur, menuAt, MOCK, node, nodes, open, showDialog, st } from '../../computer-fixtures';
 import firstRun from './first-run-app.stories';
 
 const p = (text: string): string => '<p class="k7-type-s">' + text + '</p>';   /* a dialog's words, on the fields' own edge */
@@ -53,8 +53,7 @@ const settings = (o: Parameters<typeof general>[0] & { menu?: boolean } = {}) =>
   page.scrollTop = o.paired ? page.scrollHeight : (added[0] as HTMLElement).offsetTop - page.offsetTop;   /* the list once paired; else This computer's head at the top */
   await c.wait(300);
   if (!o.menu) return;
-  kit.openMenu(c.$('[data-lab-default]'), { label: 'Where bots work', variant: 'list', place: 'below', align: 'end', entries: PLACES.map((r) => ({ ...r, role: 'menuitemradio', checked: r.value === 'here' })) });
-  await c.wait(400);
+  await menuAt(c, c.$('[data-lab-default]'), { label: 'Where bots work', variant: 'list', place: 'below', align: 'end', entries: PLACES.map((r) => ({ ...r, role: 'menuitemradio', checked: r.value === 'here' })) });
 };
 
 /* ───────── 5. a bot's own choice, in its sheet ───────── */
@@ -67,9 +66,8 @@ const sheet = (k: Pick) => async (c: AppCtx): Promise<void> => {
   body.insertBefore(node(sheetSection(k)), look?.nextElementSibling ?? null);
   blur(); await c.wait(k === 'menu' ? 1200 : 400);   /* the sheet settles first: a menu opened while it slides in closes again */
   if (k !== 'menu') return;
-  kit.openMenu(c.$('[data-lab-where]'), { label: 'Works on', variant: 'list', place: 'below', align: 'start',
+  await menuAt(c, c.$('[data-lab-where]'), { label: 'Works on', variant: 'list', place: 'below', align: 'start',
     entries: [{ label: 'Uses the default', desc: 'This computer', value: 'default', role: 'menuitemradio', checked: true }, '-', ...PLACES.map((r) => ({ ...r, role: 'menuitemradio', checked: false }))] });
-  await c.wait(400);
 };
 
 /* ───────── 6. adding a server you rent: the host's SSH form (ADR-0067) ───────── */
@@ -161,20 +159,22 @@ const choosing = (at: number | 'press') => async (c: AppCtx): Promise<void> => {
     box.querySelector('[data-lab-later]')?.replaceWith(setup);
   });
   void kit.presence(setup, true);
-  await frames(4);
-  for (const a of box.getAnimations({ subtree: true })) { a.pause(); a.currentTime = at; }
+  /* the motion starts a frame or two after the swap: wait for it, then hold every animation at its mid point (again once the second stage has started) */
+  const freeze = (): void => { for (const a of box.getAnimations({ subtree: true })) { a.pause(); a.currentTime = at; } };
+  for (let i = 0; i < 30 && !box.getAnimations({ subtree: true }).length; i++) await frames(1);
+  freeze(); await frames(2); freeze(); await frames(2);
 };
 
 const story: Story = {
   id: 'v7/bots-computer-setup', title: 'The bot\'s computer: where it is set up (design, for the owner)', area: 'bots', kind: 'surface', covers: [], scope: '#hx-app', mock: MOCK,
   states: {
     '5a Settings, General': st(['typical'], settings(), 'the default; Docker; other computers may send bots here (off: later); the three kinds as equals'),
-    '5b the default: choosing': st(['open'], settings({ menu: true }), 'this computer, a computer of yours, a server you rent'),
+    '5b the default: choosing': st(['open'], settings({ menu: true }), 'this computer, a computer of yours, a server you rent', { anchor: '[data-lab-default]', layer: '[data-kit~="Menu"]' }),
     '5c Settings: Docker missing': st(['empty'], settings({ docker: 'missing' }), 'Install Docker; the system asks for the password'),
     '5d Settings: installing Docker': st(['loading'], settings({ docker: 'installing' }), 'the install\'s progress'),
     '5e Settings: Docker failed': st(['error'], settings({ docker: 'failed' }), 'what to do'),
     '5f bot: uses the default': st(['typical'], sheet('default'), 'the bot\'s sheet until its computer is changed'),
-    '5g bot: choosing': st(['open'], sheet('menu'), 'the default, or one computer of its own'),
+    '5g bot: choosing': st(['open'], sheet('menu'), 'the default, or one computer of its own', { anchor: '[data-lab-where]', layer: '[data-kit~="Menu"]' }),
     '5h bot: its own computer': st(['variant'], sheet('own'), 'an override: only this bot works there'),
     '6a add a server': st(['typical'], dialog(addServer('form')), 'name, address, port, user, and a key boopis makes'),
     '6b add a server: check its key': st(['success'], dialog(addServer('trust')), 'after Test: the server\'s key to confirm'),

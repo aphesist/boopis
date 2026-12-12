@@ -36,7 +36,7 @@ const IRIS = { id: 'iris', name: 'iris', shape: 'flower', color: '#3b82f6', stat
 export const MOCK = { url: '/v6/__index.html', note: 'no board draws the bot\'s computer: a derived design for the owner (COVERAGE list 2)' };
 export const nodes = (html: string): HTMLElement[] => { const t = document.createElement('template'); t.innerHTML = html.trim(); return [...t.content.children].map((e) => kit.wire(e as HTMLElement)); };
 export const node = (html: string): HTMLElement => nodes(html)[0] as HTMLElement;
-export const st = (tags: State['tags'], setup: (c: AppCtx) => Promise<void>, note: string): State => ({ tags, note, app: { provider: { sessions: 'none' }, setup } });
+export const st = (tags: State['tags'], setup: (c: AppCtx) => Promise<void>, note: string, overlay?: State['overlay']): State => ({ tags, note, app: { provider: { sessions: 'none' }, setup }, ...(overlay ? { overlay } : {}) });
 export const blur = (): void => { (document.activeElement as HTMLElement | null)?.blur(); };
 /** the Bots tab with iris chosen, its details open or not */
 export const open = (o: { right?: 'open' | 'closed'; left?: 'open' | 'closed' } = {}) => async (c: AppCtx): Promise<void> => {
@@ -49,4 +49,12 @@ export const note = (text: string): string => '<p class="k7-pane__note">' + text
 export function showDialog(c: AppCtx, html: string): void {
   const d = document.createElement('dialog'); d.className = 'hx-dialog'; d.setAttribute('aria-label', 'boopis'); d.style.width = 'var(--dialog-form)'; d.style.height = 'fit-content';
   d.append(node(html)); c.$('#hx-app').append(d); d.showModal();
+}
+/** a Menu opened against an anchor, held open: the layer refuses one while the page is still settling, so it is asked again until it stands (a state draws the same every time) */
+export async function menuAt(c: AppCtx, anchor: HTMLElement, o: Parameters<typeof kit.openMenu>[1]): Promise<void> {
+  for (let i = 0; i < 8; i++) {
+    const m = kit.openMenu(anchor, o);
+    await c.wait(300);
+    if (m?.isConnected) return;
+  }
 }
