@@ -72,7 +72,7 @@ const view = (v: View) => async (c: AppCtx): Promise<void> => {
   const frame = screen({ fit: 'view', ...(v === 'connecting' ? { shows: 'connecting' } : v === 'off' ? { shows: 'off', note: 'The Mac mini is off. boopis can wake it over the network.' } : {}) });
   c.$('#hx-view-bots').append(node('<div data-lab-computer style="position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: 0 var(--gutter) var(--sp-4); background: inherit;">' +
     '<div style="flex: 1 1 auto; min-height: 0; width: 100%; display: flex; justify-content: center;">' + frame + '</div>' +
-    '<div style="display: flex; align-items: center; gap: var(--sp-2);">' + pill(v) + '</div></div>'));
+    '<div style="display: flex; align-items: center; gap: var(--sp-2); max-width: 100%; min-width: 0;">' + pill(v) + '</div></div>'));
   await c.wait(500);
 };
 
