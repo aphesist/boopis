@@ -149,6 +149,8 @@ const place = (picked?: Kind) => (c: AppCtx): void => { c.$('[data-ob="place"]')
    motion makes both a short opacity dip. A frame is the motion paused `at` ms in */
 const choosing = (at: number | 'press') => async (c: AppCtx): Promise<void> => {
   place()(c); await c.wait(300);
+  /* a slow machine may still be bringing the question in: start the pick only once every presence has settled */
+  for (let i = 0; i < 120 && c.$('#hx-app').querySelector('[data-presence="entering"]'); i++) await frames(1);
   const box = c.$('[data-lab-place]'), tiles = c.$('[data-lab-kinds]'), pick = tiles.querySelector<HTMLElement>('[data-value="here"]');
   if (!pick) return;
   if (at === 'press') { pick.setAttribute('data-lab-press', ''); return; }
