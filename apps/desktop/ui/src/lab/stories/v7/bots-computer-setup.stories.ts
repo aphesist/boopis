@@ -177,7 +177,9 @@ const choosing = (at: number | 'press') => async (c: AppCtx): Promise<void> => {
   /* every animation the pick starts is held `at` ms in the moment it is made, so no machine is too slow or too fast to draw the same frame */
   const proto = (box.ownerDocument.defaultView ?? window).Element.prototype, animate = proto.animate;
   proto.animate = function (this: Element, ...args: Parameters<Element['animate']>): Animation {
-    const a = animate.apply(this, args); a.pause(); a.currentTime = at; return a;
+    /* never at or past its end: a paused animation set there finishes all the same (reduced motion's dip is shorter than `at`) */
+    const a = animate.apply(this, args), end = Number(a.effect?.getComputedTiming().endTime ?? at);
+    a.pause(); a.currentTime = Math.min(at, end / 2); return a;
   };
   try {
     void kit.flip(tiles.querySelectorAll('.k7-tiles__lab'), () => {
