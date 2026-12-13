@@ -244,22 +244,38 @@ fn each_system_s_install_is_built_and_none_carries_a_password() {
         ("winget", "Docker.DockerDesktop")
     );
     assert!(w[0].args.contains(&"--silent".to_owned()));
-    for (m, mgr) in [
-        ("apt-get", "apt-get"),
-        ("dnf", "dnf"),
-        ("pacman", "pacman"),
-        ("zypper", "zypper"),
+    for (m, pkg) in [
+        ("apt-get", "docker.io"),
+        ("dnf", "moby-engine"),
+        ("pacman", "docker"),
+        ("zypper", "docker"),
     ] {
         let names: &'static [&'static str] = Box::leak(vec![m, "pkexec"].into_boxed_slice());
         let l = steps(plan_for(Os::Linux, &has(names)));
-        assert_eq!(l[0].program, "pkexec");
-        assert_eq!(l[0].args[0], mgr);
-        assert_eq!(l[0].args.last().map(String::as_str), Some("podman"));
+        assert_eq!(
+            (l[0].program.as_str(), l[0].args[0].as_str()),
+            ("pkexec", "sh")
+        );
+        let script = &l[0].args[2];
+        assert!(
+            script.starts_with(&format!("{m} ")) && script.contains(pkg),
+            "{script}"
+        );
+        assert!(script.contains("systemctl enable --now docker"), "{script}");
+        assert!(script.contains("usermod -aG docker"), "{script}");
+    }
+    // macOS: Homebrew's cask, found on the path or at a standard prefix
+    for b in ["brew", "/opt/homebrew/bin/brew", "/usr/local/bin/brew"] {
+        let names: &'static [&'static str] = Box::leak(vec![b].into_boxed_slice());
+        let m = steps(plan_for(Os::Mac, &has(names)));
+        assert_eq!(m[0].program, b);
+        assert_eq!(m[0].args, ["install", "--cask", "docker"]);
     }
     // nothing the installer is given is a way to type a password
     for p in [
         plan_for(Os::Windows, &has(&["winget"])),
         plan_for(Os::Linux, &has(&["apt-get", "pkexec"])),
+        plan_for(Os::Mac, &has(&["brew"])),
     ] {
         let Plan::Run { steps, .. } = p else { panic!() };
         for s in steps {
@@ -270,17 +286,19 @@ fn each_system_s_install_is_built_and_none_carries_a_password() {
         }
     }
     // where it cannot honestly be run, the person is told what to do
-    assert!(matches!(
-        plan_for(Os::Mac, &has(&["brew"])),
-        Plan::Manual { .. }
-    ));
+    assert!(matches!(plan_for(Os::Mac, &has(&[])), Plan::Manual { .. }));
     assert!(matches!(
         plan_for(Os::Windows, &has(&[])),
         Plan::Manual { .. }
     ));
-    assert!(
-        matches!(plan_for(Os::Linux, &has(&["apt-get"])), Plan::Manual { how, .. } if how.starts_with("Run sudo apt-get"))
-    );
+    assert!(matches!(
+        plan_for(Os::Linux, &has(&["apt-get"])),
+        Plan::Manual { .. }
+    ));
+    assert!(matches!(
+        plan_for(Os::Linux, &has(&["pkexec"])),
+        Plan::Manual { .. }
+    ));
     assert!(matches!(
         plan_for(Os::Linux, &has(&[])),
         Plan::Manual { .. }

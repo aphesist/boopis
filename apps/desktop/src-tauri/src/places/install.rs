@@ -53,7 +53,7 @@ fn step(program: &str, args: &[&str]) -> Step {
 pub enum Plan {
     /// Run these, in order; the system asks for the password.
     Run {
-        /// What is being installed (`Docker`, `Podman`), for the person's words.
+        /// What is being installed (`Docker`), for the person's words.
         name: &'static str,
         /// The steps.
         steps: Vec<Step>,
@@ -105,42 +105,54 @@ pub fn plan_for(os: Os, has: &dyn Fn(&str) -> bool) -> Plan {
             how: "Install Docker Desktop, restart if it asks, then check again.".to_owned(),
             page: Some(DOCKER_PAGE),
         },
-        Os::Mac => Plan::Manual {
-            name: "Docker",
-            how:
-                "Install Docker Desktop, or another program that runs containers, then check again."
-                    .to_owned(),
-            page: Some(DOCKER_PAGE),
-        },
+        Os::Mac => {
+            // Homebrew raises the system's own prompt; no release or checksum is pinned here
+            let brew = ["brew", "/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
+                .into_iter()
+                .find(|b| has(b));
+            match brew {
+                Some(b) => Plan::Run {
+                    name: "Docker",
+                    steps: vec![step(b, &["install", "--cask", "docker"])],
+                },
+                None => Plan::Manual {
+                    name: "Docker",
+                    how: "Install Docker Desktop, or another program that runs containers, then check again.".to_owned(),
+                    page: Some(DOCKER_PAGE),
+                },
+            }
+        }
         Os::Linux => {
-            let managers: [(&str, &[&str]); 4] = [
-                ("apt-get", &["apt-get", "install", "-y", "podman"]),
-                ("dnf", &["dnf", "install", "-y", "podman"]),
-                ("pacman", &["pacman", "-S", "--noconfirm", "podman"]),
-                (
-                    "zypper",
-                    &["zypper", "--non-interactive", "install", "podman"],
-                ),
+            // the distribution's own Docker, started now and at boot, and the person added to its group, in one elevated step
+            let managers: [(&str, &str); 4] = [
+                ("apt-get", "apt-get install -y docker.io"),
+                ("dnf", "dnf install -y moby-engine"),
+                ("pacman", "pacman -S --noconfirm docker"),
+                ("zypper", "zypper --non-interactive install docker"),
             ];
-            let Some((_, cmd)) = managers.iter().find(|(m, _)| has(m)) else {
+            let Some((_, install)) = managers.iter().find(|(m, _)| has(m)) else {
                 return Plan::Manual {
-                    name: "Podman",
+                    name: "Docker",
                     how:
-                        "Install podman with your distribution's package manager, then check again."
+                        "Install Docker with your distribution's package manager, then check again."
                             .to_owned(),
-                    page: None,
+                    page: Some(DOCKER_PAGE),
                 };
             };
+            let script = format!(
+                "{install} && systemctl enable --now docker && usermod -aG docker \"$(id -nu \"$PKEXEC_UID\")\""
+            );
             if has("pkexec") {
                 Plan::Run {
-                    name: "Podman",
-                    steps: vec![step("pkexec", cmd)],
+                    name: "Docker",
+                    steps: vec![step("pkexec", &["sh", "-c", &script])],
                 }
             } else {
                 Plan::Manual {
-                    name: "Podman",
-                    how: format!("Run sudo {}, then check again.", cmd.join(" ")),
-                    page: None,
+                    name: "Docker",
+                    how: "Install Docker and add yourself to its group, then check again."
+                        .to_owned(),
+                    page: Some(DOCKER_PAGE),
                 }
             }
         }
@@ -155,8 +167,8 @@ pub enum Setup {
     Idle,
     /// The installer is running.
     Running,
-    /// It finished and the computer has to restart before containers answer.
-    Restart,
+    /// It finished and the person has to log out and in, or restart, before containers answer: what to do, in one line.
+    Restart(&'static str),
     /// It stopped, in one short line.
     Failed(String),
     /// boopis could not run it: what to do (`Plan::Manual`).
@@ -182,6 +194,9 @@ pub trait Installer: Send + Sync {
 pub struct System;
 
 fn has_program(name: &str) -> bool {
+    if std::path::Path::new(name).is_absolute() {
+        return std::path::Path::new(name).is_file();
+    }
     std::env::var_os("PATH").is_some_and(|paths| {
         std::env::split_paths(&paths).any(|d| {
             let p = d.join(name);

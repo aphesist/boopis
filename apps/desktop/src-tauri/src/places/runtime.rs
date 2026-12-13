@@ -87,11 +87,17 @@ impl Places {
             Err(reason) => (install::Setup::Failed(reason), "install_failed"),
             Ok(()) => match self.containers.runtime().await {
                 container::Detected::Ready(_) => (install::Setup::Idle, "ready"),
-                // installed, and the person has to restart (Windows) or start it (Docker Desktop's first run)
+                // Linux: the group the install added the person to is not active until they log in again
+                _ if install::Os::here() == install::Os::Linux => (
+                    install::Setup::Restart("Log out and back in to finish, then check again."),
+                    "restart",
+                ),
+                _ if install::Os::here() == install::Os::Windows => (
+                    install::Setup::Restart("Restart this computer to finish, then check again."),
+                    "restart",
+                ),
+                // Docker Desktop's first run has to be opened
                 container::Detected::Stopped(_) => (install::Setup::Idle, "stopped"),
-                container::Detected::None if install::Os::here() == install::Os::Windows => {
-                    (install::Setup::Restart, "restart")
-                }
                 container::Detected::None => (
                     install::Setup::Failed(
                         "The install finished but nothing answers yet.".to_owned(),

@@ -57,7 +57,7 @@ fn container_entry(
         (ContainerState::Present { image: true, .. }, _) => "ready",
         (ContainerState::Present { .. }, _) => "download",
         (ContainerState::Stopped { .. }, _) => "stopped",
-        (ContainerState::Absent, Setup::Restart) => "restart",
+        (_, Setup::Restart(_)) => "restart",
         (ContainerState::Absent, Setup::Failed(_)) => "install_failed",
         (ContainerState::Absent, Setup::Manual { .. }) => "manual",
         (ContainerState::Absent, Setup::Idle) => "needs_runtime",
@@ -71,6 +71,7 @@ fn container_entry(
     }
     match setup {
         Setup::Failed(reason) => v["reason"] = json!(reason),
+        Setup::Restart(reason) => v["reason"] = json!(*reason),
         Setup::Manual { how, page } => {
             v["reason"] = json!(how);
             if let Some(page) = page {

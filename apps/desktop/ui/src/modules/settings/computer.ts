@@ -26,7 +26,7 @@ export function containersRow(c: Place): RowOpts {
     case 'installing': return row('Installing ' + name);
     case 'install_failed': return row((c.reason ?? 'The install stopped.') + ' Try again, or install it yourself and check again.', tint('Try again', 'install'));
     case 'manual': return row(c.reason ?? 'Install it yourself, then check again.', tint('Check again', 'check'));
-    case 'restart': return row('Restart this computer to finish, then check again.', tint('Check again', 'check'));
+    case 'restart': return row(c.reason ?? 'Restart this computer to finish, then check again.', tint('Check again', 'check'));
     case 'stopped': return row('Start your containers, then check again.', tint('Check again', 'check'));
     case 'downloading': return row('Downloading the bots\' container');
     default: return row('Containers are ready');
