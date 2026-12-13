@@ -79,6 +79,10 @@ impl Plan {
     }
 }
 
+/// What the Terminal window runs on a Mac: a fixed script, nothing put into it.
+pub const MAC_TERMINAL: &str =
+    "tell application \"Terminal\"\nactivate\ndo script \"brew install --cask docker\"\nend tell";
+
 const DOCKER_PAGE: &str = "https://docs.docker.com/get-started/get-docker/";
 
 /// The plan for `os`, given which programs are on this computer (`has`). Pure: nothing is run.
@@ -106,20 +110,22 @@ pub fn plan_for(os: Os, has: &dyn Fn(&str) -> bool) -> Plan {
             page: Some(DOCKER_PAGE),
         },
         Os::Mac => {
-            // Homebrew raises the system's own prompt; no release or checksum is pinned here
+            // Homebrew asks for the password on a terminal, which boopis has none of: the person gets a Terminal window with the
+            // one fixed command, and boopis sees nothing of it. No release or checksum is pinned here.
             let brew = ["brew", "/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
                 .into_iter()
-                .find(|b| has(b));
-            match brew {
-                Some(b) => Plan::Run {
+                .any(has);
+            if brew {
+                Plan::Run {
                     name: "Docker",
-                    steps: vec![step(b, &["install", "--cask", "docker"])],
-                },
-                None => Plan::Manual {
+                    steps: vec![step("osascript", &["-e", MAC_TERMINAL])],
+                }
+            } else {
+                Plan::Manual {
                     name: "Docker",
                     how: "Install Docker Desktop, or another program that runs containers, then check again.".to_owned(),
                     page: Some(DOCKER_PAGE),
-                },
+                }
             }
         }
         Os::Linux => {
@@ -193,7 +199,32 @@ pub trait Installer: Send + Sync {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct System;
 
+/// Whether `name --version` runs: the way a program that is an alias, not a file, is told (Windows' `winget`). Asked once a minute.
+fn runs(name: &str) -> bool {
+    static LAST: std::sync::Mutex<Option<(std::time::Instant, bool)>> = std::sync::Mutex::new(None);
+    let mut last = LAST
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((at, ok)) = *last
+        && at.elapsed() < Duration::from_mins(1)
+    {
+        return ok;
+    }
+    let ok = std::process::Command::new(name)
+        .arg("--version")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+    *last = Some((std::time::Instant::now(), ok));
+    ok
+}
+
 fn has_program(name: &str) -> bool {
+    if name == "winget" {
+        return runs(name);
+    }
     if std::path::Path::new(name).is_absolute() {
         return std::path::Path::new(name).is_file();
     }

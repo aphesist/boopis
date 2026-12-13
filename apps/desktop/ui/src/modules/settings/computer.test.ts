@@ -42,6 +42,8 @@ describe('This computer, in Settings', () => {
     expect(running).not.toContain('Install Docker<');
     expect(computerHTML([{ ...missing, state: 'install_failed', reason: 'The password was not given.' }, HERE])).toContain('Try again');
     expect(computerHTML([{ ...missing, state: 'manual', reason: 'Install Docker Desktop, then check again.', page: 'https://example.test/d' }, HERE])).toContain('href="https://example.test/d"');
+    expect(computerHTML([{ ...missing, state: 'restart', reason: 'Log out and back in to finish, then check again.' }, HERE])).toContain('Log out and back in to finish');
+    expect(computerHTML([{ ...missing, state: 'manual', reason: 'Finish the install in the Terminal window, then check again.' }, HERE])).toContain('Terminal window');
     expect(computerHTML([{ ...BOX, state: 'stopped' }, HERE])).toContain('Check again');
   });
   it('never offers working without containers once they are ready', () => {
@@ -62,7 +64,7 @@ describe('This computer, in Settings', () => {
     const host = mount(src);
     host.querySelector('[data-set="computer-here"]')?.dispatchEvent(new CustomEvent('ui:change', { detail: { value: false }, bubbles: true }));
     await new Promise((r) => setTimeout(r, 0));
-    expect(src.setDefault).toHaveBeenCalledWith('container');
+    expect(src.setDefault).toHaveBeenCalledWith('auto');
   });
   it('draws nothing where the host has no places', () => {
     setProvider({ ...createMockProvider({ simulate: false }) });

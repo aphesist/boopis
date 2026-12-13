@@ -69,7 +69,7 @@ function wire(sec: HTMLElement, src: PlacesSource): void {
   });
   sec.addEventListener('ui:change', (e) => {
     if ((e.target as HTMLElement).dataset['set'] !== 'computer-here') return;
-    void src.setDefault((e as CustomEvent<{ value: boolean }>).detail.value ? 'here' : 'container').catch(fail);
+    void src.setDefault((e as CustomEvent<{ value: boolean }>).detail.value ? 'here' : 'auto').catch(fail);
   });
 }
 

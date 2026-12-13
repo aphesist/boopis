@@ -281,6 +281,7 @@ impl Service {
         layout: &super::Layout,
         name: &str,
         folder: Option<&str>,
+        data_dir: &std::path::Path,
     ) -> Result<serde_json::Value> {
         let _one = self.lock.lock().await;
         places
@@ -290,6 +291,7 @@ impl Service {
                 name,
                 folder,
                 dirs::home_dir().as_deref(),
+                data_dir,
             )
             .await
     }

@@ -80,10 +80,16 @@ pub async fn bot_place_state(
 #[tauri::command]
 #[specta::specta]
 pub async fn bot_set_project(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     name: String,
     folder: Option<String>,
 ) -> std::result::Result<Json, HostError> {
+    use tauri::Manager;
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| crate::error::Error::Io(e.to_string()))?;
     Ok(Json(
         state
             .bots
@@ -92,6 +98,7 @@ pub async fn bot_set_project(
                 &bots_layout(&state),
                 &name,
                 folder.as_deref(),
+                &data_dir,
             )
             .await?,
     ))

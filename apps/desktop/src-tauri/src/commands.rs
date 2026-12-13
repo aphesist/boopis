@@ -2693,11 +2693,8 @@ pub async fn onboarding_answer(
     value: Json,
 ) -> std::result::Result<Json, HostError> {
     let root = state.supervisor.environment().hermes_root();
-    let offered = crate::onboarding::offered(&state.places.list(&root).await);
-    let known: Vec<String> = offered
-        .iter()
-        .filter_map(|p| p["id"].as_str().map(str::to_owned))
-        .collect();
+    let known = state.places.offered_ids(&root).await;
+    let before = state.places.default_now(&root);
     if step == "place"
         && let Some(id) = value.0.as_str().filter(|i| known.iter().any(|k| k == i))
     {
@@ -2705,7 +2702,8 @@ pub async fn onboarding_answer(
     }
     let kept = onboarding_ledger(&state)
         .answer_with(&step, &value.0, boopis_hostops::now_ms(), &known)
-        .map_err(crate::house::host_error)?;
+        .map_err(crate::house::host_error)
+        .inspect_err(|_| state.places.put_default_back(&root, before))?;
     Ok(Json(kept.view_with(&state.places.setup())))
 }
 

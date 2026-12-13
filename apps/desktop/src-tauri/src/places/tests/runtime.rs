@@ -2,12 +2,12 @@
 
 use super::*;
 
-fn entry(v: &[Value], id: &str) -> Value {
+pub(super) fn entry(v: &[Value], id: &str) -> Value {
     v.iter().find(|p| p["id"] == id).cloned().unwrap()
 }
 
 #[test]
-fn a_version_1_record_is_read_as_it_is_and_its_here_default_as_none() {
+fn a_version_1_record_is_read_as_it_is_and_new_bots_keep_going_where_they_went() {
     let tmp = tempfile::tempdir().unwrap();
     let path = file(tmp.path());
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -17,7 +17,7 @@ fn a_version_1_record_is_read_as_it_is_and_its_here_default_as_none() {
     )
     .unwrap();
     let r = Record::load(tmp.path());
-    assert_eq!((r.version, r.default.clone()), (2, None));
+    assert_eq!((r.version, r.default.as_deref()), (2, Some(HERE)));
     // the bots stay where they were, and none of them says it uses the default
     assert_eq!(r.bots["kai"].place, HERE);
     assert!(!r.bots["kai"].follows_default && r.bots["kai"].project.is_none());
@@ -124,7 +124,14 @@ async fn a_bots_one_project_folder_is_written_into_its_own_container_settings_on
     // not in a container: refused
     let e = f
         .places
-        .set_project(&f.engine, &f.layout, "kai", Some(&want), None)
+        .set_project(
+            &f.engine,
+            &f.layout,
+            "kai",
+            Some(&want),
+            None,
+            Path::new("/nowhere"),
+        )
         .await
         .unwrap_err();
     assert!(e.to_string().contains("only on This computer"), "{e}");
@@ -136,7 +143,14 @@ async fn a_bots_one_project_folder_is_written_into_its_own_container_settings_on
         .unwrap();
     let v = f
         .places
-        .set_project(&f.engine, &f.layout, "kai", Some(&want), None)
+        .set_project(
+            &f.engine,
+            &f.layout,
+            "kai",
+            Some(&want),
+            None,
+            Path::new("/nowhere"),
+        )
         .await
         .unwrap();
     assert_eq!(v["bot"]["project"], json!(want));
@@ -166,45 +180,30 @@ async fn a_bots_one_project_folder_is_written_into_its_own_container_settings_on
         .await
         .unwrap();
     f.places
-        .set_project(&f.engine, &f.layout, "kai", Some(&want), None)
+        .set_project(
+            &f.engine,
+            &f.layout,
+            "kai",
+            Some(&want),
+            None,
+            Path::new("/nowhere"),
+        )
         .await
         .unwrap();
     let v = f
         .places
-        .set_project(&f.engine, &f.layout, "kai", None, None)
+        .set_project(
+            &f.engine,
+            &f.layout,
+            "kai",
+            None,
+            None,
+            Path::new("/nowhere"),
+        )
         .await
         .unwrap();
     assert_eq!(v["bot"]["project"], Value::Null);
     assert_eq!(f.engine.get(&kai, "terminal.docker_volumes"), None);
-}
-
-#[test]
-fn a_project_folder_is_never_one_boopis_keeps() {
-    let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().join("me");
-    let root = home.join(".hermes");
-    std::fs::create_dir_all(root.join("profiles")).unwrap();
-    std::fs::create_dir_all(home.join("work")).unwrap();
-    std::fs::create_dir_all(home.join(".ssh")).unwrap();
-    std::fs::write(home.join("a-file"), "x").unwrap();
-    let ok = |p: &Path| check_project(&p.to_string_lossy(), &root, Some(&home));
-    assert!(ok(&home.join("work")).is_ok());
-    for no in [
-        home.clone(),
-        root.clone(),
-        root.join("profiles"),
-        tmp.path().to_path_buf(),
-        PathBuf::from("/"),
-        home.join(".ssh"),
-        home.join("a-file"),
-        home.join("missing"),
-    ] {
-        assert!(ok(&no).is_err(), "{}", no.display());
-    }
-    // a colon is the separator of `host:container`
-    assert!(check_project("/tmp/a:b", &root, Some(&home)).is_err());
-    assert!(check_project("", &root, Some(&home)).is_err());
-    assert!(check_project("/tmp/\nx", &root, Some(&home)).is_err());
 }
 
 #[test]
@@ -268,8 +267,10 @@ fn each_system_s_install_is_built_and_none_carries_a_password() {
     for b in ["brew", "/opt/homebrew/bin/brew", "/usr/local/bin/brew"] {
         let names: &'static [&'static str] = Box::leak(vec![b].into_boxed_slice());
         let m = steps(plan_for(Os::Mac, &has(names)));
-        assert_eq!(m[0].program, b);
-        assert_eq!(m[0].args, ["install", "--cask", "docker"]);
+        // a Terminal window with one fixed command: brew's prompt needs a terminal, and boopis passes nothing into it
+        assert_eq!(m[0].program, "osascript");
+        assert_eq!(m[0].args, ["-e", MAC_TERMINAL]);
+        assert!(MAC_TERMINAL.contains("do script \"brew install --cask docker\""));
     }
     // nothing the installer is given is a way to type a password
     for p in [
@@ -305,7 +306,7 @@ fn each_system_s_install_is_built_and_none_carries_a_password() {
     ));
 }
 
-fn run_plan() -> Plan {
+pub(super) fn run_plan() -> Plan {
     Plan::Run {
         name: "Docker",
         steps: vec![Step {
@@ -315,7 +316,7 @@ fn run_plan() -> Plan {
     }
 }
 
-async fn settled(f: &Fixture, want: &str) -> Value {
+pub(super) async fn settled(f: &Fixture, want: &str) -> Value {
     for _ in 0..200 {
         let v = f.places.list(&f.root).await;
         let c = entry(&v, CONTAINER);

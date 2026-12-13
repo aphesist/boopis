@@ -290,17 +290,16 @@ impl Record {
     /// What is kept; missing or unreadable is an empty record (every bot works here).
     #[must_use]
     pub fn load(root: &Path) -> Self {
-        let mut record: Self = std::fs::read_to_string(file(root))
+        let read: Option<Self> = std::fs::read_to_string(file(root))
             .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default();
-        if record.version < 2 {
-            // version 1 stored `here` for "nothing chosen": containers win once a runtime answers
-            if record.default.as_deref() == Some(HERE) {
-                record.default = None;
-            }
-            record.version = 2;
+            .and_then(|t| serde_json::from_str(&t).ok());
+        let old = read.is_some();
+        let mut record = read.unwrap_or_default();
+        if old && record.version < 2 {
+            // version 1 worked on this computer until told otherwise: new bots keep going there until the person chooses
+            record.default.get_or_insert_with(|| HERE.to_owned());
         }
+        record.version = 2;
         record
     }
 
@@ -372,6 +371,9 @@ pub struct PlaceChangedEvent {
     /// Its state now (`ready`, `download`, `downloading`, `untrusted`, `untested`, `ok`, `failed`, `removed`).
     pub state: String,
 }
+
+/// The default's id that clears the person's choice (`set_default`).
+pub const AUTO: &str = "auto";
 
 fn refused(message: &str) -> Error {
     Error::Bots("hx.places.refused", message.to_owned())
@@ -998,30 +1000,5 @@ impl Places {
                 }
             }
         }
-    }
-
-    /// Keep `target` as where new bots work (the onboarding's answer), after the checks of [`Self::ready_for`] for a
-    /// container (its image starts downloading); a server must be there.
-    ///
-    /// # Errors
-    /// As [`Self::ready_for`] for the container; `hx.places.not_found`.
-    pub async fn set_default(self: &Arc<Self>, root: &Path, target: &str) -> Result<()> {
-        match target {
-            // never the default once a runtime answers (owner, 13 December 2026); a bot may still be put there one by one
-            HERE if self.container().await.answers() => {
-                return Err(refused("Containers are ready, so bots work in them."));
-            }
-            HERE => {}
-            CONTAINER => self.prepare_container().await?,
-            id => {
-                if Record::load(root).server(id).is_none() {
-                    return Err(not_found());
-                }
-            }
-        }
-        Record::update(root, |r| {
-            r.default = Some(target.to_owned());
-            Ok(())
-        })
     }
 }

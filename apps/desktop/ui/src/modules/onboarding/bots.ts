@@ -231,11 +231,15 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
   };
   const next = (step: BotsStep, said: string): void => { S.step = step; S.you = said; S.error = ''; saveStep(step, { you: said, goals: S.goals, name: S.name, plan: S.plan }); void draw(); };
   const onTeam = (): void => { if (S.step === 'team') void draw(); };
+  /* the place is kept before the conversation goes on; a refusal is said and the card stays */
+  const answerPlace = (id: string, label: string): void => {
+    void Promise.resolve(src.answer('place', id)).then(() => next('name', label), (err: unknown) => { emit('hx:notify', { text: err instanceof Error ? err.message : 'That did not work' }); void draw(); });
+  };
   /* the containers came up while their setup was open: that is the answer; any other change redraws the setup's state */
   const onPlaces = (): void => {
     if (S.step !== 'place' || !S.setup) return;
     const c = data().places?.list.get().find((p) => p.kind === 'container');
-    if (c && ready(c)) { S.setup = false; void src.answer('place', c.id); next('name', c.label); } else void draw();
+    if (c && ready(c)) { S.setup = false; answerPlace(c.id, c.label); } else void draw();
   };
   const offs = [src.setup.subscribe((p) => { if (S.step === 'name' && !followSetup(box, p)) void draw(); }), followBuild(data().teamPlans, onTeam), data().teamPlans?.subscribe(onTeam), data().places?.list.subscribe(onPlaces),
     src.proposing?.((e) => { S.proposing = e; onTeam(); }), data().bots.subscribe((ev) => { if (ev.type === 'bot-created' && S.step === 'team') newborn(ev.bot); })];
@@ -273,7 +277,7 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     if (card === 'goals' && t.closest('[data-tiles-act]:not([aria-disabled="true"])')) { void src.answer('goals', S.goals); next('place', S.goals.join(', ')); return; }
     if (card === 'place' && ch) {
       if (needsSetup(S.places.find((p) => p.id === v)?.state) && data().places) { S.setup = true; void draw(); return; }
-      void src.answer('place', v); next('name', label); return;
+      answerPlace(v, label); return;
     }
     if (card === 'place-setup') {
       const act = t.closest<HTMLElement>('[data-computer]')?.dataset['computer'];

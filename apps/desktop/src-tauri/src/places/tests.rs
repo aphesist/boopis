@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 
 use super::container::{Containers, Detected, Layers, Runtime, pick, runtime_name};
-use super::install::{Installer, Os, Plan, Setup, Step, plan_for};
+use super::install::{Installer, MAC_TERMINAL, Os, Plan, Setup, Step, plan_for};
 use super::ssh::{CHANGED, Ssh, check_args, reason};
 use super::*;
 use crate::bots::{Engine, Layout};
@@ -16,6 +16,8 @@ use crate::secrets::store::{MemoryStore, SecretStore};
 #[derive(Default)]
 struct FakeEngine {
     config: Mutex<BTreeMap<(PathBuf, String), Value>>,
+    /// Every `config set` fails while this is true.
+    fails: Mutex<bool>,
 }
 
 impl FakeEngine {
@@ -34,6 +36,9 @@ impl Engine for FakeEngine {
         Ok(self.get(home, key))
     }
     async fn config_set(&self, home: &Path, key: &str, value: &str) -> crate::error::Result<()> {
+        if *self.fails.lock().unwrap() {
+            return Err(crate::error::Error::Io("the engine would not".into()));
+        }
         self.config
             .lock()
             .unwrap()
@@ -158,6 +163,10 @@ impl Installer for FakeInstaller {
     }
     async fn run(&self, steps: &[Step]) -> std::result::Result<(), String> {
         self.ran.lock().unwrap().push(steps.to_vec());
+        assert!(
+            self.ends != Err("panic".to_owned()),
+            "an install that panics"
+        );
         if self.ends.is_ok()
             && let Some((c, d)) = &self.then
         {
@@ -556,4 +565,5 @@ async fn a_new_bot_takes_the_default_once_and_the_main_bot_keeps_its_own() {
     );
 }
 
+mod guard;
 mod runtime;
