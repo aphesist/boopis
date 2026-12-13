@@ -1451,3 +1451,8 @@ An unpriced model shows unknown cost, never zero. A session with a cost cap bloc
 - Approvals for a bot on a server while this computer is off: only what the person's own rules mark as needing approval is held, until boopis is opened.
 - The admin password for an empty server: asked once in the form, sent over the setup's SSH session, never written to disk or the keychain.
 - A confirmation before boopis installs or updates itself on a server whose engine is already there (lab state 6j).
+
+**Note, 13 December 2026 (owner delegated: "you can decide those, up to you").** Three small points, decided by the lead:
+1. When an older boopis plugin is already on the server's engine, the confirmation reads "Update boopis on build-box?" with the action "Update" instead of Install (lab state 6l).
+2. The admin password is its own step, shown after the key test passes, not a field in the empty-server form; the form (6f, 6d) goes back to its earlier shape (lab state 6k).
+3. Only "Set it up" uses the admin password; "Test" never asks for it.

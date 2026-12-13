@@ -72,7 +72,7 @@ const sheet = (k: Pick) => async (c: AppCtx): Promise<void> => {
 
 /* ───────── 6. adding a server you rent (owner, 12 Dec 2026, ADR-0070): the address first; boopis checks it; then the server already runs the
    engine (its access key) or it is empty (boopis sets it up over SSH once). Bots there run on the server's engine, each in its own computer ───────── */
-type Add = 'address' | 'trust' | 'unreachable' | 'engine' | 'key-wrong' | 'empty' | 'refused' | 'setting-up' | 'added' | 'install';
+type Add = 'address' | 'trust' | 'unreachable' | 'engine' | 'key-wrong' | 'empty' | 'refused' | 'setting-up' | 'added' | 'install' | 'admin' | 'update';
 const PUBLIC = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK7mQ2vTn4Lw8pXe3sYbR1cJ9dHfU6aZo0gV5kNqE2xW boopis';
 const FINGERPRINT = 'SHA256:p4Vt9wq2LxN7cRj3mZ8sKdY1eHb6uGfA0oTiQ5nWvXk';
 const f = (id: string, label: string, value: string, more: Record<string, unknown> = {}): string => kit.html.field({ id: 'lab-add-' + id, label, value, ...more });
@@ -92,8 +92,9 @@ function serverBody(a: Add): string {
       '<div style="display: flex; gap: var(--sp-3);"><div style="flex: 0 0 calc(var(--ctl) * 3);">' + f('port', 'Port', '22') + '</div><div style="flex: 1 1 auto; min-width: 0;">' + f('user', 'User', 'deploy') + '</div></div>' +
       kit.html.field({ id: 'lab-add-key', label: 'Key', control: kit.html.segmented({ label: 'Key', items: [{ value: 'make', label: 'Make one' }, { value: 'file', label: 'Use a key file' }], value: 'make' }) }) +
       kit.html.field({ id: 'lab-add-pub', ariaLabel: 'The new key, to copy', hint: 'Put this key on the server for that user, then test.', control: kit.html.well({ kind: 'code', text: PUBLIC, label: 'The new key, to copy', attrs: { 'data-wrap': '' } }),
-        ...(a === 'refused' ? { error: 'The server refused the key. Put it on the server for deploy, then test again.' } : {}) }) +
-      f('admin', 'Admin password', '', { secret: true, hint: 'boopis uses it once and doesn\'t keep it.' });
+        ...(a === 'refused' ? { error: 'The server refused the key. Put it on the server for deploy, then test again.' } : {}) });
+    case 'admin': return p('The key works. To set up build-box, boopis needs the server\'s admin password once.') + f('admin', 'Admin password', '', { secret: true, hint: 'boopis uses it once and doesn\'t keep it.' });
+    case 'update': return p('boopis will update itself on build-box.') + steps([{ label: 'Update boopis', sub: 'To keep your rules and approvals there' }]);
     case 'install': return p('boopis will put itself on build-box.') + steps([{ label: 'Install boopis', sub: 'To keep your rules and approvals there' }]);
     case 'setting-up': return p('Setting up build-box. This takes a few minutes.') + setupRows(1) + '<div class="k7-pane__note">' + kit.html.progress({ label: 'Setting up build-box', value: { read: 1, total: 3 }, caption: '1 of 3' }) + '</div>';
     default: return p('build-box is ready. Its bots run there, each in its own computer.') + kit.html.card({ rows: [
@@ -111,9 +112,11 @@ const ADD_ACTIONS: Record<Add, { label: string; variant?: 'ghost' | 'primary'; d
   refused: [{ label: 'Back', variant: 'ghost' }, { label: 'Test again' }, { label: 'Set it up', variant: 'primary', disabled: true, tip: 'Test it first' }],
   'setting-up': [{ label: 'Cancel', variant: 'ghost' }],
   added: [{ label: 'Done', variant: 'primary' }],
-  install: [{ label: 'Back', variant: 'ghost' }, { label: 'Install', variant: 'primary' }]
+  install: [{ label: 'Back', variant: 'ghost' }, { label: 'Install', variant: 'primary' }],
+  admin: [{ label: 'Back', variant: 'ghost' }, { label: 'Set it up', variant: 'primary' }],
+  update: [{ label: 'Back', variant: 'ghost' }, { label: 'Update', variant: 'primary' }]
 };
-const addServer = (a: Add): string => kit.html.dialog({ title: a === 'install' ? 'Install boopis on build-box?' : 'Add a server', id: 'lab-add', scrim: false, body: serverBody(a), actions: ADD_ACTIONS[a] });
+const addServer = (a: Add): string => kit.html.dialog({ title: a === 'install' ? 'Install boopis on build-box?' : a === 'update' ? 'Update boopis on build-box?' : 'Add a server', id: 'lab-add', scrim: false, body: serverBody(a), actions: ADD_ACTIONS[a] });
 
 /* ───────── 7. pairing a computer of yours: boopis on it sets it up, and a code both computers show confirms the pair ───────── */
 type Pair = 'wait' | 'lend' | 'code-here' | 'code-there' | 'address' | 'tailnet';
@@ -220,6 +223,8 @@ const story: Story = {
     '6h add a server: ready': st(['success'], dialog(addServer('added')), 'the server with its bots, each in its own computer'),
     '6i add a server: access key wrong': st(['error'], dialog(addServer('key-wrong')), 'the engine refused the access key'),
     '6j add a server: install boopis there': st(['variant'], dialog(addServer('install')), 'the engine is already there: boopis asks before it puts itself on the server (owner, 12 Dec 2026)'),
+    '6k add a server: admin password': st(['variant'], dialog(addServer('admin')), 'after the test passed: the admin password, once, only for Set it up (owner delegated, 13 Dec 2026)'),
+    '6l add a server: update boopis there': st(['variant'], dialog(addServer('update')), 'an older boopis is already on the engine: Update, not Install (owner delegated, 13 Dec 2026)'),
     '7a computer of yours: waiting': st(['loading'], dialog(pairing('wait')), 'on this computer: what to do on the other one, then wait; or, quietly, another network'),
     '7b computer of yours: lend it': there(['typical'], 'on the other computer, boopis just installed: what it will do, and a clear yes', (c) => { showDialog(c, pairing('lend')); }),
     '7c computer of yours: the code here': st(['variant'], dialog(pairing('code-here')), 'on this computer: the code both show'),

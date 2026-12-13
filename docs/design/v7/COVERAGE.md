@@ -754,6 +754,10 @@ the lab from kit components, beside its nearest board.
     form says a bot there keeps its conversations, memory and keys on the server (6a); an empty server asks for the admin
     password once, which boopis uses for that setup and drops (6f); and the person confirms before boopis installs itself
     on an engine already there (6j).
+    The owner then delegated three small points (13 December 2026, "you can decide those, up to you"): an older boopis
+    already on the engine reads "Update boopis on build-box?" with "Update" (6l); the admin password is its own step after
+    the key test passes (6k), so the empty-server form (6f, 6d) goes back to no password field; only "Set it up" uses it,
+    "Test" never asks.
 
 ## List 3. Conflicts and doubts
 
