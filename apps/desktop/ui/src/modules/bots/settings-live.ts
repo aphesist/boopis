@@ -18,6 +18,7 @@ import { deliveryParts } from '../../data/delivery';
 import { openGroup } from './group-room';
 import { bot, S } from './model';
 import { checkClips } from './clips';
+import { computerSection } from './computer';
 import { approvalsOf, armArchive, cardOf, closeSettings, errorOf, fieldOf, focusOpen, hintOf, inputOf, kitEl, lookSection, openSettings, paintPresets, presetChips, runLimitRow, sayError, sectionOf, segFieldOf, setMeta, setSeg, sheetFrame, switchHTML, whoOf, wireSectionKeys } from './settings';
 import { modelFieldHTML, modelName, openModelMenu, wireModelField } from './model-pick';
 import { focusConversation, openBot, refreshPresence, showNoBots } from './room';
@@ -208,6 +209,7 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
   body.append(
     whoOf(b), review, gone,
     lookSection(b),
+    ...[computerSection(b)].filter((s): s is HTMLElement => !!s),
     sectionOf('role', 'Role and instructions', null, [roleF, instrF]),
     modelSec,
     sectionOf('schedule', 'Schedule', jobsMeta, [hintOf('What it does without being asked.'), routines, routineErr, promptF, presets, cronF, addRow]),

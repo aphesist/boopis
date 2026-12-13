@@ -1,0 +1,87 @@
+/* Settings › General › This computer (stories v7/bots-computer-setup 5a to 5e): where bots work and the containers' state, with the
+   install and what to do when it stops. The container program is named only in its own row. Drawn only where the host has places. */
+import { kit } from '@boopis/ui';
+import type { RowOpts } from '@boopis/ui';
+import { data } from '../../data';
+import type { Place, PlacesSource } from '../../data/places';
+import { actionsHTML, buttonHTML, esc, openSelect, said, section, switchHTML } from './rows';
+import { fill } from './page';
+
+const box = (ps: readonly Place[]): Place | undefined => ps.find((p) => p.kind === 'container');
+const here = (ps: readonly Place[]): Place | undefined => ps.find((p) => p.kind === 'here');
+const usable = (p: Place): boolean => !p.hidden && (p.kind === 'container' ? ['ready', 'download', 'downloading'].includes(p.state) : p.state === 'ok');
+const tint = (label: string, act: string): string => actionsHTML(buttonHTML(label, { attrs: { 'data-computer': act } }));
+
+/** where new bots work, in words: "This computer, a container for each bot" for the container */
+export function defaultWords(ps: readonly Place[]): string {
+  const d = ps.find((p) => p.isDefault) ?? here(ps);
+  return !d ? 'This computer' : d.kind === 'container' ? 'This computer, a container for each bot' : d.label;
+}
+
+/** the Containers row: what state they are in, and the one thing to do */
+export function containersRow(c: Place): RowOpts {
+  const name = c.installs ?? 'Docker', row = (sub: string, control?: string): RowOpts => ({ label: 'Containers', sub, wrap: true, ...(control ? { control } : {}) });
+  switch (c.state) {
+    case 'needs_runtime': return row(name + ' isn\'t installed. boopis installs it; your system will ask for your password.', tint('Install ' + name, 'install'));
+    case 'installing': return row('Installing ' + name);
+    case 'install_failed': return row((c.reason ?? 'The install stopped.') + ' Try again, or install it yourself and check again.', tint('Try again', 'install'));
+    case 'manual': return row(c.reason ?? 'Install it yourself, then check again.', tint('Check again', 'check'));
+    case 'restart': return row('Restart this computer to finish, then check again.', tint('Check again', 'check'));
+    case 'stopped': return row('Start your containers, then check again.', tint('Check again', 'check'));
+    case 'downloading': return row('Downloading the bots\' container');
+    default: return row('Containers are ready');
+  }
+}
+
+/** the section's markup for the places the host listed */
+export function computerHTML(ps: readonly Place[]): string {
+  const c = box(ps), h = here(ps);
+  if (!c) return '';
+  const rows: RowOpts[] = [
+    { label: 'Where bots work', sub: defaultWords(ps), control: tint('Change', 'change') },
+    containersRow(c),
+    ...(c.runtime ? [{ label: 'Container program', value: c.runtime }] : []),
+    /* straight on the computer, for one where no container program answers: never offered once one does */
+    ...(h && c.state !== 'ready' && c.state !== 'download' && c.state !== 'downloading'
+      ? [{ label: 'Without containers', sub: 'Bots work straight on your files.', wrap: true, control: switchHTML('computer-here', 'Without containers', !!h.isDefault) }] : [])
+  ];
+  const note = c.state === 'installing' ? '<div class="k7-pane__note">' + kit.html.progress({ label: 'Installing ' + (c.installs ?? 'Docker') }) + '</div>' : '';
+  return section('This computer', rows, { 'data-part': 'computer' }) + note + (c.page && c.state === 'manual' ? '<p class="k7-pane__note"><a href="' + esc(c.page) + '">How to install it</a></p>' : '');
+}
+
+/** wire the section once: a press does the one thing it names; a refused change says why in a notice and the section is drawn again */
+function wire(sec: HTMLElement, src: PlacesSource): void {
+  const fail = (e: unknown): void => { kit.notify(said(e)); renderComputer(sec, src); };
+  sec.addEventListener('click', (e) => {
+    const act = (e.target as Element).closest<HTMLElement>('[data-computer]');
+    const kind = act?.dataset['computer'];
+    if (!act || !kind) return;
+    if (kind === 'install') void src.installRuntime().catch(fail);
+    else if (kind === 'check') void src.checkRuntime().catch(fail);
+    else if (kind === 'change') {
+      const now = src.list.get(), d = now.find((p) => p.isDefault);
+      openSelect(act, {
+        label: 'Where bots work', value: d?.id ?? '',
+        choices: now.filter((p) => !p.hidden && (usable(p) || p.id === d?.id || p.kind === 'container')).map((p) => ({ value: p.id, label: p.label, desc: p.kind === 'container' ? 'A container for each bot' : p.hint })),
+        onPick: (id) => { void src.setDefault(id).catch(fail); }
+      });
+    }
+  });
+  sec.addEventListener('ui:change', (e) => {
+    if ((e.target as HTMLElement).dataset['set'] !== 'computer-here') return;
+    void src.setDefault((e as CustomEvent<{ value: boolean }>).detail.value ? 'here' : 'container').catch(fail);
+  });
+}
+
+/** draw the section into `sec` from the host's places */
+function renderComputer(sec: HTMLElement, src: PlacesSource): void { fill(sec, computerHTML(src.list.get())); }
+
+/** draw the section into `host` and keep it as the host's places change; nothing where the host has none */
+export function mountComputer(host: HTMLElement): () => void {
+  const src = data().places;
+  if (!src) return () => undefined;
+  wire(host, src);
+  renderComputer(host, src);
+  void src.refresh();
+  return src.list.subscribe(() => { renderComputer(host, src); });
+}

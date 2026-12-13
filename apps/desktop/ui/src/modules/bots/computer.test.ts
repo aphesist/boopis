@@ -1,0 +1,49 @@
+// @vitest-environment jsdom
+/* A bot's Computer section: "Uses the default" until a place of its own is chosen; a refusal is said and nothing changes. */
+import { beforeEach, describe, expect, it } from 'vitest';
+import { setProvider } from '../../data';
+import type { Bot, BotPlace, Place, PlacesSource } from '../../data';
+import { createMockProvider } from '../../data/mock-provider';
+import { store } from '../../data/store';
+import { computerSection, wordsFor } from './computer';
+
+const P = (o: Partial<Place>): Place => ({ id: 'x', kind: 'server', label: 'x', hint: '', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null, ...o });
+const BOX = P({ id: 'container', kind: 'container', label: 'This computer', state: 'ready', isDefault: true });
+const HERE = P({ id: 'here', kind: 'here', label: 'Directly on this computer', state: 'ready', hidden: true });
+const BUILD = P({ id: 'server-build-box', label: 'build-box', hint: 'deploy@build' });
+const iris = { id: 'iris', name: 'iris' } as Bot;
+const S = (o: Partial<BotPlace> = {}): BotPlace => ({ default: 'container', runtime: 'Docker', place: 'container', usesDefault: true, project: null, ...o });
+const tick = (): Promise<void> => new Promise((r) => { setTimeout(r, 0); });
+
+function mount(list: Place[], state: BotPlace, over: Partial<PlacesSource> = {}): { sec: HTMLElement; calls: string[] } {
+  const calls: string[] = [];
+  const src = { list: store<readonly Place[]>(list), refresh: () => Promise.resolve(), botState: () => Promise.resolve(state),
+    useDefault: () => { calls.push('default'); return Promise.resolve(S()); }, setBotPlace: (n: string, p: string) => { calls.push(n + ' ' + p); return Promise.resolve(); }, ...over } as unknown as PlacesSource;
+  setProvider({ ...createMockProvider({ simulate: false }), places: src });
+  const sec = computerSection(iris) as HTMLElement;
+  document.body.replaceChildren(sec);
+  return { sec, calls };
+}
+beforeEach(() => { document.body.replaceChildren(); });
+
+describe('a bot\'s Computer section', () => {
+  it('is not drawn where the host has no places', () => {
+    setProvider(createMockProvider({ simulate: false }));
+    expect(computerSection(iris)).toBeNull();
+  });
+  it('says "Uses the default" and where that is, or the bot\'s own place and the default', () => {
+    expect(wordsFor(iris, S(), [BOX, HERE])).toEqual({ value: 'Uses the default', hint: 'This computer, its own container', meta: 'default' });
+    expect(wordsFor(iris, S({ usesDefault: false, place: 'server-build-box' }), [BOX, BUILD])).toEqual({ value: 'build-box', hint: 'Only iris. The default is this computer.', meta: 'build-box' });
+  });
+  it('reads the bot\'s place and shows it in the field', async () => {
+    const { sec } = mount([BOX, HERE, BUILD], S());
+    await tick();
+    expect(sec.querySelector('.k7-sel__value')?.textContent).toBe('Uses the default');
+    expect(sec.querySelector('.k7-shead__value')?.textContent).toBe('default');
+  });
+  it('says why when the host cannot read it', async () => {
+    const { sec } = mount([BOX], S(), { botState: () => Promise.reject(new Error('That bot is not there.')) });
+    await tick();
+    expect(sec.querySelector('.bt-sheet__error')?.textContent).toBe('That bot is not there.');
+  });
+});

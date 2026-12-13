@@ -1,0 +1,64 @@
+/* Where bots work (ADR-0067, spec docs/specs/bots-computer.md): the places the desktop host lists, and the owner's changes to them. */
+import type { Watch } from './provider';
+
+/** One place bots may work, in the host's words. A server's `state` is `untrusted` (its key waits for a yes), `untested`, `ok` or
+    `failed` (with `reason`); this computer and the container are `ready`, or `download`/`downloading` for a container's image. */
+export interface Place {
+  id: string;
+  kind: 'here' | 'container' | 'server';
+  label: string;
+  hint: string;
+  state: string;
+  recommended?: boolean;
+  /** one short line when it failed its test */
+  reason: string | null;
+  /** the bots that work there, by name */
+  bots: readonly string[];
+  /** a server's host key as OpenSSH prints it (`SHA256:...`), shown before it is trusted */
+  fingerprint: string | null;
+  /** the public half of a key boopis made, to copy into the server's `authorized_keys` */
+  publicKey: string | null;
+  /** a server's address, port, user and the folder bots work in there */
+  host?: string; port?: number; user?: string; folder?: string;
+  /** where new bots work */
+  isDefault?: boolean;
+  /** working straight on this computer: kept under the details of This computer, never a tile */
+  hidden?: boolean;
+  /** This computer's container program, named in its details only (`Docker`, `Podman`) */
+  runtime?: string;
+  /** what boopis installs when no container program is there */
+  installs?: string;
+  /** a page that says how to install it, when boopis cannot */
+  page?: string;
+}
+
+/** where one bot works: the place, whether it follows the default, the folder of this computer its container sees */
+export interface BotPlace { default: string; runtime: string | null; place: string; usesDefault: boolean; project: string | null }
+
+/** What Settings and a bot's "Works on" row use: the places, and the owner's changes to them. */
+export interface PlacesSource {
+  list: Watch<readonly Place[]>;
+  refresh(): Promise<void>;
+  /** add a server over SSH; no `keyPath`: boopis makes a key and the answer carries its public half */
+  addServer(form: { name: string; host: string; port?: number; user: string; keyPath?: string; folder?: string }): Promise<Place>;
+  /** trust the server's key the person was shown, by its fingerprint */
+  trust(id: string, fingerprint: string): Promise<Place>;
+  /** test a server: OK, or one short reason */
+  test(id: string): Promise<Place>;
+  /** remove a server; while bots work there it is refused unless `moveBots`, the person's yes */
+  remove(id: string, moveBots: boolean): Promise<void>;
+  /** where the bot `name` works, from its next new conversation */
+  setBotPlace(name: string, place: string): Promise<void>;
+  /** where new bots work; no bot is moved */
+  setDefault(id: string): Promise<void>;
+  /** install a container program: the system asks for the password in its own dialog */
+  installRuntime(): Promise<void>;
+  /** look again for a container program, after the person installed or started one */
+  checkRuntime(): Promise<void>;
+  /** where the bot works and what it keeps */
+  botState(name: string): Promise<BotPlace>;
+  /** the bot works where new bots work, from its next new conversation */
+  useDefault(name: string): Promise<BotPlace>;
+  /** one folder of this computer inside the bot's container, or none */
+  setProject(name: string, folder: string | null): Promise<BotPlace>;
+}

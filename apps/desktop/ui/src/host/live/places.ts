@@ -1,7 +1,7 @@
 /* Where bots work, on the desktop host (ADR-0067): the host's `places_list`, `place_add_server`, `place_trust_hostkey`, `place_test`,
    `place_remove` and `bot_set_place`, and its `place-changed-event`, as the data seam's PlacesSource. The host's JSON is read here and
    nothing is invented: a field the host did not send is left empty. */
-import type { Place, PlacesSource } from '../../data/provider';
+import type { BotPlace, Place, PlacesSource } from '../../data/places';
 import { store } from '../../data/store';
 
 type Obj = Record<string, unknown>;
@@ -15,6 +15,12 @@ export interface PlacesDeps {
   test(id: string): Promise<unknown>;
   remove(id: string, moveBots: boolean): Promise<unknown>;
   setBotPlace(name: string, place: string): Promise<unknown>;
+  setDefault(id: string): Promise<unknown>;
+  installRuntime(): Promise<unknown>;
+  checkRuntime(): Promise<unknown>;
+  botState(name: string): Promise<unknown>;
+  useDefault(name: string): Promise<unknown>;
+  setProject(name: string, folder: string | null): Promise<unknown>;
   /** the host's place-changed event; returns how to stop listening */
   onChanged(cb: () => void): () => void;
 }
@@ -32,6 +38,9 @@ export function placeFrom(v: unknown): Place | null {
     fingerprint: str(o['fingerprint']), publicKey: str(o['public_key']),
     ...(o['recommended'] === true ? { recommended: true } : {})
   };
+  if (o['default'] === true) p.isDefault = true;
+  if (o['hidden'] === true) p.hidden = true;
+  for (const [k, f] of [['runtime', 'runtime'], ['installs', 'installs'], ['page', 'page']] as const) { const v = str(o[k]); if (v) p[f] = v; }
   const host = str(o['host']), user = str(o['user']), folder = str(o['folder']);
   if (host) p.host = host;
   if (typeof o['port'] === 'number') p.port = o['port'];
@@ -40,6 +49,13 @@ export function placeFrom(v: unknown): Place | null {
   return p;
 }
 const listFrom = (v: unknown): Place[] => (Array.isArray(v) ? v.flatMap((x) => { const p = placeFrom(x); return p ? [p] : []; }) : []);
+
+/** where one bot works, as the host says it; null for anything that is not that */
+export function botPlaceFrom(v: unknown): BotPlace | null {
+  const o = (v && typeof v === 'object' ? v : {}) as Obj, bot = (o['bot'] && typeof o['bot'] === 'object' ? o['bot'] : {}) as Obj;
+  const place = str(bot['place']), dflt = str(o['default']);
+  return place && dflt ? { default: dflt, runtime: str(o['runtime']), place, usesDefault: bot['uses_default'] === true, project: str(bot['project']) } : null;
+}
 
 export function placesSource(d: PlacesDeps): PlacesSource {
   const list = store<readonly Place[]>([]);
@@ -59,12 +75,26 @@ export function placesSource(d: PlacesDeps): PlacesSource {
     try { got = await run(); } catch (e) { throw why(e); }
     list.set(listFrom(got));
   };
+  const bot = async (run: () => Promise<unknown>, again = false): Promise<BotPlace> => {
+    let got: unknown;
+    try { got = await run(); } catch (e) { throw why(e); }
+    if (again) void refresh();
+    const b = botPlaceFrom(got);
+    if (!b) throw new Error('The host did not say where.');
+    return b;
+  };
   return {
     list, refresh,
     addServer: (f) => one(() => d.addServer(f.name, f.host, f.port ?? null, f.user, f.keyPath ?? null, f.folder ?? null)),
     trust: (id, fp) => one(() => d.trust(id, fp)),
     test: (id) => one(() => d.test(id)),
     remove: (id, moveBots) => done(() => d.remove(id, moveBots)),
-    setBotPlace: (name, place) => done(() => d.setBotPlace(name, place))
+    setBotPlace: (name, place) => done(() => d.setBotPlace(name, place)),
+    setDefault: (id) => done(() => d.setDefault(id)),
+    installRuntime: () => done(() => d.installRuntime()),
+    checkRuntime: () => done(() => d.checkRuntime()),
+    botState: (name) => bot(() => d.botState(name)),
+    useDefault: (name) => bot(() => d.useDefault(name), true),
+    setProject: (name, folder) => bot(() => d.setProject(name, folder), true)
   };
 }

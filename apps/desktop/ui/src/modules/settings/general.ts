@@ -8,6 +8,7 @@ import { prefs, saveState, setState, state } from '../../core/state';
 import { LINE_ITEMS, LINE_NAMES, loadChrome, loadLineHidden, saveChrome, saveLineHidden } from '../../core/settings';
 import type { ChromePrefs, LineItemId, SearchAs } from '../../core/settings';
 import { data } from '../../data';
+import { mountComputer } from './computer';
 import { mountLocalApi } from './local-api';
 import { fill, pageEl } from './page';
 import type { Page } from './page';
@@ -35,9 +36,9 @@ const setChrome = (patch: Partial<ChromePrefs>): void => { saveChrome({ ...loadC
 
 export function generalPage(): Page {
   const { el, body } = pageEl('general', 'General');
-  const main = document.createElement('div'), api = document.createElement('div');
-  main.className = 'hx-set__part'; api.className = 'hx-set__part';
-  body.append(main, api);
+  const main = document.createElement('div'), api = document.createElement('div'), computer = document.createElement('div');
+  main.className = 'hx-set__part'; api.className = 'hx-set__part'; computer.className = 'hx-set__part';
+  body.append(main, api, computer);
   const draw = (): void => {
     const c = loadChrome(), hidden = loadLineHidden();
     const lines = LINE_ITEMS.filter((i) => i !== 'careful' || !!data().sessionControls);
@@ -54,6 +55,7 @@ export function generalPage(): Page {
   };
   draw();
   void mountLocalApi(api);
+  const stopComputer = mountComputer(computer);
   main.addEventListener('ui:change', (e) => {
     const t = e.target as HTMLElement, v = (e as CustomEvent<{ value: unknown }>).detail.value;
     switch (t.dataset['set']) {
@@ -84,5 +86,5 @@ export function generalPage(): Page {
   });
   /* a change made elsewhere (mod+J, the account menu, the theme keys): the rows follow, unless the person is in the middle of one */
   on('hx:state', (d) => { if (d?.changed.some((k) => k === 'dock' || k === 'left') && !main.contains(document.activeElement)) draw(); });
-  return { el, refresh: async () => { draw(); } };
+  return { el, refresh: async () => { draw(); }, destroy: stopComputer };
 }

@@ -9,6 +9,7 @@ export function data(): DataProvider {
 }
 export type * from './types';
 export type * from './provider';
+export type * from './places';
 export { NeedsConfirmation } from './confirm';
 export { BOOPIS_ID } from './types';
 export type * from './session-s0';

@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+/* Settings › General › This computer: where bots work and the state of the containers, from the host's places. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMockProvider } from '../../data/mock-provider';
+import { setProvider } from '../../data';
+import type { Place, PlacesSource } from '../../data';
+import { store } from '../../data/store';
+import { computerHTML, containersRow, defaultWords, mountComputer } from './computer';
+
+const BOX: Place = { id: 'container', kind: 'container', label: 'This computer', hint: 'Uses your own computer\'s power.', state: 'ready', reason: null, bots: [], fingerprint: null, publicKey: null, recommended: true, isDefault: true, runtime: 'Docker' };
+const HERE: Place = { id: 'here', kind: 'here', label: 'Directly on this computer', hint: 'No container.', state: 'ready', reason: null, bots: [], fingerprint: null, publicKey: null, hidden: true };
+const rows = (html: string): string[] => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('.k7-row')].map((r) => r.textContent ?? '');
+
+function fake(list: Place[]): { src: PlacesSource; calls: string[] } {
+  const calls: string[] = [], w = store<readonly Place[]>(list), ok = (n: string) => (): Promise<void> => { calls.push(n); return Promise.resolve(); };
+  const src = { list: w, refresh: () => Promise.resolve(), setDefault: (id: string) => { calls.push('default ' + id); return Promise.resolve(); }, installRuntime: ok('install'), checkRuntime: ok('check') } as unknown as PlacesSource;
+  return { src, calls };
+}
+const mount = (src: PlacesSource): HTMLElement => {
+  setProvider({ ...createMockProvider({ simulate: false }), places: src });
+  const host = document.createElement('div'); document.body.replaceChildren(host);
+  mountComputer(host);
+  return host;
+};
+beforeEach(() => { document.body.replaceChildren(); });
+
+describe('This computer, in Settings', () => {
+  it('says where bots work in words, and names the container program only in its own row', () => {
+    expect(defaultWords([BOX, HERE])).toBe('This computer, a container for each bot');
+    expect(defaultWords([{ ...BOX, isDefault: false }, { ...HERE, isDefault: true }])).toBe('Directly on this computer');
+    const r = rows(computerHTML([BOX, HERE]));
+    expect(r.join('|')).toMatch(/Container program\s*Docker/);
+    expect(r.filter((x) => /Docker/.test(x))).toHaveLength(1);
+  });
+  it('offers the install while none is there, the progress while it runs, and what to do when it stops', () => {
+    const missing = { ...BOX, state: 'needs_runtime', runtime: undefined as unknown as string, installs: 'Docker' };
+    expect(containersRow(missing).sub).toContain('boopis installs it; your system will ask for your password');
+    expect(computerHTML([missing, HERE])).toContain('Install Docker');
+    expect(computerHTML([missing, HERE])).toContain('Without containers');
+    const running = computerHTML([{ ...missing, state: 'installing' }, HERE]);
+    expect(running).toContain('k7-progress');
+    expect(running).not.toContain('Install Docker<');
+    expect(computerHTML([{ ...missing, state: 'install_failed', reason: 'The password was not given.' }, HERE])).toContain('Try again');
+    expect(computerHTML([{ ...missing, state: 'manual', reason: 'Install Docker Desktop, then check again.', page: 'https://example.test/d' }, HERE])).toContain('href="https://example.test/d"');
+    expect(computerHTML([{ ...BOX, state: 'stopped' }, HERE])).toContain('Check again');
+  });
+  it('never offers working without containers once they are ready', () => {
+    expect(computerHTML([BOX, HERE])).not.toContain('Without containers');
+  });
+  it('presses do what they name, and the section follows the host', async () => {
+    const { src, calls } = fake([{ ...BOX, state: 'needs_runtime', installs: 'Docker' }, HERE]);
+    const host = mount(src);
+    host.querySelector<HTMLElement>('[data-computer="install"]')?.click();
+    expect(calls).toEqual(['install']);
+    (src.list as unknown as { set(v: readonly Place[]): void }).set([{ ...BOX, state: 'installing', installs: 'Docker' }, HERE]);
+    expect(host.querySelector('.k7-progress')).not.toBeNull();
+    expect(host.querySelector('[data-computer="install"]')).toBeNull();
+  });
+  it('puts the switch back and says why when the host refuses', async () => {
+    const { src } = fake([{ ...BOX, state: 'needs_runtime', installs: 'Docker', isDefault: false }, { ...HERE, isDefault: true }]);
+    src.setDefault = vi.fn(() => Promise.reject(new Error('Containers are ready, so bots work in them.')));
+    const host = mount(src);
+    host.querySelector('[data-set="computer-here"]')?.dispatchEvent(new CustomEvent('ui:change', { detail: { value: false }, bubbles: true }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(src.setDefault).toHaveBeenCalledWith('container');
+  });
+  it('draws nothing where the host has no places', () => {
+    setProvider({ ...createMockProvider({ simulate: false }) });
+    const host = document.createElement('div');
+    mountComputer(host);
+    expect(host.childElementCount).toBe(0);
+  });
+});

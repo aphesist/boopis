@@ -1,14 +1,18 @@
 /* Where bots work, read from the desktop host (ADR-0067): each place in the seam's shape, and each change passed as given. */
 import { describe, expect, it, vi } from 'vitest';
-import { placeFrom, placesSource } from './places';
+import { botPlaceFrom, placeFrom, placesSource } from './places';
 import type { PlacesDeps } from './places';
 
-const HERE = { id: 'here', kind: 'here', label: 'This computer', hint: 'Works right away, with nothing to download.', recommended: true, state: 'ready', bots: ['kai'] };
+const HERE = { id: 'here', kind: 'here', label: 'Directly on this computer', hint: 'No container: the bot works straight on your files.', state: 'ready', hidden: true, bots: ['kai'] };
+const BOX = { id: 'container', kind: 'container', label: 'This computer', hint: 'Uses your own computer\'s power.', recommended: true, default: true, state: 'needs_runtime', installs: 'Docker', bots: [] };
+const BOT = { default: 'container', runtime: 'Docker', bot: { place: 'container', uses_default: true, project: null } };
 const VPS = { id: 'server-vps', kind: 'server', label: 'vps', hint: 'deploy@vps.example.org', host: 'vps.example.org', port: 2222, user: 'deploy', folder: '~', state: 'untrusted', reason: null, fingerprint: 'SHA256:abc', public_key: 'ssh-ed25519 AAAA boopis', bots: [] };
 const deps = (o: Partial<PlacesDeps> = {}): PlacesDeps => ({
   list: vi.fn(() => Promise.resolve([HERE, VPS, { id: 'odd' }])), addServer: vi.fn(() => Promise.resolve(VPS)),
   trust: vi.fn(() => Promise.resolve({ ...VPS, state: 'untested' })), test: vi.fn(() => Promise.resolve({ ...VPS, state: 'failed', reason: 'The server refused the key.' })),
-  remove: vi.fn(() => Promise.resolve([HERE])), setBotPlace: vi.fn(() => Promise.resolve([HERE, VPS])), onChanged: vi.fn(() => () => undefined), ...o
+  remove: vi.fn(() => Promise.resolve([HERE])), setBotPlace: vi.fn(() => Promise.resolve([HERE, VPS])), setDefault: vi.fn(() => Promise.resolve([BOX])), installRuntime: vi.fn(() => Promise.resolve([{ ...BOX, state: 'installing' }])), checkRuntime: vi.fn(() => Promise.resolve([BOX])),
+  botState: vi.fn(() => Promise.resolve(BOT)), useDefault: vi.fn(() => Promise.resolve(BOT)), setProject: vi.fn(() => Promise.resolve({ ...BOT, bot: { ...BOT.bot, project: '/work/app' } })),
+  onChanged: vi.fn(() => () => undefined), ...o
 });
 
 describe('the places source', () => {
@@ -17,7 +21,9 @@ describe('the places source', () => {
     await src.refresh();
     expect(src.list.get().map((p) => p.id)).toEqual(['here', 'server-vps']);
     expect(placeFrom(VPS)).toMatchObject({ kind: 'server', host: 'vps.example.org', port: 2222, fingerprint: 'SHA256:abc', publicKey: 'ssh-ed25519 AAAA boopis', reason: null });
-    expect(placeFrom(HERE)).toMatchObject({ recommended: true, bots: ['kai'], publicKey: null });
+    expect(placeFrom(HERE)).toMatchObject({ hidden: true, bots: ['kai'], publicKey: null });
+    expect(placeFrom(BOX)).toMatchObject({ recommended: true, isDefault: true, state: 'needs_runtime', installs: 'Docker' });
+    expect(placeFrom({ ...BOX, state: 'ready', runtime: 'Podman' })?.runtime).toBe('Podman');
   });
   it('passes the form, the trust and the test as given; a refusal is a sentence', async () => {
     const d = deps(), src = placesSource(d);
@@ -38,5 +44,26 @@ describe('the places source', () => {
     (cb as unknown as () => void)();
     await new Promise((r) => setTimeout(r, 0));
     expect(d.list).toHaveBeenCalledTimes(2);
+  });
+  it('sets the default, installs and looks again, and each answer is the list', async () => {
+    const d = deps(), src = placesSource(d);
+    await new Promise((r) => setTimeout(r, 0));
+    await src.installRuntime();
+    expect(d.installRuntime).toHaveBeenCalled();
+    expect(src.list.get().map((p) => p.state)).toEqual(['installing']);
+    await src.checkRuntime(); await src.setDefault('container');
+    expect(d.setDefault).toHaveBeenCalledWith('container');
+    const refusing = placesSource(deps({ setDefault: () => Promise.reject({ code: 'hx.places.refused', message: 'boopis needs containers on this computer first.' }) }));
+    await expect(refusing.setDefault('container')).rejects.toThrow('needs containers');
+  });
+  it('reads where a bot works and what it keeps', async () => {
+    const d = deps(), src = placesSource(d);
+    expect(await src.botState('kai')).toEqual({ default: 'container', runtime: 'Docker', place: 'container', usesDefault: true, project: null });
+    expect((await src.setProject('kai', '/work/app')).project).toBe('/work/app');
+    expect(d.setProject).toHaveBeenCalledWith('kai', '/work/app');
+    await src.useDefault('kai');
+    expect(d.useDefault).toHaveBeenCalledWith('kai');
+    expect(botPlaceFrom({ default: 'x' })).toBeNull();
+    await expect(placesSource(deps({ botState: () => Promise.resolve({}) })).botState('kai')).rejects.toThrow('did not say');
   });
 });

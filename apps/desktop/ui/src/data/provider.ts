@@ -8,6 +8,7 @@
    did not send: unknown is `null` or empty and the UI shows it as unknown. */
 import type { RulesSource, SpeechSource } from './settings-host';
 import type { SessionControls } from './session-s0';
+import type { PlacesSource } from './places';
 import type {
   ApprovalTier, ArchivedBot, Turn, Bot, LimitNotice, BotCatalog, BotDraft, BotConfig, BotInfo, Change, ConversationEvent, Conversation, Connector, ContextUsage, DecisionKind, DiffFile, Environment, ArchivedGroup,
   Attached, KanbanBoardInfo, KanbanView, DetailsCan, DetailsNotes, FieldSchema, FileCompletions, SlashCompletions, FormCan, FormOutcome, ModSession, ModsEvent, PickerItem, PickerKind, GovernanceState, LedgerStats, ProviderInfo, RunSnapshot, Schedule, SendMeta, SessionSummary, ThreadMessage, Todo, User, Wait, WaitOutcome, ModelChoice, CouncilSource, Group, GroupMessage,
@@ -497,43 +498,6 @@ export interface DataProvider {
   /** where bots work (ADR-0067): this computer, a container that answers, the servers the owner added. The desktop host's; Settings
       and a bot's "Works on" row read it in the UI pass */
   places?: PlacesSource;
-}
-
-/** One place bots may work, in the host's words. A server's `state` is `untrusted` (its key waits for a yes), `untested`, `ok` or
-    `failed` (with `reason`); this computer and the container are `ready`, or `download`/`downloading` for a container's image. */
-export interface Place {
-  id: string;
-  kind: 'here' | 'container' | 'server';
-  label: string;
-  hint: string;
-  state: string;
-  recommended?: boolean;
-  /** one short line when it failed its test */
-  reason: string | null;
-  /** the bots that work there, by name */
-  bots: readonly string[];
-  /** a server's host key as OpenSSH prints it (`SHA256:...`), shown before it is trusted */
-  fingerprint: string | null;
-  /** the public half of a key boopis made, to copy into the server's `authorized_keys` */
-  publicKey: string | null;
-  /** a server's address, port, user and the folder bots work in there */
-  host?: string; port?: number; user?: string; folder?: string;
-}
-
-/** What Settings and a bot's "Works on" row use: the places, and the owner's changes to them. */
-export interface PlacesSource {
-  list: Watch<readonly Place[]>;
-  refresh(): Promise<void>;
-  /** add a server over SSH; no `keyPath`: boopis makes a key and the answer carries its public half */
-  addServer(form: { name: string; host: string; port?: number; user: string; keyPath?: string; folder?: string }): Promise<Place>;
-  /** trust the server's key the person was shown, by its fingerprint */
-  trust(id: string, fingerprint: string): Promise<Place>;
-  /** test a server: OK, or one short reason */
-  test(id: string): Promise<Place>;
-  /** remove a server; while bots work there it is refused unless `moveBots`, the person's yes */
-  remove(id: string, moveBots: boolean): Promise<void>;
-  /** where the bot `name` works, from its next new conversation */
-  setBotPlace(name: string, place: string): Promise<void>;
 }
 
 /** the boopis bot's work on a starter team, as the host tells it */
