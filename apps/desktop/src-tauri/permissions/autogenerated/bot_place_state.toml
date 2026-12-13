@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bot-place-state"
+description = "Enables the bot_place_state command without any pre-configured scope."
+commands.allow = ["bot_place_state"]
+
+[[permission]]
+identifier = "deny-bot-place-state"
+description = "Denies the bot_place_state command without any pre-configured scope."
+commands.deny = ["bot_place_state"]

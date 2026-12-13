@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use serde_json::{Value, json};
 
-use super::container::{Containers, Layers, Runtime};
+use super::container::{Containers, Detected, Layers, Runtime, pick, runtime_name};
+use super::install::{Installer, Os, Plan, Setup, Step, plan_for};
 use super::ssh::{CHANGED, Ssh, check_args, reason};
 use super::*;
 use crate::bots::{Engine, Layout};
@@ -101,15 +102,35 @@ impl Ssh for FakeSsh {
     }
 }
 
-struct NoContainers;
+/// A container runtime scripted: what is found, and whether the image is there.
+struct FakeContainers {
+    found: Mutex<Detected>,
+    image: Mutex<bool>,
+}
+
+impl FakeContainers {
+    fn new(found: Detected) -> Arc<Self> {
+        Arc::new(Self {
+            found: Mutex::new(found),
+            image: Mutex::new(false),
+        })
+    }
+}
+
+fn docker() -> Runtime {
+    Runtime {
+        name: "Docker".into(),
+        program: "docker".into(),
+    }
+}
 
 #[async_trait]
-impl Containers for NoContainers {
-    async fn runtime(&self) -> Option<Runtime> {
-        None
+impl Containers for FakeContainers {
+    async fn runtime(&self) -> Detected {
+        self.found.lock().unwrap().clone()
     }
     async fn has_image(&self, _: &Runtime, _: &str) -> bool {
-        false
+        *self.image.lock().unwrap()
     }
     async fn pull(
         &self,
@@ -117,7 +138,32 @@ impl Containers for NoContainers {
         _: &str,
         _: &(dyn Fn(u64, Option<u64>) + Send + Sync),
     ) -> std::result::Result<(), String> {
-        Err("none".to_owned())
+        *self.image.lock().unwrap() = true;
+        Ok(())
+    }
+}
+
+/// An installer scripted: its plan, what its steps were, and how they end. It makes the runtime appear when `then` is set.
+struct FakeInstaller {
+    plan: Plan,
+    ran: Mutex<Vec<Vec<Step>>>,
+    ends: std::result::Result<(), String>,
+    then: Option<(Arc<FakeContainers>, Detected)>,
+}
+
+#[async_trait]
+impl Installer for FakeInstaller {
+    fn plan(&self) -> Plan {
+        self.plan.clone()
+    }
+    async fn run(&self, steps: &[Step]) -> std::result::Result<(), String> {
+        self.ran.lock().unwrap().push(steps.to_vec());
+        if self.ends.is_ok()
+            && let Some((c, d)) = &self.then
+        {
+            *c.found.lock().unwrap() = d.clone();
+        }
+        self.ends.clone()
     }
 }
 
@@ -128,10 +174,22 @@ struct Fixture {
     engine: FakeEngine,
     ssh: Arc<FakeSsh>,
     secrets: Arc<MemoryStore>,
+    containers: Arc<FakeContainers>,
     places: Arc<Places>,
 }
 
 fn fixture() -> Fixture {
+    fixture_with(FakeContainers::new(Detected::None))
+}
+
+fn fixture_with(containers: Arc<FakeContainers>) -> Fixture {
+    fixture_installing(containers, None)
+}
+
+fn fixture_installing(
+    containers: Arc<FakeContainers>,
+    installer: Option<Arc<FakeInstaller>>,
+) -> Fixture {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("engine");
     for bot in ["kai", "lia", "boopis"] {
@@ -139,11 +197,11 @@ fn fixture() -> Fixture {
     }
     let ssh = Arc::new(FakeSsh::new());
     let secrets = Arc::new(MemoryStore::default());
-    let places = Arc::new(Places::new(
-        secrets.clone(),
-        ssh.clone(),
-        Arc::new(NoContainers),
-    ));
+    let mut places = Places::new(secrets.clone(), ssh.clone(), containers.clone());
+    if let Some(i) = installer {
+        places = places.with_installer(i);
+    }
+    let places = Arc::new(places);
     Fixture {
         layout: Layout::new(root.clone(), &[]),
         root,
@@ -151,6 +209,7 @@ fn fixture() -> Fixture {
         engine: FakeEngine::default(),
         ssh,
         secrets,
+        containers,
         places,
     }
 }
@@ -457,22 +516,37 @@ async fn a_new_bot_takes_the_default_once_and_the_main_bot_keeps_its_own() {
     let id = v["id"].as_str().unwrap().to_owned();
     f.places.set_default(&f.root, &id).await.unwrap();
     // not trusted yet: the new bot stays here
-    assert_eq!(adopt_default(&f.engine, &f.layout, "kai").await, None);
+    assert_eq!(
+        adopt_default(&f.engine, &f.layout, &*f.containers, "kai").await,
+        None
+    );
     assert_eq!(Record::load(&f.root).bots["kai"].place, HERE);
     // it is not new any more: a later default does not move it
     f.places
         .trust(&f.root, &id, v["fingerprint"].as_str().unwrap())
         .unwrap();
     f.places.test(&f.root, &id).await.unwrap();
-    assert_eq!(adopt_default(&f.engine, &f.layout, "kai").await, None);
+    assert_eq!(
+        adopt_default(&f.engine, &f.layout, &*f.containers, "kai").await,
+        None
+    );
     assert_eq!(Record::load(&f.root).bots["kai"].place, HERE);
     // a bot made now goes to the tested server
-    assert_eq!(adopt_default(&f.engine, &f.layout, "lia").await, None);
+    assert_eq!(
+        adopt_default(&f.engine, &f.layout, &*f.containers, "lia").await,
+        None
+    );
     assert_eq!(Record::load(&f.root).bots["lia"].place, id);
     let lia = f.layout.home("lia").unwrap();
     assert_eq!(f.engine.get(&lia, "terminal.backend"), Some(json!("ssh")));
     assert_eq!(
-        adopt_default(&f.engine, &f.layout, crate::bots::main::NAME).await,
+        adopt_default(
+            &f.engine,
+            &f.layout,
+            &*f.containers,
+            crate::bots::main::NAME
+        )
+        .await,
         None
     );
     assert!(
@@ -482,33 +556,4 @@ async fn a_new_bot_takes_the_default_once_and_the_main_bot_keeps_its_own() {
     );
 }
 
-#[test]
-fn the_view_offers_no_container_where_none_answers_and_copy_is_short() {
-    let r = Record::default();
-    let v = view(&r, &ContainerState::Absent);
-    assert_eq!(v.len(), 1);
-    assert_eq!(
-        (v[0]["id"].as_str(), v[0]["recommended"].as_bool()),
-        (Some(HERE), Some(true))
-    );
-    let v = view(
-        &r,
-        &ContainerState::Present {
-            runtime: "Docker".into(),
-            image: false,
-            downloading: false,
-        },
-    );
-    assert_eq!(
-        (v[1]["id"].as_str(), v[1]["state"].as_str()),
-        (Some(CONTAINER), Some("download"))
-    );
-    for p in &v {
-        for k in ["label", "hint"] {
-            assert!(
-                p[k].as_str().unwrap().split_whitespace().count() <= 10,
-                "{p}"
-            );
-        }
-    }
-}
+mod runtime;

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-place-install-runtime"
+description = "Enables the place_install_runtime command without any pre-configured scope."
+commands.allow = ["place_install_runtime"]
+
+[[permission]]
+identifier = "deny-place-install-runtime"
+description = "Denies the place_install_runtime command without any pre-configured scope."
+commands.deny = ["place_install_runtime"]

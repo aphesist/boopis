@@ -17,8 +17,18 @@
 //! file, nothing else), a path no tool of a bot may read. Host keys are trusted on first use: the person sees the fingerprint
 //! and says yes, and a later test that meets another key is refused.
 
+mod adopt;
+pub mod commands;
 pub mod container;
+pub mod install;
+mod project;
+mod runtime;
 pub mod ssh;
+mod view;
+pub use adopt::{adopt_default, follow};
+use project::write_volume;
+pub use project::{PROJECT_MOUNT, check_project};
+pub use view::{ContainerState, offerable, usable, view};
 #[cfg(test)]
 mod tests;
 
@@ -51,6 +61,7 @@ pub const KEYS: &[&str] = &[
     "terminal.ssh_port",
     "terminal.ssh_key",
     "terminal.docker_image",
+    "terminal.docker_volumes",
     "terminal.cwd",
 ];
 const SSH_KEYS: &[&str] = &[
@@ -234,15 +245,20 @@ pub struct Assignment {
     pub place: String,
     /// Its `terminal.cwd` on this computer before it moved to a server; given back when it comes home.
     pub local_cwd: Option<String>,
+    /// The bot was put where the default is and has not been told otherwise since (a bot made just now, or told to use the
+    /// default). A bot of schema version 1 is `false`: it stays where it was.
+    pub follows_default: bool,
+    /// The one folder of this computer the bot's container may see (`terminal.docker_volumes`), off until the person adds it.
+    pub project: Option<String>,
 }
 
 /// The record, `<root>/boopis/places.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Record {
-    /// The schema version (1).
+    /// The schema version (2; version 1 is read as it is, its `here` default as none).
     pub version: u32,
-    /// Where a new bot works (the onboarding's answer); this computer when none.
+    /// Where a new bot works (the person's answer); none: containers when a runtime answers, else this computer.
     pub default: Option<String>,
     /// The servers.
     pub servers: Vec<Server>,
@@ -274,10 +290,18 @@ impl Record {
     /// What is kept; missing or unreadable is an empty record (every bot works here).
     #[must_use]
     pub fn load(root: &Path) -> Self {
-        std::fs::read_to_string(file(root))
+        let mut record: Self = std::fs::read_to_string(file(root))
             .ok()
             .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        if record.version < 2 {
+            // version 1 stored `here` for "nothing chosen": containers win once a runtime answers
+            if record.default.as_deref() == Some(HERE) {
+                record.default = None;
+            }
+            record.version = 2;
+        }
+        record
     }
 
     /// Read, change and write back as one step in this process; the `known_hosts` file follows.
@@ -292,7 +316,7 @@ impl Record {
         let before = record.clone();
         let out = change(&mut record)?;
         if record != before {
-            record.version = 1;
+            record.version = 2;
             let text = serde_json::to_vec_pretty(&record).map_err(|e| Error::Io(e.to_string()))?;
             boopis_hostops::write_private(&file(root), &text).map_err(|r| Error::Io(r.message))?;
             let hosts: String = record.servers.iter().map(Server::known_hosts).collect();
@@ -318,10 +342,25 @@ impl Record {
             .collect()
     }
 
-    /// Where a new bot works.
+    /// Where a new bot works: the person's choice; else containers when a runtime answers, else this computer.
     #[must_use]
-    pub fn default_place(&self) -> &str {
-        self.default.as_deref().unwrap_or(HERE)
+    pub fn default_place(&self, runtime: bool) -> &str {
+        self.default
+            .as_deref()
+            .unwrap_or(if runtime { CONTAINER } else { HERE })
+    }
+
+    /// Where `name` works and what it keeps: `{place, uses_default, project}`. A bot with no entry works on this computer.
+    #[must_use]
+    pub fn bot_view(&self, name: &str, runtime: bool) -> Value {
+        let a = self.bots.get(name).cloned().unwrap_or_default();
+        let place = if a.place.is_empty() { HERE } else { &a.place };
+        json!({
+            "place": place,
+            // a bot shows "Uses the default" only while it really works where the default is
+            "uses_default": a.follows_default && place == self.default_place(runtime),
+            "project": a.project,
+        })
     }
 }
 
@@ -434,75 +473,6 @@ pub fn id_for(name: &str, taken: &[Server]) -> String {
     id
 }
 
-/// What the container place is on this computer.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ContainerState {
-    /// No container runtime answers: no container is offered.
-    Absent,
-    /// The runtime (`Docker`, `Podman`) answers; `image` says whether the image is here.
-    Present {
-        /// `Docker` or `Podman`.
-        runtime: String,
-        /// The image is here already.
-        image: bool,
-        /// It is being fetched now.
-        downloading: bool,
-    },
-}
-
-/// The places, this computer first: `[{id, kind, label, hint, recommended?, state, reason?, bots, ...}]`.
-#[must_use]
-pub fn view(record: &Record, container: &ContainerState) -> Vec<Value> {
-    let mut out = vec![json!({
-        "id": HERE, "kind": "here", "label": "This computer", "hint": "Works right away, with nothing to download.",
-        "recommended": true, "state": "ready", "bots": record.bots_on(HERE),
-    })];
-    if let ContainerState::Present {
-        runtime,
-        image,
-        downloading,
-    } = container
-    {
-        let state = if *downloading {
-            "downloading"
-        } else if *image {
-            "ready"
-        } else {
-            "download"
-        };
-        let hint = if *image {
-            "Apart from your files."
-        } else {
-            "Apart from your files, downloaded once."
-        };
-        out.push(json!({
-            "id": CONTAINER, "kind": "container", "label": "A container here", "hint": hint, "state": state,
-            "runtime": runtime, "image": IMAGE, "bots": record.bots_on(CONTAINER),
-        }));
-    }
-    for s in &record.servers {
-        let mut v = json!({
-            "id": s.id, "kind": "server", "label": s.name, "hint": format!("{}@{}", s.user, s.host),
-            "host": s.host, "port": s.port, "user": s.user, "folder": s.folder, "state": s.state(),
-            "reason": s.tested.as_ref().and_then(|t| t.reason.clone()),
-            "fingerprint": preferred(if s.trusted.is_empty() { &s.seen } else { &s.trusted }).and_then(HostKey::fingerprint),
-            "tested_at": s.tested.as_ref().map(|t| t.at.clone()),
-            "bots": record.bots_on(&s.id),
-        });
-        if let Key::Made { public, .. } = &s.key {
-            v["public_key"] = json!(public);
-        }
-        out.push(v);
-    }
-    out
-}
-
-/// Whether a bot may be sent to the place with this view's `state` now.
-#[must_use]
-pub fn usable(state: &str) -> bool {
-    matches!(state, "ready" | "download" | "downloading" | "ok")
-}
-
 fn text(v: &Value) -> Option<String> {
     v.as_str()
         .map(str::trim)
@@ -536,6 +506,7 @@ pub async fn assign(engine: &dyn Engine, layout: &Layout, name: &str, target: &s
         Some(record.server(target).cloned().ok_or_else(not_found)?)
     };
     let was = record.bots.get(name).cloned().unwrap_or_default();
+    let mut project = None;
     let was_server = record.server(&was.place).is_some();
     let mut local_cwd = was.local_cwd.clone();
     if let Some(s) = &server {
@@ -560,7 +531,12 @@ pub async fn assign(engine: &dyn Engine, layout: &Layout, name: &str, target: &s
             .config_set(&home, "terminal.ssh_key", s.key.path())
             .await?;
         engine.config_set(&home, "terminal.cwd", &s.folder).await?;
-        unset_present(engine, &home, &["terminal.docker_image"]).await?;
+        unset_present(
+            engine,
+            &home,
+            &["terminal.docker_image", "terminal.docker_volumes"],
+        )
+        .await?;
     } else {
         if was_server {
             match &local_cwd {
@@ -577,11 +553,22 @@ pub async fn assign(engine: &dyn Engine, layout: &Layout, name: &str, target: &s
             engine
                 .config_set(&home, "terminal.docker_image", IMAGE)
                 .await?;
+            // its one project folder stays through a move that keeps the container
+            project = was.project.clone().filter(|_| was.place == CONTAINER);
+            match &project {
+                Some(p) => write_volume(engine, &home, p).await?,
+                None => unset_present(engine, &home, &["terminal.docker_volumes"]).await?,
+            }
         } else {
             engine
                 .config_set(&home, "terminal.backend", "local")
                 .await?;
-            unset_present(engine, &home, &["terminal.docker_image"]).await?;
+            unset_present(
+                engine,
+                &home,
+                &["terminal.docker_image", "terminal.docker_volumes"],
+            )
+            .await?;
         }
     }
 
@@ -591,45 +578,12 @@ pub async fn assign(engine: &dyn Engine, layout: &Layout, name: &str, target: &s
             Assignment {
                 place: target.to_owned(),
                 local_cwd,
+                follows_default: false,
+                project,
             },
         );
         Ok(())
     })
-}
-
-/// A bot made just now works where new bots work (the onboarding's answer): its place is written once, when it has none
-/// yet. The main bot keeps its own setting. A default that cannot be used now (a server not trusted or not tested) leaves
-/// it on this computer, which is logged. Returns a problem line only when its place could not be written.
-pub async fn adopt_default(engine: &dyn Engine, layout: &Layout, name: &str) -> Option<String> {
-    if name == crate::bots::main::NAME {
-        return None;
-    }
-    let record = Record::load(&layout.root);
-    if record.bots.contains_key(name) {
-        return None;
-    }
-    let want = record.default_place().to_owned();
-    let ready = match want.as_str() {
-        HERE | CONTAINER => true,
-        id => record.server(id).is_some_and(|s| s.state() == "ok"),
-    };
-    if !ready {
-        tracing::info!(bot = %name, place = %want, "a new bot works on this computer: its place was not ready");
-    }
-    let target = if ready { want.as_str() } else { HERE };
-    let done = if target == HERE {
-        Record::update(&layout.root, |r| {
-            r.bots.entry(name.to_owned()).or_insert_with(|| Assignment {
-                place: HERE.to_owned(),
-                local_cwd: None,
-            });
-            Ok(())
-        })
-    } else {
-        assign(engine, layout, name, target).await
-    };
-    done.err()
-        .map(|e| format!("where it works could not be kept: {e}"))
 }
 
 /// The host's places: the record under the engine's root, the secret store for the keys boopis makes, the SSH client and
@@ -639,6 +593,8 @@ pub struct Places {
     ssh: Arc<dyn ssh::Ssh>,
     containers: Arc<dyn container::Containers>,
     watch: Arc<std::sync::Mutex<Option<container::Watch>>>,
+    installer: Arc<dyn install::Installer>,
+    setup: Arc<std::sync::Mutex<install::Setup>>,
     sink: Option<Arc<dyn Fn(PlaceChangedEvent) + Send + Sync>>,
 }
 
@@ -676,8 +632,17 @@ impl Places {
             ssh,
             containers,
             watch: Arc::default(),
+            installer: Arc::new(install::System),
+            setup: Arc::default(),
             sink: None,
         }
+    }
+
+    /// The same, with another installer of the container runtime.
+    #[must_use]
+    pub fn with_installer(mut self, installer: Arc<dyn install::Installer>) -> Self {
+        self.installer = installer;
+        self
     }
 
     /// The same, telling `sink` when a place changes.
@@ -698,8 +663,12 @@ impl Places {
 
     /// What the container place is now.
     pub async fn container(&self) -> ContainerState {
-        let Some(rt) = self.containers.runtime().await else {
-            return ContainerState::Absent;
+        let rt = match self.containers.runtime().await {
+            container::Detected::None => return ContainerState::Absent,
+            container::Detected::Stopped(rt) => {
+                return ContainerState::Stopped { runtime: rt.name };
+            }
+            container::Detected::Ready(rt) => rt,
         };
         let downloading = self.watch.lock().is_ok_and(|w| {
             w.as_ref()
@@ -716,7 +685,7 @@ impl Places {
     /// Every place with its state ([`view`]). Key files boopis made that went missing are written again from the store.
     pub async fn list(&self, root: &Path) -> Vec<Value> {
         self.restore_keys(root).await;
-        view(&Record::load(root), &self.container().await)
+        self.view_now(root).await
     }
 
     /// The setup watch: `{label, done, total}` while the container's image is being fetched, null otherwise.
@@ -736,8 +705,8 @@ impl Places {
     /// Fetch the container's image unless it is here or being fetched; the watch follows it, and the place's event says
     /// when it is ready or failed.
     pub async fn prepare_container(self: &Arc<Self>) -> Result<()> {
-        let Some(rt) = self.containers.runtime().await else {
-            return Err(refused("No container runtime answers here."));
+        let Some(rt) = self.containers.runtime().await.answering() else {
+            return Err(refused("boopis needs containers on this computer first."));
         };
         if self.containers.has_image(&rt, IMAGE).await {
             return Ok(());
@@ -895,10 +864,15 @@ impl Places {
     }
 
     fn view_of(root: &Path, id: &str) -> Result<Value> {
-        view(&Record::load(root), &ContainerState::Absent)
-            .into_iter()
-            .find(|p| p["id"] == id)
-            .ok_or_else(not_found)
+        view(
+            &Record::load(root),
+            &ContainerState::Absent,
+            &install::Setup::Idle,
+            "",
+        )
+        .into_iter()
+        .find(|p| p["id"] == id)
+        .ok_or_else(not_found)
     }
 
     /// Trust the server's host key the person was shown: `fingerprint` must be the one it showed.
@@ -1033,6 +1007,10 @@ impl Places {
     /// As [`Self::ready_for`] for the container; `hx.places.not_found`.
     pub async fn set_default(self: &Arc<Self>, root: &Path, target: &str) -> Result<()> {
         match target {
+            // never the default once a runtime answers (owner, 13 December 2026); a bot may still be put there one by one
+            HERE if self.container().await.answers() => {
+                return Err(refused("Containers are ready, so bots work in them."));
+            }
             HERE => {}
             CONTAINER => self.prepare_container().await?,
             id => {

@@ -641,6 +641,24 @@ export const commands = {
 	 *  Errors: `hx.bots.not_found`, `hx.places.not_found`, `hx.places.refused`.
 	 */
 	botSetPlace: (name: string, place: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("bot_set_place", { name, place }, options),
+	/**  Make `place` where new bots work; it moves no bot that works somewhere already. Returns the places. */
+	placesSetDefault: (place: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("places_set_default", { place }, options),
+	/**
+	 *  Install a container runtime when none answers (the system asks for the password); `place-changed-event` for `container`
+	 *  follows with `installing`, then `ready`, `stopped`, `restart`, `install_failed` or `manual`. Returns the places.
+	 */
+	placeInstallRuntime: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_install_runtime", undefined, options),
+	/**  Look again for a container runtime (after the person installed one, started it or restarted). Returns the places. */
+	placeCheckRuntime: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_check_runtime", undefined, options),
+	/**  Put the bot `name` where new bots work, from its next new conversation, and mark it as using the default. */
+	botUseDefault: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("bot_use_default", { name }, options),
+	/**
+	 *  Where the bot `name` works and what it keeps: `{default, runtime, bot: {place, uses_default, project}}`. `runtime` names
+	 *  the container program that answers (for the details), null when none does.
+	 */
+	botPlaceState: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("bot_place_state", { name }, options),
+	/**  Give the bot `name` one folder of this computer in its container, or none; off until added. Returns `bot_place_state`. */
+	botSetProject: (name: string, folder: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("bot_set_project", { name, folder }, options),
 };
 
 /** Events */

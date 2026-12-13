@@ -143,6 +143,12 @@
     "allow-place-trust-hostkey",
     "allow-place-test",
     "allow-place-remove",
-    "allow-bot-set-place"
+    "allow-bot-set-place",
+    "allow-places-set-default",
+    "allow-place-install-runtime",
+    "allow-place-check-runtime",
+    "allow-bot-use-default",
+    "allow-bot-place-state",
+    "allow-bot-set-project"
   ]
 }

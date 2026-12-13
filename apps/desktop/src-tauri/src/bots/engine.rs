@@ -193,7 +193,13 @@ impl Service {
         done.problems.extend(super::project_problem(&records, name));
         // a bot made just now works where new bots work (ADR-0067), written once
         if fresh
-            && let Some(p) = crate::places::adopt_default(self.engine.as_ref(), layout, name).await
+            && let Some(p) = crate::places::adopt_default(
+                self.engine.as_ref(),
+                layout,
+                &crate::places::container::System,
+                name,
+            )
+            .await
         {
             done.problems.push(p);
         }
@@ -266,6 +272,26 @@ impl Service {
             }
         }
         crate::places::assign(self.engine.as_ref(), layout, name, place).await
+    }
+
+    /// Give the bot `name` one project folder in its container, or none (`places::Places::set_project`), under the home's lock.
+    pub async fn set_project(
+        &self,
+        places: &crate::places::Places,
+        layout: &super::Layout,
+        name: &str,
+        folder: Option<&str>,
+    ) -> Result<serde_json::Value> {
+        let _one = self.lock.lock().await;
+        places
+            .set_project(
+                self.engine.as_ref(),
+                layout,
+                name,
+                folder,
+                dirs::home_dir().as_deref(),
+            )
+            .await
     }
 
     /// One gateway restart for the bots prepared one after another (bots that appeared together, made elsewhere): it runs

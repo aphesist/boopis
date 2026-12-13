@@ -1,0 +1,130 @@
+//! What the places look like to the window: the container place's entry, and the list.
+
+use serde_json::{Value, json};
+
+use super::{CONTAINER, HERE, HostKey, IMAGE, Key, Record, install, preferred};
+
+/// What the container place is on this computer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ContainerState {
+    /// No container runtime is there.
+    Absent,
+    /// A runtime is there but does not answer (its engine is not running).
+    Stopped {
+        /// `Docker` or `Podman`.
+        runtime: String,
+    },
+    /// The runtime (`Docker`, `Podman`) answers; `image` says whether the image is here.
+    Present {
+        /// `Docker` or `Podman`.
+        runtime: String,
+        /// The image is here already.
+        image: bool,
+        /// It is being fetched now.
+        downloading: bool,
+    },
+}
+
+impl ContainerState {
+    /// A runtime answers.
+    #[must_use]
+    pub const fn answers(&self) -> bool {
+        matches!(self, Self::Present { .. })
+    }
+}
+
+/// The container place's entry: "This computer" to the person, whatever runs it (REPASS rule 2; the runtime is named in
+/// `runtime`, for the details only).
+fn container_entry(
+    record: &Record,
+    container: &ContainerState,
+    setup: &install::Setup,
+    installs: &str,
+) -> Value {
+    use install::Setup;
+    let mut v = json!({
+        "id": CONTAINER, "kind": "container", "label": "This computer", "hint": "Uses your own computer's power.",
+        "recommended": true, "image": IMAGE, "bots": record.bots_on(CONTAINER),
+    });
+    let state = match (container, setup) {
+        (_, Setup::Running) => "installing",
+        (
+            ContainerState::Present {
+                downloading: true, ..
+            },
+            _,
+        ) => "downloading",
+        (ContainerState::Present { image: true, .. }, _) => "ready",
+        (ContainerState::Present { .. }, _) => "download",
+        (ContainerState::Stopped { .. }, _) => "stopped",
+        (ContainerState::Absent, Setup::Restart) => "restart",
+        (ContainerState::Absent, Setup::Failed(_)) => "install_failed",
+        (ContainerState::Absent, Setup::Manual { .. }) => "manual",
+        (ContainerState::Absent, Setup::Idle) => "needs_runtime",
+    };
+    v["state"] = json!(state);
+    match container {
+        ContainerState::Present { runtime, .. } | ContainerState::Stopped { runtime } => {
+            v["runtime"] = json!(runtime);
+        }
+        ContainerState::Absent => v["installs"] = json!(installs),
+    }
+    match setup {
+        Setup::Failed(reason) => v["reason"] = json!(reason),
+        Setup::Manual { how, page } => {
+            v["reason"] = json!(how);
+            if let Some(page) = page {
+                v["page"] = json!(page);
+            }
+        }
+        _ => {}
+    }
+    v
+}
+
+/// The places, This computer (the container) first, `here` last and `hidden`; `default` marks where new bots go.
+#[must_use]
+pub fn view(
+    record: &Record,
+    container: &ContainerState,
+    setup: &install::Setup,
+    installs: &str,
+) -> Vec<Value> {
+    let default = record.default_place(container.answers()).to_owned();
+    let mut out = vec![container_entry(record, container, setup, installs)];
+    out.push(json!({
+        "id": HERE, "kind": "here", "label": "Directly on this computer",
+        "hint": "No container: the bot works straight on your files.", "state": "ready", "hidden": true,
+        "bots": record.bots_on(HERE),
+    }));
+    for s in &record.servers {
+        let mut v = json!({
+            "id": s.id, "kind": "server", "label": s.name, "hint": format!("{}@{}", s.user, s.host),
+            "host": s.host, "port": s.port, "user": s.user, "folder": s.folder, "state": s.state(),
+            "reason": s.tested.as_ref().and_then(|t| t.reason.clone()),
+            "fingerprint": preferred(if s.trusted.is_empty() { &s.seen } else { &s.trusted }).and_then(HostKey::fingerprint),
+            "tested_at": s.tested.as_ref().map(|t| t.at.clone()),
+            "bots": record.bots_on(&s.id),
+        });
+        if let Key::Made { public, .. } = &s.key {
+            v["public_key"] = json!(public);
+        }
+        out.push(v);
+    }
+    for p in &mut out {
+        p["default"] = json!(p["id"] == default.as_str());
+    }
+    out
+}
+
+/// Whether a bot may be sent to the place with this view's `state` now.
+#[must_use]
+pub fn usable(state: &str) -> bool {
+    matches!(state, "ready" | "download" | "downloading" | "ok")
+}
+
+/// Whether the onboarding offers this place: This computer in any state, a server that can take a bot, never `here`.
+#[must_use]
+pub fn offerable(p: &Value) -> bool {
+    p["hidden"] != true && (p["id"] == CONTAINER || usable(p["state"].as_str().unwrap_or_default()))
+}

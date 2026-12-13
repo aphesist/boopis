@@ -137,6 +137,12 @@ const COMMANDS: &[&str] = &[
     "place_test",
     "place_remove",
     "bot_set_place",
+    "places_set_default",
+    "place_install_runtime",
+    "place_check_runtime",
+    "bot_use_default",
+    "bot_place_state",
+    "bot_set_project",
 ];
 
 fn main() {

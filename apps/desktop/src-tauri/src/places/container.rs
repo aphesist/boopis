@@ -1,5 +1,5 @@
-//! The container runtime a container place needs: `docker`, else `podman`, on this computer and answering (the order the
-//! engine's own `find_docker` uses), and the one image fetch the setup watch counts.
+//! The container runtime a container place needs, found the way the engine's `find_docker` does (v0.23.2), and the one image
+//! fetch the setup watch counts.
 
 use std::time::Duration;
 
@@ -50,11 +50,61 @@ impl Watch {
     }
 }
 
+/// What was found of a container runtime on this computer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Detected {
+    /// No `docker` or `podman` command anywhere the engine looks.
+    None,
+    /// A command is there but does not answer `version` (its engine is not running, or it needs a start).
+    Stopped(Runtime),
+    /// It answers.
+    Ready(Runtime),
+}
+
+impl Detected {
+    /// The runtime when it answers.
+    #[must_use]
+    pub fn answering(self) -> Option<Runtime> {
+        match self {
+            Self::Ready(rt) => Some(rt),
+            _ => None,
+        }
+    }
+}
+
+/// The runtime's own name from its program, the way the engine names it (`docker_runtime_name`).
+#[must_use]
+pub fn runtime_name(program: &str) -> &'static str {
+    let base = program.rsplit(['/', '\\']).next().unwrap_or(program);
+    if base.to_lowercase().contains("podman") {
+        "Podman"
+    } else {
+        "Docker"
+    }
+}
+
+/// The places Docker Desktop and its kin put their command when it is not on `PATH` (the engine's own list on macOS, and the
+/// Windows install's).
+pub const FIXED: &[&str] = &[
+    "/usr/local/bin/docker",
+    "/opt/homebrew/bin/docker",
+    "/Applications/Docker.app/Contents/Resources/bin/docker",
+    "C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe",
+];
+
+/// The command the engine would take: `docker` on the path, else `podman`, else a fixed place; `found` says what exists.
+#[must_use]
+pub fn pick(found: &dyn Fn(&str) -> Option<String>, fixed: &[&str]) -> Option<String> {
+    found("docker")
+        .or_else(|| found("podman"))
+        .or_else(|| fixed.iter().find_map(|p| found(p)))
+}
+
 /// What a container place asks of the runtime.
 #[async_trait]
 pub trait Containers: Send + Sync {
-    /// The runtime, when one is installed and answers.
-    async fn runtime(&self) -> Option<Runtime>;
+    /// The runtime: not there, there but not answering, or answering.
+    async fn runtime(&self) -> Detected;
     /// Whether `image` is here.
     async fn has_image(&self, rt: &Runtime, image: &str) -> bool;
     /// Fetch `image`, telling `progress` the layers done and in all.
@@ -114,28 +164,39 @@ async fn status(program: &str, args: &[&str]) -> bool {
     matches!(tokio::time::timeout(ANSWER_WAIT, cmd.status()).await, Ok(Ok(s)) if s.success())
 }
 
-fn on_path(program: &str) -> bool {
-    std::env::var_os("PATH").is_some_and(|paths| {
-        std::env::split_paths(&paths).any(|d| {
+/// `program` as a path: a name found on `PATH`, or an absolute file that is there.
+fn find(program: &str) -> Option<String> {
+    let direct = std::path::Path::new(program);
+    if direct.is_absolute() {
+        return direct.is_file().then(|| program.to_owned());
+    }
+    std::env::var_os("PATH").and_then(|paths| {
+        std::env::split_paths(&paths).find_map(|d| {
             let p = d.join(program);
-            p.is_file() || p.with_extension("exe").is_file()
+            [p.clone(), p.with_extension("exe")]
+                .into_iter()
+                .find(|c| c.is_file())
+                .map(|c| c.to_string_lossy().into_owned())
         })
     })
 }
 
 #[async_trait]
 impl Containers for System {
-    async fn runtime(&self) -> Option<Runtime> {
-        for (program, name) in [("docker", "Docker"), ("podman", "Podman")] {
-            if on_path(program) {
-                // the engine takes the first one on PATH, so a docker that does not answer is not passed over for podman
-                return status(program, &["version"]).await.then(|| Runtime {
-                    name: name.to_owned(),
-                    program: program.to_owned(),
-                });
-            }
+    async fn runtime(&self) -> Detected {
+        // the engine takes the first one it finds, so a docker that does not answer is not passed over for podman
+        let Some(program) = pick(&find, FIXED) else {
+            return Detected::None;
+        };
+        let rt = Runtime {
+            name: runtime_name(&program).to_owned(),
+            program,
+        };
+        if status(&rt.program, &["version"]).await {
+            Detected::Ready(rt)
+        } else {
+            Detected::Stopped(rt)
         }
-        None
     }
 
     async fn has_image(&self, rt: &Runtime, image: &str) -> bool {

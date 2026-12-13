@@ -2698,14 +2698,14 @@ pub async fn onboarding_answer(
         .iter()
         .filter_map(|p| p["id"].as_str().map(str::to_owned))
         .collect();
-    let kept = onboarding_ledger(&state)
-        .answer_with(&step, &value.0, boopis_hostops::now_ms(), &known)
-        .map_err(crate::house::host_error)?;
     if step == "place"
-        && let Some(id) = value.0.as_str()
+        && let Some(id) = value.0.as_str().filter(|i| known.iter().any(|k| k == i))
     {
         state.places.set_default(&root, id).await?;
     }
+    let kept = onboarding_ledger(&state)
+        .answer_with(&step, &value.0, boopis_hostops::now_ms(), &known)
+        .map_err(crate::house::host_error)?;
     Ok(Json(kept.view_with(&state.places.setup())))
 }
 

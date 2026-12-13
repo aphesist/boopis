@@ -229,12 +229,12 @@ fn goals_of(value: &Value) -> Result<Vec<String>, Refusal> {
     Ok(goals)
 }
 
-/// The places the onboarding offers, from `crate::places`'s list: those that can take a bot now, as
+/// The places the onboarding offers, from `crate::places`'s list: This computer, and those that can take a bot now, as
 /// `{id, label, hint, recommended?, state}`.
 #[must_use]
 pub fn offered(list: &[Value]) -> Vec<Value> {
     list.iter()
-        .filter(|p| crate::places::usable(p["state"].as_str().unwrap_or_default()))
+        .filter(|p| crate::places::offerable(p))
         .map(|p| {
             let mut o =
                 json!({"id": p["id"], "label": p["label"], "hint": p["hint"], "state": p["state"]});
