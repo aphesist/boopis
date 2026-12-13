@@ -150,6 +150,8 @@ def main() -> int:
             "WEBKIT_DISABLE_COMPOSITING_MODE": "1",
             "LIBGL_ALWAYS_SOFTWARE": "1",
             "RUST_LOG": "info",
+            # a computer with no container runtime: the first run's place is then the one a person without one gets
+            "PATH": without_runtimes(os.environ.get("PATH", ""), Path(runtime) / "bin"),
         }
         display_file = Path(runtime) / "display"
         driver = subprocess.Popen(
@@ -273,8 +275,11 @@ def main() -> int:
         stack.wait(60)
 
 
-def invoke(s: str, command: str, args: dict | None = None, timeout: float = 240) -> object:
-    """One host command from the window's page, as the app's own code calls it (``__TAURI_INTERNALS__.invoke``)."""
+def invoke(
+    s: str, command: str, args: dict | None = None, timeout: float = 240, refused: bool = False
+) -> object:
+    """One host command from the window's page, as the app's own code calls it (``__TAURI_INTERNALS__.invoke``).
+    With ``refused`` the host's refusal is returned as ``{"err": message}`` instead of ending the run."""
     call("POST", f"{s}/timeouts", {"script": int(timeout * 1000)})
     script = (
         "const done = arguments[arguments.length - 1];"
@@ -285,9 +290,23 @@ def invoke(s: str, command: str, args: dict | None = None, timeout: float = 240)
     got = call("POST", f"{s}/execute/async", {"script": script, "args": [command, args or {}]}, timeout=timeout + 30)[
         "value"
     ]
+    if refused and isinstance(got, dict) and "err" in got:
+        return got
     if not isinstance(got, dict) or "ok" not in got:
         raise SystemExit(f"{command} failed: {got}")
     return got["ok"]
+
+
+def without_runtimes(path: str, into: Path) -> str:
+    """A ``PATH`` with every program of ``path`` and no container runtime: a computer on which Docker and Podman are not
+    installed, whatever this runner has. Links only; nothing is copied or changed."""
+    into.mkdir(parents=True, exist_ok=True)
+    for d in path.split(os.pathsep):
+        with contextlib.suppress(OSError):
+            for e in os.scandir(d):
+                if e.name not in ("docker", "podman") and not (into / e.name).exists():
+                    (into / e.name).symlink_to(e.path)
+    return str(into)
 
 
 def main_bot(home: Path) -> dict | None:
@@ -311,16 +330,24 @@ def onboarding(s: str, home: Path) -> None:
     record = wait_for(lambda: main_bot(home), "the main bot, made and prepared at the first start", 180)
     print("the main bot was made at the first start:", record.get("look"))
     assert "onboarding-v1" in invoke(s, "host_capabilities")
-    for step, value in (("name", "Sam Rivera"), ("place", "here"), ("bots", "todo")):
+    for step, value in (("name", "Sam Rivera"), ("bots", "todo")):
         invoke(s, "onboarding_answer", {"step": step, "value": value})
-    kept = invoke(s, "onboarding_state")
-    assert kept["answers"]["name"] == "Sam Rivera" and kept["answers"]["place"] == "here", kept
-    assert kept["bots"] == "todo", kept
+    # no container runtime here: This computer cannot take a bot yet, and working directly is never offered (ADR-0067)
     places = invoke(s, "onboarding_places")
-    # this computer first; a container only where docker or podman answers (ADR-0067); no server was added
-    assert places[0]["id"] == "here" and {p["id"] for p in places} <= {"here", "container"}, places
+    assert [p["id"] for p in places] == ["container"] and places[0]["state"] == "needs_runtime", places
+    refused = invoke(s, "onboarding_answer", {"step": "place", "value": "here"}, refused=True)
+    assert "err" in refused, refused
+    refused = invoke(s, "onboarding_answer", {"step": "place", "value": "container"}, refused=True)
+    assert "err" in refused, refused
+    kept = invoke(s, "onboarding_state")
+    assert kept["answers"]["name"] == "Sam Rivera" and "place" not in kept["answers"], kept
+    assert kept["bots"] == "todo", kept
+    # the list: This computer first and needing a runtime; working directly is hidden and the fallback, with the default
     listed_places = invoke(s, "places_list")
-    assert listed_places[0]["kind"] == "here" and listed_places[0]["state"] == "ready", listed_places
+    box = listed_places[0]
+    assert box["id"] == "container" and box["label"] == "This computer" and box["state"] == "needs_runtime", listed_places
+    here = next(p for p in listed_places if p["id"] == "here")
+    assert here["hidden"] is True and here["default"] is True and here["state"] == "ready", listed_places
     time.sleep(3)  # the gateway loads the main bot's plugin after its preparation
     plan = invoke(s, "onboarding_propose", {"goals": ["Code and reviews"]}, timeout=300)
     assert isinstance(plan, str) and len(plan) == 64, plan
