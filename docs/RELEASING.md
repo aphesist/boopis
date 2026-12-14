@@ -188,6 +188,15 @@ The composer's microphone button is heard by the host and written down on the co
 5. **See each error** (a Notice at the mic says it in a few words, with "Try again" where that can help; the host's longer sentence, with what to do, is in the page's log as `dictation stopped: <reason>`). No microphone: unplug or disable the input, press: "No microphone found". Refused: turn the system's microphone permission off for boopis (macOS) or for desktop apps (Windows), press: "Microphone access is off for boopis" (on macOS at once, from the system's own answer; on Windows at once or after three seconds of silence). On macOS also leave the system's question unanswered for half a minute, then allow: it listens, with no error in between. Model: quit, delete the speech folder, go offline, press: "The speech model could not be downloaded". A damaged model: overwrite the file with other bytes of the same length, press: the same sentence, the file is deleted, and the next press fetches it. Busy: start a dictation and, while it listens, press the mic of another composer (the dock's card): "Something else is using dictation" (letting go and pressing again at once is not busy). The cap: leave it listening for 5 minutes: it stops and says "Dictation stops after 5 minutes".
 6. **Close the window or reload it while it listens:** the log says `the window is gone or loading again; the dictation is stopped`, and the system's microphone indicator goes out.
 
+## A bare server (bots-computer, phase 5)
+
+Before a release that touches `packaging/server/setup.sh` or `places/setup/`, set up a real server once. The automated tests run the script only as a dry run, so the engine's installer, Docker and the service are checked here, by hand.
+
+1. Rent the smallest server of a common Linux (Debian, Ubuntu, Fedora) with a login user that has `sudo`. In Settings, General, Add a server: its address, Trust and continue (compare the key with your host's), Put the shown key on the server, Test, then the admin password, Set it up.
+2. The three rows turn to Installed in order and the dialog ends on "is ready". On the server: `systemctl status` of the engine's service shows it running as the login user, `docker ps` works for that user, and `~/.hermes/plugins/boopis` holds the bundled plugin.
+3. Run Set it up again: nothing is reinstalled and it ends the same way. Change one byte of the script in a copy of the app: the run is refused before anything installs.
+4. Look in Settings, Diagnostics, and in the server's `journalctl`: the admin password is nowhere.
+
 ## `ci.yml` (every push and pull request)
 All jobs run in parallel on `ubuntu-22.04` and are cached (cargo through `Swatinem/rust-cache`, uv, pnpm, Playwright's Chromium, the Hermes install). Runs on a ref are cancelled by the next push to it.
 
