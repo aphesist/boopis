@@ -211,34 +211,10 @@ fn a_ticket_is_asked_with_the_key_as_a_bearer_and_a_refusal_says_so() {
 }
 
 /// The access key reaches one place, the request's header. No error, no `Debug`, no record kept for Diagnostics, no log line
-/// carries it, on any path of the handshake.
+/// carries it, on any path of the handshake. (No subscriber is set here: a scoped one in one test makes tracing's cached
+/// interest miss events in another test that reads its own log.)
 #[test]
 fn the_access_key_is_in_no_error_no_debug_no_diagnostic_and_no_log() {
-    use std::io::Write;
-    #[derive(Clone, Default)]
-    struct Sink(Arc<Mutex<Vec<u8>>>);
-    impl Write for Sink {
-        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().unwrap().extend_from_slice(b);
-            Ok(b.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Sink {
-        type Writer = Sink;
-        fn make_writer(&'a self) -> Sink {
-            self.clone()
-        }
-    }
-    let sink = Sink::default();
-    let _log = tracing::subscriber::set_default(
-        tracing_subscriber::fmt()
-            .with_writer(sink.clone())
-            .with_max_level(tracing::Level::TRACE)
-            .finish(),
-    );
     let o = origin("build-box.example.org");
     let key = AccessKey::new(KEY).unwrap();
     let wire = Wire::default();
@@ -261,9 +237,13 @@ fn the_access_key_is_in_no_error_no_debug_no_diagnostic_and_no_log() {
     said.push(format!("{e} {e:?}"));
     said.push(format!("{key:?} {o:?}"));
     said.push(format!("{:?}", crate::error::recent()));
-    tracing::info!("handshake finished");
-    let logged = String::from_utf8(sink.0.lock().unwrap().clone()).unwrap();
-    for text in said.iter().chain(std::iter::once(&logged)) {
+    // This module writes no log line at all (what the gateway's link logs of a failed dial is the error above, which carries no
+    // key). The scan is of the source: a `tracing` call added here fails this test, and so has to be looked at.
+    assert!(
+        !include_str!("../remote.rs").contains("tracing::"),
+        "the access key's module logs nothing"
+    );
+    for text in &said {
         assert!(!text.contains("SECRET"), "the key leaked: {text}");
     }
 }
