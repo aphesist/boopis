@@ -29,18 +29,40 @@ pub fn bots_on(record: &Record, names: &[String], place: &str) -> Vec<String> {
         .collect()
 }
 
-/// Move each of `names` with `put`, which writes one bot's place. The new place is checked once first (`ready`): when it
-/// cannot take bots now, none moves. A bot that cannot move is left and listed; the rest go on.
+/// A move from a place to itself is refused.
+#[allow(clippy::missing_errors_doc)] // `hx.places.refused` when `from` is `to`
+pub fn check_move(from: &str, to: &str) -> Result<()> {
+    if from == to {
+        return Err(crate::places::refused("The bots already work there."));
+    }
+    Ok(())
+}
+
+/// Whether the record, read now, still puts `name` on `from` (a bot with no entry is on this computer). A bot that moved
+/// meanwhile is not moved again.
+#[must_use]
+pub fn still_on(root: &std::path::Path, name: &str, from: &str) -> bool {
+    let record = Record::load(root);
+    let at = record.bots.get(name).map_or("", |a| a.place.as_str());
+    (if at.is_empty() { HERE } else { at }) == from
+}
+
+/// Move each of `names` with `put` (`Ok(false)`: skipped, neither moved nor left) unless `ready` says `to` cannot take bots.
+/// A bot that cannot move is left and listed; the rest go on.
 pub async fn move_all<F, Fut>(names: &[String], ready: Result<()>, to: &str, mut put: F) -> Moved
 where
     F: FnMut(String) -> Fut,
-    Fut: Future<Output = Result<()>>,
+    Fut: Future<Output = Result<bool>>,
 {
     let mut out = Moved::default();
     for name in names {
         let why = match &ready {
             Err(e) => Some(e.to_string()),
-            Ok(()) => put(name.clone()).await.err().map(|e| e.to_string()),
+            Ok(()) => match put(name.clone()).await {
+                Ok(false) => continue,
+                Ok(true) => None,
+                Err(e) => Some(e.to_string()),
+            },
         };
         if let Some(why) = why {
             tracing::warn!(bot = %name, place = %to, reason = %why, "a bot was left where it works: it cannot move");

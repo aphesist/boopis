@@ -18,7 +18,7 @@ fn text(v: &Value) -> Option<String> {
 }
 
 /// Write the place `target` into the bot's own configuration (the keys of [`KEYS`]) and record it; the caller checks the place.
-/// Leaving a server gives back the bot's project folder. It applies from the bot's next new conversation.
+/// Leaving a server gives back the bot's working folder; a project folder kept in the record comes back with the container. It applies from the bot's next new conversation.
 #[allow(clippy::missing_errors_doc)] // `hx.places.not_found` for a place that is not there; the engine's, when a key cannot be wr
 pub async fn assign(engine: &dyn Engine, layout: &Layout, name: &str, target: &str) -> Result<()> {
     let home = layout.home(name)?;
@@ -29,7 +29,8 @@ pub async fn assign(engine: &dyn Engine, layout: &Layout, name: &str, target: &s
         Some(record.server(target).cloned().ok_or_else(not_found)?)
     };
     let was = record.bots.get(name).cloned().unwrap_or_default();
-    let mut project = None;
+    // the folder stays in the record through a move away from the container (no new copy is written)
+    let project = was.project.clone();
     let was_server = record.server(&was.place).is_some();
     let mut local_cwd = was.local_cwd.clone();
     if let Some(s) = &server {
@@ -81,8 +82,7 @@ pub async fn assign(engine: &dyn Engine, layout: &Layout, name: &str, target: &s
             engine
                 .config_set(&home, "terminal.docker_image", IMAGE)
                 .await?;
-            // its one project folder stays through a move that keeps the container
-            project = was.project.clone().filter(|_| was.place == CONTAINER);
+            // its one project folder is given back when it returns to a container
             match &project {
                 Some(p) => write_volume(engine, &home, p).await?,
                 None => unset_present(engine, &home, &["terminal.docker_volumes"]).await?,

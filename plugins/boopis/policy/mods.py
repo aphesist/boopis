@@ -60,7 +60,7 @@ def decide(call: ToolCall, session: SessionPolicy, defaults: Defaults) -> Decisi
         return block("the call's capability does not match the table.", "fail_closed")
     if name == "fs.write":
         protected = (*defaults.protected_defaults, *session.protected)
-        hit = rules.protected_match(protected, call.subject, session.cwd)
+        hit = rules.protected_match(protected, call.subject, session.cwd, session.mounts)
         if hit is not None:
             return block(f"{call.subject} is protected ({hit}); a mod cannot change it.", "protected_path", hit)
         if session.mode == "governed" and _inside(call.subject, session.cwd):

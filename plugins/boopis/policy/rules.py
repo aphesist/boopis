@@ -217,9 +217,24 @@ def path_spec_matches(spec: str, path: ResolvedPath, root: str, *, ignore_case: 
     return compile_glob(spec, ignore_case).match(path.relative) is not None
 
 
-def protected_match(globs: tuple[str, ...], raw_path: str, root: str) -> str | None:
-    """The first of ``globs`` that protects ``raw_path`` (matched against the project-relative path)."""
-    path = resolve_path(raw_path, root)
+def mount_relative(path: ResolvedPath, mounts: Sequence[str]) -> ResolvedPath:
+    """``path`` with its relative part taken from the container mount it is under (``/project/.git/x`` is ``.git/x``),
+    so a protection that holds in a normal workspace holds under the mount."""
+    if path.relative is not None:
+        return path
+    for m in mounts:
+        base = m.rstrip("/")
+        if path.absolute == base:
+            return ResolvedPath(path.absolute, ".")
+        if path.absolute.startswith(base + "/"):
+            return ResolvedPath(path.absolute, path.absolute[len(base) + 1 :])
+    return path
+
+
+def protected_match(globs: tuple[str, ...], raw_path: str, root: str, mounts: Sequence[str] = ()) -> str | None:
+    """The first of ``globs`` that protects ``raw_path`` (matched against the project-relative path, or the path
+    relative to the container mount it is under)."""
+    path = mount_relative(resolve_path(raw_path, root), mounts)
     for glob in globs:
         if path_spec_matches(glob, path, root, ignore_case=True):  # hx-txn matches protected paths case-insensitively
             return glob

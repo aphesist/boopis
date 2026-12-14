@@ -35,7 +35,7 @@ pub mod ssh;
 pub mod tunnel;
 mod view;
 mod yours;
-pub use adopt::{Moved, adopt_default, bots_on, follow, move_all};
+pub use adopt::{Moved, adopt_default, bots_on, check_move, follow, move_all, still_on};
 pub use assign::assign;
 pub use form::{NewServer, check_new, id_for, split_address};
 pub use project::{PROJECT_MOUNT, check_project};
@@ -389,7 +389,7 @@ impl Record {
             "place": place,
             // a bot shows "Uses the default" only while it really works where the default is
             "uses_default": a.follows_default && place == self.default_place(runtime),
-            "project": a.project,
+            "project": a.project.as_ref().filter(|_| place == CONTAINER),
         })
     }
 }

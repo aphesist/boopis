@@ -37,6 +37,8 @@ export interface ScreenDeps {
   send(token: string, bytes: number[]): Promise<unknown>;
   /** the engine's `display.start` for the bot, through the gateway: asked when a watch finds the container with no display */
   start(bot: string): Promise<unknown>;
+  /** the one line shown when the screen finally did not start */
+  notify?(text: string): void;
   stop(token: string): Promise<unknown>;
   /** the host's take over of the watch: the bot is held, the engine's control taken, then input passes */
   takeOver(token: string): Promise<unknown>;
@@ -50,7 +52,15 @@ const bytesOf = (b64: string): Uint8Array => Uint8Array.from(atob(b64), (c) => c
 interface Shared {
   refs: number; shows: ReturnType<typeof store<ScreenShows>>; control: ReturnType<typeof store<boolean>>; holder: HTMLElement;
   takeOver(): Promise<void>; handBack(): Promise<void>; end(): void;
+  /** the person opened the pane again: a screen that gave up tries afresh */
+  reopen(): void;
 }
+/** the screen starts by itself, at most this many times, waiting this long (ms) after the first and the second failure */
+export const START_TRIES = 3;
+export const START_BACKOFF = [2000, 8000, 30000] as const;
+/** "connecting" that has not become a picture by then is a failed try */
+export const START_TIMEOUT = 60000;
+export const START_FAILED = 'The screen didn\'t start.';
 const words = (e: unknown): Error => new Error(typeof e === 'object' && e && 'message' in e && typeof e.message === 'string' && e.message ? e.message : 'The screen could not be taken');
 
 export function screenSource(d: ScreenDeps): ScreenSource {
@@ -71,17 +81,36 @@ export function screenSource(d: ScreenDeps): ScreenSource {
       viewer?.hands?.(on);
       if (on) holds.begin(bot); else holds.end(bot);
     };
-    /* the container runs and no display does: the screen is started here, never by a button; it reads as starting meanwhile (owner, 14 December 2026) */
-    const begin = (): void => {
+    /* the container runs and no display does: the screen is started here, never by a button; it reads as starting meanwhile (owner, 14 December 2026).
+       One start at a time, 3 tries with a wait between (2 s, 8 s), "connecting" gives up after 60 s, and the last failure says so once. */
+    let tries = 0, starting = false, wanted = false, failed = false;
+    let retry: ReturnType<typeof setTimeout> | undefined, giveUp: ReturnType<typeof setTimeout> | undefined;
+    const quiet = (): void => { clearTimeout(retry); clearTimeout(giveUp); retry = undefined; giveUp = undefined; };
+    const lost = (): void => {
+      starting = false;
+      clearTimeout(giveUp);
+      if (ended) return;
+      if (tries >= START_TRIES) { failed = true; quiet(); shows.set('off'); d.notify?.(START_FAILED); return; }
       shows.set('connecting');
-      d.start(bot).catch((err: unknown) => { log.debug('the screen did not start', err); if (!ended) shows.set('off'); });
+      retry = setTimeout(() => { retry = undefined; begin(); }, START_BACKOFF[tries - 1] ?? START_BACKOFF[0]);
     };
+    function begin(): void {
+      wanted = true;
+      if (ended || starting || retry !== undefined || failed) return;
+      tries++;
+      starting = true;
+      shows.set('connecting');
+      giveUp = setTimeout(() => { giveUp = undefined; if (starting || shows.get() === 'connecting') lost(); }, START_TIMEOUT);
+      d.start(bot).then(() => { starting = false; }, (err: unknown) => { log.debug('the screen did not start', err); lost(); });
+    }
     const on = (e: Wire): void => {
       if (ended) return;
       if (e.kind === 'control') { hands(e.in_control); return; }
       if (e.kind === 'state') {
         if (e.shows !== 'live') drop();
         if (e.shows === 'idle') { begin(); return; }
+        if (e.shows !== 'connecting') { quiet(); starting = false; }
+        if (e.shows === 'live') { tries = 0; wanted = false; }
         shows.set(e.shows);
         return;
       }
@@ -106,7 +135,8 @@ export function screenSource(d: ScreenDeps): ScreenSource {
         try { await d.takeOver(t); } catch (e) { if (!control.get()) holds.end(bot); throw words(e); }
       },
       async handBack() { if (token) await d.handBack(token).catch((e: unknown) => { throw words(e); }); hands(false); holds.say('done', bot); },
-      end: () => { ended = true; drop(); if (control.get() || token) hands(false); if (token) void d.stop(token).catch(() => undefined); }
+      reopen() { if (failed && wanted) { failed = false; tries = 0; begin(); } },
+      end: () => { ended = true; quiet(); drop(); if (control.get() || token) hands(false); if (token) void d.stop(token).catch(() => undefined); }
     };
   };
   return {
@@ -115,6 +145,7 @@ export function screenSource(d: ScreenDeps): ScreenSource {
       if (!s) { s = start(bot); all.set(bot, s); }
       const mine = s;
       mine.refs++;
+      mine.reopen();
       let into: HTMLElement | null = null, gone = false;
       return {
         shows: mine.shows,

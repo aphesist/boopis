@@ -172,9 +172,19 @@ async fn a_bots_one_project_folder_is_written_into_its_own_container_settings_on
         Some(want.as_str())
     );
     assert!(f.engine.get(&kai, "terminal.docker_volumes").is_some());
+    // it leaves the engine's settings with the container but stays in the record, and returns with the container
     assign(&f.engine, &f.layout, "kai", HERE).await.unwrap();
     assert_eq!(f.engine.get(&kai, "terminal.docker_volumes"), None);
-    assert_eq!(Record::load(&f.root).bots["kai"].project, None);
+    assert_eq!(
+        Record::load(&f.root).bots["kai"].project.as_deref(),
+        Some(want.as_str())
+    );
+    assert!(f.places.bot_state(&f.root, "kai").await["bot"]["project"].is_null());
+    assign(&f.engine, &f.layout, "kai", CONTAINER)
+        .await
+        .unwrap();
+    let back = f.engine.get(&kai, "terminal.docker_volumes").unwrap();
+    assert!(back.as_str().unwrap().contains(&format!("{want}:/project")));
     // taken away
     assign(&f.engine, &f.layout, "kai", CONTAINER)
         .await

@@ -105,14 +105,49 @@ describe('a bot\'s screen on the host', () => {
     expect(log.started).toEqual(['iris']);
     s.release();
   });
-  it('says off when the screen could not be started', async () => {
-    const { src, say } = rig({ start: () => Promise.reject(new Error('no')) });
-    const s = src.open('iris');
-    await tick();
-    say({ kind: 'state', shows: 'idle' });
-    await tick();
-    expect(s.shows.get()).toBe('off');
-    s.release();
+  it('tries three times with a wait between, says it once, and tries afresh when the pane is opened again', async () => {
+    vi.useFakeTimers();
+    try {
+      const notes: string[] = [];
+      let calls = 0;
+      const { src, say } = rig({ start: () => { calls++; return Promise.reject(new Error('no')); }, notify: (t) => { notes.push(t); } });
+      const s = src.open('iris');
+      await vi.advanceTimersByTimeAsync(0);
+      say({ kind: 'state', shows: 'idle' });
+      say({ kind: 'state', shows: 'idle' });   /* one start at a time */
+      await vi.advanceTimersByTimeAsync(0);
+      expect([calls, s.shows.get()]).toEqual([1, 'connecting']);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(calls).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(calls).toBe(2);
+      await vi.advanceTimersByTimeAsync(8000);
+      expect([calls, s.shows.get(), notes]).toEqual([3, 'off', ['The screen didn\'t start.']]);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(calls).toBe(3);
+      const again = src.open('iris');   /* the pane opened again */
+      await vi.advanceTimersByTimeAsync(0);
+      expect(calls).toBe(4);
+      again.release(); s.release();
+    } finally { vi.useRealTimers(); }
+  });
+  it('gives up a connecting that lasts a minute and tries again', async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      const { src, say } = rig({ start: () => { calls++; return Promise.resolve(); } });
+      const s = src.open('iris');
+      await vi.advanceTimersByTimeAsync(0);
+      say({ kind: 'state', shows: 'idle' });
+      await vi.advanceTimersByTimeAsync(59999);
+      expect(calls).toBe(1);
+      await vi.advanceTimersByTimeAsync(1 + 2000);
+      expect(calls).toBe(2);
+      say({ kind: 'state', shows: 'live' });
+      await vi.advanceTimersByTimeAsync(120000);
+      expect([calls, s.shows.get()]).toEqual([2, 'live']);
+      s.release();
+    } finally { vi.useRealTimers(); }
   });
   it('says off when there is no screen to watch, and has no picture before it is live', async () => {
     const { src } = rig({ watch: () => Promise.reject(new Error('no')) });

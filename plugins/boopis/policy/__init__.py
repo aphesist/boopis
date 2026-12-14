@@ -218,7 +218,7 @@ def _protected(call: ToolCall, session: SessionPolicy, defaults: Defaults) -> De
         return block(f"{call.tool} was blocked: its target path could not be determined.", "protected_path")
     globs = (*defaults.protected_defaults, *session.protected)
     for path in paths:
-        hit = protected_match(globs, path, session.cwd)
+        hit = protected_match(globs, path, session.cwd, session.mounts)
         if hit is not None:
             return block(f"{path} is protected ({hit}); it cannot be changed by the agent.", "protected_path", hit)
     return None

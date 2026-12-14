@@ -50,6 +50,7 @@ pub async fn places_move_bots(
     from: String,
     to: String,
 ) -> std::result::Result<Json, HostError> {
+    crate::places::check_move(&from, &to)?;
     let root = state.supervisor.environment().hermes_root();
     let layout = bots_layout(&state);
     let record = crate::places::Record::load(&root);
@@ -61,14 +62,19 @@ pub async fn places_move_bots(
         .collect();
     let ready = state.places.ready_for(&root, &to).await;
     let done = crate::places::move_all(&names, ready, &to, |name| {
-        let (bots, layout, root, to) = (&state.bots, &layout, &root, &to);
+        let (bots, layout, root, to, from) = (&state.bots, &layout, &root, &to, &from);
         let follow = follows.contains(&name);
         async move {
-            bots.set_place(layout, &name, to).await?;
-            if follow {
-                crate::places::follow(root, &name)?;
+            // read again: a bot moved by someone else since the list was made is not moved a second time
+            if !crate::places::still_on(root, &name, from) {
+                return Ok(false);
             }
-            Ok(())
+            bots.set_place(layout, &name, to).await?;
+            // the bot has moved; a failure to mark it as following the default does not undo that
+            if follow && let Err(e) = crate::places::follow(root, &name) {
+                tracing::warn!(bot = %name, error = %e, "a bot moved but could not be marked as following the default");
+            }
+            Ok(true)
         }
     })
     .await;

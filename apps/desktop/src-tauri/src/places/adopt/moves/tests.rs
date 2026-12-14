@@ -41,7 +41,7 @@ async fn every_bot_moves_and_a_failing_one_is_left_while_the_rest_go_on() {
             if n == "kai" {
                 Err(Error::Io("the engine would not".into()))
             } else {
-                Ok(())
+                Ok(true)
             }
         }
     })
@@ -61,10 +61,45 @@ async fn a_place_that_cannot_take_bots_moves_none() {
     ));
     let out = move_all(&all, unreachable, "box", |_| {
         asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        async { Ok(()) }
+        async { Ok(true) }
     })
     .await;
     assert!(out.moved.is_empty());
     assert_eq!(out.left, ["iris", "kai"]);
     assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_skipped_bot_is_neither_moved_nor_left() {
+    let all = names(&["iris", "kai"]);
+    let out = move_all(&all, Ok(()), "box", |n| async move { Ok(n != "iris") }).await;
+    assert_eq!(out.moved, ["kai"]);
+    assert!(out.left.is_empty());
+}
+
+#[test]
+fn a_move_to_the_same_place_is_refused() {
+    assert!(check_move("box", "box").is_err());
+    assert!(check_move("box", CONTAINER).is_ok());
+}
+
+#[test]
+fn a_bot_that_moved_meanwhile_is_not_on_the_old_place() {
+    let dir = std::env::temp_dir().join(format!("bc-still-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    assert!(still_on(&dir, "kai", HERE), "no entry: this computer");
+    Record::update(&dir, |r| {
+        r.bots.insert(
+            "kai".to_owned(),
+            Assignment {
+                place: "box".to_owned(),
+                ..Assignment::default()
+            },
+        );
+        Ok(())
+    })
+    .unwrap();
+    assert!(!still_on(&dir, "kai", HERE));
+    assert!(still_on(&dir, "kai", "box"));
+    let _ = std::fs::remove_dir_all(&dir);
 }

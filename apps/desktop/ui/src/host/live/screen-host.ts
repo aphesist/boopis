@@ -2,6 +2,7 @@
    first screen is watched. The logic is in screen.ts, which a test drives without any of these. */
 import { Channel } from '@tauri-apps/api/core';
 import type { ScreenSource } from '../../data/places';
+import { kit } from '@boopis/ui';
 import { logger } from '../../core/log';
 import { commands } from '../bindings';
 import type { GatewayClient } from '../gateway';
@@ -35,6 +36,7 @@ export function liveScreen(request: (method: string, params: Record<string, unkn
     takeOver: (token) => commands.screenTakeOver(token),
     handBack: (token) => commands.screenHandBack(token),
     start: (bot) => request('display.start', { profile: bot }),
+    notify: (text) => { kit.notify(text); },
     viewer: (holder, channel) => { if (!viewer) throw new Error('the viewer is not loaded'); return viewer(holder, channel); }
   });
 }

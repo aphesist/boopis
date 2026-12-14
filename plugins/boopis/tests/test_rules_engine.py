@@ -177,6 +177,23 @@ def test_a_container_bot_s_project_mount_is_its_workspace() -> None:
     assert judge("write_file", {"path": "/project/x", **write}).kind == "approve"
 
 
+@pytest.mark.parametrize(
+    "rel", [".git/hooks/pre-commit", ".git/config", ".env", ".env.local", ".envrc", "tests/test_a.py", "a/.git/HEAD"]
+)
+def test_protected_paths_hold_under_a_container_mount(rel: str) -> None:
+    """A write that is blocked in a normal workspace is blocked at the same place under ``/project``."""
+    write = {"content": "x"}
+    here = judge("write_file", {"path": f"/work/site/{rel}", **write})
+    there = judge("write_file", {"path": f"/project/{rel}", **write}, mounts=("/project",))
+    assert here.kind == "block" and there.kind == "block"
+    assert here.reason == there.reason == "protected_path"
+    assert judge("write_file", {"path": f"/project/{rel}", **write}).kind == "approve"  # no mount: any other folder
+
+
+def test_an_ordinary_file_under_the_mount_is_still_allowed() -> None:
+    assert judge("write_file", {"path": "/project/src/a.rs", "content": "x"}, mounts=("/project",)).kind == "allow"
+
+
 def test_a_message_tool_asks() -> None:
     d = judge("send_message", {"message": "hello", "target": "x"})
     assert d.kind == "approve" and "default.messages" in d.rule_key
