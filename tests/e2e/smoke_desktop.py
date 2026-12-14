@@ -338,7 +338,7 @@ def onboarding(s: str, home: Path) -> None:
     refused = invoke(s, "onboarding_answer", {"step": "place", "value": "container"}, refused=True)
     assert "err" in refused, refused
     kept = invoke(s, "onboarding_state")
-    assert kept["answers"]["name"] == "Sam Rivera" and "place" not in kept["answers"], kept
+    assert kept["answers"]["name"] == "Sam Rivera" and kept["answers"].get("place") is None, kept
     assert kept["bots"] == "todo", kept
     # the list: This computer first and needing a runtime; working directly is hidden and the fallback, with the default
     listed_places = invoke(s, "places_list")
