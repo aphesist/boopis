@@ -68,3 +68,22 @@ pub fn exit(state: &commands::AppState) {
     state.dictation.stop_all();
     state.places.screens().stop_all();
 }
+
+/// boopis was launched again while it runs: its window comes forward and no second app starts (B28; the second
+/// launch's arguments are not acted on, a command never gets this far).
+pub fn bring_forward(app: &tauri::AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        tracing::info!("boopis was launched again, and has no main window to show");
+        return;
+    };
+    tracing::info!("boopis was launched again; showing the running window");
+    for (what, done) in [
+        ("unminimize", window.unminimize()),
+        ("show", window.show()),
+        ("focus", window.set_focus()),
+    ] {
+        if let Err(e) = done {
+            tracing::debug!(error = %e, what, "could not bring the window forward");
+        }
+    }
+}

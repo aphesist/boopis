@@ -146,6 +146,8 @@ const COMMANDS: &[&str] = &[
     "screen_watch",
     "screen_send",
     "screen_stop",
+    "screen_take_over",
+    "screen_hand_back",
 ];
 
 fn main() {

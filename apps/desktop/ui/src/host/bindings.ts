@@ -668,6 +668,13 @@ export const commands = {
 	screenSend: (token: string, bytes: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("screen_send", { token, bytes }, options),
 	/**  Stop watching. */
 	screenStop: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("screen_stop", { token }, options),
+	/**
+	 *  The person takes the screen of the watch `token`: its bot is held and the engine's lease taken first, then that watch's
+	 *  keys, pointer and clipboard reach the screen. Refused, nothing changed, when the bot cannot be held.
+	 */
+	screenTakeOver: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("screen_take_over", { token }, options),
+	/**  The person is done: input stops, the engine's control is given back, and the bot goes on. */
+	screenHandBack: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("screen_hand_back", { token }, options),
 };
 
 /** Events */
@@ -3152,7 +3159,16 @@ shows: Shows } |
 /**  Bytes from the display, in base64. */
 { kind: "data"; 
 /**  The bytes. */
-bytes: string };
+bytes: string } | 
+/**  The person has the screen (the bot is held and the engine's lease is theirs), or gave it back. */
+{ kind: "control"; 
+/**  Whether this watch's keys, pointer and clipboard reach the screen now. */
+in_control: boolean; 
+/**
+ *  Why it changed: `taken`, `done` (the person handed it back), `left` (the watch ended: the window closed or
+ *  reloaded, the app quit, or the bot left its container) or `lost` (the gateway or the plugin stopped answering).
+ */
+why: string };
 
 /**  The session the webview will draw into. */
 export type Session = 

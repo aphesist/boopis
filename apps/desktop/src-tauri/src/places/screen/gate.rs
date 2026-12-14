@@ -2,6 +2,9 @@
 
 /// Input: `KeyEvent`, `PointerEvent`, `ClientCutText`, `SetDesktopSize` (it resizes the bot's screen), QEMU's extended key.
 const INPUT: [u8; 5] = [4, 5, 6, 251, 255];
+/// What a person in control adds: the keys, the pointer and the clipboard. `SetDesktopSize` and QEMU's extended key stay
+/// dropped for them too (the first changes the bot's screen under it, the second is a key the engine's server does not offer).
+const HANDS: [u8; 3] = [4, 5, 6];
 /// The most a `ClientCutText` may declare; the engine's Xvnc runs with the same cap (`launcher.sh` `-MaxCutText`).
 const MAX_CUT: usize = 256 * 1024;
 /// Version, the one security type chosen, `ClientInit`.
@@ -37,8 +40,13 @@ impl ClientGate {
         Self::default()
     }
 
-    /// Feed a chunk; what comes back may be sent to the screen.
+    /// Feed a chunk; what comes back may be sent to the screen. Watching: no input passes.
     pub fn feed(&mut self, chunk: &[u8]) -> Passed {
+        self.feed_with(chunk, false)
+    }
+
+    /// Feed a chunk, letting the person's keys, pointer and clipboard through when `hands` (the person has the screen).
+    pub fn feed_with(&mut self, chunk: &[u8], hands: bool) -> Passed {
         let mut out = Passed::default();
         if self.broken {
             out.broken = true;
@@ -80,7 +88,7 @@ impl ClientGate {
                 break;
             }
             let msg: Vec<u8> = self.held.drain(..len).collect();
-            if INPUT.contains(&kind) {
+            if INPUT.contains(&kind) && !(hands && HANDS.contains(&kind)) {
                 out.dropped += 1;
             } else {
                 out.bytes.extend(msg);

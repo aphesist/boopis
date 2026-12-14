@@ -6,6 +6,7 @@ use tauri::State;
 
 use crate::commands::{AppState, Json, bots_layout};
 use crate::error::HostError;
+use crate::places::screen::control::{Control, OverHub};
 use crate::places::screen::{ScreenEvent, Sink, Stays};
 
 /// Make `place` where new bots work; it moves no bot that works somewhere already. Returns the places.
@@ -125,6 +126,13 @@ pub async fn screen_watch(
         ))
         .into());
     }
+    // a lease an earlier run took and never gave back would keep the engine from using the screen: given back first
+    if let Some(viewer) = state.places.screens().left_over(&name)
+        && let Ok((_, hub)) = state.hubs.hub_for(None)
+        && OverHub(hub).unlease(&name, &viewer, true).await.is_ok()
+    {
+        state.places.screens().forget(&name);
+    }
     let sink: Sink = Arc::new(move |e| events.send(e).is_ok());
     let (root, bot) = (layout.root.clone(), name.clone());
     let stays: Stays = Arc::new(move || {
@@ -134,6 +142,33 @@ pub async fn screen_watch(
             .is_some_and(|a| a.place == crate::places::CONTAINER)
     });
     Ok(state.places.screens().watch(home, &name, sink, stays)?)
+}
+
+/// The person takes the screen of the watch `token`: its bot is held and the engine's lease taken first, then that watch's
+/// keys, pointer and clipboard reach the screen. Refused, nothing changed, when the bot cannot be held.
+#[tauri::command]
+#[specta::specta]
+pub async fn screen_take_over(
+    state: State<'_, AppState>,
+    token: String,
+) -> std::result::Result<(), HostError> {
+    let (_, hub) = state.hubs.hub_for(None)?;
+    Ok(state
+        .places
+        .screens()
+        .take(&token, Arc::new(OverHub(hub)))
+        .await?)
+}
+
+/// The person is done: input stops, the engine's control is given back, and the bot goes on.
+#[tauri::command]
+#[specta::specta]
+pub async fn screen_hand_back(
+    state: State<'_, AppState>,
+    token: String,
+) -> std::result::Result<(), HostError> {
+    state.places.screens().give_back(&token, "done").await;
+    Ok(())
 }
 
 /// What the window's viewer sent for a watch's screen. Only the handshake and the asks for a picture reach it.

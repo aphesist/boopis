@@ -110,9 +110,8 @@ def pre_tool_call(tool_name: str = "", args: Mapping[str, Any] | None = None, **
 
 
 def _control_gate(rt: Runtime, decision: Decision) -> Decision:
-    """While a person is in control of this bot's screen (``control``), its next tool call waits at the engine's
-    approval gate and goes ahead when they hand control back. A refusal of the policy stands (nothing runs either
-    way); every other answer, a rule's own ask included, gives way to the hold, so no other card lets the call by."""
+    """While a person is in control of this bot's screen its next call waits at the engine's approval gate
+    (``control``); a policy refusal stands, and no other answer lets the call by."""
     if decision.kind == "block":
         return decision
     bot = rt.bot_rules()

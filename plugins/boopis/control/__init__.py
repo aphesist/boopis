@@ -1,29 +1,5 @@
-"""Take over: while the person drives a bot's screen, the bot waits at its next tool call (spec
-``docs/specs/bots-computer.md`` 2b, ADR-0067).
-
-**What holds.** The host writes ``<bot home>/boopis/control.json`` through ``plugin.boopis.control.set`` (``rpc.py``)
-and renews it while the person is in control. Every ``pre_tool_call`` of that bot, a delegated worker's included, reads
-it. While it holds, the call is not refused and not run: it is held at the engine's own approval gate (the ``approve``
-directive, as a run cap's pause is), so the bot loses no turn and spends nothing while it waits. A refusal would end
-the wait at once, the model would try another tool and be refused again, and every try is a model request that costs.
-
-**What the engine does with a held call** (v0.23.2, read, not run): the plugin's callback itself is bounded by
-``plugins.hook_callback_timeout`` (30 s) and a timeout there blocks the call, so the callback cannot wait; it answers
-at once and the wait is the gate's, up to ``approvals.timeout`` (300 s by default). When that runs out the gate
-**denies** ("Silence is not consent"): the call still does not run, the model reads the refusal, and its next tool
-call is held again, because this file still says so. A hold is therefore renewed by being asked again, never lapsed.
-The gate answers an approving choice from the person's window: the host's "I'm done" ends the hold and the window
-answers the waiting cards (once), so the held call goes ahead.
-
-**The rule key is new for every card**, so an "always" or "session" answer on one card cannot let a later call
-through, and a card the engine skips (``approvals.mode: off``, yolo) is the one case the gate cannot hold, which
-``policy.protections`` (H7) already refuses a bot's session for.
-
-**The file is the whole state, and it expires.** ``until`` is a time, the host renews it every few seconds, and a host
-that is gone (the app quit, crashed, its window closed without a word) stops renewing, so the hold ends by itself
-within ``TTL_S``: nobody is in control of a screen the person has left. A file that cannot be read fails closed (held)
-until the host writes it again. The file is in the bot's home, which a bot in a container cannot see.
-"""
+"""Take over (spec bots-computer 2b): the host writes ``<bot home>/boopis/control.json`` and renews it; while it holds,
+every ``pre_tool_call`` of that bot waits at the engine's approval gate. Why it works so: the spec."""
 
 from __future__ import annotations
 
@@ -63,8 +39,8 @@ def path(home: Path) -> Path:
 
 
 def read(home: Path, now: float | None = None) -> Hold | None:
-    """The hold on the bot whose home this is, None when nothing holds. Never raises: a file that is there and cannot be
-    read, or says something this version does not know, is a hold (fail closed) until the host writes it again."""
+    """The hold on the bot whose home this is, None when nothing holds. Never raises: a file that is there and cannot
+    be read is a hold (fail closed) until the host writes it again."""
     file = path(home)
     when = time.time() if now is None else now
     try:

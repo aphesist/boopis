@@ -152,6 +152,8 @@
     "allow-bot-set-project",
     "allow-screen-watch",
     "allow-screen-send",
-    "allow-screen-stop"
+    "allow-screen-stop",
+    "allow-screen-take-over",
+    "allow-screen-hand-back"
   ]
 }

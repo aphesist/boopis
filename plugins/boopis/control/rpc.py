@@ -1,9 +1,5 @@
-"""``plugin.boopis.control.*``: the host's half of a take over (``control/__init__.py``).
-
-``control.set``    ``{name, held, ttl_s?}``: hold the bot (``held: true``, renewed by asking again before ``ttl_s``
-                   runs out, 45 s by default) or let it go on (``held: false``); answers the state
-``control.state``  ``{name}``: ``{held, since?, until?}``
-"""
+"""``plugin.boopis.control.set`` ``{name, held, ttl_s?}`` holds or releases a bot, ``control.state`` ``{name}`` reads it
+(docs/PROTOCOL.md section 3; the hold itself is ``control/__init__.py``)."""
 
 from __future__ import annotations
 

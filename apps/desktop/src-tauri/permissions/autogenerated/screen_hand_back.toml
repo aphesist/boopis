@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-screen-hand-back"
+description = "Enables the screen_hand_back command without any pre-configured scope."
+commands.allow = ["screen_hand_back"]
+
+[[permission]]
+identifier = "deny-screen-hand-back"
+description = "Denies the screen_hand_back command without any pre-configured scope."
+commands.deny = ["screen_hand_back"]

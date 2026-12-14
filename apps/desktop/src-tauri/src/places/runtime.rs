@@ -240,8 +240,10 @@ impl Places {
         }
     }
 
-    /// At start: the keys boopis made are written again, then `settle`.
+    /// At start: the screens remember their leases under the root, the keys boopis made are written again, then `settle`.
     pub async fn start(self: &Arc<Self>, root: &Path) {
+        self.screens
+            .set_marks(root.join("boopis").join("screen-control.json"));
         self.restore_keys(root).await;
         self.settle(root).await;
     }
