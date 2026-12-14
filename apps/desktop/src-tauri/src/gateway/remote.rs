@@ -137,6 +137,12 @@ impl Origin {
         self.https("/api/status")
     }
 
+    /// The engine's config route (`/api/config`), with its query.
+    #[must_use]
+    pub fn config_url(&self, query: &str) -> String {
+        self.https(&format!("/api/config{query}"))
+    }
+
     /// The ticket route.
     #[must_use]
     pub fn ticket_url(&self) -> String {
@@ -313,7 +319,7 @@ pub struct Status {
     pub auth_required: bool,
 }
 
-fn no_answer(why: impl AsRef<str>) -> Error {
+pub(crate) fn no_answer(why: impl AsRef<str>) -> Error {
     kept(
         Error::Bots("hx.places.unreachable", UNREACHABLE.to_owned()),
         why,
@@ -367,6 +373,7 @@ pub fn mint_ticket(wire: &dyn Http, origin: &Origin, key: &AccessKey) -> Result<
     Ticket::new(&minted.ticket).map_err(|_| no_answer("the ticket is malformed"))
 }
 
+pub mod approvals;
 pub mod http;
 #[cfg(test)]
 mod tests;

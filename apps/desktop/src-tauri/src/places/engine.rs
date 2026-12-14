@@ -38,6 +38,12 @@ pub struct EngineServer {
     pub needs: String,
     /// When it was added (RFC 3339).
     pub added: String,
+    /// Whether boopis holds approvals on the server (writes its `approvals.timeout`).
+    #[serde(default)]
+    pub held: bool,
+    /// The `approvals.timeout` the server had before (none: it kept no value), written back when the server is removed.
+    #[serde(default)]
+    pub held_before: Option<i64>,
 }
 
 impl EngineServer {
@@ -117,6 +123,10 @@ pub trait Servers: Send + Sync + 'static {
     async fn plugin(&self, origin: &Origin, key: &AccessKey) -> Result<Option<String>>;
     /// The bots on that engine, by name.
     async fn bots(&self, origin: &Origin, key: &AccessKey) -> Result<Vec<String>>;
+    /// The `approvals.timeout` the server saved itself (none: it keeps no value).
+    async fn approvals(&self, origin: &Origin, key: &AccessKey) -> Result<Option<i64>>;
+    /// Write `approvals.timeout`, and no other key.
+    async fn hold(&self, origin: &Origin, key: &AccessKey, seconds: i64) -> Result<()>;
 }
 
 /// The real thing: HTTPS and the gateway, with the certificate checked.
@@ -181,10 +191,31 @@ impl Servers for Wire {
             })?;
         Ok(crate::bots::governed_of(&got).into_keys().collect())
     }
+
+    async fn approvals(&self, origin: &Origin, key: &AccessKey) -> Result<Option<i64>> {
+        let (origin, key, timeout) = (origin.clone(), key.clone(), self.limits.cli_timeout);
+        tokio::task::spawn_blocking(move || {
+            let tls = remote::Tls::new(timeout, remote::Trust::platform()?.http_config());
+            remote::approvals::read(&tls, &origin, &key)
+        })
+        .await
+        .map_err(|e| crate::error::joined(&e))?
+    }
+
+    async fn hold(&self, origin: &Origin, key: &AccessKey, seconds: i64) -> Result<()> {
+        let (origin, key, timeout) = (origin.clone(), key.clone(), self.limits.cli_timeout);
+        tokio::task::spawn_blocking(move || {
+            let tls = remote::Tls::new(timeout, remote::Trust::platform()?.http_config());
+            remote::approvals::write(&tls, &origin, &key, seconds)
+        })
+        .await
+        .map_err(|e| crate::error::joined(&e))?
+    }
 }
 
 /// The engine of a stored server: the key is read from the secret store when a link dials, not before, and not kept.
 pub struct Stored {
+    id: String,
     origin: Origin,
     store: Arc<dyn SecretStore>,
     account: String,
@@ -196,6 +227,7 @@ impl Stored {
     #[must_use]
     pub fn new(origin: Origin, store: Arc<dyn SecretStore>, id: &str, limits: Limits) -> Self {
         Self {
+            id: id.to_owned(),
             origin,
             store,
             account: access_account(id),
@@ -211,6 +243,18 @@ impl Endpoint for Stored {
     }
 
     async fn connect(&self) -> Result<GatewayConn> {
+        let got = self.dial().await;
+        match &got {
+            Err(Error::Bots("hx.places.refused", _)) => refused_set().insert(self.id.clone()),
+            Ok(_) => refused_set().remove(&self.id),
+            Err(_) => false,
+        };
+        got
+    }
+}
+
+impl Stored {
+    async fn dial(&self) -> Result<GatewayConn> {
         let (store, account) = (self.store.clone(), self.account.clone());
         let key = tokio::task::spawn_blocking(move || store.get(SECRET_SERVICE, &account))
             .await
@@ -224,6 +268,14 @@ impl Endpoint for Stored {
         .connect()
         .await
     }
+}
+
+/// The servers whose key was refused at the last dial: their link is parked, and their row asks for a new key.
+fn refused_set() -> std::sync::MutexGuard<'static, std::collections::BTreeSet<String>> {
+    static SET: std::sync::Mutex<std::collections::BTreeSet<String>> =
+        std::sync::Mutex::new(std::collections::BTreeSet::new());
+    SET.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The secret store's account of a server's access key.
@@ -263,9 +315,24 @@ impl Record {
 /// The view of one such server, as the window reads a place.
 #[must_use]
 pub fn view_of(e: &EngineServer, record: &Record) -> Value {
+    let key = refused_set().contains(&e.id);
     json!({
         "id": e.id, "kind": "server", "label": e.name, "hint": "Always on", "host": e.address,
-        "state": e.state(), "engine": true, "plugin": e.plugin, "needs": e.needs, "bots": record.bots_on(&e.id),
+        "state": if key { "key" } else { e.state() }, "reason": key.then_some(remote::KEY_REFUSED), "engine": true, "plugin": e.plugin, "needs": e.needs, "bots": record.bots_on(&e.id),
+    })
+}
+
+/// What a hub asks to attach a bot of a server: its endpoint, from the key `server-<slug>`.
+#[must_use]
+pub fn resolver(
+    places: &Arc<Places>,
+    supervisor: &Arc<crate::hermes::Supervisor>,
+    limits: &Limits,
+) -> crate::state::EngineOf {
+    let (places, supervisor, limits) = (places.clone(), supervisor.clone(), limits.clone());
+    Arc::new(move |id| {
+        let root = supervisor.environment().hermes_root();
+        places.engine_endpoint(&root, id, &limits)
     })
 }
 
@@ -341,20 +408,30 @@ impl Places {
             return Err(super::refused(&format!("{} is added already.", same.name)));
         }
         let id = slug_id(name, &record.engines, &record.servers);
+        // hold approvals on the server until boopis opens: its own value is kept to be put back, and no other key is written
+        let previous = self.servers.approvals(&origin, &key).await?;
+        self.servers
+            .hold(&origin, &key, remote::approvals::HELD)
+            .await?;
         let (store, account, value) = (
             self.secrets.clone(),
             access_account(&id),
             typed.trim().to_owned(),
         );
-        tokio::task::spawn_blocking(move || store.set(SECRET_SERVICE, &account, &value))
-            .await
-            .map_err(|e| crate::error::joined(&e))?
-            .map_err(|e| {
-                kept(
-                    super::refused("boopis could not keep that key."),
-                    e.to_string(),
-                )
-            })?;
+        let stored =
+            tokio::task::spawn_blocking(move || store.set(SECRET_SERVICE, &account, &value))
+                .await
+                .map_err(|e| crate::error::joined(&e))?
+                .map_err(|e| {
+                    kept(
+                        super::refused("boopis could not keep that key."),
+                        e.to_string(),
+                    )
+                });
+        if let Err(e) = stored {
+            self.release(&origin, &key, previous).await;
+            return Err(e);
+        }
         let server = EngineServer {
             id: id.clone(),
             name: name.to_owned(),
@@ -363,12 +440,15 @@ impl Places {
             plugin: found,
             needs: need.word().to_owned(),
             added: now(),
+            held: true,
+            held_before: previous,
         };
         let kept_ok = Record::update(root, |r| {
             r.engines.push(server.clone());
             Ok(())
         });
         if let Err(e) = kept_ok {
+            self.release(&origin, &key, previous).await;
             self.delete_key(&id).await;
             return Err(e);
         }
@@ -436,20 +516,64 @@ impl Places {
         )))
     }
 
+    /// Put `approvals.timeout` back as the server had it (the engine's own default when it kept no value). A server that cannot
+    /// be reached is let go all the same: the reason is kept for Diagnostics.
+    async fn release(&self, origin: &Origin, key: &AccessKey, previous: Option<i64>) {
+        let back = previous.unwrap_or(remote::approvals::ENGINE_DEFAULT);
+        if let Err(e) = self.servers.hold(origin, key, back).await {
+            let _ = kept(
+                e,
+                "approvals.timeout was not put back on a server being removed",
+            );
+        }
+    }
+
+    /// A new access key for a server whose old one was refused: tried, kept, and the parked link may dial again.
+    /// `hx.places.refused` when this key is refused too.
+    pub async fn rekey_engine(&self, root: &Path, id: &str, key: &str) -> Result<Value> {
+        let record = Record::load(root);
+        let server = record.engine(id).ok_or_else(not_found)?;
+        let checked = AccessKey::new(key)?;
+        self.servers.plugin(&server.origin()?, &checked).await?;
+        let (store, account, value) = (
+            self.secrets.clone(),
+            access_account(id),
+            key.trim().to_owned(),
+        );
+        tokio::task::spawn_blocking(move || store.set(SECRET_SERVICE, &account, &value))
+            .await
+            .map_err(|e| crate::error::joined(&e))?
+            .map_err(|e| {
+                kept(
+                    super::refused("boopis could not keep that key."),
+                    e.to_string(),
+                )
+            })?;
+        refused_set().remove(id);
+        self.tell(id, server.state());
+        Ok(view_of(server, &record))
+    }
+
     /// Forget the server `id` that runs the engine: its record and its key. Bots working there make it refuse.
     pub(super) async fn forget_engine(&self, root: &Path, id: &str) -> Result<()> {
-        Record::load(root).engine(id).ok_or_else(not_found)?;
+        let record = Record::load(root).engine(id).ok_or_else(not_found)?.clone();
         if !Record::load(root).bots_on(id).is_empty() {
             return Err(Error::Bots(
                 "hx.places.in_use",
                 "Bots work there. Move them first.".to_owned(),
             ));
         }
+        if record.held
+            && let (Ok(origin), Ok(key)) = (record.origin(), self.key_of(id).await)
+        {
+            self.release(&origin, &key, record.held_before).await;
+        }
         Record::update(root, |r| {
             r.drop_place(id);
             Ok(())
         })?;
         self.delete_key(id).await;
+        refused_set().remove(id);
         self.tell(id, "removed");
         Ok(())
     }

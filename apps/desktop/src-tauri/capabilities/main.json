@@ -147,6 +147,7 @@
     "allow-server-add-engine",
     "allow-server-install-plugin",
     "allow-server-bots",
+    "allow-server-rekey",
     "allow-bot-set-place",
     "allow-places-set-default",
     "allow-place-install-runtime",

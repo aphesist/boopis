@@ -210,6 +210,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands_server::server_add_engine,
             commands_server::server_install_plugin,
             commands_server::server_bots,
+            commands_server::server_rekey,
             commands::bot_set_place,
             places::commands::places_set_default,
             places::commands::place_install_runtime,
@@ -715,6 +716,7 @@ pub fn run() {
                 hubs: state::Hubs::new(supervisor.clone(), limits.clone(), emitter)
                     .with_gate(update_gate.clone())
                     .with_observer(observer)
+                    .with_engines(places::engine::resolver(&places, &supervisor, &limits))
                     .with_created(Arc::new(move |profile, hub| places::commands::hub_made(&api_feed, &places, profile, hub))),
                 supervisor: supervisor.clone(),
                 secrets: secrets.clone(),

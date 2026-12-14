@@ -40,7 +40,7 @@ def stack(hermes_install: HermesInstall, stack_root: Path, fake_model: FakeModel
 def origin(stack: HermesStack) -> Iterator[str]:
     port = free_port()
     proc = subprocess.Popen(
-        [str(stack.install.hermes), "serve", "--host", BIND, "--port", str(port)],
+        [str(stack.install.hermes), "serve", "--host", BIND, "--port", str(port), "--skip-build"],
         env=stack.env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -113,3 +113,34 @@ def test_a_ticket_opens_the_gateway_once_and_the_plugin_says_its_version(origin:
         gw.close()
     with pytest.raises(WSError):  # a ticket is spent by the upgrade that presented it
         dial(origin, minted)
+
+
+def config(origin: str, method: str = "GET", body: dict[str, object] | None = None) -> dict[str, object]:
+    req = urllib.request.Request(
+        f"{origin}/api/config" + ("?include_defaults=false" if method == "GET" else ""),
+        method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=15) as r:
+        got: dict[str, object] = json.loads(r.read())
+        return got
+
+
+def flat(doc: object, prefix: str = "") -> dict[str, object]:
+    if isinstance(doc, dict):
+        out: dict[str, object] = {}
+        for k, v in doc.items():
+            out |= flat(v, f"{prefix}{k}.")
+        return out
+    return {prefix.rstrip("."): doc}
+
+
+def test_holding_approvals_writes_the_timeout_and_no_other_key(origin: str) -> None:
+    before = flat(config(origin))
+    assert config(origin, "PUT", {"config": {"approvals": {"timeout": 31536000}}}) == {"ok": True}
+    after = flat(config(origin))
+    changed = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
+    assert changed == {"approvals.timeout"}
+    assert after["approvals.timeout"] == 31536000
+    assert config(origin, "PUT", {"config": {"approvals": {"timeout": 300}}}) == {"ok": True}

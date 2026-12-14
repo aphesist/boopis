@@ -69,10 +69,7 @@ pub(super) async fn run(shared: Arc<Shared>, mut cmds: mpsc::Receiver<Cmd>) {
                 }
             }
             Err(e) => {
-                let fatal = matches!(
-                    e,
-                    Error::HermesMissing | Error::HermesTooOld { .. } | Error::Incompatible(_)
-                );
+                let fatal = e.parks_the_link();
                 tracing::warn!(error = %e, fatal, "could not reach the gateway");
                 let step = machine.on(Event::DialFailed { fatal });
                 shared.publish(machine.phase(), machine.failures(), Some(e.into()));

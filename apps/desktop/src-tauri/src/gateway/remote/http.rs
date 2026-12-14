@@ -10,6 +10,13 @@ pub trait Http: Send + Sync + 'static {
     fn get(&self, url: &str, headers: &[(&str, &str)]) -> std::result::Result<Reply, String>;
     /// `POST url` with an empty body.
     fn post(&self, url: &str, headers: &[(&str, &str)]) -> std::result::Result<Reply, String>;
+    /// `PUT url` with a JSON `body`.
+    fn put_json(
+        &self,
+        url: &str,
+        headers: &[(&str, &str)],
+        body: &str,
+    ) -> std::result::Result<Reply, String>;
 }
 
 /// The real one: no redirects, one timeout for a whole request.
@@ -58,5 +65,22 @@ impl Http for Tls {
             req = req.header(*k, *v);
         }
         read(req.send_empty().map_err(|e| e.to_string())?)
+    }
+
+    fn put_json(
+        &self,
+        url: &str,
+        headers: &[(&str, &str)],
+        body: &str,
+    ) -> std::result::Result<Reply, String> {
+        let mut req = self
+            .agent
+            .put(url)
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/json");
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        read(req.send(body).map_err(|e| e.to_string())?)
     }
 }

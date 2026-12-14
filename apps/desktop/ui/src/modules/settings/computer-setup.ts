@@ -48,11 +48,11 @@ export function serverDialog(step: ServerStep, v: ServerValues = {}, id = 'hx-ad
 export function stepAfterAdd(place: Place): ServerStep | null { return place.needs === 'install' ? 'install' : place.needs === 'update' ? 'update' : null; }
 
 /** open the add dialog over the app; returns how to close it */
-export function openAddServer(src: PlacesSource): () => void {
+export function openAddServer(src: PlacesSource, again?: { place: Place; step: 'key-wrong' | 'install' | 'update' }): () => void {
   const over = document.createElement('div');
   over.className = 'hx-add-server';
-  const vals: ServerValues = {};
-  let added: Place | null = null;
+  const vals: ServerValues = again ? { name: again.place.label } : {};
+  let added: Place | null = again?.place ?? null;
   const close = (): void => { over.remove(); document.removeEventListener('keydown', key, true); };
   const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
   const read = (id: string): string => over.querySelector<HTMLInputElement>('[data-add="' + id + '"]')?.value ?? '';
@@ -71,13 +71,14 @@ export function openAddServer(src: PlacesSource): () => void {
     if (!b || b.disabled) return;
     const label = b.textContent?.trim();
     if (label === 'Cancel') { close(); return; }
-    if (label === 'Back') { if (step === 'install' || step === 'update') close(); else draw('address'); return; }
+    if (label === 'Back') { if (again || step === 'install' || step === 'update') close(); else draw('address'); return; }
     if (step === 'address' || step === 'unreachable') {
       vals.address = read('address'); busy(b, true);
       src.checkServer(vals.address).then((r) => { vals.address = r.address; draw('engine'); }, () => { draw('unreachable'); });
     } else if (step === 'engine' || step === 'key-wrong') {
       vals.name = read('name'); const secret = read('key'); busy(b, true);
-      src.addEngine(vals.name, vals.address ?? '', secret).then((place) => { added = place; const next = stepAfterAdd(place); if (next) draw(next); else close(); },
+      const done = again ? src.rekey(again.place.id, secret) : src.addEngine(vals.name, vals.address ?? '', secret);
+      done.then((place) => { added = place; const next = again ? null : stepAfterAdd(place); if (next) draw(next); else close(); },
         (err: unknown) => { const m = said(err); if (m.includes('refused that access key')) draw('key-wrong'); else { kit.notify(m); busy(b, false); } });
     } else if (added) {
       busy(b, true);
@@ -85,7 +86,7 @@ export function openAddServer(src: PlacesSource): () => void {
     }
   });
   document.addEventListener('keydown', key, true);
-  draw('address');
+  draw(again?.step ?? 'address');
   (document.getElementById('hx-app') ?? document.body).append(over);
   return close;
 }

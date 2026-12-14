@@ -26,7 +26,7 @@
     "apps/desktop/src-tauri/src/hermes/cli.rs": 658,
     "apps/desktop/src-tauri/src/hermes/lifecycle.rs": 915,
     "apps/desktop/src-tauri/src/house/mod.rs": 718,
-    "apps/desktop/src-tauri/src/lib.rs": 839,
+    "apps/desktop/src-tauri/src/lib.rs": 841,
     "apps/desktop/src-tauri/src/local_api/approvals.rs": 612,
     "apps/desktop/src-tauri/src/local_api/endpoint_tests.rs": 1812,
     "apps/desktop/src-tauri/src/local_api/feed.rs": 2545,

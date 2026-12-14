@@ -59,3 +59,19 @@ pub async fn server_bots(
     let root = state.supervisor.environment().hermes_root();
     Ok(state.places.engine_bots(&root, &id).await?)
 }
+
+/// Give a server whose key was refused a new one: tried, kept in the secret store, and the parked link asked to dial again.
+#[tauri::command]
+#[specta::specta]
+pub async fn server_rekey(
+    state: State<'_, AppState>,
+    id: String,
+    key: String,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    let place = state.places.rekey_engine(&root, &id, &key).await?;
+    if let Ok((_, hub)) = state.hubs.hub_for(Some(&id)) {
+        hub.retry();
+    }
+    Ok(Json(place))
+}

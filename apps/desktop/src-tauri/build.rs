@@ -140,6 +140,7 @@ const COMMANDS: &[&str] = &[
     "server_add_engine",
     "server_install_plugin",
     "server_bots",
+    "server_rekey",
     "bot_set_place",
     "places_set_default",
     "place_install_runtime",

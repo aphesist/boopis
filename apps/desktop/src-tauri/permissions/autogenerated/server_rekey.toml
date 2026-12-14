@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-server-rekey"
+description = "Enables the server_rekey command without any pre-configured scope."
+commands.allow = ["server_rekey"]
+
+[[permission]]
+identifier = "deny-server-rekey"
+description = "Denies the server_rekey command without any pre-configured scope."
+commands.deny = ["server_rekey"]

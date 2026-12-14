@@ -125,6 +125,18 @@ pub const STORE_CODES: &[&str] = &[
 ];
 
 impl Error {
+    /// A failure to dial that retrying cannot mend: the link parks until the person acts (a refused access key included).
+    #[must_use]
+    pub fn parks_the_link(&self) -> bool {
+        matches!(
+            self,
+            Self::HermesMissing
+                | Self::HermesTooOld { .. }
+                | Self::Incompatible(_)
+                | Self::Bots("hx.places.refused", _)
+        )
+    }
+
     /// A store error with a code from [`STORE_CODES`]; `None` for any other text.
     #[must_use]
     pub fn store_code(code: &str, message: impl Into<String>) -> Option<Self> {
@@ -370,6 +382,13 @@ pub fn recent() -> Vec<RecentError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_key_parks_the_link_and_a_timeout_does_not() {
+        assert!(Error::Bots("hx.places.refused", String::new()).parks_the_link());
+        assert!(!Error::Bots("hx.places.unreachable", String::new()).parks_the_link());
+        assert!(!Error::Timeout("x").parks_the_link());
+    }
 
     #[test]
     fn codes_are_namespaced_and_stable() {

@@ -104,6 +104,9 @@ impl Wire {
 }
 
 impl Http for Wire {
+    fn put_json(&self, _: &str, _: &[(&str, &str)], _: &str) -> std::result::Result<Reply, String> {
+        Err("no".into())
+    }
     fn get(&self, url: &str, headers: &[(&str, &str)]) -> std::result::Result<Reply, String> {
         self.note(url, headers);
         self.status.lock().unwrap().clone().unwrap()

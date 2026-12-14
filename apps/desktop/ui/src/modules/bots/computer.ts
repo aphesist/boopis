@@ -3,9 +3,10 @@
 import { kit } from '@boopis/ui';
 import { data } from '../../data';
 import type { Bot, BotPlace, Place } from '../../data';
-import { errorOf, fieldOf, sayError, sectionOf, setMeta } from './settings';
+import { esc } from '../settings/rows';
+import { kitEl, errorOf, fieldOf, sayError, sectionOf, setMeta } from './settings';
 
-const menuable = (p: Place): boolean => (p.kind === 'container' ? ['ready', 'download', 'downloading'].includes(p.state) : p.kind === 'here' ? true : p.state === 'ok');
+const menuable = (p: Place): boolean => !p.engine && (p.kind === 'container' ? ['ready', 'download', 'downloading'].includes(p.state) : p.kind === 'here' ? true : p.state === 'ok');
 const named = (ps: readonly Place[], id: string): string => ps.find((p) => p.id === id)?.label ?? id;
 /** the default's words in the field: "This computer" for the container, whatever its name for a server */
 const where = (ps: readonly Place[], id: string): string => named(ps, id);
@@ -15,6 +16,11 @@ export function wordsFor(b: { name: string }, s: BotPlace, ps: readonly Place[])
   return s.usesDefault
     ? { value: 'Uses the default', hint: where(ps, s.default) + (s.default === 'container' ? ', its own container' : ''), meta: 'default' }
     : { value: named(ps, s.place), hint: 'Only ' + b.name + '. The default is ' + where(ps, s.default).toLowerCase() + '.', meta: named(ps, s.place) };
+}
+
+/** a bot that lives on a server you rent (story 2k): its own computer there, working while this computer is off */
+function serverBody(name: string, server: Place): string {
+  return kit.html.card({ variant: 'pane', rows: [{ label: server.label, sub: 'Its own computer · Always on', wrap: true }] }) + '<p class="k7-pane__note">' + esc(name) + ' keeps working while this computer is off.</p>';
 }
 
 /** the section, or null where the host has no places */
@@ -40,6 +46,14 @@ export function computerSection(b: Bot): HTMLElement | null {
   const say = (e: unknown): void => { sayError(err, e instanceof Error ? e.message : 'That did not work'); };
   const change = (run: () => Promise<BotPlace>): void => { sayError(err, null); void run().then((s) => { show(s); kit.notify('Applies from its next new conversation'); }, say); };
   src.botState(b.id).then(show, say);
+  for (const p of src.list.get().filter((x) => x.engine)) {
+    void src.serverBots(p.id).then((names) => {
+      const body = sec.querySelector<HTMLElement>('.bt-sec__body');
+      if (!names.includes(b.id) || !body) return;
+      body.replaceChildren(kitEl('<div>' + serverBody(b.name, p) + '</div>'));
+      setMeta(sec, p.label);
+    }, () => undefined);
+  }
   btn.addEventListener('click', () => {
     if (!now) return;
     const all = src.list.get(), ps = all.filter((p) => menuable(p) && (!p.hidden || !containersReady(all)));

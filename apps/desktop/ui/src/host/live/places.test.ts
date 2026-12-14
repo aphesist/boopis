@@ -14,6 +14,7 @@ const deps = (o: Partial<PlacesDeps> = {}): PlacesDeps => ({
   remove: vi.fn(() => Promise.resolve([HERE])), setBotPlace: vi.fn(() => Promise.resolve([HERE, VPS])), setDefault: vi.fn(() => Promise.resolve([BOX])), installRuntime: vi.fn(() => Promise.resolve([{ ...BOX, state: 'installing' }])), checkRuntime: vi.fn(() => Promise.resolve([BOX])),
   botState: vi.fn(() => Promise.resolve(BOT)), useDefault: vi.fn(() => Promise.resolve(BOT)), setProject: vi.fn(() => Promise.resolve({ ...BOT, bot: { ...BOT.bot, project: '/work/app' } })),
   checkServer: vi.fn(() => Promise.resolve({ address: 'build-box.example.org', engine: '0.23.2' })), addEngine: vi.fn(() => Promise.resolve(ENGINE)), installPlugin: vi.fn(() => Promise.reject(new Error('That place cannot take bots now.'))),
+  rekey: vi.fn(() => Promise.resolve(ENGINE)), serverBots: vi.fn(() => Promise.resolve(['iris', 7])),
   onChanged: vi.fn(() => () => undefined), ...o
 });
 
@@ -76,5 +77,11 @@ describe('the places source', () => {
     expect(p).toMatchObject({ engine: true, needs: 'install', hint: 'Always on' });
     expect(JSON.stringify(p)).not.toContain('k3y');
     await expect(src.installPlugin(p.id)).rejects.toThrow('That place cannot take bots now.');
+  });
+  it('gives a refused server a new key and lists the bots there by name', async () => {
+    const d = deps(), src = placesSource(d);
+    expect((await src.rekey('server-build-box', 'n3w')).id).toBe('server-build-box');
+    expect(d.rekey).toHaveBeenCalledWith('server-build-box', 'n3w');
+    expect(await src.serverBots('server-build-box')).toEqual(['iris']);
   });
 });

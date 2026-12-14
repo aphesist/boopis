@@ -11,6 +11,9 @@ const KEY: &str = "k3y-Zx9-never-appears-anywhere-else";
 struct Fake {
     plugin: Mutex<Result<Option<String>>>,
     seen: Mutex<Vec<String>>,
+    /// the server's own `approvals.timeout`, and every value written to it
+    timeout: Mutex<Option<i64>>,
+    writes: Mutex<Vec<i64>>,
 }
 
 impl Fake {
@@ -18,6 +21,8 @@ impl Fake {
         Arc::new(Self {
             plugin: Mutex::new(plugin),
             seen: Mutex::default(),
+            timeout: Mutex::new(Some(120)),
+            writes: Mutex::default(),
         })
     }
 }
@@ -43,6 +48,14 @@ impl Servers for Fake {
     }
     async fn bots(&self, _origin: &Origin, _key: &AccessKey) -> Result<Vec<String>> {
         Ok(vec!["iris".into()])
+    }
+    async fn approvals(&self, _origin: &Origin, _key: &AccessKey) -> Result<Option<i64>> {
+        Ok(*self.timeout.lock().unwrap())
+    }
+    async fn hold(&self, _origin: &Origin, _key: &AccessKey, seconds: i64) -> Result<()> {
+        self.writes.lock().unwrap().push(seconds);
+        *self.timeout.lock().unwrap() = Some(seconds);
+        Ok(())
     }
 }
 
@@ -196,4 +209,121 @@ async fn forgetting_a_server_deletes_its_key_and_a_busy_one_stays() {
 fn the_wire_source_never_logs_a_key() {
     let src = include_str!("../engine.rs");
     assert!(!src.contains("tracing::info"));
+}
+
+#[tokio::test]
+async fn approvals_are_held_with_the_maximum_and_the_servers_own_value_comes_back_on_remove() {
+    let fake = Fake::with(Ok(Some("0.1.0".into())));
+    let (places, root, _s, _t) = places_with(fixture(), fake.clone());
+    places
+        .add_engine(&root, "build-box", "build-box.example.org", KEY, "0.1.0")
+        .await
+        .unwrap();
+    assert_eq!(*fake.writes.lock().unwrap(), [remote::approvals::HELD]);
+    let kept = &Record::load(&root).engines[0];
+    assert!(kept.held);
+    assert_eq!(kept.held_before, Some(120));
+    places.forget(&root, "server-build-box").await.unwrap();
+    assert_eq!(*fake.writes.lock().unwrap(), [remote::approvals::HELD, 120]);
+}
+
+#[tokio::test]
+async fn a_server_with_no_value_of_its_own_gets_the_engines_default_back() {
+    let fake = Fake::with(Ok(Some("0.1.0".into())));
+    *fake.timeout.lock().unwrap() = None;
+    let (places, root, _s, _t) = places_with(fixture(), fake.clone());
+    places
+        .add_engine(&root, "build-box", "build-box.example.org", KEY, "0.1.0")
+        .await
+        .unwrap();
+    places.forget(&root, "server-build-box").await.unwrap();
+    assert_eq!(
+        fake.writes.lock().unwrap().last(),
+        Some(&remote::approvals::ENGINE_DEFAULT)
+    );
+}
+
+#[tokio::test]
+async fn a_refused_key_holds_nothing() {
+    let fake = Fake::with(Err(Error::Bots("hx.places.refused", String::new())));
+    let (places, root, _s, _t) = places_with(fixture(), fake.clone());
+    let _ = places
+        .add_engine(&root, "build-box", "build-box.example.org", KEY, "0.1.0")
+        .await;
+    assert!(fake.writes.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_new_key_replaces_the_old_one_and_unparks_the_row() {
+    let fake = Fake::with(Ok(Some("0.1.0".into())));
+    let (places, root, secrets, _t) = places_with(fixture(), fake);
+    places
+        .add_engine(&root, "build-box", "build-box.example.org", KEY, "0.1.0")
+        .await
+        .unwrap();
+    refused_set().insert("server-build-box".into());
+    let listed = places.list(&root).await;
+    let row = listed
+        .iter()
+        .find(|p| p["id"] == "server-build-box")
+        .unwrap();
+    assert_eq!(row["state"], "key");
+    assert_eq!(row["reason"], remote::KEY_REFUSED);
+    let v = places
+        .rekey_engine(&root, "server-build-box", "n3w-key-Qq7")
+        .await
+        .unwrap();
+    assert_ne!(v["state"], "key");
+    assert_eq!(
+        secrets
+            .get(SECRET_SERVICE, &access_account("server-build-box"))
+            .unwrap()
+            .as_deref(),
+        Some("n3w-key-Qq7")
+    );
+    assert!(
+        !Record::load(&root)
+            .engines
+            .iter()
+            .any(|e| format!("{e:?}").contains("n3w-key"))
+    );
+}
+
+/// The one request that changes the server's config carries `approvals.timeout` and nothing else.
+#[test]
+fn only_the_timeout_key_is_written() {
+    use crate::chatgpt::oauth::Reply;
+    use crate::gateway::remote::Http;
+    struct Spy(Mutex<Vec<(String, String)>>);
+    impl Http for Spy {
+        fn get(&self, _: &str, _: &[(&str, &str)]) -> std::result::Result<Reply, String> {
+            Err("no".into())
+        }
+        fn post(&self, _: &str, _: &[(&str, &str)]) -> std::result::Result<Reply, String> {
+            Err("no".into())
+        }
+        fn put_json(
+            &self,
+            url: &str,
+            _: &[(&str, &str)],
+            body: &str,
+        ) -> std::result::Result<Reply, String> {
+            self.0.lock().unwrap().push((url.into(), body.into()));
+            Ok(Reply {
+                status: 200,
+                body: "{}".into(),
+            })
+        }
+    }
+    let spy = Spy(Mutex::default());
+    let origin = Origin::parse("build-box.example.org").unwrap();
+    remote::approvals::write(&spy, &origin, &AccessKey::new(KEY).unwrap(), 77).unwrap();
+    let sent = spy.0.lock().unwrap();
+    assert_eq!(sent[0].0, "https://build-box.example.org:443/api/config");
+    let body: serde_json::Value = serde_json::from_str(&sent[0].1).unwrap();
+    assert_eq!(
+        body,
+        serde_json::json!({"config": {"approvals": {"timeout": 77}}})
+    );
+    assert!(!sent[0].1.contains(KEY));
 }

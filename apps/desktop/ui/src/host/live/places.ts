@@ -14,6 +14,8 @@ export interface PlacesDeps {
   checkServer(address: string): Promise<unknown>;
   addEngine(name: string, address: string, key: string): Promise<unknown>;
   installPlugin(id: string): Promise<unknown>;
+  rekey(id: string, key: string): Promise<unknown>;
+  serverBots(id: string): Promise<unknown>;
   trust(id: string, fingerprint: string): Promise<unknown>;
   test(id: string): Promise<unknown>;
   remove(id: string, moveBots: boolean): Promise<unknown>;
@@ -99,6 +101,8 @@ export function placesSource(d: PlacesDeps): PlacesSource {
       if (!a) throw new Error('The host did not say where.');
       return { address: a, engine: str(o['engine']) ?? '' };
     },
+    rekey: (id, key) => one(() => d.rekey(id, key)),
+    serverBots: async (id) => { try { const got = await d.serverBots(id); return Array.isArray(got) ? got.filter((b): b is string => typeof b === 'string') : []; } catch (e) { throw why(e); } },
     addEngine: (name, address, key) => one(() => d.addEngine(name, address, key)),
     installPlugin: async (id) => { try { await d.installPlugin(id); } catch (e) { throw why(e); } void refresh(); },
     trust: (id, fp) => one(() => d.trust(id, fp)),

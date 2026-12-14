@@ -13,6 +13,9 @@ use crate::hermes::Supervisor;
 /// Called for every change of a profile's link status.
 pub type StatusEmitter = Arc<dyn Fn(&str, &LinkStatus) + Send + Sync>;
 
+/// A server that runs the engine: its endpoint, when the key names one.
+pub type EngineOf = Arc<dyn Fn(&str) -> Option<Arc<dyn crate::endpoint::Endpoint>> + Send + Sync>;
+
 /// Called once for each proxy when it is created, with the proxy and the question "does this profile use the free tier?".
 pub type HubObserver = Arc<dyn Fn(&Arc<Hub>, Declare) + Send + Sync>;
 
@@ -25,6 +28,7 @@ pub struct Hubs {
     observer: Option<HubObserver>,
     gate: Option<crate::endpoint::Gate>,
     created: Option<HubCreated>,
+    engines: Option<EngineOf>,
     supervisor: Arc<Supervisor>,
     limits: Limits,
     emitter: StatusEmitter,
@@ -41,6 +45,7 @@ impl Hubs {
             observer: None,
             gate: None,
             created: None,
+            engines: None,
             supervisor,
             limits,
             emitter,
@@ -71,6 +76,13 @@ impl Hubs {
         self
     }
 
+    /// Resolve the key of a server that runs the engine to its endpoint, so its bots attach to that gateway.
+    #[must_use]
+    pub fn with_engines(mut self, engines: EngineOf) -> Self {
+        self.engines = Some(engines);
+        self
+    }
+
     /// The proxy for a profile (`None` is the active one), created on first use.
     ///
     /// # Errors
@@ -87,21 +99,32 @@ impl Hubs {
         if let Some(h) = hubs.get(&key) {
             return Ok((key, h.clone()));
         }
-        let endpoint = EndpointConfig::Local {
-            profile: (key != "default").then(|| key.clone()),
-        }
-        .build(&self.supervisor, &self.limits)?;
+        let remote = self.engines.as_ref().and_then(|of| of(&key));
+        let (endpoint, declare) = if let Some(endpoint) = remote {
+            // a server's engine: no free-tier declaration, which is this computer's own
+            (endpoint, Arc::new(|| false) as Declare)
+        } else {
+            {
+                let endpoint = EndpointConfig::Local {
+                    profile: (key != "default").then(|| key.clone()),
+                }
+                .build(&self.supervisor, &self.limits)?;
+                // The free tier works only for a client Hermes counts as its Desktop (a declaration on this link), so the link
+                // makes it when, and only when, the user chose the free tier: asked again on every dial.
+                let home = self
+                    .supervisor
+                    .environment()
+                    .profile_home((key != "default").then_some(key.as_str()))?;
+                (
+                    endpoint,
+                    Arc::new(move || crate::setup::state::free_tier_chosen(&home)) as Declare,
+                )
+            }
+        };
         let endpoint: Arc<dyn crate::endpoint::Endpoint> = match &self.gate {
             Some(gate) => Arc::new(crate::endpoint::Gated::new(endpoint, gate.clone())),
             None => endpoint,
         };
-        // The free tier works only for a client Hermes counts as its Desktop (a declaration on this link), so the link
-        // makes it when, and only when, the user chose the free tier: asked again on every dial.
-        let home = self
-            .supervisor
-            .environment()
-            .profile_home((key != "default").then_some(key.as_str()))?;
-        let declare: Declare = Arc::new(move || crate::setup::state::free_tier_chosen(&home));
         let hub = Arc::new(Hub::with_declaration(
             endpoint,
             self.limits.clone(),
@@ -260,5 +283,30 @@ mod tests {
         );
         assert!(h.forget(i1).is_some());
         assert!(h.route(i1).is_err());
+    }
+
+    #[tokio::test]
+    async fn a_server_key_gets_the_servers_endpoint_not_a_local_profile() {
+        struct Nowhere;
+        #[async_trait::async_trait]
+        impl crate::endpoint::Endpoint for Nowhere {
+            fn kind(&self) -> crate::endpoint::EndpointKind {
+                crate::endpoint::EndpointKind::Remote
+            }
+            async fn connect(&self) -> Result<crate::gateway::link::GatewayConn> {
+                Err(Error::Unavailable("test".into()))
+            }
+        }
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = asked.clone();
+        let h = hubs().with_engines(Arc::new(move |id| {
+            seen.lock().unwrap().push(id.to_owned());
+            (id == "server-build-box")
+                .then(|| Arc::new(Nowhere) as Arc<dyn crate::endpoint::Endpoint>)
+        }));
+        let (key, _) = h.hub_for(Some("server-build-box")).unwrap();
+        assert_eq!(key, "server-build-box");
+        h.hub_for(Some("nina")).unwrap();
+        assert_eq!(*asked.lock().unwrap(), ["server-build-box", "nina"]);
     }
 }

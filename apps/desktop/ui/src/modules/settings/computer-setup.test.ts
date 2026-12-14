@@ -62,4 +62,12 @@ describe('the add dialog', () => {
     expect(document.body.textContent).toContain('The server refused that access key.');
     expect(document.body.innerHTML).not.toContain('zq9x');
   });
+  it('gives a server whose key was refused a new one, in the key-wrong step, and closes', async () => {
+    const calls: string[] = [];
+    openAddServer(src({ rekey: (id: string, k: string) => { calls.push(id + ' ' + k); return Promise.resolve(PLACE); } }), { place: PLACE, step: 'key-wrong' });
+    expect(document.body.textContent).toContain('The server refused that access key.');
+    type('key', 'fresh-key'); press('Try again'); await tick();
+    expect(calls).toEqual(['server-build-box fresh-key']);
+    expect(document.querySelector('.hx-add-server')).toBeNull();
+  });
 });

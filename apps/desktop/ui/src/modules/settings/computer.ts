@@ -10,13 +10,22 @@ import { openAddServer } from './computer-setup';
 
 const box = (ps: readonly Place[]): Place | undefined => ps.find((p) => p.kind === 'container');
 const here = (ps: readonly Place[]): Place | undefined => ps.find((p) => p.kind === 'here');
-const usable = (p: Place): boolean => !p.hidden && (p.kind === 'container' ? ['ready', 'download', 'downloading'].includes(p.state) : p.state === 'ok');
+const servers = (ps: readonly Place[]): Place[] => ps.filter((p) => p.engine);
+const usable = (p: Place): boolean => !p.hidden && !p.engine && (p.kind === 'container' ? ['ready', 'download', 'downloading'].includes(p.state) : p.state === 'ok');
 const tint = (label: string, act: string): string => actionsHTML(buttonHTML(label, { attrs: { 'data-computer': act } }));
 
 /** where new bots work, in words: "This computer, a container for each bot" for the container */
 export function defaultWords(ps: readonly Place[]): string {
   const d = ps.find((p) => p.isDefault) ?? here(ps);
   return !d ? 'This computer' : d.kind === 'container' ? 'This computer, a container for each bot' : d.label;
+}
+
+/** a server that runs the engine: its name, always on; a refused key says so and asks for a new one; boopis offers to install or update itself there */
+export function serverRow(p: Place): RowOpts {
+  const act = (label: string, what: string): string => actionsHTML(buttonHTML(label, { attrs: { 'data-computer': what, 'data-server': p.id } }));
+  if (p.state === 'key') return { label: p.label, sub: p.reason ?? '', wrap: true, control: act('Try again', 'rekey') };
+  if (p.needs === 'install' || p.needs === 'update') return { label: p.label, sub: 'Always on', control: act(p.needs === 'install' ? 'Install' : 'Update', p.needs) };
+  return { label: p.label, sub: 'Always on' };
 }
 
 /** the Containers row: what state they are in, and the one thing to do */
@@ -42,6 +51,7 @@ export function computerHTML(ps: readonly Place[]): string {
     { label: 'Where bots work', sub: defaultWords(ps), control: tint('Change', 'change') },
     containersRow(c),
     { label: 'A server you rent', sub: 'Always on', control: tint('Add a server', 'server') },
+    ...servers(ps).map(serverRow),
     ...(c.runtime ? [{ label: 'Container program', value: c.runtime }] : []),
     /* straight on the computer, for one where no container program answers: never offered once one does */
     ...(h && c.state !== 'ready' && c.state !== 'download' && c.state !== 'downloading'
@@ -58,9 +68,13 @@ function wire(sec: HTMLElement, src: PlacesSource): void {
     const act = (e.target as Element).closest<HTMLElement>('[data-computer]');
     const kind = act?.dataset['computer'];
     if (!act || !kind) return;
-    if (kind === 'install') void src.installRuntime().catch(fail);
+    if (kind === 'install' && !act.dataset['server']) void src.installRuntime().catch(fail);
     else if (kind === 'check') void src.checkRuntime().catch(fail);
     else if (kind === 'server') openAddServer(src);
+    else if (kind === 'rekey' || kind === 'install' || kind === 'update') {
+      const place = src.list.get().find((p) => p.id === act.dataset['server']);
+      if (place) openAddServer(src, { place, step: kind === 'rekey' ? 'key-wrong' : kind });
+    }
     else if (kind === 'change') {
       const now = src.list.get(), d = now.find((p) => p.isDefault);
       openSelect(act, {
