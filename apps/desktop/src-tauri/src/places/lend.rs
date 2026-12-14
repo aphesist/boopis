@@ -19,7 +19,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::install::{Installer, Os};
 use super::pair::discover::{Advert, Discovery};
-use super::pair::window::{Window, new_code};
+use super::pair::window::Window;
 use super::pair::{self, Host, Offer, tls};
 use super::ssh::Ssh;
 use crate::error::{Error, Result};
@@ -46,6 +46,8 @@ pub struct Env {
     pub adapter: Option<Option<adapter::Adapter>>,
     /// This computer's name and login user; `None`: read them from the system.
     pub who: Option<(String, String)>,
+    /// Windows only: whether the login user is an administrator (its keys go in the administrators' file); `None`: ask the system.
+    pub admin: Option<bool>,
 }
 
 impl Env {
@@ -64,6 +66,7 @@ impl Env {
             discovery: Arc::new(pair::discover::Mdns),
             adapter: None,
             who: None,
+            admin: None,
         }
     }
 }
@@ -109,6 +112,7 @@ struct Live {
 struct Shared {
     live: Option<Live>,
     peer: Option<String>,
+    code: Option<String>,
     answer: Option<bool>,
     paired: Option<String>,
     ssh: &'static str,
@@ -184,16 +188,17 @@ impl Lend {
         }))
     }
 
-    /// Where it stands: `{on, open, code, peer, wrong, paired, ssh}`; `code` is none once the window is closed.
+    /// Where it stands: `{on, open, code, peer, ended, paired, ssh}`; `code` is the one on show for the attempt that is going.
     #[must_use]
     pub fn state(&self, root: &Path) -> Value {
         let s = lock(&self.0.shared);
         let now = now_ms();
-        let (code, wrong, open) = s.live.as_ref().map_or((None, 0, false), |l| {
+        let (ended, open) = s.live.as_ref().map_or((0, false), |l| {
             let w = lock(&l.win);
-            (w.code(now).map(str::to_owned), w.wrong(), !w.closed(now))
+            (w.ended(), !w.closed(now))
         });
-        json!({ "on": load(root).on, "open": open, "code": code, "port": s.port, "peer": s.peer, "wrong": wrong, "paired": s.paired, "ssh": s.ssh })
+        let code = s.code.as_ref().filter(|_| open);
+        json!({ "on": load(root).on, "open": open, "code": code, "port": s.port, "peer": s.peer, "ended": ended, "paired": s.paired, "ssh": s.ssh })
     }
 
     fn who(&self) -> (String, String) {
@@ -204,7 +209,7 @@ impl Lend {
             .unwrap_or_else(|| (computer_name(), user_name()))
     }
 
-    /// The person said yes: SSH is turned on where it can be, the window opens with a new code and is advertised.
+    /// The person said yes: SSH is turned on where it can be, the window opens and is advertised.
     #[allow(clippy::missing_errors_doc)] // `Io` when the window cannot listen or the record cannot be written.
     pub async fn open(&self, root: &Path) -> Result<Value> {
         if lock(&self.0.shared).live.is_some() {
@@ -212,7 +217,6 @@ impl Lend {
         }
         *lock(&self.0.root) = root.to_path_buf();
         let ssh = self.turn_on_ssh().await;
-        let code = new_code().map_err(Error::Io)?;
         let id = tls::Identity::make().map_err(Error::Io)?;
         let cfg = tls::server_config(&id).map_err(Error::Io)?;
         let listener = match TcpListener::bind(self.0.env.bind).await {
@@ -221,7 +225,7 @@ impl Lend {
         };
         let port = listener.local_addr()?.port();
         let advert = self.0.env.discovery.advertise(&self.who().0, port).ok();
-        let win = Arc::new(Mutex::new(Window::open(now_ms(), code)));
+        let win = Arc::new(Mutex::new(Window::open(now_ms())));
         let cancel = CancellationToken::new();
         {
             let mut s = lock(&self.0.shared);
@@ -278,8 +282,13 @@ impl Lend {
             let (me, cfg, win) = (self.clone(), cfg.clone(), win.clone());
             tokio::spawn(async move {
                 let host = Door(me.clone());
-                if let Ok(name) = pair::accept(tcp, cfg, mine, &win, &host, &now_ms).await {
-                    lock(&me.0.shared).paired = Some(name);
+                let out = pair::accept(tcp, cfg, mine, &win, &host, &now_ms).await;
+                {
+                    let mut s = lock(&me.0.shared);
+                    (s.peer, s.code, s.answer) = (None, None, None);
+                    if let Ok(name) = out {
+                        s.paired = Some(name);
+                    }
                 }
                 me.0.changed.notify_waiters();
                 drop(permit);
@@ -290,7 +299,7 @@ impl Lend {
         s.peer = None;
     }
 
-    /// The person's answer on the lend screen: the codes match, or they do not.
+    /// The person's answer on the lend screen: the codes match and lend it, or they do not.
     pub fn answer(&self, yes: bool) {
         lock(&self.0.shared).answer = Some(yes);
         self.0.changed.notify_waiters();
@@ -298,17 +307,17 @@ impl Lend {
 
     /// Close the window; with `revoke`, every key boopis authorized is taken out and lending is off.
     #[allow(clippy::missing_errors_doc)] // `Io` when a file cannot be written.
-    pub fn close(&self, root: &Path, revoke: bool) -> Result<Value> {
+    pub async fn close(&self, root: &Path, revoke: bool) -> Result<Value> {
         if let Some(l) = lock(&self.0.shared).live.take() {
             l.cancel.cancel();
             lock(&l.win).close();
         }
         {
             let mut s = lock(&self.0.shared);
-            (s.peer, s.answer) = (None, None);
+            (s.peer, s.code, s.answer) = (None, None, None);
         }
         if revoke {
-            keys::edit(&self.0.env.authorized, keys::remove_all)?;
+            self.take(None).await?;
             save(root, &Saved::default())?;
             lock(&self.0.shared).paired = None;
         }
@@ -317,11 +326,42 @@ impl Lend {
 
     /// Take out one computer's key, from this side.
     #[allow(clippy::missing_errors_doc)] // `Io` when a file cannot be written.
-    pub fn revoke(&self, root: &Path, tag: &str) -> Result<()> {
-        keys::edit(&self.0.env.authorized, |t| keys::remove(t, tag))?;
+    pub async fn revoke(&self, root: &Path, tag: &str) -> Result<()> {
+        self.take(Some(tag)).await?;
         let mut saved = load(root);
         saved.peers.retain(|p| p.tag != tag);
         save(root, &saved)
+    }
+
+    async fn is_admin(&self) -> bool {
+        let e = &self.0.env;
+        match (e.os, e.admin) {
+            (Os::Windows, Some(a)) => a,
+            (Os::Windows, None) => os::in_admins(&os::whoami().await),
+            _ => false,
+        }
+    }
+
+    /// Put the key in: in the user's own file, or on Windows for an administrator, in the administrators' file through UAC.
+    async fn put(&self, kind: &str, blob: &str) -> std::result::Result<(), String> {
+        if self.is_admin().await {
+            let steps = os::admin_add(kind, blob).ok_or("The key is not valid.")?;
+            return self.0.env.installer.run(&steps).await;
+        }
+        keys::edit(&self.0.env.authorized, |t| keys::add(t, kind, blob)).map_err(|e| e.to_string())
+    }
+
+    /// Take out the key `tag`, or every one boopis wrote.
+    async fn take(&self, tag: Option<&str>) -> Result<()> {
+        if self.is_admin().await {
+            let steps = os::admin_remove(tag)
+                .ok_or_else(|| Error::Io("The key is not valid.".to_owned()))?;
+            return self.0.env.installer.run(&steps).await.map_err(Error::Io);
+        }
+        Ok(keys::edit(&self.0.env.authorized, |t| match tag {
+            Some(g) => keys::remove(t, g),
+            None => keys::remove_all(t),
+        })?)
     }
 
     /// How this computer is advertised and found.
@@ -342,6 +382,13 @@ struct Door(Lend);
 
 #[async_trait]
 impl Host for Door {
+    async fn shown(&self, peer: &str, code: &str) {
+        let mut s = lock(&self.0.0.shared);
+        s.peer = Some(peer.to_owned());
+        s.code = Some(code.to_owned());
+        s.answer = None;
+    }
+
     async fn approved(&self, peer: &str, within: Duration) -> bool {
         let end = tokio::time::Instant::now() + within;
         lock(&self.0.0.shared).peer = Some(peer.to_owned());
@@ -400,8 +447,7 @@ impl Host for Door {
         if saved.peers.len() >= MAX_PEERS {
             return Err("That is as many computers as boopis keeps.".to_owned());
         }
-        keys::edit(&self.0.0.env.authorized, |t| keys::add(t, &key.0, &key.1))
-            .map_err(|e| e.to_string())?;
+        self.0.put(&key.0, &key.1).await?;
         let tag = keys::tag_of(&key.1);
         saved.peers.retain(|p| p.tag != tag);
         saved.peers.push(Peer {

@@ -1,13 +1,13 @@
 /* Where the bot's computer is set up, a design round for the owner (no board draws it but O-B06; nothing is built): Settings, General,
    a bot's own choice, Docker, adding a server you rent, pairing a computer of yours, and the onboarding's three places. Kit parts only. */
 import { kit } from '@boopis/ui';
-import type { AskAnswer } from '@boopis/ui';
 import { frames } from '../../story';
 import type { AppCtx, State, Story } from '../../types';
 import { blur, menuAt, MOCK, node, nodes, open, showDialog, st } from '../../computer-fixtures';
 import firstRun from './first-run-app.stories';
 import { serverDialog } from '../../../modules/settings/computer-setup';
-import { pairDialog, yoursSetup, type PairValues } from '../../../modules/settings/computer-pair';
+import { pairDialog, type PairValues } from '../../../modules/settings/computer-pair';
+import { KIND_LIST, kindTiles, laterRow, otherCard, type Kind } from '../../../modules/onboarding/place';
 
 const tint = (label: string, attrs?: Record<string, string>): string => kit.html.button({ label, variant: 'tint', size: 28, ...(attrs ? { attrs } : {}) });
 
@@ -24,13 +24,8 @@ const PLACES = [
   { label: 'Mac mini', desc: 'Yours, when it\'s on', value: 'mac-mini' },
   { label: 'build-box', desc: 'Always on', value: 'server-build-box' }
 ];
-/* the three kinds, equal (owner, 11 Dec 2026): the Tiles' Settings form, as Models' "Add another" draws its labs */
-type Kind = 'here' | 'server' | 'yours';
-const KIND_LIST: { label: string; value: Kind; icon: string; word: { text: string } }[] = [
-  { label: 'This computer', value: 'here', icon: 'computer', word: { text: 'Containers' } },
-  { label: 'A server you rent', value: 'server', icon: 'terminal', word: { text: 'Always on' } },
-  { label: 'A computer of yours', value: 'yours', icon: 'plug', word: { text: 'Paired by a code' } }];
-const KINDS = kit.html.tiles({ variant: 'labs', label: 'Places bots can work', tiles: KIND_LIST });
+/* the three kinds, equal (owner, 11 Dec 2026): the Tiles' Settings form, as Models' "Add another" draws its labs; the list is the first run's own */
+const KINDS = kit.html.tiles({ variant: 'labs', label: 'Places bots can work', tiles: KIND_LIST.map((t) => ({ ...t })) });
 function general(o: { docker?: Docker; lend?: boolean; paired?: boolean } = {}): string {
   const d = DOCKER[o.docker ?? 'ready'];
   const head = '<div class="k7-section" data-lab-computer>' + kit.html.sectionHead({ title: 'This computer' }) + kit.html.card({ rows: [
@@ -76,8 +71,6 @@ const sheet = (k: Pick) => async (c: AppCtx): Promise<void> => {
 type Add = 'address' | 'trust' | 'unreachable' | 'engine' | 'key-wrong' | 'empty' | 'refused' | 'setting-up' | 'added' | 'install' | 'admin' | 'update';
 const PUBLIC = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK7mQ2vTn4Lw8pXe3sYbR1cJ9dHfU6aZo0gV5kNqE2xW boopis';
 const FINGERPRINT = 'SHA256:p4Vt9wq2LxN7cRj3mZ8sKdY1eHb6uGfA0oTiQ5nWvXk';
-const f = (id: string, label: string, value: string, more: Record<string, unknown> = {}): string => kit.html.field({ id: 'lab-add-' + id, label, value, ...more });
-const ADDRESS = (error?: string): string => f('host', 'Address', '203.0.113.24', error ? { error } : {});
 /* every state is the module's own markup (modules/settings/computer-setup.ts) */
 const LIVE_VALUES: Record<Add, Parameters<typeof serverDialog>[1]> = {
   address: { address: '203.0.113.24' }, unreachable: { address: '203.0.113.24' },
@@ -104,20 +97,11 @@ const dialog = (html: string) => async (c: AppCtx): Promise<void> => { await ope
 const base = (firstRun as Story).states['O-B04 where bots work'] as State;
 const there = (tags: State['tags'], note: string, then: (c: AppCtx) => void | Promise<void>): State => ({ ...base, tags, note,
   ...(base.app ? { app: { ...base.app, setup: async (c: AppCtx): Promise<void> => { await base.app?.setup?.(c); await then(c); blur(); await c.wait(500); } } } : {}) });
-const LATER: AskAnswer = { label: 'Later', value: 'later' };
 const FOOT = 'Change it any time in Settings, General.';
-const SETUP: Record<Kind, { ask: string; sub?: string; html: string; answers: AskAnswer[] }> = {
-  here: { ask: 'Bots work here, each in a container', html: kit.html.card({ rows: [{ label: 'Containers', sub: DOCKER.missing.sub, wrap: true }] }), answers: [{ label: 'Install Docker', primary: true }, LATER] },
-  server: { ask: 'A server you rent', sub: 'Bots there keep working when this computer is off.', html: ADDRESS(), answers: [{ label: 'Check', primary: true }, LATER] },
-  yours: { ask: 'A computer of yours', sub: 'A Mac mini, an old laptop: any computer of yours that stays on. boopis on it sets it up for you.', html: yoursSetup(), answers: [LATER] }
-};
-/* the same Tiles as Settings, on the thread's ground as the goals' are; once one is open they sit compact, a mark beside each name, and
-   pressing the open one shuts it again: the way back to the three */
-const kinds = (picked?: Kind): string => kit.html.tiles({ variant: 'labs', label: 'Where bots work', compact: !!picked,
-  tiles: KIND_LIST.map((t) => ({ label: t.label, value: t.value, icon: t.icon, opens: true, chosen: t.value === picked, ...(picked ? {} : { word: t.word }) })), attrs: { 'data-lab-kinds': '' } });
-const setupCard = (k: Kind): string => kit.html.askCard({ variant: 'form', ask: SETUP[k].ask, word: { text: '' }, ...(SETUP[k].sub ? { sub: SETUP[k].sub } : {}), fields: SETUP[k].html, answers: SETUP[k].answers, foot: FOOT, attrs: { 'data-lab-setup': '' } });
-const LATER_ROW = '<div data-lab-later style="display: flex; align-items: center; gap: var(--sp-3);">' + kit.html.chip({ label: 'Later', variant: 'answer', value: 'later' }) + '<span class="k7-type-xs" style="color: var(--text-dim);">' + FOOT + '</span></div>';
-const placeHTML = (picked?: Kind): string => '<div data-ob="place" data-lab-place style="display: flex; flex-direction: column; gap: var(--sp-3); width: 100%;">' + kinds(picked) + (picked ? setupCard(picked) : LATER_ROW) + '</div>';
+/* This computer's setup is the live card's own (needs the host's place); the other two are the module's markup */
+const HERE = (): string => kit.html.askCard({ variant: 'form', ask: 'Bots work here, each in a container', word: { text: '' }, fields: kit.html.card({ rows: [{ label: 'Containers', sub: DOCKER.missing.sub, wrap: true }] }), answers: [{ label: 'Install Docker', primary: true }, { label: 'Later', value: 'later' }], foot: FOOT, attrs: { 'data-lab-setup': '' } });
+const setupCard = (k: Kind): string => (k === 'here' ? HERE() : otherCard(k, '203.0.113.24'));
+const placeHTML = (picked?: Kind): string => '<div data-ob="place" data-lab-place style="display: flex; flex-direction: column; gap: var(--sp-3); width: 100%;">' + kindTiles(picked) + (picked ? setupCard(picked) : laterRow) + '</div>';
 const place = (picked?: Kind) => (c: AppCtx): void => { c.$('[data-ob="place"]').replaceWith(node(placeHTML(picked))); };
 /* the pick as the kit moves it: Flip carries the tiles to their compact places, Presence brings the setup in where Later stood; reduced
    motion makes both a short opacity dip. A frame is the motion paused `at` ms in */

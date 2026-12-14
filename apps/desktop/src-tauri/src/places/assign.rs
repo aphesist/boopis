@@ -3,9 +3,12 @@
 use serde_json::Value;
 
 use super::project::write_volume;
-use super::{Assignment, CONTAINER, HERE, IMAGE, Record, SSH_KEYS, not_found, unset_present};
+use super::{
+    Assignment, CONTAINER, HERE, IMAGE, Record, SSH_KEYS, not_found, oshosts, refused, ssh,
+    unset_present,
+};
 use crate::bots::{Engine, Layout};
-use crate::error::Result;
+use crate::error::{Error, Result};
 
 fn text(v: &Value) -> Option<String> {
     v.as_str()
@@ -37,6 +40,11 @@ pub async fn assign(engine: &dyn Engine, layout: &Layout, name: &str, target: &s
                 .as_ref()
                 .and_then(text);
         }
+        // the engine's ssh trusts a first key it meets: the pinned ones go where it reads them first
+        oshosts::seed(&oshosts::path(&layout.root), s).map_err(|e| match e {
+            oshosts::Seed::Changed => refused(ssh::CHANGED),
+            oshosts::Seed::Io(m) => Error::Io(m),
+        })?;
         engine.config_set(&home, "terminal.backend", "ssh").await?;
         engine
             .config_set(&home, "terminal.ssh_host", &s.host)

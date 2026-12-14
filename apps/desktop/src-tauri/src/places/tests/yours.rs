@@ -95,6 +95,7 @@ fn machine(ssh: Arc<dyn Ssh>, installs: std::result::Result<(), String>) -> Mach
             broadcast: Some("192.168.1.255".parse().unwrap()),
         })),
         who: Some(("Mac mini".into(), "kai".into())),
+        admin: None,
     };
     let calls = Arc::new(Calls::default());
     let places = Places::new(
@@ -121,12 +122,40 @@ fn pair_of() -> (Machine, Machine) {
     )
 }
 
-async fn open(lent: &Machine) -> (String, String) {
+async fn open(lent: &Machine) -> String {
     let st = lent.places.lend().open(&lent.root).await.unwrap();
-    (
-        st["code"].as_str().unwrap().to_owned(),
-        format!("127.0.0.1:{}", st["port"]),
-    )
+    assert_eq!(st["code"], Value::Null, "no code before someone asks");
+    format!("127.0.0.1:{}", st["port"])
+}
+
+async fn code_on(s: impl Fn() -> Value) -> String {
+    for _ in 0..400 {
+        if let Some(c) = s()["code"].as_str() {
+            return c.to_owned();
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("no code was shown: {}", s());
+}
+
+/// Pair `this` with the lent computer at `at`, the two people answering as told once both screens show a code. Returns the
+/// result and the two codes as they were shown.
+async fn drive(
+    lent: &Machine,
+    this: &Machine,
+    at: &str,
+    says: (bool, bool),
+) -> (Result<Value>, (String, String)) {
+    let pairing = this.places.pair(&this.root, Some(at), None);
+    let people = async {
+        let here = code_on(|| this.places.pairing().state()).await;
+        let there = code_on(|| lent.places.lend().state(&lent.root)).await;
+        this.places.pairing().answer(says.0);
+        lent.places.lend().answer(says.1);
+        (here, there)
+    };
+    let (out, codes) = tokio::join!(pairing, people);
+    (out, codes)
 }
 
 async fn settled(lent: &Machine, done: impl Fn(&Value) -> bool) -> Value {
@@ -146,18 +175,18 @@ async fn settled(lent: &Machine, done: impl Fn(&Value) -> bool) -> Value {
 #[tokio::test]
 async fn two_hosts_pair_over_loopback_and_revoke_from_either_side() {
     let (lent, this) = pair_of();
-    let (code, at) = open(&lent).await;
+    let at = open(&lent).await;
     assert!(
         lent.ran.ran.lock().unwrap().is_empty(),
         "SSH was on already: no prompt"
     );
-    lent.places.lend().answer(true);
-    let spaced = format!("{} {}", &code[..3], &code[3..]);
-    let place = this
-        .places
-        .pair(&this.root, Some(&at), &spaced, None)
-        .await
-        .unwrap();
+    let (out, (here, there)) = drive(&lent, &this, &at, (true, true)).await;
+    assert_eq!(here, there, "both screens show the same six digits");
+    assert!(
+        here.len() == 6 && here.bytes().all(|b| b.is_ascii_digit()),
+        "{here}"
+    );
+    let place = out.unwrap();
     assert_eq!(
         (
             place["id"].as_str(),
@@ -200,6 +229,7 @@ async fn two_hosts_pair_over_loopback_and_revoke_from_either_side() {
     let st = settled(&lent, |s| s["paired"].is_string()).await;
     assert_eq!(st["open"], false, "the window closed with the pair");
     assert_eq!(st["code"], Value::Null, "and shows no code");
+    assert_eq!(this.places.pairing().state()["step"], "idle");
     assert_eq!(lent.places.lend().peers(&lent.root), vec![keys::tag_of(ED)]);
     // removing the place here takes the key out of the lent computer, over the pinned, hardened ssh
     this.places
@@ -222,6 +252,7 @@ async fn two_hosts_pair_over_loopback_and_revoke_from_either_side() {
     lent.places
         .lend()
         .revoke(&lent.root, &keys::tag_of(ED))
+        .await
         .unwrap();
     assert_eq!(std::fs::read_to_string(&lent.authorized).unwrap(), "");
     assert!(lent.places.lend().peers(&lent.root).is_empty());
@@ -233,12 +264,8 @@ async fn turning_lending_off_takes_every_key_out_and_leaves_the_person_s_own() {
     let (lent, this) = pair_of();
     std::fs::create_dir_all(lent.authorized.parent().unwrap()).unwrap();
     std::fs::write(&lent.authorized, "ssh-rsa AAAA person@home\n").unwrap();
-    let (code, at) = open(&lent).await;
-    lent.places.lend().answer(true);
-    this.places
-        .pair(&this.root, Some(&at), &code, None)
-        .await
-        .unwrap();
+    let at = open(&lent).await;
+    drive(&lent, &this, &at, (true, true)).await.0.unwrap();
     assert_eq!(
         std::fs::read_to_string(&lent.authorized)
             .unwrap()
@@ -246,7 +273,7 @@ async fn turning_lending_off_takes_every_key_out_and_leaves_the_person_s_own() {
             .count(),
         2
     );
-    let st = lent.places.lend().close(&lent.root, true).unwrap();
+    let st = lent.places.lend().close(&lent.root, true).await.unwrap();
     assert_eq!(
         (st["on"].clone(), st["paired"].clone()),
         (false.into(), Value::Null)
@@ -258,41 +285,20 @@ async fn turning_lending_off_takes_every_key_out_and_leaves_the_person_s_own() {
 }
 
 #[tokio::test]
-async fn a_wrong_code_spends_the_code_and_three_close_the_window() {
+async fn three_ended_attempts_close_the_window_and_nothing_is_kept() {
     let (lent, this) = pair_of();
-    let (first, at) = open(&lent).await;
-    let wrong = if first == "000000" {
-        "000001"
-    } else {
-        "000000"
-    };
-    let e = this
-        .places
-        .pair(&this.root, Some(&at), wrong, None)
-        .await
-        .unwrap_err();
-    assert!(e.to_string().contains("That code did not work."), "{e}");
-    let st = settled(&lent, |s| s["wrong"] == 1).await;
-    let second = st["code"].as_str().unwrap().to_owned();
-    assert_ne!(second, first, "a fresh code after a wrong try");
+    let at = open(&lent).await;
+    for n in 1..=3u8 {
+        let (out, (here, there)) = drive(&lent, &this, &at, (false, true)).await;
+        assert_eq!(here, there);
+        let e = out.unwrap_err();
+        assert!(e.to_string().contains("The other computer said no."), "{e}");
+        let st = settled(&lent, |s| s["ended"] == n && s["code"].is_null()).await;
+        assert_eq!(st["open"], n < 3, "a mismatch ends only that attempt");
+    }
     assert!(
-        this.places
-            .pair(&this.root, Some(&at), &first, None)
-            .await
-            .is_err(),
-        "the spent code does not work, even right once"
-    );
-    settled(&lent, |s| s["wrong"] == 2).await;
-    assert!(
-        this.places
-            .pair(&this.root, Some(&at), wrong, None)
-            .await
-            .is_err()
-    );
-    let st = settled(&lent, |s| s["wrong"] == 3).await;
-    assert_eq!(
-        (st["open"].clone(), st["code"].clone()),
-        (false.into(), Value::Null)
+        this.places.pair(&this.root, Some(&at), None).await.is_err(),
+        "the window is closed: a fourth attempt cannot start"
     );
     assert!(
         Record::load(&this.root).servers.is_empty() && !lent.authorized.exists(),
@@ -301,25 +307,23 @@ async fn a_wrong_code_spends_the_code_and_three_close_the_window() {
 }
 
 #[tokio::test]
-async fn a_no_on_the_lent_computer_is_a_wrong_try() {
+async fn a_no_on_the_lent_computer_ends_the_attempt() {
     let (lent, this) = pair_of();
-    let (code, at) = open(&lent).await;
-    lent.places.lend().answer(false);
-    let e = this
-        .places
-        .pair(&this.root, Some(&at), &code, None)
-        .await
-        .unwrap_err();
+    let at = open(&lent).await;
+    let (out, _) = drive(&lent, &this, &at, (true, false)).await;
+    let e = out.unwrap_err();
     assert!(e.to_string().contains("The other computer said no."), "{e}");
-    settled(&lent, |s| s["wrong"] == 1).await;
+    let st = settled(&lent, |s| s["ended"] == 1).await;
+    assert_eq!(st["open"], true, "the window stays for another attempt");
     assert!(!lent.authorized.exists());
+    let (out, _) = drive(&lent, &this, &at, (true, true)).await;
+    assert!(out.is_ok(), "the next attempt has its own code");
 }
 
 #[tokio::test]
-async fn a_relay_with_certificates_of_its_own_cannot_pass_even_with_the_right_code() {
+async fn a_relay_with_certificates_of_its_own_shows_the_two_people_different_codes() {
     let (lent, this) = pair_of();
-    let (code, at) = open(&lent).await;
-    lent.places.lend().answer(true);
+    let at = open(&lent).await;
     let relay = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let relay_at = relay.local_addr().unwrap().to_string();
     tokio::spawn(async move {
@@ -342,13 +346,10 @@ async fn a_relay_with_certificates_of_its_own_cannot_pass_even_with_the_right_co
                 .unwrap();
         let _ = tokio::io::copy_bidirectional(&mut facing_client, &mut facing_lent).await;
     });
-    let e = this
-        .places
-        .pair(&this.root, Some(&relay_at), &code, None)
-        .await
-        .unwrap_err();
-    assert!(e.to_string().contains("That code did not work."), "{e}");
-    settled(&lent, |s| s["wrong"] == 1).await;
+    let (out, (here, there)) = drive(&lent, &this, &relay_at, (false, false)).await;
+    assert_ne!(here, there, "the people see that the codes differ");
+    assert!(out.is_err());
+    settled(&lent, |s| s["ended"] == 1).await;
     assert!(!lent.authorized.exists() && Record::load(&this.root).servers.is_empty());
 }
 
@@ -370,7 +371,7 @@ async fn a_peer_that_sends_a_huge_frame_is_let_go_not_obeyed() {
     });
     let e = this
         .places
-        .pair(&this.root, Some(&at), "123456", None)
+        .pair(&this.root, Some(&at), None)
         .await
         .unwrap_err();
     assert!(!e.to_string().is_empty());
@@ -388,20 +389,15 @@ async fn a_refused_prompt_leaves_the_rest_of_the_lend_working() {
         "the system's prompt was asked for once"
     );
     assert_eq!(st["open"], true, "the window opened all the same");
-    assert!(st["code"].is_string());
 }
 
 #[tokio::test]
 async fn a_lent_computer_with_no_ssh_key_to_show_is_not_added() {
     let lent = machine(Arc::new(Down), Ok(()));
     let this = machine(Arc::new(FakeSsh::new()), Ok(()));
-    let (code, at) = open(&lent).await;
-    lent.places.lend().answer(true);
-    let e = this
-        .places
-        .pair(&this.root, Some(&at), &code, None)
-        .await
-        .unwrap_err();
+    let at = open(&lent).await;
+    let (out, _) = drive(&lent, &this, &at, (true, true)).await;
+    let e = out.unwrap_err();
     assert!(e.to_string().contains("The server sent no key."), "{e}");
     assert!(Record::load(&this.root).servers.is_empty());
     assert!(

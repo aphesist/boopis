@@ -1,21 +1,24 @@
 /* The two ends of a pairing, as dialogs over the app: this computer waits for a lent one (7a, 7c, 7f) and the lent one says yes and shows
-   the code (7b, 7d). The code is typed on this computer and shown on the other; the host does the proving, the answer, the key and the pin. */
+   the code (7b, 7d). Both show the same code; "They match" is each person's answer, and the host does the exchange, the key and the pin. */
 import { kit } from '@boopis/ui';
-import type { LendState, PlacesSource } from '../../data/places';
-import { pairDialog, type PairStep, type PairValues } from './computer-pair';
+import type { LendState, PairState, PlacesSource } from '../../data/places';
+import { pairDialog, spaced, type PairStep, type PairValues } from './computer-pair';
 import { said } from './rows';
 
 const LOOK_MS = 1500;
-const POLL_MS = 1000;
+const POLL_MS = 700;
 
 /** a dialog over the app, redrawn per step; `act` hears each press of the foot's buttons with its label */
-function over(step0: PairStep, vals: PairValues, act: (step: PairStep, label: string, b: HTMLButtonElement) => void): { draw(step: PairStep): void; close(): void; read(id: string): string; stop(end: () => void): void } {
+function over(step0: PairStep, vals: PairValues, act: (step: PairStep, label: string, b: HTMLButtonElement) => void, lazy = false): { draw(step: PairStep): void; close(): void; read(id: string): string; stop(end: () => void): void } {
   const host = document.createElement('div');
   host.className = 'hx-add-server';
   let end = (): void => undefined;
   const close = (): void => { end(); host.remove(); document.removeEventListener('keydown', key, true); };
   const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  let shown = false;
+  const show = (): void => { if (!shown) { shown = true; (document.getElementById('hx-app') ?? document.body).append(host); } };
   const draw = (step: PairStep): void => {
+    if (step !== 'wait' || !lazy) show();
     const node = kit.wire(Object.assign(document.createElement('div'), { innerHTML: pairDialog(step, vals) }).firstElementChild as HTMLElement);
     node.dataset['step'] = step;
     host.replaceChildren(node);
@@ -31,26 +34,48 @@ function over(step0: PairStep, vals: PairValues, act: (step: PairStep, label: st
   });
   document.addEventListener('keydown', key, true);
   draw(step0);
-  (document.getElementById('hx-app') ?? document.body).append(host);
   return { draw, close, read: (id) => host.querySelector<HTMLInputElement>('[data-pair="' + id + '"]')?.value ?? '', stop: (e) => { end(); end = e; } };
 }
 
-/** "Add a computer of yours": wait for a lent computer on the network, or take its address; then the code, typed here */
-export function openPair(src: PlacesSource): () => void {
+/** the code on the open dialog, in place */
+function showCode(code: string | null): void {
+  const node = document.querySelector('.hx-add-server [data-step="code-here"] .k7-mono, .hx-add-server [data-step="code-there"] .k7-mono');
+  if (node) node.textContent = spaced(code ?? '');
+}
+
+/** "Add a computer of yours": wait for a lent computer on the network, or take its address; then the code, to compare with the other's.
+    `inline`: the first run's card shows the wait, so the dialog comes only with the code or the address; `other` is its "On another network?" */
+export function openPair(src: PlacesSource, inline = false): (() => void) & { other(): void } {
   const vals: PairValues = {};
-  let address: string | null = null, gone = false;
+  let gone = false, started = false;
+  const finish = (): void => { gone = true; ui.close(); };
   const ui = over('wait', vals, (step, label, b) => {
-    if (label === 'Cancel' || label === 'They don\'t match') { gone = true; ui.close(); return; }
+    if (label === 'Cancel' || label === 'They don\'t match') {
+      if (started) void src.pairing(label === 'Cancel' ? 'cancel' : 'no').catch(() => undefined);
+      finish(); return;
+    }
     if (label === 'On another network?') { ui.draw('address'); return; }
     if (label === 'Back') { gone = false; ui.draw('wait'); look(); return; }
     if (step === 'address' && label === 'Connect') {
-      address = ui.read('address').trim(); vals.address = address; vals.name = ui.read('name').trim() || address;
-      if (address) { vals.code = ''; vals.typing = true; ui.draw('code-here'); }
+      const address = ui.read('address').trim();
+      vals.address = address; vals.name = ui.read('name').trim() || address;
+      if (address) go(address);
     } else if (step === 'code-here' && label === 'They match') {
-      vals.code = ui.read('code'); b.disabled = true;
-      src.pair(address, vals.code, vals.name ?? null).then(() => { gone = true; ui.close(); }, (e: unknown) => { kit.notify(said(e)); b.disabled = false; });
+      b.disabled = true;
+      void src.pairing('yes').catch((e: unknown) => { kit.notify(said(e)); });
     }
-  });
+  }, inline);
+  const go = (address: string): void => {
+    started = true; vals.code = ''; vals.busy = true; ui.draw('code-here');
+    const timer = setInterval(() => {
+      void src.pairing('state').then((s: PairState) => {
+        if (gone || !s.code) return;
+        clearInterval(timer); vals.code = s.code; vals.busy = false; ui.draw('code-here');
+      }, () => undefined);
+    }, POLL_MS);
+    ui.stop(() => { clearInterval(timer); });
+    src.pair(address, vals.name ?? null).then(() => { if (!gone) finish(); }, (e: unknown) => { if (!gone) { kit.notify(said(e)); finish(); } });
+  };
   const look = (): void => {
     let stopped = false;
     ui.stop(() => { stopped = true; });
@@ -59,17 +84,16 @@ export function openPair(src: PlacesSource): () => void {
         if (stopped || gone) return;
         const first = found[0];
         if (!first) { setTimeout(again, LOOK_MS); return; }
-        address = first.address; vals.name = first.name; vals.code = ''; vals.typing = true;
-        ui.draw('code-here');
+        vals.name = first.name; go(first.address);
       }, () => { if (!stopped && !gone) setTimeout(again, LOOK_MS); });
     };
     again();
   };
   look();
-  return ui.close;
+  return Object.assign(() => { ui.close(); }, { other: () => { ui.draw('address'); } });
 }
 
-/** "Lend this computer": the person's yes opens the window and shows the code; the codes matching is the person's answer */
+/** "Lend this computer": the person's yes opens the window; the code shows once a computer asks, and "They match" is the answer */
 export function openLend(src: PlacesSource, done: () => void): () => void {
   const vals: PairValues = {};
   const ui = over('lend', vals, (step, label, b) => {
@@ -86,8 +110,7 @@ export function openLend(src: PlacesSource, done: () => void): () => void {
   });
   const show = (s: LendState): void => {
     vals.code = s.code ?? ''; if (s.peer) vals.peer = s.peer;
-    const node = document.querySelector('.hx-add-server [data-step="code-there"] .k7-mono');
-    if (node) node.textContent = vals.code.length === 6 ? vals.code.slice(0, 3) + ' ' + vals.code.slice(3) : vals.code;
+    showCode(s.code);
   };
   const watch = (): void => {
     const timer = setInterval(() => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* A computer of yours: the stories' words per step, the code typed here and shown there, and the flow over the places source. */
+/* A computer of yours: the stories' words per step, the code shown on both and compared, and the flow over the places source. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LendState, PlacesSource } from '../../data/places';
 import { pairBody, pairDialog, spaced, yoursSetup } from './computer-pair';
@@ -9,7 +9,7 @@ const text = (html: string): string => new DOMParser().parseFromString(html, 'te
 const tick = async (): Promise<void> => { await new Promise((r) => setTimeout(r, 0)); };
 const press = (label: string): void => { [...document.querySelectorAll<HTMLButtonElement>('.k7-dialog__foot .k7-btn')].find((b) => b.textContent?.trim() === label)?.click(); };
 const src = (o: Partial<PlacesSource>): PlacesSource => o as unknown as PlacesSource;
-const LEND: LendState = { on: true, open: true, code: '418207', peer: null, wrong: 0, paired: null, port: 47077, ssh: 'done' };
+const LEND: LendState = { on: true, open: true, code: '418207', peer: null, ended: 0, paired: null, port: 47077, ssh: 'done' };
 beforeEach(() => { document.body.replaceChildren(); });
 
 describe('the steps of pairing', () => {
@@ -30,41 +30,49 @@ describe('the steps of pairing', () => {
     const all = text(pairDialog('lend') + pairDialog('wait') + yoursSetup());
     expect(all).not.toMatch(/Docker|wake|waking/i);
   });
-  it('type the code in a field on this computer and show it on the other', () => {
-    expect(pairBody('code-here', { name: 'Mac mini', typing: true })).toContain('data-pair="code"');
+  it('show the code on both computers, with no field to type it in', () => {
+    expect(pairBody('code-here', { name: 'Mac mini', code: '418207' })).not.toContain('data-pair="code"');
+    expect(text(pairBody('code-here', { name: 'Mac mini', code: '418207' }))).toContain('418 207');
     expect(pairBody('code-there', { peer: 'x', code: '000123' })).not.toContain('data-pair="code"');
     expect([spaced('418207'), spaced('41')]).toEqual(['418 207', '41']);
   });
 });
 
 describe('this computer', () => {
-  it('finds the lent one, takes the typed code and pairs with it, then closes', async () => {
-    const pair = vi.fn(() => Promise.resolve({}));
-    openPair(src({ discover: vi.fn(() => Promise.resolve([{ name: 'Mac mini', address: '192.168.1.20' }])), pair } as unknown as Partial<PlacesSource>));
+  it('finds the lent one, shows the code it gets, answers yes and closes when the pair is done', async () => {
+    let done = (): void => undefined;
+    const pair = vi.fn(() => new Promise<unknown>((r) => { done = () => { r({}); }; }));
+    const pairing = vi.fn((a: string) => Promise.resolve({ step: 'code', code: a === 'state' ? '418207' : null }));
+    openPair(src({ discover: vi.fn(() => Promise.resolve([{ name: 'Mac mini', address: '192.168.1.20' }])), pair, pairing } as unknown as Partial<PlacesSource>));
     await tick();
+    expect(pair).toHaveBeenCalledWith('192.168.1.20', 'Mac mini');
     expect(document.querySelector('[data-step="code-here"]')?.textContent).toContain('Pair with the Mac mini?');
-    const input = document.querySelector<HTMLInputElement>('[data-pair="code"]');
-    if (input) input.value = '418 207';
+    await new Promise((r) => setTimeout(r, 900));
+    expect(document.querySelector('[data-step="code-here"] .k7-mono')?.textContent).toBe('418 207');
+    expect(document.querySelector('[data-pair="code"]')).toBeNull();
     press('They match'); await tick();
-    expect(pair).toHaveBeenCalledWith('192.168.1.20', '418 207', 'Mac mini');
+    expect(pairing).toHaveBeenCalledWith('yes');
+    done(); await tick();
     expect(document.querySelector('.hx-add-server')).toBeNull();
   });
-  it('takes an address and a name when it is on another network, and "They don\'t match" ends it', async () => {
-    const pair = vi.fn(() => Promise.resolve({}));
-    openPair(src({ discover: vi.fn(() => new Promise(() => undefined)), pair } as unknown as Partial<PlacesSource>));
+  it('takes an address and a name when it is on another network, and "They don\'t match" ends the attempt', async () => {
+    const pair = vi.fn(() => new Promise<unknown>(() => undefined));
+    const pairing = vi.fn(() => Promise.resolve({ step: 'connecting', code: null }));
+    openPair(src({ discover: vi.fn(() => new Promise(() => undefined)), pair, pairing } as unknown as Partial<PlacesSource>));
     document.querySelector<HTMLButtonElement>('[data-pair-other]')?.click();
     const set = (id: string, v: string): void => { const i = document.querySelector<HTMLInputElement>('[data-pair="' + id + '"]'); if (i) i.value = v; };
     set('name', 'Mac mini'); set('address', '198.51.100.7'); press('Connect');
+    expect(pair).toHaveBeenCalledWith('198.51.100.7', 'Mac mini');
     expect(document.querySelector('[data-step="code-here"]')).not.toBeNull();
     press('They don\'t match');
-    expect(pair).not.toHaveBeenCalled();
+    expect(pairing).toHaveBeenCalledWith('no');
     expect(document.querySelector('.hx-add-server')).toBeNull();
   });
 });
 
 describe('the lent computer', () => {
-  it('opens its window on the yes, shows the code, and answers for the codes', async () => {
-    const lend = vi.fn((a: string) => Promise.resolve(a === 'state' ? { ...LEND } : { ...LEND }));
+  it('opens its window on the yes, shows the code once a computer asks, and answers for the codes', async () => {
+    const lend = vi.fn(() => Promise.resolve({ ...LEND }));
     openLend(src({ lend } as unknown as Partial<PlacesSource>), () => undefined);
     press('Yes, lend it'); await tick();
     expect(lend).toHaveBeenCalledWith('open');

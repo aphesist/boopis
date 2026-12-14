@@ -60,27 +60,39 @@ pub async fn place_discover(state: State<'_, AppState>) -> std::result::Result<J
     )))
 }
 
-/// Pair with a lent computer by the code the person typed, at `address` or the one found on the network, under `name` when the
-/// person gave one. Returns its place.
+/// Pair with a lent computer, at `address` or the one found on the network, under `name` when the person gave one: `start` runs it
+/// until it ends and returns its place; `state` (`{step, code}`), `yes` and `no` (the codes match or not), `cancel` answer at once.
 #[tauri::command]
 #[specta::specta]
 pub async fn place_pair(
     state: State<'_, AppState>,
+    action: String,
     address: Option<String>,
-    code: String,
     name: Option<String>,
 ) -> std::result::Result<Json, HostError> {
     let root = state.supervisor.environment().hermes_root();
-    Ok(Json(
-        state
-            .places
-            .pair(&root, address.as_deref(), &code, name.as_deref())
-            .await?,
-    ))
+    let pairing = state.places.pairing();
+    Ok(Json(match action.as_str() {
+        "start" => {
+            state
+                .places
+                .pair(&root, address.as_deref(), name.as_deref())
+                .await?
+        }
+        "yes" | "no" => {
+            pairing.answer(action == "yes");
+            pairing.state()
+        }
+        "cancel" => {
+            pairing.cancel();
+            pairing.state()
+        }
+        _ => pairing.state(),
+    }))
 }
 
 /// This computer's lend screen: `open` (the person said yes), `state`, `yes` and `no` (the codes match or not), `close` (the
-/// window), `off` (close it and take every key out). Returns `{on, open, code, peer, wrong, paired, ssh}`.
+/// window), `off` (close it and take every key out). Returns `{on, open, code, peer, ended, paired, ssh}`.
 #[tauri::command]
 #[specta::specta]
 pub async fn place_lend(
@@ -95,8 +107,8 @@ pub async fn place_lend(
             lend.answer(action == "yes");
             lend.state(&root)
         }
-        "close" => lend.close(&root, false)?,
-        "off" => lend.close(&root, true)?,
+        "close" => lend.close(&root, false).await?,
+        "off" => lend.close(&root, true).await?,
         _ => lend.state(&root),
     };
     Ok(Json(now))

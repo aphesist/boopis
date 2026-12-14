@@ -5,12 +5,16 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
 use std::time::Duration;
 
+mod session;
+
+pub use session::Pairing;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::bare::gone;
 use super::lend::{Env, Lend, computer_name, keys};
-use super::pair::{self, Fail, clean, discover};
+use super::pair::{self, Fail, discover};
 use super::{
     MAX_SERVERS, Places, Record, Server, id_for, known_hosts, refused, split_address, ssh,
 };
@@ -90,14 +94,36 @@ impl Places {
         all.find(SocketAddr::is_ipv4).ok_or_else(|| gone(SEARCH))
     }
 
-    /// Pair with the lent computer at `address` (or the one found on the network) using the code the person typed. On success the
-    /// computer is a place (`server-<name>`), its host keys pinned, tested once; the view is returned.
+    /// This computer's side of the pairing that is going: the code on show, the person's answer.
+    #[must_use]
+    pub fn pairing(&self) -> &Pairing {
+        &self.pairing
+    }
+
+    /// Pair with the lent computer at `address` (or the one found on the network): the code both show is checked by the people.
+    /// On success the computer is a place (`server-<name>`), its host keys pinned, tested once; the view is returned.
     #[allow(clippy::missing_errors_doc)] // `hx.places.unreachable`, `hx.places.refused` with one short line each.
     pub async fn pair(
         &self,
         root: &Path,
         address: Option<&str>,
-        typed: &str,
+        name: Option<&str>,
+    ) -> Result<Value> {
+        let Some(token) = self.pairing.begin() else {
+            return Err(refused("A computer is being paired already."));
+        };
+        let out = tokio::select! {
+            r = self.pair_with(root, address, name) => r,
+            () = token.cancelled() => Err(refused("The other computer said no.")),
+        };
+        self.pairing.end();
+        out
+    }
+
+    async fn pair_with(
+        &self,
+        root: &Path,
+        address: Option<&str>,
         name: Option<&str>,
     ) -> Result<Value> {
         let name = name.map(str::trim).filter(|n| !n.is_empty());
@@ -106,7 +132,6 @@ impl Places {
                 "A name is a short line.".to_owned(),
             ));
         }
-        let code = clean(typed).ok_or_else(|| refused("That code did not work."))?;
         if Record::load(root).servers.len() >= MAX_SERVERS {
             return Err(refused("That is as many servers as boopis keeps."));
         }
@@ -120,7 +145,7 @@ impl Places {
             .take(2)
             .collect::<Vec<_>>()
             .join(" ");
-        let offer = match pair::connect(addr, &code, &computer_name(), &public).await {
+        let offer = match pair::connect(addr, &computer_name(), &public, &*self.pairing).await {
             Ok(o) => o,
             Err(f) => {
                 self.drop_new_key(root);

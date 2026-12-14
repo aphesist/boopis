@@ -14,7 +14,7 @@ const rows = (html: string): string[] => [...new DOMParser().parseFromString(htm
 function fake(list: Place[]): { src: PlacesSource; calls: string[] } {
   const calls: string[] = [], w = store<readonly Place[]>(list), ok = (n: string) => (): Promise<void> => { calls.push(n); return Promise.resolve(); };
   const src = { list: w, refresh: () => Promise.resolve(), setDefault: (id: string) => { calls.push('default ' + id); return Promise.resolve(); }, installRuntime: ok('install'), checkRuntime: ok('check'),
-    lend: (a: string) => { calls.push('lend ' + a); return Promise.resolve({ on: a === 'open', open: a === 'open', code: null, peer: null, wrong: 0, paired: null, port: null, ssh: '' }); } } as unknown as PlacesSource;
+    lend: (a: string) => { calls.push('lend ' + a); return Promise.resolve({ on: a === 'open', open: a === 'open', code: null, peer: null, ended: 0, paired: null, port: null, ssh: '' }); } } as unknown as PlacesSource;
   return { src, calls };
 }
 const mount = (src: PlacesSource): HTMLElement => {

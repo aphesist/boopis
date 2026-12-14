@@ -16,7 +16,9 @@ import { BUILT_IN, everyBot, isDraft, ruleRow } from '../settings/rule-parts';
 import examples from './examples.json';
 import { ledger, saveAnswers, savedAnswers, savedStep, saveStep, writeLedger } from './ledger';
 import { refreshPlanTitle, resumeReceipts } from './ledger-pages';
-import { needsSetup, ready, setupCard } from './place';
+import { openAddServer } from '../settings/computer-setup';
+import { openPair } from '../settings/computer-pair-flow';
+import { kindTiles, laterRow, otherCard, ready, setupCard, type Kind } from './place';
 import { morph } from '../../core/morph';
 import { assemble, clearRoom, flyIn, landed, landedAll, morphMark, wakeTeam } from './motion';
 import { tokenMs } from '../../core/dom';
@@ -38,16 +40,16 @@ interface State {
   step: BotsStep; you: string; goals: string[]; name: string | null; plan: string | null; error: string;
   places: ReadonlyArray<{ id: string; label: string; hint: string; recommended?: boolean; state?: string }>; names: { full: string | null; login: string | null };
   rules: readonly Rule[]; built: string;
-  /** This computer's setup is open in the place card (it has no containers yet) */ setup: boolean;
+  /** which place's setup is open in the place card (8e to 8g) */ kind: Kind | null;
   /** the boopis bot is putting the team together (the host's propose-progress-event), and what it last said it does */ asking: number; proposing: ProposeProgress | null;
   /** O-X04: back after Later, the oo mark waits at the head before it becomes the bot */ back: boolean;
   /** Later was pressed at the greeting just now: the greeting stays, its card is answered, and one line follows it */ later: boolean;
   /** O-X01: the part stopped mid-way in an earlier launch; `asked` asks to pick up, `later` is Finish later's one line */ resume: 'asked' | 'later' | null;
 }
-const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, rules: [], built: '', setup: false, asking: 0, proposing: null, back: false, later: false, resume: null };
+const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, rules: [], built: '', kind: null, asking: 0, proposing: null, back: false, later: false, resume: null };
 /** start the bot's part over from its greeting (Settings › General's "Start", the hand-off) */
 export function restartBots(step: BotsStep = 'greet'): void {
-  Object.assign(S, { step, you: '', goals: [], name: null, plan: null, built: '', setup: false, error: '', asking: 0, proposing: null, later: false, resume: null });
+  Object.assign(S, { step, you: '', goals: [], name: null, plan: null, built: '', kind: null, error: '', asking: 0, proposing: null, later: false, resume: null });
   saveStep(null, { goals: [], name: null, plan: null, planHash: null });   /* the plan and the name are asked again: the receipt keeps only the model */
 }
 /** the lab's way to put the conversation at a step with the board's answers */
@@ -105,8 +107,11 @@ async function exchange(src: OnboardingSource, redraw: () => void): Promise<stri
     case 'place': {
       S.places = await src.places();
       const box = data().places?.list.get().find((p) => p.kind === 'container');
-      if (S.setup && box) return time + you(S.you) + say('Good picks. Your bots need a computer to work on. Where should it be?') + setupCard(box);
-      return time + you(S.you) + say('Good picks. Your bots need a computer to work on. Where should it be?') +
+      const lead = time + you(S.you) + say('Good picks. Your bots need a computer to work on. Where should it be?');
+      /* the three places as equals and Later; a pick opens its setup under the tiles (stories 8a to 8g) */
+      if (data().places) return lead + '<div data-ob="place" style="display: flex; flex-direction: column; gap: var(--sp-3); width: 100%;">' + kindTiles(S.kind ?? undefined) +
+        (S.kind === 'here' && box ? setupCard(box) : S.kind === 'server' || S.kind === 'yours' ? otherCard(S.kind) : laterRow) + '</div>';
+      return lead +
         kit.html.askCard({ variant: 'choices', heading: true, ask: 'Where should your bots work?', something: false, foot: 'Change it any time in Settings, Bots.', choices: S.places.map((p) => ({ label: p.label, hint: p.hint, value: p.id })), attrs: { 'data-ob': 'place' } });
     }
     case 'name': {
@@ -231,15 +236,21 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
   };
   const next = (step: BotsStep, said: string): void => { S.step = step; S.you = said; S.error = ''; saveStep(step, { you: said, goals: S.goals, name: S.name, plan: S.plan }); void draw(); };
   const onTeam = (): void => { if (S.step === 'team') void draw(); };
+  let seen = new Set<string>(), pairing: ReturnType<typeof openPair> | null = null;
+  const stopPair = (): void => { pairing?.(); pairing = null; };
   /* the place is kept before the conversation goes on; a refusal is said and the card stays */
   const answerPlace = (id: string, label: string): void => {
     void Promise.resolve(src.answer('place', id)).then(() => next('name', label), (err: unknown) => { emit('hx:notify', { text: err instanceof Error ? err.message : 'That did not work' }); void draw(); });
   };
   /* the containers came up while their setup was open: that is the answer; any other change redraws the setup's state */
   const onPlaces = (): void => {
-    if (S.step !== 'place' || !S.setup) return;
-    const c = data().places?.list.get().find((p) => p.kind === 'container');
-    if (c && ready(c)) { S.setup = false; answerPlace(c.id, c.label); } else void draw();
+    if (S.step !== 'place' || !S.kind) return;
+    const list = data().places?.list.get() ?? [];
+    const c = list.find((p) => p.kind === 'container');
+    if (S.kind === 'here') { if (c && ready(c)) { S.kind = null; answerPlace(c.id, c.label); } else void draw(); return; }
+    /* a server or a computer of yours that came while its setup was open, and answers, is the answer */
+    const fresh = list.find((p) => p.kind === 'server' && !seen.has(p.id) && p.state === 'ok' && (S.kind === 'yours') === !!p.yours);
+    if (fresh) { S.kind = null; stopPair(); answerPlace(fresh.id, fresh.label); }
   };
   const offs = [src.setup.subscribe((p) => { if (S.step === 'name' && !followSetup(box, p)) void draw(); }), followBuild(data().teamPlans, onTeam), data().teamPlans?.subscribe(onTeam), data().places?.list.subscribe(onPlaces),
     src.proposing?.((e) => { S.proposing = e; onTeam(); }), data().bots.subscribe((ev) => { if (ev.type === 'bot-created' && S.step === 'team') newborn(ev.bot); })];
@@ -276,14 +287,27 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     if (card === 'what' && t.closest('[data-tiles-act]')) { next('goals', 'Got it'); return; }
     if (card === 'goals' && t.closest('[data-tiles-act]:not([aria-disabled="true"])')) { void src.answer('goals', S.goals); next('place', S.goals.join(', ')); return; }
     if (card === 'place' && ch) {
-      if (needsSetup(S.places.find((p) => p.id === v)?.state) && data().places) { S.setup = true; void draw(); return; }
       answerPlace(v, label); return;
+    }
+    if (card === 'place' && !ch) {
+      const k = t.closest<HTMLElement>('[data-lab-kinds] [data-value]')?.dataset['value'];
+      if (k === 'here' || k === 'server' || k === 'yours') {
+        stopPair(); S.kind = k === S.kind ? null : k; seen = new Set((data().places?.list.get() ?? []).map((p) => p.id));
+        const c = data().places?.list.get().find((p) => p.kind === 'container');
+        if (S.kind === 'here' && c && ready(c)) { S.kind = null; answerPlace(c.id, c.label); return; }
+        const places = data().places;
+        if (S.kind === 'yours' && places) pairing = openPair(places, true);
+        void draw(); return;
+      }
+      if (v === 'later') { stopPair(); S.kind = null; next('name', 'Later'); return; }
     }
     if (card === 'place-setup') {
       const act = t.closest<HTMLElement>('[data-computer]')?.dataset['computer'];
       if (act === 'install') void data().places?.installRuntime().catch((err: unknown) => { emit('hx:notify', { text: err instanceof Error ? err.message : 'That did not work' }); });
       else if (act === 'check') void data().places?.checkRuntime().catch(() => undefined);
-      else if (v === 'later') { S.setup = false; next('name', 'Later'); }
+      else if (v === 'later') { stopPair(); S.kind = null; next('name', 'Later'); }
+      else if (v === 'check') { const pl = data().places; if (pl) openAddServer(pl, undefined, box.querySelector<HTMLInputElement>('[data-ob-host]')?.value ?? ''); }
+      else if (t.closest('[data-pair-other]')) pairing?.other();
       return;
     }
     if (card === 'name' && ch) {

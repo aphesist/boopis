@@ -1,41 +1,60 @@
-//! The code's window, the exchange with fixed vectors, the binding to both certificates, and what a peer may send.
+//! The pairing window, the code with fixed vectors, the binding to both certificates and keys, and what a peer may send.
 
 use std::fmt::Write as _;
-use std::sync::Mutex as StdMutex;
 
-use rand_core::{CryptoRng, RngCore};
 use tokio::io::AsyncWriteExt;
 
-use crate::places::pair::proto::{Role, start, tag, tag_key, tag_ok};
-use crate::places::pair::window::{LIFE_MS, Refusal, WRONG_MAX, Window, clean, new_code};
+use crate::places::pair::proto::{Order, Role, Sas, code_of, commitment};
+use crate::places::pair::window::{ENDED_MAX, LIFE_MS, Refusal, Window};
 use crate::places::pair::wire::{Bad, Grant, MAX_FRAME, Offer, read_frame, write_frame};
 
-/// A random source that is the same every run, for vectors.
-struct Fixed(u64);
-
-impl RngCore for Fixed {
-    fn next_u32(&mut self) -> u32 {
-        (self.next_u64() >> 32) as u32
-    }
-    fn next_u64(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-    fn fill_bytes(&mut self, dest: &mut [u8]) {
-        for chunk in dest.chunks_mut(8) {
-            let n = self.next_u64().to_le_bytes();
-            chunk.copy_from_slice(&n[..chunk.len()]);
-        }
-    }
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand_core::Error> {
-        self.fill_bytes(dest);
-        Ok(())
-    }
+#[test]
+fn an_attempt_lives_two_minutes() {
+    let mut w = Window::open(1_000);
+    assert!(!w.closed(1_000 + LIFE_MS - 1));
+    assert_eq!(w.begin(1_000 + LIFE_MS - 1), Ok(()));
+    let mut w = Window::open(1_000);
+    assert!(w.closed(1_000 + LIFE_MS));
+    assert_eq!(w.begin(1_000 + LIFE_MS), Err(Refusal::Closed));
 }
-impl CryptoRng for Fixed {}
+
+#[test]
+fn one_attempt_at_a_time_and_an_ended_one_gives_the_next_its_two_minutes() {
+    let mut w = Window::open(0);
+    assert_eq!(w.begin(1), Ok(()));
+    assert_eq!(
+        w.begin(2),
+        Err(Refusal::Busy),
+        "no second attempt while one goes"
+    );
+    assert!(w.end(100_000));
+    assert!(
+        !w.closed(100_000 + LIFE_MS - 1),
+        "the next has its own two minutes"
+    );
+    assert!(w.closed(100_000 + LIFE_MS));
+    assert_eq!(w.begin(100_001), Ok(()));
+}
+
+#[test]
+fn three_ended_attempts_close_the_window() {
+    let mut w = Window::open(0);
+    for i in 1..=ENDED_MAX {
+        assert!(w.begin(u64::from(i)).is_ok());
+        assert_eq!(w.end(u64::from(i)), i < ENDED_MAX);
+    }
+    assert_eq!(w.ended(), ENDED_MAX);
+    assert!(w.closed(10));
+    assert_eq!(w.begin(10), Err(Refusal::Closed));
+}
+
+#[test]
+fn a_pair_closes_the_window() {
+    let mut w = Window::open(0);
+    w.begin(1).unwrap();
+    w.succeed();
+    assert_eq!(w.begin(2), Err(Refusal::Closed));
+}
 
 fn hex(b: &[u8]) -> String {
     b.iter().fold(String::new(), |mut s, x| {
@@ -44,133 +63,147 @@ fn hex(b: &[u8]) -> String {
     })
 }
 
-#[test]
-fn a_code_lives_two_minutes() {
-    let mut w = Window::open(1_000, "123456".into());
-    assert_eq!(w.code(1_000 + LIFE_MS - 1), Some("123456"));
-    assert_eq!(w.begin(1_000 + LIFE_MS - 1), Ok("123456".to_owned()));
-    let mut w = Window::open(1_000, "123456".into());
-    assert_eq!(w.code(1_000 + LIFE_MS), None);
-    assert_eq!(w.begin(1_000 + LIFE_MS), Err(Refusal::Closed));
-    assert!(w.closed(1_000 + LIFE_MS));
-}
+const FPS: ([u8; 32], [u8; 32]) = ([1u8; 32], [2u8; 32]);
 
+/// The code is a function of the secret, both fingerprints, and each end's key and nonce: fixed inputs, the same six digits.
 #[test]
-fn a_code_serves_one_try_and_a_wrong_one_spends_it() {
-    let mut w = Window::open(0, "111111".into());
-    assert_eq!(w.begin(1), Ok("111111".to_owned()));
+fn the_code_has_a_fixed_vector_and_every_input_changes_it() {
+    let (this, lent) = (([3u8; 32], [4u8; 16]), ([5u8; 32], [6u8; 16]));
+    let code = code_of(&[7u8; 32], &FPS, &this, &lent);
+    assert_eq!(code, VECTOR_CODE);
+    assert_eq!(hex(&commitment(&this.1, &this.0)), VECTOR_COMMIT);
     assert_eq!(
-        w.begin(2),
-        Err(Refusal::Busy),
-        "no second try while one is going"
+        code_of(&[7u8; 32], &FPS, &this, &lent),
+        code,
+        "the same every time"
     );
-    assert!(w.fail(3, "222222".into()));
-    assert_eq!(w.code(4), Some("222222"), "a fresh code after a wrong try");
-    assert_eq!(w.begin(5), Ok("222222".to_owned()));
+    assert_ne!(code_of(&[8u8; 32], &FPS, &this, &lent), code, "the secret");
+    assert_ne!(
+        code_of(&[7u8; 32], &([9u8; 32], FPS.1), &this, &lent),
+        code,
+        "this certificate"
+    );
+    assert_ne!(
+        code_of(&[7u8; 32], &(FPS.0, [9u8; 32]), &this, &lent),
+        code,
+        "the lent certificate"
+    );
+    assert_ne!(
+        code_of(&[7u8; 32], &FPS, &([9u8; 32], this.1), &lent),
+        code,
+        "this key"
+    );
+    assert_ne!(
+        code_of(&[7u8; 32], &FPS, &(this.0, [9u8; 16]), &lent),
+        code,
+        "this nonce"
+    );
+    assert_ne!(
+        code_of(&[7u8; 32], &FPS, &this, &([9u8; 32], lent.1)),
+        code,
+        "the lent key"
+    );
+    assert_ne!(
+        code_of(&[7u8; 32], &FPS, &this, &(lent.0, [9u8; 16])),
+        code,
+        "the lent nonce"
+    );
+    assert!(code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()));
+}
+
+const VECTOR_CODE: &str = "885424";
+const VECTOR_COMMIT: &str = "ae6259bc1ead199977efee6e776c724862a2f3d73149bbb08493ddc422a72f79";
+
+/// Run both halves in the order the wire has: commit, the lent reveal, this reveal.
+fn run(this_fp: ([u8; 32], [u8; 32]), lent_fp: ([u8; 32], [u8; 32])) -> (String, String) {
+    let mut a = Sas::new(Role::This, this_fp.0, this_fp.1).unwrap();
+    let mut b = Sas::new(Role::Lent, lent_fp.0, lent_fp.1).unwrap();
+    b.take_commit(&a.commit()).unwrap();
+    a.take_reveal(&b.reveal().unwrap()).unwrap();
+    b.take_reveal(&a.reveal().unwrap()).unwrap();
+    (a.code().unwrap(), b.code().unwrap())
 }
 
 #[test]
-fn three_wrong_tries_close_the_window() {
-    let mut w = Window::open(0, "000001".into());
-    for i in 1..=WRONG_MAX {
-        assert!(w.begin(u64::from(i)).is_ok());
-        let open = w.fail(u64::from(i), format!("00000{}", i + 1));
-        assert_eq!(open, i < WRONG_MAX);
+fn both_ends_show_the_same_code_when_nothing_is_between_them() {
+    for _ in 0..20 {
+        let (a, b) = run(FPS, FPS);
+        assert_eq!(a, b);
+        assert!(a.len() == 6 && a.bytes().all(|c| c.is_ascii_digit()), "{a}");
     }
-    assert!(w.closed(10));
-    assert_eq!(w.code(10), None);
-    assert_eq!(w.begin(10), Err(Refusal::Closed));
 }
 
 #[test]
-fn a_pair_closes_the_window_and_keeps_no_code() {
-    let mut w = Window::open(0, "424242".into());
-    w.begin(1).unwrap();
-    w.succeed();
-    assert_eq!(w.begin(2), Err(Refusal::Closed));
-    assert!(
-        !format!("{w:?}").contains("424242"),
-        "nothing of the code is kept"
+fn a_swapped_certificate_shows_another_code_on_each_side() {
+    let (a, b) = run(FPS, (FPS.0, [9u8; 32]));
+    assert_ne!(a, b, "a relay's certificate toward the lent computer");
+    let (a, b) = run(FPS, ([9u8; 32], FPS.1));
+    assert_ne!(a, b, "a relay's certificate toward this computer");
+}
+
+#[test]
+fn a_relay_that_swaps_keys_shows_the_two_people_different_codes() {
+    // the relay holds a half toward each end; this end and the lent end never see each other's key
+    let mut this = Sas::new(Role::This, FPS.0, FPS.1).unwrap();
+    let mut lent = Sas::new(Role::Lent, FPS.0, FPS.1).unwrap();
+    let mut toward_lent = Sas::new(Role::This, FPS.0, FPS.1).unwrap();
+    let mut toward_this = Sas::new(Role::Lent, FPS.0, FPS.1).unwrap();
+    toward_this.take_commit(&this.commit()).unwrap();
+    lent.take_commit(&toward_lent.commit()).unwrap();
+    toward_lent.take_reveal(&lent.reveal().unwrap()).unwrap();
+    this.take_reveal(&toward_this.reveal().unwrap()).unwrap();
+    toward_this.take_reveal(&this.reveal().unwrap()).unwrap();
+    lent.take_reveal(&toward_lent.reveal().unwrap()).unwrap();
+    assert_ne!(this.code().unwrap(), lent.code().unwrap());
+}
+
+#[test]
+fn a_responder_that_reveals_before_the_commitment_is_refused() {
+    let mut lent = Sas::new(Role::Lent, FPS.0, FPS.1).unwrap();
+    assert_eq!(
+        lent.reveal(),
+        Err(Order::Early),
+        "no reveal before it holds the commitment"
+    );
+    let mut this = Sas::new(Role::This, FPS.0, FPS.1).unwrap();
+    let mut other = Sas::new(Role::Lent, FPS.0, FPS.1).unwrap();
+    other.take_commit(&[0u8; 32]).unwrap();
+    let early = other.reveal().unwrap();
+    assert_eq!(
+        this.take_reveal(&early),
+        Err(Order::Early),
+        "this computer has not committed yet"
+    );
+    assert_eq!(
+        this.reveal(),
+        Err(Order::Early),
+        "and reveals nothing before the lent one did"
     );
 }
 
 #[test]
-fn codes_are_six_digits_and_typed_codes_are_cleaned() {
-    for _ in 0..50 {
-        let c = new_code().unwrap();
-        assert!(c.len() == 6 && c.bytes().all(|b| b.is_ascii_digit()), "{c}");
-    }
-    assert_eq!(clean("418 207").as_deref(), Some("418207"));
-    assert_eq!(clean(" 000001 ").as_deref(), Some("000001"));
-    for bad in ["", "12345", "1234567", "12a456", "４１８２０７"] {
-        assert_eq!(clean(bad), None, "{bad}");
-    }
-}
-
-/// Both ends with the same code and fixed randomness: the messages and the key are the same every run.
-#[test]
-fn the_exchange_has_fixed_vectors_and_both_ends_get_one_key() {
-    let (a, ma) = start(Role::This, "418207", Fixed(1));
-    let (b, mb) = start(Role::Lent, "418207", Fixed(2));
-    assert_eq!((ma.len(), mb.len()), (33, 33));
-    let (ka, kb) = (a.finish(&mb).unwrap(), b.finish(&ma).unwrap());
-    assert_eq!(ka, kb);
-    assert_eq!(hex(&ma), VECTOR_A, "this computer's message");
-    assert_eq!(hex(&mb), VECTOR_B, "the lent computer's message");
-    assert_eq!(hex(&ka), VECTOR_KEY, "the shared key");
-    let (fa, fb) = ([7u8; 32], [9u8; 32]);
-    let k = tag_key(&ka, &fa, &fb);
-    assert!(tag_ok(&k, Role::This, &tag(&k, Role::This)));
-    assert!(
-        !tag_ok(&k, Role::Lent, &tag(&k, Role::This)),
-        "a tag is for one role"
+fn a_reveal_that_does_not_open_the_commitment_is_refused() {
+    let mut this = Sas::new(Role::This, FPS.0, FPS.1).unwrap();
+    let mut lent = Sas::new(Role::Lent, FPS.0, FPS.1).unwrap();
+    lent.take_commit(&this.commit()).unwrap();
+    this.take_reveal(&lent.reveal().unwrap()).unwrap();
+    let mut chosen = this.reveal().unwrap();
+    chosen[40] ^= 1;
+    assert_eq!(
+        lent.take_reveal(&chosen),
+        Err(Order::Broken),
+        "a key picked after the fact"
     );
-}
-
-const VECTOR_A: &str = "416c3f665a2e6790f4d669940962e94fa9f898a8a7ac3cc11da9164b24de810f91";
-const VECTOR_B: &str = "42b0bfb4e317ff1b3a73e1a5039a3475a735b0832d38a567a52ac7818e86ae3eec";
-const VECTOR_KEY: &str = "0372e7d40ad370e9b7132a1e308a33b3aaabadc0d29d27dff3f363c945620909";
-
-#[test]
-fn a_wrong_code_gives_another_key_and_its_tag_fails() {
-    let (a, ma) = start(Role::This, "418207", Fixed(1));
-    let (b, mb) = start(Role::Lent, "418208", Fixed(2));
-    let (ka, kb) = (a.finish(&mb).unwrap(), b.finish(&ma).unwrap());
-    assert_ne!(ka, kb);
-    let fp = ([1u8; 32], [2u8; 32]);
-    let (ta, tb) = (tag_key(&ka, &fp.0, &fp.1), tag_key(&kb, &fp.0, &fp.1));
-    assert!(!tag_ok(&tb, Role::This, &tag(&ta, Role::This)));
-}
-
-#[test]
-fn the_tags_are_bound_to_both_certificates() {
-    let (a, ma) = start(Role::This, "418207", Fixed(1));
-    let (b, mb) = start(Role::Lent, "418207", Fixed(2));
-    let (ka, kb) = (a.finish(&mb).unwrap(), b.finish(&ma).unwrap());
-    let (this, lent, other) = ([1u8; 32], [2u8; 32], [3u8; 32]);
-    let sent = tag(&tag_key(&ka, &this, &lent), Role::This);
-    assert!(
-        tag_ok(&tag_key(&kb, &this, &lent), Role::This, &sent),
-        "the same certificates pass"
+    assert_eq!(
+        lent.take_reveal(&chosen[..40]),
+        Err(Order::Broken),
+        "a reveal of another length"
     );
-    assert!(
-        !tag_ok(&tag_key(&kb, &other, &lent), Role::This, &sent),
-        "a swapped client certificate fails"
+    assert_eq!(lent.take_commit(&[0u8; 31]), Err(Order::Broken));
+    assert_eq!(
+        Sas::new(Role::Lent, FPS.0, FPS.1).unwrap().code(),
+        Err(Order::Early)
     );
-    assert!(
-        !tag_ok(&tag_key(&kb, &this, &other), Role::This, &sent),
-        "a swapped server certificate fails"
-    );
-}
-
-#[test]
-fn a_message_that_is_not_one_gives_no_key() {
-    let (a, _) = start(Role::This, "418207", Fixed(1));
-    assert!(a.finish(&[0u8; 200]).is_none(), "too long");
-    let (a, _) = start(Role::This, "418207", Fixed(1));
-    assert!(a.finish(&[]).is_none());
-    let (a, _) = start(Role::This, "418207", Fixed(1));
-    assert!(a.finish(&[0xFF; 33]).is_none());
 }
 
 #[tokio::test]
@@ -266,15 +299,21 @@ fn a_grant_is_one_ed25519_key_and_nothing_else() {
 /// Bytes of every shape through the parsers: none may panic.
 #[test]
 fn a_peer_s_bytes_never_panic_a_parser() {
-    let rng = StdMutex::new(Fixed(77));
+    let mut seed = 77u64;
     for n in 0..400usize {
-        let mut b = vec![0u8; n % 200];
-        rng.lock().unwrap().fill_bytes(&mut b);
+        let b: Vec<u8> = (0..n % 200)
+            .map(|_| {
+                seed = seed
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                (seed >> 56) as u8
+            })
+            .collect();
         let _ = serde_json::from_slice::<Offer>(&b).map(|o| o.checked());
         let _ = serde_json::from_slice::<Grant>(&b).map(|g| g.checked());
-        if n % 20 == 0 {
-            let _ = start(Role::This, "000000", Fixed(1)).0.finish(&b);
-        }
+        let mut lent = Sas::new(Role::Lent, FPS.0, FPS.1).unwrap();
+        let _ = lent.take_commit(&b);
+        let _ = lent.take_reveal(&b);
     }
     for text in [
         "{}",

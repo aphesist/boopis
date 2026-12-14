@@ -570,6 +570,7 @@ async fn a_new_bot_takes_the_default_once_and_the_main_bot_keeps_its_own() {
 
 mod guard;
 mod lend;
+mod oshosts;
 mod pair;
 #[cfg(unix)]
 mod put;

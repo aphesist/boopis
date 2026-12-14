@@ -35,7 +35,8 @@ export interface PlacesDeps {
   useDefault(name: string): Promise<unknown>;
   setProject(name: string, folder: string | null): Promise<unknown>;
   discover(): Promise<unknown>;
-  pair(address: string | null, code: string, name: string | null): Promise<unknown>;
+  pair(address: string | null, name: string | null): Promise<unknown>;
+  pairing(action: string): Promise<unknown>;
   lend(action: string): Promise<unknown>;
   /** the host's place-changed event; returns how to stop listening */
   onChanged(cb: () => void): () => void;
@@ -81,7 +82,7 @@ export function botPlaceFrom(v: unknown): BotPlace | null {
 /** the lend screen as the host says it; a field it did not send is empty */
 function lendFrom(v: unknown): LendState {
   const o = (v && typeof v === 'object' ? v : {}) as Obj;
-  return { on: o['on'] === true, open: o['open'] === true, code: str(o['code']), peer: str(o['peer']), wrong: typeof o['wrong'] === 'number' ? o['wrong'] : 0, paired: str(o['paired']), port: typeof o['port'] === 'number' ? o['port'] : null, ssh: str(o['ssh']) ?? '' };
+  return { on: o['on'] === true, open: o['open'] === true, code: str(o['code']), peer: str(o['peer']), ended: typeof o['ended'] === 'number' ? o['ended'] : 0, paired: str(o['paired']), port: typeof o['port'] === 'number' ? o['port'] : null, ssh: str(o['ssh']) ?? '' };
 }
 
 export function placesSource(d: PlacesDeps): PlacesSource {
@@ -174,7 +175,13 @@ export function placesSource(d: PlacesDeps): PlacesSource {
       try { got = await d.discover(); } catch (e) { throw why(e); }
       return (Array.isArray(got) ? got : []).flatMap((x) => { const o = (x && typeof x === 'object' ? x : {}) as Obj, name = str(o['name']), address = str(o['address']); return name && address ? [{ name, address }] : []; });
     },
-    pair: (address, code, name) => one(() => d.pair(address, code, name)),
+    pair: (address, name) => one(() => d.pair(address, name)),
+    pairing: async (action) => {
+      let got: unknown;
+      try { got = await d.pairing(action); } catch (e) { throw why(e); }
+      const o = (got && typeof got === 'object' ? got : {}) as Obj, step = o['step'];
+      return { step: step === 'connecting' || step === 'code' ? step : 'idle', code: str(o['code']) };
+    },
     lend: async (action) => {
       let got: unknown;
       try { got = await d.lend(action); } catch (e) { throw why(e); }

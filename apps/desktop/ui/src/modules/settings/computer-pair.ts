@@ -1,5 +1,5 @@
 /* Settings › General › A computer of yours (stories v7/bots-computer-setup 7a to 7g, 8g; ADR-0067, spec 2d): the steps on this computer,
-   the lend screen on the other, and the code both show. The stories' own words; a line no story draws is not written here. */
+   the lend screen on the other, and the code both show, which the people compare. The stories' own words; a line no story draws is not written here. */
 import { kit } from '@boopis/ui';
 import { esc } from './rows';
 
@@ -12,13 +12,11 @@ export interface PairValues {
   peer?: string;
   /** six digits */
   code?: string;
-  /** 7c on this computer: the code is typed here, in a field */
-  typing?: boolean;
   /** 7f: what was typed */
   address?: string;
   /** 7g: the name on the tailnet to offer, when there is one */
   tailnet?: string;
-  /** 7c: the pairing is under way */
+  /** 7c: no code yet; "They match" waits for it */
   busy?: boolean;
 }
 
@@ -60,9 +58,7 @@ export function pairBody(step: PairStep, v: PairValues = {}): string {
   switch (step) {
     case 'wait': return p('A Mac mini, an old laptop: any computer of yours that stays on. boopis on it sets it up for you.') + YOURS_STEPS + WAITING;
     case 'lend': return p('Bots from ' + peer + ' will work here. boopis will:') + steps([{ label: 'Turn on SSH', sub: 'So ' + peer + ' can reach this computer' }]) + p('Your system will ask for your password.');
-    case 'code-here': return p(CHECK('the ' + (v.name ?? ''))) + (v.typing
-      ? kit.html.field({ id: 'hx-pair-code', ariaLabel: CHECK('the ' + (v.name ?? '')), value: v.code ?? '', attrs: { 'data-pair': 'code', inputmode: 'numeric', autocomplete: 'off', spellcheck: 'false', maxlength: '7' } })
-      : code(v));
+    case 'code-here': return p(CHECK('the ' + (v.name ?? ''))) + code(v);
     case 'code-there': return p(CHECK(peer)) + code(v);
     case 'address': case 'tailnet': return byAddress(step === 'tailnet' ? { ...v, tailnet: v.tailnet ?? '' } : v);
   }

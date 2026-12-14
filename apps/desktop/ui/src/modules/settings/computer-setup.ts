@@ -84,10 +84,10 @@ export function serverDialog(step: ServerStep, v: ServerValues = {}, id = 'hx-ad
 }
 
 /** open the add dialog over the app; returns how to close it */
-export function openAddServer(src: PlacesSource, again?: { place: Place; step: 'key-wrong' | 'install' | 'update' }): () => void {
+export function openAddServer(src: PlacesSource, again?: { place: Place; step: 'key-wrong' | 'install' | 'update' }, address?: string): () => void {
   const over = document.createElement('div');
   over.className = 'hx-add-server';
-  const vals: ServerValues = again ? { name: again.place.label } : {};
+  const vals: ServerValues = again ? { name: again.place.label } : address ? { address } : {};
   let added: Place | null = again?.place ?? null;
   let stop = (): void => undefined;
   const close = (): void => { stop(); over.remove(); document.removeEventListener('keydown', key, true); };

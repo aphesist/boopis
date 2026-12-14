@@ -6,16 +6,13 @@
 //! - **A container here**: `terminal.backend: docker` with the engine's documented default image (`docker_image`), only when
 //!   `docker` or `podman` is on this computer and answers (the engine finds them in that order, `find_docker`). The image is
 //!   fetched once, before the first bot moves there, and the setup watch counts its layers.
-//! - **A server**: `terminal.backend: ssh` with `ssh_host`, `ssh_user`, `ssh_port` and `ssh_key`. The engine runs OpenSSH
-//!   with `BatchMode=yes`, so a key is the only way in (no password); it checks host keys with `StrictHostKeyChecking=accept-new`
-//!   against the OS user's own `known_hosts`. Its file tools run on the server too (every file operation is a shell command
-//!   through the same backend). The bot works in the server's folder (`terminal.cwd`, `~` by default); its own project folder
-//!   on this computer is kept here and given back when it comes home.
+//! - **A server**: `terminal.backend: ssh` with `ssh_host`, `ssh_user`, `ssh_port` and `ssh_key`. The engine runs OpenSSH with
+//!   `BatchMode=yes` (a key is the only way in) and `accept-new` against the OS user's `known_hosts`, where `oshosts.rs` puts the
+//!   pinned keys first. The bot works in the server's folder (`terminal.cwd`, `~`); its project folder here is given back at home.
 //!
-//! The record is `<root>/boopis/places.json` (a governance file no bot may write); a key boopis makes is kept in the secret
-//! store (`boopis.places`, the server's id) and in `<root>/boopis/places/keys/<id>` for the engine to read (it takes a key
-//! file, nothing else), a path no tool of a bot may read. Host keys are trusted on first use: the person sees the fingerprint
-//! and says yes, and a later test that meets another key is refused.
+//! The record is `<root>/boopis/places.json` (a governance file no bot may write); a key boopis makes is kept in the secret store
+//! (`boopis.places`) and in `<root>/boopis/places/keys/<id>` for the engine to read, a path no tool of a bot may read. Host keys
+//! are trusted on first use: the person sees the fingerprint and says yes, and a later test that meets another key is refused.
 
 mod adopt;
 mod assign;
@@ -27,6 +24,7 @@ mod form;
 pub mod install;
 mod keys;
 pub mod lend;
+mod oshosts;
 pub mod pair;
 mod project;
 mod runtime;
@@ -41,7 +39,7 @@ pub use assign::assign;
 pub use form::{NewServer, check_new, id_for, split_address};
 pub use project::{PROJECT_MOUNT, check_project};
 pub use view::{ContainerState, offerable, usable, view};
-pub use yours::Paired;
+pub use yours::{Paired, Pairing};
 #[cfg(test)]
 pub(in crate::places) mod tests;
 
@@ -444,6 +442,7 @@ pub struct Places {
     runs: Arc<setup::Runs>,
     tunnels: Arc<tunnel::Tunnels>,
     lend: lend::Lend,
+    pairing: Arc<Pairing>,
     bundle: std::sync::OnceLock<PathBuf>,
 }
 
@@ -495,6 +494,7 @@ impl Places {
                 crate::config::Limits::default(),
             )),
             lend: lend::Lend::new(lend::Env::system(), ssh),
+            pairing: Arc::default(),
             bundle: std::sync::OnceLock::new(),
         }
     }

@@ -43,9 +43,15 @@ export interface Place {
 /** a lent computer found on the local network */
 export interface Found { name: string; address: string }
 
-/** this computer's lend screen: `open` while its window waits, `code` while one is valid (six digits), `peer` once a computer proved the code
-    and waits for the person's answer, `wrong` tries so far, `paired` the name of the computer just paired, `ssh` how turning SSH on went */
-export interface LendState { on: boolean; open: boolean; code: string | null; peer: string | null; wrong: number; paired: string | null; port: number | null; ssh: string }
+/** this computer's lend screen: `open` while its window waits, `code` (six digits) once a computer asked and both revealed, `peer` the computer that asked,
+    `ended` attempts that ended without a pair, `paired` the name of the computer just paired, `ssh` how turning SSH on went */
+export interface LendState { on: boolean; open: boolean; code: string | null; peer: string | null; ended: number; paired: string | null; port: number | null; ssh: string }
+
+/** this computer's side of the pairing that runs: `code` (six digits) once both revealed */
+export interface PairState { step: 'idle' | 'connecting' | 'code'; code: string | null }
+
+/** what this computer's side is told: the codes match (yes) or not (no), or stop */
+export type PairAction = 'state' | 'yes' | 'no' | 'cancel';
 
 /** what the lend screen is told: the person said yes (opens it), the codes match (yes) or not (no), close the window, or turn lending off (every key out) */
 export type LendAction = 'open' | 'state' | 'yes' | 'no' | 'close' | 'off';
@@ -102,8 +108,10 @@ export interface PlacesSource {
   checkRuntime(): Promise<void>;
   /** the lent computers on this network now (the host listens a few seconds) */
   discover(): Promise<readonly Found[]>;
-  /** pair with a lent computer by the code typed here, at `address` or the one found; `name` is what the person calls it. Resolves with its place */
-  pair(address: string | null, code: string, name: string | null): Promise<Place>;
+  /** pair with a lent computer at `address` or the one found; `name` is what the person calls it. Resolves with its place once both people said the codes match */
+  pair(address: string | null, name: string | null): Promise<Place>;
+  /** this side of that pairing: the code once there is one, and the person's answer to it */
+  pairing(action: PairAction): Promise<PairState>;
   /** this computer's lend screen (7b, 7d) */
   lend(action: LendAction): Promise<LendState>;
   /** where the bot works and what it keeps */

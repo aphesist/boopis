@@ -673,13 +673,13 @@ export const commands = {
 	/**  The lent computers on this network now: `[{name, address, port}]`, after a few seconds of listening. */
 	placeDiscover: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_discover", undefined, options),
 	/**
-	 *  Pair with a lent computer by the code the person typed, at `address` or the one found on the network, under `name` when the
-	 *  person gave one. Returns its place.
+	 *  Pair with a lent computer, at `address` or the one found on the network, under `name` when the person gave one: `start` runs it
+	 *  until it ends and returns its place; `state` (`{step, code}`), `yes` and `no` (the codes match or not), `cancel` answer at once.
 	 */
-	placePair: (address: string | null, code: string, name: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_pair", { address, code, name }, options),
+	placePair: (action: string, address: string | null, name: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_pair", { action, address, name }, options),
 	/**
 	 *  This computer's lend screen: `open` (the person said yes), `state`, `yes` and `no` (the codes match or not), `close` (the
-	 *  window), `off` (close it and take every key out). Returns `{on, open, code, peer, wrong, paired, ssh}`.
+	 *  window), `off` (close it and take every key out). Returns `{on, open, code, peer, ended, paired, ssh}`.
 	 */
 	placeLend: (action: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_lend", { action }, options),
 	/**

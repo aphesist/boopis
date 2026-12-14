@@ -148,3 +148,66 @@ fn the_adapter_is_read_from_what_each_system_prints() {
         );
     }
 }
+
+fn text(steps: &[crate::places::install::Step]) -> String {
+    steps
+        .iter()
+        .map(|s| format!("{} {}", s.program, s.args.join(" ")))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn windows_puts_an_administrator_s_key_in_the_administrators_file_with_the_acl_openssh_requires() {
+    let steps = os::admin_add("ssh-ed25519", super::ED).unwrap();
+    assert_eq!((steps.len(), steps[0].program.as_str()), (1, "powershell"));
+    let all = text(&steps);
+    for want in [
+        "-Verb RunAs",
+        "ProgramData",
+        "administrators_authorized_keys",
+        "restrict ssh-ed25519",
+        &format!("boopis:{}", keys::tag_of(super::ED)),
+        "icacls.exe $f /inheritance:r",
+        "SYSTEM:F",
+        "Administrators:F",
+        "exit $p.ExitCode",
+    ] {
+        assert!(all.contains(want), "{want} in {all}");
+    }
+}
+
+#[test]
+fn windows_takes_a_key_or_all_of_them_out_of_that_file_and_sets_the_acl_again() {
+    let one = text(&os::admin_remove(Some("0123abcd")).unwrap());
+    assert!(
+        one.contains("boopis:0123abcd") && one.contains("icacls.exe"),
+        "{one}"
+    );
+    let all = text(&os::admin_remove(None).unwrap());
+    assert!(
+        all.contains("' boopis:'") || all.contains("boopis:"),
+        "{all}"
+    );
+    assert!(all.contains("administrators_authorized_keys") && all.contains("/inheritance:r"));
+}
+
+#[test]
+fn nothing_but_plain_words_from_a_peer_reaches_a_windows_command() {
+    assert!(os::admin_add("ssh-ed25519", "AAAA'; calc; '").is_none());
+    assert!(os::admin_add("ssh-ed25519 -x", super::ED).is_none());
+    assert!(os::admin_add("", super::ED).is_none());
+    assert!(os::admin_add("ssh-ed25519", &"A".repeat(5000)).is_none());
+    assert!(os::admin_remove(Some("a'; calc")).is_none());
+}
+
+#[test]
+fn an_administrator_is_known_by_the_group_the_system_lists() {
+    assert!(os::in_admins(
+        "BUILTIN\\Administrators  Alias  S-1-5-32-544  Group used for deny only"
+    ));
+    assert!(!os::in_admins(
+        "BUILTIN\\Users  Alias  S-1-5-32-545  Mandatory group"
+    ));
+    assert!(!os::in_admins(""));
+}
