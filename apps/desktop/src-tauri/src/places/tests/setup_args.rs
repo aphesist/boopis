@@ -40,7 +40,7 @@ fn the_ssh_arguments_pin_the_host_key_and_forward_nothing() {
     let sha = args::sha256(b"x");
     for a in [
         args::upload_args(&s, kh, "setup.sh", &sha),
-        args::sudo_args(&s, kh, IMAGE, args::ENGINE_TAG, &sha),
+        args::sudo_args(&s, kh, IMAGE, args::ENGINE_TAG, &sha, &sha),
         args::cleanup_args(&s, kh),
     ] {
         let text = a.join(" ");
@@ -54,12 +54,16 @@ fn the_ssh_arguments_pin_the_host_key_and_forward_nothing() {
             "-i /k",
             "deploy@h",
             "-T",
+            "-a",
+            "-x",
+            "-F /dev/null",
+            "IdentitiesOnly=yes",
         ] {
             assert!(text.contains(want), "{want} in {text}");
         }
         assert!(!text.contains("accept-new") && !text.contains("PasswordAuthentication=yes"));
     }
-    let sudo = args::sudo_args(&s, kh, IMAGE, args::ENGINE_TAG, &sha)
+    let sudo = args::sudo_args(&s, kh, IMAGE, args::ENGINE_TAG, &sha, &sha)
         .last()
         .cloned()
         .unwrap();
@@ -67,11 +71,15 @@ fn the_ssh_arguments_pin_the_host_key_and_forward_nothing() {
     // the script's own checksum is checked again as the administrator, and the user and tag are plain words
     assert!(
         sudo.contains(&args::script_sha256())
-            && sudo.contains("--user deploy")
-            && sudo.contains("--tag v0.23.2"),
+            && sudo.contains("--user boopis")
+            && sudo.contains("--tag v0.23.2")
+            && sudo.contains(&format!("--commit {}", args::ENGINE_COMMIT))
+            && sudo.contains("exec setsid -w bash \"$file\" \"$@\" </dev/null"),
         "{sudo}"
     );
     assert!(sudo.contains(&format!("--plugin-sha256 {sha}")));
+    assert!(sudo.contains(&format!("--key-sha256 {sha}")));
+    assert_eq!(args::ENGINE_COMMIT.len(), 40);
     let up = args::upload_args(&s, kh, "plugin.tar", &sha)
         .last()
         .cloned()
@@ -220,4 +228,79 @@ fn the_plugin_goes_as_the_same_bytes_without_caches_or_tests() {
         .collect();
     names.sort();
     assert_eq!(names, ["plugin.yaml", "sub", "sub/a.py"]);
+}
+
+/// The arguments the app builds, for the e2e to run as they are (`tests/e2e/fixtures/setup_argv.json`): the e2e puts its own
+/// sshd's address, user, key and known-hosts file where the sentinels are. Refresh with `HX_UPDATE_FIXTURES=1`.
+#[test]
+fn the_argv_the_e2e_runs_is_the_one_built_here() {
+    let s = Server {
+        id: "server-b".into(),
+        name: "b".into(),
+        host: "bare.invalid".into(),
+        port: 65535,
+        user: "adminuser".into(),
+        key: Key::File {
+            path: "/keys/id".into(),
+        },
+        folder: "~".into(),
+        trusted: vec![],
+        seen: vec![],
+        tested: None,
+        set_up: None,
+    };
+    let kh = Path::new("/kh/known_hosts");
+    let sha = "0".repeat(64);
+    let built = serde_json::json!({
+        "script_sha256": args::script_sha256(),
+        "upload": args::upload_args(&s, kh, "setup.sh", &sha),
+        "sudo": args::sudo_args(&s, kh, IMAGE, args::ENGINE_TAG, &sha, &sha),
+        "check": crate::places::ssh::check_args(&s, kh),
+        "stopped": args::stopped_args(&s, kh),
+        "cleanup": args::cleanup_args(&s, kh),
+    });
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../tests/e2e/fixtures/setup_argv.json"
+    );
+    let text = serde_json::to_string_pretty(&built).unwrap() + "\n";
+    if std::env::var_os("HX_UPDATE_FIXTURES").is_some() {
+        std::fs::create_dir_all(std::path::Path::new(path).parent().unwrap()).unwrap();
+        std::fs::write(path, &text).unwrap();
+    }
+    let kept = std::fs::read_to_string(path).unwrap_or_default();
+    assert_eq!(
+        kept, text,
+        "run with HX_UPDATE_FIXTURES=1 to refresh {path}"
+    );
+}
+
+#[test]
+fn the_pinned_key_type_must_still_be_shown() {
+    use crate::places::setup::session::still_shown;
+    let trusted = parse_scan(&format!("h ssh-ed25519 {ED}\n"));
+    assert!(still_shown(&trusted, &format!("h ssh-ed25519 {ED}\n")));
+    // the same type with another key, and a scan with no key of that type, are both refused
+    assert!(!still_shown(&trusted, &format!("h ssh-ed25519 {OTHER}\n")));
+    assert!(!still_shown(
+        &trusted,
+        "h ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC\n"
+    ));
+    assert!(!still_shown(&trusted, ""));
+    assert!(!still_shown(&[], &format!("h ssh-ed25519 {ED}\n")));
+}
+
+#[tokio::test]
+async fn what_a_server_prints_is_bounded_per_line_and_in_all() {
+    use crate::places::setup::run::bounded_lines;
+    let got = Mutex::new(Vec::<String>::new());
+    let keep = |l: &str| got.lock().unwrap().push(l.to_owned());
+    let long = "x".repeat(100);
+    let text = format!("one\n{long}\ntwo\n{long}");
+    bounded_lines(text.as_bytes(), 10, 1000, &keep).await;
+    // the long lines are dropped whole, the rest read, and a last line with no end is read too
+    assert_eq!(*got.lock().unwrap(), ["one", "two"]);
+    got.lock().unwrap().clear();
+    bounded_lines("a\nb\nc\nd\n".as_bytes(), 10, 4, &keep).await;
+    assert_eq!(*got.lock().unwrap(), ["a", "b"]);
 }

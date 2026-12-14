@@ -7,20 +7,26 @@ use super::*;
 use crate::places::setup::run::{Exit, OnLine};
 use crate::places::setup::{Password, Remote, args};
 
-const PASSWORD: &str = "hunter2-correct-horse";
+pub(super) const PASSWORD: &str = "hunter2-correct-horse";
 
 #[derive(Debug, Clone)]
-struct Call {
-    args: Vec<String>,
-    input: Vec<u8>,
+pub(super) struct Call {
+    pub(super) args: Vec<String>,
+    pub(super) input: Vec<u8>,
 }
 
 /// `ssh` scripted: every call is kept; the one that runs the script prints `lines` and ends with `code`.
-struct FakeRemote {
+pub(super) struct FakeRemote {
     calls: Mutex<Vec<Call>>,
     lines: Vec<String>,
     code: i32,
     stderr: String,
+    /// the sudo run never ends by itself (a run that is under way)
+    hang: bool,
+    /// the sudo run fails to run at all, saying this
+    pub(super) error: Option<String>,
+    /// what the "has it stopped" asks answer, in turn (1: not yet); then 0
+    stopped: Mutex<Vec<i32>>,
 }
 
 impl FakeRemote {
@@ -30,6 +36,21 @@ impl FakeRemote {
             lines: lines.iter().map(|l| (*l).to_owned()).collect(),
             code,
             stderr: stderr.to_owned(),
+            hang: false,
+            error: None,
+            stopped: Mutex::default(),
+        })
+    }
+    /// A run that is under way and does not end by itself; `stopped` is what asking whether it has ended answers, in turn.
+    pub(super) fn under_way(stopped: &[i32]) -> Arc<Self> {
+        Arc::new(Self {
+            calls: Mutex::default(),
+            lines: vec![r#"{"stage":"engine","done":0,"total":3}"#.to_owned()],
+            code: 0,
+            stderr: String::new(),
+            hang: true,
+            error: None,
+            stopped: Mutex::new(stopped.iter().rev().copied().collect()),
         })
     }
     fn happy() -> Arc<Self> {
@@ -44,7 +65,10 @@ impl FakeRemote {
             "",
         )
     }
-    fn calls(&self) -> Vec<Call> {
+    fn unwrap_owned(this: Arc<Self>) -> Self {
+        Arc::try_unwrap(this).unwrap_or_else(|_| unreachable!())
+    }
+    pub(super) fn calls(&self) -> Vec<Call> {
         self.calls.lock().unwrap().clone()
     }
 }
@@ -66,30 +90,42 @@ impl Remote for FakeRemote {
             for l in &self.lines {
                 on_line(l);
             }
+            if let Some(e) = &self.error {
+                return Err(e.clone());
+            }
+            if self.hang {
+                std::future::pending::<()>().await;
+            }
             return Ok(Exit {
                 code: Some(self.code),
                 stderr: self.stderr.clone(),
             });
         }
+        let asks = args.last().is_some_and(|a| a.contains("boopis-setup.pid"));
+        let code = if asks {
+            self.stopped.lock().unwrap().pop().unwrap_or(0)
+        } else {
+            0
+        };
         Ok(Exit {
-            code: Some(0),
+            code: Some(code),
             stderr: String::new(),
         })
     }
 }
 
-struct Bare {
-    dir: tempfile::TempDir,
-    root: PathBuf,
-    plugin: PathBuf,
-    ssh: Arc<FakeSsh>,
-    remote: Arc<FakeRemote>,
-    events: Arc<Mutex<Vec<String>>>,
-    places: Arc<Places>,
+pub(super) struct Bare {
+    pub(super) dir: tempfile::TempDir,
+    pub(super) root: PathBuf,
+    pub(super) plugin: PathBuf,
+    pub(super) ssh: Arc<FakeSsh>,
+    pub(super) remote: Arc<FakeRemote>,
+    pub(super) events: Arc<Mutex<Vec<String>>>,
+    pub(super) places: Arc<Places>,
 }
 
 /// A server that was added with the key confirmed and passed its test.
-async fn bare(remote: Arc<FakeRemote>) -> Bare {
+pub(super) async fn bare(remote: Arc<FakeRemote>) -> Bare {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("engine");
     std::fs::create_dir_all(&root).unwrap();
@@ -130,16 +166,16 @@ async fn bare(remote: Arc<FakeRemote>) -> Bare {
     }
 }
 
-async fn set_up(b: &Bare) -> bool {
+pub(super) async fn set_up(b: &Bare) -> bool {
     let v = b.places.list(&b.root).await;
     v.iter().find(|p| p["id"] == "server-build-box").unwrap()["set_up"] == true
 }
 
-fn password() -> Password {
+pub(super) fn password() -> Password {
     Password::take(PASSWORD.to_owned()).unwrap()
 }
 
-async fn finish(b: &Bare) {
+pub(super) async fn finish(b: &Bare) {
     for _ in 0..200 {
         if b.places.setup_progress("server-build-box")["state"] != "running" {
             return;
@@ -161,9 +197,66 @@ fn files_hold(dir: &Path, needle: &str) -> bool {
     })
 }
 
-#[tokio::test(flavor = "current_thread")]
-async fn the_password_is_on_the_sudo_session_s_input_and_nowhere_else() {
-    let b = bare(FakeRemote::happy()).await;
+/// Run the test `name` again in a process of its own and expect it to pass there. A tracing subscriber installed while the
+/// other tests run in this process changes what `xai::tests::no_secret_reaches_a_log…` sees, so the log checks live apart.
+fn in_own_process(name: &str) -> bool {
+    if std::env::var_os("BOOPIS_LOG_TEST").is_some() {
+        return true;
+    }
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name, "--test-threads=1", "--nocapture"])
+        .env("BOOPIS_LOG_TEST", "1")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    // one test ran there: a name that matches nothing would pass with none
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("1 passed"),
+        "no such test: {name}"
+    );
+    false
+}
+
+/// Run `f` on a current-thread runtime with every log line it writes kept (this thread's subscriber, `with_default`).
+pub(super) fn logged<T>(f: impl std::future::Future<Output = T>) -> (T, String) {
+    let buf = Arc::new(Mutex::new(Vec::<u8>::new()));
+    let writer = buf.clone();
+    let sub = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_max_level(tracing::Level::TRACE)
+        .with_writer(move || Sink(writer.clone()))
+        .finish();
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let out = tracing::subscriber::with_default(sub, || {
+        // a call site another test thread met first, while no subscriber was there, is asked again
+        tracing::callsite::rebuild_interest_cache();
+        rt.block_on(f)
+    });
+    let text = String::from_utf8_lossy(&buf.lock().unwrap()).into_owned();
+    (out, text)
+}
+
+struct Sink(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Sink {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+async fn run_to_the_end(b: &Bare) {
     b.places
         .set_up_server(
             &b.root,
@@ -173,66 +266,84 @@ async fn the_password_is_on_the_sudo_session_s_input_and_nowhere_else() {
         )
         .await
         .unwrap();
-    finish(&b).await;
-    assert_eq!(b.places.setup_progress("server-build-box")["state"], "done");
-    let calls = b.remote.calls();
-    // two uploads, the sudo run, the cleanup
-    assert_eq!(calls.len(), 4, "{calls:?}");
-    for c in &calls {
-        let a = c.args.join(" ");
-        assert!(!a.contains(PASSWORD), "an argument holds it: {a}");
-        let has = String::from_utf8_lossy(&c.input).contains(PASSWORD);
-        assert_eq!(
-            has,
-            a.contains("sudo -S"),
-            "only the sudo run reads it: {a}"
-        );
-    }
-    // its whole input is the password and a newline
-    assert_eq!(calls[2].input, format!("{PASSWORD}\n").into_bytes());
-    for e in b.events.lock().unwrap().iter() {
-        assert!(!e.contains(PASSWORD), "an event holds it: {e}");
-    }
-    assert!(!logged_text().contains(PASSWORD), "a log line names it");
-    assert!(!files_hold(&b.root, PASSWORD), "a file holds it");
-    assert!(!files_hold(b.dir.path(), PASSWORD), "a file holds it");
-    assert!(set_up(&b).await);
+    finish(b).await;
 }
 
-/// What every `tracing` call in the setup's sources says: fields and words, none of them a password. (A subscriber in a
-/// test would make the engine tests' own log checks depend on this one, so the log is read at its source.)
-fn logged_text() -> String {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/places");
-    let mut calls = String::new();
-    for file in [
-        "setup.rs",
-        "bare.rs",
-        "setup/session.rs",
-        "setup/run.rs",
-        "setup/args.rs",
-    ] {
-        let text = std::fs::read_to_string(dir.join(file)).unwrap();
-        for (i, _) in text.match_indices("tracing::") {
-            calls.push_str(text[i..].split(';').next().unwrap_or_default());
+#[test]
+fn the_password_is_on_the_sudo_session_s_input_and_nowhere_else() {
+    if !in_own_process(
+        "places::tests::setup::the_password_is_on_the_sudo_session_s_input_and_nowhere_else",
+    ) {
+        return;
+    }
+    let (done, log) = logged(async {
+        let b = bare(FakeRemote::happy()).await;
+        run_to_the_end(&b).await;
+        assert_eq!(b.places.setup_progress("server-build-box")["state"], "done");
+        let calls = b.remote.calls();
+        // three uploads (script, plugin, the app's key), the sudo run, the cleanup
+        assert_eq!(calls.len(), 5, "{calls:?}");
+        for c in &calls {
+            let a = c.args.join(" ");
+            assert!(!a.contains(PASSWORD), "an argument holds it: {a}");
+            let has = String::from_utf8_lossy(&c.input).contains(PASSWORD);
+            assert_eq!(
+                has,
+                a.contains("sudo -S"),
+                "only the sudo run reads it: {a}"
+            );
         }
-    }
-    calls
+        // its whole input is the password and a newline
+        assert_eq!(calls[3].input, format!("{PASSWORD}\n").into_bytes());
+        for e in b.events.lock().unwrap().iter() {
+            assert!(!e.contains(PASSWORD), "an event holds it: {e}");
+        }
+        assert!(!files_hold(&b.root, PASSWORD), "a file holds it");
+        assert!(!files_hold(b.dir.path(), PASSWORD), "a file holds it");
+        // it is the service user the server is reached as from now on
+        assert!(set_up(&b).await);
+        assert_eq!(Record::load(&b.root).servers[0].user, "boopis");
+        b.events.lock().unwrap().len()
+    });
+    assert!(done >= 2);
+    assert!(!log.contains(PASSWORD), "a log line holds it: {log}");
 }
 
-#[tokio::test(flavor = "current_thread")]
-async fn a_server_that_echoes_the_password_does_not_get_it_into_what_is_logged() {
-    // the script's own failure, with the password in its standard error: scrubbed before it becomes the reason that is logged
-    let remote = FakeRemote::new(&[], 3, &format!("sudo: {PASSWORD}: command not found"));
-    let b = bare(remote).await;
-    let server = Record::load(&b.root).servers[0].clone();
-    let end = b
-        .places
-        .run_setup(&b.root, &server, &password(), b"plugin")
-        .await;
-    let why = end.unwrap_err();
-    assert!(why.contains("command not found"), "{why}");
-    assert!(!why.contains(PASSWORD), "{why}");
-    assert!(logged_text().contains("reason = %why"));
+#[test]
+fn a_server_that_echoes_the_password_does_not_get_it_into_what_is_logged() {
+    if !in_own_process(
+        "places::tests::setup::a_server_that_echoes_the_password_does_not_get_it_into_what_is_logged",
+    ) {
+        return;
+    }
+    // the script's own failure with the password in standard error, and a run that cannot start saying it: neither is kept
+    for remote in [
+        FakeRemote::new(&[], 3, &format!("sudo: {PASSWORD}: command not found")),
+        FakeRemote::new(&[], 1, &format!("Sorry, try again. ({PASSWORD})")),
+        Arc::new(FakeRemote {
+            error: Some(format!("ssh: {PASSWORD} went wrong")),
+            ..FakeRemote::unwrap_owned(FakeRemote::happy())
+        }),
+    ] {
+        let (events, log) = logged(async {
+            let b = bare(remote).await;
+            run_to_the_end(&b).await;
+            assert_eq!(
+                b.places.setup_progress("server-build-box")["state"],
+                "failed"
+            );
+            assert!(!set_up(&b).await);
+            b.events.lock().unwrap().clone()
+        });
+        assert!(
+            events.iter().any(|e| e.ends_with("setup_failed")),
+            "{events:?}"
+        );
+        // the log has the failure, so the capture works, and not the password
+        assert!(log.contains("could not be set up"), "{log}");
+        assert!(!log.contains(PASSWORD), "{log}");
+        assert!(events.iter().all(|e| !e.contains(PASSWORD)));
+    }
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -365,7 +476,7 @@ async fn a_checksum_that_does_not_match_on_the_server_stops_the_run() {
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn cancel_ends_a_run_and_a_user_the_script_would_refuse_is_refused_first() {
+async fn a_user_name_the_script_would_refuse_is_refused_first() {
     let b = bare(FakeRemote::happy()).await;
     Record::update(&b.root, |r| {
         r.servers[0].user = "Deploy.User".into();
@@ -384,7 +495,6 @@ async fn cancel_ends_a_run_and_a_user_the_script_would_refuse_is_refused_first()
         .unwrap_err();
     assert!(e.to_string().contains("user name"), "{e}");
     assert_eq!(b.places.setup_progress("server-build-box")["state"], "idle");
-    b.places.cancel_setup("server-build-box");
     assert!(
         b.events
             .lock()
