@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from boopis import control, hooks
+from boopis import budget, control, hooks
 from boopis.bots import homes, rules, store
 from boopis.control import rpc as control_rpc
 from boopis.errors import InvalidParamsError
@@ -32,12 +32,12 @@ def root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def make(root: Path, project: Path) -> Make:
-    def build(record: Mapping[str, Any] | None = None, bot: bool = True) -> Runtime:
+    def build(record: Mapping[str, Any] | None = None, bot: bool = True, ask: str = "") -> Runtime:
         home = root / "profiles" / "kai" if bot else root
         if record is not None:
             store.update(home, settings=record.get("settings"), approvals=record.get("approvals"))
         rules.forget_cache()
-        ctx = FakeCtx({"mode": "ungoverned"}, cwd=str(project))
+        ctx = FakeCtx({"mode": "ungoverned", **({"permissions": {"ask": [ask]}} if ask else {})}, cwd=str(project))
         bind(ctx)
         runtime = Runtime(ctx, home=home, root=root)
         hooks.install(runtime)
@@ -150,20 +150,51 @@ def test_a_refusal_of_the_policy_stands_and_the_hold_gives_way_to_nothing_but_it
     rt = make()
     control.write(kai(root), True)
     assert hooks._control_gate(rt, Decision("block", message="no", reason="deny_rule")).kind == "block"  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_card_of_the_policy_is_kept_for_the_person_to_answer_and_is_not_the_hold(make: Make, root: Path) -> None:
+    rt = make()
+    control.write(kai(root), True)
     ask = Decision("approve", message="ask", rule_key="rule:x", reason="ask_rule")
-    held = hooks._control_gate(rt, ask)  # pyright: ignore[reportPrivateUsage]
-    assert held.reason == "control_held" and held.rule_key != "rule:x"
+    kept = hooks._control_gate(rt, ask)  # pyright: ignore[reportPrivateUsage]
+    assert kept == ask and kept.reason != "control_held"  # the app answers only the hold's own words, never this card
 
 
-def test_the_run_cap_does_not_open_its_own_card_while_the_hold_is_on(make: Make, root: Path) -> None:
+def test_a_policy_that_asks_is_answered_by_its_own_card_while_held(make: Make, root: Path) -> None:
+    make(ask="Bash(git push *)")
+    control.write(kai(root), True)
+    card = hooks.pre_tool_call(
+        tool_name="terminal", args={"command": "git push origin x"}, session_id=SID, tool_call_id="c1"
+    )
+    assert card is not None and card["action"] == "approve"
+    assert not card["rule_key"].startswith(control.RULE_PREFIX) and "paused" not in card["message"]
+
+
+def test_a_rewrite_cannot_share_a_verdict_with_the_hold_so_the_call_is_turned_away(make: Make, root: Path) -> None:
+    rt = make()
+    control.write(kai(root), True)
+    rewrite = Decision("modify", args={"title": "t"}, reason="kanban")
+    out = hooks._control_gate(rt, rewrite)  # pyright: ignore[reportPrivateUsage]
+    assert (
+        out.kind == "block"
+        and out.reason == "control_held"
+        and "try it again after they hand control back" in out.message
+    )
+    control.write(kai(root), False)
+    assert hooks._control_gate(rt, rewrite) == rewrite  # pyright: ignore[reportPrivateUsage]
+
+
+def test_the_run_cap_keeps_its_own_card_while_the_hold_is_on(make: Make, root: Path) -> None:
     rt = make({"settings": {"cap": "0.20"}})
     hooks.system_prompt_section({"session_id": SID, "model": "m", "provider": "p"})
     hooks.pre_llm_call(session_id=SID, model="m", user_message="go", turn_id="t1")
     rt.state(SID).run.spent_usd = 5.0
     control.write(kai(root), True)
-    held = tool()
-    assert held is not None and held["rule_key"].startswith(control.RULE_PREFIX)
-    assert rt.pauses == {}
+    card = tool()
+    assert card is not None and card["rule_key"].startswith(
+        budget.run.RULE_PREFIX
+    )  # the person's card, answered by the person
+    assert len(rt.pauses) == 1
 
 
 def test_an_answer_at_a_hold_s_card_is_not_a_budget_answer(make: Make, root: Path) -> None:

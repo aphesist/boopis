@@ -95,6 +95,14 @@ def message(bot: str) -> str:
     )
 
 
+def refusal(bot: str) -> str:
+    """What the model reads when a call that boopis rewrites is turned away while the person is in control."""
+    return (
+        f"{bot} is paused: a person is in control of its screen. This step did not run; "
+        "try it again after they hand control back."
+    )
+
+
 def rule_key() -> str:
     """A key no earlier answer can match (an "always" on one card does not carry to the next)."""
     return RULE_PREFIX + secrets.token_hex(8)

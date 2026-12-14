@@ -93,9 +93,7 @@ def pre_tool_call(tool_name: str = "", args: Mapping[str, Any] | None = None, **
         call = ToolCall(
             tool_name, args or {}, session_id, str(kw.get("tool_call_id") or ""), turn_id=str(kw.get("turn_id") or "")
         )
-        decision = _control_gate(rt, policy.check(call, rt.policy_for(caller)))
-        if decision.reason != "control_held":
-            decision = _budget_gate(rt, caller, decision)
+        decision = _control_gate(rt, _budget_gate(rt, caller, policy.check(call, rt.policy_for(caller))))
         if decision.kind == "block" and call.tool_call_id:
             caller.state.blocked_calls[call.tool_call_id] = "hx.policy.denied"
             caller.state.blocked_rules[call.tool_call_id] = (decision.reason, decision.rule)
@@ -110,13 +108,15 @@ def pre_tool_call(tool_name: str = "", args: Mapping[str, Any] | None = None, **
 
 
 def _control_gate(rt: Runtime, decision: Decision) -> Decision:
-    """While a person is in control of this bot's screen its next call waits at the engine's approval gate
-    (``control``); a policy refusal stands, and no other answer lets the call by."""
-    if decision.kind == "block":
+    """Hold a call that would run while the person has the screen; a refusal or a card stands (they answer their own);
+    a rewrite cannot share the hold's verdict, so it is turned away."""
+    if decision.kind in ("block", "approve"):
         return decision
     bot = rt.bot_rules()
     if bot is None or control.read(rt.home) is None:
         return decision
+    if decision.kind == "modify":
+        return block_decision(control.refusal(bot.name), "control_held", "control")
     return Decision(
         "approve", message=control.message(bot.name), rule_key=control.rule_key(), reason="control_held", rule="control"
     )
