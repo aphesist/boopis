@@ -62,14 +62,30 @@ describe('the ask card', () => {
     slot.firstElementChild?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(log.decided).toEqual(['ask-c1:denied', 'ask-c1:denied']);
   });
-  it('folds to one row when it is answered or over, and holds no screen then', () => {
+  it('folds to one row when it is answered or over, and holds no screen after looking', () => {
     const { log } = mount();
     for (const [state, words] of [['done', 'You handed the computer back'], ['skipped', 'You skipped this step'], ['ended', 'This step is over']] as const) {
       const row = askRow(iris, card(state));
       expect(row.textContent).toContain(words);
       expect(row.querySelector('[data-value]')).toBeNull();
     }
-    expect(log.released).toBe(0);
+    expect(log.released).toBe(1);   /* the one it looked at to see whether the person has the screen, let go at once */
+  });
+  it('keeps its in-control card when the question ended meanwhile, and folds when the screen is handed back', async () => {
+    const { log, control } = mount();
+    control.set(true);
+    const slot = askRow(iris, card('ended'));
+    document.body.append(slot);
+    expect(slot.textContent).toContain('you\'re in control');
+    expect(slot.querySelector('[data-value="done"]')).not.toBeNull();
+    press(slot, 'done');
+    await tick();
+    expect(log.back).toBe(1);
+    expect(slot.isConnected).toBe(false);
+    expect(document.body.textContent).toContain('This step is over');
+    const after = askRow(iris, card('ended'));
+    expect(after.textContent).toContain('This step is over');
+    expect(log.released).toBeGreaterThanOrEqual(1);
   });
   it('lets go of its screen when it leaves the thread', () => {
     vi.useFakeTimers();

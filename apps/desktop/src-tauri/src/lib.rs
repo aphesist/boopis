@@ -217,6 +217,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             places::commands::screen_stop,
             places::commands::screen_take_over,
             places::commands::screen_hand_back,
+            places::commands::screen_left,
+            places::commands::screen_swept,
         ])
         .events(collect_events![
             ConnectionStateEvent,
@@ -375,9 +377,7 @@ pub fn run() {
     let result = tauri::Builder::default()
         // First of all (B28): a second launch hands its arguments to the running app and exits while Tauri builds it, before
         // any window, link or file of its own exists; the running app shows its window and nothing restarts.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            window_events::bring_forward(app);
-        }))
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| window_events::bring_forward(app)))
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
@@ -713,7 +713,7 @@ pub fn run() {
                 tauri::async_runtime::spawn(async move { p.start(&root).await });
             }
             app.manage(AppState {
-                places,
+                places: places.clone(),
                 dictation,
                 local_api: local_api.clone(),
                 chatgpt,
@@ -722,7 +722,7 @@ pub fn run() {
                 hubs: state::Hubs::new(supervisor.clone(), limits.clone(), emitter)
                     .with_gate(update_gate.clone())
                     .with_observer(observer)
-                    .with_created(Arc::new(move |profile, hub| local_api::forward(&api_feed, profile, hub))),
+                    .with_created(Arc::new(move |profile, hub| places::commands::hub_made(&api_feed, &places, profile, hub))),
                 supervisor: supervisor.clone(),
                 secrets: secrets.clone(),
                 limits,

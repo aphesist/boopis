@@ -25,7 +25,7 @@ interface Route { bot: string; gw: string; prompt: string; generation: number; c
 
 export function createBotAsk(deps: AskDeps) {
   const routes = new Map<string, Route>();
-  const waiting = (bot: string): Route | undefined => [...routes.values()].reverse().find((r) => r.bot === bot && r.card.state === 'needs');
+  const waiting = (bot: string): Route[] => [...routes.values()].filter((r) => r.bot === bot && r.card.state === 'needs');
   const end = (r: Route, state: AskMessage['state']): void => { r.card = { ...r.card, state, resolvedAt: deps.now() }; deps.change(r.bot, r.card); };
 
   async function answer(botId: string, id: string, how: 'done' | 'skip'): Promise<void> {
@@ -36,13 +36,20 @@ export function createBotAsk(deps: AskDeps) {
     await link.requestRaw('clarify.respond', { session_id: r.gw, execution_generation: r.generation, prompt_id: r.prompt, answer: how === 'done' ? ANSWER_DONE : '' });
     end(r, how === 'done' ? 'done' : 'skipped');
   }
-  /* the person took the screen: the bot is told once why its next steps wait (the plugin's hold says it again at each) */
-  holds.on('taken', (bot) => {
+  /* tell the bot, in the session it is working in, at its next step */
+  const tell = (bot: string, text: string): void => {
     const s = deps.session(bot);
     if (!s) return;
-    void deps.link(bot).then((l) => l.requestRaw('session.steer', { session_id: s.gw, execution_generation: s.generation, text: TOLD_TAKEN })).catch((e: unknown) => { log.debug('the bot was not told', e); });
+    void deps.link(bot).then((l) => l.requestRaw('session.steer', { session_id: s.gw, execution_generation: s.generation, text })).catch((e: unknown) => { log.debug('the bot was not told', e); });
+  };
+  /* the person took the screen: the bot is told once why its next steps wait (the plugin's hold says it again at each) */
+  holds.on('taken', (bot) => { tell(bot, TOLD_TAKEN); });
+  /* the person handed it back: every question of the bot that waits is answered; with none waiting (it timed out meanwhile) the bot is told */
+  holds.on('done', (bot) => {
+    const asked = waiting(bot);
+    if (!asked.length) { tell(bot, ANSWER_DONE); return; }
+    for (const r of asked) answer(bot, r.card.id, 'done').catch((e: unknown) => { log.warn('the question was not answered', e); });
   });
-  holds.on('done', (bot) => { const r = waiting(bot); if (r) answer(bot, r.card.id, 'done').catch((e: unknown) => { log.warn('the question was not answered', e); }); });
 
   return {
     has: (id: string): boolean => routes.has(id),

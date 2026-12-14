@@ -44,7 +44,7 @@ use specta::Type;
 use tokio_util::sync::CancellationToken;
 
 use self::engine::Hubbed;
-use self::feed::Feed;
+pub(crate) use self::feed::Feed;
 use self::http::Server;
 use self::service::{ApiError, Caller, Service};
 use crate::config::{ApiLimits, RoomLimits};

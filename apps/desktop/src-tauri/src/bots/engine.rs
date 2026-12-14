@@ -271,7 +271,12 @@ impl Service {
                 ));
             }
         }
-        crate::places::assign(self.engine.as_ref(), layout, name, place).await
+        crate::places::assign(self.engine.as_ref(), layout, name, place).await?;
+        // the skill that teaches a bot to ask for its screen arrives with a container and leaves with it, at once
+        if let Err(e) = super::give_handoffs(self.engine.as_ref(), &layout.root, name).await {
+            tracing::warn!(bot = %name, error = %e, "the bot's skills were not brought up to date after its place changed");
+        }
+        Ok(())
     }
 
     /// Give the bot `name` one project folder in its container, or none (`places::Places::set_project`), under the home's lock.

@@ -154,6 +154,8 @@
     "allow-screen-send",
     "allow-screen-stop",
     "allow-screen-take-over",
-    "allow-screen-hand-back"
+    "allow-screen-hand-back",
+    "allow-screen-left",
+    "allow-screen-swept"
   ]
 }

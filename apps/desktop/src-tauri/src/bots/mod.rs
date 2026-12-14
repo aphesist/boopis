@@ -14,17 +14,15 @@
 //! 3. `plugins enable boopis` in the bot's home, which also makes the running gateway load it;
 //! 4. in the root, `hosted_rooms.profiles.<bot>` = the bot's home, so a group can seat it (the engine's
 //!    `session_hosted_members`; `release` removes it when the bot is archived or deleted);
-//! 5. the hand-off skill in the bot's `skills/` (`give_handoffs`: the plugin's `bots.guide`), so a bot made anywhere, and
-//!    every bot of an upgraded install, has it whether or not the app's window ever opens;
+//! 5. the skills in the bot's `skills/` (`give_handoffs`: the plugin's `bots.guide`; asked again when its place changes), so a
+//!    bot made anywhere, and every bot of an upgraded install, has them whether or not the window ever opens;
 //! 6. its toolsets (`toolsets`, ADR-0048): the role's defaults once, and `kanban` once it is on a board.
 //!
-//! Beside those, `prepare` and `repair` list the paths a bot's instructions name that are not there (`soul`), for the log and
-//! whoever shows it; they are never a problem, since the bot still works.
-//!
-//! `repair` runs that for every bot once per start, after the first link to the gateway, and, once per install, makes every
-//! existing bot ungoverned (its saved "governed" was the old default and never took effect); a bot that never had the default
-//! skill index gets it once (`skills::Given`). The host never edits the engine's files: everything goes through
-//! `hermes config`, `hermes plugins` and the plugin's own `bots.*` methods (ADR-0014).
+//! Beside those, `prepare` and `repair` list the paths a bot's instructions name that are not there (`soul`), for the log;
+//! they are never a problem, since the bot still works. `repair` runs that for every bot once per start, after the first link
+//! to the gateway, and, once per install, makes every existing bot ungoverned (its saved "governed" was the old default and
+//! never took effect); a bot that never had the default skill index gets it once (`skills::Given`). The host never edits the
+//! engine's files: everything goes through `hermes config`, `hermes plugins` and the plugin's own `bots.*` methods (ADR-0014).
 
 pub mod engine;
 pub mod limit;
@@ -33,6 +31,8 @@ pub mod main;
 #[cfg(test)]
 mod main_tests;
 pub mod model;
+#[cfg(test)]
+mod place_tests;
 pub mod run;
 pub mod skills;
 pub mod soul;

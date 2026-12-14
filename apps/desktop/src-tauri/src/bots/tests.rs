@@ -36,11 +36,11 @@ enum Did {
 
 /// The engine, in memory: one configuration tree per home, the plugin's records by bot, and a log.
 #[allow(clippy::struct_excessive_bools)] // independent switches of the double
-struct Fake {
+pub(super) struct Fake {
     config: Mutex<BTreeMap<PathBuf, Value>>,
-    records: Mutex<BTreeMap<String, Value>>,
+    pub(super) records: Mutex<BTreeMap<String, Value>>,
     /// The bots `bots.guide` was asked for, in order.
-    guided: Mutex<Vec<String>>,
+    pub(super) guided: Mutex<Vec<String>>,
     log: Mutex<Vec<Did>>,
     reload_works: bool,
     busy: bool,
@@ -88,7 +88,7 @@ fn drop_key(v: &mut Value, key: &str) {
 }
 
 impl Fake {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             config: Mutex::new(BTreeMap::new()),
             records: Mutex::new(BTreeMap::new()),
@@ -129,7 +129,7 @@ impl Fake {
             .cloned()
             .collect()
     }
-    fn clear(&self) {
+    pub(super) fn clear(&self) {
         self.log.lock().unwrap().clear();
     }
 }
@@ -274,7 +274,7 @@ fn plugin(dir: &Path, version: &str) {
     std::fs::write(dir.join("__init__.py"), "").unwrap();
 }
 
-struct Home {
+pub(super) struct Home {
     _tmp: tempfile::TempDir,
     root: PathBuf,
 }
@@ -286,7 +286,7 @@ impl Home {
 }
 
 /// The owner's engine folder, as their files show it.
-fn owners_home(fake: &Fake) -> Home {
+pub(super) fn owners_home(fake: &Fake) -> Home {
     let tmp = tempfile::tempdir().unwrap();
     let root = std::fs::canonicalize(tmp.path()).unwrap().join("engine");
     for p in std::iter::once(&BOOPIS).chain(CARRIED) {
@@ -375,7 +375,7 @@ fn owners_home(fake: &Fake) -> Home {
     Home { _tmp: tmp, root }
 }
 
-fn layout_of(home: &Home, strategy: Strategy) -> Layout {
+pub(super) fn layout_of(home: &Home, strategy: Strategy) -> Layout {
     let carried: Vec<String> = CARRIED.iter().map(|s| (*s).to_owned()).collect();
     let mut l = Layout::new(home.root.clone(), &carried);
     l.strategy = strategy;

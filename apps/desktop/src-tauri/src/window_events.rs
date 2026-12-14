@@ -66,6 +66,13 @@ pub fn gone(state: &commands::AppState) {
 /// The app is closing: the same, for good.
 pub fn exit(state: &commands::AppState) {
     state.dictation.stop_all();
+    // a person in control of a screen gives it back (and the bot goes on) before the process ends, for a moment at most
+    tauri::async_runtime::block_on(
+        state
+            .places
+            .screens()
+            .give_back_all(std::time::Duration::from_secs(4)),
+    );
     state.places.screens().stop_all();
 }
 

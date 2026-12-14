@@ -61,17 +61,19 @@ fn only_keys_pointer_and_clipboard_are_added_for_a_person_in_control() {
 
 /// What the screen's relay is given, and what the engine and the plugin are asked, in order.
 #[derive(Default)]
-struct Fake {
-    log: Mutex<Vec<String>>,
-    no_hold: AtomicBool,
-    no_lease: AtomicBool,
-    evicted: AtomicBool,
-    holds: AtomicUsize,
-    unlease_fails: AtomicBool,
+pub(super) struct Fake {
+    pub(super) log: Mutex<Vec<String>>,
+    pub(super) no_hold: AtomicBool,
+    pub(super) no_lease: AtomicBool,
+    pub(super) evicted: AtomicBool,
+    pub(super) holds: AtomicUsize,
+    pub(super) unlease_fails: AtomicBool,
+    pub(super) hang: AtomicBool,
+    pub(super) gate: Mutex<Option<Arc<tokio::sync::Notify>>>,
 }
 
 impl Fake {
-    fn said(&self) -> Vec<String> {
+    pub(super) fn said(&self) -> Vec<String> {
         self.log.lock().unwrap().clone()
     }
 
@@ -94,6 +96,10 @@ impl Control for Fake {
     }
 
     async fn lease(&self, bot: &str) -> Result<String, String> {
+        let gate = self.gate.lock().unwrap().take();
+        if let Some(g) = gate {
+            g.notified().await;
+        }
         if self.no_lease.load(Ordering::SeqCst) {
             return Err("the engine said no".to_owned());
         }
@@ -106,6 +112,9 @@ impl Control for Fake {
     }
 
     async fn unlease(&self, bot: &str, viewer: &str, force: bool) -> Result<(), String> {
+        if self.hang.load(Ordering::SeqCst) {
+            std::future::pending::<()>().await;
+        }
         if self.unlease_fails.load(Ordering::SeqCst) {
             return Err("gone".to_owned());
         }
@@ -114,9 +123,9 @@ impl Control for Fake {
     }
 }
 
-struct Screen {
-    probes: Mutex<VecDeque<Probe>>,
-    stream: Mutex<Option<DuplexStream>>,
+pub(super) struct Screen {
+    pub(super) probes: Mutex<VecDeque<Probe>>,
+    pub(super) stream: Mutex<Option<DuplexStream>>,
 }
 
 #[async_trait]
@@ -147,16 +156,16 @@ fn target() -> Target {
 
 type Seen = Arc<Mutex<Vec<ScreenEvent>>>;
 
-struct Rig {
-    screens: Arc<Screens>,
-    token: String,
-    seen: Seen,
-    screen: DuplexStream,
-    control: Arc<Fake>,
-    stays: Arc<AtomicBool>,
+pub(super) struct Rig {
+    pub(super) screens: Arc<Screens>,
+    pub(super) token: String,
+    pub(super) seen: Seen,
+    pub(super) screen: DuplexStream,
+    pub(super) control: Arc<Fake>,
+    pub(super) stays: Arc<AtomicBool>,
 }
 
-fn watch(screens: &Arc<Screens>, bot: &str, stays: Stays) -> (String, Seen) {
+pub(super) fn watch(screens: &Arc<Screens>, bot: &str, stays: Stays) -> (String, Seen) {
     let seen: Seen = Arc::default();
     let sink = Arc::clone(&seen);
     let token = screens
@@ -173,13 +182,13 @@ fn watch(screens: &Arc<Screens>, bot: &str, stays: Stays) -> (String, Seen) {
     (token, seen)
 }
 
-async fn settle() {
+pub(super) async fn settle() {
     for _ in 0..30 {
         tokio::task::yield_now().await;
     }
 }
 
-async fn rig() -> Rig {
+pub(super) async fn rig() -> Rig {
     let (mine, theirs) = tokio::io::duplex(64 * 1024);
     let source = Arc::new(Screen {
         probes: Mutex::new(vec![Probe::Ready(target())].into()),
@@ -224,7 +233,7 @@ async fn rig() -> Rig {
 }
 
 impl Rig {
-    async fn type_keys(&mut self) -> Vec<u8> {
+    pub(super) async fn type_keys(&mut self) -> Vec<u8> {
         self.screens
             .send(&self.token, [key(), request(), pointer(), cut()].concat())
             .unwrap();
@@ -241,7 +250,7 @@ impl Rig {
         out
     }
 
-    fn control_events(&self) -> Vec<(bool, String)> {
+    pub(super) fn control_events(&self) -> Vec<(bool, String)> {
         self.seen
             .lock()
             .unwrap()
@@ -253,7 +262,7 @@ impl Rig {
             .collect()
     }
 
-    async fn take(&self) -> crate::error::Result<()> {
+    pub(super) async fn take(&self) -> crate::error::Result<()> {
         self.screens
             .take(&self.token, Arc::clone(&self.control) as Arc<dyn Control>)
             .await
@@ -407,11 +416,11 @@ async fn when_the_hold_cannot_be_renewed_the_person_is_given_back_before_the_bot
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_lease_another_viewer_took_ends_the_take_over() {
+async fn a_lease_another_viewer_took_ends_the_take_over_at_once() {
     let r = rig().await;
     r.take().await.unwrap();
     r.control.evicted.store(true, Ordering::SeqCst);
-    tokio::time::sleep(RENEW * 3).await;
+    tokio::time::sleep(RENEW + std::time::Duration::from_secs(1)).await; // the first check, not a second
     settle().await;
     assert!(!r.screens.has_hands(&r.token));
     assert_eq!(r.control_events().last(), Some(&(false, "lost".to_owned())));

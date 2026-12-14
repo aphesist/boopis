@@ -148,6 +148,8 @@ const COMMANDS: &[&str] = &[
     "screen_stop",
     "screen_take_over",
     "screen_hand_back",
+    "screen_left",
+    "screen_swept",
 ];
 
 fn main() {

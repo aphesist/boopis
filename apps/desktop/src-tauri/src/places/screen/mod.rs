@@ -5,6 +5,10 @@ pub mod control;
 #[cfg(test)]
 mod control_tests;
 pub mod gate;
+mod leftover;
+#[cfg(test)]
+mod leftover_tests;
+mod marks;
 pub mod source;
 #[cfg(test)]
 mod tests;
@@ -114,7 +118,10 @@ pub struct Screens {
     source: Arc<dyn Source>,
     watches: Mutex<HashMap<String, Watching>>,
     taken: Mutex<HashMap<String, Taken>>,
-    marks: Mutex<Option<PathBuf>>,
+    marks: marks::Marks,
+    /// Bots whose take over ended with its watch (a window closed or reloaded): the engine may hold a call of each that
+    /// no one answers. Told to the next window, which clears them once it has looked.
+    orphans: Mutex<std::collections::BTreeSet<String>>,
 }
 
 impl Screens {
@@ -125,13 +132,14 @@ impl Screens {
             source,
             watches: Mutex::default(),
             taken: Mutex::default(),
-            marks: Mutex::default(),
+            marks: marks::Marks::default(),
+            orphans: Mutex::default(),
         }
     }
 
     /// Keep the lease of every take over in `file` while it lasts, so a lease left by a crash is found and given back.
     pub fn set_marks(&self, file: PathBuf) {
-        *self.marks.lock().unwrap_or_else(PoisonError::into_inner) = Some(file);
+        self.marks.set(file);
     }
 
     fn held(&self) -> std::sync::MutexGuard<'_, HashMap<String, Taken>> {
@@ -232,8 +240,12 @@ impl Screens {
                 },
             );
         }
+        // only this watch's own entry: another watch's take over is not ours to undo
         let undo = |me: &Self| {
-            me.held().remove(&bot);
+            let mut held = me.held();
+            if held.get(&bot).is_some_and(|t| t.token == token) {
+                held.remove(&bot);
+            }
         };
         if let Err(e) = control.hold(&bot, true).await {
             undo(self);
@@ -253,8 +265,12 @@ impl Screens {
         };
         let heartbeat = self.arm(token, &bot, &viewer);
         let Some(heartbeat) = heartbeat else {
-            let _ = control.unlease(&bot, &viewer, false).await;
-            let _ = control.hold(&bot, false).await;
+            // the watch ended while the lease was being taken; the hold and the lease are given back unless another
+            // watch has the bot now (its hold and its lease are its own)
+            if !self.held().contains_key(&bot) {
+                let _ = control.unlease(&bot, &viewer, false).await;
+                let _ = control.hold(&bot, false).await;
+            }
             return Err(Error::Unavailable(
                 "the screen was closed while you were taking it".to_owned(),
             ));
@@ -269,18 +285,8 @@ impl Screens {
                     () = heartbeat.cancelled() => return,
                     () = tokio::time::sleep(RENEW) => {}
                 }
-                // still the person's: the hold renewed, and the engine's lease still theirs
-                let kept = match control.hold(&name, true).await {
-                    Ok(()) => control.holds(&name, &viewer).await.and_then(|mine| {
-                        if mine {
-                            Ok(())
-                        } else {
-                            Err("another viewer has the screen's control".to_owned())
-                        }
-                    }),
-                    Err(e) => Err(e),
-                };
-                match kept {
+                // the hold renewed; a renewal that fails twice gives the screen back, a lease that is no longer ours at once
+                match control.hold(&name, true).await {
                     Ok(()) => fails = 0,
                     Err(e) => {
                         fails += 1;
@@ -289,7 +295,13 @@ impl Screens {
                             me.give_back(&id, "lost").await;
                             return;
                         }
+                        continue;
                     }
+                }
+                if matches!(control.holds(&name, &viewer).await, Ok(false)) {
+                    tracing::warn!("another viewer has the screen's control");
+                    me.give_back(&id, "lost").await;
+                    return;
                 }
             }
         });
@@ -311,7 +323,9 @@ impl Screens {
                 Some(t.heartbeat.clone())
             }
             _ => {
-                held.remove(bot);
+                if held.get(bot).is_some_and(|t| t.token == token) {
+                    held.remove(bot);
+                }
                 None
             }
         }
@@ -352,7 +366,19 @@ impl Screens {
         if let Err(e) = control.hold(&bot, false).await {
             tracing::warn!(error = %e, "the hold on the bot was not lifted; it ends by itself");
         }
-        self.held().remove(&bot);
+        {
+            let mut held = self.held();
+            if held.get(&bot).is_some_and(|t| t.token == token) {
+                held.remove(&bot);
+            }
+        }
+        if why == "left" {
+            // the bot is let go and the lease is back: only now may the next window look for a call left held
+            self.orphans
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(bot.clone());
+        }
         sink(ScreenEvent::Control {
             in_control: false,
             why: why.to_owned(),
@@ -366,52 +392,6 @@ impl Screens {
         self.table()
             .get(token)
             .is_some_and(|w| w.hands.load(Ordering::SeqCst))
-    }
-
-    /// A lease an earlier run of the app took and never gave back (it crashed, or the gateway was gone), when no take over
-    /// of this run has the bot: its viewer id, to be released (`Control::unlease` with `force`) and then forgotten.
-    #[must_use]
-    pub fn left_over(&self, bot: &str) -> Option<String> {
-        if self.held().contains_key(bot) {
-            return None;
-        }
-        self.read_marks().remove(bot)
-    }
-
-    /// A left-over lease was given back (or the engine no longer has it).
-    pub fn forget(&self, bot: &str) {
-        self.mark(bot, None);
-    }
-
-    fn read_marks(&self) -> HashMap<String, String> {
-        let file = self
-            .marks
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        file.and_then(|f| std::fs::read_to_string(f).ok())
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
-    }
-
-    fn mark(&self, bot: &str, viewer: Option<&str>) {
-        let file = self
-            .marks
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        let Some(file) = file else { return };
-        let mut all = self.read_marks();
-        match viewer {
-            Some(v) => all.insert(bot.to_owned(), v.to_owned()),
-            None => all.remove(bot),
-        };
-        let Ok(text) = serde_json::to_vec(&all) else {
-            return;
-        };
-        if let Err(e) = boopis_hostops::write_private(&file, &text) {
-            tracing::warn!(error = %e.message, "the screen's lease record was not written");
-        }
     }
 
     /// End every watch: the page that opened them is gone.

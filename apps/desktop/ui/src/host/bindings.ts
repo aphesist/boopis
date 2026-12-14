@@ -675,6 +675,10 @@ export const commands = {
 	screenTakeOver: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("screen_take_over", { token }, options),
 	/**  The person is done: input stops, the engine's control is given back, and the bot goes on. */
 	screenHandBack: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("screen_hand_back", { token }, options),
+	/**  The bots whose take over ended with its window since a window last looked: a call of each may still wait at the engine's gate. */
+	screenLeft: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("screen_left", undefined, options),
+	/**  The window has looked at these bots' held calls. */
+	screenSwept: (bots: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("screen_swept", { bots }, options),
 };
 
 /** Events */

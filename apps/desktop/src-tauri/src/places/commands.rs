@@ -1,5 +1,6 @@
 //! The commands of where bots work that came with This computer's containers (spec `docs/specs/bots-computer.md`, phase 1).
 
+use crate::gateway::Hub;
 use std::sync::Arc;
 
 use tauri::State;
@@ -171,6 +172,26 @@ pub async fn screen_hand_back(
     Ok(())
 }
 
+/// The bots whose take over ended with its window since a window last looked: a call of each may still wait at the engine's gate.
+#[tauri::command]
+#[specta::specta]
+pub async fn screen_left(
+    state: State<'_, AppState>,
+) -> std::result::Result<Vec<String>, HostError> {
+    Ok(state.places.screens().orphans())
+}
+
+/// The window has looked at these bots' held calls.
+#[tauri::command]
+#[specta::specta]
+pub async fn screen_swept(
+    state: State<'_, AppState>,
+    bots: Vec<String>,
+) -> std::result::Result<(), HostError> {
+    state.places.screens().swept(bots);
+    Ok(())
+}
+
 /// What the window's viewer sent for a watch's screen. Only the handshake and the asks for a picture reach it.
 #[tauri::command]
 #[specta::specta]
@@ -189,4 +210,28 @@ pub fn screen_send(
 #[allow(clippy::needless_pass_by_value)]
 pub fn screen_stop(state: State<'_, AppState>, token: String) {
     state.places.screens().stop(&token);
+}
+
+/// A gateway proxy was made: the local API listens to it, and when it is the root's and an earlier run left a screen's lease
+/// (the app crashed with a person in control), the lease is given back as soon as the engine answers.
+pub fn hub_made(
+    feed: &Arc<crate::local_api::Feed>,
+    places: &Arc<super::Places>,
+    profile: &str,
+    hub: &Arc<Hub>,
+) {
+    crate::local_api::forward(feed, profile, hub);
+    if profile != "default" || !places.screens().has_left_over() {
+        return;
+    }
+    let (places, hub) = (Arc::clone(places), Arc::clone(hub));
+    tokio::spawn(async move {
+        if hub
+            .ensure_ready(std::time::Duration::from_mins(1))
+            .await
+            .is_ok()
+        {
+            places.screens().release_left_over(&OverHub(hub)).await;
+        }
+    });
 }

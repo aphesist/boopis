@@ -17,22 +17,28 @@ export const askAnswers = (control: boolean, canTake: boolean): AskAnswer[] => c
   ? [{ label: 'Open', value: 'open', primary: true }, { label: 'I\'m done', value: 'done' }]
   : [...(canTake ? [{ label: 'Take over', value: 'take', primary: true }] : []), { label: 'I\'m done', value: 'done', ...(canTake ? {} : { primary: true }) }, { label: 'Skip', value: 'skip', keys: 'esc', outline: true, end: true }];
 
-export function askRow(b: Bot, m: AskMessage): HTMLElement {
+const folded = (m: AskMessage): HTMLElement => {
   const slot = document.createElement('div');
-  slot.className = 'bt-cardslot';
-  if (m.state !== 'needs') {
-    const r = ROW[m.state];
-    slot.classList.add('bt-resolved');
-    slot.append(frag(kit.html.askCard({ variant: 'form', state: 'answered', lead: tile, ask: r.ask, word: { text: r.word, ...(m.state === 'done' ? { tone: 'ok' as const } : {}) }, attrs: { 'aria-label': m.ask + ': ' + r.ask } })));
-    return slot;
-  }
+  const r = ROW[m.state === 'needs' ? 'ended' : m.state];
+  slot.className = 'bt-cardslot bt-resolved';
+  slot.append(frag(kit.html.askCard({ variant: 'form', state: 'answered', lead: tile, ask: r.ask, word: { text: r.word, ...(m.state === 'done' ? { tone: 'ok' as const } : {}) }, attrs: { 'aria-label': m.ask + ': ' + r.ask } })));
+  return slot;
+};
+
+/** the card of a question that is still open, or that ended while the person has the screen: it stays until they hand it back */
+export function askRow(b: Bot, m: AskMessage): HTMLElement {
+  if (m.state === 'done' || m.state === 'skipped') return folded(m);
   const src = data().screen;
   const session: ScreenSession | null = src ? src.open(b.id) : null;
-  let picture: string | null = null, seen = false, still = 0;
+  if (m.state === 'ended' && !session?.control.get()) { session?.release(); return folded(m); }
+  const slot = document.createElement('div');
+  slot.className = 'bt-cardslot';
+  let picture: string | null = null, seen = false, still = 0, over = false;
   const said = (e: unknown): void => { kit.notify(e instanceof Error && e.message ? e.message : 'The screen could not be taken'); };
   const view = (): void => { openScreenView(b, document.getElementById('hx-view-bots') ?? document.body); };
   const draw = (): void => {
     const control = session?.control.get() ?? false, shows = session?.shows.get() ?? 'off';
+    if (m.state === 'ended' && !control) { over = true; slot.replaceWith(folded(m)); return; }   /* handed back: the question is over, the card folds */
     const look = shows === 'live' && picture ? { shows: 'live' as const, src: picture } : shows === 'live' ? { shows: 'connecting' as const } : face(shows);
     const card = frag(kit.html.askCard({
       variant: 'form', state: 'needs', lead: tile, who: 'Computer', ...(control ? { word: { text: 'you\'re in control' } } : {}), ask: m.ask,
@@ -55,7 +61,7 @@ export function askRow(b: Bot, m: AskMessage): HTMLElement {
   const offs = [session.control.subscribe(draw), session.shows.subscribe(() => { if (!slot.contains(document.activeElement)) draw(); })];
   const timer = setInterval(() => {
     seen = seen || slot.isConnected;
-    if (!slot.isConnected && (seen || ++still > 5)) { clearInterval(timer); for (const off of offs) off(); session.release(); return; }
+    if (over || (!slot.isConnected && (seen || ++still > 5))) { clearInterval(timer); for (const off of offs) off(); session.release(); return; }
     const next = session.snapshot();
     if (next !== picture && session.shows.get() === 'live') { picture = next; if (!slot.contains(document.activeElement)) draw(); }
   }, EVERY);

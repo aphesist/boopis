@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-screen-left"
+description = "Enables the screen_left command without any pre-configured scope."
+commands.allow = ["screen_left"]
+
+[[permission]]
+identifier = "deny-screen-left"
+description = "Denies the screen_left command without any pre-configured scope."
+commands.deny = ["screen_left"]

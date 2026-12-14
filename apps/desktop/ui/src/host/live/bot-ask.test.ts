@@ -70,8 +70,25 @@ describe('a bot asking for its screen', () => {
     await new Promise((x) => { setTimeout(x, 0); });
     expect(r.calls.at(-1)).toMatchObject({ method: 'clarify.respond', params: { prompt_id: 'c1', answer: ANSWER_DONE } });
     expect(r.asks()[0]).toMatchObject({ state: 'done' });
-    holds.say('done', 'iris');   /* nothing waits any more */
+    holds.say('done', 'iris');   /* nothing waits any more: the bot is told instead */
     await new Promise((x) => { setTimeout(x, 0); });
     expect(r.calls.filter((c) => c.method === 'clarify.respond')).toHaveLength(1);
+    expect(r.calls.at(-1)).toEqual({ method: 'session.steer', params: { session_id: 'gw1', execution_generation: 2, text: ANSWER_DONE } });
+  });
+  it('answers every question of the bot that waits when the screen is handed back, and tells it when none does', async () => {
+    const r = rig(); await r.open();
+    r.chat.onEvent('iris', r.ev('clarify.request', ask));
+    r.chat.onEvent('iris', r.ev('clarify.request', { ...ask, prompt_id: 'c5' }));
+    holds.say('done', 'iris');
+    await new Promise((x) => { setTimeout(x, 0); });
+    expect(r.calls.filter((c) => c.method === 'clarify.respond').map((c) => c.params['prompt_id']).sort()).toEqual(['c1', 'c5']);
+    expect(r.asks().map((a) => a['state'])).toEqual(['done', 'done']);
+    const quiet = rig(); await quiet.open();
+    quiet.chat.onEvent('iris', quiet.ev('clarify.request', ask));
+    quiet.chat.onEvent('iris', quiet.ev('clarify.settled', { prompt_id: 'c1', execution_generation: 2 }));   /* it timed out while the person had the screen */
+    holds.say('done', 'iris');
+    await new Promise((x) => { setTimeout(x, 0); });
+    expect(quiet.calls.filter((c) => c.method === 'clarify.respond')).toEqual([]);
+    expect(quiet.calls.at(-1)).toMatchObject({ method: 'session.steer', params: { text: ANSWER_DONE } });
   });
 });
