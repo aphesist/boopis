@@ -30,11 +30,16 @@ export interface Place {
   installs?: string;
   /** a page that says how to install it, when boopis cannot */
   page?: string;
+  /** boopis set the server up: the engine, its plugin and Docker */
+  setUp?: boolean;
   /** a server that already runs the engine (reached by an access key, always on) */
   engine?: boolean;
   /** what boopis's plugin on that server needs: `current`, `install` or `update` */
   needs?: string;
 }
+
+/** a bare server's setup: `stage` is the row under way (`engine`, `boopis`, `docker`), `done` of `total` rows finished */
+export interface SetupState { state: 'idle' | 'running' | 'failed' | 'done'; stage: string | null; done: number; total: number }
 
 /** where one bot works: the place, whether it follows the default, the folder of this computer its container sees */
 export interface BotPlace { default: string; runtime: string | null; place: string; usesDefault: boolean; project: string | null }
@@ -47,6 +52,18 @@ export interface PlacesSource {
   addServer(form: { name: string; host: string; port?: number; user: string; keyPath?: string; folder?: string }): Promise<Place>;
   /** is there an engine at the address? the certificate is checked; resolves with the address as it will be kept */
   checkServer(address: string): Promise<{ address: string; engine: string }>;
+  /** the host key the server at `address` shows, to confirm (stories 6a, 6b); nothing is kept */
+  hostKey(address: string): Promise<{ host: string; port: number; fingerprint: string }>;
+  /** make the SSH key the form shows before the server exists (6f): its public half */
+  newKey(): Promise<string>;
+  /** add a bare server over SSH with the host key the person confirmed; no `keyPath`: the key `newKey` made */
+  addSsh(form: { name: string; host: string; port: number | null; user: string; keyPath: string | null; fingerprint: string }): Promise<Place>;
+  /** set a bare server up (6k, 6g): the password is used once, for this run, over SSH, and kept by nothing */
+  setUp(id: string, password: string): Promise<void>;
+  /** where that run is */
+  setupState(id: string): Promise<SetupState>;
+  /** stop it (6g's Cancel) */
+  cancelSetup(id: string): Promise<void>;
   /** add a server that runs the engine, by its access key (sent once, never kept by the window) */
   addEngine(name: string, address: string, key: string): Promise<Place>;
   /** a new access key for a server whose key was refused; its parked link dials again */

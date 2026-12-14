@@ -3,7 +3,7 @@
    nothing is invented: a field the host did not send is left empty. */
 import type { ProfileRow } from '../../vendor/hermes-shared/gateway-contract.generated';
 import { isArchived, type PluginBot } from './map-bots';
-import type { BotPlace, Place, PlacesSource } from '../../data/places';
+import type { BotPlace, Place, PlacesSource, SetupState } from '../../data/places';
 import { store } from '../../data/store';
 
 type Obj = Record<string, unknown>;
@@ -14,6 +14,12 @@ export interface PlacesDeps {
   list(): Promise<unknown>;
   addServer(name: string, host: string, port: number | null, user: string, keyPath: string | null, folder: string | null): Promise<unknown>;
   checkServer(address: string): Promise<unknown>;
+  hostKey(address: string): Promise<unknown>;
+  newKey(): Promise<unknown>;
+  addSsh(name: string, host: string, port: number | null, user: string, keyPath: string | null, fingerprint: string, pendingKey: boolean): Promise<unknown>;
+  setUp(id: string, password: string): Promise<unknown>;
+  setupState(id: string): Promise<unknown>;
+  cancelSetup(id: string): Promise<unknown>;
   addEngine(name: string, address: string, key: string): Promise<unknown>;
   installPlugin(id: string): Promise<unknown>;
   rekey(id: string, key: string): Promise<unknown>;
@@ -49,6 +55,7 @@ export function placeFrom(v: unknown): Place | null {
   if (o['hidden'] === true) p.hidden = true;
   for (const [k, f] of [['runtime', 'runtime'], ['installs', 'installs'], ['page', 'page']] as const) { const v = str(o[k]); if (v) p[f] = v; }
   if (o['engine'] === true) p.engine = true;
+  if (o['set_up'] === true) p.setUp = true;
   const needs = str(o['needs']);
   if (needs) p.needs = needs;
   const host = str(o['host']), user = str(o['user']), folder = str(o['folder']);
@@ -103,6 +110,30 @@ export function placesSource(d: PlacesDeps): PlacesSource {
       if (!a) throw new Error('The host did not say where.');
       return { address: a, engine: str(o['engine']) ?? '' };
     },
+    hostKey: async (address) => {
+      let got: unknown;
+      try { got = await d.hostKey(address); } catch (e) { throw why(e); }
+      const o = (got && typeof got === 'object' ? got : {}) as Obj, host = str(o['host']), fingerprint = str(o['fingerprint']);
+      if (!host || !fingerprint || typeof o['port'] !== 'number') throw new Error('The host did not say where.');
+      return { host, port: o['port'], fingerprint };
+    },
+    newKey: async () => {
+      let got: unknown;
+      try { got = await d.newKey(); } catch (e) { throw why(e); }
+      const pub = str(((got && typeof got === 'object' ? got : {}) as Obj)['public']);
+      if (!pub) throw new Error('The host did not say where.');
+      return pub;
+    },
+    addSsh: (f) => one(() => d.addSsh(f.name, f.host, f.port, f.user, f.keyPath, f.fingerprint, f.keyPath === null)),
+    setUp: async (id, password) => { try { await d.setUp(id, password); } catch (e) { throw why(e); } void refresh(); },
+    setupState: async (id) => {
+      let got: unknown;
+      try { got = await d.setupState(id); } catch (e) { throw why(e); }
+      const o = (got && typeof got === 'object' ? got : {}) as Obj, state = str(o['state']) as SetupState['state'] | null;
+      const n = (k: string): number => (typeof o[k] === 'number' ? o[k] : 0);
+      return { state: state && ['idle', 'running', 'failed', 'done'].includes(state) ? state : 'idle', stage: str(o['stage']), done: n('done'), total: n('total') || 3 };
+    },
+    cancelSetup: async (id) => { try { await d.cancelSetup(id); } catch (e) { throw why(e); } void refresh(); },
     rekey: (id, key) => one(() => d.rekey(id, key)),
     serverRoster: async (id) => {
       let got: unknown;

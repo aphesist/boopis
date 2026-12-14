@@ -14,6 +14,8 @@ const deps = (o: Partial<PlacesDeps> = {}): PlacesDeps => ({
   remove: vi.fn(() => Promise.resolve([HERE])), setBotPlace: vi.fn(() => Promise.resolve([HERE, VPS])), setDefault: vi.fn(() => Promise.resolve([BOX])), installRuntime: vi.fn(() => Promise.resolve([{ ...BOX, state: 'installing' }])), checkRuntime: vi.fn(() => Promise.resolve([BOX])),
   botState: vi.fn(() => Promise.resolve(BOT)), useDefault: vi.fn(() => Promise.resolve(BOT)), setProject: vi.fn(() => Promise.resolve({ ...BOT, bot: { ...BOT.bot, project: '/work/app' } })),
   checkServer: vi.fn(() => Promise.resolve({ address: 'build-box.example.org', engine: '0.23.2' })), addEngine: vi.fn(() => Promise.resolve(ENGINE)), installPlugin: vi.fn(() => Promise.reject(new Error('That place cannot take bots now.'))),
+  hostKey: vi.fn(() => Promise.resolve({ host: 'vps.example.org', port: 22, fingerprint: 'SHA256:abc' })), newKey: vi.fn(() => Promise.resolve({ public: 'ssh-ed25519 AAAA boopis' })),
+  addSsh: vi.fn(() => Promise.resolve(VPS)), setUp: vi.fn(() => Promise.resolve(null)), setupState: vi.fn(() => Promise.resolve({ state: 'running', stage: 'boopis', done: 1, total: 3 })), cancelSetup: vi.fn(() => Promise.resolve(null)),
   rekey: vi.fn(() => Promise.resolve(ENGINE)), serverRoster: vi.fn(() => Promise.resolve({ profiles: [{ name: 'iris' }], bots: 5 })),
   onChanged: vi.fn(() => () => undefined), ...o
 });
@@ -83,5 +85,23 @@ describe('the places source', () => {
     expect((await src.rekey('server-build-box', 'n3w')).id).toBe('server-build-box');
     expect(d.rekey).toHaveBeenCalledWith('server-build-box', 'n3w');
     expect(await src.serverRoster('server-build-box')).toEqual({ profiles: [{ name: 'iris' }], bots: [] });
+  });
+
+  it('reads a bare server\'s key, key and setup, and sends the made key as the pending one', async () => {
+    const d = deps(), src = placesSource(d);
+    expect(await src.hostKey('vps.example.org')).toEqual({ host: 'vps.example.org', port: 22, fingerprint: 'SHA256:abc' });
+    expect(await src.newKey()).toBe('ssh-ed25519 AAAA boopis');
+    await src.addSsh({ name: 'vps', host: 'vps.example.org', port: 22, user: 'deploy', keyPath: null, fingerprint: 'SHA256:abc' });
+    expect(d.addSsh).toHaveBeenCalledWith('vps', 'vps.example.org', 22, 'deploy', null, 'SHA256:abc', true);
+    await src.addSsh({ name: 'vps', host: 'h', port: null, user: 'deploy', keyPath: '/k', fingerprint: 'SHA256:abc' });
+    expect(d.addSsh).toHaveBeenLastCalledWith('vps', 'h', null, 'deploy', '/k', 'SHA256:abc', false);
+    expect(await src.setupState('server-vps')).toEqual({ state: 'running', stage: 'boopis', done: 1, total: 3 });
+    await src.setUp('server-vps', 'pw');
+    expect(d.setUp).toHaveBeenCalledWith('server-vps', 'pw');
+  });
+  it('does not trust a state it was not told of', async () => {
+    const src = placesSource(deps({ setupState: () => Promise.resolve({ state: 'melting', stage: 'x', done: 'many' }) }));
+    expect(await src.setupState('s')).toEqual({ state: 'idle', stage: 'x', done: 0, total: 3 });
+    await expect(placesSource(deps({ hostKey: () => Promise.resolve({}) })).hostKey('h')).rejects.toThrow('did not say');
   });
 });

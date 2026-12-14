@@ -78,48 +78,16 @@ const PUBLIC = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK7mQ2vTn4Lw8pXe3sYbR1cJ9dHf
 const FINGERPRINT = 'SHA256:p4Vt9wq2LxN7cRj3mZ8sKdY1eHb6uGfA0oTiQ5nWvXk';
 const f = (id: string, label: string, value: string, more: Record<string, unknown> = {}): string => kit.html.field({ id: 'lab-add-' + id, label, value, ...more });
 const ADDRESS = (error?: string): string => f('host', 'Address', '203.0.113.24', error ? { error } : {});
-const SERVER_WHY = 'A server you rent. Bots there keep working when this computer is off.';
-const KEEPS = '<p class="k7-type-xs" style="color: var(--text-dim);">A bot there keeps its conversations, memory and keys on that server.</p>';
-const setupRows = (done: number): string => kit.html.card({ rows: [['The engine', 'Bots run on it'], ['boopis', 'Rules and approvals'], ['Docker', 'A computer for each bot']].map(([label, sub], i) => ({
-  label: label as string, sub: i < done ? 'Installed' : i === done ? 'Installing' : sub as string, wrap: true })) });
-function serverBody(a: Add): string {
-  switch (a) {
-    case 'address': return p(SERVER_WHY) + ADDRESS() + KEEPS;
-    case 'trust': return p('The server answered with this key. If your host shows the same one, trust it.') + ADDRESS() + kit.html.well({ kind: 'code', text: FINGERPRINT, label: 'The server\'s key', attrs: { 'data-wrap': '' } });
-    case 'unreachable': return p(SERVER_WHY) + ADDRESS('The server did not answer. Check the address.') + KEEPS;
-    case 'engine': case 'key-wrong': return p('The engine already runs there. Paste its access key.') + f('name', 'Name', 'build-box') + f('access', 'Access key', a === 'engine' ? '' : 'k7Qm2vTn4Lw8pXe3', { secret: true, placeholder: 'Paste the key',
-      ...(a === 'key-wrong' ? { error: 'The server refused that access key.' } : {}) });
-    case 'empty': case 'refused': return p('Nothing runs there yet. boopis sets it up once, over SSH.') + f('name', 'Name', 'build-box') +
-      '<div style="display: flex; gap: var(--sp-3);"><div style="flex: 0 0 calc(var(--ctl) * 3);">' + f('port', 'Port', '22') + '</div><div style="flex: 1 1 auto; min-width: 0;">' + f('user', 'User', 'deploy') + '</div></div>' +
-      kit.html.field({ id: 'lab-add-key', label: 'Key', control: kit.html.segmented({ label: 'Key', items: [{ value: 'make', label: 'Make one' }, { value: 'file', label: 'Use a key file' }], value: 'make' }) }) +
-      kit.html.field({ id: 'lab-add-pub', ariaLabel: 'The new key, to copy', hint: 'Put this key on the server for that user, then test.', control: kit.html.well({ kind: 'code', text: PUBLIC, label: 'The new key, to copy', attrs: { 'data-wrap': '' } }),
-        ...(a === 'refused' ? { error: 'The server refused the key. Put it on the server for deploy, then test again.' } : {}) });
-    case 'admin': return p('The key works. To set up build-box, boopis needs the server\'s admin password once.') + f('admin', 'Admin password', '', { secret: true, hint: 'boopis uses it once and doesn\'t keep it.' });
-    case 'update': return p('boopis will update itself on build-box.') + steps([{ label: 'Update boopis', sub: 'To keep your rules and approvals there' }]);
-    case 'install': return p('boopis will put itself on build-box.') + steps([{ label: 'Install boopis', sub: 'To keep your rules and approvals there' }]);
-    case 'setting-up': return p('Setting up build-box. This takes a few minutes.') + setupRows(1) + '<div class="k7-pane__note">' + kit.html.progress({ label: 'Setting up build-box', value: { read: 1, total: 3 }, caption: '1 of 3' }) + '</div>';
-    default: return p('build-box is ready. Its bots run there, each in its own computer.') + kit.html.card({ rows: [
-      { label: 'iris', sub: 'Its own computer on build-box', wrap: true },
-      { label: 'moss', sub: 'Its own computer on build-box', wrap: true }] });
-  }
-}
-const ADD_ACTIONS: Record<Add, { label: string; variant?: 'ghost' | 'primary'; disabled?: boolean; tip?: string }[]> = {
-  address: [{ label: 'Cancel', variant: 'ghost' }, { label: 'Check', variant: 'primary' }],
-  trust: [{ label: 'Cancel', variant: 'ghost' }, { label: 'Trust and continue', variant: 'primary' }],
-  unreachable: [{ label: 'Cancel', variant: 'ghost' }, { label: 'Check again', variant: 'primary' }],
-  engine: [{ label: 'Back', variant: 'ghost' }, { label: 'Add', variant: 'primary' }],
-  'key-wrong': [{ label: 'Back', variant: 'ghost' }, { label: 'Try again', variant: 'primary' }],
-  empty: [{ label: 'Back', variant: 'ghost' }, { label: 'Test' }, { label: 'Set it up', variant: 'primary', disabled: true, tip: 'Test it first' }],
-  refused: [{ label: 'Back', variant: 'ghost' }, { label: 'Test again' }, { label: 'Set it up', variant: 'primary', disabled: true, tip: 'Test it first' }],
-  'setting-up': [{ label: 'Cancel', variant: 'ghost' }],
-  added: [{ label: 'Done', variant: 'primary' }],
-  install: [{ label: 'Back', variant: 'ghost' }, { label: 'Install', variant: 'primary' }],
-  admin: [{ label: 'Back', variant: 'ghost' }, { label: 'Set it up', variant: 'primary' }],
-  update: [{ label: 'Back', variant: 'ghost' }, { label: 'Update', variant: 'primary' }]
+/* every state is the module's own markup (modules/settings/computer-setup.ts) */
+const LIVE_VALUES: Record<Add, Parameters<typeof serverDialog>[1]> = {
+  address: { address: '203.0.113.24' }, unreachable: { address: '203.0.113.24' },
+  trust: { address: '203.0.113.24', fingerprint: FINGERPRINT },
+  empty: { address: '203.0.113.24', name: 'build-box', user: 'deploy', port: '22', mode: 'make', pub: PUBLIC },
+  refused: { address: '203.0.113.24', name: 'build-box', user: 'deploy', port: '22', mode: 'make', pub: PUBLIC, error: 'The server refused the key. Put it on the server for deploy, then test again.', locked: true },
+  admin: { name: 'build-box' }, 'setting-up': { name: 'build-box', setup: { state: 'running', stage: 'boopis', done: 1, total: 3 } }, added: { name: 'build-box' },
+  engine: { name: 'build-box' }, 'key-wrong': { name: 'build-box' }, install: { name: 'build-box' }, update: { name: 'build-box' }
 };
-/* the live states are the module's own markup (modules/settings/computer-setup.ts); the others stay drawn here */
-const LIVE: Partial<Record<Add, Parameters<typeof serverDialog>[0]>> = { address: 'address', unreachable: 'unreachable', engine: 'engine', 'key-wrong': 'key-wrong', install: 'install', update: 'update' };
-const addServer = (a: Add): string => { const live = LIVE[a]; return live ? serverDialog(live, a === 'address' || a === 'unreachable' ? { address: '203.0.113.24' } : { name: 'build-box' }, 'lab-add') : kit.html.dialog({ title: 'Add a server', id: 'lab-add', scrim: false, body: serverBody(a), actions: ADD_ACTIONS[a] }); };
+const addServer = (a: Add): string => serverDialog(a, LIVE_VALUES[a], 'lab-add');
 
 /* ───────── 7. pairing a computer of yours: boopis on it sets it up, and a code both computers show confirms the pair ───────── */
 type Pair = 'wait' | 'lend' | 'code-here' | 'code-there' | 'address' | 'tailnet';

@@ -65,3 +65,78 @@ describe('the add dialog', () => {
     expect(document.querySelector('.hx-add-server')).toBeNull();
   });
 });
+
+describe('a bare server', () => {
+  const BARE: Place = { id: 'server-build-box', kind: 'server', label: 'build-box', hint: 'deploy@h', state: 'untested', reason: null, bots: [], fingerprint: 'SHA256:p4Vt', publicKey: 'ssh-ed25519 AAAA boopis' };
+  const src = (o: Partial<PlacesSource>): PlacesSource => o as unknown as PlacesSource;
+  const press = (label: string): void => { [...document.querySelectorAll<HTMLButtonElement>('.k7-dialog__foot .k7-btn')].find((b) => b.textContent?.trim() === label)?.click(); };
+  const type = (id: string, v: string): void => { const i = document.querySelector<HTMLInputElement>('[data-add="' + id + '"]'); if (i) i.value = v; };
+  const noEngine = { checkServer: () => Promise.reject(new Error('no engine')), hostKey: vi.fn(() => Promise.resolve({ host: 'b.example.org', port: 22, fingerprint: 'SHA256:p4Vt9wq2' })), newKey: () => Promise.resolve('ssh-ed25519 AAAA boopis') };
+  it('say what the design says in each step', () => {
+    expect(text(serverBody('trust', { fingerprint: 'SHA256:p4Vt', address: 'b' }))).toContain('The server answered with this key. If your host shows the same one, trust it.');
+    expect(serverBody('trust', { fingerprint: 'SHA256:p4Vt' })).toContain('The server&#39;s key');
+    expect(text(serverBody('empty', { pub: 'ssh-ed25519 AAAA' }))).toContain('Nothing runs there yet. boopis sets it up once, over SSH.');
+    expect(text(serverBody('empty', { pub: 'ssh-ed25519 AAAA' }))).toContain('Put this key on the server for that user, then test.');
+    expect(text(serverBody('refused', { pub: 'k', user: 'deploy', error: 'The server refused the key. Put it on the server for deploy, then test again.' }))).toContain('The server refused the key. Put it on the server for deploy, then test again.');
+    expect(text(serverBody('admin', { name: 'build-box' }))).toContain('The key works. To set up build-box, boopis needs the server\'s admin password once.');
+    expect(text(serverBody('admin', { name: 'build-box' }))).toContain('boopis uses it once and doesn\'t keep it.');
+    expect(text(serverBody('setting-up', { name: 'build-box', setup: { state: 'running', stage: 'boopis', done: 1, total: 3 } }))).toContain('Setting up build-box. This takes a few minutes.');
+    expect(text(serverBody('added', { name: 'build-box' }))).toContain('build-box is ready. Its bots run there, each in its own computer.');
+    expect(serverDialog('admin', { name: 'x' })).toContain('Back');
+    expect(serverDialog('empty', {})).toContain('Test it first');
+  });
+  it('shows the key to confirm, then adds with that key, tests, and asks for the admin password only after the test passed', async () => {
+    const calls: string[] = [];
+    openAddServer(src({
+      ...noEngine,
+      addSsh: vi.fn((f: { name: string; fingerprint: string; keyPath: string | null }) => { calls.push('add ' + f.name + ' ' + f.fingerprint + ' ' + String(f.keyPath)); return Promise.resolve(BARE); }),
+      test: vi.fn(() => { calls.push('test'); return Promise.resolve({ ...BARE, state: 'ok' }); })
+    }));
+    type('address', 'b.example.org'); press('Check'); await tick();
+    expect(document.body.textContent).toContain('SHA256:p4Vt9wq2');
+    press('Trust and continue'); await tick();
+    expect(document.body.textContent).toContain('ssh-ed25519 AAAA boopis');
+    type('name', 'build-box'); type('user', 'deploy'); press('Test'); await tick(); await tick();
+    expect(calls).toEqual(['add build-box SHA256:p4Vt9wq2 null', 'test']);
+    expect(document.body.textContent).toContain('boopis needs the server\'s admin password once.');
+  });
+  it('says a refused key in the design\'s words and tests again without adding twice', async () => {
+    const add = vi.fn(() => Promise.resolve(BARE));
+    let ok = false;
+    openAddServer(src({ ...noEngine, addSsh: add, test: () => Promise.resolve({ ...BARE, state: ok ? 'ok' : 'failed', reason: ok ? null : 'The server refused the key.' }) }));
+    type('address', 'b.example.org'); press('Check'); await tick(); press('Trust and continue'); await tick();
+    type('name', 'build-box'); type('user', 'deploy'); press('Test'); await tick(); await tick();
+    expect(document.body.textContent).toContain('The server refused the key. Put it on the server for deploy, then test again.');
+    ok = true; press('Test again'); await tick(); await tick();
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).toContain('admin password');
+  });
+  it('uses the admin password once, for Set it up alone, never puts it back, and ends on the ready line', async () => {
+    const asked: string[] = [];
+    const states = [{ state: 'running', stage: 'engine', done: 0, total: 3 }, { state: 'done', stage: null, done: 3, total: 3 }];
+    vi.useFakeTimers();
+    try {
+      openAddServer(src({ ...noEngine, addSsh: () => Promise.resolve(BARE), test: () => Promise.resolve({ ...BARE, state: 'ok' }),
+        setUp: vi.fn((id: string, pw: string) => { asked.push(id + ' ' + pw); return Promise.resolve(); }), setupState: () => Promise.resolve((states.length > 1 ? states.shift() : states[0]) as never) }));
+      type('address', 'b.example.org'); press('Check'); await vi.advanceTimersByTimeAsync(0); press('Trust and continue'); await vi.advanceTimersByTimeAsync(0);
+      type('name', 'build-box'); type('user', 'deploy'); press('Test'); await vi.advanceTimersByTimeAsync(0);
+      expect(asked).toEqual([]);
+      press('Back'); await vi.advanceTimersByTimeAsync(0);
+      expect(document.body.textContent).toContain('Nothing runs there yet');
+      press('Test'); await vi.advanceTimersByTimeAsync(0);
+      type('admin', 'p4ss-w0rd'); press('Set it up'); await vi.advanceTimersByTimeAsync(0);
+      expect(asked).toEqual(['server-build-box p4ss-w0rd']);
+      expect(document.body.innerHTML).not.toContain('p4ss-w0rd');
+      expect(document.body.textContent).toContain('Setting up build-box.');
+      await vi.advanceTimersByTimeAsync(3500);
+      expect(document.body.textContent).toContain('build-box is ready.');
+      press('Done');
+      expect(document.querySelector('.hx-add-server')).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+  it('says the address did not answer when neither an engine nor a key does', async () => {
+    openAddServer(src({ checkServer: () => Promise.reject(new Error('x')), hostKey: () => Promise.reject(new Error('y')) }));
+    type('address', 'nowhere.example.org'); press('Check'); await tick(); await tick();
+    expect(document.body.textContent).toContain('The server did not answer. Check the address.');
+  });
+});
