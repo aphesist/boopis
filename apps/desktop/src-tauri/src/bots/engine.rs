@@ -243,34 +243,14 @@ impl Service {
     }
 
     /// Make `place` where the bot `name` works (ADR-0067, `places::assign`), one operation at a time with the others on the
-    /// bot's home. A governed bot stays on this computer: its `ship` writes the workspace here while its file tools would
-    /// read the other place.
+    /// bot's home. A governed bot may work on any place (ADR-0070, addendum 3): its `ship` runs in the engine the bot works on,
+    /// so it writes that engine's workspace, and its tiers, rules and approvals apply there as here.
     ///
     /// # Errors
-    /// `hx.bots.not_found`; `hx.places.refused` for a governed bot; as `places::assign` otherwise.
+    /// `hx.bots.not_found`; as `places::assign` otherwise.
     pub async fn set_place(&self, layout: &super::Layout, name: &str, place: &str) -> Result<()> {
         layout.home(name)?;
         let _one = self.lock.lock().await;
-        if place != crate::places::HERE {
-            let records = self
-                .engine
-                .call(
-                    &layout.root,
-                    "plugin.boopis.bots.read",
-                    serde_json::json!({}),
-                )
-                .await?;
-            if super::governed_of(&records)
-                .get(name)
-                .copied()
-                .unwrap_or(false)
-            {
-                return Err(Error::Bots(
-                    "hx.places.refused",
-                    "Governed bots work on this computer.".to_owned(),
-                ));
-            }
-        }
         crate::places::assign(self.engine.as_ref(), layout, name, place).await?;
         // the skill that teaches a bot to ask for its screen arrives with a container and leaves with it, at once
         if let Err(e) = super::give_handoffs(self.engine.as_ref(), &layout.root, name).await {

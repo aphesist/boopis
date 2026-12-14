@@ -488,21 +488,31 @@ def test_the_read_says_each_teammates_project_folder_and_what_is_wrong_with_it(
     assert (rows["moss"]["project"], rows["moss"]["project_problem"]) == (None, None)
 
 
-def test_a_bot_that_works_elsewhere_keeps_its_folder_there_and_stays_ungoverned(
+def test_a_bot_that_works_elsewhere_keeps_its_folder_there_and_may_be_governed(
     root: Path, svc: BotService, tmp_path: Path
 ) -> None:
-    """ADR-0067: the host writes ``terminal.backend``; a bot on a server or in a container has no project folder here, and
-    governed mode (whose ship writes this computer's workspace) is refused until it comes back."""
+    """ADR-0067: the host writes ``terminal.backend``; a bot on a server or in a container has no project folder here. Governed
+    mode is allowed on every place (ADR-0070, addendum 3: ``hx.places.refused`` for it is gone): the plugin runs in the engine
+    the bot works on, so its ``ship`` writes that engine's workspace."""
     pytest.importorskip("hermes_yaml")
     repo = tmp_path / "repo"
     repo.mkdir()
     (make_profile(root, "remy") / "config.yaml").write_text("terminal:\n  backend: ssh\n  cwd: ~/work\n")
     with pytest.raises(BotRefusedError, match="elsewhere"):
         svc.project("remy", str(repo))
-    with pytest.raises(BotRefusedError, match="Governed bots work on this computer"):
-        svc.write("remy", settings={"gov": "governed"})
+    svc.write("remy", settings={"gov": "governed"})
+    assert next(b for b in svc.read_all()["bots"] if b["name"] == "remy")["record"]["settings"]["gov"] == "governed"
     svc.write("remy", settings={"gov": "ungoverned"})
     row = next(b for b in svc.read_all()["bots"] if b["name"] == "remy")
     assert (row["project"], row["project_problem"]) == (None, None)
     (root / "profiles" / "remy" / "config.yaml").write_text("terminal:\n  backend: local\n")
     assert svc.project("remy", str(repo)) == {"project": str(repo.resolve())}
+
+
+def test_governed_mode_is_allowed_whatever_the_bots_backend(root: Path, svc: BotService) -> None:
+    """ADR-0070, addendum 3: no backend refuses Governed (no ``hx.places.refused`` for it)."""
+    for name, backend in (("remy", "ssh"), ("dara", "docker"), ("lena", "local")):
+        (make_profile(root, name) / "config.yaml").write_text(f"terminal:\n  backend: {backend}\n")
+        svc.write(name, settings={"gov": "governed"})
+        row = next(b for b in svc.read_all()["bots"] if b["name"] == name)
+        assert row["record"]["settings"]["gov"] == "governed"

@@ -100,9 +100,6 @@ class BotService:
         patch_settings = store.clean_settings(settings) if settings is not None else None
         patch_approvals = store.clean_approvals(approvals) if approvals is not None else None
         patch_display = store.clean_display(display) if display is not None else None
-        if patch_settings and patch_settings.get("gov") == "governed" and engine_config.backend_of(path) != "local":
-            # its ship writes the workspace here while its file tools would read the other place (ADR-0067)
-            raise BotRefusedError("Governed bots work on this computer. Bring it back first.")
         return store.update(
             path, look=patch_look, settings=patch_settings, approvals=patch_approvals, display=patch_display
         )

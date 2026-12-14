@@ -635,8 +635,8 @@ export const commands = {
 	placeRemove: (id: string, moveBots: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_remove", { id, moveBots }, options),
 	/**
 	 *  Make `place` where the bot `name` works: written into the bot's own engine configuration, from its next new conversation.
-	 *  A server is tested first and must pass; the container's image is fetched first when it is not here; a governed bot stays
-	 *  on this computer. Returns the places.
+	 *  A server is tested first and must pass; the container's image is fetched first when it is not here. A governed bot may work
+	 *  on any place (ADR-0070). Returns the places.
 	 * 
 	 *  Errors: `hx.bots.not_found`, `hx.places.not_found`, `hx.places.refused`.
 	 */
