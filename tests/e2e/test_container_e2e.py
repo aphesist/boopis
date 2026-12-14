@@ -29,6 +29,7 @@ JsonObject = dict[str, Any]
 MODEL = "claude-opus-5-5"
 HOST_SRC = Path(__file__).resolve().parents[2] / "apps" / "desktop" / "src-tauri" / "src" / "places"
 PULL_WAIT = 3600
+MAX_UPDATES = 6  # requests for the whole screen, until the strips of the answers cover it
 
 
 def host_const(file: Path, name: str) -> str:
@@ -96,12 +97,14 @@ def labels(name: str) -> list[str]:
     return ["--filter", "label=hermes-agent=1", "--filter", f"label=hermes-profile={name}"]
 
 
-def place_in_container(stack: HermesStack, bot: Bot) -> None:
-    """What ``places::assign`` writes for a container, key by key, through the engine's own CLI in the bot's home."""
+def place_in_container(stack: HermesStack, bot: Bot, in_project: bool = False) -> None:
+    """What ``places::assign`` writes for a container, key by key, through the engine's own CLI in the bot's home.
+    ``in_project`` also starts the bot's commands in ``/project`` (see ``bots``)."""
     for key, value in (
         ("terminal.backend", "docker"),
         ("terminal.docker_image", IMAGE),
         ("terminal.docker_volumes", json.dumps([f"{bot.project}:/project"])),
+        *([("terminal.cwd", "/project")] if in_project else []),
     ):
         stack.hermes("-p", bot.name, "config", "set", key, value, timeout=120)
 
@@ -113,17 +116,19 @@ def remove_containers(bot: Bot) -> None:
 
 
 @pytest.fixture(scope="module")
-def bots(stack: HermesStack, stack_root: Path) -> Iterator[Callable[[str], Bot]]:
+def bots(stack: HermesStack, stack_root: Path) -> Iterator[Callable[..., Bot]]:
     made: list[Bot] = []
 
-    def make(commands: str) -> Bot:
+    # The policy's workspace is the session's cwd on this machine, so a write to /project counts as outside it and the
+    # owner's default rule asks (open question); the hold tests start in /project and write a relative path instead.
+    def make(commands: str, in_project: bool = False) -> Bot:
         name = f"ctr{secrets.token_hex(3)}"
         make_bot(stack, name, commands)
         project = stack_root / "projects" / name
         project.mkdir(parents=True)
         bot = Bot(name, project)
         made.append(bot)
-        place_in_container(stack, bot)
+        place_in_container(stack, bot, in_project)
         wait_for_plugin(stack, name)
         return bot
 
@@ -194,7 +199,7 @@ def set_hold(stack: HermesStack, bot: Bot, held: bool) -> None:
 
 
 def test_a_bot_s_tool_call_runs_inside_its_labelled_container_with_the_project_folder(
-    stack: HermesStack, bots: Callable[[str], Bot]
+    stack: HermesStack, bots: Callable[..., Bot]
 ) -> None:
     bot = bots("allow")
     gw = connect(stack, bot.name)
@@ -225,14 +230,14 @@ def test_a_bot_s_tool_call_runs_inside_its_labelled_container_with_the_project_f
 
 
 def test_a_call_held_for_a_take_over_waits_at_the_gate_and_runs_after_the_hand_back(
-    stack: HermesStack, bots: Callable[[str], Bot]
+    stack: HermesStack, bots: Callable[..., Bot]
 ) -> None:
-    bot = bots("allow")
+    bot = bots("allow", in_project=True)
     gw = connect(stack, bot.name)
     marker = bot.project / "held.txt"
     try:
         set_hold(stack, bot, True)
-        sid, start = start_turn(gw, stack, "echo ran > /project/held.txt")
+        sid, start = start_turn(gw, stack, "echo ran > held.txt")
         start, card = next_event(gw, sid, start, "approval.request")
         assert (card.get("payload") or {}).get("description") == held_words(bot.name), (
             "the card is the hold's, in the plugin's own words"
@@ -250,14 +255,14 @@ def test_a_call_held_for_a_take_over_waits_at_the_gate_and_runs_after_the_hand_b
 
 
 def test_a_card_of_the_policy_is_not_the_hold_s_and_the_person_answers_it_themselves(
-    stack: HermesStack, bots: Callable[[str], Bot]
+    stack: HermesStack, bots: Callable[..., Bot]
 ) -> None:
-    bot = bots("ask")
+    bot = bots("ask", in_project=True)
     gw = connect(stack, bot.name)
     marker = bot.project / "asked.txt"
     try:
         set_hold(stack, bot, True)
-        sid, start = start_turn(gw, stack, "echo ran > /project/asked.txt")
+        sid, start = start_turn(gw, stack, "echo ran > asked.txt")
         start, card = next_event(gw, sid, start, "approval.request")
         description = (card.get("payload") or {}).get("description")
         assert description != held_words(bot.name) and "paused" not in str(description), (
@@ -347,8 +352,23 @@ def connect_relay(cid: str, sock: str) -> tuple[Relay, bytes]:
             time.sleep(2)
 
 
+def read_update(relay: Relay, width: int, height: int, bytes_per_pixel: int, covered: bytearray) -> None:
+    """One FramebufferUpdate, every rectangle read whole off the wire (so the stream stays in step): each is raw, lies
+    inside the screen and has its pixel bytes; the pixels it covers are marked in ``covered``."""
+    kind, _, rects = struct.unpack(">BBH", relay.read(4))
+    assert kind == 0 and rects >= 1, "a FramebufferUpdate with rectangles"
+    for _ in range(rects):
+        x, y, w, h, encoding = struct.unpack(">HHHHi", relay.read(12))
+        assert encoding == 0, f"raw encoding, the only one asked for: {encoding}"
+        assert w > 0 and h > 0 and x + w <= width and y + h <= height, f"inside the screen: {(x, y, w, h)}"
+        pixels = relay.read(w * h * bytes_per_pixel, wait=60)
+        assert len(pixels) == w * h * bytes_per_pixel
+        for row in range(y, y + h):
+            covered[row * width + x : row * width + x + w] = b"\x01" * w
+
+
 def test_the_screen_answers_the_hosts_relay_with_rfb_3_8_and_a_picture(
-    stack: HermesStack, bots: Callable[[str], Bot]
+    stack: HermesStack, bots: Callable[..., Bot]
 ) -> None:
     if not has_display(IMAGE):
         pytest.skip(f"{IMAGE} has no display (no Xvnc): the screen is tested on the desktop sandbox image only")
@@ -375,14 +395,17 @@ def test_the_screen_answers_the_hosts_relay_with_rfb_3_8_and_a_picture(
         assert struct.unpack(">I", relay.read(4))[0] == 0, "security result: ok"
         relay.send(bytes([1]))  # ClientInit, shared
         width, height = struct.unpack(">HH", relay.read(4))
-        relay.read(16)  # the pixel format
+        pixel_format = relay.read(16)
+        bytes_per_pixel = pixel_format[0] // 8
         name = relay.read(struct.unpack(">I", relay.read(4))[0])
-        assert width > 0 and height > 0 and name
+        assert width > 0 and height > 0 and name and bytes_per_pixel > 0
         relay.send(struct.pack(">BxHi", 2, 1, 0))  # SetEncodings: Raw
-        relay.send(struct.pack(">BBHHHH", 3, 0, 0, 0, width, height))  # FramebufferUpdateRequest, whole screen
-        kind, _, rects = struct.unpack(">BBH", relay.read(4))
-        assert kind == 0 and rects >= 1, "a FramebufferUpdate with rectangles"
-        x, y, w, h, encoding = struct.unpack(">HHHHi", relay.read(12))
-        assert (x, y, w, h, encoding) == (0, 0, width, height, 0), "the whole screen, raw"
+        covered = bytearray(width * height)
+        for _ in range(MAX_UPDATES):  # Xvnc cuts an update into strips, and may not send the whole screen at once
+            relay.send(struct.pack(">BBHHHH", 3, 0, 0, 0, width, height))  # FramebufferUpdateRequest, whole screen
+            read_update(relay, width, height, bytes_per_pixel, covered)
+            if all(covered):
+                break
+        assert all(covered), "the framebuffer updates together cover the whole screen"
     finally:
         relay.close()
