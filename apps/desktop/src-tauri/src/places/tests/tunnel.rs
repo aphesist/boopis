@@ -64,6 +64,7 @@ impl Forwarder for Serving {
 
 async fn socket(tcp: tokio::net::TcpStream, seen: Arc<Seen>) {
     let n = seen.sockets.fetch_add(1, Ordering::SeqCst);
+    #[allow(clippy::result_large_err)]
     let record = |req: &Request, mut resp: Response| {
         let offered: Vec<String> = req
             .headers()

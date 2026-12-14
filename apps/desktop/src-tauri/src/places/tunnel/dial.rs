@@ -142,6 +142,9 @@ impl Places {
     #[must_use]
     pub fn tunnel_endpoint(self: &Arc<Self>, root: &Path, id: &str) -> Option<Arc<dyn Endpoint>> {
         Self::tunnel_server(root, id).ok()?;
+        if crate::places::engine::is_local_profile(root, id) {
+            return None;
+        }
         Some(Arc::new(Tunneled::new(Arc::clone(self), root, id)))
     }
 

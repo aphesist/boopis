@@ -82,6 +82,8 @@ describe('a bare server', () => {
     expect(text(serverBody('admin', { name: 'build-box' }))).toContain('boopis uses it once and doesn\'t keep it.');
     expect(text(serverBody('setting-up', { name: 'build-box', setup: { state: 'running', stage: 'boopis', done: 1, total: 3 } }))).toContain('Setting up build-box. This takes a few minutes.');
     expect(text(serverBody('added', { name: 'build-box' }))).toContain('build-box is ready. Its bots run there, each in its own computer.');
+    expect(text(serverBody('added', { name: 'build-box', bots: ['Iris', 'Moss'] }))).toMatch(/Iris\s*Moss/);
+    expect(serverBody('added', { name: 'build-box', bots: [] })).toBe(serverBody('added', { name: 'build-box' }));
     expect(serverDialog('admin', { name: 'x' })).toContain('Back');
     expect(serverDialog('empty', {})).toContain('Test it first');
   });
@@ -117,6 +119,7 @@ describe('a bare server', () => {
     vi.useFakeTimers();
     try {
       openAddServer(src({ ...noEngine, addSsh: () => Promise.resolve(BARE), test: () => Promise.resolve({ ...BARE, state: 'ok' }),
+        serverBots: vi.fn(() => Promise.resolve(['Iris'])),
         setUp: vi.fn((id: string, pw: string) => { asked.push(id + ' ' + pw); return Promise.resolve(); }), setupState: () => Promise.resolve((states.length > 1 ? states.shift() : states[0]) as never) }));
       type('address', 'b.example.org'); press('Check'); await vi.advanceTimersByTimeAsync(0); press('Trust and continue'); await vi.advanceTimersByTimeAsync(0);
       type('name', 'build-box'); type('user', 'deploy'); press('Test'); await vi.advanceTimersByTimeAsync(0);
@@ -130,6 +133,7 @@ describe('a bare server', () => {
       expect(document.body.textContent).toContain('Setting up build-box.');
       await vi.advanceTimersByTimeAsync(3500);
       expect(document.body.textContent).toContain('build-box is ready.');
+      expect(document.body.textContent).toContain('Iris');
       press('Done');
       expect(document.querySelector('.hx-add-server')).toBeNull();
     } finally { vi.useRealTimers(); }

@@ -85,6 +85,13 @@ describe('the places source', () => {
     expect((await src.rekey('server-build-box', 'n3w')).id).toBe('server-build-box');
     expect(d.rekey).toHaveBeenCalledWith('server-build-box', 'n3w');
     expect(await src.serverRoster('server-build-box')).toEqual({ profiles: [{ name: 'iris' }], bots: [] });
+    expect(await src.serverBots('server-build-box')).toEqual(['iris']);
+  });
+
+  it('names a server\'s bots but the default and the archived, and none when the roster cannot be read', async () => {
+    const roster = { profiles: [{ name: 'default', is_default: true }, { name: 'iris', display_name: 'Iris' }, { name: 'moss' }, { name: 'old' }], bots: [{ name: 'old', archived: true }] };
+    expect(await placesSource(deps({ serverRoster: () => Promise.resolve(roster) })).serverBots('server-build-box')).toEqual(['Iris', 'moss']);
+    expect(await placesSource(deps({ serverRoster: () => Promise.reject(new Error('down')) })).serverBots('server-build-box')).toEqual([]);
   });
 
   it('reads a bare server\'s key, key and setup, and sends the made key as the pending one', async () => {

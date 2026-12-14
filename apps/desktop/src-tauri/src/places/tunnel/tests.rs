@@ -209,6 +209,7 @@ async fn a_live_forward_is_reused_a_dead_or_moved_one_is_opened_again() {
 }
 
 #[tokio::test]
+#[allow(clippy::items_after_statements)]
 async fn stop_and_stop_all_let_go_and_a_failed_open_is_unreachable() {
     let (t, c) = tunnels();
     t.ensure("a", GW, |_| Vec::new()).await.unwrap();

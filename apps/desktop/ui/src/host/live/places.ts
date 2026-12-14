@@ -100,6 +100,12 @@ export function placesSource(d: PlacesDeps): PlacesSource {
     if (!b) throw new Error('The host did not say where.');
     return b;
   };
+  const roster: PlacesSource['serverRoster'] = async (id) => {
+    let got: unknown;
+    try { got = await d.serverRoster(id); } catch (e) { throw why(e); }
+    const o = (got && typeof got === 'object' ? got : {}) as Obj;
+    return { profiles: Array.isArray(o['profiles']) ? o['profiles'] : [], bots: Array.isArray(o['bots']) ? o['bots'] : [] };
+  };
   return {
     list, refresh,
     addServer: (f) => one(() => d.addServer(f.name, f.host, f.port ?? null, f.user, f.keyPath ?? null, f.folder ?? null)),
@@ -135,11 +141,11 @@ export function placesSource(d: PlacesDeps): PlacesSource {
     },
     cancelSetup: async (id) => { try { await d.cancelSetup(id); } catch (e) { throw why(e); } void refresh(); },
     rekey: (id, key) => one(() => d.rekey(id, key)),
-    serverRoster: async (id) => {
-      let got: unknown;
-      try { got = await d.serverRoster(id); } catch (e) { throw why(e); }
-      const o = (got && typeof got === 'object' ? got : {}) as Obj;
-      return { profiles: Array.isArray(o['profiles']) ? o['profiles'] : [], bots: Array.isArray(o['bots']) ? o['bots'] : [] };
+    serverRoster: roster,
+    serverBots: async (id) => {
+      let r: { profiles: readonly unknown[]; bots: readonly unknown[] };
+      try { r = await roster(id); } catch { return []; }
+      return botsOf(r).map(({ profile: x }) => (x.display_name ?? '').trim() || x.name);
     },
     addEngine: (name, address, key) => one(() => d.addEngine(name, address, key)),
     installPlugin: async (id) => { try { await d.installPlugin(id); } catch (e) { throw why(e); } void refresh(); },
@@ -156,14 +162,19 @@ export function placesSource(d: PlacesDeps): PlacesSource {
   };
 }
 
+/** one server's bots from its roster: the engine's own profiles but the default and the archived, each with the plugin's records */
+function botsOf(r: { profiles: readonly unknown[]; bots: readonly unknown[] }): { profile: ProfileRow; own: PluginBot | undefined }[] {
+  const own = new Map((r.bots as PluginBot[]).map((b) => [b.name, b]));
+  return (r.profiles as ProfileRow[]).filter((x) => !x.is_default && x.name !== 'default' && !isArchived(x.name, own.get(x.name))).map((profile) => ({ profile, own: own.get(profile.name) }));
+}
+
 /** the bots of every server you rent that answers, each named `server-<slug>/<profile>` as the roster keeps them; a server that is down adds none */
 export async function remoteRoster(src: PlacesSource | null): Promise<{ row: ProfileRow; plugin: PluginBot | undefined }[]> {
   if (!src) return [];
   const got = await Promise.all(src.list.get().filter((p) => p.engine && p.state !== 'key').map(async (p) => {
     try {
-      const r = await src.serverRoster(p.id), own = new Map((r.bots as PluginBot[]).map((b) => [b.name, b]));
-      return (r.profiles as ProfileRow[]).filter((x) => !x.is_default && x.name !== 'default' && !isArchived(x.name, own.get(x.name))).map((x) => {
-        const id = p.id + '/' + x.name, o = own.get(x.name);
+      return botsOf(await src.serverRoster(p.id)).map(({ profile: x, own: o }) => {
+        const id = p.id + '/' + x.name;
         return { row: { ...x, name: id, display_name: (x.display_name ?? '').trim() || x.name }, plugin: o ? { ...o, name: id } : undefined };
       });
     } catch { return []; }

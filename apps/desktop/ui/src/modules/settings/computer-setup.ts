@@ -19,6 +19,8 @@ export interface ServerValues {
   fingerprint?: string; port?: string; user?: string; mode?: 'make' | 'file'; pub?: string; keyPath?: string; locked?: boolean;
   /** the setup's rows */
   setup?: SetupState;
+  /** the bots already on the server, for the card of the ready step */
+  bots?: readonly string[];
 }
 
 const ROWS: readonly (readonly [string, string, string])[] = [['engine', 'The engine', 'Bots run on it'], ['boopis', 'boopis', 'Rules and approvals'], ['docker', 'Docker', 'A computer for each bot']];
@@ -51,7 +53,7 @@ export function serverBody(step: ServerStep, v: ServerValues = {}): string {
     case 'admin': return p(`The key works. To set up ${name}, boopis needs the server's admin password once.`) + field('admin', 'Admin password', '', { secret: true, hint: 'boopis uses it once and doesn\'t keep it.' });
     case 'setting-up': return p('Setting up ' + name + '. This takes a few minutes.') + setupRows(v.setup) +
       '<div class="k7-pane__note">' + kit.html.progress({ label: 'Setting up ' + name, value: { read: v.setup?.done ?? 0, total: v.setup?.total ?? 3 }, caption: (v.setup?.done ?? 0) + 1 + ' of ' + (v.setup?.total ?? 3) }) + '</div>';
-    case 'added': return p(`${name} is ready. Its bots run there, each in its own computer.`);
+    case 'added': return p(`${name} is ready. Its bots run there, each in its own computer.`) + (v.bots?.length ? kit.html.card({ rows: v.bots.map((label) => ({ label })) }) : '');
     case 'update': return p('boopis will update itself on ' + name + '.') + kit.html.card({ rows: [{ label: 'Update boopis', sub: 'To keep your rules and approvals there', wrap: true }] });
     case 'install': return p('boopis will put itself on ' + name + '.') + kit.html.card({ rows: [{ label: 'Install boopis', sub: 'To keep your rules and approvals there', wrap: true }] });
   }
@@ -120,7 +122,7 @@ export function openAddServer(src: PlacesSource, again?: { place: Place; step: '
     } else if (step === 'engine' || step === 'key-wrong') {
       vals.name = read('name'); const secret = read('key'); busy(b, true);
       const done = again ? src.rekey(again.place.id, secret) : src.addEngine(vals.name, vals.address ?? '', secret);
-      // no install or update step after adding: it waits for spec question 12
+      // an access-key server has no Install or Update (it has no login for boopis); a set-up one gets them from its row
       done.then((place) => { added = place; close(); },
         (err: unknown) => { const m = said(err); if (m.includes('refused that access key')) draw('key-wrong'); else { kit.notify(m); busy(b, false); } });
     } else if (added) {

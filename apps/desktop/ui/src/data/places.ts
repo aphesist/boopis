@@ -70,6 +70,8 @@ export interface PlacesSource {
   rekey(id: string, key: string): Promise<Place>;
   /** the roster of a server that runs the engine, as its engine and its plugin report it */
   serverRoster(id: string): Promise<{ profiles: readonly unknown[]; bots: readonly unknown[] }>;
+  /** the names of the bots working on that server (6h's card), as its roster lists them; none when it cannot be read */
+  serverBots(id: string): Promise<string[]>;
   /** put boopis on that server, or update it; rejects while the host cannot */
   installPlugin(id: string): Promise<void>;
   /** trust the server's key the person was shown, by its fingerprint */

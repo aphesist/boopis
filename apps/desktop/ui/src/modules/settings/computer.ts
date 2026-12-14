@@ -20,10 +20,11 @@ export function defaultWords(ps: readonly Place[]): string {
   return !d ? 'This computer' : d.kind === 'container' ? 'This computer, a container for each bot' : d.label;
 }
 
-/** a server that runs the engine: its name, always on; a refused key says so and asks for a new one; no button to install or update boopis there until the owner answers spec question 12 */
+/** a server that runs the engine: its name, always on; a refused key asks for a new one; a server boopis set up gets Install or Update for boopis there */
 export function serverRow(p: Place): RowOpts {
   const act = (label: string, what: string): string => actionsHTML(buttonHTML(label, { attrs: { 'data-computer': what, 'data-server': p.id } }));
   if (p.state === 'key') return { label: p.label, sub: p.reason ?? '', wrap: true, control: act('Try again', 'rekey') };
+  if (p.setUp && (p.needs === 'install' || p.needs === 'update')) return { label: p.label, sub: 'Always on', control: act(p.needs === 'install' ? 'Install' : 'Update', p.needs) };
   return { label: p.label, sub: 'Always on' };
 }
 

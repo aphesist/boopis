@@ -258,6 +258,15 @@ fn the_argv_the_e2e_runs_is_the_one_built_here() {
         "check": crate::places::ssh::check_args(&s, kh),
         "stopped": args::stopped_args(&s, kh),
         "cleanup": args::cleanup_args(&s, kh),
+        "tickets": crate::places::tunnel::tickets_args(&s, kh),
+        "config": crate::places::tunnel::config_args(&s, kh, "approvals.mode"),
+        "put": args::put_args(&s, kh, &sha),
+        "forward": crate::places::tunnel::forward_args(
+            &s,
+            kh,
+            65534,
+            &crate::places::tunnel::Gateway { v6: false, port: 65533 },
+        ),
     });
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),

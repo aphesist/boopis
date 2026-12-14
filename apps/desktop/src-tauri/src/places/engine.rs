@@ -163,7 +163,7 @@ fn clean(s: &str) -> String {
 }
 
 /// Whether `id` is a profile of this computer's own engine: a server never takes such a name.
-fn is_local_profile(root: &Path, id: &str) -> bool {
+pub(in crate::places) fn is_local_profile(root: &Path, id: &str) -> bool {
     root.join("profiles").join(id).exists()
 }
 

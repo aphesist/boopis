@@ -654,7 +654,7 @@ export const commands = {
 	serverSetupCancel: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("server_setup_cancel", { id }, options),
 	/**  Add a server that runs the engine, by access key (kept in the secret store, never returned); the place carries `needs`. */
 	serverAddEngine: (name: string, address: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_add_engine", { name, address, key }, options),
-	/**  Put boopis on a server, or update it: not built yet, always `hx.places.refused` (spec question 12). */
+	/**  Put boopis on a server boopis set up, or update it there, over SSH. A server reached by access key refuses it. */
 	serverInstallPlugin: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_install_plugin", { id }, options),
 	/**  Give a server whose key was refused a new one: tried, kept in the secret store, and the parked link asked to dial again. */
 	serverRekey: (id: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_rekey", { id, key }, options),

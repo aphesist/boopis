@@ -28,10 +28,10 @@ export function bareFlow(src: PlacesSource, c: Ctl): { look(address: string): vo
     for (const [k, f] of [['name', 'name'], ['port', 'port'], ['user', 'user'], ['keypath', 'keyPath']] as const) { const x = c.read(k); if (x || k === 'keypath') v[f] = x; }
   };
   const poll = (): void => {
-    let last = -1;
+    let last = -1, done = false;
     const timer = setInterval(() => {
       void src.setupState(id ?? '').then((st) => {
-        if (st.state === 'done') c.draw('added');
+        if (st.state === 'done') { if (!done) { done = true; void (async () => src.serverBots(id ?? ''))().catch((): string[] => []).then((bots) => { v.bots = bots; c.draw('added'); }); } }
         else if (st.state === 'failed') c.draw('admin');
         else if (st.state === 'running' && st.done !== last) { last = st.done; v.setup = st; c.draw('setting-up', true); }
       }, () => undefined);

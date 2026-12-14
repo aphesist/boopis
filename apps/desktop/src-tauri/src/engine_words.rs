@@ -30,6 +30,26 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
         "the same, on Linux and macOS",
     ),
+    (
+        "places/setup/args.rs",
+        "set -e; P=\\\"$HOME/.hermes/plugins\\\"; f=\\\"$HOME/.boopis-setup/plugin.tar\\\"",
+        "a command run over SSH, never shown",
+    ),
+    (
+        "places/tunnel/args.rs",
+        "H=\\\"$HOME/.local/bin/hermes\\\"; [ -x \\\"$H\\\" ] || H=\\\"$HOME/.hermes/hermes-agent/.hermes/bin/hermes\\\"; export HERMES_HOME=\\\"$HOME/.hermes\\\";",
+        "a command run over SSH, never shown",
+    ),
+    (
+        "places/tunnel/args.rs",
+        "{HERMES} exec \\\"$H\\\" gateway tickets --serve --json",
+        "a command run over SSH, never shown",
+    ),
+    (
+        "places/tunnel/args.rs",
+        "{HERMES} \\\"$H\\\" config get {key} --json",
+        "a command run over SSH, never shown",
+    ),
 ];
 
 /// The marks of a statement whose literals go to the log or into an error's raw detail.
