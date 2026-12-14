@@ -74,6 +74,21 @@ struct Machine {
 }
 
 fn machine(ssh: Arc<dyn Ssh>, installs: std::result::Result<(), String>) -> Machine {
+    machine_as(
+        ssh,
+        installs,
+        ("aa:bb:cc:00:11:22", "192.168.1.255"),
+        ("Mac mini", 22),
+    )
+}
+
+/// A computer with this adapter (MAC, broadcast) and this name and SSH port; its relay listens on loopback and sends nowhere.
+fn machine_as(
+    ssh: Arc<dyn Ssh>,
+    installs: std::result::Result<(), String>,
+    (mac, broadcast): (&str, &str),
+    (name, ssh_port): (&str, u16),
+) -> Machine {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("engine");
     std::fs::create_dir_all(root.join("profiles")).unwrap();
@@ -86,16 +101,16 @@ fn machine(ssh: Arc<dyn Ssh>, installs: std::result::Result<(), String>) -> Mach
     });
     let env = Env {
         authorized: authorized.clone(),
-        ssh_port: 22,
+        ssh_port,
         bind: "127.0.0.1:0".parse().unwrap(),
         os: Os::Linux,
         installer: ran.clone(),
         discovery: Arc::new(NoNetwork),
         adapter: Some(Some(Adapter {
-            mac: "aa:bb:cc:00:11:22".into(),
-            broadcast: Some("192.168.1.255".parse().unwrap()),
+            mac: mac.into(),
+            broadcast: Some(broadcast.parse().unwrap()),
         })),
-        who: Some(("Mac mini".into(), "kai".into())),
+        who: Some((name.into(), "kai".into())),
         admin: None,
     };
     let calls = Arc::new(Calls::default());
@@ -106,6 +121,7 @@ fn machine(ssh: Arc<dyn Ssh>, installs: std::result::Result<(), String>) -> Mach
     )
     .with_lend(env)
     .with_remote(calls.clone());
+    places.lend().relay().set_env(wake::loopback(None));
     Machine {
         _tmp: tmp,
         root,
@@ -124,7 +140,7 @@ fn pair_of() -> (Machine, Machine) {
 }
 
 async fn open(lent: &Machine) -> String {
-    let st = lent.places.lend().open(&lent.root).await.unwrap();
+    let st = lent.places.lend().open(&lent.root, false).await.unwrap();
     assert_eq!(st["code"], Value::Null, "no code before someone asks");
     format!("127.0.0.1:{}", st["port"])
 }
@@ -174,7 +190,9 @@ async fn settled(lent: &Machine, done: impl Fn(&Value) -> bool) -> Value {
 }
 
 mod guard;
+mod parts;
 mod unpair;
+mod wake;
 
 #[tokio::test]
 async fn two_hosts_pair_over_loopback_and_revoke_from_either_side() {
@@ -385,7 +403,7 @@ async fn a_peer_that_sends_a_huge_frame_is_let_go_not_obeyed() {
 #[tokio::test]
 async fn a_refused_prompt_leaves_the_rest_of_the_lend_working() {
     let lent = machine(Arc::new(Down), Err("The password was not given.".into()));
-    let st = lent.places.lend().open(&lent.root).await.unwrap();
+    let st = lent.places.lend().open(&lent.root, false).await.unwrap();
     assert_eq!(st["ssh"], "refused");
     assert_eq!(
         lent.ran.ran.lock().unwrap().len(),

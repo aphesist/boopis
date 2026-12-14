@@ -8,8 +8,8 @@ import { openLend, openPair } from './computer-pair-flow';
 const text = (html: string): string => new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
 const tick = async (): Promise<void> => { await new Promise((r) => setTimeout(r, 0)); };
 const press = (label: string): void => { [...document.querySelectorAll<HTMLButtonElement>('.k7-dialog__foot .k7-btn')].find((b) => b.textContent?.trim() === label)?.click(); };
-const src = (o: Partial<PlacesSource>): PlacesSource => o as unknown as PlacesSource;
-const LEND: LendState = { on: true, open: true, code: '418207', peer: null, ended: 0, paired: null, port: 47077, ssh: 'done' };
+const src = (o: Partial<PlacesSource>): PlacesSource => ({ tailnet: () => Promise.resolve([]), ...o }) as unknown as PlacesSource;
+const LEND: LendState = { on: true, open: true, code: '418207', peer: null, ended: 0, paired: null, port: 47077, ssh: 'done', offers: { wake: true, docker: true } };
 beforeEach(() => { document.body.replaceChildren(); });
 
 describe('the steps of pairing', () => {
@@ -26,9 +26,14 @@ describe('the steps of pairing', () => {
     for (const w of ['On another network, boopis reaches it by its address, as it reaches a server. It has to be on.', 'Then both computers show a code. boopis on it shares its key once the codes match.', 'Connect', 'Back']) expect(addr).toContain(w);
     expect(text(pairDialog('tailnet', { tailnet: 'mac-mini' }))).toContain('On your tailnet, seen through Tailscale');
   });
-  it('write no line the stories do not draw: nothing of Docker or waking is promised', () => {
-    const all = text(pairDialog('lend') + pairDialog('wait') + yoursSetup());
-    expect(all).not.toMatch(/Docker|wake|waking/i);
+  it('draw 7b\'s wake and Docker rows only where this computer can do them, in the story\'s words', () => {
+    expect(text(pairDialog('lend') + pairDialog('wait') + yoursSetup())).not.toMatch(/Docker|wake|waking/i);
+    const full = pairDialog('lend', { wake: true, docker: true });
+    for (const w of ['Turn on waking over the network', 'So your work laptop can wake it. This computer can.', 'Install Docker', 'So each bot gets its own container']) expect(text(full)).toContain(w);
+    expect(full).toContain('data-pair-docker');
+    expect(full).toMatch(/aria-checked="false"[^>]*data-pair-docker|data-pair-docker[^>]*aria-checked="false"/);
+    expect(text(pairDialog('lend', { wake: true }))).not.toContain('Docker');
+    expect(text(pairDialog('lend', { docker: true }))).not.toContain('waking');
   });
   it('show the code on both computers, with no field to type it in', () => {
     expect(pairBody('code-here', { name: 'Mac mini', code: '418207' })).not.toContain('data-pair="code"');
@@ -70,23 +75,60 @@ describe('this computer', () => {
   });
 });
 
+describe('on your tailnet', () => {
+  const found = [{ name: 'mac-mini', address: 'mac-mini.tail1.ts.net' }];
+  const open = (tailnet: () => Promise<unknown>, pair = vi.fn(() => new Promise<unknown>(() => undefined))): typeof pair => {
+    openPair(src({ discover: vi.fn(() => new Promise(() => undefined)), pair, pairing: vi.fn(() => Promise.resolve({ step: 'connecting', code: null })), tailnet } as unknown as Partial<PlacesSource>));
+    document.querySelector<HTMLButtonElement>('[data-pair-other]')?.click();
+    return pair;
+  };
+  it('offers the one computer the host sees, and "Use it" puts its name in the address', async () => {
+    const pair = open(() => Promise.resolve(found));
+    await tick();
+    expect(document.querySelector('[data-step="tailnet"]')?.textContent).toContain('On your tailnet, seen through Tailscale');
+    document.querySelector<HTMLButtonElement>('[data-pair-tailnet]')?.click();
+    expect(document.querySelector<HTMLInputElement>('[data-pair="address"]')?.value).toBe('mac-mini.tail1.ts.net');
+    press('Connect');
+    expect(pair).toHaveBeenCalledWith('mac-mini.tail1.ts.net', 'mac-mini.tail1.ts.net');
+  });
+  it('offers nothing where the host sees no Tailscale, or says more than one and none is named, or what was typed first', async () => {
+    open(() => Promise.resolve([])); await tick();
+    expect(document.querySelector('[data-step="address"]')).not.toBeNull();
+    document.body.replaceChildren();
+    open(() => Promise.resolve([...found, { name: 'laptop', address: 'laptop.tail1.ts.net' }])); await tick();
+    expect(document.querySelector('[data-step="address"]')).not.toBeNull();
+    document.body.replaceChildren();
+    open(() => Promise.reject(new Error('no'))); await tick();
+    expect(document.querySelector('[data-step="address"]')).not.toBeNull();
+  });
+});
+
 describe('the lent computer', () => {
   it('opens its window on the yes, shows the code once a computer asks, and answers for the codes', async () => {
     const lend = vi.fn(() => Promise.resolve({ ...LEND }));
     openLend(src({ lend } as unknown as Partial<PlacesSource>), () => undefined);
     press('Yes, lend it'); await tick();
-    expect(lend).toHaveBeenCalledWith('open');
+    expect(lend).toHaveBeenCalledWith('open', undefined, false);
     expect(document.querySelector('[data-step="code-there"] .k7-mono')?.textContent).toBe('418 207');
     press('They match'); await tick();
     expect(lend).toHaveBeenCalledWith('yes', '418207');
     press('They don\'t match'); await tick();
     expect(lend).toHaveBeenCalledWith('no', '418207');
   });
-  it('"Not now" closes it and asks for nothing', () => {
-    const lend = vi.fn();
+  it('"Not now" closes it and turns nothing on', () => {
+    const lend = vi.fn(() => new Promise<never>(() => undefined));
     const done = vi.fn();
     openLend(src({ lend } as unknown as Partial<PlacesSource>), done);
     press('Not now');
-    expect([lend.mock.calls.length, done.mock.calls.length, document.querySelector('.hx-add-server')]).toEqual([0, 1, null]);
+    expect([lend.mock.calls.map((c) => (c as unknown[])[0]), done.mock.calls.length, document.querySelector('.hx-add-server')]).toEqual([['state'], 1, null]);
+  });
+  it('draws the wake and Docker rows once the host says it can, and installs Docker only when its switch is on', async () => {
+    const lend = vi.fn(() => Promise.resolve({ ...LEND }));
+    openLend(src({ lend } as unknown as Partial<PlacesSource>), () => undefined);
+    await tick();
+    expect(document.querySelector('[data-step="lend"]')?.textContent).toContain('Turn on waking over the network');
+    document.querySelector<HTMLElement>('[data-pair-docker]')?.setAttribute('aria-checked', 'true');
+    press('Yes, lend it'); await tick();
+    expect(lend).toHaveBeenCalledWith('open', undefined, true);
   });
 });

@@ -2,9 +2,11 @@
 //! password), the code window opens, and a computer that proved the code gets a restricted key. Each step stands alone.
 
 pub mod adapter;
+pub mod docker;
 mod door;
 pub mod keys;
 pub mod os;
+pub mod wol;
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -23,6 +25,8 @@ use super::pair::discover::{Advert, Discovery};
 use super::pair::window::Window;
 use super::pair::{self, tls};
 use super::ssh::Ssh;
+use super::yours::relay::serve::{Env as RelayEnv, Relay};
+use super::yours::relay::table::Table;
 use crate::error::{Error, Result};
 
 const SAVED: &str = "lend.json";
@@ -122,12 +126,15 @@ struct Shared {
     answer: Option<bool>,
     paired: Option<String>,
     ssh: &'static str,
+    wake: &'static str,
+    docker: &'static str,
     port: u16,
 }
 
 struct Inner {
     env: Env,
     ssh: Arc<dyn Ssh>,
+    relay: Arc<Relay>,
     root: Mutex<PathBuf>,
     shared: Mutex<Shared>,
     changed: Notify,
@@ -190,6 +197,7 @@ impl Lend {
         Self(Arc::new(Inner {
             env,
             ssh,
+            relay: Arc::new(Relay::new(RelayEnv::system())),
             root: Mutex::default(),
             shared: Mutex::default(),
             changed: Notify::new(),
@@ -207,7 +215,7 @@ impl Lend {
             (w.ended(), !w.closed(now))
         });
         let code = s.code.as_ref().filter(|_| open);
-        json!({ "on": load(root).on, "open": open, "code": code, "port": s.port, "peer": s.peer, "ended": ended, "paired": s.paired, "ssh": s.ssh })
+        json!({ "on": load(root).on, "open": open, "code": code, "port": s.port, "peer": s.peer, "ended": ended, "paired": s.paired, "ssh": s.ssh, "wake": s.wake, "docker": s.docker })
     }
 
     fn who(&self) -> (String, String) {
@@ -220,7 +228,7 @@ impl Lend {
 
     /// The person said yes: SSH is turned on where it can be, the window opens and is advertised.
     #[allow(clippy::missing_errors_doc)] // `Io` when the window cannot listen or the record cannot be written.
-    pub async fn open(&self, root: &Path) -> Result<Value> {
+    pub async fn open(&self, root: &Path, docker: bool) -> Result<Value> {
         let ticket = {
             let mut s = lock(&self.0.shared);
             if s.live.is_some() || s.opening.is_some() {
@@ -231,7 +239,7 @@ impl Lend {
             s.opening = Some(s.epoch);
             s.epoch
         };
-        let out = self.start(root, ticket).await;
+        let out = self.start(root, ticket, docker).await;
         let mut s = lock(&self.0.shared);
         if s.opening == Some(ticket) {
             s.opening = None;
@@ -240,9 +248,11 @@ impl Lend {
         out
     }
 
-    async fn start(&self, root: &Path, ticket: u64) -> Result<Value> {
+    async fn start(&self, root: &Path, ticket: u64, docker: bool) -> Result<Value> {
         *lock(&self.0.root) = root.to_path_buf();
         let ssh = self.turn_on_ssh().await;
+        let (wake, docker) = (self.turn_on_wake().await, self.install_docker(docker).await);
+        self.0.relay.ensure(root).await;
         if lock(&self.0.shared).opening != Some(ticket) {
             // closed while the system was asking: nothing opens
             return Ok(self.state(root));
@@ -269,7 +279,7 @@ impl Lend {
                 cancel: cancel.clone(),
                 _advert: advert,
             });
-            s.ssh = ssh;
+            (s.ssh, s.wake, s.docker) = (ssh, wake, docker);
             s.port = port;
             (s.peer, s.code, s.answer, s.paired) = (None, None, None, None);
         }
@@ -381,6 +391,8 @@ impl Lend {
         }
         if revoke {
             self.take(None).await?;
+            self.0.relay.stop();
+            Table::at(root).unpin_all();
             save(root, &Saved::default())?;
             lock(&self.0.shared).paired = None;
         }
@@ -391,6 +403,7 @@ impl Lend {
     #[allow(clippy::missing_errors_doc)] // `Io` when a file cannot be written.
     pub async fn revoke(&self, root: &Path, tag: &str) -> Result<()> {
         self.take(Some(tag)).await?;
+        Table::at(root).unpin(tag);
         let mut saved = load(root);
         saved.peers.retain(|p| p.tag != tag);
         save(root, &saved)
@@ -426,6 +439,72 @@ impl Lend {
             Some(g) => keys::remove(t, g),
             None => keys::remove_all(t),
         })?)
+    }
+
+    /// This computer's relay, which wakes the computers paired with the ones that ask it.
+    #[must_use]
+    pub fn relay(&self) -> &Arc<Relay> {
+        &self.0.relay
+    }
+
+    /// At start: a computer that was lent listens for its relay again, so the computers paired with it can ask it to wake others. That
+    /// is all boopis does here: without boopis running there is no relay.
+    pub async fn resume(&self, root: &Path) {
+        if load(root).on {
+            *lock(&self.0.root) = root.to_path_buf();
+            self.0.relay.ensure(root).await;
+        }
+    }
+
+    /// The system this computer runs.
+    #[must_use]
+    pub fn os(&self) -> Os {
+        self.0.env.os
+    }
+
+    /// What the installer can do for a container program here.
+    #[must_use]
+    pub fn plan(&self) -> super::install::Plan {
+        self.0.env.installer.plan()
+    }
+
+    /// This computer's adapter, as far as it can be read.
+    pub async fn adapter(&self) -> Option<adapter::Adapter> {
+        match &self.0.env.adapter {
+            Some(a) => a.clone(),
+            None => adapter::read(self.0.env.os).await,
+        }
+    }
+
+    /// Turn waking over the network on where the system allows it: `done`, `refused` (the prompt was dismissed) or `none`.
+    async fn turn_on_wake(&self) -> &'static str {
+        let e = &self.0.env;
+        let name = if e.os == Os::Linux {
+            wol::ifname_here().await
+        } else {
+            None
+        };
+        match wol::steps(e.os, name.as_deref()) {
+            None => "none",
+            Some(steps) => match e.installer.run(&steps).await {
+                Ok(()) => "done",
+                Err(_) => "refused",
+            },
+        }
+    }
+
+    /// Put a container program on this computer when the person chose it: `done`, `refused`, `manual` or `skipped`.
+    async fn install_docker(&self, chosen: bool) -> &'static str {
+        if !chosen {
+            return "skipped";
+        }
+        match docker::steps(&self.0.env.installer.plan()) {
+            None => "manual",
+            Some(steps) => match self.0.env.installer.run(&steps).await {
+                Ok(()) => "done",
+                Err(_) => "refused",
+            },
+        }
     }
 
     /// How this computer is advertised and found.

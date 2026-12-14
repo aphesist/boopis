@@ -7,7 +7,8 @@ use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
 
 use super::{Lend, MAX_PEERS, Peer, adapter, keys, load, lock, os, save};
-use crate::places::pair::{Host, Offer};
+use crate::places::pair::{Host, Offer, RelayOffer};
+use crate::places::yours::relay::table::Table;
 
 /// What one connection does on the lend screen; `off` is the lend being turned off, after which no key goes in.
 pub(super) struct Door {
@@ -75,7 +76,16 @@ impl Host for Door {
             Some(a) => a.clone(),
             None => adapter::read(e.os).await,
         };
+        let root = lock(&self.lend.0.root).clone();
+        let relay = self
+            .lend
+            .0
+            .relay
+            .ensure(&root)
+            .await
+            .map(|(fp, port)| RelayOffer { fp, port });
         Ok(Offer {
+            relay,
             name: self.lend.who().0,
             user: self.lend.who().1,
             os: os::word(e.os).to_owned(),
@@ -94,6 +104,7 @@ impl Host for Door {
         &self,
         peer: &str,
         key: &(String, String),
+        relay: Option<&str>,
     ) -> std::result::Result<(), String> {
         let root = lock(&self.lend.0.root).clone();
         let mut saved = load(&root);
@@ -109,6 +120,9 @@ impl Host for Door {
             self.lend.put(&key.0, &key.1).await?;
         }
         let tag = keys::tag_of(&key.1);
+        if let Some(fp) = relay {
+            Table::at(&root).pin(&tag, fp)?;
+        }
         saved.peers.retain(|p| p.tag != tag);
         saved.peers.push(Peer {
             tag,

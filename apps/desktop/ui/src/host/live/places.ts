@@ -37,7 +37,9 @@ export interface PlacesDeps {
   discover(): Promise<unknown>;
   pair(address: string | null, name: string | null): Promise<unknown>;
   pairing(action: string): Promise<unknown>;
-  lend(action: string, code: string | null): Promise<unknown>;
+  lend(action: string, code: string | null, docker: boolean | null): Promise<unknown>;
+  wake(id: string): Promise<unknown>;
+  tailnet(): Promise<unknown>;
   /** the host's place-changed event; returns how to stop listening */
   onChanged(cb: () => void): () => void;
 }
@@ -60,6 +62,11 @@ export function placeFrom(v: unknown): Place | null {
   for (const [k, f] of [['runtime', 'runtime'], ['installs', 'installs'], ['page', 'page']] as const) { const v = str(o[k]); if (v) p[f] = v; }
   if (o['engine'] === true) p.engine = true;
   if (o['yours'] === true) p.yours = true;
+  if (typeof o['awake'] === 'boolean') p.awake = o['awake'];
+  if (typeof o['can_wake'] === 'boolean') p.canWake = o['can_wake'];
+  if (o['power'] === 'awake' || o['power'] === 'asleep' || o['power'] === 'off') p.power = o['power'];
+  const at = str(o['paired_at']);
+  if (at) p.pairedAt = at;
   if (o['set_up'] === true) p.setUp = true;
   const needs = str(o['needs']);
   if (needs) p.needs = needs;
@@ -81,8 +88,8 @@ export function botPlaceFrom(v: unknown): BotPlace | null {
 
 /** the lend screen as the host says it; a field it did not send is empty */
 function lendFrom(v: unknown): LendState {
-  const o = (v && typeof v === 'object' ? v : {}) as Obj;
-  return { on: o['on'] === true, open: o['open'] === true, code: str(o['code']), peer: str(o['peer']), ended: typeof o['ended'] === 'number' ? o['ended'] : 0, paired: str(o['paired']), port: typeof o['port'] === 'number' ? o['port'] : null, ssh: str(o['ssh']) ?? '' };
+  const o = (v && typeof v === 'object' ? v : {}) as Obj, offers = (o['offers'] && typeof o['offers'] === 'object' ? o['offers'] : {}) as Obj;
+  return { on: o['on'] === true, open: o['open'] === true, code: str(o['code']), peer: str(o['peer']), ended: typeof o['ended'] === 'number' ? o['ended'] : 0, paired: str(o['paired']), port: typeof o['port'] === 'number' ? o['port'] : null, ssh: str(o['ssh']) ?? '', offers: { wake: offers['wake'] === true, docker: offers['docker'] === true } };
 }
 
 export function placesSource(d: PlacesDeps): PlacesSource {
@@ -182,10 +189,16 @@ export function placesSource(d: PlacesDeps): PlacesSource {
       const o = (got && typeof got === 'object' ? got : {}) as Obj, step = o['step'];
       return { step: step === 'connecting' || step === 'code' ? step : 'idle', code: str(o['code']) };
     },
-    lend: async (action, code) => {
+    lend: async (action, code, docker) => {
       let got: unknown;
-      try { got = await d.lend(action, code ?? null); } catch (e) { throw why(e); }
+      try { got = await d.lend(action, code ?? null, docker ?? null); } catch (e) { throw why(e); }
       return lendFrom(got);
+    },
+    wake: (id) => one(() => d.wake(id)),
+    tailnet: async () => {
+      let got: unknown;
+      try { got = await d.tailnet(); } catch (e) { throw why(e); }
+      return (Array.isArray(got) ? got : []).flatMap((x) => { const o = (x && typeof x === 'object' ? x : {}) as Obj, name = str(o['name']), address = str(o['address']); return name && address ? [{ name, address }] : []; });
     }
   };
 }

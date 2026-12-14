@@ -7,6 +7,8 @@ import { blur, menuAt, MOCK, node, nodes, open, showDialog, st } from '../../com
 import firstRun from './first-run-app.stories';
 import { serverDialog } from '../../../modules/settings/computer-setup';
 import { pairDialog, type PairValues } from '../../../modules/settings/computer-pair';
+import { awakeRow } from '../../../modules/settings/computer-awake';
+import type { Place } from '../../../data/places';
 import { KIND_LIST, kindTiles, laterRow, otherCard, type Kind } from '../../../modules/onboarding/place';
 
 const tint = (label: string, attrs?: Record<string, string>): string => kit.html.button({ label, variant: 'tint', size: 28, ...(attrs ? { attrs } : {}) });
@@ -26,6 +28,9 @@ const PLACES = [
 ];
 /* the three kinds, equal (owner, 11 Dec 2026): the Tiles' Settings form, as Models' "Add another" draws its labs; the list is the first run's own */
 const KINDS = kit.html.tiles({ variant: 'labs', label: 'Places bots can work', tiles: KIND_LIST.map((t) => ({ ...t })) });
+/** the Mac mini as the host lists it: just paired and awake (7e), or asleep and wakeable from here */
+const MINI = (fresh: boolean): Place => ({ id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null, user: 'kai', yours: true,
+  awake: fresh, canWake: true, power: fresh ? 'awake' : 'asleep', ...(fresh ? { pairedAt: new Date().toISOString() } : {}) });
 function general(o: { docker?: Docker; lend?: boolean; paired?: boolean } = {}): string {
   const d = DOCKER[o.docker ?? 'ready'];
   const head = '<div class="k7-section" data-lab-computer>' + kit.html.sectionHead({ title: 'This computer' }) + kit.html.card({ rows: [
@@ -36,7 +41,7 @@ function general(o: { docker?: Docker; lend?: boolean; paired?: boolean } = {}):
   const kinds = '<div class="k7-section" data-lab-computer>' + kit.html.sectionHead({ title: 'Places bots can work' }) + KINDS + '</div>';
   const list = '<div class="k7-section" data-lab-computer>' + kit.html.sectionHead({ title: 'Computers', count: '3' }) + kit.html.card({ rows: [
     { label: 'This computer', sub: 'iris, moss · Awake', control: kit.html.switch({ label: 'Awake', checked: true }) },
-    { label: 'Mac mini', sub: o.paired ? 'Paired just now · Awake' : 'kai · Asleep', control: kit.html.switch({ label: 'Awake', checked: !!o.paired }) },
+    awakeRow(MINI(!!o.paired), { on: new Set(), failed: new Set() }),
     { label: 'build-box', sub: 'nina · Awake', control: kit.html.switch({ label: 'Awake', checked: true }) }] }) + '</div>';
   return head + kinds + list;
 }
@@ -84,9 +89,9 @@ const addServer = (a: Add): string => serverDialog(a, LIVE_VALUES[a], 'lab-add')
 
 /* ───────── 7. pairing a computer of yours: boopis on it sets it up, and a code both computers show confirms the pair ───────── */
 type Pair = 'wait' | 'lend' | 'code-here' | 'code-there' | 'address' | 'tailnet';
-/* every state is the module's own markup (modules/settings/computer-pair.ts): the lend dialog shows only what boopis does now, SSH */
+/* every state is the module's own markup (modules/settings/computer-pair.ts): the lend dialog shows SSH, and waking and Docker where this computer can do them */
 const PAIRING: Record<Pair, { id: string; v: PairValues }> = {
-  wait: { id: 'lab-pair', v: {} }, lend: { id: 'lab-lend', v: {} },
+  wait: { id: 'lab-pair', v: {} }, lend: { id: 'lab-lend', v: { wake: true, docker: true } },
   'code-here': { id: 'lab-code', v: { name: 'Mac mini', code: '418207' } }, 'code-there': { id: 'lab-code', v: { peer: 'your work laptop', code: '418207' } },
   address: { id: 'lab-pair-address', v: { name: 'Mac mini', address: '198.51.100.7' } }, tailnet: { id: 'lab-pair-address', v: { name: 'Mac mini', address: '', tailnet: 'mac-mini' } }
 };

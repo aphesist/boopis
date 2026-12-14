@@ -8,6 +8,7 @@ import { actionsHTML, buttonHTML, esc, openSelect, said, section, switchHTML } f
 import { fill } from './page';
 import { openAddServer } from './computer-setup';
 import { openLend, openPair } from './computer-pair-flow';
+import { awakeRow, wakeNote } from './computer-awake';
 
 const box = (ps: readonly Place[]): Place | undefined => ps.find((p) => p.kind === 'container');
 const here = (ps: readonly Place[]): Place | undefined => ps.find((p) => p.kind === 'here');
@@ -15,6 +16,8 @@ const servers = (ps: readonly Place[]): Place[] => ps.filter((p) => p.engine);
 const yours = (ps: readonly Place[]): Place[] => ps.filter((p) => p.yours);
 /** what this computer's own lend screen last said (read when the section is drawn, and after the person changes it) */
 let lendNow: LendState | null = null;
+/** the computers of yours being woken now, and those that did not wake (their rows say so until the next try) */
+const waking = { on: new Set<string>(), failed: new Set<string>() };
 const usable = (p: Place): boolean => !p.hidden && !p.engine && (p.kind === 'container' ? ['ready', 'download', 'downloading'].includes(p.state) : p.state === 'ok');
 const tint = (label: string, act: string): string => actionsHTML(buttonHTML(label, { attrs: { 'data-computer': act } }));
 
@@ -57,14 +60,15 @@ export function computerHTML(ps: readonly Place[], lend: LendState | null = lend
     { label: 'A server you rent', sub: 'Always on', control: tint('Add a server', 'server') },
     ...servers(ps).map(serverRow),
     { label: 'A computer of yours', sub: 'Paired by a code', control: tint('Add a computer of yours', 'yours') },
-    ...yours(ps).map((p): RowOpts => ({ label: p.label, ...(p.user ? { sub: p.user } : {}) })),
-    { label: 'Other computers can send bots here', sub: 'boopis turns on SSH', wrap: true, control: switchHTML('computer-lend', 'Other computers can send bots here', !!lend?.on) },
+    ...yours(ps).map((p) => awakeRow(p, waking)),
+    { label: 'Other computers can send bots here', sub: 'boopis turns on SSH, and waking over the network if this computer can', wrap: true, control: switchHTML('computer-lend', 'Other computers can send bots here', !!lend?.on) },
     ...(c.runtime ? [{ label: 'Container program', value: c.runtime }] : []),
     /* straight on the computer, for one where no container program answers: never offered once one does */
     ...(h && c.state !== 'ready' && c.state !== 'download' && c.state !== 'downloading'
       ? [{ label: 'Without containers', sub: 'Bots work straight on your files.', wrap: true, control: switchHTML('computer-here', 'Without containers', !!h.isDefault) }] : [])
   ];
-  const note = c.state === 'installing' ? '<div class="k7-pane__note">' + kit.html.progress({ label: 'Installing ' + (c.installs ?? 'Docker') }) + '</div>' : '';
+  const notes = yours(ps).map((p) => wakeNote(p, waking)).join('');
+  const note = notes + (c.state === 'installing' ? '<div class="k7-pane__note">' + kit.html.progress({ label: 'Installing ' + (c.installs ?? 'Docker') }) + '</div>' : '');
   return section('This computer', rows, { 'data-part': 'computer' }) + note + (c.page && c.state === 'manual' ? '<p class="k7-pane__note"><a href="' + esc(c.page) + '">How to install it</a></p>' : '');
 }
 
@@ -95,7 +99,13 @@ function wire(sec: HTMLElement, src: PlacesSource): void {
   const seen = (s: LendState): void => { lendNow = s; renderComputer(sec, src); };
   sec.addEventListener('ui:change', (e) => {
     const set = (e.target as HTMLElement).dataset['set'], on = (e as CustomEvent<{ value: boolean }>).detail.value;
-    if (set === 'computer-lend') {
+    if (set === 'computer-awake') {
+      const id = (e.target as HTMLElement).dataset['server'] ?? '';
+      if (on && id && !waking.on.has(id)) {
+        waking.on.add(id); waking.failed.delete(id); renderComputer(sec, src);
+        void src.wake(id).catch(() => { waking.failed.add(id); }).finally(() => { waking.on.delete(id); renderComputer(sec, src); void src.refresh(); });
+      }
+    } else if (set === 'computer-lend') {
       if (on) openLend(src, () => { void src.lend('state').then(seen, () => undefined); });
       else void src.lend('off').then(seen, fail);
     } else if (set === 'computer-here') void src.setDefault(on ? 'here' : 'auto').catch(fail);
@@ -112,6 +122,8 @@ export function mountComputer(host: HTMLElement): () => void {
   wire(host, src);
   renderComputer(host, src);
   void src.refresh();
+  const again = setInterval(() => { if (yours(src.list.get()).length) void src.refresh(); }, 20_000);
   void src.lend('state').then((s) => { lendNow = s; renderComputer(host, src); }, () => undefined);
-  return src.list.subscribe(() => { renderComputer(host, src); });
+  const off = src.list.subscribe(() => { renderComputer(host, src); });
+  return () => { clearInterval(again); off(); };
 }

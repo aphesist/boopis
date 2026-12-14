@@ -83,7 +83,7 @@ pub fn from_windows_json(text: &str) -> Option<Adapter> {
 
 const WINDOWS_READ: &str = "$a = Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Select-Object -First 1; $i = Get-NetIPAddress -InterfaceIndex $a.ifIndex -AddressFamily IPv4 | Select-Object -First 1; @{mac = $a.MacAddress; ip = $i.IPAddress; prefix = $i.PrefixLength} | ConvertTo-Json";
 
-async fn text(program: &str, args: &[&str]) -> Option<String> {
+pub(super) async fn text(program: &str, args: &[&str]) -> Option<String> {
     let run = tokio::process::Command::new(program)
         .args(args)
         .stdin(std::process::Stdio::null())

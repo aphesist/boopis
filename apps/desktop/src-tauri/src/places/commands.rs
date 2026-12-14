@@ -99,11 +99,12 @@ pub async fn place_lend(
     state: State<'_, AppState>,
     action: String,
     code: Option<String>,
+    docker: Option<bool>,
 ) -> std::result::Result<Json, HostError> {
     let root = state.supervisor.environment().hermes_root();
     let lend = state.places.lend();
     let now = match action.as_str() {
-        "open" => lend.open(&root).await?,
+        "open" => lend.open(&root, docker.unwrap_or(false)).await?,
         "yes" | "no" => {
             lend.answer(code.as_deref().unwrap_or_default(), action == "yes");
             lend.state(&root)
@@ -112,7 +113,33 @@ pub async fn place_lend(
         "off" => lend.close(&root, true).await?,
         _ => lend.state(&root),
     };
-    Ok(Json(now))
+    Ok(Json(state.places.lend_offers(now).await))
+}
+
+/// Wake the computer of yours `id` (the packet from this computer, or through an awake computer paired with this one) and wait
+/// for it; returns its place once it answers. The place's `power` says `awake`, `asleep` or `off` meanwhile.
+#[tauri::command]
+#[specta::specta]
+pub async fn place_wake(
+    state: State<'_, AppState>,
+    id: String,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    Ok(Json(state.places.wake(&root, &id).await?))
+}
+
+/// The computers on the person's tailnet that are on now, `[{name, address}]`, read from the Tailscale command where it is on the
+/// path; none when it is not.
+#[tauri::command]
+#[specta::specta]
+pub async fn place_tailnet() -> std::result::Result<Json, HostError> {
+    let names = crate::places::tailnet_names().await;
+    Ok(Json(serde_json::Value::Array(
+        names
+            .into_iter()
+            .map(|n| serde_json::json!({"name": n.name, "address": n.address}))
+            .collect(),
+    )))
 }
 
 /// Put the bot `name` where new bots work, from its next new conversation, and mark it as using the default.

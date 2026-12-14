@@ -223,6 +223,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             places::commands::place_discover,
             places::commands::place_pair,
             places::commands::place_lend,
+            places::commands::place_wake,
+            places::commands::place_tailnet,
             places::commands::place_install_runtime,
             places::commands::place_check_runtime,
             places::commands::bot_use_default,
@@ -489,8 +491,7 @@ pub fn run() {
             // `boopis --engine existing` or `BOOPIS_HERMES=existing` asks for the one on this machine. The app itself
             // offers no such choice (ADR-0031); the repository's docs describe it.
             let source = runtime::Source::from_process();
-            // The plugin, the runtime and `hx`: Tauri's resource directory, or the one a native package names after
-            // its binary (resources.rs).
+            // The plugin, the runtime and `hx`: Tauri's resource directory, or the one a native package names after its binary.
             let exe = std::env::current_exe().ok();
             let resource_dir = resources::locate(app.path().resource_dir().ok().as_deref(), exe.as_deref());
             let (plan, runtime_error) = runtime::plan_for(
@@ -698,8 +699,7 @@ pub fn run() {
                 speech_model.as_deref(),
                 &limits.dictation,
             );
-            // Where bots work (ADR-0067): a key boopis made for a server is written again from the secret store when its
-            // file went missing.
+            // Where bots work (ADR-0067): a key boopis made for a server is written again from the store when its file went missing.
             let places = places::engine::production(secrets.clone(), app.handle().clone(), &limits);
             let (p, root) = (places.clone(), supervisor.environment().hermes_root());
             tauri::async_runtime::spawn(async move { p.start(&root).await });

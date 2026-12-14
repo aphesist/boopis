@@ -18,6 +18,9 @@ export interface PairValues {
   tailnet?: string;
   /** 7c: no code yet; "They match" waits for it */
   busy?: boolean;
+  /** 7b: this computer can turn waking over the network on; Docker can be put on it (the row is drawn only then) */
+  wake?: boolean;
+  docker?: boolean;
 }
 
 /** the design's own example of the other computer, where nothing says which one it is */
@@ -57,7 +60,9 @@ export function pairBody(step: PairStep, v: PairValues = {}): string {
   const peer = v.peer ?? ANOTHER;
   switch (step) {
     case 'wait': return p('A Mac mini, an old laptop: any computer of yours that stays on. boopis on it sets it up for you.') + YOURS_STEPS + WAITING;
-    case 'lend': return p('Bots from ' + peer + ' will work here. boopis will:') + steps([{ label: 'Turn on SSH', sub: 'So ' + peer + ' can reach this computer' }]) + p('Your system will ask for your password.');
+    case 'lend': return p('Bots from ' + peer + ' will work here. boopis will:') + steps([{ label: 'Turn on SSH', sub: 'So ' + peer + ' can reach this computer' },
+      ...(v.wake ? [{ label: 'Turn on waking over the network', sub: 'So ' + peer + ' can wake it. This computer can.' }] : []),
+      ...(v.docker ? [{ label: 'Install Docker', sub: 'So each bot gets its own container', control: kit.html.switch({ label: 'Install Docker', checked: false, attrs: { 'data-pair-docker': '' } }) }] : [])]) + p('Your system will ask for your password.');
     case 'code-here': return p(CHECK('the ' + (v.name ?? ''))) + code(v);
     case 'code-there': return p(CHECK(peer)) + code(v);
     case 'address': case 'tailnet': return byAddress(step === 'tailnet' ? { ...v, tailnet: v.tailnet ?? '' } : v);

@@ -38,6 +38,10 @@ export interface Place {
   needs?: string;
   /** a computer of yours, paired by a code: it takes the bots' tools only (the engine stays here) */
   yours?: boolean;
+  /** a computer of yours: its SSH port answers now; whether this computer can wake it from here (itself, or through an awake computer paired with it); `awake`, `asleep` (can be woken from here) or `off` */
+  awake?: boolean; canWake?: boolean; power?: 'awake' | 'asleep' | 'off';
+  /** when it was paired (RFC 3339) */
+  pairedAt?: string;
 }
 
 /** a lent computer found on the local network */
@@ -45,7 +49,9 @@ export interface Found { name: string; address: string }
 
 /** this computer's lend screen: `open` while its window waits, `code` (six digits) once a computer asked and both revealed, `peer` the computer that asked,
     `ended` attempts that ended without a pair, `paired` the name of the computer just paired, `ssh` how turning SSH on went */
-export interface LendState { on: boolean; open: boolean; code: string | null; peer: string | null; ended: number; paired: string | null; port: number | null; ssh: string }
+export interface LendState { on: boolean; open: boolean; code: string | null; peer: string | null; ended: number; paired: string | null; port: number | null; ssh: string;
+  /** what this computer can offer when lent: turning waking over the network on, and putting Docker on it */
+  offers: { wake: boolean; docker: boolean } }
 
 /** this computer's side of the pairing that runs: `code` (six digits) once both revealed */
 export interface PairState { step: 'idle' | 'connecting' | 'code'; code: string | null }
@@ -113,7 +119,11 @@ export interface PlacesSource {
   /** this side of that pairing: the code once there is one, and the person's answer to it */
   pairing(action: PairAction): Promise<PairState>;
   /** this computer's lend screen (7b, 7d) */
-  lend(action: LendAction, code?: string): Promise<LendState>;
+  lend(action: LendAction, code?: string, docker?: boolean): Promise<LendState>;
+  /** wake a computer of yours and wait for it (up to 90 s); resolves with its place once it answers, rejects when it cannot or did not wake */
+  wake(id: string): Promise<Place>;
+  /** the computers on the person's tailnet that are on now, read through Tailscale's own command where it is on the path; none when it is not */
+  tailnet(): Promise<readonly Found[]>;
   /** where the bot works and what it keeps */
   botState(name: string): Promise<BotPlace>;
   /** the bot works where new bots work, from its next new conversation */

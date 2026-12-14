@@ -20,7 +20,7 @@ use tokio_util::sync::CancellationToken;
 
 pub use proto::Role;
 pub use window::{Refusal, Window};
-pub use wire::{Bad, Checked, Grant, Hello, Offer};
+pub use wire::{Bad, Checked, Grant, Hello, Offer, RelayOffer};
 
 /// The port the lend screen listens on when it is free.
 pub const PORT: u16 = 47077;
@@ -69,7 +69,12 @@ pub trait Host: Send + Sync {
     /// What to offer, for the connection that came in on `local`.
     async fn offer(&self, local: IpAddr) -> Result<Offer, String>;
     /// Authorize the key `peer` gave (type and base64).
-    async fn authorize(&self, peer: &str, key: &(String, String)) -> Result<(), String>;
+    async fn authorize(
+        &self,
+        peer: &str,
+        key: &(String, String),
+        relay: Option<&str>,
+    ) -> Result<(), String>;
     /// Take that key out again: the pair did not complete on the other computer.
     async fn revoke(&self, key: &(String, String));
 }
@@ -155,10 +160,13 @@ pub async fn accept(
         wire::write_json(&mut s, &host.offer(local).await.map_err(Fail::Host)?).await?;
         let grant: Grant = wire::read_json_for(&mut s, DECIDE).await?;
         let key = grant.checked()?;
+        let relay = grant.relay_fp()?;
         if cancel.is_cancelled() {
             return Err(Fail::Refused);
         }
-        host.authorize(&name, &key).await.map_err(Fail::Host)?;
+        host.authorize(&name, &key, relay.as_deref())
+            .await
+            .map_err(Fail::Host)?;
         // the key is in only if this computer says it kept the pair; a word that does not come takes it out again
         let kept = async {
             wire::write_frame(&mut s, OK).await?;
@@ -201,6 +209,7 @@ pub async fn connect(
     addr: SocketAddr,
     name: &str,
     public: &str,
+    relay: Option<&str>,
     shows: &dyn Shows,
 ) -> Result<(Checked, Pending), Fail> {
     let id = tls::Identity::make().map_err(|_| Fail::Channel)?;
@@ -256,6 +265,7 @@ pub async fn connect(
         &mut s,
         &Grant {
             public: public.to_owned(),
+            relay: relay.map(str::to_owned),
         },
     )
     .await?;

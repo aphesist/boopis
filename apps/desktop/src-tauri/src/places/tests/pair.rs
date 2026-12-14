@@ -258,6 +258,7 @@ fn offer() -> Offer {
         host_keys: vec![format!("ssh-ed25519 {}", super::ED)],
         mac: Some("AA:bb:cc:00:11:22".into()),
         broadcast: Some("192.168.1.255".into()),
+        relay: None,
     }
 }
 
@@ -394,6 +395,7 @@ fn a_host_key_or_grant_with_trailing_junk_is_dropped() {
     let grant = |blob: &str| {
         Grant {
             public: format!("ssh-ed25519 {blob}"),
+            relay: None,
         }
         .checked()
     };
@@ -407,6 +409,7 @@ fn a_grant_is_one_ed25519_key_and_nothing_else() {
     let key = |s: &str| {
         Grant {
             public: s.to_owned(),
+            relay: None,
         }
         .checked()
     };

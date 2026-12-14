@@ -5,8 +5,11 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
 use std::time::Duration;
 
+pub(in crate::places) mod relay;
 mod session;
+pub(in crate::places) mod tailnet;
 pub(in crate::places) mod unpair;
+pub(in crate::places) mod wake;
 
 pub use session::Pairing;
 
@@ -37,6 +40,26 @@ pub struct Paired {
     pub addresses: Vec<String>,
     /// The tag of this computer's key on it, to find the line again.
     pub tag: String,
+    /// Where its relay listens and the certificate it holds, when it has one: it can wake other computers on its network.
+    #[serde(default)]
+    pub relay: Option<Relayed>,
+    /// When it was paired (RFC 3339).
+    #[serde(default)]
+    pub at: Option<String>,
+}
+
+/// A relay of a paired computer, as it was given at pairing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Relayed {
+    /// The SHA-256 of its certificate, 64 hex digits.
+    pub fp: String,
+    /// Its port.
+    pub port: u16,
+}
+
+/// The names on the person's tailnet that are on now (Tailscale's own command, read only; none when it is not there).
+pub async fn tailnet_names() -> Vec<tailnet::Name> {
+    tailnet::read().await
 }
 
 fn failed(f: &Fail) -> crate::error::Error {
@@ -146,14 +169,22 @@ impl Places {
             .take(2)
             .collect::<Vec<_>>()
             .join(" ");
-        let (offer, kept) =
-            match pair::connect(addr, &computer_name(), &public, &*self.pairing).await {
-                Ok(o) => o,
-                Err(f) => {
-                    self.drop_new_key(root);
-                    return Err(failed(&f));
-                }
-            };
+        let mine = relay::serve::identity(root).ok().map(|i| i.hex());
+        let (offer, kept) = match pair::connect(
+            addr,
+            &computer_name(),
+            &public,
+            mine.as_deref(),
+            &*self.pairing,
+        )
+        .await
+        {
+            Ok(o) => o,
+            Err(f) => {
+                self.drop_new_key(root);
+                return Err(failed(&f));
+            }
+        };
         let host = addr.ip().to_string();
         let name = name.map_or_else(|| offer.name.clone(), str::to_owned);
         let id = id_for(&name, &Record::load(root).servers);
@@ -177,6 +208,11 @@ impl Places {
                 broadcast: offer.broadcast.map(|b| b.to_string()),
                 addresses: offer.addresses.iter().map(IpAddr::to_string).collect(),
                 tag,
+                relay: offer.relay.as_ref().map(|r| Relayed {
+                    fp: r.fp.clone(),
+                    port: r.port,
+                }),
+                at: Some(super::now()),
             }),
         };
         Record::update(root, |r| {
@@ -185,6 +221,7 @@ impl Places {
         })?;
         // the record is in: only now does the lent computer keep the key it authorized
         kept.keep().await;
+        self.enroll_relays(root).await;
         self.tell(&id, "untested");
         self.test(root, &id).await
     }
@@ -193,6 +230,7 @@ impl Places {
     /// A computer that no longer lets the key in has had it taken out by its own person already.
     pub(super) async fn unpair(&self, root: &Path, s: &Server) -> Result<()> {
         let Some(p) = &s.paired else { return Ok(()) };
+        self.forget_relays(root, s).await;
         let Some(command) = unpair::command(&p.os, &p.tag) else {
             return Ok(());
         };

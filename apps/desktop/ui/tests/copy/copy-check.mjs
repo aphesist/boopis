@@ -53,6 +53,9 @@ export const ALLOW = [
   { text: 'X is ready. Its bots run there, each in its own computer.', why: 'story v7/bots-computer-setup 6h draws this lede word for word' },
   { text: 'On another network, boopis reaches it by its address, as it reaches a server. It has to be on.', why: 'story v7/bots-computer-setup 7f draws this lede word for word (owner, 11 Dec 2026)' },
   { text: 'A Mac mini, an old laptop: any computer of yours that stays on. boopis on it sets it up for you.', why: 'story v7/bots-computer-setup 8g draws this sub word for word (owner, 11 Dec 2026)' },
+  { text: 'can wake it. This computer can.', why: 'story v7/bots-computer-setup 7b draws this sub word for word (design round, 11 Dec 2026)' },
+  { text: 'So each bot gets its own container', why: 'story v7/bots-computer-setup 7b draws this sub word for word (design round, 11 Dec 2026)' },
+  { text: 'boopis turns on SSH, and waking over the network if this computer can', why: 'story v7/bots-computer-setup 5a draws this sub word for word (owner, 11 Dec 2026)' },
   { text: 'The server refused the key. Put it on the server for X, then test again.', why: 'story v7/bots-computer-setup 6d draws this error word for word' },
   /* the owner's call (5 December 2026): the one exception to the copy rules that is a choice, not a board's word for word; the lede keeps its " so " */
   { text: 'You’re already set up, so this takes a few seconds. One thing is new.', why: 'the owner\'s call: board O-X03 draws this lede word for word, and the owner approved it over the copy rules' }

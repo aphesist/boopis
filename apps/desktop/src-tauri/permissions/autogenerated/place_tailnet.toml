@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-place-tailnet"
+description = "Enables the place_tailnet command without any pre-configured scope."
+commands.allow = ["place_tailnet"]
+
+[[permission]]
+identifier = "deny-place-tailnet"
+description = "Denies the place_tailnet command without any pre-configured scope."
+commands.deny = ["place_tailnet"]

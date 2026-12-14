@@ -107,6 +107,7 @@ pub fn view(
             "tested_at": s.tested.as_ref().map(|t| t.at.clone()),
             "set_up": s.set_up.is_some(),
             "yours": s.paired.is_some(),
+            "paired_at": s.paired.as_ref().and_then(|p| p.at.clone()),
             "bots": record.bots_on(&s.id),
         });
         if let Some(up) = &s.set_up {

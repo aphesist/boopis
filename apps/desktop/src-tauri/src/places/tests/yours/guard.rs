@@ -54,7 +54,15 @@ async fn to_offer(at: &str, lent: &Machine) -> TlsStream<TcpStream> {
 
 async fn grant(s: &mut TlsStream<TcpStream>) {
     let public = format!("ssh-ed25519 {ED}");
-    wire::write_json(s, &Grant { public }).await.unwrap();
+    wire::write_json(
+        s,
+        &Grant {
+            public,
+            relay: None,
+        },
+    )
+    .await
+    .unwrap();
 }
 
 fn keys_text(m: &Machine) -> String {
@@ -153,8 +161,8 @@ fn slow_lent() -> (Machine, Arc<Slow>, Arc<Counting>) {
 async fn two_opens_during_the_system_s_prompt_are_one_window() {
     let (lent, prompts, adverts) = slow_lent();
     let (a, b) = tokio::join!(
-        lent.places.lend().open(&lent.root),
-        lent.places.lend().open(&lent.root)
+        lent.places.lend().open(&lent.root, false),
+        lent.places.lend().open(&lent.root, false)
     );
     let (a, b) = (a.unwrap(), b.unwrap());
     assert_eq!(
@@ -183,7 +191,7 @@ async fn two_opens_during_the_system_s_prompt_are_one_window() {
 #[tokio::test]
 async fn a_close_while_the_system_asks_leaves_nothing_open() {
     let (lent, _, adverts) = slow_lent();
-    let opening = lent.places.lend().open(&lent.root);
+    let opening = lent.places.lend().open(&lent.root, false);
     let closing = async {
         tokio::time::sleep(Duration::from_millis(100)).await;
         lent.places.lend().close(&lent.root, false).await.unwrap();
@@ -195,7 +203,7 @@ async fn a_close_while_the_system_asks_leaves_nothing_open() {
         0,
         "nothing was advertised"
     );
-    let again = lent.places.lend().open(&lent.root).await.unwrap();
+    let again = lent.places.lend().open(&lent.root, false).await.unwrap();
     assert_eq!(again["open"], true, "and a new open works");
 }
 
@@ -299,6 +307,7 @@ async fn a_revoke_while_an_approved_attempt_waits_leaves_no_key_behind() {
         &mut s,
         &Grant {
             public: format!("ssh-ed25519 {ED}"),
+            relay: None,
         },
     )
     .await;

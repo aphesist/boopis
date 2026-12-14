@@ -124,6 +124,19 @@ pub struct Offer {
     pub mac: Option<String>,
     /// The broadcast address of its network.
     pub broadcast: Option<String>,
+    /// Where its relay listens and the certificate it holds, for waking other computers from this one's network.
+    #[serde(default)]
+    pub relay: Option<RelayOffer>,
+}
+
+/// How to reach a relay: the fingerprint of its certificate (64 lower case hex digits) and its port.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct RelayOffer {
+    /// The certificate's SHA-256.
+    pub fp: String,
+    /// The port.
+    pub port: u16,
 }
 
 /// An offer after the checks: nothing in it can become an option of `ssh` or a line of a file.
@@ -145,6 +158,8 @@ pub struct Checked {
     pub mac: Option<String>,
     /// Its broadcast address.
     pub broadcast: Option<Ipv4Addr>,
+    /// Its relay.
+    pub relay: Option<RelayOffer>,
 }
 
 /// Whether `s` is a short line a person can read as it is: no control character and none that turns the text around.
@@ -214,6 +229,15 @@ impl Offer {
                 .map(|k| ["h ", k.as_str(), "\n"].concat())
                 .collect::<String>(),
         );
+        let relay = self
+            .relay
+            .clone()
+            .map(|r| {
+                (super::super::yours::relay::id::unhex(&r.fp).is_some() && r.port != 0)
+                    .then_some(r)
+                    .ok_or(Bad::Malformed)
+            })
+            .transpose()?;
         Ok(Checked {
             name: self.name.trim().to_owned(),
             user: self.user.clone(),
@@ -223,6 +247,7 @@ impl Offer {
             host_keys,
             mac,
             broadcast,
+            relay,
         })
     }
 }
@@ -233,9 +258,25 @@ impl Offer {
 pub struct Grant {
     /// `ssh-ed25519 AAAA...`, no comment.
     pub public: String,
+    /// The fingerprint of this computer's relay certificate (64 lower case hex digits), so the lent computer lets it ask for a wake.
+    #[serde(default)]
+    pub relay: Option<String>,
 }
 
 impl Grant {
+    /// The relay certificate's fingerprint, or `Malformed` when it is not 64 hex digits.
+    #[allow(clippy::missing_errors_doc)] // [`Bad::Malformed`].
+    pub fn relay_fp(&self) -> Result<Option<String>, Bad> {
+        self.relay
+            .as_ref()
+            .map(|f| {
+                super::super::yours::relay::id::unhex(f)
+                    .map(|_| f.clone())
+                    .ok_or(Bad::Malformed)
+            })
+            .transpose()
+    }
+
     /// The key, as the two words of an Ed25519 public key, or `Malformed`.
     #[allow(clippy::missing_errors_doc)] // [`Bad::Malformed`]: not one Ed25519 key.
     pub fn checked(&self) -> Result<(String, String), Bad> {

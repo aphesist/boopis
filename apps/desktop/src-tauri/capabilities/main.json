@@ -159,6 +159,8 @@
     "allow-place-discover",
     "allow-place-pair",
     "allow-place-lend",
+    "allow-place-wake",
+    "allow-place-tailnet",
     "allow-place-install-runtime",
     "allow-place-check-runtime",
     "allow-bot-use-default",

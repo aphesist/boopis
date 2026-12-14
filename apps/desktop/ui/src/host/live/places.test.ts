@@ -18,7 +18,8 @@ const deps = (o: Partial<PlacesDeps> = {}): PlacesDeps => ({
   addSsh: vi.fn(() => Promise.resolve(VPS)), setUp: vi.fn(() => Promise.resolve(null)), setupState: vi.fn(() => Promise.resolve({ state: 'running', stage: 'boopis', done: 1, total: 3 })), cancelSetup: vi.fn(() => Promise.resolve(null)),
   rekey: vi.fn(() => Promise.resolve(ENGINE)), serverRoster: vi.fn(() => Promise.resolve({ profiles: [{ name: 'iris' }], bots: 5 })),
   discover: vi.fn(() => Promise.resolve([{ name: 'Mac mini', address: '192.168.1.20', port: 47077 }, { nope: 1 }])), pair: vi.fn(() => Promise.resolve({ ...VPS, id: 'server-mac-mini', label: 'Mac mini', yours: true, state: 'ok' })), pairing: vi.fn(() => Promise.resolve({ step: 'code', code: '418207' })),
-  lend: vi.fn(() => Promise.resolve({ on: true, open: true, code: '418207', peer: null, ended: 0, paired: null, port: 47077, ssh: 'done' })),
+  lend: vi.fn(() => Promise.resolve({ on: true, open: true, code: '418207', peer: null, ended: 0, paired: null, port: 47077, ssh: 'done', offers: { wake: true, docker: false } })),
+  wake: vi.fn(() => Promise.resolve({ ...VPS, id: 'server-mac-mini', yours: true, power: 'awake', awake: true, can_wake: true })), tailnet: vi.fn(() => Promise.resolve([{ name: 'mac-mini', address: 'mac-mini.t.ts.net' }, { name: 1 }, 'x'])),
   onChanged: vi.fn(() => () => undefined), ...o
 });
 
@@ -122,9 +123,14 @@ describe('the places source', () => {
     expect(d.pair).toHaveBeenCalledWith('192.168.1.20', 'Mac mini');
     expect(await src.pairing('state')).toEqual({ step: 'code', code: '418207' });
     expect(await src.lend('open')).toMatchObject({ on: true, open: true, code: '418207', peer: null, paired: null, port: 47077 });
-    expect(d.lend).toHaveBeenCalledWith('open', null);
+    expect(d.lend).toHaveBeenCalledWith('open', null, null);
+    expect((await src.lend('state')).offers).toEqual({ wake: true, docker: false });
+    await src.lend('open', undefined, true);
+    expect(d.lend).toHaveBeenCalledWith('open', null, true);
+    expect(await src.tailnet()).toEqual([{ name: 'mac-mini', address: 'mac-mini.t.ts.net' }]);
+    expect(await src.wake('server-mac-mini')).toMatchObject({ id: 'server-mac-mini', yours: true, power: 'awake', awake: true, canWake: true });
     const quiet = placesSource(deps({ lend: vi.fn(() => Promise.resolve('odd')), pair: vi.fn(() => Promise.reject({ message: 'That code did not work.' })) }));
-    expect(await quiet.lend('state')).toEqual({ on: false, open: false, code: null, peer: null, ended: 0, paired: null, port: null, ssh: '' });
+    expect(await quiet.lend('state')).toEqual({ on: false, open: false, code: null, peer: null, ended: 0, paired: null, port: null, ssh: '', offers: { wake: false, docker: false } });
     await expect(quiet.pair(null, null)).rejects.toThrow('That code did not work.');
   });
 });

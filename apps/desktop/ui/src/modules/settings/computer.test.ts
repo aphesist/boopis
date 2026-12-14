@@ -14,7 +14,7 @@ const rows = (html: string): string[] => [...new DOMParser().parseFromString(htm
 function fake(list: Place[]): { src: PlacesSource; calls: string[] } {
   const calls: string[] = [], w = store<readonly Place[]>(list), ok = (n: string) => (): Promise<void> => { calls.push(n); return Promise.resolve(); };
   const src = { list: w, refresh: () => Promise.resolve(), setDefault: (id: string) => { calls.push('default ' + id); return Promise.resolve(); }, installRuntime: ok('install'), checkRuntime: ok('check'),
-    lend: (a: string) => { calls.push('lend ' + a); return Promise.resolve({ on: a === 'open', open: a === 'open', code: null, peer: null, ended: 0, paired: null, port: null, ssh: '' }); } } as unknown as PlacesSource;
+    lend: (a: string) => { calls.push('lend ' + a); return Promise.resolve({ on: a === 'open', open: a === 'open', code: null, peer: null, ended: 0, paired: null, port: null, ssh: '', offers: { wake: false, docker: false } }); } } as unknown as PlacesSource;
   return { src, calls };
 }
 const mount = (src: PlacesSource): HTMLElement => {
@@ -100,8 +100,34 @@ describe('a server you rent, in Settings', () => {
     const r = rows(computerHTML([BOX, HERE, mini]));
     expect(r.join('|')).toMatch(/A computer of yours\s*Paired by a code\s*Add a computer of yours/);
     expect(r.some((x) => x.startsWith('Mac mini') && x.includes('kai'))).toBe(true);
-    expect(r.join('|')).toMatch(/Other computers can send bots here\s*boopis turns on SSH/);
-    expect(r.join('|')).not.toMatch(/waking|wake/i);
+    expect(r.join('|')).toMatch(/Other computers can send bots here\s*boopis turns on SSH, and waking over the network if this computer can/);
+  });
+  it('draws the Awake rows of 7e: its user and whether it is awake, asleep or off, and the switch only where it can be woken', () => {
+    const mini: Place = { id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null, user: 'kai', yours: true, awake: false, canWake: true, power: 'asleep' };
+    const row = (p: Place): Element | undefined => [...new DOMParser().parseFromString(computerHTML([BOX, HERE, p]), 'text/html').querySelectorAll('.k7-row')].find((x) => x.textContent?.startsWith('Mac mini'));
+    expect(row(mini)?.textContent).toContain('kai · Asleep');
+    const sw = (p: Place): Element | null | undefined => row(p)?.querySelector('[role="switch"]');
+    expect([sw(mini)?.getAttribute('aria-checked'), sw(mini)?.hasAttribute('disabled'), sw(mini)?.getAttribute('data-server')]).toEqual(['false', false, 'server-mac-mini']);
+    const up = { ...mini, awake: true, power: 'awake' as const };
+    expect([row(up)?.textContent, sw(up)?.getAttribute('aria-checked')]).toEqual([expect.stringContaining('kai · Awake'), 'true']);
+    const off = { ...mini, canWake: false, power: 'off' as const };
+    expect([row(off)?.textContent, sw(off)?.hasAttribute('disabled')]).toEqual([expect.stringContaining('kai · Off'), true]);
+    expect(row(off)?.textContent).not.toMatch(/cannot|from here/i);
+    const fresh = { ...up, pairedAt: new Date().toISOString() };
+    expect(row(fresh)?.textContent).toContain('Paired just now · Awake');
+  });
+  it('wakes it when the Awake switch goes on and says so while it waits, and again by hand when it did not wake', async () => {
+    const mini: Place = { id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null, user: 'kai', yours: true, awake: false, canWake: true, power: 'asleep' };
+    const { src, calls } = fake([BOX, HERE, mini]);
+    let fail = (): void => undefined;
+    (src as unknown as { wake: (id: string) => Promise<unknown> }).wake = (id) => { calls.push('wake ' + id); return new Promise((_, no) => { fail = () => { no(new Error('x')); }; }); };
+    const host = mount(src);
+    host.querySelector<HTMLElement>('[data-set="computer-awake"]')?.dispatchEvent(new CustomEvent('ui:change', { detail: { value: true }, bubbles: true }));
+    expect(calls).toContain('wake server-mac-mini');
+    expect(host.textContent).toContain('kai · Waking…');
+    fail(); await new Promise((r) => setTimeout(r, 0));
+    expect(host.textContent).toContain('kai · Couldn\'t wake it');
+    expect(host.textContent).toContain('Turn the Mac mini on by hand, then try again.');
   });
   it('opens the lend screen when the switch goes on, and turns lending off when it goes off', async () => {
     const { src, calls } = fake([BOX, HERE]);

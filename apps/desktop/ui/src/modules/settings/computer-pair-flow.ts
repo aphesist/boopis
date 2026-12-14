@@ -9,7 +9,7 @@ const LOOK_MS = 1500;
 const POLL_MS = 700;
 
 /** a dialog over the app, redrawn per step; `act` hears each press of the foot's buttons with its label */
-function over(step0: PairStep, vals: PairValues, act: (step: PairStep, label: string, b: HTMLButtonElement) => void, lazy = false): { draw(step: PairStep): void; close(): void; read(id: string): string; stop(end: () => void): void } {
+function over(step0: PairStep, vals: PairValues, act: (step: PairStep, label: string, b: HTMLButtonElement) => void, lazy = false): { draw(step: PairStep): void; close(): void; read(id: string): string; stop(end: () => void): void; on(attr: string): boolean; step(): string | undefined } {
   const host = document.createElement('div');
   host.className = 'hx-add-server';
   let end = (): void => undefined;
@@ -29,12 +29,14 @@ function over(step0: PairStep, vals: PairValues, act: (step: PairStep, label: st
     if (!step) return;
     if (t.closest('[data-dialog-close]')) { act(step, 'Cancel', document.createElement('button')); return; }
     if (t.closest('[data-pair-other]')) { act(step, 'On another network?', document.createElement('button')); return; }
+    if (t.closest('[data-pair-tailnet]')) { act(step, 'Use it', document.createElement('button')); return; }
     const b = t.closest<HTMLButtonElement>('.k7-dialog__foot .k7-btn');
     if (b && !b.disabled && b.getAttribute('aria-disabled') !== 'true') act(step, b.textContent?.trim() ?? '', b);
   });
   document.addEventListener('keydown', key, true);
   draw(step0);
-  return { draw, close, read: (id) => host.querySelector<HTMLInputElement>('[data-pair="' + id + '"]')?.value ?? '', stop: (e) => { end(); end = e; } };
+  return { draw, close, read: (id) => host.querySelector<HTMLInputElement>('[data-pair="' + id + '"]')?.value ?? '', stop: (e) => { end(); end = e; },
+    on: (attr) => host.querySelector('[' + attr + ']')?.getAttribute('aria-checked') === 'true', step: () => (host.firstElementChild as HTMLElement | null)?.dataset['step'] };
 }
 
 /** the code on the open dialog, in place */
@@ -54,7 +56,8 @@ export function openPair(src: PlacesSource, inline = false): (() => void) & { ot
       if (started) void src.pairing(label === 'Cancel' ? 'cancel' : 'no').catch(() => undefined);
       finish(); return;
     }
-    if (label === 'On another network?') { ui.draw('address'); return; }
+    if (label === 'On another network?') { ui.draw('address'); offerTailnet(); return; }
+    if (label === 'Use it') { vals.address = tailAddress; const n = ui.read('name'); if (n) vals.name = n; delete vals.tailnet; ui.draw('address'); return; }
     if (label === 'Back') { gone = false; ui.draw('wait'); look(); return; }
     if (step === 'address' && label === 'Connect') {
       const address = ui.read('address').trim();
@@ -65,6 +68,17 @@ export function openPair(src: PlacesSource, inline = false): (() => void) & { ot
       void src.pairing('yes').catch((e: unknown) => { kit.notify(said(e)); });
     }
   }, inline);
+  let tailAddress = '';
+  /** 7g: where the host sees Tailscale, a computer on it that is on is offered as the address (the one the name says, or the only one) */
+  const offerTailnet = (): void => {
+    void src.tailnet().then((found) => {
+      if (gone || ui.step() !== 'address' || ui.read('address').trim()) return;
+      const typed = ui.read('name').trim().toLowerCase().replace(/\s+/g, '-');
+      const pick = found.find((f) => f.name === typed) ?? (found.length === 1 ? found[0] : undefined);
+      if (!pick) return;
+      vals.name = ui.read('name'); vals.address = ''; vals.tailnet = pick.name; tailAddress = pick.address; ui.draw('tailnet');
+    }, () => undefined);
+  };
   const go = (address: string): void => {
     started = true; vals.code = ''; vals.busy = true; ui.draw('code-here');
     const timer = setInterval(() => {
@@ -96,18 +110,21 @@ export function openPair(src: PlacesSource, inline = false): (() => void) & { ot
 /** "Lend this computer": the person's yes opens the window; the code shows once a computer asks, and "They match" is the answer */
 export function openLend(src: PlacesSource, done: () => void): () => void {
   const vals: PairValues = {};
+  let asked = false;
   const ui = over('lend', vals, (step, label, b) => {
     if (label === 'Cancel') { void src.lend('close').catch(() => undefined); ui.close(); done(); return; }
     if (step === 'lend') {
       if (label !== 'Yes, lend it') { ui.close(); done(); return; }
-      b.disabled = true;
-      src.lend('open').then((s) => { show(s); ui.draw('code-there'); watch(); }, (e: unknown) => { kit.notify(said(e)); ui.close(); done(); });
+      b.disabled = true; asked = true;
+      src.lend('open', undefined, ui.on('data-pair-docker')).then((s) => { show(s); ui.draw('code-there'); watch(); }, (e: unknown) => { kit.notify(said(e)); ui.close(); done(); });
     } else if (label === 'They match') {
       void src.lend('yes', vals.code).catch((e: unknown) => { kit.notify(said(e)); });
     } else {
       void src.lend('no', vals.code).then(show).catch(() => undefined);
     }
   });
+  /** 7b: the rows the host can do on this computer are drawn only when it can */
+  void src.lend('state').then((s) => { if (asked || ui.step() !== 'lend') return; vals.wake = s.offers.wake; vals.docker = s.offers.docker; ui.draw('lend'); }, () => undefined);
   const show = (s: LendState): void => {
     vals.code = s.code ?? ''; if (s.peer) vals.peer = s.peer;
     showCode(s.code);

@@ -681,7 +681,17 @@ export const commands = {
 	 *  This computer's lend screen: `open`, `state`, `yes` and `no` (to the attempt that shows `code`), `close`, `off` (every key out).
 	 *  Returns `{on, open, code, peer, ended, paired, ssh}`.
 	 */
-	placeLend: (action: string, code: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_lend", { action, code }, options),
+	placeLend: (action: string, code: string | null, docker: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_lend", { action, code, docker }, options),
+	/**
+	 *  Wake the computer of yours `id` (the packet from this computer, or through an awake computer paired with this one) and wait
+	 *  for it; returns its place once it answers. The place's `power` says `awake`, `asleep` or `off` meanwhile.
+	 */
+	placeWake: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_wake", { id }, options),
+	/**
+	 *  The computers on the person's tailnet that are on now, `[{name, address}]`, read from the Tailscale command where it is on the
+	 *  path; none when it is not.
+	 */
+	placeTailnet: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_tailnet", undefined, options),
 	/**
 	 *  Install a container runtime when none answers (the system asks for the password); `place-changed-event` for `container`
 	 *  follows with `installing`, then `ready`, `stopped`, `restart`, `install_failed` or `manual`. Returns the places.

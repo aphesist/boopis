@@ -40,7 +40,7 @@ pub use assign::assign;
 pub use form::{NewServer, check_new, id_for, split_address};
 pub use project::{PROJECT_MOUNT, check_project};
 pub use view::{ContainerState, offerable, usable, view};
-pub use yours::{Paired, Pairing};
+pub use yours::{Paired, Pairing, tailnet_names};
 #[cfg(test)]
 pub(in crate::places) mod tests;
 

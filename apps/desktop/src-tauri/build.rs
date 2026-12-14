@@ -152,6 +152,8 @@ const COMMANDS: &[&str] = &[
     "place_discover",
     "place_pair",
     "place_lend",
+    "place_wake",
+    "place_tailnet",
     "place_install_runtime",
     "place_check_runtime",
     "bot_use_default",

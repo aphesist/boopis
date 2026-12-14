@@ -35,6 +35,7 @@ impl Places {
             &self.setup_now(),
             self.installer.plan().name(),
         );
+        self.wake_states(root, &mut out).await;
         // what the plugin on a set-up server needs, from the version boopis last put there and the app's own
         if let Some(wanted) = self.wanted() {
             for p in out.iter_mut().filter(|p| p["set_up"] == true) {
@@ -253,6 +254,7 @@ impl Places {
         self.screens
             .set_marks(root.join("boopis").join("screen-control.json"));
         self.restore_keys(root).await;
+        self.lend.resume(root).await;
         self.settle(root).await;
     }
 }
