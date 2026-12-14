@@ -22,7 +22,7 @@ pub(super) fn loopback(to: Option<SocketAddr>) -> RelayEnv {
     }
 }
 
-const MAC: &str = "aa:bb:cc:00:11:33";
+pub(super) const MAC: &str = "aa:bb:cc:00:11:33";
 
 #[test]
 fn the_magic_packet_is_six_ff_and_the_mac_sixteen_times() {
@@ -59,7 +59,7 @@ async fn the_packet_goes_out_as_one_udp_datagram_to_the_target() {
 
 /// A waker that counts what it is asked to send.
 #[derive(Default)]
-struct Counts(Mutex<Vec<[u8; 6]>>);
+pub(super) struct Counts(pub(super) Mutex<Vec<[u8; 6]>>);
 
 #[async_trait]
 impl Wake for Arc<Counts> {
@@ -69,7 +69,7 @@ impl Wake for Arc<Counts> {
     }
 }
 
-fn relay_with(counts: &Arc<Counts>) -> Relay {
+pub(super) fn relay_with(counts: &Arc<Counts>) -> Relay {
     Relay::new(RelayEnv {
         bind: "127.0.0.1:0".parse().unwrap(),
         waker: Arc::new(counts.clone()),
@@ -77,17 +77,17 @@ fn relay_with(counts: &Arc<Counts>) -> Relay {
     })
 }
 
-fn table(tmp: &Path, who: &[u8; 32]) -> Table {
+pub(super) fn table(tmp: &Path, who: &[u8; 32]) -> Table {
     let t = Table::at(tmp);
     t.pin("0a0b", &hex(who)).unwrap();
     t
 }
 
-fn wake(mac: &str) -> Request {
+pub(super) fn wake(mac: &str) -> Request {
     Request::Wake { mac: mac.into() }
 }
 
-fn why(r: &crate::places::yours::relay::serve::Reply) -> &str {
+pub(super) fn why(r: &crate::places::yours::relay::serve::Reply) -> &str {
     r.why.as_deref().unwrap_or("")
 }
 
@@ -208,7 +208,7 @@ async fn the_relay_certificate_is_kept_between_runs() {
     assert_ne!(a.hex(), identity(other.path()).unwrap().hex());
 }
 
-fn free_port() -> u16 {
+pub(super) fn free_port() -> u16 {
     std::net::TcpListener::bind("127.0.0.1:0")
         .unwrap()
         .local_addr()

@@ -91,6 +91,23 @@ impl Table {
         let _ = self.change(|s| s.askers.retain(|a| a.tag != tag));
     }
 
+    /// The computer whose relay certificate is `fp` may ask no more.
+    pub fn unpin_fp(&self, fp: &[u8; 32]) {
+        let want = super::id::hex(fp);
+        let _ = self.change(|s| s.askers.retain(|a| a.fp != want));
+    }
+
+    /// Drop every pin whose key tag `keep` refuses (its key is no longer in the authorized keys).
+    pub fn prune(&self, keep: impl Fn(&str) -> bool) {
+        let _ = self.change(|s| s.askers.retain(|a| keep(&a.tag)));
+    }
+
+    /// The certificates that may ask, as 64 hex digits each.
+    #[must_use]
+    pub fn fps(&self) -> Vec<String> {
+        self.load().askers.into_iter().map(|a| a.fp).collect()
+    }
+
     /// Nobody may ask.
     pub fn unpin_all(&self) {
         let _ = self.change(|s| s.askers.clear());
@@ -162,7 +179,7 @@ fn recent(v: &mut Vec<u64>, now: u64) {
 }
 
 impl Limiter {
-    /// May `fp` wake `mac` now? A refusal is not counted again.
+    /// May `fp` wake `mac` now? A wake that may go is counted at once; a refusal is not. [`Self::release`] gives one back.
     #[allow(clippy::missing_errors_doc)] // [`Busy`].
     pub fn wake(&mut self, fp: &str, mac: &str, now: u64) -> Result<(), Busy> {
         recent(&mut self.all, now);
@@ -183,6 +200,23 @@ impl Limiter {
         Ok(())
     }
 
+    /// The wake counted at `now` by [`Self::wake`] sent no packet: it does not count.
+    pub fn release(&mut self, fp: &str, mac: &str, now: u64) {
+        let once = |v: &mut Vec<u64>| {
+            if let Some(i) = v.iter().position(|t| *t == now) {
+                v.remove(i);
+            }
+        };
+        once(&mut self.all);
+        if let Some(v) = self.wakes.get_mut(fp) {
+            once(v);
+        }
+        let key = (fp.to_owned(), mac.to_owned());
+        if self.last.get(&key) == Some(&now) {
+            self.last.remove(&key);
+        }
+    }
+
     /// May `fp` enroll or forget now?
     #[allow(clippy::missing_errors_doc)] // [`Busy`].
     pub fn edit(&mut self, fp: &str, now: u64) -> Result<(), Busy> {
@@ -193,5 +227,19 @@ impl Limiter {
         }
         mine.push(now);
         Ok(())
+    }
+
+    /// Forget what is kept of askers that are no longer pinned (`pinned`: the fingerprints that are), and of any whose minute is over.
+    pub fn retain_askers(&mut self, pinned: &[String], now: u64) {
+        self.wakes.retain(|fp, v| {
+            recent(v, now);
+            pinned.contains(fp) && !v.is_empty()
+        });
+        self.edits.retain(|fp, v| {
+            recent(v, now);
+            pinned.contains(fp) && !v.is_empty()
+        });
+        self.last
+            .retain(|(fp, _), t| pinned.contains(fp) && now.saturating_sub(*t) < MINUTE_MS);
     }
 }

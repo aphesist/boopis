@@ -4,6 +4,7 @@
 pub mod adapter;
 pub mod docker;
 mod door;
+pub mod gateway;
 pub mod keys;
 pub mod os;
 pub mod wol;
@@ -252,11 +253,11 @@ impl Lend {
         *lock(&self.0.root) = root.to_path_buf();
         let ssh = self.turn_on_ssh().await;
         let (wake, docker) = (self.turn_on_wake().await, self.install_docker(docker).await);
-        self.0.relay.ensure(root).await;
         if lock(&self.0.shared).opening != Some(ticket) {
-            // closed while the system was asking: nothing opens
+            // closed while the system was asking: nothing opens, and the relay is not started again
             return Ok(self.state(root));
         }
+        self.relay_up(root).await;
         let id = tls::Identity::make().map_err(Error::Io)?;
         let cfg = tls::server_config(&id).map_err(Error::Io)?;
         let listener = match TcpListener::bind(self.0.env.bind).await {
@@ -452,8 +453,19 @@ impl Lend {
     pub async fn resume(&self, root: &Path) {
         if load(root).on {
             *lock(&self.0.root) = root.to_path_buf();
-            self.0.relay.ensure(root).await;
+            self.relay_up(root).await;
         }
+    }
+
+    /// The relay listens, after the pins of keys that are no longer in the authorized keys are dropped. Where the keys cannot be
+    /// read (or are in the administrators' file on Windows) the pins stay as they are.
+    async fn relay_up(&self, root: &Path) {
+        if !self.is_admin().await
+            && let Some(text) = keys::read(&self.0.env.authorized)
+        {
+            Table::at(root).prune(|tag| keys::has(&text, tag));
+        }
+        self.0.relay.ensure(root).await;
     }
 
     /// The system this computer runs.
@@ -474,6 +486,16 @@ impl Lend {
             Some(a) => a.clone(),
             None => adapter::read(self.0.env.os).await,
         }
+    }
+
+    /// [`Self::adapter`] with its default gateway's MAC read from the neighbour table, unless the environment gave the adapter.
+    pub async fn adapter_with_gateway(&self) -> Option<adapter::Adapter> {
+        if let Some(a) = &self.0.env.adapter {
+            return a.clone();
+        }
+        let mut a = adapter::read(self.0.env.os).await?;
+        a.gateway = gateway::read(self.0.env.os).await;
+        Some(a)
     }
 
     /// Turn waking over the network on where the system allows it: `done`, `refused` (the prompt was dismissed) or `none`.

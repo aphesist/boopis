@@ -36,6 +36,9 @@ pub struct Paired {
     pub mac: Option<String>,
     /// Its network's broadcast address.
     pub broadcast: Option<String>,
+    /// Its default gateway's MAC; pairings made before it was kept have none.
+    #[serde(default)]
+    pub gateway: Option<String>,
     /// Every address it showed.
     pub addresses: Vec<String>,
     /// The tag of this computer's key on it, to find the line again.
@@ -206,6 +209,7 @@ impl Places {
                 os: offer.os.clone(),
                 mac: offer.mac.clone(),
                 broadcast: offer.broadcast.map(|b| b.to_string()),
+                gateway: offer.gateway.clone(),
                 addresses: offer.addresses.iter().map(IpAddr::to_string).collect(),
                 tag,
                 relay: offer.relay.as_ref().map(|r| Relayed {
@@ -231,9 +235,17 @@ impl Places {
     pub(super) async fn unpair(&self, root: &Path, s: &Server) -> Result<()> {
         let Some(p) = &s.paired else { return Ok(()) };
         self.forget_relays(root, s).await;
-        let Some(command) = unpair::command(&p.os, &p.tag) else {
-            return Ok(());
+        let done = match unpair::command(&p.os, &p.tag) {
+            Some(command) => self.unpair_ssh(root, s, command).await,
+            None => Ok(()),
         };
+        if done.is_ok() {
+            self.leave_relay(root, s).await;
+        }
+        done
+    }
+
+    async fn unpair_ssh(&self, root: &Path, s: &Server, command: String) -> Result<()> {
         let mut args = ssh::base_args(s, &known_hosts(root));
         args.push(command);
         match self

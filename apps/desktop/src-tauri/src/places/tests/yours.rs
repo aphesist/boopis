@@ -89,6 +89,16 @@ fn machine_as(
     (mac, broadcast): (&str, &str),
     (name, ssh_port): (&str, u16),
 ) -> Machine {
+    machine_on(ssh, installs, (mac, broadcast, None), (name, ssh_port))
+}
+
+/// [`machine_as`] with the MAC of its network's gateway, too (`None`: not read).
+fn machine_on(
+    ssh: Arc<dyn Ssh>,
+    installs: std::result::Result<(), String>,
+    (mac, broadcast, gateway): (&str, &str, Option<&str>),
+    (name, ssh_port): (&str, u16),
+) -> Machine {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("engine");
     std::fs::create_dir_all(root.join("profiles")).unwrap();
@@ -109,6 +119,7 @@ fn machine_as(
         adapter: Some(Some(Adapter {
             mac: mac.into(),
             broadcast: Some(broadcast.parse().unwrap()),
+            gateway: gateway.map(str::to_owned),
         })),
         who: Some((name.into(), "kai".into())),
         admin: None,
@@ -190,7 +201,9 @@ async fn settled(lent: &Machine, done: impl Fn(&Value) -> bool) -> Value {
 }
 
 mod guard;
+mod net;
 mod parts;
+mod relay;
 mod unpair;
 mod wake;
 

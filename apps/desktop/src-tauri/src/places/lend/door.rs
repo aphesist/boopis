@@ -6,7 +6,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
 
-use super::{Lend, MAX_PEERS, Peer, adapter, keys, load, lock, os, save};
+use super::{Lend, MAX_PEERS, Peer, keys, load, lock, os, save};
 use crate::places::pair::{Host, Offer, RelayOffer};
 use crate::places::yours::relay::table::Table;
 
@@ -72,10 +72,7 @@ impl Host for Door {
             .await
             .map(|t| super::super::parse_scan(&t))
             .unwrap_or_default();
-        let adapter = match &e.adapter {
-            Some(a) => a.clone(),
-            None => adapter::read(e.os).await,
-        };
+        let adapter = self.lend.adapter_with_gateway().await;
         let root = lock(&self.lend.0.root).clone();
         let relay = self
             .lend
@@ -96,6 +93,7 @@ impl Host for Door {
                 .map(|k| format!("{} {}", k.kind, k.blob))
                 .collect(),
             mac: adapter.as_ref().map(|a| a.mac.clone()),
+            gateway: adapter.as_ref().and_then(|a| a.gateway.clone()),
             broadcast: adapter.and_then(|a| a.broadcast).map(|b| b.to_string()),
         })
     }
@@ -120,8 +118,12 @@ impl Host for Door {
             self.lend.put(&key.0, &key.1).await?;
         }
         let tag = keys::tag_of(&key.1);
-        if let Some(fp) = relay {
-            Table::at(&root).pin(&tag, fp)?;
+        if let Some(fp) = relay
+            && let Err(e) = Table::at(&root).pin(&tag, fp)
+        {
+            // no pin, no pairing: the key just written goes out again
+            let _ = self.lend.take(Some(&tag)).await;
+            return Err(e);
         }
         saved.peers.retain(|p| p.tag != tag);
         saved.peers.push(Peer {

@@ -41,6 +41,13 @@ pub fn remove(text: &str, tag: &str) -> String {
         })
 }
 
+/// Whether `text` has the line of the key `tag`.
+#[must_use]
+pub fn has(text: &str, tag: &str) -> bool {
+    let end = format!(" {MARK}{tag}");
+    text.lines().any(|l| l.trim_end().ends_with(&end))
+}
+
 /// `text` with the line of this key added (once).
 #[must_use]
 pub fn add(text: &str, kind: &str, blob: &str) -> String {
@@ -60,6 +67,16 @@ pub fn remove_all(text: &str) -> String {
             out.push('\n');
             out
         })
+}
+
+/// The authorized keys at `path`: empty when there is no file, `None` when it cannot be read.
+#[must_use]
+pub fn read(path: &Path) -> Option<String> {
+    match std::fs::read_to_string(path) {
+        Ok(t) => Some(t),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Some(String::new()),
+        Err(_) => None,
+    }
 }
 
 /// Change the file at `path` (made, with its folder, when it is not there) with `edit`, keeping it the owner's alone.

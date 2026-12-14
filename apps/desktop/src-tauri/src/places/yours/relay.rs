@@ -2,5 +2,6 @@
 
 pub mod ask;
 pub mod id;
+pub mod pending;
 pub mod serve;
 pub mod table;

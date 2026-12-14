@@ -2,6 +2,7 @@
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -12,8 +13,10 @@ use super::relay::ask::{Answer, ask};
 use super::relay::id::{Id, unhex};
 use super::relay::serve::{Request, identity};
 use crate::error::Result;
+use crate::places::lend::adapter::Adapter;
 use crate::places::pair::wire::mac_of;
-use crate::places::{Places, Record, Server, not_found, refused};
+use crate::places::ssh::Ssh;
+use crate::places::{Places, Record, Server, not_found, parse_scan, preferred, refused};
 
 /// The port a magic packet goes to.
 pub const PORT: u16 = 9;
@@ -79,6 +82,57 @@ pub async fn answers(host: &str, port: u16) -> bool {
     )
 }
 
+/// Whether `s` is awake: its SSH port answers and shows the host key pinned at pairing (a bare connect is not enough).
+async fn awake(ssh: Arc<dyn Ssh>, s: Server) -> bool {
+    let Some(pinned) = preferred(&s.trusted) else {
+        return false;
+    };
+    if !answers(&s.host, s.port).await {
+        return false;
+    }
+    let Ok(text) = ssh.scan(&s.host, s.port).await else {
+        return false;
+    };
+    let shown = parse_scan(&text);
+    shown.iter().any(|k| k == pinned)
+        && shown
+            .iter()
+            .filter(|k| k.kind == pinned.kind)
+            .all(|k| k == pinned)
+}
+
+/// A network as a computer saw it: its broadcast address and, when it could be read, its gateway's MAC.
+struct Net {
+    broadcast: Option<Ipv4Addr>,
+    gateway: Option<String>,
+}
+
+impl Net {
+    fn of(s: &Server) -> Self {
+        Self {
+            broadcast: broadcast_of(s),
+            gateway: s.paired.as_ref().and_then(|p| p.gateway.clone()),
+        }
+    }
+
+    fn own(a: Option<&Adapter>) -> Self {
+        Self {
+            broadcast: a.and_then(|a| a.broadcast),
+            gateway: a.and_then(|a| a.gateway.clone()),
+        }
+    }
+
+    /// The broadcast addresses match, and so do the gateways' MACs where both are known (else the broadcast alone decides).
+    fn same(&self, other: &Self) -> bool {
+        self.broadcast.is_some()
+            && self.broadcast == other.broadcast
+            && match (&self.gateway, &other.gateway) {
+                (Some(a), Some(b)) => a == b,
+                _ => true,
+            }
+    }
+}
+
 fn broadcast_of(s: &Server) -> Option<Ipv4Addr> {
     s.paired.as_ref()?.broadcast.as_deref()?.parse().ok()
 }
@@ -93,16 +147,14 @@ fn mac_of_server(s: &Server) -> Option<String> {
 
 /// The other computers paired with this one that can send the packet for `x`: their relay is known and they sit on `x`'s network.
 fn relays_for(record: &Record, x: &Server) -> Vec<Server> {
-    let Some(bc) = broadcast_of(x) else {
-        return Vec::new();
-    };
+    let here = Net::of(x);
     record
         .servers
         .iter()
         .filter(|r| {
             r.id != x.id
                 && r.paired.as_ref().is_some_and(|p| p.relay.is_some())
-                && broadcast_of(r) == Some(bc)
+                && Net::of(r).same(&here)
         })
         .cloned()
         .collect()
@@ -159,8 +211,14 @@ async fn send_all(addr: SocketAddr, me: &Id, fp: [u8; 32], reqs: &[Request]) {
 }
 
 impl Places {
-    async fn own_broadcast(&self) -> Option<Ipv4Addr> {
-        self.lend.adapter().await.and_then(|a| a.broadcast)
+    /// This computer's network; its gateway is read only when `gateway` (a pairing that kept one is to be compared).
+    async fn own_net(&self, gateway: bool) -> Net {
+        let a = if gateway {
+            self.lend.adapter_with_gateway().await
+        } else {
+            self.lend.adapter().await
+        };
+        Net::own(a.as_ref())
     }
 
     /// For each computer of yours in `out`: `awake` (its SSH port answers), `can_wake` (this computer is on its network, or an awake
@@ -177,17 +235,20 @@ impl Places {
         }
         let mut set = JoinSet::new();
         for s in &yours {
-            let (id, host, port) = (s.id.clone(), s.host.clone(), s.port);
-            set.spawn(async move { (id, answers(&host, port).await) });
+            let (ssh, s) = (self.ssh.clone(), (*s).clone());
+            set.spawn(async move { (s.id.clone(), awake(ssh, s).await) });
         }
         let mut up = std::collections::HashMap::new();
         while let Some(Ok((id, ok))) = set.join_next().await {
             up.insert(id, ok);
         }
-        let own = self.own_broadcast().await;
+        let gateway = yours
+            .iter()
+            .any(|s| s.paired.as_ref().is_some_and(|p| p.gateway.is_some()));
+        let own = self.own_net(gateway).await;
         for s in yours {
             let awake = up.get(&s.id).copied().unwrap_or(false);
-            let near = broadcast_of(s).is_some() && own == broadcast_of(s);
+            let near = own.same(&Net::of(s));
             let via = relays_for(&record, s)
                 .iter()
                 .any(|r| up.get(&r.id).copied().unwrap_or(false));
@@ -214,12 +275,13 @@ impl Places {
         let (Some(mac), Some(bc)) = (mac_of_server(&x), broadcast_of(&x)) else {
             return Err(refused(CANT));
         };
-        if answers(&x.host, x.port).await {
+        if awake(self.ssh.clone(), x.clone()).await {
             return Self::view_of(root, id);
         }
         self.tell(id, "waking");
         let mut sent = false;
-        if self.own_broadcast().await == Some(bc)
+        let gateway = x.paired.as_ref().is_some_and(|p| p.gateway.is_some());
+        if self.own_net(gateway).await.same(&Net::of(&x))
             && let Some(bytes) = mac_bytes(&mac)
         {
             sent = send_to(&bytes, SocketAddr::new(bc.into(), PORT))
@@ -241,7 +303,7 @@ impl Places {
         let (total, every) = self.lend.relay().env().poll;
         let end = tokio::time::Instant::now() + total;
         loop {
-            if answers(&x.host, x.port).await {
+            if awake(self.ssh.clone(), x.clone()).await {
                 return self.test(root, id).await;
             }
             if tokio::time::Instant::now() + every > end {
@@ -276,6 +338,11 @@ impl Places {
             })
             .collect();
         tell_all(root, to).await;
+    }
+
+    /// This computer is no longer paired with `x`: its relay forgets this computer's pin and what it enrolled (best effort).
+    pub(in crate::places) async fn leave_relay(&self, root: &Path, x: &Server) {
+        tell_all(root, vec![(x.clone(), vec![Request::Leave {}])]).await;
     }
 
     /// `x` is no longer paired: its relays forget its MAC (best effort).

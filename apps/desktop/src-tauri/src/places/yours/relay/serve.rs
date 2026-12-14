@@ -14,6 +14,7 @@ use tokio_rustls::TlsAcceptor;
 use tokio_util::sync::CancellationToken;
 
 use super::id::{self, Id};
+use super::pending::Pending;
 use super::table::{Limiter, Table};
 use crate::places::install::Os;
 use crate::places::lend::adapter;
@@ -22,7 +23,10 @@ use crate::places::yours::wake;
 
 /// The port the relay listens on when it is free.
 pub const PORT: u16 = 47078;
-const HANDSHAKE: Duration = Duration::from_secs(10);
+/// How long a connection has to finish its handshake; one that is slower is let go.
+const HANDSHAKE: Duration = Duration::from_secs(3);
+/// How long a whole connection may last.
+const WHOLE: Duration = Duration::from_secs(10);
 const AT_ONCE: usize = 8;
 const FILE: &str = "relay-id.json";
 
@@ -45,6 +49,8 @@ pub enum Request {
         /// `aa:bb:cc:dd:ee:ff`.
         mac: String,
     },
+    /// The asker is no longer paired with this computer: its certificate is unpinned, with what it enrolled.
+    Leave {},
 }
 
 /// The answer: `ok`, or why not (`unpaired`, `busy`, `unknown`, `malformed`, `failed`).
@@ -180,27 +186,40 @@ impl Relay {
     /// Answer one request from the certificate `fp`, at `now` (milliseconds).
     pub async fn handle(&self, table: &Table, fp: &[u8; 32], req: Request, now: u64) -> Reply {
         let who = id::hex(fp);
+        lock(&self.limiter).retain_askers(&table.fps(), now);
         if !table.has(fp) {
             return Reply::no("unpaired");
         }
-        let (Request::Wake { mac } | Request::Enroll { mac } | Request::Forget { mac }) = &req;
+        if req == (Request::Leave {}) {
+            table.unpin_fp(fp);
+            lock(&self.limiter).retain_askers(&table.fps(), now);
+            return Reply::OK;
+        }
+        let (Request::Wake { mac } | Request::Enroll { mac } | Request::Forget { mac }) = &req
+        else {
+            return Reply::no("malformed");
+        };
         let Some(bytes) = mac_of(mac).and_then(|m| wake::mac_bytes(&m)) else {
             return Reply::no("malformed");
         };
         let mac = wake::colon(bytes);
         match req {
             Request::Wake { .. } => {
-                if lock(&self.limiter).wake(&who, &mac, now).is_err() {
-                    return Reply::no("busy");
-                }
+                // an unknown MAC sends nothing and counts for nothing: the enroll that follows may wake at once
                 if !table.allows(fp, &mac) {
                     return Reply::no("unknown");
                 }
-                match self.env().waker.send(&bytes).await {
-                    Ok(()) => Reply::OK,
-                    Err(_) => Reply::no("failed"),
+                if lock(&self.limiter).wake(&who, &mac, now).is_err() {
+                    return Reply::no("busy");
+                }
+                if let Ok(()) = self.env().waker.send(&bytes).await {
+                    Reply::OK
+                } else {
+                    lock(&self.limiter).release(&who, &mac, now);
+                    Reply::no("failed")
                 }
             }
+            Request::Leave {} => Reply::no("malformed"),
             Request::Enroll { .. } | Request::Forget { .. } => {
                 if lock(&self.limiter).edit(&who, now).is_err() {
                     return Reply::no("busy");
@@ -251,6 +270,12 @@ impl Relay {
         Some((hex, port))
     }
 
+    /// Whether it is listening now.
+    #[must_use]
+    pub fn listening(&self) -> bool {
+        lock(&self.live).is_some()
+    }
+
     /// Stop listening.
     pub fn stop(&self) {
         if let Some(l) = lock(&self.live).take() {
@@ -266,16 +291,21 @@ impl Relay {
         cancel: CancellationToken,
     ) {
         let room = Arc::new(Semaphore::new(AT_ONCE));
+        let pending = Pending::default();
         loop {
-            let tcp = tokio::select! {
+            let (tcp, from) = tokio::select! {
                 () = cancel.cancelled() => break,
                 r = listener.accept() => {
-                    let Ok((tcp, _)) = r else {
+                    let Ok(got) = r else {
                         tokio::time::sleep(Duration::from_millis(250)).await;
                         continue;
                     };
-                    tcp
+                    got
                 },
+            };
+            // a source with its share of handshakes going, or no seat left, is let go at once
+            let Some(seat) = pending.take(from.ip().to_canonical()) else {
+                continue;
             };
             let Ok(permit) = room.clone().try_acquire_owned() else {
                 continue;
@@ -285,17 +315,23 @@ impl Relay {
             tokio::spawn(async move {
                 tokio::select! {
                     () = cancel.cancelled() => {}
-                    () = me.one(tcp, cfg, &table) => {}
+                    _ = tokio::time::timeout(WHOLE, me.one(tcp, cfg, &table, seat)) => {}
                 }
                 drop(permit);
             });
         }
     }
 
-    async fn one(&self, tcp: tokio::net::TcpStream, cfg: Arc<rustls::ServerConfig>, table: &Table) {
-        let Ok(Ok(mut s)) =
-            tokio::time::timeout(HANDSHAKE, TlsAcceptor::from(cfg).accept(tcp)).await
-        else {
+    async fn one(
+        &self,
+        tcp: tokio::net::TcpStream,
+        cfg: Arc<rustls::ServerConfig>,
+        table: &Table,
+        seat: super::pending::Seat,
+    ) {
+        let shaken = tokio::time::timeout(HANDSHAKE, TlsAcceptor::from(cfg).accept(tcp)).await;
+        drop(seat);
+        let Ok(Ok(mut s)) = shaken else {
             return;
         };
         let Some(fp) = s

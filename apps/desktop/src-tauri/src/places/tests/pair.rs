@@ -258,6 +258,7 @@ fn offer() -> Offer {
         host_keys: vec![format!("ssh-ed25519 {}", super::ED)],
         mac: Some("AA:bb:cc:00:11:22".into()),
         broadcast: Some("192.168.1.255".into()),
+        gateway: None,
         relay: None,
     }
 }

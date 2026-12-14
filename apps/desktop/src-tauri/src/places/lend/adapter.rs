@@ -16,6 +16,8 @@ pub struct Adapter {
     pub mac: String,
     /// The network's broadcast address.
     pub broadcast: Option<Ipv4Addr>,
+    /// The default gateway's MAC (read apart, by [`super::gateway`]; the parsers here leave it out).
+    pub gateway: Option<String>,
 }
 
 /// Linux, from `ip -j addr`: the first Ethernet adapter that is up and has an IPv4 address.
@@ -32,6 +34,7 @@ pub fn from_ip_json(text: &str) -> Option<Adapter> {
         up.then(|| Adapter {
             mac,
             broadcast: v4["broadcast"].as_str().and_then(|b| b.parse().ok()),
+            gateway: None,
         })
     })
 }
@@ -61,7 +64,11 @@ pub fn from_ifconfig(text: &str) -> Option<Adapter> {
             .find(|l| l.starts_with("inet "))
             .and_then(|l| l.split_once(" broadcast "))
             .and_then(|(_, r)| r.split_whitespace().next()?.parse().ok());
-        (active && broadcast.is_some()).then_some(Adapter { mac, broadcast })
+        (active && broadcast.is_some()).then_some(Adapter {
+            mac,
+            broadcast,
+            gateway: None,
+        })
     })
 }
 
@@ -78,6 +85,7 @@ pub fn from_windows_json(text: &str) -> Option<Adapter> {
     Some(Adapter {
         mac,
         broadcast: Some(Ipv4Addr::from(u32::from(ip) | !mask)),
+        gateway: None,
     })
 }
 

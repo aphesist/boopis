@@ -104,7 +104,7 @@ async fn a_yes_to_an_attempt_that_is_over_is_not_taken_by_the_next() {
 }
 
 /// An installer that takes its time (the system's prompt) and counts how often it was asked.
-struct Slow(AtomicUsize);
+pub(super) struct Slow(AtomicUsize);
 
 #[async_trait]
 impl Installer for Slow {
@@ -118,7 +118,7 @@ impl Installer for Slow {
     }
 }
 
-struct Counting(AtomicUsize);
+pub(super) struct Counting(AtomicUsize);
 
 #[async_trait]
 impl Discovery for Counting {
@@ -131,7 +131,7 @@ impl Discovery for Counting {
     }
 }
 
-fn slow_lent() -> (Machine, Arc<Slow>, Arc<Counting>) {
+pub(super) fn slow_lent() -> (Machine, Arc<Slow>, Arc<Counting>) {
     let mut m = machine(Arc::new(Down), Ok(()));
     let (slow, adverts) = (
         Arc::new(Slow(AtomicUsize::new(0))),

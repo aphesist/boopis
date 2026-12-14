@@ -124,6 +124,9 @@ pub struct Offer {
     pub mac: Option<String>,
     /// The broadcast address of its network.
     pub broadcast: Option<String>,
+    /// Its default gateway's MAC, for telling networks with the same broadcast address apart.
+    #[serde(default)]
+    pub gateway: Option<String>,
     /// Where its relay listens and the certificate it holds, for waking other computers from this one's network.
     #[serde(default)]
     pub relay: Option<RelayOffer>,
@@ -158,6 +161,8 @@ pub struct Checked {
     pub mac: Option<String>,
     /// Its broadcast address.
     pub broadcast: Option<Ipv4Addr>,
+    /// Its gateway's MAC, lower case.
+    pub gateway: Option<String>,
     /// Its relay.
     pub relay: Option<RelayOffer>,
 }
@@ -222,6 +227,11 @@ impl Offer {
             .as_deref()
             .map(|b| b.parse::<Ipv4Addr>().map_err(|_| Bad::Malformed))
             .transpose()?;
+        let gateway = self
+            .gateway
+            .as_deref()
+            .map(|g| crate::places::lend::gateway::valid_mac(g).ok_or(Bad::Malformed))
+            .transpose()?;
         let host_keys = parse_scan(
             &self
                 .host_keys
@@ -247,6 +257,7 @@ impl Offer {
             host_keys,
             mac,
             broadcast,
+            gateway,
             relay,
         })
     }
