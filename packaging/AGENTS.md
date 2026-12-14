@@ -15,6 +15,7 @@ packaging/
     make-readme-hero.py        the README's animated logo (two SVGs, CSS keyframes, no script), from the logo's static SVG files
     make-readme-terminal.py    the README's installer replay (one animated SVG), from boopis.art through render.awk and from install.sh's own wording
   arch/boopis.install   pacman's install script: a static banner and two lines on how to start
+  server/setup.sh       the script that sets up a bare server over SSH (ADR-0070, phase 5): the host sends it, the server checks its SHA-256 before it runs; `--dry-run` says what it would do; its standard output is one JSON line per stage and nothing else
   macos/
     Info.plist            merged into the app's Info.plist (tauri.bundle.macos.conf.json): the privacy sentences
     boopis.entitlements   the app's and hx's entitlements under the hardened runtime (never the App Sandbox)
