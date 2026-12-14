@@ -8,7 +8,7 @@
    did not send: unknown is `null` or empty and the UI shows it as unknown. */
 import type { RulesSource, SpeechSource } from './settings-host';
 import type { SessionControls } from './session-s0';
-import type { PlacesSource } from './places';
+import type { PlacesSource, ScreenSource } from './places';
 import type {
   ApprovalTier, ArchivedBot, Turn, Bot, LimitNotice, BotCatalog, BotDraft, BotConfig, BotInfo, Change, ConversationEvent, Conversation, Connector, ContextUsage, DecisionKind, DiffFile, Environment, ArchivedGroup,
   Attached, KanbanBoardInfo, KanbanView, DetailsCan, DetailsNotes, FieldSchema, FileCompletions, SlashCompletions, FormCan, FormOutcome, ModSession, ModsEvent, PickerItem, PickerKind, GovernanceState, LedgerStats, ProviderInfo, RunSnapshot, Schedule, SendMeta, SessionSummary, ThreadMessage, Todo, User, Wait, WaitOutcome, ModelChoice, CouncilSource, Group, GroupMessage,
@@ -495,9 +495,9 @@ export interface DataProvider {
       them: the live provider sets it when the desktop host says `onboarding-v1` (ADR-0066); elsewhere the hand-off and the bot's
       first-run chat stay hidden (REPASS rule 2) */
   onboarding?: OnboardingSource;
-  /** where bots work (ADR-0067): this computer, a container that answers, the servers the owner added. The desktop host's; Settings
-      and a bot's "Works on" row read it in the UI pass */
+  /** where bots work (ADR-0067): this computer, a container, the owner's servers. The desktop host's; Settings and a bot's row read it */
   places?: PlacesSource;
+  screen?: ScreenSource;   /* a bot's live screen, watch only (spec bots-computer 2b): the desktop host's, for a bot in a container */
 }
 
 /** the boopis bot's work on a starter team, as the host tells it */

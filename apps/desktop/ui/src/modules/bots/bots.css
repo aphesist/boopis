@@ -190,3 +190,10 @@ orb-avatar.is-live { cursor: pointer; }
 /* the sheet is narrow: a rule's words take the room its switch and its end leave, on one row (the card's own rule wraps at 10em) */
 .bt-approvals .k7-card[data-variant="settings"] .k7-row { flex-wrap: nowrap; }
 .bt-approvals .k7-card[data-variant="settings"] .k7-row > .k7-row__label { flex-basis: 0; }
+
+/* ================================================================ a bot's screen (docs/specs/bots-computer.md 2b; stories v7/bots-computer 3a, 3b) */
+.bt-screenview { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: 0 var(--gutter) var(--sp-4); background: inherit; outline: none; }
+.bt-screenview__stage { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; justify-content: center; }
+.bt-screenview__pill { display: flex; align-items: center; gap: var(--sp-2); max-width: 100%; min-width: 0; }
+/* noVNC draws its canvas into this, scaled to the frame; the frame's own corners clip it */
+.bt-screen-holder { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }

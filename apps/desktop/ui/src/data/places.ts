@@ -62,3 +62,22 @@ export interface PlacesSource {
   /** one folder of this computer inside the bot's container, or none */
   setProject(name: string, folder: string | null): Promise<BotPlace>;
 }
+
+/** What a bot's screen shows (the kit's Screen `shows`): the picture, the container starting, the container asleep, nothing to show. */
+export type ScreenShows = 'live' | 'connecting' | 'asleep' | 'off';
+
+/** One bot's screen, watched (watch only: there is no way in it to press, type or move). Sessions are shared: the card, the details
+    thumb and the full view of a bot hold one between them, and the host's watch ends when the last lets go. */
+export interface ScreenSession {
+  shows: Watch<ScreenShows>;
+  /** the picture as a JPEG data URL, or null while there is none */
+  snapshot(): string | null;
+  /** the picture's own element (noVNC's canvas, scaled into `into`): shown there until `unmount` */
+  mount(into: HTMLElement): void;
+  unmount(): void;
+  /** let go; the last one to let go ends the host's watch */
+  release(): void;
+}
+
+/** A bot's screen, for a bot whose place is the container; the desktop host's. Elsewhere there is none and nothing is drawn. */
+export interface ScreenSource { open(bot: string): ScreenSession }

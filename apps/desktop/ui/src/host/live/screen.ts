@@ -1,0 +1,94 @@
+/* A bot's live screen on the host (docs/specs/bots-computer.md 2b): the host's watch is fed to a view-only noVNC through a
+   WebSocket-shaped channel; the host drops all but the asks for a picture. One session per bot, shared, ended by the last release. */
+import type { ScreenSession, ScreenShows, ScreenSource } from '../../data/places';
+import type { ScreenEvent } from '../bindings';
+import { store } from '../../data/store';
+import { logger } from '../../core/log';
+
+const log = logger('screen');
+
+/** what the host's watch says: what the screen shows, a new connection to its display, or bytes (base64) */
+export type Wire = ScreenEvent;
+/** the viewer, which the channel's data goes to */
+export interface Viewer { close(): void }
+
+/** the part of a WebSocket noVNC asks of the channel it is given (core/websock.js `rawChannelProps`) */
+export class Channel {
+  binaryType = 'arraybuffer';
+  protocol = '';
+  readyState = 1;
+  onopen: (() => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onmessage: ((e: { data: ArrayBuffer }) => void) | null = null;
+  constructor(private readonly out: (bytes: Uint8Array) => void) {}
+  send(data: ArrayBufferView | ArrayBufferLike): void {
+    this.out(ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data));
+  }
+  close(): void { this.readyState = 3; this.onclose?.(); }
+  /** bytes from the screen */
+  deliver(bytes: Uint8Array): void { this.onmessage?.({ data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }); }
+}
+
+export interface ScreenDeps {
+  /** start the host's watch of `bot`, handing its events to `on`; the answer is the watch's token */
+  watch(bot: string, on: (e: Wire) => void): Promise<string>;
+  send(token: string, bytes: number[]): Promise<unknown>;
+  stop(token: string): Promise<unknown>;
+  /** the viewer of one connection, shown in `holder` */
+  viewer(holder: HTMLElement, channel: Channel): Viewer;
+}
+
+const bytesOf = (b64: string): Uint8Array => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+interface Shared { refs: number; shows: ReturnType<typeof store<ScreenShows>>; holder: HTMLElement; end(): void }
+
+export function screenSource(d: ScreenDeps): ScreenSource {
+  const all = new Map<string, Shared>();
+  const start = (bot: string): Shared => {
+    const shows = store<ScreenShows>('connecting');
+    const holder = document.createElement('div');
+    holder.className = 'bt-screen-holder';
+    let token: string | null = null, ended = false, channel: Channel | null = null, viewer: Viewer | null = null;
+    const drop = (): void => { viewer?.close(); viewer = null; channel = null; holder.replaceChildren(); };
+    const on = (e: Wire): void => {
+      if (ended) return;
+      if (e.kind === 'state') { if (e.shows !== 'live') drop(); shows.set(e.shows); return; }
+      if (e.kind === 'open') {
+        drop();
+        const ch = new Channel((bytes) => { if (token) d.send(token, Array.from(bytes)).catch((err: unknown) => { log.debug('screen send failed', err); }); });
+        channel = ch;
+        try { viewer = d.viewer(holder, ch); } catch (err) { log.warn('the screen viewer did not start', err); drop(); }
+        return;
+      }
+      try { channel?.deliver(bytesOf(e.bytes)); } catch (err) { log.warn('the screen could not read what the host sent', err); }
+    };
+    d.watch(bot, on).then((t) => { token = t; if (ended) void d.stop(t).catch(() => undefined); }, (err: unknown) => { log.debug('no screen to watch', err); shows.set('off'); });
+    return { refs: 0, shows, holder, end: () => { ended = true; drop(); if (token) void d.stop(token).catch(() => undefined); } };
+  };
+  return {
+    open(bot) {
+      let s = all.get(bot);
+      if (!s) { s = start(bot); all.set(bot, s); }
+      const mine = s;
+      mine.refs++;
+      let into: HTMLElement | null = null, gone = false;
+      return {
+        shows: mine.shows,
+        snapshot() {
+          const c = mine.holder.querySelector('canvas');
+          if (!c || !c.width || !c.height || mine.shows.get() !== 'live') return null;
+          try { return c.toDataURL('image/jpeg', 0.6); } catch { return null; }
+        },
+        mount(el) { into = el; el.append(mine.holder); },
+        unmount() { if (into && mine.holder.parentElement === into) mine.holder.remove(); into = null; },
+        release() {
+          if (gone) return;
+          gone = true;
+          this.unmount();
+          if (--mine.refs <= 0) { mine.end(); if (all.get(bot) === mine) all.delete(bot); }
+        }
+      } satisfies ScreenSession;
+    }
+  };
+}

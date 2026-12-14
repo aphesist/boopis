@@ -14,6 +14,7 @@ import { bot, group, S, thread } from './model';
 import { onRoomPaneBlur, onRoomPaneClick, onRoomPaneKey, roomPaneHTML, roomPaneSig } from './group-details';
 import { openSettings } from './settings';
 import { freshOf, reroll } from './new-bot';
+import { computerRows, openScreenView, trackScreen } from './screen';
 
 let host: HTMLElement | null = null;
 let tab: 'activity' | 'library' = 'activity';
@@ -64,7 +65,7 @@ function tabHTML(b: Bot): string {
     ...(spent ? [{ label: 'Spend', value: cap ? spent + ' of ' + cap : spent, mono: true, action: 'opens its settings', attrs: { 'data-settings': 'model' } }] : []),
     { label: 'Workspace', value: b.cfg.workspace + (where ? ' ' + base(where) : ''), mono: true, action: 'opens its settings', attrs: { 'data-settings': 'workspace' } }
   ];
-  return upcoming + '<h3 class="k7-pane__sec">Work</h3>' + kit.html.card({ variant: 'pane', rows: work });
+  return upcoming + computerRows(b) + '<h3 class="k7-pane__sec">Work</h3>' + kit.html.card({ variant: 'pane', rows: work });
 }
 
 /** draw the pane for the open bot; `newSession` is what the Library's first row starts (no board draws one: the row was a link over the thread's first bubble) */
@@ -84,6 +85,7 @@ export function paintDetails(newSession?: () => void): void {
       if (freshOf(b.id) && t.closest('.k7-pane__head .ui-orb, .k7-pane__head orb-avatar')) { reroll(); return; }
       const set = t.closest<HTMLElement>('[data-settings]'), ses = t.closest<HTMLElement>('[data-session]');
       if (t.closest('[data-new-session]')) startNew?.();
+      else if (t.closest('[data-screen]')) openScreenView(b, document.getElementById('hx-view-bots') ?? document.body);
       else if (set) openSettings(b.id, set.dataset['settings'] ?? null);
       else if (ses) void data().bots.sessions?.open(b.id, ses.dataset['session'] as string).catch((err: unknown) => { kit.notify(err instanceof Error ? err.message : 'The session could not be opened.'); });
     });
@@ -101,6 +103,7 @@ export function paintDetails(newSession?: () => void): void {
   /* a room's details: its members and what the room itself can be told (group-details.ts) */
   const g = state.tab === 'bots' && S.view === 'group' ? group(S.groupSel) : undefined;
   if (g) {
+    trackScreen(null, paintDetails);
     host.hidden = state.right !== 'open';
     if (host.hidden) return;
     const next = roomPaneSig(g);
@@ -113,6 +116,7 @@ export function paintDetails(newSession?: () => void): void {
   const b = state.tab === 'bots' && S.view === 'bot' ? bot(S.sel) : undefined;
   const open = !!b && state.right === 'open';
   host.hidden = !open;
+  trackScreen(open ? b : null, paintDetails);
   if (!open || !b) { if (!b) { host.replaceChildren(); sig = ''; } return; }
   const body = bodyHTML(b);
   const next = [b.id, b.name, b.shape, b.color, b.state, tab, body].join('\u0000');
