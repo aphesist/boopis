@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use tokio_util::sync::CancellationToken;
 
 pub use args::ENGINE_TAG;
 pub use progress::{Line, Progress, parse};
@@ -28,15 +29,14 @@ const SHORT: Duration = Duration::from_mins(2);
 /// The whole script: an engine, its dependencies, Docker and an image.
 const LONG: Duration = Duration::from_hours(1);
 
-/// The runs of this process, by server: where each is, and how to stop it.
+/// The runs of this process, by server: where each is, and the token that stops it.
 #[derive(Default)]
-pub struct Runs(Mutex<BTreeMap<String, (Progress, Option<tokio::task::AbortHandle>)>>);
+pub struct Runs(Mutex<BTreeMap<String, (Progress, Option<CancellationToken>)>>);
 
 impl Runs {
     fn lock(
         &self,
-    ) -> std::sync::MutexGuard<'_, BTreeMap<String, (Progress, Option<tokio::task::AbortHandle>)>>
-    {
+    ) -> std::sync::MutexGuard<'_, BTreeMap<String, (Progress, Option<CancellationToken>)>> {
         self.0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -49,8 +49,15 @@ impl Runs {
             .or_insert((now, None));
     }
 
-    fn running(&self) -> bool {
-        self.lock().values().any(|(p, _)| p.state == "running")
+    /// Start `id`'s run unless one is going: the check and the start are one step, with its token.
+    fn start(&self, id: &str) -> Option<CancellationToken> {
+        let mut runs = self.lock();
+        if runs.values().any(|(p, _)| p.state == "running") {
+            return None;
+        }
+        let token = CancellationToken::new();
+        runs.insert(id.to_owned(), (Progress::started(), Some(token.clone())));
+        Some(token)
     }
 }
 
@@ -69,13 +76,12 @@ impl Places {
         json!(p)
     }
 
-    /// Stop the setup of `id`: its `ssh` closes; nothing is rolled back (the next run finds what is there).
+    /// Stop the setup of `id`: its `ssh` closes, the script on the server ends itself, and the two files are taken away. The
+    /// state stays `running` until the script has really stopped; then `idle` (or `failed` if it would not).
     pub fn cancel_setup(&self, id: &str) {
-        let abort = self.runs.lock().get_mut(id).and_then(|e| e.1.take());
-        if let Some(a) = abort {
-            a.abort();
-            self.runs.set(id, Progress::IDLE);
-            self.tell(id, "ok");
+        let token = self.runs.lock().get(id).and_then(|e| e.1.clone());
+        if let Some(t) = token {
+            t.cancel();
         }
     }
 
@@ -108,29 +114,41 @@ impl Places {
             .await
             .map_err(|e| crate::error::joined(&e))?
             .map_err(|e| Error::Io(e.to_string()))?;
-        if self.runs.running() {
-            return Err(refused("A server is being set up already."));
-        }
         self.restore_keys(root).await;
-        self.runs.set(id, Progress::started());
+        // nothing is awaited between the check and the start
+        let Some(token) = self.runs.start(id) else {
+            return Err(refused("A server is being set up already."));
+        };
         self.tell(id, "setting_up");
         let (me, root, id) = (Arc::clone(self), root.to_owned(), id.to_owned());
-        let key = id.clone();
-        let task = tokio::spawn(async move {
-            let end = me.run_setup(&root, &server, &password, &bytes).await;
+        tokio::spawn(async move {
+            let end = tokio::select! {
+                end = me.run_setup(&root, &server, &password, &bytes) => Some(end),
+                () = token.cancelled() => None,
+            };
             drop(password);
             let mut progress = me.runs.lock().get(&id).map_or(Progress::IDLE, |e| e.0);
-            if let Err(why) = &end {
-                tracing::warn!(server = %id, reason = %why, "a server could not be set up");
-                progress.state = "failed";
+            match &end {
+                Some(Err(why)) => {
+                    tracing::warn!(server = %id, reason = %why, "a server could not be set up");
+                    progress.state = "failed";
+                }
+                // a Cancel: the script ends itself; this waits for it before another run may start
+                None if !me.wait_stopped(&root, &server).await => progress.state = "failed",
+                None => progress = Progress::IDLE,
+                Some(Ok(())) => {}
             }
-            me.runs.set(&id, progress);
             me.cleanup(&root, &server).await;
-            me.tell(&id, if end.is_ok() { "ok" } else { "setup_failed" });
+            me.runs.set(&id, progress);
+            me.tell(
+                &id,
+                if progress.state == "failed" {
+                    "setup_failed"
+                } else {
+                    "ok"
+                },
+            );
         });
-        if let Some(e) = self.runs.lock().get_mut(&key) {
-            e.1 = Some(task.abort_handle());
-        }
         Ok(())
     }
 }

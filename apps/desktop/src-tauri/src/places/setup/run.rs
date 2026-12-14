@@ -6,6 +6,12 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
+/// The longest standard-output line read (a longer one is dropped whole) and the most standard output read in all: what
+/// a server prints is bounded here, since the server is not trusted.
+pub const MAX_LINE: usize = 8 * 1024;
+/// The most standard output taken from one run.
+pub const MAX_TOTAL: usize = 1024 * 1024;
+
 /// How a command ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Exit {
@@ -69,10 +75,7 @@ impl Remote for OpenSsh {
                 drop(stdin);
             };
             let read = async {
-                let mut lines = BufReader::new(stdout).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    on_line(&line);
-                }
+                bounded_lines(BufReader::new(stdout), MAX_LINE, MAX_TOTAL, on_line).await;
             };
             let err = async {
                 let mut tail = Vec::new();
@@ -99,5 +102,69 @@ impl Remote for OpenSsh {
             Ok((Err(e), _)) => Err(format!("ssh: {e}")),
             Err(_) => Err("The server did not answer.".to_owned()),
         }
+    }
+}
+
+/// Give `on_line` each line of `input` of at most `max_line` bytes; a longer line is dropped whole, and nothing is read
+/// past `max_total` bytes (the rest of the stream is drained unread so the program is never blocked on it).
+pub async fn bounded_lines<R: tokio::io::AsyncBufRead + Unpin>(
+    mut input: R,
+    max_line: usize,
+    max_total: usize,
+    on_line: OnLine<'_>,
+) {
+    let (mut line, mut total, mut dropping) = (Vec::new(), 0usize, false);
+    loop {
+        let Ok(chunk) = input.fill_buf().await else {
+            return;
+        };
+        if chunk.is_empty() {
+            break;
+        }
+        let n = chunk.len();
+        let mut used = 0;
+        while used < n {
+            if total >= max_total {
+                input.consume(n);
+                drain(&mut input).await;
+                return;
+            }
+            let rest = &chunk[used..];
+            let end = rest.iter().position(|b| *b == b'\n');
+            let take = end.map_or(rest.len(), |e| e + 1).min(max_total - total);
+            let piece = &rest[..take];
+            total += take;
+            used += take;
+            if !dropping {
+                let body = piece.strip_suffix(b"\n").unwrap_or(piece);
+                if line.len() + body.len() > max_line {
+                    dropping = true;
+                    line.clear();
+                } else {
+                    line.extend_from_slice(body);
+                }
+            }
+            if piece.ends_with(b"\n") {
+                if !dropping {
+                    on_line(&String::from_utf8_lossy(&line));
+                }
+                line.clear();
+                dropping = false;
+            }
+        }
+        input.consume(n);
+    }
+    if !dropping && !line.is_empty() {
+        on_line(&String::from_utf8_lossy(&line));
+    }
+}
+
+async fn drain<R: tokio::io::AsyncBufRead + Unpin>(input: &mut R) {
+    while let Ok(chunk) = input.fill_buf().await {
+        let n = chunk.len();
+        if n == 0 {
+            return;
+        }
+        input.consume(n);
     }
 }

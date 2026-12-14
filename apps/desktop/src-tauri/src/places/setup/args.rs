@@ -20,8 +20,15 @@ pub const PLUGIN_NAME: &str = "plugin.tar";
 /// The status `sudo`'s wrapper exits with when a checksum does not match.
 pub const MISMATCH: i32 = 66;
 
+/// The user the engine runs as on the server: made by the script, no password, no sudo, the app's key its only way in.
+pub const SERVICE_USER: &str = "boopis";
+/// The app's public key's name there.
+pub const KEY_NAME: &str = "boopis.pub";
+
 /// The engine's tag a server gets: the one `scripts/build-runtime.sh` bundles (`HERMES_TAG`).
 pub const ENGINE_TAG: &str = "v0.23.2";
+/// The commit that tag names (`git rev-parse v0.23.2^{commit}` in the engine's repository); the script refuses a clone at any other.
+pub const ENGINE_COMMIT: &str = "ae2a81ccc00e9b7c06301523e5bb09608397149c";
 
 /// The hex SHA-256 of `bytes`.
 #[must_use]
@@ -71,8 +78,8 @@ pub fn upload_args(server: &Server, known_hosts: &Path, name: &str, sha: &str) -
     args
 }
 
-/// Run the script with `sudo -S`, which reads the password from the session's input (one line) and nothing else: the checksums
-/// are checked again as the administrator, immediately before the script runs. No argument holds the password.
+/// Run the script with `sudo -S` (the password is one line of the session's input; no argument holds it), its checksum
+/// checked again as the administrator and its own input `/dev/null`.
 #[must_use]
 pub fn sudo_args(
     server: &Server,
@@ -80,11 +87,13 @@ pub fn sudo_args(
     image: &str,
     tag: &str,
     plugin_sha: &str,
+    key_sha: &str,
 ) -> Vec<String> {
     let script = format!("{DIR}/{SCRIPT_NAME}");
     let tar = format!("{DIR}/{PLUGIN_NAME}");
+    let key = format!("{DIR}/{KEY_NAME}");
     let wrapper = format!(
-        "sum=$1; file=$2; shift 2; printf '%s  %s\\n' \"$sum\" \"$file\" | sha256sum -c --status - || exit {MISMATCH}; exec bash \"$file\" \"$@\""
+        "sum=$1; file=$2; shift 2; printf '%s  %s\\n' \"$sum\" \"$file\" | sha256sum -c --status - || exit {MISMATCH}; exec setsid -w bash \"$file\" \"$@\" </dev/null"
     );
     let mut args = base_args(server, known_hosts);
     let words = [
@@ -100,15 +109,21 @@ pub fn sudo_args(
         script_sha256(),
         script,
         "--user".to_owned(),
-        quote(&server.user),
+        SERVICE_USER.to_owned(),
         "--tag".to_owned(),
         quote(tag),
+        "--commit".to_owned(),
+        ENGINE_COMMIT.to_owned(),
         "--image".to_owned(),
         quote(image),
         "--plugin-tar".to_owned(),
         tar,
         "--plugin-sha256".to_owned(),
         plugin_sha.to_owned(),
+        "--key-file".to_owned(),
+        key,
+        "--key-sha256".to_owned(),
+        key_sha.to_owned(),
     ];
     // `$HOME` is read by the login shell, before sudo; the rest is plain words
     args.push(words.join(" "));
@@ -120,5 +135,17 @@ pub fn sudo_args(
 pub fn cleanup_args(server: &Server, known_hosts: &Path) -> Vec<String> {
     let mut args = base_args(server, known_hosts);
     args.push(format!("rm -rf {DIR}"));
+    args
+}
+
+/// Whether the engine of the stopped run is still going on the server: the script writes its pid where this reads it.
+/// The command ends 0 when it is not.
+#[must_use]
+pub fn stopped_args(server: &Server, known_hosts: &Path) -> Vec<String> {
+    let mut args = base_args(server, known_hosts);
+    args.push(
+        "pid=$(cat /run/boopis-setup.pid 2>/dev/null) || exit 0; [ ! -d \"/proc/$pid\" ]"
+            .to_owned(),
+    );
     args
 }

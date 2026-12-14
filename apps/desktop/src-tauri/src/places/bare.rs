@@ -48,8 +48,13 @@ impl Places {
             None if new.pending_key => self.adopt_key(root, &id).await?,
             None => self.make_key(root, &id).await?,
         };
-        let (trusted, seen) = if confirmed.is_some() {
-            (seen, Vec::new())
+        // only the key the person saw is trusted, not every key the scan returned
+        let (trusted, seen) = if let Some(fp) = confirmed {
+            let only = |k: &HostKey| k.fingerprint().as_deref() == Some(fp);
+            (
+                seen.iter().filter(|k| only(k)).cloned().collect(),
+                Vec::new(),
+            )
         } else {
             (Vec::new(), seen)
         };

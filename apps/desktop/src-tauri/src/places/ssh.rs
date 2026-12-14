@@ -50,12 +50,18 @@ pub fn reason(stderr: &str, status: Option<i32>) -> &'static str {
     }
 }
 
-/// The options every `ssh` of a server place starts with: the engine's own (`tools/environments/ssh.py`: `BatchMode=yes`,
-/// `ConnectTimeout=10`, `-p`, `-i`), the host key checked against boopis's trusted keys alone, and nothing forwarded.
+/// The options every `ssh` of a server place starts with: the engine's own (`BatchMode`, `ConnectTimeout`, `-p`, `-i`), the
+/// trusted host keys alone, nothing forwarded, and none of the person's config, agent or `ProxyCommand`.
 #[must_use]
 pub fn base_args(server: &Server, known_hosts: &Path) -> Vec<String> {
     let mut args: Vec<String> = [
         "-T",
+        "-a",
+        "-x",
+        "-F",
+        "/dev/null",
+        "-o",
+        "IdentitiesOnly=yes",
         "-o",
         "BatchMode=yes",
         "-o",
