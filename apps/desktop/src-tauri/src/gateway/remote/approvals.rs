@@ -18,8 +18,29 @@ fn refused_or_down(status: u16) -> Error {
     }
 }
 
-/// The `approvals.timeout` the server has saved itself, or none when it keeps no value.
-pub fn read(wire: &dyn Http, origin: &Origin, key: &AccessKey) -> Result<Option<i64>> {
+/// What the server has saved itself of `approvals` (none: it keeps no value, so the engine's default holds).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Saved {
+    /// `approvals.timeout`, as saved (a value that is not an integer is kept as it is).
+    pub timeout: Option<Value>,
+    /// `approvals.mode`.
+    pub mode: Option<Value>,
+}
+
+impl Saved {
+    /// Whether the mode silences every card (`off`; an unquoted `off` in the engine's YAML reads as `false`).
+    #[must_use]
+    pub fn mode_is_off(&self) -> bool {
+        match &self.mode {
+            Some(Value::String(m)) => m.trim().eq_ignore_ascii_case("off"),
+            Some(Value::Bool(b)) => !b,
+            _ => false,
+        }
+    }
+}
+
+/// What the server has saved of `approvals`.
+pub fn read(wire: &dyn Http, origin: &Origin, key: &AccessKey) -> Result<Saved> {
     let bearer = format!("Bearer {}", key.expose());
     let reply = wire
         .get(
@@ -32,11 +53,15 @@ pub fn read(wire: &dyn Http, origin: &Origin, key: &AccessKey) -> Result<Option<
     }
     let doc: Value = serde_json::from_str(&reply.body)
         .map_err(|e| no_answer(format!("config is not JSON: {e}")))?;
-    Ok(doc.pointer("/approvals/timeout").and_then(Value::as_i64))
+    let at = |p: &str| doc.pointer(p).filter(|v| !v.is_null()).cloned();
+    Ok(Saved {
+        timeout: at("/approvals/timeout"),
+        mode: at("/approvals/mode"),
+    })
 }
 
 /// Write `approvals.timeout` and nothing else: the route merges what it is sent over what the server has.
-pub fn write(wire: &dyn Http, origin: &Origin, key: &AccessKey, seconds: i64) -> Result<()> {
+pub fn write(wire: &dyn Http, origin: &Origin, key: &AccessKey, seconds: &Value) -> Result<()> {
     let bearer = format!("Bearer {}", key.expose());
     let body = json!({"config": {"approvals": {"timeout": seconds}}}).to_string();
     let reply = wire

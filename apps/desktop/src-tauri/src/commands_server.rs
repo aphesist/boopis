@@ -30,12 +30,14 @@ pub async fn server_add_engine(
         .as_deref()
         .and_then(crate::setup::install::plugin_version)
         .unwrap_or_default();
-    Ok(Json(
-        state
-            .places
-            .add_engine(&root, &name, &address, &key, &wanted)
-            .await?,
-    ))
+    let place = state
+        .places
+        .add_engine(&root, &name, &address, &key, &wanted)
+        .await?;
+    if let Some(id) = place["id"].as_str() {
+        state.hubs.evict_server(id);
+    }
+    Ok(Json(place))
 }
 
 /// Put boopis on a server, or update it: not built yet, always `hx.places.refused` (spec question 12).
@@ -59,6 +61,8 @@ pub async fn server_rekey(
 ) -> std::result::Result<Json, HostError> {
     let root = state.supervisor.environment().hermes_root();
     let place = state.places.rekey_engine(&root, &id, &key).await?;
+    // a hub made with the old key is let go: the next connection dials with the new one
+    state.hubs.evict_server(&id);
     if let Ok((_, hub)) = state.hubs.hub_for(Some(&id)) {
         hub.retry();
     }
@@ -74,4 +78,27 @@ pub async fn server_roster(
 ) -> std::result::Result<Json, HostError> {
     let root = state.supervisor.environment().hermes_root();
     Ok(Json(state.places.engine_roster(&root, &id).await?))
+}
+
+/// Before a bot of a server connects (`server-<slug>/<profile>`): the server's H7 check, which fails closed. Other keys pass.
+pub async fn guarded(
+    state: &AppState,
+    profile: Option<String>,
+) -> std::result::Result<Option<String>, HostError> {
+    if let Some((id, _)) = profile.as_deref().and_then(|p| p.split_once('/')) {
+        let root = state.supervisor.environment().hermes_root();
+        state.places.engine_guard(&root, id).await?;
+    }
+    Ok(profile)
+}
+
+/// Forget a place, and let go of the hubs of a server that was one.
+pub async fn forget(
+    state: &AppState,
+    root: &std::path::Path,
+    id: &str,
+) -> std::result::Result<(), HostError> {
+    state.places.forget(root, id).await?;
+    state.hubs.evict_server(id);
+    Ok(())
 }

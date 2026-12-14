@@ -44,9 +44,6 @@ export function serverDialog(step: ServerStep, v: ServerValues = {}, id = 'hx-ad
   return kit.html.dialog({ title, id, scrim: false, body: serverBody(step, v), actions: ACTIONS[step] });
 }
 
-/** a server's plugin needs, from the place the host returned */
-export function stepAfterAdd(place: Place): ServerStep | null { return place.needs === 'install' ? 'install' : place.needs === 'update' ? 'update' : null; }
-
 /** open the add dialog over the app; returns how to close it */
 export function openAddServer(src: PlacesSource, again?: { place: Place; step: 'key-wrong' | 'install' | 'update' }): () => void {
   const over = document.createElement('div');
@@ -78,7 +75,8 @@ export function openAddServer(src: PlacesSource, again?: { place: Place; step: '
     } else if (step === 'engine' || step === 'key-wrong') {
       vals.name = read('name'); const secret = read('key'); busy(b, true);
       const done = again ? src.rekey(again.place.id, secret) : src.addEngine(vals.name, vals.address ?? '', secret);
-      done.then((place) => { added = place; const next = again ? null : stepAfterAdd(place); if (next) draw(next); else close(); },
+      // no install or update step after adding: it waits for spec question 12
+      done.then((place) => { added = place; close(); },
         (err: unknown) => { const m = said(err); if (m.includes('refused that access key')) draw('key-wrong'); else { kit.notify(m); busy(b, false); } });
     } else if (added) {
       busy(b, true);

@@ -5,7 +5,6 @@ use std::cmp::Ordering;
 use std::path::Path;
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -43,7 +42,7 @@ pub struct EngineServer {
     pub held: bool,
     /// The `approvals.timeout` the server had before (none: it kept no value), written back when the server is removed.
     #[serde(default)]
-    pub held_before: Option<i64>,
+    pub held_before: Option<Value>,
 }
 
 impl EngineServer {
@@ -114,176 +113,8 @@ pub fn compare(a: &str, b: &str) -> Option<Ordering> {
     Some(x.cmp(&y))
 }
 
-/// What the host asks of a server's engine. A trait so the tests answer it; [`Wire`] is the real one.
-#[async_trait]
-pub trait Servers: Send + Sync + 'static {
-    /// Is there an engine at `origin` with its gate on?
-    async fn probe(&self, origin: &Origin) -> Result<remote::Status>;
-    /// Whether `key` is accepted there, and the version of boopis's plugin on that engine (none when it has none).
-    async fn plugin(&self, origin: &Origin, key: &AccessKey) -> Result<Option<String>>;
-    /// Its bots as the engine lists them (`profiles.list`) and as the plugin reads them (`plugin.boopis.bots.read`).
-    async fn roster(&self, origin: &Origin, key: &AccessKey) -> Result<Value>;
-    /// The `approvals.timeout` the server saved itself (none: it keeps no value).
-    async fn approvals(&self, origin: &Origin, key: &AccessKey) -> Result<Option<i64>>;
-    /// Write `approvals.timeout`, and no other key.
-    async fn hold(&self, origin: &Origin, key: &AccessKey, seconds: i64) -> Result<()>;
-}
-
-/// The real thing: HTTPS and the gateway, with the certificate checked.
-pub struct Wire {
-    limits: Limits,
-}
-
-impl Wire {
-    /// Over these limits (the timeouts and the frame size of every other link).
-    #[must_use]
-    pub fn new(limits: Limits) -> Self {
-        Self { limits }
-    }
-
-    async fn link(&self, origin: &Origin, key: &AccessKey) -> Result<Link> {
-        let remote = Remote::new(origin.clone(), key.clone(), self.limits.clone())?;
-        Link::open(
-            &remote,
-            false,
-            self.limits.max_inbound_frame,
-            self.limits.cli_timeout,
-        )
-        .await
-    }
-}
-
-#[async_trait]
-impl Servers for Wire {
-    async fn probe(&self, origin: &Origin) -> Result<remote::Status> {
-        let (origin, timeout) = (origin.clone(), self.limits.cli_timeout);
-        tokio::task::spawn_blocking(move || {
-            let trust = remote::Trust::platform()?;
-            remote::probe(&remote::Tls::new(timeout, trust.http_config()), &origin)
-        })
-        .await
-        .map_err(|e| crate::error::joined(&e))?
-    }
-
-    async fn plugin(&self, origin: &Origin, key: &AccessKey) -> Result<Option<String>> {
-        let mut link = self.link(origin, key).await?;
-        // `hermes serve` has no session authority, so it serves no `plugin.*` call: the version is read from the plugin listing
-        match link.call_rpc("plugins.list", &json!({})).await? {
-            Ok(v) => Ok(v
-                .get("plugins")
-                .and_then(Value::as_array)
-                .and_then(|rows| {
-                    rows.iter()
-                        .find(|r| r.get("name").and_then(Value::as_str) == Some("boopis"))
-                })
-                .and_then(|r| r.get("version").and_then(Value::as_str))
-                .map(str::to_owned)),
-            Err(f) => Err(kept(
-                Error::Bots("hx.places.unreachable", UNREACHABLE.to_owned()),
-                format!("plugins.list: {} {}", f.code, f.message),
-            )),
-        }
-    }
-
-    async fn roster(&self, origin: &Origin, key: &AccessKey) -> Result<Value> {
-        let mut link = self.link(origin, key).await?;
-        let fail = |what: &str, code: i64, message: &str| {
-            kept(
-                Error::Bots("hx.places.unreachable", UNREACHABLE.to_owned()),
-                format!("{what}: {code} {message}"),
-            )
-        };
-        let profiles = link
-            .call_rpc("profiles.list", &json!({"include_sessions": true}))
-            .await?
-            .map_err(|f| fail("profiles.list", f.code, &f.message))?;
-        // a server with no boopis on it has no records: its bots are the engine's own, shown as they are
-        let bots = link
-            .call_rpc("plugin.boopis.bots.read", &json!({}))
-            .await?
-            .unwrap_or_else(|_| json!({"bots": []}));
-        Ok(
-            json!({"profiles": profiles.get("profiles").cloned().unwrap_or_else(|| json!([])), "bots": bots.get("bots").cloned().unwrap_or_else(|| json!([]))}),
-        )
-    }
-
-    async fn approvals(&self, origin: &Origin, key: &AccessKey) -> Result<Option<i64>> {
-        let (origin, key, timeout) = (origin.clone(), key.clone(), self.limits.cli_timeout);
-        tokio::task::spawn_blocking(move || {
-            let tls = remote::Tls::new(timeout, remote::Trust::platform()?.http_config());
-            remote::approvals::read(&tls, &origin, &key)
-        })
-        .await
-        .map_err(|e| crate::error::joined(&e))?
-    }
-
-    async fn hold(&self, origin: &Origin, key: &AccessKey, seconds: i64) -> Result<()> {
-        let (origin, key, timeout) = (origin.clone(), key.clone(), self.limits.cli_timeout);
-        tokio::task::spawn_blocking(move || {
-            let tls = remote::Tls::new(timeout, remote::Trust::platform()?.http_config());
-            remote::approvals::write(&tls, &origin, &key, seconds)
-        })
-        .await
-        .map_err(|e| crate::error::joined(&e))?
-    }
-}
-
-/// The engine of a stored server: the key is read from the secret store when a link dials, not before, and not kept.
-pub struct Stored {
-    id: String,
-    origin: Origin,
-    store: Arc<dyn SecretStore>,
-    account: String,
-    limits: Limits,
-}
-
-impl Stored {
-    /// The server `id` at `origin`, whose key is in `store`.
-    #[must_use]
-    pub fn new(origin: Origin, store: Arc<dyn SecretStore>, id: &str, limits: Limits) -> Self {
-        Self {
-            id: id.to_owned(),
-            origin,
-            store,
-            account: access_account(id),
-            limits,
-        }
-    }
-}
-
-#[async_trait]
-impl Endpoint for Stored {
-    fn kind(&self) -> crate::endpoint::EndpointKind {
-        crate::endpoint::EndpointKind::Remote
-    }
-
-    async fn connect(&self) -> Result<GatewayConn> {
-        let got = self.dial().await;
-        match &got {
-            Err(Error::Bots("hx.places.refused", _)) => refused_set().insert(self.id.clone()),
-            Ok(_) => refused_set().remove(&self.id),
-            Err(_) => false,
-        };
-        got
-    }
-}
-
-impl Stored {
-    async fn dial(&self) -> Result<GatewayConn> {
-        let (store, account) = (self.store.clone(), self.account.clone());
-        let key = tokio::task::spawn_blocking(move || store.get(SECRET_SERVICE, &account))
-            .await
-            .map_err(|e| crate::error::joined(&e))??
-            .ok_or_else(|| Error::Bots("hx.places.refused", remote::KEY_REFUSED.to_owned()))?;
-        Remote::new(
-            self.origin.clone(),
-            AccessKey::new(&key)?,
-            self.limits.clone(),
-        )?
-        .connect()
-        .await
-    }
-}
+mod wire;
+pub use wire::{Servers, Stored, Wire};
 
 /// The servers whose key was refused at the last dial: their link is parked, and their row asks for a new key.
 fn refused_set() -> std::sync::MutexGuard<'static, std::collections::BTreeSet<String>> {
@@ -299,11 +130,54 @@ pub fn access_account(id: &str) -> String {
     format!("{id}/access")
 }
 
-fn slug_id(name: &str, taken: &[EngineServer], servers: &[super::Server]) -> String {
+/// Neither the cap nor a second add of the same address.
+fn check_room(record: &Record, origin: &Origin) -> Result<()> {
+    if record.servers.len() + record.engines.len() >= MAX_ENGINES {
+        return Err(super::refused("That is as many servers as boopis keeps."));
+    }
+    match record
+        .engines
+        .iter()
+        .find(|e| e.origin().is_ok_and(|o| o == *origin))
+    {
+        Some(same) => Err(super::refused(&format!("{} is added already.", same.name))),
+        None => Ok(()),
+    }
+}
+
+/// H7: a server whose approvals are off asks for nothing, so a bot there could not be held to the person's rules. The sentence is
+/// the 6c one (no approved copy of its own, spec item 15).
+fn mode_allowed(saved: &remote::approvals::Saved) -> Result<()> {
+    if saved.mode_is_off() {
+        return Err(kept(
+            Error::Bots("hx.places.unreachable", UNREACHABLE.to_owned()),
+            "approvals.mode is off on that server",
+        ));
+    }
+    Ok(())
+}
+
+/// A text a server sent about itself, as short and as plain as the window may show it.
+fn clean(s: &str) -> String {
+    s.chars().filter(|c| !c.is_control()).take(32).collect()
+}
+
+/// Whether `id` is a profile of this computer's own engine: a server never takes such a name.
+fn is_local_profile(root: &Path, id: &str) -> bool {
+    root.join("profiles").join(id).exists()
+}
+
+fn add_lock() -> &'static tokio::sync::Mutex<()> {
+    static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    &ONE
+}
+
+fn slug_id(name: &str, record: &Record, root: &Path) -> String {
+    let (taken, servers) = (&record.engines, &record.servers);
     let base = super::form::id_for(name, servers);
     let mut id = base.clone();
     let mut n = 2;
-    while taken.iter().any(|e| e.id == id) {
+    while taken.iter().any(|e| e.id == id) || is_local_profile(root, &id) {
         id = format!("{base}-{n}");
         n += 1;
     }
@@ -333,7 +207,7 @@ pub fn view_of(e: &EngineServer, record: &Record) -> Value {
     let key = refused_set().contains(&e.id);
     json!({
         "id": e.id, "kind": "server", "label": e.name, "hint": "Always on", "host": e.address,
-        "state": if key { "key" } else { e.state() }, "reason": key.then_some(remote::KEY_REFUSED), "engine": true, "plugin": e.plugin, "needs": e.needs, "bots": record.bots_on(&e.id),
+        "state": if key { "key" } else { e.state() }, "reason": key.then_some(remote::KEY_REFUSED), "engine": true, "plugin": e.plugin.as_deref().map(clean), "needs": e.needs, "bots": record.bots_on(&e.id),
     })
 }
 
@@ -408,25 +282,22 @@ impl Places {
         let origin = Origin::parse(address)?;
         let typed = key;
         let key = AccessKey::new(typed)?;
+        // one add at a time: the checks, the server's own value and the record are read and written under it
+        let _one = add_lock().lock().await;
         let status = self.servers.probe(&origin).await?;
         let found = self.servers.plugin(&origin, &key).await?;
         let need = need_of(found.as_deref(), wanted);
-        let record = Record::load(root);
-        if record.servers.len() + record.engines.len() >= MAX_ENGINES {
-            return Err(super::refused("That is as many servers as boopis keeps."));
-        }
-        if let Some(same) = record
-            .engines
-            .iter()
-            .find(|e| e.origin().is_ok_and(|o| o == origin))
-        {
-            return Err(super::refused(&format!("{} is added already.", same.name)));
-        }
-        let id = slug_id(name, &record.engines, &record.servers);
+        check_room(&Record::load(root), &origin)?;
+        let saved = self.servers.approvals(&origin, &key).await?;
+        mode_allowed(&saved)?;
+        // the server's own value, never the one boopis wrote itself (a hold left by an add that did not finish)
+        let previous = saved
+            .timeout
+            .filter(|v| *v != json!(remote::approvals::HELD));
+        let id = slug_id(name, &Record::load(root), root);
         // hold approvals on the server until boopis opens: its own value is kept to be put back, and no other key is written
-        let previous = self.servers.approvals(&origin, &key).await?;
         self.servers
-            .hold(&origin, &key, remote::approvals::HELD)
+            .hold(&origin, &key, &json!(remote::approvals::HELD))
             .await?;
         let (store, account, value) = (
             self.secrets.clone(),
@@ -444,26 +315,30 @@ impl Places {
                     )
                 });
         if let Err(e) = stored {
-            self.release(&origin, &key, previous).await;
+            self.release(&origin, &key, previous.as_ref()).await;
             return Err(e);
         }
         let server = EngineServer {
             id: id.clone(),
             name: name.to_owned(),
             address: origin.to_string(),
-            engine: status.version,
-            plugin: found,
+            engine: clean(&status.version),
+            plugin: found.as_deref().map(clean),
             needs: need.word().to_owned(),
             added: now(),
             held: true,
-            held_before: previous,
+            held_before: previous.clone(),
         };
         let kept_ok = Record::update(root, |r| {
+            check_room(r, &origin)?;
+            if r.engines.iter().any(|e| e.id == id) || r.servers.iter().any(|x| x.id == id) {
+                return Err(super::refused("That is added already."));
+            }
             r.engines.push(server.clone());
             Ok(())
         });
         if let Err(e) = kept_ok {
-            self.release(&origin, &key, previous).await;
+            self.release(&origin, &key, previous.as_ref()).await;
             self.delete_key(&id).await;
             return Err(e);
         }
@@ -522,6 +397,9 @@ impl Places {
         limits: &Limits,
     ) -> Option<Arc<dyn Endpoint>> {
         let origin = Record::load(root).engine(id)?.origin().ok()?;
+        if is_local_profile(root, id) {
+            return None;
+        }
         Some(Arc::new(Stored::new(
             origin,
             self.secrets.clone(),
@@ -530,16 +408,29 @@ impl Places {
         )))
     }
 
-    /// Put `approvals.timeout` back as the server had it (the engine's own default when it kept no value). A server that cannot
-    /// be reached is let go all the same: the reason is kept for Diagnostics.
-    async fn release(&self, origin: &Origin, key: &AccessKey, previous: Option<i64>) {
-        let back = previous.unwrap_or(remote::approvals::ENGINE_DEFAULT);
-        if let Err(e) = self.servers.hold(origin, key, back).await {
+    /// Put `approvals.timeout` back as the server had it. With none of its own, the default is written: the engine keeps no value
+    /// equal to its default, and its route cannot remove a key [V `save_config`]. An unreachable server is let go all the same.
+    async fn release(&self, origin: &Origin, key: &AccessKey, previous: Option<&Value>) {
+        let back = previous
+            .cloned()
+            .unwrap_or_else(|| json!(remote::approvals::ENGINE_DEFAULT));
+        if let Err(e) = self.servers.hold(origin, key, &back).await {
             let _ = kept(
                 e,
                 "approvals.timeout was not put back on a server being removed",
             );
         }
+    }
+
+    /// The H7 check (spec 2f): the server's `approvals.mode` is read, and one whose mode is `off` is refused. Failing to read it
+    /// refuses too. Before a bot of the server connects.
+    pub async fn engine_guard(&self, root: &Path, id: &str) -> Result<()> {
+        let origin = Record::load(root)
+            .engine(id)
+            .ok_or_else(not_found)?
+            .origin()?;
+        let key = self.key_of(id).await?;
+        mode_allowed(&self.servers.approvals(&origin, &key).await?)
     }
 
     /// A new access key for a server whose old one was refused: tried, kept, and the parked link may dial again.
@@ -548,7 +439,9 @@ impl Places {
         let record = Record::load(root);
         let server = record.engine(id).ok_or_else(not_found)?;
         let checked = AccessKey::new(key)?;
-        self.servers.plugin(&server.origin()?, &checked).await?;
+        let origin = server.origin()?;
+        self.servers.plugin(&origin, &checked).await?;
+        mode_allowed(&self.servers.approvals(&origin, &checked).await?)?;
         let (store, account, value) = (
             self.secrets.clone(),
             access_account(id),
@@ -580,7 +473,8 @@ impl Places {
         if record.held
             && let (Ok(origin), Ok(key)) = (record.origin(), self.key_of(id).await)
         {
-            self.release(&origin, &key, record.held_before).await;
+            self.release(&origin, &key, record.held_before.as_ref())
+                .await;
         }
         Record::update(root, |r| {
             r.drop_place(id);

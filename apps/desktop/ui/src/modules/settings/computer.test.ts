@@ -76,12 +76,12 @@ describe('This computer, in Settings', () => {
 
 describe('a server you rent, in Settings', () => {
   const S: Place = { id: 'server-build-box', kind: 'server', label: 'build-box', hint: 'Always on', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null, engine: true, needs: 'current' };
-  it('is always on; a refused key says so and offers a new one; a missing or old boopis offers Install or Update', () => {
+  it('is always on; a refused key says so and offers a new one; a missing or old boopis offers no button until question 12 is answered', () => {
     expect(serverRow(S)).toMatchObject({ label: 'build-box', sub: 'Always on' });
     expect(serverRow({ ...S, state: 'key', reason: 'The server refused that access key.' }).sub).toBe('The server refused that access key.');
     expect(serverRow({ ...S, state: 'key', reason: 'x' }).control).toContain('Try again');
-    expect(serverRow({ ...S, needs: 'install' }).control).toContain('Install');
-    expect(serverRow({ ...S, needs: 'update' }).control).toContain('Update');
+    expect(serverRow({ ...S, needs: 'install' }).control).toBeUndefined();
+    expect(serverRow({ ...S, needs: 'update' }).control).toBeUndefined();
   });
   it('is never offered as a place bots start on', () => {
     expect(computerHTML([BOX, HERE, S])).toContain('build-box');

@@ -400,7 +400,7 @@ pub async fn gateway_connect(
     profile: Option<String>,
     frames: Channel<Frame>,
 ) -> std::result::Result<Connected, HostError> {
-    let profile = profile_of(&app, profile)?;
+    let profile = crate::commands_server::guarded(&state, profile_of(&app, profile)?).await?;
     let (key, hub) = state.hubs.hub_for(profile.as_deref())?;
     let id: ConnectionId = state.hubs.next_id();
     state.hubs.register(id, key);
@@ -2850,7 +2850,7 @@ pub async fn place_remove(
                 .await?;
         }
     }
-    state.places.forget(&root, &id).await?;
+    crate::commands_server::forget(&state, &root, &id).await?;
     Ok(Json(serde_json::Value::Array(
         state.places.list(&root).await,
     )))

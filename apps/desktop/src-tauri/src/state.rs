@@ -92,15 +92,6 @@ impl Hubs {
             .filter(|p| !p.is_empty() && *p != "default")
             .unwrap_or("default")
             .to_owned();
-        // a bot of a server you rent is `server-<slug>/<profile>`: the server's one gateway serves all its profiles
-        if let Some((base, _)) = key.split_once('/') {
-            let (_, hub) = self.hub_for(Some(base))?;
-            self.by_profile
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(key.clone(), hub.clone());
-            return Ok((key, hub));
-        }
         let mut hubs = self
             .by_profile
             .lock()
@@ -108,7 +99,18 @@ impl Hubs {
         if let Some(h) = hubs.get(&key) {
             return Ok((key, h.clone()));
         }
-        let remote = self.engines.as_ref().and_then(|of| of(&key));
+        // a bot of a server you rent is `server-<slug>/<profile>`: its own hub and socket, which names that profile in each request
+        let server = key.split_once('/').map_or(key.as_str(), |(s, _)| s);
+        let remote = self.engines.as_ref().and_then(|of| of(server));
+        let local_name = !key.contains('/')
+            && self
+                .supervisor
+                .environment()
+                .profile_home(Some(&key))
+                .is_ok_and(|h| h.exists());
+        if remote.is_none() && (key.contains('/') || (key.starts_with("server-") && !local_name)) {
+            return Err(Error::InvalidInput(format!("there is no server {server}")));
+        }
         let (endpoint, declare) = if let Some(endpoint) = remote {
             // a server's engine: no free-tier declaration, which is this computer's own
             (endpoint, Arc::new(|| false) as Declare)
@@ -173,6 +175,27 @@ impl Hubs {
             .insert(id, profile_key);
     }
 
+    /// Let go of the hubs of the server `id` and of each of its bots: their connections close, and the next one dials afresh
+    /// (a server removed, added again, or given a new key).
+    pub fn evict_server(&self, id: &str) {
+        let prefix = format!("{id}/");
+        let gone: Vec<Arc<Hub>> = {
+            let mut hubs = self
+                .by_profile
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let keys: Vec<String> = hubs
+                .keys()
+                .filter(|k| *k == id || k.starts_with(&prefix))
+                .cloned()
+                .collect();
+            keys.iter().filter_map(|k| hubs.remove(k)).collect()
+        };
+        for hub in gone {
+            hub.shutdown();
+        }
+    }
+
     /// Send a frame on a connection; one opened for a server's bot (`server-<slug>/<profile>`) names that profile in each request.
     pub async fn send(&self, id: ConnectionId, mut frame: serde_json::Value) -> Result<()> {
         let hub = self.route(id)?;
@@ -186,6 +209,12 @@ impl Hubs {
             .as_ref()
             .and_then(|k| k.split_once('/'))
             .map(|(_, b)| b.to_owned());
+        if bot.is_some() && frame.is_array() {
+            // a batch could name another profile in each of its requests
+            return Err(Error::InvalidFrame(
+                "a server's bot sends one request at a time".into(),
+            ));
+        }
         crate::gateway::frame::name_profile(&mut frame, bot.as_ref());
         hub.send(id, frame).await
     }
@@ -338,7 +367,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_bot_of_a_server_shares_the_servers_one_hub() {
+    async fn each_bot_of_a_server_has_its_own_hub_and_none_is_made_without_a_server() {
         let h = hubs().with_engines(Arc::new(|id| {
             (id == "server-build-box")
                 .then(|| Arc::new(Nowhere) as Arc<dyn crate::endpoint::Endpoint>)
@@ -347,6 +376,59 @@ mod tests {
         let (_, b) = h.hub_for(Some("server-build-box/moss")).unwrap();
         let (_, whole) = h.hub_for(Some("server-build-box")).unwrap();
         assert_eq!(k1, "server-build-box/iris");
-        assert!(Arc::ptr_eq(&a, &b) && Arc::ptr_eq(&a, &whole));
+        assert!(!Arc::ptr_eq(&a, &b) && !Arc::ptr_eq(&a, &whole));
+        // the same bot gets the same hub again
+        assert!(Arc::ptr_eq(
+            &a,
+            &h.hub_for(Some("server-build-box/iris")).unwrap().1
+        ));
+        // a server that is not kept never gets a local hub, with or without a bot
+        assert!(h.hub_for(Some("server-gone")).is_err());
+        assert!(h.hub_for(Some("server-gone/iris")).is_err());
+    }
+
+    #[tokio::test]
+    async fn a_server_let_go_loses_its_hubs_and_the_next_one_is_new() {
+        let h = hubs().with_engines(Arc::new(|id| {
+            (id == "server-build-box")
+                .then(|| Arc::new(Nowhere) as Arc<dyn crate::endpoint::Endpoint>)
+        }));
+        let (_, a) = h.hub_for(Some("server-build-box/iris")).unwrap();
+        let (_, whole) = h.hub_for(Some("server-build-box")).unwrap();
+        let (_, other) = h
+            .hub_for(Some("server-build-box-2"))
+            .unwrap_or_else(|_| h.hub_for(None).unwrap());
+        h.evict_server("server-build-box");
+        assert!(!Arc::ptr_eq(
+            &a,
+            &h.hub_for(Some("server-build-box/iris")).unwrap().1
+        ));
+        assert!(!Arc::ptr_eq(
+            &whole,
+            &h.hub_for(Some("server-build-box")).unwrap().1
+        ));
+        // a server whose name only starts like it is left alone
+        assert!(Arc::ptr_eq(
+            &other,
+            &h.hub_for(Some("server-build-box-2"))
+                .unwrap_or_else(|_| h.hub_for(None).unwrap())
+                .1
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_server_bot_sends_one_request_at_a_time() {
+        let h = hubs().with_engines(Arc::new(|id| {
+            (id == "server-build-box")
+                .then(|| Arc::new(Nowhere) as Arc<dyn crate::endpoint::Endpoint>)
+        }));
+        let (key, _) = h.hub_for(Some("server-build-box/iris")).unwrap();
+        let id = h.next_id();
+        h.register(id, key);
+        let batch = serde_json::json!([{"jsonrpc": "2.0", "id": 1, "method": "a", "params": {"profile": "moss"}}]);
+        assert!(matches!(
+            h.send(id, batch).await,
+            Err(Error::InvalidFrame(_))
+        ));
     }
 }

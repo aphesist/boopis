@@ -12,8 +12,9 @@ struct Fake {
     plugin: Mutex<Result<Option<String>>>,
     seen: Mutex<Vec<String>>,
     /// the server's own `approvals.timeout`, and every value written to it
-    timeout: Mutex<Option<i64>>,
-    writes: Mutex<Vec<i64>>,
+    timeout: Mutex<Option<Value>>,
+    mode: Mutex<Option<Value>>,
+    writes: Mutex<Vec<Value>>,
 }
 
 impl Fake {
@@ -21,7 +22,8 @@ impl Fake {
         Arc::new(Self {
             plugin: Mutex::new(plugin),
             seen: Mutex::default(),
-            timeout: Mutex::new(Some(120)),
+            timeout: Mutex::new(Some(json!(120))),
+            mode: Mutex::default(),
             writes: Mutex::default(),
         })
     }
@@ -49,12 +51,19 @@ impl Servers for Fake {
     async fn roster(&self, _origin: &Origin, _key: &AccessKey) -> Result<Value> {
         Ok(serde_json::json!({"profiles": [{"name": "iris"}], "bots": []}))
     }
-    async fn approvals(&self, _origin: &Origin, _key: &AccessKey) -> Result<Option<i64>> {
-        Ok(*self.timeout.lock().unwrap())
+    async fn approvals(
+        &self,
+        _origin: &Origin,
+        _key: &AccessKey,
+    ) -> Result<remote::approvals::Saved> {
+        Ok(remote::approvals::Saved {
+            timeout: self.timeout.lock().unwrap().clone(),
+            mode: self.mode.lock().unwrap().clone(),
+        })
     }
-    async fn hold(&self, _origin: &Origin, _key: &AccessKey, seconds: i64) -> Result<()> {
-        self.writes.lock().unwrap().push(seconds);
-        *self.timeout.lock().unwrap() = Some(seconds);
+    async fn hold(&self, _origin: &Origin, _key: &AccessKey, value: &Value) -> Result<()> {
+        self.writes.lock().unwrap().push(value.clone());
+        *self.timeout.lock().unwrap() = Some(value.clone());
         Ok(())
     }
 }
@@ -203,8 +212,9 @@ async fn forgetting_a_server_deletes_its_key_and_a_busy_one_stays() {
 
 #[test]
 fn the_wire_source_never_logs_a_key() {
-    let src = include_str!("../engine.rs");
-    assert!(!src.contains("tracing::info"));
+    for src in [include_str!("../engine.rs"), include_str!("wire.rs")] {
+        assert!(!src.contains("tracing::info"));
+    }
 }
 
 #[tokio::test]
@@ -215,12 +225,18 @@ async fn approvals_are_held_with_the_maximum_and_the_servers_own_value_comes_bac
         .add_engine(&root, "build-box", "build-box.example.org", KEY, "0.1.0")
         .await
         .unwrap();
-    assert_eq!(*fake.writes.lock().unwrap(), [remote::approvals::HELD]);
+    assert_eq!(
+        *fake.writes.lock().unwrap(),
+        [json!(remote::approvals::HELD)]
+    );
     let kept = &Record::load(&root).engines[0];
     assert!(kept.held);
-    assert_eq!(kept.held_before, Some(120));
+    assert_eq!(kept.held_before, Some(json!(120)));
     places.forget(&root, "server-build-box").await.unwrap();
-    assert_eq!(*fake.writes.lock().unwrap(), [remote::approvals::HELD, 120]);
+    assert_eq!(
+        *fake.writes.lock().unwrap(),
+        [json!(remote::approvals::HELD), json!(120)]
+    );
 }
 
 #[tokio::test]
@@ -235,7 +251,7 @@ async fn a_server_with_no_value_of_its_own_gets_the_engines_default_back() {
     places.forget(&root, "server-build-box").await.unwrap();
     assert_eq!(
         fake.writes.lock().unwrap().last(),
-        Some(&remote::approvals::ENGINE_DEFAULT)
+        Some(&json!(remote::approvals::ENGINE_DEFAULT))
     );
 }
 
@@ -313,7 +329,7 @@ fn only_the_timeout_key_is_written() {
     }
     let spy = Spy(Mutex::default());
     let origin = Origin::parse("build-box.example.org").unwrap();
-    remote::approvals::write(&spy, &origin, &AccessKey::new(KEY).unwrap(), 77).unwrap();
+    remote::approvals::write(&spy, &origin, &AccessKey::new(KEY).unwrap(), &json!(77)).unwrap();
     let sent = spy.0.lock().unwrap();
     assert_eq!(sent[0].0, "https://build-box.example.org:443/api/config");
     let body: serde_json::Value = serde_json::from_str(&sent[0].1).unwrap();
@@ -337,4 +353,143 @@ async fn the_roster_of_a_server_is_read_with_its_key_from_the_store() {
         .unwrap();
     assert_eq!(got["profiles"][0]["name"], "iris");
     assert!(places.engine_roster(&root, "server-nowhere").await.is_err());
+}
+
+#[tokio::test]
+async fn a_second_add_of_one_address_is_refused_even_when_both_run_at_once() {
+    let (places, root, _s, _t) = places_with(fixture(), Fake::with(Ok(Some("0.1.0".into()))));
+    let add = |n: &'static str| {
+        let (p, r) = (places.clone(), root.clone());
+        async move {
+            p.add_engine(&r, n, "build-box.example.org", KEY, "0.1.0")
+                .await
+        }
+    };
+    let (a, b) = tokio::join!(add("one"), add("two"));
+    assert_eq!(usize::from(a.is_ok()) + usize::from(b.is_ok()), 1);
+    assert_eq!(Record::load(&root).engines.len(), 1);
+}
+
+#[tokio::test]
+async fn the_previous_value_is_never_our_own_hold() {
+    let fake = Fake::with(Ok(Some("0.1.0".into())));
+    *fake.timeout.lock().unwrap() = Some(json!(remote::approvals::HELD));
+    let (places, root, _s, _t) = places_with(fixture(), fake.clone());
+    places
+        .add_engine(&root, "build-box", "build-box.example.org", KEY, "0.1.0")
+        .await
+        .unwrap();
+    assert_eq!(Record::load(&root).engines[0].held_before, None);
+}
+
+#[tokio::test]
+async fn a_saved_value_that_is_not_a_number_comes_back_as_it_was() {
+    let fake = Fake::with(Ok(Some("0.1.0".into())));
+    *fake.timeout.lock().unwrap() = Some(json!("600"));
+    let (places, root, _s, _t) = places_with(fixture(), fake.clone());
+    places
+        .add_engine(&root, "build-box", "build-box.example.org", KEY, "0.1.0")
+        .await
+        .unwrap();
+    places.forget(&root, "server-build-box").await.unwrap();
+    assert_eq!(fake.writes.lock().unwrap().last(), Some(&json!("600")));
+}
+
+#[tokio::test]
+async fn a_server_with_approvals_off_is_refused_on_add_rekey_and_connect() {
+    let fake = Fake::with(Ok(Some("0.1.0".into())));
+    *fake.mode.lock().unwrap() = Some(json!("off"));
+    let (places, root, _s, _t) = places_with(fixture(), fake.clone());
+    let e = places
+        .add_engine(&root, "build-box", "build-box.example.org", KEY, "0.1.0")
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "hx.places.unreachable");
+    assert!(fake.writes.lock().unwrap().is_empty());
+    assert!(Record::load(&root).engines.is_empty());
+    // allowed at first, then turned off: rekey and the connect check both refuse
+    *fake.mode.lock().unwrap() = Some(json!("manual"));
+    places
+        .add_engine(&root, "build-box", "build-box.example.org", KEY, "0.1.0")
+        .await
+        .unwrap();
+    places
+        .engine_guard(&root, "server-build-box")
+        .await
+        .unwrap();
+    *fake.mode.lock().unwrap() = Some(json!(false));
+    assert!(
+        places
+            .engine_guard(&root, "server-build-box")
+            .await
+            .is_err()
+    );
+    assert!(
+        places
+            .rekey_engine(&root, "server-build-box", "n3w-key-Qq7")
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn a_server_never_takes_the_name_of_a_local_profile() {
+    let (places, root, _s, _t) = places_with(fixture(), Fake::with(Ok(Some("0.1.0".into()))));
+    std::fs::create_dir_all(root.join("profiles").join("server-build-box")).unwrap();
+    let v = places
+        .add_engine(&root, "build-box", "build-box.example.org", KEY, "0.1.0")
+        .await
+        .unwrap();
+    assert_eq!(v["id"], "server-build-box-2");
+    let limits = crate::config::Limits::default();
+    assert!(
+        places
+            .engine_endpoint(&root, "server-build-box-2", &limits)
+            .is_some()
+    );
+    std::fs::create_dir_all(root.join("profiles").join("server-build-box-2")).unwrap();
+    assert!(
+        places
+            .engine_endpoint(&root, "server-build-box-2", &limits)
+            .is_none()
+    );
+}
+
+#[test]
+fn what_a_server_says_about_itself_is_short_and_plain() {
+    assert_eq!(clean("0.2\u{1b}[31m.3\n"), "0.2[31m.3");
+    assert_eq!(clean(&"9".repeat(500)).len(), 32);
+}
+
+#[test]
+fn a_roster_keeps_only_safe_names_and_a_bounded_count() {
+    let rows: Vec<Value> = std::iter::once(json!({"name": "Iris/../x"}))
+        .chain(std::iter::once(json!({"name": ""})))
+        .chain(std::iter::once(json!({"name": "a".repeat(65)})))
+        .chain((0..300).map(|i| json!({"name": format!("bot-{i}")})))
+        .collect();
+    let got = wire::clean_roster(
+        &Value::Array(rows),
+        &json!([{"name": "ok_1"}, {"name": "No"}]),
+    );
+    assert_eq!(got["profiles"].as_array().unwrap().len(), 200);
+    assert_eq!(got["profiles"][0]["name"], "bot-0");
+    assert_eq!(got["bots"], json!([{"name": "ok_1"}]));
+}
+
+#[test]
+fn a_roster_is_reused_while_fresh_and_only_for_the_key_that_read_it() {
+    let (cache, key) = (wire::Rosters::default(), AccessKey::new(KEY).unwrap());
+    assert!(cache.get("https://a:443", &key).is_none());
+    cache.put("https://a:443".into(), &key, &json!({"profiles": []}));
+    assert_eq!(
+        cache.get("https://a:443", &key),
+        Some(json!({"profiles": []}))
+    );
+    assert!(
+        cache
+            .get("https://a:443", &AccessKey::new("another-key").unwrap())
+            .is_none()
+    );
+    assert!(cache.get("https://b:443", &key).is_none());
 }

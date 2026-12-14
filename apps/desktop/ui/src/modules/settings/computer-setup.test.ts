@@ -2,7 +2,7 @@
 /* Add a server you rent: the design's words per step, the key never put back, and the flow over the places source. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Place, PlacesSource } from '../../data/places';
-import { openAddServer, serverBody, serverDialog, stepAfterAdd } from './computer-setup';
+import { openAddServer, serverBody, serverDialog } from './computer-setup';
 
 const PLACE: Place = { id: 'server-build-box', kind: 'server', label: 'build-box', hint: 'Always on', state: 'install', reason: null, bots: [], fingerprint: null, publicKey: null, engine: true, needs: 'install' };
 const text = (html: string): string => new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
@@ -24,18 +24,13 @@ describe('the steps of adding a server', () => {
     const html = serverDialog('key-wrong', { name: 'build-box', address: 'b.example.org', ...({ key: 'k3y-secret' } as object) });
     expect(html).not.toContain('k3y-secret');
   });
-  it('go on to the confirm only when the plugin needs it', () => {
-    expect(stepAfterAdd(PLACE)).toBe('install');
-    expect(stepAfterAdd({ ...PLACE, needs: 'update' })).toBe('update');
-    expect(stepAfterAdd({ ...PLACE, needs: 'current' })).toBeNull();
-  });
 });
 
 describe('the add dialog', () => {
   const src = (o: Partial<PlacesSource>): PlacesSource => o as unknown as PlacesSource;
   const press = (label: string): void => { [...document.querySelectorAll<HTMLButtonElement>('.k7-dialog__foot .k7-btn')].find((b) => b.textContent?.trim() === label)?.click(); };
   const type = (id: string, v: string): void => { const i = document.querySelector<HTMLInputElement>('[data-add="' + id + '"]'); if (i) i.value = v; };
-  it('checks the address, takes the key once, then asks to install and says why when it cannot', async () => {
+  it('checks the address, takes the key once and closes, with no install step while that is not built', async () => {
     const calls: string[] = [];
     openAddServer(src({
       checkServer: vi.fn((a: string) => { calls.push('check ' + a); return Promise.resolve({ address: a, engine: '0.23.2' }); }),
@@ -46,9 +41,8 @@ describe('the add dialog', () => {
     expect(document.body.textContent).toContain('Paste its access key.');
     type('name', 'build-box'); type('key', 'k3y'); press('Add'); await tick();
     expect(calls).toEqual(['check build-box.example.org', 'add build-box build-box.example.org k3y']);
-    expect(document.body.textContent).toContain('Install boopis on build-box?');
+    expect(document.body.textContent).not.toContain('Install boopis on');
     expect(document.body.innerHTML).not.toContain('k3y');
-    press('Install'); await tick(); await tick();
     expect(document.querySelector('.hx-add-server')).toBeNull();
   });
   it('says the address did not answer, and a refused key, in the design\'s words', async () => {
