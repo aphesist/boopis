@@ -10,12 +10,13 @@ const b64 = (b: number[]): string => btoa(String.fromCharCode(...b));
 const tick = (): Promise<void> => new Promise((r) => { setTimeout(r, 0); });
 
 function rig(over: Partial<ScreenDeps> = {}) {
-  const log = { watched: [] as string[], stopped: [] as string[], sent: [] as number[][], viewers: [] as { channel: Channel; closed: boolean }[] };
+  const log = { watched: [] as string[], started: [] as string[], stopped: [] as string[], sent: [] as number[][], viewers: [] as { channel: Channel; closed: boolean }[] };
   let on: (e: Wire) => void = () => undefined;
   const deps: ScreenDeps = {
     watch: (bot, cb) => { log.watched.push(bot); on = cb; return Promise.resolve('tok-' + bot); },
     send: (_t, bytes) => { log.sent.push(bytes); return Promise.resolve(); },
     stop: (t) => { log.stopped.push(t); return Promise.resolve(); },
+    start: (bot) => { log.started.push(bot); return Promise.resolve(); },
     viewer: (_h, channel): Viewer => { const v = { channel, closed: false }; log.viewers.push(v); return { close: () => { v.closed = true; } }; },
     ...over
   };
@@ -69,6 +70,31 @@ describe('a bot\'s screen on the host', () => {
     (log.viewers[0] as { channel: Channel }).channel.send(new Uint8Array([3, 1, 0]));
     expect(log.sent).toEqual([[3, 1, 0]]);
     s.release();
+  });
+  it('keeps what the viewer says before the host has answered, and sends it in order once it has', async () => {
+    let answer: (t: string) => void = () => undefined;
+    let on: (e: Wire) => void = () => undefined;
+    const { src, log } = rig({ watch: (_b, cb) => { on = cb; return new Promise<string>((r) => { answer = r; }); } });
+    const s = src.open('iris');
+    on({ kind: 'open' });
+    const channel = (log.viewers[0] as { channel: Channel }).channel;
+    channel.send(new Uint8Array([1]));
+    channel.send(new Uint8Array([2]));
+    expect(log.sent).toEqual([]);
+    answer('tok');
+    await tick();
+    expect(log.sent).toEqual([[1], [2]]);
+    channel.send(new Uint8Array([3]));
+    expect(log.sent).toEqual([[1], [2], [3]]);
+    s.release();
+  });
+  it('starts a screen only when asked', async () => {
+    const { src, log } = rig();
+    src.open('iris');
+    await tick();
+    expect(log.started).toEqual([]);
+    await src.start('iris');
+    expect(log.started).toEqual(['iris']);
   });
   it('says off when there is no screen to watch, and has no picture before it is live', async () => {
     const { src } = rig({ watch: () => Promise.reject(new Error('no')) });

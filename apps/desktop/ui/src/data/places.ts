@@ -63,8 +63,8 @@ export interface PlacesSource {
   setProject(name: string, folder: string | null): Promise<BotPlace>;
 }
 
-/** What a bot's screen shows (the kit's Screen `shows`): the picture, the container starting, the container asleep, nothing to show. */
-export type ScreenShows = 'live' | 'connecting' | 'asleep' | 'off';
+/** What a bot's screen shows: the kit's Screen `shows`, and `idle` (the container runs, no screen is started: drawn as off, with a way to start it). */
+export type ScreenShows = 'live' | 'connecting' | 'idle' | 'asleep' | 'off';
 
 /** One bot's screen, watched (watch only: there is no way in it to press, type or move). Sessions are shared: the card, the details
     thumb and the full view of a bot hold one between them, and the host's watch ends when the last lets go. */
@@ -80,4 +80,8 @@ export interface ScreenSession {
 }
 
 /** A bot's screen, for a bot whose place is the container; the desktop host's. Elsewhere there is none and nothing is drawn. */
-export interface ScreenSource { open(bot: string): ScreenSession }
+export interface ScreenSource {
+  open(bot: string): ScreenSession;
+  /** start the bot's screen (the engine's `display.start`); only ever on the person's press */
+  start(bot: string): Promise<void>;
+}

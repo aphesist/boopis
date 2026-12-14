@@ -3184,8 +3184,10 @@ export type SetupProgress = {
 export type Shows = 
 /**  The picture is coming in. */
 "live" | 
-/**  The container or its display is starting. */
+/**  The display is being reached, or the container is starting. */
 "connecting" | 
+/**  The container runs and no display has been started in it. */
+"idle" | 
 /**  The container is there and not running. */
 "asleep" | 
 /**  There is no container to show. */

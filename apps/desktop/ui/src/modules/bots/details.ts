@@ -14,7 +14,7 @@ import { bot, group, S, thread } from './model';
 import { onRoomPaneBlur, onRoomPaneClick, onRoomPaneKey, roomPaneHTML, roomPaneSig } from './group-details';
 import { openSettings } from './settings';
 import { freshOf, reroll } from './new-bot';
-import { computerRows, openScreenView, trackScreen } from './screen';
+import { computerRows, openScreenView, startScreen, trackScreen } from './screen';
 
 let host: HTMLElement | null = null;
 let tab: 'activity' | 'library' = 'activity';
@@ -85,6 +85,7 @@ export function paintDetails(newSession?: () => void): void {
       if (freshOf(b.id) && t.closest('.k7-pane__head .ui-orb, .k7-pane__head orb-avatar')) { reroll(); return; }
       const set = t.closest<HTMLElement>('[data-settings]'), ses = t.closest<HTMLElement>('[data-session]');
       if (t.closest('[data-new-session]')) startNew?.();
+      else if (t.closest('[data-screen-start]')) startScreen(b);
       else if (t.closest('[data-screen]')) openScreenView(b, document.getElementById('hx-view-bots') ?? document.body);
       else if (set) openSettings(b.id, set.dataset['settings'] ?? null);
       else if (ses) void data().bots.sessions?.open(b.id, ses.dataset['session'] as string).catch((err: unknown) => { kit.notify(err instanceof Error ? err.message : 'The session could not be opened.'); });

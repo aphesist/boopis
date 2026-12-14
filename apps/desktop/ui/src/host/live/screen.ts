@@ -34,6 +34,8 @@ export interface ScreenDeps {
   /** start the host's watch of `bot`, handing its events to `on`; the answer is the watch's token */
   watch(bot: string, on: (e: Wire) => void): Promise<string>;
   send(token: string, bytes: number[]): Promise<unknown>;
+  /** the engine's `display.start` for the bot, through the gateway */
+  start(bot: string): Promise<unknown>;
   stop(token: string): Promise<unknown>;
   /** the viewer of one connection, shown in `holder` */
   viewer(holder: HTMLElement, channel: Channel): Viewer;
@@ -50,23 +52,26 @@ export function screenSource(d: ScreenDeps): ScreenSource {
     const holder = document.createElement('div');
     holder.className = 'bt-screen-holder';
     let token: string | null = null, ended = false, channel: Channel | null = null, viewer: Viewer | null = null;
+    const waiting: number[][] = [];   /* what the viewer said before the host answered with the watch's token, in order */
+    const post = (t: string, bytes: number[]): void => { d.send(t, bytes).catch((err: unknown) => { log.debug('screen send failed', err); }); };
     const drop = (): void => { viewer?.close(); viewer = null; channel = null; holder.replaceChildren(); };
     const on = (e: Wire): void => {
       if (ended) return;
       if (e.kind === 'state') { if (e.shows !== 'live') drop(); shows.set(e.shows); return; }
       if (e.kind === 'open') {
         drop();
-        const ch = new Channel((bytes) => { if (token) d.send(token, Array.from(bytes)).catch((err: unknown) => { log.debug('screen send failed', err); }); });
+        const ch = new Channel((bytes) => { if (token) post(token, Array.from(bytes)); else waiting.push(Array.from(bytes)); });
         channel = ch;
         try { viewer = d.viewer(holder, ch); } catch (err) { log.warn('the screen viewer did not start', err); drop(); }
         return;
       }
       try { channel?.deliver(bytesOf(e.bytes)); } catch (err) { log.warn('the screen could not read what the host sent', err); }
     };
-    d.watch(bot, on).then((t) => { token = t; if (ended) void d.stop(t).catch(() => undefined); }, (err: unknown) => { log.debug('no screen to watch', err); shows.set('off'); });
+    d.watch(bot, on).then((t) => { token = t; if (ended) void d.stop(t).catch(() => undefined); else for (const b of waiting.splice(0)) post(t, b); }, (err: unknown) => { log.debug('no screen to watch', err); shows.set('off'); });
     return { refs: 0, shows, holder, end: () => { ended = true; drop(); if (token) void d.stop(token).catch(() => undefined); } };
   };
   return {
+    start: async (bot) => { await d.start(bot); },
     open(bot) {
       let s = all.get(bot);
       if (!s) { s = start(bot); all.set(bot, s); }

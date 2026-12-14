@@ -6,17 +6,17 @@ import { setProvider } from '../../data';
 import type { Bot, BotPlace, PlacesSource, ScreenSession, ScreenShows, ScreenSource } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { store } from '../../data/store';
-import { computerRows, frameHTML, openScreenView, trackScreen } from './screen';
+import { computerRows, frameHTML, openScreenView, startScreen, trackScreen } from './screen';
 
 const iris = { id: 'iris', name: 'iris', shape: 'orb', color: 'blue' } as unknown as Bot;
 const tick = (): Promise<void> => new Promise((r) => { setTimeout(r, 0); });
 const at = (place: string): BotPlace => ({ default: 'container', runtime: 'Docker', place, usesDefault: true, project: null });
 
 function mount(place: string, shows: ScreenShows = 'live', picture: string | null = 'data:image/jpeg;base64,AAAA') {
-  const log = { opened: 0, released: 0, mounted: 0, unmounted: 0 };
+  const log = { started: 0, opened: 0, released: 0, mounted: 0, unmounted: 0 };
   const state = store<ScreenShows>(shows);
   const session: ScreenSession = { shows: state, snapshot: () => picture, mount: () => { log.mounted++; }, unmount: () => { log.unmounted++; }, release: () => { log.released++; } };
-  const screen: ScreenSource = { open: () => { log.opened++; return session; } };
+  const screen: ScreenSource = { open: () => { log.opened++; return session; }, start: () => { log.started++; return Promise.resolve(); } };
   const places = { list: store([]), botState: () => Promise.resolve(at(place)) } as unknown as PlacesSource;
   setProvider({ ...createMockProvider({ simulate: false }), places, screen });
   return { log, state };
@@ -65,6 +65,38 @@ describe('a bot\'s screen in the pane', () => {
     expect(frameHTML(iris, 'card')).toContain('data-shows="asleep"');
     state.set('off');
     expect(computerRows(iris)).toContain('Off');
+  });
+});
+
+describe('a screen that is not started yet', () => {
+  it('says so in the pane with a button, and starts nothing by itself', async () => {
+    const { log, state } = mount('container', 'idle', null);
+    trackScreen(iris, () => undefined);
+    await tick();
+    trackScreen(iris, () => undefined);
+    const rows = computerRows(iris);
+    expect(rows).toContain('No screen yet');
+    expect(rows).toContain('data-screen-start="iris"');
+    expect(rows).not.toContain('data-screen="iris"');
+    expect(log.started).toBe(0);
+    expect(frameHTML(iris, 'card')).toContain('data-shows="off"');
+    startScreen(iris);
+    expect(log.started).toBe(1);
+    expect(computerRows(iris)).toContain('Starting');
+    expect(computerRows(iris)).not.toContain('data-screen-start');
+    state.set('connecting');
+  });
+  it('shows "Start it" in the full view only while there is no screen', () => {
+    const { log, state } = mount('container', 'idle', null);
+    const room = document.createElement('div');
+    document.body.append(room);
+    openScreenView(iris, room);
+    const button = room.querySelector<HTMLElement>('[data-screen-start]') as HTMLElement;
+    expect(button.closest('[hidden]')).toBeNull();
+    button.click();
+    expect(log.started).toBe(1);
+    state.set('connecting');
+    expect(button.closest('[hidden]')).not.toBeNull();
   });
 });
 
