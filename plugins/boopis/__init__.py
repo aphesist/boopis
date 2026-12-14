@@ -74,6 +74,8 @@ RPC_METHODS = (
     "bots.delete",
     "bots.main",
     "bots.interview",
+    "control.set",
+    "control.state",
     # store/: the plugin's half of the store (docs/STORE.md, docs/PROTOCOL.md section 3)
     # rules/: the rules engine's RPCs (docs/specs/rules-engine.md section 11, ADR-0060); none writes rules.json
     "rules.draft",

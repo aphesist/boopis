@@ -65,6 +65,8 @@ CAPABILITIES = (
     "bots.delete",
     "bots.main",
     "bots.interview",
+    "control.set",
+    "control.state",
     "store-v1",
     "store.prepare",
     "store.confirm",
@@ -440,6 +442,7 @@ def budget_set(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
 
 def handlers() -> dict[str, Handler]:
     from ..bots.rpc import HANDLERS as BOT_HANDLERS
+    from ..control.rpc import HANDLERS as CONTROL_HANDLERS
     from ..forms.rpc import form_cancel, form_list, form_submit
     from ..mods.rpc import HANDLERS as MOD_HANDLERS
     from ..rules.rpc import HANDLERS as RULES_HANDLERS
@@ -450,6 +453,7 @@ def handlers() -> dict[str, Handler]:
         **MOD_HANDLERS,
         **STORE_HANDLERS,
         **BOT_HANDLERS,
+        **CONTROL_HANDLERS,
         "form.submit": form_submit,
         "form.cancel": form_cancel,
         "form.list": form_list,

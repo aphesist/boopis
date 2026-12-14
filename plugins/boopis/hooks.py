@@ -12,7 +12,7 @@ import hashlib
 from collections.abc import Mapping
 from typing import Any
 
-from . import budget, policy, turns
+from . import budget, control, policy, turns
 from .bots import origin
 from .bots.rules import BotRules
 from .hermes_api import bound
@@ -93,7 +93,9 @@ def pre_tool_call(tool_name: str = "", args: Mapping[str, Any] | None = None, **
         call = ToolCall(
             tool_name, args or {}, session_id, str(kw.get("tool_call_id") or ""), turn_id=str(kw.get("turn_id") or "")
         )
-        decision = _budget_gate(rt, caller, policy.check(call, rt.policy_for(caller)))
+        decision = _control_gate(rt, policy.check(call, rt.policy_for(caller)))
+        if decision.reason != "control_held":
+            decision = _budget_gate(rt, caller, decision)
         if decision.kind == "block" and call.tool_call_id:
             caller.state.blocked_calls[call.tool_call_id] = "hx.policy.denied"
             caller.state.blocked_rules[call.tool_call_id] = (decision.reason, decision.rule)
@@ -105,6 +107,20 @@ def pre_tool_call(tool_name: str = "", args: Mapping[str, Any] | None = None, **
     except Exception:  # noqa: BLE001 - the policy hook fails closed
         _log.error("pre_tool_call failed closed for tool=%s", tool_name, exc_info=True)
         return _block("boopis could not evaluate its policy, so this call was blocked.")
+
+
+def _control_gate(rt: Runtime, decision: Decision) -> Decision:
+    """While a person is in control of this bot's screen (``control``), its next tool call waits at the engine's
+    approval gate and goes ahead when they hand control back. A refusal of the policy stands (nothing runs either
+    way); every other answer, a rule's own ask included, gives way to the hold, so no other card lets the call by."""
+    if decision.kind == "block":
+        return decision
+    bot = rt.bot_rules()
+    if bot is None or control.read(rt.home) is None:
+        return decision
+    return Decision(
+        "approve", message=control.message(bot.name), rule_key=control.rule_key(), reason="control_held", rule="control"
+    )
 
 
 def _budget_gate(rt: Runtime, caller: Caller, decision: Decision) -> Decision:

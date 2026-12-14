@@ -103,6 +103,8 @@ def test_register_wires_hooks_rpc_and_the_prompt_section() -> None:
         "bots.delete",
         "bots.main",
         "bots.interview",
+        "control.set",
+        "control.state",
         "checkpoint.rewind",
         "careful.set",
         "continue.arm",
