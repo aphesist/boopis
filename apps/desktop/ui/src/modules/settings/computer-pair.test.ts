@@ -122,13 +122,13 @@ describe('the lent computer', () => {
     press('Not now');
     expect([lend.mock.calls.map((c) => (c as unknown[])[0]), done.mock.calls.length, document.querySelector('.hx-add-server')]).toEqual([['state'], 1, null]);
   });
-  it('draws the wake and Docker rows once the host says it can, and installs Docker only when its switch is on', async () => {
+  it('draws the wake row once the host says it can, and no Docker row even when the host offers it (Q23)', async () => {
     const lend = vi.fn(() => Promise.resolve({ ...LEND }));
     openLend(src({ lend } as unknown as Partial<PlacesSource>), () => undefined);
     await tick();
     expect(document.querySelector('[data-step="lend"]')?.textContent).toContain('Turn on waking over the network');
-    document.querySelector<HTMLElement>('[data-pair-docker]')?.setAttribute('aria-checked', 'true');
+    expect(document.querySelector('[data-pair-docker]')).toBeNull();
     press('Yes, lend it'); await tick();
-    expect(lend).toHaveBeenCalledWith('open', undefined, true);
+    expect(lend).toHaveBeenCalledWith('open', undefined, false);
   });
 });

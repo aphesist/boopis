@@ -123,8 +123,8 @@ export function openLend(src: PlacesSource, done: () => void): () => void {
       void src.lend('no', vals.code).then(show).catch(() => undefined);
     }
   });
-  /** 7b: the rows the host can do on this computer are drawn only when it can */
-  void src.lend('state').then((s) => { if (asked || ui.step() !== 'lend') return; vals.wake = s.offers.wake; vals.docker = s.offers.docker; ui.draw('lend'); }, () => undefined);
+  /** 7b: the wake row is drawn only when the host can do it; the Docker row stays out until the owner settles Q23 */
+  void src.lend('state').then((s) => { if (asked || ui.step() !== 'lend') return; vals.wake = s.offers.wake; ui.draw('lend'); }, () => undefined);
   const show = (s: LendState): void => {
     vals.code = s.code ?? ''; if (s.peer) vals.peer = s.peer;
     showCode(s.code);
