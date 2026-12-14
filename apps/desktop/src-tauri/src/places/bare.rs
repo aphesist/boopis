@@ -1,14 +1,11 @@
-//! Adding a server over SSH, and the first steps of a bare one (stories 6a, 6b, 6f): the key the server shows, and the key
-//! boopis makes before the person has named the server.
+//! Adding a server over SSH: its host key pinned at the first connection, and the key boopis makes for it.
 
 use std::path::Path;
 
 use serde_json::{Value, json};
 
 use super::{HostKey, Key, MAX_SERVERS, NewServer, Places, Record, SECRET_SERVICE, Server};
-use super::{
-    check_new, id_for, keys_dir, parse_scan, preferred, private_dir, refused, split_address, ssh,
-};
+use super::{check_new, id_for, keys_dir, parse_scan, preferred, private_dir, refused};
 use crate::error::{Error, Result};
 
 /// The file the unattached key lives in, beside the keys of servers.
@@ -20,7 +17,7 @@ pub(super) fn gone(why: &str) -> Error {
 
 #[allow(clippy::missing_errors_doc)] // `hx.invalid_params`, `hx.places.unreachable`, `hx.places.refused`
 impl Places {
-    /// Add a server: its host keys read, a key made when none is named, trusted only with the key the person confirmed.
+    /// Add a server: its host key read and pinned at once (trust on first use), a key made when none is named.
     pub async fn add_server(&self, root: &Path, new: &NewServer) -> Result<Value> {
         check_new(new)?;
         let host = new.host.trim().to_owned();
@@ -29,12 +26,6 @@ impl Places {
         let seen = parse_scan(&scan.map_err(|_| gone("The server did not answer."))?);
         if seen.is_empty() {
             return Err(gone("The server sent no key."));
-        }
-        // the person confirmed one key (story 6b): the server must still show it, and it is trusted from here
-        let confirmed = new.fingerprint.as_deref().map(str::trim);
-        let shown = preferred(&seen).and_then(HostKey::fingerprint);
-        if confirmed.is_some_and(|fp| shown.as_deref() != Some(fp)) {
-            return Err(refused(ssh::CHANGED));
         }
         let record = Record::load(root);
         if record.servers.len() >= MAX_SERVERS {
@@ -45,19 +36,10 @@ impl Places {
             Some(p) => Key::File {
                 path: p.trim().to_owned(),
             },
-            None if new.pending_key => self.adopt_key(root, &id).await?,
             None => self.make_key(root, &id).await?,
         };
-        // only the key the person saw is trusted, not every key the scan returned
-        let (trusted, seen) = if let Some(fp) = confirmed {
-            let only = |k: &HostKey| k.fingerprint().as_deref() == Some(fp);
-            (
-                seen.iter().filter(|k| only(k)).cloned().collect(),
-                Vec::new(),
-            )
-        } else {
-            (Vec::new(), seen)
-        };
+        // trust on first use: the key the server shows now is pinned, and a different one later is refused
+        let trusted: Vec<HostKey> = preferred(&seen).cloned().into_iter().collect();
         let folder = new
             .folder
             .as_deref()
@@ -71,7 +53,7 @@ impl Places {
             key,
             folder,
             trusted,
-            seen,
+            seen: Vec::new(),
             tested: None,
             set_up: None,
             paired: None,
@@ -110,17 +92,6 @@ impl Places {
         tokio::task::spawn_blocking(move || store.set(SECRET_SERVICE, &account, &private))
             .await
             .map_err(|e| crate::error::joined(&e))?
-    }
-
-    /// The host key the server at `address` (`host` or `host:port`) shows: `{host, port, fingerprint}`. Nothing is kept.
-    pub async fn probe_hostkey(&self, address: &str) -> Result<Value> {
-        let (host, port) = split_address(address)?;
-        let port = port.unwrap_or(22);
-        let scan = self.ssh.scan(&host, port).await;
-        let keys = parse_scan(&scan.map_err(|_| gone("The server did not answer."))?);
-        let fingerprint = preferred(&keys).and_then(HostKey::fingerprint);
-        let fingerprint = fingerprint.ok_or_else(|| gone("The server did not answer."))?;
-        Ok(json!({"host": host, "port": port, "fingerprint": fingerprint}))
     }
 
     /// Make the key the form shows before there is a server for it: `{public}`. Asked again, it makes another.

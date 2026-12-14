@@ -55,18 +55,6 @@ fn quote(word: &str) -> String {
     }
 }
 
-/// The user names the script accepts (a lower-case login), so a refusal comes here and not after an upload.
-#[must_use]
-pub fn user_ok(user: &str) -> bool {
-    let mut chars = user.chars();
-    user.len() <= 32
-        && user != "root"
-        && chars
-            .next()
-            .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
-        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
-}
-
 /// Make the run's folder on the server, new and for its user alone (`mktemp -d`, mode 0700); the one line it prints is its path.
 #[must_use]
 pub fn make_dir_args(server: &Server, known_hosts: &Path) -> Vec<String> {
@@ -116,6 +104,7 @@ pub fn sudo_args(
     tag: &str,
     plugin_sha: &str,
     key_sha: &str,
+    admin: bool,
 ) -> Vec<String> {
     let script = format!("{dir}/{SCRIPT_NAME}");
     let tar = format!("{dir}/{PLUGIN_NAME}");
@@ -124,12 +113,10 @@ pub fn sudo_args(
         "sum=$1; file=$2; shift 2; printf '%s  %s\\n' \"$sum\" \"$file\" | sha256sum -c --status - || exit {MISMATCH}; exec setsid -w bash \"$file\" \"$@\" </dev/null"
     );
     let mut args = base_args(server, known_hosts);
-    let words = [
-        "sudo".to_owned(),
-        "-S".to_owned(),
-        "-p".to_owned(),
-        quote(""),
-        "-k".to_owned(),
+    // a root login needs no `sudo`; any other asks the administrator's password on the input
+    let sudo = ["sudo", "-S", "-p", "''", "-k"].map(str::to_owned);
+    let mut words: Vec<String> = if admin { sudo.to_vec() } else { Vec::new() };
+    words.extend([
         "sh".to_owned(),
         "-c".to_owned(),
         quote(&wrapper),
@@ -152,7 +139,7 @@ pub fn sudo_args(
         key,
         "--key-sha256".to_owned(),
         key_sha.to_owned(),
-    ];
+    ]);
     // `$HOME` is read by the login shell, before sudo; the rest is plain words
     args.push(words.join(" "));
     args

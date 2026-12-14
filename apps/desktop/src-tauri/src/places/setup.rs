@@ -70,6 +70,12 @@ impl Places {
         self
     }
 
+    /// A joined engine is all there is to do: the run is done.
+    fn adopted(&self, id: &str) {
+        let now = self.runs.lock().get(id).map_or(Progress::IDLE, |e| e.0);
+        self.runs.set(id, now.after(&Line::Done));
+    }
+
     /// Where the setup of `id` is: `{state, stage, done, total, reason}`; `idle` when none ran in this process.
     #[must_use]
     pub fn setup_progress(&self, id: &str) -> Value {
@@ -86,25 +92,21 @@ impl Places {
         }
     }
 
-    /// Set the server `id` up with `password` (overwritten when the run ends); returns at once, events say `setting_up`,
-    /// then `ok` or `setup_failed`. Refused when untested, busy, no plugin, or a user the script would refuse.
+    /// Set the server `id` up as `plan` says, with `password` for `sudo` when the login is not root (overwritten when the run
+    /// ends); returns at once, events say `setting_up`, then `ok` or `setup_failed`. Refused when untested, busy or no plugin.
     #[allow(clippy::missing_errors_doc)] // `hx.places.not_found`, `hx.places.refused`, `hx.invalid_params`
-    pub async fn set_up_server(
+    pub(in crate::places) async fn set_up_server(
         self: &Arc<Self>,
         root: &Path,
         id: &str,
-        password: Password,
+        plan: super::connect::Plan,
+        password: Option<Password>,
         bundle: Option<PathBuf>,
     ) -> Result<()> {
         let server = Record::load(root)
             .server(id)
             .cloned()
             .ok_or_else(not_found)?;
-        if !args::user_ok(&server.user) {
-            return Err(Error::InvalidInput(
-                "That user name cannot set a server up.".to_owned(),
-            ));
-        }
         if !server.tested.as_ref().is_some_and(|t| t.ok) || server.trusted.is_empty() {
             return Err(refused("Test the server first."));
         }
@@ -126,8 +128,20 @@ impl Places {
         self.tell(id, "setting_up");
         let (me, root, id) = (Arc::clone(self), root.to_owned(), id.to_owned());
         tokio::spawn(async move {
+            let run = async {
+                match &plan {
+                    super::connect::Plan::Own => {
+                        me.run_setup(&root, &server, password.as_ref(), &bytes, version)
+                            .await
+                    }
+                    super::connect::Plan::Existing(u) => me
+                        .run_adopt(&root, &server, u, password.as_ref(), &bytes, version)
+                        .await
+                        .map(|()| me.adopted(&id)),
+                }
+            };
             let end = tokio::select! {
-                end = me.run_setup(&root, &server, &password, &bytes, version) => Some(end),
+                end = run => Some(end),
                 () = token.cancelled() => None,
             };
             drop(password);
@@ -136,6 +150,10 @@ impl Places {
                 Some(Err(why)) => {
                     tracing::warn!(server = %id, reason = %why, "a server could not be set up");
                     progress.state = "failed";
+                    // the one word the window reads: the password was wrong (Diagnostics keeps the rest)
+                    if why == "wrong_password" {
+                        progress.reason = Some("wrong_password");
+                    }
                 }
                 // a Cancel: the script ends itself; this waits for it before another run may start
                 None if !me.wait_stopped(&root, &server).await => progress.state = "failed",

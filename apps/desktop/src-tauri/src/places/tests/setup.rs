@@ -151,10 +151,7 @@ pub(super) async fn bare(remote: Arc<FakeRemote>) -> Bare {
             seen.lock().unwrap().push(format!("{} {}", e.id, e.state));
         })),
     );
-    let mut f = form("build-box");
-    f.fingerprint = places.probe_hostkey("vps.example.org:2222").await.unwrap()["fingerprint"]
-        .as_str()
-        .map(str::to_owned);
+    let f = form("build-box");
     places.add_server(&root, &f).await.unwrap();
     let v = places.test(&root, "server-build-box").await.unwrap();
     assert_eq!(v["state"], "ok");
@@ -264,7 +261,8 @@ async fn run_to_the_end(b: &Bare) {
         .set_up_server(
             &b.root,
             "server-build-box",
-            password(),
+            crate::places::connect::Plan::Own,
+            Some(password()),
             Some(b.plugin.clone()),
         )
         .await
@@ -369,7 +367,8 @@ async fn a_server_that_was_not_tested_or_a_run_under_way_is_refused() {
         .set_up_server(
             &b.root,
             "server-build-box",
-            password(),
+            crate::places::connect::Plan::Own,
+            Some(password()),
             Some(b.plugin.clone()),
         )
         .await
@@ -386,7 +385,8 @@ async fn a_changed_host_key_is_refused_before_anything_goes_up() {
         .set_up_server(
             &b.root,
             "server-build-box",
-            password(),
+            crate::places::connect::Plan::Own,
+            Some(password()),
             Some(b.plugin.clone()),
         )
         .await
@@ -406,68 +406,14 @@ async fn a_changed_host_key_is_refused_before_anything_goes_up() {
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn adding_a_server_with_another_key_than_the_one_confirmed_is_refused() {
-    let tmp = tempfile::tempdir().unwrap();
-    let f = fixture();
-    let shown = f
-        .places
-        .probe_hostkey("vps.example.org:2222")
-        .await
-        .unwrap();
-    assert_eq!(
-        (shown["host"].as_str(), shown["port"].as_u64()),
-        (Some("vps.example.org"), Some(2222))
-    );
-    *f.ssh.blob.lock().unwrap() = OTHER.to_owned();
-    let mut new = form("build-box");
-    new.fingerprint = shown["fingerprint"].as_str().map(str::to_owned);
-    let e = f.places.add_server(&f.root, &new).await.unwrap_err();
-    assert!(e.to_string().contains(CHANGED), "{e}");
-    assert!(Record::load(&f.root).servers.is_empty());
-    drop(tmp);
-    // the key that was confirmed is trusted at once
-    *f.ssh.blob.lock().unwrap() = ED.to_owned();
-    let v = f.places.add_server(&f.root, &new).await.unwrap();
-    assert_eq!(v["state"], "untested");
-}
-
-#[tokio::test(flavor = "current_thread")]
-async fn the_key_made_before_the_server_is_the_servers_and_is_kept_in_the_store() {
-    let f = fixture();
-    let made = f.places.new_key(&f.root).await.unwrap();
-    let mut new = form("build-box");
-    new.pending_key = true;
-    let v = f.places.add_server(&f.root, &new).await.unwrap();
-    assert_eq!(v["public_key"], made["public"]);
-    assert!(
-        f.secrets
-            .get(SECRET_SERVICE, "server-build-box")
-            .unwrap()
-            .is_some()
-    );
-    // the pending key is gone: a second server cannot take it
-    assert!(
-        f.places
-            .add_server(
-                &f.root,
-                &NewServer {
-                    pending_key: true,
-                    ..form("other")
-                }
-            )
-            .await
-            .is_err()
-    );
-}
-
-#[tokio::test(flavor = "current_thread")]
 async fn a_checksum_that_does_not_match_on_the_server_stops_the_run() {
     let b = bare(FakeRemote::new(&[], args::MISMATCH, "")).await;
     b.places
         .set_up_server(
             &b.root,
             "server-build-box",
-            password(),
+            crate::places::connect::Plan::Own,
+            Some(password()),
             Some(b.plugin.clone()),
         )
         .await
@@ -476,33 +422,4 @@ async fn a_checksum_that_does_not_match_on_the_server_stops_the_run() {
     let p = b.places.setup_progress("server-build-box");
     assert_eq!(p["state"], "failed");
     assert!(!set_up(&b).await);
-}
-
-#[tokio::test(flavor = "current_thread")]
-async fn a_user_name_the_script_would_refuse_is_refused_first() {
-    let b = bare(FakeRemote::happy()).await;
-    Record::update(&b.root, |r| {
-        r.servers[0].user = "Deploy.User".into();
-        Ok(())
-    })
-    .unwrap();
-    let e = b
-        .places
-        .set_up_server(
-            &b.root,
-            "server-build-box",
-            password(),
-            Some(b.plugin.clone()),
-        )
-        .await
-        .unwrap_err();
-    assert!(e.to_string().contains("user name"), "{e}");
-    assert_eq!(b.places.setup_progress("server-build-box")["state"], "idle");
-    assert!(
-        b.events
-            .lock()
-            .unwrap()
-            .iter()
-            .all(|e| !e.contains("setting_up"))
-    );
 }

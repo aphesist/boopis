@@ -18,7 +18,10 @@ mod adopt;
 mod assign;
 mod b64;
 mod bare;
+pub mod carry;
 pub mod commands;
+pub mod commands_carry;
+pub mod connect;
 pub mod container;
 pub mod engine;
 mod form;
@@ -233,6 +236,15 @@ pub struct SetUp {
     pub plugin: Option<String>,
     /// When (RFC 3339).
     pub at: String,
+    /// boopis built the engine there (its own, alongside whatever runs); `false`: the engine was there and boopis only joined it.
+    #[serde(default)]
+    pub own: bool,
+    /// The user boopis first logged in as, kept so removing the server can undo what was done through that login.
+    #[serde(default)]
+    pub login_user: Option<String>,
+    /// `approvals.timeout` as the engine had it before boopis held approvals (JSON text), put back on removal.
+    #[serde(default)]
+    pub held_before: Option<String>,
 }
 
 impl Server {
@@ -439,6 +451,7 @@ pub struct Places {
     screens: Arc<screen::Screens>,
     servers: Arc<dyn engine::Servers>,
     remote: Arc<dyn setup::Remote>,
+    login: Arc<dyn connect::login::PasswordLogin>,
     runs: Arc<setup::Runs>,
     tunnels: Arc<tunnel::Tunnels>,
     lend: lend::Lend,
@@ -488,6 +501,7 @@ impl Places {
             sink: None,
             servers: Arc::new(engine::Wire::new(crate::config::Limits::default())),
             remote: Arc::new(setup::OpenSsh),
+            login: Arc::new(connect::login::Russh),
             runs: Arc::default(),
             tunnels: Arc::new(tunnel::Tunnels::new(
                 Arc::new(tunnel::OpenSshForward),
@@ -637,29 +651,6 @@ impl Places {
         .ok_or_else(not_found)
     }
 
-    /// Trust the server's host key the person was shown: `fingerprint` must be the one it showed.
-    ///
-    /// # Errors
-    /// `hx.places.not_found`; `hx.places.refused` when the fingerprint is not the one shown.
-    pub fn trust(&self, root: &Path, id: &str, fingerprint: &str) -> Result<Value> {
-        Record::update(root, |r| {
-            let s = r
-                .servers
-                .iter_mut()
-                .find(|s| s.id == id)
-                .ok_or_else(not_found)?;
-            let shown = preferred(&s.seen).and_then(HostKey::fingerprint);
-            if shown.as_deref() != Some(fingerprint.trim()) {
-                return Err(refused("That is not the key boopis showed."));
-            }
-            s.trusted = std::mem::take(&mut s.seen);
-            s.tested = None;
-            Ok(())
-        })?;
-        self.tell(id, "untested");
-        Self::view_of(root, id)
-    }
-
     /// Test the server: its host key read again (another key than the one trusted is refused), then a harmless command
     /// over SSH the way the engine connects (`BatchMode`, the key, the port), checked against the trusted key only. Returns
     /// its view, `ok` or `failed` with one short reason.
@@ -705,14 +696,15 @@ impl Places {
         Ok(v)
     }
 
-    /// Forget the server `id`: its record, the key boopis made (file and secret). The caller has moved its bots home.
+    /// Forget the server `id`: boopis's changes there undone, its record, the key boopis made. `false`: it could not be reached
+    /// to undo them. The caller has moved its bots home.
     ///
     /// # Errors
     /// `hx.places.not_found`; `hx.places.in_use` while a bot works there.
-    pub async fn forget(&self, root: &Path, id: &str) -> Result<()> {
+    pub async fn forget(&self, root: &Path, id: &str) -> Result<bool> {
         let record = Record::load(root);
         let Some(s) = record.server(id).cloned() else {
-            return self.forget_engine(root, id).await;
+            return self.forget_engine(root, id).await.map(|()| true);
         };
         if !record.bots_on(id).is_empty() {
             return Err(Error::Bots(
@@ -721,17 +713,19 @@ impl Places {
             ));
         }
         self.unpair(root, &s).await?;
+        // boopis's changes are taken off first, over the same link; a server that does not answer is removed all the same
+        self.tunnels.stop(id).await;
+        let reached = self.undo_server(root, &s).await;
         Record::update(root, |r| {
             r.drop_place(id);
             Ok(())
         })?;
-        self.tunnels.stop(id).await;
         if let Key::Made { path, .. } = &s.key {
             let _ = std::fs::remove_file(path);
             self.delete_secret(id, id).await;
         }
         self.tell(id, "removed");
-        Ok(())
+        Ok(reached)
     }
 
     /// Whether a bot may go to `target` now: this computer always; the container when a runtime answers; a server that is

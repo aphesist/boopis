@@ -2765,48 +2765,6 @@ pub async fn places_list(state: State<'_, AppState>) -> std::result::Result<Json
     )))
 }
 
-/// Add a server bots may work on, over SSH. No `key_path`: boopis makes a key, keeps it in the secret store and returns its
-/// `public_key` to copy into the server's `authorized_keys`. Its host key is read and shown (`fingerprint`), trusted only by
-/// `place_trust_hostkey`. Returns the server's place.
-/// Errors: `hx.invalid_params`, `hx.places.unreachable`, `hx.places.refused`.
-#[tauri::command]
-#[specta::specta]
-pub async fn place_add_server(
-    state: State<'_, AppState>,
-    name: String,
-    host: String,
-    port: Option<u16>,
-    user: String,
-    key_path: Option<String>,
-    folder: Option<String>,
-) -> std::result::Result<Json, HostError> {
-    let root = state.supervisor.environment().hermes_root();
-    let new = crate::places::NewServer {
-        name,
-        host,
-        port,
-        user,
-        key_path: key_path.filter(|k| !k.trim().is_empty()),
-        folder: folder.filter(|f| !f.trim().is_empty()),
-        ..Default::default()
-    };
-    Ok(Json(state.places.add_server(&root, &new).await?))
-}
-
-/// Trust the server's host key the person was shown, by its `fingerprint` (trust on first use). Returns the server's place.
-///
-/// Errors: `hx.places.not_found`, `hx.places.refused` (not the key shown).
-#[tauri::command]
-#[specta::specta]
-pub async fn place_trust_hostkey(
-    state: State<'_, AppState>,
-    id: String,
-    fingerprint: String,
-) -> std::result::Result<Json, HostError> {
-    let root = state.supervisor.environment().hermes_root();
-    Ok(Json(state.places.trust(&root, &id, &fingerprint)?))
-}
-
 /// Test a server: its host key again (a changed one is refused), then a harmless command over SSH as the engine connects.
 /// Returns its place, `ok` or `failed` with one short `reason`.
 ///
@@ -2822,7 +2780,8 @@ pub async fn place_test(
 }
 
 /// Remove a server. While bots work there it is refused (`hx.places.in_use`), unless `move_bots`, the person's yes: those
-/// bots then work on this computer again. Returns the places left.
+/// bots then work on this computer again. Returns `{places, reached}`: the places left, and whether the server could be reached to
+/// undo boopis's changes.
 ///
 /// Errors: `hx.places.not_found`, `hx.places.in_use`, and a bot's move's own.
 #[tauri::command]
@@ -2850,10 +2809,11 @@ pub async fn place_remove(
                 .await?;
         }
     }
-    crate::commands_server::forget(&state, &root, &id).await?;
-    Ok(Json(serde_json::Value::Array(
-        state.places.list(&root).await,
-    )))
+    let reached = crate::commands_server::forget(&state, &root, &id).await?;
+    Ok(Json(serde_json::json!({
+        "places": state.places.list(&root).await,
+        "reached": reached,
+    })))
 }
 
 /// Make `place` where the bot `name` works: written into the bot's own engine configuration, from its next new conversation.
@@ -2870,10 +2830,15 @@ pub async fn bot_set_place(
 ) -> std::result::Result<Json, HostError> {
     let root = state.supervisor.environment().hermes_root();
     state.places.ready_for(&root, &place).await?;
-    state
-        .bots
-        .set_place(&bots_layout(&state), &name, &place)
-        .await?;
+    if crate::places::Record::load(&root).server(&place).is_some() {
+        // a server runs the bot itself (owner, 14 December 2026): it is sent there whole and archived here
+        crate::places::commands_carry::carry_bot(&state, &root, &name, &place).await?;
+    } else {
+        state
+            .bots
+            .set_place(&bots_layout(&state), &name, &place)
+            .await?;
+    }
     Ok(Json(serde_json::Value::Array(
         state.places.list(&root).await,
     )))

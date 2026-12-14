@@ -1,0 +1,218 @@
+//! Moving a bot to a server and back (owner, 14 December 2026): everything that makes the bot goes, its profile folder (config,
+//! memory, skills, conversations) and its keys, over SSH as the engine's user, and is checked on arrival. The caller archives the
+//! bot here only after this returns `Ok`; a failure leaves it exactly where it was and nothing half-there on the server.
+
+use std::path::Path;
+
+use sha2::{Digest, Sha256};
+use zeroize::Zeroizing;
+
+use super::connect::SHORT;
+use super::{Places, Record, Server, known_hosts, refused, ssh};
+use crate::error::{Error, Result};
+
+/// The most a profile folder may weigh to move: what fits in memory twice.
+const MAX_BYTES: usize = 512 * 1024 * 1024;
+/// A long copy (a big database over a slow link).
+const LONG: std::time::Duration = std::time::Duration::from_mins(30);
+/// What stays where the bot is: the engine's runtime files, which are the process's and not the bot's.
+const SKIP: &[&str] = &[
+    ".env",
+    "gateway.pid",
+    "gateway_state.json",
+    "gateway.lock",
+    "logs",
+    "cache",
+    ".boopis-manifest",
+];
+/// The manifest's name inside the tar.
+const MANIFEST: &str = ".boopis-manifest";
+/// The exit status of the arrival script when a bot of that name is there already.
+const EXISTS: i32 = 73;
+
+/// The line for a name that is taken at the destination.
+fn exists() -> Error {
+    Error::Bots(
+        "hx.bots.exists",
+        "A bot with that name exists already.".to_owned(),
+    )
+}
+
+fn collect(dir: &Path, rel: &str, out: &mut Vec<(String, bool)>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if rel.is_empty() && SKIP.contains(&name.as_str()) {
+            continue;
+        }
+        let path = if rel.is_empty() {
+            name
+        } else {
+            format!("{rel}/{name}")
+        };
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            out.push((path.clone(), true));
+            collect(&entry.path(), &path, out)?;
+        } else if kind.is_file() {
+            out.push((path, false));
+        }
+        // a link is the bot's way out of its folder, and it is not carried
+    }
+    Ok(())
+}
+
+/// `dir` as a tar with its manifest (`sha256  path` for every file) and `env` as a `.env` of mode 0600, in sorted order.
+#[allow(clippy::missing_errors_doc)] // the I/O error of a file that cannot be read, or a folder that is too big
+pub fn profile_tar(dir: &Path, env: &[u8]) -> std::io::Result<Zeroizing<Vec<u8>>> {
+    let mut entries = Vec::new();
+    collect(dir, "", &mut entries)?;
+    entries.sort();
+    let mut tar = tar::Builder::new(Vec::new());
+    let mut manifest = String::new();
+    let mut total = 0usize;
+    let put = |tar: &mut tar::Builder<Vec<u8>>, rel: &str, bytes: &[u8], mode: u32| {
+        let mut h = tar::Header::new_gnu();
+        h.set_entry_type(tar::EntryType::Regular);
+        h.set_mode(mode);
+        h.set_size(bytes.len() as u64);
+        h.set_mtime(0);
+        tar.append_data(&mut h, rel, bytes)
+    };
+    for (rel, is_dir) in &entries {
+        if *is_dir {
+            let mut h = tar::Header::new_gnu();
+            h.set_entry_type(tar::EntryType::Directory);
+            h.set_mode(0o700);
+            h.set_size(0);
+            h.set_mtime(0);
+            tar.append_data(&mut h, rel, std::io::empty())?;
+        } else {
+            let bytes = std::fs::read(dir.join(rel))?;
+            total += bytes.len();
+            if total > MAX_BYTES {
+                return Err(std::io::Error::other("The bot is too big to move."));
+            }
+            manifest.push_str(&format!("{}  {rel}\n", hex::encode(Sha256::digest(&bytes))));
+            put(&mut tar, rel, &bytes, 0o600)?;
+        }
+    }
+    manifest.push_str(&format!("{}  .env\n", hex::encode(Sha256::digest(env))));
+    put(&mut tar, ".env", env, 0o600)?;
+    put(&mut tar, MANIFEST, manifest.as_bytes(), 0o600)?;
+    Ok(Zeroizing::new(tar.into_inner()?))
+}
+
+/// What the arrival runs as the engine's user: the tar on its input, checked against its checksum, unpacked in a folder made
+/// for the purpose, every file checked against the manifest, the `.env` private, and only then put in place. It ends 73 when
+/// the name is taken and leaves nothing behind on any failure.
+#[must_use]
+pub fn arrive_script(name: &str, sha: &str) -> String {
+    format!(
+        "set -e; umask 077; P=\"$HOME/.hermes/profiles\"; mkdir -p \"$P\"; n={name}; [ ! -e \"$P/$n\" ] || exit {EXISTS}; d=$(mktemp -d \"$P/.boopis-move.XXXXXX\"); trap 'rm -rf \"$d\"' EXIT; cat > \"$d/in.tar\"; printf '%s  %s\\n' {sha} \"$d/in.tar\" | sha256sum -c --status -; mkdir \"$d/p\"; tar -xf \"$d/in.tar\" -C \"$d/p\" --no-same-owner --no-same-permissions; (cd \"$d/p\" && sha256sum -c --quiet {MANIFEST}); rm -f \"$d/p/{MANIFEST}\"; chmod 600 \"$d/p/.env\"; [ \"$(stat -c %a \"$d/p/.env\")\" = 600 ]; mv \"$d/p\" \"$P/$n\""
+    )
+}
+
+/// What the server gives back: the folder as a tar in a file of its own (its checksum is the one line printed).
+#[must_use]
+pub fn pack_script(name: &str) -> String {
+    format!(
+        "set -e; umask 077; n={name}; p=\"$HOME/.hermes/profiles/$n\"; [ -d \"$p\" ]; t=\"$HOME/.hermes/.boopis-carry.$n.tar\"; tar -cf \"$t\" -C \"$p\" --exclude=./.env --exclude=./gateway.pid --exclude=./gateway_state.json --exclude=./logs .; sha256sum \"$t\" | cut -d' ' -f1"
+    )
+}
+
+/// The file the pack made, as the command that prints it.
+#[must_use]
+pub fn cat_script(name: &str) -> String {
+    format!("cat \"$HOME/.hermes/.boopis-carry.{name}.tar\"")
+}
+
+/// Take the pack away, and with `all` the folder too (after it is safely home).
+#[must_use]
+pub fn drop_script(name: &str, all: bool) -> String {
+    let folder = if all {
+        format!(" \"$HOME/.hermes/profiles/{name}\"")
+    } else {
+        String::new()
+    };
+    format!("rm -rf \"$HOME/.hermes/.boopis-carry.{name}.tar\"{folder}; exit 0")
+}
+
+fn ssh_args(server: &Server, kh: &Path, script: &str) -> Vec<String> {
+    super::connect::scripts::run_args(server, kh, script, false)
+}
+
+impl Places {
+    /// The set-up server `id` as a place that can take bots, or why not.
+    fn carrier(root: &Path, id: &str) -> Result<Server> {
+        let s = Record::load(root)
+            .server(id)
+            .cloned()
+            .ok_or_else(super::not_found)?;
+        if s.set_up.is_none() || s.trusted.is_empty() {
+            return Err(refused("That place cannot take bots now."));
+        }
+        Ok(s)
+    }
+
+    /// Send the bot `name` (its folder `home`, its keys `env` as `NAME=value` lines) to the server `id` and check it there. The
+    /// bot here is untouched; the caller archives it after this returns.
+    #[allow(clippy::missing_errors_doc)] // `hx.bots.exists`, `hx.places.refused`, `hx.places.not_found`
+    pub async fn send_bot(
+        &self,
+        root: &Path,
+        id: &str,
+        name: &str,
+        home: &Path,
+        env: Zeroizing<Vec<u8>>,
+    ) -> Result<()> {
+        let server = Self::carrier(root, id)?;
+        self.restore_keys(root).await;
+        let dir = home.to_owned();
+        let tar = tokio::task::spawn_blocking(move || profile_tar(&dir, &env))
+            .await
+            .map_err(|e| crate::error::joined(&e))?
+            .map_err(|e| Error::Io(e.to_string()))?;
+        let sha = hex::encode(Sha256::digest(&tar[..]));
+        let args = ssh_args(&server, &known_hosts(root), &arrive_script(name, &sha));
+        let done = self.remote.run(&args, &tar, LONG, &|_| {}).await;
+        match done {
+            Ok(x) if x.code == Some(0) => Ok(()),
+            Ok(x) if x.code == Some(EXISTS) => Err(exists()),
+            Ok(x) => Err(refused(ssh::reason(&x.stderr, x.code))),
+            Err(e) => Err(refused(&e)),
+        }
+    }
+
+    /// Bring the bot `name` home from the server `id`: its folder (not its keys, which never left the host's store) as a tar,
+    /// checked against the checksum the server computed. The server's copy is taken away by [`Places::drop_sent`].
+    #[allow(clippy::missing_errors_doc)] // `hx.places.refused`
+    pub async fn bring_bot(&self, root: &Path, id: &str, name: &str) -> Result<Vec<u8>> {
+        let server = Self::carrier(root, id)?;
+        self.restore_keys(root).await;
+        let kh = known_hosts(root);
+        let lines = self
+            .run_lines(root, &server, &pack_script(name), false, &[])
+            .await?;
+        let [sha] = lines.as_slice() else {
+            return Err(refused("That place cannot take bots now."));
+        };
+        let got = self
+            .remote
+            .fetch(&ssh_args(&server, &kh, &cat_script(name)), LONG, MAX_BYTES)
+            .await
+            .map_err(|e| refused(&e))?;
+        if hex::encode(Sha256::digest(&got)) != *sha {
+            return Err(refused("The bot did not arrive whole."));
+        }
+        Ok(got)
+    }
+
+    /// The bot is home: its copy on the server and the pack go.
+    pub async fn drop_sent(&self, root: &Path, id: &str, name: &str, all: bool) {
+        if let Ok(server) = Self::carrier(root, id) {
+            let args = ssh_args(&server, &known_hosts(root), &drop_script(name, all));
+            let _ = self.remote.run(&args, &[], SHORT, &|_| {}).await;
+        }
+    }
+}

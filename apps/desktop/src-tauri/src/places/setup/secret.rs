@@ -42,6 +42,13 @@ impl Password {
         out
     }
 
+    /// The password as text for the one in-process login that needs a `String`; overwritten when dropped (what the client
+    /// copies from it is its own).
+    #[must_use]
+    pub fn reveal(&self) -> Zeroizing<String> {
+        Zeroizing::new(String::from_utf8_lossy(&self.0).into_owned())
+    }
+
     /// Whether `text` holds the password: what a log, an event or a line from the server must never do.
     #[must_use]
     pub fn is_in(&self, text: &str) -> bool {

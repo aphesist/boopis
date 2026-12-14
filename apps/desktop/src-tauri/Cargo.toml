@@ -60,6 +60,10 @@ sha2.workspace = true
 # ring and rustls); MIT or Apache-2.0.
 zeroize = "1"
 dirs = "6"
+# The password login of a server's first connection (places/connect): an in-process SSH client, so the password is never in an
+# argument, a variable or a file, and the host key is checked against the pin by our own handler. ring is the provider the tree
+# already uses (no second C crypto library). Apache-2.0; the best known pure-Rust SSH client, with a server half the tests use.
+russh = { version = "0.66", default-features = false, features = ["ring", "flate2", "cipher-aes-ctr", "cipher-aes-gcm", "kex-ecdh", "key-ecdsa", "key-rsa"] }
 # Unpacking the bundled Hermes runtime (ADR-0023): a .tar.zst, hashed while it is read. MIT or Apache-2.0 both; zstd-sys
 # builds the BSD-licensed C library.
 tar = { version = "0.4", default-features = false }

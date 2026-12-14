@@ -381,7 +381,7 @@ fn layers_are_counted_from_docker_s_lines() {
 async fn a_made_key_goes_to_the_secret_store_and_its_public_half_is_shown() {
     let f = fixture();
     let v = f.places.add_server(&f.root, &form("vps")).await.unwrap();
-    assert_eq!(v["state"], "untrusted");
+    assert_eq!(v["state"], "untested");
     assert!(
         v["public_key"]
             .as_str()
@@ -410,22 +410,8 @@ async fn trust_on_first_use_then_a_changed_key_is_refused() {
     let f = fixture();
     let v = f.places.add_server(&f.root, &form("vps")).await.unwrap();
     let id = v["id"].as_str().unwrap().to_owned();
-    let fp = v["fingerprint"].as_str().unwrap().to_owned();
-    assert_eq!(
-        f.places.test(&f.root, &id).await.unwrap_err().code(),
-        "hx.places.refused"
-    );
-    assert_eq!(
-        f.places
-            .trust(&f.root, &id, "SHA256:wrong")
-            .unwrap_err()
-            .code(),
-        "hx.places.refused"
-    );
-    assert_eq!(
-        f.places.trust(&f.root, &id, &fp).unwrap()["state"],
-        "untested"
-    );
+    // pinned at the first connection, with nothing asked
+    assert_eq!(v["state"], "untested");
     assert!(
         std::fs::read_to_string(known_hosts(&f.root))
             .unwrap()
@@ -527,16 +513,13 @@ async fn a_new_bot_takes_the_default_once_and_the_main_bot_keeps_its_own() {
     let v = f.places.add_server(&f.root, &form("vps")).await.unwrap();
     let id = v["id"].as_str().unwrap().to_owned();
     f.places.set_default(&f.root, &id).await.unwrap();
-    // not trusted yet: the new bot stays here
+    // not tested yet: the new bot stays here
     assert_eq!(
         adopt_default(&f.engine, &f.layout, &*f.containers, "kai").await,
         None
     );
     assert_eq!(Record::load(&f.root).bots["kai"].place, HERE);
     // it is not new any more: a later default does not move it
-    f.places
-        .trust(&f.root, &id, v["fingerprint"].as_str().unwrap())
-        .unwrap();
     f.places.test(&f.root, &id).await.unwrap();
     assert_eq!(
         adopt_default(&f.engine, &f.layout, &*f.containers, "kai").await,
@@ -568,6 +551,7 @@ async fn a_new_bot_takes_the_default_once_and_the_main_bot_keeps_its_own() {
     );
 }
 
+mod connect;
 mod guard;
 mod lend;
 mod oshosts;
@@ -576,6 +560,7 @@ mod powershell;
 #[cfg(unix)]
 mod put;
 mod runtime;
+mod russh_login;
 mod setup;
 mod setup_args;
 mod setup_cancel;

@@ -29,7 +29,7 @@ fn sudo_reason(stderr: &str, code: Option<i32>) -> String {
 }
 
 /// The app's public key as text: the made key's, or the `.pub` file beside a key file (or the key's own, asked of `ssh-keygen`).
-async fn public_key(server: &Server) -> Result<String, String> {
+pub(in crate::places) async fn public_key(server: &Server) -> Result<String, String> {
     let line = match &server.key {
         Key::Made { public, .. } => public.clone(),
         Key::File { path } => {
@@ -90,7 +90,7 @@ impl Places {
         self: &Arc<Self>,
         root: &Path,
         server: &Server,
-        password: &Password,
+        password: Option<&Password>,
         plugin_tar: &[u8],
         version: Option<String>,
     ) -> End {
@@ -121,6 +121,7 @@ impl Places {
             ENGINE_TAG,
             &args::sha256(plugin_tar),
             &args::sha256(public.as_bytes()),
+            server.user != "root",
         );
         let (runs, id, me) = (&self.runs, server.id.clone(), Arc::clone(self));
         let on_line = move |text: &str| {
@@ -136,10 +137,21 @@ impl Places {
                 }
             }
         };
-        let input = password.line();
-        let exit = self.remote.run(&sudo, &input, LONG, &on_line).await;
+        // only a login that is not root has a `sudo` to read it
+        let input = password
+            .filter(|_| server.user != "root")
+            .map(Password::line);
+        let exit = self
+            .remote
+            .run(
+                &sudo,
+                input.as_deref().map_or(&[], |v| v.as_slice()),
+                LONG,
+                &on_line,
+            )
+            .await;
         drop(input);
-        let exit = exit.map_err(|e| password.scrub(&e))?;
+        let exit = exit.map_err(|e| password.map_or(e.clone(), |p| p.scrub(&e)))?;
         let progress = self
             .runs
             .lock()
@@ -162,6 +174,7 @@ impl Places {
         plugin: Option<String>,
     ) -> End {
         let (id, engine) = (server.id.clone(), ENGINE_TAG.to_owned());
+        let login = server.user.clone();
         let record = Record::update(root, |r| {
             let found = r.servers.iter_mut().find(|s| s.id == id);
             Ok(found.map(|s| {
@@ -170,6 +183,9 @@ impl Places {
                     engine,
                     plugin,
                     at: now(),
+                    own: true,
+                    login_user: Some(login),
+                    held_before: None,
                 });
                 s.clone()
             }))

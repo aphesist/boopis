@@ -42,7 +42,7 @@ fn the_ssh_arguments_pin_the_host_key_and_forward_nothing() {
     let sha = args::sha256(b"x");
     for a in [
         args::upload_args(&s, kh, DIR, "setup.sh", &sha),
-        args::sudo_args(&s, kh, DIR, IMAGE, args::ENGINE_TAG, &sha, &sha),
+        args::sudo_args(&s, kh, DIR, IMAGE, args::ENGINE_TAG, &sha, &sha, true),
         args::cleanup_args(&s, kh),
     ] {
         let text = a.join(" ");
@@ -65,7 +65,7 @@ fn the_ssh_arguments_pin_the_host_key_and_forward_nothing() {
         }
         assert!(!text.contains("accept-new") && !text.contains("PasswordAuthentication=yes"));
     }
-    let sudo = args::sudo_args(&s, kh, DIR, IMAGE, args::ENGINE_TAG, &sha, &sha)
+    let sudo = args::sudo_args(&s, kh, DIR, IMAGE, args::ENGINE_TAG, &sha, &sha, true)
         .last()
         .cloned()
         .unwrap();
@@ -257,7 +257,7 @@ fn the_argv_the_e2e_runs_is_the_one_built_here() {
     let built = serde_json::json!({
         "script_sha256": args::script_sha256(),
         "upload": args::upload_args(&s, kh, DIR, "setup.sh", &sha),
-        "sudo": args::sudo_args(&s, kh, DIR, IMAGE, args::ENGINE_TAG, &sha, &sha),
+        "sudo": args::sudo_args(&s, kh, DIR, IMAGE, args::ENGINE_TAG, &sha, &sha, true),
         "check": crate::places::ssh::check_args(&s, kh),
         "stopped": args::stopped_args(&s, kh),
         "cleanup": args::cleanup_args(&s, kh),

@@ -11,7 +11,8 @@ async fn start(b: &Bare) {
         .set_up_server(
             &b.root,
             "server-build-box",
-            password(),
+            crate::places::connect::Plan::Own,
+            Some(password()),
             Some(b.plugin.clone()),
         )
         .await
@@ -55,7 +56,8 @@ async fn a_cancel_waits_for_the_script_to_stop_and_takes_the_files_away() {
         .set_up_server(
             &b.root,
             "server-build-box",
-            password(),
+            crate::places::connect::Plan::Own,
+            Some(password()),
             Some(b.plugin.clone()),
         )
         .await
@@ -131,13 +133,15 @@ async fn two_starts_at_once_are_one_run() {
         b.places.set_up_server(
             &b.root,
             "server-build-box",
-            password(),
+            crate::places::connect::Plan::Own,
+            Some(password()),
             Some(b.plugin.clone())
         ),
         b.places.set_up_server(
             &b.root,
             "server-build-box",
-            password(),
+            crate::places::connect::Plan::Own,
+            Some(password()),
             Some(b.plugin.clone())
         )
     );

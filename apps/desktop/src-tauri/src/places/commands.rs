@@ -63,11 +63,17 @@ pub async fn places_move_bots(
     let ready = state.places.ready_for(&root, &to).await;
     let done = crate::places::move_all(&names, ready, &to, |name| {
         let (bots, layout, root, to, from) = (&state.bots, &layout, &root, &to, &from);
+        let state = &*state;
         let follow = follows.contains(&name);
         async move {
             // read again: a bot moved by someone else since the list was made is not moved a second time
             if !crate::places::still_on(root, &name, from) {
                 return Ok(false);
+            }
+            if crate::places::Record::load(root).server(to).is_some() {
+                // a server runs the bot itself: everything that makes it goes there, and the bot here is archived
+                super::commands_carry::carry_bot(state, root, &name, to).await?;
+                return Ok(true);
             }
             bots.set_place(layout, &name, to).await?;
             // the bot has moved; a failure to mark it as following the default does not undo that

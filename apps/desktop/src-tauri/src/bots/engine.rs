@@ -344,6 +344,29 @@ impl Service {
         super::release(self.engine.as_ref(), root, name).await
     }
 
+    /// Archive the bot `name` (the plugin's `bots.archive`: it can be restored), and let it go from the root's groups.
+    ///
+    /// # Errors
+    /// The engine's.
+    pub async fn archive(&self, root: &Path, name: &str) -> Result<()> {
+        let _one = self.lock.lock().await;
+        let params = serde_json::json!({"name": name, "paused_jobs": []});
+        self.engine.call(root, "bots.archive", params).await?;
+        super::release(self.engine.as_ref(), root, name).await?;
+        Ok(())
+    }
+
+    /// Bring the archived bot `name` back (the plugin's `bots.restore`).
+    ///
+    /// # Errors
+    /// The engine's (`hx.bots.exists` when the name was taken again).
+    pub async fn restore(&self, root: &Path, name: &str) -> Result<()> {
+        let _one = self.lock.lock().await;
+        let params = serde_json::json!({"name": name});
+        self.engine.call(root, "bots.restore", params).await?;
+        Ok(())
+    }
+
     /// Run the repair again in this run, in the background. The automatic update replaced the engine's code under the running
     /// app after it waited for the bots (`setup::update`), so the app's links ran on the earlier plugin meanwhile and a repair
     /// made then asked that plugin: one without `bots.guide` left every bot without the hand-off skill (a problem on the bot,

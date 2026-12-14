@@ -244,6 +244,9 @@ pub(super) async fn rig() -> Rig {
             engine: "v0.23.2".into(),
             plugin: Some("0.8.0".into()),
             at: now(),
+            own: true,
+            login_user: Some("root".into()),
+            held_before: None,
         });
         Ok(())
     })
@@ -532,7 +535,13 @@ async fn setting_up_again_lets_go_of_the_old_forward_first() {
     r.places.tunnel_dial(&r.b.root, r.id).await.unwrap();
     let password = super::setup::password();
     r.places
-        .set_up_server(&r.b.root, r.id, password, Some(r.b.plugin.clone()))
+        .set_up_server(
+            &r.b.root,
+            r.id,
+            crate::places::connect::Plan::Own,
+            Some(password),
+            Some(r.b.plugin.clone()),
+        )
         .await
         .unwrap();
     assert_eq!(r.opened.closed.load(Ordering::SeqCst), 1);

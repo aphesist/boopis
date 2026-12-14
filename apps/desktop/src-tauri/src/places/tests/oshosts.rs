@@ -121,9 +121,7 @@ async fn trusted(f: &super::Fixture) -> String {
         .await
         .unwrap();
     let id = v["id"].as_str().unwrap().to_owned();
-    f.places
-        .trust(&f.root, &id, v["fingerprint"].as_str().unwrap())
-        .unwrap();
+    assert_eq!(v["state"], "untested", "pinned when added");
     id
 }
 

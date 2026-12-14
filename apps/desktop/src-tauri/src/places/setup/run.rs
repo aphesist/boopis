@@ -36,6 +36,16 @@ pub trait Remote: Send + Sync {
         wait: Duration,
         on_line: OnLine<'_>,
     ) -> Result<Exit, String>;
+
+    /// Run `ssh` with `args` and give back its whole standard output (at most `max` bytes; more is an error): a file's bytes.
+    async fn fetch(
+        &self,
+        _args: &[String],
+        _wait: Duration,
+        _max: usize,
+    ) -> Result<Vec<u8>, String> {
+        Err("This computer cannot fetch files.".to_owned())
+    }
 }
 
 /// The end of standard error kept (the rest is dropped as it is read).
@@ -47,6 +57,10 @@ pub struct OpenSsh;
 
 #[async_trait]
 impl Remote for OpenSsh {
+    async fn fetch(&self, args: &[String], wait: Duration, max: usize) -> Result<Vec<u8>, String> {
+        fetch_ssh(args, wait, max).await
+    }
+
     async fn run(
         &self,
         args: &[String],
@@ -103,6 +117,41 @@ impl Remote for OpenSsh {
             Err(_) => Err("The server did not answer.".to_owned()),
         }
     }
+}
+
+async fn fetch_ssh(args: &[String], wait: Duration, max: usize) -> Result<Vec<u8>, String> {
+    let mut child = tokio::process::Command::new("ssh")
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|_| "This computer has no ssh.".to_owned())?;
+    let mut out = child.stdout.take().ok_or("no output")?;
+    let read = async {
+        let mut bytes = Vec::new();
+        let mut chunk = vec![0u8; 64 * 1024];
+        loop {
+            let n = out.read(&mut chunk).await.map_err(|e| e.to_string())?;
+            if n == 0 {
+                break;
+            }
+            if bytes.len() + n > max {
+                return Err("The file is too big to bring.".to_owned());
+            }
+            bytes.extend_from_slice(&chunk[..n]);
+        }
+        let status = child.wait().await.map_err(|e| e.to_string())?;
+        if status.success() {
+            Ok(bytes)
+        } else {
+            Err("The server could not give the file.".to_owned())
+        }
+    };
+    tokio::time::timeout(wait, read)
+        .await
+        .map_err(|_| "The server did not answer.".to_owned())?
 }
 
 /// Give `on_line` each line of `input` of at most `max_line` bytes; a longer line is dropped whole, and nothing is read

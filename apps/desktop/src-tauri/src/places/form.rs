@@ -23,12 +23,6 @@ pub struct NewServer {
     pub key_path: Option<String>,
     /// The folder bots work in there (`~` when none).
     pub folder: Option<String>,
-    /// The fingerprint of the host key the person confirmed (`SHA256:...`): the server must still show it, and it is trusted.
-    #[serde(default)]
-    pub fingerprint: Option<String>,
-    /// Use the key `new_key` made (its public half was shown), not a new one.
-    #[serde(default)]
-    pub pending_key: bool,
 }
 
 /// An address the person typed, as a host and a port: `host` or `host:port`.
