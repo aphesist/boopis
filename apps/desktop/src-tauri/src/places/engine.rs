@@ -121,8 +121,8 @@ pub trait Servers: Send + Sync + 'static {
     async fn probe(&self, origin: &Origin) -> Result<remote::Status>;
     /// Whether `key` is accepted there, and the version of boopis's plugin on that engine (none when it has none).
     async fn plugin(&self, origin: &Origin, key: &AccessKey) -> Result<Option<String>>;
-    /// The bots on that engine, by name.
-    async fn bots(&self, origin: &Origin, key: &AccessKey) -> Result<Vec<String>>;
+    /// Its bots as the engine lists them (`profiles.list`) and as the plugin reads them (`plugin.boopis.bots.read`).
+    async fn roster(&self, origin: &Origin, key: &AccessKey) -> Result<Value>;
     /// The `approvals.timeout` the server saved itself (none: it keeps no value).
     async fn approvals(&self, origin: &Origin, key: &AccessKey) -> Result<Option<i64>>;
     /// Write `approvals.timeout`, and no other key.
@@ -178,18 +178,26 @@ impl Servers for Wire {
         }
     }
 
-    async fn bots(&self, origin: &Origin, key: &AccessKey) -> Result<Vec<String>> {
+    async fn roster(&self, origin: &Origin, key: &AccessKey) -> Result<Value> {
         let mut link = self.link(origin, key).await?;
-        let got = link
+        let fail = |what: &str, code: i64, message: &str| {
+            kept(
+                Error::Bots("hx.places.unreachable", UNREACHABLE.to_owned()),
+                format!("{what}: {code} {message}"),
+            )
+        };
+        let profiles = link
+            .call_rpc("profiles.list", &json!({"include_sessions": true}))
+            .await?
+            .map_err(|f| fail("profiles.list", f.code, &f.message))?;
+        // a server with no boopis on it has no records: its bots are the engine's own, shown as they are
+        let bots = link
             .call_rpc("plugin.boopis.bots.read", &json!({}))
             .await?
-            .map_err(|f| {
-                kept(
-                    Error::Bots("hx.places.unreachable", UNREACHABLE.to_owned()),
-                    format!("bots.read: {} {}", f.code, f.message),
-                )
-            })?;
-        Ok(crate::bots::governed_of(&got).into_keys().collect())
+            .unwrap_or_else(|_| json!({"bots": []}));
+        Ok(
+            json!({"profiles": profiles.get("profiles").cloned().unwrap_or_else(|| json!([])), "bots": bots.get("bots").cloned().unwrap_or_else(|| json!([]))}),
+        )
     }
 
     async fn approvals(&self, origin: &Origin, key: &AccessKey) -> Result<Option<i64>> {
@@ -456,13 +464,12 @@ impl Places {
         Ok(view_of(&server, &Record::load(root)))
     }
 
-    /// The bots on a server that runs the engine, by name, over its gateway; `hx.places.not_found` or the connection's error.
-    pub async fn engine_bots(&self, root: &Path, id: &str) -> Result<Vec<String>> {
+    /// The roster of a server's bots, `{profiles, bots}` as its engine and its plugin report them.
+    pub async fn engine_roster(&self, root: &Path, id: &str) -> Result<Value> {
         let record = Record::load(root);
-        let e = record.engine(id).ok_or_else(not_found)?;
-        let origin = e.origin()?;
+        let origin = record.engine(id).ok_or_else(not_found)?.origin()?;
         let key = self.key_of(id).await?;
-        self.servers.bots(&origin, &key).await
+        self.servers.roster(&origin, &key).await
     }
 
     /// Putting boopis on a server is not built (spec question 12): nothing changes, and the answer is always `hx.places.refused`.

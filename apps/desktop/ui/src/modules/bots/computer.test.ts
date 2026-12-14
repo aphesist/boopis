@@ -46,17 +46,19 @@ describe('a bot\'s Computer section', () => {
     await tick();
     expect(sec.querySelector('.bt-sheet__error')?.textContent).toBe('That bot is not there.');
   });
-  it('shows a bot that lives on a server you rent as its own computer there, always on', async () => {
+  it('shows a bot that lives on a server you rent as its own computer there, always on', () => {
     const engine = P({ id: 'server-build-box', label: 'build-box', engine: true, needs: 'current' });
-    const { sec } = mount([BOX, engine], S(), { serverBots: (id: string) => Promise.resolve(id === 'server-build-box' ? ['iris'] : []) });
-    await tick();
-    expect(sec.textContent).toContain('Its own computer · Always on');
-    expect(sec.textContent).toContain('iris keeps working while this computer is off.');
-    expect(sec.querySelector('.k7-shead__value')?.textContent).toBe('build-box');
+    const { sec } = mount([BOX, engine], S(), {});
+    const there = { id: 'server-build-box/iris', name: 'iris' } as Bot;
+    const own = computerSection(there) as HTMLElement;
+    expect(own.textContent).toContain('Its own computer · Always on');
+    expect(own.textContent).toContain('iris keeps working while this computer is off.');
+    expect(own.querySelector('.k7-shead__value')?.textContent).toBe('build-box');
+    expect(sec.textContent).not.toContain('Always on');
   });
   it('does not offer a server you rent as a place to send a bot to', async () => {
     const engine = P({ id: 'server-build-box', label: 'build-box', engine: true });
-    const { sec } = mount([BOX, engine], S(), { serverBots: () => Promise.resolve([]) });
+    const { sec } = mount([BOX, engine], S(), {});
     await tick();
     expect(sec.textContent).not.toContain('Always on');
   });

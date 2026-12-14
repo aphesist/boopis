@@ -49,17 +49,6 @@ pub async fn server_install_plugin(
     Ok(Json(state.places.install_plugin(&root, &id)?))
 }
 
-/// The bots on a server that runs the engine, by name.
-#[tauri::command]
-#[specta::specta]
-pub async fn server_bots(
-    state: State<'_, AppState>,
-    id: String,
-) -> std::result::Result<Vec<String>, HostError> {
-    let root = state.supervisor.environment().hermes_root();
-    Ok(state.places.engine_bots(&root, &id).await?)
-}
-
 /// Give a server whose key was refused a new one: tried, kept in the secret store, and the parked link asked to dial again.
 #[tauri::command]
 #[specta::specta]
@@ -74,4 +63,15 @@ pub async fn server_rekey(
         hub.retry();
     }
     Ok(Json(place))
+}
+
+/// The roster of a server that runs the engine: `{profiles, bots}` as its engine and its plugin report them.
+#[tauri::command]
+#[specta::specta]
+pub async fn server_roster(
+    state: State<'_, AppState>,
+    id: String,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    Ok(Json(state.places.engine_roster(&root, &id).await?))
 }

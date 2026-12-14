@@ -198,6 +198,20 @@ pub fn error_response(id: &Id, code: &str, message: &str) -> String {
     serde_json::json!({"jsonrpc": "2.0", "id": id.to_value(), "error": {"code": -32000, "message": message, "data": {"code": code}}}).to_string()
 }
 
+/// Name `profile` in a request's params (a notification or response is left alone): a server's engine shares one socket among
+/// all its profiles and reads which one a request is for from `params.profile`.
+pub fn name_profile(value: &mut serde_json::Value, profile: Option<&String>) {
+    let Some(profile) = profile else { return };
+    if value.get("method").is_none() || value.get("id").is_none() {
+        return;
+    }
+    let params = &mut value["params"];
+    if !params.is_object() {
+        *params = serde_json::Value::Object(serde_json::Map::new());
+    }
+    params["profile"] = serde_json::Value::String(profile.clone());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -342,5 +356,24 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&e).unwrap();
         assert_eq!(v["id"], 4);
         assert_eq!(v["error"]["data"]["code"], "hx.engine.unavailable");
+    }
+
+    #[test]
+    fn a_request_names_its_profile_and_nothing_else_does() {
+        let mut req = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "session.create", "params": {"cols": 80, "profile": "other"}});
+        name_profile(&mut req, Some(&"iris".to_owned()));
+        assert_eq!(
+            req["params"],
+            serde_json::json!({"cols": 80, "profile": "iris"})
+        );
+        let mut bare = serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "ping"});
+        name_profile(&mut bare, Some(&"iris".to_owned()));
+        assert_eq!(bare["params"], serde_json::json!({"profile": "iris"}));
+        let mut note = serde_json::json!({"jsonrpc": "2.0", "method": "x", "params": {}});
+        name_profile(&mut note, Some(&"iris".to_owned()));
+        assert_eq!(note["params"], serde_json::json!({}));
+        let mut resp = serde_json::json!({"jsonrpc": "2.0", "id": 3, "result": {}});
+        name_profile(&mut resp, Some(&"iris".to_owned()));
+        assert!(resp.get("params").is_none());
     }
 }

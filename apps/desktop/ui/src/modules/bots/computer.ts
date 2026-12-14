@@ -46,14 +46,9 @@ export function computerSection(b: Bot): HTMLElement | null {
   const say = (e: unknown): void => { sayError(err, e instanceof Error ? e.message : 'That did not work'); };
   const change = (run: () => Promise<BotPlace>): void => { sayError(err, null); void run().then((s) => { show(s); kit.notify('Applies from its next new conversation'); }, say); };
   src.botState(b.id).then(show, say);
-  for (const p of src.list.get().filter((x) => x.engine)) {
-    void src.serverBots(p.id).then((names) => {
-      const body = sec.querySelector<HTMLElement>('.bt-sec__body');
-      if (!names.includes(b.id) || !body) return;
-      body.replaceChildren(kitEl('<div>' + serverBody(b.name, p) + '</div>'));
-      setMeta(sec, p.label);
-    }, () => undefined);
-  }
+  /* a bot of a server you rent is `server-<slug>/<profile>`: it lives there, so the field says so and offers no other place */
+  const server = src.list.get().find((p) => p.engine && b.id.startsWith(p.id + '/'));
+  if (server) { sec.querySelector<HTMLElement>('.bt-sec__body')?.replaceChildren(kitEl('<div>' + serverBody(b.name, server) + '</div>')); setMeta(sec, server.label); return sec; }
   btn.addEventListener('click', () => {
     if (!now) return;
     const all = src.list.get(), ps = all.filter((p) => menuable(p) && (!p.hidden || !containersReady(all)));

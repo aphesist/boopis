@@ -51,8 +51,8 @@ export interface PlacesSource {
   addEngine(name: string, address: string, key: string): Promise<Place>;
   /** a new access key for a server whose key was refused; its parked link dials again */
   rekey(id: string, key: string): Promise<Place>;
-  /** the bots on a server that runs the engine, by name */
-  serverBots(id: string): Promise<readonly string[]>;
+  /** the roster of a server that runs the engine, as its engine and its plugin report it */
+  serverRoster(id: string): Promise<{ profiles: readonly unknown[]; bots: readonly unknown[] }>;
   /** put boopis on that server, or update it; rejects while the host cannot */
   installPlugin(id: string): Promise<void>;
   /** trust the server's key the person was shown, by its fingerprint */

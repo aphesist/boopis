@@ -39,7 +39,7 @@ import { notifyWhenReady } from '../modules/shell/notices';
 import { inTauri } from './bridge';
 import { commands, events } from './bindings';
 import { parkedSource, teamPlansSource } from './live/held';
-import { placesSource } from './live/places'; import { liveScreen } from './live/screen-host';
+import { placesSource, remoteRoster } from './live/places'; import { liveScreen } from './live/screen-host';
 
 import type { HeldDeps } from './live/held';
 import { onboardingSource } from './live/onboarding';
@@ -881,7 +881,13 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     plugin: (method, params) => client.requestRaw('plugin.boopis.' + method, params),
     host: inTauri() ? { get: () => commands.rulesGet(), put: (rule, revision) => commands.rulesPut(rule, revision) } : null
   };
-  const liveBots = createLiveBots({ client, now, rules: rulesDeps, ...(opts.linkTo ? { linkTo: opts.linkTo } : {}), ...(opts.botsPollMs !== undefined ? { pollMs: opts.botsPollMs } : {}), bridge: opts.botsBridge !== undefined ? opts.botsBridge : inTauri() ? tauriBotsBridge() : null, notify: (text) => { notifyWhenReady(text); } });
+  /* where bots work (ADR-0067): the host's places, for Settings and a bot's "Works on" row */
+  const places = inTauri() ? placesSource({
+    list: () => commands.placesList(), addServer: (n, h, p, u, k, f) => commands.placeAddServer(n, h, p, u, k, f), checkServer: (a) => commands.serverCheck(a), addEngine: (n, a, k) => commands.serverAddEngine(n, a, k), installPlugin: (id) => commands.serverInstallPlugin(id), rekey: (id, k) => commands.serverRekey(id, k), serverRoster: (id) => commands.serverRoster(id), trust: (id, fp) => commands.placeTrustHostkey(id, fp),
+    test: (id) => commands.placeTest(id), remove: (id, m) => commands.placeRemove(id, m), setBotPlace: (n, p) => commands.botSetPlace(n, p), setDefault: (id) => commands.placesSetDefault(id), installRuntime: () => commands.placeInstallRuntime(), checkRuntime: () => commands.placeCheckRuntime(), botState: (n) => commands.botPlaceState(n), useDefault: (n) => commands.botUseDefault(n), setProject: (n, f) => commands.botSetProject(n, f),
+    onChanged: (cb) => listenHost(events.placeChangedEvent, cb)
+  }) : null;
+  const liveBots = createLiveBots({ client, now, rules: rulesDeps, remote: () => remoteRoster(places), ...(opts.linkTo ? { linkTo: opts.linkTo } : {}), ...(opts.botsPollMs !== undefined ? { pollMs: opts.botsPollMs } : {}), bridge: opts.botsBridge !== undefined ? opts.botsBridge : inTauri() ? tauriBotsBridge() : null, notify: (text) => { notifyWhenReady(text); } });
   Object.assign(details.unavailable, liveBots.unavailable);
   const liveGroups = createLiveGroups({ client, bots: () => liveBots.source.snapshot().bots, now, bridge: opts.roomsBridge !== undefined ? opts.roomsBridge : inTauri() ? tauriRoomsBridge() : null, ...(opts.botsPollMs !== undefined ? { pollMs: opts.botsPollMs } : {}) });
   const liveStore = createLiveStore({ bridge: opts.storeBridge !== undefined ? opts.storeBridge : inTauri() ? tauriStoreBridge() : null, plugin: (method, params) => client.requestRaw('plugin.boopis.' + method, params) });
@@ -894,12 +900,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     onPlaceChanged: (cb) => listenHost(events.placeChangedEvent, cb),
     onProposing: (cb) => listenHostWith(events.proposeProgressEvent, cb)
   }) : Promise.resolve(null);
-  /* where bots work (ADR-0067): the host's places, for Settings and a bot's "Works on" row */
-  const places = inTauri() ? placesSource({
-    list: () => commands.placesList(), addServer: (n, h, p, u, k, f) => commands.placeAddServer(n, h, p, u, k, f), checkServer: (a) => commands.serverCheck(a), addEngine: (n, a, k) => commands.serverAddEngine(n, a, k), installPlugin: (id) => commands.serverInstallPlugin(id), rekey: (id, k) => commands.serverRekey(id, k), serverBots: (id) => commands.serverBots(id), trust: (id, fp) => commands.placeTrustHostkey(id, fp),
-    test: (id) => commands.placeTest(id), remove: (id, m) => commands.placeRemove(id, m), setBotPlace: (n, p) => commands.botSetPlace(n, p), setDefault: (id) => commands.placesSetDefault(id), installRuntime: () => commands.placeInstallRuntime(), checkRuntime: () => commands.placeCheckRuntime(), botState: (n) => commands.botPlaceState(n), useDefault: (n) => commands.botUseDefault(n), setProject: (n, f) => commands.botSetProject(n, f),
-    onChanged: (cb) => listenHost(events.placeChangedEvent, cb)
-  }) : null;
   const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined);
   void ready.then(() => enableRules(rulesDeps, later));
   const flag = readFlag('feedforward');

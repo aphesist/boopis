@@ -1,6 +1,8 @@
 /* Where bots work, on the desktop host (ADR-0067): the host's `places_list`, `place_add_server`, `place_trust_hostkey`, `place_test`,
    `place_remove` and `bot_set_place`, and its `place-changed-event`, as the data seam's PlacesSource. The host's JSON is read here and
    nothing is invented: a field the host did not send is left empty. */
+import type { ProfileRow } from '../../vendor/hermes-shared/gateway-contract.generated';
+import { isArchived, type PluginBot } from './map-bots';
 import type { BotPlace, Place, PlacesSource } from '../../data/places';
 import { store } from '../../data/store';
 
@@ -15,7 +17,7 @@ export interface PlacesDeps {
   addEngine(name: string, address: string, key: string): Promise<unknown>;
   installPlugin(id: string): Promise<unknown>;
   rekey(id: string, key: string): Promise<unknown>;
-  serverBots(id: string): Promise<unknown>;
+  serverRoster(id: string): Promise<unknown>;
   trust(id: string, fingerprint: string): Promise<unknown>;
   test(id: string): Promise<unknown>;
   remove(id: string, moveBots: boolean): Promise<unknown>;
@@ -102,7 +104,12 @@ export function placesSource(d: PlacesDeps): PlacesSource {
       return { address: a, engine: str(o['engine']) ?? '' };
     },
     rekey: (id, key) => one(() => d.rekey(id, key)),
-    serverBots: async (id) => { try { const got = await d.serverBots(id); return Array.isArray(got) ? got.filter((b): b is string => typeof b === 'string') : []; } catch (e) { throw why(e); } },
+    serverRoster: async (id) => {
+      let got: unknown;
+      try { got = await d.serverRoster(id); } catch (e) { throw why(e); }
+      const o = (got && typeof got === 'object' ? got : {}) as Obj;
+      return { profiles: Array.isArray(o['profiles']) ? o['profiles'] : [], bots: Array.isArray(o['bots']) ? o['bots'] : [] };
+    },
     addEngine: (name, address, key) => one(() => d.addEngine(name, address, key)),
     installPlugin: async (id) => { try { await d.installPlugin(id); } catch (e) { throw why(e); } void refresh(); },
     trust: (id, fp) => one(() => d.trust(id, fp)),
@@ -116,4 +123,19 @@ export function placesSource(d: PlacesDeps): PlacesSource {
     useDefault: (name) => bot(() => d.useDefault(name), true),
     setProject: (name, folder) => bot(() => d.setProject(name, folder), true)
   };
+}
+
+/** the bots of every server you rent that answers, each named `server-<slug>/<profile>` as the roster keeps them; a server that is down adds none */
+export async function remoteRoster(src: PlacesSource | null): Promise<{ row: ProfileRow; plugin: PluginBot | undefined }[]> {
+  if (!src) return [];
+  const got = await Promise.all(src.list.get().filter((p) => p.engine && p.state !== 'key').map(async (p) => {
+    try {
+      const r = await src.serverRoster(p.id), own = new Map((r.bots as PluginBot[]).map((b) => [b.name, b]));
+      return (r.profiles as ProfileRow[]).filter((x) => !x.is_default && x.name !== 'default' && !isArchived(x.name, own.get(x.name))).map((x) => {
+        const id = p.id + '/' + x.name, o = own.get(x.name);
+        return { row: { ...x, name: id, display_name: (x.display_name ?? '').trim() || x.name }, plugin: o ? { ...o, name: id } : undefined };
+      });
+    } catch { return []; }
+  }));
+  return got.flat();
 }

@@ -639,10 +639,10 @@ export const commands = {
 	serverAddEngine: (name: string, address: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_add_engine", { name, address, key }, options),
 	/**  Put boopis on a server, or update it: not built yet, always `hx.places.refused` (spec question 12). */
 	serverInstallPlugin: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_install_plugin", { id }, options),
-	/**  The bots on a server that runs the engine, by name. */
-	serverBots: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("server_bots", { id }, options),
 	/**  Give a server whose key was refused a new one: tried, kept in the secret store, and the parked link asked to dial again. */
 	serverRekey: (id: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_rekey", { id, key }, options),
+	/**  The roster of a server that runs the engine: `{profiles, bots}` as its engine and its plugin report them. */
+	serverRoster: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_roster", { id }, options),
 	/**
 	 *  Make `place` where the bot `name` works: written into the bot's own engine configuration, from its next new conversation.
 	 *  A server is tested first and must pass; the container's image is fetched first when it is not here. A governed bot may work

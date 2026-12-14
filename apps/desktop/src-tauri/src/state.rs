@@ -92,6 +92,15 @@ impl Hubs {
             .filter(|p| !p.is_empty() && *p != "default")
             .unwrap_or("default")
             .to_owned();
+        // a bot of a server you rent is `server-<slug>/<profile>`: the server's one gateway serves all its profiles
+        if let Some((base, _)) = key.split_once('/') {
+            let (_, hub) = self.hub_for(Some(base))?;
+            self.by_profile
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(key.clone(), hub.clone());
+            return Ok((key, hub));
+        }
         let mut hubs = self
             .by_profile
             .lock()
@@ -162,6 +171,23 @@ impl Hubs {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(id, profile_key);
+    }
+
+    /// Send a frame on a connection; one opened for a server's bot (`server-<slug>/<profile>`) names that profile in each request.
+    pub async fn send(&self, id: ConnectionId, mut frame: serde_json::Value) -> Result<()> {
+        let hub = self.route(id)?;
+        let key = self
+            .index
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&id)
+            .cloned();
+        let bot = key
+            .as_ref()
+            .and_then(|k| k.split_once('/'))
+            .map(|(_, b)| b.to_owned());
+        crate::gateway::frame::name_profile(&mut frame, bot.as_ref());
+        hub.send(id, frame).await
     }
 
     /// Forget a connection and return its proxy.
@@ -251,6 +277,17 @@ mod tests {
     use super::*;
     use crate::hermes::Environment;
 
+    struct Nowhere;
+    #[async_trait::async_trait]
+    impl crate::endpoint::Endpoint for Nowhere {
+        fn kind(&self) -> crate::endpoint::EndpointKind {
+            crate::endpoint::EndpointKind::Remote
+        }
+        async fn connect(&self) -> Result<crate::gateway::link::GatewayConn> {
+            Err(Error::Unavailable("test".into()))
+        }
+    }
+
     fn hubs() -> Hubs {
         let env = Environment {
             hermes_home: Some("/nonexistent".into()),
@@ -287,16 +324,6 @@ mod tests {
 
     #[tokio::test]
     async fn a_server_key_gets_the_servers_endpoint_not_a_local_profile() {
-        struct Nowhere;
-        #[async_trait::async_trait]
-        impl crate::endpoint::Endpoint for Nowhere {
-            fn kind(&self) -> crate::endpoint::EndpointKind {
-                crate::endpoint::EndpointKind::Remote
-            }
-            async fn connect(&self) -> Result<crate::gateway::link::GatewayConn> {
-                Err(Error::Unavailable("test".into()))
-            }
-        }
         let asked = Arc::new(Mutex::new(Vec::new()));
         let seen = asked.clone();
         let h = hubs().with_engines(Arc::new(move |id| {
@@ -308,5 +335,18 @@ mod tests {
         assert_eq!(key, "server-build-box");
         h.hub_for(Some("nina")).unwrap();
         assert_eq!(*asked.lock().unwrap(), ["server-build-box", "nina"]);
+    }
+
+    #[tokio::test]
+    async fn a_bot_of_a_server_shares_the_servers_one_hub() {
+        let h = hubs().with_engines(Arc::new(|id| {
+            (id == "server-build-box")
+                .then(|| Arc::new(Nowhere) as Arc<dyn crate::endpoint::Endpoint>)
+        }));
+        let (k1, a) = h.hub_for(Some("server-build-box/iris")).unwrap();
+        let (_, b) = h.hub_for(Some("server-build-box/moss")).unwrap();
+        let (_, whole) = h.hub_for(Some("server-build-box")).unwrap();
+        assert_eq!(k1, "server-build-box/iris");
+        assert!(Arc::ptr_eq(&a, &b) && Arc::ptr_eq(&a, &whole));
     }
 }

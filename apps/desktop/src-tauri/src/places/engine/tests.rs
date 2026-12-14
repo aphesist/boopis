@@ -46,8 +46,8 @@ impl Servers for Fake {
             )),
         }
     }
-    async fn bots(&self, _origin: &Origin, _key: &AccessKey) -> Result<Vec<String>> {
-        Ok(vec!["iris".into()])
+    async fn roster(&self, _origin: &Origin, _key: &AccessKey) -> Result<Value> {
+        Ok(serde_json::json!({"profiles": [{"name": "iris"}], "bots": []}))
     }
     async fn approvals(&self, _origin: &Origin, _key: &AccessKey) -> Result<Option<i64>> {
         Ok(*self.timeout.lock().unwrap())
@@ -184,10 +184,6 @@ async fn current_and_old_plugins_say_so_and_install_changes_nothing() {
     assert_eq!(
         Record::load(&root).engines[0].plugin.as_deref(),
         Some("0.0.1")
-    );
-    assert_eq!(
-        places.engine_bots(&root, "server-build-box").await.unwrap(),
-        ["iris"]
     );
 }
 
@@ -326,4 +322,19 @@ fn only_the_timeout_key_is_written() {
         serde_json::json!({"config": {"approvals": {"timeout": 77}}})
     );
     assert!(!sent[0].1.contains(KEY));
+}
+
+#[tokio::test]
+async fn the_roster_of_a_server_is_read_with_its_key_from_the_store() {
+    let (places, root, _s, _t) = places_with(fixture(), Fake::with(Ok(Some("0.1.0".into()))));
+    places
+        .add_engine(&root, "build-box", "build-box.example.org", KEY, "0.1.0")
+        .await
+        .unwrap();
+    let got = places
+        .engine_roster(&root, "server-build-box")
+        .await
+        .unwrap();
+    assert_eq!(got["profiles"][0]["name"], "iris");
+    assert!(places.engine_roster(&root, "server-nowhere").await.is_err());
 }

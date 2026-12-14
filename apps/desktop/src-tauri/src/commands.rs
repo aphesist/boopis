@@ -432,8 +432,7 @@ pub async fn gateway_send(
     connection_id: u32,
     frame: Json,
 ) -> std::result::Result<(), HostError> {
-    let hub = state.hubs.route(connection_id)?;
-    Ok(hub.send(connection_id, frame.0).await?)
+    Ok(state.hubs.send(connection_id, frame.0).await?)
 }
 
 /// The page took one delivery of frames on this connection (`FrameSink::acks`): the host may send the next.

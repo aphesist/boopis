@@ -43,7 +43,7 @@ export interface BotsDeps {
   client: GatewayClient;
   /** a teammate's own link (Hermes binds a ticket to one profile); the desktop app's is the host's `connect(profile)` */
   linkTo?: (profile: string) => Promise<GatewayClient>;
-  now?: () => Date;
+  remote?: () => Promise<readonly { row: ProfileRow; plugin: PluginBot | undefined }[]>; now?: () => Date; // remote: a server's bots
   /** how often the roster is read again while the window is visible; null: never (tests) */
   pollMs?: number | null;
   /** the host's bot commands (the desktop app's); without them a bot is the bare profile the engine made */
@@ -206,12 +206,12 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       (isUnknownMethod(e) ? log.info : log.warn)('profiles.list failed', e);
       return;
     }
-    ownRecords = await readOwn();
+    ownRecords = await readOwn(); const remote = await (deps.remote?.() ?? Promise.resolve([])).catch(() => []); for (const x of remote) if (x.plugin) ownRecords.set(x.row.name, x.plugin);
     profileNames = new Set(rows.map((r) => r.name));
     defaultHome = rows.find((r) => r.is_default)?.path ?? defaultHome;
     const mine = rows.filter((r) => !r.is_default && r.name !== 'default');
     /* a bot being discarded is already gone from the list (`discard`): a read that still sees its profile does not bring it back */
-    const live = mine.filter((r) => !isArchived(r.name, ownRecords.get(r.name)) && !discarding.has(r.name));
+    const live = [...mine.filter((r) => !isArchived(r.name, ownRecords.get(r.name)) && !discarding.has(r.name)), ...remote.map((x) => x.row)];
     const gone = new Set([...recs.keys()].filter((id) => !live.some((r) => r.name === id)));
     const hadBefore = new Set(recs.keys());
     for (const row of live) {
@@ -229,7 +229,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     }
     /* a bot that appears while the app runs, made anywhere else (the engine's own CLI, another client): given what its
        home needs once, like one made here (ADR-0042); one after another, so the host restarts the gateway once at most */
-    const appeared = rosterSeen ? live.filter((row) => !hadBefore.has(row.name) && !preparing.has(row.name)).map((row) => row.name) : [];
+    const appeared = rosterSeen ? live.filter((row) => !row.name.includes('/') && !hadBefore.has(row.name) && !preparing.has(row.name)).map((row) => row.name) : [];
     rosterSeen = true;
     if (appeared.length) void track((async () => { for (const id of appeared) await prepare(id, true); })());
     for (const id of gone) { recs.delete(id); chat.forget(id); events.emit({ type: 'bot-archived', id }); void closeLink(id); }
@@ -264,7 +264,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       const release = await slot();
       try {
         const before = toBot(r);
-        try {
+        if (!id.includes('/')) try {
           const d = await client.request('profiles.describe', { name: id }) as ProfilesDescribeResult;
           r.detail = { ...capabilitiesFrom(d), soul: ownSoul(d.soul), model: d.model?.default ?? null, provider: d.model?.provider ?? null, role: d.description ?? null };
           delete r.notes['detail'];

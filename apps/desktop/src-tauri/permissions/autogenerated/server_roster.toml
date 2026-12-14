@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-server-roster"
+description = "Enables the server_roster command without any pre-configured scope."
+commands.allow = ["server_roster"]
+
+[[permission]]
+identifier = "deny-server-roster"
+description = "Denies the server_roster command without any pre-configured scope."
+commands.deny = ["server_roster"]
