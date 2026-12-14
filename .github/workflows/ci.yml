@@ -7,6 +7,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      desktop_image:
+        description: "Run the e2e job's container tests on the desktop sandbox image (several GB), which also runs the screen test"
+        type: boolean
+        default: false
       dictation_all_os:
         description: "Also build and test dictation (whisper.cpp, the microphone crate, the recording through the real speech model) on Windows and macOS"
         type: boolean
@@ -409,6 +413,36 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends openssh-server || { sudo apt-get update && sudo apt-get install -y --no-install-recommends openssh-server; }
           sudo systemctl stop ssh || true
+      # The bot's computer (docs/specs/bots-computer.md, phases 1 to 3) runs against this runner's own Docker. The tool-call
+      # and take-over tests need only a shell in the container, so a push or a pull request uses a small image; the screen
+      # test needs the display and skips on it. A manual run with `desktop_image` ticked uses the host's own image (the
+      # desktop sandbox image, `places::IMAGE`) and so also runs the screen test.
+      - name: the container image of the bot's computer
+        id: image
+        run: |
+          if [ "${{ inputs.desktop_image }}" = "true" ]; then
+            name=$(sed -n 's/^pub const IMAGE: &str = "\(.*\)";/\1/p' apps/desktop/src-tauri/src/places/mod.rs)
+          else
+            name=python:3.11-slim
+          fi
+          test -n "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "HX_E2E_CONTAINER_IMAGE=$name" >> "$GITHUB_ENV"
+          echo "HX_E2E_REQUIRE_DOCKER=1" >> "$GITHUB_ENV"
+      - name: the container image, from the job's cache or pulled once
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/container-image.tar
+          key: container-image-${{ steps.image.outputs.name }}
+      - name: load or pull the container image
+        run: |
+          if [ -f "$RUNNER_TEMP/container-image.tar" ]; then
+            time docker load -i "$RUNNER_TEMP/container-image.tar"
+          else
+            time docker pull "$HX_E2E_CONTAINER_IMAGE"
+            docker save -o "$RUNNER_TEMP/container-image.tar" "$HX_E2E_CONTAINER_IMAGE"
+          fi
+          docker image ls "$HX_E2E_CONTAINER_IMAGE"
       - name: the plugin's end-to-end suite, and the sandbox tests that need Hermes's modules
         working-directory: plugins/boopis
         env:

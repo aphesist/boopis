@@ -114,9 +114,9 @@ def connect(stack: HermesStack, profile: str | None = None) -> GatewayClient:
     return gw
 
 
-def make_bot(stack: HermesStack, name: str) -> None:
-    """``profiles.create``, then ``bots::prepare``'s steps (as ``test_onboarding_e2e`` runs them), then a tier that asks
-    before any command, written through the plugin's own ``bots.write``."""
+def make_bot(stack: HermesStack, name: str, commands: str = "ask") -> None:
+    """``profiles.create``, then ``bots::prepare``'s steps (as ``test_onboarding_e2e`` runs them), then the tier for
+    commands (asks by default), written through the plugin's own ``bots.write``."""
     root = connect(stack)
     try:
         made = root.result(
@@ -140,7 +140,7 @@ def make_bot(stack: HermesStack, name: str) -> None:
     try:
         root.result(
             "plugin.boopis.bots.write",
-            {"name": name, "settings": {"gov": "ungoverned"}, "approvals": {"commands": "ask"}},
+            {"name": name, "settings": {"gov": "ungoverned"}, "approvals": {"commands": commands}},
             timeout=60,
         )
     finally:
