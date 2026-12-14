@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
+from ..control import guide as screen_guide
 from ..util.log import get_logger
 from . import defaults, engine_config, guides, homes, main, store
 from .cli import HermesCli
@@ -112,6 +113,10 @@ class BotService:
         if homes.is_archived_name(name):
             raise BotRefusedError("an archived teammate is read only; restore it first")
         answer: dict[str, Any] = {"skill": guides.NAME, "version": guides.VERSION, "written": guides.install(path)}
+        if engine_config.backend_of(path) == "docker":  # a bot with a screen learns how to ask for the person
+            answer["screen_skill"] = {"skill": screen_guide.NAME, "written": screen_guide.install(path)}
+        elif screen_guide.remove(path):
+            answer["screen_skill"] = {"skill": screen_guide.NAME, "removed": True}
         if main.is_main(path):  # the main bot keeps its own skill current too (ADR-0066)
             answer["main_skill"] = {
                 "skill": main.SKILL_NAME,
