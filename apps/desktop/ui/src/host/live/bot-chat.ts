@@ -14,12 +14,14 @@
 import { cardWords, ruleCard, ruleChoice } from './rules';
 import { logger } from '../../core/log';
 import type { BotDecision, BotsEvent } from '../../data/provider';
-import type { ApprovalMessage, FileMessage, NoteMessage, TextMessage, ThreadMessage, ToolMessage } from '../../data/types';
+import type { ApprovalMessage, NoteMessage, TextMessage, ThreadMessage, ToolMessage } from '../../data/types';
 import type { TranscriptMessage } from '../../vendor/hermes-shared/gateway-contract.generated';
 import type { GatewayClient, GatewayEvent } from '../gateway';
 import { clock } from '../map';
 import { turnFailedWords } from './turn-failed';
 import { heldCall } from './holds';
+import { createBotAsk } from './bot-ask';
+import { FILE_TOOLS, SHELL, failedWhy, fileOf } from './chat-rows';
 import { refusalWords, toolTitle, toolWords } from '../../data/tool-words';
 
 const log = logger('bot-chat');
@@ -77,27 +79,8 @@ export function threadFrom(rows: readonly TranscriptMessage[], botId: string, pr
   return out;
 }
 
-/** the tools whose row leads with the terminal's glyph, and those that write a file (a written file is its card) */
-const SHELL = new Set(['terminal', 'process', 'execute_code']);
 /** how long the answer on a rule's card stands for the engine's own card of the same call */
 const GRANT_MS = 60_000;
-const FILE_TOOLS = new Set(['write_file', 'patch']);
-const baseName = (path: string): string => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
-/** a written file as its card: its name and one line about it ("41 lines", "+12 −3"); null when the engine did not say which file */
-function fileOf(p: Record<string, unknown>, target: string): Pick<FileMessage, 'name' | 'meta'> | null {
-  const args = (p['args'] && typeof p['args'] === 'object' ? p['args'] : {}) as Record<string, unknown>;
-  const path = str(args['path']) || str(args['file_path']) || target;
-  if (!path) return null;
-  const content = str(args['content']), diff = str(p['inline_diff']);
-  const lines = (sign: string): number => diff.split('\n').filter((l) => l.startsWith(sign) && !l.startsWith(sign.repeat(3))).length;
-  const meta = content ? content.split('\n').length + (content.split('\n').length === 1 ? ' line' : ' lines') : diff ? '+' + lines('+') + ' −' + lines('-') : '';
-  return { name: baseName(path), meta };
-}
-/** why a call failed, in one line: the engine's own summary when it is short, else nothing more than that it failed */
-function failedWhy(p: Record<string, unknown>): string {
-  const said = (str(p['summary']) || '').replace(/\s+/g, ' ').trim();
-  return said && said.length <= 60 ? said : '';
-}
 
 export function createBotChat(deps: ChatDeps) {
   const chats = new Map<string, Chat>();
@@ -112,6 +95,10 @@ export function createBotChat(deps: ChatDeps) {
   const t = (): string => clock(deps.now());
   const add = (botId: string, c: Chat, m: ThreadMessage, streaming = false): void => { c.thread.push(m); deps.emit({ type: 'message', botId, message: m, streaming }); };
   const note = (botId: string, c: Chat, text: string): void => { const m: NoteMessage = { kind: 'note', id: nextId('n'), who: 'app', t: t(), text }; add(botId, c, m); };
+  const ask = createBotAsk({
+    link: (b) => deps.link(b), show: (b, m) => { add(b, chat(b), m); }, now: t, session: (b) => { const c = chats.get(b); return c?.gw ? { gw: c.gw, generation: c.generation } : null; },
+    change: (b, m) => { const c = chat(b), i = c.thread.findIndex((x) => x.id === m.id); if (i >= 0) { c.thread[i] = m; deps.emit({ type: 'message-replaced', botId: b, message: m }); } }
+  });
   const bind = (botId: string, c: Chat, gw: string, stored: string | null): void => { if (c.gw) byGw.delete(c.gw); c.gw = gw; c.stored = stored ?? gw; byGw.set(gw, botId); };
 
   /* ───────── the user's side ───────── */
@@ -157,6 +144,7 @@ export function createBotChat(deps: ChatDeps) {
   /* The same answers the dock sends (host/live/rules.ts `ruleChoice`): `turn` is the engine's `session`, `always` is `once`
      and then the drafted exception kept as a draft; anything unknown is a denial (fail closed). */
   function decide(botId: string, messageId: string, answer: BotDecision): void {
+    if (ask.has(messageId)) { ask.answer(botId, messageId, answer === 'denied' ? 'skip' : 'done').catch((e: unknown) => { note(botId, chat(botId), 'Your answer did not reach ' + botId + ': ' + why(e)); }); return; }   /* a bot's ask for its screen: Skip is denied, "I'm done" is approved */
     const c = chats.get(botId);
     const m = c?.thread.find((x): x is ApprovalMessage => x.kind === 'approval' && x.id === messageId);
     const route = c?.approvals.get(messageId);
@@ -228,6 +216,7 @@ export function createBotChat(deps: ChatDeps) {
     const c = chat(botId);
     const p = (ev.payload ?? {}) as Record<string, unknown>;
     if (typeof ev.execution_generation === 'number') c.generation = ev.execution_generation;
+    if (ev.type.startsWith('clarify.') && ask.event(botId, ev)) return true;   /* a bot asking for its screen (bot-ask.ts); another clarify is not drawn here */
     /* the reply is running from its first frame; its bubble is drawn with its first words (no empty capsule, QA D7) */
     const start = (): Run => {
       if (c.running) return c.running;
@@ -307,7 +296,7 @@ export function createBotChat(deps: ChatDeps) {
         for (const said of r.said) { const at = text.indexOf(said.trim()); if (at >= 0 && !text.slice(0, at).trim()) text = text.slice(at + said.trim().length).replace(/^\s+/, ''); }
         if (!r.id && r.said.length && !text.trim()) text = '';
         const outcome = typeof p['outcome'] === 'string' ? p['outcome'] : 'completed';
-        c.running = null;
+        c.running = null; ask.ended(botId);
         for (const [call, m] of c.tools) { c.tools.delete(call); replace({ ...m, state: 'done' }); }   /* a call the engine never closed */
         deps.emit({ type: 'run', botId, running: false });
         deps.live(botId, null);
@@ -392,7 +381,7 @@ export function createBotChat(deps: ChatDeps) {
     const c = chat(botId);
     if (c.running || c.busy) return;
     if (c.gw) byGw.delete(c.gw);
-    c.gw = null; c.stored = null; c.thread = []; c.approvals.clear(); c.tools.clear();
+    c.gw = null; c.stored = null; c.thread = []; c.approvals.clear(); c.tools.clear(); ask.forget(botId);
     deps.emit({ type: 'thread', botId, messages: [] });
   }
 
@@ -404,7 +393,7 @@ export function createBotChat(deps: ChatDeps) {
     /** the folder the bot's session works in, when the engine has said */
     workspace: (botId: string): string | null => chats.get(botId)?.cwd ?? null,
     /** a bot that went (archived, deleted): nothing of it is kept */
-    forget(botId: string): void { const c = chats.get(botId); if (c?.gw) byGw.delete(c.gw); chats.delete(botId); }
+    forget(botId: string): void { const c = chats.get(botId); if (c?.gw) byGw.delete(c.gw); chats.delete(botId); ask.forget(botId); }
   };
 }
 export type BotChat = ReturnType<typeof createBotChat>;

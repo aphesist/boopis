@@ -3,7 +3,13 @@
 const active = new Set<string>();
 const waiting = new Map<string, Array<() => void>>();
 
+type Say = 'taken' | 'done';
+const heard: Record<Say, Set<(bot: string) => void>> = { taken: new Set(), done: new Set() };
+
 export const holds = {
+  /** the host said the person has the screen (`taken`), or the person handed it back (`done`): not when it was lost or left */
+  on(say: Say, fn: (bot: string) => void): () => void { heard[say].add(fn); return () => { heard[say].delete(fn); }; },
+  say(say: Say, bot: string): void { for (const fn of heard[say]) fn(bot); },
   /** the person has the bot's screen */
   begin(bot: string): void { active.add(bot); },
   /** the person no longer has it: every call waiting at the gate goes ahead */
@@ -12,6 +18,8 @@ export const holds = {
     for (const answer of waiting.get(bot) ?? []) answer();
     waiting.delete(bot);
   },
+  /** the person has the bot's screen now */
+  has: (bot: string): boolean => active.has(bot),
   /** a call waits at the gate: answered when the take over ends, now if it already has */
   wait(bot: string, answer: () => void): void {
     if (!active.has(bot)) { answer(); return; }

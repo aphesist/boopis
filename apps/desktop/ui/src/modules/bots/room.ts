@@ -8,6 +8,7 @@ import { emit } from '../../core/bus';
 import { cap1, el, reduced } from '../../core/dom';
 import { setState, state } from '../../core/state';
 import { openDraft } from './rule-route';
+import { askRow } from './ask';
 import { botState, copyText as copyToClipboard, keepPlace, kit, lookOf, markdown, modelMark, orbHtml, repaintLook, scrollClass } from '@boopis/ui';
 import { bubbleOf, placeActs, turnActs, turnBody, turnEntry } from './turn';
 import type { AskAnswer, MarkdownCtx } from '@boopis/ui';
@@ -199,7 +200,7 @@ const ctx = (): MarkdownCtx => ({ ...mentionCtx(S.bots.map((x) => ({ ...x, id: x
 const rootsOf = (id: string): string[] => { const w = data().bots.workspace?.(id); return w ? [w] : []; };
 function msgContent(b: Bot, m: ThreadMessage): HTMLElement {
   if (m.kind === 'note') { const line = kit.systemLine({ text: m.text }); line.setAttribute('role', 'status'); line.classList.add('bt-note'); return line; }   /* what the app says in the thread: the kit's SystemLine */
-  if (m.kind === 'approval') return renderCard(b, m);
+  if (m.kind === 'approval') return renderCard(b, m); if (m.kind === 'ask') return askRow(b, m);   /* a bot asking for its screen: ask.ts */
   /* what the bot did, one row each: a tool call (its name, what it was called on) and a file it wrote or handed over */
   if (m.kind === 'tool') return kit.toolRow({ variant: 'bot', tool: m.tool, target: m.target, ...(m.shell ? { icon: 'terminal' } : {}), ...(m.steps ? { steps: m.steps, open: m.steps.some((x) => x.state === 'now') } : {}),
     /* running, done, or what became of a call that failed or never ran, with why (QA B1, D3) */
@@ -212,8 +213,7 @@ function msgContent(b: Bot, m: ThreadMessage): HTMLElement {
     return card;
   }
   if (m.who === 'you') { const r = el('p', { class: 'bt-request' }); r.innerHTML = markdown.plain(m.text, ctx()); return r; }
-  const md = markdown(m.text, ctx());
-  void resolvePaths(md, rootsOf(m.who === 'you' ? b.id : (bot(m.who)?.id ?? b.id)));
+  const md = markdown(m.text, ctx()); void resolvePaths(md, rootsOf(m.who === 'you' ? b.id : (bot(m.who)?.id ?? b.id)));
   return md;
 }
 /** a text message in the kit's Bubble: yours in this bot's derived fill (its own chat, 18.1), the bot's on --bubble-agent */
@@ -319,7 +319,7 @@ export function focusConversation(): void {
 }
 export const allTurns = turns;
 function turnText(t: HTMLElement): string {
-  return (ENTRY.get(t)?.msgs ?? []).map((m) => (m.kind === 'approval' ? '> ' + (m.data.title || 'approval') : m.kind === 'tool' ? m.tool + ' ' + m.target : m.kind === 'file' ? m.name : m.kind === 'note' ? '' : m.text)).join('\n\n');
+  return (ENTRY.get(t)?.msgs ?? []).map((m) => (m.kind === 'approval' ? '> ' + (m.data.title || 'approval') : m.kind === 'tool' ? m.tool + ' ' + m.target : m.kind === 'file' ? m.name : m.kind === 'note' ? '' : m.kind === 'ask' ? m.ask : m.text)).join('\n\n');
 }
 function turnKeys(e: KeyboardEvent): void {
   const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]');

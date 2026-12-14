@@ -2,7 +2,7 @@
    mock-data.ts today and the live provider (Hermes gateway and the boopis plugin's streams) fills the same
    shapes later. A field that is `null` is unknown and the UI shows it as unknown (AGENTS.md invariant 5). */
 import type { ThreadLine } from './session-s0';
-
+import type { AskMessage } from './ask';
 export interface User { name: string; initials: string }
 /** the boopis bot is the engine's own (the default profile): drawn in the theme's ink, and never one of the person's own bots */
 export const BOOPIS_ID = 'boopis';
@@ -142,7 +142,7 @@ export interface ToolMessage {
 }
 /** a file the bot wrote or handed over: its name and one line about it ("41 lines, 2.1 KB") */
 export interface FileMessage { kind: 'file'; id: string; who: string; t: string; name: string; meta: string }
-export type ThreadMessage = TextMessage | ApprovalMessage | NoteMessage | ToolMessage | FileMessage;
+export type ThreadMessage = TextMessage | ApprovalMessage | NoteMessage | ToolMessage | FileMessage | AskMessage;
 
 /* ───────── bot groups (team chat) ───────── */
 /** one member of a group: a bot, by the profile it is. `handle` is what `@` names in a message */

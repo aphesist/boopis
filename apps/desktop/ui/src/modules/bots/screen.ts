@@ -7,7 +7,7 @@ import type { Bot, ScreenSession, ScreenShows } from '../../data';
 
 const WORDS: Record<ScreenShows, string> = { live: 'Awake', connecting: 'Starting', idle: 'No screen yet', asleep: 'Asleep', off: 'Off' };
 /** the kit's Screen has four faces: a screen not started yet is drawn as off, and says so */
-const face = (s: ScreenShows): { shows: 'live' | 'connecting' | 'asleep' | 'off'; note?: string } => (s === 'idle' ? { shows: 'off', note: 'No screen yet' } : { shows: s });
+export const face = (s: ScreenShows): { shows: 'live' | 'connecting' | 'asleep' | 'off'; note?: string } => (s === 'idle' ? { shows: 'off', note: 'No screen yet' } : { shows: s });
 const EVERY = 2000;
 
 interface Held { session: ScreenSession; shows: ScreenShows; starting: boolean; picture: string | null; off: () => void; timer: ReturnType<typeof setInterval> }
@@ -17,7 +17,7 @@ let repaint: (() => void) | null = null;
 let checked: (() => void) | null = null;
 let current: string | null = null;
 
-const label = (b: { name: string }): string => b.name + '’s computer';
+export const label = (b: { name: string }): string => b.name + '’s computer';
 const tell = (): void => { repaint?.(); };
 
 function ask(id: string): void {

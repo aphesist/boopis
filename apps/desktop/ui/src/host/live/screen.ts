@@ -66,6 +66,7 @@ export function screenSource(d: ScreenDeps): ScreenSource {
     const drop = (): void => { viewer?.close(); viewer = null; channel = null; holder.replaceChildren(); };
     /* the person has the screen or not: the viewer's hands follow; the bot's waiting calls are let go when it ends */
     const hands = (on: boolean): void => {
+      if (on && !control.get()) holds.say('taken', bot);
       control.set(on);
       viewer?.hands?.(on);
       if (on) holds.begin(bot); else holds.end(bot);
@@ -94,7 +95,7 @@ export function screenSource(d: ScreenDeps): ScreenSource {
         holds.begin(bot);
         try { await d.takeOver(t); } catch (e) { if (!control.get()) holds.end(bot); throw words(e); }
       },
-      async handBack() { if (token) await d.handBack(token).catch((e: unknown) => { throw words(e); }); hands(false); },
+      async handBack() { if (token) await d.handBack(token).catch((e: unknown) => { throw words(e); }); hands(false); holds.say('done', bot); },
       end: () => { ended = true; drop(); if (control.get() || token) hands(false); if (token) void d.stop(token).catch(() => undefined); }
     };
   };

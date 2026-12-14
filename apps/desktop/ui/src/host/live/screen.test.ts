@@ -145,6 +145,22 @@ describe('taking control of a bot\'s screen', () => {
     expect(log.viewers[1]?.hands).toEqual([true, false]);
     s.release();
   });
+  it('tells the bot once when the person has the screen, and that they handed it back only when they did', async () => {
+    const heard: string[] = [];
+    const offs = [holds.on('taken', (b) => heard.push('taken ' + b)), holds.on('done', (b) => heard.push('done ' + b))];
+    const { src, say } = rig();
+    const s = src.open('iris');
+    await tick();
+    say({ kind: 'control', in_control: true, why: 'taken' });
+    say({ kind: 'control', in_control: true, why: 'taken' });
+    say({ kind: 'control', in_control: false, why: 'lost' });
+    expect(heard).toEqual(['taken iris']);   /* losing it is not the person saying they are done */
+    say({ kind: 'control', in_control: true, why: 'taken' });
+    await s.handBack();
+    expect(heard).toEqual(['taken iris', 'taken iris', 'done iris']);
+    for (const off of offs) off();
+    s.release();
+  });
   it('lets the bot\'s waiting calls go when the take over ends, however it ends, and not before', async () => {
     const answered: string[] = [];
     const { src, say } = rig();

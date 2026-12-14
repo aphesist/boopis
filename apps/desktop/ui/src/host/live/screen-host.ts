@@ -6,6 +6,7 @@ import { logger } from '../../core/log';
 import { commands } from '../bindings';
 import type { GatewayClient } from '../gateway';
 import { keepWaiting } from './holds';
+import { sweepHeld } from './holds-sweep';
 import type { Viewer, Wire } from './screen';
 import { screenSource } from './screen';
 
@@ -15,6 +16,9 @@ export function liveScreen(request: (method: string, params: Record<string, unkn
   const listening = new Map<string, () => void>();
   const live = new Set<string>();
   const log = logger('screen-host');
+  /* a window that died while holding a bot: its held cards are let go; asked again once if the engine was not there yet */
+  const sweep = (again: boolean): void => { if (linkTo) void sweepHeld(request, linkTo).catch((e: unknown) => { log.debug('held calls were not looked for', e); if (again) setTimeout(() => { sweep(false); }, 8000); }); };
+  sweep(true);
   let viewer: ((holder: HTMLElement, channel: import('./screen').Channel) => Viewer) | null = null;
   return screenSource({
     watch: async (bot, on) => {
