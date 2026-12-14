@@ -112,6 +112,12 @@ pub fn view(
         }
         out.push(v);
     }
+    out.extend(
+        record
+            .engines
+            .iter()
+            .map(|e| super::engine::view_of(e, record)),
+    );
     for p in &mut out {
         p["default"] = json!(p["id"] == default.as_str());
     }

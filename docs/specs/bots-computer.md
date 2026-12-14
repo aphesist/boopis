@@ -185,6 +185,21 @@ Phases 2 and 3 need a Linux or macOS machine with Docker for their e2e; the CI j
 
 **Remains.** The e2e with a container (a call waits, runs after hand back; the ask card with a real bot); the steer is not drawn in the thread; the ledger keeps no `control.*` events (the registry is closed, the lead's decision).
 
+### Phase 4 build notes (14 December 2026)
+
+Read at the engine's tag `v0.23.2` (read-only clone; nothing run or patched). [V] verified in source, [?] not run.
+
+- [V] Gate: a bind outside `127.0.0.1`, `::1`, `localhost`, or a non-loopback `dashboard.public_url`, engages the auth gate (`hermes_cli/web_server_boundary.py`). `hermes serve --host H --port P` is the headless gateway.
+- [V] The access key is the deployment session token: provider `session-token`, set by `HERMES_DASHBOARD_SESSION_TOKEN` (a literal or `file:<path>`); constant-time check; no expiry, refresh or login. The engine's own Desktop "Session token" connection uses it.
+- [V] `GET /api/status` is public (`version`, `auth_required`). `POST /api/auth/ws-ticket` with `Authorization: Bearer <key>` returns `{ticket, ttl_seconds: 30}`; a ticket is single use.
+- [V] The socket is `/api/ws` (a path prefix is allowed), subprotocols `hermes-gateway-v1` and `hermes-gateway-ticket.<ticket>`, no `Origin`; the server answers `hermes-gateway-v1` only. boopis uses the ticket, never `?token=<key>` in the URL.
+- [V] The `Host` header must be the bound host or the host of `dashboard.public_url`. [?] Behind a reverse proxy this needs `dashboard.public_url`; not run.
+- [V] The plugin's `plugin.boopis.describe` answers `version` and `protocol`; with no plugin the engine answers unknown method (-32601), which boopis reads as "none there".
+- [V] Plugin install on a server is the engine's REST `POST /api/dashboard/agent-plugins/install` (and `/{name}/update`): a git identifier the server fetches (optionally pinned by `ref`), with the engine's admission scan. It is not an upload.
+- [V] A pending approval waits `approvals.timeout` (default 300 s) and is then denied. It is not a gateway `config.set` key; REST `PUT /api/config` writes it. A pending request survives a reconnect (`open_requests` on `session.resume`).
+
+Decision 4 is met by the access-key route: no tunnel is built. Built: `gateway/remote.rs` (address, key, `wss` with the platform verifier, probe, ticket), `ws::dial` (loopback relaxed only for `wss` to the named host and port), `endpoint::Remote`, `places/engine.rs` (the record, version compare, key only in the secret store under `boopis.places` / `<id>/access`), commands `server_check`, `server_add_engine`, `server_bots`, `server_install_plugin`, governed bots on any place. Not built, each a question in section 4 (12 to 14): installing or updating boopis on a server (no source the engine can fetch from, and 6e collects no SSH login); approvals held until boopis opens (needs a long `approvals.timeout` written to the server); 6b and 6d (a host-key trust and a key refusal belong to SSH; over HTTPS the certificate authority is the trust). The e2e against the real runtime is written to skip without `HX_E2E_RUNTIME` and was not run here.
+
 ## 4. Open questions
 
 Only what the owner's decisions and the docs leave open and the build cannot go on without.
@@ -201,6 +216,10 @@ Only what the owner's decisions and the docs leave open and the build cannot go 
 10. **Decided (lead, 13 December 2026).** **RFB client: noVNC's core (MPL-2.0) or an own minimal client?** Decision: noVNC's core, unmodified, vendored with its licence line when phase 2 needs it.
 
 11. **OPEN (built as b, easy to switch): start the bot's display from boopis?** The engine starts a bot's display on the bot's first use of the screen (`computer_use` or a headed browser) or on `display.start`. Phase 2 does not start it: a person who opens a bot's screen before the bot ever used one sees `connecting` and the card says nothing more. Options: (a) leave it so; (b) the screen row offers "Start" which calls `display.start` for that bot's profile through the gateway (memory cost of about 220 MB, and the engine's idle stop after 30 minutes applies). Built as (b) for now by the lead's default: never automatic, only the "Start it" button; switching to (a) means removing that button.
+
+12. **OPEN (phase 4): how does boopis put its plugin on a server, to install or update it (6j, 6l)?** The engine installs a plugin only from a git address it fetches itself, and boopis publishes no source; the SSH way in section 2c needs a login that 6e does not collect. Until answered, the confirm shows and the action refuses with "That place cannot take bots now." and changes nothing.
+13. **OPEN (phase 4): which key does 6b show for a server behind HTTPS?** The certificate authority is the trust there; 6b and 6d (host key, key refused) fit the SSH path, so they are not built for an access-key server.
+14. **OPEN (phase 4): hold approvals until boopis opens.** The engine denies a pending approval after `approvals.timeout` (default 300 s). Holding means boopis writes a long timeout to the server's engine over `PUT /api/config` when the server is added; is that allowed to change on a server the person rents?
 
 ### Decisions of 13 December 2026 (lead, from the owner's answers)
 

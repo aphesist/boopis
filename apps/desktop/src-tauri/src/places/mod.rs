@@ -20,6 +20,7 @@
 mod adopt;
 pub mod commands;
 pub mod container;
+pub mod engine;
 mod form;
 pub mod install;
 mod project;
@@ -33,7 +34,7 @@ use project::write_volume;
 pub use project::{PROJECT_MOUNT, check_project};
 pub use view::{ContainerState, offerable, usable, view};
 #[cfg(test)]
-mod tests;
+pub(in crate::places) mod tests;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -265,6 +266,8 @@ pub struct Record {
     pub default: Option<String>,
     /// The servers.
     pub servers: Vec<Server>,
+    /// The servers that run the engine already (reached by an access key kept in the secret store).
+    pub engines: Vec<engine::EngineServer>,
     /// Where each bot works, by name; a bot not listed works on this computer.
     pub bots: BTreeMap<String, Assignment>,
 }
@@ -513,6 +516,7 @@ pub struct Places {
     setup: Arc<std::sync::Mutex<install::Setup>>,
     sink: Option<Arc<dyn Fn(PlaceChangedEvent) + Send + Sync>>,
     screens: Arc<screen::Screens>,
+    servers: Arc<dyn engine::Servers>,
 }
 
 impl std::fmt::Debug for Places {
@@ -555,6 +559,7 @@ impl Places {
             installer: Arc::new(install::System),
             setup: Arc::default(),
             sink: None,
+            servers: Arc::new(engine::Wire::new(crate::config::Limits::default())),
         }
     }
 
@@ -875,6 +880,9 @@ impl Places {
     /// `hx.places.not_found`; `hx.places.in_use` while a bot works there.
     pub async fn forget(&self, root: &Path, id: &str) -> Result<()> {
         let record = Record::load(root);
+        if record.engine(id).is_some() {
+            return self.forget_engine(root, id).await;
+        }
         let s = record.server(id).cloned().ok_or_else(not_found)?;
         if !record.bots_on(id).is_empty() {
             return Err(Error::Bots(

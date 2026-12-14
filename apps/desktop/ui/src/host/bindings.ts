@@ -634,6 +634,34 @@ export const commands = {
 	 */
 	placeRemove: (id: string, moveBots: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_remove", { id, moveBots }, options),
 	/**
+	 *  Is there an engine at `address` with its gate on? The certificate is checked; only a public probe is sent. Returns
+	 *  `{address, engine}`.
+	 * 
+	 *  Errors: `hx.invalid_params`, `hx.places.unreachable`.
+	 */
+	serverCheck: (address: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_check", { address }, options),
+	/**
+	 *  Add the server at `address` that already runs the engine, by its access key. The key goes into the secret store and
+	 *  nowhere else; it is not returned. Returns the server's place with `needs`: `current`, `install` or `update` (boopis's plugin
+	 *  there against the one this app carries). Nothing is put on the server.
+	 * 
+	 *  Errors: `hx.invalid_params`, `hx.places.unreachable`, `hx.places.refused` (the key was refused).
+	 */
+	serverAddEngine: (name: string, address: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_add_engine", { name, address, key }, options),
+	/**
+	 *  Put boopis on a server that runs the engine, or update it. Not available yet: always `hx.places.refused`, and nothing on
+	 *  the server changes (see the spec's phase 4 notes).
+	 * 
+	 *  Errors: `hx.places.not_found`, `hx.places.refused`.
+	 */
+	serverInstallPlugin: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_install_plugin", { id }, options),
+	/**
+	 *  The bots on a server that runs the engine, by name.
+	 * 
+	 *  Errors: `hx.places.not_found`, `hx.places.unreachable`, `hx.places.refused`.
+	 */
+	serverBots: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("server_bots", { id }, options),
+	/**
 	 *  Make `place` where the bot `name` works: written into the bot's own engine configuration, from its next new conversation.
 	 *  A server is tested first and must pass; the container's image is fetched first when it is not here. A governed bot may work
 	 *  on any place (ADR-0070). Returns the places.

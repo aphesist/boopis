@@ -176,18 +176,18 @@ impl Installer for FakeInstaller {
     }
 }
 
-struct Fixture {
+pub(in crate::places) struct Fixture {
     _tmp: tempfile::TempDir,
-    root: PathBuf,
+    pub(in crate::places) root: PathBuf,
     layout: Layout,
     engine: FakeEngine,
     ssh: Arc<FakeSsh>,
-    secrets: Arc<MemoryStore>,
+    pub(in crate::places) secrets: Arc<MemoryStore>,
     containers: Arc<FakeContainers>,
-    places: Arc<Places>,
+    pub(in crate::places) places: Arc<Places>,
 }
 
-fn fixture() -> Fixture {
+pub(in crate::places) fn fixture() -> Fixture {
     fixture_with(FakeContainers::new(Detected::None))
 }
 
