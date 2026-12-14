@@ -1,6 +1,7 @@
 //! The endpoint abstraction (ADR-0018): how the host reaches *a* gateway. The proxy and the UI never know which kind
-//! they talk to. `Local` is implemented; `Remote` and `Cloud` are typed variants that answer
-//! `hx.engine.unavailable` ("not yet supported") until phase 2.
+//! they talk to. `Local` (this computer's engine) and `Remote` (a server you rent: its address and access key, `wss`, the
+//! certificate checked, `gateway/remote.rs`) are implemented; `Cloud` is a typed variant that answers
+//! `hx.engine.unavailable` ("not yet supported").
 
 use std::fmt;
 use std::path::PathBuf;
@@ -11,11 +12,13 @@ use async_trait::async_trait;
 use serde::Serialize;
 use specta::Type;
 
+use crate::chatgpt::oauth::{Https, Transport};
 use crate::config::Limits;
 use crate::error::{Error, Result};
 use crate::gateway::link::GatewayConn;
+use crate::gateway::remote::{self, AccessKey, Origin, Trust};
 use crate::gateway::ws;
-use crate::hermes::Supervisor;
+use crate::hermes::{Dial, Supervisor};
 
 /// Which kind of endpoint (for status displays; the proxy does not branch on it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
@@ -39,18 +42,8 @@ pub trait Endpoint: Send + Sync {
     async fn connect(&self) -> Result<GatewayConn>;
 }
 
-/// A token that never prints.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Redacted(pub String);
-
-impl fmt::Debug for Redacted {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("<redacted>")
-    }
-}
-
-/// The endpoint a profile uses. A remote token lives in the keychain, never in settings; this value carries it only
-/// while a connection is made.
+/// The endpoint a profile uses. A server's access key lives in the secret store, never in settings; this value carries it only
+/// while a connection is made, as an [`AccessKey`](crate::gateway::remote::AccessKey), which never prints.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EndpointConfig {
     /// This machine's Hermes, for a profile (`None` is the active, default one).
@@ -58,12 +51,12 @@ pub enum EndpointConfig {
         /// The Hermes profile.
         profile: Option<String>,
     },
-    /// A gateway on another machine.
+    /// The engine of a server you rent.
     Remote {
-        /// Its URL.
-        url: String,
-        /// The device token.
-        token: Redacted,
+        /// Its address.
+        origin: Origin,
+        /// Its access key.
+        key: AccessKey,
     },
     /// A cloud session (`docs/CLOUD.md`).
     Cloud {
@@ -89,7 +82,7 @@ impl EndpointConfig {
                     limits: limits.clone(),
                 })
             }
-            Self::Remote { url, token } => Arc::new(Remote { url, token }),
+            Self::Remote { origin, key } => Arc::new(Remote::new(origin, key, limits.clone())?),
             Self::Cloud {
                 control_plane,
                 session,
@@ -219,11 +212,52 @@ impl Endpoint for Gated {
     }
 }
 
-/// A gateway on another machine. Not yet supported.
-#[derive(Debug)]
+/// The engine of a server you rent: asked for a fresh single-use ticket with the access key on every dial, then dialled over
+/// `wss` with the certificate checked. The ticket is never kept and never used twice.
 pub struct Remote {
-    url: String,
-    token: Redacted,
+    origin: Origin,
+    key: AccessKey,
+    trust: Trust,
+    wire: Arc<dyn Transport>,
+    limits: Limits,
+}
+
+impl Remote {
+    /// The server at `origin`, checked by the system's certificate verifier.
+    ///
+    /// # Errors
+    /// `Unavailable` when the platform's verifier cannot start.
+    pub fn new(origin: Origin, key: AccessKey, limits: Limits) -> Result<Self> {
+        let trust = Trust::platform()?;
+        let wire = Arc::new(Https::with_tls(limits.cli_timeout, trust.http_config()));
+        Ok(Self::with(origin, key, trust, wire, limits))
+    }
+
+    /// As [`Self::new`], with the trust and the way out given (tests).
+    #[must_use]
+    pub fn with(
+        origin: Origin,
+        key: AccessKey,
+        trust: Trust,
+        wire: Arc<dyn Transport>,
+        limits: Limits,
+    ) -> Self {
+        Self {
+            origin,
+            key,
+            trust,
+            wire,
+            limits,
+        }
+    }
+}
+
+impl fmt::Debug for Remote {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Remote")
+            .field("origin", &self.origin.to_string())
+            .finish_non_exhaustive()
+    }
 }
 
 #[async_trait]
@@ -233,10 +267,21 @@ impl Endpoint for Remote {
     }
 
     async fn connect(&self) -> Result<GatewayConn> {
-        let _ = (&self.url, &self.token);
-        Err(Error::Unavailable(
-            "remote endpoints are not yet supported".into(),
-        ))
+        let started = Instant::now();
+        let (wire, origin, key) = (self.wire.clone(), self.origin.clone(), self.key.clone());
+        let ticket =
+            tokio::task::spawn_blocking(move || remote::mint_ticket(wire.as_ref(), &origin, &key))
+                .await
+                .map_err(|e| crate::error::joined(&e))??;
+        let dial = Dial::remote(&self.origin, &ticket, self.trust.clone())?;
+        let mut conn = ws::dial(
+            &dial,
+            self.limits.max_inbound_frame,
+            self.limits.cli_timeout,
+        )
+        .await?;
+        conn.attach = started.elapsed();
+        Ok(conn)
     }
 }
 
@@ -275,18 +320,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn remote_and_cloud_are_typed_but_unavailable() {
+    async fn a_server_builds_as_remote_and_a_cloud_session_is_unavailable() {
         let sup = supervisor();
         let remote = EndpointConfig::Remote {
-            url: "https://home.example".into(),
-            token: Redacted("tok".into()),
+            origin: Origin::parse("home.example").unwrap(),
+            key: AccessKey::new("tok").unwrap(),
         }
         .build(&sup, &Limits::default())
         .unwrap();
         assert_eq!(remote.kind(), EndpointKind::Remote);
-        let err = remote.connect().await.err().unwrap();
-        assert_eq!(err.code(), "hx.engine.unavailable");
-        assert!(err.to_string().contains("not yet supported"));
         let cloud = EndpointConfig::Cloud {
             control_plane: "https://cp.example".into(),
             session: "s1".into(),
@@ -317,10 +359,10 @@ mod tests {
     }
 
     #[test]
-    fn a_remote_token_never_prints() {
+    fn a_remote_access_key_never_prints() {
         let c = EndpointConfig::Remote {
-            url: "https://h".into(),
-            token: Redacted("s3cret-token".into()),
+            origin: Origin::parse("https://h.example").unwrap(),
+            key: AccessKey::new("s3cret-token").unwrap(),
         };
         assert!(!format!("{c:?}").contains("s3cret"));
     }

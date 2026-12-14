@@ -127,6 +127,20 @@ pub trait Transport: Send + Sync + 'static {
         let _ = (url, headers);
         Err("this transport cannot GET".to_owned())
     }
+
+    /// `POST url` with `headers` and an empty body (a server's single-use ticket, asked with a bearer). The default answers
+    /// that the transport cannot, as `get` does.
+    ///
+    /// # Errors
+    /// The message of the failure.
+    fn post_headers(
+        &self,
+        url: &str,
+        headers: &[(&str, &str)],
+    ) -> std::result::Result<Reply, String> {
+        let _ = (url, headers);
+        Err("this transport cannot POST with headers".to_owned())
+    }
 }
 
 /// The real transport: `ureq` over rustls, with the operating system's trust store, a whole-request timeout, a cap on
@@ -143,8 +157,15 @@ impl Https {
     /// An agent whose every request ends within `timeout`.
     #[must_use]
     pub fn new(timeout: std::time::Duration) -> Self {
+        Self::with_tls(timeout, crate::tls::config())
+    }
+
+    /// As [`Self::new`], with these TLS settings. Certificates are checked whatever they are; a test hands in the one root its
+    /// own server's certificate chains to.
+    #[must_use]
+    pub fn with_tls(timeout: std::time::Duration, tls: ureq::tls::TlsConfig) -> Self {
         let agent = ureq::Agent::config_builder()
-            .tls_config(crate::tls::config())
+            .tls_config(tls)
             .http_status_as_error(false)
             .max_redirects(0)
             .timeout_global(Some(timeout))
@@ -189,6 +210,18 @@ impl Transport for Https {
             req = req.header(*k, *v);
         }
         read(req.call().map_err(|e| e.to_string())?)
+    }
+
+    fn post_headers(
+        &self,
+        url: &str,
+        headers: &[(&str, &str)],
+    ) -> std::result::Result<Reply, String> {
+        let mut req = self.agent.post(url).header("Accept", "application/json");
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        read(req.send_empty().map_err(|e| e.to_string())?)
     }
 }
 

@@ -71,6 +71,11 @@ zstd = { version = "0.13", default-features = false }
 # Apache-2.0; ring is Apache-2.0 and ISC.
 ureq = { version = "3.4", default-features = false, features = ["rustls-no-provider", "platform-verifier", "win-system-proxy"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# A server you rent (ADR-0070, `gateway/remote.rs`): the gateway's `wss` connection. tokio-rustls runs rustls over the socket
+# (ring, the one provider of the tree), and the platform verifier is the operating system's own certificate check, the one
+# ureq already uses for every other HTTPS request (already in the tree through ureq). MIT or Apache-2.0.
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+rustls-platform-verifier = "0.7"
 # Checking the signature of OpenAI's ID token (RS256) against its published keys (the Sign in with ChatGPT program asks for
 # it). Already in the tree through rustls; Apache-2.0 and ISC.
 ring = { version = "0.17", default-features = false, features = ["std"] }
@@ -103,5 +108,7 @@ libc = "0.2"
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
 
 [dev-dependencies]
+# A test's own certificate authority and server certificate, for the `wss` tests (never in the app).
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "process", "io-util", "net", "fs", "test-util"] }

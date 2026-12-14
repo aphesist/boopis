@@ -12,17 +12,22 @@ use super::link::{GatewayConn, Inbound, Outbound};
 use crate::error::{Error, Result};
 use crate::hermes::attach::{Dial, require_loopback};
 
-/// Dial a gateway and return the link.
+/// Dial a gateway and return the link. A loopback gateway is dialled over plain TCP. A server you rent
+/// (`Dial::remote`) is dialled over TLS to the one host and port it names, its certificate checked, and nothing else leaves
+/// loopback.
 ///
 /// # Errors
-/// `Unavailable` when the URL is not loopback, the TCP connect or the handshake fails, or the server picks a
-/// subprotocol that was not offered.
+/// `Unavailable` when the URL is not loopback (and not the dial's own remote target), the TCP connect, the TLS handshake or the
+/// WebSocket handshake fails, or the server picks a subprotocol that was not offered.
 pub async fn dial(
     dial: &Dial,
     max_frame: usize,
     timeout: std::time::Duration,
 ) -> Result<GatewayConn> {
-    require_loopback(&dial.url)?;
+    match &dial.remote {
+        None => require_loopback(&dial.url)?,
+        Some(target) => target.allows(&dial.url)?,
+    }
     let started = std::time::Instant::now();
     let host = dial
         .url
@@ -54,13 +59,53 @@ pub async fn dial(
     let work = async {
         let tcp = TcpStream::connect((host.as_str(), port)).await?;
         tcp.set_nodelay(true)?;
-        tokio_tungstenite::client_async_with_config(request, tcp, Some(config))
-            .await
-            .map_err(|e| Error::Unavailable(format!("websocket handshake: {e}")))
+        if let Some(target) = &dial.remote {
+            let name = rustls::pki_types::ServerName::try_from(host.clone())
+                .map_err(|_| Error::Unavailable("the server's name is not a name".into()))?;
+            let tls = tokio_rustls::TlsConnector::from(target.trust().client_config())
+                .connect(name, tcp)
+                .await
+                .map_err(|e| Error::Unavailable(format!("TLS handshake: {e}")))?;
+            let (ws, response) =
+                tokio_tungstenite::client_async_with_config(request, tls, Some(config))
+                    .await
+                    .map_err(|e| Error::Unavailable(format!("websocket handshake: {e}")))?;
+            serves_the_protocol(&response)?;
+            Ok::<_, Error>(conn_of(ws, started))
+        } else {
+            let (ws, _response) =
+                tokio_tungstenite::client_async_with_config(request, tcp, Some(config))
+                    .await
+                    .map_err(|e| Error::Unavailable(format!("websocket handshake: {e}")))?;
+            Ok(conn_of(ws, started))
+        }
     };
-    let (ws, _response) = tokio::time::timeout(timeout, work)
+    tokio::time::timeout(timeout, work)
         .await
-        .map_err(|_| Error::Timeout("the websocket handshake"))??;
+        .map_err(|_| Error::Timeout("the websocket handshake"))?
+}
+
+/// The server must answer with the gateway's own protocol, not just any one it was offered (the ticket is a subprotocol too).
+fn serves_the_protocol(
+    response: &tokio_tungstenite::tungstenite::http::Response<Option<Vec<u8>>>,
+) -> Result<()> {
+    let chosen = response
+        .headers()
+        .get("Sec-WebSocket-Protocol")
+        .and_then(|v| v.to_str().ok());
+    if chosen == Some(crate::hermes::attach::PROTOCOL) {
+        Ok(())
+    } else {
+        Err(Error::Unavailable(
+            "the server did not answer with the gateway's protocol".into(),
+        ))
+    }
+}
+
+fn conn_of<S>(ws: tokio_tungstenite::WebSocketStream<S>, started: std::time::Instant) -> GatewayConn
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     let (sink, stream) = ws.split();
     let rx = stream.filter_map(|m| async move {
         match m {
@@ -82,11 +127,11 @@ pub async fn dial(
                 Outbound::Ping => Message::Ping(Vec::new().into()),
             })
         });
-    Ok(GatewayConn {
+    GatewayConn {
         rx: Box::pin(rx),
         tx: Box::pin(tx),
         attach: started.elapsed(),
-    })
+    }
 }
 
 #[cfg(test)]
@@ -104,6 +149,7 @@ mod tests {
                 format!("hermes-gateway-ticket.{ticket}"),
             ],
             endpoint: EndpointInfo::default(),
+            remote: None,
         }
     }
 
@@ -192,6 +238,7 @@ mod tests {
             url: url::Url::parse("ws://203.0.113.5:9/api/ws").unwrap(),
             subprotocols: vec!["hermes-gateway-v1".into()],
             endpoint: EndpointInfo::default(),
+            remote: None,
         };
         assert!(
             dial(&d, 1024, std::time::Duration::from_millis(100))

@@ -202,6 +202,9 @@ pub struct Dial {
     pub subprotocols: Vec<String>,
     /// What the gateway said about itself.
     pub endpoint: EndpointInfo,
+    /// A server you rent: the one host and port a `wss` dial may go to besides loopback (`gateway/remote.rs`). `None` for a
+    /// gateway on this computer, which `ws::dial` holds to loopback.
+    pub remote: Option<crate::gateway::remote::RemoteTarget>,
 }
 
 impl fmt::Debug for Dial {
@@ -299,6 +302,7 @@ impl Dial {
             url,
             subprotocols,
             endpoint: v.endpoint.clone().unwrap_or_default(),
+            remote: None,
         })
     }
 
@@ -317,6 +321,7 @@ impl Dial {
             url,
             subprotocols: Ticket::new(ticket)?.subprotocols(),
             endpoint,
+            remote: None,
         })
     }
 }

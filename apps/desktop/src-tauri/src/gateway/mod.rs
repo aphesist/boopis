@@ -10,6 +10,7 @@ pub mod metrics;
 pub mod oneshot;
 pub mod outbox;
 pub mod reconnect;
+pub mod remote;
 mod route;
 pub mod ws;
 
