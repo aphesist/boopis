@@ -443,6 +443,15 @@ jobs:
             docker save -o "$RUNNER_TEMP/container-image.tar" "$HX_E2E_CONTAINER_IMAGE"
           fi
           docker image ls "$HX_E2E_CONTAINER_IMAGE"
+      - name: WebKitGTK headers (the host's first-run test is a Rust test of its library)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev build-essential pkg-config libasound2-dev cmake clang
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: e2e-host }
+      - name: build the host's library tests once (the tunnel e2e runs one of them under a subprocess timeout)
+        run: cargo test -p boopis-host --lib --no-run
       - name: the plugin's end-to-end suite, and the sandbox tests that need Hermes's modules
         working-directory: plugins/boopis
         env:
@@ -467,13 +476,6 @@ jobs:
           path: ${{ runner.temp }}/engine-logs
           retention-days: 2
           if-no-files-found: ignore
-      - name: WebKitGTK headers (the host's first-run test is a Rust test of its library)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev build-essential pkg-config libasound2-dev cmake clang
-      - uses: dtolnay/rust-toolchain@1.97.0
-      - uses: Swatinem/rust-cache@v2
-        with: { shared-key: e2e-host }
       - name: first-run setup on the real archive (the host unpacks it, then the whole flow against the fake model)
         env:
           HX_BIN: ${{ runner.temp }}/hx/hx
