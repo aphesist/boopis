@@ -2,6 +2,7 @@
 //! password), the code window opens, and a computer that proved the code gets a restricted key. Each step stands alone.
 
 pub mod adapter;
+mod door;
 pub mod keys;
 pub mod os;
 
@@ -10,23 +11,25 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::{Notify, Semaphore};
+use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
 use super::install::{Installer, Os};
 use super::pair::discover::{Advert, Discovery};
 use super::pair::window::Window;
-use super::pair::{self, Host, Offer, tls};
+use super::pair::{self, tls};
 use super::ssh::Ssh;
 use crate::error::{Error, Result};
 
 const SAVED: &str = "lend.json";
 const MAX_PEERS: usize = 32;
 const AT_ONCE: usize = 8;
+/// How long `serve` rests after the system refuses a connection, so that a failing socket is not asked in a loop.
+const REST: Duration = Duration::from_millis(250);
 
 /// What a lend needs of this computer; the tests' are not the system's.
 pub struct Env {
@@ -111,6 +114,9 @@ struct Live {
 #[derive(Default)]
 struct Shared {
     live: Option<Live>,
+    /// The `open` that is turning SSH on and has the slot, by its number: a second `open` waits for the first's outcome.
+    opening: Option<u64>,
+    epoch: u64,
     peer: Option<String>,
     code: Option<String>,
     answer: Option<bool>,
@@ -125,6 +131,8 @@ struct Inner {
     root: Mutex<PathBuf>,
     shared: Mutex<Shared>,
     changed: Notify,
+    /// Held while a key goes in or out of the file, so that a key is not added after the revoke that was meant to remove it.
+    keys: tokio::sync::Mutex<()>,
 }
 
 /// The lend screen's state and what it does.
@@ -185,6 +193,7 @@ impl Lend {
             root: Mutex::default(),
             shared: Mutex::default(),
             changed: Notify::new(),
+            keys: tokio::sync::Mutex::new(()),
         }))
     }
 
@@ -212,11 +221,32 @@ impl Lend {
     /// The person said yes: SSH is turned on where it can be, the window opens and is advertised.
     #[allow(clippy::missing_errors_doc)] // `Io` when the window cannot listen or the record cannot be written.
     pub async fn open(&self, root: &Path) -> Result<Value> {
-        if lock(&self.0.shared).live.is_some() {
-            return Ok(self.state(root));
+        let ticket = {
+            let mut s = lock(&self.0.shared);
+            if s.live.is_some() || s.opening.is_some() {
+                drop(s);
+                return Ok(self.state(root));
+            }
+            s.epoch += 1;
+            s.opening = Some(s.epoch);
+            s.epoch
+        };
+        let out = self.start(root, ticket).await;
+        let mut s = lock(&self.0.shared);
+        if s.opening == Some(ticket) {
+            s.opening = None;
         }
+        drop(s);
+        out
+    }
+
+    async fn start(&self, root: &Path, ticket: u64) -> Result<Value> {
         *lock(&self.0.root) = root.to_path_buf();
         let ssh = self.turn_on_ssh().await;
+        if lock(&self.0.shared).opening != Some(ticket) {
+            // closed while the system was asking: nothing opens
+            return Ok(self.state(root));
+        }
         let id = tls::Identity::make().map_err(Error::Io)?;
         let cfg = tls::server_config(&id).map_err(Error::Io)?;
         let listener = match TcpListener::bind(self.0.env.bind).await {
@@ -229,16 +259,19 @@ impl Lend {
         let cancel = CancellationToken::new();
         {
             let mut s = lock(&self.0.shared);
-            *s = Shared {
-                live: Some(Live {
-                    win: win.clone(),
-                    cancel: cancel.clone(),
-                    _advert: advert,
-                }),
-                ssh,
-                port,
-                ..Shared::default()
-            };
+            if s.opening != Some(ticket) {
+                drop(s);
+                return Ok(self.state(root));
+            }
+            s.opening = None;
+            s.live = Some(Live {
+                win: win.clone(),
+                cancel: cancel.clone(),
+                _advert: advert,
+            });
+            s.ssh = ssh;
+            s.port = port;
+            (s.peer, s.code, s.answer, s.paired) = (None, None, None, None);
         }
         let mut saved = load(root);
         saved.on = true;
@@ -270,22 +303,34 @@ impl Lend {
         cancel: CancellationToken,
     ) {
         let room = Arc::new(Semaphore::new(AT_ONCE));
+        let mut tasks = JoinSet::new();
         while !lock(&win).closed(now_ms()) {
+            while tasks.try_join_next().is_some() {}
             let got = tokio::select! {
                 () = cancel.cancelled() => break,
                 r = tokio::time::timeout(Duration::from_secs(1), listener.accept()) => r,
             };
-            let Ok(Ok((tcp, _))) = got else { continue };
+            let tcp = match got {
+                Ok(Ok((tcp, _))) => tcp,
+                Ok(Err(_)) => {
+                    tokio::time::sleep(REST).await;
+                    continue;
+                }
+                Err(_) => continue,
+            };
             let Ok(permit) = room.clone().try_acquire_owned() else {
                 continue;
             };
-            let (me, cfg, win) = (self.clone(), cfg.clone(), win.clone());
-            tokio::spawn(async move {
-                let host = Door(me.clone());
-                let out = pair::accept(tcp, cfg, mine, &win, &host, &now_ms).await;
+            let (me, cfg, win, cancel) = (self.clone(), cfg.clone(), win.clone(), cancel.clone());
+            tasks.spawn(async move {
+                let host = door::Door::new(me.clone(), cancel.clone());
+                let out = pair::accept(tcp, cfg, mine, &win, &host, &now_ms, &cancel).await;
                 {
                     let mut s = lock(&me.0.shared);
-                    (s.peer, s.code, s.answer) = (None, None, None);
+                    // only the attempt on show clears the screen: a connection that never got a code leaves it as it is
+                    if host.showed() {
+                        (s.peer, s.code, s.answer) = (None, None, None);
+                    }
                     if let Ok(name) = out {
                         s.paired = Some(name);
                     }
@@ -294,26 +339,44 @@ impl Lend {
                 drop(permit);
             });
         }
+        // turned off: what is in flight stops with it; closed on its own (a pair, the lockout, the clock): it finishes
+        if cancel.is_cancelled() {
+            tasks.abort_all();
+        } else {
+            tasks.detach_all();
+        }
         let mut s = lock(&self.0.shared);
-        s.live = None;
-        s.peer = None;
+        if s.live.as_ref().is_some_and(|l| Arc::ptr_eq(&l.win, &win)) {
+            s.live = None;
+            s.peer = None;
+        }
     }
 
-    /// The person's answer on the lend screen: the codes match and lend it, or they do not.
-    pub fn answer(&self, yes: bool) {
-        lock(&self.0.shared).answer = Some(yes);
+    /// The person's answer on the lend screen, to the attempt that shows `code`: the codes match and lend it, or they do not. An
+    /// answer to a code that is not on show (an attempt that is over, or none yet) is not taken; whether it was is returned.
+    #[allow(clippy::must_use_candidate)] // the screen has nothing to say to a stale click
+    pub fn answer(&self, code: &str, yes: bool) -> bool {
+        {
+            let mut s = lock(&self.0.shared);
+            if s.code.as_deref() != Some(code) {
+                return false;
+            }
+            s.answer = Some(yes);
+        }
         self.0.changed.notify_waiters();
+        true
     }
 
     /// Close the window; with `revoke`, every key boopis authorized is taken out and lending is off.
     #[allow(clippy::missing_errors_doc)] // `Io` when a file cannot be written.
     pub async fn close(&self, root: &Path, revoke: bool) -> Result<Value> {
-        if let Some(l) = lock(&self.0.shared).live.take() {
-            l.cancel.cancel();
-            lock(&l.win).close();
-        }
         {
             let mut s = lock(&self.0.shared);
+            s.opening = None;
+            if let Some(l) = s.live.take() {
+                l.cancel.cancel();
+                lock(&l.win).close();
+            }
             (s.peer, s.code, s.answer) = (None, None, None);
         }
         if revoke {
@@ -353,6 +416,7 @@ impl Lend {
 
     /// Take out the key `tag`, or every one boopis wrote.
     async fn take(&self, tag: Option<&str>) -> Result<()> {
+        let _held = self.0.keys.lock().await;
         if self.is_admin().await {
             let steps = os::admin_remove(tag)
                 .ok_or_else(|| Error::Io("The key is not valid.".to_owned()))?;
@@ -374,87 +438,5 @@ impl Lend {
     #[must_use]
     pub fn peers(&self, root: &Path) -> Vec<String> {
         load(root).peers.into_iter().map(|p| p.tag).collect()
-    }
-}
-
-/// The pairing's hooks into the lend screen.
-struct Door(Lend);
-
-#[async_trait]
-impl Host for Door {
-    async fn shown(&self, peer: &str, code: &str) {
-        let mut s = lock(&self.0.0.shared);
-        s.peer = Some(peer.to_owned());
-        s.code = Some(code.to_owned());
-        s.answer = None;
-    }
-
-    async fn approved(&self, peer: &str, within: Duration) -> bool {
-        let end = tokio::time::Instant::now() + within;
-        lock(&self.0.0.shared).peer = Some(peer.to_owned());
-        loop {
-            let waiting = self.0.0.changed.notified();
-            tokio::pin!(waiting);
-            waiting.as_mut().enable();
-            let said = lock(&self.0.0.shared).answer.take();
-            if let Some(a) = said {
-                lock(&self.0.0.shared).peer = None;
-                return a;
-            }
-            if tokio::time::timeout_at(end, waiting).await.is_err() {
-                lock(&self.0.0.shared).peer = None;
-                return false;
-            }
-        }
-    }
-
-    async fn offer(&self, local: std::net::IpAddr) -> std::result::Result<Offer, String> {
-        let e = &self.0.0.env;
-        let keys = self
-            .0
-            .0
-            .ssh
-            .scan("127.0.0.1", e.ssh_port)
-            .await
-            .map(|t| super::parse_scan(&t))
-            .unwrap_or_default();
-        let adapter = match &e.adapter {
-            Some(a) => a.clone(),
-            None => adapter::read(e.os).await,
-        };
-        Ok(Offer {
-            name: self.0.who().0,
-            user: self.0.who().1,
-            os: os::word(e.os).to_owned(),
-            port: e.ssh_port,
-            addresses: vec![local.to_string()],
-            host_keys: keys
-                .iter()
-                .map(|k| format!("{} {}", k.kind, k.blob))
-                .collect(),
-            mac: adapter.as_ref().map(|a| a.mac.clone()),
-            broadcast: adapter.and_then(|a| a.broadcast).map(|b| b.to_string()),
-        })
-    }
-
-    async fn authorize(
-        &self,
-        peer: &str,
-        key: &(String, String),
-    ) -> std::result::Result<(), String> {
-        let root = lock(&self.0.0.root).clone();
-        let mut saved = load(&root);
-        if saved.peers.len() >= MAX_PEERS {
-            return Err("That is as many computers as boopis keeps.".to_owned());
-        }
-        self.0.put(&key.0, &key.1).await?;
-        let tag = keys::tag_of(&key.1);
-        saved.peers.retain(|p| p.tag != tag);
-        saved.peers.push(Peer {
-            tag,
-            name: peer.to_owned(),
-            at: super::now(),
-        });
-        save(&root, &saved).map_err(|e| e.to_string())
     }
 }

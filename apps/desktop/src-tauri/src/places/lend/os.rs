@@ -16,7 +16,7 @@ const MAC: &str =
 /// Linux: the unit is `sshd` or `ssh` by distribution; polkit asks once.
 const LINUX: &str = "systemctl enable --now sshd || systemctl enable --now ssh";
 /// Windows, inside the elevated shell: the optional feature, then the service started and set to start with the system.
-const WINDOWS_INNER: &str = "$ErrorActionPreference = 'Stop'; Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; Set-Service -Name sshd -StartupType Automatic; Start-Service sshd";
+pub const WINDOWS_INNER: &str = "$ErrorActionPreference = 'Stop'; Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; Set-Service -Name sshd -StartupType Automatic; Start-Service sshd";
 
 /// The commands that turn SSH on, in order.
 #[must_use]
@@ -24,15 +24,7 @@ pub fn ssh_on(os: Os) -> Vec<Step> {
     match os {
         Os::Mac => vec![step("osascript", &["-e", MAC])],
         Os::Linux => vec![step("pkexec", &["sh", "-c", LINUX])],
-        Os::Windows => {
-            let outer = format!(
-                "$ErrorActionPreference = 'Stop'; $p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-Command','{WINDOWS_INNER}'; exit $p.ExitCode"
-            );
-            vec![step(
-                "powershell",
-                &["-NoProfile", "-NonInteractive", "-Command", &outer],
-            )]
-        }
+        Os::Windows => elevated(WINDOWS_INNER),
     }
 }
 

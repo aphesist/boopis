@@ -44,7 +44,7 @@ impl Ssh for Down {
 }
 
 #[derive(Default)]
-struct Calls(Mutex<Vec<Vec<String>>>);
+struct Calls(Mutex<Vec<Vec<String>>>, Mutex<Option<(i32, String)>>);
 
 #[async_trait]
 impl Remote for Calls {
@@ -56,9 +56,10 @@ impl Remote for Calls {
         _: OnLine<'_>,
     ) -> std::result::Result<Exit, String> {
         self.0.lock().unwrap().push(args.to_vec());
+        let (code, stderr) = self.1.lock().unwrap().clone().unwrap_or_default();
         Ok(Exit {
-            code: Some(0),
-            stderr: String::new(),
+            code: Some(code),
+            stderr,
         })
     }
 }
@@ -151,7 +152,7 @@ async fn drive(
         let here = code_on(|| this.places.pairing().state()).await;
         let there = code_on(|| lent.places.lend().state(&lent.root)).await;
         this.places.pairing().answer(says.0);
-        lent.places.lend().answer(says.1);
+        lent.places.lend().answer(&there, says.1);
         (here, there)
     };
     let (out, codes) = tokio::join!(pairing, people);
@@ -171,6 +172,9 @@ async fn settled(lent: &Machine, done: impl Fn(&Value) -> bool) -> Value {
         lent.places.lend().state(&lent.root)
     );
 }
+
+mod guard;
+mod unpair;
 
 #[tokio::test]
 async fn two_hosts_pair_over_loopback_and_revoke_from_either_side() {
@@ -313,7 +317,7 @@ async fn a_no_on_the_lent_computer_ends_the_attempt() {
     let (out, _) = drive(&lent, &this, &at, (true, false)).await;
     let e = out.unwrap_err();
     assert!(e.to_string().contains("The other computer said no."), "{e}");
-    let st = settled(&lent, |s| s["ended"] == 1).await;
+    let st = settled(&lent, |s| s["ended"] == 1 && s["code"].is_null()).await;
     assert_eq!(st["open"], true, "the window stays for another attempt");
     assert!(!lent.authorized.exists());
     let (out, _) = drive(&lent, &this, &at, (true, true)).await;

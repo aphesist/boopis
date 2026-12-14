@@ -37,7 +37,7 @@ export interface PlacesDeps {
   discover(): Promise<unknown>;
   pair(address: string | null, name: string | null): Promise<unknown>;
   pairing(action: string): Promise<unknown>;
-  lend(action: string): Promise<unknown>;
+  lend(action: string, code: string | null): Promise<unknown>;
   /** the host's place-changed event; returns how to stop listening */
   onChanged(cb: () => void): () => void;
 }
@@ -182,9 +182,9 @@ export function placesSource(d: PlacesDeps): PlacesSource {
       const o = (got && typeof got === 'object' ? got : {}) as Obj, step = o['step'];
       return { step: step === 'connecting' || step === 'code' ? step : 'idle', code: str(o['code']) };
     },
-    lend: async (action) => {
+    lend: async (action, code) => {
       let got: unknown;
-      try { got = await d.lend(action); } catch (e) { throw why(e); }
+      try { got = await d.lend(action, code ?? null); } catch (e) { throw why(e); }
       return lendFrom(got);
     }
   };

@@ -16,6 +16,7 @@
 
 mod adopt;
 mod assign;
+mod b64;
 mod bare;
 pub mod commands;
 pub mod container;
@@ -125,12 +126,11 @@ impl HostKey {
     #[must_use]
     pub fn fingerprint(&self) -> Option<String> {
         use sha2::Digest;
-        let bytes = crate::chatgpt::oauth::b64url_decode(&self.blob)?;
+        let bytes = b64::decode(&self.blob)?;
         let digest = sha2::Sha256::digest(&bytes);
-        let url = crate::chatgpt::oauth::b64url_encode(&digest);
         Some(format!(
             "SHA256:{}",
-            url.replace('-', "+").replace('_', "/")
+            b64::encode(&digest).trim_end_matches('=')
         ))
     }
 }
@@ -720,7 +720,7 @@ impl Places {
                 "Bots work there. Move them first.".to_owned(),
             ));
         }
-        self.unpair(root, &s).await;
+        self.unpair(root, &s).await?;
         Record::update(root, |r| {
             r.drop_place(id);
             Ok(())

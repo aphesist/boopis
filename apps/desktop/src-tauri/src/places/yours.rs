@@ -6,6 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 
 mod session;
+pub(in crate::places) mod unpair;
 
 pub use session::Pairing;
 
@@ -145,13 +146,14 @@ impl Places {
             .take(2)
             .collect::<Vec<_>>()
             .join(" ");
-        let offer = match pair::connect(addr, &computer_name(), &public, &*self.pairing).await {
-            Ok(o) => o,
-            Err(f) => {
-                self.drop_new_key(root);
-                return Err(failed(&f));
-            }
-        };
+        let (offer, kept) =
+            match pair::connect(addr, &computer_name(), &public, &*self.pairing).await {
+                Ok(o) => o,
+                Err(f) => {
+                    self.drop_new_key(root);
+                    return Err(failed(&f));
+                }
+            };
         let host = addr.ip().to_string();
         let name = name.map_or_else(|| offer.name.clone(), str::to_owned);
         let id = id_for(&name, &Record::load(root).servers);
@@ -181,22 +183,32 @@ impl Places {
             r.servers.push(server);
             Ok(())
         })?;
+        // the record is in: only now does the lent computer keep the key it authorized
+        kept.keep().await;
         self.tell(&id, "untested");
         self.test(root, &id).await
     }
 
-    /// Take this computer's key out of the lent computer, as far as it answers: the computer was removed here. A computer
-    /// that is off keeps the key until its own person revokes it.
-    pub(super) async fn unpair(&self, root: &Path, s: &Server) {
-        let Some(p) = &s.paired else { return };
-        if !p.tag.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return;
-        }
+    /// Take this computer's key out of the lent one over the pinned ssh. An error when it could not be done: the place stays.
+    /// A computer that no longer lets the key in has had it taken out by its own person already.
+    pub(super) async fn unpair(&self, root: &Path, s: &Server) -> Result<()> {
+        let Some(p) = &s.paired else { return Ok(()) };
+        let Some(command) = unpair::command(&p.os, &p.tag) else {
+            return Ok(());
+        };
         let mut args = ssh::base_args(s, &known_hosts(root));
-        args.push(format!("f=\"$HOME/.ssh/authorized_keys\"; grep -v ' {}{}$' \"$f\" > \"$f.new\" && cat \"$f.new\" > \"$f\"; rm -f \"$f.new\"", keys::MARK, p.tag));
-        let _ = self
+        args.push(command);
+        match self
             .remote
             .run(&args, &[], Duration::from_secs(20), &|_| {})
-            .await;
+            .await
+        {
+            Ok(x) if x.code == Some(0) => Ok(()),
+            Ok(x) if x.code == Some(255) && x.stderr.contains(unpair::KEY_REFUSED) => Ok(()),
+            _ => {
+                self.tell(&s.id, "failed");
+                Err(gone(SEARCH))
+            }
+        }
     }
 }

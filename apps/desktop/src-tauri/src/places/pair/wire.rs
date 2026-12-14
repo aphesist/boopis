@@ -147,9 +147,22 @@ pub struct Checked {
     pub broadcast: Option<Ipv4Addr>,
 }
 
-fn line(s: &str, max: usize) -> bool {
+/// Whether `s` is a short line a person can read as it is: no control character and none that turns the text around.
+pub(super) fn line(s: &str, max: usize) -> bool {
     let t = s.trim();
-    !t.is_empty() && t.chars().count() <= max && !t.chars().any(char::is_control)
+    let turns = |c: char| matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    !t.is_empty() && t.chars().count() <= max && !t.chars().any(|c| c.is_control() || turns(c))
+}
+
+/// A login user: letters, digits and `_ . -`; on Windows also a space inside the name, as its accounts may have.
+fn user_ok(user: &str, os: &str) -> bool {
+    let spaced = os == "windows" && !user.starts_with(' ') && !user.ends_with(' ');
+    !user.is_empty()
+        && user.len() <= 32
+        && !user.starts_with('-')
+        && user.chars().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-') || (spaced && c == ' ')
+        })
 }
 
 /// A MAC as six hex pairs, lower case.
@@ -168,20 +181,13 @@ impl Offer {
     /// The offer, or `Malformed`.
     #[allow(clippy::missing_errors_doc)] // [`Bad::Malformed`]: any field out of bounds or not what it names.
     pub fn checked(&self) -> Result<Checked, Bad> {
-        let user_ok = !self.user.is_empty()
-            && self.user.len() <= 32
-            && !self.user.starts_with('-')
-            && self
-                .user
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'));
         let keys = self.host_keys.len() <= MAX_KEYS
             && self
                 .host_keys
                 .iter()
                 .all(|k| k.len() <= 1024 && k.split_whitespace().count() == 2);
         if !line(&self.name, 40)
-            || !user_ok
+            || !user_ok(&self.user, &self.os)
             || !keys
             || self.port == 0
             || self.addresses.len() > MAX_ADDRESSES
@@ -237,7 +243,7 @@ impl Grant {
         let (Some(kind), Some(blob), None) = (w.next(), w.next(), w.next()) else {
             return Err(Bad::Malformed);
         };
-        let bytes = crate::chatgpt::oauth::b64url_decode(blob)
+        let bytes = crate::places::b64::decode(blob)
             .filter(|b| b.len() == 51 && b.starts_with(b"\0\0\0\x0bssh-ed25519"));
         if kind != "ssh-ed25519" || blob.len() > 80 || bytes.is_none() {
             return Err(Bad::Malformed);

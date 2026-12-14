@@ -211,3 +211,38 @@ fn an_administrator_is_known_by_the_group_the_system_lists() {
     ));
     assert!(!os::in_admins(""));
 }
+
+#[test]
+fn windows_commands_read_back_as_they_were_built() {
+    use super::powershell::strings;
+    // the outer line is a fixed shape around four strings, the last being the whole inner script with its quotes doubled
+    let inner_of = |steps: &[crate::places::install::Step]| {
+        let (parts, shape) = strings(steps[0].args.last().unwrap()).unwrap();
+        assert_eq!(
+            shape,
+            "$ErrorActionPreference = \0; $p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList \0,\0,\0,\0; exit $p.ExitCode"
+        );
+        assert_eq!(
+            parts[..4],
+            ["Stop", "-NoProfile", "-NonInteractive", "-Command"]
+        );
+        assert_eq!(parts.len(), 5);
+        parts[4].clone()
+    };
+    assert_eq!(
+        inner_of(&os::ssh_on(Os::Windows)),
+        os::WINDOWS_INNER,
+        "the service script arrives as it is written, its own quotes included"
+    );
+    let added = inner_of(&os::admin_add("ssh-ed25519", super::ED).unwrap());
+    let one = inner_of(&os::admin_remove(Some("0123abcd")).unwrap());
+    let all = inner_of(&os::admin_remove(None).unwrap());
+    for inner in [
+        os::WINDOWS_INNER,
+        added.as_str(),
+        one.as_str(),
+        all.as_str(),
+    ] {
+        strings(inner).unwrap_or_else(|e| panic!("{e}: {inner}"));
+    }
+}

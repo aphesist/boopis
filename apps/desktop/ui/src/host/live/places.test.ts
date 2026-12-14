@@ -122,7 +122,7 @@ describe('the places source', () => {
     expect(d.pair).toHaveBeenCalledWith('192.168.1.20', 'Mac mini');
     expect(await src.pairing('state')).toEqual({ step: 'code', code: '418207' });
     expect(await src.lend('open')).toMatchObject({ on: true, open: true, code: '418207', peer: null, paired: null, port: 47077 });
-    expect(d.lend).toHaveBeenCalledWith('open');
+    expect(d.lend).toHaveBeenCalledWith('open', null);
     const quiet = placesSource(deps({ lend: vi.fn(() => Promise.resolve('odd')), pair: vi.fn(() => Promise.reject({ message: 'That code did not work.' })) }));
     expect(await quiet.lend('state')).toEqual({ on: false, open: false, code: null, peer: null, ended: 0, paired: null, port: null, ssh: '' });
     await expect(quiet.pair(null, null)).rejects.toThrow('That code did not work.');

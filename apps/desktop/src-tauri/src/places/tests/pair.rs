@@ -141,20 +141,33 @@ fn a_swapped_certificate_shows_another_code_on_each_side() {
     assert_ne!(a, b, "a relay's certificate toward this computer");
 }
 
-#[test]
-fn a_relay_that_swaps_keys_shows_the_two_people_different_codes() {
-    // the relay holds a half toward each end; this end and the lent end never see each other's key
-    let mut this = Sas::new(Role::This, FPS.0, FPS.1).unwrap();
-    let mut lent = Sas::new(Role::Lent, FPS.0, FPS.1).unwrap();
-    let mut toward_lent = Sas::new(Role::This, FPS.0, FPS.1).unwrap();
-    let mut toward_this = Sas::new(Role::Lent, FPS.0, FPS.1).unwrap();
+/// A relay between the two: each end sees the relay's certificate (`near`, `far`) where it should see the other end's, and the
+/// relay holds a half toward each end. The codes the two people read, with the fingerprints each end sees.
+fn through_a_relay(
+    this_sees: ([u8; 32], [u8; 32]),
+    lent_sees: ([u8; 32], [u8; 32]),
+) -> (String, String) {
+    let mut this = Sas::new(Role::This, this_sees.0, this_sees.1).unwrap();
+    let mut lent = Sas::new(Role::Lent, lent_sees.0, lent_sees.1).unwrap();
+    let mut toward_lent = Sas::new(Role::This, lent_sees.0, lent_sees.1).unwrap();
+    let mut toward_this = Sas::new(Role::Lent, this_sees.0, this_sees.1).unwrap();
     toward_this.take_commit(&this.commit()).unwrap();
     lent.take_commit(&toward_lent.commit()).unwrap();
     toward_lent.take_reveal(&lent.reveal().unwrap()).unwrap();
     this.take_reveal(&toward_this.reveal().unwrap()).unwrap();
     toward_this.take_reveal(&this.reveal().unwrap()).unwrap();
     lent.take_reveal(&toward_lent.reveal().unwrap()).unwrap();
-    assert_ne!(this.code().unwrap(), lent.code().unwrap());
+    (this.code().unwrap(), lent.code().unwrap())
+}
+
+#[test]
+fn a_relay_that_swaps_keys_shows_the_two_people_different_codes() {
+    // as on the wire: this end sees (its own, the relay's toward it), the lent end sees (the relay's toward it, its own)
+    let (a, b) = through_a_relay(([1u8; 32], [3u8; 32]), ([4u8; 32], [2u8; 32]));
+    assert_ne!(a, b, "a relay with a certificate for each end");
+    // and the keys alone differ it even where the two ends were shown the same fingerprints
+    let (a, b) = through_a_relay(FPS, FPS);
+    assert_ne!(a, b, "a relay that swaps keys");
 }
 
 #[test]
@@ -260,6 +273,8 @@ fn an_offer_is_checked_field_by_field() {
     };
     bad(&|o| o.user = "-oProxyCommand=x".into());
     bad(&|o| o.user = "kai kai".into());
+    bad(&|o| o.name = "Mac\u{202e}mini".into());
+    bad(&|o| o.name = "Mac\u{2067}mini".into());
     bad(&|o| o.user = String::new());
     bad(&|o| o.name = "a\nb".into());
     bad(&|o| o.name = "x".repeat(41));
@@ -272,6 +287,119 @@ fn an_offer_is_checked_field_by_field() {
     bad(&|o| o.host_keys = vec!["ssh-ed25519".into()]);
     bad(&|o| o.host_keys = vec![format!("ssh-ed25519 {}", "A".repeat(2000))]);
     bad(&|o| o.host_keys = vec!["ssh-ed25519 AAAA".to_owned(); 9]);
+}
+
+#[test]
+fn a_windows_user_may_have_a_space_inside_its_name_and_no_other_system_s() {
+    let user = |os: &str, u: &str| {
+        let mut o = offer();
+        (o.os, o.user) = (os.into(), u.into());
+        o.checked().map(|c| c.user)
+    };
+    assert_eq!(user("windows", "Kai Smith").as_deref(), Ok("Kai Smith"));
+    assert_eq!(user("windows", "kai.smith").as_deref(), Ok("kai.smith"));
+    for bad in [
+        " kai",
+        "kai ",
+        "-oX y",
+        "kai;calc",
+        "ka'i",
+        "kai\\x",
+        "kai\u{a0}x",
+    ] {
+        assert_eq!(user("windows", bad), Err(Bad::Malformed), "{bad:?}");
+    }
+    assert_eq!(user("linux", "kai smith"), Err(Bad::Malformed));
+    assert_eq!(user("mac", "kai smith"), Err(Bad::Malformed));
+}
+
+#[test]
+fn a_released_attempt_is_not_counted_and_leaves_the_window_as_old_as_it_was() {
+    let mut w = Window::open(0);
+    for _ in 0..5 {
+        w.begin(1).unwrap();
+        assert_eq!(w.begin(2), Err(Refusal::Busy));
+        w.release();
+    }
+    assert_eq!(w.ended(), 0);
+    assert!(
+        !w.closed(LIFE_MS - 1) && w.closed(LIFE_MS),
+        "its age did not move"
+    );
+    w.release();
+    assert_eq!(
+        w.begin(LIFE_MS - 1),
+        Ok(()),
+        "releasing nothing changes nothing"
+    );
+}
+
+#[test]
+fn keys_are_read_as_standard_base64_and_nothing_near_it() {
+    use crate::places::b64;
+    assert_eq!(b64::decode("QUJD").unwrap(), b"ABC");
+    assert_eq!(b64::decode("QUI=").unwrap(), b"AB");
+    assert_eq!(b64::decode("QQ==").unwrap(), b"A");
+    for bytes in [&b""[..], b"a", b"ab", b"abc", b"abcd", &[0xfb, 0xff, 0xfe]] {
+        let text = b64::encode(bytes);
+        assert_eq!(b64::decode(&text).unwrap_or_default(), bytes, "{text}");
+    }
+    for bad in [
+        "",
+        "QUJ",
+        "QUJD=",
+        "QQ=",
+        "QQ==x",
+        "QQ==QQ==",
+        "QUI=\n",
+        " QUJD",
+        "QUJD ",
+        "Q=JD",
+        "===",
+        "QUJD====",
+        "-_-_",
+        "+/+-",
+        "QR==",
+        "QUJ=",
+        "QU\u{0}D",
+        "\u{ff21}UJD",
+    ] {
+        assert_eq!(b64::decode(bad), None, "{bad:?}");
+    }
+    assert!(
+        b64::decode("+/+/").is_some(),
+        "the standard alphabet's own last two"
+    );
+    assert_eq!(
+        b64::decode("-_-_"),
+        None,
+        "the URL alphabet is not accepted"
+    );
+}
+
+#[test]
+fn a_host_key_or_grant_with_trailing_junk_is_dropped() {
+    let junk = format!("{}=x", super::ED.trim_end_matches('='));
+    let mut o = offer();
+    o.host_keys = vec![format!("ssh-ed25519 {junk}")];
+    assert!(
+        o.checked().unwrap().host_keys.is_empty(),
+        "the key does not read"
+    );
+    let url = super::ED.replace('+', "-").replace('/', "_");
+    if url != super::ED {
+        o.host_keys = vec![format!("ssh-ed25519 {url}")];
+        assert!(o.checked().unwrap().host_keys.is_empty());
+    }
+    let grant = |blob: &str| {
+        Grant {
+            public: format!("ssh-ed25519 {blob}"),
+        }
+        .checked()
+    };
+    assert!(grant(super::ED).is_ok());
+    assert_eq!(grant(&format!("{}x", super::ED)), Err(Bad::Malformed));
+    assert_eq!(grant(&format!("{}=", super::ED)), Err(Bad::Malformed));
 }
 
 #[test]

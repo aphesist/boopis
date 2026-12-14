@@ -91,20 +91,21 @@ pub async fn place_pair(
     }))
 }
 
-/// This computer's lend screen: `open` (the person said yes), `state`, `yes` and `no` (the codes match or not), `close` (the
-/// window), `off` (close it and take every key out). Returns `{on, open, code, peer, ended, paired, ssh}`.
+/// This computer's lend screen: `open`, `state`, `yes` and `no` (to the attempt that shows `code`), `close`, `off` (every key out).
+/// Returns `{on, open, code, peer, ended, paired, ssh}`.
 #[tauri::command]
 #[specta::specta]
 pub async fn place_lend(
     state: State<'_, AppState>,
     action: String,
+    code: Option<String>,
 ) -> std::result::Result<Json, HostError> {
     let root = state.supervisor.environment().hermes_root();
     let lend = state.places.lend();
     let now = match action.as_str() {
         "open" => lend.open(&root).await?,
         "yes" | "no" => {
-            lend.answer(action == "yes");
+            lend.answer(code.as_deref().unwrap_or_default(), action == "yes");
             lend.state(&root)
         }
         "close" => lend.close(&root, false).await?,

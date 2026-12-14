@@ -53,7 +53,7 @@ export interface PairState { step: 'idle' | 'connecting' | 'code'; code: string 
 /** what this computer's side is told: the codes match (yes) or not (no), or stop */
 export type PairAction = 'state' | 'yes' | 'no' | 'cancel';
 
-/** what the lend screen is told: the person said yes (opens it), the codes match (yes) or not (no), close the window, or turn lending off (every key out) */
+/** what the lend screen is told: the person said yes (opens it), the codes match (yes) or not (no, with the code that was on show: an answer to another is not taken), close the window, or turn lending off (every key out) */
 export type LendAction = 'open' | 'state' | 'yes' | 'no' | 'close' | 'off';
 
 /** a bare server's setup: `stage` is the row under way (`engine`, `boopis`, `docker`), `done` of `total` rows finished */
@@ -113,7 +113,7 @@ export interface PlacesSource {
   /** this side of that pairing: the code once there is one, and the person's answer to it */
   pairing(action: PairAction): Promise<PairState>;
   /** this computer's lend screen (7b, 7d) */
-  lend(action: LendAction): Promise<LendState>;
+  lend(action: LendAction, code?: string): Promise<LendState>;
   /** where the bot works and what it keeps */
   botState(name: string): Promise<BotPlace>;
   /** the bot works where new bots work, from its next new conversation */

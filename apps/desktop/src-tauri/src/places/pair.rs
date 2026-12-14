@@ -8,6 +8,7 @@ pub mod window;
 pub mod wire;
 
 use std::net::{IpAddr, SocketAddr};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -15,6 +16,7 @@ use async_trait::async_trait;
 use tokio::io::AsyncRead;
 use tokio::net::TcpStream;
 use tokio_rustls::{TlsAcceptor, TlsConnector};
+use tokio_util::sync::CancellationToken;
 
 pub use proto::Role;
 pub use window::{Refusal, Window};
@@ -27,7 +29,12 @@ pub const LIFE: Duration = Duration::from_mins(2);
 /// How long this computer waits for the lent one to answer, a little past [`LIFE`].
 pub const DECIDE: Duration = Duration::from_secs(130);
 const HANDSHAKE: Duration = Duration::from_secs(10);
+/// How long a connection has, once it is in, to reach the code: all of it is local frames.
+const TO_CODE: Duration = Duration::from_secs(30);
+/// How long the lent computer waits for the word that this computer kept the pair, once it has authorized the key.
+const KEPT: Duration = Duration::from_mins(1);
 const OK: &[u8] = b"ok";
+const DONE: &[u8] = b"k";
 
 /// Why a pairing did not happen, as the side that saw it knows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,6 +70,8 @@ pub trait Host: Send + Sync {
     async fn offer(&self, local: IpAddr) -> Result<Offer, String>;
     /// Authorize the key `peer` gave (type and base64).
     async fn authorize(&self, peer: &str, key: &(String, String)) -> Result<(), String>;
+    /// Take that key out again: the pair did not complete on the other computer.
+    async fn revoke(&self, key: &(String, String));
 }
 
 fn peer_fp(c: Option<&[rustls::pki_types::CertificateDer<'_>]>) -> Result<[u8; 32], Fail> {
@@ -98,7 +107,8 @@ async fn both<S: AsyncRead + Unpin>(s: &mut S, host: &dyn Host, peer: &str) -> R
     Ok(())
 }
 
-/// Serve one connection on the lent computer. The window's attempt is taken first; whatever goes wrong after, it has ended.
+/// Serve one connection on the lent computer. The window's attempt is taken first; whatever goes wrong after, it has ended, and
+/// only an attempt that reached the code counts toward the lockout. `cancel` is the lend being turned off.
 #[allow(clippy::missing_errors_doc)] // [`Fail`].
 pub async fn accept(
     tcp: TcpStream,
@@ -107,6 +117,7 @@ pub async fn accept(
     win: &Mutex<Window>,
     host: &dyn Host,
     now: &(dyn Fn() -> u64 + Sync),
+    cancel: &CancellationToken,
 ) -> Result<String, Fail> {
     let local = tcp.local_addr().map_err(|_| Fail::Channel)?.ip();
     let mut s = tokio::time::timeout(HANDSHAKE, TlsAcceptor::from(cfg).accept(tcp))
@@ -118,24 +129,45 @@ pub async fn accept(
         .map_err(|_| Fail::Refused)?
         .begin(now())
         .map_err(|_| Fail::Refused)?;
+    let reached = AtomicBool::new(false);
     let run = async {
-        let hello: Hello = wire::read_json(&mut s).await?;
-        let name = hello.name.trim().to_owned();
-        let mut sas = proto::Sas::new(Role::Lent, theirs, mine).map_err(|_| Fail::Channel)?;
-        let commit = wire::read_frame(&mut s, proto::COMMIT).await?;
-        sas.take_commit(&commit).map_err(|_| Fail::Wrong)?;
-        wire::write_frame(&mut s, &sas.reveal().map_err(|_| Fail::Wrong)?).await?;
-        let reveal = wire::read_frame(&mut s, proto::REVEAL).await?;
-        sas.take_reveal(&reveal).map_err(|_| Fail::Wrong)?;
-        host.shown(&name, &sas.code().map_err(|_| Fail::Wrong)?)
-            .await;
+        let early = async {
+            let hello: Hello = wire::read_json(&mut s).await?;
+            let name = hello.name.trim().to_owned();
+            if !wire::line(&name, 40) {
+                return Err(Fail::Bad(Bad::Malformed));
+            }
+            let mut sas = proto::Sas::new(Role::Lent, theirs, mine).map_err(|_| Fail::Channel)?;
+            let commit = wire::read_frame(&mut s, proto::COMMIT).await?;
+            sas.take_commit(&commit).map_err(|_| Fail::Wrong)?;
+            wire::write_frame(&mut s, &sas.reveal().map_err(|_| Fail::Wrong)?).await?;
+            let reveal = wire::read_frame(&mut s, proto::REVEAL).await?;
+            sas.take_reveal(&reveal).map_err(|_| Fail::Wrong)?;
+            host.shown(&name, &sas.code().map_err(|_| Fail::Wrong)?)
+                .await;
+            reached.store(true, Ordering::SeqCst);
+            Ok(name)
+        };
+        let name = tokio::time::timeout(TO_CODE, early)
+            .await
+            .map_err(|_| Fail::Channel)??;
         both(&mut s, host, &name).await?;
         wire::write_json(&mut s, &host.offer(local).await.map_err(Fail::Host)?).await?;
         let grant: Grant = wire::read_json_for(&mut s, DECIDE).await?;
-        host.authorize(&name, &grant.checked()?)
-            .await
-            .map_err(Fail::Host)?;
-        wire::write_frame(&mut s, OK).await?;
+        let key = grant.checked()?;
+        if cancel.is_cancelled() {
+            return Err(Fail::Refused);
+        }
+        host.authorize(&name, &key).await.map_err(Fail::Host)?;
+        // the key is in only if this computer says it kept the pair; a word that does not come takes it out again
+        let kept = async {
+            wire::write_frame(&mut s, OK).await?;
+            wire::read_frame_for(&mut s, 4, KEPT).await
+        };
+        if !matches!(kept.await.as_deref(), Ok(DONE)) {
+            host.revoke(&key).await;
+            return Err(Fail::Channel);
+        }
         Ok(name)
     };
     let out = run.await;
@@ -143,21 +175,34 @@ pub async fn accept(
     let mut w = win.lock().map_err(|_| Fail::Refused)?;
     if out.is_ok() {
         w.succeed();
-    } else {
+    } else if reached.load(Ordering::SeqCst) {
         w.end(at);
+    } else {
+        w.release();
     }
     out
 }
 
+/// The pair as this computer holds it between the lent computer's key and this computer's own record: [`Pending::keep`] says the
+/// record is kept, and dropping it says it is not, so that the lent computer takes the key out again.
+pub struct Pending(tokio_rustls::client::TlsStream<TcpStream>);
+
+impl Pending {
+    /// Tell the lent computer the pair is kept.
+    pub async fn keep(mut self) {
+        let _ = wire::write_frame(&mut self.0, DONE).await;
+    }
+}
+
 /// Pair with the lent computer at `addr`: the code goes to `shows`, and once both people said it matches, the offer, checked,
-/// after the lent computer authorized `public`.
+/// after the lent computer authorized `public`; the caller keeps the pair or drops it.
 #[allow(clippy::missing_errors_doc)] // [`Fail`].
 pub async fn connect(
     addr: SocketAddr,
     name: &str,
     public: &str,
     shows: &dyn Shows,
-) -> Result<Checked, Fail> {
+) -> Result<(Checked, Pending), Fail> {
     let id = tls::Identity::make().map_err(|_| Fail::Channel)?;
     let cfg = tls::client_config(&id).map_err(|_| Fail::Channel)?;
     let tcp = tokio::time::timeout(HANDSHAKE, TcpStream::connect(addr))
@@ -185,7 +230,14 @@ pub async fn connect(
     wire::write_frame(&mut s, &sas.reveal().map_err(|_| Fail::Wrong)?).await?;
     let code = sas.code().map_err(|_| Fail::Wrong)?;
     let said = shows.code(&code).await;
-    wire::write_frame(&mut s, if said { YES } else { b"n" }).await?;
+    // a lent computer whose person said no has let go already, before this answer: that is its no
+    if let Err(b) = wire::write_frame(&mut s, if said { YES } else { b"n" }).await {
+        return Err(if b == Bad::Closed {
+            Fail::No
+        } else {
+            Fail::Bad(b)
+        });
+    }
     if !said {
         return Err(Fail::No);
     }
@@ -211,5 +263,5 @@ pub async fn connect(
     if done != OK {
         return Err(Fail::Host("The other computer refused the key.".to_owned()));
     }
-    Ok(offer)
+    Ok((offer, Pending(s)))
 }

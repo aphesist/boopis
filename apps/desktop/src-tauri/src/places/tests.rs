@@ -572,6 +572,7 @@ mod guard;
 mod lend;
 mod oshosts;
 mod pair;
+mod powershell;
 #[cfg(unix)]
 mod put;
 mod runtime;

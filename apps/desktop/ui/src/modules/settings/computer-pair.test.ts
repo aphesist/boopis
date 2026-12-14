@@ -78,9 +78,9 @@ describe('the lent computer', () => {
     expect(lend).toHaveBeenCalledWith('open');
     expect(document.querySelector('[data-step="code-there"] .k7-mono')?.textContent).toBe('418 207');
     press('They match'); await tick();
-    expect(lend).toHaveBeenCalledWith('yes');
+    expect(lend).toHaveBeenCalledWith('yes', '418207');
     press('They don\'t match'); await tick();
-    expect(lend).toHaveBeenCalledWith('no');
+    expect(lend).toHaveBeenCalledWith('no', '418207');
   });
   it('"Not now" closes it and asks for nothing', () => {
     const lend = vi.fn();

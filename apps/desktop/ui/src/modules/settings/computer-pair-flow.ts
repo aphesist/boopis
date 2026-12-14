@@ -103,9 +103,9 @@ export function openLend(src: PlacesSource, done: () => void): () => void {
       b.disabled = true;
       src.lend('open').then((s) => { show(s); ui.draw('code-there'); watch(); }, (e: unknown) => { kit.notify(said(e)); ui.close(); done(); });
     } else if (label === 'They match') {
-      void src.lend('yes').catch((e: unknown) => { kit.notify(said(e)); });
+      void src.lend('yes', vals.code).catch((e: unknown) => { kit.notify(said(e)); });
     } else {
-      void src.lend('no').then(show).catch(() => undefined);
+      void src.lend('no', vals.code).then(show).catch(() => undefined);
     }
   });
   const show = (s: LendState): void => {

@@ -678,10 +678,10 @@ export const commands = {
 	 */
 	placePair: (action: string, address: string | null, name: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_pair", { action, address, name }, options),
 	/**
-	 *  This computer's lend screen: `open` (the person said yes), `state`, `yes` and `no` (the codes match or not), `close` (the
-	 *  window), `off` (close it and take every key out). Returns `{on, open, code, peer, ended, paired, ssh}`.
+	 *  This computer's lend screen: `open`, `state`, `yes` and `no` (to the attempt that shows `code`), `close`, `off` (every key out).
+	 *  Returns `{on, open, code, peer, ended, paired, ssh}`.
 	 */
-	placeLend: (action: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_lend", { action }, options),
+	placeLend: (action: string, code: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_lend", { action, code }, options),
 	/**
 	 *  Install a container runtime when none answers (the system asks for the password); `place-changed-event` for `container`
 	 *  follows with `installing`, then `ready`, `stopped`, `restart`, `install_failed` or `manual`. Returns the places.

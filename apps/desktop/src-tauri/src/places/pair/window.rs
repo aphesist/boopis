@@ -83,6 +83,14 @@ impl Window {
         true
     }
 
+    /// The attempt went away before it reached the code (a connection that said nothing worth hearing): it is not counted, the
+    /// window keeps its age, and the next may begin.
+    pub fn release(&mut self) {
+        if self.state == State::Trying {
+            self.state = State::Open;
+        }
+    }
+
     /// The attempt worked: the window closes.
     pub fn succeed(&mut self) {
         self.state = State::Closed;
