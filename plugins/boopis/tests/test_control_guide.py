@@ -13,12 +13,8 @@ from .test_bots import hermes, make_profile, root, svc  # noqa: F401 - the fixtu
 
 
 def test_the_words_the_app_holds_the_same(tmp_path: Path) -> None:
-    # apps/desktop/ui/src/host/live/bot-ask.ts: the same two choices and the same two sentences
+    # apps/desktop/ui/src/host/live/bot-ask.ts: the same two choices
     assert guide.CHOICES == ("Take over", "Skip")
-    assert guide.DONE == "The person is done with your computer and handed it back. Carry on."
-    assert (
-        guide.STEER == "The person is in control of your computer. Your next steps will wait until they hand it back."
-    )
 
 
 def test_the_skill_names_the_pair_and_is_one_short_paragraph() -> None:

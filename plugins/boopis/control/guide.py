@@ -8,11 +8,9 @@ import re
 import tempfile
 from pathlib import Path
 
-# The app draws a `clarify` with exactly these two choices as the ask card, and answers with these words:
-# apps/desktop/ui/src/host/live/bot-ask.ts holds the same text, and tests/test_control_guide.py pins the two together.
+# The app draws a `clarify` with exactly these two choices as the ask card (apps/desktop/ui/src/host/live/bot-ask.ts holds
+# the same pair, and the sentences it answers and steers with); tests/test_control_guide.py pins the pair.
 CHOICES = ("Take over", "Skip")
-DONE = "The person is done with your computer and handed it back. Carry on."
-STEER = "The person is in control of your computer. Your next steps will wait until they hand it back."
 
 NAME = "boopis-screen"
 VERSION = 1
