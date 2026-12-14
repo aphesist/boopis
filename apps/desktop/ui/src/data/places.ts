@@ -66,8 +66,8 @@ export interface PlacesSource {
 /** What a bot's screen shows: the kit's Screen `shows`, and `idle` (the container runs, no screen is started: drawn as off, with a way to start it). */
 export type ScreenShows = 'live' | 'connecting' | 'idle' | 'asleep' | 'off';
 
-/** One bot's screen, watched (watch only: there is no way in it to press, type or move). Sessions are shared: the card, the details
-    thumb and the full view of a bot hold one between them, and the host's watch ends when the last lets go. */
+/** One bot's screen, watched: nothing reaches it until the person takes control (`takeOver`), and only while they hold it. Sessions are
+    shared: the card, the details thumb and the full view of a bot hold one between them, and the host's watch ends when the last lets go. */
 export interface ScreenSession {
   shows: Watch<ScreenShows>;
   /** the picture as a JPEG data URL, or null while there is none */
@@ -75,7 +75,13 @@ export interface ScreenSession {
   /** the picture's own element (noVNC's canvas, scaled into `into`): shown there until `unmount` */
   mount(into: HTMLElement): void;
   unmount(): void;
-  /** let go; the last one to let go ends the host's watch */
+  /** whether the person has the screen now: the bot is paused, and the keys and the pointer reach it. Set by the host's word, never by asking */
+  control: Watch<boolean>;
+  /** take control: the host pauses the bot and takes the engine's control of the display first; rejects with the reason in words */
+  takeOver(): Promise<void>;
+  /** "I'm done": the bot goes on */
+  handBack(): Promise<void>;
+  /** let go; the last one to let go ends the host's watch (and gives back a screen still in control) */
   release(): void;
 }
 

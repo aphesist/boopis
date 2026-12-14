@@ -9,6 +9,7 @@ declare module '*/novnc/core/rfb.js' {
     focusOnClick: boolean;
     background: string;
     addEventListener(type: string, fn: (e: Event) => void): void;
+    focus(options?: { preventScroll?: boolean }): void;
     disconnect(): void;
   }
 }

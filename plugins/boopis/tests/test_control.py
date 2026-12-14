@@ -68,8 +68,11 @@ def test_while_the_person_is_in_control_the_next_call_waits_at_the_approval_gate
     held = tool()
     assert held is not None and held["action"] == "approve"
     assert held["rule_key"].startswith(control.RULE_PREFIX)
-    assert "kai is paused" in held["message"] and "person is in control" in held["message"]
-    assert "do not end the task" in held["message"].lower()
+    # the app knows the card by these exact words (apps/desktop/ui/src/host/live/holds.ts `heldWords`): keep the two in step
+    assert held["message"] == (
+        "kai is paused: a person is in control of its screen. This step waits and goes ahead when they hand control back. "
+        "Do not try another tool and do not end the task; wait."
+    )
 
 
 def test_every_card_has_a_key_of_its_own_so_an_always_answer_cannot_carry_over(make: Make, root: Path) -> None:

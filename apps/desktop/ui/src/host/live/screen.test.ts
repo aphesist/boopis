@@ -4,20 +4,23 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Channel, screenSource } from './screen';
 import type { ScreenDeps, Viewer, Wire } from './screen';
+import { holds } from './holds';
 import { novnc } from './screen-rfb';
 
 const b64 = (b: number[]): string => btoa(String.fromCharCode(...b));
 const tick = (): Promise<void> => new Promise((r) => { setTimeout(r, 0); });
 
 function rig(over: Partial<ScreenDeps> = {}) {
-  const log = { watched: [] as string[], started: [] as string[], stopped: [] as string[], sent: [] as number[][], viewers: [] as { channel: Channel; closed: boolean }[] };
+  const log = { watched: [] as string[], started: [] as string[], stopped: [] as string[], sent: [] as number[][], taken: [] as string[], back: [] as string[], viewers: [] as { channel: Channel; closed: boolean; hands: boolean[] }[] };
   let on: (e: Wire) => void = () => undefined;
   const deps: ScreenDeps = {
     watch: (bot, cb) => { log.watched.push(bot); on = cb; return Promise.resolve('tok-' + bot); },
     send: (_t, bytes) => { log.sent.push(bytes); return Promise.resolve(); },
     stop: (t) => { log.stopped.push(t); return Promise.resolve(); },
     start: (bot) => { log.started.push(bot); return Promise.resolve(); },
-    viewer: (_h, channel): Viewer => { const v = { channel, closed: false }; log.viewers.push(v); return { close: () => { v.closed = true; } }; },
+    takeOver: (t) => { log.taken.push(t); return Promise.resolve(); },
+    handBack: (t) => { log.back.push(t); return Promise.resolve(); },
+    viewer: (_h, channel): Viewer => { const v = { channel, closed: false, hands: [] as boolean[] }; log.viewers.push(v); return { close: () => { v.closed = true; }, hands: (on) => { v.hands.push(on); } }; },
     ...over
   };
   return { src: screenSource(deps), log, say: (e: Wire) => { on(e); } };
@@ -118,6 +121,81 @@ describe('a bot\'s screen on the host', () => {
     const c = new Channel(() => undefined);
     const props = [...Object.keys(c), ...Object.getOwnPropertyNames(Object.getPrototypeOf(c))];
     for (const p of ['send', 'close', 'binaryType', 'onerror', 'onmessage', 'onopen', 'protocol', 'readyState']) expect(props).toContain(p);
+  });
+});
+
+describe('taking control of a bot\'s screen', () => {
+  it('is the host\'s word that gives the viewer its hands, and the same word that takes them back', async () => {
+    const { src, log, say } = rig();
+    const s = src.open('iris');
+    await tick();
+    say({ kind: 'open' });
+    expect(log.viewers[0]?.hands).toEqual([false]);
+    await s.takeOver();
+    expect(log.taken).toEqual(['tok-iris']);
+    expect(s.control.get()).toBe(false);   /* asking is not having it */
+    say({ kind: 'control', in_control: true, why: 'taken' });
+    expect(s.control.get()).toBe(true);
+    expect(log.viewers[0]?.hands).toEqual([false, true]);
+    say({ kind: 'open' });
+    expect(log.viewers[1]?.hands).toEqual([true]);   /* a new connection of the screen starts as it was */
+    await s.handBack();
+    expect(log.back).toEqual(['tok-iris']);
+    expect(s.control.get()).toBe(false);
+    expect(log.viewers[1]?.hands).toEqual([true, false]);
+    s.release();
+  });
+  it('lets the bot\'s waiting calls go when the take over ends, however it ends, and not before', async () => {
+    const answered: string[] = [];
+    const { src, say } = rig();
+    const s = src.open('iris');
+    await tick();
+    await s.takeOver();
+    holds.wait('iris', () => { answered.push('a'); });
+    holds.wait('kai', () => { answered.push('kai'); });
+    expect(answered).toEqual(['kai']);   /* a call of a bot nobody holds is never kept waiting */
+    say({ kind: 'control', in_control: true, why: 'taken' });
+    expect(answered).toEqual(['kai']);
+    say({ kind: 'control', in_control: false, why: 'lost' });
+    expect(answered).toEqual(['kai', 'a']);
+    s.release();
+  });
+  it('keeps the bot\'s calls waiting from the press, so a card that comes before the host\'s word is not let go', async () => {
+    const answered: string[] = [];
+    let host: () => void = () => undefined;
+    const { src } = rig({ takeOver: () => new Promise<void>((r) => { host = r; }) });
+    const s = src.open('iris');
+    await tick();
+    const asked = s.takeOver();
+    await tick();
+    holds.wait('iris', () => { answered.push('early'); });
+    expect(answered).toEqual([]);
+    host();
+    await asked;
+    s.release();   /* the watch ends: so does the take over, and the call goes ahead */
+    expect(answered).toEqual(['early']);
+  });
+  it('lets the calls go again when the host refuses, and says why in the host\'s words', async () => {
+    const answered: string[] = [];
+    const { src } = rig({ takeOver: () => Promise.reject({ code: 'hx.x', message: 'iris could not be paused' }) });
+    const s = src.open('iris');
+    await tick();
+    const failed = expect(s.takeOver()).rejects.toThrow('iris could not be paused');
+    await failed;
+    holds.wait('iris', () => { answered.push('a'); });
+    expect(answered).toEqual(['a']);
+    expect(s.control.get()).toBe(false);
+    s.release();
+  });
+  it('gives the hands back when the last holder lets go of a screen in control', async () => {
+    const { src, log, say } = rig();
+    const s = src.open('iris');
+    await tick();
+    say({ kind: 'open' });
+    say({ kind: 'control', in_control: true, why: 'taken' });
+    s.release();
+    expect(s.control.get()).toBe(false);
+    expect(log.stopped).toEqual(['tok-iris']);
   });
 });
 

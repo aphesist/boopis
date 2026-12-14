@@ -1,5 +1,5 @@
-/* A bot's live screen, watch only, in the pane (stories v7/bots-computer 2a, 3a, 3b), for a bot that works in a container here; the
-   thumb and the card show the last picture, the full view the screen itself. Elsewhere nothing is drawn. */
+/* A bot's live screen in the pane (stories v7/bots-computer 2a, 3a, 3b, 4), for a bot that works in a container here; the thumb and
+   the card show the last picture, the full view the screen itself, which the person may take control of there. Elsewhere nothing is drawn. */
 import { kit } from '@boopis/ui';
 import { frag } from '../../core/dom';
 import { data } from '../../data';
@@ -107,10 +107,29 @@ export function openScreenView(b: Bot, over: HTMLElement): () => void {
   start.hidden = true;
   pill.prepend(start);
   start.addEventListener('click', () => { startScreen(b); });
+  /* watching: the choice to take control (3b); in control: the notice and "I'm done" (4). Only the host's word makes it so */
+  const bar = document.createElement('div');
+  bar.className = 'bt-screenview__control';
+  pill.prepend(bar);
+  const drawBar = (): void => {
+    const have = session.control.get();
+    const next = have ? kit.html.notice({ place: 'floating', icon: 'user', title: 'You\'re in control', text: ' · ' + b.name + ' is paused and won\'t see what you type', actions: [{ label: 'I\'m done', primary: true, value: 'done' }] })
+      : session.shows.get() === 'live' ? kit.html.segmented({ label: 'Control', items: [{ value: 'watch', label: 'Watching' }, { value: 'take', label: 'Take control' }], value: 'watch' }) : '';
+    bar.replaceChildren(...(next ? [frag(next)] : []));
+    kit.wire(bar);
+  };
+  const said = (e: unknown): void => { kit.notify(e instanceof Error && e.message ? e.message : 'The screen could not be taken'); };
+  bar.addEventListener('ui:change', (e) => {
+    if ((e as CustomEvent<{ value: string }>).detail.value !== 'take') return;
+    e.preventDefault();
+    session.takeOver().catch(said);
+  });
+  bar.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-value="done"]')) session.handBack().catch(said); });
   layer.append(stage, pill);
   const draw = (shows: ScreenShows): void => {
     session.unmount();
     start.hidden = shows !== 'idle';
+    drawBar();
     const frame = frag(kit.html.screen({ ...(shows === 'live' ? { shows: 'connecting' as const } : face(shows)), label: label(b), fit: 'view', bot: b }));
     stage.replaceChildren(frame);
     kit.wire(stage);
@@ -120,16 +139,19 @@ export function openScreenView(b: Bot, over: HTMLElement): () => void {
     session.mount(frame);
   };
   const off = session.shows.subscribe(draw);
+  const offControl = session.control.subscribe(drawBar);
   draw(session.shows.get());
   let closed = false;
   const close = (): void => {
     if (closed) return;
     closed = true;
     off();
+    offControl();
     session.release();
     layer.remove();
   };
-  layer.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+  /* Escape is the bot's screen's own key while the person has it; "I'm done" comes first */
+  layer.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !session.control.get()) { e.preventDefault(); close(); } });
   leave.addEventListener('click', close);
   over.append(layer);
   layer.focus();

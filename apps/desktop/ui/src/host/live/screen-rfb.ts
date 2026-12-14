@@ -12,5 +12,7 @@ export function novnc(holder: HTMLElement, channel: Channel): Viewer {
   rfb.resizeSession = false;
   rfb.focusOnClick = false;
   rfb.background = 'transparent';
-  return { close: () => { try { rfb.disconnect(); } catch { /* it was closed already */ } } };
+  /* keys, pointer and clipboard are the person's only while they have the screen (the host drops them otherwise, too) */
+  const hands = (on: boolean): void => { rfb.viewOnly = !on; rfb.focusOnClick = on; if (on) rfb.focus(); };
+  return { close: () => { try { rfb.disconnect(); } catch { /* it was closed already */ } }, hands };
 }

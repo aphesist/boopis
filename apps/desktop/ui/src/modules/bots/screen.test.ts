@@ -13,13 +13,14 @@ const tick = (): Promise<void> => new Promise((r) => { setTimeout(r, 0); });
 const at = (place: string): BotPlace => ({ default: 'container', runtime: 'Docker', place, usesDefault: true, project: null });
 
 function mount(place: string, shows: ScreenShows = 'live', picture: string | null = 'data:image/jpeg;base64,AAAA') {
-  const log = { started: 0, opened: 0, released: 0, mounted: 0, unmounted: 0 };
-  const state = store<ScreenShows>(shows);
-  const session: ScreenSession = { shows: state, snapshot: () => picture, mount: () => { log.mounted++; }, unmount: () => { log.unmounted++; }, release: () => { log.released++; } };
+  const log = { started: 0, opened: 0, released: 0, mounted: 0, unmounted: 0, taken: 0, back: 0 };
+  const state = store<ScreenShows>(shows), control = store(false);
+  let refuse: string | null = null;
+  const session: ScreenSession = { shows: state, control, takeOver: () => { log.taken++; return refuse ? Promise.reject(new Error(refuse)) : Promise.resolve(); }, handBack: () => { log.back++; return Promise.resolve(); }, snapshot: () => picture, mount: () => { log.mounted++; }, unmount: () => { log.unmounted++; }, release: () => { log.released++; } };
   const screen: ScreenSource = { open: () => { log.opened++; return session; }, start: () => { log.started++; return Promise.resolve(); } };
   const places = { list: store([]), botState: () => Promise.resolve(at(place)) } as unknown as PlacesSource;
   setProvider({ ...createMockProvider({ simulate: false }), places, screen });
-  return { log, state };
+  return { log, state, control, refuse: (why: string | null) => { refuse = why; } };
 }
 beforeEach(() => { document.body.replaceChildren(); trackScreen(null, () => undefined); });
 
@@ -128,6 +129,47 @@ describe('a bot\'s screen in the full view', () => {
     close();
     close();
     expect(log.released).toBe(1);
+  });
+  it('offers to take control only while the screen is live, and a press asks the host; the host\'s word is what changes the view', async () => {
+    const { log, state, control } = mount('container', 'live');
+    const room = document.createElement('div');
+    document.body.append(room);
+    openScreenView(iris, room);
+    expect(room.textContent).toContain('Take control');
+    const take = [...room.querySelectorAll<HTMLElement>('[role="radio"], [data-value="take"]')].find((e) => e.dataset['value'] === 'take') as HTMLElement;
+    take.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await tick();
+    expect(log.taken).toBe(1);
+    expect(room.textContent).not.toContain('You\'re in control');
+    control.set(true);
+    expect(room.textContent).toContain('You\'re in control · iris is paused and won\'t see what you type');
+    expect(room.textContent).not.toContain('Take control');
+    state.set('connecting');
+    state.set('live');
+    expect(room.textContent).toContain('You\'re in control');
+    control.set(false);
+    expect(room.textContent).toContain('Take control');
+    state.set('off');
+    expect(room.textContent).not.toContain('Take control');
+  });
+  it('says "I\'m done" to the host, keeps Escape for the bot\'s screen while in control, and says why a refusal came', async () => {
+    const { log, control, refuse } = mount('container', 'live');
+    const room = document.createElement('div');
+    document.body.append(room);
+    openScreenView(iris, room);
+    control.set(true);
+    const layer = room.querySelector<HTMLElement>('[data-screen-view]') as HTMLElement;
+    layer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(room.querySelector('[data-screen-view]')).not.toBeNull();
+    expect(log.released).toBe(0);
+    (room.querySelector('[data-value="done"]') as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await tick();
+    expect(log.back).toBe(1);
+    control.set(false);
+    refuse('iris could not be paused, so the screen was not given to you');
+    (room.querySelector('[data-value="take"]') as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await tick();
+    expect(document.body.textContent).toContain('iris could not be paused');
   });
   it('has no input handler of its own: a press on the frame goes nowhere', () => {
     mount('container', 'live');

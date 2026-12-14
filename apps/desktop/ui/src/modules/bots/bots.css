@@ -197,3 +197,4 @@ orb-avatar.is-live { cursor: pointer; }
 .bt-screenview__pill { display: flex; align-items: center; gap: var(--sp-2); max-width: 100%; min-width: 0; }
 /* noVNC draws its canvas into this, scaled to the frame; the frame's own corners clip it */
 .bt-screen-holder { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.bt-screenview__control { display: contents; }

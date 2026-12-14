@@ -19,6 +19,7 @@ import type { TranscriptMessage } from '../../vendor/hermes-shared/gateway-contr
 import type { GatewayClient, GatewayEvent } from '../gateway';
 import { clock } from '../map';
 import { turnFailedWords } from './turn-failed';
+import { heldCall } from './holds';
 import { refusalWords, toolTitle, toolWords } from '../../data/tool-words';
 
 const log = logger('bot-chat');
@@ -332,8 +333,7 @@ export function createBotChat(deps: ChatDeps) {
         break;
       }
       case 'approval.request': {
-        const id = str(p['prompt_id']);
-        if (!id) break;
+        const id = str(p['prompt_id']); if (!id || heldCall(botId, p)) break;   /* the plugin holding a call while the person has the screen: no card (host/live/holds.ts) */
         const command = str(p['command']), what = str(p['description']);
         const mid = 'ap-' + id;
         if (c.thread.some((x) => x.id === mid)) break;
