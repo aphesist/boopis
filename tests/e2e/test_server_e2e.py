@@ -107,8 +107,9 @@ def test_a_ticket_opens_the_gateway_once_and_the_plugin_says_its_version(origin:
     gw = dial(origin, minted)
     try:
         gw.wait_event(lambda e: e.get("type") == "gateway.ready", timeout=30)
-        described = gw.result("plugin.boopis.describe", {})
-        assert described["version"]
+        # `hermes serve` has no session authority: `plugin.*` is not served, the version is in the listing
+        rows = gw.result("plugins.list", {})["plugins"]
+        assert [r["version"] for r in rows if r["name"] == "boopis"]
     finally:
         gw.close()
     with pytest.raises(WSError):  # a ticket is spent by the upgrade that presented it

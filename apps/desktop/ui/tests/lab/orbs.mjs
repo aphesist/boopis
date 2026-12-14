@@ -154,7 +154,7 @@ async function bareRender(ctx, origin, page, S) {
     for (const [j, o] of out.entries()) if (o.bad.length) want[ids[j]] = around(o.bad[0]);
     if (Object.keys(want).length) {
       const frames = await bare.evaluate(ORB_REPLAY_INTENT, [all, ticks, want]);
-      for (const [j, o] of out.entries()) if (want[ids[j]]) o.detail = diffDetail(await appFrame(page, j, o.bad[0]), frames[ids[j]].frames, o.bad[0]);
+      for (const [j, o] of out.entries()) if (want[ids[j]]) o.detail = diffDetail(await appFrame(page, j, o.bad[0]), frames[ids[j]]?.frames, o.bad[0]);
     }
     return out;
   } finally { await bare.close(); }
@@ -164,6 +164,7 @@ const appFrame = (page, j, i) => page.evaluate(([j, i]) => Array.from(window.__o
 /* the same rasteriser on both sides, so the frames match exactly; a channel within 4 is still counted the same in the detail (the
    lab's board comparison, tests/lab/board.mjs: pixelmatch's threshold 0.015, a step of 4 levels) */
 function diffDetail(app, bare, i) {
+  if (!bare?.[i]) return `the bare orb drew no frame ${i + 1}`;
   const differ = (a, b) => { if (!a || !b || a.length !== b.length) return Infinity; let n = 0; for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) > 4 || Math.abs(a[k + 1] - b[k + 1]) > 4 || Math.abs(a[k + 2] - b[k + 2]) > 4 || Math.abs(a[k + 3] - b[k + 3]) > 4) n++; return n; };
   const at = differ(app, bare[i] && bare[i].d), before = differ(app, bare[i - 1] && bare[i - 1].d), after = differ(app, bare[i + 1] && bare[i + 1].d);
   if (at === Infinity) return `a canvas of another size than the bare orb's at frame ${i + 1}`;

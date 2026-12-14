@@ -167,13 +167,20 @@ impl Servers for Wire {
 
     async fn plugin(&self, origin: &Origin, key: &AccessKey) -> Result<Option<String>> {
         let mut link = self.link(origin, key).await?;
-        match link.call_rpc("plugin.boopis.describe", &json!({})).await? {
-            Ok(v) => Ok(v.get("version").and_then(Value::as_str).map(str::to_owned)),
-            // an engine with no such method has no boopis on it
-            Err(f) if f.code == -32601 => Ok(None),
+        // `hermes serve` has no session authority, so it serves no `plugin.*` call: the version is read from the plugin listing
+        match link.call_rpc("plugins.list", &json!({})).await? {
+            Ok(v) => Ok(v
+                .get("plugins")
+                .and_then(Value::as_array)
+                .and_then(|rows| {
+                    rows.iter()
+                        .find(|r| r.get("name").and_then(Value::as_str) == Some("boopis"))
+                })
+                .and_then(|r| r.get("version").and_then(Value::as_str))
+                .map(str::to_owned)),
             Err(f) => Err(kept(
                 Error::Bots("hx.places.unreachable", UNREACHABLE.to_owned()),
-                format!("describe: {} {}", f.code, f.message),
+                format!("plugins.list: {} {}", f.code, f.message),
             )),
         }
     }
