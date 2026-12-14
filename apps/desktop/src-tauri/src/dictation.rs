@@ -355,6 +355,7 @@ mod tests {
             "lib.rs",
             "config.rs",
             "settings.rs",
+            "window_events.rs",
         ];
         let mut seen_here = false;
         for (path, text) in &all {

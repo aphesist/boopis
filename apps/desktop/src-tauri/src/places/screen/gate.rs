@@ -6,6 +6,8 @@ const INPUT: [u8; 5] = [4, 5, 6, 251, 255];
 const MAX_CUT: usize = 256 * 1024;
 /// Version, the one security type chosen, `ClientInit`.
 const HANDSHAKE: usize = 12 + 1 + 1;
+/// The one version the gate reads (3.7 and 3.3 answer the security step differently, so they are refused, not guessed).
+const VERSION: &[u8; 12] = b"RFB 003.008\n";
 
 /// What the gate says of the bytes it was fed.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -24,6 +26,7 @@ pub struct Passed {
 pub struct ClientGate {
     held: Vec<u8>,
     handshake: usize,
+    version: Vec<u8>,
     broken: bool,
 }
 
@@ -45,6 +48,14 @@ impl ClientGate {
         if self.handshake < HANDSHAKE {
             let take = (HANDSHAKE - self.handshake).min(self.held.len());
             let mut head: Vec<u8> = self.held.drain(..take).collect();
+            let room = 12usize.saturating_sub(self.version.len());
+            self.version
+                .extend_from_slice(&head[..room.min(head.len())]);
+            if self.version.len() == 12 && self.version != VERSION {
+                self.broken = true;
+                out.broken = true;
+                return out;
+            }
             self.handshake += take;
             // always shared, so a viewer never sends the agent's own watcher away
             if self.handshake == HANDSHAKE
@@ -92,9 +103,15 @@ impl ClientGate {
             2 => Some(4 + 4 * (usize::from(at(2)?) << 8 | usize::from(at(3)?))),
             // three pads, then the length of the text
             6 => {
-                let n = u32::from_be_bytes([at(4)?, at(5)?, at(6)?, at(7)?]);
-                match usize::try_from(n) {
-                    Ok(n) if n <= MAX_CUT => Some(8 + n),
+                let raw = [at(4)?, at(5)?, at(6)?, at(7)?];
+                // the extended clipboard (noVNC, TigerVNC): the top bit set, and the body is -n long
+                let body = if raw[0] >> 7 == 1 {
+                    usize::try_from(-i64::from(i32::from_be_bytes(raw))).ok()
+                } else {
+                    usize::try_from(u32::from_be_bytes(raw)).ok()
+                };
+                match body {
+                    Some(n) if n <= MAX_CUT => Some(8 + n),
                     _ => {
                         self.broken = true;
                         None

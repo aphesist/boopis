@@ -39,8 +39,8 @@ pub enum Probe {
     Off,
     /// The container is there and not running.
     Asleep,
-    /// The container runs and the display is not up yet.
-    Waiting,
+    /// The container runs and the engine has not started a display in it.
+    Idle,
     /// The display is up.
     Ready(Target),
 }
@@ -54,13 +54,25 @@ pub trait Source: Send + Sync {
     async fn open(&self, target: &Target) -> Result<Box<dyn Io>, String>;
 }
 
-/// The container id and the socket's path from the engine's record (`<home>/bot-desktop/sandbox.json`). Neither is trusted:
-/// the id must be hexadecimal and the path must be the engine's own layout, or the record is read as no screen.
+/// What the engine recorded of a screen it keeps.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Recorded {
+    /// The container's id.
+    pub container: String,
+    /// The socket's path inside it.
+    pub socket: String,
+    /// The profile the screen belongs to.
+    pub profile: String,
+}
+
+/// The container id, socket and profile from the engine's record (`<home>/bot-desktop/sandbox.json`). None is trusted: the id
+/// must be hexadecimal and the path the engine's own layout, or the record is read as no screen.
 #[must_use]
-pub fn marker(text: &str) -> Option<(String, String)> {
+pub fn marker(text: &str) -> Option<Recorded> {
     let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
     let id = v.get("container")?.as_str()?;
     let dir = v.get("dir")?.as_str()?;
+    let profile = v.get("profile")?.as_str()?;
     let hex = !id.is_empty() && id.len() <= 128 && id.bytes().all(|b| b.is_ascii_hexdigit());
     let name = dir.strip_prefix("/tmp/hermes-bot-desktop/")?;
     let plain = !name.is_empty()
@@ -69,7 +81,39 @@ pub fn marker(text: &str) -> Option<(String, String)> {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
         && !name.starts_with('.');
-    (hex && plain).then(|| (id.to_owned(), format!("{dir}/rfb.sock")))
+    (hex && plain).then(|| Recorded {
+        container: id.to_owned(),
+        socket: format!("{dir}/rfb.sock"),
+        profile: profile.to_owned(),
+    })
+}
+
+/// The most of the record that is read: it is a few hundred bytes, and a bot's own home may hold anything under that name.
+const RECORD_MAX: u64 = 4096;
+
+/// The record's text, if it is a plain file of a sensible size: a link, a pipe, a device or a big file is no record. Blocking.
+#[must_use]
+pub fn read_record(path: &Path) -> Option<String> {
+    use std::io::Read;
+    if !std::fs::symlink_metadata(path).ok()?.is_file() {
+        return None;
+    }
+    let mut open = std::fs::OpenOptions::new();
+    open.read(true);
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // no link followed, and no waiting for a writer should the file have been swapped for a pipe since the look above
+        open.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = open.open(path).ok()?;
+    let meta = file.metadata().ok()?;
+    if !meta.is_file() || meta.len() > RECORD_MAX {
+        return None;
+    }
+    let mut text = String::new();
+    file.take(RECORD_MAX).read_to_string(&mut text).ok()?;
+    Some(text)
 }
 
 /// The container program's own word for a container's state, from `ps --format '{{.State}}'`: running, or not.
@@ -171,16 +215,20 @@ impl Source for System {
         if !up {
             return Probe::Asleep;
         }
-        let record = std::fs::read_to_string(record_path(home)).ok();
+        let path = record_path(home);
+        let record = tokio::task::spawn_blocking(move || read_record(&path))
+            .await
+            .ok()
+            .flatten();
         match record.as_deref().and_then(marker) {
-            Some((recorded, socket)) if recorded == id || id.starts_with(&recorded) => {
+            Some(r) if r.profile == bot && (r.container == id || id.starts_with(&r.container)) => {
                 Probe::Ready(Target {
                     program: rt.program,
                     container: id,
-                    socket,
+                    socket: r.socket,
                 })
             }
-            _ => Probe::Waiting,
+            _ => Probe::Idle,
         }
     }
 

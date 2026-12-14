@@ -6,7 +6,7 @@ use tauri::State;
 
 use crate::commands::{AppState, Json, bots_layout};
 use crate::error::HostError;
-use crate::places::screen::{ScreenEvent, Sink};
+use crate::places::screen::{ScreenEvent, Sink, Stays};
 
 /// Make `place` where new bots work; it moves no bot that works somewhere already. Returns the places.
 #[tauri::command]
@@ -126,7 +126,14 @@ pub async fn screen_watch(
         .into());
     }
     let sink: Sink = Arc::new(move |e| events.send(e).is_ok());
-    Ok(state.places.screens().watch(home, &name, sink)?)
+    let (root, bot) = (layout.root.clone(), name.clone());
+    let stays: Stays = Arc::new(move || {
+        crate::places::Record::load(&root)
+            .bots
+            .get(&bot)
+            .is_some_and(|a| a.place == crate::places::CONTAINER)
+    });
+    Ok(state.places.screens().watch(home, &name, sink, stays)?)
 }
 
 /// What the window's viewer sent for a watch's screen. Only the handshake and the asks for a picture reach it.

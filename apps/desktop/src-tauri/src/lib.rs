@@ -390,7 +390,7 @@ pub fn run() {
                     tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed
                 ) && let Some(state) = window.try_state::<AppState>()
                 {
-                    dictation::stop_for_window(&state.dictation);
+                    window_events::gone(&state);
                 }
             }
             // The system's scheme changed: an app that follows it has a new ground (QA G6); one that does not keeps its own.
@@ -430,7 +430,7 @@ pub fn run() {
             }
             if let Some(state) = webview.try_state::<AppState>() {
                 // the page that asked for a dictation is gone with its composer: nothing is left to listen for
-                dictation::stop_for_window(&state.dictation);
+                window_events::gone(&state);
                 let closed = state.hubs.close_all_connections();
                 if closed > 0 {
                     tracing::info!(closed, "the page is loading again; closed its old connections");
@@ -780,7 +780,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event
                 && let Some(state) = handle.try_state::<AppState>()
             {
-                state.dictation.stop_all();
+                window_events::exit(&state);
                 tauri::async_runtime::block_on(state.local_api.shutdown());
                 state.hubs.shutdown();
             }

@@ -8,8 +8,8 @@ use async_trait::async_trait;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 
 use super::gate::{ClientGate, ServerMark};
-use super::source::{Io, Probe, Source, Target, label, marker, pick};
-use super::{ScreenEvent, Screens, Shows, base64};
+use super::source::{Io, Probe, Source, Target, label, marker, pick, read_record};
+use super::{ScreenEvent, Screens, Shows, Stays, base64};
 
 fn handshake() -> Vec<u8> {
     let mut v = b"RFB 003.008\n".to_vec();
@@ -90,7 +90,7 @@ fn a_message_it_does_not_know_breaks_the_stream() {
 fn a_cut_text_that_declares_too_much_breaks_the_stream() {
     let mut g = ClientGate::new();
     g.feed(&handshake());
-    let got = g.feed(&[6, 0, 0, 0, 0xff, 0xff, 0xff, 0xff]);
+    let got = g.feed(&[6, 0, 0, 0, 0, 0x10, 0, 0]);
     assert!(got.broken);
 }
 
@@ -133,14 +133,15 @@ fn base64_has_the_standard_vectors() {
 fn the_engines_record_is_read_only_when_it_is_the_engines_layout() {
     let ok = r#"{"display":":20","dir":"/tmp/hermes-bot-desktop/iris","profile":"iris","backend":"DockerEnvironment","container":"ab12cd","docker":"/evil/docker"}"#;
     assert_eq!(
-        marker(ok),
+        marker(ok).map(|r| (r.container, r.socket, r.profile)),
         Some((
             "ab12cd".into(),
-            "/tmp/hermes-bot-desktop/iris/rfb.sock".into()
+            "/tmp/hermes-bot-desktop/iris/rfb.sock".into(),
+            "iris".into()
         ))
     );
     for bad in [
-        r#"{"container":"ab12cd","dir":"/tmp/hermes-bot-desktop/../etc"}"#,
+        r#"{"container":"ab12cd","profile":"x","dir":"/tmp/hermes-bot-desktop/../etc"}"#,
         r#"{"container":"ab12cd","dir":"/etc/hermes-bot-desktop/iris"}"#,
         r#"{"container":"ab12; rm","dir":"/tmp/hermes-bot-desktop/iris"}"#,
         r#"{"container":"ab12cd","dir":"/tmp/hermes-bot-desktop/a b"}"#,
@@ -219,6 +220,10 @@ fn target() -> Target {
     }
 }
 
+fn stays() -> Stays {
+    Arc::new(|| true)
+}
+
 type Seen = Arc<Mutex<Vec<ScreenEvent>>>;
 
 fn watch(screens: &Arc<Screens>) -> (String, Seen) {
@@ -232,6 +237,7 @@ fn watch(screens: &Arc<Screens>) -> (String, Seen) {
                 sink.lock().unwrap().push(e);
                 true
             }),
+            stays(),
         )
         .unwrap();
     (token, seen)
@@ -256,16 +262,13 @@ fn states(seen: &Seen) -> Vec<Shows> {
 
 #[tokio::test(start_paused = true)]
 async fn a_container_that_is_stopped_or_absent_says_so() {
-    let fake = Fake::new(vec![Probe::Off, Probe::Asleep, Probe::Waiting], None);
+    let fake = Fake::new(vec![Probe::Off, Probe::Asleep, Probe::Idle], None);
     let screens = Arc::new(Screens::new(fake));
     let (token, seen) = watch(&screens);
     settle().await;
     tokio::time::sleep(super::POLL * 3).await;
     settle().await;
-    assert_eq!(
-        states(&seen),
-        [Shows::Off, Shows::Asleep, Shows::Connecting]
-    );
+    assert_eq!(states(&seen), [Shows::Off, Shows::Asleep, Shows::Idle]);
     screens.stop(&token);
 }
 
@@ -333,7 +336,12 @@ async fn only_so_many_watches_are_open_at_once() {
     for _ in 0..super::MAX_WATCHES {
         watch(&screens);
     }
-    let refused = screens.watch(std::path::PathBuf::from("/h"), "iris", Arc::new(|_| true));
+    let refused = screens.watch(
+        std::path::PathBuf::from("/h"),
+        "iris",
+        Arc::new(|_| true),
+        stays(),
+    );
     assert!(refused.is_err());
 }
 
@@ -350,8 +358,144 @@ async fn a_lost_screen_goes_back_to_connecting_and_a_closed_window_ends_the_watc
     screens.stop(&token);
     let gone: Arc<Screens> = Arc::new(Screens::new(Fake::new(vec![Probe::Off], None)));
     let t = gone
-        .watch(std::path::PathBuf::from("/h"), "iris", Arc::new(|_| false))
+        .watch(
+            std::path::PathBuf::from("/h"),
+            "iris",
+            Arc::new(|_| false),
+            stays(),
+        )
         .unwrap();
     settle().await;
     assert!(gone.send(&t, handshake()).is_err());
+}
+
+#[test]
+fn the_extended_clipboard_replies_are_dropped_not_fatal() {
+    let mut g = ClientGate::new();
+    g.feed(&handshake());
+    // noVNC's capabilities reply: ClientCutText with the length -8, then its 8 bytes (rfb.js `extendedClipboardCaps`)
+    let caps = [
+        &[6u8, 0, 0, 0, 0xff, 0xff, 0xff, 0xf8][..],
+        &[0x01, 0x00, 0x00, 0x01, 0, 0, 0, 0x20],
+    ]
+    .concat();
+    let got = g.feed(&[caps, request()].concat());
+    assert!(!got.broken);
+    assert_eq!(got.dropped, 1);
+    assert_eq!(got.bytes, request());
+    let huge = g.feed(&[6, 0, 0, 0, 0x80, 0, 0, 0]);
+    assert!(huge.broken);
+}
+
+#[test]
+fn only_the_version_it_reads_gets_through() {
+    for old in [&b"RFB 003.003\n"[..], b"RFB 003.007\n", b"hello world!"] {
+        let mut g = ClientGate::new();
+        let got = g.feed(old);
+        assert!(got.broken && got.bytes.is_empty(), "{old:?}");
+    }
+    let mut g = ClientGate::new();
+    assert!(!g.feed(b"RFB 003.0").broken);
+    assert!(!g.feed(b"08\n").broken);
+}
+
+#[test]
+fn the_record_is_a_small_plain_file_or_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let ok = dir.path().join("ok.json");
+    std::fs::write(&ok, "{}").unwrap();
+    assert_eq!(read_record(&ok).as_deref(), Some("{}"));
+    let big = dir.path().join("big.json");
+    std::fs::write(&big, vec![b' '; 10_000]).unwrap();
+    assert_eq!(read_record(&big), None);
+    assert_eq!(read_record(&dir.path().join("none.json")), None);
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        let link = dir.path().join("link.json");
+        std::os::unix::fs::symlink(&ok, &link).unwrap();
+        assert_eq!(read_record(&link), None);
+        std::os::unix::fs::symlink("/dev/zero", dir.path().join("zero.json")).unwrap();
+        assert_eq!(read_record(&dir.path().join("zero.json")), None);
+        let fifo = dir.path().join("fifo.json");
+        let made = std::process::Command::new("mkfifo").arg(&fifo).status();
+        assert!(made.is_ok_and(|s| s.success()), "mkfifo");
+        assert_eq!(read_record(&fifo), None);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn stop_all_ends_every_watch() {
+    let screens = Arc::new(Screens::new(Fake::new(vec![Probe::Off], None)));
+    let (a, _) = watch(&screens);
+    let (b, _) = watch(&screens);
+    screens.stop_all();
+    assert!(screens.send(&a, handshake()).is_err());
+    assert!(screens.send(&b, handshake()).is_err());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_watch_ends_when_the_bot_leaves_the_container() {
+    let screens = Arc::new(Screens::new(Fake::new(vec![Probe::Idle], None)));
+    let seen: Seen = Arc::default();
+    let sink = Arc::clone(&seen);
+    let here = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let flag = Arc::clone(&here);
+    let token = screens
+        .watch(
+            std::path::PathBuf::from("/h"),
+            "iris",
+            Arc::new(move |e| {
+                sink.lock().unwrap().push(e);
+                true
+            }),
+            Arc::new(move || flag.load(std::sync::atomic::Ordering::SeqCst)),
+        )
+        .unwrap();
+    settle().await;
+    here.store(false, std::sync::atomic::Ordering::SeqCst);
+    tokio::time::sleep(super::POLL * 2).await;
+    settle().await;
+    assert_eq!(states(&seen), [Shows::Idle, Shows::Off]);
+    assert!(screens.send(&token, handshake()).is_err());
+}
+
+struct Dropping {
+    opens: Mutex<u32>,
+}
+
+#[async_trait]
+impl Source for Dropping {
+    async fn probe(&self, _home: &Path, _bot: &str) -> Probe {
+        Probe::Ready(target())
+    }
+
+    async fn open(&self, _t: &Target) -> Result<Box<dyn Io>, String> {
+        *self.opens.lock().unwrap() += 1;
+        let (mine, theirs) = tokio::io::duplex(64);
+        drop(mine);
+        Ok(Box::new(theirs))
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_screen_that_keeps_dropping_is_tried_less_and_less_often() {
+    let source = Arc::new(Dropping {
+        opens: Mutex::new(0),
+    });
+    let screens = Arc::new(Screens::new(Arc::clone(&source) as Arc<dyn Source>));
+    let (token, _) = watch(&screens);
+    let opens = |s: &Dropping| *s.opens.lock().unwrap();
+    settle().await;
+    assert_eq!(opens(&source), 1);
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    settle().await;
+    assert_eq!(opens(&source), 1, "the first wait is longer than the poll");
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    settle().await;
+    assert_eq!(opens(&source), 2);
+    tokio::time::sleep(std::time::Duration::from_mins(5)).await;
+    settle().await;
+    let n = opens(&source);
+    assert!(n <= 2 + 300 / 30 + 1, "{n} opens in five minutes");
+    screens.stop(&token);
 }

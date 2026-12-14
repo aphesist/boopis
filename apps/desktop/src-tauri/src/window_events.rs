@@ -56,3 +56,15 @@ pub fn on(window: &tauri::Window, event: &tauri::WindowEvent) {
         _ => {}
     }
 }
+
+/// The page that opened a dictation or a screen watch is going away or loading again: the microphone closes, the watches end.
+pub fn gone(state: &commands::AppState) {
+    crate::dictation::stop_for_window(&state.dictation);
+    state.places.screens().stop_all();
+}
+
+/// The app is closing: the same, for good.
+pub fn exit(state: &commands::AppState) {
+    state.dictation.stop_all();
+    state.places.screens().stop_all();
+}

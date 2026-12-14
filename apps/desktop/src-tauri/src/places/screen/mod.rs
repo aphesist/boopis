@@ -27,8 +27,10 @@ use crate::error::{Error, Result};
 pub enum Shows {
     /// The picture is coming in.
     Live,
-    /// The container or its display is starting.
+    /// The display is being reached, or the container is starting.
     Connecting,
+    /// The container runs and no display has been started in it.
+    Idle,
     /// The container is there and not running.
     Asleep,
     /// There is no container to show.
@@ -60,6 +62,13 @@ pub type Sink = Arc<dyn Fn(ScreenEvent) -> bool + Send + Sync>;
 pub const MAX_WATCHES: usize = 8;
 /// How often a watch looks again while the display is not up.
 pub const POLL: Duration = Duration::from_secs(2);
+/// The longest it waits after a connection keeps being pause.
+pub const BACKOFF_MAX: Duration = Duration::from_secs(30);
+/// How often a live watch asks whether the bot still works in a container.
+const STAYS_EVERY: Duration = Duration::from_secs(5);
+
+/// Whether the bot still works in a container.
+pub type Stays = Arc<dyn Fn() -> bool + Send + Sync>;
 /// Messages from the viewer waiting for the screen.
 const QUEUE: usize = 64;
 
@@ -89,7 +98,13 @@ impl Screens {
     }
 
     /// Watch the screen of the bot `bot` (its engine home is `home`); the token is for `send` and `stop`.
-    pub(crate) fn watch(self: &Arc<Self>, home: PathBuf, bot: &str, sink: Sink) -> Result<String> {
+    pub(crate) fn watch(
+        self: &Arc<Self>,
+        home: PathBuf,
+        bot: &str,
+        sink: Sink,
+        stays: Stays,
+    ) -> Result<String> {
         let token = token()?;
         let (tx, rx) = mpsc::channel(QUEUE);
         let cancel = CancellationToken::new();
@@ -111,7 +126,7 @@ impl Screens {
         let me = Arc::clone(self);
         let (bot, id) = (bot.to_owned(), token.clone());
         tokio::spawn(async move {
-            run(&*me.source, &home, &bot, &sink, &cancel, rx).await;
+            run(&*me.source, (&home, &bot), (&sink, &stays), &cancel, rx).await;
             me.table().remove(&id);
         });
         Ok(token)
@@ -124,6 +139,13 @@ impl Screens {
         input
             .try_send(bytes)
             .map_err(|_| Error::InvalidInput("the screen cannot keep up".to_owned()))
+    }
+
+    /// End every watch: the page that opened them is gone.
+    pub fn stop_all(&self) {
+        for (_, w) in self.table().drain() {
+            w.cancel.cancel();
+        }
     }
 
     /// End a watch. A token no watch has is nothing to end.
@@ -163,14 +185,13 @@ pub fn base64(bytes: &[u8]) -> String {
 /// Why a connection to the display ended.
 enum End {
     Closed,
-    Lost,
+    Lost { live: bool },
 }
 
 async fn run(
     source: &dyn Source,
-    home: &std::path::Path,
-    bot: &str,
-    sink: &Sink,
+    (home, bot): (&std::path::Path, &str),
+    (sink, stays): (&Sink, &Stays),
     cancel: &CancellationToken,
     mut input: mpsc::Receiver<Vec<u8>>,
 ) {
@@ -182,21 +203,34 @@ async fn run(
         last = Some(shows);
         sink(ScreenEvent::State { shows })
     };
+    let mut pause = POLL;
     loop {
+        if !stays() {
+            say(Shows::Off, false);
+            return;
+        }
+        let mut wait = POLL;
         let shows = match source.probe(home, bot).await {
             Probe::Off => Shows::Off,
             Probe::Asleep => Shows::Asleep,
-            Probe::Waiting => Shows::Connecting,
+            Probe::Idle => Shows::Idle,
             Probe::Ready(target) => {
                 if !say(Shows::Connecting, false) {
                     return;
                 }
                 match source.open(&target).await {
                     Ok(stream) => {
-                        let ended = bridge(stream, sink, &mut input, cancel, &mut say).await;
-                        if matches!(ended, End::Closed) || !say(Shows::Connecting, true) {
+                        let ended = bridge(stream, sink, stays, &mut input, cancel, &mut say).await;
+                        let End::Lost { live } = ended else { return };
+                        if !say(Shows::Connecting, true) {
                             return;
                         }
+                        pause = if live {
+                            POLL
+                        } else {
+                            (pause * 2).min(BACKOFF_MAX)
+                        };
+                        wait = pause;
                     }
                     Err(e) => tracing::debug!(error = %e, "the screen did not open"),
                 }
@@ -208,7 +242,7 @@ async fn run(
         }
         tokio::select! {
             () = cancel.cancelled() => return,
-            () = tokio::time::sleep(POLL) => {}
+            () = tokio::time::sleep(wait) => {}
         }
     }
 }
@@ -216,6 +250,7 @@ async fn run(
 async fn bridge(
     stream: Box<dyn Io>,
     sink: &Sink,
+    stays: &Stays,
     input: &mut mpsc::Receiver<Vec<u8>>,
     cancel: &CancellationToken,
     say: &mut impl FnMut(Shows, bool) -> bool,
@@ -225,30 +260,40 @@ async fn bridge(
     }
     let (mut from, mut to) = tokio::io::split(stream);
     let (mut gate, mut mark) = (ClientGate::new(), ServerMark::new());
-    let mut buf = vec![0u8; 32 * 1024];
+    let (mut buf, mut live) = (vec![0u8; 32 * 1024], false);
+    let mut tick = tokio::time::interval(STAYS_EVERY);
     loop {
         tokio::select! {
             () = cancel.cancelled() => return End::Closed,
+            _ = tick.tick() => {
+                if !stays() {
+                    say(Shows::Off, true);
+                    return End::Closed;
+                }
+            }
             n = from.read(&mut buf) => match n {
                 Ok(n) if n > 0 => {
                     let chunk = &buf[..n];
                     if !sink(ScreenEvent::Data { bytes: base64(chunk) }) {
                         return End::Closed;
                     }
-                    if mark.feed(chunk) && !say(Shows::Live, false) {
-                        return End::Closed;
+                    if mark.feed(chunk) {
+                        live = true;
+                        if !say(Shows::Live, false) {
+                            return End::Closed;
+                        }
                     }
                 }
-                _ => return End::Lost,
+                _ => return End::Lost { live },
             },
             msg = input.recv() => {
                 let Some(msg) = msg else { return End::Closed };
                 let passed = gate.feed(&msg);
                 if passed.broken {
-                    return End::Lost;
+                    return End::Lost { live };
                 }
                 if !passed.bytes.is_empty() && to.write_all(&passed.bytes).await.is_err() {
-                    return End::Lost;
+                    return End::Lost { live };
                 }
             }
         }
