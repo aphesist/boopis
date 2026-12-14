@@ -151,7 +151,7 @@ def main() -> int:
             "LIBGL_ALWAYS_SOFTWARE": "1",
             "RUST_LOG": "info",
             # a computer with no container runtime: the first run's place is then the one a person without one gets
-            "PATH": without_runtimes(os.environ.get("PATH", ""), Path(runtime) / "bin"),
+            "PATH": without_runtimes(info["env"].get("PATH", os.environ.get("PATH", "")), Path(runtime) / "bin"),
         }
         display_file = Path(runtime) / "display"
         driver = subprocess.Popen(
@@ -275,9 +275,7 @@ def main() -> int:
         stack.wait(60)
 
 
-def invoke(
-    s: str, command: str, args: dict | None = None, timeout: float = 240, refused: bool = False
-) -> object:
+def invoke(s: str, command: str, args: dict | None = None, timeout: float = 240, refused: bool = False) -> object:
     """One host command from the window's page, as the app's own code calls it (``__TAURI_INTERNALS__.invoke``).
     With ``refused`` the host's refusal is returned as ``{"err": message}`` instead of ending the run."""
     call("POST", f"{s}/timeouts", {"script": int(timeout * 1000)})
@@ -345,7 +343,9 @@ def onboarding(s: str, home: Path) -> None:
     # the list: This computer first and needing a runtime; working directly is hidden and the fallback, with the default
     listed_places = invoke(s, "places_list")
     box = listed_places[0]
-    assert box["id"] == "container" and box["label"] == "This computer" and box["state"] == "needs_runtime", listed_places
+    assert box["id"] == "container" and box["label"] == "This computer" and box["state"] == "needs_runtime", (
+        listed_places
+    )
     here = next(p for p in listed_places if p["id"] == "here")
     assert here["hidden"] is True and here["default"] is True and here["state"] == "ready", listed_places
     time.sleep(3)  # the gateway loads the main bot's plugin after its preparation
