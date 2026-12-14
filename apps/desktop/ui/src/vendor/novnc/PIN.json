@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "source": "https://github.com/novnc/noVNC",
+  "tag": "v1.6.0",
+  "commit_prefix": "a8dfd6a3",
+  "licence": "MPL-2.0",
+  "files": {
+    "core/": "core/ of the tag, unmodified",
+    "vendor/pako/": "vendor/pako/ of the tag, unmodified (MIT)",
+    "LICENSE.txt, AUTHORS, docs/LICENSE.*": "the tag's own licence files, unmodified"
+  },
+  "tree_sha256": "66d3d10455b2c91c81257b6e5530b5e98d93160157f46fb188a5bc4bea67bd7d"
+}

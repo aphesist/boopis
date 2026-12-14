@@ -1,0 +1,16 @@
+noVNC core
+==========
+
+What is here
+  core/          noVNC v1.6.0 (github.com/novnc/noVNC, commit a8dfd6a3), the RFB client library, copied unmodified: the viewer
+                 of a bot's screen (docs/specs/bots-computer.md, 2b) runs it in view-only mode over the host's channel.
+  vendor/pako/   pako, the zlib port the core inflates ZRLE with (MIT), copied unmodified with its licence.
+  docs/          the licence texts the core's LICENSE.txt names (MPL 2.0, BSD 2- and 3-Clause, OFL 1.1 for files not used here).
+  LICENSE.txt    the tag's own licence statement; AUTHORS its authors.
+
+Licence
+  The core is licensed under the Mozilla Public License 2.0, a file-level licence: these files stay under it, are not edited
+  here, and their source is the tag in PIN.json. boopis's own files that use them (modules/bots/screen*.ts) are Apache-2.0.
+
+Do not edit anything under core/ or vendor/. To update: fetch another tag, replace both folders whole, and write its tag, commit and
+tree_sha256 in PIN.json.
