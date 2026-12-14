@@ -143,6 +143,9 @@ const COMMANDS: &[&str] = &[
     "bot_use_default",
     "bot_place_state",
     "bot_set_project",
+    "screen_watch",
+    "screen_send",
+    "screen_stop",
 ];
 
 fn main() {

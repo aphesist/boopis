@@ -1,9 +1,12 @@
 //! The commands of where bots work that came with This computer's containers (spec `docs/specs/bots-computer.md`, phase 1).
 
+use std::sync::Arc;
+
 use tauri::State;
 
 use crate::commands::{AppState, Json, bots_layout};
 use crate::error::HostError;
+use crate::places::screen::{ScreenEvent, Sink};
 
 /// Make `place` where new bots work; it moves no bot that works somewhere already. Returns the places.
 #[tauri::command]
@@ -102,4 +105,46 @@ pub async fn bot_set_project(
             )
             .await?,
     ))
+}
+
+/// Watch the screen of the bot `name`, which works in a container here; what it shows and its picture arrive on `events`. The
+/// answer is this watch's token. Nothing the window sends back moves the screen: only the handshake and asks for a picture pass.
+#[tauri::command]
+#[specta::specta]
+pub async fn screen_watch(
+    state: State<'_, AppState>,
+    name: String,
+    events: tauri::ipc::Channel<ScreenEvent>,
+) -> std::result::Result<String, HostError> {
+    let layout = bots_layout(&state);
+    let home = layout.home(&name)?;
+    let on = state.places.bot_state(&layout.root, &name).await;
+    if on["bot"]["place"] != crate::places::CONTAINER {
+        return Err(crate::error::Error::InvalidInput(format!(
+            "{name} does not work in a container, so it has no screen to watch"
+        ))
+        .into());
+    }
+    let sink: Sink = Arc::new(move |e| events.send(e).is_ok());
+    Ok(state.places.screens().watch(home, &name, sink)?)
+}
+
+/// What the window's viewer sent for a watch's screen. Only the handshake and the asks for a picture reach it.
+#[tauri::command]
+#[specta::specta]
+#[allow(clippy::needless_pass_by_value)]
+pub fn screen_send(
+    state: State<'_, AppState>,
+    token: String,
+    bytes: Vec<u8>,
+) -> std::result::Result<(), HostError> {
+    Ok(state.places.screens().send(&token, bytes)?)
+}
+
+/// Stop watching.
+#[tauri::command]
+#[specta::specta]
+#[allow(clippy::needless_pass_by_value)]
+pub fn screen_stop(state: State<'_, AppState>, token: String) {
+    state.places.screens().stop(&token);
 }

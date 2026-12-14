@@ -50,6 +50,7 @@ pub mod voice;
 pub mod webkit;
 pub mod webview_health;
 pub mod window;
+mod window_events;
 pub mod xai;
 
 use std::sync::Arc;
@@ -211,6 +212,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             places::commands::bot_use_default,
             places::commands::bot_place_state,
             places::commands::bot_set_project,
+            places::commands::screen_watch,
+            places::commands::screen_send,
+            places::commands::screen_stop,
         ])
         .events(collect_events![
             ConnectionStateEvent,
@@ -305,58 +309,6 @@ pub fn startup(apply: bool) -> Startup {
     }
 }
 
-/// The last window state the UI was told, so a resize that changes neither flag says nothing.
-#[derive(Default)]
-struct LastWindowState(std::sync::Mutex<Option<commands::WindowStateEvent>>);
-
-/// The main window's events the UI needs: its maximised and full-screen state, and files dragged over it or dropped on it.
-fn window_events(window: &tauri::Window, event: &tauri::WindowEvent) {
-    use tauri::DragDropEvent;
-    let app = window.app_handle();
-    match event {
-        tauri::WindowEvent::Resized(_) => {
-            let now = commands::WindowStateEvent {
-                maximized: window.is_maximized().unwrap_or(false),
-                fullscreen: window.is_fullscreen().unwrap_or(false),
-            };
-            let Some(last) = window.try_state::<LastWindowState>() else {
-                return;
-            };
-            let Ok(mut last) = last.0.lock() else { return };
-            if *last != Some(now) {
-                *last = Some(now);
-                if let Err(e) = now.emit(app) {
-                    tracing::debug!(error = %e, "could not emit the window state");
-                }
-            }
-        }
-        tauri::WindowEvent::DragDrop(drag) => {
-            let scale = window.scale_factor().unwrap_or(1.0).max(0.1);
-            let css = |p: &tauri::PhysicalPosition<f64>| (p.x / scale, p.y / scale);
-            let (phase, (x, y), attachments) = match drag {
-                DragDropEvent::Enter { position, .. } => ("enter", css(position), Vec::new()),
-                DragDropEvent::Over { position } => ("over", css(position), Vec::new()),
-                DragDropEvent::Drop { paths, position } => (
-                    "drop",
-                    css(position),
-                    window::describe_all(paths.iter().map(std::path::PathBuf::as_path)),
-                ),
-                _ => ("leave", (0.0, 0.0), Vec::new()),
-            };
-            let event = commands::FileDragEvent {
-                phase: phase.into(),
-                x,
-                y,
-                attachments,
-            };
-            if let Err(e) = event.emit(app) {
-                tracing::debug!(error = %e, "could not emit the drag");
-            }
-        }
-        _ => {}
-    }
-}
-
 /// Run the app, or one of the command-line commands (`boopis --version`, `boopis doctor`) when the arguments ask.
 #[allow(clippy::too_many_lines)] // one linear start-up: decide the GPU and renderer, then build the app
 pub fn run() {
@@ -431,7 +383,7 @@ pub fn run() {
         .invoke_handler(builder.invoke_handler())
         .on_window_event(|window, event| {
             if window.label() == "main" {
-                window_events(window, event);
+                window_events::on(window, event);
                 // The window that could have asked for a dictation is going away: the microphone closes (ADR-0059).
                 if matches!(
                     event,
@@ -492,7 +444,7 @@ pub fn run() {
             let detected = window::detect_here();
             tracing::info!(platform = ?detected.platform, kind = ?detected.kind, desktop = ?detected.desktop, evidence = %detected.evidence, "desktop");
             app.manage(commands::WindowDetected(detected));
-            app.manage(LastWindowState::default());
+            app.manage(window_events::Last::default());
             app.manage(commands::GpuState {
                 inputs: gpu_inputs,
                 source: gpu_source,

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-screen-send"
+description = "Enables the screen_send command without any pre-configured scope."
+commands.allow = ["screen_send"]
+
+[[permission]]
+identifier = "deny-screen-send"
+description = "Denies the screen_send command without any pre-configured scope."
+commands.deny = ["screen_send"]

@@ -659,6 +659,15 @@ export const commands = {
 	botPlaceState: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("bot_place_state", { name }, options),
 	/**  Give the bot `name` one folder of this computer in its container, or none; off until added. Returns `bot_place_state`. */
 	botSetProject: (name: string, folder: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("bot_set_project", { name, folder }, options),
+	/**
+	 *  Watch the screen of the bot `name`, which works in a container here; what it shows and its picture arrive on `events`. The
+	 *  answer is this watch's token. Nothing the window sends back moves the screen: only the handshake and asks for a picture pass.
+	 */
+	screenWatch: (name: string, events: Channel<ScreenEvent>, options?: InvokeOptions) => __TAURI_INVOKE<string>("screen_watch", { name, events }, options),
+	/**  What the window's viewer sent for a watch's screen. Only the handshake and the asks for a picture reach it. */
+	screenSend: (token: string, bytes: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("screen_send", { token, bytes }, options),
+	/**  Stop watching. */
+	screenStop: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("screen_stop", { token }, options),
 };
 
 /** Events */
@@ -3132,6 +3141,19 @@ export type RulesChangedOutsideEvent = {
 	digest: string,
 };
 
+/**  One thing a watch tells the window. */
+export type ScreenEvent = 
+/**  What the screen shows now. */
+{ kind: "state"; 
+/**  The state. */
+shows: Shows } | 
+/**  A new connection to the display: the viewer starts its handshake over. */
+{ kind: "open" } | 
+/**  Bytes from the display, in base64. */
+{ kind: "data"; 
+/**  The bytes. */
+bytes: string };
+
 /**  The session the webview will draw into. */
 export type Session = 
 /**  A Wayland compositor. */
@@ -3157,6 +3179,17 @@ export type SetupProgress = {
 	/**  The archive's size in bytes. */
 	total: number | null,
 };
+
+/**  What the screen shows (the kit's Screen part's `shows`). */
+export type Shows = 
+/**  The picture is coming in. */
+"live" | 
+/**  The container or its display is starting. */
+"connecting" | 
+/**  The container is there and not running. */
+"asleep" | 
+/**  There is no container to show. */
+"off";
 
 /**  A sign-in a setup form offers. */
 export type SignIn = {

@@ -149,6 +149,9 @@
     "allow-place-check-runtime",
     "allow-bot-use-default",
     "allow-bot-place-state",
-    "allow-bot-set-project"
+    "allow-bot-set-project",
+    "allow-screen-watch",
+    "allow-screen-send",
+    "allow-screen-stop"
   ]
 }
