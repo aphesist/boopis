@@ -896,7 +896,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   }) : Promise.resolve(null);
   /* where bots work (ADR-0067): the host's places, for Settings and a bot's "Works on" row */
   const places = inTauri() ? placesSource({
-    list: () => commands.placesList(), addServer: (n, h, p, u, k, f) => commands.placeAddServer(n, h, p, u, k, f), trust: (id, fp) => commands.placeTrustHostkey(id, fp),
+    list: () => commands.placesList(), addServer: (n, h, p, u, k, f) => commands.placeAddServer(n, h, p, u, k, f), checkServer: (a) => commands.serverCheck(a), addEngine: (n, a, k) => commands.serverAddEngine(n, a, k), installPlugin: (id) => commands.serverInstallPlugin(id), trust: (id, fp) => commands.placeTrustHostkey(id, fp),
     test: (id) => commands.placeTest(id), remove: (id, m) => commands.placeRemove(id, m), setBotPlace: (n, p) => commands.botSetPlace(n, p), setDefault: (id) => commands.placesSetDefault(id), installRuntime: () => commands.placeInstallRuntime(), checkRuntime: () => commands.placeCheckRuntime(), botState: (n) => commands.botPlaceState(n), useDefault: (n) => commands.botUseDefault(n), setProject: (n, f) => commands.botSetProject(n, f),
     onChanged: (cb) => listenHost(events.placeChangedEvent, cb)
   }) : null;

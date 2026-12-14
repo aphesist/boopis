@@ -11,6 +11,9 @@ const KINDS: readonly Place['kind'][] = ['here', 'container', 'server'];
 export interface PlacesDeps {
   list(): Promise<unknown>;
   addServer(name: string, host: string, port: number | null, user: string, keyPath: string | null, folder: string | null): Promise<unknown>;
+  checkServer(address: string): Promise<unknown>;
+  addEngine(name: string, address: string, key: string): Promise<unknown>;
+  installPlugin(id: string): Promise<unknown>;
   trust(id: string, fingerprint: string): Promise<unknown>;
   test(id: string): Promise<unknown>;
   remove(id: string, moveBots: boolean): Promise<unknown>;
@@ -41,6 +44,9 @@ export function placeFrom(v: unknown): Place | null {
   if (o['default'] === true) p.isDefault = true;
   if (o['hidden'] === true) p.hidden = true;
   for (const [k, f] of [['runtime', 'runtime'], ['installs', 'installs'], ['page', 'page']] as const) { const v = str(o[k]); if (v) p[f] = v; }
+  if (o['engine'] === true) p.engine = true;
+  const needs = str(o['needs']);
+  if (needs) p.needs = needs;
   const host = str(o['host']), user = str(o['user']), folder = str(o['folder']);
   if (host) p.host = host;
   if (typeof o['port'] === 'number') p.port = o['port'];
@@ -86,6 +92,15 @@ export function placesSource(d: PlacesDeps): PlacesSource {
   return {
     list, refresh,
     addServer: (f) => one(() => d.addServer(f.name, f.host, f.port ?? null, f.user, f.keyPath ?? null, f.folder ?? null)),
+    checkServer: async (address) => {
+      let got: unknown;
+      try { got = await d.checkServer(address); } catch (e) { throw why(e); }
+      const o = (got && typeof got === 'object' ? got : {}) as Obj, a = str(o['address']);
+      if (!a) throw new Error('The host did not say where.');
+      return { address: a, engine: str(o['engine']) ?? '' };
+    },
+    addEngine: (name, address, key) => one(() => d.addEngine(name, address, key)),
+    installPlugin: async (id) => { try { await d.installPlugin(id); } catch (e) { throw why(e); } void refresh(); },
     trust: (id, fp) => one(() => d.trust(id, fp)),
     test: (id) => one(() => d.test(id)),
     remove: (id, moveBots) => done(() => d.remove(id, moveBots)),

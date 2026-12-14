@@ -31,10 +31,9 @@ fn commands_match_the_capability() {
     let mut registered: Vec<String> = source
         .lines()
         .filter_map(|l| {
-            l.trim()
-                .strip_prefix("places::")
-                .unwrap_or(l.trim())
-                .strip_prefix("commands::")?
+            let l = l.trim().strip_prefix("places::").unwrap_or(l.trim());
+            l.strip_prefix("commands_server::")
+                .or_else(|| l.strip_prefix("commands::"))?
                 .strip_suffix(',')
                 .map(str::to_owned)
         })

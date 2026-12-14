@@ -11,10 +11,11 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::Role;
 
 use super::*;
-use crate::chatgpt::oauth::{Https, Reply, Transport};
+use crate::chatgpt::oauth::Reply;
 use crate::config::Limits;
 use crate::endpoint::{Endpoint, Remote};
 use crate::gateway::link::{Inbound, Outbound};
+use crate::gateway::remote::{Http, Tls};
 
 const KEY: &str = "k7Qm2vTn4Lw8pXe3-SECRET-ACCESS-KEY";
 
@@ -102,19 +103,12 @@ impl Wire {
     }
 }
 
-impl Transport for Wire {
-    fn post(&self, _: &str, _: &str, _: &str) -> std::result::Result<Reply, String> {
-        Err("no".into())
-    }
+impl Http for Wire {
     fn get(&self, url: &str, headers: &[(&str, &str)]) -> std::result::Result<Reply, String> {
         self.note(url, headers);
         self.status.lock().unwrap().clone().unwrap()
     }
-    fn post_headers(
-        &self,
-        url: &str,
-        headers: &[(&str, &str)],
-    ) -> std::result::Result<Reply, String> {
+    fn post(&self, url: &str, headers: &[(&str, &str)]) -> std::result::Result<Reply, String> {
         self.note(url, headers);
         self.ticket.lock().unwrap().remove(0)
     }
@@ -210,9 +204,8 @@ fn a_ticket_is_asked_with_the_key_as_a_bearer_and_a_refusal_says_so() {
     }
 }
 
-/// The access key reaches one place, the request's header. No error, no `Debug`, no record kept for Diagnostics, no log line
-/// carries it, on any path of the handshake. (No subscriber is set here: a scoped one in one test makes tracing's cached
-/// interest miss events in another test that reads its own log.)
+/// The access key reaches one place, the request's header: no error, `Debug`, kept record or log line carries it.
+/// (No subscriber is set: a scoped one makes tracing's cached interest miss events in another test.)
 #[test]
 fn the_access_key_is_in_no_error_no_debug_no_diagnostic_and_no_log() {
     let o = origin("build-box.example.org");
@@ -287,9 +280,8 @@ fn pki(for_ip: &str) -> Pki {
 /// What a test server saw: each request's first line and its headers (lower-cased names).
 type Seen = Arc<Mutex<Vec<(String, Vec<(String, String)>)>>>;
 
-/// An engine behind TLS, as a server you rent presents one: `GET /api/status`, `POST /api/auth/ws-ticket` (a bearer of [`KEY`]
-/// gets a ticket, any other a 401) and `GET /api/ws` (an upgrade whose subprotocol carries an unspent ticket gets the gateway's
-/// protocol; a ticket is spent by the upgrade). Returns the port, what it saw and how many upgrades it accepted.
+/// An engine behind TLS: `/api/status`, `/api/auth/ws-ticket` (a bearer of [`KEY`] gets a ticket, else 401) and `/api/ws`.
+/// Returns the port, what it saw and how many upgrades it accepted.
 #[allow(clippy::too_many_lines)] // one small server, read top to bottom
 async fn engine(pki: &Pki) -> (u16, Seen, Arc<Mutex<u32>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -407,7 +399,7 @@ async fn engine(pki: &Pki) -> (u16, Seen, Arc<Mutex<u32>>) {
 
 fn remote_of(port: u16, ca: &Pki, key: &str) -> Remote {
     let trust = Trust::only(vec![ca.ca.clone()]).unwrap();
-    let wire = Arc::new(Https::with_tls(
+    let wire = Arc::new(Tls::new(
         std::time::Duration::from_secs(5),
         trust.http_config(),
     ));
@@ -490,7 +482,7 @@ async fn a_ticket_is_spent_by_its_upgrade() {
     let remote = remote_of(port, &pki, KEY);
     let o = origin(&format!("https://127.0.0.1:{port}"));
     let trust = Trust::only(vec![pki.ca.clone()]).unwrap();
-    let wire = Https::with_tls(std::time::Duration::from_secs(5), trust.http_config());
+    let wire = Tls::new(std::time::Duration::from_secs(5), trust.http_config());
     let ticket = tokio::task::spawn_blocking({
         let (o, key) = (o.clone(), AccessKey::new(KEY).unwrap());
         move || mint_ticket(&wire, &o, &key).unwrap()
@@ -559,7 +551,7 @@ async fn the_probe_reads_a_server_over_tls() {
     let trust = Trust::only(vec![pki.ca.clone()]).unwrap();
     let status = tokio::task::spawn_blocking(move || {
         probe(
-            &Https::with_tls(std::time::Duration::from_secs(5), trust.http_config()),
+            &Tls::new(std::time::Duration::from_secs(5), trust.http_config()),
             &o,
         )
     })

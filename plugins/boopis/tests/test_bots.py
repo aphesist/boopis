@@ -491,9 +491,8 @@ def test_the_read_says_each_teammates_project_folder_and_what_is_wrong_with_it(
 def test_a_bot_that_works_elsewhere_keeps_its_folder_there_and_may_be_governed(
     root: Path, svc: BotService, tmp_path: Path
 ) -> None:
-    """ADR-0067: the host writes ``terminal.backend``; a bot on a server or in a container has no project folder here. Governed
-    mode is allowed on every place (ADR-0070, addendum 3: ``hx.places.refused`` for it is gone): the plugin runs in the engine
-    the bot works on, so its ``ship`` writes that engine's workspace."""
+    """ADR-0067: the host writes ``terminal.backend``; such a bot has no project folder here. Governed is allowed on every place
+    (ADR-0070, addendum 3): ``ship`` writes the workspace of the engine the bot works on."""
     pytest.importorskip("hermes_yaml")
     repo = tmp_path / "repo"
     repo.mkdir()

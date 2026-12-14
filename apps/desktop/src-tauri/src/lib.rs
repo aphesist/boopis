@@ -9,6 +9,7 @@ pub mod chatgpt;
 pub mod claude;
 pub mod cli;
 pub mod commands;
+pub mod commands_server;
 pub mod config;
 pub mod connectors;
 pub mod copilot;
@@ -205,10 +206,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::place_trust_hostkey,
             commands::place_test,
             commands::place_remove,
-            commands::server_check,
-            commands::server_add_engine,
-            commands::server_install_plugin,
-            commands::server_bots,
+            commands_server::server_check,
+            commands_server::server_add_engine,
+            commands_server::server_install_plugin,
+            commands_server::server_bots,
             commands::bot_set_place,
             places::commands::places_set_default,
             places::commands::place_install_runtime,
@@ -699,19 +700,7 @@ pub fn run() {
             );
             // Where bots work (ADR-0067): a key boopis made for a server is written again from the secret store when its
             // file went missing.
-            let place_events = app.handle().clone();
-            let places = Arc::new(
-                places::Places::new(
-                    secrets.clone(),
-                    Arc::new(places::ssh::OpenSsh),
-                    Arc::new(places::container::System),
-                )
-                .with_sink(Arc::new(move |e| {
-                    if let Err(err) = tauri_specta::Event::emit(&e, &place_events) {
-                        tracing::debug!(error = %err, "could not tell the windows a place changed");
-                    }
-                })),
-            );
+            let places = places::engine::production(secrets.clone(), app.handle().clone(), &limits);
             {
                 let (p, root) = (places.clone(), supervisor.environment().hermes_root());
                 tauri::async_runtime::spawn(async move { p.start(&root).await });

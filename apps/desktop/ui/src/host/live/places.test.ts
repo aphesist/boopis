@@ -7,11 +7,13 @@ const HERE = { id: 'here', kind: 'here', label: 'Directly on this computer', hin
 const BOX = { id: 'container', kind: 'container', label: 'This computer', hint: 'Uses your own computer\'s power.', recommended: true, default: true, state: 'needs_runtime', installs: 'Docker', bots: [] };
 const BOT = { default: 'container', runtime: 'Docker', bot: { place: 'container', uses_default: true, project: null } };
 const VPS = { id: 'server-vps', kind: 'server', label: 'vps', hint: 'deploy@vps.example.org', host: 'vps.example.org', port: 2222, user: 'deploy', folder: '~', state: 'untrusted', reason: null, fingerprint: 'SHA256:abc', public_key: 'ssh-ed25519 AAAA boopis', bots: [] };
+const ENGINE = { id: 'server-build-box', kind: 'server', label: 'build-box', hint: 'Always on', host: 'build-box.example.org', state: 'install', engine: true, needs: 'install', bots: [] };
 const deps = (o: Partial<PlacesDeps> = {}): PlacesDeps => ({
   list: vi.fn(() => Promise.resolve([HERE, VPS, { id: 'odd' }])), addServer: vi.fn(() => Promise.resolve(VPS)),
   trust: vi.fn(() => Promise.resolve({ ...VPS, state: 'untested' })), test: vi.fn(() => Promise.resolve({ ...VPS, state: 'failed', reason: 'The server refused the key.' })),
   remove: vi.fn(() => Promise.resolve([HERE])), setBotPlace: vi.fn(() => Promise.resolve([HERE, VPS])), setDefault: vi.fn(() => Promise.resolve([BOX])), installRuntime: vi.fn(() => Promise.resolve([{ ...BOX, state: 'installing' }])), checkRuntime: vi.fn(() => Promise.resolve([BOX])),
   botState: vi.fn(() => Promise.resolve(BOT)), useDefault: vi.fn(() => Promise.resolve(BOT)), setProject: vi.fn(() => Promise.resolve({ ...BOT, bot: { ...BOT.bot, project: '/work/app' } })),
+  checkServer: vi.fn(() => Promise.resolve({ address: 'build-box.example.org', engine: '0.23.2' })), addEngine: vi.fn(() => Promise.resolve(ENGINE)), installPlugin: vi.fn(() => Promise.reject(new Error('That place cannot take bots now.'))),
   onChanged: vi.fn(() => () => undefined), ...o
 });
 
@@ -65,5 +67,14 @@ describe('the places source', () => {
     expect(d.useDefault).toHaveBeenCalledWith('kai');
     expect(botPlaceFrom({ default: 'x' })).toBeNull();
     await expect(placesSource(deps({ botState: () => Promise.resolve({}) })).botState('kai')).rejects.toThrow('did not say');
+  });
+  it('adds a server that runs the engine: the key is passed once and the place says what its plugin needs', async () => {
+    const d = deps(), src = placesSource(d);
+    expect(await src.checkServer('build-box.example.org')).toEqual({ address: 'build-box.example.org', engine: '0.23.2' });
+    const p = await src.addEngine('build-box', 'build-box.example.org', 'k3y');
+    expect(d.addEngine).toHaveBeenCalledWith('build-box', 'build-box.example.org', 'k3y');
+    expect(p).toMatchObject({ engine: true, needs: 'install', hint: 'Always on' });
+    expect(JSON.stringify(p)).not.toContain('k3y');
+    await expect(src.installPlugin(p.id)).rejects.toThrow('That place cannot take bots now.');
   });
 });

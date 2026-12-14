@@ -30,6 +30,10 @@ export interface Place {
   installs?: string;
   /** a page that says how to install it, when boopis cannot */
   page?: string;
+  /** a server that already runs the engine (reached by an access key, always on) */
+  engine?: boolean;
+  /** what boopis's plugin on that server needs: `current`, `install` or `update` */
+  needs?: string;
 }
 
 /** where one bot works: the place, whether it follows the default, the folder of this computer its container sees */
@@ -41,6 +45,12 @@ export interface PlacesSource {
   refresh(): Promise<void>;
   /** add a server over SSH; no `keyPath`: boopis makes a key and the answer carries its public half */
   addServer(form: { name: string; host: string; port?: number; user: string; keyPath?: string; folder?: string }): Promise<Place>;
+  /** is there an engine at the address? the certificate is checked; resolves with the address as it will be kept */
+  checkServer(address: string): Promise<{ address: string; engine: string }>;
+  /** add a server that runs the engine, by its access key (sent once, never kept by the window) */
+  addEngine(name: string, address: string, key: string): Promise<Place>;
+  /** put boopis on that server, or update it; rejects while the host cannot */
+  installPlugin(id: string): Promise<void>;
   /** trust the server's key the person was shown, by its fingerprint */
   trust(id: string, fingerprint: string): Promise<Place>;
   /** test a server: OK, or one short reason */

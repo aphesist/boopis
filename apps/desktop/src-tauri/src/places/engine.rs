@@ -1,15 +1,5 @@
-//! A server you rent that already runs the engine (ADR-0070, spec `docs/specs/bots-computer.md` 2c): added by its address and an
-//! access key, reached over `wss` with the certificate checked (`gateway/remote.rs`).
-//!
-//! What is kept: the record (`engines` in `places.json`: the name, the address, what the engine and boopis's plugin there said) and
-//! the access key, **only** in the secret store (`boopis.places`, account `<id>/access`). The key is read when a link dials and
-//! is in no record, argument, event, log or answer; the window sends it once, when it is typed.
-//!
-//! What it does with the plugin there: reads its version over the gateway (`plugin.boopis.describe`), compares it with the
-//! version this app carries, and says `current`, `install` (none there) or `update` (an older one). **Nothing is installed**:
-//! the engine installs a plugin from a source it fetches itself (a git address pinned to a commit), not from an upload, and
-//! boopis has no such source published; the spec's other way (placing the directory over SSH) needs a login that the access-key
-//! form does not collect. `install_plugin` says so and changes nothing. See the spec's phase 4 notes.
+//! A server you rent that already runs the engine (ADR-0070, spec `bots-computer.md` 2c): added by address and access key, over `wss`.
+//! The key lives only in the secret store (`boopis.places`, `<id>/access`); nothing is installed on the server (spec, phase 4 notes).
 
 use std::cmp::Ordering;
 use std::path::Path;
@@ -20,7 +10,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{Places, Record, SECRET_SERVICE, not_found, now};
-use crate::chatgpt::oauth::Https;
 use crate::config::Limits;
 use crate::endpoint::{Endpoint, Remote};
 use crate::error::{Error, Result, kept};
@@ -52,10 +41,7 @@ pub struct EngineServer {
 }
 
 impl EngineServer {
-    /// Its address, read again (it was valid when it was kept).
-    ///
-    /// # Errors
-    /// `InvalidInput` for a record somebody edited.
+    /// Its address, read again (valid when it was kept); `InvalidInput` for a record somebody edited.
     pub fn origin(&self) -> Result<Origin> {
         Origin::parse(&self.address)
     }
@@ -163,7 +149,7 @@ impl Servers for Wire {
         let (origin, timeout) = (origin.clone(), self.limits.cli_timeout);
         tokio::task::spawn_blocking(move || {
             let trust = remote::Trust::platform()?;
-            remote::probe(&Https::with_tls(timeout, trust.http_config()), &origin)
+            remote::probe(&remote::Tls::new(timeout, trust.http_config()), &origin)
         })
         .await
         .map_err(|e| crate::error::joined(&e))?
@@ -258,6 +244,15 @@ fn slug_id(name: &str, taken: &[EngineServer], servers: &[super::Server]) -> Str
 }
 
 impl Record {
+    /// Forget the server `id` of either kind, and the default if it was that.
+    pub(super) fn drop_place(&mut self, id: &str) {
+        self.servers.retain(|x| x.id != id);
+        self.engines.retain(|x| x.id != id);
+        if self.default.as_deref() == Some(id) {
+            self.default = None;
+        }
+    }
+
     /// A server that runs the engine.
     #[must_use]
     pub fn engine(&self, id: &str) -> Option<&EngineServer> {
@@ -274,6 +269,28 @@ pub fn view_of(e: &EngineServer, record: &Record) -> Value {
     })
 }
 
+/// The host's places: the system's SSH and container runtime, and a window told when a place changes.
+#[must_use]
+pub fn production(
+    secrets: Arc<dyn SecretStore>,
+    app: tauri::AppHandle,
+    limits: &Limits,
+) -> Arc<Places> {
+    let sink = Arc::new(move |e| {
+        if let Err(err) = tauri_specta::Event::emit(&e, &app) {
+            tracing::debug!(error = %err, "could not tell the windows a place changed");
+        }
+    });
+    let places = Places::new(
+        secrets,
+        Arc::new(super::ssh::OpenSsh),
+        Arc::new(super::container::System),
+    )
+    .with_servers(Arc::new(Wire::new(limits.clone())))
+    .with_sink(sink);
+    Arc::new(places)
+}
+
 impl Places {
     /// The same, with another way to ask a server (tests).
     #[must_use]
@@ -282,25 +299,16 @@ impl Places {
         self
     }
 
-    /// Is there an engine at `address`, ready for an access key? The certificate is checked; nothing is sent but a public
-    /// probe. Returns `{address, engine}`: the address as it will be kept and the engine's version.
-    ///
-    /// # Errors
-    /// `hx.invalid_params` for an address a key may not travel to; `hx.places.unreachable` for no answer, a certificate that
-    /// is not trusted, an answer that is not an engine's, or an engine with no gate.
+    /// Is there an engine at `address`, ready for an access key? Only a public probe is sent; the certificate is checked.
+    /// Returns `{address, engine}`; `hx.invalid_params` or `hx.places.unreachable` when it is not so.
     pub async fn check_engine(&self, address: &str) -> Result<Value> {
         let origin = Origin::parse(address)?;
         let status = self.servers.probe(&origin).await?;
         Ok(json!({"address": origin.to_string(), "engine": status.version}))
     }
 
-    /// Add the server at `address`: the key is tried (a ticket is asked for and dropped), boopis's plugin there is read and
-    /// compared with `wanted`, the key goes into the secret store, and the server into the record. Nothing is put on the server.
-    /// Returns its place with `needs` (`current`, `install` or `update`).
-    ///
-    /// # Errors
-    /// `hx.invalid_params` for the name, the address or the key; `hx.places.unreachable`; `hx.places.refused` when the server
-    /// refused the key or the key could not be kept.
+    /// Add the server: the key is tried and kept in the secret store, boopis's plugin there is read and compared with `wanted`.
+    /// Returns its place with `needs`; nothing is put on the server. `hx.places.refused` when the key was refused.
     pub async fn add_engine(
         &self,
         root: &Path,
@@ -368,10 +376,7 @@ impl Places {
         Ok(view_of(&server, &Record::load(root)))
     }
 
-    /// The bots on a server that runs the engine, by name, over its gateway.
-    ///
-    /// # Errors
-    /// `hx.places.not_found`; the connection's (`hx.places.unreachable`, `hx.places.refused`).
+    /// The bots on a server that runs the engine, by name, over its gateway; `hx.places.not_found` or the connection's error.
     pub async fn engine_bots(&self, root: &Path, id: &str) -> Result<Vec<String>> {
         let record = Record::load(root);
         let e = record.engine(id).ok_or_else(not_found)?;
@@ -380,12 +385,8 @@ impl Places {
         self.servers.bots(&origin, &key).await
     }
 
-    /// What putting boopis on this server would take. **Not done here**, and nothing on the server changes: the engine installs a
-    /// plugin from a source it fetches by itself, and boopis has none to name; the way the spec lists (placing the plugin over
-    /// SSH) needs a login this form does not ask for. Always `hx.places.refused`, with the reason kept for Diagnostics.
-    ///
-    /// # Errors
-    /// `hx.places.not_found`; `hx.places.refused`.
+    /// Putting boopis on a server is not built (spec question 12): nothing changes, and the answer is always `hx.places.refused`.
+    /// The reason is kept for Diagnostics; `hx.places.not_found` for an unknown id.
     pub fn install_plugin(&self, root: &Path, id: &str) -> Result<Value> {
         Record::load(root).engine(id).ok_or_else(not_found)?;
         Err(kept(
@@ -405,11 +406,16 @@ impl Places {
     }
 
     pub(super) async fn delete_key(&self, id: &str) {
-        let (store, account) = (self.secrets.clone(), access_account(id));
+        self.delete_secret(id, &access_account(id)).await;
+    }
+
+    /// Delete `account` from the secret store; a failure is logged, never the key.
+    pub(super) async fn delete_secret(&self, id: &str, account: &str) {
+        let (store, account) = (self.secrets.clone(), account.to_owned());
         let gone =
             tokio::task::spawn_blocking(move || store.delete(SECRET_SERVICE, &account)).await;
         if !matches!(gone, Ok(Ok(()))) {
-            tracing::warn!(server = %id, "a removed server's access key stayed in the secret store");
+            tracing::warn!(server = %id, "a removed server's key stayed in the secret store");
         }
     }
 
@@ -432,6 +438,7 @@ impl Places {
 
     /// Forget the server `id` that runs the engine: its record and its key. Bots working there make it refuse.
     pub(super) async fn forget_engine(&self, root: &Path, id: &str) -> Result<()> {
+        Record::load(root).engine(id).ok_or_else(not_found)?;
         if !Record::load(root).bots_on(id).is_empty() {
             return Err(Error::Bots(
                 "hx.places.in_use",
@@ -439,10 +446,7 @@ impl Places {
             ));
         }
         Record::update(root, |r| {
-            r.engines.retain(|x| x.id != id);
-            if r.default.as_deref() == Some(id) {
-                r.default = None;
-            }
+            r.drop_place(id);
             Ok(())
         })?;
         self.delete_key(id).await;

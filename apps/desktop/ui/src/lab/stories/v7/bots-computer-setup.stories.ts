@@ -6,6 +6,7 @@ import { frames } from '../../story';
 import type { AppCtx, State, Story } from '../../types';
 import { blur, menuAt, MOCK, node, nodes, open, showDialog, st } from '../../computer-fixtures';
 import firstRun from './first-run-app.stories';
+import { serverDialog } from '../../../modules/settings/computer-setup';
 
 const p = (text: string): string => '<p class="k7-type-s">' + text + '</p>';   /* a dialog's words, on the fields' own edge */
 const tint = (label: string, attrs?: Record<string, string>): string => kit.html.button({ label, variant: 'tint', size: 28, ...(attrs ? { attrs } : {}) });
@@ -116,7 +117,9 @@ const ADD_ACTIONS: Record<Add, { label: string; variant?: 'ghost' | 'primary'; d
   admin: [{ label: 'Back', variant: 'ghost' }, { label: 'Set it up', variant: 'primary' }],
   update: [{ label: 'Back', variant: 'ghost' }, { label: 'Update', variant: 'primary' }]
 };
-const addServer = (a: Add): string => kit.html.dialog({ title: a === 'install' ? 'Install boopis on build-box?' : a === 'update' ? 'Update boopis on build-box?' : 'Add a server', id: 'lab-add', scrim: false, body: serverBody(a), actions: ADD_ACTIONS[a] });
+/* the live states are the module's own markup (modules/settings/computer-setup.ts); the others stay drawn here */
+const LIVE: Partial<Record<Add, Parameters<typeof serverDialog>[0]>> = { address: 'address', unreachable: 'unreachable', engine: 'engine', 'key-wrong': 'key-wrong', install: 'install', update: 'update' };
+const addServer = (a: Add): string => { const live = LIVE[a]; return live ? serverDialog(live, a === 'address' || a === 'unreachable' ? { address: '203.0.113.24' } : { name: 'build-box' }, 'lab-add') : kit.html.dialog({ title: 'Add a server', id: 'lab-add', scrim: false, body: serverBody(a), actions: ADD_ACTIONS[a] }); };
 
 /* ───────── 7. pairing a computer of yours: boopis on it sets it up, and a code both computers show confirms the pair ───────── */
 type Pair = 'wait' | 'lend' | 'code-here' | 'code-there' | 'address' | 'tailnet';

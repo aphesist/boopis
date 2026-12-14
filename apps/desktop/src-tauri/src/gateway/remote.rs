@@ -1,20 +1,5 @@
-//! A gateway on a server you rent (ADR-0070, `docs/specs/bots-computer.md` 2c): reached by its address and an access key,
-//! over `https` and `wss`, with the certificate checked. Nothing here is a tunnel: the engine's own gate, on a non-loopback
-//! bind, takes a bearer and hands out single-use tickets, and that is the whole handshake (read at `v0.23.2`):
-//!
-//! 1. `GET <origin>/api/status` (public) says what answers: `version`, `auth_required`.
-//! 2. `POST <origin>/api/auth/ws-ticket` with `Authorization: Bearer <access key>` answers `{ticket, ttl_seconds: 30}`; a ticket
-//!    is spent by the first upgrade that presents it.
-//! 3. `wss://<host>/<prefix>/api/ws` offering the subprotocols `hermes-gateway-v1` and `hermes-gateway-ticket.<ticket>`, with no
-//!    `Origin`. The access key is never in a URL (the engine's own "token" form puts it there; a URL is written to proxies' logs).
-//!
-//! The access key is held in the secret store (`places`), read when a link dials, and lives in memory only as an [`AccessKey`]:
-//! `Debug` prints nothing of it, nothing serialises it, and no error, log or event carries it. A fresh ticket is asked for on every
-//! dial: a ticket is never used twice and never kept.
-//!
-//! Certificates are always checked: the operating system's verifier (as every other HTTPS client of the host, `tls.rs`). The
-//! loopback rule of `ws::dial` is relaxed for exactly one case: a [`RemoteTarget`] built from a validated [`Origin`], dialled over
-//! `wss` to that host and port.
+//! A gateway on a server you rent (ADR-0070): its address and an access key over `https` and `wss`, certificate always checked.
+//! The handshake (engine `v0.23.2`): `GET /api/status`, `POST /api/auth/ws-ticket` with a bearer, then `/api/ws` with a ticket subprotocol.
 
 use std::fmt;
 use std::sync::Arc;
@@ -22,9 +7,10 @@ use std::sync::Arc;
 use serde::Deserialize;
 use url::Url;
 
-use crate::chatgpt::oauth::{Reply, Transport};
+use crate::chatgpt::oauth::Reply;
 use crate::error::{Error, Result, kept};
 use crate::hermes::attach::{Dial, EndpointInfo, Ticket};
+pub use http::{Http, Tls};
 
 /// The longest an access key may be: a deployment token is a few dozen characters.
 const MAX_KEY: usize = 512;
@@ -40,11 +26,8 @@ pub const KEY_REFUSED: &str = "The server refused that access key.";
 pub struct AccessKey(String);
 
 impl AccessKey {
-    /// Check a pasted key: surrounding whitespace is dropped; what is left is 1 to 512 visible ASCII characters, so it can
-    /// only ever be one header value.
-    ///
-    /// # Errors
-    /// `InvalidInput` for anything else (the words say nothing of the key itself).
+    /// Check a pasted key: whitespace dropped, 1 to 512 visible ASCII characters, so it can only be one header value.
+    /// `InvalidInput` otherwise (the words say nothing of the key).
     pub fn new(raw: &str) -> Result<Self> {
         let key = raw.trim();
         let ok = !key.is_empty()
@@ -85,11 +68,8 @@ pub struct Origin {
 }
 
 impl Origin {
-    /// Read what the person typed: `build-box.example.org`, `build-box.example.org:8443`, or a full `https://` address with a
-    /// prefix. Without a scheme it is `https`; any other scheme is refused (the key would travel in the clear).
-    ///
-    /// # Errors
-    /// `InvalidInput` for an address that is not one boopis may send a key to.
+    /// Read what the person typed (`host`, `host:port`, or an `https://` address with a prefix); no scheme means `https`.
+    /// Any other scheme is refused: the key would travel in the clear.
     pub fn parse(text: &str) -> Result<Self> {
         let bad = || Error::InvalidInput("that is not a server address".into());
         let text = text.trim();
@@ -163,10 +143,7 @@ impl Origin {
         self.https("/api/auth/ws-ticket")
     }
 
-    /// The gateway's WebSocket.
-    ///
-    /// # Errors
-    /// `Unavailable` when the address does not make a URL (it was validated, so only a bug).
+    /// The gateway's WebSocket URL; `Unavailable` only if the address makes none (a bug, it was validated).
     pub fn ws_url(&self) -> Result<Url> {
         Url::parse(&format!(
             "wss://{}:{}{}/api/ws",
@@ -192,10 +169,7 @@ pub struct Trust {
 }
 
 impl Trust {
-    /// The system's trust store.
-    ///
-    /// # Errors
-    /// `Unavailable` when the platform's verifier cannot start.
+    /// The system's trust store; `Unavailable` when the platform's verifier cannot start.
     pub fn platform() -> Result<Self> {
         use rustls_platform_verifier::BuilderVerifierExt as _;
         let config = rustls::ClientConfig::builder_with_provider(crate::tls::provider())
@@ -301,10 +275,7 @@ impl RemoteTarget {
         &self.trust
     }
 
-    /// Whether `url` is `wss` to this host and port, and nothing else.
-    ///
-    /// # Errors
-    /// `Unavailable` for any other URL.
+    /// Whether `url` is `wss` to this host and port and nothing else; `Unavailable` for any other URL.
     pub fn allows(&self, url: &Url) -> Result<()> {
         let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
         let same = url.scheme() == "wss"
@@ -322,9 +293,6 @@ impl RemoteTarget {
 
 impl Dial {
     /// A dial of the server `origin` with a fresh `ticket`, over `wss` with `trust`.
-    ///
-    /// # Errors
-    /// `Unavailable` when the address makes no URL.
     pub fn remote(origin: &Origin, ticket: &Ticket, trust: Trust) -> Result<Self> {
         Ok(Self {
             url: origin.ws_url()?,
@@ -353,10 +321,8 @@ fn no_answer(why: impl AsRef<str>) -> Error {
 }
 
 /// Ask the server what it is: reachable, an engine, and gated.
-///
-/// # Errors
-/// `hx.places.unreachable` for no answer, an answer that is not an engine's, or an engine with no gate.
-pub fn probe(wire: &dyn Transport, origin: &Origin) -> Result<Status> {
+/// `hx.places.unreachable` for no answer, a non-engine answer, or an engine with no gate.
+pub fn probe(wire: &dyn Http, origin: &Origin) -> Result<Status> {
     let reply = wire
         .get(&origin.status_url(), &[])
         .map_err(|e| no_answer(format!("status: {e}")))?;
@@ -380,14 +346,11 @@ struct Minted {
 }
 
 /// Ask for a single-use ticket with the access key.
-///
-/// # Errors
-/// `hx.places.refused` when the server refused the key; `hx.places.unreachable` when it did not answer or answered something
-/// that is not a ticket.
-pub fn mint_ticket(wire: &dyn Transport, origin: &Origin, key: &AccessKey) -> Result<Ticket> {
+/// `hx.places.refused` when the key is refused; `hx.places.unreachable` when there is no ticket.
+pub fn mint_ticket(wire: &dyn Http, origin: &Origin, key: &AccessKey) -> Result<Ticket> {
     let bearer = format!("Bearer {}", key.expose());
     let reply: Reply = wire
-        .post_headers(&origin.ticket_url(), &[("Authorization", bearer.as_str())])
+        .post(&origin.ticket_url(), &[("Authorization", bearer.as_str())])
         .map_err(|e| no_answer(key.scrub(&format!("ticket: {e}"))))?;
     match reply.status {
         200 => {}
@@ -404,5 +367,6 @@ pub fn mint_ticket(wire: &dyn Transport, origin: &Origin, key: &AccessKey) -> Re
     Ticket::new(&minted.ticket).map_err(|_| no_answer("the ticket is malformed"))
 }
 
+pub mod http;
 #[cfg(test)]
 mod tests;

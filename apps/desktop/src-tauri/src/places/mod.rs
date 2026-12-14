@@ -266,7 +266,7 @@ pub struct Record {
     pub default: Option<String>,
     /// The servers.
     pub servers: Vec<Server>,
-    /// The servers that run the engine already (reached by an access key kept in the secret store).
+    /// The servers that run the engine already.
     pub engines: Vec<engine::EngineServer>,
     /// Where each bot works, by name; a bot not listed works on this computer.
     pub bots: BTreeMap<String, Assignment>,
@@ -880,10 +880,9 @@ impl Places {
     /// `hx.places.not_found`; `hx.places.in_use` while a bot works there.
     pub async fn forget(&self, root: &Path, id: &str) -> Result<()> {
         let record = Record::load(root);
-        if record.engine(id).is_some() {
+        let Some(s) = record.server(id).cloned() else {
             return self.forget_engine(root, id).await;
-        }
-        let s = record.server(id).cloned().ok_or_else(not_found)?;
+        };
         if !record.bots_on(id).is_empty() {
             return Err(Error::Bots(
                 "hx.places.in_use",
@@ -891,20 +890,12 @@ impl Places {
             ));
         }
         Record::update(root, |r| {
-            r.servers.retain(|x| x.id != id);
-            if r.default.as_deref() == Some(id) {
-                r.default = None;
-            }
+            r.drop_place(id);
             Ok(())
         })?;
         if let Key::Made { path, .. } = &s.key {
             let _ = std::fs::remove_file(path);
-            let (store, account) = (self.secrets.clone(), id.to_owned());
-            let gone =
-                tokio::task::spawn_blocking(move || store.delete(SECRET_SERVICE, &account)).await;
-            if !matches!(gone, Ok(Ok(()))) {
-                tracing::warn!(server = %id, "a removed server's key stayed in the secret store");
-            }
+            self.delete_secret(id, id).await;
         }
         self.tell(id, "removed");
         Ok(())

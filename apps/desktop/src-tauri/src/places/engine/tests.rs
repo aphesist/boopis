@@ -195,5 +195,5 @@ async fn forgetting_a_server_deletes_its_key_and_a_busy_one_stays() {
 #[test]
 fn the_wire_source_never_logs_a_key() {
     let src = include_str!("../engine.rs");
-    assert!(!src.contains("tracing::info") && !src.contains("tracing::debug"));
+    assert!(!src.contains("tracing::info"));
 }

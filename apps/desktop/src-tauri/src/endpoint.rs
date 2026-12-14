@@ -12,11 +12,11 @@ use async_trait::async_trait;
 use serde::Serialize;
 use specta::Type;
 
-use crate::chatgpt::oauth::{Https, Transport};
 use crate::config::Limits;
 use crate::error::{Error, Result};
 use crate::gateway::link::GatewayConn;
 use crate::gateway::remote::{self, AccessKey, Origin, Trust};
+use crate::gateway::remote::{Http, Tls};
 use crate::gateway::ws;
 use crate::hermes::{Dial, Supervisor};
 
@@ -218,18 +218,15 @@ pub struct Remote {
     origin: Origin,
     key: AccessKey,
     trust: Trust,
-    wire: Arc<dyn Transport>,
+    wire: Arc<dyn Http>,
     limits: Limits,
 }
 
 impl Remote {
-    /// The server at `origin`, checked by the system's certificate verifier.
-    ///
-    /// # Errors
-    /// `Unavailable` when the platform's verifier cannot start.
+    /// The server at `origin`, checked by the system's certificate verifier (`Unavailable` when it cannot start).
     pub fn new(origin: Origin, key: AccessKey, limits: Limits) -> Result<Self> {
         let trust = Trust::platform()?;
-        let wire = Arc::new(Https::with_tls(limits.cli_timeout, trust.http_config()));
+        let wire = Arc::new(Tls::new(limits.cli_timeout, trust.http_config()));
         Ok(Self::with(origin, key, trust, wire, limits))
     }
 
@@ -239,7 +236,7 @@ impl Remote {
         origin: Origin,
         key: AccessKey,
         trust: Trust,
-        wire: Arc<dyn Transport>,
+        wire: Arc<dyn Http>,
         limits: Limits,
     ) -> Self {
         Self {

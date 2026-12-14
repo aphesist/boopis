@@ -1,7 +1,7 @@
 {
   "jscpd": {
     "css apps/desktop/ui/src/styles": 9.58,
-    "python tests": 3.17,
+    "python tests": 3.13,
     "rust crates/hx-pack": 3.89
   },
   "knip-exports": {

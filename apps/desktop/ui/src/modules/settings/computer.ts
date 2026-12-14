@@ -6,6 +6,7 @@ import { data } from '../../data';
 import type { Place, PlacesSource } from '../../data/places';
 import { actionsHTML, buttonHTML, esc, openSelect, said, section, switchHTML } from './rows';
 import { fill } from './page';
+import { openAddServer } from './computer-setup';
 
 const box = (ps: readonly Place[]): Place | undefined => ps.find((p) => p.kind === 'container');
 const here = (ps: readonly Place[]): Place | undefined => ps.find((p) => p.kind === 'here');
@@ -40,6 +41,7 @@ export function computerHTML(ps: readonly Place[]): string {
   const rows: RowOpts[] = [
     { label: 'Where bots work', sub: defaultWords(ps), control: tint('Change', 'change') },
     containersRow(c),
+    { label: 'A server you rent', sub: 'Always on', control: tint('Add a server', 'server') },
     ...(c.runtime ? [{ label: 'Container program', value: c.runtime }] : []),
     /* straight on the computer, for one where no container program answers: never offered once one does */
     ...(h && c.state !== 'ready' && c.state !== 'download' && c.state !== 'downloading'
@@ -58,6 +60,7 @@ function wire(sec: HTMLElement, src: PlacesSource): void {
     if (!act || !kind) return;
     if (kind === 'install') void src.installRuntime().catch(fail);
     else if (kind === 'check') void src.checkRuntime().catch(fail);
+    else if (kind === 'server') openAddServer(src);
     else if (kind === 'change') {
       const now = src.list.get(), d = now.find((p) => p.isDefault);
       openSelect(act, {
