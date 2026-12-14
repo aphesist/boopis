@@ -2830,15 +2830,8 @@ pub async fn bot_set_place(
 ) -> std::result::Result<Json, HostError> {
     let root = state.supervisor.environment().hermes_root();
     state.places.ready_for(&root, &place).await?;
-    if crate::places::Record::load(&root).server(&place).is_some() {
-        // a server runs the bot itself (owner, 14 December 2026): it is sent there whole and archived here
-        crate::places::commands_carry::carry_bot(&state, &root, &name, &place).await?;
-    } else {
-        state
-            .bots
-            .set_place(&bots_layout(&state), &name, &place)
-            .await?;
-    }
+    // a server runs the bot itself (owner, 14 December 2026): it goes there whole and is archived here, and comes home the same way
+    crate::places::commands_carry::put_bot(&state, &root, &name, &place).await?;
     Ok(Json(serde_json::Value::Array(
         state.places.list(&root).await,
     )))

@@ -96,6 +96,7 @@ pub fn upload_args(
 /// Run the script with `sudo -S` (the password is one line of the session's input; no argument holds it), its checksum
 /// checked again as the administrator and its own input `/dev/null`.
 #[must_use]
+#[allow(clippy::too_many_arguments)] // the run's fixed inputs, each one a word of its command
 pub fn sudo_args(
     server: &Server,
     known_hosts: &Path,

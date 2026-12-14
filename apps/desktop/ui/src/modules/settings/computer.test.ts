@@ -7,8 +7,8 @@ import type { Place, PlacesSource } from '../../data';
 import { store } from '../../data/store';
 import { computerHTML, containersRow, defaultWords, mountComputer, serverRow } from './computer';
 
-const BOX: Place = { id: 'container', kind: 'container', label: 'This computer', hint: 'Uses your own computer\'s power.', state: 'ready', reason: null, bots: [], fingerprint: null, publicKey: null, recommended: true, isDefault: true, runtime: 'Docker' };
-const HERE: Place = { id: 'here', kind: 'here', label: 'Directly on this computer', hint: 'No container.', state: 'ready', reason: null, bots: [], fingerprint: null, publicKey: null, hidden: true };
+const BOX: Place = { id: 'container', kind: 'container', label: 'This computer', hint: 'Uses your own computer\'s power.', state: 'ready', reason: null, bots: [], recommended: true, isDefault: true, runtime: 'Docker' };
+const HERE: Place = { id: 'here', kind: 'here', label: 'Directly on this computer', hint: 'No container.', state: 'ready', reason: null, bots: [], hidden: true };
 const rows = (html: string): string[] => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('.k7-row')].map((r) => r.textContent ?? '');
 
 function fake(list: Place[]): { src: PlacesSource; calls: string[] } {
@@ -76,34 +76,31 @@ describe('This computer, in Settings', () => {
 });
 
 describe('a server you rent, in Settings', () => {
-  const S: Place = { id: 'server-build-box', kind: 'server', label: 'build-box', hint: 'Always on', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null, engine: true, needs: 'current' };
-  it('is always on; a refused key says so and offers a new one; a missing or old boopis offers a button only on a server boopis set up', () => {
+  const S: Place = { id: 'server-build-box', kind: 'server', label: 'build-box', hint: 'Always on', state: 'ok', reason: null, bots: [], engine: true, needs: 'current' };
+  it('is always on, or says it is not answering; only a server boopis set up offers Install or Update; each can be removed', () => {
     expect(serverRow(S)).toMatchObject({ label: 'build-box', sub: 'Always on' });
-    expect(serverRow({ ...S, state: 'key', reason: 'The server refused that access key.' }).sub).toBe('The server refused that access key.');
-    expect(serverRow({ ...S, state: 'key', reason: 'x' }).control).toContain('Try again');
-    expect(serverRow({ ...S, needs: 'install' }).control).toBeUndefined();
-    expect(serverRow({ ...S, needs: 'update' }).control).toBeUndefined();
-  });
-  it('offers Install or Update for boopis only on a server boopis set up, and nothing while it is current', () => {
+    expect(serverRow({ ...S, state: 'failed', reason: 'x' }).sub).toBe('Not answering');
+    expect(serverRow({ ...S, needs: 'install' }).control).not.toContain('Install');
+    expect(serverRow(S).control).toContain('Remove');
     const own: Place = { ...S, setUp: true };
     expect(serverRow({ ...own, needs: 'install' }).control).toContain('Install');
     expect(serverRow({ ...own, needs: 'update' }).control).toContain('Update');
     expect(serverRow({ ...own, needs: 'update' }).control).toContain('data-server="server-build-box"');
-    expect(serverRow({ ...own, needs: 'current' }).control).toBeUndefined();
+    expect(serverRow({ ...own, needs: 'current' }).control).not.toContain('Update');
   });
   it('is never offered as a place bots start on', () => {
     expect(computerHTML([BOX, HERE, S])).toContain('build-box');
   });
 
   it('lists a computer of yours with its user, and offers to add one and to lend this one', () => {
-    const mini: Place = { id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null, user: 'kai', yours: true };
+    const mini: Place = { id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], user: 'kai', yours: true };
     const r = rows(computerHTML([BOX, HERE, mini]));
     expect(r.join('|')).toMatch(/A computer of yours\s*Paired by a code\s*Add a computer of yours/);
     expect(r.some((x) => x.startsWith('Mac mini') && x.includes('kai'))).toBe(true);
     expect(r.join('|')).toMatch(/Other computers can send bots here\s*boopis turns on SSH, and waking over the network if this computer can/);
   });
   it('draws the Awake rows of 7e: its user and whether it is awake, asleep or off, and the switch only where it can be woken', () => {
-    const mini: Place = { id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null, user: 'kai', yours: true, awake: false, canWake: true, power: 'asleep' };
+    const mini: Place = { id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], user: 'kai', yours: true, awake: false, canWake: true, power: 'asleep' };
     const row = (p: Place): Element | undefined => [...new DOMParser().parseFromString(computerHTML([BOX, HERE, p]), 'text/html').querySelectorAll('.k7-row')].find((x) => x.textContent?.startsWith('Mac mini'));
     expect(row(mini)?.textContent).toContain('kai · Asleep');
     const sw = (p: Place): Element | null | undefined => row(p)?.querySelector('[role="switch"]');
@@ -117,7 +114,7 @@ describe('a server you rent, in Settings', () => {
     expect(row(fresh)?.textContent).toContain('Paired just now · Awake');
   });
   it('wakes it when the Awake switch goes on and says so while it waits, and again by hand when it did not wake', async () => {
-    const mini: Place = { id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null, user: 'kai', yours: true, awake: false, canWake: true, power: 'asleep' };
+    const mini: Place = { id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], user: 'kai', yours: true, awake: false, canWake: true, power: 'asleep' };
     const { src, calls } = fake([BOX, HERE, mini]);
     let fail = (): void => undefined;
     (src as unknown as { wake: (id: string) => Promise<unknown> }).wake = (id) => { calls.push('wake ' + id); return new Promise((_, no) => { fail = () => { no(new Error('x')); }; }); };

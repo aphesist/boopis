@@ -1,4 +1,4 @@
-/* Where bots work, on the desktop host (ADR-0067): the host's `places_list`, `place_add_server`, `place_trust_hostkey`, `place_test`,
+/* Where bots work, on the desktop host (ADR-0067): the host's `places_list`, `server_connect`, `place_test`,
    `place_remove` and `bot_set_place`, and its `place-changed-event`, as the data seam's PlacesSource. The host's JSON is read here and
    nothing is invented: a field the host did not send is left empty. */
 import type { ProfileRow } from '../../vendor/hermes-shared/gateway-contract.generated';
@@ -12,19 +12,11 @@ const KINDS: readonly Place['kind'][] = ['here', 'container', 'server'];
 
 export interface PlacesDeps {
   list(): Promise<unknown>;
-  addServer(name: string, host: string, port: number | null, user: string, keyPath: string | null, folder: string | null): Promise<unknown>;
-  checkServer(address: string): Promise<unknown>;
-  hostKey(address: string): Promise<unknown>;
-  newKey(): Promise<unknown>;
-  addSsh(name: string, host: string, port: number | null, user: string, keyPath: string | null, fingerprint: string, pendingKey: boolean): Promise<unknown>;
-  setUp(id: string, password: string): Promise<unknown>;
+  connect(address: string, password: string | null, keyFile: string | null): Promise<unknown>;
   setupState(id: string): Promise<unknown>;
   cancelSetup(id: string): Promise<unknown>;
-  addEngine(name: string, address: string, key: string): Promise<unknown>;
   installPlugin(id: string): Promise<unknown>;
-  rekey(id: string, key: string): Promise<unknown>;
   serverRoster(id: string): Promise<unknown>;
-  trust(id: string, fingerprint: string): Promise<unknown>;
   test(id: string): Promise<unknown>;
   remove(id: string, moveBots: boolean): Promise<unknown>;
   setBotPlace(name: string, place: string): Promise<unknown>;
@@ -56,7 +48,6 @@ export function placeFrom(v: unknown): Place | null {
   const p: Place = {
     id, kind, label, hint: str(o['hint']) ?? '', state: str(o['state']) ?? '', reason: str(o['reason']),
     bots: Array.isArray(o['bots']) ? o['bots'].filter((b): b is string => typeof b === 'string') : [],
-    fingerprint: str(o['fingerprint']), publicKey: str(o['public_key']),
     ...(o['recommended'] === true ? { recommended: true } : {})
   };
   if (o['default'] === true) p.isDefault = true;
@@ -128,50 +119,37 @@ export function placesSource(d: PlacesDeps): PlacesSource {
   };
   return {
     list, refresh,
-    addServer: (f) => one(() => d.addServer(f.name, f.host, f.port ?? null, f.user, f.keyPath ?? null, f.folder ?? null)),
-    checkServer: async (address) => {
+    connect: async (address, opts) => {
       let got: unknown;
-      try { got = await d.checkServer(address); } catch (e) { throw why(e); }
-      const o = (got && typeof got === 'object' ? got : {}) as Obj, a = str(o['address']);
-      if (!a) throw new Error('The host did not say where.');
-      return { address: a, engine: str(o['engine']) ?? '' };
+      try { got = await d.connect(address, opts?.password ?? null, opts?.keyFile ?? null); } catch (e) { throw why(e); }
+      void refresh();
+      const o = (got && typeof got === 'object' ? got : {}) as Obj, id = str(o['id']), step = o['step'];
+      if (!id || (step !== 'password' && step !== 'working' && step !== 'ready')) throw new Error('The host did not say where.');
+      return { id, step };
     },
-    hostKey: async (address) => {
-      let got: unknown;
-      try { got = await d.hostKey(address); } catch (e) { throw why(e); }
-      const o = (got && typeof got === 'object' ? got : {}) as Obj, host = str(o['host']), fingerprint = str(o['fingerprint']);
-      if (!host || !fingerprint || typeof o['port'] !== 'number') throw new Error('The host did not say where.');
-      return { host, port: o['port'], fingerprint };
-    },
-    newKey: async () => {
-      let got: unknown;
-      try { got = await d.newKey(); } catch (e) { throw why(e); }
-      const pub = str(((got && typeof got === 'object' ? got : {}) as Obj)['public']);
-      if (!pub) throw new Error('The host did not say where.');
-      return pub;
-    },
-    addSsh: (f) => one(() => d.addSsh(f.name, f.host, f.port, f.user, f.keyPath, f.fingerprint, f.keyPath === null)),
-    setUp: async (id, password) => { try { await d.setUp(id, password); } catch (e) { throw why(e); } void refresh(); },
     setupState: async (id) => {
       let got: unknown;
       try { got = await d.setupState(id); } catch (e) { throw why(e); }
       const o = (got && typeof got === 'object' ? got : {}) as Obj, state = str(o['state']) as SetupState['state'] | null;
       const n = (k: string): number => (typeof o[k] === 'number' ? o[k] : 0);
-      return { state: state && ['idle', 'running', 'failed', 'done'].includes(state) ? state : 'idle', stage: str(o['stage']), done: n('done'), total: n('total') || 3 };
+      return { state: state && ['idle', 'running', 'failed', 'done'].includes(state) ? state : 'idle', stage: str(o['stage']), done: n('done'), total: n('total') || 3, reason: str(o['reason']) };
     },
     cancelSetup: async (id) => { try { await d.cancelSetup(id); } catch (e) { throw why(e); } void refresh(); },
-    rekey: (id, key) => one(() => d.rekey(id, key)),
     serverRoster: roster,
     serverBots: async (id) => {
       let r: { profiles: readonly unknown[]; bots: readonly unknown[] };
       try { r = await roster(id); } catch { return []; }
       return botsOf(r).map(({ profile: x }) => (x.display_name ?? '').trim() || x.name);
     },
-    addEngine: (name, address, key) => one(() => d.addEngine(name, address, key)),
     installPlugin: async (id) => { try { await d.installPlugin(id); } catch (e) { throw why(e); } void refresh(); },
-    trust: (id, fp) => one(() => d.trust(id, fp)),
     test: (id) => one(() => d.test(id)),
-    remove: (id, moveBots) => done(() => d.remove(id, moveBots)),
+    remove: async (id, moveBots) => {
+      let got: unknown;
+      try { got = await d.remove(id, moveBots); } catch (e) { throw why(e); }
+      const o = (got && typeof got === 'object' ? got : {}) as Obj;
+      list.set(listFrom(o['places']));
+      return o['reached'] !== false;
+    },
     setBotPlace: (name, place) => done(() => d.setBotPlace(name, place)),
     setDefault: (id) => done(() => d.setDefault(id)),
     botsOn: async (place) => { try { const got = await d.botsOn(place); return Array.isArray(got) ? got.filter((n): n is string => typeof n === 'string') : []; } catch (e) { throw why(e); } },
@@ -216,7 +194,7 @@ function botsOf(r: { profiles: readonly unknown[]; bots: readonly unknown[] }): 
 /** the bots of every server you rent that answers, each named `server-<slug>/<profile>` as the roster keeps them; a server that is down adds none */
 export async function remoteRoster(src: PlacesSource | null): Promise<{ row: ProfileRow; plugin: PluginBot | undefined }[]> {
   if (!src) return [];
-  const got = await Promise.all(src.list.get().filter((p) => p.engine && p.state !== 'key').map(async (p) => {
+  const got = await Promise.all(src.list.get().filter((p) => p.engine && p.state !== 'failed').map(async (p) => {
     try {
       return botsOf(await src.serverRoster(p.id)).map(({ profile: x, own: o }) => {
         const id = p.id + '/' + x.name;

@@ -50,9 +50,8 @@ pub async fn forget(
     Ok(reached)
 }
 
-/// Connect to a server by its address (`host`, `user@host` or `host:port`; the user is root unless given). The one flow for every
-/// server: the host key is pinned on first use, boopis logs in with the person's own keys and asks for `password` only when they are
-/// refused (or `sudo` needs it), `key_file` replaces boopis's own key. Returns `{id, step}`: `password`, `working` or `ready`.
+/// Connect to a server by `host`, `user@host` or `host:port` (the user is root unless given): the one flow for every server.
+/// The person's own keys first, `password` only when refused or `sudo` needs it. Returns `{id, step}`: `password`, `working`, `ready`.
 #[tauri::command]
 #[specta::specta]
 pub async fn server_connect(

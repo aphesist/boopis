@@ -54,7 +54,16 @@ pub async fn places_move_bots(
     let root = state.supervisor.environment().hermes_root();
     let layout = bots_layout(&state);
     let record = crate::places::Record::load(&root);
-    let names = crate::places::bots_on(&record, &layout.bots(), &from);
+    let mut names = crate::places::bots_on(&record, &layout.bots(), &from);
+    if record.server(&from).is_some() {
+        // a bot a server runs is archived here, so it is not among the folders: the record lists it
+        let more: Vec<String> = record
+            .bots_on(&from)
+            .into_iter()
+            .filter(|n| !names.contains(n))
+            .collect();
+        names.extend(more);
+    }
     let follows: std::collections::BTreeSet<String> = names
         .iter()
         .filter(|n| record.bots.get(*n).is_none_or(|a| a.follows_default))
@@ -62,7 +71,7 @@ pub async fn places_move_bots(
         .collect();
     let ready = state.places.ready_for(&root, &to).await;
     let done = crate::places::move_all(&names, ready, &to, |name| {
-        let (bots, layout, root, to, from) = (&state.bots, &layout, &root, &to, &from);
+        let (root, to, from) = (&root, &to, &from);
         let state = &*state;
         let follow = follows.contains(&name);
         async move {
@@ -70,12 +79,7 @@ pub async fn places_move_bots(
             if !crate::places::still_on(root, &name, from) {
                 return Ok(false);
             }
-            if crate::places::Record::load(root).server(to).is_some() {
-                // a server runs the bot itself: everything that makes it goes there, and the bot here is archived
-                super::commands_carry::carry_bot(state, root, &name, to).await?;
-                return Ok(true);
-            }
-            bots.set_place(layout, &name, to).await?;
+            super::commands_carry::put_bot(state, root, &name, to).await?;
             // the bot has moved; a failure to mark it as following the default does not undo that
             if follow && let Err(e) = crate::places::follow(root, &name) {
                 tracing::warn!(bot = %name, error = %e, "a bot moved but could not be marked as following the default");

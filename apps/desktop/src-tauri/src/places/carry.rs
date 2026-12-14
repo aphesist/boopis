@@ -1,7 +1,7 @@
-//! Moving a bot to a server and back (owner, 14 December 2026): everything that makes the bot goes, its profile folder (config,
-//! memory, skills, conversations) and its keys, over SSH as the engine's user, and is checked on arrival. The caller archives the
-//! bot here only after this returns `Ok`; a failure leaves it exactly where it was and nothing half-there on the server.
+//! Moving a bot to a server and back (owner, 14 December 2026): its profile folder and keys go over SSH as the engine's user and are
+//! checked on arrival; the caller archives the bot here only after `Ok`, and a failure leaves nothing half-there.
 
+use std::fmt::Write as _;
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
@@ -93,19 +93,18 @@ pub fn profile_tar(dir: &Path, env: &[u8]) -> std::io::Result<Zeroizing<Vec<u8>>
             if total > MAX_BYTES {
                 return Err(std::io::Error::other("The bot is too big to move."));
             }
-            manifest.push_str(&format!("{}  {rel}\n", hex::encode(Sha256::digest(&bytes))));
+            let _ = writeln!(manifest, "{}  {rel}", hex::encode(Sha256::digest(&bytes)));
             put(&mut tar, rel, &bytes, 0o600)?;
         }
     }
-    manifest.push_str(&format!("{}  .env\n", hex::encode(Sha256::digest(env))));
+    let _ = writeln!(manifest, "{}  .env", hex::encode(Sha256::digest(env)));
     put(&mut tar, ".env", env, 0o600)?;
     put(&mut tar, MANIFEST, manifest.as_bytes(), 0o600)?;
     Ok(Zeroizing::new(tar.into_inner()?))
 }
 
-/// What the arrival runs as the engine's user: the tar on its input, checked against its checksum, unpacked in a folder made
-/// for the purpose, every file checked against the manifest, the `.env` private, and only then put in place. It ends 73 when
-/// the name is taken and leaves nothing behind on any failure.
+/// The arrival, as the engine's user: the tar checked against its checksum and manifest, the `.env` private, then put in place.
+/// It ends 73 when the name is taken and leaves nothing behind on any failure.
 #[must_use]
 pub fn arrive_script(name: &str, sha: &str) -> String {
     format!(

@@ -211,7 +211,6 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands_server::server_setup_state,
             commands_server::server_setup_cancel,
             commands_server::server_connect,
-            places::commands_carry::server_bring_bot,
             commands_server::server_install_plugin,
             commands_server::server_roster,
             commands::bot_set_place,

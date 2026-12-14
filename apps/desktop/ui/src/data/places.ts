@@ -1,7 +1,7 @@
 /* Where bots work (ADR-0067, spec docs/specs/bots-computer.md): the places the desktop host lists, and the owner's changes to them. */
 import type { Watch } from './provider';
 
-/** One place bots may work, in the host's words. A server's `state` is `untrusted` (its key waits for a yes), `untested`, `ok` or
+/** One place bots may work, in the host's words. A server's `state` is `untested`, `ok` or
     `failed` (with `reason`); this computer and the container are `ready`, or `download`/`downloading` for a container's image. */
 export interface Place {
   id: string;
@@ -14,10 +14,6 @@ export interface Place {
   reason: string | null;
   /** the bots that work there, by name */
   bots: readonly string[];
-  /** a server's host key as OpenSSH prints it (`SHA256:...`), shown before it is trusted */
-  fingerprint: string | null;
-  /** the public half of a key boopis made, to copy into the server's `authorized_keys` */
-  publicKey: string | null;
   /** a server's address, port, user and the folder bots work in there */
   host?: string; port?: number; user?: string; folder?: string;
   /** where new bots work */
@@ -62,8 +58,8 @@ export type PairAction = 'state' | 'yes' | 'no' | 'cancel';
 /** what the lend screen is told: the person said yes (opens it), the codes match (yes) or not (no, with the code that was on show: an answer to another is not taken), close the window, or turn lending off (every key out) */
 export type LendAction = 'open' | 'state' | 'yes' | 'no' | 'close' | 'off';
 
-/** a bare server's setup: `stage` is the row under way (`engine`, `boopis`, `docker`), `done` of `total` rows finished */
-export interface SetupState { state: 'idle' | 'running' | 'failed' | 'done'; stage: string | null; done: number; total: number }
+/** a server's setup: `stage` is the row under way (`engine`, `boopis`, `docker`), `done` of `total` rows finished */
+export interface SetupState { state: 'idle' | 'running' | 'failed' | 'done'; stage: string | null; done: number; total: number; reason: string | null }
 
 /** where one bot works: the place, whether it follows the default, the folder of this computer its container sees */
 export interface BotPlace { default: string; runtime: string | null; place: string; usesDefault: boolean; project: string | null }
@@ -72,38 +68,22 @@ export interface BotPlace { default: string; runtime: string | null; place: stri
 export interface PlacesSource {
   list: Watch<readonly Place[]>;
   refresh(): Promise<void>;
-  /** add a server over SSH; no `keyPath`: boopis makes a key and the answer carries its public half */
-  addServer(form: { name: string; host: string; port?: number; user: string; keyPath?: string; folder?: string }): Promise<Place>;
-  /** is there an engine at the address? the certificate is checked; resolves with the address as it will be kept */
-  checkServer(address: string): Promise<{ address: string; engine: string }>;
-  /** the host key the server at `address` shows, to confirm (stories 6a, 6b); nothing is kept */
-  hostKey(address: string): Promise<{ host: string; port: number; fingerprint: string }>;
-  /** make the SSH key the form shows before the server exists (6f): its public half */
-  newKey(): Promise<string>;
-  /** add a bare server over SSH with the host key the person confirmed; no `keyPath`: the key `newKey` made */
-  addSsh(form: { name: string; host: string; port: number | null; user: string; keyPath: string | null; fingerprint: string }): Promise<Place>;
-  /** set a bare server up (6k, 6g): the password is used once, for this run, over SSH, and kept by nothing */
-  setUp(id: string, password: string): Promise<void>;
-  /** where that run is */
+  /** one flow for every server: `host`, `user@host` or `host:port` (user root unless given). `step` says what is next: `password` (once, the person's own keys were not taken), `working` (set up under way, read it with `setupState`) or `ready`. A wrong password rejects with the host's words */
+  connect(address: string, opts?: { password?: string; keyFile?: string }): Promise<{ id: string; step: 'password' | 'working' | 'ready' }>;
+  /** where that run is; `reason` is `wrong_password` when the password was the cause, and nothing the person reads otherwise */
   setupState(id: string): Promise<SetupState>;
-  /** stop it (6g's Cancel) */
+  /** stop it (Cancel) */
   cancelSetup(id: string): Promise<void>;
-  /** add a server that runs the engine, by its access key (sent once, never kept by the window) */
-  addEngine(name: string, address: string, key: string): Promise<Place>;
-  /** a new access key for a server whose key was refused; its parked link dials again */
-  rekey(id: string, key: string): Promise<Place>;
   /** the roster of a server that runs the engine, as its engine and its plugin report it */
   serverRoster(id: string): Promise<{ profiles: readonly unknown[]; bots: readonly unknown[] }>;
   /** the names of the bots working on that server (6h's card), as its roster lists them; none when it cannot be read */
   serverBots(id: string): Promise<string[]>;
   /** put boopis on that server, or update it; rejects while the host cannot */
   installPlugin(id: string): Promise<void>;
-  /** trust the server's key the person was shown, by its fingerprint */
-  trust(id: string, fingerprint: string): Promise<Place>;
   /** test a server: OK, or one short reason */
   test(id: string): Promise<Place>;
-  /** remove a server; while bots work there it is refused unless `moveBots`, the person's yes */
-  remove(id: string, moveBots: boolean): Promise<void>;
+  /** remove a server (boopis undoes its changes there first); while bots work there it is refused unless `moveBots`, the person's yes. Resolves with whether the server could be reached to undo them */
+  remove(id: string, moveBots: boolean): Promise<boolean>;
   /** where the bot `name` works, from its next new conversation */
   setBotPlace(name: string, place: string): Promise<void>;
   /** where new bots work; no bot is moved by it (`moveBots` does that, when the person says so) */

@@ -13,7 +13,7 @@ const ids = async (remote: () => Promise<never>) => {
   return { ids: bots.source.snapshot().bots.map((b) => [b.id, b.name]), client };
 };
 const src = (down: boolean) => ({
-  list: { get: () => [{ id: 'server-build-box', engine: true, state: 'ok' }, { id: 'server-old', engine: true, state: 'key' }] },
+  list: { get: () => [{ id: 'server-build-box', engine: true, state: 'ok' }, { id: 'server-old', engine: true, state: 'failed' }] },
   serverRoster: (id: string) => (down ? Promise.reject(new Error('down')) : Promise.resolve({ profiles: [{ name: 'default', is_default: true }, { name: 'iris', display_name: ' Iris ' }], bots: [], id }))
 }) as unknown as PlacesSource;
 

@@ -1,4 +1,4 @@
-/* Settings › General › This computer (stories v7/bots-computer-setup 5a to 5e): where bots work and the containers' state, with the
+/* Settings › General › This computer (stories v7/bots-computer-setup 5a to 5e, 6j): where bots work and the containers' state, with the
    install and what to do when it stops. The container program is named only in its own row. Drawn only where the host has places. */
 import { kit } from '@boopis/ui';
 import type { RowOpts } from '@boopis/ui';
@@ -28,12 +28,12 @@ export function defaultWords(ps: readonly Place[]): string {
   return !d ? 'This computer' : d.kind === 'container' ? 'This computer, a container for each bot' : d.label;
 }
 
-/** a server that runs the engine: its name, always on; a refused key asks for a new one; a server boopis set up gets Install or Update for boopis there */
+/** a server that runs the engine: its name, always on (or "Not answering"); a server boopis set up gets Install or Update for boopis there; each can be removed */
 export function serverRow(p: Place): RowOpts {
-  const act = (label: string, what: string): string => actionsHTML(buttonHTML(label, { attrs: { 'data-computer': what, 'data-server': p.id } }));
-  if (p.state === 'key') return { label: p.label, sub: p.reason ?? '', wrap: true, control: act('Try again', 'rekey') };
-  if (p.setUp && (p.needs === 'install' || p.needs === 'update')) return { label: p.label, sub: 'Always on', control: act(p.needs === 'install' ? 'Install' : 'Update', p.needs) };
-  return { label: p.label, sub: 'Always on' };
+  const btn = (label: string, what: string, ghost = false): string => buttonHTML(label, { ...(ghost ? { variant: 'ghost' as const } : {}), attrs: { 'data-computer': what, 'data-server': p.id } });
+  const sub = p.state === 'failed' ? 'Not answering' : 'Always on';
+  const first = p.setUp && (p.needs === 'install' || p.needs === 'update') ? btn(p.needs === 'install' ? 'Install' : 'Update', p.needs) : '';
+  return { label: p.label, sub, control: actionsHTML(first + btn('Remove', 'remove', true)) };
 }
 
 /** the Containers row: what state they are in, and the one thing to do */
@@ -84,9 +84,13 @@ function wire(sec: HTMLElement, src: PlacesSource): void {
     else if (kind === 'check') void src.checkRuntime().catch(fail);
     else if (kind === 'server') openAddServer(src);
     else if (kind === 'yours') openPair(src);
-    else if (kind === 'rekey' || kind === 'install' || kind === 'update') {
+    else if (kind === 'remove') {
       const place = src.list.get().find((p) => p.id === act.dataset['server']);
-      if (place) openAddServer(src, { place, step: kind === 'rekey' ? 'key-wrong' : kind });
+      if (place) void src.remove(place.id, false).then((reached) => { if (!reached) kit.notify(place.label + ' was removed, but it couldn\'t be reached to undo boopis\'s changes.'); }).catch(fail);
+    }
+    else if (kind === 'install' || kind === 'update') {
+      const place = src.list.get().find((p) => p.id === act.dataset['server']);
+      if (place) openAddServer(src, { place, step: kind });
     }
     else if (kind === 'change') {
       const now = src.list.get(), d = now.find((p) => p.isDefault);

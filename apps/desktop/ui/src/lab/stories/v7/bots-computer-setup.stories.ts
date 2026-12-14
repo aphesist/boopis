@@ -30,7 +30,7 @@ const PLACES = [
 /* the three kinds, equal (owner, 11 Dec 2026): the Tiles' Settings form, as Models' "Add another" draws its labs; the list is the first run's own */
 const KINDS = kit.html.tiles({ variant: 'labs', label: 'Places bots can work', tiles: KIND_LIST.map((t) => ({ ...t })) });
 /** the Mac mini as the host lists it: just paired and awake (7e), or asleep and wakeable from here */
-const MINI = (fresh: boolean): Place => ({ id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null, user: 'kai', yours: true,
+const MINI = (fresh: boolean): Place => ({ id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], user: 'kai', yours: true,
   awake: fresh, canWake: true, power: fresh ? 'awake' : 'asleep', ...(fresh ? { pairedAt: new Date().toISOString() } : {}) });
 function general(o: { docker?: Docker; lend?: boolean; paired?: boolean } = {}): string {
   const d = DOCKER[o.docker ?? 'ready'];
@@ -72,21 +72,18 @@ const sheet = (k: Pick) => async (c: AppCtx): Promise<void> => {
     entries: [{ label: 'Uses the default', desc: 'This computer', value: 'default', role: 'menuitemradio', checked: true }, '-', ...PLACES.map((r) => ({ ...r, role: 'menuitemradio', checked: false }))] });
 };
 
-/* ───────── 6. adding a server you rent (owner, 12 Dec 2026, ADR-0070): the address first; boopis checks it; then the server already runs the
-   engine (its access key) or it is empty (boopis sets it up over SSH once). Bots there run on the server's engine, each in its own computer ───────── */
-type Add = 'address' | 'trust' | 'unreachable' | 'engine' | 'key-wrong' | 'empty' | 'refused' | 'setting-up' | 'added' | 'install' | 'admin' | 'update';
-const PUBLIC = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK7mQ2vTn4Lw8pXe3sYbR1cJ9dHfU6aZo0gV5kNqE2xW boopis';
-const FINGERPRINT = 'SHA256:p4Vt9wq2LxN7cRj3mZ8sKdY1eHb6uGfA0oTiQ5nWvXk';
+/* ───────── 6. adding a server you rent (owner, 12 Dec 2026, ADR-0070; one flow, owner, 14 Dec 2026): the address, and nothing else unless needed: the
+   password once when the person's own keys did not get in. boopis finds out what runs there and does the rest; bots there run each in its own computer ───────── */
+type Add = 'address' | 'unreachable' | 'password' | 'wrong' | 'setting-up' | 'failed' | 'added' | 'install' | 'update';
 /* every state is the module's own markup (modules/settings/computer-setup.ts) */
 const LIVE_VALUES: Record<Add, Parameters<typeof serverDialog>[1]> = {
-  address: { address: '203.0.113.24' }, unreachable: { address: '203.0.113.24' },
-  trust: { address: '203.0.113.24', fingerprint: FINGERPRINT },
-  empty: { address: '203.0.113.24', name: 'build-box', user: 'deploy', port: '22', mode: 'make', pub: PUBLIC },
-  refused: { address: '203.0.113.24', name: 'build-box', user: 'deploy', port: '22', mode: 'make', pub: PUBLIC, error: 'The server refused the key. Put it on the server for deploy, then test again.', locked: true },
-  admin: { name: 'build-box' }, 'setting-up': { name: 'build-box', setup: { state: 'running', stage: 'boopis', done: 1, total: 3 } }, added: { name: 'build-box' },
-  engine: { name: 'build-box' }, 'key-wrong': { name: 'build-box' }, install: { name: 'build-box' }, update: { name: 'build-box' }
+  address: { address: '203.0.113.24' }, unreachable: { address: '203.0.113.24', error: 'The server did not answer. Check the address.' },
+  password: { name: '203.0.113.24' }, wrong: { name: '203.0.113.24', error: 'That password didn\'t work.' },
+  'setting-up': { name: '203.0.113.24', setup: { state: 'running', stage: 'boopis', done: 1, total: 3, reason: null } },
+  failed: { name: '203.0.113.24' }, added: { name: '203.0.113.24', bots: ['iris', 'moss'] }, install: { name: 'build-box' }, update: { name: 'build-box' }
 };
-const addServer = (a: Add): string => serverDialog(a, LIVE_VALUES[a], 'lab-add');
+const STEP: Record<Add, Parameters<typeof serverDialog>[0]> = { address: 'address', unreachable: 'address', password: 'password', wrong: 'password', 'setting-up': 'setting-up', failed: 'failed', added: 'added', install: 'install', update: 'update' };
+const addServer = (a: Add): string => serverDialog(STEP[a], LIVE_VALUES[a], 'lab-add');
 
 /* ───────── 7. pairing a computer of yours: boopis on it sets it up, and a code both computers show confirms the pair ───────── */
 type Pair = 'wait' | 'lend' | 'code-here' | 'code-there' | 'address' | 'tailnet';
@@ -151,18 +148,15 @@ const story: Story = {
     '5f bot: uses the default': st(['typical'], sheet('default'), 'the bot\'s sheet until its computer is changed'),
     '5g bot: choosing': st(['open'], sheet('menu'), 'the default, or one computer of its own', { anchor: '[data-lab-where]', layer: '[data-kit~="Menu"]' }),
     '5h bot: its own computer': st(['variant'], sheet('own'), 'an override: only this bot works there'),
-    '6a add a server': st(['typical', 'owner'], dialog(addServer('address')), 'the address first; boopis checks it (owner, 12 Dec 2026)'),
-    '6b add a server: check its key': st(['success'], dialog(addServer('trust')), 'after Check: the server\'s key to confirm'),
-    '6c add a server: can\'t reach it': st(['error'], dialog(addServer('unreachable')), 'the server did not answer'),
-    '6d add a server: key refused': st(['error'], dialog(addServer('refused')), 'an empty server: the server refused the key boopis made'),
-    '6e add a server: it runs the engine': st(['variant'], dialog(addServer('engine')), 'the engine is already there: its access key, pasted'),
-    '6f add a server: it\'s empty': st(['variant'], dialog(addServer('empty')), 'nothing there yet: a user, and a key boopis makes'),
-    '6g add a server: setting it up': st(['loading'], dialog(addServer('setting-up')), 'boopis installs the engine, itself and Docker, once'),
-    '6h add a server: ready': st(['success'], dialog(addServer('added')), 'the server with its bots, each in its own computer'),
-    '6i add a server: access key wrong': st(['error'], dialog(addServer('key-wrong')), 'the engine refused the access key'),
-    '6j add a server: install boopis there': st(['variant'], dialog(addServer('install')), 'the engine is already there: boopis asks before it puts itself on the server (owner, 12 Dec 2026)'),
-    '6k add a server: admin password': st(['variant'], dialog(addServer('admin')), 'after the test passed: the admin password, once, only for Set it up (owner delegated, 13 Dec 2026)'),
-    '6l add a server: update boopis there': st(['variant'], dialog(addServer('update')), 'an older boopis is already on the engine: Update, not Install (owner delegated, 13 Dec 2026)'),
+    '6a add a server': st(['typical', 'owner'], dialog(addServer('address')), 'an address, and that is all: host, user@host or host:port (owner, 14 Dec 2026)'),
+    '6b add a server: can\'t reach it': st(['error'], dialog(addServer('unreachable')), 'the server did not answer'),
+    '6c add a server: its password': st(['variant'], dialog(addServer('password')), 'only when the person\'s own keys did not get in: the password once, or a key file (the lead\'s words, owner delegated 14 Dec 2026)'),
+    '6d add a server: wrong password': st(['error'], dialog(addServer('wrong')), 'the password did not work'),
+    '6e add a server: setting it up': st(['loading'], dialog(addServer('setting-up')), 'boopis puts its engine and itself there, or joins the one that runs; Docker for the bots\' computers'),
+    '6f add a server: setup didn\'t finish': st(['error'], dialog(addServer('failed')), 'the one line; the reason goes to Diagnostics (the lead\'s words)'),
+    '6g add a server: ready': st(['success'], dialog(addServer('added')), 'the server with its bots, each in its own computer'),
+    '6h add a server: install boopis there': st(['variant'], dialog(addServer('install')), 'boopis asks before it puts itself on the server (owner, 12 Dec 2026)'),
+    '6i add a server: update boopis there': st(['variant'], dialog(addServer('update')), 'an older boopis is already there: Update, not Install (owner delegated, 13 Dec 2026)'),
     '7a computer of yours: waiting': st(['loading'], dialog(pairing('wait')), 'on this computer: what to do on the other one, then wait; or, quietly, another network'),
     '7b computer of yours: lend it': there(['typical'], 'on the other computer, boopis just installed: what it will do, and a clear yes', (c) => { showDialog(c, pairing('lend')); }),
     '7c computer of yours: the code here': st(['variant'], dialog(pairing('code-here')), 'on this computer: the code both show'),

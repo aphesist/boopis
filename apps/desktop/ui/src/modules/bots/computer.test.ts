@@ -7,7 +7,7 @@ import { createMockProvider } from '../../data/mock-provider';
 import { store } from '../../data/store';
 import { computerSection, wordsFor } from './computer';
 
-const P = (o: Partial<Place>): Place => ({ id: 'x', kind: 'server', label: 'x', hint: '', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null, ...o });
+const P = (o: Partial<Place>): Place => ({ id: 'x', kind: 'server', label: 'x', hint: '', state: 'ok', reason: null, bots: [], ...o });
 const BOX = P({ id: 'container', kind: 'container', label: 'This computer', state: 'ready', isDefault: true });
 const HERE = P({ id: 'here', kind: 'here', label: 'Directly on this computer', state: 'ready', hidden: true });
 const BUILD = P({ id: 'server-build-box', label: 'build-box', hint: 'deploy@build' });

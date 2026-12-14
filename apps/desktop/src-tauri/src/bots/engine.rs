@@ -344,10 +344,8 @@ impl Service {
         super::release(self.engine.as_ref(), root, name).await
     }
 
-    /// Archive the bot `name` (the plugin's `bots.archive`: it can be restored), and let it go from the root's groups.
-    ///
-    /// # Errors
-    /// The engine's.
+    /// Archive the bot `name` (the plugin's `bots.archive`: it can be restored) and let it go from the root's groups.
+    #[allow(clippy::missing_errors_doc)] // the engine's
     pub async fn archive(&self, root: &Path, name: &str) -> Result<()> {
         let _one = self.lock.lock().await;
         let params = serde_json::json!({"name": name, "paused_jobs": []});
@@ -357,9 +355,7 @@ impl Service {
     }
 
     /// Bring the archived bot `name` back (the plugin's `bots.restore`).
-    ///
-    /// # Errors
-    /// The engine's (`hx.bots.exists` when the name was taken again).
+    #[allow(clippy::missing_errors_doc)] // the engine's; `hx.bots.exists` when the name was taken again
     pub async fn restore(&self, root: &Path, name: &str) -> Result<()> {
         let _one = self.lock.lock().await;
         let params = serde_json::json!({"name": name});

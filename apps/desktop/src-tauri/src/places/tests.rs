@@ -231,7 +231,6 @@ fn form(name: &str) -> NewServer {
         user: "deploy".into(),
         key_path: None,
         folder: None,
-        ..Default::default()
     }
 }
 
@@ -551,6 +550,7 @@ async fn a_new_bot_takes_the_default_once_and_the_main_bot_keeps_its_own() {
     );
 }
 
+mod carry;
 mod connect;
 mod guard;
 mod lend;

@@ -38,7 +38,7 @@ pub trait PasswordLogin: Send + Sync {
 
 /// The most the command's output is read.
 const MAX_OUT: usize = 64 * 1024;
-const WAIT: Duration = Duration::from_secs(60);
+const WAIT: Duration = Duration::from_mins(1);
 
 /// Accepts the server's key only if it is the pinned one.
 struct Pinned {

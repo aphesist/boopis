@@ -1,6 +1,5 @@
-//! One flow for every server (owner, 14 December 2026): the person types an address and nothing else unless it is needed. The
-//! host key is pinned on first use, boopis logs in with the person's own keys and agent, asks for a password only if they are
-//! refused, puts its own key on the server, and then joins an engine that runs there or sets up its own beside it.
+//! One flow for every server (owner, 14 December 2026): an address, the host key pinned on first use, the person's own keys first
+//! and a password only if refused; boopis's key goes on, then it joins the engine that runs there or sets up its own.
 
 mod existing;
 pub mod login;
@@ -20,7 +19,7 @@ use super::{
 use crate::error::{Error, Result};
 use login::Refusal;
 
-pub(super) const SHORT: Duration = Duration::from_secs(60);
+pub(super) const SHORT: Duration = Duration::from_mins(1);
 
 /// What the person typed: `host`, `user@host` or `host:port`; the user is `root` unless given.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,9 +82,8 @@ impl Places {
         self
     }
 
-    /// Connect to the server at `address`. Returns `{id, step}`: `password` when the person's own keys were refused (or the
-    /// administrator's password is needed), then again with it; `working` once the setup runs (events and
-    /// `setup_progress` say the rest); `ready` when it was done already. A key file replaces boopis's own key.
+    /// Connect to the server at `address`: `{id, step}` is `password` (ask again with it), `working` (the setup runs; its progress
+    /// says the rest) or `ready`. A key file replaces boopis's own key.
     #[allow(clippy::missing_errors_doc)] // `hx.places.unreachable`, `refused` (a changed key), `hx.places.wrong_password`
     pub async fn connect_server(
         self: &Arc<Self>,

@@ -56,11 +56,11 @@ interface Shared {
   reopen(): void;
 }
 /** the screen starts by itself, at most this many times, waiting this long (ms) after the first and the second failure */
-export const START_TRIES = 3;
-export const START_BACKOFF = [2000, 8000, 30000] as const;
+const START_TRIES = 3;
+const START_BACKOFF = [2000, 8000, 30000] as const;
 /** "connecting" that has not become a picture by then is a failed try */
-export const START_TIMEOUT = 60000;
-export const START_FAILED = 'The screen didn\'t start.';
+const START_TIMEOUT = 60000;
+const START_FAILED = 'The screen didn\'t start.';
 const words = (e: unknown): Error => new Error(typeof e === 'object' && e && 'message' in e && typeof e.message === 'string' && e.message ? e.message : 'The screen could not be taken');
 
 export function screenSource(d: ScreenDeps): ScreenSource {

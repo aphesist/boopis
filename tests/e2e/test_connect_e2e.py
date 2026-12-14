@@ -1,6 +1,5 @@
-"""One flow for every server and a bot moved to one (bots-computer, 14 December 2026), on an ``sshd`` started here, with the argv
-the app builds (``fixtures/connect_argv.json``, written by the Rust test ``the_argv_the_e2e_runs_is_the_one_built_here``).
-Nothing touches the real home: ``$HOME`` in each command is a folder of the test's own. Without ``sshd`` these skip."""
+"""One flow for every server and a bot moved to one, on a local ``sshd`` with the argv the app builds.
+``$HOME`` is the test's own. Without ``sshd`` these skip."""
 
 from __future__ import annotations
 
@@ -42,7 +41,10 @@ def home(tmp_path: Path) -> Path:
 
 def known(server: Sshd, tmp_path: Path) -> Path:
     out = subprocess.run(
-        ["ssh-keyscan", "-t", "ed25519", "-p", str(server.port), "127.0.0.1"], capture_output=True, text=True, check=True
+        ["ssh-keyscan", "-t", "ed25519", "-p", str(server.port), "127.0.0.1"],
+        capture_output=True,
+        text=True,
+        check=True,
     )
     path = tmp_path / "known_hosts"
     path.write_text(out.stdout)

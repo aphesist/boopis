@@ -4,11 +4,10 @@
 use std::path::Path;
 use std::time::Duration;
 
-use tauri::State;
 use zeroize::Zeroizing;
 
-use crate::commands::{AppState, Json, bots_layout};
-use crate::error::{Error, HostError, Result};
+use crate::commands::{AppState, bots_layout};
+use crate::error::{Error, Result};
 use crate::places::{Assignment, Record};
 use crate::secrets::refs::{SecretRef, builtin_provider_env};
 
@@ -94,11 +93,8 @@ async fn wait_idle(state: &AppState, name: &str) -> Result<()> {
     Ok(())
 }
 
-/// Move the bot `name` to the server `id`: it waits for the bot's conversation to end, sends everything, checks it there, and
-/// archives the bot here. A failure leaves the bot as it was.
-///
-/// # Errors
-/// `hx.bots.exists` (the name is taken there), `hx.places.refused`, and the archive's.
+/// Move the bot `name` to the server `id`: after its conversation ends, send, check there, archive here; a failure leaves it as it was.
+#[allow(clippy::missing_errors_doc)] // `hx.bots.exists` (the name is taken there), `hx.places.refused`, the archive's
 pub async fn carry_bot(state: &AppState, root: &Path, name: &str, id: &str) -> Result<()> {
     if !plain(name) {
         return Err(Error::InvalidInput("That is not a bot's name.".to_owned()));
@@ -121,11 +117,8 @@ pub async fn carry_bot(state: &AppState, root: &Path, name: &str, id: &str) -> R
     })
 }
 
-/// Bring the bot `name` home from the server `id`: restored from the archive here, its folder replaced by the server's, and the
-/// server's copy removed once it is here whole.
-///
-/// # Errors
-/// `hx.bots.exists` (the name was taken here meanwhile), `hx.places.refused`.
+/// Bring the bot `name` home from the server `id`: restored here, its folder replaced by the server's, the server's copy then dropped.
+#[allow(clippy::missing_errors_doc)] // `hx.bots.exists` (the name was taken here meanwhile), `hx.places.refused`
 pub async fn bring_home(state: &AppState, root: &Path, name: &str, id: &str) -> Result<()> {
     if !plain(name) {
         return Err(Error::InvalidInput("That is not a bot's name.".to_owned()));
@@ -154,17 +147,20 @@ pub async fn bring_home(state: &AppState, root: &Path, name: &str, id: &str) -> 
     })
 }
 
-/// Bring a bot back to this computer from the server it was moved to.
-#[tauri::command]
-#[specta::specta]
-pub async fn server_bring_bot(
-    state: State<'_, AppState>,
-    id: String,
-    name: String,
-) -> std::result::Result<Json, HostError> {
-    let root = state.supervisor.environment().hermes_root();
-    bring_home(&state, &root, &name, &id).await?;
-    Ok(Json(serde_json::Value::Array(
-        state.places.list(&root).await,
-    )))
+/// Put the bot `name` where `to` is: a server's bot comes home first, then goes on to a server or is placed here.
+#[allow(clippy::missing_errors_doc)] // what `carry_bot` and `bring_home` say, and the placing's
+pub async fn put_bot(state: &AppState, root: &Path, name: &str, to: &str) -> Result<()> {
+    let record = Record::load(root);
+    let at = record.bots.get(name).map(|a| a.place.clone());
+    if let Some(from) = at.filter(|f| record.server(f).is_some()) {
+        if from == to {
+            return Ok(());
+        }
+        bring_home(state, root, name, &from).await?;
+    }
+    if record.server(to).is_some() {
+        carry_bot(state, root, name, to).await
+    } else {
+        state.bots.set_place(&bots_layout(state), name, to).await
+    }
 }

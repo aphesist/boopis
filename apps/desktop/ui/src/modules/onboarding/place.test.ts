@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Place } from '../../data';
 import { kindTiles, laterRow, needsSetup, otherCard, ready, setupCard } from './place';
 
-const BOX: Place = { id: 'container', kind: 'container', label: 'This computer', hint: '', state: 'needs_runtime', reason: null, bots: [], fingerprint: null, publicKey: null, installs: 'Docker' };
+const BOX: Place = { id: 'container', kind: 'container', label: 'This computer', hint: '', state: 'needs_runtime', reason: null, bots: [], installs: 'Docker' };
 
 describe('This computer in the first run', () => {
   it('opens its setup while containers cannot take a bot, and is the answer once they can', () => {

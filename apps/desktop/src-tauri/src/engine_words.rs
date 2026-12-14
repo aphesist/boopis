@@ -50,6 +50,46 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "{HERMES} echo {mark}; \\\"$H\\\" config get {key} --json && echo {mark}",
         "a command run over SSH, never shown",
     ),
+    (
+        "places/carry.rs",
+        "set -e; umask 077; P=\\\"$HOME/.hermes/profiles\\\"; mkdir -p \\\"$P\\\"; n={name}; [ ! -e \\\"$P/$n\\\" ] || exit {EXISTS}; d=$(mktemp -d \\\"$P/.boopis-move.XXXXXX\\\"); trap 'rm -rf \\\"$d\\\"' EXIT; cat > \\\"$d/in.tar\\\"; printf '%s  %s\\\\n' {sha} \\\"$d/in.tar\\\" | sha256sum -c --status -; mkdir \\\"$d/p\\\"; tar -xf \\\"$d/in.tar\\\" -C \\\"$d/p\\\" --no-same-owner --no-same-permissions; (cd \\\"$d/p\\\" && sha256sum -c --quiet {MANIFEST}); rm -f \\\"$d/p/{MANIFEST}\\\"; chmod 600 \\\"$d/p/.env\\\"; [ \\\"$(stat -c %a \\\"$d/p/.env\\\")\\\" = 600 ]; mv \\\"$d/p\\\" \\\"$P/$n\\\"",
+        "a command run over SSH, never shown",
+    ),
+    (
+        "places/carry.rs",
+        "set -e; umask 077; n={name}; p=\\\"$HOME/.hermes/profiles/$n\\\"; [ -d \\\"$p\\\" ]; t=\\\"$HOME/.hermes/.boopis-carry.$n.tar\\\"; tar -cf \\\"$t\\\" -C \\\"$p\\\" --exclude=./.env --exclude=./gateway.pid --exclude=./gateway_state.json --exclude=./logs .; sha256sum \\\"$t\\\" | cut -d' ' -f1",
+        "a command run over SSH, never shown",
+    ),
+    (
+        "places/carry.rs",
+        "cat \\\"$HOME/.hermes/.boopis-carry.{name}.tar\\\"",
+        "a command run over SSH, never shown",
+    ),
+    (
+        "places/carry.rs",
+        " \\\"$HOME/.hermes/profiles/{name}\\\"",
+        "a command run over SSH, never shown",
+    ),
+    (
+        "places/carry.rs",
+        "rm -rf \\\"$HOME/.hermes/.boopis-carry.{name}.tar\\\"{folder}; exit 0",
+        "a command run over SSH, never shown",
+    ),
+    (
+        "places/connect/scripts.rs",
+        "ps -eo user:32=,args= 2>/dev/null | awk '/hermes/ && /gateway|serve/ && !/awk/ {print $1}' | sort -u",
+        "a command run over SSH, never shown",
+    ),
+    (
+        "places/connect/scripts.rs",
+        "for u in $({find}); do e=$(getent passwd \\\"$u\\\") || continue; h=$(echo \\\"$e\\\" | cut -d: -f6); s=$(echo \\\"$e\\\" | cut -d: -f7); case \\\"$s\\\" in *nologin|*false|'') continue;; esac; if [ -x \\\"$h/.local/bin/hermes\\\" ] || [ -x \\\"$h/.hermes/hermes-agent/.hermes/bin/hermes\\\" ]; then echo \\\"engine $u\\\"; exit 0; fi; done; echo none",
+        "a command run over SSH, never shown",
+    ),
+    (
+        "places/connect/undo.rs",
+        "{} \\\"$H\\\" plugins disable boopis >/dev/null 2>&1; rm -rf \\\"$HOME/.hermes/plugins/boopis\\\" \\\"$HOME/.hermes/plugins/boopis.old\\\"; \\\"$H\\\" config set approvals.timeout {value} >/dev/null 2>&1; exit 0",
+        "a command run over SSH, never shown",
+    ),
 ];
 
 /// The marks of a statement whose literals go to the log or into an error's raw detail.

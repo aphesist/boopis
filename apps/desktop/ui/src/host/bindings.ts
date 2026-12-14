@@ -606,19 +606,6 @@ export const commands = {
 	 */
 	placesList: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("places_list", undefined, options),
 	/**
-	 *  Add a server bots may work on, over SSH. No `key_path`: boopis makes a key, keeps it in the secret store and returns its
-	 *  `public_key` to copy into the server's `authorized_keys`. Its host key is read and shown (`fingerprint`), trusted only by
-	 *  `place_trust_hostkey`. Returns the server's place.
-	 *  Errors: `hx.invalid_params`, `hx.places.unreachable`, `hx.places.refused`.
-	 */
-	placeAddServer: (name: string, host: string, port: number | null, user: string, keyPath: string | null, folder: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_add_server", { name, host, port, user, keyPath, folder }, options),
-	/**
-	 *  Trust the server's host key the person was shown, by its `fingerprint` (trust on first use). Returns the server's place.
-	 * 
-	 *  Errors: `hx.places.not_found`, `hx.places.refused` (not the key shown).
-	 */
-	placeTrustHostkey: (id: string, fingerprint: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_trust_hostkey", { id, fingerprint }, options),
-	/**
 	 *  Test a server: its host key again (a changed one is refused), then a harmless command over SSH as the engine connects.
 	 *  Returns its place, `ok` or `failed` with one short `reason`.
 	 * 
@@ -627,37 +614,23 @@ export const commands = {
 	placeTest: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_test", { id }, options),
 	/**
 	 *  Remove a server. While bots work there it is refused (`hx.places.in_use`), unless `move_bots`, the person's yes: those
-	 *  bots then work on this computer again. Returns the places left.
+	 *  bots then work on this computer again. Returns `{places, reached}`: the places left, and whether the server could be reached to
+	 *  undo boopis's changes.
 	 * 
 	 *  Errors: `hx.places.not_found`, `hx.places.in_use`, and a bot's move's own.
 	 */
 	placeRemove: (id: string, moveBots: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_remove", { id, moveBots }, options),
-	/**  Is there an engine at `address` with its gate on? Only a public probe is sent. Returns `{address, engine}`. */
-	serverCheck: (address: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_check", { address }, options),
-	/**  The host key the server at `address` shows (stories 6a, 6b): `{host, port, fingerprint}`. Nothing is kept. */
-	serverHostkey: (address: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_hostkey", { address }, options),
-	/**  Make the SSH key the form shows (6f) before the server is added: `{public}`. */
-	serverNewKey: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_new_key", undefined, options),
-	/**
-	 *  Add a bare server over SSH with the host key the person confirmed (`fingerprint`), and the key `server_new_key` made, or a
-	 *  key file. Its key is trusted at once; `place_test` comes next. Returns the server's place.
-	 */
-	serverAddSsh: (name: string, host: string, port: number | null, user: string, keyPath: string | null, fingerprint: string, pendingKey: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_add_ssh", { name, host, port, user, keyPath, fingerprint, pendingKey }, options),
-	/**
-	 *  Set a bare server up (6k, 6g): the admin password is used once for this run, over the open SSH session, and never kept.
-	 *  Returns at once; `place-changed-event` follows, and `server_setup_state` says where it is.
-	 */
-	serverSetUp: (id: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("server_set_up", { id, password }, options),
 	/**  Where the setup of a server is: `{state: idle|running|failed|done, stage, done, total, reason}`. */
 	serverSetupState: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_setup_state", { id }, options),
 	/**  Stop a setup under way (6g's Cancel). */
 	serverSetupCancel: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("server_setup_cancel", { id }, options),
-	/**  Add a server that runs the engine, by access key (kept in the secret store, never returned); the place carries `needs`. */
-	serverAddEngine: (name: string, address: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_add_engine", { name, address, key }, options),
+	/**
+	 *  Connect to a server by `host`, `user@host` or `host:port` (the user is root unless given): the one flow for every server.
+	 *  The person's own keys first, `password` only when refused or `sudo` needs it. Returns `{id, step}`: `password`, `working`, `ready`.
+	 */
+	serverConnect: (address: string, password: string | null, keyFile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_connect", { address, password, keyFile }, options),
 	/**  Put boopis on a server boopis set up, or update it there, over SSH. A server reached by access key refuses it. */
 	serverInstallPlugin: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_install_plugin", { id }, options),
-	/**  Give a server whose key was refused a new one: tried, kept in the secret store, and the parked link asked to dial again. */
-	serverRekey: (id: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_rekey", { id, key }, options),
 	/**  The roster of a server that runs the engine: `{profiles, bots}` as its engine and its plugin report them. */
 	serverRoster: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("server_roster", { id }, options),
 	/**

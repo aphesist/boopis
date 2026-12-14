@@ -5,9 +5,9 @@ import type { Place, PlacesSource } from '../../data';
 import { store } from '../../data/store';
 import { changeDefault, moveDialog } from './computer-move';
 
-const BOX: Place = { id: 'container', kind: 'container', label: 'This computer', hint: '', state: 'ready', reason: null, bots: [], fingerprint: null, publicKey: null, isDefault: true };
-const HERE: Place = { id: 'here', kind: 'here', label: 'Directly on this computer', hint: '', state: 'ready', reason: null, bots: [], fingerprint: null, publicKey: null, hidden: true };
-const BUILD: Place = { id: 'server-build-box', kind: 'server', label: 'build-box', hint: '', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null };
+const BOX: Place = { id: 'container', kind: 'container', label: 'This computer', hint: '', state: 'ready', reason: null, bots: [], isDefault: true };
+const HERE: Place = { id: 'here', kind: 'here', label: 'Directly on this computer', hint: '', state: 'ready', reason: null, bots: [], hidden: true };
+const BUILD: Place = { id: 'server-build-box', kind: 'server', label: 'build-box', hint: '', state: 'ok', reason: null, bots: [], };
 const tick = (): Promise<void> => new Promise((r) => { setTimeout(r, 0); });
 
 function rig(names: readonly string[], now: Place[] = [BOX, HERE, BUILD]) {
