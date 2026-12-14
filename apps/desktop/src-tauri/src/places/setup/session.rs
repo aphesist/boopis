@@ -56,15 +56,29 @@ async fn public_key(server: &Server) -> Result<String, String> {
 }
 
 impl Places {
-    pub(in crate::places) async fn push(
-        &self,
-        server: &Server,
-        kh: &Path,
-        name: &str,
-        bytes: &[u8],
-    ) -> End {
+    /// A new folder for this run's files on the server: the path it prints, which must be one `mktemp` made for it.
+    async fn make_dir(&self, server: &Server, kh: &Path) -> std::result::Result<String, String> {
+        let path = std::sync::Mutex::new(Vec::<String>::new());
+        let on_line = |t: &str| {
+            if let Ok(mut p) = path.lock() {
+                p.push(t.trim().to_owned());
+            }
+        };
+        let a = args::make_dir_args(server, kh);
+        match self.remote.run(&a, &[], SHORT, &on_line).await {
+            Ok(x) if x.code == Some(0) => {}
+            Ok(x) => return Err(reason(&x.stderr, x.code).to_owned()),
+            Err(e) => return Err(e),
+        }
+        match path.into_inner().unwrap_or_default().as_slice() {
+            [one] if args::dir_ok(one) => Ok(one.clone()),
+            _ => Err("The server did not answer.".to_owned()),
+        }
+    }
+
+    async fn push(&self, server: &Server, kh: &Path, dir: &str, name: &str, bytes: &[u8]) -> End {
         let sha = args::sha256(bytes);
-        let a = args::upload_args(server, kh, name, &sha);
+        let a = args::upload_args(server, kh, dir, name, &sha);
         match self.remote.run(&a, bytes, SHORT, &|_| {}).await {
             Ok(x) if x.code == Some(0) => Ok(()),
             Ok(x) => Err(reason(&x.stderr, x.code).to_owned()),
@@ -91,16 +105,18 @@ impl Places {
         if !same {
             return Err(crate::places::ssh::CHANGED.to_owned());
         }
-        self.push(server, &kh, args::SCRIPT_NAME, args::SCRIPT.as_bytes())
+        let dir = self.make_dir(server, &kh).await?;
+        let (script, tar) = (args::SCRIPT.as_bytes(), plugin_tar);
+        self.push(server, &kh, &dir, args::SCRIPT_NAME, script)
             .await?;
-        self.push(server, &kh, args::PLUGIN_NAME, plugin_tar)
-            .await?;
+        self.push(server, &kh, &dir, args::PLUGIN_NAME, tar).await?;
         let public = public_key(server).await?;
-        self.push(server, &kh, args::KEY_NAME, public.as_bytes())
-            .await?;
+        let key = public.as_bytes();
+        self.push(server, &kh, &dir, args::KEY_NAME, key).await?;
         let sudo = args::sudo_args(
             server,
             &kh,
+            &dir,
             IMAGE,
             ENGINE_TAG,
             &args::sha256(plugin_tar),

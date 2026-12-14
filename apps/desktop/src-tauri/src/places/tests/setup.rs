@@ -101,6 +101,9 @@ impl Remote for FakeRemote {
                 stderr: self.stderr.clone(),
             });
         }
+        if args.last().is_some_and(|a| a.contains("mktemp -d")) {
+            on_line("/home/adminuser/.boopis-setup.AbC123");
+        }
         let asks = args.last().is_some_and(|a| a.contains("boopis-setup.pid"));
         let code = if asks {
             self.stopped.lock().unwrap().pop().unwrap_or(0)
@@ -199,7 +202,7 @@ fn files_hold(dir: &Path, needle: &str) -> bool {
 
 /// Run the test `name` again in a process of its own and expect it to pass there. A tracing subscriber installed while the
 /// other tests run in this process changes what `xai::tests::no_secret_reaches_a_log…` sees, so the log checks live apart.
-fn in_own_process(name: &str) -> bool {
+pub(super) fn in_own_process(name: &str) -> bool {
     if std::env::var_os("BOOPIS_LOG_TEST").is_some() {
         return true;
     }
@@ -281,8 +284,8 @@ fn the_password_is_on_the_sudo_session_s_input_and_nowhere_else() {
         run_to_the_end(&b).await;
         assert_eq!(b.places.setup_progress("server-build-box")["state"], "done");
         let calls = b.remote.calls();
-        // three uploads (script, plugin, the app's key), the sudo run, the cleanup
-        assert_eq!(calls.len(), 5, "{calls:?}");
+        // the folder, three uploads (script, plugin, the app's key), the sudo run, the cleanup
+        assert_eq!(calls.len(), 6, "{calls:?}");
         for c in &calls {
             let a = c.args.join(" ");
             assert!(!a.contains(PASSWORD), "an argument holds it: {a}");
@@ -294,7 +297,7 @@ fn the_password_is_on_the_sudo_session_s_input_and_nowhere_else() {
             );
         }
         // its whole input is the password and a newline
-        assert_eq!(calls[3].input, format!("{PASSWORD}\n").into_bytes());
+        assert_eq!(calls[4].input, format!("{PASSWORD}\n").into_bytes());
         for e in b.events.lock().unwrap().iter() {
             assert!(!e.contains(PASSWORD), "an event holds it: {e}");
         }

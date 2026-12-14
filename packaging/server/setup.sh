@@ -268,6 +268,8 @@ run docker pull --quiet "$IMAGE" || fail docker_install
 # Each bot gets its own container: the engine's Docker backend, a persistent container per profile.
 as_user "$HERMES" config set terminal.backend docker || fail service
 as_user "$HERMES" config set terminal.docker_image "$IMAGE" || fail service
+# A card waits for its answer as long as the engine allows (a year), so a bot asking while no one is looking is not denied.
+as_user "$HERMES" config set approvals.timeout 31536000 || fail service
 # A boot-time service of the service user; the engine's gateway listens on loopback by itself.
 run "$HERMES" gateway install --system --run-as-user "$USER_NAME" || fail service
 run "$HERMES" gateway start --system || fail service

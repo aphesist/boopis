@@ -32,7 +32,7 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "places/setup/args.rs",
-        "set -e; P=\\\"$HOME/.hermes/plugins\\\"; f=\\\"$HOME/.boopis-setup/plugin.tar\\\"",
+        "set -e; umask 077; P=\\\"$HOME/.hermes/plugins\\\"; mkdir -p \\\"$P\\\"; moved=0; ok=0",
         "a command run over SSH, never shown",
     ),
     (
@@ -47,7 +47,7 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "places/tunnel/args.rs",
-        "{HERMES} \\\"$H\\\" config get {key} --json",
+        "{HERMES} echo {mark}; \\\"$H\\\" config get {key} --json && echo {mark}",
         "a command run over SSH, never shown",
     ),
 ];

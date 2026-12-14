@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
-use tokio::net::TcpListener;
+use tokio::net::UnixListener;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
 
@@ -15,29 +15,41 @@ use crate::places::setup::run::{Exit, OnLine};
 use crate::places::setup::{Remote, args};
 use crate::places::tunnel::{Forwarder, Open, Tunnels};
 
-const TICKET: &str = "Tkt-secret-9XrhLALJeN7OF6mOhizI";
+pub(super) const TICKET: &str = "Tkt-secret-9XrhLALJeN7OF6mOhizI";
 
 /// What the fake gateway saw: each handshake's subprotocols and Origin, and each request's method and profile, by socket.
 #[derive(Default)]
-struct Seen {
-    sockets: AtomicU32,
-    shakes: Mutex<Vec<(Vec<String>, bool)>>,
-    asks: Mutex<Vec<(u32, String, Option<String>)>>,
+pub(super) struct Seen {
+    pub(super) sockets: AtomicU32,
+    pub(super) shakes: Mutex<Vec<(Vec<String>, bool)>>,
+    pub(super) asks: Mutex<Vec<(u32, String, Option<String>)>>,
+    /// Do not take handshakes.
+    pub(super) refuse: std::sync::atomic::AtomicBool,
 }
 
-/// A forward that binds the local port itself and serves the fake gateway on it.
-struct Serving {
-    seen: Arc<Seen>,
-    opened: AtomicU32,
-    closed: Arc<AtomicU32>,
+/// A forward that binds the socket itself and serves the fake gateway on it, saying it is the process `pid`.
+pub(super) struct Serving {
+    pub(super) seen: Arc<Seen>,
+    pub(super) opened: AtomicU32,
+    pub(super) closed: Arc<AtomicU32>,
+    pub(super) forwards: Mutex<Vec<Vec<String>>>,
+    pub(super) order: Order,
+    /// The process the forward claims to be: this one, unless a test makes it another.
+    pub(super) pid: u32,
 }
 
-struct Task(tokio::task::JoinHandle<()>, Arc<AtomicU32>);
+/// What happened in what order: the forward, then the ticket.
+pub(super) type Order = Arc<Mutex<Vec<&'static str>>>;
+
+struct Task(tokio::task::JoinHandle<()>, Arc<AtomicU32>, u32);
 
 #[async_trait]
 impl Open for Task {
     fn alive(&mut self) -> bool {
         !self.0.is_finished()
+    }
+    fn pid(&self) -> Option<u32> {
+        Some(self.2)
     }
     async fn close(self: Box<Self>, _: Duration) {
         self.0.abort();
@@ -47,23 +59,26 @@ impl Open for Task {
 
 #[async_trait]
 impl Forwarder for Serving {
-    async fn open(&self, _: &[String], local: u16) -> std::result::Result<Box<dyn Open>, String> {
+    async fn open(&self, a: &[String], sock: &Path) -> std::result::Result<Box<dyn Open>, String> {
         self.opened.fetch_add(1, Ordering::SeqCst);
-        let listener = TcpListener::bind(("127.0.0.1", local))
-            .await
-            .map_err(|e| e.to_string())?;
+        self.forwards.lock().unwrap().push(a.to_vec());
+        self.order.lock().unwrap().push("forward");
+        let listener = UnixListener::bind(sock).map_err(|e| e.to_string())?;
         let seen = self.seen.clone();
         let task = tokio::spawn(async move {
-            while let Ok((tcp, _)) = listener.accept().await {
-                tokio::spawn(socket(tcp, seen.clone()));
+            while let Ok((stream, _)) = listener.accept().await {
+                tokio::spawn(socket(stream, seen.clone()));
             }
         });
-        Ok(Box::new(Task(task, self.closed.clone())))
+        Ok(Box::new(Task(task, self.closed.clone(), self.pid)))
     }
 }
 
-async fn socket(tcp: tokio::net::TcpStream, seen: Arc<Seen>) {
+async fn socket(tcp: tokio::net::UnixStream, seen: Arc<Seen>) {
     let n = seen.sockets.fetch_add(1, Ordering::SeqCst);
+    if seen.refuse.load(Ordering::SeqCst) {
+        return;
+    }
     #[allow(clippy::result_large_err)]
     let record = |req: &Request, mut resp: Response| {
         let offered: Vec<String> = req
@@ -91,7 +106,10 @@ async fn socket(tcp: tokio::net::TcpStream, seen: Arc<Seen>) {
         let v: Value = serde_json::from_str(&t).unwrap();
         let method = v["method"].as_str().unwrap_or_default().to_owned();
         let profile = v["params"]["profile"].as_str().map(str::to_owned);
-        seen.asks.lock().unwrap().push((n, method.clone(), profile));
+        seen.asks
+            .lock()
+            .unwrap()
+            .push((n, method.clone(), profile.clone()));
         let result = match method.as_str() {
             "profiles.list" => json!({"profiles": [{"name": "iris"}, {"name": "moss"}]}),
             "plugin.boopis.bots.read" => json!({"bots": [{"name": "iris"}]}),
@@ -104,20 +122,28 @@ async fn socket(tcp: tokio::net::TcpStream, seen: Arc<Seen>) {
                 json!({"jsonrpc":"2.0","id":v["id"],"result":result}).to_string(),
             ))
             .await;
+        // the gateway tells the bot a request named about it, on this bot's own socket
+        if let Some(bot) = profile {
+            let event = json!({"jsonrpc":"2.0","method":"event","params":{"type":"message.delta","payload":{"text":format!("said-to-{bot}")},"replay_epoch":"e1","seq":2}});
+            let _ = ws.send(Message::text(event.to_string())).await;
+        }
     }
 }
 
 /// `ssh` as the service user answers: a ticket for every request, the plugin's put, and the engine's settings.
-struct Ssh {
-    calls: Mutex<Vec<Vec<String>>>,
-    tickets: AtomicU32,
-    hello: Mutex<String>,
-    stderr: Mutex<(String, i32)>,
-    mode: Mutex<(String, i32)>,
+pub(super) struct Ssh {
+    pub(super) calls: Mutex<Vec<Vec<String>>>,
+    pub(super) tickets: AtomicU32,
+    pub(super) hello: Mutex<String>,
+    pub(super) stderr: Mutex<(String, i32)>,
+    pub(super) mode: Mutex<(String, i32)>,
+    /// What a login prints before anything the command says.
+    pub(super) banner: Mutex<String>,
+    pub(super) order: Order,
 }
 
 impl Ssh {
-    fn new() -> Arc<Self> {
+    pub(super) fn new(order: Order) -> Arc<Self> {
         let hello =
             r#"{"endpoint":{"api_origin":"http://127.0.0.1:41234"},"protocol":1,"type":"hello"}"#;
         Arc::new(Self {
@@ -126,9 +152,11 @@ impl Ssh {
             hello: Mutex::new(hello.to_owned()),
             stderr: Mutex::new((String::new(), 0)),
             mode: Mutex::new((r#""manual""#.to_owned(), 0)),
+            banner: Mutex::default(),
+            order,
         })
     }
-    fn count(&self, word: &str) -> usize {
+    pub(super) fn count(&self, word: &str) -> usize {
         self.calls
             .lock()
             .unwrap()
@@ -143,7 +171,7 @@ impl Remote for Ssh {
     async fn run(
         &self,
         a: &[String],
-        _: &[u8],
+        input: &[u8],
         _: Duration,
         on_line: OnLine<'_>,
     ) -> std::result::Result<Exit, String> {
@@ -153,10 +181,15 @@ impl Remote for Ssh {
             let (stderr, code) = self.stderr.lock().unwrap().clone();
             if code == 0 {
                 on_line(&self.hello.lock().unwrap());
-                let n = self.tickets.fetch_add(1, Ordering::SeqCst);
-                on_line(&format!(
-                    r#"{{"expires_in":30,"id":1,"ok":true,"ticket":"{TICKET}-{n}"}}"#
-                ));
+                if input.is_empty() {
+                    self.order.lock().unwrap().push("probe");
+                } else {
+                    self.order.lock().unwrap().push("mint");
+                    let n = self.tickets.fetch_add(1, Ordering::SeqCst);
+                    on_line(&format!(
+                        r#"{{"expires_in":30,"id":1,"ok":true,"ticket":"{TICKET}-{n}"}}"#
+                    ));
+                }
             }
             return Ok(Exit {
                 code: Some(code),
@@ -165,7 +198,19 @@ impl Remote for Ssh {
         }
         if last.contains("config get") {
             let (out, code) = self.mode.lock().unwrap().clone();
+            let mark = last
+                .split("echo ")
+                .nth(1)
+                .and_then(|r| r.split(';').next())
+                .unwrap_or_default();
+            for l in self.banner.lock().unwrap().lines() {
+                on_line(l);
+            }
+            on_line(mark);
             on_line(&out);
+            if code == 0 {
+                on_line(mark);
+            }
             return Ok(Exit {
                 code: Some(code),
                 stderr: String::new(),
@@ -178,17 +223,18 @@ impl Remote for Ssh {
     }
 }
 
-struct Rig {
-    b: Bare,
-    ssh: Arc<Ssh>,
-    gw: Arc<Seen>,
-    places: Arc<Places>,
-    opened: Arc<Serving>,
-    id: &'static str,
+pub(super) struct Rig {
+    pub(super) b: Bare,
+    pub(super) ssh: Arc<Ssh>,
+    pub(super) gw: Arc<Seen>,
+    pub(super) places: Arc<Places>,
+    pub(super) opened: Arc<Serving>,
+    pub(super) order: Order,
+    pub(super) id: &'static str,
 }
 
 /// A server that was set up (its login is the service user, its plugin is `0.8.0`, the app's `0.9.0`), over a fake `ssh` and gateway.
-async fn rig() -> Rig {
+pub(super) async fn rig() -> Rig {
     let b = bare(FakeRemote::under_way(&[])).await;
     let id = "server-build-box";
     Record::update(&b.root, |r| {
@@ -202,11 +248,15 @@ async fn rig() -> Rig {
         Ok(())
     })
     .unwrap();
-    let (ssh, gw) = (Ssh::new(), Arc::new(Seen::default()));
+    let order = Order::default();
+    let (ssh, gw) = (Ssh::new(order.clone()), Arc::new(Seen::default()));
     let fwd = Arc::new(Serving {
         seen: gw.clone(),
         opened: AtomicU32::new(0),
         closed: Arc::default(),
+        forwards: Mutex::default(),
+        order: order.clone(),
+        pid: std::process::id(),
     });
     let tunnels = Arc::new(Tunnels::new(
         Arc::new(Forward(fwd.clone())),
@@ -228,26 +278,29 @@ async fn rig() -> Rig {
         gw,
         places,
         opened: fwd,
+        order,
         id,
     }
 }
 
-/// A window that shows nothing.
-struct Quiet;
+/// A window that keeps what it is sent.
+#[derive(Default)]
+pub(super) struct Quiet(pub(super) Mutex<Vec<String>>);
 
 impl crate::gateway::FrameSink for Quiet {
-    fn send(&self, _: &str) -> Result<()> {
+    fn send(&self, text: &str) -> Result<()> {
+        self.0.lock().unwrap().push(text.to_owned());
         Ok(())
     }
 }
 
 /// The same forward, shared so the test can count it.
-struct Forward(Arc<Serving>);
+pub(super) struct Forward(pub(super) Arc<Serving>);
 
 #[async_trait]
 impl Forwarder for Forward {
-    async fn open(&self, a: &[String], local: u16) -> std::result::Result<Box<dyn Open>, String> {
-        self.0.open(a, local).await
+    async fn open(&self, a: &[String], sock: &Path) -> std::result::Result<Box<dyn Open>, String> {
+        self.0.open(a, sock).await
     }
 }
 
@@ -258,7 +311,7 @@ async fn every_dial_has_a_ticket_of_its_own_and_all_of_them_share_one_forward() 
         r.places.tunnel_dial(&r.b.root, r.id).await.unwrap();
     }
     assert_eq!(
-        r.ssh.count("gateway tickets --serve"),
+        r.ssh.tickets.load(Ordering::SeqCst),
         2,
         "a ticket per connect"
     );
@@ -280,17 +333,46 @@ async fn every_dial_has_a_ticket_of_its_own_and_all_of_them_share_one_forward() 
 }
 
 #[tokio::test]
-async fn the_logins_are_the_pinned_service_user_and_the_forward_is_this_computers_loopback() {
+async fn the_forward_is_a_socket_to_the_gateways_loopback_as_the_pinned_service_user_and_is_up_before_a_ticket()
+ {
     let r = rig().await;
     r.places.tunnel_dial(&r.b.root, r.id).await.unwrap();
+    let forward = r.opened.forwards.lock().unwrap().clone();
+    assert_eq!(forward.len(), 1);
+    let f = &forward[0];
+    let l = f.iter().position(|w| w == "-L").unwrap();
+    let (sock, target) = f[l + 1].split_once(":127.0.0.1:").unwrap();
+    assert!(
+        sock.ends_with("/gw.sock") && target == "41234",
+        "{}",
+        f[l + 1]
+    );
+    assert!(
+        sock.contains("/boopis-"),
+        "a folder of its own, not a port: {sock}"
+    );
+    for want in [
+        "StrictHostKeyChecking=yes",
+        "ExitOnForwardFailure=yes",
+        "StreamLocalBindUnlink=yes",
+        "StreamLocalBindMask=0177",
+        "IdentitiesOnly=yes",
+        "boopis@vps.example.org",
+        "-N",
+        "-a",
+        "-x",
+    ] {
+        assert!(f.iter().any(|w| w == want), "{want} in {f:?}");
+    }
+    assert!(!f.iter().any(|w| w.contains("ClearAllForwardings")));
+    assert_eq!(f.iter().filter(|w| *w == "-L").count(), 1);
+    // every other login is the pinned one too
     for a in r.ssh.calls.lock().unwrap().iter() {
         assert!(a.iter().any(|w| w == "StrictHostKeyChecking=yes"));
-        assert_eq!(
-            a.last().map(String::as_str).map(|l| l.contains("gateway")),
-            Some(true)
-        );
         assert!(a.iter().any(|w| w == "boopis@vps.example.org"));
     }
+    // the gateway is found first, the forward comes up, and only then is a ticket asked for
+    assert_eq!(*r.order.lock().unwrap(), ["probe", "forward", "mint"]);
 }
 
 #[tokio::test]
@@ -301,7 +383,7 @@ async fn a_roster_names_the_servers_bots_and_is_reused_while_fresh() {
     assert_eq!(got["bots"][0]["name"], "iris");
     r.places.tunnel_roster(&r.b.root, r.id).await.unwrap();
     assert_eq!(
-        r.ssh.count("gateway tickets --serve"),
+        r.ssh.tickets.load(Ordering::SeqCst),
         1,
         "the second read opened nothing"
     );
@@ -333,14 +415,17 @@ async fn a_bot_of_the_server_has_a_socket_that_names_its_profile_and_only_its_ow
         Arc::new(move |id| places.tunnel_endpoint(&root, id))
     });
     let mut ids = Vec::new();
+    let mut sinks = Vec::new();
     for bot in ["iris", "moss"] {
         let key = format!("{}/{bot}", r.id);
         let (k, hub) = hubs.hub_for(Some(&key)).unwrap();
         let id = hubs.next_id();
         hubs.register(id, k);
-        hub.open(id, Arc::new(Quiet), Duration::from_secs(10))
+        let sink = Arc::new(Quiet::default());
+        hub.open(id, sink.clone(), Duration::from_secs(10))
             .await
             .unwrap();
+        sinks.push((bot, sink));
         hubs.send(
             id,
             json!({"jsonrpc":"2.0","id":7,"method":"session.list","params":{}}),
@@ -374,6 +459,13 @@ async fn a_bot_of_the_server_has_a_socket_that_names_its_profile_and_only_its_ow
         "each socket carries one bot's request: {all:?}"
     );
     assert_ne!(all[0], all[1]);
+    // each bot's window got the event said to it and never the one said to the other
+    for (bot, sink) in &sinks {
+        let got = sink.0.lock().unwrap().join("\n");
+        let other = if *bot == "iris" { "moss" } else { "iris" };
+        assert!(got.contains(&format!("said-to-{bot}")), "{bot}: {got}");
+        assert!(!got.contains(&format!("said-to-{other}")), "{bot}: {got}");
+    }
     hubs.evict_server(r.id);
 }
 
@@ -444,82 +536,4 @@ async fn setting_up_again_lets_go_of_the_old_forward_first() {
         .await
         .unwrap();
     assert_eq!(r.opened.closed.load(Ordering::SeqCst), 1);
-}
-
-#[tokio::test]
-async fn approvals_off_or_unreadable_refuse_and_manual_passes() {
-    let r = rig().await;
-    r.places.engine_guard(&r.b.root, r.id).await.unwrap();
-    for (out, code) in [("\"off\"", 0), ("false", 0), ("", 1), ("not json", 0)] {
-        *r.ssh.mode.lock().unwrap() = (out.to_owned(), code);
-        let e = r.places.engine_guard(&r.b.root, r.id).await.err().unwrap();
-        assert_eq!(e.code(), "hx.places.unreachable", "{out}");
-    }
-}
-
-#[tokio::test]
-async fn the_places_say_what_the_plugin_there_needs_and_install_puts_the_apps_own() {
-    let r = rig().await;
-    let place = |v: Vec<Value>| v.into_iter().find(|p| p["id"] == r.id).unwrap();
-    let v = place(r.places.list(&r.b.root).await);
-    assert_eq!(
-        (v["engine"].clone(), v["needs"].clone(), v["plugin"].clone()),
-        (json!(true), json!("update"), json!("0.8.0"))
-    );
-    assert_eq!(v["hint"], "Always on");
-    // the app carries 0.9.0 in this fixture
-    let put = r
-        .places
-        .install_plugin(&r.b.root, r.id, Some(&r.b.plugin))
-        .await
-        .unwrap();
-    assert_eq!(put["needs"], "current");
-    assert_eq!(
-        Record::load(&r.b.root).servers[0]
-            .set_up
-            .as_ref()
-            .unwrap()
-            .plugin
-            .as_deref(),
-        Some("0.9.0")
-    );
-    assert_eq!(r.ssh.count("plugins enable boopis"), 1);
-    let calls = r.ssh.calls.lock().unwrap().clone();
-    assert!(
-        calls.iter().all(|a| !a.last().unwrap().contains("sudo")),
-        "nothing runs as an administrator"
-    );
-    assert!(
-        r.places
-            .install_plugin(&r.b.root, r.id, None)
-            .await
-            .is_err(),
-        "no bundled plugin, nothing put"
-    );
-}
-
-#[tokio::test]
-async fn a_server_that_is_not_set_up_shows_no_engine_and_takes_no_plugin() {
-    let r = rig().await;
-    Record::update(&r.b.root, |rec| {
-        rec.servers[0].set_up = None;
-        Ok(())
-    })
-    .unwrap();
-    let v = r
-        .places
-        .list(&r.b.root)
-        .await
-        .into_iter()
-        .find(|p| p["id"] == r.id)
-        .unwrap();
-    assert!(v.get("engine").is_none() && v.get("needs").is_none());
-    assert!(
-        r.places
-            .install_plugin(&r.b.root, r.id, Some(&r.b.plugin))
-            .await
-            .is_err()
-    );
-    let _ = &r.places;
-    let _ = &r.b.dir;
 }

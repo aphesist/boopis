@@ -7,8 +7,11 @@ import base64
 import contextlib
 import hashlib
 import json
+import os
+import shutil
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 from collections.abc import Iterator
@@ -16,7 +19,7 @@ from pathlib import Path
 
 import pytest
 from hx_ws_client import _RawWS
-from test_bare_server_e2e import ARGV, argv, sshd, trusted
+from test_bare_server_e2e import ARGV, ROOT, argv, sshd, trusted
 from test_places_e2e import Sshd
 
 __all__ = ["sshd"]
@@ -34,6 +37,7 @@ case "$*" in
       echo '{"id":1,"ok":true,"ticket":"tkt-'"$n"'","expires_in":30}'
     done ;;
   "config get approvals.mode --json") echo '"manual"' ;;
+  "config set approvals.timeout 31536000") ;;
   "plugins enable boopis") ;;
   *) exit 2 ;;
 esac
@@ -112,19 +116,27 @@ def remote(name: str, server: Sshd, known: Path, home: Path) -> list[str]:
     return cmd
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
+def short_dir() -> Path:
+    """A folder with a short path (a socket's path is limited), made for this user alone."""
+    return Path(tempfile.mkdtemp(prefix="bh"))
 
 
 def test_the_tunnel_arguments_forward_only_what_they_must() -> None:
     forward = ARGV["forward"]
     assert "ClearAllForwardings=yes" not in forward, "the forward would be cancelled"
-    for need in ("-N", "ExitOnForwardFailure=yes", "StrictHostKeyChecking=yes", "IdentitiesOnly=yes", "-a", "-x"):
+    need_all = (
+        "-N",
+        "ExitOnForwardFailure=yes",
+        "StrictHostKeyChecking=yes",
+        "IdentitiesOnly=yes",
+        "-a",
+        "-x",
+    )
+    for need in (*need_all, "StreamLocalBindUnlink=yes", "StreamLocalBindMask=0177"):
         assert need in forward, need
     assert forward[forward.index("-F") + 1] == "/dev/null"
-    assert forward[forward.index("-L") + 1].startswith("127.0.0.1:")
+    assert forward[forward.index("-L") + 1].endswith(":127.0.0.1:65533"), "a socket to the gateway's loopback"
+    assert forward.count("-L") == 1
     for name in ("tickets", "config", "put"):
         assert "ClearAllForwardings=yes" in ARGV[name], name
 
@@ -152,18 +164,33 @@ def test_a_ticket_is_minted_by_the_service_user_and_the_gateway_port_comes_with_
     assert len(set(got)) == 2
 
 
-def test_the_forward_carries_a_ticket_handshake_with_no_origin(sshd: Sshd, tmp_path: Path, gateway: Gateway) -> None:
-    known = trusted(sshd, tmp_path)
-    local = free_port()
+def forward_cmd(sshd: Sshd, known: Path, sock: Path, port: int) -> list[str]:
     cmd = argv("forward", sshd, known)
-    cmd[cmd.index("-L") + 1] = f"127.0.0.1:{local}:127.0.0.1:{gateway.port}"
-    proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True)
+    cmd[cmd.index("-L") + 1] = f"{sock}:127.0.0.1:{port}"
+    return cmd
+
+
+def wait_socket(sock: Path) -> None:
+    for _ in range(100):
+        if sock.exists():
+            with contextlib.suppress(OSError), socket.socket(socket.AF_UNIX) as probe:
+                probe.connect(str(sock))
+                return
+        time.sleep(0.1)
+    raise AssertionError("the forward's socket did not come up")
+
+
+def test_the_forward_is_a_private_socket_that_carries_a_ticket_handshake_with_no_origin(
+    sshd: Sshd, tmp_path: Path, gateway: Gateway
+) -> None:
+    known = trusted(sshd, tmp_path)
+    folder = short_dir()
+    sock = folder / "gw.sock"
+    proc = subprocess.Popen(forward_cmd(sshd, known, sock, gateway.port), stderr=subprocess.PIPE, text=True)
     try:
-        for _ in range(100):
-            with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", local), timeout=0.2):
-                break
-            time.sleep(0.1)
-        ws = _RawWS(f"ws://127.0.0.1:{local}/api/ws", ["hermes-gateway-v1", "hermes-gateway-ticket.tkt-1"])
+        wait_socket(sock)
+        assert sock.stat().st_mode & 0o077 == 0, "the socket is for this user alone (StreamLocalBindMask)"
+        ws = _RawWS(f"unix://{sock}", ["hermes-gateway-v1", "hermes-gateway-ticket.tkt-1"])
         assert ws.recv_text() == '{"hello":"gateway"}'
         ws.close()
         seen = gateway.seen[-1]
@@ -172,43 +199,143 @@ def test_the_forward_carries_a_ticket_handshake_with_no_origin(sshd: Sshd, tmp_p
     finally:
         proc.terminate()
         proc.wait(timeout=10)
+        shutil.rmtree(folder, ignore_errors=True)
 
 
-def test_the_forward_refuses_a_host_key_nobody_confirmed(sshd: Sshd, tmp_path: Path, gateway: Gateway) -> None:
-    known = tmp_path / "known_hosts"
-    known.write_text("")
-    cmd = argv("forward", sshd, known)
-    cmd[cmd.index("-L") + 1] = f"127.0.0.1:{free_port()}:127.0.0.1:{gateway.port}"
-    done = subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
-    assert done.returncode != 0 and known.read_text() == ""
-
-
-def test_the_approval_setting_is_read_as_the_service_user(sshd: Sshd, tmp_path: Path, home: Path) -> None:
+def test_a_listener_planted_on_the_path_is_replaced_by_the_forward_and_never_reached(
+    sshd: Sshd, tmp_path: Path, gateway: Gateway
+) -> None:
     known = trusted(sshd, tmp_path)
-    done = subprocess.run(remote("config", sshd, known, home), capture_output=True, text=True, timeout=30, check=False)
-    assert done.returncode == 0 and json.loads(done.stdout) == "manual", done.stderr
+    folder = short_dir()
+    sock = folder / "gw.sock"
+    planted = socket.socket(socket.AF_UNIX)
+    planted.bind(str(sock))
+    planted.listen(4)
+    planted.setblocking(False)
+    proc = subprocess.Popen(forward_cmd(sshd, known, sock, gateway.port), stderr=subprocess.PIPE, text=True)
+    try:
+        time.sleep(2)
+        ws = _RawWS(f"unix://{sock}", ["hermes-gateway-v1", "hermes-gateway-ticket.tkt-2"])
+        assert ws.recv_text() == '{"hello":"gateway"}', "the gateway answered, so the forward owns the path now"
+        ws.close()
+        with pytest.raises(BlockingIOError):
+            planted.accept()
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+        planted.close()
+        shutil.rmtree(folder, ignore_errors=True)
 
 
-def test_the_plugin_is_put_checked_swapped_in_and_enabled(sshd: Sshd, tmp_path: Path, home: Path) -> None:
+def run_open_ssh_forward(spec: dict[str, object], tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    """The app's own `OpenSshForward`, from its Rust test, against this sshd."""
+    path = tmp_path / "forward.json"
+    path.write_text(json.dumps(spec))
+    return subprocess.run(
+        [
+            "cargo",
+            "test",
+            "-p",
+            "boopis-host",
+            "--lib",
+            "the_real_forward_comes_up",
+            "--",
+            "--ignored",
+            "--exact",
+            "places::tests::tunnel_guard::the_real_forward_comes_up_against_an_sshd_and_reaches_what_it_forwards_to",
+        ],
+        cwd=ROOT / "apps" / "desktop" / "src-tauri",
+        env={**os.environ, "BOOPIS_E2E_FORWARD": str(path)},
+        capture_output=True,
+        text=True,
+        timeout=1500,
+        check=False,
+    )
+
+
+@pytest.mark.skipif(
+    shutil.which("cargo") is None,
+    reason="no cargo here: the host's own forward is not run",
+)
+def test_the_apps_own_forward_comes_up_reaches_the_gateway_and_refuses_a_socket_that_was_there(
+    sshd: Sshd, tmp_path: Path
+) -> None:
     known = trusted(sshd, tmp_path)
-    src = tmp_path / "src"
-    src.mkdir()
-    (src / "plugin.yaml").write_text("name: boopis\n")
-    tar = tmp_path / "plugin.tar"
-    subprocess.run(["tar", "-cf", str(tar), "-C", str(src), "plugin.yaml"], check=True)
-    data = tar.read_bytes()
-    sha = hashlib.sha256(data).hexdigest()
-    (home / ".boopis-setup").mkdir()
-    (home / ".boopis-setup" / "plugin.tar").write_bytes(data)
-    cmd = remote("put", sshd, known, home)
-    cmd[-1] = cmd[-1].replace("0" * 64, sha)
+    echo = socket.socket()
+    echo.bind(("127.0.0.1", 0))
+    echo.listen(4)
+
+    def serve() -> None:
+        while True:
+            try:
+                conn, _ = echo.accept()
+            except OSError:
+                return
+            conn.sendall(b"gateway-says-hello")
+            conn.close()
+
+    threading.Thread(target=serve, daemon=True).start()
+    folder = short_dir()
+    sock = folder / "gw.sock"
+    try:
+        cmd = forward_cmd(sshd, known, sock, echo.getsockname()[1])
+        up = run_open_ssh_forward({"args": cmd[1:], "sock": str(sock), "says": "gateway-says-hello"}, tmp_path)
+        assert up.returncode == 0, up.stdout + up.stderr
+        assert "1 passed" in up.stdout, up.stdout
+        # a socket that is there already is refused before anything is run or dialled
+        sock.unlink(missing_ok=True)  # what the closed forward left
+        planted = socket.socket(socket.AF_UNIX)
+        planted.bind(str(sock))
+        planted.listen(1)
+        planted.setblocking(False)
+        refused = run_open_ssh_forward({"args": cmd[1:], "sock": str(sock), "foreign": True}, tmp_path)
+        assert refused.returncode == 0, refused.stdout + refused.stderr
+        with pytest.raises(BlockingIOError):
+            planted.accept()
+        planted.close()
+    finally:
+        echo.close()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_the_approval_setting_is_read_between_marks_as_the_service_user(sshd: Sshd, tmp_path: Path, home: Path) -> None:
+    known = trusted(sshd, tmp_path)
+    cmd = remote("config", sshd, known, home)
+    cmd[-1] = cmd[-1].replace("MARK", "boopis-0123abcd")
     done = subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
     assert done.returncode == 0, done.stderr
-    assert (home / ".hermes" / "plugins" / "boopis" / "plugin.yaml").is_file()
-    assert not (home / ".boopis-setup").exists()
-    assert "plugins enable boopis" in (home / "calls.log").read_text()
-    # another content than the one the checksum names is not put
-    (home / ".boopis-setup").mkdir()
-    (home / ".boopis-setup" / "plugin.tar").write_bytes(b"not it")
-    bad = subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
-    assert bad.returncode != 0
+    assert done.stdout.split() == ["boopis-0123abcd", '"manual"', "boopis-0123abcd"]
+
+
+def tar_of(tmp_path: Path, marker: str) -> bytes:
+    src = tmp_path / f"src-{marker}"
+    src.mkdir()
+    (src / "plugin.yaml").write_text("name: boopis\n")
+    (src / "marker").write_text(marker)
+    tar = tmp_path / f"{marker}.tar"
+    subprocess.run(["tar", "-cf", str(tar), "-C", str(src), "plugin.yaml", "marker"], check=True)
+    return tar.read_bytes()
+
+
+def test_the_plugin_is_put_checked_swapped_in_enabled_and_the_old_one_survives_a_bad_checksum(
+    sshd: Sshd, tmp_path: Path, home: Path
+) -> None:
+    known = trusted(sshd, tmp_path)
+    plugins = home / ".hermes" / "plugins"
+    (plugins / "boopis").mkdir(parents=True)
+    (plugins / "boopis" / "plugin.yaml").write_text("name: boopis\n")
+    (plugins / "boopis" / "marker").write_text("old")
+    data = tar_of(tmp_path, "new")
+    cmd = remote("put", sshd, known, home)
+    bad = list(cmd)  # the fixture's checksum is zeros: it names no tar
+    refused = subprocess.run(bad, input=data, capture_output=True, timeout=30, check=False)
+    assert refused.returncode != 0
+    assert (plugins / "boopis" / "marker").read_text() == "old", "by content"
+    assert sorted(p.name for p in plugins.iterdir()) == ["boopis"]
+    cmd[-1] = cmd[-1].replace("0" * 64, hashlib.sha256(data).hexdigest())
+    done = subprocess.run(cmd, input=data, capture_output=True, timeout=30, check=False)
+    assert done.returncode == 0, done.stderr
+    assert (plugins / "boopis" / "marker").read_text() == "new"
+    assert sorted(p.name for p in plugins.iterdir()) == ["boopis"]
+    calls = (home / "calls.log").read_text()
+    assert "plugins enable boopis" in calls and "config set approvals.timeout 31536000" in calls

@@ -51,7 +51,7 @@
     "-i",
     "/keys/id",
     "adminuser@bare.invalid",
-    "rm -rf $HOME/.boopis-setup"
+    "rm -rf \"$HOME\"/.boopis-setup.??????"
   ],
   "config": [
     "-T",
@@ -78,7 +78,7 @@
     "-i",
     "/keys/id",
     "adminuser@bare.invalid",
-    "H=\"$HOME/.local/bin/hermes\"; [ -x \"$H\" ] || H=\"$HOME/.hermes/hermes-agent/.hermes/bin/hermes\"; export HERMES_HOME=\"$HOME/.hermes\"; \"$H\" config get approvals.mode --json"
+    "H=\"$HOME/.local/bin/hermes\"; [ -x \"$H\" ] || H=\"$HOME/.hermes/hermes-agent/.hermes/bin/hermes\"; export HERMES_HOME=\"$HOME/.hermes\"; echo MARK; \"$H\" config get approvals.mode --json && echo MARK"
   ],
   "forward": [
     "-T",
@@ -104,6 +104,10 @@
     "/keys/id",
     "-N",
     "-o",
+    "StreamLocalBindUnlink=yes",
+    "-o",
+    "StreamLocalBindMask=0177",
+    "-o",
     "ExitOnForwardFailure=yes",
     "-o",
     "ServerAliveInterval=15",
@@ -112,8 +116,35 @@
     "-o",
     "TCPKeepAlive=yes",
     "-L",
-    "127.0.0.1:65534:127.0.0.1:65533",
+    "/run/gw.sock:127.0.0.1:65533",
     "adminuser@bare.invalid"
+  ],
+  "mkdir": [
+    "-T",
+    "-a",
+    "-x",
+    "-F",
+    "/dev/null",
+    "-o",
+    "IdentitiesOnly=yes",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectTimeout=10",
+    "-o",
+    "StrictHostKeyChecking=yes",
+    "-o",
+    "ClearAllForwardings=yes",
+    "-o",
+    "UserKnownHostsFile=/kh/known_hosts",
+    "-o",
+    "GlobalKnownHostsFile=/dev/null",
+    "-p",
+    "65535",
+    "-i",
+    "/keys/id",
+    "adminuser@bare.invalid",
+    "umask 077 && mktemp -d \"$HOME/.boopis-setup.XXXXXX\""
   ],
   "put": [
     "-T",
@@ -140,9 +171,9 @@
     "-i",
     "/keys/id",
     "adminuser@bare.invalid",
-    "H=\"$HOME/.local/bin/hermes\"; [ -x \"$H\" ] || H=\"$HOME/.hermes/hermes-agent/.hermes/bin/hermes\"; export HERMES_HOME=\"$HOME/.hermes\"; set -e; P=\"$HOME/.hermes/plugins\"; f=\"$HOME/.boopis-setup/plugin.tar\"; printf '%s  %s\\n' 0000000000000000000000000000000000000000000000000000000000000000 \"$f\" | sha256sum -c --status -; mkdir -p \"$P\"; s=$(mktemp -d \"$P/.boopis.XXXXXX\"); tar -xf \"$f\" -C \"$s\" --no-same-owner --no-same-permissions && [ -f \"$s/plugin.yaml\" ] || { rm -rf \"$s\"; exit 1; }; rm -rf \"$P/boopis.old\"; [ ! -d \"$P/boopis\" ] || mv \"$P/boopis\" \"$P/boopis.old\"; mv \"$s\" \"$P/boopis\"; rm -rf \"$P/boopis.old\" \"$HOME/.boopis-setup\"; \"$H\" plugins enable boopis"
+    "H=\"$HOME/.local/bin/hermes\"; [ -x \"$H\" ] || H=\"$HOME/.hermes/hermes-agent/.hermes/bin/hermes\"; export HERMES_HOME=\"$HOME/.hermes\"; set -e; umask 077; P=\"$HOME/.hermes/plugins\"; mkdir -p \"$P\"; moved=0; ok=0; d=$(mktemp -d \"$P/.boopis-put.XXXXXX\"); end() { if [ \"$moved\" = 1 ] && [ \"$ok\" != 1 ]; then rm -rf \"$P/boopis\"; mv \"$P/boopis.old\" \"$P/boopis\"; fi; rm -rf \"$d\"; }; trap end EXIT; trap 'exit 1' HUP INT TERM; [ -d \"$P/boopis\" ] || [ ! -d \"$P/boopis.old\" ] || mv \"$P/boopis.old\" \"$P/boopis\"; cat > \"$d/plugin.tar\"; printf '%s  %s\\n' 0000000000000000000000000000000000000000000000000000000000000000 \"$d/plugin.tar\" | sha256sum -c --status -; mkdir \"$d/new\"; tar -xf \"$d/plugin.tar\" -C \"$d/new\" --no-same-owner --no-same-permissions; [ -f \"$d/new/plugin.yaml\" ]; if [ -d \"$P/boopis\" ]; then rm -rf \"$P/boopis.old\"; mv \"$P/boopis\" \"$P/boopis.old\"; moved=1; fi; mv \"$d/new\" \"$P/boopis\"; [ -f \"$P/boopis/plugin.yaml\" ]; \"$H\" plugins enable boopis; \"$H\" config set approvals.timeout 31536000; ok=1; rm -rf \"$P/boopis.old\""
   ],
-  "script_sha256": "748ee270dabf3fd7397e79fd47fa3b0bf956742f76030c2242e9a06d3611590a",
+  "script_sha256": "42b6f0c4dbc36e55ace5fa90da4d662ccb322a964bbc69eeac1b80ea2c6102df",
   "stopped": [
     "-T",
     "-a",
@@ -195,7 +226,7 @@
     "-i",
     "/keys/id",
     "adminuser@bare.invalid",
-    "sudo -S -p '' -k sh -c 'sum=$1; file=$2; shift 2; printf '\\''%s  %s\\n'\\'' \"$sum\" \"$file\" | sha256sum -c --status - || exit 66; exec setsid -w bash \"$file\" \"$@\" </dev/null' sh 748ee270dabf3fd7397e79fd47fa3b0bf956742f76030c2242e9a06d3611590a $HOME/.boopis-setup/setup.sh --user boopis --tag v0.23.2 --commit ae2a81ccc00e9b7c06301523e5bb09608397149c --image nousresearch/hermes-sandbox:desktop --plugin-tar $HOME/.boopis-setup/plugin.tar --plugin-sha256 0000000000000000000000000000000000000000000000000000000000000000 --key-file $HOME/.boopis-setup/boopis.pub --key-sha256 0000000000000000000000000000000000000000000000000000000000000000"
+    "sudo -S -p '' -k sh -c 'sum=$1; file=$2; shift 2; printf '\\''%s  %s\\n'\\'' \"$sum\" \"$file\" | sha256sum -c --status - || exit 66; exec setsid -w bash \"$file\" \"$@\" </dev/null' sh 42b6f0c4dbc36e55ace5fa90da4d662ccb322a964bbc69eeac1b80ea2c6102df /home/adminuser/.boopis-setup.AbC123/setup.sh --user boopis --tag v0.23.2 --commit ae2a81ccc00e9b7c06301523e5bb09608397149c --image nousresearch/hermes-sandbox:desktop --plugin-tar /home/adminuser/.boopis-setup.AbC123/plugin.tar --plugin-sha256 0000000000000000000000000000000000000000000000000000000000000000 --key-file /home/adminuser/.boopis-setup.AbC123/boopis.pub --key-sha256 0000000000000000000000000000000000000000000000000000000000000000"
   ],
   "tickets": [
     "-T",
@@ -249,6 +280,6 @@
     "-i",
     "/keys/id",
     "adminuser@bare.invalid",
-    "umask 077 && mkdir -p $HOME/.boopis-setup && cat > $HOME/.boopis-setup/setup.sh && printf '%s  %s\\n' 0000000000000000000000000000000000000000000000000000000000000000 $HOME/.boopis-setup/setup.sh | sha256sum -c --status -"
+    "umask 077 && set -C && cat > /home/adminuser/.boopis-setup.AbC123/setup.sh && printf '%s  %s\\n' 0000000000000000000000000000000000000000000000000000000000000000 /home/adminuser/.boopis-setup.AbC123/setup.sh | sha256sum -c --status -"
   ]
 }

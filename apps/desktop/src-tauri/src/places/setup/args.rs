@@ -11,8 +11,8 @@ use crate::places::ssh::base_args;
 /// The script, as this build carries it (`packaging/server/setup.sh`).
 pub const SCRIPT: &str = include_str!("../../../../../../packaging/server/setup.sh");
 
-/// Where the two files go on the server, under the login user's home, in a folder only that user reads.
-pub const DIR: &str = "$HOME/.boopis-setup";
+/// The start of the name of the folder a run's files go in, under the login user's home: made fresh by `mktemp` for each run.
+pub const DIR_PREFIX: &str = ".boopis-setup.";
 /// The script's name there.
 pub const SCRIPT_NAME: &str = "setup.sh";
 /// The plugin tar's name there.
@@ -67,13 +67,40 @@ pub fn user_ok(user: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
 }
 
-/// Put a file on the server: the folder is made private, standard input is written to `name`, and its checksum is checked
-/// before the command succeeds. Returns the arguments of `ssh`; the file's bytes go on its input.
+/// Make the run's folder on the server, new and for its user alone (`mktemp -d`, mode 0700); the one line it prints is its path.
 #[must_use]
-pub fn upload_args(server: &Server, known_hosts: &Path, name: &str, sha: &str) -> Vec<String> {
+pub fn make_dir_args(server: &Server, known_hosts: &Path) -> Vec<String> {
     let mut args = base_args(server, known_hosts);
     args.push(format!(
-        "umask 077 && mkdir -p {DIR} && cat > {DIR}/{name} && printf '%s  %s\\n' {sha} {DIR}/{name} | sha256sum -c --status -"
+        "umask 077 && mktemp -d \"$HOME/{DIR_PREFIX}XXXXXX\""
+    ));
+    args
+}
+
+/// Whether `dir` is a path `mktemp` made for [`make_dir_args`]: absolute, plain characters, the run's prefix.
+#[must_use]
+pub fn dir_ok(dir: &str) -> bool {
+    dir.starts_with('/')
+        && dir.contains(&format!("/{DIR_PREFIX}"))
+        && dir
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "/._-".contains(c))
+        && !dir.contains("..")
+}
+
+/// Put a file in the run's folder `dir`: written to a name that must not exist yet, and its checksum checked before the
+/// command succeeds. Returns the arguments of `ssh`; the file's bytes go on its input.
+#[must_use]
+pub fn upload_args(
+    server: &Server,
+    known_hosts: &Path,
+    dir: &str,
+    name: &str,
+    sha: &str,
+) -> Vec<String> {
+    let mut args = base_args(server, known_hosts);
+    args.push(format!(
+        "umask 077 && set -C && cat > {dir}/{name} && printf '%s  %s\\n' {sha} {dir}/{name} | sha256sum -c --status -"
     ));
     args
 }
@@ -84,14 +111,15 @@ pub fn upload_args(server: &Server, known_hosts: &Path, name: &str, sha: &str) -
 pub fn sudo_args(
     server: &Server,
     known_hosts: &Path,
+    dir: &str,
     image: &str,
     tag: &str,
     plugin_sha: &str,
     key_sha: &str,
 ) -> Vec<String> {
-    let script = format!("{DIR}/{SCRIPT_NAME}");
-    let tar = format!("{DIR}/{PLUGIN_NAME}");
-    let key = format!("{DIR}/{KEY_NAME}");
+    let script = format!("{dir}/{SCRIPT_NAME}");
+    let tar = format!("{dir}/{PLUGIN_NAME}");
+    let key = format!("{dir}/{KEY_NAME}");
     let wrapper = format!(
         "sum=$1; file=$2; shift 2; printf '%s  %s\\n' \"$sum\" \"$file\" | sha256sum -c --status - || exit {MISMATCH}; exec setsid -w bash \"$file\" \"$@\" </dev/null"
     );
@@ -130,11 +158,11 @@ pub fn sudo_args(
     args
 }
 
-/// Take the two files away again (best effort, no password).
+/// Take the run's folders away (best effort, no password): every one of this user's that a run made.
 #[must_use]
 pub fn cleanup_args(server: &Server, known_hosts: &Path) -> Vec<String> {
     let mut args = base_args(server, known_hosts);
-    args.push(format!("rm -rf {DIR}"));
+    args.push(format!("rm -rf \"$HOME\"/{DIR_PREFIX}??????"));
     args
 }
 
@@ -150,18 +178,25 @@ pub fn stopped_args(server: &Server, known_hosts: &Path) -> Vec<String> {
     args
 }
 
-/// Put the plugin on a set-up server as its service user (no `sudo`): the uploaded tar is checked, unpacked beside the plugin
-/// and swapped in, and the engine is told to enable it. The gateway takes it up when it next starts.
+/// Put the plugin on a set-up server as its service user, the tar on the input: checked, unpacked and swapped in
+/// from one file, the old copy kept until the engine has enabled the new one and put back by whatever stops the run.
 #[must_use]
 pub fn put_args(server: &Server, known_hosts: &Path, sha: &str) -> Vec<String> {
+    let hold = crate::gateway::remote::approvals::HELD;
     let steps = [
-        "set -e; P=\"$HOME/.hermes/plugins\"; f=\"$HOME/.boopis-setup/plugin.tar\"".to_owned(),
-        format!("printf '%s  %s\\n' {sha} \"$f\" | sha256sum -c --status -"),
-        "mkdir -p \"$P\"; s=$(mktemp -d \"$P/.boopis.XXXXXX\")".to_owned(),
-        "tar -xf \"$f\" -C \"$s\" --no-same-owner --no-same-permissions && [ -f \"$s/plugin.yaml\" ] || { rm -rf \"$s\"; exit 1; }".to_owned(),
-        "rm -rf \"$P/boopis.old\"; [ ! -d \"$P/boopis\" ] || mv \"$P/boopis\" \"$P/boopis.old\"".to_owned(),
-        "mv \"$s\" \"$P/boopis\"; rm -rf \"$P/boopis.old\" \"$HOME/.boopis-setup\"".to_owned(),
+        "set -e; umask 077; P=\"$HOME/.hermes/plugins\"; mkdir -p \"$P\"; moved=0; ok=0".to_owned(),
+        "d=$(mktemp -d \"$P/.boopis-put.XXXXXX\")".to_owned(),
+        "end() { if [ \"$moved\" = 1 ] && [ \"$ok\" != 1 ]; then rm -rf \"$P/boopis\"; mv \"$P/boopis.old\" \"$P/boopis\"; fi; rm -rf \"$d\"; }".to_owned(),
+        "trap end EXIT; trap 'exit 1' HUP INT TERM".to_owned(),
+        "[ -d \"$P/boopis\" ] || [ ! -d \"$P/boopis.old\" ] || mv \"$P/boopis.old\" \"$P/boopis\"".to_owned(),
+        "cat > \"$d/plugin.tar\"; printf '%s  %s\\n' ".to_owned() + sha + " \"$d/plugin.tar\" | sha256sum -c --status -",
+        "mkdir \"$d/new\"; tar -xf \"$d/plugin.tar\" -C \"$d/new\" --no-same-owner --no-same-permissions".to_owned(),
+        "[ -f \"$d/new/plugin.yaml\" ]".to_owned(),
+        "if [ -d \"$P/boopis\" ]; then rm -rf \"$P/boopis.old\"; mv \"$P/boopis\" \"$P/boopis.old\"; moved=1; fi".to_owned(),
+        "mv \"$d/new\" \"$P/boopis\"; [ -f \"$P/boopis/plugin.yaml\" ]".to_owned(),
         "\"$H\" plugins enable boopis".to_owned(),
+        format!("\"$H\" config set approvals.timeout {hold}"),
+        "ok=1; rm -rf \"$P/boopis.old\"".to_owned(),
     ];
     let mut args = base_args(server, known_hosts);
     args.push(format!(

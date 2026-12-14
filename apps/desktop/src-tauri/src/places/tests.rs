@@ -568,8 +568,13 @@ async fn a_new_bot_takes_the_default_once_and_the_main_bot_keeps_its_own() {
 }
 
 mod guard;
+#[cfg(unix)]
+mod put;
 mod runtime;
 mod setup;
 mod setup_args;
 mod setup_cancel;
+#[cfg(unix)]
 mod tunnel;
+#[cfg(unix)]
+mod tunnel_guard;

@@ -31,11 +31,8 @@ impl Places {
         self.restore_keys(root).await;
         let kh = known_hosts(root);
         let why = "That place cannot take bots now.";
-        self.push(&server, &kh, args::PLUGIN_NAME, &tar)
-            .await
-            .map_err(|e| kept(refused(why), e))?;
         let put = args::put_args(&server, &kh, &args::sha256(&tar));
-        let done = self.remote.run(&put, &[], SHORT, &|_| {}).await;
+        let done = self.remote.run(&put, &tar, SHORT, &|_| {}).await;
         match done {
             Ok(x) if x.code == Some(0) => {}
             Ok(x) => return Err(kept(refused(why), reason(&x.stderr, x.code))),

@@ -10,7 +10,6 @@ use super::args::config_args;
 use super::{ROSTER_FRESH, Tunneled, gone};
 use crate::error::Result;
 use crate::gateway::oneshot::Link;
-use crate::gateway::remote::approvals::Saved;
 use crate::places::engine::read_roster;
 use crate::places::{Places, known_hosts};
 
@@ -46,16 +45,18 @@ impl Places {
         Ok(got)
     }
 
-    /// H7 for a set-up server: its `approvals.mode`, which fails closed (a mode that is off, or one that cannot be read).
+    /// H7 for a set-up server: its `approvals.mode` is read over SSH, and only `manual` and `smart` (the engine's two modes that
+    /// ask [V `_VALID_MODES`]) pass, as the exact JSON strings. Anything else, or a value that cannot be read, refuses.
     pub async fn tunnel_guard(&self, root: &std::path::Path, id: &str) -> Result<()> {
         let server = Self::tunnel_server(root, id)?;
-        let args = config_args(&server, &known_hosts(root), "approvals.mode");
-        let said = std::sync::Mutex::new(None::<Value>);
+        let mut random = [0_u8; 8];
+        getrandom::fill(&mut random).map_err(|e| gone(&e.to_string()))?;
+        let mark = format!("boopis-{}", hex::encode(random));
+        let args = config_args(&server, &known_hosts(root), "approvals.mode", &mark);
+        let lines = std::sync::Mutex::new(Vec::<String>::new());
         let on_line = |t: &str| {
-            if let Ok(v) = serde_json::from_str::<Value>(t)
-                && let Ok(mut s) = said.lock()
-            {
-                s.get_or_insert(v);
+            if let Ok(mut l) = lines.lock() {
+                l.push(t.trim().to_owned());
             }
         };
         let exit = self
@@ -63,17 +64,28 @@ impl Places {
             .run(&args, &[], std::time::Duration::from_secs(30), &on_line)
             .await
             .map_err(|e| gone(e.as_str()))?;
-        let mode = said.into_inner().ok().flatten();
-        if exit.code != Some(0) || mode.is_none() {
+        let lines = lines.into_inner().unwrap_or_default();
+        if exit.code != Some(0) {
             return Err(gone("approvals.mode could not be read"));
         }
-        let saved = Saved {
-            timeout: None,
-            mode,
-        };
-        if saved.mode_is_off() {
-            return Err(gone("approvals.mode is off on that server"));
+        match marked(&lines, &mark).as_deref() {
+            Some("manual" | "smart") => Ok(()),
+            _ => Err(gone(
+                "approvals.mode is off or not one the app knows on that server",
+            )),
         }
-        Ok(())
+    }
+}
+
+/// The one string value between the two marks, when the output has exactly that and nothing else between them.
+pub(super) fn marked(lines: &[String], mark: &str) -> Option<String> {
+    let from = lines.iter().position(|l| l == mark)?;
+    let to = from + 1 + lines[from + 1..].iter().position(|l| l == mark)?;
+    match &lines[from + 1..to] {
+        [one] => match serde_json::from_str::<Value>(one).ok()? {
+            Value::String(s) => Some(s),
+            _ => None,
+        },
+        _ => None,
     }
 }

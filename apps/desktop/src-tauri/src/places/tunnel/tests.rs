@@ -32,7 +32,8 @@ fn the_forward_keeps_the_hardening_and_leaves_clear_all_forwardings_out() {
         v6: false,
         port: 41_234,
     };
-    let args = forward_args(&server(), Path::new("/kh"), 50_000, &gw);
+    let sock = Path::new("/run/user/boopis-ab12/gw.sock");
+    let args = forward_args(&server(), Path::new("/kh"), sock, &gw);
     for pair in [
         ["-o", "StrictHostKeyChecking=yes"],
         ["-o", "IdentitiesOnly=yes"],
@@ -42,7 +43,9 @@ fn the_forward_keeps_the_hardening_and_leaves_clear_all_forwardings_out() {
         ["-F", "/dev/null"],
         ["-i", "/keys/build-box"],
         ["-p", "2222"],
-        ["-L", "127.0.0.1:50000:127.0.0.1:41234"],
+        ["-L", "/run/user/boopis-ab12/gw.sock:127.0.0.1:41234"],
+        ["-o", "StreamLocalBindUnlink=yes"],
+        ["-o", "StreamLocalBindMask=0177"],
     ] {
         assert!(has(&args, pair), "{pair:?} in {args:?}");
     }
@@ -54,10 +57,15 @@ fn the_forward_keeps_the_hardening_and_leaves_clear_all_forwardings_out() {
         "it would clear the -L of the command line too"
     );
     assert_eq!(args.last().unwrap(), "boopis@vps.example.org");
-    // bound on this computer's loopback only: nothing names another interface
+    // a socket in a folder of this user's, to the gateway's loopback: no TCP port is opened here
     let l = args.iter().position(|a| a == "-L").unwrap();
-    assert!(args[l + 1].starts_with("127.0.0.1:"));
-    assert!(!args.iter().any(|a| a.contains("0.0.0.0") || a == "*"));
+    assert!(args[l + 1].starts_with("/run/user/boopis-ab12/gw.sock:127.0.0.1:"));
+    assert_eq!(args.iter().filter(|a| *a == "-L").count(), 1);
+    assert!(
+        !args
+            .iter()
+            .any(|a| a.contains("0.0.0.0") || a == "*" || a == "-R" || a == "-D")
+    );
 }
 
 #[test]
@@ -70,8 +78,8 @@ fn every_other_ssh_still_clears_forwardings_and_a_v6_gateway_is_named_in_bracket
             .contains("gateway tickets --serve --json")
     );
     let v6 = Gateway { v6: true, port: 9 };
-    let fwd = forward_args(&server(), Path::new("/kh"), 50_001, &v6);
-    assert!(has(&fwd, ["-L", "127.0.0.1:50001:[::1]:9"]));
+    let fwd = forward_args(&server(), Path::new("/kh"), Path::new("/s/gw.sock"), &v6);
+    assert!(has(&fwd, ["-L", "/s/gw.sock:[::1]:9"]));
 }
 
 #[test]
@@ -151,6 +159,9 @@ impl Open for Handle {
     fn alive(&mut self) -> bool {
         !self.0.dead.load(Ordering::SeqCst)
     }
+    fn pid(&self) -> Option<u32> {
+        Some(1)
+    }
     async fn close(self: Box<Self>, _: Duration) {
         self.0.closed.fetch_add(1, Ordering::SeqCst);
     }
@@ -161,7 +172,7 @@ struct Shared(Arc<Counting>);
 
 #[async_trait::async_trait]
 impl Forwarder for Shared {
-    async fn open(&self, _: &[String], _: u16) -> std::result::Result<Box<dyn Open>, String> {
+    async fn open(&self, _: &[String], _: &Path) -> std::result::Result<Box<dyn Open>, String> {
         self.0.opened.fetch_add(1, Ordering::SeqCst);
         self.0.dead.store(false, Ordering::SeqCst);
         Ok(Box::new(Handle(self.0.clone())))
@@ -223,7 +234,7 @@ async fn stop_and_stop_all_let_go_and_a_failed_open_is_unreachable() {
     struct Fails;
     #[async_trait::async_trait]
     impl Forwarder for Fails {
-        async fn open(&self, _: &[String], _: u16) -> std::result::Result<Box<dyn Open>, String> {
+        async fn open(&self, _: &[String], _: &Path) -> std::result::Result<Box<dyn Open>, String> {
             Err("Nothing answers on that port.".into())
         }
     }
@@ -241,4 +252,102 @@ fn a_changed_host_key_or_a_refused_key_parks_the_link_and_the_rest_retries() {
     assert!(gone(crate::places::ssh::CHANGED).parks_the_link());
     assert!(gone("The server refused the key.").parks_the_link());
     assert!(!gone("The server did not answer.").parks_the_link());
+}
+
+#[test]
+fn a_forwards_folder_is_new_private_and_gone_with_it() {
+    let (a, b) = (
+        dir::PrivateDir::new().unwrap(),
+        dir::PrivateDir::new().unwrap(),
+    );
+    assert_ne!(a.socket(), b.socket());
+    let folder = a.socket().parent().unwrap().to_owned();
+    #[cfg(unix)]
+    assert_eq!(
+        std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&folder).unwrap().permissions())
+            & 0o777,
+        0o700,
+        "nobody else can put a socket there"
+    );
+    assert!(folder.is_dir());
+    drop(a);
+    assert!(!folder.exists());
+}
+
+#[test]
+fn the_approvals_mode_is_the_one_line_between_the_marks_and_one_of_two_words() {
+    let lines = |l: &[&str]| l.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+    let m = "boopis-ab";
+    let got = |l: &[&str]| roster::marked(&lines(l), m);
+    assert_eq!(
+        got(&["banner", m, "\"manual\"", m]).as_deref(),
+        Some("manual")
+    );
+    assert_eq!(got(&[m, "\"smart\"", m, "tail"]).as_deref(), Some("smart"));
+    // a banner cannot make a value: it comes before the mark, which only this call knows
+    assert_eq!(
+        got(&["\"manual\"", m, "\"off\"", m]).as_deref(),
+        Some("off")
+    );
+    for bad in [
+        vec![m, "\"manual\""],
+        vec![m, m],
+        vec![m, "\"manual\"", "\"off\"", m],
+        vec![m, "null", m],
+        vec![m, "false", m],
+        vec![m, "3", m],
+        vec![m, "{\"mode\":\"manual\"}", m],
+        vec![m, "not json", m],
+        vec!["\"manual\""],
+    ] {
+        assert_eq!(got(&bad), None, "{bad:?}");
+    }
+}
+
+/// A forward that takes a moment to come up, to be stopped while it does.
+struct Slow(Arc<Counting>);
+
+#[async_trait::async_trait]
+impl Forwarder for Slow {
+    async fn open(&self, _: &[String], _: &Path) -> std::result::Result<Box<dyn Open>, String> {
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        self.0.opened.fetch_add(1, Ordering::SeqCst);
+        Ok(Box::new(Handle(self.0.clone())))
+    }
+}
+
+#[tokio::test]
+async fn a_forward_opening_while_the_app_quits_is_closed_and_none_opens_after() {
+    let c = Arc::new(Counting::default());
+    let t = Arc::new(Tunnels::new(Arc::new(Slow(c.clone())), Limits::default()));
+    let opening = tokio::spawn({
+        let t = t.clone();
+        async move { t.ensure("s", GW, |_| Vec::new()).await }
+    });
+    tokio::time::sleep(Duration::from_millis(40)).await;
+    t.stop_all(Duration::from_secs(2)).await;
+    assert!(opening.await.unwrap().is_err(), "it was not handed out");
+    assert_eq!(c.opened.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        c.closed.load(Ordering::SeqCst),
+        1,
+        "and it did not outlive the quit"
+    );
+    assert!(t.ensure("s", GW, |_| Vec::new()).await.is_err());
+    assert!(t.ensure("other", GW, |_| Vec::new()).await.is_err());
+    assert_eq!(c.opened.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_server_let_go_while_its_forward_opens_leaves_nothing_behind() {
+    let c = Arc::new(Counting::default());
+    let t = Arc::new(Tunnels::new(Arc::new(Slow(c.clone())), Limits::default()));
+    let opening = tokio::spawn({
+        let t = t.clone();
+        async move { t.ensure("s", GW, |_| Vec::new()).await }
+    });
+    tokio::time::sleep(Duration::from_millis(40)).await;
+    t.stop("s").await;
+    let _ = opening.await.unwrap();
+    assert!(!t.is_open("s").await);
 }

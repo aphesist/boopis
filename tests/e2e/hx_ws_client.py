@@ -62,11 +62,18 @@ class RpcError(WSError):
 class _RawWS:
     def __init__(self, url: str, subprotocols: list[str], timeout: float = 10.0) -> None:
         u = urlparse(url)
-        self.sock = socket.create_connection((u.hostname or "127.0.0.1", u.port or 80), timeout=timeout)
+        if u.scheme == "unix":  # a forward's socket: the gateway is asked for /api/ws with a loopback Host
+            self.sock = socket.socket(socket.AF_UNIX)
+            self.sock.settimeout(timeout)
+            self.sock.connect(u.path)
+            path, host = "/api/ws", "127.0.0.1"
+        else:
+            self.sock = socket.create_connection((u.hostname or "127.0.0.1", u.port or 80), timeout=timeout)
+            path, host = u.path or "/", f"{u.hostname}:{u.port}"
         key = base64.b64encode(os.urandom(16)).decode()
         lines = [
-            f"GET {u.path or '/'} HTTP/1.1",
-            f"Host: {u.hostname}:{u.port}",
+            f"GET {path} HTTP/1.1",
+            f"Host: {host}",
             "Upgrade: websocket",
             "Connection: Upgrade",
             f"Sec-WebSocket-Key: {key}",
@@ -219,7 +226,11 @@ class GatewayClient:
 
     def _log(self, direction: str, frame: JsonObject) -> None:
         if self.frames_log is not None:
-            rec = {"t": round(time.time() - self._t0, 3), "dir": direction, "frame": frame}
+            rec = {
+                "t": round(time.time() - self._t0, 3),
+                "dir": direction,
+                "frame": frame,
+            }
             with self.frames_log.open("a") as f:
                 f.write(json.dumps(rec) + "\n")
 

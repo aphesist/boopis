@@ -9,12 +9,11 @@ use async_trait::async_trait;
 
 use super::args::{forward_args, tickets_args};
 use super::ticket::{REQUEST, Reading};
-use super::{Gateway, gone};
+use super::{Gateway, gone, uds};
 use crate::endpoint::{Endpoint, EndpointKind};
 use crate::error::Result;
 use crate::gateway::link::GatewayConn;
-use crate::gateway::ws;
-use crate::hermes::attach::{Dial, EndpointInfo, Ticket};
+use crate::hermes::attach::Ticket;
 use crate::places::ssh::reason;
 use crate::places::{Places, Record, Server, known_hosts, not_found};
 
@@ -61,8 +60,8 @@ impl Places {
             .ok_or_else(not_found)
     }
 
-    /// One ticket and where the gateway listens, from `tickets --serve` run over SSH as the service user.
-    async fn mint(&self, server: &Server, hosts: &Path) -> Result<(Gateway, Ticket)> {
+    /// What `tickets --serve` says over SSH as the service user, given `input` (a request, or none for the gateway's hello only).
+    async fn tickets(&self, server: &Server, hosts: &Path, input: &[u8]) -> Result<Reading> {
         let reading = Mutex::new(Reading::default());
         let on_line = |text: &str| {
             reading
@@ -70,48 +69,77 @@ impl Places {
                 .unwrap_or_else(PoisonError::into_inner)
                 .line(text);
         };
-        let args = tickets_args(server, hosts);
         let exit = self
             .remote
-            .run(&args, REQUEST, TICKET_WAIT, &on_line)
+            .run(&tickets_args(server, hosts), input, TICKET_WAIT, &on_line)
             .await
             .map_err(|e| gone(&e))?;
         let got = reading.into_inner().unwrap_or_else(PoisonError::into_inner);
-        let unusable = got.unusable;
-        got.done().ok_or_else(|| {
-            if unusable {
-                gone("the gateway is not ready")
-            } else {
-                gone(reason(&exit.stderr, exit.code))
-            }
-        })
+        if got.unusable {
+            return Err(gone("the gateway is not ready"));
+        }
+        if exit.code != Some(0) {
+            return Err(gone(reason(&exit.stderr, exit.code)));
+        }
+        Ok(got)
     }
 
-    /// Dial the gateway of the set-up server `id` through its forward, with a ticket of its own. A host key that changed or
-    /// a key refused is `hx.places.refused` (the link parks), anything else `hx.places.unreachable`.
+    /// Where the gateway listens, with no ticket asked for.
+    async fn probe(&self, server: &Server, hosts: &Path) -> Result<Gateway> {
+        let got = self.tickets(server, hosts, &[]).await?;
+        got.gateway().ok_or_else(|| gone("no gateway answered"))
+    }
+
+    /// One ticket for the one dial, and where the gateway listens now.
+    async fn mint(&self, server: &Server, hosts: &Path) -> Result<(Gateway, Ticket)> {
+        let got = self.tickets(server, hosts, REQUEST).await?;
+        got.done().ok_or_else(|| gone("no ticket was given"))
+    }
+
+    /// The forward's socket to `gateway`, opened if it is not there.
+    async fn forwarded(
+        &self,
+        id: &str,
+        server: &Server,
+        hosts: &Path,
+        gateway: Gateway,
+    ) -> Result<(PathBuf, Option<u32>)> {
+        self.tunnels
+            .ensure(id, gateway, |sock| {
+                forward_args(server, hosts, sock, &gateway)
+            })
+            .await
+    }
+
+    /// Dial the gateway of the set-up server `id`: the forward is up and proven before a ticket is asked for, and the ticket
+    /// goes only into its socket. A host key that changed or a key refused parks the link (`hx.places.refused`).
     #[allow(clippy::missing_errors_doc)] // `hx.places.not_found` for a server that is not set up
     pub async fn tunnel_dial(&self, root: &Path, id: &str) -> Result<GatewayConn> {
         let server = Self::tunnel_server(root, id)?;
         self.restore_keys(root).await;
         let hosts = known_hosts(root);
         let started = std::time::Instant::now();
-        let (gateway, ticket) = self.mint(&server, &hosts).await?;
-        let local = self
-            .tunnels
-            .ensure(id, gateway, |port| {
-                forward_args(&server, &hosts, port, &gateway)
-            })
-            .await?;
-        let url = url::Url::parse(&format!("ws://127.0.0.1:{local}/api/ws"))
-            .map_err(|e| gone(&e.to_string()))?;
-        let dial = Dial {
-            url,
-            subprotocols: ticket.subprotocols(),
-            endpoint: EndpointInfo::default(),
-            remote: None,
+        let known = self.tunnels.gateway_of(id).await;
+        let gateway = match known {
+            Some(g) => g,
+            None => self.probe(&server, &hosts).await?,
         };
+        let mut fwd = self.forwarded(id, &server, &hosts, gateway).await?;
+        let (now, ticket) = self.mint(&server, &hosts).await?;
+        if now != gateway {
+            // the gateway moved since the forward was made: a forward to where it is now, and the ticket goes there
+            fwd = self.forwarded(id, &server, &hosts, now).await?;
+        }
         let limits = &self.tunnels.limits;
-        let mut conn = ws::dial(&dial, limits.max_inbound_frame, limits.cli_timeout).await?;
+        let (sock, pid) = fwd;
+        let mut conn = uds::dial(
+            &sock,
+            pid,
+            &ticket,
+            limits.max_inbound_frame,
+            limits.cli_timeout,
+        )
+        .await?;
         conn.attach = started.elapsed();
         Ok(conn)
     }

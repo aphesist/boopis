@@ -61,8 +61,6 @@ pub fn on(window: &tauri::Window, event: &tauri::WindowEvent) {
 pub fn gone(state: &commands::AppState) {
     crate::dictation::stop_for_window(&state.dictation);
     state.places.screens().stop_all();
-    // the forwards to servers that boopis set up end with the app, for a moment at most
-    tauri::async_runtime::block_on(state.places.shutdown(std::time::Duration::from_secs(4)));
 }
 
 /// The app is closing: the same, for good.
@@ -76,6 +74,13 @@ pub fn exit(state: &commands::AppState) {
             .give_back_all(std::time::Duration::from_secs(4)),
     );
     state.places.screens().stop_all();
+    // every way of quitting ends here: the forwards end, waited for a moment at most
+    let (places, done) = (state.places.clone(), std::sync::mpsc::channel::<()>());
+    tauri::async_runtime::spawn(async move {
+        places.shutdown(std::time::Duration::from_secs(4)).await;
+        let _ = done.0.send(());
+    });
+    let _ = done.1.recv_timeout(std::time::Duration::from_secs(5));
 }
 
 /// boopis was launched again while it runs: its window comes forward and no second app starts (B28; the second

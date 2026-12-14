@@ -113,6 +113,7 @@ pub fn compare(a: &str, b: &str) -> Option<Ordering> {
     Some(x.cmp(&y))
 }
 
+mod guard;
 mod wire;
 pub use wire::{Servers, Stored, Wire, read_roster};
 
@@ -222,7 +223,8 @@ pub fn resolver(
     Arc::new(move |id| {
         let root = supervisor.environment().hermes_root();
         let own = places.engine_endpoint(&root, id, &limits);
-        own.or_else(|| places.tunnel_endpoint(&root, id))
+        let inner = own.or_else(|| places.tunnel_endpoint(&root, id))?;
+        Some(guard::Guarded::wrap(places.clone(), root, id, inner))
     })
 }
 

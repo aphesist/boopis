@@ -77,6 +77,12 @@ impl Reading {
         }
     }
 
+    /// The gateway the hello named, when it is a usable one.
+    #[must_use]
+    pub fn gateway(&self) -> Option<Gateway> {
+        self.gateway.filter(|_| !self.unusable)
+    }
+
     /// The gateway and its one ticket, when both came.
     #[must_use]
     pub fn done(self) -> Option<(Gateway, Ticket)> {

@@ -102,7 +102,10 @@ fn serves_the_protocol(
     }
 }
 
-fn conn_of<S>(ws: tokio_tungstenite::WebSocketStream<S>, started: std::time::Instant) -> GatewayConn
+pub(crate) fn conn_of<S>(
+    ws: tokio_tungstenite::WebSocketStream<S>,
+    started: std::time::Instant,
+) -> GatewayConn
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
 {

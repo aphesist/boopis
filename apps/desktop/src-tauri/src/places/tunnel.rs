@@ -1,13 +1,17 @@
-//! The tunnel to a set-up server's gateway (spec 2c): `ssh -L` from a free loopback port here to the gateway's loopback port.
+//! The tunnel to a set-up server's gateway (spec 2c): `ssh -L` from a socket in a private folder here to the gateway's loopback port.
 //! Started when a link dials, let go on remove, on a new setup and at exit; the hub's backoff redials it.
 
 mod args;
 mod dial;
+mod dir;
 mod proc;
 mod roster;
 mod ticket;
+mod uds;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -28,8 +32,10 @@ const ROSTER_FRESH: Duration = Duration::from_secs(30);
 
 struct Live {
     gateway: Gateway,
-    local: u16,
+    sock: PathBuf,
     open: Box<dyn Open>,
+    /// Removed with the forward, after it is closed.
+    _dir: dir::PrivateDir,
 }
 
 type Slot = Arc<tokio::sync::Mutex<Option<Live>>>;
@@ -40,6 +46,8 @@ pub struct Tunnels {
     limits: Limits,
     slots: Mutex<HashMap<String, Slot>>,
     rosters: Mutex<HashMap<String, (Instant, Value)>>,
+    /// The app is quitting: no forward is opened any more.
+    closing: AtomicBool,
 }
 
 impl Tunnels {
@@ -51,6 +59,7 @@ impl Tunnels {
             limits,
             slots: Mutex::default(),
             rosters: Mutex::default(),
+            closing: AtomicBool::new(false),
         }
     }
 
@@ -59,38 +68,62 @@ impl Tunnels {
         slots.entry(id.to_owned()).or_default().clone()
     }
 
-    /// The local port that leads to `gateway` on `id`: the forward while it lives and leads there, else a new one.
-    /// `args` builds the `ssh` arguments for a port.
+    /// The gateway the live forward of `id` leads to, when it lives.
+    pub async fn gateway_of(&self, id: &str) -> Option<Gateway> {
+        let slot = self.slots.lock().ok()?.get(id).cloned()?;
+        let mut live = slot.lock().await;
+        let l = live.as_mut()?;
+        l.open.alive().then_some(l.gateway)
+    }
+
+    /// The socket that leads to `gateway` on `id`, and the process that listens on it: the forward while it lives and leads there, else a new one. `args` builds
+    /// the `ssh` arguments for a socket path.
     #[allow(clippy::missing_errors_doc)] // `hx.places.unreachable`, the reason kept for Diagnostics
     pub async fn ensure(
         &self,
         id: &str,
         gateway: Gateway,
-        args: impl Fn(u16) -> Vec<String> + Send,
-    ) -> Result<u16> {
+        args: impl Fn(&std::path::Path) -> Vec<String> + Send,
+    ) -> Result<(PathBuf, Option<u32>)> {
         let slot = self.slot(id);
         let mut live = slot.lock().await;
+        let listed = self
+            .slots
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(id)
+            .is_some_and(|s| Arc::ptr_eq(s, &slot));
+        if self.closing.load(Ordering::SeqCst) || !listed {
+            return Err(gone("the server was let go or the app is quitting"));
+        }
         if let Some(l) = live.as_mut()
             && l.gateway == gateway
             && l.open.alive()
         {
-            return Ok(l.local);
+            return Ok((l.sock.clone(), l.open.pid()));
         }
         if let Some(old) = live.take() {
             old.open.close(STOP_WAIT).await;
         }
-        let local = free_port().map_err(|e| gone(&format!("no free port: {e}")))?;
+        let dir = dir::PrivateDir::new().map_err(|e| gone(&format!("no private folder: {e}")))?;
+        let sock = dir.socket();
         let open = self
             .fwd
-            .open(&args(local), local)
+            .open(&args(&sock), &sock)
             .await
             .map_err(|why| gone(&why))?;
+        if self.closing.load(Ordering::SeqCst) {
+            open.close(STOP_WAIT).await;
+            return Err(gone("the app is quitting"));
+        }
+        let pid = open.pid();
         *live = Some(Live {
             gateway,
-            local,
+            sock: sock.clone(),
             open,
+            _dir: dir,
         });
-        Ok(local)
+        Ok((sock, pid))
     }
 
     /// Let go of the forward of `id` and of what was read through it, waiting at most [`STOP_WAIT`] for it.
@@ -112,8 +145,9 @@ impl Tunnels {
         }
     }
 
-    /// Let go of every forward, together, within `wait` in all.
+    /// Let go of every forward, together, within `wait` in all; none is opened afterwards.
     pub async fn stop_all(&self, wait: Duration) {
+        self.closing.store(true, Ordering::SeqCst);
         let ids: Vec<String> = self
             .slots
             .lock()
@@ -138,13 +172,6 @@ impl Tunnels {
             None => false,
         }
     }
-}
-
-/// A port of 127.0.0.1 nobody holds now.
-fn free_port() -> std::io::Result<u16> {
-    Ok(std::net::TcpListener::bind(("127.0.0.1", 0))?
-        .local_addr()?
-        .port())
 }
 
 /// The server could not be reached: the sentence for the person, the raw reason for Diagnostics.

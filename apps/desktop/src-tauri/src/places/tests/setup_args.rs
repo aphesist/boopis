@@ -3,6 +3,7 @@
 use super::*;
 use crate::places::setup::{Line, Password, Progress, args, parse, plugin};
 
+const DIR: &str = "/home/adminuser/.boopis-setup.AbC123";
 const PASSWORD: &str = "hunter2-correct-horse";
 
 fn password() -> Password {
@@ -39,8 +40,8 @@ fn the_ssh_arguments_pin_the_host_key_and_forward_nothing() {
     let kh = Path::new("/kh");
     let sha = args::sha256(b"x");
     for a in [
-        args::upload_args(&s, kh, "setup.sh", &sha),
-        args::sudo_args(&s, kh, IMAGE, args::ENGINE_TAG, &sha, &sha),
+        args::upload_args(&s, kh, DIR, "setup.sh", &sha),
+        args::sudo_args(&s, kh, DIR, IMAGE, args::ENGINE_TAG, &sha, &sha),
         args::cleanup_args(&s, kh),
     ] {
         let text = a.join(" ");
@@ -63,7 +64,7 @@ fn the_ssh_arguments_pin_the_host_key_and_forward_nothing() {
         }
         assert!(!text.contains("accept-new") && !text.contains("PasswordAuthentication=yes"));
     }
-    let sudo = args::sudo_args(&s, kh, IMAGE, args::ENGINE_TAG, &sha, &sha)
+    let sudo = args::sudo_args(&s, kh, DIR, IMAGE, args::ENGINE_TAG, &sha, &sha)
         .last()
         .cloned()
         .unwrap();
@@ -80,7 +81,7 @@ fn the_ssh_arguments_pin_the_host_key_and_forward_nothing() {
     assert!(sudo.contains(&format!("--plugin-sha256 {sha}")));
     assert!(sudo.contains(&format!("--key-sha256 {sha}")));
     assert_eq!(args::ENGINE_COMMIT.len(), 40);
-    let up = args::upload_args(&s, kh, "plugin.tar", &sha)
+    let up = args::upload_args(&s, kh, DIR, "plugin.tar", &sha)
         .last()
         .cloned()
         .unwrap();
@@ -253,18 +254,19 @@ fn the_argv_the_e2e_runs_is_the_one_built_here() {
     let sha = "0".repeat(64);
     let built = serde_json::json!({
         "script_sha256": args::script_sha256(),
-        "upload": args::upload_args(&s, kh, "setup.sh", &sha),
-        "sudo": args::sudo_args(&s, kh, IMAGE, args::ENGINE_TAG, &sha, &sha),
+        "upload": args::upload_args(&s, kh, DIR, "setup.sh", &sha),
+        "sudo": args::sudo_args(&s, kh, DIR, IMAGE, args::ENGINE_TAG, &sha, &sha),
         "check": crate::places::ssh::check_args(&s, kh),
         "stopped": args::stopped_args(&s, kh),
         "cleanup": args::cleanup_args(&s, kh),
+        "mkdir": args::make_dir_args(&s, kh),
         "tickets": crate::places::tunnel::tickets_args(&s, kh),
-        "config": crate::places::tunnel::config_args(&s, kh, "approvals.mode"),
+        "config": crate::places::tunnel::config_args(&s, kh, "approvals.mode", "MARK"),
         "put": args::put_args(&s, kh, &sha),
         "forward": crate::places::tunnel::forward_args(
             &s,
             kh,
-            65534,
+            Path::new("/run/gw.sock"),
             &crate::places::tunnel::Gateway { v6: false, port: 65533 },
         ),
     });
