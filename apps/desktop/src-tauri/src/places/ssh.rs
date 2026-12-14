@@ -54,6 +54,17 @@ pub fn reason(stderr: &str, status: Option<i32>) -> &'static str {
 /// trusted host keys alone, nothing forwarded, and none of the person's config, agent or `ProxyCommand`.
 #[must_use]
 pub fn base_args(server: &Server, known_hosts: &Path) -> Vec<String> {
+    hardened(server, known_hosts, true, &[])
+}
+
+/// [`base_args`] for the tunnel: the same pinned key and hardening, but `ClearAllForwardings` left out (it would clear the `-L`
+/// of the command line too), and `extra` options before the destination.
+#[must_use]
+pub fn tunnel_base(server: &Server, known_hosts: &Path, extra: &[String]) -> Vec<String> {
+    hardened(server, known_hosts, false, extra)
+}
+
+fn hardened(server: &Server, known_hosts: &Path, clear: bool, extra: &[String]) -> Vec<String> {
     let mut args: Vec<String> = [
         "-T",
         "-a",
@@ -68,17 +79,21 @@ pub fn base_args(server: &Server, known_hosts: &Path) -> Vec<String> {
         "ConnectTimeout=10",
         "-o",
         "StrictHostKeyChecking=yes",
-        "-o",
-        "ClearAllForwardings=yes",
-        "-o",
     ]
     .into_iter()
     .map(String::from)
     .collect();
-    args.push(format!("UserKnownHostsFile={}", known_hosts.display()));
+    if clear {
+        args.extend(["-o".to_owned(), "ClearAllForwardings=yes".to_owned()]);
+    }
+    args.extend([
+        "-o".to_owned(),
+        format!("UserKnownHostsFile={}", known_hosts.display()),
+    ]);
     args.extend(["-o".to_owned(), "GlobalKnownHostsFile=/dev/null".to_owned()]);
     args.extend(["-p".to_owned(), server.port.to_string()]);
     args.extend(["-i".to_owned(), server.key.path().to_owned()]);
+    args.extend(extra.iter().cloned());
     args.push(format!("{}@{}", server.user, server.host));
     args
 }

@@ -29,12 +29,20 @@ impl Places {
         {
             self.set_setup(install::Setup::Idle);
         }
-        view(
+        let mut out = view(
             &Record::load(root),
             &self.container().await,
             &self.setup_now(),
             self.installer.plan().name(),
-        )
+        );
+        // what the plugin on a set-up server needs, from the version boopis last put there and the app's own
+        if let Some(wanted) = self.wanted() {
+            for p in out.iter_mut().filter(|p| p["set_up"] == true) {
+                let have = p["plugin"].as_str().map(str::to_owned);
+                p["needs"] = json!(super::engine::need_of(have.as_deref(), &wanted).word());
+            }
+        }
+        out
     }
 
     /// The place new bots go to now: the person's choice, else containers while a runtime answers, else this computer.

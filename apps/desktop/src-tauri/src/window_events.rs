@@ -61,6 +61,8 @@ pub fn on(window: &tauri::Window, event: &tauri::WindowEvent) {
 pub fn gone(state: &commands::AppState) {
     crate::dictation::stop_for_window(&state.dictation);
     state.places.screens().stop_all();
+    // the forwards to servers that boopis set up end with the app, for a moment at most
+    tauri::async_runtime::block_on(state.places.shutdown(std::time::Duration::from_secs(4)));
 }
 
 /// The app is closing: the same, for good.

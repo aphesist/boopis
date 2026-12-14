@@ -187,7 +187,8 @@ async fn current_and_old_plugins_say_so_and_install_changes_nothing() {
         .unwrap();
     assert_eq!(v["state"], "update");
     let e = places
-        .install_plugin(&root, "server-build-box")
+        .install_plugin(&root, "server-build-box", None)
+        .await
         .unwrap_err();
     assert_eq!(e.code(), "hx.places.refused");
     assert_eq!(

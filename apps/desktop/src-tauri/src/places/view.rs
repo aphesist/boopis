@@ -108,6 +108,12 @@ pub fn view(
             "set_up": s.set_up.is_some(),
             "bots": record.bots_on(&s.id),
         });
+        if let Some(up) = &s.set_up {
+            // a server boopis set up runs the engine: it takes bots as one that was added by its access key does
+            v["engine"] = json!(true);
+            v["hint"] = json!("Always on");
+            v["plugin"] = json!(up.plugin);
+        }
         if let Key::Made { public, .. } = &s.key {
             v["public_key"] = json!(public);
         }

@@ -40,7 +40,7 @@ pub async fn server_add_engine(
     Ok(Json(place))
 }
 
-/// Put boopis on a server, or update it: not built yet, always `hx.places.refused` (spec question 12).
+/// Put boopis on a server boopis set up, or update it there, over SSH. A server reached by access key refuses it.
 #[tauri::command]
 #[specta::specta]
 pub async fn server_install_plugin(
@@ -48,7 +48,8 @@ pub async fn server_install_plugin(
     id: String,
 ) -> std::result::Result<Json, HostError> {
     let root = state.supervisor.environment().hermes_root();
-    Ok(Json(state.places.install_plugin(&root, &id)?))
+    let bundle = state.bundle.plugin_dir.as_deref();
+    Ok(Json(state.places.install_plugin(&root, &id, bundle).await?))
 }
 
 /// Give a server whose key was refused a new one: tried, kept in the secret store, and the parked link asked to dial again.
@@ -161,6 +162,8 @@ pub async fn server_set_up(
 ) -> std::result::Result<(), HostError> {
     let password = crate::places::setup::Password::take(password)?;
     let root = state.supervisor.environment().hermes_root();
+    // a hub of an earlier setup would dial a forward that is about to go
+    state.hubs.evict_server(&id);
     Ok(state
         .places
         .set_up_server(&root, &id, password, state.bundle.plugin_dir.clone())

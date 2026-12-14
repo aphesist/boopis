@@ -96,6 +96,26 @@ pub fn clean_roster(profiles: &Value, bots: &Value) -> Value {
     json!({"profiles": keep(profiles), "bots": keep(bots)})
 }
 
+/// A server's bots over an open link: `profiles.list`, and the plugin's own records when it has any.
+pub async fn read_roster(link: &mut Link) -> Result<Value> {
+    let fail = |what: &str, code: i64, message: &str| {
+        kept(
+            Error::Bots("hx.places.unreachable", UNREACHABLE.to_owned()),
+            format!("{what}: {code} {message}"),
+        )
+    };
+    let profiles = link
+        .call_rpc("profiles.list", &json!({"include_sessions": true}))
+        .await?
+        .map_err(|f| fail("profiles.list", f.code, &f.message))?;
+    // a server with no boopis on it has no records: its bots are the engine's own, shown as they are
+    let bots = link
+        .call_rpc("plugin.boopis.bots.read", &json!({}))
+        .await?
+        .unwrap_or_else(|_| json!({"bots": []}));
+    Ok(clean_roster(&profiles["profiles"], &bots["bots"]))
+}
+
 impl Wire {
     /// Over these limits (the timeouts and the frame size of every other link).
     #[must_use]
@@ -156,22 +176,7 @@ impl Servers for Wire {
             return Ok(v);
         }
         let mut link = self.link(origin, key).await?;
-        let fail = |what: &str, code: i64, message: &str| {
-            kept(
-                Error::Bots("hx.places.unreachable", UNREACHABLE.to_owned()),
-                format!("{what}: {code} {message}"),
-            )
-        };
-        let profiles = link
-            .call_rpc("profiles.list", &json!({"include_sessions": true}))
-            .await?
-            .map_err(|f| fail("profiles.list", f.code, &f.message))?;
-        // a server with no boopis on it has no records: its bots are the engine's own, shown as they are
-        let bots = link
-            .call_rpc("plugin.boopis.bots.read", &json!({}))
-            .await?
-            .unwrap_or_else(|_| json!({"bots": []}));
-        let got = clean_roster(&profiles["profiles"], &bots["bots"]);
+        let got = read_roster(&mut link).await?;
         self.rosters.put(at, key, &got);
         Ok(got)
     }

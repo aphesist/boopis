@@ -149,3 +149,25 @@ pub fn stopped_args(server: &Server, known_hosts: &Path) -> Vec<String> {
     );
     args
 }
+
+/// Put the plugin on a set-up server as its service user (no `sudo`): the uploaded tar is checked, unpacked beside the plugin
+/// and swapped in, and the engine is told to enable it. The gateway takes it up when it next starts.
+#[must_use]
+pub fn put_args(server: &Server, known_hosts: &Path, sha: &str) -> Vec<String> {
+    let steps = [
+        "set -e; P=\"$HOME/.hermes/plugins\"; f=\"$HOME/.boopis-setup/plugin.tar\"".to_owned(),
+        format!("printf '%s  %s\\n' {sha} \"$f\" | sha256sum -c --status -"),
+        "mkdir -p \"$P\"; s=$(mktemp -d \"$P/.boopis.XXXXXX\")".to_owned(),
+        "tar -xf \"$f\" -C \"$s\" --no-same-owner --no-same-permissions && [ -f \"$s/plugin.yaml\" ] || { rm -rf \"$s\"; exit 1; }".to_owned(),
+        "rm -rf \"$P/boopis.old\"; [ ! -d \"$P/boopis\" ] || mv \"$P/boopis\" \"$P/boopis.old\"".to_owned(),
+        "mv \"$s\" \"$P/boopis\"; rm -rf \"$P/boopis.old\" \"$HOME/.boopis-setup\"".to_owned(),
+        "\"$H\" plugins enable boopis".to_owned(),
+    ];
+    let mut args = base_args(server, known_hosts);
+    args.push(format!(
+        "{} {}",
+        crate::places::tunnel::HERMES,
+        steps.join("; ")
+    ));
+    args
+}

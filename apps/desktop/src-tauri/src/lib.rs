@@ -708,10 +708,13 @@ pub fn run() {
             // Where bots work (ADR-0067): a key boopis made for a server is written again from the secret store when its
             // file went missing.
             let places = places::engine::production(secrets.clone(), app.handle().clone(), &limits);
-            {
-                let (p, root) = (places.clone(), supervisor.environment().hermes_root());
-                tauri::async_runtime::spawn(async move { p.start(&root).await });
-            }
+            let (p, root) = (places.clone(), supervisor.environment().hermes_root());
+            tauri::async_runtime::spawn(async move { p.start(&root).await });
+            let bundle = setup::install::Bundle::locate(
+                resource_dir.as_deref(),
+                exe.as_deref().and_then(std::path::Path::parent),
+            );
+            places.set_plugin_dir(bundle.plugin_dir.clone());
             app.manage(AppState {
                 places: places.clone(),
                 dictation,
@@ -736,10 +739,7 @@ pub fn run() {
                 rules: rules_host.clone(),
                 house: house.clone(),
                 store,
-                bundle: setup::install::Bundle::locate(
-                    resource_dir.as_deref(),
-                    exe.as_deref().and_then(std::path::Path::parent),
-                ),
+                bundle,
                 update_gate,
                 updating: std::sync::atomic::AtomicBool::new(false),
             });

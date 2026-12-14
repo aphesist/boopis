@@ -4,6 +4,7 @@
 pub(in crate::places) mod args;
 pub(in crate::places) mod plugin;
 pub(in crate::places) mod progress;
+pub(in crate::places) mod put;
 pub(in crate::places) mod run;
 pub(in crate::places) mod secret;
 pub(in crate::places) mod session;
@@ -110,11 +111,14 @@ impl Places {
         let tar = bundle
             .filter(|b| b.join("plugin.yaml").is_file())
             .ok_or_else(|| refused("boopis has no plugin to put on a server."))?;
+        let version = crate::setup::install::plugin_version(&tar);
         let bytes = tokio::task::spawn_blocking(move || plugin::tar_of(&tar))
             .await
             .map_err(|e| crate::error::joined(&e))?
             .map_err(|e| Error::Io(e.to_string()))?;
         self.restore_keys(root).await;
+        // a forward of an earlier setup leads nowhere any more
+        self.tunnels.stop(id).await;
         // nothing is awaited between the check and the start
         let Some(token) = self.runs.start(id) else {
             return Err(refused("A server is being set up already."));
@@ -123,7 +127,7 @@ impl Places {
         let (me, root, id) = (Arc::clone(self), root.to_owned(), id.to_owned());
         tokio::spawn(async move {
             let end = tokio::select! {
-                end = me.run_setup(&root, &server, &password, &bytes) => Some(end),
+                end = me.run_setup(&root, &server, &password, &bytes, version) => Some(end),
                 () = token.cancelled() => None,
             };
             drop(password);

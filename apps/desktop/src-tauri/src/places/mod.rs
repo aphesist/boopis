@@ -24,11 +24,13 @@ pub mod container;
 pub mod engine;
 mod form;
 pub mod install;
+mod keys;
 mod project;
 mod runtime;
 pub mod screen;
 pub mod setup;
 pub mod ssh;
+pub mod tunnel;
 mod view;
 pub use adopt::{adopt_default, follow};
 pub use form::{NewServer, check_new, id_for, split_address};
@@ -220,6 +222,9 @@ pub struct Server {
 pub struct SetUp {
     /// The engine's tag it got.
     pub engine: String,
+    /// The boopis plugin's version on the server, as boopis last put it there.
+    #[serde(default)]
+    pub plugin: Option<String>,
     /// When (RFC 3339).
     pub at: String,
 }
@@ -533,6 +538,8 @@ pub struct Places {
     servers: Arc<dyn engine::Servers>,
     remote: Arc<dyn setup::Remote>,
     runs: Arc<setup::Runs>,
+    tunnels: Arc<tunnel::Tunnels>,
+    bundle: std::sync::OnceLock<PathBuf>,
 }
 
 impl std::fmt::Debug for Places {
@@ -578,6 +585,11 @@ impl Places {
             servers: Arc::new(engine::Wire::new(crate::config::Limits::default())),
             remote: Arc::new(setup::OpenSsh),
             runs: Arc::default(),
+            tunnels: Arc::new(tunnel::Tunnels::new(
+                Arc::new(tunnel::OpenSshForward),
+                crate::config::Limits::default(),
+            )),
+            bundle: std::sync::OnceLock::new(),
         }
     }
 
@@ -707,27 +719,6 @@ impl Places {
         Ok(())
     }
 
-    /// Write again, from the secret store, every key file boopis made that is not there (deleted, or a new computer).
-    pub async fn restore_keys(&self, root: &Path) {
-        for s in Record::load(root).servers {
-            let Key::Made { path, .. } = &s.key else {
-                continue;
-            };
-            if Path::new(path).is_file() {
-                continue;
-            }
-            let (store, id) = (self.secrets.clone(), s.id.clone());
-            let got = tokio::task::spawn_blocking(move || store.get(SECRET_SERVICE, &id)).await;
-            if let Ok(Ok(Some(private))) = got {
-                if let Err(e) = boopis_hostops::write_private(Path::new(path), private.as_bytes()) {
-                    tracing::warn!(server = %s.id, error = %e.message, "a server's key file could not be written");
-                }
-            } else {
-                tracing::warn!(server = %s.id, "a server's key is not in the secret store");
-            }
-        }
-    }
-
     fn view_of(root: &Path, id: &str) -> Result<Value> {
         view(
             &Record::load(root),
@@ -827,6 +818,7 @@ impl Places {
             r.drop_place(id);
             Ok(())
         })?;
+        self.tunnels.stop(id).await;
         if let Key::Made { path, .. } = &s.key {
             let _ = std::fs::remove_file(path);
             self.delete_secret(id, id).await;

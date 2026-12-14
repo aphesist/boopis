@@ -56,7 +56,13 @@ async fn public_key(server: &Server) -> Result<String, String> {
 }
 
 impl Places {
-    async fn push(&self, server: &Server, kh: &Path, name: &str, bytes: &[u8]) -> End {
+    pub(in crate::places) async fn push(
+        &self,
+        server: &Server,
+        kh: &Path,
+        name: &str,
+        bytes: &[u8],
+    ) -> End {
         let sha = args::sha256(bytes);
         let a = args::upload_args(server, kh, name, &sha);
         match self.remote.run(&a, bytes, SHORT, &|_| {}).await {
@@ -72,6 +78,7 @@ impl Places {
         server: &Server,
         password: &Password,
         plugin_tar: &[u8],
+        version: Option<String>,
     ) -> End {
         let kh = known_hosts(root);
         // the key the person trusted, again, before anything goes up: a changed one is refused
@@ -123,7 +130,7 @@ impl Places {
             .get(&server.id)
             .map_or(Progress::IDLE, |e| e.0);
         match (exit.code, progress.state) {
-            (Some(0), "done") => self.service_user_takes_over(root, server).await,
+            (Some(0), "done") => self.service_user_takes_over(root, server, version).await,
             (Some(args::MISMATCH), _) => Err("checksum".to_owned()),
             (_, "failed") => Err(progress.reason.unwrap_or("usage").to_owned()),
             // what the server said is never kept: only what it means
@@ -132,13 +139,22 @@ impl Places {
     }
 
     /// The server is set up: from now on boopis logs in as the service user with its own key, and the test is run as that user.
-    async fn service_user_takes_over(&self, root: &Path, server: &Server) -> End {
+    async fn service_user_takes_over(
+        &self,
+        root: &Path,
+        server: &Server,
+        plugin: Option<String>,
+    ) -> End {
         let (id, engine) = (server.id.clone(), ENGINE_TAG.to_owned());
         let record = Record::update(root, |r| {
             let found = r.servers.iter_mut().find(|s| s.id == id);
             Ok(found.map(|s| {
                 args::SERVICE_USER.clone_into(&mut s.user);
-                s.set_up = Some(SetUp { engine, at: now() });
+                s.set_up = Some(SetUp {
+                    engine,
+                    plugin,
+                    at: now(),
+                });
                 s.clone()
             }))
         })

@@ -114,7 +114,7 @@ pub fn compare(a: &str, b: &str) -> Option<Ordering> {
 }
 
 mod wire;
-pub use wire::{Servers, Stored, Wire};
+pub use wire::{Servers, Stored, Wire, read_roster};
 
 /// The servers whose key was refused at the last dial: their link is parked, and their row asks for a new key.
 fn refused_set() -> std::sync::MutexGuard<'static, std::collections::BTreeSet<String>> {
@@ -221,7 +221,8 @@ pub fn resolver(
     let (places, supervisor, limits) = (places.clone(), supervisor.clone(), limits.clone());
     Arc::new(move |id| {
         let root = supervisor.environment().hermes_root();
-        places.engine_endpoint(&root, id, &limits)
+        let own = places.engine_endpoint(&root, id, &limits);
+        own.or_else(|| places.tunnel_endpoint(&root, id))
     })
 }
 
@@ -243,6 +244,10 @@ pub fn production(
         Arc::new(super::container::System),
     )
     .with_servers(Arc::new(Wire::new(limits.clone())))
+    .with_tunnels(Arc::new(super::tunnel::Tunnels::new(
+        Arc::new(super::tunnel::OpenSshForward),
+        limits.clone(),
+    )))
     .with_sink(sink);
     Arc::new(places)
 }
@@ -347,21 +352,31 @@ impl Places {
     }
 
     /// The roster of a server's bots, `{profiles, bots}` as its engine and its plugin report them.
-    pub async fn engine_roster(&self, root: &Path, id: &str) -> Result<Value> {
+    pub async fn engine_roster(self: &Arc<Self>, root: &Path, id: &str) -> Result<Value> {
         let record = Record::load(root);
-        let origin = record.engine(id).ok_or_else(not_found)?.origin()?;
+        let Some(engine) = record.engine(id) else {
+            return self.tunnel_roster(root, id).await;
+        };
+        let origin = engine.origin()?;
         let key = self.key_of(id).await?;
         self.servers.roster(&origin, &key).await
     }
 
-    /// Putting boopis on a server is not built (spec question 12): nothing changes, and the answer is always `hx.places.refused`.
-    /// The reason is kept for Diagnostics; `hx.places.not_found` for an unknown id.
-    pub fn install_plugin(&self, root: &Path, id: &str) -> Result<Value> {
+    /// Put boopis on a server, or update it there. Over SSH for a server boopis set up (the app's own plugin, copied as the setup
+    /// does); a server reached by access key has no way in for it, and nothing changes there (`hx.places.refused`).
+    pub async fn install_plugin(
+        &self,
+        root: &Path,
+        id: &str,
+        bundle: Option<&Path>,
+    ) -> Result<Value> {
+        if Self::tunnel_server(root, id).is_ok() {
+            return self.put_plugin(root, id, bundle).await;
+        }
         Record::load(root).engine(id).ok_or_else(not_found)?;
         Err(kept(
             super::refused("That place cannot take bots now."),
-            "boopis has no source to install its plugin on a server from: the engine fetches a plugin from a git address, and the \
-             placing over SSH needs a login the form does not collect (spec, phase 4 notes)",
+            "a server reached by access key has no login for boopis to put its plugin there with",
         ))
     }
 
@@ -425,10 +440,11 @@ impl Places {
     /// The H7 check (spec 2f): the server's `approvals.mode` is read, and one whose mode is `off` is refused. Failing to read it
     /// refuses too. Before a bot of the server connects.
     pub async fn engine_guard(&self, root: &Path, id: &str) -> Result<()> {
-        let origin = Record::load(root)
-            .engine(id)
-            .ok_or_else(not_found)?
-            .origin()?;
+        let record = Record::load(root);
+        let Some(engine) = record.engine(id) else {
+            return self.tunnel_guard(root, id).await;
+        };
+        let origin = engine.origin()?;
         let key = self.key_of(id).await?;
         mode_allowed(&self.servers.approvals(&origin, &key).await?)
     }
