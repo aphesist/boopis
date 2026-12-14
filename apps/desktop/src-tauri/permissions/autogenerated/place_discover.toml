@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-place-discover"
+description = "Enables the place_discover command without any pre-configured scope."
+commands.allow = ["place_discover"]
+
+[[permission]]
+identifier = "deny-place-discover"
+description = "Denies the place_discover command without any pre-configured scope."
+commands.deny = ["place_discover"]

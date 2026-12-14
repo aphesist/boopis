@@ -13,7 +13,8 @@ const rows = (html: string): string[] => [...new DOMParser().parseFromString(htm
 
 function fake(list: Place[]): { src: PlacesSource; calls: string[] } {
   const calls: string[] = [], w = store<readonly Place[]>(list), ok = (n: string) => (): Promise<void> => { calls.push(n); return Promise.resolve(); };
-  const src = { list: w, refresh: () => Promise.resolve(), setDefault: (id: string) => { calls.push('default ' + id); return Promise.resolve(); }, installRuntime: ok('install'), checkRuntime: ok('check') } as unknown as PlacesSource;
+  const src = { list: w, refresh: () => Promise.resolve(), setDefault: (id: string) => { calls.push('default ' + id); return Promise.resolve(); }, installRuntime: ok('install'), checkRuntime: ok('check'),
+    lend: (a: string) => { calls.push('lend ' + a); return Promise.resolve({ on: a === 'open', open: a === 'open', code: null, peer: null, wrong: 0, paired: null, port: null, ssh: '' }); } } as unknown as PlacesSource;
   return { src, calls };
 }
 const mount = (src: PlacesSource): HTMLElement => {
@@ -53,7 +54,7 @@ describe('This computer, in Settings', () => {
     const { src, calls } = fake([{ ...BOX, state: 'needs_runtime', installs: 'Docker' }, HERE]);
     const host = mount(src);
     host.querySelector<HTMLElement>('[data-computer="install"]')?.click();
-    expect(calls).toEqual(['install']);
+    expect(calls.filter((c) => c !== 'lend state')).toEqual(['install']);
     (src.list as unknown as { set(v: readonly Place[]): void }).set([{ ...BOX, state: 'installing', installs: 'Docker' }, HERE]);
     expect(host.querySelector('.k7-progress')).not.toBeNull();
     expect(host.querySelector('[data-computer="install"]')).toBeNull();
@@ -92,5 +93,25 @@ describe('a server you rent, in Settings', () => {
   });
   it('is never offered as a place bots start on', () => {
     expect(computerHTML([BOX, HERE, S])).toContain('build-box');
+  });
+
+  it('lists a computer of yours with its user, and offers to add one and to lend this one', () => {
+    const mini: Place = { id: 'server-mac-mini', kind: 'server', label: 'Mac mini', hint: 'kai@10.0.0.9', state: 'ok', reason: null, bots: [], fingerprint: null, publicKey: null, user: 'kai', yours: true };
+    const r = rows(computerHTML([BOX, HERE, mini]));
+    expect(r.join('|')).toMatch(/A computer of yours\s*Paired by a code\s*Add a computer of yours/);
+    expect(r.some((x) => x.startsWith('Mac mini') && x.includes('kai'))).toBe(true);
+    expect(r.join('|')).toMatch(/Other computers can send bots here\s*boopis turns on SSH/);
+    expect(r.join('|')).not.toMatch(/waking|wake/i);
+  });
+  it('opens the lend screen when the switch goes on, and turns lending off when it goes off', async () => {
+    const { src, calls } = fake([BOX, HERE]);
+    const host = mount(src);
+    const sw = host.querySelector<HTMLElement>('[data-set="computer-lend"]');
+    sw?.dispatchEvent(new CustomEvent('ui:change', { detail: { value: true }, bubbles: true }));
+    expect(document.querySelector('[data-step="lend"]')).not.toBeNull();
+    document.querySelector<HTMLElement>('.hx-add-server')?.remove();
+    sw?.dispatchEvent(new CustomEvent('ui:change', { detail: { value: false }, bubbles: true }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toContain('lend off');
   });
 });

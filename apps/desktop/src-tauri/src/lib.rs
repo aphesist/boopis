@@ -28,6 +28,7 @@ pub mod house;
 pub mod kanban;
 pub mod local;
 pub mod local_api;
+mod logging;
 pub mod migrate;
 pub mod model_names;
 pub mod onboarding;
@@ -219,6 +220,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands_server::server_roster,
             commands::bot_set_place,
             places::commands::places_set_default,
+            places::commands::place_discover,
+            places::commands::place_pair,
+            places::commands::place_lend,
             places::commands::place_install_runtime,
             places::commands::place_check_runtime,
             places::commands::bot_use_default,
@@ -259,17 +263,6 @@ pub fn export_bindings(path: &std::path::Path) -> Result<(), String> {
     specta_builder()
         .export(specta_typescript::Typescript::default(), path)
         .map_err(|e| e.to_string())
-}
-
-fn init_logging() {
-    use tracing_subscriber::EnvFilter;
-    // whisper.cpp writes a page of `info` lines each time the speech model loads (its own log, through `whisper_rs`)
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,boopis_host=info,whisper_rs=warn"));
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_writer(std::io::stderr)
-        .try_init();
 }
 
 /// What the host decides about the webview before anything starts: the renderer and the GPU (ADR-0024, ADR-0025).
@@ -356,7 +349,7 @@ pub fn run() {
         report: renderer_report,
         ..
     } = startup(true);
-    init_logging();
+    logging::init();
     migration.log();
     if !migration.refs.is_empty() {
         migrate::keychain(&secrets::Keychain, &migration.refs).log();

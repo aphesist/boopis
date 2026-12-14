@@ -51,6 +51,57 @@ pub async fn place_check_runtime(
     )))
 }
 
+/// The lent computers on this network now: `[{name, address, port}]`, after a few seconds of listening.
+#[tauri::command]
+#[specta::specta]
+pub async fn place_discover(state: State<'_, AppState>) -> std::result::Result<Json, HostError> {
+    Ok(Json(serde_json::Value::Array(
+        state.places.discover().await,
+    )))
+}
+
+/// Pair with a lent computer by the code the person typed, at `address` or the one found on the network, under `name` when the
+/// person gave one. Returns its place.
+#[tauri::command]
+#[specta::specta]
+pub async fn place_pair(
+    state: State<'_, AppState>,
+    address: Option<String>,
+    code: String,
+    name: Option<String>,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    Ok(Json(
+        state
+            .places
+            .pair(&root, address.as_deref(), &code, name.as_deref())
+            .await?,
+    ))
+}
+
+/// This computer's lend screen: `open` (the person said yes), `state`, `yes` and `no` (the codes match or not), `close` (the
+/// window), `off` (close it and take every key out). Returns `{on, open, code, peer, wrong, paired, ssh}`.
+#[tauri::command]
+#[specta::specta]
+pub async fn place_lend(
+    state: State<'_, AppState>,
+    action: String,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    let lend = state.places.lend();
+    let now = match action.as_str() {
+        "open" => lend.open(&root).await?,
+        "yes" | "no" => {
+            lend.answer(action == "yes");
+            lend.state(&root)
+        }
+        "close" => lend.close(&root, false)?,
+        "off" => lend.close(&root, true)?,
+        _ => lend.state(&root),
+    };
+    Ok(Json(now))
+}
+
 /// Put the bot `name` where new bots work, from its next new conversation, and mark it as using the default.
 #[tauri::command]
 #[specta::specta]

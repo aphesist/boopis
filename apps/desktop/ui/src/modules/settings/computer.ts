@@ -3,14 +3,18 @@
 import { kit } from '@boopis/ui';
 import type { RowOpts } from '@boopis/ui';
 import { data } from '../../data';
-import type { Place, PlacesSource } from '../../data/places';
+import type { LendState, Place, PlacesSource } from '../../data/places';
 import { actionsHTML, buttonHTML, esc, openSelect, said, section, switchHTML } from './rows';
 import { fill } from './page';
 import { openAddServer } from './computer-setup';
+import { openLend, openPair } from './computer-pair-flow';
 
 const box = (ps: readonly Place[]): Place | undefined => ps.find((p) => p.kind === 'container');
 const here = (ps: readonly Place[]): Place | undefined => ps.find((p) => p.kind === 'here');
 const servers = (ps: readonly Place[]): Place[] => ps.filter((p) => p.engine);
+const yours = (ps: readonly Place[]): Place[] => ps.filter((p) => p.yours);
+/** what this computer's own lend screen last said (read when the section is drawn, and after the person changes it) */
+let lendNow: LendState | null = null;
 const usable = (p: Place): boolean => !p.hidden && !p.engine && (p.kind === 'container' ? ['ready', 'download', 'downloading'].includes(p.state) : p.state === 'ok');
 const tint = (label: string, act: string): string => actionsHTML(buttonHTML(label, { attrs: { 'data-computer': act } }));
 
@@ -44,7 +48,7 @@ export function containersRow(c: Place): RowOpts {
 }
 
 /** the section's markup for the places the host listed */
-export function computerHTML(ps: readonly Place[]): string {
+export function computerHTML(ps: readonly Place[], lend: LendState | null = lendNow): string {
   const c = box(ps), h = here(ps);
   if (!c) return '';
   const rows: RowOpts[] = [
@@ -52,6 +56,9 @@ export function computerHTML(ps: readonly Place[]): string {
     containersRow(c),
     { label: 'A server you rent', sub: 'Always on', control: tint('Add a server', 'server') },
     ...servers(ps).map(serverRow),
+    { label: 'A computer of yours', sub: 'Paired by a code', control: tint('Add a computer of yours', 'yours') },
+    ...yours(ps).map((p): RowOpts => ({ label: p.label, ...(p.user ? { sub: p.user } : {}) })),
+    { label: 'Other computers can send bots here', sub: 'boopis turns on SSH', wrap: true, control: switchHTML('computer-lend', 'Other computers can send bots here', !!lend?.on) },
     ...(c.runtime ? [{ label: 'Container program', value: c.runtime }] : []),
     /* straight on the computer, for one where no container program answers: never offered once one does */
     ...(h && c.state !== 'ready' && c.state !== 'download' && c.state !== 'downloading'
@@ -71,6 +78,7 @@ function wire(sec: HTMLElement, src: PlacesSource): void {
     if (kind === 'install' && !act.dataset['server']) void src.installRuntime().catch(fail);
     else if (kind === 'check') void src.checkRuntime().catch(fail);
     else if (kind === 'server') openAddServer(src);
+    else if (kind === 'yours') openPair(src);
     else if (kind === 'rekey' || kind === 'install' || kind === 'update') {
       const place = src.list.get().find((p) => p.id === act.dataset['server']);
       if (place) openAddServer(src, { place, step: kind === 'rekey' ? 'key-wrong' : kind });
@@ -84,9 +92,13 @@ function wire(sec: HTMLElement, src: PlacesSource): void {
       });
     }
   });
+  const seen = (s: LendState): void => { lendNow = s; renderComputer(sec, src); };
   sec.addEventListener('ui:change', (e) => {
-    if ((e.target as HTMLElement).dataset['set'] !== 'computer-here') return;
-    void src.setDefault((e as CustomEvent<{ value: boolean }>).detail.value ? 'here' : 'auto').catch(fail);
+    const set = (e.target as HTMLElement).dataset['set'], on = (e as CustomEvent<{ value: boolean }>).detail.value;
+    if (set === 'computer-lend') {
+      if (on) openLend(src, () => { void src.lend('state').then(seen, () => undefined); });
+      else void src.lend('off').then(seen, fail);
+    } else if (set === 'computer-here') void src.setDefault(on ? 'here' : 'auto').catch(fail);
   });
 }
 
@@ -100,5 +112,6 @@ export function mountComputer(host: HTMLElement): () => void {
   wire(host, src);
   renderComputer(host, src);
   void src.refresh();
+  void src.lend('state').then((s) => { lendNow = s; renderComputer(host, src); }, () => undefined);
   return src.list.subscribe(() => { renderComputer(host, src); });
 }

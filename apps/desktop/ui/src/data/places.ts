@@ -36,7 +36,19 @@ export interface Place {
   engine?: boolean;
   /** what boopis's plugin on that server needs: `current`, `install` or `update` */
   needs?: string;
+  /** a computer of yours, paired by a code: it takes the bots' tools only (the engine stays here) */
+  yours?: boolean;
 }
+
+/** a lent computer found on the local network */
+export interface Found { name: string; address: string }
+
+/** this computer's lend screen: `open` while its window waits, `code` while one is valid (six digits), `peer` once a computer proved the code
+    and waits for the person's answer, `wrong` tries so far, `paired` the name of the computer just paired, `ssh` how turning SSH on went */
+export interface LendState { on: boolean; open: boolean; code: string | null; peer: string | null; wrong: number; paired: string | null; port: number | null; ssh: string }
+
+/** what the lend screen is told: the person said yes (opens it), the codes match (yes) or not (no), close the window, or turn lending off (every key out) */
+export type LendAction = 'open' | 'state' | 'yes' | 'no' | 'close' | 'off';
 
 /** a bare server's setup: `stage` is the row under way (`engine`, `boopis`, `docker`), `done` of `total` rows finished */
 export interface SetupState { state: 'idle' | 'running' | 'failed' | 'done'; stage: string | null; done: number; total: number }
@@ -88,6 +100,12 @@ export interface PlacesSource {
   installRuntime(): Promise<void>;
   /** look again for a container program, after the person installed or started one */
   checkRuntime(): Promise<void>;
+  /** the lent computers on this network now (the host listens a few seconds) */
+  discover(): Promise<readonly Found[]>;
+  /** pair with a lent computer by the code typed here, at `address` or the one found; `name` is what the person calls it. Resolves with its place */
+  pair(address: string | null, code: string, name: string | null): Promise<Place>;
+  /** this computer's lend screen (7b, 7d) */
+  lend(action: LendAction): Promise<LendState>;
   /** where the bot works and what it keeps */
   botState(name: string): Promise<BotPlace>;
   /** the bot works where new bots work, from its next new conversation */

@@ -670,6 +670,18 @@ export const commands = {
 	botSetPlace: (name: string, place: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("bot_set_place", { name, place }, options),
 	/**  Make `place` where new bots work; it moves no bot that works somewhere already. Returns the places. */
 	placesSetDefault: (place: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("places_set_default", { place }, options),
+	/**  The lent computers on this network now: `[{name, address, port}]`, after a few seconds of listening. */
+	placeDiscover: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_discover", undefined, options),
+	/**
+	 *  Pair with a lent computer by the code the person typed, at `address` or the one found on the network, under `name` when the
+	 *  person gave one. Returns its place.
+	 */
+	placePair: (address: string | null, code: string, name: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_pair", { address, code, name }, options),
+	/**
+	 *  This computer's lend screen: `open` (the person said yes), `state`, `yes` and `no` (the codes match or not), `close` (the
+	 *  window), `off` (close it and take every key out). Returns `{on, open, code, peer, wrong, paired, ssh}`.
+	 */
+	placeLend: (action: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_lend", { action }, options),
 	/**
 	 *  Install a container runtime when none answers (the system asks for the password); `place-changed-event` for `container`
 	 *  follows with `installing`, then `ready`, `stopped`, `restart`, `install_failed` or `manual`. Returns the places.

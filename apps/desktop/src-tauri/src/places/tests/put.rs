@@ -20,6 +20,7 @@ fn server() -> Server {
         seen: vec![],
         tested: None,
         set_up: None,
+        paired: None,
     }
 }
 

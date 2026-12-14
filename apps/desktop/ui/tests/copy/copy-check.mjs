@@ -51,6 +51,7 @@ export const ALLOW = [
   { text: 'The server answered with this key. If your host shows the same one, trust it.', why: 'story v7/bots-computer-setup 6b draws this lede word for word' },
   { text: 'The key works. To set up X, boopis needs the server\'s admin password once.', why: 'story v7/bots-computer-setup 6k draws this lede word for word (owner delegated, 13 Dec 2026)' },
   { text: 'X is ready. Its bots run there, each in its own computer.', why: 'story v7/bots-computer-setup 6h draws this lede word for word' },
+  { text: 'On another network, boopis reaches it by its address, as it reaches a server. It has to be on.', why: 'story v7/bots-computer-setup 7f draws this lede word for word (owner, 11 Dec 2026)' },
   { text: 'The server refused the key. Put it on the server for X, then test again.', why: 'story v7/bots-computer-setup 6d draws this error word for word' },
   /* the owner's call (5 December 2026): the one exception to the copy rules that is a choice, not a board's word for word; the lede keeps its " so " */
   { text: 'You’re already set up, so this takes a few seconds. One thing is new.', why: 'the owner\'s call: board O-X03 draws this lede word for word, and the owner approved it over the copy rules' }

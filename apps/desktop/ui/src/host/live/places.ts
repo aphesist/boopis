@@ -3,7 +3,7 @@
    nothing is invented: a field the host did not send is left empty. */
 import type { ProfileRow } from '../../vendor/hermes-shared/gateway-contract.generated';
 import { isArchived, type PluginBot } from './map-bots';
-import type { BotPlace, Place, PlacesSource, SetupState } from '../../data/places';
+import type { BotPlace, LendState, Place, PlacesSource, SetupState } from '../../data/places';
 import { store } from '../../data/store';
 
 type Obj = Record<string, unknown>;
@@ -34,6 +34,9 @@ export interface PlacesDeps {
   botState(name: string): Promise<unknown>;
   useDefault(name: string): Promise<unknown>;
   setProject(name: string, folder: string | null): Promise<unknown>;
+  discover(): Promise<unknown>;
+  pair(address: string | null, code: string, name: string | null): Promise<unknown>;
+  lend(action: string): Promise<unknown>;
   /** the host's place-changed event; returns how to stop listening */
   onChanged(cb: () => void): () => void;
 }
@@ -55,6 +58,7 @@ export function placeFrom(v: unknown): Place | null {
   if (o['hidden'] === true) p.hidden = true;
   for (const [k, f] of [['runtime', 'runtime'], ['installs', 'installs'], ['page', 'page']] as const) { const v = str(o[k]); if (v) p[f] = v; }
   if (o['engine'] === true) p.engine = true;
+  if (o['yours'] === true) p.yours = true;
   if (o['set_up'] === true) p.setUp = true;
   const needs = str(o['needs']);
   if (needs) p.needs = needs;
@@ -72,6 +76,12 @@ export function botPlaceFrom(v: unknown): BotPlace | null {
   const o = (v && typeof v === 'object' ? v : {}) as Obj, bot = (o['bot'] && typeof o['bot'] === 'object' ? o['bot'] : {}) as Obj;
   const place = str(bot['place']), dflt = str(o['default']);
   return place && dflt ? { default: dflt, runtime: str(o['runtime']), place, usesDefault: bot['uses_default'] === true, project: str(bot['project']) } : null;
+}
+
+/** the lend screen as the host says it; a field it did not send is empty */
+function lendFrom(v: unknown): LendState {
+  const o = (v && typeof v === 'object' ? v : {}) as Obj;
+  return { on: o['on'] === true, open: o['open'] === true, code: str(o['code']), peer: str(o['peer']), wrong: typeof o['wrong'] === 'number' ? o['wrong'] : 0, paired: str(o['paired']), port: typeof o['port'] === 'number' ? o['port'] : null, ssh: str(o['ssh']) ?? '' };
 }
 
 export function placesSource(d: PlacesDeps): PlacesSource {
@@ -158,7 +168,18 @@ export function placesSource(d: PlacesDeps): PlacesSource {
     checkRuntime: () => done(() => d.checkRuntime()),
     botState: (name) => bot(() => d.botState(name)),
     useDefault: (name) => bot(() => d.useDefault(name), true),
-    setProject: (name, folder) => bot(() => d.setProject(name, folder), true)
+    setProject: (name, folder) => bot(() => d.setProject(name, folder), true),
+    discover: async () => {
+      let got: unknown;
+      try { got = await d.discover(); } catch (e) { throw why(e); }
+      return (Array.isArray(got) ? got : []).flatMap((x) => { const o = (x && typeof x === 'object' ? x : {}) as Obj, name = str(o['name']), address = str(o['address']); return name && address ? [{ name, address }] : []; });
+    },
+    pair: (address, code, name) => one(() => d.pair(address, code, name)),
+    lend: async (action) => {
+      let got: unknown;
+      try { got = await d.lend(action); } catch (e) { throw why(e); }
+      return lendFrom(got);
+    }
   };
 }
 

@@ -18,6 +18,7 @@
 //! and says yes, and a later test that meets another key is refused.
 
 mod adopt;
+mod assign;
 mod bare;
 pub mod commands;
 pub mod container;
@@ -25,6 +26,8 @@ pub mod engine;
 mod form;
 pub mod install;
 mod keys;
+pub mod lend;
+pub mod pair;
 mod project;
 mod runtime;
 pub mod screen;
@@ -32,11 +35,13 @@ pub mod setup;
 pub mod ssh;
 pub mod tunnel;
 mod view;
+mod yours;
 pub use adopt::{adopt_default, follow};
+pub use assign::assign;
 pub use form::{NewServer, check_new, id_for, split_address};
-use project::write_volume;
 pub use project::{PROJECT_MOUNT, check_project};
 pub use view::{ContainerState, offerable, usable, view};
+pub use yours::Paired;
 #[cfg(test)]
 pub(in crate::places) mod tests;
 
@@ -48,7 +53,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use specta::Type;
 
-use crate::bots::{Engine, Layout};
+use crate::bots::Engine;
 use crate::error::{Error, Result};
 use crate::secrets::store::SecretStore;
 
@@ -72,7 +77,7 @@ pub const KEYS: &[&str] = &[
     "terminal.docker_volumes",
     "terminal.cwd",
 ];
-const SSH_KEYS: &[&str] = &[
+pub(super) const SSH_KEYS: &[&str] = &[
     "terminal.ssh_host",
     "terminal.ssh_user",
     "terminal.ssh_port",
@@ -215,6 +220,9 @@ pub struct Server {
     /// boopis set the server up (its engine, its plugin and Docker), once.
     #[serde(default)]
     pub set_up: Option<SetUp>,
+    /// It is a computer of yours, paired by a code.
+    #[serde(default)]
+    pub paired: Option<Paired>,
 }
 
 /// That a bare server was set up, and with which engine.
@@ -404,124 +412,20 @@ fn refused(message: &str) -> Error {
     Error::Bots("hx.places.refused", message.to_owned())
 }
 
-fn not_found() -> Error {
+pub(super) fn not_found() -> Error {
     Error::Bots(
         "hx.places.not_found",
         "That place is not here any more.".to_owned(),
     )
 }
 
-fn text(v: &Value) -> Option<String> {
-    v.as_str()
-        .map(str::trim)
-        .filter(|s| !s.is_empty() && !matches!(*s, "." | "auto" | "cwd"))
-        .map(str::to_owned)
-}
-
-async fn unset_present(engine: &dyn Engine, home: &Path, keys: &[&str]) -> Result<()> {
+pub(super) async fn unset_present(engine: &dyn Engine, home: &Path, keys: &[&str]) -> Result<()> {
     for key in keys {
         if engine.config_get(home, key).await?.is_some() {
             engine.config_unset(home, key).await?;
         }
     }
     Ok(())
-}
-
-/// Write the place `target` into the bot `name`'s own configuration (the keys of [`KEYS`], through the engine's
-/// `config set`/`unset` in its home) and record it. Leaving a server gives the bot back its project folder; going to one keeps
-/// it. Checks of the place (a trusted, tested server; a fetched image) are the caller's; this only refuses what is unknown.
-/// The change applies from the bot's next new conversation.
-///
-/// # Errors
-/// `hx.places.not_found` for a place that is not there; the engine's, when a key cannot be written (the record is then
-/// left as it was).
-pub async fn assign(engine: &dyn Engine, layout: &Layout, name: &str, target: &str) -> Result<()> {
-    let home = layout.home(name)?;
-    let record = Record::load(&layout.root);
-    let server = if target == HERE || target == CONTAINER {
-        None
-    } else {
-        Some(record.server(target).cloned().ok_or_else(not_found)?)
-    };
-    let was = record.bots.get(name).cloned().unwrap_or_default();
-    let mut project = None;
-    let was_server = record.server(&was.place).is_some();
-    let mut local_cwd = was.local_cwd.clone();
-    if let Some(s) = &server {
-        if !was_server {
-            local_cwd = engine
-                .config_get(&home, "terminal.cwd")
-                .await?
-                .as_ref()
-                .and_then(text);
-        }
-        engine.config_set(&home, "terminal.backend", "ssh").await?;
-        engine
-            .config_set(&home, "terminal.ssh_host", &s.host)
-            .await?;
-        engine
-            .config_set(&home, "terminal.ssh_user", &s.user)
-            .await?;
-        engine
-            .config_set(&home, "terminal.ssh_port", &s.port.to_string())
-            .await?;
-        engine
-            .config_set(&home, "terminal.ssh_key", s.key.path())
-            .await?;
-        engine.config_set(&home, "terminal.cwd", &s.folder).await?;
-        unset_present(
-            engine,
-            &home,
-            &["terminal.docker_image", "terminal.docker_volumes"],
-        )
-        .await?;
-    } else {
-        if was_server {
-            match &local_cwd {
-                Some(c) => engine.config_set(&home, "terminal.cwd", c).await?,
-                None => unset_present(engine, &home, &["terminal.cwd"]).await?,
-            }
-            local_cwd = None;
-        }
-        unset_present(engine, &home, SSH_KEYS).await?;
-        if target == CONTAINER {
-            engine
-                .config_set(&home, "terminal.backend", "docker")
-                .await?;
-            engine
-                .config_set(&home, "terminal.docker_image", IMAGE)
-                .await?;
-            // its one project folder stays through a move that keeps the container
-            project = was.project.clone().filter(|_| was.place == CONTAINER);
-            match &project {
-                Some(p) => write_volume(engine, &home, p).await?,
-                None => unset_present(engine, &home, &["terminal.docker_volumes"]).await?,
-            }
-        } else {
-            engine
-                .config_set(&home, "terminal.backend", "local")
-                .await?;
-            unset_present(
-                engine,
-                &home,
-                &["terminal.docker_image", "terminal.docker_volumes"],
-            )
-            .await?;
-        }
-    }
-
-    Record::update(&layout.root, |r| {
-        r.bots.insert(
-            name.to_owned(),
-            Assignment {
-                place: target.to_owned(),
-                local_cwd,
-                follows_default: false,
-                project,
-            },
-        );
-        Ok(())
-    })
 }
 
 /// The host's places: the record under the engine's root, the secret store for the keys boopis makes, the SSH client and
@@ -539,6 +443,7 @@ pub struct Places {
     remote: Arc<dyn setup::Remote>,
     runs: Arc<setup::Runs>,
     tunnels: Arc<tunnel::Tunnels>,
+    lend: lend::Lend,
     bundle: std::sync::OnceLock<PathBuf>,
 }
 
@@ -573,7 +478,7 @@ impl Places {
     ) -> Self {
         Self {
             secrets,
-            ssh,
+            ssh: Arc::clone(&ssh),
             screens: Arc::new(screen::Screens::new(Arc::new(screen::source::System::new(
                 Arc::clone(&containers),
             )))),
@@ -589,6 +494,7 @@ impl Places {
                 Arc::new(tunnel::OpenSshForward),
                 crate::config::Limits::default(),
             )),
+            lend: lend::Lend::new(lend::Env::system(), ssh),
             bundle: std::sync::OnceLock::new(),
         }
     }
@@ -814,6 +720,7 @@ impl Places {
                 "Bots work there. Move them first.".to_owned(),
             ));
         }
+        self.unpair(root, &s).await;
         Record::update(root, |r| {
             r.drop_place(id);
             Ok(())

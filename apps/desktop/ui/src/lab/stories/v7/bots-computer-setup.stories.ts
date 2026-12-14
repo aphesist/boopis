@@ -7,8 +7,8 @@ import type { AppCtx, State, Story } from '../../types';
 import { blur, menuAt, MOCK, node, nodes, open, showDialog, st } from '../../computer-fixtures';
 import firstRun from './first-run-app.stories';
 import { serverDialog } from '../../../modules/settings/computer-setup';
+import { pairDialog, yoursSetup, type PairValues } from '../../../modules/settings/computer-pair';
 
-const p = (text: string): string => '<p class="k7-type-s">' + text + '</p>';   /* a dialog's words, on the fields' own edge */
 const tint = (label: string, attrs?: Record<string, string>): string => kit.html.button({ label, variant: 'tint', size: 28, ...(attrs ? { attrs } : {}) });
 
 /* ───────── 5. Settings, General: the default, Docker, the way in for other computers, the three kinds of place, the computers ───────── */
@@ -91,36 +91,13 @@ const addServer = (a: Add): string => serverDialog(a, LIVE_VALUES[a], 'lab-add')
 
 /* ───────── 7. pairing a computer of yours: boopis on it sets it up, and a code both computers show confirms the pair ───────── */
 type Pair = 'wait' | 'lend' | 'code-here' | 'code-there' | 'address' | 'tailnet';
-const CODE = '<p class="k7-type-2xl k7-mono" style="text-align: center;">418 207</p>';
-const steps = (rows: { label: string; sub: string; control?: string }[]): string => kit.html.card({ rows: rows.map((r) => ({ ...r, wrap: true })) });
-const YOURS_STEPS = steps([{ label: 'Install boopis on it', sub: 'The same app as this one' }, { label: 'Choose Lend this computer', sub: 'In its first run, or in its Settings, General' }, { label: 'Check the code', sub: 'Both computers show the same one' }]);
-/* the quiet way out of waiting (owner, 11 Dec 2026): a computer of yours on another network is reached by its address, as a server is */
-const WAITING = '<div style="display: grid; justify-items: center; gap: var(--sp-2); padding-block: var(--sp-3) 0;">' + kit.html.orbit({ label: 'Waiting for it on your network' }) +
-  kit.html.button({ label: 'On another network?', variant: 'ghost', size: 28 }) + '</div>';
-function byAddress(tailnet: boolean): string {
-  return kit.html.dialog({ title: 'Add a computer of yours', id: 'lab-pair-address', scrim: false,
-    body: p('On another network, boopis reaches it by its address, as it reaches a server. It has to be on.') +
-      (tailnet ? kit.html.card({ rows: [{ label: 'mac-mini', sub: 'On your tailnet, seen through Tailscale', wrap: true, control: tint('Use it') }] }) : '') +
-      f('yname', 'Name', 'Mac mini') + f('yhost', 'Address', tailnet ? '' : '198.51.100.7', { placeholder: 'An address, or its name on your tailnet' }) +
-      p('Then both computers show a code. boopis on it shares its key once the codes match.'),
-    actions: [{ label: 'Back', variant: 'ghost' }, { label: 'Connect', variant: 'primary', ...(tailnet ? { disabled: true, tip: 'Add its address first' } : {}) }] });
-}
-function pairing(k: Pair): string {
-  if (k === 'address' || k === 'tailnet') return byAddress(k === 'tailnet');
-  if (k === 'wait') return kit.html.dialog({ title: 'Add a computer of yours', id: 'lab-pair', scrim: false,
-    body: p('A Mac mini, an old laptop: any computer of yours that stays on. boopis on it sets it up for you.') + YOURS_STEPS + WAITING,
-    actions: [{ label: 'Cancel', variant: 'ghost' }] });
-  if (k === 'lend') return kit.html.dialog({ title: 'Lend this computer', id: 'lab-lend', scrim: false,
-    body: p('Bots from your work laptop will work here. boopis will:') +
-      steps([{ label: 'Turn on SSH', sub: 'So your work laptop can reach this computer' }, { label: 'Turn on waking over the network', sub: 'So your work laptop can wake it. This computer can.' },
-        { label: 'Install Docker', sub: 'So each bot gets its own container', control: kit.html.switch({ label: 'Install Docker', checked: true }) }]) +
-      p('Your system will ask for your password.'),
-    actions: [{ label: 'Not now', variant: 'ghost' }, { label: 'Yes, lend it', variant: 'primary' }] });
-  const here = k === 'code-here';
-  return kit.html.dialog({ title: here ? 'Pair with the Mac mini?' : 'Pair with your work laptop?', id: 'lab-code', scrim: false,
-    body: p(here ? 'Check that the Mac mini shows this code too.' : 'Check that your work laptop shows this code too.') + CODE,
-    actions: [{ label: 'They don\'t match', variant: 'ghost' }, { label: 'They match', variant: 'primary' }] });
-}
+/* every state is the module's own markup (modules/settings/computer-pair.ts): the lend dialog shows only what boopis does now, SSH */
+const PAIRING: Record<Pair, { id: string; v: PairValues }> = {
+  wait: { id: 'lab-pair', v: {} }, lend: { id: 'lab-lend', v: {} },
+  'code-here': { id: 'lab-code', v: { name: 'Mac mini', code: '418207' } }, 'code-there': { id: 'lab-code', v: { peer: 'your work laptop', code: '418207' } },
+  address: { id: 'lab-pair-address', v: { name: 'Mac mini', address: '198.51.100.7' } }, tailnet: { id: 'lab-pair-address', v: { name: 'Mac mini', address: '', tailnet: 'mac-mini' } }
+};
+const pairing = (k: Pair): string => pairDialog(k, PAIRING[k].v, PAIRING[k].id);
 const dialog = (html: string) => async (c: AppCtx): Promise<void> => { await open()(c); showDialog(c, html); blur(); await c.wait(500); };
 
 /* ───────── 8. the first run's "where bots work" (owner, 11 Dec 2026): the three places as equals and Later; a pick opens its setup in place ───────── */
@@ -132,7 +109,7 @@ const FOOT = 'Change it any time in Settings, General.';
 const SETUP: Record<Kind, { ask: string; sub?: string; html: string; answers: AskAnswer[] }> = {
   here: { ask: 'Bots work here, each in a container', html: kit.html.card({ rows: [{ label: 'Containers', sub: DOCKER.missing.sub, wrap: true }] }), answers: [{ label: 'Install Docker', primary: true }, LATER] },
   server: { ask: 'A server you rent', sub: 'Bots there keep working when this computer is off.', html: ADDRESS(), answers: [{ label: 'Check', primary: true }, LATER] },
-  yours: { ask: 'A computer of yours', sub: 'A Mac mini, an old laptop: any computer of yours that stays on. boopis on it sets it up for you.', html: YOURS_STEPS + WAITING, answers: [LATER] }
+  yours: { ask: 'A computer of yours', sub: 'A Mac mini, an old laptop: any computer of yours that stays on. boopis on it sets it up for you.', html: yoursSetup(), answers: [LATER] }
 };
 /* the same Tiles as Settings, on the thread's ground as the goals' are; once one is open they sit compact, a mark beside each name, and
    pressing the open one shuts it again: the way back to the three */

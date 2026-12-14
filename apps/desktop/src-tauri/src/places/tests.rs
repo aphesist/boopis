@@ -351,6 +351,7 @@ fn the_test_logs_in_like_the_engine_against_the_trusted_keys_only() {
         seen: vec![],
         tested: None,
         set_up: None,
+        paired: None,
     };
     let args = check_args(&s, Path::new("/kh")).join(" ");
     for want in [
@@ -568,6 +569,8 @@ async fn a_new_bot_takes_the_default_once_and_the_main_bot_keeps_its_own() {
 }
 
 mod guard;
+mod lend;
+mod pair;
 #[cfg(unix)]
 mod put;
 mod runtime;
@@ -578,3 +581,4 @@ mod setup_cancel;
 mod tunnel;
 #[cfg(unix)]
 mod tunnel_guard;
+mod yours;

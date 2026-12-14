@@ -1,0 +1,177 @@
+//! A computer of yours (ADR-0067, spec 2d): pairing with a lent computer by its code, and the place it becomes, a server that
+//! takes only the bots' tools (the engine stays here). Revoking or removing it takes the key out on the other side too.
+
+use std::net::{IpAddr, SocketAddr};
+use std::path::Path;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use super::bare::gone;
+use super::lend::{Env, Lend, computer_name, keys};
+use super::pair::{self, Fail, clean, discover};
+use super::{
+    MAX_SERVERS, Places, Record, Server, id_for, known_hosts, refused, split_address, ssh,
+};
+use crate::error::Result;
+
+const LOOK: Duration = Duration::from_secs(4);
+const SEARCH: &str = "The server did not answer.";
+
+/// What pairing learned of a computer that is kept for later: its system, its adapter (for a wake) and the tag of the key on it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Paired {
+    /// `mac`, `windows` or `linux`.
+    pub os: String,
+    /// Its adapter's MAC.
+    pub mac: Option<String>,
+    /// Its network's broadcast address.
+    pub broadcast: Option<String>,
+    /// Every address it showed.
+    pub addresses: Vec<String>,
+    /// The tag of this computer's key on it, to find the line again.
+    pub tag: String,
+}
+
+fn failed(f: &Fail) -> crate::error::Error {
+    match f {
+        Fail::Wrong => refused("That code did not work."),
+        Fail::No => refused("The other computer said no."),
+        Fail::Host(m) => refused(m),
+        Fail::Refused | Fail::Channel | Fail::Bad(_) => gone(SEARCH),
+    }
+}
+
+impl Places {
+    /// The same, with another lend (the tests').
+    #[must_use]
+    pub fn with_lend(mut self, env: Env) -> Self {
+        self.lend = Lend::new(env, self.ssh.clone());
+        self
+    }
+
+    /// This computer's lend screen.
+    #[must_use]
+    pub const fn lend(&self) -> &Lend {
+        &self.lend
+    }
+
+    /// The lent computers on this network now: `[{name, address, port}]`.
+    pub async fn discover(&self) -> Vec<Value> {
+        let found = self.lend_env_discovery().browse(LOOK).await;
+        found
+            .into_iter()
+            .map(|f| json!({"name": f.name, "address": f.address.to_string(), "port": f.port}))
+            .collect()
+    }
+
+    fn lend_env_discovery(&self) -> &dyn discover::Discovery {
+        self.lend.discovery()
+    }
+
+    async fn reach(&self, address: Option<&str>) -> Result<SocketAddr> {
+        let Some(typed) = address.map(str::trim).filter(|a| !a.is_empty()) else {
+            let first = self
+                .lend_env_discovery()
+                .browse(LOOK)
+                .await
+                .into_iter()
+                .next();
+            return first
+                .map(|f| SocketAddr::new(f.address, f.port))
+                .ok_or_else(|| gone(SEARCH));
+        };
+        let (host, port) = split_address(typed)?;
+        let port = port.unwrap_or(pair::PORT);
+        let mut all = tokio::net::lookup_host((host.as_str(), port))
+            .await
+            .map_err(|_| gone(SEARCH))?;
+        all.find(SocketAddr::is_ipv4).ok_or_else(|| gone(SEARCH))
+    }
+
+    /// Pair with the lent computer at `address` (or the one found on the network) using the code the person typed. On success the
+    /// computer is a place (`server-<name>`), its host keys pinned, tested once; the view is returned.
+    #[allow(clippy::missing_errors_doc)] // `hx.places.unreachable`, `hx.places.refused` with one short line each.
+    pub async fn pair(
+        &self,
+        root: &Path,
+        address: Option<&str>,
+        typed: &str,
+        name: Option<&str>,
+    ) -> Result<Value> {
+        let name = name.map(str::trim).filter(|n| !n.is_empty());
+        if name.is_some_and(|n| n.chars().count() > 40 || n.chars().any(char::is_control)) {
+            return Err(crate::error::Error::InvalidInput(
+                "A name is a short line.".to_owned(),
+            ));
+        }
+        let code = clean(typed).ok_or_else(|| refused("That code did not work."))?;
+        if Record::load(root).servers.len() >= MAX_SERVERS {
+            return Err(refused("That is as many servers as boopis keeps."));
+        }
+        let addr = self.reach(address).await?;
+        let made = self.new_key(root).await?;
+        // the key without its comment: the lent computer takes one key and nothing else
+        let public = made["public"]
+            .as_str()
+            .unwrap_or_default()
+            .split_whitespace()
+            .take(2)
+            .collect::<Vec<_>>()
+            .join(" ");
+        let offer = match pair::connect(addr, &code, &computer_name(), &public).await {
+            Ok(o) => o,
+            Err(f) => {
+                self.drop_new_key(root);
+                return Err(failed(&f));
+            }
+        };
+        let host = addr.ip().to_string();
+        let name = name.map_or_else(|| offer.name.clone(), str::to_owned);
+        let id = id_for(&name, &Record::load(root).servers);
+        let key = self.adopt_key(root, &id).await?;
+        let tag = keys::tag_of(public.split_whitespace().nth(1).unwrap_or_default());
+        let server = Server {
+            id: id.clone(),
+            name,
+            host,
+            port: offer.port,
+            user: offer.user.clone(),
+            key,
+            folder: "~".to_owned(),
+            trusted: offer.host_keys.clone(),
+            seen: Vec::new(),
+            tested: None,
+            set_up: None,
+            paired: Some(Paired {
+                os: offer.os.clone(),
+                mac: offer.mac.clone(),
+                broadcast: offer.broadcast.map(|b| b.to_string()),
+                addresses: offer.addresses.iter().map(IpAddr::to_string).collect(),
+                tag,
+            }),
+        };
+        Record::update(root, |r| {
+            r.servers.push(server);
+            Ok(())
+        })?;
+        self.tell(&id, "untested");
+        self.test(root, &id).await
+    }
+
+    /// Take this computer's key out of the lent computer, as far as it answers: the computer was removed here. A computer
+    /// that is off keeps the key until its own person revokes it.
+    pub(super) async fn unpair(&self, root: &Path, s: &Server) {
+        let Some(p) = &s.paired else { return };
+        if !p.tag.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return;
+        }
+        let mut args = ssh::base_args(s, &known_hosts(root));
+        args.push(format!("f=\"$HOME/.ssh/authorized_keys\"; grep -v ' {}{}$' \"$f\" > \"$f.new\" && cat \"$f.new\" > \"$f\"; rm -f \"$f.new\"", keys::MARK, p.tag));
+        let _ = self
+            .remote
+            .run(&args, &[], Duration::from_secs(20), &|_| {})
+            .await;
+    }
+}

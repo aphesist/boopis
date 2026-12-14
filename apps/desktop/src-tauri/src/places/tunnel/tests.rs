@@ -19,6 +19,7 @@ fn server() -> Server {
         seen: Vec::new(),
         tested: None,
         set_up: None,
+        paired: None,
     }
 }
 

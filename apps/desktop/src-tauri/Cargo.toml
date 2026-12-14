@@ -82,6 +82,14 @@ rustls-platform-verifier = "0.7"
 # Checking the signature of OpenAI's ID token (RS256) against its published keys (the Sign in with ChatGPT program asks for
 # it). Already in the tree through rustls; Apache-2.0 and ISC.
 ring = { version = "0.17", default-features = false, features = ["std"] }
+# A computer of yours (ADR-0067, `places/pair.rs`): the code both computers show is the input to a password-authenticated key
+# exchange, SPAKE2 from RustCrypto's PAKEs (MIT or Apache-2.0; the one maintained SPAKE2 in Rust). rand_core 0.6 is the version
+# it names, for the tests' fixed random source. rcgen makes the pairing channel's self-signed certificate (it was a test crate; ring
+# only, MIT or Apache-2.0). mdns-sd advertises and finds `_boopis-pair._tcp` on the local network (MIT or Apache-2.0).
+spake2 = "0.4"
+rand_core = "0.6"
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+mdns-sd = "0.23"
 serde_norway = "0.9.42"
 # Dictation (ADR-0059): the microphone and speech to text on this computer, in a crate of its own so it builds and is tested
 # without the web view's toolkit. It brings cpal (Apache-2.0) and whisper.cpp (MIT) through whisper-rs (Unlicense).
@@ -111,7 +119,5 @@ libc = "0.2"
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
 
 [dev-dependencies]
-# A test's own certificate authority and server certificate, for the `wss` tests (never in the app).
-rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "process", "io-util", "net", "fs", "test-util"] }

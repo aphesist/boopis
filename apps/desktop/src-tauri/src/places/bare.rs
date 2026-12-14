@@ -14,7 +14,7 @@ use crate::error::{Error, Result};
 /// The file the unattached key lives in, beside the keys of servers.
 const PENDING: &str = "pending";
 
-fn gone(why: &str) -> Error {
+pub(super) fn gone(why: &str) -> Error {
     Error::Bots("hx.places.unreachable", why.to_owned())
 }
 
@@ -74,6 +74,7 @@ impl Places {
             seen,
             tested: None,
             set_up: None,
+            paired: None,
         };
         let state = server.state();
         Record::update(root, |r| {
@@ -140,7 +141,7 @@ impl Places {
     }
 
     /// The key `new_key` made becomes the server `id`'s: its file under the id, its private half in the secret store.
-    async fn adopt_key(&self, root: &Path, id: &str) -> Result<Key> {
+    pub(super) async fn adopt_key(&self, root: &Path, id: &str) -> Result<Key> {
         let from = keys_dir(root).join(PENDING);
         let read =
             |p: &Path| std::fs::read_to_string(p).map_err(|_| refused("Make the key first."));

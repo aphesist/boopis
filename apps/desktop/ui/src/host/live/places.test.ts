@@ -17,6 +17,8 @@ const deps = (o: Partial<PlacesDeps> = {}): PlacesDeps => ({
   hostKey: vi.fn(() => Promise.resolve({ host: 'vps.example.org', port: 22, fingerprint: 'SHA256:abc' })), newKey: vi.fn(() => Promise.resolve({ public: 'ssh-ed25519 AAAA boopis' })),
   addSsh: vi.fn(() => Promise.resolve(VPS)), setUp: vi.fn(() => Promise.resolve(null)), setupState: vi.fn(() => Promise.resolve({ state: 'running', stage: 'boopis', done: 1, total: 3 })), cancelSetup: vi.fn(() => Promise.resolve(null)),
   rekey: vi.fn(() => Promise.resolve(ENGINE)), serverRoster: vi.fn(() => Promise.resolve({ profiles: [{ name: 'iris' }], bots: 5 })),
+  discover: vi.fn(() => Promise.resolve([{ name: 'Mac mini', address: '192.168.1.20', port: 47077 }, { nope: 1 }])), pair: vi.fn(() => Promise.resolve({ ...VPS, id: 'server-mac-mini', label: 'Mac mini', yours: true, state: 'ok' })),
+  lend: vi.fn(() => Promise.resolve({ on: true, open: true, code: '418207', peer: null, wrong: 0, paired: null, port: 47077, ssh: 'done' })),
   onChanged: vi.fn(() => () => undefined), ...o
 });
 
@@ -110,5 +112,18 @@ describe('the places source', () => {
     const src = placesSource(deps({ setupState: () => Promise.resolve({ state: 'melting', stage: 'x', done: 'many' }) }));
     expect(await src.setupState('s')).toEqual({ state: 'idle', stage: 'x', done: 0, total: 3 });
     await expect(placesSource(deps({ hostKey: () => Promise.resolve({}) })).hostKey('h')).rejects.toThrow('did not say');
+  });
+
+  it('finds lent computers, pairs by a typed code and reads the lend screen, saying only what the host said', async () => {
+    const d = deps(), src = placesSource(d);
+    expect(await src.discover()).toEqual([{ name: 'Mac mini', address: '192.168.1.20' }]);
+    const p = await src.pair('192.168.1.20', '418207', 'Mac mini');
+    expect([p.id, p.yours]).toEqual(['server-mac-mini', true]);
+    expect(d.pair).toHaveBeenCalledWith('192.168.1.20', '418207', 'Mac mini');
+    expect(await src.lend('open')).toMatchObject({ on: true, open: true, code: '418207', peer: null, paired: null, port: 47077 });
+    expect(d.lend).toHaveBeenCalledWith('open');
+    const quiet = placesSource(deps({ lend: vi.fn(() => Promise.resolve('odd')), pair: vi.fn(() => Promise.reject({ message: 'That code did not work.' })) }));
+    expect(await quiet.lend('state')).toEqual({ on: false, open: false, code: null, peer: null, wrong: 0, paired: null, port: null, ssh: '' });
+    await expect(quiet.pair(null, '000000', null)).rejects.toThrow('That code did not work.');
   });
 });
