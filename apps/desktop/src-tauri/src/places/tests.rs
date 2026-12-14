@@ -231,6 +231,7 @@ fn form(name: &str) -> NewServer {
         user: "deploy".into(),
         key_path: None,
         folder: None,
+        ..Default::default()
     }
 }
 
@@ -349,6 +350,7 @@ fn the_test_logs_in_like_the_engine_against_the_trusted_keys_only() {
         trusted: vec![],
         seen: vec![],
         tested: None,
+        set_up: None,
     };
     let args = check_args(&s, Path::new("/kh")).join(" ");
     for want in [
@@ -567,3 +569,5 @@ async fn a_new_bot_takes_the_default_once_and_the_main_bot_keeps_its_own() {
 
 mod guard;
 mod runtime;
+mod setup;
+mod setup_args;

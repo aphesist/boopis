@@ -66,7 +66,7 @@ const SKIP_DIRS: &[&str] = &[
 /// What of a directory entry a copy takes: a directory unless it is a cache or the tests, a regular file unless it is
 /// bytecode. Links and anything else are never copied. One rule for [`copy_tree`] and [`tree_digest`], so the digest of a
 /// copy is the digest of its bundle.
-fn kept(name: &str, kind: std::fs::FileType) -> Option<bool> {
+pub(crate) fn kept(name: &str, kind: std::fs::FileType) -> Option<bool> {
     if kind.is_dir() {
         (!SKIP_DIRS.contains(&name)).then_some(true)
     } else if kind.is_file() {

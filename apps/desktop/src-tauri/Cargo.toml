@@ -56,6 +56,9 @@ subtle = "2"
 getrandom = "0.3"
 hex.workspace = true
 sha2.workspace = true
+# The admin password of a bare server (places/setup): held in a buffer that is overwritten when dropped. Already in the tree (through
+# ring and rustls); MIT or Apache-2.0.
+zeroize = "1"
 dirs = "6"
 # Unpacking the bundled Hermes runtime (ADR-0023): a .tar.zst, hashed while it is read. MIT or Apache-2.0 both; zstd-sys
 # builds the BSD-licensed C library.

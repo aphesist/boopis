@@ -105,6 +105,7 @@ pub fn view(
             "reason": s.tested.as_ref().and_then(|t| t.reason.clone()),
             "fingerprint": preferred(if s.trusted.is_empty() { &s.seen } else { &s.trusted }).and_then(HostKey::fingerprint),
             "tested_at": s.tested.as_ref().map(|t| t.at.clone()),
+            "set_up": s.set_up.is_some(),
             "bots": record.bots_on(&s.id),
         });
         if let Key::Made { public, .. } = &s.key {

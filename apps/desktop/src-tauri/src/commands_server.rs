@@ -102,3 +102,84 @@ pub async fn forget(
     state.hubs.evict_server(id);
     Ok(())
 }
+
+/// The host key the server at `address` shows (stories 6a, 6b): `{host, port, fingerprint}`. Nothing is kept.
+#[tauri::command]
+#[specta::specta]
+pub async fn server_hostkey(
+    state: State<'_, AppState>,
+    address: String,
+) -> std::result::Result<Json, HostError> {
+    Ok(Json(state.places.probe_hostkey(&address).await?))
+}
+
+/// Make the SSH key the form shows (6f) before the server is added: `{public}`.
+#[tauri::command]
+#[specta::specta]
+pub async fn server_new_key(state: State<'_, AppState>) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    Ok(Json(state.places.new_key(&root).await?))
+}
+
+/// Add a bare server over SSH with the host key the person confirmed (`fingerprint`), and the key `server_new_key` made, or a
+/// key file. Its key is trusted at once; `place_test` comes next. Returns the server's place.
+#[tauri::command]
+#[specta::specta]
+#[allow(clippy::too_many_arguments)]
+pub async fn server_add_ssh(
+    state: State<'_, AppState>,
+    name: String,
+    host: String,
+    port: Option<u16>,
+    user: String,
+    key_path: Option<String>,
+    fingerprint: String,
+    pending_key: bool,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    let new = crate::places::NewServer {
+        name,
+        host,
+        port,
+        user,
+        key_path: key_path.filter(|k| !k.trim().is_empty()),
+        fingerprint: Some(fingerprint),
+        pending_key,
+        ..Default::default()
+    };
+    Ok(Json(state.places.add_server(&root, &new).await?))
+}
+
+/// Set a bare server up (6k, 6g): the admin password is used once for this run, over the open SSH session, and never kept.
+/// Returns at once; `place-changed-event` follows, and `server_setup_state` says where it is.
+#[tauri::command]
+#[specta::specta]
+pub async fn server_set_up(
+    state: State<'_, AppState>,
+    id: String,
+    password: String,
+) -> std::result::Result<(), HostError> {
+    let password = crate::places::setup::Password::take(password)?;
+    let root = state.supervisor.environment().hermes_root();
+    Ok(state
+        .places
+        .set_up_server(&root, &id, password, state.bundle.plugin_dir.clone())
+        .await?)
+}
+
+/// Where the setup of a server is: `{state: idle|running|failed|done, stage, done, total, reason}`.
+#[tauri::command]
+#[specta::specta]
+#[allow(clippy::needless_pass_by_value)]
+#[must_use]
+pub fn server_setup_state(state: State<'_, AppState>, id: String) -> Json {
+    Json(state.places.setup_progress(&id))
+}
+
+/// Stop a setup under way (6g's Cancel).
+#[tauri::command]
+#[specta::specta]
+#[allow(clippy::needless_pass_by_value)]
+pub fn server_setup_cancel(state: State<'_, AppState>, id: String) {
+    state.places.cancel_setup(&id);
+}

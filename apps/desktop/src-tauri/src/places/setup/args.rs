@@ -1,0 +1,124 @@
+//! A bare server's setup commands, built and not run: the script and its checksum, and the `ssh` arguments. None of it is
+//! the password (that goes on the session's input, [`super::secret`]).
+
+use std::path::Path;
+
+use sha2::{Digest, Sha256};
+
+use crate::places::Server;
+use crate::places::ssh::base_args;
+
+/// The script, as this build carries it (`packaging/server/setup.sh`).
+pub const SCRIPT: &str = include_str!("../../../../../../packaging/server/setup.sh");
+
+/// Where the two files go on the server, under the login user's home, in a folder only that user reads.
+pub const DIR: &str = "$HOME/.boopis-setup";
+/// The script's name there.
+pub const SCRIPT_NAME: &str = "setup.sh";
+/// The plugin tar's name there.
+pub const PLUGIN_NAME: &str = "plugin.tar";
+/// The status `sudo`'s wrapper exits with when a checksum does not match.
+pub const MISMATCH: i32 = 66;
+
+/// The engine's tag a server gets: the one `scripts/build-runtime.sh` bundles (`HERMES_TAG`).
+pub const ENGINE_TAG: &str = "v0.23.2";
+
+/// The hex SHA-256 of `bytes`.
+#[must_use]
+pub fn sha256(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
+}
+
+/// The script's checksum.
+#[must_use]
+pub fn script_sha256() -> String {
+    sha256(SCRIPT.as_bytes())
+}
+
+/// `word` as one word for a POSIX shell (single quotes), unless it is plain already.
+fn quote(word: &str) -> String {
+    if !word.is_empty()
+        && word
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_./:=@%+,".contains(c))
+    {
+        word.to_owned()
+    } else {
+        format!("'{}'", word.replace('\'', "'\\''"))
+    }
+}
+
+/// The user names the script accepts (a lower-case login), so a refusal comes here and not after an upload.
+#[must_use]
+pub fn user_ok(user: &str) -> bool {
+    let mut chars = user.chars();
+    user.len() <= 32
+        && user != "root"
+        && chars
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
+}
+
+/// Put a file on the server: the folder is made private, standard input is written to `name`, and its checksum is checked
+/// before the command succeeds. Returns the arguments of `ssh`; the file's bytes go on its input.
+#[must_use]
+pub fn upload_args(server: &Server, known_hosts: &Path, name: &str, sha: &str) -> Vec<String> {
+    let mut args = base_args(server, known_hosts);
+    args.push(format!(
+        "umask 077 && mkdir -p {DIR} && cat > {DIR}/{name} && printf '%s  %s\\n' {sha} {DIR}/{name} | sha256sum -c --status -"
+    ));
+    args
+}
+
+/// Run the script with `sudo -S`, which reads the password from the session's input (one line) and nothing else: the checksums
+/// are checked again as the administrator, immediately before the script runs. No argument holds the password.
+#[must_use]
+pub fn sudo_args(
+    server: &Server,
+    known_hosts: &Path,
+    image: &str,
+    tag: &str,
+    plugin_sha: &str,
+) -> Vec<String> {
+    let script = format!("{DIR}/{SCRIPT_NAME}");
+    let tar = format!("{DIR}/{PLUGIN_NAME}");
+    let wrapper = format!(
+        "sum=$1; file=$2; shift 2; printf '%s  %s\\n' \"$sum\" \"$file\" | sha256sum -c --status - || exit {MISMATCH}; exec bash \"$file\" \"$@\""
+    );
+    let mut args = base_args(server, known_hosts);
+    let words = [
+        "sudo".to_owned(),
+        "-S".to_owned(),
+        "-p".to_owned(),
+        quote(""),
+        "-k".to_owned(),
+        "sh".to_owned(),
+        "-c".to_owned(),
+        quote(&wrapper),
+        "sh".to_owned(),
+        script_sha256(),
+        script,
+        "--user".to_owned(),
+        quote(&server.user),
+        "--tag".to_owned(),
+        quote(tag),
+        "--image".to_owned(),
+        quote(image),
+        "--plugin-tar".to_owned(),
+        tar,
+        "--plugin-sha256".to_owned(),
+        plugin_sha.to_owned(),
+    ];
+    // `$HOME` is read by the login shell, before sudo; the rest is plain words
+    args.push(words.join(" "));
+    args
+}
+
+/// Take the two files away again (best effort, no password).
+#[must_use]
+pub fn cleanup_args(server: &Server, known_hosts: &Path) -> Vec<String> {
+    let mut args = base_args(server, known_hosts);
+    args.push(format!("rm -rf {DIR}"));
+    args
+}

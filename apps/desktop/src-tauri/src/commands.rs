@@ -2768,7 +2768,6 @@ pub async fn places_list(state: State<'_, AppState>) -> std::result::Result<Json
 /// Add a server bots may work on, over SSH. No `key_path`: boopis makes a key, keeps it in the secret store and returns its
 /// `public_key` to copy into the server's `authorized_keys`. Its host key is read and shown (`fingerprint`), trusted only by
 /// `place_trust_hostkey`. Returns the server's place.
-///
 /// Errors: `hx.invalid_params`, `hx.places.unreachable`, `hx.places.refused`.
 #[tauri::command]
 #[specta::specta]
@@ -2789,6 +2788,7 @@ pub async fn place_add_server(
         user,
         key_path: key_path.filter(|k| !k.trim().is_empty()),
         folder: folder.filter(|f| !f.trim().is_empty()),
+        ..Default::default()
     };
     Ok(Json(state.places.add_server(&root, &new).await?))
 }

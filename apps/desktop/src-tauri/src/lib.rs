@@ -207,6 +207,12 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::place_test,
             commands::place_remove,
             commands_server::server_check,
+            commands_server::server_hostkey,
+            commands_server::server_new_key,
+            commands_server::server_add_ssh,
+            commands_server::server_set_up,
+            commands_server::server_setup_state,
+            commands_server::server_setup_cancel,
             commands_server::server_add_engine,
             commands_server::server_install_plugin,
             commands_server::server_rekey,
@@ -503,8 +509,8 @@ pub fn run() {
             if let Some(plan) = &plan {
                 migrate::engine_home(
                     &plan.data_dir,
-                    &|old| engine_answers(old),
-                    &|old| stop_engine(plan, old, &limits),
+                    &|old| migrate::engine_answers(old),
+                    &|old| migrate::stop_engine(plan, old, &limits),
                 )
                 .log();
             }
@@ -787,54 +793,6 @@ pub fn run() {
             std::process::exit(1);
         }
     }
-}
-
-/// Whether a gateway answers on the control socket of `home` (the one-time engine move asks before it renames).
-fn engine_answers(home: &std::path::Path) -> bool {
-    tauri::async_runtime::block_on(hermes::control::identify(home)).is_ok()
-}
-
-/// Stop the gateway an earlier run left serving from `home`, with the bundled launcher: this build's, or one an earlier
-/// build unpacked (they are removed only after setup succeeds). Waits until its control socket is quiet.
-fn stop_engine(
-    plan: &runtime::Plan,
-    home: &std::path::Path,
-    limits: &config::Limits,
-) -> std::result::Result<(), String> {
-    let runtimes = plan.runtimes_dir();
-    let current = plan.runtime.layout(&runtimes).hermes;
-    let relative = current
-        .strip_prefix(plan.runtime.layout(&runtimes).root)
-        .ok()
-        .map(std::path::Path::to_path_buf);
-    let mut launchers = vec![current];
-    if let (Some(rel), Ok(rd)) = (relative, std::fs::read_dir(&runtimes)) {
-        launchers.extend(rd.flatten().map(|e| e.path().join(&rel)));
-    }
-    let Some(launcher) = launchers.into_iter().find(|p| p.is_file()) else {
-        return Err("no unpacked engine to stop it with".to_owned());
-    };
-    let cli = hermes::cli::Cli::new(limits).isolated().with_env(vec![(
-        "PYTHONPYCACHEPREFIX".to_owned(),
-        plan.bundled().pycache.display().to_string(),
-    )]);
-    tauri::async_runtime::block_on(async {
-        cli.run(
-            &launcher,
-            home,
-            &["gateway", "stop", "--yes"],
-            limits.cli_timeout,
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-        let deadline = tokio::time::Instant::now() + limits.gateway_stop_wait;
-        while hermes::control::identify(home).await.is_ok()
-            && tokio::time::Instant::now() < deadline
-        {
-            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-        }
-        Ok(())
-    })
 }
 
 #[cfg(test)]

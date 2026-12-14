@@ -18,6 +18,7 @@
 //! and says yes, and a later test that meets another key is refused.
 
 mod adopt;
+mod bare;
 pub mod commands;
 pub mod container;
 pub mod engine;
@@ -26,10 +27,11 @@ pub mod install;
 mod project;
 mod runtime;
 pub mod screen;
+pub mod setup;
 pub mod ssh;
 mod view;
 pub use adopt::{adopt_default, follow};
-pub use form::{NewServer, check_new, id_for};
+pub use form::{NewServer, check_new, id_for, split_address};
 use project::write_volume;
 pub use project::{PROJECT_MOUNT, check_project};
 pub use view::{ContainerState, offerable, usable, view};
@@ -208,6 +210,18 @@ pub struct Server {
     /// The last test.
     #[serde(default)]
     pub tested: Option<Tested>,
+    /// boopis set the server up (its engine, its plugin and Docker), once.
+    #[serde(default)]
+    pub set_up: Option<SetUp>,
+}
+
+/// That a bare server was set up, and with which engine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetUp {
+    /// The engine's tag it got.
+    pub engine: String,
+    /// When (RFC 3339).
+    pub at: String,
 }
 
 impl Server {
@@ -517,6 +531,8 @@ pub struct Places {
     sink: Option<Arc<dyn Fn(PlaceChangedEvent) + Send + Sync>>,
     screens: Arc<screen::Screens>,
     servers: Arc<dyn engine::Servers>,
+    remote: Arc<dyn setup::Remote>,
+    runs: Arc<setup::Runs>,
 }
 
 impl std::fmt::Debug for Places {
@@ -560,6 +576,8 @@ impl Places {
             setup: Arc::default(),
             sink: None,
             servers: Arc::new(engine::Wire::new(crate::config::Limits::default())),
+            remote: Arc::new(setup::OpenSsh),
+            runs: Arc::default(),
         }
     }
 
@@ -687,90 +705,6 @@ impl Places {
             }
         });
         Ok(())
-    }
-
-    /// Add a server: checked, its host keys read (shown for the person's yes, not yet trusted), and a key made when the
-    /// person named none (its public half in the answer, to copy into the server's `authorized_keys`). Returns its view.
-    ///
-    /// # Errors
-    /// `hx.invalid_params` for the form; `hx.places.unreachable` when its keys cannot be read; `hx.places.refused` when a
-    /// key cannot be made or kept.
-    pub async fn add_server(&self, root: &Path, new: &NewServer) -> Result<Value> {
-        check_new(new)?;
-        let host = new.host.trim().to_owned();
-        let port = new.port.unwrap_or(22);
-        let seen = parse_scan(&self.ssh.scan(&host, port).await.map_err(|_| {
-            Error::Bots(
-                "hx.places.unreachable",
-                "The server did not answer.".to_owned(),
-            )
-        })?);
-        if seen.is_empty() {
-            return Err(Error::Bots(
-                "hx.places.unreachable",
-                "The server sent no key.".to_owned(),
-            ));
-        }
-        let record = Record::load(root);
-        if record.servers.len() >= MAX_SERVERS {
-            return Err(refused("That is as many servers as boopis keeps."));
-        }
-        let id = id_for(&new.name, &record.servers);
-        let key = match &new.key_path {
-            Some(p) => Key::File {
-                path: p.trim().to_owned(),
-            },
-            None => self.make_key(root, &id).await?,
-        };
-        let server = Server {
-            id: id.clone(),
-            name: new.name.trim().to_owned(),
-            host,
-            port,
-            user: new.user.trim().to_owned(),
-            key,
-            folder: new
-                .folder
-                .as_deref()
-                .map_or_else(|| "~".to_owned(), |f| f.trim().to_owned()),
-            trusted: Vec::new(),
-            seen,
-            tested: None,
-        };
-        Record::update(root, |r| {
-            r.servers.push(server);
-            Ok(())
-        })?;
-        self.tell(&id, "untrusted");
-        Self::view_of(root, &id)
-    }
-
-    async fn make_key(&self, root: &Path, id: &str) -> Result<Key> {
-        let dir = keys_dir(root);
-        private_dir(&dir)?;
-        let path = dir.join(id);
-        let _ = std::fs::remove_file(&path);
-        let _ = std::fs::remove_file(path.with_extension("pub"));
-        let public = self
-            .ssh
-            .keygen(&path, "boopis")
-            .await
-            .map_err(|_| refused("boopis could not make a key."))?;
-        let private = std::fs::read_to_string(&path).map_err(|e| Error::Io(e.to_string()))?;
-        let _ = std::fs::remove_file(path.with_extension("pub"));
-        let (store, account) = (self.secrets.clone(), id.to_owned());
-        let kept =
-            tokio::task::spawn_blocking(move || store.set(SECRET_SERVICE, &account, &private))
-                .await
-                .map_err(|e| crate::error::joined(&e))?;
-        if let Err(e) = kept {
-            let _ = std::fs::remove_file(&path);
-            return Err(e);
-        }
-        Ok(Key::Made {
-            path: path.to_string_lossy().into_owned(),
-            public: public.trim().to_owned(),
-        })
     }
 
     /// Write again, from the secret store, every key file boopis made that is not there (deleted, or a new computer).

@@ -23,6 +23,36 @@ pub struct NewServer {
     pub key_path: Option<String>,
     /// The folder bots work in there (`~` when none).
     pub folder: Option<String>,
+    /// The fingerprint of the host key the person confirmed (`SHA256:...`): the server must still show it, and it is trusted.
+    #[serde(default)]
+    pub fingerprint: Option<String>,
+    /// Use the key `new_key` made (its public half was shown), not a new one.
+    #[serde(default)]
+    pub pending_key: bool,
+}
+
+/// An address the person typed, as a host and a port: `host` or `host:port`.
+#[allow(clippy::missing_errors_doc)] // `InvalidInput`: "That host is not a name or an address."
+pub fn split_address(address: &str) -> Result<(String, Option<u16>)> {
+    let a = address.trim();
+    let (host, port) = match a.rsplit_once(':') {
+        Some((h, p))
+            if !h.contains(':') && !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()) =>
+        {
+            (h, Some(p.parse::<u16>().ok().filter(|p| *p != 0)))
+        }
+        _ => (a, None),
+    };
+    let ok = plain(host, 253, |c| {
+        c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')
+    });
+    match (ok, port) {
+        (true, Some(None)) | (false, _) => Err(Error::InvalidInput(
+            "That host is not a name or an address.".to_owned(),
+        )),
+        (true, Some(Some(p))) => Ok((host.to_owned(), Some(p))),
+        (true, None) => Ok((host.to_owned(), None)),
+    }
 }
 
 fn plain(s: &str, max: usize, ok: impl Fn(char) -> bool) -> bool {

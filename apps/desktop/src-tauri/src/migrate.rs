@@ -396,3 +396,53 @@ pub fn engine_home(
 
 #[cfg(test)]
 mod tests;
+
+/// Whether a gateway answers on the control socket of `home` (the one-time engine move asks before it renames).
+pub(crate) fn engine_answers(home: &std::path::Path) -> bool {
+    tauri::async_runtime::block_on(crate::hermes::control::identify(home)).is_ok()
+}
+
+/// Stop the gateway an earlier run left serving from `home`, with the bundled launcher: this build's, or one an earlier
+/// build unpacked (they are removed only after setup succeeds). Waits until its control socket is quiet.
+pub(crate) fn stop_engine(
+    plan: &crate::runtime::Plan,
+    home: &std::path::Path,
+    limits: &crate::config::Limits,
+) -> std::result::Result<(), String> {
+    let runtimes = plan.runtimes_dir();
+    let current = plan.runtime.layout(&runtimes).hermes;
+    let relative = current
+        .strip_prefix(plan.runtime.layout(&runtimes).root)
+        .ok()
+        .map(std::path::Path::to_path_buf);
+    let mut launchers = vec![current];
+    if let (Some(rel), Ok(rd)) = (relative, std::fs::read_dir(&runtimes)) {
+        launchers.extend(rd.flatten().map(|e| e.path().join(&rel)));
+    }
+    let Some(launcher) = launchers.into_iter().find(|p| p.is_file()) else {
+        return Err("no unpacked engine to stop it with".to_owned());
+    };
+    let cli = crate::hermes::cli::Cli::new(limits)
+        .isolated()
+        .with_env(vec![(
+            "PYTHONPYCACHEPREFIX".to_owned(),
+            plan.bundled().pycache.display().to_string(),
+        )]);
+    tauri::async_runtime::block_on(async {
+        cli.run(
+            &launcher,
+            home,
+            &["gateway", "stop", "--yes"],
+            limits.cli_timeout,
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+        let deadline = tokio::time::Instant::now() + limits.gateway_stop_wait;
+        while crate::hermes::control::identify(home).await.is_ok()
+            && tokio::time::Instant::now() < deadline
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+        Ok(())
+    })
+}

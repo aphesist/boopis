@@ -50,17 +50,20 @@ pub fn reason(stderr: &str, status: Option<i32>) -> &'static str {
     }
 }
 
-/// The arguments of the test's `ssh`: the engine's own options (`tools/environments/ssh.py`: `BatchMode=yes`,
-/// `ConnectTimeout=10`, `-p`, `-i`), with the host key checked against boopis's trusted keys alone.
+/// The options every `ssh` of a server place starts with: the engine's own (`tools/environments/ssh.py`: `BatchMode=yes`,
+/// `ConnectTimeout=10`, `-p`, `-i`), the host key checked against boopis's trusted keys alone, and nothing forwarded.
 #[must_use]
-pub fn check_args(server: &Server, known_hosts: &Path) -> Vec<String> {
+pub fn base_args(server: &Server, known_hosts: &Path) -> Vec<String> {
     let mut args: Vec<String> = [
+        "-T",
         "-o",
         "BatchMode=yes",
         "-o",
         "ConnectTimeout=10",
         "-o",
         "StrictHostKeyChecking=yes",
+        "-o",
+        "ClearAllForwardings=yes",
         "-o",
     ]
     .into_iter()
@@ -71,6 +74,13 @@ pub fn check_args(server: &Server, known_hosts: &Path) -> Vec<String> {
     args.extend(["-p".to_owned(), server.port.to_string()]);
     args.extend(["-i".to_owned(), server.key.path().to_owned()]);
     args.push(format!("{}@{}", server.user, server.host));
+    args
+}
+
+/// The arguments of the test's `ssh`: [`base_args`] and a command that only needs `bash` there.
+#[must_use]
+pub fn check_args(server: &Server, known_hosts: &Path) -> Vec<String> {
+    let mut args = base_args(server, known_hosts);
     args.push(format!("command -v bash >/dev/null 2>&1 || exit {NO_BASH}"));
     args
 }
