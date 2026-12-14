@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..policy.data import Defaults
-from ..policy.rules import Match, match_rule, parse_rule
+from ..policy.rules import Match, in_workspace, match_rule, parse_rule
 from ..policy.types import Decision, SessionPolicy, ToolCall, block
 from ..util.log import get_logger
 from . import prefilter
@@ -207,7 +207,9 @@ def _facts(call: ToolCall, session: SessionPolicy, reading: prefilter.Reading) -
         "bot": session.bot.name if session.bot is not None else "",
         "workspace": session.cwd,
         "kinds": sorted(reading.kinds),
-        "paths": [{"path": p.absolute, "inside_workspace": p.relative is not None} for p in reading.paths[:40]],
+        "paths": [
+            {"path": p.absolute, "inside_workspace": in_workspace(p, session.mounts)} for p in reading.paths[:40]
+        ],
         "programs": sorted({c[0] for c in reading.commands if c})[:40],
         "tool": call.tool,
     }

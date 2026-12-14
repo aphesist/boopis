@@ -156,6 +156,8 @@
     "allow-server-roster",
     "allow-bot-set-place",
     "allow-places-set-default",
+    "allow-places-bots-on",
+    "allow-places-move-bots",
     "allow-place-discover",
     "allow-place-pair",
     "allow-place-lend",

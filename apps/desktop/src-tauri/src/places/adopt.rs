@@ -1,8 +1,11 @@
 //! Where a bot made just now works.
 
 use super::{Assignment, CONTAINER, HERE, Record, assign, container};
+
+mod moves;
 use crate::bots::{Engine, Layout};
 use crate::error::Result;
+pub use moves::{Moved, bots_on, move_all};
 use std::path::Path;
 
 /// A bot made just now works where new bots work (this computer when that cannot take it), written once, marked as using

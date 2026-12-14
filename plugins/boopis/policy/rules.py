@@ -22,7 +22,7 @@ from __future__ import annotations
 import fnmatch
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from urllib.parse import urlsplit
@@ -195,6 +195,14 @@ def resolve_path(raw: str, root: str) -> ResolvedPath:
         if candidate != ".." and not candidate.startswith(".." + os.sep):
             rel = candidate.replace(os.sep, "/")
     return ResolvedPath(real.replace(os.sep, "/"), rel)
+
+
+def in_workspace(path: ResolvedPath, mounts: Sequence[str] = ()) -> bool:
+    """Whether ``path`` is in the project folder, or under a folder the bot's container mounts (``/project``). ``..`` is
+    folded first: ``/project/../etc`` is ``/etc``, outside."""
+    if path.relative is not None:
+        return True
+    return any(path.absolute == m or path.absolute.startswith(m.rstrip("/") + "/") for m in mounts)
 
 
 def path_spec_matches(spec: str, path: ResolvedPath, root: str, *, ignore_case: bool = False) -> bool:

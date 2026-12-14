@@ -149,6 +149,8 @@ const COMMANDS: &[&str] = &[
     "server_roster",
     "bot_set_place",
     "places_set_default",
+    "places_bots_on",
+    "places_move_bots",
     "place_discover",
     "place_pair",
     "place_lend",

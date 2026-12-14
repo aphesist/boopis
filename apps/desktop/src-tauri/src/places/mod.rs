@@ -35,7 +35,7 @@ pub mod ssh;
 pub mod tunnel;
 mod view;
 mod yours;
-pub use adopt::{adopt_default, follow};
+pub use adopt::{Moved, adopt_default, bots_on, follow, move_all};
 pub use assign::assign;
 pub use form::{NewServer, check_new, id_for, split_address};
 pub use project::{PROJECT_MOUNT, check_project};

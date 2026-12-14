@@ -91,13 +91,28 @@ describe('a bot\'s screen on the host', () => {
     expect(log.sent).toEqual([[1], [2], [3]]);
     s.release();
   });
-  it('starts a screen only when asked', async () => {
-    const { src, log } = rig();
-    src.open('iris');
+  it('starts the screen by itself when the container runs with no display, and reads as starting meanwhile', async () => {
+    const { src, log, say } = rig();
+    const s = src.open('iris');
     await tick();
-    expect(log.started).toEqual([]);
-    await src.start('iris');
+    expect(log.started).toEqual([]);   /* nothing is asked while the host has not found the container without a display */
+    say({ kind: 'state', shows: 'idle' });
     expect(log.started).toEqual(['iris']);
+    expect(s.shows.get()).toBe('connecting');
+    say({ kind: 'state', shows: 'connecting' });
+    say({ kind: 'state', shows: 'live' });
+    expect(s.shows.get()).toBe('live');
+    expect(log.started).toEqual(['iris']);
+    s.release();
+  });
+  it('says off when the screen could not be started', async () => {
+    const { src, say } = rig({ start: () => Promise.reject(new Error('no')) });
+    const s = src.open('iris');
+    await tick();
+    say({ kind: 'state', shows: 'idle' });
+    await tick();
+    expect(s.shows.get()).toBe('off');
+    s.release();
   });
   it('says off when there is no screen to watch, and has no picture before it is live', async () => {
     const { src } = rig({ watch: () => Promise.reject(new Error('no')) });

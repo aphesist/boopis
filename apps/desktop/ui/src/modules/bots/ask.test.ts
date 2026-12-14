@@ -16,7 +16,7 @@ function mount() {
   const log = { taken: 0, back: 0, released: 0, decided: [] as string[] };
   const control = store(false);
   const session: ScreenSession = { shows: store<'live'>('live'), control, takeOver: () => { log.taken++; control.set(true); return Promise.resolve(); }, handBack: () => { log.back++; control.set(false); return Promise.resolve(); }, snapshot: () => null, mount: () => undefined, unmount: () => undefined, release: () => { log.released++; } };
-  const screen: ScreenSource = { open: () => session, start: () => Promise.resolve() };
+  const screen: ScreenSource = { open: () => session };
   const mock = createMockProvider({ simulate: false });
   setProvider({ ...mock, screen, bots: { ...mock.bots, decide: (_b: string, id: string, a: string) => { log.decided.push(id + ':' + a); } } } as never);
   return { log, control };

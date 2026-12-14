@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from . import shellcmd
 from .data import Defaults
-from .rules import paths_of, resolve_path
+from .rules import in_workspace, paths_of, resolve_path
 from .types import Decision, SessionPolicy, ToolCall, block
 
 if TYPE_CHECKING:
@@ -188,16 +188,18 @@ def simple_commands(command: str) -> list[tuple[str, ...]]:
     return [c for c in out if c]
 
 
-def _writes_outside(call: ToolCall, defaults: Defaults, cwd: str) -> bool:
+def _writes_outside(call: ToolCall, defaults: Defaults, cwd: str, mounts: Sequence[str] = ()) -> bool:
     if call.tool not in defaults.write_tools:
         return False
     paths = paths_of(call, defaults)
     if paths is None or not cwd:
         return True  # a write whose target or workspace is unknown counts as outside (fail closed)
-    return any(resolve_path(p, cwd).relative is None for p in paths)
+    return any(not in_workspace(resolve_path(p, cwd), mounts) for p in paths)
 
 
-def categories(call: ToolCall, defaults: Defaults, cwd: str, data: TierData | None = None) -> tuple[str, ...]:
+def categories(
+    call: ToolCall, defaults: Defaults, cwd: str, data: TierData | None = None, mounts: Sequence[str] = ()
+) -> tuple[str, ...]:
     """The categories this call belongs to; ``(UNKNOWN,)`` for a tool in none that is not known to be quiet."""
     data = data or load()
     tool = call.tool
@@ -209,7 +211,7 @@ def categories(call: ToolCall, defaults: Defaults, cwd: str, data: TierData | No
             tool in c.tools
             or (c.mcp and tool.startswith(MCP_PREFIX))
             or (c.network_tools and tool in defaults.network_tools)
-            or (c.writes_outside and _writes_outside(call, defaults, cwd))
+            or (c.writes_outside and _writes_outside(call, defaults, cwd, mounts))
             or any(_matches(w, p) for w in words for p in c.commands)
         )
         if hit:
@@ -231,7 +233,7 @@ def decide(call: ToolCall, session: SessionPolicy, defaults: Defaults) -> Decisi
         return None
     data = load()  # the owner-answer guard ran before this, in step 0 (``policy.protections``)
     tiers = effective(bot, data)
-    cats = categories(call, defaults, session.cwd, data)
+    cats = categories(call, defaults, session.cwd, data, session.mounts)
     judged: list[tuple[str, str]] = [(c, tiers.get(c, "ask")) for c in cats]
     own = tool_tier(bot, call.tool)
     if own is not None:

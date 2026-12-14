@@ -670,6 +670,16 @@ export const commands = {
 	botSetPlace: (name: string, place: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("bot_set_place", { name, place }, options),
 	/**  Make `place` where new bots work; it moves no bot that works somewhere already. Returns the places. */
 	placesSetDefault: (place: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("places_set_default", { place }, options),
+	/**
+	 *  The names of the bots that work on `place` now, a bot the record does not list counting as on this computer. A change of
+	 *  the default asks about them.
+	 */
+	placesBotsOn: (place: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("places_bots_on", { place }, options),
+	/**
+	 *  Move the bots that work on `from` to `to`, each from its next conversation (one already running is not cut). A bot that cannot
+	 *  move stays where it is and is kept for Diagnostics, as all of them are when `to` cannot take bots now. Returns `{moved, left}`.
+	 */
+	placesMoveBots: (from: string, to: string, options?: InvokeOptions) => __TAURI_INVOKE<Json>("places_move_bots", { from, to }, options),
 	/**  The lent computers on this network now: `[{name, address, port}]`, after a few seconds of listening. */
 	placeDiscover: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("place_discover", undefined, options),
 	/**

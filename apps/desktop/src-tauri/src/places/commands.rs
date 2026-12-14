@@ -24,6 +24,59 @@ pub async fn places_set_default(
     )))
 }
 
+/// The names of the bots that work on `place` now, a bot the record does not list counting as on this computer. A change of
+/// the default asks about them.
+#[tauri::command]
+#[specta::specta]
+pub async fn places_bots_on(
+    state: State<'_, AppState>,
+    place: String,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    let names = bots_layout(&state).bots();
+    Ok(Json(serde_json::json!(crate::places::bots_on(
+        &crate::places::Record::load(&root),
+        &names,
+        &place
+    ))))
+}
+
+/// Move the bots that work on `from` to `to`, each from its next conversation (one already running is not cut). A bot that cannot
+/// move stays where it is and is kept for Diagnostics, as all of them are when `to` cannot take bots now. Returns `{moved, left}`.
+#[tauri::command]
+#[specta::specta]
+pub async fn places_move_bots(
+    state: State<'_, AppState>,
+    from: String,
+    to: String,
+) -> std::result::Result<Json, HostError> {
+    let root = state.supervisor.environment().hermes_root();
+    let layout = bots_layout(&state);
+    let record = crate::places::Record::load(&root);
+    let names = crate::places::bots_on(&record, &layout.bots(), &from);
+    let follows: std::collections::BTreeSet<String> = names
+        .iter()
+        .filter(|n| record.bots.get(*n).is_none_or(|a| a.follows_default))
+        .cloned()
+        .collect();
+    let ready = state.places.ready_for(&root, &to).await;
+    let done = crate::places::move_all(&names, ready, &to, |name| {
+        let (bots, layout, root, to) = (&state.bots, &layout, &root, &to);
+        let follow = follows.contains(&name);
+        async move {
+            bots.set_place(layout, &name, to).await?;
+            if follow {
+                crate::places::follow(root, &name)?;
+            }
+            Ok(())
+        }
+    })
+    .await;
+    Ok(Json(
+        serde_json::json!({"moved": done.moved, "left": done.left}),
+    ))
+}
+
 /// Install a container runtime when none answers (the system asks for the password); `place-changed-event` for `container`
 /// follows with `installing`, then `ready`, `stopped`, `restart`, `install_failed` or `manual`. Returns the places.
 #[tauri::command]

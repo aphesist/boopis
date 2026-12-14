@@ -106,8 +106,12 @@ export interface PlacesSource {
   remove(id: string, moveBots: boolean): Promise<void>;
   /** where the bot `name` works, from its next new conversation */
   setBotPlace(name: string, place: string): Promise<void>;
-  /** where new bots work; no bot is moved */
+  /** where new bots work; no bot is moved by it (`moveBots` does that, when the person says so) */
   setDefault(id: string): Promise<void>;
+  /** the names of the bots working on a place now; a bot with no record works on this computer */
+  botsOn(place: string): Promise<readonly string[]>;
+  /** move the bots working on `from` to `to`, each from its next conversation; a bot that cannot move stays where it is */
+  moveBots(from: string, to: string): Promise<void>;
   /** install a container program: the system asks for the password in its own dialog */
   installRuntime(): Promise<void>;
   /** look again for a container program, after the person installed or started one */
@@ -132,8 +136,8 @@ export interface PlacesSource {
   setProject(name: string, folder: string | null): Promise<BotPlace>;
 }
 
-/** What a bot's screen shows: the kit's Screen `shows`, and `idle` (the container runs, no screen is started: drawn as off, with a way to start it). */
-export type ScreenShows = 'live' | 'connecting' | 'idle' | 'asleep' | 'off';
+/** What a bot's screen shows: the kit's Screen `shows`. A container with no display yet reads as `connecting`: the screen starts by itself. */
+export type ScreenShows = 'live' | 'connecting' | 'asleep' | 'off';
 
 /** One bot's screen, watched: nothing reaches it until the person takes control (`takeOver`), and only while they hold it. Sessions are
     shared: the card, the details thumb and the full view of a bot hold one between them, and the host's watch ends when the last lets go. */
@@ -157,6 +161,4 @@ export interface ScreenSession {
 /** A bot's screen, for a bot whose place is the container; the desktop host's. Elsewhere there is none and nothing is drawn. */
 export interface ScreenSource {
   open(bot: string): ScreenSession;
-  /** start the bot's screen (the engine's `display.start`); only ever on the person's press */
-  start(bot: string): Promise<void>;
 }

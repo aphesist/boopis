@@ -105,18 +105,16 @@ def set_project(cli: HermesCli, name: str, folder: object) -> dict[str, Any]:
 ELSEWHERE = "This bot works elsewhere. Bring it back first."
 
 
-def backend_of(profile: Path) -> str:
-    """Where the teammate's tools run, as its configuration says (``terminal.backend``; ``local`` when unset). The host
-    writes it (``places::assign``, ADR-0067); here it is only read, with Hermes's own YAML reader. A file that cannot be
-    read says ``unknown``, which is not this computer (fail closed)."""
+def _terminal(profile: Path) -> dict[str, object] | str:
+    """The teammate's ``terminal`` table (empty when none), or ``unknown`` when the file cannot be read."""
     try:
         text = (profile / "config.yaml").read_text("utf-8")
     except FileNotFoundError:
-        return "local"
+        return {}
     except OSError:
         return "unknown"
-    if "backend" not in text:
-        return "local"
+    if "terminal" not in text:
+        return {}
     try:
         from hermes_yaml import safe_load  # pyright: ignore[reportMissingImports]  # public plugin API
 
@@ -124,8 +122,37 @@ def backend_of(profile: Path) -> str:
     except Exception:  # noqa: BLE001 - an unreadable config is not this computer
         return "unknown"
     terminal = doc.get("terminal") if isinstance(doc, dict) else None  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
-    raw = terminal.get("backend") if isinstance(terminal, dict) else None  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    return terminal if isinstance(terminal, dict) else {}  # pyright: ignore[reportUnknownVariableType]
+
+
+def backend_of(profile: Path) -> str:
+    """Where the teammate's tools run, as its configuration says (``terminal.backend``; ``local`` when unset). The host
+    writes it (``places::assign``, ADR-0067); here it is only read, with Hermes's own YAML reader. A file that cannot be
+    read says ``unknown``, which is not this computer (fail closed)."""
+    terminal = _terminal(profile)
+    if isinstance(terminal, str):
+        return terminal
+    raw = terminal.get("backend")
     return raw.strip() if isinstance(raw, str) and raw.strip() else "local"
+
+
+#: where a container bot's project folder is mounted (``places::project``); the policy counts it as workspace
+PROJECT_MOUNT = "/project"
+
+
+def mounts_of(profile: Path) -> tuple[str, ...]:
+    """``/project`` when the bot runs in a container and ``terminal.docker_volumes`` mounts a folder there, else none:
+    the paths of the container that count as its workspace. No other path does."""
+    terminal = _terminal(profile)
+    if isinstance(terminal, str) or str(terminal.get("backend", "")).strip() != "docker":
+        return ()
+    volumes = terminal.get("docker_volumes")
+    if isinstance(volumes, list):
+        for entry in volumes:  # pyright: ignore[reportUnknownVariableType]
+            parts = entry.rsplit(":", 2) if isinstance(entry, str) else []
+            if PROJECT_MOUNT in parts[1:]:
+                return (PROJECT_MOUNT,)
+    return ()
 
 
 def read_project(profile: Path) -> tuple[str | None, str | None]:

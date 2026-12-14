@@ -111,4 +111,5 @@ class SessionPolicy:
     park: Callable[..., None] | None = None  # parks a scheduled run's refused step (``rules.park``)
     approvals_problem: str = ""  # a bot profile's engine settings approve cards without a person (B47 H7): asks refuse
     careful: str = ""  # the permission step (``policy.careful``): supervised, auto_edits, auto, full; "" unset
+    mounts: tuple[str, ...] = ()  # container paths that count as the workspace (``/project``)
     surface: str = "cli"  # who opened the session: the Session tab (``session``), a bot, or anything else (``cli``)

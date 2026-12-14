@@ -6,7 +6,7 @@ import { frag } from '../../core/dom';
 import { data } from '../../data';
 import type { AskMessage } from '../../data/ask';
 import type { Bot, ScreenSession } from '../../data';
-import { face, label, openScreenView } from './screen';
+import { label, openScreenView } from './screen';
 
 const EVERY = 2000;
 const tile = '<span class="k7-ask__tile">' + icon('computer', { size: 'm', class: 'k7-ic' }) + '</span>';
@@ -39,7 +39,7 @@ export function askRow(b: Bot, m: AskMessage): HTMLElement {
   const draw = (): void => {
     const control = session?.control.get() ?? false, shows = session?.shows.get() ?? 'off';
     if (m.state === 'ended' && !control) { over = true; slot.replaceWith(folded(m)); return; }   /* handed back: the question is over, the card folds */
-    const look = shows === 'live' && picture ? { shows: 'live' as const, src: picture } : shows === 'live' ? { shows: 'connecting' as const } : face(shows);
+    const look = shows === 'live' && picture ? { shows: 'live' as const, src: picture } : { shows: shows === 'live' ? ('connecting' as const) : shows };
     const card = frag(kit.html.askCard({
       variant: 'form', state: 'needs', lead: tile, who: 'Computer', ...(control ? { word: { text: 'you\'re in control' } } : {}), ask: m.ask,
       ...(session ? { fields: kit.html.screen({ ...look, label: label(b), fit: 'card', bot: b }) } : {}), answers: askAnswers(control, !!session), attrs: { 'data-wait-key': 'ask:' + m.id }

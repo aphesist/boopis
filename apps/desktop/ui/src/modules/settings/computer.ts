@@ -7,6 +7,7 @@ import type { LendState, Place, PlacesSource } from '../../data/places';
 import { actionsHTML, buttonHTML, esc, openSelect, said, section, switchHTML } from './rows';
 import { fill } from './page';
 import { openAddServer } from './computer-setup';
+import { changeDefault } from './computer-move';
 import { openLend, openPair } from './computer-pair-flow';
 import { awakeRow, wakeNote } from './computer-awake';
 
@@ -92,7 +93,7 @@ function wire(sec: HTMLElement, src: PlacesSource): void {
       openSelect(act, {
         label: 'Where bots work', value: d?.id ?? '',
         choices: now.filter((p) => !p.hidden && (usable(p) || p.id === d?.id || p.kind === 'container')).map((p) => ({ value: p.id, label: p.label, desc: p.kind === 'container' ? 'A container for each bot' : p.hint })),
-        onPick: (id) => { void src.setDefault(id).catch(fail); }
+        onPick: (id) => { void changeDefault(src, id).catch(fail); }
       });
     }
   });
@@ -108,7 +109,7 @@ function wire(sec: HTMLElement, src: PlacesSource): void {
     } else if (set === 'computer-lend') {
       if (on) openLend(src, () => { void src.lend('state').then(seen, () => undefined); });
       else void src.lend('off').then(seen, fail);
-    } else if (set === 'computer-here') void src.setDefault(on ? 'here' : 'auto').catch(fail);
+    } else if (set === 'computer-here') void changeDefault(src, on ? 'here' : 'auto').catch(fail);
   });
 }
 

@@ -33,13 +33,12 @@ const chat = (state: Ask) => async (c: AppCtx): Promise<void> => {
 };
 
 /* ───────── 2. the Computer section of the bot's details: awake, asleep; Docker missing and boopis installing it; waking a computer of yours ───────── */
-type Place = 'server' | 'awake' | 'idle' | 'asleep' | 'docker' | 'installing' | 'installed' | 'install-failed' | 'off' | 'waking' | 'woken' | 'wake-failed';
+type Place = 'server' | 'awake' | 'asleep' | 'docker' | 'installing' | 'installed' | 'install-failed' | 'off' | 'waking' | 'woken' | 'wake-failed';
 const thumb = (o: Partial<ScreenOpts>): string => screen({ fit: 'thumb', ...o });
 const tint = (label: string): string => kit.html.button({ label, variant: 'tint', size: 28 });
 const ROWS: Record<Place, { label: string; sub: string; control: string; action?: string; after?: string }> = {
   server: { label: 'build-box', sub: 'Its own computer · Always on', control: thumb({}), action: 'opens its computer', after: note('iris keeps working while this computer is off.') },
   awake: { label: 'This computer', sub: 'Awake', control: thumb({}), action: 'opens its computer' },
-  idle: { label: 'This computer', sub: 'No screen yet', control: tint('Start it'), after: note('The screen starts when iris first uses it, or when you start it.') },
   asleep: { label: 'Mac mini', sub: 'Asleep', control: thumb({ shows: 'asleep' }), action: 'wakes it' },
   docker: { label: 'This computer', sub: 'Needs Docker', control: tint('Install Docker'), after: note('Bots here work in containers, and containers need Docker. boopis installs it; your system will ask for your password.') },
   installing: { label: 'This computer', sub: 'Installing Docker', control: thumb({ shows: 'connecting' }), after: '<div class="k7-pane__note">' + kit.html.progress({ label: 'Installing Docker', value: { read: 212, total: 540 }, caption: '212 of 540 MB' }) + '</div>' },
@@ -86,7 +85,6 @@ const story: Story = {
     '1c after Skip': st(['disabled'], chat('skipped'), 'one row; the bot carries on without it (owner, 11 Dec 2026)'),
     '1d while you are in control': st(['variant'], chat('control'), 'the card stays while the full view is open, and folds once the task is done'),
     '2a details: awake': st(['typical'], details('awake'), 'Computer: this computer, Awake, the live thumbnail; the row opens the full view'),
-    '2l details: no screen yet': st(['empty'], details('idle'), 'the container runs but no screen does: Start it starts one, never on its own'),
     '2b details: asleep': st(['variant'], details('asleep'), 'the bot asleep on the thumbnail; the row wakes it'),
     '2c details: Docker missing': st(['empty'], details('docker'), 'boopis installs Docker; the system asks for the password'),
     '2d details: installing Docker': st(['loading'], details('installing'), 'the install\'s progress'),

@@ -17,6 +17,7 @@ from typing import Any
 
 from . import hx, policy
 from ._vendor.contraprova.interfaces import TierLadder
+from .bots import engine_config
 from .bots.origin import TurnOrigin, asked_by
 from .bots.rules import BotRules, bot_name, rules_for
 from .budget.month import MonthScanner
@@ -339,7 +340,12 @@ class Runtime:
             origin=caller.state.origin,
             board_folder=self.boards() if bot is not None else None,
         )
-        base = replace(base, careful=caller.state.careful, surface=caller.state.surface)
+        base = replace(
+            base,
+            careful=caller.state.careful,
+            surface=caller.state.surface,
+            mounts=engine_config.mounts_of(self.home) if bot is not None else (),
+        )
         if caller.link is None:
             return replace(base, mode="ungoverned") if caller.state.track.active else base
         return replace(base, role="worker", ship_closed=caller.link.closed_reason())

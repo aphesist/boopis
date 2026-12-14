@@ -5,12 +5,10 @@ import { frag } from '../../core/dom';
 import { data } from '../../data';
 import type { Bot, ScreenSession, ScreenShows } from '../../data';
 
-const WORDS: Record<ScreenShows, string> = { live: 'Awake', connecting: 'Starting', idle: 'No screen yet', asleep: 'Asleep', off: 'Off' };
-/** the kit's Screen has four faces: a screen not started yet is drawn as off, and says so */
-export const face = (s: ScreenShows): { shows: 'live' | 'connecting' | 'asleep' | 'off'; note?: string } => (s === 'idle' ? { shows: 'off', note: 'No screen yet' } : { shows: s });
+const WORDS: Record<ScreenShows, string> = { live: 'Awake', connecting: 'Starting', asleep: 'Asleep', off: 'Off' };
 const EVERY = 2000;
 
-interface Held { session: ScreenSession; shows: ScreenShows; starting: boolean; picture: string | null; off: () => void; timer: ReturnType<typeof setInterval> }
+interface Held { session: ScreenSession; shows: ScreenShows; picture: string | null; off: () => void; timer: ReturnType<typeof setInterval> }
 const held = new Map<string, Held>();
 const container = new Map<string, boolean>();   /* whether a bot works in a container, as the host last said */
 let repaint: (() => void) | null = null;
@@ -27,12 +25,12 @@ function hold(b: Bot): void {
   const src = data().screen;
   if (!src || held.has(b.id)) return;
   const session = src.open(b.id);
-  const h: Held = { session, shows: session.shows.get(), starting: false, picture: null, off: () => undefined, timer: setInterval(() => {
+  const h: Held = { session, shows: session.shows.get(), picture: null, off: () => undefined, timer: setInterval(() => {
     if (document.visibilityState !== 'visible' || h.shows !== 'live') return;
     const next = session.snapshot();
     if (next !== h.picture) { h.picture = next; tell(); }
   }, EVERY) };
-  h.off = session.shows.subscribe((s) => { h.shows = s; if (s !== 'idle') h.starting = false; if (s !== 'live') h.picture = null; tell(); });
+  h.off = session.shows.subscribe((s) => { h.shows = s; if (s !== 'live') h.picture = null; tell(); });
   held.set(b.id, h);
 }
 function letGo(id: string): void {
@@ -62,7 +60,7 @@ export function frameHTML(b: Bot, fit: 'card' | 'thumb' | 'view'): string {
   const h = held.get(b.id);
   const shows: ScreenShows = h?.shows ?? 'connecting';
   const live = shows === 'live' && h?.picture;
-  const look = live ? { shows: 'live' as const } : shows === 'live' ? { shows: 'connecting' as const } : h?.starting ? { shows: 'connecting' as const } : face(shows);
+  const look = { shows: live || shows !== 'live' ? shows : ('connecting' as const) };
   return kit.html.screen({ ...look, ...(live ? { src: h.picture as string } : {}), label: label(b), fit, bot: b });
 }
 
@@ -70,20 +68,8 @@ export function frameHTML(b: Bot, fit: 'card' | 'thumb' | 'view'): string {
 export function computerRows(b: Bot): string {
   if (!held.has(b.id)) return '';
   const h = held.get(b.id) as Held;
-  const idle = h.shows === 'idle' && !h.starting;
-  const row = idle ? { label: 'This computer', sub: WORDS.idle, control: kit.html.button({ label: 'Start it', variant: 'tint', size: 28, attrs: { 'data-screen-start': b.id } }) }
-    : { label: 'This computer', sub: h.starting ? WORDS.connecting : WORDS[h.shows], control: frameHTML(b, 'thumb'), action: 'opens its computer', attrs: { 'data-screen': b.id } };
+  const row = { label: 'This computer', sub: WORDS[h.shows], control: frameHTML(b, 'thumb'), action: 'opens its computer', attrs: { 'data-screen': b.id } };
   return '<h3 class="k7-pane__sec" data-screen-section>Computer</h3>' + kit.html.card({ variant: 'pane', rows: [row] });
-}
-
-/** the person pressed "Start it": the screen is asked to start now, never before; it reads as starting until the host says more */
-export function startScreen(b: Bot): void {
-  const h = held.get(b.id);
-  if (h) { h.starting = true; tell(); }
-  void data().screen?.start(b.id).catch((e: unknown) => {
-    if (h) { h.starting = false; tell(); }
-    kit.notify(e instanceof Error && e.message ? e.message : 'The screen could not be started');
-  });
 }
 
 /** the full view (stories 3a, 3b): the frame takes the room with a way out at its foot. Escape or the button leave it. */
@@ -103,10 +89,6 @@ export function openScreenView(b: Bot, over: HTMLElement): () => void {
   pill.className = 'bt-screenview__pill';
   const leave = frag(kit.html.iconButton({ icon: 'restore', label: 'Leave full screen', keys: 'Escape', variant: 'tinted' }));
   pill.append(leave);
-  const start = frag(kit.html.button({ label: 'Start it', variant: 'tint', size: 32, attrs: { 'data-screen-start': b.id } }));
-  start.hidden = true;
-  pill.prepend(start);
-  start.addEventListener('click', () => { startScreen(b); });
   /* watching: the choice to take control (3b); in control: the notice and "I'm done" (4). Only the host's word makes it so */
   const bar = document.createElement('div');
   bar.className = 'bt-screenview__control';
@@ -128,9 +110,8 @@ export function openScreenView(b: Bot, over: HTMLElement): () => void {
   layer.append(stage, pill);
   const draw = (shows: ScreenShows): void => {
     session.unmount();
-    start.hidden = shows !== 'idle';
     drawBar();
-    const frame = frag(kit.html.screen({ ...(shows === 'live' ? { shows: 'connecting' as const } : face(shows)), label: label(b), fit: 'view', bot: b }));
+    const frame = frag(kit.html.screen({ shows: shows === 'live' ? 'connecting' as const : shows, label: label(b), fit: 'view', bot: b }));
     stage.replaceChildren(frame);
     kit.wire(stage);
     if (shows !== 'live') return;

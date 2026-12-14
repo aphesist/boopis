@@ -159,6 +159,24 @@ def test_a_write_outside_the_workspace_asks_and_inside_runs() -> None:
     assert judge("write_file", {"path": "/work/site/a.txt", "content": "x"}).kind == "allow"
 
 
+def test_a_container_bot_s_project_mount_is_its_workspace() -> None:
+    """Owner, 14 December 2026: ``/project`` of a bot in a container counts as its workspace; nothing else does."""
+    mounts = {"mounts": ("/project",)}
+    write = {"content": "x"}
+    assert judge("write_file", {"path": "/project/x", **write}, **mounts).kind == "allow"
+    assert judge("write_file", {"path": "/project/src/deep/x.rs", **write}, **mounts).kind == "allow"
+    assert judge("write_file", {"path": "/project/../etc/passwd", **write}, **mounts).kind == "approve"
+    assert judge("write_file", {"path": "/projectile/x", **write}, **mounts).kind == "approve"
+    assert judge("write_file", {"path": "/etc/hosts", **write}, **mounts).kind == "approve"
+    assert judge("write_file", {"path": "/root/notes.txt", **write}, **mounts).kind == "approve"
+    assert judge("write_file", {"path": "~/notes.txt", **write}, **mounts).kind == "approve"
+    assert judge("terminal", {"command": "rm -rf /project"}, **mounts).kind == "approve"  # the folder itself, not in it
+    assert judge("terminal", {"command": "rm -rf ~"}, **mounts).kind == "approve"
+    assert judge("read_file", {"path": "/project/.env"}, **mounts).kind == "approve"  # a secret stays one
+    # a bot that works here has no mount: /project is any other folder
+    assert judge("write_file", {"path": "/project/x", **write}).kind == "approve"
+
+
 def test_a_message_tool_asks() -> None:
     d = judge("send_message", {"message": "hello", "target": "x"})
     assert d.kind == "approve" and "default.messages" in d.rule_key

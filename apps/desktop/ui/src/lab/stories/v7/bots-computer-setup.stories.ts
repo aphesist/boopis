@@ -8,6 +8,7 @@ import firstRun from './first-run-app.stories';
 import { serverDialog } from '../../../modules/settings/computer-setup';
 import { pairDialog, type PairValues } from '../../../modules/settings/computer-pair';
 import { awakeRow } from '../../../modules/settings/computer-awake';
+import { moveDialog } from '../../../modules/settings/computer-move';
 import type { Place } from '../../../data/places';
 import { KIND_LIST, kindTiles, laterRow, otherCard, type Kind } from '../../../modules/onboarding/place';
 
@@ -174,7 +175,9 @@ const story: Story = {
     '8d choosing: settled': there(['open'], 'the strip: the tiles nearly settled', choosing(260)),
     '8e this computer: set up': there(['variant'], 'the strip\'s end, and this computer\'s setup: Docker checked, and boopis offers to install it', place('here')),
     '8f a server you rent: set up': there(['variant'], 'a server\'s setup in place: the server form', place('server')),
-    '8g a computer of yours: set up': there(['variant'], 'a computer of yours in place: the pairing steps', place('yours'))
+    '8g a computer of yours: set up': there(['variant'], 'a computer of yours in place: the pairing steps', place('yours')),
+    '9a change the default: move the bots': st(['variant', 'owner'], dialog(moveDialog(3, 'This computer', 'build-box', 'lab-move')), 'asked once, after the person changes where bots work and bots work on the old place: move them or keep them (owner, 14 Dec 2026; the lead\'s words)'),
+    '9b change the default: one bot': st(['variant'], dialog(moveDialog(1, 'This computer', 'build-box', 'lab-move')), 'the same question for one bot: Move it, Keep it')
   }
 };
 export default story;

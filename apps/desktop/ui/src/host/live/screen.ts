@@ -35,7 +35,7 @@ export interface ScreenDeps {
   /** start the host's watch of `bot`, handing its events to `on`; the answer is the watch's token */
   watch(bot: string, on: (e: Wire) => void): Promise<string>;
   send(token: string, bytes: number[]): Promise<unknown>;
-  /** the engine's `display.start` for the bot, through the gateway */
+  /** the engine's `display.start` for the bot, through the gateway: asked when a watch finds the container with no display */
   start(bot: string): Promise<unknown>;
   stop(token: string): Promise<unknown>;
   /** the host's take over of the watch: the bot is held, the engine's control taken, then input passes */
@@ -71,10 +71,20 @@ export function screenSource(d: ScreenDeps): ScreenSource {
       viewer?.hands?.(on);
       if (on) holds.begin(bot); else holds.end(bot);
     };
+    /* the container runs and no display does: the screen is started here, never by a button; it reads as starting meanwhile (owner, 14 December 2026) */
+    const begin = (): void => {
+      shows.set('connecting');
+      d.start(bot).catch((err: unknown) => { log.debug('the screen did not start', err); if (!ended) shows.set('off'); });
+    };
     const on = (e: Wire): void => {
       if (ended) return;
       if (e.kind === 'control') { hands(e.in_control); return; }
-      if (e.kind === 'state') { if (e.shows !== 'live') drop(); shows.set(e.shows); return; }
+      if (e.kind === 'state') {
+        if (e.shows !== 'live') drop();
+        if (e.shows === 'idle') { begin(); return; }
+        shows.set(e.shows);
+        return;
+      }
       if (e.kind === 'open') {
         drop();
         const ch = new Channel((bytes) => { if (token) post(token, Array.from(bytes)); else waiting.push(Array.from(bytes)); });
@@ -100,7 +110,6 @@ export function screenSource(d: ScreenDeps): ScreenSource {
     };
   };
   return {
-    start: async (bot) => { await d.start(bot); },
     open(bot) {
       let s = all.get(bot);
       if (!s) { s = start(bot); all.set(bot, s); }

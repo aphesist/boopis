@@ -97,14 +97,12 @@ def labels(name: str) -> list[str]:
     return ["--filter", "label=hermes-agent=1", "--filter", f"label=hermes-profile={name}"]
 
 
-def place_in_container(stack: HermesStack, bot: Bot, in_project: bool = False) -> None:
-    """What ``places::assign`` writes for a container, key by key, through the engine's own CLI in the bot's home.
-    ``in_project`` also starts the bot's commands in ``/project`` (see ``bots``)."""
+def place_in_container(stack: HermesStack, bot: Bot) -> None:
+    """What ``places::assign`` writes for a container, key by key, through the engine's own CLI in the bot's home."""
     for key, value in (
         ("terminal.backend", "docker"),
         ("terminal.docker_image", IMAGE),
         ("terminal.docker_volumes", json.dumps([f"{bot.project}:/project"])),
-        *([("terminal.cwd", "/project")] if in_project else []),
     ):
         stack.hermes("-p", bot.name, "config", "set", key, value, timeout=120)
 
@@ -119,16 +117,14 @@ def remove_containers(bot: Bot) -> None:
 def bots(stack: HermesStack, stack_root: Path) -> Iterator[Callable[..., Bot]]:
     made: list[Bot] = []
 
-    # The policy's workspace is the session's cwd on this machine, so a write to /project counts as outside it and the
-    # owner's default rule asks (open question); the hold tests start in /project and write a relative path instead.
-    def make(commands: str, in_project: bool = False) -> Bot:
+    def make(commands: str) -> Bot:
         name = f"ctr{secrets.token_hex(3)}"
         make_bot(stack, name, commands)
         project = stack_root / "projects" / name
         project.mkdir(parents=True)
         bot = Bot(name, project)
         made.append(bot)
-        place_in_container(stack, bot, in_project)
+        place_in_container(stack, bot)
         wait_for_plugin(stack, name)
         return bot
 
@@ -232,12 +228,12 @@ def test_a_bot_s_tool_call_runs_inside_its_labelled_container_with_the_project_f
 def test_a_call_held_for_a_take_over_waits_at_the_gate_and_runs_after_the_hand_back(
     stack: HermesStack, bots: Callable[..., Bot]
 ) -> None:
-    bot = bots("allow", in_project=True)
+    bot = bots("allow")
     gw = connect(stack, bot.name)
-    marker = bot.project / "held.txt"
+    marker = bot.project / "held.txt"  # the bot writes at /project: its workspace, so only the hold stops it
     try:
         set_hold(stack, bot, True)
-        sid, start = start_turn(gw, stack, "echo ran > held.txt")
+        sid, start = start_turn(gw, stack, "echo ran > /project/held.txt")
         start, card = next_event(gw, sid, start, "approval.request")
         assert (card.get("payload") or {}).get("description") == held_words(bot.name), (
             "the card is the hold's, in the plugin's own words"
@@ -257,12 +253,12 @@ def test_a_call_held_for_a_take_over_waits_at_the_gate_and_runs_after_the_hand_b
 def test_a_card_of_the_policy_is_not_the_hold_s_and_the_person_answers_it_themselves(
     stack: HermesStack, bots: Callable[..., Bot]
 ) -> None:
-    bot = bots("ask", in_project=True)
+    bot = bots("ask")
     gw = connect(stack, bot.name)
     marker = bot.project / "asked.txt"
     try:
         set_hold(stack, bot, True)
-        sid, start = start_turn(gw, stack, "echo ran > asked.txt")
+        sid, start = start_turn(gw, stack, "echo ran > /project/asked.txt")
         start, card = next_event(gw, sid, start, "approval.request")
         description = (card.get("payload") or {}).get("description")
         assert description != held_words(bot.name) and "paused" not in str(description), (

@@ -12,6 +12,7 @@ const deps = (o: Partial<PlacesDeps> = {}): PlacesDeps => ({
   list: vi.fn(() => Promise.resolve([HERE, VPS, { id: 'odd' }])), addServer: vi.fn(() => Promise.resolve(VPS)),
   trust: vi.fn(() => Promise.resolve({ ...VPS, state: 'untested' })), test: vi.fn(() => Promise.resolve({ ...VPS, state: 'failed', reason: 'The server refused the key.' })),
   remove: vi.fn(() => Promise.resolve([HERE])), setBotPlace: vi.fn(() => Promise.resolve([HERE, VPS])), setDefault: vi.fn(() => Promise.resolve([BOX])), installRuntime: vi.fn(() => Promise.resolve([{ ...BOX, state: 'installing' }])), checkRuntime: vi.fn(() => Promise.resolve([BOX])),
+  botsOn: vi.fn(() => Promise.resolve(['iris', 7, 'kai'])), moveBots: vi.fn(() => Promise.resolve({ moved: ['iris'], left: ['kai'] })),
   botState: vi.fn(() => Promise.resolve(BOT)), useDefault: vi.fn(() => Promise.resolve(BOT)), setProject: vi.fn(() => Promise.resolve({ ...BOT, bot: { ...BOT.bot, project: '/work/app' } })),
   checkServer: vi.fn(() => Promise.resolve({ address: 'build-box.example.org', engine: '0.23.2' })), addEngine: vi.fn(() => Promise.resolve(ENGINE)), installPlugin: vi.fn(() => Promise.reject(new Error('That place cannot take bots now.'))),
   hostKey: vi.fn(() => Promise.resolve({ host: 'vps.example.org', port: 22, fingerprint: 'SHA256:abc' })), newKey: vi.fn(() => Promise.resolve({ public: 'ssh-ed25519 AAAA boopis' })),
@@ -63,6 +64,18 @@ describe('the places source', () => {
     expect(d.setDefault).toHaveBeenCalledWith('container');
     const refusing = placesSource(deps({ setDefault: () => Promise.reject({ code: 'hx.places.refused', message: 'boopis needs containers on this computer first.' }) }));
     await expect(refusing.setDefault('container')).rejects.toThrow('needs containers');
+  });
+  it('asks which bots work on a place and moves them without touching the list it has', async () => {
+    const d = deps(), src = placesSource(d);
+    await new Promise((r) => setTimeout(r, 0));
+    const before = src.list.get();
+    expect(await src.botsOn('here')).toEqual(['iris', 'kai']);
+    await src.moveBots('here', 'container');
+    expect(d.moveBots).toHaveBeenCalledWith('here', 'container');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(src.list.get().map((p) => p.id)).toEqual(before.map((p) => p.id));
+    const failing = placesSource(deps({ moveBots: () => Promise.reject({ message: 'The server could not be reached.' }) }));
+    await expect(failing.moveBots('here', 'box')).rejects.toThrow('could not be reached');
   });
   it('reads where a bot works and what it keeps', async () => {
     const d = deps(), src = placesSource(d);

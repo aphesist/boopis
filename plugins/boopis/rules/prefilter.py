@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from ..policy import shellcmd
 from ..policy.data import Defaults
 from ..policy.governed import command_is_read_only
-from ..policy.rules import ResolvedPath, path_spec_matches, paths_of, resolve_path
+from ..policy.rules import ResolvedPath, in_workspace, path_spec_matches, paths_of, resolve_path
 from ..policy.tiers import MCP_PREFIX, matches, simple_commands, token_commands
 from ..policy.types import SessionPolicy, ToolCall
 from .data import Pattern, Tables
@@ -187,7 +187,7 @@ def _path_hit(
 
 
 def _outside(path: ResolvedPath, session: SessionPolicy) -> bool:
-    return not session.cwd or path.relative is None
+    return not session.cwd or not in_workspace(path, session.mounts)
 
 
 def _shallow(path: ResolvedPath) -> bool:

@@ -29,6 +29,8 @@ export interface PlacesDeps {
   remove(id: string, moveBots: boolean): Promise<unknown>;
   setBotPlace(name: string, place: string): Promise<unknown>;
   setDefault(id: string): Promise<unknown>;
+  botsOn(place: string): Promise<unknown>;
+  moveBots(from: string, to: string): Promise<unknown>;
   installRuntime(): Promise<unknown>;
   checkRuntime(): Promise<unknown>;
   botState(name: string): Promise<unknown>;
@@ -172,6 +174,8 @@ export function placesSource(d: PlacesDeps): PlacesSource {
     remove: (id, moveBots) => done(() => d.remove(id, moveBots)),
     setBotPlace: (name, place) => done(() => d.setBotPlace(name, place)),
     setDefault: (id) => done(() => d.setDefault(id)),
+    botsOn: async (place) => { try { const got = await d.botsOn(place); return Array.isArray(got) ? got.filter((n): n is string => typeof n === 'string') : []; } catch (e) { throw why(e); } },
+    moveBots: async (from, to) => { try { await d.moveBots(from, to); } catch (e) { throw why(e); } void refresh(); },
     installRuntime: () => done(() => d.installRuntime()),
     checkRuntime: () => done(() => d.checkRuntime()),
     botState: (name) => bot(() => d.botState(name)),

@@ -121,6 +121,42 @@ def test_a_write_outside_the_session_s_folder_is_outside(tmp_path: Path) -> None
     assert d.kind == "approve" and "writing outside its workspace" in d.message
 
 
+def test_a_container_bot_s_project_mount_is_not_outside(tmp_path: Path) -> None:
+    def in_container(path: str, mounts: tuple[str, ...] = ("/project",)) -> tuple[str, ...]:
+        call = ToolCall("write_file", {"path": path})
+        return categories(call, load_defaults(), str(tmp_path), mounts=mounts)
+
+    assert in_container("/project/x") == ()
+    assert in_container("/project/../etc/x") == ("outside",)
+    assert in_container("/etc/x") == ("outside",)
+    assert in_container(str(Path.home() / "x")) == ("outside",)
+    assert in_container("/project/x", mounts=()) == ("outside",)  # a bot that works here: unchanged
+
+
+def test_the_mount_comes_from_the_bot_s_config_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+    import types
+
+    from boopis.bots.engine_config import mounts_of
+    from ruamel.yaml import YAML
+
+    # the engine's own reader (``hermes_yaml``) is not importable here: a stand-in with the same call
+    monkeypatch.setitem(sys.modules, "hermes_yaml", types.SimpleNamespace(safe_load=YAML(typ="safe").load))
+
+    def conf(text: str) -> Path:
+        (tmp_path / "config.yaml").write_text(text)
+        return tmp_path
+
+    assert mounts_of(tmp_path) == ()  # no file
+    docker = "terminal:\n  backend: docker\n  docker_volumes:\n"
+    assert mounts_of(conf(docker + '    - "/home/u/site:/project"\n')) == ("/project",)
+    assert mounts_of(conf(docker + '    - "/home/u/site:/project:ro"\n')) == ("/project",)
+    assert mounts_of(conf(docker + '    - "/home/u/site:/data"\n')) == ()
+    assert mounts_of(conf("terminal:\n  backend: docker\n")) == ()
+    assert mounts_of(conf('terminal:\n  backend: local\n  docker_volumes: ["/h:/project"]\n')) == ()
+    assert mounts_of(conf('terminal:\n  backend: ssh\n  docker_volumes: ["/h:/project"]\n')) == ()
+
+
 def test_the_policy_s_network_tools_are_network() -> None:
     assert cats("web_search", {"query": "x"}) == ("network",)
     assert judge("web_search", {"query": "x"}, b=bot({"network": "block"})).kind == "block"
