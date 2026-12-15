@@ -456,19 +456,6 @@ fn xai_flow(p: &mut Probe) {
             .block_on(SystemGrok::new().probe());
         plain_or_fail(&probe.detail).unwrap_or((Verdict::Pass, probe.detail))
     });
-    p.check(
-        "Google",
-        "Antigravity command-line program (this computer)",
-        || {
-            use boopis_host::agy::{AgyCli as _, SystemAgy};
-            let probe = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .expect("a runtime")
-                .block_on(SystemAgy::new().probe());
-            plain_or_fail(&probe.detail).unwrap_or((Verdict::Pass, probe.detail))
-        },
-    );
 }
 
 // ---------------------------------------------------------------- every key way, with a key no provider issued

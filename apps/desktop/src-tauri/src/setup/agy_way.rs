@@ -7,9 +7,9 @@ use super::ops::HermesOps;
 use super::providers::{
     GEMINI_RUNGS, Input, Outcome, heavy_rungs, ladder_from_catalogue, ladder_models, write_route,
 };
-use crate::agy::{self, State};
 use crate::commands::Json;
 use crate::error::{Error, Result};
+use crate::providers::agy::{self, State};
 use crate::setup::Form;
 
 /// The choice that runs on the user's own `agy` program.
@@ -63,6 +63,21 @@ fn program_form(probe: &agy::Probe) -> Form {
     form
 }
 
+/// A rung's model (`provider/id`) at the effort the plugin itself picks for a bare family: medium, else high, else low, else
+/// xhigh, among the variants the catalogue lists; an id with no effort suffix stays as it is.
+fn at_effort(model: &str, catalogue: &[String]) -> String {
+    const EFFORTS: [&str; 4] = ["-medium", "-high", "-low", "-xhigh"];
+    let (provider, id) = crate::frontier::split(model);
+    let Some(base) = EFFORTS.iter().find_map(|e| id.strip_suffix(e)) else {
+        return model.to_owned();
+    };
+    EFFORTS
+        .iter()
+        .map(|e| format!("{base}{e}"))
+        .find(|v| catalogue.contains(v))
+        .map_or_else(|| model.to_owned(), |v| format!("{provider}/{v}"))
+}
+
 /// The user's own `agy` program, as the module says. `hx.setup.subscription_unavailable` when the engine does not carry the
 /// plugin; otherwise whatever the engine or the file system refuses.
 pub(super) async fn program(
@@ -92,10 +107,20 @@ pub(super) async fn program(
         }
         Some(_) => {}
     }
-    super::place_agy_launcher(ops.home()).await?;
-    let catalogue = ops.provider_models(agy::PROVIDER_ID).await?;
+    let home = ops.home();
+    tokio::task::spawn_blocking(move || agy::place_launcher(&home))
+        .await
+        .map_err(|e| crate::error::joined(&e))??;
+    // the program's own list first (the plugin reads it by a tab only; agy pads its columns with spaces), else the engine's
+    let catalogue = match input.agy.models().await {
+        Some(listed) => listed,
+        None => ops.provider_models(agy::PROVIDER_ID).await?,
+    };
     let mut tiers = ladder_from_catalogue(agy::PROVIDER_ID, &catalogue, GEMINI_RUNGS);
     tiers.extend(heavy_rungs(agy::PROVIDER_ID, &catalogue, &input.optins));
+    for (_, model) in &mut tiers {
+        *model = at_effort(model, &catalogue);
+    }
     if tiers.is_empty() {
         return Ok(Outcome::Done(format!(
             "Your agy program is ready, but it lists no Gemini Hydrogen or Neon 4 or later, so governed mode is unavailable on it. It runs only on {}. Sessions that are not governed can use it now",

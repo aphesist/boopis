@@ -16,7 +16,8 @@
   "words": {
     "about": "Words that are not written as Title Case. Everything else is Title Case; a number or a version (3.8, v3.2, 4o) stays as written; a size (70b) is upper case.",
     "gpt": "GPT", "glm": "GLM", "chatgpt": "ChatGPT", "deepseek": "DeepSeek", "minimax": "MiniMax", "qwq": "QwQ", "qvq": "QVQ",
-    "codex": "Codex", "xai": "xAI", "llm": "LLM", "ai": "AI", "it": "IT", "mixtral": "Mixtral", "ocr": "OCR", "vl": "VL", "moe": "MoE"
+    "codex": "Codex", "xai": "xAI", "llm": "LLM", "ai": "AI", "it": "IT", "mixtral": "Mixtral", "ocr": "OCR", "vl": "VL", "moe": "MoE",
+    "xhigh": "XHigh"
   },
   "drop": {
     "about": "Words that say nothing a person needs: a packaging, a quantisation or a moving-target word. A date stamp (20251001, a trailing 2501 or 0905) is dropped too.",
@@ -46,6 +47,7 @@
     "claude-subscription-directsdk": "Claude subscription",
     "anthropic": "Anthropic API",
     "openai-codex": "ChatGPT subscription",
+    "antigravity-agy": "Antigravity subscription",
     "openai": "OpenAI API",
     "openai-api": "OpenAI API",
     "gemini": "Gemini",

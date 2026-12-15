@@ -1,6 +1,6 @@
 //! The two xAI choices of setup that are not a key (ADR-0039): the SuperGrok subscription, signed in through boopis's own sign-in
 //! (`crate::xai`), and the user's own `grok` program, driven by the community `grok-acp` plugin. The key choice is
-//! `providers::xai`. Each writes its own route and only its own: a ladder of the engine's `xai-oauth` or `grok-acp` provider, so
+//! [`key`]. Each writes its own route and only its own: a ladder of the engine's `xai-oauth` or `grok-acp` provider, so
 //! switching from one to another rewrites `model.provider`, `model.default` and the ladder together and leaves no tier naming the
 //! way that was left. Grok is a heavy model (ADR-0037), so, as with the key, a governed ladder is written only once the user turned
 //! Grok on.
@@ -9,9 +9,14 @@ use serde_json::json;
 
 use super::ops::HermesOps;
 use super::providers::Outcome;
-use super::providers::{GROK_FAMILY, Input, lowest_in_family, write_route};
+use super::providers::{
+    GROK_FAMILY, Input, XAI, credential_form, heavy_rungs, key_in_place, lowest_in_family, saved,
+    wire, write_route,
+};
 use crate::commands::Json;
 use crate::error::{Error, Result};
+use crate::secrets::SecretStore;
+use crate::secrets::refs::SecretRef;
 use crate::setup::Form;
 use crate::xai::cli::{self, State};
 
@@ -170,5 +175,40 @@ pub async fn program(
     .await?;
     Ok(Outcome::Done(format!(
         "Your grok program: {id} (heavy: it is on the ladder because you turned it on)"
+    )))
+}
+
+/// xAI with an API key: the key (a form), then, only when the user turned Grok on (Settings > Models), a ladder of the lowest Grok
+/// 4.7 or later the xAI catalogue lists. Grok is heavy (ADR-0037), so with the switch off no ladder is written and the line says so.
+pub(super) async fn key(
+    ops: &dyn HermesOps,
+    store: &dyn SecretStore,
+    env: &[String],
+    input: &Input<'_>,
+    restart: &mut bool,
+) -> Result<Outcome> {
+    let r = SecretRef::provider_key(XAI);
+    if !key_in_place(store, env, "xai.key") {
+        return Ok(Outcome::Form(credential_form(XAI)));
+    }
+    if saved(store, &r) && !wire(ops, XAI, false).await?.is_empty() {
+        *restart = true;
+    }
+    if !input.optins.has("grok") {
+        return Ok(Outcome::Done(
+            "xAI key saved. Grok 4.7 and later is a heavy model (token-heavy), so governed mode stays unavailable on it until you turn on Grok in Settings, Models. Sessions that are not governed can use it now".into(),
+        ));
+    }
+    let catalogue = ops.provider_models(XAI).await?;
+    let tiers = heavy_rungs(XAI, &catalogue, &input.optins);
+    let Some((_, model)) = tiers.first() else {
+        return Ok(Outcome::Done(
+            "xAI key saved, but your xAI catalogue lists no Grok 4.7 or later, so governed mode is unavailable on it".into(),
+        ));
+    };
+    let id = crate::frontier::split(model).1.to_owned();
+    *restart |= write_route(ops, &tiers).await?;
+    Ok(Outcome::Done(format!(
+        "xAI: {id} on your xAI key (heavy: it is on the ladder because you turned it on)"
     )))
 }

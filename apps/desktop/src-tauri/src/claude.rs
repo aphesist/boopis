@@ -23,16 +23,17 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use serde::Serialize;
 use serde_json::Value;
 use specta::Type;
-use tokio::process::Command;
 
 use crate::providers::{InstallHint, InstallKind};
+
+mod run;
+pub(crate) use run::{ask_cli, run_cli, run_cli_exit};
 
 /// Hermes's provider id of the plugin: what a ladder tier's model is prefixed with (`<provider>/<alias>`) and the name
 /// `hermes plugins list` shows for it. Its catalog name is [`CATALOG_NAME`].
@@ -915,76 +916,6 @@ impl SystemClaude {
     pub fn env(&self) -> &HashMap<String, String> {
         &self.env
     }
-}
-
-/// One command of a user's own CLI (Claude Code, `grok`): its output, or `None` when it did not run, failed to start or took too
-/// long. Standard input is closed, the environment is exactly `env`, the working directory is the system's temporary one (never a
-/// project, whose settings it would read). The exit code is not what decides (`auth status` exits 1 when signed out and still
-/// prints its JSON); with `stderr` the CLI's standard error follows its standard output.
-pub(crate) async fn ask_cli(
-    env: &HashMap<String, String>,
-    timeout: Duration,
-    exe: &Path,
-    args: &[&str],
-    stderr: bool,
-) -> Option<String> {
-    run_cli(env, timeout, exe, args, stderr).await.ok()
-}
-
-/// [`ask_cli`], saying why a command did not run.
-pub(crate) async fn run_cli(
-    env: &HashMap<String, String>,
-    timeout: Duration,
-    exe: &Path,
-    args: &[&str],
-    stderr: bool,
-) -> Result<String, NoStart> {
-    run_cli_exit(env, timeout, exe, args, stderr)
-        .await
-        .map(|(_, text)| text)
-}
-
-/// [`run_cli`] with whether the command exited with success: for a CLI whose exit code is its answer (`agy login --status`
-/// exits 0 when signed in and 1 when not).
-pub(crate) async fn run_cli_exit(
-    env: &HashMap<String, String>,
-    timeout: Duration,
-    exe: &Path,
-    args: &[&str],
-    stderr: bool,
-) -> Result<(bool, String), NoStart> {
-    let mut cmd = Command::new(exe);
-    cmd.args(args)
-        .env_clear()
-        .envs(env)
-        .current_dir(std::env::temp_dir())
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(if stderr {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .kill_on_drop(true);
-    #[cfg(windows)]
-    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: tokio's own method, as in `hermes::cli`
-    let out = match tokio::time::timeout(timeout, cmd.output()).await {
-        Err(_) => {
-            tracing::warn!(program = %exe.display(), ?args, "a CLI did not answer in time");
-            return Err(NoStart::TimedOut);
-        }
-        Ok(Err(e)) => {
-            tracing::warn!(program = %exe.display(), ?args, error = %e, "a CLI could not be started");
-            return Err(NoStart::Refused);
-        }
-        Ok(Ok(out)) => out,
-    };
-    let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
-    if stderr {
-        text.push('\n');
-        text.push_str(&String::from_utf8_lossy(&out.stderr));
-    }
-    Ok((out.status.success(), text.chars().take(64 * 1024).collect()))
 }
 
 #[async_trait]

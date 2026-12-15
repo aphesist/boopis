@@ -1725,13 +1725,7 @@ pub async fn provider_use_local(
 
 /// The sign-ins the host owns (ChatGPT's, Copilot's and SuperGrok's), and the programs it looks at (grok, agy), as one service.
 fn signins(state: &AppState) -> crate::providers::signin::Signins {
-    crate::providers::signin::Signins {
-        chatgpt: state.chatgpt.clone(),
-        copilot: state.copilot.clone(),
-        xai: state.xai.clone(),
-        grok: Arc::new(crate::xai::cli::SystemGrok::new()),
-        agy: Arc::new(crate::agy::SystemAgy::new()),
-    }
+    crate::providers::signin::Signins::here(&state.chatgpt, &state.copilot, &state.xai)
 }
 
 /// Start a sign-in for a sign-in way the host owns (ChatGPT through OpenAI's Sign in with ChatGPT program, GitHub Copilot, and

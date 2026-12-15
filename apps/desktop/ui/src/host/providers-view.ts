@@ -181,10 +181,8 @@ export function plan(states: ReadonlyMap<string, ProviderState>, filter: Filter,
   const q = query.trim();
   const flat = q !== '' || filter !== 'all';
   const pool: Entry[] = q ? searchEntries(q) : flat ? [...listed('default'), ...listed('more')] : [];
-  /* a way offered only when the entry's sign-in is not in use (driving xAI's own program) is left out while that sign-in is connected;
-     one offered only on Linux and macOS (driving Google's agy) is listed when the host, which knows the system, sent its state */
-  const offered = (e: Entry, w: Way): boolean => w.offered_when === 'linux_macos' ? states.has(w.id)
-    : w.offered_when !== 'signin_unused' || !e.ways.some((x) => x.kind === 'signin' && x.offered_when === 'always' && states.get(x.id)?.status === 'connected');
+  /* a way offered only while its entry's sign-in is unused (xAI's program) or only on Linux and macOS (agy: the host sends its state there) */
+  const offered = (e: Entry, w: Way): boolean => w.offered_when === 'linux_macos' ? states.has(w.id) : w.offered_when !== 'signin_unused' || !e.ways.some((x) => x.kind === 'signin' && x.offered_when === 'always' && states.get(x.id)?.status === 'connected');
   const rowsOf = (e: Entry): Row[] => e.ways.filter((w) => !w.hidden && offered(e, w)).map((w) => ({ entry: e, way: w, state: states.get(w.id) ?? null })).filter((r) => matchesFilter(filter, r.way, r.state));
   const blocks = (list: readonly Entry[], bucket: Block[]): void => {
     for (const e of list) {

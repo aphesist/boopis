@@ -42,6 +42,10 @@ pub const PLUGIN_SETTINGS: &[(&str, &str)] = &[
     ("ANTIGRAVITY_AGY_CLEANUP", "off"),
 ];
 
+/// What `agy models` printed on the owner's computer (agy 1.5.31, signed in, 15 December 2026), word for word.
+#[cfg(test)]
+pub(crate) const OWNER_S_MODELS: &str = include_str!("owner-models.txt");
+
 /// The launcher's template; [`launcher_script`] fills in the allowlist.
 const LAUNCHER_TEMPLATE: &str = include_str!("launch.sh");
 
@@ -83,6 +87,28 @@ impl Probe {
 pub trait AgyCli: Send + Sync {
     /// Find `agy`, read its version and ask whether it is signed in. Never fails: what could not be read is said in the probe.
     async fn probe(&self) -> Probe;
+    /// The model ids `agy models` lists for the account ([`parse_models`]), or `None` when it did not answer.
+    async fn models(&self) -> Option<Vec<String>> {
+        None
+    }
+}
+
+/// The ids of `agy models`: each line is an id, then its display name after a run of spaces or a tab. A line that does not read
+/// as one (a header, a notice, an id with no name) is skipped, never the whole list.
+#[must_use]
+pub fn parse_models(text: &str) -> Vec<String> {
+    let id_like = |w: &str| {
+        w.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
+            && w.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-._".contains(c))
+    };
+    text.lines()
+        .filter_map(|l| {
+            let mut words = l.split_whitespace();
+            let id = words.next().filter(|w| id_like(w))?;
+            words.next().map(|_| id.to_owned())
+        })
+        .collect()
 }
 
 /// Whether the way is offered on this computer: the catalogue's rule (Linux and macOS).
@@ -188,7 +214,7 @@ pub fn resolve(env: &HashMap<String, String>) -> Option<PathBuf> {
     })
 }
 
-/// The launcher with [`crate::hermes::cli::isolated_allowlist`] filled in, names and prefixes as shell patterns. Only plain
+/// The launcher with the allowlist of [`crate::hermes::cli::passes_isolated`] filled in, as shell patterns. Only plain
 /// variable names are written into a pattern.
 #[must_use]
 pub fn launcher_script() -> String {
@@ -197,11 +223,16 @@ pub fn launcher_script() -> String {
             && !n.starts_with(|c: char| c.is_ascii_digit())
             && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
     };
-    let (names, prefixes) = crate::hermes::cli::isolated_allowlist();
-    let names: Vec<&str> = names.into_iter().filter(plain).collect();
-    let prefixes: Vec<String> = prefixes
-        .into_iter()
+    // the host's list, each name and prefix kept only as `passes_isolated` itself answers for it
+    let isolated = |n: &&str| crate::hermes::cli::passes_isolated(&format!("{n}X"));
+    let names: Vec<&str> = crate::hermes::cli::PASS
+        .iter()
+        .copied()
         .filter(plain)
+        .collect();
+    let prefixes: Vec<String> = crate::hermes::cli::PASS_PREFIX
+        .iter()
+        .filter(|p| plain(p) && isolated(p))
         .map(|p| format!("{p}*"))
         .collect();
     LAUNCHER_TEMPLATE
@@ -241,6 +272,14 @@ pub(crate) fn place_launcher(home: &Path) -> Result<bool> {
     }
     std::fs::rename(&tmp, &target)?;
     Ok(true)
+}
+
+/// [`place_launcher`] where nobody waits on it (the engine's supervisor, at start): a failure is logged, and the plugin then
+/// finds no program.
+pub fn place_or_warn(home: &Path) {
+    if let Err(e) = place_launcher(home) {
+        tracing::warn!(error = %e, "could not write the launcher for the user's own agy");
+    }
 }
 
 /// The variables every bundled engine process gets for the plugin: the launcher in `home` as its program, and [`PLUGIN_SETTINGS`].
@@ -306,5 +345,11 @@ impl AgyCli for SystemAgy {
             .ok()
             .map(|(ok, _)| ok);
         assess(true, version.as_deref(), signed_in)
+    }
+
+    async fn models(&self) -> Option<Vec<String>> {
+        let exe = resolve(&self.env)?;
+        let text = ask_cli(&self.env, self.timeout, &exe, &["models"], false).await?;
+        Some(parse_models(&text)).filter(|m| !m.is_empty())
     }
 }

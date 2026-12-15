@@ -9,10 +9,10 @@
 use std::sync::Arc;
 
 use super::{ProviderState, SigninCode, WayKind, catalogue};
-use crate::agy::{self, AgyCli};
 use crate::chatgpt::{self, ChatGpt};
 use crate::copilot::{self, Copilot};
 use crate::error::{Error, Result};
+use crate::providers::agy::{self, AgyCli};
 use crate::xai::{self, Xai, cli::GrokCli};
 
 /// The ChatGPT way's id in the catalogue.
@@ -116,6 +116,18 @@ fn copilot_state(s: &copilot::Status) -> ProviderState {
 }
 
 impl Signins {
+    /// The sign-ins over these services, with the user's own programs (`grok`, `agy`) looked at on this computer.
+    #[must_use]
+    pub fn here(chatgpt: &Arc<ChatGpt>, copilot: &Arc<Copilot>, xai: &Arc<Xai>) -> Self {
+        Self {
+            chatgpt: chatgpt.clone(),
+            copilot: copilot.clone(),
+            xai: xai.clone(),
+            grok: Arc::new(crate::xai::cli::SystemGrok::new()),
+            agy: Arc::new(agy::SystemAgy::new()),
+        }
+    }
+
     /// Where a way stands, from the keychain and the flow in progress. Changes nothing.
     ///
     /// # Errors

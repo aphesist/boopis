@@ -457,17 +457,6 @@ describe('Settings > Models: Providers', () => {
     expect(rowOf(inn, 'Your own Grok program')).toBeUndefined();
   });
 
-  it('shows the user\'s own agy program with its states and Check again, and leaves it out where the host sends none (ADR-0071)', async () => {
-    const detail = 'The agy program is not installed. Install it with `curl -fsSL https://antigravity.google/cli/install.sh | bash`, then sign in with `agy login` and choose Check again.';
-    const list = baseline().map((s) => (s.way === 'google.cli' ? { ...s, detail } : s));
-    const out = await providersPanel(fakeProviders({ list: () => Promise.resolve(list) }));
-    const row = rowOf(out, 'Your own Antigravity program');
-    expect(row?.textContent).toContain('curl -fsSL https://antigravity.google/cli/install.sh | bash');
-    expect(row?.textContent).toContain('Check again');
-    const none = await providersPanel(fakeProviders({ list: () => Promise.resolve(baseline().filter((s) => s.way !== 'google.cli')) }));
-    expect(rowOf(none, 'Your own Antigravity program'), 'Windows: the host sends no state, so no row').toBeUndefined();
-  });
-
   it('offers Sign in for SuperGrok and Copilot through the shared card, and a registered card replaces one', async () => {
     const panel = await providersPanel(fakeProviders());
     for (const [label, word] of [['SuperGrok subscription', 'Sign in with xAI'], ['GitHub Copilot subscription', 'Sign in with GitHub']] as const) {

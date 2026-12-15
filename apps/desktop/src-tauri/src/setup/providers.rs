@@ -577,10 +577,10 @@ pub struct Input<'a> {
     pub chatgpt_signed_in: bool,
     /// An xAI account is signed in through boopis's own SuperGrok sign-in (the tokens are in the keychain).
     pub xai_signed_in: bool,
-    /// The user's own `grok` program, looked at when its way is offered or chosen.
+    /// The user's own `grok` and `agy` programs (ADR-0039, ADR-0071), looked at when their ways are offered or chosen.
     pub grok: &'a dyn crate::xai::cli::GrokCli,
-    /// The user's own `agy` program, looked at when its way is chosen (ADR-0071).
-    pub agy: &'a dyn crate::agy::AgyCli,
+    /// The user's own `agy`, the same way.
+    pub agy: &'a dyn crate::providers::agy::AgyCli,
     /// The heavy models the user turned on (Settings > Models): only these may be on a ladder setup writes.
     pub optins: Optins,
 }
@@ -643,7 +643,7 @@ pub(crate) fn saved(store: &dyn SecretStore, r: &SecretRef) -> bool {
     matches!(store.get(&r.service(), &r.name), Ok(Some(_)))
 }
 
-fn credential_form(provider: &str) -> Form {
+pub(super) fn credential_form(provider: &str) -> Form {
     let r = SecretRef::provider_key(provider);
     let kept = "It is saved in your OS keychain, not in a file, and boopis hands it to the models from there.";
     let (name, body) = match provider {
@@ -835,7 +835,7 @@ pub async fn run(
         Some(CHATGPT_SUBSCRIPTION) => chatgpt(ops, input, restart).await,
         Some(OPENAI_KEY) => openai_key(ops, store, &env, restart).await,
         Some(GEMINI) => gemini(ops, store, &env, input, restart).await,
-        Some(XAI) => xai(ops, store, &env, input, restart).await,
+        Some(XAI) => super::xai_ways::key(ops, store, &env, input, restart).await,
         Some(super::xai_ways::XAI_SUBSCRIPTION) => {
             super::xai_ways::subscription(ops, input, restart).await
         }
@@ -1741,40 +1741,5 @@ async fn gemini(
     Ok(Outcome::Done(format!(
         "Gemini on your Google AI Studio key: {}. Whether your key may use them is Google's decision, and boopis says so if one is refused",
         ladder_models(&tiers)
-    )))
-}
-
-/// xAI with an API key: the key (a form), then, only when the user turned Grok on (Settings > Models), a ladder of the lowest Grok
-/// 4.7 or later the xAI catalogue lists. Grok is heavy (ADR-0037), so with the switch off no ladder is written and the line says so.
-async fn xai(
-    ops: &dyn HermesOps,
-    store: &dyn SecretStore,
-    env: &[String],
-    input: &Input<'_>,
-    restart: &mut bool,
-) -> Result<Outcome> {
-    let r = SecretRef::provider_key(XAI);
-    if !key_in_place(store, env, "xai.key") {
-        return Ok(Outcome::Form(credential_form(XAI)));
-    }
-    if saved(store, &r) && !wire(ops, XAI, false).await?.is_empty() {
-        *restart = true;
-    }
-    if !input.optins.has("grok") {
-        return Ok(Outcome::Done(
-            "xAI key saved. Grok 4.7 and later is a heavy model (token-heavy), so governed mode stays unavailable on it until you turn on Grok in Settings, Models. Sessions that are not governed can use it now".into(),
-        ));
-    }
-    let catalogue = ops.provider_models(XAI).await?;
-    let tiers = heavy_rungs(XAI, &catalogue, &input.optins);
-    let Some((_, model)) = tiers.first() else {
-        return Ok(Outcome::Done(
-            "xAI key saved, but your xAI catalogue lists no Grok 4.7 or later, so governed mode is unavailable on it".into(),
-        ));
-    };
-    let id = crate::frontier::split(model).1.to_owned();
-    *restart |= write_route(ops, &tiers).await?;
-    Ok(Outcome::Done(format!(
-        "xAI: {id} on your xAI key (heavy: it is on the ladder because you turned it on)"
     )))
 }

@@ -72,17 +72,6 @@ impl GatewayOwner {
     }
 }
 
-/// The variable that puts the bundled engine's one-gateway lock in the app's own folder, as `(name, value)`. Every gateway
-/// boopis launches for its bundled engine is started with it (`Supervisor::new`), which is what proves a gateway an earlier
-/// session left running is boopis's own (`GatewayOwner::ThisInstall`). One function, so the value set and the value looked
-/// for cannot drift apart.
-fn lock_dir_var(b: &super::discover::Bundled) -> (String, String) {
-    (
-        "HERMES_GATEWAY_LOCK_DIR".to_owned(),
-        b.locks.display().to_string(),
-    )
-}
-
 /// Runs Hermes for the host. One per app; cheap to share.
 pub struct Supervisor {
     env: Environment,
@@ -108,8 +97,9 @@ impl Supervisor {
                 if let Err(e) = std::fs::create_dir_all(&b.locks) {
                     tracing::warn!(error = %e, dir = %b.locks.display(), "could not make the engine's lock folder");
                 }
-                // the plugin that drives the user's own agy runs it only through boopis's launcher, which hands agy no key
-                // (ADR-0071): its program setting and the settings boopis chooses, in every engine process of this home
+                // the plugin that drives the user's own agy runs it only through boopis's launcher, written current here, which
+                // hands agy no key (ADR-0071): its program setting and boopis's settings, in every engine process of this home
+                crate::providers::agy::place_or_warn(&b.home);
                 Cli::new(&limits)
                     .isolated()
                     .with_env(vec![
@@ -117,9 +107,9 @@ impl Supervisor {
                             "PYTHONPYCACHEPREFIX".to_owned(),
                             b.pycache.display().to_string(),
                         ),
-                        lock_dir_var(b),
+                        b.lock_dir_var(),
                     ])
-                    .with_env(crate::agy::engine_vars(&b.home))
+                    .with_env(crate::providers::agy::engine_vars(&b.home))
             }
             None => Cli::new(&limits),
         };
@@ -438,7 +428,7 @@ impl Supervisor {
             return GatewayOwner::ThisRun;
         }
         let marked = self.env.bundled.as_ref().is_some_and(|b| {
-            let (name, value) = lock_dir_var(b);
+            let (name, value) = b.lock_dir_var();
             self.procs.started_with(pid, &format!("{name}={value}")) == Some(true)
         });
         if marked {

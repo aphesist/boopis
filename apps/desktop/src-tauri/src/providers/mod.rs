@@ -6,10 +6,12 @@
 //! readers are tested against the file's `examples`. It also holds the types the host commands exchange with the UI:
 //! [`ProviderState`] ([`state`]) and the endpoint form's request and result ([`endpoint`]).
 
+pub mod agy;
 pub mod check;
 pub mod endpoint;
 pub mod endpoints;
 pub mod http;
+mod offered;
 pub mod service;
 pub mod signin;
 pub mod state;
@@ -23,6 +25,7 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 use serde_json::Value;
 
+pub use offered::OfferedWhen;
 pub use state::{
     InstallHint, InstallKind, ProviderSigninEvent, ProviderState, ProviderStatus, SigninCode,
     WayKind,
@@ -73,31 +76,6 @@ pub enum Shown {
     Default,
     /// Under More providers.
     More,
-}
-
-/// When a way is offered.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum OfferedWhen {
-    /// Always.
-    Always,
-    /// Only when the entry's other sign-in is not possible or not in use (xAI: driving the user's own grok program).
-    SigninUnused,
-    /// Only on Linux and macOS, the systems its plugin runs on (Google: driving the user's own agy program, ADR-0071).
-    LinuxMacos,
-}
-
-impl OfferedWhen {
-    /// Whether a way with this rule is offered now, given whether its entry's sign-in is in use (connected, or waiting for the
-    /// person). `always` is always; `signin_unused` only while the sign-in is not in use; `linux_macos` on Linux and macOS.
-    #[must_use]
-    pub const fn offered(self, signin_in_use: bool) -> bool {
-        match self {
-            Self::Always => true,
-            Self::SigninUnused => !signin_in_use,
-            Self::LinuxMacos => !cfg!(windows),
-        }
-    }
 }
 
 /// A group of entries in Settings.

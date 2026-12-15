@@ -13,7 +13,7 @@ use crate::error::{Error, Result};
 use crate::secrets::PeerPolicy;
 
 /// Environment variable names (or prefixes ending in `_`) that pass to a `hermes` child.
-const PASS: &[&str] = &[
+pub(crate) const PASS: &[&str] = &[
     "PATH",
     "HOME",
     "USER",
@@ -64,7 +64,7 @@ const PASS: &[&str] = &[
     "GROK_HOME",
 ];
 /// Prefixes that pass: Hermes's own settings, `uv`'s, the XDG directories and the locale.
-const PASS_PREFIX: &[&str] = &["HERMES_", "UV_", "XDG_", "LC_"];
+pub(crate) const PASS_PREFIX: &[&str] = &["HERMES_", "UV_", "XDG_", "LC_"];
 
 /// Whether a variable of the parent's environment may reach a child. API keys and tokens never do.
 #[must_use]
@@ -77,20 +77,6 @@ pub fn passes(name: &str) -> bool {
 #[must_use]
 pub fn passes_isolated(name: &str) -> bool {
     passes_isolated_on(name, cfg!(windows))
-}
-
-/// The names and prefixes [`passes_isolated`] lets through, for a launcher written outside Rust (the one boopis starts the
-/// person's own `agy` through, `crate::agy`): this same list, never a second one. Unix spelling (names match exactly there).
-#[must_use]
-pub fn isolated_allowlist() -> (Vec<&'static str>, Vec<&'static str>) {
-    (
-        PASS.to_vec(),
-        PASS_PREFIX
-            .iter()
-            .copied()
-            .filter(|p| *p != "HERMES_" && *p != "UV_")
-            .collect(),
-    )
 }
 
 /// [`passes`] for a platform. Windows keeps a variable's name in whatever case it was made (`Path`, `SystemRoot`,

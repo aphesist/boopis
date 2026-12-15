@@ -39,6 +39,17 @@ pub struct Bundled {
     pub locks: PathBuf,
 }
 
+impl Bundled {
+    /// The variable that puts the one-gateway lock in the app's own folder, set on every gateway boopis launches and looked for
+    /// to prove one an earlier session left is boopis's own (`GatewayOwner::ThisInstall`): one function, so the two cannot drift.
+    pub(crate) fn lock_dir_var(&self) -> (String, String) {
+        (
+            "HERMES_GATEWAY_LOCK_DIR".to_owned(),
+            self.locks.display().to_string(),
+        )
+    }
+}
+
 impl Environment {
     /// Read the process environment.
     #[must_use]

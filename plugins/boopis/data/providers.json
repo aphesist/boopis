@@ -339,7 +339,7 @@
           "signin": {
             "flow": "cli_drive",
             "login": null,
-            "owner": "agy/"
+            "owner": "providers/agy/"
           },
           "frontier": "by_name",
           "engine_source": [
