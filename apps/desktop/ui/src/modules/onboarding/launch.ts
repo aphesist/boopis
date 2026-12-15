@@ -51,11 +51,14 @@ export function launchWait(mount: HTMLElement, controls: WindowControls, ms = 30
     kit.wire(stage); root.replaceChildren(...stage.childNodes);
     const group = root.querySelector<HTMLElement>('[data-win-group]'); if (group) detach = controls.attach(group);
   };
-  const timer = setTimeout(() => { if (ended) return; root = asV7(document.createElement('div')); root.className = 'hx-first-run'; root.setAttribute('data-fr-launch', ''); mount.append(root); draw(); }, ms);
-  return {
-    done: () => { if (ended) return; ended = true; clearTimeout(timer); detach(); root?.remove(); root = null; },
-    progress: (p) => { now = p; draw(); }
-  };
+  /* a first-run page of its own covers the window: this page never stands over it (a hello drawn before `ms` would lie under it, out
+     of reach, for good), and it goes the moment one arrives */
+  const own = (): boolean => !!mount.querySelector('.hx-first-run:not([data-fr-launch])');
+  const done = (): void => { if (ended) return; ended = true; clearTimeout(timer); watch.disconnect(); detach(); root?.remove(); root = null; };
+  const watch = new MutationObserver(() => { if (own()) done(); });
+  const timer = setTimeout(() => { if (ended) return; if (own()) { done(); return; } root = asV7(document.createElement('div')); root.className = 'hx-first-run'; root.setAttribute('data-fr-launch', ''); mount.append(root); draw(); }, ms);
+  watch.observe(mount, { childList: true, subtree: true });
+  return { done, progress: (p) => { now = p; draw(); } };
 }
 /** the launch's wait comes down once the shell has drawn its first frame (`hx:ready`), a frame after it, so the view is under it painted */
 export function untilFirstView(done: () => void): void {

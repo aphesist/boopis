@@ -36,6 +36,26 @@ describe('scene: the launch\'s wait', () => {
     emit('hx:ready', { state }); await tick(100);
     expect(page(), 'gone once the first view is on screen').toBeNull();
   });
+  /* 15 December, the real app: on a fresh home the hello was drawn before this page's beat, this page was appended over it and never
+     left, and "Let's start" could not be pressed */
+  it('never stands over a first-run page of its own: one drawn first keeps it away, one drawn later takes it down at once', async () => {
+    const hello = (): HTMLElement => { const h = document.createElement('div'); h.className = 'hx-first-run'; document.body.append(h); return h; };
+    const early = launchWait(document.body, controls, 300);
+    const first = hello();
+    await tick(500);
+    expect(page(), 'the hello was there first: this page is never appended').toBeNull();
+    expect(document.body.lastElementChild, 'the hello is the top page').toBe(first);
+    early.done(); first.remove();
+    const late = launchWait(document.body, controls, 0);
+    await tick(50);
+    expect(page(), 'a slow launch: it stands').not.toBeNull();
+    const second = hello();
+    await tick(0);
+    expect(page(), 'the hello arrived: it is gone at once').toBeNull();
+    expect(document.body.lastElementChild).toBe(second);
+    late.progress({ step: 'restart', phase: 'verify', read: 0, total: 0 } as SetupProgress); await tick(10);
+    expect(page(), 'and what the host reports later does not bring it back').toBeNull();
+  });
   it('the host\'s stages move its words in place, never with a bar; a stage with no words of its own keeps the line', async () => {
     const l = launchWait(document.body, controls, 0);
     await tick(20);
