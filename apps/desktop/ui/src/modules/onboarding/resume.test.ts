@@ -3,9 +3,14 @@
    canvas and the boopis bot's chat, and the one page a returning user gets. No part starts in this file, so each is "from an earlier launch". */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runFirstRun } from './setup';
+import { TRY_DRAFT } from './try-it';
+import { firstReader } from './try-reader';
+import { loadFeedforward } from '../../core/settings';
+import type { ReadRequest } from '../../data/feedforward-types';
 import { ledger, markSetup, olderRecord, saveAnswers, savedStep, saveStep, setupMark, VERSION, writeLedger } from './ledger';
 import { refreshPlanTitle, resumeLines, returningPage } from './ledger-pages';
-import { returningOf } from './returning';
+import { LIST_MS, returningOf } from './returning';
+import type { ProvidersBridge } from '../../host/providers-bridge';
 import { botsAt, mountBotsPart } from './bots';
 import { AT_MODELS, DONE, FOUND, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 import { canvasResume, firstRunStep } from '../session/new';
@@ -170,6 +175,14 @@ describe('scene: O-X03 once, for an upgrade with an older record', { timeout: 15
     expect(JSON.parse(localStorage.getItem('hx.v7.onboarding') ?? '{}').version, 'a record this build starts is born stamped').toBe(VERSION);
     expect(await returningOf(provider(), null)).toBeNull();
   });
+  it('an older record with nothing to welcome back is stamped, so it is not asked again; the sign-ins are waited for at most LIST_MS', async () => {
+    old();
+    const empty = { ...provider(), bots: { snapshot: () => ({ bots: [{ id: 'boopis' }], threads: {} }) }, sessions: { list: { get: () => [] } } } as unknown as DataProvider;
+    const t0 = Date.now();
+    expect(await returningOf(empty, { list: () => new Promise(() => undefined) } as unknown as ProvidersBridge)).toBeNull();
+    expect(Date.now() - t0).toBeLessThan(LIST_MS + 1000);
+    expect(olderRecord()).toBe(false);
+  });
   it('opening the page stamps the record: it never comes back, whatever the answer, and what setup and the parts said stands', async () => {
     old({ setup: 'skipped', sessions: 'careful', bots: 'todo' });
     open({ later: new Set(['drafts']), returning: { models: ['Claude'], bots: 1, sessions: 3 } });
@@ -217,5 +230,45 @@ describe('scene: O-X01 in the boopis bot\'s chat', () => {
     mountBotsPart(box, { draft: () => undefined, redraw: () => undefined });
     await flush();
     expect([...box.querySelectorAll('.hx-fr__rcpts .k7-step__text')].map((t) => t.textContent)).toEqual(['Connected: Claude', 'Name: Alex']);
+  });
+});
+
+describe('scene: O-X03 writes the reading setting', { timeout: 15000 }, () => {
+  it('Turn it off turns reading off; Keep it on keeps it on; neither replays setup or starts a part', async () => {
+    open({ later: new Set(['drafts']), returning: { models: ['Claude'], bots: 2, sessions: 1 } });
+    await flush();
+    press('[data-setup="off"]'); await flush();
+    expect(document.querySelector('.hx-first-run')).toBeNull();
+    expect(loadFeedforward().on).toBe(false);
+    expect(ledger()).toEqual({ sessions: 'done', bots: 'done' });
+    expect(setupMark()).toBe('none');
+    open({ later: new Set(['drafts']), returning: { models: ['Claude'], bots: 2, sessions: 1 } });
+    await flush();
+    press('[data-setup="keep"]'); await flush();
+    expect(loadFeedforward().on).toBe(true);
+  });
+  it('Show me opens Try it with the app\'s reader where it has one', async () => {
+    const drafts: string[] = [];
+    open({ later: new Set(['drafts']), returning: { models: ['Claude'], bots: 2, sessions: 1 }, reader: () => Promise.resolve({ model: true, read: (r) => { drafts.push(r.draft); return Promise.reject(new Error('down')); } }) });
+    await flush();
+    press('[data-setup="show"]'); await flush();
+    expect(document.querySelector('[data-fr-try] .k7-composer__text')).not.toBeNull();
+    press('[data-setup="skip-try"]'); await flush();
+    expect(document.querySelector('.hx-first-run')).toBeNull();
+  });
+});
+
+describe('Try it\'s reader', () => {
+  it('none without `drafts`; with it, the provider\'s read, and whether a model answers the draft', async () => {
+    const reqs: ReadRequest[] = [];
+    const p = { info: { later: new Set(['drafts']) }, feedforward: { read: (r: ReadRequest) => { reqs.push(r); return Promise.resolve({ rev: 1, stale: false, marks: [], assumptions: [], level: null }); } } } as unknown as DataProvider;
+    expect(await firstReader({ ...p, info: { later: new Set() } } as unknown as DataProvider)).toBeNull();
+    setProvider({ details: { governance: { get: () => ({ smart: false, model: 'prov/m' }) }, choices: { get: () => [{ value: 'prov/m', provider: 'prov', model: 'm', providerName: 'Prov' }] } } } as unknown as DataProvider);
+    const r = await firstReader(p);
+    expect(r?.model).toBe(true);
+    await r!.read({ sessionId: null, draftId: 'd', rev: 1, draft: TRY_DRAFT, cursor: 0, prior: [], answering: { provider: 'prov', model: 'm' }, governed: false });
+    expect(reqs).toHaveLength(1);
+    setProvider({ details: { governance: { get: () => ({ smart: false, model: '' }) }, choices: { get: () => [] } } } as unknown as DataProvider);
+    expect((await firstReader(p))?.model, 'no model: the recording').toBe(false);
   });
 });

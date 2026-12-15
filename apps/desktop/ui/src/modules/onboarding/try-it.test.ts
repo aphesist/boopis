@@ -1,0 +1,124 @@
+/* Try it, live (feedforward section 13, boards O-P04a to O-P04d): the app's reader on the pre-typed draft, the recording when it
+   cannot read, and the reading setting each answer writes. */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { runFirstRun } from './setup';
+import { TRY_DRAFT } from './try-it';
+import type { TryReader } from './try-it';
+import { liveTry, readerWithin, TYPE_MS } from './try-live';
+import type { ReadRequest } from '../../data/feedforward-types';
+import { setProvider } from '../../data';
+import type { DataProvider } from '../../data';
+import { ledger } from './ledger';
+import type { ReadResult } from '../../data/feedforward-types';
+import { loadFeedforward, readsHere, saveFeedforward } from '../../core/settings';
+import { AT_MODELS, DONE, FOUND, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
+import type { WindowControls } from '../../host/window-controls';
+
+const tick = (ms = 0): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const flush = async (): Promise<void> => { for (let i = 0; i < 4; i++) await tick(100); };
+const controls: WindowControls = { attach: () => () => undefined } as unknown as WindowControls;
+const press = (sel: string): void => { document.querySelector<HTMLElement>(sel)?.click(); };
+const title = (): string => document.querySelector('#k7-setup-title')?.textContent ?? '';
+beforeEach(() => {
+  document.body.replaceChildren(); localStorage.clear();
+  /* the session composer's reading asks the provider which model answers (a model of the provider's reader) */
+  setProvider({ details: { governance: { get: () => ({ smart: false, governed: false, model: 'prov/m' }) }, choices: { get: () => [{ value: 'prov/m', provider: 'prov', model: 'm', providerName: 'Prov' }] } } } as unknown as DataProvider);
+});
+afterEach(() => { document.body.replaceChildren(); });
+
+describe('scene: Try it, live', { timeout: 20000 }, () => {
+  /* the reader's answer, wherever the draft has the words */
+  const answer = (req: ReadRequest): ReadResult => {
+    const at = (w: string): number => req.draft.indexOf(w);
+    const marks = [
+      { id: 'm1', at: at('the billing helpers'), text: 'the billing helpers', kind: 'scope', reading: 'Read as', question: '', options: [{ value: 'billing', label: 'The helpers in billing/', desc: '' }], guess: 'billing', free: false },
+      { id: 'm2', at: at('ship it'), text: 'ship it', kind: 'action', reading: 'I read', question: 'What does “ship it” mean here?', options: [{ value: 'pr', label: 'Open a pull request', desc: '' }, { value: 'merge', label: 'Merge it into main', desc: '' }], guess: 'pr', free: false }
+    ].filter((m) => m.at >= 0);
+    return { rev: req.rev, stale: false, level: null, assumptions: [], marks };
+  };
+  const toTry = async (reader: () => Promise<TryReader | null>): Promise<void> => {
+    void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, reader });
+    await flush();
+    press('[data-setup="start"]'); await flush();
+    press('[data-setup="use"]'); await flush();
+  };
+  const text = (): HTMLElement => document.querySelector<HTMLElement>('[data-fr-try] .k7-composer__text')!;
+  const settle = (): Promise<void> => tick(TYPE_MS * (TRY_DRAFT.length + 2) + 1200);
+  const marks = (): (string | null)[][] => [...document.querySelectorAll('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')].map((m) => [m.textContent, m.getAttribute('data-mark')]);
+  it('types the draft in at a reading pace, reads it once typed, and any mark opens its menu; a pick turns it solid and says what travels', async () => {
+    const reqs: ReadRequest[] = [];
+    await toTry(() => Promise.resolve({ model: true, read: (req) => { reqs.push(req); return Promise.resolve(answer(req)); } }));
+    expect(title()).toBe('One thing boopis does differently');
+    expect(document.querySelector('.k7-setup__skip'), 'setup is through: no Skip setup on Try it').toBeNull();
+    const typed = text().textContent ?? '';
+    expect(typed.length, 'typed in, not there at once').toBeGreaterThan(0);
+    expect(typed.length).toBeLessThan(TRY_DRAFT.length);
+    await settle();
+    expect(reqs.map((r) => r.draft), 'one read, on the pause at the end').toEqual([TRY_DRAFT + ' ']);
+    expect(reqs[0]?.sessionId).toBeNull();
+    expect(document.querySelector('[data-fr-recorded]'), 'a live read is not called a recording').toBeNull();
+    expect(marks().map((m) => m[0])).toEqual(['the billing helpers', 'ship it']);
+    /* the second mark, not only the first */
+    document.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')[1]!.click(); await tick(50);
+    const menu = document.querySelector<HTMLElement>('.k7-menu[data-floating]');
+    expect(menu?.textContent).toContain('What does “ship it” mean here?');
+    menu!.querySelector<HTMLElement>('[data-value="merge"]')!.click(); await flush();
+    expect(title()).toBe('Keep reading your drafts?');
+    expect(marks()).toContainEqual(['ship it', 'chosen']);
+    expect(document.querySelector('[data-fr-try]')?.textContent).toContain('Sent with it: Merge it into main');
+    press('[data-setup="off"]'); await flush();
+    expect(document.querySelector('.hx-first-run')).toBeNull();
+    expect(loadFeedforward().on, 'Turn it off writes the setting').toBe(false);
+    expect(readsHere('sessions')).toBe(false);
+  });
+  it('the person clears the draft and types their own: it is read as a session\'s draft is', async () => {
+    const reqs: ReadRequest[] = [];
+    await toTry(() => Promise.resolve({ model: true, read: (req) => { reqs.push(req); return Promise.resolve(answer(req)); } }));
+    await settle();
+    text().textContent = 'ship it to staging tonight please ';
+    text().dispatchEvent(new Event('input', { bubbles: true }));
+    await tick(1200);
+    expect(reqs.at(-1)?.draft).toBe('ship it to staging tonight please ');
+    expect(marks().map((m) => m[0])).toEqual(['ship it']);
+  });
+  it('Keep it on writes the setting on', async () => {
+    saveFeedforward({ ...loadFeedforward(), on: false });
+    await toTry(() => Promise.resolve({ model: true, read: (req) => Promise.resolve(answer(req)) }));
+    saveFeedforward({ ...loadFeedforward(), on: true });   /* reading off reads nothing: on for the example, then the answer writes it */
+    await settle();
+    expect(marks().length).toBeGreaterThan(0);
+  });
+  it('a read that fails: the recording, said to be one because boopis could not read; typing over it leaves no marks and the notice', async () => {
+    await toTry(() => Promise.resolve({ model: true, read: () => Promise.reject(new Error('gone')) }));
+    await settle();
+    expect(document.querySelector('[data-fr-recorded]')?.textContent).toContain('boopis could not read just now and shows a recorded example.');
+    expect(marks().length, 'never an empty composer').toBeGreaterThan(0);
+    text().textContent = 'my own words';
+    text().dispatchEvent(new Event('input', { bubbles: true })); await tick(50);
+    expect(marks()).toEqual([]);
+    expect(document.querySelector('[data-fr-reading]')).toBeNull();
+    expect(document.querySelector('[data-fr-recorded]')).not.toBeNull();
+  });
+  it('no model to read with: the recording with its own notice; skipping keeps the setting as it is', async () => {
+    await toTry(() => Promise.resolve({ model: false, read: (req) => Promise.resolve(answer(req)) }));
+    expect(document.querySelector('[data-fr-recorded]')?.textContent).toContain('Recorded example. Connect a model and boopis reads your own drafts.');
+    press('[data-setup="skip-try"]'); await flush();
+    expect(document.querySelector('.hx-first-run')).toBeNull();
+    expect(localStorage.getItem('hx.v6.feedforward'), 'nothing written').toBeNull();
+  });
+  it('no reader in the plugin: no Try it, the app opens', async () => {
+    await toTry(() => Promise.resolve(null));
+    expect(document.querySelector('.hx-first-run')).toBeNull();
+    expect(ledger().sessions).toBe('careful');
+  });
+  it('with reduced motion the draft is simply there', () => {
+    const t = liveTry({ reduced: true, read: (req) => Promise.resolve(answer(req)), first: () => undefined, picked: () => undefined });
+    expect(t.node.querySelector('.k7-composer__text')?.textContent).toBe(TRY_DRAFT + ' ');
+    t.stop();
+  });
+  it('the reader is waited for, bounded: a connection that fails or does not come is `late`', async () => {
+    expect(await readerWithin(() => new Promise(() => undefined), 10)).toBe('late');
+    expect(await readerWithin(() => Promise.reject(new Error('engine starting')), 10)).toBe('late');
+    expect(await readerWithin(() => Promise.resolve(null), 10)).toBeNull();
+  });
+});

@@ -12,6 +12,8 @@ import { getDockApi } from './core/registry';
 import { getLayout, setState, state } from './core/state';
 import { emit, on } from './core/bus';
 import { setProvider } from './data';
+import type { DataProvider } from './data';
+import type { TryReader } from './modules/onboarding/try-it';
 import { selectProvider } from './data/select';
 import { inTauri } from './host/bridge';
 import { themeApi } from './styles/theme';
@@ -41,6 +43,12 @@ scrollEdges.start();
 type NoticeAction = { label: string; onClick: () => void };
 function noticeWhenReady(text: string, action?: NoticeAction): void { notifyWhenReady(text, { ms: 8000, action }); }
 
+/* the app's provider, made once: by Try it at the end of the first run's setup (its reader is the app's, feedforward section 13), or after setup */
+let made: Promise<DataProvider> | null = null;
+/* a failed connection is not kept: the next use connects again (Try it connects right after setup, while the engine may be starting) */
+const connect = (): Promise<DataProvider> => (made ??= (async () => { const p = await selectProvider(); setProvider(p); await p.ready; return p; })().catch((e: unknown) => { made = null; throw e; }));
+const tryReader = async (): Promise<TryReader | null> => (await import('./modules/onboarding/try-reader')).firstReader(await connect());
+
 async function start(): Promise<void> {
   await orbs;
   /* the host's watchdog hears from the page from the start (host/heartbeat.ts); after it reloaded a dead or stuck page, the first beat brings its one notice */
@@ -52,7 +60,7 @@ async function start(): Promise<void> {
        check that starts it, and waits for the shell; a failed update offers the setup screen's Set up */
     await import('./host/engine-update-notice').then((m) => m.listenEngineUpdates(noticeWhenReady, () => { void runFirstRun(tauriSetupBridge(), document.body, { autostart: true }); })).catch((e: unknown) => { log.warn('engine update notices are not listened for', e); });
     const { knownGuided } = await import('./modules/onboarding/ledger');
-    await runFirstRun(tauriSetupBridge(), document.body, { guided: knownGuided() });
+    await runFirstRun(tauriSetupBridge(), document.body, { guided: knownGuided(), reader: tryReader });
   }
   if (__HX_TEST_API__ && !inTauri()) {
     /* the smoke's first run (e2e build only): the real module over a scripted host, so Skip can be pressed at every step */
@@ -63,14 +71,12 @@ async function start(): Promise<void> {
       await runFirstRun(new fx.ScriptedSetup([...steps]), document.body, { providers: fx.providersHost(fx.providerStates(fx.FOUND)), signins: fx.signinsFor() });
     }
   }
-  const provider = await selectProvider();
-  setProvider(provider);
-  await provider.ready;
+  const provider = await connect();
   /* an upgrade from before the first run's ledger, with sign-ins, bots or sessions: one page for the one new thing (O-X03) */
   if (inTauri()) {
     const [{ returningOf }, { runFirstRun }, { tauriSetupBridge }, { tauriProvidersBridge }] = await Promise.all([import('./modules/onboarding/returning'), import('./modules/onboarding/setup'), import('./host/setup-bridge'), import('./host/providers-bridge')]);
     const returning = await returningOf(provider, tauriProvidersBridge()).catch(() => null);
-    if (returning) await runFirstRun(tauriSetupBridge(), document.body, { returning, guided: !!provider.onboarding, ...(provider.info.later ? { later: provider.info.later } : {}) });
+    if (returning) await runFirstRun(tauriSetupBridge(), document.body, { returning, guided: !!provider.onboarding, reader: tryReader, ...(provider.info.later ? { later: provider.info.later } : {}) });
   }
   /* the next first run's hello promises the boopis bot's part only when the provider has it (the host's onboarding-v1) */
   void import('./modules/onboarding/ledger').then((m) => { m.rememberGuided(!!provider.onboarding); }).catch(() => undefined);

@@ -3,7 +3,7 @@
 import { announce, kit, modelMark } from '@boopis/ui';
 import { loadFeedforward, readsHere } from '../../core/settings';
 import { data } from '../../data';
-import type { FeedforwardCommit, ModelChoice } from '../../data';
+import type { FeedforwardCommit, ModelChoice, ReadRequest, ReadResult } from '../../data';
 import { routeMentions } from '../../data/mentions';
 import { costAssume, makeReader } from './feedforward';
 import { currentChoice, smartPreview } from './model-menu';
@@ -38,13 +38,14 @@ export interface ReadingHost {
   sessionId(): string; attachments(): number; text(): HTMLElement | null;
   /** the words answer the one blank that waits (blanks spec 4.1): nothing is read, nothing travels */ answersBlank(): boolean;
   /** the marks or the row changed: the composer draws its line again */ redraw(): void;
+  /** the reader in place of the provider's (the first run's Try it watches its first answer) */ read?: (req: ReadRequest) => Promise<ReadResult>;
 }
 
 export function composerReading(slot: HTMLElement, h: ReadingHost) {
   let composing = false, frame = 0;
   const value = (): string => h.text()?.textContent ?? '';
   const reader = makeReader({
-    read: (req) => data().feedforward.read(req),
+    read: (req) => (h.read ? h.read(req) : data().feedforward.read(req)),
     on: () => readsHere('sessions') && !h.answersBlank(),
     answering: (t) => { const c = answeringFor(t, h.attachments()); return c ? { provider: c.provider, model: c.model } : null; },
     sessionId: () => h.sessionId() || null,

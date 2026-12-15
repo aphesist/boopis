@@ -10,7 +10,7 @@ import type { DataProvider, EngineSource, EngineState, SessionsSource, WaitsEven
 import { emitter, feed, store } from '../data/store';
 import { needsFrom } from '../data/needs';
 import type { AgentTurn, CouncilChoice, ConversationEvent, FormStatus, FormWait, SendMeta, SessionSummary, Turn, User, UserTurn, Wait, WaitOutcome, LaterFeature } from '../data/types';
-import { commitReadings, liveFeedforward } from './live/feedforward';
+import { commitReadings, enableDrafts, liveFeedforward } from './live/feedforward';
 import { createDetails } from './live/details';
 import { applyMoa, COUNCIL_OVERRIDE, createCouncil, isCouncilReport, finishedCouncil, startedCouncil, valueOfSlot } from './live/council';
 import { createLiveBots } from './live/bots';
@@ -869,7 +869,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     onPlaceChanged: (cb) => listenHost(events.placeChangedEvent, cb),
     onProposing: (cb) => listenHostWith(events.proposeProgressEvent, cb)
   }) : Promise.resolve(null);
-  const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined);
+  const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined), draftsKnown = enableDrafts(rulesDeps.plugin, later).then(() => undefined);   /* `drafts` never holds `ready` */
   void ready.then(() => enableRules(rulesDeps, later));
   /* what the host holds for the owner (6e): a team change a bot proposed, a step a rule paused; only in the desktop app */
   /* a bot the host made is in the roster when its action says `made` (and when the plan ends), not at the next poll */
@@ -885,7 +885,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   } : null;
   const provider: LiveProvider = {
     ...mock,
-    info: { live: true, preview: new Set(), unavailable: details.unavailable, later },
+    info: { live: true, preview: new Set(), unavailable: details.unavailable, later, known: draftsKnown },
     ready, sessions, waits, user, engine, sessionControls: controls, forms: formsHost.source, bots: liveBots.source, groups: liveGroups.source, schedules: liveBots.schedules,
     details: details.source, run: details.run, mods: modsHost.source, store: liveStore, kanban: liveKanban(),
     ...(held ? { teamPlans: teamPlansSource(held), parked: parkedSource(held) } : {}),

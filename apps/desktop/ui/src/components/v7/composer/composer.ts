@@ -28,6 +28,7 @@ export interface ComposerOpts {
       ui:dictate-unavailable (the app says so). The mic is transcription and has nothing to do with a voice model (owner, 26 November) */ micOff?: U<boolean>;
   /** nothing queues here yet: while a turn runs there is no send (the app lifts this while a typed message has somewhere to go) */ queueOff?: U<boolean>;
   /** the key Stop's tip shows (the shell's mod+. unless said) */ stopKeys?: U<string>;
+  /** only the text and its marks where nothing is sent (the first run's Try it): no "+", mic, send or Stop, and Enter sends nothing */ textOnly?: U<boolean>;
   /** who dictation is for (a bot's name): while the mic is on the placeholder reads "nina is listening"; without it, "Listening" */ hears?: U<string>;
 }
 /** the voice circle's name and tip while no voice model is set up */
@@ -52,15 +53,15 @@ export function composer(o: ComposerOpts): string {
       (o.hint ? '<span class="k7-composer__hint">' + esc(o.hint) + '</span>' : '') +
       '<span class="k7-grow"></span>' + (o.hintEnd ? '<span class="k7-composer__hint">' + esc(o.hintEnd) + '</span>' : '') + (o.line ?? []).filter((x) => x.end).map((x) => '<span class="' + cls('k7-composer__end', x.mono && x.ticks == null && 'k7-mono') + '"' + attrs({ 'aria-label': x.label + ': ' + x.value, 'data-fold': x.fold ? '' : null, ...(x.attrs ?? {}) }) + '>' + (x.ticks != null ? ticks5(x.ticks) + '<span class="k7-mono">' + esc(x.value) + '</span>' : esc(x.value)) + '</span>').join('') + '</div>'
     : '';
-  return '<div class="k7-composer"' + kitAttrs('Composer', { 'data-kind': k, 'data-typed': typed ? '' : null, 'data-running': o.running ? '' : null, 'data-voice-setup': o.voiceSetup ? '' : null, 'data-mic-off': o.micOff ? '' : null, 'data-queue-off': o.queueOff ? '' : null, 'data-hears': o.hears || null, ...(o.attrs ?? {}) }) + '>' +
+  return '<div class="k7-composer"' + kitAttrs('Composer', { 'data-kind': k, 'data-typed': typed ? '' : null, 'data-running': o.running ? '' : null, 'data-voice-setup': o.voiceSetup ? '' : null, 'data-mic-off': o.micOff ? '' : null, 'data-queue-off': o.queueOff ? '' : null, 'data-text-only': o.textOnly ? '' : null, 'data-hears': o.hears || null, ...(o.attrs ?? {}) }) + '>' +
     '<div class="k7-composer__box" data-sq data-sq-mode="frame" data-mark-context>' +
     /* the dock's own (owner, 29 November: "a lot simpler and more on theme with the notch"): one line on the notch's black, the field, the
        mic and send; no "+", no line under it */
-    (k === 'dock' ? '' : iconButton({ icon: 'plus', label: 'Add a file', variant: 'tinted', attrs: { 'data-plus': '' } })) +
+    (k === 'dock' || o.textOnly ? '' : iconButton({ icon: 'plus', label: 'Add a file', variant: 'tinted', attrs: { 'data-plus': '' } })) +
     '<div class="k7-composer__text" contenteditable="plaintext-only" tabindex="0" role="textbox"' + attrs({ 'aria-multiline': k === 'dock' ? 'false' : 'true' }) + attrs({ 'aria-label': o.label ?? ph, 'data-placeholder': ph }) + '>' + (o.textHTML ?? esc(o.text ?? '')) + '</div>' +
-    stop + (k === 'notch' ? '' : iconButton({ icon: 'mic', label: 'Dictate', variant: 'tinted', pressed: false, keys: 'alt+V', attrs: { 'data-mic': '' } })) + send +
+    (o.textOnly ? '' : stop + (k === 'notch' ? '' : iconButton({ icon: 'mic', label: 'Dictate', variant: 'tinted', pressed: false, keys: 'alt+V', attrs: { 'data-mic': '' } })) + send) +
     /* listening (owner test 1, 16): the line becomes × / the wave with the words over it / ✓ while the mic is on (listening.ts) */
-    (k === 'notch' ? '' : '<div class="k7-composer__listen" aria-hidden="true">' + iconButton({ icon: 'close', label: 'Cancel dictation', variant: 'tinted', keys: 'Escape', attrs: { 'data-listen': 'cancel', tabindex: '-1' } }) +
+    (k === 'notch' || o.textOnly ? '' : '<div class="k7-composer__listen" aria-hidden="true">' + iconButton({ icon: 'close', label: 'Cancel dictation', variant: 'tinted', keys: 'Escape', attrs: { 'data-listen': 'cancel', tabindex: '-1' } }) +
       '<div class="k7-composer__wavebox"><canvas class="k7-composer__wave"></canvas><div class="k7-composer__heard" aria-live="off"></div></div>' +
       iconButton({ icon: 'check', label: 'Keep the words', variant: 'inverted', keys: 'Enter', attrs: { 'data-listen': 'keep', tabindex: '-1', ...fillAttrs } }) + '</div>') +
     '</div>' + line + '</div>';   /* the mic is a tinted 28 circle, as "+" is (kit.css `.composer .ib.s`) */
@@ -89,14 +90,15 @@ export const contract = defineContract<ComposerOpts>({
     micOff: 'this build has no dictation: the mic starts nothing and says so',
     queueOff: 'nothing queues here: no send while a turn runs',
     stopKeys: 'the key Stop\'s tip shows',
-    hears: 'who dictation is for: "nina is listening"'
+    hears: 'who dictation is for: "nina is listening"',
+    textOnly: 'only the text and its marks where nothing is sent: no "+", mic, send or Stop; Enter sends nothing'
   },
   events: [
     'ui:add', 'ui:dictate', 'ui:dictate-unavailable', 'ui:files', 'ui:mark', 'ui:refused', 'ui:send', 'ui:steer', 'ui:stop',
     'ui:voice'
   ],
   states: [
-    'data-kind', 'data-typed', 'data-running', 'data-voice-setup', 'data-mic-off', 'data-queue-off', 'data-listening',
+    'data-kind', 'data-typed', 'data-running', 'data-voice-setup', 'data-mic-off', 'data-queue-off', 'data-text-only', 'data-listening',
     'data-dictation', 'data-drop', 'aria-pressed (the mic)'
   ],
   parts: ['k7-composer__box', 'k7-composer__text', 'k7-composer__line', 'k7-composer__stop'],

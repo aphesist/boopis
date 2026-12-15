@@ -19,11 +19,12 @@ import { composerForget, composerRemember, wireComposerEditing } from './editing
     primary circle never turns into Stop) */
 export function wireComposer(c: HTMLElement): void {
   const t = c.querySelector<HTMLElement>('.k7-composer__text'), b = c.querySelector<HTMLButtonElement>('[data-send]');
-  if (!t || !b) return;
+  if (!t) return;   /* a text-only composer has no send: its text, its marks and Enter's nothing are wired all the same */
   const setUp = (): boolean => c.hasAttribute('data-voice-setup'), noQueue = (): boolean => c.hasAttribute('data-queue-off');
   const sync = (): void => {
     const typed = (t.textContent ?? '').trim().length > 0, running = c.hasAttribute('data-running');
     c.toggleAttribute('data-typed', typed);
+    if (!b) return;
     const [glyphName, label] = typed ? ['arrowup', running ? 'Queue' : 'Send'] : ['waveform', setUp() ? VOICE_SETUP : 'Talk'];
     if (b.getAttribute('aria-label') !== label) { b.setAttribute('aria-label', label); b.setAttribute('data-tip', label); b.innerHTML = icon(glyphName, { size: 'm', class: 'k7-ic' }); }
     /* pressed with no voice model, the circle opens what says so (a dialog of one action) */
@@ -42,9 +43,10 @@ export function wireComposer(c: HTMLElement): void {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.defaultPrevented) return;
     if (c.hasAttribute('data-listening')) return;   /* listening: Enter keeps the dictated words and sends nothing (editing.ts) */
     e.preventDefault();
+    if (!b) return;   /* text only: nothing is sent, and the text stays */
     send(e.ctrlKey || e.metaKey);
   });
-  b.addEventListener('click', () => {
+  b?.addEventListener('click', () => {
     if ((t.textContent ?? '').trim()) { send(false); return; }
     emit(c, 'ui:voice', { setup: setUp() });
   });

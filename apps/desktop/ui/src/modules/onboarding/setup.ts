@@ -47,6 +47,8 @@ import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles,
 import type { LabTile, ModelRow } from './model';
 import { markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, stampRecord, startParts } from './ledger';
 import { refreshPlanTitle, resumePage, returningPage, type Returning } from './ledger-pages';
+import { keepReading, tryPage, typedOverRecording, type TryReader, type TryRead } from './try-it';
+import { readerWithin, startLive, type LiveTry } from './try-live';
 
 const log = logger('first-run');
 
@@ -116,7 +118,7 @@ export interface FirstRunOptions {
   providers?: ProvidersBridge;
   /** the window's controls for the page's glyphs; the page's own controller when absent */
   windowControls?: WindowControls;
-  /** what exists yet (REPASS rule 2): `drafts` shows Try it. No provider has it; the lab's board fixture does */
+  /** what exists yet (REPASS rule 2): `drafts` shows Try it, recorded (the lab's fixture); the live app passes `reader` (its provider comes after setup) */
   later?: ReadonlySet<LaterFeature>;
   /** the boopis bot's own part of the first run follows the setup (a provider with `DataProvider.onboarding`): only then does the hello
       lede promise sessions and the bots after it (owner test 1, R-copy-8: no claim of what is not there). No provider has it yet */
@@ -125,6 +127,8 @@ export interface FirstRunOptions {
   online?: () => boolean;
   /** an upgrade that already has sign-ins, bots or sessions (O-X03): one page with what was found and the one new thing, no first run */
   returning?: Returning;
+  /** Try it, live (feedforward 13): the reader once the app has connected after setup (main.ts), null where the plugin has none (no Try it) */
+  reader?: () => Promise<TryReader | null>;
 }
 
 /** the three ways a step's model question stands: what this computer has (rows), or, with nothing found (`offer`, the first run's page) and
@@ -136,7 +140,7 @@ type Screen =
   | { k: 'status'; error: string }
   | { k: 'model'; mode: ModelMode; chosen: string | null; error: string; busy: boolean }
   | { k: 'signin'; way: string; phase: 'waiting' | 'failed'; message: string }
-  | { k: 'try'; phase: 'open' | 'ask' } | { k: 'resume' } | { k: 'returning' };
+  | { k: 'try'; phase: 'open' | 'ask'; read?: TryRead } | { k: 'resume' } | { k: 'returning' };
 
 /** "62%": how far the unpack has come, from the host's own figures; nothing is estimated */
 export function percentOf(p: SetupProgress | null): string {
@@ -145,7 +149,7 @@ export function percentOf(p: SetupProgress | null): string {
 
 /** Shows the first run's setup if the host says it is needed, and resolves when the person is through it (or it was not needed). */
 export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = document.body, opts: FirstRunOptions = {}): Promise<void> {
-  const check = await bridge.check(), tryLeft = !opts.autostart && setupMark() === 'started' && !!opts.later?.has('drafts') && !!savedAnswers().model;
+  const check = await bridge.check(), tryLeft = !opts.autostart && setupMark() === 'started' && (!!opts.later?.has('drafts') || !!opts.reader) && !!savedAnswers().model;
   if (!check.needed && !tryLeft && !opts.returning) return;   /* the host is through, unless Try it was left (O-X01) or this is O-X03 */
   if (!opts.autostart && !opts.returning && setupMark() === 'skipped') return;   /* skipped: the app opens; Settings › General › Getting started runs it again */
   if (opts.returning) stampRecord();   /* O-X03 shows once: from the moment it opens, whatever answers it, the ledger is no longer an older one */
@@ -179,7 +183,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     let detach = (): void => undefined, stopSignin = (): void => undefined, detachExtras = (): void => undefined;
 
     const leave = (): void => {
-      stopSignin(); detach(); useFormsHost(null);
+      stopSignin(); detach(); useFormsHost(null); live?.stop(); live = null; left = true;
       if (!opts.autostart && !opts.returning) { markSetup(putOff ? 'started' : skipping ? 'skipped' : 'none'); startParts(skipping || putOff); }   /* O-X03 changes neither: what setup and the parts said stands */
       openApp(root);
       resolve();
@@ -227,7 +231,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (s.k === 'model') return drawModel(s);
       if (s.k === 'signin') return drawSignin(s);
       if (s.k === 'try') return drawTry(s);
-      if (s.k === 'resume') { void refreshPlanTitle(savedAnswers()).then((changed) => { if (changed && screen === s) draw(); }); return page(resumePage({ answers: savedAnswers(), tryNext: has('drafts'), guided: !!opts.guided })); }   /* the plan's title is the host's now: drawn again if it differs */
+      if (s.k === 'resume') { void refreshPlanTitle(savedAnswers()).then((changed) => { if (changed && screen === s) draw(); }); return page(resumePage({ answers: savedAnswers(), tryNext: has('drafts') || !!opts.reader, guided: !!opts.guided })); }   /* the plan's title is the host's now: drawn again if it differs */
       if (s.k === 'returning') return page(returningPage(opts.returning ?? { models: [], bots: 0, sessions: 0 }));
       drawStatus(s.error);
     };
@@ -481,23 +485,17 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       });
     };
 
-    /* ───────── O-P04: Try it (only with `drafts`: boopis reading a draft is not live yet) ───────── */
-    const drawTry = (s: Extract<Screen, { k: 'try' }>): void => {
-      const ask0 = s.phase === 'ask';
-      const comp = kit.html.composer({ kind: 'session', label: 'An example draft', textHTML: 'refactor ' + kit.html.mark({ text: 'the billing helpers', state: 'shown' }) + ' and ' + kit.html.mark({ text: 'ship it', state: ask0 ? 'chosen' : 'open' }), hint: 'Will assume: the helpers in billing/', hintEnd: ask0 ? 'Sent with it: open a pull request' : 'Nothing is sent', attrs: { 'data-fr-try': '', inert: '' } });
-      const menu = ask0 ? '' : kit.html.menu({ label: 'I read “ship it” as', entries: [{ heading: 'I read “ship it” as' }, { label: 'Open a pull request', value: 'pr', checked: true }, { label: 'Merge it into main', value: 'merge' }, { label: 'Commit, don’t push', value: 'commit' }, '-', { label: 'Something else…', value: 'else' }], attrs: { 'data-fr-reading': '' } });
-      /* the example is recorded: no model reads it (the Notice says so, under the composer, clear of the reading above its mark) */
-      const note = ask0 ? '' : kit.html.notice({ icon: 'clock', text: 'Recorded example. Connect a model and boopis reads your own drafts.' });
-      page({
-        title: ask0 ? 'Keep reading your drafts?' : 'One thing boopis does differently',
-        lede: ask0 ? 'Reads with the cheapest model you have. Each read is on the ledger.' : 'I read what you write before you send it, and mark what I’d otherwise ask you later. Open a mark to answer it.',
-        scene: true, bodyHTML: '<div class="hx-fr__try">' + menu + '<div class="hx-fr__trycomp">' + comp + note + '</div></div>',
-        actions: ask0 ? [{ label: 'Keep it on', primary: true, value: 'keep' }, { label: 'Turn it off', value: 'off' }] : [{ label: 'Skip the example', value: 'skip-try' }], skip: skip()
-      });
-      placeReading();
+    /* ───────── O-P04: Try it (with `drafts`): the plugin's reader on the pre-typed draft, or the recording, said to be one (try-it.ts) ───────── */
+    const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page(tryPage(s.phase === 'ask', s.read));   /* no Skip setup: setup is through */ if (live) root.querySelector('[data-fr-live-slot]')?.replaceWith(live.node); placeReading(); };
+    let live: LiveTry | null = null, left = false;   /* Try it after setup: the draft typed into the session composer's reading */
+    const startTry = (reader: () => Promise<TryReader | null>): void => {   /* the step exists only once the reader says it does (bounded) */
+      root.setAttribute('aria-busy', 'true'); void readerWithin(reader).then((r) => { root.removeAttribute('aria-busy'); if (left || screen.k === 'try') return; if (r === null) { leave(); return; }
+        const me: LiveTry | null = live = r === 'late' || !r.model ? null : startLive(r, reduced(), { picked: () => { if (live === me) { screen = { k: 'try', phase: 'ask', read: { state: 'live' } }; draw(); } },
+          failed: () => { if (live === me) { me?.stop(); live = null; screen = { k: 'try', phase: 'open', read: { state: 'recorded', why: 'failed' } }; draw(); } } });
+        screen = { k: 'try', phase: 'open', read: me ? { state: 'live' } : { state: 'recorded', why: r === 'late' ? 'failed' : 'none' } }; draw(); });
     };
-    /* the window changes size: the reading follows its mark */
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (screen.k === 'try') placeReading(); }).observe(root);
+    const openTry = (): void => { if (opts.reader) startTry(opts.reader); else { screen = { k: 'try', phase: 'open' }; draw(); } };
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (screen.k === 'try') placeReading(); }).observe(root);   /* the reading follows its mark */
     /* the reading's menu sits above its mark: its start 8 left of the mark, its foot 8 over the mark's top (ob3-screens.js `place`) */
     const placeReading = (): void => {
       const menu = root.querySelector<HTMLElement>('[data-fr-reading]'), m = root.querySelector<HTMLElement>('[data-fr-try] [data-mark="open"]'), box = root.querySelector<HTMLElement>('.hx-fr__try');
@@ -542,7 +540,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     /* the host is through: Try it where it exists (not on Change models, not when skipped), then the app */
     const finish = (): void => {
       const used = lastWay ? catalogueWay(lastWay) : null; if (used) saveAnswers({ model: nameOf(used.entry, used.way) });   /* O-X01's receipt */
-      if (!opts.autostart && !skipping && has('drafts')) { screen = { k: 'try', phase: 'open' }; draw(); return; }
+      if (!opts.autostart && !skipping && (opts.reader || has('drafts'))) { openTry(); return; }
       leave();
     };
 
@@ -578,7 +576,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (v === 'pickup') { screen = { k: 'working', progress: null }; if (check.needed) void run(null); else finish(); return; }
       if (v === 'again') { screen = { k: 'hello' }; draw(); return; }
       if (v === 'later') { putOff = true; leave(); return; }
-      if (screen.k === 'returning') { if (v === 'show') { screen = { k: 'try', phase: 'open' }; draw(); } else leave(); return; }
+      /* O-X03: Show me is Try it; Keep it on and Turn it off write the setting */
+      if (screen.k === 'returning') { if (v === 'show') openTry(); else { if (v === 'keep' || v === 'off') keepReading(v === 'keep'); leave(); } return; }
       if (screen.k === 'model') {
         const sc = screen;
         if (v === 'more') { entering = true; fadeOut = true; openedKey = null; typedKey = ''; screen = { ...sc, mode: 'all', chosen: null }; draw(); return; }
@@ -592,13 +591,13 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         if (v === 'cancel') { const w = screen.way; stopSignin(); if (w === 'openai.signin') void deps().chatgpt.cancel().catch(() => undefined); else if (providers && catalogueWay(w)?.way.signin?.flow !== 'cli') void providers.signinCancel(w).catch(() => undefined); screen = { k: 'model', mode: foundRows(states).length ? 'found' : 'offer', chosen: null, error: '', busy: false }; void readProviders(false); return; }
       }
       if (screen.k === 'try') {
-        if (v === 'skip-try' || v === 'off' || v === 'keep') { leave(); return; }
+        if (v === 'skip-try' || v === 'off' || v === 'keep') { if (v !== 'skip-try') keepReading(v === 'keep'); leave(); return; }
       }
     });
     /* the reading's menu: a pick answers the mark, and the question of keeping it on follows */
     root.addEventListener('click', (e) => {
-      const r = (e.target as Element).closest('[data-fr-reading] [data-kit~="MenuRow"]');
-      if (r && screen.k === 'try') { screen = { k: 'try', phase: 'ask' }; draw(); }
+      const r = (e.target as Element).closest<HTMLElement>('[data-fr-reading] [data-kit~="MenuRow"]');
+      if (r && screen.k === 'try') { screen = { k: 'try', phase: 'ask', ...(screen.read ? { read: screen.read } : {}) }; draw(); }
     });
     /* a key's region (Moonshot, MiniMax): the same lab's other platform; what was typed stays */
     root.addEventListener('ui:change', (e) => {
@@ -610,7 +609,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       root.querySelector<HTMLElement>('[data-fr-region] [aria-checked="true"]')?.focus({ preventScroll: true });
     });
     root.addEventListener('input', (e) => {
-      const i = e.target as HTMLInputElement;
+      const i = e.target as HTMLInputElement; if (screen.k === 'try' && screen.read?.state !== 'live') typedOverRecording(root);   /* typed over the recording */
       if (i.id !== 'hx-fr-key' && !i.closest('#hx-fr-key')) return;
       const had = !!typedKey;
       typedKey = i.value;
