@@ -8,7 +8,7 @@ import { kit } from '@boopis/ui';
 import { data } from '../../data';
 import type { LaunchActions, LaunchView } from './s0';
 import type { CarefulStep } from '../../data/session-s0';
-import { launchCanvas } from './s0';
+import { FIRST_ASKS, launchCanvas } from './s0';
 import { composeTools, later, micUnavailable, voiceNeedsSetup } from '../chat/compose';
 import { emit, on } from '../../core/bus';
 import { ledger, meetBoopis, metBoopis, partsStartedNow, savedAnswers, writeLedger } from '../onboarding/ledger';
@@ -16,7 +16,8 @@ import { refreshPlanTitle, resumeLines } from '../onboarding/ledger-pages';
 import { isStep, setDefaultCareful } from '../settings/sessions';
 import { gladThen, lookAtThen, morphMark, onMarkLanded, stepCanvas } from '../onboarding/motion';
 import { installLock, lockHold, showSwitch, syncLock } from '../onboarding/lock';
-import { BEATS, beatMs, showDraft } from '../onboarding/tour';
+import { BEATS, beatMs, carefulCount, showDraft, showRows, writeIn } from '../onboarding/tour';
+import { CAREFUL, DEFAULT_CAREFUL } from '../../data/session-s0';
 import { boopisOrb } from '../onboarding/bots';
 
 export interface NewScreen {
@@ -135,7 +136,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     walkTick = window.setInterval(() => {
       if (paused()) return;
       walkCount -= 1;
-      const said = canvasSlot.querySelector('[data-first-count]'); if (said && walkCount > 0) said.textContent = 'Next in ' + String(walkCount) + ' s';
+      const said = canvasSlot.querySelector('[data-first-count]'); if (said && walkCount > 0 && step === 'careful') said.textContent = carefulCount(CAREFUL[last?.careful ?? DEFAULT_CAREFUL].name, walkCount);
       if (walkCount <= 0) { stopWalk(); goOn(step); }
     }, 1000);
   };
@@ -154,9 +155,20 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     if (beatAt === tour.beat || handoffClock.hold || host.hidden === true) return;
     beatAt = tour.beat;
     if (b.id === 'composer') clearDraft = showDraft(text(), reduced());   /* the setup's example, written in once and cleared with the beat */
-    beatTimer = window.setTimeout(nextBeat, beatMs(b));
+    if (b.id === 'list') clearDraft = showRows(document.getElementById('hx-list-session'), FIRST_ASKS, reduced());
+    /* its line is written in as speech; the beat's time starts once it is all there */
+    const say = canvasSlot.querySelector<HTMLElement>('.ss-new__canvas[data-tour] .ss-new__say'), mine = tour.beat;
+    const stand = (): void => { if (beatAt === mine) beatTimer = window.setTimeout(nextBeat, beatMs(b)); };
+    if (say) { const stop = writeIn(say, b.line, reduced(), stand), was = clearDraft; clearDraft = () => { stop(); was(); }; } else stand();
   };
   canvasSlot.addEventListener('click', () => { if (beatAt >= 0) nextBeat(); });
+  /* the mark stands right beside what it talks about, placed from that part's own rectangle: the top of the list, the composer's top */
+  const placeBeat = (c: HTMLElement, was: HTMLElement | null): void => {
+    const at = c.getAttribute('data-tour'), box = (was ?? host).getBoundingClientRect(), gap = parseFloat(getComputedStyle(c).getPropertyValue('--sp-4')) || 16;
+    const list = at === 'list' ? document.getElementById('hx-sidebar-list')?.getBoundingClientRect() : null, comp = at === 'composer' ? composerSlot.getBoundingClientRect() : null;
+    if (list?.height) c.style.paddingTop = String(Math.max(0, list.top - box.top)) + 'px';
+    if (comp?.height) c.style.paddingBottom = String(Math.max(0, box.bottom - comp.top + gap)) + 'px';
+  };
   document.addEventListener('keydown', (e) => { if (beatAt >= 0 && !host.hidden && host.isConnected && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); nextBeat(); } });
   /* O-H01: as the hand-off's line comes, the mark looks over at the Bots tab with a blink, and back at you (the speaker's turn) */
   const lookOver = (v: LaunchView): void => {
@@ -213,7 +225,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
       if (leaving) return;
       const v0r = v0.firstRun !== undefined ? v0.firstRun : firstRunStep(v0, { count }) ?? null, walking = !!v0r && WALK.includes(v0r.step);
       /* how careful sets the person's default, shown as picked; the first run draws no folder (owner, 15 Dec: an onboarding, not a project) */
-      const v: LaunchView = { ...v0, ...(v0r && v0r.step !== 'resume' ? { folder: null } : {}), firstRun: v0r, ...(v0r?.step === 'careful' && picked ? { careful: picked, fellBack: false } : {}) };
+      const v: LaunchView = { ...v0, ...(v0r && v0r.step !== 'resume' ? { folder: null } : {}), firstRun: v0r?.step === 'careful' && !touched ? { ...v0r, count: walkFor === 'careful' ? walkCount : CAREFUL_SECONDS } : v0r, ...(v0r?.step === 'careful' && picked ? { careful: picked, fellBack: false } : {}) };
       if (v.firstRun?.step === 'resume') void refreshPlanTitle(savedAnswers()).then((changed) => { if (changed && !host.hidden) o.redraw?.(); });   /* the receipt names the plan as the host has it now */
       /* the hand-off counts down once, then opens Bots by itself (O-H01, the owner's recommended way; Later stops it) */
       if (v.firstRun?.step === 'handoff' && !tick && count !== null) {
@@ -233,6 +245,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
       if (next !== sig || !canvasSlot.firstElementChild) {
         sig = next;
         const was = canvasSlot.firstElementChild as HTMLElement | null, step = v.firstRun ? v.firstRun.step + (v.firstRun.step === 'tour' ? String(v.firstRun.beat) : '') : null, fresh = launchCanvas(v, actions);
+        placeBeat(fresh, was);
         /* the first run's step changed: the speaker travels to the next one and its words come in (never a cut on the canvas) */
         if (was && step && drawnStep && step !== drawnStep && !host.hidden) stepCanvas(was, fresh, canvasSlot, () => { react(v); });
         else { canvasSlot.replaceChildren(fresh); if (step === 'handoff') lookOver(v); if (v.firstRun?.step === 'tour') react(v); }

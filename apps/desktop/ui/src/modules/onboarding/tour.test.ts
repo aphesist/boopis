@@ -8,6 +8,9 @@ import { boardFirstRunBots } from '../../lab/board-fixtures';
 import { mountNew, tour } from '../session/new';
 import type { LaunchView } from '../session/s0';
 import { BEATS, beatMs } from './tour';
+import { TYPE_MS } from './try-live';
+/** a beat's whole time: its line written in, then its stand */
+const whole = (i: number): number => (BEATS[i]?.line.length ?? 0) * TYPE_MS + 100 + beatMs(BEATS[i] as never);
 import { ledger, startParts } from './ledger';
 import { TRY_DRAFT } from './try-it';
 
@@ -30,19 +33,20 @@ afterEach(() => { vi.useRealTimers(); });
 describe('scene: the mark walks the person through Sessions', () => {
   it('plays by itself: each beat lit and spoken, the example written and cleared, how careful kept, then the hand-off, nothing left', async () => {
     expect(h()).toBe(BEATS[0]?.title); expect(lit()).toBe('canvas');
-    expect(root.querySelector('.ss-new__say')?.textContent).toBe(BEATS[0]?.line);
-    await vi.advanceTimersByTimeAsync(beatMs(BEATS[0] as never));
+    await vi.advanceTimersByTimeAsync((BEATS[0]?.line.length ?? 0) * TYPE_MS + 50);
+    expect(root.querySelector('.ss-new__say')?.textContent, 'written in as speech').toBe(BEATS[0]?.line);
+    await vi.advanceTimersByTimeAsync(beatMs(BEATS[0] as never) + 50);
     expect(h()).toBe('Your sessions'); expect(lit()).toBe('list');
     expect(root.querySelector('.ss-new__canvas')?.getAttribute('data-tour')).toBe('list');
-    await vi.advanceTimersByTimeAsync(beatMs(BEATS[1] as never));
+    await vi.advanceTimersByTimeAsync(whole(1));
     expect(h()).toBe('Say what should change'); expect(lit()).toBe('composer');
     await vi.advanceTimersByTimeAsync(TRY_DRAFT.length * 35 + 100);
     expect(root.querySelector('.k7-composer__text')?.textContent, 'the setup\'s example, written in').toBe(TRY_DRAFT);
-    await vi.advanceTimersByTimeAsync(beatMs(BEATS[2] as never));
+    await vi.advanceTimersByTimeAsync(whole(2));
     expect(root.querySelector('.k7-composer__text')?.textContent, 'cleared').toBe('');
     expect(h()).toBe('Each session’s settings');
     expect(root.querySelector('.ss-new__launch')?.textContent).toContain('An example project');
-    await vi.advanceTimersByTimeAsync(beatMs(BEATS[3] as never));
+    await vi.advanceTimersByTimeAsync(whole(3));
     expect(h()).toBe('How careful should sessions be?'); expect(lit()).toBeNull();
     await vi.advanceTimersByTimeAsync(6500);
     expect(h(), 'untouched: the recommended level kept, on to the hand-off').toBe('One more thing: your bots');

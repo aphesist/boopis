@@ -77,15 +77,16 @@
 /* the first run's lock (lock.ts): while the Sessions part plays the Sessions/Bots switch is not there; it comes in at the hand-off */
 #hx-app[data-first-run="sessions"] #hx-seg:not([data-shown]), #hx-app[data-first-run] #hx-rail [data-rail-tabs] { visibility: hidden; }
 /* the walk through Sessions (tour.ts): the mark stands by the part it talks about, that part lit and the rest quiet (opacity only) */
-.ss-new__canvas[data-tour="list"] { align-items: flex-start; justify-content: flex-start; padding: var(--sp-6) var(--sp-6) 0; }
+.ss-new__canvas[data-tour="list"] { align-items: flex-start; justify-content: flex-start; padding: var(--sp-6) var(--sp-6) 0; }   /* its top from the list's own (new.ts placeBeat) */
 .ss-new__canvas[data-tour="list"] .ss-new__say { text-align: start; }
 .ss-new__canvas[data-tour="composer"] { justify-content: flex-end; padding-bottom: var(--sp-4); }
 .hx-tour__progress { width: var(--ns-q-w); max-width: 100%; margin-top: var(--sp-4); }
 .ss-new__canvas[data-tour="list"] .hx-tour__progress { width: calc(var(--ns-q-w) / 2); }
-#hx-app[data-tour-lit] :is(#hx-side, #hx-chrome, .ss-new__zone) { opacity: .4; transition: opacity var(--dur-3) var(--ease-out); }
+#hx-app[data-tour-lit] :is(#hx-side, #hx-chrome, .ss-new__zone) { opacity: .25; transition: opacity var(--dur-3) var(--ease-out); }
 #hx-app[data-tour-lit="list"] #hx-side, #hx-app[data-tour-lit="composer"] .ss-new__zone { opacity: 1; }
 #hx-app[data-tour] .ss-new__canvas[data-tour] { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { #hx-app[data-tour-lit] :is(#hx-side, #hx-chrome, .ss-new__zone) { transition: none; } }
 /* a short window: how careful starts at the canvas's top rather than under the title bar (where `safe` is understood) */
 .ss-new__canvas:has(> [data-first-q]) { justify-content: safe center; }
 .ss-new__canvas:is([data-tour], :has(> [data-first-q])) > * { flex-shrink: 0; }   /* a short window never squeezes the heading away */
+#hx-list-session:has(> .hx-tour__rows) > :not(.hx-tour__rows) { display: none; }   /* the list's beat: the example rows in place of what is there */

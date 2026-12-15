@@ -4,6 +4,8 @@ import { kit, markHTML, modelMark } from '@boopis/ui';
 import { CAREFUL } from '../../data/session-s0';
 import type { CarefulStep } from '../../data/session-s0';
 import { TRY_DRAFT } from './try-it';
+import { TYPE_MS } from './try-live';
+import { tokenMs } from '../../core/dom';
 
 /** a beat: where the mark stands (`at`), what is lit, its heading and its one line */
 export interface Beat { id: 'arrive' | 'list' | 'composer' | 'chips'; at: 'centre' | 'list' | 'composer'; lit: 'canvas' | 'list' | 'composer'; title: string; line: string }
@@ -28,15 +30,34 @@ export function beatHTML(i: number, model: string | null, careful: CarefulStep):
     sel({ label: 'How careful', value: CAREFUL[careful].name, icon: 'shield' });
   return { hello: b.title, lede: b.line, row, after: progressHTML(i) };
 }
+/** how careful's quiet line: it keeps the chosen level and goes on by itself in `n` seconds */
+export const carefulCount = (name: string, n: number): string => 'Going on with ' + name + ' in ' + String(n) + ' s';
 /** the walk's place, a thin line under the words: part `i` of TOUR_PARTS */
 export const progressHTML = (i: number): string => '<div class="hx-tour__progress">' + kit.html.progress({ value: (i + 1) / TOUR_PARTS, label: 'Getting started' }) + '</div>';
 
 /** the composer's beat: the setup's example written in, its one mark drawing in, then cleared (not the person's draft; nothing is sent) */
 export function showDraft(text: HTMLElement | null, reduced: boolean): () => void {
-  let n = 0, timer = 0;
   if (!text) return () => undefined;
   const mark = (): void => { kit.composerMarks(text, (t) => { const at = t.indexOf('the billing helpers'); return at < 0 ? [] : [{ at, text: 'the billing helpers', kind: 'scope' }]; }); };
-  if (reduced) { text.textContent = TRY_DRAFT; mark(); }
-  else timer = window.setInterval(() => { n += 1; text.textContent = TRY_DRAFT.slice(0, n); if (n >= TRY_DRAFT.length) { window.clearInterval(timer); mark(); } }, 35);
-  return () => { window.clearInterval(timer); text.textContent = ''; };
+  const stop = writeIn(text, TRY_DRAFT, reduced, mark);
+  return () => { stop(); text.textContent = ''; };
+}
+/** the list's beat: three example rows, drawn with the app's own session row, titled with the new session's three suggestions, arriving
+    one by one; plainly examples (no branch, no time), never stored or clickable, gone with the beat */
+export function showRows(list: HTMLElement | null, titles: readonly string[], reduced: boolean): () => void {
+  if (!list) return () => undefined;
+  const box = document.createElement('div');
+  box.className = 'k7-list hx-tour__rows'; box.setAttribute('aria-hidden', 'true'); box.setAttribute('inert', '');
+  box.innerHTML = titles.map((title) => kit.html.listRow({ variant: 'session', title, attrs: { tabindex: '-1', 'aria-selected': null } })).join('');
+  list.append(box);
+  if (!reduced && typeof box.animate === 'function') [...box.children].forEach((r, i) => { r.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: tokenMs('--dur-2', 200), delay: tokenMs('--dur-3', 300) * (i + 1), easing: getComputedStyle(box).getPropertyValue('--ease-out').trim() || 'ease-out', fill: 'backwards' }); });
+  return () => { box.remove(); };
+}
+/** the walk's one writer: `words` written into `el` at Try it's pace (TYPE_MS), `done` once they are all there; reduced motion: at once */
+export function writeIn(el: HTMLElement, words: string, reduced: boolean, done: () => void): () => void {
+  let n = 0;
+  if (reduced) { el.textContent = words; done(); return () => undefined; }
+  el.textContent = '';
+  const timer = window.setInterval(() => { n += 1; el.textContent = words.slice(0, n); if (n >= words.length) { window.clearInterval(timer); done(); } }, TYPE_MS);
+  return () => { window.clearInterval(timer); };
 }
