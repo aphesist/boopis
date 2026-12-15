@@ -30,7 +30,9 @@ def test_the_manifest_is_honest(manifest: dict[str, Any]) -> None:
     boopis.register(ctx)
     assert set(manifest["provides_hooks"]) == set(ctx.hooks)
     assert set(manifest["provides_tools"]) == set(ctx.tools)  # exactly the tools register() registers
-    assert {t["toolset"] for t in ctx.tools.values()} == {"boopis"}
+    assert {n: t["toolset"] for n, t in ctx.tools.items() if t["toolset"] != "boopis"} == {
+        "leave_blank": "boopis_blanks"
+    }
     assert manifest["version"] == PLUGIN_VERSION
     assert manifest["kind"] == "standalone"
     assert manifest["manifest_version"] == 2
@@ -64,6 +66,7 @@ def test_register_wires_hooks_rpc_and_the_prompt_section() -> None:
         "dispatch.roster",
         "prices.refresh",
         "blank.fill",
+        "blank.list",
         "checkpoint.list",
         "checkpoint.diff",
         "form.submit",

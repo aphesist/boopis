@@ -14,7 +14,7 @@ from ..errors import InvalidParamsError, PricesDisabledError
 from ..hooks import runtime
 from ..ledger import compute_stats, refresh
 from ..version import PLUGIN_VERSION, PROTOCOL
-from .blanks import blank_fill
+from .blanks import blank_fill, blank_list
 from .careful import careful_set
 from .checkpoints import checkpoint_diff, checkpoint_list, checkpoint_rewind
 from .continuation import continue_arm, continue_chain
@@ -37,6 +37,7 @@ CAPABILITIES = (
     "dispatch.roster",
     "prices.refresh",
     "blank.fill",
+    "blank.list",
     "checkpoint.list",
     "checkpoint.diff",
     "checkpoint.rewind",
@@ -478,6 +479,7 @@ def handlers() -> dict[str, Handler]:
         "dispatch.roster": dispatch_roster,
         "prices.refresh": prices_refresh,
         "blank.fill": blank_fill,
+        "blank.list": blank_list,
         "checkpoint.list": checkpoint_list,
         "checkpoint.diff": checkpoint_diff,
         "checkpoint.rewind": checkpoint_rewind,

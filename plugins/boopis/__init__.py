@@ -46,6 +46,7 @@ RPC_METHODS = (
     "dispatch.roster",
     "prices.refresh",
     "blank.fill",
+    "blank.list",
     "checkpoint.list",
     "checkpoint.diff",
     "checkpoint.rewind",
@@ -145,6 +146,8 @@ def register(ctx: Any) -> None:
 
     if hostops.capture_environment() is not None:  # the host-ops token leaves it too, at the same moment
         threading.Thread(target=hostops.probe, name="boopis-host-ops-probe", daemon=True).start()
+    from .blanks.tool import TOOLSET as BLANKS_TOOLSET
+    from .blanks.tool import leave_blank_handler
     from .forms.tools import ask_handler, request_credential_handler, request_input_handler
     from .hermes_api import bind
     from .tools import (
@@ -172,14 +175,16 @@ def register(ctx: Any) -> None:
         "request_credential": request_credential_handler,
         "ask": ask_handler,
         "house_propose_team": propose_team_handler,
+        "leave_blank": leave_blank_handler,
     }
+    toolsets = {"leave_blank": BLANKS_TOOLSET}  # a session's blank has its own toolset: bots are never given it
     needs_hx = {"pack", "ship", "dispatch"}  # forms need no hx; a tool that cannot work is hidden, one that can is not
     # the house tools: only the main bot, only with the host's channel (ADR-0066)
     checks = {"exec": exec_ready, "house_propose_team": house_ready} | dict.fromkeys(needs_hx, hx_ready)
     for name, schema in tool_schemas().items():
         ctx.register_tool(
             name=name,
-            toolset=TOOLSET,
+            toolset=toolsets.get(name, TOOLSET),
             schema=schema,
             handler=handlers[name],
             check_fn=checks.get(name),

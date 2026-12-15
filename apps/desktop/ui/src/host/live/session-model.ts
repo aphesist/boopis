@@ -7,7 +7,7 @@ import { isCouncilReport } from './council';
 import { capLines, outputFor, shipLine, todosFrom } from './map-details';
 import type { BlankWire, BreakdownWire, CascadeWire, DescribeWire, DiffWire, InfoWire, InventoryWire, ShipWire, StatsWire, TodoWire, UsageWire } from './wire';
 
-export interface BlankState { id: string; question: string; options: readonly string[]; blocks: readonly string[]; answer: string | null; lapsed: boolean }
+export interface BlankState { id: string; question: string; options: readonly string[]; blocks: readonly string[]; answer: string | null; lapsed: boolean; guess: string; deadline: string | null }
 export interface SessionModel {
   todos: Todo[]; todoRevision: number;
   usage: UsageWire | null; breakdown: BreakdownWire | null; info: InfoWire | null;
@@ -105,7 +105,7 @@ export function applyEvent(m: SessionModel, ev: GatewayEvent, nowMs: number): Pa
     case 'plugin.boopis.blank.opened': {
       const b = p as unknown as BlankWire;
       if (!b.blank_id || m.blanks.some((x) => x.id === b.blank_id)) return [];
-      m.blanks.push({ id: b.blank_id, question: b.question ?? '', options: b.options ?? [], blocks: b.blocks ?? [], answer: null, lapsed: false });
+      m.blanks.push({ id: b.blank_id, question: b.question ?? '', options: b.options ?? [], blocks: b.blocks ?? [], answer: null, lapsed: false, guess: b.guess ?? '', deadline: b.deadline ?? null });
       return ['blanks'];
     }
     case 'plugin.boopis.blank.filled': {

@@ -9,7 +9,7 @@ import type { AgentTurn, Conversation, ConversationEvent, DataProvider, ReadRequ
 import { mountView } from './conversation';
 
 const agent = (o: Partial<AgentTurn> = {}): AgentTurn => ({ id: 'a1', role: 'assistant', model: 'sonnet 5.5', time: '', cost: '', stepCount: 0, steps: [], paragraphs: ['Done.'], bullets: [], status: 'done', ...o });
-let root: HTMLElement;
+let root: HTMLElement, blankWaits: string | null = null;
 const calls: Array<[string, ...unknown[]]> = [];
 const q = <T extends HTMLElement = HTMLElement>(s: string): T => { const n = root.querySelector<T>(s); if (!n) throw new Error('missing ' + s); return n; };
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
@@ -21,7 +21,7 @@ function boot(start: Turn[], more: Partial<DataProvider> = {}): void {
     details: { ...base.details, todos: store([]) },
     sessions: { ...base.sessions, list: store([{ id: 's1', project: 'boopis', title: 'Fix the dock', when: '', branch: 'w32/dock-paint' }]), draft: () => '',
       conversation: () => ({ snapshot: (): Conversation => ({ turns: start }), subscribe: (fn) => ev.subscribe(fn) }),
-      send: (...a: unknown[]) => { calls.push(['send', ...a]); } },
+      send: (...a: unknown[]) => { calls.push(['send', ...a]); }, answerBlank: (...a: unknown[]) => { calls.push(['blank', ...a]); }, blankToAnswer: () => blankWaits },
     ...more
   };
   setProvider(p);
@@ -32,7 +32,7 @@ function boot(start: Turn[], more: Partial<DataProvider> = {}): void {
 const type = (t: string): void => { const c = q('.ss-composer .k7-composer__text'); c.textContent = t; c.dispatchEvent(new Event('input', { bubbles: true })); };
 const enter = (): void => { q('.ss-composer .k7-composer__text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); };
 beforeEach(() => {
-  localStorage.clear();
+  localStorage.clear(); blankWaits = null;
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } };
 });
 
@@ -88,5 +88,19 @@ describe('the composer reads the draft (feedforward)', () => {
     enter();
     await tick(); await tick();
     expect((calls.find((c) => c[0] === 'send')?.[3] as SendMeta).feedforward).toBeUndefined();
+  });
+
+  it('reads nothing while one blank waits: Send answers the blank and no readings travel (blanks spec 4.1)', async () => {
+    const reads: ReadRequest[] = [];
+    blankWaits = 'b1';
+    boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent()], { feedforward: reader(reads) });
+    type(DRAFT);
+    await wait(700);
+    expect(reads).toHaveLength(0);
+    expect(root.querySelector('.ss-composer .k7-mark[data-ff]')).toBeNull();
+    enter();
+    await tick(); await tick();
+    expect(calls).toContainEqual(['blank', 's1', DRAFT.trim()]);
+    expect(calls.find((c) => c[0] === 'send')).toBeUndefined();
   });
 });

@@ -128,8 +128,8 @@ describe('blanks', () => {
     expect(seen.some((e) => e.type === 'blank-answered' && e.answer === 'yes, for one release')).toBe(true);
     expect(waits.some((w) => w.type === 'resolved' && w.id === blankId)).toBe(true);
     expect(provider.waits.snapshot().some((w) => w.id === blankId)).toBe(false);
-    /* the plugin could not hand the answer to the model (delivered: false), so it goes as the user's own message */
-    expect(count('prompt.submit')).toBe(2);
+    /* the plugin returned no correction to send, so the answer is not sent again as a message (ADR-0065: one reply) */
+    expect(count('prompt.submit')).toBe(1);
   });
 
   it('is rebuilt from the ledger for a session resumed after a restart', async () => {

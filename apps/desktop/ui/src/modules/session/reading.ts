@@ -36,6 +36,7 @@ function offsetOf(t: HTMLElement, el: Node): number {
 
 export interface ReadingHost {
   sessionId(): string; attachments(): number; text(): HTMLElement | null;
+  /** the words answer the one blank that waits (blanks spec 4.1): nothing is read, nothing travels */ answersBlank(): boolean;
   /** the marks or the row changed: the composer draws its line again */ redraw(): void;
 }
 
@@ -44,7 +45,7 @@ export function composerReading(slot: HTMLElement, h: ReadingHost) {
   const value = (): string => h.text()?.textContent ?? '';
   const reader = makeReader({
     read: (req) => data().feedforward.read(req),
-    on: () => readsHere('sessions'),
+    on: () => readsHere('sessions') && !h.answersBlank(),
     answering: (t) => { const c = answeringFor(t, h.attachments()); return c ? { provider: c.provider, model: c.model } : null; },
     sessionId: () => h.sessionId() || null,
     governed: () => data().details.governance.get().governed,
@@ -92,11 +93,12 @@ export function composerReading(slot: HTMLElement, h: ReadingHost) {
     },
     /** what goes with the message (section 7.1): everything the row shows, or the picks alone (the setting, or a hint hid the row) */
     send(rowShows: boolean): { assume: string[]; feedforward?: FeedforwardCommit } {
-      const ff = reader.commit(loadFeedforward().travels === 'picked' || !rowShows ? 'picked' : 'row');
+      const ff = h.answersBlank() ? null : reader.commit(loadFeedforward().travels === 'picked' || !rowShows ? 'picked' : 'row');
       const assume = [...(ff?.readings ?? []).map((x) => '>' + x.label), costAssume(data().details.governance.get())];
       reader.forget();
       return ff ? { assume, feedforward: ff } : { assume };
     },
-    /** another draft is put in the text: this one's readings are forgotten */ forget: (): void => { reader.forget(); }
+    /** another draft is put in the text: this one's readings are forgotten */ forget: (): void => { reader.forget(); },
+    /** what the words do changed (a blank opened): off clears the marks */ refresh: (): void => { reader.refresh(); }
   };
 }

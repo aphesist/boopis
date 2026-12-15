@@ -449,6 +449,11 @@ def test_toolsets_are_switched_the_same_for_chats_workers_and_room_turns(
         svc.toolsets("atlas", ["file"], ["file"])
     with pytest.raises(InvalidParamsError):
         svc.toolsets("atlas", ["Not A Toolset"], None)
+    with pytest.raises(InvalidParamsError, match="Bots ask through approvals"):  # never switched on, always off
+        svc.toolsets("atlas", ["file", "boopis_blanks"], None)
+    calls = len(profile_calls(hermes, "atlas"))
+    svc.toolsets("atlas", ["clarify"], ["boopis_blanks"])  # clarify stays: a bot asks for its screen with it
+    assert len(profile_calls(hermes, "atlas")) == calls + 4
     hermes.fail.add("atlas")  # the engine refuses
     with pytest.raises(HermesCliError):
         svc.toolsets("atlas", ["web"], None)

@@ -17,6 +17,7 @@ from typing import Any
 
 from . import hx, policy
 from ._vendor.contraprova.interfaces import TierLadder
+from .blanks.service import BlankService
 from .bots import engine_config
 from .bots.origin import TurnOrigin, asked_by
 from .bots.rules import BotRules, bot_name, rules_for
@@ -142,6 +143,7 @@ class Runtime:
         self.cascades = Cascades()
         self.roster = Roster()  # the models a person can name for a task, and each session's latest typed message
         self.forms: FormService | None = None  # made on first use by ``forms.tools.service``
+        self.blanks: BlankService | None = None  # made on first use by ``blanks.service.service``
         # what the cascade asks of Hermes (``governance.host``); tests replace them
         self.provider_known = provider_known or host.provider_known
         self.delegation_backend = delegation_backend or host.delegation_backend

@@ -53,7 +53,7 @@ export interface SessionComposer {
 }
 export interface SessionComposerOpts {
   draft: string; sessionId(): string;
-  /** a change waits for your answer: typing declines it with feedback */ waits(): boolean;
+  /** what your words do now: decline a change that waits (with feedback), answer the one blank that waits, or '' (nothing waits) */ waits(): '' | 'decline' | 'answer';
   /** the last turn ended: the next message is a follow-up */ after(): boolean;
   send(text: string, meta: Pick<SendMeta, 'assume' | 'attachments' | 'feedforward'>): void; stop(): void;
   /** your last message, for ArrowUp in an empty composer */ lastMessage(): string | null;
@@ -146,7 +146,7 @@ export function answersNext(sessionId: string): { name: string; model: string | 
 export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): SessionComposer {
   const controls = data().sessionControls;
   /* the draft's reader (feedforward, reading.ts): its marks, the line's hints, a mark's menu, what travels */
-  const ff = composerReading(slot, { sessionId: () => o.sessionId(), attachments: () => present().length, text: () => text(), redraw: () => { drawLine(); } });
+  const ff = composerReading(slot, { sessionId: () => o.sessionId(), attachments: () => present().length, text: () => text(), answersBlank: () => o.waits() === 'answer', redraw: () => { drawLine(); } });
   let running = false, hidden = loadLineHidden(), lineSig = '', ph = '';
   const text = (): HTMLElement | null => slot.querySelector<HTMLElement>('.k7-composer__text');
   const root = (): HTMLElement | null => slot.querySelector<HTMLElement>('.k7-composer');
@@ -160,7 +160,7 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
   /* one placeholder for a session's conversation, the same before, during and after a run (QA C1: it switched between "What next?"
      and "Message" while a turn ran); what typing does while a request waits is the line's hint */
   const placeholder = (): string => 'Message';
-  const waitHint = (): string => (o.waits() ? 'Your words decline the request' : '');
+  const waitHint = (): string => (o.waits() === 'decline' ? 'Your words decline the request' : '');
   /* the session's line, then what its mods say (2b: a mod's status joins the composer's own line, nothing rises) */
   const line = (): LineItem[] => [...lineItems({ text: value(), attachments: present().length, sessionId: o.sessionId(), hidden }), ...(surface.lineItems?.() ?? [])];
   /* a model named in the text ("@sonnet") still routes that message (ADR-0036); "@" itself lists files and bots (QA B4) */
@@ -194,6 +194,7 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
   }
   const marks = (): void => { ff.marks(); };
   function sync(): void {
+    ff.refresh();
     const c = root(); if (!c) { draw(); return; }
     kit.composerRunning(c, running);
     c.toggleAttribute('data-queue-off', !later('queue') && !o.waits());

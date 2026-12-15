@@ -229,7 +229,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
         if (!r) return;
         for (const b of blanksFromLedger(r.events)) {
           const mine = m.blanks.find((x) => x.id === b.id);
-          if (!mine) m.blanks.push(b); else if (mine.answer === null && b.answer !== null) mine.answer = b.answer;
+          if (!mine) m.blanks.push(b); else { if (mine.answer === null && b.answer !== null) mine.answer = b.answer; if (b.lapsed) mine.lapsed = true; }
         }
       }));
     }

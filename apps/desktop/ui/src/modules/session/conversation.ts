@@ -12,7 +12,7 @@ import { followZone, atEnd, revealClear } from '../chat/follow-zone';
 import { emit, on } from '../../core/bus';
 import { el, isMac, reduced } from '../../core/dom';
 import { provide, provideDetails } from '../../core/registry';
-import { announce, card as hostCard, esc, inlineCodeHTML, keepPlace, kit, markdown } from '@boopis/ui';
+import { announce, card as hostCard, keepPlace, kit, markdown } from '@boopis/ui';
 import { data } from '../../data';
 import type { AgentTurn, GateFail, ConversationEvent, FormSpec, FormStatus, SessionSummary, ThreadLine, Turn, UserTurn } from '../../data';
 import { clock } from '../../host/map';
@@ -35,6 +35,7 @@ import { mountNew } from './new';
 import type { NewScreen } from './new';
 import { openModel, openCarefulFor, openEffort, openFolder, launchView } from './launch';
 import { followEngine } from '../chat/engine';
+import { blankCard, blankLine, blankPara, splitAt, tickCountdowns } from './blank-view';
 import { approvalCard, askShape, footOf, isOpen, lapsedCard, sayTurn, statusOf, stepRows, tasksCard, toolRow, workLine } from './turn';
 import type { AskState } from './turn';
 
@@ -165,38 +166,6 @@ function wireAsk(node: HTMLElement, f: FormSpec): HTMLElement {
 const FORM_STATE = { submitted: 'done', cancelled: 'cancelled', expired: 'expired' } as const;
 function formCard(f: FormSpec): HTMLElement { const c = hostCard('form', f as unknown as Record<string, unknown>, { size: 'inline' }); c.dataset['formId'] = f.id; return c; }
 
-/** the blank's sentence at the end of the answer: the question until it is answered; then the sentence written around your answer (a
-    Mark, filled), or around the agent's guess once the blank lapsed ("(my guess)", board S23) */
-function blankLine(a: AgentTurn): string {
-  const q = a.blank; if (!q) return '';
-  const ans = VIEW.blank, word = ans ?? q.guess ?? null, rw = word ? q.rewrites?.[word] : null;
-  if (!word) return esc(q.question);
-  const s: readonly [string, string] = rw ? [rw.lead, rw.tail] : (q.free ?? ['Your answer:', '. I will follow it before the PR.']);
-  const mark = ans ? kit.html.mark({ kind: 'blank', blank: 'filled', text: ans }) : kit.html.mark({ text: word, state: 'shown', attrs: { 'data-guess': '' } });
-  return inlineCodeHTML(s[0]) + ' ' + mark + (/^[.,;]/.test(s[1]) ? '' : ' ') + inlineCodeHTML(s[1]) + (ans ? '' : ' (my guess).');
-}
-/** the blank as the kit's AskCard (question): its options as answers, "Something else" for your own words; answering again changes it */
-function blankCard(a: AgentTurn): HTMLElement {
-  const q = a.blank as NonNullable<AgentTurn['blank']>;
-  const last = answeredModel(a.model), chosen = VIEW.blank ?? q.guess ?? null;
-  const card = kit.askCard({ variant: 'question', state: chosen ? 'asked' : 'needs', ...(last ? { model: last } : {}), who: 'asked during the turn', ask: q.short || q.question, answers: q.options.map((o) => ({ label: o, value: o, primary: o === chosen })), attrs: { 'data-blank': '' } });
-  card.addEventListener('click', (e) => {
-    const c = (e.target as Element).closest<HTMLElement>('[data-kit~="Chip"]'); if (!c) return;
-    const v = c.dataset['value'];
-    if (v && v !== 'else') { if (v !== VIEW.blank) sessions().answerBlank(VIEW.current, v); return; }
-    /* your own words: a field in place of the answers; Enter answers, Escape brings the answers back */
-    const row = card.querySelector<HTMLElement>('.k7-ask__answers'); if (!row) return;
-    const field = kit.field({ id: 'ss-blank-own', label: 'Your answer', placeholder: 'Your answer' });
-    const input = field.querySelector<HTMLInputElement>('input, textarea');
-    row.hidden = true; row.after(field); input?.focus({ preventScroll: true }); if (VIEW.scroll) revealClear(VIEW.scroll, card);
-    input?.addEventListener('keydown', (k) => {
-      if (k.key === 'Enter' && input.value.trim()) { k.preventDefault(); sessions().answerBlank(VIEW.current, input.value.trim()); }
-      if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); field.remove(); row.hidden = false; c.focus(); }
-    });
-  });
-  return card;
-}
-
 function partsOf(a: AgentTurn): Part[] {
   const out: Part[] = [];
   const running = a.status === 'running', last = answeredModel(a.model), isLast = lastAgent() === a.id;
@@ -207,9 +176,9 @@ function partsOf(a: AgentTurn): Part[] {
     out.push(['text', (running ? 'live' : 'done:' + text.length) + '|' + (VIEW.blank ?? '') + '|' + last, () => {
       const outer = kit.bubble({ kind: 'agent', text: '', ...(last ? { brand: last } : { gutter: true }) });
       const b = outer.matches('[data-kit~="Bubble"]') ? outer : outer.querySelector<HTMLElement>('[data-kit~="Bubble"]') as HTMLElement;
-      const md = text ? prose(text) : null, q = blankLine(a);
-      b.replaceChildren(...(md ? [md] : []));
-      if (q) {
+      const split = splitAt(text, a.blank), md = text && !split ? prose(text) : null, q = a.blank ? blankLine(a.blank, VIEW.blank) : '';
+      b.replaceChildren(...(md ? [md] : split ? [split[0] && prose(split[0]), blankPara(q), split[1] && prose(split[1])].filter((x): x is HTMLElement => !!x) : []));
+      if (q && !split) {
         /* the sentence ends the answer's last paragraph (board S23); after a list or code it is a paragraph of its own */
         const tail = md?.lastElementChild?.tagName === 'P' ? md.lastElementChild : null;
         /* the sentence a blank writes into the answer carries its mark (board S23: the guess, dashed): `data-mark-context` says so */
@@ -287,7 +256,7 @@ function partsOf(a: AgentTurn): Part[] {
     const st = formState(f);
     out.push(['ask:' + f.id, JSON.stringify([st.status ?? f.resolved ?? 'open', st.at]), () => wireAsk(kit.askCard(approvalCard(f, last, st)), f)]);
   }
-  if (a.blank) out.push(['blank', VIEW.blank ?? '', () => blankCard(a)]);
+  const q = a.blank; if (q) out.push(['blank', (VIEW.blank ?? '') + '|' + (q.guess ?? '') + '|' + (q.answer ?? ''), () => blankCard(q, { model: last, chosen: q.id ? q.answer ?? null : VIEW.blank, answer: (v) => { sessions().answerBlank(VIEW.current, v); }, reveal: (c) => { if (VIEW.scroll) revealClear(VIEW.scroll, c); } })]);
   const cards = (a.forms ?? []).filter((f) => askShape(f) === 'card');
   if (cards.length) out.push(['cards', cards.map((f) => f.id).join(), () => el('div', { class: 'ss-forms' }, cards.map(formCard))]);
   const st = statusOf(a, waitsOn(a).length > 0);
@@ -386,7 +355,7 @@ function drawAgent(id: string): void {
 /** a running turn's clock: the status line counts its seconds while it works */
 function ticking(a: AgentTurn): void {
   const on = a.status === 'running';
-  if (on && !CLOCKS.has(a.id)) CLOCKS.set(a.id, window.setInterval(() => { const now = TURNS.get(a.id), c = turnNode(a.id)?.querySelector('.k7-status__count'); if (now && c) c.textContent = elapsed(now); }, 1000));
+  if (on && !CLOCKS.has(a.id)) CLOCKS.set(a.id, window.setInterval(() => { const now = TURNS.get(a.id), c = turnNode(a.id)?.querySelector('.k7-status__count'); if (now && c) c.textContent = elapsed(now); tickCountdowns(turnNode(a.id)); }, 1000));
   if (!on && CLOCKS.has(a.id)) { clearInterval(CLOCKS.get(a.id)); CLOCKS.delete(a.id); }
 }
 /** the running turn's answer so far: what is finished stays, the block being written is drawn again */
@@ -563,7 +532,7 @@ function onConversationEvent(ev: ConversationEvent): void {
     if (fresh) drawAgent(a.id); else streamText(TURNS.get(a.id) as AgentTurn);
     follow(was);
   } else if (ev.type === 'reset') renderConversation();
-  else if (ev.type === 'blank-opened') { change(ev.turnId, (a) => ({ ...a, blank: ev.blank })); VIEW.blank = ev.blank.answer ?? null; reportAttention(); }
+  else if (ev.type === 'blank-opened') { change(ev.turnId, (a) => ({ ...a, blank: ev.blank })); VIEW.blank = ev.blank.answer ?? null; reportAttention(); VIEW.composer?.sync(); }
   else if (ev.type === 'form-opened') { change(ev.turnId, (a) => ({ ...a, forms: [...(a.forms ?? []).filter((f) => f.id !== ev.form.id), ev.form] })); VIEW.composer?.sync(); reportAttention(); }
   else if (ev.type === 'form-resolved') resolveForm(ev.formId, ev.status);
   else if (ev.type === 'child-updated') { change(ev.turnId, (a) => ({ ...a, children: [...(a.children ?? []).filter((c) => c.id !== ev.child.id), ev.child] })); upsertChild(ev.turnId, ev.child, childHost()); }
@@ -579,7 +548,7 @@ function onConversationEvent(ev: ConversationEvent): void {
   else if (ev.type === 'turn-gate') change(ev.turnId, (a) => ({ ...a, gate: ev.gate ?? undefined }));
   else if (ev.type === 'blank-answered') {
     VIEW.blank = ev.answer; changed();
-    change(ev.turnId, () => undefined); reportAttention();   /* the count reads the view: only once the blank is drawn answered */
+    change(ev.turnId, (a) => (a.blank?.id ? { ...a, blank: { ...a.blank, answer: ev.answer } } : undefined)); reportAttention(); VIEW.composer?.sync();   /* the count reads the view: only once the blank is drawn answered */
   }
 }
 /** a form was answered, cancelled or lapsed (here, in the dock or by its clock) */
@@ -760,12 +729,12 @@ export function mountView(root: HTMLElement): void {
   root.append(host);
   const c = VIEW.composer = sessionComposer(slot, {
     draft: sessions().draft(), sessionId: () => VIEW.current,
-    waits: () => !!waitingAsk(),
+    waits: () => (waitingAsk() ? 'decline' : sessions().blankToAnswer?.(VIEW.current) ? 'answer' : ''),
     /** what the placeholder says of the thread: a change waits for your answer, the last turn ended, or nothing yet */
     after: () => { const last = conv().snapshot().turns.at(-1); return !!last && last.role === 'assistant' && last.status !== 'running' && !last.gate; },   /* your own message with no answer yet is not an ended turn (S36: "Message"), nor is a change the gate did not pass (S38) */
     send: (text, meta) => {
       /* typing while a change waits declines it with these words (S09); the words are then the next message */
-      declineWith(text);
+      const blank = sessions().blankToAnswer?.(VIEW.current); if (!declineWith(text) && blank) { sessions().answerBlank(VIEW.current, text); return; }   /* one blank waits: Send answers it */
       setTimeout(() => { const g = data().details.governance.get(); sessions().send(VIEW.current, text, { governed: g.governed, smart: g.smart, model: g.model, ...meta }); }, 0);
     },
     stop: () => { sessions().stop(VIEW.current); },
