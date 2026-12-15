@@ -329,11 +329,10 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
 }
 /** whether the exchange shows a build that failed (its card waits for an answer) or one still running */
 const builtFailed = (x: HTMLElement): boolean => !!x.querySelector('[data-ob="team"][data-plan-state="failed"], [data-ob-build]');
-/** an answered card comes in where its question stood: opacity only, the stage's beat (reduced motion: the short dip) */
+/** an answered card comes in where its question stood, as a part arrives (stage.ts: its tokens; reduced motion, the short dip) */
 function settleIn(x: HTMLElement): void {
   const card = x.querySelector<HTMLElement>('[data-ob-past]');
-  if (!card || typeof card.animate !== 'function' || botsClock.hold) return;
-  card.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs(reduced() ? '--dur-dip' : '--dur-2', 200), easing: 'ease-out' });
+  if (card && !botsClock.hold) void stage([card]);
 }
 /** the thread is read at its end (within a line of it) */
 function atEnd(x: HTMLElement): boolean {

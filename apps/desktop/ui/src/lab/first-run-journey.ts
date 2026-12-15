@@ -10,7 +10,7 @@ import type { PlanProgress, TeamPlan, TeamPlansSource } from '../data/types';
 /* the build as a host runs it, for the journey: each action making, then made, a step apart, told as the host's progress events; with
    `?build=fail` the first build fails (every bot not made, the host's report) and the hold to try again builds them */
 function hostBuild(plans: TeamPlansSource, fail: boolean): TeamPlansSource {
-  const told = new Set<(e: PlanProgress) => void>(), step = 700;
+  const told = new Set<(e: PlanProgress) => void>(), heirs = new Set<(e: { hash: string; retryOf: string }) => void>(), step = 700;
   let failed: TeamPlan | null = null, next: TeamPlan | null = null, tries = 0;
   const run = (p: TeamPlan, ok: boolean): Promise<TeamPlan> => new Promise((done) => {
     p.actions.forEach((a, i) => {
@@ -28,8 +28,9 @@ function hostBuild(plans: TeamPlansSource, fail: boolean): TeamPlansSource {
     ...plans,
     list: async () => { const l = await plans.list(); return [...(next ? [next] : []), ...l.map((x) => (failed && x.hash === failed.hash ? failed : x))]; },
     apply: async (hash) => { const p = (await plans.list()).find((x) => x.hash === hash); if (!p) return plans.apply(hash); const r = await run({ ...p, state: 'applying' }, !fail); if (r.state === 'failed') failed = r; return r; },
-    retry: async (hash) => { tries++; const p = failed ?? (await plans.list()).find((x) => x.hash === hash); if (!p) throw new Error('That plan is not there any more.'); next = { ...p, hash: p.hash + '-' + String(tries), retryOf: p.hash, state: 'applying' }; const r = await run(next, true); next = r; return r; },
-    progress: (fn) => { told.add(fn); return () => { told.delete(fn); }; }
+    retry: async (hash) => { tries++; const p = failed ?? (await plans.list()).find((x) => x.hash === hash); if (!p) throw new Error('That plan is not there any more.'); const { result: _r, ...rest } = p; const fresh: TeamPlan = { ...rest, report: null, hash: p.hash + '-' + String(tries), retryOf: p.hash, state: 'applying' }; next = fresh; for (const f of heirs) f({ hash: fresh.hash, retryOf: p.hash }); const r = await run(fresh, true); next = r; return r; },
+    progress: (fn) => { told.add(fn); return () => { told.delete(fn); }; },
+    successors: (fn) => { heirs.add(fn); return () => { heirs.delete(fn); }; }
   };
 }
 
