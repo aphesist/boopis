@@ -15,6 +15,7 @@ use super::discover::{self, Environment, HermesInfo, Version};
 use crate::config::{Limits, REQUIRES_HERMES};
 use crate::error::{Error, Result};
 use crate::secrets::PeerPolicy;
+mod admitted;
 
 /// What the UI is told about the gateway (`hermes_status`).
 #[derive(Debug, Clone, Copy, Serialize, Type, PartialEq, Eq)]
@@ -154,10 +155,7 @@ impl Supervisor {
         // B47, H4: the local API refuses an owner-voice request from any process under this gateway
         peers.note_engine(pid);
         if identity.state == "ready" && !peers.record_gateway(pid) {
-            tracing::debug!(
-                pid,
-                "the gateway was not started by this run: the secret channel will not serve it"
-            );
+            tracing::debug!(pid, "not this run's gateway: the channels refuse it");
         }
     }
 
@@ -385,6 +383,7 @@ impl Supervisor {
                 tracing::warn!(home = %home.display(), serves = %theirs, "the gateway on this home's socket serves a folder that no longer exists; restarting it");
                 return self.restart(home, true).await.map(|_| ());
             }
+            // an earlier run's gateway keeps its token and is refused; only the propose restarts it (ADR-0061)
             self.note_gateway(&identity);
             let settled = identity.state == "ready"
                 && match (
@@ -557,7 +556,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    fn fake_hermes(dir: &Path, version_line: &str, ensure_json: &str) -> Environment {
+    pub(super) fn fake_hermes(dir: &Path, version_line: &str, ensure_json: &str) -> Environment {
         use std::os::unix::fs::PermissionsExt;
         let bin = dir.join("bin");
         std::fs::create_dir_all(&bin).unwrap();
@@ -595,7 +594,7 @@ mod tests {
 
     /// A made-up process table: the entries each pid was started with.
     #[derive(Default)]
-    struct Started(Mutex<std::collections::HashMap<u32, Vec<String>>>);
+    pub(super) struct Started(pub(super) Mutex<std::collections::HashMap<u32, Vec<String>>>);
 
     impl crate::secrets::peer::Procs for Started {
         fn describe(&self, pid: u32) -> Option<crate::secrets::peer::Proc> {
@@ -621,7 +620,7 @@ mod tests {
 
     /// A gateway answering `identify` on `home`'s control socket: the pid the kernel reports is this test's own.
     #[cfg(unix)]
-    fn serve_identify(home: &Path) -> tokio::task::JoinHandle<()> {
+    pub(super) fn serve_identify(home: &Path) -> tokio::task::JoinHandle<()> {
         use std::os::unix::fs::PermissionsExt;
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
         std::fs::set_permissions(home, std::fs::Permissions::from_mode(0o700)).unwrap();

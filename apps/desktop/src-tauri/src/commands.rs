@@ -2550,7 +2550,7 @@ pub fn voice_settings_set(
 /* ───────── the first run's bot part (ADR-0066, `onboarding`) ───────── */
 
 /// The main bot reached the way the local API's `say` reaches a bot: a new conversation, then the message, as the owner's.
-pub struct OnboardingApi(pub Arc<crate::local_api::LocalApi>);
+pub struct OnboardingApi(pub Arc<crate::local_api::LocalApi>, pub Arc<Supervisor>);
 
 #[async_trait::async_trait]
 impl crate::onboarding::Asker for OnboardingApi {
@@ -2718,7 +2718,7 @@ pub async fn onboarding_propose(
 ) -> std::result::Result<String, HostError> {
     let root = state.supervisor.environment().hermes_root();
     let ready = crate::bots::main::is_main(&root.join("profiles").join(crate::bots::main::NAME));
-    let asker = OnboardingApi(state.local_api.clone());
+    let asker = OnboardingApi(state.local_api.clone(), state.supervisor.clone());
     let house = state.house.clone();
     crate::onboarding::propose(
         &onboarding_ledger(&state),

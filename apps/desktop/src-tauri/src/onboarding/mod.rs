@@ -20,6 +20,7 @@
 //! the person has no documented engine setting (the engine's user profile is its memory's `USER.md`, written only by its
 //! `memory` tool inside a turn), so the name is kept in the ledger only.
 
+pub mod gateway;
 pub mod names;
 #[cfg(test)]
 mod tests;
@@ -270,7 +271,7 @@ pub enum Seen {
 
 /// How the window's propose reaches the main bot: one new conversation with it and one message, as the owner's own.
 #[async_trait]
-pub trait Asker: Send + Sync {
+pub trait Asker: gateway::Gateway + Send + Sync {
     /// Start a conversation with `bot` and send `text` with `submission_id`.
     async fn ask(&self, bot: &str, text: &str, submission_id: &str) -> Result<(), Refusal>;
 
@@ -444,12 +445,7 @@ async fn ask_for_team(
     if goals.is_empty() {
         return Err(invalid("Pick a goal first."));
     }
-    if !main_ready {
-        return Err(Refusal::new(
-            "hx.bots.not_found",
-            "The boopis bot is not ready yet.",
-        ));
-    }
+    gateway::ready(asker, main_ready).await?;
     let now = boopis_hostops::now_ms();
     ledger.answer("goals", &json!(goals), now)?;
     // listening before the turn starts: the plan can come back before `ask` returns

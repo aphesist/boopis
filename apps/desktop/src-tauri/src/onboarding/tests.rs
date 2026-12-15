@@ -241,9 +241,9 @@ fn the_collection_is_the_store_s_own() {
 
 /// The main bot as far as `propose` reaches it: its turn calls `house_propose_team`, which reaches the host's `team.plan`,
 /// which stores the plan and says so (`House::changed`), as `house::LiveOps` does.
-struct Bot {
+pub(super) struct Bot {
     house: Arc<House>,
-    asked: Mutex<Vec<(String, String)>>,
+    pub(super) asked: Mutex<Vec<(String, String)>>,
     /// The job its plan names.
     job: Option<&'static str>,
     /// It answers without proposing anything.
@@ -256,7 +256,7 @@ struct Bot {
 }
 
 impl Bot {
-    fn new(house: &Arc<House>, job: Option<&'static str>, silent: bool) -> Self {
+    pub(super) fn new(house: &Arc<House>, job: Option<&'static str>, silent: bool) -> Self {
         Self {
             house: house.clone(),
             asked: Mutex::new(Vec::new()),
@@ -323,7 +323,7 @@ impl Asker for Bot {
     }
 }
 
-fn house() -> (tempfile::TempDir, Arc<House>, Ledger) {
+pub(super) fn house() -> (tempfile::TempDir, Arc<House>, Ledger) {
     let tmp = tempfile::tempdir().unwrap();
     let h = House::new(tmp.path(), None);
     let l = Ledger::under(h.dir());
