@@ -35,10 +35,10 @@ The harness adds the types below. They go upstream into contraprova's `EVENT_TYP
 | `checkpoint.committed` | `ship_id`, `ref`, `commit` | `folder_digest` (SHA-256 of `HEAD` and every changed and untracked file's path, mode and bytes hash: what proves a rewind overwrites nobody's work), `folder_entries` (those entries, when 200 or fewer) |
 | `approval.requested` | `approval_id`, `kind`, `summary`, `rule` | `task_id`, `teammate` |
 | `approval.decided` | `approval_id`, `decision` (`approve`/`deny`/`timeout`), `decided_by`, `surface` | |
-| `blank.opened` | `blank_id`, `question`, `options` (list of strings), `blocks` (list of strings: the steps that wait for the answer; empty = nothing blocked) | `task_id` |
-| `blank.filled` | `blank_id`, `answer`, `decided_by` | |
-| `blank.lapsed` | `blank_id` | became an end-of-turn question |
-| `feedforward.set` | `turn_id`, `decision`, `value`, `source` (`config`/`convention`/`model`/`user`) | |
+| `blank.opened` | `blank_id`, `question`, `options` (list of strings), `blocks` (list of strings: the steps that wait for the answer; empty = nothing blocked) | `task_id`; a session's `leave_blank` (ADR-0065): `guess`, `depends`, `wait_s`, `deadline` (UTC), `via` (`tool` or `exec`), `tool_call_id` |
+| `blank.filled` | `blank_id`, `answer`, `decided_by` | `in_time`, `matches_guess`, `delivered` (`result`, `message`, `none`), `reason` (`superseded`, `expired`) |
+| `blank.lapsed` | `blank_id` | `reason`: `timeout`, `interrupted` (Stop), `restart`; the question stays answerable as a card |
+| `feedforward.set` | `turn_id`, `decision`, `value`, `source` (`config`/`convention`/`model`/`user`) | `draft_id`. One per reading a turn's `<boopis-readings>` block carried (ADR-0064); `decision` and `value` are free text and go through the redactor |
 | `mode.changed` | `from`, `to` | `scope` (`turn`: the one-turn exception; `careful`: a permission step changed in place, ADR-0057) |
 | `budget.blocked` | `cap_usd`, `price_table` | dollars beyond the cap value are computed, never stored. Extra fields: `reason` (`cap_reached`, `unpriced`, `run_cap_paused`, `run_cap_stopped`, `month_budget`) and `scope` (`run`: a bot's cap per run, `month`: the team's monthly budget; absent: the session's `cost_cap_usd`), ADR-0050 |
 

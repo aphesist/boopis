@@ -87,7 +87,7 @@ function fake(bots: Bot[]): Fake {
     create: () => { throw new Error('use admin'); }, archive: () => undefined, archived: store<readonly ArchivedBot[]>([]), restore: (id) => { calls.push({ fn: 'restore', args: [id] }); return Promise.resolve(); }, admin
   };
   f.admin = admin;
-  f.provider = { ...mock, info: { live: true, preview: new Set(['feedforward']), unavailable: { 'bots.send': 'Talking to a teammate arrives with team chat.' } }, bots: source };
+  f.provider = { ...mock, info: { live: true, preview: new Set(), unavailable: { 'bots.send': 'Talking to a teammate arrives with team chat.' } }, bots: source };
   return f;
 }
 

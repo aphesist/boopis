@@ -4,9 +4,9 @@
 import { store } from '../data/store';
 import fixtureStore from '../../../../shared/data/store.fixtures.json';
 import { createMockStore } from '../data/mock-store';
-import type { InstallReceipt, StoreItem, StoreKind, StoreSource } from '../data/types';
+import { catalogSource } from '../data/feedforward-catalog';
+import type { InstallReceipt, StoreItem, StoreKind, StoreSource, TeamPlan as TeamPlanData } from '../data/types';
 import type { DataProvider, EngineState, Feed, GroupsEvent, OnboardingSource } from '../data/provider';
-import type { TeamPlan as TeamPlanData } from '../data/types';
 import { fakeRules } from './settings-fixtures';
 import { CAREFUL_STEPS, YES } from '../data/session-s0';
 import type { CarefulStep, LaunchSettings, SessionCapabilities, SessionControls } from '../data/session-s0';
@@ -224,10 +224,10 @@ export function boardS20(p: DataProvider): DataProvider {
     { id: 's20-t2', role: 'assistant', model: 'sonnet 5.5', time: '', cost: '', stepCount: 8, steps: [...tools('read_file', 6), ...tools('search_files', 2)], status: 'running', bullets: [], forms: [EDIT_ASK], paragraphs: ['Reading the dock’s stage and clip code first.'] }
   ], 'supervised', 'Don\'t centre with a transform, use auto margins on the page', {
     /* the words the board marks in the typed feedback: how to centre, and what */
-    feedforward: { catalog: () => [
+    feedforward: catalogSource(() => [
       { id: 'centre', pattern: 'auto margins', title: 'Centre it with', options: [{ value: 'margins', label: 'Auto margins', desc: 'Centred by layout' }, { value: 'grid', label: 'A grid', desc: 'place-items: center' }], guess: [], fallback: 'margins', single: true },
       { id: 'where', pattern: '\\bpage\\b', title: 'Which element', options: [{ value: 'page', label: 'The page', desc: '.dk-page' }, { value: 'stage', label: 'The stage', desc: '.dk-stage' }], guess: [], fallback: 'page', single: true }
-    ] }
+    ])
   });
 }
 /** board S23: the turn ended: the work line, the answer with its guess, the changed files, the checkpoint row, the lapsed blank as a question */

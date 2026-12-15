@@ -14,7 +14,7 @@ from ..errors import InvalidParamsError, PricesDisabledError
 from ..hooks import runtime
 from ..ledger import compute_stats, refresh
 from ..version import PLUGIN_VERSION, PROTOCOL
-from .blanks import blank_fill
+from .blanks import blank_fill, blank_list
 from .careful import careful_set
 from .checkpoints import checkpoint_diff, checkpoint_list, checkpoint_rewind
 from .continuation import continue_arm, continue_chain
@@ -37,6 +37,7 @@ CAPABILITIES = (
     "dispatch.roster",
     "prices.refresh",
     "blank.fill",
+    "blank.list",
     "checkpoint.list",
     "checkpoint.diff",
     "checkpoint.rewind",
@@ -84,6 +85,9 @@ CAPABILITIES = (
     "rules.reviewer.rank",
     "rules.grant",
     "rules.kinds",
+    "feedforward",
+    "feedforward.read",
+    "feedforward.commit",
 )
 DEFAULT_TAIL_LIMIT = 200
 MAX_TAIL_LIMIT = 1000
@@ -443,6 +447,7 @@ def budget_set(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
 def handlers() -> dict[str, Handler]:
     from ..bots.rpc import HANDLERS as BOT_HANDLERS
     from ..control.rpc import HANDLERS as CONTROL_HANDLERS
+    from ..feedforward.rpc import HANDLERS as FEEDFORWARD_HANDLERS
     from ..forms.rpc import form_cancel, form_list, form_submit
     from ..mods.rpc import HANDLERS as MOD_HANDLERS
     from ..rules.rpc import HANDLERS as RULES_HANDLERS
@@ -454,6 +459,7 @@ def handlers() -> dict[str, Handler]:
         **STORE_HANDLERS,
         **BOT_HANDLERS,
         **CONTROL_HANDLERS,
+        **FEEDFORWARD_HANDLERS,
         "form.submit": form_submit,
         "form.cancel": form_cancel,
         "form.list": form_list,
@@ -473,6 +479,7 @@ def handlers() -> dict[str, Handler]:
         "dispatch.roster": dispatch_roster,
         "prices.refresh": prices_refresh,
         "blank.fill": blank_fill,
+        "blank.list": blank_list,
         "checkpoint.list": checkpoint_list,
         "checkpoint.diff": checkpoint_diff,
         "checkpoint.rewind": checkpoint_rewind,

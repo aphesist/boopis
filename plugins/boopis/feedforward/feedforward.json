@@ -1,0 +1,32 @@
+{
+  "about": "Feedforward's numbers (docs/specs/feedforward.md, ADR-0064). The reader's prompt is reader.md; prompt_version changes with it, and the cache key holds both.",
+  "prompt_version": 1,
+  "task_prefix": "boopis_feedforward",
+  "timeout_s": 5,
+  "draft_max_chars": 6000,
+  "last_turn_max_chars": 1500,
+  "prior_max": 20,
+  "marks_max": 6,
+  "assumptions_max": 4,
+  "options_max": 4,
+  "field_max_chars": 160,
+  "assume_above": 0.9,
+  "inflight_max": 4,
+  "draft_forget_s": 600,
+  "cache_max": 256,
+  "cache_ttl_s": 600,
+  "fast": {
+    "window": 10,
+    "slow_median_s": 2.5,
+    "timeouts_in_a_row": 3,
+    "slow_for_s": 3600
+  },
+  "log_every_s": 600,
+  "commit": {
+    "ttl_s": 120,
+    "block_max_chars": 2000,
+    "item_max_chars": 160,
+    "items_max": 10,
+    "readings_max": 20
+  }
+}

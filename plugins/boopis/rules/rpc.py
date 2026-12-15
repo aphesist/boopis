@@ -78,7 +78,7 @@ def rules_explain(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
 
 
 def rules_reviewer_rank(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
-    from .rank import rank
+    from ..routes.cheapest import rank
 
     rt = _runtime()
     book = rt.price_book(rt.load_settings().value)

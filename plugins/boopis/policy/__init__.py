@@ -99,6 +99,10 @@ def _check(call: ToolCall, session: SessionPolicy, defaults: Defaults) -> Decisi
     denied = denied_read(call, defaults, session)
     if denied is not None:
         return denied
+    if call.tool in defaults.blank_tools:
+        refused = _blank_refusal(call, session)
+        if refused is not None:
+            return refused
     if session.bot is not None:
         from .protections import decide as protect
 
@@ -188,6 +192,19 @@ def _check(call: ToolCall, session: SessionPolicy, defaults: Defaults) -> Decisi
     if session.default == "ask":
         return _ask("default", call, session)
     return ALLOW
+
+
+def _blank_refusal(call: ToolCall, session: SessionPolicy) -> Decision | None:
+    """A session's orchestrator may leave a blank; a bot, a worker and an exec cell may not (ADR-0065, fail closed)."""
+    from ..blanks.text import BOT_REFUSAL, WORKER_REFUSAL
+
+    if session.bot is not None:
+        return block(BOT_REFUSAL, "bot_no_blanks")
+    if session.role == "worker":
+        return block(WORKER_REFUSAL, "worker_no_blanks")
+    if call.source != "hook" or call.principal:
+        return block(f"{call.tool} is called by the agent itself, not from exec or a mod.", "kernel_denied")
+    return None
 
 
 def _ask(rule_text: str, call: ToolCall, session: SessionPolicy) -> Decision:

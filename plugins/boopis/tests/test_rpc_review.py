@@ -53,25 +53,23 @@ def open_blank(rt: Any, blank_id: str = "b1") -> None:
     )
 
 
-def test_filling_a_blank_writes_the_ledger_announces_it_and_hands_it_to_the_model(make_runtime: Any) -> None:
+def test_filling_a_lapsed_blank_records_it_and_returns_the_correction_never_injecting(make_runtime: Any) -> None:
     rt, ctx = make_runtime()
     open_blank(rt)
-    injected: list[str] = []
-    ctx.inject_message = lambda text: injected.append(text) or True
+
+    def refuse(_text: str) -> bool:
+        raise AssertionError("blank.fill never calls inject_message")
+
+    ctx.inject_message = refuse
     out = handler("blank.fill")({"session_id": SID, "blank_id": "b1", "answer": "yes, for one release"})
-    assert out == {"delivered": True}
+    assert out["delivered"] == "message" and out["message"].startswith("[Correction to your guess]\n")
+    assert "The owner's answer: yes, for one release" in out["message"]  # the owner's own words, unredacted
     filled = [e for e in rt.ledger(rt.state(SID)).read() if e["type"] == "blank.filled"]
     stored = filled[0]["payload"]["answer"]  # redacted by hx for the ledger (withheld when there is no hx)
-    assert filled[0]["payload"] == {"blank_id": "b1", "answer": stored, "decided_by": "user"}
+    extra = {"in_time": False, "matches_guess": False, "delivered": "message"}
+    assert filled[0]["payload"] == {"blank_id": "b1", "answer": stored, "decided_by": "user", **extra}
     assert filled[0]["actor"] == "user"
-    assert (SID, "blank.filled", {"blank_id": "b1", "answer": stored}) in ctx.emitted
-    assert "The user answered: yes, for one release" in injected[0]
-
-
-def test_an_answer_the_model_cannot_receive_is_recorded_and_says_so(make_runtime: Any) -> None:
-    rt, _ = make_runtime()  # the fake context has no inject_message: Hermes refuses injection by default
-    open_blank(rt)
-    assert handler("blank.fill")({"session_id": SID, "blank_id": "b1", "answer": "no"}) == {"delivered": False}
+    assert (SID, "blank.filled", {"blank_id": "b1", "answer": stored, **extra}) in ctx.emitted
 
 
 def test_a_blank_is_answered_once_and_only_if_it_is_open(make_runtime: Any) -> None:

@@ -14,11 +14,11 @@ from boopis import policy
 from boopis.bots.origin import TurnOrigin
 from boopis.bots.rules import from_record
 from boopis.policy import SessionPolicy, ToolCall
+from boopis.routes.cheapest import rank
 from boopis.rules import gate, reviewer, store
 from boopis.rules.data import load
 from boopis.rules.draft import draft
 from boopis.rules.park import park
-from boopis.rules.rank import rank
 
 ROUTE = {"mode": "pinned", "provider": "gem", "model": "flash"}
 

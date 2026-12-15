@@ -3,6 +3,7 @@
    shapes later. A field that is `null` is unknown and the UI shows it as unknown (AGENTS.md invariant 5). */
 import type { ThreadLine } from './session-s0';
 import type { AskMessage } from './ask';
+import type { FeedforwardCommit } from './feedforward-types';
 export interface User { name: string; initials: string }
 /** the boopis bot is the engine's own (the default profile): drawn in the theme's ink, and never one of the person's own bots */
 export const BOOPIS_ID = 'boopis';
@@ -191,7 +192,7 @@ export interface BlankData {
   rewrites?: Readonly<Record<string, { lead: string; tail: string }>>;
   /** the live provider's: the blank's id on the plugin, and the words around an answer that matches no option */
   id?: string;
-  free?: readonly [lead: string, tail: string];
+  free?: readonly [lead: string, tail: string]; /** a blank that waits inline: until when (UTC), and where in the reply's text it opened */ deadline?: string; at?: number;
   /** the blank lapsed and the agent went on with this guess (board S23: "(my guess)" in the reply, the question as a card under it;
       0.2.0 D: no provider sends it yet). Answering still changes it */
   guess?: string;
@@ -423,7 +424,7 @@ export type ConversationEvent =
   | { type: 'reset' };
 
 export interface DiffFile { path: string; add: number; del: number; hunks: ReadonlyArray<readonly [header: string, lines: readonly string[]]> }
-export interface SendMeta { governed: boolean; smart: boolean; model: string; assume: readonly string[]; /** files and folders attached to the message (Smart counts them) */ attachments?: readonly Attached[] }
+export interface SendMeta { governed: boolean; smart: boolean; model: string; assume: readonly string[]; /** files and folders attached to the message (Smart counts them) */ attachments?: readonly Attached[]; /** the draft's readings, armed before the message is submitted */ feedforward?: FeedforwardCommit }
 /* ───────── the council: several models answer one message and one combines them ───────── */
 /** a model of the council as the engine names it: its provider's slug and the model id (`model.options`) */
 export interface CouncilSlot { provider: string; model: string }
@@ -531,7 +532,7 @@ export interface SlashCompletion { text: string; display: string; meta: string; 
 export interface SlashCompletions { items: readonly SlashCompletion[]; unavailable?: string }
 export interface FileCompletions { items: readonly FileCompletion[]; /** why there are none, when the gateway cannot say */ unavailable?: string }
 /** what the provider is, so the UI marks what is a preview and hides what this Hermes cannot do */
-export type PreviewSource = 'bots' | 'schedules' | 'feedforward';
+export type PreviewSource = 'bots' | 'schedules';
 export interface ProviderInfo {
   /** true for the live provider; a mock provider never claims it */
   live: boolean;
@@ -556,8 +557,7 @@ export interface ProviderInfo {
 export type LaterFeature = 'approval-rules' | 'approval-edit' | 'rules-settings' | 'usage' | 'worktree' | 'turn-edit' | 'turn-fork' | 'queue' | 'pull-request' | 'pin' | 'drafts';
 export interface Schedule { id: string; bot: string; what: string; when: string; next: string; paused: boolean }
 
-/* ───────── the composer's feedforward reading ───────── */
-export interface DecisionOption { value: string; label: string; desc: string; mono?: boolean; assume?: string; start?: string }
+/** the mock's feedforward catalogue (the read's own types: `feedforward-types.ts`) */ export interface DecisionOption { value: string; label: string; desc: string; mono?: boolean; assume?: string; start?: string }
 export interface DecisionKind {
   id: string;
   /** a regular expression source, matched case-insensitively and globally */

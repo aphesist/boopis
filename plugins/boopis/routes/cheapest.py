@@ -1,7 +1,5 @@
-"""The cheapest connected reviewer (``docs/specs/rules-engine.md`` section 7.3): of the models the owner can use now
-(the roster the host sends, ``dispatch.roster``), each priced in the price book, the one with the lowest cost of a
-standard check (``2,000 x input + 200 x output`` tokens). A tie goes to the model listed first. A model with no price
-is never ranked (never guessed, STANDARDS rule 4): the owner may still pick it by hand."""
+"""The cheapest connected model (rules-engine spec 7.3, feedforward spec 6.1): of the roster, the priced model with the
+lowest cost of a standard check (``reviewer.check_tokens``), ties to the first listed, unpriced never ranked."""
 
 from __future__ import annotations
 
@@ -9,29 +7,35 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from ..ledger import PriceBook
-from .data import Tables, load
 
 
-def estimate(book: PriceBook, provider: str, model: str, tables: Tables | None = None) -> float | None:
+def standard_check() -> Mapping[str, Any]:
+    """The tokens of one standard check, from the rules tables (data, not a constant)."""
+    from ..rules.data import load
+
+    return load().reviewer["check_tokens"]
+
+
+def estimate(book: PriceBook, provider: str, model: str, check: Mapping[str, Any] | None = None) -> float | None:
     """USD for one standard check on this model, None when it has no price."""
-    t = tables or load()
+    tokens = check or standard_check()
     ref = book.resolve(provider, model)
     if ref is None:
         return None
     price = book.table.entries.get(ref)
     if price is None:
         return None
-    tokens = t.reviewer["check_tokens"]
     rates = price.rates_for(int(tokens["input"]))
     return (int(tokens["input"]) * rates.input + int(tokens["output"]) * rates.output) / 1_000_000
 
 
-def rank(book: PriceBook, models: Iterable[tuple[str, str]], tables: Tables | None = None) -> dict[str, Any]:
+def rank(book: PriceBook, models: Iterable[tuple[str, str]], check: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """``{candidates: [{provider, model, estimate_usd}] cheapest first, unpriced: [{provider, model}]}``."""
+    tokens = check or standard_check()
     priced: list[tuple[float, int, str, str]] = []
     unpriced: list[Mapping[str, str]] = []
     for i, (provider, model) in enumerate(dict.fromkeys(models)):
-        cost = estimate(book, provider, model, tables)
+        cost = estimate(book, provider, model, tokens)
         if cost is None:
             unpriced.append({"provider": provider, "model": model})
         else:

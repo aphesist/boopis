@@ -25,11 +25,12 @@ Redactor = Callable[[str], str]
 # The free-text fields of the events the plugin writes (docs/LEDGER.md), where a secret could land. Text there goes
 # through the redactor before it is hashed and written; everything else is ids, hashes and counts.
 FREE_TEXT: Mapping[str, tuple[str, ...]] = {
-    "blank.opened": ("question", "options", "blocks"),
+    "blank.opened": ("question", "options", "blocks", "guess", "depends"),
     "blank.filled": ("answer",),
     "approval.requested": ("summary",),
     "ship.restored": ("reason",),
     "gate.decided": ("reason",),
+    "feedforward.set": ("decision", "value"),
 }
 
 _SAFE = re.compile(r"^[A-Za-z0-9._-]{1,200}$")

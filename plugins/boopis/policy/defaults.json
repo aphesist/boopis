@@ -35,7 +35,14 @@
     "video_analyze",
     "request_input",
     "request_credential",
-    "ask"
+    "ask",
+    "leave_blank"
+  ],
+  "blank_tools": [
+    "leave_blank"
+  ],
+  "bot_refused_toolsets": [
+    "boopis_blanks"
   ],
   "network_tools": [
     "web_search",

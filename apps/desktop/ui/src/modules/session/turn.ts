@@ -149,6 +149,7 @@ export const sayTurn = (a: AgentTurn): string => (modelMark.parse(a.model).map((
 export function statusOf(a: AgentTurn, waiting: boolean): { phrase: string; working: boolean } | null {
   if (a.status !== 'running') return null;
   if (waiting) return { phrase: 'Waiting for your approval', working: false };
+  if (a.blank?.deadline && !a.blank.answer && a.blank.guess === undefined) return { phrase: 'Waiting for you', working: false };   /* a blank waits inline (ADR-0065) */
   if (a.retrying) return { phrase: 'Retrying', working: false };   /* quiet: the engine waits to try the model again (QA B2) */
   const last = a.steps[a.steps.length - 1];
   const doing = last ? (last.mono ? toolWords(last.title) : last.title) : '';

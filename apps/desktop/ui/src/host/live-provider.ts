@@ -1,23 +1,22 @@
 /* The live data provider: the Hermes gateway (through the host's proxy) and the boopis plugin behind the same
    `DataProvider` interfaces the mock provider implements. This file is the sessions: the list, the conversation stream,
    sending, stopping, approvals and blanks. The details panels, the run, the diff and file mentions live in `./live/`
-   (`details.ts`). Only `bots`, `schedules` and the feedforward catalog are the MOCK provider's, named in MOCK_SOURCES and
-   announced as previews through `info.preview`; nothing falls back to the mock when the gateway fails (the failure is
-   shown), and a mock source is never mistaken for live. */
+   (`details.ts`). The draft's reader is the plugin's (`live/feedforward.ts`). No source is the MOCK provider's now (MOCK_SOURCES is
+   empty); nothing falls back to the mock when the gateway fails (the failure is shown), and a mock source is never mistaken for live. */
 import { reasonOf } from '../core/reason';
 import { logger } from '../core/log';
 import { createMockProvider } from '../data/mock-provider';
 import type { DataProvider, EngineSource, EngineState, SessionsSource, WaitsEvent, WaitsSource } from '../data/provider';
 import { emitter, feed, store } from '../data/store';
 import { needsFrom } from '../data/needs';
-import type { AgentTurn, BlankData, CouncilChoice, BlankWait, ConversationEvent, FormStatus, FormWait, SendMeta, SessionSummary, Turn, User, UserTurn, Wait, WaitOutcome, LaterFeature } from '../data/types';
-import { readFlag } from '../core/settings';
+import type { AgentTurn, CouncilChoice, ConversationEvent, FormStatus, FormWait, SendMeta, SessionSummary, Turn, User, UserTurn, Wait, WaitOutcome, LaterFeature } from '../data/types';
+import { commitReadings, liveFeedforward } from './live/feedforward';
 import { createDetails } from './live/details';
 import { applyMoa, COUNCIL_OVERRIDE, createCouncil, isCouncilReport, finishedCouncil, startedCouncil, valueOfSlot } from './live/council';
 import { createLiveBots } from './live/bots';
 import { createLiveGroups } from './live/groups';
 import { todosFrom } from './live/map-details';
-import { blankData } from './live/blanks';
+import { createBlankFlow } from './live/blank-flow';
 import { createModsHost } from './live/mods';
 import { foldChild, isSubagentEvent } from './live/children';
 import { sendRoster } from './live/dispatch';
@@ -83,10 +82,10 @@ function listenHostWith<T>(ev: { listen(cb: (e: { payload: T }) => void): Promis
 const log = logger('live');
 
 
-/** the sources still served by the mock provider, shown to the user as previews (`info.preview`) or empty:
- *  the feedforward catalog (the plugin's feedforward RPC is not built). Everything the Sessions section reads is live, and
- *  so are the bots and their schedules: Hermes profiles (`live/bots.ts`). `sessions.openPullRequest` stays unwired and says so. */
-export const MOCK_SOURCES = ['feedforward'] as const;
+/** the sources still served by the mock provider, shown to the user as previews (`info.preview`): none. Everything the Sessions
+ *  section reads is live, the draft's reader is the plugin's (`live/feedforward.ts`), and the bots and their schedules are Hermes
+ *  profiles (`live/bots.ts`). `sessions.openPullRequest` stays unwired and says so. */
+export const MOCK_SOURCES = [] as const;
 
 export interface LiveOptions {
   client: GatewayClient;
@@ -202,7 +201,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     return c;
   };
   const bind = (c: Convo, gwId: string): void => { c.gwId = gwId; byGw.set(gwId, c.uiId); };
-  const details = createDetails({ client, onModelChanged: (id, o) => { modelLine(id, o); }, ...(hasHostDialogs() ? { hostLadder: async () => { const v = await loadModelsView(); return v.state === 'set' ? tiersFromHost(v.tiers) : []; }, hostGoverned: async () => (await loadModelsView()).governed } : {}), ...(opts.connectors ? { connectors: opts.connectors } : hasHostDialogs() ? { connectors: tauriConnectorActions() } : {}), now: () => now().getTime(), gwId: (id) => convos.get(id)?.gwId ?? (id.startsWith('new-') ? null : id), generation: (id) => convos.get(id)?.generation ?? 0, onRefreshed: (id) => { const c = convos.get(id); if (c) syncBlanks(c); } });
+  const details = createDetails({ client, onModelChanged: (id, o) => { modelLine(id, o); }, ...(hasHostDialogs() ? { hostLadder: async () => { const v = await loadModelsView(); return v.state === 'set' ? tiersFromHost(v.tiers) : []; }, hostGoverned: async () => (await loadModelsView()).governed } : {}), ...(opts.connectors ? { connectors: opts.connectors } : hasHostDialogs() ? { connectors: tauriConnectorActions() } : {}), now: () => now().getTime(), gwId: (id) => convos.get(id)?.gwId ?? (id.startsWith('new-') ? null : id), generation: (id) => convos.get(id)?.generation ?? 0, onRefreshed: (id) => { blanks.sync(id); } });
   const councilHost = createCouncil({ client, gwId: (id) => convos.get(id)?.gwId ?? null, context: (id) => details.councilContext(id) });
   /* Claude Code mods: what a session's mods draw (`mod.*` events) and the answers sent back; one `ModSession` per session */
   const modsHost = createModsHost({ client, uiOf: (gw) => byGw.get(gw), gwOf: (id) => convos.get(id)?.gwId ?? null });
@@ -331,7 +330,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     const model = r.tiers.length ? r.tiers.join(' → ') : r.turn.council ? r.turn.model : answered || r.turn.model;
     const done: AgentTurn = { ...r.turn, model, ...(r.turn.council ? { council: finishedCouncil(r.turn.council) } : {}), time, stepCount: r.steps.length, steps: r.steps, paragraphs: paras, status: stopped ? 'stopped' : 'done' };
     if (i >= 0) c.turns[i] = done;
-    c.running = null; setCouncil(c, null);
+    c.running = null; setCouncil(c, null); blanks.turnEnded(c.uiId);   /* a late answer held while the turn ran goes now */
     const held = c.held;
     if (held) { c.held = null; void continueOn(c.uiId, held.step, held.because).then((why) => { if (why) addLine(c, { kind: 'settings', text: why, cost: null }); }); }
     if (done.council) c.events.emit({ type: 'council', turnId: r.turn.id, council: done.council });
@@ -413,7 +412,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     if (typeof ev.execution_generation === 'number') c.generation = ev.execution_generation;
     if (modsHost.handle(uiId, ev)) return;
     details.onEvent(uiId, ev);
-    if (ev.type.startsWith('plugin.boopis.blank.')) { syncBlanks(c); return; }
+    if (ev.type.startsWith('plugin.boopis.blank.')) { blanks.sync(uiId); return; }
     if (formsHost.handle(ev, { gwSession: ev.session_id ?? '', model: c.model })) return;
     /* a turn that was stopped here: the engine's late frames of it are not drawn, up to its end */
     if (c.dropping) {
@@ -517,45 +516,14 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       default: break;
     }
   }
-  /* ───────── blanks: the plugin's open questions, in the conversation and as waits ───────── */
-  const blankRoute = new Map<string, string>();
-  const announced = new Map<string, 'open' | 'answered'>();
-  function syncBlanks(c: Convo): void {
-    for (const b of details.model(c.uiId).blanks) {
-      const seen = announced.get(b.id);
-      const turnIdx = (): number => { const r = c.running ? c.turns.indexOf(c.running.turn) : -1; if (r >= 0) return r; for (let i = c.turns.length - 1; i >= 0; i--) if (c.turns[i]?.role === 'assistant') return i; return -1; };
-      if (b.answer === null && seen === undefined) {
-        announced.set(b.id, 'open');
-        const data: BlankData = blankData(b);
-        const w: BlankWait = { id: b.id, kind: 'blank', who: 'agent', title: data.short, data };
-        blankRoute.set(b.id, c.uiId);
-        waitList.push(w); waitsEv.emit({ type: 'added', wait: w });
-        own(w.id, c.uiId);
-        const i = turnIdx(), t = c.turns[i];
-        if (t && t.role === 'assistant' && !t.blank) { t.blank = data; c.events.emit({ type: 'blank-opened', turnId: t.id, blank: data }); }
-      } else if (b.answer !== null && seen !== 'answered') {
-        announced.set(b.id, 'answered');
-        if (waitList.some((w) => w.id === b.id)) settle(b.id, b.answer);
-        const t = c.turns.find((x): x is AgentTurn => x.role === 'assistant' && x.blank?.id === b.id);
-        if (t?.blank) { t.blank = { ...t.blank, answer: b.answer }; c.events.emit({ type: 'blank-answered', turnId: t.id, answer: b.answer }); }
-      }
-    }
-  }
-  function answerBlank(id: string, answer: string): void {
-    const c = convo(id), b = details.model(id).blanks.find((x) => x.answer === null);
-    if (!b || !c.gwId) return;
-    const gw = c.gwId;
-    client.requestRaw('plugin.boopis.blank.fill', { session_id: gw, blank_id: b.id, answer })
-      .then((res) => {
-        if ((res as { delivered?: boolean } | null)?.delivered !== false) return;
-        /* the plugin recorded the answer but could not hand it to the model: send it as the user's own message */
-        const text = 'Answer to "' + b.question + '": ' + answer;
-        if (c.running) return client.requestRaw('session.steer', { session_id: gw, text, execution_generation: c.generation });
-        sessions.send(id, text, { governed: false, smart: false, model: '', assume: [] });
-        return undefined;
-      })
-      .catch((e: unknown) => { log.error('the answer was not delivered', e); });
-  }
+  /* ───────── blanks: the plugin's questions, inline in the turn that asked them and as waits (live/blank-flow.ts) ───────── */
+  const blanks = createBlankFlow({
+    blanksOf: (uiId) => details.model(uiId).blanks, convo: (uiId) => convos.get(uiId), request: (m, p) => client.requestRaw(m, p),
+    addWait: (w, uiId) => { if (waitList.some((x) => x.id === w.id)) return; waitList.push(w); waitsEv.emit({ type: 'added', wait: w }); own(w.id, uiId); },
+    settle: (id, outcome) => { settle(id, outcome); }, warn: (what, e) => { log.error(what, e); },
+    send: (uiId, text) => { setTimeout(() => { sessions.send(uiId, text, { governed: false, smart: false, model: '', assume: [] }); }, 0); }
+  });
+  const answerBlank = (id: string, answer: string): void => { blanks.answer(id, answer); };
   function settle(id: string, outcome: WaitOutcome): void {
     const i = waitList.findIndex((w) => w.id === id);
     if (i < 0) return;
@@ -564,7 +532,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     waitOwner.delete(id);
     if (was) syncNeeds(was);
     approvalRoute.delete(id);
-    blankRoute.delete(id);
     waitsEv.emit({ type: 'resolved', id, outcome });
   }
 
@@ -672,7 +639,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     try {
       const tr = (await client.requestRaw('session.transcript', { session_id: parent, order: 'oldest', limit: 500 })) as { rows?: { role?: string; text?: string | null; content?: unknown }[] };
       const rows = (tr.rows ?? []).filter((r) => (r.role === 'user' || r.role === 'assistant')).map((r) => ({ role: r.role as string, text: r.text ?? (typeof r.content === 'string' ? r.content : '') })).filter((r) => r.text);
-      const made = controls.continueParams(uiId);
+      const made = controls.continueParams(uiId, step);
       const res = await makeSession(c, made, step);
       fresh = res.session_id;
       const armed = (await client.requestRaw('plugin.boopis.continue.arm', { session_id: fresh, parent_session_id: parent, because: [because], rows })) as { tokens_est?: number } | null;
@@ -811,7 +778,9 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
           const step = c.step ?? (details.model(id).describe?.session?.careful as CarefulStep | null | undefined) ?? null;
           if (step ? step !== 'full' : details.model(id).describe?.session?.mode === 'governed') await controls.yoloCheck(id, gw);   /* nothing approves the plugin's cards without a person (5.6) */
           const refs = attachments.length ? await stageAttachments((m, p) => client.requestRaw(m, p), gw, attachments) : [];   /* files, pictures and folders go first (live/attachments.ts) */
-          return client.requestRaw('prompt.submit', { session_id: gw, text: withRefs(text, refs), submission_id: 'sub-' + crypto.randomUUID(), ...(override ? { model_override: override } : {}) }); /* the gateway requires submission_id; the vendored contract does not list it yet */
+          const sent = withRefs(text, refs);   /* the draft's readings are armed first (feedforward section 7); a failure sends without them */
+          if (meta.feedforward) await commitReadings((m, p) => client.requestRaw(m, p), gw, sent, meta.feedforward);
+          return client.requestRaw('prompt.submit', { session_id: gw, text: sent, submission_id: 'sub-' + crypto.randomUUID(), ...(override ? { model_override: override } : {}) }); /* the gateway requires submission_id; the vendored contract does not list it yet */
         })
         .catch(async (e: unknown) => {
           log.error('the message was not accepted', e);
@@ -842,7 +811,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         finishTurn(c, null, true);
       }, STOP_WAIT_MS);
     },
-    answerBlank,
+    answerBlank, blankToAnswer: (id) => blanks.sendAnswers(id),
     stopChild(id, childId) {
       const hit = childOf(id, childId);
       if (!hit?.child.subagentId) return;
@@ -862,8 +831,8 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     ...feed(() => [...waitList], waitsEv),
     resolve(id, outcome) {
       if (formsHost.openIds().includes(id)) return;   /* a form is answered with its values, through `forms` */
-      const blankSession = blankRoute.get(id);
-      if (blankSession) { answerBlank(blankSession, outcome); return; }
+      const blankSession = blanks.owns(id);
+      if (blankSession) { blanks.answer(blankSession, outcome, id); return; }
       const route = approvalRoute.get(id);
       if (!route) return;
       client.requestRaw('approval.respond', { session_id: route.gwSession, execution_generation: route.generation, prompt_id: id, choice: choiceFor(outcome) }) /* canonical shape, verified in S0; the vendored contract lags it */
@@ -902,7 +871,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   }) : Promise.resolve(null);
   const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined);
   void ready.then(() => enableRules(rulesDeps, later));
-  const flag = readFlag('feedforward');
   /* what the host holds for the owner (6e): a team change a bot proposed, a step a rule paused; only in the desktop app */
   /* a bot the host made is in the roster when its action says `made` (and when the plan ends), not at the next poll */
   if (inTauri()) {
@@ -917,7 +885,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   } : null;
   const provider: LiveProvider = {
     ...mock,
-    info: { live: true, preview: new Set(['feedforward']), unavailable: details.unavailable, later },
+    info: { live: true, preview: new Set(), unavailable: details.unavailable, later },
     ready, sessions, waits, user, engine, sessionControls: controls, forms: formsHost.source, bots: liveBots.source, groups: liveGroups.source, schedules: liveBots.schedules,
     details: details.source, run: details.run, mods: modsHost.source, store: liveStore, kanban: liveKanban(),
     ...(held ? { teamPlans: teamPlansSource(held), parked: parkedSource(held) } : {}),
@@ -929,7 +897,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       rules: liveRules({ commands, plugin: rulesDeps.plugin, onOutside: (fn) => { let off: (() => void) | null = null, gone = false; void events.rulesChangedOutsideEvent.listen(() => { fn(); }).then((u) => { if (gone) u(); else off = u; }); return () => { gone = true; off?.(); }; } }),
       speech: liveSpeech(commands)
     } : {}),
-    feedforward: { catalog: () => (flag ? mock.feedforward.catalog() : []) },
+    feedforward: liveFeedforward((m, p) => client.requestRaw(m, p), (uiId) => convos.get(uiId)?.gwId ?? null),
     settled: async () => { await liveStore.settled(); await details.settled(); await controls.settled(); await liveBots.settled(); await liveGroups.settled(); },
     ledger: { totals: () => ledgerTotals, subscribe(fn) { ledgerSubs.add(fn); return () => { ledgerSubs.delete(fn); }; } }
   };

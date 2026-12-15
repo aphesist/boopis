@@ -42,7 +42,7 @@ export interface DiffWire {
 }
 export interface InventoryWire { items?: { kind: string; name: string; status: string; reason?: string }[] }
 export interface TodoWire { id?: string; content?: string; status?: string }
-export interface BlankWire { blank_id: string; question?: string; options?: string[]; blocks?: string[]; answer?: string }
+export interface BlankWire { blank_id: string; question?: string; options?: string[]; blocks?: string[]; answer?: string; guess?: string; deadline?: string }
 export interface ShipWire { ship_id: string; status: string; files?: { path: string }[]; gate?: { verdict?: string; gates?: string[] } }
 export interface CompletionWire { items?: { text: string; display?: string; meta?: string }[] }
 

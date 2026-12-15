@@ -361,8 +361,17 @@ No open questions remain in this spec.
 | hook context over 10,000 characters is spilled | `tools/hook_output_spill.py` | verified |
 | `feedforward.set` in contraprova's vocabulary | `plugins/boopis/_vendor/contraprova/events.py` | verified |
 | the gateway session is created at the first send | `apps/desktop/ui/src/host/live-provider.ts` `createLive` | verified |
-| one auxiliary task routed per provider | engine | **[verify]** |
+| one auxiliary task routed per provider | engine 0.23.2, `tests/e2e/test_feedforward_e2e.py` (the plugin registers `boopis_feedforward_<provider>` with the chosen route as its defaults) | verified with the fake model |
 | a room member's `pre_llm_call` sees the person's text on the first round | `gateway/hosted_room_*.py`, live engine | **[verify]** |
 | `post_auxiliary_call` fires for `ctx.llm` | engine | **[verify]** |
 | subscription latency; free-tier structured output | live engine | **[verify]** |
 | a gateway link in first run after Models | `host/first-run.ts` | **[verify]** |
+
+## Addendum, 15 December 2026: what was built first
+
+Built: sections 2 to 8 in the plugin (`plugins/boopis/feedforward/`, `routes/cheapest.py`), and the session composer's side of sections 4, 5, 7 and 12 (`modules/session/feedforward.ts`, `reading.ts`, `host/live/feedforward.ts`). Where it differs from the text above:
+- The reader's route reaches the engine without the host: the plugin registers one auxiliary task per provider, `boopis_feedforward_<provider>`, with the chosen route as its defaults, again when the choice changes. A route the owner pins in `auxiliary.<task>` wins; the reader then sees another model answer and fails quietly.
+- 6.3's "three timeouts pause the route for two minutes" follows 6.1 and 11a instead: an hour.
+- A read's usage is recorded from the call's own result; `post_auxiliary_call` skips the reader's tasks, so nothing is counted twice either way.
+- The month budget is not checked before a read; a governed session's cap is.
+- Not built yet: bot chats and rooms (11), per-bot and per-room overrides and any Settings switch (12: the setting is stored and read, nothing draws it), the first-run live step (13), Smart taking the reading's level (10), the "Not read by the agent" note on `feedforward.unused`, and `context.last_turn` from the UI.

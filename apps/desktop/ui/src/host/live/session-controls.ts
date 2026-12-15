@@ -2,7 +2,7 @@
    capability map every control reads, the permission step (in place or continued), the yolo check and the rewind.
 
    - Launch: nothing is sent until the first message; then `session.create` carries the folder (`cwd`, `cwd_explicit`),
-     the model and provider the person picked, the effort (`reasoning`) and `toolsets: ["boopis"]`, only the names
+     the model and provider the person picked, the effort (`reasoning`) and the toolsets (`toolsetsFor`), only the names
      `runtime.describe` lists, and `mode.set` the step and `surface: "session"` (session-launch.md 3.3).
    - The map: `capabilities.ts` from `runtime.describe`, the probes, the plugin's `describe {}`, its `describe {cwd}` for the
      launch folder, and the session's own `describe`. Refreshed on follow, on a launch change and when a read lands.
@@ -27,6 +27,9 @@ import { isUnknownMethod } from './wire';
 const log = logger('live.session');
 const PLUGIN = 'plugin.boopis.';
 const CLIENT = { name: 'boopis', version: '0.2.0' };
+/** a governed session can leave a blank for the owner (blanks-inline.md 3.1); toolsets are fixed at creation */
+export const GOVERNED_TOOLSETS = ['boopis', 'boopis_blanks'];
+export const toolsetsFor = (step: CarefulStep): string[] => (step === 'full' ? ['boopis'] : [...GOVERNED_TOOLSETS]);
 
 export interface ControlsDeps {
   client: GatewayClient;
@@ -54,7 +57,7 @@ export interface LiveControls extends SessionControls {
   /** the `session.create` params of a session about to be made, or why it cannot be (fail closed) */
   createParams(uiId: string): { params: Record<string, unknown> } | { refused: string };
   /** the `session.create` params of the engine session a started session continues on: its folder and model */
-  continueParams(uiId: string): { params: Record<string, unknown> } | { refused: string };
+  continueParams(uiId: string, step: CarefulStep): { params: Record<string, unknown> } | { refused: string };
   /** read what the launch folder offers (its gate) before the session is made, so the step is decided on what is known */
   prepare(uiId: string): Promise<void>;
   /** the `mode.set` params of a session just made */
@@ -220,21 +223,21 @@ export function createControls(deps: ControlsDeps): LiveControls {
       const p = caps.engine.createParams;
       const chosen = details.chosen(uiId);
       const pick = chosen.model && !details.model(uiId).smart ? splitValue(chosen.model) : null;
-      const params: Record<string, unknown> = { source: 'gui', cwd: l.folder, toolsets: ['boopis'] };
+      const params: Record<string, unknown> = { source: 'gui', cwd: l.folder, toolsets: toolsetsFor(l.careful) };
       if (p.has('cwd_explicit')) params['cwd_explicit'] = true;
       if (p.has('client')) params['client'] = CLIENT;
       if (pick?.model && p.has('model')) { params['model'] = pick.model; if (pick.provider && pick.provider !== 'auto' && p.has('provider')) params['provider'] = pick.provider; }
       if (l.effort && p.has('reasoning')) params['reasoning'] = l.effort;
       return { params };
     },
-    continueParams(uiId) {
+    continueParams(uiId, step) {
       const caps = capsOf(uiId), m = details.model(uiId);
       if (!caps.launch.create.ok) return { refused: caps.launch.create.why };
       const cwd = m.info?.cwd ?? m.describe?.session?.cwd ?? null;
       if (!cwd) return { refused: 'the session\'s folder is not known' };
       const p = caps.engine.createParams;
       const now = splitValue(deps.modelOf(uiId));
-      const params: Record<string, unknown> = { source: 'gui', cwd, toolsets: ['boopis'] };
+      const params: Record<string, unknown> = { source: 'gui', cwd, toolsets: toolsetsFor(step) };
       if (p.has('cwd_explicit')) params['cwd_explicit'] = true;
       if (p.has('client')) params['client'] = CLIENT;
       if (now.model && p.has('model')) { params['model'] = now.model; if (now.provider && now.provider !== 'auto' && p.has('provider')) params['provider'] = now.provider; }

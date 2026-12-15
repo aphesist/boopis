@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import InvalidParamsError
+from ..policy.data import load_defaults
 from .cli import HermesCli
 from .errors import BotRefusedError, HermesCliError
 
@@ -55,6 +56,9 @@ def set_toolsets(cli: HermesCli, name: str, on: object, off: object) -> dict[str
     if set(want_on) & set(want_off):
         both = sorted(set(want_on) & set(want_off))
         raise InvalidParamsError("a toolset cannot be both on and off", data={"both": both})
+    refused = sorted(set(want_on) & load_defaults().bot_refused_toolsets)
+    if refused:
+        raise InvalidParamsError("Bots ask through approvals.", data={"refused": refused})
     for platform in PLATFORMS:
         for action, names in (("enable", want_on), ("disable", want_off)):
             if not names:
