@@ -208,7 +208,7 @@ def main() -> int:
 
         def composer_or_setup() -> str | None:
             nonlocal welcome_left
-            # the launch wait (the app's first look at the host is slow: an engine being started) is not setup: it goes by itself
+            # the launch wait (a slow first look at the host: an engine being started) is not setup: it goes by itself
             if shown(".hx-first-run[data-fr-launch]"):
                 return None
             if shown(".hx-first-run"):  # the UI holds back the session until setup has finished

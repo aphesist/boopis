@@ -17,6 +17,8 @@ provides_tools:
   - ask
   # tools/house.py: the main bot's proposal of a team plan (ADR-0066); offered only to it, with the host's channel
   - house_propose_team
+  # tools/house.py: the main bot plays the first run's walk again when its owner asks (ADR-0073); offered only to it
+  - house_replay_onboarding
   # blanks/: a session's question with a guess, which waits a while (toolset boopis_blanks, ADR-0065)
   - leave_blank
 provides_hooks:
