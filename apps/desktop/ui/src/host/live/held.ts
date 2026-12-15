@@ -23,11 +23,11 @@ const lookFrom = (v: unknown): PlanLook | null => {
 export function actionFrom(a: unknown): PlanAction {
   const o = (a && typeof a === 'object' ? a : {}) as Obj;
   const state = str(o['state']) as ActionState, look = lookFrom(o['look']);
-  const id = str(o['id']), kind = str(o['kind']), name = str(o['name']), reason = str(o['reason']);
+  const id = str(o['id']), kind = str(o['kind']), name = str(o['name']), reason = str(o['reason']), code = str(o['code']);
   return {
     mark: str(o['mark']), target: str(o['target']), what: str(o['what']),
     ...(id ? { id } : {}), ...(kind ? { kind } : {}), ...(name ? { name } : {}), ...(look ? { look } : {}),
-    ...(ACTION_STATES.includes(state) ? { state } : {}), ...(reason ? { reason } : {})
+    ...(ACTION_STATES.includes(state) ? { state } : {}), ...(reason ? { reason } : {}), ...(code ? { code } : {})
   };
 }
 /** what an apply did, as the host's report says it; null while there is none (or for an old plan whose report was only words) */
@@ -38,8 +38,8 @@ export function resultFrom(v: unknown): PlanResult | null {
   return {
     summary: str(o['summary']), made: num(o['made']), failed: num(o['failed']), skipped: num(o['skipped']), warnings: strs(o['warnings']),
     done: o['done'].map((d) => {
-      const x = (d && typeof d === 'object' ? d : {}) as Obj, state = str(x['state']) as (typeof RESULT_STATES)[number], name = str(x['name']), reason = str(x['error']);
-      return { id: str(x['id']), kind: str(x['kind']), state: RESULT_STATES.includes(state) ? state : 'failed', target: str(x['target']), tookMs: num(x['took_ms']), ...(name ? { name } : {}), ...(reason ? { reason } : {}) };
+      const x = (d && typeof d === 'object' ? d : {}) as Obj, state = str(x['state']) as (typeof RESULT_STATES)[number], name = str(x['name']), reason = str(x['error']), code = str(x['code']);
+      return { id: str(x['id']), kind: str(x['kind']), state: RESULT_STATES.includes(state) ? state : 'failed', target: str(x['target']), tookMs: num(x['took_ms']), ...(name ? { name } : {}), ...(reason ? { reason } : {}), ...(code ? { code } : {}) };
     })
   };
 }
@@ -99,8 +99,8 @@ const why = (e: unknown): Error => new Error(e && typeof e === 'object' && 'mess
 export function progressFrom(e: unknown): PlanProgress | null {
   const o = (e && typeof e === 'object' ? e : {}) as Obj, hash = str(o['plan_hash']), id = str(o['id']), state = str(o['state']) as ActionState;
   if (!hash || !id || !ACTION_STATES.includes(state)) return null;
-  const name = str(o['name']), reason = str(o['reason']);
-  return { hash, id, index: typeof o['action'] === 'number' ? o['action'] : 0, target: str(o['target']), state, ...(name ? { name } : {}), ...(reason ? { reason } : {}) };
+  const name = str(o['name']), reason = str(o['reason']), code = str(o['code']);
+  return { hash, id, index: typeof o['action'] === 'number' ? o['action'] : 0, target: str(o['target']), state, ...(name ? { name } : {}), ...(reason ? { reason } : {}), ...(code ? { code } : {}) };
 }
 /** a `plan-successor-event` in the data seam's shape */
 export function successorFrom(e: unknown): PlanSuccessor | null {

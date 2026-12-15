@@ -40,13 +40,16 @@ export function latestOf(hash: string, list: readonly TeamPlan[]): string {
   return h;
 }
 
-/** why an action did not happen, in one sentence: where the host names only the step a bot's making stopped at ("Enabling boopis."), the
-    catalog's sentence for it, the step going to Diagnostics; any other reason as the host said it */
-function whyNot(bot: boolean, state: string | undefined, why: string): string {
+/** why an action did not happen, in one sentence: the catalog's sentence for its code where the host gives one; else the host's reason when
+    it is a sentence a person reads, a bot's making stopped at a step ("Enabling boopis.") saying the catalog's; the raw words to Diagnostics */
+function whyNot(bot: boolean, state: string | undefined, why: string, code: string | undefined): string {
+  if (code) { keepDetail(code, why); return sentenceFor(code); }
   if (!bot || state !== 'failed' || !/^[A-Z][a-z]+ing\b/.test(why.trim())) return reasonOf(why, 'hx.team.action');
   keepDetail(MAKE_FAILED, why);
   return sentenceFor(MAKE_FAILED);
 }
+/** an action that makes a bot: its kind says so, or (a host that names no kind) an add whose target is a bot ("bot kai", or a bare name) */
+const makesBot = (a: { kind?: string | undefined; mark: string; target: string }): boolean => a.kind === 'create_bot' || (!a.kind && a.mark === '+' && /^(bot\s+)?[^\s]+$/i.test(a.target.trim()));
 const MAKE_FAILED = 'hx.bots.prepare_failed';
 const mmss = (ms: number): string => { const s = Math.max(0, Math.round(ms / 1000)); return String(Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); };
 const nameOf = (a: { name?: string | undefined; target: string }): string => a.name ?? a.target.replace(/^(bot|member)\s+/i, '');
@@ -68,7 +71,7 @@ export function planRows(p: TeamPlan, bots: readonly LeadBot[]): Row[] {
     const state = began ? e?.state ?? a.state ?? d?.state : undefined;
     const why = e?.reason ?? a.reason ?? d?.reason;
     return { mark: a.mark, target: nameOf(a), what: a.what, leadHTML: leadOf(nameOf(a), a.look, bots, state, live && !!state),
-      ...(state ? { state } : {}), ...(state === 'made' && d ? { time: mmss(d.tookMs) } : {}), ...(why ? { reason: whyNot(a.kind === 'create_bot' || (!a.kind && a.mark === '+' && !/\s/.test(a.target)), state, why) } : {}) };
+      ...(state ? { state } : {}), ...(state === 'made' && d ? { time: mmss(d.tookMs) } : {}), ...(why ? { reason: whyNot(makesBot(a), state, why, e?.code ?? a.code ?? d?.code) } : {}) };
   });
   for (const k of p.kept ?? []) rows.push({ mark: '=', target: k.name, what: KEPT_WORDS, leadHTML: leadOf(k.name, k.look, bots, undefined, false) });
   return rows;
