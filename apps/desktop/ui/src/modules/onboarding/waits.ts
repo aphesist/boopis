@@ -2,11 +2,11 @@
    host reports are launch.ts's). setup.ts draws them; nothing here is estimated or staged. */
 import { kit, labMark } from '@boopis/ui';
 import type { SetupPageOpts } from '@boopis/ui';
-import type { SetupProgress } from '../../host/setup-bridge';
+import type { SetupBridge, SetupProgress } from '../../host/setup-bridge';
 import type { ProviderState } from '../../host/providers-bridge';
 import { way as catalogueWay } from '../../data/providers';
 import { allRows } from './model';
-import { readyStatus } from './launch';
+import { phraseInPlace, readyStatus, stagePhrase } from './launch';
 export { percentOf, readyStatus } from './launch';
 
 /** the wait once a model is chosen (O-P03c's way of drawing a wait): the speaker thinking, and one StatusLine, the model's mark breathing */
@@ -17,6 +17,7 @@ export function applyPage(title: string, name: string, face: ReturnType<typeof f
 /** the hello's status moved in place to `p` (the bar drawn once per pass, R7); false when the line itself changes (the page draws it) */
 export function movedInPlace(root: HTMLElement, p: SetupProgress): boolean {
   const st = readyStatus(p), line = root.querySelector('#k7-setup-working'), bar = root.querySelector<HTMLElement>('.k7-setup__status .k7-progress'), fig = root.querySelector('.k7-setup__figure');
+  if (line && !bar && !('progress' in st) && line.hasAttribute('data-working')) return phraseInPlace(line, st.text);   /* a stage: its words, in place */
   if (!line || line.textContent !== st.text || !!bar !== ('progress' in st)) return false;
   if (bar) kit.setProgress(bar, p);
   if (fig) fig.textContent = st.caption ?? '';
@@ -29,4 +30,8 @@ export function faceOf(way: string, states: ReadonlyMap<string, ProviderState>):
   const name = cat ? (allRows(states).find((r) => r.way === way)?.name.replace(/^Sign in with /, '') ?? cat.entry.label) : way;
   const mark = cat ? ({ anthropic: 'claude-sonnet', openai: 'gpt-5', google: 'gemini-pro', xai: 'grok-4' } as Record<string, string>)[cat.entry.id] : undefined;
   return { name, face: mark ? { model: mark } : { lead: cat ? labMark(cat.entry.id, { size: 20 }) : '' } };
+}
+/** the model's wait hears the host's stages during the answer's advance, each moving its StatusLine's words in place; returns the stop */
+export function stagesOnApply(bridge: SetupBridge, root: HTMLElement, name: () => string | null): Promise<() => void> {
+  return bridge.onProgress((p) => { const n = name(), t = n === null ? null : stagePhrase(p, n); if (t) phraseInPlace(root.querySelector('[data-fr-apply]'), t); }).catch(() => () => undefined);
 }

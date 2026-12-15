@@ -36,4 +36,20 @@ describe('scene: the launch\'s wait', () => {
     emit('hx:ready', { state }); await tick(100);
     expect(page(), 'gone once the first view is on screen').toBeNull();
   });
+  it('the host\'s stages move its words in place, never with a bar; a stage with no words of its own keeps the line', async () => {
+    const l = launchWait(document.body, controls, 0);
+    await tick(20);
+    const line = page()?.querySelector('#k7-setup-working');
+    const stage = (step: string): SetupProgress => ({ step, phase: 'verify', read: 0, total: 0 } as SetupProgress);
+    l.progress(stage('models')); await tick(10);
+    expect(page()?.querySelector('#k7-setup-working')?.textContent).toBe('Waiting for boopis’s engine');
+    l.progress(stage('restart')); await tick(10);
+    expect(page()?.querySelector('#k7-setup-working'), 'the same line, not the page drawn again').toBe(line);
+    expect([line?.textContent, line?.querySelector('.k7-shimmer__glint')?.getAttribute('data-text')]).toEqual(['Restarting boopis’s engine', 'Restarting boopis’s engine']);
+    l.progress(stage('verify')); await tick(10);
+    expect(page()?.querySelector('#k7-setup-working')).toBe(line);
+    expect(line?.textContent).toBe('Checking that boopis answers');
+    expect(page()?.querySelector('.k7-progress'), 'no bar for a stage').toBeNull();
+    l.done();
+  });
 });

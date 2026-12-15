@@ -44,14 +44,24 @@ describe('scene: the setup pages\' waits', { timeout: 15000 }, () => {
     expect([line(), fig()]).toEqual(['Unpacking boopis’s engine', '25%']);
     tell({ step: 'runtime', phase: 'unpack', read: 200, total: 200 } as SetupProgress); await tick(10);
     expect([line(), fig(), bar()], 'unpacked: the host makes that engine ready, with no figure to show').toEqual(['Starting boopis’s engine', null, null]);
+    const was = document.querySelector('#k7-setup-working');
+    const stage = (step: string): SetupProgress => ({ step, phase: 'verify', read: 0, total: 0 } as SetupProgress);
+    tell(stage('models')); await tick(10);
+    expect([line(), bar()], 'a stage with no words of its own: the line never goes back').toEqual(['Starting boopis’s engine', null]);
+    tell(stage('restart')); await tick(10);
+    expect([line(), bar(), document.querySelector('#k7-setup-working') === was], 'in place, no bar').toEqual(['Restarting boopis’s engine', null, true]);
+    tell(stage('verify')); await tick(10);
+    expect([line(), bar()]).toEqual(['Checking that boopis answers', null]);
     done(AT_MODELS); await flush();
     expect(title()).toBe('A model to think with');
   });
   it('a model chosen: the page goes to the wait (the speaker thinking, the model, one line), no spinner in a button, and moves on by itself', async () => {
     let answer: (s: SetupStatus) => void = () => undefined;
     const script = new ScriptedSetup([AT_MODELS]);
-    const host: SetupBridge = { check: () => script.check(), source: () => script.source(), onProgress: (cb) => script.onProgress(cb),
+    const heard = new Set<(p: SetupProgress) => void>();
+    const host: SetupBridge = { check: () => script.check(), source: () => script.source(), onProgress: (cb) => { heard.add(cb); return Promise.resolve(() => { heard.delete(cb); }); },
       advance: (a) => (a ? new Promise<SetupStatus>((res) => { answer = res; }) : script.advance(a)) };
+    const tell = (step: string): void => { for (const cb of heard) cb({ step, phase: 'verify', read: 0, total: 0 } as SetupProgress); };
     void runFirstRun(host, document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls });
     await flush();
     press('[data-setup="start"]'); await flush();
@@ -62,7 +72,16 @@ describe('scene: the setup pages\' waits', { timeout: 15000 }, () => {
     expect(document.querySelector('.k7-setup__lede')?.textContent).toBe('This page moves on by itself when it’s done.');
     expect(document.querySelector('[data-kit-part~="SetupMark"] boopis-logo')?.getAttribute('state'), 'the speaker thinks').toBe('thinking');
     expect(document.querySelector('[data-busy], .k7-setup__acts [data-setup="use"]'), 'no button spinning').toBeNull();
+    const apply = document.querySelector('[data-fr-apply]'), words = (): string => document.querySelector('[data-fr-apply] .k7-status__phrase')?.firstChild?.textContent ?? '';
+    tell('models'); await tick(10);
+    expect(words()).toBe('Getting boopis ready to think with Claude');
+    tell('restart'); await tick(10);
+    expect([words(), document.querySelector('[data-fr-apply]') === apply, document.querySelector('[data-fr-apply] .k7-shimmer__glint')?.getAttribute('data-text')], 'the host\'s stage, in place').toEqual(['Restarting boopis’s engine', true, 'Restarting boopis’s engine']);
+    tell('verify'); await tick(10);
+    expect(words()).toBe('Checking that boopis answers');
+    expect(document.querySelector('.hx-first-run .k7-progress'), 'never a bar for a stage').toBeNull();
     answer(DONE); await flush();
+    expect(heard.size, 'it stops hearing once the host has answered').toBe(0);
     expect(document.querySelector('.hx-first-run'), 'moved on by itself').toBeNull();
   });
 });
