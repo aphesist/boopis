@@ -3,6 +3,10 @@
   "prompt_version": 1,
   "task_prefix": "boopis_feedforward",
   "timeout_s": 5,
+  "light": {
+    "about": "A provider's own light model, read with first when the roster's order would put a ladder tier first: the Claude subscription's ladder is Opus alone, and each read there starts the person's own claude program on the model it names. An alias the provider itself accepts (the Claude subscription plugin's model_catalog.py ALIASES); it is priced like any model, so with prices the cheapest still wins.",
+    "claude-subscription-directsdk-experimental": "haiku"
+  },
   "draft_max_chars": 6000,
   "last_turn_max_chars": 1500,
   "prior_max": 20,

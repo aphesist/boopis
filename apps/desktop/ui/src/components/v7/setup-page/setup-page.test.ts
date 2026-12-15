@@ -57,17 +57,19 @@ describe('story: SetupPage', () => {
     expect(body({ title: 'x', bodyHTML: '<p>tiles</p>', flow: true })?.classList.contains('ui-scroll'), 'a flow page scrolls as a whole').toBe(false);
     expect(body({ title: 'x', bodyHTML: '<p>composer</p>', scene: true })?.classList.contains('ui-scroll'), 'a scene has its own height').toBe(false);
   });
-  it('a status takes the actions\' place: its words a live region, its bar a Progress named by them; the mark works beside it', () => {
+  it('a status takes the actions\' place (board O-P01b): its words a live region with the figure beside them, its bar a Progress named by them; the mark works beside it', () => {
     const el = put(kit.setupPage({ title: 'x', actions: [{ label: 'Go', value: 'go' }], status: { text: 'Getting boopis ready', progress: { read: 62, total: 100 }, caption: '62%' } }));
     expect(el.querySelector('[role="status"]')?.textContent).toBe('Getting boopis ready');
     const bar = el.querySelector('[role="progressbar"]');
     expect(bar?.getAttribute('aria-valuenow')).toBe('62');
     expect(document.getElementById(bar?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Getting boopis ready');
-    expect(el.querySelector('.k7-progress__caption')?.textContent).toBe('62%');
+    expect(el.querySelector('.k7-setup__line .k7-setup__figure')?.textContent, 'the figure beside the words, not under the bar').toBe('62%');
+    expect(el.querySelector('.k7-progress__caption')).toBeNull();
     expect(el.hasAttribute('data-working')).toBe(true);
     expect(el.querySelector('[data-setup="go"]')).toBeNull();
     const unknown = put(kit.setupPage({ title: 'x', status: { text: 'Getting boopis ready', progress: null } }));
-    expect(unknown.querySelector('[role="progressbar"]')?.getAttribute('aria-busy'), 'no total yet: indeterminate').toBe('true');
+    expect(unknown.querySelector('.k7-progress'), 'nothing known yet: the words only, no bar running').toBeNull();
+    expect(unknown.querySelector('.k7-setup__figure'), 'and no figure').toBeNull();
     expect(put(kit.setupPage({ title: 'x', status: { text: 'Checking' } })).querySelector('.k7-progress'), 'no progress given: no bar').toBeNull();
   });
   it('the mark is alive: it follows the pointer and turns happy at the actions', () => {

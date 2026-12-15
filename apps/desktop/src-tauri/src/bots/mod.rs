@@ -24,7 +24,12 @@
 //! never took effect); a bot that never had the default skill index gets it once (`skills::Given`). The host never edits the
 //! engine's files: everything goes through `hermes config`, `hermes plugins` and the plugin's own `bots.*` methods (ADR-0014).
 
+mod enable;
+use enable::done_problem;
 pub mod engine;
+mod house;
+#[cfg(test)]
+mod house_tests;
 pub mod limit;
 pub mod links;
 pub mod main;
@@ -681,13 +686,13 @@ pub async fn prepare(
     };
     // 1. the plugins
     let placed = place_plugins(layout, &home, &mut done);
-    // 2. its configuration
-    let read = tokio::join!(
-        engine.config_get(&home, "plugins"),
+    // 2. its configuration; the first command in a new home runs alone, as the engine tends that home in it
+    let plugins = engine.config_get(&home, "plugins").await;
+    let (model, secrets) = tokio::join!(
         engine.config_get(&home, "model"),
         engine.config_get(&home, "secrets.boopis_host"),
     );
-    let have = match read {
+    let have = match (plugins, model, secrets) {
         (Ok(plugins), Ok(model), Ok(secrets)) => BotConfig {
             plugins,
             model: model_of(model.as_ref()),
@@ -747,7 +752,7 @@ pub async fn prepare(
             done.needs_restart = engine.reload_plugins(&layout.root, &home).await.is_err();
         }
     } else {
-        match engine.enable_plugin(&home, BOOPIS).await {
+        match enable::boopis(engine, layout, &home).await {
             Ok(()) => done.enabled = true,
             Err(e) => done.problems.push(done_problem("enabling boopis", &e)),
         }
@@ -857,13 +862,6 @@ pub async fn give_handoffs(engine: &dyn Engine, root: &Path, name: &str) -> Resu
         .call(root, "plugin.boopis.bots.guide", json!({"name": name}))
         .await?;
     Ok(answer.get("written").and_then(Value::as_bool) == Some(true))
-}
-
-fn done_problem(what: &str, e: &Error) -> String {
-    format!(
-        "{what}: {}",
-        crate::error::user_message(e.code(), &e.to_string())
-    )
 }
 
 /// Take the bot `name` out of the root's groups (archived or deleted): its `hosted_rooms.profiles` entry goes. Nothing to do

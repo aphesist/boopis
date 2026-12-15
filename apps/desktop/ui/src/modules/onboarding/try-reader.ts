@@ -9,7 +9,7 @@ import { TRY_DRAFT } from './try-it';
 export async function firstReader(p: DataProvider): Promise<TryReader | null> {
   await p.info.known;   /* `drafts` is granted when the plugin's describe answers (bounded there), never before the app is ready */
   if (!p.info.later?.has('drafts')) return null;
-  const model = !!answeringFor(TRY_DRAFT, 0);
-  if (!model) logger('feedforward').info('no model answers the draft of Try it (the recording stands in)');
-  return { read: (req) => p.feedforward.read(req), model };
+  const who = answeringFor(TRY_DRAFT, 0);
+  if (!who) logger('feedforward').info('no model answers the draft of Try it (the recording stands in)');
+  return { read: (req) => p.feedforward.read(req), model: !!who, ...(who ? { answering: { provider: who.provider, model: who.model } } : {}) };
 }

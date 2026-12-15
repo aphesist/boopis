@@ -4,7 +4,8 @@
    ledger, and the canvas's steps. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles, primaryOf } from './model';
-import { runFirstRun, percentOf } from './setup';
+import { runFirstRun } from './setup';
+import { percentOf } from './waits';
 import { ledger, markSetup, setupMark, startParts, writeLedger } from './ledger';
 import { AT_MODELS, DONE, FOUND, NO_ENGINE, NOT_SIGNED_IN, OLLAMA, REFUSED, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 import { way } from '../../data/providers';
@@ -296,7 +297,8 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     press('[data-setup="use"]'); await flush();
     expect(title()).toBe('One thing boopis does differently');
     expect(document.querySelector('[data-kit~="Notice"]')?.textContent).toContain('Recorded example.');
-    await tick(4000);   /* the recording typed in (with its pause), then read */
+    const marks = (): NodeListOf<HTMLElement> => document.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]');
+    for (let i = 0; i < 80 && marks().length < 2; i++) await tick(100);   /* the recording typed in (with its pause), then read */
     document.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')[1]?.click(); await tick(50);
     document.querySelector<HTMLElement>('.k7-menu[data-floating] [data-value="pr"]')?.click(); await flush();
     expect(title()).toBe('Keep reading your drafts?');
