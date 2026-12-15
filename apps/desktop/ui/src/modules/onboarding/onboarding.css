@@ -83,7 +83,7 @@
 .hx-tour__progress { width: var(--ns-q-w); max-width: 100%; margin-top: var(--sp-4); }
 .ss-new__canvas[data-tour="list"] .hx-tour__progress { width: calc(var(--ns-q-w) / 2); }
 #hx-app[data-tour-lit] :is(#hx-side, #hx-chrome, .ss-new__zone) { opacity: .25; transition: opacity var(--dur-3) var(--ease-out); }
-#hx-app[data-tour-lit="list"] #hx-side, #hx-app[data-tour-lit="composer"] .ss-new__zone { opacity: 1; }
+#hx-app[data-tour-lit="list"] #hx-side, #hx-app[data-tour-lit="composer"] #hx-view-session .ss-new__zone { opacity: 1; }
 #hx-app[data-tour] .ss-new__canvas[data-tour] { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { #hx-app[data-tour-lit] :is(#hx-side, #hx-chrome, .ss-new__zone) { transition: none; } }
 /* a short window: how careful starts at the canvas's top rather than under the title bar (where `safe` is understood) */
