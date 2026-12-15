@@ -874,7 +874,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   /* what the host holds for the owner (6e): a team change a bot proposed, a step a rule paused; only in the desktop app */
   /* a bot the host made is in the roster when its action says `made` (and when the plan ends), not at the next poll */
   if (inTauri()) {
-    listenHostWith(events.planProgressEvent, (e) => { if (e.state === 'made') void liveBots.refresh(); });
+    listenHostWith(events.planProgressEvent, (e) => { if (e.state !== 'made') return; if (e.name) liveBots.made(e.name); void liveBots.refresh(); });   /* made: no longer half-made, at once */
     listenHost(events.plansChangedEvent, () => { void liveBots.refresh(); });
   }
   const held: HeldDeps | null = inTauri() ? {
