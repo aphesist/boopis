@@ -29,7 +29,7 @@ import { BUILD_LABEL, moveFailed, proposed } from './team-step';
 import { addInChat } from './add-step';
 import { botWork } from '../bots/orbs';
 import { keepHeld, signature } from './stage';
-import { atEnd, enter, foldIn, intoView, whenSeen } from './thread-view';
+import { atEnd, enter, foldIn, intoView, toEnd, whenSeen } from './thread-view';
 import { arrive, heldBack, holdBack, letGo } from './newborns';
 
 export { botsClock, type BotsStep };
@@ -134,7 +134,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
       if (was === 'redraw' || x.fresh || botsClock.hold || typeof x.el.animate !== 'function') fold(x.el, i); else folding.push([x.el, i]);   /* answered just now: it folds below; drawn again in place: not */
     });
     for (const extra of xs.splice(S.past.length + 1)) if (extra !== box) extra.remove();   /* started over */
-    if (over) { if (xs[S.past.length] && xs[S.past.length] !== box) xs.pop()?.remove(); work(); return; }
+    if (over) { if (xs[S.past.length] && xs[S.past.length] !== box) xs.pop()?.remove(); work(); if (!opened) { opened = true; toEnd(box); } return; }
     const x = container(S.past.length);
     delete x.el.dataset['past'];
     const key = keyNow(), had = new Set([...x.el.children].map(signature)), follow = atEnd(x.el);
@@ -147,7 +147,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
     const arrived = enter(x.el, drawn === key || again ? 'same' : x.fresh || drawn === null ? 'new' : 'same', waiting, again ? new Set([...x.el.children].map(signature)) : had, lead);
     const first = drawn !== key;
     drawn = key;
-    if ((first && !again) || follow) intoView(x.el);   /* the newest exchange, and what grows in it while you read at the end, come into view */
+    if ((first && !again) || follow) intoView(x.el); else if (again) toEnd(x.el);   /* opened again: at its end, where what needs you is */   /* the newest exchange, and what grows in it while you read at the end, come into view */
     work();
     /* O-X04: the mark at the head becomes the boopis bot after a beat, then it greets you as after the hand-off */
     const mark = S.back ? box.querySelector<HTMLElement>('.hx-ob__head .k7-logomark') : null;
@@ -355,16 +355,16 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
   /* a build that failed: Just you and me takes back what it made (the plan's own undo), Next goes on where nothing was left to make; each
      is an answer, so the failed card stays in the thread answered and the bot answers under it */
   const builtAnswer = (v: string): void => {
-    const plans = data().teamPlans, hash = S.plan, made = (S.made.length || born.length) > 0;
+    const ours = new Set([...S.made, ...born, ...S.unfinished]);   /* what the failed build made or half-made */
     const alone = (): void => { S.removing = false; S.plan = null; S.building = false; S.built = ''; S.made = []; unfinished([]); next('built', 'Just you and me'); };
     if (v === 'onward') { S.building = false; next('built', 'Next'); return; }
     if (v !== 'alone') return;
     const fail = (err: unknown): void => { S.removing = false; S.error = reasonOf(err, 'hx.team.plan'); void draw(); };
     S.removing = true; S.error = ''; void draw();   /* the press shows at once: the card waits, the bot says it takes them back */
-    /* what the failed build half-made goes the way the Bots tab removes a bot (the plugin's remove, its name the confirmation), then the line */
-    const half = (): Promise<unknown> => { const admin = data().bots.admin; const gone = data().bots.snapshot().bots.filter((b) => b.unfinished || S.unfinished.includes(b.name));
-      return !gone.length ? Promise.resolve() : admin ? Promise.all(gone.map((b) => admin.remove(b.id, b.id))) : Promise.reject(new Error('Those bots cannot be removed from here.')); };
-    void (plans && hash && made ? plans.undo(hash) : Promise.resolve()).then(half).then(alone, fail);
+    /* what it made or half-made goes the way the Bots tab removes a bot (the plugin's remove, its id the confirmation), then the line; never
+       the plan's undo, which is a new proposal to hold and would wait in the held strip about bots already gone */
+    const admin = data().bots.admin, gone = data().bots.snapshot().bots.filter((b) => b.unfinished || ours.has(b.name));
+    void (!gone.length ? Promise.resolve() : admin ? Promise.all(gone.map((b) => admin.remove(b.id, b.id))) : Promise.reject(new Error('Those bots cannot be removed from here.'))).then(alone, fail);
   };
   /* the team is the owner's hold on the plan's primary (ui:commit), never a click: the hold takes the plan and makes it; held on a build that
      failed, it tries again: the failed card stays answered and the build starts again under it */

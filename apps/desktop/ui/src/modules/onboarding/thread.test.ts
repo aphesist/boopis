@@ -177,15 +177,15 @@ describe('scene: Hold to try again', { timeout: 20000 }, () => {
   });
   it('the failed card\'s Just you and me takes back what was made and goes on; Next goes on where nothing was left', async () => {
     const plans: TeamPlan[] = [PLAN];
-    const undo = vi.fn(() => Promise.resolve(PLAN));
+    const undo = vi.fn(() => Promise.resolve(PLAN)), remove = vi.fn(() => Promise.resolve());
     const partly: TeamPlan = { ...failedPlan(PLAN.hash, 'Made kai. moss could not be made.'), result: { summary: 'Made kai. moss could not be made.', made: 1, failed: 1, skipped: 0, warnings: [], done: [{ id: 'a0', name: 'kai', kind: 'create_bot', state: 'made', target: 'kai', tookMs: 1 }] } };
-    host({ plans, apply: () => { plans.splice(0, 1, partly); return Promise.resolve(partly); }, undo });
+    const h = host({ plans, apply: () => { plans.splice(0, 1, partly); return Promise.resolve(partly); }, undo }); setProvider({ ...h, bots: { ...h.bots, snapshot: () => ({ bots: [{ id: 'kai', name: 'kai' }], threads: {} }), admin: { ...(h.bots.admin as object), remove } } as never });
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
     await hold('[data-ob="team"] [data-value="build"]');
     await vi.waitFor(() => { expect(box.querySelector('[data-ob="team"][data-plan-state="failed"]')).toBeTruthy(); });
     S.made = ['kai'];
     click('[data-ob="team"][data-plan-state="failed"] [data-value="alone"]'); await tick(80);
-    expect(undo).toHaveBeenCalledWith(PLAN.hash);
+    expect([remove.mock.calls, undo.mock.calls.length], 'kai goes the Bots tab\'s way; no undo plan is proposed to wait in the held strip').toEqual([[['kai', 'kai']], 0]);
     expect(box.textContent).toContain('You and me, then. Make a bot any time with +.');
     PLAN = { ...FIRST_RUN_PLAN, hash: PLAN.hash + '-b' };
     const nothing: TeamPlan = { ...failedPlan(PLAN.hash, ''), nothingLeft: true };

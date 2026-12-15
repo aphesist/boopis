@@ -67,6 +67,8 @@ function glideBy(sc: HTMLElement, by: number): void {
     p.animate([{ translate: '0 ' + String(dy) + 'px' }, { translate: '0 0' }], { duration: glide, easing: ease, composite: 'add' });
   }
 }
+/** the chat opened: at its end at once (what needs the person, the held strip under the thread, is there), nothing moving */
+export function toEnd(x: HTMLElement): void { requestAnimationFrame(() => { const sc = x.closest<HTMLElement>('.bt-scroll'); if (sc) sc.scrollTop = sc.scrollHeight; }); }
 /** the newest exchange comes into view under what was said: the thread goes to its end at once and its parts glide there from where they
     were (`translate`, added to any other motion). A smooth scroll is a jump on WebKitGTK, where smooth scrolling is a setting */
 export function intoView(x: HTMLElement): void {
