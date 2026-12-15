@@ -4,7 +4,32 @@
 use serde_json::Value;
 use tokio::io::AsyncBufReadExt;
 
-use super::{House, PlanProgressEvent};
+use serde::Serialize;
+use specta::Type;
+
+use super::House;
+
+/// One action of a plan being applied moved on: `pending`, `making`, then `made`, `failed` or `skipped`, the last two with their
+/// `reason` and, for a catalogued error, its `code`. The plan's file keeps the same (`team_plan_get`: each action's fields).
+#[derive(Debug, Clone, Serialize, Type, tauri_specta::Event)]
+pub struct PlanProgressEvent {
+    /// The plan.
+    pub plan_hash: String,
+    /// The action's id in the plan (`a0`, `a1`, ...), as `team_plan_get` names it.
+    pub id: String,
+    /// The action's place in the plan, from 0.
+    pub action: u32,
+    /// What it is about (`bot kai`).
+    pub target: String,
+    /// The bot it is about, when it is about one.
+    pub name: Option<String>,
+    /// `pending`, `making`, `made`, `failed` or `skipped`.
+    pub state: String,
+    /// Why it failed or was skipped, in plain words (for Diagnostics and the log).
+    pub reason: Option<String>,
+    /// The catalog code of why (`hx.bots.prepare_failed`, ...) when the cause is a catalogued host error.
+    pub code: Option<String>,
+}
 
 /// The line `crate::error::keep` logs; the command's copy of it is kept in the app's Diagnostics.
 const KEPT: &str = "raw error text kept for Diagnostics";
@@ -29,10 +54,24 @@ pub(super) fn window_hears(house: &House, v: &Value) {
             name: v["name"].as_str().map(str::to_owned),
             state: said("state"),
             reason: v["reason"].as_str().map(str::to_owned),
+            code: code_of(house, v),
         }),
         Some("successor") => house.followed(&said("plan_hash"), &said("retry_of")),
         _ => {}
     }
+}
+
+/// The code the plan's file keeps for a failed or skipped action (the command keeps it there before it tells the step).
+fn code_of(house: &House, v: &Value) -> Option<String> {
+    progress_code(house.dir(), v)
+}
+
+/// [`code_of`] over the house folder `dir`.
+pub(crate) fn progress_code(dir: &std::path::Path, v: &Value) -> Option<String> {
+    let (hash, id) = (v["plan_hash"].as_str()?, v["id"].as_str()?);
+    let doc = boopis_hostops::plans::PlanStore::under(dir).get(hash)?;
+    let step = doc["progress"].as_array()?.iter().find(|s| s["id"] == id)?;
+    step["code"].as_str().map(str::to_owned)
 }
 
 /// Write each line of the command's standard error into the app's log until it closes.

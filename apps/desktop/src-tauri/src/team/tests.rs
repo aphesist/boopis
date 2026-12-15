@@ -670,8 +670,7 @@ fn a_plain_line_names_the_bots_that_were_made_and_the_ones_that_were_not() {
         target: format!("bot {name}"),
         what: "new".into(),
         result: if state == "made" { "ok" } else { state },
-        error: None,
-        took_ms: 0,
+        ..super::apply::Done::default()
     };
     let say = |done: Vec<super::apply::Done>| super::apply::summary_of(&done);
     assert_eq!(say(vec![one("made", "create_bot", "kai")]), "Made kai.");

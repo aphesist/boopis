@@ -19,7 +19,7 @@ pub trait Backend: Send + Sync {
 }
 
 /// How one action went.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 pub struct Done {
     /// The action's place in the plan (`a0`, `a1`, ...), as the plan's public view names it.
     pub id: String,
@@ -41,6 +41,9 @@ pub struct Done {
     /// Why it failed or was skipped.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The catalog code of why, when it is a catalogued host error (`hx.bots.prepare_failed`, ...).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
     /// How long it took, in milliseconds, as measured here (0 for an action that was skipped).
     pub took_ms: u64,
 }
@@ -74,15 +77,22 @@ impl Report {
 /// `making`, `made`, `failed` or `skipped`, and `reason` says why in plain words for the last two. `index` is the action's
 /// place in the plan.
 pub trait Sink: Send + Sync {
-    /// One action's state.
-    fn step(&self, index: usize, action: &Action, state: &'static str, reason: Option<&str>);
+    /// One action's state; `code` is the catalog code of `reason` when it has one.
+    fn step(
+        &self,
+        index: usize,
+        action: &Action,
+        state: &'static str,
+        reason: Option<&str>,
+        code: Option<&str>,
+    );
 }
 
 /// A sink that says nothing (the command line's own apply prints its report at the end).
 pub struct Quiet;
 
 impl Sink for Quiet {
-    fn step(&self, _: usize, _: &Action, _: &'static str, _: Option<&str>) {}
+    fn step(&self, _: usize, _: &Action, _: &'static str, _: Option<&str>, _: Option<&str>) {}
 }
 
 /// Run `plan`. `wanted_skills` are a new bot's skills, checked after it is made.
@@ -114,17 +124,17 @@ pub async fn apply_with(
     let mut report = Report::default();
     let mut failed: Vec<String> = Vec::new();
     for (i, a) in plan.actions.iter().enumerate() {
-        sink.step(i, a, "pending", None);
+        sink.step(i, a, "pending", None, None);
     }
     for (i, a) in plan.actions.iter().enumerate() {
         let blocked = a.needs.as_ref().filter(|n| failed.contains(n));
         if let Some(n) = blocked {
             let why = format!("{n} was not made.");
-            sink.step(i, a, "skipped", Some(why.as_str()));
-            report.done.push(done(i, a, "skipped", Some(why), 0));
+            sink.step(i, a, "skipped", Some(why.as_str()), None);
+            report.done.push(done(i, a, "skipped", Some(why), None, 0));
             continue;
         }
-        sink.step(i, a, "making", None);
+        sink.step(i, a, "making", None, None);
         let began = std::time::Instant::now();
         let result = backend.run(&a.op).await;
         let took = || u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -149,8 +159,8 @@ pub async fn apply_with(
                     switch_on_wanted(backend, name, skills, &mut report).await;
                 }
                 // made is said when the bot has everything its plan gave it, not when its profile first exists
-                sink.step(i, a, "made", None);
-                report.done.push(done(i, a, "ok", None, took()));
+                sink.step(i, a, "made", None, None);
+                report.done.push(done(i, a, "ok", None, None, took()));
             }
             Err(e) => {
                 if let Op::CreateBot { name, .. } = &a.op {
@@ -160,9 +170,12 @@ pub async fn apply_with(
                     failed.push(name.clone());
                 }
                 // the one mapper's words: a sentence of the host's own is kept, the engine's own are the catalog's
+                let code = crate::error::catalogued(e.code()).then(|| e.code().to_owned());
                 let why = crate::error::shown(e);
-                sink.step(i, a, "failed", Some(why.as_str()));
-                report.done.push(done(i, a, "failed", Some(why), took()));
+                sink.step(i, a, "failed", Some(why.as_str()), code.as_deref());
+                report
+                    .done
+                    .push(done(i, a, "failed", Some(why), code, took()));
             }
         }
     }
@@ -252,6 +265,7 @@ fn done(
     a: &Action,
     result: &'static str,
     error: Option<String>,
+    code: Option<String>,
     took_ms: u64,
 ) -> Done {
     Done {
@@ -270,6 +284,7 @@ fn done(
         what: a.what.clone(),
         result,
         error,
+        code,
         took_ms,
     }
 }
