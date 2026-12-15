@@ -237,6 +237,7 @@ pub fn carried(was: &Assignment, config: &str, id: &str, archived: String) -> As
         archived: Some(archived),
         landed: false,
         waiting: None,
+        move_failed: None,
     }
 }
 

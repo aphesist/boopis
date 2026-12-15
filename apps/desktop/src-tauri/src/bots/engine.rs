@@ -357,6 +357,8 @@ impl Service {
     /// As [`super::release`].
     pub async fn release(&self, root: &Path, name: &str) -> Result<bool> {
         let _one = self.one(root).await?;
+        // a half-made bot that goes is no longer being made (`team::making`)
+        crate::team::making::clear(root, name)?;
         super::release(self.engine.as_ref(), root, name).await
     }
 

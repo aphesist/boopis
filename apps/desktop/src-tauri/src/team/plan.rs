@@ -8,6 +8,9 @@ use serde::Serialize;
 use super::spec::{Bot, Connector, Cron, Look, Team};
 use crate::bots::limit::Cap;
 
+mod find;
+use find::{find_room, same_model};
+
 /// A bot as it is now.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct BotNow {
@@ -33,6 +36,8 @@ pub struct BotNow {
     pub toolsets: Vec<(String, bool)>,
     /// Its project folder, `~/...` when it is under the home folder.
     pub project: Option<String>,
+    /// An apply began to make it and did not finish (`team::making`): planned as new again, so a retry finishes it.
+    pub unfinished: bool,
 }
 
 /// An MCP server as it is now.
@@ -423,20 +428,6 @@ pub fn deliver_for(job: &Cron, rooms: &BTreeMap<String, String>) -> Option<Strin
     }
 }
 
-fn same_model(want: &str, provider: &str, model: &str) -> bool {
-    let want = want.trim();
-    want == model || want == format!("{provider}/{model}")
-}
-
-fn find_room<'a>(now: &'a Current, name: &str, id: Option<&str>) -> Option<&'a RoomNow> {
-    id.and_then(|i| now.rooms.iter().find(|r| r.id == i))
-        .or_else(|| {
-            now.rooms
-                .iter()
-                .find(|r| r.name.trim().eq_ignore_ascii_case(name.trim()))
-        })
-}
-
 /// Compare `team` with `now`. With `prune`, what is there and not in the file is removed (bots and boards archived, rooms
 /// disbanded, jobs and servers removed); without it nothing is ever removed.
 #[must_use]
@@ -448,7 +439,7 @@ pub fn plan(team: &Team, now: &Current, prune: bool) -> Plan {
     // The bots.
     for (name, want) in &team.bots {
         let tgt = format!("bot {name}");
-        let Some(have) = now.bots.get(name) else {
+        let Some(have) = now.bots.get(name).filter(|b| !b.unfinished) else {
             let what = {
                 let mut w = vec!["new".to_owned()];
                 if let Some(m) = &want.model {
@@ -636,7 +627,7 @@ pub fn plan(team: &Team, now: &Current, prune: bool) -> Plan {
                 let needs = want
                     .members
                     .iter()
-                    .find(|m| !now.bots.contains_key(*m))
+                    .find(|m| now.bots.get(*m).is_none_or(|b| b.unfinished))
                     .cloned();
                 out.actions.push(Action {
                     mark: '+',
@@ -782,7 +773,11 @@ pub fn plan(team: &Team, now: &Current, prune: bool) -> Plan {
             }
         }
         let deliver = deliver_for(job, &room_ids);
-        let needs = (!now.bots.contains_key(&job.bot)).then(|| job.bot.clone());
+        let needs = now
+            .bots
+            .get(&job.bot)
+            .is_none_or(|b| b.unfinished)
+            .then(|| job.bot.clone());
         let have = now
             .jobs
             .get(&job.bot)

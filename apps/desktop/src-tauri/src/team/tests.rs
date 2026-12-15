@@ -217,7 +217,7 @@ impl Backend for Model {
                             .iter()
                             .map(|t| ((*t).to_owned(), *t != "browser"))
                             .collect(),
-                        project: None,
+                        ..BotNow::default()
                     },
                 );
             }

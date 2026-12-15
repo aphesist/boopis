@@ -17,6 +17,7 @@ impl Record {
             "uses_default": a.follows_default && place == self.default_place(runtime),
             "project": a.project.as_ref().filter(|_| place == CONTAINER),
             "waiting_for": a.waiting,
+            "move_failed": a.move_failed.as_ref().filter(|_| a.waiting.is_some()),
         })
     }
 
@@ -161,7 +162,15 @@ pub fn view(
     );
     for p in &mut out {
         p["default"] = json!(p["id"] == default.as_str());
-        p["waiting"] = json!(record.waiting_for(p["id"].as_str().unwrap_or_default()));
+        let id = p["id"].as_str().unwrap_or_default().to_owned();
+        p["waiting"] = json!(record.waiting_for(&id));
+        p["move_failed"] = json!(
+            record
+                .waiting_for(&id)
+                .into_iter()
+                .filter(|n| record.bots[n].move_failed.is_some())
+                .collect::<Vec<_>>()
+        );
     }
     out
 }

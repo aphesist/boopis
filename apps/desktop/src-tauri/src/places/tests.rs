@@ -21,6 +21,26 @@ struct FakeEngine {
 }
 
 impl FakeEngine {
+    /// The home's `config.yaml` as the engine would leave it: what was set, nested (presence is read from the file).
+    fn write_file(&self, home: &Path) {
+        let mut tree = json!({});
+        for ((h, key), v) in self.config.lock().unwrap().iter() {
+            if h == home {
+                let mut at = &mut tree;
+                for part in key.split('.') {
+                    at = at.as_object_mut().unwrap().entry(part).or_insert(json!({}));
+                }
+                *at = v.clone();
+            }
+        }
+        if home.is_dir() {
+            std::fs::write(
+                home.join("config.yaml"),
+                serde_norway::to_string(&tree).unwrap(),
+            )
+            .unwrap();
+        }
+    }
     fn get(&self, home: &Path, key: &str) -> Option<Value> {
         self.config
             .lock()
@@ -43,6 +63,7 @@ impl Engine for FakeEngine {
             .lock()
             .unwrap()
             .insert((home.to_path_buf(), key.to_owned()), json!(value));
+        self.write_file(home);
         Ok(())
     }
     async fn config_unset(&self, home: &Path, key: &str) -> crate::error::Result<()> {
@@ -50,6 +71,7 @@ impl Engine for FakeEngine {
             .lock()
             .unwrap()
             .remove(&(home.to_path_buf(), key.to_owned()));
+        self.write_file(home);
         Ok(())
     }
     async fn enable_plugin(&self, _: &Path, _: &str) -> crate::error::Result<()> {

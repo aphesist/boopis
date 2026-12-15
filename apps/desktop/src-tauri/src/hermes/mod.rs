@@ -3,6 +3,7 @@
 pub mod attach;
 pub mod children;
 pub mod cli;
+pub mod config_file;
 pub mod control;
 pub mod discover;
 pub mod idle;

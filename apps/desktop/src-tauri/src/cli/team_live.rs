@@ -30,8 +30,12 @@ use crate::error::{Error, Result};
 use crate::rooms::settings::RoomSettings;
 use crate::rooms::{self, NewRoom, Rpc, Seat};
 use crate::team::apply::Backend;
+use crate::team::making;
 use crate::team::plan::{BoardNow, BotNow, ConnectorNow, Current, JobNow, Op, RoomNow};
 use crate::team::spec::Look;
+
+mod prompts;
+use prompts::whole_prompts;
 
 /// The live engine.
 pub struct Live<'a> {
@@ -303,6 +307,7 @@ impl<'a> Live<'a> {
                     }),
                     skills,
                     connectors,
+                    unfinished: making::is(&self.layout.root, &name),
                     toolsets: d
                         .get("toolsets")
                         .and_then(Value::as_array)
@@ -491,32 +496,6 @@ fn text(v: &Value, key: &str) -> String {
     v.get(key).and_then(Value::as_str).unwrap_or("").to_owned()
 }
 
-/// The whole prompt of each job of a home, from its `cron/jobs.json` (read only; the engine owns the file). Empty when the
-/// file is not there or is not a shape this reads.
-fn whole_prompts(home: &std::path::Path) -> BTreeMap<String, String> {
-    let Ok(raw) = std::fs::read_to_string(home.join("cron").join("jobs.json")) else {
-        return BTreeMap::new();
-    };
-    let Ok(v) = serde_json::from_str::<Value>(&raw) else {
-        return BTreeMap::new();
-    };
-    let rows = v
-        .get("jobs")
-        .and_then(Value::as_array)
-        .or_else(|| v.as_array());
-    rows.map(|rows| {
-        rows.iter()
-            .filter_map(|j| {
-                Some((
-                    j.get("id")?.as_str()?.to_owned(),
-                    j.get("prompt")?.as_str()?.to_owned(),
-                ))
-            })
-            .collect()
-    })
-    .unwrap_or_default()
-}
-
 pub(crate) fn expand(path: &str) -> String {
     match (path.strip_prefix("~/"), dirs::home_dir()) {
         (Some(rest), Some(h)) => h.join(rest).display().to_string(),
@@ -558,17 +537,23 @@ impl Backend for Live<'_> {
                     Some(m) => Some(self.resolve_model(m).await?),
                     None => None,
                 };
+                // a bot an earlier apply made and did not finish (`team::making`) is finished, never made twice
+                let root = &self.layout.root;
+                let half = making::is(root, name) && self.layout.bots().iter().any(|b| b == name);
                 // A new bot is given the root's providers: one the root cannot reach is refused before anything is made.
                 if let Some(a) = &asked {
-                    self.check_reach(name, a, false).await?;
+                    self.check_reach(name, a, half).await?;
                 }
-                // A folder nobody lives in (a making that was cut short) is moved out of the way: the engine refuses a name
-                // whose folder exists, and the roster does not list it.
-                self.clear_stale(name)?;
-                let began = std::time::Instant::now();
-                // Made on the main profile's model; its own is set below, once its home has its provider's plugin.
-                self.root.call("profiles.create", params).await?;
-                took(name, "the engine made the profile", began);
+                if !half {
+                    // A folder nobody lives in (a making that was cut short) is moved out of the way: the engine refuses a
+                    // name whose folder exists, and the roster does not list it.
+                    self.clear_stale(name)?;
+                    making::mark(root, name)?;
+                    let began = std::time::Instant::now();
+                    // Made on the main profile's model; its own is set below, once its home has its provider's plugin.
+                    self.root.call("profiles.create", params).await?;
+                    took(name, "the engine made the profile", began);
+                }
                 let (provider, model) = asked.clone().unwrap_or_default();
                 let gov = bot.governed == Some(true);
                 if gov && !crate::frontier::is_frontier(&provider, &model) {
@@ -604,7 +589,7 @@ impl Backend for Live<'_> {
                         .set_run_limit(&self.layout, name, Some(n))
                         .await?;
                 }
-                Ok(())
+                making::clear(root, name)
             }
             Op::UpdateBot {
                 name,

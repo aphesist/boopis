@@ -210,6 +210,8 @@ impl Containers for System {
         image: &str,
         progress: &(dyn Fn(u64, Option<u64>) + Send + Sync),
     ) -> Result<(), String> {
+        // one line per fetch this host starts, so a second fetch of the same image shows whose it is
+        tracing::info!(image, runtime = %rt.name, "fetching the bots' container image");
         let mut child =
             crate::hermes::children::person_async(&mut tokio::process::Command::new(&rt.program))
                 .args(["pull", image])

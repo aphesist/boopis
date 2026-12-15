@@ -51,7 +51,21 @@ pub async fn adopt_default(
     } else {
         match assign(engine, layout, name, target).await {
             Ok(()) => follow(&layout.root, name),
-            Err(e) => Err(e),
+            Err(e) => {
+                // it works here meanwhile and waits for that place, saying why the move failed; the next ready tries again
+                let code = e.code().to_owned();
+                let _ = Record::update(&layout.root, |r| {
+                    r.bots.entry(name.to_owned()).or_insert_with(|| Assignment {
+                        place: HERE.to_owned(),
+                        follows_default: true,
+                        waiting: Some(target.to_owned()),
+                        move_failed: Some(code),
+                        ..Assignment::default()
+                    });
+                    Ok(())
+                });
+                Err(e)
+            }
         }
     };
     done.err()

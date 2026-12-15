@@ -1,0 +1,157 @@
+//! A bot whose making fails after its profile exists (its preparation refused) is half-made: a retry finishes it, never
+//! makes it twice, and its report replaces the failure. Over an engine whose preparation fails a set number of times.
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use async_trait::async_trait;
+use serde_json::Value;
+
+use super::apply::Backend;
+use super::held::{Silent, apply_held, propose, retry};
+use super::plan::{BotNow, Current, Op};
+use super::tests::base;
+use crate::error::{Error, Result};
+
+const NOW: u64 = 1_795_689_000_000;
+const ADD_KAI: &str = "bots:\n  kai:\n    role: writes the code\n";
+
+/// Profiles made, preparations tried, and how many preparations fail before one goes through.
+struct HalfMade {
+    now: Mutex<Current>,
+    made: AtomicU32,
+    prepared: AtomicU32,
+    fail: AtomicU32,
+}
+
+impl HalfMade {
+    fn failing(times: u32) -> Self {
+        Self {
+            now: Mutex::new(base()),
+            made: AtomicU32::new(0),
+            prepared: AtomicU32::new(0),
+            fail: AtomicU32::new(times),
+        }
+    }
+}
+
+#[async_trait]
+impl Backend for HalfMade {
+    async fn read(&self) -> Result<Current> {
+        Ok(self.now.lock().unwrap().clone())
+    }
+    async fn run(&self, op: &Op) -> Result<()> {
+        let Op::CreateBot { name, bot } = op else {
+            return Ok(());
+        };
+        let mut now = self.now.lock().unwrap();
+        // the live backend's rule: a half-made bot is finished, any other is made
+        if !now.bots.get(name).is_some_and(|b| b.unfinished) {
+            assert!(!now.bots.contains_key(name), "{name} was made twice");
+            self.made.fetch_add(1, Ordering::SeqCst);
+            now.bots.insert(
+                name.clone(),
+                BotNow {
+                    role: bot.role.clone().unwrap_or_default(),
+                    look: bot.look.clone(),
+                    unfinished: true,
+                    ..BotNow::default()
+                },
+            );
+        }
+        self.prepared.fetch_add(1, Ordering::SeqCst);
+        if self.fail.load(Ordering::SeqCst) > 0 {
+            self.fail.fetch_sub(1, Ordering::SeqCst);
+            return Err(Error::Bots(
+                "hx.bots.prepare_failed",
+                "enabling boopis: boopis's engine could not change that bot.".into(),
+            ));
+        }
+        if let Some(b) = now.bots.get_mut(name) {
+            b.unfinished = false;
+        }
+        Ok(())
+    }
+    async fn missing_skills(&self, _: &str, _: &[String]) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+}
+
+async fn failed_once(engine: &HalfMade, house: &std::path::Path) -> String {
+    let plan = propose(engine, house, ADD_KAI, "kai", None, NOW)
+        .await
+        .unwrap();
+    let hash = plan["plan_hash"].as_str().unwrap().to_owned();
+    let done = apply_held(engine, house, &hash, "gui", NOW).await.unwrap();
+    assert_eq!(done["state"], "failed", "{done}");
+    hash
+}
+
+fn bot_state(plan: &Value) -> String {
+    plan["report"]["done"][0]["state"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+#[tokio::test]
+async fn a_bot_whose_enable_failed_once_is_finished_by_the_retry_and_made_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = HalfMade::failing(1);
+    let hash = failed_once(&engine, dir.path()).await;
+    assert!(engine.read().await.unwrap().bots["kai"].unfinished);
+    let next = retry(&engine, dir.path(), &hash, "gui", NOW + 10, &Silent)
+        .await
+        .unwrap();
+    assert_eq!(next["state"], "applied", "{next}");
+    assert_eq!(
+        bot_state(&next),
+        "made",
+        "the retry's report replaces the failure: {next}"
+    );
+    assert_eq!(next["retry_of"], hash.as_str());
+    assert_eq!(
+        (
+            engine.made.load(Ordering::SeqCst),
+            engine.prepared.load(Ordering::SeqCst)
+        ),
+        (1, 2)
+    );
+    assert!(!engine.read().await.unwrap().bots["kai"].unfinished);
+}
+
+#[tokio::test]
+async fn a_bot_whose_enable_failed_twice_is_finished_by_the_second_retry() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = HalfMade::failing(2);
+    let hash = failed_once(&engine, dir.path()).await;
+    // the first retry tries (it never answers with the stored failure without trying) and fails again
+    let again = retry(&engine, dir.path(), &hash, "gui", NOW + 10, &Silent)
+        .await
+        .unwrap();
+    assert_eq!(again["state"], "failed", "{again}");
+    assert_eq!(
+        engine.prepared.load(Ordering::SeqCst),
+        2,
+        "the first retry did not try"
+    );
+    let ok = retry(
+        &engine,
+        dir.path(),
+        again["plan_hash"].as_str().unwrap(),
+        "gui",
+        NOW + 20,
+        &Silent,
+    )
+    .await
+    .unwrap();
+    assert_eq!(ok["state"], "applied", "{ok}");
+    assert_eq!(bot_state(&ok), "made");
+    assert_eq!(
+        (
+            engine.made.load(Ordering::SeqCst),
+            engine.prepared.load(Ordering::SeqCst)
+        ),
+        (1, 3)
+    );
+}

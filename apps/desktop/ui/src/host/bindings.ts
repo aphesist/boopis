@@ -319,8 +319,8 @@ export const commands = {
 	 */
 	localApiRotateToken: (options?: InvokeOptions) => __TAURI_INVOKE<LocalApiStatus_Serialize>("local_api_rotate_token", undefined, options),
 	/**
-	 *  Give the bot `name` what its home needs (ADR-0042; `fresh`: made just now), after it is made, restored or changed; bots that
-	 *  waited for a place that takes bots now go there (`places::adopt::waiting`).
+	 *  Give the bot `name` what its home needs (ADR-0042; `fresh`: made just now), after it is made, restored or changed, unless
+	 *  a team's apply is making it (`team::roster`); bots that waited for a place that takes bots now go there.
 	 */
 	botsPrepare: (name: string, fresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<BotPrepared>("bots_prepare", { name, fresh }, options),
 	/**
@@ -866,6 +866,8 @@ export type BotPrepared = {
 	changed: boolean,
 	/**  What could not be done; the other steps were. */
 	problems: string[],
+	/**  A team's apply began to make it and has not finished: it is half-made until a retry finishes it or it is removed. */
+	unfinished: boolean,
 };
 
 /**
@@ -2548,7 +2550,7 @@ export type PickedFolder = {
 export type PlaceChangedEvent = {
 	/**  The place's id. */
 	id: string,
-	/**  Its state (`ready`, `download`, `downloading`, `untrusted`, `untested`, `ok`, `failed`, `removed`, `moved`). */
+	/**  Its state (`ready`, `download`, `downloading`, `untrusted`, `untested`, `ok`, `failed`, `removed`, `moved`, `move_failed`). */
 	state: string,
 };
 

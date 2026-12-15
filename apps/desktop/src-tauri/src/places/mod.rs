@@ -55,7 +55,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use specta::Type;
 
-use crate::bots::Engine;
 use crate::error::{Error, Result};
 use crate::secrets::store::SecretStore;
 
@@ -286,6 +285,9 @@ pub struct Assignment {
     /// The place it goes to once that takes bots (the default, not ready when it was made); it works at `place` meanwhile.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waiting: Option<String>,
+    /// Why the last move to `waiting` failed: its catalog code (`hx.places.*`, `hx.config.invalid`...); none once it moved.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub move_failed: Option<String>,
 }
 
 /// The record, `<root>/boopis/places.json`.
@@ -393,7 +395,7 @@ impl Record {
 pub struct PlaceChangedEvent {
     /// The place's id.
     pub id: String,
-    /// Its state (`ready`, `download`, `downloading`, `untrusted`, `untested`, `ok`, `failed`, `removed`, `moved`).
+    /// Its state (`ready`, `download`, `downloading`, `untrusted`, `untested`, `ok`, `failed`, `removed`, `moved`, `move_failed`).
     pub state: String,
 }
 
@@ -409,15 +411,6 @@ pub(super) fn not_found() -> Error {
         "hx.places.not_found",
         "That place is not here any more.".to_owned(),
     )
-}
-
-pub(super) async fn unset_present(engine: &dyn Engine, home: &Path, keys: &[&str]) -> Result<()> {
-    for key in keys {
-        if engine.config_get(home, key).await?.is_some() {
-            engine.config_unset(home, key).await?;
-        }
-    }
-    Ok(())
 }
 
 /// The host's places: the record under the engine's root, the secret store for the keys boopis makes, the SSH client and
