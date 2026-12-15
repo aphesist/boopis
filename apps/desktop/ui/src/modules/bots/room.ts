@@ -549,7 +549,7 @@ function settleTransient(): void { if (S.transient === 'listening') S.transient 
 function send(text: string): void {
   const b = bot(S.sel); if (!b) return;
   S.typing = false;
-  if (freshSend(b.id, text) || botsTyped(b.id, text)) return;   /* a new bot's interview (new-bot.ts), or the first run's typed answer (its name) */
+  if (freshSend(b.id, text)) return; if (botsTyped(b.id, text)) { S.composer?.setValue(''); return; }   /* the first run's typed answer: taken, and the composer left empty */
   bots().send(b.id, text, 'bots');
 }
 export function stopRun(quiet?: boolean, id?: string): boolean {

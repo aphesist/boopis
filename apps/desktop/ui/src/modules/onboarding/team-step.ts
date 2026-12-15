@@ -32,8 +32,9 @@ export async function teamExchange(src: OnboardingSource, c: Said, redraw: () =>
   const { plan, list } = await planNow();
   /* while the boopis bot puts the team together it works where you can see it: its line at the thread's tail, as a bot's chat shows a run */
   if (!plan && !S.error) return you(S.you) + proposingLine();
-  const offer = plan && src.addConnector ? await src.connector().catch(() => null) : null;
-  const greet = (S.name ? S.name + ' it is. ' : '') + 'Here’s a small team for ' + goalList(S.goals) + '. Nothing is made until you hold the button.';
+  const offer = plan && src.addConnector && !S.past.some((p) => p.connector) ? await src.connector().catch(() => null) : null;   /* offered once in the thread */
+  const again = S.past.some((p) => p.step === 'team' && p.receipt === 'Change it');
+  const greet = again ? 'Here’s another team for ' + goalList(S.goals) + '. Nothing is made until you hold the button.' : (S.name ? S.name + ' it is. ' : '') + 'Here’s a small team for ' + goalList(S.goals) + '. Nothing is made until you hold the button.';
   if (plan) { c.ask = plan.title; c.plan = true; }
   c.connector = offer;
   return you(S.you) + c.say(greet) + (plan ? teamCard(plan, list) : proposingCard()) + (offer ? connectorCard(c, offer) : '');
