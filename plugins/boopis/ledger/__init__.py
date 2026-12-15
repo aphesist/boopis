@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from .catalogue import Catalogue, load_catalogue, refresh
+from .catalogue import Catalogue, age_s, load_catalogue, refresh
 from .prices import Costs, PriceBook, build_book, project_costs
 from .stats import compute_stats, usage_records
 from .store import LedgerEvent, SessionLedger, ledger_filename
@@ -19,6 +19,7 @@ __all__ = [
     "LedgerEvent",
     "PriceBook",
     "SessionLedger",
+    "age_s",
     "build_book",
     "compute_stats",
     "ledger_filename",

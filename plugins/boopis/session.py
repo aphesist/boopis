@@ -238,7 +238,7 @@ class Runtime:
         """The catalogue (cached file) with the settings' overrides over it. A cached file that is not a
         valid catalogue is logged and left out: models then read as unpriced, never as free."""
         try:
-            catalogue = load_catalogue(self.home)
+            catalogue = load_catalogue(self.home, self.root)
         except PricesError:
             _log.error("the cached price catalogue is unusable; pricing from overrides only", exc_info=True)
             catalogue = None

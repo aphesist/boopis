@@ -12,7 +12,7 @@ from typing import Any, cast
 
 from ..errors import InvalidParamsError, PricesDisabledError
 from ..hooks import runtime
-from ..ledger import compute_stats, refresh
+from ..ledger import age_s, compute_stats, refresh
 from ..version import PLUGIN_VERSION, PROTOCOL
 from .blanks import blank_fill, blank_list
 from .careful import careful_set
@@ -398,12 +398,22 @@ def cascade_state(params: Mapping[str, Any], *, session_id: str | None = None, *
 
 
 def prices_refresh(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """One HTTPS GET of the models.dev catalogue into the profile's cache. Takes no URL: the address is
-    fixed, so a caller cannot aim the plugin at another host."""
+    """One HTTPS GET of the models.dev catalogue into the Hermes root's cache. Takes no URL: the address is fixed.
+    ``max_age_s`` leaves a file younger than that alone (``{skipped: "fresh", age_s}``)."""
     rt = runtime()
     if not rt.load_settings().value.prices.refresh_enabled:
         raise PricesDisabledError("prices.refresh_enabled is false in the plugin settings")
-    return refresh(rt.home)
+    max_age = params.get("max_age_s")
+    if max_age is not None and (
+        isinstance(max_age, bool) or not isinstance(max_age, int | float) or not 60 <= max_age <= 30 * 86400
+    ):
+        raise InvalidParamsError("max_age_s is a number of seconds, 60 to 30 days")
+    target = rt.root
+    if max_age is not None:
+        age = age_s(target)
+        if age is not None and age < max_age:
+            return {"skipped": "fresh", "age_s": round(age, 1)}
+    return refresh(target)
 
 
 def budget_state(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:

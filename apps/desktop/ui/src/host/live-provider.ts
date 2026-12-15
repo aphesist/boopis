@@ -11,6 +11,7 @@ import { emitter, feed, store } from '../data/store';
 import { needsFrom } from '../data/needs';
 import type { AgentTurn, CouncilChoice, ConversationEvent, FormStatus, FormWait, SendMeta, SessionSummary, Turn, User, UserTurn, Wait, WaitOutcome, LaterFeature } from '../data/types';
 import { commitReadings, enableDrafts, liveFeedforward } from './live/feedforward';
+import { keepPrices } from './live/prices';
 import { createDetails } from './live/details';
 import { applyMoa, COUNCIL_OVERRIDE, createCouncil, isCouncilReport, finishedCouncil, startedCouncil, valueOfSlot } from './live/council';
 import { createLiveBots } from './live/bots';
@@ -31,8 +32,7 @@ import { createLiveStore } from './live/store';
 import { tauriStoreBridge } from './store-bridge';
 import type { StoreBridge } from './store-bridge';
 import { tauriBotsBridge } from './bots-bridge';
-import { tauriRoomsBridge } from './rooms-bridge';
-import type { RoomsBridge } from './rooms-bridge';
+import { tauriRoomsBridge, type RoomsBridge } from './rooms-bridge';
 import type { BotsBridge } from './bots-bridge';
 import { notifyWhenReady } from '../modules/shell/notices';
 import { inTauri } from './bridge';
@@ -870,7 +870,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     onProposing: (cb) => listenHostWith(events.proposeProgressEvent, cb)
   }) : Promise.resolve(null);
   const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined), draftsKnown = enableDrafts(rulesDeps.plugin, later).then(() => undefined);   /* `drafts` never holds `ready` */
-  void ready.then(() => enableRules(rulesDeps, later));
+  void ready.then(() => { enableRules(rulesDeps, later); keepPrices(rulesDeps.plugin); });   /* prices: asked late and quiet (ADR-0012) */
   /* what the host holds for the owner (6e): a team change a bot proposed, a step a rule paused; only in the desktop app */
   /* a bot the host made is in the roster when its action says `made` (and when the plan ends), not at the next poll */
   if (inTauri()) {
