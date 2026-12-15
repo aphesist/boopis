@@ -56,6 +56,8 @@ span.k7-composer__item { cursor: default; }
 .k7-composer__item > span:not(.k7-ticks) { overflow: hidden; text-overflow: ellipsis; }
 @media (hover: hover) and (pointer: fine) { span.k7-composer__item:hover { color: var(--text-dim); } }
 .k7-composer__hint { color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; }
+.k7-composer__hint[data-icon] { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.k7-composer__hint[data-icon] > svg { flex: none; }
 .k7-composer + .k7-queue, .k7-queue + .k7-composer { margin-top: var(--sp-2); }
 /* ── listening (owner test 1, 16): the line is × / the wave and the words / ✓, over the box at its height, corners and width; the
    rest of the box stays where it is under it (nothing reflows). Both ends fade under strips of the box's ground (no mask, R5) ── */

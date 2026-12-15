@@ -64,6 +64,7 @@ export function composerReading(slot: HTMLElement, h: ReadingHost) {
 
   return {
     marks, typed,
+    /** the row as the reader holds it (what is assumed, quietly or not, and what the person picked) */ row: () => reader.row(),
     /** the line's hints: `first` (to whom it goes, what typing does) wins the start of the line; else what will be assumed */
     hints(first: string): { hint: string; hintEnd: string; shows: boolean } {
       const row = reader.row();
@@ -84,7 +85,7 @@ export function composerReading(slot: HTMLElement, h: ReadingHost) {
         label: title, place: 'above', align: 'start', attrs: v7Attrs(), ...(foot ? { foot } : {}),
         entries: [{ heading: title }, ...r.options.map((x) => ({ label: x.label, value: x.value, desc: x.desc, checked: x.value === r.value, role: 'menuitemradio' })), '-',
           /* plain (the first run's Try it, board O-P04b): the options, then Something else, which asks for the words in the same place */
-          ...(how.plain ? (r.free && !how.typing ? [{ label: 'Something else…', value: '__else' }] : []) : [{ label: 'Leave it as words', value: '__drop', icon: 'close' }, { heading: 'Dashed is my guess, solid your choice' }])],
+          ...(how.plain ? (r.free && !how.typing ? [{ label: 'Something else…', value: '__else', leadHTML: '<span class="k7-mrow__check" aria-hidden="true"></span>' }] : []) : [{ label: 'Leave it as words', value: '__drop', icon: 'close' }, { heading: 'Dashed is my guess, solid your choice' }])],
         onSelect: (v) => { if (v === '__else') { requestAnimationFrame(() => { this.open(anchor, openOver, done, { plain: true, typing: true }); }); return; } if (v === '__drop') { reader.drop(r.id); announce('Dropped ' + r.text); } else reader.choose(r.id, v); after(); }
       });
       menu?.querySelector<HTMLInputElement>('[data-ff-typed]')?.addEventListener('keydown', (e) => {

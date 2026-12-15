@@ -33,7 +33,7 @@ const DRAFTS: ReadonlySet<LaterFeature> = new Set(['drafts']);
 const found = (): ProviderState[] => providerStates(FOUND);
 const ollama = (): ProviderState[] => providerStates({ 'ollama.local': OLLAMA }).filter((s) => s.way === 'ollama.local');
 /* the lab has no engine: the reader's answer for Try it's draft is this fixture, in the shape `feedforward.read` returns */
-const READ: ReadResult = { rev: 1, stale: false, level: null, assumptions: [{ id: 'a1', text: 'the helpers in billing/' }], marks: [
+const READ: ReadResult = { rev: 1, stale: false, level: null, route: { provider: 'anthropic', model: 'claude-haiku-4-5' }, assumptions: [{ id: 'a1', text: 'the helpers in billing/' }], marks: [
   { id: 'm1', at: 9, text: 'the billing helpers', kind: 'scope', reading: 'Read as', question: '', options: [], guess: '', free: false },
   { id: 'm2', at: 33, text: 'ship it', kind: 'action', reading: 'I read', question: 'I read “ship it” as', options: [{ value: 'pr', label: 'Open a pull request', desc: '' }, { value: 'merge', label: 'Merge it into main', desc: '' }, { value: 'commit', label: 'Commit, don’t push', desc: '' }], guess: 'pr', free: true }
 ] };
@@ -78,7 +78,7 @@ export const SETUP_STATES = {
   'O-P04a Try it, read live': S(['variant', 'owner'], { script: [AT_MODELS, DONE], list: found(), opts: reads(() => Promise.resolve(READ)), then: onLive }, { note: 'board O-P04a: the draft typed in and read (here a fixture in place of the engine), its marks; any mark opens its reading; no recording notice' }),
   'O-P04b Try it, picked (live)': S(['variant'], { script: [AT_MODELS, DONE], list: found(), opts: reads(() => Promise.resolve(READ)), then: async (root) => { await onLive(root); await pickOn(root, 1, 'merge'); } }, { note: 'board O-P04b/c: the pick is solid, the line says what would travel, and the question of keeping it on' }),
   'O-P04 the read failed: the recording': S(['error'], { script: [AT_MODELS, DONE], list: found(), opts: reads(() => Promise.reject(new Error('lab'))), then: onLive }, { note: 'feedforward section 13: the first read failed or timed out, so the recording stands in and says so' }),
-  'O-P04c keep reading your drafts': S(['variant', 'owner'], { script: [AT_MODELS, DONE], list: found(), opts: { later: DRAFTS }, then: async (root) => { await onLive(root); await pickOn(root, 1, 'pr'); } }, { note: 'board O-P04c' }),
+  'O-P04c keep reading your drafts': S(['variant', 'owner'], { script: [AT_MODELS, DONE], list: found(), opts: reads(() => Promise.resolve(READ)), then: async (root) => { await onLive(root); await pickOn(root, 1, 'pr'); } }, { note: 'board O-P04c' }),
   'O-X01 pick up where we left off': S(['variant', 'owner'], { script: [AT_MODELS, DONE], start: false, opts: { later: DRAFTS, guided: true }, before: () => { markSetup('started'); saveAnswers({ model: 'Claude' }); } }, { note: 'board O-X01: setup stopped after the model, Try it next; Finish later at the foot' }),
   'O-X01 before the model': S(['variant'], { script: [AT_MODELS], start: false, opts: { guided: true }, before: () => { markSetup('started'); } }, { note: 'O-X01, derived: stopped before a model was connected, so no receipt' }),
   'O-X03 returning user': S(['variant', 'owner'], { script: [DONE], start: false, opts: { later: DRAFTS, returning: { models: ['Claude', 'ChatGPT'], bots: 4, sessions: 12 } } }, { note: 'board O-X03: the receipts, the one new thing, Show me; Turn it off at the foot' }),

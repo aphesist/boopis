@@ -140,7 +140,7 @@ describe('feedforward: revisions, one read in flight (section 4, test 12)', () =
     h.calls[0]?.reject(new Error('the model is down'));
     await flush();
     expect(h.r.marks()).toEqual([]);
-    expect(h.r.row()).toEqual({ assumed: [], chosen: [] });
+    expect(h.r.row()).toEqual({ assumed: [], chosen: [], quiet: [] });
     h.r.input(DRAFT + ' x', DRAFT.length + 2, true);
     expect(h.calls).toHaveLength(2);
   });
@@ -189,12 +189,13 @@ describe('feedforward: choosing, the row, and what travels (sections 7.1, 9)', (
   it('a guess is dashed and assumed; a pick or a typed answer turns it solid', async () => {
     const h = await read();
     expect(h.r.marks().map((m) => m.chosen)).toEqual([false, false]);
-    expect(h.r.row()).toEqual({ assumed: ['first billing helpers', 'first ship it', 'the tests run first'], chosen: [] });
+    expect(h.r.row()).toMatchObject({ assumed: ['first billing helpers', 'first ship it', 'the tests run first'], chosen: [] });
     h.r.choose('m-billing helpers', 'b');
     h.r.choose('m-ship it', 'open a pull request', true);
     expect(h.r.marks().map((m) => m.chosen)).toEqual([true, true]);
-    expect(h.r.row()).toEqual({ assumed: ['the tests run first'], chosen: ['second billing helpers', 'open a pull request'] });
+    expect(h.r.row()).toMatchObject({ assumed: ['the tests run first'], chosen: ['second billing helpers', 'open a pull request'] });
     expect(h.r.at(DRAFT.indexOf('ship it'))).toMatchObject({ value: 'open a pull request', chosen: true, free: true });
+    expect(h.r.row().quiet, 'the quiet row: what is assumed without asking, here the read\'s own assumption').toEqual(['the tests run first']);
   });
 
   it('everything the row shows travels, the picks marked as the person\'s; "only what I picked" sends those alone', async () => {

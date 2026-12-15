@@ -6,7 +6,7 @@
 
    Replaces the v6 first-run view (`host/first-run.ts`: a checklist, the hub of every provider, a summary with the ladder, optional
    Connectors and Store steps): round 3 draws one model question, and the rest lives in Settings › Models and Connectors. */
-import { card as hostCard, copyText, kit, labMark, markHTML } from '@boopis/ui';
+import { card as hostCard, copyText, kit, labMark, markHTML, modelMark } from '@boopis/ui';
 import type { SetupAction, SetupPageOpts } from '@boopis/ui';
 import '../cards';
 import { useFormsHost } from '../cards/forms-host';
@@ -486,8 +486,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     };
 
     /* ───────── O-P04: Try it (with `drafts`): the plugin's reader on the pre-typed draft, or the recording, said to be one (try-it.ts) ───────── */
-    const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page({ ...tryPage(s.phase === 'ask', s.read), skip: skip() }); if (live) root.querySelector('[data-fr-live-slot]')?.replaceWith(live.node); };
-    let live: LiveTry | null = null, left = false;   /* Try it: the draft typed into the session composer's reading, live or the recording's */
+    const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page({ ...tryPage(s.phase === 'ask', s.read, s.read?.state === 'live' ? readBy : ''), skip: skip() }); if (live) root.querySelector('[data-fr-live-slot]')?.replaceWith(live.node); };
+    let live: LiveTry | null = null, left = false, readBy = '';   /* Try it: the draft typed into the session composer's reading, live or the recording's */
     const asked = (me: LiveTry, read: TryRead) => (): void => { if (live === me) { screen = { k: 'try', phase: 'ask', read }; draw(); } };
     /* the recording replayed with the same typing and composer, its own readings; its text cannot be edited (section 13's fallback) */
     const recorded = (why: 'none' | 'failed'): void => {
@@ -499,7 +499,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       root.setAttribute('aria-busy', 'true'); void readerWithin(reader).then((r) => { root.removeAttribute('aria-busy'); if (left || screen.k === 'try') return; if (r === null) { leave(); return; }
         if (r === 'late' || !r.model) { recorded(r === 'late' ? 'failed' : 'none'); return; }
         const me: LiveTry = live = startLive(r, reduced(), { picked: () => { asked(me, { state: 'live' })(); }, failed: () => { if (live === me) recorded('failed'); },
-          lost: () => { if (live === me && screen.k === 'try') { screen = { ...screen, read: { state: 'live', lost: true } }; draw(); } } });
+          route: (x) => { readBy = modelMark.called(x.model); }, lost: () => { if (live === me && screen.k === 'try') { screen = { ...screen, read: { state: 'live', lost: true } }; draw(); } } });
         screen = { k: 'try', phase: 'open', read: { state: 'live' } }; draw(); });
     };
     const openTry = (): void => { if (opts.reader) startTry(opts.reader); else recorded('none'); };

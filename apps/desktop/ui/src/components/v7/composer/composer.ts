@@ -20,7 +20,8 @@ export interface LineItem {
 }
 export interface ComposerOpts {
   kind?: U<ComposerKind>; placeholder?: U<string>; text?: U<string>; textHTML?: U<string>; running?: U<boolean>;
-  /** the line under it (12.2, S05): its items; an empty line takes no space */ line?: U<readonly LineItem[]>; hint?: U<string>; /** a second hint, at the line's end (S17: "ctrl Enter starts it in the background") */ hintEnd?: U<string>;
+  /** the line under it (12.2, S05): its items; an empty line takes no space */ line?: U<readonly LineItem[]>; hint?: U<string>;
+  /** the hint as trusted markup (a path in the mono face), and a glyph before it */ hintHTML?: U<string>; hintIcon?: U<string>; /** a second hint, at the line's end (S17: "ctrl Enter starts it in the background") */ hintEnd?: U<string>;
   /** a bot's own chat: the send in the bot's derived fill (18.1) */ fill?: U<{ fill: string; text: string }>; label?: U<string>; attrs?: U<Attrs>;
   /** no voice model is set up yet: the voice circle is drawn as the boards draw it and says so in its name and tip; pressing it fires
       ui:voice all the same, and the app says what to set up (owner, 26 November: voice is never hidden) */ voiceSetup?: U<boolean>;
@@ -45,12 +46,12 @@ export function composer(o: ComposerOpts): string {
   /* Stop (owner, 25 November): a tinted 28 circle with a filled rounded square, at the start of the right cluster while a turn runs:
      [stop] [mic] [primary]. It is there only then, takes its own place (the text gives the width), and is the one way Stop is shown */
   const stop = '<button class="k7-reset k7-ib k7-composer__stop"' + kitAttrs('IconButton') + attrs({ type: 'button', 'data-variant': 'tinted', 'data-stop': '', 'aria-label': 'Stop', 'data-tip': 'Stop', 'data-kbd': o.stopKeys ?? 'mod+period', 'aria-keyshortcuts': o.stopKeys === 'esc' ? 'Escape' : 'Control+.' }) + '><span class="k7-composer__stop-glyph" aria-hidden="true"></span></button>';
-  const line = k !== 'dock' && ((o.line ?? []).length || o.hint || o.hintEnd)
+  const line = k !== 'dock' && ((o.line ?? []).length || o.hint || o.hintHTML || o.hintEnd)
     ? '<div class="k7-composer__line">' + (o.line ?? []).filter((x) => !x.end).map((x) => x.plain
       ? (x.still ? '<span class="k7-composer__item"' + attrs({ 'aria-label': x.label + ': ' + x.value, 'data-fold': x.fold ? '' : null, ...(x.attrs ?? {}) }) : '<button class="k7-reset k7-composer__item" type="button"' + attrs({ 'aria-label': x.label + ': ' + x.value, 'data-model': x.model ? '' : null, 'data-fold': x.fold ? '' : null, ...(x.attrs ?? {}) })) + '>' +
         (x.model ? markHTML(x.model, { size: 12, label: false }) : x.icon ? glyph(x.icon) : '') + '<span' + (x.mono ? ' class="k7-mono"' : '') + '>' + esc(x.value) + '</span>' + (x.ticks != null ? ticks5(x.ticks) : '') + (x.still ? '</span>' : '</button>')
       : selectorItem({ variant: 'line', label: x.label, value: x.value, mono: !!x.mono, need: !!x.need, ...(x.leadHTML ? { leadHTML: x.leadHTML } : {}), chevron: !x.need })).join('') +
-      (o.hint ? '<span class="k7-composer__hint">' + esc(o.hint) + '</span>' : '') +
+      (o.hint || o.hintHTML ? '<span class="k7-composer__hint"' + attrs({ 'data-icon': o.hintIcon ? '' : null }) + '>' + (o.hintIcon ? glyph(o.hintIcon) : '') + (o.hintHTML ?? esc(o.hint)) + '</span>' : '') +
       '<span class="k7-grow"></span>' + (o.hintEnd ? '<span class="k7-composer__hint">' + esc(o.hintEnd) + '</span>' : '') + (o.line ?? []).filter((x) => x.end).map((x) => '<span class="' + cls('k7-composer__end', x.mono && x.ticks == null && 'k7-mono') + '"' + attrs({ 'aria-label': x.label + ': ' + x.value, 'data-fold': x.fold ? '' : null, ...(x.attrs ?? {}) }) + '>' + (x.ticks != null ? ticks5(x.ticks) + '<span class="k7-mono">' + esc(x.value) + '</span>' : esc(x.value)) + '</span>').join('') + '</div>'
     : '';
   return '<div class="k7-composer"' + kitAttrs('Composer', { 'data-kind': k, 'data-typed': typed ? '' : null, 'data-running': o.running ? '' : null, 'data-voice-setup': o.voiceSetup ? '' : null, 'data-mic-off': o.micOff ? '' : null, 'data-queue-off': o.queueOff ? '' : null, 'data-read-only': o.readOnly ? '' : null, 'data-hears': o.hears || null, ...(o.attrs ?? {}) }) + '>' +
@@ -82,6 +83,8 @@ export const contract = defineContract<ComposerOpts>({
     running: 'a turn runs: Stop shows, Enter queues',
     line: 'the line under it: its items (a SelectorItem, or a plain item)',
     hint: 'a hint on the line',
+    hintHTML: 'the hint as trusted markup (a path in the mono face)',
+    hintIcon: 'a glyph before the hint',
     hintEnd: 'a second hint, at the line\'s end',
     fill: 'a bot\'s own chat: the send in the bot\'s fill',
     label: 'the text\'s accessible name (the placeholder unless said)',

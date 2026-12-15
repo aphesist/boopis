@@ -34,12 +34,13 @@ function parts(ask0: boolean, r: TryRead | undefined): { comp: string; note: str
   const note = ask0 ? '' : r?.state === 'recorded' ? (r.why === 'failed' ? RECORDED_FAILED : RECORDED) : r?.lost ? LOST : '';
   return { comp: '<div data-fr-live-slot></div>', note: note ? kit.html.notice({ icon: 'clock', text: note, attrs: { 'data-fr-recorded': '' } }) : '' };
 }
-/** Try it's page: the example and its reading, then (`ask0`) the question of keeping it on */
-export function tryPage(ask0: boolean, r: TryRead | undefined): Omit<SetupPageOpts, 'windowParts' | 'skip'> {
+/** Try it's page: the example and its reading, then (`ask0`) the question of keeping it on, naming the model that read it (`reader`) */
+export function tryPage(ask0: boolean, r: TryRead | undefined, reader = ''): Omit<SetupPageOpts, 'windowParts' | 'skip'> {
   const { comp, note } = parts(ask0, r);
   return {
     title: ask0 ? 'Keep reading your drafts?' : 'One thing boopis does differently',
-    lede: ask0 ? 'Reads with the cheapest model you have. Each read is on the ledger.' : 'I read what you write before you send it, and mark what I’d otherwise ask you later. Open a mark to answer it.',
+    /* board O-P04c: the model that read it by name, where one did */
+    lede: ask0 ? (reader ? 'Reads with ' + reader + ', the cheapest model you have.' + ' ' + 'Each read is on the ledger.' : 'Reads with the cheapest model you have. Each read is on the ledger.') : 'I read what you write before you send it, and mark what I’d otherwise ask you later. Open a mark to answer it.',
     scene: true, bodyHTML: '<div class="hx-fr__try"><div class="hx-fr__trycomp">' + comp + note + '</div></div>',
     actions: ask0 ? [{ label: 'Keep it on', primary: true, value: 'keep' }, { label: 'Turn it off', value: 'off' }] : [{ label: 'Skip the example', value: 'skip-try' }]
   };

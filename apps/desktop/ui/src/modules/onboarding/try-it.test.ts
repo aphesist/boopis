@@ -35,7 +35,7 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
       { id: 'm1', at: at('the billing helpers'), text: 'the billing helpers', kind: 'scope', reading: 'Read as', question: '', options: [{ value: 'billing', label: 'The helpers in billing/', desc: '' }], guess: 'billing', free: false },
       { id: 'm2', at: at('ship it'), text: 'ship it', kind: 'action', reading: 'I read', question: 'What does “ship it” mean here?', options: [{ value: 'pr', label: 'Open a pull request', desc: '' }, { value: 'merge', label: 'Merge it into main', desc: '' }], guess: 'pr', free: false }
     ].filter((m) => m.at >= 0);
-    return { rev: req.rev, stale: false, level: null, assumptions: [], marks };
+    return { rev: req.rev, stale: false, level: null, assumptions: [], marks, route: { provider: 'anthropic', model: 'claude-haiku-4-5' } };
   };
   const toTry = async (reader: () => Promise<TryReader | null>): Promise<void> => {
     void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, reader });
@@ -60,14 +60,19 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
     expect(reqs[0]?.sessionId).toBeNull();
     expect(document.querySelector('[data-fr-recorded]'), 'a live read is not called a recording').toBeNull();
     expect(marks().map((m) => m[0])).toEqual(['the billing helpers', 'ship it']);
+    const hint = document.querySelector('[data-fr-try] .k7-composer__hint[data-icon]');
+    expect(hint?.textContent, 'the board\'s line: only what is assumed without asking').toBe('Will assume: The helpers in billing/');
+    expect(hint?.querySelector('svg'), 'the pen').not.toBeNull();
+    expect(hint?.querySelector('.k7-mono')?.textContent).toBe('billing/');
     /* the second mark, not only the first */
     document.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')[1]!.click(); await tick(50);
     const menu = document.querySelector<HTMLElement>('.k7-menu[data-floating]');
     expect(menu?.textContent).toContain('What does “ship it” mean here?');
     menu!.querySelector<HTMLElement>('[data-value="merge"]')!.click(); await flush();
     expect(title()).toBe('Keep reading your drafts?');
+    expect(document.querySelector('.k7-setup__lede, [id^="k7-setup-lede"]')?.textContent ?? document.querySelector('.k7-setup')?.textContent).toContain('Reads with Claude Haiku 4.5, the cheapest model you have.');
     expect(marks()).toContainEqual(['ship it', 'chosen']);
-    expect(document.querySelector('[data-fr-try]')?.textContent).toContain('Sent with it: Merge it into main');
+    expect(document.querySelector('[data-fr-try]')?.textContent).toContain('Sent with it: merge it into main');
     press('[data-setup="off"]'); await flush();
     expect(document.querySelector('.hx-first-run')).toBeNull();
     expect(loadFeedforward().on, 'Turn it off writes the setting').toBe(false);

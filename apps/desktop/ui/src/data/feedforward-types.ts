@@ -22,6 +22,7 @@ export interface ReadRequest {
 export interface ReadResult {
   rev: number; stale: boolean; marks: readonly ReadMark[]; assumptions: readonly ReadAssumption[];
   level: { value: number; why: string } | null; skipped?: string;
+  /** the model that read it (`route`), when one did */ route?: { provider: string; model: string };
 }
 /** a reading that travels with the message: the person's pick (`user`) or the guess they left (`model`) */
 export interface TravellingReading { id: string; text: string; kind: string; reading: string; value: string; label: string; source: 'user' | 'model' }
