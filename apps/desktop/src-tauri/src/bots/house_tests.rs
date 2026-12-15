@@ -275,3 +275,60 @@ async fn the_plugin_is_not_enabled_before_its_link_reaches_the_roots_copy() {
         ["enabling boopis: the boopis plugin is not in its folder"]
     );
 }
+
+#[tokio::test]
+async fn a_half_made_bot_removed_leaves_no_mark_and_no_place_behind() {
+    let (_tmp, layout) = house();
+    let root = layout.root.clone();
+    crate::team::making::mark(&root, "kai").unwrap();
+    crate::places::Record::update(&root, |r| {
+        r.bots.insert(
+            "kai".into(),
+            crate::places::Assignment {
+                place: crate::places::HERE.into(),
+                waiting: Some(crate::places::CONTAINER.into()),
+                ..Default::default()
+            },
+        );
+        Ok(())
+    })
+    .unwrap();
+    let service = Service::with_engine(Arc::new(Racing::default()));
+    // the engine deleted its profile (`bots.delete`), then the app releases it
+    std::fs::remove_dir_all(root.join("profiles").join("kai")).unwrap();
+    service.release(&root, "kai").await.unwrap();
+    assert!(!crate::team::making::is(&root, "kai"));
+    assert!(!crate::places::Record::load(&root).bots.contains_key("kai"));
+    // nothing of the house's lock is held for it
+    drop(super::house::take(&root, Duration::ZERO).await.unwrap());
+}
+
+#[tokio::test]
+async fn an_archived_bot_released_keeps_its_place() {
+    let (_tmp, layout) = house();
+    let root = layout.root.clone();
+    crate::places::Record::update(&root, |r| {
+        r.bots.insert(
+            "kai".into(),
+            crate::places::Assignment {
+                place: crate::places::CONTAINER.into(),
+                ..Default::default()
+            },
+        );
+        Ok(())
+    })
+    .unwrap();
+    std::fs::rename(
+        root.join("profiles/kai"),
+        root.join("profiles/archived--kai"),
+    )
+    .unwrap();
+    Service::with_engine(Arc::new(Racing::default()))
+        .release(&root, "kai")
+        .await
+        .unwrap();
+    assert_eq!(
+        crate::places::Record::load(&root).bots["kai"].place,
+        crate::places::CONTAINER
+    );
+}
