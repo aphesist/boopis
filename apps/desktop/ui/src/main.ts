@@ -46,7 +46,9 @@ function noticeWhenReady(text: string, action?: NoticeAction): void { notifyWhen
 /* the app's provider, made once: by Try it at the end of the first run's setup (its reader is the app's, feedforward section 13), or after setup */
 let made: Promise<DataProvider> | null = null;
 /* a failed connection is not kept: the next use connects again (Try it connects right after setup, while the engine may be starting) */
-const connect = (): Promise<DataProvider> => (made ??= (async () => { const p = await selectProvider(); setProvider(p); await p.ready; return p; })().catch((e: unknown) => { made = null; throw e; }));
+/* e2e builds only: the whole first run as one journey (`?firstrun=journey`) runs on the lab's first-run host, which keeps the bot part's answers */
+let patchProvider: ((p: DataProvider) => DataProvider) | null = null;
+const connect = (): Promise<DataProvider> => (made ??= (async () => { const s = await selectProvider(), p = patchProvider ? patchProvider(s) : s; setProvider(p); await p.ready; return p; })().catch((e: unknown) => { made = null; throw e; }));
 const tryReader = async (): Promise<TryReader | null> => (await import('./modules/onboarding/try-reader')).firstReader(await connect());
 
 async function start(): Promise<void> {
@@ -67,8 +69,11 @@ async function start(): Promise<void> {
     const script = new URLSearchParams(location.search).get('firstrun');
     if (script) {
       const [{ runFirstRun }, fx] = await Promise.all([import('./modules/onboarding/setup'), import('./lab/onboarding-fixtures')]);
-      const steps = { welcome: [fx.AT_MODELS, fx.DONE], model: [fx.AT_MODELS, fx.DONE], noengine: [fx.NO_ENGINE], refused: [fx.AT_MODELS, fx.REFUSED, fx.AT_MODELS, fx.DONE] }[script] ?? [fx.AT_MODELS];
-      await runFirstRun(new fx.ScriptedSetup([...steps]), document.body, { providers: fx.providersHost(fx.providerStates(fx.FOUND)), signins: fx.signinsFor() });
+      const steps = { welcome: [fx.AT_MODELS, fx.DONE], model: [fx.AT_MODELS, fx.DONE], noengine: [fx.NO_ENGINE], refused: [fx.AT_MODELS, fx.REFUSED, fx.AT_MODELS, fx.DONE], journey: [fx.AT_MODELS, fx.DONE] }[script] ?? [fx.AT_MODELS];
+      if (script === 'journey') patchProvider = (await import('./lab/first-run-journey')).journeyProvider;
+      /* the journey's relaunch: a real host finds setup through, so its page does not show again; the parts resume where they were */
+      const l = script === 'journey' ? (await import('./modules/onboarding/ledger')).ledger() : null;
+      if (!l || (l.sessions === 'done' && l.bots === 'done')) await runFirstRun(new fx.ScriptedSetup([...steps]), document.body, { providers: fx.providersHost(fx.providerStates(fx.FOUND)), signins: fx.signinsFor(), ...(script === 'journey' ? { later: new Set(['drafts'] as const), guided: (await import('./modules/onboarding/ledger')).knownGuided() } : {}) });
     }
   }
   const provider = await connect();

@@ -13,8 +13,8 @@ import { defineContract } from '../contract';
 /* ── Avatar (35): orb (16 to 64), brand tile (22, the model's mark), stack (overlap a third), logomark (S41 A) ── */
 export const AVATAR_VARIANTS = ['orb', 'brand', 'stack', 'logomark'] as const;
 export type AvatarVariant = typeof AVATAR_VARIANTS[number];
-/** the eye states the logomark wears (the logo's own): asleep, thinking (up and aside), working (the grid eyes), doubting, or glad (O-X01) */
-const LOGO_STATES: readonly string[] = ['sleeping', 'thinking', 'compute', 'skeptic', 'happy'];
+/** the eye states the logomark wears (the logo's own): asleep, thinking (up and aside), working (the grid eyes), doubting, glad (O-X01), or listening (O04: you type) */
+const LOGO_STATES: readonly string[] = ['sleeping', 'thinking', 'compute', 'skeptic', 'happy', 'listening'];
 export const ORB_SIZES = [16, 20, 24, 28, 36, 40, 64, 96] as const;
 export interface AvatarOpts {
   variant?: U<AvatarVariant>; bot?: U<BotLike>; size?: U<number>; state?: U<string>; still?: U<boolean>; live?: U<boolean>; flag?: U<boolean>;
@@ -54,7 +54,7 @@ export const contract = defineContract<AvatarOpts>({
     variant: 'orb (the default), brand, stack or logomark',
     bot: 'the bot an orb draws',
     size: 'its size in px (an orb: one of the kit\'s sizes)',
-    state: 'the orb\'s state (working, needs, sleeping); a logomark\'s: sleeping, thinking, compute, skeptic or happy',
+    state: 'the orb\'s state (working, needs, sleeping); a logomark\'s: sleeping, thinking, compute, skeptic, happy or listening',
     still: 'drawn still (a mark in text)',
     live: 'its idle motion runs',
     flag: 'the needs-you flag on the orb',

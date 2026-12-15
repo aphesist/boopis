@@ -45,7 +45,7 @@ import { logger } from '../../core/log';
 import { asV7 } from '../session/s0';
 import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles, primaryOf, unavailableHere } from './model';
 import type { LabTile, ModelRow } from './model';
-import { markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, stampRecord, startParts } from './ledger';
+import { ledger, markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, stampRecord, startParts } from './ledger';
 import { refreshPlanTitle, resumePage, returningPage, type Returning } from './ledger-pages';
 import { keepReading, recordedRead, tryPage, type TryReader, type TryRead } from './try-it';
 import { liveTry, readerWithin, startLive, type LiveTry } from './try-live';
@@ -185,7 +185,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     const leave = (): void => {
       stopSignin(); detach(); useFormsHost(null); live?.stop(); live = null; left = true;
       if (!opts.autostart && !opts.returning) { markSetup(putOff ? 'started' : skipping ? 'skipped' : 'none'); startParts(skipping || putOff); }   /* O-X03 changes neither: what setup and the parts said stands */
-      openApp(root);
+      openApp(root, ledger().sessions === 'careful' || ledger().sessions === 'ready' ? { markWait: 6000 } : {});   /* every exit goes on to the Sessions part: the speaker waits for mark A (O01 (b)) */
       resolve();
     };
     /* ───────── drawing: one SetupPage per screen, its glyphs wired to the window ───────── */
@@ -486,7 +486,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     };
 
     /* ───────── O-P04: Try it (with `drafts`): the plugin's reader on the pre-typed draft, or the recording, said to be one (try-it.ts) ───────── */
-    const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page({ ...tryPage(s.phase === 'ask', s.read, s.read?.state === 'live' ? readBy : ''), skip: skip() }); if (live) root.querySelector('[data-fr-live-slot]')?.replaceWith(live.node); };
+    const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page({ ...tryPage(s.phase === 'ask', s.read, s.read?.state === 'live' ? readBy : ''), skip: skip(), ...(s.phase === 'ask' ? {} : { markState: 'listening' }) });   /* the speaker listens to the draft (O-P04a, b, d), at rest at the question (O-P04c) */ if (live) root.querySelector('[data-fr-live-slot]')?.replaceWith(live.node); };
     let live: LiveTry | null = null, left = false, readBy = '';   /* Try it: the draft typed into the session composer's reading, live or the recording's */
     const asked = (me: LiveTry, read: TryRead) => (): void => { if (live === me) { screen = { k: 'try', phase: 'ask', read }; draw(); } };
     /* the recording replayed with the same typing and composer, its own readings; its text cannot be edited (section 13's fallback) */

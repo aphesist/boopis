@@ -9,9 +9,11 @@ type Logo = HTMLElement & { morph?: (s?: string | null) => unknown; follow?: (s:
 /** happy by the actions: hover and focus in and out in any order (the logo's follow keeps the last word) */
 function happyAt(acts: HTMLElement, logo: Logo): void {
   const set = (on: boolean): void => { if (typeof logo.follow === 'function') logo.follow('happy', on); };
+  /* the keyboard's focus only: the page puts the focus on its first button as it draws, and the speaker is at rest there (O04's stills) */
+  const keyed = (): boolean => { try { return !!acts.querySelector(':focus-visible'); } catch { return acts.matches(':focus-within'); } };
   acts.addEventListener('pointerenter', () => { set(true); });
-  acts.addEventListener('pointerleave', () => { set(acts.matches(':focus-within')); });
-  acts.addEventListener('focusin', () => { set(true); });
+  acts.addEventListener('pointerleave', () => { set(keyed()); });
+  acts.addEventListener('focusin', () => { if (keyed()) set(true); });
   acts.addEventListener('focusout', (e) => { if (!acts.contains(e.relatedTarget as Node | null)) set(acts.matches(':hover')); });
 }
 

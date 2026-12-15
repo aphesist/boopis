@@ -10,7 +10,7 @@
    draws an orb again: rows and tiles are written in place. */
 import { railSizeNow } from '../../core/settings';
 import { emit, on } from '../../core/bus';
-import { el, frag, reduced } from '../../core/dom';
+import { el, frag, reduced, tokenMs } from '../../core/dom';
 import { morph } from '../../core/morph';
 import { setState, state } from '../../core/state';
 import { botLabel, botState, icon, kit, tooltip } from '@boopis/ui';
@@ -23,6 +23,7 @@ import { archivedWhen, restoreBot, restoredWords } from '../../data/restore';
 import { focusConversation, openBot } from './room';
 import { openGroup, namesOf } from './group-room';
 import { checkClips, watchClips } from './clips';
+import { boopisAwaited } from '../onboarding/bots';
 import { OUTSIDE_SHORT, outsideDescription, outsideRowMark } from './outside';
 
 const LIST_DESC = 'bt-outside-list';
@@ -55,10 +56,20 @@ export function mountList(root: HTMLElement): void {
   mountGroups(groupsHost);
   tooltip.previewWith(previewOf);
   mountRail();
+  syncAwaited(); on('hx:onboarding', syncAwaited);
   watchClips(wrap); checkClips();
   syncListVisibility();
   syncRail();
   markSelected();
+}
+/** O-X04: until the boopis bot is met its row is not there and the list says "No bots yet"; the row fades in after the switch (O-M8, +900) */
+function syncAwaited(): void {
+  const r = S.rows.get(BOOPIS_ID), b = bot(BOOPIS_ID), away = !!b && boopisAwaited(b), was = !!r?.li.hidden;
+  if (r) r.li.hidden = away;
+  if (r && was && !away && !reduced()) r.li.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs('--dur-2', 200), delay: tokenMs('--delay-morph-happy', 900), fill: 'backwards', easing: getComputedStyle(r.li).getPropertyValue('--ease-out').trim() || 'ease-out' });
+  const none = S.listWrap?.querySelector('.bt-awaited'), alone = away && S.bots.every((x) => x.id === BOOPIS_ID);
+  if (alone && !none) { const e = frag(kit.html.emptyState({ text: 'No bots yet', place: 'list' })); e.classList.add('bt-awaited'); S.rowsEl?.before(e); } else if (!alone && none) { if (reduced() || typeof none.animate !== 'function') none.remove(); else none.animate([{ opacity: 1 }, { opacity: 0 }], { duration: tokenMs('--dur-1', 120), fill: 'forwards' }).finished.then(() => { none.remove(); }, () => { none.remove(); }); }
+  drawRail();
 }
 /** a list of the kit's ListRows: one tab stop, ↑ ↓ (and j k), Home, End move; Enter, Space or a click chooses; Esc goes to the conversation */
 function wireList(list: HTMLElement, choose: (value: string) => void): void {
@@ -225,10 +236,10 @@ export function drawRail(): void {
   const host = RAIL.host; if (!host) return;
   const size = railSize();
   const sessions = state.tab === 'session';
-  const sig = size + '|' + state.tab + '|' + S.bots.map((b) => b.id + b.color + b.shape).join() + '|' + S.groups.map((g) => g.id + ':' + g.members.map((m) => m.profile).join('.')).join();
+  const sig = size + '|' + state.tab + '|' + S.bots.filter((b) => !boopisAwaited(b)).map((b) => b.id + b.color + b.shape).join() + '|' + S.groups.map((g) => g.id + ':' + g.members.map((m) => m.profile).join('.')).join();
   if (sig === RAIL.sig && host.firstElementChild) { for (const b of S.bots) patchTile(b.id); return; }
   RAIL.sig = sig;
-  const tiles = S.bots.map((b) => { const s = botState(b); const current = S.view === 'bot' && b.id === S.sel; return { ...b, current, ink: b.id === BOOPIS_ID, needs: !!s.attention && !current   /* the open bot's tile carries no flag (board 11): its ask is in front of you */, working: s.busy, attrs: { 'data-bot': b.id, 'data-tip-bot': b.id, 'aria-label': botLabel(b) } }; });
+  const tiles = S.bots.filter((b) => !boopisAwaited(b)).map((b) => { const s = botState(b); const current = S.view === 'bot' && b.id === S.sel; return { ...b, current, ink: b.id === BOOPIS_ID, needs: !!s.attention && !current   /* the open bot's tile carries no flag (board 11): its ask is in front of you */, working: s.busy, attrs: { 'data-bot': b.id, 'data-tip-bot': b.id, 'aria-label': botLabel(b) } }; });
   /* a room's cluster: its members that are bots, the rest in "+N"; its tooltip its name and who is in it (owner decision, 23 November) */
   const groups = S.groups.map((g) => {
     const members = g.members.map((m) => bot(m.profile)).filter((x): x is Bot => !!x);

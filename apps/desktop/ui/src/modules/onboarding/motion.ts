@@ -47,7 +47,16 @@ const letGo = (): void => { bornEl?.remove(); bornEl = null; };
 export function morphMark(mark: HTMLElement, orbHTML: (size: number, state?: string) => string): Promise<void> {
   const r = mark.getBoundingClientRect();
   born = r.width ? r : null;
-  if (!born || reducedMotion() || typeof mark.animate !== 'function') return Promise.resolve();
+  if (!born || typeof mark.animate !== 'function') return Promise.resolve();
+  if (reducedMotion()) {   /* O-M8r: a dip from the mark to the bot where it stands (out, a gap, in), then the switch; the bot dips in at its chat's head (landed) */
+    const edge = dur('--dur-dip-edge', mark), gap = dur('--dur-dip-gap', mark), bot = document.createElement('div');
+    bot.className = 'hx-ob-born'; bot.setAttribute('aria-hidden', 'true'); bot.innerHTML = orbHTML(Math.round(r.width), 'idle');
+    bot.style.cssText = `left:${String(r.left)}px;top:${String(r.top)}px;width:${String(r.width)}px;height:${String(r.height)}px;opacity:0`;
+    document.body.append(bot); bornEl = bot;
+    mark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: edge, easing: 'linear', fill: 'forwards' });
+    bot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: edge, delay: edge + gap, easing: 'linear', fill: 'forwards' });
+    return new Promise((done) => { later(edge + gap + edge + dur('--dur-hold', mark), () => { done(); later(dur('--dur-hold', mark), () => { if (bornEl === bot) letGo(); }); }); });
+  }
   const host = document.createElement('div');
   host.className = 'hx-ob-born'; host.setAttribute('aria-hidden', 'true');
   /* hidden until its body appears, so the bot is opaque from its first frame and never there before the eyes have started to drop */
@@ -70,6 +79,11 @@ export function morphMark(mark: HTMLElement, orbHTML: (size: number, state?: str
     false when no hand-off is in flight. The bot flies in its own layer, so no frame is without it, and the head waits where it lands */
 export function landed(head: HTMLElement | null, lines: readonly HTMLElement[]): boolean {
   const from = born, fly = bornEl; born = null; bornEl = null;
+  if (from && head && reducedMotion() && typeof head.animate === 'function') {   /* the bot dips in at the head first, then the words, one after another */
+    fly?.remove(); dip(head);
+    lines.forEach((l, i) => { l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur('--dur-dip', l), delay: dur('--dur-dip', l) + i * dur('--dur-3', l), easing: 'linear', fill: 'backwards' }); });
+    return true;
+  }
   if (!from || !head || !fly) { fly?.remove(); return false; }
   const r = head.getBoundingClientRect();
   if (!r.width || typeof head.animate !== 'function' || typeof fly.animate !== 'function') { fly.remove(); return false; }
@@ -117,8 +131,10 @@ export function seatSpeaker(from: Speaker, page: HTMLElement, travel: boolean): 
   /* reduced motion: the old face itself dips out where it stood, and the page's own face dips in */
   if (travel && reducedMotion() && typeof part.animate === 'function') return () => { dipAcross(part, from, page.parentElement ?? page); };
   from.logo.remove();   /* out of the page it leaves, so its attributes change where nothing is measured */
+  const wore = from.logo.getAttribute('state'), rests = !fresh.hasAttribute('state');
   for (const a of [...from.logo.attributes]) if (!fresh.hasAttribute(a.name)) from.logo.removeAttribute(a.name);
   for (const a of [...fresh.attributes]) if (from.logo.getAttribute(a.name) !== a.value) from.logo.setAttribute(a.name, a.value);
+  if (wore && rests) (from.logo as Logo).morph?.(null);   /* a page without a state of its own: the eyes go back to rest (O-P04c after O-P04a's listening) */
   fresh.replaceWith(from.logo);
   return () => {
     const to = from.logo.getBoundingClientRect(), box = part.getBoundingClientRect();
@@ -151,7 +167,8 @@ const MARK_A = '#hx-view-session.is-active .ss-new:not([hidden]) .ss-new__canvas
 const NO_CANVAS = '#hx-view-session.is-active[data-drawn]';
 /** the first run's page hands the window to the app: it stays over it, inert, until the shell has drawn its first frame (`hx:ready`, so no
     blank frame shows between them), then the app opens round the speaker. Where the app is already up (Change models) it fades at once */
-export function openApp(root: HTMLElement): void {
+export function openApp(root: HTMLElement, o: { /** the first run's Sessions part is next: mark A is waited for this long (ms), not a hold, so a canvas drawn
+    as its data comes is still landed on (the passage is never a cut to an app that is already there) */ markWait?: number } = {}): void {
   root.setAttribute('inert', '');
   const app = document.getElementById('hx-app');
   let done = false;
@@ -166,7 +183,7 @@ export function openApp(root: HTMLElement): void {
   if (!app.classList.contains('is-booting')) { once(fade); return; }
   const off = on('hx:ready', () => {
     off();
-    const until = performance.now() + dur('--dur-hold', root);
+    const until = performance.now() + Math.max(dur('--dur-hold', root), o.markWait ?? 0);
     /* the session view draws its canvas as its data comes: mark A is waited for the hold; a view that has drawn a session instead has none coming, so the hand-off goes at once */
     const look = (): void => { const a = app.querySelector<HTMLElement>(MARK_A); if (a || performance.now() > until || app.querySelector(NO_CANVAS)) once(() => { opened(root, app, a); }); else requestAnimationFrame(look); };
     look();
@@ -213,7 +230,61 @@ function opened(root: HTMLElement, app: HTMLElement, markA: HTMLElement | null):
   const [fx, fy] = centre(at), [tx, ty] = centre(to), box = part.getBoundingClientRect(), land = t('--dur-land'), wait = t('--dur-1');
   part.style.transformOrigin = String(fx - box.left) + 'px ' + String(fy - box.top) + 'px';
   part.animate([{ transform: 'none' }, { transform: `translate(${String(tx - fx)}px, ${String(ty - fy)}px) scale(${String(to.width / at.width)})` }], { duration: land, delay: wait, easing: ease('--ease-travel', app), fill: 'forwards' });
-  later(wait + land, () => { markA.style.visibility = ''; root.remove(); });
+  later(wait + land, () => { markA.style.visibility = ''; root.remove(); landedOn?.(markA); });
+}
+/** what mark A does once it has landed from the setup page (session/new.ts: it goes on speaking, looking at what it asks for) */
+let landedOn: ((mark: HTMLElement) => void) | null = null;
+export function onMarkLanded(fn: ((mark: HTMLElement) => void) | null): void { landedOn = fn; }
+
+/* ── O-M6b, the Sessions part's steps (ob3-motion.js stepsB): one speaker, never redrawn, travels to where the next step holds it while the
+   step it leaves fades as a picture and the next step's words come in behind it; reduced motion dips the old step out and the new in ── */
+type Logo = HTMLElement & { look?: (x?: number, y?: number) => unknown; blink?: () => unknown; morph?: (s?: string | null) => unknown };
+/** put `fresh` in `slot` in place of the canvas `old`, the speaker carried over; `then` runs once it has arrived */
+export function stepCanvas(old: HTMLElement, fresh: HTMLElement, slot: HTMLElement, then?: (logo: Logo | null) => void): void {
+  const from = old.querySelector<Logo>('boopis-logo'), to = fresh.querySelector<Logo>('boopis-logo'), r = from?.getBoundingClientRect(), box = old.getBoundingClientRect();
+  if (!from || !to || !r?.width || typeof fresh.animate !== 'function') { slot.replaceChildren(fresh); then?.(to); return; }
+  /* the eyes are the old element, wearing the new step's attributes (a state, a label): one speaker, never two faces */
+  from.remove();
+  for (const a of [...from.attributes]) if (!to.hasAttribute(a.name)) from.removeAttribute(a.name);
+  for (const a of [...to.attributes]) if (from.getAttribute(a.name) !== a.value) from.setAttribute(a.name, a.value);
+  to.replaceWith(from);
+  /* the old step, as a picture where it stood: never wired, never read, gone once faded */
+  old.setAttribute('aria-hidden', 'true'); old.setAttribute('inert', ''); old.classList.add('hx-ob-ghost');
+  old.style.cssText = `left:${String(box.left)}px;top:${String(box.top)}px;width:${String(box.width)}px;height:${String(box.height)}px`;
+  slot.append(fresh);
+  const red = reducedMotion(), edge = dur('--dur-dip-edge', fresh), gap = dur('--dur-dip-gap', fresh), out = dur('--dur-1', fresh);
+  const fade = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: red ? edge : out, easing: red ? 'linear' : ease('--ease-out', fresh), fill: 'forwards' });
+  const gone = (): void => { old.remove(); };
+  if (fade.finished) fade.finished.then(gone, gone); else later(red ? edge : out, gone);
+  if (red) {
+    const whole = edge + gap + edge;
+    fresh.animate([{ opacity: 0 }, { opacity: 0, offset: (edge + gap) / whole }, { opacity: 1 }], { duration: whole, easing: 'linear' });
+    later(whole, () => { then?.(from); });
+    return;
+  }
+  const mark = from.closest<HTMLElement>('.k7-logomark') ?? from, at = from.getBoundingClientRect(), travel = dur('--dur-travel', fresh);
+  const [fx, fy] = centre(r), [tx, ty] = centre(at);
+  mark.animate([{ transform: `translate(${String(fx - tx)}px, ${String(fy - ty)}px)` }, { transform: 'none' }], { duration: travel, easing: ease('--ease-travel', fresh), fill: 'backwards' });
+  /* the next step's words, one after another, once the eyes have passed over them: they arrive as the eyes land (the stagger apart) */
+  const words = [...fresh.children].filter((c) => c !== mark && !c.contains(mark));
+  const y = 'translateY(' + (read('--sp-1', fresh) || '4px') + ')', step = dur('--stagger', fresh), d2 = dur('--dur-2', fresh);
+  words.forEach((w, i) => { w.animate([{ opacity: 0, transform: y }, { opacity: 1, transform: 'none' }], { duration: d2, delay: Math.max(out, travel - d2) + i * step, easing: ease('--ease-sharp', fresh), fill: 'backwards' }); });
+  later(travel, () => { then?.(from); });
+}
+/** the speaker looks at what it asks for (the eyes turn toward `target`), holds a while, and turns back to you with a blink (the clip's
+    poseTo, then "you"); `back` runs as it turns back */
+export function lookAtThen(logo: Logo | null, target: Element | null, back?: () => void): void {
+  const a = logo?.getBoundingClientRect(), b = target?.getBoundingClientRect();
+  if (!logo?.look || !a?.width || !b?.width || reducedMotion()) { back?.(); return; }
+  const [mx, my] = centre(a), [tx, ty] = centre(b), dx = tx - mx, dy = my - ty, m = Math.max(Math.abs(dx), Math.abs(dy)) || 1;
+  logo.look(dx / m, dy / m);
+  later(dur('--dur-hold', logo), () => { if (!logo.isConnected) return; logo.look?.(); logo.blink?.(); back?.(); });
+}
+/** the speaker is glad (Ready): happy with its hop for a hold, then back to rest */
+export function gladThen(logo: Logo | null): void {
+  if (!logo?.morph || reducedMotion()) return;
+  logo.morph('happy');
+  later(dur('--dur-hold', logo), () => { if (logo.isConnected) logo.morph?.(null); });
 }
 
 /* ── O-M4: the team assembles (O-B08): each newborn bot is made above the composer, looking at boopis, then flies to its row ── */

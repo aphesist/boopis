@@ -69,6 +69,14 @@ export const partsStartedNow = (): boolean => startedNow;
 /** setup has just run on a new computer: the Sessions part comes next (or not, when setup was skipped) and the Bots part after it */
 export function startParts(skipped: boolean): void { startedNow = true; writeLedger({ sessions: skipped ? 'skipped' : 'careful', bots: 'todo' }); }
 
+/* The boopis bot has been met: the oo mark became it in front of the person, at the hand-off (O-H01) or on the Bots tab's first open
+   (O-X04). Until then its chat holds nothing it said (owner, 15 December: "a bunch of already sent messages" before the hand-off) */
+export function metBoopis(): boolean { return readJSON<Record<string, unknown>>(KEYS.onboarding)?.['met'] === true; }
+export function meetBoopis(): void {
+  if (metBoopis()) return;
+  writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION }), met: true });
+}
+
 /* Resume (O-X01): where the boopis bot's part stopped and the answers given so far, written as each is given (the spec's `step` and
    `answers`), so Pick up goes on from there; the model setup connected, for the setup page's receipt */
 export interface Answers { model?: string; goals?: string[]; name?: string | null; plan?: string | null; /** the plan that was built, by its hash: the receipt reads its title from the host as it is now */ planHash?: string | null; you?: string }
@@ -83,7 +91,7 @@ export const saveAnswers = (a: Answers): void => { saveStep(savedStep(), a); };
 /* whether the boopis bot's own part follows setup (`DataProvider.onboarding`, from the host's `onboarding-v1` once it carries it): known
    only once a provider is up, which is after setup, so the last provider's answer is kept for the next first run's hello (owner test 1,
    finding 6: the lede promises the bots' part only where it exists) */
-export function knownGuided(): boolean { return readJSON<Record<string, unknown>>(KEYS.onboarding)?.['guided'] === true; }
+export function knownGuided(): boolean { const g = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['guided']; return typeof g === 'boolean' ? g : true; }   /* unknown (a first launch): the installer's plugin carries the part (O-P01's line) */
 export function rememberGuided(on: boolean): void {
   if (knownGuided() === on) return;
   const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION };
