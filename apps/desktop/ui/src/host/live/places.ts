@@ -49,6 +49,7 @@ export function placeFrom(v: unknown): Place | null {
     id, kind, label, hint: str(o['hint']) ?? '', state: str(o['state']) ?? '', reason: str(o['reason']),
     bots: Array.isArray(o['bots']) ? o['bots'].filter((b): b is string => typeof b === 'string') : [],
     ...(Array.isArray(o['waiting']) ? { waiting: o['waiting'].filter((b): b is string => typeof b === 'string') } : {}),
+    ...(Array.isArray(o['move_failed']) ? { moveFailed: o['move_failed'].filter((b): b is string => typeof b === 'string') } : {}),
     ...(o['recommended'] === true ? { recommended: true } : {})
   };
   if (o['default'] === true) p.isDefault = true;
@@ -78,7 +79,8 @@ const listFrom = (v: unknown): Place[] => (Array.isArray(v) ? v.flatMap((x) => {
 export function botPlaceFrom(v: unknown): BotPlace | null {
   const o = (v && typeof v === 'object' ? v : {}) as Obj, bot = (o['bot'] && typeof o['bot'] === 'object' ? o['bot'] : {}) as Obj;
   const place = str(bot['place']), dflt = str(o['default']);
-  return place && dflt ? { default: dflt, runtime: str(o['runtime']), place, usesDefault: bot['uses_default'] === true, project: str(bot['project']) } : null;
+  const moveFailed = str(bot['move_failed']);
+  return place && dflt ? { default: dflt, runtime: str(o['runtime']), place, usesDefault: bot['uses_default'] === true, project: str(bot['project']), ...(moveFailed ? { moveFailed } : {}) } : null;
 }
 
 /** the lend screen as the host says it; a field it did not send is empty */

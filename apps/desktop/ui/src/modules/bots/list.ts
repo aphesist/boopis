@@ -164,6 +164,7 @@ function patchRow(row: HTMLElement, next: HTMLElement): void {
     empty until its worker draws once more); only the text, the attributes and the orb's look and reaction are written */
 export function updateRow(id: string): void {
   const b = bot(id), r = S.rows.get(id); if (!b || !r) return;
+  if (id !== BOOPIS_ID && r.li.hidden !== botHidden(b)) { r.li.hidden = botHidden(b); drawRail(); }   /* half-made, or finished by a retry */
   const next = frag(rowHTML(b));
   patchRow(r.btn, next);
   const orb = r.btn.querySelector<HTMLElement>('orb-avatar');

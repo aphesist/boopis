@@ -18,7 +18,7 @@ export const CONFIRM_MODEL = 'hx.bots.confirm_model';
 
 export interface BotsBridge {
   /** give the bot what its home needs; `problems` are plain sentences, one per step that could not be done */
-  prepare(name: string, fresh: boolean): Promise<{ changed: boolean; problems: readonly string[] }>;
+  prepare(name: string, fresh: boolean): Promise<{ changed: boolean; problems: readonly string[]; unfinished?: boolean }>;
   /** make `provider`/`model` the bot's model (`confirm`: the owner said yes to the engine's question); the model read back, and
       what preparing the bot afterwards could not do. A refusal is a HostError whose message is the sentence to show */
   setModel(name: string, provider: string, model: string, confirm: boolean): Promise<{ provider: string; model: string; problems: readonly string[] }>;

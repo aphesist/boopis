@@ -25,7 +25,7 @@ import { reasonOf } from '../../core/reason';
 import { followBuild, followRows, noteSuccessor, RETRY_LABEL } from '../bots/team-card';
 import { exchange, pastHTML } from './exchange';
 import { botsClock, hhmm, S, said, savedBeside, savedPast, savePast, since, words, type BotsStep, type Said } from './chat-state';
-import { BUILD_LABEL } from './team-step';
+import { BUILD_LABEL, moveFailed } from './team-step';
 import { botWork } from '../bots/orbs';
 import { keepHeld, signature } from './stage';
 import { atEnd, enter, intoView, newborn, settleIn, threadParts, whenSeen } from './thread-view';
@@ -175,14 +175,14 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
       line under the exchange answered last */
   const moved = (): boolean => {
     const p = S.waitPlace ? data().places?.list.get().find((x) => x.id === S.waitPlace) : undefined, last = S.past[S.past.length - 1];
+    if (p && last && S.note === '' && !last.note) void moveFailed(p, S.made).then((line) => { if (line && !gone && S.waitPlace) say(line); });   /* once, why they stay */
     if (!p || !last || p.state === 'install_failed' || (p.waiting ? p.waiting.length > 0 : !ready(p))) return false;
     const who = S.made.length ? words(S.made) : 'Your bots', one = S.made.length === 1;
-    const line = who + ' moved to ' + (p.kind === 'container' ? (one ? 'its' : 'their') + ' container' : p.label) + '.';
-    if (done()) { last.note = line; const x = xs[S.past.length - 1]; if (x) x.dataset['past'] = 'redraw'; } else S.note = line;   /* under what is asked now */
-    S.waitPlace = null; savePast();
-    void draw();
+    say(who + ' moved to ' + (p.kind === 'container' ? (one ? 'its' : 'their') + ' container' : p.label) + '.'); S.waitPlace = null; savePast();
     return true;
   };
+  /** one quiet line in the thread: under what is asked now, or under the last exchange once the part is over */
+  const say = (line: string): void => { const last = S.past[S.past.length - 1]; if (done() && last) { last.note = line; const x = xs[S.past.length - 1]; if (x) x.dataset['past'] = 'redraw'; } else S.note = line; savePast(); void draw(); };
   /** the exchange now answered goes into the thread as it was answered (`receipt`: the answer given), and the next is asked under it */
   const settle = (receipt: string): void => {
     S.past = [...S.past, { step: S.step, you: S.you, lines: cur.lines, ...(cur.ask ? { ask: cur.ask, receipt } : {}), ...(cur.plan ? { plan: true } : {}), ...(cur.sys ? { sys: cur.sys } : {}),
@@ -381,7 +381,7 @@ const builtFailed = (x: HTMLElement): boolean => !!x.querySelector('[data-ob="te
 let typed: ((text: string) => boolean) | null = null;
 function typedHook(fn: (text: string) => boolean): () => void { typed = fn; return () => { if (typed === fn) typed = null; }; }
 /** a bot the failed build half-made is not in the sidebar while the failed plan is on screen (bots/list.ts) */
-export const botHidden = (b: Pick<Bot, 'id' | 'name'>): boolean => boopisAwaited(b) || S.unfinished.includes(b.name);
+export const botHidden = (b: Pick<Bot, 'id' | 'name' | 'unfinished'>): boolean => boopisAwaited(b) || !!b.unfinished || S.unfinished.includes(b.name);
 function unfinished(names: string[]): void { if (names.join() === S.unfinished.join()) return; S.unfinished = names; emit('hx:onboarding', ledger()); }
 /** what the boopis bot's composer asks while the part waits for typed words (the name, a change to the plan); null: its own words */
 export const botsAsking = (): string | null => (S.step === 'name' ? (S.naming ? 'Your name' : 'Your name, or ask something else') : S.step === 'team' && S.changing ? 'What should change in the team?' : null);

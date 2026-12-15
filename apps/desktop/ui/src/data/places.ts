@@ -16,6 +16,8 @@ export interface Place {
   bots: readonly string[];
   /** the bots made for it before it was ready: they work on this computer meanwhile and move there once it is (the host's `waiting`) */
   waiting?: readonly string[];
+  /** of those, the ones whose move there failed (the host retries when it is ready again); they keep working on this computer */
+  moveFailed?: readonly string[];
   /** a server's address, port, user and the folder bots work in there */
   host?: string; port?: number; user?: string; folder?: string;
   /** where new bots work */
@@ -66,7 +68,7 @@ export type LendAction = 'open' | 'state' | 'yes' | 'no' | 'close' | 'off';
 export interface SetupState { state: 'idle' | 'running' | 'failed' | 'done'; stage: string | null; done: number; total: number; reason: string | null }
 
 /** where one bot works: the place, whether it follows the default, the folder of this computer its container sees */
-export interface BotPlace { default: string; runtime: string | null; place: string; usesDefault: boolean; project: string | null }
+export interface BotPlace { default: string; runtime: string | null; place: string; usesDefault: boolean; project: string | null; /** why its move to the place it waits for failed: a catalog code */ moveFailed?: string }
 
 /** What Settings and a bot's "Works on" row use: the places, and the owner's changes to them. */
 export interface PlacesSource {

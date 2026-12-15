@@ -327,8 +327,7 @@ describe('scene: every other control does its job', { timeout: 20000 }, () => {
     expect(box.querySelector('[data-ob="connector"]')?.textContent).toContain('added');
     expect(box.querySelector('[data-ob="connector"] [data-ob-act="connector"]'), 'added: nothing more offered').toBeNull();
     expect(document.querySelector('.hx-ob__flow'), 'its cards are gone').toBeNull();
-    expect(opened, 'the Settings sheet is never opened').toEqual([]);
-    off();
+    expect(opened, 'the Settings sheet is never opened').toEqual([]); off();
   });
   it('the store row says in one sentence why it was not added, and offers Add again; put down, it is as before', async () => {
     const add = vi.fn<Add>(() => Promise.reject(new Error('That connector needs a newer boopis.')));
@@ -370,7 +369,7 @@ describe('scene: the team waits for the computer it will work on', { timeout: 20
   const placeOf = (state: string, reason: string | null = null): Place => ({ id: 'box', kind: 'container', label: 'This computer', hint: '', state, reason, bots: [] });
   function places(state: string, reason: string | null = null): { src: PlacesSource; list: ReturnType<typeof store<Place[]>>; install: ReturnType<typeof vi.fn> } {
     const list = store<Place[]>([placeOf(state, reason)]), install = vi.fn(() => Promise.resolve());
-    return { src: { list, refresh: () => Promise.resolve(), installRuntime: install, checkRuntime: () => Promise.resolve() } as unknown as PlacesSource, list, install };
+    return { src: { list, refresh: () => Promise.resolve(), installRuntime: install, checkRuntime: () => Promise.resolve(), botState: () => Promise.resolve({ moveFailed: 'hx.places.not_found' }) } as unknown as PlacesSource, list, install };
   }
   it('while the computer is set up the hold is offered at once; built, the bots work here for now; once the host moved them, one quiet line says so', async () => {
     const pl = places('downloading');
@@ -380,7 +379,8 @@ describe('scene: the team waits for the computer it will work on', { timeout: 20
     pl.list.set([{ ...placeOf('downloading'), waiting: ['kai', 'moss', 'iris'] }]); await tick();
     await hold('[data-ob="team"] [data-value="build"]');
     await vi.waitFor(() => { expect(box.textContent).toContain('They work on this computer for now and move to their container once it’s ready.'); });
-    expect(box.textContent).not.toContain('moved to');
+    pl.list.set([{ ...placeOf('downloading'), waiting: ['kai', 'moss', 'iris'], moveFailed: ['kai'] }]); await tick(80);   /* a move that failed: still here, and why, once */
+    expect([box.textContent?.split('kai is still on this computer: That place is not here any more.').length, box.textContent?.includes('moved to')]).toEqual([2, false]);
     pl.list.set([{ ...placeOf('ready'), waiting: [] }]); await tick(80);
     const notes = [...box.querySelectorAll('[data-kit~="SystemLine"]')].map((n) => n.textContent ?? '');
     expect(notes.filter((n) => n.includes('kai, moss and iris moved to their container.')), 'one quiet line').toHaveLength(1);

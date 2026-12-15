@@ -5,6 +5,7 @@ import { data } from '../../data';
 import type { OnboardingSource, Place, TeamPlan } from '../../data';
 import { reasonOf } from '../../core/reason';
 import { ready } from './place';
+import { sentenceFor } from '../../host/errors';
 import { savedAnswers } from './ledger';
 import { buildPhrase, latestOf, planBody, RETRY_LABEL, rootOf } from '../bots/team-card';
 import type { LeadBot } from '../bots/team-card';
@@ -89,6 +90,14 @@ export function connectorCard(c: Said | null, offer: { id: string; name: string;
       fields: '<div role="list">' + kit.html.listRow({ variant: 'item', title: offer.name, sub: offer.why, ...itemTile({ name: offer.name, collection: offer.id }), ...(end ? { endHTML: end } : {}),
         ...(act ? { action: 'Add ' + offer.name, actionAttrs: { 'data-ob-act': 'connector', 'data-value': offer.id } } : {}) }) + '</div>',
       foot: 'Asks before every change. Remove it any time in Settings, Connectors.', attrs: { 'data-ob': 'connector', 'data-key': 'connector-' + offer.id + '-' + k.state } });   /* drawn anew for each state: its error line never patched into its foot */
+}
+/** the bots that wait for `p` and whose last move there failed (the host retries when it is ready again): that they are still on this
+    computer and why, in the catalog's words; null when none failed */
+export async function moveFailed(p: Place, made: readonly string[]): Promise<string | null> {
+  const failed = (p.moveFailed ?? []).filter((n) => !made.length || made.includes(n)), first = failed[0];
+  if (!first) return null;
+  const code = await data().places?.botState(first).then((b) => b.moveFailed ?? null, () => null);
+  return words(failed) + (failed.length === 1 ? ' is' : ' are') + ' still on this computer: ' + (code ? sentenceFor(code) : 'boopis could not move ' + (failed.length === 1 ? 'it' : 'them') + ' there yet.');
 }
 /** O-B08's last line: the bots the build made, by their names (one, two or three) */
 function readyLine(c: Said, names: readonly string[]): string {
