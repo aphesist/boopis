@@ -74,7 +74,10 @@ describe('the add dialog', () => {
     type('password', 'nope'); press('Set it up'); await tick();
     expect(document.body.textContent).toContain('That password didn\'t work.');
     expect(document.body.innerHTML).not.toContain('nope');
-    document.querySelector<HTMLElement>('[data-add-file]')?.click();
+    const file = document.querySelector<HTMLElement>('[data-add-file]');
+    expect(file?.tagName).toBe('BUTTON');
+    expect(file?.textContent).toContain('Use a key file');
+    file?.click();
     type('keyfile', '/home/me/.ssh/id_x'); press('Set it up'); await tick();
     expect(connect).toHaveBeenLastCalledWith('b.example.org', { keyFile: '/home/me/.ssh/id_x' });
   });

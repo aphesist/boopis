@@ -36,7 +36,7 @@ export function serverBody(step: ServerStep, v: ServerValues = {}): string {
     case 'password':
       return p(`To set up ${name}, boopis needs its password once.`) + (v.file
         ? field('keyfile', 'Key file', v.keyFile ?? '', v.error ? { error: v.error } : {})
-        : field('password', 'Password', '', { secret: true, ...(v.error ? { error: v.error } : {}) }) + '<p class="k7-type-xs"><a href="#" data-add-file>Use a key file</a></p>');
+        : field('password', 'Password', '', { secret: true, ...(v.error ? { error: v.error } : {}) }) + '<p class="k7-type-xs">' + kit.html.button({ label: 'Use a key file', variant: 'ghost', size: 28, attrs: { 'data-add-file': '' } }) + '</p>');
     case 'setting-up': return p('Setting up ' + name + '. This takes a few minutes.') + setupRows(v.setup) +
       '<div class="k7-pane__note">' + kit.html.progress({ label: 'Setting up ' + name, value: { read: v.setup?.done ?? 0, total: v.setup?.total ?? 3 }, caption: (v.setup?.done ?? 0) + 1 + ' of ' + (v.setup?.total ?? 3) }) + '</div>';
     case 'failed': return p('Setup didn\'t finish.');
