@@ -1,5 +1,5 @@
 /* The first run as one journey (e2e builds only, `?firstrun=journey`): the app's mock over the lab's first-run host, so the Sessions
-   part starts with no folder (O-S01), a folder can be added, and the hand-off has a boopis bot's part to start (O-H01, O-B01). */
+   part starts with no folder and asks for none, and the hand-off has a boopis bot's part to start (O-H01, O-B01). */
 import type { DataProvider } from '../data/provider';
 import { store } from '../data/store';
 import type { LaunchSettings } from '../data/session-s0';

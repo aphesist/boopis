@@ -31,27 +31,23 @@ const HINT = 'Enter starts the session', HINT_END = 'ctrl Enter starts it in the
 
 /** the first run's step on this canvas, from the ledger: a folder (O-S01), how careful (O-S03), Ready (O-S04), then the hand-off (O-H01)
     once Ready has stood its while, where the boopis bot's part exists. Sessions stay `ready` until the switch or a session starts */
-export function firstRunStep(v: Pick<LaunchView, 'folder' | 'model'>, handoff: { count: number | null } | null): NonNullable<LaunchView['firstRun']> | null {
+export function firstRunStep(_v: Pick<LaunchView, 'folder' | 'model'>, handoff: { count: number | null } | null): NonNullable<LaunchView['firstRun']> | null {
   const l = ledger();
   if (l.sessions !== 'careful' && l.sessions !== 'ready') return null;
   if (canvasResume.later) return null;
-  const bots = l.bots === 'todo' && !!data().onboarding, what = v.folder === null ? 'a project folder' : l.sessions === 'careful' ? 'how careful sessions should be' : '';
+  const bots = l.bots === 'todo' && !!data().onboarding, what = l.sessions === 'careful' ? 'how careful sessions should be' : '';
   if (!canvasResume.asked && !partsStartedNow() && (what || bots)) {
     const lines = resumeLines(savedAnswers());
     return { step: 'resume', lede: 'Next: ' + [what, bots ? 'your bots' : ''].filter(Boolean).join(', then ') + '.', ...(lines.length ? { lines } : {}) };
   }
-  if (v.folder === null && !walk.noFolder) return { step: 'folder' };
+  /* the first run asks for no folder (owner, 15 Dec: an onboarding, not a project): how careful, Ready, the hand-off */
   /* after Sessions the first run always goes on to the bot's part while it is not finished: met or not, put off before or not (owner, 15 Dec) */
   if (l.sessions === 'ready' && handoffClock.due && l.bots !== 'done' && handoff && data().onboarding) return { step: 'handoff', count: handoff.count };
   return { step: l.sessions };
 }
-/** how long a step stands before the mark goes on by itself (owner, 15 Dec): the folder is optional (ten holds, --dur-hold), how careful
-    waits for the person, Ready is a beat; the pointer on the step's card, a menu or the folder dialog pauses it */
-const WAIT: Readonly<Record<string, number>> = { folder: 10, ready: 3 };
-const STEP_SECONDS = 10;
-/** the walk went on past O-S01 with no folder added (the folder stays optional) */
-const walk = { noFolder: false };
-const WALK: readonly string[] = ['folder', 'ready'];
+/** Ready stands a beat (three holds, --dur-hold), then the hand-off; how careful waits for the person; a menu open pauses it */
+const STEP_SECONDS = 3;
+const WALK: readonly string[] = ['ready'];
 /** the hand-off counts down from this many seconds, then opens Bots by itself (O-H01: "Opening Bots in 3 s"), Later there the whole time.
     `hold` stops both clocks (the lab's stills); `due`: Ready has stood its while */
 export const HANDOFF_SECONDS = 3;
@@ -72,14 +68,13 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   root.append(host);
   let dismissed: string | null = null, sig = '';
   /* the hand-off's countdown: the seconds left while it runs, null once it waits for a press (reduced motion, or the person moved) */
-  let count: number | null = HANDOFF_SECONDS, tick = 0, last: LaunchView | null = null, picked: CarefulStep | null = null, refused: string | null = null;
+  let count: number | null = HANDOFF_SECONDS, tick = 0, last: LaunchView | null = null, picked: CarefulStep | null = null;
   const actions: LaunchActions = {
     ...o.actions,
     firstRun(what, value) {
-      if (what === 'nofolder') { stopWalk(); walk.noFolder = true; o.redraw?.(); return; }
       /* the step holds what the person picked (the live launch reads its setting once): the row, the button's words and Use follow it */
-      if (what === 'pick') { if (isStep(value)) { picked = value; refused = null; setDefaultCareful(value); void data().sessionControls?.setCareful(value).then((why) => { if (picked === value) { refused = why; o.redraw?.(); } }, () => undefined); o.redraw?.(); } return; }
-      if (what === 'careful') { const st = picked ?? value; if (isStep(st)) { setDefaultCareful(st); void data().sessionControls?.setCareful(st).catch(() => null); } picked = null; refused = null; writeLedger({ sessions: 'ready' }); o.redraw?.(); return; }
+      if (what === 'pick') { if (isStep(value)) { picked = value; setDefaultCareful(value); void data().sessionControls?.setCareful(value).catch(() => null); o.redraw?.(); } return; }
+      if (what === 'careful') { const st = picked ?? value; if (isStep(st)) { setDefaultCareful(st); void data().sessionControls?.setCareful(st).catch(() => null); } picked = null; writeLedger({ sessions: 'ready' }); o.redraw?.(); return; }
       if (what === 'suggest') { const t = text(); if (t) { t.textContent = value; t.dispatchEvent(new Event('input', { bubbles: true })); t.focus(); } return; }
       if (what === 'pickup' || what === 'again' || what === 'finish') {
         canvasResume.asked = true; canvasResume.later = what === 'finish'; if (what === 'finish') { lockHold.off = true; syncLock(); }
@@ -109,12 +104,11 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     });
   };
   /* the walk (owner, 15 Dec): each step counts down in its quiet line and goes on by itself; its own controls stay optional */
-  let walkTick = 0, walkCount = STEP_SECONDS, walkFor: string | null = null, folderOpen = false;
+  let walkTick = 0, walkCount = STEP_SECONDS, walkFor: string | null = null;
   const stopWalk = (): void => { window.clearInterval(walkTick); walkTick = 0; walkFor = null; };
-  const paused = (): boolean => handoffClock.hold || host.hidden === true || folderOpen || !!document.querySelector('.k7-menu[data-floating]') ||
+  const paused = (): boolean => handoffClock.hold || host.hidden === true || !!document.querySelector('.k7-menu[data-floating]') ||
     !!canvasSlot.querySelector('.k7-block:hover, .ss-new__launch:hover, [data-launch]:hover, [data-first]:hover, [data-first-careful]:hover');
   const goOn = (step: string): void => {
-    if (step === 'folder') { walk.noFolder = true; o.redraw?.(); return; }
     if (step === 'careful') { actions.firstRun?.('careful', last?.careful ?? ''); return; }
     if (ledger().bots === 'done') { writeLedger({ sessions: 'done' }); o.redraw?.(); return; }
     /* the live provider may say late whether the engine has the bot's part: it is waited for a bounded while, then only a "no" ends here */
@@ -128,7 +122,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   };
   const startWalk = (step: string): void => {
     if (walkFor === step && walkTick) return;
-    stopWalk(); walkFor = step; walkCount = WAIT[step] ?? STEP_SECONDS; folderOpen = false;
+    stopWalk(); walkFor = step; walkCount = STEP_SECONDS;
     walkTick = window.setInterval(() => {
       if (paused()) return;
       walkCount -= 1;
@@ -136,7 +130,6 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
       if (walkCount <= 0) { stopWalk(); goOn(step); }
     }, 1000);
   };
-  window.addEventListener('focus', () => { folderOpen = false; });   /* the system's folder dialog closed */
   /* O-H01: as the hand-off's line comes, the mark looks over at the Bots tab with a blink, and back at you (the speaker's turn) */
   const lookOver = (v: LaunchView): void => {
     const logo = canvasSlot.querySelector<HTMLElement & { look?: (x?: number, y?: number) => unknown; blink?: () => unknown }>('boopis-logo');
@@ -152,7 +145,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     const step = v.firstRun?.step, logo = canvasSlot.querySelector<HTMLElement>('boopis-logo');
     if (step === 'handoff') { lookOver(v); return; }
     if (step === 'ready') { gladThen(logo); return; }
-    const target = step === 'folder' ? canvasSlot.querySelector('[data-launch="folder"]') : step === 'careful' ? canvasSlot.querySelector('[data-first-careful][aria-checked="true"], [data-first-careful].is-on, [data-first-careful]') : step === 'resume' ? canvasSlot.querySelector('[data-first="pickup"]') : null;
+    const target = step === 'careful' ? canvasSlot.querySelector('[data-first-careful][aria-checked="true"], [data-first-careful].is-on, [data-first-careful]') : step === 'resume' ? canvasSlot.querySelector('[data-first="pickup"]') : null;
     if (target) lookAtThen(logo, target);
   };
   onMarkLanded(() => { if (last && !host.hidden) react({ ...last, firstRun: firstRunStep(last, { count }) ?? null }); });
@@ -161,7 +154,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   function drawComposer(v: LaunchView): void {
     const ph = v.folder === null ? 'Add a folder to start' : v.model === null ? 'Choose a model to start' : v.firstRun?.step === 'careful' ? 'Pick how careful first' : 'What should change?' + (triggerHint() ? ' ' + triggerHint() : '');
     const keep = text()?.textContent ?? data().sessions.draft();
-    const hints = v.firstRun?.step === 'folder' ? { hint: 'Sessions start in a folder' } : { hint: HINT, hintEnd: HINT_END };   /* O-S01's line under it */
+    const hints = { hint: HINT, hintEnd: HINT_END };
     composerSlot.replaceChildren(kit.composer({ kind: 'session', placeholder: ph, label: 'Message', ...hints, voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(keep ? { text: keep } : {}) }));
     tools.drawn();
     const c = composerSlot.querySelector<HTMLElement>('[data-kit~="Composer"]');
@@ -184,15 +177,14 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   composerSlot.addEventListener('ui:steer', (e) => { send(e, true); });   /* ctrl Enter: in the background */
   data().limits?.subscribe(() => { drawNotice(); });
   let was = ledger().sessions;   /* a replay (onboarding/again.ts): the Sessions part from its start, locked, nothing put off */
-  on('hx:onboarding', () => { const now = ledger().sessions; if (now === 'careful' && was !== 'careful') { walk.noFolder = false; lockHold.off = false; canvasResume.later = false; handoffClock.due = false; syncLock(); } was = now; if (!host.hidden) o.redraw?.(); });
+  on('hx:onboarding', () => { const now = ledger().sessions; if (now === 'careful' && was !== 'careful') { lockHold.off = false; canvasResume.later = false; handoffClock.due = false; syncLock(); } was = now; if (!host.hidden) o.redraw?.(); });
   return {
     show(v0) {
       last = v0;
       if (leaving) return;
       const v0r = v0.firstRun !== undefined ? v0.firstRun : firstRunStep(v0, { count }) ?? null, walking = !!v0r && WALK.includes(v0r.step);
-      /* how careful sets the person's default: the pick is shown as picked; where this folder's launch refused it, the host's reason says so */
-      const why = v0r?.step === 'careful' && refused && v0.folder !== null ? refused : null;
-      const v: LaunchView = { ...v0, firstRun: v0r && why ? { ...v0r, why } : v0r, ...(v0r?.step === 'careful' && picked ? { careful: picked, fellBack: false } : {}) };
+      /* how careful sets the person's default, shown as picked; the first run draws no folder (owner, 15 Dec: an onboarding, not a project) */
+      const v: LaunchView = { ...v0, ...(v0r && v0r.step !== 'resume' ? { folder: null } : {}), firstRun: v0r, ...(v0r?.step === 'careful' && picked ? { careful: picked, fellBack: false } : {}) };
       if (v.firstRun?.step === 'resume') void refreshPlanTitle(savedAnswers()).then((changed) => { if (changed && !host.hidden) o.redraw?.(); });   /* the receipt names the plan as the host has it now */
       /* the hand-off counts down once, then opens Bots by itself (O-H01, the owner's recommended way; Later stops it) */
       if (v.firstRun?.step === 'handoff' && !tick && count !== null) {

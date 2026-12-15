@@ -90,7 +90,7 @@ export interface LaunchView {
   waiting: readonly { id: string; title: string; sub: string; word: string; model: string | null }[];
   /** the first run's Sessions part on this canvas (boards O-S01, O-S03, O-S04, O-H01; modules/onboarding/ledger.ts): a folder first, how
       careful, "You're set" with three ways to start, or the hand-off to the Bots tab (`handoff` counts down from `count`, or asks) */
-  firstRun?: { step: 'folder' | 'careful' | 'ready' | 'handoff' | 'resume'; count?: number | null; /** what comes next, and the receipt's lines, when it asks to pick up (O-X01) */ lede?: string; /** how careful: why this folder's launch did not take the pick (the host's words) */ why?: string; lines?: readonly string[] } | null;
+  firstRun?: { step: 'careful' | 'ready' | 'handoff' | 'resume'; count?: number | null; /** what comes next, and the receipt's lines, when it asks to pick up (O-X01) */ lede?: string; /** how careful: why this folder's launch did not take the pick (the host's words) */ why?: string; lines?: readonly string[] } | null;
 }
 export interface LaunchActions {
   folder(anchor: HTMLElement): void;
@@ -105,16 +105,13 @@ export interface LaunchActions {
   firstRun?(what: FirstRunAct, value: string): void;
 }
 /** what the first run's buttons on the canvas do: how careful, a pick, a suggestion, the hand-off's two, and O-X01's three */
-type FirstRunAct = 'careful' | 'pick' | 'suggest' | 'bots' | 'later' | 'pickup' | 'again' | 'finish' | 'nofolder';
+type FirstRunAct = 'careful' | 'pick' | 'suggest' | 'bots' | 'later' | 'pickup' | 'again' | 'finish';
 /** O-S04's three ways to start, as the board writes them */
 export const FIRST_ASKS: readonly string[] = ['Explain how this project is laid out', 'Find and fix one failing test', 'Review the last 3 commits'];
 /** the first run's step on the canvas: its heading, the launch row's first selectors, and what follows them (ob3-screens.js careful, ready, handoff) */
 function firstRunHTML(v: LaunchView, sel: (o: Parameters<typeof kit.html.selectorItem>[0], act0: string) => string): { hello: string; lede?: string; row: string; after: string } | null {
   const f = v.firstRun;
-  /* O-S01: S41's no-folder canvas with the board's line (Import sessions is not built, so it is not shown: REPASS rule 2) */
   const next = '';
-  /* the folder is optional (owner, 15 Dec): Not now goes on at once, and the mark goes on by itself after a while */
-  if (f?.step === 'folder' && v.folder === null) return { hello: NO_FOLDER, lede: FOLDER_LEDE, row: kit.html.button({ label: 'Add a project', variant: 'primary', icon: 'folder', attrs: { 'data-launch': 'folder' } }) + kit.html.button({ label: 'Not now', attrs: { 'data-first': 'nofolder' } }), after: '' };
   /* O-X01: a part left open in an earlier launch asks first; Finish later leaves the canvas plain until the next launch */
   if (f?.step === 'resume') {
     const b = (label: string, act: string, variant?: 'primary' | 'ghost'): string => kit.html.button({ label, size: 32, ...(variant ? { variant } : {}), attrs: { 'data-first': act } });
@@ -145,7 +142,7 @@ function firstRunHTML(v: LaunchView, sel: (o: Parameters<typeof kit.html.selecto
 /** S37: what the canvas says when no model is signed in, and the labs it offers first (each by a model of its family, for its mark) */
 export const NO_MODEL = 'boopis needs a model to think with. Sign in once and every session can use it.';
 export const LABS: readonly (readonly [name: string, model: string])[] = [['Claude', 'claude-sonnet'], ['ChatGPT', 'gpt-5'], ['Gemini', 'gemini-pro']];
-const NO_FOLDER = 'Add a folder to start', FOLDER_LEDE = 'A session works in one project folder. Nothing in it changes until you say so.';
+const NO_FOLDER = 'Add a folder to start';
 export function launchCanvas(v: LaunchView, act: LaunchActions): HTMLElement {
   const c = document.createElement('div');
   c.className = 'ss-new__canvas';

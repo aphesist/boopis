@@ -2,7 +2,7 @@
    and the boopis bot's part in its own chat (O-B01 to O-B09), each state the whole app on the board's content (board-fixtures.ts). The
    bot's part and the hand-off show only with a host that keeps their answers (`DataProvider.onboarding`): the fixture has one. */
 import type { AppCtx, State, Story } from '../../types';
-import { boardFirstRunBots, boardFirstRunCanvas, boardFirstRunNoFolder, FIRST_RUN_PLAN } from '../../board-fixtures';
+import { boardFirstRunBots, boardFirstRunCanvas, FIRST_RUN_PLAN } from '../../board-fixtures';
 import { saveAnswers, saveStep, writeLedger } from '../../../modules/onboarding/ledger';
 import type { Answers, Ledger } from '../../../modules/onboarding/ledger';
 import { botsAt, botsClock } from '../../../modules/onboarding/bots';
@@ -96,7 +96,6 @@ export default {
     'O-X01 on the canvas': canvas(['variant'], 'O-X01, derived: the Sessions part left open in an earlier launch asks first, with the model setup connected', { sessions: 'careful', bots: 'todo' }, boardFirstRunBots(false), false, true, { model: 'Claude' }),
     'O-X01 in the boopis bot\'s chat': chat(['variant'], 'O-X01, derived: the bot\'s part stopped at where bots work in an earlier launch; only the model is chosen', 'greet', { resume: true }, at(10, 15), false, (p) => p, 'todo', 'place', { model: 'Claude' }),
     'O-X01 in the boopis bot\'s chat, the plan and the name chosen': chat(['variant'], 'O-X01, derived: the bot\'s part stopped once the team was built; the receipt gains the plan and the name', 'greet', { resume: true }, at(10, 15), true, (p) => p, 'todo', 'built', { model: 'Claude', name: 'Alex', plan: 'p-crew', planHash: 'p-crew' }),
-    'O-S01 add a folder': canvas(['empty', 'owner'], 'board O-S01 (S41\'s canvas): no folder yet', { sessions: 'careful' }, boardFirstRunNoFolder),
     'O-S03 how careful': canvas(['typical', 'owner'], 'board O-S03: the four steps, Auto-accept edits chosen and recommended', { sessions: 'careful' }),
     'O-S04 ready': canvas(['variant', 'owner'], 'board O-S04: the whole launch row and three ways to start', { sessions: 'ready' }),
     'O-H01 the hand-off': canvas(['variant', 'owner'], 'board O-H01: the countdown with Later, once Ready has stood its while', { sessions: 'ready', bots: 'todo' }, boardFirstRunBots(false), true),

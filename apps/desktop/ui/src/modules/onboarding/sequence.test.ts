@@ -34,7 +34,7 @@ afterEach(() => { document.body.replaceChildren(); handoffClock.due = false; han
 describe('scene: leaving the last setup page goes on to the Sessions part', { timeout: 20000 }, () => {
   /* Try it's exits: Skip the example (the recording's page), Keep it on and Turn it off (the question after the reading); Skip setup stays a true skip */
   for (const [exit, ask] of [['skip-try', false], ['keep', true], ['off', true]] as const) {
-    it(`"${exit}" lands on O-S01 in first-run mode, the boopis bot not yet met`, async () => {
+    it(`"${exit}" lands on how careful in first-run mode (no folder step), the boopis bot not yet met`, async () => {
       void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, later: new Set(['drafts']) });
       await flush();
       press('[data-setup="start"]'); await flush();
@@ -46,7 +46,7 @@ describe('scene: leaving the last setup page goes on to the Sessions part', { ti
       expect(ledger(), 'skipping the example never skips the onboarding').toEqual({ sessions: 'careful', bots: 'todo' });
       expect(metBoopis()).toBe(false);
       withBots();
-      expect(firstRunStep({ folder: null, model: 'claude-opus' }, { count: 3 })).toEqual({ step: 'folder' });
+      expect(firstRunStep({ folder: null, model: 'claude-opus' }, { count: 3 })).toEqual({ step: 'careful' });
     });
   }
 });
@@ -174,24 +174,46 @@ describe('scene: how careful sets the default, and says where a folder cannot ta
     const V0: LaunchView = { ...V, folder, careful: 'supervised', fellBack: !!why };
     const screen = mountNew(root, { actions: { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined }, send: () => true, redraw: () => { screen.show(V0); } });
     screen.show(V0);
-    root.querySelector<HTMLElement>('[data-first="nofolder"]')?.click();   /* O-S01's Not now, where no folder was added */
     root.querySelector<HTMLElement>('[data-first-careful="auto_edits"]')?.click();
     await tick(0);
     return root;
   };
-  it('a folder with no trusted gate: the pick stays picked, the button names it, the host\'s reason shows under the card', async () => {
+  it('a profile with a folder (no trusted gate): the pick stays picked and is the default, with no folder chip and no reason line', async () => {
     const root = await run('Documents', 'Needs a trusted gate in this folder.');
     expect(root.querySelector('[data-first-careful][aria-checked="true"]')?.getAttribute('data-first-careful')).toBe('auto_edits');
     expect(root.querySelector('[data-first="careful"]')?.textContent?.trim()).toBe('Use Auto-accept edits');
-    expect(root.querySelector('[data-first-why]')?.textContent).toBe('Needs a trusted gate in this folder.');
+    expect(root.querySelector('[data-first-why]')).toBeNull();
+    expect(root.querySelector('[data-launch="folder"]'), 'no folder in the first run').toBeNull();
     expect(localStorage.getItem('hx.v7.sessionLaunch') ?? '').toContain('auto_edits');
   });
-  it('a gate folder: no reason line; no folder: all four can be picked and no reason line', async () => {
-    expect((await run('boopis', null)).querySelector('[data-first-why]')).toBeNull();
-    document.body.replaceChildren();
-    const none = await run(null, 'Needs a trusted gate in this folder.');
-    expect(none.querySelector('[data-first-why]')).toBeNull();
+  it('no folder: all four can be picked', async () => {
+    const none = await run(null, null);
     for (const st of ['supervised', 'auto', 'full', 'auto_edits']) { none.querySelector<HTMLElement>('[data-first-careful="' + st + '"]')?.click(); expect(none.querySelector('[data-first-careful][aria-checked="true"]')?.getAttribute('data-first-careful')).toBe(st); }
+  });
+});
+
+describe('scene: the first run asks for no folder (owner, 15 Dec: an onboarding, not a project)', () => {
+  it('no folder: how careful, Use, Ready, the hand-off and Bots, with no folder step ever drawn; afterwards the ordinary canvas asks for one', async () => {
+    vi.useFakeTimers();
+    withBots(); startParts(false);
+    const seen: string[] = [], drawn: string[] = [];
+    const offs = [on('hx:onboarding-bots', (d) => { seen.push('bots:' + d.from); }), on('hx:bot-select', (d) => { seen.push('select:' + d.id); })];
+    try {
+      const root = document.createElement('section'); document.body.append(root);
+      const V0: LaunchView = { ...V, folder: null };
+      const screen = mountNew(root, { actions: { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined }, send: () => true, redraw: () => { screen.show(V0); } });
+      const note = (): void => { drawn.push(root.querySelector('.ss-new__h')?.textContent ?? ''); expect(root.querySelector('[data-launch="folder"], [data-first="nofolder"]')).toBeNull(); };
+      screen.show(V0); note();
+      expect(drawn[0]).toBe('How careful should sessions be?');
+      root.querySelector<HTMLElement>('[data-first="careful"]')?.click(); note();
+      expect(drawn[1]).toBe('You’re set. What’s first?');
+      await vi.advanceTimersByTimeAsync(3000); note();
+      expect(drawn[2]).toBe('One more thing: your bots');
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(seen[0]).toBe('bots:handoff');
+      writeLedger({ bots: 'done' }); screen.hide(); await vi.advanceTimersByTimeAsync(2500); screen.show(V0);
+      expect(root.querySelector('.ss-new__h')?.textContent, 'the ordinary canvas, outside the first run').toBe('Add a folder to start');
+    } finally { for (const f of offs) f(); }
   });
 });
 

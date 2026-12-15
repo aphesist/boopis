@@ -369,15 +369,11 @@ describe('scene: the ledger and the canvas', () => {
     expect(h.textContent).toContain('Opening Bots in 3 s');
     expect(h.querySelector('[data-first="later"]')).toBeNull();
   });
-  it('walks the canvas in order: a folder first (O-S01), how careful, Ready, then the hand-off once Ready has stood its while', () => {
+  it('walks the canvas in order with no folder step (owner, 15 Dec): how careful, Ready, then the hand-off once Ready has stood its while', () => {
     setProvider({ onboarding: { answer: () => Promise.resolve() } } as unknown as DataProvider);
     try {
       startParts(false);
-      expect(firstRunStep({ folder: null, model: 'opus' }, { count: 3 })).toEqual({ step: 'folder' });
-      const f = launchCanvas({ ...V, folder: null, firstRun: { step: 'folder' } }, { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined });
-      expect(f.querySelector('.ss-new__h')?.textContent).toBe('Add a folder to start');
-      expect(f.querySelector('.ss-new__say')?.textContent).toBe('A session works in one project folder. Nothing in it changes until you say so.');
-      expect(f.querySelector('[data-launch="folder"]')?.textContent).toContain('Add a project');
+      expect(firstRunStep({ folder: null, model: 'opus' }, { count: 3 }), 'no folder: still how careful').toEqual({ step: 'careful' });
       expect(firstRunStep(V, { count: 3 })).toEqual({ step: 'careful' });
       writeLedger({ sessions: 'ready' });
       handoffClock.due = false;
