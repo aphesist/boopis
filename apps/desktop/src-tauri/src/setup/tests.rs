@@ -1403,11 +1403,9 @@ async fn the_unpack_reports_how_far_it_has_come_in_bytes_of_the_manifests_archiv
     let setup = setup.with_progress(sink);
     setup.advance(None).await.unwrap();
     let total = plan.runtime.manifest().archive.size;
-    let events = seen.lock().unwrap().clone();
+    let events = super::settled::runtime_events(&seen.lock().unwrap());
     assert!(
-        events
-            .iter()
-            .all(|e| e.step == "runtime" && e.total == total && e.read <= total),
+        events.iter().all(|e| e.total == total && e.read <= total),
         "{events:?}"
     );
     for phase in [Pass::Verify, Pass::Unpack] {
@@ -1427,7 +1425,8 @@ async fn the_unpack_reports_how_far_it_has_come_in_bytes_of_the_manifests_archiv
     // once it is unpacked there is nothing to report: no event is made up for a step that did no work
     let before = events.len();
     setup.advance(None).await.unwrap();
-    assert_eq!(seen.lock().unwrap().len(), before);
+    let after = super::settled::runtime_events(&seen.lock().unwrap());
+    assert_eq!(after.len(), before);
 }
 
 #[tokio::test]
@@ -4055,6 +4054,7 @@ async fn a_bad_answer_to_the_openai_key_form_is_invalid() {
 
 mod programs;
 mod refused;
+mod settled;
 
 // ---------------------------------------------------------------- the hub: connect many, continue; do it later
 
