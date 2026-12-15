@@ -8,6 +8,7 @@ export function data(): DataProvider {
   return current;
 }
 export type * from './types';
+export type * from './feedforward-types';
 export type * from './provider';
 export type * from './places';
 export { NeedsConfirmation } from './confirm';

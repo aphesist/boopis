@@ -8,13 +8,13 @@
    did not send: unknown is `null` or empty and the UI shows it as unknown. */
 import type { RulesSource, SpeechSource } from './settings-host';
 import type { SessionControls } from './session-s0';
+import type { ReadRequest, ReadResult } from './feedforward-types';
 import type { PlacesSource, ScreenSource } from './places';
 import type {
   ApprovalTier, ArchivedBot, Turn, Bot, LimitNotice, BotCatalog, BotDraft, BotConfig, BotInfo, Change, ConversationEvent, Conversation, Connector, ContextUsage, DiffFile, Environment, ArchivedGroup,
-  Attached, KanbanBoardInfo, KanbanView, DetailsCan, DetailsNotes, FieldSchema, FileCompletions, SlashCompletions, FormCan, FormOutcome, ModSession, ModsEvent, PickerItem, PickerKind, ReadRequest, ReadResult, GovernanceState, LedgerStats, ProviderInfo, RunSnapshot, Schedule, SendMeta, SessionSummary, ThreadMessage, Todo, User, Wait, WaitOutcome, ModelChoice, CouncilSource, Group, GroupMessage,
+  Attached, KanbanBoardInfo, KanbanView, DetailsCan, DetailsNotes, FieldSchema, FileCompletions, SlashCompletions, FormCan, FormOutcome, ModSession, ModsEvent, PickerItem, PickerKind, GovernanceState, LedgerStats, ProviderInfo, RunSnapshot, Schedule, SendMeta, SessionSummary, ThreadMessage, Todo, User, Wait, WaitOutcome, ModelChoice, CouncilSource, Group, GroupMessage,
   InstallPlan, InstallReceipt, TeamPlansSource, ParkedSource, InstallRequest, ProjectPolicy, StageResult, StoreBrowse, StoreDetail, StoreFilter, StoreScope, StoreSource, UninstallResult, UpdateDiff
 } from './types';
-
 export type Unsubscribe = () => void;
 /** an answer to a bot's approval card: once, deny, or a rules card's two standing answers */
 export type BotDecision = 'approved' | 'denied' | 'turn' | 'always';
@@ -382,9 +382,7 @@ export interface EngineState { stopped: boolean; restarting: boolean; why: strin
 export interface EngineSource { state: Watch<EngineState>; restart?: () => Promise<void> }
 
 /* ───────── helpers the composer asks for ───────── */
-/** the draft's reader (feedforward): one read per typing pause. A read never fails loudly: a failure is `skipped` or a rejection,
-    and the composer shows no marks for it. The live provider asks the plugin; the mock answers from its catalogue */
-export interface FeedforwardSource { read(req: ReadRequest): Promise<ReadResult> }
+/** the draft's reader (feedforward): a failure is `skipped` or a rejection, and shows no marks (the plugin live, the mock's catalogue) */ export interface FeedforwardSource { read(req: ReadRequest): Promise<ReadResult> }
 /** what a dictation reports while it runs, in the order a source may send them (the kit's Composer draws each: components/v7/composer/editing.ts):
     `preparing` the speech model is being fetched, once, before the first dictation (bytes `done` of `total`; repeat it as it grows);
     `listening` the microphone is open and it hears; `partial` the words so far of what is being said (each replaces the last partial);

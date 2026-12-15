@@ -1,10 +1,8 @@
-/* Feedforward, live (docs/specs/feedforward.md, ADR-0064): the draft's reader is the plugin's `feedforward.read`, and the readings
-   that travel are armed with `feedforward.commit` just before the message is submitted. The read fails quiet (section 8): a refused
-   call, a malformed answer or a skip is an answer with no marks, never a line in the thread. The commit is never waited on for longer
-   than it takes, and its failure never stops the send: the message goes without its readings, and the log says why. */
+/* Feedforward, live (ADR-0064): the reader is the plugin's `feedforward.read`, which fails quiet (no marks, never a line in the
+   thread); the readings that travel are armed with `feedforward.commit` before the submit, and a failed commit never stops it. */
 import { logger } from '../../core/log';
 import type { FeedforwardSource } from '../../data/provider';
-import type { FeedforwardCommit, ReadAssumption, ReadMark, ReadResult, ReadingOption } from '../../data/types';
+import type { FeedforwardCommit, ReadAssumption, ReadMark, ReadResult, ReadingOption } from '../../data/feedforward-types';
 
 const log = logger('feedforward');
 type Raw = (method: string, params: Record<string, unknown>) => Promise<unknown>;

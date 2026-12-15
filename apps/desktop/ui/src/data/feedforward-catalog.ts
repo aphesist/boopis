@@ -1,7 +1,8 @@
 /* The mock's reader (docs/specs/feedforward.md section 12): a catalogue of regular expressions answers `feedforward.read` in the page
    build, the lab and the UI tests, as the plugin's reader model answers it in the live app. Never imported by the live provider. */
 import type { FeedforwardSource } from './provider';
-import type { DecisionKind, DecisionOption, ReadMark, ReadRequest, ReadResult, ReadingOption } from './types';
+import type { DecisionKind, DecisionOption } from './types';
+import type { ReadMark, ReadRequest, ReadResult, ReadingOption } from './feedforward-types';
 
 /** the options of a path decision come from the path: this folder, the whole tree, with its tests */
 function pathOptions(t: string): DecisionOption[] {

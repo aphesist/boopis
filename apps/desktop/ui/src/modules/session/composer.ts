@@ -11,16 +11,16 @@
    or alt ArrowDown in it, opens what it is read as. While a change waits for your answer, what you type declines it with those
    words (S09). Stop is the composer's own button while a turn runs. */
 import { emit, on } from '../../core/bus';
-import { LINE_ITEMS, LINE_NAMES, loadFeedforward, loadLineHidden, readsHere, saveLineHidden } from '../../core/settings';
+import { LINE_ITEMS, LINE_NAMES, loadLineHidden, saveLineHidden } from '../../core/settings';
 import type { LineItemId } from '../../core/settings';
 import { announce, esc, kit, markHTML, modelMark } from '@boopis/ui';
 import type { LineItem } from '@boopis/ui';
 import { data } from '../../data';
-import type { Attached, GovernanceState, ModelChoice, SendMeta } from '../../data';
+import type { Attached, GovernanceState, SendMeta } from '../../data';
 import { CAREFUL } from '../../data';
 import { bestMention, mentionName, routeMentions } from '../../data/mentions';
 import { composerFiles, dictate, later, micUnavailable, micTool, voiceNeedsSetup, voiceTool } from '../chat/compose';
-import { costAssume, makeReader } from './feedforward';
+import { composerReading } from './reading';
 import { COUNCIL_VALUE, openCouncilForm } from './council';
 import { FOOT_GOVERNED, FOOT_UNGOVERNED, SETTINGS_VALUE, SMART_VALUE, currentChoice, governedUnavailableEntries, modelEntries, smartPreview } from './model-menu';
 import { launchView, openCarefulFor } from './launch';
@@ -143,43 +143,10 @@ export function answersNext(sessionId: string): { name: string; model: string | 
   return { name: modelMark.short(G.model) || G.model, model: G.model, icon: null };
 }
 
-/** the model that will answer `text`: one named in it, else Smart's pick for it, else the chosen one (the reader is of its provider) */
-export function answeringFor(text: string, attachments: number): ModelChoice | null {
-  const G = gov(), choices = data().details.choices.get();
-  const r = routeMentions(text, choices, called);
-  if (r.kind === 'one') return r.choice;
-  if (G.smart) return smartPreview(choices, { text, attachments })?.choice ?? null;
-  return currentChoice(choices, G.model) ?? null;
-}
-/** the UTF-16 offset of the caret in a composer's text (as `textContent` counts), or its end */
-function caretIn(t: HTMLElement): number {
-  const sel = getSelection();
-  if (!sel || !sel.rangeCount) return (t.textContent ?? '').length;
-  const r = sel.getRangeAt(0);
-  if (!t.contains(r.endContainer)) return (t.textContent ?? '').length;
-  const before = document.createRange(); before.selectNodeContents(t); before.setEnd(r.endContainer, r.endOffset);
-  return before.toString().length;
-}
-/** where an element of a composer's text starts in its `textContent` */
-function offsetOf(t: HTMLElement, el: Node): number {
-  const before = document.createRange(); before.selectNodeContents(t); before.setEndBefore(el);
-  return before.toString().length;
-}
-
 export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): SessionComposer {
   const controls = data().sessionControls;
-  /* an input method composes: no read until it is done (feedforward section 4) */
-  let composing = false;
-  let frame = 0;
-  const reader = makeReader({
-    read: (req) => data().feedforward.read(req),
-    on: () => readsHere('sessions'),
-    answering: (t) => { const c = answeringFor(t, present().length); return c ? { provider: c.provider, model: c.model } : null; },
-    sessionId: () => o.sessionId() || null,
-    governed: () => gov().governed,
-    busy: () => composing || !!document.querySelector('.k7-menu[data-floating]'),
-    changed: () => { if (frame) return; frame = requestAnimationFrame(() => { frame = 0; marks(); drawLine(); }); }
-  });
+  /* the draft's reader (feedforward, reading.ts): its marks, the line's hints, a mark's menu, what travels */
+  const ff = composerReading(slot, { sessionId: () => o.sessionId(), attachments: () => present().length, text: () => text(), redraw: () => { drawLine(); } });
   let running = false, hidden = loadLineHidden(), lineSig = '', ph = '';
   const text = (): HTMLElement | null => slot.querySelector<HTMLElement>('.k7-composer__text');
   const root = (): HTMLElement | null => slot.querySelector<HTMLElement>('.k7-composer');
@@ -200,13 +167,8 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
   const choicesNow = () => data().details.choices.get();
   /** to whom the message goes when it names one model: said on the line */
   const routeHint = (t: string): string => { const r = routeMentions(t, choicesNow(), called); return r.kind === 'one' ? 'to ' + mentionName(r.choice, called) + ' only' + (gov().governed ? ', ungoverned' : '') : ''; };
-  /** the line's hints: to whom the message goes or what typing does while a request waits; else what the reading will assume; at the
-      line's end what the person picked (the row of feedforward section 7.1, as the first-run board draws it) */
-  function hints(t: string): { hint: string; hintEnd: string; shows: boolean } {
-    const first = routeHint(t) || waitHint(), row = reader.row();
-    const assumed = row.assumed.length ? 'Will assume: ' + row.assumed.join(', ') : '';
-    return { hint: first || assumed, hintEnd: row.chosen.length ? 'Sent with it: ' + row.chosen.join(', ') : '', shows: !first };
-  }
+  /* the line's hints: to whom it goes or what typing does, else what the reading will assume; at its end what was picked */
+  const hints = (t: string) => ff.hints(routeHint(t) || waitHint());
   let hintNow = '', hintEndNow = '';
   function draw(): void {
     const keep = text()?.innerHTML ?? esc(o.draft);
@@ -230,10 +192,7 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     const old = slot.querySelector('.k7-composer__line');
     if (fresh && old) old.replaceWith(fresh); else if (fresh) root()?.append(fresh); else old?.remove();
   }
-  /* the words the text is read by, each where it stands now (the reader moves them with the text) */
-  const marks = (): void => { const t = text(); if (t && !composing) kit.composerMarks(t, () => reader.marks().map((m) => ({ at: m.at, text: m.text, kind: m.kind, chosen: m.chosen }))); };
-  /** the text changed: the marks move with it and a read is scheduled */
-  const typed = (now = false): void => { const t = text(); reader.input(value(), t ? caretIn(t) : value().length, now); };
+  const marks = (): void => { ff.marks(); };
   function sync(): void {
     const c = root(); if (!c) { draw(); return; }
     kit.composerRunning(c, running);
@@ -310,33 +269,6 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
       drawLine();
     });
   }
-  /* a word the text is read by: the reader's question, its options best first (the one in force checked), a typed answer where the
-     reader takes one, and the way to leave it as words (feedforward section 9: the same menu as a blank's) */
-  function openReading(anchor: HTMLElement): void {
-    const t = text(); if (!t || !t.contains(anchor)) return;
-    const r = reader.at(offsetOf(t, anchor));
-    if (!r) return;
-    const typedId = 'ff-typed-' + r.id.replace(/[^\w-]/g, '');
-    const foot = r.free ? kit.html.field({ id: typedId, label: 'Something else', value: r.chosen && !r.options.some((x) => x.value === r.value) ? r.value : '', attrs: { 'data-ff-typed': '' } }) : undefined;
-    const done = (): void => { marks(); drawLine(); requestAnimationFrame(() => api.focus()); };
-    const menu = openOver(anchor, {
-      label: r.question || r.reading + ' "' + r.text + '"', place: 'above', align: 'start', attrs: v7Attrs(), ...(foot ? { foot } : {}),
-      entries: [{ heading: r.question || r.reading + ' "' + r.text + '"' }, ...r.options.map((x) => ({ label: x.label, value: x.value, desc: x.desc, checked: x.value === r.value, role: 'menuitemradio' })), '-', { label: 'Leave it as words', value: '__drop', icon: 'close' }, { heading: 'Dashed is my guess, solid your choice' }],
-      onSelect: (v) => {
-        if (v === '__drop') { reader.drop(r.id); announce('Dropped ' + r.text); } else reader.choose(r.id, v);
-        done();
-      }
-    });
-    /* the typed answer: Enter in the field takes it as the reading */
-    menu?.querySelector<HTMLInputElement>('[data-ff-typed]')?.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      const v = (e.target as HTMLInputElement).value.trim();
-      e.preventDefault(); e.stopPropagation();
-      if (v) reader.choose(r.id, v, true);
-      kit.closeMenu(); done();
-    });
-  }
-
   /* ───────── "+": attach, mention a file, a command, the quick menu ───────── */
   function addAttached(list: readonly Attached[]): void {
     const t = text(); if (!t) return;
@@ -387,12 +319,9 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
   slot.addEventListener('ui:add', (e) => { e.preventDefault(); openAdd(slot.querySelector<HTMLElement>('[data-plus]') ?? slot); });
   slot.addEventListener('ui:send', (e) => {
     const t = (e as CustomEvent<{ text: string }>).detail.text;
-    /* what travels (section 7.1): everything the row shows, or only the person's picks; the row shows nothing when a hint took its place */
-    const travels = loadFeedforward().travels === 'picked' || !hints(t).shows ? 'picked' : 'row';
-    const feedforward = reader.commit(travels), attachments = present();
-    const assume = [...(feedforward?.readings ?? []).map((x) => '>' + x.label), costAssume(gov())];
-    reader.forget(); attached.clear();
-    o.send(t, { assume, attachments, ...(feedforward ? { feedforward } : {}) });
+    const attachments = present(), sent = ff.send(hints(t).shows);   /* what travels: what the row shows (section 7.1) */
+    attached.clear();
+    o.send(t, { ...sent, attachments });
     requestAnimationFrame(sync);
   });
   slot.addEventListener('ui:steer', (e) => { e.preventDefault(); const c = root(); if (c) (c.querySelector('[data-send]') as HTMLElement | null)?.click(); });   /* ctrl Enter sends as Enter does until the keys get their own pass (owner, 25 November) */
@@ -400,15 +329,13 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
   slot.addEventListener('ui:stop', () => { o.stop(); });
   voiceTool(slot, () => null);   /* the voice circle: it talks once a voice model is set up, and says what it needs until then */
   micTool(slot);                 /* a build with no dictation says so at the mic */
-  slot.addEventListener('ui:mark', (e) => { openReading((e as CustomEvent<{ text: string; kind: string; el: HTMLElement }>).detail.el); });
+  slot.addEventListener('ui:mark', (e) => { ff.open((e as CustomEvent<{ el: HTMLElement }>).detail.el, openOver, () => { drawLine(); requestAnimationFrame(() => api.focus()); }); });
   let stopHearing: (() => void) | null = null;
   slot.addEventListener('ui:dictate', (e) => {
     stopHearing?.(); stopHearing = null;
     if ((e as CustomEvent<{ on: boolean }>).detail.on) stopHearing = dictate(slot, null);   /* the words arrive in the text where the caret stands (the kit's Composer) */
   });
-  slot.addEventListener('input', () => { typed(); marks(); drawLine(); });
-  slot.addEventListener('compositionstart', () => { composing = true; });
-  slot.addEventListener('compositionend', () => { composing = false; typed(); });
+  slot.addEventListener('input', () => { ff.typed(); marks(); drawLine(); });
   slot.addEventListener('click', (e) => {
     const t = e.target as Element;
     const item = t.closest<HTMLElement>('[data-line]');
@@ -452,17 +379,16 @@ export function sessionComposer(slot: HTMLElement, o: SessionComposerOpts): Sess
     swap(html) {
       const n = text(); if (!n) return '';
       const was = (n.textContent ?? '').trim() || n.querySelector('[data-att]') ? n.innerHTML : '';
-      /* another draft: the readings of this one are forgotten, and the one put back is read without waiting */
-      reader.forget();
+      ff.forget();   /* another draft: this one's readings are forgotten, the one put back is read at once */
       n.innerHTML = html;
       n.dispatchEvent(new Event('input', { bubbles: true }));
-      typed(true);
+      ff.typed(true);
       return was;
     },
     sync
   };
   draw();
-  if (o.draft) typed(true);
+  if (o.draft) ff.typed(true);
   return api;
 }
 export { bestMention };

@@ -810,8 +810,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
           const step = c.step ?? (details.model(id).describe?.session?.careful as CarefulStep | null | undefined) ?? null;
           if (step ? step !== 'full' : details.model(id).describe?.session?.mode === 'governed') await controls.yoloCheck(id, gw);   /* nothing approves the plugin's cards without a person (5.6) */
           const refs = attachments.length ? await stageAttachments((m, p) => client.requestRaw(m, p), gw, attachments) : [];   /* files, pictures and folders go first (live/attachments.ts) */
-          const sent = withRefs(text, refs);
-          /* the draft's readings are armed for this turn first (feedforward section 7); a failure sends the message without them */
+          const sent = withRefs(text, refs);   /* the draft's readings are armed first (feedforward section 7); a failure sends without them */
           if (meta.feedforward) await commitReadings((m, p) => client.requestRaw(m, p), gw, sent, meta.feedforward);
           return client.requestRaw('prompt.submit', { session_id: gw, text: sent, submission_id: 'sub-' + crypto.randomUUID(), ...(override ? { model_override: override } : {}) }); /* the gateway requires submission_id; the vendored contract does not list it yet */
         })

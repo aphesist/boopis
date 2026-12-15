@@ -17,7 +17,6 @@ import type {
 import * as M from './mock-data';
 import { createMockGroups, TURN_LIMIT_DEFAULT } from './mock-groups';
 import { createMockStore } from './mock-store';
-
 let nextId = 0;
 const mid = (p: string): string => p + (++nextId).toString(36);
 /** a timer that shortens under reduced motion, as the v6 bots module did */

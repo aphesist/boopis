@@ -3,6 +3,7 @@
    shapes later. A field that is `null` is unknown and the UI shows it as unknown (AGENTS.md invariant 5). */
 import type { ThreadLine } from './session-s0';
 import type { AskMessage } from './ask';
+import type { FeedforwardCommit } from './feedforward-types';
 export interface User { name: string; initials: string }
 /** the boopis bot is the engine's own (the default profile): drawn in the theme's ink, and never one of the person's own bots */
 export const BOOPIS_ID = 'boopis';
@@ -423,8 +424,7 @@ export type ConversationEvent =
   | { type: 'reset' };
 
 export interface DiffFile { path: string; add: number; del: number; hunks: ReadonlyArray<readonly [header: string, lines: readonly string[]]> }
-export interface SendMeta { governed: boolean; smart: boolean; model: string; assume: readonly string[]; /** files and folders attached to the message (Smart counts them) */ attachments?: readonly Attached[];
-  /** the draft's readings (feedforward), committed to the session before the message is submitted; never waited on */ feedforward?: FeedforwardCommit }
+export interface SendMeta { governed: boolean; smart: boolean; model: string; assume: readonly string[]; /** files and folders attached to the message (Smart counts them) */ attachments?: readonly Attached[]; /** the draft's readings, armed before the message is submitted */ feedforward?: FeedforwardCommit }
 /* ───────── the council: several models answer one message and one combines them ───────── */
 /** a model of the council as the engine names it: its provider's slug and the model id (`model.options`) */
 export interface CouncilSlot { provider: string; model: string }
@@ -557,37 +557,7 @@ export interface ProviderInfo {
 export type LaterFeature = 'approval-rules' | 'approval-edit' | 'rules-settings' | 'usage' | 'worktree' | 'turn-edit' | 'turn-fork' | 'queue' | 'pull-request' | 'pin' | 'drafts';
 export interface Schedule { id: string; bot: string; what: string; when: string; next: string; paused: boolean }
 
-/* ───────── the composer's feedforward reading (docs/specs/feedforward.md, ADR-0064) ───────── */
-/** one way to read a marked word: `value` is what travels, `label` what the menu and the row say */
-export interface ReadingOption { value: string; label: string; desc: string; mono?: boolean }
-/** a word of the draft the reader marked: where it starts in the text read (UTF-16 units, as a string counts), its exact words, the
-    reader's kind (`ambiguous`, `missing`, `scope`; a mock's catalogue has its own), what the reading decides (`reading`, "Read as",
-    "When done"), the question, the options best first, the guess (an option's value, or a typed one when `free`) */
-export interface ReadMark {
-  id: string; at: number; text: string; kind: string; reading: string; question: string;
-  options: readonly ReadingOption[]; guess: string; free: boolean; confidence?: number;
-}
-/** something the reader would assume that has no word to sit on: it goes to the row only */
-export interface ReadAssumption { id: string; text: string }
-/** a reading the person already decided or dropped, sent back so the reader keeps its id and never asks again */
-export interface PriorReading { id: string; text: string; kind: string; value?: string; source?: 'user'; dropped?: true }
-export interface ReadRequest {
-  /** the session the draft is typed in (the provider names it to the engine), none before its first message */ sessionId: string | null;
-  draftId: string; rev: number; draft: string; cursor: number; prior: readonly PriorReading[];
-  /** the model that will answer this message: its provider is the reader's (never another) */ answering: { provider: string; model: string };
-  governed: boolean;
-}
-/** `skipped` says why nothing was read (no reader, a failure, a timeout, busy, too long, the budget): the composer shows nothing for it */
-export interface ReadResult {
-  rev: number; stale: boolean; marks: readonly ReadMark[]; assumptions: readonly ReadAssumption[];
-  level: { value: number; why: string } | null; skipped?: string;
-}
-/** a reading that travels with the message: the person's pick (`user`) or the guess they left (`model`) */
-export interface TravellingReading { id: string; text: string; kind: string; reading: string; value: string; label: string; source: 'user' | 'model' }
-/** what the composer hands the send: the draft's readings, which the provider commits to the session before it submits */
-export interface FeedforwardCommit { draftId: string; readings: readonly TravellingReading[]; assumptions: readonly ReadAssumption[] }
-/** the mock's catalogue (the lab and the UI tests): its regular expressions stand in for a reader model */
-export interface DecisionOption { value: string; label: string; desc: string; mono?: boolean; assume?: string; start?: string }
+/** the mock's feedforward catalogue (the read's own types: `feedforward-types.ts`) */ export interface DecisionOption { value: string; label: string; desc: string; mono?: boolean; assume?: string; start?: string }
 export interface DecisionKind {
   id: string;
   /** a regular expression source, matched case-insensitively and globally */
