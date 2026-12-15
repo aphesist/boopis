@@ -100,7 +100,7 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
   const xs: HTMLElement[] = [box];
   const container = (i: number): { el: HTMLElement; fresh: boolean } => {
     const was = xs[i];
-    if (was) return { el: was, fresh: false };
+    if (was) return { el: was, fresh: !was.childElementCount };
     const el = document.createElement('div');
     el.className = 'hx-ob'; el.setAttribute('data-ob-x', String(i));
     /* the thread drawn again: its exchanges together under the first; an exchange added now goes at the thread's end */
@@ -125,6 +125,7 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
       const x = container(i);
       if (x.el.dataset['past'] === '1') return;
       morph(x.el, pastHTML(p, i)); x.el.dataset['past'] = '1'; kit.wire(x.el); keepHeld(x.el);
+      if (!x.fresh) settleIn(x.el);   /* the card answered just now folds to its row in a dip, never a cut */
     });
     for (const extra of xs.splice(S.past.length + 1)) if (extra !== box) extra.remove();   /* started over */
     if (over) { if (xs[S.past.length] && xs[S.past.length] !== box) xs.pop()?.remove(); work(); return; }
@@ -328,6 +329,12 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
 }
 /** whether the exchange shows a build that failed (its card waits for an answer) or one still running */
 const builtFailed = (x: HTMLElement): boolean => !!x.querySelector('[data-ob="team"][data-plan-state="failed"], [data-ob-build]');
+/** an answered card comes in where its question stood: opacity only, the stage's beat (reduced motion: the short dip) */
+function settleIn(x: HTMLElement): void {
+  const card = x.querySelector<HTMLElement>('[data-ob-past]');
+  if (!card || typeof card.animate !== 'function' || botsClock.hold) return;
+  card.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs(reduced() ? '--dur-dip' : '--dur-2', 200), easing: 'ease-out' });
+}
 /** the thread is read at its end (within a line of it) */
 function atEnd(x: HTMLElement): boolean {
   const sc = x.closest<HTMLElement>('.bt-scroll');

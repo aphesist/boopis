@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { store } from '../../data/store';
-import type { DataProvider, Place, PlacesSource, TeamPlan } from '../../data';
+import type { DataProvider, Place, PlacesSource, PlanProgress, TeamPlan } from '../../data';
 import { FIRST_RUN_PLAN, boardFirstRunBots } from '../../lab/board-fixtures';
 import { on } from '../../core/bus';
 import { botsAt, botsThreadKept, botsTyped, mountBotsPart } from './bots';
@@ -84,7 +84,7 @@ describe('scene: the thread keeps what was said', { timeout: 20000 }, () => {
     expect(botsThreadKept({ id: 'boopis' }), 'the part is over and its thread stays').toBe(true);
     /* opened again (the app relaunched: this launch's state is gone): the same thread, at once, nothing arriving */
     Object.assign(S, { past: [], step: 'greet' });
-    const had = Element.prototype.animate, animate = vi.fn(function (this: Element, ...a: Parameters<Element['animate']>) { return had.apply(this, a); });
+    const had = Element.prototype.animate, animate = vi.fn(function (this: Element, ...a: Parameters<Element['animate']>) { return typeof had === 'function' ? had.apply(this, a) : ({} as Animation); });
     Element.prototype.animate = animate as never;
     await mount(); await tick(80);
     expect(said()).toEqual(thread);
@@ -172,6 +172,29 @@ describe('scene: Hold to try again', { timeout: 20000 }, () => {
   });
 });
 
+describe('scene: a long build reads as alive and says where it is', { timeout: 20000 }, () => {
+  it('while the team builds: the bot\'s line at work with its count, and each row as the host tells it (making, made, failed with its reason)', async () => {
+    let tell: (e: PlanProgress) => void = () => undefined, finish: (p: TeamPlan) => void = () => undefined;
+    const h = host({ apply: () => new Promise<TeamPlan>((done) => { finish = done; }) });
+    setProvider({ ...h, teamPlans: { ...h.teamPlans, progress: (fn) => { tell = fn; return () => undefined; } } });
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
+    await hold('[data-ob="team"] [data-value="build"]');
+    const rows = (): string[] => [...box.querySelectorAll('[data-ob-building] [data-kit-part~="PlanRow"]')].map((r) => (['kai', 'moss', 'iris'].find((n) => (r.textContent ?? '').includes(n)) ?? '?') + ':' + (r.getAttribute('data-state') ?? 'left'));
+    expect(box.querySelector('[data-ob-build]')?.hasAttribute('data-working')).toBe(true);
+    expect(rows()).toEqual(['kai:left', 'moss:left', 'iris:left']);
+    tell({ hash: PLAN.hash, id: 'a0', index: 0, target: 'kai', state: 'making' }); await tick();
+    expect(box.querySelector('[data-ob-build] .k7-status__phrase')?.textContent).toBe('Making kai');
+    tell({ hash: PLAN.hash, id: 'a0', index: 0, target: 'kai', state: 'made' });
+    tell({ hash: PLAN.hash, id: 'a1', index: 1, target: 'moss', state: 'failed', reason: 'boopis could not finish setting up that bot.' });
+    tell({ hash: PLAN.hash, id: 'a2', index: 2, target: 'iris', state: 'making' }); await tick();
+    expect(rows()).toEqual(['kai:made', 'moss:failed', 'iris:making']);
+    expect(box.querySelector('[data-ob-building]')?.textContent).toContain('boopis could not finish setting up that bot.');
+    expect(box.querySelector('[data-ob-build] .k7-status__phrase')?.textContent).toBe('Making iris');
+    expect(box.querySelector('[data-ob-building] [data-value="build"]'), 'nothing to hold while it builds').toBeNull();
+    finish(builtPlan(PLAN.hash)); await vi.waitFor(() => { expect(box.textContent).toContain('kai, moss and iris are ready.'); });
+  });
+});
+
 describe('scene: every other control does its job', { timeout: 20000 }, () => {
   it('Something else takes the name typed in the composer; Change it puts the change in the composer for the boopis bot', async () => {
     const h = host();
@@ -223,7 +246,7 @@ describe('scene: the team waits for the computer it will work on', { timeout: 20
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); S.placeId = 'box'; await mount(); await tick(80);
     const card = box.querySelector('[data-ob="team"][data-plan-hash]');
     expect(card?.querySelector('[data-value="build"]'), 'no hold while the computer is not ready').toBeNull();
-    expect(card?.textContent).toContain('The computer is still being set up. You can build the team once it’s ready.');
+    expect(card?.textContent).toContain('You can build the team once the computer is set up.');
     expect(box.querySelector('[data-ob-setup]')?.textContent).toContain('1.2 of 3.8 GB');
     expect(box.querySelector('[data-ob-setup] .k7-status')?.hasAttribute('data-working')).toBe(true);
     (h.onboarding.setup as ReturnType<typeof store<{ label: string; done: number; total: number } | null>>).set(null);
@@ -236,7 +259,7 @@ describe('scene: the team waits for the computer it will work on', { timeout: 20
     host({ places: pl.src, setup: null });
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); S.placeId = 'box'; await mount(); await tick(80);
     const card = box.querySelector('[data-ob="team"][data-plan-hash]');
-    expect(card?.textContent).toContain('The computer could not be set up: Docker could not be installed. The team is made once it works.');
+    expect(card?.textContent).toContain('The computer could not be set up: Docker could not be installed.');
     expect(card?.querySelector('[data-value="build"]')).toBeNull();
     click('[data-ob="team"] [data-value="setup-again"]'); await tick();
     expect(pl.install).toHaveBeenCalled();

@@ -7,6 +7,7 @@ import { reasonOf } from '../../core/reason';
 import { ready } from './place';
 import { savedAnswers } from './ledger';
 import { buildPhrase, latestOf, planBody, RETRY_LABEL, rootOf } from '../bots/team-card';
+import type { LeadBot } from '../bots/team-card';
 import { BOOPIS, GOALS, S, said, words, you } from './chat-state';
 import { setupLine } from './setup-line';
 import type { Said } from './chat-state';
@@ -41,9 +42,10 @@ export async function teamExchange(src: OnboardingSource, c: Said, redraw: () =>
 }
 /* the plan, as the host tells its build (team-card.ts, ADR-0069): its bots in their looks, each row where the apply is, the report, and a
    failed build's "Hold to try again" (team_plan_retry), followed to the plan that tries it as the same card */
+/** the looks the first run shows its bots in before they are made (O-B03) */
+const looks = (): LeadBot[] => GOALS.flatMap((g) => (g.bot ? [{ id: g.bot.id, name: g.bot.id, shape: g.bot.shape, color: g.bot.color }] : []));
 function teamCard(plan: TeamPlan, list: readonly TeamPlan[]): string {
-  const looks = GOALS.flatMap((g) => (g.bot ? [{ id: g.bot.id, name: g.bot.id, shape: g.bot.shape, color: g.bot.color }] : []));
-  const b = planBody(plan, [...data().bots.snapshot().bots, ...looks], { canRetry: !!data().teamPlans?.retry });
+  const b = planBody(plan, [...data().bots.snapshot().bots, ...looks()], { canRetry: !!data().teamPlans?.retry });
   const failed = plan.state === 'failed', applying = plan.state === 'applying';
   const wait = failed || plan.state !== 'proposed' ? null : placeWait();
   const answers = wait ? [{ label: 'Change it', value: 'change' }, { label: 'Just you and me', value: 'alone' }, ...(wait.again ? [{ label: 'Set it up again', value: 'setup-again' }] : [])] : failed ? [...(b.retry ? [{ label: RETRY_LABEL, primary: true, hold: true, value: 'retry' }] : plan.nothingLeft ? [{ label: 'Next', primary: true, value: 'onward' }] : []), { label: 'Just you and me', value: 'alone' }]
@@ -91,8 +93,14 @@ export async function builtExchange(c: Said): Promise<string> {
     /* a plan not built after all (the app closed before its build began): its card again, with the hold */
     if (plan && plan.state === 'proposed' && !S.building && savedAnswers().planHash !== plan.hash) { c.ask = plan.title; c.plan = true; return lead + teamCard(plan, list); }
     if (S.building || (plan && plan.state === 'applying')) {
-      const count = plan ? planBody(plan, data().bots.snapshot().bots).countdown : undefined;
-      return lead + kit.html.statusLine({ kind: 'bot', bot: BOOPIS, phrase: plan ? buildPhrase(plan) : 'Starting the build', working: true, ...(count ? { count } : {}), attrs: { 'data-ob-build': '', 'data-key': 'ob-work' } });
+      /* a retry not yet followed to its plan: the failed one's steps are not this build's; the plan the hold started is applying */
+      const live = plan && plan.state !== 'failed' ? { ...plan, state: 'applying' as const } : null;
+      const b = live ? planBody(live, [...data().bots.snapshot().bots, ...looks()]) : null;
+      const line = kit.html.statusLine({ kind: 'bot', bot: BOOPIS, phrase: live ? buildPhrase(live) : 'Starting the build', working: true, ...(b?.countdown ? { count: b.countdown } : {}), attrs: { 'data-ob-build': '', 'data-key': 'ob-work' } });
+      /* the plan's rows as the host tells each one: the bot made now, the ones made, the ones left, a reason where one failed */
+      const rows = live && b ? kit.html.askCard({ variant: 'form', state: 'asked', who: 'Team plan', lead: logomark(), word: { text: 'making' }, ask: live.title, ...(b.countdown ? { countdown: b.countdown } : {}), fields: b.fields, busy: true,
+        attrs: { 'data-ob-building': '', 'data-key': 'building-' + live.hash } }) : '';
+      return lead + line + rows;
     }
   }
   c.sys = S.built;

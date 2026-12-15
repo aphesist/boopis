@@ -122,5 +122,8 @@ describe('the build, said under the card', () => {
     expect(buildPhrase(p)).toBe('Adding room crew');
     noteProgress({ hash: p.hash, id: 'a2', index: 2, target: 'a2', state: 'made' });
     expect(buildPhrase(p)).toBe('Finishing the build');
+    const q = plan({ hash: p.hash + '-f', state: 'applying' });
+    noteProgress({ hash: q.hash, id: 'a0', index: 0, target: 'a0', state: 'failed' });
+    expect(buildPhrase(q), 'a step that failed is past too: the build is not starting again').toBe('Finishing the build');
   });
 });
