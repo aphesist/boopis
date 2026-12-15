@@ -108,13 +108,18 @@ impl Supervisor {
                 if let Err(e) = std::fs::create_dir_all(&b.locks) {
                     tracing::warn!(error = %e, dir = %b.locks.display(), "could not make the engine's lock folder");
                 }
-                Cli::new(&limits).isolated().with_env(vec![
-                    (
-                        "PYTHONPYCACHEPREFIX".to_owned(),
-                        b.pycache.display().to_string(),
-                    ),
-                    lock_dir_var(b),
-                ])
+                // the plugin that drives the user's own agy runs it only through boopis's launcher, which hands agy no key
+                // (ADR-0071): its program setting and the settings boopis chooses, in every engine process of this home
+                Cli::new(&limits)
+                    .isolated()
+                    .with_env(vec![
+                        (
+                            "PYTHONPYCACHEPREFIX".to_owned(),
+                            b.pycache.display().to_string(),
+                        ),
+                        lock_dir_var(b),
+                    ])
+                    .with_env(crate::agy::engine_vars(&b.home))
             }
             None => Cli::new(&limits),
         };

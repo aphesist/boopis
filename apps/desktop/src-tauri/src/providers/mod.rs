@@ -83,16 +83,19 @@ pub enum OfferedWhen {
     Always,
     /// Only when the entry's other sign-in is not possible or not in use (xAI: driving the user's own grok program).
     SigninUnused,
+    /// Only on Linux and macOS, the systems its plugin runs on (Google: driving the user's own agy program, ADR-0071).
+    LinuxMacos,
 }
 
 impl OfferedWhen {
     /// Whether a way with this rule is offered now, given whether its entry's sign-in is in use (connected, or waiting for the
-    /// person). `always` is always; `signin_unused` only while the sign-in is not in use.
+    /// person). `always` is always; `signin_unused` only while the sign-in is not in use; `linux_macos` on Linux and macOS.
     #[must_use]
     pub const fn offered(self, signin_in_use: bool) -> bool {
         match self {
             Self::Always => true,
             Self::SigninUnused => !signin_in_use,
+            Self::LinuxMacos => !cfg!(windows),
         }
     }
 }
@@ -634,6 +637,7 @@ impl serde::Serialize for WayView<'_> {
             match w.offered_when {
                 OfferedWhen::Always => "always",
                 OfferedWhen::SigninUnused => "signin_unused",
+                OfferedWhen::LinuxMacos => "linux_macos",
             }
             .into(),
         );
@@ -866,7 +870,7 @@ mod tests {
         assert!(
             g.notes
                 .iter()
-                .any(|x| x.id == "no-subscription-signin" && x.r#where == "row")
+                .any(|x| x.id == "subscription-program" && x.r#where == "row")
         );
     }
 

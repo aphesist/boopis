@@ -148,7 +148,8 @@
         "claude-subscription-directsdk-experimental",
         "openai-codex",
         "xai-oauth",
-        "grok-acp"
+        "grok-acp",
+        "antigravity-agy"
       ]
     },
     "permissions": {

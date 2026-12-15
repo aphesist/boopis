@@ -3,6 +3,7 @@
 //! It owns the Hermes lifecycle, the gateway connection (a validating, multiplexing proxy), the OS keychain, windows
 //! and notifications. The UI owns the experience and the backend (Hermes plus the plugin) owns the work.
 
+pub mod agy;
 pub mod bots;
 pub mod brand;
 pub mod chatgpt;

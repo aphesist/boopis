@@ -1566,6 +1566,19 @@ async fn the_list_shows_every_sign_in_way_with_its_real_state_and_the_program_on
     let order: Vec<&str> = all.iter().map(|s| s.way.as_str()).collect();
     let pos = |w: &str| order.iter().position(|x| *x == w).unwrap();
     assert!(pos("xai.signin") < pos("xai.key") && pos("xai.key") < pos("xai.cli"));
+    // the user's own agy (ADR-0071): Google's, after its key, where the way is offered; listed nowhere else
+    match by(&all, "google.cli") {
+        Some(agy) => {
+            assert!(crate::agy::offered());
+            assert_eq!(agy.status, ProviderStatus::SignedOut);
+            assert_ne!(agy.code.as_deref(), Some("hx.provider.unsupported"));
+            assert!(pos("google.key") < pos("google.cli"));
+        }
+        None => assert!(
+            !crate::agy::offered(),
+            "google.cli is listed where it is offered"
+        ),
+    }
 
     // signed in to each, as the keychain says
     r.store.set("boopis.xai", "access_token", "xat").unwrap();

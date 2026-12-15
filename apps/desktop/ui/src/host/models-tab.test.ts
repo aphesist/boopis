@@ -393,7 +393,7 @@ describe('Settings > Models: Providers', () => {
     const infos = [...section(panel).querySelectorAll<HTMLElement>('.k7-shead [data-kit-part="SectionInfo"]')];
     for (const i of infos) { expect(i.getAttribute('data-tip')).toBe(i.getAttribute('aria-label')); expect(i.hasAttribute('data-tip-wrap')).toBe(true); }
     const notes = infos.map((n) => n.getAttribute('aria-label') ?? '');
-    expect(notes.some((n) => n.includes('no subscription sign-in'))).toBe(true);
+    expect(notes.some((n) => n.includes('runs on your own Antigravity program'))).toBe(true);
     expect(notes.some((n) => n.includes('GLM Coding Plan'))).toBe(true);
     expect(notes.some((n) => n.includes('Kimi Code'))).toBe(true);
   });
@@ -455,6 +455,17 @@ describe('Settings > Models: Providers', () => {
     const list = baseline().map((s) => (s.way === 'xai.signin' ? { ...s, status: 'connected' as const } : s));
     const inn = await providersPanel(fakeProviders({ list: () => Promise.resolve(list) }));
     expect(rowOf(inn, 'Your own Grok program')).toBeUndefined();
+  });
+
+  it('shows the user\'s own agy program with its states and Check again, and leaves it out where the host sends none (ADR-0071)', async () => {
+    const detail = 'The agy program is not installed. Install it with `curl -fsSL https://antigravity.google/cli/install.sh | bash`, then sign in with `agy login` and choose Check again.';
+    const list = baseline().map((s) => (s.way === 'google.cli' ? { ...s, detail } : s));
+    const out = await providersPanel(fakeProviders({ list: () => Promise.resolve(list) }));
+    const row = rowOf(out, 'Your own Antigravity program');
+    expect(row?.textContent).toContain('curl -fsSL https://antigravity.google/cli/install.sh | bash');
+    expect(row?.textContent).toContain('Check again');
+    const none = await providersPanel(fakeProviders({ list: () => Promise.resolve(baseline().filter((s) => s.way !== 'google.cli')) }));
+    expect(rowOf(none, 'Your own Antigravity program'), 'Windows: the host sends no state, so no row').toBeUndefined();
   });
 
   it('offers Sign in for SuperGrok and Copilot through the shared card, and a registered card replaces one', async () => {
