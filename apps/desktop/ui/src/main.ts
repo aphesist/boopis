@@ -56,8 +56,6 @@ const tryReader = async (): Promise<TryReader | null> => (await import('./module
 /* from the window's first frame to the app's first view there is never an empty one: past a short beat, the launch's status page stands
    (the host's first look, an engine left by an earlier run started again, the link to it), saying what the host reports */
 const launch = inTauri() ? launchWait(document.body, windowControls()) : null;
-/* a first-run page that handed over stays over the app until its first frame (motion.ts openApp): the launch's page goes from under it */
-const covered = (): void => { if (document.querySelector('.hx-first-run:not([data-fr-launch])')) launch?.done(); };
 if (launch) void import('./host/setup-bridge').then((m) => m.tauriSetupBridge().onProgress(launch.progress)).catch(() => undefined);
 
 async function start(): Promise<void> {
@@ -71,8 +69,7 @@ async function start(): Promise<void> {
        check that starts it, and waits for the shell; a failed update offers the setup screen's Set up */
     await import('./host/engine-update-notice').then((m) => m.listenEngineUpdates(noticeWhenReady, () => { void runFirstRun(tauriSetupBridge(), document.body, { autostart: true }); })).catch((e: unknown) => { log.warn('engine update notices are not listened for', e); });
     const { knownGuided } = await import('./modules/onboarding/ledger');
-    await runFirstRun(tauriSetupBridge(), document.body, { guided: knownGuided(), reader: tryReader });
-    covered();
+    await runFirstRun(tauriSetupBridge(), document.body, { guided: knownGuided(), reader: tryReader });   /* its first page ends the launch's (launch.ts) */
   }
   if (__HX_TEST_API__ && !inTauri()) {
     /* the smoke's first run (e2e build only): the real module over a scripted host, so Skip can be pressed at every step */
@@ -91,7 +88,7 @@ async function start(): Promise<void> {
   if (inTauri()) {
     const [{ returningOf }, { runFirstRun }, { tauriSetupBridge }, { tauriProvidersBridge }] = await Promise.all([import('./modules/onboarding/returning'), import('./modules/onboarding/setup'), import('./host/setup-bridge'), import('./host/providers-bridge')]);
     const returning = await returningOf(provider, tauriProvidersBridge()).catch(() => null);
-    if (returning) { await runFirstRun(tauriSetupBridge(), document.body, { returning, guided: !!provider.onboarding, reader: tryReader, ...(provider.info.later ? { later: provider.info.later } : {}) }); covered(); }
+    if (returning) { await runFirstRun(tauriSetupBridge(), document.body, { returning, guided: !!provider.onboarding, reader: tryReader, ...(provider.info.later ? { later: provider.info.later } : {}) }); }
   }
   /* the next first run's hello promises the boopis bot's part only when the provider has it (the host's onboarding-v1) */
   void import('./modules/onboarding/ledger').then((m) => { m.rememberGuided(!!provider.onboarding); }).catch(() => undefined);

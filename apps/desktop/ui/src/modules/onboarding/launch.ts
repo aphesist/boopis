@@ -51,14 +51,17 @@ export function launchWait(mount: HTMLElement, controls: WindowControls, ms = 30
     kit.wire(stage); root.replaceChildren(...stage.childNodes);
     const group = root.querySelector<HTMLElement>('[data-win-group]'); if (group) detach = controls.attach(group);
   };
-  /* a first-run page of its own covers the window: this page never stands over it (a hello drawn before `ms` would lie under it, out
-     of reach, for good), and it goes the moment one arrives */
-  const own = (): boolean => !!mount.querySelector('.hx-first-run:not([data-fr-launch])');
-  const done = (): void => { if (ended) return; ended = true; clearTimeout(timer); watch.disconnect(); detach(); root?.remove(); root = null; };
-  const watch = new MutationObserver(() => { if (own()) done(); });
-  const timer = setTimeout(() => { if (ended) return; if (own()) { done(); return; } root = asV7(document.createElement('div')); root.className = 'hx-first-run'; root.setAttribute('data-fr-launch', ''); mount.append(root); draw(); }, ms);
-  watch.observe(mount, { childList: true, subtree: true });
-  return { done, progress: (p) => { now = p; draw(); } };
+  /* a first-run page of the app's own ends it the moment it is in the window (a Hello drawn first is never put under it), and it is put
+     first in the window, so no page that comes after it is ever under it, not even for a frame */
+  const own = (): boolean => !!mount.querySelector(':scope > .hx-first-run:not([data-fr-launch])');
+  const end = (): void => { if (ended) return; ended = true; clearTimeout(timer); seen?.disconnect(); detach(); root?.remove(); root = null; };
+  const seen = typeof MutationObserver === 'function' ? new MutationObserver(() => { if (own()) end(); }) : null;
+  seen?.observe(mount, { childList: true });
+  const timer = setTimeout(() => { if (ended || own()) { end(); return; } root = asV7(document.createElement('div')); root.className = 'hx-first-run'; root.setAttribute('data-fr-launch', ''); mount.prepend(root); draw(); }, ms);
+  return {
+    done: end,
+    progress: (p) => { now = p; draw(); }
+  };
 }
 /** the launch's wait comes down once the shell has drawn its first frame (`hx:ready`), a frame after it, so the view is under it painted */
 export function untilFirstView(done: () => void): void {
