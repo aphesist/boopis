@@ -7,6 +7,8 @@ import { state } from '../../core/state';
 import { launchWait, untilFirstView } from './launch';
 import type { SetupProgress } from '../../host/setup-bridge';
 import type { WindowControls } from '../../host/window-controls';
+import { runFirstRun } from './setup';
+import { AT_MODELS, FOUND, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 
 const tick = (ms = 0): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const controls: WindowControls = { attach: () => () => undefined } as unknown as WindowControls;
@@ -35,5 +37,39 @@ describe('scene: the launch\'s wait', () => {
     expect([page()?.querySelector('#k7-setup-working')?.textContent, page()?.querySelector('.k7-setup__figure')?.textContent]).toEqual(['Unpacking boopis’s engine', '25%']);
     emit('hx:ready', { state }); await tick(100);
     expect(page(), 'gone once the first view is on screen').toBeNull();
+  });
+  /* the pass of 15 December (b12pre2): on a quick machine Hello was drawn before the beat, the launch's page went on top of it and never
+     left, so "Let's start" could not be pressed */
+  const firstRun = (): HTMLElement => { const d = document.createElement('div'); d.className = 'hx-first-run'; d.innerHTML = '<button data-setup="start">Let’s start</button>'; document.body.append(d); return d; };
+  it('Hello drawn before the beat: the launch\'s page never goes up, and Hello stays the page on top', async () => {
+    let seen = false;
+    const mo = new MutationObserver(() => { if (page()) seen = true; }); mo.observe(document.body, { childList: true });
+    launchWait(document.body, controls, 300);
+    await tick(100); const hello = firstRun();
+    await tick(400); mo.disconnect();
+    expect(seen).toBe(false);
+    expect([...document.querySelectorAll('.hx-first-run')], 'Hello alone').toEqual([hello]);
+  });
+  it('Hello drawn after the launch\'s page: it ends it at once, and the launch\'s page was never above it', async () => {
+    launchWait(document.body, controls, 0);
+    await tick(20);
+    const launch = page();
+    expect(document.body.firstElementChild, 'put first in the window: anything after it is on top of it').toBe(launch);
+    const hello = firstRun();
+    await Promise.resolve();
+    expect(page(), 'gone before the next frame').toBeNull();
+    expect(document.querySelector('.hx-first-run')).toBe(hello);
+  });
+  it('with the real setup: whichever comes first, Hello\'s "Let\'s start" is there and pressed', async () => {
+    for (const ms of [0, 300]) {
+      document.body.replaceChildren(); localStorage.clear();
+      launchWait(document.body, controls, ms);
+      const host = new ScriptedSetup([AT_MODELS]);
+      void runFirstRun(host, document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls });
+      await tick(500);
+      expect(page(), 'no launch page over Hello (' + String(ms) + ' ms)').toBeNull();
+      document.querySelector<HTMLElement>('[data-setup="start"]')?.click(); await tick(300);
+      expect(host.answers.length, 'setup began').toBe(1);
+    }
   });
 });

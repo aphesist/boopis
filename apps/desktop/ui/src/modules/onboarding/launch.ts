@@ -32,9 +32,15 @@ export function launchWait(mount: HTMLElement, controls: WindowControls, ms = 30
     kit.wire(stage); root.replaceChildren(...stage.childNodes);
     const group = root.querySelector<HTMLElement>('[data-win-group]'); if (group) detach = controls.attach(group);
   };
-  const timer = setTimeout(() => { if (ended) return; root = asV7(document.createElement('div')); root.className = 'hx-first-run'; root.setAttribute('data-fr-launch', ''); mount.append(root); draw(); }, ms);
+  /* a first-run page of the app's own ends it the moment it is in the window (a Hello drawn first is never put under it), and it is put
+     first in the window, so no page that comes after it is ever under it, not even for a frame */
+  const own = (): boolean => !!mount.querySelector(':scope > .hx-first-run:not([data-fr-launch])');
+  const end = (): void => { if (ended) return; ended = true; clearTimeout(timer); seen?.disconnect(); detach(); root?.remove(); root = null; };
+  const seen = typeof MutationObserver === 'function' ? new MutationObserver(() => { if (own()) end(); }) : null;
+  seen?.observe(mount, { childList: true });
+  const timer = setTimeout(() => { if (ended || own()) { end(); return; } root = asV7(document.createElement('div')); root.className = 'hx-first-run'; root.setAttribute('data-fr-launch', ''); mount.prepend(root); draw(); }, ms);
   return {
-    done: () => { if (ended) return; ended = true; clearTimeout(timer); detach(); root?.remove(); root = null; },
+    done: end,
     progress: (p) => { now = p; draw(); }
   };
 }
