@@ -88,6 +88,7 @@ async function start(): Promise<void> {
   startGlance();
   tooltip.enable();
   boot();
+  void import('./modules/onboarding/lock').then((m) => { m.installLock(); });   /* a relaunch on any tab comes back locked mid-way */
   /* the host paints the next launch's first frame in the theme chosen here (QA G6) */
   if (inTauri()) void import('./host/window-ground').then((m) => { m.keepWindowGround(); }).catch((e: unknown) => { log.warn('the window ground is not kept', e); });
   if (inTauri()) void import('./host/links').then((m) => m.wireExternalLinks(undefined, (e) => { kit.notify(e instanceof Error ? e.message : 'The link did not open'); }));

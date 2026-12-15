@@ -54,7 +54,8 @@ let installed = false;
 export function installLock(): void {
   if (installed) return;
   installed = true;
-  for (const e of ['hx:ready', 'hx:onboarding', 'hx:chrome', 'hx:tab', 'hx:rail-drawn'] as const) on(e, syncLock);
+  for (const e of ['hx:ready', 'hx:onboarding', 'hx:chrome', 'hx:tab', 'hx:rail-drawn', 'hx:bot-select'] as const) on(e, syncLock);
+  try { data().onboarding?.part?.subscribe(syncLock); } catch { /* no provider yet */ }   /* the host's word on the bot's part, late or changed */
   /* never trap the person: anything in the sequence that throws releases the lock */
   const out = (): void => { if (mode) releaseLock(); };
   window.addEventListener('error', out); window.addEventListener('unhandledrejection', out);

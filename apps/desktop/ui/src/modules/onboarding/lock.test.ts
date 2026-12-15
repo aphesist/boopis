@@ -42,4 +42,12 @@ describe('story: the first run is locked until it finishes', () => {
     runFirstRunAgain('test');
     expect(document.getElementById('hx-app')?.getAttribute('data-first-run')).toBe('sessions');
   });
+  it('a relaunch in the bot\'s part (pick-up question standing) comes back locked: Sessions, New, Settings, Store and Search take nothing', () => {
+    writeLedger({ sessions: 'done', bots: 'todo' }); meetBoopis();   /* the record a relaunch finds mid-way, before anything else runs */
+    document.body.innerHTML = SHELL.replace('<div id="hx-foot"></div>', '<div id="hx-foot"><button id="hx-btn-store"></button><button id="hx-btn-settings"></button></div>').replace('<div class="k7-chrome__start"></div>', '<div class="k7-chrome__start"><button id="hx-btn-left"></button></div><div class="k7-chrome__centre"><button id="hx-btn-search"></button></div>');
+    installLock(); syncLock();
+    expect(document.getElementById('hx-app')?.getAttribute('data-first-run')).toBe('bots');
+    for (const id of ['hx-tab-session', 'hx-btn-new', 'hx-btn-left', 'hx-btn-store', 'hx-btn-settings', 'hx-btn-search']) expect(document.getElementById(id)?.closest('[inert]'), id).toBeTruthy();
+  });
 });
+
