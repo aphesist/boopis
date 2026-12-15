@@ -61,7 +61,7 @@ pub struct ToolInfo {
 }
 
 /// What a connection test found. The error text is Hermes's, with credentials already masked by Hermes.
-#[derive(Debug, Clone, Serialize, Deserialize, Type, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Type, PartialEq, Eq)]
 #[serde(rename = "ConnectorTest")]
 pub struct TestReport {
     /// It connected and listed its tools.
@@ -78,6 +78,13 @@ pub struct TestReport {
     pub oauth_needed: bool,
     /// Hermes holds no token for it yet.
     pub signin_needed: bool,
+    /// Why it failed, as a catalog code when the host can tell (`hx.connectors.program_missing`, `signin_needed`, `timed_out`);
+    /// `error` keeps the engine's own words for Diagnostics.
+    #[serde(default)]
+    pub code: Option<String>,
+    /// The programs it needs that are not installed (`npx`, `uvx`, `docker`...), with `hx.connectors.program_missing`.
+    #[serde(default)]
+    pub needs: Vec<String>,
 }
 
 /// A sign-in Hermes began.
@@ -291,7 +298,9 @@ pub fn test_report(a: &Value) -> TestReport {
         resources: a["resources"].as_u64().and_then(|n| u32::try_from(n).ok()),
         oauth_needed: a["oauth_needed"] == true,
         signin_needed: tokens_missing,
+        ..TestReport::default()
     }
+    .why()
 }
 
 #[async_trait]

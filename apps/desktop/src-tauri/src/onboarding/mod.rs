@@ -501,7 +501,7 @@ async fn ask_for_team(
     }
 }
 
-/// One connector of the store's own collection that the bots of the plan `hash` would use, or none: `{id, name, why}`.
+/// The collection's connector the plan's bots would use, or none: `{id, name, why, bots}` (`bots`: the profiles `why` names).
 ///
 /// The rule, fixed: a connector a bot of the plan names (`connectors:` in the fragment) that is in the collection comes
 /// first, the bots in the plan's order; otherwise each connector of the collection scores the words of the plan's bots'
@@ -528,7 +528,7 @@ pub fn connector(plan: &Value, catalog: &[Item]) -> Option<Value> {
                 let wanted = text(c.get("name"));
                 if let Some(item) = catalog.iter().find(|i| i.id == wanted) {
                     return Some(
-                        json!({"id": item.id, "name": item.name, "why": format!("{name} uses it.")}),
+                        json!({"id": item.id, "name": item.name, "why": format!("{name} uses it."), "bots": [name]}),
                     );
                 }
             }
@@ -578,7 +578,7 @@ pub fn connector(plan: &Value, catalog: &[Item]) -> Option<Value> {
                 score,
                 *stars,
                 id.as_str(),
-                json!({"id": id, "name": label, "why": why}),
+                json!({"id": id, "name": label, "why": why, "bots": [bot]}),
             ));
         }
     }

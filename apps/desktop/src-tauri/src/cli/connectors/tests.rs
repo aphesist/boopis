@@ -143,7 +143,7 @@ impl McpOps for Fake {
             prompts: None,
             resources: None,
             oauth_needed: false,
-            signin_needed: false,
+            ..TestReport::default()
         })
     }
     async fn remove(&self, n: &str) -> crate::error::Result<()> {

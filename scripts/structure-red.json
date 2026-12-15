@@ -37,7 +37,7 @@
     "apps/desktop/src-tauri/src/local_api/service.rs": 2055,
     "apps/desktop/src-tauri/src/local_api/wire.rs": 737,
     "apps/desktop/src-tauri/src/onboarding/mod.rs": 617,
-    "apps/desktop/src-tauri/src/onboarding/tests.rs": 617,
+    "apps/desktop/src-tauri/src/onboarding/tests.rs": 615,
     "apps/desktop/src-tauri/src/places/mod.rs": 732,
     "apps/desktop/src-tauri/src/providers/mod.rs": 1067,
     "apps/desktop/src-tauri/src/providers/service.rs": 899,

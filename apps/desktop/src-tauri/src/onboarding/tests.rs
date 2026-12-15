@@ -191,7 +191,7 @@ fn a_connector_a_bot_of_the_plan_names_comes_first() {
     );
     assert_eq!(
         connector(&p, &catalog()),
-        Some(json!({"id": "github", "name": "GitHub", "why": "kai uses it."}))
+        Some(json!({"id": "github", "name": "GitHub", "why": "kai uses it.", "bots": ["kai"]}))
     );
 }
 
@@ -202,12 +202,10 @@ fn otherwise_the_roles_words_meet_the_collection_s_names_and_categories() {
     assert_eq!(connector(&p, &catalog()).unwrap()["id"], "github");
     // a category tie goes to the most stars
     let p = plan("version: 1\nbots:\n  kai:\n    role: Writes and reviews code\n");
-    assert_eq!(
-        connector(&p, &catalog()),
-        Some(json!({"id": "context7", "name": "Context7", "why": "For kai's code work."}))
-    );
+    let want = json!({"id": "context7", "name": "Context7", "why": "For kai's code work.", "bots": ["kai"]});
+    assert_eq!(connector(&p, &catalog()), Some(want));
     let p = plan("version: 1\nbots:\n  iris:\n    role: Does research for the posts\n");
-    assert_eq!(connector(&p, &catalog()).unwrap()["id"], "exa");
+    assert_eq!(connector(&p, &catalog()).unwrap()["bots"], json!(["iris"]));
 }
 
 #[test]

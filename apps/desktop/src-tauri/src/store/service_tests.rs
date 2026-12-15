@@ -192,7 +192,7 @@ impl McpOps for MemMcp {
             prompts: None,
             resources: None,
             oauth_needed: false,
-            signin_needed: false,
+            ..TestReport::default()
         })
     }
     async fn remove(&self, name: &str) -> Result<()> {

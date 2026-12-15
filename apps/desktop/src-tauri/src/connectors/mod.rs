@@ -16,6 +16,7 @@ pub mod logins;
 pub mod ops;
 pub mod plan;
 pub mod validate;
+pub mod why;
 
 #[cfg(test)]
 mod tests;

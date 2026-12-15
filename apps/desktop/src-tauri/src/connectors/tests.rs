@@ -70,7 +70,7 @@ impl Fake {
             prompts: Some(0),
             resources: Some(0),
             oauth_needed: false,
-            signin_needed: false,
+            ..TestReport::default()
         }
     }
 }
@@ -575,7 +575,7 @@ async fn a_failed_test_is_shown_and_a_key_in_its_words_is_masked() {
         prompts: None,
         resources: None,
         oauth_needed: false,
-        signin_needed: false,
+        ..TestReport::default()
     });
     let request = firecrawl_package();
     let report = r
@@ -607,10 +607,10 @@ async fn an_oauth_connector_ends_the_install_asking_for_a_sign_in() {
         ok: false,
         tools: vec![],
         error: Some("OAuth authentication required".into()),
-        prompts: None,
-        resources: None,
         oauth_needed: true,
         signin_needed: true,
+        prompts: None,
+        ..TestReport::default()
     });
     let request = req(
         SourceKind::Catalog,

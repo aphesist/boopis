@@ -596,7 +596,7 @@ export const commands = {
 	 *  main bot answered without one: the sentence says which, and the call can be made again).
 	 */
 	onboardingPropose: (goals: string[], options?: InvokeOptions) => __TAURI_INVOKE<string>("onboarding_propose", { goals }, options),
-	/**  One connector of the store's collection that the proposed plan's bots would use: `{id, name, why}`, or null. */
+	/**  One connector of the store's collection that the proposed plan's bots would use: `{id, name, why, bots}`, or null. */
 	onboardingConnector: (options?: InvokeOptions) => __TAURI_INVOKE<Json>("onboarding_connector", undefined, options),
 	/**
 	 *  Every place bots may work, this computer first: `[{id, kind, label, hint, state, reason, bots, ...}]`. `kind` is `here`,
@@ -1357,6 +1357,13 @@ export type ConnectorTest_Deserialize = {
 	oauth_needed: boolean,
 	/**  Hermes holds no token for it yet. */
 	signin_needed: boolean,
+	/**
+	 *  Why it failed, as a catalog code when the host can tell (`hx.connectors.program_missing`, `signin_needed`, `timed_out`);
+	 *  `error` keeps the engine's own words for Diagnostics.
+	 */
+	code?: string | null,
+	/**  The programs it needs that are not installed (`npx`, `uvx`, `docker`...), with `hx.connectors.program_missing`. */
+	needs?: string[],
 };
 
 /**  What a connection test found. The error text is Hermes's, with credentials already masked by Hermes. */
@@ -1375,6 +1382,13 @@ export type ConnectorTest_Serialize = {
 	oauth_needed: boolean,
 	/**  Hermes holds no token for it yet. */
 	signin_needed: boolean,
+	/**
+	 *  Why it failed, as a catalog code when the host can tell (`hx.connectors.program_missing`, `signin_needed`, `timed_out`);
+	 *  `error` keeps the engine's own words for Diagnostics.
+	 */
+	code: string | null,
+	/**  The programs it needs that are not installed (`npx`, `uvx`, `docker`...), with `hx.connectors.program_missing`. */
+	needs: string[],
 };
 
 /**  One tool a server offers. */

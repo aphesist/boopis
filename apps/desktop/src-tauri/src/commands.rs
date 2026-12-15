@@ -2720,7 +2720,7 @@ pub async fn onboarding_propose(
     .map_err(crate::house::host_error)
 }
 
-/// One connector of the store's collection that the proposed plan's bots would use: `{id, name, why}`, or null.
+/// One connector of the store's collection that the proposed plan's bots would use: `{id, name, why, bots}`, or null.
 #[tauri::command]
 #[specta::specta]
 #[must_use]
