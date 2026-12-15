@@ -9,7 +9,9 @@ prompt with a scripted reply, and waits for that reply to stream into the conver
 Two things make that session possible. The app is told to use this Hermes (``BOOPIS_HERMES=existing``): a packaged
 app carries its own runtime and would otherwise unpack it and ignore this one. And the stack's home is marked as set up
 (``setup-done.json``, which the host's own tests read as "set up"), because the UI shows first-run setup instead of a
-session until setup has finished; the first-run flow itself is tested by ``tests/setup_live.rs``.
+session until setup has finished; the first-run flow itself is tested by ``tests/setup_live.rs``. A profile with no
+first-run record of the UI's own is welcomed back once ("Welcome to the new boopis", board O-X03): the script leaves
+that page through "Keep it on" and goes on; real setup still stops it.
 
 Then, when ``xdotool`` is installed, the window is hidden (unmapped, as a switch of workspace hides it) for
 ``HX_SMOKE_HIDE`` seconds (30 by default; 0 skips it) while a long reply streams into it, and shown again: the page
@@ -196,15 +198,35 @@ def main() -> int:
         # pointer or the keyboard shortcut would.
         call("POST", f"{s}/execute/sync", {"script": "document.querySelector('#hx-btn-new').click()", "args": []})
 
-        def setup_showing() -> bool:
+        def shown(css: str) -> bool:
             try:
-                return find(".hx-first-run") is not None
-            except RuntimeError:  # no such element: the UI is not holding the session back
+                return find(css) is not None
+            except RuntimeError:  # no such element
                 return False
 
+        welcome_left = False
+
         def composer_or_setup() -> str | None:
-            if setup_showing():  # the UI holds back the session until setup has finished
-                raise SystemExit(f"first-run setup is showing instead of a session: {text().strip()[:200]!r}")
+            nonlocal welcome_left
+            if shown(".hx-first-run"):  # the UI holds back the session until setup has finished
+                # not setup: a profile that predates the first-run record is welcomed back once (board O-X03); leave it
+                # through its "Keep it on" (writes only the draft-reading setting), the page stays until the shell draws
+                if (
+                    not welcome_left
+                    and shown(".hx-first-run [data-fr-new]")
+                    and shown('.hx-first-run [data-setup="keep"]')
+                ):
+                    call(
+                        "POST",
+                        f"{s}/execute/sync",
+                        {"script": "document.querySelector('.hx-first-run [data-setup=\"keep\"]').click()", "args": []},
+                    )
+                    welcome_left = True
+                    print("the welcome-back page was shown; left through Keep it on")
+                    return None
+                if not welcome_left:
+                    raise SystemExit(f"first-run setup is showing instead of a session: {text().strip()[:200]!r}")
+                return None  # leaving: the page goes when the shell has drawn
             # The composer that shows. A session that has not started is the new session's screen with a composer of
             # its own (board S17, `.ss-new__composer`); the started session's (`.ss-composer`, boards S20 and S23) is
             # not displayed until the first message, and a driver cannot type into what is not displayed.
