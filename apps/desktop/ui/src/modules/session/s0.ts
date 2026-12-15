@@ -90,7 +90,7 @@ export interface LaunchView {
   waiting: readonly { id: string; title: string; sub: string; word: string; model: string | null }[];
   /** the first run's Sessions part on this canvas (boards O-S01, O-S03, O-S04, O-H01; modules/onboarding/ledger.ts): a folder first, how
       careful, "You're set" with three ways to start, or the hand-off to the Bots tab (`handoff` counts down from `count`, or asks) */
-  firstRun?: { step: 'folder' | 'careful' | 'ready' | 'handoff' | 'resume'; count?: number | null; /** what comes next, and the receipt's lines, when it asks to pick up (O-X01) */ lede?: string; lines?: readonly string[] } | null;
+  firstRun?: { step: 'folder' | 'careful' | 'ready' | 'handoff' | 'resume'; count?: number | null; /** what comes next, and the receipt's lines, when it asks to pick up (O-X01) */ lede?: string; /** how careful: why this folder's launch did not take the pick (the host's words) */ why?: string; lines?: readonly string[] } | null;
 }
 export interface LaunchActions {
   folder(anchor: HTMLElement): void;
@@ -128,7 +128,8 @@ function firstRunHTML(v: LaunchView, sel: (o: Parameters<typeof kit.html.selecto
     const rows = CAREFUL_STEPS.map((st) => kit.html.optionRow({ variant: 'question', label: CAREFUL[st].name, meaning: CAREFUL[st].meaning, chosen: st === v.careful, value: st, ...(st === DEFAULT_CAREFUL ? { tag: 'recommended' } : {}), attrs: { role: 'radio', 'data-first-careful': st } })).join('');
     return {
       hello: 'How careful should sessions be?', row: folder + work + model,
-      after: kit.html.block({ body: '<div class="ss-new__rows" role="radiogroup" aria-label="How careful">' + rows + '</div><div class="ss-new__foot">' + kit.html.button({ label: 'Use ' + CAREFUL[v.careful].name, variant: 'primary', size: 28, attrs: { 'data-first': 'careful', 'data-value': v.careful } }) + '<span class="k7-type-xs ss-new__note">Change it in Settings, Sessions</span></div>', attrs: { 'data-first-q': 'careful' } }) + next
+      after: kit.html.block({ body: '<div class="ss-new__rows" role="radiogroup" aria-label="How careful">' + rows + '</div><div class="ss-new__foot">' + kit.html.button({ label: 'Use ' + CAREFUL[v.careful].name, variant: 'primary', size: 28, attrs: { 'data-first': 'careful', 'data-value': v.careful } }) + '<span class="k7-type-xs ss-new__note">Change it in Settings, Sessions</span></div>', attrs: { 'data-first-q': 'careful' } }) + next +
+        (f.why ? '<p class="k7-type-xs ss-new__note" role="status" data-first-why>' + esc(f.why) + '</p>' : '')   /* this folder's launch could not take it: the host's words */
     };
   }
   if (f.step === 'ready') {

@@ -165,6 +165,36 @@ describe('scene: how careful takes every row (the owner on WebKitGTK: "can\'t cl
   });
 });
 
+describe('scene: how careful sets the default, and says where a folder cannot take it', () => {
+  const run = async (folder: string | null, why: string | null): Promise<HTMLElement> => {
+    const base = boardFirstRunBots(false)(createMockProvider());
+    setProvider({ ...base, sessionControls: { ...base.sessionControls, setCareful: () => Promise.resolve(why) } } as typeof base);
+    startParts(false);
+    const root = document.createElement('section'); document.body.append(root);
+    const V0: LaunchView = { ...V, folder, careful: 'supervised', fellBack: !!why };
+    const screen = mountNew(root, { actions: { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined }, send: () => true, redraw: () => { screen.show(V0); } });
+    screen.show(V0);
+    root.querySelector<HTMLElement>('[data-first="nofolder"]')?.click();   /* O-S01's Not now, where no folder was added */
+    root.querySelector<HTMLElement>('[data-first-careful="auto_edits"]')?.click();
+    await tick(0);
+    return root;
+  };
+  it('a folder with no trusted gate: the pick stays picked, the button names it, the host\'s reason shows under the card', async () => {
+    const root = await run('Documents', 'Needs a trusted gate in this folder.');
+    expect(root.querySelector('[data-first-careful][aria-checked="true"]')?.getAttribute('data-first-careful')).toBe('auto_edits');
+    expect(root.querySelector('[data-first="careful"]')?.textContent?.trim()).toBe('Use Auto-accept edits');
+    expect(root.querySelector('[data-first-why]')?.textContent).toBe('Needs a trusted gate in this folder.');
+    expect(localStorage.getItem('hx.v7.sessionLaunch') ?? '').toContain('auto_edits');
+  });
+  it('a gate folder: no reason line; no folder: all four can be picked and no reason line', async () => {
+    expect((await run('boopis', null)).querySelector('[data-first-why]')).toBeNull();
+    document.body.replaceChildren();
+    const none = await run(null, 'Needs a trusted gate in this folder.');
+    expect(none.querySelector('[data-first-why]')).toBeNull();
+    for (const st of ['supervised', 'auto', 'full', 'auto_edits']) { none.querySelector<HTMLElement>('[data-first-careful="' + st + '"]')?.click(); expect(none.querySelector('[data-first-careful][aria-checked="true"]')?.getAttribute('data-first-careful')).toBe(st); }
+  });
+});
+
 describe('scene: one and done', () => {
   it('a relaunch mid-way keeps where the person is; a finished first run never plays again', () => {
     withBots(); startParts(false); writeLedger({ sessions: 'ready' }); meetBoopis();

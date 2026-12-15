@@ -72,14 +72,14 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   root.append(host);
   let dismissed: string | null = null, sig = '';
   /* the hand-off's countdown: the seconds left while it runs, null once it waits for a press (reduced motion, or the person moved) */
-  let count: number | null = HANDOFF_SECONDS, tick = 0, last: LaunchView | null = null, picked: CarefulStep | null = null;
+  let count: number | null = HANDOFF_SECONDS, tick = 0, last: LaunchView | null = null, picked: CarefulStep | null = null, refused: string | null = null;
   const actions: LaunchActions = {
     ...o.actions,
     firstRun(what, value) {
       if (what === 'nofolder') { stopWalk(); walk.noFolder = true; o.redraw?.(); return; }
       /* the step holds what the person picked (the live launch reads its setting once): the row, the button's words and Use follow it */
-      if (what === 'pick') { if (isStep(value)) { picked = value; setDefaultCareful(value); void data().sessionControls?.setCareful(value).catch(() => null); o.redraw?.(); } return; }
-      if (what === 'careful') { const st = picked ?? value; if (isStep(st)) { setDefaultCareful(st); void data().sessionControls?.setCareful(st).catch(() => null); } picked = null; writeLedger({ sessions: 'ready' }); o.redraw?.(); return; }
+      if (what === 'pick') { if (isStep(value)) { picked = value; refused = null; setDefaultCareful(value); void data().sessionControls?.setCareful(value).then((why) => { if (picked === value) { refused = why; o.redraw?.(); } }, () => undefined); o.redraw?.(); } return; }
+      if (what === 'careful') { const st = picked ?? value; if (isStep(st)) { setDefaultCareful(st); void data().sessionControls?.setCareful(st).catch(() => null); } picked = null; refused = null; writeLedger({ sessions: 'ready' }); o.redraw?.(); return; }
       if (what === 'suggest') { const t = text(); if (t) { t.textContent = value; t.dispatchEvent(new Event('input', { bubbles: true })); t.focus(); } return; }
       if (what === 'pickup' || what === 'again' || what === 'finish') {
         canvasResume.asked = true; canvasResume.later = what === 'finish'; if (what === 'finish') { lockHold.off = true; syncLock(); }
@@ -189,7 +189,9 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
       last = v0;
       if (leaving) return;
       const v0r = v0.firstRun !== undefined ? v0.firstRun : firstRunStep(v0, { count }) ?? null, walking = !!v0r && WALK.includes(v0r.step);
-      const v: LaunchView = { ...v0, firstRun: v0r, ...(v0r?.step === 'careful' && picked ? { careful: picked, fellBack: false } : {}) };   /* in the first run, what was picked */
+      /* how careful sets the person's default: the pick is shown as picked; where this folder's launch refused it, the host's reason says so */
+      const why = v0r?.step === 'careful' && refused && v0.folder !== null ? refused : null;
+      const v: LaunchView = { ...v0, firstRun: v0r && why ? { ...v0r, why } : v0r, ...(v0r?.step === 'careful' && picked ? { careful: picked, fellBack: false } : {}) };
       if (v.firstRun?.step === 'resume') void refreshPlanTitle(savedAnswers()).then((changed) => { if (changed && !host.hidden) o.redraw?.(); });   /* the receipt names the plan as the host has it now */
       /* the hand-off counts down once, then opens Bots by itself (O-H01, the owner's recommended way; Later stops it) */
       if (v.firstRun?.step === 'handoff' && !tick && count !== null) {
