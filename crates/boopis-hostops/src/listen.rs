@@ -27,6 +27,13 @@ pub struct Opts {
     pub conns: usize,
 }
 
+/// How long a new host waits for the one before it to finish leaving (its exit takes seconds) before it gives up.
+#[cfg(not(test))]
+pub const LEAVE_WAIT: Duration = Duration::from_secs(15);
+/// The same, short in this crate's own tests (a live host is refused after it).
+#[cfg(test)]
+pub const LEAVE_WAIT: Duration = Duration::from_secs(1);
+
 /// Decides, from the peer's pid (the kernel's word, `None` when it gave none), whether the peer may be served.
 pub type Admit = Arc<dyn Fn(Option<u32>) -> bool + Send + Sync>;
 /// Answers one line, told whether the peer was admitted. The answer is written as it is (it ends with a newline).
@@ -78,11 +85,17 @@ pub async fn serve(
         .create(dir)?;
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
     let owner = std::fs::metadata(dir)?.uid();
-    if socket.exists() {
-        if tokio::net::UnixStream::connect(socket).await.is_ok() {
+    // a host that is still leaving (the app quit moments ago) is waited for, never fought: its socket goes with it
+    let leaving = tokio::time::Instant::now() + LEAVE_WAIT;
+    while socket.exists() && tokio::net::UnixStream::connect(socket).await.is_ok() {
+        if tokio::time::Instant::now() >= leaving {
             return Err(std::io::Error::other("another boopis host already runs"));
         }
-        std::fs::remove_file(socket)?;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    match std::fs::remove_file(socket) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+        _ => {}
     }
     let listener = tokio::net::UnixListener::bind(socket)?;
     std::fs::set_permissions(socket, std::fs::Permissions::from_mode(0o600))?;
@@ -155,4 +168,48 @@ pub async fn serve(
         std::io::ErrorKind::Unsupported,
         "a host channel needs a named pipe on this OS, which is not implemented yet",
     ))
+}
+
+#[cfg(all(test, unix))]
+mod leaving_tests {
+    use super::*;
+
+    fn opts() -> Opts {
+        Opts {
+            max_line: 1024,
+            timeout: Duration::from_secs(2),
+            conns: 2,
+        }
+    }
+
+    fn quiet() -> (Admit, Handle) {
+        (
+            Arc::new(|_| true),
+            Arc::new(|_, _| Box::pin(async { String::from("ok\n") })),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_new_host_waits_for_the_one_leaving_instead_of_failing() {
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("run").join("host.sock");
+        let (admit, handle) = quiet();
+        let old = serve(&socket, opts(), admit.clone(), handle.clone())
+            .await
+            .unwrap();
+        let s2 = socket.clone();
+        let new = tokio::spawn(async move { serve(&s2, opts(), admit, handle).await });
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(
+            !new.is_finished(),
+            "the new host did not wait for the old one"
+        );
+        drop(old);
+        let new = new
+            .await
+            .unwrap()
+            .expect("the new host listens once the old one left");
+        assert!(tokio::net::UnixStream::connect(&socket).await.is_ok());
+        drop(new);
+    }
 }

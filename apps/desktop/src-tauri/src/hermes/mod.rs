@@ -9,6 +9,7 @@ pub mod discover;
 pub mod idle;
 pub mod install;
 pub mod lifecycle;
+pub mod progress;
 
 pub use attach::{Dial, EndpointInfo};
 pub use discover::Environment;
