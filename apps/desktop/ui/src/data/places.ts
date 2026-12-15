@@ -14,6 +14,8 @@ export interface Place {
   reason: string | null;
   /** the bots that work there, by name */
   bots: readonly string[];
+  /** the bots made for it before it was ready: they work on this computer meanwhile and move there once it is (the host's `waiting`) */
+  waiting?: readonly string[];
   /** a server's address, port, user and the folder bots work in there */
   host?: string; port?: number; user?: string; folder?: string;
   /** where new bots work */

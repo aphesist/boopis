@@ -86,6 +86,7 @@ function answered(p: Past, i: number): string {
 /** an exchange that was answered, as the thread keeps it */
 export function pastHTML(p: Past, i: number): string {
   const top = i === 0 && p.step === 'greet' ? headTime(p.t ?? hhmm(botsClock.now())) : '';
-  if (p.step === 'team') return you(p.you) + (p.lines[0] ? say(p.lines[0]) : '') + answered(p, i) + (p.connector ? connectorCard(null, p.connector) : '');
-  return top + you(p.you) + (p.sys ? builtLine(p.sys) : '') + p.lines.map(say).join('') + answered(p, i);
+  const note = p.note ? kit.html.systemLine({ icon: 'check', text: p.note }) : '';
+  if (p.step === 'team') return you(p.you) + (p.lines[0] ? say(p.lines[0]) : '') + answered(p, i) + (p.connector ? connectorCard(null, p.connector) : '') + note;
+  return top + you(p.you) + (p.sys ? builtLine(p.sys) : '') + p.lines.map(say).join('') + answered(p, i) + note;
 }

@@ -30,7 +30,10 @@ interface State {
   /** O-X01: the part stopped mid-way in an earlier launch; `asked` asks to pick up, `later` is Finish later's one line */ resume: 'asked' | 'later' | null;
   /** the exchanges answered so far, oldest first: the thread keeps them, each with its card in its answered form */ past: Past[];
   /** "Something else" was picked for the name: what the person sends next from the composer is the name */ naming: boolean;
-  /** the place picked at "where bots work", by the host's id (null: Later, or none picked): the team waits until it is ready */ placeId: string | null;
+  /** the place picked at "where bots work", by the host's id (null: Later, or none picked) */ placeId: string | null;
+  /** the place the bots just made wait for (they work on this computer meanwhile); its waiting list emptied, the thread says they moved */ waitPlace: string | null;
+  /** how many of the chat's own messages were there as the exchange now asked was drawn: it stands after them when the chat is opened again */ seen: number;
+  /** a quiet line the app says under the exchange asked now (the bots moved): kept with it once it is answered */ note: string;
 }
 /** an exchange that has been answered, as the thread keeps it (and the record, so the app opened again shows the thread as it stood): your
     answer that began it, the bot's lines, the card's question with the answer given, the receipt line of a build */
@@ -38,8 +41,10 @@ export interface Past {
   step: BotsStep; you: string; lines: string[]; ask?: string; receipt?: string; /** the card was a team plan's (the boopis mark leads it) */ plan?: boolean;
   /** the build's receipt line ("Built at 13:55: …") with its Undo */ sys?: string; /** the time at the thread's head (the greeting's) */ t?: string;
   /** the connector the team exchange offered, still offered */ connector?: { id: string; name: string; why: string };
+  /** a quiet line the app said under it ("kai moved to its container.") */ note?: string;
+  /** how many of the chat's own messages came before it: opened again, it stands after them */ seen?: number;
 }
-export const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, built: '', made: [], building: false, kind: null, asking: 0, proposing: null, back: false, later: false, resume: null, past: [], naming: false, placeId: null };
+export const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, built: '', made: [], building: false, kind: null, asking: 0, proposing: null, back: false, later: false, resume: null, past: [], naming: false, placeId: null, waitPlace: null, seen: 0, note: '' };
 
 export const hhmm = (d: Date): string => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 export const say = (t: string): string => kit.html.bubble({ kind: 'agent', text: t });
@@ -53,8 +58,12 @@ export function savedPast(): Past[] {
   const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['said'];
   return Array.isArray(v) ? v.filter((x): x is Past => !!x && typeof x === 'object' && typeof (x as Past).step === 'string' && Array.isArray((x as Past).lines)) : [];
 }
-export function savePast(): void { writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}), said: S.past, placeId: S.placeId }); }
-export function savedPlace(): string | null { const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['placeId']; return typeof v === 'string' ? v : null; }
+export function savePast(): void { writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}), said: S.past, placeId: S.placeId, waitPlace: S.waitPlace, seen: S.seen }); }
+/** what the record kept beside the thread: the place picked, the place bots wait for, the messages before the exchange asked now */
+export function savedBeside(): { placeId: string | null; waitPlace: string | null; seen: number } {
+  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}, s = (k: string): string | null => (typeof o[k] === 'string' ? o[k] as string : null);
+  return { placeId: s('placeId'), waitPlace: s('waitPlace'), seen: typeof o['seen'] === 'number' ? o['seen'] : 0 };
+}
 /** what an exchange says, collected as it is drawn: what the thread keeps of it once it is answered */
-export interface Said { lines: string[]; ask: string; plan: boolean; sys: string; connector: Past['connector'] | null; /** the bot's line, kept */ say(t: string): string }
-export const said = (): Said => { const c: Said = { lines: [], ask: '', plan: false, sys: '', connector: null, say: (t) => { c.lines.push(t); return say(t); } }; return c; };
+export interface Said { lines: string[]; ask: string; plan: boolean; sys: string; note: string; connector: Past['connector'] | null; /** the bot's line, kept */ say(t: string): string }
+export const said = (): Said => { const c: Said = { lines: [], ask: '', plan: false, sys: '', note: '', connector: null, say: (t) => { c.lines.push(t); return say(t); } }; return c; };

@@ -107,6 +107,30 @@ describe('scene: the thread keeps what was said', { timeout: 20000 }, () => {
   });
 });
 
+describe('scene: what is said in the chat meanwhile keeps its place', () => {
+  it('each exchange remembers how many messages came before it, and drawn again asks to stand after them', async () => {
+    host();
+    let n = 0;
+    const placed: Array<number | undefined> = [];
+    const open = async (): Promise<void> => {
+      box = document.createElement('div'); document.body.replaceChildren(box);
+      mountBotsPart(box, { draft: () => undefined, redraw: () => undefined, count: () => n, place: (el, k) => { placed.push(k); box.append(el); } });
+      await tick();
+    };
+    botsAt('greet', { goals: [] }); await open();
+    n = 2;   /* two messages said in the chat while the greeting waited */
+    click('[data-ob="greet"] [data-value="yes"]'); await tick();
+    expect(placed, 'a new exchange goes at the end').toEqual([undefined]);
+    n = 3;
+    click('.k7-tiles__tile[data-value="Code and reviews"]'); await tick();
+    click('[data-ob="goals"] [data-tiles-act]'); await tick();
+    placed.length = 0;
+    Object.assign(S, { past: [], step: 'greet', goals: [] });
+    await open(); await tick(60);
+    expect(placed, 'the goals after the first 2 messages, where bots work after 3').toEqual([2, 3]);
+  });
+});
+
 describe('scene: Hold to try again', { timeout: 20000 }, () => {
   it('a host that fails twice and then builds: each hold starts the build again, the failed card stays answered, the bots are named at the end', async () => {
     let n = 0;
@@ -240,27 +264,28 @@ describe('scene: the team waits for the computer it will work on', { timeout: 20
     const list = store<Place[]>([placeOf(state, reason)]), install = vi.fn(() => Promise.resolve());
     return { src: { list, refresh: () => Promise.resolve(), installRuntime: install, checkRuntime: () => Promise.resolve() } as unknown as PlacesSource, list, install };
   }
-  it('while the computer is set up the hold is not offered: the card says so, the bar shows the real size; once it is ready the hold is there', async () => {
-    const pl = places('installing');
-    const h = host({ places: pl.src, setup: { label: 'Getting the container', done: 1.2e9, total: 3.8e9 } });
+  it('while the computer is set up the hold is offered at once; built, the bots work here for now; once the host moved them, one quiet line says so', async () => {
+    const pl = places('downloading');
+    host({ places: pl.src, setup: { label: 'Getting the container', done: 1.2e9, total: 3.8e9 } });
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); S.placeId = 'box'; await mount(); await tick(80);
-    const card = box.querySelector('[data-ob="team"][data-plan-hash]');
-    expect(card?.querySelector('[data-value="build"]'), 'no hold while the computer is not ready').toBeNull();
-    expect(card?.textContent).toContain('You can build the team once the computer is set up.');
-    expect(box.querySelector('[data-ob-setup]')?.textContent).toContain('1.2 of 3.8 GB');
-    expect(box.querySelector('[data-ob-setup] .k7-status')?.hasAttribute('data-working')).toBe(true);
-    (h.onboarding.setup as ReturnType<typeof store<{ label: string; done: number; total: number } | null>>).set(null);
-    pl.list.set([placeOf('ok')]); await tick(80);
-    expect(box.querySelector('[data-ob="team"] [data-value="build"]'), 'ready: the hold').toBeTruthy();
-    expect(box.querySelector('[data-ob-setup]')).toBeNull();
+    expect(box.querySelector('[data-ob="team"] [data-value="build"]'), 'the hold, without waiting for the computer').toBeTruthy();
+    pl.list.set([{ ...placeOf('downloading'), waiting: ['kai', 'moss', 'iris'] }]); await tick();
+    await hold('[data-ob="team"] [data-value="build"]');
+    await vi.waitFor(() => { expect(box.textContent).toContain('They work on this computer for now and move to their container once it’s ready.'); });
+    expect(box.textContent).not.toContain('moved to');
+    pl.list.set([{ ...placeOf('ready'), waiting: [] }]); await tick(80);
+    const notes = [...box.querySelectorAll('[data-kit~="SystemLine"]')].map((n) => n.textContent ?? '');
+    expect(notes.filter((n) => n.includes('kai, moss and iris moved to their container.')), 'one quiet line').toHaveLength(1);
+    pl.list.set([{ ...placeOf('ready'), waiting: [] }]); await tick(80);
+    expect([...box.querySelectorAll('[data-kit~="SystemLine"]')].filter((n) => (n.textContent ?? '').includes('moved to'))).toHaveLength(1);
   });
-  it('a computer whose setup failed: the card says so in the host\'s words, and Set it up again asks the host', async () => {
+  it('a computer whose setup failed: the card says so in the host\'s words, Set it up again asks the host, and the hold is still there', async () => {
     const pl = places('install_failed', 'Docker could not be installed.');
     host({ places: pl.src, setup: null });
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); S.placeId = 'box'; await mount(); await tick(80);
     const card = box.querySelector('[data-ob="team"][data-plan-hash]');
     expect(card?.textContent).toContain('The computer could not be set up: Docker could not be installed.');
-    expect(card?.querySelector('[data-value="build"]')).toBeNull();
+    expect(card?.querySelector('[data-value="build"]')).toBeTruthy();
     click('[data-ob="team"] [data-value="setup-again"]'); await tick();
     expect(pl.install).toHaveBeenCalled();
   });

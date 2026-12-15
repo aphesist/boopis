@@ -20,26 +20,27 @@ import { openPair } from '../settings/computer-pair-flow';
 import { ready } from './place';
 import { morph } from '../../core/morph';
 import { assemble, clearRoom, flyIn, landed, landedAll, morphMark, wakeTeam } from './motion';
-import { reduced, tokenMs } from '../../core/dom';
+import { tokenMs } from '../../core/dom';
 import { reasonOf } from '../../core/reason';
 import { followBuild, followRows, noteSuccessor, RETRY_LABEL } from '../bots/team-card';
 import { exchange, pastHTML } from './exchange';
-import { botsClock, hhmm, S, said, savedPast, savedPlace, savePast, type BotsStep, type Said } from './chat-state';
-import { BUILD_LABEL, placeWait } from './team-step';
+import { botsClock, hhmm, S, said, savedBeside, savedPast, savePast, words, type BotsStep, type Said } from './chat-state';
+import { BUILD_LABEL } from './team-step';
 import { botWork } from '../bots/orbs';
 import { keepHeld, signature, stage } from './stage';
+import { atEnd, intoView, settleIn, threadParts } from './thread-view';
 
 export { botsClock, type BotsStep };
 /** start the bot's part over from its greeting (Settings › General's "Start", the hand-off) */
 export function restartBots(step: BotsStep = 'greet'): void {
   drawn = null;
-  Object.assign(S, { step, you: '', goals: [], name: null, plan: null, built: '', made: [], building: false, kind: null, error: '', asking: 0, proposing: null, later: false, resume: null, past: [], naming: false, placeId: null });
+  Object.assign(S, { step, you: '', goals: [], name: null, plan: null, built: '', made: [], building: false, kind: null, error: '', asking: 0, proposing: null, later: false, resume: null, past: [], naming: false, placeId: null, waitPlace: null, seen: 0, note: '' });
   saveStep(null, { goals: [], name: null, plan: null, planHash: null });   /* the plan and the name are asked again: the receipt keeps only the model */
   savePast();
 }
 /** the lab's way to put the conversation at a step with the board's answers */
 export function botsAt(step: BotsStep, o: Partial<Pick<typeof S, 'you' | 'goals' | 'name' | 'plan' | 'built' | 'made' | 'building' | 'past'>> & { later?: boolean; resume?: boolean } = {}): void {
-  drawn = null; Object.assign(S, { step, error: '', asking: 0, proposing: null, later: false, resume: null, made: [], building: false, built: '', past: [], naming: false, placeId: null }, o, { resume: null }); laterHere = !!o.later; resumeAsked = !o.resume;
+  drawn = null; Object.assign(S, { step, error: '', asking: 0, proposing: null, later: false, resume: null, made: [], building: false, built: '', past: [], naming: false, placeId: null, waitPlace: null, seen: 0, note: '' }, o, { resume: null }); laterHere = !!o.later; resumeAsked = !o.resume;
   savePast();   /* the thread is the one given: nothing kept from before is drawn over it */
   meetBoopis();   /* the boards draw the chat after the hand-off */
 }
@@ -74,7 +75,7 @@ function restore(): boolean {
   if (S.past.length || S.resume || S.back) return false;
   const kept = savedPast();
   if (!kept.length) return false;
-  S.past = kept; S.placeId = savedPlace();
+  const k = savedBeside(); S.past = kept; S.placeId = k.placeId; S.waitPlace = k.waitPlace; S.seen = k.seen;
   if (ledger().bots === 'done') return true;
   const a = savedAnswers(), at = stoppedAt() ?? 'greet';
   Object.assign(S, { goals: a.goals ?? [], name: a.name ?? null, plan: a.plan ?? null, you: a.you ?? '' });
@@ -85,7 +86,7 @@ function restore(): boolean {
 }
 /** draw the bot's part into `box` (its chat's log) and answer what the person picks; `redraw` draws the chat again; `place` puts an
     exchange added later at the thread's end (after anything said in the chat meanwhile), else it goes into `box` */
-export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; redraw(): void; place?(n: HTMLElement): void }): void {
+export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; redraw(): void; place?(n: HTMLElement, seen?: number): void; count?(): number }): void {
   const src = data().onboarding;
   if (!src) return;
   /* O-X04: after Later, or opened before the hand-off, the chat starts from the oo mark at its head, never from words nobody watched arrive */
@@ -104,8 +105,7 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     const el = document.createElement('div');
     el.className = 'hx-ob'; el.setAttribute('data-ob-x', String(i));
     /* the thread drawn again: its exchanges together under the first; an exchange added now goes at the thread's end */
-    const prev = xs[i - 1];
-    if (o.place && i > keptAt) o.place(el); else if (o.place && prev) prev.after(el); else box.append(el);
+    if (o.place) o.place(el, i > keptAt ? undefined : (S.past[i]?.seen ?? S.seen)); else box.append(el);
     xs[i] = el;
     return { el, fresh: true };
   };
@@ -113,7 +113,7 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     const n = ++seq;
     if (!S.resume && resumable()) S.resume = 'asked';
     const c = said(), over = done();
-    const html = over ? '' : await exchange(src, c, () => { void draw(); });
+    const html = over ? '' : await exchange(src, c, () => { void draw(); }) + (S.note ? kit.html.systemLine({ icon: 'check', text: (c.note = S.note) }) : '');
     if (gone || !box.isConnected || n !== seq) return;
     cur = c;
     /* where each free bot waits in the goals' head before a pick moves it (O-M7) */
@@ -121,11 +121,13 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     if (S.step !== 'built') clearRoom(box.parentElement);   /* the room the newborns were made leaves with the step (motion.ts makeRoom) */
     /* what was answered stays where it is: an exchange answered just now takes its answered form in place; one never drawn here (the
        thread opened again) is drawn at once, nothing arriving */
-    S.past.forEach((p, i) => {
+    const folding: Array<[HTMLElement, number]> = [];
+    const fold = (el: HTMLElement, i: number): void => { const p = S.past[i]; if (!p) return; morph(el, pastHTML(p, i)); kit.wire(el); keepHeld(el); };
+    S.past.forEach((_p, i) => {
       const x = container(i);
       if (x.el.dataset['past'] === '1') return;
-      morph(x.el, pastHTML(p, i)); x.el.dataset['past'] = '1'; kit.wire(x.el); keepHeld(x.el);
-      if (!x.fresh) settleIn(x.el);   /* the card answered just now folds to its row in a dip, never a cut */
+      x.el.dataset['past'] = '1';
+      if (x.fresh || botsClock.hold || typeof x.el.animate !== 'function') fold(x.el, i); else folding.push([x.el, i]);   /* answered just now: it folds below */
     });
     for (const extra of xs.splice(S.past.length + 1)) if (extra !== box) extra.remove();   /* started over */
     if (over) { if (xs[S.past.length] && xs[S.past.length] !== box) xs.pop()?.remove(); work(); return; }
@@ -135,6 +137,8 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     const again = !opened && drawn === key; opened = true;   /* opened again on an exchange that has arrived: it stands as it is */
     morph(x.el, html);   /* patched in place: an orb on show is never drawn again (the team's rows follow its build) */
     kit.wire(x.el); keepHeld(x.el);
+    /* the card answered just now folds to its row, and the thread glides to where it now stands (the kit's flip: translate only) */
+    if (folding.length) void kit.flip(threadParts(box), () => { for (const [el, i] of folding) { fold(el, i); settleIn(el); } });
     const arrived = enter(x.el, drawn === key || again ? 'same' : x.fresh || drawn === null ? 'new' : 'same', waiting, again ? new Set([...x.el.children].map(signature)) : had);
     const first = drawn !== key;
     drawn = key;
@@ -162,20 +166,33 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
   /** the boopis bot visibly at work while it waits on the engine: every orb of it thinks (putting the team together) or works (setting up
       the computer, building the team), as a bot's chat shows a run; at rest otherwise */
   const work = (): void => {
-    const setup = (S.step === 'name' || (S.step === 'team' && !!placeWait()?.running)) && !!src.setup.get();
+    const setup = S.step === 'name' && !!src.setup.get();
     const kind = done() ? null : S.step === 'team' && !S.plan && !!S.asking ? 'thinking' as const : S.building || setup ? 'compute' as const : null;
     botWork('boopis', kind);
+  };
+  /** the bots that waited for their computer have gone there (its waiting list emptied, as the host says once it moved them): one quiet
+      line under the exchange answered last */
+  const moved = (): boolean => {
+    const p = S.waitPlace ? data().places?.list.get().find((x) => x.id === S.waitPlace) : undefined, last = S.past[S.past.length - 1];
+    if (!p || !last || p.state === 'install_failed' || (p.waiting ? p.waiting.length > 0 : !ready(p))) return false;
+    const who = S.made.length ? words(S.made) : 'Your bots', one = S.made.length === 1;
+    const line = who + ' moved to ' + (p.kind === 'container' ? (one ? 'its' : 'their') + ' container' : p.label) + '.';
+    if (done()) { last.note = line; const x = xs[S.past.length - 1]; if (x) delete x.dataset['past']; } else S.note = line;   /* under what is asked now */
+    S.waitPlace = null; savePast();
+    void draw();
+    return true;
   };
   /** the exchange now answered goes into the thread as it was answered (`receipt`: the answer given), and the next is asked under it */
   const settle = (receipt: string): void => {
     S.past = [...S.past, { step: S.step, you: S.you, lines: cur.lines, ...(cur.ask ? { ask: cur.ask, receipt } : {}), ...(cur.plan ? { plan: true } : {}), ...(cur.sys ? { sys: cur.sys } : {}),
-      ...(cur.connector ? { connector: cur.connector } : {}), ...(S.step === 'greet' && !S.past.length ? { t: hhmm(botsClock.now()) } : {}) }];
+      ...(cur.connector ? { connector: cur.connector } : {}), ...(S.step === 'greet' && !S.past.length ? { t: hhmm(botsClock.now()) } : {}), ...(cur.note ? { note: cur.note } : {}), seen: S.seen }];
+    if (cur.note) S.note = '';
     cur = said();
     savePast();
   };
   const next = (step: BotsStep, label: string, receipt = label): void => {
     settle(receipt);
-    S.step = step; S.you = label; S.error = ''; S.naming = false; saveStep(step, { you: label, goals: S.goals, name: S.name, plan: S.plan }); void draw();
+    S.step = step; S.you = label; S.error = ''; S.naming = false; S.seen = o.count?.() ?? 0; savePast(); saveStep(step, { you: label, goals: S.goals, name: S.name, plan: S.plan }); void draw();
   };
   const onTeam = (): void => { if (S.step === 'team' || (S.step === 'built' && (S.building || !S.built))) void draw(); };
   /* O-M4: the team is made on the hold; a failure is the plan's card with the host's report, nothing goes on */
@@ -207,7 +224,8 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
   };
   /* the containers came up while their setup was open: that is the answer; any other change redraws the setup's state */
   const onPlaces = (): void => {
-    if (S.step === 'team') { void draw(); return; }   /* the computer the team waits for came up, or failed */
+    if (moved()) return;
+    if (S.step === 'team') { void draw(); return; }   /* the computer picked failed, or came up again */
     if (S.step !== 'place' || !S.kind) return;
     const list = data().places?.list.get() ?? [];
     const c = list.find((p) => p.kind === 'container');
@@ -325,26 +343,10 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     S.plan = hash; next('built', failed ? RETRY_LABEL : BUILD_LABEL);
     build(hash, failed);
   });
-  void draw();
+  if (!moved()) void draw();
 }
 /** whether the exchange shows a build that failed (its card waits for an answer) or one still running */
 const builtFailed = (x: HTMLElement): boolean => !!x.querySelector('[data-ob="team"][data-plan-state="failed"], [data-ob-build]');
-/** an answered card comes in where its question stood, as a part arrives (stage.ts: its tokens; reduced motion, the short dip) */
-function settleIn(x: HTMLElement): void {
-  const card = x.querySelector<HTMLElement>('[data-ob-past]');
-  if (card && !botsClock.hold) void stage([card]);
-}
-/** the thread is read at its end (within a line of it) */
-function atEnd(x: HTMLElement): boolean {
-  const sc = x.closest<HTMLElement>('.bt-scroll');
-  return !!sc && sc.scrollHeight - sc.scrollTop - sc.clientHeight < 48;
-}
-/** the newest exchange comes into view under what was said: the thread scrolls to its end */
-function intoView(x: HTMLElement): void {
-  const scroller = x.closest<HTMLElement>('.bt-scroll');
-  if (!scroller || typeof scroller.scrollTo !== 'function') return;
-  requestAnimationFrame(() => { scroller.scrollTo({ top: scroller.scrollHeight, behavior: reduced() ? 'auto' : 'smooth' }); });
-}
 /* what the person sends from the composer while the part waits for a typed answer ("Something else" for the name) */
 let typed: ((text: string) => boolean) | null = null;
 function typedHook(fn: (text: string) => boolean): () => void { typed = fn; return () => { if (typed === fn) typed = null; }; }

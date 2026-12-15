@@ -166,9 +166,9 @@ function renderThread(b: Bot): void {
   /* the first run's part in the boopis bot's chat (onboarding/bots.ts): its exchanges kept, each added at the thread's end, then the chat */
   if (botsPartShown(b) || botsThreadKept(b)) {
     const box = el('div', { class: 'hx-ob' }); placeInLog(box);
-    mountBotsPart(box, { draft: (t) => { setDraft(t); }, redraw: () => { RENDERED = null; openBot(b.id); }, place: (n) => { placeInLog(n); } });
-    let prev: ThreadMessage | null = null, entry: HTMLElement | null = null;
-    for (const m of msgs) { entry = renderMsg(b, m, prev, entry); prev = m; }
+    let prev: ThreadMessage | null = null, entry: HTMLElement | null = null; for (const m of msgs) { entry = renderMsg(b, m, prev, entry); prev = m; }
+    const at = (k?: number): Node | null => {   /* an exchange drawn again stands after the `k` messages said before it */ const m = k === undefined ? undefined : msgs[k], n = m && NODE.get(m.id), e = n?.closest<HTMLElement>('[data-hx-turn]') ?? n; return !m || !e?.isConnected ? null : ENTRY.get(e)?.msgs[0]?.id === m.id || !ENTRY.has(e) ? e : e.nextSibling; };
+    mountBotsPart(box, { draft: (t) => { setDraft(t); }, redraw: () => { RENDERED = null; openBot(b.id); }, place: (n, k) => { const x = at(k); if (x) x.parentNode?.insertBefore(n, x); else placeInLog(n); }, count: () => thread(b.id).filter((m) => !blank(m)).length });
   } else if (!msgs.length) {
     /* EmptyState: one line where the conversation would be (why it cannot be messaged, when it cannot); the bot's own ideas as answer
        chips (the AskCard's) to start from. A live bot's earlier sessions are in its details, under Library (no board draws an empty

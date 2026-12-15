@@ -48,6 +48,7 @@ export function placeFrom(v: unknown): Place | null {
   const p: Place = {
     id, kind, label, hint: str(o['hint']) ?? '', state: str(o['state']) ?? '', reason: str(o['reason']),
     bots: Array.isArray(o['bots']) ? o['bots'].filter((b): b is string => typeof b === 'string') : [],
+    ...(Array.isArray(o['waiting']) ? { waiting: o['waiting'].filter((b): b is string => typeof b === 'string') } : {}),
     ...(o['recommended'] === true ? { recommended: true } : {})
   };
   if (o['default'] === true) p.isDefault = true;
