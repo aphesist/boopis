@@ -5,7 +5,7 @@
 .k7-tiles { width: 100%; }
 .k7-tiles__head { display: flex; align-items: center; gap: var(--gap-s); height: var(--ctl-s); padding: 0 var(--gap-s); margin-bottom: var(--sp-2); font-size: var(--fs-s); color: var(--text-dim); }
 .k7-tiles__free { display: inline-flex; gap: var(--gap-s); margin-inline-start: auto; }
-.k7-tiles__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--tile-h) * 1.2)), 1fr)); gap: var(--sp-2); }   /* three columns at the thread's width; fewer in a narrow window */
+.k7-tiles__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--tile-h) * 1.6)), 1fr)); gap: var(--sp-2); }   /* three columns at the thread's width, every name whole (O-B03); fewer in a narrow window */
 /* a goal: 100 tall, 14 in, the corner concentric with the Block's; its lead at the top, its name at the foot */
 .k7-tiles__tile {
   position: relative; display: flex; flex-direction: column; justify-content: space-between; height: var(--tile-h); padding: var(--pad-chip); box-sizing: border-box; min-width: 0;

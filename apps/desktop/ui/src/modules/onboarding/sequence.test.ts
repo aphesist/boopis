@@ -30,8 +30,8 @@ beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); });
 afterEach(() => { document.body.replaceChildren(); handoffClock.due = false; handoffClock.hold = false; vi.useRealTimers(); });
 
 describe('scene: leaving the last setup page goes on to the Sessions part', { timeout: 20000 }, () => {
-  /* Try it's exits: Skip the example and Skip setup (the recording's page), Keep it on and Turn it off (the question after the reading) */
-  for (const [exit, ask] of [['skip-try', false], ['skip', false], ['keep', true], ['off', true]] as const) {
+  /* Try it's exits: Skip the example (the recording's page), Keep it on and Turn it off (the question after the reading); Skip setup stays a true skip */
+  for (const [exit, ask] of [['skip-try', false], ['keep', true], ['off', true]] as const) {
     it(`"${exit}" lands on O-S01 in first-run mode, the boopis bot not yet met`, async () => {
       void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, later: new Set(['drafts']) });
       await flush();

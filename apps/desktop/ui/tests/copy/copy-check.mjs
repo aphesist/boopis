@@ -41,6 +41,7 @@ export const ALLOW = [
   { text: 'I found X here, but it isn’t signed in. Sign in once in a terminal, then check again.', why: 'board O-P06 draws this lede, with the program\'s name' },
   { text: 'boopis needs a model to think with. Sign in once and every session can use it.', why: 'board S-new (sessionnew) draws this line word for word' },
   { text: 'Your bots use it too. Change it in Settings, Bots.', why: 'board O-B03 draws this foot word for word' },
+  { text: 'Nothing asks. Every write is still recorded.', why: 'boards O-S03 and S-new (sessionnew) draw Full access\'s meaning word for word' },
   { text: 'Asks before every change. Remove it any time in Settings, Connectors.', why: 'board O-B05 draws this foot word for word' },
   { text: 'The gate failed. Fix what it found and ship the change again.', why: 'not copy: "Fix and retry" sends it to the agent as your next message' },
   { text: 'no data provider: call setProvider() before the modules mount', why: 'a programming error thrown before any screen exists; a person never reads it' },

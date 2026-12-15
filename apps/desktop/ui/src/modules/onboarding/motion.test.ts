@@ -288,7 +288,7 @@ describe('story: the Sessions part\'s steps (clip O-M6b)', () => {
     expect(travel?.o.duration).toBe(640);
     expect(travel?.keyframes[0]).toMatchObject({ transform: 'translate(0px, 100px)' });
     const words = calls.filter((c) => c.el.parentElement === fresh && c.el !== travel?.el).map((c) => c.o.delay);
-    expect(words).toEqual([120, 140]);
+    expect(words, 'the words come in as the eyes land, after they have passed').toEqual([440, 460]);
     for (const c of calls) for (const k of c.keyframes) expect(Object.keys(k).filter((p) => !['offset', 'easing', 'composite'].includes(p)).every((p) => p === 'transform' || p === 'opacity')).toBe(true);
     vi.advanceTimersByTime(640);
     expect(arrived).toBe(speaker);

@@ -257,10 +257,10 @@ export function stepCanvas(old: HTMLElement, fresh: HTMLElement, slot: HTMLEleme
   const mark = from.closest<HTMLElement>('.k7-logomark') ?? from, at = from.getBoundingClientRect(), travel = dur('--dur-travel', fresh);
   const [fx, fy] = centre(r), [tx, ty] = centre(at);
   mark.animate([{ transform: `translate(${String(fx - tx)}px, ${String(fy - ty)}px)` }, { transform: 'none' }], { duration: travel, easing: ease('--ease-travel', fresh), fill: 'backwards' });
-  /* the next step's words, one after another, behind the eyes (each 50 after the last: the clip's stagger) */
+  /* the next step's words, one after another, once the eyes have passed over them: they arrive as the eyes land (the stagger apart) */
   const words = [...fresh.children].filter((c) => c !== mark && !c.contains(mark));
-  const y = 'translateY(' + (read('--sp-1', fresh) || '4px') + ')', step = dur('--stagger', fresh);
-  words.forEach((w, i) => { w.animate([{ opacity: 0, transform: y }, { opacity: 1, transform: 'none' }], { duration: dur('--dur-2', fresh), delay: out + i * step, easing: ease('--ease-sharp', fresh), fill: 'backwards' }); });
+  const y = 'translateY(' + (read('--sp-1', fresh) || '4px') + ')', step = dur('--stagger', fresh), d2 = dur('--dur-2', fresh);
+  words.forEach((w, i) => { w.animate([{ opacity: 0, transform: y }, { opacity: 1, transform: 'none' }], { duration: d2, delay: Math.max(out, travel - d2) + i * step, easing: ease('--ease-sharp', fresh), fill: 'backwards' }); });
   later(travel, () => { then?.(from); });
 }
 /** the speaker looks at what it asks for (the eyes turn toward `target`), holds a while, and turns back to you with a blink (the clip's

@@ -559,7 +559,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       /* Skip always lands in the app, whatever the host answers (QA, G1 and G2: it did nothing on a refused model or with no engine).
          Where the model question is open the free models (or "later") are asked for on the way, and the app opens without waiting */
       if (v === 'skip' && screen.k === 'try') { leave(); return; }   /* setup is through: Skip setup lands in Sessions with what is answered, nothing reruns */
-      if (v === 'skip' && screen.k === 'try') { leave(); return; } if (v === 'skip') {   /* on Try it setup is through: Skip setup skips the example, never the Sessions part (O01) */
+      if (v === 'skip') {
         skipping = true;
         void (async () => {
           try {
