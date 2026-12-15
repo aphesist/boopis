@@ -289,7 +289,7 @@ pub fn is_hash(hash: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-fn no_plan() -> Refusal {
+pub(crate) fn no_plan() -> Refusal {
     Refusal::new(
         "hx.team.plan_not_found",
         "There is no such plan. Make a new one.",
@@ -326,7 +326,7 @@ impl PlanStore {
             .and_then(|b| serde_json::from_slice(&b).ok())
     }
 
-    fn save(&self, doc: &Value) -> Result<(), Refusal> {
+    pub(crate) fn save(&self, doc: &Value) -> Result<(), Refusal> {
         let hash = doc["plan_hash"].as_str().unwrap_or_default();
         if !is_hash(hash) {
             return Err(no_plan());
@@ -471,9 +471,7 @@ impl PlanStore {
         for step in d["progress"].as_array().into_iter().flatten() {
             if let Some(a) = actions.iter_mut().find(|a| a["id"] == step["id"]) {
                 a["state"] = step["state"].clone();
-                if let Some(reason) = step["reason"].as_str() {
-                    a["reason"] = reason.into();
-                }
+                crate::plans_code::show(a, step);
             }
         }
         Some(json!({

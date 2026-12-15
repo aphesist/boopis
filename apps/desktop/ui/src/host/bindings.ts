@@ -2555,16 +2555,14 @@ export type PlaceChangedEvent = {
 };
 
 /**
- *  One action of a plan being applied moved on (`team_plan_apply`, `team_plan_retry`). Every action is `pending` when the apply
- *  begins, then `making`, then `made`, `failed` or `skipped`; a `failed` or `skipped` action carries its `reason` in plain
- *  words. The plan's file keeps the same (`team_plan_get`: each action's `state` and `reason`).
+ *  One action of a plan being applied moved on: `pending`, `making`, then `made`, `failed` or `skipped`, the last two with their
+ *  `reason` and, for a catalogued error, its `code`. The plan's file keeps the same (`team_plan_get`: each action's fields).
  */
 export type PlanProgressEvent = PlanProgressEvent_Serialize | PlanProgressEvent_Deserialize;
 
 /**
- *  One action of a plan being applied moved on (`team_plan_apply`, `team_plan_retry`). Every action is `pending` when the apply
- *  begins, then `making`, then `made`, `failed` or `skipped`; a `failed` or `skipped` action carries its `reason` in plain
- *  words. The plan's file keeps the same (`team_plan_get`: each action's `state` and `reason`).
+ *  One action of a plan being applied moved on: `pending`, `making`, then `made`, `failed` or `skipped`, the last two with their
+ *  `reason` and, for a catalogued error, its `code`. The plan's file keeps the same (`team_plan_get`: each action's fields).
  */
 export type PlanProgressEvent_Deserialize = {
 	/**  The plan. */
@@ -2579,14 +2577,15 @@ export type PlanProgressEvent_Deserialize = {
 	name?: string | null,
 	/**  `pending`, `making`, `made`, `failed` or `skipped`. */
 	state: string,
-	/**  Why it failed or was skipped, in plain words. */
+	/**  Why it failed or was skipped, in plain words (for Diagnostics and the log). */
 	reason?: string | null,
+	/**  The catalog code of why (`hx.bots.prepare_failed`, ...) when the cause is a catalogued host error. */
+	code?: string | null,
 };
 
 /**
- *  One action of a plan being applied moved on (`team_plan_apply`, `team_plan_retry`). Every action is `pending` when the apply
- *  begins, then `making`, then `made`, `failed` or `skipped`; a `failed` or `skipped` action carries its `reason` in plain
- *  words. The plan's file keeps the same (`team_plan_get`: each action's `state` and `reason`).
+ *  One action of a plan being applied moved on: `pending`, `making`, then `made`, `failed` or `skipped`, the last two with their
+ *  `reason` and, for a catalogued error, its `code`. The plan's file keeps the same (`team_plan_get`: each action's fields).
  */
 export type PlanProgressEvent_Serialize = {
 	/**  The plan. */
@@ -2601,8 +2600,10 @@ export type PlanProgressEvent_Serialize = {
 	name: string | null,
 	/**  `pending`, `making`, `made`, `failed` or `skipped`. */
 	state: string,
-	/**  Why it failed or was skipped, in plain words. */
+	/**  Why it failed or was skipped, in plain words (for Diagnostics and the log). */
 	reason: string | null,
+	/**  The catalog code of why (`hx.bots.prepare_failed`, ...) when the cause is a catalogued host error. */
+	code: string | null,
 };
 
 /**

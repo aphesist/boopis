@@ -88,26 +88,9 @@ pub struct PlansChangedEvent {
     pub state: String,
 }
 
-/// One action of a plan being applied moved on (`team_plan_apply`, `team_plan_retry`). Every action is `pending` when the apply
-/// begins, then `making`, then `made`, `failed` or `skipped`; a `failed` or `skipped` action carries its `reason` in plain
-/// words. The plan's file keeps the same (`team_plan_get`: each action's `state` and `reason`).
-#[derive(Debug, Clone, Serialize, Type, tauri_specta::Event)]
-pub struct PlanProgressEvent {
-    /// The plan.
-    pub plan_hash: String,
-    /// The action's id in the plan (`a0`, `a1`, ...), as `team_plan_get` names it.
-    pub id: String,
-    /// The action's place in the plan, from 0.
-    pub action: u32,
-    /// What it is about (`bot kai`).
-    pub target: String,
-    /// The bot it is about, when it is about one.
-    pub name: Option<String>,
-    /// `pending`, `making`, `made`, `failed` or `skipped`.
-    pub state: String,
-    /// Why it failed or was skipped, in plain words.
-    pub reason: Option<String>,
-}
+pub use child::PlanProgressEvent;
+#[cfg(test)]
+pub(crate) use child::progress_code;
 
 /// A failed plan is being tried again as another plan (`team_plan_retry`): follow `plan_hash`. It is the same plan when the
 /// retry plans what the failed one did.
