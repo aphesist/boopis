@@ -19,6 +19,7 @@ mod agy_way;
 pub mod install;
 pub mod ops;
 pub mod providers;
+mod settled;
 pub mod state;
 pub mod update;
 pub mod xai_ways;
@@ -412,6 +413,18 @@ impl Setup {
         self
     }
 
+    /// Tell the window a step starts (`SetupProgress` with this `step`, no figure: `read` and `total` are 0).
+    fn stage(&self, step: &str) {
+        if let Some(sink) = &self.progress {
+            sink(SetupProgress {
+                step: step.into(),
+                phase: Pass::Verify,
+                read: 0,
+                total: 0,
+            });
+        }
+    }
+
     /// Unpack the bundled Hermes runtime as the first step, and make it the only Hermes (ADR-0023).
     #[must_use]
     pub fn with_runtime(mut self, plan: Plan) -> Self {
@@ -728,47 +741,11 @@ impl Setup {
     }
 
     async fn steps(&self, run: &mut Run, state: &mut State) {
-        // 0. the bundled runtime, when the app carries one: unpacked, hash-checked, then the private home is configured
-        if let Some(plan) = &self.runtime {
-            self.runtime_step(plan, run, state).await;
-            if run.stop {
-                return;
-            }
-        }
-        // 1. Hermes
-        match self.ops.version().await {
-            Ok(v) => run.done(
-                "hermes",
-                ENGINE_TITLE,
-                format!("version {}", v.unwrap_or_else(|| "unknown".into())),
-            ),
-            Err(Error::HermesMissing) => {
-                // Only with `--engine existing` (a build that carries its engine never gets here): the command stays in
-                // the status for the command line and the docs, and the step says what to do in boopis's words.
-                run.install_command = Some(self.install_command.clone());
-                run.push(
-                    "hermes",
-                    ENGINE_TITLE,
-                    StepState::Blocked,
-                    "No engine was found on this computer.",
-                    Some("hx.setup.engine_missing"),
-                );
-                return;
-            }
-            Err(e) => return run.blocked("hermes", ENGINE_TITLE, "hx.setup.engine_missing", &e),
-        }
-        self.plugin_step(run, state).await;
-        if run.stop {
+        // 0 to 4 (`settled.rs`): the engine and boopis's code and settings, or what this run settled of them moments ago
+        if !self.base(run, state).await {
             return;
         }
-        self.hx_step(run, state).await;
-        if run.stop {
-            return;
-        }
-        self.config_step(run, state).await;
-        if run.stop {
-            return;
-        }
+        self.stage("models");
         self.models_step(run, state).await;
         if run.stop {
             return;
@@ -1194,11 +1171,13 @@ impl Setup {
     async fn restart_step(&self, run: &mut Run, state: &mut State) {
         let (id, title) = ("restart", "Start with boopis");
         if state.restart_pending {
+            self.stage("restart");
             if let Err(e) = self.ops.restart_gateway().await {
                 return run.blocked(id, title, "hx.engine.unavailable", &e);
             }
             state.restart_pending = false;
         }
+        self.stage("verify");
         match self.verify().await {
             Ok(()) => {
                 // Only now, with the gateway on the new runtime, are the older ones removed.
