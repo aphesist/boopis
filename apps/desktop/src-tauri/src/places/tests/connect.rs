@@ -27,6 +27,8 @@ struct Script {
     mode: Mutex<String>,
     /// the engine's user cannot be logged in with boopis's key
     down: Mutex<bool>,
+    /// taking a key out of `authorized_keys` fails (a full disk)
+    stuck: Mutex<bool>,
     ssh: Arc<FakeSsh>,
 }
 
@@ -39,6 +41,7 @@ impl Script {
             timeout: "300",
             mode: Mutex::new("\"manual\"".to_owned()),
             down: Mutex::default(),
+            stuck: Mutex::default(),
             ssh,
         })
     }
@@ -78,6 +81,12 @@ impl Remote for Script {
             }
             *self.ssh.login.lock().unwrap() = Ok(());
             return Ok(ok);
+        }
+        if last.contains("grep -vxF") && *self.stuck.lock().unwrap() {
+            return Ok(Exit {
+                code: Some(1),
+                stderr: String::new(),
+            });
         }
         if last.contains("ps -eo") {
             on_line(&self.detect.lock().unwrap());

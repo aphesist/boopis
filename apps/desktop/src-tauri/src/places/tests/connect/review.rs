@@ -209,3 +209,74 @@ fn leaving_an_engine_another_install_joined_keeps_its_plugin_and_the_last_puts_t
             .contains("approvals.timeout 300")
     );
 }
+
+#[tokio::test]
+async fn a_key_that_could_not_be_taken_off_the_login_is_kept_in_the_record_to_try_again() {
+    let r = rig("none", true);
+    *r.script.stuck.lock().unwrap() = true;
+    let v = r
+        .places
+        .connect_server(&r.root, "box", None, None, Some(r.plugin.clone()))
+        .await
+        .unwrap();
+    done(&r, v["id"].as_str().unwrap()).await;
+    let s = Record::load(&r.root).servers[0].clone();
+    assert_eq!(s.set_up.unwrap().login_user.as_deref(), Some("root"));
+}
+
+#[cfg(unix)]
+#[test]
+fn taking_a_key_out_never_empties_the_file_and_a_failure_says_so() {
+    use crate::places::connect::scripts::revoke;
+    const KEY: &str = "ssh-ed25519 AAAAboopis boopis";
+    const PERSON: &str = "ssh-ed25519 AAAAperson person@laptop";
+    let run = |broken: Option<&str>| {
+        let home = tempfile::tempdir().unwrap();
+        let ssh = home.path().join(".ssh");
+        std::fs::create_dir_all(&ssh).unwrap();
+        let file = ssh.join("authorized_keys");
+        std::fs::write(&file, format!("{PERSON}\n{KEY}\n")).unwrap();
+        let mut perm = std::fs::metadata(&file).unwrap().permissions();
+        std::os::unix::fs::PermissionsExt::set_mode(&mut perm, 0o640);
+        std::fs::set_permissions(&file, perm).unwrap();
+        let bin = home.path().join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        if let Some(tool) = broken {
+            // the tool fails as on a full disk
+            let fake = bin.join(tool);
+            std::fs::write(&fake, "#!/bin/sh\nexit 2\n").unwrap();
+            let mut p = std::fs::metadata(&fake).unwrap().permissions();
+            std::os::unix::fs::PermissionsExt::set_mode(&mut p, 0o755);
+            std::fs::set_permissions(&fake, p).unwrap();
+        }
+        let path = format!(
+            "{}:{}",
+            bin.display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
+        let out = std::process::Command::new("sh")
+            .arg("-c")
+            .arg(revoke(KEY))
+            .env("HOME", home.path())
+            .env("PATH", path)
+            .output()
+            .unwrap();
+        let after = std::fs::read_to_string(&file).unwrap();
+        let mode = std::os::unix::fs::PermissionsExt::mode(
+            &std::fs::metadata(&file).unwrap().permissions(),
+        ) & 0o777;
+        let left = std::fs::read_dir(&ssh).unwrap().count();
+        (out.status.code(), after, mode, left)
+    };
+    assert_eq!(run(None), (Some(0), format!("{PERSON}\n"), 0o640, 1));
+    for tool in ["mktemp", "grep", "mv"] {
+        let (code, after, _, left) = run(Some(tool));
+        assert_eq!(code, Some(1), "{tool} failing is a failure");
+        assert_eq!(
+            after,
+            format!("{PERSON}\n{KEY}\n"),
+            "{tool}: the file is whole"
+        );
+        assert_eq!(left, 1, "{tool}: no temporary file is left");
+    }
+}
