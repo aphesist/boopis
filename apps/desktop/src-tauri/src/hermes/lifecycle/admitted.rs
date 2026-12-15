@@ -70,6 +70,8 @@ impl Supervisor {
                 "the gateway was started by an earlier run, so the channels refuse it; restarting it under this run"
             );
         }
+        // the launch page says what it waits for: the engine starting again, as on a first launch
+        crate::hermes::progress::stage("restart");
         self.restart(socket, true).await?;
         if self.gateway_admitted(socket).await {
             Ok(())

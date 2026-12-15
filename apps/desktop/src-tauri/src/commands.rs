@@ -221,11 +221,11 @@ fn setup_engine(app: &AppHandle, state: &AppState, profile: Option<String>) -> R
     let setup = Setup::new(Arc::new(ops), state.secrets.clone(), state.bundle.clone())
         .with_chatgpt(state.chatgpt.clone())
         .with_xai(state.xai.clone())
-        .with_progress(Arc::new(move |p| {
+        .with_progress(crate::hermes::progress::keep(Arc::new(move |p| {
             if let Err(e) = tauri_specta::Event::emit(&p, &events) {
                 tracing::debug!(error = %e, "could not emit the setup progress");
             }
-        }));
+        })));
     Ok(match &state.runtime {
         Some(plan) => setup.with_runtime(plan.clone()),
         None => setup,
