@@ -49,7 +49,7 @@ import { ledger, markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, s
 import { refreshPlanTitle, resumePage, returningPage, type Returning } from './ledger-pages';
 import { askInPlace, keepReading, noteInPlace, recordedRead, tryPage, wayOn, type TryReader, type TryRead } from './try-it';
 import { liveTry, readerWithin, startLive, type LiveTry } from './try-live';
-import { applyPage, faceOf, movedInPlace, readyStatus } from './waits';
+import { applyPage, faceOf, movedInPlace, readyStatus, stagesOnApply } from './waits';
 
 const log = logger('first-run');
 
@@ -506,8 +506,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
 
     /* ───────── running the host's steps ───────── */
     const ask = async (answer: Answer): Promise<void> => {
-      let next: SetupStatus;
-      try { next = await bridge.advance(answer); } catch (e) { const err = asHostError(e); log.warn('setup step failed', err.code); throw new Error(err.message); }
+      let next: SetupStatus; const hear = await stagesOnApply(bridge, root, () => (screen.k === 'apply' ? screen.name : null));   /* the host's stages, said in place */
+      try { next = await bridge.advance(answer); } catch (e) { const err = asHostError(e); log.warn('setup step failed', err.code); throw new Error(err.message); } finally { hear(); }
       status = next;
       screen = { k: 'status', error: '' }; drawStatus('');   /* at once: no fixed beat after the host's answer */
     };

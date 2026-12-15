@@ -11,24 +11,43 @@ import { asV7 } from '../session/s0';
 export function percentOf(p: SetupProgress | null): string {
   const v = kit.progressValue(p); return v === null ? '' : String(Math.floor(v * 100)) + '%';   /* floored, as the bar's aria-valuenow */
 }
+/** the host's stage (a `setup-progress` whose step is not the runtime's, with no figure) in words, the one mapping every wait uses; `models`
+    says the model's name where the wait has one (the model's own wait), else nothing new */
+export function stagePhrase(p: SetupProgress, name = ''): string | null {
+  if (p.step === 'restart') return 'Restarting boopis’s engine';
+  if (p.step === 'verify') return 'Checking that boopis answers';
+  return p.step === 'models' && name ? 'Getting boopis ready to think with ' + name : null;
+}
+let carried = 'Getting boopis ready';   /* the last line a wait without a figure said: a stage with no words of its own keeps it, never going back */
 /** the hello's line (O-P01b): the pass over the engine the host reports, its figure and bar only while it moves; once the unpack is through
-    the host makes that engine ready (it reports that by no figure), else only that boopis gets ready: never a bar standing full */
+    the host makes that engine ready, then says its stages; never a bar standing full, never a bar for a stage, never a line going back */
 export function readyStatus(p: SetupProgress | null): NonNullable<SetupPageOpts['status']> {
+  if (!p) return { text: (carried = 'Getting boopis ready'), working: true };
+  if (p.step !== 'runtime') return { text: (carried = stagePhrase(p) ?? carried), working: true };
   const v = kit.progressValue(p);
-  if (p && v !== null && v >= 1 && p.phase === 'unpack') return { text: 'Starting boopis’s engine', working: true };
-  if (!p || v === null || v >= 1) return { text: 'Getting boopis ready', working: true };
+  if (v !== null && v >= 1 && p.phase === 'unpack') return { text: (carried = 'Starting boopis’s engine'), working: true };
+  if (v === null || v >= 1) return { text: carried, working: true };
   return { text: p.phase === 'verify' ? 'Checking boopis’s engine' : 'Unpacking boopis’s engine', progress: p, caption: percentOf(p) };
+}
+/** a StatusLine's words changed in place (the shimmer's copy with them): the page is not drawn again */
+export function phraseInPlace(line: Element | null, text: string): boolean {
+  const ph = line?.querySelector('.k7-status__phrase'), glint = ph?.querySelector('.k7-shimmer__glint');
+  if (!ph) return false;
+  if (ph.firstChild?.nodeType === Node.TEXT_NODE) ph.firstChild.textContent = text; else ph.prepend(text);
+  glint?.setAttribute('data-text', text);
+  return true;
 }
 /** a launch whose first view is slow (the host's first look, an engine left by an earlier run started again, the app's link to it): after
     `ms` the status page stands, saying what the host reports, until `done()` (the first view has painted, or a page of its own covers it) */
 export function launchWait(mount: HTMLElement, controls: WindowControls, ms = 300): { done: () => void; progress: (p: SetupProgress) => void } {
   let root: HTMLElement | null = null, detach = (): void => undefined, ended = false, now: SetupProgress | null = null;
   const draw = (): void => {
-    if (!root) return;
-    const st = readyStatus(now), was = root.querySelector('#k7-setup-working')?.textContent;
-    if (was === st.text && root.querySelector('.k7-progress')) { kit.setProgress(root.querySelector<HTMLElement>('.k7-progress') as HTMLElement, now); const f = root.querySelector('.k7-setup__figure'); if (f) f.textContent = st.caption ?? ''; return; }
+    if (!root || (now && now.step !== 'runtime' && !stagePhrase(now))) return;   /* a stage with no words of its own keeps the line */
+    const st = now ? readyStatus(now) : { text: 'Waiting for boopis’s engine', working: true }, line = root.querySelector('#k7-setup-working'), bar = root.querySelector<HTMLElement>('.k7-progress'), was = line?.textContent;
+    if (line && !bar && !('progress' in st) && line.hasAttribute('data-working') && phraseInPlace(line, st.text)) return;
+    if (bar && 'progress' in st && was === st.text) { kit.setProgress(bar, now); const f = root.querySelector('.k7-setup__figure'); if (f) f.textContent = st.caption ?? ''; return; }
     detach();
-    const stage = document.createElement('div'); stage.innerHTML = kit.html.setupPage({ title: 'Getting boopis ready', mark: 'top', ...(was ? {} : { enter: 'step' as const }), status: now ? st : { text: 'Waiting for boopis’s engine', working: true }, windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } });
+    const stage = document.createElement('div'); stage.innerHTML = kit.html.setupPage({ title: 'Getting boopis ready', mark: 'top', ...(was ? {} : { enter: 'step' as const }), status: st, windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } });
     kit.wire(stage); root.replaceChildren(...stage.childNodes);
     const group = root.querySelector<HTMLElement>('[data-win-group]'); if (group) detach = controls.attach(group);
   };
