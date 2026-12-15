@@ -48,7 +48,7 @@ export function stage(parts: readonly HTMLElement[]): Promise<void> {
 /** after a patch (morph writes the markup's attributes), the parts still on their way are kept out of reach again */
 export function keepHeld(box: Element): void {
   const now = performance.now();
-  for (const el of box.children) { const t = due.get(el); if (t !== undefined && t > now) el.setAttribute('inert', ''); }
+  for (const el of box.children) { const t = due.get(el); if (t === undefined) continue; if (t > now) el.setAttribute('inert', ''); else { due.delete(el); el.removeAttribute('inert'); } }   /* arrived: never held again */
 }
 /** what a part is, as far as arriving goes: a part with this signature already on screen has arrived */
 export const signature = (el: Element): string => [el.tagName, el.getAttribute('data-kit'), el.getAttribute('data-kind'), el.getAttribute('data-ob'), el.getAttribute('data-key'),

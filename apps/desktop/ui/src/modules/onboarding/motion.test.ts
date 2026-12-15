@@ -304,3 +304,18 @@ describe('story: the Sessions part\'s steps (clip O-M6b)', () => {
     } finally { mode.reduced = false; }
   });
 });
+
+describe('story: a step that has arrived takes the pointer, whatever the engine does with animations', () => {
+  it('the step it leaves is gone on the timer even when its fade never finishes (WebKitGTK), and never takes the pointer meanwhile', () => {
+    const slot = document.createElement('div'); document.body.append(slot);
+    const old = document.createElement('div'); old.className = 'ss-new__canvas'; old.innerHTML = '<div class="k7-logomark"><boopis-logo></boopis-logo></div><button>Add a project</button>';
+    const fresh = document.createElement('div'); fresh.className = 'ss-new__canvas'; fresh.innerHTML = '<div class="k7-logomark"><boopis-logo></boopis-logo></div><div class="k7-block"><button>Use Auto-accept edits</button></div>';
+    for (const l of [old, fresh]) { const g = l.querySelector('boopis-logo') as HTMLElement; g.getBoundingClientRect = () => ({ left: 100, top: 100, width: 44, height: 44, right: 144, bottom: 144, x: 100, y: 100, toJSON: () => ({}) }) as DOMRect; box(l, 600); }
+    slot.append(old);
+    stepCanvas(old, fresh, slot);   /* the stub's animations have no \`finished\`: they never end */
+    expect(old.style.pointerEvents).toBe('none');
+    vi.advanceTimersByTime(120);
+    expect(old.isConnected, 'removed on the timer').toBe(false);
+    expect([...slot.querySelectorAll('[inert]')], 'nothing of the new step is held').toEqual([]);
+  });
+});

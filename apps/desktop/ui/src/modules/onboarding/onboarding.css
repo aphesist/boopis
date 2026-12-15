@@ -56,7 +56,8 @@
 .hx-ob__setup { display: flex; flex-direction: column; gap: var(--sp-2); align-self: flex-start; width: min(100%, var(--bubble-max)); margin-top: var(--gap-s); }
 /* the hand-off (O-M8): the boopis bot born where the oo mark stood, over everything until it travels to its chat's head (motion.ts) */
 /* the Sessions part's step it leaves, as a picture where it stood while the next comes in (motion.ts stepCanvas) */
-.hx-ob-ghost { position: fixed; box-sizing: border-box; margin: 0; pointer-events: none; }
+.hx-ob-ghost, .hx-ob-ghost * { pointer-events: none !important; }
+.hx-ob-ghost { position: fixed; box-sizing: border-box; margin: 0; }
 .hx-ob-born { position: fixed; z-index: var(--z-palette); display: grid; place-items: center; pointer-events: none; }
 /* O-M6b: the app opens round the speaker; the page's ground is the app's own from that frame (motion.ts openApp) */
 .hx-first-run[data-opening] .k7-setup { background: none; }

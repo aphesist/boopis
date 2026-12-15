@@ -155,7 +155,7 @@ function dipAcross(to: HTMLElement, from: Speaker, layer: HTMLElement): number {
   layer.append(ghost);
   const out = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: edge, easing: 'linear', fill: 'forwards' });
   const gone = (): void => { ghost.remove(); };
-  if (out.finished) out.finished.then(gone, gone); else later(edge, gone);
+  out.finished?.then(gone, gone); later(edge, gone);   /* the timer always releases it; the event only sooner (WebKitGTK may never finish it) */
   const whole = edge + gap + edge;
   to.animate([{ opacity: 0 }, { opacity: 0, offset: (edge + gap) / whole }, { opacity: 1 }], { duration: whole, easing: 'linear' });
   return whole;
@@ -169,7 +169,7 @@ const NO_CANVAS = '#hx-view-session.is-active[data-drawn]';
     blank frame shows between them), then the app opens round the speaker. Where the app is already up (Change models) it fades at once */
 export function openApp(root: HTMLElement, o: { /** the first run's Sessions part is next: mark A is waited for this long (ms), not a hold, so a canvas drawn
     as its data comes is still landed on (the passage is never a cut to an app that is already there) */ markWait?: number } = {}): void {
-  root.setAttribute('inert', '');
+  root.setAttribute('inert', ''); root.style.pointerEvents = 'none';   /* never over the app's controls, whatever an engine does with inert */
   const app = document.getElementById('hx-app');
   let done = false;
   const once = (f: () => void): void => { if (!done) { done = true; f(); } };
@@ -250,12 +250,12 @@ export function stepCanvas(old: HTMLElement, fresh: HTMLElement, slot: HTMLEleme
   to.replaceWith(from);
   /* the old step, as a picture where it stood: never wired, never read, gone once faded */
   old.setAttribute('aria-hidden', 'true'); old.setAttribute('inert', ''); old.classList.add('hx-ob-ghost');
-  old.style.cssText = `left:${String(box.left)}px;top:${String(box.top)}px;width:${String(box.width)}px;height:${String(box.height)}px`;
+  old.style.cssText = `left:${String(box.left)}px;top:${String(box.top)}px;width:${String(box.width)}px;height:${String(box.height)}px;pointer-events:none`;
   slot.append(fresh);
   const red = reducedMotion(), edge = dur('--dur-dip-edge', fresh), gap = dur('--dur-dip-gap', fresh), out = dur('--dur-1', fresh);
   const fade = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: red ? edge : out, easing: red ? 'linear' : ease('--ease-out', fresh), fill: 'forwards' });
   const gone = (): void => { old.remove(); };
-  if (fade.finished) fade.finished.then(gone, gone); else later(red ? edge : out, gone);
+  fade.finished?.then(gone, gone); later(red ? edge : out, gone);   /* the timer always removes the picture; the event only sooner */
   if (red) {
     const whole = edge + gap + edge;
     fresh.animate([{ opacity: 0 }, { opacity: 0, offset: (edge + gap) / whole }, { opacity: 1 }], { duration: whole, easing: 'linear' });
