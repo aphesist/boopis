@@ -4,6 +4,33 @@ use serde_json::{Value, json};
 
 use super::{CONTAINER, HERE, HostKey, IMAGE, Key, Record, install, preferred};
 
+impl Record {
+    /// Where `name` works and what it keeps: `{place, uses_default, project, waiting_for}`. A bot with no entry works on this
+    /// computer; `waiting_for` is the place it goes to once that can take bots (null when it waits for none).
+    #[must_use]
+    pub fn bot_view(&self, name: &str, runtime: bool) -> Value {
+        let a = self.bots.get(name).cloned().unwrap_or_default();
+        let place = if a.place.is_empty() { HERE } else { &a.place };
+        json!({
+            "place": place,
+            // a bot shows "Uses the default" only while it really works where the default is
+            "uses_default": a.follows_default && place == self.default_place(runtime),
+            "project": a.project.as_ref().filter(|_| place == CONTAINER),
+            "waiting_for": a.waiting,
+        })
+    }
+
+    /// The bots that wait for `place` to take bots, by name.
+    #[must_use]
+    pub fn waiting_for(&self, place: &str) -> Vec<String> {
+        self.bots
+            .iter()
+            .filter(|(_, a)| a.waiting.as_deref() == Some(place))
+            .map(|(n, _)| n.clone())
+            .collect()
+    }
+}
+
 /// What the container place is on this computer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContainerState {
@@ -134,6 +161,7 @@ pub fn view(
     );
     for p in &mut out {
         p["default"] = json!(p["id"] == default.as_str());
+        p["waiting"] = json!(record.waiting_for(p["id"].as_str().unwrap_or_default()));
     }
     out
 }

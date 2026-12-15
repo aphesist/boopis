@@ -235,7 +235,11 @@ pub fn production(
     app: tauri::AppHandle,
     limits: &Limits,
 ) -> Arc<Places> {
-    let sink = Arc::new(move |e| {
+    let sink = Arc::new(move |e: super::PlaceChangedEvent| {
+        // a place that takes bots now takes the bots that waited for it
+        if matches!(e.state.as_str(), "ready" | "ok") {
+            super::adopt::waiting::settle_soon(&app);
+        }
         if let Err(err) = tauri_specta::Event::emit(&e, &app) {
             tracing::debug!(error = %err, "could not tell the windows a place changed");
         }

@@ -1841,9 +1841,8 @@ pub struct BotPrepared {
     pub problems: Vec<String>,
 }
 
-/// Give the bot `name` what its home needs (ADR-0042): the plugins boopis manages, its configuration (the Governed switch of
-/// its record among it) and its seat in groups. `fresh` is a bot made just now (its skills for another OS are switched off).
-/// The UI calls it after it makes, restores or changes a bot.
+/// Give the bot `name` what its home needs (ADR-0042; `fresh`: made just now), after it is made, restored or changed; bots that
+/// waited for a place that takes bots now go there (`places::adopt::waiting`).
 #[tauri::command]
 #[specta::specta]
 pub async fn bots_prepare(
@@ -1853,6 +1852,7 @@ pub async fn bots_prepare(
 ) -> std::result::Result<BotPrepared, HostError> {
     let layout = bots_layout(&state);
     let done = state.bots.prepare(&layout, &name, fresh).await?;
+    crate::places::adopt::waiting::settle(&state).await;
     Ok(BotPrepared {
         changed: done.changed(),
         problems: done.problems,

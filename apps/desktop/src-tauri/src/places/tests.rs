@@ -569,4 +569,5 @@ mod setup_cancel;
 mod tunnel;
 #[cfg(unix)]
 mod tunnel_guard;
+mod waiting;
 mod yours;

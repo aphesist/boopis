@@ -1,15 +1,16 @@
 //! Where a bot made just now works.
 
-use super::{Assignment, CONTAINER, HERE, Record, Server, assign, container};
+use super::{Assignment, CONTAINER, HERE, IMAGE, Record, Server, assign, container};
 
 mod moves;
+pub mod waiting;
 use crate::bots::{Engine, Layout};
 use crate::error::Result;
 pub use moves::{Moved, bots_on, check_move, move_all, still_on};
 use std::path::Path;
 
-/// A bot made just now works where new bots work (this computer when that cannot take it), written once, marked as using
-/// the default. The main bot keeps its own. Returns a problem line only when its place could not be written.
+/// A bot made just now works where new bots work, written once, marked as using the default; while that place cannot take it
+/// (a container without its image) it works on this computer and waits for it. The main bot keeps its own.
 pub async fn adopt_default(
     engine: &dyn Engine,
     layout: &Layout,
@@ -23,22 +24,25 @@ pub async fn adopt_default(
     if record.bots.contains_key(name) {
         return None;
     }
-    let runtime = containers.runtime().await.answering().is_some();
-    let want = record.default_place(runtime).to_owned();
-    let ready = match want.as_str() {
-        HERE => true,
-        CONTAINER => runtime,
-        id => record.server(id).is_some_and(Server::takes_bots),
+    let runtime = containers.runtime().await.answering();
+    let want = record.default_place(runtime.is_some()).to_owned();
+    let ready = match (want.as_str(), &runtime) {
+        (HERE, _) => true,
+        // a container takes bots once its image is here: the engine's own start of one gives a pull two minutes
+        (CONTAINER, Some(rt)) => containers.has_image(rt, IMAGE).await,
+        (CONTAINER, None) => false,
+        (id, _) => record.server(id).is_some_and(Server::takes_bots),
     };
     if !ready {
-        tracing::info!(bot = %name, place = %want, "a new bot works on this computer: its place was not ready");
+        tracing::info!(bot = %name, place = %want, "a new bot works on this computer until its place is ready");
     }
     let target = if ready { want.as_str() } else { HERE };
     let done = if target == HERE {
         Record::update(&layout.root, |r| {
             r.bots.entry(name.to_owned()).or_insert_with(|| Assignment {
                 place: HERE.to_owned(),
-                follows_default: want == HERE,
+                follows_default: true,
+                waiting: (want != HERE).then(|| want.clone()),
                 ..Assignment::default()
             });
             Ok(())
