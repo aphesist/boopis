@@ -31,7 +31,7 @@
   <img src=".github/readme/boopis-installer.svg" alt="A terminal running the boopis installer: the banner with six bots, a download, a checked hash, and a box that says boopis is ready." width="640">
 </p>
 
-> boopis is under construction. The latest release, `v0.1.10`, is a pre-release from November 2026. This page describes the current source: the bots' computers, the rules list and the first run with the boopis bot came after that release and are not in one yet. Linux is where boopis is developed and tested; [Platforms and status](#platforms-and-status) says what the rest does.
+> boopis is under construction. The latest release, `v0.1.10`, is a pre-release from November 2026. This page describes the current source: the bots' computers, the rules list, the first run with the boopis bot, feedforward and questions that wait in the reply came after that release and are not in one yet. Linux is where boopis is developed and tested; [Platforms and status](#platforms-and-status) says what the rest does.
 
 ## Meet the bots
 
@@ -180,6 +180,8 @@ Underneath runs the governance, published separately as [contraprova](https://gi
 The measured results are contraprova's; read them there. An ungoverned mode runs the one model you choose, with the same ledger. A bot can be governed too, wherever it works.
 
 Also in a session:
+- **Feedforward.** The agent reads your draft while you type and marks what is ambiguous, missing or assumed. Open a mark to pick a reading or type your own, or leave it. The answers go with the message, so the reply starts from what you meant and nobody has to ask back. The draft is read by the cheapest fast model of the provider the message goes to. On by default.
+- **Questions that wait in the reply.** When a governed session's agent needs something from you, it asks inside its reply and waits there for 60 seconds. Answer, and it goes on with your answer in the same reply. Say nothing, and it goes on with its guess, marked "(my guess)". The question stays as a card, and a late answer reaches it as one correction, not a second reply. Bots never do this: a bot asks only where your rules say it must, and waits for you.
 - **Forms.** When the agent needs a key, a choice, a sign-in or a permission, it asks with a card and you answer in place. A secret goes to the keychain and never to the agent.
 - **Connectors and the store.** One store for skills, connectors (MCP servers), plugins and mods, each marked by how much it was checked, with what it reaches shown before you install. Any other MCP server works too.
 - **Claude Code mods and formats.** Claude Code skills, plugins, hooks, commands, subagents and MCP servers load unchanged, as do several other agents' formats ([`docs/COMPAT.md`](docs/COMPAT.md), [`docs/MODS.md`](docs/MODS.md)).
