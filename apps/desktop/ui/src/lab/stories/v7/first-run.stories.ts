@@ -33,12 +33,12 @@ const DRAFTS: ReadonlySet<LaterFeature> = new Set(['drafts']);
 const found = (): ProviderState[] => providerStates(FOUND);
 const ollama = (): ProviderState[] => providerStates({ 'ollama.local': OLLAMA }).filter((s) => s.way === 'ollama.local');
 /* the lab has no engine: the reader's answer for Try it's draft is this fixture, in the shape `feedforward.read` returns */
-const READ: ReadResult = { rev: 1, stale: false, level: null, route: { provider: 'anthropic', model: 'claude-haiku-4-5' }, assumptions: [{ id: 'a1', text: 'the helpers in billing/' }], marks: [
-  { id: 'm1', at: 9, text: 'the billing helpers', kind: 'scope', reading: 'Read as', question: '', options: [], guess: '', free: false },
+const READ: ReadResult = { rev: 1, stale: false, level: null, route: { provider: 'anthropic', model: 'claude-haiku-4-5' }, assumptions: [], marks: [
+  { id: 'm1', at: 9, text: 'the billing helpers', kind: 'scope', reading: 'I read', question: 'I read “the billing helpers” as', options: [{ value: 'billing', label: 'the helpers in billing/', desc: '' }], guess: 'billing', free: true },
   { id: 'm2', at: 33, text: 'ship it', kind: 'action', reading: 'I read', question: 'I read “ship it” as', options: [{ value: 'pr', label: 'Open a pull request', desc: '' }, { value: 'merge', label: 'Merge it into main', desc: '' }, { value: 'commit', label: 'Commit, don’t push', desc: '' }], guess: 'pr', free: true }
 ] };
 /* Try it live: the draft typed in (about 1.7 s), the pause, and the read */
-const onLive = async (root: HTMLElement): Promise<void> => { await onTry(root); await wait(3000); };
+const onLive = async (root: HTMLElement): Promise<void> => { await onTry(root); await wait(4200); };
 /* a press on a mark of the typed draft, then a pick in its reading */
 const pickOn = async (root: HTMLElement, mark: number, value: string): Promise<void> => { root.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')[mark]?.click(); await wait(300); if (value) await press(document.body, '.k7-menu[data-floating] [data-value="' + value + '"]'); };
 const reads = (r: () => Promise<ReadResult>): Partial<FirstRunOptions> => ({ reader: () => Promise.resolve({ model: true, read: (req) => r().then((x) => ({ ...x, rev: req.rev })) }) });

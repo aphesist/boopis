@@ -24,7 +24,7 @@ export function keepReading(on: boolean): void { saveFeedforward({ ...loadFeedfo
 export function recordedRead(req: ReadRequest): ReadResult {
   const at = (w: string): number => req.draft.indexOf(w);
   const marks = [
-    { id: 'rec-helpers', at: at('the billing helpers'), text: 'the billing helpers', kind: 'scope', reading: 'I read', question: 'I read “the billing helpers” as', options: [{ value: 'billing', label: 'the helpers in billing/', desc: '' }], guess: 'billing', free: false },
+    { id: 'rec-helpers', at: at('the billing helpers'), text: 'the billing helpers', kind: 'scope', reading: 'I read', question: 'I read “the billing helpers” as', options: [{ value: 'billing', label: 'the helpers in billing/', desc: '' }], guess: 'billing', free: true },
     { id: 'rec-ship', at: at('ship it'), text: 'ship it', kind: 'action', reading: 'I read', question: 'I read “ship it” as', options: [{ value: 'pr', label: 'Open a pull request', desc: '' }, { value: 'merge', label: 'Merge it into main', desc: '' }, { value: 'commit', label: 'Commit, don’t push', desc: '' }], guess: 'pr', free: true }
   ].filter((m) => m.at >= 0);
   return { rev: req.rev, stale: false, level: null, assumptions: [], marks };

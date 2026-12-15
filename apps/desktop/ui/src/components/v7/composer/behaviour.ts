@@ -171,6 +171,8 @@ export function composerMarks(c: HTMLElement, find: (text: string) => readonly C
   }
   /* the caret is put back only while the text has the focus: a selection set in an editable text takes the focus there (Esc left) */
   const caret = t.contains(document.activeElement) ? caretAt(t) : -1;
+  /* a mark the text did not have draws in (the Mark's entrance); one that only moved with the text, or was drawn again, does not */
+  const had = new Set(have.map((el) => el.textContent ?? ''));
   for (const el of have) el.replaceWith(...el.childNodes);
   t.normalize();
   for (const w of [...want].reverse()) {
@@ -179,6 +181,7 @@ export function composerMarks(c: HTMLElement, find: (text: string) => readonly C
     const r = document.createRange(); r.setStart(run.node, w.at - run.from); r.setEnd(run.node, w.at - run.from + w.text.length);
     const span = document.createElement('span');
     span.className = 'k7-mark'; span.setAttribute('data-kit', 'Mark'); span.setAttribute('data-mark-kind', 'feedforward'); span.setAttribute('data-mark', w.chosen ? 'chosen' : 'shown'); span.setAttribute('data-ff', w.kind ?? '');
+    if (!had.has(w.text)) { span.setAttribute('data-mark-new', ''); span.addEventListener('animationend', () => { span.removeAttribute('data-mark-new'); }, { once: true }); }
     if (t.getAttribute('contenteditable') === 'false') { span.tabIndex = 0; span.setAttribute('role', 'button'); span.setAttribute('aria-haspopup', 'menu'); }   /* read only: each mark a stop of its own */
     r.surroundContents(span);
   }

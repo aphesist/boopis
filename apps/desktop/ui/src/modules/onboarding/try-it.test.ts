@@ -5,7 +5,7 @@ import { kit } from '@boopis/ui';
 import { runFirstRun } from './setup';
 import { TRY_DRAFT } from './try-it';
 import type { TryReader } from './try-it';
-import { liveTry, readerWithin, TYPE_MS } from './try-live';
+import { liveTry, PAUSE_MS, readerWithin, START_MS, TYPE_MS } from './try-live';
 import type { ReadRequest } from '../../data/feedforward-types';
 import { setProvider } from '../../data';
 import type { DataProvider } from '../../data';
@@ -44,7 +44,7 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
     press('[data-setup="use"]'); await flush();
   };
   const text = (): HTMLElement => document.querySelector<HTMLElement>('[data-fr-try] .k7-composer__text')!;
-  const settle = (): Promise<void> => tick(TYPE_MS * (TRY_DRAFT.length + 2) + 1200);
+  const settle = (): Promise<void> => tick(START_MS + PAUSE_MS + TYPE_MS * (TRY_DRAFT.length + 2) + 1200);
   const marks = (): (string | null)[][] => [...document.querySelectorAll('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')].map((m) => [m.textContent, m.getAttribute('data-mark')]);
   it('types the draft in at a reading pace, reads it once typed, and any mark opens its menu; a pick turns it solid and says what travels', async () => {
     const reqs: ReadRequest[] = [];
@@ -52,6 +52,7 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
     expect(title()).toBe('One thing boopis does differently');
     expect(document.querySelector('.k7-setup__skip')?.textContent?.trim(), 'Skip setup, as on every setup page (board O-P04a)').toBe('Skip setup');
     expect(document.querySelectorAll('[data-fr-try] [data-plus], [data-fr-try] [data-mic], [data-fr-try] [data-send]').length, 'the composer as drawn').toBe(3);
+    await tick(START_MS + 200);
     const typed = text().textContent ?? '';
     expect(typed.length, 'typed in, not there at once').toBeGreaterThan(0);
     expect(typed.length).toBeLessThan(TRY_DRAFT.length);
@@ -127,6 +128,23 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
     first.focus();
     first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await tick(50);
     expect(document.querySelector('.k7-menu[data-floating]')?.textContent).toContain('I read “the billing helpers” as');
+  });
+  it('the recording: its first mark draws in as the writing reaches it; nothing opens by itself; the first mark offers its reading and Something else, and a pick there only changes the line', async () => {
+    await toTry(() => Promise.resolve({ model: false, read: (req) => Promise.resolve(answer(req)) }));
+    await tick(START_MS + TYPE_MS * 30 + 900);
+    expect(text().textContent?.length, 'still writing').toBeLessThan(TRY_DRAFT.length);
+    expect(marks().map((m) => m[0]), 'the first mark, as the writing reached it').toEqual(['the billing helpers']);
+    expect(document.querySelector('[data-fr-try] [data-mark-new]'), 'it draws in').not.toBeNull();
+    await settle();
+    expect(marks().map((m) => m[0])).toEqual(['the billing helpers', 'ship it']);
+    expect(document.querySelector('.k7-menu[data-floating]'), 'nothing open until a press').toBeNull();
+    document.querySelector<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')!.click(); await tick(50);
+    const menu = document.querySelector<HTMLElement>('.k7-menu[data-floating]')!;
+    expect(menu.querySelector('[aria-checked="true"]')?.textContent).toContain('the helpers in billing/');
+    expect(menu.textContent).toContain('Something else…');
+    menu.querySelector<HTMLElement>('[data-value="billing"]')!.click(); await flush();
+    expect(title(), 'a pick on what was assumed stays on the example').toBe('One thing boopis does differently');
+    expect(document.querySelector('[data-fr-try]')?.textContent).toContain('Sent with it: the helpers in billing/');
   });
   it('a live read that stops working after the first says so', async () => {
     let n = 0;

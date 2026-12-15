@@ -295,7 +295,7 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     press('[data-setup="use"]'); await flush();
     expect(title()).toBe('One thing boopis does differently');
     expect(document.querySelector('[data-kit~="Notice"]')?.textContent).toContain('Recorded example.');
-    await tick(2600);   /* the recording typed in, then read */
+    await tick(4000);   /* the recording typed in (with its pause), then read */
     document.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')[1]?.click(); await tick(50);
     document.querySelector<HTMLElement>('.k7-menu[data-floating] [data-value="pr"]')?.click(); await flush();
     expect(title()).toBe('Keep reading your drafts?');

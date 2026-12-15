@@ -20,4 +20,16 @@ describe('scene: Composer, read only', () => {
     marks[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true }));
     expect(asked).toEqual(['the billing helpers', 'ship it', 'ship it', 'the billing helpers']);
   });
+  it('a mark the text did not have draws in; one that is drawn again, or moves with the text, does not', () => {
+    document.body.replaceChildren();
+    const c = kit.composer({ kind: 'session', text: 'ship it now' });
+    document.body.append(c);
+    const t = c.querySelector<HTMLElement>('.k7-composer__text') as HTMLElement;
+    kit.composerMarks(t, (s) => [{ at: s.indexOf('ship it'), text: 'ship it' }]);
+    expect(t.querySelector('[data-kit~="Mark"]')?.hasAttribute('data-mark-new')).toBe(true);
+    t.querySelector('[data-kit~="Mark"]')?.removeAttribute('data-mark-new');
+    t.insertBefore(document.createTextNode('please '), t.firstChild);
+    kit.composerMarks(t, (s) => [{ at: s.indexOf('ship it'), text: 'ship it' }, { at: s.indexOf('now'), text: 'now' }]);
+    expect([...t.querySelectorAll('[data-kit~="Mark"]')].map((m) => [m.textContent, m.hasAttribute('data-mark-new')])).toEqual([['ship it', false], ['now', true]]);
+  });
 });
