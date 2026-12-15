@@ -152,7 +152,6 @@
     "apps/desktop/ui/src/modules/bots/own-rules.ts": 1,
     "apps/desktop/ui/src/modules/cards/types.ts": 3,
     "apps/desktop/ui/src/modules/chat/refs.ts": 1,
-    "apps/desktop/ui/src/modules/onboarding/ledger.ts": 2,
     "apps/desktop/ui/src/modules/onboarding/model.ts": 1,
     "apps/desktop/ui/src/modules/session/feedforward.ts": 1,
     "apps/desktop/ui/src/modules/shell/keymap.ts": 1,
