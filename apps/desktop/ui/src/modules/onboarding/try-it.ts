@@ -49,6 +49,12 @@ export function noteInPlace(root: HTMLElement, r: TryRead, reduced: boolean): vo
   const ease = getComputedStyle(root).getPropertyValue('--ease-out').trim();
   if (!reduced && typeof now.animate === 'function') now.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs('--dur-2', 200), ...(ease ? { easing: ease } : {}) });
 }
+/** the person answered a reading: the page's way on, the primary "Continue", takes "Skip the example"'s place (the same size and place) */
+export function wayOn(root: HTMLElement): void {
+  const skip = root.querySelector('.k7-setup__acts [data-setup="skip-try"]');
+  const stage = document.createElement('div'); stage.innerHTML = kit.html.button({ label: 'Continue', variant: 'primary', attrs: { 'data-setup': 'continue' } });
+  if (skip && stage.firstElementChild) skip.replaceWith(stage.firstElementChild);
+}
 /** Try it's page: the example and its reading, then (`ask0`) the question of keeping it on, naming the model that read it (`reader`) */
 export function tryPage(ask0: boolean, r: TryRead | undefined, reader = ''): Omit<SetupPageOpts, 'windowParts' | 'skip'> {
   const { comp, note } = parts(ask0, r);
