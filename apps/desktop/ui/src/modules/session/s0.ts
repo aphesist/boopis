@@ -105,39 +105,40 @@ export interface LaunchActions {
   firstRun?(what: FirstRunAct, value: string): void;
 }
 /** what the first run's buttons on the canvas do: how careful, a pick, a suggestion, the hand-off's two, and O-X01's three */
-type FirstRunAct = 'careful' | 'pick' | 'suggest' | 'bots' | 'later' | 'pickup' | 'again' | 'finish';
+type FirstRunAct = 'careful' | 'pick' | 'suggest' | 'bots' | 'later' | 'pickup' | 'again' | 'finish' | 'nofolder';
 /** O-S04's three ways to start, as the board writes them */
 export const FIRST_ASKS: readonly string[] = ['Explain how this project is laid out', 'Find and fix one failing test', 'Review the last 3 commits'];
 /** the first run's step on the canvas: its heading, the launch row's first selectors, and what follows them (ob3-screens.js careful, ready, handoff) */
 function firstRunHTML(v: LaunchView, sel: (o: Parameters<typeof kit.html.selectorItem>[0], act0: string) => string): { hello: string; lede?: string; row: string; after: string } | null {
   const f = v.firstRun;
   /* O-S01: S41's no-folder canvas with the board's line (Import sessions is not built, so it is not shown: REPASS rule 2) */
-  if (f?.step === 'folder' && v.folder === null) return { hello: NO_FOLDER, lede: FOLDER_LEDE, row: kit.html.button({ label: 'Add a project', variant: 'primary', icon: 'folder', attrs: { 'data-launch': 'folder' } }), after: '' };
+  const next = '';
+  /* the folder is optional (owner, 15 Dec): Not now goes on at once, and the mark goes on by itself after a while */
+  if (f?.step === 'folder' && v.folder === null) return { hello: NO_FOLDER, lede: FOLDER_LEDE, row: kit.html.button({ label: 'Add a project', variant: 'primary', icon: 'folder', attrs: { 'data-launch': 'folder' } }) + kit.html.button({ label: 'Not now', attrs: { 'data-first': 'nofolder' } }), after: '' };
   /* O-X01: a part left open in an earlier launch asks first; Finish later leaves the canvas plain until the next launch */
   if (f?.step === 'resume') {
     const b = (label: string, act: string, variant?: 'primary' | 'ghost'): string => kit.html.button({ label, size: 32, ...(variant ? { variant } : {}), attrs: { 'data-first': act } });
     return { hello: 'Pick up where we left off?', ...(f.lede ? { lede: f.lede } : {}), row: '', after: '<div class="ss-new__resume">' + (f.lines?.length ? receipts(f.lines) : '') + '<div class="ss-new__pair">' + b('Pick up', 'pickup', 'primary') + b('Start again', 'again') + '</div>' + b('Finish later', 'finish', 'ghost') + '</div>' };
   }
-  if (!f || v.folder === null || v.model === null) return null;
-  const folder = sel({ label: 'Folder', value: v.folder, icon: 'folder' }, 'folder');
+  if (!f) return null;
+  const folder = v.folder === null ? '' : sel({ label: 'Folder', value: v.folder, icon: 'folder' }, 'folder');   /* the walk goes on with no folder */
   const work = v.worktree ? sel({ label: 'Workspace', value: 'New worktree', icon: 'fork' }, 'worktree') : '';
-  const model = sel({ label: 'Model', value: shortName(v.model) || v.model, leadHTML: markHTML(v.model, { size: 14, label: false }) }, 'model');
+  const model = v.model === null ? '' : sel({ label: 'Model', value: shortName(v.model) || v.model, leadHTML: markHTML(v.model, { size: 14, label: false }) }, 'model');
   if (f.step === 'careful') {
     const rows = CAREFUL_STEPS.map((st) => kit.html.optionRow({ variant: 'question', label: CAREFUL[st].name, meaning: CAREFUL[st].meaning, chosen: st === v.careful, value: st, ...(st === DEFAULT_CAREFUL ? { tag: 'recommended' } : {}), attrs: { role: 'radio', 'data-first-careful': st } })).join('');
     return {
       hello: 'How careful should sessions be?', row: folder + work + model,
-      after: kit.html.block({ body: '<div class="ss-new__rows" role="radiogroup" aria-label="How careful">' + rows + '</div><div class="ss-new__foot">' + kit.html.button({ label: 'Use ' + CAREFUL[v.careful].name, variant: 'primary', size: 28, attrs: { 'data-first': 'careful', 'data-value': v.careful } }) + '<span class="k7-type-xs ss-new__note">Change it in Settings, Sessions</span></div>', attrs: { 'data-first-q': 'careful' } })
+      after: kit.html.block({ body: '<div class="ss-new__rows" role="radiogroup" aria-label="How careful">' + rows + '</div><div class="ss-new__foot">' + kit.html.button({ label: 'Use ' + CAREFUL[v.careful].name, variant: 'primary', size: 28, attrs: { 'data-first': 'careful', 'data-value': v.careful } }) + '<span class="k7-type-xs ss-new__note">Change it in Settings, Sessions</span></div>', attrs: { 'data-first-q': 'careful' } }) + next
     };
   }
   if (f.step === 'ready') {
-    return { hello: 'You’re set. What’s first?', row: '', after: '<div class="ss-new__asks" role="group" aria-label="Ways to start">' + FIRST_ASKS.map((a) => kit.html.chip({ label: a, variant: 'answer', attrs: { 'data-first': 'suggest', 'data-value': a } })).join('') + '</div>' };
+    return { hello: 'You’re set. What’s first?', row: '', after: (v.folder === null ? '' : '<div class="ss-new__asks" role="group" aria-label="Ways to start">' + FIRST_ASKS.map((a) => kit.html.chip({ label: a, variant: 'answer', attrs: { 'data-first': 'suggest', 'data-value': a } })).join('') + '</div>') + next };
   }
-  const later = kit.html.button({ label: 'Later', size: 32, attrs: { 'data-first': 'later' } });
-  return {
+  return {   /* no Later on the hand-off (owner, 15 Dec): the bots' part always follows */
     hello: 'One more thing: your bots', row: '',
     after: '<p class="k7-type-s ss-new__say">A bot of mine takes it from here, in the Bots tab. It has my eyes.</p>' +
-      (f.count != null ? '<div class="ss-new__auto"><span class="k7-type-s ss-new__note" role="status" data-first-count="' + String(f.count) + '">Opening Bots in ' + String(f.count) + ' s</span>' + later + '</div>'
-        : '<div class="ss-new__pair">' + kit.html.button({ label: 'Meet your bots', variant: 'primary', size: 32, attrs: { 'data-first': 'bots' } }) + later + '</div>')
+      (f.count != null ? '<div class="ss-new__auto"><span class="k7-type-s ss-new__note" role="status" data-first-count="' + String(f.count) + '">Opening Bots in ' + String(f.count) + ' s</span></div>'
+        : '<div class="ss-new__pair">' + kit.html.button({ label: 'Meet your bots', variant: 'primary', size: 32, attrs: { 'data-first': 'bots' } }) + '</div>')
   };
 }
 /** S37: what the canvas says when no model is signed in, and the labs it offers first (each by a model of its family, for its mark) */
@@ -161,7 +162,7 @@ export function launchCanvas(v: LaunchView, act: LaunchActions): HTMLElement {
       (v.effort !== null && v.model !== null ? sel({ label: 'Effort', value: v.effort, ticks: { of: 5, on: v.effortTicks } }, 'effort') : '') +
       sel({ label: 'How careful', value: CAREFUL[v.careful].name + (v.fellBack ? ', no trusted gate' : ''), icon: 'shield', attrs: { 'data-step': v.careful, ...(v.fellBack ? { 'data-tip': 'Starts Supervised until this project has a trusted gate.' } : {}) } }, 'careful');   /* a launch that differs from the setting says why in its value (QA B7) */
   /* the first run's step: "You're set" keeps the whole row (O-S04), how careful the row up to the model (O-S03), the hand-off none */
-  const row = !first ? full : first.hello.startsWith('You’re set') ? full : first.row;
+  const row = !first ? full : first.hello.startsWith('You’re set') && v.folder !== null && v.model !== null ? full : first.row;
   const waiting = v.waiting.length
     ? '<div class="ss-new__wait">' + kit.html.sectionHead({ title: 'Waiting on you', count: String(v.waiting.length) }) +
       v.waiting.map((w) => kit.html.listRow({ variant: 'compact', title: w.title, sub: w.sub, needs: true, count: w.word, ...(w.model ? { model: w.model } : {}), attrs: { 'data-open': w.id, role: 'button', tabindex: '0', 'aria-selected': null } })).join('') + '</div>'

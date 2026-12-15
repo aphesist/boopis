@@ -86,12 +86,13 @@ describe('scene: the boopis bot\'s chat before the hand-off', () => {
     expect(box.querySelector('[data-kit~="Bubble"]')?.textContent).toBe('Hi again. Same eyes, now with a body.');
     expect(box.querySelector('[data-ob="greet"]')).toBeTruthy();
   });
-  it('a Bots tab opened first takes the hand-off\'s place: the canvas has no hand-off once the bot is met', () => {
+  it('the bot met on an earlier launch (the owner\'s profile): the hand-off still comes after Ready', () => {
     withBots(); startParts(false); writeLedger({ sessions: 'ready' });
     handoffClock.due = true;
-    expect(firstRunStep(V, { count: 3 })).toEqual({ step: 'handoff', count: 3 });
     meetBoopis();
-    expect(firstRunStep(V, { count: 3 })).toEqual({ step: 'ready' });
+    expect(firstRunStep(V, { count: 3 })).toEqual({ step: 'handoff', count: 3 });
+    writeLedger({ bots: 'later' });
+    expect(firstRunStep(V, { count: 3 }), 'put off on an earlier launch: still').toEqual({ step: 'handoff', count: 3 });
   });
 });
 
@@ -102,7 +103,7 @@ describe('scene: the hand-off', () => {
     const screen = mountNew(root, { actions: { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined }, send: () => true, redraw: () => { screen.show(last); } });
     return { root, show: () => { last = V; screen.show(V); } };
   };
-  it('Ready stands, the countdown runs with Later, the mark becomes the bot and the Bots tab opens by itself on its chat', async () => {
+  it('Ready stands a beat, the hand-off counts down with no Later, the mark becomes the bot and Bots opens by itself', async () => {
     vi.useFakeTimers();
     withBots(); startParts(false); writeLedger({ sessions: 'ready' });
     const seen: string[] = [];
@@ -112,24 +113,55 @@ describe('scene: the hand-off', () => {
       expect(c.root.querySelector('.ss-new__h')?.textContent).toBe('You’re set. What’s first?');
       await vi.advanceTimersByTimeAsync(3000);
       expect(c.root.querySelector('.ss-new__h')?.textContent).toBe('One more thing: your bots');
-      expect(c.root.querySelector('[data-first="later"]'), 'Later is there from the line to the switch').toBeTruthy();
-      expect(seen).toEqual([]);
+      expect(c.root.querySelector('[data-first="later"]'), 'no way out on the hand-off').toBeNull();
       await vi.advanceTimersByTimeAsync(3000);
       expect(seen).toEqual(['bots:handoff', 'select:boopis']);
       expect(metBoopis()).toBe(true);
       expect(ledger().sessions).toBe('done');
     } finally { for (const f of offs) f(); }
   });
-  it('Later at the hand-off goes back to Ready and leaves the bot unmet: the Bots tab\'s first open starts from the morph (O-X04)', async () => {
+  it('the bot already met: Ready still hands over, with no second birth, and Bots opens on the chat where it stands', async () => {
+    vi.useFakeTimers();
+    withBots(); startParts(false); writeLedger({ sessions: 'ready', bots: 'later' }); meetBoopis();
+    const seen: string[] = [];
+    const offs = [on('hx:onboarding-bots', () => { seen.push('rebirth'); }), on('hx:bot-select', (d) => { seen.push('select:' + d.id); })];
+    try {
+      const c = canvas(); c.show();
+      await vi.advanceTimersByTimeAsync(6500);
+      expect(seen).toEqual(['select:boopis']);
+      expect(ledger()).toEqual({ sessions: 'done', bots: 'todo' });
+    } finally { for (const f of offs) f(); }
+  });
+  it('a live redraw while Ready stands does not cancel the hand-off', async () => {
     vi.useFakeTimers();
     withBots(); startParts(false); writeLedger({ sessions: 'ready' });
     const c = canvas(); c.show();
-    await vi.advanceTimersByTimeAsync(3000);
-    c.root.querySelector<HTMLElement>('[data-first="later"]')?.click();
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(ledger().bots).toBe('later');
-    expect(metBoopis()).toBe(false);
-    expect(c.root.querySelector('.ss-new__h')?.textContent).toBe('You’re set. What’s first?');
+    await vi.advanceTimersByTimeAsync(1500);
+    c.show(); c.show();   /* the provider's updates */
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(c.root.querySelector('.ss-new__h')?.textContent).toBe('One more thing: your bots');
+  });
+});
+
+describe('scene: how careful takes every row (the owner on WebKitGTK: "can\'t click here")', () => {
+  it('with a live-like launch that reads its setting once, each row picked is shown chosen, the button follows, and Use keeps it', () => {
+    const base = boardFirstRunBots(false)(createMockProvider()), asked: string[] = [];
+    setProvider({ ...base, sessionControls: { ...base.sessionControls, setCareful: (st: string) => { asked.push(st); return Promise.resolve(null); } } } as typeof base);
+    startParts(false);
+    const root = document.createElement('section'); document.body.append(root);
+    const V0: LaunchView = { ...V, careful: 'supervised', fellBack: true };
+    const screen = mountNew(root, { actions: { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined }, send: () => true, redraw: () => { screen.show(V0); } });
+    screen.show(V0);
+    const names: Record<string, string> = { supervised: 'Supervised', auto_edits: 'Auto-accept edits', auto: 'Auto', full: 'Full access' };
+    for (const st of ['auto_edits', 'auto', 'full', 'supervised']) {
+      root.querySelector<HTMLElement>('[data-first-careful="' + st + '"]')?.click();
+      expect(root.querySelector('[data-first-careful][aria-checked="true"]')?.getAttribute('data-first-careful'), st).toBe(st);
+      expect(root.querySelector('[data-first="careful"]')?.textContent?.trim()).toBe('Use ' + names[st]);
+    }
+    root.querySelector<HTMLElement>('[data-first-careful="auto"]')?.click();
+    root.querySelector<HTMLElement>('[data-first="careful"]')?.click();
+    expect(ledger().sessions).toBe('ready');
+    expect(asked.at(-1)).toBe('auto');
   });
 });
 

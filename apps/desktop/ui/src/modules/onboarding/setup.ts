@@ -184,7 +184,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
 
     const leave = (): void => {
       stopSignin(); detach(); useFormsHost(null); live?.stop(); live = null; left = true;
-      if (!opts.autostart && !opts.returning) { markSetup(putOff ? 'started' : skipping ? 'skipped' : 'none'); startParts(skipping || putOff); }   /* O-X03 changes neither: what setup and the parts said stands */
+      if (!opts.autostart && !opts.returning) { markSetup(putOff ? 'started' : skipping ? 'skipped' : 'none'); startParts(putOff); }   /* Skip setup skips the pages left, never the Sessions part (owner, 15 Dec) */   /* O-X03 changes neither: what setup and the parts said stands */
       openApp(root, ledger().sessions === 'careful' || ledger().sessions === 'ready' ? { markWait: 6000 } : {});   /* every exit goes on to the Sessions part: the speaker waits for mark A (O01 (b)) */
       resolve();
     };

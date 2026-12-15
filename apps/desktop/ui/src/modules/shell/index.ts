@@ -134,7 +134,7 @@ function selectAll(e: KeyboardEvent): void {
 }
 
 function onKey(e: KeyboardEvent): void {
-  if (e.defaultPrevented || e.isComposing) return;
+  if (e.defaultPrevented || e.isComposing || document.getElementById('hx-app')?.hasAttribute('data-first-run')) return;   /* the first run's lock (onboarding/lock.ts): no shortcut leaves it */
   if (leaderActive() && leaderKey(e)) return;
   if (e.code === 'KeyA' && (isMac ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey && !typingIn(document.activeElement)) { selectAll(e); return; }
   const c = classifyKey(e, { isMac, typing: typingIn(document.activeElement), layerOpen: layerOpen() });

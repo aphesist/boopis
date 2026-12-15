@@ -279,14 +279,14 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     await flush();
     expect(document.querySelector('[data-kit~="Notice"]')?.textContent).toContain('No internet right now.');
   });
-  it('Skip setup runs the host\'s steps, puts the model off and skips the Sessions part', async () => {
+  it('Skip setup runs the host\'s steps, puts the model off and still goes on to the Sessions part (owner, 15 Dec)', async () => {
     const host = new ScriptedSetup([AT_MODELS, DONE]);
     void runFirstRun(host, document.body, { providers: providersHost(providerStates()), signins: signinsFor(), windowControls: controls });
     await flush();
     press('[data-setup="skip"]'); await flush();
     expect(host.answers.at(-1)).toEqual({ form_id: 'setup.ladder', cancelled: false, values: { choice: 'later' }, secrets: {} });
     expect(document.querySelector('.hx-first-run')).toBeNull();
-    expect(ledger().sessions).toBe('skipped');
+    expect(ledger().sessions).toBe('careful');
   });
   it('Try it shows only with `drafts`, after the model, and its reading opens the question of keeping it on', async () => {
     void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, later: new Set(['drafts']) });
@@ -361,13 +361,13 @@ describe('scene: the ledger and the canvas', () => {
     c.querySelector<HTMLElement>('[data-first="careful"]')?.click();
     expect(seen).toEqual(['pick:supervised', 'careful:auto_edits']);
   });
-  it('"You\'re set" keeps the launch row and offers three ways to start; the hand-off counts down with Later', () => {
+  it('"You\'re set" keeps the launch row and offers three ways to start; the hand-off counts down with no Later (owner, 15 Dec)', () => {
     const r = launchCanvas({ ...V, firstRun: { step: 'ready' } }, { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined });
     expect(r.querySelectorAll('[data-first="suggest"]').length).toBe(3);
     expect(r.querySelector('[data-launch="careful"]')).toBeTruthy();
     const h = launchCanvas({ ...V, firstRun: { step: 'handoff', count: 3 } }, { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined });
     expect(h.textContent).toContain('Opening Bots in 3 s');
-    expect(h.querySelector('[data-first="later"]')).toBeTruthy();
+    expect(h.querySelector('[data-first="later"]')).toBeNull();
   });
   it('walks the canvas in order: a folder first (O-S01), how careful, Ready, then the hand-off once Ready has stood its while', () => {
     setProvider({ onboarding: { answer: () => Promise.resolve() } } as unknown as DataProvider);
@@ -385,7 +385,7 @@ describe('scene: the ledger and the canvas', () => {
       handoffClock.due = true;
       expect(firstRunStep(V, { count: 2 })).toEqual({ step: 'handoff', count: 2 });
       writeLedger({ bots: 'later' });
-      expect(firstRunStep(V, { count: 2 }), 'Later comes back to Ready, to type').toEqual({ step: 'ready' });
+      expect(firstRunStep(V, { count: 2 }), 'put off before: the hand-off still comes').toEqual({ step: 'handoff', count: 2 });
       writeLedger({ sessions: 'done' });
       expect(firstRunStep(V, { count: 2 })).toBeNull();
     } finally { handoffClock.due = false; }

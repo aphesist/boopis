@@ -73,3 +73,6 @@
 .hx-ob-room { flex: none; pointer-events: none; }
 /* O-X01's receipt in the boopis bot's chat: a little air round it, above the question */
 .hx-ob > .hx-fr__rcpts { margin-block: var(--sp-3); }
+
+/* the first run's lock (lock.ts): while the Sessions part plays the Sessions/Bots switch is not there; it comes in at the hand-off */
+#hx-app[data-first-run="sessions"] #hx-seg:not([data-shown]), #hx-app[data-first-run] #hx-rail [data-rail-tabs] { visibility: hidden; }
