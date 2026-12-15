@@ -5,10 +5,22 @@
    Archived group, who is replying); the approved boards themselves are stories/boards/. They run in v7's two themes, dark and light. */
 import type { AppCtx, ProviderSpec, State, Story } from '../../types';
 import { railRoster, railSettled } from '../../rail-fixtures';
+import { board12 } from '../../board-fixtures';
+import type { DataProvider } from '../../../data/provider';
 
 const st = (tags: State['tags'], provider: ProviderSpec, setup: (c: AppCtx) => Promise<void>, extra: Partial<State> = {}): State => ({ tags, app: { provider: { sessions: 'none', ...provider }, setup }, ...extra });   /* no session: its turns are v6 (w33/session-s0) */
 const MOCK = { url: '/v6/__index.html', note: 'the v6 mock has no v7 surfaces: the approved v7 boards are screens 11, 12 and 13 (ds-v7)' };
 const bots = async (c: AppCtx): Promise<void> => { c.hx.setState({ tab: 'bots' }); await c.wait(500); };
+/* the main bot's head (K02 A) on board 12's roster, which has boopis; `alone` keeps boopis only (O-B01) */
+const headIn = (open?: string) => async (c: AppCtx): Promise<void> => {
+  c.hx.setState({ tab: 'bots', left: 'open', right: 'closed' }); await c.wait(400);
+  if (open) { c.hx.emit('hx:bot-select', { id: open, from: 'lab' }); await c.wait(700); }
+};
+const alone = (p: DataProvider): DataProvider => {
+  const q = board12(p), snap = q.bots.snapshot();
+  return { ...q, bots: { ...q.bots, snapshot: () => ({ ...snap, bots: snap.bots.filter((b) => b.id === 'boopis') }) }, groups: { ...q.groups, snapshot: () => ({ groups: [], threads: {} }) } };
+};
+const HEAD = '#hx-list-bots .bt-rows > [data-variant="head"]';
 const pick = (id: string) => async (c: AppCtx): Promise<void> => { await bots(c); c.hx.emit('hx:bot-select', { id, from: 'lab' }); await c.wait(600); };
 const room = async (c: AppCtx): Promise<void> => { await bots(c); await c.click('.bt-group-rows > [data-kit~="ListRow"]'); await c.wait(700); };
 const rail = (open?: string) => async (c: AppCtx): Promise<void> => {
@@ -43,6 +55,12 @@ const sidebar: Story = {
     '120 bots, scrolling': st(['many', 'scroll'], { bots: 120 }, bots),
     'a row hovered': st(['hover'], {}, bots, { force: [{ sel: '#hx-list-bots .bt-rows > [data-kit~="ListRow"]:nth-of-type(3)', state: 'hover' }] }),
     'a row focused': st(['focus'], {}, bots, { force: [{ sel: '#hx-list-bots .bt-rows > [data-kit~="ListRow"]:nth-of-type(2)', state: 'focus' }] }),
+    'the boopis head at rest': st(['variant'], { patch: board12 }, headIn(), { note: 'the main bot at 44 over its name, no plate (boards K02-12, K02-11)' }),
+    'the boopis head hovered': st(['hover'], { patch: board12 }, headIn(), { force: [{ sel: HEAD, state: 'hover' }], note: 'the hover plate, the only plate the head shows: a square tile around the orb and its name' }),
+    'the boopis head focused': st(['focus'], { patch: board12 }, headIn(), { force: [{ sel: HEAD, state: 'focus' }], note: 'the focus ring on the tile, no fill' }),
+    'the boopis head current (its chat open)': st(['variant'], { patch: board12 }, headIn('boopis'), { note: 'no plate: board O-B01 draws the boopis chat open with the head bare' }),
+    'the boopis head current and hovered': st(['hover'], { patch: board12 }, headIn('boopis'), { force: [{ sel: HEAD, state: 'hover' }], note: 'the hover plate, as at rest' }),
+    'boopis alone, its chat open': st(['empty'], { patch: alone }, headIn('boopis'), { note: 'board O-B01: the sidebar with boopis alone, no plate' }),
     'the head: Sessions / Bots and New': st(['variant'], {}, async (c) => { await c.wait(300); }, { scope: '.hx-side__head' }),
     'the head, New hovered': st(['hover'], {}, async (c) => { await c.wait(300); }, { scope: '.hx-side__head', force: [{ sel: '#hx-btn-new', state: 'hover' }] }),
     'the foot: you, Store, Settings': st(['variant'], {}, async (c) => { await c.wait(300); }, { scope: '#hx-foot' }),
