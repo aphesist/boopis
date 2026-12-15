@@ -35,9 +35,8 @@ export const carefulCount = (name: string, n: number): string => 'Going on with 
 /** the walk's place, a thin line under the words: part `i` of TOUR_PARTS */
 export const progressHTML = (i: number): string => '<div class="hx-tour__progress">' + kit.html.progress({ value: (i + 1) / TOUR_PARTS, label: 'Getting started' }) + '</div>';
 
-/** the composer's beat shows what a mark is for, on Try it's own recorded composer (try-live.ts), in place of the session's: the example
-    written in, its marks, then its last mark opens its readings (the same menu), one is picked and the line says what travels with it.
-    Example only, nothing sent; `done` once it is all shown. Reduced motion: the same steps at the same times, with no motion of their own */
+/** the composer's beat shows what a mark is for on Try it's own recorded composer (try-live.ts): the draft, its marks, the last opening its
+    readings (the same menu) and one picked; example only, nothing sent; `done` once shown. Reduced motion: the same steps and times */
 export function showDraft(slot: HTMLElement, reduced: boolean, done: () => void): () => void {
   const live = liveTry({ recording: true, reduced, read: (req) => Promise.resolve(recordedRead(req)), first: () => undefined, picked: () => undefined });
   const own = [...slot.children] as HTMLElement[], timers: number[] = [], later = (ms: number, f: () => void): void => { timers.push(window.setTimeout(f, ms)); };
