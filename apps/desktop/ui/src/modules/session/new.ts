@@ -154,11 +154,13 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     if (!b) { endBeat(); beatAt = -1; return; }
     if (beatAt === tour.beat || handoffClock.hold || host.hidden === true) return;
     beatAt = tour.beat;
-    if (b.id === 'composer') clearDraft = showDraft(text(), reduced());   /* the setup's example, written in once and cleared with the beat */
+    const say = canvasSlot.querySelector<HTMLElement>('.ss-new__canvas[data-tour] .ss-new__say'), mine = tour.beat;
+    /* the composer's beat stands once its example has shown what a mark is for (tour.ts showDraft), the line's own time then does not count */
+    const shown = (): void => { if (beatAt === mine) beatTimer = window.setTimeout(nextBeat, tokenMs('--dur-hold', 1000)); };
+    if (b.id === 'composer') clearDraft = showDraft(composerSlot, reduced(), shown);
     if (b.id === 'list') clearDraft = showRows(document.getElementById('hx-list-session'), FIRST_ASKS, reduced());
     /* its line is written in as speech; the beat's time starts once it is all there */
-    const say = canvasSlot.querySelector<HTMLElement>('.ss-new__canvas[data-tour] .ss-new__say'), mine = tour.beat;
-    const stand = (): void => { if (beatAt === mine) beatTimer = window.setTimeout(nextBeat, beatMs(b)); };
+    const stand = (): void => { if (beatAt === mine && b.id !== 'composer') beatTimer = window.setTimeout(nextBeat, beatMs(b)); };
     if (say) { const stop = writeIn(say, b.line, reduced(), stand), was = clearDraft; clearDraft = () => { stop(); was(); }; } else stand();
   };
   canvasSlot.addEventListener('click', () => { if (beatAt >= 0) nextBeat(); });
@@ -167,7 +169,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     const at = c.getAttribute('data-tour'), box = (was ?? host).getBoundingClientRect(), gap = parseFloat(getComputedStyle(c).getPropertyValue('--sp-4')) || 16;
     const list = at === 'list' ? document.getElementById('hx-sidebar-list')?.getBoundingClientRect() : null, comp = at === 'composer' ? composerSlot.getBoundingClientRect() : null;
     if (list?.height) c.style.paddingTop = String(Math.max(0, list.top - box.top)) + 'px';
-    if (comp?.height) c.style.paddingBottom = String(Math.max(0, box.bottom - comp.top + gap)) + 'px';
+    if (comp?.height) { const hb = host.getBoundingClientRect(); c.style.bottom = String(Math.max(0, hb.bottom - comp.top + gap * 11)) + 'px'; }   /* above the composer, clear of the readings that open over its mark */
   };
   document.addEventListener('keydown', (e) => { if (beatAt >= 0 && !host.hidden && host.isConnected && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); nextBeat(); } });
   /* O-H01: as the hand-off's line comes, the mark looks over at the Bots tab with a blink, and back at you (the speaker's turn) */

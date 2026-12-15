@@ -40,10 +40,12 @@ describe('scene: the mark walks the person through Sessions', () => {
     expect(root.querySelector('.ss-new__canvas')?.getAttribute('data-tour')).toBe('list');
     await vi.advanceTimersByTimeAsync(whole(1));
     expect(h()).toBe('Say what should change'); expect(lit()).toBe('composer');
-    await vi.advanceTimersByTimeAsync(TRY_DRAFT.length * 35 + 100);
-    expect(root.querySelector('.k7-composer__text')?.textContent, 'the setup\'s example, written in').toBe(TRY_DRAFT);
-    await vi.advanceTimersByTimeAsync(whole(2));
-    expect(root.querySelector('.k7-composer__text')?.textContent, 'cleared').toBe('');
+    await vi.advanceTimersByTimeAsync(800 + TRY_DRAFT.length * TYPE_MS + 1500);
+    expect(root.querySelector('.hx-tour__try .k7-composer__text')?.textContent?.trim(), 'Try it\'s example, on its own composer').toBe(TRY_DRAFT);
+    expect(root.querySelector('.ss-new__composer [data-kit~="Composer"]:not(.hx-tour__try *)')?.closest('[hidden]'), 'the session\'s own composer stands aside').toBeTruthy();
+    for (let i = 0; i < 40 && h() === 'Say what should change'; i++) await vi.advanceTimersByTimeAsync(500);
+    expect(root.querySelector('.hx-tour__try'), 'gone with the beat').toBeNull();
+    expect(root.querySelector('.ss-new__composer [hidden]'), 'the session\'s composer back').toBeNull();
     expect(h()).toBe('Each session’s settings');
     expect(root.querySelector('.ss-new__launch')?.textContent).toContain('An example project');
     await vi.advanceTimersByTimeAsync(whole(3));
