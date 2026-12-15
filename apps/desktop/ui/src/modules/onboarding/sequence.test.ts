@@ -13,6 +13,8 @@ import type { LaunchView } from '../session/s0';
 import { botsPartShown, mountBotsPart, startBotsPart } from './bots';
 import { ledger, meetBoopis, metBoopis, setupMark, startParts, writeLedger } from './ledger';
 import { runFirstRun } from './setup';
+import { TRY_DRAFT } from './try-it';
+import { PAUSE_MS, START_MS, TYPE_MS } from './try-live';
 
 const tick = (ms = 0): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const flush = async (): Promise<void> => { for (let i = 0; i < 4; i++) await tick(100); };
@@ -21,7 +23,7 @@ const press = (sel: string): void => { document.querySelector<HTMLElement>(sel)?
 const V: LaunchView = { folder: 'boopis', model: 'claude-opus', effort: 'Default', effortTicks: 3, careful: 'auto_edits', fellBack: false, waiting: [] };
 /* the recording typed in and read, then one mark answered: the question of keeping it on follows (try-it.ts) */
 const readAndAnswer = async (): Promise<void> => {
-  await tick(2600);
+  await tick(START_MS + PAUSE_MS + TYPE_MS * (TRY_DRAFT.length + 2) + 1200);   /* the draft is written in first (try-live.ts) */
   document.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')[1]?.click(); await tick(50);
   document.querySelector<HTMLElement>('.k7-menu[data-floating] [data-value="pr"]')?.click(); await flush();
 };

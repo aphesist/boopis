@@ -61,5 +61,7 @@ export function askInPlace(root: HTMLElement, o: Omit<SetupPageOpts, 'windowPart
     const ease = getComputedStyle(root).getPropertyValue('--ease-out').trim();
     if (!reduced && typeof now.animate === 'function') now.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs('--dur-2', 200), ...(ease ? { easing: ease } : {}) });
   }
+  const logo = root.querySelector('.k7-setup:not(.k7-setup--out) [data-kit-part~="SetupMark"] boopis-logo');   /* the same speaker stays: it wears the new page's state, at rest at the question (O-P04c) */
+  if (o.markState) logo?.setAttribute('state', o.markState); else logo?.removeAttribute('state');
   root.querySelector('[data-fr-recorded]')?.remove();
 }
