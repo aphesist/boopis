@@ -39,6 +39,7 @@ export interface ReadingHost {
   /** the words answer the one blank that waits (blanks spec 4.1): nothing is read, nothing travels */ answersBlank(): boolean;
   /** the marks or the row changed: the composer draws its line again */ redraw(): void;
   /** the reader in place of the provider's (the first run's Try it watches its first answer) */ read?: (req: ReadRequest) => Promise<ReadResult>;
+  /** a recording replayed (the first run's Try it with no model): no model answers, nothing is governed, and it is read all the same */ recorded?: boolean;
 }
 
 export function composerReading(slot: HTMLElement, h: ReadingHost) {
@@ -46,10 +47,10 @@ export function composerReading(slot: HTMLElement, h: ReadingHost) {
   const value = (): string => h.text()?.textContent ?? '';
   const reader = makeReader({
     read: (req) => (h.read ? h.read(req) : data().feedforward.read(req)),
-    on: () => readsHere('sessions') && !h.answersBlank(),
-    answering: (t) => { const c = answeringFor(t, h.attachments()); return c ? { provider: c.provider, model: c.model } : null; },
+    on: () => (h.recorded || readsHere('sessions')) && !h.answersBlank(),
+    answering: (t) => { if (h.recorded) return { provider: '', model: '' }; const c = answeringFor(t, h.attachments()); return c ? { provider: c.provider, model: c.model } : null; },
     sessionId: () => h.sessionId() || null,
-    governed: () => data().details.governance.get().governed,
+    governed: () => !h.recorded && data().details.governance.get().governed,
     /* an input method composes, or a list is open: no read now (section 4) */
     busy: () => composing || !!document.querySelector('.k7-menu[data-floating]'),
     changed: () => { if (frame) return; frame = requestAnimationFrame(() => { frame = 0; marks(); h.redraw(); }); }
@@ -63,6 +64,7 @@ export function composerReading(slot: HTMLElement, h: ReadingHost) {
 
   return {
     marks, typed,
+    /** the row as the reader holds it (what is assumed, quietly or not, and what the person picked) */ row: () => reader.row(),
     /** the line's hints: `first` (to whom it goes, what typing does) wins the start of the line; else what will be assumed */
     hints(first: string): { hint: string; hintEnd: string; shows: boolean } {
       const row = reader.row();
@@ -71,18 +73,20 @@ export function composerReading(slot: HTMLElement, h: ReadingHost) {
     },
     /** a mark's menu: the question, the options best first (the one in force checked), the cards' "Something else" Field where the
         reader takes a typed answer, and "Leave it as words" (section 9) */
-    open(anchor: HTMLElement, openOver: OpenOver, done: () => void): void {
+    open(anchor: HTMLElement, openOver: OpenOver, done: () => void, how: { plain?: boolean; typing?: boolean } = {}): void {
       const t = h.text(); if (!t || !t.contains(anchor)) return;
       const r = reader.at(offsetOf(t, anchor));
       if (!r) return;
       const title = r.question || r.reading + ' "' + r.text + '"';
       const own = r.chosen && !r.options.some((x) => x.value === r.value) ? r.value : '';
-      const foot = r.free ? kit.html.field({ id: 'ff-typed-' + r.id.replace(/[^\w-]/g, ''), label: 'Something else', value: own, attrs: { 'data-ff-typed': '' } }) : undefined;
+      const foot = r.free && (!how.plain || how.typing) ? kit.html.field({ id: 'ff-typed-' + r.id.replace(/[^\w-]/g, ''), label: 'Something else', value: own, attrs: { 'data-ff-typed': '' } }) : undefined;
       const after = (): void => { marks(); done(); };
       const menu = openOver(anchor, {
         label: title, place: 'above', align: 'start', attrs: v7Attrs(), ...(foot ? { foot } : {}),
-        entries: [{ heading: title }, ...r.options.map((x) => ({ label: x.label, value: x.value, desc: x.desc, checked: x.value === r.value, role: 'menuitemradio' })), '-', { label: 'Leave it as words', value: '__drop', icon: 'close' }, { heading: 'Dashed is my guess, solid your choice' }],
-        onSelect: (v) => { if (v === '__drop') { reader.drop(r.id); announce('Dropped ' + r.text); } else reader.choose(r.id, v); after(); }
+        entries: [{ heading: title }, ...r.options.map((x) => ({ label: x.label, value: x.value, desc: x.desc, checked: x.value === r.value, role: 'menuitemradio' })), '-',
+          /* plain (the first run's Try it, board O-P04b): the options, then Something else, which asks for the words in the same place */
+          ...(how.plain ? (r.free && !how.typing ? [{ label: 'Something else…', value: '__else', leadHTML: '<span class="k7-mrow__check" aria-hidden="true"></span>' }] : []) : [{ label: 'Leave it as words', value: '__drop', icon: 'close' }, { heading: 'Dashed is my guess, solid your choice' }])],
+        onSelect: (v) => { if (v === '__else') { requestAnimationFrame(() => { this.open(anchor, openOver, done, { plain: true, typing: true }); }); return; } if (v === '__drop') { reader.drop(r.id); announce('Dropped ' + r.text); } else reader.choose(r.id, v); after(); }
       });
       menu?.querySelector<HTMLInputElement>('[data-ff-typed]')?.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter') return;

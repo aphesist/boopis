@@ -28,7 +28,8 @@ export function readResultFrom(raw: unknown, rev: number): ReadResult {
   const assumptions: ReadAssumption[] = list(r['assumptions']).map(obj).filter((a): a is Record<string, unknown> => !!a && !!str(a['id']) && !!str(a['text'])).map((a) => ({ id: str(a['id']), text: str(a['text']) }));
   const lv = obj(r['level']);
   const level = lv && typeof lv['value'] === 'number' ? { value: lv['value'], why: str(lv['why']) } : null;
-  return { rev: typeof r['rev'] === 'number' ? r['rev'] : rev, stale: r['stale'] === true, marks, assumptions, level, ...(str(r['skipped']) ? { skipped: str(r['skipped']) } : {}) };
+  const route = obj(r['route']), via = route && str(route['provider']) && str(route['model']) ? { route: { provider: str(route['provider']), model: str(route['model']) } } : {};
+  return { rev: typeof r['rev'] === 'number' ? r['rev'] : rev, stale: r['stale'] === true, marks, assumptions, level, ...(str(r['skipped']) ? { skipped: str(r['skipped']) } : {}), ...via };
 }
 
 /** the reader: `plugin.boopis.feedforward.read`, with the engine's session id when it has one. The plugin picks among the models it
