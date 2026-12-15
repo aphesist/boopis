@@ -24,7 +24,7 @@ export interface LiveTryDeps {
 
 export function liveTry(d: LiveTryDeps): LiveTry {
   const node = document.createElement('div');
-  node.innerHTML = kit.html.composer({ kind: 'session', label: 'An example draft', hint: '', hintEnd: 'Nothing is sent', attrs: { 'data-fr-try': '', 'data-fr-live': '' } });
+  node.innerHTML = kit.html.composer({ kind: 'session', textOnly: true, label: 'An example draft', hint: '', hintEnd: 'Nothing is sent', attrs: { 'data-fr-try': '', 'data-fr-live': '' } });
   kit.wire(node);
   const text = (): HTMLElement | null => node.querySelector<HTMLElement>('.k7-composer__text');
   let answered = false, timer = 0, typing = false;
