@@ -1,5 +1,7 @@
 /* The kit's sweep (L-chat-1: kit/status-line, running tool rows) draws what the old background-position sweep drew, at 2x on a paused
    clock. Stills match exactly; in motion each sweep is held to a bound derived from the old frame (below), never a fixed number. */
+/* The words are plain text with a bright copy swept over them, so the two ways agree where a glyph covers its pixel whole; an edge
+   pixel blends twice (a(1-a) of the range at coverage a) and is drawn on the window's sub-pixel, so it is held to the frames' span */
 import { createRequire } from 'node:module';
 import { check } from './harness.mjs';
 import { googleFontsCss } from '../lab/serve.mjs';
@@ -12,12 +14,15 @@ const OLD = `.k7-shimmer { display: inline !important; position: static !importa
   background-image: linear-gradient(90deg, var(--text-dim) 0%, var(--text-dim) 40%, var(--text) 50%, var(--text-dim) 60%, var(--text-dim) 100%);
   background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; animation: k7-sweep-old var(--dur-shimmer) steps(60) infinite !important; }
 .k7-shimmer::before { content: none !important; }
+.k7-shimmer__glint { display: none !important; }
 @keyframes k7-sweep-old { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) {
   .k7-shimmer { background: none; -webkit-background-clip: border-box; background-clip: border-box; animation: none !important; color: var(--text-dim) !important; }
 }`;
 /* the old frame's band itself, unclipped by the text: what the bound is read from */
 const BAND = '.k7-shimmer { -webkit-background-clip: border-box !important; background-clip: border-box !important; }';
+/* the plain words, the sweep hidden: which pixels a glyph covers whole (its core: the farthest from the ground the words go) */
+const REST = '.k7-shimmer__glint { display: none !important; }';
 /* every looping animation (the sweep, the breath) paused at t; the orbs drift at random, so they are hidden. Returns how many were
    paused and each drawn sweep's box in device pixels */
 const freeze = (t) => {
@@ -43,17 +48,32 @@ const boundOf = (band, [x0, y0, x1, y1]) => {
   }
   return { step, bound: Math.ceil(step / 2) + 3 };
 };
-/* the largest difference inside each box, and outside every box */
-const diffs = (a, b, boxes) => {
-  const inBox = boxes.map(() => 0); let out = 0;
+/* the largest difference inside each box, and outside every box; with the rest frame, in a box: on a glyph's core (within 2 of the
+   farthest from the ground) less its a(1-a) share of the range, and each edge pixel's distance outside the span the box takes */
+const diffs = (a, b, boxes, rest) => {
+  const inBox = boxes.map(() => 0), edge = boxes.map(() => 0); let out = 0;
+  const span = boxes.map(([x0, y0, x1, y1]) => {
+    if (!rest) return null;
+    const ground = [0, 1, 2].map((c) => at(rest, x0, y0, c)), far = (img, x, y) => Math.max(...[0, 1, 2].map((c) => Math.abs(at(img, x, y, c) - ground[c])));
+    let core = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) core = Math.max(core, far(rest, x, y));
+    const lo = [0, 1, 2].map((c) => ground[c]), hi = [0, 1, 2].map((c) => ground[c]);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) for (const img of [a, b]) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], at(img, x, y, c)); hi[c] = Math.max(hi[c], at(img, x, y, c)); }
+    return { far, core, lo, hi, range: Math.max(...[0, 1, 2].map((c) => hi[c] - lo[c])) };
+  });
   for (let y = 0; y < a.height; y++) for (let x = 0; x < a.width; x++) {
     let d = 0;
     for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(at(a, x, y, c) - at(b, x, y, c)));
     if (!d) continue;
     const i = boxes.findIndex(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1);
-    if (i < 0) out = Math.max(out, d); else inBox[i] = Math.max(inBox[i], d);
+    if (i < 0) { out = Math.max(out, d); continue; }
+    const sp = span[i];
+    const cov = sp ? sp.far(rest, x, y) / sp.core : 1;
+    if (!sp) inBox[i] = Math.max(inBox[i], d);
+    else if (sp.far(rest, x, y) >= sp.core - 2) inBox[i] = Math.max(inBox[i], d - Math.ceil(cov * (1 - cov) * sp.range));
+    else for (let c = 0; c < 3; c++) edge[i] = Math.max(edge[i], sp.lo[c] - at(a, x, y, c), at(a, x, y, c) - sp.hi[c]);
   }
-  return { inBox, out };
+  return { inBox, edge, out };
 };
 
 export async function sweep(env) {
@@ -79,10 +99,15 @@ export async function sweep(env) {
       const seen = [];
       const shot = async () => { seen.push(await page.evaluate(freeze, c.t)); await page.waitForTimeout(150); return PNG.sync.read(await page.screenshot()); };
       const now = await shot();
+      /* the plain words: their own frame, not counted as a sweep's (the glint and its animations are gone in it) */
+      const restTag = await page.addStyleTag({ content: REST });
+      await page.evaluate(freeze, c.t); await page.waitForTimeout(150);
+      const rest = PNG.sync.read(await page.screenshot());
+      await restTag.evaluate((e) => e.remove());
       await page.addStyleTag({ content: OLD });
       const was = await shot();
       const boxes = seen[0].boxes.map((b) => onScreen(now, b)).filter(Boolean);
-      const d = diffs(now, was, boxes);
+      const d = diffs(now, was, boxes, c.still ? null : rest);
       if (c.still) {
         const max = Math.max(d.out, ...d.inBox);
         check('sweep', name + ' is the old still exactly', max === 0, { maxDiff: max });
@@ -90,10 +115,10 @@ export async function sweep(env) {
       }
       await page.addStyleTag({ content: BAND });
       const band = await shot();
-      const per = boxes.map((b, i) => ({ ...boundOf(band, b), max: d.inBox[i] }));
+      const per = boxes.map((b, i) => ({ ...boundOf(band, b), max: d.inBox[i], edge: d.edge[i] }));
       /* a motion case that paused nothing or drew no sweep on screen proves nothing (a renamed state, a row moved off screen) */
       const live = seen.every((x) => x.paused > 0 && x.boxes.some((b) => onScreen(now, b)));
-      check('sweep', name + ' is the old sweep within each sweep\'s derived bound', live && d.out === 0 && per.every((p) => p.max <= p.bound), { per, outside: d.out, live });
+      check('sweep', name + ' is the old sweep within each sweep\'s derived bound', live && d.out === 0 && per.every((p) => p.max <= p.bound && p.edge <= 0), { per, outside: d.out, live });
     } catch (e) {
       check('sweep', name, false, String(e.message).split('\n')[0]);
     } finally { await ctx.close(); }

@@ -57,7 +57,7 @@ export const showsBlock = (c: CouncilTurn): boolean => c.phase !== 'done' || !c.
 /** the council's Block while it runs, or where no member was reported (with "Ask again", when `again` is given) */
 export function councilBlock(c: CouncilTurn, o: { again?: (() => void) | undefined } = {}): HTMLElement {
   const w = councilWord(c), n = sitting(c);
-  const word = kit.html.statusWord({ text: w.text, tone: w.tone }).replace(/>([^<]*)<\/span>$/, w.live ? '><span class="k7-shimmer" data-live>$1</span></span>' : '>$1</span>');
+  const word = kit.html.statusWord({ text: w.text, tone: w.tone, live: w.live });
   const none = w.tone === 'red';
   const head = '<div class="k7-tool__head k7-text" data-council-head><b class="k7-tool__name" data-face="text">' + esc('Council · ' + plural(n, 'model', 'models')) + '</b><span class="k7-grow"></span>' + word +
     (none && o.again ? kit.html.button({ label: 'Ask again', variant: 'ghost', size: 28, attrs: { 'data-again': '' } }) : '') + '</div>';

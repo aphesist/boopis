@@ -11,8 +11,7 @@
 .k7-tool__head { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--ctl-s); font-size: var(--fs-s); line-height: var(--lh-m); color: var(--text-dim); min-width: 0; }
 .k7-tool__ic { color: var(--icon-quiet); }
 .k7-tool__name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 500; color: var(--text); letter-spacing: 0; }
-.k7-tool__name.k7-shimmer { color: transparent; }
-@media (prefers-reduced-motion: reduce) { .k7-tool__name.k7-shimmer { color: var(--text-dim); } }   /* the still sweep's rest colour: the name above outranks the kit's own reduced-motion rule, and a running member's name vanished */
+.k7-tool__name.k7-shimmer { color: var(--text-dim); }   /* the sweep's rest colour: the name above outranks the kit's own shimmer rule (status-line.css) */
 /* a name that is words (a model's): the row's own face and size, as a model is named in a Disclosure, a menu or an asker (6f) */
 .k7-tool__name[data-face="text"] { font-family: inherit; font-size: inherit; letter-spacing: inherit; }
 .k7-tool__target { flex: 0 1 auto; }
@@ -39,8 +38,7 @@
 .k7-btool__head { display: flex; align-items: center; gap: var(--gap-s); width: calc(100% + 2 * var(--gap-hair)); margin-inline: calc(-1 * var(--gap-hair)); padding-inline: var(--gap-hair); box-sizing: border-box; font-size: var(--fs-s); line-height: var(--lh-m); color: var(--text-dim); text-align: start; min-width: 0; border-radius: calc(var(--r-bubble) - var(--gap-row)); }
 .k7-btool__head:not([aria-expanded]) { cursor: default; }
 .k7-btool__name { flex: none; font-weight: 500; color: var(--text); }
-.k7-btool__name.k7-shimmer { color: transparent; }   /* a running bot tool's name sweeps: the colour above outranked the kit's shimmer and hid it (QA D3) */
-@media (prefers-reduced-motion: reduce) { .k7-btool__name.k7-shimmer { color: var(--text-dim); } }   /* the still sweep's rest colour, as the session row's */
+.k7-btool__name.k7-shimmer { color: var(--text-dim); }   /* a running bot tool's name sweeps: its rest colour, as the session row's (QA D3) */
 .k7-btool__target { flex: 0 1 auto; }
 .k7-btool__chev { transition: transform var(--dur-1) var(--ease-sharp); }
 .k7-btool[data-open] .k7-btool__chev { transform: rotate(90deg); }   /* open, the chevron points down (the boards' chevron-down) */

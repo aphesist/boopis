@@ -5,7 +5,7 @@ import { markHTML } from '../../model-mark';
 import type { ModelRef } from '../../model-mark';
 import { orbHtml } from '../../orb';
 import { kitStack } from '../avatar/avatar';
-import { attrs, cls, esc, kitAttrs } from '../util';
+import { attrs, esc, kitAttrs, shimmer } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
@@ -22,7 +22,7 @@ export function statusLine(o: StatusLineOpts): string {
     ? (o.members && o.members.length > 1 ? kitStack(o.members, 16, working ? { state: 'working' } : {}) : o.bot ? orbHtml(o.bot, { size: 16, live: working, mode: 'fixed', ...(working ? { state: 'working' } : {}) })   /* at rest it keeps the bot's own face (board 11: "Waiting for you" with the needs-you face) */ : '')
     : kind === 'session' ? '<span class="k7-status__mark"' + attrs({ 'data-pulse': working ? '' : null, 'data-live': working ? '' : null }) + '>' + markHTML(o.model ?? null, { size: 16, label: false }) + '</span>' : '';
   return '<div class="k7-status"' + kitAttrs('StatusLine', { 'data-kind': kind, 'data-working': working ? '' : null, role: o.inPill ? null : 'status', 'aria-live': o.inPill ? null : 'polite', ...(o.attrs ?? {}) }) + '>' + lead +
-    '<span class="' + cls('k7-status__phrase', working && 'k7-shimmer') + '"' + attrs({ 'data-live': working ? '' : null }) + '>' + esc(o.phrase) + '</span>' +
+    (working ? shimmer(esc(o.phrase), 'k7-status__phrase') : '<span class="k7-status__phrase">' + esc(o.phrase) + '</span>') +
     (o.count ? '<span class="k7-status__count k7-mono">' + esc(o.count) + '</span>' : '') + '</div>';
 }
 
@@ -31,7 +31,7 @@ export const contract = defineContract<StatusLineOpts>({
   name: 'StatusLine',
   folder: 'status-line',
   layer: 'inline',
-  summary: 'What is happening now, in one line with one shimmer: a bot\'s (its live orb), a session\'s (the answering model\'s mark, breathing), or the system\'s (the phrase alone).',
+  summary: 'What is happening now, in one line with one shimmer: a bot\'s (its live orb), a session\'s (the answering model\'s mark, breathing), or the system\'s (the phrase alone). The words are always plain text; the shimmer is a bright copy swept over them.',
   exports: ['statusLine'],
   props: {
     kind: 'bot (the default), session or system',
@@ -46,7 +46,7 @@ export const contract = defineContract<StatusLineOpts>({
   },
   events: [],
   states: ['data-kind', 'data-working'],
-  parts: ['k7-status__phrase', 'k7-status__mark'],
+  parts: ['k7-status__phrase', 'k7-status__mark', 'k7-shimmer__glint'],
   tokens: [
     '--dur-breathe', '--dur-shimmer', '--ease-io', '--fs-l', '--fs-s', '--fs-xs', '--gap-xs', '--lh-m', '--lh-s', '--sp-2', '--text', '--text-dim'
   ],

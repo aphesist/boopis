@@ -13,7 +13,7 @@
 @keyframes k7-orbit-disc { from { transform: scale(2); } }
 @keyframes k7-orbit-out { from { transform: none; opacity: 0; } }
 .k7-orbit__label { font-size: var(--fs-s); line-height: var(--lh-s); color: var(--text-dim); }
-.k7-orbit .k7-shimmer::before { animation-duration: var(--dur-orbit); }   /* the word's sweep keeps the orbit's beat (4.5) */
+.k7-orbit .k7-shimmer__glint, .k7-orbit .k7-shimmer__glint::before { animation-duration: var(--dur-orbit); animation-delay: calc(var(--dur-orbit) * -.25); }   /* the word's sweep keeps the orbit's beat (4.5) */
 /* reduced motion (R10): the ring stops where it is and the whole mark breathes, calm and never frozen */
 @media (prefers-reduced-motion: reduce) {
   .k7-orbit__mark { animation: k7-orbit-calm var(--dur-breathe) var(--ease-io) infinite; }

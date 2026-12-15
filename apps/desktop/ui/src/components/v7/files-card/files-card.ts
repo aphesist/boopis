@@ -23,7 +23,7 @@ export function filesCard(o: FilesCardOpts): string {
   if (o.check) {
     const c = o.check;
     return '<div class="k7-files k7-block"' + blockAttrs('FilesCard', { 'data-check': c.tone ?? 'neutral', 'data-open': '', ...(o.attrs ?? {}) }) + '>' +
-      '<div class="k7-files__head k7-text">' + glyph(c.icon ?? 'terminal') + '<span class="k7-files__name">' + esc(c.title) + '</span>' + (c.live ? statusWord({ text: c.word, tone: c.tone }).replace(/>([^<]*)<\/span>$/, '><span class="k7-shimmer" data-live>$1</span></span>') : statusWord({ text: c.word, tone: c.tone })) +
+      '<div class="k7-files__head k7-text">' + glyph(c.icon ?? 'terminal') + '<span class="k7-files__name">' + esc(c.title) + '</span>' + statusWord({ text: c.word, tone: c.tone, live: c.live }) +
       '<span class="k7-grow"></span>' + (o.action ? button({ label: o.action, variant: 'tint', size: 28, attrs: { 'data-files': '', ...(o.actionAttrs ?? {}) } }) : '') + '</div>' +
       (c.output ? well({ text: c.output, label: c.title + ' output' }) : '') +
       (o.files.length ? '<ul class="k7-files__list">' + o.files.map((f) => '<li class="k7-files__row k7-text"' + partAttrs('FileRow') + '>' + glyph('file') + '<span class="k7-ell k7-mono">' + esc(f.path) + '</span></li>').join('') + '</ul>' : '') +
