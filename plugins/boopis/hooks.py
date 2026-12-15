@@ -269,9 +269,7 @@ def pre_llm_call(**kw: Any) -> dict[str, Any] | None:
         label = "\n\n".join(x for x in notes if x) or None
         answer = _turn_answer(rt, state, label, kw)
         if readings is not None and (answer is None or answer.get("action") != "block"):
-            from .feedforward.commit import settle
-
-            settle(rt, state, readings, str(kw.get("turn_id") or ""))  # the turn runs with them: spent, on the ledger
+            _settle(rt, state, readings, str(kw.get("turn_id") or ""))
         return answer
     except Exception:  # noqa: BLE001
         _log.error("pre_llm_call failed closed", exc_info=True)
@@ -309,6 +307,16 @@ def _readings(rt: Runtime, session_id: str, user_message: str) -> Any:
     except Exception:  # noqa: BLE001 - feedforward fails quiet (docs/specs/feedforward.md section 8)
         _log.error("the committed readings could not be read", exc_info=True)
         return None
+
+
+def _settle(rt: Runtime, state: SessionState, readings: Any, turn_id: str) -> None:
+    """The turn runs with the readings: spent, on the ledger. Recording them never blocks the turn (logged)."""
+    try:
+        from .feedforward.commit import settle
+
+        settle(rt, state, readings, turn_id)
+    except Exception:  # noqa: BLE001 - feedforward fails quiet (docs/specs/feedforward.md section 8)
+        _log.error("the readings this turn runs with were not recorded", exc_info=True)
 
 
 def _claim(rt: Runtime, state: SessionState, bot: BotRules | None) -> str | None:

@@ -25,7 +25,7 @@ from typing import Any, cast
 
 DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "model-names.json"
 MAX_MODELS = 64  # a roster is a menu a person speaks from: more than this is a configuration mistake, not a menu
-_DATE = re.compile(r"[-_.]?(20\d{6}|\d{4})$")  # a date stamp at the end of an id (20251001, 0905)
+_DATE = re.compile(r"[-_.]?(20\d\d-\d\d-\d\d|20\d{6}|\d{4})$")  # a date stamp ending an id (2025-06-05, 20251001, 0905)
 
 
 @dataclass(frozen=True)
@@ -49,6 +49,26 @@ def slug_of(model: str) -> str:
     last = re.sub(r"\[[^\]]*\]$", "", last)
     stamped = _DATE.sub("", last)
     return stamped if re.search(r"[a-z]", stamped) else last
+
+
+def same_model(a: str, b: str) -> bool:
+    """Whether two ids name the same model today (the shared table's rule, the UI's ``sameModel``): the same slug, or
+    an alias and the id it points at. Empty names nothing."""
+    aliases = cast("Mapping[str, Any]", _names().get("aliases", {}))
+
+    def canon(model: str) -> str:
+        slug = slug_of(model)
+        info = aliases.get(slug) if slug != "about" else None
+        return str(cast("Mapping[str, Any]", info).get("pinned") or slug) if isinstance(info, Mapping) else slug
+
+    x, y = canon(a), canon(b)
+    return bool(x) and x == y
+
+
+def answered_by(provider: str, model: str, got_provider: str, got_model: str) -> bool:
+    """Whether an answer reported as ``got_provider``/``got_model`` came from the route ``provider``/``model``: the same
+    provider and the same model (:func:`same_model`). The engine reports the id that ran, often a dated one."""
+    return got_provider.strip().lower() == provider.strip().lower() and same_model(got_model, model)
 
 
 def _words(provider: str, slug: str) -> list[str]:

@@ -302,7 +302,7 @@ Feedforward uses design system v7's shared **dashed mark** primitive, being spec
 
 | Method | Params | Result |
 |---|---|---|
-| `feedforward.read` | `{session_id?, draft_id, rev, draft, cursor, prior?, context}` | `{rev, stale, marks, assumptions, level, route, cached, skipped?}` (section 3.1). Never an error for a model failure: `{marks: [], assumptions: [], skipped: "no_reader"|"failed"|"timeout"|"busy"|"too_long"|"budget"}` |
+| `feedforward.read` | `{session_id?, draft_id, rev, draft, cursor, prior?, context}` | `{rev, stale, marks, assumptions, level, route, cached, skipped?}` (section 3.1). Never an error for a model failure: `{marks: [], assumptions: [], skipped: "no_reader"|"failed"|"timeout"|"busy"|"too_long"|"budget"|"secret"}` |
 | `feedforward.commit` | `{session_id, draft_id, text, readings, assumptions}` | `{armed: boolean}`. Arms the next user turn of the session (120 s), injected by `pre_llm_call` (section 7) |
 
 Event: `feedforward.unused {draft_id}` (the commit lapsed or did not match). `describe.capabilities` gains `feedforward`. Ledger: `feedforward.set` (exists), `usage.recorded` with `purpose: "feedforward"`, the aside ledger (section 6.2). Plugin files: `plugins/boopis/feedforward/` (`read.py`, `commit.py`, `reader.md`, `feedforward.json`), `routes/cheapest.py` shared with the reviewer.
@@ -371,7 +371,17 @@ No open questions remain in this spec.
 
 Built: sections 2 to 8 in the plugin (`plugins/boopis/feedforward/`, `routes/cheapest.py`), and the session composer's side of sections 4, 5, 7 and 12 (`modules/session/feedforward.ts`, `reading.ts`, `host/live/feedforward.ts`). Where it differs from the text above:
 - The reader's route reaches the engine without the host: the plugin registers one auxiliary task per provider, `boopis_feedforward_<provider>`, with the chosen route as its defaults, again when the choice changes. A route the owner pins in `auxiliary.<task>` wins; the reader then sees another model answer and fails quietly.
-- 6.3's "three timeouts pause the route for two minutes" follows 6.1 and 11a instead: an hour.
+- 6.3's "three timeouts pause the route for two minutes" follows 6.1 and 11a instead: an hour (and any failure counts, see the next addendum).
 - A read's usage is recorded from the call's own result; `post_auxiliary_call` skips the reader's tasks, so nothing is counted twice either way.
 - The month budget is not checked before a read; a governed session's cap is.
 - Not built yet: bot chats and rooms (11), per-bot and per-room overrides and any Settings switch (12: the setting is stored and read, nothing draws it), the first-run live step (13), Smart taking the reading's level (10), the "Not read by the agent" note on `feedforward.unused`, and `context.last_turn` from the UI.
+
+## Addendum, 15 December 2026: after the review
+
+- Who answered: the engine reports the id that ran (`response.model`, often a dated or canonical id; `agent/plugin_llm.py` `_resolve_attribution`). A read is the route's when the provider is the same and the ids name the same model by the shared names table's rule (`governance/roster.py` `answered_by`, `same_model`: the UI's `sameModel`, with a date stamp dropped); the rules reviewer uses the same check.
+- The engine's fallback: when the reader's route fails, the engine may answer through another model (`auxiliary_client.py` `_ladder_provider_fallback`, then the main model). Its public plugin API has no switch to forbid that for a task, so such an answer is a failure of the route: no marks, it counts toward the pause, and its usage is priced by the model that answered.
+- 11a's pause counts any failure, not only timeouts (a rate limit, an auth or trust error, a malformed reply, another model's answer): `fast.failures_in_a_row` (3) in a row pause the route for `fast.slow_for_s`, quietly.
+- The draft must pass the redactor unchanged (the reviewer's, `rt.redactor()`): a draft it would change, or no redactor, is not read (`skipped: "secret"`); a redacted variant is never sent.
+- Recording the readings a turn runs with (`feedforward.set`) never blocks the turn: a failure is logged.
+- The "subscriptions" setting (`core/settings.ts`, `hx.v6.feedforward.subscriptions`) is stored and never read: reads on a subscription follow the fast rule only. No screen draws the feature's switch or any of its settings yet.
+

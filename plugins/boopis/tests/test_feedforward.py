@@ -94,13 +94,20 @@ class FakeLlm:
 @dataclass
 class Recorder:
     rows: list[tuple[str, int]] = field(default_factory=list)
+    priced: list[tuple[str, str]] = field(default_factory=list)
 
     def __call__(self, req: Request, route: Route, usage: Any, took: float) -> None:
         self.rows.append((req.draft_id, req.rev))
+        self.priced.append((route.provider, route.model))
 
 
-def env(llm: FakeLlm, route: Route | None = ROUTE, record: Recorder | None = None) -> Env:
-    return Env(llm=llm, route=lambda _p: route, task=lambda r: task_for(r.provider), record=record)
+def env(
+    llm: FakeLlm,
+    route: Route | None = ROUTE,
+    record: Recorder | None = None,
+    redact: Callable[[str], str] | None = lambda s: s,
+) -> Env:
+    return Env(llm=llm, route=lambda _p: route, task=lambda r: task_for(r.provider), record=record, redact=redact)
 
 
 def req(draft: str = DRAFT, rev: int = 1, draft_id: str = "d1", cursor: int | None = None, **kw: Any) -> Request:
@@ -377,7 +384,7 @@ def test_a_slow_route_is_skipped_for_an_hour_and_the_next_cheapest_reads() -> No
         speeds.note("anthropic", "claude-haiku-5-5", 3.0)
     got = choose(_book(), ROSTER, "anthropic", speeds, lambda p, m: False)
     assert got is not None and got.model == "claude-sonnet-5-5"
-    for _ in range(load()["fast"]["timeouts_in_a_row"]):
+    for _ in range(load()["fast"]["failures_in_a_row"]):
         speeds.note("anthropic", "claude-sonnet-5-5", None)
     got = choose(_book(), ROSTER, "anthropic", speeds, lambda p, m: False)
     assert got is not None and got.model == "claude-opus-5-5"
@@ -406,6 +413,58 @@ def test_each_provider_has_its_own_task_registered_with_its_route_once() -> None
         ("boopis_feedforward_openai_codex", "gpt-nano"),
     ]
     assert tasks.ensure(object(), Route("x", "y", 0.0)) is None  # an engine without the API: no reader
+
+
+def test_any_failure_in_a_row_pauses_the_route_quietly() -> None:
+    now = [0.0]
+    r = Reader(lambda: now[0])
+    route = Route("anthropic", "claude-haiku-5-5", 0.0)
+    llm = FakeLlm(raises=PermissionError("rate limited"))
+    for rev in range(1, int(load()["fast"]["failures_in_a_row"]) + 1):
+        assert r.read(req(rev=rev), env(llm, route=route))["skipped"] == "failed"
+    assert r.speeds.too_slow("anthropic", "claude-haiku-5-5")
+    got = choose(_book(), ROSTER, "anthropic", r.speeds, lambda p, m: False)
+    assert got is not None and got.model == "claude-sonnet-5-5"
+    r.clear()
+
+
+def test_a_dated_or_pinned_id_of_the_route_s_model_is_its_answer(reader: Reader) -> None:
+    rec = Recorder()
+    for rev, ran in enumerate(("claude-haiku-5-5-20260301", "claude-haiku-5-5[1m]", "anthropic/HAIKU"), start=1):
+        llm = FakeLlm(reply(mark("refactor")), route=("anthropic", ran))
+        got = reader.read(req(rev=rev, draft=DRAFT + " " * rev), env(llm, record=rec))
+        assert got["marks"] and "skipped" not in got, ran
+    assert rec.priced == [("anthropic", "haiku")] * 3  # priced by the route: the same model
+
+
+def test_an_answer_from_the_engine_s_fallback_is_a_failure_priced_by_the_model_that_ran(reader: Reader) -> None:
+    rec = Recorder()
+    for rev, (provider, model) in enumerate(
+        (("anthropic", "claude-opus-5-5"), ("openrouter", "haiku"), ("anthropic", "claude-haiku-5-6")), start=1
+    ):
+        llm = FakeLlm(reply(mark("refactor")), route=(provider, model))
+        got = reader.read(req(rev=rev, draft=DRAFT + " " * rev), env(llm, record=rec))
+        assert got["skipped"] == "failed" and got["marks"] == [], (provider, model)
+    assert rec.priced == [("anthropic", "claude-opus-5-5"), ("openrouter", "haiku"), ("anthropic", "claude-haiku-5-6")]
+    assert reader.speeds.too_slow("anthropic", "haiku")  # three in a row: the route pauses
+
+
+def test_a_draft_the_redactor_would_change_is_never_sent(reader: Reader) -> None:
+    llm = FakeLlm(reply(mark("refactor")))
+    secret = DRAFT + " sk-live-1234"
+
+    def redact(text: str) -> str:
+        return text.replace("sk-live-1234", "[redacted]")
+
+    assert reader.read(req(secret), env(llm, redact=redact))["skipped"] == "secret"
+    assert reader.read(req(secret, rev=2), env(llm, redact=None))["skipped"] == "secret"  # no redactor: nothing read
+
+    def broken(text: str) -> str:
+        raise RuntimeError("down")
+
+    assert reader.read(req(DRAFT, rev=3), env(llm, redact=broken))["skipped"] == "secret"
+    assert llm.calls == []
+    assert reader.read(req(DRAFT, rev=4), env(llm, redact=redact))["marks"]  # a clean draft is read
 
 
 # ---------------------------------------------------------------- 11: the prompt
@@ -544,6 +603,21 @@ def test_the_next_turn_that_holds_the_text_carries_the_block_once_and_the_ledger
         ("t1", "Tests: the project's gate command", "model"),
     ]
     assert sets[1]["decision"] == 'When done "ship it"' and all(s["draft_id"] == "d1" for s in sets)
+
+
+def test_readings_that_cannot_be_recorded_never_block_the_turn(
+    home: Path, project: Path, clean: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rt, ctx = _runtime(home, project)
+    _opened(rt, ctx)
+    rpc.handlers()["feedforward.commit"](COMMIT)
+
+    def broken(*_a: Any) -> None:
+        raise OSError("the ledger is full")
+
+    monkeypatch.setattr(ff_commit, "written", broken)
+    out = hooks.pre_llm_call(session_id=SID, model="claude-opus-5-5", user_message=DRAFT, turn_id="t1")
+    assert out is not None and out.get("action") != "block" and out["context"].endswith(GOLDEN)
 
 
 def test_the_block_joins_the_one_turn_exception_s_context(home: Path, project: Path, clean: None) -> None:

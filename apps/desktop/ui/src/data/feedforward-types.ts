@@ -18,7 +18,7 @@ export interface ReadRequest {
   /** the model that will answer this message: its provider is the reader's (never another) */ answering: { provider: string; model: string };
   governed: boolean;
 }
-/** `skipped` says why nothing was read (no reader, a failure, a timeout, busy, too long, the budget): the composer shows nothing for it */
+/** `skipped` says why nothing was read (no reader, a failure, a timeout, busy, too long, the budget, a secret): the composer shows nothing for it */
 export interface ReadResult {
   rev: number; stale: boolean; marks: readonly ReadMark[]; assumptions: readonly ReadAssumption[];
   level: { value: number; why: string } | null; skipped?: string;

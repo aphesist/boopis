@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any, cast
 
 from ..errors import InvalidParamsError
+from ..governance.roster import answered_by
 from ..util.log import get_logger
 from .data import instructions, load
 from .route import Route, Speeds, Tasks
@@ -343,6 +344,7 @@ class Env:
     task: Callable[[Route], str | None]  # its auxiliary task, registered
     record: Callable[[Request, Route, Any, float], None] | None = None  # usage of one call that ran
     stopped: Callable[[Request, Route], bool] | None = None  # the session's cost cap is reached
+    redact: Callable[[str], str] | None = None  # the redactor the draft must pass unchanged; None reads nothing
 
 
 def skipped(rev: int, reason: str, route: Route | None = None) -> dict[str, Any]:
@@ -439,6 +441,8 @@ class Reader:
         now = self.clock()
         if u16(req.draft) > int(load()["draft_max_chars"]):
             return skipped(req.rev, "too_long")
+        if not self._clean(req, env):
+            return skipped(req.rev, "secret")
         d = self._draft(req.draft_id, now)
         with self._lock:
             if req.rev < d.highest:
@@ -475,8 +479,7 @@ class Reader:
                 return skipped(req.rev, "budget", route)
             task = env.task(route)
         except Exception as exc:  # noqa: BLE001 - quiet: no marks
-            self._note(route, "failed", str(exc))
-            return skipped(req.rev, "failed", route)
+            return self._failed(req, route, "failed", str(exc))
         if task is None:
             return skipped(req.rev, "no_reader", route)
         nonce = secrets.token_hex(8)
@@ -497,31 +500,46 @@ class Reader:
                 purpose="feedforward",
                 temperature=0,
             )
-        except Exception as exc:  # noqa: BLE001 - quiet: no marks, never a toast
+        except Exception as exc:  # noqa: BLE001 - quiet: no marks, never a toast (a rate limit and a trust error too)
             timed_out = isinstance(exc, TimeoutError) or "timeout" in type(exc).__name__.lower()
-            if timed_out:
-                self.speeds.note(route.provider, route.model, None)
-            self._note(route, "timeout" if timed_out else "failed", type(exc).__name__)
-            return skipped(req.rev, "timeout" if timed_out else "failed", route)
+            return self._failed(req, route, "timeout" if timed_out else "failed", type(exc).__name__)
         took = self.clock() - started
-        self.speeds.note(route.provider, route.model, took)
         provider = str(getattr(result, "provider", "") or "")
         model = str(getattr(result, "model", "") or "")
-        try:
+        ours = answered_by(route.provider, route.model, provider, model)
+        try:  # the call ran: its tokens count, priced by the model that answered (the engine's fallback is not ours)
             if env.record is not None:
-                env.record(req, route, getattr(result, "usage", None), took)  # the call ran: its tokens count
+                ran = route if ours else Route(provider or route.provider, model or route.model, 0.0)
+                env.record(req, ran, getattr(result, "usage", None), took)
         except Exception:  # noqa: BLE001 - an unrecorded read is logged, never shown
             _log.error("a feedforward read's usage was not recorded", exc_info=True)
-        if provider != route.provider or model != route.model:
-            self._note(route, "failed", f"answered by {provider}/{model}")
-            return skipped(req.rev, "failed", route)
+        if not ours:  # the route failed and the engine answered with another model: no marks, the route counts it
+            return self._failed(req, route, "failed", f"answered by {provider}/{model}")
         try:
             answer = parse_reply(getattr(result, "parsed", None), req)
         except ReadFailure as exc:
-            self._note(route, exc.skipped, str(exc))
-            return skipped(req.rev, exc.skipped, route)
+            return self._failed(req, route, exc.skipped, str(exc))
+        self.speeds.note(route.provider, route.model, took)
         self._keep(key, answer, self.clock())
         return {"rev": req.rev, "stale": False, **answer, "route": route.wire, "cached": False}
+
+    @staticmethod
+    def _clean(req: Request, env: Env) -> bool:
+        """Whether the draft may leave the machine: the redactor leaves it as it is. A draft it would change, or no
+        redactor, is not read (a redacted variant is never sent)."""
+        if env.redact is None:
+            return False
+        try:
+            return env.redact(req.draft) == req.draft
+        except Exception:  # noqa: BLE001 - a redactor that fails reads nothing (fail closed, quiet)
+            _log.warning("the feedforward reader's redactor failed", exc_info=True)
+            return False
+
+    def _failed(self, req: Request, route: Route, what: str, why: str) -> dict[str, Any]:
+        """A read on ``route`` that gave no marks: it counts toward the route's pause (any failure), quietly."""
+        self.speeds.note(route.provider, route.model, None)
+        self._note(route, what, why)
+        return skipped(req.rev, what, route)
 
     def _note(self, route: Route, what: str, why: str) -> None:
         """One log line per route per ``log_every_s``: the UI says nothing per keystroke."""

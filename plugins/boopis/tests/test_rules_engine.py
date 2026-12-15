@@ -246,6 +246,13 @@ def test_a_reviewer_failure_holds_the_call_and_is_never_cached(fake: FakeLlm) ->
     assert len(fake.calls) == 2
 
 
+def test_a_dated_id_of_the_reviewer_s_model_is_its_answer() -> None:
+    rules = doc(OWNER_RULE, defaults=False)
+    llm = FakeLlm(yes={"r_mail"}, route=("gem", "flash-20260301"))
+    assert judge("mcp__mail__draft", {"to": "a@example.com"}, rules=rules, llm=llm).kind == "approve"
+    assert "r_mail" in judge("mcp__mail__draft", {"to": "a@x.com"}, rules=rules, llm=llm).rule_key
+
+
 def test_no_reviewer_set_up_holds_what_needs_one() -> None:
     rules = store.parse({"schema_version": 1, "rules": [OWNER_RULE]})
     d = judge("mcp__mail__draft", {"to": "a@example.com"}, rules=rules, llm=FakeLlm())
