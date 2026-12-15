@@ -34,6 +34,7 @@ export interface LiveTryDeps {
       marks come in under the same words) */
   first: (how: 'ok' | 'failed') => void;
   /** a mark was answered (or dropped) in its menu */ picked: () => void;
+  /** a reading changed that asks nothing more (what is assumed): the page's way on is offered */ touched?: () => void;
   reduced: boolean;
   /** the recording replayed from the start: the same typing and composer, its readings, a text that cannot be edited */ recording?: boolean;
   /** a read after the first failed (live): the page says so */ lost?: () => void;
@@ -110,7 +111,10 @@ export function liveTry(d: LiveTryDeps): LiveTry {
     return kit.openMenu(trigger, { ...o, attrs: { ...v7Attrs(), ...(o.attrs ?? {}), 'data-fr-live-menu': '' } });
   };
   /* a pick on a question moves to keeping it on (board O-P04c); a pick on what is assumed (a scope) only changes the line */
-  node.addEventListener('ui:mark', (e) => { const was = ff.row().answered.join('\n'); ff.open((e as CustomEvent<{ el: HTMLElement }>).detail.el, openOver, () => { drawLine(); if (ff.row().answered.join('\n') !== was) d.picked(); }, { plain: true }); });
+  node.addEventListener('ui:mark', (e) => {
+    const was = ff.row().answered.join('\n'), row = JSON.stringify(ff.row());
+    ff.open((e as CustomEvent<{ el: HTMLElement }>).detail.el, openOver, () => { drawLine(); if (ff.row().answered.join('\n') !== was) d.picked(); else if (JSON.stringify(ff.row()) !== row) d.touched?.(); }, { plain: true });
+  });
   /* nothing is sent in the first run: send and Enter keep the draft where it is, and the line says "Nothing is sent" */
   node.addEventListener('ui:send', (e) => { e.preventDefault(); });
   /* the person types their own: the typing stops, and their text is read as a session's is */
@@ -143,13 +147,13 @@ export function liveTry(d: LiveTryDeps): LiveTry {
 
 /** Try it on the app's reader: the written draft is asked for at once, and the writing waits at most `DECIDE_MS` (the entrance) for it:
     no reading decides the recording, marks or no answer yet decide live (the composer's read takes that answer); a later failure `failed`s */
-export function startLive(r: TryReader, reduced: boolean, on: { decided: (how: 'live' | 'recorded') => void; failed: () => void; picked: () => void; lost: () => void; route: (r: { provider: string; model: string }) => void }): LiveTry {
+export function startLive(r: TryReader, reduced: boolean, on: { decided: (how: 'live' | 'recorded') => void; failed: () => void; picked: () => void; touched: () => void; lost: () => void; route: (r: { provider: string; model: string }) => void }): LiveTry {
   const all = TRY_DRAFT + ' ';
   const askedAt = Date.now();
   let early: Promise<ReadResult> | null = r.answering && readsHere('sessions') ? r.read({ sessionId: null, draftId: 'try-first', rev: 1, draft: all, cursor: all.length, prior: [], answering: r.answering, governed: false }) : null;
   let taken = false;
   const live = liveTry({
-    reduced, held: true, picked: on.picked, lost: on.lost, route: on.route, askedAt: () => (taken ? askedAt : null),
+    reduced, held: true, picked: on.picked, touched: on.touched, lost: on.lost, route: on.route, askedAt: () => (taken ? askedAt : null),
     read: (req) => { const e = early; if (e && req.draft === all) { early = null; taken = true; return e.then((x) => ({ ...x, rev: req.rev })); } taken = false; return r.read(req); },
     first: (how) => { if (how === 'failed') on.failed(); }
   });

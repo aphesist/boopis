@@ -34,6 +34,9 @@
 @keyframes hx-fr-dip { from { opacity: 0; } }
 /* O-P04: the composer 40 over the scene's foot, the recorded example's Notice 8 under it, the reading's menu above its mark */
 .hx-fr__try { position: absolute; inset: 0; }
+/* the model's wait: one StatusLine centred under the lede, at the lede's size */
+.hx-fr__applying { display: flex; justify-content: center; }
+.hx-fr__applying > .k7-status { font-size: var(--fs-l); line-height: var(--lh-l); }
 .hx-fr__trycomp { position: absolute; left: 50%; bottom: calc(var(--sp-6) + var(--sp-2)); translate: -50% 0; width: min(var(--col-w), calc(100% - 2 * var(--sp-5))); display: flex; flex-direction: column; }
 .hx-fr__trycomp > [data-kit~="Notice"] { position: absolute; left: 0; right: 0; top: calc(100% + var(--sp-2)); }
 .hx-fr__try > [data-fr-reading] { position: absolute; z-index: 1; }

@@ -24,6 +24,8 @@ import './modules/dock';
 import './modules/mods';
 import { boot } from './modules/shell';
 import { syncV7Theme } from './modules/shell/chrome';
+import { launchWait, untilFirstView } from './modules/onboarding/launch';
+import { windowControls } from './host/window-controls';
 
 const log = logger('main');
 /* the theme's v7 ground on the window from the first frame the script draws, before the first run and the shell (owner test 1) */
@@ -51,6 +53,13 @@ let patchProvider: ((p: DataProvider) => DataProvider) | null = null;
 const connect = (): Promise<DataProvider> => (made ??= (async () => { const s = await selectProvider(), p = patchProvider ? patchProvider(s) : s; setProvider(p); await p.ready; return p; })().catch((e: unknown) => { made = null; throw e; }));
 const tryReader = async (): Promise<TryReader | null> => (await import('./modules/onboarding/try-reader')).firstReader(await connect());
 
+/* from the window's first frame to the app's first view there is never an empty one: past a short beat, the launch's status page stands
+   (the host's first look, an engine left by an earlier run started again, the link to it), saying what the host reports */
+const launch = inTauri() ? launchWait(document.body, windowControls()) : null;
+/* a first-run page that handed over stays over the app until its first frame (motion.ts openApp): the launch's page goes from under it */
+const covered = (): void => { if (document.querySelector('.hx-first-run:not([data-fr-launch])')) launch?.done(); };
+if (launch) void import('./host/setup-bridge').then((m) => m.tauriSetupBridge().onProgress(launch.progress)).catch(() => undefined);
+
 async function start(): Promise<void> {
   await orbs;
   /* the host's watchdog hears from the page from the start (host/heartbeat.ts); after it reloaded a dead or stuck page, the first beat brings its one notice */
@@ -63,6 +72,7 @@ async function start(): Promise<void> {
     await import('./host/engine-update-notice').then((m) => m.listenEngineUpdates(noticeWhenReady, () => { void runFirstRun(tauriSetupBridge(), document.body, { autostart: true }); })).catch((e: unknown) => { log.warn('engine update notices are not listened for', e); });
     const { knownGuided } = await import('./modules/onboarding/ledger');
     await runFirstRun(tauriSetupBridge(), document.body, { guided: knownGuided(), reader: tryReader });
+    covered();
   }
   if (__HX_TEST_API__ && !inTauri()) {
     /* the smoke's first run (e2e build only): the real module over a scripted host, so Skip can be pressed at every step */
@@ -81,12 +91,13 @@ async function start(): Promise<void> {
   if (inTauri()) {
     const [{ returningOf }, { runFirstRun }, { tauriSetupBridge }, { tauriProvidersBridge }] = await Promise.all([import('./modules/onboarding/returning'), import('./modules/onboarding/setup'), import('./host/setup-bridge'), import('./host/providers-bridge')]);
     const returning = await returningOf(provider, tauriProvidersBridge()).catch(() => null);
-    if (returning) await runFirstRun(tauriSetupBridge(), document.body, { returning, guided: !!provider.onboarding, reader: tryReader, ...(provider.info.later ? { later: provider.info.later } : {}) });
+    if (returning) { await runFirstRun(tauriSetupBridge(), document.body, { returning, guided: !!provider.onboarding, reader: tryReader, ...(provider.info.later ? { later: provider.info.later } : {}) }); covered(); }
   }
   /* the next first run's hello promises the boopis bot's part only when the provider has it (the host's onboarding-v1) */
   void import('./modules/onboarding/ledger').then((m) => { m.rememberGuided(!!provider.onboarding); }).catch(() => undefined);
   startGlance();
   tooltip.enable();
+  if (launch) untilFirstView(launch.done);
   boot();
   void import('./modules/onboarding/lock').then((m) => { m.installLock(); });   /* a relaunch on any tab comes back locked mid-way */
   /* the host paints the next launch's first frame in the theme chosen here (QA G6) */
@@ -101,6 +112,7 @@ async function start(): Promise<void> {
   }
 }
 start().catch((err: unknown) => {
+  launch?.done();
   log.error('the app failed to start', err);
   void import('./host/notice').then((m) => { m.showStartupFailure(err); });
 });
