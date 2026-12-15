@@ -6,7 +6,8 @@ import { GatewayClient } from '../gateway';
 import { createLiveProvider } from '../live-provider';
 import type { LiveProvider } from '../live-provider';
 import { FakeHost } from '../testing';
-import { readResultFrom } from './feedforward';
+import { enableDrafts, readResultFrom } from './feedforward';
+import type { LaterFeature } from '../../data/types';
 
 const SESSION = 'local-feedforward';
 const META = { governed: false, smart: false, model: '', assume: [] };
@@ -96,5 +97,20 @@ describe('the plugin\'s answer, as the composer reads it', () => {
   it('a malformed answer is no marks', () => {
     expect(readResultFrom('nope', 4)).toEqual({ rev: 4, stale: false, marks: [], assumptions: [], level: null, skipped: 'failed' });
     expect(readResultFrom({ rev: 4, stale: true, marks: [], assumptions: [], level: null }, 4).stale).toBe(true);
+  });
+});
+
+describe('drafts: granted by the plugin the app talks to', () => {
+  it('only when describe lists the reader; a describe that fails or does not answer grants nothing', async () => {
+    const later = new Set<LaterFeature>();
+    const calls: string[] = [];
+    expect(await enableDrafts((m) => { calls.push(m); return Promise.resolve({ capabilities: ['rules-v1', 'feedforward', 'feedforward.read'] }); }, later)).toBe(true);
+    expect(calls).toEqual(['describe']);
+    expect(later.has('drafts')).toBe(true);
+    const none = new Set<LaterFeature>();
+    expect(await enableDrafts(() => Promise.resolve({ capabilities: ['rules-v1'] }), none)).toBe(false);
+    expect(await enableDrafts(() => Promise.reject(new Error('no plugin')), none)).toBe(false);
+    expect(await enableDrafts(() => new Promise(() => undefined), none, 10)).toBe(false);
+    expect(none.size).toBe(0);
   });
 });

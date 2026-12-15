@@ -2,6 +2,7 @@
    thread); the readings that travel are armed with `feedforward.commit` before the submit, and a failed commit never stops it. */
 import { logger } from '../../core/log';
 import type { FeedforwardSource } from '../../data/provider';
+import type { LaterFeature } from '../../data/types';
 import type { FeedforwardCommit, ReadAssumption, ReadMark, ReadResult, ReadingOption } from '../../data/feedforward-types';
 
 const log = logger('feedforward');
@@ -58,4 +59,18 @@ export async function commitReadings(raw: Raw, gw: string, text: string, c: Feed
     log.warn('the readings were not armed; the message goes without them', e);
     return false;
   }
+}
+
+/** `drafts` (the first run's Try it, O-P04, and the upgrade page, O-X03) once the plugin the app talks to lists its reader in `describe`
+    (`feedforward.read`). A describe that fails or does not answer in `waitMs` grants nothing: Try it is then not shown */
+export async function enableDrafts(plugin: (method: string, params: Record<string, unknown>) => Promise<unknown>, later: Set<LaterFeature>, waitMs = 5000): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const late = new Promise<null>((res) => { timer = setTimeout(() => res(null), waitMs); });
+    const d = obj(await Promise.race([plugin('describe', {}), late]));
+    if (!list(d?.['capabilities']).includes('feedforward.read')) return false;
+    later.add('drafts');
+    return true;
+  } catch (e) { log.debug('the plugin\'s describe was not read: no drafts', e); return false; }
+  finally { clearTimeout(timer); }
 }

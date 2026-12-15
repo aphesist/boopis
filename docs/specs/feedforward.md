@@ -365,7 +365,7 @@ No open questions remain in this spec.
 | a room member's `pre_llm_call` sees the person's text on the first round | `gateway/hosted_room_*.py`, live engine | **[verify]** |
 | `post_auxiliary_call` fires for `ctx.llm` | engine | **[verify]** |
 | subscription latency; free-tier structured output | live engine | **[verify]** |
-| a gateway link in first run after Models | `host/first-run.ts` | **[verify]** |
+| a gateway link in first run after Models | `apps/desktop/ui/src/main.ts`, `modules/onboarding/setup.ts` | verified: none; the setup page runs on the host's setup bridge, so Try it waits for the app's own connection (see the addendum of 15 December, section 13) |
 
 ## Addendum, 15 December 2026: what was built first
 
@@ -374,4 +374,15 @@ Built: sections 2 to 8 in the plugin (`plugins/boopis/feedforward/`, `routes/che
 - 6.3's "three timeouts pause the route for two minutes" follows 6.1 and 11a instead: an hour.
 - A read's usage is recorded from the call's own result; `post_auxiliary_call` skips the reader's tasks, so nothing is counted twice either way.
 - The month budget is not checked before a read; a governed session's cap is.
-- Not built yet: bot chats and rooms (11), per-bot and per-room overrides and any Settings switch (12: the setting is stored and read, nothing draws it), the first-run live step (13), Smart taking the reading's level (10), the "Not read by the agent" note on `feedforward.unused`, and `context.last_turn` from the UI.
+- Not built yet: bot chats and rooms (11), per-bot and per-room overrides and any Settings switch (12: the setting is stored and read, nothing draws it), the first-run live step (13: built later the same day, see "Section 13 status" below), Smart taking the reading's level (10), the "Not read by the agent" note on `feedforward.unused`, and `context.last_turn` from the UI.
+
+### Section 13 status (15 December 2026, later)
+
+The first-run step is live where the plugin has the reader (boards O-P04a to O-P04d):
+- **The gateway link (the [verify] above):** the first-run view has none after the model step; it runs on the host's setup bridge. When the host's setup is through, the app makes its provider at once (`main.ts` `connect`, the same provider the app then uses), and Try it reads with it. Until that connection is up and the read has answered, the page shows the pre-typed draft with no marks and Skip the example; after 12 seconds (`TRY_WAIT_MS`) the recording stands in.
+- **The capability:** the live provider grants `drafts` when the plugin's `describe` lists `feedforward.read` (`host/live/feedforward.ts` `enableDrafts`, part of the provider's `ready`). Without it Try it is not shown, in the first run and on the upgrade page (O-X03).
+- **The read:** `feedforward.read` with no `session_id`, a `first-run-<time>` draft id, and the answering model by the session composer's rule (`answeringFor`); the draft is sent with the caret after a space past its last word, so the reader does not leave out the word under the caret (`modules/onboarding/try-reader.ts`; the page is `try-it.ts`). The reader's marks are drawn on the draft; the first mark with options stands open with its question and options, the model's guess checked; a pick turns it solid, the line says what would travel ("Sent with it: ..."), and "Keep reading your drafts?" follows. Nothing is sent and nothing is committed.
+- **The setting:** Keep it on writes `on: true` and Turn it off `on: false` in `hx.v6.feedforward`, the setting `readsHere` reads; Skip the example writes nothing (on by default). The upgrade page's Keep it on and Turn it off write it the same way.
+- **The fallback:** no model to read with (`skipped: no_reader`, or no answering model) shows the recording with "Recorded example. Connect a model and boopis reads your own drafts."; a read that fails, times out, is skipped for another reason, or returns no mark on the draft shows it with "boopis could not read just now and shows a recorded example." The composer is never empty.
+- **Not built:** the typing at a reading pace, clearing the draft and typing one's own (the composer stays inert), opening another mark than the first, the reader and its cost per read under the question (the lede says it reads with the cheapest model and each read is on the ledger), and the recording as data captured from a real engine (`apps/shared/data/feedforward-demo.json`, `scripts/record-feedforward-demo.sh` do not exist; the recorded example is the board's own text in `setup.ts`).
+

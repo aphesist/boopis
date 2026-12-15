@@ -3,6 +3,10 @@
    canvas and the boopis bot's chat, and the one page a returning user gets. No part starts in this file, so each is "from an earlier launch". */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runFirstRun } from './setup';
+import { TRY_DRAFT } from './try-it';
+import { firstReader } from './try-reader';
+import { loadFeedforward } from '../../core/settings';
+import type { ReadRequest } from '../../data/feedforward-types';
 import { ledger, markSetup, olderRecord, saveAnswers, savedStep, saveStep, setupMark, VERSION, writeLedger } from './ledger';
 import { refreshPlanTitle, resumeLines, returningPage } from './ledger-pages';
 import { returningOf } from './returning';
@@ -217,5 +221,45 @@ describe('scene: O-X01 in the boopis bot\'s chat', () => {
     mountBotsPart(box, { draft: () => undefined, redraw: () => undefined });
     await flush();
     expect([...box.querySelectorAll('.hx-fr__rcpts .k7-step__text')].map((t) => t.textContent)).toEqual(['Connected: Claude', 'Name: Alex']);
+  });
+});
+
+describe('scene: O-X03 writes the reading setting', { timeout: 15000 }, () => {
+  it('Turn it off turns reading off; Keep it on keeps it on; neither replays setup or starts a part', async () => {
+    open({ later: new Set(['drafts']), returning: { models: ['Claude'], bots: 2, sessions: 1 } });
+    await flush();
+    press('[data-setup="off"]'); await flush();
+    expect(document.querySelector('.hx-first-run')).toBeNull();
+    expect(loadFeedforward().on).toBe(false);
+    expect(ledger()).toEqual({ sessions: 'done', bots: 'done' });
+    expect(setupMark()).toBe('none');
+    open({ later: new Set(['drafts']), returning: { models: ['Claude'], bots: 2, sessions: 1 } });
+    await flush();
+    press('[data-setup="keep"]'); await flush();
+    expect(loadFeedforward().on).toBe(true);
+  });
+  it('Show me reads with the app\'s reader where it has one', async () => {
+    const drafts: string[] = [];
+    open({ later: new Set(['drafts']), returning: { models: ['Claude'], bots: 2, sessions: 1 }, reader: () => Promise.resolve((d) => { drafts.push(d); return Promise.reject(new Error('down')); }) });
+    await flush();
+    press('[data-setup="show"]'); await flush();
+    expect(drafts).toEqual([TRY_DRAFT]);
+    expect(document.querySelector('[data-fr-recorded]')?.textContent).toContain('could not read just now');
+    press('[data-setup="skip-try"]'); await flush();
+    expect(document.querySelector('.hx-first-run')).toBeNull();
+  });
+});
+
+describe('Try it\'s reader', () => {
+  it('none without `drafts`; with it, the plugin\'s read with no session and the caret clear of the last word', async () => {
+    const reqs: ReadRequest[] = [];
+    const p = { info: { later: new Set(['drafts']) }, feedforward: { read: (r: ReadRequest) => { reqs.push(r); return Promise.resolve({ rev: 1, stale: false, marks: [], assumptions: [], level: null }); } }, details: { governance: { get: () => ({ governed: false }) } } } as unknown as DataProvider;
+    expect(firstReader({ ...p, info: { later: new Set() } } as unknown as DataProvider)).toBeNull();
+    setProvider({ details: { governance: { get: () => ({ smart: false, model: 'prov/m' }) }, choices: { get: () => [{ value: 'prov/m', provider: 'prov', model: 'm', providerName: 'Prov' }] } } } as unknown as DataProvider);
+    const read = firstReader(p, () => 7);
+    expect(read).not.toBeNull();
+    await read!(TRY_DRAFT);
+    expect(reqs).toHaveLength(1);
+    expect(reqs[0]).toMatchObject({ sessionId: null, draftId: 'first-run-7', rev: 1, draft: TRY_DRAFT + ' ', cursor: TRY_DRAFT.length + 1, answering: { provider: 'prov', model: 'm' }, governed: false });
   });
 });
