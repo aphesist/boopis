@@ -1502,3 +1502,13 @@ An unpriced model shows unknown cost, never zero. A session with a cost cap bloc
 3. Unchanged: the other three defaults and the person's own rules for every bot; all eight for a bot on the person's computer (`local`), for a configuration that cannot be read, and for the tools that run on the person's computer; sessions have no rules step, as before; the host protections and every refusal.
 
 **Consequences.** Existing `rules.json` files need no rewrite (the mark is read from the shipped data by id). A default the person has edited is the person's own rule: it is judged for every bot, this one included (lead's decision, 15 December 2026).
+
+## ADR-0073 The boopis bot plays the first run again when asked (owner decision, 15 December 2026)
+**Context.** Settings › General › Getting started runs each part of the first run again. The owner, today: "the onboarding should technically be replayable by the boopis bot itself if the user asks it to do so."
+
+**Decision.**
+1. The main bot alone has `house_replay_onboarding` (`plugins/boopis/tools/house.py`, offered by `house_ready` as `house_propose_team` is). It asks the host-ops channel's `onboarding.replay`, which takes no parameters.
+2. The host tells the main window with `onboarding-replay-event` (`house/replay.rs`, the way plan events reach it) and answers `started` only when the main window is there and was told; otherwise it refuses with `hx.host.no_window`, and the bot says it could not.
+3. The window plays the Sessions part, then the hand-off and the bot's own part (`modules/onboarding/again.ts` `runFirstRunAgain`; Settings' Sessions row uses the same file's `runSessionsAgain`). Only the record of those two parts starts over (`sessions`, `bots`, whether the bot was met). The model setup, bots, folders, rules and conversations are not touched.
+
+**Consequences.** One more host-ops verb (`VERBS` in `crates/boopis-hostops`), which neither applies nor answers anything. The bot says "Showing you around again." only when the answer is `started`.

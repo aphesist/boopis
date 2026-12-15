@@ -85,6 +85,7 @@ def test_the_schemas_name_the_tools_and_every_op() -> None:
         "request_credential",
         "ask",
         "house_propose_team",
+        "house_replay_onboarding",
         "leave_blank",
     }
     pack_ops = schemas["pack"]["parameters"]["properties"]["items"]["items"]["properties"]["op"]["enum"]

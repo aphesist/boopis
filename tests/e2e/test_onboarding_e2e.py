@@ -213,6 +213,7 @@ def test_the_main_bot_proposes_its_starter_team_through_the_host(
     asked = fake_model.chat_requests()[before:]
     offered = [r.tool_names for r in asked]
     assert any("house_propose_team" in names for names in offered), f"the main bot is offered the tool: {offered}"
+    assert any("house_replay_onboarding" in names for names in offered), f"and the replay (ADR-0073): {offered}"
     results = [m for r in asked for m in r.messages if m.get("role") == "tool"]
     assert any(PLAN in json.dumps(m) for m in results), "the plan's hash came back to the model"
 
@@ -261,6 +262,7 @@ def test_no_other_bot_and_not_the_owner_s_own_sessions_are_offered_the_house_too
             asked = fake_model.chat_requests()[before:]
             assert asked, "the model was asked"
             assert all("house_propose_team" not in r.tool_names for r in asked), profile
+            assert all("house_replay_onboarding" not in r.tool_names for r in asked), profile
         finally:
             gw.close()
     assert len(host.plans()) == asked_before, "nothing reached the host"

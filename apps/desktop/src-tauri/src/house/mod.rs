@@ -9,6 +9,7 @@
 //! refuse a bot's process (H5).
 
 pub mod parked;
+pub mod replay;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -587,10 +588,7 @@ impl Ops for LiveOps {
                     }
                     Ok(made)
                 }
-                _ => Err(Refusal::new(
-                    "hx.method_not_found",
-                    "There is no such operation.",
-                )),
+                op => replay::rest(op, &self.house, call.dry_run),
             }
         })
     }

@@ -119,20 +119,11 @@ fn code(v: &Value) -> &str {
 #[test]
 fn the_verb_list_is_pinned_and_holds_no_answer() {
     assert_eq!(
-        VERBS,
-        [
-            "team.plan",
-            "room.say",
-            "room.run",
-            "room.log",
-            "room.stop",
-            "bot.say",
-            "bot.run",
-            "session.stop",
-            "jobs.get",
-            "jobs.put",
-            "grant.redeem"
-        ]
+        VERBS.join(" "),
+        concat!(
+            "team.plan room.say room.run room.log room.stop bot.say bot.run session.stop jobs.get jobs.put ",
+            "grant.redeem onboarding.replay"
+        )
     );
     for v in VERBS {
         for word in [
