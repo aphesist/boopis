@@ -43,7 +43,7 @@ boopis is a desktop app. You work with bots.
 - **One click to talk to any of them.** The dock holds every bot as an orb. Bots also work together in rooms.
 - **The boopis bot is your main bot.** It makes and runs the others.
 
-Bots run on the models you already have. Sign in with your Claude subscription (through your own Claude Code) or your ChatGPT subscription, paste a key (Anthropic, OpenAI, Gemini, OpenRouter and more), or use free models with no account. Settings › Models lists every way there is.
+Bots run on the models you already have. Sign in with your Claude subscription (through your own Claude Code), your ChatGPT subscription or your Antigravity plan (through your own `agy`), paste a key (Anthropic, OpenAI, Gemini, OpenRouter and more), or use free models with no account. Settings › Models lists every way there is.
 
 ## Install
 
@@ -136,11 +136,14 @@ boopis says hi, then gets its engine ready: it unpacks the engine it carries int
 1. **Pick a model.** boopis shows what this computer already has, the plans you can sign in with, the keys you can paste and the free models. Change it later in Settings › Models.
    - **Your Claude subscription.** boopis runs the official Claude Code you installed, and **Sign in** runs Claude Code's own login. boopis never sees your Claude credentials.
    - **Your ChatGPT subscription.** Sign in on OpenAI's own page with a code. The tokens go to your keychain, and boopis renews them.
+   - **Your Antigravity plan.** On Linux and macOS, boopis finds the `agy` program you installed and signed in to, and runs it with a clean environment, so no other provider's key reaches it. boopis never sees your Google login. Gemini models are used by themselves; the Claude models your plan includes are there to pick by name.
    - **Your own keys.** A key goes to your keychain and reaches the engine from there, never through a config file or the chat.
    - **Free models.** Nous's free tier needs no key and no sign-up; OpenRouter's free models need an OpenRouter key. Their limits are theirs.
 2. **Try it.** boopis reads a draft in front of you and marks what it would otherwise ask you later. Open a mark, pick a reading, then keep the reading on or turn it off. With no model connected yet, it shows a recorded example and says so.
-3. **Sessions, if you code.** Add a folder, choose where changes go and how careful boopis is.
-4. **Meet boopis.** The main bot greets you in its own chat, asks what you want help with and where bots should work, and proposes a starter team. You read the plan and hold to approve it.
+3. **Sessions.** The app opens around the same two eyes that said hi. They ask for a project folder, then how careful sessions should be, and tell you when you're set.
+4. **Meet boopis.** The eyes say there is one more thing, turn into the boopis bot, and the Bots tab opens by itself. In its chat the bot asks what you want help with, where your bots should work and what to call you, then proposes a starter team. You read the plan and hold to build it.
+
+It is one sequence, start to end. Close boopis halfway and it picks up where you left off; **Later** leaves the bot waiting for you in Bots.
 
 Already run the engine yourself? Start with `boopis --engine existing`; [`docs/ENGINE.md`](docs/ENGINE.md) has the details.
 
@@ -160,7 +163,8 @@ All of this is new and not in a release yet. The automated tests stand in for th
 
 A bot runs everything no rule covers. It stops and asks only where you told it to.
 
-- **One rules list for every bot**, in plain sentences, in Settings › Approvals. It ships with eight rules, each editable and removable: ask before deleting files outside the bot's workspace, running as root or installing packages, touching the system, reading secrets, rewriting git history or deleting cloud resources, changing the network, sending messages or publishing, and spending money.
+- **One rules list for every bot**, in plain sentences, in Settings › Approvals. It ships with eight rules, each editable and removable. Three are about the world outside and always ask: rewriting git history or deleting cloud resources, sending messages or publishing, and spending money. Five are about the computer the work runs on: deleting files outside the workspace, running as root or installing packages, touching the system, reading secrets, and changing the network.
+- **A bot on a computer of its own is not asked about that computer.** In a container, on a server or on another computer of yours, `sudo` and `rm -rf` are the bot's own business, so those five do not stop it. They ask only when a bot works directly on your computer, and a rule you edited or wrote yourself always asks.
 - **A bot can have its own rules** on top: extra asks, things it may never do, and things it may do without asking.
 - **A pattern check and a reviewer** (the cheapest model you have connected, changeable) decide whether a step matches a rule. If the reviewer fails, the step waits.
 - **The card.** When a bot stops, its card says what it wants and which rule it met. Allow once, Allow all this turn, Deny, or Always allow, which drafts a narrow exception you edit before it is saved. Approving is a one-second hold.
