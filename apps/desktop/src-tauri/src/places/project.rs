@@ -4,7 +4,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{CONTAINER, Places, Record, refused, unset_present};
+use super::assign::unset_present;
+use super::{CONTAINER, Places, Record, refused};
 use crate::bots::{Engine, Layout};
 use crate::error::{Error, Result};
 

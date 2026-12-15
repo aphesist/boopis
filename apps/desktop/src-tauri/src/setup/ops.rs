@@ -136,6 +136,11 @@ impl CliOps {
     }
 }
 
+/// Whether a refused `config unset` refused only because the file does not set the key.
+fn already_unset(out: &crate::hermes::cli::Output) -> bool {
+    out.stdout.contains("Config key not set") || out.stderr.contains("Config key not set")
+}
+
 /// What a refused command said, for the log and Diagnostics (scrubbed there): the last lines of its output and its errors,
 /// where the engine prints its reason on either.
 fn said(out: &crate::hermes::cli::Output) -> String {
@@ -188,7 +193,8 @@ impl HermesOps for CliOps {
 
     async fn config_unset(&self, key: &str) -> Result<()> {
         let out = self.run(&["config", "unset", key]).await?;
-        if out.code != 0 {
+        // a key the file does not set is unset already: the engine refuses it, and that is the outcome asked for
+        if out.code != 0 && !already_unset(&out) {
             return Err(Error::Config(format!(
                 "hermes refused to unset {key}: {}",
                 said(&out)

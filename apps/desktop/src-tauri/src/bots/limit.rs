@@ -50,9 +50,7 @@ pub fn effective(flag: Option<u32>, bot: Option<u32>) -> u32 {
 /// # Errors
 /// `Config` when the text is not YAML.
 pub fn parse(text: &str) -> Result<Option<u32>> {
-    let root: serde_norway::Value = serde_norway::from_str(text)
-        .map_err(|e| Error::Config(format!("config.yaml is not readable: {e}")))?;
-    let Some(v) = root.get("goals").and_then(|g| g.get("max_turns")) else {
+    let Some(v) = crate::hermes::config_file::get_in(text, KEY)? else {
         return Ok(None);
     };
     let n = match v {
