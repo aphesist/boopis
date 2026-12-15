@@ -23,7 +23,7 @@
 use serde_json::Value;
 
 use crate::chatgpt::oauth::{BLOCKED, Reply, Transport, answered_by_network};
-use crate::error::{Error, Result, kept};
+use crate::error::{Error, Result, kept, kept_hiding};
 
 /// GitHub's web host (the device flow).
 pub const GITHUB: &str = "https://github.com";
@@ -161,8 +161,8 @@ fn send(t: &dyn Transport, url: &str, body: &str) -> Result<Reply> {
         .map_err(|e| unreachable_error(url, &e))
 }
 
-/// An answer that is not the one the step expects, in plain words; what GitHub actually sent goes to Diagnostics.
-fn unexpected(r: &Reply, step: &str) -> Error {
+/// An answer that is not the one the step expects, in plain words; what GitHub actually sent goes to Diagnostics, without `held`.
+fn unexpected(r: &Reply, step: &str, held: &[&str]) -> Error {
     let raw = format!(
         "GitHub, {step}: HTTP {}: {}",
         r.status,
@@ -181,7 +181,7 @@ fn unexpected(r: &Reply, step: &str) -> Error {
             "GitHub sent an answer boopis could not use, and nothing was saved.",
         )
     };
-    kept(e, raw)
+    kept_hiding(e, raw, held)
 }
 
 fn form(pairs: &[(&str, &str)]) -> String {
@@ -227,13 +227,17 @@ pub fn request_code(t: &dyn Transport, ep: &Endpoints) -> Result<DeviceCode> {
                 ),
                 "GitHub: device_flow_disabled",
             ),
-            _ => unexpected(&r, "asking for a code"),
+            _ => unexpected(&r, "asking for a code", &[]),
         });
     }
     let (Some(user_code), Some(device_code)) =
         (str_field(&v, "user_code"), str_field(&v, "device_code"))
     else {
-        return Err(unexpected(&r, "asking for a code (no code in the answer)"));
+        return Err(unexpected(
+            &r,
+            "asking for a code (no code in the answer)",
+            &[],
+        ));
     };
     Ok(DeviceCode {
         verification_url: str_field(&v, "verification_uri").unwrap_or_else(|| ep.verification()),
@@ -291,7 +295,7 @@ pub fn poll(t: &dyn Transport, ep: &Endpoints, code: &DeviceCode, interval: u64)
         )),
         Some("access_denied") => Ok(Poll::Denied),
         Some("expired_token") => Ok(Poll::Expired),
-        _ => Err(unexpected(&r, "waiting for you")),
+        _ => Err(unexpected(&r, "waiting for you", &[&code.grant_code])),
     }
 }
 
@@ -324,11 +328,11 @@ pub fn entitlement(t: &dyn Transport, ep: &Endpoints, token: &str) -> Result<Ent
         .get(&url, &headers(&auth))
         .map_err(|e| unreachable_error(&url, &e))?;
     match r.status {
-        _ if answered_by_network(&r) => Err(unexpected(&r, "checking for Copilot")),
+        _ if answered_by_network(&r) => Err(unexpected(&r, "checking for Copilot", &[token])),
         200 => Ok(Entitlement::Has),
         401 | 403 | 404 => Ok(Entitlement::No),
         429 => Err(rate_limited("")),
-        _ => Err(unexpected(&r, "checking for Copilot")),
+        _ => Err(unexpected(&r, "checking for Copilot", &[token])),
     }
 }
 

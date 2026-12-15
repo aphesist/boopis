@@ -9,7 +9,7 @@
 //!   [`workers`]: kanban workers; [`cron`]: scheduled runs' results;
 //! - [`wire`], [`http`], [`token`]: the endpoint, its checks and its token file;
 //! - [`activity`]: what the plugin pushes from the engine's tool hooks (B45);
-//! - [`audit`], [`scrub`], [`look`]: the record of who answered, the secret scrubber, the default look;
+//! - [`audit`], [`crate::error::scrub`], [`look`]: the record of who answered, the secret scrubber (shared with Diagnostics), the default look;
 //! - [`owner`]: B47's H4, an answer or a message in the owner's voice refused from a bot's process.
 
 pub mod activity;
@@ -29,7 +29,6 @@ pub mod presence;
 pub mod room_log;
 pub mod rooms;
 pub mod roster;
-pub mod scrub;
 pub mod service;
 pub mod token;
 pub mod toolwords;

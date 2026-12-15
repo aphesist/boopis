@@ -36,7 +36,7 @@ src-tauri/
     model_names.rs  the shared names table (`apps/shared/data/model-names.json`): the aliases a provider floats and the UI's `canon`/`sameModel` rule (`same`), one reader for the host
     cli.rs        `boopis --version`, `boopis doctor`, `--engine existing|bundled` (first, before a command; `docs/ENGINE.md`), and the branded line printed when started from a terminal; none of them names the engine
     commands.rs   every UI-facing command and the typed ConnectionStateEvent; Frame (raw JSON out)
-    error.rs      Error, stable codes, HostError, and the one mapper (ADR-0031): `user_message` turns an engine's words into the catalog's `user` sentence (`crates/hx-proto/errors.json`) and keeps the raw text for Diagnostics (`recent`, in `renderer_report.errors`)
+    error.rs      Error, stable codes, HostError, and the one mapper (ADR-0031): `user_message` turns an engine's words into the catalog's `user` sentence (`crates/hx-proto/errors.json`) and keeps the raw text for Diagnostics (`recent`, in `renderer_report.errors`), always through `error/scrub.rs` first (the one scrubber, which the local API uses too: secret shapes and the exact values a caller holds, `kept_hiding`), so neither the log line nor the webview gets a secret
     engine_words.rs  the guard (test only): no host literal a person can read names the engine; `PENDING` (empty) holds strings another branch is rewriting at a merge
     config.rs     Limits (every number as data) and REQUIRES_HERMES
     state.rs      Hubs: one proxy per profile, the connection index
@@ -192,7 +192,7 @@ python3 tests/e2e/smoke_window.py <the app binary> [--tiling] [--shot shot.png]
 
 ## What not to do (host)
 - Do not add a command that returns a secret, a ticket or a token. Do not log them, in any level.
-- Do not build an HTTPS agent without `tls::config()`, and do not put what a transport, a server or a parser said in a message a person reads: say what happened and what to do, and keep the raw words with `error::kept` (Diagnostics and the log). A blocking task's `JoinError` goes through `error::joined`, a sign-in's end event through `error::shown` (ADR-0041).
+- Do not build an HTTPS agent without `tls::config()`, and do not put what a transport, a server or a parser said in a message a person reads: say what happened and what to do, and keep the raw words with `error::kept` (Diagnostics and the log), or `error::kept_hiding` with the secret the request carried, since a short one has no shape the scrubber knows. A blocking task's `JoinError` goes through `error::joined`, a sign-in's end event through `error::shown` (ADR-0041).
 - Do not put the engine's name in text that reaches the UI (ADR-0031): an error goes through `error::user_message` (`HostError`'s `From` does it), a step or note that may quote the engine through `error::unless_engine`. `engine_words.rs` is the guard.
 - Do not send an `Origin` header, dial a non-loopback address from `Local`, or let the UI dial anything.
 - Do not give anything but `dictation_start` a way to the microphone (no local API route, no command-line command, no gateway method, no event that starts it), do not write audio or dictated words to a file or a log, and do not load a speech model that `boopis_dictation::model::read_verified` did not return (ADR-0059).
