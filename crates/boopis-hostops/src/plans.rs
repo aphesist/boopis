@@ -358,20 +358,8 @@ impl PlanStore {
             return Ok(answer);
         }
         let doc = if let Some(mut d) = self.get(&hash) {
-            // a retry that plans what an earlier try planned: that plan, opened again (its report and progress are the
-            // earlier try's and go)
-            if p.retry_of.is_some() && d["state"] == "failed" {
-                d["state"] = "proposed".into();
-                d["created_ms"] = now.into();
-                d["created_at"] = rfc3339(now).into();
-                d["expires_ms"] = (now + TTL_MS).into();
-                d["expires_at"] = rfc3339(now + TTL_MS).into();
-                d["attempts"] = (d["attempts"].as_u64().unwrap_or(1) + 1).into();
-                if let Some(m) = d.as_object_mut() {
-                    m.remove("report");
-                    m.remove("progress");
-                    m.remove("successor");
-                }
+            // the same plan again: a retry of a failed try, or one said no to, expired or not answered in time, opened again
+            if crate::plans_code::reopen(&mut d, p.retry_of.is_some(), &p.reason, now) {
                 self.save(&d)?;
             }
             d
@@ -486,7 +474,7 @@ impl PlanStore {
             "retry_of": d.get("retry_of").cloned().unwrap_or(Value::Null),
             "successor": d.get("successor").cloned().unwrap_or(Value::Null),
             "kept": d["plan"].get("kept").cloned().unwrap_or_else(|| json!([])),
-            "words": d.get("words").cloned().unwrap_or(Value::Null),
+            "words": d.get("words").cloned().unwrap_or(Value::Null), "history": d.get("history").cloned().unwrap_or_else(|| json!([])),
             "permanent": d["plan"]["actions"].as_array().is_some_and(|a| a.iter().any(|x| x["mark"] == "-" && x["target"].as_str().is_some_and(|t| t.starts_with("room ")))),
         }))
     }

@@ -2712,16 +2712,14 @@ export type Probe_Serialize = {
 };
 
 /**
- *  The main bot is putting a team together (`onboarding_propose`): `asked`, `thinking`, `tool` (it is using a tool; `tool`
- *  says which, in words), `ready` (the plan is in `team_plans_list`: `plan_hash`) or `failed` (`reason`, in plain words).
- *  `attempt` is 1, or 2 when the first answer came back with no plan and boopis asked once more.
+ *  The main bot is putting a team together (`onboarding_propose`): `asked`, `thinking`, `tool`, then `ready` (`plan_hash`,
+ *  a plan proposed again included) or `failed` (`reason` and its `code`); `attempt` is 2 once boopis asked a second time.
  */
 export type ProposeProgressEvent = ProposeProgressEvent_Serialize | ProposeProgressEvent_Deserialize;
 
 /**
- *  The main bot is putting a team together (`onboarding_propose`): `asked`, `thinking`, `tool` (it is using a tool; `tool`
- *  says which, in words), `ready` (the plan is in `team_plans_list`: `plan_hash`) or `failed` (`reason`, in plain words).
- *  `attempt` is 1, or 2 when the first answer came back with no plan and boopis asked once more.
+ *  The main bot is putting a team together (`onboarding_propose`): `asked`, `thinking`, `tool`, then `ready` (`plan_hash`,
+ *  a plan proposed again included) or `failed` (`reason` and its `code`); `attempt` is 2 once boopis asked a second time.
  */
 export type ProposeProgressEvent_Deserialize = {
 	/**  `asked`, `thinking`, `tool`, `ready` or `failed`. */
@@ -2732,16 +2730,17 @@ export type ProposeProgressEvent_Deserialize = {
 	detail?: string | null,
 	/**  The plan, when `state` is `ready`. */
 	plan_hash?: string | null,
-	/**  Why, when `state` is `failed`. */
+	/**  Why, when `state` is `failed`, in plain words. */
 	reason?: string | null,
+	/**  The catalog code of why, when `state` is `failed` (`hx.host.unavailable` when no plan came in time). */
+	code?: string | null,
 	/**  Which ask this is: 1, or 2 after a retry. */
 	attempt: number,
 };
 
 /**
- *  The main bot is putting a team together (`onboarding_propose`): `asked`, `thinking`, `tool` (it is using a tool; `tool`
- *  says which, in words), `ready` (the plan is in `team_plans_list`: `plan_hash`) or `failed` (`reason`, in plain words).
- *  `attempt` is 1, or 2 when the first answer came back with no plan and boopis asked once more.
+ *  The main bot is putting a team together (`onboarding_propose`): `asked`, `thinking`, `tool`, then `ready` (`plan_hash`,
+ *  a plan proposed again included) or `failed` (`reason` and its `code`); `attempt` is 2 once boopis asked a second time.
  */
 export type ProposeProgressEvent_Serialize = {
 	/**  `asked`, `thinking`, `tool`, `ready` or `failed`. */
@@ -2752,8 +2751,10 @@ export type ProposeProgressEvent_Serialize = {
 	detail: string | null,
 	/**  The plan, when `state` is `ready`. */
 	plan_hash: string | null,
-	/**  Why, when `state` is `failed`. */
+	/**  Why, when `state` is `failed`, in plain words. */
 	reason: string | null,
+	/**  The catalog code of why, when `state` is `failed` (`hx.host.unavailable` when no plan came in time). */
+	code: string | null,
 	/**  Which ask this is: 1, or 2 after a retry. */
 	attempt: number,
 };

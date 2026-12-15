@@ -23,6 +23,8 @@
 pub mod gateway;
 pub mod names;
 #[cfg(test)]
+mod repropose_tests;
+#[cfg(test)]
 mod tests;
 
 use std::path::{Path, PathBuf};
@@ -306,11 +308,8 @@ pub fn tool_words(tool: &str) -> String {
 fn event(state: &str, attempt: u32) -> crate::house::ProposeProgressEvent {
     crate::house::ProposeProgressEvent {
         state: state.to_owned(),
-        tool: None,
-        detail: None,
-        plan_hash: None,
-        reason: None,
         attempt,
+        ..Default::default()
     }
 }
 
@@ -423,6 +422,7 @@ pub async fn propose(
         Err(r) => {
             let mut e = event("failed", attempt);
             e.reason = Some(r.message.clone());
+            e.code = Some(r.code.to_owned());
             e
         }
     };
