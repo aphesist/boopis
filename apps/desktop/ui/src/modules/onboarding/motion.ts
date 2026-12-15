@@ -48,10 +48,14 @@ export function morphMark(mark: HTMLElement, orbHTML: (size: number, state?: str
   const r = mark.getBoundingClientRect();
   born = r.width ? r : null;
   if (!born || typeof mark.animate !== 'function') return Promise.resolve();
-  if (reducedMotion()) {   /* the board's dip from the mark to the bot: the mark out where it stands, the bot in at its chat's head (landed) */
-    const edge = dur('--dur-dip-edge', mark);
+  if (reducedMotion()) {   /* O-M8r: a dip from the mark to the bot where it stands (out, a gap, in), then the switch; the bot dips in at its chat's head (landed) */
+    const edge = dur('--dur-dip-edge', mark), gap = dur('--dur-dip-gap', mark), bot = document.createElement('div');
+    bot.className = 'hx-ob-born'; bot.setAttribute('aria-hidden', 'true'); bot.innerHTML = orbHTML(Math.round(r.width), 'idle');
+    bot.style.cssText = `left:${String(r.left)}px;top:${String(r.top)}px;width:${String(r.width)}px;height:${String(r.height)}px;opacity:0`;
+    document.body.append(bot); bornEl = bot;
     mark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: edge, easing: 'linear', fill: 'forwards' });
-    return new Promise((done) => { later(edge, done); });
+    bot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: edge, delay: edge + gap, easing: 'linear', fill: 'forwards' });
+    return new Promise((done) => { later(edge + gap + edge + dur('--dur-hold', mark), () => { done(); later(dur('--dur-hold', mark), () => { if (bornEl === bot) letGo(); }); }); });
   }
   const host = document.createElement('div');
   host.className = 'hx-ob-born'; host.setAttribute('aria-hidden', 'true');
@@ -75,7 +79,11 @@ export function morphMark(mark: HTMLElement, orbHTML: (size: number, state?: str
     false when no hand-off is in flight. The bot flies in its own layer, so no frame is without it, and the head waits where it lands */
 export function landed(head: HTMLElement | null, lines: readonly HTMLElement[]): boolean {
   const from = born, fly = bornEl; born = null; bornEl = null;
-  if (from && head && reducedMotion() && typeof head.animate === 'function') { fly?.remove(); dip(head); for (const l of lines) dip(l); return true; }
+  if (from && head && reducedMotion() && typeof head.animate === 'function') {   /* the bot dips in at the head first, then the words, one after another */
+    fly?.remove(); dip(head);
+    lines.forEach((l, i) => { l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur('--dur-dip', l), delay: dur('--dur-dip', l) + i * dur('--dur-3', l), easing: 'linear', fill: 'backwards' }); });
+    return true;
+  }
   if (!from || !head || !fly) { fly?.remove(); return false; }
   const r = head.getBoundingClientRect();
   if (!r.width || typeof head.animate !== 'function' || typeof fly.animate !== 'function') { fly.remove(); return false; }
