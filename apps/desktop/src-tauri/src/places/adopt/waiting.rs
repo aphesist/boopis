@@ -33,6 +33,14 @@ where
             let Some(go) = go else { return Ok(false) };
             if let Err(e) = go.await {
                 crate::error::keep(e.code(), &format!("{name} could not move to {place}: {e}"));
+                // the window says so: the bot stays waiting, with why its move failed
+                let code = e.code().to_owned();
+                let _ = Record::update(root, |r| {
+                    if let Some(a) = r.bots.get_mut(&name) {
+                        a.move_failed = Some(code);
+                    }
+                    Ok(())
+                });
                 return Err(e);
             }
             follow(root, &name)?;
@@ -88,7 +96,14 @@ pub async fn settle(state: &crate::commands::AppState) {
         .await;
         if !done.moved.is_empty() || !done.left.is_empty() {
             tracing::info!(%place, moved = ?done.moved, left = ?done.left, "the bots that waited for their place");
-            state.places.tell(&place, "moved");
+            state.places.tell(
+                &place,
+                if done.left.is_empty() {
+                    "moved"
+                } else {
+                    "move_failed"
+                },
+            );
         }
     }
 }

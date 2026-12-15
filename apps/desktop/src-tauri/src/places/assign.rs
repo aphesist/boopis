@@ -5,7 +5,6 @@ use serde_json::Value;
 use super::project::write_volume;
 use super::{
     Assignment, CONTAINER, HERE, IMAGE, Record, SSH_KEYS, not_found, oshosts, refused, ssh,
-    unset_present,
 };
 use crate::bots::{Engine, Layout};
 use crate::error::{Error, Result};
@@ -113,4 +112,19 @@ pub async fn assign(engine: &dyn Engine, layout: &Layout, name: &str, target: &s
         );
         Ok(())
     })
+}
+
+/// Unset each of `keys` the bot's own `config.yaml` sets. Presence is read from the file: the engine answers its own default for
+/// a key nobody set, and refuses to unset one ("Config key not set").
+pub(super) async fn unset_present(
+    engine: &dyn Engine,
+    home: &std::path::Path,
+    keys: &[&str],
+) -> Result<()> {
+    for key in keys {
+        if crate::hermes::config_file::sets(home, key)? {
+            engine.config_unset(home, key).await?;
+        }
+    }
+    Ok(())
 }

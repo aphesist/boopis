@@ -1832,17 +1832,10 @@ pub async fn local_api_rotate_token(
         .map_err(|e| Error::Os(e).into())
 }
 
-/// What preparing a bot did: whether anything changed, and each step that could not be done, in plain words.
-#[derive(Debug, Clone, Serialize, Type)]
-pub struct BotPrepared {
-    /// Its home changed (a plugin placed, a setting written, its seat in groups).
-    pub changed: bool,
-    /// What could not be done; the other steps were.
-    pub problems: Vec<String>,
-}
+pub use crate::team::roster::BotPrepared;
 
-/// Give the bot `name` what its home needs (ADR-0042; `fresh`: made just now), after it is made, restored or changed; bots that
-/// waited for a place that takes bots now go there (`places::adopt::waiting`).
+/// Give the bot `name` what its home needs (ADR-0042; `fresh`: made just now), after it is made, restored or changed, unless
+/// a team's apply is making it (`team::roster`); bots that waited for a place that takes bots now go there.
 #[tauri::command]
 #[specta::specta]
 pub async fn bots_prepare(
@@ -1850,13 +1843,7 @@ pub async fn bots_prepare(
     name: String,
     fresh: bool,
 ) -> std::result::Result<BotPrepared, HostError> {
-    let layout = bots_layout(&state);
-    let done = state.bots.prepare(&layout, &name, fresh).await?;
-    crate::places::adopt::waiting::settle(&state).await;
-    Ok(BotPrepared {
-        changed: done.changed(),
-        problems: done.problems,
-    })
+    crate::team::roster::prepare(&state, &name, fresh).await
 }
 
 /// What `bots_set_model` did: the model read back from the bot's configuration, and what preparing the bot afterwards could not

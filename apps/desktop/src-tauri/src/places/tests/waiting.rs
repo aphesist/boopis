@@ -146,6 +146,16 @@ async fn a_bot_that_cannot_move_keeps_working_where_it_did_and_it_is_reported() 
         (a.place.as_str(), a.waiting.as_deref()),
         (HERE, Some(CONTAINER))
     );
+    // the window reads why: on the bot and on the place
+    assert_eq!(a.move_failed.as_deref(), Some("hx.engine.unavailable"));
+    assert_eq!(
+        Record::load(&f.root).bot_view("kai", true)["move_failed"],
+        "hx.engine.unavailable"
+    );
+    assert_eq!(
+        entry(&f.places.list(&f.root).await, CONTAINER)["move_failed"],
+        json!(["kai"])
+    );
     assert!(
         crate::error::recent()
             .iter()
@@ -158,6 +168,11 @@ async fn a_bot_that_cannot_move_keeps_working_where_it_did_and_it_is_reported() 
     })
     .await;
     assert_eq!(done.moved, ["kai"]);
+    assert_eq!(
+        Record::load(&f.root).bots["kai"].move_failed,
+        None,
+        "a move that went clears why the last failed"
+    );
 }
 
 mod looking_again {
@@ -234,5 +249,159 @@ mod looking_again {
             Record::load(&f.root).bots["kai"].waiting.as_deref(),
             Some(CONTAINER)
         );
+    }
+}
+
+mod fresh_into_container {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    use super::*;
+
+    /// The engine as it answers: `config get` gives its own default for a key the file does not set, `config unset` refuses one.
+    #[derive(Default)]
+    struct Defaulting {
+        set: Mutex<BTreeMap<(PathBuf, String), Value>>,
+    }
+
+    use std::sync::Mutex;
+
+    #[async_trait]
+    impl Engine for Defaulting {
+        async fn config_get(&self, home: &Path, key: &str) -> crate::error::Result<Option<Value>> {
+            let set = self
+                .set
+                .lock()
+                .unwrap()
+                .get(&(home.to_path_buf(), key.to_owned()))
+                .cloned();
+            Ok(set.or_else(|| (key == "terminal.docker_volumes").then(|| json!([]))))
+        }
+        async fn config_set(
+            &self,
+            home: &Path,
+            key: &str,
+            value: &str,
+        ) -> crate::error::Result<()> {
+            self.set
+                .lock()
+                .unwrap()
+                .insert((home.to_path_buf(), key.to_owned()), json!(value));
+            let mut tree = json!({});
+            for ((h, k), v) in self.set.lock().unwrap().iter() {
+                if h == home {
+                    let (sec, leaf) = k.split_once('.').unwrap();
+                    tree.as_object_mut()
+                        .unwrap()
+                        .entry(sec)
+                        .or_insert(json!({}))[leaf] = v.clone();
+                }
+            }
+            std::fs::write(
+                home.join("config.yaml"),
+                serde_norway::to_string(&tree).unwrap(),
+            )
+            .unwrap();
+            Ok(())
+        }
+        async fn config_unset(&self, home: &Path, key: &str) -> crate::error::Result<()> {
+            match self
+                .set
+                .lock()
+                .unwrap()
+                .remove(&(home.to_path_buf(), key.to_owned()))
+            {
+                Some(_) => Ok(()),
+                None => Err(crate::error::Error::Config(format!(
+                    "refused to unset {key}: exit 1: Config key not set: {key}"
+                ))),
+            }
+        }
+        async fn enable_plugin(&self, _: &Path, _: &str) -> crate::error::Result<()> {
+            Ok(())
+        }
+        async fn call(&self, _: &Path, _: &str, _: Value) -> crate::error::Result<Value> {
+            Ok(json!({}))
+        }
+        async fn reload_plugins(&self, _: &Path, _: &Path) -> crate::error::Result<()> {
+            Ok(())
+        }
+        async fn restart_when_idle(&self, _: &Path) -> crate::error::Result<bool> {
+            Ok(true)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_fresh_bot_with_no_volumes_of_its_own_moves_into_its_container() {
+        let f = fixture_with(FakeContainers::new(Detected::Ready(docker())));
+        choose_container(&f.root);
+        adopt_default(&f.engine, &f.layout, &*f.containers, "kai").await;
+        *f.containers.image.lock().unwrap() = true;
+        let engine = Defaulting::default();
+        let home = f.layout.home("kai").unwrap();
+        // the engine answers a default for a key the bot's file does not have
+        assert_eq!(
+            engine
+                .config_get(&home, "terminal.docker_volumes")
+                .await
+                .unwrap(),
+            Some(json!([]))
+        );
+        let (engine_ref, layout) = (&engine, &f.layout);
+        let done = move_waiting(&f.root, CONTAINER, |name| async move {
+            assign(engine_ref, layout, &name, CONTAINER).await
+        })
+        .await;
+        assert_eq!((done.moved, done.left), (vec!["kai".to_owned()], vec![]));
+        assert_eq!(
+            engine.config_get(&home, "terminal.backend").await.unwrap(),
+            Some(json!("docker"))
+        );
+        assert_eq!(Record::load(&f.root).bots["kai"].place, CONTAINER);
+    }
+
+    /// Containers whose fetch takes a moment and is counted.
+    struct CountingPull {
+        pulls: AtomicU32,
+    }
+
+    #[async_trait]
+    impl Containers for CountingPull {
+        async fn runtime(&self) -> Detected {
+            Detected::Ready(docker())
+        }
+        async fn has_image(&self, _: &Runtime, _: &str) -> bool {
+            false
+        }
+        async fn pull(
+            &self,
+            _: &Runtime,
+            _: &str,
+            _: &(dyn Fn(u64, Option<u64>) + Send + Sync),
+        ) -> std::result::Result<(), String> {
+            self.pulls.fetch_add(1, Ordering::SeqCst);
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn the_image_is_fetched_once_however_many_ask() {
+        let containers = Arc::new(CountingPull {
+            pulls: AtomicU32::new(0),
+        });
+        let places = Arc::new(Places::new(
+            Arc::new(MemoryStore::default()),
+            Arc::new(FakeSsh::new()),
+            containers.clone(),
+        ));
+        let (a, b, c) = tokio::join!(
+            places.prepare_container(),
+            places.prepare_container(),
+            places.prepare_container()
+        );
+        assert!(a.is_ok() && b.is_ok() && c.is_ok());
+        places.prepare_container().await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert_eq!(containers.pulls.load(Ordering::SeqCst), 1);
     }
 }

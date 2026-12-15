@@ -6,10 +6,14 @@ pub mod apply;
 pub mod export;
 pub mod held;
 pub mod looks;
+pub mod making;
 pub mod plan;
+pub mod roster;
 pub mod spec;
 
 #[cfg(test)]
 mod held_tests;
+#[cfg(test)]
+mod retry_tests;
 #[cfg(test)]
 pub(crate) mod tests;
