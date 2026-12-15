@@ -7,20 +7,24 @@ import type { TranscriptMessage } from '../../vendor/hermes-shared/gateway-contr
 import type { GatewayClient } from '../gateway';
 import { clock } from '../map';
 import type { BotChat } from './bot-chat';
+import { cutWords, didNotAnswer } from './interrupted';
 
 const log = logger('bot-history');
 /** the messages of one page: the newest this many rows of the session, and as many again for each page before */
 const PAGE_ROWS = 60;
 
-/** a stored transcript as a thread: the user's messages and the bot's own words; the tool rows between are not thread */
-export function threadFrom(rows: readonly TranscriptMessage[], botId: string, prefix: string): ThreadMessage[] {
+/** a stored transcript as a thread: the user's messages and the bot's own words (a turn the engine cut short is the line that says the
+    bot did not get to answer, interrupted.ts); the tool rows between are not thread */
+export function threadFrom(rows: readonly TranscriptMessage[], botId: string, prefix: string, name = botId): ThreadMessage[] {
   const out: ThreadMessage[] = [];
   for (const r of rows) {
     if (r.role !== 'user' && r.role !== 'assistant') continue;
     if (r.display_kind === 'hidden') continue;
     const text = (r.text ?? (typeof r.content === 'string' ? r.content : '') ?? '').trim();
     if (!text) continue;
-    out.push({ kind: 'text', id: prefix + out.length, who: r.role === 'user' ? 'you' : botId, t: r.timestamp ? clock(new Date(r.timestamp * 1000)) : '', text });
+    const t = r.timestamp ? clock(new Date(r.timestamp * 1000)) : '';
+    if (r.role === 'assistant' && cutWords(botId, text)) { out.push(didNotAnswer(prefix + out.length, name, out, t)); continue; }
+    out.push({ kind: 'text', id: prefix + out.length, who: r.role === 'user' ? 'you' : botId, t, text });
   }
   return out;
 }
@@ -47,12 +51,12 @@ export function botHistory(chat: BotChat, deps: HistoryDeps): Pick<BotSessions, 
     const prefix = 'h' + sid.slice(-6) + ':' + (++pages).toString(36) + ':';
     try {
       const page = await link.requestRaw('session.transcript', { session_id: res.session_id, order: 'latest', limit: PAGE_ROWS }) as Page;
-      messages = threadFrom((page.rows ?? []).filter((r) => (r.row_kind ?? 'message') === 'message'), botId, prefix);
+      messages = threadFrom((page.rows ?? []).filter((r) => (r.row_kind ?? 'message') === 'message'), botId, prefix, deps.name(botId));
       cursor = page.next_cursor ?? null;
     } catch (e) {   /* an engine without pages: the session is read whole, every message at once */
       log.warn('the transcript was not read in pages; the session is read whole', e);
       res = await link.requestRaw('session.resume', { session_id: sid }) as Resumed;
-      messages = threadFrom(res.messages ?? [], botId, prefix);
+      messages = threadFrom(res.messages ?? [], botId, prefix, deps.name(botId));
     }
     const cwd = typeof res.info?.cwd === 'string' && res.info.cwd ? res.info.cwd : null;
     if (!chat.adopt(botId, { gw: res.session_id, stored: res.stored_session_id ?? sid, cwd, generation: res.execution_generation ?? 0 }, messages)) return;
@@ -77,7 +81,7 @@ export function botHistory(chat: BotChat, deps: HistoryDeps): Pick<BotSessions, 
       if (!at || chat.current(botId) === null) return false;
       const link = await deps.link(botId);
       const page = await link.requestRaw('session.transcript', { session_id: at.gw, order: 'latest', limit: PAGE_ROWS, cursor: at.cursor }) as Page;
-      const messages = threadFrom((page.rows ?? []).filter((r) => (r.row_kind ?? 'message') === 'message'), botId, 'h' + at.gw.slice(-6) + ':' + (++pages).toString(36) + ':');
+      const messages = threadFrom((page.rows ?? []).filter((r) => (r.row_kind ?? 'message') === 'message'), botId, 'h' + at.gw.slice(-6) + ':' + (++pages).toString(36) + ':', deps.name(botId));
       if (page.next_cursor) cursors.set(botId, { gw: at.gw, cursor: page.next_cursor }); else cursors.delete(botId);
       if (messages.length) chat.earlier(botId, messages);
       return messages.length > 0;

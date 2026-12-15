@@ -121,7 +121,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
 
   /* ───────── a conversation with a teammate ───────── */
   const chat = createBotChat({
-    link: (id) => link(id), emit: (ev) => { events.emit(ev); }, now,
+    link: (id) => link(id), emit: (ev) => { events.emit(ev); }, now, name: (id) => { const r = recs.get(id); return r ? toBot(r).name : id; },
     live(id, st) { const r = recs.get(id); if (!r) return; if (st) r.live = st; else delete r.live; events.emit({ type: 'bot', bot: toBot(r) }); },
     changed(id) { const r = recs.get(id); if (r?.loaded) void track(loadLinked(id, r)); },
     ...(deps.rules ? { keepDraft: (sid: string, description: string) => keepDraft(deps.rules as RulesDeps, sid, description) } : {})

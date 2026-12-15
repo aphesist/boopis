@@ -30,6 +30,8 @@ class Engine {
   failResume = false;
   /** the bot answers only once this is set false (a reply that takes long) */
   slow = false;
+  /** the next turn is cut short with the engine's own words, as it says them live */
+  cut: { warning: string; text: string } | null = null;
   links = new Map<string, Link>();
   private live = new Map<string, string>();   /* a live id → its stored session */
   private n = 0;
@@ -60,6 +62,8 @@ class Engine {
       }
       case 'prompt.submit': {
         const s = find(p['session_id']); s.rows.push({ role: 'user', text: p['text'] }); s.active = ++this.n;
+        const cut = this.cut;
+        if (cut) { this.cut = null; queueMicrotask(() => { s.rows.push({ role: 'assistant', text: cut.warning }); link.emit({ type: 'message.start', session_id: p['session_id'], payload: {} }); link.emit({ type: 'message.complete', session_id: p['session_id'], payload: { text: cut.text, status: 'interrupted', outcome: 'interrupted', warning: cut.warning } }); }); return { ok: true }; }
         if (!this.slow) queueMicrotask(() => { const text = 'Answer to ' + String(p['text']); s.rows.push({ role: 'assistant', text }); link.emit({ type: 'message.start', session_id: p['session_id'], payload: {} }); link.emit({ type: 'message.complete', session_id: p['session_id'], payload: { text } }); });
         return { ok: true };
       }
@@ -149,5 +153,44 @@ describe('a bot’s chat is one conversation across launches', () => {
     expect(said(bots)[0]).toBe('> m0');
     expect(new Set(bots.source.snapshot().threads['kai']!.map((m) => m.id)).size, 'every message its own id').toBe(PAGE_ROWS + 20);
     expect(await bots.source.sessions!.older!('kai')).toBe(false);
+  });
+});
+
+/* the engine's own words for a turn it cut short (its gateway's session_settlement_recovery.py and agent/turn_failure_copy.py), verbatim */
+const SHUTDOWN = 'Gateway shutting down: this turn was interrupted and will not be run again. Send your message again once Hermes is back.';
+const RESTART = 'Gateway restarting: this turn was interrupted and will not be run again. Send your message again once Hermes reconnects.';
+const PARTIAL = 'This turn did not complete. Some actions may already have run; verify their effects before resending.';
+describe('a turn the engine cut short is the bot not getting to answer, never the engine’s words', () => {
+  it('read back after a normal quit (the engine wrote its shutdown words as the reply): the line and Ask again, into the same session', async () => {
+    for (const words of [SHUTDOWN, RESTART, PARTIAL]) {
+      const e = new Engine();
+      e.of('kai').push({ id: 'st-old', rows: [{ role: 'user', text: 'q1' }, { role: 'assistant', text: 'a1' }, { role: 'user', text: 'a long one' }, { role: 'assistant', text: words }], active: 1 });
+      const { bots } = await launch(e);
+      await bots.source.sessions!.latest!('kai');
+      expect(said(bots), words).toEqual(['> q1', 'a1', '> a long one', '[kai did not get to answer this. | again: a long one]']);
+      expect(JSON.stringify(bots.source.snapshot().threads['kai'])).not.toMatch(/Gateway|Hermes/);
+      bots.source.send('kai', 'a long one', 'bots'); await tick();   /* Ask again (modules/bots/history.ts) sends the message again */
+      const calls = e.links.get('kai')!.calls;
+      expect(calls.map((c) => c.method)).not.toContain('session.create');
+      expect(e.of('kai').map((x) => x.rows.slice(-2).map((r) => r.text)), 'the same session goes on').toEqual([['a long one', 'Answer to a long one']]);
+      expect(said(bots).slice(-2)).toEqual(['> a long one', 'Answer to a long one']);
+    }
+  });
+  it('live: the engine restarts mid-reply and says so on the link: the line and Ask again, not its words', async () => {
+    for (const cut of [{ warning: RESTART, text: '' }, { warning: SHUTDOWN, text: SHUTDOWN }]) {
+      const e = new Engine();
+      const { bots } = await launch(e);
+      e.cut = cut;
+      bots.source.send('kai', 'build it', 'bots'); await tick();
+      expect(said(bots)).toEqual(['> build it', '[kai did not get to answer this. | again: build it]']);
+      expect(JSON.stringify(bots.source.snapshot().threads['kai'])).not.toMatch(/Gateway|Hermes|stopped/);
+    }
+  });
+  it('a hard kill (no reply row at all): the same line, from the message left at the end', async () => {
+    const e = new Engine();
+    e.of('kai').push({ id: 'st-old', rows: [{ role: 'user', text: 'killed mid-turn' }], active: 1 });
+    const { bots } = await launch(e);
+    await bots.source.sessions!.latest!('kai');
+    expect(said(bots)).toEqual(['> killed mid-turn', '[kai did not get to answer this. | again: killed mid-turn]']);
   });
 });

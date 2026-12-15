@@ -23,7 +23,7 @@ import { heldCall } from './holds';
 import { createBotAsk } from './bot-ask';
 import { FILE_TOOLS, SHELL, failedWhy, fileOf } from './chat-rows';
 import { refusalWords, toolTitle, toolWords } from '../../data/tool-words';
-import { threadFrom } from './bot-history';
+import { threadFrom } from './bot-history'; import { cutWords, didNotAnswer } from './interrupted';
 
 const log = logger('bot-chat');
 
@@ -35,7 +35,7 @@ export interface ChatDeps {
   /** what the bot is doing now, for its orb and its line: null when it is idle again. `attention` is what it waits on the user for. */
   live(botId: string, state: { state: string; activity: string; attention: string | null } | null): void;
   /** its recent sessions are read again (a session was made or grew) */
-  changed(botId: string): void;
+  changed(botId: string): void; /** its name as the person sees it */ name?(botId: string): string;
   /** "Always allow" on a rules card: the narrowest exception kept as a draft (host/live/rules.ts `keepDraft`); absent outside the app */
   keepDraft?: (sessionId: string, description: string) => Promise<unknown>;
 }
@@ -282,13 +282,13 @@ export function createBotChat(deps: ChatDeps) {
         /* the engine's final text can repeat what earlier bubbles of the reply said: only what is new goes in the last one */
         let text = whole;
         for (const said of r.said) { const at = text.indexOf(said.trim()); if (at >= 0 && !text.slice(0, at).trim()) text = text.slice(at + said.trim().length).replace(/^\s+/, ''); }
-        if (!r.id && r.said.length && !text.trim()) text = '';
+        if (!r.id && r.said.length && !text.trim()) text = '';   const cut = cutWords(botId, p['warning']) ?? cutWords(botId, whole); if (cut && text.trim() === cut) text = '';   /* the engine's words for a turn it cut short (interrupted.ts) never show */
         const outcome = typeof p['outcome'] === 'string' ? p['outcome'] : 'completed';
         c.running = null; ask.ended(botId);
         for (const [call, m] of c.tools) { c.tools.delete(call); replace({ ...m, state: 'done' }); }   /* a call the engine never closed */
         deps.emit({ type: 'run', botId, running: false });
         deps.live(botId, null);
-        if (p['status'] === 'error') {
+        if (p['status'] === 'error' && !cut) {
           /* a failed turn: the engine's own sentence never shows (ADR-0031). What the bot said before it failed stays; a reply that
              is only the engine's error text goes, and the failure is said in boopis's words */
           const raw = str(p['error']) || str(p['failure_reason']) || whole;
@@ -305,7 +305,7 @@ export function createBotChat(deps: ChatDeps) {
           patch(botId, c, id, text);
           deps.emit({ type: 'message-end', botId, messageId: id, text });
         }
-        if ((outcome !== 'completed' || p['status'] === 'interrupted') && !text.trim() && !r.said.length) note(botId, c, 'The reply was stopped.');
+        if (cut) add(botId, c, didNotAnswer(nextId('n'), deps.name?.(botId) ?? botId, c.thread, t())); else if ((outcome !== 'completed' || p['status'] === 'interrupted') && !text.trim() && !r.said.length) note(botId, c, 'The reply was stopped.');
         deps.changed(botId);
         break;
       }
@@ -362,7 +362,7 @@ export function createBotChat(deps: ChatDeps) {
     if (typeof res.info?.cwd === 'string' && res.info.cwd) chat(botId).cwd = res.info.cwd;
     bind(botId, c, res.session_id, res.stored_session_id ?? sessionId);
     c.approvals.clear();
-    c.thread = threadFrom(res.messages ?? [], botId, 'h' + sessionId.slice(-6) + ':');
+    c.thread = threadFrom(res.messages ?? [], botId, 'h' + sessionId.slice(-6) + ':', deps.name?.(botId));
     deps.emit({ type: 'thread', botId, messages: [...c.thread] });
   }
   function fresh(botId: string): void {
