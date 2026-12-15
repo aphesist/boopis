@@ -27,9 +27,10 @@ import { isUnknownMethod } from './wire';
 const log = logger('live.session');
 const PLUGIN = 'plugin.boopis.';
 const CLIENT = { name: 'boopis', version: '0.2.0' };
-/** a governed session can leave a blank for the owner (blanks-inline.md 3.1); toolsets are fixed at creation */
+/** a governed session can leave a blank for the owner (blanks-inline.md 3.1) when the plugin has blanks (its `describe` lists
+    `blank.list`: an older one does not know the toolset, which the engine refuses); toolsets are fixed at creation */
 export const GOVERNED_TOOLSETS = ['boopis', 'boopis_blanks'];
-export const toolsetsFor = (step: CarefulStep): string[] => (step === 'full' ? ['boopis'] : [...GOVERNED_TOOLSETS]);
+export const toolsetsFor = (step: CarefulStep, caps: SessionCapabilities): string[] => (step === 'full' || !caps.plugin.rpc.has('blank.list') ? ['boopis'] : [...GOVERNED_TOOLSETS]);
 
 export interface ControlsDeps {
   client: GatewayClient;
@@ -223,7 +224,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
       const p = caps.engine.createParams;
       const chosen = details.chosen(uiId);
       const pick = chosen.model && !details.model(uiId).smart ? splitValue(chosen.model) : null;
-      const params: Record<string, unknown> = { source: 'gui', cwd: l.folder, toolsets: toolsetsFor(l.careful) };
+      const params: Record<string, unknown> = { source: 'gui', cwd: l.folder, toolsets: toolsetsFor(l.careful, caps) };
       if (p.has('cwd_explicit')) params['cwd_explicit'] = true;
       if (p.has('client')) params['client'] = CLIENT;
       if (pick?.model && p.has('model')) { params['model'] = pick.model; if (pick.provider && pick.provider !== 'auto' && p.has('provider')) params['provider'] = pick.provider; }
@@ -237,7 +238,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
       if (!cwd) return { refused: 'the session\'s folder is not known' };
       const p = caps.engine.createParams;
       const now = splitValue(deps.modelOf(uiId));
-      const params: Record<string, unknown> = { source: 'gui', cwd, toolsets: toolsetsFor(step) };
+      const params: Record<string, unknown> = { source: 'gui', cwd, toolsets: toolsetsFor(step, caps) };
       if (p.has('cwd_explicit')) params['cwd_explicit'] = true;
       if (p.has('client')) params['client'] = CLIENT;
       if (now.model && p.has('model')) { params['model'] = now.model; if (now.provider && now.provider !== 'auto' && p.has('provider')) params['provider'] = now.provider; }

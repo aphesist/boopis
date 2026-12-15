@@ -48,10 +48,37 @@ describe('the blank flow', () => {
     expect(s.waits).toEqual([]);
     expect(s.events.map((e) => e.type)).toEqual(['blank-opened', 'blank-opened', 'blank-answered']);
   });
+  it('a second blank in the same turn is drawn in place as the newest, the earlier kept before it, and each is answered by its own id', async () => {
+    const s = setup();
+    s.set([waiting({ lapsed: true })]);
+    s.flow.sync('s1');
+    s.set([waiting({ lapsed: true }), waiting({ id: 'b2', question: 'Which region?' })]);
+    s.flow.sync('s1');
+    expect(s.turn.blank).toMatchObject({ id: 'b2', question: 'Which region?', deadline: '2099-01-01T00:00:00.000Z', before: [{ id: 'b1', guess: 'staging' }] });
+    expect(s.flow.sendAnswers('s1')).toBe('b2');
+    s.flow.answer('s1', 'production', 'b1');   /* the earlier card's click: its own blank, never the one that waits */
+    s.flow.answer('s1', 'eu');                  /* Send: the one that waits */
+    await flush();
+    expect(s.asked.map(([, p]) => [p['blank_id'], p['answer']])).toEqual([['b1', 'production'], ['b2', 'eu']]);
+    s.set([waiting({ lapsed: true, answer: 'production' }), waiting({ id: 'b2', question: 'Which region?' })]);
+    s.flow.sync('s1');
+    expect(s.turn.blank).toMatchObject({ id: 'b2', before: [{ id: 'b1', answer: 'production' }] });
+    expect(s.turn.blank?.answer).toBeFalsy();
+    expect(s.events.at(-1)).toMatchObject({ type: 'blank-opened', blank: { id: 'b2' } });
+  });
+  it('with no id and no single waiting blank, nothing is answered', async () => {
+    const s = setup();
+    s.set([waiting({ lapsed: true })]);
+    s.flow.sync('s1');
+    s.flow.answer('s1', 'production');
+    s.flow.answer('s1', 'production', 'nope');
+    await flush();
+    expect(s.asked).toEqual([]);
+  });
   it('an answer in time sends nothing more than the fill', async () => {
     const s = setup();
     s.set([waiting()]);
-    s.flow.answer('s1', 'production');
+    s.flow.answer('s1', 'production', 'b1');
     await flush();
     expect(s.asked).toEqual([['plugin.boopis.blank.fill', { session_id: 'gw1', blank_id: 'b1', answer: 'production' }]]);
     expect(s.sent).toEqual([]);
@@ -59,7 +86,7 @@ describe('the blank flow', () => {
   it('a late correction waits for the end of the turn that guessed, then goes once', async () => {
     const s = setup({ delivered: 'message', message: '[Correction to your guess]\n...', held: true });
     s.set([waiting({ lapsed: true })]);
-    s.flow.answer('s1', 'production');
+    s.flow.answer('s1', 'production', 'b1');
     await flush();
     expect(s.sent).toEqual([]);
     s.c.running = null;
@@ -71,12 +98,12 @@ describe('the blank flow', () => {
     const s = setup({ delivered: 'message', message: 'fix' });
     s.c.running = null;
     s.set([waiting({ lapsed: true })]);
-    s.flow.answer('s1', 'production');
+    s.flow.answer('s1', 'production', 'b1');
     await flush();
     expect(s.sent).toEqual(['fix']);
     const same = setup({ delivered: 'none', matches_guess: true });
     same.set([waiting({ lapsed: true })]);
-    same.flow.answer('s1', 'staging');
+    same.flow.answer('s1', 'staging', 'b1');
     await flush();
     expect(same.sent).toEqual([]);
   });

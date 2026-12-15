@@ -73,7 +73,7 @@ describe('a blank inline in the reply', () => {
     expect(card.dataset['variant']).toBe('lapsed');
     expect(card.querySelector('.k7-ask__sub')?.textContent).toBe('I went on with my guess: staging');
     (card.querySelector('[data-value="production"]') as HTMLElement).click();
-    expect(calls).toEqual([['blank', 's1', 'production']]);
+    expect(calls).toEqual([['blank', 's1', 'production', 'b1']]);
   });
   it('Send answers the one blank that waits, and never sends a message', () => {
     open = 'b1';
@@ -82,6 +82,19 @@ describe('a blank inline in the reply', () => {
     text.textContent = 'production';
     text.dispatchEvent(new Event('input', { bubbles: true }));
     text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    expect(calls).toEqual([['blank', 's1', 'production']]);
+    expect(calls).toEqual([['blank', 's1', 'production', 'b1']]);
+  });
+  it('two blanks in one turn: both inline in order, each with its card, and a click answers the blank it was on', () => {
+    const first: BlankData = { id: 'b1', question: BLANK.question, short: BLANK.short, options: BLANK.options, guess: 'staging', at: SAID.length };
+    const second: BlankData = { id: 'b2', question: 'Which region?', short: 'Region', options: ['eu', 'us'], deadline: new Date(Date.now() + 30_000).toISOString(), at: (SAID + '\n\nAssumed staging.').length, before: [first] };
+    boot([{ id: 'u1', role: 'user', at: '05:00', text: 'Deploy it.' }, agent({ paragraphs: [SAID, 'Assumed staging.'], blank: second })]);
+    expect([...root.querySelectorAll('.ss-q')].map((p) => p.textContent?.split('?')[0])).toEqual(['Which environment should this deploy to', 'Which region']);
+    const cards = [...root.querySelectorAll<HTMLElement>('.k7-ask[data-blank]')];
+    expect(cards.map((c) => c.dataset['variant'])).toEqual(['lapsed', 'question']);
+    (cards[0]?.querySelector('[data-value="production"]') as HTMLElement).click();
+    (cards[1]?.querySelector('[data-value="eu"]') as HTMLElement).click();
+    expect(calls).toEqual([['blank', 's1', 'production', 'b1'], ['blank', 's1', 'eu', 'b2']]);    /* the earlier blank answered late: its sentence in the reply is drawn filled */
+    ev.emit({ type: 'blank-opened', turnId: 'a1', blank: { ...second, before: [{ ...first, answer: 'production' }] } });
+    expect(q('[data-blank="filled"]').textContent).toBe('production');
   });
 });

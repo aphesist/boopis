@@ -362,7 +362,7 @@ describe('a blank', () => {
     boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent({ status: 'done', blank: BLANK })]);
     expect(q('[data-blank] .k7-ask__ask').textContent).toBe('Keep the old name?');
     q('[data-blank] [data-value="as an alias"]').click();
-    expect(calls).toContainEqual(['blank', 's1', 'as an alias']);
+    expect(calls).toContainEqual(['blank', 's1', 'as an alias', undefined]);
     ev.emit({ type: 'blank-answered', turnId: 'a1', answer: 'as an alias' });
     expect(q('.ss-q').textContent).toBe('It stays as an alias.');
     expect(q('[data-blank] [data-value="as an alias"]').hasAttribute('data-chosen')).toBe(true);
@@ -373,7 +373,7 @@ describe('a blank', () => {
     const input = q<HTMLInputElement>('[data-blank] input');
     input.value = 'for one release';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    expect(calls).toContainEqual(['blank', 's1', 'for one release']);
+    expect(calls).toContainEqual(['blank', 's1', 'for one release', undefined]);
   });
 });
 

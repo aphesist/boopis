@@ -100,7 +100,7 @@ describe('the composer reads the draft (feedforward)', () => {
     expect(root.querySelector('.ss-composer .k7-mark[data-ff]')).toBeNull();
     enter();
     await tick(); await tick();
-    expect(calls).toContainEqual(['blank', 's1', DRAFT.trim()]);
+    expect(calls).toContainEqual(['blank', 's1', DRAFT.trim(), blankWaits]);
     expect(calls.find((c) => c[0] === 'send')).toBeUndefined();
   });
 });

@@ -42,7 +42,7 @@ export interface SessionsSource {
   /** send a message: the user's turn and the agent's working turn arrive on the conversation feed */
   send(sessionId: string, text: string, meta: SendMeta): void;
   stop(sessionId: string): void;
-  answerBlank(sessionId: string, answer: string): void; /** the one blank that waits inline, which Send answers (null: none, or several) */ blankToAnswer?(sessionId: string): string | null;
+  answerBlank(sessionId: string, answer: string, blankId?: string): void; /** the one blank that waits inline, which Send answers (null: none, or several) */ blankToAnswer?(sessionId: string): string | null;
   /** stop one task the session handed to another model (a card's stop); the card ends when the engine says so */
   stopChild?(sessionId: string, childId: string): void;
   /** what a handed-off task did, read from its own session without opening it for writing; rejects with a sentence the card shows */

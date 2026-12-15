@@ -523,7 +523,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     settle: (id, outcome) => { settle(id, outcome); }, warn: (what, e) => { log.error(what, e); },
     send: (uiId, text) => { setTimeout(() => { sessions.send(uiId, text, { governed: false, smart: false, model: '', assume: [] }); }, 0); }
   });
-  const answerBlank = (id: string, answer: string): void => { blanks.answer(id, answer); };
+  const answerBlank = (id: string, answer: string, blankId?: string): void => { blanks.answer(id, answer, blankId); };
   function settle(id: string, outcome: WaitOutcome): void {
     const i = waitList.findIndex((w) => w.id === id);
     if (i < 0) return;

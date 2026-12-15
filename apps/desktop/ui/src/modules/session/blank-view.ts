@@ -27,10 +27,17 @@ export function blankLine(q: BlankData, answer: string | null, now = Date.now())
   const mark = answer ? kit.html.mark({ kind: 'blank', blank: 'filled', text: answer }) : kit.html.mark({ text: word, state: 'shown', attrs: { 'data-guess': '' } });
   return inlineCodeHTML(s[0]) + ' ' + mark + (/^[.,;]/.test(s[1]) ? '' : ' ') + inlineCodeHTML(s[1]) + (answer ? '' : ' (my guess).');
 }
-/** the reply's text around a blank that opened inside it: what came before, and what the agent said once it went on */
-export function splitAt(text: string, q: BlankData | undefined): readonly [string, string] | null {
-  if (!q?.id || q.at === undefined || q.at > text.length) return null;
-  return [text.slice(0, q.at).trim(), text.slice(q.at).trim()];
+/** a turn's blanks in the order they were asked: its earlier ones, then the newest */
+export const blanksIn = (q: BlankData | undefined): readonly BlankData[] => (q ? [...(q.before ?? []), q] : []);
+/** the reply's text around the blanks that opened inside it: what came before each, and what the agent said once it went on */
+export function splitAt(text: string, q: BlankData | undefined): ReadonlyArray<string | BlankData> | null {
+  const inline = blanksIn(q).filter((b) => b.id && b.at !== undefined && b.at <= text.length).sort((x, y) => (x.at ?? 0) - (y.at ?? 0));
+  if (!inline.length) return null;
+  const out: Array<string | BlankData> = [];
+  let from = 0;
+  for (const b of inline) { out.push(text.slice(from, b.at).trim(), b); from = b.at ?? from; }
+  out.push(text.slice(from).trim());
+  return out;
 }
 /** each waiting blank's countdown under `root`, a second later */
 export function tickCountdowns(root: Element | null, now = Date.now()): void {

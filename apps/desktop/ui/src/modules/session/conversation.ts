@@ -35,7 +35,7 @@ import { mountNew } from './new';
 import type { NewScreen } from './new';
 import { openModel, openCarefulFor, openEffort, openFolder, launchView } from './launch';
 import { followEngine } from '../chat/engine';
-import { blankCard, blankLine, blankPara, splitAt, tickCountdowns } from './blank-view';
+import { blankCard, blankLine, blankPara, blanksIn, splitAt, tickCountdowns } from './blank-view';
 import { approvalCard, askShape, footOf, isOpen, lapsedCard, sayTurn, statusOf, stepRows, tasksCard, toolRow, workLine } from './turn';
 import type { AskState } from './turn';
 
@@ -173,11 +173,11 @@ function partsOf(a: AgentTurn): Part[] {
   const said = (): void => {
     if (!text && !a.blank) return;
     /* a stream keeps its Bubble: the text in it is drawn block by block as it arrives (streamText) */
-    out.push(['text', (running ? 'live' : 'done:' + text.length) + '|' + (VIEW.blank ?? '') + '|' + last, () => {
+    out.push(['text', (running ? 'live' : 'done:' + text.length) + '|' + (VIEW.blank ?? '') + '|' + blanksIn(a.blank).map((x) => (x.answer ?? '') + '/' + (x.guess ?? '')).join() + '|' + last, () => {
       const outer = kit.bubble({ kind: 'agent', text: '', ...(last ? { brand: last } : { gutter: true }) });
       const b = outer.matches('[data-kit~="Bubble"]') ? outer : outer.querySelector<HTMLElement>('[data-kit~="Bubble"]') as HTMLElement;
-      const split = splitAt(text, a.blank), md = text && !split ? prose(text) : null, q = a.blank ? blankLine(a.blank, VIEW.blank) : '';
-      b.replaceChildren(...(md ? [md] : split ? [split[0] && prose(split[0]), blankPara(q), split[1] && prose(split[1])].filter((x): x is HTMLElement => !!x) : []));
+      const split = splitAt(text, a.blank), md = text && !split ? prose(text) : null, q = a.blank && !split ? blankLine(a.blank, VIEW.blank) : '';
+      b.replaceChildren(...(md ? [md] : (split ?? []).map((s) => (typeof s !== 'string' ? blankPara(blankLine(s, VIEW.blank)) : s ? prose(s) : null)).filter((x): x is HTMLElement => !!x)));
       if (q && !split) {
         /* the sentence ends the answer's last paragraph (board S23); after a list or code it is a paragraph of its own */
         const tail = md?.lastElementChild?.tagName === 'P' ? md.lastElementChild : null;
@@ -256,7 +256,7 @@ function partsOf(a: AgentTurn): Part[] {
     const st = formState(f);
     out.push(['ask:' + f.id, JSON.stringify([st.status ?? f.resolved ?? 'open', st.at]), () => wireAsk(kit.askCard(approvalCard(f, last, st)), f)]);
   }
-  const q = a.blank; if (q) out.push(['blank', (VIEW.blank ?? '') + '|' + (q.guess ?? '') + '|' + (q.answer ?? ''), () => blankCard(q, { model: last, chosen: q.id ? q.answer ?? null : VIEW.blank, answer: (v) => { sessions().answerBlank(VIEW.current, v); }, reveal: (c) => { if (VIEW.scroll) revealClear(VIEW.scroll, c); } })]);
+  for (const q of blanksIn(a.blank)) out.push([q === a.blank ? 'blank' : 'blank:' + (q.id ?? ''), (VIEW.blank ?? '') + '|' + (q.guess ?? '') + '|' + (q.answer ?? ''), () => blankCard(q, { model: last, chosen: q.id ? q.answer ?? null : VIEW.blank, answer: (v) => { sessions().answerBlank(VIEW.current, v, q.id); }, reveal: (c) => { if (VIEW.scroll) revealClear(VIEW.scroll, c); } })]);   /* each blank's card answers it by its id */
   const cards = (a.forms ?? []).filter((f) => askShape(f) === 'card');
   if (cards.length) out.push(['cards', cards.map((f) => f.id).join(), () => el('div', { class: 'ss-forms' }, cards.map(formCard))]);
   const st = statusOf(a, waitsOn(a).length > 0);
@@ -734,7 +734,7 @@ export function mountView(root: HTMLElement): void {
     after: () => { const last = conv().snapshot().turns.at(-1); return !!last && last.role === 'assistant' && last.status !== 'running' && !last.gate; },   /* your own message with no answer yet is not an ended turn (S36: "Message"), nor is a change the gate did not pass (S38) */
     send: (text, meta) => {
       /* typing while a change waits declines it with these words (S09); the words are then the next message */
-      const blank = sessions().blankToAnswer?.(VIEW.current); if (!declineWith(text) && blank) { sessions().answerBlank(VIEW.current, text); return; }   /* one blank waits: Send answers it */
+      const blank = sessions().blankToAnswer?.(VIEW.current); if (!declineWith(text) && blank) { sessions().answerBlank(VIEW.current, text, blank); return; }   /* one blank waits: Send answers it */
       setTimeout(() => { const g = data().details.governance.get(); sessions().send(VIEW.current, text, { governed: g.governed, smart: g.smart, model: g.model, ...meta }); }, 0);
     },
     stop: () => { sessions().stop(VIEW.current); },

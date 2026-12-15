@@ -477,7 +477,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
       localStorage.clear();   /* the last step picked is remembered for the next session: each test starts with none */
       host = new FakeHost();
       host.describe = { instance_id: 'inst', capabilities: ['event-replay-v1', 'plugin-rpc-v1'], session_create: { parameters: S0_CREATE_PARAMS } };
-      host.autoReply = (f) => { if (String(f['method']).startsWith('plugin.boopis.')) host.result(f['id'], {}); else gateway(f); };
+      host.autoReply = (f) => { if (f['method'] === 'plugin.boopis.describe') host.result(f['id'], { capabilities: ['blank.list'] }); else if (String(f['method']).startsWith('plugin.boopis.')) host.result(f['id'], {}); else gateway(f); };
       client = new GatewayClient(host);
       await client.connect();
       provider = createLiveProvider({ defaultFolder: '/work/proj', client, now: () => NOW, mock: createMockProvider({ simulate: false }) });

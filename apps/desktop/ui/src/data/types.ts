@@ -192,7 +192,7 @@ export interface BlankData {
   rewrites?: Readonly<Record<string, { lead: string; tail: string }>>;
   /** the live provider's: the blank's id on the plugin, and the words around an answer that matches no option */
   id?: string;
-  free?: readonly [lead: string, tail: string]; /** a blank that waits inline: until when (UTC), and where in the reply's text it opened */ deadline?: string; at?: number;
+  free?: readonly [lead: string, tail: string]; /** a blank that waits inline: until when (UTC), and where in the reply's text it opened; the turn's earlier blanks */ deadline?: string; at?: number; before?: readonly BlankData[];
   /** the blank lapsed and the agent went on with this guess (board S23: "(my guess)" in the reply, the question as a card under it;
       0.2.0 D: no provider sends it yet). Answering still changes it */
   guess?: string;
