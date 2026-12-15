@@ -91,6 +91,18 @@ describe('scene: the boopis bot\'s part', () => {
     expect(box.textContent).toContain('Kept: ');
     expect(box.textContent, 'O-B08 names the bots the host made').toContain('kai, moss and iris are ready. They’re in your sidebar, under me.');
   });
+  it('O-B06 names the goals: one as the board has it, two or three joined by commas alone (their labels hold their own "and")', async () => {
+    const first = async (goals: string[]): Promise<string | null | undefined> => {
+      setProvider(boardFirstRunBots(false)(createMockProvider()));
+      botsAt('team', { you: 'Alex', name: 'Alex', goals, plan: null }); await mount(); await tick(60);
+      return box.querySelector('[data-kit~="Bubble"][data-kind="agent"]')?.textContent;
+    };
+    expect(await first(['Code and reviews'])).toBe('Alex it is. Here’s a small team for code and reviews. Nothing is made until you hold the button.');
+    expect(await first(['Code and reviews', 'Research and writing'])).toBe('Alex it is. Here’s a small team for code and reviews, research and writing. Nothing is made until you hold the button.');
+    expect(await first(['Code and reviews', 'Research and writing', 'Videos and posts'])).toBe('Alex it is. Here’s a small team for code and reviews, research and writing, videos and posts. Nothing is made until you hold the button.');
+    expect(await first(['Code and reviews', 'Something else'])).toBe('Alex it is. Here’s a small team for code and reviews, something else. Nothing is made until you hold the button.');
+    expect(await first(['Something else'])).toBe('Alex it is. Here’s a small team for something else. Nothing is made until you hold the button.');
+  });
   it('Just you and me drops the plan: Keep these rules then makes nothing', async () => {
     const h = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { teamPlans: NonNullable<DataProvider['teamPlans']> };
     const apply = vi.fn(h.teamPlans.apply);

@@ -21,6 +21,8 @@ async function planNow(): Promise<{ plan: TeamPlan | null; list: readonly TeamPl
   return { plan: S.plan ? list.find((p) => p.hash === latestOf(S.plan as string, list)) ?? null : null, list };
 }
 
+/** the goals as the bot says them: the labels hold their own "and", so two or three are joined by commas alone */
+const goalList = (goals: readonly string[]): string => goals.map((g) => g.toLowerCase()).join(', ');
 /* O-B06: the plan, then one connector its bots would use, from the store's collection */
 let asks = 0;
 export async function teamExchange(src: OnboardingSource, time: string, redraw: () => void): Promise<string> {
@@ -31,7 +33,7 @@ export async function teamExchange(src: OnboardingSource, time: string, redraw: 
   }
   const { plan, list } = await planNow();
   const offer = await src.connector().catch(() => null);
-  const greet = (S.name ? S.name + ' it is. ' : '') + 'Here’s a small team for ' + words(S.goals.map((g) => g.toLowerCase())) + '. Nothing is made until you hold the button.';
+  const greet = (S.name ? S.name + ' it is. ' : '') + 'Here’s a small team for ' + goalList(S.goals) + '. Nothing is made until you hold the button.';
   return time + you(S.you) + say(greet) + (plan ? teamCard(plan, list) : proposingCard()) + (offer ? connectorCard(offer) : '');
 }
 /* the plan, as the host tells its build (team-card.ts, ADR-0069): its bots in their looks, each row where the apply is, the report, and a
