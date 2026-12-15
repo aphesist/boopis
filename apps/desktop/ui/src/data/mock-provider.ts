@@ -3,6 +3,7 @@
    the v6 mock-up's timings so the approved behaviour is unchanged. It exists for development, the smoke tests and the
    visual parity tests; the app never falls back to it when the live provider fails (STANDARDS section 1, rule 4). */
 import { hhmm, reduced } from '../core/dom';
+import { catalogSource } from './feedforward-catalog';
 import type {
   BotDecision, BotsEvent, BotsSource, BotsSnapshot, DataProvider, DetailsSource, DictationSource, FeedforwardSource, FilesSource, FormsSource, ModsSource, PathsSource, RunSource, SchedulesSource, SessionsSource, WaitsEvent, WaitsSource
 } from './provider';
@@ -461,7 +462,7 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
     runNow() { /* the mock has nothing to start */ },
     setPaused(id, paused) { schedStore.update((l) => l.map((s) => (s.id === id ? { ...s, paused } : s))); }
   };
-  const feedforward: FeedforwardSource = { catalog: () => M.DECISIONS };
+  const feedforward: FeedforwardSource = catalogSource(() => M.DECISIONS);
   const dictation: DictationSource = {
     /* the page build hears nothing: it reports what a real source does (listening, the words so far, the finished stretch) with invented words */
     start(_o, onEvent) {

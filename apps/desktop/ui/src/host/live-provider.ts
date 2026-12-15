@@ -1,9 +1,8 @@
 /* The live data provider: the Hermes gateway (through the host's proxy) and the boopis plugin behind the same
    `DataProvider` interfaces the mock provider implements. This file is the sessions: the list, the conversation stream,
    sending, stopping, approvals and blanks. The details panels, the run, the diff and file mentions live in `./live/`
-   (`details.ts`). Only `bots`, `schedules` and the feedforward catalog are the MOCK provider's, named in MOCK_SOURCES and
-   announced as previews through `info.preview`; nothing falls back to the mock when the gateway fails (the failure is
-   shown), and a mock source is never mistaken for live. */
+   (`details.ts`). The draft's reader is the plugin's (`live/feedforward.ts`). No source is the MOCK provider's now (MOCK_SOURCES is
+   empty); nothing falls back to the mock when the gateway fails (the failure is shown), and a mock source is never mistaken for live. */
 import { reasonOf } from '../core/reason';
 import { logger } from '../core/log';
 import { createMockProvider } from '../data/mock-provider';
@@ -11,7 +10,7 @@ import type { DataProvider, EngineSource, EngineState, SessionsSource, WaitsEven
 import { emitter, feed, store } from '../data/store';
 import { needsFrom } from '../data/needs';
 import type { AgentTurn, BlankData, CouncilChoice, BlankWait, ConversationEvent, FormStatus, FormWait, SendMeta, SessionSummary, Turn, User, UserTurn, Wait, WaitOutcome, LaterFeature } from '../data/types';
-import { readFlag } from '../core/settings';
+import { commitReadings, liveFeedforward } from './live/feedforward';
 import { createDetails } from './live/details';
 import { applyMoa, COUNCIL_OVERRIDE, createCouncil, isCouncilReport, finishedCouncil, startedCouncil, valueOfSlot } from './live/council';
 import { createLiveBots } from './live/bots';
@@ -83,10 +82,10 @@ function listenHostWith<T>(ev: { listen(cb: (e: { payload: T }) => void): Promis
 const log = logger('live');
 
 
-/** the sources still served by the mock provider, shown to the user as previews (`info.preview`) or empty:
- *  the feedforward catalog (the plugin's feedforward RPC is not built). Everything the Sessions section reads is live, and
- *  so are the bots and their schedules: Hermes profiles (`live/bots.ts`). `sessions.openPullRequest` stays unwired and says so. */
-export const MOCK_SOURCES = ['feedforward'] as const;
+/** the sources still served by the mock provider, shown to the user as previews (`info.preview`): none. Everything the Sessions
+ *  section reads is live, the draft's reader is the plugin's (`live/feedforward.ts`), and the bots and their schedules are Hermes
+ *  profiles (`live/bots.ts`). `sessions.openPullRequest` stays unwired and says so. */
+export const MOCK_SOURCES = [] as const;
 
 export interface LiveOptions {
   client: GatewayClient;
@@ -811,7 +810,10 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
           const step = c.step ?? (details.model(id).describe?.session?.careful as CarefulStep | null | undefined) ?? null;
           if (step ? step !== 'full' : details.model(id).describe?.session?.mode === 'governed') await controls.yoloCheck(id, gw);   /* nothing approves the plugin's cards without a person (5.6) */
           const refs = attachments.length ? await stageAttachments((m, p) => client.requestRaw(m, p), gw, attachments) : [];   /* files, pictures and folders go first (live/attachments.ts) */
-          return client.requestRaw('prompt.submit', { session_id: gw, text: withRefs(text, refs), submission_id: 'sub-' + crypto.randomUUID(), ...(override ? { model_override: override } : {}) }); /* the gateway requires submission_id; the vendored contract does not list it yet */
+          const sent = withRefs(text, refs);
+          /* the draft's readings are armed for this turn first (feedforward section 7); a failure sends the message without them */
+          if (meta.feedforward) await commitReadings((m, p) => client.requestRaw(m, p), gw, sent, meta.feedforward);
+          return client.requestRaw('prompt.submit', { session_id: gw, text: sent, submission_id: 'sub-' + crypto.randomUUID(), ...(override ? { model_override: override } : {}) }); /* the gateway requires submission_id; the vendored contract does not list it yet */
         })
         .catch(async (e: unknown) => {
           log.error('the message was not accepted', e);
@@ -902,7 +904,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   }) : Promise.resolve(null);
   const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined);
   void ready.then(() => enableRules(rulesDeps, later));
-  const flag = readFlag('feedforward');
   /* what the host holds for the owner (6e): a team change a bot proposed, a step a rule paused; only in the desktop app */
   /* a bot the host made is in the roster when its action says `made` (and when the plan ends), not at the next poll */
   if (inTauri()) {
@@ -917,7 +918,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   } : null;
   const provider: LiveProvider = {
     ...mock,
-    info: { live: true, preview: new Set(['feedforward']), unavailable: details.unavailable, later },
+    info: { live: true, preview: new Set(), unavailable: details.unavailable, later },
     ready, sessions, waits, user, engine, sessionControls: controls, forms: formsHost.source, bots: liveBots.source, groups: liveGroups.source, schedules: liveBots.schedules,
     details: details.source, run: details.run, mods: modsHost.source, store: liveStore, kanban: liveKanban(),
     ...(held ? { teamPlans: teamPlansSource(held), parked: parkedSource(held) } : {}),
@@ -929,7 +930,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       rules: liveRules({ commands, plugin: rulesDeps.plugin, onOutside: (fn) => { let off: (() => void) | null = null, gone = false; void events.rulesChangedOutsideEvent.listen(() => { fn(); }).then((u) => { if (gone) u(); else off = u; }); return () => { gone = true; off?.(); }; } }),
       speech: liveSpeech(commands)
     } : {}),
-    feedforward: { catalog: () => (flag ? mock.feedforward.catalog() : []) },
+    feedforward: liveFeedforward((m, p) => client.requestRaw(m, p), (uiId) => convos.get(uiId)?.gwId ?? null),
     settled: async () => { await liveStore.settled(); await details.settled(); await controls.settled(); await liveBots.settled(); await liveGroups.settled(); },
     ledger: { totals: () => ledgerTotals, subscribe(fn) { ledgerSubs.add(fn); return () => { ledgerSubs.delete(fn); }; } }
   };

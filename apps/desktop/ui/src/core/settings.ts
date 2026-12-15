@@ -12,7 +12,8 @@ export const KEYS = {
   dock: 'hx.dock.v6',
   bots: 'hx.v6.bots',
   boards: 'hx.v6.boards',
-  preview: 'hx.v6.preview',
+  /** feedforward (docs/specs/feedforward.md section 12): whether drafts are read as they are typed, globally and per context */
+  feedforward: 'hx.v6.feedforward',
   window: 'hx.v6.window',
   size: 'hx.v6.size',
   /** the Session tab's last launch pick (how careful, the folder): a new session starts from it (ADR-0057) */
@@ -91,12 +92,39 @@ export const saveBoardChoice = (group: string, slug: string): boolean => {
   return writeJSON(KEYS.boards, { groups: { ...cur, [group]: slug } });
 };
 
-/* ───────── preview flags: mock content a live build shows only when asked, always marked as a preview ───────── */
-/** `hx.v6.preview` is `{ "feedforward": true }` to turn a preview on; the default is off, and `VITE_PREVIEW_<NAME>=1` does the same in a build */
-export function readFlag(name: 'feedforward'): boolean {
-  const o = readJSON<Record<string, unknown>>(KEYS.preview);
-  const env = (import.meta.env as Record<string, string | undefined>)['VITE_PREVIEW_' + name.toUpperCase()];
-  return o?.[name] === true || env === '1';
+/* ───────── feedforward: boopis reads a draft as it is typed (docs/specs/feedforward.md section 12) ───────── */
+/** where a composer sends a message to an agent: a session, a bot's chat, a room */
+export type ReadContext = 'sessions' | 'bots' | 'rooms';
+/** `hx.v6.feedforward`: `{on, contexts: {sessions, bots, rooms}, bots: {<name>: on|off}, rooms: {<id>: on|off}, subscriptions, travels}`.
+    Every field defaults when absent: on, every context on, no override, subscriptions read, everything the row shows travels */
+export interface FeedforwardPrefs {
+  on: boolean; contexts: Readonly<Record<ReadContext, boolean>>;
+  bots: Readonly<Record<string, 'on' | 'off'>>; rooms: Readonly<Record<string, 'on' | 'off'>>;
+  subscriptions: boolean; travels: 'row' | 'picked';
+}
+const overrides = (v: unknown): Record<string, 'on' | 'off'> => {
+  const out: Record<string, 'on' | 'off'> = {};
+  if (v && typeof v === 'object') for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (x === 'on' || x === 'off') out[k] = x;
+  return out;
+};
+export function loadFeedforward(): FeedforwardPrefs {
+  const o = readJSON<Record<string, unknown>>(KEYS.feedforward) ?? {};
+  const c = (o['contexts'] && typeof o['contexts'] === 'object' ? o['contexts'] : {}) as Record<string, unknown>;
+  return {
+    on: o['on'] !== false,
+    contexts: { sessions: c['sessions'] !== false, bots: c['bots'] !== false, rooms: c['rooms'] !== false },
+    bots: overrides(o['bots']), rooms: overrides(o['rooms']),
+    subscriptions: o['subscriptions'] !== false, travels: o['travels'] === 'picked' ? 'picked' : 'row'
+  };
+}
+export const saveFeedforward = (p: FeedforwardPrefs): boolean => writeJSON(KEYS.feedforward, { ...p });
+/** the one rule for whether a composer reads its draft: the global switch beats everything; a bot's or a room's own `on` reads there
+    even when its context is off, its `off` never reads there; otherwise the context's switch */
+export function readsHere(context: ReadContext, id?: string, prefs: FeedforwardPrefs = loadFeedforward()): boolean {
+  if (!prefs.on) return false;
+  const own = id == null ? undefined : context === 'bots' ? prefs.bots[id] : context === 'rooms' ? prefs.rooms[id] : undefined;
+  if (own) return own === 'on';
+  return prefs.contexts[context];
 }
 
 /* ───────── the title bar's controls: automatic (the host reads the desktop), close only, or all three ───────── */

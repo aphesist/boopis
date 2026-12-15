@@ -34,7 +34,7 @@ describe('the details panels follow a session and show only what Hermes and the 
     expect(provider.info.live).toBe(true);
     expect(provider.info.unavailable['sessions.fork']).toMatch(/cannot fork a session/);
     expect(provider.info.unavailable['sessions.compact']).toMatch(/cannot compact on request/);
-    expect([...provider.info.preview]).toEqual(['feedforward']);
+    expect([...provider.info.preview]).toEqual([]);
   });
 
   it('fills every panel from the gateway and the plugin', async () => {
@@ -190,8 +190,10 @@ describe('files, fork and what stays a preview', () => {
     expect(count('session.branch')).toBe(1); // the probe only
   });
 
-  it('keeps the feedforward reading off unless the preview flag is on, and hears nothing', () => {
-    expect(provider.feedforward.catalog()).toEqual([]);
+  it('reads a draft with the plugin, never the mock\'s catalogue, and hears nothing', async () => {
+    const res = await provider.feedforward.read({ sessionId: null, draftId: 'd', rev: 1, draft: 'refactor src/billing and ship it', cursor: 0, prior: [], answering: { provider: 'p', model: 'm' }, governed: false });
+    expect(res.marks).toEqual([]);   /* the recorded plugin has no reader: no marks, quietly */
+    expect(host.requests.some((r) => r.method === 'plugin.boopis.feedforward.read')).toBe(true);
     expect(provider.dictation?.start({ botId: null }, () => { throw new Error('nothing was heard'); })).toBeTypeOf('function');
     expect(provider.user.get()).not.toBe(USER);   /* the live provider's own user, never the mock's */
   });

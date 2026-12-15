@@ -112,7 +112,7 @@ async function mount(): Promise<void> {
   await live.ready; await live.settled();
   const mock = createMockProvider({ simulate: false });
   const provider: DataProvider = {
-    ...mock, info: { live: true, preview: new Set(['feedforward']), unavailable: {} }, bots: live.source, schedules: live.schedules,
+    ...mock, info: { live: true, preview: new Set(), unavailable: {} }, bots: live.source, schedules: live.schedules,
     groups: { ...mock.groups, snapshot: () => ({ groups: [PAPER_PAST], threads: { [PAPER_PAST.id]: [] } }) }
   };
   setProvider(provider);
