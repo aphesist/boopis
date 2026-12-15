@@ -254,6 +254,15 @@ describe('story: the speaker seated before the page is in', () => {
     finish?.();
     expect(calls[0]?.o).toMatchObject({ duration: 640, delay: 120, easing: TOKENS['--ease-travel'], fill: 'backwards' });
   });
+  it('a page without a state of its own brings the carried eyes back to rest (O-P04c after O-P04a\'s listening)', () => {
+    const from = document.createElement('boopis-logo') as HTMLElement & { morph?: (s: string | null) => void }; from.setAttribute('state', 'listening');
+    const said: (string | null)[] = []; from.morph = (st) => { said.push(st); };
+    const old = document.createElement('section'); old.innerHTML = '<div data-kit-part="SetupMark"></div>'; old.firstElementChild?.append(from); document.body.append(old);
+    const stage = document.createElement('div'); stage.innerHTML = '<section><div data-kit-part="SetupMark"><boopis-logo look=""></boopis-logo></div></section>';
+    seatSpeaker({ logo: from, rect: new DOMRect(300, 400, 44, 44), font: '44px' }, stage.firstElementChild as HTMLElement, false);
+    expect(from.hasAttribute('state')).toBe(false);
+    expect(said).toEqual([null]);
+  });
 });
 
 describe('story: the Sessions part\'s steps (clip O-M6b)', () => {

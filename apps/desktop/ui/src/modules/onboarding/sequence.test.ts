@@ -43,6 +43,19 @@ describe('scene: leaving the last setup page goes on to the Sessions part', { ti
   }
 });
 
+describe('story: the setup pages\' speaker', { timeout: 20000 }, () => {
+  it('listens on Try it (O-P04a) and is at rest at the question of keeping it on (O-P04c)', async () => {
+    void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, later: new Set(['drafts']) });
+    await flush();
+    const speaker = (): Element | null => document.querySelector('.k7-setup:not(.k7-setup--out) [data-kit-part~="SetupMark"] boopis-logo');
+    press('[data-setup="start"]'); await flush();
+    press('[data-setup="use"]'); await flush();
+    expect(speaker()?.getAttribute('state')).toBe('listening');
+    press('[data-fr-reading] [data-kit~="MenuRow"]'); await flush();
+    expect(speaker()?.hasAttribute('state')).toBe(false);
+  });
+});
+
 describe('scene: the boopis bot\'s chat before the hand-off', () => {
   const mount = async (): Promise<HTMLElement> => {
     const box = document.createElement('div'); document.body.replaceChildren(box);
