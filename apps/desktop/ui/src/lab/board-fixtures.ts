@@ -387,11 +387,6 @@ export function boardFirstRunCanvas(p: DataProvider): DataProvider {
     sessionControls: { ...c, launch: store({ ...c.launch.get(), folder: '/home/you/projects/boopis' }) }
   };
 }
-/** O-S01: the app opens on Sessions with no folder yet, and no bot of your own (no dock: the composer 24 from the foot) */
-export function boardFirstRunNoFolder(p: DataProvider): DataProvider {
-  const base = boardFirstRunCanvas(p), c = controls();
-  return { ...base, sessionControls: { ...c, launch: store({ ...c.launch.get(), folder: null }) } };
-}
 export const FIRST_RUN_PLAN: TeamPlanData = {
   hash: 'p-crew', title: 'A small crew for ~/projects/boopis', reason: 'Code and reviews', state: 'proposed', permanent: false, undoes: null, words: null, report: '3 bots, 1 room, 1 routine (paused)', bot: 'boopis', createdAt: '', expiresAt: null, problems: [],
   actions: [{ mark: '+', target: 'kai', what: 'reviews pull requests' }, { mark: '+', target: 'moss', what: 'runs the tests at night, proposes fixes' }, { mark: '+', target: 'iris', what: 'release notes and the changelog' }],
