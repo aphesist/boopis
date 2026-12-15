@@ -6,6 +6,7 @@ import { createMockProvider } from '../../data/mock-provider';
 import { boardFirstRunBots } from '../../lab/board-fixtures';
 import { ledger, meetBoopis, startParts, writeLedger } from './ledger';
 import { installLock, lockHold, showSwitch, syncLock } from './lock';
+import { runFirstRunAgain } from './again';
 
 const SHELL = '<div id="hx-app"><header id="hx-chrome"><div class="k7-chrome__start"></div><div class="k7-chrome__end"><span class="k7-chrome__wc"></span></div></header><div id="hx-seg"><button id="hx-tab-session"></button></div><div id="hx-btn-new"></div><div id="hx-sidebar-list"></div><div id="hx-foot"></div><section id="hx-view-session"><div class="ss-new__zone"></div></section></div>';
 beforeEach(() => { localStorage.clear(); lockHold.off = false; document.body.innerHTML = SHELL; setProvider(boardFirstRunBots(false)(createMockProvider())); });
@@ -34,5 +35,11 @@ describe('story: the first run is locked until it finishes', () => {
     lockHold.off = false; localStorage.clear(); syncLock();
     expect(ledger()).toEqual({ sessions: 'done', bots: 'done' });
     expect(document.getElementById('hx-app')?.hasAttribute('data-first-run')).toBe(false);
+  });
+  it('a replay from the boopis bot plays the Sessions part locked again', () => {
+    writeLedger({ sessions: 'done', bots: 'done' }); installLock(); syncLock();
+    expect(document.getElementById('hx-app')?.hasAttribute('data-first-run')).toBe(false);
+    runFirstRunAgain('test');
+    expect(document.getElementById('hx-app')?.getAttribute('data-first-run')).toBe('sessions');
   });
 });

@@ -183,7 +183,8 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   composerSlot.addEventListener('ui:send', (e) => { send(e, false); });
   composerSlot.addEventListener('ui:steer', (e) => { send(e, true); });   /* ctrl Enter: in the background */
   data().limits?.subscribe(() => { drawNotice(); });
-  on('hx:onboarding', () => { if (!host.hidden) o.redraw?.(); });
+  let was = ledger().sessions;   /* a replay (onboarding/again.ts): the Sessions part from its start, locked, nothing put off */
+  on('hx:onboarding', () => { const now = ledger().sessions; if (now === 'careful' && was !== 'careful') { walk.noFolder = false; lockHold.off = false; canvasResume.later = false; handoffClock.due = false; syncLock(); } was = now; if (!host.hidden) o.redraw?.(); });
   return {
     show(v0) {
       last = v0;
