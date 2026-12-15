@@ -12,7 +12,13 @@ import { ledger, writeLedger } from './ledger';
 
 const pause = (ms = 60): Promise<void> => new Promise((r) => setTimeout(r, ms));
 let el: HTMLElement;
-const mount = async (): Promise<void> => { el = document.createElement('div'); document.body.replaceChildren(el); mountBotsPart(el, { ask: () => undefined, redraw: () => undefined }); await pause(120); };
+let scrolledTo = -1;
+/* the chat's scroller, with a height to scroll: where the chat is left when it opens */
+const mount = async (): Promise<void> => {
+  const sc = document.createElement('div'); sc.className = 'bt-scroll'; scrolledTo = -1;
+  Object.defineProperty(sc, 'scrollHeight', { get: () => 2000 }); Object.defineProperty(sc, 'scrollTop', { get: () => Math.max(0, scrolledTo), set: (v: number) => { scrolledTo = v; } });
+  el = document.createElement('div'); sc.append(el); document.body.replaceChildren(sc); mountBotsPart(el, { ask: () => undefined, redraw: () => undefined }); await pause(120);
+};
 beforeEach(() => { localStorage.clear(); writeLedger({ sessions: 'done', bots: 'todo' }); });
 
 describe('scene: opened again after the way out of a failed build', { timeout: 15000 }, () => {
@@ -41,6 +47,7 @@ describe('scene: opened again after the way out of a failed build', { timeout: 1
       expect(rows.some((r) => r.startsWith('built: ') && r.endsWith('Just you and me')), reopen + ': the failed card, answered').toBe(true);
       expect(el.textContent).toContain('You and me, then. Make a bot any time with +.');
       expect(firstRunPlan('p-way-out'), reopen + ': the held plans do not offer it again (bots/held.ts)').toBe(true);
+      expect(scrolledTo, reopen + ': opened at its end, where a card that needs you is').toBe(2000);
     }
   });
 });

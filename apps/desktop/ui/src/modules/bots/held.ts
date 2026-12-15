@@ -20,6 +20,8 @@ import { later } from '../chat/compose';
 import { followBuild, followed, followRows, noteSuccessor, planBody, RETRY_LABEL, rootOf } from './team-card';
 import { morphTo } from '../../core/morph';
 import { firstRunPlan } from '../onboarding/bots';
+/** a proposal whose every action takes away a bot that is no longer there: nothing it offers can be done */
+const aboutGone = (p: TeamPlan, roster: readonly Bot[]): boolean => p.state === 'proposed' && p.actions.length > 0 && p.actions.every((a) => a.mark === '-' && !roster.some((x) => x.name === (a.name ?? a.target.replace(/^bot\s+/i, ''))));
 
 /* ───────── a team plan ───────── */
 export const PERMANENT_NOTE = 'Disbanding a room cannot be undone.';
@@ -143,7 +145,7 @@ export function mountHeld(box: HTMLElement, b: Bot, bots: () => readonly Bot[], 
     const hadFocus = box.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-plan-hash], [data-parked]')?.getAttribute('data-plan-hash') ?? null : null;
     const nodes: HTMLElement[] = [];
     ACTS.clear();
-    for (const p of followed(PLANS).filter((x) => x.bot === b.id && !firstRunPlan(x.hash) && !(x.retryOf && firstRunPlan(x.retryOf)))) {   /* answered in the first run's thread */
+    for (const p of followed(PLANS).filter((x) => x.bot === b.id && !firstRunPlan(x.hash) && !(x.retryOf && firstRunPlan(x.retryOf)) && !(x.undoes && firstRunPlan(x.undoes)) && !aboutGone(x, bots()))) {   /* answered in the first run's thread */
       const view = PLAN_VIEW.get(p.hash) ?? {};
       const set = (patch: PlanView): void => { PLAN_VIEW.set(p.hash, { ...(PLAN_VIEW.get(p.hash) ?? {}), ...patch }); draw(); };
       const run = (job: Promise<TeamPlan> | undefined, ok: string): void => {
