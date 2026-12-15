@@ -25,7 +25,8 @@ CLAUDE_CODE_LOGIN = "claude-subscription-directsdk-experimental"
 CHATGPT_LOGIN = "openai-codex"  # boopis's ChatGPT sign-in (ADR-0030)
 SUPERGROK_LOGIN = "xai-oauth"  # boopis's SuperGrok sign-in (ADR-0039)
 GROK_PROGRAM = "grok-acp"  # the user's own grok program (ADR-0039)
-PLAN_PROVIDERS = (CLAUDE_CODE_LOGIN, CHATGPT_LOGIN, SUPERGROK_LOGIN, GROK_PROGRAM)
+AGY_PROGRAM = "antigravity-agy"  # the user's own agy program, Google's Antigravity CLI (ADR-0071)
+PLAN_PROVIDERS = (CLAUDE_CODE_LOGIN, CHATGPT_LOGIN, SUPERGROK_LOGIN, GROK_PROGRAM, AGY_PROGRAM)
 PLUGIN_YAML = Path(__file__).resolve().parent.parent / "plugin.yaml"
 
 

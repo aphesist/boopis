@@ -115,6 +115,12 @@ class Request:
         answering = self.context.get("answering")
         return str(answering.get("provider") or "") if isinstance(answering, Mapping) else ""
 
+    @property
+    def model(self) -> str:
+        """The model that will answer: the reader's last resort when the roster lists none of its provider."""
+        answering = self.context.get("answering")
+        return str(answering.get("model") or "") if isinstance(answering, Mapping) else ""
+
 
 def _text(value: Any, limit: int) -> str:
     s = " ".join(str(value).split()) if isinstance(value, str) else ""
@@ -340,7 +346,7 @@ class Env:
     """What a read needs from the process (the RPC builds it from the runtime; tests build their own)."""
 
     llm: LlmCall | None
-    route: Callable[[str], Route | None]  # the reader of a provider, or None
+    route: Callable[[str, str], Route | None]  # the reader of a provider (given the answering model), or None
     task: Callable[[Route], str | None]  # its auxiliary task, registered
     record: Callable[[Request, Route, Any, float], None] | None = None  # usage of one call that ran
     stopped: Callable[[Request, Route], bool] | None = None  # the session's cost cap is reached
@@ -449,11 +455,13 @@ class Reader:
                 return stale(req.rev)
             d.highest = req.rev
         try:
-            route = env.route(req.provider)
+            route = env.route(req.provider, req.model)
         except Exception:  # noqa: BLE001 - a route that cannot be worked out is no reader (quiet)
             _log.warning("the feedforward reader's route could not be chosen", exc_info=True)
             route = None
         if route is None or env.llm is None:
+            why = "the engine offers no model call" if env.llm is None else "no usable model of this provider"
+            self._note(Route(req.provider or "-", req.model or "-"), "no_reader", why)
             return skipped(req.rev, "no_reader")
         key = self.cache_key(req, route)
         hit = self._cached(key, now)

@@ -12,6 +12,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Mapping
@@ -45,10 +46,25 @@ _cache_lock = threading.Lock()
 _cache: dict[Path, tuple[tuple[int, int], Catalogue]] = {}
 
 
-def load_catalogue(home: Path) -> Catalogue | None:
-    """The cached catalogue, None when there is none yet. A file that is not a valid catalogue
-    raises ``PricesError`` rather than silently pricing nothing. Parsed once per file version."""
-    path = catalogue_path(home)
+def age_s(home: Path, now: float | None = None) -> float | None:
+    """Seconds since the cached file was written, None when there is none (or it cannot be read)."""
+    try:
+        written = catalogue_path(home).stat().st_mtime
+    except OSError:
+        return None
+    return max(0.0, (time.time() if now is None else now) - written)
+
+
+def load_catalogue(home: Path, root: Path | None = None) -> Catalogue | None:
+    """The cached catalogue (the profile's file, else the Hermes root's), None when there is none. An invalid
+    file raises ``PricesError`` rather than silently pricing nothing. Parsed once per file version."""
+    own = _load(catalogue_path(home))
+    if own is not None or root is None or root == home:
+        return own
+    return _load(catalogue_path(root))
+
+
+def _load(path: Path) -> Catalogue | None:
     try:
         stat = path.stat()
     except FileNotFoundError:

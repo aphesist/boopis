@@ -19,19 +19,25 @@ const flush = async (): Promise<void> => { for (let i = 0; i < 4; i++) await tic
 const controls = { attach: () => () => undefined } as unknown as WindowControls;
 const press = (sel: string): void => { document.querySelector<HTMLElement>(sel)?.click(); };
 const V: LaunchView = { folder: 'boopis', model: 'claude-opus', effort: 'Default', effortTicks: 3, careful: 'auto_edits', fellBack: false, waiting: [] };
+/* the recording typed in and read, then one mark answered: the question of keeping it on follows (try-it.ts) */
+const readAndAnswer = async (): Promise<void> => {
+  await tick(2600);
+  document.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')[1]?.click(); await tick(50);
+  document.querySelector<HTMLElement>('.k7-menu[data-floating] [data-value="pr"]')?.click(); await flush();
+};
 const withBots = (): void => { setProvider(boardFirstRunBots(false)(createMockProvider())); };
 beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); });
 afterEach(() => { document.body.replaceChildren(); handoffClock.due = false; handoffClock.hold = false; vi.useRealTimers(); });
 
 describe('scene: leaving the last setup page goes on to the Sessions part', { timeout: 20000 }, () => {
-  /* Try it's three exits: Skip the example (the recording's page), Keep it on and Turn it off (the question after the reading) */
-  for (const [exit, ask] of [['skip-try', false], ['keep', true], ['off', true]] as const) {
+  /* Try it's exits: Skip the example and Skip setup (the recording's page), Keep it on and Turn it off (the question after the reading) */
+  for (const [exit, ask] of [['skip-try', false], ['skip', false], ['keep', true], ['off', true]] as const) {
     it(`"${exit}" lands on O-S01 in first-run mode, the boopis bot not yet met`, async () => {
       void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, later: new Set(['drafts']) });
       await flush();
       press('[data-setup="start"]'); await flush();
       press('[data-setup="use"]'); await flush();
-      if (ask) { press('[data-fr-reading] [data-kit~="MenuRow"]'); await flush(); }
+      if (ask) { await readAndAnswer(); }
       expect(document.querySelector('[data-setup="' + exit + '"]'), exit + ' is on the page').toBeTruthy();
       press('[data-setup="' + exit + '"]'); await flush();
       expect(setupMark(), 'setup is through').toBe('none');
@@ -51,7 +57,7 @@ describe('story: the setup pages\' speaker', { timeout: 20000 }, () => {
     press('[data-setup="start"]'); await flush();
     press('[data-setup="use"]'); await flush();
     expect(speaker()?.getAttribute('state')).toBe('listening');
-    press('[data-fr-reading] [data-kit~="MenuRow"]'); await flush();
+    await readAndAnswer();
     expect(speaker()?.hasAttribute('state')).toBe(false);
   });
 });

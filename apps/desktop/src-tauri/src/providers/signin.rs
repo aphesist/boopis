@@ -9,6 +9,7 @@
 use std::sync::Arc;
 
 use super::{ProviderState, SigninCode, WayKind, catalogue};
+use crate::agy::{self, AgyCli};
 use crate::chatgpt::{self, ChatGpt};
 use crate::copilot::{self, Copilot};
 use crate::error::{Error, Result};
@@ -31,6 +32,8 @@ pub struct Signins {
     pub xai: Arc<Xai>,
     /// The user's own `grok` program, which `xai.cli` reports on.
     pub grok: Arc<dyn GrokCli>,
+    /// The user's own `agy` program, which `google.cli` reports on (ADR-0071).
+    pub agy: Arc<dyn AgyCli>,
 }
 
 enum Owned {
@@ -127,7 +130,7 @@ impl Signins {
 
     /// The states of every sign-in way the host reads, for `provider_list`: ChatGPT's, Copilot's, and xAI's ways from
     /// [`Xai::way_states`] (`xai.signin`, `xai.key` as `xai_key` says, and `xai.cli`, which is left out while the sign-in is
-    /// in use). The caller picks the ones it lists by their way id.
+    /// in use), and `google.cli` where it is offered (`agy::offered`). The caller picks the ones it lists by their way id.
     ///
     /// # Errors
     /// `hx.secrets.*`.
@@ -137,6 +140,10 @@ impl Signins {
             copilot_state(&self.copilot.status().await?),
         ];
         out.extend(self.xai.way_states(xai_key, self.grok.as_ref()).await?);
+        // the user's own agy, only where the way is offered (Linux and macOS): elsewhere it is not even looked at
+        if agy::offered() {
+            out.push(agy::provider_state(&self.agy.probe().await));
+        }
         Ok(out)
     }
 
@@ -247,6 +254,16 @@ pub(crate) mod fakes {
         }
     }
 
+    /// An `agy` program that is not installed, so `google.cli` says so without looking at this computer.
+    pub(crate) struct NoAgy;
+
+    #[async_trait::async_trait]
+    impl AgyCli for NoAgy {
+        async fn probe(&self) -> agy::Probe {
+            agy::assess(false, None, None)
+        }
+    }
+
     pub(crate) fn signins(store: &Arc<MemoryStore>) -> Signins {
         let http = Arc::new(Https::new(Duration::from_secs(1)));
         Signins {
@@ -272,6 +289,7 @@ pub(crate) mod fakes {
                 xai::Timing::app(),
             )),
             grok: Arc::new(NoGrok),
+            agy: Arc::new(NoAgy),
         }
     }
 }
@@ -322,17 +340,29 @@ mod tests {
         let key = ProviderState::needs_key("xai", xai::WAY_KEY);
         let all = s.states(key.clone()).await.unwrap();
         let ways: Vec<&str> = all.iter().map(|a| a.way.as_str()).collect();
+        let mut want = vec![
+            CHATGPT,
+            COPILOT,
+            xai::WAY_SIGNIN,
+            xai::WAY_KEY,
+            xai::WAY_CLI,
+        ];
+        // the user's own agy where its way is offered (Linux and macOS), here not installed
+        if agy::offered() {
+            want.push(agy::WAY);
+        }
         assert_eq!(
-            ways,
-            [
-                CHATGPT,
-                COPILOT,
-                xai::WAY_SIGNIN,
-                xai::WAY_KEY,
-                xai::WAY_CLI
-            ],
+            ways, want,
             "every sign-in, xAI's three ways in the catalogue's order, the program included while the sign-in is unused"
         );
+        if let Some(a) = all.iter().find(|a| a.way == agy::WAY) {
+            assert_eq!(a.status, ProviderStatus::SignedOut);
+            assert!(
+                a.detail
+                    .as_deref()
+                    .is_some_and(|d| d.contains(agy::INSTALL_COMMAND))
+            );
+        }
         assert!(all.iter().all(ProviderState::is_consistent));
         assert!(
             all.iter()

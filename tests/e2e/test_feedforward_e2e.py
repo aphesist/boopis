@@ -19,6 +19,7 @@ JsonObject = dict[str, Any]
 RATES = {"claude-opus-5-5": {"input": 5.0, "output": 25.0}, AUX_MODEL: {"input": 1.0, "output": 5.0}}
 PRICES = {f"{p}/{m}": r for p in ("custom", "main", SIDE_PROVIDER) for m, r in RATES.items()}
 DRAFT = "refactor the billing helpers and ship it today"
+PLAIN_MODEL = "e2e-plain-mini"  # a model with no price, as a subscription's or a program's are before any catalogue
 # What the reader model answers (the fake model's script for drafts): one mark, one assumption, a level.
 READING = {
     "marks": [
@@ -45,7 +46,8 @@ READING = {
 
 @pytest.fixture(scope="module")
 def fake_model() -> Iterator[FakeModelServer]:
-    with FakeModelServer(scripts={AUX_MODEL: {"<draft id=": ("reply " + json.dumps(READING),)}}) as server:
+    script = {"<draft id=": ("reply " + json.dumps(READING),)}
+    with FakeModelServer(scripts={AUX_MODEL: script, PLAIN_MODEL: script}) as server:
         yield server
 
 
@@ -174,3 +176,30 @@ def test_the_readings_travel_with_the_next_turn_and_are_written_to_the_ledger(
     assert all(s["turn_id"] for s in sets)
     checked = verify_ledger(path)
     assert checked.returncode == 0, checked.stderr
+
+
+def test_a_provider_whose_models_have_no_price_still_reads_with_the_first_in_the_roster(
+    gateway: GatewayClient, stack: HermesStack, fake_model: FakeModelServer
+) -> None:
+    gateway.result("plugin.boopis.dispatch.roster", {"models": [{"provider": SIDE_PROVIDER, "model": PLAIN_MODEL}]})
+    before = len(fake_model.chat_requests())
+    draft = DRAFT + " please"
+    got = gateway.result(
+        "plugin.boopis.feedforward.read",
+        {
+            "draft_id": "d3",
+            "rev": 1,
+            "draft": draft,
+            "cursor": len(draft),
+            "context": {"answering": {"provider": SIDE_PROVIDER, "model": "claude-opus-5-5"}, "governed": False},
+        },
+    )
+    assert got.get("skipped") is None, got
+    assert got["route"] == {"provider": SIDE_PROVIDER, "model": PLAIN_MODEL}
+    assert [m["text"] for m in got["marks"]] == ["ship it"]
+    asked = [r for r in fake_model.chat_requests()[before:] if r.body.get("model") == PLAIN_MODEL]
+    assert asked, "the plain model read it"
+    aside = stack.ledger_dir / ("aside-" + time.strftime("%Y-%m", time.gmtime()) + ".jsonl")
+    used = [e["payload"] for e in ledger(aside) if e["type"] == "usage.recorded"]
+    assert used[-1]["model"] == PLAIN_MODEL  # its tokens are on the ledger, unpriced, never as free
+    assert verify_ledger(aside).returncode == 0

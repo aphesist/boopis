@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
+import time
 from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -12,9 +14,9 @@ from typing import Any
 import pytest
 from boopis import rpc
 from boopis.config import parse_settings
-from boopis.errors import PricesDisabledError, PricesError
+from boopis.errors import InvalidParamsError, PricesDisabledError, PricesError
 from boopis.ledger import build_book, load_catalogue, project_costs, refresh
-from boopis.ledger.catalogue import catalogue_path
+from boopis.ledger.catalogue import age_s, catalogue_path
 from boopis.session import Runtime
 from support import FakeCtx
 
@@ -248,3 +250,75 @@ def test_the_rpc_respects_the_setting_and_never_takes_a_url(
     make_runtime({})
     assert rpc.prices_refresh({"url": "https://evil.example/x"}) == {"ok": True}  # a caller's url is ignored
     assert len(calls) == 1
+
+
+# ---------------------------------------------------------------- keeping it fresh, and who reads it
+
+
+def test_a_profile_without_a_file_reads_the_roots(tmp_path: Path) -> None:
+    root, bot = tmp_path / "root", tmp_path / "root" / "profiles" / "ana"
+    bot.mkdir(parents=True)
+    assert load_catalogue(bot, root) is None  # no file anywhere: unpriced, never free
+    write_catalogue(root)
+    shared = load_catalogue(bot, root)
+    assert shared is not None and shared.path == catalogue_path(root)
+    assert load_catalogue(bot) is None  # the profile alone has none
+
+    own = {"anthropic": {"models": {"claude-x": {"cost": {"input": 9, "output": 9}}}}}
+    write_catalogue(bot, own)
+    mine = load_catalogue(bot, root)
+    assert mine is not None and mine.path == catalogue_path(bot)  # its own file wins
+
+
+def test_a_bot_runtime_prices_from_the_roots_file(tmp_path: Path) -> None:
+    root, bot = tmp_path / "root", tmp_path / "root" / "profiles" / "ana"
+    bot.mkdir(parents=True)
+    write_catalogue(root)
+    rt = Runtime(FakeCtx(), home=bot, root=root)
+    assert billed(rt.price_book(settings()), "anthropic", "claude-x") == 3.0
+
+
+def test_age_is_none_without_a_file_and_grows_with_the_file(home: Path) -> None:
+    assert age_s(home) is None
+    path = write_catalogue(home)
+    os.utime(path, (time.time() - 90_000,) * 2)
+    age = age_s(home)
+    assert age is not None and 90_000 <= age < 90_100
+
+
+def test_the_keep_fresh_call_fetches_only_a_missing_or_old_file(
+    make_runtime: Callable[..., tuple[Runtime, FakeCtx]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rt, _ = make_runtime({})
+    calls: list[Path] = []
+    monkeypatch.setattr(rpc, "refresh", lambda target: calls.append(target) or {"ok": True})
+    day = {"max_age_s": 86400}
+
+    assert rpc.prices_refresh(day) == {"ok": True}  # no file: fetched, into the root's folder
+    assert calls == [rt.root]
+
+    path = write_catalogue(rt.root)
+    assert rpc.prices_refresh(day)["skipped"] == "fresh"  # written just now: left alone
+    assert len(calls) == 1
+
+    os.utime(path, (time.time() - 90_000,) * 2)
+    assert rpc.prices_refresh(day) == {"ok": True}  # older than a day: fetched
+    assert len(calls) == 2
+
+    assert rpc.prices_refresh({}) == {"ok": True}  # no max_age_s: always fetched, as before
+    assert len(calls) == 3
+
+
+@pytest.mark.parametrize("bad", [0, 59, 30 * 86400 + 1, "86400", True, -5])
+def test_the_keep_fresh_call_refuses_a_silly_age(
+    make_runtime: Callable[..., tuple[Runtime, FakeCtx]], bad: Any
+) -> None:
+    make_runtime({})
+    with pytest.raises(InvalidParamsError):
+        rpc.prices_refresh({"max_age_s": bad})
+
+
+def test_the_keep_fresh_call_respects_the_setting(make_runtime: Callable[..., tuple[Runtime, FakeCtx]]) -> None:
+    make_runtime({"prices": {"refresh_enabled": False}})
+    with pytest.raises(PricesDisabledError):
+        rpc.prices_refresh({"max_age_s": 86400})

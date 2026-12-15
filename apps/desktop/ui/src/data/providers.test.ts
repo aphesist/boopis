@@ -36,13 +36,13 @@ describe('the provider catalogue, read in the UI (the same file and examples as 
     expect(P.way('alibaba.qwen-signin')?.way.hidden_reason).toMatch(/15 April 2026/);
   });
 
-  it('keeps the coding plans out, says why, and tells Google has no subscription sign-in on the row', () => {
+  it('keeps the coding plans out, says why, and tells on the Gemini row where the Antigravity subscription runs', () => {
     const kimi = P.way('moonshot.key')!.way;
     expect(kimi.key?.refuse_prefixes).toContain('sk-kimi-');
     expect(kimi.base_url?.pin).toBe(true);
     expect(P.way('zai.key')!.way.base_url?.pin).toBe(true);
     for (const id of ['zai.key', 'moonshot.key']) expect(P.way(id)!.way.notes.some((n) => n.kind === 'terms')).toBe(true);
-    expect(P.way('google.key')!.way.notes.find((n) => n.id === 'no-subscription-signin')?.where).toBe('row');
+    expect(P.way('google.key')!.way.notes.find((n) => n.id === 'subscription-program')?.where).toBe('row');
   });
 
   it('writes the direct OpenAI key under the registry slug, not the legacy alias', () => {

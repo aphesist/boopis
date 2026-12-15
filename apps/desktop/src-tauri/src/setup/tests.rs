@@ -53,6 +53,7 @@ struct Fake {
     gemini_models: Mutex<Vec<String>>,
     /// The xAI catalogue (`model.options`, `xai`).
     xai_models: Mutex<Vec<String>>,
+    agy_models: Mutex<Vec<String>>,
 }
 
 /// A scripted Claude Code: what the look finds, and how many looks there were.
@@ -163,6 +164,18 @@ impl Fake {
                 .to_vec(),
             ),
             xai_models: Mutex::new(["grok-4.6", "grok-4.7"].map(Into::into).to_vec()),
+            // what the plugin's `agy models` might list: effort in the slug, other labs' models beside Gemini's
+            agy_models: Mutex::new(
+                [
+                    "gemini-3.8-flash-low",
+                    "gemini-4-neon-high",
+                    "gemini-4-hydrogen-low",
+                    "gemini-4-carbon-high",
+                    "claude-opus-4-6-thinking",
+                ]
+                .map(Into::into)
+                .to_vec(),
+            ),
         })
     }
 }
@@ -316,6 +329,7 @@ impl HermesOps for Fake {
             "openai-codex" | "openai-api" => self.chatgpt_models.lock().unwrap().clone(),
             "gemini" => self.gemini_models.lock().unwrap().clone(),
             "xai" | "xai-oauth" | "grok-acp" => self.xai_models.lock().unwrap().clone(),
+            "antigravity-agy" => self.agy_models.lock().unwrap().clone(),
             other => panic!("setup asked the catalogue of {other}"),
         })
     }
@@ -4298,6 +4312,175 @@ async fn the_program_choice_looks_at_grok_says_how_to_install_it_and_writes_its_
     assert_eq!(
         r.fake.config_get("model.provider").await.unwrap(),
         Some(json!("grok-acp"))
+    );
+}
+
+// ---- ADR-0071: the user's own agy, Google's Antigravity program
+
+struct FakeAgy(Mutex<crate::agy::Probe>);
+
+#[async_trait]
+impl crate::agy::AgyCli for FakeAgy {
+    async fn probe(&self) -> crate::agy::Probe {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+fn agy(state: crate::agy::State) -> Arc<FakeAgy> {
+    use crate::agy::State;
+    Arc::new(FakeAgy(Mutex::new(crate::agy::assess(
+        state != State::NotInstalled,
+        Some(if state == State::OldVersion {
+            "1.2.9"
+        } else {
+            "agy 1.2.11"
+        }),
+        Some(state == State::SignedIn),
+    ))))
+}
+
+#[tokio::test]
+async fn the_agy_choice_looks_at_the_program_places_the_launcher_and_writes_a_gemini_ladder_on_it()
+{
+    use crate::agy::State;
+    let r = rig(json!({}));
+    let form = at_models(&r).await.form.unwrap();
+    let ids = enum_of(&form, "choice");
+    assert_eq!(
+        ids.contains(&"antigravity-cli".to_owned()),
+        !cfg!(windows),
+        "offered on Linux and macOS: {ids:?}"
+    );
+    assert!(ids.contains(&"gemini".to_owned()), "the key way stays");
+
+    // not installed: Google's install command and agy's own sign-in, never a sign-in button
+    let form = choose_with(
+        &r,
+        r.setup().with_agy(agy(State::NotInstalled)),
+        "antigravity-cli",
+    )
+    .await
+    .form
+    .unwrap();
+    assert_eq!(form.form_id, "setup.agy");
+    assert!(form.title.contains("Install"));
+    assert!(
+        form.body.contains("agy login")
+            && form
+                .contents
+                .iter()
+                .any(|c| c.1.contains("https://antigravity.google/cli/install.sh"))
+    );
+    assert!(form.signin.is_none());
+    // signed out, and too old
+    let form = choose_with(
+        &r,
+        r.setup().with_agy(agy(State::SignedOut)),
+        "antigravity-cli",
+    )
+    .await
+    .form
+    .unwrap();
+    assert!(form.title.contains("Sign in") && form.contents.iter().any(|c| c.1 == "`agy login`"));
+    let form = choose_with(
+        &r,
+        r.setup().with_agy(agy(State::OldVersion)),
+        "antigravity-cli",
+    )
+    .await
+    .form
+    .unwrap();
+    assert!(form.title.contains("Update") && form.body.contains("1.2.10"));
+    assert!(r.fake.config_get(LADDER).await.unwrap().is_none());
+
+    // signed in, but the engine does not carry the plugin: said plainly, nothing written
+    let ready = agy(State::SignedIn);
+    r.setup().reopen_models().unwrap();
+    let setup = r.setup().with_agy(ready.clone());
+    setup.advance(None).await.unwrap();
+    let e = setup
+        .advance(Some(answer(
+            "setup.ladder",
+            json!({"choice": "antigravity-cli"}),
+            json!({}),
+        )))
+        .await;
+    assert!(
+        format!("{e:?}").contains("subscription_unavailable") || e.is_err(),
+        "{e:?}"
+    );
+    assert!(r.fake.config_get(LADDER).await.unwrap().is_none());
+
+    // carried and off: enabled, the launcher placed, the ladder Hydrogen then Neon on antigravity-agy (Carbon is heavy)
+    r.fake.plugins.lock().unwrap().push(PluginEntry {
+        name: "antigravity-agy".into(),
+        enabled: false,
+    });
+    let s = choose_with(&r, r.setup().with_agy(ready.clone()), "antigravity-cli").await;
+    assert!(s.done, "{:?}", s.steps);
+    assert!(
+        r.fake
+            .plugins
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|p| p.name == "antigravity-agy" && p.enabled)
+    );
+    if cfg!(unix) {
+        let launcher = crate::agy::launcher_path(&r.fake.home);
+        assert_eq!(
+            std::fs::read_to_string(launcher).unwrap(),
+            crate::agy::launcher_script()
+        );
+    }
+    assert_eq!(
+        r.fake.config_get(LADDER).await.unwrap().unwrap(),
+        json!({"tiers": [
+            {"name": "hydrogen", "model": "antigravity-agy/gemini-4-hydrogen-low"},
+            {"name": "neon", "model": "antigravity-agy/gemini-4-neon-high"}
+        ]})
+    );
+    assert_eq!(
+        r.fake.config_get("model.provider").await.unwrap(),
+        Some(json!("antigravity-agy"))
+    );
+    assert_eq!(
+        r.fake.config_get("model.default").await.unwrap(),
+        Some(json!("gemini-4-hydrogen-low"))
+    );
+
+    // Carbon on: it joins after Neon, from what agy lists
+    let mut st = super::state::load(&r.fake.home).unwrap();
+    st.set_heavy("carbon", true);
+    super::state::save(&r.fake.home, &st).unwrap();
+    assert!(
+        choose_with(&r, r.setup().with_agy(ready.clone()), "antigravity-cli")
+            .await
+            .done
+    );
+    let tiers = r.fake.config_get(LADDER).await.unwrap().unwrap();
+    assert_eq!(
+        tiers["tiers"][2],
+        json!({"name": "carbon", "model": "antigravity-agy/gemini-4-carbon-high"})
+    );
+
+    // a program that lists no frontier Gemini: nothing is written, and the line says governed mode is unavailable on it
+    let r = rig(json!({}));
+    r.fake.plugins.lock().unwrap().push(PluginEntry {
+        name: "antigravity-agy".into(),
+        enabled: true,
+    });
+    *r.fake.agy_models.lock().unwrap() = models(&["gemini-3.8-flash-low", "claude-sonnet-4-6"]);
+    at_models(&r).await;
+    let s = choose_with(&r, r.setup().with_agy(ready), "antigravity-cli").await;
+    assert!(s.done, "{:?}", s.steps);
+    assert!(r.fake.config_get(LADDER).await.unwrap().is_none());
+    assert!(
+        s.receipt
+            .unwrap()
+            .lines
+            .join("\n")
+            .contains("governed mode is unavailable on it")
     );
 }
 

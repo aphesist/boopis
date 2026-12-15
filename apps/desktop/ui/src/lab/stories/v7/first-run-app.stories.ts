@@ -60,7 +60,8 @@ const opening: State = {
       void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND), []), signins: signinsFor(), later: new Set(['drafts']) });
       const press = async (sel: string): Promise<void> => { document.querySelector<HTMLElement>('.hx-first-run ' + sel)?.click(); await c.wait(700); };
       await c.wait(200);
-      await press('[data-setup="start"]'); await press('[data-setup="use"]'); await press('[data-fr-reading] [data-kit~="MenuRow"]');
+      await press('[data-setup="start"]'); await press('[data-setup="use"]'); await c.wait(2600);
+      await press('[data-fr-try] .k7-composer__text [data-kit~="Mark"]:last-child'); document.querySelector<HTMLElement>('.k7-menu[data-floating] [data-value="pr"]')?.click(); await c.wait(700);
       (window as unknown as Record<string, unknown>)['__open'] = (): void => {
         c.app.classList.add('is-booting');
         document.querySelector<HTMLElement>('.hx-first-run [data-setup="keep"]')?.click();

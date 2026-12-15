@@ -107,7 +107,7 @@ def env(
     record: Recorder | None = None,
     redact: Callable[[str], str] | None = lambda s: s,
 ) -> Env:
-    return Env(llm=llm, route=lambda _p: route, task=lambda r: task_for(r.provider), record=record, redact=redact)
+    return Env(llm=llm, route=lambda _p, _m: route, task=lambda r: task_for(r.provider), record=record, redact=redact)
 
 
 def req(draft: str = DRAFT, rev: int = 1, draft_id: str = "d1", cursor: int | None = None, **kw: Any) -> Request:
@@ -370,7 +370,8 @@ def test_the_reader_is_the_cheapest_priced_model_of_the_answering_provider() -> 
     got = choose(_book(), ROSTER, "anthropic", speeds, lambda p, m: False)
     assert got is not None and (got.provider, got.model) == ("anthropic", "claude-haiku-5-5")
     assert choose(_book(), ROSTER, "xai", speeds, lambda p, m: False) is None  # another provider is never borrowed
-    assert choose(_book(), [("anthropic", "claude-unpriced")], "anthropic", speeds, lambda p, m: False) is None
+    only = choose(_book(), [("anthropic", "claude-unpriced")], "anthropic", speeds, lambda p, m: False)
+    assert only is not None and only.model == "claude-unpriced"  # with none priced, the roster's own order
     heavy = choose(_book(), ROSTER, "anthropic", speeds, lambda p, m: m == "claude-haiku-5-5")
     assert heavy is not None and heavy.model == "claude-sonnet-5-5"
     # one implementation: the reviewer's ranking of the same models agrees
@@ -395,6 +396,45 @@ def test_a_slow_route_is_skipped_for_an_hour_and_the_next_cheapest_reads() -> No
     now[0] = 3601.0
     got = choose(_book(), ROSTER, "anthropic", speeds, lambda p, m: False)
     assert got is not None and got.model == "claude-haiku-5-5"
+
+
+SUB = "claude-subscription-directsdk-experimental"
+
+
+def test_a_subscription_with_no_prices_reads_with_its_first_light_model_in_the_roster_s_order() -> None:
+    from boopis._vendor.contraprova.pricing import PriceTable
+
+    empty = PriceBook(PriceTable("t", {}), "t")  # no catalogue yet: nothing has a price
+    roster = [(SUB, "fable"), (SUB, "haiku"), (SUB, "sonnet"), ("openai-codex", "gpt-mini")]
+    heavy = lambda p, m: m == "fable"  # noqa: E731
+    speeds = Speeds()
+    got = choose(empty, roster, SUB, speeds, heavy)
+    assert got is not None and (got.provider, got.model) == (SUB, "haiku")
+    for _ in range(load()["fast"]["failures_in_a_row"]):
+        speeds.note(SUB, "haiku", None)
+    got = choose(empty, roster, SUB, speeds, heavy)
+    assert got is not None and got.model == "sonnet"  # the pause holds for unpriced routes too
+    assert choose(empty, roster, "xai-oauth", speeds, heavy) is None  # another provider is never used
+    priced = choose(_book(), [(SUB, "sonnet"), (SUB, "haiku")], SUB, Speeds(), heavy)
+    assert priced is not None and priced.model == "haiku"  # priced through the alias, the cheapest wins
+
+
+def test_a_read_before_any_roster_was_sent_uses_the_answering_model(reader: Reader) -> None:
+    speeds = Speeds()
+    heavy = lambda p, m: m == "fable"  # noqa: E731
+    llm = FakeLlm(reply(mark("refactor")), route=(SUB, "sonnet"))
+    e = Env(
+        llm=llm,
+        route=lambda p, m: choose(_book(), [], p, speeds, heavy, m),
+        task=lambda r: task_for(r.provider),
+        redact=lambda s: s,
+    )
+    ctx = {"answering": {"provider": SUB, "model": "sonnet"}}
+    got = reader.read(req(context=ctx), e)
+    assert got["marks"] and got["route"] == {"provider": SUB, "model": "sonnet"}
+    assert llm.calls[0]["task"] == task_for(SUB)
+    big = reader.read(req(rev=2, context={"answering": {"provider": SUB, "model": "fable"}}), e)
+    assert big["skipped"] == "no_reader" and len(llm.calls) == 1  # a heavy model never reads
 
 
 def test_each_provider_has_its_own_task_registered_with_its_route_once() -> None:

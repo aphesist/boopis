@@ -939,6 +939,20 @@ pub(crate) async fn run_cli(
     args: &[&str],
     stderr: bool,
 ) -> Result<String, NoStart> {
+    run_cli_exit(env, timeout, exe, args, stderr)
+        .await
+        .map(|(_, text)| text)
+}
+
+/// [`run_cli`] with whether the command exited with success: for a CLI whose exit code is its answer (`agy login --status`
+/// exits 0 when signed in and 1 when not).
+pub(crate) async fn run_cli_exit(
+    env: &HashMap<String, String>,
+    timeout: Duration,
+    exe: &Path,
+    args: &[&str],
+    stderr: bool,
+) -> Result<(bool, String), NoStart> {
     let mut cmd = Command::new(exe);
     cmd.args(args)
         .env_clear()
@@ -970,7 +984,7 @@ pub(crate) async fn run_cli(
         text.push('\n');
         text.push_str(&String::from_utf8_lossy(&out.stderr));
     }
-    Ok(text.chars().take(64 * 1024).collect())
+    Ok((out.status.success(), text.chars().take(64 * 1024).collect()))
 }
 
 #[async_trait]

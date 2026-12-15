@@ -3,7 +3,7 @@
    host (no settings question, a model found and used, nothing found and the free models, a sign-in that did not finish, Skip setup, Try it), the
    ledger, and the canvas's steps. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { allRows, foundRows, keyMeaning, keyTiles, nameOf, planTiles, primaryOf } from './model';
+import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles, primaryOf } from './model';
 import { runFirstRun, percentOf } from './setup';
 import { ledger, markSetup, setupMark, startParts, writeLedger } from './ledger';
 import { AT_MODELS, DONE, FOUND, NO_ENGINE, NOT_SIGNED_IN, OLLAMA, REFUSED, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
@@ -40,6 +40,19 @@ describe('story: the first run\'s data', () => {
     expect(allRows(new Map()).some((r) => r.way === 'xai.cli'), 'a program the person runs is found, not offered').toBe(false);
     const found = foundRows(new Map(providerStates({ 'xai.cli': { status: 'connected' } }).map((s) => [s.way, s])));
     expect(found.find((r) => r.way === 'xai.cli')).toMatchObject({ name: 'Grok program', meaning: 'Grok program, signed in' });
+  });
+  it('finds the person\'s own agy signed in as the Antigravity program, with Google\'s mark, and uses it by its own setup choice (ADR-0071)', () => {
+    const cli = way('google.cli');
+    expect(cli && nameOf(cli.entry, cli.way)).toBe('Antigravity program');
+    expect(allRows(new Map()).some((r) => r.way === 'google.cli'), 'a program the person runs is found, not offered').toBe(false);
+    const found = foundRows(new Map(providerStates({ 'google.cli': { status: 'connected' } }).map((s) => [s.way, s])));
+    const row = found.find((r) => r.way === 'google.cli');
+    expect(row).toMatchObject({ name: 'Antigravity program', meaning: 'Antigravity program, signed in', kind: 'use', model: 'gemini-pro' });
+    expect(row && primaryOf(row)).toBe('Use Antigravity program');
+    expect(cli && choiceFor(cli.way, ['gemini', 'antigravity-cli', 'connected'])).toBe('antigravity-cli');
+    const grok = way('xai.cli');
+    expect(grok && choiceFor(grok.way, ['xai', 'grok-cli', 'connected']), 'the grok program is used by its own choice too').toBe('grok-cli');
+    expect(planTiles(new Map()).some((t) => t.way === 'google.cli'), 'never a plan to sign in to here').toBe(false);
   });
   it('Add another\'s tiles: the four plans in order, and one key tile per lab, a region\'s own key folded into its lab (2c)', () => {
     expect(planTiles(new Map()).map((t) => [t.name, t.entry])).toEqual([['Claude', 'anthropic'], ['ChatGPT', 'openai'], ['SuperGrok', 'xai'], ['GitHub Copilot', 'github-copilot']]);
@@ -282,7 +295,9 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
     press('[data-setup="use"]'); await flush();
     expect(title()).toBe('One thing boopis does differently');
     expect(document.querySelector('[data-kit~="Notice"]')?.textContent).toContain('Recorded example.');
-    press('[data-fr-reading] [data-kit~="MenuRow"]'); await flush();
+    await tick(2600);   /* the recording typed in, then read */
+    document.querySelectorAll<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')[1]?.click(); await tick(50);
+    document.querySelector<HTMLElement>('.k7-menu[data-floating] [data-value="pr"]')?.click(); await flush();
     expect(title()).toBe('Keep reading your drafts?');
   });
 });

@@ -24,10 +24,10 @@ def env_for(rt: Any) -> Any:
     from . import usage
     from .read import READER, Env
 
-    def choose(provider: str) -> routes.Route | None:
+    def choose(provider: str, answering: str) -> routes.Route | None:
         book = rt.price_book(rt.load_settings().value)
         roster = [(e.provider, e.model) for e in rt.roster.entries]
-        return routes.choose(book, roster, provider, READER.speeds, is_heavy)
+        return routes.choose(book, roster, provider, READER.speeds, is_heavy, answering)
 
     return Env(
         llm=rt.reviewer(),

@@ -15,6 +15,7 @@
 //!    keychain, never into a file or a log); the ladder is the Claude one when Claude is available, else the user picks.
 //! 6. **Restart** the gateway if anything needs it, then check the result and write a short receipt.
 
+mod agy_way;
 pub mod install;
 pub mod ops;
 pub mod providers;
@@ -32,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use specta::Type;
 
+use crate::agy::{AgyCli, SystemAgy};
 use crate::chatgpt::{self, ChatGpt};
 use crate::claude::{self, ClaudeCli, SystemClaude};
 use crate::commands::Json;
@@ -310,6 +312,8 @@ pub struct Setup {
     claude: Arc<dyn ClaudeCli>,
     /// The user's own `grok` program (the xAI program way, ADR-0039).
     grok: Arc<dyn GrokCli>,
+    /// The user's own `agy` program (Google's program way, ADR-0071).
+    agy: Arc<dyn AgyCli>,
     /// boopis's own SuperGrok sign-in (ADR-0039), when this run has one.
     xai: Option<Arc<Xai>>,
     /// boopis's own ChatGPT sign-in (ADR-0030); `None` where none runs (tests that do not need it).
@@ -320,6 +324,14 @@ pub struct Setup {
     runtime: Option<Plan>,
     /// Told how far the runtime unpack has come.
     progress: Option<ProgressSink>,
+}
+
+/// Place the launcher the user's own `agy` is started through (`crate::agy::place_launcher`), off the async threads.
+async fn place_agy_launcher(home: std::path::PathBuf) -> Result<()> {
+    tokio::task::spawn_blocking(move || crate::agy::place_launcher(&home))
+        .await
+        .map_err(|e| Error::Io(e.to_string()))?
+        .map(|_| ())
 }
 
 struct Run {
@@ -372,6 +384,7 @@ impl Setup {
             secrets,
             claude: Arc::new(SystemClaude::new()),
             grok: Arc::new(SystemGrok::new()),
+            agy: Arc::new(SystemAgy::new()),
             xai: None,
             chatgpt: None,
             bundle,
@@ -392,6 +405,13 @@ impl Setup {
     #[must_use]
     pub fn with_grok(mut self, grok: Arc<dyn GrokCli>) -> Self {
         self.grok = grok;
+        self
+    }
+
+    /// Look at the user's `agy` program through `agy` instead of the one on this computer.
+    #[must_use]
+    pub fn with_agy(mut self, agy: Arc<dyn AgyCli>) -> Self {
+        self.agy = agy;
         self
     }
 
@@ -563,7 +583,7 @@ impl Setup {
             state.reopen_models = false;
         } else if matches!(
             id,
-            "setup.claude" | "setup.chatgpt" | "setup.xai" | "setup.grok"
+            "setup.claude" | "setup.chatgpt" | "setup.xai" | "setup.grok" | "setup.agy"
         ) {
             if answer.cancelled {
                 // back to the models question, with every choice it has
@@ -831,6 +851,11 @@ impl Setup {
         if replacing && let Err(e) = self.stop_for_replace(state).await {
             return run.blocked(id, title, "hx.setup.plugin_install_failed", &e);
         }
+        // the launcher the plugin that drives the user's own agy runs it through (ADR-0071), beside the plugins: written
+        // whenever its text changed, so it always carries this build's allowlist
+        if let Err(e) = place_agy_launcher(home.clone()).await {
+            return run.blocked(id, title, "hx.setup.plugin_install_failed", &e);
+        }
         match tokio::task::spawn_blocking(move || install::install_runtime_plugins(&root, &home))
             .await
         {
@@ -1096,6 +1121,7 @@ impl Setup {
             chatgpt_signed_in,
             xai_signed_in,
             grok: self.grok.as_ref(),
+            agy: self.agy.as_ref(),
             optins: state.optins(),
         };
         state.choice =
@@ -1151,6 +1177,7 @@ impl Setup {
             chatgpt_signed_in,
             xai_signed_in,
             grok: self.grok.as_ref(),
+            agy: self.agy.as_ref(),
             optins: state.optins(),
         };
         let out = providers::run(
