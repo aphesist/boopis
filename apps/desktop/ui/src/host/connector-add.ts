@@ -81,6 +81,7 @@ export function connectorAdder(br: ConnectorsBridge, settle = 700): (id: string,
     const variant = entry.variants.length === 1 ? entry.variants[0]?.id ?? null
       : await steps.choose(entry.variants.map((v) => ({ label: v.label, value: v.id, desc: `${v.summary} Reaches: ${v.reaches}.` })));
     if (!variant) return { state: 'cancelled' };
+    steps.start?.();
     const end = await addConnector(br, 'catalog', { id, variant }, steps.show, settle);
     if (end.kind === 'cancelled') return { state: 'cancelled' };
     if (!end.report.signin_needed) return { state: 'added' };

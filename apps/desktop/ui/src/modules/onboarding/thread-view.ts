@@ -7,23 +7,68 @@ import { botsClock, S } from './chat-state';
 import { signature, stage } from './stage';
 import { assemble, flyIn, landed, wakeTeam } from './motion';
 
-/** an answered card comes in where its question stood, as a part arrives (stage.ts: its tokens; reduced motion, the short dip) */
-export function settleIn(x: HTMLElement): void {
-  const card = x.querySelector<HTMLElement>('[data-ob-past]');
-  if (card && !botsClock.hold) void stage([card]);
-}
 /** the thread's parts as laid out: each message and each part of an exchange (an exchange's box draws none of its own) */
-export const threadParts = (box: HTMLElement): HTMLElement[] => [...(box.parentElement ?? box).querySelectorAll<HTMLElement>(':scope > :not(.hx-ob), :scope > .hx-ob > *')];
+const threadParts = (box: HTMLElement): HTMLElement[] => [...(box.parentElement ?? box).querySelectorAll<HTMLElement>(':scope > :not(.hx-ob), :scope > .hx-ob > *')];
+const cssVar = (name: string, el: Element): string => getComputedStyle(el).getPropertyValue(name).trim();
+/** a part that goes (a card folding to its row, a wait ending) fades where it stood and the rest glides to its new place (`translate`): read,
+    changed, read and set going in one task, so no frame is painted between (WebKitGTK painted it: a cut). Reduced motion: the end state */
+export function foldIn(box: HTMLElement, exchanges: readonly HTMLElement[], change: () => void): void {
+  const parts = threadParts(box), log = box.parentElement ?? box, red = reduced() || botsClock.hold || typeof log.animate !== 'function';
+  const before = new Map(parts.map((p) => [p, p.getBoundingClientRect()] as const)), at = log.getBoundingClientRect();
+  const cards = exchanges.flatMap((x) => [...x.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.matches('[data-ob], .k7-ask, .k7-tiles, .k7-status')));
+  const copies = red ? [] : cards.map((c) => ({ c, copy: c.cloneNode(true) as HTMLElement, r: before.get(c) ?? c.getBoundingClientRect() }));
+  change();
+  if (red) return;
+  const ease = cssVar('--ease-sharp', log) || 'ease-out', travel = cssVar('--ease-travel', log) || 'ease-in-out', glide = tokenMs('--dur-3', 300), out = tokenMs('--dur-2', 200);
+  for (const p of parts) {
+    const a = before.get(p); if (!a || !p.isConnected) continue;
+    const dy = a.top - p.getBoundingClientRect().top;
+    if (Math.abs(dy) >= 0.5) p.animate([{ translate: '0 ' + String(dy) + 'px' }, { translate: '0 0' }], { duration: glide, easing: travel, composite: 'add' });
+  }
+  /* the card that went: a copy where it stood, out of reach, fading over the row that took its place */
+  if (copies.some(({ c }) => !c.isConnected) && getComputedStyle(log).position === 'static') log.style.position = 'relative';
+  for (const { c, copy, r } of copies) {
+    if (c.isConnected) continue;
+    for (const o of copy.querySelectorAll('orb-avatar')) o.remove();
+    copy.setAttribute('aria-hidden', 'true'); copy.setAttribute('inert', ''); copy.removeAttribute('data-ob');
+    Object.assign(copy.style, { position: 'absolute', left: String(r.left - at.left) + 'px', top: String(r.top - at.top) + 'px', width: String(r.width) + 'px', margin: '0', pointerEvents: 'none', zIndex: '1' });
+    log.append(copy);
+    const a = copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.98)' }], { duration: out, easing: ease, fill: 'forwards' });
+    a.finished.then(() => { copy.remove(); }, () => { copy.remove(); });
+  }
+  for (const x of exchanges) { const row = x.querySelector<HTMLElement>('[data-ob-past]'); if (row) void stage([row]); }   /* the row arrives as a part does */
+}
 /** the thread is read at its end (within a line of it) */
 export function atEnd(x: HTMLElement): boolean {
   const sc = x.closest<HTMLElement>('.bt-scroll');
   return !!sc && sc.scrollHeight - sc.scrollTop - sc.clientHeight < 48;
 }
-/** the newest exchange comes into view under what was said: the thread scrolls to its end */
+/** `el` whole in view above the composer (a card the chat adds, its add's form): the thread glides up by what is hidden, or to its top */
+export function reveal(el: HTMLElement): void {
+  const sc = el.closest<HTMLElement>('.bt-scroll'); if (!sc || !el.isConnected) return;
+  const view = sc.getBoundingClientRect(), zone = document.querySelector('#hx-view-bots .bt-composer-zone')?.getBoundingClientRect();
+  const bottom = Math.min(view.bottom, zone && zone.height ? zone.top : view.bottom) - (parseFloat(cssVar('--sp-4', sc)) || 16), r = el.getBoundingClientRect();
+  const by = Math.min(r.bottom - bottom, r.top - view.top);   /* never past its own top */
+  if (by > 0.5) glideBy(sc, by);
+}
+/** scroll `sc` down by `by` at once, its parts gliding there (`translate`, added to any other motion); reduced motion: there at once */
+function glideBy(sc: HTMLElement, by: number): void {
+  const log = sc.querySelector<HTMLElement>('.bt-log'), from = sc.scrollTop;
+  sc.scrollTop = from + by;
+  const dy = sc.scrollTop - from;
+  if (!log || dy < 1 || reduced() || botsClock.hold) return;
+  const view = sc.getBoundingClientRect(), ease = cssVar('--ease-travel', log) || 'ease-in-out', glide = tokenMs('--dur-3', 300);   /* layout travel */
+  for (const p of log.querySelectorAll<HTMLElement>(':scope > :not(.hx-ob), :scope > .hx-ob > *')) {
+    const r = p.getBoundingClientRect();
+    if (r.bottom < view.top - dy || r.top > view.bottom || typeof p.animate !== 'function') continue;   /* only what is seen */
+    p.animate([{ translate: '0 ' + String(dy) + 'px' }, { translate: '0 0' }], { duration: glide, easing: ease, composite: 'add' });
+  }
+}
+/** the newest exchange comes into view under what was said: the thread goes to its end at once and its parts glide there from where they
+    were (`translate`, added to any other motion). A smooth scroll is a jump on WebKitGTK, where smooth scrolling is a setting */
 export function intoView(x: HTMLElement): void {
-  const scroller = x.closest<HTMLElement>('.bt-scroll');
-  if (!scroller || typeof scroller.scrollTo !== 'function') return;
-  requestAnimationFrame(() => { scroller.scrollTo({ top: scroller.scrollHeight, behavior: reduced() ? 'auto' : 'smooth' }); });
+  const sc = x.closest<HTMLElement>('.bt-scroll');
+  if (sc) glideBy(sc, sc.scrollHeight - sc.clientHeight - sc.scrollTop);
 }
 /** O-M4: a bot the build made comes to its sidebar row (bots/index.ts has drawn it) from above the composer, looking at the boopis bot */
 export function newborn(b: Bot): void {

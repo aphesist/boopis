@@ -31,6 +31,7 @@ interface State {
   /** the exchanges answered so far, oldest first: the thread keeps them, each with its card in its answered form */ past: Past[];
   /** "Something else" was picked for the name: what the person sends next from the composer is the name */ naming: boolean;
   /** when the build now running began (this window's clock), for the time its line shows; 0 when none runs */ buildAt: number;
+  /** Just you and me after a failed build: what it made is being taken back */ removing: boolean;
   /** the bots a failed build half-made, by name: off the sidebar while its card is on screen */ unfinished: string[];
   /** Change it was pressed on the plan: what the person sends next is the change, and the boopis bot proposes again */ changing: boolean;
   /** the place picked at "where bots work", by the host's id (null: Later, or none picked) */ placeId: string | null;
@@ -46,9 +47,10 @@ export interface Past {
   /** the build's receipt line ("Built at 13:55: …") with its Undo */ sys?: string; /** the time at the thread's head (the greeting's) */ t?: string;
   /** the connector the team exchange offered, still offered */ connector?: { id: string; name: string; why: string };
   /** a quiet line the app said under it ("kai moved to its container.") */ note?: string;
+  /** the plan its card was, by hash: a plan answered here is never offered again elsewhere (bots/held.ts) */ hash?: string;
   /** how many of the chat's own messages came before it: opened again, it stands after them */ seen?: number;
 }
-export const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, built: '', made: [], building: false, kind: null, asking: 0, proposing: null, back: false, later: false, resume: null, past: [], naming: false, buildAt: 0, unfinished: [], changing: false, placeId: null, waitPlace: null, seen: 0, note: '', conn: { state: 'idle', why: '' } };
+export const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, built: '', made: [], building: false, kind: null, asking: 0, proposing: null, back: false, later: false, resume: null, past: [], naming: false, removing: false, buildAt: 0, unfinished: [], changing: false, placeId: null, waitPlace: null, seen: 0, note: '', conn: { state: 'idle', why: '' } };
 
 /** how long since `at`, as m:ss */
 export const since = (at: number): string => { const s = Math.max(0, Math.floor((Date.now() - at) / 1000)); return String(Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); };
@@ -71,5 +73,10 @@ export function savedBeside(): { placeId: string | null; waitPlace: string | nul
   return { placeId: s('placeId'), waitPlace: s('waitPlace'), seen: typeof o['seen'] === 'number' ? o['seen'] : 0 };
 }
 /** what an exchange says, collected as it is drawn: what the thread keeps of it once it is answered */
-export interface Said { lines: string[]; ask: string; plan: boolean; sys: string; note: string; connector: Past['connector'] | null; /** the bot's line, kept */ say(t: string): string }
+export interface Said { lines: string[]; ask: string; plan: boolean; hash?: string; sys: string; note: string; connector: Past['connector'] | null; /** the bot's line, kept */ say(t: string): string }
 export const said = (): Said => { const c: Said = { lines: [], ask: '', plan: false, sys: '', note: '', connector: null, say: (t) => { c.lines.push(t); return say(t); } }; return c; };
+
+/** a plan whose card the first run's thread answered: the thread shows it, so the held plans do not offer it again (bots/held.ts) */
+export const firstRunPlan = (hash: string): boolean => S.past.some((p) => p.hash === hash) || savedPast().some((p) => p.hash === hash);
+/** what the boopis bot's composer asks while the part waits for typed words (the name, a change to the plan); null: its own words */
+export const botsAsking = (): string | null => (S.step === 'name' ? (S.naming ? 'Your name' : 'Your name, or ask something else') : S.step === 'team' && S.changing ? 'What should change in the team?' : null);

@@ -729,7 +729,7 @@ export interface PlanAction {
   /** the bot it is about, when it is about one (a planned bot's name, never "new" while it is there) */ name?: string;
   /** the bot's look as it will be made: the plan's own, or the one the host rolled for it (never absent for a bot made new) */ look?: PlanLook;
   /** where the apply is: `pending` (waiting), `making`, `made`, `failed` or `skipped` (what it needed failed); none before an apply */ state?: ActionState;
-  /** why it failed or was skipped, in plain words */ reason?: string;
+  /** why it failed or was skipped, in plain words */ reason?: string; /** that failure's catalog code (`hx.bots.prepare_failed`), where the host gives one */ code?: string;
 }
 /** a bot's look: a shape of the picker's fifteen and a colour of its twelve (`#rrggbb`) */
 export interface PlanLook { shape: string; color: string }
@@ -739,10 +739,10 @@ export type PlanState = 'proposed' | 'applying' | 'applied' | 'rejected' | 'expi
 /** what an apply did, action by action, and one plain line of it */
 export interface PlanResult {
   summary: string; made: number; failed: number; skipped: number; warnings: readonly string[];
-  done: ReadonlyArray<{ id: string; name?: string; kind: string; state: 'made' | 'failed' | 'skipped'; target: string; reason?: string; tookMs: number }>;
+  done: ReadonlyArray<{ id: string; name?: string; kind: string; state: 'made' | 'failed' | 'skipped'; target: string; reason?: string; code?: string; tookMs: number }>;
 }
 /** one action of an apply changed state (the host's `plan-progress-event`) */
-export interface PlanProgress { hash: string; id: string; index: number; target: string; name?: string; state: ActionState; reason?: string }
+export interface PlanProgress { hash: string; id: string; index: number; target: string; name?: string; state: ActionState; reason?: string; code?: string }
 /** a failed plan was tried again as another plan, which is the one to follow now (the host's `plan-successor-event`) */
 export interface PlanSuccessor { hash: string; retryOf: string }
 /** a change to the team a bot proposed (docs/specs/team-ops.md), held until the owner's hold applies it; never its fragment */

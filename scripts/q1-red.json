@@ -74,7 +74,7 @@
     "apps/desktop/ui/src/modules/bots/room.ts": 1,
     "apps/desktop/ui/src/modules/bots/run-limit.ts": 1,
     "apps/desktop/ui/src/modules/bots/settings-live.ts": 1,
-    "apps/desktop/ui/src/modules/bots/team-card.ts": 2,
+    "apps/desktop/ui/src/modules/bots/team-card.ts": 1,
     "apps/desktop/ui/src/modules/cards/card.ts": 1,
     "apps/desktop/ui/src/modules/cards/form-model.ts": 1,
     "apps/desktop/ui/src/modules/cards/form.ts": 4,

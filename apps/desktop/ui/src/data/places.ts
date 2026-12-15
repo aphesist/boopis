@@ -153,4 +153,4 @@ export interface ScreenSource {
     a sign-in it needs): its cards go to `show`; `choose` asks which way when it has several. Absent: the connector is not offered */
 export type AddConnector = (id: string, steps: ConnectorSteps) => Promise<{ state: 'added' | 'cancelled'; /** added, its sign-in put off */ signin?: boolean }>;
 /** where that add shows its cards, and how it asks which way to run */
-export interface ConnectorSteps { show(...kids: Node[]): void; choose(ways: ReadonlyArray<{ label: string; value: string; desc: string }>): Promise<string | null> }
+export interface ConnectorSteps { show(...kids: Node[]): void; choose(ways: ReadonlyArray<{ label: string; value: string; desc: string }>): Promise<string | null>; /** a way is chosen and the add runs */ start?(): void }
