@@ -11,7 +11,7 @@ import type { CarefulStep } from '../../data/session-s0';
 import { FIRST_ASKS, launchCanvas } from './s0';
 import { composeTools, later, micUnavailable, voiceNeedsSetup } from '../chat/compose';
 import { emit, on } from '../../core/bus';
-import { ledger, meetBoopis, metBoopis, partsStartedNow, savedAnswers, writeLedger } from '../onboarding/ledger';
+import { ledger, meetBoopis, metBoopis, partsStartedNow, saveBeat, savedAnswers, savedBeat, writeLedger } from '../onboarding/ledger';
 import { refreshPlanTitle, resumeLines } from '../onboarding/ledger-pages';
 import { isStep, setDefaultCareful } from '../settings/sessions';
 import { gladThen, lookAtThen, morphMark, onMarkLanded, stepCanvas } from '../onboarding/motion';
@@ -37,7 +37,9 @@ export function firstRunStep(_v: Pick<LaunchView, 'folder' | 'model'>, handoff: 
   const l = ledger();
   if (l.sessions !== 'careful' && l.sessions !== 'ready') return null;
   if (canvasResume.later) return null;
-  const bots = l.bots === 'todo' && !!data().onboarding, what = l.sessions === 'careful' ? 'how careful sessions should be' : '';
+  /* "Next:" names what Pick up goes on to: the walk where it stopped (its saved beat), how careful, the bots */
+  const walk = tour.done ? '' : (tour.beat > 0 ? 'the rest of the walk through Sessions' : 'the walk through Sessions') + ', then ';
+  const bots = l.bots !== 'done' && !!data().onboarding, what = l.sessions === 'careful' ? walk + 'how careful sessions should be' : '';
   if (!canvasResume.asked && !partsStartedNow() && (what || bots)) {
     const lines = resumeLines(savedAnswers());
     return { step: 'resume', lede: 'Next: ' + [what, bots ? 'your bots' : ''].filter(Boolean).join(', then ') + '.', ...(lines.length ? { lines } : {}) };
@@ -52,7 +54,7 @@ export function firstRunStep(_v: Pick<LaunchView, 'folder' | 'model'>, handoff: 
 const STEP_SECONDS = 3;
 const WALK: readonly string[] = ['careful', 'ready'];
 /** the walk through Sessions (onboarding/tour.ts): its beat, and whether it is over (how careful follows it) */
-export const tour = { beat: 0, done: false };
+export const tour = ((at: number) => ({ beat: Math.min(at, BEATS.length - 1), done: at >= BEATS.length }))(ledger().sessions === 'careful' ? savedBeat() : 0);   /* a relaunch: where it stopped */
 /** how careful keeps the recommended level after this many seconds untouched; touched, it waits for Use */
 const CAREFUL_SECONDS = 6;
 /** the hand-off counts down from this many seconds, then opens Bots by itself (O-H01: "Opening Bots in 3 s"), Later there the whole time.
@@ -87,7 +89,9 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
       if (what === 'suggest') { const t = text(); if (t) { t.textContent = value; t.dispatchEvent(new Event('input', { bubbles: true })); t.focus(); } return; }
       if (what === 'pickup' || what === 'again' || what === 'finish') {
         canvasResume.asked = true; canvasResume.later = what === 'finish'; if (what === 'finish') { lockHold.off = true; syncLock(); }
-        if (what === 'again') writeLedger({ sessions: 'careful' });
+        /* Pick up goes on where its "Next:" says (how careful, or the bots); Start again plays the Sessions part from its walk */
+        if (what === 'pickup') handoffClock.due = ledger().sessions === 'ready' && ledger().bots !== 'done' && !!data().onboarding;
+        if (what === 'again') { tour.beat = 0; tour.done = false; saveBeat(0); writeLedger({ sessions: 'careful' }); }
         o.redraw?.(); return;
       }
       window.clearInterval(tick);
@@ -114,9 +118,27 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   };
   /* the walk (owner, 15 Dec): each step counts down in its quiet line and goes on by itself; its own controls stay optional */
   let walkTick = 0, walkCount = STEP_SECONDS, walkFor: string | null = null, touched = false;
-  const stopWalk = (): void => { window.clearInterval(walkTick); walkTick = 0; walkFor = null; };
-  const paused = (): boolean => handoffClock.hold || host.hidden === true || !!document.querySelector('.k7-menu[data-floating]') ||
-    !!canvasSlot.querySelector('.k7-block:hover, .ss-new__launch:hover, [data-launch]:hover, [data-first]:hover, [data-first-careful]:hover');
+  let stirAt = 0, px = NaN, py = NaN;
+  const stopWalk = (): void => { window.clearInterval(walkTick); walkTick = 0; walkFor = null; stirAt = 0; };
+  /* a pause comes only from what the person does once the step is on screen (a move over its card, a key, keyboard focus, a menu), never
+     from a pointer resting where the card was drawn; it ends as the pointer leaves or after a quiet while, the count again from its full length */
+  const fullCount = (): number => (walkFor === 'careful' ? CAREFUL_SECONDS : STEP_SECONDS);
+  const countLine = (): void => {   /* a paused count is not shown: the button alone says what Use does */
+    const said = canvasSlot.querySelector<HTMLElement>('[data-first-count]'), line = said?.closest<HTMLElement>('.ss-new__auto');
+    if (said && !stirAt && walkFor === 'careful') said.textContent = carefulCount(CAREFUL[last?.careful ?? DEFAULT_CAREFUL].name, walkCount);
+    line?.toggleAttribute('data-paused', !!stirAt); if (stirAt) line?.setAttribute('aria-hidden', 'true'); else line?.removeAttribute('aria-hidden');
+  };
+  const stir = (): void => { if (!walkTick) return; stirAt = Date.now(); countLine(); };
+  const settle = (): void => { if (!stirAt) return; stirAt = 0; walkCount = fullCount(); countLine(); };
+  const ON_CARD = '.k7-block, .ss-new__launch, [data-launch], [data-first], [data-first-careful]';
+  document.addEventListener('pointermove', (e) => {   /* a move, not the engine's own check of a pointer that stood still while the card came */
+    const moved = !!(e.movementX || e.movementY) || (!Number.isNaN(px) && (e.clientX !== px || e.clientY !== py)), t = e.target as Element | null;
+    px = e.clientX; py = e.clientY;
+    if (moved && t?.closest?.(ON_CARD) && canvasSlot.contains(t)) stir(); else if (moved) settle();
+  }, { capture: true, passive: true });
+  canvasSlot.addEventListener('pointerleave', settle);
+  canvasSlot.addEventListener('keydown', stir);
+  canvasSlot.addEventListener('focusin', (e) => { try { if ((e.target as Element).matches(':focus-visible')) stir(); } catch { /* no :focus-visible here */ } });
   const goOn = (step: string): void => {
     if (step === 'careful') { actions.firstRun?.('careful', last?.careful ?? ''); return; }
     if (ledger().bots === 'done') { writeLedger({ sessions: 'done' }); o.redraw?.(); return; }
@@ -134,23 +156,29 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     if (step === 'careful' && touched) return;
     stopWalk(); walkFor = step; walkCount = step === 'careful' ? CAREFUL_SECONDS : STEP_SECONDS;
     walkTick = window.setInterval(() => {
-      if (paused()) return;
+      if (handoffClock.hold || host.hidden) return;
+      if (document.querySelector('.k7-menu[data-floating]')) stir();
+      if (stirAt) { if (Date.now() - stirAt >= tokenMs('--dur-hold', 1000) * STEP_SECONDS) settle(); return; }   /* quiet for three holds: on again */
       walkCount -= 1;
-      const said = canvasSlot.querySelector('[data-first-count]'); if (said && walkCount > 0 && step === 'careful') said.textContent = carefulCount(CAREFUL[last?.careful ?? DEFAULT_CAREFUL].name, walkCount);
+      if (walkCount > 0) countLine();
       if (walkCount <= 0) { stopWalk(); goOn(step); }
     }, 1000);
   };
   /* the walk (onboarding/tour.ts): the part a beat talks about is lit, the beat stands long enough to read, a press hurries it */
-  let beatTimer = 0, beatAt = -1, clearDraft: () => void = () => undefined;
+  let beatTimer = 0, beatAt = -1, clearDraft: () => void = () => undefined, coming = 0, drawnView: LaunchView | null = null;
   const endBeat = (): void => { window.clearTimeout(beatTimer); beatTimer = 0; clearDraft(); clearDraft = () => undefined; };
   const nextBeat = (): void => {
     endBeat(); beatAt = -1;
     if (tour.beat + 1 >= BEATS.length) tour.done = true; else tour.beat += 1;
+    saveBeat(tour.done ? BEATS.length : tour.beat);
     o.redraw?.();
   };
   const lightFor = (v: LaunchView): void => {
-    const app = document.getElementById('hx-app'), b = v.firstRun?.step === 'tour' ? BEATS[v.firstRun.beat ?? 0] : null;
-    if (b) app?.setAttribute('data-tour-lit', b.lit); else app?.removeAttribute('data-tour-lit');
+    const app = document.getElementById('hx-app'), b = v.firstRun?.step === 'tour' ? BEATS[v.firstRun.beat ?? 0] : null, lit = app?.getAttribute('data-tour-lit');
+    /* one clock: a beat's light leaves with its words and the next comes in with the next words (stepCanvas's `words`) */
+    if (coming) { if (lit) app?.setAttribute('data-tour-lit', 'canvas'); return; }
+    if (b) app?.setAttribute('data-tour-lit', b.lit);
+    else if (lit && lit !== 'off') { app?.setAttribute('data-tour-lit', 'off'); window.setTimeout(() => { if (app?.getAttribute('data-tour-lit') === 'off') app.removeAttribute('data-tour-lit'); }, tokenMs('--dur-2', 200)); }
     if (!b) { endBeat(); beatAt = -1; return; }
     if (beatAt === tour.beat || handoffClock.hold || host.hidden === true) return;
     beatAt = tour.beat;
@@ -163,7 +191,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     const stand = (): void => { if (beatAt === mine && b.id !== 'composer') beatTimer = window.setTimeout(nextBeat, beatMs(b)); };
     if (say) { const stop = writeIn(say, b.line, reduced(), stand), was = clearDraft; clearDraft = () => { stop(); was(); }; } else stand();
   };
-  canvasSlot.addEventListener('click', () => { if (beatAt >= 0) nextBeat(); });
+  canvasSlot.addEventListener('click', (e) => { if (beatAt >= 0 && !(e.target as Element).closest('[data-first]')) nextBeat(); });   /* Pick up's own press is not a hurry */
   /* the mark stands right beside what it talks about, placed from that part's own rectangle: the top of the list, the composer's top */
   const placeBeat = (c: HTMLElement, was: HTMLElement | null): void => {
     const at = c.getAttribute('data-tour'), box = (was ?? host).getBoundingClientRect(), gap = parseFloat(getComputedStyle(c).getPropertyValue('--sp-4')) || 16;
@@ -220,7 +248,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   composerSlot.addEventListener('ui:steer', (e) => { send(e, true); });   /* ctrl Enter: in the background */
   data().limits?.subscribe(() => { drawNotice(); });
   let was = ledger().sessions;   /* a replay (onboarding/again.ts): the Sessions part from its start, locked, nothing put off */
-  on('hx:onboarding', () => { const now = ledger().sessions; if (now === 'careful' && was !== 'careful') { lockHold.off = false; canvasResume.later = false; handoffClock.due = false; tour.beat = 0; tour.done = false; syncLock(); } was = now; if (!host.hidden) o.redraw?.(); });
+  on('hx:onboarding', () => { const now = ledger().sessions; if (now === 'careful' && was !== 'careful') { lockHold.off = false; canvasResume.later = false; handoffClock.due = false; tour.beat = 0; tour.done = false; saveBeat(0); syncLock(); } was = now; if (!host.hidden) o.redraw?.(); });
   return {
     show(v0) {
       last = v0;
@@ -249,13 +277,14 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
         const was = canvasSlot.firstElementChild as HTMLElement | null, step = v.firstRun ? v.firstRun.step + (v.firstRun.step === 'tour' ? String(v.firstRun.beat) : '') : null, fresh = launchCanvas(v, actions);
         placeBeat(fresh, was);
         /* the first run's step changed: the speaker travels to the next one and its words come in (never a cut on the canvas) */
-        if (was && step && drawnStep && step !== drawnStep && !host.hidden) stepCanvas(was, fresh, canvasSlot, () => { react(v); });
-        else { canvasSlot.replaceChildren(fresh); if (step === 'handoff') lookOver(v); if (v.firstRun?.step === 'tour') react(v); }
-        drawnStep = step;
+        const n = ++coming, inShow = { now: true }; drawnView = v;   /* words that come at once (no motion) are lit by this show, after its composer */
+        if (was && step && drawnStep && step !== drawnStep && !host.hidden) stepCanvas(was, fresh, canvasSlot, () => { react(v); }, () => { if (n !== coming) return; coming = 0; if (!inShow.now && drawnView) lightFor(drawnView); });
+        else { coming = 0; canvasSlot.replaceChildren(fresh); if (step === 'handoff') lookOver(v); if (v.firstRun?.step === 'tour') react(v); }
+        drawnStep = step; inShow.now = false;
         drawComposer(v);
       }
       drawNotice();
-      host.hidden = false;
+      host.hidden = false; drawnView = v; if (stirAt) countLine();
       lightFor(v);
       if (walking && v.firstRun && v0.firstRun === undefined) startWalk(v.firstRun.step); else if (!walking) stopWalk();
       root.setAttribute('data-new', ''); root.removeAttribute('data-drawn');

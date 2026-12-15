@@ -69,3 +69,75 @@ describe('scene: the mark walks the person through Sessions', () => {
     expect(h()).toBe('One more thing: your bots');
   });
 });
+
+/** how careful, reached by pressing through the walk; its countdown line, the row lit and the button */
+const toCareful = (): void => { for (let i = 0; i < BEATS.length; i++) root.querySelector<HTMLElement>('.ss-new__slot')?.click(); };
+const count = (): HTMLElement | null => root.querySelector<HTMLElement>('.ss-new__auto:not([data-paused]) [data-first-count]');
+const move = (t: Element | null, x: number, y: number): void => { (t ?? document.body).dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: y })); };
+const named = (): string[] => [root.querySelector('[data-first-careful][aria-checked="true"] .k7-orow__label, [data-first-careful][aria-checked="true"]')?.textContent ?? '', root.querySelector('[data-first="careful"]')?.textContent ?? '', count()?.textContent ?? ''];
+describe('how careful goes on only while nobody is at it (CI upgrade pass: a pointer resting mid-window held it for good)', () => {
+  it('a pointer resting where the card is drawn does not pause it; the line, the lit row and the button name one level', async () => {
+    move(root.querySelector('.ss-new__slot'), 400, 300);   /* the pointer stood here before the card came */
+    toCareful();
+    move(root.querySelector('[data-first-careful]'), 400, 300);   /* the engine's check of a pointer that did not move */
+    const [row, button, line] = named();
+    expect(row).toContain('Auto-accept edits'); expect(button).toBe('Use Auto-accept edits'); expect(line).toContain('Going on with Auto-accept edits in 6 s');
+    await vi.advanceTimersByTimeAsync(6500);
+    expect(h()).toBe('One more thing: your bots');
+  });
+  it('a move over the card pauses it with no number shown; quiet for a while, the count starts again from its full length', async () => {
+    toCareful();
+    await vi.advanceTimersByTimeAsync(2100);
+    const row = root.querySelector('[data-first-careful="full"]');
+    move(row, 10, 10); move(row, 14, 12);
+    expect(count(), 'paused: no count shown').toBeNull();
+    for (let i = 0; i < 2; i++) { await vi.advanceTimersByTimeAsync(1000); expect(count()).toBeNull(); expect(h()).toBe('How careful should sessions be?'); }
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(count()?.textContent, 'quiet: back from the full length').toContain('in 6 s');
+    await vi.advanceTimersByTimeAsync(6500);
+    expect(h()).toBe('One more thing: your bots');
+  });
+  it('a pick shows the picked level everywhere at once and waits for Use', () => {
+    toCareful();
+    root.querySelector<HTMLElement>('[data-first-careful="supervised"]')?.click();
+    const [row, button] = named();
+    expect(row).toContain('Supervised'); expect(button).toBe('Use Supervised');
+    expect(root.querySelector('[data-first-count]'), 'no count once picked').toBeNull();
+  });
+});
+
+/** quit at the composer's beat and launched again: the modules as a relaunch finds them */
+async function relaunch(): Promise<void> {
+  root.querySelector<HTMLElement>('.ss-new__slot')?.click(); root.querySelector<HTMLElement>('.ss-new__slot')?.click();
+  expect(h()).toBe('Say what should change');
+  vi.resetModules();
+  const d = await import('../../data'), m = await import('../../data/mock-provider'), f = await import('../../lab/board-fixtures'), n = await import('../session/new');
+  const base = f.boardFirstRunBots(false)(m.createMockProvider());
+  d.setProvider({ ...base, sessionControls: { ...base.sessionControls, setCareful: () => Promise.resolve(null) } } as typeof base);
+  document.body.innerHTML = '<div id="hx-app"></div>'; root = document.createElement('section'); document.getElementById('hx-app')?.append(root);
+  const screen = n.mountNew(root, { actions: { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined }, send: () => true, redraw: () => { screen.show(V); } });
+  screen.show(V);
+  expect(h()).toBe('Pick up where we left off?');
+  expect(root.textContent).toContain('Next: the rest of the walk through Sessions, then how careful sessions should be, then your bots.');
+}
+describe('a relaunch in the middle of the first run', () => {
+  it('Pick up goes on at the beat the walk stopped at, as "Next:" says', async () => {
+    await relaunch();
+    root.querySelector<HTMLElement>('[data-first="pickup"]')?.click();
+    expect(h()).toBe('Say what should change');
+    root.querySelector<HTMLElement>('.ss-new__slot')?.click(); root.querySelector<HTMLElement>('.ss-new__slot')?.click();
+    expect(h()).toBe('How careful should sessions be?');
+  });
+  it('Start again plays the walk from its start', async () => {
+    await relaunch();
+    root.querySelector<HTMLElement>('[data-first="again"]')?.click();
+    expect(h()).toBe(BEATS[0]?.title);
+  });
+  it('Finish later leaves the app plain and unlocked, the part kept to ask again next launch', async () => {
+    await relaunch();
+    root.querySelector<HTMLElement>('[data-first="finish"]')?.click();
+    expect(root.querySelector('[data-first], [data-tour]')).toBeNull();
+    expect(document.getElementById('hx-app')?.hasAttribute('data-first-run')).toBe(false);
+    expect((await import('./ledger')).ledger().sessions).toBe('careful');
+  });
+});
