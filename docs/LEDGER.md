@@ -38,7 +38,7 @@ The harness adds the types below. They go upstream into contraprova's `EVENT_TYP
 | `blank.opened` | `blank_id`, `question`, `options` (list of strings), `blocks` (list of strings: the steps that wait for the answer; empty = nothing blocked) | `task_id` |
 | `blank.filled` | `blank_id`, `answer`, `decided_by` | |
 | `blank.lapsed` | `blank_id` | became an end-of-turn question |
-| `feedforward.set` | `turn_id`, `decision`, `value`, `source` (`config`/`convention`/`model`/`user`) | |
+| `feedforward.set` | `turn_id`, `decision`, `value`, `source` (`config`/`convention`/`model`/`user`) | `draft_id`. One per reading a turn's `<boopis-readings>` block carried (ADR-0064); `decision` and `value` are free text and go through the redactor |
 | `mode.changed` | `from`, `to` | `scope` (`turn`: the one-turn exception; `careful`: a permission step changed in place, ADR-0057) |
 | `budget.blocked` | `cap_usd`, `price_table` | dollars beyond the cap value are computed, never stored. Extra fields: `reason` (`cap_reached`, `unpriced`, `run_cap_paused`, `run_cap_stopped`, `month_budget`) and `scope` (`run`: a bot's cap per run, `month`: the team's monthly budget; absent: the session's `cost_cap_usd`), ADR-0050 |
 
