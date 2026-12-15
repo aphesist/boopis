@@ -405,3 +405,14 @@ mod fresh_into_container {
         assert_eq!(containers.pulls.load(Ordering::SeqCst), 1);
     }
 }
+
+#[tokio::test]
+async fn a_bot_an_apply_did_not_finish_reads_as_unfinished() {
+    let f = fixture();
+    assert_eq!(
+        f.places.bot_state(&f.root, "kai").await["unfinished"],
+        false
+    );
+    crate::team::making::mark(&f.root, "kai").unwrap();
+    assert_eq!(f.places.bot_state(&f.root, "kai").await["unfinished"], true);
+}

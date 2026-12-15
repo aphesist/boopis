@@ -67,6 +67,8 @@ impl Places {
             "default": record.default_place(state.answers()),
             "runtime": runtime,
             "bot": record.bot_view(name, state.answers()),
+            // an apply began to make it and did not finish (`team::making`): half-made until a retry finishes it or it is removed
+            "unfinished": crate::team::making::is(root, name),
         })
     }
 

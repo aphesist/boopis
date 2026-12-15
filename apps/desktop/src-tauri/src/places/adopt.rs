@@ -81,3 +81,22 @@ pub fn follow(root: &Path, name: &str) -> Result<()> {
         Ok(())
     })
 }
+
+/// Forget where the bot `name` worked once it is deleted: no profile of that name, archived or not, is left under `root`.
+/// An archived bot keeps its entry, so it comes back where it worked.
+pub fn forget_deleted(root: &Path, name: &str) -> Result<()> {
+    let profiles = root.join("profiles");
+    let archived = format!("{}{name}", crate::bots::ARCHIVE_PREFIX);
+    let left = profiles.join(name).exists()
+        || std::fs::read_dir(&profiles).is_ok_and(|d| {
+            d.flatten()
+                .any(|e| e.file_name().to_string_lossy().starts_with(&archived))
+        });
+    if left {
+        return Ok(());
+    }
+    Record::update(root, |r| {
+        r.bots.remove(name);
+        Ok(())
+    })
+}
