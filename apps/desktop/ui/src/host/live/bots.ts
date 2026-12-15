@@ -31,6 +31,7 @@ import type { GatewayClient, GatewayEvent } from '../gateway';
 import { whenLabel } from '../map';
 import { isUnknownMethod } from './wire';
 import { createBotChat } from './bot-chat';
+import { botHistory } from './bot-history';
 import { keepDraft } from './rules';
 import type { RulesDeps } from './rules';
 import { botFrom, botName, capabilitiesFrom, isArchived, jobFrom, modelLabel, ownSoul, sessionFrom, sortJobs, splitModel } from './map-bots';
@@ -85,8 +86,7 @@ interface Rec {
   /** what it is doing in a conversation now: overrides the state Hermes's roster gives */
   live?: { state: string; activity: string; attention: string | null }; /** a build began it and did not finish (`BotPrepared.unfinished`) */ unfinished?: boolean;
 }
-const why = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-const asJson = <T>(v: unknown): T => v as T;
+const why = (e: unknown): string => (e instanceof Error ? e.message : String(e)), asJson = <T>(v: unknown): T => v as T;
 /** how many roster reads after the start look for the host's notice (its repair runs in the background after the first link) */
 const NOTICE_TRIES = 8;
 
@@ -592,7 +592,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     suggestions: SUGGESTIONS,
     reserved: ['default']
   });
-  const sessionsOf: BotSessions = { open: (id, sessionId) => { need(id); return chat.open(id, sessionId); }, fresh: (id) => { chat.fresh(id); }, current: (id) => chat.current(id) };
+  const sessionsOf: BotSessions = { open: (id, sessionId) => { need(id); return chat.open(id, sessionId); }, fresh: (id) => { chat.fresh(id); }, current: (id) => chat.current(id), ...botHistory(chat, { link, name: (id) => { const r = recs.get(id); return r ? toBot(r).name : id; } }) };
   /** makes the profile, its record, its model; one at a time per profile, so a discard can wait for it */
   async function makeBot(plan: CreatePlan, draft: BotDraft & { instructions: string }, opts: { model: string | null }): Promise<Bot> {
     const params: Record<string, unknown> = { name: plan.profile, description: draft.role.trim(), no_alias: true };

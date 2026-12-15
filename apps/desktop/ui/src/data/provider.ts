@@ -172,7 +172,7 @@ export interface BotSessions {
   /** starts over: the thread is empty and the next message begins a new session */
   fresh(botId: string): void;
   /** the id of the session the thread is, null before the first message */
-  current(botId: string): string | null;
+  current(botId: string): string | null; /** the bot's latest conversation read back as the thread, once a run (resolves once it is drawn or said unread); `older`: the page before, true when there was one */ latest?(botId: string): Promise<void>; older?(botId: string): Promise<boolean>;
 }
 /** A bot's own cap on the turns `boopis run --bot` lets one task take: the engine's goal budget, kept in the bot's own configuration
  *  where the engine reads it, so the command line and the app see the same number */

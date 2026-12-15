@@ -1,0 +1,152 @@
+/* A bot's chat is one conversation across launches (bot-history.ts): a fake engine keeps every bot's sessions across two runs of the
+   live source; the second run reads the latest back, continues it, says what was left unanswered, and says when it cannot read it. */
+import { describe, expect, it } from 'vitest';
+import type { BotsEvent } from '../../data';
+import type { GatewayClient, GatewayEvent } from '../gateway';
+import { createLiveBots } from './bots';
+import type { LiveBots } from './bots';
+
+/** the page the source reads (bot-history.ts) */
+const PAGE_ROWS = 60;
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const NOW = new Date('2026-12-15T10:00:00Z'), SEC = NOW.getTime() / 1000;
+class Link {
+  calls: { method: string; params: Json }[] = [];
+  private subs = new Set<(e: GatewayEvent) => void>();
+  constructor(private readonly handle: (method: string, params: Json, link: Link) => unknown) {}
+  request(method: string, params: Json): Promise<unknown> { return this.requestRaw(method, params); }
+  async requestRaw(method: string, params: Json): Promise<unknown> { this.calls.push({ method, params }); return this.handle(method, params, this); }
+  onEvent(fn: (e: GatewayEvent) => void): () => void { this.subs.add(fn); return () => { this.subs.delete(fn); }; }
+  onState(): () => void { return () => undefined; }
+  close(): Promise<void> { return Promise.resolve(); }
+  emit(ev: GatewayEvent): void { for (const f of this.subs) f(ev); }
+}
+interface Row { role: string; text: string }
+interface Stored { id: string; rows: Row[]; active: number }
+/** the engine: profiles, and each profile's sessions kept on disk across runs of the app */
+class Engine {
+  sessions = new Map<string, Stored[]>();
+  running = new Set<string>();
+  failResume = false;
+  /** the bot answers only once this is set false (a reply that takes long) */
+  slow = false;
+  links = new Map<string, Link>();
+  private live = new Map<string, string>();   /* a live id → its stored session */
+  private n = 0;
+  main = new Link((m) => {
+    if (m === 'profiles.list') return { profiles: [{ name: 'default', path: '/h', is_default: true }, { name: 'kai', path: '/h/profiles/kai', description: 'reviews' }] };
+    if (m === 'profiles.describe') return { name: 'kai', description: 'reviews', soul: '', model: { provider: 'main', default: 'fake-a' }, skills: [], toolsets: [] };
+    if (m === 'model.options') return { providers: [], provider: 'main', model: 'fake-a' };
+    if (m === 'plugin.boopis.bots.read') return { root: '/h', bots: [{ name: 'kai', path: '/h/profiles/kai', record: null, problem: null, archived: null }] };
+    throw new Error('unknown ' + m);
+  });
+  of = (profile: string): Stored[] => { let s = this.sessions.get(profile); if (!s) { s = []; this.sessions.set(profile, s); } return s; };
+  linkTo = (profile: string): Promise<GatewayClient> => { const l = new Link((m, p, me) => this.call(profile, m, p, me)); this.links.set(profile, l); return Promise.resolve(l as unknown as GatewayClient); };
+  private call(profile: string, m: string, p: Json, link: Link): unknown {
+    const mine = this.of(profile), find = (live: string): Stored => mine.find((s) => s.id === this.live.get(live)) as Stored;
+    switch (m) {
+      case 'cron.manage': return { success: true, jobs: [] };
+      case 'session.list': return { sessions: [...mine].sort((a, b) => b.active - a.active).slice(0, p['limit'] ?? 8).map((s) => ({ id: s.id, title: '', started_at: SEC - 60 })) };
+      case 'session.create': { const id = 'st-' + (++this.n), gw = 'gw-' + this.n; mine.push({ id, rows: [], active: this.n }); this.live.set(gw, id); return { session_id: gw, stored_session_id: id, info: {} }; }
+      case 'session.resume': {
+        if (this.failResume) throw new Error('the session store could not be read');
+        const s = mine.find((x) => x.id === p['session_id']); if (!s) throw new Error('no such session');
+        const gw = 'gw-' + (++this.n); this.live.set(gw, s.id);
+        return { session_id: gw, stored_session_id: s.id, running: this.running.has(s.id), execution_generation: 4, info: { cwd: '/h/work' }, ...(p['omit_messages'] ? { messages: [], messages_omitted: true } : { messages: s.rows }) };
+      }
+      case 'session.transcript': {
+        const rows = find(p['session_id']).rows, end = p['cursor'] ? Number(p['cursor']) : rows.length, start = Math.max(0, end - (p['limit'] as number));
+        return { session_id: p['session_id'], rows: rows.slice(start, end).map((r) => ({ ...r, row_kind: 'message' })), next_cursor: start > 0 ? String(start) : null, reset: false };
+      }
+      case 'prompt.submit': {
+        const s = find(p['session_id']); s.rows.push({ role: 'user', text: p['text'] }); s.active = ++this.n;
+        if (!this.slow) queueMicrotask(() => { const text = 'Answer to ' + String(p['text']); s.rows.push({ role: 'assistant', text }); link.emit({ type: 'message.start', session_id: p['session_id'], payload: {} }); link.emit({ type: 'message.complete', session_id: p['session_id'], payload: { text } }); });
+        return { ok: true };
+      }
+      default: throw new Error('unexpected ' + m);
+    }
+  }
+}
+const tick = async (): Promise<void> => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+/** a run of the app on the engine as it is now */
+async function launch(e: Engine): Promise<{ bots: LiveBots; events: BotsEvent[] }> {
+  const bots = createLiveBots({ client: e.main as unknown as GatewayClient, linkTo: e.linkTo, now: () => NOW, pollMs: null });
+  const events: BotsEvent[] = [];
+  bots.source.subscribe((ev) => events.push(ev));
+  await bots.ready; await bots.settled();
+  return { bots, events };
+}
+const said = (b: LiveBots): string[] => (b.source.snapshot().threads['kai'] ?? []).map((m) => (m.kind === 'text' ? (m.who === 'you' ? '> ' : '') + m.text : m.kind === 'note' ? '[' + m.text + (m.again ? ' | again: ' + m.again : '') + ']' : m.kind));
+
+describe('a bot’s chat is one conversation across launches', () => {
+  it('after a relaunch its last conversation is the thread, and a new message continues that same session', async () => {
+    const e = new Engine();
+    const first = await launch(e);
+    first.bots.source.send('kai', 'a question for kai', 'bots'); await tick();
+    expect(said(first.bots)).toEqual(['> a question for kai', 'Answer to a question for kai']);
+    const was = first.bots.source.sessions!.current('kai');
+    /* quit; launched again on the same engine */
+    const { bots } = await launch(e);
+    expect(said(bots), 'nothing is read before the chat is shown').toEqual([]);
+    await bots.source.sessions!.latest!('kai');
+    expect(said(bots)).toEqual(['> a question for kai', 'Answer to a question for kai']);
+    expect(bots.source.sessions!.current('kai')).toBe(was);
+    bots.source.send('kai', 'and another', 'bots'); await tick();
+    const calls = e.links.get('kai')!.calls;
+    expect(calls.map((c) => c.method)).not.toContain('session.create');
+    expect(calls.find((c) => c.method === 'session.resume')!.params).toEqual({ session_id: was, omit_messages: true });
+    expect(e.of('kai').map((s) => s.rows.length), 'one session, four messages').toEqual([4]);
+    expect(said(bots).slice(-2)).toEqual(['> and another', 'Answer to and another']);
+    await bots.source.sessions!.latest!('kai');
+    expect(calls.filter((c) => c.method === 'session.resume').length, 'once a run').toBe(1);
+  });
+  it('a message sent while the history is read waits for it, goes after it, and continues that session', async () => {
+    const e = new Engine();
+    e.of('kai').push({ id: 'st-old', rows: [{ role: 'user', text: 'old q' }, { role: 'assistant', text: 'old a' }], active: 1 });
+    const { bots } = await launch(e);
+    const read = bots.source.sessions!.latest!('kai');
+    bots.source.send('kai', 'quick one', 'bots');
+    await read; await tick();
+    expect(said(bots)).toEqual(['> old q', 'old a', '> quick one', 'Answer to quick one']);
+    expect(e.of('kai').length).toBe(1);
+  });
+  it('a message left with no reply is shown with a line under it and Ask again; a turn the engine still runs is shown working', async () => {
+    const e = new Engine();
+    e.of('kai').push({ id: 'st-old', rows: [{ role: 'user', text: 'q1' }, { role: 'assistant', text: 'a1' }, { role: 'user', text: 'cut off' }], active: 1 });
+    const { bots } = await launch(e);
+    await bots.source.sessions!.latest!('kai');
+    expect(said(bots)).toEqual(['> q1', 'a1', '> cut off', '[kai did not get to answer this. | again: cut off]']);
+    const again = new Engine();
+    again.of('kai').push({ id: 'st-old', rows: [{ role: 'user', text: 'still going' }], active: 1 });
+    again.running.add('st-old');
+    const run = await launch(again);
+    await run.bots.source.sessions!.latest!('kai');
+    expect(said(run.bots)).toEqual(['> still going']);
+    expect(run.events.filter((x) => x.type === 'run').at(-1)).toEqual({ type: 'run', botId: 'kai', running: true });
+    expect(run.bots.source.stop('kai'), 'it can be stopped').toBe(true);
+  });
+  it('a history that cannot be read is said in one sentence, and a message still goes (a new session)', async () => {
+    const e = new Engine();
+    e.of('kai').push({ id: 'st-old', rows: [{ role: 'user', text: 'q' }], active: 1 });
+    e.failResume = true;
+    const { bots } = await launch(e);
+    await bots.source.sessions!.latest!('kai');
+    expect(said(bots)).toEqual(['[Your earlier conversation with kai could not be read.]']);
+    bots.source.send('kai', 'hello', 'bots'); await tick();
+    expect(said(bots).slice(-2)).toEqual(['> hello', 'Answer to hello']);
+  });
+  it('a long history comes newest page first, and the page before as it is asked for', async () => {
+    const e = new Engine();
+    const rows: Row[] = Array.from({ length: PAGE_ROWS + 20 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', text: 'm' + String(i) }));
+    e.of('kai').push({ id: 'st-long', rows, active: 1 });
+    const { bots } = await launch(e);
+    await bots.source.sessions!.latest!('kai');
+    expect(said(bots).length).toBe(PAGE_ROWS);
+    expect(said(bots)[0]).toBe('> m20');
+    expect(await bots.source.sessions!.older!('kai')).toBe(true);
+    expect(said(bots).length).toBe(PAGE_ROWS + 20);
+    expect(said(bots)[0]).toBe('> m0');
+    expect(new Set(bots.source.snapshot().threads['kai']!.map((m) => m.id)).size, 'every message its own id').toBe(PAGE_ROWS + 20);
+    expect(await bots.source.sessions!.older!('kai')).toBe(false);
+  });
+});

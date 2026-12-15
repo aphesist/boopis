@@ -23,6 +23,7 @@ import { heldCall } from './holds';
 import { createBotAsk } from './bot-ask';
 import { FILE_TOOLS, SHELL, failedWhy, fileOf } from './chat-rows';
 import { refusalWords, toolTitle, toolWords } from '../../data/tool-words';
+import { threadFrom } from './bot-history';
 
 const log = logger('bot-chat');
 
@@ -65,19 +66,6 @@ interface Chat {
 interface Run { id: string | null; text: string; said: string[] }
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const why = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
-/** a stored transcript as a thread: the user's messages and the bot's own words; the tool rows between are not thread */
-export function threadFrom(rows: readonly TranscriptMessage[], botId: string, prefix: string): ThreadMessage[] {
-  const out: ThreadMessage[] = [];
-  for (const r of rows) {
-    if (r.role !== 'user' && r.role !== 'assistant') continue;
-    if (r.display_kind === 'hidden') continue;
-    const text = (r.text ?? (typeof r.content === 'string' ? r.content : '') ?? '').trim();
-    if (!text) continue;
-    out.push({ kind: 'text', id: prefix + out.length, who: r.role === 'user' ? 'you' : botId, t: r.timestamp ? clock(new Date(r.timestamp * 1000)) : '', text });
-  }
-  return out;
-}
 
 /** how long the answer on a rule's card stands for the engine's own card of the same call */
 const GRANT_MS = 60_000;
@@ -392,6 +380,17 @@ export function createBotChat(deps: ChatDeps) {
     running: (botId: string): boolean => !!chats.get(botId)?.running,
     /** the folder the bot's session works in, when the engine has said */
     workspace: (botId: string): string | null => chats.get(botId)?.cwd ?? null,
+    /* the bot's latest conversation read back after a relaunch (bot-history.ts): a message sent meanwhile waits for it (`hold`); `adopt`
+       makes it the open session, before anything said since; `earlier` puts a page before it; `tell` says something; `working` shows a turn */
+    hold(botId: string, p: Promise<unknown>): void { const c = chat(botId); c.busy = p; void p.finally(() => { if (c.busy === p) c.busy = null; }); },
+    adopt(botId: string, s: { gw: string; stored: string | null; cwd: string | null; generation: number }, messages: ThreadMessage[]): boolean {
+      const c = chat(botId); if (c.gw) return false;
+      bind(botId, c, s.gw, s.stored); c.cwd = s.cwd ?? c.cwd; c.generation = s.generation; c.thread = [...messages, ...c.thread];
+      deps.emit({ type: 'thread', botId, messages: [...c.thread] }); return true;
+    },
+    earlier(botId: string, messages: ThreadMessage[]): void { const c = chat(botId); c.thread = [...messages, ...c.thread]; deps.emit({ type: 'thread', botId, messages: [...c.thread] }); },
+    tell(botId: string, m: ThreadMessage): void { add(botId, chat(botId), m); },
+    working(botId: string): void { const c = chat(botId); c.running ??= { id: null, text: '', said: [] }; deps.emit({ type: 'run', botId, running: true }); deps.live(botId, { state: 'thinking', activity: '', attention: null }); },
     /** a bot that went (archived, deleted): nothing of it is kept */
     forget(botId: string): void { const c = chats.get(botId); if (c?.gw) byGw.delete(c.gw); chats.delete(botId); ask.forget(botId); }
   };

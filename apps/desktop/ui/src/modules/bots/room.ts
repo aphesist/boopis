@@ -28,7 +28,7 @@ import { paintDetails } from './details';
 import { composeTools, later, mentionChips, micUnavailable, voiceNeedsSetup } from '../chat/compose';
 import { followEngine } from '../chat/engine';
 import { outsideDescription, outsideRoomMark } from './outside';
-import { mountHeld } from './held';
+import { mountHeld } from './held'; import { reading, readingLine, readLatest, wireHistory } from './history';
 import { boopisAwaited, botsAsking, botsPartShown, botsThreadKept, botsTyped, mountBotsPart } from '../onboarding/bots';
 import { provideDetails } from '../../core/registry';
 import { mentionCtx, resolvePaths, wireRefs } from '../chat/refs';
@@ -105,7 +105,7 @@ function buildRoom(): void {
   const zone = el('div', { class: 'bt-composer-zone' });
   (S.room as HTMLElement).append(scroll, zone);
   S.scroll = scroll; S.log = log; S.zone = zone; S.place?.disconnect(); S.place = keepPlace(scroll, { end: true });   /* a chat read to its end stays there through a resize; else its place holds (L-scroll-16) */
-  log.addEventListener('keydown', turnKeys);
+  log.addEventListener('keydown', turnKeys); wireHistory(log, scroll);   /* Ask again, and the page before as it scrolls up (history.ts) */
   wireRefs(log, { bot: (id) => { const x = bot(id); return x ? { bot: { ...x, id: x.id, name: x.name }, state: x.state, model: x.info?.model ?? null } : null; } });
   log.addEventListener('focusin', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]'); if (t) rove(t); });
   buildComposer(zone);
@@ -130,7 +130,7 @@ export function openBot(id: string | null): void {
   paintNewSession();
   S.composer?.setRunning(S.runs.has(b.id));
   emit('hx:title', { tab: 'bots', title: b.name, bot: b.id });
-  if (b.info) void data().bots.admin?.open(b.id).catch(() => undefined);   /* its model, routines and sessions are read as it opens */
+  if (b.info) void data().bots.admin?.open(b.id).catch(() => undefined); readLatest(b.id, () => { const x = bot(b.id); if (x) renderThread(x); });   /* its model, routines and sessions are read as it opens; its latest conversation once a run */
   if (S.sheetOpen && S.sheetFor !== b.id) openSettings(b.id, null, { keepFocus: true });
 }
 /** what the room says about the open bot outside the thread: the composer's line, the status line and the details pane */
@@ -169,7 +169,7 @@ function renderThread(b: Bot): void {
     let prev: ThreadMessage | null = null, entry: HTMLElement | null = null; for (const m of msgs) { entry = renderMsg(b, m, prev, entry); prev = m; }
     const at = (k?: number): Node | null => {   /* an exchange drawn again stands after the `k` messages said before it */ const m = k === undefined ? undefined : msgs[k], n = m && NODE.get(m.id), e = n?.closest<HTMLElement>('[data-hx-turn]') ?? n; return !m || !e?.isConnected ? null : ENTRY.get(e)?.msgs[0]?.id === m.id || !ENTRY.has(e) ? e : e.nextSibling; };
     mountBotsPart(box, { ask: () => { paintComposer(b); S.composer?.focus(); }, redraw: () => { RENDERED = null; openBot(b.id); }, place: (n, k) => { const x = at(k); if (x) x.parentNode?.insertBefore(n, x); else placeInLog(n); }, count: () => thread(b.id).filter((m) => !blank(m)).length });
-  } else if (!msgs.length) {
+  } else if (!msgs.length && reading(b.id)) placeInLog(readingLine(b)); else if (!msgs.length) {   /* while its conversation is read, never the empty state */
     /* EmptyState: one line where the conversation would be (why it cannot be messaged, when it cannot); the bot's own ideas as answer
        chips (the AskCard's) to start from. A live bot's earlier sessions are in its details, under Library (no board draws an empty
        chat: an owner question) */
@@ -199,7 +199,7 @@ function renderThread(b: Bot): void {
 const ctx = (): MarkdownCtx => ({ ...mentionCtx(S.bots.map((x) => ({ ...x, id: x.id, name: x.name }))) });
 const rootsOf = (id: string): string[] => { const w = data().bots.workspace?.(id); return w ? [w] : []; };
 function msgContent(b: Bot, m: ThreadMessage): HTMLElement {
-  if (m.kind === 'note') { const line = kit.systemLine({ text: m.text }); line.setAttribute('role', 'status'); line.classList.add('bt-note'); return line; }   /* what the app says in the thread: the kit's SystemLine */
+  if (m.kind === 'note') { const line = kit.systemLine({ text: m.text, ...(m.again ? { variant: 'error' as const, action: 'Ask again', attrs: { 'data-again': m.again } } : {}) }); line.setAttribute('role', 'status'); line.classList.add('bt-note'); return line; }   /* what the app says in the thread: the kit's SystemLine */
   if (m.kind === 'approval') return renderCard(b, m); if (m.kind === 'ask') return askRow(b, m);   /* a bot asking for its screen: ask.ts */
   /* what the bot did, one row each: a tool call (its name, what it was called on) and a file it wrote or handed over */
   if (m.kind === 'tool') return kit.toolRow({ variant: 'bot', tool: m.tool, target: m.target, ...(m.shell ? { icon: 'terminal' } : {}), ...(m.steps ? { steps: m.steps, open: m.steps.some((x) => x.state === 'now') } : {}),

@@ -129,7 +129,7 @@ export interface ApprovalMessage {
   /** "Always allow" kept a draft exception for Settings (the host said so) */ drafted?: boolean;
 }
 /** a line the app says in a thread and nobody in it does: a message that was not sent, a reply that failed */
-export interface NoteMessage { kind: 'note'; id: string; who: 'app'; t: string; text: string }
+export interface NoteMessage { kind: 'note'; id: string; who: 'app'; t: string; text: string; /** a message the bot did not get to answer: Ask again sends it */ again?: string }
 /** a tool call the bot made, one row of its thread: the tool's name ("Read") and what it was called on ("14 merged pull requests") */
 export interface ToolMessage {
   kind: 'tool'; id: string; who: string; t: string; tool: string; target: string;
