@@ -29,9 +29,11 @@ import { BUILD_LABEL, moveFailed, proposed } from './team-step';
 import { addInChat } from './add-step';
 import { botWork } from '../bots/orbs';
 import { keepHeld, signature } from './stage';
-import { atEnd, enter, foldIn, intoView, newborn, whenSeen } from './thread-view';
+import { atEnd, enter, foldIn, intoView, whenSeen } from './thread-view';
+import { arrive, heldBack, holdBack, letGo } from './newborns';
 
 export { botsClock, type BotsStep };
+export { botsAsking, firstRunPlan } from './chat-state';
 /** start the bot's part over from its greeting (Settings › General's "Start", the hand-off) */
 export function restartBots(step: BotsStep = 'greet'): void {
   drawn = null;
@@ -199,13 +201,13 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
   };
   const onTeam = (): void => { if (S.step === 'team' || (S.step === 'built' && (S.building || !S.built))) void draw(); };
   /* O-M4: the team is made on the hold; a failure is the plan's card with the host's report, nothing goes on */
-  let born: string[] = [];
-  const build = (hash: string, retry: boolean): void => {
+  let born: string[] = []; const build = (hash: string, retry: boolean): void => {
     const plans = data().teamPlans;
     if (!plans) return;
     const go = retry ? plans.retry?.bind(plans) : plans.apply.bind(plans);
     if (!go) { S.error = 'This plan cannot be tried again here.'; void draw(); return; }
     S.error = ''; S.building = true; S.built = ''; S.made = []; born = []; S.buildAt = Date.now(); void draw();
+    void plans.list().then((l) => { const p = l.find((x) => x.hash === hash); if (p && S.building) holdBack(p.actions.filter((a) => a.kind === 'create_bot' || (!a.kind && a.mark === '+')).map((a) => a.name ?? a.target.replace(/^bot\s+/i, ''))); }, () => undefined);
     const clock = window.setInterval(() => { const c = document.querySelector('[data-ob-build] .k7-status__count');   /* its time goes on in place */
       if (!S.building || gone) { window.clearInterval(clock); S.buildAt = 0; } else if (c) c.textContent = (c.textContent ?? '').replace(/(^|· )\d+:\d\d$/, '$1' + since(S.buildAt)); }, 1000);
     let call: Promise<TeamPlan>;
@@ -213,16 +215,17 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
     call.then((p) => {
       if (p.hash !== hash) noteSuccessor(hash, p.hash);
       S.plan = p.hash;
+      for (const d of p.result?.done ?? []) if (d.kind === 'create_bot' && d.state === 'made' && d.name) arrive(d.name);   /* made, though its event was missed */
+      letGo();
       if (p.state !== 'applied') { S.building = false; unfinished((p.result?.done ?? []).flatMap((d) => (d.kind === 'create_bot' && d.state === 'failed' && d.name ? [d.name] : []))); void draw(); return; }   /* the card says what was made and what was not (the host's report) */
       unfinished([]); saveAnswers({ planHash: p.hash });   /* the plan is chosen once it is built: O-X01's receipt names it, by what the host calls it then */
       const named = (p.result?.done ?? []).flatMap((d) => (d.kind === 'create_bot' && d.state === 'made' && d.name ? [d.name] : []));
       S.made = named.length ? named : born;
       S.built = 'Built at ' + hhmm(botsClock.now()) + ': ' + (p.result?.summary || p.report || p.title);
       void Promise.all([landedAll(), data().places?.refresh().catch(() => undefined)]).then(() => { S.building = false; void draw(); });   /* after the last newborn landed, with where they work as the host says now */
-    }, (err: unknown) => { S.building = false; S.error = reasonOf(err, 'hx.team.plan'); void draw(); });
+    }, (err: unknown) => { letGo(); S.building = false; S.error = reasonOf(err, 'hx.team.plan'); void draw(); });
   };
-  let seen = new Set<string>(), pairing: ReturnType<typeof openPair> | null = null;
-  const stopPair = (): void => { pairing?.(); pairing = null; };
+  let seen = new Set<string>(), pairing: ReturnType<typeof openPair> | null = null; const stopPair = (): void => { pairing?.(); pairing = null; };
   /* the place is kept before the conversation goes on; a refusal is said and the card stays */
   const answerPlace = (id: string, label: string): void => {
     void Promise.resolve(src.answer('place', id)).then(() => { S.placeId = id; next('name', label); }, (err: unknown) => { emit('hx:notify', { text: err instanceof Error ? err.message : 'That did not work' }); void draw(); });
@@ -240,7 +243,8 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
     if (fresh) { S.kind = null; stopPair(); answerPlace(fresh.id, fresh.label); }
   };
   const offs = [src.setup.subscribe((p) => { if ((S.step === 'name' || S.step === 'team') && !followSetup(xs[S.past.length] ?? box, p)) void draw(); else work(); }), followBuild(data().teamPlans, onTeam), data().teamPlans?.subscribe(onTeam), data().places?.list.subscribe(onPlaces),
-    src.proposing?.((e) => { S.proposing = e; proposed(e); onTeam(); }), data().bots.subscribe((ev) => { if (ev.type === 'bot-created' && S.step === 'built' && S.building) { born.push(ev.bot.name); newborn(ev.bot); } })];
+    src.proposing?.((e) => { S.proposing = e; proposed(e); onTeam(); }), data().bots.subscribe((ev) => { if (ev.type === 'bot-created' && S.step === 'built' && S.building) { born.push(ev.bot.name); holdBack([ev.bot.name]); } }),
+    data().teamPlans?.progress?.((e) => { if (S.building && e.state === 'made') arrive(e.name ?? e.target.replace(/^bot\s+/i, '')); })];   /* each flies as it is made */
   new MutationObserver(() => { if (!box.isConnected) { gone = true; for (const f of offs) f?.(); botWork('boopis', null); unhook(); } }).observe(box.parentElement ?? box, { childList: true });
   /* "Something else" for the name: what the person sends from the composer next is the name (room.ts asks `botsTyped` first) */
   const unhook = typedHook((text) => {
@@ -379,13 +383,9 @@ const builtFailed = (x: HTMLElement): boolean => !!x.querySelector('[data-ob="te
 /* what the person sends from the composer while the part waits for a typed answer ("Something else" for the name) */
 let typed: ((text: string) => boolean) | null = null;
 function typedHook(fn: (text: string) => boolean): () => void { typed = fn; return () => { if (typed === fn) typed = null; }; }
-/** a plan whose card the first run's thread answered: the thread shows it, so the held plans do not offer it again (bots/held.ts) */
-export const firstRunPlan = (hash: string): boolean => S.past.some((p) => p.hash === hash) || savedPast().some((p) => p.hash === hash);
 /** a bot the failed build half-made is not in the sidebar while the failed plan is on screen (bots/list.ts) */
-export const botHidden = (b: Pick<Bot, 'id' | 'name' | 'unfinished'>): boolean => boopisAwaited(b) || !!b.unfinished || S.unfinished.includes(b.name);
+export const botHidden = (b: Pick<Bot, 'id' | 'name' | 'unfinished'>): boolean => boopisAwaited(b) || !!b.unfinished || S.unfinished.includes(b.name) || heldBack(b.name);
 function unfinished(names: string[]): void { if (names.join() === S.unfinished.join()) return; S.unfinished = names; emit('hx:onboarding', ledger()); }
-/** what the boopis bot's composer asks while the part waits for typed words (the name, a change to the plan); null: its own words */
-export const botsAsking = (): string | null => (S.step === 'name' ? (S.naming ? 'Your name' : 'Your name, or ask something else') : S.step === 'team' && S.changing ? 'What should change in the team?' : null);
 /** the boopis bot's chat sends `text`: true when the first run took it as its answer (room.ts sends nothing then) */
 export function botsTyped(id: string, text: string): boolean { return id === 'boopis' && !!typed && typed(text); }
 /** the bot's part is over: the chat is the bot's own from here */

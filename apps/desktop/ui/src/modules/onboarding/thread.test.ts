@@ -201,9 +201,9 @@ describe('scene: Hold to try again', { timeout: 20000 }, () => {
 
 describe('scene: a long build reads as alive and says where it is', { timeout: 20000 }, () => {
   it('while the team builds: the bot\'s line at work with its count, and each row as the host tells it (making, made, failed with its reason)', async () => {
-    let tell: (e: PlanProgress) => void = () => undefined, finish: (p: TeamPlan) => void = () => undefined;
+    const fns: Array<(e: PlanProgress) => void> = [], tell = (e: PlanProgress): void => { for (const f of fns) f(e); }; let finish: (p: TeamPlan) => void = () => undefined;
     const h = host({ apply: () => new Promise<TeamPlan>((done) => { finish = done; }) });
-    setProvider({ ...h, teamPlans: { ...h.teamPlans, progress: (fn) => { tell = fn; return () => undefined; } } });
+    setProvider({ ...h, teamPlans: { ...h.teamPlans, progress: (fn) => { fns.push(fn); return () => undefined; } } });
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
     await hold('[data-ob="team"] [data-value="build"]');
     const rows = (): string[] => [...box.querySelectorAll('[data-ob-building] [data-kit-part~="PlanRow"]')].map((r) => (['kai', 'moss', 'iris'].find((n) => (r.textContent ?? '').includes(n)) ?? '?') + ':' + (r.getAttribute('data-state') ?? 'left'));

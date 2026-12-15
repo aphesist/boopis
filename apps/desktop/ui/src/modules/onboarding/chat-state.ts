@@ -75,3 +75,8 @@ export function savedBeside(): { placeId: string | null; waitPlace: string | nul
 /** what an exchange says, collected as it is drawn: what the thread keeps of it once it is answered */
 export interface Said { lines: string[]; ask: string; plan: boolean; hash?: string; sys: string; note: string; connector: Past['connector'] | null; /** the bot's line, kept */ say(t: string): string }
 export const said = (): Said => { const c: Said = { lines: [], ask: '', plan: false, sys: '', note: '', connector: null, say: (t) => { c.lines.push(t); return say(t); } }; return c; };
+
+/** a plan whose card the first run's thread answered: the thread shows it, so the held plans do not offer it again (bots/held.ts) */
+export const firstRunPlan = (hash: string): boolean => S.past.some((p) => p.hash === hash) || savedPast().some((p) => p.hash === hash);
+/** what the boopis bot's composer asks while the part waits for typed words (the name, a change to the plan); null: its own words */
+export const botsAsking = (): string | null => (S.step === 'name' ? (S.naming ? 'Your name' : 'Your name, or ask something else') : S.step === 'team' && S.changing ? 'What should change in the team?' : null);

@@ -138,6 +138,7 @@ export function makeRow(b: Bot): HTMLElement {
   const row = frag(rowHTML(b));
   kit.wire(row);
   S.rows.set(b.id, { li: row, btn: row });
+  if (b.id !== BOOPIS_ID && botHidden(b)) row.hidden = true;   /* a bot a build is still making: not here until it is made */
   row.addEventListener('pointerenter', () => { if (!reduced()) oc(row.querySelector('orb-avatar'), 'blink'); });
   checkClips();
   return row;
