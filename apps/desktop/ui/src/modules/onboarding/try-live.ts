@@ -27,7 +27,9 @@ export function liveTry(d: LiveTryDeps): LiveTry {
   node.innerHTML = kit.html.composer({ kind: 'session', label: 'An example draft', hint: '', hintEnd: 'Nothing is sent', attrs: { 'data-fr-try': '', 'data-fr-live': '' } });
   kit.wire(node);
   const text = (): HTMLElement | null => node.querySelector<HTMLElement>('.k7-composer__text');
-  let answered = false, timer = 0;
+  let answered = false, timer = 0, typing = false;
+  /* each typed character is an input, as a person's is, so the composer's own controls follow the text */
+  const put = (t: HTMLElement, v: string): void => { t.textContent = v; typing = true; t.dispatchEvent(new Event('input', { bubbles: true })); typing = false; };
   const once = (how: 'ok' | 'failed'): void => { if (!answered) { answered = true; d.first(how); } };
   const drawLine = (): void => {
     const h = ff.hints(''), fresh = kit.composer({ kind: 'session', ...(h.hint ? { hint: h.hint } : {}), hintEnd: h.hintEnd || 'Nothing is sent' }).querySelector('.k7-composer__line');
@@ -51,15 +53,15 @@ export function liveTry(d: LiveTryDeps): LiveTry {
   };
   node.addEventListener('ui:mark', (e) => { ff.open((e as CustomEvent<{ el: HTMLElement }>).detail.el, openOver, () => { drawLine(); d.picked(); }); });
   /* the person types their own: the typing stops, and their text is read as a session's is */
-  node.addEventListener('input', () => { window.clearInterval(timer); ff.typed(); ff.marks(); drawLine(); });
+  node.addEventListener('input', () => { if (!typing) window.clearInterval(timer); ff.typed(); ff.marks(); drawLine(); });
   /* the draft typed in, then a space, so the caret is past its last word (the reader leaves out the word under the caret) */
   const all = TRY_DRAFT + ' ';
   const t = text();
-  if (t && d.reduced) { t.textContent = all; ff.typed(true); }
+  if (t && d.reduced) { put(t, all); ff.typed(true); }
   else if (t) {
     let n = 0;
     timer = window.setInterval(() => {
-      n += 1; t.textContent = all.slice(0, n); ff.typed();
+      n += 1; put(t, all.slice(0, n));
       if (n >= all.length) window.clearInterval(timer);
     }, TYPE_MS);
   }
