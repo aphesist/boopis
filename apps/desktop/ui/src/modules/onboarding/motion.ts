@@ -47,7 +47,12 @@ const letGo = (): void => { bornEl?.remove(); bornEl = null; };
 export function morphMark(mark: HTMLElement, orbHTML: (size: number, state?: string) => string): Promise<void> {
   const r = mark.getBoundingClientRect();
   born = r.width ? r : null;
-  if (!born || reducedMotion() || typeof mark.animate !== 'function') return Promise.resolve();
+  if (!born || typeof mark.animate !== 'function') return Promise.resolve();
+  if (reducedMotion()) {   /* the board's dip from the mark to the bot: the mark out where it stands, the bot in at its chat's head (landed) */
+    const edge = dur('--dur-dip-edge', mark);
+    mark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: edge, easing: 'linear', fill: 'forwards' });
+    return new Promise((done) => { later(edge, done); });
+  }
   const host = document.createElement('div');
   host.className = 'hx-ob-born'; host.setAttribute('aria-hidden', 'true');
   /* hidden until its body appears, so the bot is opaque from its first frame and never there before the eyes have started to drop */
@@ -70,6 +75,7 @@ export function morphMark(mark: HTMLElement, orbHTML: (size: number, state?: str
     false when no hand-off is in flight. The bot flies in its own layer, so no frame is without it, and the head waits where it lands */
 export function landed(head: HTMLElement | null, lines: readonly HTMLElement[]): boolean {
   const from = born, fly = bornEl; born = null; bornEl = null;
+  if (from && head && reducedMotion() && typeof head.animate === 'function') { fly?.remove(); dip(head); for (const l of lines) dip(l); return true; }
   if (!from || !head || !fly) { fly?.remove(); return false; }
   const r = head.getBoundingClientRect();
   if (!r.width || typeof head.animate !== 'function' || typeof fly.animate !== 'function') { fly.remove(); return false; }
@@ -117,8 +123,10 @@ export function seatSpeaker(from: Speaker, page: HTMLElement, travel: boolean): 
   /* reduced motion: the old face itself dips out where it stood, and the page's own face dips in */
   if (travel && reducedMotion() && typeof part.animate === 'function') return () => { dipAcross(part, from, page.parentElement ?? page); };
   from.logo.remove();   /* out of the page it leaves, so its attributes change where nothing is measured */
+  const wore = from.logo.getAttribute('state'), rests = !fresh.hasAttribute('state');
   for (const a of [...from.logo.attributes]) if (!fresh.hasAttribute(a.name)) from.logo.removeAttribute(a.name);
   for (const a of [...fresh.attributes]) if (from.logo.getAttribute(a.name) !== a.value) from.logo.setAttribute(a.name, a.value);
+  if (wore && rests) (from.logo as Logo).morph?.(null);   /* a page without a state of its own: the eyes go back to rest (O-P04c after O-P04a's listening) */
   fresh.replaceWith(from.logo);
   return () => {
     const to = from.logo.getBoundingClientRect(), box = part.getBoundingClientRect();

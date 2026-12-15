@@ -3,6 +3,7 @@
 import type { DataProvider } from '../data/provider';
 import { store } from '../data/store';
 import type { LaunchSettings } from '../data/session-s0';
+import type { PlacesSource } from '../data/places';
 import { boardFirstRunBots } from './board-fixtures';
 
 export function journeyProvider(p: DataProvider): DataProvider {
@@ -11,6 +12,8 @@ export function journeyProvider(p: DataProvider): DataProvider {
   const launch = store<LaunchSettings>({ ...c.launch.get(), folder: null });
   return {
     ...base, sessions: { ...base.sessions, list: store([]), archived: store([]) },
+    /* where bots work as the desktop has it since 11 December (the three places as equals, stories 8a on): nothing is set up yet */
+    places: { list: store([]), refresh: () => Promise.resolve() } as unknown as PlacesSource,
     sessionControls: { ...c, launch, setLaunch: (patch) => { launch.set({ ...launch.get(), ...patch }); return null; }, pickFolder: () => Promise.resolve('/home/you/projects/boopis') }
   };
 }

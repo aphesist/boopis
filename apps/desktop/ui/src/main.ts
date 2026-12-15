@@ -71,7 +71,9 @@ async function start(): Promise<void> {
       const [{ runFirstRun }, fx] = await Promise.all([import('./modules/onboarding/setup'), import('./lab/onboarding-fixtures')]);
       const steps = { welcome: [fx.AT_MODELS, fx.DONE], model: [fx.AT_MODELS, fx.DONE], noengine: [fx.NO_ENGINE], refused: [fx.AT_MODELS, fx.REFUSED, fx.AT_MODELS, fx.DONE], journey: [fx.AT_MODELS, fx.DONE] }[script] ?? [fx.AT_MODELS];
       if (script === 'journey') patchProvider = (await import('./lab/first-run-journey')).journeyProvider;
-      await runFirstRun(new fx.ScriptedSetup([...steps]), document.body, { providers: fx.providersHost(fx.providerStates(fx.FOUND)), signins: fx.signinsFor(), ...(script === 'journey' ? { later: new Set(['drafts'] as const) } : {}) });
+      /* the journey's relaunch: a real host finds setup through, so its page does not show again; the parts resume where they were */
+      const l = script === 'journey' ? (await import('./modules/onboarding/ledger')).ledger() : null;
+      if (!l || (l.sessions === 'done' && l.bots === 'done')) await runFirstRun(new fx.ScriptedSetup([...steps]), document.body, { providers: fx.providersHost(fx.providerStates(fx.FOUND)), signins: fx.signinsFor(), ...(script === 'journey' ? { later: new Set(['drafts'] as const) } : {}) });
     }
   }
   const provider = await connect();

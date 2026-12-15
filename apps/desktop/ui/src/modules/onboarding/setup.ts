@@ -486,7 +486,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     };
 
     /* ───────── O-P04: Try it (with `drafts`): the plugin's reader on the pre-typed draft, or the recording, said to be one (try-it.ts) ───────── */
-    const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page(tryPage(s.phase === 'ask', s.read));   /* no Skip setup: setup is through */ if (live) root.querySelector('[data-fr-live-slot]')?.replaceWith(live.node); placeReading(); };
+    const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page({ ...tryPage(s.phase === 'ask', s.read), ...(s.phase === 'ask' ? {} : { markState: 'listening' }) });   /* the speaker listens to the draft (O-P04a, b, d), at rest at the question (O-P04c) */   /* no Skip setup: setup is through */ if (live) root.querySelector('[data-fr-live-slot]')?.replaceWith(live.node); placeReading(); };
     let live: LiveTry | null = null, left = false;   /* Try it after setup: the draft typed into the session composer's reading */
     const startTry = (reader: () => Promise<TryReader | null>): void => {   /* the step exists only once the reader says it does (bounded) */
       root.setAttribute('aria-busy', 'true'); void readerWithin(reader).then((r) => { root.removeAttribute('aria-busy'); if (left || screen.k === 'try') return; if (r === null) { leave(); return; }
