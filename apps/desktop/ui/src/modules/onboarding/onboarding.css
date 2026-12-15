@@ -111,5 +111,12 @@
 #hx-app[data-handoff="hold"] :is(.hx-view, .hx-list).is-active, #hx-app[data-handoff="hold"] .hx-foot .k7-sfoot__me { opacity: 0; transition: none; animation: none; }
 #hx-app[data-handoff=""] :is(.hx-view, .hx-list):not(.is-active) { transition: opacity var(--dur-land) linear, visibility 0s linear var(--dur-land); }
 #hx-app[data-handoff=""] :is(.hx-view, .hx-list).is-active { transition: opacity var(--dur-land) linear, visibility 0s; }
+/* words never over words: where both views write in the same place (the composer's words and the line under it, the sidebar's list) the
+   leaving words go in the fade's first half and the arriving ones come in its second; the boxes themselves cross-fade whole */
+#hx-app[data-handoff="hold"] .hx-view.is-active :is(.k7-composer__text, .k7-composer__line) { opacity: 0; transition: none; }
+#hx-app:is([data-handoff=""], [data-handoff="dip"]) .hx-view:not(.is-active) :is(.k7-composer__text, .k7-composer__line) { opacity: 0; transition: opacity calc(var(--dur-land) / 2) linear; }
+#hx-app:is([data-handoff=""], [data-handoff="dip"]) .hx-view.is-active :is(.k7-composer__text, .k7-composer__line) { transition: opacity calc(var(--dur-land) / 2) linear calc(var(--dur-land) / 2); }
+#hx-app[data-handoff=""] .hx-list:not(.is-active) { transition: opacity calc(var(--dur-land) / 2) linear, visibility 0s linear var(--dur-land); }
+#hx-app[data-handoff=""] .hx-list.is-active { transition: opacity calc(var(--dur-land) / 2) linear calc(var(--dur-land) / 2), visibility 0s; }
 #hx-app[data-handoff="dip"] :is(.hx-view, .hx-list):not(.is-active) { visibility: visible; }   /* reduced motion: drawn while its fade (handoff.ts) runs */
 #hx-app[data-handoff=""] .hx-foot .k7-sfoot__me { animation: hx-fr-dip var(--dur-land) linear both; }   /* "you", which Sessions does not show */
