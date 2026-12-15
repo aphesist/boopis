@@ -24,7 +24,10 @@
 /* the actions at 640 from the window's top, stacked, 288 wide; a status line in their place */
 .k7-setup__acts { position: absolute; top: var(--setup-acts-y); left: 50%; translate: -50% 0; display: flex; flex-direction: column; gap: var(--sp-3); width: max-content; min-width: var(--setup-acts-w); max-width: calc(100% - 2 * var(--sp-5)); }
 .k7-setup__acts > [data-kit~="Button"] { width: 100%; }
-.k7-setup__status { min-height: var(--ctl); display: flex; flex-direction: column; justify-content: center; gap: var(--sp-2); text-align: center; font-size: var(--fs-m); color: var(--text-dim); }
+.k7-setup__status { min-height: var(--ctl); display: flex; flex-direction: column; justify-content: center; gap: var(--sp-2); text-align: center; font-size: var(--fs-l); line-height: var(--lh-l); color: var(--text-dim); }
+/* board O-P01b: the words at the lede's size, the figure beside them, quieter */
+.k7-setup__line { margin: 0; display: flex; justify-content: center; align-items: baseline; gap: var(--sp-2); }
+.k7-setup__figure { font-size: var(--fs-s); line-height: var(--lh-s); font-variant-numeric: tabular-nums; }
 .k7-setup__status > .k7-progress { width: var(--setup-acts-w); max-width: 100%; align-self: center; }
 /* a wait (L-onboard-1): the mark works beside the bar, a bob per breath (ob2-speaker.js `bob`: up on the out ease, down on the spring, a
    landing squash); under reduced motion it stands, and the bar breathes for it */

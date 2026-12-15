@@ -41,6 +41,7 @@ describe('Try it right after the model step, before any session', () => {
     await boot();
     const r = await firstReader(provider);
     expect(r?.model).toBe(true);
+    expect(r?.answering, 'the page asks the reader with the model that answers, before the writing').toEqual({ provider: SUB, model: 'sonnet' });
     await r?.read({ sessionId: null, draftId: 'd1', rev: 1, draft: TRY_DRAFT, cursor: 0, prior: [], answering: { provider: SUB, model: 'sonnet' }, governed: false });
     await r?.read({ sessionId: null, draftId: 'd1', rev: 2, draft: TRY_DRAFT + ' ', cursor: 0, prior: [], answering: { provider: SUB, model: 'sonnet' }, governed: false });
     await tick();

@@ -5,7 +5,7 @@ import { kit } from '@boopis/ui';
 import { runFirstRun } from './setup';
 import { TRY_DRAFT } from './try-it';
 import type { TryReader } from './try-it';
-import { liveTry, PAUSE_MS, readerWithin, START_MS, TYPE_MS } from './try-live';
+import { DECIDE_MS, liveTry, PAUSE_MS, readerWithin, START_MS, TYPE_MS } from './try-live';
 import type { ReadRequest } from '../../data/feedforward-types';
 import { setProvider } from '../../data';
 import type { DataProvider } from '../../data';
@@ -157,6 +157,69 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
     expect(document.querySelector('[data-fr-recorded]'), 'the notice goes with the question').toBeNull();
     press('[data-setup="keep"]'); await flush();
     expect(document.querySelector('.hx-first-run')).toBeNull();
+  });
+  /* the owner's recording (15 December): written in, a wait, "could not read", then written in again as the recording */
+  const ASKING = { provider: 'prov', model: 'm' };
+  const later = <T,>(ms: number, v: () => T | Promise<T>): Promise<T> => new Promise((res, rej) => { setTimeout(() => { Promise.resolve().then(v).then(res, rej); }, ms); });
+  /** every length the composer's text had, sampled: written once means it only ever grew */
+  const watchText = (): { lengths: number[]; stop: () => void } => {
+    const lengths: number[] = [];
+    const id = setInterval(() => { const t = document.querySelector('[data-fr-try] .k7-composer__text'); if (t) lengths.push((t.textContent ?? '').length); }, 25);
+    return { lengths, stop: () => { clearInterval(id); } };
+  };
+  const grewOnly = (xs: number[]): boolean => xs.every((x, i) => i === 0 || x >= (xs[i - 1] ?? 0));
+  it('decided before the writing: a reader that cannot read now shows the recording from the start, with its line, and writes the draft once', async () => {
+    const reqs: ReadRequest[] = [];
+    const w = watchText();
+    await toTry(() => Promise.resolve({ model: true, answering: ASKING, read: (req) => { reqs.push(req); return Promise.resolve({ rev: req.rev, stale: false, marks: [], assumptions: [], level: null, skipped: 'no_reader' }); } }));
+    expect(text().textContent, 'decided before a word is written').toBe('');
+    expect(document.querySelector('[data-fr-recorded]')?.textContent).toContain('boopis could not read just now and shows a recorded example.');
+    expect(text().getAttribute('contenteditable')).toBe('false');
+    await settle(); w.stop();
+    expect(grewOnly(w.lengths), 'never written twice').toBe(true);
+    expect(text().textContent).toBe(TRY_DRAFT + ' ');
+    expect(marks().map((m) => m[0])).toEqual(['the billing helpers', 'ship it']);
+    expect(reqs.map((r) => [r.draft, r.answering]), 'the reader asked once, as the page came in').toEqual([[TRY_DRAFT + ' ', ASKING]]);
+  });
+  it('a reader that answers in a second: asked once as the page comes in, and the written draft takes that answer; nothing says recorded', async () => {
+    const reqs: ReadRequest[] = [];
+    await toTry(() => Promise.resolve({ model: true, answering: ASKING, read: (req) => { reqs.push(req); return later(1000, () => answer(req)); } }));
+    await tick(1000);
+    expect(text().textContent?.length, 'decided live within the entrance: writing').toBeGreaterThan(0);
+    await settle();
+    expect(marks().map((m) => m[0])).toEqual(['the billing helpers', 'ship it']);
+    expect(reqs.length, 'one call to the reader').toBe(1);
+    expect(document.querySelector('[data-fr-recorded]')).toBeNull();
+    expect(text().getAttribute('contenteditable')).toBe('plaintext-only');
+  });
+  it('a reader that answers in six seconds: the writing starts by the bound, the line says it reads while it waits, and the marks come under their words', async () => {
+    const reqs: ReadRequest[] = [];
+    await toTry(() => Promise.resolve({ model: true, answering: ASKING, read: (req) => { reqs.push(req); return later(6000, () => answer(req)); } }));
+    await tick(DECIDE_MS + START_MS);
+    expect(text().textContent?.length, 'live by the bound').toBeGreaterThan(0);
+    await tick(TYPE_MS * (TRY_DRAFT.length + 2) + 900);
+    const hint = (): string => document.querySelector('[data-fr-try] .k7-composer__hint')?.textContent ?? '';
+    expect(hint(), 'the wait says what is happening').toBe('Reading your draft');
+    await tick(2000);
+    expect(marks().map((m) => m[0])).toEqual(['the billing helpers', 'ship it']);
+    expect(hint()).toBe('Will assume: The helpers in billing/');
+    expect(reqs.length, 'one call to the reader').toBe(1);
+    expect(document.querySelector('[data-fr-recorded]')).toBeNull();
+  });
+  it('a read that fails after the writing: the words stay, the recording\'s marks come in under them in place with its one line, and nothing is written again', async () => {
+    const w = watchText();
+    await toTry(() => Promise.resolve({ model: true, answering: ASKING, read: () => later(5000, () => Promise.reject(new Error('timed out'))) }));
+    await tick(DECIDE_MS + START_MS + TYPE_MS * (TRY_DRAFT.length + 2) + 200);
+    const composer = document.querySelector('[data-fr-try]');
+    expect(text().textContent).toBe(TRY_DRAFT + ' ');
+    expect(document.querySelector('[data-fr-recorded]'), 'not before it failed').toBeNull();
+    await tick(2500); w.stop();
+    expect(document.querySelector('[data-fr-recorded]')?.textContent).toContain('boopis could not read just now and shows a recorded example.');
+    expect(document.querySelector('[data-fr-try]'), 'the same composer, in place').toBe(composer);
+    expect(grewOnly(w.lengths), 'never written twice').toBe(true);
+    expect(marks().map((m) => m[0])).toEqual(['the billing helpers', 'ship it']);
+    expect(text().getAttribute('contenteditable'), 'the recording is not edited').toBe('false');
+    expect(title()).toBe('One thing boopis does differently');
   });
   it('a live read that stops working after the first says so', async () => {
     let n = 0;

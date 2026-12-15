@@ -47,8 +47,9 @@ import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles,
 import type { LabTile, ModelRow } from './model';
 import { ledger, markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, stampRecord, startParts } from './ledger';
 import { refreshPlanTitle, resumePage, returningPage, type Returning } from './ledger-pages';
-import { askInPlace, keepReading, recordedRead, tryPage, type TryReader, type TryRead } from './try-it';
+import { askInPlace, keepReading, noteInPlace, recordedRead, tryPage, type TryReader, type TryRead } from './try-it';
 import { liveTry, readerWithin, startLive, type LiveTry } from './try-live';
+import { applyPage, faceOf, launchWait, movedInPlace, readyStatus } from './waits';
 
 const log = logger('first-run');
 
@@ -139,17 +140,13 @@ type Screen =
   | { k: 'working'; progress: SetupProgress | null }
   | { k: 'status'; error: string }
   | { k: 'model'; mode: ModelMode; chosen: string | null; error: string; busy: boolean }
-  | { k: 'signin'; way: string; phase: 'waiting' | 'failed'; message: string }
+  | { k: 'signin'; way: string; phase: 'waiting' | 'failed'; message: string } | { k: 'apply'; way: string | null; name: string }   /* apply: the model put in place (waits.ts) */
   | { k: 'try'; phase: 'open' | 'ask'; read?: TryRead } | { k: 'resume' } | { k: 'returning' };
 
-/** "62%": how far the unpack has come, from the host's own figures; nothing is estimated */
-export function percentOf(p: SetupProgress | null): string {
-  const v = kit.progressValue(p); return v === null ? '' : String(Math.floor(v * 100)) + '%';   /* floored, as the bar's aria-valuenow */
-}
 
 /** Shows the first run's setup if the host says it is needed, and resolves when the person is through it (or it was not needed). */
 export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = document.body, opts: FirstRunOptions = {}): Promise<void> {
-  const check = await bridge.check(), tryLeft = !opts.autostart && setupMark() === 'started' && (!!opts.later?.has('drafts') || !!opts.reader) && !!savedAnswers().model;
+  const gone = launchWait(mount, opts.windowControls ?? hostWindowControls()), check = await bridge.check().finally(gone), tryLeft = !opts.autostart && setupMark() === 'started' && (!!opts.later?.has('drafts') || !!opts.reader) && !!savedAnswers().model;
   if (!check.needed && !tryLeft && !opts.returning) return;   /* the host is through, unless Try it was left (O-X01) or this is O-X03 */
   if (!opts.autostart && !opts.returning && setupMark() === 'skipped') return;   /* skipped: the app opens; Settings › General › Getting started runs it again */
   if (opts.returning) stampRecord();   /* O-X03 shows once: from the moment it opens, whatever answers it, the ledger is no longer an older one */
@@ -230,6 +227,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (s.k === 'working') return page(helloPage(s.progress));
       if (s.k === 'model') return drawModel(s);
       if (s.k === 'signin') return drawSignin(s);
+      if (s.k === 'apply') return page({ ...applyPage(opts.title ?? 'A model to think with', s.name, s.way ? faceOf(s.way, states) : null), skip: skip() });   /* it moves on by itself */
       if (s.k === 'try') return drawTry(s);
       if (s.k === 'resume') { void refreshPlanTitle(savedAnswers()).then((changed) => { if (changed && screen === s) draw(); }); return page(resumePage({ answers: savedAnswers(), tryNext: has('drafts') || !!opts.reader, guided: !!opts.guided })); }   /* the plan's title is the host's now: drawn again if it differs */
       if (s.k === 'returning') return page(returningPage(opts.returning ?? { models: [], bots: 0, sessions: 0 }));
@@ -237,7 +235,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     };
     const helloPage = (p: SetupProgress | null): Omit<SetupPageOpts, 'windowParts'> => ({
       title: opts.title ?? 'Hi, I’m boopis', lede: opts.autostart ? '' : opts.guided ? 'A minute of setup here, then sessions, then your bots. I’ll walk you through it.' : 'A minute of setup, then you can start.', mark: 'hero',
-      ...(screen.k === 'working' ? { status: { text: 'Getting boopis ready', progress: p, caption: percentOf(p) } } : { actions: [{ label: 'Let’s start', primary: true, value: 'start' }] }),
+      ...(screen.k === 'working' ? { status: readyStatus(p) } : { actions: [{ label: 'Let’s start', primary: true, value: 'start' }] }),
       skip: skip()
     });
 
@@ -397,11 +395,12 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     /* the chosen row: use what is there, take a key, or sign in */
     const useRow = async (r: ModelRow): Promise<void> => {
       if (screen.k !== 'model') return;
-      lastWay = r.way;
-      screen = { ...screen, busy: true, error: '' }; draw();
+      lastWay = r.way; if (r.kind === 'signin') return startSignin(r.way);
+      const mode = screen.mode; screen = { ...screen, busy: true, error: '' }; draw();   /* a key is checked on its own page, its button busy; then the wait */
       const cat = catalogueWay(r.way);
       try {
         if (r.kind === 'local' && cat && providers) {
+          applying(r.way, r.name);
           await useLocalRuntime(providers, cat.way, states.get(r.way)?.base_url ?? cat.way.base_url?.default ?? '');
           /* a runtime on this computer is never a governed tier: the ladder question stays unanswered (the host keeps the model set) */
           return await ask({ form_id: 'setup.ladder', cancelled: true, values: {}, secrets: {} });
@@ -414,14 +413,15 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
           if (st.status !== 'connected') throw new Error(st.detail ?? 'The key did not work.');
           states = new Map(states).set(r.way, st);
         }
-        if (r.kind === 'signin') return startSignin(r.way);
         const c = cat ? choiceFor(cat.way, offered()) : null;
+        applying(r.way, r.name);
         await answerLadder(c ?? (offered().includes('connected') ? 'connected' : 'free'));
       } catch (e) {
-        screen = { k: 'model', mode: screen.mode, chosen: r.way, busy: false, error: e instanceof Error ? e.message : asHostError(e).message };
+        screen = { k: 'model', mode, chosen: r.way, busy: false, error: e instanceof Error ? e.message : asHostError(e).message };
         draw();
       }
     };
+    const applying = (way: string | null, name: string): void => { screen = { k: 'apply', way, name }; draw(); };   /* the wait once a model is chosen */
 
     /* ───────── O-P03c, O-P03d: signing in, and a sign-in that did not finish ───────── */
     const startSignin = (wayId: string): void => {
@@ -462,14 +462,13 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     };
     const drawSignin = (s: Extract<Screen, { k: 'signin' }>): void => {
       const cat = catalogueWay(s.way);
-      const name = cat ? (allRows(states).find((r) => r.way === s.way)?.name.replace(/^Sign in with /, '') ?? cat.entry.label) : s.way;
-      const mark = cat ? ({ anthropic: 'claude-sonnet', openai: 'gpt-5', google: 'gemini-pro', xai: 'grok-4' } as Record<string, string>)[cat.entry.id] : undefined;
+      const { name, face } = faceOf(s.way, states);
       const login = cat?.way.signin?.flow === 'cli' ? loginFor(cat.way.signin.login ?? undefined) : null;
       const st = states.get(s.way);
       if (s.phase === 'waiting') {
         return page({
           title: opts.title ?? 'A model to think with', lede: 'Finish signing in in your browser. This page moves on by itself when it’s done.', markState: 'thinking',
-          bodyHTML: kit.html.askCard({ variant: 'form', state: 'asked', ask: 'The sign-in page is open in your browser.', who: 'Signing in with ' + name, ...(mark ? { model: mark } : { lead: cat ? labMark(cat.entry.id, { size: 20 }) : '' }), word: { text: 'waiting' } }),
+          bodyHTML: kit.html.askCard({ variant: 'form', state: 'asked', ask: 'The sign-in page is open in your browser.', who: 'Signing in with ' + name, ...face, word: { text: 'waiting' } }),
           actions: [{ label: 'Open the page again', primary: true, value: 'reopen' }, { label: 'Cancel', value: 'cancel' }], skip: skip()
         });
       }
@@ -480,7 +479,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         : s.message || 'The sign-in didn’t finish.';
       page({
         title: opts.title ?? 'A model to think with', lede, markState: 'skeptic',
-        bodyHTML: kit.html.askCard({ variant: 'form', state: 'asked', ask: '', who: name, ...(mark ? { model: mark } : { lead: cat ? labMark(cat.entry.id, { size: 20 }) : '' }), word: { text: missing ? 'not installed' : 'not signed in', tone: 'red' }, ...(line ? { command: line } : {}) }),
+        bodyHTML: kit.html.askCard({ variant: 'form', state: 'asked', ask: '', who: name, ...face, word: { text: missing ? 'not installed' : 'not signed in', tone: 'red' }, ...(line ? { command: line } : {}) }),
         actions: [{ label: login ? 'Check again' : 'Try again', primary: true, value: login ? 'recheck' : 'reopen' }, { label: 'Use something else', value: 'cancel' }], skip: skip()
       });
     };
@@ -495,12 +494,13 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const me: LiveTry = live = liveTry({ recording: true, reduced: reduced(), read: (req) => Promise.resolve(recordedRead(req)), first: () => undefined, picked: () => { asked(me, read)(); } });
       screen = { k: 'try', phase: 'open', read }; draw();
     };
-    const startTry = (reader: () => Promise<TryReader | null>): void => {   /* the step exists only once the reader says it does (bounded) */
+    const startTry = (reader: () => Promise<TryReader | null>): void => {   /* the step exists once the reader says it does (bounded; the model's wait shows meanwhile) */
       root.setAttribute('aria-busy', 'true'); void readerWithin(reader).then((r) => { root.removeAttribute('aria-busy'); if (left || screen.k === 'try') return; if (r === null) { leave(); return; }
         if (r === 'late' || !r.model) { recorded(r === 'late' ? 'failed' : 'none'); return; }
-        const me: LiveTry = live = startLive(r, reduced(), { picked: () => { asked(me, { state: 'live' })(); }, failed: () => { if (live === me) recorded('failed'); },
-          route: (x) => { readBy = modelMark.called(x.model); }, lost: () => { if (live === me && screen.k === 'try') { screen = { ...screen, read: { state: 'live', lost: true } }; draw(); } } });
-        screen = { k: 'try', phase: 'open', read: { state: 'live' } }; draw(); });
+        let read: TryRead = { state: 'live' }; const say = (next: TryRead): void => { read = next; if (live !== me || screen.k !== 'try') return; screen = { ...screen, read: next }; if (screen.phase === 'open') noteInPlace(root, next, reduced()); };   /* said in place under the composer */
+        const me: LiveTry = live = startLive(r, reduced(), { decided: (how) => { if (how === 'recorded') say({ state: 'recorded', why: 'failed' }); }, failed: () => { say({ state: 'recorded', why: 'failed' }); },
+          picked: () => { asked(me, read)(); }, route: (x) => { readBy = modelMark.called(x.model); }, lost: () => { if (read.state === 'live') say({ state: 'live', lost: true }); } });
+        screen = { k: 'try', phase: 'open', read }; draw(); });
     };
     const openTry = (): void => { if (opts.reader) startTry(opts.reader); else recorded('none'); };
 
@@ -518,8 +518,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       let stop: () => void = () => undefined;
       try {
         if (screen.k === 'hello' || screen.k === 'working') { screen = { k: 'working', progress: null }; draw(); }
-        stop = await bridge.onProgress((p) => {   /* the bar is drawn once per wait and moved in place (R7); a reporting wait has entered */
-          if (screen.k !== 'working') return; screen = { k: 'working', progress: p }; const bar = root.querySelector<HTMLElement>('.k7-setup__status .k7-progress'); if (bar) { kit.setProgress(bar, p, percentOf(p)); root.querySelector('.k7-setup')?.removeAttribute('data-enter'); } else page(helloPage(p)); }).catch(() => () => undefined);
+        stop = await bridge.onProgress((p) => {   /* the bar is drawn once per pass and moved in place (R7); a reporting wait has entered */
+          if (screen.k !== 'working') return; screen = { k: 'working', progress: p }; if (!movedInPlace(root, p)) page(helloPage(p)); }).catch(() => () => undefined);   /* another pass, or one through: its line */
         status = await bridge.advance(answer);
         busy = false;
         screen = { k: 'status', error: '' };
@@ -573,7 +573,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         return;
       }
       if (v === 'retry') { void run(null); return; }
-      if (v === 'pickup') { screen = { k: 'working', progress: null }; if (check.needed) void run(null); else finish(); return; }
+      if (v === 'pickup') { screen = { k: 'working', progress: null }; if (check.needed) void run(null); else { draw(); finish(); } return; }
       if (v === 'again') { screen = { k: 'hello' }; draw(); return; }
       if (v === 'later') { putOff = true; leave(); return; }
       /* O-X03: Show me is Try it; Keep it on and Turn it off write the setting */
@@ -582,7 +582,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         const sc = screen;
         if (v === 'more') { entering = true; fadeOut = true; openedKey = null; typedKey = ''; screen = { ...sc, mode: 'all', chosen: null }; draw(); return; }
         if (v === 'back') { fadeOut = true; screen = { ...sc, mode: foundRows(states).length ? 'found' : 'offer', chosen: null }; void readProviders(false); return; }
-        if (v === 'free') { screen = { ...sc, busy: true }; draw(); void answerLadder('free').catch((err: unknown) => { screen = { ...sc, busy: false, error: err instanceof Error ? err.message : String(err) }; draw(); }); return; }
+        if (v === 'free') { applying(null, 'the free models'); void answerLadder('free').catch((err: unknown) => { screen = { ...sc, busy: false, error: err instanceof Error ? err.message : String(err) }; draw(); }); return; }
         if (v === 'use') { const r = rowsFor(sc.mode).find((x) => x.way === sc.chosen); if (r) void useRow(r); return; }
       }
       if (screen.k === 'signin') {

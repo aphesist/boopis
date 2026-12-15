@@ -1,5 +1,5 @@
-"""Which model reads a draft (spec 6.1): the cheapest fast non-heavy model of the answering provider (none priced: the
-first in the roster's order), called through the auxiliary task ``<task_prefix>_<provider>`` the plugin registers."""
+"""Which model reads a draft (spec 6.1): the cheapest fast non-heavy model of the answering provider (none priced: its
+own light model, then the roster's order), read through the auxiliary task ``<task_prefix>_<provider>`` it registers."""
 
 from __future__ import annotations
 
@@ -75,11 +75,12 @@ def candidates(
     heavy: Callable[[str, str], bool],
     answering: str = "",
 ) -> list[Route]:
-    """The provider's non-heavy models: the priced ones cheapest first; with none priced (a subscription, a program, no
-    catalogue yet), the roster's order (its ladder tiers first, lightest first); none listed: the answering model."""
+    """The provider's non-heavy models with its own ``light`` one: priced, cheapest first; none priced (a subscription,
+    a program, no catalogue yet), the light one, then the roster's order; none at all, the answering model."""
     from ..routes.cheapest import rank
 
-    mine = list(dict.fromkeys((p, m) for p, m in roster if p == provider and not heavy(p, m)))
+    light = [(provider, str(m)) for m in [load()["light"].get(provider)] if isinstance(m, str) and m]
+    mine = list(dict.fromkeys(r for r in light + [(p, m) for p, m in roster if p == provider] if not heavy(*r)))
     priced = rank(book, mine)["candidates"]
     if priced:
         return [Route(c["provider"], c["model"]) for c in priced]

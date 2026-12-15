@@ -3,7 +3,7 @@
 import { avatar } from '../avatar/avatar';
 import { button } from '../button/button';
 import { iconButton } from '../icon-button/icon-button';
-import { progress } from '../progress/progress';
+import { progress, progressValue } from '../progress/progress';
 import type { ProgressAmount } from '../progress/progress';
 import { attrs, esc, kitAttrs, partAttrs } from '../util';
 import type { Attrs, U } from '../util';
@@ -24,8 +24,8 @@ export interface SetupPageOpts {
   /** a Notice over the body (offline), as kit markup: it takes its own room, so what is under it stands lower */ noticeHTML?: U<string>;
   /** what went wrong with what the person just did (a key the provider refused): one line of plain red text, centred under the actions, taking no room above them, so nothing the person is looking at moves (QA G4); a live region */ error?: U<string>;
   actions?: U<readonly SetupAction[]>;
-  /** in place of the actions: what is happening, and how far it has come as a Progress bar (null while nothing is known) with its
-      caption ("62%"); while it shows, the mark works beside it, in its working (grid) eyes in place of the pointer's follow (L-onboard-1) */ status?: U<{ text: string; progress?: U<ProgressAmount>; caption?: U<string> }>;
+  /** in place of the actions: what is happening at the lede's size, its figure beside it ("62%", O-P01b), a Progress bar under it only
+      while `progress` is known; the mark works meanwhile, in its working (grid) eyes in place of the pointer's follow (L-onboard-1) */ status?: U<{ text: string; progress?: U<ProgressAmount>; caption?: U<string> }>;
   /** the quiet way out at the foot's start ("Skip setup", "Finish later") */ skip?: U<{ label: string; value: string }>;
   /** how the page comes in: `hello` builds up once per launch (the mark arrives and opens its eyes, then the heading, the lede, the
       actions, the way out and the glyphs); `step` is a later step's quieter rise; none draws it at once (a redraw of the same step) */
@@ -42,8 +42,9 @@ export function setupPage(o: SetupPageOpts): string {
   const logo = avatar({ variant: 'logomark', label: 'boopis', ...(state ? { state } : {}) });
   const st = o.status;
   const acts = st
-    ? '<div class="k7-setup__status"><span class="k7-setup__working" id="k7-setup-working" role="status">' + esc(st.text) + '</span>' +
-      ('progress' in st ? progress({ labelledBy: 'k7-setup-working', value: st.progress ?? null, caption: st.caption ?? '' }) : '') + '</div>'
+    ? '<div class="k7-setup__status"><p class="k7-setup__line"><span class="k7-setup__working" id="k7-setup-working" role="status">' + esc(st.text) + '</span>' +
+      (st.caption ? '<span class="k7-setup__figure" aria-hidden="true">' + esc(st.caption) + '</span>' : '') + '</p>' +
+      (progressValue(st.progress) !== null ? progress({ labelledBy: 'k7-setup-working', value: st.progress ?? null }) : '') + '</div>'
     : (o.actions ?? []).map((a) => button({ label: a.label, variant: a.primary ? 'primary' : 'secondary', disabled: a.disabled, busy: a.busy, attrs: { 'data-setup': a.value } })).join('');
   return '<section class="k7-setup"' + kitAttrs('SetupPage', { 'aria-labelledby': 'k7-setup-title', 'data-mark': mark, 'data-scene': o.scene ? '' : null, 'data-flow': o.flow && !o.scene ? '' : null, 'data-enter': o.enter ?? null, 'data-travel': o.travel ? '' : null, 'data-working': st ? '' : null, ...(o.attrs ?? {}) }) + '>' +
     (mark === 'top' ? '<div class="k7-setup__mark"' + partAttrs('SetupMark') + '>' + logo + '</div>' : '') +
@@ -79,7 +80,7 @@ export const contract = defineContract<SetupPageOpts>({
     noticeHTML: 'a Notice over the body, as kit markup',
     error: 'what went wrong with what the person just did: one line of plain red text, centred under the actions, taking no room above them',
     actions: 'the buttons, stacked: each a label, primary or not, its value (data-setup), disabled, or busy (the Button\'s spinner, kept pressable-looking and focused)',
-    status: 'in place of the actions: what is happening, and with `progress` (0..1, { read, total }, null while unknown) a Progress bar and its caption; the mark bobs beside it in its working (grid) eyes',
+    status: 'in place of the actions: what is happening, at the lede\'s size, its `caption` beside it ("62%"), and a Progress bar under it only while `progress` (0..1 or { read, total }) is known; the mark bobs in its working (grid) eyes',
     skip: 'the quiet way out at the foot\'s start: its label and value',
     enter: 'how it comes in: hello (the build-up, once per launch), step (a later step\'s quieter rise), or at once',
     travel: 'the mark arrives from the page before, moved by the app: it does not fade in, and the other parts rise as it lands',
