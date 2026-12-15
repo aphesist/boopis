@@ -9,7 +9,8 @@ import { loadFeedforward } from '../../core/settings';
 import type { ReadRequest } from '../../data/feedforward-types';
 import { ledger, markSetup, olderRecord, saveAnswers, savedStep, saveStep, setupMark, VERSION, writeLedger } from './ledger';
 import { refreshPlanTitle, resumeLines, returningPage } from './ledger-pages';
-import { returningOf } from './returning';
+import { LIST_MS, returningOf } from './returning';
+import type { ProvidersBridge } from '../../host/providers-bridge';
 import { botsAt, mountBotsPart } from './bots';
 import { AT_MODELS, DONE, FOUND, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 import { canvasResume, firstRunStep } from '../session/new';
@@ -174,6 +175,14 @@ describe('scene: O-X03 once, for an upgrade with an older record', { timeout: 15
     expect(JSON.parse(localStorage.getItem('hx.v7.onboarding') ?? '{}').version, 'a record this build starts is born stamped').toBe(VERSION);
     expect(await returningOf(provider(), null)).toBeNull();
   });
+  it('an older record with nothing to welcome back is stamped, so it is not asked again; the sign-ins are waited for at most LIST_MS', async () => {
+    old();
+    const empty = { ...provider(), bots: { snapshot: () => ({ bots: [{ id: 'boopis' }], threads: {} }) }, sessions: { list: { get: () => [] } } } as unknown as DataProvider;
+    const t0 = Date.now();
+    expect(await returningOf(empty, { list: () => new Promise(() => undefined) } as unknown as ProvidersBridge)).toBeNull();
+    expect(Date.now() - t0).toBeLessThan(LIST_MS + 1000);
+    expect(olderRecord()).toBe(false);
+  });
   it('opening the page stamps the record: it never comes back, whatever the answer, and what setup and the parts said stands', async () => {
     old({ setup: 'skipped', sessions: 'careful', bots: 'todo' });
     open({ later: new Set(['drafts']), returning: { models: ['Claude'], bots: 1, sessions: 3 } });
@@ -238,28 +247,28 @@ describe('scene: O-X03 writes the reading setting', { timeout: 15000 }, () => {
     press('[data-setup="keep"]'); await flush();
     expect(loadFeedforward().on).toBe(true);
   });
-  it('Show me reads with the app\'s reader where it has one', async () => {
+  it('Show me opens Try it with the app\'s reader where it has one', async () => {
     const drafts: string[] = [];
-    open({ later: new Set(['drafts']), returning: { models: ['Claude'], bots: 2, sessions: 1 }, reader: () => Promise.resolve((d) => { drafts.push(d); return Promise.reject(new Error('down')); }) });
+    open({ later: new Set(['drafts']), returning: { models: ['Claude'], bots: 2, sessions: 1 }, reader: () => Promise.resolve({ model: true, read: (r) => { drafts.push(r.draft); return Promise.reject(new Error('down')); } }) });
     await flush();
     press('[data-setup="show"]'); await flush();
-    expect(drafts).toEqual([TRY_DRAFT]);
-    expect(document.querySelector('[data-fr-recorded]')?.textContent).toContain('could not read just now');
+    expect(document.querySelector('[data-fr-try] .k7-composer__text')).not.toBeNull();
     press('[data-setup="skip-try"]'); await flush();
     expect(document.querySelector('.hx-first-run')).toBeNull();
   });
 });
 
 describe('Try it\'s reader', () => {
-  it('none without `drafts`; with it, the plugin\'s read with no session and the caret clear of the last word', async () => {
+  it('none without `drafts`; with it, the provider\'s read, and whether a model answers the draft', async () => {
     const reqs: ReadRequest[] = [];
-    const p = { info: { later: new Set(['drafts']) }, feedforward: { read: (r: ReadRequest) => { reqs.push(r); return Promise.resolve({ rev: 1, stale: false, marks: [], assumptions: [], level: null }); } }, details: { governance: { get: () => ({ governed: false }) } } } as unknown as DataProvider;
-    expect(firstReader({ ...p, info: { later: new Set() } } as unknown as DataProvider)).toBeNull();
+    const p = { info: { later: new Set(['drafts']) }, feedforward: { read: (r: ReadRequest) => { reqs.push(r); return Promise.resolve({ rev: 1, stale: false, marks: [], assumptions: [], level: null }); } } } as unknown as DataProvider;
+    expect(await firstReader({ ...p, info: { later: new Set() } } as unknown as DataProvider)).toBeNull();
     setProvider({ details: { governance: { get: () => ({ smart: false, model: 'prov/m' }) }, choices: { get: () => [{ value: 'prov/m', provider: 'prov', model: 'm', providerName: 'Prov' }] } } } as unknown as DataProvider);
-    const read = firstReader(p, () => 7);
-    expect(read).not.toBeNull();
-    await read!(TRY_DRAFT);
+    const r = await firstReader(p);
+    expect(r?.model).toBe(true);
+    await r!.read({ sessionId: null, draftId: 'd', rev: 1, draft: TRY_DRAFT, cursor: 0, prior: [], answering: { provider: 'prov', model: 'm' }, governed: false });
     expect(reqs).toHaveLength(1);
-    expect(reqs[0]).toMatchObject({ sessionId: null, draftId: 'first-run-7', rev: 1, draft: TRY_DRAFT + ' ', cursor: TRY_DRAFT.length + 1, answering: { provider: 'prov', model: 'm' }, governed: false });
+    setProvider({ details: { governance: { get: () => ({ smart: false, model: '' }) }, choices: { get: () => [] } } } as unknown as DataProvider);
+    expect((await firstReader(p))?.model, 'no model: the recording').toBe(false);
   });
 });

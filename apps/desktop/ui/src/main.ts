@@ -13,7 +13,7 @@ import { getLayout, setState, state } from './core/state';
 import { emit, on } from './core/bus';
 import { setProvider } from './data';
 import type { DataProvider } from './data';
-import type { FirstRead } from './modules/onboarding/try-it';
+import type { TryReader } from './modules/onboarding/try-it';
 import { selectProvider } from './data/select';
 import { inTauri } from './host/bridge';
 import { themeApi } from './styles/theme';
@@ -45,8 +45,9 @@ function noticeWhenReady(text: string, action?: NoticeAction): void { notifyWhen
 
 /* the app's provider, made once: by Try it at the end of the first run's setup (its reader is the app's, feedforward section 13), or after setup */
 let made: Promise<DataProvider> | null = null;
-const connect = (): Promise<DataProvider> => (made ??= (async () => { const p = await selectProvider(); setProvider(p); await p.ready; return p; })());
-const tryReader = async (): Promise<FirstRead | null> => (await import('./modules/onboarding/try-reader')).firstReader(await connect());
+/* a failed connection is not kept: the next use connects again (Try it connects right after setup, while the engine may be starting) */
+const connect = (): Promise<DataProvider> => (made ??= (async () => { const p = await selectProvider(); setProvider(p); await p.ready; return p; })().catch((e: unknown) => { made = null; throw e; }));
+const tryReader = async (): Promise<TryReader | null> => (await import('./modules/onboarding/try-reader')).firstReader(await connect());
 
 async function start(): Promise<void> {
   await orbs;

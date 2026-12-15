@@ -47,7 +47,8 @@ import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles,
 import type { LabTile, ModelRow } from './model';
 import { markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, stampRecord, startParts } from './ledger';
 import { refreshPlanTitle, resumePage, returningPage, type Returning } from './ledger-pages';
-import { keepReading, pickIn, readTry, tryPage, type FirstRead, type TryRead } from './try-it';
+import { keepReading, tryPage, typedOverRecording, type TryReader, type TryRead } from './try-it';
+import { readerWithin, startLive, type LiveTry } from './try-live';
 
 const log = logger('first-run');
 
@@ -127,7 +128,7 @@ export interface FirstRunOptions {
   /** an upgrade that already has sign-ins, bots or sessions (O-X03): one page with what was found and the one new thing, no first run */
   returning?: Returning;
   /** Try it, live (feedforward 13): the reader once the app has connected after setup (main.ts), null where the plugin has none (no Try it) */
-  reader?: () => Promise<FirstRead | null>;
+  reader?: () => Promise<TryReader | null>;
 }
 
 /** the three ways a step's model question stands: what this computer has (rows), or, with nothing found (`offer`, the first run's page) and
@@ -182,7 +183,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     let detach = (): void => undefined, stopSignin = (): void => undefined, detachExtras = (): void => undefined;
 
     const leave = (): void => {
-      stopSignin(); detach(); useFormsHost(null);
+      stopSignin(); detach(); useFormsHost(null); live?.stop(); live = null; left = true;
       if (!opts.autostart && !opts.returning) { markSetup(putOff ? 'started' : skipping ? 'skipped' : 'none'); startParts(skipping || putOff); }   /* O-X03 changes neither: what setup and the parts said stands */
       openApp(root);
       resolve();
@@ -485,16 +486,16 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     };
 
     /* ───────── O-P04: Try it (with `drafts`): the plugin's reader on the pre-typed draft, or the recording, said to be one (try-it.ts) ───────── */
-    const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page({ ...tryPage(s.phase === 'ask', s.read), skip: skip() }); placeReading(); };
-    /* Try it after setup: the page stands with the draft while the app connects and reads it; then the marks or the recording */
-    const startTry = (reader: () => Promise<FirstRead | null>): void => {
-      const reading: Screen = screen = { k: 'try', phase: 'open', read: { state: 'reading' } }; draw();
-      /* skipped meanwhile: nothing; the plugin has no reader here: Try it does not exist */
-      void readTry(reader).then((read) => { if (screen === reading) { if (read === 'none') leave(); else { screen = { k: 'try', phase: 'open', read }; draw(); } } });
+    const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page(tryPage(s.phase === 'ask', s.read));   /* no Skip setup: setup is through */ if (live) root.querySelector('[data-fr-live-slot]')?.replaceWith(live.node); placeReading(); };
+    let live: LiveTry | null = null, left = false;   /* Try it after setup: the draft typed into the session composer's reading */
+    const startTry = (reader: () => Promise<TryReader | null>): void => {   /* the step exists only once the reader says it does (bounded) */
+      root.setAttribute('aria-busy', 'true'); void readerWithin(reader).then((r) => { root.removeAttribute('aria-busy'); if (left || screen.k === 'try') return; if (r === null) { leave(); return; }
+        const me: LiveTry | null = live = r === 'late' || !r.model ? null : startLive(r, reduced(), { picked: () => { if (live === me) { screen = { k: 'try', phase: 'ask', read: { state: 'live' } }; draw(); } },
+          failed: () => { if (live === me) { me?.stop(); live = null; screen = { k: 'try', phase: 'open', read: { state: 'recorded', why: 'failed' } }; draw(); } } });
+        screen = { k: 'try', phase: 'open', read: me ? { state: 'live' } : { state: 'recorded', why: r === 'late' ? 'failed' : 'none' } }; draw(); });
     };
     const openTry = (): void => { if (opts.reader) startTry(opts.reader); else { screen = { k: 'try', phase: 'open' }; draw(); } };
-    /* the window changes size: the reading follows its mark */
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (screen.k === 'try') placeReading(); }).observe(root);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (screen.k === 'try') placeReading(); }).observe(root);   /* the reading follows its mark */
     /* the reading's menu sits above its mark: its start 8 left of the mark, its foot 8 over the mark's top (ob3-screens.js `place`) */
     const placeReading = (): void => {
       const menu = root.querySelector<HTMLElement>('[data-fr-reading]'), m = root.querySelector<HTMLElement>('[data-fr-try] [data-mark="open"]'), box = root.querySelector<HTMLElement>('.hx-fr__try');
@@ -596,8 +597,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     /* the reading's menu: a pick answers the mark, and the question of keeping it on follows */
     root.addEventListener('click', (e) => {
       const r = (e.target as Element).closest<HTMLElement>('[data-fr-reading] [data-kit~="MenuRow"]');
-      const read = r && screen.k === 'try' && screen.read ? pickIn(screen.read, r.closest<HTMLElement>('[data-fr-for]')?.dataset['frFor'], r.dataset['value']) : undefined;
-      if (r && screen.k === 'try') { screen = { k: 'try', phase: 'ask', ...(read ? { read } : {}) }; draw(); }
+      if (r && screen.k === 'try') { screen = { k: 'try', phase: 'ask', ...(screen.read ? { read: screen.read } : {}) }; draw(); }
     });
     /* a key's region (Moonshot, MiniMax): the same lab's other platform; what was typed stays */
     root.addEventListener('ui:change', (e) => {
@@ -609,7 +609,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       root.querySelector<HTMLElement>('[data-fr-region] [aria-checked="true"]')?.focus({ preventScroll: true });
     });
     root.addEventListener('input', (e) => {
-      const i = e.target as HTMLInputElement;
+      const i = e.target as HTMLInputElement; if (screen.k === 'try' && screen.read?.state !== 'live') typedOverRecording(root);   /* typed over the recording */
       if (i.id !== 'hx-fr-key' && !i.closest('#hx-fr-key')) return;
       const had = !!typedKey;
       typedKey = i.value;

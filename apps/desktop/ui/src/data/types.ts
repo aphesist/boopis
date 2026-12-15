@@ -535,7 +535,7 @@ export interface FileCompletions { items: readonly FileCompletion[]; /** why the
 export type PreviewSource = 'bots' | 'schedules';
 export interface ProviderInfo {
   /** true for the live provider; a mock provider never claims it */
-  live: boolean;
+  live: boolean; /** settles once `later` holds what the backend says (the plugin's describe, bounded); none: known now */ known?: Promise<void>;
   /** sources that are the mock's own data in a live build: the UI marks them as preview and keeps them out of live counts */
   preview: ReadonlySet<PreviewSource>;
   /** features this Hermes does not have, with the reason (`sessions.fork`, ...) */
