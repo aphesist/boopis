@@ -28,8 +28,8 @@ export function launchWait(mount: HTMLElement, controls: WindowControls, ms = 30
     const st = readyStatus(now), was = root.querySelector('#k7-setup-working')?.textContent;
     if (was === st.text && root.querySelector('.k7-progress')) { kit.setProgress(root.querySelector<HTMLElement>('.k7-progress') as HTMLElement, now); const f = root.querySelector('.k7-setup__figure'); if (f) f.textContent = st.caption ?? ''; return; }
     detach();
-    root.innerHTML = kit.html.setupPage({ title: 'Getting boopis ready', mark: 'top', ...(was ? {} : { enter: 'step' as const }), status: now ? st : { text: 'Waiting for boopis’s engine', working: true }, windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } });
-    kit.wire(root);
+    const stage = document.createElement('div'); stage.innerHTML = kit.html.setupPage({ title: 'Getting boopis ready', mark: 'top', ...(was ? {} : { enter: 'step' as const }), status: now ? st : { text: 'Waiting for boopis’s engine', working: true }, windowParts: { group: { 'data-win-group': '' }, min: { 'data-win': 'min' }, max: { 'data-win': 'max' }, close: { 'data-win': 'close' } } });
+    kit.wire(stage); root.replaceChildren(...stage.childNodes);
     const group = root.querySelector<HTMLElement>('[data-win-group]'); if (group) detach = controls.attach(group);
   };
   const timer = setTimeout(() => { if (ended) return; root = asV7(document.createElement('div')); root.className = 'hx-first-run'; root.setAttribute('data-fr-launch', ''); mount.append(root); draw(); }, ms);
