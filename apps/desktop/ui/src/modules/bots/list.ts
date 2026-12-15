@@ -62,13 +62,13 @@ export function mountList(root: HTMLElement): void {
   syncRail();
   markSelected();
 }
-/** O-X04: until the boopis bot is met its row is not there and the list says "No bots yet"; the row comes in with the bot (opacity) */
+/** O-X04: until the boopis bot is met its row is not there and the list says "No bots yet"; the row fades in after the switch (O-M8, +900) */
 function syncAwaited(): void {
   const r = S.rows.get(BOOPIS_ID), b = bot(BOOPIS_ID), away = !!b && boopisAwaited(b), was = !!r?.li.hidden;
   if (r) r.li.hidden = away;
-  if (r && was && !away && !reduced()) r.li.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs('--dur-2', 200), easing: getComputedStyle(r.li).getPropertyValue('--ease-out').trim() || 'ease-out' });
+  if (r && was && !away && !reduced()) r.li.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs('--dur-2', 200), delay: tokenMs('--delay-morph-happy', 900), fill: 'backwards', easing: getComputedStyle(r.li).getPropertyValue('--ease-out').trim() || 'ease-out' });
   const none = S.listWrap?.querySelector('.bt-awaited'), alone = away && S.bots.every((x) => x.id === BOOPIS_ID);
-  if (alone && !none) { const e = frag(kit.html.emptyState({ text: 'No bots yet', place: 'list' })); e.classList.add('bt-awaited'); S.rowsEl?.before(e); } else if (!alone) none?.remove();
+  if (alone && !none) { const e = frag(kit.html.emptyState({ text: 'No bots yet', place: 'list' })); e.classList.add('bt-awaited'); S.rowsEl?.before(e); } else if (!alone && none) { if (reduced() || typeof none.animate !== 'function') none.remove(); else none.animate([{ opacity: 1 }, { opacity: 0 }], { duration: tokenMs('--dur-1', 120), fill: 'forwards' }).finished.then(() => { none.remove(); }, () => { none.remove(); }); }
   drawRail();
 }
 /** a list of the kit's ListRows: one tab stop, ↑ ↓ (and j k), Home, End move; Enter, Space or a click chooses; Esc goes to the conversation */
