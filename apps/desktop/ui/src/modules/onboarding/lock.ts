@@ -5,7 +5,7 @@ import { reduced, tokenMs } from '../../core/dom';
 import { data } from '../../data';
 import { ledger, metBoopis } from './ledger';
 
-export type LockMode = 'sessions' | 'bots' | null;
+type LockMode = 'sessions' | 'bots' | null;
 /** released for this launch: Finish later on the canvas, or something in the sequence threw (never trap the person) */
 export const lockHold = { off: false };
 /** what takes the person out of the sequence: the chrome but the window's glyphs, the sidebar's head, list and foot, the rail, the dock,
@@ -13,10 +13,9 @@ export const lockHold = { off: false };
 const OUT = ['#hx-chrome .k7-chrome__start', '#hx-chrome .k7-chrome__centre', '#hx-chrome .k7-chrome__end > :not(.k7-chrome__wc)', '#hx-btn-new',
   '#hx-sidebar-list', '#hx-foot', '#hx-rail', '#hx-dock', '#hx-right-shell', '#hx-view-session .ss-new__zone'];
 let mode: LockMode = null, held = new Set<Element>();
-export const firstRunLock = (): LockMode => mode;
 
 /** the lock as the ledger says it should be now */
-export function lockNow(): LockMode {
+function lockNow(): LockMode {
   if (lockHold.off) return null;
   try {
     const l = ledger(), part = !!data().onboarding;
@@ -39,7 +38,7 @@ function apply(): void {
 /** read the ledger again and hold or release */
 export function syncLock(): void { mode = lockNow(); apply(); }
 /** release at once, for this launch */
-export function releaseLock(): void { lockHold.off = true; syncLock(); }
+function releaseLock(): void { lockHold.off = true; syncLock(); }
 
 /** the hand-off (O-H01): the switch comes in where it lives, so the person sees where the bots are (transform and opacity; a dip when reduced) */
 export function showSwitch(): void {

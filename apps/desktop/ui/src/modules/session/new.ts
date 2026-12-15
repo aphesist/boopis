@@ -48,9 +48,9 @@ export function firstRunStep(v: Pick<LaunchView, 'folder' | 'model'>, handoff: {
 /** how long a step stands before the mark goes on by itself (owner, 15 Dec): the folder is optional (ten holds, --dur-hold), how careful
     waits for the person, Ready is a beat; the pointer on the step's card, a menu or the folder dialog pauses it */
 const WAIT: Readonly<Record<string, number>> = { folder: 10, ready: 3 };
-export const STEP_SECONDS = 10;
+const STEP_SECONDS = 10;
 /** the walk went on past O-S01 with no folder added (the folder stays optional) */
-export const walk = { noFolder: false };
+const walk = { noFolder: false };
 const WALK: readonly string[] = ['folder', 'ready'];
 /** the hand-off counts down from this many seconds, then opens Bots by itself (O-H01: "Opening Bots in 3 s"), Later there the whole time.
     `hold` stops both clocks (the lab's stills); `due`: Ready has stood its while */
