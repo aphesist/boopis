@@ -437,6 +437,10 @@
   --dur-pick: 660ms;
   --pick-arc: 40px;
   --dur-travel: 640ms;
+  --delay-step-you: 80ms;
+  --delay-step-say: 400ms;
+  --step-line: 500ms;
+  --step-card: 400ms;
   --delay-open-side: 140ms;
   --delay-open-pill: 260ms;
   --delay-open-composer: 320ms;
