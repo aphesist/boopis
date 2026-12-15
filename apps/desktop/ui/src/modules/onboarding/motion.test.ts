@@ -2,7 +2,7 @@
 /* The first run's motion (motion.ts): the travels and the morph take the spec's times from the tokens (ONBOARDING.md, Motion spec). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emit } from '../../core/bus';
-import { assemble, flyIn, keepSpeaker, landed, landedAll, morphMark, openApp, seatSpeaker, warmFaces } from './motion';
+import { assemble, flyIn, keepSpeaker, landed, landedAll, morphMark, openApp, seatSpeaker, stepCanvas, warmFaces } from './motion';
 
 const mode = vi.hoisted(() => ({ reduced: false }));
 vi.mock('../../core/dom', async (real) => ({ ...(await real<typeof import('../../core/dom')>()), reduced: () => mode.reduced }));
@@ -253,5 +253,45 @@ describe('story: the speaker seated before the page is in', () => {
     document.body.append(page); box(from, 44);
     finish?.();
     expect(calls[0]?.o).toMatchObject({ duration: 640, delay: 120, easing: TOKENS['--ease-travel'], fill: 'backwards' });
+  });
+});
+
+describe('story: the Sessions part\'s steps (clip O-M6b)', () => {
+  const canvas = (h: string, y: number): HTMLElement => {
+    const c = document.createElement('div'); c.className = 'ss-new__canvas';
+    c.innerHTML = '<div class="k7-logomark"><boopis-logo state="idle"></boopis-logo></div><p class="ss-new__h">' + h + '</p><div class="ss-new__launch"></div>';
+    const logo = c.querySelector('boopis-logo') as HTMLElement;
+    c.dataset['y'] = String(y);   /* the eyes stand where the canvas they are in holds them */
+    logo.getBoundingClientRect = () => { const t = Number(logo.closest<HTMLElement>('.ss-new__canvas')?.dataset['y']); return ({ left: 100, top: t, width: 44, height: 44, right: 144, bottom: t + 44, x: 100, y: t, toJSON: () => ({}) }) as DOMRect; };
+    box(c, 600);
+    return c;
+  };
+  it('one speaker travels to the next step (never drawn again), the step it leaves fades as a picture and the words come in one by one; only transform and opacity move', () => {
+    const slot = document.createElement('div'), old = canvas('Add a folder to start', 300), fresh = canvas('How careful should sessions be?', 200);
+    document.body.append(slot); slot.append(old);
+    const speaker = old.querySelector('boopis-logo');
+    let arrived: Element | null = null;
+    stepCanvas(old, fresh, slot, (l) => { arrived = l; });
+    expect(fresh.querySelector('boopis-logo'), 'the same eyes, in the next step').toBe(speaker);
+    expect(old.querySelector('boopis-logo'), 'never two faces').toBeNull();
+    expect(old.getAttribute('aria-hidden')).toBe('true');
+    const travel = calls.find((c) => c.el === fresh.querySelector('.k7-logomark'));
+    expect(travel?.o.duration).toBe(640);
+    expect(travel?.keyframes[0]).toMatchObject({ transform: 'translate(0px, 100px)' });
+    const words = calls.filter((c) => c.el.parentElement === fresh && c.el !== travel?.el).map((c) => c.o.delay);
+    expect(words).toEqual([120, 140]);
+    for (const c of calls) for (const k of c.keyframes) expect(Object.keys(k).filter((p) => !['offset', 'easing', 'composite'].includes(p)).every((p) => p === 'transform' || p === 'opacity')).toBe(true);
+    vi.advanceTimersByTime(640);
+    expect(arrived).toBe(speaker);
+  });
+  it('reduced motion: the old step dips out and the new one in, nothing travels', () => {
+    mode.reduced = true;
+    try {
+      const slot = document.createElement('div'), old = canvas('a', 300), fresh = canvas('b', 200);
+      document.body.append(slot); slot.append(old);
+      stepCanvas(old, fresh, slot);
+      expect(calls.some((c) => c.keyframes.some((k) => 'transform' in k))).toBe(false);
+      expect(calls.find((c) => c.el === fresh)?.o.duration).toBe(240);
+    } finally { mode.reduced = false; }
   });
 });

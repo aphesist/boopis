@@ -14,7 +14,7 @@ import type { Rule } from '../../data/settings-host';
 import { emit } from '../../core/bus';
 import { BUILT_IN, everyBot, isDraft, ruleRow } from '../settings/rule-parts';
 import examples from './examples.json';
-import { ledger, saveAnswers, savedAnswers, savedStep, saveStep, writeLedger } from './ledger';
+import { ledger, meetBoopis, metBoopis, saveAnswers, savedAnswers, savedStep, saveStep, writeLedger } from './ledger';
 import { refreshPlanTitle, resumeReceipts } from './ledger-pages';
 import { openAddServer } from '../settings/computer-setup';
 import { openPair } from '../settings/computer-pair-flow';
@@ -55,6 +55,7 @@ export function restartBots(step: BotsStep = 'greet'): void {
 /** the lab's way to put the conversation at a step with the board's answers */
 export function botsAt(step: BotsStep, o: Partial<Pick<State, 'you' | 'goals' | 'name' | 'plan' | 'built'>> & { later?: boolean; resume?: boolean } = {}): void {
   Object.assign(S, { step, error: '', asking: 0, proposing: null, later: false, resume: null }, o, { resume: null }); laterHere = !!o.later; resumeAsked = !o.resume;
+  meetBoopis();   /* the boards draw the chat after the hand-off */
 }
 /* O-X01 in the chat: asked once per launch, where the part stopped beyond its greeting in an earlier one (the step saved as it went) */
 const STEPS: readonly BotsStep[] = ['greet', 'what', 'goals', 'place', 'name', 'team', 'rules', 'built', 'reach'];
@@ -207,7 +208,8 @@ let laterHere = false;
 export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; redraw(): void }): void {
   const src = data().onboarding;
   if (!src) return;
-  S.back = ledger().bots === 'later' && S.step === 'greet' && !laterHere;
+  /* O-X04: after Later, or opened before the hand-off, the chat starts from the oo mark at its head, never from words nobody watched arrive */
+  S.back = (ledger().bots === 'later' || !metBoopis()) && S.step === 'greet' && !laterHere;
   S.later = laterHere && S.step === 'greet';
   laterHere = false;
   let gone = false, seq = 0, drawn: BotsStep | null = null;
@@ -225,9 +227,17 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     drawn = S.step;
     /* O-X04: the mark at the head becomes the boopis bot after a beat, then it greets you as after the hand-off */
     const mark = S.back ? box.querySelector<HTMLElement>('.hx-ob__head .k7-logomark') : null;
-    if (mark && !botsClock.hold) window.setTimeout(() => {
-      void morphMark(mark, boopisOrb).then(() => { if (gone) return; S.back = false; S.later = false; drawn = null; writeLedger({ bots: 'todo' }); void draw(); });
-    }, tokenMs('--dur-hold', 1000));
+    if (mark && !botsClock.hold) whenSeen(mark, () => gone || !mark.isConnected, () => {
+      void morphMark(mark, boopisOrb).then(() => {
+        if (gone) return;
+        /* the mark has gone into the bot (its shrink and fade stay on it): its place is kept by an empty box of its size, so the greeting's
+           head is drawn fresh where it stood, never the faded mark patched into it */
+        const keep = document.createElement('div');   /* its layout size: the shrink is a transform */
+        keep.setAttribute('aria-hidden', 'true'); keep.style.width = String(mark.offsetWidth) + 'px'; keep.style.height = String(mark.offsetHeight) + 'px';
+        mark.replaceWith(keep);
+        S.back = false; S.later = false; drawn = null; meetBoopis(); writeLedger({ bots: 'todo' }); void draw();
+      });
+    });
     followRows(box);
     const p = box.querySelector('[data-ob-propose] orb-avatar'), at = S.proposing?.state;
     if (p) followState(p, botState(at === 'tool' ? 'working' : 'thinking').reaction);
@@ -356,13 +366,24 @@ function newborn(b: Bot): void {
 }
 /** what a step brings on screen as it comes (the clips' motion): the greeting after the hand-off, the example bots waking, a pick's flight */
 function enter(box: HTMLElement, was: BotsStep | null, waiting: ReadonlyMap<string, DOMRect>): void {
-  if (S.step === 'greet' && was === null) landed(box.querySelector('.hx-ob__head .k7-avatar'), [...box.querySelectorAll<HTMLElement>(':scope > .k7-time, :scope > [data-kit~="Bubble"], :scope > [data-ob="greet"]')]);
+  if (S.step === 'greet' && was === null) landed(box.querySelector('.hx-ob__head .k7-avatar'), [...box.querySelectorAll<HTMLElement>('.hx-ob__head > p, :scope > .k7-time, :scope > [data-kit~="Bubble"], :scope > [data-ob="greet"]')]);
   const what = box.querySelector<HTMLElement>('[data-ob="what"]');
   if (S.step === 'what' && was !== 'what' && what) wakeTeam(what);
   for (const [id, from] of waiting) {
     const to = box.querySelector<HTMLElement>('[data-ob="goals"] .k7-tiles__tile[aria-pressed="true"] [data-bot="' + CSS.escape(id) + '"]');
     if (to) flyIn(to, from);
   }
+}
+/** `then` once `el` is on screen (its view is the active one and the window is shown) and has stood a hold there: the mark's morph is
+    never played where nobody sees it (a view drawn behind another, a hidden window); `stop` ends the wait */
+function whenSeen(el: HTMLElement, stop: () => boolean, then: () => void): void {
+  const seen = (): boolean => el.isConnected && !!el.closest('.hx-view.is-active') && document.visibilityState !== 'hidden' && el.getBoundingClientRect().width > 0;
+  const wait = (): void => {
+    if (stop()) return;
+    if (!seen()) { window.setTimeout(wait, tokenMs('--dur-3', 300)); return; }
+    window.setTimeout(() => { if (stop()) return; if (seen()) then(); else wait(); }, tokenMs('--dur-hold', 1000));
+  };
+  wait();
 }
 /** the bot's part is over: the chat is the bot's own from here */
 function finish(): void { writeLedger({ bots: 'done' }); saveStep(null); }

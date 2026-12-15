@@ -45,7 +45,7 @@ import { logger } from '../../core/log';
 import { asV7 } from '../session/s0';
 import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles, primaryOf, unavailableHere } from './model';
 import type { LabTile, ModelRow } from './model';
-import { markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, stampRecord, startParts } from './ledger';
+import { ledger, markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, stampRecord, startParts } from './ledger';
 import { refreshPlanTitle, resumePage, returningPage, type Returning } from './ledger-pages';
 import { keepReading, tryPage, typedOverRecording, type TryReader, type TryRead } from './try-it';
 import { readerWithin, startLive, type LiveTry } from './try-live';
@@ -185,7 +185,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     const leave = (): void => {
       stopSignin(); detach(); useFormsHost(null); live?.stop(); live = null; left = true;
       if (!opts.autostart && !opts.returning) { markSetup(putOff ? 'started' : skipping ? 'skipped' : 'none'); startParts(skipping || putOff); }   /* O-X03 changes neither: what setup and the parts said stands */
-      openApp(root);
+      openApp(root, ledger().sessions === 'careful' || ledger().sessions === 'ready' ? { markWait: 6000 } : {});   /* every exit goes on to the Sessions part: the speaker waits for mark A (O01 (b)) */
       resolve();
     };
     /* ───────── drawing: one SetupPage per screen, its glyphs wired to the window ───────── */
