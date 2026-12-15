@@ -50,7 +50,8 @@ export function showRows(list: HTMLElement | null, titles: readonly string[], re
   box.className = 'k7-list hx-tour__rows'; box.setAttribute('aria-hidden', 'true'); box.setAttribute('inert', '');
   box.innerHTML = titles.map((title) => kit.html.listRow({ variant: 'session', title, attrs: { tabindex: '-1', 'aria-selected': null } })).join('');
   list.append(box);
-  if (!reduced && typeof box.animate === 'function') [...box.children].forEach((r, i) => { r.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: tokenMs('--dur-2', 200), delay: tokenMs('--dur-3', 300) * (i + 1), easing: getComputedStyle(box).getPropertyValue('--ease-out').trim() || 'ease-out', fill: 'backwards' }); });
+  const beat = tokenMs('--dur-3', 300), y = 'translateY(' + (getComputedStyle(box).getPropertyValue('--sp-1').trim() || '4px') + ')';
+  if (!reduced && typeof box.animate === 'function') [...box.children].forEach((r, i) => { const at = beat + i * beat; r.animate([{ opacity: 0, transform: y }, { opacity: 1, transform: 'none' }], { duration: tokenMs('--dur-2', 200), delay: at, easing: getComputedStyle(box).getPropertyValue('--ease-out').trim() || 'ease-out', fill: 'backwards' }); });
   return () => { box.remove(); };
 }
 /** the walk's one writer: `words` written into `el` at Try it's pace (TYPE_MS), `done` once they are all there; reduced motion: at once */
