@@ -1,11 +1,5 @@
-"""The cheapest connected model (``docs/specs/rules-engine.md`` section 7.3, ``docs/specs/feedforward.md`` section 6.1):
-of the models the owner can use now (the roster the host sends, ``dispatch.roster``), each priced in the price book, the
-one with the lowest cost of a standard check (``2,000 x input + 200 x output`` tokens, the rules tables'
-``reviewer.check_tokens``). A tie goes to the model listed first. A model with no price is never ranked (never guessed,
-STANDARDS rule 4): the owner may still pick it by hand.
-
-One implementation (STANDARDS section 9): the rules reviewer's ``rules.reviewer.rank`` and the feedforward reader's
-route (``feedforward/route.py``) both rank here."""
+"""The cheapest connected model (rules-engine spec 7.3, feedforward spec 6.1): of the roster, the priced model with the
+lowest cost of a standard check (``reviewer.check_tokens``), ties to the first listed, unpriced never ranked."""
 
 from __future__ import annotations
 

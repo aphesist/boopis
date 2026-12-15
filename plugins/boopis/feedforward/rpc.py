@@ -1,10 +1,5 @@
-"""``plugin.boopis.feedforward.*`` (``docs/PROTOCOL.md`` section 3, capability ``feedforward``).
-
-- ``feedforward.read {session_id?, draft_id, rev, draft, cursor, prior?, context}``: the marks of a draft (``read.py``).
-  Never an error for a model failure: ``{marks: [], assumptions: [], skipped}``.
-- ``feedforward.commit {session_id, draft_id, text, readings, assumptions}``: arms the session's next turn with the
-  readings (``commit.py``). ``{armed}``.
-"""
+"""``plugin.boopis.feedforward.read`` and ``feedforward.commit`` (``docs/PROTOCOL.md`` section 3, capability
+``feedforward``). A model failure is never an error: ``{marks: [], assumptions: [], skipped}``."""
 
 from __future__ import annotations
 

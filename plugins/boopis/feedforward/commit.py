@@ -1,24 +1,5 @@
-"""How the readings travel with the message (``docs/specs/feedforward.md`` section 7).
-
-``plugin.boopis.feedforward.commit {session_id, draft_id, text, readings, assumptions}`` arms the session's next user
-turn, the pattern of ``mode.once`` (ADR-0036): one pending commit per session, replaced by a newer one, lapsing
-``commit.ttl_s`` unused. ``pre_llm_call`` of a turn that is not a worker's gives the ``<boopis-readings v="1">`` block
-as context when the turn's ``user_message`` contains the committed text (whitespace-normalised: attachments may add
-lines around it). The block goes into the user message, never the system prompt (prompt caching, invariant 4), and is
-deterministic: the fixed first line (``HEAD``), one line per item, the fixed last line (``FOOT``):
-
-    - "refactor": rewrite (chosen)
-    - "ship it" (When done): Draft a PR (assumed)
-    - Tests: the project's gate command (assumed)
-
-Marks in the order given (the composer's text order), then assumptions; each text one line, a double quote as a single
-one, angle brackets as single guillemets, cut at ``item_max_chars`` with an ellipsis; ``(When done)`` is the reading's
-name, left out for "Read as"; at most ``items_max`` lines and ``block_max_chars`` in all (an item past it is left out,
-never cut mid-line).
-
-One ledger ``feedforward.set`` per item that travelled (``turn_id``, ``decision``, ``value``, ``source`` ``user`` or
-``model``, and ``draft_id``). A commit that lapsed tells the session ``feedforward.unused {draft_id}``, and the UI says
-the message was not read by the agent."""
+"""How the readings travel (spec section 7): ``feedforward.commit`` arms the next user turn as ``mode.once`` does;
+``pre_llm_call`` adds the ``<boopis-readings v="1">`` block to its message, one ``feedforward.set`` per item carried."""
 
 from __future__ import annotations
 

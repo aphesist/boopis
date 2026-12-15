@@ -1,25 +1,5 @@
-"""``plugin.boopis.feedforward.read`` (``docs/specs/feedforward.md`` sections 3, 4, 6 and 8): one model call per typing
-pause that marks the words of a draft the agent would otherwise guess or ask about later.
-
-- **The call:** ``ctx.llm.complete_structured`` through the provider's own auxiliary task (``route.py``), the fixed
-  prompt ``reader.md`` as the system prompt (byte-stable), the draft as untrusted data inside ``<draft id="<random>">``
-  and its closing tag, then the cursor, the prior readings and the context as JSON. A JSON schema, nothing else
-  accepted.
-- **Offsets are the plugin's:** the model names ``text`` and ``occurrence``; the plugin finds the span and returns
-  ``at`` in UTF-16 code units (what the UI's strings count). A mark whose words are not in the draft, that overlaps
-  another or that sits on the word at the cursor is dropped; a mark the model is sure of (``assume_above``) goes to the
-  assumptions row.
-- **Revisions** (a client cannot cancel a plugin RPC): per ``draft_id`` the highest ``rev`` seen and one model call at a
-  time. A call below the highest is ``stale`` at once; a call that waited behind a running one is ``stale`` when a newer
-  one came meanwhile. Process-wide at most ``inflight_max`` calls; one more is ``skipped: busy``. A draft unseen for
-  ``draft_forget_s`` is forgotten.
-- **Cache** (memory only, ``cache_max`` entries, ``cache_ttl_s``): the key is a SHA-256 over the draft, the cursor
-  rounded to its word, the prior readings, the context, the route and the prompt version, so a new prompt or a new route
-  misses it (the invalidation rule, STANDARDS section 6). A failure is never cached; a hit costs nothing and records no
-  usage.
-- **Fail quiet** (section 8): no reader, a timeout, an error, a reply off the schema or from another route, a spent
-  budget: ``{marks: [], assumptions: [], skipped}``, never an exception, and one log line per route per ``log_every_s``.
-"""
+"""``feedforward.read`` (spec sections 3, 4, 6, 8): the draft as untrusted data, text and occurrence to UTF-16 offsets,
+the drops, revisions per ``draft_id``, the process bound, a cache keyed by route and prompt version, quiet failures."""
 
 from __future__ import annotations
 

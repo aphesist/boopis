@@ -1,17 +1,5 @@
-"""Which model reads a draft (``docs/specs/feedforward.md`` section 6.1): the cheapest fast model of the provider the
-message goes to.
-
-- **Candidates:** the roster the desktop sends (``dispatch.roster``) filtered to the answering provider, never a heavy
-  model (ADR-0037), ranked by ``routes.cheapest`` (the reviewer's chooser: one implementation); an unpriced model is
-  never ranked. Another provider is never borrowed.
-- **Fast:** each route's latency over its last reads (``fast.window``). A route whose median is over
-  ``fast.slow_median_s``, or that timed out ``fast.timeouts_in_a_row`` times in a row, is too slow for
-  ``fast.slow_for_s`` and the next cheapest is tried. A route with no history is tried.
-- **Routing:** the engine routes a plugin's call through an auxiliary task it registered itself (``_check_task``: no
-  trust flag). One task per provider, ``<task_prefix>_<provider>``, registered (again, when the choice changes) with the
-  chosen route as its defaults, so no host has to write the route into the profile. A route the owner pinned in
-  ``auxiliary.<task>`` wins over the defaults; the reader then sees another model answer and fails quietly.
-"""
+"""Which model reads a draft (spec 6.1): the cheapest fast non-heavy model of the answering provider, called through
+the auxiliary task ``<task_prefix>_<provider>`` the plugin registers with that route as its defaults (no trust flag)."""
 
 from __future__ import annotations
 

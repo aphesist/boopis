@@ -1,15 +1,5 @@
-"""Where a read's cost goes (``docs/specs/feedforward.md`` section 6.2). Dollars are computed, never stored: the ledger
-holds the tokens of each read as ``usage.recorded`` with ``purpose: "feedforward"``, ``draft_id`` and ``rev``.
-
-- **With a session the plugin knows** (one whose ``session.opened`` is written): that session's ledger, so its cost cap
-  and ``ledger.stats`` count it.
-- **Without one** (the first message of a new session is typed before the session exists): the profile's aside ledger,
-  ``aside-<yyyy-mm>.jsonl`` beside the sessions' ledgers, a contraprova log of its own that opens with
-  ``session.opened`` (``session_id: "aside-<yyyy-mm>"``, ``mode: "ungoverned"``), so ``contraprova verify`` and ``cost``
-  read it.
-
-Recorded here from the call's own result, never from ``post_auxiliary_call`` too (``hooks._record_usage`` leaves the
-reader's tasks alone): one record per call, whether or not the engine fires that hook for ``ctx.llm``."""
+"""Where a read's tokens go (spec 6.2): ``usage.recorded``, ``purpose: "feedforward"``, in the session's ledger once
+it is open, else the aside ledger ``aside-<yyyy-mm>.jsonl``; from the read's own result."""
 
 from __future__ import annotations
 
