@@ -182,7 +182,8 @@ export function composerMarks(c: HTMLElement, find: (text: string) => readonly C
     const span = document.createElement('span');
     span.className = 'k7-mark'; span.setAttribute('data-kit', 'Mark'); span.setAttribute('data-mark-kind', 'feedforward'); span.setAttribute('data-mark', w.chosen ? 'chosen' : 'shown'); span.setAttribute('data-ff', w.kind ?? '');
     if (!had.has(w.text)) { span.setAttribute('data-mark-new', ''); span.addEventListener('animationend', () => { span.removeAttribute('data-mark-new'); }, { once: true }); }
-    if (t.getAttribute('contenteditable') === 'false') { span.tabIndex = 0; span.setAttribute('role', 'button'); span.setAttribute('aria-haspopup', 'menu'); }   /* read only: each mark a stop of its own */
+    span.setAttribute('role', 'button'); span.setAttribute('aria-haspopup', 'menu');   /* it opens its readings (the Mark's own markup); its menu's state is said on it */
+    if (t.getAttribute('contenteditable') === 'false') span.tabIndex = 0;   /* read only: each mark a stop of its own */
     r.surroundContents(span);
   }
   if (caret < 0) return;
