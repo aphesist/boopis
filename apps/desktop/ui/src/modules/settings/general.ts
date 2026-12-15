@@ -15,7 +15,8 @@ import type { Page } from './page';
 import { actionsHTML, buttonHTML, openSelect, section, segHTML, selectHTML, switchHTML } from './rows';
 import { closeDialog } from './page';
 import { inTauri } from '../../host/bridge';
-import { ledger, writeLedger } from '../onboarding/ledger';
+import { ledger } from '../onboarding/ledger';
+import { runSessionsAgain } from '../onboarding/again';
 import { startBotsPart } from '../onboarding/bots';
 import type { RowOpts } from '@boopis/ui';
 
@@ -76,7 +77,7 @@ export function generalPage(): Page {
     if (start) {
       closeDialog(el.closest('dialog'));
       if (start === 'setup') void import('../../host/change-models').then((m) => m.changeModels()).catch((err: unknown) => { emit('hx:notify', { text: err instanceof Error ? err.message : String(err) }); });
-      else if (start === 'sessions') { writeLedger({ sessions: 'careful' }); emit('hx:new-session', { from: 'settings' }); }
+      else if (start === 'sessions') runSessionsAgain('settings');
       else startBotsPart();
       return;
     }

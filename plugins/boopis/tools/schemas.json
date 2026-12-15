@@ -371,6 +371,15 @@
       ]
     }
   },
+  "house_replay_onboarding": {
+    "name": "house_replay_onboarding",
+    "description": "Show the owner the first run again in the boopis window, when they ask for it (\"replay the onboarding\", \"walk me through setup again\"): Sessions first, then your part. Only the record of those two parts starts over; the model setup, bots, folders, rules and conversations stay as they are. Returns status started, or why not (retry is true when the app could not be reached: ask again once). Say in one line that it is starting, and only when status is started.",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
   "leave_blank": {
     "name": "leave_blank",
     "description": "Ask the owner something you need, with your best guess. You may get their answer here; if not, go on with your guess. The question stays open for them, and a later answer arrives as a correction message. Never ask the same thing again in your reply.",

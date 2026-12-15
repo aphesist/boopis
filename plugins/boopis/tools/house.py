@@ -1,7 +1,11 @@
 """The house tools: what the main bot (ADR-0066) asks the desktop host for over the host-ops channel (ADR-0061).
 
-One tool today, ``house_propose_team``: a team-file fragment becomes a stored plan (the host's ``team.plan``), which the
-owner applies, or not, by holding the button on it in boopis. Nothing here applies, undoes or answers anything.
+Two tools. ``house_propose_team``: a team-file fragment becomes a stored plan (the host's ``team.plan``), which the
+owner applies, or not, by holding the button on it in boopis. ``house_replay_onboarding`` (ADR-0073): the window
+plays the first run's Sessions part and the boopis bot's part again (the host's ``onboarding.replay``), as Settings'
+"Run it again" does; only those two parts' record starts over, never the model setup, a bot, a folder, a rule or a
+conversation.
+Nothing here applies, undoes or answers anything.
 
 The tool is offered only where it can work and only to the main bot (``house_ready``): this gateway was started by the
 app (it has the host's channel) and this copy of the plugin runs in the main bot's own home. The probe at load runs in
@@ -16,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 from collections.abc import Mapping
 from typing import Any
 
@@ -45,12 +50,12 @@ def _refused(message: str, code: str) -> str:
     return json.dumps({"status": "refused", "error": message, "code": code}, ensure_ascii=False)
 
 
-def _not_ready() -> str:
+def _not_ready(again: str = "Ask again in a moment, with the same plan.") -> str:
     """The host did not answer: say so plainly and say to ask again (the same plan asked again is the same request)."""
     return json.dumps(
         {
             "status": "refused",
-            "error": "boopis could not reach the app just now. Ask again in a moment, with the same plan.",
+            "error": f"boopis could not reach the app just now. {again}",
             "code": "hx.host.unavailable",
             "retry": True,
         },
@@ -137,3 +142,32 @@ def propose_team_handler(args: Mapping[str, Any], **_: Any) -> str:
         )
     except Exception as exc:  # noqa: BLE001 - a tool never raises
         return json.dumps({"error": f"house_propose_team failed: {type(exc).__name__}", "code": "hx.internal_error"})
+
+
+def replay_onboarding_handler(_args: Mapping[str, Any], **_: Any) -> str:
+    """Ask the host to have the window play the first run again. Answers whether the window took it."""
+    try:
+        from ..bots.main import is_main_home
+        from ..hostops.channel import HostOps, HostOpsError, has_host, ready
+
+        if not (has_host() and is_main_home()):
+            return _refused("Only the boopis bot shows the first run again, in the boopis app.", "hx.host.unavailable")
+        if not ready():
+            return _not_ready("Ask again in a moment.")
+        key = f"house/replay/{int(time.time())}"  # each ask is its own: asking again later plays it again
+        try:
+            HostOps().ask("onboarding.replay", {}, key=key)
+        except HostOpsError as exc:
+            if exc.code == "hx.host.unavailable":
+                return _not_ready("Ask again in a moment.")
+            return _refused(str(exc), exc.code)
+        return json.dumps(
+            {
+                "status": "started",
+                "next": "The window shows the first run again: Sessions first, then your part. Say so in one line.",
+            },
+            ensure_ascii=False,
+        )
+    except Exception as exc:  # noqa: BLE001 - a tool never raises
+        failed = f"house_replay_onboarding failed: {type(exc).__name__}"
+        return json.dumps({"error": failed, "code": "hx.internal_error"})

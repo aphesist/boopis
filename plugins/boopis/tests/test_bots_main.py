@@ -156,6 +156,8 @@ def ops_host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[list[d
                 req = json.loads(buf.split(b"\n")[0])
                 seen.append(req)
                 result: dict[str, Any] = {"jobs": []}
+                if req["op"] == "onboarding.replay":
+                    result = {"status": "started"}
                 if req["op"] == "team.plan":
                     result = {
                         "plan_hash": "a" * 64,
@@ -250,12 +252,44 @@ def test_the_tool_refuses_what_is_not_a_proposal_and_other_bots(
     assert len(ops_host) == asked, "nothing refused reached the host"
 
 
+def test_the_replay_asks_the_host_once_and_says_only_what_the_window_did(
+    root: Path,
+    svc: BotService,
+    at_home: Callable[[str], None],
+    ops_host: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ADR-0073: the main bot alone asks for the first run again; a window that is not there is a plain no."""
+    make_profile(root, "boopis")
+    make_profile(root, "atlas")
+    svc.mark_main()
+    at_home("atlas")
+    asked = len(ops_host)
+    assert json.loads(house.replay_onboarding_handler({}))["status"] == "refused"
+    assert len(ops_host) == asked, "another bot never reaches the host"
+    at_home("boopis")
+    assert json.loads(house.replay_onboarding_handler({}))["status"] == "started"
+    req = ops_host[-1]
+    assert req["op"] == "onboarding.replay" and req["params"] == {} and req["dry_run"] is False and req["id"]
+
+    def no_window(*_: Any, **__: Any) -> dict[str, Any]:
+        raise ch.HostOpsError(
+            "hx.host.no_window", "The boopis window is not open, so the first run cannot be shown now."
+        )
+
+    monkeypatch.setattr(ch.HostOps, "ask", no_window)
+    out = json.loads(house.replay_onboarding_handler({}))
+    assert out["status"] == "refused" and out["code"] == "hx.host.no_window" and "not open" in out["error"]
+
+
 def test_the_tool_is_quiet_and_never_reviewed() -> None:
     from boopis.policy.tiers import load
     from boopis.rules.data import load as tables
 
     assert "house_propose_team" in load().quiet_tools
     assert "house_propose_team" in tables().inert
+    assert "house_replay_onboarding" in load().quiet_tools
+    assert "house_replay_onboarding" in tables().inert
 
 
 def _serve(path: str, plan: dict[str, Any] | None = None, state: str = "proposed") -> socket.socket:

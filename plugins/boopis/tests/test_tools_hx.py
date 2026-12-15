@@ -710,6 +710,7 @@ def test_the_tools_are_registered_in_toolset_boopis_and_hidden_without_hx(
         "request_credential": "boopis",
         "ask": "boopis",
         "house_propose_team": "boopis",
+        "house_replay_onboarding": "boopis",
         "leave_blank": "boopis_blanks",  # a session's blank has its own toolset: bots are never given it
     }
     # which tools hx hides: only the three that need it, and exec, which also needs a kernel (the forms and the blank
@@ -723,6 +724,7 @@ def test_the_tools_are_registered_in_toolset_boopis_and_hidden_without_hx(
     assert all(ctx.tools[name]["check_fn"] is hx_ready for name in ("pack", "ship", "dispatch"))
     assert hx_ready() is True
     assert ctx.tools["house_propose_team"]["check_fn"]() is False  # not the main bot's home, and no host here
+    assert ctx.tools["house_replay_onboarding"]["check_fn"] is ctx.tools["house_propose_team"]["check_fn"]
     # the handler is the tool: JSON string in, JSON string out, never an exception
     got = json.loads(ctx.tools["pack"]["handler"]({"items": [{"op": "status"}]}, session_id=SID))
     assert "[status]" in got["text"]

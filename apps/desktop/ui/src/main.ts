@@ -92,6 +92,8 @@ async function start(): Promise<void> {
   if (inTauri()) void import('./host/window-ground').then((m) => { m.keepWindowGround(); }).catch((e: unknown) => { log.warn('the window ground is not kept', e); });
   if (inTauri()) void import('./host/links').then((m) => m.wireExternalLinks(undefined, (e) => { kit.notify(e instanceof Error ? e.message : 'The link did not open'); }));
   if (inTauri()) void import('./host/connectors-notice').then((m) => m.listenConnectorRestarts()).catch((e: unknown) => { log.warn('connector notices are not listened for', e); });
+  /* the boopis bot asked for the first run again (ADR-0073, its `house_replay_onboarding`): the Sessions part, then its own */
+  if (inTauri()) void Promise.all([import('./host/bindings'), import('./modules/onboarding/again')]).then(([{ events }, m]) => events.onboardingReplayEvent.listen((e) => { m.runFirstRunAgain(e.payload.from); })).catch((e: unknown) => { log.warn('the first run is not played again on ask', e); });
   if (__HX_TEST_API__) {
     /* the Playwright smoke and parity tests drive the app through this; it is compiled in only for `vite build --mode e2e` */
     (window as unknown as Record<string, unknown>)['__hx'] = { state, setState, on, emit, card, squircle, popover, tooltip, theme: themeApi, dock: getDockApi, layout: getLayout, data: () => provider, orbs: orbState, kit };

@@ -64,10 +64,7 @@ use tauri::Manager;
 use tauri_plugin_store::StoreExt;
 use tauri_specta::{Builder, Event, collect_commands, collect_events};
 
-use commands::{
-    AppState, ConnectionStateEvent, EngineUpdateEvent, FileDragEvent, RoomHeldEvent,
-    WindowStateEvent,
-};
+use commands::{AppState, ConnectionStateEvent, EngineUpdateEvent, FileDragEvent, RoomHeldEvent};
 
 /// Where the generated TypeScript bindings live, relative to this crate.
 pub const BINDINGS_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/src/host/bindings.ts");
@@ -240,7 +237,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             setup::SetupProgress,
             chatgpt::ChatgptSigninEvent,
             providers::ProviderSigninEvent,
-            WindowStateEvent,
+            crate::commands::WindowStateEvent,
             FileDragEvent,
             EngineUpdateEvent,
             RoomHeldEvent,
@@ -248,6 +245,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             house::PlanProgressEvent,
             house::PlanSuccessorEvent,
             house::ProposeProgressEvent,
+            house::replay::OnboardingReplayEvent,
             places::PlaceChangedEvent,
             rules::RulesChangedOutsideEvent,
             commands::ConnectorRestartEvent

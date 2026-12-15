@@ -720,6 +720,7 @@ export const events = {
 	connectorRestartEvent: makeEvent<ConnectorRestartEvent, ConnectorRestartEvent>("connector-restart-event"),
 	engineUpdateEvent: makeEvent<EngineUpdateEvent, EngineUpdateEvent>("engine-update-event"),
 	fileDragEvent: makeEvent<FileDragEvent_Serialize, FileDragEvent_Deserialize>("file-drag-event"),
+	onboardingReplayEvent: makeEvent<OnboardingReplayEvent, OnboardingReplayEvent>("onboarding-replay-event"),
 	placeChangedEvent: makeEvent<PlaceChangedEvent, PlaceChangedEvent>("place-changed-event"),
 	planProgressEvent: makeEvent<PlanProgressEvent_Serialize, PlanProgressEvent_Deserialize>("plan-progress-event"),
 	planSuccessorEvent: makeEvent<PlanSuccessorEvent, PlanSuccessorEvent>("plan-successor-event"),
@@ -2499,6 +2500,12 @@ export type ModelsView_Serialize = {
 	 *  on. Off by default: no ladder setup writes has a heavy model until the user turns it on (ADR-0037).
 	 */
 	heavy: HeavyChoice_Serialize[],
+};
+
+/**  The boopis bot asked the window to play the first run's Sessions part and its own part again (ADR-0073). */
+export type OnboardingReplayEvent = {
+	/**  Who asked: `boopis`. */
+	from: string,
 };
 
 /**
