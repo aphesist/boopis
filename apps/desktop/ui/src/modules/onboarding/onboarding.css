@@ -86,3 +86,6 @@
 #hx-app[data-tour-lit="list"] #hx-side, #hx-app[data-tour-lit="composer"] .ss-new__zone { opacity: 1; }
 #hx-app[data-tour] .ss-new__canvas[data-tour] { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { #hx-app[data-tour-lit] :is(#hx-side, #hx-chrome, .ss-new__zone) { transition: none; } }
+/* a short window: how careful starts at the canvas's top rather than under the title bar (where `safe` is understood) */
+.ss-new__canvas:has(> [data-first-q]) { justify-content: safe center; }
+.ss-new__canvas:is([data-tour], :has(> [data-first-q])) > * { flex-shrink: 0; }   /* a short window never squeezes the heading away */
