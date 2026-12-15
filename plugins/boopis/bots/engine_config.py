@@ -134,10 +134,38 @@ def backend_of(profile: Path) -> str:
     writes it (``places::assign``, ADR-0067); here it is only read, with Hermes's own YAML reader. A file that cannot be
     read says ``unknown``, which is not this computer (fail closed)."""
     terminal = _terminal(profile)
-    if isinstance(terminal, str):
-        return terminal
+    return terminal if isinstance(terminal, str) else _backend(terminal)
+
+
+def _backend(terminal: dict[str, object]) -> str:
     raw = terminal.get("backend")
     return raw.strip() if isinstance(raw, str) and raw.strip() else "local"
+
+
+#: an SSH host that is this computer: a bot that reaches it works here, not on a computer of its own
+_HERE = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0", ""})  # noqa: S104 - compared, never bound
+
+
+def on_own_computer(profile: Path, backends: frozenset[str]) -> bool:
+    """Whether the teammate's tools run on a computer of its own (ADR-0072): a backend in ``backends``, not SSH to here,
+    no folder of here shared in but ``/project``. ``local``, unreadable or anything else: False (fail closed)."""
+    terminal = _terminal(profile)
+    if isinstance(terminal, str):
+        return False
+    backend = _backend(terminal)
+    if backend not in backends:
+        return False
+    if backend == "ssh":
+        host = terminal.get("ssh_host")
+        return isinstance(host, str) and host.strip().lower() not in _HERE
+    if terminal.get("docker_mount_cwd_to_workspace") not in (None, False):
+        return False
+    volumes = terminal.get("docker_volumes")
+    if volumes is None:
+        return True
+    if not isinstance(volumes, list):
+        return False
+    return all(_mounts_project(entry) for entry in volumes)  # pyright: ignore[reportUnknownVariableType]
 
 
 #: where a container bot's project folder is mounted (``places::project``); the policy counts it as workspace
@@ -151,12 +179,15 @@ def mounts_of(profile: Path) -> tuple[str, ...]:
     if isinstance(terminal, str) or str(terminal.get("backend", "")).strip() != "docker":
         return ()
     volumes = terminal.get("docker_volumes")
-    if isinstance(volumes, list):
-        for entry in volumes:  # pyright: ignore[reportUnknownVariableType]
-            parts = entry.rsplit(":", 2) if isinstance(entry, str) else []
-            if PROJECT_MOUNT in parts[1:]:
-                return (PROJECT_MOUNT,)
+    if isinstance(volumes, list) and any(_mounts_project(e) for e in volumes):  # pyright: ignore[reportUnknownVariableType]
+        return (PROJECT_MOUNT,)
     return ()
+
+
+def _mounts_project(entry: object) -> bool:
+    """Whether one ``terminal.docker_volumes`` entry (``host:container[:options]``) mounts a folder at ``/project``."""
+    parts = entry.rsplit(":", 2) if isinstance(entry, str) else []
+    return PROJECT_MOUNT in parts[1:]
 
 
 def read_project(profile: Path) -> tuple[str | None, str | None]:

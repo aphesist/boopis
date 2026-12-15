@@ -53,11 +53,14 @@ def rules_explain(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
         raise InvalidParamsError("bot, tool and args are required")
     cwd = params.get("cwd")
     rt = _runtime()
+    own_computer, mounts = _place(rt.root, bot)
     session = SessionPolicy(
         mode="ungoverned",
         cwd=cwd if isinstance(cwd, str) else "",
         bot=from_record(bot, None, None),
         hermes_root=str(rt.root),
+        own_computer=own_computer,
+        mounts=mounts,
     )
     doc = read(rt.root)
     found = explain(
@@ -75,6 +78,19 @@ def rules_explain(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
         "held": found.held or None,
         "excepted": list(found.excepted),
     }
+
+
+def _place(root: Any, bot: str) -> tuple[bool, tuple[str, ...]]:
+    """Where the bot's tools run, as its session sees it (ADR-0072); no profile here: the person's computer."""
+    from ..bots import engine_config, homes
+    from ..bots.errors import BotNotFoundError
+    from .data import load
+
+    try:
+        profile = homes.profile_dir(root, bot)
+    except (BotNotFoundError, InvalidParamsError):
+        return False, ()
+    return engine_config.on_own_computer(profile, load().own_computer_backends), engine_config.mounts_of(profile)
 
 
 def rules_reviewer_rank(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:

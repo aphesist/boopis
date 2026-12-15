@@ -21,6 +21,7 @@ class DefaultRule:
     id: str
     text: str
     kinds: tuple[str, ...]
+    about_the_computer: bool = False  # concerns the computer the work runs on (ADR-0072)
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,9 +51,16 @@ class Tables:
     summaries: Mapping[str, str]
     reviewer: Mapping[str, Any]
     draft: Mapping[str, Any]
+    own_computer_backends: frozenset[str]  # ``terminal.backend`` values whose tools run on a computer of the bot's own
+    own_computer_tools: frozenset[str]  # the tools that run there (through the engine's terminal backend)
 
     def default(self, rule_id: str) -> DefaultRule | None:
         return next((d for d in self.defaults if d.id == rule_id), None)
+
+    @property
+    def about_the_computer(self) -> frozenset[str]:
+        """The ids of the defaults about the computer the work runs on (ADR-0072)."""
+        return frozenset(d.id for d in self.defaults if d.about_the_computer)
 
 
 def _words(raw: Any) -> tuple[tuple[str, ...], ...]:
@@ -84,7 +92,7 @@ def load() -> Tables:
         defaults_version=int(shared["defaults_version"]),
         all_kinds=tuple(shared["kinds"]),
         defaults=tuple(
-            DefaultRule(str(r["id"]), str(r["text"]), tuple(r["kinds"]))
+            DefaultRule(str(r["id"]), str(r["text"]), tuple(r["kinds"]), r.get("about_the_computer") is True)
             for r in cast("list[dict[str, Any]]", shared["rules"])
         ),
         call_kinds=kinds,
@@ -95,4 +103,6 @@ def load() -> Tables:
         summaries=dict(raw["summaries"]),
         reviewer=dict(raw["reviewer"]),
         draft=dict(raw["draft"]),
+        own_computer_backends=frozenset(raw["own_computer"]["backends"]),
+        own_computer_tools=frozenset(raw["own_computer"]["tools"]),
     )

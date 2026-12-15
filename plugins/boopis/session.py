@@ -44,6 +44,7 @@ from .hx import HxClient
 from .ledger import PriceBook, SessionLedger, build_book, ledger_filename, load_catalogue, project_costs, usage_records
 from .ledger.store import LedgerEvent
 from .policy import SessionPolicy
+from .rules.data import load as rules_tables
 from .rules.store import RulesDoc
 from .turns import TurnTrack
 from .util.log import get_logger
@@ -347,6 +348,8 @@ class Runtime:
             careful=caller.state.careful,
             surface=caller.state.surface,
             mounts=engine_config.mounts_of(self.home) if bot is not None else (),
+            own_computer=bot is not None
+            and engine_config.on_own_computer(self.home, rules_tables().own_computer_backends),
         )
         if caller.link is None:
             return replace(base, mode="ungoverned") if caller.state.track.active else base
