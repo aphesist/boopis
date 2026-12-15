@@ -314,7 +314,7 @@ describe('scene: every other control does its job', { timeout: 20000 }, () => {
   });
   it('the store row\'s Add adds it in the chat, its cards under the row and never the Settings sheet: adding, then added (nothing more offered)', async () => {
     let finish: (r: { state: 'added' | 'cancelled' }) => void = () => undefined;
-    const add = vi.fn((_id: string, steps: Parameters<Add>[1]) => { const card = document.createElement('div'); card.setAttribute('data-add-step', ''); steps.show(card); return new Promise<{ state: 'added' | 'cancelled' }>((done) => { finish = done; }); });
+    const add = vi.fn((_id: string, steps: Parameters<Add>[1]) => { const card = document.createElement('div'); card.setAttribute('data-add-step', ''); steps.show(card); steps.start?.(); return new Promise<{ state: 'added' | 'cancelled' }>((done) => { finish = done; }); });
     host({ add });
     const opened: unknown[] = []; const off = on('hx:open-settings', (d) => { opened.push(d); });
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(80);
