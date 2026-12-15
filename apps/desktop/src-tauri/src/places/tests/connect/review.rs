@@ -280,3 +280,42 @@ fn taking_a_key_out_never_empties_the_file_and_a_failure_says_so() {
         assert_eq!(left, 1, "{tool}: no temporary file is left");
     }
 }
+
+#[tokio::test]
+async fn a_copy_left_on_the_server_says_whether_it_was_taken_away_and_a_set_up_server_is_never_a_shell_place()
+ {
+    let r = rig("engine kai", true);
+    let v = r
+        .places
+        .connect_server(&r.root, "kai@box", None, None, Some(r.plugin.clone()))
+        .await
+        .unwrap();
+    let id = v["id"].as_str().unwrap().to_owned();
+    done(&r, &id).await;
+    assert!(r.places.drop_sent(&r.root, &id, "iris", true).await);
+    let said = r.script.calls().last().unwrap().0.last().unwrap().clone();
+    assert!(said.contains("profiles/iris"), "{said}");
+    *r.script.down.lock().unwrap() = true;
+    assert!(
+        !r.places.drop_sent(&r.root, &id, "iris", true).await,
+        "not taken away"
+    );
+    assert!(
+        !r.places
+            .drop_sent(&r.root, "server-none", "iris", true)
+            .await
+    );
+    // a new bot never gets a shell as the engine's user on a server whose engine runs bots
+    let mut s = Record::load(&r.root).servers[0].clone();
+    s.tested = Some(Tested {
+        ok: true,
+        reason: None,
+        at: "2026-12-15T00:00:00Z".into(),
+    });
+    assert_eq!(s.state(), "ok");
+    assert!(!s.takes_bots(), "set up");
+    s.set_up = None;
+    assert!(s.takes_bots(), "a tools-only server");
+    s.unfinished = true;
+    assert!(!s.takes_bots(), "unfinished");
+}

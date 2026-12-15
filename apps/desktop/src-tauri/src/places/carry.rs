@@ -345,10 +345,17 @@ impl Places {
     }
 
     /// The bot is home: its copy on the server and the pack go.
-    pub async fn drop_sent(&self, root: &Path, id: &str, name: &str, all: bool) {
-        if let Ok(server) = Self::carrier(root, id) {
-            let args = ssh_args(&server, &known_hosts(root), &drop_script(name, all));
-            let _ = self.remote.run(&args, &[], SHORT, &|_| {}).await;
+    /// `true` when the server took them away.
+    pub async fn drop_sent(&self, root: &Path, id: &str, name: &str, all: bool) -> bool {
+        let Ok(server) = Self::carrier(root, id) else {
+            return false;
+        };
+        let args = ssh_args(&server, &known_hosts(root), &drop_script(name, all));
+        let done = self.remote.run(&args, &[], SHORT, &|_| {}).await;
+        if !done.as_ref().is_ok_and(|x| x.code == Some(0)) {
+            tracing::warn!(server = %id, bot = %name, "the bot's copy on the server could not be taken away");
+            return false;
         }
+        true
     }
 }
