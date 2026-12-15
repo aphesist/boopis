@@ -92,14 +92,20 @@ where
     Ok(())
 }
 
-/// Whether an engine's `session.list` answer has a conversation under way; an answer with no list cannot tell, and is `None`.
+/// Whether an engine's `session.active_list` answer has a turn under way: each row's `status` is `idle`, or `working`,
+/// `waiting` or `starting` (both of the engine's listings [V v0.23.2]). A row without one, or another word, cannot tell: `None`.
 #[must_use]
 pub fn running_in(list: &serde_json::Value) -> Option<bool> {
     let rows = list.get("sessions")?.as_array()?;
-    Some(
-        rows.iter()
-            .any(|r| r.get("running").and_then(serde_json::Value::as_bool) == Some(true)),
-    )
+    let mut busy = false;
+    for r in rows {
+        match r.get("status").and_then(serde_json::Value::as_str)? {
+            "idle" => {}
+            "working" | "waiting" | "starting" => busy = true,
+            _ => return None,
+        }
+    }
+    Some(busy)
 }
 
 /// Whether the bot `name` here has a conversation under way.
@@ -118,11 +124,7 @@ async fn busy_there(state: &AppState, id: &str, name: &str) -> Result<bool> {
     let (_, hub) = state.hubs.hub_for(Some(&format!("{id}/{name}")))?;
     hub.ensure_ready(ask).await?;
     let list = hub
-        .request(
-            "session.list",
-            serde_json::json!({"limit": 50, "include_hidden": true}),
-            ask,
-        )
+        .request("session.active_list", serde_json::json!({}), ask)
         .await?;
     running_in(&list)
         .ok_or_else(|| Error::Bots("hx.places.refused", "The bot is still busy.".to_owned()))
@@ -190,7 +192,25 @@ pub async fn carry_bot(state: &AppState, root: &Path, name: &str, id: &str) -> R
     let config = std::fs::read_to_string(home.join("config.yaml")).unwrap_or_default();
     let env = keys_of(state, &home);
     state.places.send_bot(root, id, name, &home, env).await?;
-    let archived = state.bots.archive(root, name).await?;
+    let archived = match state.bots.archive(root, name).await {
+        Ok(a) => a,
+        // still here, not archived: the copy sent goes, so the bot never runs in two places and a try again is not refused
+        Err(e) if layout.home(name).is_ok() => {
+            if !state.places.drop_sent(root, id, name, true).await {
+                return Err(Error::Bots(
+                    "hx.places.refused",
+                    "The bot is still here, and its copy on the server could not be taken away."
+                        .to_owned(),
+                ));
+            }
+            return Err(e);
+        }
+        // archived, and a later step of the archive failed: it went, so it is recorded as on the server
+        Err(e) => {
+            tracing::warn!(bot = %name, error = %e, "the bot was archived but the archive did not finish");
+            crate::bots::engine::archived_as(&serde_json::Value::Null, name)
+        }
+    };
     Record::update(root, |r| {
         r.bots
             .insert(name.to_owned(), carried(&was, &config, id, archived));
@@ -219,8 +239,8 @@ pub fn carried(was: &Assignment, config: &str, id: &str, archived: String) -> As
     }
 }
 
-/// Bring the bot `name` home from the server `id` once its conversation there ends: restored here, its folder refreshed from the
-/// server's, placed on `landing` (its working and project folders given back), and only then the server's copy dropped.
+/// Bring the bot `name` home from the server `id` once its conversation there ends: restored here (once), refreshed from the
+/// server's copy, placed on `landing` with its folders given back, and only then the server's copy dropped.
 #[allow(clippy::missing_errors_doc)] // `hx.bots.exists` (the name was taken here meanwhile), `hx.places.refused`
 pub async fn bring_home(
     state: &AppState,
@@ -237,37 +257,23 @@ pub async fn bring_home(
         .get(name)
         .cloned()
         .unwrap_or_default();
-    if !was.landed {
-        wait_quiet(|| busy_there(state, id, name), WAIT, EVERY).await?;
-        let tar = state.places.bring_bot(root, id, name).await?;
-        let archived = was
-            .archived
-            .clone()
-            .unwrap_or_else(|| format!("{}{name}", crate::bots::ARCHIVE_PREFIX));
-        state.bots.restore(root, &archived).await?;
-        let home = bots_layout(state).home(name)?;
-        let there = home.clone();
-        let put =
-            tokio::task::spawn_blocking(move || tar::Archive::new(tar.as_slice()).unpack(&there))
-                .await
-                .map_err(|e| crate::error::joined(&e))?;
-        if let Err(e) = put {
-            // restored but not refreshed: the archived copy it came from is what is here, and the server's copy stays
-            return Err(Error::Io(e.to_string()));
-        }
-        // home, not placed yet: a try again places it and does not bring it twice
-        Record::update(root, |r| {
-            if let Some(a) = r.bots.get_mut(name) {
-                a.archived = None;
-                a.landed = true;
-            }
-            Ok(())
-        })?;
-    }
+    wait_quiet(|| busy_there(state, id, name), WAIT, EVERY).await?;
+    let tar = state.places.bring_bot(root, id, name).await?;
+    restore_once(root, name, &was, async |archived: String| {
+        state.bots.restore(root, &archived).await
+    })
+    .await?;
+    let there = bots_layout(state).home(name)?;
+    let put = tokio::task::spawn_blocking(move || tar::Archive::new(tar.as_slice()).unpack(&there))
+        .await
+        .map_err(|e| crate::error::joined(&e))?;
+    // not refreshed: the server's copy stays, and a try again brings it again
+    put.map_err(|e| Error::Io(e.to_string()))?;
     state
         .bots
         .set_place(&bots_layout(state), name, landing)
         .await?;
+    // home and placed: a copy the server keeps is only told to Diagnostics (a later move there is refused until it goes)
     state.places.drop_sent(root, id, name, true).await;
     Ok(())
 }
@@ -304,4 +310,30 @@ pub async fn all_home(state: &AppState, root: &Path, id: &str, names: &[String])
         }
     }
     Ok(())
+}
+
+/// Restore the archived copy of `name` here unless an earlier try did (`landed`), and mark it so at once: the archived name is gone
+/// after a restore, so a try again after a later step failed must not restore again.
+#[allow(clippy::missing_errors_doc)] // what `restore` says; the record's
+pub async fn restore_once(
+    root: &Path,
+    name: &str,
+    was: &Assignment,
+    restore: impl AsyncFnOnce(String) -> Result<()>,
+) -> Result<()> {
+    if was.landed {
+        return Ok(());
+    }
+    let archived = was
+        .archived
+        .clone()
+        .unwrap_or_else(|| format!("{}{name}", crate::bots::ARCHIVE_PREFIX));
+    restore(archived).await?;
+    Record::update(root, |r| {
+        if let Some(a) = r.bots.get_mut(name) {
+            a.archived = None;
+            a.landed = true;
+        }
+        Ok(())
+    })
 }
