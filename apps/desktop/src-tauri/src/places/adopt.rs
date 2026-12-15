@@ -2,6 +2,7 @@
 
 use super::{Assignment, CONTAINER, HERE, IMAGE, Record, Server, assign, container};
 
+pub mod look_again;
 mod moves;
 pub mod waiting;
 use crate::bots::{Engine, Layout};

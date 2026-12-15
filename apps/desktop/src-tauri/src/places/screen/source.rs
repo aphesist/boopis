@@ -174,6 +174,7 @@ impl System {
 
 async fn output(program: &str, args: &[&str]) -> Option<String> {
     let mut cmd = tokio::process::Command::new(program);
+    crate::hermes::children::person_async(&mut cmd);
     cmd.args(args)
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -233,24 +234,25 @@ impl Source for System {
     }
 
     async fn open(&self, t: &Target) -> Result<Box<dyn Io>, String> {
-        let mut child = tokio::process::Command::new(&t.program)
-            .args([
-                "exec",
-                "-i",
-                "-u",
-                DESKTOP_USER,
-                &t.container,
-                "python3",
-                "-c",
-                RELAY,
-                &t.socket,
-            ])
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|e| e.to_string())?;
+        let mut child =
+            crate::hermes::children::person_async(&mut tokio::process::Command::new(&t.program))
+                .args([
+                    "exec",
+                    "-i",
+                    "-u",
+                    DESKTOP_USER,
+                    &t.container,
+                    "python3",
+                    "-c",
+                    RELAY,
+                    &t.socket,
+                ])
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .kill_on_drop(true)
+                .spawn()
+                .map_err(|e| e.to_string())?;
         let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
             return Err("the container program gave no pipes".to_owned());
         };

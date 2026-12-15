@@ -1,6 +1,7 @@
 //! Hermes: where it is, whether it is new enough, and how to reach its gateway.
 
 pub mod attach;
+pub mod children;
 pub mod cli;
 pub mod control;
 pub mod discover;

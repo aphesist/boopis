@@ -56,6 +56,7 @@ pub(crate) async fn run_cli_exit(
             Stdio::null()
         })
         .kill_on_drop(true);
+    crate::hermes::children::person_cleared_async(&mut cmd);
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: tokio's own method, as in `hermes::cli`
     let out = match tokio::time::timeout(timeout, cmd.output()).await {

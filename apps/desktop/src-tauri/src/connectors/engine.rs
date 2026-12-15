@@ -1056,7 +1056,7 @@ pub fn login_command(command: &str, args: &[String], env: &[(String, String)]) -
     let mut cmd = Command::new(command);
     cmd.args(args)
         .env_clear()
-        .envs(std::env::vars_os().filter(|(k, _)| k.to_str().is_some_and(login_env)))
+        .envs(crate::hermes::children::vars_os().filter(|(k, _)| k.to_str().is_some_and(login_env)))
         .envs(env.iter().map(|(k, v)| (k, v)))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

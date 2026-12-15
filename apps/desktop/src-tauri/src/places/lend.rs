@@ -172,7 +172,7 @@ pub fn computer_name() -> String {
         .find_map(|k| std::env::var(k).ok())
         .filter(|s| !s.trim().is_empty());
     let asked = || {
-        std::process::Command::new("hostname")
+        crate::hermes::children::person(&mut std::process::Command::new("hostname"))
             .output()
             .ok()
             .filter(|o| o.status.success())
