@@ -238,7 +238,7 @@ describe('scene: a build that failed tells one truth with the sidebar', { timeou
     expect(box.querySelector('[data-ob="team"][data-plan-state="failed"]')?.textContent, 'the catalog\'s sentence, never the step').toContain('boopis could not finish setting up that bot.');
     expect(box.querySelector('[data-ob="team"][data-plan-state="failed"]')?.textContent).not.toContain('Enabling boopis');
     click('[data-ob="team"][data-plan-state="failed"] [data-value="alone"]'); await tick(20);
-    expect(remove).toHaveBeenCalledWith('kai', 'kai');
+    expect(remove, 'the Bots tab\'s remove, its id the confirmation').toHaveBeenCalledWith('kai', 'kai');
     expect(box.textContent, 'not said before the removal is done').not.toContain('You and me, then.');
     await vi.waitFor(() => { expect(box.textContent).toContain('You and me, then. Make a bot any time with +.'); });
     expect(botHidden(kai)).toBe(false);

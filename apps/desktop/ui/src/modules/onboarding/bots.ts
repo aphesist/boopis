@@ -359,8 +359,8 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
     if (v !== 'alone') return;
     const fail = (err: unknown): void => { S.error = reasonOf(err, 'hx.team.plan'); void draw(); };
     /* what the failed build half-made goes the way the Bots tab removes a bot (the plugin's remove, its name the confirmation), then the line */
-    const half = (): Promise<unknown> => { const admin = data().bots.admin; const gone = data().bots.snapshot().bots.filter((b) => S.unfinished.includes(b.name));
-      return !gone.length ? Promise.resolve() : admin ? Promise.all(gone.map((b) => admin.remove(b.id, b.name))) : Promise.reject(new Error('Those bots cannot be removed from here.')); };
+    const half = (): Promise<unknown> => { const admin = data().bots.admin; const gone = data().bots.snapshot().bots.filter((b) => b.unfinished || S.unfinished.includes(b.name));
+      return !gone.length ? Promise.resolve() : admin ? Promise.all(gone.map((b) => admin.remove(b.id, b.id))) : Promise.reject(new Error('Those bots cannot be removed from here.')); };
     void (plans && hash && made ? plans.undo(hash) : Promise.resolve()).then(half).then(alone, fail);
   };
   /* the team is the owner's hold on the plan's primary (ui:commit), never a click: the hold takes the plan and makes it; held on a build that
