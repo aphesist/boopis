@@ -28,12 +28,13 @@ import { keepHeld, signature, stage } from './stage';
 export { botsClock, type BotsStep };
 /** start the bot's part over from its greeting (Settings › General's "Start", the hand-off) */
 export function restartBots(step: BotsStep = 'greet'): void {
+  drawn = null;
   Object.assign(S, { step, you: '', goals: [], name: null, plan: null, built: '', made: [], building: false, kind: null, error: '', asking: 0, proposing: null, later: false, resume: null });
   saveStep(null, { goals: [], name: null, plan: null, planHash: null });   /* the plan and the name are asked again: the receipt keeps only the model */
 }
 /** the lab's way to put the conversation at a step with the board's answers */
 export function botsAt(step: BotsStep, o: Partial<Pick<typeof S, 'you' | 'goals' | 'name' | 'plan' | 'built' | 'made' | 'building'>> & { later?: boolean; resume?: boolean } = {}): void {
-  Object.assign(S, { step, error: '', asking: 0, proposing: null, later: false, resume: null, made: [], building: false }, o, { resume: null }); laterHere = !!o.later; resumeAsked = !o.resume;
+  drawn = null; Object.assign(S, { step, error: '', asking: 0, proposing: null, later: false, resume: null, made: [], building: false }, o, { resume: null }); laterHere = !!o.later; resumeAsked = !o.resume;
   meetBoopis();   /* the boards draw the chat after the hand-off */
 }
 /* O-X01 in the chat: asked once per launch, where the part stopped beyond its greeting in an earlier one (the step saved as it went) */
@@ -118,6 +119,8 @@ function followSetup(box: HTMLElement, p: { label: string; done: number; total: 
 }
 /** Later was pressed in this chat just now: its redraw is not a first open after Later (O-X04), and shows the one line after it */
 let laterHere = false;
+/** the step whose exchange has arrived: the chat opened again shows it as it stands, never arriving a second time */
+let drawn: BotsStep | null = null;
 /** draw the bot's part into `box` (its chat's log), and answer what the person picks; `redraw` draws it again */
 export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; redraw(): void }): void {
   const src = data().onboarding;
@@ -126,7 +129,7 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
   S.back = (ledger().bots === 'later' || !metBoopis()) && S.step === 'greet' && !laterHere;
   S.later = laterHere && S.step === 'greet';
   laterHere = false;
-  let gone = false, seq = 0, drawn: BotsStep | null = null;
+  let gone = false, seq = 0, opened = false;
   const draw = async (): Promise<void> => {
     const n = ++seq;
     if (!S.resume && resumable()) S.resume = 'asked';
@@ -139,7 +142,8 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     if (drawn !== S.step) box.replaceChildren();   /* a new exchange is drawn fresh: patched over the last, it kept the old card's styles */
     morph(box, html);   /* patched in place: an orb on show is never drawn again (the team's rows follow its build) */
     kit.wire(box); keepHeld(box);
-    const arrived = enter(box, drawn, waiting, had);
+    const again = !opened && drawn === S.step; opened = true;   /* opened again on a step that has arrived: it stands as it is */
+    const arrived = enter(box, drawn, waiting, again ? new Set([...box.children].map(signature)) : had);
     drawn = S.step;
     /* O-X04: the mark at the head becomes the boopis bot after a beat, then it greets you as after the hand-off */
     const mark = S.back ? box.querySelector<HTMLElement>('.hx-ob__head .k7-logomark') : null;
