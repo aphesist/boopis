@@ -701,17 +701,26 @@ def test_the_tools_are_registered_in_toolset_boopis_and_hidden_without_hx(
 
     rt, state, ctx = make_session()
     boopis.register(ctx)
-    assert set(ctx.tools) == {
-        "pack",
-        "exec",
-        "ship",
-        "dispatch",
+    assert {name: t["toolset"] for name, t in ctx.tools.items()} == {
+        "pack": "boopis",
+        "exec": "boopis",
+        "ship": "boopis",
+        "dispatch": "boopis",
+        "request_input": "boopis",
+        "request_credential": "boopis",
+        "ask": "boopis",
+        "house_propose_team": "boopis",
+        "leave_blank": "boopis_blanks",  # a session's blank has its own toolset: bots are never given it
+    }
+    # which tools hx hides: only the three that need it, and exec, which also needs a kernel (the forms and the blank
+    # are plain handlers: they work without hx, so nothing hides them)
+    assert {name for name, t in ctx.tools.items() if t.get("check_fn") is None} == {
         "request_input",
         "request_credential",
         "ask",
-        "house_propose_team",
+        "leave_blank",
     }
-    assert {t["toolset"] for t in ctx.tools.values()} == {"boopis"}
+    assert all(ctx.tools[name]["check_fn"] is hx_ready for name in ("pack", "ship", "dispatch"))
     assert hx_ready() is True
     assert ctx.tools["house_propose_team"]["check_fn"]() is False  # not the main bot's home, and no host here
     # the handler is the tool: JSON string in, JSON string out, never an exception
