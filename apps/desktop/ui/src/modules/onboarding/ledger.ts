@@ -91,7 +91,7 @@ export const saveAnswers = (a: Answers): void => { saveStep(savedStep(), a); };
 /* whether the boopis bot's own part follows setup (`DataProvider.onboarding`, from the host's `onboarding-v1` once it carries it): known
    only once a provider is up, which is after setup, so the last provider's answer is kept for the next first run's hello (owner test 1,
    finding 6: the lede promises the bots' part only where it exists) */
-export function knownGuided(): boolean { return readJSON<Record<string, unknown>>(KEYS.onboarding)?.['guided'] === true; }
+export function knownGuided(): boolean { const g = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['guided']; return typeof g === 'boolean' ? g : true; }   /* unknown (a first launch): the installer's plugin carries the part (O-P01's line) */
 export function rememberGuided(on: boolean): void {
   if (knownGuided() === on) return;
   const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION };

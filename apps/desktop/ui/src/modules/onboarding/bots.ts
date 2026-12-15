@@ -63,6 +63,8 @@ let resumeAsked = false;
 const stoppedAt = (): BotsStep | null => { const st = savedStep() as BotsStep | null; return st && st !== 'greet' && STEPS.includes(st) ? st : null; };
 const resumable = (): boolean => !resumeAsked && S.step === 'greet' && !S.back && !S.later && ledger().bots === 'todo' && !!stoppedAt();
 
+/** the boopis bot is not met yet (O-X04): its chat waits for the morph, and nothing typed there is sent */
+export function boopisAwaited(b: Pick<Bot, 'id'>): boolean { return botsPartShown(b) && !metBoopis(); }
 /** whether the bot's chat is the first run's now: the part exists and is not done */
 export function botsPartShown(b: Pick<Bot, 'id'>): boolean {
   return b.id === 'boopis' && !!data().onboarding && ledger().bots !== 'done';

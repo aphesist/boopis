@@ -29,7 +29,7 @@ import { composeTools, later, mentionChips, micUnavailable, voiceNeedsSetup } fr
 import { followEngine } from '../chat/engine';
 import { outsideDescription, outsideRoomMark } from './outside';
 import { mountHeld } from './held';
-import { botsPartShown, mountBotsPart } from '../onboarding/bots';
+import { boopisAwaited, botsPartShown, mountBotsPart } from '../onboarding/bots';
 import { provideDetails } from '../../core/registry';
 import { mentionCtx, resolvePaths, wireRefs } from '../chat/refs';
 
@@ -146,7 +146,11 @@ export function refreshPresence(): void {
 /** the bot whose thread the log shows now; a thread drawn again is never redrawn just for being chosen again (its orbs stay) */
 let RENDERED: string | null = null, PART = false, DRAWS = 0;   /* PART: the first run's part was drawn in it; DRAWS: threads drawn */
 /** the ledger moved (hx:onboarding), or `run` starts the part over: the open chat is drawn again only where what it shows changed */
-export function syncFirstRun(run?: () => void): void { const n = DRAWS, b = (run?.(), bot(S.sel)); if (b && S.view === 'bot' && RENDERED === b.id && DRAWS === n && (run || botsPartShown(b) !== PART)) { RENDERED = null; openBot(b.id); } }
+export function syncFirstRun(run?: () => void): void {
+  const n = DRAWS, b = (run?.(), bot(S.sel));
+  if (b && S.view === 'bot' && RENDERED === b.id && DRAWS === n && (run || botsPartShown(b) !== PART)) { RENDERED = null; openBot(b.id); }
+  else if (b && S.view === 'bot') paintComposer(b);   /* the boopis bot is met (O-X04's morph): its composer is the live one from here */
+}
 function renderThread(b: Bot): void {
   RENDERED = b.id; PART = botsPartShown(b); DRAWS++;
   const log = S.log as HTMLElement;
@@ -442,7 +446,7 @@ function buildComposer(host: HTMLElement): void {
       ...(model ? [{ label: 'Model', value: modelMark.short(model) || model, model, plain: true, attrs: { 'data-line': 'model', 'data-kbd': 'alt+M' } }] : []),
       ...(cap && spent ? [{ label: 'Spend', value: spent + ' of ' + cap, mono: true, end: true }] : spent && run?.spent ? [{ label: 'Spend', value: spent, mono: true, end: true }] : [])
     ];
-    return { items, sig: JSON.stringify(items) + (botsPartShown(b) ? '|first-run' : '') };
+    return { items, sig: JSON.stringify(items) + (botsPartShown(b) ? '|first-run' : '') + (boopisAwaited(b) ? '|awaited' : '') };
   };
   /* each bot keeps its own draft across switches (QA on 0.1.10, D2: one draft was shared by every bot) */
   const drafts = new Map<string, string>();
@@ -452,7 +456,8 @@ function buildComposer(host: HTMLElement): void {
     const keep = botId === b.id ? here : drafts.get(b.id) ?? '';
     const l = lineOf(b);
     const hadFocus = slot.contains(document.activeElement);
-    const c = kit.composer({ kind: 'bot', placeholder: botsPartShown(b) ? 'Type your answer, or ask something else' : 'Message ' + b.name, label: 'Message ' + b.name, hears: b.name, running, line: l.items, voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(b.color ? { fill: kit.botFill(b.color) } : {}), ...(keep ? { text: keep } : {}) });
+    const wait = boopisAwaited(b);   /* O-X04: the bot is on its way; nothing is sent until it is here */
+    const c = kit.composer({ kind: 'bot', placeholder: wait ? 'boopis is on its way' : botsPartShown(b) ? 'Type your answer, or ask something else' : 'Message ' + b.name, label: 'Message ' + b.name, hears: b.name, running, line: wait ? [] : l.items, ...(wait ? { hint: 'Nothing is sent yet' } : {}), voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(b.color ? { fill: kit.botFill(b.color) } : {}), ...(keep ? { text: keep } : {}) });
     slot.replaceChildren(c);
     tools.drawn();
     botId = b.id; sig = l.sig;
@@ -478,8 +483,9 @@ function buildComposer(host: HTMLElement): void {
       entries: () => S.bots.filter((x) => x.id !== S.sel).map((x) => ({ value: x.id, label: x.name, ...(x.role ? { desc: x.role } : {}), leadHTML: orbHtml(x, { size: 16, still: true }) }))
     }
   });
-  slot.addEventListener('ui:send', (e) => { drafts.delete(S.sel ?? ''); send((e as CustomEvent<{ text: string }>).detail.text); });
-  slot.addEventListener('ui:steer', (e) => { send((e as CustomEvent<{ text: string }>).detail.text); });   /* ctrl Enter sends as Enter does until the keys get their own pass (owner, 25 November); it never drops what was typed */
+  const held = (e: Event): boolean => { const b = bot(S.sel); if (!b || !boopisAwaited(b)) return false; e.preventDefault(); return true; };   /* O-X04: kept, not sent */
+  slot.addEventListener('ui:send', (e) => { if (held(e)) return; drafts.delete(S.sel ?? ''); send((e as CustomEvent<{ text: string }>).detail.text); });
+  slot.addEventListener('ui:steer', (e) => { if (held(e)) return; send((e as CustomEvent<{ text: string }>).detail.text); });   /* ctrl Enter sends as Enter does until the keys get their own pass (owner, 25 November); it never drops what was typed */
   slot.addEventListener('ui:stop', () => { stopRun(); });
   slot.addEventListener('click', (e) => {
     const t = e.target as Element;

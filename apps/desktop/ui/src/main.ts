@@ -73,7 +73,7 @@ async function start(): Promise<void> {
       if (script === 'journey') patchProvider = (await import('./lab/first-run-journey')).journeyProvider;
       /* the journey's relaunch: a real host finds setup through, so its page does not show again; the parts resume where they were */
       const l = script === 'journey' ? (await import('./modules/onboarding/ledger')).ledger() : null;
-      if (!l || (l.sessions === 'done' && l.bots === 'done')) await runFirstRun(new fx.ScriptedSetup([...steps]), document.body, { providers: fx.providersHost(fx.providerStates(fx.FOUND)), signins: fx.signinsFor(), ...(script === 'journey' ? { later: new Set(['drafts'] as const) } : {}) });
+      if (!l || (l.sessions === 'done' && l.bots === 'done')) await runFirstRun(new fx.ScriptedSetup([...steps]), document.body, { providers: fx.providersHost(fx.providerStates(fx.FOUND)), signins: fx.signinsFor(), ...(script === 'journey' ? { later: new Set(['drafts'] as const), guided: (await import('./modules/onboarding/ledger')).knownGuided() } : {}) });
     }
   }
   const provider = await connect();
