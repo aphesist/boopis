@@ -15,7 +15,7 @@ import { botsAt, mountBotsPart } from './bots';
 import { AT_MODELS, DONE, FOUND, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 import { boardFirstRunBots, FIRST_RUN_PLAN } from '../../lab/board-fixtures';
 import { createMockProvider } from '../../data/mock-provider';
-import { canvasResume, firstRunStep } from '../session/new';
+import { canvasResume, firstRunStep, tour } from '../session/new';
 import { launchCanvas } from '../session/s0';
 import { setProvider } from '../../data';
 import type { DataProvider, TeamPlan } from '../../data';
@@ -30,6 +30,7 @@ const controls: WindowControls = { attach: () => () => undefined } as unknown as
 const press = (sel: string): void => { document.querySelector<HTMLElement>(sel)?.click(); };
 const title = (): string => document.querySelector('#k7-setup-title')?.textContent ?? '';
 const open = (o: Parameters<typeof runFirstRun>[2] = {}): void => { void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, ...o }); };
+beforeEach(() => { tour.beat = 0; tour.done = true; });   /* the walk through Sessions is tested on its own (tour.test.ts) */
 beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); canvasResume.asked = false; canvasResume.later = false; });
 afterEach(() => { document.body.replaceChildren(); });
 
