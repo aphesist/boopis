@@ -688,7 +688,7 @@ pub fn desktop_copy(env: &HashMap<String, String>, os: Os, fs: &dyn Fs) -> bool 
 #[must_use]
 pub fn child_env() -> HashMap<String, String> {
     child_env_from(
-        std::env::vars_os()
+        crate::hermes::children::vars_os()
             .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?))),
     )
 }

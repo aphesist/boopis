@@ -88,7 +88,7 @@ pub fn in_admins(text: &str) -> bool {
 
 /// `whoami /groups`, or nothing where it cannot be read.
 pub async fn whoami() -> String {
-    tokio::process::Command::new("whoami")
+    crate::hermes::children::person_async(&mut tokio::process::Command::new("whoami"))
         .arg("/groups")
         .output()
         .await

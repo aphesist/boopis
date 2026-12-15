@@ -36,11 +36,13 @@ pub(in crate::places) async fn public_key(server: &Server) -> Result<String, Str
             if let Ok(text) = std::fs::read_to_string(format!("{path}.pub")) {
                 text
             } else {
-                let out = tokio::process::Command::new("ssh-keygen")
-                    .args(["-y", "-f", path])
-                    .stdin(std::process::Stdio::null())
-                    .output()
-                    .await;
+                let out = crate::hermes::children::person_async(&mut tokio::process::Command::new(
+                    "ssh-keygen",
+                ))
+                .args(["-y", "-f", path])
+                .stdin(std::process::Stdio::null())
+                .output()
+                .await;
                 match out {
                     Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
                     _ => return Err("The key file has no public half.".to_owned()),

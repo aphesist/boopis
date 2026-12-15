@@ -210,7 +210,7 @@ fn runs(name: &str) -> bool {
     {
         return ok;
     }
-    let ok = std::process::Command::new(name)
+    let ok = crate::hermes::children::person(&mut std::process::Command::new(name))
         .arg("--version")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -245,6 +245,7 @@ impl Installer for System {
     async fn run(&self, steps: &[Step]) -> Result<(), String> {
         for s in steps {
             let mut cmd = tokio::process::Command::new(&s.program);
+            crate::hermes::children::person_async(&mut cmd);
             cmd.args(&s.args)
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())

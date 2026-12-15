@@ -82,14 +82,15 @@ impl Forwarder for OpenSshForward {
         if std::fs::symlink_metadata(sock).is_ok() {
             return Err("Something is on the forward's socket already.".to_owned());
         }
-        let mut child = tokio::process::Command::new("ssh")
-            .args(args)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|_| "This computer has no ssh.".to_owned())?;
+        let mut child =
+            crate::hermes::children::person_async(&mut tokio::process::Command::new("ssh"))
+                .args(args)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::piped())
+                .kill_on_drop(true)
+                .spawn()
+                .map_err(|_| "This computer has no ssh.".to_owned())?;
         let deadline = tokio::time::Instant::now() + READY;
         loop {
             if let Ok(Some(status)) = child.try_wait() {

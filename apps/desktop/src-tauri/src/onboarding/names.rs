@@ -56,6 +56,7 @@ pub fn from_passwd(text: &str, uid: u32) -> Option<Names> {
 /// What a program prints, when it answers in time with success.
 async fn output(program: &str, args: &[&str]) -> Option<String> {
     let mut cmd = tokio::process::Command::new(program);
+    crate::hermes::children::person_async(&mut cmd);
     cmd.args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())

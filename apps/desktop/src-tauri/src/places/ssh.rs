@@ -116,6 +116,7 @@ async fn run(
     wait: Duration,
 ) -> Result<std::process::Output, String> {
     let mut cmd = tokio::process::Command::new(program);
+    crate::hermes::children::person_async(&mut cmd);
     cmd.args(args)
         .stdin(std::process::Stdio::null())
         .kill_on_drop(true);

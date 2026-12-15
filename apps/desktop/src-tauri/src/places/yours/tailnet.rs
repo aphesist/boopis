@@ -67,13 +67,14 @@ pub fn parse(text: &str) -> Vec<Name> {
 /// The names now, through the command called `program` (`tailscale`); none when it is not there, does not answer in time, fails or
 /// prints more than it should.
 pub async fn read_with(program: &str) -> Vec<Name> {
-    let Ok(mut child) = tokio::process::Command::new(program)
-        .args(["status", "--json"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .spawn()
+    let Ok(mut child) =
+        crate::hermes::children::person_async(&mut tokio::process::Command::new(program))
+            .args(["status", "--json"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
     else {
         return Vec::new();
     };

@@ -60,7 +60,7 @@ impl Places {
 }
 
 /// In the app: the bots that wait for a place that takes bots now go there; for a container whose runtime answers without its
-/// image, the image is fetched first and its `ready` comes back here. Nothing waits: nothing is done.
+/// image, the image is fetched first and its `ready` comes back here; one that does not answer is looked at again by itself.
 pub async fn settle(state: &crate::commands::AppState) {
     let root = state.supervisor.environment().hermes_root();
     let record = Record::load(&root);
@@ -75,6 +75,9 @@ pub async fn settle(state: &crate::commands::AppState) {
         if !state.places.takes_bots_now(&root, &place).await {
             if place == CONTAINER && state.places.container().await.answers() {
                 let _ = state.places.prepare_container().await;
+            } else if place == CONTAINER {
+                // a runtime that is there but stopped, or not there yet: it is looked at again by itself
+                super::look_again::start(state.places.clone(), root.clone());
             }
             continue;
         }

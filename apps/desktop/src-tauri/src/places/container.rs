@@ -156,6 +156,7 @@ pub struct System;
 
 async fn status(program: &str, args: &[&str]) -> bool {
     let mut cmd = tokio::process::Command::new(program);
+    crate::hermes::children::person_async(&mut cmd);
     cmd.args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -209,14 +210,15 @@ impl Containers for System {
         image: &str,
         progress: &(dyn Fn(u64, Option<u64>) + Send + Sync),
     ) -> Result<(), String> {
-        let mut child = tokio::process::Command::new(&rt.program)
-            .args(["pull", image])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|e| e.to_string())?;
+        let mut child =
+            crate::hermes::children::person_async(&mut tokio::process::Command::new(&rt.program))
+                .args(["pull", image])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .kill_on_drop(true)
+                .spawn()
+                .map_err(|e| e.to_string())?;
         let mut layers = Layers::default();
         let read = async {
             let (Some(out), Some(err)) = (child.stdout.take(), child.stderr.take()) else {

@@ -159,3 +159,80 @@ async fn a_bot_that_cannot_move_keeps_working_where_it_did_and_it_is_reported() 
     .await;
     assert_eq!(done.moved, ["kai"]);
 }
+
+mod looking_again {
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    use super::*;
+    use crate::places::adopt::look_again::{FIRST, LONGEST, LOOKS, look_again};
+
+    /// A sleep that does not wait and runs `then` after each wait.
+    fn sleeps(then: impl Fn(usize) + Send + Sync) -> impl Fn(Duration) -> std::future::Ready<()> {
+        let n = Mutex::new(0);
+        move |_| {
+            let mut n = n.lock().unwrap();
+            *n += 1;
+            then(*n);
+            std::future::ready(())
+        }
+    }
+
+    #[tokio::test]
+    async fn starting_the_runtime_is_enough_the_bots_follow_by_themselves() {
+        let f = fixture_with(FakeContainers::new(Detected::Stopped(docker())));
+        choose_container(&f.root);
+        adopt_default(&f.engine, &f.layout, &*f.containers, "kai").await;
+        let containers = f.containers.clone();
+        // the person starts Docker before the third look
+        let waits = look_again(
+            &f.places,
+            &f.root,
+            &|| true,
+            sleeps(move |n| {
+                if n == 3 {
+                    *containers.found.lock().unwrap() = Detected::Ready(docker());
+                }
+            }),
+        )
+        .await;
+        assert_eq!(waits, [FIRST, FIRST * 2, FIRST * 4], "the waits double");
+        // the look that found it answering started the download (the stand-in finishes it at once)
+        for _ in 0..50 {
+            if *f.containers.image.lock().unwrap() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(
+            *f.containers.image.lock().unwrap(),
+            "the image was not fetched"
+        );
+        assert!(f.places.takes_bots_now(&f.root, CONTAINER).await);
+    }
+
+    #[tokio::test]
+    async fn it_stops_when_nobody_waits_or_the_app_goes_and_its_waits_stay_calm() {
+        let f = fixture_with(FakeContainers::new(Detected::Stopped(docker())));
+        choose_container(&f.root);
+        // nobody waits: one look and it is done
+        assert_eq!(
+            look_again(&f.places, &f.root, &|| true, sleeps(|_| {})).await,
+            [FIRST]
+        );
+        adopt_default(&f.engine, &f.layout, &*f.containers, "kai").await;
+        assert_eq!(
+            look_again(&f.places, &f.root, &|| false, sleeps(|_| {})).await,
+            [FIRST]
+        );
+        // a runtime that never comes: bounded, never sooner than the first wait, never longer than the longest
+        let waits = look_again(&f.places, &f.root, &|| true, sleeps(|_| {})).await;
+        assert_eq!(waits.len(), LOOKS as usize);
+        assert!(waits.iter().all(|w| *w >= FIRST && *w <= LONGEST));
+        assert_eq!(*waits.last().unwrap(), LONGEST);
+        assert_eq!(
+            Record::load(&f.root).bots["kai"].waiting.as_deref(),
+            Some(CONTAINER)
+        );
+    }
+}

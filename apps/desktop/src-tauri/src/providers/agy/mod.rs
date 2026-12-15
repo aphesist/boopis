@@ -314,9 +314,10 @@ impl SystemAgy {
     /// A look with the host's own environment, cleaned as the launcher cleans it, and a 20 second limit per command.
     #[must_use]
     pub fn new() -> Self {
-        Self::with_env(child_env_from(std::env::vars_os().filter_map(|(k, v)| {
-            Some((k.into_string().ok()?, v.into_string().ok()?))
-        })))
+        Self::with_env(child_env_from(
+            crate::hermes::children::vars_os()
+                .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?))),
+        ))
     }
 
     /// A look with exactly `env` (tests).
