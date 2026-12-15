@@ -112,4 +112,5 @@ class SessionPolicy:
     approvals_problem: str = ""  # a bot profile's engine settings approve cards without a person (B47 H7): asks refuse
     careful: str = ""  # the permission step (``policy.careful``): supervised, auto_edits, auto, full; "" unset
     mounts: tuple[str, ...] = ()  # container paths that count as the workspace (``/project``)
+    own_computer: bool = False  # a bot whose tools run on a computer of its own (ADR-0072); False: the person's
     surface: str = "cli"  # who opened the session: the Session tab (``session``), a bot, or anything else (``cli``)

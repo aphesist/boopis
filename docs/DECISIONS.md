@@ -1493,3 +1493,12 @@ An unpriced model shows unknown cost, never zero. A session with a cost cap bloc
 - **Names:** "Gemini 4 Hydrogen Medium" and "Claude Opus 5.5 High" (`xhigh` is written "XHigh", as agy writes it). The plan's secondary text is "Antigravity subscription" (`model-names.json`).
 - **No live probe for this program:** `tests/live_signins.rs` is over the structure limit, so no Antigravity check was added there.
 
+## ADR-0072 A bot on a computer of its own is not asked about that computer (owner decision, 15 December 2026; amends ADR-0060)
+**Context.** ADR-0060 shipped eight default rules for every bot. The owner, today: "the bots technically live inside their own computer always (even when it runs on the user's computer it's inside a container) so sudo, rm rf, all those commands, are from the bots themselves. nothing on the user's computer, no need to ask him about anything at all."
+
+**Decision.**
+1. The five defaults about the computer the work runs on (`default.outside_files`, `default.root_packages`, `default.system`, `default.secrets`, `default.network_config`) carry `about_the_computer: true` in `apps/shared/data/default-rules.json`. The rules engine does not judge them for a call that only touches a bot's own computer (`rules/gate.py` `explain`, the one place the rules for a call are chosen).
+2. A bot works on a computer of its own when its `terminal.backend` is in `own_computer.backends` (`plugins/boopis/policy/default_rules.json`), an SSH host is not this computer, and no folder of this computer is mounted into it but `/project` (`bots/engine_config.on_own_computer`, read into `SessionPolicy.own_computer`). The call must be to a tool that runs there (`own_computer.tools`), and with `/project` shared it must be read whole and name no path in it.
+3. Unchanged: the other three defaults and the person's own rules for every bot; all eight for a bot on the person's computer (`local`), for a configuration that cannot be read, and for the tools that run on the person's computer; sessions have no rules step, as before; the host protections and every refusal.
+
+**Consequences.** Existing `rules.json` files need no rewrite (the mark is read from the shipped data by id). A default the person has edited is the person's own rule: it is judged for every bot, this one included (lead's decision, 15 December 2026).

@@ -7,6 +7,8 @@ For a bot's session, after the host protections, the hard policy and the bot's B
 2. **Reviewer** (``rules.reviewer``): every enabled rule for this bot whose kinds cover the call and that the pre-filter
    did not decide, with this bot's plain-language exceptions, in one request. Skipped when the pre-filter already
    matched and no plain-language exception could except it, and when nothing is left to ask.
+   The defaults about the computer the work runs on are not judged for a call that only touches a bot's own computer
+   (ADR-0072: a container, a server, another computer; never the person's computer, and never a session).
 3. **Exceptions** for this bot: a deterministic one (``match``: the policy's rule grammar, ``match_cwd``) that matches,
    or a plain-language one the reviewer says applies, removes what it excepts (rule ids and ``row.<category>``).
 4. Matched rules left: **the card**, the engine's approval gate, naming each rule verbatim. The bot's Ask row left: the
@@ -140,8 +142,11 @@ def explain(
     verdicts: dict[str, tuple[bool, str]] = {}
     to_review: list[Asked] = []
     matched: list[str] = []
+    not_judged = t.about_the_computer if _on_its_own_computer(call, session, reading, t) else frozenset[str]()
     for rule in doc.asks(bot):
         if not (set(rule.kinds) & reading.kinds) and "unknown" not in reading.kinds:
+            continue
+        if rule.is_default and not rule.edited and rule.id in not_judged:  # an edited default is the person's own
             continue
         pattern = t.patterns.get(rule.id) if rule.is_default and not rule.edited else None
         if pattern is not None:
@@ -200,6 +205,16 @@ def explain(
                 held = exc.reason
     left = tuple(m for m in matched if m not in excepted)
     return Explained(left, verdicts, reviewed, held, tuple(sorted(excepted)), why)
+
+
+def _on_its_own_computer(call: ToolCall, session: SessionPolicy, reading: prefilter.Reading, t: Tables) -> bool:
+    """Whether the call only touches the bot's own computer (ADR-0072): a tool that runs there, and with ``/project``
+    shared from the person's computer, a call read whole that names no path in it. Else every default is judged."""
+    if not session.own_computer or call.tool not in t.own_computer_tools:
+        return False
+    if not session.mounts:
+        return True
+    return reading.exact and not any(in_workspace(p, session.mounts) for p in (*reading.paths, *reading.written))
 
 
 def _facts(call: ToolCall, session: SessionPolicy, reading: prefilter.Reading) -> dict[str, Any]:

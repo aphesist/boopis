@@ -15,7 +15,10 @@
     "Not listed (the engine's plugin admission scan refuses a plugin whose files name them, B47 report): the filesystem formatters",
     "and netcat's listen mode. Naming a raw disk device in any call asks (default.system `paths`); a listener is left to the reviewer",
     "only on an opaque call. inert: calls never reviewed. summaries: the card's first words per tool (the B40 words). reviewer: the timeout, the cache",
-    "and the standard check the cheapest model is ranked by (2,000 tokens in, 200 out)."
+    "and the standard check the cheapest model is ranked by (2,000 tokens in, 200 out). own_computer (ADR-0072): the engine",
+    "backends (`terminal.backend`) whose tools run on a computer of the bot's own, and the tools that run there; for such a",
+    "bot's call to one of those tools, the defaults marked `about_the_computer` are not judged. `local`, an unreadable config,",
+    "any other backend and any other tool: every rule is (fail closed)."
   ],
   "call_kinds": {
     "reads": ["read_file", "search_files", "pack"],
@@ -142,5 +145,9 @@
     "max_action": 12000,
     "check_tokens": {"input": 2000, "output": 200}
   },
-  "draft": {"keep_s": 600, "max_pending": 64, "max_text": 200}
+  "draft": {"keep_s": 600, "max_pending": 64, "max_text": 200},
+  "own_computer": {
+    "backends": ["docker", "modal", "managed_modal", "daytona", "vercel_sandbox", "ssh"],
+    "tools": ["terminal", "process_manage", "execute_code", "read_file", "write_file", "patch", "search_files"]
+  }
 }
