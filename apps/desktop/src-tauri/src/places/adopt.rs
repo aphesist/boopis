@@ -1,6 +1,6 @@
 //! Where a bot made just now works.
 
-use super::{Assignment, CONTAINER, HERE, Record, assign, container};
+use super::{Assignment, CONTAINER, HERE, Record, Server, assign, container};
 
 mod moves;
 use crate::bots::{Engine, Layout};
@@ -28,7 +28,7 @@ pub async fn adopt_default(
     let ready = match want.as_str() {
         HERE => true,
         CONTAINER => runtime,
-        id => record.server(id).is_some_and(|s| s.state() == "ok"),
+        id => record.server(id).is_some_and(Server::takes_bots),
     };
     if !ready {
         tracing::info!(bot = %name, place = %want, "a new bot works on this computer: its place was not ready");

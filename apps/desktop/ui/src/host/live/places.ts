@@ -55,6 +55,7 @@ export function placeFrom(v: unknown): Place | null {
   for (const [k, f] of [['runtime', 'runtime'], ['installs', 'installs'], ['page', 'page']] as const) { const v = str(o[k]); if (v) p[f] = v; }
   if (o['engine'] === true) p.engine = true;
   if (o['yours'] === true) p.yours = true;
+  if (o['unfinished'] === true) p.unfinished = true;
   if (typeof o['awake'] === 'boolean') p.awake = o['awake'];
   if (typeof o['can_wake'] === 'boolean') p.canWake = o['can_wake'];
   if (o['power'] === 'awake' || o['power'] === 'asleep' || o['power'] === 'off') p.power = o['power'];

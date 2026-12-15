@@ -221,10 +221,8 @@ pub async fn bot_use_default(
     let root = state.supervisor.environment().hermes_root();
     let want = state.places.effective_default(&root).await;
     state.places.ready_for(&root, &want).await?;
-    state
-        .bots
-        .set_place(&bots_layout(&state), &name, &want)
-        .await?;
+    // the same way as any move: a server that runs bots takes it whole, and one it runs comes home first
+    super::commands_carry::put_bot(&state, &root, &name, &want).await?;
     crate::places::follow(&root, &name)?;
     Ok(Json(state.places.bot_state(&root, &name).await))
 }

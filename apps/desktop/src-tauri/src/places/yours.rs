@@ -218,6 +218,7 @@ impl Places {
                 }),
                 at: Some(super::now()),
             }),
+            unfinished: false,
         };
         Record::update(root, |r| {
             r.servers.push(server);

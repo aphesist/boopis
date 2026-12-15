@@ -49,10 +49,19 @@ impl Places {
     /// ask [V `_VALID_MODES`]) pass, as the exact JSON strings. Anything else, or a value that cannot be read, refuses.
     pub async fn tunnel_guard(&self, root: &std::path::Path, id: &str) -> Result<()> {
         let server = Self::tunnel_server(root, id)?;
+        self.approvals_ask(root, &server).await
+    }
+
+    /// The H7 check of [`Places::tunnel_guard`] for `server` as it is given (a join checks it before it is recorded).
+    pub(in crate::places) async fn approvals_ask(
+        &self,
+        root: &std::path::Path,
+        server: &crate::places::Server,
+    ) -> Result<()> {
         let mut random = [0_u8; 8];
         getrandom::fill(&mut random).map_err(|e| gone(&e.to_string()))?;
         let mark = format!("boopis-{}", hex::encode(random));
-        let args = config_args(&server, &known_hosts(root), "approvals.mode", &mark);
+        let args = config_args(server, &known_hosts(root), "approvals.mode", &mark);
         let lines = std::sync::Mutex::new(Vec::<String>::new());
         let on_line = |t: &str| {
             if let Ok(mut l) = lines.lock() {

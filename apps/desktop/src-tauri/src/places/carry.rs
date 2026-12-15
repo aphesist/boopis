@@ -38,6 +38,120 @@ fn exists() -> Error {
     )
 }
 
+/// The `terminal` keys that name this computer or the place the bot works on here: they do not go to a server.
+const HERE_ONLY: &[&str] = &[
+    "cwd",
+    "docker_volumes",
+    "docker_image",
+    "backend",
+    "ssh_host",
+    "ssh_user",
+    "ssh_port",
+    "ssh_key",
+];
+
+/// The bot's `config.yaml` for the server: its folders and place here dropped, and on a server boopis set up (`docker`) a
+/// container of its own there. `None` when the text is not a YAML mapping (the move is refused rather than send it as it is).
+#[must_use]
+pub fn for_server(text: &str, docker: bool) -> Option<String> {
+    use serde_norway::Value as Y;
+    let mut root: Y = if text.trim().is_empty() {
+        Y::Mapping(serde_norway::Mapping::new())
+    } else {
+        serde_norway::from_str(text).ok()?
+    };
+    let map = root.as_mapping_mut()?;
+    let key = Y::String("terminal".to_owned());
+    if !map.get(&key).is_none_or(|t| t.is_mapping() || t.is_null()) {
+        return None;
+    }
+    let mut terminal = match map.remove(&key) {
+        Some(Y::Mapping(t)) => t,
+        _ => serde_norway::Mapping::new(),
+    };
+    for k in HERE_ONLY {
+        terminal.remove(Y::String((*k).to_owned()));
+    }
+    if docker {
+        terminal.insert(
+            Y::String("backend".to_owned()),
+            Y::String("docker".to_owned()),
+        );
+        terminal.insert(
+            Y::String("docker_image".to_owned()),
+            Y::String(super::IMAGE.to_owned()),
+        );
+    }
+    if !terminal.is_empty() {
+        map.insert(key, Y::Mapping(terminal));
+    }
+    serde_norway::to_string(&root).ok()
+}
+
+/// `terminal.cwd` of a bot's `config.yaml`, when it names a folder (not the engine's `.`, `auto` or `cwd`).
+#[must_use]
+pub fn cwd_of(text: &str) -> Option<String> {
+    let root: serde_norway::Value = serde_norway::from_str(text).ok()?;
+    root.get("terminal")?
+        .get("cwd")?
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !matches!(*s, "." | "auto" | "cwd"))
+        .map(str::to_owned)
+}
+
+/// The providers a `config.yaml` names exactly: `model.provider`, `fallback_providers`, `auxiliary.<task>.provider` and the
+/// ladder's tiers (`provider/model`). A name anywhere else (inside a model's slug, a comment) is not a provider of the bot.
+#[must_use]
+pub fn providers_of(text: &str) -> std::collections::BTreeSet<String> {
+    use serde_norway::Value as Y;
+    let mut out = std::collections::BTreeSet::new();
+    let Ok(root) = serde_norway::from_str::<Y>(text) else {
+        return out;
+    };
+    let mut put = |v: Option<&Y>| {
+        if let Some(s) = v
+            .and_then(Y::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            out.insert(s.to_owned());
+        }
+    };
+    put(root.get("model").and_then(|m| m.get("provider")));
+    if let Some(list) = root.get("fallback_providers").and_then(Y::as_sequence) {
+        for f in list {
+            if f.is_string() {
+                put(Some(f));
+            } else {
+                put(f.get("provider"));
+            }
+        }
+    }
+    if let Some(aux) = root.get("auxiliary").and_then(Y::as_mapping) {
+        for (_, task) in aux {
+            put(task.get("provider"));
+        }
+    }
+    let tiers = root
+        .get("plugins")
+        .and_then(|p| p.get("entries"))
+        .and_then(|e| e.get("boopis"))
+        .and_then(|b| b.get("settings"))
+        .and_then(|s| s.get("ladder"))
+        .and_then(|l| l.get("tiers"))
+        .and_then(Y::as_sequence);
+    for tier in tiers.into_iter().flatten() {
+        let provider = tier
+            .get("model")
+            .and_then(Y::as_str)
+            .and_then(|m| m.split_once('/'))
+            .map(|(p, _)| Y::String(p.to_owned()));
+        put(provider.as_ref());
+    }
+    out
+}
+
 fn collect(dir: &Path, rel: &str, out: &mut Vec<(String, bool)>) -> std::io::Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
@@ -65,6 +179,16 @@ fn collect(dir: &Path, rel: &str, out: &mut Vec<(String, bool)>) -> std::io::Res
 /// `dir` as a tar with its manifest (`sha256  path` for every file) and `env` as a `.env` of mode 0600, in sorted order.
 #[allow(clippy::missing_errors_doc)] // the I/O error of a file that cannot be read, or a folder that is too big
 pub fn profile_tar(dir: &Path, env: &[u8]) -> std::io::Result<Zeroizing<Vec<u8>>> {
+    profile_tar_with(dir, env, None)
+}
+
+/// [`profile_tar`] with `config` in place of the folder's `config.yaml` (the server's copy, [`for_server`]).
+#[allow(clippy::missing_errors_doc)] // as `profile_tar`
+pub fn profile_tar_with(
+    dir: &Path,
+    env: &[u8],
+    config: Option<&[u8]>,
+) -> std::io::Result<Zeroizing<Vec<u8>>> {
     let mut entries = Vec::new();
     collect(dir, "", &mut entries)?;
     entries.sort();
@@ -88,7 +212,10 @@ pub fn profile_tar(dir: &Path, env: &[u8]) -> std::io::Result<Zeroizing<Vec<u8>>
             h.set_mtime(0);
             tar.append_data(&mut h, rel, std::io::empty())?;
         } else {
-            let bytes = std::fs::read(dir.join(rel))?;
+            let bytes = match config {
+                Some(c) if rel == "config.yaml" => c.to_vec(),
+                _ => std::fs::read(dir.join(rel))?,
+            };
             total += bytes.len();
             if total > MAX_BYTES {
                 return Err(std::io::Error::other("The bot is too big to move."));
@@ -167,11 +294,21 @@ impl Places {
     ) -> Result<()> {
         let server = Self::carrier(root, id)?;
         self.restore_keys(root).await;
+        let docker = server.set_up.as_ref().is_some_and(|u| u.own);
+        let text = match std::fs::read_to_string(home.join("config.yaml")) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(Error::Io(e.to_string())),
+        };
+        let config = for_server(&text, docker)
+            .ok_or_else(|| refused("The bot's settings could not be read."))?;
         let dir = home.to_owned();
-        let tar = tokio::task::spawn_blocking(move || profile_tar(&dir, &env))
-            .await
-            .map_err(|e| crate::error::joined(&e))?
-            .map_err(|e| Error::Io(e.to_string()))?;
+        let tar = tokio::task::spawn_blocking(move || {
+            profile_tar_with(&dir, &env, Some(config.as_bytes()))
+        })
+        .await
+        .map_err(|e| crate::error::joined(&e))?
+        .map_err(|e| Error::Io(e.to_string()))?;
         let sha = hex::encode(Sha256::digest(&tar[..]));
         let args = ssh_args(&server, &known_hosts(root), &arrive_script(name, &sha));
         let done = self.remote.run(&args, &tar, LONG, &|_| {}).await;

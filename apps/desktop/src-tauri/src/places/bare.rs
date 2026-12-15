@@ -57,6 +57,7 @@ impl Places {
             tested: None,
             set_up: None,
             paired: None,
+            unfinished: false,
         };
         let state = server.state();
         Record::update(root, |r| {

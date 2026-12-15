@@ -37,6 +37,7 @@ fn the_ssh_arguments_pin_the_host_key_and_forward_nothing() {
         tested: None,
         set_up: None,
         paired: None,
+        unfinished: false,
     };
     let kh = Path::new("/kh");
     let sha = args::sha256(b"x");
@@ -251,6 +252,7 @@ fn the_argv_the_e2e_runs_is_the_one_built_here() {
         tested: None,
         set_up: None,
         paired: None,
+        unfinished: false,
     };
     let kh = Path::new("/kh/known_hosts");
     let sha = "0".repeat(64);

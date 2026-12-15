@@ -102,6 +102,7 @@ fn the_argv_the_e2e_runs_is_the_one_built_here() {
         tested: None,
         set_up: None,
         paired: None,
+        unfinished: false,
     };
     let kh = Path::new("/kh/known_hosts");
     let d = tempfile::tempdir().unwrap();
@@ -137,4 +138,240 @@ fn the_argv_the_e2e_runs_is_the_one_built_here() {
         text,
         "run with HX_UPDATE_FIXTURES=1 to refresh {path}"
     );
+}
+
+fn server(id: &str, set_up: bool, paired: bool) -> Server {
+    Server {
+        id: id.into(),
+        name: id.into(),
+        host: "box.invalid".into(),
+        port: 22,
+        user: "kai".into(),
+        key: Key::File {
+            path: "/keys/id".into(),
+        },
+        folder: "~".into(),
+        trusted: vec![],
+        seen: vec![],
+        tested: None,
+        set_up: set_up.then(|| SetUp {
+            engine: "existing".into(),
+            plugin: None,
+            at: "2026-12-14T00:00:00Z".into(),
+            own: false,
+            login_user: None,
+            held_before: None,
+        }),
+        paired: paired.then(|| crate::places::yours::Paired {
+            os: "linux".into(),
+            mac: None,
+            broadcast: None,
+            gateway: None,
+            addresses: vec![],
+            tag: "t".into(),
+            relay: None,
+            at: None,
+        }),
+        unfinished: false,
+    }
+}
+
+fn on(record: &mut Record, bot: &str, place: &str) {
+    record.bots.insert(
+        bot.into(),
+        Assignment {
+            place: place.into(),
+            ..Assignment::default()
+        },
+    );
+}
+
+#[test]
+fn a_computer_of_yours_takes_and_gives_back_a_bot_by_its_configuration_and_only_a_set_up_server_takes_it_whole()
+ {
+    use crate::places::commands_carry::{Route, route};
+    let mut r = Record::default();
+    r.servers.push(server("server-laptop", false, true));
+    r.servers.push(server("server-vps", true, false));
+    r.servers.push(server("server-other", true, false));
+    // to a lent computer, from here or from the container: its configuration, as at b14a378f
+    on(&mut r, "kai", HERE);
+    assert_eq!(route(&r, "kai", "server-laptop"), Route::Place);
+    on(&mut r, "kai", CONTAINER);
+    assert_eq!(route(&r, "kai", "server-laptop"), Route::Place);
+    // back from it: its configuration again, never a bring home from a computer that holds no copy
+    on(&mut r, "kai", "server-laptop");
+    assert_eq!(route(&r, "kai", HERE), Route::Place);
+    assert_eq!(route(&r, "kai", CONTAINER), Route::Place);
+    // from a lent computer to a set-up server: sent whole
+    assert_eq!(route(&r, "kai", "server-vps"), Route::Carry);
+    // from a set-up server: home first, then placed here or on the lent computer, or sent to another server
+    on(&mut r, "kai", "server-vps");
+    assert_eq!(route(&r, "kai", "server-vps"), Route::Stay);
+    assert_eq!(route(&r, "kai", HERE), Route::Home("server-vps".into()));
+    assert_eq!(
+        route(&r, "kai", "server-laptop"),
+        Route::Home("server-vps".into())
+    );
+    assert_eq!(
+        route(&r, "kai", "server-other"),
+        Route::HomeThenCarry("server-vps".into())
+    );
+    // a bot with no record works here
+    assert_eq!(route(&r, "new", "server-laptop"), Route::Place);
+    assert_eq!(route(&r, "new", "server-vps"), Route::Carry);
+}
+
+#[test]
+fn a_carried_bot_keeps_the_name_of_its_archived_copy_and_its_folders_here() {
+    use crate::places::commands_carry::carried;
+    // the plugin numbered the archive: that is the name the way home restores
+    let named = crate::bots::engine::archived_as(
+        &json!({"name": "archived--kai-2", "path": "/x", "was": "kai"}),
+        "kai",
+    );
+    assert_eq!(named, "archived--kai-2");
+    for bad in [
+        json!({}),
+        json!({"name": "kai"}),
+        json!({"name": "archived--../x"}),
+    ] {
+        assert_eq!(
+            crate::bots::engine::archived_as(&bad, "kai"),
+            "archived--kai"
+        );
+    }
+    let config = "terminal:\n  backend: docker\n  cwd: /home/ana/work\n  docker_volumes: ['/home/ana/site:/project']\n";
+    let was = Assignment {
+        place: CONTAINER.into(),
+        project: Some("/home/ana/site".into()),
+        follows_default: true,
+        ..Assignment::default()
+    };
+    let a = carried(&was, config, "server-vps", named.clone());
+    assert_eq!(a.place, "server-vps");
+    assert_eq!(a.archived.as_deref(), Some("archived--kai-2"));
+    assert_eq!(a.project.as_deref(), Some("/home/ana/site"));
+    assert_eq!(a.local_cwd.as_deref(), Some("/home/ana/work"));
+    assert!(!a.landed);
+    // from a lent computer the configuration's folder is that computer's: the one kept from here is the one that comes back
+    let was = Assignment {
+        place: "server-laptop".into(),
+        local_cwd: Some("/home/ana/here".into()),
+        ..Assignment::default()
+    };
+    let config = "terminal:\n  backend: ssh\n  cwd: '~'\n";
+    assert_eq!(
+        carried(&was, config, "server-vps", named)
+            .local_cwd
+            .as_deref(),
+        Some("/home/ana/here")
+    );
+    // the record of an earlier build reads as it was
+    let old: Record =
+        serde_json::from_str(r#"{"version":2,"bots":{"kai":{"place":"server-vps"}}}"#).unwrap();
+    assert_eq!(old.bots["kai"].archived, None);
+    assert!(!old.bots["kai"].landed);
+}
+
+#[test]
+fn the_server_gets_no_folder_of_this_computer_and_a_set_up_server_gives_each_bot_a_container() {
+    use crate::places::carry::{cwd_of, for_server};
+    let config = "model:\n  provider: openrouter\nterminal:\n  backend: docker\n  docker_image: x\n  cwd: /home/ana/work\n  docker_volumes:\n  - /home/ana/site:/project\n  timeout: 60\n";
+    let own = for_server(config, true).unwrap();
+    for gone in ["/home/ana", "/project", "docker_image: x"] {
+        assert!(!own.contains(gone), "{gone} in {own}");
+    }
+    let read: serde_norway::Value = serde_norway::from_str(&own).unwrap();
+    assert_eq!(read["terminal"]["backend"].as_str(), Some("docker"));
+    assert_eq!(read["terminal"]["docker_image"].as_str(), Some(IMAGE));
+    assert_eq!(read["terminal"]["timeout"].as_u64(), Some(60));
+    assert_eq!(read["model"]["provider"].as_str(), Some("openrouter"));
+    assert_eq!(cwd_of(&own), None);
+    // a joined engine keeps its own way of running bots
+    let joined = for_server(
+        "terminal:\n  backend: ssh\n  ssh_host: laptop\n  ssh_key: /k\n  cwd: /w\n",
+        false,
+    )
+    .unwrap();
+    assert!(!joined.contains("terminal"), "{joined}");
+    // settings that are not a mapping are not sent as they are
+    assert_eq!(for_server("- a\n- b\n", true), None);
+    assert_eq!(for_server("terminal: 3\n", true), None);
+    assert!(for_server("", true).unwrap().contains("docker"));
+    // and the tar carries the server's copy, checked by the manifest
+    let d = tempfile::tempdir().unwrap();
+    profile(d.path());
+    std::fs::write(d.path().join("config.yaml"), config).unwrap();
+    let tar = crate::places::carry::profile_tar_with(d.path(), b"", Some(own.as_bytes())).unwrap();
+    let mut a = tar::Archive::new(&tar[..]);
+    let mut seen = String::new();
+    let mut manifest = String::new();
+    for e in a.entries().unwrap() {
+        let mut e = e.unwrap();
+        let p = e.path().unwrap().to_string_lossy().into_owned();
+        if p == "config.yaml" {
+            std::io::Read::read_to_string(&mut e, &mut seen).unwrap();
+        } else if p == ".boopis-manifest" {
+            std::io::Read::read_to_string(&mut e, &mut manifest).unwrap();
+        }
+    }
+    assert_eq!(seen, own);
+    let sha = hex::encode(<sha2::Sha256 as sha2::Digest>::digest(own.as_bytes()));
+    assert!(
+        manifest.contains(&format!("{sha}  config.yaml")),
+        "{manifest}"
+    );
+}
+
+#[test]
+fn only_the_providers_the_configuration_names_send_their_keys() {
+    use crate::places::carry::providers_of;
+    let config = "model:\n  provider: openrouter\n  default: anthropic/claude-sonnet-4\nfallback_providers:\n- provider: xai\n  model: grok-4\n- deepseek\nauxiliary:\n  vision:\n    provider: gemini\n# openai is in a comment\nplugins:\n  entries:\n    boopis:\n      settings:\n        ladder:\n          tiers:\n          - name: low\n            model: mistral/small\n";
+    let got: Vec<String> = providers_of(config).into_iter().collect();
+    assert_eq!(got, ["deepseek", "gemini", "mistral", "openrouter", "xai"]);
+    // a slug that holds a provider's name is not that provider
+    let slug = "model:\n  provider: openrouter\n  default: anthropic/claude-sonnet-4\n";
+    let got = providers_of(slug);
+    assert!(!got.contains("anthropic"), "{got:?}");
+    assert!(providers_of("not: [yaml").is_empty());
+}
+
+#[tokio::test]
+async fn a_move_waits_for_the_conversation_to_end_and_refuses_when_it_cannot_tell() {
+    use crate::places::commands_carry::{running_in, wait_quiet};
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::time::Duration;
+    let asked = AtomicU32::new(0);
+    let busy_twice = || {
+        let n = asked.fetch_add(1, Ordering::SeqCst);
+        async move { Ok(n < 2) }
+    };
+    wait_quiet(
+        busy_twice,
+        Duration::from_millis(50),
+        Duration::from_millis(1),
+    )
+    .await
+    .unwrap();
+    assert_eq!(asked.load(Ordering::SeqCst), 3);
+    let always = || async { Ok(true) };
+    let e = wait_quiet(always, Duration::from_millis(3), Duration::from_millis(1))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "hx.places.refused");
+    let cannot = || async { Err(crate::error::Error::Unavailable("down".into())) };
+    assert!(
+        wait_quiet(cannot, Duration::from_secs(1), Duration::from_millis(1))
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        running_in(
+            &json!({"sessions": [{"id": "a", "running": false}, {"id": "b", "running": true}]})
+        ),
+        Some(true)
+    );
+    assert_eq!(running_in(&json!({"sessions": [{"id": "a"}]})), Some(false));
+    assert_eq!(running_in(&json!({"error": "x"})), None);
 }

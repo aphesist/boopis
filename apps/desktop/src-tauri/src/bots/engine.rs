@@ -344,14 +344,15 @@ impl Service {
         super::release(self.engine.as_ref(), root, name).await
     }
 
-    /// Archive the bot `name` (the plugin's `bots.archive`: it can be restored) and let it go from the root's groups.
-    #[allow(clippy::missing_errors_doc)] // the engine's
-    pub async fn archive(&self, root: &Path, name: &str) -> Result<()> {
+    /// Archive the bot `name` (the plugin's `bots.archive`: it can be restored) and let it go from the root's groups. Returns
+    /// the name the archived copy has now (`archived--<name>`, numbered by the plugin when that is taken).
+    #[allow(clippy::missing_errors_doc)] // the engine's; `Config` when the plugin does not say what it became
+    pub async fn archive(&self, root: &Path, name: &str) -> Result<String> {
         let _one = self.lock.lock().await;
         let params = serde_json::json!({"name": name, "paused_jobs": []});
-        self.engine.call(root, "bots.archive", params).await?;
+        let done = self.engine.call(root, "bots.archive", params).await?;
         super::release(self.engine.as_ref(), root, name).await?;
-        Ok(())
+        Ok(archived_as(&done, name))
     }
 
     /// Bring the archived bot `name` back (the plugin's `bots.restore`).
@@ -424,4 +425,14 @@ impl Service {
             }
         });
     }
+}
+
+/// The name an archived bot has now, as the plugin's `bots.archive` answered it; `archived--<name>` when the answer names none
+/// that is an archived name (the bot is archived by then, so the move goes on with the plugin's own rule).
+#[must_use]
+pub fn archived_as(done: &Value, name: &str) -> String {
+    done.get("name")
+        .and_then(Value::as_str)
+        .filter(|n| n.starts_with(super::ARCHIVE_PREFIX) && super::check_name(n).is_ok())
+        .map_or_else(|| format!("{}{name}", super::ARCHIVE_PREFIX), str::to_owned)
 }

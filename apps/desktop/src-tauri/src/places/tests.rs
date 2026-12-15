@@ -351,6 +351,7 @@ fn the_test_logs_in_like_the_engine_against_the_trusted_keys_only() {
         tested: None,
         set_up: None,
         paired: None,
+        unfinished: false,
     };
     let args = check_args(&s, Path::new("/kh")).join(" ");
     for want in [

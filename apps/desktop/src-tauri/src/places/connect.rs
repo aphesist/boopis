@@ -2,9 +2,10 @@
 //! and a password only if refused; boopis's key goes on, then it joins the engine that runs there or sets up its own.
 
 mod existing;
+pub use existing::CANCELLED;
 pub mod login;
 pub mod scripts;
-mod undo;
+pub mod undo;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -157,10 +158,18 @@ impl Places {
                 key_path: key_file.map(str::to_owned),
                 ..Default::default()
             };
-            return Ok(self.add_server(root, &new).await?["id"]
+            let id = self.add_server(root, &new).await?["id"]
                 .as_str()
                 .unwrap_or_default()
-                .to_owned());
+                .to_owned();
+            // not a place until it is set up or joined
+            Record::update(root, |r| {
+                if let Some(x) = r.servers.iter_mut().find(|x| x.id == id) {
+                    x.unfinished = true;
+                }
+                Ok(())
+            })?;
+            return Ok(id);
         };
         // the same server again: a key file the person gave now is the key, and a user they typed is the user, until it is set up
         let (user, file) = (addr.user.clone(), key_file.map(str::to_owned));
@@ -185,7 +194,12 @@ impl Places {
         if v["reason"] == ssh::CHANGED {
             return Err(refused(ssh::CHANGED));
         }
-        Ok(v["state"] == "ok")
+        // the record's test, not the view's state: an unfinished server shows `unfinished` until it is set up
+        Ok(Record::load(root)
+            .server(&server.id)
+            .and_then(|s| s.tested.as_ref())
+            .is_some_and(|t| t.ok)
+            && v["reason"].is_null())
     }
 
     /// Put boopis's key on the server through the first login. `Some` when it is there; `None` when the person's own keys were

@@ -108,6 +108,7 @@ pub async fn assign(engine: &dyn Engine, layout: &Layout, name: &str, target: &s
                 local_cwd,
                 follows_default: false,
                 project,
+                ..Assignment::default()
             },
         );
         Ok(())

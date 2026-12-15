@@ -179,6 +179,7 @@ impl Places {
             let found = r.servers.iter_mut().find(|s| s.id == id);
             Ok(found.map(|s| {
                 args::SERVICE_USER.clone_into(&mut s.user);
+                s.unfinished = false;
                 s.set_up = Some(SetUp {
                     engine,
                     plugin,
