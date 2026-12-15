@@ -16,7 +16,7 @@ from boopis.feedforward import commit as ff_commit
 from boopis.feedforward import usage as ff_usage
 from boopis.feedforward.data import instructions, load
 from boopis.feedforward.read import Env, Reader, Request, parse_request, u16
-from boopis.feedforward.route import Route, Speeds, Tasks, choose, task_for
+from boopis.feedforward.route import Route, Speeds, Tasks, candidates, choose, task_for
 from boopis.hermes_api import bind
 from boopis.ledger import PriceBook
 from boopis.routes.cheapest import rank
@@ -422,19 +422,35 @@ def test_a_subscription_with_no_prices_reads_with_its_first_light_model_in_the_r
 def test_a_read_before_any_roster_was_sent_uses_the_answering_model(reader: Reader) -> None:
     speeds = Speeds()
     heavy = lambda p, m: m == "fable"  # noqa: E731
-    llm = FakeLlm(reply(mark("refactor")), route=(SUB, "sonnet"))
+    llm = FakeLlm(reply(mark("refactor")), route=("xai-oauth", "grok-mini"))
     e = Env(
         llm=llm,
         route=lambda p, m: choose(_book(), [], p, speeds, heavy, m),
         task=lambda r: task_for(r.provider),
         redact=lambda s: s,
     )
-    ctx = {"answering": {"provider": SUB, "model": "sonnet"}}
+    ctx = {"answering": {"provider": "xai-oauth", "model": "grok-mini"}}
     got = reader.read(req(context=ctx), e)
-    assert got["marks"] and got["route"] == {"provider": SUB, "model": "sonnet"}
-    assert llm.calls[0]["task"] == task_for(SUB)
-    big = reader.read(req(rev=2, context={"answering": {"provider": SUB, "model": "fable"}}), e)
+    assert got["marks"] and got["route"] == {"provider": "xai-oauth", "model": "grok-mini"}
+    assert llm.calls[0]["task"] == task_for("xai-oauth")
+    big = reader.read(req(rev=2, context={"answering": {"provider": "xai-oauth", "model": "fable"}}), e)
     assert big["skipped"] == "no_reader" and len(llm.calls) == 1  # a heavy model never reads
+
+
+def test_the_claude_subscription_reads_with_its_light_model_not_the_ladder_s_opus() -> None:
+    # the roster the app sends for the Claude Code way: the ladder (opus alone), then the engine's own ids for the provider
+    roster = [(SUB, "opus"), (SUB, "claude-sonnet-5-5[1m]"), (SUB, "claude-haiku-5-5[1m]"), (SUB, "fable")]
+    heavy = lambda p, m: m == "fable"  # noqa: E731
+    from boopis._vendor.contraprova.pricing import PriceTable
+
+    for book in (PriceBook(PriceTable("t", {}), "t"), _book()):  # before the catalogue, and with prices
+        got = choose(book, roster, SUB, Speeds(), heavy)
+        assert got is not None and (got.provider, got.model) == (SUB, "haiku")
+    unpriced = candidates(PriceBook(PriceTable("t", {}), "t"), roster, SUB, heavy)
+    assert [r.model for r in unpriced][:2] == ["haiku", "opus"]  # the light one, then the ladder
+    alone = choose(_book(), [], SUB, Speeds(), heavy, "fable")  # nothing told yet, a heavy model answering
+    assert alone is not None and alone.model == "haiku"  # the provider's light model reads; fable never does
+    assert choose(_book(), roster, "anthropic", Speeds(), heavy) is None  # another provider is never used
 
 
 def test_each_provider_has_its_own_task_registered_with_its_route_once() -> None:
