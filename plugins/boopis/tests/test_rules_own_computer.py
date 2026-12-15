@@ -104,3 +104,25 @@ def test_where_a_bot_s_tools_run_comes_from_its_config_and_fails_closed(
     assert own("terminal:\n  backend: ssh\n  ssh_host: box.example\n") is True
     assert own("terminal:\n  backend: ssh\n  ssh_host: 127.0.0.1\n") is False
     assert own("terminal:\n  backend: ssh\n") is False
+
+
+def test_an_edited_default_is_the_person_s_own_rule_and_still_asks_a_bot_on_its_own_computer() -> None:
+    t = load()
+    edited = [
+        {"id": d.id, "type": "ask", "text": d.text, "source": "default", "kinds": list(d.kinds)}
+        if d.id != "default.root_packages"
+        else {
+            "id": d.id,
+            "type": "ask",
+            "text": "Ask before sudo.",
+            "source": "default",
+            "edited": True,
+            "kinds": list(d.kinds),
+        }
+        for d in t.defaults
+    ]
+    llm = FakeLlm(yes={"default.root_packages"})
+    d = judge(
+        "terminal", {"command": "sudo apt install x"}, rules=doc(*edited, defaults=False), llm=llm, own_computer=True
+    )
+    assert d.kind == "approve" and "default.root_packages" in d.rule_key

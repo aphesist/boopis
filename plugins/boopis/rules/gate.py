@@ -146,7 +146,7 @@ def explain(
     for rule in doc.asks(bot):
         if not (set(rule.kinds) & reading.kinds) and "unknown" not in reading.kinds:
             continue
-        if rule.is_default and rule.id in not_judged:
+        if rule.is_default and not rule.edited and rule.id in not_judged:  # an edited default is the person's own
             continue
         pattern = t.patterns.get(rule.id) if rule.is_default and not rule.edited else None
         if pattern is not None:
