@@ -319,9 +319,8 @@ export const commands = {
 	 */
 	localApiRotateToken: (options?: InvokeOptions) => __TAURI_INVOKE<LocalApiStatus_Serialize>("local_api_rotate_token", undefined, options),
 	/**
-	 *  Give the bot `name` what its home needs (ADR-0042): the plugins boopis manages, its configuration (the Governed switch of
-	 *  its record among it) and its seat in groups. `fresh` is a bot made just now (its skills for another OS are switched off).
-	 *  The UI calls it after it makes, restores or changes a bot.
+	 *  Give the bot `name` what its home needs (ADR-0042; `fresh`: made just now), after it is made, restored or changed; bots that
+	 *  waited for a place that takes bots now go there (`places::adopt::waiting`).
 	 */
 	botsPrepare: (name: string, fresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<BotPrepared>("bots_prepare", { name, fresh }, options),
 	/**
@@ -2549,7 +2548,7 @@ export type PickedFolder = {
 export type PlaceChangedEvent = {
 	/**  The place's id. */
 	id: string,
-	/**  Its state now (`ready`, `download`, `downloading`, `untrusted`, `untested`, `ok`, `failed`, `removed`). */
+	/**  Its state (`ready`, `download`, `downloading`, `untrusted`, `untested`, `ok`, `failed`, `removed`, `moved`). */
 	state: string,
 };
 

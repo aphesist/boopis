@@ -14,7 +14,7 @@
 //! (`boopis.places`) and in `<root>/boopis/places/keys/<id>` for the engine to read, a path no tool of a bot may read. Host keys
 //! are trusted on first use: the person sees the fingerprint and says yes, and a later test that meets another key is refused.
 
-mod adopt;
+pub mod adopt;
 mod assign;
 mod b64;
 mod bare;
@@ -52,7 +52,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use specta::Type;
 
 use crate::bots::Engine;
@@ -283,6 +283,9 @@ pub struct Assignment {
     pub archived: Option<String>,
     /// The bot came home from the server in `place` and was restored here, but was not placed yet (a move cut short).
     pub landed: bool,
+    /// The place it goes to once that takes bots (the default, not ready when it was made); it works at `place` meanwhile.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub waiting: Option<String>,
 }
 
 /// The record, `<root>/boopis/places.json`.
@@ -383,19 +386,6 @@ impl Record {
             .as_deref()
             .unwrap_or(if runtime { CONTAINER } else { HERE })
     }
-
-    /// Where `name` works and what it keeps: `{place, uses_default, project}`. A bot with no entry works on this computer.
-    #[must_use]
-    pub fn bot_view(&self, name: &str, runtime: bool) -> Value {
-        let a = self.bots.get(name).cloned().unwrap_or_default();
-        let place = if a.place.is_empty() { HERE } else { &a.place };
-        json!({
-            "place": place,
-            // a bot shows "Uses the default" only while it really works where the default is
-            "uses_default": a.follows_default && place == self.default_place(runtime),
-            "project": a.project.as_ref().filter(|_| place == CONTAINER),
-        })
-    }
 }
 
 /// A place changed: added, trusted, tested, removed, a bot moved, or the container's download moved on.
@@ -403,7 +393,7 @@ impl Record {
 pub struct PlaceChangedEvent {
     /// The place's id.
     pub id: String,
-    /// Its state now (`ready`, `download`, `downloading`, `untrusted`, `untested`, `ok`, `failed`, `removed`).
+    /// Its state (`ready`, `download`, `downloading`, `untrusted`, `untested`, `ok`, `failed`, `removed`, `moved`).
     pub state: String,
 }
 

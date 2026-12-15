@@ -236,6 +236,7 @@ pub fn carried(was: &Assignment, config: &str, id: &str, archived: String) -> As
         project: was.project.clone(),
         archived: Some(archived),
         landed: false,
+        waiting: None,
     }
 }
 

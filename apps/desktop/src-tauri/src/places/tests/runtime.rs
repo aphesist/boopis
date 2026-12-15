@@ -59,6 +59,7 @@ async fn working_directly_is_never_the_default_once_containers_answer() {
 #[tokio::test]
 async fn a_new_bot_works_in_a_container_when_one_answers_and_changing_the_default_moves_no_bot() {
     let f = fixture_with(FakeContainers::new(Detected::Ready(docker())));
+    *f.containers.image.lock().unwrap() = true;
     assert_eq!(
         adopt_default(&f.engine, &f.layout, &*f.containers, "kai").await,
         None
@@ -459,6 +460,7 @@ async fn the_places_show_this_computer_first_and_working_directly_hidden() {
 #[tokio::test]
 async fn a_bot_s_place_state_names_the_default_and_the_runtime_for_the_details() {
     let f = fixture_with(FakeContainers::new(Detected::Ready(docker())));
+    *f.containers.image.lock().unwrap() = true;
     adopt_default(&f.engine, &f.layout, &*f.containers, "kai").await;
     let s = f.places.bot_state(&f.root, "kai").await;
     assert_eq!(
