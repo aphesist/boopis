@@ -109,6 +109,8 @@ def test_register_wires_hooks_rpc_and_the_prompt_section() -> None:
         "careful.set",
         "continue.arm",
         "continue.chain",
+        "feedforward.read",
+        "feedforward.commit",
     }
     assert set(ctx.rpc) == own | set(compat.RPC_METHODS)
     assert list(ctx.sections) == ["boopis"]

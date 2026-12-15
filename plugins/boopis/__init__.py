@@ -83,6 +83,9 @@ RPC_METHODS = (
     "rules.reviewer.rank",
     "rules.grant",
     "rules.kinds",
+    # feedforward/: the draft read before it is sent (docs/specs/feedforward.md, ADR-0064)
+    "feedforward.read",
+    "feedforward.commit",
     "store.prepare",
     "store.confirm",
     "store.uninstall",

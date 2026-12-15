@@ -30,6 +30,7 @@ FREE_TEXT: Mapping[str, tuple[str, ...]] = {
     "approval.requested": ("summary",),
     "ship.restored": ("reason",),
     "gate.decided": ("reason",),
+    "feedforward.set": ("decision", "value"),
 }
 
 _SAFE = re.compile(r"^[A-Za-z0-9._-]{1,200}$")

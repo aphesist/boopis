@@ -243,27 +243,51 @@ def pre_llm_call(**kw: Any) -> dict[str, Any] | None:
             state.track.armed_at = None
             return _block(busy)
         said = origin.context(state.origin, bot.name if bot is not None else "this session")
-        label = "\n\n".join(x for x in (said, _busy_note(rt, bot), *_session_notes(state)) if x) or None
-        if turns.begin(rt, state, str(kw.get("turn_id") or "")):
-            return _answer(state, label, {"context": turns.CONTEXT})
-        if state.mode != "governed":
-            return _answer(state, label, None)
-        from .governance.frontier import session_refusal
+        readings = _readings(rt, session_id, str(kw.get("user_message") or ""))
+        notes = (said, _busy_note(rt, bot), *_session_notes(state), readings.block if readings else None)
+        label = "\n\n".join(x for x in notes if x) or None
+        answer = _turn_answer(rt, state, label, kw)
+        if readings is not None and (answer is None or answer.get("action") != "block"):
+            from .feedforward.commit import settle
 
-        refused = session_refusal(state.provider, state.model)  # ADR-0037: the orchestrator is frontier too
-        if refused is not None:
-            return _block(refused)
-        from .store.policy import session_refusal as store_refusal
-
-        engine_plugins = store_refusal(rt, state.cwd, governed=True)  # docs/STORE.md 5.8: the project's switch
-        if engine_plugins is not None:
-            return _block(engine_plugins)
-        from .governance.lifecycle import turn_directive
-
-        return _answer(state, label, turn_directive(rt, state, str(kw.get("user_message") or "")))
+            settle(rt, state, readings, str(kw.get("turn_id") or ""))  # the turn runs with them: spent, on the ledger
+        return answer
     except Exception:  # noqa: BLE001
         _log.error("pre_llm_call failed closed", exc_info=True)
         return _block("boopis could not evaluate the cost cap, so this turn was blocked.")
+
+
+def _turn_answer(rt: Runtime, state: SessionState, label: str | None, kw: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The answer of a turn that may run: the one-turn exception, the ungoverned turn, or governed mode's checks."""
+    if turns.begin(rt, state, str(kw.get("turn_id") or "")):
+        return _answer(state, label, {"context": turns.CONTEXT})
+    if state.mode != "governed":
+        return _answer(state, label, None)
+    from .governance.frontier import session_refusal
+
+    refused = session_refusal(state.provider, state.model)  # ADR-0037: the orchestrator is frontier too
+    if refused is not None:
+        return _block(refused)
+    from .store.policy import session_refusal as store_refusal
+
+    engine_plugins = store_refusal(rt, state.cwd, governed=True)  # docs/STORE.md 5.8: the project's switch
+    if engine_plugins is not None:
+        return _block(engine_plugins)
+    from .governance.lifecycle import turn_directive
+
+    return _answer(state, label, turn_directive(rt, state, str(kw.get("user_message") or "")))
+
+
+def _readings(rt: Runtime, session_id: str, user_message: str) -> Any:
+    """The readings committed for this message (``feedforward.commit``), when the turn's message holds its text. Advice,
+    not policy: a failure here loses the readings (logged), never the turn."""
+    try:
+        from .feedforward.commit import for_turn
+
+        return for_turn(rt, session_id, user_message)
+    except Exception:  # noqa: BLE001 - feedforward fails quiet (docs/specs/feedforward.md section 8)
+        _log.error("the committed readings could not be read", exc_info=True)
+        return None
 
 
 def _claim(rt: Runtime, state: SessionState, bot: BotRules | None) -> str | None:
@@ -503,6 +527,8 @@ def _abandon_cell(session_id: str) -> None:
 
 
 def _record_usage(kw: Mapping[str, Any], *, auxiliary: bool) -> None:
+    if auxiliary and _reader_task(str(kw.get("aux_task") or "")):
+        return  # a draft's read is recorded from its own result, with its draft and revision (feedforward/usage.py)
     rt = runtime()
     caller = rt.caller(str(kw.get("session_id") or ""))
     state = caller.state
@@ -547,6 +573,12 @@ def _record_usage(kw: Mapping[str, Any], *, auxiliary: bool) -> None:
         else:
             state.spend_usd += costs.billed_usd
     budget.note_usage(rt, state, payload)  # the run's API-equivalent, against a bot's cap per run
+
+
+def _reader_task(task: str) -> bool:
+    from .feedforward.data import load as feedforward_tables
+
+    return task.startswith(str(feedforward_tables()["task_prefix"]) + "_")
 
 
 def _reviewer_task() -> str:
