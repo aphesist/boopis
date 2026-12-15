@@ -1,5 +1,5 @@
-/* A bot's chat is one conversation across launches (the engine's own calls, nothing patched): its latest session (`session.list`, by last
-   activity) is opened again (`session.resume`) and read newest page first (`session.transcript`), the next message continuing it. */
+/* A bot's chat is one conversation across launches (the engine's own calls, nothing patched): its latest conversation (`session.list`, by
+   last activity) is opened again (`session.resume`) and read newest page first (`session.transcript`), the next message continuing it. */
 import { logger } from '../../core/log';
 import type { BotSessions } from '../../data/provider';
 import type { NoteMessage, ThreadMessage } from '../../data/types';
@@ -39,8 +39,8 @@ export function botHistory(chat: BotChat, deps: HistoryDeps): Pick<BotSessions, 
   };
   async function read(botId: string): Promise<void> {
     const link = await deps.link(botId);
-    const listed = await link.request('session.list', { limit: 1, include_hidden: false }) as { sessions?: { id?: string }[] };
-    const sid = listed.sessions?.[0]?.id;
+    const listed = await link.request('session.list', { limit: 8, include_hidden: false }) as { sessions?: { id?: string; source?: string | null }[] };
+    const sid = listed.sessions?.find((x) => x.source !== 'cron')?.id;   /* the latest conversation, not a routine's run */
     if (!sid) return;   /* it has not talked yet: its chat starts empty, and the first message begins its first session */
     let res = await link.requestRaw('session.resume', { session_id: sid, omit_messages: true }) as Resumed;
     let messages: ThreadMessage[], cursor: string | null = null;

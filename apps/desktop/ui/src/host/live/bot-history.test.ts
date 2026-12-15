@@ -22,7 +22,7 @@ class Link {
   emit(ev: GatewayEvent): void { for (const f of this.subs) f(ev); }
 }
 interface Row { role: string; text: string }
-interface Stored { id: string; rows: Row[]; active: number }
+interface Stored { id: string; rows: Row[]; active: number; /** a routine's run */ cron?: boolean }
 /** the engine: profiles, and each profile's sessions kept on disk across runs of the app */
 class Engine {
   sessions = new Map<string, Stored[]>();
@@ -46,7 +46,7 @@ class Engine {
     const mine = this.of(profile), find = (live: string): Stored => mine.find((s) => s.id === this.live.get(live)) as Stored;
     switch (m) {
       case 'cron.manage': return { success: true, jobs: [] };
-      case 'session.list': return { sessions: [...mine].sort((a, b) => b.active - a.active).slice(0, p['limit'] ?? 8).map((s) => ({ id: s.id, title: '', started_at: SEC - 60 })) };
+      case 'session.list': return { sessions: [...mine].sort((a, b) => b.active - a.active).slice(0, p['limit'] ?? 8).map((s) => ({ id: s.id, title: '', started_at: SEC - 60, source: s.cron ? 'cron' : 'gui' })) };
       case 'session.create': { const id = 'st-' + (++this.n), gw = 'gw-' + this.n; mine.push({ id, rows: [], active: this.n }); this.live.set(gw, id); return { session_id: gw, stored_session_id: id, info: {} }; }
       case 'session.resume': {
         if (this.failResume) throw new Error('the session store could not be read');
@@ -85,6 +85,7 @@ describe('a bot’s chat is one conversation across launches', () => {
     first.bots.source.send('kai', 'a question for kai', 'bots'); await tick();
     expect(said(first.bots)).toEqual(['> a question for kai', 'Answer to a question for kai']);
     const was = first.bots.source.sessions!.current('kai');
+    e.of('kai').push({ id: 'st-routine', rows: [{ role: 'user', text: 'Review what changed' }], active: 99, cron: true });   /* a routine ran since: not the conversation */
     /* quit; launched again on the same engine */
     const { bots } = await launch(e);
     expect(said(bots), 'nothing is read before the chat is shown').toEqual([]);
@@ -95,7 +96,7 @@ describe('a bot’s chat is one conversation across launches', () => {
     const calls = e.links.get('kai')!.calls;
     expect(calls.map((c) => c.method)).not.toContain('session.create');
     expect(calls.find((c) => c.method === 'session.resume')!.params).toEqual({ session_id: was, omit_messages: true });
-    expect(e.of('kai').map((s) => s.rows.length), 'one session, four messages').toEqual([4]);
+    expect(e.of('kai').filter((s) => !s.cron).map((s) => s.rows.length), 'one session, four messages').toEqual([4]);
     expect(said(bots).slice(-2)).toEqual(['> and another', 'Answer to and another']);
     await bots.source.sessions!.latest!('kai');
     expect(calls.filter((c) => c.method === 'session.resume').length, 'once a run').toBe(1);
