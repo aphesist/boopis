@@ -362,11 +362,7 @@ impl Places {
     /// and whether a container program can be put on it (none answers and the system lets boopis run the install).
     pub async fn lend_offers(&self, mut state: Value) -> Value {
         let os = self.lend.os();
-        let name = if os == crate::places::install::Os::Linux {
-            crate::places::lend::wol::ifname_here().await
-        } else {
-            None
-        };
+        let name = self.lend.ifname().await;
         let wake = crate::places::lend::wol::steps(os, name.as_deref()).is_some();
         let docker = !self.container().await.answers()
             && crate::places::lend::docker::steps(&self.lend.plan()).is_some();

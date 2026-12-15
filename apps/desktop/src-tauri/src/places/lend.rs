@@ -52,6 +52,8 @@ pub struct Env {
     pub discovery: Arc<dyn Discovery>,
     /// The adapter to report; `None`: read it from the system.
     pub adapter: Option<Option<adapter::Adapter>>,
+    /// The Linux adapter whose wake-on-LAN is turned on (`ip -j addr`'s first Ethernet one that is up); `None`: read it from the system.
+    pub ifname: Option<Option<String>>,
     /// This computer's name and login user; `None`: read them from the system.
     pub who: Option<(String, String)>,
     /// Windows only: whether the login user is an administrator (its keys go in the administrators' file); `None`: ask the system.
@@ -73,6 +75,7 @@ impl Env {
             installer: Arc::new(super::install::System),
             discovery: Arc::new(pair::discover::Mdns),
             adapter: None,
+            ifname: None,
             who: None,
             admin: None,
         }
@@ -480,6 +483,17 @@ impl Lend {
         self.0.env.installer.plan()
     }
 
+    /// The adapter's name that waking is turned on for: Linux only, the environment's when it gave one.
+    pub async fn ifname(&self) -> Option<String> {
+        if self.0.env.os != Os::Linux {
+            return None;
+        }
+        match &self.0.env.ifname {
+            Some(n) => n.clone(),
+            None => wol::ifname_here().await,
+        }
+    }
+
     /// This computer's adapter, as far as it can be read.
     pub async fn adapter(&self) -> Option<adapter::Adapter> {
         match &self.0.env.adapter {
@@ -501,11 +515,7 @@ impl Lend {
     /// Turn waking over the network on where the system allows it: `done`, `refused` (the prompt was dismissed) or `none`.
     async fn turn_on_wake(&self) -> &'static str {
         let e = &self.0.env;
-        let name = if e.os == Os::Linux {
-            wol::ifname_here().await
-        } else {
-            None
-        };
+        let name = self.ifname().await;
         match wol::steps(e.os, name.as_deref()) {
             None => "none",
             Some(steps) => match e.installer.run(&steps).await {

@@ -145,6 +145,7 @@ pub(super) fn slow_lent() -> (Machine, Arc<Slow>, Arc<Counting>) {
         installer: slow.clone(),
         discovery: adverts.clone(),
         adapter: Some(None),
+        ifname: Some(None),
         who: Some(("Mac mini".into(), "kai".into())),
         admin: None,
     };

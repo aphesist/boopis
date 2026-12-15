@@ -116,6 +116,7 @@ fn machine_on(
         os: Os::Linux,
         installer: ran.clone(),
         discovery: Arc::new(NoNetwork),
+        ifname: Some(None),
         adapter: Some(Some(Adapter {
             mac: mac.into(),
             broadcast: Some(broadcast.parse().unwrap()),
