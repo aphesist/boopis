@@ -35,6 +35,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, cast
 
+from ..governance.roster import answered_by
 from .data import Tables
 from .store import Reviewer
 
@@ -282,7 +283,7 @@ def ask(
         raise ReviewerFailure("it timed out" if "timeout" in name else "it failed") from exc
     provider = str(getattr(result, "provider", "") or "")
     model = str(getattr(result, "model", "") or "")
-    if provider != route.provider or model != route.model:
+    if not answered_by(route.provider, route.model, provider, model):
         raise ReviewerFailure("it answered through another model than the one set up")
     verdicts = parse_reply(getattr(result, "parsed", None), review.ids)
     _keep(key, verdicts, now, tables)

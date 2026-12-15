@@ -18,7 +18,7 @@
   "fast": {
     "window": 10,
     "slow_median_s": 2.5,
-    "timeouts_in_a_row": 3,
+    "failures_in_a_row": 3,
     "slow_for_s": 3600
   },
   "log_every_s": 600,

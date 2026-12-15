@@ -35,6 +35,7 @@ def env_for(rt: Any) -> Any:
         task=lambda r: READER.tasks.ensure(bound(), r),
         record=lambda req, r, use, took: usage.record(rt, req, r, use, took),
         stopped=lambda req, r: usage.stopped(rt, req, r),
+        redact=rt.redactor(),
     )
 
 

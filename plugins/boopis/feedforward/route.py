@@ -30,7 +30,7 @@ class Route:
 @dataclass
 class _History:
     took: deque[float] = field(default_factory=lambda: deque(maxlen=int(load()["fast"]["window"])))
-    timeouts: int = 0
+    failures: int = 0  # in a row
     slow_until: float = 0.0
 
 
@@ -48,17 +48,17 @@ class Speeds:
             return h is not None and h.slow_until > self._clock()
 
     def note(self, provider: str, model: str, seconds: float | None) -> None:
-        """One read's time; ``None`` for a timeout."""
+        """One read's time; ``None`` for a read that failed (a timeout, an error, a reply from another model)."""
         fast = load()["fast"]
         with self._lock:
             h = self._routes.setdefault((provider, model), _History())
             if seconds is None:
-                h.timeouts += 1
-                if h.timeouts >= int(fast["timeouts_in_a_row"]):
+                h.failures += 1
+                if h.failures >= int(fast["failures_in_a_row"]):
                     h.slow_until = self._clock() + float(fast["slow_for_s"])
-                    h.timeouts = 0
+                    h.failures = 0
                 return
-            h.timeouts = 0
+            h.failures = 0
             h.took.append(seconds)
             if len(h.took) >= int(fast["window"]) and statistics.median(h.took) > float(fast["slow_median_s"]):
                 h.slow_until = self._clock() + float(fast["slow_for_s"])
