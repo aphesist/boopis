@@ -19,13 +19,13 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); });
 
 describe('story: an exchange arrives as the clips stage it', () => {
-  it('O-M7: the time line at 0, your answer at 80, the bot\'s line at 400, the card at 800', () => {
+  it('O-M7: the time line at 0, your answer at 80, the bot\'s line at 400, the card as the line has arrived (600: the owner, 15 Dec)', () => {
     const parts = html(TIME + YOU + SAY + CARD);
-    expect(beats(parts, parts[0] as Element)).toEqual([0, 80, 400, 800]);
+    expect(beats(parts, parts[0] as Element)).toEqual([0, 80, 400, 600]);
   });
-  it('O-M3: a second line 500 after the first, the card at 1300', () => {
+  it('O-M3: a second line 500 after the first, the card as it has arrived (1100)', () => {
     const parts = html(TIME + YOU + SAY + SAY + CARD);
-    expect(beats(parts, parts[0] as Element)).toEqual([0, 80, 400, 900, 1300]);
+    expect(beats(parts, parts[0] as Element)).toEqual([0, 80, 400, 900, 1100]);
   });
   it('each part comes in 200 on the sharp ease from 4 under, a card from .98; the time line is there at once', () => {
     const parts = html(TIME + YOU + SAY + CARD);
@@ -45,11 +45,16 @@ describe('story: an exchange arrives as the clips stage it', () => {
     expect(card.hasAttribute('inert')).toBe(false);
     await done;
   });
+  it('out, then in: parts that take the place of one leaving start once it has gone (the owner, 15 Dec: words never over words)', () => {
+    const parts = html(TIME + SAY + CARD);
+    void stage(parts, 200);
+    expect(calls.map((c) => c.o.delay)).toEqual([600, 800]);
+  });
   it('reduced motion: a dip at the same beats, nothing travels', () => {
     mode.reduced = true;
     const parts = html(TIME + YOU + SAY + CARD);
     void stage(parts);
-    expect(calls.map((c) => c.o.delay)).toEqual([80, 400, 800]);
+    expect(calls.map((c) => c.o.delay)).toEqual([80, 400, 600]);
     expect(calls[2]).toMatchObject({ keyframes: [{ opacity: 0 }, { opacity: 1 }], o: { duration: 160, easing: 'linear' } });
   });
   it('a part already on screen keeps its signature; a new line does not share it', () => {

@@ -12,13 +12,13 @@ const threadParts = (box: HTMLElement): HTMLElement[] => [...(box.parentElement 
 const cssVar = (name: string, el: Element): string => getComputedStyle(el).getPropertyValue(name).trim();
 /** a part that goes (a card folding to its row, a wait ending) fades where it stood and the rest glides to its new place (`translate`): read,
     changed, read and set going in one task, so no frame is painted between (WebKitGTK painted it: a cut). Reduced motion: the end state */
-export function foldIn(box: HTMLElement, exchanges: readonly HTMLElement[], change: () => void): void {
+export function foldIn(box: HTMLElement, exchanges: readonly HTMLElement[], change: () => void): number {
   const parts = threadParts(box), log = box.parentElement ?? box, red = reduced() || botsClock.hold || typeof log.animate !== 'function';
   const before = new Map(parts.map((p) => [p, p.getBoundingClientRect()] as const)), at = log.getBoundingClientRect();
   const cards = exchanges.flatMap((x) => [...x.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.matches('[data-ob], .k7-ask, .k7-tiles, .k7-status')));
   const copies = red ? [] : cards.map((c) => ({ c, copy: c.cloneNode(true) as HTMLElement, r: before.get(c) ?? c.getBoundingClientRect() }));
   change();
-  if (red) return;
+  if (red) return 0;
   const ease = cssVar('--ease-sharp', log) || 'ease-out', travel = cssVar('--ease-travel', log) || 'ease-in-out', glide = tokenMs('--dur-3', 300), out = tokenMs('--dur-2', 200);
   for (const p of parts) {
     const a = before.get(p); if (!a || !p.isConnected) continue;
@@ -36,7 +36,10 @@ export function foldIn(box: HTMLElement, exchanges: readonly HTMLElement[], chan
     const a = copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.98)' }], { duration: out, easing: ease, fill: 'forwards' });
     a.finished.then(() => { copy.remove(); }, () => { copy.remove(); });
   }
-  for (const x of exchanges) { const row = x.querySelector<HTMLElement>('[data-ob-past]'); if (row) void stage([row]); }   /* the row arrives as a part does */
+  /* what takes a leaving part's place shows once it is gone: words never over words (out, then in) */
+  const left = copies.some(({ c }) => !c.isConnected) ? out : 0;
+  for (const x of exchanges) { const row = x.querySelector<HTMLElement>('[data-ob-past]'); if (row) void stage([row], left); }   /* the row arrives as a part does */
+  return left;
 }
 /** the thread is read at its end (within a line of it) */
 export function atEnd(x: HTMLElement): boolean {
@@ -77,14 +80,14 @@ export function newborn(b: Bot): void {
 }
 /** what an exchange brings on screen (the clips' motion), all above it still: the greeting after the hand-off, else staged (stage.ts), only
     what is new in it; the example bots waking, a pick's flight. Resolves once it has all arrived */
-export function enter(x: HTMLElement, mode: 'new' | 'same', waiting: ReadonlyMap<string, DOMRect>, had: ReadonlySet<string>): Promise<void> {
+export function enter(x: HTMLElement, mode: 'new' | 'same', waiting: ReadonlyMap<string, DOMRect>, had: ReadonlySet<string>, lead = 0): Promise<void> {
   for (const [id, from] of waiting) {
     const to = x.querySelector<HTMLElement>('[data-ob="goals"] .k7-tiles__tile[aria-pressed="true"] [data-bot="' + CSS.escape(id) + '"]');
     if (to) flyIn(to, from);
   }
   if (S.step === 'greet' && !S.past.length && mode === 'new' && landed(x.querySelector('.hx-ob__head .k7-avatar'), [...x.querySelectorAll<HTMLElement>('.hx-ob__head > p, :scope > .k7-time, :scope > [data-kit~="Bubble"], :scope > [data-ob="greet"]')])) return Promise.resolve();
   const parts = [...x.children].filter((c): c is HTMLElement => c instanceof HTMLElement && (mode === 'new' || !had.has(signature(c))));
-  const arrived = botsClock.hold ? Promise.resolve() : stage(parts), what = x.querySelector<HTMLElement>('[data-ob="what"]');
+  const arrived = botsClock.hold ? Promise.resolve() : stage(parts, lead), what = x.querySelector<HTMLElement>('[data-ob="what"]');
   if (S.step === 'what' && mode === 'new' && what) void arrived.then(() => { window.setTimeout(() => { if (what.isConnected) wakeTeam(what); }, tokenMs('--dur-3', 300)); });
   return arrived;
 }

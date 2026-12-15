@@ -140,11 +140,11 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
     const key = keyNow(), had = new Set([...x.el.children].map(signature)), follow = atEnd(x.el);
     const again = !opened && drawn === key; opened = true;   /* opened again on an exchange that has arrived: it stands as it is */
     const patch = (): void => { morph(x.el, html); };   /* patched in place: an orb on show is never drawn again (the team's rows follow its build) */
-    if (!x.fresh && drawn === key && !again) foldIn(box, [x.el], patch); else patch();   /* a part that goes fades where it stood, the rest glides */
+    const lead = !x.fresh && drawn === key && !again ? foldIn(box, [x.el], patch) : (patch(), 0);   /* a part that goes fades where it stood, the rest glides */
     kit.wire(x.el); keepHeld(x.el);
     /* the card answered just now folds to its row, and the thread glides to where it now stands (the kit's flip: translate only) */
-    if (folding.length) foldIn(box, folding.map(([el]) => el), () => { for (const [el, i] of folding) fold(el, i); });   /* before the next exchange is drawn */
-    const arrived = enter(x.el, drawn === key || again ? 'same' : x.fresh || drawn === null ? 'new' : 'same', waiting, again ? new Set([...x.el.children].map(signature)) : had);
+    if (folding.length) foldIn(box, folding.map(([el]) => el), () => { for (const [el, i] of folding) fold(el, i); });   /* its row comes once the card has gone */   /* before the next exchange is drawn */
+    const arrived = enter(x.el, drawn === key || again ? 'same' : x.fresh || drawn === null ? 'new' : 'same', waiting, again ? new Set([...x.el.children].map(signature)) : had, lead);
     const first = drawn !== key;
     drawn = key;
     if ((first && !again) || follow) intoView(x.el);   /* the newest exchange, and what grows in it while you read at the end, come into view */

@@ -6,7 +6,7 @@ import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import type { DataProvider, ProposeProgress, TeamPlan } from '../../data';
 import { FIRST_RUN_PLAN, boardFirstRunBots } from '../../lab/board-fixtures';
-import { botsAt, botsTyped, mountBotsPart } from './bots';
+import { botsAt, botsTyped, firstRunPlan, mountBotsPart } from './bots';
 import { writeLedger } from './ledger';
 
 const wait = (ms = 60): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -37,6 +37,8 @@ describe('scene: proposing again after Change it', { timeout: 15000 }, () => {
     expect(h.reject).toHaveBeenCalledWith('p-same-' + String(n), 'only two bots');
     await vi.waitFor(() => { expect(el.querySelectorAll('[data-ob="team"][data-plan-hash] [data-value="build"]')).toHaveLength(1); });
     expect(el.textContent).toContain('Here’s another team for code and reviews.');
+    expect(el.querySelector('[data-ob-past="team"]')?.textContent, 'the earlier card stays answered').toContain('Change it');
+    expect(firstRunPlan('p-same-' + String(n)), 'the held plans after Done neither offer it again nor lose it: the thread shows it').toBe(true);
   });
   it('a proposal the host says is ready ends the wait at once, though its call has not come back', async () => {
     open((tell) => { setTimeout(() => { tell({ state: 'ready', hash: 'p-same-' + String(n), attempt: 1 }); }, 30); return new Promise<string>(() => undefined); });
