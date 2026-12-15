@@ -2,6 +2,7 @@
    (try-live.ts), or the recording, said to be one, where nothing reads it. setup.ts draws the page and holds its state. */
 import { kit } from '@boopis/ui';
 import type { SetupPageOpts } from '@boopis/ui';
+import { tokenMs } from '../../core/dom';
 import { loadFeedforward, saveFeedforward } from '../../core/settings';
 import type { ReadRequest, ReadResult } from '../../data/feedforward-types';
 
@@ -24,8 +25,8 @@ export function keepReading(on: boolean): void { saveFeedforward({ ...loadFeedfo
 export function recordedRead(req: ReadRequest): ReadResult {
   const at = (w: string): number => req.draft.indexOf(w);
   const marks = [
-    { id: 'rec-helpers', at: at('the billing helpers'), text: 'the billing helpers', kind: 'scope', reading: 'I read', question: 'I read “the billing helpers” as', options: [{ value: 'billing', label: 'the helpers in billing/', desc: '' }], guess: 'billing', free: true },
-    { id: 'rec-ship', at: at('ship it'), text: 'ship it', kind: 'action', reading: 'I read', question: 'I read “ship it” as', options: [{ value: 'pr', label: 'Open a pull request', desc: '' }, { value: 'merge', label: 'Merge it into main', desc: '' }, { value: 'commit', label: 'Commit, don’t push', desc: '' }], guess: 'pr', free: true }
+    { id: 'rec-helpers', at: at('the billing helpers'), text: 'the billing helpers', kind: 'scope', reading: 'I read', question: 'I read “the billing helpers” as', options: [{ value: 'billing', label: 'the helpers in billing/', desc: '' }, { value: 'shared', label: 'the shared helpers in lib/', desc: '' }, { value: 'every', label: 'every helper billing calls', desc: '' }], guess: 'billing', free: true },
+    { id: 'rec-ship', at: at('ship it'), text: 'ship it', kind: 'missing', reading: 'I read', question: 'I read “ship it” as', options: [{ value: 'pr', label: 'Open a pull request', desc: '' }, { value: 'merge', label: 'Merge it into main', desc: '' }, { value: 'commit', label: 'Commit, don’t push', desc: '' }], guess: 'pr', free: true }
   ].filter((m) => m.at >= 0);
   return { rev: req.rev, stale: false, level: null, assumptions: [], marks };
 }
@@ -44,4 +45,21 @@ export function tryPage(ask0: boolean, r: TryRead | undefined, reader = ''): Omi
     scene: true, bodyHTML: '<div class="hx-fr__try"><div class="hx-fr__trycomp">' + comp + note + '</div></div>',
     actions: ask0 ? [{ label: 'Keep it on', primary: true, value: 'keep' }, { label: 'Turn it off', value: 'off' }] : [{ label: 'Skip the example', value: 'skip-try' }]
   };
+}
+
+/** the question of keeping it on, in place (motion board O-M5): the composer and the page stay; the heading, the lede and the actions
+    are the question's, each fading in, and the recording's notice goes */
+export function askInPlace(root: HTMLElement, o: Omit<SetupPageOpts, 'windowParts'>, reduced: boolean): void {
+  const stage = document.createElement('div');
+  stage.innerHTML = kit.html.setupPage({ ...o, windowParts: {} });
+  kit.wire(stage);
+  root.querySelector('.k7-setup')?.removeAttribute('data-enter');   /* the page's entrance has run: the new parts do not wait out its stagger */
+  for (const part of ['.k7-setup__title', '.k7-setup__lede', '.k7-setup__acts']) {
+    const was = root.querySelector(part), now = stage.querySelector<HTMLElement>(part);
+    if (!was || !now) continue;
+    was.replaceWith(now);
+    const ease = getComputedStyle(root).getPropertyValue('--ease-out').trim();
+    if (!reduced && typeof now.animate === 'function') now.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs('--dur-2', 200), ...(ease ? { easing: ease } : {}) });
+  }
+  root.querySelector('[data-fr-recorded]')?.remove();
 }

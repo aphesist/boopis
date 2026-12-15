@@ -17,7 +17,12 @@ export interface GovernanceView { governed: boolean; smart: boolean; model: stri
 /** a mark as the composer draws it: where it stands in the live text, and whether it is the person's choice (solid) */
 export interface Mark { id: string; at: number; text: string; kind: string; chosen: boolean }
 /** what the row under the composer says: the guesses that will be assumed, and the person's own picks */
-export interface Row { assumed: readonly string[]; chosen: readonly string[]; /** what is assumed without asking: the guesses of marks with one reading (nothing to choose), and the read's assumptions */ quiet: readonly string[] }
+export interface Row {
+  assumed: readonly string[]; chosen: readonly string[];
+  /** what is assumed about the extent (a `scope` mark's reading in force, guessed or picked) and the read's assumptions; and the answers
+      to the other marks the person picked (the first run's line: "Will assume" and "Sent with it", boards O-P04a to c) */
+  quiet: readonly string[]; answered: readonly string[];
+}
 
 /** the timings and bounds of section 4 (the plugin keeps its own in `feedforward.json`) */
 export const TIMING = { afterWord: 600, afterKey: 1200, minChars: 12, minWords: 3, nearby: 40 } as const;
@@ -175,13 +180,15 @@ export function makeReader(d: ReaderDeps) {
     },
     /** the row: the guesses left as they are and the assumptions ("Will assume"), and the person's picks */
     row(): Row {
-      if (!d.on()) return { assumed: [], chosen: [], quiet: [] };
-      const assumed: string[] = [], chosen: string[] = [], quiet: string[] = [];
+      if (!d.on()) return { assumed: [], chosen: [], quiet: [], answered: [] };
+      const assumed: string[] = [], chosen: string[] = [], quiet: string[] = [], answered: string[] = [];
       for (const m of held) {
         const c = decided.get(m.id);
-        if (c) chosen.push(c.label); else if (m.guess) { assumed.push(labelOf(m, m.guess)); if (m.options.length < 2) quiet.push(labelOf(m, m.guess)); }
+        if (c) chosen.push(c.label); else if (m.guess) assumed.push(labelOf(m, m.guess));
+        const now = c ? c.label : m.guess ? labelOf(m, m.guess) : '';
+        if (m.kind === 'scope') { if (now) quiet.push(now); } else if (c) answered.push(c.label);
       }
-      return { assumed: [...assumed, ...assumptions.map((a) => a.text)], chosen, quiet: [...quiet, ...assumptions.map((a) => a.text)] };
+      return { assumed: [...assumed, ...assumptions.map((a) => a.text)], chosen, quiet: [...quiet, ...assumptions.map((a) => a.text)], answered };
     },
     /** what travels with the message (section 7.1): everything the row shows, or only the person's picks; null when nothing does */
     commit(only: 'row' | 'picked' = 'row'): FeedforwardCommit | null {

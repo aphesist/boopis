@@ -45,7 +45,7 @@ export function liveTry(d: LiveTryDeps): LiveTry {
   const lineOf = (): { hintHTML: string; hintEnd: string } => {
     const row = ff.row(), low = (x: string): string => (/^[A-Z][a-z]/.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x);
     const path = (x: string): string => esc(x).replace(/[\w.-]*\/[\w./-]*/g, (m) => '<span class="k7-mono">' + m + '</span>');
-    return { hintHTML: row.quiet.length ? 'Will assume: ' + row.quiet.map(path).join(', ') : '', hintEnd: row.chosen.length ? 'Sent with it: ' + row.chosen.map(low).join(', ') : 'Nothing is sent' };
+    return { hintHTML: row.quiet.length ? 'Will assume: ' + row.quiet.map(path).join(', ') : '', hintEnd: row.answered.length ? 'Sent with it: ' + row.answered.map(low).join(', ') : 'Nothing is sent' };
   };
   const drawLine = (): void => {
     const h = lineOf(), fresh = kit.composer({ kind: 'session', ...(h.hintHTML ? { hintHTML: h.hintHTML, hintIcon: 'pen' } : {}), hintEnd: h.hintEnd }).querySelector('.k7-composer__line');
@@ -68,8 +68,8 @@ export function liveTry(d: LiveTryDeps): LiveTry {
     if (document.querySelector('.k7-menu[data-floating]')) kit.closeMenu();
     return kit.openMenu(trigger, { ...o, attrs: { ...v7Attrs(), ...(o.attrs ?? {}), 'data-fr-live-menu': '' } });
   };
-  /* a pick on a question moves to keeping it on (board O-P04c); a pick on what was assumed without asking only changes the line */
-  node.addEventListener('ui:mark', (e) => { const quiet = ff.row().quiet.length; ff.open((e as CustomEvent<{ el: HTMLElement }>).detail.el, openOver, () => { drawLine(); if (ff.row().quiet.length >= quiet) d.picked(); }, { plain: true }); });
+  /* a pick on a question moves to keeping it on (board O-P04c); a pick on what is assumed (a scope) only changes the line */
+  node.addEventListener('ui:mark', (e) => { const was = ff.row().answered.join('\n'); ff.open((e as CustomEvent<{ el: HTMLElement }>).detail.el, openOver, () => { drawLine(); if (ff.row().answered.join('\n') !== was) d.picked(); }, { plain: true }); });
   /* nothing is sent in the first run: send and Enter keep the draft where it is, and the line says "Nothing is sent" */
   node.addEventListener('ui:send', (e) => { e.preventDefault(); });
   /* the person types their own: the typing stops, and their text is read as a session's is */

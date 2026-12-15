@@ -47,7 +47,7 @@ import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles,
 import type { LabTile, ModelRow } from './model';
 import { markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, stampRecord, startParts } from './ledger';
 import { refreshPlanTitle, resumePage, returningPage, type Returning } from './ledger-pages';
-import { keepReading, recordedRead, tryPage, type TryReader, type TryRead } from './try-it';
+import { askInPlace, keepReading, recordedRead, tryPage, type TryReader, type TryRead } from './try-it';
 import { liveTry, readerWithin, startLive, type LiveTry } from './try-live';
 
 const log = logger('first-run');
@@ -219,7 +219,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       root.replaceChildren(...stage.childNodes); seated?.();
       const group = root.querySelector<HTMLElement>('[data-win-group]'); detach = group ? controls.attach(group) : (): void => undefined;
       const again = keep ? root.querySelector<HTMLElement>('[data-setup="' + CSS.escape(keep) + '"]') : null;
-      (again ?? root.querySelector<HTMLElement>('.k7-setup__acts [data-kit~="Button"]:not([disabled]), .k7-setup__body [aria-checked="true"]'))?.focus({ preventScroll: true });
+      if (screen.k !== 'try') (again ?? root.querySelector<HTMLElement>('.k7-setup__acts [data-kit~="Button"]:not([disabled]), .k7-setup__body [aria-checked="true"]'))?.focus({ preventScroll: true });   /* not on Try it: its example plays with nothing focused (a ring is the keyboard's); Tab reaches its actions */
       /* where the actions follow the card (a short window) the error is under them: it is brought into view, nothing else moves */
       root.querySelector<HTMLElement>('.k7-setup__alert')?.scrollIntoView?.({ block: 'nearest' });
     };
@@ -488,7 +488,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     /* ───────── O-P04: Try it (with `drafts`): the plugin's reader on the pre-typed draft, or the recording, said to be one (try-it.ts) ───────── */
     const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page({ ...tryPage(s.phase === 'ask', s.read, s.read?.state === 'live' ? readBy : ''), skip: skip() }); if (live) root.querySelector('[data-fr-live-slot]')?.replaceWith(live.node); };
     let live: LiveTry | null = null, left = false, readBy = '';   /* Try it: the draft typed into the session composer's reading, live or the recording's */
-    const asked = (me: LiveTry, read: TryRead) => (): void => { if (live === me) { screen = { k: 'try', phase: 'ask', read }; draw(); } };
+    const asked = (me: LiveTry, read: TryRead) => (): void => { if (live === me && screen.k === 'try' && screen.phase === 'open') { screen = { k: 'try', phase: 'ask', read }; const o = tryPage(true, read, read.state === 'live' ? readBy : ''); askInPlace(root, { ...o, skip: skip() }, reduced()); shown = o.title + '|top'; } };
     /* the recording replayed with the same typing and composer, its own readings; its text cannot be edited (section 13's fallback) */
     const recorded = (why: 'none' | 'failed'): void => {
       live?.stop(); const read: TryRead = { state: 'recorded', why };
