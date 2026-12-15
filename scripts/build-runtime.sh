@@ -37,6 +37,8 @@
 #                            catalog pins, with its licence: claude-subscription-directsdk (MIT), the Claude subscription, and
 #                            github-copilot (MIT, a community plugin), the GitHub Copilot models.
 #                            grok-acp (MIT, a community plugin, ADR-0039), which drives the user's own grok program.
+#                            antigravity-agy (MIT, a community plugin, ADR-0071), which drives the user's own agy program
+#                            (the host starts agy for it through a launcher of its own that hands agy no key).
 #                            First-run setup places them in the profile; nothing is downloaded on the user's machine.
 #
 # Left out on purpose (Hermes's package manager fetches them on first use, into the private home): Chromium, Node and npm,
@@ -172,6 +174,7 @@ bundle_plugin() {  # <catalog name>
 bundle_plugin claude-subscription-directsdk
 bundle_plugin github-copilot
 bundle_plugin grok-acp  # community tier (nicolasdmolina/hermes-grok-acp): the catalog pins the commit, boopis only carries it (ADR-0039)
+bundle_plugin antigravity-agy  # community tier (Realtyxxx/hermes-plugin-antigravity-agy): pinned by the catalog, carried unmodified (ADR-0071)
 
 # 2c. macOS: the payload's Mach-O files are signed (--codesign) or their signatures checked (see the header). Signing changes
 #     the bytes of the tools Hermes records digests of, so its own `rehash` records them again (scripts/bundles/payload.py).

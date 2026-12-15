@@ -579,6 +579,8 @@ pub struct Input<'a> {
     pub xai_signed_in: bool,
     /// The user's own `grok` program, looked at when its way is offered or chosen.
     pub grok: &'a dyn crate::xai::cli::GrokCli,
+    /// The user's own `agy` program, looked at when its way is chosen (ADR-0071).
+    pub agy: &'a dyn crate::agy::AgyCli,
     /// The heavy models the user turned on (Settings > Models): only these may be on a ladder setup writes.
     pub optins: Optins,
 }
@@ -838,6 +840,7 @@ pub async fn run(
             super::xai_ways::subscription(ops, input, restart).await
         }
         Some(super::xai_ways::GROK_CLI) => super::xai_ways::program(ops, input, restart).await,
+        Some(super::agy_way::AGY_CLI) => super::agy_way::program(ops, input, restart).await,
         Some(pick) => single_tier(ops, store, &env, &named, pick, restart).await,
     }
 }
@@ -1132,6 +1135,7 @@ fn ladder_form(
     ids.push(XAI.to_owned());
     labels.push(XAI_LABEL.to_owned());
     super::xai_ways::add_choices(&mut ids, &mut labels, xai_signed_in);
+    super::agy_way::add_choice(&mut ids, &mut labels);
     // the hub's two answers: carry on with what is connected, or do it later (the free models)
     ids.push(CONNECTED.to_owned());
     labels.push("Continue with what you connected".to_owned());
@@ -1692,7 +1696,7 @@ async fn openai_key(
 }
 
 /// A ladder's models in tier order: `gpt-6.2-sol, then gpt-6.2-astra`.
-fn ladder_models(tiers: &[(String, String)]) -> String {
+pub(super) fn ladder_models(tiers: &[(String, String)]) -> String {
     tiers
         .iter()
         .map(|(_, m)| crate::frontier::split(m).1)

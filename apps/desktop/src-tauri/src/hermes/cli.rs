@@ -79,6 +79,20 @@ pub fn passes_isolated(name: &str) -> bool {
     passes_isolated_on(name, cfg!(windows))
 }
 
+/// The names and prefixes [`passes_isolated`] lets through, for a launcher written outside Rust (the one boopis starts the
+/// person's own `agy` through, `crate::agy`): this same list, never a second one. Unix spelling (names match exactly there).
+#[must_use]
+pub fn isolated_allowlist() -> (Vec<&'static str>, Vec<&'static str>) {
+    (
+        PASS.to_vec(),
+        PASS_PREFIX
+            .iter()
+            .copied()
+            .filter(|p| *p != "HERMES_" && *p != "UV_")
+            .collect(),
+    )
+}
+
 /// [`passes`] for a platform. Windows keeps a variable's name in whatever case it was made (`Path`, `SystemRoot`,
 /// `windir`, `ComSpec`) and treats names without case, so there the list matches without case; Unix names are exact.
 fn passes_on(name: &str, windows: bool) -> bool {

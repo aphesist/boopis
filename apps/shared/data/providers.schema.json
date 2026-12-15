@@ -59,7 +59,7 @@
         "config": { "enum": ["builtin", "external", "endpoint"], "description": "`builtin`: the engine knows the slug; setup writes only the key wiring (and a base URL when it differs). `external`: a sign-in someone else owns (claude.rs, chatgpt/). `endpoint`: boopis writes `providers.<slug>` (base_url, key_env, api_mode, models, discover_models)." },
         "hidden": { "type": "boolean", "description": "Never listed, not even by search, and its engine slug is left out of the model picker too." },
         "hidden_reason": { "type": "string" },
-        "offered_when": { "enum": ["always", "signin_unused"], "description": "`signin_unused`: the way is shown only when the entry's other sign-in is not possible or not in use (xAI: driving the user's own grok program)." },
+        "offered_when": { "enum": ["always", "signin_unused", "linux_macos"], "description": "`signin_unused`: the way is shown only when the entry's other sign-in is not possible or not in use (xAI: driving the user's own grok program). `linux_macos`: shown only on Linux and macOS, the systems its plugin runs on (Google: driving the user's own agy program)." },
         "region": { "enum": ["china"], "description": "A regional twin of another way; listed under it, not beside it." },
         "slug_spike": { "type": "string", "description": "A `spikes` id that settled this way's slug." },
         "key": { "oneOf": [{ "$ref": "#/$defs/key" }, { "type": "null" }] },

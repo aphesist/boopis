@@ -10,7 +10,9 @@ import { loginFor } from '../../host/logins';
     catalogue */
 const LEGACY: Readonly<Record<string, string>> = {
   'anthropic.signin': 'claude-subscription', 'openai.signin': 'chatgpt-subscription', 'anthropic.key': 'anthropic',
-  'openai.key': 'openai-key', 'google.key': 'gemini', 'xai.key': 'xai', 'openrouter.key': 'openrouter-free'
+  'openai.key': 'openai-key', 'google.key': 'gemini', 'xai.key': 'xai', 'openrouter.key': 'openrouter-free',
+  /* the programs of the person's own that the engine drives: their setup choices */
+  'xai.cli': 'grok-cli', 'google.cli': 'antigravity-cli'
 };
 export function choiceFor(way: Way, offered: readonly string[]): string | null {
   return [way.id, LEGACY[way.id], way.slug, way.engine].filter((x): x is string => !!x).find((c) => offered.includes(c)) ?? null;
@@ -49,7 +51,7 @@ export function keyMeaning(w: Way): string {
 }
 /** a sign-in that runs a program of the person's own (Claude Code) is named by it */
 const programOf = (w: Way): string | null => (w.signin?.flow === 'cli' ? loginFor(w.signin.login ?? undefined)?.name ?? null : null);
-/** a program of the person's own that boopis drives (the grok program): found signed in, never a plan */
+/** a program of the person's own that boopis drives (the grok program, the agy program): found signed in, never a plan */
 const drives = (w: Way): boolean => w.signin?.flow === 'cli_drive';
 
 /** a found way as a row: connected (signed in, a key in place) or a runtime that answered on this computer */

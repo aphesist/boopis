@@ -21,6 +21,7 @@ boopis runs on **Hermes Agent**, unmodified (ADR-0001, ADR-0023). The app carrie
 |---|---|
 | `<app data>/runtime/<version>-<sha8>/` | the unpacked engine (launcher, Python, its packages); older ones are removed after a successful setup |
 | `<app data>/engine/` | the engine's home: `config.yaml`, `.env`, sessions, the boopis plugin (`plugins/boopis/`), boopis's own files (`boopis/`: ledger, journals, `hx`, `setup.json`) |
+| `<app data>/engine/boopis/bin/agy-launch` | the launcher the carried `antigravity-agy` plugin starts the user's own `agy` through, with no key in its environment (ADR-0071); setup rewrites it |
 | `<app data>/engine/profiles/<bot>/` | a bot's own folder (the engine calls it a profile): instructions (`SOUL.md`), memory, skills, schedule |
 
 Builds before ADR-0031 called the home `hermes-home/`. The first start of a newer build moves it once (`apps/desktop/src-tauri/src/migrate.rs`, `engine_home`): it stops a gateway an earlier run left serving from it, renames the folder and rewrites the paths its `config.yaml` files hold. The log says what moved.

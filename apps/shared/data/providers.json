@@ -254,7 +254,7 @@
       "id": "google",
       "lab": "google",
       "label": "Google Gemini",
-      "summary": "Gemini Hydrogen, Neon and Carbon with a Google AI Studio key.",
+      "summary": "Gemini with a Google AI Studio key or your own Antigravity program.",
       "group": "labs",
       "rank": 3,
       "shown": "default",
@@ -263,7 +263,9 @@
         "carbon",
         "neon",
         "hydrogen",
-        "ai studio"
+        "ai studio",
+        "antigravity",
+        "agy"
       ],
       "ways": [
         {
@@ -304,11 +306,10 @@
           ],
           "notes": [
             {
-              "id": "no-subscription-signin",
-              "kind": "terms",
+              "id": "subscription-program",
+              "kind": "info",
               "where": "row",
-              "text": "Gemini is by API key only, with no subscription sign-in.",
-              "source": "https://discuss.ai.google.dev/t/gemini-subscription-access-for-third-party-apps-is-a-sanctioned-program-planned/175577"
+              "text": "Your Antigravity subscription runs on your own Antigravity program."
             },
             {
               "id": "model-access",
@@ -318,6 +319,40 @@
             }
           ],
           "offered_when": "always"
+        },
+        {
+          "id": "google.cli",
+          "kind": "signin",
+          "label": "Your own Antigravity program",
+          "hint": "Runs on the agy program signed in on this computer.",
+          "engine": "antigravity-agy",
+          "slug": null,
+          "config": "external",
+          "hidden": false,
+          "offered_when": "linux_macos",
+          "key": null,
+          "base_url": null,
+          "api_mode": null,
+          "discovery": {
+            "method": "none"
+          },
+          "signin": {
+            "flow": "cli_drive",
+            "login": null,
+            "owner": "agy/"
+          },
+          "frontier": "by_name",
+          "engine_source": [
+            "plugin-catalog/antigravity-agy.yaml (community plugin, repo Realtyxxx/hermes-plugin-antigravity-agy at sha f85003d; the provider slug is antigravity-agy, confirmed from the plugin's plugin.yaml and profile; platforms linux and macos)"
+          ],
+          "notes": [
+            {
+              "id": "own-program",
+              "kind": "info",
+              "where": "detail",
+              "text": "boopis starts your agy program and keeps no Google login."
+            }
+          ]
         }
       ]
     },
@@ -2421,7 +2456,8 @@
       "label": "Use Gemini 4 Carbon",
       "reason": "Top tier of the ladder, and costs more per task.",
       "engines": [
-        "gemini"
+        "gemini",
+        "antigravity-agy"
       ],
       "key_way": "google.key",
       "applies_when_unset": false,
@@ -2799,6 +2835,14 @@
         "engine": "grok-acp",
         "signin.flow": "cli_drive",
         "offered_when": "signin_unused"
+      }
+    },
+    {
+      "way": "google.cli",
+      "expect": {
+        "engine": "antigravity-agy",
+        "signin.flow": "cli_drive",
+        "offered_when": "linux_macos"
       }
     },
     {
