@@ -41,6 +41,7 @@ describe('story: the first run is locked until it finishes', () => {
     expect(document.getElementById('hx-app')?.hasAttribute('data-first-run')).toBe(false);
     runFirstRunAgain('test');
     expect(document.getElementById('hx-app')?.getAttribute('data-first-run')).toBe('sessions');
+    writeLedger({ sessions: 'done', bots: 'done' });   /* played through: its copy ends */
   });
   it('a relaunch in the bot\'s part (pick-up question standing) comes back locked: Sessions, New, Settings, Store and Search take nothing', () => {
     writeLedger({ sessions: 'done', bots: 'todo' }); meetBoopis();   /* the record a relaunch finds mid-way, before anything else runs */

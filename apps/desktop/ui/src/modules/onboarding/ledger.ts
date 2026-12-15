@@ -29,13 +29,24 @@ export function stampRecord(): void { writeJSON(KEYS.onboarding, { ...(readJSON<
 function host(): ReturnType<typeof data>['onboarding'] {
   try { return data().onboarding; } catch { return undefined; }
 }
+/* A replay (again.ts, ADR-0073) is played from a copy held for this launch only: the record a relaunch reads stays finished, and a quit in
+   the middle of it opens the normal app. Its part, met, step and answers live here; the host is not told of its part either */
+let replay: (Ledger & { met: boolean; step: string | null; answers: Answers; beat: number }) | null = null;
+/** the first run played again from here on, in this launch only (again.ts); a replay already playing goes on */
+export function beginReplay(): void { if (!replay) replay = { ...ledger(), met: metBoopis(), step: savedStep(), answers: savedAnswers(), beat: 0 }; }
 /** no ledger is a computer set up before the first run had parts in the app: nothing is asked */
 export function ledger(): Ledger {
+  if (replay) return { sessions: replay.sessions, bots: replay.bots };
   const o = readJSON<Record<string, unknown>>(KEYS.onboarding);
   const s = o?.['sessions'], b = host()?.part?.get() ?? o?.['bots'];
   return { sessions: SESSIONS.includes(s as SessionsPart) ? (s as SessionsPart) : 'done', bots: BOTS.includes(b as BotsPart) ? (b as BotsPart) : 'done' };
 }
 export function writeLedger(patch: Partial<Ledger>): void {
+  if (replay) {
+    Object.assign(replay, patch);
+    if ((replay.sessions === 'done' || replay.sessions === 'skipped') && replay.bots === 'done') replay = null;   /* played through: the record as it was */
+    emit('hx:onboarding', ledger()); return;
+  }
   if (patch.bots) void host()?.answer('bots', patch.bots).catch(() => undefined);   /* the host's part changes at once (its watch) */
   const now = ledger(), o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {};
   writeJSON(KEYS.onboarding, { version: VERSION, ...o, sessions: patch.sessions ?? now.sessions, bots: patch.bots ?? now.bots });
@@ -67,26 +78,28 @@ export function refuseWay(way: string): void {
 let startedNow = false;
 export const partsStartedNow = (): boolean => startedNow;
 /** setup has just run on a new computer: the Sessions part comes next (or not, when setup was skipped) and the Bots part after it */
-export function startParts(skipped: boolean): void { startedNow = true; writeLedger({ sessions: skipped ? 'skipped' : 'careful', bots: 'todo' }); }
+export function startParts(skipped: boolean): void { startedNow = true; saveBeat(0); writeLedger({ sessions: skipped ? 'skipped' : 'careful', bots: 'todo' }); }
 
 /* The boopis bot has been met: the oo mark became it in front of the person, at the hand-off (O-H01) or on the Bots tab's first open
    (O-X04). Until then its chat holds nothing it said (owner, 15 December: "a bunch of already sent messages" before the hand-off) */
-export function metBoopis(): boolean { return readJSON<Record<string, unknown>>(KEYS.onboarding)?.['met'] === true; }
+export function metBoopis(): boolean { if (replay) return replay.met; return readJSON<Record<string, unknown>>(KEYS.onboarding)?.['met'] === true; }
 export function meetBoopis(): void {
   if (metBoopis()) return;
+  if (replay) { replay.met = true; return; }
   writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION }), met: true });
 }
 /** the first run is played again (ADR-0073): the boopis bot is met again at its hand-off */
 export function forgetBoopis(): void {
-  if (metBoopis()) writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION }), met: false });
+  if (replay) replay.met = false; else if (metBoopis()) writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION }), met: false });
 }
 
 /* Resume (O-X01): where the boopis bot's part stopped and the answers given so far, written as each is given (the spec's `step` and
    `answers`), so Pick up goes on from there; the model setup connected, for the setup page's receipt */
 export interface Answers { model?: string; goals?: string[]; name?: string | null; plan?: string | null; /** the plan that was built, by its hash: the receipt reads its title from the host as it is now */ planHash?: string | null; you?: string }
-export function savedStep(): string | null { const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['step']; return typeof v === 'string' ? v : null; }
-export function savedAnswers(): Answers { const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['answers']; return v && typeof v === 'object' ? (v as Answers) : {}; }
+export function savedStep(): string | null { if (replay) return replay.step; const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['step']; return typeof v === 'string' ? v : null; }
+export function savedAnswers(): Answers { if (replay) return replay.answers; const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['answers']; return v && typeof v === 'object' ? (v as Answers) : {}; }
 export function saveStep(step: string | null, answers: Answers = {}): void {
+  if (replay) { replay.step = step; replay.answers = { ...replay.answers, ...answers }; return; }
   const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION };
   writeJSON(KEYS.onboarding, { ...o, step, answers: { ...savedAnswers(), ...answers } });
 }
@@ -100,4 +113,10 @@ export function rememberGuided(on: boolean): void {
   if (knownGuided() === on) return;
   const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION };
   writeJSON(KEYS.onboarding, { ...o, guided: on });
+}
+/** how far the walk through Sessions went (a beat of onboarding/tour.ts, their count once it is over): Pick up goes on from there */
+export function savedBeat(): number { if (replay) return replay.beat; const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['beat']; return typeof v === 'number' && v >= 0 ? v : 0; }
+export function saveBeat(n: number): void {
+  if (replay) { replay.beat = n; return; }
+  writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION }), beat: n });
 }

@@ -3,8 +3,8 @@
 import { kit, markHTML, modelMark } from '@boopis/ui';
 import { CAREFUL } from '../../data/session-s0';
 import type { CarefulStep } from '../../data/session-s0';
-import { TRY_DRAFT } from './try-it';
-import { TYPE_MS } from './try-live';
+import { recordedRead } from './try-it';
+import { liveTry, TYPE_MS } from './try-live';
 import { tokenMs } from '../../core/dom';
 
 /** a beat: where the mark stands (`at`), what is lit, its heading and its one line */
@@ -35,12 +35,26 @@ export const carefulCount = (name: string, n: number): string => 'Going on with 
 /** the walk's place, a thin line under the words: part `i` of TOUR_PARTS */
 export const progressHTML = (i: number): string => '<div class="hx-tour__progress">' + kit.html.progress({ value: (i + 1) / TOUR_PARTS, label: 'Getting started' }) + '</div>';
 
-/** the composer's beat: the setup's example written in, its one mark drawing in, then cleared (not the person's draft; nothing is sent) */
-export function showDraft(text: HTMLElement | null, reduced: boolean): () => void {
-  if (!text) return () => undefined;
-  const mark = (): void => { kit.composerMarks(text, (t) => { const at = t.indexOf('the billing helpers'); return at < 0 ? [] : [{ at, text: 'the billing helpers', kind: 'scope' }]; }); };
-  const stop = writeIn(text, TRY_DRAFT, reduced, mark);
-  return () => { stop(); text.textContent = ''; };
+/** the composer's beat shows what a mark is for on Try it's own recorded composer (try-live.ts): the draft, its marks, the last opening its
+    readings (the same menu) and one picked; example only, nothing sent; `done` once shown. Reduced motion: the same steps and times */
+export function showDraft(slot: HTMLElement, reduced: boolean, done: () => void): () => void {
+  const live = liveTry({ recording: true, reduced, read: (req) => Promise.resolve(recordedRead(req)), first: () => undefined, picked: () => undefined });
+  const own = [...slot.children] as HTMLElement[], timers: number[] = [], later = (ms: number, f: () => void): void => { timers.push(window.setTimeout(f, ms)); };
+  for (const e of own) e.hidden = true;
+  live.node.classList.add('hx-tour__try'); live.node.setAttribute('inert', ''); slot.append(live.node);
+  const hold = tokenMs('--dur-hold', 1000), marks = (): HTMLElement[] => [...live.node.querySelectorAll<HTMLElement>('[data-kit~="Mark"]')];
+  let tries = 0;
+  /* once the draft is written and its marks are drawn: the last mark (what "ship it" means) opens, a hold later its reading is picked */
+  const ready = (): void => {
+    const m = marks(), last = m[m.length - 1];
+    if ((m.length < 2 || !last) && ++tries < 80) { later(100, ready); return; }
+    if (!last) { done(); return; }
+    later(hold / 2, () => { live.node.querySelector('[data-kit~="Composer"]')?.dispatchEvent(new CustomEvent('ui:mark', { detail: { el: last, text: last.textContent, kind: last.getAttribute('data-ff') }, bubbles: true })); });
+    later(hold / 2 + hold * 1.5, () => { document.querySelector<HTMLElement>('.k7-menu[data-floating] [data-value="pr"]')?.click(); });
+    later(hold / 2 + hold * 1.5 + hold * 1.5, done);
+  };
+  later(0, ready);
+  return () => { for (const t of timers) window.clearTimeout(t); if (document.querySelector('.k7-menu[data-floating]')) kit.closeMenu(); live.stop(); live.node.remove(); for (const e of own) e.hidden = false; };
 }
 /** the list's beat: three example rows, drawn with the app's own session row, titled with the new session's three suggestions, arriving
     one by one; plainly examples (no branch, no time), never stored or clickable, gone with the beat */

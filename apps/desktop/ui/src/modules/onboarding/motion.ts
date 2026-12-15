@@ -239,10 +239,11 @@ export function onMarkLanded(fn: ((mark: HTMLElement) => void) | null): void { l
 /* ── O-M6b, the Sessions part's steps (ob3-motion.js stepsB): one speaker, never redrawn, travels to where the next step holds it while the
    step it leaves fades as a picture and the next step's words come in behind it; reduced motion dips the old step out and the new in ── */
 type Logo = HTMLElement & { look?: (x?: number, y?: number) => unknown; blink?: () => unknown; morph?: (s?: string | null) => unknown };
-/** put `fresh` in `slot` in place of the canvas `old`, the speaker carried over; `then` runs once it has arrived */
-export function stepCanvas(old: HTMLElement, fresh: HTMLElement, slot: HTMLElement, then?: (logo: Logo | null) => void): void {
+/** put `fresh` in `slot` in place of the canvas `old`, the speaker carried over; `then` runs once it has arrived, `words` as the next step's
+    words start to come in (what goes with them keeps their clock) */
+export function stepCanvas(old: HTMLElement, fresh: HTMLElement, slot: HTMLElement, then?: (logo: Logo | null) => void, words?: () => void): void {
   const from = old.querySelector<Logo>('boopis-logo'), to = fresh.querySelector<Logo>('boopis-logo'), r = from?.getBoundingClientRect(), box = old.getBoundingClientRect();
-  if (!from || !to || !r?.width || typeof fresh.animate !== 'function') { slot.replaceChildren(fresh); then?.(to); return; }
+  if (!from || !to || !r?.width || typeof fresh.animate !== 'function') { slot.replaceChildren(fresh); words?.(); then?.(to); return; }
   /* the eyes are the old element, wearing the new step's attributes (a state, a label): one speaker, never two faces */
   from.remove();
   for (const a of [...from.attributes]) if (!to.hasAttribute(a.name)) from.removeAttribute(a.name);
@@ -259,6 +260,7 @@ export function stepCanvas(old: HTMLElement, fresh: HTMLElement, slot: HTMLEleme
   if (red) {
     const whole = edge + gap + edge;
     fresh.animate([{ opacity: 0 }, { opacity: 0, offset: (edge + gap) / whole }, { opacity: 1 }], { duration: whole, easing: 'linear' });
+    later(edge + gap, () => { words?.(); });
     later(whole, () => { then?.(from); });
     return;
   }
@@ -266,9 +268,10 @@ export function stepCanvas(old: HTMLElement, fresh: HTMLElement, slot: HTMLEleme
   const [fx, fy] = centre(r), [tx, ty] = centre(at);
   mark.animate([{ transform: `translate(${String(fx - tx)}px, ${String(fy - ty)}px)` }, { transform: 'none' }], { duration: travel, easing: ease('--ease-travel', fresh), fill: 'backwards' });
   /* the next step's words, one after another, once the eyes have passed over them: they arrive as the eyes land (the stagger apart) */
-  const words = [...fresh.children].filter((c) => c !== mark && !c.contains(mark));
-  const y = 'translateY(' + (read('--sp-1', fresh) || '4px') + ')', step = dur('--stagger', fresh), d2 = dur('--dur-2', fresh);
-  words.forEach((w, i) => { w.animate([{ opacity: 0, transform: y }, { opacity: 1, transform: 'none' }], { duration: d2, delay: Math.max(out, travel - d2) + i * step, easing: ease('--ease-sharp', fresh), fill: 'backwards' }); });
+  const said = [...fresh.children].filter((c) => c !== mark && !c.contains(mark));
+  const y = 'translateY(' + (read('--sp-1', fresh) || '4px') + ')', step = dur('--stagger', fresh), d2 = dur('--dur-2', fresh), come = Math.max(out, travel - d2);
+  said.forEach((w, i) => { w.animate([{ opacity: 0, transform: y }, { opacity: 1, transform: 'none' }], { duration: d2, delay: come + i * step, easing: ease('--ease-sharp', fresh), fill: 'backwards' }); });
+  later(come, () => { words?.(); });
   later(travel, () => { then?.(from); });
 }
 /** the speaker looks at what it asks for (the eyes turn toward `target`), holds a while, and turns back to you with a blink (the clip's

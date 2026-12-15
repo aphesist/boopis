@@ -15,7 +15,7 @@ import type { Page } from './page';
 import { actionsHTML, buttonHTML, openSelect, section, segHTML, selectHTML, switchHTML } from './rows';
 import { closeDialog } from './page';
 import { inTauri } from '../../host/bridge';
-import { ledger } from '../onboarding/ledger';
+import { beginReplay, ledger } from '../onboarding/ledger';
 import { runSessionsAgain } from '../onboarding/again';
 import { startBotsPart } from '../onboarding/bots';
 import type { RowOpts } from '@boopis/ui';
@@ -78,7 +78,7 @@ export function generalPage(): Page {
       closeDialog(el.closest('dialog'));
       if (start === 'setup') void import('../../host/change-models').then((m) => m.changeModels()).catch((err: unknown) => { emit('hx:notify', { text: err instanceof Error ? err.message : String(err) }); });
       else if (start === 'sessions') runSessionsAgain('settings');
-      else startBotsPart();
+      else { if (ledger().bots === 'done') beginReplay(); startBotsPart(); }   /* run again: on this launch's copy, never left open for a relaunch */
       return;
     }
     const sel = (e.target as Element).closest<HTMLElement>('[data-select="search-as"]');

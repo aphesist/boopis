@@ -89,9 +89,14 @@
 .ss-new__canvas[data-tour="composer"] { justify-content: flex-end; padding-bottom: var(--sp-4); }
 .hx-tour__progress { width: var(--ns-q-w); max-width: 100%; margin-top: var(--sp-4); }
 .ss-new__canvas[data-tour="list"] .hx-tour__progress { width: calc(var(--ns-q-w) / 2); }
-#hx-app[data-tour-lit] :is(#hx-side, #hx-chrome, .ss-new__zone) { opacity: .25; transition: opacity var(--dur-3) var(--ease-out); }
-#hx-app[data-tour-lit="list"] #hx-side, #hx-app[data-tour-lit="composer"] #hx-view-session .ss-new__zone { opacity: 1; }
+/* one clock with the words (new.ts lightFor): a part goes quiet as the words leave (--dur-1, out) and is lit as the next come (--dur-2) */
+#hx-app[data-tour-lit] :is(#hx-side, #hx-chrome, .ss-new__zone) { opacity: .25; transition: opacity var(--dur-1) var(--ease-out); }
+#hx-app[data-tour-lit="list"] #hx-side, #hx-app[data-tour-lit="composer"] #hx-view-session .ss-new__zone,
+#hx-app[data-tour-lit="off"] :is(#hx-side, #hx-chrome, .ss-new__zone) { opacity: 1; transition: opacity var(--dur-2) var(--ease-sharp); }
 #hx-app[data-tour] .ss-new__canvas[data-tour] { cursor: pointer; }
+/* how careful's count while the person is at the card (new.ts stir): not shown, its place kept; back with its full length */
+.ss-new__auto { transition: opacity var(--dur-2) var(--ease-sharp); }
+.ss-new__auto[data-paused] { opacity: 0; transition-duration: var(--dur-out); }
 @media (prefers-reduced-motion: reduce) { #hx-app[data-tour-lit] :is(#hx-side, #hx-chrome, .ss-new__zone) { transition: none; } }
 /* a short window: how careful starts at the canvas's top rather than under the title bar (where `safe` is understood) */
 .ss-new__canvas:has(> [data-first-q]) { justify-content: safe center; }
