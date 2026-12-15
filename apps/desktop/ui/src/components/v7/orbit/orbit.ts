@@ -1,13 +1,13 @@
 /* Orbit: its view (typed props to markup) and its contract. Its look is orbit.css, its stories and tests stand beside it
    (docs/kit/RULES.md). */
-import { esc, kitAttrs, partAttrs } from '../util';
+import { esc, kitAttrs, shimmer } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
 /* ── Orbit (MOTION-SPEC 4.5): the loader while a bot's computer connects; a centre dot, two satellites, an optional word ── */
 export interface OrbitOpts { label?: U<string>; attrs?: U<Attrs> }
 export function orbit(o: OrbitOpts = {}): string {
-  const word = o.label ? '<span class="k7-orbit__label k7-shimmer"' + partAttrs('OrbitLabel', { 'data-live': '' }) + '>' + esc(o.label) + '</span>' : '';
+  const word = o.label ? shimmer(esc(o.label), 'k7-orbit__label', { 'data-kit-part': 'OrbitLabel' }) : '';
   return '<span class="k7-orbit"' + kitAttrs('Orbit', { role: 'status', 'aria-label': o.label ? null : 'Loading', ...(o.attrs ?? {}) }) + '>' +
     '<span class="k7-orbit__mark" aria-hidden="true"><span class="k7-orbit__ring" data-live><i class="k7-orbit__sat"></i><i class="k7-orbit__sat"></i></span><i class="k7-orbit__dot"></i></span>' +
     word + '</span>';

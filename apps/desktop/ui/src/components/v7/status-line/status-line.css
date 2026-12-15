@@ -12,22 +12,34 @@
 .k7-status__mark { display: inline-grid; place-items: center; color: var(--text-dim); }
 .k7-status__mark[data-pulse] { animation: k7-breath var(--dur-breathe) var(--ease-io) infinite; transform-origin: 50% 50%; }
 @keyframes k7-breath { 0%, 100% { opacity: .55; transform: scale(.92); } 50% { opacity: 1; transform: scale(1); } }
-/* the sweep only brightens: its rest colour is --text-dim (section 14) */
-/* motion only: a layer under the text's mask, moved by transform: Chromium composites each step, webkit-cpu paints it as before, no
-   slower (L-chat-1). The host must be a block or flex item; inline-block and relative only keep a stray inline host from leaking */
+/* the sweep only brightens, from --text-dim (section 14). The words are always real text in it, never masked or clipped (painted only
+   through -webkit-mask-clip: text, they never showed on the owner's WebKitGTK); the sweep is a bright copy over them that can fail to nothing */
+.k7-shimmer { color: var(--text-dim); }
+.k7-shimmer__glint { display: none; }
+/* motion only: a window and the copy in it move by transform alone, the copy against the window, so it stays on the words (L-chat-1:
+   composited, no slower on webkit-cpu). The glint's ::before is the copy, read from its data-text; the glint is aria-hidden */
 @media (prefers-reduced-motion: no-preference) {
-  /* the mask reads only alpha: --text is opaque in every theme, and a mod's colours are #rgb, #rrggbb or rgb() (mod-view/colours.ts) */
-  .k7-shimmer { display: inline-block; position: relative; contain: paint; color: transparent; -webkit-mask-image: linear-gradient(var(--text) 0 0); -webkit-mask-clip: text; }
-  .k7-shimmer::before {
-    content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: 0; width: 400%;
-    background: linear-gradient(90deg, var(--text-dim) 0%, var(--text-dim) 40%, var(--text) 50%, var(--text-dim) 60%, var(--text-dim) 100%) 0 0 / 50% 100%;
-    animation: k7-sweep var(--dur-shimmer) steps(60) infinite;
+  .k7-shimmer { display: inline-block; position: relative; contain: paint; }
+  /* the window, open on its middle 0.4 by a still mask (the old band's 40, 50, 60% stops on its 2x tile); with no mask it is hard-edged
+     and the words' width, and they still read */
+  .k7-shimmer__glint {
+    display: block; position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 30%, var(--text) 50%, transparent 70%); mask-image: linear-gradient(90deg, transparent 30%, var(--text) 50%, transparent 70%);
+    animation-name: k7-sweep;
   }
+  /* the copy: on the words, as wide as they are, cut where they are cut. The mask above reads only alpha: --text is opaque in every
+     theme, and a mod's colours are #rgb, #rrggbb or rgb() (mod-view/colours.ts) */
+  .k7-shimmer__glint::before {
+    content: attr(data-text); position: absolute; inset: 0; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation-name: k7-sweep-copy;
+  }
+  /* one clock for both, so the copy never leaves the words */
+  .k7-shimmer__glint, .k7-shimmer__glint::before { animation-duration: var(--dur-shimmer); animation-timing-function: steps(60); animation-delay: calc(var(--dur-shimmer) * -.25); animation-iteration-count: infinite; }
   /* above a bound squircle ancestor's line (::after, z-index 1, drawn on its edge band only): below it, the moving layer made
      Chromium promote the line, and the ancestor's pixels changed */
   [data-sq-on] .k7-shimmer { z-index: 2; }
 }
-/* a 2x tile from one width left to one width right (as background-position 100% to -100%); the tile is half this layer */
-@keyframes k7-sweep { from { transform: translateX(-75%); } to { transform: translateX(-25%); } }
-@media (prefers-reduced-motion: reduce) { .k7-shimmer { color: var(--text-dim); } }
-
+/* 2 widths a period, as the old 2x tile from background-position 100% to -100%; the delay of a quarter puts the band's centre on the
+   words' start at 0, where the old tile's was. The copy runs the opposite way, so it stays on the words */
+@keyframes k7-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes k7-sweep-copy { from { transform: translateX(100%); } to { transform: translateX(-100%); } }

@@ -8,7 +8,7 @@ import { steps } from '../disclosure/disclosure';
 import type { StepOpts } from '../disclosure/disclosure';
 import { statusWord } from '../status-word/status-word';
 import type { StatusTone } from '../status-word/status-word';
-import { blockAttrs, attrs, esc, glyph, idFrom, kitAttrs } from '../util';
+import { blockAttrs, attrs, esc, glyph, idFrom, kitAttrs, shimmer } from '../util';
 import type { Attrs, U } from '../util';
 import { well } from '../well/well';
 import { defineContract } from '../contract';
@@ -44,7 +44,7 @@ export function toolRow(o: ToolRowOpts): string {
     const open = !!o.open && !!(o.steps || o.command);
     return '<div class="k7-btool"' + kitAttrs('ToolRow', { 'data-variant': 'bot', 'data-state': st, 'data-sq': '', 'data-sq-mode': 'frame', 'data-disclose': o.steps || o.command ? '' : null, 'data-open': open ? '' : null, ...(o.attrs ?? {}) }) + '>' +
       '<button class="k7-reset k7-btool__head" type="button"' + attrs({ 'aria-expanded': o.steps || o.command ? String(open) : null, 'aria-controls': o.steps || o.command ? id : null }) + '>' + glyph(o.icon ?? 'session') +
-      '<b class="k7-btool__name' + (st === 'running' ? ' k7-shimmer" data-live="' : '') + '">' + esc(o.tool) + '</b>' + (o.target ? '<span class="k7-btool__target k7-ell">' + esc(o.target) + '</span>' : '') + '<span class="k7-grow"></span>' +
+      (st === 'running' ? shimmer(esc(o.tool), 'k7-btool__name', {}, 'b') : '<b class="k7-btool__name">' + esc(o.tool) + '</b>') + (o.target ? '<span class="k7-btool__target k7-ell">' + esc(o.target) + '</span>' : '') + '<span class="k7-grow"></span>' +
       (st === 'failed' || o.word ? statusWord({ text: o.word || 'failed', tone: o.wordTone ?? (st === 'failed' ? 'red' : 'neutral') }) : '') + glyph('chevron', 'k7-btool__chev') + '</button>' +
       (o.why ? '<p class="k7-tool__why k7-text">' + esc(o.why) + '</p>' : '') +
       (o.steps || o.command ? '<div class="k7-btool__body" id="' + id + '">' + (o.command ? well({ text: o.command }) : '') + (o.steps ? steps(o.steps) : '') + '</div>' : '') + '</div>';
@@ -55,7 +55,7 @@ export function toolRow(o: ToolRowOpts): string {
   /* a session's row leads with its tool's glyph; `icon` names another, and '' none (a council's member is its model's mark alone) */
   const lead = o.icon === '' ? '' : glyph(o.icon ?? TOOL_GLYPH[k], 'k7-tool__ic');
   const inner = (o.model ? '<span class="k7-head__mark">' + markHTML(o.model, { size: 14, label: false }) + '</span>' : '') + lead +
-    '<b class="k7-tool__name' + (st === 'running' ? ' k7-shimmer" data-live="' : '') + '"' + (o.text ? ' data-face="text"' : '') + '>' + esc(o.tool) + '</b>' +
+    (st === 'running' ? shimmer(esc(o.tool), 'k7-tool__name', { 'data-face': o.text ? 'text' : null }, 'b') : '<b class="k7-tool__name"' + (o.text ? ' data-face="text"' : '') + '>' + esc(o.tool) + '</b>') +
     (o.add != null || o.del != null ? '<span class="k7-files__counts k7-mono"><span data-tone="add">+' + (o.add ?? 0) + '</span><span data-tone="del">−' + (o.del ?? 0) + '</span></span>' : '') +
     (o.target ? '<span class="k7-tool__target k7-ell">' + esc(o.target) + '</span>' : '') + '<span class="k7-grow"></span>' + word + (hasBody ? glyph('chevron-down', 'k7-chev') : '');
   const head = hasBody ? '<button class="k7-reset k7-tool__head k7-text" type="button"' + attrs({ 'aria-expanded': String(!!o.open), 'aria-controls': id }) + '>' + inner + '</button>' : '<div class="k7-tool__head k7-text">' + inner + (o.end ?? '') + '</div>';

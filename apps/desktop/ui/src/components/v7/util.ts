@@ -16,6 +16,12 @@ export const partAttrs = (name: string, more?: Attrs | null): string => attrs({ 
 export const glyph = (name: string | undefined, cls?: string): string => (name ? icon(name, { size: 'm', class: cls ? 'k7-ic ' + cls : 'k7-ic' }) : '');
 /** classes, dropping the empty ones */
 export const cls = (...a: unknown[]): string => a.filter(Boolean).join(' ');
+/** words that shimmer (`html` escaped already): plain text in the sweep's rest colour, and the glint, a bright copy of them in a moving
+    window (aria-hidden, the copy read from data-text by status-line.css), so an engine that cannot draw it leaves the words as they are */
+export function shimmer(html: string, klass: string, more: Attrs = {}, tag: 'span' | 'b' = 'span'): string {
+  return '<' + tag + ' class="' + cls(klass, 'k7-shimmer') + '"' + attrs({ 'data-live': '', ...more }) + '>' + html +
+    '<span class="k7-shimmer__glint" aria-hidden="true" data-text="' + html + '"></span></' + tag + '>';
+}
 /** text or trusted HTML */
 export const textOr = (text: U<string>, htmlStr?: U<string>): string => htmlStr ?? esc(text ?? '');
 /** an id for a part a control names (aria-controls), the same on every render of the same content (the lab draws a state twice) */

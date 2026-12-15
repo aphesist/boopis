@@ -1,16 +1,16 @@
 /* StatusWord: its view (typed props to markup) and its contract. Its look is status-word.css, its stories and tests stand beside it
    (docs/kit/RULES.md). */
-import { attrs, esc, kitAttrs } from '../util';
+import { attrs, esc, kitAttrs, shimmer } from '../util';
 import type { Attrs, U } from '../util';
 import { defineContract } from '../contract';
 
 /* ── StatusWord (32): neutral, amber (needs you), red (failed), ok; with a dot, with a pulse ── */
 export const STATUS_TONES = ['neutral', 'owe', 'red', 'ok'] as const;
 export type StatusTone = typeof STATUS_TONES[number];
-export interface StatusWordOpts { text: string; tone?: U<StatusTone>; dot?: U<boolean>; pulse?: U<boolean>; attrs?: U<Attrs> }
+export interface StatusWordOpts { text: string; tone?: U<StatusTone>; dot?: U<boolean>; pulse?: U<boolean>; live?: U<boolean>; attrs?: U<Attrs> }
 export function statusWord(o: StatusWordOpts): string {
   return '<span class="k7-word"' + kitAttrs('StatusWord', { 'data-tone': o.tone ?? 'neutral', ...(o.attrs ?? {}) }) + '>' +
-    (o.dot || o.pulse ? '<span class="k7-dot"' + attrs({ 'data-pulse': o.pulse ? '' : null, 'data-live': o.pulse ? '' : null, 'aria-hidden': 'true' }) + '></span>' : '') + esc(o.text) + '</span>';
+    (o.dot || o.pulse ? '<span class="k7-dot"' + attrs({ 'data-pulse': o.pulse ? '' : null, 'data-live': o.pulse ? '' : null, 'aria-hidden': 'true' }) + '></span>' : '') + (o.live ? shimmer(esc(o.text), '') : esc(o.text)) + '</span>';
 }
 
 /** what StatusWord promises: read by the docs (pnpm kit:docs) and checked by contract.test.ts */
@@ -25,6 +25,7 @@ export const contract = defineContract<StatusWordOpts>({
     tone: 'neutral (the default), owe, red or ok',
     dot: 'an 8 dot before it',
     pulse: 'the dot breathes (something is live)',
+    live: 'the word shimmers (it is still going: a check running again, a council asking)',
     attrs: 'extra attributes on its root: the app\'s handles (an id, data-*, aria-*)'
   },
   events: [],

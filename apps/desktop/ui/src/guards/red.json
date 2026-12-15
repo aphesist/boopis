@@ -22,7 +22,8 @@
     "src/modules/shell/shell.css": [17, "L-shell-8, L-dialogs-1, L-dialogs-2 (v6 --ease); L-motion-1 (1 ms)"]
   },
   "R5": {
-    "src/components/scroll.css": [1, "L-scroll-13 (feature track): new-bot, new-group, setup, the bot sheet and an unframed menu keep their mask until their locks end"]
+    "src/components/scroll.css": [1, "L-scroll-13 (feature track): new-bot, new-group, setup, the bot sheet and an unframed menu keep their mask until their locks end"],
+    "src/components/v7/status-line/status-line.css": [1, "L-chat-1: the sweep's window keeps its soft edge as a still mask and moves by transform; the words are plain text under it (the owner's WebKitGTK painted no words through the text mask this replaced), so a mask that fails leaves them readable"]
   },
   "R6": {
     "src/components/orb-worker/host.ts": [5, "ResizeObserver reads; 4 added by w33/repass 93814204; L-code-16"],
