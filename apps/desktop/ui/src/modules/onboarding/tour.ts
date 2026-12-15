@@ -14,7 +14,7 @@ export const BEATS: readonly Beat[] = [
   { id: 'chips', at: 'centre', lit: 'canvas', title: 'Each session’s settings', line: 'Its folder, its model and how careful the agent is.' }
 ];
 /** the walk's parts: the four beats, how careful, the hand-off */
-export const TOUR_PARTS = BEATS.length + 2;
+const TOUR_PARTS = BEATS.length + 2;
 /** how long a beat stands: long enough to read its words (a floor, then by their length) */
 export const beatMs = (b: Beat): number => Math.max(3600, 1400 + (b.title.length + b.line.length) * 45);
 

@@ -107,7 +107,6 @@
     "apps/desktop/ui/src/modules/settings/index.ts": 3,
     "apps/desktop/ui/src/modules/settings/models.ts": 1,
     "apps/desktop/ui/src/modules/settings/rule-parts.ts": 2,
-    "apps/desktop/ui/src/modules/settings/sessions.ts": 1,
     "apps/desktop/ui/src/modules/shell/actions.ts": 1,
     "apps/desktop/ui/src/modules/shell/attention.ts": 2,
     "apps/desktop/ui/src/modules/shell/chrome.ts": 1,
