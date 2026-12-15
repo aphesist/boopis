@@ -172,13 +172,13 @@ pub fn dispatch(args: &[String], resource_dir: &dyn Fn() -> Option<PathBuf>) -> 
     }
     // The release binary is a GUI-subsystem one on Windows: without this a command's output goes nowhere.
     console::attach_to_parent();
+    crate::logging::for_the_app();
     // `boopis <command> --help`: the command's page, before anything opens a link.
     if let Some(word) = asks_help(&command) {
         println!("{}", help::page_of(word).join("\n"));
         return Some(0);
     }
-    let caps = Caps::from_process();
-    let out = Out::new(caps);
+    let out = Out::new(Caps::from_process());
     let version = env!("CARGO_PKG_VERSION");
     let text = match command {
         Command::Launch => return None,

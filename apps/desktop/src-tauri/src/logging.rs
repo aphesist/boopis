@@ -10,3 +10,11 @@ pub(crate) fn init() {
         .with_writer(std::io::stderr)
         .try_init();
 }
+
+/// A command the app runs (`BOOPIS_SURFACE=gui`, `house::held_cli`) logs to its standard error, which the app writes into its own
+/// log; a command from a terminal keeps its output clean.
+pub(crate) fn for_the_app() {
+    if std::env::var("BOOPIS_SURFACE").as_deref() == Ok("gui") {
+        init();
+    }
+}
