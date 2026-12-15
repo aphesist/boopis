@@ -46,7 +46,14 @@ impl super::Engine for CliEngine {
     }
 
     async fn enable_plugin(&self, home: &Path, name: &str) -> Result<()> {
-        self.ops(home).enable_plugin(name).await
+        // a bot's plugin the engine would not enable is that bot's failure, never a settings file's
+        self.ops(home)
+            .enable_plugin(name)
+            .await
+            .map_err(|e| match e {
+                Error::Setup(_, said) => Error::Bots("hx.bots.engine_failed", said),
+                other => other,
+            })
     }
 
     async fn call(&self, root: &Path, method: &str, params: Value) -> Result<Value> {
@@ -146,6 +153,15 @@ impl Service {
         self
     }
 
+    /// This process's turn and the house's lock (`super::house`): what changes a bot's engine settings runs alone.
+    async fn one(
+        &self,
+        root: &Path,
+    ) -> Result<(tokio::sync::MutexGuard<'_, ()>, super::house::Held)> {
+        let mine = self.lock.lock().await;
+        Ok((mine, super::house::take(root, super::house::WAIT).await?))
+    }
+
     /// The engine it runs.
     #[must_use]
     pub fn engine(&self) -> &dyn super::Engine {
@@ -163,7 +179,7 @@ impl Service {
         name: &str,
         fresh: bool,
     ) -> Result<super::Prepared> {
-        let _one = self.lock.lock().await;
+        let _one = self.one(&layout.root).await?;
         let records = self
             .engine
             .call(
@@ -232,7 +248,7 @@ impl Service {
         confirm: bool,
     ) -> Result<(String, String)> {
         let home = layout.home(name)?;
-        let _one = self.lock.lock().await;
+        let _one = self.one(&layout.root).await?;
         let own = super::model::RootLink {
             engine: self.engine.as_ref(),
             root: &layout.root,
@@ -250,7 +266,7 @@ impl Service {
     /// `hx.bots.not_found`; as `places::assign` otherwise.
     pub async fn set_place(&self, layout: &super::Layout, name: &str, place: &str) -> Result<()> {
         layout.home(name)?;
-        let _one = self.lock.lock().await;
+        let _one = self.one(&layout.root).await?;
         crate::places::assign(self.engine.as_ref(), layout, name, place).await?;
         // the skill that teaches a bot to ask for its screen arrives with a container and leaves with it, at once
         if let Err(e) = super::give_handoffs(self.engine.as_ref(), &layout.root, name).await {
@@ -268,7 +284,7 @@ impl Service {
         folder: Option<&str>,
         data_dir: &std::path::Path,
     ) -> Result<serde_json::Value> {
-        let _one = self.lock.lock().await;
+        let _one = self.one(&layout.root).await?;
         places
             .set_project(
                 self.engine.as_ref(),
@@ -331,7 +347,7 @@ impl Service {
         turns: Option<u32>,
     ) -> Result<bool> {
         let home = layout.home(name)?;
-        let _one = self.lock.lock().await;
+        let _one = self.one(&layout.root).await?;
         super::limit::write(self.engine.as_ref(), &home, turns).await
     }
 
@@ -340,7 +356,7 @@ impl Service {
     /// # Errors
     /// As [`super::release`].
     pub async fn release(&self, root: &Path, name: &str) -> Result<bool> {
-        let _one = self.lock.lock().await;
+        let _one = self.one(root).await?;
         super::release(self.engine.as_ref(), root, name).await
     }
 
@@ -348,7 +364,7 @@ impl Service {
     /// the name the archived copy has now (`archived--<name>`, numbered by the plugin when that is taken).
     #[allow(clippy::missing_errors_doc)] // the engine's; `Config` when the plugin does not say what it became
     pub async fn archive(&self, root: &Path, name: &str) -> Result<String> {
-        let _one = self.lock.lock().await;
+        let _one = self.one(root).await?;
         let params = serde_json::json!({"name": name, "paused_jobs": []});
         let done = self.engine.call(root, "bots.archive", params).await?;
         super::release(self.engine.as_ref(), root, name).await?;
@@ -358,7 +374,7 @@ impl Service {
     /// Bring the archived bot `name` back (the plugin's `bots.restore`).
     #[allow(clippy::missing_errors_doc)] // the engine's; `hx.bots.exists` when the name was taken again
     pub async fn restore(&self, root: &Path, name: &str) -> Result<()> {
-        let _one = self.lock.lock().await;
+        let _one = self.one(root).await?;
         let params = serde_json::json!({"name": name});
         self.engine.call(root, "bots.restore", params).await?;
         Ok(())
@@ -382,7 +398,14 @@ impl Service {
         }
         let me = self.clone();
         tauri::async_runtime::spawn(async move {
-            let _one = me.lock.lock().await;
+            let _one = match me.one(&layout.root).await {
+                Ok(held) => held,
+                Err(e) => {
+                    tracing::warn!(error = %e, "the bots could not be checked; trying again next start");
+                    me.repaired.store(false, Ordering::SeqCst);
+                    return;
+                }
+            };
             // the main bot first (ADR-0066), so the repair below prepares it with the others; a failure is tried next start
             match super::main::ensure(me.engine.as_ref(), &layout).await {
                 Ok(made) => {

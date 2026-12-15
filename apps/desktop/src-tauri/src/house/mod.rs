@@ -8,6 +8,7 @@
 //! (`team_plan_apply`, `team_plan_undo`, `team_plan_reject`), and the command line's `team apply --hash` and `team undo`
 //! refuse a bot's process (H5).
 
+mod child;
 pub mod parked;
 pub mod replay;
 
@@ -346,10 +347,11 @@ async fn run_cli_with(
         .envs(envs.iter().copied())
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
         .kill_on_drop(true)
         .spawn()
         .map_err(|_| failed())?;
+    child::log_errors(child.stderr.take());
     if let Some(mut input) = child.stdin.take() {
         input
             .write_all(stdin.as_bytes())
@@ -677,7 +679,7 @@ pub async fn held_cli(house: &House, args: &[&str]) -> std::result::Result<Value
     if streams {
         words.push("--progress".into());
     }
-    let mut forward = |v: &Value| window_hears(house, v);
+    let mut forward = |v: &Value| child::window_hears(house, v);
     // A whole team can take a while to make: bots are made one at a time, each with its engine settings.
     let v = run_cli_with(
         &exe,
@@ -692,25 +694,4 @@ pub async fn held_cli(house: &House, args: &[&str]) -> std::result::Result<Value
         house.changed(h, v["state"].as_str().unwrap_or_default());
     }
     Ok(v)
-}
-
-/// A progress line of the command, as the window's event.
-fn window_hears(house: &House, v: &Value) {
-    let said = |key: &str| str_of(v, key).to_owned();
-    match v["type"].as_str() {
-        Some("progress") => house.step(&PlanProgressEvent {
-            plan_hash: said("plan_hash"),
-            id: said("id"),
-            action: v["action"]
-                .as_u64()
-                .and_then(|n| u32::try_from(n).ok())
-                .unwrap_or_default(),
-            target: said("target"),
-            name: v["name"].as_str().map(str::to_owned),
-            state: said("state"),
-            reason: v["reason"].as_str().map(str::to_owned),
-        }),
-        Some("successor") => house.followed(&said("plan_hash"), &said("retry_of")),
-        _ => {}
-    }
 }

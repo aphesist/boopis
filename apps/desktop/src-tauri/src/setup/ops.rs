@@ -136,8 +136,22 @@ impl CliOps {
     }
 }
 
-fn tail(s: &str) -> String {
-    s.lines().last().unwrap_or("").chars().take(200).collect()
+/// What a refused command said, for the log and Diagnostics (scrubbed there): the last lines of its output and its errors,
+/// where the engine prints its reason on either.
+fn said(out: &crate::hermes::cli::Output) -> String {
+    let lines: Vec<&str> = out
+        .stdout
+        .lines()
+        .chain(out.stderr.lines())
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let text = lines[lines.len().saturating_sub(8)..].join(" | ");
+    let mut cut: String = text.chars().take(1200).collect();
+    if cut.len() < text.len() {
+        cut.push('…');
+    }
+    format!("exit {}: {cut}", out.code)
 }
 
 #[async_trait]
@@ -166,7 +180,7 @@ impl HermesOps for CliOps {
         if out.code != 0 {
             return Err(Error::Config(format!(
                 "hermes refused {key}: {}",
-                tail(&out.stderr).trim().to_owned() + &tail(&out.stdout)
+                said(&out)
             )));
         }
         Ok(())
@@ -177,7 +191,7 @@ impl HermesOps for CliOps {
         if out.code != 0 {
             return Err(Error::Config(format!(
                 "hermes refused to unset {key}: {}",
-                tail(&out.stderr).trim().to_owned() + &tail(&out.stdout)
+                said(&out)
             )));
         }
         Ok(())
@@ -207,10 +221,10 @@ impl HermesOps for CliOps {
             .run(&["plugins", "enable", name, "--no-allow-tool-override"])
             .await?;
         if out.code != 0 {
-            return Err(Error::Config(format!(
-                "hermes could not enable {name}: {}",
-                tail(&out.stderr)
-            )));
+            return Err(Error::Setup(
+                "hx.setup.plugin_install_failed",
+                format!("hermes could not enable {name}: {}", said(&out)),
+            ));
         }
         Ok(())
     }
