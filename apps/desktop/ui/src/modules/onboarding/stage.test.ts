@@ -45,6 +45,10 @@ describe('story: an exchange arrives as the clips stage it', () => {
     expect(card.hasAttribute('inert')).toBe(false);
     await done;
   });
+  it('the team card and the store row: each enters as the one above it has arrived, so no room stands empty', () => {
+    const parts = html(SAY + CARD + SAY + CARD);
+    expect(beats(parts, parts[0] as Element)).toEqual([0, 200, 400, 600]);
+  });
   it('out, then in: parts that take the place of one leaving start once it has gone (the owner, 15 Dec: words never over words)', () => {
     const parts = html(TIME + SAY + CARD);
     void stage(parts, 200);
