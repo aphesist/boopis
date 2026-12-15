@@ -216,6 +216,29 @@ describe('scene: the first run asks for no folder (owner, 15 Dec: an onboarding,
   });
 });
 
+describe('scene: the level kept is the last one picked, whatever the order', () => {
+  it('the row shown, the words on Use, the stored default and the launch are one level, in several orders', async () => {
+    const { defaultCareful } = await import('../settings/sessions');
+    for (const order of [['supervised', 'auto', 'full', 'auto_edits'], ['full', 'auto_edits', 'supervised', 'auto'], ['auto_edits', 'full', 'auto', 'supervised'], ['auto', 'auto']]) {
+      document.body.replaceChildren(); localStorage.clear();
+      const base = boardFirstRunBots(false)(createMockProvider()), launched: string[] = [];
+      setProvider({ ...base, sessionControls: { ...base.sessionControls, setCareful: (st: string) => { launched.push(st); return Promise.resolve(null); } } } as typeof base);
+      startParts(false); tour.done = true;
+      const root = document.createElement('section'); document.body.append(root);
+      const V0: LaunchView = { ...V, folder: null };
+      const screen = mountNew(root, { actions: { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined }, send: () => true, redraw: () => { screen.show(V0); } });
+      screen.show(V0);
+      for (const st of order) root.querySelector<HTMLElement>('[data-first-careful="' + st + '"]')?.click();
+      const last = order[order.length - 1] as string;
+      expect(root.querySelector('[data-first-careful][aria-checked="true"]')?.getAttribute('data-first-careful'), order.join()).toBe(last);
+      root.querySelector<HTMLElement>('[data-first="careful"]')?.click();
+      await tick(0);
+      expect(defaultCareful(), order.join()).toBe(last);
+      expect(launched, 'the launch is set once, to the last pick').toEqual([last]);
+    }
+  });
+});
+
 describe('scene: one and done', () => {
   it('a relaunch mid-way keeps where the person is; a finished first run never plays again', () => {
     withBots(); startParts(false); tour.done = true; writeLedger({ sessions: 'ready' }); meetBoopis();

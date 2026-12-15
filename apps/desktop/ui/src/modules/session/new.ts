@@ -79,7 +79,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     ...o.actions,
     firstRun(what, value) {
       /* the step holds what the person picked (the live launch reads its setting once): the row, the button's words and Use follow it */
-      if (what === 'pick') { if (isStep(value)) { touched = true; stopWalk(); picked = value; setDefaultCareful(value); void data().sessionControls?.setCareful(value).catch(() => null); o.redraw?.(); } return; }
+      if (what === 'pick') { if (isStep(value)) { touched = true; stopWalk(); picked = value; setDefaultCareful(value);   /* the launch is set once, with Use: never a race of picks */ o.redraw?.(); } return; }
       if (what === 'careful') { const st = picked ?? value; if (isStep(st)) { setDefaultCareful(st); void data().sessionControls?.setCareful(st).catch(() => null); } picked = null; touched = false; stopWalk();
         if (ledger().bots !== 'done' && data().onboarding) handoffClock.due = true;   /* straight on to the hand-off: the walk was the Sessions part */
         writeLedger({ sessions: 'ready' }); o.redraw?.(); if (!handoffClock.due) goOn('ready'); return; }
