@@ -5,12 +5,10 @@ import { esc, inlineCodeHTML, kit } from '@boopis/ui';
 import type { BlankData } from '../../data';
 
 /** "0:42": what is left until `deadline`, never below 0:00 */
-export function countdown(deadline: string, now: number): string {
+function countdown(deadline: string, now: number): string {
   const left = Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000));
   return Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
 }
-/** a blank that waits inline (it has a deadline, and neither an answer nor a guess) */
-export const waitsInline = (q: BlankData | undefined): boolean => !!q?.deadline && !q.answer && q.guess === undefined;
 
 /** the blank's sentence: a live blank is its question and its mark; another (a fixture's) is written around the answer or the guess */
 export function blankLine(q: BlankData, answer: string | null, now = Date.now()): string {

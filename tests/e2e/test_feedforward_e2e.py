@@ -4,8 +4,6 @@ its cost in the aside ledger, then the readings committed and carried into the n
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -14,7 +12,7 @@ from typing import Any
 import pytest
 from fake_model_server import FakeModelServer, text_of
 from hx_ws_client import GatewayClient
-from stack import AUX_MODEL, SIDE_PROVIDER, HermesInstall, HermesStack, run_stack
+from stack import AUX_MODEL, SIDE_PROVIDER, HermesInstall, HermesStack, open_gateway, run_stack, verify_ledger
 
 JsonObject = dict[str, Any]
 # USD per Mtok: the side model is the cheaper one, so it is the reader
@@ -58,26 +56,17 @@ def stack(hermes_install: HermesInstall, stack_root: Path, fake_model: FakeModel
 
 @pytest.fixture(scope="module")
 def gateway(stack: HermesStack, stack_root: Path) -> Iterator[GatewayClient]:
-    gw = GatewayClient(hermes_bin=str(stack.install.hermes), env=stack.env, frames_log=stack_root / "frames.jsonl")
-    gw.connect()
-    gw.handshake()
-    # the models the person can use, as the desktop sets them: the reader is the cheapest of the answering provider
-    gw.result(
-        "plugin.boopis.dispatch.roster",
-        {"models": [{"provider": SIDE_PROVIDER, "model": m} for m in ("claude-opus-5-5", AUX_MODEL)]},
-    )
-    yield gw
-    gw.close()
+    with open_gateway(stack, stack_root / "frames.jsonl") as gw:
+        # the models the person can use, as the desktop sets them: the reader is the cheapest of the answering provider
+        gw.result(
+            "plugin.boopis.dispatch.roster",
+            {"models": [{"provider": SIDE_PROVIDER, "model": m} for m in ("claude-opus-5-5", AUX_MODEL)]},
+        )
+        yield gw
 
 
 def ledger(path: Path) -> list[JsonObject]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-
-
-def verify(path: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, "-m", "contraprova.cli", "verify", str(path)], capture_output=True, text=True, check=False
-    )
 
 
 def test_a_draft_is_read_by_the_cheapest_model_of_the_answering_provider(
@@ -129,7 +118,7 @@ def test_a_draft_is_read_by_the_cheapest_model_of_the_answering_provider(
     assert events[0]["type"] == "session.opened"
     used = [e["payload"] for e in events if e["type"] == "usage.recorded"]
     assert [(u["purpose"], u["role"], u["model"]) for u in used] == [("feedforward", "auxiliary", AUX_MODEL)]
-    checked = verify(aside)
+    checked = verify_ledger(aside)
     assert checked.returncode == 0, checked.stderr
 
 
@@ -183,5 +172,5 @@ def test_the_readings_travel_with_the_next_turn_and_are_written_to_the_ledger(
     # one per reading that travelled; the free text goes through the ledger's redactor (withheld where there is none)
     assert [(s["source"], s["draft_id"]) for s in sets] == [("user", "d2"), ("model", "d2")]
     assert all(s["turn_id"] for s in sets)
-    checked = verify(path)
+    checked = verify_ledger(path)
     assert checked.returncode == 0, checked.stderr

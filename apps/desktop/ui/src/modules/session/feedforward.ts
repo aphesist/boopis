@@ -56,9 +56,9 @@ export function reanchor(m: { at: number; text: string }, old: string, now: stri
 }
 
 /** whether a draft is worth a read: long enough, and at least a few words */
-export const readable = (t: string): boolean => t.trim().length >= TIMING.minChars && t.trim().split(/\s+/).length >= TIMING.minWords;
+const readable = (t: string): boolean => t.trim().length >= TIMING.minChars && t.trim().split(/\s+/).length >= TIMING.minWords;
 /** how long after this keystroke the read goes: sooner when a word just ended */
-export const delayFor = (t: string): number => (/[\s\p{P}]$/u.test(t) ? TIMING.afterWord : TIMING.afterKey);
+const delayFor = (t: string): number => (/[\s\p{P}]$/u.test(t) ? TIMING.afterWord : TIMING.afterKey);
 
 interface Held extends ReadMark { /** where it stands in `text` now */ now: number }
 interface Decision { value: string; label: string; typed: boolean }

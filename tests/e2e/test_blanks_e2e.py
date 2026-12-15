@@ -4,8 +4,6 @@ call waits inside the turn, the answer is its tool result in the same turn, and 
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -14,7 +12,7 @@ from typing import Any
 import pytest
 from fake_model_server import FakeModelServer
 from hx_ws_client import GatewayClient
-from stack import HermesInstall, HermesStack, run_stack
+from stack import HermesInstall, HermesStack, open_gateway, run_stack, verify_ledger
 
 JsonObject = dict[str, Any]
 ASK = {
@@ -35,13 +33,8 @@ def stack(hermes_install: HermesInstall, stack_root: Path, fake_model: FakeModel
 
 @pytest.fixture(scope="module")
 def gateway(stack: HermesStack, stack_root: Path) -> Iterator[GatewayClient]:
-    gw = GatewayClient(
-        hermes_bin=str(stack.install.hermes), env=stack.env, frames_log=stack_root / "blanks-frames.jsonl"
-    )
-    gw.connect()
-    gw.handshake()
-    yield gw
-    gw.close()
+    with open_gateway(stack, stack_root / "blanks-frames.jsonl") as gw:
+        yield gw
 
 
 def session(gw: GatewayClient, cwd: Path) -> str:
@@ -119,12 +112,7 @@ def test_an_answer_in_time_is_the_tool_result_of_the_same_turn_and_one_reply(
     events_written = ledger(stack, sid)
     filled = [e["payload"] for e in events_written if e["type"] == "blank.filled"]
     assert len(filled) == 1 and filled[0]["in_time"] is True and filled[0]["delivered"] == "result"
-    verified = subprocess.run(
-        [sys.executable, "-m", "contraprova.cli", "verify", str(stack.ledger_dir / f"{sid}.jsonl")],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    verified = verify_ledger(stack.ledger_dir / f"{sid}.jsonl")
     assert verified.returncode == 0, verified.stderr + verified.stdout
 
 

@@ -20,7 +20,6 @@ from .data import load
 class Route:
     provider: str
     model: str
-    estimate_usd: float
 
     @property
     def wire(self) -> dict[str, str]:
@@ -76,7 +75,7 @@ def candidates(
     from ..routes.cheapest import rank
 
     mine = [(p, m) for p, m in roster if p == provider and not heavy(p, m)]
-    return [Route(c["provider"], c["model"], float(c["estimate_usd"])) for c in rank(book, mine)["candidates"]]
+    return [Route(c["provider"], c["model"]) for c in rank(book, mine)["candidates"]]
 
 
 def choose(

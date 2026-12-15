@@ -18,9 +18,12 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from hx_ws_client import GatewayClient
 
 # The model Hermes's own side calls (titles, compression...) use: not the session's model nor any ladder tier, so a test
 # that counts a model's requests counts only the model's own work (side calls are not governed work).
@@ -258,3 +261,22 @@ def run_stack(
         yield stack
     finally:
         stack.stop()
+
+
+@contextmanager
+def open_gateway(stack: HermesStack, frames_log: Path) -> Iterator[GatewayClient]:
+    """A connected, handshaken gateway client on the stack's engine, closed on exit."""
+    gw = GatewayClient(hermes_bin=str(stack.install.hermes), env=stack.env, frames_log=frames_log)
+    gw.connect()
+    gw.handshake()
+    try:
+        yield gw
+    finally:
+        gw.close()
+
+
+def verify_ledger(path: Path) -> subprocess.CompletedProcess[str]:
+    """``contraprova verify`` over one ledger file: the byte-for-byte check of its format and chain."""
+    return subprocess.run(
+        [sys.executable, "-m", "contraprova.cli", "verify", str(path)], capture_output=True, text=True, check=False
+    )

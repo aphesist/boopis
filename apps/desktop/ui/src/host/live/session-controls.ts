@@ -29,7 +29,7 @@ const PLUGIN = 'plugin.boopis.';
 const CLIENT = { name: 'boopis', version: '0.2.0' };
 /** a governed session can leave a blank for the owner (blanks-inline.md 3.1) when the plugin has blanks (its `describe` lists
     `blank.list`: an older one does not know the toolset, which the engine refuses); toolsets are fixed at creation */
-export const GOVERNED_TOOLSETS = ['boopis', 'boopis_blanks'];
+const GOVERNED_TOOLSETS = ['boopis', 'boopis_blanks'];
 export const toolsetsFor = (step: CarefulStep, caps: SessionCapabilities): string[] => (step === 'full' || !caps.plugin.rpc.has('blank.list') ? ['boopis'] : [...GOVERNED_TOOLSETS]);
 
 export interface ControlsDeps {

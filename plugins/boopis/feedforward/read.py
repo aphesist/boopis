@@ -509,7 +509,7 @@ class Reader:
         ours = answered_by(route.provider, route.model, provider, model)
         try:  # the call ran: its tokens count, priced by the model that answered (the engine's fallback is not ours)
             if env.record is not None:
-                ran = route if ours else Route(provider or route.provider, model or route.model, 0.0)
+                ran = route if ours else Route(provider or route.provider, model or route.model)
                 env.record(req, ran, getattr(result, "usage", None), took)
         except Exception:  # noqa: BLE001 - an unrecorded read is logged, never shown
             _log.error("a feedforward read's usage was not recorded", exc_info=True)

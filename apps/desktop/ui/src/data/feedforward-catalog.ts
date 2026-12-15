@@ -19,7 +19,7 @@ function guess(k: DecisionKind, text: string): string {
 const option = (o: DecisionOption): ReadingOption => ({ value: o.value, label: o.label, desc: o.desc, ...(o.mono ? { mono: true } : {}) });
 
 /** the catalogue's marks for a text: each kind's words, in text order, none overlapping another */
-export function catalogMarks(catalog: readonly DecisionKind[], text: string): ReadMark[] {
+function catalogMarks(catalog: readonly DecisionKind[], text: string): ReadMark[] {
   const out: ReadMark[] = [];
   for (const k of catalog) {
     const re = new RegExp(k.pattern, 'gi'); let m: RegExpExecArray | null;

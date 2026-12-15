@@ -197,7 +197,6 @@
     "plugins/boopis/compat/snapshot.py: unused variable 'last_assistant'": 1,
     "plugins/boopis/config/model.py: unused variable 'data_policy'": 1,
     "plugins/boopis/errors.py: unused class 'ConfigError'": 1,
-    "plugins/boopis/errors.py: unused class 'PolicyError'": 1,
     "plugins/boopis/errors.py: unused function 'parse_code'": 1,
     "plugins/boopis/exec/kernel.py: unused attribute 'exit_info'": 2,
     "plugins/boopis/forms/service.py: unused class 'FormTimeoutError'": 1,

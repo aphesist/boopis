@@ -24,7 +24,7 @@ from boopis.session import Runtime
 from support import FakeCtx
 
 DRAFT = "refactor the proration helpers in src/billing, run the tests, then ship it"
-ROUTE = Route("anthropic", "haiku", 0.0001)
+ROUTE = Route("anthropic", "haiku")
 SID = "s-ff-1"
 
 
@@ -320,7 +320,7 @@ def test_the_same_draft_twice_makes_one_call_and_a_new_route_or_prompt_misses(
     hit = reader.read(req(rev=2), env(llm, record=rec))
     assert hit["cached"] is True and hit["rev"] == 2 and hit["marks"][0]["text"] == "refactor"
     assert len(llm.calls) == 1 and rec.rows == [("d1", 1)]  # a hit records no usage
-    reader.read(req(rev=3), env(llm, route=Route("anthropic", "haiku-2", 0.0), record=rec))
+    reader.read(req(rev=3), env(llm, route=Route("anthropic", "haiku-2"), record=rec))
     assert len(llm.calls) == 2
     monkeypatch.setitem(load(), "prompt_version", 99)
     reader.read(req(rev=4), env(llm, record=rec))
@@ -405,20 +405,20 @@ def test_each_provider_has_its_own_task_registered_with_its_route_once() -> None
             registered.append((key, kw["defaults"]))
 
     tasks = Tasks()
-    assert tasks.ensure(Ctx(), Route("openai-codex", "gpt-mini", 0.0)) == "boopis_feedforward_openai_codex"
-    tasks.ensure(Ctx(), Route("openai-codex", "gpt-mini", 0.0))
-    tasks.ensure(Ctx(), Route("openai-codex", "gpt-nano", 0.0))
+    assert tasks.ensure(Ctx(), Route("openai-codex", "gpt-mini")) == "boopis_feedforward_openai_codex"
+    tasks.ensure(Ctx(), Route("openai-codex", "gpt-mini"))
+    tasks.ensure(Ctx(), Route("openai-codex", "gpt-nano"))
     assert [(k, d["model"]) for k, d in registered] == [
         ("boopis_feedforward_openai_codex", "gpt-mini"),
         ("boopis_feedforward_openai_codex", "gpt-nano"),
     ]
-    assert tasks.ensure(object(), Route("x", "y", 0.0)) is None  # an engine without the API: no reader
+    assert tasks.ensure(object(), Route("x", "y")) is None  # an engine without the API: no reader
 
 
 def test_any_failure_in_a_row_pauses_the_route_quietly() -> None:
     now = [0.0]
     r = Reader(lambda: now[0])
-    route = Route("anthropic", "claude-haiku-5-5", 0.0)
+    route = Route("anthropic", "claude-haiku-5-5")
     llm = FakeLlm(raises=PermissionError("rate limited"))
     for rev in range(1, int(load()["fast"]["failures_in_a_row"]) + 1):
         assert r.read(req(rev=rev), env(llm, route=route))["skipped"] == "failed"
