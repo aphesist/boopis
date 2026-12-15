@@ -94,6 +94,8 @@ def pre_tool_call(tool_name: str = "", args: Mapping[str, Any] | None = None, **
             tool_name, args or {}, session_id, str(kw.get("tool_call_id") or ""), turn_id=str(kw.get("turn_id") or "")
         )
         decision = _control_gate(rt, _budget_gate(rt, caller, policy.check(call, rt.policy_for(caller))))
+        if tool_name == "leave_blank" and decision.kind != "block":
+            _note_blank_call(rt, session_id, args, call.tool_call_id)
         if decision.kind == "block" and call.tool_call_id:
             caller.state.blocked_calls[call.tool_call_id] = "hx.policy.denied"
             caller.state.blocked_rules[call.tool_call_id] = (decision.reason, decision.rule)
@@ -105,6 +107,24 @@ def pre_tool_call(tool_name: str = "", args: Mapping[str, Any] | None = None, **
     except Exception:  # noqa: BLE001 - the policy hook fails closed
         _log.error("pre_tool_call failed closed for tool=%s", tool_name, exc_info=True)
         return _block("boopis could not evaluate its policy, so this call was blocked.")
+
+
+def _note_blank_call(rt: Runtime, session_id: str, args: Any, tool_call_id: str) -> None:
+    """Remember the engine's id of a ``leave_blank`` call, which its handler is not given (the ledger's extra)."""
+    from .blanks.service import service
+    from .blanks.tool import digest
+
+    service(rt).note_call(session_id, digest(args), tool_call_id)
+
+
+def _blanks_turn(rt: Runtime, session_id: str, *, started: bool) -> None:
+    """A turn's start drops the late answers held for the last one; its end wakes a call that still waits."""
+    if rt.blanks is None:
+        return
+    if started:
+        rt.blanks.turn_started(session_id)
+    else:
+        rt.blanks.turn_ended(session_id)
 
 
 def _control_gate(rt: Runtime, decision: Decision) -> Decision:
@@ -232,6 +252,7 @@ def pre_llm_call(**kw: Any) -> dict[str, Any] | None:
         state = _locked(rt, session_id, model=str(kw.get("model") or ""))
         state.origin = origin.read(kw)  # who started this turn: the owner, a room, a2a, a card, a schedule (S2)
         state.running = True  # until on_session_end; a rewind waits for it (``ship.rewind``)
+        _blanks_turn(rt, session_id, started=True)
         budget.run.begin(state.run, str(kw.get("turn_id") or ""))  # every turn is a new run
         capped = _cost_cap(rt, state, state.provider, state.model) or _turn_budgets(rt, state)
         if capped is not None:
@@ -577,7 +598,10 @@ def on_session_start(**kw: Any) -> None:
         rt = runtime()
         session_id = str(kw.get("session_id") or "")
         if session_id not in rt.links:  # a worker's session is not a session of its own: it works for its parent
-            _locked(rt, session_id, model=str(kw.get("model") or ""))
+            state = _locked(rt, session_id, model=str(kw.get("model") or ""))
+            from .blanks.service import service
+
+            service(rt).settle(state)  # a blank an earlier engine process left waiting lapses (``restart``)
     except Exception:  # noqa: BLE001
         _log.error("session open not recorded", exc_info=True)
 
@@ -592,6 +616,7 @@ def on_session_end(**kw: Any) -> None:
         reason = "interrupted" if kw.get("interrupted") else "failed" if kw.get("failed") else "completed"
         state = rt.state(session_id)
         state.running = False
+        _blanks_turn(rt, session_id, started=False)  # Stop: a waiting leave_blank goes on with its guess
         turns.end(rt, state, reason)
         from .rpc.careful import apply_held
 
@@ -607,6 +632,7 @@ def on_session_finalize(**kw: Any) -> None:
         rt = runtime()
         _stop_kernel(str(kw.get("session_id") or ""))
         _release(rt, str(kw.get("session_id") or ""))
+        _blanks_turn(rt, str(kw.get("session_id") or ""), started=False)
         if str(kw.get("session_id") or "") in rt.links:
             return  # a worker ending; ``subagent_stop`` is where its attempt is closed
         if rt.forms is not None:

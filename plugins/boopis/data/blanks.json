@@ -1,0 +1,6 @@
+{
+  "_comment": "Session blanks (docs/specs/blanks-inline.md, ADR-0065). wait_s is how long leave_blank waits for the owner until the host writes Settings > Sessions > Wait for my answer; wait_choices are the only values that setting may take; answerable_s is how long a lapsed question can still be answered.",
+  "wait_s": 60,
+  "wait_choices": [30, 60, 120],
+  "answerable_s": 86400
+}

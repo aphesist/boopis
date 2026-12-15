@@ -499,12 +499,12 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     };
     const order = (): string[] => host.sent.map((s) => String(s.frame['method'])).filter((m) => ['session.create', 'plugin.boopis.mode.set', 'config.get', 'prompt.submit', 'session.detach'].includes(m));
 
-    it('a governed step creates the session with the launch settings and only the boopis toolset, then sets the step before anything is sent', async () => {
+    it('a governed step creates the session with the launch settings and the boopis and blanks toolsets, then sets the step before anything is sent', async () => {
       const id = created('supervised');
       answer((f) => { host.result(f['id'], {}); });
       provider.sessions.send(id, 'start', META);
       await tick();
-      expect(host.last('session.create')?.['params']).toEqual({ source: 'gui', cwd: '/work/proj', cwd_explicit: true, client: { name: 'boopis', version: '0.2.0' }, toolsets: ['boopis'] });
+      expect(host.last('session.create')?.['params']).toEqual({ source: 'gui', cwd: '/work/proj', cwd_explicit: true, client: { name: 'boopis', version: '0.2.0' }, toolsets: ['boopis', 'boopis_blanks'] });
       expect(host.last('plugin.boopis.mode.set')?.['params']).toEqual({ session_id: 'local-new', mode: 'governed', careful: 'supervised', surface: 'session' });
       /* the yolo check runs after the create and before every submit of a governed step */
       expect(order()).toEqual(['session.create', 'plugin.boopis.mode.set', 'config.get', 'config.get', 'prompt.submit']);
@@ -515,7 +515,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
       answer((f) => { host.result(f['id'], {}); });
       provider.sessions.send(id, 'start', META);
       await tick();
-      expect(host.last('session.create')?.['params']).toEqual({ source: 'gui', cwd: '/work/proj', cwd_explicit: true, client: { name: 'boopis', version: '0.2.0' }, toolsets: ['boopis'] });
+      expect(host.last('session.create')?.['params']).toEqual({ source: 'gui', cwd: '/work/proj', cwd_explicit: true, client: { name: 'boopis', version: '0.2.0' }, toolsets: ['boopis', 'boopis_blanks'] });
       expect(host.last('plugin.boopis.mode.set')?.['params']).toMatchObject({ mode: 'governed', careful: 'auto_edits', surface: 'session' });
     });
 
