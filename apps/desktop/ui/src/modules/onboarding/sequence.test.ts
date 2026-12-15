@@ -8,7 +8,7 @@ import { createMockProvider } from '../../data/mock-provider';
 import { boardFirstRunBots } from '../../lab/board-fixtures';
 import { AT_MODELS, DONE, FOUND, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 import type { WindowControls } from '../../host/window-controls';
-import { firstRunStep, handoffClock, mountNew } from '../session/new';
+import { firstRunStep, handoffClock, mountNew, tour } from '../session/new';
 import type { LaunchView } from '../session/s0';
 import { botsPartShown, mountBotsPart, startBotsPart } from './bots';
 import { ledger, meetBoopis, metBoopis, setupMark, startParts, writeLedger } from './ledger';
@@ -28,6 +28,7 @@ const readAndAnswer = async (): Promise<void> => {
   document.querySelector<HTMLElement>('.k7-menu[data-floating] [data-value="pr"]')?.click(); await flush();
 };
 const withBots = (): void => { setProvider(boardFirstRunBots(false)(createMockProvider())); };
+beforeEach(() => { tour.beat = 0; tour.done = true; });   /* the walk through Sessions is tested on its own (tour.test.ts) */
 beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); });
 afterEach(() => { document.body.replaceChildren(); handoffClock.due = false; handoffClock.hold = false; vi.useRealTimers(); });
 
@@ -72,7 +73,7 @@ describe('scene: the boopis bot\'s chat before the hand-off', () => {
     return box;
   };
   it('holds no message: opened before the hand-off, it shows the oo mark at its head (O-X04), never a greeting nobody watched arrive', async () => {
-    withBots(); startParts(false);
+    withBots(); startParts(false); tour.done = true;
     expect(botsPartShown({ id: 'boopis' })).toBe(true);
     const box = await mount();
     expect(box.querySelectorAll('[data-kit~="Bubble"]').length).toBe(0);
@@ -81,13 +82,13 @@ describe('scene: the boopis bot\'s chat before the hand-off', () => {
     expect(box.querySelector('.hx-ob__what')?.textContent).toBe('Back for your bots? One moment.');
   });
   it('once met, the chat starts with the greeting and its card', async () => {
-    withBots(); startParts(false); meetBoopis();
+    withBots(); startParts(false); tour.done = true; meetBoopis();
     const box = await mount();
     expect(box.querySelector('[data-kit~="Bubble"]')?.textContent).toBe('Hi again. Same eyes, now with a body.');
     expect(box.querySelector('[data-ob="greet"]')).toBeTruthy();
   });
   it('the bot met on an earlier launch (the owner\'s profile): the hand-off still comes after Ready', () => {
-    withBots(); startParts(false); writeLedger({ sessions: 'ready' });
+    withBots(); startParts(false); tour.done = true; writeLedger({ sessions: 'ready' });
     handoffClock.due = true;
     meetBoopis();
     expect(firstRunStep(V, { count: 3 })).toEqual({ step: 'handoff', count: 3 });
@@ -105,7 +106,7 @@ describe('scene: the hand-off', () => {
   };
   it('Ready stands a beat, the hand-off counts down with no Later, the mark becomes the bot and Bots opens by itself', async () => {
     vi.useFakeTimers();
-    withBots(); startParts(false); writeLedger({ sessions: 'ready' });
+    withBots(); startParts(false); tour.done = true; writeLedger({ sessions: 'ready' });
     const seen: string[] = [];
     const offs = [on('hx:onboarding-bots', (d) => { seen.push('bots:' + d.from); startBotsPart(); }), on('hx:bot-select', (d) => { seen.push('select:' + d.id); })];
     try {
@@ -122,7 +123,7 @@ describe('scene: the hand-off', () => {
   });
   it('the bot already met: Ready still hands over, with no second birth, and Bots opens on the chat where it stands', async () => {
     vi.useFakeTimers();
-    withBots(); startParts(false); writeLedger({ sessions: 'ready', bots: 'later' }); meetBoopis();
+    withBots(); startParts(false); tour.done = true; writeLedger({ sessions: 'ready', bots: 'later' }); meetBoopis();
     const seen: string[] = [];
     const offs = [on('hx:onboarding-bots', () => { seen.push('rebirth'); }), on('hx:bot-select', (d) => { seen.push('select:' + d.id); })];
     try {
@@ -134,7 +135,7 @@ describe('scene: the hand-off', () => {
   });
   it('a live redraw while Ready stands does not cancel the hand-off', async () => {
     vi.useFakeTimers();
-    withBots(); startParts(false); writeLedger({ sessions: 'ready' });
+    withBots(); startParts(false); tour.done = true; writeLedger({ sessions: 'ready' });
     const c = canvas(); c.show();
     await vi.advanceTimersByTimeAsync(1500);
     c.show(); c.show();   /* the provider's updates */
@@ -147,7 +148,7 @@ describe('scene: how careful takes every row (the owner on WebKitGTK: "can\'t cl
   it('with a live-like launch that reads its setting once, each row picked is shown chosen, the button follows, and Use keeps it', () => {
     const base = boardFirstRunBots(false)(createMockProvider()), asked: string[] = [];
     setProvider({ ...base, sessionControls: { ...base.sessionControls, setCareful: (st: string) => { asked.push(st); return Promise.resolve(null); } } } as typeof base);
-    startParts(false);
+    startParts(false); tour.done = true;
     const root = document.createElement('section'); document.body.append(root);
     const V0: LaunchView = { ...V, careful: 'supervised', fellBack: true };
     const screen = mountNew(root, { actions: { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined }, send: () => true, redraw: () => { screen.show(V0); } });
@@ -169,7 +170,7 @@ describe('scene: how careful sets the default, and says where a folder cannot ta
   const run = async (folder: string | null, why: string | null): Promise<HTMLElement> => {
     const base = boardFirstRunBots(false)(createMockProvider());
     setProvider({ ...base, sessionControls: { ...base.sessionControls, setCareful: () => Promise.resolve(why) } } as typeof base);
-    startParts(false);
+    startParts(false); tour.done = true;
     const root = document.createElement('section'); document.body.append(root);
     const V0: LaunchView = { ...V, folder, careful: 'supervised', fellBack: !!why };
     const screen = mountNew(root, { actions: { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined }, send: () => true, redraw: () => { screen.show(V0); } });
@@ -193,9 +194,9 @@ describe('scene: how careful sets the default, and says where a folder cannot ta
 });
 
 describe('scene: the first run asks for no folder (owner, 15 Dec: an onboarding, not a project)', () => {
-  it('no folder: how careful, Use, Ready, the hand-off and Bots, with no folder step ever drawn; afterwards the ordinary canvas asks for one', async () => {
+  it('no folder: how careful, Use, the hand-off and Bots, with no folder step ever drawn; afterwards the ordinary canvas asks for one', async () => {
     vi.useFakeTimers();
-    withBots(); startParts(false);
+    withBots(); startParts(false); tour.done = true;
     const seen: string[] = [], drawn: string[] = [];
     const offs = [on('hx:onboarding-bots', (d) => { seen.push('bots:' + d.from); }), on('hx:bot-select', (d) => { seen.push('select:' + d.id); })];
     try {
@@ -206,9 +207,7 @@ describe('scene: the first run asks for no folder (owner, 15 Dec: an onboarding,
       screen.show(V0); note();
       expect(drawn[0]).toBe('How careful should sessions be?');
       root.querySelector<HTMLElement>('[data-first="careful"]')?.click(); note();
-      expect(drawn[1]).toBe('You’re set. What’s first?');
-      await vi.advanceTimersByTimeAsync(3000); note();
-      expect(drawn[2]).toBe('One more thing: your bots');
+      expect(drawn[1], 'the walk was the Sessions part: straight on to the hand-off').toBe('One more thing: your bots');
       await vi.advanceTimersByTimeAsync(3000);
       expect(seen[0]).toBe('bots:handoff');
       writeLedger({ bots: 'done' }); screen.hide(); await vi.advanceTimersByTimeAsync(2500); screen.show(V0);
@@ -219,7 +218,7 @@ describe('scene: the first run asks for no folder (owner, 15 Dec: an onboarding,
 
 describe('scene: one and done', () => {
   it('a relaunch mid-way keeps where the person is; a finished first run never plays again', () => {
-    withBots(); startParts(false); writeLedger({ sessions: 'ready' }); meetBoopis();
+    withBots(); startParts(false); tour.done = true; writeLedger({ sessions: 'ready' }); meetBoopis();
     expect(ledger()).toEqual({ sessions: 'ready', bots: 'todo' });
     expect(metBoopis(), 'the bot met stays met across launches (the record, not the launch)').toBe(true);
     writeLedger({ sessions: 'done', bots: 'done' });

@@ -9,7 +9,7 @@ import { ledger, markSetup, setupMark, startParts, writeLedger } from './ledger'
 import { AT_MODELS, DONE, FOUND, NO_ENGINE, NOT_SIGNED_IN, OLLAMA, REFUSED, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 import { way } from '../../data/providers';
 import { launchCanvas } from '../session/s0';
-import { firstRunStep, handoffClock } from '../session/new';
+import { firstRunStep, handoffClock, tour } from '../session/new';
 import { setProvider } from '../../data';
 import type { DataProvider } from '../../data';
 import type { LaunchView } from '../session/s0';
@@ -20,6 +20,7 @@ const flush = async (): Promise<void> => { for (let i = 0; i < 4; i++) await tic
 const controls: WindowControls = { attach: () => () => undefined } as unknown as WindowControls;
 const press = (sel: string): void => { document.querySelector<HTMLElement>(sel)?.click(); };
 const title = (): string => document.querySelector('#k7-setup-title')?.textContent ?? '';
+beforeEach(() => { tour.beat = 0; tour.done = true; });   /* the walk through Sessions is tested on its own (tour.test.ts) */
 beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); });
 afterEach(() => { document.body.replaceChildren(); });
 

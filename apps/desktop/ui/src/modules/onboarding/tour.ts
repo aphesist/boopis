@@ -1,0 +1,42 @@
+/* The first run's walk through Sessions (owner, 15 Dec: "make the sessions bot talk to him, guide him"): the mark goes to each part of the
+   screen it talks about, that part is lit and the rest quiet, and one short line says what it is. It plays by itself; a press hurries it. */
+import { kit, markHTML, modelMark } from '@boopis/ui';
+import { CAREFUL } from '../../data/session-s0';
+import type { CarefulStep } from '../../data/session-s0';
+import { TRY_DRAFT } from './try-it';
+
+/** a beat: where the mark stands (`at`), what is lit, its heading and its one line */
+export interface Beat { id: 'arrive' | 'list' | 'composer' | 'chips'; at: 'centre' | 'list' | 'composer'; lit: 'canvas' | 'list' | 'composer'; title: string; line: string }
+export const BEATS: readonly Beat[] = [
+  { id: 'arrive', at: 'centre', lit: 'canvas', title: 'This is Sessions', line: 'You build here with an agent, in a project folder.' },
+  { id: 'list', at: 'list', lit: 'list', title: 'Your sessions', line: 'Each one works in its own worktree of your folder.' },
+  { id: 'composer', at: 'composer', lit: 'composer', title: 'Say what should change', line: 'I read your draft first and mark what I’d ask you later.' },
+  { id: 'chips', at: 'centre', lit: 'canvas', title: 'Each session’s settings', line: 'Its folder, its model and how careful the agent is.' }
+];
+/** the walk's parts: the four beats, how careful, the hand-off */
+export const TOUR_PARTS = BEATS.length + 2;
+/** how long a beat stands: long enough to read its words (a floor, then by their length) */
+export const beatMs = (b: Beat): number => Math.max(3600, 1400 + (b.title.length + b.line.length) * 45);
+
+/** a beat on the canvas: its heading, its line, the chips as they look (an example folder, the model if one is connected), and the walk's
+    quiet progress */
+export function beatHTML(i: number, model: string | null, careful: CarefulStep): { hello: string; lede: string; row: string; after: string } {
+  const b = BEATS[i] ?? BEATS[0] as Beat;
+  const sel = (o: Parameters<typeof kit.html.selectorItem>[0]): string => kit.html.selectorItem({ variant: 'launch', ...o, attrs: { tabindex: '-1', 'aria-disabled': 'true' } });
+  const row = b.id !== 'chips' ? '' : sel({ label: 'Folder', value: 'An example project', icon: 'folder' }) +
+    (model ? sel({ label: 'Model', value: modelMark.short(model) || model, leadHTML: markHTML(model, { size: 14, label: false }) }) : '') +
+    sel({ label: 'How careful', value: CAREFUL[careful].name, icon: 'shield' });
+  return { hello: b.title, lede: b.line, row, after: progressHTML(i) };
+}
+/** the walk's place, a thin line under the words: part `i` of TOUR_PARTS */
+export const progressHTML = (i: number): string => '<div class="hx-tour__progress">' + kit.html.progress({ value: (i + 1) / TOUR_PARTS, label: 'Getting started' }) + '</div>';
+
+/** the composer's beat: the setup's example written in, its one mark drawing in, then cleared (not the person's draft; nothing is sent) */
+export function showDraft(text: HTMLElement | null, reduced: boolean): () => void {
+  let n = 0, timer = 0;
+  if (!text) return () => undefined;
+  const mark = (): void => { kit.composerMarks(text, (t) => { const at = t.indexOf('the billing helpers'); return at < 0 ? [] : [{ at, text: 'the billing helpers', kind: 'scope' }]; }); };
+  if (reduced) { text.textContent = TRY_DRAFT; mark(); }
+  else timer = window.setInterval(() => { n += 1; text.textContent = TRY_DRAFT.slice(0, n); if (n >= TRY_DRAFT.length) { window.clearInterval(timer); mark(); } }, 35);
+  return () => { window.clearInterval(timer); text.textContent = ''; };
+}

@@ -13,6 +13,7 @@ import { loadFont } from '../../styles/fonts';
 import { CAREFUL, CAREFUL_STEPS, DEFAULT_CAREFUL } from '../../data/session-s0';
 import type { Avail, CarefulStep, RewindResult, ThreadLine } from '../../data/session-s0';
 import { receipts } from '../onboarding/ledger-pages';
+import { BEATS, beatHTML, progressHTML } from '../onboarding/tour';
 
 /* ───────── the v7 root ───────── */
 /* the scheme of the v7 root the page already is (the app's root once wave C moves it; the lab's body), else the app's own */
@@ -90,7 +91,7 @@ export interface LaunchView {
   waiting: readonly { id: string; title: string; sub: string; word: string; model: string | null }[];
   /** the first run's Sessions part on this canvas (boards O-S01, O-S03, O-S04, O-H01; modules/onboarding/ledger.ts): a folder first, how
       careful, "You're set" with three ways to start, or the hand-off to the Bots tab (`handoff` counts down from `count`, or asks) */
-  firstRun?: { step: 'careful' | 'ready' | 'handoff' | 'resume'; count?: number | null; /** what comes next, and the receipt's lines, when it asks to pick up (O-X01) */ lede?: string; /** how careful: why this folder's launch did not take the pick (the host's words) */ why?: string; lines?: readonly string[] } | null;
+  firstRun?: { step: 'tour' | 'careful' | 'ready' | 'handoff' | 'resume'; /** the walk's beat (onboarding/tour.ts) */ beat?: number; count?: number | null; /** what comes next, and the receipt's lines, when it asks to pick up (O-X01) */ lede?: string; /** how careful: why this folder's launch did not take the pick (the host's words) */ why?: string; lines?: readonly string[] } | null;
 }
 export interface LaunchActions {
   folder(anchor: HTMLElement): void;
@@ -111,7 +112,8 @@ export const FIRST_ASKS: readonly string[] = ['Explain how this project is laid 
 /** the first run's step on the canvas: its heading, the launch row's first selectors, and what follows them (ob3-screens.js careful, ready, handoff) */
 function firstRunHTML(v: LaunchView, sel: (o: Parameters<typeof kit.html.selectorItem>[0], act0: string) => string): { hello: string; lede?: string; row: string; after: string } | null {
   const f = v.firstRun;
-  const next = '';
+  const next = f?.step === 'careful' ? progressHTML(BEATS.length) : '';   /* the walk's quiet progress */
+  if (f?.step === 'tour') return beatHTML(f.beat ?? 0, v.model, v.careful);
   /* O-X01: a part left open in an earlier launch asks first; Finish later leaves the canvas plain until the next launch */
   if (f?.step === 'resume') {
     const b = (label: string, act: string, variant?: 'primary' | 'ghost'): string => kit.html.button({ label, size: 32, ...(variant ? { variant } : {}), attrs: { 'data-first': act } });
@@ -146,6 +148,7 @@ const NO_FOLDER = 'Add a folder to start';
 export function launchCanvas(v: LaunchView, act: LaunchActions): HTMLElement {
   const c = document.createElement('div');
   c.className = 'ss-new__canvas';
+  if (v.firstRun?.step === 'tour') c.setAttribute('data-tour', BEATS[v.firstRun.beat ?? 0]?.at ?? 'centre');   /* where the mark stands for this beat */
   c.setAttribute('data-kit-part', 'NewSession');
   const sel = (o: Parameters<typeof kit.html.selectorItem>[0], act0: string): string => kit.html.selectorItem({ variant: 'launch', ...o, attrs: { 'data-launch': act0, ...(o.attrs ?? {}) } });
   const first = firstRunHTML(v, sel);

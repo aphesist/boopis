@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+/* The walk through Sessions (tour.ts, session/new.ts): each beat lit and spoken, hurried by a press or going on by itself, the composer's
+   example shown and cleared, how careful kept untouched, then the hand-off; nothing of it is left after. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setProvider } from '../../data';
+import { createMockProvider } from '../../data/mock-provider';
+import { boardFirstRunBots } from '../../lab/board-fixtures';
+import { mountNew, tour } from '../session/new';
+import type { LaunchView } from '../session/s0';
+import { BEATS, beatMs } from './tour';
+import { ledger, startParts } from './ledger';
+import { TRY_DRAFT } from './try-it';
+
+const V: LaunchView = { folder: null, model: 'claude-opus', effort: 'Default', effortTicks: 3, careful: 'auto_edits', fellBack: false, waiting: [] };
+let root: HTMLElement;
+const h = (): string => root.querySelector('.ss-new__h')?.textContent ?? '';
+const lit = (): string | null => document.getElementById('hx-app')?.getAttribute('data-tour-lit') ?? null;
+beforeEach(() => {
+  vi.useFakeTimers(); localStorage.clear();
+  document.body.innerHTML = '<div id="hx-app"></div>';
+  const base = boardFirstRunBots(false)(createMockProvider());
+  setProvider({ ...base, sessionControls: { ...base.sessionControls, setCareful: () => Promise.resolve(null) } } as typeof base);
+  startParts(false); tour.beat = 0; tour.done = false;
+  root = document.createElement('section'); document.getElementById('hx-app')?.append(root);
+  const screen = mountNew(root, { actions: { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined }, send: () => true, redraw: () => { screen.show(V); } });
+  screen.show(V);
+});
+afterEach(() => { vi.useRealTimers(); });
+
+describe('scene: the mark walks the person through Sessions', () => {
+  it('plays by itself: each beat lit and spoken, the example written and cleared, how careful kept, then the hand-off, nothing left', async () => {
+    expect(h()).toBe(BEATS[0]?.title); expect(lit()).toBe('canvas');
+    expect(root.querySelector('.ss-new__say')?.textContent).toBe(BEATS[0]?.line);
+    await vi.advanceTimersByTimeAsync(beatMs(BEATS[0] as never));
+    expect(h()).toBe('Your sessions'); expect(lit()).toBe('list');
+    expect(root.querySelector('.ss-new__canvas')?.getAttribute('data-tour')).toBe('list');
+    await vi.advanceTimersByTimeAsync(beatMs(BEATS[1] as never));
+    expect(h()).toBe('Say what should change'); expect(lit()).toBe('composer');
+    await vi.advanceTimersByTimeAsync(TRY_DRAFT.length * 35 + 100);
+    expect(root.querySelector('.k7-composer__text')?.textContent, 'the setup\'s example, written in').toBe(TRY_DRAFT);
+    await vi.advanceTimersByTimeAsync(beatMs(BEATS[2] as never));
+    expect(root.querySelector('.k7-composer__text')?.textContent, 'cleared').toBe('');
+    expect(h()).toBe('Each session’s settings');
+    expect(root.querySelector('.ss-new__launch')?.textContent).toContain('An example project');
+    await vi.advanceTimersByTimeAsync(beatMs(BEATS[3] as never));
+    expect(h()).toBe('How careful should sessions be?'); expect(lit()).toBeNull();
+    await vi.advanceTimersByTimeAsync(6500);
+    expect(h(), 'untouched: the recommended level kept, on to the hand-off').toBe('One more thing: your bots');
+    expect(['ready', 'done'], 'the Sessions part is through').toContain(ledger().sessions);
+    expect(root.querySelector('[data-tour], .hx-tour__progress + .k7-progress')).toBeNull();
+  });
+  it('a press or Enter hurries a beat; touching how careful waits for Use', async () => {
+    root.querySelector<HTMLElement>('.ss-new__slot')?.click();
+    expect(h()).toBe('Your sessions');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(h()).toBe('Say what should change');
+    root.querySelector<HTMLElement>('.ss-new__slot')?.click(); root.querySelector<HTMLElement>('.ss-new__slot')?.click();
+    expect(h()).toBe('How careful should sessions be?');
+    root.querySelector<HTMLElement>('[data-first-careful="full"]')?.click();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(h(), 'touched: it waits').toBe('How careful should sessions be?');
+    root.querySelector<HTMLElement>('[data-first="careful"]')?.click();
+    expect(h()).toBe('One more thing: your bots');
+  });
+});
