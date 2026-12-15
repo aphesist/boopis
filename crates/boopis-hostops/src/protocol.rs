@@ -32,6 +32,7 @@ pub const VERBS: &[&str] = &[
     "jobs.get",
     "jobs.put",
     "grant.redeem",
+    "onboarding.replay",
 ];
 
 /// How a verb is rate limited (section 4.4).
@@ -323,7 +324,8 @@ pub fn check_params(op: &str, p: &Value) -> Result<(), Refusal> {
             name_param(p, "bot", "a bot's name")?;
             name_param(p, "session_id", "a session's id")?;
         }
-        "jobs.get" => {}
+        // ADR-0073: `onboarding.replay` (the window plays the first run's Sessions and Bots parts again) takes nothing either
+        "jobs.get" | "onboarding.replay" => {}
         "jobs.put" => {
             name_param(p, "job_id", "a job's id")?;
             if !p.get("line").is_some_and(Value::is_object) {
@@ -354,6 +356,7 @@ pub fn target(op: &str, p: &Value) -> String {
             get("job_id").map_or_else(|| "jobs".to_owned(), |j| format!("job {j}"))
         }
         "grant.redeem" => "grant".to_owned(),
+        "onboarding.replay" => "first run".to_owned(),
         _ => get("room_id")
             .map(|r| format!("room {r}"))
             .or_else(|| get("bot").map(|b| format!("bot {b}")))

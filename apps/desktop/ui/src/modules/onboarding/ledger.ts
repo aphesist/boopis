@@ -76,6 +76,10 @@ export function meetBoopis(): void {
   if (metBoopis()) return;
   writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION }), met: true });
 }
+/** the first run is played again (ADR-0073): the boopis bot is met again at its hand-off */
+export function forgetBoopis(): void {
+  if (metBoopis()) writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? { version: VERSION }), met: false });
+}
 
 /* Resume (O-X01): where the boopis bot's part stopped and the answers given so far, written as each is given (the spec's `step` and
    `answers`), so Pick up goes on from there; the model setup connected, for the setup page's receipt */

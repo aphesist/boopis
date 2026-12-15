@@ -160,7 +160,7 @@ def register(ctx: Any) -> None:
         ship_handler,
         tool_schemas,
     )
-    from .tools.house import house_ready, propose_team_handler
+    from .tools.house import house_ready, propose_team_handler, replay_onboarding_handler
 
     bind(ctx)
     from .compat import register as register_compat
@@ -175,12 +175,14 @@ def register(ctx: Any) -> None:
         "request_credential": request_credential_handler,
         "ask": ask_handler,
         "house_propose_team": propose_team_handler,
+        "house_replay_onboarding": replay_onboarding_handler,
         "leave_blank": leave_blank_handler,
     }
     toolsets = {"leave_blank": BLANKS_TOOLSET}  # a session's blank has its own toolset: bots are never given it
     needs_hx = {"pack", "ship", "dispatch"}  # forms need no hx; a tool that cannot work is hidden, one that can is not
     # the house tools: only the main bot, only with the host's channel (ADR-0066)
-    checks = {"exec": exec_ready, "house_propose_team": house_ready} | dict.fromkeys(needs_hx, hx_ready)
+    house_tools = dict.fromkeys(("house_propose_team", "house_replay_onboarding"), house_ready)
+    checks = {"exec": exec_ready} | house_tools | dict.fromkeys(needs_hx, hx_ready)
     for name, schema in tool_schemas().items():
         ctx.register_tool(
             name=name,
