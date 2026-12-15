@@ -77,6 +77,42 @@ describe('scene: the boopis bot\'s part', () => {
     expect(box.querySelectorAll('[data-ob="rules"] [data-rule-switch]').length).toBeGreaterThan(0);
     expect(box.textContent).toContain('read keys or pay unasked');
   });
+  it('as the boards draw it, the hold takes the plan, the rules come next, and the bots are made only on Keep these rules (O-B07, O-M4)', async () => {
+    const h = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { teamPlans: NonNullable<DataProvider['teamPlans']> };
+    const apply = vi.fn(h.teamPlans.apply);
+    setProvider({ ...h, teamPlans: { ...h.teamPlans, apply } });
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
+    box.querySelector('[data-ob="team"] [data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true })); await tick(60);
+    expect(box.querySelector('[data-ob="rules"]')).toBeTruthy();
+    expect(apply, 'nothing is made during the rules').not.toHaveBeenCalled();
+    box.querySelector<HTMLElement>('[data-ob="rules"] [data-value="keep"]')?.click();
+    expect(apply).toHaveBeenCalledWith(FIRST_RUN_PLAN.hash);
+    await vi.waitFor(() => { expect(box.textContent).toContain('Built at'); });
+    expect(box.textContent).toContain('Kept: ');
+    expect(box.textContent, 'O-B08 names the bots the host made').toContain('kai, moss and iris are ready. They’re in your sidebar, under me.');
+  });
+  it('O-B06 names the goals: one as the board has it, two or three joined by commas alone (their labels hold their own "and")', async () => {
+    const first = async (goals: string[]): Promise<string | null | undefined> => {
+      setProvider(boardFirstRunBots(false)(createMockProvider()));
+      botsAt('team', { you: 'Alex', name: 'Alex', goals, plan: null }); await mount(); await tick(60);
+      return box.querySelector('[data-kit~="Bubble"][data-kind="agent"]')?.textContent;
+    };
+    expect(await first(['Code and reviews'])).toBe('Alex it is. Here’s a small team for code and reviews. Nothing is made until you hold the button.');
+    expect(await first(['Code and reviews', 'Research and writing'])).toBe('Alex it is. Here’s a small team for code and reviews, research and writing. Nothing is made until you hold the button.');
+    expect(await first(['Code and reviews', 'Research and writing', 'Videos and posts'])).toBe('Alex it is. Here’s a small team for code and reviews, research and writing, videos and posts. Nothing is made until you hold the button.');
+    expect(await first(['Code and reviews', 'Something else'])).toBe('Alex it is. Here’s a small team for code and reviews, something else. Nothing is made until you hold the button.');
+    expect(await first(['Something else'])).toBe('Alex it is. Here’s a small team for something else. Nothing is made until you hold the button.');
+  });
+  it('Just you and me drops the plan: Keep these rules then makes nothing', async () => {
+    const h = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { teamPlans: NonNullable<DataProvider['teamPlans']> };
+    const apply = vi.fn(h.teamPlans.apply);
+    setProvider({ ...h, teamPlans: { ...h.teamPlans, apply } });
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
+    box.querySelector<HTMLElement>('[data-ob="team"] [data-value="alone"]')?.click(); await tick(60);
+    box.querySelector<HTMLElement>('[data-ob="rules"] [data-value="keep"]')?.click(); await tick(60);
+    expect(apply).not.toHaveBeenCalled();
+    expect(box.textContent).toContain('You and me, then. Make a bot any time with +.');
+  });
 });
 
 describe('the team, as the host tells it (ADR-0069)', () => {
@@ -102,23 +138,29 @@ describe('the team, as the host tells it (ADR-0069)', () => {
     box.querySelector<HTMLElement>('[data-ob="team"] [data-value="propose"]')?.click(); await tick();
     expect(propose).toHaveBeenCalledTimes(2);
   });
-  it('a build that failed shows the report and holds to try again; the retry that builds goes on to the rules', async () => {
+  it('one bot made is named alone, with its own grammar', async () => {
+    const one: TeamPlan = { ...FIRST_RUN_PLAN, state: 'applied', result: { summary: 'Made kai.', made: 1, failed: 0, skipped: 0, warnings: [], done: [{ id: 'a0', name: 'kai', kind: 'create_bot', state: 'made', target: 'kai', tookMs: 1 }] } };
+    withHost({ apply: () => Promise.resolve(one) });
+    botsAt('rules', { you: 'Hold to build this team', name: 'Alex', goals: ['Code and reviews'], plan: FIRST_RUN_PLAN.hash }); await mount(); await tick(60);
+    box.querySelector<HTMLElement>('[data-ob="rules"] [data-value="keep"]')?.click();
+    await vi.waitFor(() => { expect(box.textContent).toContain('kai is ready. It’s in your sidebar, under me.'); });
+  });
+  it('a build that failed shows the report and holds to try again; nothing goes on until the retry has built, then the bots are named', async () => {
     const failed: TeamPlan = { ...FIRST_RUN_PLAN, state: 'failed', result: { summary: 'Made kai. moss could not be made.', made: 1, failed: 1, skipped: 1, warnings: [], done: [] } };
-    const retry = vi.fn(() => Promise.resolve({ ...FIRST_RUN_PLAN, hash: 'p-crew-2', retryOf: FIRST_RUN_PLAN.hash, state: 'applied' as const, result: { summary: 'Made moss and iris.', made: 2, failed: 0, skipped: 0, warnings: [], done: [] } }));
+    const done = [{ id: 'a1', name: 'moss', kind: 'create_bot', state: 'made' as const, target: 'moss', tookMs: 1 }, { id: 'a2', name: 'iris', kind: 'create_bot', state: 'made' as const, target: 'iris', tookMs: 1 }];
+    const retry = vi.fn(() => Promise.resolve({ ...FIRST_RUN_PLAN, hash: 'p-crew-2', retryOf: FIRST_RUN_PLAN.hash, state: 'applied' as const, result: { summary: 'Made moss and iris.', made: 2, failed: 0, skipped: 0, warnings: [], done } }));
     const h = withHost({ apply: () => { h.plans.splice(0, 1, failed); return Promise.resolve(failed); }, retry });
-    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount();
-    await vi.waitFor(() => { expect(box.querySelector('[data-ob="team"] [data-value="build"]')).toBeTruthy(); });
-    const card = box.querySelector<HTMLElement>('[data-ob="team"]') as HTMLElement;
-    card.querySelector('[data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
+    botsAt('rules', { you: 'Hold to build this team', name: 'Alex', goals: ['Code and reviews'], plan: FIRST_RUN_PLAN.hash }); await mount(); await tick(60);
+    box.querySelector<HTMLElement>('[data-ob="rules"] [data-value="keep"]')?.click();
     await vi.waitFor(() => { expect(box.querySelector('[data-ob="team"] [data-value="retry"]')).toBeTruthy(); });
-    const now = box.querySelector<HTMLElement>('[data-ob="team"]') as HTMLElement;
-    expect(now).toBe(card);   /* the same card, patched */
-    expect(now.textContent).toContain('Made kai. moss could not be made.');
-    expect(now.querySelector('.k7-ask__answers [data-value="retry"]')?.textContent).toContain('Hold to try again');
+    const card = box.querySelector<HTMLElement>('[data-ob="team"]') as HTMLElement;
+    expect(card.textContent).toContain('Made kai. moss could not be made.');
+    expect(card.querySelector('.k7-ask__answers [data-value="retry"]')?.textContent).toContain('Hold to try again');
+    expect(box.textContent, 'a build that failed is not said to be done').not.toContain('Built at');
     expect(savedAnswers().planHash ?? null, 'a plan that was not built is not chosen').toBeNull();
-    now.querySelector('[data-value="retry"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
+    card.querySelector('[data-value="retry"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
     expect(retry).toHaveBeenCalledWith(FIRST_RUN_PLAN.hash);
-    await vi.waitFor(() => { expect(box.querySelector('[data-ob="rules"]')).toBeTruthy(); });
+    await vi.waitFor(() => { expect(box.textContent).toContain('moss and iris are ready. They’re in your sidebar, under me.'); });
     expect(savedAnswers().planHash, 'built: a reference to the plan, not a copy of its title').toBe('p-crew-2');
   });
 });

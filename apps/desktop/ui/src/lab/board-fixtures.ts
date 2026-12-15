@@ -412,7 +412,7 @@ export function boardFirstRunBots(team: boolean): (p: DataProvider) => DataProvi
     };
     return {
       ...base, onboarding, rules: fakeRules(),
-      teamPlans: { list: () => Promise.resolve([plan]), apply: () => { plan = { ...plan, state: 'applied' }; return Promise.resolve(plan); }, reject: () => Promise.resolve(plan), undo: () => Promise.resolve(plan), subscribe: () => () => undefined },
+      teamPlans: { list: () => Promise.resolve([plan]), apply: () => { plan = { ...plan, state: 'applied', result: { summary: plan.report ?? '', made: plan.actions.length, failed: 0, skipped: 0, warnings: [], done: plan.actions.map((a, i) => ({ id: 'a' + String(i), name: a.target, kind: 'create_bot', state: 'made' as const, target: a.target, tookMs: 0 })) } }; return Promise.resolve(plan); }, reject: () => Promise.resolve(plan), undo: () => Promise.resolve(plan), subscribe: () => () => undefined },
       bots: { ...base.bots, snapshot: () => ({ bots, threads: Object.fromEntries(bots.map((b) => [b.id, []])) }), archived: store([]) }
     };
   };

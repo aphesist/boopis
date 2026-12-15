@@ -69,7 +69,7 @@ const LONG = new Set(['text', 'title', 'label', 'aria-label', 'ariaLabel', 'mess
 /* calls whose first argument a person reads */
 const CALLS = { notify: 'notice', announce: 'notice', say: 'notice', Error: 'error', refused: 'notice', sayError: 'error' };
 /* calls that are a bot speaking in its chat (thread content, not copy: RULES section 7), by file */
-const CHAT_CALLS = { 'modules/onboarding/bots.ts': new Set(['notice']) };
+const CHAT_CALLS = { 'modules/onboarding/bots.ts': new Set(['notice']), 'modules/onboarding/team-step.ts': new Set(['notice']) };
 /* constants named for a slot */
 const CONST_SLOT = /(?:^|_)(HINT|TIP|DESC|NOTE|LINE|WORDS|FOOT|LEDE|SETUP|WHY|NATURE|BUILT_IN|TEXT|SUB|MESSAGE|NOTICE|EMPTY|SAID)(?:_|$)/;
 

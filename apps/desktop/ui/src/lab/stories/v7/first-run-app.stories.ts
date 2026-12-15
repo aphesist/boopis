@@ -77,7 +77,7 @@ const proposing = (p: DataProvider): DataProvider => (p.onboarding ? { ...p, onb
   proposing: (fn) => { window.setTimeout(() => { fn({ state: 'tool', tool: 'Putting the team together', detail: 'kai and moss', attempt: 1 }); }, 0); return () => undefined; } } } : p);
 const FAILED: TeamPlan = { ...FIRST_RUN_PLAN, state: 'failed', result: { summary: 'Made kai. moss could not be made.', made: 1, failed: 1, skipped: 1, warnings: [], done: [{ id: 'a0', kind: 'create_bot', state: 'made', target: 'kai', tookMs: 44000 }] },
   actions: FIRST_RUN_PLAN.actions.map((a, i) => ({ ...a, id: 'a' + String(i), state: i === 0 ? 'made' : i === 1 ? 'failed' : 'skipped', ...(i === 1 ? { reason: 'No model is signed in for it.' } : i === 2 ? { reason: 'It needed moss.' } : {}) })) };
-/* O-M4's line: the build under way, kai made, moss being made, the boopis bot saying so under the card */
+/* O-M4's line: the build under way, kai made, moss being made, the boopis bot saying so */
 const BUILDING: TeamPlan = { ...FIRST_RUN_PLAN, state: 'applying', actions: FIRST_RUN_PLAN.actions.map((a, i) => ({ ...a, id: 'a' + String(i), state: i === 0 ? 'made' : i === 1 ? 'making' : 'pending' })) };
 const building = (p: DataProvider): DataProvider => {
   if (!p.teamPlans) return p;
@@ -109,10 +109,10 @@ export default {
     'O-B05 your name': chat(['variant', 'owner'], 'board O-B05', 'name', { you: 'This computer, in a container' }, at(9, 43)),
     'O-B06 the starter team': chat(['variant', 'owner'], 'board O-B06', 'team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'] }, at(9, 45)),
     'O-B06 putting the team together': chat(['loading'], 'ADR-0069: the bot\'s steps, live, while it proposes', 'team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'] }, at(9, 45), false, proposing),
-    'O-B06 building, the bot says what it makes': chat(['loading'], 'clip O-M4: "Making moss" under the card while the rows fill in from the host\'s steps', 'team', { you: 'Hold to build this team', name: 'Alex', goals: ['Code and reviews'], plan: 'p-crew' }, at(9, 46), false, building),
-    'O-B06 the build failed, try again': chat(['error'], 'ADR-0069: the host\'s report, each row where it stopped, and the hold to try again', 'team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: 'p-crew' }, at(9, 45), false, failedBuild),
+    'O-B06 building, the bot says what it makes': chat(['loading'], 'clip O-M4: the rules kept, the bots are made: "Making moss" from the host\'s steps, only boopis in the sidebar until each lands', 'built', { you: 'Keep these rules', name: 'Alex', goals: ['Code and reviews'], plan: 'p-crew', building: true }, at(9, 47), false, building),
+    'O-B06 the build failed, try again': chat(['error'], 'ADR-0069: the host\'s report, each row where it stopped, and the hold to try again (after Keep these rules)', 'built', { you: 'Keep these rules', name: 'Alex', goals: ['Code and reviews'], plan: 'p-crew', building: true }, at(9, 47), false, failedBuild),
     'O-B07 the approval rules': chat(['variant', 'owner'], 'board O-B07', 'rules', { you: 'Hold to build this team', plan: 'p-crew' }, at(9, 46), true),
-    'O-B08 the build': chat(['success', 'owner'], 'board O-B08', 'built', { you: 'Keep these rules', plan: 'p-crew', built: 'Built at 09:47: 3 bots, 1 room, 1 routine (paused)' }, at(9, 47), true),
+    'O-B08 the build': chat(['success', 'owner'], 'board O-B08', 'built', { you: 'Keep these rules', plan: 'p-crew', built: 'Built at 09:47: 3 bots, 1 room, 1 routine (paused)', made: ['kai', 'moss', 'iris'] }, at(9, 47), true),
     'O-X04 back for your bots': chat(['variant', 'owner'], 'board O-X04: the first open after Later, the oo mark at the head before it becomes the bot', 'greet', {}, at(10, 15), false, (p) => p, 'later'),
     'O-B09 reach': chat(['variant', 'owner'], 'board O-B09', 'reach', { plan: 'p-crew' }, at(9, 48), true)
   }
