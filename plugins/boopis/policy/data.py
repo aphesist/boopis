@@ -20,6 +20,7 @@ class Defaults:
     governed_only_tools: frozenset[str]  # boopis tools that mean nothing outside governed mode
     read_only_tools: frozenset[str]
     blank_tools: frozenset[str]  # a session's questions to the owner (``leave_blank``): never a bot's or a worker's
+    bot_refused_toolsets: frozenset[str]  # toolsets ``bots.toolsets`` never switches on: a bot asks through approvals
     network_tools: frozenset[str]  # tools that send data to, or fetch from, the network (a URL, a query, a page)
     workspace_confined_tools: frozenset[str]  # read-only tools that, in governed mode, may only reach the workspace
     kernel_denied_tools: frozenset[str]
@@ -62,6 +63,7 @@ def load_defaults() -> Defaults:
         governed_only_tools=frozenset(raw["governed_only_tools"]),
         read_only_tools=frozenset(raw["read_only_tools"]),
         blank_tools=frozenset(raw["blank_tools"]),
+        bot_refused_toolsets=frozenset(raw["bot_refused_toolsets"]),
         network_tools=frozenset(raw["network_tools"]),
         workspace_confined_tools=frozenset(raw["workspace_confined_tools"]),
         kernel_denied_tools=frozenset(raw["kernel_denied_tools"]),

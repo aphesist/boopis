@@ -41,6 +41,9 @@
   "blank_tools": [
     "leave_blank"
   ],
+  "bot_refused_toolsets": [
+    "boopis_blanks"
+  ],
   "network_tools": [
     "web_search",
     "web_extract",
