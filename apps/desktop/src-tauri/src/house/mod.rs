@@ -102,24 +102,7 @@ pub struct PlanSuccessorEvent {
     pub retry_of: String,
 }
 
-/// The main bot is putting a team together (`onboarding_propose`): `asked`, `thinking`, `tool` (it is using a tool; `tool`
-/// says which, in words), `ready` (the plan is in `team_plans_list`: `plan_hash`) or `failed` (`reason`, in plain words).
-/// `attempt` is 1, or 2 when the first answer came back with no plan and boopis asked once more.
-#[derive(Debug, Clone, Serialize, Type, tauri_specta::Event)]
-pub struct ProposeProgressEvent {
-    /// `asked`, `thinking`, `tool`, `ready` or `failed`.
-    pub state: String,
-    /// The tool the main bot is using now, in a few words, while `state` is `tool`.
-    pub tool: Option<String>,
-    /// What the tool touches, in a few safe words, when it says.
-    pub detail: Option<String>,
-    /// The plan, when `state` is `ready`.
-    pub plan_hash: Option<String>,
-    /// Why, when `state` is `failed`.
-    pub reason: Option<String>,
-    /// Which ask this is: 1, or 2 after a retry.
-    pub attempt: u32,
-}
+pub use child::ProposeProgressEvent;
 
 /// The host's team-ops state for this run.
 pub struct House {

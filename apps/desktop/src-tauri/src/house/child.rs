@@ -31,6 +31,26 @@ pub struct PlanProgressEvent {
     pub code: Option<String>,
 }
 
+/// The main bot is putting a team together (`onboarding_propose`): `asked`, `thinking`, `tool`, then `ready` (`plan_hash`,
+/// a plan proposed again included) or `failed` (`reason` and its `code`); `attempt` is 2 once boopis asked a second time.
+#[derive(Debug, Clone, Default, Serialize, Type, tauri_specta::Event)]
+pub struct ProposeProgressEvent {
+    /// `asked`, `thinking`, `tool`, `ready` or `failed`.
+    pub state: String,
+    /// The tool the main bot is using now, in a few words, while `state` is `tool`.
+    pub tool: Option<String>,
+    /// What the tool touches, in a few safe words, when it says.
+    pub detail: Option<String>,
+    /// The plan, when `state` is `ready`.
+    pub plan_hash: Option<String>,
+    /// Why, when `state` is `failed`, in plain words.
+    pub reason: Option<String>,
+    /// The catalog code of why, when `state` is `failed` (`hx.host.unavailable` when no plan came in time).
+    pub code: Option<String>,
+    /// Which ask this is: 1, or 2 after a retry.
+    pub attempt: u32,
+}
+
 /// The line `crate::error::keep` logs; the command's copy of it is kept in the app's Diagnostics.
 const KEPT: &str = "raw error text kept for Diagnostics";
 

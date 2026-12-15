@@ -229,3 +229,83 @@ mod codes {
         assert_eq!(public["actions"][0].get("code"), None);
     }
 }
+
+mod proposed_again {
+    use super::*;
+    use crate::team::held::reject;
+
+    #[tokio::test]
+    async fn a_plan_said_no_to_and_proposed_again_can_be_held_and_keeps_the_earlier_no() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = HalfMade::failing(0);
+        let first = propose(&engine, dir.path(), ADD_KAI, "kai", Some("onboarding"), NOW)
+            .await
+            .unwrap();
+        let hash = first["plan_hash"].as_str().unwrap().to_owned();
+        reject(
+            dir.path(),
+            &hash,
+            Some("make kai a reviewer instead"),
+            "gui",
+            NOW + 1,
+        )
+        .unwrap();
+        // the bot proposes the very same plan: it is the same hash, open again
+        let again = propose(
+            &engine,
+            dir.path(),
+            ADD_KAI,
+            "kai, again",
+            Some("onboarding"),
+            NOW + 2,
+        )
+        .await
+        .unwrap();
+        assert_eq!(again["plan_hash"], hash.as_str());
+        assert_eq!(again["state"], "proposed", "{again}");
+        let public = boopis_hostops::plans::PlanStore::under(dir.path())
+            .public(&hash, NOW + 3)
+            .unwrap();
+        assert_eq!(public["state"], "proposed");
+        assert_eq!(
+            public["words"],
+            Value::Null,
+            "the card is not shown as answered"
+        );
+        assert_eq!(public["history"][0]["state"], "rejected");
+        assert_eq!(public["history"][0]["words"], "make kai a reviewer instead");
+        // and the hold applies it
+        let done = apply_held(&engine, dir.path(), &hash, "gui", NOW + 4)
+            .await
+            .unwrap();
+        assert_eq!(done["state"], "applied", "{done}");
+    }
+
+    #[tokio::test]
+    async fn a_plan_that_lapsed_unanswered_is_open_again_when_proposed_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = HalfMade::failing(0);
+        let first = propose(&engine, dir.path(), ADD_KAI, "kai", None, NOW)
+            .await
+            .unwrap();
+        let hash = first["plan_hash"].as_str().unwrap().to_owned();
+        let later = NOW + boopis_hostops::plans::TTL_MS + 1;
+        let again = propose(&engine, dir.path(), ADD_KAI, "kai", None, later)
+            .await
+            .unwrap();
+        assert_eq!(
+            (again["plan_hash"].as_str(), again["state"].as_str()),
+            (Some(hash.as_str()), Some("proposed"))
+        );
+        let public = boopis_hostops::plans::PlanStore::under(dir.path())
+            .public(&hash, later)
+            .unwrap();
+        assert_eq!(public["history"][0]["state"], "expired");
+        assert_eq!(
+            apply_held(&engine, dir.path(), &hash, "gui", later + 1)
+                .await
+                .unwrap()["state"],
+            "applied"
+        );
+    }
+}
