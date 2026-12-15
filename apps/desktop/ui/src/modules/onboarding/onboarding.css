@@ -102,3 +102,14 @@
 .ss-new__canvas:has(> [data-first-q]) { justify-content: safe center; }
 .ss-new__canvas:is([data-tour], :has(> [data-first-q])) > * { flex-shrink: 0; }   /* a short window never squeezes the heading away */
 #hx-list-session:has(> .hx-tour__rows) > :not(.hx-tour__rows) { display: none; }   /* the list's beat: the example rows in place of what is there */
+
+/* the hand-off's switch (handoff.ts): views and lists cross-fade, opacity only, even (linear) over the bot's glide, so a slow frame never
+   takes a view whole; the leaving one stays drawn until faded (WebKitGTK drops it at once). Reduced motion keeps this plain fade */
+#hx-app[data-handoff] :is(.hx-view, .hx-list) { --hx-shift: 0px; transform: none; content-visibility: visible; }
+/* held as they stood while the tab change is drawn ("hold"), so no frame WebKitGTK spends on it is part of the fade */
+#hx-app[data-handoff="hold"] :is(.hx-view, .hx-list):not(.is-active) { opacity: 1; visibility: visible; transition: none; }
+#hx-app[data-handoff="hold"] :is(.hx-view, .hx-list).is-active, #hx-app[data-handoff="hold"] .hx-foot .k7-sfoot__me { opacity: 0; transition: none; animation: none; }
+#hx-app[data-handoff=""] :is(.hx-view, .hx-list):not(.is-active) { transition: opacity var(--dur-land) linear, visibility 0s linear var(--dur-land); }
+#hx-app[data-handoff=""] :is(.hx-view, .hx-list).is-active { transition: opacity var(--dur-land) linear, visibility 0s; }
+#hx-app[data-handoff="dip"] :is(.hx-view, .hx-list):not(.is-active) { visibility: visible; }   /* reduced motion: drawn while its fade (handoff.ts) runs */
+#hx-app[data-handoff=""] .hx-foot .k7-sfoot__me { animation: hx-fr-dip var(--dur-land) linear both; }   /* "you", which Sessions does not show */
