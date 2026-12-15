@@ -271,7 +271,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     jobs.push(probe('session.compress', 'sessions.compact', 'This version of boopis\'s engine cannot compact on request; it compacts on its own when the window fills.'));
     await Promise.all(jobs);
     can.set({ compact: !unavailable['sessions.compact'], connectors: !!deps.connectors, signIn: !!deps.connectors });
-    publishFollowed([]);
+    publishFollowed(['cascade']);   /* who answers next is known before any session (the engine's model): the first run's Try it reads with it */
     publishChoices(model(followed));
   }
   /** the servers' state again, after the host changed one */

@@ -4,6 +4,8 @@ import { logger } from '../../core/log';
 import type { FeedforwardSource } from '../../data/provider';
 import type { LaterFeature } from '../../data/types';
 import type { FeedforwardCommit, ReadAssumption, ReadMark, ReadResult, ReadingOption } from '../../data/feedforward-types';
+import type { ModelChoice } from '../../data/types';
+import { rosterOf, sendRoster } from './dispatch';
 
 const log = logger('feedforward');
 type Raw = (method: string, params: Record<string, unknown>) => Promise<unknown>;
@@ -29,17 +31,31 @@ export function readResultFrom(raw: unknown, rev: number): ReadResult {
   return { rev: typeof r['rev'] === 'number' ? r['rev'] : rev, stale: r['stale'] === true, marks, assumptions, level, ...(str(r['skipped']) ? { skipped: str(r['skipped']) } : {}) };
 }
 
-/** the reader: `plugin.boopis.feedforward.read`, with the engine's id of the session when it has one */
-export function liveFeedforward(raw: Raw, gwOf: (uiId: string) => string | null): FeedforwardSource {
+/** the reader: `plugin.boopis.feedforward.read`, with the engine's session id when it has one. The plugin picks among the models it
+    was told of (`dispatch.roster`, else sent only when a session is made), so the first read and one after they changed send them */
+export function liveFeedforward(raw: Raw, gwOf: (uiId: string) => string | null, models: () => readonly Pick<ModelChoice, 'provider' | 'model'>[] = () => []): FeedforwardSource {
+  let told = '';
+  const said = new Set<string>();   /* each reason a draft goes unread is logged once per model (feedforward fails quiet in the UI) */
+  const tell = async (): Promise<void> => {
+    const now = models(), key = JSON.stringify(rosterOf(now));
+    if (key === told || key === '[]') return;
+    told = key;
+    await sendRoster({ requestRaw: raw } as Parameters<typeof sendRoster>[0], now);
+  };
   return {
     async read(req) {
+      await tell();
       const params: Record<string, unknown> = {
         draft_id: req.draftId, rev: req.rev, draft: req.draft, cursor: req.cursor, prior: req.prior,
         context: { answering: req.answering, governed: req.governed }
       };
       const gw = req.sessionId ? gwOf(req.sessionId) : null;
       if (gw) params['session_id'] = gw;
-      try { return readResultFrom(await raw('plugin.boopis.feedforward.read', params), req.rev); }
+      try {
+        const res = readResultFrom(await raw('plugin.boopis.feedforward.read', params), req.rev), on = req.answering ? req.answering.provider + '/' + req.answering.model : 'no model';
+        if (res.skipped && !said.has(res.skipped + on)) { said.add(res.skipped + on); log.info('the draft was not read: ' + res.skipped + ' (' + on + ')'); }
+        return res;
+      }
       catch (e) { log.debug('the draft was not read', e); return { rev: req.rev, stale: false, marks: [], assumptions: [], level: null, skipped: 'failed' }; }
     }
   };

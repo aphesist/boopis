@@ -1,5 +1,5 @@
-"""Which model reads a draft (spec 6.1): the cheapest fast non-heavy model of the answering provider, called through
-the auxiliary task ``<task_prefix>_<provider>`` the plugin registers with that route as its defaults (no trust flag)."""
+"""Which model reads a draft (spec 6.1): the cheapest fast non-heavy model of the answering provider (none priced: the
+first in the roster's order), called through the auxiliary task ``<task_prefix>_<provider>`` the plugin registers."""
 
 from __future__ import annotations
 
@@ -69,13 +69,23 @@ class Speeds:
 
 
 def candidates(
-    book: PriceBook, roster: Iterable[tuple[str, str]], provider: str, heavy: Callable[[str, str], bool]
+    book: PriceBook,
+    roster: Iterable[tuple[str, str]],
+    provider: str,
+    heavy: Callable[[str, str], bool],
+    answering: str = "",
 ) -> list[Route]:
-    """The provider's priced, non-heavy models, cheapest first."""
+    """The provider's non-heavy models: the priced ones cheapest first; with none priced (a subscription, a program, no
+    catalogue yet), the roster's order (its ladder tiers first, lightest first); none listed: the answering model."""
     from ..routes.cheapest import rank
 
-    mine = [(p, m) for p, m in roster if p == provider and not heavy(p, m)]
-    return [Route(c["provider"], c["model"]) for c in rank(book, mine)["candidates"]]
+    mine = list(dict.fromkeys((p, m) for p, m in roster if p == provider and not heavy(p, m)))
+    priced = rank(book, mine)["candidates"]
+    if priced:
+        return [Route(c["provider"], c["model"]) for c in priced]
+    if mine:
+        return [Route(p, m) for p, m in mine]
+    return [Route(provider, answering)] if answering and not heavy(provider, answering) else []
 
 
 def choose(
@@ -84,13 +94,14 @@ def choose(
     provider: str,
     speeds: Speeds,
     heavy: Callable[[str, str], bool],
+    answering: str = "",
 ) -> Route | None:
-    """The reader for ``provider``: its cheapest model that is not too slow, or None (no reader: quiet)."""
+    """The reader for ``provider``: its first candidate that is not too slow, or None (no reader: quiet). Another
+    provider is never used."""
     if not provider:
         return None
-    return next(
-        (r for r in candidates(book, roster, provider, heavy) if not speeds.too_slow(r.provider, r.model)), None
-    )
+    found = candidates(book, roster, provider, heavy, answering)
+    return next((r for r in found if not speeds.too_slow(r.provider, r.model)), None)
 
 
 def task_for(provider: str) -> str:

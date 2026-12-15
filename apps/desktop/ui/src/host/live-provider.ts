@@ -897,7 +897,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       rules: liveRules({ commands, plugin: rulesDeps.plugin, onOutside: (fn) => { let off: (() => void) | null = null, gone = false; void events.rulesChangedOutsideEvent.listen(() => { fn(); }).then((u) => { if (gone) u(); else off = u; }); return () => { gone = true; off?.(); }; } }),
       speech: liveSpeech(commands)
     } : {}),
-    feedforward: liveFeedforward((m, p) => client.requestRaw(m, p), (uiId) => convos.get(uiId)?.gwId ?? null),
+    feedforward: liveFeedforward((m, p) => client.requestRaw(m, p), (uiId) => convos.get(uiId)?.gwId ?? null, () => details.source.choices.get()),
     settled: async () => { await liveStore.settled(); await details.settled(); await controls.settled(); await liveBots.settled(); await liveGroups.settled(); },
     ledger: { totals: () => ledgerTotals, subscribe(fn) { ledgerSubs.add(fn); return () => { ledgerSubs.delete(fn); }; } }
   };
