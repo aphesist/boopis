@@ -23,7 +23,7 @@ import { archivedWhen, restoreBot, restoredWords } from '../../data/restore';
 import { focusConversation, openBot } from './room';
 import { openGroup, namesOf } from './group-room';
 import { checkClips, watchClips } from './clips';
-import { boopisAwaited } from '../onboarding/bots';
+import { boopisAwaited, botHidden } from '../onboarding/bots';
 import { OUTSIDE_SHORT, outsideDescription, outsideRowMark } from './outside';
 
 const LIST_DESC = 'bt-outside-list';
@@ -66,6 +66,7 @@ export function mountList(root: HTMLElement): void {
 function syncAwaited(): void {
   const r = S.rows.get(BOOPIS_ID), b = bot(BOOPIS_ID), away = !!b && boopisAwaited(b), was = !!r?.li.hidden;
   if (r) r.li.hidden = away;
+  for (const [id, row] of S.rows) { const x = bot(id); if (id !== BOOPIS_ID && x) row.li.hidden = botHidden(x); }   /* a bot a failed build half-made (onboarding/bots.ts) */
   if (r && was && !away && !reduced()) r.li.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs('--dur-2', 200), delay: tokenMs('--delay-morph-happy', 900), fill: 'backwards', easing: getComputedStyle(r.li).getPropertyValue('--ease-out').trim() || 'ease-out' });
   const none = S.listWrap?.querySelector('.bt-awaited'), alone = away && S.bots.every((x) => x.id === BOOPIS_ID);
   if (alone && !none) { const e = frag(kit.html.emptyState({ text: 'No bots yet', place: 'list' })); e.classList.add('bt-awaited'); S.rowsEl?.before(e); } else if (!alone && none) { if (reduced() || typeof none.animate !== 'function') none.remove(); else none.animate([{ opacity: 1 }, { opacity: 0 }], { duration: tokenMs('--dur-1', 120), fill: 'forwards' }).finished.then(() => { none.remove(); }, () => { none.remove(); }); }
@@ -163,6 +164,7 @@ function patchRow(row: HTMLElement, next: HTMLElement): void {
     empty until its worker draws once more); only the text, the attributes and the orb's look and reaction are written */
 export function updateRow(id: string): void {
   const b = bot(id), r = S.rows.get(id); if (!b || !r) return;
+  if (id !== BOOPIS_ID && r.li.hidden !== botHidden(b)) { r.li.hidden = botHidden(b); drawRail(); }   /* half-made, or finished by a retry */
   const next = frag(rowHTML(b));
   patchRow(r.btn, next);
   const orb = r.btn.querySelector<HTMLElement>('orb-avatar');
@@ -236,10 +238,10 @@ export function drawRail(): void {
   const host = RAIL.host; if (!host) return;
   const size = railSize();
   const sessions = state.tab === 'session';
-  const sig = size + '|' + state.tab + '|' + S.bots.filter((b) => !boopisAwaited(b)).map((b) => b.id + b.color + b.shape).join() + '|' + S.groups.map((g) => g.id + ':' + g.members.map((m) => m.profile).join('.')).join();
+  const sig = size + '|' + state.tab + '|' + S.bots.filter((b) => !botHidden(b)).map((b) => b.id + b.color + b.shape).join() + '|' + S.groups.map((g) => g.id + ':' + g.members.map((m) => m.profile).join('.')).join();
   if (sig === RAIL.sig && host.firstElementChild) { for (const b of S.bots) patchTile(b.id); return; }
   RAIL.sig = sig;
-  const tiles = S.bots.filter((b) => !boopisAwaited(b)).map((b) => { const s = botState(b); const current = S.view === 'bot' && b.id === S.sel; return { ...b, current, ink: b.id === BOOPIS_ID, needs: !!s.attention && !current   /* the open bot's tile carries no flag (board 11): its ask is in front of you */, working: s.busy, attrs: { 'data-bot': b.id, 'data-tip-bot': b.id, 'aria-label': botLabel(b) } }; });
+  const tiles = S.bots.filter((b) => !botHidden(b)).map((b) => { const s = botState(b); const current = S.view === 'bot' && b.id === S.sel; return { ...b, current, ink: b.id === BOOPIS_ID, needs: !!s.attention && !current   /* the open bot's tile carries no flag (board 11): its ask is in front of you */, working: s.busy, attrs: { 'data-bot': b.id, 'data-tip-bot': b.id, 'aria-label': botLabel(b) } }; });
   /* a room's cluster: its members that are bots, the rest in "+N"; its tooltip its name and who is in it (owner decision, 23 November) */
   const groups = S.groups.map((g) => {
     const members = g.members.map((m) => bot(m.profile)).filter((x): x is Bot => !!x);

@@ -8,16 +8,16 @@ import { store } from '../../data/store';
 import type { DataProvider, Place, PlacesSource, PlanProgress, TeamPlan } from '../../data';
 import { FIRST_RUN_PLAN, boardFirstRunBots } from '../../lab/board-fixtures';
 import { on } from '../../core/bus';
-import { botsAt, botsThreadKept, botsTyped, mountBotsPart } from './bots';
+import { botHidden, botsAsking, botsAt, botsThreadKept, botsTyped, mountBotsPart } from './bots';
 import { ledger, writeLedger } from './ledger';
 import { S } from './chat-state';
 
 const tick = (ms = 40): Promise<void> => new Promise((r) => setTimeout(r, ms));
 let box: HTMLElement;
-const drafts: string[] = [];
+const asks: string[] = [];
 const mount = async (): Promise<void> => {
   box = document.createElement('div'); document.body.replaceChildren(box);
-  mountBotsPart(box, { draft: (t) => { drafts.push(t); }, redraw: () => undefined });
+  mountBotsPart(box, { ask: () => { asks.push(botsAsking() ?? ''); }, redraw: () => undefined });
   await tick();
 };
 const said = (): string[] => [...box.querySelectorAll('[data-kit~="Bubble"]')].map((b) => (b.getAttribute('data-kind') === 'user' ? '> ' : '') + (b.textContent ?? ''));
@@ -34,10 +34,13 @@ async function hold(sel: string, ms = 1150): Promise<void> {
 type Host = DataProvider & { teamPlans: NonNullable<DataProvider['teamPlans']>; onboarding: NonNullable<DataProvider['onboarding']> };
 /* each test's plan has its own hash: what one test's retries noted (team-card's successors) never follows another's plan */
 let uid = 0, PLAN: TeamPlan = FIRST_RUN_PLAN;
-function host(o: { apply?: (h: string) => Promise<TeamPlan>; retry?: (h: string) => Promise<TeamPlan>; undo?: (h: string) => Promise<TeamPlan>; places?: PlacesSource; setup?: { label: string; done: number; total: number } | null; plans?: TeamPlan[] } = {}): Host {
+type Add = NonNullable<NonNullable<DataProvider['onboarding']>['addConnector']>;
+function host(o: { add?: Add | null; apply?: (h: string) => Promise<TeamPlan>; retry?: (h: string) => Promise<TeamPlan>; undo?: (h: string) => Promise<TeamPlan>; places?: PlacesSource; setup?: { label: string; done: number; total: number } | null; plans?: TeamPlan[] } = {}): Host {
   const base = boardFirstRunBots(false)(createMockProvider()) as Host;
   const plans = o.plans ?? [PLAN];
-  const p: Host = { ...base, onboarding: { ...base.onboarding, propose: () => Promise.resolve(PLAN.hash), ...(o.setup !== undefined ? { setup: store(o.setup) } : {}) },
+  const add: Add | null = o.add === undefined ? () => Promise.resolve({ state: 'added' }) : o.add;
+  const { addConnector: _lab, ...ob } = base.onboarding;
+  const p: Host = { ...base, onboarding: { ...ob, propose: () => Promise.resolve(PLAN.hash), ...(add ? { addConnector: add } : {}), ...(o.setup !== undefined ? { setup: store(o.setup) } : {}) },
     teamPlans: { ...base.teamPlans, list: () => Promise.resolve(plans), ...(o.apply ? { apply: o.apply } : {}), ...(o.retry ? { retry: o.retry } : {}), ...(o.undo ? { undo: o.undo } : {}) },
     ...(o.places ? { places: o.places } : {}) };
   setProvider(p);
@@ -46,7 +49,7 @@ function host(o: { apply?: (h: string) => Promise<TeamPlan>; retry?: (h: string)
 const failedPlan = (hash: string, summary: string): TeamPlan => ({ ...FIRST_RUN_PLAN, hash, state: 'failed', report: summary, result: { summary, made: 0, failed: 3, skipped: 0, warnings: [], done: [] } });
 const builtPlan = (hash: string): TeamPlan => ({ ...FIRST_RUN_PLAN, hash, retryOf: PLAN.hash, state: 'applied', result: { summary: 'Made kai, moss and iris.', made: 3, failed: 0, skipped: 0, warnings: [], done: ['kai', 'moss', 'iris'].map((n, i) => ({ id: 'a' + String(i), name: n, kind: 'create_bot', state: 'made' as const, target: n, tookMs: 1 })) } });
 
-beforeEach(() => { localStorage.clear(); drafts.length = 0; writeLedger({ sessions: 'done', bots: 'todo' }); PLAN = { ...FIRST_RUN_PLAN, hash: 'p-thread-' + String(++uid) }; });
+beforeEach(() => { localStorage.clear(); asks.length = 0; writeLedger({ sessions: 'done', bots: 'todo' }); PLAN = { ...FIRST_RUN_PLAN, hash: 'p-thread-' + String(++uid) }; });
 
 describe('scene: the thread keeps what was said', { timeout: 20000 }, () => {
   it('every exchange stays, in order, its card answered and no longer a control; the next is added under it; opened again it stands as it was', async () => {
@@ -54,7 +57,7 @@ describe('scene: the thread keeps what was said', { timeout: 20000 }, () => {
     botsAt('greet', { goals: [] }); await mount();
     click('[data-ob="greet"] [data-value="what"]'); await tick();
     expect(past()).toEqual(['greet: Build your team now?Tell me what bots are first']);
-    click('[data-ob="what"] [data-tiles-act]'); await tick();
+    click('[data-ob="what"] [data-tiles-act][data-value="got"]'); await tick();
     click('.k7-tiles__tile[data-value="Code and reviews"]'); await tick();
     click('[data-ob="goals"] [data-tiles-act]'); await tick();
     click('[data-ob="place"] .k7-ask__choice[data-value="container"]'); await tick();
@@ -114,7 +117,7 @@ describe('scene: what is said in the chat meanwhile keeps its place', () => {
     const placed: Array<number | undefined> = [];
     const open = async (): Promise<void> => {
       box = document.createElement('div'); document.body.replaceChildren(box);
-      mountBotsPart(box, { draft: () => undefined, redraw: () => undefined, count: () => n, place: (el, k) => { placed.push(k); box.append(el); } });
+      mountBotsPart(box, { ask: () => undefined, redraw: () => undefined, count: () => n, place: (el, k) => { placed.push(k); box.append(el); } });
       await tick();
     };
     botsAt('greet', { goals: [] }); await open();
@@ -219,31 +222,135 @@ describe('scene: a long build reads as alive and says where it is', { timeout: 2
   });
 });
 
+describe('scene: a build that failed tells one truth with the sidebar', { timeout: 20000 }, () => {
+  it('a bot it half-made is off the sidebar while the card is there; Just you and me removes it the Bots tab\'s way, then says so, and no reach step follows', async () => {
+    const kai = { id: 'kai', name: 'kai' };
+    const failed: TeamPlan = { ...PLAN, state: 'failed', report: 'kai could not be made', result: { summary: 'kai could not be made.', made: 0, failed: 1, skipped: 0, warnings: [], done: [{ id: 'a0', name: 'kai', kind: 'create_bot', state: 'failed', target: 'kai', tookMs: 1, reason: 'Enabling boopis.' }] } };
+    const plans: TeamPlan[] = [PLAN];
+    const h = host({ plans, apply: () => { plans.splice(0, 1, failed); return Promise.resolve(failed); } });
+    let removed = false;
+    const remove = vi.fn(() => new Promise<void>((done) => { window.setTimeout(() => { removed = true; done(); }, 50); }));
+    setProvider({ ...h, bots: { ...h.bots, snapshot: () => ({ bots: removed ? [] : [kai], threads: {} }), admin: { ...(h.bots.admin as object), remove } } as never });
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(80);
+    await hold('[data-ob="team"] [data-value="build"]');
+    await vi.waitFor(() => { expect(box.querySelector('[data-ob="team"][data-plan-state="failed"]')).toBeTruthy(); });
+    expect(botHidden(kai), 'off the sidebar while the failed card is on screen').toBe(true);
+    expect(box.querySelector('[data-ob="team"][data-plan-state="failed"]')?.textContent, 'the catalog\'s sentence, never the step').toContain('boopis could not finish setting up that bot.');
+    expect(box.querySelector('[data-ob="team"][data-plan-state="failed"]')?.textContent).not.toContain('Enabling boopis');
+    click('[data-ob="team"][data-plan-state="failed"] [data-value="alone"]'); await tick(20);
+    expect(remove, 'the Bots tab\'s remove, its id the confirmation').toHaveBeenCalledWith('kai', 'kai');
+    expect(box.textContent, 'not said before the removal is done').not.toContain('You and me, then.');
+    await vi.waitFor(() => { expect(box.textContent).toContain('You and me, then. Make a bot any time with +.'); });
+    expect(botHidden(kai)).toBe(false);
+    await vi.waitFor(() => { expect(ledger().bots).toBe('done'); }, { timeout: 3000 });
+    expect(box.querySelector('[data-ob="reach"]'), 'no bot made: no keeping up with bots').toBeNull();
+  });
+  it('a removal that fails is said in one sentence, and the card stays', async () => {
+    const failed: TeamPlan = { ...PLAN, state: 'failed', result: { summary: 'kai could not be made.', made: 0, failed: 1, skipped: 0, warnings: [], done: [{ id: 'a0', name: 'kai', kind: 'create_bot', state: 'failed', target: 'kai', tookMs: 1 }] } };
+    const plans: TeamPlan[] = [PLAN];
+    const h = host({ plans, apply: () => { plans.splice(0, 1, failed); return Promise.resolve(failed); } });
+    setProvider({ ...h, bots: { ...h.bots, snapshot: () => ({ bots: [{ id: 'kai', name: 'kai' }], threads: {} }), admin: { ...(h.bots.admin as object), remove: () => Promise.reject(new Error('kai is busy right now. Try again in a moment.')) } } as never });
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(80);
+    await hold('[data-ob="team"] [data-value="build"]');
+    await vi.waitFor(() => { expect(box.querySelector('[data-ob="team"][data-plan-state="failed"]')).toBeTruthy(); });
+    click('[data-ob="team"][data-plan-state="failed"] [data-value="alone"]');
+    await vi.waitFor(() => { expect(box.querySelector('[data-ob="team"] [role="alert"]')?.textContent).toBe('Kai is busy right now.'); });
+    expect(box.querySelector('[data-ob="team"][data-plan-state="failed"] [data-value="alone"]'), 'still usable').toBeTruthy();
+    expect(box.textContent).not.toContain('You and me, then.');
+  });
+});
+
 describe('scene: every other control does its job', { timeout: 20000 }, () => {
-  it('Something else takes the name typed in the composer; Change it puts the change in the composer for the boopis bot', async () => {
+  it('Something else asks for the name through the composer, writing nothing in it, and takes the name typed there', async () => {
     const h = host();
     const answer = vi.spyOn(h.onboarding, 'answer');
     botsAt('name', { you: 'Later', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
-    expect(botsTyped('boopis', 'Sam'), 'nothing typed is taken before Something else').toBe(false);
+    expect(botsAsking()).toBe('Your name, or ask something else');
     click('[data-ob="name"] .k7-ask__choice[data-value="else"]'); await tick();
-    expect(drafts).toEqual(['']);
-    expect(box.querySelector('[data-ob="name"]')?.textContent).toContain('Type it below and press Enter.');
+    expect(asks, 'the composer asks, through its placeholder').toEqual(['Your name']);
     expect(botsTyped('kai', 'Sam'), 'only the boopis bot\'s chat').toBe(false);
     expect(botsTyped('boopis', 'Sam')).toBe(true); await tick(80);
     expect(answer).toHaveBeenCalledWith('name', 'Sam');
     expect(said()).toContain('> Sam');
     expect(past().pop()).toBe('name: What should I call you?Sam');
-    await vi.waitFor(() => { expect(box.querySelector('[data-ob="team"] [data-value="change"]')).toBeTruthy(); });
-    click('[data-ob="team"] [data-value="change"]');
-    expect(drafts.pop()).toBe('Change the team: ');
+    expect(botsAsking(), 'the composer is its own again').toBeNull();
   });
-  it('the connector\'s Add opens Connectors; Show me opens Sessions; Skip ends the part; Undo takes the team back', async () => {
+  it('at the name, what is typed in the composer answers the card; a question goes to the bot and the card stays to be answered', async () => {
+    const h = host();
+    const answer = vi.spyOn(h.onboarding, 'answer');
+    botsAt('name', { you: 'Later', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
+    expect(botsTyped('boopis', 'why do you need my name?'), 'a question is the bot\'s').toBe(false);
+    expect(answer).not.toHaveBeenCalled();
+    expect(box.querySelector('[data-ob="name"] .k7-ask__choice[data-value="none"]'), 'the card is still there, answerable').toBeTruthy();
+    expect(botsTyped('boopis', 'Sam')).toBe(true); await tick(80);
+    expect(answer).toHaveBeenCalledWith('name', 'Sam');
+    expect(said().filter((x) => x === '> Sam'), 'once, as the answer').toHaveLength(1);
+    expect(past().pop()).toBe('name: What should I call you?Sam');
+  });
+  it('Change it: the composer asks, the words typed say no to the plan and the bot proposes again; built, the composer is its own again', async () => {
+    let n = 0;
+    const second: TeamPlan = { ...PLAN, hash: PLAN.hash + '-b', title: 'A smaller crew' };
+    const plans: TeamPlan[] = [PLAN, second];
+    const h = host({ plans });
+    const reject = vi.fn(() => Promise.resolve({ ...PLAN, state: 'rejected' } as unknown as TeamPlan));
+    const propose = vi.fn(() => Promise.resolve(n++ === 0 ? PLAN.hash : second.hash));
+    setProvider({ ...h, onboarding: { ...h.onboarding, propose }, teamPlans: { ...h.teamPlans, reject } });
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(80);
+    expect(botsTyped('boopis', 'only two bots'), 'nothing typed is a change before Change it').toBe(false);
+    click('[data-ob="team"] [data-value="change"]'); await tick();
+    expect(asks.pop()).toBe('What should change in the team?');
+    expect(botsAsking()).toBe('What should change in the team?');
+    expect(botsTyped('boopis', 'only two bots')).toBe(true); await tick(120);
+    expect(reject, 'the words the person typed, as they typed them').toHaveBeenCalledWith(PLAN.hash, 'only two bots');
+    expect(propose).toHaveBeenCalledTimes(2);
+    expect(said()).toContain('> only two bots');
+    expect(past().pop()).toBe('team: ' + PLAN.title + 'Change it');
+    await vi.waitFor(() => { expect(box.querySelector('[data-ob="team"][data-plan-hash="' + second.hash + '"]')).toBeTruthy(); });
+    expect(botsAsking(), 'a new plan: the composer is its own again').toBeNull();
+    await hold('[data-ob="team"] [data-value="build"]');
+    await vi.waitFor(() => { expect(box.textContent).toContain('ready'); });
+    expect(botsAsking()).toBeNull();
+    expect(botsTyped('boopis', 'hello boopis'), 'after the build what is typed goes to the bot as it is').toBe(false);
+  });
+  it('the store row\'s Add adds it in the chat, its cards under the row and never the Settings sheet: adding, then added (nothing more offered)', async () => {
+    let finish: (r: { state: 'added' | 'cancelled' }) => void = () => undefined;
+    const add = vi.fn((_id: string, steps: Parameters<Add>[1]) => { const card = document.createElement('div'); card.setAttribute('data-add-step', ''); steps.show(card); return new Promise<{ state: 'added' | 'cancelled' }>((done) => { finish = done; }); });
+    host({ add });
+    const opened: unknown[] = []; const off = on('hx:open-settings', (d) => { opened.push(d); });
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(80);
+    click('[data-ob="connector"] [data-ob-act="connector"]'); await tick();
+    expect(add).toHaveBeenCalledWith('github', expect.anything());
+    expect(document.querySelector('.hx-ob__flow [data-add-step]'), 'the add step, under the row in the chat').toBeTruthy();
+    expect(box.querySelector('[data-ob="connector"]')?.textContent).toContain('adding');
+    expect(box.querySelector('[data-ob="connector"] [data-ob-act="connector"]'), 'nothing to press twice while it adds').toBeNull();
+    finish({ state: 'added' }); await tick(60);
+    expect(box.querySelector('[data-ob="connector"]')?.textContent).toContain('added');
+    expect(box.querySelector('[data-ob="connector"] [data-ob-act="connector"]'), 'added: nothing more offered').toBeNull();
+    expect(document.querySelector('.hx-ob__flow'), 'its cards are gone').toBeNull();
+    expect(opened, 'the Settings sheet is never opened').toEqual([]); off();
+  });
+  it('the store row says in one sentence why it was not added, and offers Add again; put down, it is as before', async () => {
+    const add = vi.fn<Add>(() => Promise.reject(new Error('That connector needs a newer boopis.')));
+    host({ add });
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(80);
+    click('[data-ob="connector"] [data-ob-act="connector"]'); await tick(60);
+    expect(box.querySelector('[data-ob="connector"] [role="alert"]')?.textContent).toBe('Could not add it: That connector needs a newer boopis.');
+    expect(box.querySelector('[data-ob="connector"] [data-ob-act="connector"]')).toBeTruthy();
+    add.mockImplementation(() => Promise.resolve({ state: 'cancelled' }));
+    click('[data-ob="connector"] [data-ob-act="connector"]'); await tick(60);
+    expect(box.querySelector('[data-ob="connector"] [role="alert"]')).toBeNull();
+    expect(box.querySelector('[data-ob="connector"] [data-ob-act="connector"]'), 'put down: Add again').toBeTruthy();
+  });
+  it('a connector the chat cannot add is not offered; with no place to wait for, the hold is there', async () => {
+    host({ add: null, setup: null }); botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(80);
+    expect([!!box.querySelector('[data-ob="team"] [data-value="build"]'), !!box.querySelector('[data-ob="connector"]')]).toEqual([true, false]);
+  });
+  it('Show me opens Sessions; Skip ends the part; Undo takes the team back', async () => {
     const undo = vi.fn(() => Promise.resolve(PLAN));
     host({ undo });
     const seen: string[] = [];
     const offs = [on('hx:open-settings', (d) => { seen.push('settings:' + String((d as { section?: string }).section)); }), on('hx:state', (d) => { seen.push('state:' + String((d as { tab?: string }).tab)); })];
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
-    click('[data-ob="connector"] [data-ob-act="connector"]');
     await hold('[data-ob="team"] [data-value="build"]');
     await vi.waitFor(() => { expect(box.querySelector('[data-ob-act="undo"]')).toBeTruthy(); });
     click('[data-ob-act="undo"]'); await tick();
@@ -251,7 +358,7 @@ describe('scene: every other control does its job', { timeout: 20000 }, () => {
     await vi.waitFor(() => { expect(box.querySelector('[data-ob="reach"]')).toBeTruthy(); }, { timeout: 3000 });
     click('[data-ob="reach"] [data-ob-act="dock"]');
     click('[data-ob="reach"] [data-value="skip"]'); await tick();
-    expect(seen).toEqual(['settings:connectors', 'state:session']);
+    expect(seen).toEqual(['state:session']);
     expect(ledger().bots).toBe('done');
     expect(past().pop()).toBe('reach: Keeping up without this windowSkip');
     for (const f of offs) f();
@@ -262,7 +369,7 @@ describe('scene: the team waits for the computer it will work on', { timeout: 20
   const placeOf = (state: string, reason: string | null = null): Place => ({ id: 'box', kind: 'container', label: 'This computer', hint: '', state, reason, bots: [] });
   function places(state: string, reason: string | null = null): { src: PlacesSource; list: ReturnType<typeof store<Place[]>>; install: ReturnType<typeof vi.fn> } {
     const list = store<Place[]>([placeOf(state, reason)]), install = vi.fn(() => Promise.resolve());
-    return { src: { list, refresh: () => Promise.resolve(), installRuntime: install, checkRuntime: () => Promise.resolve() } as unknown as PlacesSource, list, install };
+    return { src: { list, refresh: () => Promise.resolve(), installRuntime: install, checkRuntime: () => Promise.resolve(), botState: () => Promise.resolve({ moveFailed: 'hx.places.not_found' }) } as unknown as PlacesSource, list, install };
   }
   it('while the computer is set up the hold is offered at once; built, the bots work here for now; once the host moved them, one quiet line says so', async () => {
     const pl = places('downloading');
@@ -272,7 +379,8 @@ describe('scene: the team waits for the computer it will work on', { timeout: 20
     pl.list.set([{ ...placeOf('downloading'), waiting: ['kai', 'moss', 'iris'] }]); await tick();
     await hold('[data-ob="team"] [data-value="build"]');
     await vi.waitFor(() => { expect(box.textContent).toContain('They work on this computer for now and move to their container once it’s ready.'); });
-    expect(box.textContent).not.toContain('moved to');
+    pl.list.set([{ ...placeOf('downloading'), waiting: ['kai', 'moss', 'iris'], moveFailed: ['kai'] }]); await tick(80);   /* a move that failed: still here, and why, once */
+    expect([box.textContent?.split('kai is still on this computer: That place is not here any more.').length, box.textContent?.includes('moved to')]).toEqual([2, false]);
     pl.list.set([{ ...placeOf('ready'), waiting: [] }]); await tick(80);
     const notes = [...box.querySelectorAll('[data-kit~="SystemLine"]')].map((n) => n.textContent ?? '');
     expect(notes.filter((n) => n.includes('kai, moss and iris moved to their container.')), 'one quiet line').toHaveLength(1);
@@ -288,10 +396,5 @@ describe('scene: the team waits for the computer it will work on', { timeout: 20
     expect(card?.querySelector('[data-value="build"]')).toBeTruthy();
     click('[data-ob="team"] [data-value="setup-again"]'); await tick();
     expect(pl.install).toHaveBeenCalled();
-  });
-  it('a place answered with no setup to wait for (Later): the hold is there', async () => {
-    host({ setup: null });
-    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(80);
-    expect(box.querySelector('[data-ob="team"] [data-value="build"]')).toBeTruthy();
   });
 });

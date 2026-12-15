@@ -15,7 +15,7 @@ let box: HTMLElement;
 const mount = async (): Promise<string[]> => {
   const drafts: string[] = [];
   box = document.createElement('div'); document.body.replaceChildren(box);
-  mountBotsPart(box, { draft: (t) => { drafts.push(t); }, redraw: () => undefined });
+  mountBotsPart(box, { ask: () => { drafts.push(''); }, redraw: () => undefined });
   await tick();
   return drafts;
 };

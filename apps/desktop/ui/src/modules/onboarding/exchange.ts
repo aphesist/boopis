@@ -65,7 +65,7 @@ export async function exchange(src: OnboardingSource, c: Said, redraw: () => voi
         { label: 'Something else', value: 'else' }, { label: 'Don’t use a name', value: 'none' }];
       c.ask = 'What should I call you?';
       return time + you(S.you) + (p ? c.say('Setting it up in the background; I’ll tell you when it’s ready.') + setupLine(p) : '') + c.say(p ? 'While it does, what should I call you?' : 'What should I call you?') +
-        kit.html.askCard({ variant: 'choices', heading: true, ask: c.ask, something: false, foot: S.naming ? 'Type it below and press Enter.' : 'Your bots use it too. Change it in Settings, Bots.', choices, attrs: { 'data-ob': 'name' } });
+        kit.html.askCard({ variant: 'choices', heading: true, ask: c.ask, something: false, foot: 'Your bots use it too. Change it in Settings, Bots.', choices, attrs: { 'data-ob': 'name' } });
     }
     case 'team': return time + await teamExchange(src, c, redraw);
     case 'built': return time + await builtExchange(c);

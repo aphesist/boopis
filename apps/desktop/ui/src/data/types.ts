@@ -49,7 +49,7 @@ export interface Bot {
   /** true when Hermes has this profile and boopis has never kept anything for it (no `boopis/bot.json`): made with the
    *  `hermes` command, say. Absent when boopis made it, and when the plugin did not say (unknown is never marked). The
    *  mark goes away once any boopis setting is saved for it. */
-  madeOutside?: true;
+  madeOutside?: true; /** a build began it and did not finish (the host's `unfinished`): not a working bot until a retry finishes it */ unfinished?: true;
 }
 /** one scheduled job of a bot's profile, as Hermes's cron store reports it */
 export interface BotJob {

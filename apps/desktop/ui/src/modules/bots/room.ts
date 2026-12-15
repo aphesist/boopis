@@ -29,7 +29,7 @@ import { composeTools, later, mentionChips, micUnavailable, voiceNeedsSetup } fr
 import { followEngine } from '../chat/engine';
 import { outsideDescription, outsideRoomMark } from './outside';
 import { mountHeld } from './held';
-import { boopisAwaited, botsPartShown, botsThreadKept, botsTyped, mountBotsPart } from '../onboarding/bots';
+import { boopisAwaited, botsAsking, botsPartShown, botsThreadKept, botsTyped, mountBotsPart } from '../onboarding/bots';
 import { provideDetails } from '../../core/registry';
 import { mentionCtx, resolvePaths, wireRefs } from '../chat/refs';
 
@@ -168,7 +168,7 @@ function renderThread(b: Bot): void {
     const box = el('div', { class: 'hx-ob' }); placeInLog(box);
     let prev: ThreadMessage | null = null, entry: HTMLElement | null = null; for (const m of msgs) { entry = renderMsg(b, m, prev, entry); prev = m; }
     const at = (k?: number): Node | null => {   /* an exchange drawn again stands after the `k` messages said before it */ const m = k === undefined ? undefined : msgs[k], n = m && NODE.get(m.id), e = n?.closest<HTMLElement>('[data-hx-turn]') ?? n; return !m || !e?.isConnected ? null : ENTRY.get(e)?.msgs[0]?.id === m.id || !ENTRY.has(e) ? e : e.nextSibling; };
-    mountBotsPart(box, { draft: (t) => { setDraft(t); }, redraw: () => { RENDERED = null; openBot(b.id); }, place: (n, k) => { const x = at(k); if (x) x.parentNode?.insertBefore(n, x); else placeInLog(n); }, count: () => thread(b.id).filter((m) => !blank(m)).length });
+    mountBotsPart(box, { ask: () => { paintComposer(b); S.composer?.focus(); }, redraw: () => { RENDERED = null; openBot(b.id); }, place: (n, k) => { const x = at(k); if (x) x.parentNode?.insertBefore(n, x); else placeInLog(n); }, count: () => thread(b.id).filter((m) => !blank(m)).length });
   } else if (!msgs.length) {
     /* EmptyState: one line where the conversation would be (why it cannot be messaged, when it cannot); the bot's own ideas as answer
        chips (the AskCard's) to start from. A live bot's earlier sessions are in its details, under Library (no board draws an empty
@@ -442,7 +442,7 @@ function buildComposer(host: HTMLElement): void {
       ...(model ? [{ label: 'Model', value: modelMark.short(model) || model, model, plain: true, attrs: { 'data-line': 'model', 'data-kbd': 'alt+M' } }] : []),
       ...(cap && spent ? [{ label: 'Spend', value: spent + ' of ' + cap, mono: true, end: true }] : spent && run?.spent ? [{ label: 'Spend', value: spent, mono: true, end: true }] : [])
     ];
-    return { items, sig: JSON.stringify(items) + (botsPartShown(b) ? '|first-run' : '') + (boopisAwaited(b) ? '|awaited' : '') };
+    return { items, sig: JSON.stringify(items) + (botsPartShown(b) ? '|first-run' + (botsAsking() ?? '') : '') + (boopisAwaited(b) ? '|awaited' : '') };
   };
   /* each bot keeps its own draft across switches (QA on 0.1.10, D2: one draft was shared by every bot) */
   const drafts = new Map<string, string>();
@@ -452,7 +452,7 @@ function buildComposer(host: HTMLElement): void {
     const keep = botId === b.id ? here : drafts.get(b.id) ?? '';
     const l = lineOf(b);
     const hadFocus = slot.contains(document.activeElement);
-    const wait = boopisAwaited(b), c = kit.composer({ kind: 'bot', placeholder: wait ? 'boopis is on its way' : botsPartShown(b) ? 'Type your answer, or ask something else' : 'Message ' + b.name, label: 'Message ' + b.name, hears: b.name, running, line: wait ? [] : l.items, ...(wait ? { hint: 'Nothing is sent yet' } : {}), voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(b.color ? { fill: kit.botFill(b.color) } : {}), ...(keep ? { text: keep } : {}) });
+    const wait = boopisAwaited(b), c = kit.composer({ kind: 'bot', placeholder: wait ? 'boopis is on its way' : botsPartShown(b) ? botsAsking() ?? 'Type your answer, or ask something else' : 'Message ' + b.name, label: 'Message ' + b.name, hears: b.name, running, line: wait ? [] : l.items, ...(wait ? { hint: 'Nothing is sent yet' } : {}), voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(b.color ? { fill: kit.botFill(b.color) } : {}), ...(keep ? { text: keep } : {}) });
     slot.replaceChildren(c);
     tools.drawn();
     botId = b.id; sig = l.sig;
@@ -549,7 +549,7 @@ function settleTransient(): void { if (S.transient === 'listening') S.transient 
 function send(text: string): void {
   const b = bot(S.sel); if (!b) return;
   S.typing = false;
-  if (freshSend(b.id, text) || botsTyped(b.id, text)) return;   /* a new bot's interview (new-bot.ts), or the first run's typed answer (its name) */
+  if (freshSend(b.id, text)) return; if (botsTyped(b.id, text)) { S.composer?.setValue(''); return; }   /* the first run's typed answer: taken, and the composer left empty */
   bots().send(b.id, text, 'bots');
 }
 export function stopRun(quiet?: boolean, id?: string): boolean {

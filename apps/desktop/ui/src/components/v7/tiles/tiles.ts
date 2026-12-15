@@ -50,7 +50,7 @@ export function tiles(o: TilesOpts): string {
   return '<div class="k7-tiles k7-block"' + kitAttrs('Tiles', { role: 'group', 'aria-label': o.label, 'data-variant': v, 'data-max': v === 'goals' ? String(o.max ?? 3) : null, 'data-sq': '', 'data-sq-mode': 'frame', ...(o.attrs ?? {}) }) + '>' +
     (v === 'goals' && o.head ? '<div class="k7-tiles__head"><span class="k7-ell">' + esc(o.head) + '</span>' + (o.headEndHTML ? '<span class="k7-tiles__free">' + o.headEndHTML + '</span>' : '') + '</div>' : '') +
     '<div class="k7-tiles__grid">' + cells + '</div>' +
-    '<div class="k7-tiles__foot">' + chip({ label: action.label, variant: 'answer', chosen: action.on !== false, attrs: { 'data-tiles-act': action.value ?? 'next', ...(action.on === false ? { 'aria-disabled': 'true' } : {}) } }) +
+    '<div class="k7-tiles__foot">' + chip({ label: action.label, variant: 'answer', chosen: action.on !== false, attrs: { 'data-tiles-act': action.value ?? 'next', 'data-value': action.value ?? 'next', ...(action.on === false ? { 'aria-disabled': 'true' } : {}) } }) +
     '<span class="k7-tiles__note"' + attrs({ 'aria-live': v === 'goals' ? 'polite' : null }) + '>' + esc(o.note ?? (v === 'goals' ? String(n) + ' of ' + String(o.max ?? 3) : '')) + '</span></div></div>';
 }
 

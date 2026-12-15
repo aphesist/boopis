@@ -83,7 +83,7 @@ interface Rec {
   notes: Record<string, string>;
   loaded: boolean;
   /** what it is doing in a conversation now: overrides the state Hermes's roster gives */
-  live?: { state: string; activity: string; attention: string | null };
+  live?: { state: string; activity: string; attention: string | null }; /** a build began it and did not finish (`BotPrepared.unfinished`) */ unfinished?: boolean;
 }
 const why = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const asJson = <T>(v: unknown): T => v as T;
@@ -156,7 +156,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
   const known = (r: Rec): Known => ({ row: r.row, plugin: r.plugin, detail: r.detail, jobs: r.jobs, sessions: r.sessions, notes: r.notes as BotInfo['notes'] });
   const toBot = (r: Rec): Bot => {
     const b = botFrom(known(r), now().getTime() / 1000);
-    return r.live ? { ...b, state: r.live.state, activity: r.live.activity, attention: r.live.attention } : b;
+    const c = r.unfinished ? { ...b, unfinished: true as const } : b; return r.live ? { ...c, state: r.live.state, activity: r.live.activity, attention: r.live.attention } : c;
   };
   const snapshotBots = (): Bot[] => [...recs.values()].map(toBot);
   const emptyThreads = (): Record<string, readonly ThreadMessage[]> => Object.fromEntries([...recs.keys()].map((id) => [id, [...chat.thread(id)]]));
@@ -231,7 +231,8 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
        home needs once, like one made here (ADR-0042); one after another, so the host restarts the gateway once at most */
     const appeared = rosterSeen ? live.filter((row) => !row.name.includes('/') && !hadBefore.has(row.name) && !preparing.has(row.name)).map((row) => row.name) : [];
     rosterSeen = true;
-    if (appeared.length) void track((async () => { for (const id of appeared) await prepare(id, true); })());
+    const half = [...recs].filter(([id, r]) => r.unfinished && !appeared.includes(id) && !preparing.has(id)).map(([id]) => id);   /* asked again: a retry finishes it */
+    if (appeared.length || half.length) void track((async () => { for (const id of appeared) await prepare(id, true); for (const id of half) await prepare(id, false); })());
     for (const id of gone) { recs.delete(id); chat.forget(id); events.emit({ type: 'bot-archived', id }); void closeLink(id); }
     const t = now();
     archivedNow.set(mine.filter((r) => isArchived(r.name, ownRecords.get(r.name))).map((r): ArchivedBot => {
@@ -305,10 +306,9 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
   /** gives the bot what its home needs; what could not be done is a note on the bot, never a failed save */
   async function prepare(id: string, fresh: boolean): Promise<void> {
     if (!deps.bridge) return;
-    let problems: readonly string[];
-    try { problems = (await deps.bridge.prepare(id, fresh)).problems; }
-    catch (e) { problems = [why(e)]; }
-    noteSetup(id, problems);
+    let problems: readonly string[], unfinished = false;
+    try { const p = await deps.bridge.prepare(id, fresh); problems = p.problems; unfinished = p.unfinished === true; } catch (e) { problems = [why(e)]; }
+    const r = recs.get(id); if (r) r.unfinished = unfinished; noteSetup(id, unfinished ? [] : problems);   /* half-made is no failed setup: a retry finishes it */
   }
   function noteSetup(id: string, problems: readonly string[]): void {
     const r = recs.get(id);

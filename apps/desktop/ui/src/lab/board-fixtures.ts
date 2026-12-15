@@ -403,7 +403,7 @@ export function boardFirstRunBots(team: boolean): (p: DataProvider) => DataProvi
         { id: 'container', label: 'This computer, in a container', hint: 'recommended, kept apart, about 4 GB', recommended: true }, { id: 'paired', label: 'A computer I own', hint: 'a home server, paired by a code' },
         { id: 'ssh', label: 'A cloud server', hint: 'your own server, set up over SSH' }, { id: 'direct', label: 'Directly on this computer', hint: 'no container; risky steps ask' }]),
       answer: () => Promise.resolve(), setup: store<{ label: string; done: number; total: number } | null>({ label: 'Getting the container', done: 1.2e9, total: 3.8e9 }),
-      propose: () => Promise.resolve(plan.hash), connector: () => Promise.resolve({ id: 'github', name: 'GitHub', why: 'Let kai and moss read issues and pull requests' })
+      propose: () => Promise.resolve(plan.hash), connector: () => Promise.resolve({ id: 'github', name: 'GitHub', why: 'Let kai and moss read issues and pull requests' }), addConnector: () => new Promise((done) => { window.setTimeout(() => { done({ state: 'added' }); }, 1200); })
     };
     return {
       ...base, onboarding, rules: fakeRules(),

@@ -68,7 +68,7 @@ describe('story: the setup pages\' speaker', { timeout: 20000 }, () => {
 describe('scene: the boopis bot\'s chat before the hand-off', () => {
   const mount = async (): Promise<HTMLElement> => {
     const box = document.createElement('div'); document.body.replaceChildren(box);
-    mountBotsPart(box, { draft: () => undefined, redraw: () => undefined });
+    mountBotsPart(box, { ask: () => undefined, redraw: () => undefined });
     await tick(30);
     return box;
   };
