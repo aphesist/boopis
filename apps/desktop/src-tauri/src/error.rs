@@ -261,6 +261,12 @@ fn sentences() -> &'static HashMap<String, String> {
     })
 }
 
+/// Whether `code` is in the catalog (`crates/hx-proto/errors.json`), so a window can show its own sentence.
+#[must_use]
+pub fn catalogued(code: &str) -> bool {
+    sentences().contains_key(code)
+}
+
 /// The catalog's sentence for `code`, else the engine fallback's.
 #[must_use]
 pub fn sentence(code: &str) -> String {

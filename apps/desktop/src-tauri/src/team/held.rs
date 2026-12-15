@@ -205,10 +205,20 @@ struct Recorder<'a> {
 }
 
 impl Sink for Recorder<'_> {
-    fn step(&self, index: usize, action: &Action, state: &'static str, reason: Option<&str>) {
+    fn step(
+        &self,
+        index: usize,
+        action: &Action,
+        state: &'static str,
+        reason: Option<&str>,
+        code: Option<&str>,
+    ) {
+        let id = format!("a{index}");
+        // the code first: whoever hears of the step reads it from the plan's file (the app, from a command's progress line)
         if let Err(e) = self
             .store
-            .progress(self.hash, &format!("a{index}"), state, reason)
+            .code(self.hash, &id, code)
+            .and_then(|()| self.store.progress(self.hash, &id, state, reason))
         {
             tracing::warn!(error = %e, "a plan's progress could not be kept");
         }

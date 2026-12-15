@@ -155,3 +155,77 @@ async fn a_bot_whose_enable_failed_twice_is_finished_by_the_second_retry() {
         (1, 3)
     );
 }
+
+mod codes {
+    use super::*;
+
+    /// An engine whose making fails with `error`.
+    struct Fails(fn() -> Error);
+
+    #[async_trait]
+    impl Backend for Fails {
+        async fn read(&self) -> Result<Current> {
+            Ok(base())
+        }
+        async fn run(&self, _: &Op) -> Result<()> {
+            Err((self.0)())
+        }
+        async fn missing_skills(&self, _: &str, _: &[String]) -> Result<Vec<String>> {
+            Ok(Vec::new())
+        }
+    }
+
+    async fn applied(engine: &dyn Backend, house: &std::path::Path) -> (String, Value) {
+        let plan = propose(engine, house, ADD_KAI, "kai", None, NOW)
+            .await
+            .unwrap();
+        let hash = plan["plan_hash"].as_str().unwrap().to_owned();
+        let done = apply_held(engine, house, &hash, "gui", NOW).await.unwrap();
+        (hash, done)
+    }
+
+    #[tokio::test]
+    async fn a_failed_create_bot_carries_its_catalog_code_in_the_report_the_plan_and_the_event() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = HalfMade::failing(1);
+        let (hash, done) = applied(&engine, dir.path()).await;
+        // the apply's result
+        assert_eq!(
+            done["report"]["done"][0]["code"], "hx.bots.prepare_failed",
+            "{done}"
+        );
+        // the plan's file, as team_plan_get shows it
+        let public = boopis_hostops::plans::PlanStore::under(dir.path())
+            .public(&hash, NOW)
+            .unwrap();
+        assert_eq!(public["actions"][0]["code"], "hx.bots.prepare_failed");
+        assert!(
+            public["actions"][0]["reason"].is_string(),
+            "the reason is kept as it was"
+        );
+        // the window's event reads the code the plan's file keeps
+        let line = serde_json::json!({"type": "progress", "plan_hash": hash, "id": "a0", "action": 0, "state": "failed"});
+        assert_eq!(
+            crate::house::progress_code(dir.path(), &line).as_deref(),
+            Some("hx.bots.prepare_failed")
+        );
+        // the retry's result says it again when it fails again, and not once it is made
+        let next = retry(&engine, dir.path(), &hash, "gui", NOW + 10, &Silent)
+            .await
+            .unwrap();
+        assert_eq!(next["report"]["done"][0].get("code"), None, "{next}");
+    }
+
+    #[tokio::test]
+    async fn an_action_that_failed_for_a_reason_with_no_code_has_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Fails(|| Error::Bots("hx.bots.not_a_catalog_code", "something".into()));
+        let (hash, done) = applied(&engine, dir.path()).await;
+        assert_eq!(done["report"]["done"][0]["state"], "failed");
+        assert_eq!(done["report"]["done"][0].get("code"), None, "{done}");
+        let public = boopis_hostops::plans::PlanStore::under(dir.path())
+            .public(&hash, NOW)
+            .unwrap();
+        assert_eq!(public["actions"][0].get("code"), None);
+    }
+}
