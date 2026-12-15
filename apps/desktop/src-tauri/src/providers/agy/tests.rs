@@ -323,10 +323,15 @@ fn the_launcher_runs_agy_with_no_saved_key_and_the_arguments_untouched() {
             ran.out
         );
     }
-    // what the shell itself adds is all that is not on the list
+    // what the shell itself adds is all that is not on the list; gawk lists AWKPATH and AWKLIBPATH in ENVIRON though they
+    // are not in the environment, and the stand-in reads its names through awk
     for l in ran.out.lines().filter_map(|l| l.strip_prefix("ENV ")) {
         assert!(
-            crate::hermes::cli::passes_isolated(l) || matches!(l, "PWD" | "SHLVL" | "_" | "OLDPWD"),
+            crate::hermes::cli::passes_isolated(l)
+                || matches!(
+                    l,
+                    "PWD" | "SHLVL" | "_" | "OLDPWD" | "AWKPATH" | "AWKLIBPATH"
+                ),
             "{l} reached agy"
         );
     }
