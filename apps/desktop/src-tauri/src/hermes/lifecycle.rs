@@ -228,13 +228,7 @@ impl Supervisor {
             .env
             .profile_home(profile)
             .unwrap_or_else(|_| self.env.hermes_root());
-        let identity = control::identify(&home)
-            .await
-            .ok()
-            .filter(|i| i.state == "ready");
-        if let Some(i) = &identity {
-            self.note_gateway(i);
-        }
+        let identity = self.ready_identity(&home).await;
         let gateway = match (&identity, requirement_met) {
             (_, Some(false)) => GatewayState::Incompatible,
             (Some(_), _) => GatewayState::Running,
@@ -383,8 +377,12 @@ impl Supervisor {
                 tracing::warn!(home = %home.display(), serves = %theirs, "the gateway on this home's socket serves a folder that no longer exists; restarting it");
                 return self.restart(home, true).await.map(|_| ());
             }
-            // an earlier run's gateway keeps its token and is refused; only the propose restarts it (ADR-0061)
+            // an earlier run's gateway keeps its token and is refused: restart it under this run (ADR-0061)
             self.note_gateway(&identity);
+            if self.refused(&identity) {
+                self.readmit(&socket).await?;
+                return self.ensure(home).await.map(|_| ());
+            }
             let settled = identity.state == "ready"
                 && match (
                     identity.endpoint.code_sha.as_deref(),

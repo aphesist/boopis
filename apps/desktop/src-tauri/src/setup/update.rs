@@ -26,6 +26,10 @@
 //! shown. That one is left running with its files as they are, the app says so, and the update keeps looking: once boopis
 //! starts the engine itself, or none runs at the next start, the code is put in place then.
 //!
+//! **Except one the channels refuse** (ADR-0061, addendum of 15 December 2026). A gateway an earlier run left up, with
+//! that run's token, can get no secret and cannot reach the host, so it is of no use to this run: it is stopped (with
+//! `--yes`, ending any work on it), the code is put in place, and this run starts the gateway again.
+//!
 //! **Fail closed.** A copy that cannot be replaced is put back (`install::install_named`), the gateway is started on what is
 //! in place, the failure is recorded (`State::update_failed`) so the next check shows the setup screen, and the app says so
 //! and offers that screen's Set up now.
@@ -224,7 +228,23 @@ impl Setup {
     async fn try_now(&self, outdated: &Outdated, closed: Closed) -> Result<Tried> {
         let owner = self.ops.gateway_owner().await;
         if owner == GatewayOwner::Other {
-            return Ok(Tried::NotOurs);
+            if self.ops.gateway_admitted().await {
+                return Ok(Tried::NotOurs);
+            }
+            // an earlier run's gateway this run cannot admit serves it nothing: stop it now, work and all (ADR-0061)
+            tracing::info!(
+                "the engine's code is outdated and the gateway was started by an earlier run, so the channels refuse it; \
+                 stopping it so the update applies now and this run starts it again"
+            );
+            if !self.ops.stop_gateway().await? {
+                return Err(Error::Setup(
+                    "hx.setup.plugin_install_failed",
+                    "the engine did not stop, so the code it runs was not replaced".into(),
+                ));
+            }
+            self.replace(outdated).await?;
+            drop(closed);
+            return Ok(Tried::Replaced);
         }
         // only an answer that says nothing works counts; one that cannot tell is "not now"
         if !matches!(self.ops.working().await, Ok(0)) {
