@@ -20,15 +20,14 @@ pub(in crate::places) fn command(os: &str, tag: &str) -> Option<String> {
     })
 }
 
-/// POSIX `sh`: the file is rewritten in place (its mode and owner stay), and the line goes whether it ends in a newline, a CRLF or
-/// nothing. `grep -v` exits 1 when it keeps no line (the key was the only one), which is a file now empty and not a failure.
+/// POSIX `sh`: the file is rewritten beside itself and renamed over it (`keep_lines`), and the line goes whether it ends in a
+/// newline, a CRLF or nothing. `grep -v` exits 1 when it keeps no line, which is a file now empty and not a failure.
 fn unix(tag: &str) -> String {
-    format!(
-        "f=\"$HOME/.ssh/authorized_keys\"; [ -f \"$f\" ] || exit 0; t=$(mktemp \"$f.XXXXXX\") || exit 1; \
-         grep -v ' {}{tag}[[:space:]]*$' \"$f\" > \"$t\"; [ $? -le 1 ] || {{ rm -f \"$t\"; exit 1; }}; \
-         cat \"$t\" > \"$f\"; r=$?; rm -f \"$t\"; exit $r",
+    let keep = crate::places::connect::scripts::keep_lines(&format!(
+        "-v ' {}{tag}[[:space:]]*$'",
         keys::MARK
-    )
+    ));
+    format!("f=\"$HOME/.ssh/authorized_keys\"; {keep}; exit 0")
 }
 
 /// The script PowerShell runs for a Windows computer: the user's own file and the administrators' file, each read by lines (CRLF

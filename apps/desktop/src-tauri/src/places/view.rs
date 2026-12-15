@@ -166,9 +166,10 @@ impl super::Server {
         })
     }
 
-    /// Whether a bot of the engine here may work on it now: tested and passing, and not a server the one flow left unfinished.
+    /// Whether a bot of the engine here may work on it now: tested and passing, not unfinished, and not a server whose own engine
+    /// runs bots (a shell there as the engine's user would see the keys of its bots; such a server takes a bot whole).
     #[must_use]
     pub fn takes_bots(&self) -> bool {
-        !self.unfinished && self.state() == "ok"
+        !self.unfinished && self.set_up.is_none() && self.state() == "ok"
     }
 }

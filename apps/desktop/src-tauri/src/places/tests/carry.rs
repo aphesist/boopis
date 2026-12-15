@@ -366,12 +366,65 @@ async fn a_move_waits_for_the_conversation_to_end_and_refuses_when_it_cannot_tel
             .await
             .is_err()
     );
+    // `session.active_list`: a turn working, waiting on a question or starting is under way
+    let rows = |statuses: &[&str]| json!({"sessions": statuses.iter().map(|s| json!({"id": "a", "status": s})).collect::<Vec<_>>()});
+    assert_eq!(running_in(&rows(&["idle", "working"])), Some(true));
+    assert_eq!(running_in(&rows(&["waiting"])), Some(true));
+    assert_eq!(running_in(&rows(&["starting"])), Some(true));
+    assert_eq!(running_in(&rows(&["idle", "idle"])), Some(false));
+    assert_eq!(running_in(&rows(&[])), Some(false));
+    // a row that does not say, or says something else, cannot tell: the move refuses
+    assert_eq!(running_in(&json!({"sessions": [{"id": "a"}]})), None);
     assert_eq!(
-        running_in(
-            &json!({"sessions": [{"id": "a", "running": false}, {"id": "b", "running": true}]})
-        ),
-        Some(true)
+        running_in(&json!({"sessions": [{"id": "a", "running": true}]})),
+        None
     );
-    assert_eq!(running_in(&json!({"sessions": [{"id": "a"}]})), Some(false));
+    assert_eq!(running_in(&rows(&["idle", "reaped"])), None);
     assert_eq!(running_in(&json!({"error": "x"})), None);
+}
+
+#[tokio::test]
+async fn a_bot_restored_here_is_not_restored_again_when_a_later_step_failed() {
+    use crate::places::commands_carry::restore_once;
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    Record::update(root, |r| {
+        r.bots.insert(
+            "kai".into(),
+            Assignment {
+                place: "server-vps".into(),
+                archived: Some("archived--kai-2".into()),
+                ..Assignment::default()
+            },
+        );
+        Ok(())
+    })
+    .unwrap();
+    let asked = Mutex::new(Vec::<String>::new());
+    let restore = async |n: String| {
+        asked.lock().unwrap().push(n);
+        Ok(())
+    };
+    let was = Record::load(root).bots["kai"].clone();
+    restore_once(root, "kai", &was, restore).await.unwrap();
+    assert_eq!(*asked.lock().unwrap(), ["archived--kai-2"]);
+    // the unpack failed after this: the record says it is here, under no archived name
+    let now = Record::load(root).bots["kai"].clone();
+    assert!(now.landed && now.archived.is_none() && now.place == "server-vps");
+    // the next try refreshes and places it, and does not ask for a name that is gone
+    let again = async |n: String| -> crate::error::Result<()> { panic!("restored twice: {n}") };
+    restore_once(root, "kai", &now, again).await.unwrap();
+    // a restore that fails changes nothing
+    let fresh = Assignment {
+        place: "server-vps".into(),
+        ..Assignment::default()
+    };
+    let refused = async |_: String| Err(crate::error::Error::Unavailable("down".into()));
+    Record::update(root, |r| {
+        r.bots.insert("mo".into(), fresh.clone());
+        Ok(())
+    })
+    .unwrap();
+    assert!(restore_once(root, "mo", &fresh, refused).await.is_err());
+    assert!(!Record::load(root).bots["mo"].landed);
 }

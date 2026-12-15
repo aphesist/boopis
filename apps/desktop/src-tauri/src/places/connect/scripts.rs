@@ -42,12 +42,22 @@ pub fn authorize_for(user: &str, key: &str) -> String {
     )
 }
 
-/// Take `key` out of this user's `authorized_keys` (the file is rewritten in place, so its owner and mode stay).
+/// Take `key` out of this user's `authorized_keys`, as [`keep_lines`] does; a file it cannot rewrite fails the script.
 #[must_use]
 pub fn revoke(key: &str) -> String {
     let k = quote(key);
     format!(
-        "f=\"$HOME/.ssh/authorized_keys\"; [ -f \"$f\" ] || exit 0; t=$(mktemp); grep -vxF -- {k} \"$f\" > \"$t\"; cat \"$t\" > \"$f\"; rm -f \"$t\"; exit 0"
+        "f=\"$HOME/.ssh/authorized_keys\"; {}; exit 0",
+        keep_lines(&format!("-vxF -- {k}"))
+    )
+}
+
+/// Rewrite the file `$f` (the runner's own) with only the lines `grep <args>` keeps: written beside it, given its mode, then
+/// renamed over it, so a full disk or a failing `mktemp` leaves it whole and exits 1. No file is nothing to do.
+#[must_use]
+pub fn keep_lines(grep_args: &str) -> String {
+    format!(
+        "[ -f \"$f\" ] || exit 0; [ -O \"$f\" ] || exit 1; t=$(mktemp \"$f.XXXXXX\") || exit 1; grep {grep_args} \"$f\" > \"$t\"; [ $? -le 1 ] || {{ rm -f \"$t\"; exit 1; }}; {{ chmod --reference=\"$f\" \"$t\" 2>/dev/null || chmod 600 \"$t\"; }} && mv -f \"$t\" \"$f\" || {{ rm -f \"$t\"; exit 1; }}"
     )
 }
 
