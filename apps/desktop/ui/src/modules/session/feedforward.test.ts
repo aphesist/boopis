@@ -140,7 +140,7 @@ describe('feedforward: revisions, one read in flight (section 4, test 12)', () =
     h.calls[0]?.reject(new Error('the model is down'));
     await flush();
     expect(h.r.marks()).toEqual([]);
-    expect(h.r.row()).toEqual({ assumed: [], chosen: [], quiet: [] });
+    expect(h.r.row()).toEqual({ assumed: [], chosen: [], quiet: [], answered: [] });
     h.r.input(DRAFT + ' x', DRAFT.length + 2, true);
     expect(h.calls).toHaveLength(2);
   });
