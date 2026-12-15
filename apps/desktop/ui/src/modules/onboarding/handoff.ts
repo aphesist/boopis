@@ -37,11 +37,14 @@ export function switchToBots(go: () => void): void {
     go();
   }, beat);
 }
-/** reduced motion's plain cross-fade (the shell holds every transition to 1 ms there): the same fade, as animations of opacity alone */
+/** reduced motion's plain cross-fade (the shell holds every transition to 1 ms there): the same fade, as animations of opacity alone; the
+    lists' words, which share a place, leave in its first half and come in its second (the composer's swap in one frame, by its CSS) */
 function dipAcross(app: HTMLElement): void {
-  const o = { duration: tokenMs('--dur-land', 680), easing: 'linear' };
-  for (const el of app.querySelectorAll<HTMLElement>('.hx-view[data-view="session"], .hx-list[data-list="session"]')) el.animate?.([{ opacity: 1 }, { opacity: 0 }], { ...o, fill: 'forwards' });
-  for (const el of app.querySelectorAll<HTMLElement>('.hx-view[data-view="bots"], .hx-list[data-list="bots"], .hx-foot .k7-sfoot__me')) el.animate?.([{ opacity: 0 }, { opacity: 1 }], o);
+  const t = tokenMs('--dur-land', 680), h = t / 2, o = { duration: t, easing: 'linear' }, half = { duration: h, easing: 'linear' };
+  for (const el of app.querySelectorAll<HTMLElement>('.hx-view[data-view="session"]')) el.animate?.([{ opacity: 1 }, { opacity: 0 }], { ...o, fill: 'forwards' });
+  for (const el of app.querySelectorAll<HTMLElement>('.hx-view[data-view="bots"], .hx-foot .k7-sfoot__me')) el.animate?.([{ opacity: 0 }, { opacity: 1 }], o);
+  for (const el of app.querySelectorAll<HTMLElement>('.hx-list[data-list="session"]')) el.animate?.([{ opacity: 1 }, { opacity: 0 }], { ...half, fill: 'forwards' });
+  for (const el of app.querySelectorAll<HTMLElement>('.hx-list[data-list="bots"]')) el.animate?.([{ opacity: 0 }, { opacity: 1 }], { ...half, delay: h, fill: 'backwards' });
 }
 /** the Bots side drawn ahead, while the hand-off's line stands: its first mount is not done inside the cross-fade, where WebKitGTK would
     hold a frame for it */
