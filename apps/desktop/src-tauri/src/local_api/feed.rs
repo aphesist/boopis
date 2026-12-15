@@ -19,8 +19,8 @@ use super::model::{
 };
 use super::presence::{Facts, Live, Table};
 use super::roster::{self, Entry};
-use super::scrub;
 use crate::config::ApiLimits;
+use crate::error::scrub;
 use crate::gateway::{Direction, FeedFrame};
 
 /// What the feed remembers of a session it did not create.

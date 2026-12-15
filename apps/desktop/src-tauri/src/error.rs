@@ -7,6 +7,8 @@ use std::sync::{Mutex, OnceLock};
 use serde::Serialize;
 use specta::Type;
 
+pub mod scrub;
+
 /// Every way a host operation can fail.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
@@ -287,7 +289,7 @@ pub fn user_message(code: &str, raw: &str) -> String {
     {
         return raw.to_owned();
     }
-    record(code, raw);
+    record(code, raw, &[]);
     sentence(code)
 }
 
@@ -296,7 +298,7 @@ pub fn user_message(code: &str, raw: &str) -> String {
 #[must_use]
 pub fn unless_engine(code: &str, raw: &str) -> String {
     if names_engine(raw) {
-        record(code, raw);
+        record(code, raw, &[]);
         sentence(code)
     } else {
         raw.to_owned()
@@ -313,7 +315,13 @@ pub fn shown(e: Error) -> String {
 /// for Diagnostics and the log. The raw text never reaches a message.
 #[must_use]
 pub fn kept(e: Error, raw: impl AsRef<str>) -> Error {
-    record(e.code(), raw.as_ref());
+    kept_hiding(e, raw, &[])
+}
+
+/// [`kept`] with the secrets the caller holds (a token it sent) removed too, short ones a shape cannot tell included.
+#[must_use]
+pub fn kept_hiding(e: Error, raw: impl AsRef<str>, held: &[&str]) -> Error {
+    record(e.code(), raw.as_ref(), held);
     e
 }
 
@@ -322,7 +330,7 @@ pub fn kept(e: Error, raw: impl AsRef<str>) -> Error {
 #[must_use]
 pub fn joined(e: &tokio::task::JoinError) -> Error {
     if e.is_panic() {
-        tracing::error!(error = %e, "a background task panicked");
+        tracing::error!(error = %scrub::scrub(&e.to_string(), &[]), "a background task panicked");
     }
     Error::Task(e.to_string())
 }
@@ -346,13 +354,15 @@ fn ring() -> &'static Mutex<VecDeque<RecentError>> {
 
 /// Keep `raw` for Diagnostics and the log without showing it: for engine words a host sentence replaces.
 pub fn keep(code: &str, raw: &str) {
-    record(code, raw);
+    record(code, raw, &[]);
 }
 
-fn record(code: &str, raw: &str) {
+/// The one way raw text is kept: scrubbed once, so the log line and the ring (which the webview reads) hold the same clean words.
+fn record(code: &str, raw: &str, held: &[&str]) {
+    let detail = scrub::scrub(raw, held);
     tracing::warn!(
         code,
-        detail = raw,
+        detail = detail.as_str(),
         "raw error text kept for Diagnostics; the person read plain words"
     );
     let at = std::time::SystemTime::now()
@@ -364,7 +374,7 @@ fn record(code: &str, raw: &str) {
         }
         r.push_back(RecentError {
             code: code.to_owned(),
-            detail: raw.to_owned(),
+            detail,
             at,
         });
     }
@@ -378,6 +388,9 @@ pub fn recent() -> Vec<RecentError> {
         .map(|r| r.iter().cloned().collect())
         .unwrap_or_default()
 }
+
+#[cfg(test)]
+mod kept_tests;
 
 #[cfg(test)]
 mod tests {

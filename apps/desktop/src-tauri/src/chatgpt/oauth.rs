@@ -26,7 +26,7 @@
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::error::{Error, Result, kept};
+use crate::error::{Error, Result, kept, kept_hiding};
 
 /// OpenAI's sign-in service.
 pub const ISSUER: &str = "https://auth.openai.com";
@@ -240,7 +240,7 @@ fn unreachable(url: &str, e: &str) -> Error {
 /// An answer that is not the one the step expects, in plain words: something on the network answered in OpenAI's place (a web
 /// page where JSON belongs, or a proxy's refusal), a server error, or anything else. What OpenAI actually sent is kept for
 /// Diagnostics, never shown.
-fn unexpected(r: &Reply, step: &str) -> Error {
+fn unexpected(r: &Reply, step: &str, held: &[&str]) -> Error {
     let raw = format!(
         "{step}: HTTP {}: {}",
         r.status,
@@ -253,7 +253,7 @@ fn unexpected(r: &Reply, step: &str) -> Error {
     } else {
         failed("hx.signin.failed", UNUSABLE)
     };
-    kept(e, raw)
+    kept_hiding(e, raw, held)
 }
 
 /// What the card says when something on the network answered in place of the sign-in service.
@@ -572,7 +572,7 @@ pub fn exchange(
         {
             Ok(Exchange::Rejected)
         }
-        _ => Err(unexpected(&r, "finishing the sign-in")),
+        _ => Err(unexpected(&r, "finishing the sign-in", &[code])),
     }
 }
 
@@ -631,7 +631,7 @@ fn audience_has(v: &Value, client_id: &str) -> bool {
 pub fn signing_keys(transport: &dyn Transport, ep: &Endpoints) -> Result<Vec<Value>> {
     let published = fetch(transport, &ep.jwks())?;
     if published.status != 200 {
-        return Err(unexpected(&published, "reading OpenAI's signing keys"));
+        return Err(unexpected(&published, "reading OpenAI's signing keys", &[]));
     }
     let keys: Value = serde_json::from_str(&published.body).unwrap_or(Value::Null);
     Ok(keys["keys"]
@@ -768,7 +768,7 @@ pub fn refresh(
 fn refreshed(r: &Reply, refresh_token: &str, previous_id: Option<&str>) -> Result<Refreshed> {
     match r.status {
         // a firewall's or a portal's page is not OpenAI ending the session: keep the tokens and try again later
-        _ if answered_by_network(r) => Err(unexpected(r, "renewing the sign-in")),
+        _ if answered_by_network(r) => Err(unexpected(r, "renewing the sign-in", &[refresh_token])),
         200 => {
             let v: Value = serde_json::from_str(&r.body).unwrap_or(Value::Null);
             let mut tokens = tokens_of(&v, Some(refresh_token), "refresh")?;
@@ -784,7 +784,7 @@ fn refreshed(r: &Reply, refresh_token: &str, previous_id: Option<&str>) -> Resul
         } else {
             Refreshed::Revoked
         }),
-        _ => Err(unexpected(r, "renewing the sign-in")),
+        _ => Err(unexpected(r, "renewing the sign-in", &[refresh_token])),
     }
 }
 

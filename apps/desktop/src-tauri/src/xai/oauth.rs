@@ -19,7 +19,7 @@
 use serde_json::Value;
 
 use crate::chatgpt::oauth::{BLOCKED, Reply, Transport, answered_by_network};
-use crate::error::{Error, Result, kept};
+use crate::error::{Error, Result, kept, kept_hiding};
 
 pub use crate::chatgpt::oauth::{claims, lifetime};
 
@@ -154,8 +154,8 @@ fn send(t: &dyn Transport, url: &str, body: &str) -> Result<Reply> {
         })
 }
 
-/// An answer that is not the one the step expects, in plain words; what xAI actually sent goes to Diagnostics.
-fn unexpected(r: &Reply, step: &str) -> Error {
+/// An answer that is not the one the step expects, in plain words; what xAI actually sent goes to Diagnostics, without `held`.
+fn unexpected(r: &Reply, step: &str, held: &[&str]) -> Error {
     let raw = format!(
         "xAI, {step}: HTTP {}: {}",
         r.status,
@@ -174,7 +174,7 @@ fn unexpected(r: &Reply, step: &str) -> Error {
             "xAI's sign-in service sent an answer boopis could not use, and nothing was saved.",
         )
     };
-    kept(e, raw)
+    kept_hiding(e, raw, held)
 }
 
 fn form(pairs: &[(&str, &str)]) -> String {
@@ -231,19 +231,19 @@ pub fn request_code(t: &dyn Transport, ep: &Endpoints) -> Result<DeviceCode> {
     let r = send(t, &ep.device(), &body)?;
     match r.status {
         // a web page in place of the service's JSON is the network (a firewall, a bot check), not xAI refusing an account
-        _ if answered_by_network(&r) => return Err(unexpected(&r, "asking for a code")),
+        _ if answered_by_network(&r) => return Err(unexpected(&r, "asking for a code", &[])),
         200 => {}
         429 => return Err(rate_limited("")),
         403 => return Err(denied()),
-        _ => return Err(unexpected(&r, "asking for a code")),
+        _ => return Err(unexpected(&r, "asking for a code", &[])),
     }
     let Ok(v) = serde_json::from_str::<Value>(&r.body) else {
-        return Err(unexpected(&r, "asking for a code (not JSON)"));
+        return Err(unexpected(&r, "asking for a code (not JSON)", &[]));
     };
     let (Some(device_code), Some(user_code)) =
         (str_field(&v, "device_code"), str_field(&v, "user_code"))
     else {
-        return Err(unexpected(&r, "asking for a code (no code)"));
+        return Err(unexpected(&r, "asking for a code (no code)", &[]));
     };
     let Some(verification_url) = str_field(&v, "verification_uri_complete")
         .or_else(|| str_field(&v, "verification_uri"))
@@ -252,6 +252,7 @@ pub fn request_code(t: &dyn Transport, ep: &Endpoints) -> Result<DeviceCode> {
         return Err(unexpected(
             &r,
             "asking for a code (no page on x.ai to open)",
+            &[&device_code],
         ));
     };
     Ok(DeviceCode {
@@ -286,6 +287,7 @@ fn tokens_of(r: &Reply, previous_refresh: Option<&str>, what: &str) -> Result<To
         return Err(unexpected(
             r,
             &format!("the {what} answer (no access token)"),
+            previous_refresh.as_slice(),
         ));
     };
     let Some(refresh) =
@@ -294,6 +296,7 @@ fn tokens_of(r: &Reply, previous_refresh: Option<&str>, what: &str) -> Result<To
         return Err(unexpected(
             r,
             &format!("the {what} answer (no refresh token)"),
+            &[&access],
         ));
     };
     Ok(Tokens {
@@ -316,7 +319,7 @@ pub fn poll(t: &dyn Transport, ep: &Endpoints, code: &DeviceCode) -> Result<Poll
     ]);
     let r = send(t, &ep.token(), &body)?;
     match r.status {
-        _ if answered_by_network(&r) => Err(unexpected(&r, "waiting for you")),
+        _ if answered_by_network(&r) => Err(unexpected(&r, "waiting for you", &[&code.secret])),
         200 => tokens_of(&r, None, "sign-in").map(Poll::Approved),
         429 => Err(rate_limited(" while waiting for you")),
         403 => Err(denied()),
@@ -333,10 +336,10 @@ pub fn poll(t: &dyn Transport, ep: &Endpoints, code: &DeviceCode) -> Result<Poll
                     "hx.provider.signin_refused",
                     "The sign-in was declined on xAI's page.",
                 )),
-                _ => Err(unexpected(&r, "waiting for you")),
+                _ => Err(unexpected(&r, "waiting for you", &[&code.secret])),
             }
         }
-        _ => Err(unexpected(&r, "waiting for you")),
+        _ => Err(unexpected(&r, "waiting for you", &[&code.secret])),
     }
 }
 
@@ -364,13 +367,15 @@ pub fn refresh(t: &dyn Transport, ep: &Endpoints, refresh_token: &str) -> Result
     let r = send(t, &ep.token(), &body)?;
     match r.status {
         // a firewall's page is not xAI ending the sign-in: keep it, and try again later
-        _ if answered_by_network(&r) => Err(unexpected(&r, "renewing the sign-in")),
+        _ if answered_by_network(&r) => {
+            Err(unexpected(&r, "renewing the sign-in", &[refresh_token]))
+        }
         200 => tokens_of(&r, Some(refresh_token), "refresh").map(Refreshed::Tokens),
         429 => Err(rate_limited(" while renewing the sign-in")),
         403 => Ok(Refreshed::Denied),
         // OAuth's `invalid_grant` comes as 400; a revoked or reused token as 401
         400 | 401 => Ok(Refreshed::Revoked),
-        _ => Err(unexpected(&r, "renewing the sign-in")),
+        _ => Err(unexpected(&r, "renewing the sign-in", &[refresh_token])),
     }
 }
 
@@ -390,6 +395,6 @@ pub fn revoke(t: &dyn Transport, ep: &Endpoints, refresh_token: &str) -> Result<
     if r.status == 200 {
         Ok(())
     } else {
-        Err(unexpected(&r, "ending the sign-in"))
+        Err(unexpected(&r, "ending the sign-in", &[refresh_token]))
     }
 }

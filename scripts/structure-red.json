@@ -211,7 +211,6 @@
     "apps/desktop/src-tauri/src/local_api/room_log.rs": 4,
     "apps/desktop/src-tauri/src/local_api/rooms.rs": 6,
     "apps/desktop/src-tauri/src/local_api/roster.rs": 1,
-    "apps/desktop/src-tauri/src/local_api/scrub.rs": 1,
     "apps/desktop/src-tauri/src/local_api/service.rs": 13,
     "apps/desktop/src-tauri/src/local_api/token.rs": 5,
     "apps/desktop/src-tauri/src/local_api/toolwords.rs": 1,

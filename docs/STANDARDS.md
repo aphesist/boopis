@@ -162,7 +162,7 @@ Before writing any of these, use the existing one.
 | Live updates of a mounted region (R7; never `innerHTML` on what is mounted) | — | — | `ui/core/morph` (`patch(el, next)`: markup or a built element, its attributes, text and keyed children patched in place, false for another tag; `morph(host, html)` for a host's children; an orb's runtime attributes and the motion primitives' state are kept) |
 | A progress bar (a download or a wait; no percent-only waits, no hand-made bars) | — | — | `ui/components/v7/progress` (`kit.html.progress({ label, value?, caption?, captionHTML? })`: a value 0..1 or `{ read, total }`, none for unknown; `kit.setProgress(el, value, caption?)` patches it in place; `kit.progressValue` for a figure) |
 | HTTPS (TLS) in the desktop host | `boopis-host::tls` (`config()`: rustls, ring named on every agent, the system's trust store) | — | — |
-| Words a person reads for an error | `boopis-host::error` (`user_message`, `shown`; `kept` keeps the raw words for Diagnostics, `joined` maps a failed blocking task) | — | `ui/host/errors` (`sentenceFor`, `keepDetail`) |
+| Words a person reads for an error | `boopis-host::error` (`user_message`, `shown`; `kept` keeps the raw words for Diagnostics, scrubbed by `error::scrub` (`kept_hiding` with the secrets the caller holds), `joined` maps a failed blocking task) | — | `ui/host/errors` (`sentenceFor`, `keepDetail`) |
 
 The redaction rules, protected-path patterns and the error-code list are data files shared by every language. They're never re-typed in each one.
 

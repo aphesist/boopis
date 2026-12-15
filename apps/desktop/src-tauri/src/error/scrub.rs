@@ -1,14 +1,11 @@
-//! The scrubber: free text from the engine (an approval's command, a description, a tool's name, a message preview) is
-//! passed through it before it can leave the host, so a secret that slipped into it does not reach another client.
-//! It is a second line: the types of the contract carry no secret field at all, and the engine redacts approval text
-//! itself. It removes bearer tokens, gateway tickets, the values after words like `token=` and `password:`, well-known key
-//! shapes, long opaque strings, and the exact values the host itself holds (its endpoint token, a ticket it minted).
+//! The one scrubber of raw text (Diagnostics and its log line, the local API's engine words): it removes secret shapes
+//! (bearer tokens, tickets, values after `token=`, `"refresh_token":`, `?key=`, key prefixes, long opaque strings) and exact values.
 
 /// What replaces a removed value.
 pub const MASK: &str = "[removed]";
 
 /// Words whose value, the next word, is removed (`token=abc`, `password: abc`, `Authorization: Bearer abc`).
-const KEYWORDS: [&str; 16] = [
+const KEYWORDS: [&str; 17] = [
     "token",
     "secret",
     "password",
@@ -25,6 +22,7 @@ const KEYWORDS: [&str; 16] = [
     "private_key",
     "access_key",
     "auth",
+    "device_code",
 ];
 
 /// Prefixes of well-known key shapes.
@@ -94,7 +92,7 @@ pub fn scrub(text: &str, exact: &[&str]) -> String {
         // `key=value`, `key:value` and a bare `=value` split on the sign: judge both sides.
         if let Some((key, value)) = word.split_once('=')
             && !value.is_empty()
-            && keyword(key)
+            && (keyword(key) || key.eq_ignore_ascii_case("key") || opaque(value))
         {
             out.push_str(key);
             out.push('=');
@@ -114,9 +112,9 @@ pub fn scrub(text: &str, exact: &[&str]) -> String {
             mask_next = false;
             continue;
         }
-        mask_next = keyword(word.trim_end_matches([':', '=']))
-            || (word.eq_ignore_ascii_case("bearer"))
-            || next_is_colon(&text[end..]) && keyword(word);
+        // The end of a URL's path is no label: `/oauth2/token: connection refused` keeps its words.
+        mask_next = word.eq_ignore_ascii_case("bearer")
+            || !text[..start].ends_with('/') && keyword(word.trim_end_matches('='));
         if opaque(word) {
             out.push_str(MASK);
         } else {
@@ -124,10 +122,6 @@ pub fn scrub(text: &str, exact: &[&str]) -> String {
         }
     }
     out
-}
-
-fn next_is_colon(rest: &str) -> bool {
-    rest.trim_start_matches(' ').starts_with(':')
 }
 
 fn keyword(word: &str) -> bool {
@@ -188,6 +182,36 @@ mod tests {
             scrub("rm -rf build/ && cargo test", &[]),
             "rm -rf build/ && cargo test"
         );
+    }
+
+    /// What a service answered (JSON or a Python dict) and a URL's query lose their secret values; codes, statuses and hosts stay.
+    #[test]
+    fn named_values_and_query_keys_go_and_what_helps_stays() {
+        let json = r#"HTTP 400: {"error":"invalid_grant","refresh_token":"rt-x","device_code": "dc-fake-1"}"#;
+        assert_eq!(
+            scrub(json, &[]),
+            format!(
+                r#"HTTP 400: {{"error":"invalid_grant","refresh_token":"{MASK}","device_code": "{MASK}"}}"#
+            )
+        );
+        let dict = "{'api_key': 'shortfake', 'code': 'hx.provider.signin_failed'}";
+        assert_eq!(
+            scrub(dict, &[]),
+            format!("{{'api_key': '{MASK}', 'code': 'hx.provider.signin_failed'}}")
+        );
+        let url =
+            "https://api.example/v1/models?key=fake1&sig=0aB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV: 503";
+        assert_eq!(
+            scrub(url, &[]),
+            format!("https://api.example/v1/models?key={MASK}&sig={MASK}: 503")
+        );
+        for plain in [
+            "hx.provider.unreachable: https://auth.x.ai/oauth2/token: connection refused (os error 111)",
+            "OpenAI's ID token was not accepted: another issuer",
+        ] {
+            assert_eq!(scrub(plain, &[]), plain);
+        }
+        assert_eq!(scrub("--token Ab12cd34", &[]), format!("--token {MASK}"));
     }
 
     #[test]
