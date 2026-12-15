@@ -4,8 +4,12 @@ import { icon, itemTile, kit } from '@boopis/ui';
 import { data } from '../../data';
 import type { OnboardingSource, TeamPlan } from '../../data';
 import { reasonOf } from '../../core/reason';
+import { ready } from './place';
+import { savedAnswers } from './ledger';
 import { buildPhrase, latestOf, planBody, RETRY_LABEL, rootOf } from '../bots/team-card';
-import { BOOPIS, GOALS, S, say, words, you } from './chat-state';
+import { BOOPIS, GOALS, S, said, words, you } from './chat-state';
+import { setupLine } from './setup-line';
+import type { Said } from './chat-state';
 
 const glyph = (name: string): string => '<span class="hx-ob__glyph" aria-hidden="true">' + icon(name, { size: 's' }) + '</span>';
 const logomark = (): string => kit.html.avatar({ variant: 'logomark', label: 'boopis' });
@@ -19,16 +23,21 @@ async function planNow(): Promise<{ plan: TeamPlan | null; list: readonly TeamPl
 const goalList = (goals: readonly string[]): string => goals.map((g) => g.toLowerCase()).join(', ');
 /* O-B06: the plan, then one connector its bots would use, from the store's collection */
 let asks = 0;
-export async function teamExchange(src: OnboardingSource, time: string, redraw: () => void): Promise<string> {
+export async function teamExchange(src: OnboardingSource, c: Said, redraw: () => void): Promise<string> {
   if (!S.plan && data().teamPlans && !S.asking && !S.error) {
     const ask = S.asking = ++asks; S.proposing = null;
     const mine = (): boolean => S.asking === ask;   /* a propose a restart left behind changes nothing */
     src.propose(S.goals).then((h) => { if (mine()) S.plan = h; }, (e: unknown) => { if (mine()) S.error = reasonOf(e, 'hx.onboarding.propose'); }).finally(() => { if (mine()) { S.asking = 0; redraw(); } });
   }
   const { plan, list } = await planNow();
-  const offer = await src.connector().catch(() => null);
+  /* while the boopis bot puts the team together it works where you can see it: its line at the thread's tail, as a bot's chat shows a run */
+  if (!plan && !S.error) return you(S.you) + proposingLine();
+  const offer = plan ? await src.connector().catch(() => null) : null;
   const greet = (S.name ? S.name + ' it is. ' : '') + 'Here’s a small team for ' + goalList(S.goals) + '. Nothing is made until you hold the button.';
-  return time + you(S.you) + say(greet) + (plan ? teamCard(plan, list) : proposingCard()) + (offer ? connectorCard(offer) : '');
+  if (plan) { c.ask = plan.title; c.plan = true; }
+  c.connector = offer;
+  const setup = plan && placeWait()?.running ? data().onboarding?.setup.get() ?? null : null;
+  return you(S.you) + c.say(greet) + (setup ? setupLine(setup) : '') + (plan ? teamCard(plan, list) : proposingCard()) + (offer ? connectorCard(c, offer) : '');
 }
 /* the plan, as the host tells its build (team-card.ts, ADR-0069): its bots in their looks, each row where the apply is, the report, and a
    failed build's "Hold to try again" (team_plan_retry), followed to the plan that tries it as the same card */
@@ -36,35 +45,60 @@ function teamCard(plan: TeamPlan, list: readonly TeamPlan[]): string {
   const looks = GOALS.flatMap((g) => (g.bot ? [{ id: g.bot.id, name: g.bot.id, shape: g.bot.shape, color: g.bot.color }] : []));
   const b = planBody(plan, [...data().bots.snapshot().bots, ...looks], { canRetry: !!data().teamPlans?.retry });
   const failed = plan.state === 'failed', applying = plan.state === 'applying';
-  const answers = failed ? [...(b.retry ? [{ label: RETRY_LABEL, primary: true, hold: true, value: 'retry' }] : plan.nothingLeft ? [{ label: 'Next', primary: true, value: 'onward' }] : []), { label: 'Just you and me', value: 'alone' }]
-    : [{ label: 'Hold to build this team', primary: true, hold: true, value: 'build' }, { label: 'Change it', value: 'change' }, { label: 'Just you and me', value: 'alone' }];
+  const wait = failed || plan.state !== 'proposed' ? null : placeWait();
+  const answers = wait ? [{ label: 'Change it', value: 'change' }, { label: 'Just you and me', value: 'alone' }, ...(wait.again ? [{ label: 'Set it up again', value: 'setup-again' }] : [])] : failed ? [...(b.retry ? [{ label: RETRY_LABEL, primary: true, hold: true, value: 'retry' }] : plan.nothingLeft ? [{ label: 'Next', primary: true, value: 'onward' }] : []), { label: 'Just you and me', value: 'alone' }]
+    : [{ label: BUILD_LABEL, primary: true, hold: true, value: 'build' }, { label: 'Change it', value: 'change' }, { label: 'Just you and me', value: 'alone' }];
   return kit.html.askCard({ variant: 'form', state: 'asked', who: 'Team plan', lead: logomark(), word: b.word ?? { text: plan.state === 'proposed' ? 'nothing made yet' : applying ? 'making' : plan.state }, ask: plan.title,
-    ...(failed ? { sub: b.sub } : {}), ...(b.countdown ? { countdown: b.countdown } : {}), fields: b.fields, answers, ...(applying || S.asking ? { busy: true } : {}), ...(S.error ? { error: S.error } : {}),
+    ...(failed ? { sub: b.sub } : {}), ...(b.countdown ? { countdown: b.countdown } : {}), fields: b.fields, answers, ...(wait ? { effect: wait.says } : {}), ...(applying || S.asking ? { busy: true } : {}), ...(S.error ? { error: S.error } : {}),
     attrs: { 'data-ob': 'team', 'data-key': 'plan-' + rootOf(plan, list), 'data-plan-hash': plan.hash, 'data-plan-state': plan.state } });
 }
-/** while the boopis bot puts the team together: its steps as the host tells them (propose-progress-event), or why it could not */
-function proposingCard(): string {
-  if (S.error) return kit.html.askCard({ variant: 'form', state: 'asked', who: 'Team plan', lead: logomark(), word: { text: 'failed', tone: 'red' }, ask: S.error, answers: [{ label: 'Try again', primary: true, value: 'propose' }, { label: 'Just you and me', value: 'alone' }], attrs: { 'data-ob': 'team', 'data-key': 'proposing' } });
-  const e = S.proposing, phrase = e?.state === 'tool' && e.tool ? e.tool + (e.detail ? ' · ' + e.detail : '') : 'Thinking';
-  const line = kit.html.statusLine({ kind: 'bot', bot: { id: 'boopis', name: 'boopis', state: 'idle', attention: null }, phrase, attrs: { 'data-ob-propose': e?.state ?? 'asked' } });
-  return kit.html.askCard({ variant: 'form', state: 'asked', who: 'Team plan', lead: logomark(), word: { text: 'thinking' }, ask: 'Putting a team together.', fields: line, attrs: { 'data-ob': 'team', 'data-key': 'proposing' } });
+export const BUILD_LABEL = 'Hold to build this team';
+/** the computer the bots will work on is not ready yet (its setup still runs, or it failed, with the host's reason): the plan cannot be
+    built, and its card says so in place of the hold; null when it is ready, or nothing was picked (Later) */
+export function placeWait(): { says: string; again: boolean; running: boolean } | null {
+  const src = data().onboarding, running = !!S.placeId && !!src?.setup.get();
+  const p = S.placeId ? data().places?.list.get().find((x) => x.id === S.placeId) : undefined;
+  if (p && p.state === 'install_failed') return { says: 'The computer could not be set up' + (p.reason ? ': ' + p.reason.replace(/[.\s]+$/, '') : '') + '.', again: p.kind === 'container', running: false };
+  if (running || (p && !ready(p))) return { says: 'You can build the team once the computer is set up.', again: false, running: true };
+  return null;
 }
-const connectorCard = (offer: { id: string; name: string; why: string }): string => say('They can also use tools you already work in. Each one asks before it does anything.') +
+/** why the boopis bot could not put a team together, with Try again */
+function proposingCard(): string {
+  return kit.html.askCard({ variant: 'form', state: 'asked', who: 'Team plan', lead: logomark(), word: { text: 'failed', tone: 'red' }, ask: S.error, answers: [{ label: 'Try again', primary: true, value: 'propose' }, { label: 'Just you and me', value: 'alone' }], attrs: { 'data-ob': 'team', 'data-key': 'proposing' } });
+}
+/** the boopis bot putting the team together: its line at work, as a bot's chat draws a run (its steps as the host tells them, propose-progress-event) */
+function proposingLine(): string {
+  const e = S.proposing, phrase = e?.state === 'tool' && e.tool ? e.tool + (e.detail ? ' · ' + e.detail : '') : 'Putting a team together';
+  return kit.html.statusLine({ kind: 'bot', bot: { ...(BOOPIS as object), state: 'thinking' } as never, phrase, working: true, attrs: { 'data-ob-propose': e?.state ?? 'asked', 'data-key': 'ob-work' } });
+}
+export const connectorCard = (c: Said | null, offer: { id: string; name: string; why: string }): string => (c ?? said()).say('They can also use tools you already work in. Each one asks before it does anything.') +
   kit.html.askCard({ variant: 'form', state: 'asked', who: 'Optional, from the Store', lead: glyph('plug'), word: { text: '' }, ask: '', fields: '<div role="list">' + kit.html.listRow({ variant: 'item', title: offer.name, sub: offer.why, ...itemTile({ name: offer.name, collection: offer.id }), action: 'Add ' + offer.name, actionAttrs: { 'data-ob-act': 'connector', 'data-value': offer.id } }) + '</div>',
     foot: 'Asks before every change. Remove it any time in Settings, Connectors.', attrs: { 'data-ob': 'connector' } });
 
 /** O-B08's last line: the bots the build made, by their names (one, two or three) */
-function readyLine(names: readonly string[]): string {
-  return say(!names.length ? 'They’re ready. They’re in your sidebar, under me.' : names.length === 1 ? `${words(names)} is ready. It’s in your sidebar, under me.` : `${words(names)} are ready. They’re in your sidebar, under me.`);
+function readyLine(c: Said, names: readonly string[]): string {
+  return c.say(!names.length ? 'They’re ready. They’re in your sidebar, under me.' : names.length === 1 ? `${words(names)} is ready. It’s in your sidebar, under me.` : `${words(names)} are ready. They’re in your sidebar, under me.`);
 }
 /** O-B08: while the team is made, the bot says what it makes (O-M4); a build that failed is its card with the host's report and the hold to try
     again; once made, the receipt (the team built, with Undo) and the bot names the bots */
-export async function builtExchange(time: string): Promise<string> {
-  const lead = time + you(S.you);
-  if (S.plan && (S.building || S.error)) {
+export async function builtExchange(c: Said): Promise<string> {
+  const lead = you(S.you);
+  if (S.plan && (S.building || S.error || !S.built)) {
     const { plan, list } = await planNow();
-    if (plan && (plan.state === 'failed' || S.error)) return lead + teamCard(plan, list);
-    return lead + kit.html.statusLine({ kind: 'bot', bot: BOOPIS, phrase: plan ? buildPhrase(plan) : 'Starting the build', attrs: { 'data-ob-build': '' } });
+    /* the plan that failed: its report and the hold to try again; held, the build starts again as a new exchange (bots.ts) */
+    if (plan && !S.building && (plan.state === 'failed' || S.error)) { c.ask = failedAsk(plan); c.plan = true; return lead + teamCard(plan, list); }
+    /* while it builds the boopis bot works where you can see it, saying what it makes and how many are made (the host's own steps) */
+    /* a plan not built after all (the app closed before its build began): its card again, with the hold */
+    if (plan && plan.state === 'proposed' && !S.building && savedAnswers().planHash !== plan.hash) { c.ask = plan.title; c.plan = true; return lead + teamCard(plan, list); }
+    if (S.building || (plan && plan.state === 'applying')) {
+      const count = plan ? planBody(plan, data().bots.snapshot().bots).countdown : undefined;
+      return lead + kit.html.statusLine({ kind: 'bot', bot: BOOPIS, phrase: plan ? buildPhrase(plan) : 'Starting the build', working: true, ...(count ? { count } : {}), attrs: { 'data-ob-build': '', 'data-key': 'ob-work' } });
+    }
   }
-  return lead + (S.built ? kit.html.systemLine({ icon: 'check', text: S.built, action: 'Undo', attrs: { 'data-ob-act': 'undo' } }) : '') + (S.plan ? readyLine(S.made) : say('You and me, then. Make a bot any time with +.'));
+  c.sys = S.built;
+  return lead + (S.built ? builtLine(S.built) : '') + (S.plan ? readyLine(c, S.made) : c.say('You and me, then. Make a bot any time with +.'));
 }
+/** the build's receipt, with Undo (the plan's own way back) */
+export const builtLine = (text: string): string => kit.html.systemLine({ icon: 'check', text, action: 'Undo', attrs: { 'data-ob-act': 'undo' } });
+/** what a failed build's card is called once it is answered: the host's own report where it gave one */
+const failedAsk = (p: TeamPlan): string => p.result?.summary || p.report || p.title;
