@@ -20,11 +20,13 @@ export interface LiveTryDeps {
   first: (how: 'ok' | 'failed') => void;
   /** a mark was answered (or dropped) in its menu */ picked: () => void;
   reduced: boolean;
+  /** the recording replayed: the same typing and composer, its readings, a text that cannot be edited */ recording?: boolean;
+  /** a read after the first failed (live): the page says so */ lost?: () => void;
 }
 
 export function liveTry(d: LiveTryDeps): LiveTry {
   const node = document.createElement('div');
-  node.innerHTML = kit.html.composer({ kind: 'session', textOnly: true, label: 'An example draft', hint: '', hintEnd: 'Nothing is sent', attrs: { 'data-fr-try': '', 'data-fr-live': '' } });
+  node.innerHTML = kit.html.composer({ kind: 'session', readOnly: !!d.recording, micOff: true, label: 'An example draft', hint: '', hintEnd: 'Nothing is sent', attrs: { 'data-fr-try': '', 'data-fr-live': d.recording ? 'recorded' : 'live' } });
   kit.wire(node);
   const text = (): HTMLElement | null => node.querySelector<HTMLElement>('.k7-composer__text');
   let answered = false, timer = 0, typing = false;
@@ -37,21 +39,23 @@ export function liveTry(d: LiveTryDeps): LiveTry {
     if (fresh && old) old.replaceWith(fresh);
   };
   const ff = composerReading(node, {
-    sessionId: () => '', attachments: () => 0, text, answersBlank: () => false, redraw: drawLine,
+    sessionId: () => '', attachments: () => 0, text, answersBlank: () => false, redraw: drawLine, recorded: !!d.recording,
     read: async (req) => {
       try {
         const r = await d.read(req);
-        if (!r.stale) once(r.skipped || !r.marks.length ? 'failed' : 'ok');
+        if (!r.stale) { if (answered && r.skipped) d.lost?.(); once(r.skipped || !r.marks.length ? 'failed' : 'ok'); }
         return r;
-      } catch (e) { once('failed'); throw e; }
+      } catch (e) { if (answered) d.lost?.(); once('failed'); throw e; }
     }
   });
-  /* a menu over the composer's box, as the session composer places its own */
+  /* the reading opens over its mark, its start at the mark's (board O-P04b), with the board's rows: the options and Something else */
   const openOver = (trigger: HTMLElement, o: Parameters<typeof kit.openMenu>[1]): HTMLElement | null => {
     if (document.querySelector('.k7-menu[data-floating]')) kit.closeMenu();
-    return kit.openMenu(node.querySelector<HTMLElement>('.k7-composer__box') ?? trigger, { ...o, attrs: { ...v7Attrs(), ...(o.attrs ?? {}), 'data-fr-live-menu': '' } });
+    return kit.openMenu(trigger, { ...o, attrs: { ...v7Attrs(), ...(o.attrs ?? {}), 'data-fr-live-menu': '' } });
   };
-  node.addEventListener('ui:mark', (e) => { ff.open((e as CustomEvent<{ el: HTMLElement }>).detail.el, openOver, () => { drawLine(); d.picked(); }); });
+  node.addEventListener('ui:mark', (e) => { ff.open((e as CustomEvent<{ el: HTMLElement }>).detail.el, openOver, () => { drawLine(); d.picked(); }, { plain: true }); });
+  /* nothing is sent in the first run: send and Enter keep the draft where it is, and the line says "Nothing is sent" */
+  node.addEventListener('ui:send', (e) => { e.preventDefault(); });
   /* the person types their own: the typing stops, and their text is read as a session's is */
   node.addEventListener('input', () => { if (!typing) window.clearInterval(timer); ff.typed(); ff.marks(); drawLine(); });
   /* the draft typed in, then a space, so the caret is past its last word (the reader leaves out the word under the caret) */
@@ -74,10 +78,10 @@ export function liveTry(d: LiveTryDeps): LiveTry {
 
 /** Try it, live, on the app's reader: `failed` when the first read fails, finds nothing or does not answer in `TRY_WAIT_MS` from the
     start of the typing (the reader is there by then: setup waited for it, `readerWithin`) */
-export function startLive(r: TryReader, reduced: boolean, on: { failed: () => void; picked: () => void }): LiveTry {
+export function startLive(r: TryReader, reduced: boolean, on: { failed: () => void; picked: () => void; lost: () => void }): LiveTry {
   let done = false;
   const end = (f: () => void): void => { if (!done) { done = true; window.clearTimeout(late); f(); } };
-  const live = liveTry({ reduced, picked: on.picked, read: (req) => r.read(req), first: (how) => { end(how === 'failed' ? on.failed : () => undefined); } });
+  const live = liveTry({ reduced, picked: on.picked, lost: on.lost, read: (req) => r.read(req), first: (how) => { end(how === 'failed' ? on.failed : () => undefined); } });
   const late = window.setTimeout(() => { end(on.failed); }, TRY_WAIT_MS);
   return { ...live, stop: () => { done = true; window.clearTimeout(late); live.stop(); } };
 }

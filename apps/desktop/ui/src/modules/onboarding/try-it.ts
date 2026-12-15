@@ -13,35 +13,34 @@ export const TRY_DRAFT = 'refactor the billing helpers and ship it';
 export const TRY_WAIT_MS = 12000;
 /** Try it's state: `live` the session composer's reading on the draft (try-live.ts); `recorded` the recording stands in (`failed`: the
     read failed, found nothing or timed out, so the page says so; `none`: no model reads it) */
-export type TryRead = { state: 'live' } | { state: 'recorded'; why: 'none' | 'failed' };
+export type TryRead = { state: 'live'; lost?: boolean } | { state: 'recorded'; why: 'none' | 'failed' };
 const RECORDED = 'Recorded example. Connect a model and boopis reads your own drafts.';
 const RECORDED_FAILED = 'boopis could not read just now and shows a recorded example.';
+const LOST = 'boopis could not read just now.';
 /** "Keep it on" and "Turn it off" write the setting `readsHere` reads (settings section 12); skipping keeps what is set (on by default) */
 export function keepReading(on: boolean): void { saveFeedforward({ ...loadFeedforward(), on }); }
 
-/** the page's composer, menu and notice: live, a stand-in the live composer replaces; else the recording with its notice. The recording's
-    composer takes typing (its marks then go, and the notice stays) */
-function parts(ask0: boolean, r: TryRead | undefined): { comp: string; menu: string; note: string } {
-  if (r?.state === 'live') return { comp: '<div data-fr-live-slot></div>', menu: '', note: '' };
-  const comp = kit.html.composer({ kind: 'session', textOnly: true, label: 'An example draft', textHTML: 'refactor ' + kit.html.mark({ text: 'the billing helpers', state: 'shown' }) + ' and ' + kit.html.mark({ text: 'ship it', state: ask0 ? 'chosen' : 'open' }), hint: 'Will assume: the helpers in billing/', hintEnd: ask0 ? 'Sent with it: open a pull request' : 'Nothing is sent', attrs: { 'data-fr-try': '' } });
-  const menu = ask0 ? '' : kit.html.menu({ label: 'I read “ship it” as', entries: [{ heading: 'I read “ship it” as' }, { label: 'Open a pull request', value: 'pr', checked: true }, { label: 'Merge it into main', value: 'merge' }, { label: 'Commit, don’t push', value: 'commit' }, '-', { label: 'Something else…', value: 'else' }], attrs: { 'data-fr-reading': '' } });
-  /* the Notice says it is recorded, under the composer, clear of the reading above its mark; a live read that failed says so */
-  return { comp, menu, note: ask0 ? '' : kit.html.notice({ icon: 'clock', text: r?.why === 'failed' ? RECORDED_FAILED : RECORDED, attrs: { 'data-fr-recorded': '' } }) };
+/** the recording: the board example's readings (O-P04), replayed on the draft as it is typed in; not a read of this draft */
+export function recordedRead(req: ReadRequest): ReadResult {
+  const at = (w: string): number => req.draft.indexOf(w);
+  const marks = [
+    { id: 'rec-helpers', at: at('the billing helpers'), text: 'the billing helpers', kind: 'scope', reading: 'I read', question: 'I read “the billing helpers” as', options: [{ value: 'billing', label: 'the helpers in billing/', desc: '' }], guess: 'billing', free: false },
+    { id: 'rec-ship', at: at('ship it'), text: 'ship it', kind: 'action', reading: 'I read', question: 'I read “ship it” as', options: [{ value: 'pr', label: 'Open a pull request', desc: '' }, { value: 'merge', label: 'Merge it into main', desc: '' }, { value: 'commit', label: 'Commit, don’t push', desc: '' }], guess: 'pr', free: true }
+  ].filter((m) => m.at >= 0);
+  return { rev: req.rev, stale: false, level: null, assumptions: [], marks };
+}
+/** the page's composer (try-live.ts puts it in the slot) and its notice: the recording says it is one; a live read that stopped says so */
+function parts(ask0: boolean, r: TryRead | undefined): { comp: string; note: string } {
+  const note = ask0 ? '' : r?.state === 'recorded' ? (r.why === 'failed' ? RECORDED_FAILED : RECORDED) : r?.lost ? LOST : '';
+  return { comp: '<div data-fr-live-slot></div>', note: note ? kit.html.notice({ icon: 'clock', text: note, attrs: { 'data-fr-recorded': '' } }) : '' };
 }
 /** Try it's page: the example and its reading, then (`ask0`) the question of keeping it on */
 export function tryPage(ask0: boolean, r: TryRead | undefined): Omit<SetupPageOpts, 'windowParts' | 'skip'> {
-  const { comp, menu, note } = parts(ask0, r);
+  const { comp, note } = parts(ask0, r);
   return {
     title: ask0 ? 'Keep reading your drafts?' : 'One thing boopis does differently',
     lede: ask0 ? 'Reads with the cheapest model you have. Each read is on the ledger.' : 'I read what you write before you send it, and mark what I’d otherwise ask you later. Open a mark to answer it.',
-    scene: true, bodyHTML: '<div class="hx-fr__try">' + menu + '<div class="hx-fr__trycomp">' + comp + note + '</div></div>',
+    scene: true, bodyHTML: '<div class="hx-fr__try"><div class="hx-fr__trycomp">' + comp + note + '</div></div>',
     actions: ask0 ? [{ label: 'Keep it on', primary: true, value: 'keep' }, { label: 'Turn it off', value: 'off' }] : [{ label: 'Skip the example', value: 'skip-try' }]
   };
-}
-/** the person types over the recording: its marks and its reading go (nothing reads the new text), the notice stays */
-export function typedOverRecording(root: HTMLElement): void {
-  const t = root.querySelector<HTMLElement>('[data-fr-try] .k7-composer__text');
-  if (t?.querySelector('[data-kit~="Mark"]')) kit.composerMarks(t, () => []);
-  root.querySelector('[data-fr-reading]')?.remove();
-  for (const h of root.querySelectorAll('[data-fr-try] .k7-composer__hint')) if (h.textContent?.startsWith('Will assume')) h.textContent = '';
 }

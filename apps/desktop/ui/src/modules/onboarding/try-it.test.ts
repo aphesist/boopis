@@ -1,6 +1,7 @@
 /* Try it, live (feedforward section 13, boards O-P04a to O-P04d): the app's reader on the pre-typed draft, the recording when it
    cannot read, and the reading setting each answer writes. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { kit } from '@boopis/ui';
 import { runFirstRun } from './setup';
 import { TRY_DRAFT } from './try-it';
 import type { TryReader } from './try-it';
@@ -49,7 +50,8 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
     const reqs: ReadRequest[] = [];
     await toTry(() => Promise.resolve({ model: true, read: (req) => { reqs.push(req); return Promise.resolve(answer(req)); } }));
     expect(title()).toBe('One thing boopis does differently');
-    expect(document.querySelector('.k7-setup__skip'), 'setup is through: no Skip setup on Try it').toBeNull();
+    expect(document.querySelector('.k7-setup__skip')?.textContent?.trim(), 'Skip setup, as on every setup page (board O-P04a)').toBe('Skip setup');
+    expect(document.querySelectorAll('[data-fr-try] [data-plus], [data-fr-try] [data-mic], [data-fr-try] [data-send]').length, 'the composer as drawn').toBe(3);
     const typed = text().textContent ?? '';
     expect(typed.length, 'typed in, not there at once').toBeGreaterThan(0);
     expect(typed.length).toBeLessThan(TRY_DRAFT.length);
@@ -81,6 +83,23 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
     expect(reqs.at(-1)?.draft).toBe('ship it to staging tonight please ');
     expect(marks().map((m) => m[0])).toEqual(['ship it']);
   });
+  it('send and Enter keep the draft: nothing is sent; Skip setup lands in Sessions and reruns nothing', async () => {
+    const host = new ScriptedSetup([AT_MODELS, DONE]);
+    void runFirstRun(host, document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, reader: () => Promise.resolve({ model: true, read: (req) => Promise.resolve(answer(req)) }) });
+    await flush(); press('[data-setup="start"]'); await flush(); press('[data-setup="use"]'); await flush();
+    await settle();
+    let sent = 0; document.addEventListener('ui:send', () => { sent++; });
+    press('[data-fr-try] [data-send]'); await tick(50);
+    text().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await tick(50);
+    expect(sent).toBe(2);
+    expect(text().textContent?.trim()).toBe(TRY_DRAFT);
+    expect(title()).toBe('One thing boopis does differently');
+    const asked = host.answers.length;
+    press('[data-setup="skip"]'); await flush();
+    expect(document.querySelector('.hx-first-run')).toBeNull();
+    expect(host.answers.length, 'no host step reruns').toBe(asked);
+    expect(ledger().sessions, 'the Sessions part, not skipped').toBe('careful');
+  });
   it('Keep it on writes the setting on', async () => {
     saveFeedforward({ ...loadFeedforward(), on: false });
     await toTry(() => Promise.resolve({ model: true, read: (req) => Promise.resolve(answer(req)) }));
@@ -88,16 +107,30 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
     await settle();
     expect(marks().length).toBeGreaterThan(0);
   });
-  it('a read that fails: the recording, said to be one because boopis could not read; typing over it leaves no marks and the notice', async () => {
+  it('a read that fails: the recording, said to be one, typed in the same way; every mark opens its reading by a press or the keyboard; its text cannot be edited', async () => {
     await toTry(() => Promise.resolve({ model: true, read: () => Promise.reject(new Error('gone')) }));
     await settle();
     expect(document.querySelector('[data-fr-recorded]')?.textContent).toContain('boopis could not read just now and shows a recorded example.');
-    expect(marks().length, 'never an empty composer').toBeGreaterThan(0);
-    text().textContent = 'my own words';
-    text().dispatchEvent(new Event('input', { bubbles: true })); await tick(50);
-    expect(marks()).toEqual([]);
-    expect(document.querySelector('[data-fr-reading]')).toBeNull();
-    expect(document.querySelector('[data-fr-recorded]')).not.toBeNull();
+    await settle();
+    expect(text().getAttribute('contenteditable'), 'a recording is not edited').toBe('false');
+    expect(marks().map((m) => m[0]), 'never an empty composer').toEqual(['the billing helpers', 'ship it']);
+    const first = document.querySelector<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')!;
+    expect(first.tabIndex, 'each mark is reached by the keyboard').toBe(0);
+    first.click(); await tick(50);
+    expect(document.querySelector('.k7-menu[data-floating]')?.textContent, 'the first mark opens too').toContain('I read “the billing helpers” as');
+    kit.closeMenu(); await tick(50);
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await tick(50);
+    expect(document.querySelector('.k7-menu[data-floating]')?.textContent).toContain('I read “the billing helpers” as');
+  });
+  it('a live read that stops working after the first says so', async () => {
+    let n = 0;
+    await toTry(() => Promise.resolve({ model: true, read: (req) => (n++ === 0 ? Promise.resolve(answer(req)) : Promise.reject(new Error('down'))) }));
+    await settle();
+    text().textContent = 'ship it to staging tonight please ';
+    text().dispatchEvent(new Event('input', { bubbles: true }));
+    await tick(1500);
+    expect(document.querySelector('[data-fr-recorded]')?.textContent).toBe('boopis could not read just now.');
   });
   it('no model to read with: the recording with its own notice; skipping keeps the setting as it is', async () => {
     await toTry(() => Promise.resolve({ model: false, read: (req) => Promise.resolve(answer(req)) }));

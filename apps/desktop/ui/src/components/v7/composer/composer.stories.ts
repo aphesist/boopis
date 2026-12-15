@@ -112,7 +112,7 @@ export default {
       kit.composerDictation(c, { kind: 'error', reason: 'Microphone access is off for boopis' });
       await wait(200);
     }, { width: 720, overlay: { anchor: '[data-mic]', layer: '.k7-notice[data-floating]' } }),
-    'text only (where nothing is sent)': stage(['variant'], ({ root }) => { fill(root, kit.composer({ kind: 'session', textOnly: true, text: 'refactor the billing helpers and ship it', hintEnd: 'Nothing is sent' })); }, { width: 720 }),
+    'read only (a recording)': stage(['variant'], ({ root }) => { const c = kit.composer({ kind: 'session', readOnly: true, text: 'refactor the billing helpers and ship it', hintEnd: 'Nothing is sent' }); fill(root, c); kit.composerMarks(c, (t) => [{ at: t.indexOf('ship it'), text: 'ship it' }]); }, { width: 720 }),
     'dictation: not in this build': stage(['open', 'disabled', 'owner'], async ({ root, wait }) => {
       fill(root, kit.composer({ kind: 'bot', voiceSetup: true, micOff: true }));
       await wait(100);

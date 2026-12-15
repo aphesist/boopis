@@ -35,7 +35,6 @@
     "src/modules/cards/card.ts": [6, "no row yet"],
     "src/modules/chat/follow-zone.ts": [6, "no row yet"],
     "src/modules/mods/theme-card.ts": [2, "no row yet"],
-    "src/modules/onboarding/setup.ts": [3, "no row yet"],
     "src/modules/session/conversation.ts": [4, "no row yet"],
     "src/modules/shell/index.ts": [4, "L-shell-1, L-shell-9"],
     "src/modules/shell/notices.ts": [10, "no row yet"]

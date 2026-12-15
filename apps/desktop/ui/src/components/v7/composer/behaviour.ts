@@ -19,12 +19,11 @@ import { composerForget, composerRemember, wireComposerEditing } from './editing
     primary circle never turns into Stop) */
 export function wireComposer(c: HTMLElement): void {
   const t = c.querySelector<HTMLElement>('.k7-composer__text'), b = c.querySelector<HTMLButtonElement>('[data-send]');
-  if (!t) return;   /* a text-only composer has no send: its text, its marks and Enter's nothing are wired all the same */
+  if (!t || !b) return;
   const setUp = (): boolean => c.hasAttribute('data-voice-setup'), noQueue = (): boolean => c.hasAttribute('data-queue-off');
   const sync = (): void => {
     const typed = (t.textContent ?? '').trim().length > 0, running = c.hasAttribute('data-running');
     c.toggleAttribute('data-typed', typed);
-    if (!b) return;
     const [glyphName, label] = typed ? ['arrowup', running ? 'Queue' : 'Send'] : ['waveform', setUp() ? VOICE_SETUP : 'Talk'];
     if (b.getAttribute('aria-label') !== label) { b.setAttribute('aria-label', label); b.setAttribute('data-tip', label); b.innerHTML = icon(glyphName, { size: 'm', class: 'k7-ic' }); }
     /* pressed with no voice model, the circle opens what says so (a dialog of one action) */
@@ -43,10 +42,9 @@ export function wireComposer(c: HTMLElement): void {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.defaultPrevented) return;
     if (c.hasAttribute('data-listening')) return;   /* listening: Enter keeps the dictated words and sends nothing (editing.ts) */
     e.preventDefault();
-    if (!b) return;   /* text only: nothing is sent, and the text stays */
     send(e.ctrlKey || e.metaKey);
   });
-  b?.addEventListener('click', () => {
+  b.addEventListener('click', () => {
     if ((t.textContent ?? '').trim()) { send(false); return; }
     emit(c, 'ui:voice', { setup: setUp() });
   });
@@ -58,7 +56,9 @@ export function wireComposer(c: HTMLElement): void {
   const markAt = (n: Node | null): HTMLElement | null => (n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>(FF) ?? null;
   const ask = (el: HTMLElement): void => { emit(c, 'ui:mark', { text: el.textContent ?? '', kind: el.getAttribute('data-ff') ?? '', el }); };
   t.addEventListener('click', (e) => { const m = markAt(e.target as Node); if (m) ask(m); });
-  t.addEventListener('keydown', (e) => { if (e.key !== 'ArrowDown' || !e.altKey) return; const m = markAt(getSelection()?.anchorNode ?? null); if (m) { e.preventDefault(); ask(m); } });
+  t.addEventListener('keydown', (e) => { if (e.key !== 'ArrowDown' || !e.altKey) return; const m = markAt(getSelection()?.anchorNode ?? null) ?? markAt(e.target as Node); if (m) { e.preventDefault(); ask(m); } });
+  /* a mark focused in a text that cannot be edited (readOnly): Enter or Space asks, as a button does */
+  t.addEventListener('keydown', (e) => { const m = (e.key === 'Enter' || e.key === ' ') && c.hasAttribute('data-read-only') ? markAt(e.target as Node) : null; if (m) { e.preventDefault(); e.stopImmediatePropagation(); ask(m); } }, true);
   /* its own undo, a chip as one unit, paste, files dropped and pasted, the mic (a press, alt+V, or held): editing.ts */
   wireComposerEditing(c);
   sync();
@@ -179,6 +179,7 @@ export function composerMarks(c: HTMLElement, find: (text: string) => readonly C
     const r = document.createRange(); r.setStart(run.node, w.at - run.from); r.setEnd(run.node, w.at - run.from + w.text.length);
     const span = document.createElement('span');
     span.className = 'k7-mark'; span.setAttribute('data-kit', 'Mark'); span.setAttribute('data-mark-kind', 'feedforward'); span.setAttribute('data-mark', w.chosen ? 'chosen' : 'shown'); span.setAttribute('data-ff', w.kind ?? '');
+    if (t.getAttribute('contenteditable') === 'false') { span.tabIndex = 0; span.setAttribute('role', 'button'); span.setAttribute('aria-haspopup', 'menu'); }   /* read only: each mark a stop of its own */
     r.surroundContents(span);
   }
   if (caret < 0) return;
