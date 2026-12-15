@@ -7,9 +7,10 @@ import { reasonOf } from '../../core/reason';
 import { ready } from './place';
 import { sentenceFor } from '../../host/errors';
 import { savedAnswers } from './ledger';
+import { addable } from './add-step';
 import { buildPhrase, latestOf, planBody, RETRY_LABEL, rootOf } from '../bots/team-card';
 import type { LeadBot } from '../bots/team-card';
-import { BOOPIS, GOALS, S, said, since, words, you } from './chat-state';
+import { BOOPIS, GOALS, S, said, since, undoable, words, you } from './chat-state';
 import type { Said } from './chat-state';
 
 const glyph = (name: string): string => '<span class="hx-ob__glyph" aria-hidden="true">' + icon(name, { size: 's' }) + '</span>';
@@ -33,12 +34,19 @@ export async function teamExchange(src: OnboardingSource, c: Said, redraw: () =>
   const { plan, list } = await planNow();
   /* while the boopis bot puts the team together it works where you can see it: its line at the thread's tail, as a bot's chat shows a run */
   if (!plan && !S.error) return you(S.you) + proposingLine();
-  const offer = plan && src.addConnector && !S.past.some((p) => p.connector) ? await src.connector().catch(() => null) : null;   /* offered once in the thread */
+  const found = plan && src.addConnector && !S.past.some((p) => p.connector) ? await src.connector().catch(() => null) : null;   /* offered once in the thread */
+  const offer = found && plan ? forBots(found, plan) : null;
   const again = S.past.some((p) => p.step === 'team' && p.receipt === 'Change it');
   const greet = again ? 'Here’s another team for ' + goalList(S.goals) + '. Nothing is made until you hold the button.' : (S.name ? S.name + ' it is. ' : '') + 'Here’s a small team for ' + goalList(S.goals) + '. Nothing is made until you hold the button.';
   if (plan) { c.ask = plan.title; c.plan = true; c.hash = plan.hash; }
   c.connector = offer;
   return you(S.you) + c.say(greet) + (plan ? teamCard(plan, list) : proposingCard()) + (offer ? connectorCard(c, offer) : '');
+}
+/** the row's connector with the bots it names, which the add gives it to: the host's list, else the plan's new bots its line names; none: not offered */
+function forBots(o: { id: string; name: string; why: string; bots?: string[] }, plan: TeamPlan): NonNullable<Said['connector']> | null {
+  const made = plan.actions.flatMap((a) => (a.kind === 'create_bot' || (!a.kind && a.mark === '+') ? [a.name ?? a.target.replace(/^bot\s+/i, '')] : []));
+  const bots = o.bots?.length ? o.bots : made.filter((n) => new RegExp('(^|[^\\w])' + n.replace(/[^\w-]/g, '\\$&') + '([^\\w]|$)', 'i').test(o.why));
+  return bots.length ? { ...o, bots } : null;
 }
 /* the plan, as the host tells its build (team-card.ts, ADR-0069): its bots in their looks, each row where the apply is, the report, and a
    failed build's "Hold to try again" (team_plan_retry), followed to the plan that tries it as the same card */
@@ -87,13 +95,14 @@ function proposingLine(): string {
 }
 /** the store's connector, offered only where the chat can add it in place (the add Settings › Connectors runs); its row says where the add
     is: its action, adding, added, or why it was not */
-export function connectorCard(c: Said | null, offer: { id: string; name: string; why: string }): string {
+export function connectorCard(c: Said | null, offer: NonNullable<Said['connector']>): string {
   if (!data().onboarding?.addConnector) return '';
   const k = S.conn, end = k.state === 'busy' ? kit.html.statusWord({ text: 'adding', pulse: true }) : k.state === 'added' ? kit.html.statusWord({ text: 'added', tone: 'ok' })
-    : k.state === 'signin' ? kit.html.statusWord({ text: 'added, sign-in later', tone: 'owe' }) : '';
-  const act = k.state === 'idle' || k.state === 'failed';
+    : k.state === 'waiting' ? kit.html.statusWord({ text: 'adds once ' + words(offer.bots ?? []) + (offer.bots && offer.bots.length > 1 ? ' are' : ' is') + ' made' })
+    : k.state === 'signin' ? kit.html.statusWord({ text: 'added, sign-in later', tone: 'owe' }) : k.state === 'broken' ? kit.html.statusWord({ text: 'added, not connected', tone: 'owe' }) : '';
+  const act = (k.state === 'idle' || k.state === 'failed') && addable(offer);
   return (c ?? said()).say('They can also use tools you already work in. Each one asks before it does anything.') +
-    kit.html.askCard({ variant: 'form', state: 'asked', who: 'Optional, from the Store', lead: glyph('plug'), word: { text: '' }, ask: '', ...(k.state === 'failed' ? { error: k.why } : {}), ...(k.state === 'busy' ? { busy: true } : {}),
+    kit.html.askCard({ variant: 'form', state: 'asked', who: 'Optional, from the Store', lead: glyph('plug'), word: { text: '' }, ask: '', ...(k.state === 'failed' || k.state === 'broken' ? { error: k.why } : {}), ...(k.state === 'busy' ? { busy: true } : {}),
       fields: '<div role="list">' + kit.html.listRow({ variant: 'item', title: offer.name, sub: offer.why, ...itemTile({ name: offer.name, collection: offer.id }), ...(end ? { endHTML: end } : {}),
         ...(act ? { action: 'Add ' + offer.name, actionAttrs: { 'data-ob-act': 'connector', 'data-value': offer.id } } : {}) }) + '</div>',
       foot: 'Asks before every change. Remove it any time in Settings, Connectors.', attrs: { 'data-ob': 'connector', 'data-key': 'connector-' + offer.id + '-' + k.state } });   /* drawn anew for each state: its error line never patched into its foot */
@@ -133,7 +142,7 @@ export async function builtExchange(c: Said): Promise<string> {
       return lead + line + rows;
     }
   }
-  c.sys = S.built;
+  c.sys = S.built; if (S.built && S.plan) c.hash = S.plan;
   const wait = S.plan && S.built ? waitingFor(S.made) : null;
   if (wait) S.waitPlace = wait.id;
   return lead + (S.built ? builtLine(S.built) : '') + (S.plan ? readyLine(c, S.made) : c.say('You and me, then. Make a bot any time with +.')) +
@@ -141,7 +150,8 @@ export async function builtExchange(c: Said): Promise<string> {
 }
 /** the bot at work while it takes back what a failed build half-made (Just you and me) */
 const takingBack = (): string => kit.html.statusLine({ kind: 'bot', bot: BOOPIS, phrase: 'Taking back what the build made', working: true, attrs: { 'data-ob-removing': '', 'data-key': 'ob-work' } });
-/** the build's receipt, with Undo (the plan's own way back) */
-export const builtLine = (text: string): string => kit.html.systemLine({ icon: 'check', text, action: 'Undo', attrs: { 'data-ob-act': 'undo' } });
+/** the build's receipt: Undo only where the host still offers it and the way back can be held here (the chat kept after the first run, where
+    the held plans show it), never a control that does nothing */
+export const builtLine = (text: string, hash?: string): string => kit.html.systemLine({ icon: 'check', text, ...(hash && undoable.has(hash) ? { action: 'Undo', attrs: { 'data-ob-act': 'undo', 'data-plan': hash } } : {}) });
 /** what a failed build's card is called once it is answered: the host's own report where it gave one */
 const failedAsk = (p: TeamPlan): string => p.result?.summary || p.report || p.title;

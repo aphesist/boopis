@@ -345,17 +345,17 @@ describe('scene: every other control does its job', { timeout: 20000 }, () => {
     host({ add: null, setup: null }); botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(80);
     expect([!!box.querySelector('[data-ob="team"] [data-value="build"]'), !!box.querySelector('[data-ob="connector"]')]).toEqual([true, false]);
   });
-  it('Show me opens Sessions; Skip ends the part; Undo takes the team back', async () => {
+  /* Undo is offered once the part is over, where its way back can be held (kept.test.ts): while the part runs, no Undo */
+  it('Show me opens Sessions; Skip ends the part; no Undo while the part runs', async () => {
     const undo = vi.fn(() => Promise.resolve(PLAN));
     host({ undo });
     const seen: string[] = [];
     const offs = [on('hx:open-settings', (d) => { seen.push('settings:' + String((d as { section?: string }).section)); }), on('hx:state', (d) => { seen.push('state:' + String((d as { tab?: string }).tab)); })];
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
     await hold('[data-ob="team"] [data-value="build"]');
-    await vi.waitFor(() => { expect(box.querySelector('[data-ob-act="undo"]')).toBeTruthy(); });
-    click('[data-ob-act="undo"]'); await tick();
-    expect(undo).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => { expect(box.querySelector('[data-ob="reach"]')).toBeTruthy(); }, { timeout: 3000 });
+    expect(box.querySelector('[data-ob-act="undo"]')).toBeNull();
+    expect(undo).not.toHaveBeenCalled();
     click('[data-ob="reach"] [data-ob-act="dock"]');
     click('[data-ob="reach"] [data-value="skip"]'); await tick();
     expect(seen).toEqual(['state:session']);

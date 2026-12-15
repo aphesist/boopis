@@ -9,7 +9,7 @@
 import type { RulesSource, SpeechSource } from './settings-host';
 import type { SessionControls } from './session-s0';
 import type { ReadRequest, ReadResult } from './feedforward-types';
-import type { AddConnector, PlacesSource, ScreenSource } from './places';
+import type { AddConnector, ConnectorInstalled, PlacesSource, ScreenSource } from './places';
 import type {
   ApprovalTier, ArchivedBot, Turn, Bot, LimitNotice, BotCatalog, BotDraft, BotConfig, BotInfo, Change, ConversationEvent, Conversation, Connector, ContextUsage, DiffFile, Environment, ArchivedGroup,
   Attached, KanbanBoardInfo, KanbanView, DetailsCan, DetailsNotes, FieldSchema, FileCompletions, SlashCompletions, FormCan, FormOutcome, ModSession, ModsEvent, PickerItem, PickerKind, GovernanceState, LedgerStats, ProviderInfo, RunSnapshot, Schedule, SendMeta, SessionSummary, ThreadMessage, Todo, User, Wait, WaitOutcome, ModelChoice, CouncilSource, Group, GroupMessage,
@@ -523,5 +523,5 @@ export interface OnboardingSource {
       `reason`), from the host's `propose-progress-event`. `attempt` is 2 when the first answer came back with no plan and it was asked again */
   proposing?(fn: (e: ProposeProgress) => void): () => void;
   /** the one connector the plan's bots would use, from the store's collection, or null (O-B06: "Optional, from the Store") */
-  connector(): Promise<{ id: string; name: string; why: string } | null>; /** that connector added in the chat (places.ts) */ addConnector?: AddConnector;
+  connector(): Promise<{ id: string; name: string; why: string; /** the bots the row names, by id */ bots?: string[] } | null>; /** that connector added in the chat (places.ts) */ addConnector?: AddConnector; installed?: ConnectorInstalled;
 }

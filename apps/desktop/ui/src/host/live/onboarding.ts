@@ -19,7 +19,7 @@ export interface OnboardingDeps {
   /** the host's `propose-progress-event` while the boopis bot puts a team together; returns how to stop listening */
   onProposing?(cb: (e: unknown) => void): () => void;
   /** the add Settings › Connectors runs, for the connector the chat offers (connector-add.ts) */
-  addConnector?: OnboardingSource['addConnector'];
+  addConnector?: OnboardingSource['addConnector']; installed?: OnboardingSource['installed'];
 }
 const PROPOSING = ['asked', 'thinking', 'tool', 'ready', 'failed'] as const;
 /** a `propose-progress-event` in the data seam's shape; null for anything that is not one */
@@ -72,10 +72,10 @@ export async function onboardingSource(d: OnboardingDeps): Promise<OnboardingSou
     ...(onProposing ? { proposing: (fn: (e: ProposeProgress) => void) => onProposing((e) => { const got = proposeFrom(e); if (got) fn(got); }) } : {}),
     async connector() {
       const o = await d.connector().catch(() => null) as Obj | null;
-      const id = str(o?.['id']), name = str(o?.['name']);
-      return id && name ? { id, name, why: str(o?.['why']) ?? '' } : null;
+      const id = str(o?.['id']), name = str(o?.['name']), bots = Array.isArray(o?.['bots']) ? (o['bots'] as unknown[]).filter((b): b is string => typeof b === 'string') : [];
+      return id && name ? { id, name, why: str(o?.['why']) ?? '', ...(bots.length ? { bots } : {}) } : null;   /* `bots`: the bots the row names, when the host says */
     },
-    ...(d.addConnector ? { addConnector: d.addConnector } : {}),
+    ...(d.addConnector ? { addConnector: d.addConnector } : {}), ...(d.installed ? { installed: d.installed } : {}),
     part
   };
 }

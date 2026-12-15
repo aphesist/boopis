@@ -4,7 +4,7 @@ import { kit } from '@boopis/ui';
 import type { Tile } from '@boopis/ui';
 import { data } from '../../data';
 import type { OnboardingSource } from '../../data';
-import { savedAnswers } from './ledger';
+import { ledger, savedAnswers } from './ledger';
 import { refreshPlanTitle, resumeReceipts } from './ledger-pages';
 import { kindTiles, laterRow, otherCard, setupCard } from './place';
 import { botsClock, EXAMPLES, GOALS, hhmm, S, say, you, type Past, type Said } from './chat-state';
@@ -88,5 +88,5 @@ export function pastHTML(p: Past, i: number): string {
   const top = i === 0 && p.step === 'greet' ? headTime(p.t ?? hhmm(botsClock.now())) : '';
   const note = p.note ? kit.html.systemLine({ icon: 'check', text: p.note }) : '';
   if (p.step === 'team') return you(p.you) + (p.lines[0] ? say(p.lines[0]) : '') + answered(p, i) + (p.connector ? connectorCard(null, p.connector) : '') + note;
-  return top + you(p.you) + (p.sys ? builtLine(p.sys) : '') + p.lines.map(say).join('') + answered(p, i) + note;
+  return top + you(p.you) + (p.sys ? builtLine(p.sys, ledger().bots === 'done' ? p.hash : undefined) : '') + p.lines.map(say).join('') + answered(p, i) + note;
 }

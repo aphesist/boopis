@@ -17,7 +17,7 @@ export const GOALS: ReadonlyArray<{ label: string; icon: string; bot: Look | nul
 /** the clock the exchange's time is read from (the lab sets the board's) */
 export const botsClock = { now: (): Date => new Date(), /** the lab holds the step the board draws */ hold: false };
 
-interface State {
+export interface State {
   step: BotsStep; you: string; goals: string[]; name: string | null; plan: string | null; error: string;
   places: ReadonlyArray<{ id: string; label: string; hint: string; recommended?: boolean; state?: string }>; names: { full: string | null; login: string | null };
   built: string;
@@ -38,14 +38,15 @@ interface State {
   /** the place the bots just made wait for (they work on this computer meanwhile); its waiting list emptied, the thread says they moved */ waitPlace: string | null;
   /** how many of the chat's own messages were there as the exchange now asked was drawn: it stands after them when the chat is opened again */ seen: number;
   /** a quiet line the app says under the exchange asked now (the bots moved): kept with it once it is answered */ note: string;
-  /** the store row's add: `busy` while its cards are out, `added` (`signin`: added, its sign-in put off), or why it was not (`failed`) */ conn: { state: 'idle' | 'busy' | 'added' | 'signin' | 'failed'; why: string };
+  /** the store row's add: `busy` while its cards are out, `waiting` for its bots to be made, `added` (`signin`: its sign-in put off;
+      `broken`: it did not connect, `why`), or why it was not (`failed`) */ conn: { state: 'idle' | 'busy' | 'waiting' | 'added' | 'signin' | 'broken' | 'failed'; why: string };
 }
 /** an exchange that has been answered, as the thread keeps it (and the record, so the app opened again shows the thread as it stood): your
     answer that began it, the bot's lines, the card's question with the answer given, the receipt line of a build */
 export interface Past {
   step: BotsStep; you: string; lines: string[]; ask?: string; receipt?: string; /** the card was a team plan's (the boopis mark leads it) */ plan?: boolean;
   /** the build's receipt line ("Built at 13:55: …") with its Undo */ sys?: string; /** the time at the thread's head (the greeting's) */ t?: string;
-  /** the connector the team exchange offered, still offered */ connector?: { id: string; name: string; why: string };
+  /** the connector the team exchange offered, still offered, for the bots it names */ connector?: { id: string; name: string; why: string; bots?: string[] };
   /** a quiet line the app said under it ("kai moved to its container.") */ note?: string;
   /** the plan its card was, by hash: a plan answered here is never offered again elsewhere (bots/held.ts) */ hash?: string;
   /** how many of the chat's own messages came before it: opened again, it stands after them */ seen?: number;
@@ -66,12 +67,14 @@ export function savedPast(): Past[] {
   const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['said'];
   return Array.isArray(v) ? v.filter((x): x is Past => !!x && typeof x === 'object' && typeof (x as Past).step === 'string' && Array.isArray((x as Past).lines)) : [];
 }
-export function savePast(): void { writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}), said: S.past, placeId: S.placeId, waitPlace: S.waitPlace, seen: S.seen }); }
+export function savePast(): void { writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}), said: S.past, placeId: S.placeId, waitPlace: S.waitPlace, seen: S.seen, conn: S.conn.state === 'busy' || S.conn.state === 'waiting' ? 'idle' : S.conn.state, connWhy: S.conn.why }); }
 /** what the record kept beside the thread: the place picked, the place bots wait for, the messages before the exchange asked now */
-export function savedBeside(): { placeId: string | null; waitPlace: string | null; seen: number } {
-  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}, s = (k: string): string | null => (typeof o[k] === 'string' ? o[k] as string : null);
-  return { placeId: s('placeId'), waitPlace: s('waitPlace'), seen: typeof o['seen'] === 'number' ? o['seen'] : 0 };
+export function savedBeside(): { placeId: string | null; waitPlace: string | null; seen: number; conn: State['conn'] } {
+  const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}, s = (k: string): string | null => (typeof o[k] === 'string' ? o[k] as string : null), c = s('conn');
+  return { placeId: s('placeId'), waitPlace: s('waitPlace'), seen: typeof o['seen'] === 'number' ? o['seen'] : 0, conn: { state: c === 'added' || c === 'signin' || c === 'broken' || c === 'failed' ? c : 'idle', why: s('connWhy') ?? '' } };
 }
+/** the build receipts whose Undo the host still offers (their plan applied, no way back asked yet), as the chat last read them */
+export const undoable = new Set<string>();
 /** what an exchange says, collected as it is drawn: what the thread keeps of it once it is answered */
 export interface Said { lines: string[]; ask: string; plan: boolean; hash?: string; sys: string; note: string; connector: Past['connector'] | null; /** the bot's line, kept */ say(t: string): string }
 export const said = (): Said => { const c: Said = { lines: [], ask: '', plan: false, sys: '', note: '', connector: null, say: (t) => { c.lines.push(t); return say(t); } }; return c; };

@@ -150,7 +150,12 @@ export interface ScreenSource {
 }
 
 /** the first run's store row adding its connector in the chat, the one add Settings › Connectors runs (its inputs, its review, the install,
-    a sign-in it needs): its cards go to `show`; `choose` asks which way when it has several. Absent: the connector is not offered */
-export type AddConnector = (id: string, steps: ConnectorSteps) => Promise<{ state: 'added' | 'cancelled'; /** added, its sign-in put off */ signin?: boolean }>;
+    a sign-in it needs) for each bot `ready` gives (a bot uses only its own profile's connectors); `choose` asks which way. Absent: not offered */
+export type AddConnector = (id: string, steps: ConnectorSteps) => Promise<ConnectorEnd>;
+/** how that add ended: cancelled, or installed and tested (`signin`: its sign-in put off; `broken`: it did not connect, why in a sentence) */
+export type ConnectorEnd = { state: 'added' | 'cancelled'; signin?: boolean; broken?: string };
+/** the collection's connector `id` as the bots of `to` have it, by the test Settings › Connectors runs; null while one of them lacks it */
+export type ConnectorInstalled = (id: string, to: readonly string[]) => Promise<Omit<ConnectorEnd, 'state'> | null>;
 /** where that add shows its cards, and how it asks which way to run */
-export interface ConnectorSteps { show(...kids: Node[]): void; choose(ways: ReadonlyArray<{ label: string; value: string; desc: string }>): Promise<string | null>; /** a way is chosen and the add runs */ start?(): void }
+export interface ConnectorSteps { show(...kids: Node[]): void; choose(ways: ReadonlyArray<{ label: string; value: string; desc: string }>): Promise<string | null>; /** a way is chosen and the add runs */ start?(): void;
+  /** the bots it goes to, by id, once they are made (at once when they are); rejects with a sentence when they will not be */ ready(): Promise<readonly string[]> }

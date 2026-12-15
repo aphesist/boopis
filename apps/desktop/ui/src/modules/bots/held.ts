@@ -145,7 +145,7 @@ export function mountHeld(box: HTMLElement, b: Bot, bots: () => readonly Bot[], 
     const hadFocus = box.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-plan-hash], [data-parked]')?.getAttribute('data-plan-hash') ?? null : null;
     const nodes: HTMLElement[] = [];
     ACTS.clear();
-    for (const p of followed(PLANS).filter((x) => x.bot === b.id && !firstRunPlan(x.hash) && !(x.retryOf && firstRunPlan(x.retryOf)) && !(x.undoes && firstRunPlan(x.undoes)) && !aboutGone(x, bots()))) {   /* answered in the first run's thread */
+    for (const p of followed(PLANS).filter((x) => x.bot === b.id && !firstRunPlan(x.hash) && !(x.retryOf && firstRunPlan(x.retryOf)) && !aboutGone(x, bots()))) {   /* answered in the first run's thread */
       const view = PLAN_VIEW.get(p.hash) ?? {};
       const set = (patch: PlanView): void => { PLAN_VIEW.set(p.hash, { ...(PLAN_VIEW.get(p.hash) ?? {}), ...patch }); draw(); };
       const run = (job: Promise<TeamPlan> | undefined, ok: string): void => {

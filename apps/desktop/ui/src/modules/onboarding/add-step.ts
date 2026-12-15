@@ -1,22 +1,88 @@
-/* The store row's Add in the first run's chat (the add Settings › Connectors runs, host/connector-add.ts): its cards under the row's exchange,
-   never the Settings sheet; which way to run asked as the chat asks (a card whose lines read whole), the row adding only while it runs. */
+/* The store row's Add in the first run's chat (host/connector-add.ts): its cards under the row's exchange, the way to run asked as the chat
+   asks, the row adding only while it runs; it goes to the bots the row names (each uses only its own profile's connectors), once made. */
 import { kit } from '@boopis/ui';
-import type { AddConnector } from '../../data/places';
+import { data } from '../../data';
+import type { OnboardingSource } from '../../data';
+import { S, savePast, undoable, type Past, type State } from './chat-state';
+import type { AddConnector, ConnectorEnd } from '../../data/places';
+import { ledger } from './ledger';
 import { reveal } from './thread-view';
 
-export type AddEnd = { state: 'idle' | 'added' | 'signin' | 'failed'; why: string };
-/** run the add for `id`: `started` once a way is chosen and the add runs (the row says adding), `done` with how it ended */
-export function addInChat(add: AddConnector, id: string, name: string, after: HTMLElement, started: () => void, done: (end: AddEnd) => void): void {
+type Offer = NonNullable<Past['connector']>;
+/** an add is running (its cards out, or it waits for its bots): the chat opened again never starts a second one */
+let running = false;
+/** the row drawn again where the chat shows it now (the chat that started the add may have closed since) */
+let rowDrawn: (() => void) | null = null;
+/** the row drawn with `fn` from now on, until the off it gives (the chat leaving: an add whose cards were not answered is put down) */
+export function drawRowWith(fn: () => void): () => void {
+  rowDrawn = fn;
+  return () => { if (rowDrawn !== fn) return; rowDrawn = null; if (running && !confirmed) { running = false; S.conn = { state: 'idle', why: '' }; } };
+}
+/** the add's review was answered (it installs, or waits for its bots to) */
+let confirmed = false;
+/** the bots of `names` that are made, by id ("kai" is the bot whose id or name is kai) */
+function madeIds(names: readonly string[]): string[] {
+  const all = data().bots.snapshot().bots, key = (s: string): string => s.toLowerCase();
+  return names.flatMap((n) => all.filter((b) => key(b.id) === key(n) || key(b.name) === key(n)).slice(0, 1).map((b) => b.id));
+}
+/** whether the row can add: its bots are made, or the part that makes them still runs */
+export const addable = (o: Offer): boolean => !!o.bots?.length && (madeIds(o.bots).length === o.bots.length || ledger().bots === 'todo');
+/** the bots of the row by id once they are made and their build is over (its writes to their profiles done); rejects once the part ended
+    without them */
+function madeAll(o: Offer): Promise<readonly string[]> {
+  const names = o.bots ?? [];
+  return new Promise((ok, no) => {
+    const look = (): boolean => {
+      const ids = madeIds(names);
+      if (ids.length === names.length && !S.building) { ok(ids); return true; }
+      if (ledger().bots === 'todo') return false;
+      no(new Error(names.join(' and ') + (names.length > 1 ? ' were' : ' was') + ' not made')); return true;   /* "Could not add it: kai was not made." */
+    };
+    if (look()) return;
+    S.conn = { state: 'waiting', why: '' }; rowDrawn?.();
+    const t = window.setInterval(() => { if (look()) window.clearInterval(t); }, 400);
+  });
+}
+const endOf = (r: Omit<ConnectorEnd, 'state'>): State['conn'] => (r.signin ? { state: 'signin', why: '' } : r.broken ? { state: 'broken', why: r.broken } : { state: 'added', why: '' });
+/** run the add for the row's connector: its cards after `after`, the row adding while it runs, waiting while its bots are not made yet */
+export function addInChat(add: AddConnector, o: Offer, after: HTMLElement): void {
+  if (running || !addable(o)) return;
+  running = true; confirmed = false;
   const flow = document.createElement('div'); flow.className = 'hx-ob__flow'; after.after(flow);
   const show = (...kids: Node[]): void => { flow.replaceChildren(...kids); kit.wire(flow); requestAnimationFrame(() => { reveal(flow); }); };
   const choose = (ways: ReadonlyArray<{ label: string; value: string; desc: string }>): Promise<string | null> => new Promise((pick) => {
     /* each way a two-line OptionRow, its meaning never cut (the kit's Menu cuts a description at the row's end) */
-    const rows = '<div role="group" aria-label="Ways to run ' + name.replace(/[<>&"]/g, '') + '">' + ways.map((w) => kit.html.optionRow({ label: w.label, meaning: w.desc, value: w.value, attrs: { tabindex: '0' } })).join('') + '</div>';
-    const card = kit.askCard({ variant: 'form', state: 'asked', who: 'Add ' + name, ask: 'Which way should ' + name + ' run?', word: { text: '' }, fields: rows, answers: [{ label: 'Not now', value: '' }] });
+    const rows = '<div role="group" aria-label="Ways to run ' + o.name.replace(/[<>&"]/g, '') + '">' + ways.map((w) => kit.html.optionRow({ label: w.label, meaning: w.desc, value: w.value, attrs: { tabindex: '0' } })).join('') + '</div>';
+    const card = kit.askCard({ variant: 'form', state: 'asked', who: 'Add ' + o.name, ask: 'Which way should ' + o.name + ' run?', word: { text: '' }, fields: rows, answers: [{ label: 'Not now', value: '' }] });
     card.addEventListener('click', (e) => { const t = e.target as Element, row = t.closest<HTMLElement>('[data-kit~="OptionRow"]'), no = t.closest('.k7-ask__answers [data-value=""]'); if (row) pick(row.dataset['value'] ?? null); else if (no) pick(null); });
     show(card);
   });
-  void add(id, { show, choose, start: started }).then((r) => { done({ state: r.state === 'cancelled' ? 'idle' : r.signin ? 'signin' : 'added', why: '' }); },
-    (err: unknown) => { done({ state: 'failed', why: 'Could not add it: ' + (err instanceof Error ? err.message : 'that did not work').replace(/[.\s]+$/, '') + '.' }); })
+  const end = (k: State['conn']): void => { running = false; S.conn = k; savePast(); rowDrawn?.(); };
+  const start = (): void => { S.conn = { state: 'busy', why: '' }; rowDrawn?.(); };
+  void add(o.id, { show, choose, start, ready: () => { confirmed = true; return madeAll(o); } }).then((r) => { end(r.state === 'cancelled' ? { state: 'idle', why: '' } : endOf(r)); },
+    (err: unknown) => { end({ state: 'failed', why: 'Could not add it: ' + (err instanceof Error ? err.message : 'that did not work').replace(/[.\s]+$/, '') + '.' }); })
     .finally(() => { flow.remove(); });
+}
+
+/** the kept thread against what is there now, as the chat mounts: the store row's end state (as its bots have it now; not there: offered
+    again) and each receipt's Undo (only while its plan stands undone-able). True when anything it shows changed */
+export async function checkKept(src: OnboardingSource): Promise<boolean> {
+  let changed = false;
+  const offer = S.past.find((p) => p.connector)?.connector;
+  if (offer && !running) {
+    const ids = madeIds(offer.bots ?? []), all = !!offer.bots?.length && ids.length === offer.bots.length;
+    const there = all ? await src.installed?.(offer.id, ids).catch(() => undefined) : null;
+    const was = S.conn.state === 'busy' || S.conn.state === 'waiting' ? 'idle' : S.conn.state;   /* an add the chat left before it ended */
+    const next: State['conn'] = there === undefined ? { state: was, why: S.conn.why } : there === null ? { state: 'idle', why: '' } : endOf(there);
+    if (next.state !== S.conn.state || next.why !== S.conn.why) { S.conn = next; changed = true; savePast(); }
+  }
+  const built = S.past.flatMap((p) => (p.sys && p.hash ? [p.hash] : []));
+  if (built.length && data().teamPlans) {
+    const list = await data().teamPlans?.list().catch(() => [] as never[]) ?? [];
+    for (const h of built) {
+      const can = list.some((p) => p.hash === h && p.state === 'applied') && !list.some((p) => p.undoes === h && p.state !== 'rejected' && p.state !== 'expired');
+      if (can !== undoable.has(h)) { if (can) undoable.add(h); else undoable.delete(h); changed = true; }
+    }
+  }
+  return changed;
 }
