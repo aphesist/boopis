@@ -34,6 +34,8 @@ export interface Place {
   needs?: string;
   /** a computer of yours, paired by a code: it takes the bots' tools only (the engine stays here) */
   yours?: boolean;
+  /** a server added and not set up or joined yet (its first connection stopped): never offered, listed so it can be removed */
+  unfinished?: boolean;
   /** a computer of yours: its SSH port answers now; whether this computer can wake it from here (itself, or through an awake computer paired with it); `awake`, `asleep` (can be woken from here) or `off` */
   awake?: boolean; canWake?: boolean; power?: 'awake' | 'asleep' | 'off';
   /** when it was paired (RFC 3339) */

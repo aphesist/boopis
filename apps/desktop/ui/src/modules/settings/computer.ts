@@ -8,18 +8,19 @@ import { actionsHTML, buttonHTML, esc, openSelect, said, section, switchHTML } f
 import { fill } from './page';
 import { openAddServer } from './computer-setup';
 import { changeDefault } from './computer-move';
+import { askRemove } from './computer-remove';
 import { openLend, openPair } from './computer-pair-flow';
 import { awakeRow, wakeNote } from './computer-awake';
 
 const box = (ps: readonly Place[]): Place | undefined => ps.find((p) => p.kind === 'container');
 const here = (ps: readonly Place[]): Place | undefined => ps.find((p) => p.kind === 'here');
-const servers = (ps: readonly Place[]): Place[] => ps.filter((p) => p.engine);
+const servers = (ps: readonly Place[]): Place[] => ps.filter((p) => p.engine || p.unfinished);
 const yours = (ps: readonly Place[]): Place[] => ps.filter((p) => p.yours);
 /** what this computer's own lend screen last said (read when the section is drawn, and after the person changes it) */
 let lendNow: LendState | null = null;
 /** the computers of yours being woken now, and those that did not wake (their rows say so until the next try) */
 const waking = { on: new Set<string>(), failed: new Set<string>() };
-const usable = (p: Place): boolean => !p.hidden && !p.engine && (p.kind === 'container' ? ['ready', 'download', 'downloading'].includes(p.state) : p.state === 'ok');
+const usable = (p: Place): boolean => !p.hidden && !p.engine && !p.unfinished && (p.kind === 'container' ? ['ready', 'download', 'downloading'].includes(p.state) : p.state === 'ok');
 const tint = (label: string, act: string): string => actionsHTML(buttonHTML(label, { attrs: { 'data-computer': act } }));
 
 /** where new bots work, in words: "This computer, a container for each bot" for the container */
@@ -31,6 +32,8 @@ export function defaultWords(ps: readonly Place[]): string {
 /** a server that runs the engine: its name, always on (or "Not answering"); a server boopis set up gets Install or Update for boopis there; each can be removed */
 export function serverRow(p: Place): RowOpts {
   const btn = (label: string, what: string, ghost = false): string => buttonHTML(label, { ...(ghost ? { variant: 'ghost' as const } : {}), attrs: { 'data-computer': what, 'data-server': p.id } });
+  /* one whose first connection stopped is not a place yet: its name and Remove (adding it again finishes it) */
+  if (p.unfinished) return { label: p.label, control: actionsHTML(btn('Remove', 'remove', true)) };
   const sub = p.state === 'failed' ? 'Not answering' : 'Always on';
   const first = p.setUp && (p.needs === 'install' || p.needs === 'update') ? btn(p.needs === 'install' ? 'Install' : 'Update', p.needs) : '';
   return { label: p.label, sub, control: actionsHTML(first + btn('Remove', 'remove', true)) };
@@ -86,7 +89,7 @@ function wire(sec: HTMLElement, src: PlacesSource): void {
     else if (kind === 'yours') openPair(src);
     else if (kind === 'remove') {
       const place = src.list.get().find((p) => p.id === act.dataset['server']);
-      if (place) void src.remove(place.id, false).then((reached) => { if (!reached) kit.notify(place.label + ' was removed, but it couldn\'t be reached to undo boopis\'s changes.'); }).catch(fail);
+      if (place) askRemove(src, place, () => { renderComputer(sec, src); });
     }
     else if (kind === 'install' || kind === 'update') {
       const place = src.list.get().find((p) => p.id === act.dataset['server']);

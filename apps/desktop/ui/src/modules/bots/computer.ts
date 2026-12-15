@@ -6,7 +6,7 @@ import type { Bot, BotPlace, Place } from '../../data';
 import { esc } from '../settings/rows';
 import { kitEl, errorOf, fieldOf, sayError, sectionOf, setMeta } from './settings';
 
-const menuable = (p: Place): boolean => !p.engine && (p.kind === 'container' ? ['ready', 'download', 'downloading'].includes(p.state) : p.kind === 'here' ? true : p.state === 'ok');
+const menuable = (p: Place): boolean => !p.engine && !p.unfinished && (p.kind === 'container' ? ['ready', 'download', 'downloading'].includes(p.state) : p.kind === 'here' ? true : p.state === 'ok');
 const named = (ps: readonly Place[], id: string): string => ps.find((p) => p.id === id)?.label ?? id;
 /** the default's words in the field: "This computer" for the container, whatever its name for a server */
 const where = (ps: readonly Place[], id: string): string => named(ps, id);
