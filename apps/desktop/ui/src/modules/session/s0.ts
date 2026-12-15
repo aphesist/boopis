@@ -110,7 +110,7 @@ type FirstRunAct = 'careful' | 'pick' | 'suggest' | 'bots' | 'later' | 'pickup' 
 /** O-S04's three ways to start, as the board writes them */
 export const FIRST_ASKS: readonly string[] = ['Explain how this project is laid out', 'Find and fix one failing test', 'Review the last 3 commits'];
 /** the first run's step on the canvas: its heading, the launch row's first selectors, and what follows them (ob3-screens.js careful, ready, handoff) */
-function firstRunHTML(v: LaunchView, sel: (o: Parameters<typeof kit.html.selectorItem>[0], act0: string) => string): { hello: string; lede?: string; row: string; after: string } | null {
+function firstRunHTML(v: LaunchView): { hello: string; lede?: string; row: string; after: string } | null {
   const f = v.firstRun;
   const next = f?.step === 'careful' ? progressHTML(BEATS.length) : '';   /* the walk's quiet progress */
   if (f?.step === 'tour') return beatHTML(f.beat ?? 0, v.model, v.careful);
@@ -120,13 +120,10 @@ function firstRunHTML(v: LaunchView, sel: (o: Parameters<typeof kit.html.selecto
     return { hello: 'Pick up where we left off?', ...(f.lede ? { lede: f.lede } : {}), row: '', after: '<div class="ss-new__resume">' + (f.lines?.length ? receipts(f.lines) : '') + '<div class="ss-new__pair">' + b('Pick up', 'pickup', 'primary') + b('Start again', 'again') + '</div>' + b('Finish later', 'finish', 'ghost') + '</div>' };
   }
   if (!f) return null;
-  const folder = v.folder === null ? '' : sel({ label: 'Folder', value: v.folder, icon: 'folder' }, 'folder');   /* the walk goes on with no folder */
-  const work = v.worktree ? sel({ label: 'Workspace', value: 'New worktree', icon: 'fork' }, 'worktree') : '';
-  const model = v.model === null ? '' : sel({ label: 'Model', value: shortName(v.model) || v.model, leadHTML: markHTML(v.model, { size: 14, label: false }) }, 'model');
   if (f.step === 'careful') {
     const rows = CAREFUL_STEPS.map((st) => kit.html.optionRow({ variant: 'question', label: CAREFUL[st].name, meaning: CAREFUL[st].meaning, chosen: st === v.careful, value: st, ...(st === DEFAULT_CAREFUL ? { tag: 'recommended' } : {}), attrs: { role: 'radio', 'data-first-careful': st } })).join('');
     return {
-      hello: 'How careful should sessions be?', row: folder + work + model,
+      hello: 'How careful should sessions be?', row: '',   /* the chips were the walk's last beat; a short window keeps the card whole */
       after: kit.html.block({ body: '<div class="ss-new__rows" role="radiogroup" aria-label="How careful">' + rows + '</div><div class="ss-new__foot">' + kit.html.button({ label: 'Use ' + CAREFUL[v.careful].name, variant: 'primary', size: 28, attrs: { 'data-first': 'careful', 'data-value': v.careful } }) + '<span class="k7-type-xs ss-new__note">Change it in Settings, Sessions</span></div>', attrs: { 'data-first-q': 'careful' } }) + next +
         (f.why ? '<p class="k7-type-xs ss-new__note" role="status" data-first-why>' + esc(f.why) + '</p>' : '')   /* this folder's launch could not take it: the host's words */
     };
@@ -151,7 +148,7 @@ export function launchCanvas(v: LaunchView, act: LaunchActions): HTMLElement {
   if (v.firstRun?.step === 'tour') c.setAttribute('data-tour', BEATS[v.firstRun.beat ?? 0]?.at ?? 'centre');   /* where the mark stands for this beat */
   c.setAttribute('data-kit-part', 'NewSession');
   const sel = (o: Parameters<typeof kit.html.selectorItem>[0], act0: string): string => kit.html.selectorItem({ variant: 'launch', ...o, attrs: { 'data-launch': act0, ...(o.attrs ?? {}) } });
-  const first = firstRunHTML(v, sel);
+  const first = firstRunHTML(v);
   const hello = '<p class="k7-type-2xl ss-new__h">' + (first ? esc(first.hello) : v.folder === null ? NO_FOLDER : 'What’s next for ' + esc(v.folder) + '?') + '</p>' +
     (first?.lede ? '<p class="k7-type-s ss-new__say">' + esc(first.lede) + '</p>' : '');
   const full = v.folder === null

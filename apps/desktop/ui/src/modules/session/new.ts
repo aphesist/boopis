@@ -181,7 +181,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   let drawnStep: string | null = null;
   const text = (): HTMLElement | null => composerSlot.querySelector<HTMLElement>('.k7-composer__text');
   function drawComposer(v: LaunchView): void {
-    const ph = v.folder === null ? 'Add a folder to start' : v.model === null ? 'Choose a model to start' : v.firstRun?.step === 'careful' ? 'Pick how careful first' : 'What should change?' + (triggerHint() ? ' ' + triggerHint() : '');
+    const ph = v.firstRun ? 'What should change?' : v.folder === null ? 'Add a folder to start' : v.model === null ? 'Choose a model to start' : 'What should change?' + (triggerHint() ? ' ' + triggerHint() : '');
     const keep = v.firstRun ? '' : text()?.textContent ?? data().sessions.draft();   /* nothing of the walk's example is kept */
     const hints = { hint: HINT, hintEnd: HINT_END };
     composerSlot.replaceChildren(kit.composer({ kind: 'session', placeholder: ph, label: 'Message', ...hints, voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(keep ? { text: keep } : {}) }));
