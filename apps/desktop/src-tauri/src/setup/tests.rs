@@ -39,6 +39,8 @@ struct Fake {
     owners: Mutex<Vec<crate::hermes::GatewayOwner>>,
     /// Who runs the gateway otherwise (this run, unless a test says).
     owner: Mutex<crate::hermes::GatewayOwner>,
+    /// Whether the channels serve the gateway: `false` for one an earlier run left up, until it is stopped.
+    admitted: Mutex<bool>,
     /// How many of the next restarts fail (the gateway does not come up).
     restart_failures: Mutex<u32>,
     /// What Hermes says about the free tier: the status before a claim, and after it.
@@ -146,6 +148,7 @@ impl Fake {
             busy_stops: Mutex::new(0),
             owners: Mutex::new(Vec::new()),
             owner: Mutex::new(crate::hermes::GatewayOwner::ThisRun),
+            admitted: Mutex::new(true),
             restart_failures: Mutex::new(0),
             free: Mutex::new(FreeScript::default()),
             catalogue: Mutex::new(Vec::new()),
@@ -253,6 +256,9 @@ impl HermesOps for Fake {
             .unwrap()
             .push(format!("stop:{}", self.plugin_marks()));
         Ok(!*self.stays_up.lock().unwrap())
+    }
+    async fn gateway_admitted(&self) -> bool {
+        *self.admitted.lock().unwrap()
     }
     async fn start_gateway(&self) -> Result<()> {
         self.gateway
@@ -871,58 +877,6 @@ async fn an_earlier_sessions_gateway_proven_boopiss_is_updated_once_idle() {
             "start:V = 'new'"
         ],
         "no stop while a bot worked; then stopped without `--yes`, swapped, started"
-    );
-}
-
-/// The release smoke's case, and `--engine existing`: the update never stops a gateway boopis did not start. It says so,
-/// leaves the gateway and its files as they are, and keeps looking.
-#[tokio::test]
-async fn a_gateway_boopis_did_not_start_is_never_stopped() {
-    let r = rig(main_provider());
-    finished(&r).await;
-    std::fs::write(
-        r.bundle.plugin_dir.as_ref().unwrap().join("__init__.py"),
-        "V = 'new'\n",
-    )
-    .unwrap();
-    *r.fake.owner.lock().unwrap() = crate::hermes::GatewayOwner::Other;
-    let gate = crate::endpoint::Gate::default();
-    let watch = gate.clone();
-    let said = Mutex::new(Vec::new());
-    let waits = super::update::Waits {
-        every: std::time::Duration::from_millis(1),
-        longest: std::time::Duration::from_millis(30),
-    };
-    let notice = r
-        .setup()
-        .update(gate.close(), waits, &|n| {
-            said.lock().unwrap().push((n, watch.is_open()));
-        })
-        .await;
-    assert_eq!(
-        *said.lock().unwrap(),
-        [(
-            super::update::Notice::Waiting(super::update::NOT_OURS_LINE.into()),
-            true
-        )],
-        "said plainly, with the app's links free to use the engine that runs"
-    );
-    assert_eq!(
-        notice,
-        Some(super::update::Notice::Later(
-            super::update::NOT_OURS_LATER_LINE.into()
-        ))
-    );
-    assert!(
-        r.fake.gateway.lock().unwrap().is_empty(),
-        "never stopped, never started, its work never even looked at: {:?}",
-        r.fake.gateway.lock().unwrap()
-    );
-    assert_eq!(r.fake.plugin_marks(), "", "its files are as they were");
-    assert!(gate.is_open());
-    assert!(
-        r.setup().assess().await.unwrap().1,
-        "the next start tries again"
     );
 }
 
@@ -4100,6 +4054,7 @@ async fn a_bad_answer_to_the_openai_key_form_is_invalid() {
 }
 
 mod programs;
+mod refused;
 
 // ---------------------------------------------------------------- the hub: connect many, continue; do it later
 

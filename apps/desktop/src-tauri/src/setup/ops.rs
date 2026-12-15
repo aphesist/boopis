@@ -70,6 +70,11 @@ pub trait HermesOps: Send + Sync {
     async fn stop_gateway_when_idle(&self) -> Result<Stop>;
     /// Who runs the gateway now: nobody, this run of the app, or anyone else (`Supervisor::gateway_owner`).
     async fn gateway_owner(&self) -> crate::hermes::GatewayOwner;
+    /// Whether the channels serve the gateway that runs (`Supervisor::gateway_admitted`): not one an earlier run left up.
+    /// `true` when nothing a restart could change.
+    async fn gateway_admitted(&self) -> bool {
+        true
+    }
     /// Restart the gateway so it reads a key saved since it started, but only when no turn is running (ending one is never silent).
     /// `true` when it restarted, `false` when it was left running (a turn is live) or this double does not restart.
     ///
@@ -239,6 +244,10 @@ impl HermesOps for CliOps {
 
     async fn gateway_owner(&self) -> crate::hermes::GatewayOwner {
         self.sup.gateway_owner(&self.home).await
+    }
+
+    async fn gateway_admitted(&self) -> bool {
+        self.sup.gateway_admitted(&self.home).await
     }
 
     async fn stop_gateway_when_idle(&self) -> Result<Stop> {
