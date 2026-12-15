@@ -138,8 +138,9 @@ boopis says hi, then gets its engine ready: it unpacks the engine it carries int
    - **Your ChatGPT subscription.** Sign in on OpenAI's own page with a code. The tokens go to your keychain, and boopis renews them.
    - **Your own keys.** A key goes to your keychain and reaches the engine from there, never through a config file or the chat.
    - **Free models.** Nous's free tier needs no key and no sign-up; OpenRouter's free models need an OpenRouter key. Their limits are theirs.
-2. **Sessions, if you code.** Add a folder, choose where changes go and how careful boopis is.
-3. **Meet boopis.** The main bot greets you in its own chat, asks what you want help with and where bots should work, and proposes a starter team. You read the plan and hold to approve it.
+2. **Try it.** boopis reads a draft in front of you and marks what it would otherwise ask you later. Open a mark, pick a reading, then keep the reading on or turn it off. With no model connected yet, it shows a recorded example and says so.
+3. **Sessions, if you code.** Add a folder, choose where changes go and how careful boopis is.
+4. **Meet boopis.** The main bot greets you in its own chat, asks what you want help with and where bots should work, and proposes a starter team. You read the plan and hold to approve it.
 
 Already run the engine yourself? Start with `boopis --engine existing`; [`docs/ENGINE.md`](docs/ENGINE.md) has the details.
 
