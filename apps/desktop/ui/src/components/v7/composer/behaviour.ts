@@ -169,7 +169,8 @@ export function composerMarks(c: HTMLElement, find: (text: string) => readonly C
     have.forEach((el, i) => { const w = want[i] as ComposerMark; el.setAttribute('data-mark', w.chosen ? 'chosen' : 'shown'); if (w.kind) el.setAttribute('data-ff', w.kind); });
     return;
   }
-  const caret = caretAt(t);
+  /* the caret is put back only while the text has the focus: a selection set in an editable text takes the focus there (Esc left) */
+  const caret = t.contains(document.activeElement) ? caretAt(t) : -1;
   for (const el of have) el.replaceWith(...el.childNodes);
   t.normalize();
   for (const w of [...want].reverse()) {

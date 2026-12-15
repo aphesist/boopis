@@ -1,6 +1,6 @@
 /* The session composer reads its draft (feedforward, reading.ts): marks after a pause, the line's hints, a mark's menu, and the
    readings that travel with the message; nothing when Settings turned it off. */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { store } from '../../data/store';
@@ -75,6 +75,44 @@ describe('the composer reads the draft (feedforward)', () => {
       readings: [{ id: 'm1', text: 'ship it', kind: 'ambiguous', reading: 'When done', value: 'push', label: 'push to main', source: 'user' }],
       assumptions: [{ id: 'x1', text: 'the tests run first' }]
     });
+  });
+
+  it('Escape with marks and no menu leaves (the shell decides); with a mark menu open it closes the menu first; marks never take the focus back', async () => {
+    const reads: ReadRequest[] = [];
+    let late: ((r: ReadResult) => void) | null = null;
+    const slow = reader(reads);
+    boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent()], { feedforward: { read: (req) => { if (reads.length) return new Promise((r) => { reads.push(req); late = r; }); return slow.read(req); } } });
+    const seen: boolean[] = [];
+    const shell = (e: KeyboardEvent): void => { if (e.key === 'Escape') seen.push(e.defaultPrevented); };
+    addEventListener('keydown', shell);
+    try {
+      const esc = (at: HTMLElement): void => { at.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
+      const t = q('.ss-composer .k7-composer__text');
+      type(DRAFT); t.focus();
+      await wait(700);
+      expect(root.querySelector('.ss-composer .k7-mark[data-ff]')).toBeTruthy();
+      esc(t);
+      expect(seen).toEqual([false]);   /* the composer keeps nothing: the shell's Escape leaves for the conversation */
+      q('.ss-composer .k7-mark[data-ff]').click();
+      const menus = document.querySelectorAll<HTMLElement>('.k7-menu[data-floating]');
+      esc(menus[menus.length - 1] as HTMLElement);
+      await wait(200);
+      expect(document.querySelector('.k7-menu[data-floating]')).toBeNull();
+      expect(seen).toEqual([false]);   /* the first Escape was the menu's */
+      type(DRAFT + 'today ');   /* a read that lands after the focus left draws its marks without putting the caret back */
+      const turn = document.createElement('button'); document.body.append(turn); turn.focus();
+      const put = vi.spyOn(Selection.prototype, 'addRange');
+      await wait(700);
+      expect(late).not.toBeNull();
+      const words = [...t.childNodes].find((n) => n.nodeType === Node.TEXT_NODE) ?? null;
+      getSelection()?.collapse(words, 3);   /* the caret stays in the text when the focus leaves; set in an editable text, it takes the focus (Chromium) */
+      (late as unknown as (r: ReadResult) => void)({ rev: reads[reads.length - 1]?.rev ?? 0, stale: false, level: null, assumptions: [], marks: [{ id: 'm2', at: 0, text: 'refactor', kind: 'ambiguous', reading: 'Read as', question: '?', options: [], guess: '', free: false }] });
+      await wait(60);
+      expect(root.querySelectorAll('.ss-composer .k7-mark[data-ff]').length).toBeGreaterThan(0);
+      expect(put).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(turn);
+      put.mockRestore();
+    } finally { removeEventListener('keydown', shell); }
   });
 
   it('reads nothing when Settings turned it off', async () => {
