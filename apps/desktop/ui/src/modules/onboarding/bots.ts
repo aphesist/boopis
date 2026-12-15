@@ -216,7 +216,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
       const named = (p.result?.done ?? []).flatMap((d) => (d.kind === 'create_bot' && d.state === 'made' && d.name ? [d.name] : []));
       S.made = named.length ? named : born;
       S.built = 'Built at ' + hhmm(botsClock.now()) + ': ' + (p.result?.summary || p.report || p.title);
-      void landedAll().then(() => { S.building = false; void draw(); });   /* the receipts come once the last newborn has landed, never under it */
+      void Promise.all([landedAll(), data().places?.refresh().catch(() => undefined)]).then(() => { S.building = false; void draw(); });   /* after the last newborn landed, with where they work as the host says now */
     }, (err: unknown) => { S.building = false; S.error = reasonOf(err, 'hx.team.plan'); void draw(); });
   };
   let seen = new Set<string>(), pairing: ReturnType<typeof openPair> | null = null;
