@@ -70,6 +70,10 @@ describe('story: SetupPage', () => {
     const unknown = put(kit.setupPage({ title: 'x', status: { text: 'Getting boopis ready', progress: null } }));
     expect(unknown.querySelector('.k7-progress'), 'nothing known yet: the words only, no bar running').toBeNull();
     expect(unknown.querySelector('.k7-setup__figure'), 'and no figure').toBeNull();
+    const working = put(kit.setupPage({ title: 'x', status: { text: 'Starting boopis’s engine', working: true } }));
+    const line = working.querySelector('#k7-setup-working');
+    expect([line?.getAttribute('data-kit'), line?.getAttribute('data-kind'), line?.hasAttribute('data-working'), line?.textContent], 'nothing measures: the words work, as a system StatusLine').toEqual(['StatusLine', 'system', true, 'Starting boopis’s engine']);
+    expect(working.querySelector('.k7-progress'), 'and still no bar').toBeNull();
     expect(put(kit.setupPage({ title: 'x', status: { text: 'Checking' } })).querySelector('.k7-progress'), 'no progress given: no bar').toBeNull();
   });
   it('the mark is alive: it follows the pointer and turns happy at the actions', () => {

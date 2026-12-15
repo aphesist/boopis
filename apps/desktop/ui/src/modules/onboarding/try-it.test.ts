@@ -131,7 +131,7 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
   });
   it('the recording: its first mark draws in as the writing reaches it; nothing is open or focused by itself; the first mark offers its readings, and another changes "Will assume"; a pick on "ship it" asks in place, the composer staying', async () => {
     await toTry(() => Promise.resolve({ model: false, read: (req) => Promise.resolve(answer(req)) }));
-    await tick(START_MS + TYPE_MS * 30 + 900);
+    await tick(START_MS + TYPE_MS * 30 + 700);
     expect(text().textContent?.length, 'still writing').toBeLessThan(TRY_DRAFT.length);
     expect(marks().map((m) => m[0]), 'the first mark, as the writing reached it').toEqual(['the billing helpers']);
     expect(document.querySelector('[data-fr-try] [data-mark-new]'), 'it draws in').not.toBeNull();
@@ -208,18 +208,38 @@ describe('scene: Try it, live', { timeout: 20000 }, () => {
   });
   it('a read that fails after the writing: the words stay, the recording\'s marks come in under them in place with its one line, and nothing is written again', async () => {
     const w = watchText();
-    await toTry(() => Promise.resolve({ model: true, answering: ASKING, read: () => later(5000, () => Promise.reject(new Error('timed out'))) }));
+    await toTry(() => Promise.resolve({ model: true, answering: ASKING, read: () => later(6000, () => Promise.reject(new Error('timed out'))) }));
     await tick(DECIDE_MS + START_MS + TYPE_MS * (TRY_DRAFT.length + 2) + 200);
     const composer = document.querySelector('[data-fr-try]');
     expect(text().textContent).toBe(TRY_DRAFT + ' ');
     expect(document.querySelector('[data-fr-recorded]'), 'not before it failed').toBeNull();
-    await tick(2500); w.stop();
+    await tick(3000); w.stop();
     expect(document.querySelector('[data-fr-recorded]')?.textContent).toContain('boopis could not read just now and shows a recorded example.');
     expect(document.querySelector('[data-fr-try]'), 'the same composer, in place').toBe(composer);
     expect(grewOnly(w.lengths), 'never written twice').toBe(true);
     expect(marks().map((m) => m[0])).toEqual(['the billing helpers', 'ship it']);
     expect(text().getAttribute('contenteditable'), 'the recording is not edited').toBe('false');
     expect(title()).toBe('One thing boopis does differently');
+  });
+  it('a reading answered offers the way on: "Continue" (primary) in place of "Skip the example", unfocused, and it asks the question in place; Enter sends nothing', async () => {
+    await toTry(() => Promise.resolve({ model: false, read: (req) => Promise.resolve(answer(req)) }));
+    await settle();
+    const acts = (): string[] => [...document.querySelectorAll('.k7-setup__acts [data-setup]')].map((b) => b.getAttribute('data-setup') ?? '');
+    expect(acts(), 'before an answer, the way out').toEqual(['skip-try']);
+    const box = document.querySelector('.k7-setup__acts')?.getBoundingClientRect();
+    document.querySelector<HTMLElement>('[data-fr-try] .k7-composer__text [data-kit~="Mark"]')!.click(); await tick(50);
+    document.querySelector<HTMLElement>('.k7-menu[data-floating] [data-value="shared"]')!.click(); await flush();
+    expect(acts()).toEqual(['continue']);
+    const go = document.querySelector<HTMLElement>('[data-setup="continue"]')!;
+    expect([go.textContent?.trim(), go.getAttribute('data-variant')]).toEqual(['Continue', 'primary']);
+    expect(document.activeElement === go, 'no focus taken').toBe(false);
+    expect(document.querySelector('.k7-setup__acts')?.getBoundingClientRect().top).toBe(box?.top);
+    text().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await tick(50);
+    expect(text().textContent?.trim(), 'Enter keeps the draft').toBe(TRY_DRAFT);
+    expect(title()).toBe('One thing boopis does differently');
+    go.click(); await flush();
+    expect(title()).toBe('Keep reading your drafts?');
+    expect([...document.querySelectorAll('.k7-setup__acts [data-setup]')].map((b) => b.getAttribute('data-setup'))).toEqual(['keep', 'off']);
   });
   it('a live read that stops working after the first says so', async () => {
     let n = 0;

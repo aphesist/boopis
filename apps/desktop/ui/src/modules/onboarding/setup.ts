@@ -47,9 +47,9 @@ import { allRows, choiceFor, foundRows, keyMeaning, keyTiles, nameOf, planTiles,
 import type { LabTile, ModelRow } from './model';
 import { ledger, markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, setupMark, stampRecord, startParts } from './ledger';
 import { refreshPlanTitle, resumePage, returningPage, type Returning } from './ledger-pages';
-import { askInPlace, keepReading, noteInPlace, recordedRead, tryPage, type TryReader, type TryRead } from './try-it';
+import { askInPlace, keepReading, noteInPlace, recordedRead, tryPage, wayOn, type TryReader, type TryRead } from './try-it';
 import { liveTry, readerWithin, startLive, type LiveTry } from './try-live';
-import { applyPage, faceOf, launchWait, movedInPlace, readyStatus } from './waits';
+import { applyPage, faceOf, movedInPlace, readyStatus } from './waits';
 
 const log = logger('first-run');
 
@@ -146,7 +146,7 @@ type Screen =
 
 /** Shows the first run's setup if the host says it is needed, and resolves when the person is through it (or it was not needed). */
 export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = document.body, opts: FirstRunOptions = {}): Promise<void> {
-  const gone = launchWait(mount, opts.windowControls ?? hostWindowControls()), check = await bridge.check().finally(gone), tryLeft = !opts.autostart && setupMark() === 'started' && (!!opts.later?.has('drafts') || !!opts.reader) && !!savedAnswers().model;
+  const check = await bridge.check(), tryLeft = !opts.autostart && setupMark() === 'started' && (!!opts.later?.has('drafts') || !!opts.reader) && !!savedAnswers().model;
   if (!check.needed && !tryLeft && !opts.returning) return;   /* the host is through, unless Try it was left (O-X01) or this is O-X03 */
   if (!opts.autostart && !opts.returning && setupMark() === 'skipped') return;   /* skipped: the app opens; Settings › General › Getting started runs it again */
   if (opts.returning) stampRecord();   /* O-X03 shows once: from the moment it opens, whatever answers it, the ledger is no longer an older one */
@@ -486,12 +486,12 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
 
     /* ───────── O-P04: Try it (with `drafts`): the plugin's reader on the pre-typed draft, or the recording, said to be one (try-it.ts) ───────── */
     const drawTry = (s: Extract<Screen, { k: 'try' }>): void => { page({ ...tryPage(s.phase === 'ask', s.read, s.read?.state === 'live' ? readBy : ''), skip: skip(), ...(s.phase === 'ask' ? {} : { markState: 'listening' }) });   /* the speaker listens to the draft (O-P04a, b, d), at rest at the question (O-P04c) */ if (live) root.querySelector('[data-fr-live-slot]')?.replaceWith(live.node); };
-    let live: LiveTry | null = null, left = false, readBy = '';   /* Try it: the draft typed into the session composer's reading, live or the recording's */
+    let live: LiveTry | null = null, left = false, readBy = '', goOn: (() => void) | null = null;   /* Try it's composer, live or recorded; goOn: Continue */
     const asked = (me: LiveTry, read: TryRead) => (): void => { if (live === me && screen.k === 'try' && screen.phase === 'open') { screen = { k: 'try', phase: 'ask', read }; const o = tryPage(true, read, read.state === 'live' ? readBy : ''); askInPlace(root, { ...o, skip: skip() }, reduced()); shown = o.title + '|top'; } };
     /* the recording replayed with the same typing and composer, its own readings; its text cannot be edited (section 13's fallback) */
     const recorded = (why: 'none' | 'failed'): void => {
       live?.stop(); const read: TryRead = { state: 'recorded', why };
-      const me: LiveTry = live = liveTry({ recording: true, reduced: reduced(), read: (req) => Promise.resolve(recordedRead(req)), first: () => undefined, picked: () => { asked(me, read)(); } });
+      const me: LiveTry = live = liveTry({ recording: true, reduced: reduced(), read: (req) => Promise.resolve(recordedRead(req)), first: () => undefined, picked: () => { asked(me, read)(); }, touched: () => { goOn = asked(me, read); wayOn(root); } });
       screen = { k: 'try', phase: 'open', read }; draw();
     };
     const startTry = (reader: () => Promise<TryReader | null>): void => {   /* the step exists once the reader says it does (bounded; the model's wait shows meanwhile) */
@@ -499,7 +499,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         if (r === 'late' || !r.model) { recorded(r === 'late' ? 'failed' : 'none'); return; }
         let read: TryRead = { state: 'live' }; const say = (next: TryRead): void => { read = next; if (live !== me || screen.k !== 'try') return; screen = { ...screen, read: next }; if (screen.phase === 'open') noteInPlace(root, next, reduced()); };   /* said in place under the composer */
         const me: LiveTry = live = startLive(r, reduced(), { decided: (how) => { if (how === 'recorded') say({ state: 'recorded', why: 'failed' }); }, failed: () => { say({ state: 'recorded', why: 'failed' }); },
-          picked: () => { asked(me, read)(); }, route: (x) => { readBy = modelMark.called(x.model); }, lost: () => { if (read.state === 'live') say({ state: 'live', lost: true }); } });
+          picked: () => { asked(me, read)(); }, touched: () => { goOn = () => { asked(me, read)(); }; wayOn(root); }, route: (x) => { readBy = modelMark.called(x.model); }, lost: () => { if (read.state === 'live') say({ state: 'live', lost: true }); } });
         screen = { k: 'try', phase: 'open', read }; draw(); });
     };
     const openTry = (): void => { if (opts.reader) startTry(opts.reader); else recorded('none'); };
@@ -509,7 +509,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       let next: SetupStatus;
       try { next = await bridge.advance(answer); } catch (e) { const err = asHostError(e); log.warn('setup step failed', err.code); throw new Error(err.message); }
       status = next;
-      window.setTimeout(() => { screen = { k: 'status', error: '' }; drawStatus(''); }, reduced() ? 0 : 200);
+      screen = { k: 'status', error: '' }; drawStatus('');   /* at once: no fixed beat after the host's answer */
     };
     const run = async (answer: Answer | null): Promise<void> => {
       if (busy) return;
@@ -591,7 +591,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         if (v === 'cancel') { const w = screen.way; stopSignin(); if (w === 'openai.signin') void deps().chatgpt.cancel().catch(() => undefined); else if (providers && catalogueWay(w)?.way.signin?.flow !== 'cli') void providers.signinCancel(w).catch(() => undefined); screen = { k: 'model', mode: foundRows(states).length ? 'found' : 'offer', chosen: null, error: '', busy: false }; void readProviders(false); return; }
       }
       if (screen.k === 'try') {
-        if (v === 'skip-try' || v === 'off' || v === 'keep') { if (v !== 'skip-try') keepReading(v === 'keep'); leave(); return; }
+        if (v === 'continue') { goOn?.(); return; } if (v === 'skip-try' || v === 'off' || v === 'keep') { if (v !== 'skip-try') keepReading(v === 'keep'); leave(); return; }
       }
     });
     /* a key's region (Moonshot, MiniMax): the same lab's other platform; what was typed stays */
