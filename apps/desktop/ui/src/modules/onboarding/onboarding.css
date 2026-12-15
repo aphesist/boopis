@@ -52,6 +52,10 @@
 .hx-ob > :not(.k7-bubble, [data-kit~="Bubble"], .k7-time, .hx-ob__head) + :is(.k7-bubble, [data-kit~="Bubble"])[data-kind="agent"] { margin-top: var(--sp-4); }
 /* your answer, then the bot's first line 16 under it (ob3-screens.js: bsay(…, 'margin-top:16px') after `you`) */
 .hx-ob > [data-kit~="Bubble"][data-kind="user"] + [data-kit~="Bubble"][data-kind="agent"] { margin-top: var(--sp-4); }
+/* the thread keeps every exchange (bots.ts): each one added under the last begins with your answer, a turn's gap under what came before */
+.hx-ob[data-ob-x] > :first-child { margin-top: var(--sp-4); }
+/* the boopis bot at work at the thread's tail, as a bot's chat draws its line (bots.css `.bt-log > .k7-status`) */
+.hx-ob > .k7-status { margin-top: var(--sp-3); }
 /* O-B05's download: the bot at work over its bar and size, as wide as the card (L-onboard-1) */
 .hx-ob__setup { display: flex; flex-direction: column; gap: var(--sp-2); align-self: flex-start; width: min(100%, var(--bubble-max)); margin-top: var(--gap-s); }
 /* the hand-off (O-M8): the boopis bot born where the oo mark stood, over everything until it travels to its chat's head (motion.ts) */

@@ -81,7 +81,9 @@ describe('scene: the boopis bot\'s part', () => {
     expect(box.querySelector('[data-ob="rules"]')).toBeNull();
     expect(box.textContent).not.toContain('approval rules');
     expect(box.textContent).not.toContain('Kept: ');
-    expect(box.querySelector('[data-kit~="Bubble"][data-kind="user"]')?.textContent).toBe('Hold to build this team');
+    const yours = [...box.querySelectorAll('[data-kit~="Bubble"][data-kind="user"]')].map((b) => b.textContent);
+    expect(yours, 'the thread keeps each answer, the hold last').toEqual(['Alex', 'Hold to build this team']);
+    expect(box.querySelector('[data-ob-past="team"]')?.textContent, 'the plan stays in the thread, answered').toContain('Hold to build this team');
     expect(box.textContent, 'O-B08 names the bots the host made').toContain('kai, moss and iris are ready. They’re in your sidebar, under me.');
   });
   it('O-B06 names the goals: one as the board has it, two or three joined by commas alone (their labels hold their own "and")', async () => {
@@ -123,7 +125,9 @@ describe('the team, as the host tells it (ADR-0069)', () => {
     const propose = vi.fn(() => new Promise<string>((_r, j) => { fail = j; }));
     const h = withHost({ propose });
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount();
-    expect(box.querySelector('[data-ob-propose] .k7-status__phrase')?.textContent).toBe('Thinking');
+    expect(box.querySelector('[data-ob-propose] .k7-status__phrase')?.textContent, 'what it does, in plain words, as a bot\'s line at work').toBe('Putting a team together');
+    expect(box.querySelector('[data-ob-propose]')?.hasAttribute('data-working'), 'the line works (its shimmer), as a bot\'s chat draws a run').toBe(true);
+    expect(box.querySelector('[data-ob="team"]'), 'no card stands for the wait').toBeNull();
     h.tell({ state: 'tool', tool: 'Putting the team together', detail: 'kai', attempt: 1 }); await tick();
     expect(box.querySelector('[data-ob-propose] .k7-status__phrase')?.textContent).toBe('Putting the team together · kai');
     fail(new Error('boopis took too long to put a team together. Try again.')); await tick();

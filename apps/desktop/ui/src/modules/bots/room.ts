@@ -29,13 +29,12 @@ import { composeTools, later, mentionChips, micUnavailable, voiceNeedsSetup } fr
 import { followEngine } from '../chat/engine';
 import { outsideDescription, outsideRoomMark } from './outside';
 import { mountHeld } from './held';
-import { boopisAwaited, botsPartShown, mountBotsPart } from '../onboarding/bots';
+import { boopisAwaited, botsPartShown, botsThreadKept, botsTyped, mountBotsPart } from '../onboarding/bots';
 import { provideDetails } from '../../core/registry';
 import { mentionCtx, resolvePaths, wireRefs } from '../chat/refs';
 
 const bots = () => data().bots;
-const NODE = new Map<string, HTMLElement>();
-const ENTRY = new WeakMap<HTMLElement, { msgs: ThreadMessage[]; who: string }>();
+const NODE = new Map<string, HTMLElement>(), ENTRY = new WeakMap<HTMLElement, { msgs: ThreadMessage[]; who: string }>();
 const notify = (t: string): void => { kit.notify(t); };   /* what happened, in a word: the kit's floating Notice */
 function newSession(): void {
   const b = bot(S.sel), sessions = bots().sessions; if (!b || !sessions) return;
@@ -164,11 +163,12 @@ function renderThread(b: Bot): void {
     let prev: ThreadMessage | null = null, entry: HTMLElement | null = null;
     for (const m of msgs) { entry = renderMsg(b, m, prev, entry); prev = m; }
   } else
-  /* the first run's part in the boopis bot's own chat (modules/onboarding/bots.ts): its choice cards, one exchange at a time */
-  if (botsPartShown(b)) {
-    const box = el('div', { class: 'hx-ob' });
-    placeInLog(box);
-    mountBotsPart(box, { draft: (t) => { setDraft(t); }, redraw: () => { RENDERED = null; openBot(b.id); } });
+  /* the first run's part in the boopis bot's chat (onboarding/bots.ts): its exchanges kept, each added at the thread's end, then the chat */
+  if (botsPartShown(b) || botsThreadKept(b)) {
+    const box = el('div', { class: 'hx-ob' }); placeInLog(box);
+    mountBotsPart(box, { draft: (t) => { setDraft(t); }, redraw: () => { RENDERED = null; openBot(b.id); }, place: (n) => { placeInLog(n); } });
+    let prev: ThreadMessage | null = null, entry: HTMLElement | null = null;
+    for (const m of msgs) { entry = renderMsg(b, m, prev, entry); prev = m; }
   } else if (!msgs.length) {
     /* EmptyState: one line where the conversation would be (why it cannot be messaged, when it cannot); the bot's own ideas as answer
        chips (the AskCard's) to start from. A live bot's earlier sessions are in its details, under Library (no board draws an empty
@@ -549,7 +549,7 @@ function settleTransient(): void { if (S.transient === 'listening') S.transient 
 function send(text: string): void {
   const b = bot(S.sel); if (!b) return;
   S.typing = false;
-  if (freshSend(b.id, text)) return;   /* a new bot's interview: an answer, or the rest skipped (new-bot.ts) */
+  if (freshSend(b.id, text) || botsTyped(b.id, text)) return;   /* a new bot's interview (new-bot.ts), or the first run's typed answer (its name) */
   bots().send(b.id, text, 'bots');
 }
 export function stopRun(quiet?: boolean, id?: string): boolean {

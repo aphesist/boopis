@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '../index';
 import { contract } from './button';
 import { wireActions } from './behaviour';
+import { morph } from '../../../core/morph';
 
 const put = <T extends HTMLElement>(n: T): T => { document.body.replaceChildren(n); return n; };
 const EX: Parameters<typeof kit.html.button>[0] = { label: 'Allow' };
@@ -47,6 +48,38 @@ describe('scene: Button', () => {
     vi.advanceTimersByTime(1000);
     expect(n).toBe(1);
     expect(b.hasAttribute('data-held')).toBe(true);
+    vi.useRealTimers();
+  });
+  it('a hold that committed stays held while it stands: a second hold on the same control commits nothing', () => {
+    vi.useFakeTimers();
+    const b = put(kit.button({ label: 'Hold to allow once', hold: true }));
+    let n = 0; b.addEventListener('ui:commit', () => { n++; });
+    for (let k = 0; k < 2; k++) { b.dispatchEvent(new PointerEvent('pointerdown', { button: 0 })); vi.advanceTimersByTime(1100); b.dispatchEvent(new PointerEvent('pointerup')); }
+    for (let k = 0; k < 2; k++) b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(n, 'no double approval').toBe(1);
+    vi.useRealTimers();
+  });
+  it('a hold drawn again in place after its commit (a view\'s morph) is ready again: to a new label, and to the same one', () => {
+    vi.useFakeTimers();
+    const card = (label: string): string => '<div>' + kit.html.chip({ label, variant: 'answer', hold: true, attrs: { 'data-value': 'retry' } }) + '</div>';
+    const box = document.createElement('div'); document.body.replaceChildren(box);
+    morph(box, card('Hold to build this team')); kit.wire(box);
+    const chip = box.querySelector<HTMLElement>('[data-value="retry"]') as HTMLElement;
+    let n = 0; box.addEventListener('ui:commit', () => { n++; });
+    const holdIt = (): void => { chip.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true })); vi.advanceTimersByTime(1100); chip.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); };
+    holdIt(); expect(n).toBe(1);
+    morph(box, card('Hold to try again')); kit.wire(box);
+    expect(box.querySelector('[data-value="retry"]'), 'the same element, patched').toBe(chip);
+    expect(chip.textContent).toContain('Hold to try again');
+    holdIt(); expect(n, 'a new label: held again').toBe(2);
+    morph(box, card('Hold to try again')); kit.wire(box);
+    holdIt(); expect(n, 'the same label drawn again: held again').toBe(3);
+    /* Enter twice, after a redraw, says its own words and puts them back */
+    morph(box, card('Hold to try again')); kit.wire(box);
+    chip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(chip.textContent).toContain('Press again to confirm');
+    vi.advanceTimersByTime(4100);
+    expect(chip.textContent).toContain('Hold to try again');
     vi.useRealTimers();
   });
   it('from the keyboard Enter twice confirms, the first press saying so', () => {

@@ -5,15 +5,18 @@ import { emit } from '../events';
 /** hold to confirm (owner decision: 1 s, --dur-hold, everywhere): press and hold, or hold Space; released early it drains. From the
     keyboard Enter twice confirms too (KEYMAP section 6, as the v6 hold: the first press arms it and says so, for 4 s) */
 export function wireHold(b: HTMLElement): void {
-  let timer = 0, held = false, armed = 0;
-  const label = b.querySelector<HTMLElement>('.k7-chip__label, .k7-btn__label'), words = label?.textContent ?? '';
-  const disarm = (): void => { clearTimeout(armed); armed = 0; b.removeAttribute('data-armed'); if (label && !held) label.textContent = words; };
-  const commit = (): void => { if (!emit(b, 'ui:commit', undefined, true)) return; held = true; b.setAttribute('data-held', ''); };
+  let timer = 0, armed = 0, words = '';
+  /* held is the control's own `data-held`: drawn again in place (a morph writes the markup's attributes) it is ready again, so a card redrawn
+     after its answer failed can be answered again (owner, 15 December: "Hold to try again"); one left as it is stays held: no second commit */
+  const held = (): boolean => b.hasAttribute('data-held');
+  const label = (): HTMLElement | null => b.querySelector<HTMLElement>('.k7-chip__label, .k7-btn__label');
+  const disarm = (): void => { clearTimeout(armed); armed = 0; b.removeAttribute('data-armed'); const l = label(); if (l && !held() && words) l.textContent = words; };
+  const commit = (): void => { if (!emit(b, 'ui:commit', undefined, true)) return; b.setAttribute('data-held', ''); };
   const ms = (): number => tokenMs('--dur-hold', 1000);
   /* aria-disabled keeps the focus (its reason can be read) but never fires */
   const off = (): boolean => (b as HTMLButtonElement).disabled || b.getAttribute('aria-disabled') === 'true';
   const start = (): void => {
-    if (held || off()) return;
+    if (held() || off()) return;
     b.setAttribute('data-holding', '');
     clearTimeout(timer);
     timer = window.setTimeout(() => { b.removeAttribute('data-holding'); commit(); }, ms());
@@ -23,11 +26,12 @@ export function wireHold(b: HTMLElement): void {
   for (const t of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) b.addEventListener(t, stop);
   b.addEventListener('keydown', (e) => {
     if (e.key === ' ' && !e.repeat) { e.preventDefault(); start(); return; }
-    if (e.key !== 'Enter' || e.repeat || held || off()) return;
+    if (e.key !== 'Enter' || e.repeat || held() || off()) return;
     e.preventDefault();
     if (armed) { disarm(); commit(); return; }
     b.setAttribute('data-armed', '');
-    if (label) label.textContent = 'Press again to confirm';
+    const l = label(); words = l?.textContent ?? '';
+    if (l) l.textContent = 'Press again to confirm';
     armed = window.setTimeout(disarm, 4000);
   });
   b.addEventListener('blur', () => { if (armed) disarm(); });

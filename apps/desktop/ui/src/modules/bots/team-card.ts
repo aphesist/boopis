@@ -86,7 +86,7 @@ export function planBody(p: TeamPlan, bots: readonly LeadBot[], o: { permanent?:
 export function buildPhrase(p: TeamPlan): string {
   const ev = EV.get(p.hash), stateOf = (a: TeamPlan['actions'][number], i: number): string | undefined => ev?.get(a.id ?? 'a' + String(i))?.state ?? a.state;
   const a = p.actions.find((x, i) => stateOf(x, i) === 'making');
-  if (!a) return p.actions.some((x, i) => stateOf(x, i) === 'made') ? 'Finishing the build' : 'Starting the build';
+  if (!a) return p.actions.some((x, i) => stateOf(x, i) === 'made' || stateOf(x, i) === 'failed') ? 'Finishing the build' : 'Starting the build';
   const bot = a.kind === 'create_bot' || (!a.kind && a.mark === '+' && !/\s/.test(a.target));
   return (bot ? 'Making ' : a.mark === '-' ? 'Removing ' : a.mark === '~' ? 'Changing ' : 'Adding ') + nameOf(a);
 }
