@@ -20,6 +20,7 @@ fn server() -> Server {
         tested: None,
         set_up: None,
         paired: None,
+        unfinished: false,
     }
 }
 

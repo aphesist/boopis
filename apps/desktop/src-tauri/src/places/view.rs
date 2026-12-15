@@ -110,6 +110,11 @@ pub fn view(
             "paired_at": s.paired.as_ref().and_then(|p| p.at.clone()),
             "bots": record.bots_on(&s.id),
         });
+        if s.unfinished && s.set_up.is_none() {
+            // not a place yet: listed so it can be finished (added again) or removed, never offered
+            v["state"] = json!("unfinished");
+            v["unfinished"] = json!(true);
+        }
         if let Some(up) = &s.set_up {
             // a server boopis set up runs the engine: it takes bots as one that was added by its access key does
             v["engine"] = json!(true);
@@ -143,4 +148,27 @@ pub fn usable(state: &str) -> bool {
 #[must_use]
 pub fn offerable(p: &Value) -> bool {
     p["hidden"] != true && (p["id"] == CONTAINER || usable(p["state"].as_str().unwrap_or_default()))
+}
+
+impl super::Server {
+    /// Its line in a `known_hosts` file (`[host]:port` off port 22), one per trusted key.
+    #[must_use]
+    pub fn known_hosts(&self) -> String {
+        let name = if self.port == 22 {
+            self.host.clone()
+        } else {
+            format!("[{}]:{}", self.host, self.port)
+        };
+        self.trusted.iter().fold(String::new(), |mut out, k| {
+            use std::fmt::Write as _;
+            let _ = writeln!(out, "{name} {} {}", k.kind, k.blob);
+            out
+        })
+    }
+
+    /// Whether a bot of the engine here may work on it now: tested and passing, and not a server the one flow left unfinished.
+    #[must_use]
+    pub fn takes_bots(&self) -> bool {
+        !self.unfinished && self.state() == "ok"
+    }
 }

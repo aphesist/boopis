@@ -10,6 +10,8 @@ use crate::places::connect::{Address, Plan, parse_address};
 use crate::places::setup::run::{Exit, OnLine};
 use crate::places::setup::{Password, Remote};
 
+mod review;
+
 const SECRET: &str = "s3cret-horse-battery";
 
 /// `ssh` scripted by what the command says, every call kept.
@@ -21,6 +23,8 @@ struct Script {
     detect: Mutex<String>,
     /// `approvals.timeout` as the engine says it
     timeout: &'static str,
+    /// `approvals.mode` as the engine says it (JSON)
+    mode: Mutex<String>,
     /// the engine's user cannot be logged in with boopis's key
     down: Mutex<bool>,
     ssh: Arc<FakeSsh>,
@@ -33,6 +37,7 @@ impl Script {
             refuse: Mutex::default(),
             detect: Mutex::new(detect.to_owned()),
             timeout: "300",
+            mode: Mutex::new("\"manual\"".to_owned()),
             down: Mutex::default(),
             ssh,
         })
@@ -76,6 +81,17 @@ impl Remote for Script {
         }
         if last.contains("ps -eo") {
             on_line(&self.detect.lock().unwrap());
+        } else if last.contains("config get approvals.mode") {
+            let mark = last
+                .split("echo ")
+                .nth(1)
+                .unwrap()
+                .split(';')
+                .next()
+                .unwrap();
+            on_line(mark);
+            on_line(&self.mode.lock().unwrap());
+            on_line(mark);
         } else if last.contains("config get approvals") {
             let mark = last
                 .split("echo ")
@@ -373,7 +389,7 @@ async fn an_engine_that_runs_there_is_joined_under_its_user_and_a_missing_one_ge
             up.login_user.as_deref(),
             up.held_before.as_deref()
         ),
-        ("kai", false, Some("ana"), Some("300"))
+        ("kai", false, None, Some("300"))
     );
     let calls = r.script.calls();
     let sudo = calls
@@ -455,7 +471,9 @@ async fn removing_a_server_takes_boopis_s_changes_off_and_says_when_it_could_not
         .map(|(a, _)| a.last().unwrap().clone())
         .collect();
     assert!(
-        said.contains("plugins disable boopis") && said.contains("approvals.timeout 300"),
+        said.contains("plugins disable boopis")
+            && said.contains("v=300")
+            && said.contains("approvals.timeout \"$v\""),
         "{said}"
     );
     assert!(said.contains("grep -vxF"), "its key comes off");

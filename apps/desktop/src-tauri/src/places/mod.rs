@@ -224,6 +224,9 @@ pub struct Server {
     /// It is a computer of yours, paired by a code.
     #[serde(default)]
     pub paired: Option<Paired>,
+    /// Added by the one flow and not set up or joined yet: never a place; Settings lists it to finish or remove.
+    #[serde(default)]
+    pub unfinished: bool,
 }
 
 /// That a bare server was set up, and with which engine.
@@ -261,21 +264,6 @@ impl Server {
             }
         }
     }
-
-    /// Its line in a `known_hosts` file (`[host]:port` off port 22), one per trusted key.
-    #[must_use]
-    pub fn known_hosts(&self) -> String {
-        let name = if self.port == 22 {
-            self.host.clone()
-        } else {
-            format!("[{}]:{}", self.host, self.port)
-        };
-        self.trusted.iter().fold(String::new(), |mut out, k| {
-            use std::fmt::Write as _;
-            let _ = writeln!(out, "{name} {} {}", k.kind, k.blob);
-            out
-        })
-    }
 }
 
 /// Where one bot works, and its own project folder on this computer while it works elsewhere.
@@ -291,6 +279,10 @@ pub struct Assignment {
     pub follows_default: bool,
     /// The one folder of this computer the bot's container may see (`terminal.docker_volumes`), off until the person adds it.
     pub project: Option<String>,
+    /// While a server runs the bot: the name its archived copy here has (the plugin numbers it when `archived--<name>` is taken).
+    pub archived: Option<String>,
+    /// The bot came home from the server in `place` and was restored here, but was not placed yet (a move cut short).
+    pub landed: bool,
 }
 
 /// The record, `<root>/boopis/places.json`.
@@ -738,6 +730,9 @@ impl Places {
             HERE => Ok(()),
             CONTAINER => self.prepare_container().await,
             id => {
+                if Record::load(root).server(id).is_some_and(|s| s.unfinished) {
+                    return Err(refused("That place cannot take bots now."));
+                }
                 let v = self.test(root, id).await?;
                 if v["state"] == "ok" {
                     Ok(())

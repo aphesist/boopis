@@ -87,7 +87,17 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "places/connect/undo.rs",
-        "{} \\\"$H\\\" plugins disable boopis >/dev/null 2>&1; rm -rf \\\"$HOME/.hermes/plugins/boopis\\\" \\\"$HOME/.hermes/plugins/boopis.old\\\"; \\\"$H\\\" config set approvals.timeout {value} >/dev/null 2>&1; exit 0",
+        "{} {JOINS} rm -f \\\"$J/{tag}\\\"; if [ -d \\\"$J\\\" ] && [ -n \\\"$(ls -A \\\"$J\\\" | grep -v '^\\\\.held$')\\\" ]; then exit 0; fi; v=$(tr -cd 0-9 2>/dev/null < \\\"$J/.held\\\"); [ -n \\\"$v\\\" ] || v={}; rm -rf \\\"$J\\\"; \\\"$H\\\" plugins disable boopis >/dev/null 2>&1; rm -rf \\\"$HOME/.hermes/plugins/boopis\\\" \\\"$HOME/.hermes/plugins/boopis.old\\\"; \\\"$H\\\" config set approvals.timeout \\\"$v\\\" >/dev/null 2>&1; exit 0",
+        "a command run over SSH, never shown",
+    ),
+    (
+        "places/connect/undo.rs",
+        "J=\\\"$HOME/.hermes/plugins/.boopis-joins\\\";",
+        "a command run over SSH, never shown",
+    ),
+    (
+        "places/connect/undo.rs",
+        "set -e; umask 077; {JOINS} mkdir -p \\\"$J\\\"; [ -e \\\"$J/.held\\\" ] || printf '%s\\\\n' {} > \\\"$J/.held\\\"; : > \\\"$J/{tag}\\\"",
         "a command run over SSH, never shown",
     ),
 ];

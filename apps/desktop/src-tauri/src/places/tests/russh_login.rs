@@ -118,6 +118,7 @@ fn server(port: u16, pin: HostKey) -> Server {
         tested: None,
         set_up: None,
         paired: None,
+        unfinished: false,
     }
 }
 

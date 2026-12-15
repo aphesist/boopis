@@ -282,8 +282,10 @@ fn the_password_is_on_the_sudo_session_s_input_and_nowhere_else() {
         run_to_the_end(&b).await;
         assert_eq!(b.places.setup_progress("server-build-box")["state"], "done");
         let calls = b.remote.calls();
-        // the folder, three uploads (script, plugin, the app's key), the sudo run, the cleanup
-        assert_eq!(calls.len(), 6, "{calls:?}");
+        // the folder, three uploads (script, plugin, the app's key), the sudo run, the cleanup, and the app's key off the login
+        assert_eq!(calls.len(), 7, "{calls:?}");
+        assert!(calls[6].args.iter().any(|a| a.starts_with("deploy@")));
+        assert!(calls[6].args.last().unwrap().contains("grep -vxF"));
         for c in &calls {
             let a = c.args.join(" ");
             assert!(!a.contains(PASSWORD), "an argument holds it: {a}");

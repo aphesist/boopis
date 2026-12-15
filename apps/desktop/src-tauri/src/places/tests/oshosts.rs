@@ -20,6 +20,7 @@ fn server(port: u16) -> Server {
         tested: None,
         set_up: None,
         paired: None,
+        unfinished: false,
     }
 }
 

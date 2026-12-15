@@ -2801,13 +2801,7 @@ pub async fn place_remove(
     }
     let on = crate::places::Record::load(&root).bots_on(&id);
     if !on.is_empty() && move_bots {
-        let layout = bots_layout(&state);
-        for name in &on {
-            state
-                .bots
-                .set_place(&layout, name, crate::places::HERE)
-                .await?;
-        }
+        crate::places::commands_carry::all_home(&state, &root, &id, &on).await?;
     }
     let reached = crate::commands_server::forget(&state, &root, &id).await?;
     Ok(Json(serde_json::json!({

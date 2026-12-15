@@ -128,21 +128,30 @@ impl Places {
         self.tell(id, "setting_up");
         let (me, root, id) = (Arc::clone(self), root.to_owned(), id.to_owned());
         tokio::spawn(async move {
-            let run = async {
-                match &plan {
-                    super::connect::Plan::Own => {
-                        me.run_setup(&root, &server, password.as_ref(), &bytes, version)
-                            .await
+            let end = match &plan {
+                super::connect::Plan::Own => {
+                    let run = me.run_setup(&root, &server, password.as_ref(), &bytes, version);
+                    tokio::select! {
+                        end = run => Some(end),
+                        () = token.cancelled() => None,
                     }
-                    super::connect::Plan::Existing(u) => me
-                        .run_adopt(&root, &server, u, password.as_ref(), &bytes, version)
-                        .await
-                        .map(|()| me.adopted(&id)),
                 }
-            };
-            let end = tokio::select! {
-                end = run => Some(end),
-                () = token.cancelled() => None,
+                // a join is never dropped half way: it stops between its steps and takes off what it put there
+                super::connect::Plan::Existing(u) => match me
+                    .run_adopt(
+                        &root,
+                        &server,
+                        u,
+                        password.as_ref(),
+                        &bytes,
+                        version,
+                        &token,
+                    )
+                    .await
+                {
+                    Err(why) if why == super::connect::CANCELLED => None,
+                    end => Some(end.map(|()| me.adopted(&id))),
+                },
             };
             drop(password);
             let mut progress = me.runs.lock().get(&id).map_or(Progress::IDLE, |e| e.0);
@@ -161,6 +170,13 @@ impl Places {
                 Some(Ok(())) => {}
             }
             me.cleanup(&root, &server).await;
+            // the administrator's login was for the setup or the join only: once the engine's user gets in, boopis's key
+            // leaves the login user (after the cleanup, which still logs in as it)
+            if matches!(end, Some(Ok(())))
+                && let Some(now) = Record::load(&root).server(&id).cloned()
+            {
+                me.let_go_of_login(&root, &now).await;
+            }
             me.runs.set(&id, progress);
             me.tell(
                 &id,
