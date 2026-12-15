@@ -146,3 +146,9 @@ export interface ScreenSession {
 export interface ScreenSource {
   open(bot: string): ScreenSession;
 }
+
+/** the first run's store row adding its connector in the chat, the one add Settings › Connectors runs (its inputs, its review, the install,
+    a sign-in it needs): its cards go to `show`; `choose` asks which way when it has several. Absent: the connector is not offered */
+export type AddConnector = (id: string, steps: ConnectorSteps) => Promise<{ state: 'added' | 'cancelled'; /** added, its sign-in put off */ signin?: boolean }>;
+/** where that add shows its cards, and how it asks which way to run */
+export interface ConnectorSteps { show(...kids: Node[]): void; choose(ways: ReadonlyArray<{ label: string; value: string; desc: string }>): Promise<string | null> }

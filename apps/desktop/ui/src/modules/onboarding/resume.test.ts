@@ -214,7 +214,7 @@ describe('scene: O-X01 in the boopis bot\'s chat', () => {
     saveStep('place', { you: 'Code and reviews', goals: ['Code and reviews'], model: 'Claude', planHash: 'p-crew', name: 'Alex' });
     writeLedger({ bots: 'todo' });
     const box = document.createElement('div'); document.body.append(box);
-    mountBotsPart(box, { draft: () => undefined, redraw: () => undefined });
+    mountBotsPart(box, { ask: () => undefined, redraw: () => undefined });
     await flush();
     expect(box.querySelector('[data-ob="resume"]')?.textContent).toContain('Pick up where we left off?');
     expect([...box.querySelectorAll('.hx-fr__rcpts .k7-step__text')].map((t) => t.textContent), 'the same receipt: the model, the plan and the name once chosen').toEqual(['Connected: Claude', 'Plan: A small crew', 'Name: Alex']);
@@ -231,7 +231,7 @@ describe('scene: O-X01 in the boopis bot\'s chat', () => {
       saveStep('rules', { you: 'Hold to build this team', goals: ['Code and reviews'], model: 'Claude', plan: FIRST_RUN_PLAN.hash, planHash, name: 'Alex' });
       writeLedger({ bots: 'todo' });
       const box = document.createElement('div'); document.body.append(box);
-      mountBotsPart(box, { draft: () => undefined, redraw: () => undefined });
+      mountBotsPart(box, { ask: () => undefined, redraw: () => undefined });
       await flush();
       expect(box.querySelector('[data-ob="resume"]'), 'it is asked to pick up').toBeTruthy();
       box.querySelector<HTMLElement>('[data-ob="resume"] .k7-ask__choice[data-value="pickup"]')?.click();
@@ -254,7 +254,7 @@ describe('scene: O-X01 in the boopis bot\'s chat', () => {
     saveStep('place', { you: 'Code and reviews', goals: ['Code and reviews'], model: 'Claude', planHash: 'p-undo', name: 'Alex' });
     writeLedger({ bots: 'todo' });
     const box = document.createElement('div'); document.body.append(box);
-    mountBotsPart(box, { draft: () => undefined, redraw: () => undefined });
+    mountBotsPart(box, { ask: () => undefined, redraw: () => undefined });
     await flush();
     expect([...box.querySelectorAll('.hx-fr__rcpts .k7-step__text')].map((t) => t.textContent)).toEqual(['Connected: Claude', 'Name: Alex']);
   });

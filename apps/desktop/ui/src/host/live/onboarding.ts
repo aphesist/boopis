@@ -18,6 +18,8 @@ export interface OnboardingDeps {
   onPlaceChanged?(cb: () => void): () => void;
   /** the host's `propose-progress-event` while the boopis bot puts a team together; returns how to stop listening */
   onProposing?(cb: (e: unknown) => void): () => void;
+  /** the add Settings › Connectors runs, for the connector the chat offers (connector-add.ts) */
+  addConnector?: OnboardingSource['addConnector'];
 }
 const PROPOSING = ['asked', 'thinking', 'tool', 'ready', 'failed'] as const;
 /** a `propose-progress-event` in the data seam's shape; null for anything that is not one */
@@ -73,6 +75,7 @@ export async function onboardingSource(d: OnboardingDeps): Promise<OnboardingSou
       const id = str(o?.['id']), name = str(o?.['name']);
       return id && name ? { id, name, why: str(o?.['why']) ?? '' } : null;
     },
+    ...(d.addConnector ? { addConnector: d.addConnector } : {}),
     part
   };
 }

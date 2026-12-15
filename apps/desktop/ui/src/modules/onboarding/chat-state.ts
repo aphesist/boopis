@@ -30,10 +30,14 @@ interface State {
   /** O-X01: the part stopped mid-way in an earlier launch; `asked` asks to pick up, `later` is Finish later's one line */ resume: 'asked' | 'later' | null;
   /** the exchanges answered so far, oldest first: the thread keeps them, each with its card in its answered form */ past: Past[];
   /** "Something else" was picked for the name: what the person sends next from the composer is the name */ naming: boolean;
+  /** when the build now running began (this window's clock), for the time its line shows; 0 when none runs */ buildAt: number;
+  /** the bots a failed build half-made, by name: off the sidebar while its card is on screen */ unfinished: string[];
+  /** Change it was pressed on the plan: what the person sends next is the change, and the boopis bot proposes again */ changing: boolean;
   /** the place picked at "where bots work", by the host's id (null: Later, or none picked) */ placeId: string | null;
   /** the place the bots just made wait for (they work on this computer meanwhile); its waiting list emptied, the thread says they moved */ waitPlace: string | null;
   /** how many of the chat's own messages were there as the exchange now asked was drawn: it stands after them when the chat is opened again */ seen: number;
   /** a quiet line the app says under the exchange asked now (the bots moved): kept with it once it is answered */ note: string;
+  /** the store row's add: `busy` while its cards are out, `added` (`signin`: added, its sign-in put off), or why it was not (`failed`) */ conn: { state: 'idle' | 'busy' | 'added' | 'signin' | 'failed'; why: string };
 }
 /** an exchange that has been answered, as the thread keeps it (and the record, so the app opened again shows the thread as it stood): your
     answer that began it, the bot's lines, the card's question with the answer given, the receipt line of a build */
@@ -44,8 +48,10 @@ export interface Past {
   /** a quiet line the app said under it ("kai moved to its container.") */ note?: string;
   /** how many of the chat's own messages came before it: opened again, it stands after them */ seen?: number;
 }
-export const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, built: '', made: [], building: false, kind: null, asking: 0, proposing: null, back: false, later: false, resume: null, past: [], naming: false, placeId: null, waitPlace: null, seen: 0, note: '' };
+export const S: State = { step: 'greet', you: '', goals: [], name: null, plan: null, error: '', places: [], names: { full: null, login: null }, built: '', made: [], building: false, kind: null, asking: 0, proposing: null, back: false, later: false, resume: null, past: [], naming: false, buildAt: 0, unfinished: [], changing: false, placeId: null, waitPlace: null, seen: 0, note: '', conn: { state: 'idle', why: '' } };
 
+/** how long since `at`, as m:ss */
+export const since = (at: number): string => { const s = Math.max(0, Math.floor((Date.now() - at) / 1000)); return String(Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); };
 export const hhmm = (d: Date): string => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 export const say = (t: string): string => kit.html.bubble({ kind: 'agent', text: t });
 export const you = (t: string): string => (t ? kit.html.bubble({ kind: 'user', text: t }) : '');

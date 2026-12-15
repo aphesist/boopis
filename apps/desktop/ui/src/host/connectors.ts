@@ -12,19 +12,19 @@
    rows. For one bot, the page is that bot's (a select at its top). */
 import { STORE_ITEM } from '../core/engine-words';
 import { unlessEngine } from './errors';
-import { card as hostCard, connectorKey, itemTile, kit } from '@boopis/ui';
+import { connectorKey, itemTile, kit } from '@boopis/ui';
 import type { ItemRef } from '@boopis/ui';
 import type { RowOpts } from '@boopis/ui';
 import { reduced } from '../core/dom';
 import { logger } from '../core/log';
 import '../modules/cards';
 import { useFormsHost } from '../modules/cards/forms-host';
-import type { FormOutcome, FormSpec, FormsSource } from '../data';
+import type { FormSpec } from '../data';
 import { clipSpots, tipsIfClipped, watchCuts } from '../core/clip';
-import { connectorSigninForm, fromConnectorForm } from './forms';
-import type { ConnectorFormIn } from './forms';
+import { connectorSigninForm } from './forms';
 import type { ConnectorCatalogEntry, ConnectorInfo, ConnectorInstall, ConnectorRequest, ConnectorSource, ConnectorsBridge } from './connectors-bridge';
-import { focusForm } from '../modules/cards/form';
+import { addConnector, formCard, message } from './connector-add';
+export { textValues } from './connector-add';
 
 const log = logger('connectors');
 
@@ -46,7 +46,6 @@ const head = (id: string, title: string, count?: string): string => kit.html.sec
 /** what to focus again after a redraw: the control's own handle */
 const keyOf = (n: HTMLElement): string => { for (const a of ['data-conn-switch', 'data-conn-more', 'data-conn-signin', 'data-conn-remove']) { const v = n.getAttribute(a); if (v != null) return '[' + a + '="' + CSS.escape(v) + '"]'; } return ''; };
 const plural = (n: number, one: string): string => String(n) + ' ' + one + (n === 1 ? '' : 's');
-const message = (e: unknown): string => (e instanceof Error ? e.message : String(e)) || 'That did not work';
 
 /** how a connector reads in the list: the word the design system's state vocabulary lets a row say, and its second line */
 export interface ConnectorView {
@@ -104,13 +103,6 @@ export function collectionRow(c: Pick<ConnectorCatalogEntry, 'id' | 'name' | 'pu
   return { sub: c.description.trim(), end: installed.has(c.id) ? 'added' : ways.length <= 24 ? ways : plural(c.variants.length, 'way') };
 }
 
-/** the host reads every value as text: a form's values, whatever the field's type */
-export function textValues(values: Readonly<Record<string, unknown>>): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(values)) if (v !== undefined && v !== null) out[k] = Array.isArray(v) ? v.map(String).join('\n') : String(v);
-  return out;
-}
-
 /** what an install did, in lines a person reads */
 export function installLines(r: ConnectorInstall): string[] {
   const lines = r.steps.map((s) => `${s.title}: ${s.detail || s.state}`);
@@ -129,18 +121,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Record
   return node;
 }
 
-interface Handlers {
-  submit(formId: string, outcome: FormOutcome): Promise<void>;
-  cancel(formId: string): Promise<void>;
-  signin?: (formId: string, field: string) => Promise<void>;
-  cancelSignin?: (formId: string, field: string) => Promise<void>;
-}
-const sink = (h: Handlers): FormsSource => ({
-  submit: h.submit, cancel: h.cancel,
-  signin: h.signin ?? (() => Promise.reject(new Error('There is nothing to sign in to here.'))),
-  ...(h.cancelSignin ? { cancelSignin: h.cancelSignin } : {}),
-  can: { signin: !!h.signin, upload: false, folder: false }, pickerItems: () => [], pickFolder: () => Promise.resolve(null)
-});
 
 /** Put the tab into `panel`. `refresh` asks the host again and drops any form that was open; call it each time the tab shows. */
 export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps): Promise<{ refresh: () => Promise<void> }> {
@@ -193,12 +173,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
     back.addEventListener('click', () => { void showList(); });
     flow.replaceChildren(el('div', { class: 'hx-set__flow' }, ...kids, back));
   };
-  const card = (spec: FormSpec, handlers: Handlers): HTMLElement => {
-    useFormsHost(sink(handlers));
-    const c = hostCard('form', spec as unknown as Record<string, unknown>, { size: 'inline' });
-    queueMicrotask(() => { focusForm(c); });
-    return c;
-  };
+  const card = formCard;
   const later = (fn: () => void): void => { window.setTimeout(fn, settle); };
 
   /* ───────── for: the main profile or one bot ───────── */
@@ -358,30 +333,9 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
 
   /* ───────── add ───────── */
   async function addFlow(source: ConnectorSource, entry?: { id: string; variant: string }): Promise<void> {
-    let form;
-    try { form = await br().inputs(source, entry?.id, entry?.variant); } catch (e) { deps.notify(message(e)); return; }
-    const model = fromConnectorForm(form as ConnectorFormIn);
-    const request = (values: Readonly<Record<string, unknown>>): ConnectorRequest => ({ source, values: { ...textValues(values), ...(entry ? { connector: entry.id, variant: entry.variant } : {}) } });
-    showFlow(card({ ...model.spec, receipt: 'Checked, and the review is next.' }, {
-      async submit(_id, outcome) {
-        let review;
-        try { review = await br().review(request(outcome.values)); } catch (e) { throw new Error(message(e)); }
-        later(() => { reviewFlow(request(outcome.values), review.plan_hash, review.name, fromConnectorForm(review.form as ConnectorFormIn)); });
-      },
-      cancel() { void showList(); return Promise.resolve(); }
-    }));
-  }
-
-  function reviewFlow(request: ConnectorRequest, hash: string, name: string, model: ReturnType<typeof fromConnectorForm>): void {
-    const result = el('div', { style: 'display:grid;gap:var(--sp-3)', 'aria-live': 'polite' });
-    showFlow(card({ ...model.spec, name }, {
-      async submit(_id, outcome) {
-        let report: ConnectorInstall;
-        const choice = outcome.values['restart']; try { report = await br().install(request, hash, outcome.secrets, choice === 'now' || choice === 'when_idle' ? choice : undefined); } catch (e) { throw new Error(message(e)); }
-        later(() => { drawResult(result, report, request); });
-      },
-      cancel() { void showList(); return Promise.resolve(); }
-    }), result);
+    let end;
+    try { end = await addConnector(br(), source, entry, showFlow, settle); } catch (e) { deps.notify(message(e)); return; }
+    if (end.kind === 'installed') drawResult(end.into, end.report, end.request); else void showList();
   }
 
   function drawResult(into: HTMLElement, r: ConnectorInstall, request: ConnectorRequest): void {

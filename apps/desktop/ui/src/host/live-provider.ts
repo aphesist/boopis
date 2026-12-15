@@ -26,7 +26,7 @@ import { tiersFromHost } from './live/models';
 import type { ModelOverride } from './live/model-switch';
 import { chooseAnotherModel, createFormsHost, hasHostDialogs, hostCancelSignin, hostSignin, tauriPickFolder } from './live/forms';
 import type { XSignin } from './live/forms';
-import { tauriConnectorsBridge } from './connectors-bridge';
+import { tauriConnectorsBridge } from './connectors-bridge'; import { connectorAdder } from './connector-add';
 import { liveKanban } from './live/kanban';
 import { createLiveStore } from './live/store';
 import { tauriStoreBridge } from './store-bridge';
@@ -867,7 +867,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     capabilities: () => commands.hostCapabilities(), state: () => commands.onboardingState(), names: () => commands.onboardingNames(), places: () => commands.onboardingPlaces(),
     answer: (step, value) => commands.onboardingAnswer(step, value), propose: (goals) => commands.onboardingPropose(goals), connector: () => commands.onboardingConnector(),
     onPlaceChanged: (cb) => listenHost(events.placeChangedEvent, cb),
-    onProposing: (cb) => listenHostWith(events.proposeProgressEvent, cb)
+    onProposing: (cb) => listenHostWith(events.proposeProgressEvent, cb), addConnector: connectorAdder(tauriConnectorsBridge())
   }) : Promise.resolve(null);
   const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined), draftsKnown = enableDrafts(rulesDeps.plugin, later).then(() => undefined);   /* `drafts` never holds `ready` */
   void ready.then(() => { enableRules(rulesDeps, later); keepPrices(rulesDeps.plugin); });   /* prices: asked late and quiet (ADR-0012) */
