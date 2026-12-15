@@ -16,6 +16,7 @@ import { refreshPlanTitle, resumeLines } from '../onboarding/ledger-pages';
 import { isStep, setDefaultCareful } from '../settings/sessions';
 import { gladThen, lookAtThen, morphMark, onMarkLanded, stepCanvas } from '../onboarding/motion';
 import { installLock, lockHold, showSwitch, syncLock } from '../onboarding/lock';
+import { readyBots, switchToBots } from '../onboarding/handoff';
 import { BEATS, beatMs, carefulCount, showDraft, showRows, writeIn } from '../onboarding/tour';
 import { CAREFUL, DEFAULT_CAREFUL } from '../../data/session-s0';
 import { boopisOrb } from '../onboarding/bots';
@@ -113,7 +114,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
       /* the canvas stays as it is while the tab switches: a plain new-session canvas drawn now would show a second mark under the bot */
       leaving = true; window.setTimeout(() => { leaving = false; }, tokenMs('--dur-hold', 1000) * 2);
       writeLedger({ sessions: 'done' });
-      if (met) emit('hx:bot-select', { id: 'boopis', from: 'first-run' }); else emit('hx:onboarding-bots', { from: 'handoff' });
+      switchToBots(() => { if (met) emit('hx:bot-select', { id: 'boopis', from: 'first-run' }); else emit('hx:onboarding-bots', { from: 'handoff' }); });
     });
   };
   /* the walk (owner, 15 Dec): each step counts down in its quiet line and goes on by itself; its own controls stay optional */
@@ -207,7 +208,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     showSwitch();   /* the switch comes in as the mark looks at it: the person sees where the bots live */
     if (!logo?.look) return;
     logo.look(-1, 1); logo.blink?.();
-    window.setTimeout(() => { logo.look?.(); }, tokenMs('--dur-hold', 1000));
+    window.setTimeout(() => { logo.look?.(); readyBots(); }, tokenMs('--dur-hold', 1000));
   };
   /* mark A goes on speaking at each step as it arrives (clip O-M6b): it looks at what it asks for and back at you (a folder, the
      recommended row), is glad at Ready, and looks over at the Bots tab at the hand-off */
