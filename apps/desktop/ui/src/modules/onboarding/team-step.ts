@@ -1,18 +1,12 @@
-/* O-B06 to O-B08 in the boopis bot's chat: the team the bot proposed for the goals (a `teamPlans` plan: the kit's TeamPlan), the rules for
-   every bot, and the build. As the boards draw it, the hold takes the plan, the rules follow, and the bots are made on "Keep these rules" (O-M4). */
+/* O-B06 and O-B08 in the boopis bot's chat: the team the bot proposed for the goals (a `teamPlans` plan: the kit's TeamPlan) and the build.
+   The hold takes the plan and makes the bots (O-M4); the owner took the rules step out of the first run (15 December). */
 import { icon, itemTile, kit } from '@boopis/ui';
 import { data } from '../../data';
 import type { OnboardingSource, TeamPlan } from '../../data';
 import { reasonOf } from '../../core/reason';
-import { BUILT_IN, everyBot, isDraft, ruleRow } from '../settings/rule-parts';
 import { buildPhrase, latestOf, planBody, RETRY_LABEL, rootOf } from '../bots/team-card';
 import { BOOPIS, GOALS, S, say, words, you } from './chat-state';
 
-/** the rules for every bot (Settings › Approvals' list), the ones that ask */
-async function readRules(): Promise<void> {
-  const view = data().rules ? await data().rules?.get().catch(() => null) : null;
-  S.rules = (view?.rules ?? []).filter((r) => everyBot(r) && !isDraft(r) && r.type === 'ask');
-}
 const glyph = (name: string): string => '<span class="hx-ob__glyph" aria-hidden="true">' + icon(name, { size: 's' }) + '</span>';
 const logomark = (): string => kit.html.avatar({ variant: 'logomark', label: 'boopis' });
 async function planNow(): Promise<{ plan: TeamPlan | null; list: readonly TeamPlan[] }> {
@@ -59,30 +53,18 @@ const connectorCard = (offer: { id: string; name: string; why: string }): string
   kit.html.askCard({ variant: 'form', state: 'asked', who: 'Optional, from the Store', lead: glyph('plug'), word: { text: '' }, ask: '', fields: '<div role="list">' + kit.html.listRow({ variant: 'item', title: offer.name, sub: offer.why, ...itemTile({ name: offer.name, collection: offer.id }), action: 'Add ' + offer.name, actionAttrs: { 'data-ob-act': 'connector', 'data-value': offer.id } }) + '</div>',
     foot: 'Asks before every change. Remove it any time in Settings, Connectors.', attrs: { 'data-ob': 'connector' } });
 
-/** O-B07: the rules every bot asks before, kept, edited or removed before the team is made */
-export async function rulesExchange(time: string): Promise<string> {
-  await readRules();
-  const on = S.rules.filter((r) => r.enabled).length;
-  const rows = S.rules.map((r) => ruleRow({ key: r.id, text: r.text, enabled: r.enabled }));
-  return time + you(S.you) + say('Before they start: these are the things every bot asks you about first. Keep, edit or remove any of them.') +
-    kit.html.askCard({ variant: 'form', state: 'asked', who: 'Your approval rules, for every bot', lead: glyph('shield'), word: { text: String(on) + ' on' }, ask: 'Your bots ask you before',
-      fields: S.rules.length ? kit.html.card({ variant: 'settings', rows, attrs: { 'data-mark-reveal': 'hover' } }) : kit.html.emptyState({ text: 'No rules yet.' }), effect: BUILT_IN,
-      answers: [{ label: 'Keep these rules', primary: true, value: 'keep' }, { label: 'Add a rule', value: 'add' }, { label: 'Open in Settings', value: 'settings' }], attrs: { 'data-ob': 'rules' } });
-}
 /** O-B08's last line: the bots the build made, by their names (one, two or three) */
 function readyLine(names: readonly string[]): string {
   return say(!names.length ? 'They’re ready. They’re in your sidebar, under me.' : names.length === 1 ? `${words(names)} is ready. It’s in your sidebar, under me.` : `${words(names)} are ready. They’re in your sidebar, under me.`);
 }
 /** O-B08: while the team is made, the bot says what it makes (O-M4); a build that failed is its card with the host's report and the hold to try
-    again; once made, the receipts (the rules kept, the team built, with Undo) and the bot names the bots */
+    again; once made, the receipt (the team built, with Undo) and the bot names the bots */
 export async function builtExchange(time: string): Promise<string> {
-  if (!S.rules.length) await readRules();
   const lead = time + you(S.you);
   if (S.plan && (S.building || S.error)) {
     const { plan, list } = await planNow();
     if (plan && (plan.state === 'failed' || S.error)) return lead + teamCard(plan, list);
     return lead + kit.html.statusLine({ kind: 'bot', bot: BOOPIS, phrase: plan ? buildPhrase(plan) : 'Starting the build', attrs: { 'data-ob-build': '' } });
   }
-  return lead + kit.html.systemLine({ icon: 'check', text: 'Kept: ' + String(S.rules.length) + ' approval rules for every bot' }) +
-    (S.built ? kit.html.systemLine({ icon: 'check', text: S.built, action: 'Undo', attrs: { 'data-ob-act': 'undo' } }) : '') + (S.plan ? readyLine(S.made) : say('You and me, then. Make a bot any time with +.'));
+  return lead + (S.built ? kit.html.systemLine({ icon: 'check', text: S.built, action: 'Undo', attrs: { 'data-ob-act': 'undo' } }) : '') + (S.plan ? readyLine(S.made) : say('You and me, then. Make a bot any time with +.'));
 }

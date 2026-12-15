@@ -13,6 +13,8 @@ import { LIST_MS, returningOf } from './returning';
 import type { ProvidersBridge } from '../../host/providers-bridge';
 import { botsAt, mountBotsPart } from './bots';
 import { AT_MODELS, DONE, FOUND, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
+import { boardFirstRunBots, FIRST_RUN_PLAN } from '../../lab/board-fixtures';
+import { createMockProvider } from '../../data/mock-provider';
 import { canvasResume, firstRunStep } from '../session/new';
 import { launchCanvas } from '../session/s0';
 import { setProvider } from '../../data';
@@ -219,6 +221,30 @@ describe('scene: O-X01 in the boopis bot\'s chat', () => {
     await flush();
     expect(box.querySelector('[data-ob="place"]'), 'where bots work, with the goals kept').toBeTruthy();
     expect(savedStep()).toBe('place');
+  });
+  it('a step `rules` an earlier build saved resumes as the team where nothing was built, and as built where it was (the step is gone)', async () => {
+    const pick = async (planHash: string | null): Promise<HTMLElement> => {
+      document.body.replaceChildren(); localStorage.clear();
+      setProvider(boardFirstRunBots(false)(createMockProvider()));
+      botsAt('greet', { resume: true });
+      saveStep('rules', { you: 'Hold to build this team', goals: ['Code and reviews'], model: 'Claude', plan: FIRST_RUN_PLAN.hash, planHash, name: 'Alex' });
+      writeLedger({ bots: 'todo' });
+      const box = document.createElement('div'); document.body.append(box);
+      mountBotsPart(box, { draft: () => undefined, redraw: () => undefined });
+      await flush();
+      expect(box.querySelector('[data-ob="resume"]'), 'it is asked to pick up').toBeTruthy();
+      box.querySelector<HTMLElement>('[data-ob="resume"] .k7-ask__choice[data-value="pickup"]')?.click();
+      await flush();
+      return box;
+    };
+    const team = await pick(null);
+    expect(savedStep()).toBe('team');
+    expect(team.querySelector('[data-ob="team"][data-plan-hash="' + FIRST_RUN_PLAN.hash + '"]'), 'the plan, to hold again').toBeTruthy();
+    expect(team.querySelector('[data-kit~="Bubble"][data-kind="user"]')?.textContent).toBe('Alex');
+    const built = await pick(FIRST_RUN_PLAN.hash);
+    expect(savedStep()).not.toBe('rules');
+    expect(built.querySelector('[data-ob="rules"]')).toBeNull();
+    expect(built.textContent).toContain('ready');
   });
   it('a plan the owner undid is not in the chat\'s receipt either', async () => {
     const answered: string[] = [];

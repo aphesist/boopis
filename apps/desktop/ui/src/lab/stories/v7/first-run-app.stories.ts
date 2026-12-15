@@ -95,7 +95,7 @@ export default {
     'O-M6b the app opens round the speaker': opening,
     'O-X01 on the canvas': canvas(['variant'], 'O-X01, derived: the Sessions part left open in an earlier launch asks first, with the model setup connected', { sessions: 'careful', bots: 'todo' }, boardFirstRunBots(false), false, true, { model: 'Claude' }),
     'O-X01 in the boopis bot\'s chat': chat(['variant'], 'O-X01, derived: the bot\'s part stopped at where bots work in an earlier launch; only the model is chosen', 'greet', { resume: true }, at(10, 15), false, (p) => p, 'todo', 'place', { model: 'Claude' }),
-    'O-X01 in the boopis bot\'s chat, the plan and the name chosen': chat(['variant'], 'O-X01, derived: the bot\'s part stopped at the rules; the receipt gains the plan and the name', 'greet', { resume: true }, at(10, 15), true, (p) => p, 'todo', 'rules', { model: 'Claude', name: 'Alex', plan: 'p-crew', planHash: 'p-crew' }),
+    'O-X01 in the boopis bot\'s chat, the plan and the name chosen': chat(['variant'], 'O-X01, derived: the bot\'s part stopped once the team was built; the receipt gains the plan and the name', 'greet', { resume: true }, at(10, 15), true, (p) => p, 'todo', 'built', { model: 'Claude', name: 'Alex', plan: 'p-crew', planHash: 'p-crew' }),
     'O-S01 add a folder': canvas(['empty', 'owner'], 'board O-S01 (S41\'s canvas): no folder yet', { sessions: 'careful' }, boardFirstRunNoFolder),
     'O-S03 how careful': canvas(['typical', 'owner'], 'board O-S03: the four steps, Auto-accept edits chosen and recommended', { sessions: 'careful' }),
     'O-S04 ready': canvas(['variant', 'owner'], 'board O-S04: the whole launch row and three ways to start', { sessions: 'ready' }),
@@ -109,10 +109,9 @@ export default {
     'O-B05 your name': chat(['variant', 'owner'], 'board O-B05', 'name', { you: 'This computer, in a container' }, at(9, 43)),
     'O-B06 the starter team': chat(['variant', 'owner'], 'board O-B06', 'team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'] }, at(9, 45)),
     'O-B06 putting the team together': chat(['loading'], 'ADR-0069: the bot\'s steps, live, while it proposes', 'team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'] }, at(9, 45), false, proposing),
-    'O-B06 building, the bot says what it makes': chat(['loading'], 'clip O-M4: the rules kept, the bots are made: "Making moss" from the host\'s steps, only boopis in the sidebar until each lands', 'built', { you: 'Keep these rules', name: 'Alex', goals: ['Code and reviews'], plan: 'p-crew', building: true }, at(9, 47), false, building),
-    'O-B06 the build failed, try again': chat(['error'], 'ADR-0069: the host\'s report, each row where it stopped, and the hold to try again (after Keep these rules)', 'built', { you: 'Keep these rules', name: 'Alex', goals: ['Code and reviews'], plan: 'p-crew', building: true }, at(9, 47), false, failedBuild),
-    'O-B07 the approval rules': chat(['variant', 'owner'], 'board O-B07', 'rules', { you: 'Hold to build this team', plan: 'p-crew' }, at(9, 46), true),
-    'O-B08 the build': chat(['success', 'owner'], 'board O-B08', 'built', { you: 'Keep these rules', plan: 'p-crew', built: 'Built at 09:47: 3 bots, 1 room, 1 routine (paused)', made: ['kai', 'moss', 'iris'] }, at(9, 47), true),
+    'O-B06 building, the bot says what it makes': chat(['loading'], 'clip O-M4: the hold took the plan, the bots are made: "Making moss" from the host\'s steps, only boopis in the sidebar until each lands', 'built', { you: 'Hold to build this team', name: 'Alex', goals: ['Code and reviews'], plan: 'p-crew', building: true }, at(9, 47), false, building),
+    'O-B06 the build failed, try again': chat(['error'], 'ADR-0069: the host\'s report, each row where it stopped, and the hold to try again', 'built', { you: 'Hold to build this team', name: 'Alex', goals: ['Code and reviews'], plan: 'p-crew', building: true }, at(9, 47), false, failedBuild),
+    'O-B08 the build': chat(['success', 'owner'], 'board O-B08, without its rules receipt (the owner took the rules step out, 15 December)', 'built', { you: 'Hold to build this team', plan: 'p-crew', built: 'Built at 09:47: 3 bots, 1 room, 1 routine (paused)', made: ['kai', 'moss', 'iris'] }, at(9, 47), true),
     'O-X04 back for your bots': chat(['variant', 'owner'], 'board O-X04: the first open after Later, the oo mark at the head before it becomes the bot', 'greet', {}, at(10, 15), false, (p) => p, 'later'),
     'O-B09 reach': chat(['variant', 'owner'], 'board O-B09', 'reach', { plan: 'p-crew' }, at(9, 48), true)
   }
