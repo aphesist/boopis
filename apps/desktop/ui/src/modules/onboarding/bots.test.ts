@@ -8,7 +8,7 @@ import type { DataProvider, ProposeProgress, TeamPlan } from '../../data';
 import { FIRST_RUN_PLAN } from '../../lab/board-fixtures';
 import { boardFirstRunBots } from '../../lab/board-fixtures';
 import { botsAt, botsPartShown, mountBotsPart } from './bots';
-import { ledger, savedAnswers, writeLedger } from './ledger';
+import { ledger, savedAnswers, savedStep, writeLedger } from './ledger';
 
 const tick = (ms = 30): Promise<void> => new Promise((r) => setTimeout(r, ms));
 let box: HTMLElement;
@@ -65,30 +65,23 @@ describe('scene: the boopis bot\'s part', () => {
     expect(box.querySelector('.hx-ob__what')?.textContent).toBe('Back for your bots? One moment.');
     expect(box.textContent).not.toContain('Whenever you’re ready.');
   });
-  it('the team is the plan the host holds, built only by the hold; the rules are the list for every bot', async () => {
-    setProvider(boardFirstRunBots(false)(createMockProvider()));
-    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
-    expect(box.querySelector('[data-ob="team"] [data-kit~="TeamPlan"]')).toBeTruthy();
-    expect(box.querySelector('[data-ob="connector"]')?.textContent).toContain('Asks before every change.');
-    box.querySelector<HTMLElement>('[data-ob="team"] [data-value="build"]')?.click(); await tick();
-    expect(box.querySelector('[data-ob="rules"]'), 'a click alone builds nothing').toBeNull();
-    box.querySelector('[data-ob="team"] [data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true })); await tick(60);
-    expect(box.querySelector('[data-ob="rules"]')).toBeTruthy();
-    expect(box.querySelectorAll('[data-ob="rules"] [data-rule-switch]').length).toBeGreaterThan(0);
-    expect(box.textContent).toContain('read keys or pay unasked');
-  });
-  it('as the boards draw it, the hold takes the plan, the rules come next, and the bots are made only on Keep these rules (O-B07, O-M4)', async () => {
+  it('the team is the plan the host holds, built only by the hold, at once: no rules step comes between (the owner, 15 December; O-M4)', async () => {
     const h = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { teamPlans: NonNullable<DataProvider['teamPlans']> };
     const apply = vi.fn(h.teamPlans.apply);
     setProvider({ ...h, teamPlans: { ...h.teamPlans, apply } });
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
-    box.querySelector('[data-ob="team"] [data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true })); await tick(60);
-    expect(box.querySelector('[data-ob="rules"]')).toBeTruthy();
-    expect(apply, 'nothing is made during the rules').not.toHaveBeenCalled();
-    box.querySelector<HTMLElement>('[data-ob="rules"] [data-value="keep"]')?.click();
+    expect(box.querySelector('[data-ob="team"] [data-kit~="TeamPlan"]')).toBeTruthy();
+    expect(box.querySelector('[data-ob="connector"]')?.textContent).toContain('Asks before every change.');
+    box.querySelector<HTMLElement>('[data-ob="team"] [data-value="build"]')?.click(); await tick();
+    expect(apply, 'a click alone builds nothing').not.toHaveBeenCalled();
+    box.querySelector('[data-ob="team"] [data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
     expect(apply).toHaveBeenCalledWith(FIRST_RUN_PLAN.hash);
+    expect(savedStep()).toBe('built');
     await vi.waitFor(() => { expect(box.textContent).toContain('Built at'); });
-    expect(box.textContent).toContain('Kept: ');
+    expect(box.querySelector('[data-ob="rules"]')).toBeNull();
+    expect(box.textContent).not.toContain('approval rules');
+    expect(box.textContent).not.toContain('Kept: ');
+    expect(box.querySelector('[data-kit~="Bubble"][data-kind="user"]')?.textContent).toBe('Hold to build this team');
     expect(box.textContent, 'O-B08 names the bots the host made').toContain('kai, moss and iris are ready. They’re in your sidebar, under me.');
   });
   it('O-B06 names the goals: one as the board has it, two or three joined by commas alone (their labels hold their own "and")', async () => {
@@ -103,14 +96,14 @@ describe('scene: the boopis bot\'s part', () => {
     expect(await first(['Code and reviews', 'Something else'])).toBe('Alex it is. Here’s a small team for code and reviews, something else. Nothing is made until you hold the button.');
     expect(await first(['Something else'])).toBe('Alex it is. Here’s a small team for something else. Nothing is made until you hold the button.');
   });
-  it('Just you and me drops the plan: Keep these rules then makes nothing', async () => {
+  it('Just you and me drops the plan and makes nothing', async () => {
     const h = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { teamPlans: NonNullable<DataProvider['teamPlans']> };
     const apply = vi.fn(h.teamPlans.apply);
     setProvider({ ...h, teamPlans: { ...h.teamPlans, apply } });
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
     box.querySelector<HTMLElement>('[data-ob="team"] [data-value="alone"]')?.click(); await tick(60);
-    box.querySelector<HTMLElement>('[data-ob="rules"] [data-value="keep"]')?.click(); await tick(60);
     expect(apply).not.toHaveBeenCalled();
+    expect(box.querySelector('[data-ob="rules"]')).toBeNull();
     expect(box.textContent).toContain('You and me, then. Make a bot any time with +.');
   });
 });
@@ -141,8 +134,8 @@ describe('the team, as the host tells it (ADR-0069)', () => {
   it('one bot made is named alone, with its own grammar', async () => {
     const one: TeamPlan = { ...FIRST_RUN_PLAN, state: 'applied', result: { summary: 'Made kai.', made: 1, failed: 0, skipped: 0, warnings: [], done: [{ id: 'a0', name: 'kai', kind: 'create_bot', state: 'made', target: 'kai', tookMs: 1 }] } };
     withHost({ apply: () => Promise.resolve(one) });
-    botsAt('rules', { you: 'Hold to build this team', name: 'Alex', goals: ['Code and reviews'], plan: FIRST_RUN_PLAN.hash }); await mount(); await tick(60);
-    box.querySelector<HTMLElement>('[data-ob="rules"] [data-value="keep"]')?.click();
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
+    box.querySelector('[data-ob="team"] [data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
     await vi.waitFor(() => { expect(box.textContent).toContain('kai is ready. It’s in your sidebar, under me.'); });
   });
   it('a build that failed shows the report and holds to try again; nothing goes on until the retry has built, then the bots are named', async () => {
@@ -150,8 +143,8 @@ describe('the team, as the host tells it (ADR-0069)', () => {
     const done = [{ id: 'a1', name: 'moss', kind: 'create_bot', state: 'made' as const, target: 'moss', tookMs: 1 }, { id: 'a2', name: 'iris', kind: 'create_bot', state: 'made' as const, target: 'iris', tookMs: 1 }];
     const retry = vi.fn(() => Promise.resolve({ ...FIRST_RUN_PLAN, hash: 'p-crew-2', retryOf: FIRST_RUN_PLAN.hash, state: 'applied' as const, result: { summary: 'Made moss and iris.', made: 2, failed: 0, skipped: 0, warnings: [], done } }));
     const h = withHost({ apply: () => { h.plans.splice(0, 1, failed); return Promise.resolve(failed); }, retry });
-    botsAt('rules', { you: 'Hold to build this team', name: 'Alex', goals: ['Code and reviews'], plan: FIRST_RUN_PLAN.hash }); await mount(); await tick(60);
-    box.querySelector<HTMLElement>('[data-ob="rules"] [data-value="keep"]')?.click();
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(60);
+    box.querySelector('[data-ob="team"] [data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
     await vi.waitFor(() => { expect(box.querySelector('[data-ob="team"] [data-value="retry"]')).toBeTruthy(); });
     const card = box.querySelector<HTMLElement>('[data-ob="team"]') as HTMLElement;
     expect(card.textContent).toContain('Made kai. moss could not be made.');

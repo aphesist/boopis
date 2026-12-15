@@ -43,7 +43,7 @@ export interface RuleRowOpts {
   locked?: boolean;
 }
 /** a rule's row: its Switch first, its words, its quiet word, Edit and Remove under the pointer or the focus */
-export const ruleRow = (o: RuleRowOpts): RowOpts => ({
+const ruleRow = (o: RuleRowOpts): RowOpts => ({
   label: o.text, wrap: true,
   leadHTML: kit.html.switch({ checked: o.enabled, label: o.text, disabled: !!o.locked, attrs: { 'data-rule-switch': o.key } }),
   ...(o.sub ? { sub: o.sub } : {}),

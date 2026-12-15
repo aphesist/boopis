@@ -1,17 +1,18 @@
 /* The first run's part (d), the boopis bot in its own chat (boards O-B01 to O-B09; O01's "(d) Bots"): Grok-style choice cards, one exchange
    at a time, drawn into the boopis bot's chat while its part is not done. Only where the host keeps these answers and the bot acts on them
    (`DataProvider.onboarding`): every provider lacks it today, so this stays hidden (REPASS rule 2). What exists elsewhere is used as it is:
-   the team the bot proposes is a `teamPlans` plan, applied by the owner's hold (the kit's TeamPlan, 6e); the rules are Settings ›
-   Approvals' rules for every bot, in its parts (rule-parts.ts); the dock is the app's own.
+   the team the bot proposes is a `teamPlans` plan, applied by the owner's hold (the kit's TeamPlan, 6e); the dock is the app's own.
 
    The owner's decisions win over the boards (27 November): only the owner's Approvals list asks (bots have no asks of their own), paying
-   with a saved card is a built-in protection, and there is no spending cap by default. */
+   with a saved card is a built-in protection, and there is no spending cap by default. On 15 December the first run lost its rules step:
+   the bots work on computers of their own, so the hold on the plan makes the team at once (Settings › Approvals keeps the rules). */
 import { botState, followState, kit, oc } from '@boopis/ui';
 import type { Tile } from '@boopis/ui';
 import { data } from '../../data';
 import type { Bot, OnboardingSource } from '../../data';
 import { emit } from '../../core/bus';
 import { ledger, meetBoopis, metBoopis, saveAnswers, savedAnswers, savedStep, saveStep, writeLedger } from './ledger';
+import type { Answers } from './ledger';
 import { refreshPlanTitle, resumeReceipts } from './ledger-pages';
 import { openAddServer } from '../settings/computer-setup';
 import { openPair } from '../settings/computer-pair-flow';
@@ -22,7 +23,7 @@ import { tokenMs } from '../../core/dom';
 import { reasonOf } from '../../core/reason';
 import { followBuild, followRows, noteSuccessor, RETRY_LABEL } from '../bots/team-card';
 import { BOOPIS, botsClock, EXAMPLES, GOALS, hhmm, S, say, you, type BotsStep } from './chat-state';
-import { builtExchange, rulesExchange, teamExchange } from './team-step';
+import { builtExchange, teamExchange } from './team-step';
 import { keepHeld, signature, stage } from './stage';
 
 export { botsClock, type BotsStep };
@@ -38,9 +39,12 @@ export function botsAt(step: BotsStep, o: Partial<Pick<typeof S, 'you' | 'goals'
   meetBoopis();   /* the boards draw the chat after the hand-off */
 }
 /* O-X01 in the chat: asked once per launch, where the part stopped beyond its greeting in an earlier one (the step saved as it went) */
-const STEPS: readonly BotsStep[] = ['greet', 'what', 'goals', 'place', 'name', 'team', 'rules', 'built', 'reach'];
+const STEPS: readonly BotsStep[] = ['greet', 'what', 'goals', 'place', 'name', 'team', 'built', 'reach'];
 let resumeAsked = false;
-const stoppedAt = (): BotsStep | null => { const st = savedStep() as BotsStep | null; return st && st !== 'greet' && STEPS.includes(st) ? st : null; };
+/* an earlier build saved `rules` (the step the first run had between the hold and the build): it is the team again, or built where the
+   plan was built (its hash is kept only then) */
+const stepOf = (st: string | null, a: Answers): string | null => (st === 'rules' ? (a.planHash ? 'built' : 'team') : st);
+const stoppedAt = (): BotsStep | null => { const st = stepOf(savedStep(), savedAnswers()) as BotsStep | null; return st && st !== 'greet' && STEPS.includes(st) ? st : null; };
 const resumable = (): boolean => !resumeAsked && S.step === 'greet' && !S.back && !S.later && ledger().bots === 'todo' && !!stoppedAt();
 
 /** the boopis bot is not met yet (O-X04): its chat waits for the morph, and nothing typed there is sent */
@@ -97,7 +101,6 @@ async function exchange(src: OnboardingSource, redraw: () => void): Promise<stri
         kit.html.askCard({ variant: 'choices', heading: true, ask: 'What should I call you?', something: false, foot: 'Your bots use it too. Change it in Settings, Bots.', choices, attrs: { 'data-ob': 'name' } });
     }
     case 'team': return teamExchange(src, time, redraw);
-    case 'rules': return rulesExchange(time);
     case 'built': return builtExchange(time);
     case 'reach':
       return time + say('You don’t need this window open to keep up with your bots.') +
@@ -168,7 +171,7 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
   };
   const next = (step: BotsStep, said: string): void => { S.step = step; S.you = said; S.error = ''; saveStep(step, { you: said, goals: S.goals, name: S.name, plan: S.plan }); void draw(); };
   const onTeam = (): void => { if (S.step === 'team' || (S.step === 'built' && S.building)) void draw(); };
-  /* O-M4: the team is made once the rules are kept (the hold took the plan); a failure is the plan's card with the host's report, nothing goes on */
+  /* O-M4: the team is made on the hold; a failure is the plan's card with the host's report, nothing goes on */
   let born: string[] = [];
   const build = (hash: string, retry: boolean): void => {
     const plans = data().teamPlans;
@@ -217,8 +220,6 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
   box.addEventListener('ui:change', (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-ob="goals"]')) { const v = (e as CustomEvent<{ value: string }>).detail.value as string; S.goals = S.goals.includes(v) ? S.goals.filter((g) => g !== v) : [...S.goals, v]; void draw(); }   /* its bot leaves the head for its tile (O-M7) */
-    const sw = t.closest<HTMLElement>('[data-rule-switch]');
-    if (sw && data().rules) { const id = sw.dataset['ruleSwitch'] ?? ''; void data().rules?.get().then((v) => data().rules?.setEnabled(id, !!(e as CustomEvent<{ value: boolean }>).detail.value, v.revision)).catch(() => undefined); }
   });
   box.addEventListener('click', (e) => {
     const t = e.target as Element;
@@ -231,7 +232,9 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
       if (v === 'later') { laterHere = true; writeLedger({ bots: 'later' }); void draw(); o.redraw(); return; }
       if (v === 'again') { restartBots(); void draw(); return; }
       const a = savedAnswers(), at = stoppedAt() ?? 'greet'; Object.assign(S, { goals: a.goals ?? [], name: a.name ?? null, plan: a.plan ?? null });
-      next(at === 'built' && !a.planHash && S.plan ? 'rules' : at, a.you ?? ''); return;   /* a build that never finished is asked from the rules again */
+      /* a build that never finished is asked from the team again, after the name as the team step follows it */
+      const again = (at === 'team' && savedStep() === 'rules') || (at === 'built' && !a.planHash && !!S.plan);
+      next(again ? 'team' : at, again ? S.name ?? '' : a.you ?? ''); return;
     }
     if (card === 'greet' && ch) { if (v === 'later') { laterHere = true; S.later = true; writeLedger({ bots: 'later' }); void draw(); o.redraw(); return; } next(v === 'what' ? 'what' : 'goals', label); return; }
     if (card === 'what' && t.closest('[data-tiles-act]')) { next('goals', 'Got it'); return; }
@@ -268,13 +271,9 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     if (card === 'connector' && t.closest('[data-ob-act="connector"]')) { emit('hx:open-settings', { section: 'connectors', from: 'first-run' }); return; }
     if (card === 'team' && S.step === 'built') { builtAnswer(v); return; }
     if (card === 'team') {
-      if (v === 'alone') { S.plan = null; next('rules', 'Just you and me'); return; }
+      if (v === 'alone') { S.plan = null; next('built', 'Just you and me'); return; }
       if (v === 'change') { o.draft('Change the team: '); return; }
       if (v === 'propose') { S.error = ''; void draw(); return; }
-    }
-    if (card === 'rules') {
-      if (v === 'keep') { next('built', 'Keep these rules'); if (S.plan) build(S.plan, false); return; }
-      if (v === 'add' || v === 'settings' || t.closest('[data-rule-edit], [data-rule-remove]')) { emit('hx:open-settings', { section: 'approvals', from: 'first-run' }); return; }
     }
     if (t.closest('[data-ob-act="undo"]') && S.plan && data().teamPlans) { void data().teamPlans?.undo(S.plan).catch(() => undefined); return; }
     if (card === 'reach') {
@@ -291,13 +290,12 @@ export function mountBotsPart(box: HTMLElement, o: { draft(text: string): void; 
     if (!plans || !hash || !made) { alone(); return; }
     void plans.undo(hash).then(alone, (err: unknown) => { S.error = reasonOf(err, 'hx.team.plan'); void draw(); });
   };
-  /* the team is the owner's hold on the plan's primary (ui:commit), never a click: the hold takes the plan, and the rules come before it is made */
+  /* the team is the owner's hold on the plan's primary (ui:commit), never a click: the hold takes the plan and makes it */
   box.addEventListener('ui:commit', (e) => {
     const card = (e.target as Element).closest<HTMLElement>('[data-ob="team"][data-plan-hash]'), hash = card?.dataset['planHash'];
     if (!hash || !data().teamPlans) return;
     const failed = card?.dataset['planState'] === 'failed';
-    if (S.step === 'team' && !failed) { S.plan = hash; next('rules', 'Hold to build this team'); return; }
-    if (failed) S.you = RETRY_LABEL;
+    if (S.step === 'team' && !failed) { S.plan = hash; S.you = 'Hold to build this team'; } else if (failed) S.you = RETRY_LABEL;
     if (S.step !== 'built') { S.step = 'built'; saveStep('built', { you: S.you, goals: S.goals, name: S.name, plan: S.plan }); }
     build(hash, failed);
   });
