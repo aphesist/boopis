@@ -6,11 +6,12 @@ import { tokenMs } from '../../core/dom';
 import { loadFeedforward, saveFeedforward } from '../../core/settings';
 import type { ReadRequest, ReadResult } from '../../data/feedforward-types';
 
-/** the app's reader for Try it (`feedforward.read`); `model` false: no model answers the draft, so the recording stands in */
-export interface TryReader { read: (req: ReadRequest) => Promise<ReadResult>; model: boolean }
+/** the app's reader for Try it (`feedforward.read`); `model` false: no model answers the draft, so the recording stands in; `answering`
+    the model that would answer it (the read's own context), so the page can ask the reader before the writing starts */
+export interface TryReader { read: (req: ReadRequest) => Promise<ReadResult>; model: boolean; answering?: { provider: string; model: string } }
 /** Try it's pre-typed draft (feedforward section 13, board O-P04a) */
 export const TRY_DRAFT = 'refactor the billing helpers and ship it';
-/** how long Try it waits for the connection and the first read before the recording stands in (section 13: "fails or times out") */
+/** how long Try it waits for the connection, and for the first read, before the recording stands in (section 13: "fails or times out") */
 export const TRY_WAIT_MS = 12000;
 /** Try it's state: `live` the session composer's reading on the draft (try-live.ts); `recorded` the recording stands in (`failed`: the
     read failed, found nothing or timed out, so the page says so; `none`: no model reads it) */
@@ -34,6 +35,19 @@ export function recordedRead(req: ReadRequest): ReadResult {
 function parts(ask0: boolean, r: TryRead | undefined): { comp: string; note: string } {
   const note = ask0 ? '' : r?.state === 'recorded' ? (r.why === 'failed' ? RECORDED_FAILED : RECORDED) : r?.lost ? LOST : '';
   return { comp: '<div data-fr-live-slot></div>', note: note ? kit.html.notice({ icon: 'clock', text: note, attrs: { 'data-fr-recorded': '' } }) : '' };
+}
+/** the page's notice, said in place as the read changes (a read that failed after the writing): it fades in under the composer, and
+    nothing else on the page is drawn again */
+export function noteInPlace(root: HTMLElement, r: TryRead, reduced: boolean): void {
+  const { note } = parts(false, r), was = root.querySelector('[data-fr-recorded]'), box = root.querySelector('.hx-fr__trycomp');
+  if (!note) { was?.remove(); return; }
+  const stage = document.createElement('div'); stage.innerHTML = note;
+  const now = stage.firstElementChild as HTMLElement | null;
+  if (!now || !box) return;
+  if (was) { was.replaceWith(now); return; }
+  box.append(now);
+  const ease = getComputedStyle(root).getPropertyValue('--ease-out').trim();
+  if (!reduced && typeof now.animate === 'function') now.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs('--dur-2', 200), ...(ease ? { easing: ease } : {}) });
 }
 /** Try it's page: the example and its reading, then (`ask0`) the question of keeping it on, naming the model that read it (`reader`) */
 export function tryPage(ask0: boolean, r: TryRead | undefined, reader = ''): Omit<SetupPageOpts, 'windowParts' | 'skip'> {
