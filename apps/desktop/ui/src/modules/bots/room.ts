@@ -565,7 +565,7 @@ export function onBotsEvent(ev: BotsEvent, handlers: { announce: () => void }): 
     case 'bot': {
       const b = bot(ev.bot.id); if (!b) return;
       const hadAttn = !!b.attention;
-      if (!ev.bot.madeOutside) delete b.madeOutside;   /* a key that is absent from the event is gone, not unchanged: the store exists now */
+      if (!ev.bot.madeOutside) delete b.madeOutside; if (!ev.bot.unfinished) delete b.unfinished;   /* a key that is absent from the event is gone, not unchanged: the store exists now, the build finished it */
       Object.assign(b, { ...ev.bot, cfg: b.cfg });
       Object.assign(b.cfg, ev.bot.cfg, { channels: { ...ev.bot.cfg.channels }, approvals: { ...ev.bot.cfg.approvals } });
       /* its look may have changed (the plugin's record read after the first roster, a look saved in the editor, a profile
