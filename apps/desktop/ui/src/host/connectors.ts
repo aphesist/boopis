@@ -22,8 +22,8 @@ import { useFormsHost } from '../modules/cards/forms-host';
 import type { FormSpec } from '../data';
 import { clipSpots, tipsIfClipped, watchCuts } from '../core/clip';
 import { connectorSigninForm } from './forms';
-import type { ConnectorCatalogEntry, ConnectorInfo, ConnectorInstall, ConnectorRequest, ConnectorSource, ConnectorsBridge } from './connectors-bridge';
-import { addConnector, formCard, message, testReason } from './connector-add';
+import type { ConnectorCatalogEntry, ConnectorInfo, ConnectorInstall, ConnectorRequest, ConnectorSource, ConnectorTest, ConnectorsBridge } from './connectors-bridge';
+import { addConnector, formCard, message, notConnected } from './connector-add';
 export { textValues } from './connector-add';
 
 const log = logger('connectors');
@@ -103,14 +103,14 @@ export function collectionRow(c: Pick<ConnectorCatalogEntry, 'id' | 'name' | 'pu
   return { sub: c.description.trim(), end: installed.has(c.id) ? 'added' : ways.length <= 24 ? ways : plural(c.variants.length, 'way') };
 }
 
-/** what an install did, in lines a person reads */
+/** what an install did, in lines a person reads: the host's steps, its test as the one sentence the store row says (the test's step
+    carries the engine's words, which go to Diagnostics only) */
 export function installLines(r: ConnectorInstall): string[] {
-  const lines = r.steps.map((s) => `${s.title}: ${s.detail || s.state}`);
-  const t = r.test;
-  if (t) {
-    if (t.ok) lines.push(`Connected and found ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') + (t.tools.length > 8 ? ', …' : '') : ''}.`);
-    else { const why = testReason(t); lines.push(why ?? `It did not connect: ${unlessEngine('hx.connectors.failed', t.error ?? 'no reason given')}`); }
-  }
+  const probe = r.steps.find((s) => s.id === 'test'), t = r.test;
+  const lines = r.steps.filter((s) => s !== probe).map((s) => `${s.title}: ${unlessEngine('hx.connectors.failed', s.detail || s.state)}`);
+  if (t?.ok) lines.push(`Connected and found ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') + (t.tools.length > 8 ? ', …' : '') : ''}.`);
+  else if (t) lines.push(notConnected(t));
+  else if (probe) lines.push(notConnected({ ok: false, error: probe.detail } as ConnectorTest));
   return [...lines, ...r.notes];
 }
 
@@ -290,7 +290,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
     say(`Testing ${name}…`);
     try {
       const t = await br().test(name);
-      say(t.ok ? `${name}: connected, ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') : ''}.` : `${name}: ${testReason(t) ?? (t.signin_needed ? 'it needs you to sign in.' : unlessEngine('hx.connectors.failed', t.error ?? 'it did not connect.'))}`);
+      say(t.ok ? `${name}: connected, ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') : ''}.` : `${name}: ${notConnected(t)}`);
     } catch (e) { say(`${name}: ${message(e)}`); }
   }
 

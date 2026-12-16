@@ -7,6 +7,7 @@ import { createMockProvider } from '../data/mock-provider';
 import { formsHost, useFormsHost } from '../modules/cards/forms-host';
 import { connectorAdder, connectorState } from './connector-add';
 import { installLines, mountConnectors } from './connectors';
+import { engineDetails } from './errors';
 import type { ConnectorInfo, ConnectorInstall, ConnectorTest, ConnectorsBridge } from './connectors-bridge';
 
 /* the host's rows for Context7 on a computer without npm (the owner's test box, build 14): installed, its test failed */
@@ -14,7 +15,10 @@ const NPM = 'npm: not installed and lazy installs are disabled: node, npm — en
 const row = (o: Partial<ConnectorInfo> = {}): ConnectorInfo => ({ name: 'context7', transport: 'stdio', url: null, command: 'npx', args: ['-y', '@upstash/context7-mcp@4.7.3'], env: [], auth: null, oauth_tokens_present: null, enabled: true, plugin: null, status: 'failed', tools: null, needs_auth: false, secrets: [], ...o });
 const test = (o: Partial<ConnectorTest> = {}): ConnectorTest => ({ ok: false, tools: [], error: NPM, prompts: null, resources: null, oauth_needed: false, signin_needed: false, code: 'hx.connectors.program_missing', needs: ['npm', 'node'], ...o }) as ConnectorTest;
 const NEEDS = 'It needs npm and node.';
-const report = (t: ConnectorTest | null): ConnectorInstall => ({ name: 'context7', steps: [{ id: 'add', title: 'Added', state: 'done', detail: 'as context7', code: null }], test: t, signin_needed: false, restarted: false, restart_pending: false, notes: [] }) as unknown as ConnectorInstall;
+/* the host's install report (connectors/engine.rs): its steps, the test's own step carrying the engine's words, then its note */
+const NOTE = 'New sessions use it. A session that is already open keeps the tools it started with: reloading MCP inside it resets the prompt cache, so boopis does not do that for you.';
+const report = (t: ConnectorTest | null): ConnectorInstall => ({ name: 'context7', steps: [{ id: 'add', title: 'Added', state: 'done', detail: 'as context7, with kai\'s connectors', code: null },
+  ...(t ? [{ id: 'test', title: 'Connection test', state: t.ok ? 'done' : 'blocked', detail: t.ok ? 'connected, 1 tool' : t.error, code: null }] : [])], test: t, signin_needed: false, restarted: false, restart_pending: false, notes: [NOTE] }) as unknown as ConnectorInstall;
 const form = (id: string, hold: boolean, effect: string | null = null) => ({ form_id: id, kind: 'connector', title: 'Context7', body: '', sensitive: false, origin: 'host', schema: { type: 'object', properties: {}, required: [] }, submit: { label: hold ? 'Install' : 'Review', hold }, cancel: { label: 'Not now' }, diff: [], contents: [], pinned: null, effect }) as never;
 
 interface Fake extends ConnectorsBridge { installs: string[]; tests: string[]; signins: string[]; servers: ConnectorInfo[]; done: ConnectorTest | null; now: ConnectorTest }
@@ -122,7 +126,35 @@ describe('Settings › Connectors says the same', () => {
     await mountConnectors(panel, { bridge: kai, notify: () => undefined, settle: 0 });
     panel.querySelector<HTMLElement>('[data-conn-more="context7"]')?.click();
     document.querySelector<HTMLElement>('[data-conn-test="context7"]')?.click(); await tick();
-    expect([panel.querySelector('[data-conn-status]')?.textContent, installLines(report(test()))]).toEqual(['context7: ' + NEEDS, ['Added: as context7', NEEDS]]);
+    expect([panel.querySelector('[data-conn-status]')?.textContent, installLines(report(test()))]).toEqual(['context7: ' + NEEDS, ['Added: as context7, with kai\'s connectors', NEEDS, NOTE]]);
     expect(installLines(report(test({ code: 'hx.connectors.timed_out', needs: [] })))).toContain('Wait a moment, then test this connector again.');
+    kai.now = test({ code: null, needs: [], error: 'Connection closed by `hermes` gateway' });
+    panel.querySelector<HTMLElement>('[data-conn-more="context7"]')?.click();
+    document.querySelector<HTMLElement>('[data-conn-test="context7"]')?.click(); await tick();
+    expect(panel.querySelector('[data-conn-status]')?.textContent, 'no cause: the plain sentence, the words in Diagnostics').toBe('context7: It did not connect.');
+    expect(engineDetails().at(-1)?.detail).toBe('Connection closed by `hermes` gateway');
+    const blocked = { ...report(null), steps: [{ id: 'test', title: 'Connection test', state: 'blocked', detail: 'mcp.servers.test: `hermes` refused', code: null }] } as unknown as ConnectorInstall;
+    expect(installLines(blocked), 'a test the host could not run: its step\'s words stay out').toEqual(['It did not connect.', NOTE]);
+  });
+  it('an add there: held, the review folds to its answer with "Installing" under it; once installed the line goes and the result says the one sentence', async () => {
+    setProvider(createMockProvider({ simulate: false })); vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    let installed: () => void = () => undefined;
+    kai.done = test();
+    kai.install = () => new Promise((r) => { installed = () => { kai.servers.push(row()); r(report(kai.done)); }; });
+    const panel = document.createElement('div'); document.body.replaceChildren(panel);
+    await mountConnectors(panel, { bridge: kai, notify: () => undefined, settle: 0 });
+    panel.querySelector<HTMLElement>('[data-add-entry="context7"]')?.click(); await tick();
+    await formsHost().submit('connector.catalog', { values: {}, secrets: {} }); await tick(30);
+    panel.querySelector('[data-hold]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true, cancelable: true }));
+    const folded = (): Element | null => panel.querySelector('[data-form-row]'), wait = (): Element | null => panel.querySelector('[data-add-wait]');
+    await vi.waitFor(() => { expect(folded()).toBeTruthy(); });
+    expect([folded()?.textContent?.includes('You chose to add context7'), folded()?.querySelector('[data-kit~="StatusWord"]')?.textContent, wait()?.textContent?.includes('Installing'), !!panel.querySelector('[data-hold], [aria-busy="true"]')],
+      'answered at once, its status line under it, nothing busy left').toEqual([true, 'adding', true, false]);
+    expect((folded() as Element).compareDocumentPosition(wait() as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    installed();
+    await vi.waitFor(() => { expect(panel.textContent).toContain('context7 is added'); });
+    const text = panel.textContent ?? '';
+    expect([wait(), folded()?.querySelector('[data-kit~="StatusWord"]')?.textContent, text.split(NEEDS).length - 1, /hermes|lazy install/i.test(text)], 'no line left, the one sentence once, no engine words').toEqual([null, 'added', 1, false]);
+    expect(engineDetails().some((d) => d.detail === NPM), 'the engine\'s words kept for Diagnostics').toBe(true);
   });
 });

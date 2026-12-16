@@ -53,9 +53,11 @@ export function againInChat(src: OnboardingSource, o: Offer, how: 'test' | 'sign
   if (running || !src.installed || !checkable(o)) return;
   running = true; const was = S.conn;
   S.conn = { state: how === 'signin' ? 'signing' : 'testing', why: '' }; rowDrawn?.();
-  void src.installed(o.id, madeIds(o.bots ?? []), how).then((r) => { end(r ? endOf(r) : { state: 'idle', why: '' }); }, (err: unknown) => { end({ state: was.state, why: sentence(err) }); });
+  void src.installed(o.id, madeIds(o.bots ?? []), how).then((r) => { end(r ? endOf(r, was) : { state: 'idle', why: '' }); }, (err: unknown) => { end({ state: was.state, why: sentence(err) }); });
 }
-const endOf = (r: Omit<ConnectorEnd, 'state'>): State['conn'] => (r.signin ? { state: 'signin', why: '' } : r.broken ? { state: 'broken', why: r.broken } : { state: 'added', why: '' });
+/** the row after a test: a test that named no cause keeps the cause the row already gives for the same state (`was`) */
+const endOf = (r: Omit<ConnectorEnd, 'state'>, was?: State['conn']): State['conn'] => (r.signin ? { state: 'signin', why: '' }
+  : r.broken ? (r.unsure && was?.state === 'broken' && was.why ? was : { state: 'broken', why: r.broken }) : { state: 'added', why: '' });
 /** run the add for the row's connector: its cards after `after`, the row adding while it runs, waiting while its bots are not made yet */
 export function addInChat(add: AddConnector, o: Offer, after: HTMLElement): void {
   if (running || !addable(o)) return;
@@ -94,7 +96,6 @@ export async function checkKept(src: OnboardingSource): Promise<void> {
   const there = all ? await src.installed?.(offer.id, ids).catch(() => undefined) : null;
   if (running) return;
   const was = ['busy', 'waiting', 'testing', 'signing'].includes(S.conn.state) ? 'idle' : S.conn.state;   /* an add the chat left before it ended */
-  const read: State['conn'] = there === undefined ? { state: was, why: S.conn.why } : there === null ? { state: 'idle', why: '' } : endOf(there);
-  const next = read.state === S.conn.state ? S.conn : read;   /* the same state keeps its kept reason: only a change of state changes the row */
-  if (next !== S.conn) { S.conn = next; savePast(); rowDrawn?.(true); }
+  const next: State['conn'] = there === undefined ? { state: was, why: S.conn.why } : there === null ? { state: 'idle', why: '' } : endOf(there, S.conn);
+  if (next.state !== S.conn.state || next.why !== S.conn.why) { S.conn = next; savePast(); rowDrawn?.(true); }
 }

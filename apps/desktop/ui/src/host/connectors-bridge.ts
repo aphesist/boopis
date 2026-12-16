@@ -37,6 +37,14 @@ export interface ConnectorsBridge {
 async function call<T>(p: Promise<T>): Promise<T> {
   try { return await p; } catch (e) { throw asHostError(e); }
 }
+/* the engine's probes share one loop that the first to end stops under the next (build 17: Done's test and Test again at once gave
+   no cause), so every install and test of a connector waits for the one before it, whichever profile and view asked */
+let probing: Promise<unknown> = Promise.resolve();
+function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  const next = probing.then(run, run);
+  probing = next.catch(() => undefined);
+  return next;
+}
 
 /** `profile`: a bot's profile name; `null` is the profile boopis is set to (the main one). */
 export function tauriConnectorsBridge(profile: string | null = null): ConnectorsBridge {
@@ -44,9 +52,9 @@ export function tauriConnectorsBridge(profile: string | null = null): Connectors
     catalog: () => call(commands.connectorCatalog()),
     inputs: async (source, connector, variant) => (await call(commands.connectorInputs(source, connector ?? null, variant ?? null))) as ConnectorForm,
     review: async (request) => (await call(commands.connectorReview(profile, request))) as ConnectorReview,
-    install: (request, planHash, secrets, restart) => call(commands.connectorInstall(profile, request, planHash, { ...secrets }, restart ?? null)),
+    install: (request, planHash, secrets, restart) => inTurn(() => call(commands.connectorInstall(profile, request, planHash, { ...secrets }, restart ?? null))),
     list: async () => (await call(commands.connectorList(profile))) as ConnectorInfo[],
-    test: (name) => call(commands.connectorTest(profile, name)),
+    test: (name) => inTurn(() => call(commands.connectorTest(profile, name))),
     setEnabled: async (name, enabled) => { await call(commands.connectorSetEnabled(profile, name, enabled)); },
     remove: (name, deleteCredentials) => call(commands.connectorRemove(profile, name, deleteCredentials)),
     signin: (name) => call(commands.connectorSignin(profile, name)),

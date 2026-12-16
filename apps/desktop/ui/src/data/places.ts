@@ -152,8 +152,9 @@ export interface ScreenSource {
 /** the first run's store row adding its connector in the chat, the one add Settings › Connectors runs (its inputs, its review, the install,
     a sign-in it needs) for each bot `ready` gives (a bot uses only its own profile's connectors); `choose` asks which way. Absent: not offered */
 export type AddConnector = (id: string, steps: ConnectorSteps) => Promise<ConnectorEnd>;
-/** how that add ended: cancelled, or installed and tested (`signin`: its sign-in put off; `broken`: it did not connect, why in a sentence) */
-export type ConnectorEnd = { state: 'added' | 'cancelled'; signin?: boolean; broken?: string };
+/** how that add ended: cancelled, or installed and tested (`signin`: its sign-in put off; `broken`: it did not connect, why in a sentence;
+    `unsure`: the test named no cause the host could tell, so `broken` only says it did not connect) */
+export type ConnectorEnd = { state: 'added' | 'cancelled'; signin?: boolean; broken?: string; unsure?: boolean };
 /** the collection's connector `id` as the bots of `to` have it, by the test Settings › Connectors runs; null while one of them lacks it.
     `again`: tested anew (the row's Test again), or signed in first where it is owed (its Sign in) */
 export type ConnectorInstalled = (id: string, to: readonly string[], again?: 'test' | 'signin') => Promise<Omit<ConnectorEnd, 'state'> | null>;

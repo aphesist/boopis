@@ -8,6 +8,7 @@ import { formsHost } from '../modules/cards/forms-host';
 import { useFormsHost } from '../modules/cards/forms-host';
 import { kit } from '@boopis/ui';
 import { describeConnector, installLines, mountConnectors, textValues } from './connectors';
+import { engineDetails } from './errors';
 import type { ConnectorInfo, ConnectorInstall, ConnectorRequest, ConnectorReview, ConnectorsBridge } from './connectors-bridge';
 
 const info = (o: Partial<ConnectorInfo> = {}): ConnectorInfo => ({ name: 'fakemcp', transport: 'stdio', url: null, command: 'python3', args: ['server.py'], env: [], auth: null, oauth_tokens_present: null, enabled: true, plugin: null, status: 'connected', tools: 2, needs_auth: false, secrets: [], ...o });
@@ -92,11 +93,12 @@ describe('how a connector reads in the list', () => {
   it('sends every form value as text, lists joined by lines', () => {
     expect(textValues({ a: 'x', n: 3, b: true, l: ['p', 'q'], u: undefined, z: null })).toEqual({ a: 'x', n: '3', b: 'true', l: 'p\nq' });
   });
-  it('turns an install into lines a person reads, with the server\'s reason when it did not connect and never the engine\'s words', () => {
+  it('turns an install into lines a person reads: a test that failed is one plain sentence, the engine\'s words in Diagnostics only', () => {
     expect(installLines(installed())).toEqual(['Added: as acme, with boopis\'s connectors', 'Connected and found 1 tool: echo.', 'New sessions use it.']);
-    const bad = installed({ test: { ok: false, tools: [], error: 'FAKE_API_KEY is not set', prompts: null, resources: null, oauth_needed: false, signin_needed: false } as never });
-    expect(installLines(bad)).toContain('It did not connect: FAKE_API_KEY is not set');
-    const engine = installed({ test: { ok: false, tools: [], error: 'hermes mcp: OSError', prompts: null, resources: null, oauth_needed: false, signin_needed: false } as never });
+    const bad = installed({ test: { ok: false, tools: [], error: 'FAKE_API_KEY is not set', prompts: null, resources: null, oauth_needed: false, signin_needed: false, code: null, needs: [] } as never });
+    expect(installLines(bad)).toEqual(['Added: as acme, with boopis\'s connectors', 'It did not connect.', 'New sessions use it.']);
+    expect(engineDetails().at(-1)?.detail).toBe('FAKE_API_KEY is not set');
+    const engine = installed({ test: { ok: false, tools: [], error: 'hermes mcp: OSError', prompts: null, resources: null, oauth_needed: false, signin_needed: false, code: null, needs: [] } as never });
     expect(installLines(engine).join(' ')).not.toMatch(/hermes|OSError/i);
   });
 });
@@ -306,15 +308,16 @@ describe('adding', () => {
     expect(panel.textContent).not.toContain('Install acme');
   });
 
-  async function toReview(f: Fake, name: string): Promise<HTMLElement> {
-    const { panel } = await mount(f);
-    click(panel, '[data-add-command]');
+  async function toReviewWith(f: Fake, name: string): Promise<{ panel: HTMLElement; notices: string[] }> {
+    const m = await mount(f);
+    click(m.panel, '[data-add-command]');
     await tick();
-    fill(panel, 'name', name);
-    click(panel, '[data-action="submit"]');
+    fill(m.panel, 'name', name);
+    click(m.panel, '[data-action="submit"]');
     await tick(5);
-    return panel;
+    return m;
   }
+  const toReview = async (f: Fake, name: string): Promise<HTMLElement> => (await toReviewWith(f, name)).panel;
 
   it('installs with the hash the review named and the key to the host alone, then shows what Hermes found', async () => {
     const f = fake();
@@ -344,28 +347,23 @@ describe('adding', () => {
     expect(f.installs[2]?.restart, 'only the two choices the host knows are sent').toBeUndefined();
   });
 
-  it('shows the host\'s "choose when" refusal on the card and sends nothing more', async () => {
+  it('an install the host refused: the held review says it was not added, the host\'s words a notice', async () => {
     const f = fake();
-    f.failInstall = '2 sessions have a turn running. Installing the key restarts Hermes, which would end it: choose to restart now, or when no turn is running.';
-    await toReview(f, 'keyed');
-    await expect(formsHost().submit('connector.review', { values: {}, secrets: { key: SECRET } })).rejects.toThrow('choose to restart now, or when no turn is running');
-  });
-
-  it('shows an install that Hermes refused on the card, and a name that is taken, without the key', async () => {
-    const f = fake();
-    f.failInstall = 'keyed is already a connector. Remove it first, or pick another name';
-    await toReview(f, 'keyed');
-    await expect(formsHost().submit('connector.review', { values: {}, secrets: { key: SECRET } })).rejects.toThrow('already a connector');
+    f.failInstall = 'taken is already a connector. Remove it first, or pick another name';
+    const { panel, notices } = await toReviewWith(f, 'taken');
+    panel.querySelector('[data-hold]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => { expect(notices).toEqual([f.failInstall]); });
+    expect([panel.querySelector('[data-form-row] [data-kit~="StatusWord"]')?.textContent, !!panel.querySelector('[data-add-wait]'), !!panel.querySelector('[data-hold]')]).toEqual(['not added', false, false]);
   });
 
   it('follows an OAuth install with the sign-in card, runs Hermes\'s flow from its button, and goes back to the list', async () => {
     const f = fake();
-    f.report = installed({ name: 'linear', signin_needed: true, test: { ok: false, tools: [], error: 'OAuth authentication required', prompts: null, resources: null, oauth_needed: true, signin_needed: true } as never });
+    f.report = installed({ name: 'linear', signin_needed: true, test: { ok: false, tools: [], error: 'OAuth authentication required', prompts: null, resources: null, oauth_needed: true, signin_needed: true, code: 'hx.connectors.signin_needed', needs: [] } as never });
     const panel = await toReview(f, 'linear');
     await formsHost().submit('connector.review', { values: {}, secrets: {} });
     await tick(5);
     expect(panel.textContent).toContain('linear is added');
-    expect(panel.textContent).toContain('It did not connect: OAuth authentication required');
+    expect([panel.textContent?.includes('Sign in to this connector, then test it again.'), panel.textContent?.includes('OAuth authentication required')]).toEqual([true, false]);
     const button = panel.querySelector<HTMLButtonElement>('[data-action="signin"]');
     expect(button?.disabled, 'the sign-in control is enabled now').toBe(false);
     expect(panel.textContent).toContain('Opens linear in your browser');
