@@ -163,14 +163,19 @@ impl GatewayMcp {
         Self { sup, home }
     }
 
-    async fn link(&self) -> Result<Link> {
-        // a bot a plan has not made yet has no home and no gateway to wait for: said at once, never after the ensure's minute
-        if !self.home.is_dir() {
-            return Err(Error::Bots(
-                "hx.bots.not_found",
-                format!("{} is not made yet", self.home.display()),
-            ));
+    /// A bot a plan has not made yet has no home and no gateway to wait for: said at once, never after the ensure's minute.
+    fn made(&self) -> Result<()> {
+        if self.home.is_dir() {
+            return Ok(());
         }
+        Err(Error::Bots(
+            "hx.bots.not_found",
+            format!("{} is not made yet", self.home.display()),
+        ))
+    }
+
+    async fn link(&self) -> Result<Link> {
+        self.made()?;
         let limits = self.sup.limits();
         let endpoint = Local::new(self.sup.clone(), self.home.clone(), limits.clone());
         // A cold `npx` start inside `mcp.servers.test` can take a while; Hermes bounds it with its own connect timeout.
@@ -344,8 +349,13 @@ impl McpOps for GatewayMcp {
     }
 
     async fn test(&self, name: &str) -> Result<TestReport> {
-        let a = self.ask("mcp.servers.test", &json!({"name": name})).await?;
-        Ok(test_report(&a))
+        self.made()?;
+        let profile = self.bot().unwrap_or_else(|| "main".into());
+        super::probe::one_at_a_time(&profile, name, || async {
+            let a = self.ask("mcp.servers.test", &json!({"name": name})).await?;
+            Ok(test_report(&a))
+        })
+        .await
     }
 
     async fn remove(&self, name: &str) -> Result<()> {

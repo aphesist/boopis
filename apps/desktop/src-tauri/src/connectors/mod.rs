@@ -7,7 +7,7 @@
 //! - [`validate`]: names, URLs, commands, arguments, environment, headers, and the sign-in address (all untrusted).
 //! - [`catalog`]: the collection as data.
 //! - [`plan`]: a request to exactly what will be added (config, keys, diff, rows, hash) and the forms that ask for it.
-//! - [`ops`]: Hermes behind a trait.
+//! - [`ops`]: Hermes behind a trait; `probe` runs its connection tests one at a time.
 //! - [`engine`]: install, test, enable, remove, sign in (Hermes's OAuth), and a provider's own `login` command.
 
 pub mod catalog;
@@ -17,6 +17,7 @@ pub mod logins;
 mod missing_tests;
 pub mod ops;
 pub mod plan;
+mod probe;
 pub mod profile;
 pub mod validate;
 pub mod why;
