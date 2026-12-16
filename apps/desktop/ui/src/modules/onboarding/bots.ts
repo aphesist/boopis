@@ -29,7 +29,7 @@ import { BUILD_LABEL, moveFailed, proposed } from './team-step';
 import { addInChat, checkKept, drawRowWith } from './add-step';
 import { botWork } from '../bots/orbs';
 import { keepHeld, signature } from './stage';
-import { atEnd, enter, foldIn, intoView, toEnd, whenSeen } from './thread-view';
+import { atEnd, enter, foldIn, intoView, liveIntoView, toEnd, whenSeen } from './thread-view';
 import { arrive, heldBack, holdBack, letGo } from './newborns';
 
 export { botsClock, type BotsStep };
@@ -145,6 +145,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
     /* the card answered just now folds to its row, and the thread glides to where it now stands (the kit's flip: translate only) */
     if (folding.length) foldIn(box, folding.map(([el]) => el), () => { for (const [el, i] of folding) fold(el, i); });   /* its row comes once the card has gone */   /* before the next exchange is drawn */
     const arrived = enter(x.el, drawn === key || again ? 'same' : x.fresh || drawn === null ? 'new' : 'same', waiting, again ? new Set([...x.el.children].map(signature)) : had, lead);
+    if (folding.length) void arrived.then(() => { liveIntoView(x.el); });   /* what the person still has to use, in view */
     const first = drawn !== key;
     drawn = key;
     if ((first && !again) || follow) intoView(x.el); else if (again) toEnd(x.el);   /* opened again: at its end, where what needs you is */   /* the newest exchange, and what grows in it while you read at the end, come into view */
@@ -330,7 +331,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
     const undo = t.closest<HTMLElement>('[data-ob-act="undo"]')?.dataset['plan']; if (undo && data().teamPlans) { void data().teamPlans?.undo(undo).then(() => { undoable.delete(undo); emit('hx:notify', { text: 'Its way back is under this chat, to hold.' }); redrawRow(true); }, (err: unknown) => { emit('hx:notify', { text: reasonOf(err, 'hx.team.plan') }); }); return; }
     if (card === 'reach') {
       if (t.closest('[data-ob-act="dock"]')) { emit('hx:state', { tab: 'session' } as never); return; }
-      if (v === 'done' || v === 'skip') { settle(v === 'done' ? 'Done with this' : 'Skip'); finish(); void draw(); o.redraw(); }
+      if (v === 'done' || v === 'skip') { settle(v === 'done' ? 'Done with this' : 'Skip'); finish(); void draw(); o.redraw(); void checkKept(src).then((c) => { if (c && !gone) redrawRow(true); }); }   /* the receipt's Undo from the part's end */
     }
   });
   /* Change it: the person's own words say no to the plan (the host keeps them for the boopis bot to read) and it proposes again; nothing is

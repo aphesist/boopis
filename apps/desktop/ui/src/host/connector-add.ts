@@ -6,7 +6,7 @@ import { useFormsHost } from '../modules/cards/forms-host';
 import { focusForm } from '../modules/cards/form';
 import type { FormOutcome, FormSpec, FormsSource } from '../data';
 import type { AddConnector, ConnectorEnd, ConnectorInstalled, ConnectorSteps } from '../data/places';
-import { keepDetail, namesEngine } from './errors';
+import { ENGINE_REFUSED, sentenceFor } from './errors';
 import { connectorSigninForm, fromConnectorForm } from './forms';
 import type { ConnectorFormIn } from './forms';
 import type { ConnectorInstall, ConnectorRequest, ConnectorRestart, ConnectorSource, ConnectorTest, ConnectorsBridge } from './connectors-bridge';
@@ -40,14 +40,16 @@ export function textValues(values: Readonly<Record<string, unknown>>): Record<st
 /** how an add ended: installed (with what the host did, and where its result may be drawn, under the review), or put down */
 export type AddEnd = { kind: 'installed'; report: ConnectorInstall; request: ConnectorRequest; into: HTMLElement } | { kind: 'cancelled' };
 type Install = (request: ConnectorRequest, planHash: string, secrets: Readonly<Record<string, string>>, restart?: ConnectorRestart) => Promise<ConnectorInstall>;
-/** run the add: `show` puts its cards where they go, `settle` is the pause that lets a card's receipt show before the next, `install` where
-    the reviewed connector goes (the bridge's own profile unless given). Rejects with a sentence when its first form cannot be had */
-export async function addConnector(br: ConnectorsBridge, source: ConnectorSource, entry: { id: string; variant: string } | undefined, show: (...kids: Node[]) => void, settle: number, install: Install = br.install): Promise<AddEnd> {
+/** run the add (`show` puts its cards, `settle` lets a receipt show): `o.install` where it goes, `o.effect` the review's word for it, `o.answered`
+    the receipt the review folds to once held, the install running after. Rejects with a sentence when a form cannot be had or that install fails */
+export async function addConnector(br: ConnectorsBridge, source: ConnectorSource, entry: { id: string; variant: string } | undefined, show: (...kids: Node[]) => void, settle: number,
+  o: { install?: Install; effect?: string; answered?: string } = {}): Promise<AddEnd> {
+  const install = o.install ?? br.install;
   const form = await br.inputs(source, entry?.id, entry?.variant).catch((e: unknown) => { throw new Error(message(e)); });
   const later = (fn: () => void): void => { window.setTimeout(fn, settle); };
   const model = fromConnectorForm(form as ConnectorFormIn);
   const request = (values: Readonly<Record<string, unknown>>): ConnectorRequest => ({ source, values: { ...textValues(values), ...(entry ? { connector: entry.id, variant: entry.variant } : {}) } });
-  return new Promise<AddEnd>((done) => {
+  return new Promise<AddEnd>((done, fail) => {
     const cancel = (): Promise<void> => { done({ kind: 'cancelled' }); return Promise.resolve(); };
     show(formCard({ ...model.spec, receipt: 'Checked, and the review is next.' }, {
       async submit(_id, outcome) {
@@ -57,12 +59,13 @@ export async function addConnector(br: ConnectorsBridge, source: ConnectorSource
         later(() => {
           const into = document.createElement('div');
           into.setAttribute('style', 'display:grid;gap:var(--sp-3)'); into.setAttribute('aria-live', 'polite');
-          show(formCard({ ...reviewed.spec, name: review.name }, {
-            async submit(_i, o) {
-              let report: ConnectorInstall;
-              const choice = o.values['restart'];
-              try { report = await install(asked, review.plan_hash, o.secrets, choice === 'now' || choice === 'when_idle' ? choice : undefined); } catch (e) { throw new Error(message(e)); }
-              later(() => { done({ kind: 'installed', report, request: asked, into }); });
+          show(formCard({ ...reviewed.spec, name: review.name, ...(o.effect ? { effect: o.effect } : {}), ...(o.answered ? { receipt: o.answered } : {}) }, {
+            async submit(_i, held) {
+              const choice = held.values['restart'];
+              const job = install(asked, review.plan_hash, held.secrets, choice === 'now' || choice === 'when_idle' ? choice : undefined);
+              const end = (report: ConnectorInstall): void => { later(() => { done({ kind: 'installed', report, request: asked, into }); }); };
+              if (o.answered) { job.then(end, (e: unknown) => { fail(new Error(message(e))); }); return; }   /* answered now: the install goes on after */
+              try { end(await job); } catch (e) { throw new Error(message(e)); }
             },
             cancel
           }), into);
@@ -92,7 +95,10 @@ export function connectorAdder(bridgeFor: (profile: string | null) => Connectors
       for (const t of to) got.set(t, await bridgeFor(t).install(request, hash, secrets, restart));
       return [...got.values()].pop() as ConnectorInstall;
     };
-    const end = await addConnector(main, 'catalog', { id, variant }, steps.show, settle, install);
+    const names = steps.names(), whose = names.join(' and ') + '’s';
+    const end = await addConnector(main, 'catalog', { id, variant }, steps.show, settle, { install,
+      effect: 'Adds it to ' + whose + ' connectors, then tests the connection.',
+      answered: 'You chose to add ' + entry.name + ' for ' + names.join(' and ') });
     if (end.kind === 'cancelled') return { state: 'cancelled' };
     const name = end.report.name, owed = [...got].filter(([, r]) => r.signin_needed).map(([t]) => t);
     if (owed.length && !await signIn(name, owed, steps, bridgeFor)) return { state: 'added', signin: true };
@@ -110,19 +116,24 @@ function signIn(name: string, to: readonly string[], steps: ConnectorSteps, brid
     }));
   });
 }
-/** why a connector that was added does not work, in a sentence, and what the person can do: the engine's own words stay in Diagnostics */
-function notConnected(error: string | null | undefined, to: readonly string[]): string {
-  const said = (error ?? '').trim().split(/(?<=[.!?])\s/)[0]?.replace(/[.\s]+$/, '') ?? '';
-  if (said && namesEngine(said)) keepDetail('hx.connectors.failed', error ?? '');
-  const why = said && !namesEngine(said) && said.length <= 160 ? 'It did not connect: ' + said + '.' : 'It did not connect.';
-  return why + ' Test it again or remove it in Settings, Connectors, for ' + to.join(' and ') + '.';
+/** what a failed connection test says, by its catalog code (the programs it needs named first), the one sentence the row and Settings ›
+    Connectors show; null without a code it knows (the engine's own words stay in its `error`, for Diagnostics) */
+export function testReason(t: Pick<ConnectorTest, 'code' | 'needs'> | null | undefined): string | null {
+  const code = t?.code, said = code ? sentenceFor(code) : null;
+  if (!code || said === sentenceFor(ENGINE_REFUSED)) return null;
+  const needs = code === 'hx.connectors.program_missing' && t.needs?.length ? 'It needs ' + t.needs.join(' and ') + '. ' : '';
+  return needs + said;
+}
+/** why a connector that was added does not work, and what the person can do: the test's catalog sentence, else where to test it again */
+function notConnected(t: ConnectorTest | null | undefined, to: readonly string[]): string {
+  return testReason(t) ?? 'It did not connect.' + ' Test it again or remove it in Settings, Connectors, for ' + to.join(' and ') + '.';
 }
 /** the connector `name` as the bots `tests` name have it, each by its own test (run here where the install did not run one) */
 async function tested(name: string, tests: ReadonlyArray<readonly [string, ConnectorTest | null]>, bridgeFor: Bridges): Promise<ConnectorEnd> {
   const all = await Promise.all(tests.map(async ([t, done]) => [t, done ?? await bridgeFor(t).test(name).catch(() => null)] as const));
   if (all.some(([, t]) => t?.signin_needed)) return { state: 'added', signin: true };
   const bad = all.filter(([, t]) => !t?.ok);
-  return bad.length ? { state: 'added', broken: notConnected(bad[0]?.[1]?.error, bad.map(([t]) => t)) } : { state: 'added' };
+  return bad.length ? { state: 'added', broken: notConnected(bad[0]?.[1], bad.map(([t]) => t)) } : { state: 'added' };
 }
 /** the collection's connector `id` as the bots of `to` have it now (by one key, as the Connectors page matches): null while one lacks it;
     else how it connects, by the state Settings shows or, where that is not settled, the test Settings runs */

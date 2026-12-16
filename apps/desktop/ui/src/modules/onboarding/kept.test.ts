@@ -22,10 +22,10 @@ const relaunch = (): void => { Object.assign(S, { past: [], step: 'greet', plan:
     once the plan is applied, and the add waits for them (`to`: the bots it went to) */
 const to: string[][] = [];
 const BROKEN = 'It did not connect. Test it again or remove it in Settings, Connectors, for kai and moss.';
-function host(installed: boolean | null, plans: TeamPlan[], broken = false): void {
+function host(installed: boolean | null, plans: TeamPlan[], broken = false, bots?: string[]): void {
   const base = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { onboarding: NonNullable<DataProvider['onboarding']>; teamPlans: NonNullable<DataProvider['teamPlans']> };
   const team = boardFirstRunBots(true)(createMockProvider()).bots.snapshot().bots, applied = (): boolean => plans.some((p) => p.state === 'applied');
-  setProvider({ ...base, onboarding: { ...base.onboarding, propose: () => Promise.resolve(plans[0]?.hash ?? ''), addConnector: async (_id, steps) => { to.push([...await steps.ready()]); return { state: 'added', ...(broken ? { broken: BROKEN } : {}) }; },
+  setProvider({ ...base, onboarding: { ...base.onboarding, propose: () => Promise.resolve(plans[0]?.hash ?? ''), ...(bots ? { connector: () => Promise.resolve({ id: 'github', name: 'GitHub', why: 'Let kai and moss read issues and pull requests', bots }) } : {}), addConnector: async (_id, steps) => { to.push([...await steps.ready()]); return { state: 'added', ...(broken ? { broken: BROKEN } : {}) }; },
     ...(installed === null ? {} : { installed: () => Promise.resolve(installed ? (broken ? { broken: BROKEN } : {}) : null) }) },
     bots: { ...base.bots, snapshot: () => ({ bots: applied() ? team : base.bots.snapshot().bots, threads: {} }) },
     teamPlans: { ...base.teamPlans, list: () => Promise.resolve(plans), apply: () => { const p = { ...plans[0] as TeamPlan, state: 'applied' as const, result: { summary: 'Made kai.', made: 1, failed: 0, skipped: 0, warnings: [], done: [] } }; plans.splice(0, 1, p); return Promise.resolve(p); } } });
@@ -45,6 +45,7 @@ describe('scene: the kept thread\'s rows tell the truth when the chat opens', { 
     await vi.waitFor(() => { expect(rowSays()).toContain(broken ? 'added, not connected' : 'added'); }, { timeout: 3000 });
     expect(to.pop(), 'given to the bots the row names, once made').toEqual(['kai', 'moss']);
     el.querySelector<HTMLElement>('[data-ob="reach"] [data-value="done"]')?.click(); await pause();
+    if (installed !== null) await vi.waitFor(() => { expect(el.querySelector('[data-ob-act="undo"]'), 'Undo from the moment the part ends, in the same window').toBeTruthy(); });
   }
   it('added and still installed: "added" and nothing offered, opened again and relaunched; the receipt has Undo once the part is over', async () => {
     const plans: TeamPlan[] = [{ ...FIRST_RUN_PLAN, hash: 'p-kept-1' }];
@@ -74,6 +75,14 @@ describe('scene: the kept thread\'s rows tell the truth when the chat opens', { 
       await mount();
       expect([rowSays().includes('added, not connected'), rowSays().includes(BROKEN), offered(), !!el.querySelector('[data-ob="connector"] [data-tone="ok"]')], how).toEqual([true, true, false, false]);
     }
+  });
+  it('the host names the bots: the row goes to those, never to a guess from its line', async () => {
+    host(true, [{ ...FIRST_RUN_PLAN, hash: 'p-kept-5' }], false, ['moss']);
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount();
+    el.querySelector<HTMLElement>('[data-ob="connector"] [data-ob-act="connector"]')?.click(); await pause();
+    expect(rowSays()).toContain('adds once moss is made');
+    el.querySelector('[data-ob="team"] [data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
+    await vi.waitFor(() => { expect(to.pop()).toEqual(['moss']); }, { timeout: 3000 });
   });
   it('while the part runs the receipt offers no Undo: its way back could not be held here', async () => {
     const plans: TeamPlan[] = [{ ...FIRST_RUN_PLAN, hash: 'p-kept-3' }];

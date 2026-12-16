@@ -6,7 +6,7 @@ import type { OnboardingSource } from '../../data';
 import { S, savePast, undoable, type Past, type State } from './chat-state';
 import type { AddConnector, ConnectorEnd } from '../../data/places';
 import { ledger } from './ledger';
-import { reveal } from './thread-view';
+import { liveIntoView, reveal } from './thread-view';
 
 type Offer = NonNullable<Past['connector']>;
 /** an add is running (its cards out, or it waits for its bots): the chat opened again never starts a second one */
@@ -59,7 +59,7 @@ export function addInChat(add: AddConnector, o: Offer, after: HTMLElement): void
   });
   const end = (k: State['conn']): void => { running = false; S.conn = k; savePast(); rowDrawn?.(); };
   const start = (): void => { S.conn = { state: 'busy', why: '' }; rowDrawn?.(); };
-  void add(o.id, { show, choose, start, ready: () => { confirmed = true; return madeAll(o); } }).then((r) => { end(r.state === 'cancelled' ? { state: 'idle', why: '' } : endOf(r)); },
+  void add(o.id, { show, choose, start, names: () => o.bots ?? [], ready: () => { confirmed = true; requestAnimationFrame(() => { liveIntoView(after); }); return madeAll(o); } }).then((r) => { end(r.state === 'cancelled' ? { state: 'idle', why: '' } : endOf(r)); },
     (err: unknown) => { end({ state: 'failed', why: 'Could not add it: ' + (err instanceof Error ? err.message : 'that did not work').replace(/[.\s]+$/, '') + '.' }); })
     .finally(() => { flow.remove(); });
 }

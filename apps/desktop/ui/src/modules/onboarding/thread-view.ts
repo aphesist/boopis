@@ -54,16 +54,26 @@ export function reveal(el: HTMLElement): void {
   const by = Math.min(r.bottom - bottom, r.top - view.top);   /* never past its own top */
   if (by > 0.5) glideBy(sc, by);
 }
-/** scroll `sc` down by `by` at once, its parts gliding there (`translate`, added to any other motion); reduced motion: there at once */
+/** the control the person still has to use in `x` (its hold, else its first answer) whole in view: after a card folds, the thread glides
+    to it, up or down, when it is not */
+export function liveIntoView(x: HTMLElement): void {
+  const c = x.querySelector<HTMLElement>('[data-hold]') ?? x.querySelector<HTMLElement>('.k7-ask__answers [data-value]'), sc = x.closest<HTMLElement>('.bt-scroll');
+  if (!c || !sc || !c.isConnected) return;
+  const view = sc.getBoundingClientRect(), zone = document.querySelector('#hx-view-bots .bt-composer-zone')?.getBoundingClientRect(), pad = parseFloat(cssVar('--sp-4', sc)) || 16;
+  const bottom = Math.min(view.bottom, zone && zone.height ? zone.top : view.bottom) - pad, r = c.getBoundingClientRect();
+  const by = r.top < view.top + pad ? r.top - view.top - pad : r.bottom > bottom ? r.bottom - bottom : 0;
+  if (Math.abs(by) > 0.5) glideBy(sc, by);
+}
+/** scroll `sc` by `by` (down, or up when negative) at once, its parts gliding there (`translate`, added to any other motion); reduced motion: there at once */
 function glideBy(sc: HTMLElement, by: number): void {
   const log = sc.querySelector<HTMLElement>('.bt-log'), from = sc.scrollTop;
   sc.scrollTop = from + by;
   const dy = sc.scrollTop - from;
-  if (!log || dy < 1 || reduced() || botsClock.hold) return;
+  if (!log || Math.abs(dy) < 1 || reduced() || botsClock.hold) return;
   const view = sc.getBoundingClientRect(), ease = cssVar('--ease-travel', log) || 'ease-in-out', glide = tokenMs('--dur-3', 300);   /* layout travel */
   for (const p of log.querySelectorAll<HTMLElement>(':scope > :not(.hx-ob), :scope > .hx-ob > *')) {
     const r = p.getBoundingClientRect();
-    if (r.bottom < view.top - dy || r.top > view.bottom || typeof p.animate !== 'function') continue;   /* only what is seen */
+    if (r.bottom < view.top - Math.max(dy, 0) || r.top > view.bottom - Math.min(dy, 0) || typeof p.animate !== 'function') continue;   /* only what is seen */
     p.animate([{ translate: '0 ' + String(dy) + 'px' }, { translate: '0 0' }], { duration: glide, easing: ease, composite: 'add' });
   }
 }

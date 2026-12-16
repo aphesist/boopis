@@ -23,7 +23,7 @@ import type { FormSpec } from '../data';
 import { clipSpots, tipsIfClipped, watchCuts } from '../core/clip';
 import { connectorSigninForm } from './forms';
 import type { ConnectorCatalogEntry, ConnectorInfo, ConnectorInstall, ConnectorRequest, ConnectorSource, ConnectorsBridge } from './connectors-bridge';
-import { addConnector, formCard, message } from './connector-add';
+import { addConnector, formCard, message, testReason } from './connector-add';
 export { textValues } from './connector-add';
 
 const log = logger('connectors');
@@ -109,7 +109,7 @@ export function installLines(r: ConnectorInstall): string[] {
   const t = r.test;
   if (t) {
     if (t.ok) lines.push(`Connected and found ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') + (t.tools.length > 8 ? ', …' : '') : ''}.`);
-    else lines.push(`It did not connect: ${unlessEngine('hx.connectors.failed', t.error ?? 'no reason given')}`);
+    else { const why = testReason(t); lines.push(why ?? `It did not connect: ${unlessEngine('hx.connectors.failed', t.error ?? 'no reason given')}`); }
   }
   return [...lines, ...r.notes];
 }
@@ -290,7 +290,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
     say(`Testing ${name}…`);
     try {
       const t = await br().test(name);
-      say(t.ok ? `${name}: connected, ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') : ''}.` : `${name}: ${t.signin_needed ? 'needs you to sign in. ' : ''}${t.error ?? 'it did not connect'}`);
+      say(t.ok ? `${name}: connected, ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') : ''}.` : `${name}: ${testReason(t) ?? (t.signin_needed ? 'needs you to sign in. ' : '') + (t.error ?? 'it did not connect')}`);
     } catch (e) { say(`${name}: ${message(e)}`); }
   }
 

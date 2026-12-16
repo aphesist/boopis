@@ -158,4 +158,5 @@ export type ConnectorEnd = { state: 'added' | 'cancelled'; signin?: boolean; bro
 export type ConnectorInstalled = (id: string, to: readonly string[]) => Promise<Omit<ConnectorEnd, 'state'> | null>;
 /** where that add shows its cards, and how it asks which way to run */
 export interface ConnectorSteps { show(...kids: Node[]): void; choose(ways: ReadonlyArray<{ label: string; value: string; desc: string }>): Promise<string | null>; /** a way is chosen and the add runs */ start?(): void;
+  /** the bots it is for, as the row names them */ names(): readonly string[];
   /** the bots it goes to, by id, once they are made (at once when they are); rejects with a sentence when they will not be */ ready(): Promise<readonly string[]> }

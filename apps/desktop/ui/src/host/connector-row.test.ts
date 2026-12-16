@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 /* The first run's store row against a fake host per profile, in the host's shapes: the add goes to the bots the row names, once made;
    the row then says what the connection test found; the state read back is each bot's own list. */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setProvider } from '../data';
+import { createMockProvider } from '../data/mock-provider';
 import { formsHost, useFormsHost } from '../modules/cards/forms-host';
 import { connectorAdder, connectorState } from './connector-add';
+import { installLines, mountConnectors } from './connectors';
 import type { ConnectorInfo, ConnectorInstall, ConnectorTest, ConnectorsBridge } from './connectors-bridge';
 
 /* the host's rows for Context7 on a computer without npm (the owner's test box, build 14): installed, its test failed */
 const NPM = 'npm: not installed and lazy installs are disabled: node, npm — enable security.allow_lazy_installs or run `hermes pm install`';
 const row = (o: Partial<ConnectorInfo> = {}): ConnectorInfo => ({ name: 'context7', transport: 'stdio', url: null, command: 'npx', args: ['-y', '@upstash/context7-mcp@4.7.3'], env: [], auth: null, oauth_tokens_present: null, enabled: true, plugin: null, status: 'failed', tools: null, needs_auth: false, secrets: [], ...o });
-const test = (o: Partial<ConnectorTest> = {}): ConnectorTest => ({ ok: false, tools: [], error: NPM, prompts: null, resources: null, oauth_needed: false, signin_needed: false, ...o }) as ConnectorTest;
+const test = (o: Partial<ConnectorTest> = {}): ConnectorTest => ({ ok: false, tools: [], error: NPM, prompts: null, resources: null, oauth_needed: false, signin_needed: false, code: 'hx.connectors.program_missing', needs: ['npm', 'node'], ...o }) as ConnectorTest;
+const NEEDS = 'It needs npm and node. Install the program this connector needs, then test it again.';
 const report = (t: ConnectorTest | null): ConnectorInstall => ({ name: 'context7', steps: [{ id: 'add', title: 'Added', state: 'done', detail: 'as context7', code: null }], test: t, signin_needed: false, restarted: false, restart_pending: false, notes: [] }) as unknown as ConnectorInstall;
 const form = (id: string, hold: boolean) => ({ form_id: id, kind: 'connector', title: 'Context7', body: '', sensitive: false, origin: 'host', schema: { type: 'object', properties: {}, required: [] }, submit: { label: hold ? 'Install' : 'Review', hold }, cancel: { label: 'Not now' }, diff: [], contents: [], pinned: null, effect: null }) as never;
 
@@ -30,12 +34,13 @@ function fake(): Fake {
 }
 const tick = (ms = 10): Promise<void> => new Promise((r) => setTimeout(r, ms));
 let main: Fake, kai: Fake;
+const shown = document.createElement('div'), said: string[] = [];
 const bridges = (p: string | null): ConnectorsBridge => (p === 'kai' ? kai : main);
 /** the add, its forms answered as a person would; `made` resolves once the bots are made */
 async function addFor(made: Promise<readonly string[]>): Promise<Awaited<ReturnType<ReturnType<typeof connectorAdder>>>> {
-  const run = connectorAdder(bridges, 0)('context7', { show: () => undefined, choose: () => Promise.resolve(null), ready: () => made });
+  const run = connectorAdder(bridges, 0)('context7', { show: (...kids) => { shown.replaceChildren(...kids); }, choose: () => Promise.resolve(null), names: () => ['kai'], ready: () => made });
   await tick(); await formsHost().submit('connector.catalog', { values: {}, secrets: {} });
-  await tick(); void formsHost().submit('connector.review', { values: {}, secrets: {} });
+  await tick(); said.push(shown.textContent ?? ''); shown.querySelector('[data-hold]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true, cancelable: true })); await tick(30);
   return run;
 }
 beforeEach(() => { main = fake(); kai = fake(); useFormsHost(null); });
@@ -46,15 +51,20 @@ describe('the store row\'s add, for the bots it names', () => {
     const end = addFor(new Promise((r) => { made = r; }));
     await tick(30);
     expect(kai.installs, 'nothing before kai is made').toEqual([]);
+    await vi.waitFor(() => { expect(shown.textContent, 'the review answered once held (its hold awaited nothing), its row saying what was chosen').toContain('You chose to add Context7 for kai'); });
+    expect(shown.querySelector('[data-hold]'), 'no hold left drawn').toBeNull();
     made(['kai']);
     expect(await end).toEqual({ state: 'added' });
     expect([kai.installs, main.installs]).toEqual([['h-context7'], []]);
+    expect(said.pop(), 'the review says where it goes').toContain('Adds it to kai’s connectors');
   });
-  it('added but not connecting is no "added": the test\'s reason in a sentence (the engine\'s own words kept out), and what to do', async () => {
+  it('added but not connecting is no "added": the catalog\'s sentence for the test\'s code (the programs it needs named), else where to test it', async () => {
     kai.done = test();
-    expect(await addFor(Promise.resolve(['kai']))).toEqual({ state: 'added', broken: 'It did not connect. Test it again or remove it in Settings, Connectors, for kai.' });
-    kai = fake(); kai.done = test({ error: 'Connection refused. Retried 3 times.' });
-    expect((await addFor(Promise.resolve(['kai']))).broken).toBe('It did not connect: Connection refused. Test it again or remove it in Settings, Connectors, for kai.');
+    expect(await addFor(Promise.resolve(['kai']))).toEqual({ state: 'added', broken: NEEDS });
+    kai = fake(); kai.done = test({ code: 'hx.connectors.timed_out', needs: [], error: 'timed out after 30s' });
+    expect((await addFor(Promise.resolve(['kai']))).broken).toBe('Wait a moment, then test this connector again.');
+    kai = fake(); kai.done = test({ code: null, needs: [], error: 'Connection refused. Retried 3 times.' });
+    expect((await addFor(Promise.resolve(['kai']))).broken, 'no code: the engine\'s words stay out').toBe('It did not connect. Test it again or remove it in Settings, Connectors, for kai.');
     kai = fake(); kai.done = null; kai.now = test({ ok: true, error: null });
     expect(await addFor(Promise.resolve(['kai'])), 'no test in the report: the same test Settings runs').toEqual({ state: 'added' });
     expect(kai.tests).toEqual(['context7']);
@@ -67,10 +77,22 @@ describe('the row read back, from each bot\'s own list', () => {
     main.servers = [row({ status: 'connected' })];
     expect(await state('context7', ['kai'])).toBeNull();
     kai.servers = [row()];
-    expect(await state('context7', ['kai'])).toEqual({ broken: 'It did not connect. Test it again or remove it in Settings, Connectors, for kai.' });
+    expect(await state('context7', ['kai'])).toEqual({ broken: NEEDS });
     kai.servers = [row({ status: 'connected', tools: 2 })];
     expect(await state('context7', ['kai'])).toEqual({});
     kai.servers = [row({ status: 'connected', auth: 'oauth', oauth_tokens_present: false })];
     expect(await state('context7', ['kai'])).toEqual({ signin: true });
+  });
+});
+
+describe('Settings › Connectors says the same', () => {
+  it('a failed test there says the catalog\'s sentence for its code, the one the store row says', async () => {
+    setProvider(createMockProvider({ simulate: false })); vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    kai.servers = [row()];
+    const panel = document.createElement('div'); document.body.replaceChildren(panel);
+    await mountConnectors(panel, { bridge: kai, notify: () => undefined, settle: 0 });
+    panel.querySelector<HTMLElement>('[data-conn-more="context7"]')?.click();
+    document.querySelector<HTMLElement>('[data-conn-test="context7"]')?.click(); await tick();
+    expect([panel.querySelector('[data-conn-status]')?.textContent, installLines(report(test()))]).toEqual(['context7: ' + NEEDS, ['Added: as context7', NEEDS]]);
   });
 });
