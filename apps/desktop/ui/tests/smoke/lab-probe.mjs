@@ -53,5 +53,23 @@ export async function labProbe(env) {
     const off = await chips('-4px');
     check('lab-probe', 'inline-baseline: the same capsule nudged 4px down is off its line', off.length === 1 && /\(a\) its text's baseline is 4 device px below/.test(off[0] ?? ''), off);
   });
+  /* geometry.target: a word of running text that opens a menu (a composer's mark), small and beside a button, is 2.5.8's inline
+     exception, as a link in a sentence is; drawn as an inline-block, or set in a box that is not running text, it is still measured */
+  const targets = async (host, display) => {
+    const mark = `<span role="button" aria-haspopup="menu" style="display:${display}">it</span><button style="width:24px;height:24px;padding:0;border:0">x</button>`;
+    await p.setContent(`<!doctype html><body style="margin:0;background:#111;color:#eee;font:15px/19px sans-serif"><div id="t" style="width:600px;padding:20px">${host.replace('%', mark)}</div></body>`);
+    await p.addScriptTag({ path: PROBE });
+    return p.evaluate(() => window.__labProbe.run({ scope: '#t', checks: ['geometry.target'] }).findings.map((f) => f.el + ': ' + f.msg));
+  };
+  await s.safe('lab-probe', async () => {
+    const draft = await targets('<div contenteditable="plaintext-only">rename %</div>', 'inline');
+    check('lab-probe', 'geometry.target: an inline mark in a composer\'s editable text is 2.5.8\'s inline exception', draft.length === 0, draft);
+    const said = await targets('<p>rename %</p>', 'inline');
+    check('lab-probe', 'geometry.target: the same mark in a sentence is the inline exception too', said.length === 0, said);
+    const block = await targets('<div contenteditable="plaintext-only">rename %</div>', 'inline-block');
+    check('lab-probe', 'geometry.target: the mark drawn as an inline-block in the editable text is still measured', block.length === 1 && /span: target .* under --hit-min/.test(block[0] ?? ''), block);
+    const bare = await targets('<div>rename %</div>', 'inline');
+    check('lab-probe', 'geometry.target: an inline mark outside running text is still measured', bare.length === 1 && /span: target .* under --hit-min/.test(bare[0] ?? ''), bare);
+  });
   await s.close();
 }

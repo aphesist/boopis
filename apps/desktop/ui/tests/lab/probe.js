@@ -477,6 +477,7 @@
         if (r.width >= HIT - 0.01 && r.height >= HIT - 0.01) return;
         if (t.matches('a') && t.closest('p, li') && getComputedStyle(t).display === 'inline') return;   /* a link in a sentence: 2.5.8's inline exception */
         if (t.matches('button') && /^inline/.test(getComputedStyle(t).display) && t.closest('p, li, article')) return;   /* a button set into a sentence (the blank's gap): the same inline exception, its size is set by the line */
+        if (t.matches('[role="button"]') && getComputedStyle(t).display === 'inline' && t.closest('p, li, article, [contenteditable]')) return;   /* words of running text that act as a button (a mark on the person's own draft, editable or read only): the same inline exception, since an inline box is only its words on the line, so the line sets its size; an inline-block, a block or one outside running text is still measured */
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
         const clash = boxes.some((b, j) => j !== i && Math.max(b.left - cx, 0, cx - b.right) ** 2 + Math.max(b.top - cy, 0, cy - b.bottom) ** 2 < 12 * 12);
         if (clash) add('geometry.target', t, 'target ' + r1(r.width) + ' x ' + r1(r.height) + 'px, under --hit-min (' + HIT + 'px) and too close to another target');

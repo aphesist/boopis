@@ -4,6 +4,7 @@
 import type { AgentTurn, ModelChoice, Turn } from '../../../data';
 import type { DataProvider } from '../../../data/provider';
 import { store } from '../../../data/store';
+import { frames } from '../../story';
 import type { AppCtx, ProviderSpec, State, Story } from '../../types';
 
 const P = 'claude-subscription-directsdk-experimental';
@@ -55,11 +56,15 @@ const COUNCIL_RESUMED: Turn[] = [
   ask('u2', 'and the migration?', '10:04'),
   answer('a2', HAIKU, ['Add it with CREATE INDEX CONCURRENTLY, in its own migration.'])
 ];
+/* the drafts the composer's reader has had answered: the composer reads a draft 600 ms after its last word (feedforward.ts,
+   TIMING.afterWord), the mock's catalogue answers at once, and the words it reads are drawn as marks in the next frame */
+const answered = new Set<string>();
 function withModels(turns: Turn[], governed: boolean, council?: number): (p: DataProvider) => DataProvider {
   return (p) => ({
     ...p,
     sessions: { ...p.sessions, conversation: () => ({ snapshot: () => ({ turns }), subscribe: () => () => undefined }) },
-    details: { ...p.details, choices: store(CHOICES), governance: store({ ...p.details.governance.get(), governed, smart: false, model: HAIKU, ...(council ? { council } : {}) }) }
+    details: { ...p.details, choices: store(CHOICES), governance: store({ ...p.details.governance.get(), governed, smart: false, model: HAIKU, ...(council ? { council } : {}) }) },
+    feedforward: { ...p.feedforward, read: (req) => p.feedforward.read(req).then((r) => { answered.add(req.draft); return r; }) }
   });
 }
 const spec = (turns: Turn[], governed = false, council?: number): ProviderSpec => ({ simulate: false, patch: withModels(turns, governed, council) });
@@ -74,11 +79,13 @@ async function typeAt(c: AppCtx): Promise<void> {
   document.execCommand('insertText', false, '@');
   await c.wait(400);
 }
+/** puts a draft in the session composer and waits for its reading: the read is answered, then its marks are drawn */
 const draft = (text: string) => async (c: AppCtx): Promise<void> => {
   const t = c.$(TEXT);
   t.textContent = text + ' ';
   t.dispatchEvent(new Event('input', { bubbles: true }));
-  await c.wait(350);
+  for (let i = 0; i < 60 && !answered.has(text + ' '); i++) await c.wait(50);
+  await frames(2);
 };
 const MENU = { anchor: '#hx-view-session .ss-composer .k7-composer__box', layer: '.k7-menu[data-floating]' };
 
