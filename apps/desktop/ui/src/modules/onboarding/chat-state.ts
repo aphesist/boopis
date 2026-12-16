@@ -39,7 +39,7 @@ export interface State {
   /** how many of the chat's own messages were there as the exchange now asked was drawn: it stands after them when the chat is opened again */ seen: number;
   /** a quiet line the app says under the exchange asked now (the bots moved): kept with it once it is answered */ note: string;
   /** the store row's add: `busy` while its cards are out, `waiting` for its bots to be made, `added` (`signin`: its sign-in put off;
-      `broken`: it did not connect, `why`), or why it was not (`failed`) */ conn: { state: 'idle' | 'busy' | 'waiting' | 'added' | 'signin' | 'broken' | 'failed'; why: string };
+      `broken`: it did not connect, `why`; `testing`, `signing` while asked again), or why it was not (`failed`) */ conn: { state: 'idle' | 'busy' | 'waiting' | 'added' | 'signin' | 'broken' | 'failed' | 'testing' | 'signing'; why: string };
 }
 /** an exchange that has been answered, as the thread keeps it (and the record, so the app opened again shows the thread as it stood): your
     answer that began it, the bot's lines, the card's question with the answer given, the receipt line of a build */
@@ -67,7 +67,7 @@ export function savedPast(): Past[] {
   const v = readJSON<Record<string, unknown>>(KEYS.onboarding)?.['said'];
   return Array.isArray(v) ? v.filter((x): x is Past => !!x && typeof x === 'object' && typeof (x as Past).step === 'string' && Array.isArray((x as Past).lines)) : [];
 }
-export function savePast(): void { writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}), said: S.past, placeId: S.placeId, waitPlace: S.waitPlace, seen: S.seen, conn: S.conn.state === 'busy' || S.conn.state === 'waiting' ? 'idle' : S.conn.state, connWhy: S.conn.why }); }
+export function savePast(): void { writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}), said: S.past, placeId: S.placeId, waitPlace: S.waitPlace, seen: S.seen, conn: ['busy', 'waiting', 'testing', 'signing'].includes(S.conn.state) ? 'idle' : S.conn.state, connWhy: S.conn.why }); }
 /** what the record kept beside the thread: the place picked, the place bots wait for, the messages before the exchange asked now */
 export function savedBeside(): { placeId: string | null; waitPlace: string | null; seen: number; conn: State['conn'] } {
   const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}, s = (k: string): string | null => (typeof o[k] === 'string' ? o[k] as string : null), c = s('conn');

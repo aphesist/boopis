@@ -334,7 +334,7 @@ describe('scene: every other control does its job', { timeout: 20000 }, () => {
     host({ add });
     botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null }); await mount(); await tick(80);
     click('[data-ob="connector"] [data-ob-act="connector"]'); await tick(60);
-    expect(box.querySelector('[data-ob="connector"] [role="alert"]')?.textContent).toBe('Could not add it: That connector needs a newer boopis.');
+    expect(box.querySelector('[data-ob="connector"] [role="alert"]')?.textContent).toBe('That connector needs a newer boopis.');
     expect(box.querySelector('[data-ob="connector"] [data-ob-act="connector"]')).toBeTruthy();
     add.mockImplementation(() => Promise.resolve({ state: 'cancelled' }));
     click('[data-ob="connector"] [data-ob-act="connector"]'); await tick(60);

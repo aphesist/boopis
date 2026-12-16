@@ -154,8 +154,9 @@ export interface ScreenSource {
 export type AddConnector = (id: string, steps: ConnectorSteps) => Promise<ConnectorEnd>;
 /** how that add ended: cancelled, or installed and tested (`signin`: its sign-in put off; `broken`: it did not connect, why in a sentence) */
 export type ConnectorEnd = { state: 'added' | 'cancelled'; signin?: boolean; broken?: string };
-/** the collection's connector `id` as the bots of `to` have it, by the test Settings › Connectors runs; null while one of them lacks it */
-export type ConnectorInstalled = (id: string, to: readonly string[]) => Promise<Omit<ConnectorEnd, 'state'> | null>;
+/** the collection's connector `id` as the bots of `to` have it, by the test Settings › Connectors runs; null while one of them lacks it.
+    `again`: tested anew (the row's Test again), or signed in first where it is owed (its Sign in) */
+export type ConnectorInstalled = (id: string, to: readonly string[], again?: 'test' | 'signin') => Promise<Omit<ConnectorEnd, 'state'> | null>;
 /** where that add shows its cards, and how it asks which way to run */
 export interface ConnectorSteps { show(...kids: Node[]): void; choose(ways: ReadonlyArray<{ label: string; value: string; desc: string }>): Promise<string | null>; /** a way is chosen and the add runs */ start?(): void;
   /** the bots it is for, as the row names them */ names(): readonly string[];

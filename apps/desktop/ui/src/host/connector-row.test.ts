@@ -13,21 +13,22 @@ import type { ConnectorInfo, ConnectorInstall, ConnectorTest, ConnectorsBridge }
 const NPM = 'npm: not installed and lazy installs are disabled: node, npm — enable security.allow_lazy_installs or run `hermes pm install`';
 const row = (o: Partial<ConnectorInfo> = {}): ConnectorInfo => ({ name: 'context7', transport: 'stdio', url: null, command: 'npx', args: ['-y', '@upstash/context7-mcp@4.7.3'], env: [], auth: null, oauth_tokens_present: null, enabled: true, plugin: null, status: 'failed', tools: null, needs_auth: false, secrets: [], ...o });
 const test = (o: Partial<ConnectorTest> = {}): ConnectorTest => ({ ok: false, tools: [], error: NPM, prompts: null, resources: null, oauth_needed: false, signin_needed: false, code: 'hx.connectors.program_missing', needs: ['npm', 'node'], ...o }) as ConnectorTest;
-const NEEDS = 'It needs npm and node. Install the program this connector needs, then test it again.';
+const NEEDS = 'It needs npm and node.';
 const report = (t: ConnectorTest | null): ConnectorInstall => ({ name: 'context7', steps: [{ id: 'add', title: 'Added', state: 'done', detail: 'as context7', code: null }], test: t, signin_needed: false, restarted: false, restart_pending: false, notes: [] }) as unknown as ConnectorInstall;
-const form = (id: string, hold: boolean) => ({ form_id: id, kind: 'connector', title: 'Context7', body: '', sensitive: false, origin: 'host', schema: { type: 'object', properties: {}, required: [] }, submit: { label: hold ? 'Install' : 'Review', hold }, cancel: { label: 'Not now' }, diff: [], contents: [], pinned: null, effect: null }) as never;
+const form = (id: string, hold: boolean, effect: string | null = null) => ({ form_id: id, kind: 'connector', title: 'Context7', body: '', sensitive: false, origin: 'host', schema: { type: 'object', properties: {}, required: [] }, submit: { label: hold ? 'Install' : 'Review', hold }, cancel: { label: 'Not now' }, diff: [], contents: [], pinned: null, effect }) as never;
 
-interface Fake extends ConnectorsBridge { installs: string[]; tests: string[]; servers: ConnectorInfo[]; done: ConnectorTest | null; now: ConnectorTest }
-function fake(): Fake {
+interface Fake extends ConnectorsBridge { installs: string[]; tests: string[]; signins: string[]; servers: ConnectorInfo[]; done: ConnectorTest | null; now: ConnectorTest }
+/** a profile's connectors as the host has them: `bot` names its review's line, as the host's does (the main profile: null) */
+function fake(bot: string | null = null): Fake {
   const f: Fake = {
-    installs: [], tests: [], servers: [], done: test({ ok: true, error: null, tools: [{ name: 'resolve-library-id', description: '' }] }), now: test(),
+    installs: [], tests: [], signins: [], servers: [], done: test({ ok: true, error: null, tools: [{ name: 'resolve-library-id', description: '' }] }), now: test(),
     catalog: () => Promise.resolve([{ id: 'context7', name: 'Context7', publisher: 'Upstash', description: 'Docs.', license: 'MIT', verified: '2026-11-19', variants: [{ id: 'local', label: 'Local', summary: 'Runs here.', reaches: 'context7.com', pinned: '@upstash/context7-mcp@4.7.3', default: true }] }] as never),
     inputs: () => Promise.resolve(form('connector.catalog', false)),
-    review: () => Promise.resolve({ name: 'context7', plan_hash: 'h-context7', form: form('connector.review', true) } as never),
+    review: () => Promise.resolve({ name: 'context7', plan_hash: 'h-context7', form: form('connector.review', true, `Adds it to ${bot ? bot + '\'s' : 'the main profile\'s'} connectors and tests the connection.`) } as never),
     install: (_r, hash) => { f.installs.push(hash); f.servers.push(row()); return Promise.resolve(report(f.done)); },
     list: () => Promise.resolve(f.servers),
     test: (name) => { f.tests.push(name); return Promise.resolve(f.now); },
-    setEnabled: () => Promise.resolve(), remove: () => Promise.reject(new Error('not used')), signin: () => Promise.reject(new Error('not used')),
+    setEnabled: () => Promise.resolve(), remove: () => Promise.reject(new Error('not used')), signin: (name) => { f.signins.push(name); f.now = test({ ok: true, error: null, code: null, needs: [] }); return Promise.resolve({ name } as never); },
     cancelSignin: () => Promise.resolve(), login: () => Promise.reject(new Error('not used'))
   };
   return f;
@@ -43,7 +44,7 @@ async function addFor(made: Promise<readonly string[]>): Promise<Awaited<ReturnT
   await tick(); said.push(shown.textContent ?? ''); shown.querySelector('[data-hold]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true, cancelable: true })); await tick(30);
   return run;
 }
-beforeEach(() => { main = fake(); kai = fake(); useFormsHost(null); });
+beforeEach(() => { main = fake(); kai = fake('kai'); useFormsHost(null); });
 
 describe('the store row\'s add, for the bots it names', () => {
   it('waits for kai to be made, then installs into kai\'s own profile and never the main one', async () => {
@@ -56,16 +57,16 @@ describe('the store row\'s add, for the bots it names', () => {
     made(['kai']);
     expect(await end).toEqual({ state: 'added' });
     expect([kai.installs, main.installs]).toEqual([['h-context7'], []]);
-    expect(said.pop(), 'the review says where it goes').toContain('Adds it to kai’s connectors');
+    expect(said.pop(), 'the review is kai\'s own: the host says where it goes').toContain('Adds it to kai\'s connectors and tests the connection.');
   });
   it('added but not connecting is no "added": the catalog\'s sentence for the test\'s code (the programs it needs named), else where to test it', async () => {
     kai.done = test();
     expect(await addFor(Promise.resolve(['kai']))).toEqual({ state: 'added', broken: NEEDS });
-    kai = fake(); kai.done = test({ code: 'hx.connectors.timed_out', needs: [], error: 'timed out after 30s' });
+    kai = fake('kai'); kai.done = test({ code: 'hx.connectors.timed_out', needs: [], error: 'timed out after 30s' });
     expect((await addFor(Promise.resolve(['kai']))).broken).toBe('Wait a moment, then test this connector again.');
-    kai = fake(); kai.done = test({ code: null, needs: [], error: 'Connection refused. Retried 3 times.' });
-    expect((await addFor(Promise.resolve(['kai']))).broken, 'no code: the engine\'s words stay out').toBe('It did not connect. Test it again or remove it in Settings, Connectors, for kai.');
-    kai = fake(); kai.done = null; kai.now = test({ ok: true, error: null });
+    kai = fake('kai'); kai.done = test({ code: null, needs: [], error: 'Connection refused. Retried 3 times.' });
+    expect((await addFor(Promise.resolve(['kai']))).broken, 'no code: the engine\'s words stay out').toBe('It did not connect.');
+    kai = fake('kai'); kai.done = null; kai.now = test({ ok: true, error: null });
     expect(await addFor(Promise.resolve(['kai'])), 'no test in the report: the same test Settings runs').toEqual({ state: 'added' });
     expect(kai.tests).toEqual(['context7']);
   });
@@ -83,6 +84,15 @@ describe('the row read back, from each bot\'s own list', () => {
     kai.servers = [row({ status: 'connected', auth: 'oauth', oauth_tokens_present: false })];
     expect(await state('context7', ['kai'])).toEqual({ signin: true });
   });
+  it('Test again runs the test though the list says connected; Sign in signs each bot in that owes it, then tests', async () => {
+    const state = connectorState(bridges);
+    kai.servers = [row({ status: 'connected', tools: 2 })];
+    expect([await state('context7', ['kai'], 'test'), kai.tests]).toEqual([{ broken: NEEDS }, ['context7']]);
+    kai.now = test({ ok: false, error: 'needs auth', code: 'hx.connectors.signin_needed', needs: [], oauth_needed: true, signin_needed: true });
+    expect(await state('context7', ['kai'], 'test'), 'the test owes a sign-in: the row offers it').toEqual({ signin: true });
+    kai.servers = [row({ status: 'failed', auth: 'oauth', oauth_tokens_present: false })];
+    expect([await state('context7', ['kai'], 'signin'), kai.signins]).toEqual([{}, ['context7']]);
+  });
 });
 
 describe('Settings › Connectors says the same', () => {
@@ -94,5 +104,6 @@ describe('Settings › Connectors says the same', () => {
     panel.querySelector<HTMLElement>('[data-conn-more="context7"]')?.click();
     document.querySelector<HTMLElement>('[data-conn-test="context7"]')?.click(); await tick();
     expect([panel.querySelector('[data-conn-status]')?.textContent, installLines(report(test()))]).toEqual(['context7: ' + NEEDS, ['Added: as context7', NEEDS]]);
+    expect(installLines(report(test({ code: 'hx.connectors.timed_out', needs: [] })))).toContain('Wait a moment, then test this connector again.');
   });
 });

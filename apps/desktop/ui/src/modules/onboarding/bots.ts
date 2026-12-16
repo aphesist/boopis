@@ -26,7 +26,7 @@ import { followBuild, followRows, noteSuccessor, RETRY_LABEL } from '../bots/tea
 import { exchange, pastHTML } from './exchange';
 import { botsClock, hhmm, S, said, savedBeside, savedPast, savePast, since, undoable, words, type BotsStep, type Said } from './chat-state';
 import { BUILD_LABEL, moveFailed, proposed } from './team-step';
-import { addInChat, checkKept, drawRowWith } from './add-step';
+import { addInChat, againInChat, checkKept, drawRowWith } from './add-step';
 import { botWork } from '../bots/orbs';
 import { keepHeld, signature } from './stage';
 import { atEnd, enter, foldIn, intoView, liveIntoView, toEnd, whenSeen } from './thread-view';
@@ -320,7 +320,8 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
       S.name = v === 'full' ? S.names.full : v === 'login' ? S.names.login : null;
       void src.answer('name', S.name ?? ''); next('team', S.name ?? label, label); return;
     }
-    if (card === 'connector' && t.closest('[data-ob-act="connector"]')) { addOffered(t.closest<HTMLElement>('[data-ob-act="connector"]') as HTMLElement); return; }
+    const rowAct = card === 'connector' ? t.closest<HTMLElement>('[data-ob-act="connector"], [data-ob-act="retest"], [data-ob-act="signin"]') : null;
+    if (rowAct) { addOffered(rowAct); return; }
     if (card === 'team' && S.step === 'built') { builtAnswer(v); return; }
     if (card === 'team') {
       if (v === 'alone') { S.plan = null; next('built', 'Just you and me'); return; }
@@ -345,8 +346,8 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
   /* the store row's Add: the add Settings › Connectors runs, its cards under the row's exchange, never the Settings sheet; the row waits
      (busy, or for its bots), then says it is added and whether it connects, or why not */
   const addOffered = (b: HTMLElement): void => {
-    const o = S.past.find((p) => p.connector)?.connector ?? cur.connector, at = xs.find((x) => x.contains(b));
-    if (src.addConnector && at && o && o.id === b.dataset['value']) addInChat(src.addConnector, o, at);
+    const o = S.past.find((p) => p.connector)?.connector ?? cur.connector, at = xs.find((x) => x.contains(b)), act = b.dataset['obAct'];
+    if (o && o.id === b.dataset['value']) { if (act !== 'connector') againInChat(src, o, act === 'signin' ? 'signin' : 'test'); else if (src.addConnector && at) addInChat(src.addConnector, o, at); }
   };
   /** the store row drawn again where it stands, in the exchange asked now or in the thread above (`all`: the whole kept thread, once checked against the host) */
   const redrawRow = (all = false): void => { for (const x of xs) if ((all || x.querySelector('[data-ob="connector"]')) && x.dataset['past'] === '1') x.dataset['past'] = 'redraw'; void draw(); };

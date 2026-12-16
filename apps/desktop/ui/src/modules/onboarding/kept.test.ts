@@ -21,12 +21,18 @@ const relaunch = (): void => { Object.assign(S, { past: [], step: 'greet', plan:
 /** the first run over a host where the connector is `installed` (or the host cannot say) and the plans are `plans`: its bots are there
     once the plan is applied, and the add waits for them (`to`: the bots it went to) */
 const to: string[][] = [];
-const BROKEN = 'It did not connect. Test it again or remove it in Settings, Connectors, for kai and moss.';
+const BROKEN = 'It needs npm and node.';
+/* what the host says when the row asks again (`again`), and what it was asked; `hold` keeps the next answer back until it is let go */
+let there: { broken?: string; signin?: boolean } = { broken: BROKEN };
+const asked: string[] = [], hold: { go: (() => void) | null } = { go: null };
 function host(installed: boolean | null, plans: TeamPlan[], broken = false, bots?: string[]): void {
   const base = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { onboarding: NonNullable<DataProvider['onboarding']>; teamPlans: NonNullable<DataProvider['teamPlans']> };
   const team = boardFirstRunBots(true)(createMockProvider()).bots.snapshot().bots, applied = (): boolean => plans.some((p) => p.state === 'applied');
   setProvider({ ...base, onboarding: { ...base.onboarding, propose: () => Promise.resolve(plans[0]?.hash ?? ''), ...(bots ? { connector: () => Promise.resolve({ id: 'github', name: 'GitHub', why: 'Let kai and moss read issues and pull requests', bots }) } : {}), addConnector: async (_id, steps) => { to.push([...await steps.ready()]); return { state: 'added', ...(broken ? { broken: BROKEN } : {}) }; },
-    ...(installed === null ? {} : { installed: () => Promise.resolve(installed ? (broken ? { broken: BROKEN } : {}) : null) }) },
+    ...(installed === null ? {} : { installed: async (_id, _to, again) => {
+      if (again) { asked.push(again); await new Promise<void>((r) => { hold.go = r; }); return there; }
+      return installed ? (broken ? { broken: BROKEN } : {}) : null;
+    } }) },
     bots: { ...base.bots, snapshot: () => ({ bots: applied() ? team : base.bots.snapshot().bots, threads: {} }) },
     teamPlans: { ...base.teamPlans, list: () => Promise.resolve(plans), apply: () => { const p = { ...plans[0] as TeamPlan, state: 'applied' as const, result: { summary: 'Made kai.', made: 1, failed: 0, skipped: 0, warnings: [], done: [] } }; plans.splice(0, 1, p); return Promise.resolve(p); } } });
 }
@@ -75,6 +81,20 @@ describe('scene: the kept thread\'s rows tell the truth when the chat opens', { 
       await mount();
       expect([rowSays().includes('added, not connected'), rowSays().includes(BROKEN), offered(), !!el.querySelector('[data-ob="connector"] [data-tone="ok"]')], how).toEqual([true, true, false, false]);
     }
+  });
+  it('the row\'s control asks again: Test again (testing meanwhile) redraws it from the test; a test owing a sign-in offers Sign in', async () => {
+    await addedThenDone(true, [{ ...FIRST_RUN_PLAN, hash: 'p-kept-6' }], true);
+    const act = (a: string): void => { el.querySelector<HTMLElement>('[data-ob="connector"] [data-ob-act="' + a + '"]')?.click(); };
+    const answer = async (says: typeof there, word: string): Promise<void> => {
+      await vi.waitFor(() => { expect(rowSays()).toContain(word); }); there = says; hold.go?.(); await pause();
+    };
+    expect(rowSays()).not.toContain('Settings, Connectors, for');
+    act('retest'); await answer({ broken: BROKEN }, 'testing');
+    expect([rowSays().includes('added, not connected'), rowSays().includes(BROKEN), !!el.querySelector('[data-ob-act="retest"]')]).toEqual([true, true, true]);
+    act('retest'); await answer({ signin: true }, 'testing');
+    expect([rowSays().includes('added, sign-in later'), !!el.querySelector('[data-ob-act="signin"]'), !!el.querySelector('[data-ob-act="retest"]')]).toEqual([true, true, false]);
+    act('signin'); await answer({}, 'signing in');
+    expect([rowSays().includes('added'), !!el.querySelector('[data-ob="connector"] [data-tone="ok"]'), !!el.querySelector('[data-ob="connector"] [data-ob-act]'), asked]).toEqual([true, true, false, ['test', 'test', 'signin']]);
   });
   it('the host names the bots: the row goes to those, never to a guess from its line', async () => {
     host(true, [{ ...FIRST_RUN_PLAN, hash: 'p-kept-5' }], false, ['moss']);

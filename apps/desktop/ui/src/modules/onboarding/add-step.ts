@@ -36,12 +36,24 @@ function madeAll(o: Offer): Promise<readonly string[]> {
       const ids = madeIds(names);
       if (ids.length === names.length && !S.building) { ok(ids); return true; }
       if (ledger().bots === 'todo') return false;
-      no(new Error(names.join(' and ') + (names.length > 1 ? ' were' : ' was') + ' not made')); return true;   /* "Could not add it: kai was not made." */
+      no(new Error(names.join(' and ') + (names.length > 1 ? ' were' : ' was') + ' not made.')); return true;
     };
     if (look()) return;
     S.conn = { state: 'waiting', why: '' }; rowDrawn?.();
     const t = window.setInterval(() => { if (look()) window.clearInterval(t); }, 400);
   });
+}
+const end = (k: State['conn']): void => { running = false; S.conn = k; savePast(); rowDrawn?.(); };
+/** an error as the row's one sentence: the innermost reason, as it was given */
+const sentence = (err: unknown): string => (err instanceof Error && err.message ? err.message.replace(/[\s.]+$/, '') : 'It did not work') + '.';
+/** whether the row can ask again how its connector works: its bots are made and the host can say */
+export const checkable = (o: Offer): boolean => !!data().onboarding?.installed && !!o.bots?.length && madeIds(o.bots).length === o.bots.length;
+/** the row's Test again, or its Sign in where the test owes one: the test Settings runs, for the bots it names, the row busy meanwhile */
+export function againInChat(src: OnboardingSource, o: Offer, how: 'test' | 'signin'): void {
+  if (running || !src.installed || !checkable(o)) return;
+  running = true; const was = S.conn;
+  S.conn = { state: how === 'signin' ? 'signing' : 'testing', why: '' }; rowDrawn?.();
+  void src.installed(o.id, madeIds(o.bots ?? []), how).then((r) => { end(r ? endOf(r) : { state: 'idle', why: '' }); }, (err: unknown) => { end({ state: was.state, why: sentence(err) }); });
 }
 const endOf = (r: Omit<ConnectorEnd, 'state'>): State['conn'] => (r.signin ? { state: 'signin', why: '' } : r.broken ? { state: 'broken', why: r.broken } : { state: 'added', why: '' });
 /** run the add for the row's connector: its cards after `after`, the row adding while it runs, waiting while its bots are not made yet */
@@ -57,10 +69,9 @@ export function addInChat(add: AddConnector, o: Offer, after: HTMLElement): void
     card.addEventListener('click', (e) => { const t = e.target as Element, row = t.closest<HTMLElement>('[data-kit~="OptionRow"]'), no = t.closest('.k7-ask__answers [data-value=""]'); if (row) pick(row.dataset['value'] ?? null); else if (no) pick(null); });
     show(card);
   });
-  const end = (k: State['conn']): void => { running = false; S.conn = k; savePast(); rowDrawn?.(); };
   const start = (): void => { S.conn = { state: 'busy', why: '' }; rowDrawn?.(); };
   void add(o.id, { show, choose, start, names: () => o.bots ?? [], ready: () => { confirmed = true; requestAnimationFrame(() => { liveIntoView(after); }); return madeAll(o); } }).then((r) => { end(r.state === 'cancelled' ? { state: 'idle', why: '' } : endOf(r)); },
-    (err: unknown) => { end({ state: 'failed', why: 'Could not add it: ' + (err instanceof Error ? err.message : 'that did not work').replace(/[.\s]+$/, '') + '.' }); })
+    (err: unknown) => { end({ state: 'failed', why: sentence(err) }); })
     .finally(() => { flow.remove(); });
 }
 
@@ -72,7 +83,7 @@ export async function checkKept(src: OnboardingSource): Promise<boolean> {
   if (offer && !running) {
     const ids = madeIds(offer.bots ?? []), all = !!offer.bots?.length && ids.length === offer.bots.length;
     const there = all ? await src.installed?.(offer.id, ids).catch(() => undefined) : null;
-    const was = S.conn.state === 'busy' || S.conn.state === 'waiting' ? 'idle' : S.conn.state;   /* an add the chat left before it ended */
+    const was = ['busy', 'waiting', 'testing', 'signing'].includes(S.conn.state) ? 'idle' : S.conn.state;   /* an add the chat left before it ended */
     const next: State['conn'] = there === undefined ? { state: was, why: S.conn.why } : there === null ? { state: 'idle', why: '' } : endOf(there);
     if (next.state !== S.conn.state || next.why !== S.conn.why) { S.conn = next; changed = true; savePast(); }
   }

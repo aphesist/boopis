@@ -7,7 +7,7 @@ import { reasonOf } from '../../core/reason';
 import { ready } from './place';
 import { sentenceFor } from '../../host/errors';
 import { savedAnswers } from './ledger';
-import { addable } from './add-step';
+import { addable, checkable } from './add-step';
 import { buildPhrase, latestOf, planBody, RETRY_LABEL, rootOf } from '../bots/team-card';
 import type { LeadBot } from '../bots/team-card';
 import { BOOPIS, GOALS, S, said, since, undoable, words, you } from './chat-state';
@@ -99,12 +99,15 @@ export function connectorCard(c: Said | null, offer: NonNullable<Said['connector
   if (!data().onboarding?.addConnector) return '';
   const k = S.conn, end = k.state === 'busy' ? kit.html.statusWord({ text: 'adding', pulse: true }) : k.state === 'added' ? kit.html.statusWord({ text: 'added', tone: 'ok' })
     : k.state === 'waiting' ? kit.html.statusWord({ text: 'adds once ' + words(offer.bots ?? []) + (offer.bots && offer.bots.length > 1 ? ' are' : ' is') + ' made' })
-    : k.state === 'signin' ? kit.html.statusWord({ text: 'added, sign-in later', tone: 'owe' }) : k.state === 'broken' ? kit.html.statusWord({ text: 'added, not connected', tone: 'owe' }) : '';
-  const act = (k.state === 'idle' || k.state === 'failed') && addable(offer);
+    : k.state === 'signin' ? kit.html.statusWord({ text: 'added, sign-in later', tone: 'owe' }) : k.state === 'broken' ? kit.html.statusWord({ text: 'added, not connected', tone: 'owe' })
+    : k.state === 'testing' || k.state === 'signing' ? kit.html.statusWord({ text: k.state === 'testing' ? 'testing' : 'signing in', pulse: true }) : '';
+  /* its one control: Add, or once added and not working, Test again (Sign in where the test owes one) */
+  const act = (k.state === 'idle' || k.state === 'failed') && addable(offer) ? ['connector', 'Add ' + offer.name] : k.state === 'broken' && checkable(offer) ? ['retest', 'Test again']
+    : k.state === 'signin' && checkable(offer) ? ['signin', 'Sign in'] : null;
   return (c ?? said()).say('They can also use tools you already work in. Each one asks before it does anything.') +
-    kit.html.askCard({ variant: 'form', state: 'asked', who: 'Optional, from the Store', lead: glyph('plug'), word: { text: '' }, ask: '', ...(k.state === 'failed' || k.state === 'broken' ? { error: k.why } : {}), ...(k.state === 'busy' ? { busy: true } : {}),
+    kit.html.askCard({ variant: 'form', state: 'asked', who: 'Optional, from the Store', lead: glyph('plug'), word: { text: '' }, ask: '', ...(k.why && (k.state === 'failed' || k.state === 'broken' || k.state === 'signin') ? { error: k.why } : {}), ...(k.state === 'busy' ? { busy: true } : {}),
       fields: '<div role="list">' + kit.html.listRow({ variant: 'item', title: offer.name, sub: offer.why, ...itemTile({ name: offer.name, collection: offer.id }), ...(end ? { endHTML: end } : {}),
-        ...(act ? { action: 'Add ' + offer.name, actionAttrs: { 'data-ob-act': 'connector', 'data-value': offer.id } } : {}) }) + '</div>',
+        ...(act ? { action: act[1], actionAttrs: { 'data-ob-act': act[0] ?? '', 'data-value': offer.id } } : {}) }) + '</div>',
       foot: 'Asks before every change. Remove it any time in Settings, Connectors.', attrs: { 'data-ob': 'connector', 'data-key': 'connector-' + offer.id + '-' + k.state } });   /* drawn anew for each state: its error line never patched into its foot */
 }
 /** the bots that wait for `p` and whose last move there failed (the host retries when it is ready again): that they are still on this

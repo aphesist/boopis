@@ -290,7 +290,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
     say(`Testing ${name}…`);
     try {
       const t = await br().test(name);
-      say(t.ok ? `${name}: connected, ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') : ''}.` : `${name}: ${testReason(t) ?? (t.signin_needed ? 'needs you to sign in. ' : '') + (t.error ?? 'it did not connect')}`);
+      say(t.ok ? `${name}: connected, ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') : ''}.` : `${name}: ${testReason(t) ?? (t.signin_needed ? 'it needs you to sign in.' : unlessEngine('hx.connectors.failed', t.error ?? 'it did not connect.'))}`);
     } catch (e) { say(`${name}: ${message(e)}`); }
   }
 
@@ -323,7 +323,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
       async submit(_id, outcome) {
         try {
           const r = await br().remove(c.name, outcome.values['keys'] === 'delete');
-          deps.notify([`Removed ${c.name}.`, ...r.notes.slice(0, 1)].join(' '));
+          deps.notify(`Removed ${c.name}.`); if (r.notes.length) log.info('removed ' + c.name, r.notes.join(' '));   /* a notice is one sentence: the host's notes go to the log */
         } catch (e) { throw new Error(message(e)); }
         later(() => { void showList(); });
       },
