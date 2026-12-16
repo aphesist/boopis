@@ -84,4 +84,19 @@ describe('scene: the setup pages\' waits', { timeout: 15000 }, () => {
     expect(heard.size, 'it stops hearing once the host has answered').toBe(0);
     expect(document.querySelector('.hx-first-run'), 'moved on by itself').toBeNull();
   });
+  it('a step stopped for room (the host\'s own step): its sentence, the room it needs and what is free, Try again; the folder is left for Diagnostics', async () => {
+    const full = (free: number | null): SetupStatus => ({ steps: [{ id: 'runtime', title: 'boopis engine', state: 'blocked', detail: 'Free some disk space, then try again.', code: 'hx.setup.disk_full', space: { needed_mb: 402, free_mb: free, folder: '/home/o/.local/share/dev.aphesist.boopis/runtime' } }], form: null, done: false, install_command: null, receipt: null });
+    const host = new ScriptedSetup([full(120), full(null), AT_MODELS]);
+    void runFirstRun(host, document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls });
+    await flush();
+    press('[data-setup="start"]'); await flush();
+    const lede = (): string => document.querySelector('.k7-setup__lede')?.textContent ?? '', room = (): string | null => document.querySelector('.k7-setup__detail')?.textContent ?? null;
+    expect([title(), lede(), room()]).toEqual(['Getting boopis ready', 'Free some disk space, then try again.', 'Needs about 402 MB, 120 MB free']);
+    expect([...document.querySelectorAll('.k7-setup__acts [data-setup]')].map((b) => b.textContent?.trim())).toEqual(['Try again']);
+    expect(document.querySelector('.hx-first-run')?.textContent, 'no folder on the page').not.toContain('/home/o');
+    press('[data-setup="retry"]'); await flush();
+    expect(room(), 'what is free, only where the host could read it').toBe('Needs about 402 MB');
+    press('[data-setup="retry"]'); await flush();
+    expect(title(), 'room made: setup goes on').toBe('A model to think with');
+  });
 });

@@ -9,6 +9,11 @@ import { allRows } from './model';
 import { phraseInPlace, readyStatus, stagePhrase } from './launch';
 export { percentOf, readyStatus } from './launch';
 
+/** the room a step lacked (`hx.setup.disk_full`), in the page's figure: what it needs, and what is free where the host could read it */
+export function roomOf(step: { code?: string | null; space?: { needed_mb: number; free_mb?: number | null } | null }): { detail: string } | Record<string, never> {
+  const s = step.code === 'hx.setup.disk_full' ? step.space : null, mb = (n: number): string => Math.round(n).toLocaleString('en') + ' MB';
+  return s ? { detail: 'Needs about ' + mb(s.needed_mb) + (s.free_mb != null ? ', ' + mb(s.free_mb) + ' free' : '') } : {};
+}
 /** the wait once a model is chosen (O-P03c's way of drawing a wait): the speaker thinking, and one StatusLine, the model's mark breathing */
 export function applyPage(title: string, name: string, face: ReturnType<typeof faceOf> | null): Omit<SetupPageOpts, 'windowParts'> {
   const model = face && 'model' in face.face ? face.face.model : null, phrase = 'Getting boopis ready to think with ' + name;

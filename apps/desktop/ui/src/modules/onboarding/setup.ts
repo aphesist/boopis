@@ -49,7 +49,7 @@ import { ledger, markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, s
 import { refreshPlanTitle, resumePage, returningPage, type Returning } from './ledger-pages';
 import { askInPlace, keepReading, noteInPlace, recordedRead, tryPage, wayOn, type TryReader, type TryRead } from './try-it';
 import { liveTry, readerWithin, startLive, type LiveTry } from './try-live';
-import { applyPage, faceOf, movedInPlace, readyStatus, stagesOnApply } from './waits';
+import { applyPage, faceOf, movedInPlace, readyStatus, roomOf, stagesOnApply } from './waits';
 
 const log = logger('first-run');
 
@@ -261,7 +261,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       if (stopped) {
         /* the command has a Copy beside it (QA G3: a block to type out by hand) */
         page({
-          title: 'Getting boopis ready', lede: stopped.detail || stopped.title, mark: 'top', markState: 'sleeping',
+          title: 'Getting boopis ready', lede: stopped.detail || stopped.title, ...roomOf(stopped), mark: 'top', markState: 'sleeping',
           ...(st.install_command ? { bodyHTML: kit.html.well({ kind: 'terminal', text: st.install_command }) + kit.html.button({ label: 'Copy', variant: 'ghost', size: 28, icon: 'copy', attrs: { 'data-copy-install': '' } }) } : {}),
           actions: [{ label: st.install_command ? 'Check again' : 'Try again', primary: true, value: 'retry' }], skip: skip()
         });

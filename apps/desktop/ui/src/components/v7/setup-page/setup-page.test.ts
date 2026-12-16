@@ -76,6 +76,11 @@ describe('story: SetupPage', () => {
     expect(working.querySelector('.k7-progress'), 'and still no bar').toBeNull();
     expect(put(kit.setupPage({ title: 'x', status: { text: 'Checking' } })).querySelector('.k7-progress'), 'no progress given: no bar').toBeNull();
   });
+  it('a detail stands on its own quiet line under the lede, and nowhere when there is none', () => {
+    const el = put(kit.setupPage({ title: 'x', lede: 'Free some disk space, then try again.', detail: 'Needs about 402 MB, 120 MB free' }));
+    expect(el.querySelector('.k7-setup__lede + .k7-setup__detail')?.textContent).toBe('Needs about 402 MB, 120 MB free');
+    expect(put(kit.setupPage({ title: 'x', lede: 'y' })).querySelector('.k7-setup__detail')).toBeNull();
+  });
   it('the mark is alive: it follows the pointer and turns happy at the actions', () => {
     const el = put(kit.setupPage({ title: 'x', mark: 'hero', actions: [{ label: 'Go', value: 'go' }] }));
     const logo = el.querySelector('boopis-logo') as HTMLElement & { follow?: unknown };

@@ -18,7 +18,8 @@ export const DONE = status({ steps: STEPS({ runtime: 'done', plugin: 'done', con
 export const REFUSED = status({ steps: STEPS({ runtime: 'done', plugin: 'done', config: 'done', models: 'blocked' }, { models: 'This engine does not include the Claude subscription.' }) });
 /** no engine on this computer: its install command (QA, G2) */
 export const NO_ENGINE = status({ steps: STEPS({ runtime: 'blocked' }, { runtime: 'No engine was found on this computer.' }), install_command: 'curl -fsSL https://example.invalid/install.sh | sh' });
-export const BLOCKED = status({ steps: STEPS({ runtime: 'blocked' }, { runtime: 'The engine could not be unpacked: the disk is full.' }) });
+/** the engine's unpack stopped for room (host 8709dd22, setup/step.rs): the catalog's sentence, its code, and the room as data */
+export const BLOCKED = status({ steps: STEPS({ runtime: 'blocked' }, { runtime: 'Free some disk space, then try again.' }).map((x) => (x.id === 'runtime' ? { ...x, code: 'hx.setup.disk_full', space: { needed_mb: 402, free_mb: 120, folder: '/home/o/.local/share/dev.aphesist.boopis/runtime' } } : x)) });
 
 /** a setup host that answers from a script, one status per call; `hang` holds the first call with the unpack 62% through */
 export class ScriptedSetup implements SetupBridge {

@@ -17,6 +17,7 @@ import { defineContract } from '../contract';
 export interface SetupAction { label: string; primary?: U<boolean>; /** what it is called to the app (data-setup) */ value: string; disabled?: U<boolean>; busy?: U<boolean> }
 export interface SetupPageOpts {
   title: string; lede?: U<string>;
+  /** a figure the lede's words stand on, quieter, on its own line under the lede ("Needs about 402 MB, 120 MB free") */ detail?: U<string>;
   /** where the logomark stands: over the heading, at the hero's size in the scene, or nowhere */ mark?: U<'top' | 'hero' | 'none'>;
   /** the logomark's state (thinking while a sign-in waits, sleeping) */ markState?: U<string>;
   /** what the step shows under the lede, as kit markup (a Card, a Block of OptionRows, a Composer) */ bodyHTML?: U<string>;
@@ -50,7 +51,7 @@ export function setupPage(o: SetupPageOpts): string {
   return '<section class="k7-setup"' + kitAttrs('SetupPage', { 'aria-labelledby': 'k7-setup-title', 'data-mark': mark, 'data-scene': o.scene ? '' : null, 'data-flow': o.flow && !o.scene ? '' : null, 'data-enter': o.enter ?? null, 'data-travel': o.travel ? '' : null, 'data-working': st ? '' : null, ...(o.attrs ?? {}) }) + '>' +
     (mark === 'top' ? '<div class="k7-setup__mark"' + partAttrs('SetupMark') + '>' + logo + '</div>' : '') +
     '<h1 class="k7-setup__title" id="k7-setup-title">' + esc(o.title) + '</h1>' +
-    (o.lede ? '<p class="k7-setup__lede">' + esc(o.lede) + '</p>' : '') +
+    (o.lede ? '<p class="k7-setup__lede">' + esc(o.lede) + '</p>' : '') + (o.detail ? '<p class="k7-setup__detail">' + esc(o.detail) + '</p>' : '') +
     (o.noticeHTML ? '<div class="k7-setup__notice">' + o.noticeHTML + '</div>' : '') +
     (mark === 'hero' ? '<div class="k7-setup__scene" data-hero><div class="k7-setup__hero"' + partAttrs('SetupMark') + '>' + logo + '</div></div>' : '') +
     (o.bodyHTML ? '<div class="k7-setup__body' + (o.scene || o.flow ? '' : ' ui-scroll') + '"' + partAttrs('SetupBody') + '>' + o.bodyHTML + '</div>' : '') +
@@ -73,6 +74,7 @@ export const contract = defineContract<SetupPageOpts>({
   props: {
     title: 'the heading',
     lede: 'one or two lines under it',
+    detail: 'a figure the lede stands on, quieter, on its own line under it (the room a step needs)',
     mark: 'top (44 over the heading, the default), hero (96 in the scene) or none',
     markState: 'the logomark\'s state (thinking, sleeping)',
     bodyHTML: 'what the step shows, as kit markup',
