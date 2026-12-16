@@ -45,6 +45,16 @@ function inTurn<T>(run: () => Promise<T>): Promise<T> {
   probing = next.catch(() => undefined);
   return next;
 }
+/* a test asked while the same profile's test of that connector is still queued or running gets that test's answer: it is as
+   fresh as a new one, and a second probe would only make the person wait one more probe for it */
+const testing = new Map<string, Promise<ConnectorTest>>();
+function joined(key: string, run: () => Promise<ConnectorTest>): Promise<ConnectorTest> {
+  const had = testing.get(key);
+  if (had) return had;
+  const p = run().finally(() => { if (testing.get(key) === p) testing.delete(key); });
+  testing.set(key, p);
+  return p;
+}
 
 /** `profile`: a bot's profile name; `null` is the profile boopis is set to (the main one). */
 export function tauriConnectorsBridge(profile: string | null = null): ConnectorsBridge {
@@ -54,7 +64,7 @@ export function tauriConnectorsBridge(profile: string | null = null): Connectors
     review: async (request) => (await call(commands.connectorReview(profile, request))) as ConnectorReview,
     install: (request, planHash, secrets, restart) => inTurn(() => call(commands.connectorInstall(profile, request, planHash, { ...secrets }, restart ?? null))),
     list: async () => (await call(commands.connectorList(profile))) as ConnectorInfo[],
-    test: (name) => inTurn(() => call(commands.connectorTest(profile, name))),
+    test: (name) => joined(`${profile ?? ''}\n${name}`, () => inTurn(() => call(commands.connectorTest(profile, name)))),
     setEnabled: async (name, enabled) => { await call(commands.connectorSetEnabled(profile, name, enabled)); },
     remove: (name, deleteCredentials) => call(commands.connectorRemove(profile, name, deleteCredentials)),
     signin: (name) => call(commands.connectorSignin(profile, name)),

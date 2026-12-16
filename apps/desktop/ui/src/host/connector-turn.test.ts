@@ -25,11 +25,21 @@ import { connectorState } from './connector-add';
 import { tauriConnectorsBridge } from './connectors-bridge';
 
 describe('a connector\'s tests, one at a time', () => {
-  it('the part\'s read-back still running when Test again is pressed: each waits its turn, and both say the cause', async () => {
+  it('the part\'s read-back still running when Test again is pressed: Test again gets its answer, which says the cause', async () => {
     const state = connectorState(tauriConnectorsBridge);
     const back = state('context7', ['kai']), again = state('context7', ['kai'], 'test');
     expect(await Promise.all([back, again])).toEqual([{ broken: 'It needs npm and node.' }, { broken: 'It needs npm and node.' }]);
-    expect([engine.tests, engine.most], 'two probes of kai, never two at once').toEqual([['kai', 'kai'], 1]);
+    expect([engine.tests, engine.most], 'one probe of kai').toEqual([['kai'], 1]);
+  });
+  it('a test asked while the same test is still waiting or running gets that test\'s answer, with no second probe', async () => {
+    engine.tests.length = 0;
+    const kai = tauriConnectorsBridge('kai'), main = tauriConnectorsBridge(null);
+    const [a, b, other] = [kai.test('context7'), kai.test('context7'), main.test('context7')];
+    expect(a, 'the same promise').toBe(b);
+    expect((await Promise.all([a, b, other])).map((t) => t.code)).toEqual(['hx.connectors.program_missing', 'hx.connectors.program_missing', 'hx.connectors.program_missing']);
+    expect([engine.tests, engine.most], 'one probe for kai, then one for the main profile, never two at once').toEqual([['kai', 'null'], 1]);
+    await kai.test('context7');
+    expect(engine.tests, 'a test asked after the last one ended probes again').toEqual(['kai', 'null', 'kai']);
   });
   it('a test the host refused does not hold the next one back', async () => {
     const br = tauriConnectorsBridge('kai');
