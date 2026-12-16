@@ -1,6 +1,6 @@
 /* Adding one connector, the one way (docs/CONNECTORS.md): its inputs, the review of exactly what will be added (the `connector` card),
    then the install. Settings › Connectors and the first run's store row both run it; each says where its cards go. */
-import { card as hostCard, connectorKey, namesList } from '@boopis/ui';
+import { card as hostCard, connectorKey, kit, namesList } from '@boopis/ui';
 import '../modules/cards';
 import { useFormsHost } from '../modules/cards/forms-host';
 import { focusForm } from '../modules/cards/form';
@@ -43,37 +43,53 @@ type Install = (request: ConnectorRequest, planHash: string, secrets: Readonly<R
 /** run the add (`show` puts its cards, `settle` lets a receipt show): `o.install` where it goes, `o.answered` the receipt the review folds to
     once held, the install running after. Rejects with a sentence when a form cannot be had or that install fails */
 export async function addConnector(br: ConnectorsBridge, source: ConnectorSource, entry: { id: string; variant: string } | undefined, show: (...kids: Node[]) => void, settle: number,
-  o: { install?: Install; answered?: string } = {}): Promise<AddEnd> {
+  o: { install?: Install; answered?: string; held?: (word: (w: string) => void) => void } = {}): Promise<AddEnd> {
   const install = o.install ?? br.install;
-  const form = await br.inputs(source, entry?.id, entry?.variant).catch((e: unknown) => { throw new Error(message(e)); });
+  show(working('Getting the form'));   /* every wait on the host shows: the kit's status line under what waits */
+  const form = await br.inputs(source, entry?.id, entry?.variant).catch((e: unknown) => { show(); throw new Error(message(e)); });
   const later = (fn: () => void): void => { window.setTimeout(fn, settle); };
   const model = fromConnectorForm(form as ConnectorFormIn);
   const request = (values: Readonly<Record<string, unknown>>): ConnectorRequest => ({ source, values: { ...textValues(values), ...(entry ? { connector: entry.id, variant: entry.variant } : {}) } });
   return new Promise<AddEnd>((done, fail) => {
     const cancel = (): Promise<void> => { done({ kind: 'cancelled' }); return Promise.resolve(); };
-    show(formCard({ ...model.spec, receipt: 'Checked, and the review is next.' }, {
+    const first = formCard({ ...model.spec, receipt: 'Checked, and the review is next.' }, {
       async submit(_id, outcome) {
+        show(first, working('Checking what it adds'));   /* its Review is busy (the form's own state) and the card says it works */
         let review;
-        try { review = await br.review(request(outcome.values)); } catch (e) { throw new Error(message(e)); }
+        try { review = await br.review(request(outcome.values)); } catch (e) { show(first); throw new Error(message(e)); }
         const asked = request(outcome.values), reviewed = fromConnectorForm(review.form as ConnectorFormIn);
         later(() => {
           const into = document.createElement('div');
           into.setAttribute('style', 'display:grid;gap:var(--sp-3)'); into.setAttribute('aria-live', 'polite');
-          show(formCard({ ...reviewed.spec, name: review.name, ...(o.answered ? { receipt: o.answered } : {}) }, {
+          const card: HTMLElement & { data?: Record<string, unknown>; state?: string; update?(p: Record<string, unknown>): void } = formCard({ ...reviewed.spec, name: review.name, ...(o.answered ? { receipt: o.answered } : {}) }, {
             async submit(_i, held) {
               const choice = held.values['restart'];
               const job = install(asked, review.plan_hash, held.secrets, choice === 'now' || choice === 'when_idle' ? choice : undefined);
               const end = (report: ConnectorInstall): void => { later(() => { done({ kind: 'installed', report, request: asked, into }); }); };
-              if (o.answered) { job.then(end, (e: unknown) => { fail(new Error(message(e))); }); return; }   /* answered now: the install goes on after */
-              try { end(await job); } catch (e) { throw new Error(message(e)); }
+              if (o.answered) {   /* answered now: it folds to what was chosen, its word the row's until the install has run */
+                o.held?.((w) => { if (card.data) card.data['doneWord'] = w; if (card.state === 'done') card.update?.({ doneWord: w }); });
+                job.then(end, (e: unknown) => { fail(new Error(message(e))); }); return;
+              }
+              show(card, working('Installing'), into);
+              try { end(await job); } catch (e) { show(card, into); throw new Error(message(e)); }
             },
             cancel
-          }), into);
+          });
+          show(card, into);
         });
       },
       cancel
-    }));
+    });
+    show(first);
   });
+}
+/** the row's word while the add waits for its bots, and the folded review's: "adds once kai is made" */
+export const waitsWord = (names: readonly string[]): string => 'adds once ' + namesList(names) + (names.length > 1 ? ' are' : ' is') + ' made';
+/** the kit's status line for a wait on the host: it works, in its words */
+function working(phrase: string): HTMLElement {
+  const box = document.createElement('div');
+  box.innerHTML = kit.html.statusLine({ kind: 'system', phrase, working: true, attrs: { 'data-add-wait': '' } });
+  return box.firstElementChild as HTMLElement;
 }
 
 /** the first run's store row (OnboardingSource.addConnector): the collection's entry by its id, its one way or the one chosen, the same add,
@@ -89,14 +105,14 @@ export function connectorAdder(bridgeFor: (profile: string | null) => Connectors
     steps.start?.();
     /* the review is the request's alone (the same plan for every profile); what it shows goes to each bot once it is made */
     const got = new Map<string, ConnectorInstall>();
-    let to: readonly string[] = [];
+    let to: readonly string[] = [], word: (w: string) => void = () => undefined;
     const install: Install = async (request, hash, secrets, restart) => {
-      to = await steps.ready(); steps.start?.();
+      to = await steps.ready(); steps.start?.(); word('adding');
       for (const t of to) got.set(t, await bridgeFor(t).install(request, hash, secrets, restart));
       return [...got.values()].pop() as ConnectorInstall;
     };
     /* the review from the first bot's own profile: the host names whose connectors it goes to */
-    const names = steps.names(), end = await addConnector(bridgeFor(names[0] ?? null), 'catalog', { id, variant }, steps.show, settle, { install, answered: 'You chose to add ' + entry.name + ' for ' + namesList(names) });
+    const names = steps.names(), end = await addConnector(bridgeFor(names[0] ?? null), 'catalog', { id, variant }, steps.show, settle, { install, answered: 'You chose to add ' + entry.name + ' for ' + namesList(names), held: (set) => { word = set; set(waitsWord(names)); } });
     if (end.kind === 'cancelled') return { state: 'cancelled' };
     const name = end.report.name, owed = [...got].filter(([, r]) => r.signin_needed).map(([t]) => t);
     if (owed.length && !await signIn(name, owed, steps, bridgeFor)) return { state: 'added', signin: true };

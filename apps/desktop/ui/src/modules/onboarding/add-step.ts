@@ -12,9 +12,9 @@ type Offer = NonNullable<Past['connector']>;
 /** an add is running (its cards out, or it waits for its bots): the chat opened again never starts a second one */
 let running = false;
 /** the row drawn again where the chat shows it now (the chat that started the add may have closed since) */
-let rowDrawn: (() => void) | null = null;
+let rowDrawn: ((all?: boolean) => void) | null = null;
 /** the row drawn with `fn` from now on, until the off it gives (the chat leaving: an add whose cards were not answered is put down) */
-export function drawRowWith(fn: () => void): () => void {
+export function drawRowWith(fn: (all?: boolean) => void): () => void {
   rowDrawn = fn;
   return () => { if (rowDrawn !== fn) return; rowDrawn = null; if (running && !confirmed) { running = false; S.conn = { state: 'idle', why: '' }; } };
 }
@@ -75,25 +75,26 @@ export function addInChat(add: AddConnector, o: Offer, after: HTMLElement): void
     .finally(() => { flow.remove(); });
 }
 
-/** the kept thread against what is there now, as the chat mounts: the store row's end state (as its bots have it now; not there: offered
-    again) and each receipt's Undo (only while its plan stands undone-able). True when anything it shows changed */
-export async function checkKept(src: OnboardingSource): Promise<boolean> {
-  let changed = false;
-  const offer = S.past.find((p) => p.connector)?.connector;
-  if (offer && !running) {
-    const ids = madeIds(offer.bots ?? []), all = !!offer.bots?.length && ids.length === offer.bots.length;
-    const there = all ? await src.installed?.(offer.id, ids).catch(() => undefined) : null;
-    const was = ['busy', 'waiting', 'testing', 'signing'].includes(S.conn.state) ? 'idle' : S.conn.state;   /* an add the chat left before it ended */
-    const next: State['conn'] = there === undefined ? { state: was, why: S.conn.why } : there === null ? { state: 'idle', why: '' } : endOf(there);
-    if (next.state !== S.conn.state || next.why !== S.conn.why) { S.conn = next; changed = true; savePast(); }
-  }
+/** the kept thread against what is there now (the chat mounting, the part ending): each receipt's Undo while its plan stands undone-able,
+    then the store row as its bots have it now; on any change the chat showing now is drawn again, whichever chat asked */
+export async function checkKept(src: OnboardingSource): Promise<void> {
   const built = S.past.flatMap((p) => (p.sys && p.hash ? [p.hash] : []));
   if (built.length && data().teamPlans) {
     const list = await data().teamPlans?.list().catch(() => [] as never[]) ?? [];
+    let changed = false;
     for (const h of built) {
       const can = list.some((p) => p.hash === h && p.state === 'applied') && !list.some((p) => p.undoes === h && p.state !== 'rejected' && p.state !== 'expired');
       if (can !== undoable.has(h)) { if (can) undoable.add(h); else undoable.delete(h); changed = true; }
     }
+    if (changed) rowDrawn?.(true);
   }
-  return changed;
+  const offer = S.past.find((p) => p.connector)?.connector;
+  if (!offer || running) return;
+  const ids = madeIds(offer.bots ?? []), all = !!offer.bots?.length && ids.length === offer.bots.length;
+  const there = all ? await src.installed?.(offer.id, ids).catch(() => undefined) : null;
+  if (running) return;
+  const was = ['busy', 'waiting', 'testing', 'signing'].includes(S.conn.state) ? 'idle' : S.conn.state;   /* an add the chat left before it ended */
+  const read: State['conn'] = there === undefined ? { state: was, why: S.conn.why } : there === null ? { state: 'idle', why: '' } : endOf(there);
+  const next = read.state === S.conn.state ? S.conn : read;   /* the same state keeps its kept reason: only a change of state changes the row */
+  if (next !== S.conn) { S.conn = next; savePast(); rowDrawn?.(true); }
 }

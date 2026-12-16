@@ -212,7 +212,7 @@ function answersOf(d: FormSpec, st: FormState): AskAnswer[] {
 /** an ended form's one row: what was done, or the form's ask, and its quiet word */
 function rowOf(c: Ctx): { text: string; word: string } {
   const d = spec(c.d), t = formT(d);
-  if (c.s === 'done') return { text: String(c.d['receiptText'] || c.d['receipt'] || receiptText(d, '', '')), word: 'done' };
+  if (c.s === 'done') return { text: String(c.d['receiptText'] || c.d['receipt'] || receiptText(d, '', '')), word: String(c.d['doneWord'] || 'done') };   /* `doneWord`: what became of it, where its asker says more than done */
   if (c.s === 'deferred') return { text: plain(c.d['deferredText'] || cap(d.title)), word: 'later' };
   if (c.s === 'expired') return { text: plain(cap(d.title)), word: 'expired' };
   return { text: plain(c.d['cancelledText'] || cap(d.title)), word: String(t.cancelled ?? 'Cancelled').toLowerCase() };

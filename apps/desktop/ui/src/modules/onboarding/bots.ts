@@ -332,7 +332,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
     const undo = t.closest<HTMLElement>('[data-ob-act="undo"]')?.dataset['plan']; if (undo && data().teamPlans) { void data().teamPlans?.undo(undo).then(() => { undoable.delete(undo); emit('hx:notify', { text: 'Its way back is under this chat, to hold.' }); redrawRow(true); }, (err: unknown) => { emit('hx:notify', { text: reasonOf(err, 'hx.team.plan') }); }); return; }
     if (card === 'reach') {
       if (t.closest('[data-ob-act="dock"]')) { emit('hx:state', { tab: 'session' } as never); return; }
-      if (v === 'done' || v === 'skip') { settle(v === 'done' ? 'Done with this' : 'Skip'); finish(); void draw(); o.redraw(); void checkKept(src).then((c) => { if (c && !gone) redrawRow(true); }); }   /* the receipt's Undo from the part's end */
+      if (v === 'done' || v === 'skip') { settle(v === 'done' ? 'Done with this' : 'Skip'); finish(); void draw(); o.redraw(); void checkKept(src); }   /* the receipt's Undo from the part's end */
     }
   });
   /* Change it: the person's own words say no to the plan (the host keeps them for the boopis bot to read) and it proposes again; nothing is
@@ -351,7 +351,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
   };
   /** the store row drawn again where it stands, in the exchange asked now or in the thread above (`all`: the whole kept thread, once checked against the host) */
   const redrawRow = (all = false): void => { for (const x of xs) if ((all || x.querySelector('[data-ob="connector"]')) && x.dataset['past'] === '1') x.dataset['past'] = 'redraw'; void draw(); };
-  const offRow = drawRowWith(() => { redrawRow(); });
+  const offRow = drawRowWith((all) => { redrawRow(all); });
   /* a build that failed: Just you and me takes back what it made (the plan's own undo), Next goes on where nothing was left to make; each
      is an answer, so the failed card stays in the thread answered and the bot answers under it */
   const builtAnswer = (v: string): void => {
@@ -377,7 +377,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
     build(hash, failed);
   });
   if (!moved()) void draw();
-  void checkKept(src).then((changed) => { if (changed && !gone) redrawRow(true); });   /* what the thread kept, against what is there now */
+  void checkKept(src);   /* what the thread kept, against what is there now (the chat showing then is drawn again) */
 }
 /** whether the exchange shows a build that failed (its card waits for an answer) or one still running */
 const builtFailed = (x: HTMLElement): boolean => !!x.querySelector('[data-ob="team"][data-plan-state="failed"], [data-ob-build]');

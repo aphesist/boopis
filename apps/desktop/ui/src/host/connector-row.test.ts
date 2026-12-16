@@ -52,12 +52,31 @@ describe('the store row\'s add, for the bots it names', () => {
     const end = addFor(new Promise((r) => { made = r; }));
     await tick(30);
     expect(kai.installs, 'nothing before kai is made').toEqual([]);
+    const word = (): string => shown.querySelector('[data-form-row] [data-kit~="StatusWord"]')?.textContent ?? '';
+    await vi.waitFor(() => { expect(word(), 'the folded review says what the row says').toBe('adds once kai is made'); });
     await vi.waitFor(() => { expect(shown.textContent, 'the review answered once held (its hold awaited nothing), its row saying what was chosen').toContain('You chose to add Context7 for kai'); });
     expect(shown.querySelector('[data-hold]'), 'no hold left drawn').toBeNull();
     made(['kai']);
+    await vi.waitFor(() => { expect(word(), 'then it is added').toBe('adding'); });
     expect(await end).toEqual({ state: 'added' });
     expect([kai.installs, main.installs]).toEqual([['h-context7'], []]);
     expect(said.pop(), 'the review is kai\'s own: the host says where it goes').toContain('Adds it to kai\'s connectors and tests the connection.');
+  });
+  it('every wait on the host shows: a status line while the form comes, Review busy with the line while the review is read', async () => {
+    let give: (f: unknown) => void = () => undefined, answer: (r: unknown) => void = () => undefined;
+    kai.inputs = () => new Promise((r) => { give = r as (f: unknown) => void; });
+    kai.review = () => new Promise((r) => { answer = r as (r: unknown) => void; });
+    document.body.replaceChildren(shown);
+    const waits = (): string | null => shown.querySelector('[data-add-wait]')?.textContent ?? null;
+    void connectorAdder(bridges, 0)('context7', { show: (...kids) => { shown.replaceChildren(...kids); }, choose: () => Promise.resolve(null), names: () => ['kai'], ready: () => Promise.resolve(['kai']) });
+    await tick();
+    expect(waits()).toContain('Getting the form');
+    give(form('connector.catalog', false)); await tick();
+    expect(waits()).toBeNull();
+    shown.querySelector<HTMLElement>('[data-action="submit"]')?.click(); await tick();
+    expect([waits(), !!shown.querySelector('[aria-busy="true"]')], 'Review is busy and the card says it works').toEqual([expect.stringContaining('Checking what it adds'), true]);
+    answer({ name: 'context7', plan_hash: 'h-context7', form: form('connector.review', true, 'Adds it to kai\'s connectors and tests the connection.') }); await tick(30);
+    expect([waits(), !!shown.querySelector('[data-hold]')], 'the next card has come').toEqual([null, true]);
   });
   it('added but not connecting is no "added": the catalog\'s sentence for the test\'s code (the programs it needs named), else where to test it', async () => {
     kai.done = test();

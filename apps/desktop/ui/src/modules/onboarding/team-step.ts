@@ -6,6 +6,7 @@ import type { OnboardingSource, Place, TeamPlan } from '../../data';
 import { reasonOf } from '../../core/reason';
 import { ready } from './place';
 import { sentenceFor } from '../../host/errors';
+import { waitsWord } from '../../host/connector-add';
 import { savedAnswers } from './ledger';
 import { addable, checkable } from './add-step';
 import { buildPhrase, latestOf, planBody, RETRY_LABEL, rootOf } from '../bots/team-card';
@@ -98,7 +99,7 @@ function proposingLine(): string {
 export function connectorCard(c: Said | null, offer: NonNullable<Said['connector']>): string {
   if (!data().onboarding?.addConnector) return '';
   const k = S.conn, end = k.state === 'busy' ? kit.html.statusWord({ text: 'adding', pulse: true }) : k.state === 'added' ? kit.html.statusWord({ text: 'added', tone: 'ok' })
-    : k.state === 'waiting' ? kit.html.statusWord({ text: 'adds once ' + words(offer.bots ?? []) + (offer.bots && offer.bots.length > 1 ? ' are' : ' is') + ' made' })
+    : k.state === 'waiting' ? kit.html.statusWord({ text: waitsWord(offer.bots ?? []) })
     : k.state === 'signin' ? kit.html.statusWord({ text: 'added, sign-in later', tone: 'owe' }) : k.state === 'broken' ? kit.html.statusWord({ text: 'added, not connected', tone: 'owe' })
     : k.state === 'testing' || k.state === 'signing' ? kit.html.statusWord({ text: k.state === 'testing' ? 'testing' : 'signing in', pulse: true }) : '';
   /* its one control: Add, or once added and not working, Test again (Sign in where the test owes one) */
