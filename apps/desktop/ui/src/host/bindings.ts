@@ -3303,6 +3303,29 @@ export type Source =
 /**  The `hermes` found on the machine, in the user's own home (`HERMES_HOME`, else `~/.hermes`). */
 "existing";
 
+/**  The disk space an engine step lacked: what it needs and has, in megabytes (1,000,000 bytes), and the folder it writes to. */
+export type Space = Space_Serialize | Space_Deserialize;
+
+/**  The disk space an engine step lacked: what it needs and has, in megabytes (1,000,000 bytes), and the folder it writes to. */
+export type Space_Deserialize = {
+	/**  About how much it needs there. */
+	needed_mb: number,
+	/**  How much is free there, when it could be read. */
+	free_mb?: number | null,
+	/**  The folder it writes to (the app's data folder for the engine). */
+	folder: string,
+};
+
+/**  The disk space an engine step lacked: what it needs and has, in megabytes (1,000,000 bytes), and the folder it writes to. */
+export type Space_Serialize = {
+	/**  About how much it needs there. */
+	needed_mb: number,
+	/**  How much is free there, when it could be read. */
+	free_mb: number | null,
+	/**  The folder it writes to (the app's data folder for the engine). */
+	folder: string,
+};
+
 /**  What staging an item left in the staging folder. Nothing has run. */
 export type StageResult = StageResult_Serialize | StageResult_Deserialize;
 
@@ -3407,6 +3430,8 @@ export type Step_Deserialize = {
 	detail: string,
 	/**  A stable `hx.setup.*` code when blocked. */
 	code?: string | null,
+	/**  With `hx.setup.disk_full`: how much room is needed, how much there is, and where. */
+	space?: Space_Deserialize | null,
 };
 
 /**  One line of the checklist. */
@@ -3421,6 +3446,8 @@ export type Step_Serialize = {
 	detail: string,
 	/**  A stable `hx.setup.*` code when blocked. */
 	code: string | null,
+	/**  With `hx.setup.disk_full`: how much room is needed, how much there is, and where. */
+	space?: Space_Serialize,
 };
 
 /**  A page of the catalogue, from the local cache. */

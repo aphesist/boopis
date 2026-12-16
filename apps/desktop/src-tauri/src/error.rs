@@ -96,6 +96,9 @@ pub enum Error {
     /// The rules list refused a change, with its own stable code (`hx.rules.*`, ADR-0060).
     #[error("{1}")]
     Rules(&'static str, String),
+    /// Writing boopis's engine needs more disk space than there is (`hx.setup.disk_full`): how much, how much is free, where.
+    #[error("{0}")]
+    DiskFull(crate::setup::Space),
 }
 
 /// A specialised `Result`.
@@ -170,6 +173,7 @@ impl Error {
             Self::SecretNotFound => "hx.secrets.not_found",
             Self::Os(_) => "hx.host.os",
             Self::Task(_) => "hx.host.task_failed",
+            Self::DiskFull(_) => "hx.setup.disk_full",
             Self::Setup(code, _)
             | Self::Connector(code, _)
             | Self::Store(code, _)
@@ -232,7 +236,7 @@ const ENGINE_CODES: &[&str] = &[
 ];
 
 /// The codes whose message is raw by nature (a panic's text, a cancelled task): the UI always gets the catalog's sentence.
-const RAW_CODES: &[&str] = &["hx.host.task_failed"];
+const RAW_CODES: &[&str] = &["hx.host.task_failed", "hx.setup.disk_full"];
 
 /// The fallback for a code the catalog gives no sentence.
 const FALLBACK: &str = "hx.engine.refused";

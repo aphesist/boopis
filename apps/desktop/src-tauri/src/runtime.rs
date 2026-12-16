@@ -27,6 +27,7 @@ use sha2::{Digest, Sha256};
 use crate::error::{Error, Result};
 use crate::hermes::discover::Bundled;
 
+mod space;
 mod unpack;
 
 /// The manifest's file name, beside the archive.
@@ -211,6 +212,8 @@ pub enum Outcome {
 pub struct Runtime {
     dir: PathBuf,
     manifest: Manifest,
+    /// The free bytes of a folder's disk (`space::free_bytes`; the tests' own).
+    free: fn(&Path) -> Option<u64>,
 }
 
 impl Runtime {
@@ -227,6 +230,7 @@ impl Runtime {
         Ok(Self {
             dir: dir.to_path_buf(),
             manifest,
+            free: space::free_bytes,
         })
     }
 
@@ -301,6 +305,7 @@ impl Runtime {
             std::fs::remove_dir_all(&layout.root).map_err(|e| io_err("clear", &e))?;
         }
         remove_stale_temporaries(runtimes_dir);
+        space::enough(&self.manifest, runtimes_dir, self.free)?;
 
         let tmp = runtimes_dir.join(format!(
             "{TMP_PREFIX}{}-{}",
@@ -448,18 +453,13 @@ fn corrupt_or_io(e: &io::Error, io_err: &dyn Fn(&str, &io::Error) -> Error) -> E
 }
 
 fn unpack_failed(what: &str, e: &io::Error, m: &Manifest, dir: &Path) -> Error {
-    let detail = if matches!(
+    if matches!(
         e.kind(),
         io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded
     ) {
-        format!(
-            "there is not enough disk space: the runtime needs about {} MB in {}",
-            m.unpacked_size / 1_000_000,
-            dir.display()
-        )
-    } else {
-        format!("could not {what} in {}: {e}", dir.display())
-    };
+        return space::full(m, dir, None);
+    }
+    let detail = format!("could not {what} in {}: {e}", dir.display());
     Error::Setup(
         "hx.setup.runtime_unpack_failed",
         format!("unpacking Hermes failed: {detail}"),

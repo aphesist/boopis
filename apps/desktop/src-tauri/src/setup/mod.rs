@@ -21,6 +21,8 @@ pub mod ops;
 pub mod providers;
 mod settled;
 pub mod state;
+mod step;
+pub use step::{Space, Step, StepState};
 pub mod update;
 pub mod xai_ways;
 
@@ -137,37 +139,6 @@ impl Form {
             signin: None,
         }
     }
-}
-
-/// Where a step stands.
-#[derive(Debug, Clone, Copy, Serialize, Type, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum StepState {
-    /// Not reached yet.
-    Pending,
-    /// Done (or already was).
-    Done,
-    /// Waiting for the user's answer to the open form.
-    NeedsInput,
-    /// Stopped; `code` and `detail` say why and what to do.
-    Blocked,
-    /// Left out on purpose; the detail says what it costs.
-    Skipped,
-}
-
-/// One line of the checklist.
-#[derive(Debug, Clone, Serialize, Type)]
-pub struct Step {
-    /// `hermes`, `plugin`, `hx`, `config`, `models`, `restart` or `receipt`.
-    pub id: String,
-    /// The label.
-    pub title: String,
-    /// The state.
-    pub state: StepState,
-    /// What happened, or what is needed.
-    pub detail: String,
-    /// A stable `hx.setup.*` code when blocked.
-    pub code: Option<String>,
 }
 
 /// The short "you're set" note.
@@ -354,6 +325,7 @@ impl Run {
             state,
             detail,
             code: code.map(str::to_owned),
+            space: None,
         });
     }
 
@@ -362,7 +334,14 @@ impl Run {
     }
 
     fn blocked(&mut self, id: &str, title: &str, code: &str, e: &Error) {
+        let (code, space) = match e {
+            Error::DiskFull(s) => (e.code(), Some(s.clone())),
+            _ => (code, None),
+        };
         self.push(id, title, StepState::Blocked, e.to_string(), Some(code));
+        if let Some(last) = self.steps.last_mut() {
+            last.space = space;
+        }
     }
 }
 

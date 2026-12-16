@@ -48,7 +48,7 @@
     "apps/desktop/src-tauri/src/runtime/tests.rs": 686,
     "apps/desktop/src-tauri/src/secrets/peer.rs": 718,
     "apps/desktop/src-tauri/src/setup/install.rs": 673,
-    "apps/desktop/src-tauri/src/setup/mod.rs": 1236,
+    "apps/desktop/src-tauri/src/setup/mod.rs": 1215,
     "apps/desktop/src-tauri/src/setup/providers.rs": 1745,
     "apps/desktop/src-tauri/src/setup/tests.rs": 4191,
     "apps/desktop/src-tauri/src/store/install.rs": 1857,

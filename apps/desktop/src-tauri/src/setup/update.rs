@@ -135,6 +135,19 @@ impl Outdated {
     }
 }
 
+/// The failed update's line: the catalog's `hx.setup.disk_full` sentence when the disk ran out of room, else what it could not do.
+fn failed_line(outdated: &Outdated, e: &Error) -> String {
+    let text = e.to_string();
+    let full = matches!(e, Error::DiskFull(_))
+        || text.contains("os error 28")
+        || text.contains("os error 122");
+    if full {
+        crate::error::sentence("hx.setup.disk_full")
+    } else {
+        outdated.failed_line()
+    }
+}
+
 impl Setup {
     /// What differs from this app's code now.
     async fn outdated(&self) -> Outdated {
@@ -312,7 +325,7 @@ impl Setup {
             Err(e) => {
                 crate::error::keep(e.code(), &e.to_string());
                 tracing::warn!(error = %e, ?outdated, "the engine's code was not updated; the earlier code stays");
-                Notice::Failed(outdated.failed_line())
+                Notice::Failed(failed_line(outdated, &e))
             }
         }
     }
@@ -345,5 +358,28 @@ impl Setup {
         })
         .await
         .map_err(|e| crate::error::joined(&e))?
+    }
+}
+
+#[cfg(test)]
+mod disk_tests {
+    use super::*;
+
+    #[test]
+    fn an_update_that_ran_out_of_room_says_to_free_space() {
+        let plugin = Outdated {
+            plugin: true,
+            ..Outdated::default()
+        };
+        let sentence = "Free some disk space, then try again.";
+        let full = Error::Io("copying the plugin: No space left on device (os error 28)".into());
+        assert_eq!(failed_line(&plugin, &full), sentence);
+        let space = crate::setup::Space::of(3_000_000, Some(0), std::path::Path::new("/d"));
+        assert_eq!(failed_line(&plugin, &Error::DiskFull(space)), sentence);
+        // any other failure keeps its own line
+        assert_eq!(
+            failed_line(&plugin, &Error::Io("denied".into())),
+            plugin.failed_line()
+        );
     }
 }

@@ -152,7 +152,7 @@ fn step(id: &str, title: &str, state: StepState, detail: impl Into<String>) -> S
         title: title.to_owned(),
         state,
         detail: detail.into(),
-        code: None,
+        ..Step::default()
     }
 }
 
