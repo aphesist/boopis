@@ -13,6 +13,8 @@
 pub mod catalog;
 pub mod engine;
 pub mod logins;
+#[cfg(test)]
+mod missing_tests;
 pub mod ops;
 pub mod plan;
 pub mod profile;

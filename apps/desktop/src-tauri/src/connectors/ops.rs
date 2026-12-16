@@ -147,6 +147,9 @@ pub trait McpOps: Send + Sync {
     async fn oauth_cancel(&self, name: &str, session_id: &str) -> Result<()>;
 }
 
+/// How long a review waits to learn whether turns are running; past it, the review says it could not tell.
+pub const RUNNING_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// The real thing: Hermes's gateway (a short link per question) and its CLI.
 pub struct GatewayMcp {
     sup: Arc<Supervisor>,
@@ -161,6 +164,13 @@ impl GatewayMcp {
     }
 
     async fn link(&self) -> Result<Link> {
+        // a bot a plan has not made yet has no home and no gateway to wait for: said at once, never after the ensure's minute
+        if !self.home.is_dir() {
+            return Err(Error::Bots(
+                "hx.bots.not_found",
+                format!("{} is not made yet", self.home.display()),
+            ));
+        }
         let limits = self.sup.limits();
         let endpoint = Local::new(self.sup.clone(), self.home.clone(), limits.clone());
         // A cold `npx` start inside `mcp.servers.test` can take a while; Hermes bounds it with its own connect timeout.
@@ -403,7 +413,14 @@ impl McpOps for GatewayMcp {
     }
 
     async fn running_turns(&self) -> Result<u32> {
-        let a = self.ask("session.active_list", &json!({})).await?;
+        // a profile with no home yet (a bot a plan will make) runs nothing; any other answers within the bound or not at all
+        if !self.home.is_dir() {
+            return Ok(0);
+        }
+        let params = json!({});
+        let a = tokio::time::timeout(RUNNING_WAIT, self.ask("session.active_list", &params))
+            .await
+            .map_err(|_| Error::Timeout("counting the running turns"))??;
         Ok(count_running(&a))
     }
 
