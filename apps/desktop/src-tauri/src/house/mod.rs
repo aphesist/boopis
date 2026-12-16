@@ -463,9 +463,9 @@ impl Ops for LiveOps {
                     if call.dry_run {
                         return Ok(json!({"would": "start"}));
                     }
-                    let text = self.label(str_of(p, "text"));
+                    let (text, id) = (self.label(str_of(p, "text")), protocol::submission_id(key));
                     let said = service
-                        .say_as_house(str_of(p, "bot"), &text, &protocol::submission_id(key))
+                        .say_as_house(str_of(p, "bot"), &text, &id, None)
                         .await
                         .map_err(|e| from_api(&e))?;
                     Ok(json!({"session_id": said.session_id, "created": said.created}))

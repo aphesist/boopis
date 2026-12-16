@@ -2549,7 +2549,7 @@ impl crate::onboarding::Asker for OnboardingApi {
     ) -> std::result::Result<(), boopis_hostops::Refusal> {
         self.0
             .service()
-            .say_as_house(bot, text, submission_id)
+            .say_as_house(bot, text, submission_id, crate::local_api::house::PROPOSAL)
             .await
             .map(|_| ())
             .map_err(|e| boopis_hostops::Refusal {

@@ -21,6 +21,7 @@ pub mod cron;
 mod endpoint_tests;
 pub mod engine;
 pub mod feed;
+pub mod house;
 pub mod http;
 pub mod look;
 pub mod model;

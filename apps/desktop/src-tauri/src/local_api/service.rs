@@ -19,8 +19,8 @@ use super::model::{
     Source,
 };
 use super::presence::{Live, Status};
-use super::roster;
 use super::workers::Worker;
+use super::{house, roster};
 use crate::config::{ApiLimits, RoomLimits};
 use crate::error::Error;
 use crate::rooms::hold;
@@ -650,9 +650,8 @@ impl<E: Engine> Service<E> {
         })
     }
 
-    /// Give a bot a message from boopis (the host-ops channel's `bot.say`, `docs/specs/team-ops.md` 4.3): always in a new
-    /// session (never the owner's open one), the text already labelled by the host, submitted under `submission_id`
-    /// (derived from the call's idempotency key), and never drawn in a window as the owner's own words.
+    /// Give a bot a message from boopis (`bot.say`, team-ops.md 4.3; the first run's proposal): in a new hidden session `title`
+    /// names (`None`: a message from the app), the text labelled by the host, under `submission_id`, never as the owner's.
     ///
     /// # Errors
     /// `400 empty_text`, `413 text_too_long`, `404 no_such_bot`, or the engine's failure.
@@ -661,6 +660,7 @@ impl<E: Engine> Service<E> {
         profile: &str,
         message: &str,
         submission_id: &str,
+        title: Option<&str>,
     ) -> Result<Said, ApiError> {
         let message = message.trim();
         if message.is_empty() {
@@ -686,7 +686,7 @@ impl<E: Engine> Service<E> {
         }
         let res = self
             .engine
-            .request(profile, "session.create", json!({"source": "gui"}))
+            .request(profile, "session.create", house::create(title))
             .await
             .map_err(|e| failed("start a conversation", &e))?;
         let live = text(&res, "session_id");
@@ -759,7 +759,7 @@ impl<E: Engine> Service<E> {
         } else {
             let res = self
                 .engine
-                .request(profile, "session.create", json!({"source": "gui"}))
+                .request(profile, "session.create", house::approved_step())
                 .await
                 .map_err(|e| failed("start a conversation", &e))?;
             let live = text(&res, "session_id");
