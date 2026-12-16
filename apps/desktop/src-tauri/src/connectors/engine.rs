@@ -22,7 +22,7 @@ use tokio_util::sync::CancellationToken;
 use super::logins::{CLAUDE_PROGRAM, HERMES_PROGRAM, LoginTable};
 use super::ops::{Installed, McpOps, TestReport};
 use super::plan::{self, Request, Review};
-use super::validate;
+use super::{profile, validate};
 use crate::config::Limits;
 use crate::error::{Error, Result};
 use crate::secrets::SecretStore;
@@ -260,7 +260,7 @@ impl Engine {
             })
         };
         Ok(Review {
-            form: plan::review_form(&plan, restart),
+            form: plan::review_form(&plan, restart, self.ops.bot().as_deref()),
             plan_hash: plan.hash,
             name: plan.name,
         })
@@ -383,7 +383,7 @@ impl Engine {
             "add",
             "Added",
             StepState::Done,
-            format!("as {}, with boopis's connectors", plan.name),
+            profile::added(&plan.name, self.ops.bot().as_deref()),
         ));
         // The governed gap: a governed `exec` reaches an MCP server only through `ctx.call_mcp`, which the engine denies unless
         // the server is in `plugins.entries.boopis.mcp_allowlist` (docs/STORE.md 5.5 step 7). A failure undoes the add.

@@ -691,7 +691,7 @@ pub struct RestartInfo {
 /// The review form: the contents, the diff, the pin, a field for each key, and, when the install restarts Hermes while a turn
 /// may be running, the choice of when.
 #[must_use]
-pub fn review_form(plan: &Plan, restart: Option<RestartInfo>) -> Form {
+pub fn review_form(plan: &Plan, restart: Option<RestartInfo>, bot: Option<&str>) -> Form {
     let mut props = Map::new();
     let mut required = Vec::new();
     for s in &plan.secrets {
@@ -755,10 +755,7 @@ pub fn review_form(plan: &Plan, restart: Option<RestartInfo>) -> Form {
     f.diff.clone_from(&plan.diff);
     f.contents = contents;
     f.pinned.clone_from(&plan.pinned);
-    f.effect = Some(
-        "Adds it to boopis's connectors, then tests the connection. You can switch it off or remove it in Settings, Connectors."
-            .to_owned(),
-    );
+    f.effect = Some(super::profile::effect(bot));
     f
 }
 
@@ -769,7 +766,7 @@ pub fn review_form(plan: &Plan, restart: Option<RestartInfo>) -> Form {
 pub fn review(request: &Request) -> Result<Review> {
     let plan = build(request, None)?;
     Ok(Review {
-        form: review_form(&plan, None),
+        form: review_form(&plan, None, None),
         plan_hash: plan.hash.clone(),
         name: plan.name,
     })

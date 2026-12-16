@@ -116,6 +116,10 @@ pub trait McpOps: Send + Sync {
     async fn add(&self, name: &str, config: &Value) -> Result<()>;
     /// Connect, list the tools, disconnect (`mcp.servers.test`).
     async fn test(&self, name: &str) -> Result<TestReport>;
+    /// The bot whose own profile these are, `None` for the main profile.
+    fn bot(&self) -> Option<String> {
+        None
+    }
     /// Remove a server and, for an OAuth one, its tokens (`hermes mcp remove`).
     async fn remove(&self, name: &str) -> Result<()>;
     /// Switch a server on or off (`hermes config set mcp_servers.<name>.enabled`).
@@ -305,6 +309,10 @@ pub fn test_report(a: &Value) -> TestReport {
 
 #[async_trait]
 impl McpOps for GatewayMcp {
+    fn bot(&self) -> Option<String> {
+        super::profile::bot_of(&self.home)
+    }
+
     async fn list(&self) -> Result<Vec<Installed>> {
         let mut link = self.link().await?;
         let list = match link.call_rpc("mcp.servers.list", &json!({})).await? {

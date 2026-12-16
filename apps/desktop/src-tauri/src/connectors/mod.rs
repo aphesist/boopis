@@ -15,6 +15,7 @@ pub mod engine;
 pub mod logins;
 pub mod ops;
 pub mod plan;
+pub mod profile;
 pub mod validate;
 pub mod why;
 
