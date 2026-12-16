@@ -16,7 +16,7 @@ const row = (o: Partial<ConnectorInfo> = {}): ConnectorInfo => ({ name: 'context
 const test = (o: Partial<ConnectorTest> = {}): ConnectorTest => ({ ok: false, tools: [], error: NPM, prompts: null, resources: null, oauth_needed: false, signin_needed: false, code: 'hx.connectors.program_missing', needs: ['npm', 'node'], ...o }) as ConnectorTest;
 const NEEDS = 'It needs npm and node.';
 /* the host's install report (connectors/engine.rs): its steps, the test's own step carrying the engine's words, then its note */
-const NOTE = 'New sessions use it. A session that is already open keeps the tools it started with: reloading MCP inside it resets the prompt cache, so boopis does not do that for you.';
+const NOTE = 'An open session keeps the tools it started with; sessions you start now see the change.';
 const report = (t: ConnectorTest | null): ConnectorInstall => ({ name: 'context7', steps: [{ id: 'add', title: 'Added', state: 'done', detail: 'as context7, with kai\'s connectors', code: null },
   ...(t ? [{ id: 'test', title: 'Connection test', state: t.ok ? 'done' : 'blocked', detail: t.ok ? 'connected, 1 tool' : t.error, code: null }] : [])], test: t, signin_needed: false, restarted: false, restart_pending: false, notes: [NOTE] }) as unknown as ConnectorInstall;
 const form = (id: string, hold: boolean, effect: string | null = null) => ({ form_id: id, kind: 'connector', title: 'Context7', body: '', sensitive: false, origin: 'host', schema: { type: 'object', properties: {}, required: [] }, submit: { label: hold ? 'Install' : 'Review', hold }, cancel: { label: 'Not now' }, diff: [], contents: [], pinned: null, effect }) as never;

@@ -354,7 +354,7 @@ async fn installing_with_a_key_stores_it_in_the_keychain_and_only_a_reference_in
         "{:?}",
         report.steps
     );
-    assert!(report.notes.iter().any(|n| n.contains("prompt cache")));
+    assert!(report.notes.iter().any(|n| n.contains("start now")));
 }
 
 #[tokio::test]

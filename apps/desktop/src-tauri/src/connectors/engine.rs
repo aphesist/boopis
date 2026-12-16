@@ -30,6 +30,9 @@ use crate::secrets::refs::{SOURCE, SecretRef};
 use crate::secrets::store::validate_value;
 use crate::setup::{Step, StepState};
 
+const SESSIONS_NOTE: &str =
+    "An open session keeps the tools it started with; sessions you start now see the change.";
+
 /// Opens a page in the user's browser. The real one is the OS opener behind `open_external`'s checks; tests record the call.
 pub trait Opener: Send + Sync {
     /// Open `url`.
@@ -512,10 +515,7 @@ impl Engine {
             };
             steps.push(step("test", "Connection test", state, detail));
         }
-        notes.push(
-            "New sessions use it. A session that is already open keeps the tools it started with: reloading MCP inside it resets the prompt cache, so boopis does not do that for you."
-                .to_owned(),
-        );
+        notes.push(SESSIONS_NOTE.to_owned());
         Ok(InstallReport {
             name: plan.name,
             steps,
@@ -772,7 +772,7 @@ impl Engine {
         if !report.kept_credentials.is_empty() {
             report.notes.push("Its keys are still in your keychain. Remove the connector again with the keys, or delete them there.".to_owned());
         }
-        report.notes.push("An open session keeps the tools it started with; sessions you start now see the change.".to_owned());
+        report.notes.push(SESSIONS_NOTE.to_owned());
         Ok(report)
     }
 
