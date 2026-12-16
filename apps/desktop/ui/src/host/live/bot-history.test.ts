@@ -22,6 +22,8 @@ class Link {
   emit(ev: GatewayEvent): void { for (const f of this.subs) f(ev); }
 }
 interface Row { role: string; text: string }
+/** the engine's picker preview (hermes_state_common `_shape_preview`): the first user message on one line, 60 characters then "..." */
+const preview = (s: { rows: Row[] }): string => { const t = (s.rows.find((r) => r.role === 'user')?.text ?? '').trim().replace(/[\n\r]/g, ' '); return t.length > 60 ? t.slice(0, 60) + '...' : t; };
 interface Stored { id: string; rows: Row[]; active: number; /** a routine's run */ cron?: boolean }
 /** the engine: profiles, and each profile's sessions kept on disk across runs of the app */
 class Engine {
@@ -48,7 +50,7 @@ class Engine {
     const mine = this.of(profile), find = (live: string): Stored => mine.find((s) => s.id === this.live.get(live)) as Stored;
     switch (m) {
       case 'cron.manage': return { success: true, jobs: [] };
-      case 'session.list': return { sessions: [...mine].sort((a, b) => b.active - a.active).slice(0, p['limit'] ?? 8).map((s) => ({ id: s.id, title: '', started_at: SEC - 60, source: s.cron ? 'cron' : 'gui' })) };
+      case 'session.list': return { sessions: [...mine].sort((a, b) => b.active - a.active).slice(0, p['limit'] ?? 8).map((s) => ({ id: s.id, title: '', started_at: SEC - 60, source: s.cron ? 'cron' : 'gui', ...(p['picker'] ? { preview: preview(s) } : {}) })) };
       case 'session.create': { const id = 'st-' + (++this.n), gw = 'gw-' + this.n; mine.push({ id, rows: [], active: this.n }); this.live.set(gw, id); return { session_id: gw, stored_session_id: id, info: {} }; }
       case 'session.resume': {
         if (this.failResume) throw new Error('the session store could not be read');
@@ -192,5 +194,41 @@ describe('a turn the engine cut short is the bot not getting to answer, never th
     const { bots } = await launch(e);
     await bots.source.sessions!.latest!('kai');
     expect(said(bots)).toEqual(['> killed mid-turn', '[kai did not get to answer this. | again: killed mid-turn]']);
+  });
+});
+
+/* the sessions the host starts for its own work, as it writes them: onboarding `ask_text` and boopis-hostops `labelled` */
+const PROPOSE = 'Propose a starter team for: Code and reviews, Research and writing, Videos and posts. Job: onboarding.';
+const SAID = 'From boopis, for root. This is not an approval.\n\nReview the pull request kai opened.';
+describe('the app’s own work is never read back as the person’s conversation', () => {
+  it('after the first run with nothing said after Done: the team proposal is not the chat, and is not in its Library either', async () => {
+    const e = new Engine();
+    e.of('kai').push({ id: 'st-propose', rows: [{ role: 'user', text: PROPOSE }, { role: 'assistant', text: 'Here is a team.' }], active: 5 });
+    const { bots } = await launch(e);
+    await bots.source.sessions!.latest!('kai');
+    expect(said(bots)).toEqual([]);
+    expect(e.links.get('kai')!.calls.map((c) => c.method)).not.toContain('session.resume');
+    await bots.source.admin!.open('kai'); await bots.settled();
+    expect(bots.source.snapshot().bots.find((b) => b.id === 'kai')!.info!.sessions!.map((x) => x.id)).toEqual([]);
+  });
+  it('the person’s own conversation is read back, though the proposal and a message from boopis came after it', async () => {
+    for (const house of [PROPOSE, 'Propose a starter team for: Code and reviews. Job: onboarding.', SAID]) {
+      const e = new Engine();
+      e.of('kai').push({ id: 'st-mine', rows: [{ role: 'user', text: 'my question' }, { role: 'assistant', text: 'my answer' }], active: 1 });
+      e.of('kai').push({ id: 'st-house', rows: [{ role: 'user', text: house }, { role: 'assistant', text: 'done' }], active: 9 });
+      const { bots } = await launch(e);
+      await bots.source.sessions!.latest!('kai');
+      expect(said(bots), house).toEqual(['> my question', 'my answer']);
+      expect(JSON.stringify(bots.source.snapshot().threads['kai'])).not.toMatch(/starter team|From boopis/);
+      await bots.source.admin!.open('kai'); await bots.settled();
+      expect(bots.source.snapshot().bots.find((b) => b.id === 'kai')!.info!.sessions!.map((x) => x.id), house).toEqual(['st-mine']);
+    }
+  });
+  it('only the host’s own words mark a session: a person who asks for a team in their own words keeps their conversation', async () => {
+    const e = new Engine();
+    e.of('kai').push({ id: 'st-mine', rows: [{ role: 'user', text: 'Propose a starter team for: me' }, { role: 'assistant', text: 'Sure.' }], active: 1 });
+    const { bots } = await launch(e);
+    await bots.source.sessions!.latest!('kai');
+    expect(said(bots)).toEqual(['> Propose a starter team for: me', 'Sure.']);
   });
 });

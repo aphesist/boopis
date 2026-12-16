@@ -31,7 +31,7 @@ import type { GatewayClient, GatewayEvent } from '../gateway';
 import { whenLabel } from '../map';
 import { isUnknownMethod } from './wire';
 import { createBotChat } from './bot-chat';
-import { botHistory } from './bot-history';
+import { botHistory, houseSession, LISTED } from './bot-history';
 import { keepDraft } from './rules';
 import type { RulesDeps } from './rules';
 import { botFrom, botName, capabilitiesFrom, isArchived, jobFrom, modelLabel, ownSoul, sessionFrom, sortJobs, splitModel } from './map-bots';
@@ -285,11 +285,11 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
       const c = await link(id);
       const [cron, sess] = await Promise.all([
         c.request('cron.manage', { action: 'list', include_disabled: true }) as Promise<CronManageResult>,
-        c.request('session.list', { limit: 8, include_hidden: false }) as Promise<{ sessions: SessionListRow[] }>
+        c.request('session.list', LISTED) as Promise<{ sessions: SessionListRow[] }>
       ]);
       const t = now();
       if (cron.error) { r.jobs = null; r.notes['jobs'] = 'The schedule could not be read: ' + unlessEngine('hx.engine.refused', cron.error); } else { r.jobs = sortJobs((cron.jobs ?? []).map((j) => jobFrom(j, t))); delete r.notes['jobs']; }
-      r.sessions = (sess.sessions ?? []).map((s) => sessionFrom(s, t)); delete r.notes['sessions'];
+      r.sessions = (sess.sessions ?? []).filter((s) => !houseSession(s)).map((s) => sessionFrom(s, t));   /* never the app's own work (bot-history.ts) */ delete r.notes['sessions'];
     } catch (e) {
       const t = 'Its schedule and sessions could not be read: ' + why(e);
       r.jobs = r.jobs ?? null; r.notes['jobs'] = t; r.notes['sessions'] = t;

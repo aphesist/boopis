@@ -29,6 +29,16 @@ export function threadFrom(rows: readonly TranscriptMessage[], botId: string, pr
   return out;
 }
 
+/* the app's own work is not the person's conversation: the host marks those sessions in no field yet, so they are told by the first prompt
+   it writes in them, as the engine previews it (60 characters, then "..."): boopis-hostops `labelled`, onboarding `ask_text` */
+const HOUSE: readonly RegExp[] = [/^From boopis, for .*?\. This is not an approval\./, /^Propose a starter team for: .*(?:\. Job: onboarding\.|\.\.\.)$/];
+interface SessionRow { id?: string; source?: string | null; preview?: string | null }
+/** what a bot's sessions are listed with: its latest first, hidden ones left out, each with its first prompt */
+export const LISTED = { limit: 8, include_hidden: false, picker: true };
+/** a session the app started for its own work (its Library lists the bot's others, routines' runs included) */
+export const houseSession = (row: SessionRow): boolean => HOUSE.some((r) => r.test((row.preview ?? '').trim()));
+/** a conversation the person had with the bot: neither a routine's run nor the app's own work */
+const ownSession = (row: SessionRow): boolean => row.source !== 'cron' && !houseSession(row);
 interface Resumed { session_id: string; stored_session_id?: string | null; messages?: TranscriptMessage[]; running?: boolean | null; execution_generation?: number | null; pending?: unknown[] | null; info?: { cwd?: unknown } }
 interface Page { rows?: (TranscriptMessage & { row_kind?: string })[]; next_cursor?: string | null }
 interface HistoryDeps { link(botId: string): Promise<GatewayClient>; /** the bot's name, as the person sees it */ name(botId: string): string }
@@ -43,8 +53,8 @@ export function botHistory(chat: BotChat, deps: HistoryDeps): Pick<BotSessions, 
   };
   async function read(botId: string): Promise<void> {
     const link = await deps.link(botId);
-    const listed = await link.request('session.list', { limit: 8, include_hidden: false }) as { sessions?: { id?: string; source?: string | null }[] };
-    const sid = listed.sessions?.find((x) => x.source !== 'cron')?.id;   /* the latest conversation, not a routine's run */
+    const listed = await link.request('session.list', LISTED) as { sessions?: SessionRow[] };
+    const sid = listed.sessions?.find(ownSession)?.id;   /* the person's latest conversation: not a routine's run, not the app's own work */
     if (!sid) return;   /* it has not talked yet: its chat starts empty, and the first message begins its first session */
     let res = await link.requestRaw('session.resume', { session_id: sid, omit_messages: true }) as Resumed;
     let messages: ThreadMessage[], cursor: string | null = null;
