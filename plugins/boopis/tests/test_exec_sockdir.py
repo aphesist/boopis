@@ -17,7 +17,7 @@ from boopis.exec.launcher import CHANNEL_CAPABILITY, FS_CAPABILITY, HxLauncher, 
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="exec has no channel on Windows")
 
-OWNERS_TMPDIR = "/home/aphesist/.local/share/dev.aphesist.boopis/engine/cache/scratch"
+OWNERS_TMPDIR = "/home/someuser/.local/share/dev.aphesist.boopis/engine/cache/scratch"
 HX_DEFAULT = "hx-sandbox-0190d2b1-6a6f-7c1e-9d3e-1234567890ab"
 
 
