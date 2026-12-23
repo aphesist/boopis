@@ -117,13 +117,22 @@ pub async fn identify(home: &Path) -> Result<Identify> {
 /// # Errors
 /// `Unavailable` when the gateway refuses or the socket does not answer.
 pub async fn session_ticket(home: &Path, identity: &Identify, profile_id: &str) -> Result<String> {
+    ticket(home, identity, profile_id, "interactive").await
+}
+
+pub(super) async fn ticket(
+    home: &Path,
+    identity: &Identify,
+    profile_id: &str,
+    purpose: &str,
+) -> Result<String> {
     let instance = identity
         .endpoint
         .instance_id
         .as_deref()
         .ok_or_else(|| Error::Unavailable("identify named no instance".into()))?;
     let req = serde_json::json!({"protocol": 1, "id": 1, "verb": "session-ticket",
-        "params": {"profile_id": profile_id, "instance_id": instance, "purpose": "interactive"}});
+        "params": {"profile_id": profile_id, "instance_id": instance, "purpose": purpose}});
     let (result, _) = query(home, &req).await?;
     result
         .get("ticket")

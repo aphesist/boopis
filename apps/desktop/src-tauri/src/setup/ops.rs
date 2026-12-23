@@ -48,6 +48,13 @@ pub trait HermesOps: Send + Sync {
     async fn config_get(&self, key: &str) -> Result<Option<Value>>;
     /// Set a configuration value (`hermes config set`). `value` is text; JSON objects and booleans are coerced by Hermes.
     async fn config_set(&self, key: &str, value: &str) -> Result<()>;
+    /// Set several configuration values, in their order; an error when any was not set.
+    async fn config_set_all(&self, writes: &[(String, Value)]) -> Result<()> {
+        for (key, value) in writes {
+            self.config_set(key, &crate::setup::text_of(value)).await?;
+        }
+        Ok(())
+    }
     /// Remove a configuration value (`hermes config unset`), so the key reads as unset again.
     async fn config_unset(&self, key: &str) -> Result<()>;
     /// Every plugin Hermes knows.
@@ -102,6 +109,38 @@ pub struct CliOps {
     home: PathBuf,
 }
 
+type Listed = std::collections::HashMap<PathBuf, (u64, Vec<PluginEntry>)>;
+
+static LISTED: std::sync::LazyLock<tokio::sync::Mutex<Listed>> =
+    std::sync::LazyLock::new(Default::default);
+
+fn plugins_print(sup: &Supervisor, home: &Path) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+    let mut section = sup
+        .settings_file(home)
+        .ok()??
+        .get("plugins")
+        .cloned()
+        .unwrap_or(Value::Null);
+    if let Some(m) = section.as_object_mut() {
+        m.remove("entries");
+    }
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    section.to_string().hash(&mut hash);
+    crate::hermes::discover::find_binary(sup.environment()).hash(&mut hash);
+    let mut dirs: Vec<_> = std::fs::read_dir(plugins_dir(home))
+        .ok()?
+        .flatten()
+        .map(|e| {
+            let manifest = std::fs::read(e.path().join("plugin.yaml")).ok();
+            (e.file_name(), manifest)
+        })
+        .collect();
+    dirs.sort();
+    dirs.hash(&mut hash);
+    Some(hash.finish())
+}
+
 impl CliOps {
     /// Ops for the profile whose home is `home`.
     #[must_use]
@@ -133,6 +172,51 @@ impl CliOps {
                 self.sup.limits().ensure_timeout,
             )
             .await
+    }
+}
+
+impl CliOps {
+    pub(crate) async fn set_each(&self, writes: &[(String, Value)]) -> Vec<Result<()>> {
+        let held = self.sup.write_settings(&self.home, writes).await;
+        let mut said = Vec::with_capacity(writes.len());
+        for ((key, value), held) in writes.iter().zip(held) {
+            said.push(if held {
+                Ok(())
+            } else {
+                self.command_set(key, &crate::setup::text_of(value)).await
+            });
+        }
+        said
+    }
+
+    async fn command_set(&self, key: &str, value: &str) -> Result<()> {
+        let out = self.run(&["config", "set", key, value]).await?;
+        if out.code != 0 {
+            return Err(Error::Config(format!(
+                "hermes refused {key}: {}",
+                said(&out)
+            )));
+        }
+        Ok(())
+    }
+
+    async fn listed_plugins(&self) -> Result<Vec<PluginEntry>> {
+        let out = self.run(&["plugins", "list", "--json"]).await?;
+        let list: Value = serde_json::from_str(out.stdout.trim())
+            .map_err(|e| Error::Config(format!("hermes plugins list printed no JSON: {e}")))?;
+        Ok(list
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|p| {
+                        Some(PluginEntry {
+                            name: p["name"].as_str()?.to_owned(),
+                            enabled: p["status"].as_str() == Some("enabled"),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default())
     }
 }
 
@@ -170,6 +254,9 @@ impl HermesOps for CliOps {
     }
 
     async fn config_get(&self, key: &str) -> Result<Option<Value>> {
+        if let Some(known) = self.sup.setting(&self.home, key)? {
+            return Ok(known);
+        }
         let out = self.run(&["config", "get", "--json", key]).await?;
         if out.code != 0 {
             return Ok(None); // "Config key not set"
@@ -181,14 +268,20 @@ impl HermesOps for CliOps {
     }
 
     async fn config_set(&self, key: &str, value: &str) -> Result<()> {
-        let out = self.run(&["config", "set", key, value]).await?;
-        if out.code != 0 {
-            return Err(Error::Config(format!(
-                "hermes refused {key}: {}",
-                said(&out)
-            )));
+        if let Some(value) = crate::hermes::typed(value) {
+            let held = self
+                .sup
+                .write_settings(&self.home, &[(key.to_owned(), value)])
+                .await;
+            if held == [true] {
+                return Ok(());
+            }
         }
-        Ok(())
+        self.command_set(key, value).await
+    }
+
+    async fn config_set_all(&self, writes: &[(String, Value)]) -> Result<()> {
+        self.set_each(writes).await.into_iter().collect()
     }
 
     async fn config_unset(&self, key: &str) -> Result<()> {
@@ -204,22 +297,20 @@ impl HermesOps for CliOps {
     }
 
     async fn plugins(&self) -> Result<Vec<PluginEntry>> {
-        let out = self.run(&["plugins", "list", "--json"]).await?;
-        let list: Value = serde_json::from_str(out.stdout.trim())
-            .map_err(|e| Error::Config(format!("hermes plugins list printed no JSON: {e}")))?;
-        Ok(list
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter_map(|p| {
-                        Some(PluginEntry {
-                            name: p["name"].as_str()?.to_owned(),
-                            enabled: p["status"].as_str() == Some("enabled"),
-                        })
-                    })
-                    .collect()
-            })
-            .unwrap_or_default())
+        let Some(now) = plugins_print(&self.sup, &self.home) else {
+            return self.listed_plugins().await;
+        };
+        let mut known = LISTED.lock().await;
+        if let Some((print, list)) = known.get(&self.home)
+            && *print == now
+        {
+            return Ok(list.clone());
+        }
+        let list = self.listed_plugins().await?;
+        if plugins_print(&self.sup, &self.home) == Some(now) {
+            known.insert(self.home.clone(), (now, list.clone()));
+        }
+        Ok(list)
     }
 
     async fn enable_plugin(&self, name: &str) -> Result<()> {

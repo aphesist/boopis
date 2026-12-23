@@ -44,7 +44,7 @@ impl Supervisor {
 
     /// Whether `identity` is a ready gateway the channels refuse (noted already): one an earlier run left up, with that
     /// run's token. Such a gateway is of no use to this run: it can get no secret and cannot reach the host.
-    pub(super) fn refused(&self, identity: &control::Identify) -> bool {
+    pub(in crate::hermes) fn refused(&self, identity: &control::Identify) -> bool {
         let (Some(peers), Some(pid)) = (&self.channel, identity.pid) else {
             return false;
         };

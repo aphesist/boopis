@@ -383,6 +383,9 @@ impl McpOps for GatewayMcp {
     }
 
     async fn config_get(&self, key: &str) -> Result<Option<Value>> {
+        if let Some(known) = self.sup.setting(&self.home, key)? {
+            return Ok(known);
+        }
         let out = self.run(&["config", "get", "--json", key]).await?;
         if out.code != 0 {
             return Ok(None);

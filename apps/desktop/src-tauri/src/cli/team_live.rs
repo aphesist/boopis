@@ -351,11 +351,16 @@ impl<'a> Live<'a> {
     /// The boards that are not archived, by slug, from the engine's `kanban boards list` (empty when it cannot be read).
     async fn read_boards(&self) -> BTreeMap<String, BoardNow> {
         let mut out = BTreeMap::new();
-        let boards = self
-            .kanban(&["boards", "list", "--json"])
-            .await
-            .unwrap_or_default();
-        if let Ok(Value::Array(rows)) = serde_json::from_str::<Value>(boards.trim()) {
+        let boards = match self.host.served_boards().await {
+            Some(rows) => rows,
+            None => self
+                .kanban(&["boards", "list", "--json"])
+                .await
+                .ok()
+                .and_then(|printed| serde_json::from_str(printed.trim()).ok())
+                .unwrap_or_default(),
+        };
+        if let Value::Array(rows) = boards {
             for b in rows {
                 let slug = text(&b, "slug");
                 if slug.is_empty() || b.get("archived").and_then(Value::as_bool) == Some(true) {
@@ -516,7 +521,6 @@ fn contract(path: &str) -> String {
 #[async_trait]
 impl Backend for Live<'_> {
     async fn read(&self) -> Result<Current> {
-        // The boards are the one read that starts the engine's command line: it runs while the links are asked.
         let (now, boards) = tokio::join!(self.read_linked(), self.read_boards());
         let mut now = now?;
         now.boards = boards;

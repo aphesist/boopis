@@ -29,6 +29,46 @@ pub(crate) fn get(home: &Path, key: &str) -> Result<Option<serde_norway::Value>>
     }
 }
 
+const YAML_1_1_ONLY: [&str; 6] = ["yes", "no", "on", "off", "y", "n"];
+
+fn reads_the_same_in_yaml_1_1(text: &str) -> bool {
+    !text.lines().any(|line| {
+        let line = line.split(" #").next().unwrap_or(line).trim_end();
+        let value = line
+            .rsplit_once(": ")
+            .map_or_else(|| line.trim_start().trim_start_matches("- "), |(_, v)| v)
+            .trim();
+        YAML_1_1_ONLY.iter().any(|w| value.eq_ignore_ascii_case(w))
+    })
+}
+
+pub(crate) fn tree_of(text: &str) -> Option<serde_json::Value> {
+    if !reads_the_same_in_yaml_1_1(text) {
+        return None;
+    }
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut root: serde_norway::Value = serde_norway::from_str(text).ok()?;
+    root.apply_merge().ok()?;
+    serde_json::to_value(root)
+        .ok()
+        .filter(|v| v.is_object() || v.is_null())
+}
+
+pub(crate) fn tree(home: &Path) -> Result<Option<serde_json::Value>> {
+    let path = home.join("config.yaml");
+    match std::fs::read_to_string(&path) {
+        Ok(text) => Ok(tree_of(&text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Some(serde_json::Value::Null)),
+        Err(e) => Err(Error::Io(format!("{}: {e}", path.display()))),
+    }
+}
+
+pub(crate) fn at<'a>(tree: &'a serde_json::Value, key: &str) -> Option<&'a serde_json::Value> {
+    key.split('.')
+        .try_fold(tree, |at, part| at.get(part))
+        .filter(|v| !v.is_null())
+}
+
 /// Whether the `config.yaml` of `home` sets `key` (an engine default is not a value the file sets); errors as [`get`].
 pub(crate) fn sets(home: &Path, key: &str) -> Result<bool> {
     Ok(get(home, key)?.is_some())

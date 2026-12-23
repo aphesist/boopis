@@ -326,6 +326,22 @@ impl Dial {
     }
 }
 
+pub(super) fn http_url(origin: Option<&str>, path: &str) -> Result<String> {
+    let origin =
+        origin.ok_or_else(|| Error::Unavailable("identify returned no api_origin".into()))?;
+    let url =
+        Url::parse(origin).map_err(|e| Error::Unavailable(format!("bad gateway origin: {e}")))?;
+    require_loopback(&url)?;
+    if url.scheme() != "http" {
+        return Err(Error::Unavailable(
+            "the engine does not speak HTTP here".into(),
+        ));
+    }
+    url.join(path)
+        .map(String::from)
+        .map_err(|e| Error::Unavailable(e.to_string()))
+}
+
 /// An RFC 6455 token: what a `Sec-WebSocket-Protocol` entry may contain.
 fn is_token(s: &str) -> bool {
     !s.is_empty()

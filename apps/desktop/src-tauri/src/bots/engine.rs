@@ -41,6 +41,10 @@ impl super::Engine for CliEngine {
         self.ops(home).config_set(key, value).await
     }
 
+    async fn config_set_all(&self, home: &Path, writes: &[(String, Value)]) -> Vec<Result<()>> {
+        self.ops(home).set_each(writes).await
+    }
+
     async fn config_unset(&self, home: &Path, key: &str) -> Result<()> {
         self.ops(home).config_unset(key).await
     }
@@ -99,12 +103,7 @@ impl super::Engine for CliEngine {
     }
 
     async fn board_assignees(&self, _root: &Path, slug: &str) -> Result<Vec<String>> {
-        Ok(crate::kanban::view(&self.sup, slug)
-            .await?
-            .tasks
-            .into_iter()
-            .filter_map(|t| t.assignee)
-            .collect())
+        crate::kanban::assignees(&self.sup, slug).await
     }
 }
 

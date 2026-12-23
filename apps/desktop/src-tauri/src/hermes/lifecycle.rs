@@ -148,7 +148,7 @@ impl Supervisor {
     }
 
     /// Tell the channel's policy which process the gateway is: the pid the kernel reported on its control socket.
-    fn note_gateway(&self, identity: &control::Identify) {
+    pub(super) fn note_gateway(&self, identity: &control::Identify) {
         let (Some(peers), Some(pid)) = (&self.channel, identity.pid) else {
             return;
         };
@@ -462,6 +462,20 @@ impl Supervisor {
         Ok(dial)
     }
 
+    pub(super) fn profile_on(
+        identity: &control::Identify,
+        home: &Path,
+        socket: &Path,
+    ) -> Result<String> {
+        if socket == home {
+            identity.profile_id_for(home)
+        } else {
+            identity.served_id(home)
+        }
+        .map(str::to_owned)
+        .ok_or_else(|| Error::Unavailable("the gateway does not serve this home".into()))
+    }
+
     async fn attach_fast(&self, home: &Path) -> Result<Dial> {
         let (identity, socket) = self.identify_for(home).await?;
         self.note_gateway(&identity);
@@ -471,13 +485,7 @@ impl Supervisor {
                 identity.state
             )));
         }
-        let profile = if socket == home {
-            identity.profile_id_for(home)
-        } else {
-            identity.served_id(home)
-        }
-        .ok_or_else(|| Error::Unavailable("the gateway does not serve this home".into()))?
-        .to_owned();
+        let profile = Self::profile_on(&identity, home, &socket)?;
         let ticket = control::session_ticket(&socket, &identity, &profile).await?;
         Dial::from_control(identity.endpoint, &ticket)
     }
@@ -488,7 +496,7 @@ impl Supervisor {
     /// as two socket round trips instead of a Python start, so a bot's link costs what the root's does. A profile home the root
     /// does not name (not served yet, or a gateway of its own that is down) gets the own socket's error, and the callers fall
     /// back to the engine's command line as before.
-    async fn identify_for(&self, home: &Path) -> Result<(control::Identify, PathBuf)> {
+    pub(super) async fn identify_for(&self, home: &Path) -> Result<(control::Identify, PathBuf)> {
         let own = match control::identify(home).await {
             Ok(identity) => return Ok((identity, home.to_path_buf())),
             Err(e) => e,

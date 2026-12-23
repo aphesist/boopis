@@ -1,0 +1,244 @@
+use std::path::Path;
+
+use serde_json::{Map, Value, json};
+
+use super::{Supervisor, attach, config_file, control};
+use crate::error::{Error, Result};
+
+const WRITTEN_TOGETHER: &[&str] = &[
+    "approvals",
+    "delegation",
+    "hosted_rooms",
+    "model",
+    "plugins.entries",
+    "providers",
+    "secrets",
+    "security",
+    "skills",
+    "tools",
+    "updates",
+];
+
+const MACHINE_POLICY: &str = "/etc/hermes";
+
+const MAX_ANSWER: u64 = 4 * 1024 * 1024;
+
+fn lives_in_env_file(key: &str) -> bool {
+    !key.contains(|c: char| c.is_ascii_lowercase())
+}
+
+pub(crate) fn typed(text: &str) -> Option<Value> {
+    match text {
+        "true" => return Some(Value::Bool(true)),
+        "false" => return Some(Value::Bool(false)),
+        _ => {}
+    }
+    if text.starts_with(['{', '[']) {
+        return serde_json::from_str(text).ok();
+    }
+    let word = text.to_ascii_lowercase();
+    let scalar = ["true", "false", "yes", "no", "on", "off", "null", "none"];
+    (text.trim() == text
+        && text.starts_with(|c: char| c.is_ascii_alphabetic() || c == '/')
+        && !scalar.contains(&word.as_str()))
+    .then(|| Value::String(text.to_owned()))
+}
+
+fn names_a_credential(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    !name.ends_with("_env")
+        && ["key", "token", "secret", "password"]
+            .iter()
+            .any(|w| name.split(['_', '-']).any(|part| part == *w))
+}
+
+fn masked(name: &str, value: Value) -> Value {
+    match value {
+        Value::Object(m) => m
+            .into_iter()
+            .map(|(k, v)| {
+                let v = masked(&k, v);
+                (k, v)
+            })
+            .collect(),
+        Value::Array(a) => a.into_iter().map(|v| masked(name, v)).collect(),
+        Value::String(text)
+            if names_a_credential(name)
+                && !text.is_empty()
+                && !text.starts_with("${")
+                && crate::secrets::refs::SecretRef::parse(&text).is_err() =>
+        {
+            Value::String("***".to_owned())
+        }
+        other => other,
+    }
+}
+
+fn holds_a_credential(key: &str, value: &Value) -> bool {
+    if key.starts_with("secrets.") {
+        return !(value.is_boolean()
+            || value
+                .as_str()
+                .is_some_and(|v| crate::secrets::refs::SecretRef::parse(v).is_ok()));
+    }
+    fn inside(value: &Value) -> bool {
+        match value {
+            Value::Object(m) => m.iter().any(|(k, v)| names_a_credential(k) || inside(v)),
+            Value::Array(a) => a.iter().any(inside),
+            _ => false,
+        }
+    }
+    key.rsplit('.').next().is_some_and(names_a_credential) || inside(value)
+}
+
+fn can_go_together(before: &Value, key: &str, value: &Value) -> bool {
+    let section = WRITTEN_TOGETHER
+        .iter()
+        .any(|s| key.strip_prefix(s).is_some_and(|r| r.starts_with('.')));
+    let plain = key.split('.').all(|part| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    });
+    let mut at = Some(before);
+    let mut above_are_mappings = true;
+    for part in key.split('.') {
+        match at {
+            Some(Value::Object(m)) => at = m.get(part),
+            Some(Value::Null) | None => at = None,
+            Some(_) => above_are_mappings = false,
+        }
+    }
+    section && plain && above_are_mappings && !value.is_null() && !holds_a_credential(key, value)
+}
+
+fn nest(doc: &mut Map<String, Value>, key: &str, value: Value) {
+    match key.split_once('.') {
+        None => {
+            doc.insert(key.to_owned(), value);
+        }
+        Some((head, rest)) => {
+            let inner = doc.entry(head).or_insert_with(|| json!({}));
+            if let Value::Object(m) = inner {
+                nest(m, rest, value);
+            }
+        }
+    }
+}
+
+impl Supervisor {
+    fn settings_are_in_the_file(&self) -> bool {
+        self.environment().bundled.is_some() && !Path::new(MACHINE_POLICY).is_dir()
+    }
+
+    pub(crate) fn settings_file(&self, home: &Path) -> Result<Option<Value>> {
+        if self.settings_are_in_the_file() {
+            config_file::tree(home)
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub(crate) fn setting(&self, home: &Path, key: &str) -> Result<Option<Option<Value>>> {
+        if lives_in_env_file(key) {
+            return Ok(None);
+        }
+        let last = key.rsplit('.').next().unwrap_or(key);
+        Ok(self.settings_file(home)?.map(|tree| {
+            config_file::at(&tree, key)
+                .cloned()
+                .map(|v| masked(last, v))
+        }))
+    }
+
+    pub(crate) async fn write_settings(
+        &self,
+        home: &Path,
+        writes: &[(String, Value)],
+    ) -> Vec<bool> {
+        let mut held = vec![false; writes.len()];
+        let Ok(Some(before)) = self.settings_file(home) else {
+            return held;
+        };
+        let mut doc = Map::new();
+        let mut sent = Vec::new();
+        for (i, (key, value)) in writes.iter().enumerate() {
+            if can_go_together(&before, key, value) {
+                nest(&mut doc, key, value.clone());
+                sent.push(i);
+            }
+        }
+        if sent.is_empty() {
+            return held;
+        }
+        let asked = self
+            .rest(home, "/api/config", Some(json!({"config": doc})))
+            .await;
+        if let Err(e) = asked {
+            tracing::debug!(error = %e, settings = sent.len(), "the running engine did not take the settings together; its command line writes them");
+            return held;
+        }
+        if let Ok(Some(after)) = self.settings_file(home) {
+            for i in sent {
+                held[i] = config_file::at(&after, &writes[i].0) == Some(&writes[i].1);
+            }
+        }
+        held
+    }
+
+    pub(crate) async fn rest(&self, home: &Path, path: &str, put: Option<Value>) -> Result<Value> {
+        let (identity, socket) = self.identify_for(home).await?;
+        self.note_gateway(&identity);
+        if identity.state != "ready" || self.refused(&identity) {
+            return Err(Error::Unavailable("no engine of this run is ready".into()));
+        }
+        let profile = Self::profile_on(&identity, home, &socket)?;
+        let url = attach::http_url(identity.endpoint.api_origin.as_deref(), path)?;
+        let ticket = control::ticket(&socket, &identity, &profile, "native-http").await?;
+        let wait = self.limits().cli_timeout;
+        tokio::task::spawn_blocking(move || ask(&url, &ticket, put, wait))
+            .await
+            .map_err(|e| Error::Io(e.to_string()))?
+    }
+}
+
+fn ask(url: &str, ticket: &str, put: Option<Value>, wait: std::time::Duration) -> Result<Value> {
+    let agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .proxy(None)
+        .timeout_global(Some(wait))
+        .build()
+        .new_agent();
+    let sent = match put {
+        Some(body) => agent
+            .put(url)
+            .header("Content-Type", "application/json")
+            .header("X-Hermes-Gateway-Ticket", ticket)
+            .send(&body.to_string()),
+        None => agent
+            .get(url)
+            .header("X-Hermes-Gateway-Ticket", ticket)
+            .call(),
+    };
+    let mut answer =
+        sent.map_err(|e| Error::Unavailable(format!("the engine's HTTP side: {e}")))?;
+    let status = answer.status().as_u16();
+    if status != 200 {
+        return Err(Error::Unavailable(format!(
+            "the engine's HTTP side answered {status}"
+        )));
+    }
+    let text = answer
+        .body_mut()
+        .with_config()
+        .limit(MAX_ANSWER)
+        .read_to_string()
+        .map_err(|e| Error::Unavailable(format!("the engine's HTTP side: {e}")))?;
+    serde_json::from_str(&text)
+        .map_err(|_| Error::Unavailable("the engine's HTTP side answered no JSON".into()))
+}
+
+#[cfg(test)]
+mod tests;

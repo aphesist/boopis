@@ -92,6 +92,14 @@ pub trait Engine: Send + Sync {
     async fn config_get(&self, home: &Path, key: &str) -> Result<Option<Value>>;
     /// Set one value in `home`'s configuration (`hermes config set`); JSON text for objects, lists and booleans.
     async fn config_set(&self, home: &Path, key: &str, value: &str) -> Result<()>;
+    /// Set several configuration values in `home`, and say of each whether it was set, in their order.
+    async fn config_set_all(&self, home: &Path, writes: &[(String, Value)]) -> Vec<Result<()>> {
+        let mut said = Vec::with_capacity(writes.len());
+        for (key, value) in writes {
+            said.push(self.config_set(home, key, &as_text(value)).await);
+        }
+        said
+    }
     /// Remove one value (`hermes config unset`).
     async fn config_unset(&self, home: &Path, key: &str) -> Result<()>;
     /// `hermes plugins enable <name>` in `home` (it also asks the running gateway to load it).
@@ -734,8 +742,9 @@ pub async fn prepare(
         done.skills_off = new;
     }
     done.skills_given = ask.fresh;
-    for (key, value) in writes {
-        match engine.config_set(&home, &key, &as_text(&value)).await {
+    let said = engine.config_set_all(&home, &writes).await;
+    for ((key, _), said) in writes.into_iter().zip(said) {
+        match said {
             Ok(()) => done.written.push(key),
             Err(e) => {
                 if key == "skills.disabled" {

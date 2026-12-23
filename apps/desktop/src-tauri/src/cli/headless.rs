@@ -118,6 +118,10 @@ impl Host {
         Ok(GatewayRpc::new(self.sup.clone(), home, self.limits.clone()))
     }
 
+    pub(crate) async fn served_boards(&self) -> Option<serde_json::Value> {
+        crate::kanban::served_boards(&self.sup).await
+    }
+
     /// Run the engine's CLI in the root home.
     ///
     /// # Errors

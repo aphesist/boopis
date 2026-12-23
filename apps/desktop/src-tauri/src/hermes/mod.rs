@@ -10,7 +10,9 @@ pub mod idle;
 pub mod install;
 pub mod lifecycle;
 pub mod progress;
+mod settings;
 
 pub use attach::{Dial, EndpointInfo};
 pub use discover::Environment;
 pub use lifecycle::{GatewayOwner, GatewayState, HermesStatus, Supervisor};
+pub(crate) use settings::typed;

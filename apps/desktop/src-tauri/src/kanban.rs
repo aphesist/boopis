@@ -96,11 +96,16 @@ fn counts(v: &Value) -> BTreeMap<String, u32> {
 pub fn parse_boards(out: &str) -> Result<Vec<Board>> {
     let v: Value = serde_json::from_str(out)
         .map_err(|_| Error::Unavailable("the boards list was not understood".into()))?;
-    let rows = v
-        .as_array()
-        .ok_or_else(|| Error::Unavailable("the boards list was not a list".into()))?;
-    Ok(rows
-        .iter()
+    if !v.is_array() {
+        return Err(Error::Unavailable("the boards list was not a list".into()));
+    }
+    Ok(board_rows(&v))
+}
+
+fn board_rows(rows: &Value) -> Vec<Board> {
+    rows.as_array()
+        .into_iter()
+        .flatten()
         .filter_map(|r| {
             let slug = text(r, "slug")?;
             Some(Board {
@@ -110,7 +115,45 @@ pub fn parse_boards(out: &str) -> Result<Vec<Board>> {
                 slug,
             })
         })
+        .collect()
+}
+
+/// Who the cards of the board `slug` are assigned to, put away cards left out as in [`view`].
+///
+/// # Errors
+/// As [`view`].
+pub async fn assignees(sup: &Supervisor, slug: &str) -> Result<Vec<String>> {
+    if !slug_ok(slug) {
+        return Err(Error::InvalidInput(format!("{slug:?} is not a board name")));
+    }
+    let home = sup.environment().hermes_root();
+    if let Ok(answer) = sup
+        .rest(
+            &home,
+            &format!("/api/plugins/kanban/board?board={slug}"),
+            None,
+        )
+        .await
+        && let Some(found) = column_assignees(&answer)
+    {
+        return Ok(found);
+    }
+    Ok(view(sup, slug)
+        .await?
+        .tasks
+        .into_iter()
+        .filter_map(|t| t.assignee)
         .collect())
+}
+
+fn column_assignees(answer: &Value) -> Option<Vec<String>> {
+    let mut found = Vec::new();
+    for column in answer.get("columns")?.as_array()? {
+        for task in column.get("tasks")?.as_array()? {
+            found.extend(text(task, "assignee"));
+        }
+    }
+    Some(found)
 }
 
 /// The rows of `kanban list --json`, newest first.
@@ -194,11 +237,22 @@ pub(crate) async fn ask(sup: &Supervisor, args: &[&str]) -> Result<String> {
     }
 }
 
+pub(crate) async fn served_boards(sup: &Supervisor) -> Option<Value> {
+    let home = sup.environment().hermes_root();
+    let path = "/api/plugins/kanban/boards?include_archived=true";
+    let mut answer = sup.rest(&home, path, None).await.ok()?;
+    let rows = answer.get_mut("boards")?.take();
+    rows.is_array().then_some(rows)
+}
+
 /// Every board (archived ones too: the view says which).
 ///
 /// # Errors
 /// What the engine's command says, or that it could not run.
 pub async fn boards(sup: &Supervisor) -> Result<Vec<Board>> {
+    if let Some(rows) = served_boards(sup).await {
+        return Ok(board_rows(&rows));
+    }
     parse_boards(&ask(sup, &["kanban", "boards", "list", "--all", "--json"]).await?)
 }
 
@@ -232,6 +286,8 @@ pub async fn view(sup: &Supervisor, slug: &str) -> Result<View> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -268,6 +324,25 @@ mod tests {
         assert_eq!(t[0].problem.as_deref(), Some("boom"));
         assert_eq!(t[1].assignee.as_deref(), Some("kai"));
         assert_eq!(t[1].completed_at, Some(1_700_000_100.0));
+    }
+
+    #[test]
+    fn the_columns_of_a_board_name_who_its_cards_are_assigned_to() {
+        let board = json!({"columns": [
+            {"name": "todo", "tasks": [{"id": "t_a", "assignee": "kai"}, {"id": "t_b", "assignee": null}]},
+            {"name": "done", "tasks": [{"id": "t_c", "assignee": "nina"}]},
+        ]});
+        assert_eq!(column_assignees(&board).unwrap(), ["kai", "nina"]);
+        assert_eq!(
+            column_assignees(&json!({"columns": []})).unwrap(),
+            Vec::<String>::new()
+        );
+        assert_eq!(column_assignees(&json!({"detail": "x"})), None);
+        assert_eq!(
+            column_assignees(&json!({"columns": [{"name": "todo"}]})),
+            None,
+            "a column without its cards is not an empty one"
+        );
     }
 
     #[test]
