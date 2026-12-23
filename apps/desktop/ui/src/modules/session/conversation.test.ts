@@ -97,6 +97,16 @@ describe('the thread', () => {
     expect(q('[data-part="text"] .k7-bubble').textContent).toContain('Done.');
     expect(q('.ss-composer .k7-composer').hasAttribute('data-running')).toBe(false);
   });
+  it('a turn stopped before any step says so in boopis\u2019s words; one that failed has its own line and is not called stopped', () => {
+    boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }]);
+    ev.emit({ type: 'turn-added', turn: agent({ paragraphs: [] }) });
+    ev.emit({ type: 'turn-finished', turnId: 'a1', time: '7s', cost: '', stepCount: 0, paragraphs: [], stopped: true });
+    expect(parts()).toEqual(['stopped', 'foot']);
+    expect(q('[data-part="stopped"]').textContent).toBe('The reply was stopped.');
+    ev.emit({ type: 'turn-added', turn: agent({ id: 'a2', paragraphs: [] }) });
+    ev.emit({ type: 'turn-finished', turnId: 'a2', time: '7s', cost: '', stepCount: 0, paragraphs: [], stopped: true, failed: true });
+    expect(root.querySelectorAll('[data-part="stopped"]')).toHaveLength(1);
+  });
   it('keeps the work line open across a redraw, and O on the turn opens it', () => {
     boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent({ steps: [{ title: 'read_file', mono: true, time: '' }] })]);
     const t = q('[data-turn="agent"]');

@@ -7,7 +7,7 @@ import type { TranscriptMessage } from '../../vendor/hermes-shared/gateway-contr
 import type { GatewayClient } from '../gateway';
 import { clock } from '../map';
 import type { BotChat } from './bot-chat';
-import { cutWords, didNotAnswer } from './interrupted';
+import { cutWords, didNotAnswer, REPLY_STOPPED, stoppedWords } from './interrupted';
 
 const log = logger('bot-history');
 /** the messages of one page: the newest this many rows of the session, and as many again for each page before */
@@ -24,6 +24,7 @@ export function threadFrom(rows: readonly TranscriptMessage[], botId: string, pr
     if (!text) continue;
     const t = r.timestamp ? clock(new Date(r.timestamp * 1000)) : '';
     if (r.role === 'assistant' && cutWords(botId, text)) { out.push(didNotAnswer(prefix + out.length, name, out, t)); continue; }
+    if (r.role === 'assistant' && stoppedWords(botId, text)) { out.push({ kind: 'note', id: prefix + out.length, who: 'app', t, text: REPLY_STOPPED }); continue; }
     out.push({ kind: 'text', id: prefix + out.length, who: r.role === 'user' ? 'you' : botId, t, text });
   }
   return out;

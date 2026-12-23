@@ -188,6 +188,13 @@ describe('a turn the engine cut short is the bot not getting to answer, never th
       expect(JSON.stringify(bots.source.snapshot().threads['kai'])).not.toMatch(/Gateway|Hermes|stopped/);
     }
   });
+  it('read back after Stop (the engine wrote its own closing line as the reply): the reply was stopped, in boopis\u2019s words', async () => {
+    const e = new Engine();
+    e.of('kai').push({ id: 'st-old', rows: [{ role: 'user', text: 'take your time' }, { role: 'assistant', text: 'Operation interrupted: waiting for model response (6.6s elapsed).' }], active: 1 });
+    const { bots } = await launch(e);
+    await bots.source.sessions!.latest!('kai');
+    expect(said(bots)).toEqual(['> take your time', '[The reply was stopped.]']);
+  });
   it('a hard kill (no reply row at all): the same line, from the message left at the end', async () => {
     const e = new Engine();
     e.of('kai').push({ id: 'st-old', rows: [{ role: 'user', text: 'killed mid-turn' }], active: 1 });

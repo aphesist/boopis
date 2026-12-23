@@ -68,6 +68,7 @@ import { keepDetail } from './errors';
 import { turnFailedCode, turnFailedLine } from './live/turn-failed';
 import { GATE_RESTORED, gateOutput } from './live/gate-output';
 import { listenHost, listenHostWith } from './listen';
+import { stoppedWords } from './live/interrupted';
 import type { LedgerTotals } from './map';
 
 const log = logger('live');
@@ -318,7 +319,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     const r = c.running;
     if (r?.turn.retrying) { r.turn.retrying = false; c.events.emit({ type: 'turn-retrying', turnId: r.turn.id, on: false }); }
   }
-  function finishTurn(c: Convo, text: string | null, stopped: boolean, answered?: string): AgentTurn | null {
+  function finishTurn(c: Convo, text: string | null, stopped: boolean, answered?: string, failed = false): AgentTurn | null {
     const r = c.running;
     if (!r) return null;
     const finalText = text ?? r.text;
@@ -327,13 +328,13 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     const i = c.turns.indexOf(r.turn);
     /* who answered: the tiers the ladder ran (governed), else the model the engine reported for the turn */
     const model = r.tiers.length ? r.tiers.join(' → ') : r.turn.council ? r.turn.model : answered || r.turn.model;
-    const done: AgentTurn = { ...r.turn, model, ...(r.turn.council ? { council: finishedCouncil(r.turn.council) } : {}), time, stepCount: r.steps.length, steps: r.steps, paragraphs: paras, status: stopped ? 'stopped' : 'done' };
+    const done: AgentTurn = { ...r.turn, model, ...(r.turn.council ? { council: finishedCouncil(r.turn.council) } : {}), time, stepCount: r.steps.length, steps: r.steps, paragraphs: paras, status: stopped ? 'stopped' : 'done', ...(failed ? { failed } : {}) };
     if (i >= 0) c.turns[i] = done;
     c.running = null; setCouncil(c, null); blanks.turnEnded(c.uiId);   /* a late answer held while the turn ran goes now */
     const held = c.held;
     if (held) { c.held = null; void continueOn(c.uiId, held.step, held.because).then((why) => { if (why) addLine(c, { kind: 'settings', text: why, cost: null }); }); }
     if (done.council) c.events.emit({ type: 'council', turnId: r.turn.id, council: done.council });
-    c.events.emit({ type: 'turn-finished', turnId: r.turn.id, time, cost: '', stepCount: r.steps.length, paragraphs: paras, stopped, model, ...(r.turn.why ? { why: r.turn.why } : {}) });
+    c.events.emit({ type: 'turn-finished', turnId: r.turn.id, time, cost: '', stepCount: r.steps.length, paragraphs: paras, stopped, ...(failed ? { failed } : {}), model, ...(r.turn.why ? { why: r.turn.why } : {}) });
     patchSession(c.uiId, { running: false });
     if (r.ungated) addLine(c, { kind: 'failed', text: READS_ONLY, action: 'careful' });
     return done;
@@ -463,7 +464,8 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         const raw = typeof p['error'] === 'string' && p['error'] ? p['error'] : typeof p['failure_reason'] === 'string' ? p['failure_reason'] : text ?? '';
         /* the engine says how the turn ended in `status` (complete, interrupted, error); `outcome` is an older field */
         const stopped = outcome !== 'completed' || p['status'] === 'interrupted';
-        const finished = finishTurn(c, failed ? (c.running?.text ?? '') : text, stopped || failed, typeof usage?.model === 'string' ? usage.model : undefined);
+        const own = !failed && !(stopped && stoppedWords(uiId, text));
+        const finished = finishTurn(c, own ? text : (c.running?.text ?? ''), stopped || failed, typeof usage?.model === 'string' ? usage.model : undefined, failed);
         if (failed) { if (raw.trim()) keepDetail(turnFailedCode(raw, typeof p['failure_reason'] === 'string' ? p['failure_reason'] : null), raw.trim()); addLine(c, { kind: 'failed', text: turnFailedLine(raw, typeof p['failure_reason'] === 'string' ? p['failure_reason'] : null), action: 'retry' }); }
         c.once = null;   /* the engine has put the session's model back; the plugin governs the next message again */
         if (ev.session_id) bindTurn(client, ev.session_id, p['persisted_turn'], { council: finished?.council, children: finished?.children });   /* who answered, and what the turn showed, kept for a resume */

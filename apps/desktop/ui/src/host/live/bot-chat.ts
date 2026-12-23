@@ -23,7 +23,7 @@ import { heldCall } from './holds';
 import { createBotAsk } from './bot-ask';
 import { FILE_TOOLS, SHELL, failedWhy, fileOf } from './chat-rows';
 import { refusalWords, toolTitle, toolWords } from '../../data/tool-words';
-import { threadFrom } from './bot-history'; import { cutWords, didNotAnswer } from './interrupted';
+import { threadFrom } from './bot-history'; import { cutWords, didNotAnswer, REPLY_STOPPED, stoppedWords } from './interrupted';
 
 const log = logger('bot-chat');
 
@@ -283,7 +283,8 @@ export function createBotChat(deps: ChatDeps) {
         let text = whole;
         for (const said of r.said) { const at = text.indexOf(said.trim()); if (at >= 0 && !text.slice(0, at).trim()) text = text.slice(at + said.trim().length).replace(/^\s+/, ''); }
         if (!r.id && r.said.length && !text.trim()) text = '';   const cut = cutWords(botId, p['warning']) ?? cutWords(botId, whole); if (cut && text.trim() === cut) text = '';   /* the engine's words for a turn it cut short (interrupted.ts) never show */
-        const outcome = typeof p['outcome'] === 'string' ? p['outcome'] : 'completed';
+        const outcome = typeof p['outcome'] === 'string' ? p['outcome'] : 'completed', stopped = outcome !== 'completed' || p['status'] === 'interrupted';
+        if (stopped && stoppedWords(botId, whole)) text = r.id ? r.text : '';
         c.running = null; ask.ended(botId);
         for (const [call, m] of c.tools) { c.tools.delete(call); replace({ ...m, state: 'done' }); }   /* a call the engine never closed */
         deps.emit({ type: 'run', botId, running: false });
@@ -305,7 +306,7 @@ export function createBotChat(deps: ChatDeps) {
           patch(botId, c, id, text);
           deps.emit({ type: 'message-end', botId, messageId: id, text });
         }
-        if (cut) add(botId, c, didNotAnswer(nextId('n'), deps.name?.(botId) ?? botId, c.thread, t())); else if ((outcome !== 'completed' || p['status'] === 'interrupted') && !text.trim() && !r.said.length) note(botId, c, 'The reply was stopped.');
+        if (cut) add(botId, c, didNotAnswer(nextId('n'), deps.name?.(botId) ?? botId, c.thread, t())); else if (stopped) note(botId, c, REPLY_STOPPED);
         deps.changed(botId);
         break;
       }

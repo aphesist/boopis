@@ -181,6 +181,20 @@ function modelHost(h: FakeHermes, answer: (name: string, provider: string, model
   return { bridge, calls };
 }
 
+describe('a reply that was stopped', () => {
+  const NOTE = 'The reply was stopped.', WORDS = 'Operation interrupted: waiting for model response (6.6s elapsed).';
+  const stopped = async (said: string): Promise<unknown[]> => {
+    const { h, bots } = await open();
+    bots.source.send('atlas', 'deploy', 'bots'); await tickAll();
+    const link = h.links.get('atlas')!;
+    if (said) link.emit({ type: 'message.delta', session_id: 'gw-atlas', payload: { text: said } });
+    link.emit({ type: 'message.complete', session_id: 'gw-atlas', payload: { text: WORDS, status: 'interrupted' } });
+    return (bots.source.snapshot().threads['atlas'] ?? []).slice(-2).flatMap((m) => (m.kind === 'text' || m.kind === 'note' ? [m.text] : [m.kind]));
+  };
+  it('says so, and never in the engine\u2019s words', async () => { expect((await stopped('')).at(-1)).toBe(NOTE); expect(JSON.stringify(await stopped(''))).not.toContain('interrupted'); });
+  it('keeps what the bot had said, and says it was stopped', async () => { expect(await stopped('Looking at')).toEqual(['Looking at', NOTE]); });
+});
+
 describe('the roster is the user’s Hermes profiles, minus the default one', () => {
   it('lists each teammate with Hermes’s name and role, and never the default profile', async () => {
     const { bots } = await open();

@@ -298,6 +298,18 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     expect(done?.type === 'turn-finished' && done.stopped).toBe(true);
   });
 
+  it.each(['Operation interrupted: waiting for model response (6.6s elapsed).', 'Operation interrupted: retrying API call after error (retry 2/3).', 'Operation interrupted.'])('a stopped turn keeps what the agent had said and never the engine\u2019s "%s"', async (words) => {
+    const conv = provider.sessions.conversation(SESSION);
+    const seen: ConversationEvent[] = [];
+    conv.subscribe((e) => seen.push(e));
+    await tick();
+    host.event('message.start', SESSION);
+    host.event('message.delta', SESSION, { text: 'I will look at' });
+    host.event('message.complete', SESSION, { text: words, status: 'interrupted' });
+    const done = seen.at(-1);
+    expect(done?.type === 'turn-finished' && [done.stopped, done.failed, done.paragraphs]).toEqual([true, undefined, ['I will look at']]);
+  });
+
   it('draws a call the policy refused as its own step, with why, and the work line says it (QA B1)', async () => {
     const conv = provider.sessions.conversation(SESSION);
     const seen: ConversationEvent[] = [];

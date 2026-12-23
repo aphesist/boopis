@@ -77,6 +77,10 @@ describe('the stored transcript', () => {
     expect(a.cost).toBe('');
     expect(new Set(turns.map((t) => t.id)).size).toBe(3);
   });
+  it('the engine\u2019s own line for a stopped turn is not read back as the agent\u2019s words: the turn is stopped', () => {
+    const rows = [{ role: 'user', text: 'take your time' }, { role: 'assistant', text: 'Looking.' }, { role: 'assistant', text: 'Operation interrupted: waiting for model response (6.6s elapsed).' }, { role: 'user', text: 'go on' }, { role: 'assistant', text: 'Done.' }];
+    expect(transcriptToTurns(rows as never, 's:').flatMap((t) => (t.role === 'assistant' ? [[t.status, t.paragraphs]] : []))).toEqual([['stopped', ['Looking.']], ['done', ['Done.']]]);
+  });
   it('an empty transcript is no turns', () => { expect(transcriptToTurns([], 's:')).toEqual([]); });
 });
 

@@ -21,6 +21,14 @@ export function cutWords(botId: string, text: unknown): string | null {
   log.info(botId + '’s turn was cut short by the engine: ' + t);
   return t;
 }
+const STOPPED = /^Operation interrupted(?:\.|: waiting for the provider to recover \(.*\)\.|: waiting for model response \(.*\)\.|: handling API error \(.*\)\.|: retrying (?:API call after error|empty response from model) \(.*\)\.| during retry \(.*\)\.)$/s;
+export const REPLY_STOPPED = 'The reply was stopped.';
+export function stoppedWords(who: string, text: unknown): boolean {
+  const t = typeof text === 'string' ? text.trim() : '';
+  if (!STOPPED.test(t)) return false;
+  log.info(who + '’s turn was stopped: ' + t);
+  return true;
+}
 /** the line a turn with no answer is drawn as, under the message it did not answer, which Ask again sends again */
 export function didNotAnswer(id: string, name: string, before: readonly ThreadMessage[], t = ''): NoteMessage {
   const ask = [...before].reverse().find((m) => m.kind === 'text' && m.who === 'you');

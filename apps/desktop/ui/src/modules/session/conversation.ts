@@ -35,6 +35,7 @@ import { mountNew } from './new';
 import type { NewScreen } from './new';
 import { openModel, openCarefulFor, openEffort, openFolder, launchView } from './launch';
 import { followEngine } from '../chat/engine';
+import { REPLY_STOPPED } from '../../host/live/interrupted';
 import { blankCard, blankLine, blankPara, blanksIn, splitAt, tickCountdowns } from './blank-view';
 import { approvalCard, askShape, footOf, isOpen, lapsedCard, sayTurn, statusOf, stepRows, tasksCard, toolRow, workLine } from './turn';
 import type { AskState } from './turn';
@@ -221,6 +222,7 @@ function partsOf(a: AgentTurn): Part[] {
   if (council && showsBlock(council)) out.push(['council', JSON.stringify(council), () => councilBlock(council, { again: () => { askAgain(a.id); } })]);
   /* while it works or waits: what it said, then what it did (board S20); once it ended: the work, then the answer (board S23) */
   if (running) { said(); log(); tasks(); } else { log(); tasks(); said(); }
+  if (a.status === 'stopped' && !a.failed && !a.steps.length) out.push(['stopped', '', () => kit.systemLine({ text: REPLY_STOPPED })]);
   if (council && council.phase === 'done' && council.members.length) out.push(['answers', JSON.stringify(council.members), () => {
     const open = turnNode(a.id)?.querySelector('[data-part="answers"]')?.hasAttribute('data-open') ?? false;
     return councilAnswers(council, open) as HTMLElement;
@@ -540,9 +542,9 @@ function onConversationEvent(ev: ConversationEvent): void {
   else if (ev.type === 'turn-model') { change(ev.turnId, (a) => ({ ...a, model: ev.model })); syncDividers(col); }
   else if (ev.type === 'council') change(ev.turnId, (a) => ({ ...a, council: ev.council }));
   else if (ev.type === 'turn-finished') {
-    change(ev.turnId, (a) => ({ ...a, status: ev.stopped ? 'stopped' : 'done', time: ev.time, cost: ev.cost, stepCount: ev.stepCount, paragraphs: ev.paragraphs, ...(ev.model ? { model: ev.model } : {}), ...(ev.why ? { why: ev.why } : {}) }));
+    change(ev.turnId, (a) => ({ ...a, status: ev.stopped ? 'stopped' : 'done', failed: ev.failed, time: ev.time, cost: ev.cost, stepCount: ev.stepCount, paragraphs: ev.paragraphs, ...(ev.model ? { model: ev.model } : {}), ...(ev.why ? { why: ev.why } : {}) }));
     working(); syncDividers(col); rove(turnNode(ev.turnId) ?? undefined);
-    announce(ev.stopped ? 'Stopped' : 'Answer ready');
+    announce(ev.failed ? 'The turn failed' : ev.stopped ? 'Stopped' : 'Answer ready');
   } else if (ev.type === 'line') { placeLine(col, ev.line); syncDividers(col); }
   else if (ev.type === 'turn-kept') change(ev.turnId, (a) => ({ ...a, kept: ev.kept }));
   else if (ev.type === 'turn-gate') change(ev.turnId, (a) => ({ ...a, gate: ev.gate ?? undefined }));
