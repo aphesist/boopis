@@ -308,6 +308,34 @@ def test_update_keeps_one_version_back_drops_trust_and_rollback_gives_it_back(
     assert (dest / "source" / "hooks" / "lint.sh").read_text() == "echo two\n"
 
 
+@pytest.mark.parametrize("damage", ["an edit", "a new file", "no record of its hash"])
+def test_rollback_refuses_a_kept_version_that_is_not_the_one_that_was_approved(
+    rt: Runtime, tmp_path: Path, enabler: FakeEnabler, damage: str
+) -> None:
+    project = tmp_path / "proj"
+    project.mkdir()
+    scope = {"level": "bot-project", "bot": "default", "project": str(project)}
+    install_it(rt, stage(tmp_path, "v1", "echo one\n"), enabler, scope=scope, cwd=str(project))
+    install_it(rt, stage(tmp_path, "v2", "echo two\n"), enabler, pinned=commit_pin("b2" * 20))
+    dest, _live = where(rt)
+    kept = dest / "source.prev" / "hooks"
+    if damage == "an edit":
+        (kept / "lint.sh").write_text("echo other\n")
+    elif damage == "a new file":
+        (kept / "more.sh").write_text("echo more\n")
+    else:
+        items = records.load_items(rt.home)
+        del items[ITEM]["previous"]["receipt"]["tree_sha256"]
+        records.save_items(rt.home, items)
+    before = {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()}
+    with pytest.raises(StoreError) as caught:
+        install.rollback(rt, {"item_id": ITEM}, enabler=enabler)
+    assert str(caught.value) == "hx.store.no_previous: the earlier version's files are not the ones you approved"
+    assert {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()} == before
+    assert records.load_items(rt.home)[ITEM]["receipt"]["pinned"]["value"] == "b2" * 20
+    assert hook_states(rt, project) == ["disabled"]
+
+
 def test_rollback_with_nothing_kept_and_for_nothing_installed(
     rt: Runtime, tmp_path: Path, enabler: FakeEnabler
 ) -> None:

@@ -494,6 +494,12 @@ def rollback(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None 
         kept.replace(source)
         swap.replace(kept)
         undo.add(lambda: (kept.replace(swap), source.replace(kept), swap.replace(source)))
+        if tree_hash(source) != prev["receipt"].get("tree_sha256"):
+            raise StoreError(
+                "hx.store.no_previous",
+                "the earlier version's files are not the ones you approved",
+                data={"item_id": params["item_id"]},
+            )
         lock, lock_prev, lock_swap = dest / "lock.json", dest / "lock.prev.json", dest / "lock.swap"
         lock.replace(lock_swap)
         lock_prev.replace(lock)
