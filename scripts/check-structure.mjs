@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RED = join(REPO, 'scripts', 'structure-red.json');
-/* shipping code only: design/ and docs/ are the owner's references, legacy/ goes whole in P5; vendored and built trees are not ours */
 const ROOTS = /^(apps|crates|plugins|scripts|tests|packaging|skills)\//;
 const SKIP = /(^|\/)(vendor|node_modules|target|dist)\//;
 /* JavaScript is read like TS for comments; R12 names only TS and Rust, so it has no length limit */

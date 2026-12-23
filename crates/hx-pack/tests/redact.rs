@@ -179,12 +179,7 @@ fn hashes_with_a_context_word_are_untouched_under_any_name() {
 fn source_files_of_this_crate_and_the_docs_have_no_false_positives() {
     let base = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
-    for dir in [
-        "src",
-        "tests/fixtures/lang",
-        "../../docs",
-        "../../legacy/crates/turn-primitives/src",
-    ] {
+    for dir in ["src", "tests/fixtures/lang", "../../docs"] {
         let Ok(rd) = fs::read_dir(base.join(dir)) else {
             continue;
         };
@@ -202,9 +197,6 @@ fn source_files_of_this_crate_and_the_docs_have_no_false_positives() {
             continue;
         };
         let name = p.file_name().unwrap().to_str().unwrap();
-        // The legacy file and the redaction sources contain secret-shaped
-        // *test data* on purpose; the named rules may fire there. Only the
-        // entropy pass is under test.
         let (_, c) = red(name, &text);
         let entropy = c.by_rule.get("high_entropy").copied().unwrap_or(0);
         assert_eq!(entropy, 0, "false positive in {}", p.display());

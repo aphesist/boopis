@@ -810,7 +810,7 @@
     "crates/hx-pack/tests/perf.rs": 1,
     "crates/hx-pack/tests/properties.rs": 1,
     "crates/hx-pack/tests/read.rs": 1,
-    "crates/hx-pack/tests/redact.rs": 2,
+    "crates/hx-pack/tests/redact.rs": 1,
     "crates/hx-pack/tests/search.rs": 1,
     "crates/hx-pack/tests/security.rs": 1,
     "crates/hx-pack/tests/status.rs": 1,
