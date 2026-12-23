@@ -18,6 +18,7 @@ import { selectProvider } from './data/select';
 import { inTauri } from './host/bridge';
 import { reach } from './host/reach';
 import { readKeyStore } from './host/key-store';
+import { learnMotion } from './host/motion';
 import { themeApi } from './styles/theme';
 import './modules/cards';
 import './modules/session';
@@ -30,6 +31,7 @@ import { launchWait, untilFirstView } from './modules/onboarding/launch';
 import { windowControls } from './host/window-controls';
 
 const log = logger('main');
+void learnMotion();
 /* the theme's v7 ground on the window from the first frame the script draws, before the first run and the shell (owner test 1) */
 syncV7Theme();
 /* the dock's words are measured in faces the first view may not use: they start loading now, so its first draw rarely waits */

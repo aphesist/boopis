@@ -15,6 +15,7 @@ import '../modules/mods';
 import { boot, mountRest } from '../modules/shell';
 import indexHtml from '../../index.html?raw';
 import { clearForced, force, installForcing } from './force';
+import { learnMotion } from '../host/motion';
 import { labProvider } from './provider';
 import { storyById } from './registry';
 import type { AppCtx, Forced, LabHx, State, Story } from './types';
@@ -112,6 +113,7 @@ function scopeOf(s: Story, st: State): Element | null {
 };
 
 export async function startFrame(): Promise<void> {
+  void learnMotion();
   const s = storyById(q.get('story') ?? '');
   const name = q.get('state') ?? '';
   const st = s?.states[name];

@@ -26,7 +26,7 @@ The four goals, in order when they conflict: **security, correctness, performanc
 - **Secrets never live in config files.** The host keeps them in the OS keychain or, on Linux where no keychain answers, in an encrypted file (ADR-0068). Hermes's own `.env` holds secrets only, following Hermes's policy.
 - **Precedence**, highest first: managed (`/etc/hermes`, platform equivalents), project-local, project, user, plugin defaults. Lists merge, scalars override. For permissions, deny beats ask beats allow, whatever the source.
 - **Environment variables:** what a person sets belongs in settings. A variable is for a developer, a test or a machine whose window will not open. A new one is added here:
-  - the app: `BOOPIS_HERMES` (which engine), `BOOPIS_RENDERER`, `BOOPIS_GPU`, `BOOPIS_FPS`;
+  - the app: `BOOPIS_HERMES` (which engine), `BOOPIS_RENDERER`, `BOOPIS_GPU`, `BOOPIS_FPS`, `BOOPIS_MOTION` (`full` or `dip`: how a layout change is shown, whatever paints the window);
   - the terminal and the installers: `BOOPIS_NO_ANIMATION`, `BOOPIS_VERSION`, `BOOPIS_API_URL`, `BOOPIS_BASE_URL`, `BOOPIS_OWNER`, `BOOPIS_REPO`;
   - set by the host for the programs it starts, never by a person: `BOOPIS_SURFACE`, `BOOPIS_ENGINE_LAUNCH`, `BOOPIS_HOST_SECRETS_*`, `BOOPIS_HOST_OPS_*`.
 - **Validate config at load,** with a precise error (file, key, expected, found). Never half-apply a config.

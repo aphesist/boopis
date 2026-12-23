@@ -139,6 +139,14 @@ describe('flip', () => {
     expect(a?.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
     expect(a?.options).toMatchObject({ duration: 160 });
   });
+  it('where the CPU paints, a moved row dips too; one that stayed is left alone', async () => {
+    document.documentElement.dataset['moves'] = 'dip';
+    const at = { x: 0 }, el = row(at, []), calm = row({ x: 5 }, []);
+    void flip([el, calm], () => { at.x = 80; });
+    await frames(1);
+    expect(animsOf(el).map((a) => a.keyframes)).toEqual([[{ opacity: 0 }, { opacity: 1 }]]);
+    expect(animsOf(calm)).toEqual([]);
+  });
   it('a row taken out by the change is let go', async () => {
     const el = row({ x: 0 }, []);
     const done = flip(el, () => { el.remove(); });

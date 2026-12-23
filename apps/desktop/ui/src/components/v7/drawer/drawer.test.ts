@@ -130,6 +130,13 @@ describe('scene: Drawer', () => {
     animsOf(d)[1]?.finish(); await shut;
     expect(d.matches('[data-drawer="closed"]:not([data-dip])')).toBe(true);
   });
+  it('where the CPU paints it fades in the same way', async () => {
+    document.documentElement.dataset['moves'] = 'dip';
+    const { d, col } = scene({ body: '<p>kai</p>' });
+    void kit.setDrawer(d, true, { push: [col] });
+    await frames(1);
+    expect([animsOf(d)[0]?.keyframes, animsOf(col)[0]?.keyframes]).toEqual([[{ opacity: 0 }, { opacity: 1 }], [{ opacity: 0 }, { opacity: 1 }]]);
+  });
   it('gives focus back to its opener when it closes with focus inside, and holds a column\'s own translate', async () => {
     const { d, col } = scene({ body: '<button id="in">x</button>' });
     col.style.translate = '0px -50%';

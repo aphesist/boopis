@@ -21,6 +21,7 @@ import { color, font, motion as motionTokens, radius, space as spaceTokens } fro
 import STATE from '../../../../docs/kit/STATE.md?raw';
 import RULES from '../../../../docs/kit/RULES.md?raw';
 import type { State, Story } from '../src/lab/types';
+import { learnMotion } from '../src/host/motion';
 import { HEX, IRIS, KAI, MOSS, NINA } from '../src/lab/stories/kit/_bots';
 import { CHAPTERS, PROMPTS } from './content';
 import type { Prompt } from './content';
@@ -323,6 +324,7 @@ async function start(): Promise<void> {
   kit.applyTheme(document.body, { theme: t });
   /* one file, no worker: the orbs draw on the page's thread */
   try { Object.defineProperty(window, 'OffscreenCanvas', { value: undefined, configurable: true }); } catch { /* the engine refuses: the worker path still falls back */ }
+  void learnMotion();
   await setupOrbs();
   squircle.start();
   scrollEdges.start();

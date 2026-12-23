@@ -30,6 +30,7 @@ pub mod local_api;
 mod logging;
 pub mod migrate;
 pub mod model_names;
+mod motion;
 pub mod onboarding;
 pub mod os;
 pub mod paths;
@@ -107,6 +108,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::pick_attachments,
             commands::renderer_report,
             commands::renderer_open_gpu_page,
+            motion::motion_facts,
             commands::connector_catalog,
             commands::connector_inputs,
             commands::connector_review,
@@ -358,8 +360,6 @@ pub fn run() {
             {
                 settings::apply_window_ground(window.app_handle(), app_settings.window_theme);
             }
-            // A window dragged to another monitor may have another refresh rate (ADR-0025); a look at a rate that has
-            // not changed is one GDK query.
             if window.label() == "main"
                 && matches!(
                     event,

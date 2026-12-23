@@ -35,6 +35,10 @@ describe('dialogPresence', () => {
     expect(CSS).toContain('dialog[data-presence] .k7-dialog { animation: none; }');
     expect(CSS).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*transition: opacity var\(--dur-dip\) linear/);
   });
+  it('where the CPU paints the window the two fade over the dip, and nothing scales', () => {
+    expect(CSS).toContain(':root:not([data-moves="full"]) dialog[data-presence], :root:not([data-moves="full"]) dialog[data-presence]::backdrop { transition: opacity var(--dur-dip) linear; }');
+    expect(CSS).toContain(':root:not([data-moves="full"]) dialog[data-presence][data-leaving] { scale: none; }');
+  });
   it('opens at once where @starting-style is drawn', async () => {
     await load(true);
     const d = dlg();

@@ -37,6 +37,7 @@ const COMMANDS: &[&str] = &[
     "pick_attachments",
     "renderer_report",
     "renderer_open_gpu_page",
+    "motion_facts",
     "app_restart",
     "connector_catalog",
     "connector_inputs",

@@ -51,12 +51,12 @@ export function setDrawer(target: HTMLElement, open: boolean, o: DrawerMove = {}
       if (open && !el.hasAttribute('data-built') && o.build) build(el, o.build);
       if (open) el.removeAttribute('inert'); else letGo(el, push);
       el.dataset['drawer'] = open ? 'opening' : 'closing';
-      el.toggleAttribute('data-dip', m.reduced);
+      el.toggleAttribute('data-dip', m.dips);
       const shift = (p: DrawerPush, k: number): number => -sign * (p.by ?? 0.5) * width * k;
       for (const p of push) p.el.style.translate = rest(bases.get(p.el) ?? [], open ? shift(p, 1) : 0);
       for (const a of dips.get(el) ?? []) a.cancel();
       let anim: Animation;
-      if (m.reduced) {
+      if (m.dips) {
         stopTrack(el, KEY); for (const p of push) stopTrack(p.el, PUSH);
         anim = dipFade(el, m.dip, !open);
         dips.set(el, [anim, ...push.map((p) => dipFade(p.el, m.dip))]);

@@ -1,5 +1,6 @@
 import '../styles';
 import { kit, scrollEdges, squircle, tooltip } from '@boopis/ui';
+import { learnMotion } from '../host/motion';
 import { STORIES, storyById } from './registry';
 import { AREAS } from './types';
 import type { Story, StoryKind } from './types';
@@ -62,6 +63,7 @@ function pane(title: string, url: string, w: number, h: number, scale: number, f
 }
 
 export function startGallery(): void {
+  void learnMotion();
   let v = readView();
   document.title = 'boopis UI lab';
   const root = el('div', 'lab ui-root');

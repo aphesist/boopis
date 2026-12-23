@@ -24,6 +24,7 @@ import { switchHTML } from './switch/switch';
 import { field, FIELD_KINDS } from './field/field';
 import { fitField } from './field/behaviour';
 import { shake } from './motion';
+import { motionInUse, setMotionFacts } from './moves';
 import { tooltip } from './tooltip/tooltip';
 import { swatches } from './swatches/swatches';
 import { selectedMark, SELECTED_MARK_VARIANTS } from './selected-mark/selected-mark';
@@ -222,6 +223,7 @@ export const kit = {
   flip,
   /** show or put away an element: in from scale .97 and opacity 0, hidden only once its exit ends (R4), velocity kept on a reversal */
   presence,
+  motionInUse, setMotionFacts,
   /** open or close a Drawer: it slides by translate and its push partners move with it, in lockstep */
   setDrawer,
   /** a native <dialog>'s card and backdrop in together (@starting-style) and out together before close() (L-dialogs-1) */
@@ -297,6 +299,7 @@ export type { ScreenOpts, ScreenShows, ScreenFit } from './screen/screen';
 export type { NotifyOpts } from './notice/notify';
 export type { FlipOpts } from './flip';
 export type { PresenceOpts } from './presence';
+export type { MotionFacts, MotionInUse } from './moves';
 export type { DictationState, DictationPhase } from './composer/editing';
 export type { KitMentions, ComposerChip, ComposerMark } from './composer/behaviour';
 export type { ThemeOpts, Mode as KitMode, AccentTokens } from './theme/theme';

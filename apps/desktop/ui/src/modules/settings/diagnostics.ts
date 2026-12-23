@@ -17,6 +17,11 @@ type Gpu = 'auto' | 'integrated' | 'dedicated';
 type Renderer = Awaited<ReturnType<DiagnosticsHost['renderer']>>;
 
 const cap = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
+const MOTION_WHY = { gpu: 'The graphics card draws this window.', cpu: 'The processor draws this window.', unknown: 'What draws this window is unknown.', asked: 'Set by BOOPIS_MOTION.' } as const;
+function motionRow(): RowOpts {
+  const { moves, why } = kit.motionInUse(), calm = reduced();
+  return { label: 'Motion in use', value: calm || moves === 'dip' ? 'Short fades' : 'Full', sub: calm ? 'The system asks for less motion.' : MOTION_WHY[why] };
+}
 const frameWords = (on: boolean, f: InteractionFrames | null): string => (!on ? 'Off' : f ? `p95 ${f.p95} ms · max ${f.max} ms · ${f.over20} over 20 ms` : 'No interaction measured yet');
 
 /** the Rendering block: what this window can say about how it draws; what it cannot say shows as Unknown */
@@ -27,6 +32,7 @@ function renderingRows(o: { renderer: Renderer | undefined; frames: InteractionF
     { label: 'Renderer policy', value: o.renderer === undefined ? 'Reading' : o.renderer?.label ?? 'Unknown', sub: o.renderer ? (o.renderer.note ?? `Policy: ${o.renderer.policy}`) : o.renderer === null ? 'The host did not say.' : '' },
     { label: 'Scroll edges', value: look === 'strip' || look === 'blur' ? cap(look) : 'Unknown' },
     { label: 'Motion setting', value: cap(loadLook().motion) },
+    motionRow(),
     { label: 'Last interaction', sub: 'A click or key and the second after it.', value: frameWords(o.measuring, o.frames), control: switchHTML('frames', 'Measure frames on input', o.measuring) }
   ];
 }

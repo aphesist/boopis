@@ -44,6 +44,7 @@
     "core:webview:allow-set-webview-zoom",
     "allow-renderer-report",
     "allow-renderer-open-gpu-page",
+    "allow-motion-facts",
     "allow-app-restart",
     "allow-connector-catalog",
     "allow-connector-inputs",

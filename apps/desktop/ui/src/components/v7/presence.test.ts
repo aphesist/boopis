@@ -103,6 +103,13 @@ describe('presence', () => {
     animsOf(el)[1]?.finish(); await q;
     expect(el.hidden).toBe(true);
   });
+  it('where the CPU paints it only fades', async () => {
+    document.documentElement.dataset['moves'] = 'dip';
+    const el = card();
+    void presence(el, true);
+    await frames(1);
+    expect(animsOf(el).map((a) => a.keyframes)).toEqual([[{ opacity: 0 }, { opacity: 1 }]]);
+  });
   it('a fade turned back goes on from what is seen, in the time that is left', async () => {
     const el = card();
     void presence(el, true, { fade: true });

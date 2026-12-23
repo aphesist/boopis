@@ -113,6 +113,7 @@ export const commands = {
 	 *  shared memory), the EGL and GL vendor, and the acceleration policy. The window has no access to the host's commands.
 	 */
 	rendererOpenGpuPage: (options?: InvokeOptions) => __TAURI_INVOKE<null>("renderer_open_gpu_page", undefined, options),
+	motionFacts: (options?: InvokeOptions) => __TAURI_INVOKE<MotionFacts>("motion_facts", undefined, options),
 	/**  The curated collection, for the picker. Data compiled into the app; asks Hermes nothing. */
 	connectorCatalog: (options?: InvokeOptions) => __TAURI_INVOKE<ConnectorCatalogEntry_Serialize[]>("connector_catalog", undefined, options),
 	/**
@@ -3226,6 +3227,15 @@ in_control: boolean;
  *  reloaded, the app quit, or the bot left its container) or `lost` (the gateway or the plugin stopped answering).
  */
 why: string };
+
+export type MotionFacts = {
+	paint: Paint,
+	asked: Moves | null,
+};
+
+export type Moves = "full" | "dip";
+
+export type Paint = "gpu" | "cpu" | "unknown";
 
 /**  The session the webview will draw into. */
 export type Session = 

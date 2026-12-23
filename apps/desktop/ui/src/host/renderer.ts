@@ -3,7 +3,7 @@
    blank; `webkit://gpu` (WebKitGTK's own page) says which buffer path is in use. */
 import { engineDetails } from './errors';
 import { commands } from './bindings';
-import { orbState } from '@boopis/ui';
+import { kit, orbState } from '@boopis/ui';
 import type { AppSettings, GpuPolicy, RendererReport } from './bindings';
 import { asHostError } from './bridge';
 import { currentPlan, planLines } from './free-tier';
@@ -12,7 +12,7 @@ import { summarizeFrames } from './frame-stats';
 import type { FrameStats } from './frame-stats';
 
 /** what only the page knows; the GL strings are the GPU the web process really draws on (WebGL goes through the same EGL display as the page) */
-export interface DisplayFacts { devicePixelRatio: number; innerWidth: number; innerHeight: number; userAgent: string; glRenderer?: string | null; glVendor?: string | null; orbs?: string }
+export interface DisplayFacts { devicePixelRatio: number; innerWidth: number; innerHeight: number; userAgent: string; glRenderer?: string | null; glVendor?: string | null; orbs?: string; motion?: string }
 
 /** the WebGL renderer and vendor strings, or null when the page has no WebGL (never throws) */
 export function glInfo(): { renderer: string | null; vendor: string | null } {
@@ -28,8 +28,8 @@ export function glInfo(): { renderer: string | null; vendor: string | null } {
 }
 
 export const displayFacts = (): DisplayFacts => {
-  const gl = glInfo();
-  return { devicePixelRatio: window.devicePixelRatio, innerWidth: window.innerWidth, innerHeight: window.innerHeight, userAgent: navigator.userAgent, glRenderer: gl.renderer, glVendor: gl.vendor, orbs: orbState.mode + (orbState.why ? ` (${orbState.why})` : '') };
+  const gl = glInfo(), motion = kit.motionInUse();
+  return { devicePixelRatio: window.devicePixelRatio, innerWidth: window.innerWidth, innerHeight: window.innerHeight, userAgent: navigator.userAgent, glRenderer: gl.renderer, glVendor: gl.vendor, orbs: orbState.mode + (orbState.why ? ` (${orbState.why})` : ''), motion: `${motion.moves} (${motion.why})` };
 };
 
 export { summarizeFrames } from './frame-stats';
@@ -118,6 +118,7 @@ export function reportText(r: Report, d: DisplayFacts, f?: FrameStats | null): s
     `set by the host: ${set}`,
     ...(r.note ? [`note: ${r.note}`] : []),
     'environment now:', ...env,
+    ...(d.motion ? [`motion (BOOPIS_MOTION=full|dip forces it): ${d.motion}`] : []),
     ...(d.orbs ? [`orbs draw in: ${d.orbs}`] : []),
     `user agent: ${d.userAgent}`,
     'choices: ' + r.choices.map(([k, v]) => `${k} = ${v}`).join('; '),

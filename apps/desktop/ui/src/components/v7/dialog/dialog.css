@@ -68,3 +68,6 @@ dialog[data-presence] .k7-dialog { animation: none; }
 .k7-over { padding: 0; border: 0; background: transparent; color: inherit; overflow: visible; margin: auto; max-width: none; max-height: none; font-family: var(--sans); width: min(var(--dialog-form), calc(100% - 2 * var(--sp-4))); height: fit-content; }
 .k7-over::backdrop { background: var(--scrim); }
 .k7-over > .k7-dialog { width: 100%; max-height: calc(100dvh - 2 * var(--sp-4)); }
+:root:not([data-moves="full"]) dialog[data-presence], :root:not([data-moves="full"]) dialog[data-presence]::backdrop { transition: opacity var(--dur-dip) linear; }
+:root:not([data-moves="full"]) dialog[data-presence][data-leaving] { scale: none; }
+@starting-style { :root:not([data-moves="full"]) dialog[data-presence][open] { scale: none; } }

@@ -86,7 +86,7 @@ function measured(plans: Plan[], done: () => void): void {
     const moving: Array<Promise<unknown>> = [];
     for (const p of plans) {
       if (still(p)) continue;
-      if (p.m.reduced) { moving.push(dipFade(p.el, p.m.dip).finished); continue; }
+      if (p.m.dips) { moving.push(dipFade(p.el, p.m.dip).finished); continue; }
       const { spring, duration } = p.m, scaled = p.from[2] !== 1 || p.from[3] !== 1 || !!p.vel[2] || !!p.vel[3];
       const to = [0, 0, ...TO], rest = [1, 1, ...p.rest];
       const steps = Math.max(stepsTo(spring, p.from, TO, p.vel, duration, p.rest), ...p.held.map((h) => stepsTo(spring, h.from, [0, 0], h.vel, duration, [1, 1])));

@@ -30,7 +30,7 @@ export function presence(el: HTMLElement, show: boolean, o: PresenceOpts = {}): 
       dips.get(el)?.cancel();
       let anim: Animation;
       dips.delete(el);
-      if (m.reduced || o.fade) {
+      if (m.dips || o.fade) {
         stopTrack(el, KEY); stopTrack(el, SCALE);
         anim = dipFade(el, m.dip, !show, Number.isNaN(seen) ? undefined : Math.min(1, Math.max(0, seen)));
         dips.set(el, anim);

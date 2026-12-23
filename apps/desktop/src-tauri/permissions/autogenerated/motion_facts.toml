@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-motion-facts"
+description = "Enables the motion_facts command without any pre-configured scope."
+commands.allow = ["motion_facts"]
+
+[[permission]]
+identifier = "deny-motion-facts"
+description = "Denies the motion_facts command without any pre-configured scope."
+commands.deny = ["motion_facts"]
