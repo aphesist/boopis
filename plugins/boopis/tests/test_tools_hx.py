@@ -418,7 +418,7 @@ def test_governed_mode_refuses_to_ship_without_a_trusted_gate_command(
     rt, state, _ = make_session(mode="governed", command=None)
     result = tool(rt, state, replace("src/a.py", "return 1", "return 2"))
     assert result["status"] == "refused"
-    assert "gate command" in result["reason"]
+    assert "gate command" in result["reason"] and result["code"] == "gate_missing"
     assert "return 1" in (workspace / "src" / "a.py").read_text()
 
 

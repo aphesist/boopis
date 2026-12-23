@@ -17,6 +17,7 @@ Submission: Any = _vendor.load("interfaces").Submission
 GateResult: Any = _interfaces.GateResult
 
 ENFORCEMENT = NOT_RUN
+NO_GATE = "gate_missing"
 
 
 def fnmatch_variants(globs: Sequence[str]) -> tuple[str, ...]:

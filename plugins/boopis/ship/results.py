@@ -41,8 +41,9 @@ def blocked(code: str, paths: Sequence[str], message: str) -> dict[str, Any]:
     return {"status": "blocked", "wrote_nothing": True, "code": code, "paths": list(paths), "message": message}
 
 
-def refused(reason: str) -> dict[str, Any]:
-    return {"status": "refused", "wrote_nothing": True, "reason": reason}
+def refused(reason: str, code: str | None = None) -> dict[str, Any]:
+    out: dict[str, Any] = {"status": "refused", "wrote_nothing": True, "reason": reason}
+    return out | {"code": code} if code else out
 
 
 def invalid(problems: Sequence[str]) -> dict[str, Any]:

@@ -68,7 +68,8 @@ def _run(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: Work
     if state.effective_mode == "governed" and gate_on and not command_text:
         return out.refused(
             "governed mode needs the project's gate command, and none is configured and trusted "
-            "(gate.command in .hermes/boopis.yaml, approved by the user). Nothing was written."
+            "(gate.command in .hermes/boopis.yaml, approved by the user). Nothing was written.",
+            gate_mod.NO_GATE,
         )
     try:
         argv = gate_mod.parse_command(command_text) if command_text else None

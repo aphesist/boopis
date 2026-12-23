@@ -151,6 +151,7 @@ def test_dispatch_refuses_with_a_message_and_launches_nothing(setup: Setup, chan
     assert out["status"] == "refused"
     assert out["launched"] is False
     assert needle in out["reason"]
+    assert out.get("code") == ("gate_missing" if change == "gate" else None)
     assert setup.ctx.hermes.launched == []
     assert setup.payloads("task.created") == []
 

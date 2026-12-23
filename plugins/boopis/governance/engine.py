@@ -35,14 +35,18 @@ class Launch:
 CURRENT: ContextVar[Launch | None] = ContextVar("boopis_launch", default=None)
 
 
-class Refused(Exception): ...
+class Refused(Exception):
+    def __init__(self, message: str, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class LaunchError(Exception): ...
 
 
-def _refuse(message: str) -> dict[str, Any]:
-    return {"status": "refused", "launched": False, "reason": message}
+def _refuse(message: str, code: str | None = None) -> dict[str, Any]:
+    out: dict[str, Any] = {"status": "refused", "launched": False, "reason": message}
+    return out | {"code": code} if code else out
 
 
 def dispatch(rt: Runtime, state: SessionState, args: dict[str, Any]) -> dict[str, Any]:
@@ -50,7 +54,7 @@ def dispatch(rt: Runtime, state: SessionState, args: dict[str, Any]) -> dict[str
         brief, ladder = _checked(rt, state, args)
         return _start(rt, state, brief, ladder)
     except Refused as exc:
-        return _refuse(str(exc))
+        return _refuse(str(exc), exc.code)
     except Exception as exc:  # noqa: BLE001 - a tool handler never raises into Hermes
         _log.error("dispatch failed", exc_info=True)
         return {"error": f"dispatch failed: {type(exc).__name__}: {exc}", "code": "hx.internal_error"}
@@ -105,7 +109,8 @@ def _check_gate(state: SessionState) -> None:
     if not command:
         raise Refused(
             "governed mode needs the project's gate command, and none is configured and trusted "
-            "(gate.command in .hermes/boopis.yaml, approved by the user). Nothing was launched."
+            "(gate.command in .hermes/boopis.yaml, approved by the user). Nothing was launched.",
+            gate_mod.NO_GATE,
         )
     try:
         gate_mod.parse_command(command)
