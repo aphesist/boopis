@@ -57,7 +57,7 @@ One decision, one path: an approval is decided with `bots.decide` (in a thread) 
 
 | Source | From |
 |---|---|
-| `sessions.list`, `archived`, `conversation`, `send`, `stop`, `rename`, `archive`, `restore` | `session.list`, `session.resume`, `message.*`, `tool.*`, `prompt.submit`, `session.interrupt`, `session.title`, `session.archive` |
+| `sessions.list`, `archived`, `conversation`, `send`, `stop`, `rename`, `archive`, `restore` | `session.list`, `session.resume`, `message.*`, `tool.*`, `prompt.submit`, `session.interrupt`, `session.title`, `session.mutate` (`sidebar`, `hidden`) |
 | `waits` | `approval.request` / `approval.respond`, the plugin's blanks, and forms (`plugin.boopis.form.opened` / `.resolved`, Hermes's `clarify.request`) |
 | `details.context` | `session.context_breakdown` and the `session.usage` event |
 | `details.todos` | the `todo.updated` event and `session.resume`'s `todo_state` |

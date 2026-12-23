@@ -719,6 +719,16 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       });
   }
 
+  function putAway(id: string, hidden: boolean, title: string): void {
+    const gw = convos.get(id)?.gwId ?? (id.startsWith('new-') ? null : id);
+    if (!gw) return;
+    mutate(client, gw, details.model(id), 'sidebar', { hidden }).catch((e: unknown) => {
+      log.warn('a session was not put away or brought back', e);
+      notifyWhenReady((hidden ? 'Not settled: “' : 'Not restored: “') + title + '”');
+      refreshList().catch((x: unknown) => { log.warn('could not refresh the session list', x); });
+    });
+  }
+
   /* ───────── the sources ───────── */
   const sessions: SessionsSource = {
     list, archived,
@@ -772,13 +782,13 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       const s = list.get().find((x) => x.id === id);
       list.set(list.get().filter((x) => x.id !== id));
       if (s) archived.set([s, ...archived.get()]);
-      client.request('session.archive', { session_id: convos.get(id)?.gwId ?? id, archived: true }).catch((e: unknown) => { log.warn('could not archive', e); });
+      putAway(id, true, s?.title ?? '');
     },
     restore(id) {
       const s = archived.get().find((x) => x.id === id);
       archived.set(archived.get().filter((x) => x.id !== id));
       if (s) list.set([...list.get(), s]);
-      client.request('session.archive', { session_id: id, archived: false }).catch((e: unknown) => { log.warn('could not restore', e); });
+      putAway(id, false, s?.title ?? '');
     },
     send(id, text, meta: SendMeta) {
       // governed mode lives in the details source; who answers is decided per message below, and the attachments ride here
