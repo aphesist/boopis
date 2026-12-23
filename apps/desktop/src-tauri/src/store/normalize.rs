@@ -668,6 +668,9 @@ pub fn engine_catalogue(doc: &Value, fetched_at: &str) -> Vec<Entry> {
         .flatten()
     {
         let Some(name) = s(e, "name") else { continue };
+        if super::listed::only_another_app(e) && !removed.contains_key(&name) {
+            continue;
+        }
         let mut d = Draft::new("engine-plugins", &name, ItemKind::EnginePlugin);
         d.title = s(e, "title").unwrap_or_else(|| name.clone());
         d.publisher = s(e, "maintainer").unwrap_or_else(|| "unknown".into());
@@ -1370,22 +1373,12 @@ mod tests {
     #[test]
     fn engine_catalogue_entries_are_engine_plugins_pinned_at_their_commit_with_the_engines_tier() {
         let items = engine_catalogue(&serde_json::from_str(ENGINE).unwrap(), NOW);
-        assert_eq!(items.len(), 5);
-        let official = by_id(&items, "engine-plugins:accent-picker");
+        assert_eq!(items.len(), 4);
+        let verified = by_id(&items, "engine-plugins:adaption");
         assert_eq!(
-            (official.kind, official.tier),
+            (verified.kind, verified.tier),
             (ItemKind::EnginePlugin, Tier::Verified)
         );
-        assert!(
-            official
-                .provenance
-                .source_tier
-                .as_deref()
-                .unwrap()
-                .contains("official")
-        );
-        let verified = by_id(&items, "engine-plugins:adaption");
-        assert_eq!(verified.tier, Tier::Verified);
         let community = by_id(&items, "engine-plugins:0bull");
         assert_eq!(community.tier, Tier::NotReviewed);
         assert_eq!(

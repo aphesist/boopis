@@ -404,7 +404,7 @@ async fn refresh_reads_every_source_and_search_finds_across_them() {
     let r = rig_with(world(|_| None), quiet());
     let sources = r.store.refresh(None).await.unwrap();
     let count = |id: &str| sources.iter().find(|s| s.id == id).unwrap().items.unwrap();
-    assert_eq!(count("engine-plugins"), 5);
+    assert_eq!(count("engine-plugins"), 4);
     assert_eq!(count("mcp-registry"), 7);
     assert_eq!(count("skills-hub"), 2);
     assert!(count("anthropic") > 20, "{}", count("anthropic"));
@@ -542,7 +542,7 @@ async fn the_engine_catalogue_is_read_conditionally_and_a_304_keeps_the_cache() 
             .find(|s| s.id == "engine-plugins")
             .unwrap()
             .items,
-        Some(5)
+        Some(4)
     );
     let urls: Vec<String> = r.net.seen.lock().unwrap().clone();
     assert_eq!(

@@ -29,6 +29,7 @@ pub mod cache;
 pub mod discover;
 pub mod github;
 pub mod install;
+mod listed;
 pub mod net;
 pub mod normalize;
 pub mod plan;
