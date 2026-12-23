@@ -269,7 +269,7 @@ difference for a visual failure, and the story's approved board. `lab-report/sum
 **Accept goldens** only for a change you meant: run `pnpm lab:check --update` (narrow it with `--area` or `--story`),
 look at the thumbnails that changed in `git diff --stat tests/lab-golden`, and commit them with the change.
 
-**Re-take the goldens** where they are compared: dispatch `ci.yml` on the branch with `lab_goldens` on (add `-F 'inputs[lab_goldens]=true'`
+**Re-take the goldens** where they are compared: dispatch `ci.yml` on the branch with `lab_goldens` on (add `-f 'inputs[lab_goldens]=true'`
 to the `gh api` line in the root `AGENTS.md`). The `lab-goldens` job's summary lists what is new and what is no longer drawn. Then, from the root:
 
 ```sh
@@ -280,7 +280,8 @@ rm -r apps/desktop/ui/tests/lab-golden && cp -r "$new" apps/desktop/ui/tests/lab
 git diff --stat apps/desktop/ui/tests/lab-golden
 ```
 
-The artifact is the whole folder, so a golden nothing draws any more goes away. Look at the pictures that changed before you commit them.
+The artifact is the whole folder, so a golden nothing draws any more goes away. Look at the pictures that changed before you commit them. Do not take
+goldens with `--quick`: it skips the widths before 1440, and a state can be left focused there that the full walk is not.
 
 ## Add a story or a state
 
