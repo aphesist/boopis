@@ -675,3 +675,15 @@ def test_cascade_start_tier_is_allowed_after_the_lock_and_checked_against_the_la
     rpc.cascade_start_tier({"session_id": SID, "start_tier": None})
     assert rt.start_tier_of(rt.state(SID)) != names[1]
     assert "cascade.start_tier" in rpc.CAPABILITIES
+
+
+def test_a_turn_whose_checks_fail_is_blocked(make_runtime: MakeRuntime, monkeypatch: pytest.MonkeyPatch) -> None:
+    rt, ctx = make_runtime()
+    first_prompt(rt, ctx)
+
+    def broken(*_a: Any, **_k: Any) -> Any:
+        raise RuntimeError("no origin")
+
+    monkeypatch.setattr(hooks.origin, "read", broken)
+    got = hooks.pre_llm_call(session_id=SID, model="m", user_message="go", turn_id="t1")
+    assert got is not None and got["action"] == "block"

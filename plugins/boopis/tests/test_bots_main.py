@@ -430,3 +430,13 @@ def test_a_bot_that_is_there_is_said_to_be_there_and_never_new(
     finally:
         server.close()
         sys.modules.pop(ch.SLOT, None)
+
+
+def test_a_home_that_cannot_be_named_is_not_the_main_bot_s_and_hides_its_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unknown() -> str:
+        raise RuntimeError("no home")
+
+    monkeypatch.setattr(hermes_api, "hermes_home", unknown)
+    assert main.is_main_home() is False
+    monkeypatch.setattr(main, "is_main_home", unknown)
+    assert house.house_ready() is False

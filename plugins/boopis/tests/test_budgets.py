@@ -352,3 +352,46 @@ def test_budget_state_reports_the_run_and_the_month(make: Make, root: Path) -> N
     state = rpc.budget_state({"session_id": SID})
     assert state["run"]["spent_usd"] == pytest.approx(0.12) and state["run"]["cap_usd"] == 0.2
     assert state["month"]["budget_usd"] == 10.0
+
+
+def test_every_pause_has_a_key_of_its_own_so_an_always_answer_cannot_raise_the_next(make: Make) -> None:
+    make({"settings": {"cap": "0.10"}})
+    assert start() is None
+    spend()
+    first = tool(1)
+    assert first is not None and first["action"] == "approve"
+    answer(first, "always")
+    assert tool(2) is None
+    spend()
+    second = tool(3)
+    assert second is not None and second["action"] == "approve"
+    assert second["rule_key"] != first["rule_key"]
+
+
+def test_a_month_whose_spend_cannot_be_computed_stops_the_turn(
+    make: Make, root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rt, _ = make({})
+    month.write_budget(root, "50.00")
+    assert start() is None
+
+    def unreadable(*_a: Any, **_k: Any) -> Any:
+        raise OSError("a ledger")
+
+    monkeypatch.setattr(rt.month_scanner, "spend", unreadable)
+    got = start("t2")
+    assert got is not None and got["action"] == "block" and "could not be computed" in got["message"]
+
+
+def test_a_session_on_a_model_with_no_price_does_not_run_under_a_month_budget(make: Make, root: Path) -> None:
+    make({})
+    month.write_budget(root, "50.00")
+    hooks.system_prompt_section({"session_id": SID, "model": "nobody-1", "provider": "nowhere"})
+    got = hooks.pre_llm_call(session_id=SID, model="nobody-1", user_message="go", turn_id="t1")
+    assert got is not None and got["action"] == "block" and "no price is known" in got["message"]
+
+
+@pytest.mark.parametrize("cap", ["lots", "-1", "1e9", 5])
+def test_a_cap_that_is_not_dollars_is_a_problem_and_never_no_cap(cap: Any) -> None:
+    read = rules.from_record("kai", {"settings": {"cap": cap}}, None)
+    assert read.problem and read.cap_usd is None
