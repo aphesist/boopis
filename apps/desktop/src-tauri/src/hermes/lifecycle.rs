@@ -381,6 +381,9 @@ impl Supervisor {
             self.note_gateway(&identity);
             if self.refused(&identity) {
                 self.readmit(&socket).await?;
+                if self.is_ensured(home) {
+                    return Ok(());
+                }
                 return self.ensure(home).await.map(|_| ());
             }
             let settled = identity.state == "ready"
