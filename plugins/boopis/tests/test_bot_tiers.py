@@ -12,8 +12,10 @@ from boopis.errors import InvalidParamsError
 from boopis.hermes_api import bind
 from boopis.policy import SessionPolicy, ToolCall
 from boopis.policy.data import load_defaults
-from boopis.policy.tiers import categories, effective, load
+from boopis.policy.tiers import categories, effective, load, matches, simple_commands, token_commands
 from boopis.session import Runtime
+from hypothesis import given
+from hypothesis import strategies as st
 from support import FakeCtx
 
 
@@ -247,3 +249,42 @@ def test_bots_read_says_every_tier_as_enforced(tmp_path: Path) -> None:
     store.update(home, settings={"preset": "research"}, approvals={"push": "ask"})
     (row,) = BotService(root, cli=None).read_all()["bots"]  # type: ignore[arg-type]
     assert row["tiers"]["push"] == "ask" and row["tiers"]["deploys"] == "block" and row["tiers"]["network"] == "allow"
+
+
+def test_a_long_command_that_cannot_be_parsed_is_read_to_its_end() -> None:
+    b = bot({"commands": "allow", "push": "block"})
+    for words in (1, 399, 500, 20_000):
+        long = f"echo $(true) {'w ' * words}; git push origin main"
+        assert judge("terminal", {"command": long}, b=b).rule == "push", words
+        assert judge("terminal", {"command": f"echo $(true) {'w ' * words}"}, b=b).kind == "allow", words
+    assert judge("terminal", {"command": f"echo $HOME {'w ' * 500} git push"}, b=b).rule == "push"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "bash -c \"bash -c 'git push'\"",
+        "sudo sh -c 'git push'",
+        "env A=1 bash -lc 'git push'",
+        "/bin/sh -c 'git push'",
+        "/usr/bin/sudo /usr/bin/git push",
+        "sudo -u me git push",
+        "sh -c 'echo $(true); git push'",
+        "sh -c \"/usr/bin/env bash -c 'git push'\"",
+    ],
+)
+def test_a_command_inside_a_shell_inside_a_command_is_read(command: str) -> None:
+    b = bot({"commands": "allow", "push": "block"})
+    assert judge("terminal", {"command": command}, b=b).rule == "push"
+    assert judge("terminal", {"command": command.replace("git push", "git log")}, b=b).kind == "allow"
+
+
+@given(st.lists(st.sampled_from(["git", "push", "gh", "pr", "merge", "rm", "-rf", "x", ";"]), max_size=12))
+def test_reading_from_a_program_s_first_place_finds_what_reading_from_each_place_does(words: list[str]) -> None:
+    text = "echo $(true) " + " ".join(words)
+    patterns = [p for c in load().categories for p in c.commands]
+    each = {p for p in patterns for w in token_commands(text) if matches(w, p)}
+    first = {
+        p for p in patterns for w in simple_commands(text, programs=frozenset(p[0] for p in patterns)) if matches(w, p)
+    }
+    assert first == each

@@ -22,6 +22,7 @@ _ORDER = {"allow": 0, "ask": 1, "block": 2}
 _WRAPPERS = ("sudo", "env", "nohup", "time", "exec", "doas", "command", "builtin", "nice", "timeout", "stdbuf")
 _TOKENS = re.compile(r"[\s;|&()`$<>{}'\"]+")
 _MAX_TOKENS = 400
+_MAX_SHELLS = 8
 UNKNOWN = "unknown"
 MCP_PREFIX = "mcp__"
 
@@ -107,7 +108,10 @@ def tool_tier(bot: BotRules, tool: str) -> str | None:
 
 def _program(words: Sequence[str]) -> tuple[str, ...]:
     out = shellcmd.strip_wrappers(tuple(words), _WRAPPERS, (), strip_all_env=True)
-    return (os.path.basename(out[0]), *out[1:]) if out else ()
+    while out and "/" in out[0]:
+        out = (os.path.basename(out[0]), *out[1:])
+        out = shellcmd.strip_wrappers(out, _WRAPPERS, (), strip_all_env=True)
+    return out
 
 
 def _matches(words: Sequence[str], pattern: Sequence[str]) -> bool:
@@ -142,19 +146,36 @@ def _token_scan(text: str) -> list[tuple[str, ...]]:
     return [(os.path.basename(tokens[i]), *tokens[i + 1 :]) for i in range(len(tokens))]
 
 
-def simple_commands(command: str) -> list[tuple[str, ...]]:
-    parts = shellcmd.split(command)
-    if parts is None:
-        return _token_scan(command)
+def _whole_scan(text: str, programs: frozenset[str]) -> list[tuple[str, ...]]:
+    tokens = [t for t in _TOKENS.split(text) if t]
+    first: dict[str, int] = {}
+    for i, token in enumerate(tokens):
+        name = os.path.basename(token)
+        if name in programs:
+            first.setdefault(name, i)
+    return [(name, *tokens[i + 1 :]) for name, i in first.items()]
+
+
+def simple_commands(command: str, *, programs: frozenset[str] | None = None) -> list[tuple[str, ...]]:
+    def scan(text: str) -> list[tuple[str, ...]]:
+        return _token_scan(text) if programs is None else _whole_scan(text, programs)
+
+    def read(parts: Sequence[shellcmd.SimpleCommand] | None, text: str, depth: int) -> None:
+        if parts is None or depth > _MAX_SHELLS:
+            out.extend(scan(text))
+            return
+        for part in parts:
+            program = _program(part.words)
+            inner = shellcmd.expand_shell_c(program)
+            if inner:
+                read(inner, " ".join(program), depth + 1)
+            elif inner is None or " ".join(program[:1]).startswith("-") or shellcmd.has_dynamic_text(part.words):
+                out.extend(scan(" ".join(part.words)))
+            else:
+                out.append(program)
+
     out: list[tuple[str, ...]] = []
-    for part in parts:
-        inner = shellcmd.expand_shell_c(part.words)
-        if inner:
-            out.extend(_program(p.words) for p in inner)
-        elif inner is None or shellcmd.has_dynamic_text(part.words):
-            out.extend(_token_scan(" ".join(part.words)))
-        else:
-            out.append(_program(part.words))
+    read(shellcmd.split(command), command, 0)
     return [c for c in out if c]
 
 
@@ -174,7 +195,8 @@ def categories(
     tool = call.tool
     found: list[str] = []
     command = call.args.get("command") if tool == "terminal" else None
-    words = simple_commands(command) if isinstance(command, str) else []
+    programs = frozenset(p[0] for c in data.categories for p in c.commands)
+    words = simple_commands(command, programs=programs) if isinstance(command, str) else []
     for c in data.categories:
         hit = (
             tool in c.tools
