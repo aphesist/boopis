@@ -789,6 +789,43 @@ repository at the pinned tag and at its main branch, the subscription plugin at 
   wording: the lead's rule stands on his leave of 25 November and "do your thing", and is put to him again only
   through what he sees (uncovered screens are shown to him in batches).
 
+### Comments: the census and the policy (23 December)
+
+The census (read-only; tokenizers validated against tree-sitter, Rust 19,531 of 19,531 comments; a sample of 455
+classified, saved as a TSV in the scratch folder):
+- 41,335 comment lines in 2,033 of our own files, against 321,882 lines of code; 27,153 separate comments; 25,641
+  lines are doc comments, 15,694 ordinary.
+- By content (estimates, sampling margin about 3 to 5 points): a rule, decision or history 14.7%; a hazard or
+  constraint 14.6%; only what the code does 64.6%; no commented-out code found.
+- 2,228 comments cite an authority (the owner, the lead, a date, an ADR, a ledger row, a board), 1,327 of them in
+  `ui/src`. Cases where a comment is wrong: `v7/composer/behaviour.ts:7` says the opposite of the code and its
+  test; `orb-pose.ts:1` was overtaken by the decision of 4 December; 18 comments cite spec files not at HEAD.
+- What tools or law need: about 700 directive, licence, shebang and `--help` comments; 1,848 rustdoc lines that
+  feed generated files; `missing_docs = "warn"` (`Cargo.toml:42`, an error under `-D warnings`) demands up to
+  11,689 more. Traps: `build-tokens.mjs:47` parses a banner in `tokens.css`; `embed-brand.sh --check` passes when
+  its markers are gone.
+- Of the 40 most consequential rulings in comments: 19 are held by a test or a red list, 2 contradict what the
+  tests hold, 18 have no test found. Three are security rulings to turn into tests: `hermes/cli.rs:112` (no lazy
+  plugin installs), `hermes/control.rs:223` (a planted socket), `plugins/boopis/__init__.py:168` (hook order).
+- Found through "for now" comments and checked by the lead: `e2e`, `appimage` and `desktop-smoke` carry
+  `continue-on-error: true` (`ci.yml:378`, `:490`, `:518`) and `desktop-window` is non-blocking, so none of the four
+  can fail a run. Of the last ten `ci.yml` runs on `w33/repass`, one succeeded, one failed, eight were cancelled.
+
+The owner confirmed the ban as a direction ("7 - sure"). **The policy, decided by the lead:**
+- Comments are banned in all of our own code, in every language.
+- What stays, as an allowlist the check knows: what a tool reads (directives, generated-file headers, markers a
+  script parses, shebangs, `--help` text); licence lines; doc comments a generator turns into shipped output;
+  `SAFETY:` on an `unsafe` block; and `HAZARD:` notes of one line that state a fact about the platform which the
+  code cannot show and no test can hold, with no authority in them, counted, at most three in a file.
+- `missing_docs` goes with each area's sweep. STANDARDS section 11 ("comments say why"), section 8 ("public items
+  have rustdoc") and section 3 (a comment on each `unwrap` exception) change with it.
+- A ruling that lived in a comment gets a home (a test or check, or a line with its reason in the instruction
+  files) or an end. The reason for a change goes in the commit message.
+- It is a check, not a sentence: `scripts/check-comments.mjs` with a red list per file that only shrinks, in CI's
+  `q1` job and the fast pre-push checks. It lands first, so no new comment enters; the sweeps follow area by area,
+  each after that area's builders have merged, with the formatters run and jscpd's share-of-lines measure re-based
+  (stripping comments alone moves `styles` CSS from 9.58% to 20.95% duplicated).
+
 ### What the hand-over did not say: the light pass (found 23 December)
 
 `docs/refactor/` on `w33/repass` holds a plan the owner approved on 4 December ("plan approved, go ahead with phase
@@ -880,4 +917,5 @@ In the scratch folder (`reports/film/TREATMENT.md`, `storyboard.png`, a 2.5 s pi
 
 | 23 Dec, 06:3x | Three reports checked and recorded above (the UI instruction audit, the redundancy map, the film's treatment). The owner answered the four model questions (above). Started: the film's animatic (the same agent, with the lead's notes; a fresh reviewer before the lead sees it) and the UI and host instruction rewrite on `work/instructions-ui`. Still running: the root and setup half of the instruction audit, the baseline, the comment census. Sent to the owner: the storyboard and the decisions list to read once. |
 | 23 Dec, 06:2x | The owner answered seven questions (recorded under "Owner decisions given in this session"). The UI and host instruction rewrite came back on `work/instructions-ui` (12 commits; `apps/desktop/AGENTS.md` 146,510 to 9,952 bytes; `REPASS.md`, `V6-LEFT.md`, `UI-CONTROLS.md`, `UI-LAB-FINDINGS.md` and `TERMS.md` gone; checked by the lead: identity, no attribution lines, the plan's section 4 untouched, `check-structure` exits 0). Its own correction: the first decisions list had missed seven rules of the old guide; they were added. Open from it: `docs/refactor/PLAN.md` section 3 ranks the kit above the boards while the new guide ranks the latest board first. Gates on HEAD so far, in this machine: commit identity, `sync-shared-data --check`, `check-structure`, knip (252 and 66 on the red list), jscpd (2 over 3%) and vulture (53) all exit 0; vulture 2.16 had to be installed. A low-priority build of the host's tests and clippy is running into a shared target folder. |
+| 23 Dec, 06:3x | The comment census came back and the policy was decided (above). Started on local branches, each in its own worktree: `work/retire-v6` (v6 out of the app, the lab, CI and the repository, and the desktop build's source maps), `work/models` (what can ship on today's engine, and the groundwork for the switch), `work/comments-check` (the checker, wired, with the four CI jobs made able to fail). The film's agent was redirected to a trailer of 34 to 38 s with a product movement in the middle. All builders were told to write no new comments. Shared `CARGO_TARGET_DIR` in the scratch folder for every builder. |
 
