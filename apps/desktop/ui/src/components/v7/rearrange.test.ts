@@ -12,7 +12,7 @@ beforeEach(async () => {
   vi.resetModules();
   ({ rearrange } = await import('./rearrange'));
 });
-afterEach(() => { vi.unstubAllGlobals(); Reflect.deleteProperty(document, 'timeline'); document.body.replaceChildren(); });
+afterEach(() => { vi.unstubAllGlobals(); Reflect.deleteProperty(document, 'timeline'); Reflect.deleteProperty(Element.prototype, 'getClientRects'); document.body.replaceChildren(); });
 
 function stack(...tall: Array<[string, number]>): { host: HTMLElement; el: (id: string, h?: number) => HTMLElement } {
   const host = document.createElement('div'), hs = new Map(tall);
@@ -23,6 +23,7 @@ function stack(...tall: Array<[string, number]>): { host: HTMLElement; el: (id: 
     for (let n = e.previousElementSibling as HTMLElement | null; n; n = n.previousElementSibling as HTMLElement | null) if (n.style.position !== 'absolute') y += (hs.get(n.id) ?? 0) + GAP;
     return y;
   };
+  Object.defineProperty(Element.prototype, 'getClientRects', { value(this: HTMLElement) { return this.style.display === 'none' ? [] : [{}]; }, configurable: true });
   boxOf(host, () => ({ x: 0, y: 0, w: 300, h: 600 }));
   const make = (id: string, h = hs.get(id) ?? 20): HTMLElement => {
     const e = document.createElement('div');

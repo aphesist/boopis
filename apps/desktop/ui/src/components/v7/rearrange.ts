@@ -66,7 +66,7 @@ function play(i: Item, spring: ReturnType<typeof readMotion>['spring'], duration
   if (i.way === 'wait') {
     const free = (h: number): number => Math.min(1, Math.max(0, (h / i.full - 0.9) * 10));
     drive(i.el, FADE, { ...run, composite: 'replace', frame: ([, , h = 0]) => ({ opacity: free(h) }) });
-  } else if (i.fade && i.way === 'plain') dipFade(i.el, dip, i.fade === 'out');
+  } else if (i.fade && i.way === 'plain' && dipNow(i.el) === null) dipFade(i.el, dip, i.fade === 'out');
   return anim;
 }
 
@@ -112,7 +112,8 @@ export function rearrange(host: HTMLElement, change: (c: Changes) => void, o: Re
 }
 
 function measured(host: HTMLElement, h: Host, turn: object, before: ReadonlyMap<HTMLElement, Seen>, near: ReadonlyMap<HTMLElement, Seen>, top: number, done: () => void): void {
-  const m = readMotion(host), leaving = new Set(h.leaving.keys()), was = [...before.keys()].filter((el) => el.isConnected), now = children(host).filter((el) => !leaving.has(el));
+  const m = readMotion(host), leaving = new Set(h.leaving.keys()), now = children(host).filter((el) => !leaving.has(el) && el.getClientRects().length > 0);
+  const was = [...before].filter(([el, s]) => el.isConnected && (s.h > 0 || leaving.has(el))).sort(([, a], [, b]) => a.y - b.y).map(([el]) => el);
   const kept = stayedInOrder(was.filter((el) => !leaving.has(el)), now), order = woven(was, now, leaving, kept);
   const box = new Map([...order, ...near.keys()].map((el) => { const r = el.getBoundingClientRect(); return [el, { x: r.left, y: r.top, h: r.height }] as const; }));
   const boxOf = (el: HTMLElement): { x: number; y: number; h: number } => box.get(el) ?? { x: 0, y: 0, h: 0 };

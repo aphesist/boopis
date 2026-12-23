@@ -53,6 +53,7 @@ const stage = () => {
 const CASES = {
   'a reply comes in over the status line': { by: 'reply', end: ['a', 'reply', 'status'] },
   'a message comes in at the end of a full thread, under the status line': { by: 'pinned', end: ['a', 'b', 'c', 'new', 'status'] },
+  'a status line leaves while its reply comes in, asked again for every word': { by: 'words', end: ['a', 'reply'] },
   'a card goes from the top to the end': { by: 'moves', end: ['a', 'b', 'card'] },
   'the same, faded where it stands first': { by: 'lifted', end: ['a', 'b', 'card'] },
   'an answered card leaves and its receipt comes in its place': { by: 'swap', end: ['a', 'receipt', 'b'] },
@@ -71,6 +72,14 @@ const play = async (page, by, how) => page.evaluate(async ([by, how]) => {
   await new Promise((r) => setTimeout(r, 60));
   if (by === 'reply') { const s = el('status', 1); put(A, s); return C.watch(host, sc, () => change(() => { s.before(el('reply', 4, true)); }), 300); }
   if (by === 'pinned') { const s = el('status', 1); put(A, B, el('c', 6), s); sc.scrollTop = 1e6; return C.watch(host, sc, () => change(() => { s.before(el('new', 3, true)); sc.scrollTop = 1e6; }), 300); }
+  if (by === 'words') {
+    const s = el('status', 1), held = document.createElement('div'), r = el('reply', 2, true);
+    held.style.cssText = 'display:none'; held.id = 'ch-held';
+    put(A, held, s);
+    const seen = await C.watch(host, sc, async () => { for (let i = 0; i < 8; i++) { void change((m) => { if (s.isConnected) m.leave(s); if (i) r.insertAdjacentHTML('beforeend', C.make('w', 1).innerHTML); else held.before(r); }); await new Promise((x) => setTimeout(x, 60)); } }, 900);
+    held.remove();
+    return { ...seen, end: seen.end.filter((x) => x !== 'held'), styled: 0 };
+  }
   if (by === 'moves' || by === 'lifted') { const c = el('card', 5, true); put(c, A, B); return C.watch(host, sc, () => change(() => { host.append(c); }, by === 'lifted' ? { lift: [c] } : {}), 300); }
   if (by === 'swap') { const c = el('card', 5, true); put(A, c, B); return C.watch(host, sc, () => change((m) => { m.leave(c); B.before(el('receipt', 1)); }), 300); }
   if (by === 'grows') { put(A, B); return C.watch(host, sc, () => change(() => { A.insertAdjacentHTML('beforeend', C.make('x', 6).innerHTML); }), 300); }
