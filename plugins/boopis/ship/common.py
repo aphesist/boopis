@@ -1,5 +1,3 @@
-"""Pieces every stage of a ship shares: the ledger write that can undo the ship, the viewer event, small readers."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -13,12 +11,11 @@ from ..session import Runtime, SessionState
 from ..util.log import get_logger
 
 log = get_logger("ship")
-MAX_TEXT = 1_000_000  # bytes read per file for line counts
+MAX_TEXT = 1_000_000
 T_VALIDATE, T_APPLY, T_RESTORE, T_DISCARD = 60.0, 120.0, 120.0, 30.0
 
 
-class Abort(Exception):
-    """The ship cannot stand (a ledger write failed): restore and report."""
+class Abort(Exception): ...
 
 
 def read_text(path: Path) -> str:
@@ -44,7 +41,6 @@ def emit(rt: Runtime, state: SessionState, payload: Mapping[str, Any]) -> None:
 
 
 def effective_protected(state: SessionState) -> list[str]:
-    """The shared default globs, plus the project's: always sent to hx as an explicit list."""
     project = state.project.settings.protected if state.project else ()
     return [*load_defaults().protected_defaults, *project]
 

@@ -1,10 +1,3 @@
-"""The ``ship`` tool's edits: what the model writes, as hx-v1's typed ``Edit`` values.
-
-The model writes flat objects (``{op, path, old, new}``); problems are collected and reported all
-at once, as a tool outcome, before anything is sent to hx. ``old_string`` and ``new_string`` are
-accepted for ``old`` and ``new`` because Hermes's own ``patch`` tool teaches models those names.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -68,7 +61,6 @@ def _one(index: int, item: object) -> tuple[Edit | None, list[str]]:
 
 
 def parse_edits(raw: object) -> tuple[list[Edit], list[str]]:
-    """The edits and, when any is malformed, every problem found (then the edits are not to be used)."""
     if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)) or not raw:
         return [], ["edits: expected a non-empty list of edits"]
     items: Sequence[object] = raw

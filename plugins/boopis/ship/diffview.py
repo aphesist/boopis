@@ -1,9 +1,3 @@
-"""A unified git diff as data the UI draws: files, hunks and their lines, with line counts.
-
-Pure: the text in, plain dicts out. ``ship.checkpoint.diff_between`` produces the text. Bounded on every axis
-(files, lines per file, bytes), because a ship can touch a generated file of any size; what was cut says so.
-"""
-
 from __future__ import annotations
 
 import re
@@ -16,11 +10,6 @@ _HEADER = re.compile(r"^diff --git a/(?P<a>.*) b/(?P<b>.*)$")
 
 
 def parse_unified(text: str) -> dict[str, Any]:
-    """``{files: [{path, status, add, del, binary, truncated, hunks: [{header, lines}]}], truncated}``.
-
-    A hunk line keeps its first character (``' '``, ``'+'`` or ``'-'``). ``\\ No newline at end of file`` markers
-    are dropped. ``status`` is ``added``, ``deleted`` or ``modified`` (renames are off: the diff is taken without them).
-    """
     files: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
     hunk: dict[str, Any] | None = None
@@ -67,6 +56,6 @@ def _add_line(file: dict[str, Any], hunk: dict[str, Any], raw: str) -> None:
         file["del"] += 1
     shown = sum(len(h["lines"]) for h in file["hunks"])
     if shown >= MAX_LINES_PER_FILE:
-        file["truncated"] = True  # the counts above stay right; only the text stops
+        file["truncated"] = True
         return
     hunk["lines"].append(raw if len(raw) <= MAX_LINE_CHARS else raw[:MAX_LINE_CHARS])

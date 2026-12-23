@@ -1,5 +1,3 @@
-"""A ship after the write: the ledger, the gate, then keep (a checkpoint) or restore (every byte and mode back)."""
-
 from __future__ import annotations
 
 import hashlib
@@ -23,7 +21,6 @@ from .evidence import unchanged_files_named
 
 
 def chain_base(state: SessionState) -> str | None:
-    """Where this session's checkpoint chain starts when it continues another in the same folder."""
     link = state.continued
     if link is None or link.get("cwd") != state.cwd:
         return None
@@ -73,7 +70,7 @@ def after_apply(
             reason = f"the gate could not run: {exc.message}"
         else:
             reason = f"the gate could not run: {type(exc).__name__}: {exc}"
-        if worker is not None:  # no verdict was written, so the attempt is closed as a block by the cascade
+        if worker is not None:
             worker.failure = attempt_mod.failure_of(worker, "T0.gate", reason, "", "", {})
         return _restore(rt, state, client, ref, applied, reason, None, task_id)
     if worker is not None:
@@ -88,8 +85,6 @@ def after_apply(
 def _worker_failure(
     worker: WorkerLink, run: gate_mod.GateRun, original: Mapping[str, str], root: Path, applied: ApplyResult
 ) -> Any:
-    """What the next tier is told about this block. The diff is made now: the files are still as the ship wrote them,
-    and the restore that follows puts the originals back."""
     blocker = run.blocked_by
     current = {f.path: ("" if f.deleted else read_text(root / f.path)) for f in applied.files}
     before = {f.path: original.get(f.path, "") for f in applied.files if not f.created}
@@ -121,7 +116,7 @@ def _gate_andrecord(
 ) -> gate_mod.GateRun | None:
     actor = worker.actor if worker is not None else state.actor()
     ship_id = applied.journal_id
-    if worker is None:  # a plain ship is its own one-attempt task; a worker's task was created by dispatch
+    if worker is None:
         title = f"ship {', '.join(f.path for f in applied.files)}"[:200]
         scope = list(allowed) if allowed else ["**"]
         record(
@@ -170,7 +165,6 @@ def _gate_andrecord(
 
 
 def _announce_gate(rt: Runtime, state: SessionState, worker: WorkerLink) -> None:
-    """``cascade.updated`` with status ``gate``: a worker's ship is at the project's gate."""
     from ..governance.lifecycle import announce
 
     found = rt.cascades.find(worker.task_id)
@@ -240,9 +234,6 @@ def _keep(
 
 
 def _switch_off_hooks(rt: Runtime, state: SessionState, root: Path, applied: ApplyResult) -> list[str]:
-    """A kept ship that touched a file the project's trusted hooks load (or one of their scripts) switches those hooks
-    off and asks the user, in a ``permission`` form, to trust them again (``compat.rearm``). Returns the warnings for
-    the ship's answer. If it cannot tell, it fails closed: every hook approval of the project is withdrawn."""
     paths = [str(root / f.path) for f in applied.files]
     try:
         from ..compat.rearm import effect, form_text, suspend

@@ -1,10 +1,3 @@
-"""Crash recovery: on plugin start, ``txn.recover`` for each journal directory of the profile.
-
-Journals live in ``<profile home>/boopis/journals/<session>/``. A ship interrupted by a crash
-leaves its journal behind; ``txn.recover`` rolls interrupted transactions back, and each one is
-written to its session's ledger as ``ship.restored`` so the record matches the disk.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -28,8 +21,6 @@ def journal_dir(home: Path, session_stem: str) -> Path:
 
 
 def recover_all(client: HxClient, home: Path, ledger_for: Any) -> dict[str, RecoverResult]:
-    """Recover every session's journal directory. ``ledger_for(stem) -> SessionLedger`` finds the ledger
-    that gets a ``ship.restored`` per rolled-back transaction. Returns the results by session stem."""
     root = journals_root(home)
     results: dict[str, RecoverResult] = {}
     if not root.is_dir():

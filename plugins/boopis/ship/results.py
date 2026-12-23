@@ -1,9 +1,3 @@
-"""What ``ship`` tells the model: compact JSON outcomes, never an exception.
-
-A *tool outcome* (an edit did not match, the gate failed) is a normal result with a ``status``. An
-*infrastructure failure* (hx is gone, the ledger cannot be written) is ``{"error", "code"}``.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence

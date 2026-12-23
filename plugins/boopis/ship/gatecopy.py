@@ -1,19 +1,3 @@
-"""The gate's copy of the workspace: writable, free of secrets, with the installed dependencies linked in read-only.
-
-The test command is code the agent may have just written, so it sees a **copy** of the post-apply tree and never the
-real workspace (which is not mounted at all: Landlock cannot hide a file inside a directory it grants). The copy:
-
-- leaves out every secret file (``secrets.SecretRules``: ``.env*``, keys, credential files, ``.ssh``...), and ``.git``
-  unless the project's gate asked for it;
-- does not copy the project's dependency directories (``node_modules``, ``vendor``, a virtual environment, ...): each
-  becomes a **symlink to the real directory**, and the real directory (only it) is mounted read-only. The tests find
-  their installed dependencies, cannot change them, and a 300 MB ``node_modules`` is not copied on every ship;
-- leaves out build output a tool rebuilds (``target`` beside a ``Cargo.toml``) and caches.
-
-A link is only made when the directory is a real directory inside the workspace (a ``node_modules`` that is a symlink
-to ``~/.ssh`` is refused). Symlinks of the workspace are kept only when they are relative and stay inside it.
-"""
-
 from __future__ import annotations
 
 import json
@@ -34,23 +18,19 @@ DATA_FILE = Path(__file__).resolve().parent / "gate.json"
 
 @lru_cache(maxsize=1)
 def gate_data() -> Mapping[str, Any]:
-    """``ship/gate.json``: names of dependency directories, skipped directories, failure signatures."""
     return cast("Mapping[str, Any]", json.loads(DATA_FILE.read_text(encoding="utf-8")))
 
 
 @dataclass(frozen=True, slots=True)
 class GateTree:
-    """The copy and what it was built from."""
-
-    root: Path  # the copy: the command's working directory, writable
-    mounts: tuple[str, ...] = ()  # real directories mounted read-only (canonical paths)
-    linked: tuple[str, ...] = ()  # the copy's relative paths that are links to those
-    withheld: int = 0  # secret files and directories left out
-    git: bool = False  # ``.git`` is linked read-only (the project's gate asked for it)
+    root: Path
+    mounts: tuple[str, ...] = ()
+    linked: tuple[str, ...] = ()
+    withheld: int = 0
+    git: bool = False
     notes: tuple[str, ...] = field(default_factory=tuple)
 
     def has_dependencies(self, names: Sequence[str]) -> bool:
-        """Whether a linked directory at the workspace root has one of these names."""
         return any(name in self.linked for name in names)
 
 
@@ -71,9 +51,6 @@ def _inside(real: str, root: str) -> bool:
 
 
 def _link_target_ok(path: str, rel: str, rules: SecretRules) -> bool:
-    """Whether the workspace symlink at ``path`` may be copied as a link: relative, staying inside the workspace, and
-    not pointing at a secret. (An absolute link would point at the real workspace or elsewhere: the sandbox denies it
-    anyway, and a dangling link helps nobody.)"""
     try:
         target = os.readlink(path)
     except OSError:
@@ -90,7 +67,6 @@ def _link_target_ok(path: str, rel: str, rules: SecretRules) -> bool:
 
 
 def build_copy(workspace: Path, dest: Path, *, git: bool = False, rules: SecretRules | None = None) -> GateTree:
-    """Copy ``workspace`` (the post-apply tree) to ``dest`` as described in the module docstring."""
     rules = rules or load_rules()
     data = gate_data()
     dependency = _dependency_rules()
@@ -151,7 +127,7 @@ def build_copy(workspace: Path, dest: Path, *, git: bool = False, rules: SecretR
                 if entry.name in skip:
                     continue
                 if entry.name in dependency and _has_marker(src, dependency[entry.name]):
-                    link_dependency(src, rel)  # one that cannot be linked is left out, never copied
+                    link_dependency(src, rel)
                     continue
                 required_beside = build_output.get(entry.name)
                 if required_beside is not None and os.path.isfile(os.path.join(src_dir, required_beside)):
@@ -161,8 +137,8 @@ def build_copy(workspace: Path, dest: Path, *, git: bool = False, rules: SecretR
                 walk(src, rel)
                 continue
             if not entry.is_file(follow_symlinks=False):
-                continue  # sockets, FIFOs, devices
-            if entry.name == ".git" or rules.withheld_file(rel):  # a ``.git`` file is a worktree's pointer elsewhere
+                continue
+            if entry.name == ".git" or rules.withheld_file(rel):
                 withheld += 1
                 continue
             try:

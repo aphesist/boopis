@@ -1,10 +1,3 @@
-"""Reading a failing gate's output: which files does it point at that this ship did not change?
-
-A failure in a file the model did not touch is usually a dependency or a pre-existing break, and
-the model should say so rather than chase it. The scan is a heuristic over the output tail: path-like
-tokens that name an existing file under the workspace.
-"""
-
 from __future__ import annotations
 
 import re
@@ -17,8 +10,6 @@ _TOKEN = re.compile(r"(?<![\w./-])((?:[\w.@+-]+/)*[\w.@+-]+\.[A-Za-z0-9]{1,8})(?
 
 
 def unchanged_files_named(output: str, root: Path, changed: Collection[str]) -> list[str]:
-    """Workspace-relative files named in ``output`` that exist and are not in ``changed``, in order of
-    first mention, at most ``MAX_NAMED``."""
     text = output.replace(_PLACEHOLDER, "")
     seen: dict[str, None] = {}
     changed_set = {c.replace("\\", "/") for c in changed}

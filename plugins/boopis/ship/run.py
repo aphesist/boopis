@@ -1,24 +1,3 @@
-"""One ``ship`` call, up to the write: validate, journal and apply. ``finish`` runs the gate and keeps or restores.
-
-Order, and why (docs/ARCHITECTURE.md section 7):
-
-1. ``txn.validate``: every edit is checked in memory; a miss writes nothing and returns the closest
-   match. Protected paths and scope are enforced by hx with the explicit effective lists (the
-   shared defaults plus the project's, and the lane's ``allowed`` scope when there is one).
-2. protected files are hashed (the gate binds to these hashes), then ``txn.apply`` journals the
-   originals and writes atomically.
-3. ``finish``: the ledger gets ``task.created``, ``task.claimed``, ``ship.applied``, ``task.submitted``;
-   the gate runs on a temp copy and ``gate.decided`` is written; a pass discards the journal and commits a
-   checkpoint, a fail (or a gate that cannot run) restores every byte and mode and writes ``ship.restored``.
-
-A ledger that cannot be written restores the workspace: a ship with no record does not stand.
-
-A *worker* of the governed cascade (``worker`` is its link) ships into the task ``dispatch`` already created: it writes
-no ``task.created``/``task.claimed`` of its own, its events carry the worker's actor, the attempt and the tier, and
-the scope is the brief's. Whatever the gate decides, or hx refuses before writing for scope, ends the attempt
-(``attempt``), and a block keeps the rejected change as a diff for the next tier, taken just before the restore.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -50,7 +29,6 @@ from .sandboxrun import UNAVAILABLE_HINT, sandbox_problem
 def run_ship(
     rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: WorkerLink | None = None
 ) -> dict[str, Any]:
-    """Run one ship. Never raises: every failure is a result."""
     try:
         result = _run(rt, state, args, worker)
         if result.get("status") in ("aborted_before_write", "blocked"):
@@ -97,7 +75,7 @@ def _run(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: Work
     except ValueError as exc:
         return out.refused(f"the gate command cannot be used: {exc}. Nothing was written.")
     if gate_on and argv is not None and not state.settings.gate.allow_unsandboxed:
-        problem = sandbox_problem(client)  # decided before anything is written, so a ship is not undone for it
+        problem = sandbox_problem(client)
         if problem:
             return out.refused(f"the gate cannot run: {problem}. {UNAVAILABLE_HINT} Nothing was written.")
     protected = effective_protected(state)
@@ -151,7 +129,7 @@ def _before_write(
 
 
 def _rollback_best_effort(client: HxClient, journals: Path, root: Path) -> None:
-    try:  # the root this ship wrote to: a journal of another workspace in the directory is left alone
+    try:
         client.request("txn.recover", RecoverParams(journal_dir=str(journals), root=str(root)).to_wire(), timeout=60)
     except BoopisError:
         log.error("rollback after an apply timeout failed", exc_info=True)

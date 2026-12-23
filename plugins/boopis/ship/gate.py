@@ -1,28 +1,3 @@
-"""The ship gate: contraprova's gate logic, run on a temp copy of the workspace.
-
-The pieces are contraprova's own (``gates.scope_gate``, ``run_test_gate``, ``required_tiers``,
-``review_gate``, ``decision_payload``; the vendored copy), composed here because a ship has already
-written the workspace under a journal: the tests run on a copy of the post-apply tree, so deleted
-files are simply absent from it, and the scope check sees the deleted paths too.
-
-What the gate checks, in order:
-
-1. ``T0.scope``: the touched paths are inside the allowed scope (when governed), none is protected,
-   and every protected file's sha256, taken before the ship, still matches (the hash binding);
-2. ``T0.visible_tests``: the project's pinned gate command, from trusted project settings, as an
-   argument vector (never a shell string), with a timeout, on a temp copy; its output tail is
-   evidence;
-3. ``T2.review``: only when the blast radius asks for it. No reviewer exists yet, so it is recorded
-   as skipped, never as passed silently.
-
-The test command is code the agent may have written, so it runs through ``hx sandbox.run`` (``sandboxrun``): on a copy
-of the workspace that holds no secret file (``gatecopy``), writable, with the project's installed dependencies linked
-read-only; the real workspace not mounted; the network off; an allowlisted environment; the output redacted. A
-sandbox that is not there blocks the gate (fail closed); ``gate.allow_unsandboxed`` is the user's explicit way past,
-and the result then says ``enforcement: unsandboxed:user_choice``. Every result names how the command was confined
-(``sandboxed`` when hx enforced every dimension, ``degraded:<dimensions>``, or ``none`` when no command ran).
-"""
-
 from __future__ import annotations
 
 import shlex
@@ -41,12 +16,10 @@ _interfaces: Any = _vendor.load("interfaces")
 Submission: Any = _vendor.load("interfaces").Submission
 GateResult: Any = _interfaces.GateResult
 
-ENFORCEMENT = NOT_RUN  # a verdict reached before (or without) the test command: nothing ran, nothing was confined
+ENFORCEMENT = NOT_RUN
 
 
 def fnmatch_variants(globs: Sequence[str]) -> tuple[str, ...]:
-    """hx-style protected globs as the ``fnmatch`` patterns contraprova's contracts use (``*`` there
-    crosses ``/``): ``**/x`` also matches ``x`` at the root, ``dir/**`` becomes ``dir/*``."""
     out: list[str] = []
     for glob in globs:
         pat = glob.removeprefix("./")
@@ -62,7 +35,6 @@ def fnmatch_variants(globs: Sequence[str]) -> tuple[str, ...]:
 
 
 def parse_command(command: str, *, posix: bool = True) -> list[str]:
-    """The gate command as an argument vector. Raises ValueError if it cannot be split."""
     argv = shlex.split(command, posix=posix)
     if not argv:
         raise ValueError("the gate command is empty")
@@ -71,18 +43,15 @@ def parse_command(command: str, *, posix: bool = True) -> list[str]:
 
 @dataclass(frozen=True, slots=True)
 class GateRunner:
-    """How the project's test command is run: through this hx client's sandbox, or (``allow_unsandboxed``, the user's
-    explicit choice) without it when there is none. No client and no choice means the gate cannot run."""
-
     client: HxClient | None
     allow_unsandboxed: bool = False
-    git_metadata: bool = False  # link ``.git`` read-only into the copy (the project's ``gate.git`` setting)
+    git_metadata: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class GateRun:
-    results: list[Any]  # contraprova GateResult values
-    payload: dict[str, Any]  # the gate.decided payload
+    results: list[Any]
+    payload: dict[str, Any]
 
     @property
     def passed(self) -> bool:
@@ -95,7 +64,6 @@ class GateRun:
 
 
 def protected_hashes(workspace: Path, protected: Sequence[str], task_id: str) -> dict[str, str]:
-    """sha256 of every protected file in the workspace now: take this before the ship writes."""
     return cp_gates.hash_protected_files(workspace, _contract(task_id, None, protected))
 
 
@@ -125,11 +93,6 @@ def run_gate(
     timeout: float,
     runner: GateRunner,
 ) -> GateRun:
-    """Run the tiers this ship's blast radius needs, stopping at the first block.
-
-    ``touched`` maps every touched path (deleted ones too) to its new text (``""`` for a deletion; used
-    for line counts only, never written). ``before_hashes`` come from ``protected_hashes`` before the ship.
-    """
     contract = _contract(task_id, allowed, protected)
     submission = Submission(task_id, dict(touched))
     current = cp_gates.hash_protected_files(workspace, contract)
@@ -168,8 +131,6 @@ def run_gate(
 
 
 def _tests(workspace: Path, command: Sequence[str] | None, timeout: float, runner: GateRunner) -> tuple[Any, str]:
-    """The test tier: the command on a copy of the post-apply tree (no files are passed: the copy already holds it,
-    deletions included), sandboxed. Raises ``SandboxUnavailableError`` when it cannot run, so the ship is undone."""
     if command is None:
         return GateResult(
             cp_gates.T0_VISIBLE, "pass", "", {"tests": {"status": "not_configured", "command": None}}
@@ -186,7 +147,6 @@ def _tests(workspace: Path, command: Sequence[str] | None, timeout: float, runne
 
 
 def _verdict(ran: CommandRun, timeout: float) -> Any:
-    """contraprova's ``run_test_gate`` verdict for a finished command (its wording, so evidence reads the same)."""
     result = ran.result
     evidence: dict[str, Any] = {"tests": result.summary()}
     if ran.detail:
@@ -208,16 +168,12 @@ def _verdict(ran: CommandRun, timeout: float) -> Any:
 
 
 def blocked_payload(task_id: str, gate: str, reason: str, evidence: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """``gate.decided`` for a block the plugin itself reached without running the project's gate: a scope violation
-    hx refused before writing anything, or an attempt that never shipped. The gate name says which check it was."""
     payload = cp_gates.decision_payload(task_id, [GateResult(gate, "block", reason, dict(evidence or {}))])
     payload["enforcement"] = ENFORCEMENT
     return payload  # type: ignore[no-any-return]
 
 
 def scope_block_payload(task_id: str, paths: Sequence[str], protected: bool) -> dict[str, Any]:
-    """The scope gate's block for paths hx refused before writing (``hx.txn.scope_violation`` or ``protected_path``),
-    shaped like contraprova's own ``scope_gate`` evidence: the touched paths and one violation per path."""
     why = "protected" if protected else "out_of_scope"
     violations = [{"path": p, "reason": why} for p in paths]
     evidence = {
@@ -231,8 +187,6 @@ def scope_block_payload(task_id: str, paths: Sequence[str], protected: bool) -> 
 
 
 def disabled_payload(task_id: str) -> dict[str, Any]:
-    """``gate.decided`` for a session whose gate is switched off: a record that nothing was checked,
-    not a pass that never happened."""
     return {
         "task_id": task_id,
         "verdict": "pass",

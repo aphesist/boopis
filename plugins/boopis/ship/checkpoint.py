@@ -1,12 +1,3 @@
-"""Checkpoints: a commit per passing ship on ``refs/boopis/checkpoints/<session_id>``.
-
-Built with git plumbing only (docs/ARCHITECTURE.md section 7): the commit's tree is the previous
-checkpoint's tree (or HEAD's) with just this ship's files updated, assembled in a temporary index
-file. The repository's own index, working tree, branches and hooks are never touched: ``hash-object``
-runs with ``--no-filters`` (no clean filter from repository config), hooks are pointed at nowhere,
-and the identity is whatever the user's git config says. Rewind to any turn comes free.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -31,8 +22,7 @@ _log = get_logger("ship.checkpoint")
 _SHA = re.compile(r"^[0-9a-f]{40,64}$")
 
 
-class CheckpointError(Exception):
-    """Why no checkpoint was made. The ship itself is unaffected: its result says so."""
+class CheckpointError(Exception): ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,9 +32,7 @@ class Checkpoint:
 
 
 def checkpoint_ref(session_id: str) -> str:
-    """The ref of a session, with an id that is not ref-safe made safe (and tagged with its hash)."""
     stem = ledger_filename(session_id).removesuffix(".jsonl")
-    # git refuses "..", a leading dot, and ".lock" in a component: keep only characters that cannot form them
     safe = re.sub(r"[^A-Za-z0-9_-]", "_", stem)
     if safe != stem:
         safe = f"{safe[:80]}-{hashlib.sha256(session_id.encode()).hexdigest()[:12]}"
@@ -96,11 +84,6 @@ def _mode(path: Path) -> str:
 def commit_checkpoint(
     root: Path, session_id: str, files: Sequence[FileChange], message: str, base: str | None = None
 ) -> Checkpoint:
-    """Commit this ship's ``files`` (as they are in the working tree now) onto the session's checkpoint
-    chain. ``base`` is where a chain with no checkpoint yet starts instead of ``HEAD``: a session that continues
-    another in the same folder starts on that session's last checkpoint, so the two chains are one. Raises
-    ``CheckpointError`` when ``root`` is not a git work tree, git has no identity, or anything else fails; nothing
-    is left half-written."""
     try:
         _git(root, ["rev-parse", "--is-inside-work-tree"])
         top = Path(_git(root, ["rev-parse", "--show-toplevel"]))
@@ -146,30 +129,24 @@ def commit_checkpoint(
 
 
 def diff_between(root: Path, base: str, head: str) -> str:
-    """The unified diff of two commits of ``root``'s repository, text only: no colour, no external diff driver, no
-    rename detection, three lines of context. ``base`` and ``head`` are commit ids the ledger recorded; anything
-    else is refused before git sees it (an id that starts with ``-`` would be an option)."""
     if not (_SHA.match(base) and _SHA.match(head)):
         raise CheckpointError("a commit id is not a full hex id")
     return _git(
         root,
         ["diff", "--no-color", "--no-ext-diff", "--no-renames", "--no-textconv", "-U3", base, head, "--"],
-        strip=False,  # a trailing blank context line is a line of the diff
+        strip=False,
     )
 
 
 def run_git(root: Path, args: Sequence[str], *, strip: bool = True) -> str:
-    """``git`` with this module's hardening (no hooks, no fsmonitor, no prompts, no system config), for the rewind."""
     return _git(root, args, strip=strip)
 
 
 def rev_of(root: Path, name: str) -> str | None:
-    """The commit ``name`` resolves to in ``root``'s repository, None when it does not."""
     return _rev(root, name)
 
 
 def parent_of(root: Path, commit: str) -> str | None:
-    """The first parent of a recorded commit (the previous checkpoint, or the HEAD the first one was made on)."""
     if not _SHA.match(commit):
         raise CheckpointError("a commit id is not a full hex id")
     return _rev(root, f"{commit}^")

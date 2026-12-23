@@ -1,23 +1,3 @@
-"""``checkpoint.rewind``: a journaled, ungated ship behind an isolation guard (ADR-0058,
-docs/specs/checkpoint-rewind.md).
-
-Rewind to ship S puts every file the session's ships changed after S back to how it was right after S (to the base,
-``ship_id: None``: how it was before the first kept ship). Files only: the conversation is not cut, and the model is
-told on its next turn (a ``<boopis-rewound>`` block on its user message). It is the person's act, never a tool and
-never a bot's verb: an RPC from an owner surface, confirmed in the client's dry-run sheet.
-
-It is a ship: the hx transaction (validate, journal, apply), ``ship.applied`` with ``kind: "rewind"``, a checkpoint of
-its own, so it is in ``checkpoint.list``, can be diffed, and can itself be rewound (its undo, and the redo that undo
-gives). It is not gated: a failing gate must never trap the person in a bad state, and no ``gate.decided`` is written
-because none ran. A ledger or checkpoint failure after the write restores the journal: a rewind that could not be
-undone does not stand.
-
-The guard: the folder is this session's own worktree (S1's records; none in S0), or nothing else changed it since the
-session's last change, proven by the ``folder_digest`` recorded on the head checkpoint and no other live session
-working there. Either way every path must still be as the session left it, checked by hx under its lock
-(``expect_sha256``). Every refusal writes nothing.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -45,8 +25,6 @@ NEEDS = "Rewinding files needs this session's own worktree, or no other changes 
 
 
 class Refused(Exception):
-    """A rewind that does not run, with the words the person reads and the isolation verdict."""
-
     def __init__(self, why: str, isolation: str = "refused") -> None:
         super().__init__(why)
         self.why = why
@@ -54,7 +32,6 @@ class Refused(Exception):
 
 
 def owned_worktree(session_id: str, folder: str) -> bool:
-    """Whether ``folder`` is this session's own worktree (S1's worktree records). No such record exists in S0."""
     del session_id, folder
     return False
 
@@ -65,8 +42,6 @@ def _named(paths: Sequence[str]) -> str:
 
 
 def kept_in_folder(rt: Runtime, state: SessionState) -> list[dict[str, Any]]:
-    """The kept ships of the session's thread (its continuation chain), oldest first, each with its ``session_id``,
-    its folder and its ``checkpoint.committed`` payload."""
     from ..rpc.checkpoints import checkpoints_of, folder_of
     from ..rpc.continuation import chain_of
 
@@ -80,8 +55,6 @@ def kept_in_folder(rt: Runtime, state: SessionState) -> list[dict[str, Any]]:
 
 
 def rewind_view(rt: Runtime, state: SessionState) -> dict[str, Any]:
-    """``describe``'s ``rewind`` for a session: whether the action can be offered at all (the guard itself runs in
-    the dry run, where it can name what it found). Unknown is ``ok: false`` with the reason."""
     if rt.hx_client() is None:
         return {"ok": False, "why": "the hx binary was not found, so nothing can be rewound"}
     if not state.cwd:
@@ -96,7 +69,6 @@ def rewind_view(rt: Runtime, state: SessionState) -> dict[str, Any]:
 
 
 def _blob(root: Path, commit: str, prefix: str, rel: str) -> tuple[str, bytes] | None:
-    """``(mode, bytes)`` of ``rel`` (relative to the folder) in ``commit``, None when absent."""
     listed = run_git(root, ["ls-tree", "-z", "--full-tree", commit, "--", prefix + rel], strip=False)
     item = listed.split("\0")[0]
     if not item:
@@ -126,7 +98,6 @@ def _bytes(root: Path, sha: str) -> bytes:
 
 
 def _guard(rt: Runtime, state: SessionState, root: Path, head: Mapping[str, Any]) -> str:
-    """The isolation verdict, or ``Refused``."""
     for other in rt.live_states():
         if other is state or other.cwd != state.cwd:
             continue
@@ -152,8 +123,6 @@ def _guard(rt: Runtime, state: SessionState, root: Path, head: Mapping[str, Any]
 def rewind(
     rt: Runtime, state: SessionState, ship_id: str | None, *, dry_run: bool = False, expect_head: str | None = None
 ) -> dict[str, Any]:
-    """Run (or plan) a rewind. Returns the result shape of docs/specs/checkpoint-rewind.md section 3; a refusal is
-    ``status: refused`` with ``why``, never an exception, and writes nothing."""
     try:
         return _rewind(rt, state, ship_id, dry_run, expect_head)
     except Refused as exc:
@@ -348,8 +317,6 @@ def _tree(root: Path, commit: str) -> str | None:
 
 
 def _notice(state: SessionState, root: Path, rewind_to: str, result: Mapping[str, Any]) -> None:
-    """Arm the model's notice for its next turn: one block naming the final state; a rewind back to what the model
-    last saw (an undo before any turn) cancels it."""
     notice = state.rewound
     base = notice["base"] if notice else result["from_commit"]
     try:
