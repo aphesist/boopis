@@ -3,8 +3,7 @@
 Every piece of UI that more than one place draws is one component of the **v7 kit** (`v7/`, one folder per component: its view and
 contract, behaviour, CSS, stories and tests). Its rules are `docs/kit/RULES.md`, its words `docs/kit/TERMS.md`, where state lives
 `docs/kit/STATE.md`; `pnpm kit:docs` writes its article from the folders. The live catalogue is the **UI lab** (`pnpm lab`,
-`docs/UI-LAB.md`). The v6 library that stood here (`ui`, `html`, `components.css`) went at the repass's step 2b;
-`docs/design/v7/V6-LEFT.md` records what went and what was kept.
+`docs/UI-LAB.md`). The v6 library that stood here (`ui`, `html`, `components.css`) is gone.
 
 ## The package
 
