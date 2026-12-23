@@ -167,11 +167,11 @@ def strip_wrappers(
     return tuple(out)
 
 
-_SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
+SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
 
 
 def expand_shell_c(words: tuple[str, ...]) -> list[SimpleCommand] | None:
-    if not words or words[0] not in _SHELLS:
+    if not words or words[0] not in SHELLS:
         return []
     for k, word in enumerate(words[1:], start=1):
         if word.startswith("-") and "c" in word.lstrip("-") and not word.startswith("--"):

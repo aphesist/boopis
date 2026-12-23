@@ -351,6 +351,10 @@
     "context",
     "description"
   ],
+  "denied_read_shell_keys": [
+    "command",
+    "cmd"
+  ],
   "denied_read_script_keys": [
     "command",
     "cmd",

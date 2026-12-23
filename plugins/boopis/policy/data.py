@@ -32,6 +32,7 @@ class Defaults:
     governance_write_defaults: tuple[str, ...]
     denied_read_keys: frozenset[str]
     denied_read_text_keys: frozenset[str]
+    denied_read_shell_keys: frozenset[str]
     denied_read_script_keys: frozenset[str]
     command_wrappers: frozenset[str]
     safe_env: frozenset[str]
@@ -72,6 +73,7 @@ def load_defaults() -> Defaults:
         governance_write_defaults=tuple(raw["governance_write_paths"]),
         denied_read_keys=frozenset(raw["denied_read_path_keys"]),
         denied_read_text_keys=frozenset(raw["denied_read_text_keys"]),
+        denied_read_shell_keys=frozenset(raw["denied_read_shell_keys"]),
         denied_read_script_keys=frozenset(raw["denied_read_script_keys"]),
         command_wrappers=frozenset(raw["command_wrappers"]),
         safe_env=frozenset(raw["safe_env_assignments"]),

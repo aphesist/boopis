@@ -1,0 +1,303 @@
+from __future__ import annotations
+
+import re
+from collections.abc import Generator, Sequence
+from dataclasses import dataclass, field
+
+from .shellcmd import SHELLS
+
+HOLE = "_"
+MAX_DEPTH = 16
+MAX_CHOICES = 256
+_ENDS = ("&&", "||", "|&", ";;", ";", "|", "&", "\n")
+_HEREDOC = re.compile(r"<<(-?)[ \t]*(\\|'|\"|)([A-Za-z0-9_.+-]+)(?:'|\"|)")
+_KEYWORDS = frozenset(("then", "do", "else", "elif", "if", "while", "until", "!", "time", "command", "builtin", "exec"))
+_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\+?=")
+_DASH_C = re.compile(r"-[A-Za-z]*c[A-Za-z]*")
+_ANSI = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.DOTALL)
+_ANSI_ESCAPE = re.compile(r"\\(?:([0-7]{1,3})|(x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{1,4}|U[0-9A-Fa-f]{1,8})|(.))", re.DOTALL)
+_ANSI_LETTERS = {"a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
+_OPEN, _COMMA, _CLOSE = "\ue000", "\ue001", "\ue002"
+_BRACES = str.maketrans({"{": _OPEN, ",": _COMMA, "}": _CLOSE})
+_PLAIN = str.maketrans({_OPEN: "{", _COMMA: ",", _CLOSE: "}"})
+
+
+class TooDeep(Exception):
+    pass
+
+
+class TooManyChoices(Exception):
+    pass
+
+
+@dataclass(slots=True)
+class Command:
+    words: list[str] = field(default_factory=list)
+    inside: list[Reading] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class Reading:
+    commands: list[Command] = field(default_factory=list)
+    heredocs: list[str] = field(default_factory=list)
+
+
+def read(text: str, depth: int = 0) -> Reading:
+    return _Reader(text, depth).run()
+
+
+class _Reader:
+    def __init__(self, text: str, depth: int, start: int = 0, nested: bool = False) -> None:
+        if depth > MAX_DEPTH:
+            raise TooDeep
+        self.text = text
+        self.depth = depth
+        self.i = start
+        self.nested = nested
+        self.out = Reading()
+        self.now = Command()
+        self.word: list[str] | None = None
+        self.docs: list[tuple[str, bool, bool]] = []
+
+    def add(self, piece: str) -> None:
+        if self.word is None:
+            self.word = []
+        self.word.append(piece)
+
+    def end_word(self) -> None:
+        if self.word is not None:
+            self.now.words.append("".join(self.word))
+        self.word = None
+
+    def end_command(self) -> None:
+        self.end_word()
+        if self.now.words or self.now.inside:
+            self.out.commands.append(self.now)
+        self.now = Command()
+
+    def run(self) -> Reading:
+        text, n = self.text, len(self.text)
+        while self.i < n:
+            c = text[self.i]
+            if c in "`$<>" and self.substitution():
+                continue
+            if c == "$" and text.startswith("$'", self.i):
+                self.ansi()
+            elif c == "$" and text.startswith('$"', self.i):
+                self.i += 1
+            elif c == "\\":
+                if not text.startswith("\\\n", self.i):
+                    self.add(text[self.i + 1 : self.i + 2])
+                self.i += 2
+            elif c == "'":
+                end = text.find("'", self.i + 1)
+                end = n if end == -1 else end
+                self.add(text[self.i + 1 : end])
+                self.i = end + 1
+            elif c == '"':
+                self.quoted()
+            elif c in " \t":
+                self.end_word()
+                self.i += 1
+            elif c == "#" and self.word is None:
+                end = text.find("\n", self.i)
+                self.i = n if end == -1 else end
+            elif c in "<>":
+                self.redirection()
+            elif c == "(":
+                self.end_word()
+                self.now.inside.append(self.below(self.i + 1))
+            elif c == ")":
+                self.i += 1
+                if self.nested:
+                    break
+                self.end_command()
+            elif c in "{}" and self.word is None and text[self.i + 1 : self.i + 2] in ("", " ", "\t", "\n", ";", ")"):
+                self.end_command()
+                self.i += 1
+            else:
+                self.plain(c)
+        self.end_command()
+        return self.out
+
+    def plain(self, c: str) -> None:
+        end = next((o for o in _ENDS if self.text.startswith(o, self.i)), None)
+        if end is None:
+            self.add(c.translate(_BRACES))
+            self.i += 1
+            return
+        self.end_command()
+        self.i += len(end)
+        if end == "\n":
+            for name, tabs, literal in self.docs:
+                body = self.body(name, tabs)
+                self.out.heredocs.append(body)
+                if not literal:
+                    self.out.commands.append(Command(inside=self.holes(body)))
+            self.docs = []
+
+    def below(self, start: int) -> Reading:
+        inner = _Reader(self.text, self.depth + 1, start, nested=True)
+        found = inner.run()
+        self.i = inner.i
+        return found
+
+    def substitution(self) -> bool:
+        text, i = self.text, self.i
+        if text[i] == "`":
+            j = i + 1
+            while j < len(text) and text[j] != "`":
+                j += 2 if text[j] == "\\" else 1
+            self.now.inside.append(read(re.sub(r"\\([`$\\])", r"\1", text[i + 1 : j]), self.depth + 1))
+            self.i = j + 1
+        elif not text.startswith(("$(", "<(", ">("), i):
+            return False
+        elif text.startswith("$((", i) and (end := self.arithmetic(i + 3)):
+            self.now.inside += self.holes(text[i + 3 : end])
+            self.i = end + 2
+        else:
+            self.now.inside.append(self.below(i + 2))
+        self.add(HOLE)
+        return True
+
+    def arithmetic(self, i: int) -> int:
+        depth = 0
+        while i < len(self.text) and self.text[i] != "\n":
+            if self.text[i] == "(":
+                depth += 1
+            elif self.text[i] == ")":
+                if depth == 0:
+                    return i if self.text.startswith("))", i) else 0
+                depth -= 1
+            i += 1
+        return 0
+
+    def holes(self, text: str) -> list[Reading]:
+        inner = _Reader(text, self.depth + 1)
+        while inner.i < len(text):
+            if text[inner.i] == "\\":
+                inner.i += 2
+            elif not (text[inner.i] in "`$" and inner.substitution()):
+                inner.i += 1
+        return inner.now.inside
+
+    def quoted(self) -> None:
+        text, n = self.text, len(self.text)
+        self.add("")
+        self.i += 1
+        while self.i < n and text[self.i] != '"':
+            c = text[self.i]
+            if c in "`$" and self.substitution():
+                continue
+            if c == "\\" and text[self.i + 1 : self.i + 2] in ("$", "`", '"', "\\", "\n"):
+                self.add(text[self.i + 1].strip("\n"))
+                self.i += 2
+            else:
+                self.add(c)
+                self.i += 1
+        self.i += 1
+
+    def ansi(self) -> None:
+        found = _ANSI.match(self.text, self.i)
+        body = found.group(1) if found else self.text[self.i + 2 :]
+        self.add(_ANSI_ESCAPE.sub(_ansi_char, body))
+        self.i += len(found.group(0)) if found else len(self.text)
+
+    def redirection(self) -> None:
+        self.end_word()
+        doc = _HEREDOC.match(self.text, self.i)
+        if doc is not None:
+            self.docs.append((doc.group(3), bool(doc.group(1)), bool(doc.group(2))))
+            self.i = doc.end()
+            return
+        while self.i < len(self.text) and self.text[self.i] in "<>|&":
+            self.i += 1
+
+    def body(self, name: str, tabs: bool) -> str:
+        start = self.i
+        while self.i < len(self.text):
+            end = self.text.find("\n", self.i)
+            end = len(self.text) if end == -1 else end
+            line, begin = self.text[self.i : end], self.i
+            self.i = min(end + 1, len(self.text))
+            if (line.lstrip("\t") if tabs else line) == name:
+                return self.text[start:begin]
+        return self.text[start:]
+
+
+def _ansi_char(found: re.Match[str]) -> str:
+    octal, code, letter = found.groups()
+    if octal:
+        return chr(int(octal, 8) & 0xFF)
+    if code:
+        number = int(code[1:], 16)
+        return chr(number) if number < 0x110000 else ""
+    return _ANSI_LETTERS.get(letter, letter)
+
+
+def _name(word: str) -> str:
+    return word.rsplit("/", 1)[-1]
+
+
+def bare(words: Sequence[str]) -> Sequence[str]:
+    i = 0
+    while i < len(words) and (words[i] in _KEYWORDS or _ASSIGNMENT.match(words[i])):
+        i += 1
+    return words[i:]
+
+
+def runs_a_shell(words: Sequence[str]) -> bool:
+    return any(_name(word) in SHELLS for word in words)
+
+
+def scripts(words: Sequence[str]) -> Generator[str]:
+    for i, word in enumerate(words):
+        if _name(word) == "eval":
+            yield " ".join(words[i + 1 :])
+            return
+        if _name(word) in SHELLS:
+            for k in range(i + 1, len(words) - 1):
+                if _DASH_C.fullmatch(words[k]):
+                    yield next((w for w in words[k + 1 :] if not w.startswith("-")), "")
+                    return
+
+
+def choices(word: str) -> list[str]:
+    if _OPEN in word and _COMMA in word:
+        if word.count(_COMMA) > MAX_CHOICES or word.count(_OPEN) > MAX_CHOICES:
+            raise TooManyChoices
+        return [w.translate(_PLAIN) for w in _expand(word)]
+    return [word.translate(_PLAIN)]
+
+
+def _expand(word: str) -> list[str]:
+    parts = _brace_parts(word)
+    if parts is None:
+        return [word]
+    head, options, tail = parts
+    rest = _expand(tail)
+    out: list[str] = []
+    for option in options:
+        for inner in _expand(option):
+            out += [head + inner + end for end in rest]
+            if len(out) > MAX_CHOICES:
+                raise TooManyChoices
+    return out
+
+
+def _brace_parts(word: str) -> tuple[str, list[str], str] | None:
+    for start in (i for i, c in enumerate(word) if c == _OPEN):
+        depth, cuts = 0, [start]
+        for i in range(start, len(word)):
+            if word[i] == _OPEN:
+                depth += 1
+            elif word[i] == _COMMA and depth == 1:
+                cuts.append(i)
+            elif word[i] == _CLOSE:
+                depth -= 1
+                if depth == 0 and len(cuts) > 1:
+                    ends = [*cuts[1:], i]
+                    return word[:start], [word[a + 1 : b] for a, b in zip(cuts, ends, strict=True)], word[i + 1 :]
+                if depth == 0:
+                    break
+    return None

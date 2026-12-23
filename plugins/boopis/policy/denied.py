@@ -3,12 +3,12 @@ from __future__ import annotations
 import contextlib
 import os
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Generator, Iterator, Mapping, Sequence
 from typing import Any
 from urllib.parse import unquote
 
 from ..util.globs import compile_glob
-from . import shellcmd
+from . import shellcmd, shellread
 from .data import Defaults
 from .rules import ResolvedPath, path_spec_matches, paths_of, resolve_path
 from .types import Decision, SessionPolicy, ToolCall, block
@@ -31,18 +31,18 @@ _LONG_SCRIPT = (
     "this command or code is too long to check",
     "Send a shorter one, or keep long data in a project file and name the file.",
 )
-_LONG_VALUE = ("one of this call's arguments is too long to check", "Send a shorter one, or send it in parts.")
 _DEEP_VALUE = ("this call's arguments are nested too deeply to check", "Send them less deeply nested.")
+_DEEP_SCRIPT = ("this command has too many commands inside each other to check", "Run them one after the other.")
+_MANY_CHOICES = ("this command names too many files at once to check", "Name fewer files.")
 _NUL_VALUE = ("one of this call's arguments has a NUL character in a path", "Send the path without it.")
 _GLOB_CHARS = re.compile(r"[*?\[]")
 _ESCAPE = re.compile(r"([*?\[])")
 TOKENS = re.compile(r"[\s;|&<>()'\"`=,{}]+")
 MAX_STRING = 1024
 _MAX_SCRIPT = 100_000
-_MAX_VALUE = 100_000
 _MAX_DEPTH = 64
-_NAME_MAX = 255
-_GLOB_FREE = re.compile(r"\*\*/|\*|\[[^\]]*\]")
+_PATH_MAX = 4096
+_GROUP = re.compile(r"\[.[^\]]*\]", re.DOTALL)
 _JOURNAL_KEY = ("boopis", "journals", ".hx-journal-key")
 _RENDEZVOUS = ("boopis", "host-channel.json")
 _CLIENT_ENDPOINT = "client-endpoint"
@@ -116,7 +116,7 @@ class PathScan:
         self._root = session.cwd
         self._session = session
         self._defaults = defaults
-        self._seen: set[tuple[str, str, bool]] = set()
+        self._seen: set[tuple[str, str, bool, bool]] = set()
         self._places: tuple[str, ...] | None = None
 
     def _locations(self) -> tuple[str, ...]:
@@ -152,7 +152,7 @@ class PathScan:
         if key in d.denied_read_script_keys:
             if len(text) > _MAX_SCRIPT:
                 raise Unchecked(_LONG_SCRIPT)
-            return self._script(text)
+            return self._script(text) or (key in d.denied_read_shell_keys and self._shell(text))
         if key in d.denied_read_text_keys:
             return False
         if key in d.denied_read_keys:
@@ -166,9 +166,10 @@ class PathScan:
         text = raw.strip()
         if not text:
             return False
-        if (base, text, folder) in self._seen:
+        look = (base, text, folder, only_existing)
+        if look in self._seen:
             return False
-        self._seen.add((base, text, folder))
+        self._seen.add(look)
         if "\0" in text:
             raise Unchecked(_NUL_VALUE)
         if text.lower().startswith("file://"):
@@ -181,16 +182,26 @@ class PathScan:
     def _variant(self, text: str, *, folder: bool, base: str, only_existing: bool) -> bool:
         root = base or self._root
         text = os.path.expanduser(text)
-        if _GLOB_CHARS.search(text) and self._glob(text, root, folder=folder):
+        pattern = _GLOB_CHARS.search(text) and (not only_existing or self._may_match_a_place(text))
+        if pattern and self._glob(text, root, folder=folder):
             return True
-        if _names_no_file(text):
-            return False
-        if len(text) > _MAX_VALUE:
-            raise Unchecked(_LONG_VALUE)
+        if only_existing:
+            return any(self._hit(real) for real in self._existing(text, root))
         real = resolve_path(text, root).absolute
-        if only_existing and not os.path.lexists(real):
-            return False
         return self._hit(real) or (folder and self._ancestor(real))
+
+    def _may_match_a_place(self, text: str) -> bool:
+        names = text.split("/")
+        first = next(i for i, name in enumerate(names) if _GLOB_CHARS.search(name))
+        if len(os.path.normpath("/".join(names[:first]))) > _PATH_MAX:
+            return False
+        fixed = "".join(_GROUP.sub("?", n).replace("*", "") for n in names[first:] if n != ".")
+        return "\n" not in fixed and len(fixed) <= max(map(len, self._locations()), default=0)
+
+    def _existing(self, text: str, root: str) -> Iterator[str]:
+        for form in dict.fromkeys((text, os.path.normpath(text))):
+            with contextlib.suppress(OSError):
+                yield os.path.realpath(os.path.join(root or os.getcwd(), form), strict=True)
 
     def _glob(self, text: str, root: str, *, folder: bool) -> bool:
         if not folder and not text.startswith("/"):
@@ -202,16 +213,13 @@ class PathScan:
                 break
             head.append(segment)
         tail = "/".join(s for s in segments[len(head) :] if s not in ("", "."))
-        fixed = _GLOB_FREE.sub("", tail)
-        if "\n" in fixed or len(fixed) > max(map(len, self._locations()), default=0) or _names_no_file("/".join(head)):
-            return False
         base = "/" if head == [""] else resolve_path("/".join(head) or ".", root).absolute
-        selected = compile_glob(_ESCAPE.sub(r"[\1]", base.rstrip("/")) + "/" + tail, True)
         base_key = base.lower().rstrip("/")
-        for place in self._locations():
-            if (place == base_key or place.startswith(base_key + "/")) and selected.match(place.lstrip("/")):
-                return True
-        return False
+        places = [p for p in self._locations() if p == base_key or p.startswith(base_key + "/")]
+        if not places:
+            return False
+        selected = compile_glob(_ESCAPE.sub(r"[\1]", base.rstrip("/")) + "/" + tail, True)
+        return any(selected.match(place.lstrip("/")) for place in places)
 
     def _hit(self, real: str) -> bool:
         rel = _relative(real, self._root)
@@ -237,15 +245,43 @@ class PathScan:
                         return True
         return any(t and _pathlike(t) and self._path(t, folder=False) for t in TOKENS.split(text))
 
+    def _shell(self, text: str) -> bool:
+        cwd = resolve_path(".", self._root).absolute
+        try:
+            for word, base in self._words(shellread.read(text), cwd, 0):
+                for choice in shellread.choices(word):
+                    for piece in dict.fromkeys((choice, choice.partition("=")[2])):
+                        if piece and self._path(piece, folder=True, base=base):
+                            return True
+        except (shellread.TooDeep, RecursionError) as exc:
+            raise Unchecked(_DEEP_SCRIPT) from exc
+        except shellread.TooManyChoices as exc:
+            raise Unchecked(_MANY_CHOICES) from exc
+        return False
+
+    def _words(self, reading: shellread.Reading, cwd: str, depth: int) -> Generator[tuple[str, str], None, str]:
+        start = cwd
+        for command in reading.commands:
+            for inner in command.inside:
+                yield from self._words(inner, cwd, depth)
+            for word in command.words:
+                yield word, cwd
+            for script in shellread.scripts(command.words):
+                yield from self._words(shellread.read(script, depth + 1), cwd, depth + 1)
+            words = shellread.bare(command.words)
+            if words and words[0] in ("cd", "pushd"):
+                named = next((w for w in words[1:] if not w.startswith("-")), "~")
+                target = resolve_path(os.path.expandvars(os.path.expanduser(named)), cwd).absolute
+                if os.path.isdir(target):
+                    cwd = target
+        if any(shellread.runs_a_shell(c.words) for c in reading.commands):
+            for body in reading.heredocs:
+                yield from self._words(shellread.read(body, depth + 1), start, depth + 1)
+        return cwd
+
 
 def _pathlike(text: str) -> bool:
     return "/" in text or text.startswith(("~", "$", "."))
-
-
-def _names_no_file(text: str) -> bool:
-    if len(text) <= _NAME_MAX:
-        return False
-    return any(len(name) > _NAME_MAX for name in os.path.normpath(text).split("/"))
 
 
 def _relative(real: str, root: str) -> str | None:
