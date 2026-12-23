@@ -11,7 +11,8 @@ MAX_DEPTH = 16
 MAX_CHOICES = 256
 MAX_SUM = 1000
 _ENDS = ("&&", "||", "|&", ";;", ";", "|", "&", "\n")
-_HEREDOC = re.compile(r"<<(-?)[ \t]*(\\|'|\"|)([A-Za-z0-9_.+-]+)(?:'|\"|)")
+_DOC_STOPS = " \t\n;&|<>()"
+_DOC_QUOTED = re.compile(r"\$'((?:[^'\\\n]|\\.)*)'|\$?'([^'\n]*)'|\$?\"((?:[^\"\\\n]|\\.)*)\"|\\([^\n])")
 _KEYWORDS = frozenset(("then", "do", "else", "elif", "if", "while", "until", "!", "time", "command", "builtin", "exec"))
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\+?=")
 _DASH_C = re.compile(r"-[A-Za-z]*c[A-Za-z]*")
@@ -124,6 +125,8 @@ class _Reader:
                 self.i += 1
             else:
                 self.plain(c)
+        if self.docs:
+            raise Unclear
         self.end_command()
         return self.out
 
@@ -137,7 +140,7 @@ class _Reader:
         self.i += len(end)
         if end == "\n":
             for name, tabs, literal in self.docs:
-                body = self.body(name, tabs)
+                body = self.body(name, tabs, literal)
                 self.out.heredocs.append(body)
                 if not literal:
                     self.out.commands.append(Command(inside=self.holes(body)))
@@ -221,24 +224,59 @@ class _Reader:
 
     def redirection(self) -> None:
         self.end_word()
-        doc = _HEREDOC.match(self.text, self.i)
-        if doc is not None:
-            self.docs.append((doc.group(3), bool(doc.group(1)), bool(doc.group(2))))
-            self.i = doc.end()
+        if self.text.startswith("<<", self.i) and not self.text.startswith("<<<", self.i):
+            self.i += 2
+            tabs = self.text.startswith("-", self.i)
+            self.i += tabs
+            self.docs.append(self.end_of_doc(tabs))
             return
         while self.i < len(self.text) and self.text[self.i] in "<>|&":
             self.i += 1
 
-    def body(self, name: str, tabs: bool) -> str:
+    def end_of_doc(self, tabs: bool) -> tuple[str, bool, bool]:
+        text, n = self.text, len(self.text)
+        while self.i < n and text[self.i] in " \t":
+            self.i += 1
+        start, name, literal = self.i, "", False
+        while self.i < n and text[self.i] not in _DOC_STOPS:
+            c = text[self.i]
+            if c == "`" or text.startswith("$(", self.i):
+                raise Unclear
+            quoted = _DOC_QUOTED.match(text, self.i)
+            if quoted is None:
+                if c in "'\"\\":
+                    raise Unclear
+                name += c
+                self.i += 1
+                continue
+            literal = True
+            self.i = quoted.end()
+            ansi, single, double, one = quoted.groups()
+            if ansi is not None:
+                name += _ANSI_ESCAPE.sub(_ansi_char, ansi)
+            elif double is not None:
+                name += re.sub(r'\\([$`"\\])', r"\1", double)
+            else:
+                name += single if single is not None else one
+        if self.i == start or "\n" in name:
+            raise Unclear
+        return name, tabs, literal
+
+    def body(self, name: str, tabs: bool, literal: bool) -> str:
         start = self.i
         while self.i < len(self.text):
-            end = self.text.find("\n", self.i)
-            end = len(self.text) if end == -1 else end
-            line, begin = self.text[self.i : end], self.i
-            self.i = min(end + 1, len(self.text))
+            begin, line = self.i, ""
+            while True:
+                end = self.text.find("\n", self.i)
+                end = len(self.text) if end == -1 else end
+                line += self.text[self.i : end]
+                self.i = min(end + 1, len(self.text))
+                if literal or end == len(self.text) or (len(line) - len(line.rstrip("\\"))) % 2 == 0:
+                    break
+                line = line[:-1]
             if (line.lstrip("\t") if tabs else line) == name:
                 return self.text[start:begin]
-        return self.text[start:]
+        raise Unclear
 
 
 def _ansi_char(found: re.Match[str]) -> str:

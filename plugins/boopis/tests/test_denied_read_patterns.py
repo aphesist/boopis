@@ -123,7 +123,7 @@ def test_what_was_refused_before_is_refused_now(place: Path, data: st.DataObject
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 @quick
 @given(data=st.data())
-def test_a_file_the_shell_finds_is_refused_however_it_is_written(place: Path, data: st.DataObject) -> None:
+def test_a_file_the_shell_finds_is_refused_in_every_listed_spelling(place: Path, data: st.DataObject) -> None:
     path = data.draw(spelled_path(engine(place), shell=True))
     done = subprocess.run(
         ["bash", "-c", f"printf '%s\\0' {path}"], cwd=place, capture_output=True, check=False, stdin=subprocess.DEVNULL
@@ -280,3 +280,56 @@ def test_arithmetic_that_does_not_end_in_sight_is_refused_and_ordinary_arithmeti
         assert not refused(place, "terminal", {"command": command}), command
     assert refused(place, "terminal", {"command": f"((cd src; ls) && grep -r x {engine(place)})"})
     assert refused(place, "terminal", {"command": f"echo $((grep -r x {engine(place)}); (true))"})
+
+
+WORDS = (
+    ("EOF", "EOF"), ("'E!'", "E!"), ("E\"O\"F", "EOF"), ("'E F'", "E F"), ("\\E\\!", "E!"), ('"E$x"', "E$x"),
+    ("E!@%", "E!@%"), ("$'E\\x21'", "E!"), ("''", ""), ("é", "é"), ("{a,b}", "{a,b}"), ("a=b", "a=b"), ("E#F", "E#F"),
+    ("$x", "$x"), ("'a'\\''b'", "a'b"), ("[a]*", "[a]*"),
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("dash", ["", "-"])
+@pytest.mark.parametrize(("word", "end"), WORDS)
+def test_a_command_after_a_heredoc_is_read_whatever_ends_it(place: Path, word: str, end: str, dash: str) -> None:
+    tab = "\t" if dash else ""
+    head = f"cat <<{dash}{word}\nit's (\n{tab}{end}\n"
+    if shutil.which("bash"):
+        done = subprocess.run(
+            ["bash", "-c", head + "echo after"], cwd=place, capture_output=True, text=True, check=False
+        )
+        assert done.stdout.endswith("after\n") and done.stdout != "after\n", "bash ends it there too"
+    assert refused(place, "terminal", {"command": f"{head}grep -r x {engine(place)}"})
+    assert not refused(place, "terminal", {"command": f"{head}grep -r x src"})
+
+
+def test_a_heredoc_ends_where_a_broken_line_makes_the_end_word(place: Path) -> None:
+    head = "cat <<EOF\nx\nEO\\\nF\n"
+    if shutil.which("bash"):
+        done = subprocess.run(["bash", "-c", head + "echo after"], capture_output=True, text=True, check=False)
+        assert done.stdout == "x\nafter\n"
+    assert refused(place, "terminal", {"command": f"{head}grep -r x {engine(place)}\nEOF"})
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat <<EOF\nnever ended",
+        "cat <<EOF",
+        "cat << \nx\n",
+        "echo $(cat <<EOF)\nx\nEOF",
+        "cat <<$(echo EOF)\nx\n$(echo EOF)",
+        "cat <<'EOF\nx\nEOF",
+        "cat <<A <<B\nx\nB\nA",
+    ],
+)
+def test_a_heredoc_whose_end_is_not_found_is_refused(place: Path, command: str) -> None:
+    got = check(ToolCall("terminal", {"command": command}), session(place))
+    assert got.kind == "block" and "not clear where" in got.message
+
+
+def test_two_heredocs_and_a_string_given_to_a_command_are_read(place: Path) -> None:
+    two = "cat <<A - <<'B!' && {c}\none\nA\ntwo '\nB!\n{c}"
+    assert refused(place, "terminal", {"command": two.format(c=f"grep -r x {engine(place)}")})
+    assert not refused(place, "terminal", {"command": two.format(c="ls src")})
+    assert not refused(place, "terminal", {"command": "grep x <<< 'some text' && ls src"})
