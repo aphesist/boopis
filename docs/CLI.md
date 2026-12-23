@@ -164,8 +164,8 @@ the bot is made. The app's Bots page sets a bot's model through the same code (`
 its model is changed, and shows the same sentence when it refuses.
 
 **An alias stays an alias.** A provider that floats short names (the Claude subscription's `haiku`, `sonnet`, `opus` and
-`fable`) resolves them itself at every request, and each follows the newest model of its tier. The engine writes the id an
-alias names today (`claude-haiku-5-5[1m]`), so boopis writes the alias back as it was asked, through the engine's own
+`fable`) resolves them itself at every request, and each is the model the engine's subscription plugin gives it (`opus` is
+Claude Opus 5.5 until an engine update). The engine writes the id an alias names today (`claude-haiku-5-5[1m]`), so boopis writes the alias back as it was asked, through the engine's own
 `config set` in the bot's home: the bot then reads like the main profile, the team file and the app's picker, keeps
 following its tier, and a team file exported and applied again finds nothing to change. A provider that does not float the
 alias (an API key's) keeps the engine's id.

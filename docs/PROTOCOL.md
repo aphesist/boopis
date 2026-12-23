@@ -250,7 +250,7 @@ The shared schema of these events and the `mod.*` params is `apps/shared/data/mo
 
 ### Shared types (abridged; full definitions in the OpenRPC file)
 - `ModelRef {provider, id}`.
-- `Tier {name, model: ModelRef, effort: "none"|"low"|"medium"|"high"|"max", max_tokens?, retries}`.
+- `Tier {name, model: ModelRef, effort: "none"|"low"|"medium"|"high"|"xhigh"|"max", max_tokens?, retries}`.
 - `Usage {input_uncached, output, cache_read, cache_write, reasoning}`.
 - `Decision {key: "approach"|"scope"|"gate"|"ship_target"|"mode"|"tier"|"cost_cap", value, options[], source: "config"|"convention"|"model"|"user", span?: [start, end]}`.
 - `LedgerEvent` is contraprova's envelope (`docs/LEDGER.md`).
