@@ -68,7 +68,7 @@
     "apps/desktop/src-tauri/src/xai/tests.rs": 1043,
     "apps/desktop/src-tauri/tests/connectors_live.rs": 1002,
     "apps/desktop/src-tauri/tests/live_signins.rs": 777,
-    "apps/desktop/src-tauri/tests/setup_live.rs": 1043,
+    "apps/desktop/src-tauri/tests/setup_live.rs": 1039,
     "apps/desktop/ui/src/components/v7/composer/composer.test.ts": 719,
     "apps/desktop/ui/src/components/v7/composer/editing.ts": 418,
     "apps/desktop/ui/src/data/mock-provider.ts": 495,

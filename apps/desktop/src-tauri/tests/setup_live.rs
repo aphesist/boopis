@@ -2,12 +2,6 @@
 //! (`docs/FORMS.md`, ADR-0014). Skips cleanly unless `HX_E2E_HERMES_ENV` names the spike install, `python3` runs and an
 //! `hx` binary exists (`HX_BIN`, else `$CARGO_TARGET_DIR/debug/hx`). Never runs an installer; every process it starts
 //! (the fake model, the gateway) is stopped when the test ends.
-//!
-//! It proves, in order: the plugin is installed and enabled; the Hermes settings are set through Hermes's CLI, with no
-//! question; the provider key reaches the host's keychain (a map in this test) and never a file; the gateway the
-//! setup restarted loads the plugin; the plugin's secret source fetches the key through the host's real socket, so the
-//! fake model sees it in the `Authorization` header of a real model call; and a governed session works afterwards.
-
 #![allow(
     unsafe_code, // one `set_var` in the bundled test, with its SAFETY note
     clippy::expect_used,
@@ -16,11 +10,10 @@
     clippy::too_many_lines
 )] // a test: failing loudly is the point
 
-use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use boopis_host::commands::Json;
@@ -28,13 +21,18 @@ use boopis_host::config::Limits;
 use boopis_host::endpoint::EndpointConfig;
 use boopis_host::error::{Error, Result};
 use boopis_host::gateway::{FrameSink, Hub};
-use boopis_host::hermes::{Environment, Supervisor};
+use boopis_host::hermes::{Environment, GatewayOwner, Supervisor};
 use boopis_host::secrets::{Auth, PeerPolicy, SecretStore, channel};
 use boopis_host::setup::install::Bundle;
 use boopis_host::setup::ops::{CliOps, HermesOps};
-use boopis_host::setup::{Answer, Setup, StepState};
+use boopis_host::setup::{Answer, Setup, Status, StepState};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
+
+#[path = "setup_live/keychain.rs"]
+mod keychain;
+
+use keychain::Map;
 
 const WAIT: Duration = Duration::from_mins(2);
 const KEY: &str = "sk-setup-e2e-0123456789";
@@ -66,35 +64,6 @@ const AUX: &[&str] = &[
     "moa_reference",
     "moa_aggregator",
 ];
-
-/// The host's keychain, in memory (a test double that lives only here).
-#[derive(Default)]
-struct Map(Mutex<HashMap<(String, String), String>>);
-
-impl SecretStore for Map {
-    fn set(&self, service: &str, account: &str, value: &str) -> Result<()> {
-        self.0
-            .lock()
-            .unwrap()
-            .insert((service.into(), account.into()), value.into());
-        Ok(())
-    }
-    fn get(&self, service: &str, account: &str) -> Result<Option<String>> {
-        Ok(self
-            .0
-            .lock()
-            .unwrap()
-            .get(&(service.to_owned(), account.to_owned()))
-            .cloned())
-    }
-    fn delete(&self, service: &str, account: &str) -> Result<()> {
-        self.0
-            .lock()
-            .unwrap()
-            .remove(&(service.to_owned(), account.to_owned()));
-        Ok(())
-    }
-}
 
 struct Fake {
     child: Child,
@@ -190,6 +159,28 @@ fn hx_binary() -> Option<PathBuf> {
     let env = std::env::var_os("HX_BIN").map(PathBuf::from);
     let target = std::env::var_os("CARGO_TARGET_DIR").map(|t| PathBuf::from(t).join("debug/hx"));
     env.into_iter().chain(target).find(|p| p.is_file())
+}
+
+fn step<'a>(s: &'a Status, id: &str) -> (StepState, &'a str) {
+    let step = s.steps.iter().find(|x| x.id == id);
+    let step = step.unwrap_or_else(|| panic!("no step {id}: {:?}", s.steps));
+    (step.state, &step.detail)
+}
+
+async fn settings_in_place(ops: &CliOps) -> usize {
+    let mut there = 0;
+    for (key, want) in [
+        ("tools.tool_search.enabled", json!("off")),
+        ("delegation.backend", json!("boopis")),
+        (
+            "plugins.entries.boopis.allow_gateway_injection",
+            json!(true),
+        ),
+    ] {
+        let value = ops.config_get(key).await.unwrap();
+        there += usize::from(value == Some(want));
+    }
+    there
 }
 
 fn answer(form_id: &str, values: Value, secrets: Value) -> Answer {
@@ -507,20 +498,18 @@ async fn run_flow(install: Install) {
         "a fresh profile needs setup"
     );
 
-    // 1. The plugin and hx, then the three settings, applied as a step of their own with no form (ADR-0006 amended).
+    let early = plan.is_some();
+    let waiting = if early {
+        (StepState::Pending, "3 settings to change")
+    } else {
+        (StepState::Done, "3 settings changed")
+    };
     let s = setup.advance(None).await.unwrap();
     assert_eq!(s.steps[0].state, StepState::Done, "{:?}", s.steps);
-    assert!(
-        s.steps
-            .iter()
-            .any(|x| x.id == "config" && x.state == StepState::Done),
-        "{:?}",
-        s.steps
-    );
-    assert_ne!(
-        s.form.as_ref().map(|f| f.form_id.as_str()),
-        Some("setup.config")
-    );
+    assert_eq!(step(&s, "config"), waiting);
+    assert_eq!(settings_in_place(&ops).await, if early { 0 } else { 3 });
+    assert!(!s.done && s.receipt.is_none());
+    assert_eq!(s.form.as_ref().unwrap().form_id, "setup.ladder");
     assert!(hermes_home.join("plugins/boopis/plugin.yaml").is_file());
     assert!(
         !hermes_home.join("plugins/boopis/tests").exists(),
@@ -535,26 +524,8 @@ async fn run_flow(install: Install) {
         "enabled through Hermes"
     );
 
-    // 2. The settings were written by `hermes config set`. Then the model choice and the key.
     let s = setup.advance(None).await.unwrap();
-    assert_eq!(
-        ops.config_get("tools.tool_search.enabled")
-            .await
-            .unwrap()
-            .unwrap(),
-        json!("off")
-    );
-    assert_eq!(
-        ops.config_get("delegation.backend").await.unwrap().unwrap(),
-        json!("boopis")
-    );
-    assert_eq!(
-        ops.config_get("plugins.entries.boopis.allow_gateway_injection")
-            .await
-            .unwrap()
-            .unwrap(),
-        json!(true)
-    );
+    assert_eq!(step(&s, "config").0, waiting.0);
     assert_eq!(s.form.unwrap().form_id, "setup.ladder");
     let s = setup
         .advance(Some(answer(
@@ -564,10 +535,22 @@ async fn run_flow(install: Install) {
         )))
         .await
         .unwrap();
-    let cred = s.form.expect("a credential form for the missing key");
+    let cred = s
+        .form
+        .as_ref()
+        .expect("a credential form for the missing key");
     assert_eq!(
         (cred.form_id.as_str(), cred.sensitive),
         ("setup.credential.main", true)
+    );
+    assert_eq!(step(&s, "config"), (StepState::Done, "3 settings changed"));
+    assert_eq!(step(&s, "hx").0, StepState::Done);
+    assert_eq!(settings_in_place(&ops).await, 3);
+    let first_launch = ops.launched().await;
+    assert_eq!(
+        first_launch.is_some(),
+        early,
+        "started while the model was asked for"
     );
     let s = setup
         .advance(Some(answer(
@@ -580,6 +563,17 @@ async fn run_flow(install: Install) {
     assert!(s.done, "{:?}", s.steps);
     let receipt = s.receipt.unwrap();
     assert!(!receipt.lines.is_empty());
+    assert_eq!(settings_in_place(&ops).await, 3);
+    assert_eq!(ops.gateway_owner().await, GatewayOwner::ThisRun);
+    let launched = ops.launched().await;
+    if early {
+        assert!(launched > first_launch, "the key came after that start");
+        assert!(launched >= keychain.changed_at("boopis.provider.main"));
+        assert!(
+            ops.vouches().await.is_some(),
+            "the engine that runs started on what is there"
+        );
+    }
 
     // 3. The key is in the keychain and in no file.
     assert_eq!(
@@ -764,6 +758,8 @@ async fn run_flow(install: Install) {
     // 6. Running setup again changes nothing and asks nothing.
     let again = setup.advance(None).await.unwrap();
     assert!(again.done && again.form.is_none(), "{:?}", again.steps);
+    assert_eq!(step(&again, "config"), (StepState::Done, "already set"));
+    assert_eq!(ops.launched().await, launched, "no restart");
     assert!(!setup.check().await.unwrap().needed);
     if let Some(plan) = &plan {
         assert_eq!(

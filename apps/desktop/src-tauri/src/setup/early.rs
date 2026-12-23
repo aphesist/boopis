@@ -163,6 +163,9 @@ impl Setup {
             return true;
         }
         let writes = std::mem::take(&mut run.later);
+        let wanted = super::wanted();
+        let asked = |(key, _): &&(String, Value)| wanted.iter().any(|(k, ..)| k == key);
+        let changed = writes.iter().filter(asked).count();
         match self.ops.config_set_all(&writes).await {
             Ok(()) => {
                 let waits = |(key, _): &(String, _)| READ_WHEN_USED.contains(&key.as_str());
@@ -174,6 +177,9 @@ impl Setup {
                 for step in &mut run.steps {
                     if step.state == StepState::Pending {
                         step.state = StepState::Done;
+                        if step.id == "config" {
+                            step.detail = format!("{changed} settings changed");
+                        }
                     }
                 }
                 true

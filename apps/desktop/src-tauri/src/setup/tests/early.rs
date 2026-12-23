@@ -39,6 +39,10 @@ async fn asked(r: &Rig) -> super::super::Status {
     s
 }
 
+fn settings_line(s: &super::super::Status) -> &str {
+    &s.steps.iter().find(|x| x.id == "config").unwrap().detail
+}
+
 async fn choose(r: &Rig) -> super::super::Status {
     r.setup()
         .advance(Some(answer(
@@ -61,6 +65,7 @@ async fn the_engine_starts_once_while_the_model_is_asked_and_the_settings_are_in
         "not in yet, and not said to be"
     );
     assert_eq!(state_of(&s, "hx"), StepState::Pending);
+    assert_eq!(settings_line(&s), "3 settings to change");
     started(&r).await;
     assert_eq!(
         *r.fake.sets.lock().unwrap(),
@@ -71,6 +76,7 @@ async fn the_engine_starts_once_while_the_model_is_asked_and_the_settings_are_in
     let s = choose(&r).await;
     assert!(s.done, "{:?}", s.steps);
     assert_eq!(state_of(&s, "config"), StepState::Done);
+    assert_eq!(settings_line(&s), "3 settings changed");
     assert_eq!(state_of(&s, "hx"), StepState::Done);
     for (key, want) in [
         ("tools.tool_search.enabled", json!("off")),

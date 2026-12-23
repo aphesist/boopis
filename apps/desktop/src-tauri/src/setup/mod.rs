@@ -968,7 +968,7 @@ impl Setup {
             return run.done(id, title, "already set");
         }
         state.consent = Consent::Granted;
-        let line = format!("{} settings changed", diff.len());
+        let line = format!("{} settings to change", diff.len());
         run.later
             .extend(diff.into_iter().map(|line| (line.key, line.to)));
         run.push(id, title, StepState::Pending, line, None);
