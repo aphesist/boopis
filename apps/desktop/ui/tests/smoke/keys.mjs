@@ -187,7 +187,7 @@ export async function keyWalk(env) {
     await page.keyboard.type('zzqq'); await page.waitForTimeout(200);
     check('1', 'find: none found says "No matches"', (await ev(() => document.querySelector('#hx-view-session .k7-find__count')?.textContent)) === 'No matches');
     await press('Escape', 200);
-    const f3 = await ev(() => ({ bar: !!document.querySelector('#hx-view-session [data-kit~="FindBar"]'), inThread: !!document.activeElement?.closest('#hx-view-session [data-hx-turn]'), hl: typeof CSS !== 'undefined' && 'highlights' in CSS ? CSS.highlights.has('k7-find') : false }));
+    const f3 = await ev(() => ({ bar: !!document.querySelector('#hx-view-session [data-kit~="FindBar"]'), inThread: !!document.activeElement?.closest('#hx-view-session [data-hx-turn]'), hl: typeof CSS !== 'undefined' && 'highlights' in CSS ? !!CSS.highlights.get('k7-find')?.size : false }));
     check('1', 'find: esc closes it, the washes go, the focus is back in the thread', !f3.bar && f3.inThread && !f3.hl, f3);
   });
 

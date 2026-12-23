@@ -27,7 +27,7 @@ import { reportAttention, changed } from './state';
 import { surface } from '../mods/surfaces';
 import { answeredModel, syncDividers } from './attribution';
 import { resolvePaths, wireRefs } from '../chat/refs';
-import { Highlight, findRanges, highlights } from './find';
+import { findRanges, wash } from './find';
 import { REWIND_BASE, asV7, lineEl, rewindSheet, say, showSheet, v7Attrs, watchTyping } from './s0';
 import { later } from '../chat/compose';
 import type { RewindSheet } from './s0';
@@ -605,10 +605,7 @@ function openFind(): boolean {
   asV7(bar);
   const input = bar.querySelector('input') as HTMLInputElement, count = bar.querySelector('.k7-find__count') as HTMLElement;
   let hits: Range[] = [], at = -1;
-  const paint = (): void => {
-    const hl = highlights(), H = Highlight();
-    if (hl && H) { if (hits.length) hl.set('k7-find', new H(...hits)); else hl.delete('k7-find'); if (hits[at]) hl.set('k7-find-now', new H(hits[at] as Range)); else hl.delete('k7-find-now'); }
-  };
+  const paint = (): void => { wash('k7-find', hits); wash('k7-find-now', hits[at] ? [hits[at] as Range] : []); };
   const tell = (): void => { const q = input.value.trim(); count.textContent = !q ? '' : hits.length ? (at + 1) + ' of ' + hits.length : 'No matches'; count.toggleAttribute('data-none', !!q && !hits.length); };
   const go = (dir: number): void => {
     if (!hits.length) { tell(); paint(); return; }
@@ -630,7 +627,7 @@ function openFind(): boolean {
     if (b.dataset['find'] === 'close') closeFind(); else { go(b.dataset['find'] === 'prev' ? -1 : 1); input.focus(); }
   });
   bar.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); closeFind(); } });
-  FIND = { bar, clear: () => { const hl = highlights(); hl?.delete('k7-find'); hl?.delete('k7-find-now'); } };
+  FIND = { bar, clear: () => { wash('k7-find', []); wash('k7-find-now', []); } };
   VIEW.root.append(bar);
   input.focus();
   return true;
