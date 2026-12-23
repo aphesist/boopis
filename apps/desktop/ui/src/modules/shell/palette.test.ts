@@ -50,6 +50,14 @@ describe('the palette\'s commands and lists', () => {
   });
   afterEach(() => { closePalette(true); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+  it('offers nothing that does nothing: no dock to open with nothing waiting, no minimised dock, one theme command', () => {
+    mount(createMockProvider({ simulate: false }));
+    openPalette({}); type('> dock');
+    expect(rows()).not.toContain('Minimise the dock');
+    expect(rows()).not.toContain('Expand or collapse the dock');
+    type('theme');
+    expect(rows().filter((r) => r !== 'Appearance and theme')).toEqual(['Use the light theme']);
+  });
   it('offers the other theme by its name, and no third one', () => {
     mount(createMockProvider({ simulate: false }));
     openPalette({}); type('use theme');

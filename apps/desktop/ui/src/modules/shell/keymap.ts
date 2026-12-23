@@ -79,7 +79,6 @@ export const KEYGROUPS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [
   ['Dock', [
     ['Previous, next, first or last bot', 'left | right | home | end'],
     ['Open the grid on this bot', 'up'],
-    ['Minimise the dock', 'down'],
     ['Open or close the bot’s session', 'enter | space'],
     ['Open the bot\'s full chat in the Bots tab', 'mod+enter'],
     ['Move in the grid', 'left | right | up | down | home | end'],

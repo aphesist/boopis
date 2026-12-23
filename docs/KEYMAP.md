@@ -154,7 +154,6 @@ announces each orb or row by its name, the focus ring is the squircle ring, and 
 |---|---|---|
 | Bot row (at rest) | ← →, Home, End | Previous, next bot (and "+"), first, last. The focused orb shows its tooltip, and grows if "Grow bots on hover" is on |
 | | ↑ | Open the grid on the same bot |
-| | ↓ | Minimise the dock |
 | | Enter, Space | Open the bot's session in the dock: its last messages, its open card, a composer. Again closes it |
 | | mod+Enter | Open the bot's full chat in the Bots tab (bot selected); the same as a double-click |
 | Grid (expanded) | ← → ↑ ↓, Home, End | Move in 2D; ← → wrap by rows; ↓ from the last row goes back to the bot row (on the same bot) |

@@ -1,7 +1,7 @@
 /* The command palette: sessions, bots and commands. `>` limits to commands, `@` to bots. "Restore bot…" opens it again on the archived
    bots alone (the Bots tab's Archived group has the same action) and restores the one chosen. */
 import { emit } from '../../core/bus';
-import { callProvided, getDockApi, hasProvider } from '../../core/registry';
+import { callProvided, getDockApi, hasProvider, viewHasDetails } from '../../core/registry';
 import { setState, state, toggle } from '../../core/state';
 import { themeApi } from '../../styles/theme';
 import { kit, tooltip } from '@boopis/ui';
@@ -53,28 +53,25 @@ function paletteItems(): Item[] {
   cmd(state.left === 'open' ? 'Hide sidebar' : 'Show sidebar', 'mod+B', () => toggle('left'), ICON('sidebar-left'), 'sidebar left');
   if (state.left !== 'rail') cmd('Collapse the sidebar to a rail', '', () => setState({ left: 'rail' }), ICON('sidebar-left'), 'sidebar left rail');
   if (state.left !== 'closed') cmd('Hide the sidebar completely', 'mod+shift+B', () => setState({ left: 'closed' }), ICON('sidebar-left'), 'sidebar left close');
-  cmd(state.tab === 'bots' ? 'Show or hide bot settings' : state.right === 'open' ? 'Hide session details' : 'Show session details', 'mod+I', togglePanel, ICON('sidebar-right'), 'right panel sidebar context details inspector');
-  if (hasProvider('stop')) cmd('Stop the running turn', 'mod+.', () => callProvided('stop', { tab: state.tab, from: 'palette' }), ICON('stop'), 'cancel interrupt halt');
-  if (hasProvider('find')) cmd('Find in this conversation', 'mod+F', () => callProvided('find', { tab: state.tab, from: 'palette' }), ICON('search'), 'search text');
+  if (state.right === 'open' || viewHasDetails(state.tab)) cmd((state.right === 'open' ? 'Hide ' : 'Show ') + (state.tab === 'bots' ? 'bot' : 'session') + ' details', 'mod+I', togglePanel, ICON('sidebar-right'), 'right panel sidebar context details inspector');
+  if (hasProvider('stop')) cmd('Stop the running turn', 'mod+.', () => { if (!callProvided('stop', { tab: state.tab, from: 'palette' })) kit.notify('Nothing is running'); }, ICON('stop'), 'cancel interrupt halt');
+  if (hasProvider('find') && state.tab === 'session') cmd('Find in this conversation', 'mod+F', () => callProvided('find', { tab: state.tab, from: 'palette' }), ICON('search'), 'search text');
   cmd('Next thing that needs you', 'F8', () => nextAttention(1), ICON('forward'), 'attention blank approval waiting');
-  for (const [r, key] of [['list', 'L'], ['messages', 'M'], ['composer', 'I'], ['panel', 'P'], ['dock', 'D']] as Array<[RegionName, string]>) cmd('Focus the ' + REGION_NAME[r].toLowerCase(), 'mod+G ' + key, () => focusRegion(r), ICON('forward'), 'focus region go to keyboard');
+  for (const [r, key] of [['list', 'L'], ['messages', 'M'], ['composer', 'I'], ['panel', 'P'], ['dock', 'D']] as Array<[RegionName, string]>) if (r !== 'dock' || api?.state.shown) cmd('Focus the ' + REGION_NAME[r].toLowerCase(), 'mod+G ' + key, () => focusRegion(r), ICON('forward'), 'focus region go to keyboard');
   /* the parts of the session's details that have a place of their own (S40's Context row, the sections kept until Settings holds them),
      and the diff. Output is in the open work line and the tasks in the thread; the model menu says the ladder */
-  for (const [p, words] of [['Context', 'tokens window compact'], ['Connectors', 'mcp tools'], ['Environment', 'sandbox runtime'], ['Changes', 'diff files']] as Array<[string, string]>) {
+  if (state.tab === 'session' && viewHasDetails('session')) for (const [p, words] of [['Context', 'tokens window compact'], ['Connectors', 'mcp tools'], ['Environment', 'sandbox runtime'], ['Changes', 'diff files']] as Array<[string, string]>) {
     cmd('Open ' + p.toLowerCase(), '', () => openPanel(p.toLowerCase()), ICON('sidebar-right'), 'panel right details ' + words);
   }
   cmd(state.dock === 'on' ? 'Hide the dock' : 'Show the dock', 'mod+J', () => toggle('dock'), ICON('dock'), 'dock bottom');
-  cmd('Expand or collapse the dock', 'mod+shift+J', toggleDockExpand, ICON('dock'), 'dock bottom widgets');
-  if (api) cmd('Minimise the dock', '', () => { if (state.dock !== 'on') setState({ dock: 'on' }); api.setMode('minimal'); }, ICON('dock'), 'dock small minimal');
+  if (api?.state.asks) cmd('Expand or collapse the dock', 'mod+shift+J', toggleDockExpand, ICON('dock'), 'dock bottom widgets');
   cmd('Toggle grow bots on hover', '', toggleOrbGrow, ICON('bots'), 'dock orb magnify size hover grow ' + (state.orbGrow ? 'on' : 'off'));
   cmd('Settings', 'mod+,', () => openSettings(), ICON('gear'), 'preferences');
   cmd('Store', 'mod+shift+S', () => openStore(), ICON('store'), 'marketplace install skills connectors plugins mods browse search recommended');
   cmd('Installed from the store', '', () => openStore('installed'), ICON('store'), 'store installed update roll back remove');
   cmd('Keyboard shortcuts', 'mod+/', openKeys, ICON('keyboard'), 'keys help keymap');
   cmd('Appearance and theme', 'mod+shift+,', () => openSettings('appearance'), ICON('sliders'), 'theme colours fonts logo');
-  cmd('Light or dark theme', 'mod+shift+L', toggleLightDark, ICON('sliders'), 'theme appearance');
-  const other = themeApi.get().theme === 'light' ? 'dark' : 'light';
-  cmd('Use the ' + other + ' theme', '', () => setState({ theme: other }), ICON('sliders'), 'theme appearance');
+  cmd('Use the ' + (themeApi.scheme() === 'light' ? 'dark' : 'light') + ' theme', 'mod+shift+L', toggleLightDark, ICON('sliders'), 'theme appearance light or dark');
   return out;
 }
 /** how well an item matches a query: 0 is no match (exported for the unit tests) */
