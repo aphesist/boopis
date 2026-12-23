@@ -733,9 +733,10 @@ impl Setup {
         let (id, title) = ("runtime", "boopis engine");
         let (runtime, dir) = (plan.runtime.clone(), plan.runtimes_dir());
         let sink = self.progress.clone();
+        let pycache = plan.bundled().pycache;
         let unpacked = tokio::task::spawn_blocking(move || {
             let mut last = 0;
-            runtime.install(&dir, &mut |p| {
+            let done = runtime.install(&dir, &mut |p| {
                 if let Some(sink) = &sink {
                     sink(SetupProgress {
                         step: "runtime".into(),
@@ -748,7 +749,9 @@ impl Setup {
                     last = p.percent();
                     tracing::info!(percent = p.percent(), "unpacking the bundled Hermes");
                 }
-            })
+            })?;
+            crate::runtime::bytecode::place(&done.0.root, &pycache);
+            Ok::<_, Error>(done)
         })
         .await;
         let (layout, outcome) = match unpacked {
@@ -762,8 +765,6 @@ impl Setup {
                 return run.blocked(id, title, e.code(), &e);
             }
         };
-        // The plugins the runtime carries (the Claude subscription, ADR-0030) go where the engine finds a profile's plugins.
-        // A model-provider plugin needs no enable entry; nothing here asks the user, and nothing is downloaded.
         let (root, home) = (layout.root.clone(), self.ops.home());
         let pending = {
             let (root, home) = (root.clone(), home.clone());
@@ -771,7 +772,6 @@ impl Setup {
                 .await
                 .unwrap_or_default()
         };
-        // only a copy the gateway may have loaded calls for a stop; a first placement does not
         let replacing = pending
             .iter()
             .any(|name| std::fs::symlink_metadata(ops::plugins_dir(&home).join(name)).is_ok());

@@ -12,8 +12,6 @@
 //! - running it again is a no-op (the marker file, written last, names the archive's hash);
 //! - older versions are removed by [`remove_old`], which the setup calls only after the gateway runs on the new one,
 //!   and which only ever removes directories this module made (they hold the marker file).
-//!
-//! The archive is also a Tauri resource, so the installer carries it once, already compressed.
 
 use std::cell::RefCell;
 use std::fs::File;
@@ -27,6 +25,7 @@ use sha2::{Digest, Sha256};
 use crate::error::{Error, Result};
 use crate::hermes::discover::Bundled;
 
+pub(crate) mod bytecode;
 mod space;
 mod unpack;
 

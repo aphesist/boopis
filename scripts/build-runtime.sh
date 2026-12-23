@@ -164,6 +164,11 @@ PY
 )
 
 find "$PAYLOAD" -name __pycache__ -type d -prune -exec rm -rf {} +
+if [ "$OS" = windows ]; then
+  echo "no compiled Python for $OS: its interpreter does not run here, so the first start compiles"
+else
+  "$PAYLOAD/$PY_REL" -I -B "$ROOT/scripts/runtime/compile_first_start.py" "$PAYLOAD" "$ROOT/scripts/runtime/first-start.txt"
+fi
 if grep -rl --binary-files=text -e "$WORK" "$PAYLOAD" | head -5 | grep .; then
   echo "the payload still names the build directory: it would not be relocatable" >&2; exit 1
 fi

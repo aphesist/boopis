@@ -6,7 +6,7 @@ use super::*;
 const HERMES: &str = "bin/hermes";
 const PYTHON: &str = "tools/python-3.14.9-linux-x64/bin/python3";
 
-fn tar_zst(files: &[(&str, &[u8], u32)]) -> Vec<u8> {
+pub(super) fn tar_zst(files: &[(&str, &[u8], u32)]) -> Vec<u8> {
     let mut tar = tar::Builder::new(Vec::new());
     for (path, body, mode) in files {
         let mut h = tar::Header::new_gnu();

@@ -163,8 +163,13 @@ impl Setup {
                         plan.runtimes_dir(),
                         plan.runtime.layout(&plan.runtimes_dir()).root,
                     );
+                    let pycache = plan.bundled().pycache;
                     let removed = tokio::task::spawn_blocking(move || {
-                        crate::runtime::remove_old(&dir, &keep)
+                        let removed = crate::runtime::remove_old(&dir, &keep);
+                        for root in &removed {
+                            crate::runtime::bytecode::forget(root, &pycache);
+                        }
+                        removed
                     })
                     .await
                     .unwrap_or_default();

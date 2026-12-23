@@ -40,6 +40,18 @@ for COPY in "$A" "$B"; do
   out="$(run "$COPY/$HERMES_REL" --version 2>/dev/null)"
   echo "$out" | head -3
   echo "$out" | grep -qF "Install directory: $COPY/hermes-agent" || { echo "Hermes does not see its own location" >&2; exit 1; }
+  if [ -d "$COPY/bytecode" ]; then
+    CACHE="$HOME_DIR/pycache"
+    mkdir -p "$CACHE$(dirname "$COPY")"
+    cp -R "$COPY/bytecode" "$CACHE$COPY"
+    touch "$HOME_DIR/placed"
+    run PYTHONPYCACHEPREFIX="$CACHE" "$COPY/$HERMES_REL" --version >/dev/null 2>&1
+    again="$(find "$CACHE$COPY" -name '*.pyc' -newer "$HOME_DIR/placed" | head -5)"
+    [ -z "$again" ] || { echo "the carried bytecode was not used, or lacks these:" >&2; echo "$again" >&2; exit 1; }
+    echo "the first start's $(find "$COPY/bytecode" -name '*.pyc' | wc -l | tr -d ' ') compiled modules are used as they are"
+  elif [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["os"])' "$SRC/runtime.json")" != windows ]; then
+    echo "the archive carries no compiled Python" >&2; exit 1
+  fi
   PY="$COPY/$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["python"])' "$SRC/runtime.json")"
   run "$PY" -I -c 'import sys, ssl, sqlite3, ctypes, zlib, bz2, lzma, hashlib; print("python", sys.version.split()[0], "prefix", sys.prefix)'
   if run "$COPY/$HERMES_REL" update >/dev/null 2>&1; then echo "hermes update must refuse in the bundle" >&2; exit 1; fi
