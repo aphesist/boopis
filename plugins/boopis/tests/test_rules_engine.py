@@ -480,3 +480,16 @@ def test_gate_explains_by_what() -> None:
     assert found.matched == ("default.root_packages",)
     assert found.verdicts["default.root_packages"] == (True, "pattern")
     assert found.verdicts["default.messages"] == (False, "pattern")
+
+
+def test_the_action_is_redacted_before_the_reviewer_reads_it() -> None:
+    llm = FakeLlm()
+    judge(
+        "mcp__mail__draft",
+        {"to": "a@example.com", "body": "the key is sk-1234"},
+        rules=doc(OWNER_RULE, defaults=False),
+        llm=llm,
+        redact=lambda text: text.replace("sk-1234", "[REDACTED]"),
+    )
+    (call,) = llm.calls
+    assert "sk-1234" not in json.dumps(call["input"]) and "[REDACTED]" in call["input"][1]["text"]
