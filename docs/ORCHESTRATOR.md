@@ -771,6 +771,24 @@ repository at the pinned tag and at its main branch, the subscription plugin at 
   generation cost one rejected request first (the audit's E1) and the engine's static list does not offer 5.6 (E5).
   The vendored contraprova constant is not edited here; the default becomes boopis's own data.
 
+- **23 December, on seven questions** (asked as: 1, film length, 24 s in eight beats or a 15 s cut; 2, keep the
+  three lines and November's end card; 3, light theme with one night in dark, and kai, moss, nina and the boopis bot;
+  4, his 4 December plan says a screen or state no board covers waits for him, and the lead proposes to build the
+  nearest thing from kit parts and the boards, show him in batches, and treat it as undecided until he has seen it;
+  5, his open Q-6, retire `design/v6` keeping `brand/`, and the test that compares the app with v6; 6, may the lead
+  push the notebook to `notes/parked-work` and host work to `w34/host-foundations`; 7, does he confirm the comment
+  ban as a direction):
+  "1 - probably more than that. supposed to be a fully fledged trailer thing. saas release video type thing.
+  probably 30s+ / 2 - agent has full control. i just want a really good video. / 3 - your call / 4 - didnt quite
+  understood this one. again, do your thing. / 5 - yes, should retire v6. we have our new design system already,
+  based on grokbot / 6 - do what you must / 7 - sure".
+  So: the film is a full release trailer of 30 seconds or more, and its words, look and cast are the lead's to
+  decide; v6 is retired (`design/v6` except `brand/`, the parity test, and what else of v6 still ships or is
+  checked); the notebook is pushed to `notes/parked-work` and host work may go to `w34/host-foundations`; the
+  comment ban is confirmed as a direction. On 4 he did not follow the question, so it is not his approval of a
+  wording: the lead's rule stands on his leave of 25 November and "do your thing", and is put to him again only
+  through what he sees (uncovered screens are shown to him in batches).
+
 ### What the hand-over did not say: the light pass (found 23 December)
 
 `docs/refactor/` on `w33/repass` holds a plan the owner approved on 4 December ("plan approved, go ahead with phase
@@ -861,4 +879,5 @@ In the scratch folder (`reports/film/TREATMENT.md`, `storyboard.png`, a 2.5 s pi
   which release, the cast). The animatic was started on the defaults.
 
 | 23 Dec, 06:3x | Three reports checked and recorded above (the UI instruction audit, the redundancy map, the film's treatment). The owner answered the four model questions (above). Started: the film's animatic (the same agent, with the lead's notes; a fresh reviewer before the lead sees it) and the UI and host instruction rewrite on `work/instructions-ui`. Still running: the root and setup half of the instruction audit, the baseline, the comment census. Sent to the owner: the storyboard and the decisions list to read once. |
+| 23 Dec, 06:2x | The owner answered seven questions (recorded under "Owner decisions given in this session"). The UI and host instruction rewrite came back on `work/instructions-ui` (12 commits; `apps/desktop/AGENTS.md` 146,510 to 9,952 bytes; `REPASS.md`, `V6-LEFT.md`, `UI-CONTROLS.md`, `UI-LAB-FINDINGS.md` and `TERMS.md` gone; checked by the lead: identity, no attribution lines, the plan's section 4 untouched, `check-structure` exits 0). Its own correction: the first decisions list had missed seven rules of the old guide; they were added. Open from it: `docs/refactor/PLAN.md` section 3 ranks the kit above the boards while the new guide ranks the latest board first. Gates on HEAD so far, in this machine: commit identity, `sync-shared-data --check`, `check-structure`, knip (252 and 66 on the red list), jscpd (2 over 3%) and vulture (53) all exit 0; vulture 2.16 had to be installed. A low-priority build of the host's tests and clippy is running into a shared target folder. |
 
