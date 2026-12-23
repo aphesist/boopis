@@ -1,7 +1,7 @@
 import { kit } from '@boopis/ui';
+import type { MotionFacts } from '@boopis/ui';
 import { logger } from '../core/log';
 import { commands } from './bindings';
-import type { MotionFacts } from './bindings';
 import { inTauri } from './bridge';
 
 const log = logger('motion');

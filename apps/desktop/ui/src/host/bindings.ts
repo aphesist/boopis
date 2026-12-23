@@ -113,7 +113,7 @@ export const commands = {
 	 *  shared memory), the EGL and GL vendor, and the acceleration policy. The window has no access to the host's commands.
 	 */
 	rendererOpenGpuPage: (options?: InvokeOptions) => __TAURI_INVOKE<null>("renderer_open_gpu_page", undefined, options),
-	motionFacts: (options?: InvokeOptions) => __TAURI_INVOKE<MotionFacts>("motion_facts", undefined, options),
+	motionFacts: (options?: InvokeOptions) => __TAURI_INVOKE<MotionFacts_Serialize>("motion_facts", undefined, options),
 	/**  The curated collection, for the picker. Data compiled into the app; asks Hermes nothing. */
 	connectorCatalog: (options?: InvokeOptions) => __TAURI_INVOKE<ConnectorCatalogEntry_Serialize[]>("connector_catalog", undefined, options),
 	/**
@@ -2521,11 +2521,27 @@ export type ModelsView_Serialize = {
 	heavy: HeavyChoice_Serialize[],
 };
 
+export type MotionFacts = MotionFacts_Serialize | MotionFacts_Deserialize;
+
+export type MotionFacts_Deserialize = {
+	paint: Paint,
+	asked?: Moves | null,
+};
+
+export type MotionFacts_Serialize = {
+	paint: Paint,
+	asked: Moves | null,
+};
+
+export type Moves = "full" | "dip";
+
 /**  The boopis bot asked the window to play the first run's Sessions part and its own part again (ADR-0073). */
 export type OnboardingReplayEvent = {
 	/**  Who asked: `boopis`. */
 	from: string,
 };
+
+export type Paint = "gpu" | "cpu" | "unknown";
 
 /**
  *  Which pass over the archive a [`Progress`] belongs to. The archive is read twice: once to hash it before anything is
@@ -3227,15 +3243,6 @@ in_control: boolean;
  *  reloaded, the app quit, or the bot left its container) or `lost` (the gateway or the plugin stopped answering).
  */
 why: string };
-
-export type MotionFacts = {
-	paint: Paint,
-	asked: Moves | null,
-};
-
-export type Moves = "full" | "dip";
-
-export type Paint = "gpu" | "cpu" | "unknown";
 
 /**  The session the webview will draw into. */
 export type Session = 
