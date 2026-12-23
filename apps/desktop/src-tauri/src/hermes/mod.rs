@@ -15,4 +15,4 @@ mod settings;
 pub use attach::{Dial, EndpointInfo};
 pub use discover::Environment;
 pub use lifecycle::{GatewayOwner, GatewayState, HermesStatus, Supervisor};
-pub(crate) use settings::typed;
+pub(crate) use settings::{Setting, typed};

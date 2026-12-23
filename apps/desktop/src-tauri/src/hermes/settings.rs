@@ -77,6 +77,16 @@ fn masked(name: &str, value: Value) -> Value {
     }
 }
 
+fn holds_one_inside(value: &Value) -> bool {
+    match value {
+        Value::Object(m) => m
+            .iter()
+            .any(|(k, v)| names_a_credential(k) || holds_one_inside(v)),
+        Value::Array(a) => a.iter().any(holds_one_inside),
+        _ => false,
+    }
+}
+
 fn holds_a_credential(key: &str, value: &Value) -> bool {
     if key.starts_with("secrets.") {
         return !(value.is_boolean()
@@ -84,14 +94,7 @@ fn holds_a_credential(key: &str, value: &Value) -> bool {
                 .as_str()
                 .is_some_and(|v| crate::secrets::refs::SecretRef::parse(v).is_ok()));
     }
-    fn inside(value: &Value) -> bool {
-        match value {
-            Value::Object(m) => m.iter().any(|(k, v)| names_a_credential(k) || inside(v)),
-            Value::Array(a) => a.iter().any(inside),
-            _ => false,
-        }
-    }
-    key.rsplit('.').next().is_some_and(names_a_credential) || inside(value)
+    key.rsplit('.').next().is_some_and(names_a_credential) || holds_one_inside(value)
 }
 
 fn can_go_together(before: &Value, key: &str, value: &Value) -> bool {
@@ -130,7 +133,26 @@ fn nest(doc: &mut Map<String, Value>, key: &str, value: Value) {
     }
 }
 
+pub(crate) enum Setting {
+    Is(Option<Value>),
+    TheEngineKnows,
+}
+
 impl Supervisor {
+    pub(super) fn profile_on(
+        identity: &control::Identify,
+        home: &Path,
+        socket: &Path,
+    ) -> Result<String> {
+        if socket == home {
+            identity.profile_id_for(home)
+        } else {
+            identity.served_id(home)
+        }
+        .map(str::to_owned)
+        .ok_or_else(|| Error::Unavailable("the gateway does not serve this home".into()))
+    }
+
     fn settings_are_in_the_file(&self) -> bool {
         self.environment().bundled.is_some() && !Path::new(MACHINE_POLICY).is_dir()
     }
@@ -143,16 +165,15 @@ impl Supervisor {
         }
     }
 
-    pub(crate) fn setting(&self, home: &Path, key: &str) -> Result<Option<Option<Value>>> {
+    pub(crate) fn setting(&self, home: &Path, key: &str) -> Result<Setting> {
         if lives_in_env_file(key) {
-            return Ok(None);
+            return Ok(Setting::TheEngineKnows);
         }
         let last = key.rsplit('.').next().unwrap_or(key);
-        Ok(self.settings_file(home)?.map(|tree| {
-            config_file::at(&tree, key)
-                .cloned()
-                .map(|v| masked(last, v))
-        }))
+        Ok(match self.settings_file(home)? {
+            Some(tree) => Setting::Is(config_file::at(&tree, key).map(|v| masked(last, v.clone()))),
+            None => Setting::TheEngineKnows,
+        })
     }
 
     pub(crate) async fn write_settings(
@@ -218,11 +239,11 @@ fn ask(url: &str, ticket: &str, put: Option<Value>, wait: std::time::Duration) -
         Some(body) => agent
             .put(url)
             .header("Content-Type", "application/json")
-            .header("X-Hermes-Gateway-Ticket", ticket)
+            .header("x-hermes-gateway-ticket", ticket)
             .send(&body.to_string()),
         None => agent
             .get(url)
-            .header("X-Hermes-Gateway-Ticket", ticket)
+            .header("x-hermes-gateway-ticket", ticket)
             .call(),
     };
     let mut answer =

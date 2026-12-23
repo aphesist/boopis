@@ -7,7 +7,7 @@
 //! order, each step only when something differs (so it is idempotent, and a home that already holds the owner's hand-made
 //! fixes is left as it is where they are right):
 //! 1. the plugins: boopis and every plugin the runtime carries, linked or copied into `<bot>/plugins/` (`links`);
-//! 2. its configuration, through the engine's own CLI in the bot's home: the root's secret-source wiring
+//! 2. its configuration, through the engine (`hermes::settings`): the root's secret-source wiring
 //!    (`secrets.boopis_host`), the three settings the user agreed to in setup, the plugin's `hx_path`, its mode (the bot's
 //!    Governed switch, which is opt-in) and a ladder of the bot's own model when that model is frontier; its skills made for
 //!    another OS switched off and, on a new bot, the engine's bundled skills outside the bots' default index (`skills`);
@@ -22,7 +22,7 @@
 //! they are never a problem, since the bot still works. `repair` runs that for every bot once per start, after the first link
 //! to the gateway, and, once per install, makes every existing bot ungoverned (its saved "governed" was the old default and
 //! never took effect); a bot that never had the default skill index gets it once (`skills::Given`). The host never edits the
-//! engine's files: everything goes through `hermes config`, `hermes plugins` and the plugin's own `bots.*` methods (ADR-0014).
+//! engine's files: everything goes through `hermes::settings`, `hermes plugins` and the plugin's own `bots.*` methods (ADR-0014).
 
 mod enable;
 use enable::done_problem;
@@ -89,9 +89,9 @@ pub const LAZY_INSTALLS: &str = "security.allow_lazy_installs";
 /// What `prepare` and `repair` ask of the engine, behind a trait so the tests run them over a temporary home.
 #[async_trait]
 pub trait Engine: Send + Sync {
-    /// A value of `home`'s configuration (`hermes config get --json`), `None` when unset.
+    /// A value of `home`'s configuration, `None` when unset.
     async fn config_get(&self, home: &Path, key: &str) -> Result<Option<Value>>;
-    /// Set one value in `home`'s configuration (`hermes config set`); JSON text for objects, lists and booleans.
+    /// Set one value in `home`'s configuration; JSON text for objects, lists and booleans.
     async fn config_set(&self, home: &Path, key: &str, value: &str) -> Result<()>;
     /// Set several configuration values in `home`, and say of each whether it was set, in their order.
     async fn config_set_all(&self, home: &Path, writes: &[(String, Value)]) -> Vec<Result<()>> {
@@ -276,8 +276,6 @@ impl RootView {
     /// # Errors
     /// The engine's, when its CLI cannot run.
     pub async fn read(engine: &dyn Engine, root: &Path) -> Result<Self> {
-        // Each read is a start of the engine's command line: they are independent, so they run together, not one after another
-        // (a new bot's preparation reads the root first, and it did so six starts in a row).
         let settings = futures_util::future::join_all(
             SETUP_SETTINGS
                 .iter()
@@ -608,7 +606,6 @@ async fn config_writes(
     done: &mut Prepared,
 ) -> (Vec<(String, Value)>, bool) {
     let mut writes = secrets_writes(view.secrets.as_ref(), have.secrets.as_ref());
-    // the reads are independent starts of the engine's command line: they run together, the writes after them in order
     let provider = &have.model.0;
     let provider_key = (!provider.is_empty() && view.providers.contains_key(provider))
         .then(|| format!("providers.{provider}"));
@@ -797,58 +794,9 @@ pub async fn prepare(
             .push(done_problem("the skill for handing work over", &e)),
     }
     // 6. its toolsets
-    give_toolsets(engine, &layout.root, &home, name, ask, &mut done).await;
+    toolsets_given::give_toolsets(engine, &layout.root, &home, name, ask, &mut done).await;
     done.soul_missing = soul::check(&home);
     Ok(done)
-}
-
-/// Step 6 of `prepare`: switch the toolsets `Ask` calls for through the plugin's `bots.toolsets` (the one writer of a bot's
-/// toolsets, on every platform the bot runs on). Nothing to switch: nothing is called.
-async fn give_toolsets(
-    engine: &dyn Engine,
-    root: &Path,
-    home: &Path,
-    name: &str,
-    ask: Ask,
-    done: &mut Prepared,
-) {
-    let defaults = toolsets::defaults();
-    let kanban = ask.on_board == Some(true) && !ask.kanban_given;
-    let (on, mut off) = toolsets::switch(defaults, ask.toolsets_first, kanban);
-    if ask.on_board.is_none() {
-        // whether it is on a board is not known: its kanban is left as it is
-        off.retain(|t| !defaults.on_a_board.contains(t));
-    }
-    if on.is_empty() && off.is_empty() {
-        done.toolsets_given = ask.toolsets_first;
-        return;
-    }
-    let question = toolsets_given::Question::of(engine, root, home, &on, &off);
-    let known = match &question {
-        Some(q) => q.give_known_answer(engine).await,
-        None => false,
-    };
-    let switched = if known {
-        Ok(())
-    } else {
-        let params = json!({"name": name, "on": on, "off": off});
-        let said = engine
-            .call(root, "plugin.boopis.bots.toolsets", params)
-            .await;
-        if let (Ok(_), Some(q)) = (&said, &question) {
-            q.keep_answer();
-        }
-        said.map(|_| ())
-    };
-    match switched {
-        Ok(()) => {
-            done.toolsets_given = ask.toolsets_first;
-            done.kanban_given = kanban;
-            done.toolsets_on = on;
-            done.toolsets_off = off;
-        }
-        Err(e) => done.problems.push(done_problem("its toolsets", &e)),
-    }
 }
 
 /// The bots on a board (`toolsets::on_boards`), read from the engine: its live boards, who their cards are assigned to, and

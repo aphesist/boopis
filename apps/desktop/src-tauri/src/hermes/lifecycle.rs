@@ -465,20 +465,6 @@ impl Supervisor {
         Ok(dial)
     }
 
-    pub(super) fn profile_on(
-        identity: &control::Identify,
-        home: &Path,
-        socket: &Path,
-    ) -> Result<String> {
-        if socket == home {
-            identity.profile_id_for(home)
-        } else {
-            identity.served_id(home)
-        }
-        .map(str::to_owned)
-        .ok_or_else(|| Error::Unavailable("the gateway does not serve this home".into()))
-    }
-
     async fn attach_fast(&self, home: &Path) -> Result<Dial> {
         let (identity, socket) = self.identify_for(home).await?;
         self.note_gateway(&identity);

@@ -69,3 +69,47 @@ async fn each_remaining_step_tells_the_window_it_starts() {
             .all(|p| p.read == 0 && p.total == 0)
     );
 }
+
+#[tokio::test]
+async fn an_old_decline_is_read_as_not_yet_applied_and_the_settings_are_applied() {
+    let r = rig(json!({"providers": {}}));
+    let file = super::super::state::path(&r.fake.home);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(
+        &file,
+        json!({"schema_version": super::super::state::VERSION, "consent": "declined"}).to_string(),
+    )
+    .unwrap();
+    assert_eq!(
+        super::super::state::load(&r.fake.home).unwrap().consent,
+        super::super::state::Consent::Declined,
+        "the old file reads"
+    );
+    let s = r.setup().advance(None).await.unwrap();
+    assert_eq!(state_of(&s, "config"), StepState::Done);
+    assert_ne!(
+        s.form.as_ref().map(|f| f.form_id.as_str()),
+        Some("setup.config")
+    );
+    assert_eq!(
+        r.fake
+            .config_get("tools.tool_search.enabled")
+            .await
+            .unwrap()
+            .unwrap(),
+        json!("off")
+    );
+    assert_eq!(
+        super::super::state::load(&r.fake.home).unwrap().consent,
+        super::super::state::Consent::Granted
+    );
+    // the three settings were written by the step
+    let keys: Vec<String> = r.fake.sets.lock().unwrap().clone();
+    for key in [
+        "tools.tool_search.enabled",
+        "delegation.backend",
+        "plugins.entries.boopis.allow_gateway_injection",
+    ] {
+        assert!(keys.iter().any(|k| k == key), "{key} in {keys:?}");
+    }
+}

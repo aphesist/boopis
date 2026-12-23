@@ -1,6 +1,5 @@
-//! What setup asks of Hermes, behind a trait: read and write its configuration, list and enable plugins, restart the
-//! gateway. The real implementation runs Hermes's own CLI (`hermes config get/set`, `hermes plugins ...`), so the host
-//! never edits `config.yaml` by hand and never parses it (`docs/DECISIONS.md` ADR-0014). Tests use an in-memory double.
+//! What setup asks of Hermes, behind a trait: read and write its configuration, list and enable plugins, restart the gateway.
+//! The real implementation is `hermes::settings` and Hermes's own CLI. Tests use an in-memory double.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -44,9 +43,9 @@ pub trait HermesOps: Send + Sync {
     async fn version(&self) -> Result<Option<String>>;
     /// The profile's home directory.
     fn home(&self) -> PathBuf;
-    /// A configuration value (`hermes config get --json`), `None` when unset.
+    /// A configuration value, `None` when unset.
     async fn config_get(&self, key: &str) -> Result<Option<Value>>;
-    /// Set a configuration value (`hermes config set`). `value` is text; JSON objects and booleans are coerced by Hermes.
+    /// Set a configuration value. `value` is text; JSON objects and booleans are coerced by Hermes.
     async fn config_set(&self, key: &str, value: &str) -> Result<()>;
     /// Set several configuration values, in their order; an error when any was not set.
     async fn config_set_all(&self, writes: &[(String, Value)]) -> Result<()> {
@@ -263,7 +262,7 @@ impl HermesOps for CliOps {
     }
 
     async fn config_get(&self, key: &str) -> Result<Option<Value>> {
-        if let Some(known) = self.sup.setting(&self.home, key)? {
+        if let crate::hermes::Setting::Is(known) = self.sup.setting(&self.home, key)? {
             return Ok(known);
         }
         let out = self.run(&["config", "get", "--json", key]).await?;

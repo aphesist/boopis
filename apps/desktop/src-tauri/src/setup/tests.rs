@@ -1068,50 +1068,6 @@ async fn a_failed_update_keeps_the_old_copy_and_offers_the_screen() {
 /// A setup state from 0.1.10 or earlier that recorded "Not now" on the old consent form is read as not yet applied: the next
 /// setup applies the three settings with no question and records them as applied.
 #[tokio::test]
-async fn an_old_decline_is_read_as_not_yet_applied_and_the_settings_are_applied() {
-    let r = rig(json!({"providers": {}}));
-    let file = super::state::path(&r.fake.home);
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    std::fs::write(
-        &file,
-        json!({"schema_version": super::state::VERSION, "consent": "declined"}).to_string(),
-    )
-    .unwrap();
-    assert_eq!(
-        super::state::load(&r.fake.home).unwrap().consent,
-        super::state::Consent::Declined,
-        "the old file reads"
-    );
-    let s = r.setup().advance(None).await.unwrap();
-    assert_eq!(state_of(&s, "config"), StepState::Done);
-    assert_ne!(
-        s.form.as_ref().map(|f| f.form_id.as_str()),
-        Some("setup.config")
-    );
-    assert_eq!(
-        r.fake
-            .config_get("tools.tool_search.enabled")
-            .await
-            .unwrap()
-            .unwrap(),
-        json!("off")
-    );
-    assert_eq!(
-        super::state::load(&r.fake.home).unwrap().consent,
-        super::state::Consent::Granted
-    );
-    // the three settings were written by the step
-    let keys: Vec<String> = r.fake.sets.lock().unwrap().clone();
-    for key in [
-        "tools.tool_search.enabled",
-        "delegation.backend",
-        "plugins.entries.boopis.allow_gateway_injection",
-    ] {
-        assert!(keys.iter().any(|k| k == key), "{key} in {keys:?}");
-    }
-}
-
-#[tokio::test]
 async fn an_answer_to_another_form_is_refused() {
     let r = rig(json!({}));
     let _ = r.setup().advance(None).await.unwrap();

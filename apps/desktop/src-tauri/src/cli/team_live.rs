@@ -348,19 +348,9 @@ impl<'a> Live<'a> {
         Ok(now)
     }
 
-    /// The boards that are not archived, by slug, from the engine's `kanban boards list` (empty when it cannot be read).
     async fn read_boards(&self) -> BTreeMap<String, BoardNow> {
         let mut out = BTreeMap::new();
-        let boards = match self.host.served_boards().await {
-            Some(rows) => rows,
-            None => self
-                .kanban(&["boards", "list", "--json"])
-                .await
-                .ok()
-                .and_then(|printed| serde_json::from_str(printed.trim()).ok())
-                .unwrap_or_default(),
-        };
-        if let Value::Array(rows) = boards {
+        if let Value::Array(rows) = self.host.boards().await {
             for b in rows {
                 let slug = text(&b, "slug");
                 if slug.is_empty() || b.get("archived").and_then(Value::as_bool) == Some(true) {

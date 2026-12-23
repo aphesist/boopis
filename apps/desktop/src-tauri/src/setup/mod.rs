@@ -1,6 +1,6 @@
 //! First-run setup (`docs/FORMS.md`, ADR-0006, ADR-0014): from "Hermes is installed" to "boopis works", without the
 //! user editing a file. The host drives it; every question is a form (`kind` `setup`, `credential` or `choice`) shown by
-//! the UI, and every change to Hermes goes through Hermes's own CLI.
+//! the UI, and every change to Hermes goes through Hermes itself (`hermes::settings`, its CLI).
 //!
 //! The flow is a list of steps recomputed from reality on every call, so it resumes after an interruption and running it
 //! again changes nothing that is already right:
@@ -1153,42 +1153,6 @@ impl Setup {
                 };
                 run.blocked(id, title, code, &e);
             }
-        }
-    }
-
-    async fn restart_step(&self, run: &mut Run, state: &mut State) {
-        let (id, title) = ("restart", "Start with boopis");
-        if state.restart_pending && self.runs_on_what_is_written(&self.ops.home()).await {
-            state.restart_pending = false;
-        }
-        if state.restart_pending {
-            self.stage("restart");
-            if let Err(e) = self.ops.restart_gateway().await {
-                return run.blocked(id, title, "hx.engine.unavailable", &e);
-            }
-            state.restart_pending = false;
-        }
-        self.stage("verify");
-        match self.verify().await {
-            Ok(()) => {
-                // Only now, with the gateway on the new runtime, are the older ones removed.
-                if let Some(plan) = &self.runtime {
-                    let (dir, keep) = (
-                        plan.runtimes_dir(),
-                        plan.runtime.layout(&plan.runtimes_dir()).root,
-                    );
-                    let removed = tokio::task::spawn_blocking(move || {
-                        crate::runtime::remove_old(&dir, &keep)
-                    })
-                    .await
-                    .unwrap_or_default();
-                    if !removed.is_empty() {
-                        tracing::info!(count = removed.len(), "removed older Hermes runtimes");
-                    }
-                }
-                run.done(id, title, "boopis is ready");
-            }
-            Err(e) => run.blocked(id, title, "hx.setup.verify_failed", &e),
         }
     }
 

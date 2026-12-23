@@ -118,8 +118,16 @@ impl Host {
         Ok(GatewayRpc::new(self.sup.clone(), home, self.limits.clone()))
     }
 
-    pub(crate) async fn served_boards(&self) -> Option<serde_json::Value> {
-        crate::kanban::served_boards(&self.sup).await
+    pub(crate) async fn boards(&self) -> serde_json::Value {
+        if let Some(rows) = crate::kanban::served_boards(&self.sup).await {
+            return rows;
+        }
+        self.engine_cli(&["kanban", "boards", "list", "--json"])
+            .await
+            .ok()
+            .filter(|out| out.code == 0)
+            .and_then(|out| serde_json::from_str(out.stdout.trim()).ok())
+            .unwrap_or_default()
     }
 
     /// Run the engine's CLI in the root home.

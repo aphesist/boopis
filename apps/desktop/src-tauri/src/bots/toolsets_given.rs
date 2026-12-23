@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::Engine;
+use super::{Ask, Engine, Prepared, done_problem, toolsets};
 use crate::hermes::config_file;
 
 const SECTIONS: [&str; 3] = [
@@ -100,13 +100,59 @@ impl Question {
     }
 }
 
+pub(super) async fn give_toolsets(
+    engine: &dyn Engine,
+    root: &Path,
+    home: &Path,
+    name: &str,
+    ask: Ask,
+    done: &mut Prepared,
+) {
+    let defaults = toolsets::defaults();
+    let kanban = ask.on_board == Some(true) && !ask.kanban_given;
+    let (on, mut off) = toolsets::switch(defaults, ask.toolsets_first, kanban);
+    if ask.on_board.is_none() {
+        // whether it is on a board is not known: its kanban is left as it is
+        off.retain(|t| !defaults.on_a_board.contains(t));
+    }
+    if on.is_empty() && off.is_empty() {
+        done.toolsets_given = ask.toolsets_first;
+        return;
+    }
+    let question = Question::of(engine, root, home, &on, &off);
+    let known = match &question {
+        Some(q) => q.give_known_answer(engine).await,
+        None => false,
+    };
+    let switched = if known {
+        Ok(())
+    } else {
+        let params = json!({"name": name, "on": on, "off": off});
+        let said = engine
+            .call(root, "plugin.boopis.bots.toolsets", params)
+            .await;
+        if let (Ok(_), Some(q)) = (&said, &question) {
+            q.keep_answer();
+        }
+        said.map(|_| ())
+    };
+    match switched {
+        Ok(()) => {
+            done.toolsets_given = ask.toolsets_first;
+            done.kanban_given = kanban;
+            done.toolsets_on = on;
+            done.toolsets_off = off;
+        }
+        Err(e) => done.problems.push(done_problem("its toolsets", &e)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
 
     use async_trait::async_trait;
 
-    use super::super::{Ask, Prepared, give_toolsets};
     use super::*;
     use crate::error::{Error, Result};
 

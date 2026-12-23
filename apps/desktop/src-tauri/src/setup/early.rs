@@ -55,6 +55,42 @@ fn drop_key(at: &mut Value, key: &str) {
 }
 
 impl Setup {
+    pub(super) async fn restart_step(&self, run: &mut Run, state: &mut State) {
+        let (id, title) = ("restart", "Start with boopis");
+        if state.restart_pending && self.runs_on_what_is_written(&self.ops.home()).await {
+            state.restart_pending = false;
+        }
+        if state.restart_pending {
+            self.stage("restart");
+            if let Err(e) = self.ops.restart_gateway().await {
+                return run.blocked(id, title, "hx.engine.unavailable", &e);
+            }
+            state.restart_pending = false;
+        }
+        self.stage("verify");
+        match self.verify().await {
+            Ok(()) => {
+                // Only now, with the gateway on the new runtime, are the older ones removed.
+                if let Some(plan) = &self.runtime {
+                    let (dir, keep) = (
+                        plan.runtimes_dir(),
+                        plan.runtime.layout(&plan.runtimes_dir()).root,
+                    );
+                    let removed = tokio::task::spawn_blocking(move || {
+                        crate::runtime::remove_old(&dir, &keep)
+                    })
+                    .await
+                    .unwrap_or_default();
+                    if !removed.is_empty() {
+                        tracing::info!(count = removed.len(), "removed older Hermes runtimes");
+                    }
+                }
+                run.done(id, title, "boopis is ready");
+            }
+            Err(e) => run.blocked(id, title, "hx.setup.verify_failed", &e),
+        }
+    }
+
     pub(super) async fn start_early(&self) {
         let home = self.ops.home();
         let Some(print) = self.ops.start_print() else {

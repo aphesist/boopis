@@ -3,8 +3,8 @@
 //! The engine sends every tool schema of a session's toolsets with every request, so each toolset a bot does not use is paid
 //! for on every fresh prompt. boopis switches the toolsets `apps/shared/data/bot-toolsets.json` names on and off once per bot:
 //! when it makes the bot, and once for every bot made before (`<root>/boopis/bot-toolsets.json` remembers which), so a toolset
-//! the owner switches on later stays on. The change goes through the plugin's `bots.toolsets`, the one place that writes a
-//! bot's toolsets: the engine's own `tools enable|disable`, the same for the bot's chats and kanban workers (platform `cli`)
+//! the owner switches on later stays on. The change goes through the plugin's `bots.toolsets` (or is what that saved
+//! for the same question, `toolsets_given`): the engine's own `tools enable|disable`, the same for the bot's chats and kanban workers (platform `cli`)
 //! and its group-room turns (`api_server`). Toolsets are fixed when a session is created, so a change applies from the bot's
 //! next new session.
 //!

@@ -1,7 +1,7 @@
 //! The engine's Kanban boards, read only, for a group's board view (`docs/ARCHITECTURE.md` section 10a: the board is where a
 //! hand-off that must survive lives). The gateway has no method that lists a board, and the board is a `SQLite` file the engine
-//! owns, so the host asks the engine's own command, `kanban boards list --json` and `kanban --board <slug> list --json`, and
-//! reads what it prints. It never opens a board file and never writes to one: the view has no way to move a task.
+//! owns, so the host asks the running engine's own board pages (`Supervisor::rest`), else its command, `kanban boards list
+//! --json` and `kanban --board <slug> list --json`. It never opens a board file and never writes to one.
 //!
 //! A board is shared by every profile (it lives under the engine's root), so the root home is the one asked.
 
@@ -118,11 +118,7 @@ fn board_rows(rows: &Value) -> Vec<Board> {
         .collect()
 }
 
-/// Who the cards of the board `slug` are assigned to, put away cards left out as in [`view`].
-///
-/// # Errors
-/// As [`view`].
-pub async fn assignees(sup: &Supervisor, slug: &str) -> Result<Vec<String>> {
+pub(crate) async fn assignees(sup: &Supervisor, slug: &str) -> Result<Vec<String>> {
     if !slug_ok(slug) {
         return Err(Error::InvalidInput(format!("{slug:?} is not a board name")));
     }
