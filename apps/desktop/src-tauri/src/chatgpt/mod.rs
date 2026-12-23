@@ -204,6 +204,13 @@ fn put(store: &dyn SecretStore, name: &str, value: &str) -> Result<()> {
     store.set(&r.service(), &r.name, value)
 }
 
+type Keep = fn(&dyn SecretStore, &str, &str) -> Result<()>;
+
+fn renew(store: &dyn SecretStore, name: &str, value: &str) -> Result<()> {
+    let r = reference(name);
+    store.renew(&r.service(), &r.name, value)
+}
+
 fn del(store: &dyn SecretStore, name: &str) -> Result<()> {
     let r = reference(name);
     store.delete(&r.service(), &r.name)
@@ -221,7 +228,6 @@ fn read_tokens(store: &dyn SecretStore) -> Result<Option<Tokens>> {
 }
 
 fn read_registration(store: &dyn SecretStore) -> Result<Registration> {
-    // an unreadable record reads as none: the next sign-in registers anew, which is always safe
     Ok(get(store, REGISTRATION)?
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default())
@@ -229,21 +235,20 @@ fn read_registration(store: &dyn SecretStore) -> Result<Registration> {
 
 fn write_registration(store: &dyn SecretStore, r: &Registration) -> Result<()> {
     let text = serde_json::to_string(r).map_err(|e| Error::Io(e.to_string()))?;
-    put(store, REGISTRATION, &text)
+    renew(store, REGISTRATION, &text)
 }
 
 /// The refresh token first, the access token last: a crash between the writes leaves the new refresh token, which still
 /// renews, and the access token (which the plugin reads) changes only once everything it depends on is in place.
-fn save_tokens(store: &dyn SecretStore, t: &Tokens) -> Result<()> {
-    put(store, REFRESH, &t.refresh)?;
+fn save_tokens(store: &dyn SecretStore, t: &Tokens, keep: Keep) -> Result<()> {
+    keep(store, REFRESH, &t.refresh)?;
     if let Some(id) = &t.id {
-        put(store, ID_TOKEN, id)?;
+        keep(store, ID_TOKEN, id)?;
     }
-    put(store, ACCESS, &t.access)
+    keep(store, ACCESS, &t.access)
 }
 
-/// Both tokens, the retained ID token and the address leave the keychain. The registration stays (the program asks a host to
-/// keep its client and host id across a sign-out).
+/// The tokens and the address leave the keychain. The registration stays: the program asks a host to keep it across a sign-out.
 fn forget_tokens(store: &dyn SecretStore) -> Result<()> {
     del(store, ACCESS)?;
     del(store, REFRESH)?;
@@ -429,7 +434,6 @@ impl ChatGpt {
         if let Some(view) = self.waiting() {
             return Ok(view);
         }
-        // the host id is chosen and kept before the first sign-in; a returning account brings its client and hints
         let (reg, id_token) = self
             .blocking(|s, _| {
                 let mut reg = read_registration(s)?;
@@ -546,7 +550,6 @@ impl ChatGpt {
                 "OpenAI's answer carried no code to finish the sign-in.".into(),
             );
         };
-        // a registered account keeps its client; a new registration must come back with one
         let client_id = match (attempt.client_id.as_deref(), params.client_id) {
             (Some(saved), Some(back)) if saved != back => {
                 return (
@@ -573,7 +576,6 @@ impl ChatGpt {
             Ok(Completed::Refused(message)) => ("failed", message),
             Ok(Completed::Rejected) => {
                 if was_registered {
-                    // OpenAI does not accept the saved registration: drop it so the next try registers anew
                     let _ = self
                         .blocking(|s, _| {
                             let mut reg = read_registration(s)?;
@@ -660,7 +662,7 @@ impl ChatGpt {
                 let next = oauth::refresh(t, &ep, client, &tokens.refresh, tokens.id.as_deref())?;
                 match next {
                     Refreshed::Tokens(next) => {
-                        save_tokens(s, &next)?;
+                        save_tokens(s, &next, renew)?;
                         Ok((true, false))
                     }
                     Refreshed::Revoked | Refreshed::ClientGone => {
@@ -732,7 +734,6 @@ fn complete(
     if let Some(saved) = reg.subject.as_deref()
         && saved != identity.subject
     {
-        // the saved registration belongs to another account: forget it, so the next sign-in registers this account
         let mut fresh = reg.clone();
         fresh.client_id = None;
         fresh.subject = None;
@@ -749,7 +750,6 @@ fn complete(
         ..reg.clone()
     };
     if !scopes.iter().any(|s| s == oauth::PLAN_SCOPE) {
-        // signed in, but the plan was not allowed: keep the registration, not the tokens, and ask for consent next time
         kept.ended = Some("plan_not_allowed".into());
         write_registration(store, &kept)?;
         return Ok(Completed::Refused(
@@ -758,6 +758,6 @@ fn complete(
     }
     write_registration(store, &kept)?;
     put(store, BASE_URL, oauth::RESOURCE)?;
-    save_tokens(store, &tokens)?;
+    save_tokens(store, &tokens, put)?;
     Ok(Completed::Signed)
 }

@@ -39,6 +39,17 @@ pub trait SecretStore: Send + Sync + 'static {
     fn changes(&self) -> Option<u64> {
         None
     }
+
+    /// When this run last stored or deleted a secret of `service`; `None` when it did not, or the store does not count.
+    fn changed_at(&self, _service: &str) -> Option<std::time::Instant> {
+        None
+    }
+
+    /// [`SecretStore::set`] for a value the engine does not have to be started again for: a renewed token, boopis's own record.
+    #[allow(clippy::missing_errors_doc)]
+    fn renew(&self, service: &str, account: &str, value: &str) -> Result<()> {
+        self.set(service, account, value)
+    }
 }
 
 /// Check a service or account name: a short, plain token. Services must be in the boopis namespace.
@@ -258,7 +269,7 @@ pub struct MemoryStore {
     items: std::sync::Mutex<std::collections::HashMap<(String, String), String>>,
     /// When set, every call fails as if no Secret Service ran.
     pub unavailable: std::sync::atomic::AtomicBool,
-    changed: std::sync::atomic::AtomicU64,
+    changed: super::changes::Changes,
 }
 
 #[cfg(any(test, feature = "dev-fixtures"))]
@@ -284,8 +295,13 @@ impl MemoryStore {
 impl SecretStore for MemoryStore {
     fn set(&self, service: &str, account: &str, value: &str) -> Result<()> {
         self.check()?;
-        self.changed
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let at = (service, account);
+        self.changed.around(self, at, Some(value), || {
+            self.renew(service, account, value)
+        })
+    }
+    fn renew(&self, service: &str, account: &str, value: &str) -> Result<()> {
+        self.check()?;
         self.items()
             .insert((service.to_owned(), account.to_owned()), value.to_owned());
         Ok(())
@@ -299,14 +315,17 @@ impl SecretStore for MemoryStore {
     }
     fn delete(&self, service: &str, account: &str) -> Result<()> {
         self.check()?;
-        self.changed
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        self.items()
-            .remove(&(service.to_owned(), account.to_owned()));
-        Ok(())
+        self.changed.around(self, (service, account), None, || {
+            self.items()
+                .remove(&(service.to_owned(), account.to_owned()));
+            Ok(())
+        })
     }
     fn changes(&self) -> Option<u64> {
-        Some(self.changed.load(std::sync::atomic::Ordering::SeqCst))
+        Some(self.changed.so_far())
+    }
+    fn changed_at(&self, service: &str) -> Option<std::time::Instant> {
+        self.changed.last(service)
     }
 }
 
@@ -410,7 +429,6 @@ mod tests {
                 .unwrap(),
             None
         );
-        // a value that fits is one entry, as before
         set_in_parts(&m, 1280, "boopis.provider.openai", "api_key", "sk-short").unwrap();
         assert_eq!(
             m.get("boopis.provider.openai", "api_key")
@@ -422,13 +440,11 @@ mod tests {
 
     #[test]
     fn parts_are_cut_between_characters_and_a_missing_part_is_said_plainly() {
-        // a character outside the basic plane is two UTF-16 units and is never split
         let v = format!("{}\u{1F600}{}", "a".repeat(9), "b".repeat(5));
         let p = pieces(&v, 10);
         assert_eq!(p.concat(), v);
         assert!(p.iter().all(|s| s.encode_utf16().count() <= 10));
         assert_eq!(p[0], "a".repeat(9));
-        // the mark of parts is never a value a person typed, and a damaged one is read as the value it is
         assert_eq!(parts_in("\u{1f}boopis-parts:0"), None);
         assert_eq!(parts_in("\u{1f}boopis-parts:999"), None);
         assert_eq!(parts_in("boopis-parts:2"), None);

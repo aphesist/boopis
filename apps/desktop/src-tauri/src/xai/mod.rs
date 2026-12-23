@@ -262,10 +262,14 @@ impl Xai {
 
     /// The refresh token first: a crash between the writes leaves the new refresh token, which still renews. The expiry goes
     /// before the access token for the same reason, so a token is never kept with the previous token's expiry.
-    fn save(store: &dyn SecretStore, t: &Tokens) -> Result<()> {
+    fn save(store: &dyn SecretStore, t: &Tokens, renewed: bool) -> Result<()> {
         let set = |name: &str, value: &str| {
             let r = Self::reference(name);
-            store.set(&r.service(), &r.name, value)
+            if renewed {
+                store.renew(&r.service(), &r.name, value)
+            } else {
+                store.set(&r.service(), &r.name, value)
+            }
         };
         set(REFRESH, &t.refresh)?;
         match t.expires_at {
@@ -465,7 +469,9 @@ impl Xai {
             if cancel.is_cancelled() {
                 return ("cancelled", "The sign-in was cancelled.".into());
             }
-            let saved = self.blocking(move |s, _| Self::save(s, &tokens)).await;
+            let saved = self
+                .blocking(move |s, _| Self::save(s, &tokens, false))
+                .await;
             return match saved {
                 Ok(()) => ("signed_in", String::new()),
                 Err(e) => ("failed", crate::error::shown(e)),
@@ -527,7 +533,7 @@ impl Xai {
                 }
                 Ok(Some(match oauth::refresh(t, &ep, &tokens.refresh)? {
                     Refreshed::Tokens(next) => {
-                        Self::save(s, &next)?;
+                        Self::save(s, &next, true)?;
                         Renewal::Renewed
                     }
                     Refreshed::Revoked => {

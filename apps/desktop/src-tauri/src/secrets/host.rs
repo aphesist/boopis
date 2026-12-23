@@ -49,7 +49,7 @@ pub struct HostStore {
     dir: Option<PathBuf>,
     file_allowed: bool,
     chosen: OnceLock<(Kind, Option<Arc<dyn SecretStore>>)>,
-    changed: std::sync::atomic::AtomicU64,
+    changed: super::changes::Changes,
 }
 
 impl std::fmt::Debug for HostStore {
@@ -121,7 +121,7 @@ impl HostStore {
             dir,
             file_allowed,
             chosen: OnceLock::new(),
-            changed: std::sync::atomic::AtomicU64::new(0),
+            changed: super::changes::Changes::default(),
         }
     }
 
@@ -225,8 +225,14 @@ impl HostStore {
 
 impl SecretStore for HostStore {
     fn set(&self, service: &str, account: &str, value: &str) -> Result<()> {
+        let store = self.active();
         self.changed
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            .around(store, (service, account), Some(value), || {
+                store.set(service, account, value)
+            })
+    }
+
+    fn renew(&self, service: &str, account: &str, value: &str) -> Result<()> {
         self.active().set(service, account, value)
     }
 
@@ -235,13 +241,18 @@ impl SecretStore for HostStore {
     }
 
     fn delete(&self, service: &str, account: &str) -> Result<()> {
-        self.changed
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        self.active().delete(service, account)
+        let store = self.active();
+        self.changed.around(store, (service, account), None, || {
+            store.delete(service, account)
+        })
     }
 
     fn changes(&self) -> Option<u64> {
-        Some(self.changed.load(std::sync::atomic::Ordering::SeqCst))
+        Some(self.changed.so_far())
+    }
+
+    fn changed_at(&self, service: &str) -> Option<std::time::Instant> {
+        self.changed.last(service)
     }
 }
 
@@ -365,5 +376,58 @@ mod tests {
         let s = HostStore::new(keychain(false), Some(t.path().join("s")), true);
         assert!(s.set("openai", "api_key", "v").is_err());
         assert!(s.get("login", "x").is_err());
+    }
+
+    struct Watching(
+        std::sync::OnceLock<Arc<HostStore>>,
+        std::sync::Mutex<Vec<u64>>,
+    );
+
+    impl SecretStore for Watching {
+        fn set(&self, _: &str, _: &str, _: &str) -> Result<()> {
+            let now = self.0.get().and_then(|s| s.changes()).unwrap_or(0);
+            if let Ok(mut seen) = self.1.lock() {
+                seen.push(now);
+            }
+            Ok(())
+        }
+        fn get(&self, _: &str, _: &str) -> Result<Option<String>> {
+            Ok(None)
+        }
+        fn delete(&self, _: &str, _: &str) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_change_counts_before_and_after_the_write_so_one_seen_inside_it_is_never_the_last() {
+        let inner = Arc::new(Watching(
+            std::sync::OnceLock::new(),
+            std::sync::Mutex::default(),
+        ));
+        let s = Arc::new(HostStore::new(inner.clone(), None, false));
+        assert!(inner.0.set(s.clone()).is_ok());
+        let before = s.changes().unwrap();
+        s.set("boopis.provider.x", "api_key", "k").unwrap();
+        let inside = inner.1.lock().unwrap()[0];
+        assert!(before < inside && inside < s.changes().unwrap());
+    }
+
+    #[test]
+    fn a_renewed_token_and_a_value_that_was_there_are_no_change() {
+        let s = HostStore::new(keychain(true), None, true);
+        s.set("boopis.xai", "access_token", "a").unwrap();
+        let (count, at) = (s.changes(), s.changed_at("boopis.xai"));
+        assert!(at.is_some() && s.changed_at("boopis.chatgpt").is_none());
+        s.set("boopis.xai", "access_token", "a").unwrap();
+        s.renew("boopis.xai", "access_token", "b").unwrap();
+        s.delete("boopis.xai", "never_there").unwrap();
+        assert_eq!((s.changes(), s.changed_at("boopis.xai")), (count, at));
+        assert_eq!(
+            s.get("boopis.xai", "access_token").unwrap().as_deref(),
+            Some("b")
+        );
+        s.delete("boopis.xai", "access_token").unwrap();
+        assert_ne!(s.changes(), count);
     }
 }

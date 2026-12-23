@@ -1,6 +1,7 @@
 //! Secrets: the OS keychain (or, on Linux with no keychain, an encrypted file) behind a trait, and the channel through which
 //! the Hermes plugin reads them. There is no command that returns a secret to the UI (`docs/PROTOCOL.md` section 1).
 
+pub(crate) mod changes;
 pub mod channel;
 #[cfg(target_os = "linux")]
 pub mod file;
