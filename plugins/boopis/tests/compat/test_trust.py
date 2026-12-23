@@ -112,7 +112,50 @@ def test_a_script_reached_through_a_symlink_out_of_the_repo_is_not_followed(proj
     target = tmp_path / "secret.sh"
     target.write_text("x", encoding="utf-8")
     (project / "link.sh").symlink_to(target)
-    assert script_files("sh link.sh", None, project) == {}
+    assert script_files("sh link.sh", None, project) == {str(project / "link.sh"): f"leads to {target}"}
+
+
+@pytest.mark.parametrize("linked", ["file", "folder", "chain"])
+def test_a_link_out_of_the_project_that_is_pointed_elsewhere_asks_again(
+    linked: str, env: Any, write: Write, project: Path, tmp_path: Path
+) -> None:
+    one, other = tmp_path / "one", tmp_path / "other"
+    for folder in (one, other):
+        folder.mkdir()
+        (folder / "big.sh").write_text("echo same\n", encoding="utf-8")
+    script = script_hook(write, "")
+    script.unlink()
+    link = script
+    if linked == "folder":
+        script.parent.rmdir()
+        link = script.parent
+    elif linked == "chain":
+        link = project / "between"
+        script.symlink_to(link)
+
+    def point(folder: Path) -> None:
+        link.unlink(missing_ok=True)
+        link.symlink_to(folder if linked == "folder" else folder / "big.sh")
+
+    point(one)
+    approve_all(env)
+    assert [s for s, _ in states_of(env)] == ["active"]
+    (one / "big.sh").write_text("echo edited where boopis does not look\n", encoding="utf-8")
+    assert [s for s, _ in states_of(env)] == ["active"]
+    point(other)
+    assert [s for s, _ in states_of(env)] == ["untrusted"]
+    point(one)
+    assert [s for s, _ in states_of(env)] == ["active"]
+
+
+def test_a_program_named_outside_the_project_may_be_updated_without_a_question(
+    project: Path, write: Write, tmp_path: Path
+) -> None:
+    write("hooks/a.py", "print(1)\n")
+    (tmp_path / "python3.12").write_text("")
+    program = tmp_path / "python3"
+    program.symlink_to(tmp_path / "python3.12")
+    assert [Path(p).name for p in script_files(f"{program} hooks/a.py", None, project)] == ["a.py"]
 
 
 def states_of(env: Any) -> list[tuple[str, str]]:

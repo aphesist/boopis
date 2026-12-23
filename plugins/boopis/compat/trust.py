@@ -177,12 +177,18 @@ def script_files(command: str, args: Sequence[str] | None, project_dir: Path, pl
         if os.path.basename(command) in limit("script_interpreters"):
             _interpreter_args(os.path.basename(command), list(args), executed, 0)
     roots = [real(project_dir)] + ([real(plugin_root)] if plugin_root else [])
+    named_roots = [Path(os.path.abspath(r)) for r in (project_dir, plugin_root) if r]
     found: dict[str, str] = {}
     for run in executed:
         expanded = _expand(run.path, project_dir, plugin_root)
         candidate = Path(expanded) if os.path.isabs(expanded) else project_dir / expanded
         path = real(candidate)
-        if not os.path.exists(path) or not any(is_inside(path, r) for r in roots):
+        if not os.path.exists(path):
+            continue
+        if not any(is_inside(path, r) for r in roots):
+            named = Path(os.path.abspath(candidate))
+            if any(is_inside(named, r) for r in (*roots, *named_roots)):
+                found[str(named)] = f"leads to {path}"
             continue
         if not os.path.isdir(path):
             found[str(path)] = _script_hash(path)
