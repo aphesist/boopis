@@ -46,6 +46,16 @@ function rows(root: HTMLElement, names: readonly string[], wrap = false): { box:
   fill(root, move, box);
   return { box, items };
 }
+function field(root: HTMLElement): { box: HTMLElement; narrow: () => void } {
+  const box = el('div', 'lab-hold');
+  box.style.cssText = 'display:flex;justify-content:space-between;align-items:center;width:440px;padding:var(--sp-3);box-sizing:border-box;border-radius:var(--r-card);background:var(--bg-3);color:var(--text)';
+  box.append(el('span', 'lab-hold-part', 'Ask anything'), kit.button({ label: 'Send', size: 28, attrs: { class: 'k7-btn lab-hold-part' } }));
+  const turn = kit.button({ label: 'Narrow or widen', variant: 'secondary', attrs: { 'data-lab-narrow': '' } });
+  const go = (): void => { box.style.width = box.style.width === '440px' ? '320px' : '440px'; };
+  turn.addEventListener('click', () => { void kit.flip(box, go, { scale: true, hold: '.lab-hold-part' }); });
+  fill(root, turn, box);
+  return { box, narrow: go };
+}
 const toTop = (box: HTMLElement) => (): void => { box.prepend(box.lastElementChild as Node); };
 const MOVE = [{ name: 'move the last row up', steps: [{ do: 'click', sel: '[data-lab-move]' }], sample: 900 }] as const;
 
@@ -92,6 +102,7 @@ export default [
   }),
   cmp('presence', 'Presence', ['primitive:presence'], {
     typical: stage(['typical'], async ({ root }) => { const s = shown(root); await settled(root, Promise.all(s.items.map((it) => kit.presence(it, true)))); }, { width: 420, interact: TOGGLE, note: 'in from scale .97 and opacity 0 on the person\'s spring' }),
+    'only a fade': stage(['variant'], async ({ root }) => { const s = shown(root); await settled(root, Promise.all(s.items.map((it) => kit.presence(it, true, { fade: true })))); }, { width: 420, note: 'its opacity alone, over the dip' }),
     'put away': stage(['empty'], async ({ root }) => {
       const s = shown(root);
       await settled(root, Promise.all(s.items.map((it) => kit.presence(it, true))));
@@ -108,6 +119,7 @@ export default [
   }),
   cmp('flip', 'Flip', ['primitive:flip'], {
     typical: stage(['typical'], async ({ root }) => { const r = rows(root, NAMES); await settled(root, kit.flip(r.items, toTop(r.box))); }, { width: 320, interact: MOVE, note: 'the last row moved to the top: every row springs from its old box' }),
+    'a box that keeps what it holds at its size': stage(['variant'], async ({ root }) => { const f = field(root); await settled(root, kit.flip(f.box, f.narrow, { scale: true, hold: '.lab-hold-part' })); }, { width: 480, interact: [{ name: 'widen it', steps: [{ do: 'click', sel: '[data-lab-narrow]' }], sample: 900 }], note: 'the box springs to its new width; its words and its button go to their places at their own size' }),
     'reversed mid-way': stage(['variant'], async ({ root }) => {
       const r = rows(root, NAMES);
       const there = kit.flip(r.items, toTop(r.box));
