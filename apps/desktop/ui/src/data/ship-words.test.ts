@@ -24,7 +24,8 @@ describe('a ship that wrote nothing', () => {
     if (!not) throw new Error('it wrote nothing');
     const steps = [{ title: 'pack', mono: true, time: '' }, { title: 'ship', mono: true, time: '' }, notWrittenStep(not)];
     expect(stepRows({ steps, status: 'done' }).map((r) => [r.text, r.word])).toEqual([['Using pack', undefined], ['Shipping its change. The text to replace is in calc.py more than once.', 'nothing written']]);
-    expect(workSummary(steps)).toBe('2 steps, 1 change not written');
+    expect(workSummary(steps)).toBe('1 step, 1 change not written');
+    expect(workSummary(steps.slice(1))).toBe('1 change not written');
   });
   it('is read back from the stored answer after a relaunch', () => {
     const content = JSON.stringify({ status: 'aborted_before_write', wrote_nothing: true, failures: [{ edit: 0, path: 'calc.py', kind: 'not_found' }] });

@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from ..config import ProjectConfig
 from ..errors import BoopisError
 from ..hx.types import FileChange
 from ..policy.data import load_defaults
@@ -40,8 +41,9 @@ def emit(rt: Runtime, state: SessionState, payload: Mapping[str, Any]) -> None:
         log.warning("ship.completed not delivered", exc_info=True)
 
 
-def effective_protected(state: SessionState) -> list[str]:
-    project = state.project.settings.protected if state.project else ()
+def effective_protected(state: SessionState, loaded: ProjectConfig | None = None) -> list[str]:
+    config = state.project or loaded
+    project = config.settings.protected if config else ()
     return [*load_defaults().protected_defaults, *project]
 
 

@@ -29,14 +29,18 @@ describe('kept ships and rewinds from checkpoint.list', () => {
       ['undone', 'after turn 2', 2, 'r1', 'a2']
     ]);
   });
+  it('an Undo after an undone rewind is a rewind of its own, named by the change it goes back to', () => {
+    const turns = [agent('a1', 'T1', ['s1']), agent('a2', 'T2', ['s2'])];
+    const entries = checkpointsFrom({ checkpoints: [{ ship_id: 's1', turn_id: 'T1' }, { ship_id: 'r1', kind: 'rewind', rewind_to: 'base' }, { ship_id: 'r2', kind: 'rewind', rewind_to: 's1' }, { ship_id: 's2', turn_id: 'T2' }, { ship_id: 'r3', kind: 'rewind', rewind_to: 'r2' }] });
+    expect(rewindLines(turns, entries).map((l) => (l.kind === 'checkpoint' ? [l.action, l.to.label] : null))).toEqual([['rewound', 'before this session\'s changes'], ['undone', 'after turn 1'], ['rewound', 'after turn 1']]);
+  });
   it('names the base and a ship no turn here kept', () => {
     expect(rewindLabel(TURNS, null)).toBe('before this session\'s changes');
     expect(rewindLabel(TURNS, 'elsewhere')).toBe('after an earlier change');
   });
   it('before a turn is what came just before its first change, a rewind too', () => {
-    const order = ENTRIES.map((e) => e.ship_id);
-    expect([beforeOf(order, 's1'), beforeOf(order, 's2'), beforeOf([...order, 's4'], 's4')]).toEqual([null, 's1', 'r2']);
-    expect(beforeOf(order, 'gone')).toBeUndefined();
+    expect([beforeOf(ENTRIES, 's1'), beforeOf(ENTRIES, 's2'), beforeOf([...ENTRIES, { ship_id: 's4' }], 's4')]).toEqual([null, 's1', 'r2']);
+    expect(beforeOf(ENTRIES, 'gone')).toBeUndefined();
   });
   it('a change without a checkpoint is its turn\'s, with its files', () => {
     const lost = unsavedFrom({ checkpoints: [], unsaved: [{ ship_id: 'x', turn_id: 'T2', files: ['a.ts', 'b.ts'] }, { ship_id: 'y', turn_id: 'T2', files: ['a.ts'] }] });

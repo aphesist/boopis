@@ -57,7 +57,7 @@ export function workSummary(steps: ReadonlyArray<{ title: string; mono?: boolean
   const order: number[] = [], n = new Map<number, number>();
   let other = 0, refused = 0, unwritten = 0;
   for (const s of steps) {
-    if (s.title === 'ship' && s.word === NOTHING_WRITTEN) { unwritten++; continue; }
+    if (s.mono && s.title === 'ship' && s.word === NOTHING_WRITTEN) { unwritten++; if (other) other--; continue; }
     if (s.mono && s.kind === 'fail') continue;   /* a tool call that failed is the call already counted, not another step */
     if (s.kind === 'refused') { refused++; continue; }   /* a call that never ran did no work: it is said apart (QA B1) */
     const i = s.mono ? WORK.findIndex((w) => w[3].includes(s.title)) : -1;
@@ -67,7 +67,7 @@ export function workSummary(steps: ReadonlyArray<{ title: string; mono?: boolean
   }
   const no = [...(refused ? [refused + (refused === 1 ? ' call refused' : ' calls refused')] : []), ...(unwritten ? [unwritten + (unwritten === 1 ? ' change' : ' changes') + ' not written'] : [])];
   if (!order.length && !other && no.length) { const line = no.join(''); return line.charAt(0).toUpperCase() + line.slice(1); }
-  if (!order.length) { const c = Math.max(count, steps.length) - refused - unwritten; return [c + (c === 1 ? ' step' : ' steps'), ...no].join(', '); }
+  if (!order.length) { const c = Math.max(count, steps.length) - refused - 2 * unwritten; return [c + (c === 1 ? ' step' : ' steps'), ...no].join(', '); }
   const parts = order.map((i) => { const w = WORK[i] as typeof WORK[number], k = n.get(i) ?? 0; return w[0] + ' ' + k + ' ' + (k === 1 ? w[1] : w[2]); });
   if (other) parts.push(other + (other === 1 ? ' other step' : ' other steps'));
   parts.push(...no);

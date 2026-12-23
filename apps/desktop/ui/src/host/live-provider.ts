@@ -61,6 +61,7 @@ import { bindTurn, loadTurnBook } from './live/attribution';
 import { createControls } from './live/session-controls';
 import type { LiveControls } from './live/session-controls';
 import { beforeOf, checkpointsFrom, headOf, keptByTurn, rewindLabel, rewindLines, unsavedByTurn, unsavedFrom } from './live/checkpoints';
+import type { CheckpointWire } from './live/checkpoints';
 import { onShip } from './live/ship-events';
 import type { CarefulStep, NewLine, ThreadLine } from '../data/session-s0';
 import type { Step } from '../data/types';
@@ -135,7 +136,7 @@ interface Convo {
   lines: ThreadLine[];
   /** the last kept ship (what a rewind expects), null when none is */
   head: string | null;
-  order: string[];
+  order: CheckpointWire[];
   /** a step change made while a turn ran: it continues the thread when the turn ends */
   held: { step: CarefulStep; because: string } | null;
   /** the permission step the engine session was made with (or changed to), null when unknown */
@@ -485,7 +486,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       case 'plugin.boopis.ship.completed':
         onShip(p, {
           turn: raisingTurn(c), steps: c.running?.steps ?? null, emit: (e) => { c.events.emit(e); }, addStep: (step) => { if (c.running) addStep(c, c.running, step); },
-          kept: (id) => { c.head = id; if (!c.order.includes(id)) c.order.push(id); spendUndo(c); }, unsaved: () => { spendUndo(c, true); }
+          kept: (id) => { c.head = id; if (!c.order.some((e) => e.ship_id === id)) c.order.push({ ship_id: id }); spendUndo(c); }, unsaved: () => { spendUndo(c, true); }
         });
         break;
       case 'plugin.boopis.checkpoint.rewound': onRewound(c, p); break;
@@ -606,11 +607,10 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     pendingTarget.delete(id);
     const undone = undoing.delete(id);
     c.head = id;
-    c.order.push(id);
+    c.order.push({ ship_id: id, kind: 'rewind', rewind_to: to ?? 'base' });
     spendUndo(c);
-    addLine(c, { kind: 'checkpoint', at: clock(now()), action: undone ? 'undone' : 'rewound', to: { shipId: to, label: rewindLabel(c.turns, to) }, files, rewindShipId: id, undoShipId: typeof undo === 'string' ? undo : was } as NewLine);
+    addLine(c, { kind: 'checkpoint', at: clock(now()), action: undone ? 'undone' : 'rewound', to: { shipId: to, label: rewindLabel(c.turns, to, c.order) }, files, rewindShipId: id, undoShipId: typeof undo === 'string' ? undo : was } as NewLine);
   }
-  /* what the person asked a rewind for, kept until its event (or its answer) arrives: the target, and whether it was an undo */
   const pendingTarget = new Map<string, string | null>();
   const undoing = new Set<string>();
   async function loadCheckpoints(c: Convo, gw: string): Promise<void> {
@@ -621,7 +621,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     for (const t of c.turns) if (t.role === 'assistant' && kept.has(t.id)) t.kept = kept.get(t.id);
     c.lines = rewindLines(c.turns, entries);
     c.head = headOf(entries);
-    c.order = entries.map((e) => e.ship_id);
+    c.order = [...entries];
     const unsaved = unsavedByTurn(c.turns, lost);
     for (const t of c.turns) if (t.role === 'assistant' && unsaved.has(t.id)) t.unsaved = unsaved.get(t.id);
     if ((lost.at(-1)?.ts ?? '') > (entries.at(-1)?.ts ?? '')) spendUndo(c, true);

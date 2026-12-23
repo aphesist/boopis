@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from ..config import load_project
 from ..errors import BoopisError, HxCallError, InvalidParamsError
 from ..hx.types import ApplyParams, ApplyResult, DeleteEdit, JournalRef, PathsData, PutEdit, RecoverParams
 from ..session import Runtime, SessionState
@@ -21,7 +22,7 @@ WORKING = "Rewind when this turn has finished."
 MOVED = "This session changed since you looked; look again."
 OTHER_FOLDER = "That change was made in another folder."
 OTHER_SESSION = "Another session is working in this folder."
-NEEDS = "Rewinding files needs this session's own worktree, or no other changes in this folder."
+SINCE = "after this session's last change"
 
 
 class Refused(Exception):
@@ -63,13 +64,20 @@ def kept_in_folder(rt: Runtime, state: SessionState) -> list[dict[str, Any]]:
     return out
 
 
+def folder_now(rt: Runtime, state: SessionState) -> str:
+    from ..rpc.checkpoints import folder_of
+
+    return state.cwd or folder_of("", rt.ledger(state).read())
+
+
 def unsaved_in_folder(rt: Runtime, state: SessionState) -> list[dict[str, Any]]:
     from ..rpc.checkpoints import folder_of, unsaved_of
     from ..rpc.continuation import chain_of
 
     out: list[dict[str, Any]] = []
+    here = folder_now(rt, state)
     for part, events in chain_of(rt, state.session_id):
-        if folder_of(state.cwd if part == state.session_id else "", events) == state.cwd:
+        if folder_of(state.cwd if part == state.session_id else "", events) == here:
             out.extend(unsaved_of(events))
     return out
 
@@ -81,10 +89,13 @@ def _paths_of(ships: Sequence[Mapping[str, Any]]) -> list[str]:
 def rewind_view(rt: Runtime, state: SessionState) -> dict[str, Any]:
     if rt.hx_client() is None:
         return {"ok": False, "why": "the hx binary was not found, so nothing can be rewound"}
-    if not state.cwd:
+    cwd = folder_now(rt, state)
+    if not cwd:
         return {"ok": False, "why": "the session's folder is not known yet"}
+    if not Path(cwd).is_dir():
+        return {"ok": False, "why": "This session's folder is gone."}
     try:
-        work_tree(Path(state.cwd))
+        work_tree(Path(cwd))
     except CheckpointError as exc:
         return {"ok": False, "why": exc.why}
     if state.running:
@@ -132,26 +143,26 @@ def _was_kept(after: Sequence[Mapping[str, Any]], rel: str, want: tuple[str, byt
 
 def _guard(rt: Runtime, state: SessionState, root: Path, head: Mapping[str, Any], lost: Sequence[str]) -> str:
     for other in rt.live_states():
-        if other is state or other.cwd != state.cwd:
+        if other is state or other.cwd != str(root):
             continue
         if other.running or rt.cascades.active(other.session_id) is not None:
             raise Refused(OTHER_SESSION)
-    if owned_worktree(state.session_id, state.cwd):
+    if owned_worktree(state.session_id, str(root)):
         return "own_worktree"
     committed = head.get("committed") or {}
     recorded = committed.get("folder_digest")
     if not isinstance(recorded, str):
-        raise Refused(f"{NEEDS} The record that proves it is missing for this session's last change.")
+        raise Refused(f"How this folder was {SINCE} was not recorded.")
     digest, now = folder_state(root)
     if digest != recorded:
         paths = changed_since(committed.get("folder_entries"), now)
         if paths and set(paths) <= set(lost):
             raise Refused(f"This session changed {_named(paths)} without a checkpoint after this.")
         if paths:
-            raise Refused(f"{NEEDS} Changed since this session's last change: {_named(paths)}.")
+            raise Refused(f"{_named(paths)} changed {SINCE}.")
         if paths is not None:
-            raise Refused(f"{NEEDS} A commit or a checkout was made in this folder since this session's last change.")
-        raise Refused(f"{NEEDS} Files changed in this folder since this session's last change.")
+            raise Refused(f"A commit or a checkout was made in this folder {SINCE}.")
+        raise Refused(f"Files changed in this folder {SINCE}.")
     return "shared_unchanged"
 
 
@@ -180,11 +191,12 @@ def _rewind(
         raise Refused("The hx binary was not found, so nothing can be rewound.")
     if state.running or rt.cascades.active(state.session_id) is not None:
         raise Refused(WORKING)
-    if not state.cwd or not Path(state.cwd).is_dir():
+    cwd = folder_now(rt, state)
+    if not cwd or not Path(cwd).is_dir():
         raise Refused("The session's folder is not known, so nothing can be rewound.")
-    root = Path(state.cwd)
+    root = Path(cwd)
     kept = kept_in_folder(rt, state)
-    here = [k for k in kept if k["folder"] == state.cwd]
+    here = [k for k in kept if k["folder"] == cwd]
     lost = unsaved_in_folder(rt, state)
     if not here and lost:
         raise Refused(f"This session changed {_named(_paths_of(lost))} without a checkpoint.")
@@ -207,7 +219,7 @@ def _rewind(
         found = [k for k in kept if k["ship_id"] == ship_id]
         if not found:
             raise InvalidParamsError(f"no kept ship {ship_id!r} in this session")
-        if found[-1]["folder"] != state.cwd:
+        if found[-1]["folder"] != cwd:
             raise Refused(OTHER_FOLDER)
         target = found[-1]["commit"]
         rewind_to = ship_id
@@ -275,7 +287,8 @@ def _apply(
     from ..ledger import ledger_filename
 
     journals = journal_dir(rt.home, ledger_filename(state.session_id).removesuffix(".jsonl"))
-    protected = effective_protected(state)
+    loaded = load_project(str(root), rt.home) if state.project is None else None
+    protected = effective_protected(state, loaded)
     allowed = list(state.allowed) if state.allowed else None
     params = ApplyParams(
         root=str(root), journal_dir=str(journals), edits=list(edits), allowed=allowed, protected=protected
@@ -285,7 +298,7 @@ def _apply(
     except HxCallError as exc:
         named = PathsData.from_wire(exc.data).paths if "paths" in exc.data else []
         if exc.code == "hx.txn.changed_since":
-            raise Refused(f"{NEEDS} Changed since this session's last change: {_named(named)}.") from exc
+            raise Refused(f"{_named(named)} changed {SINCE}.") from exc
         if exc.code in ("hx.txn.protected_path", "hx.txn.scope_violation"):
             what = "protected" if exc.code.endswith("protected_path") else "outside this session's scope"
             raise Refused(f"Nothing was rewound: these files are {what}: {_named(named)}.") from exc

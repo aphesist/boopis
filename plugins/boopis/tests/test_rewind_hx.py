@@ -227,7 +227,7 @@ def test_a_checkpoint_without_a_digest_refuses(make: Make, monkeypatch: pytest.M
     monkeypatch.setattr("boopis.ship.finish.record_fields", lambda root: {})
     s1, _, _ = three_ships(rt, state)
     out = rewind(ship_id=s1)
-    assert out["status"] == "refused" and "proves" in out["why"]
+    assert out["status"] == "refused" and "not recorded" in out["why"]
 
 
 def test_refusals(make: Make) -> None:

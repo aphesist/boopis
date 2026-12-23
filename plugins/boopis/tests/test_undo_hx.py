@@ -314,3 +314,21 @@ def test_a_ship_that_wrote_nothing_says_why(make: Make, workspace: Path) -> None
     ]
     assert tree(workspace) == before and not (workspace.parent / "out.txt").exists()
     assert listed() == {"checkpoints": [], "unsaved": []}
+
+
+def test_undo_works_after_a_relaunch_before_anything_is_said(make: Make, workspace: Path) -> None:
+    rt, state, _ = make()
+    before = tree(workspace)
+    ship(rt, state, ONE)
+    after = tree(workspace)
+    make("another")
+    from boopis.hooks import runtime
+
+    assert runtime().state(SID).cwd == ""
+    assert rpc.handlers()["describe"]({"session_id": SID})["session"]["rewind"] == {"ok": True}
+    (workspace / ".hermes").mkdir()
+    (workspace / ".hermes" / "boopis.yaml").write_text("gate:\n  command: 'true'\n")
+    assert "boopis.yaml changed" in rewind(ship_id=None)["why"]
+    shutil.rmtree(workspace / ".hermes")
+    assert tree(workspace) == after
+    undone(workspace, before)

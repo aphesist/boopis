@@ -27,9 +27,19 @@ export function unsavedByTurn(turns: readonly Turn[], entries: readonly Checkpoi
   return out;
 }
 
-export function beforeOf(order: readonly string[], shipId: string): string | null | undefined {
-  const at = order.indexOf(shipId);
-  return at < 0 ? undefined : order[at - 1] ?? null;
+export function beforeOf(order: readonly CheckpointWire[], shipId: string): string | null | undefined {
+  const at = order.findIndex((e) => e.ship_id === shipId);
+  return at < 0 ? undefined : order[at - 1]?.ship_id ?? null;
+}
+
+function stateOf(order: readonly CheckpointWire[], shipId: string | null): string | null {
+  let at = shipId;
+  for (let n = order.length; n > 0 && at !== null; n--) {
+    const e = order.find((x) => x.ship_id === at);
+    if (e?.kind !== 'rewind') break;
+    at = e.rewind_to === 'base' ? null : e.rewind_to ?? null;
+  }
+  return at;
 }
 
 const agents = (turns: readonly Turn[]): AgentTurn[] => turns.filter((t): t is AgentTurn => t.role === 'assistant');
@@ -47,7 +57,8 @@ export function keptByTurn(turns: readonly Turn[], entries: readonly CheckpointW
 }
 
 /** the words for where a rewind went: "after turn 3", "before this session's changes"; a ship no turn here kept is "an earlier change" */
-export function rewindLabel(turns: readonly Turn[], shipId: string | null): string {
+export function rewindLabel(turns: readonly Turn[], target: string | null, order: readonly CheckpointWire[] = []): string {
+  const shipId = stateOf(order, target);
   if (shipId === null) return 'before this session\'s changes';
   const list = agents(turns);
   const i = list.findIndex((t) => t.kept?.includes(shipId));
@@ -58,18 +69,19 @@ export function rewindLabel(turns: readonly Turn[], shipId: string | null): stri
 export function rewindLines(turns: readonly Turn[], entries: readonly CheckpointWire[]): ThreadLine[] {
   const byEngine = new Map(agents(turns).filter((t) => t.engineTurn).map((t) => [t.engineTurn as string, t.id]));
   const lines: ThreadLine[] = [];
-  let head: string | null = null, before: string | null = null;
+  let head: string | null = null, before: string | null = null, rewound = false;
   entries.forEach((e, i) => {
     if (e.kind === 'rewind') {
       const to = e.rewind_to === 'base' || e.rewind_to == null ? null : e.rewind_to;
-      const undone = before !== null && to === before;
+      const undone = rewound && to === before;
       lines.push({
         kind: 'checkpoint', id: 'rw-' + e.ship_id, afterTurn: e.turn_id ? byEngine.get(e.turn_id) ?? null : null, at: e.ts ?? '',
-        action: undone ? 'undone' : 'rewound', to: { shipId: to, label: rewindLabel(turns, to) }, files: e.files?.length ?? 0,
+        action: undone ? 'undone' : 'rewound', to: { shipId: to, label: rewindLabel(turns, to, entries) }, files: e.files?.length ?? 0,
         rewindShipId: e.ship_id, undoShipId: i === entries.length - 1 ? head : null
       });
     }
     before = head;
+    rewound = e.kind === 'rewind';
     head = e.ship_id;
   });
   return lines;
