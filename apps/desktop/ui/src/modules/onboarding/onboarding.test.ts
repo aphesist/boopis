@@ -69,6 +69,9 @@ describe('story: the first run\'s data', () => {
     expect(planTiles(on).filter((t) => t.word === 'Signed in').map((t) => t.name)).toEqual(['Claude', 'ChatGPT']);
     expect(planTiles(on).find((t) => t.name === 'Claude')?.kind).toBe('use');
     expect(keyTiles(on).find((t) => t.entry === 'minimax')).toMatchObject({ way: 'minimax.key-cn', kind: 'use', word: 'Connected' });
+    const kept = new Map(providerStates({ 'deepseek.key': { status: 'saved' } }).map((x) => [x.way, x]));
+    expect(keyTiles(kept).find((t) => t.entry === 'deepseek')).toMatchObject({ kind: 'use', word: 'Saved' });
+    expect(foundRows(kept).map((r) => r.way)).toEqual(['deepseek.key']);
     const cn = way('moonshot.key-cn');
     expect(cn && nameOf(cn.entry, cn.way), 'a region\'s key said by its region where it stands as a row').toBe('Moonshot (China)');
   });
@@ -197,7 +200,7 @@ describe('scene: the setup pages', { timeout: 15000 }, () => {
       const { answer, calls } = await checking();
       const during = before();
       await answer({ status: 'error', code: 'hx.provider.key_rejected', detail: 'The provider did not accept that key.' });
-      expect(calls).toEqual(['set google.key', 'remove google.key']);
+      expect(calls).toEqual(['set google.key']);
       expect(document.querySelector('.k7-setup__alert')?.textContent).toContain('The provider did not accept that key.');
       expect(document.querySelector('.k7-setup__notice'), 'no banner between the lede and the card').toBeNull();
       expect(before().filter((c) => c !== 'k7-setup__alert'), 'the same parts in the same order as while it was checked').toEqual(during);

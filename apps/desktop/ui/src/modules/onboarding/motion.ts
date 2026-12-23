@@ -195,7 +195,6 @@ export function openApp(root: HTMLElement, o: { /** the first run's Sessions par
     const look = (): void => { const a = app.querySelector<HTMLElement>(MARK_A); if (a || performance.now() > until || app.querySelector(NO_CANVAS)) once(() => { opened(root, app, a); }); else requestAnimationFrame(look); };
     look();
   });
-  later(8000, () => { off(); once(fade); });   /* a shell that never boots does not leave the first run's page over it */
 }
 function opened(root: HTMLElement, app: HTMLElement, markA: HTMLElement | null): void {
   const page = root.querySelector<HTMLElement>('.k7-setup:not(.k7-setup--out)'), part = page?.querySelector<HTMLElement>('[data-kit-part~="SetupMark"]');

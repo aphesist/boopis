@@ -16,6 +16,8 @@ import type { DataProvider } from './data';
 import type { TryReader } from './modules/onboarding/try-it';
 import { selectProvider } from './data/select';
 import { inTauri } from './host/bridge';
+import { reach } from './host/reach';
+import { readKeyStore } from './host/key-store';
 import { themeApi } from './styles/theme';
 import './modules/cards';
 import './modules/session';
@@ -84,7 +86,7 @@ async function start(): Promise<void> {
       if (!l || (l.sessions === 'done' && l.bots === 'done')) await runFirstRun(new fx.ScriptedSetup([...steps]), document.body, { providers: fx.providersHost(fx.providerStates(fx.FOUND)), signins: fx.signinsFor(), ...(script === 'journey' ? { later: new Set(['drafts'] as const), guided: (await import('./modules/onboarding/ledger')).knownGuided() } : {}) });
     }
   }
-  const provider = await connect();
+  const provider = await reach(connect);
   /* an upgrade from before the first run's ledger, with sign-ins, bots or sessions: one page for the one new thing (O-X03) */
   if (inTauri()) {
     const [{ returningOf }, { runFirstRun }, { tauriSetupBridge }, { tauriProvidersBridge }] = await Promise.all([import('./modules/onboarding/returning'), import('./modules/onboarding/setup'), import('./host/setup-bridge'), import('./host/providers-bridge')]);
@@ -93,6 +95,7 @@ async function start(): Promise<void> {
   }
   /* the next first run's hello promises the boopis bot's part only when the provider has it (the host's onboarding-v1) */
   void import('./modules/onboarding/ledger').then((m) => { m.rememberGuided(!!provider.onboarding); }).catch(() => undefined);
+  if (inTauri()) void readKeyStore();
   startGlance();
   tooltip.enable();
   if (launch) untilFirstView(launch.done);
@@ -110,6 +113,7 @@ async function start(): Promise<void> {
 }
 start().catch((err: unknown) => {
   launch?.done();
+  for (const page of document.querySelectorAll('.hx-first-run')) page.remove();
   log.error('the app failed to start', err);
   void import('./host/notice').then((m) => { m.showStartupFailure(err); });
 });

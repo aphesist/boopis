@@ -15,9 +15,9 @@ import type { FormsSource } from '../../data/provider';
 import type { LaterFeature } from '../../data/types';
 import { way as catalogueWay } from '../../data/providers';
 import { fromConnectorForm } from '../../host/forms';
-import type { Answer, ConnectorLogin, Form_Deserialize } from '../../host/bindings';
-import { mountChatgptSignin, tauriChatgptBridge } from '../../host/chatgpt-signin';
-import { mountXaiSignin, tauriXaiBridge } from '../../host/xai-signin';
+import type { Answer, ConnectorLogin } from '../../host/bindings';
+import { tauriChatgptBridge } from '../../host/chatgpt-signin';
+import { tauriXaiBridge } from '../../host/xai-signin';
 import type { SigninBridge } from '../../host/xai-signin';
 import type { ChatgptBridge } from '../../host/chatgpt-signin';
 import { CHATGPT_COPY } from '../../host/chatgpt-signin';
@@ -39,7 +39,9 @@ import { inTauri, asHostError } from '../../host/bridge';
 import { loginFor } from '../../host/logins';
 import { windowControls as hostWindowControls } from '../../host/window-controls';
 import type { WindowControls } from '../../host/window-controls';
+import { on } from '../../core/bus';
 import { reduced } from '../../core/dom';
+import { formExtras } from './form-extras';
 import { openApp, seatSpeaker, speakerOf, warmFaces } from './motion';
 import { logger } from '../../core/log';
 import { asV7 } from '../session/s0';
@@ -49,7 +51,7 @@ import { ledger, markSetup, refuseWay, refusedWays, saveAnswers, savedAnswers, s
 import { refreshPlanTitle, resumePage, returningPage, type Returning } from './ledger-pages';
 import { askInPlace, keepReading, noteInPlace, recordedRead, tryPage, wayOn, type TryReader, type TryRead } from './try-it';
 import { liveTry, readerWithin, startLive, type LiveTry } from './try-live';
-import { applyPage, faceOf, movedInPlace, readyStatus, roomOf, stagesOnApply } from './waits';
+import { applyPage, faceOf, movedInPlace, readyStatus, roomOf, stagePhrase, stagesOnApply } from './waits';
 
 const log = logger('first-run');
 
@@ -68,44 +70,6 @@ const SIGNIN_COPY: Record<string, Pick<SigninCopy, 'site'>> = { 'openai.signin':
 export function tauriSignins(): SetupSignins {
   const chatgpt = tauriChatgptBridge();
   return { chatgpt, xai: tauriXaiBridge(), login: async (provider) => (await import('../../host/connectors-bridge')).tauriConnectorsBridge().login(provider), open: (url) => chatgpt.open(url) };
-}
-
-/** The sign-in and the pages a setup form offers, drawn under its card. `next` runs setup again once a sign-in finished (the host then
-    finds it in place). Returns the element and what takes it away. */
-export function formExtras(form: Form_Deserialize, deps: () => SetupSignins, next: () => void): { node: HTMLElement; destroy: () => void } | null {
-  const links = form.links ?? [];
-  if (!form.signin && links.length === 0) return null;
-  const node = document.createElement('div');
-  node.className = 'hx-fr__extras';
-  node.dataset['formExtras'] = form.form_id;
-  let destroy = (): void => undefined;
-  const btn = (label: string, variant: 'primary' | 'ghost', on: () => void, extra: Record<string, string> = {}): HTMLButtonElement => {
-    const b = kit.button({ label, variant, size: 32, attrs: extra }) as HTMLButtonElement;
-    b.addEventListener('click', (e) => { e.preventDefault(); on(); });
-    return b;
-  };
-  for (const [label, url] of links) node.append(btn(label, 'ghost', () => { void deps().open(url); }));
-  const signin = form.signin;
-  if (signin?.provider === 'chatgpt') destroy = mountChatgptSignin(node, deps().chatgpt, { label: signin.label, onSignedIn: next }).destroy;
-  else if (signin?.provider === 'xai' && deps().xai) destroy = mountXaiSignin(node, deps().xai as SigninBridge, { label: signin.label, onSignedIn: next }).destroy;
-  else if (signin) {
-    const say = document.createElement('p'); say.setAttribute('role', 'status'); say.className = 'k7-type-s hx-fr__say';
-    const out = document.createElement('pre'); out.className = 'k7-mono hx-fr__out'; out.hidden = true;
-    const go = btn(signin.label, 'primary', () => {
-      go.disabled = true; out.hidden = true;
-      say.setAttribute('role', 'status');
-      say.textContent = 'Finish signing in in your browser.';
-      deps().login(signin.provider).then((r) => {
-        if (r.ok) { say.textContent = 'Signed in.'; next(); return; }
-        go.disabled = false;
-        say.setAttribute('role', 'alert');
-        say.textContent = r.timed_out ? 'The sign-in took too long.' : 'The sign-in did not finish.';
-        if (r.output.length) { out.textContent = r.output.slice(-4).join('\n'); out.hidden = false; }
-      }, (e: unknown) => { go.disabled = false; say.setAttribute('role', 'alert'); say.textContent = e instanceof Error ? e.message : 'The sign-in did not start.'; });
-    }, { 'data-signin': signin.provider });
-    node.append(go, say, out);
-  }
-  return { node, destroy };
 }
 
 export interface FirstRunOptions {
@@ -140,6 +104,7 @@ type Screen =
   | { k: 'working'; progress: SetupProgress | null }
   | { k: 'status'; error: string }
   | { k: 'model'; mode: ModelMode; chosen: string | null; error: string; busy: boolean }
+  | { k: 'opening'; progress: SetupProgress | null }
   | { k: 'signin'; way: string; phase: 'waiting' | 'failed'; message: string } | { k: 'apply'; way: string | null; name: string }   /* apply: the model put in place (waits.ts) */
   | { k: 'try'; phase: 'open' | 'ask'; read?: TryRead } | { k: 'resume' } | { k: 'returning' };
 
@@ -174,6 +139,8 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     const takeNote = (): string => { const n = refusalNote; refusalNote = ''; return n; };
     let status: SetupStatus | null = null;
     let states: ReadonlyMap<string, ProviderState> = new Map();
+    let underway: Promise<unknown> = Promise.resolve();
+    const doing = (work: Promise<unknown>): void => { underway = work.catch(() => undefined); };
     let skipping = false, putOff = false, busy = false, typedKey = '';   /* putOff: Finish later, so the next launch asks again (O-X01) */
     /* "Add another" comes in once, staggered, when it is opened; a key's field once, when its tile opens (redraws stand still) */
     let entering = false, openedKey: string | null = null, fadeOut = false;   /* fadeOut: the next draw replaces the step's body in place (Add another, Back): the old one fades out */
@@ -225,6 +192,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       const s = screen;
       if (s.k === 'hello') return page(helloPage(null));
       if (s.k === 'working') return page(helloPage(s.progress));
+      if (s.k === 'opening') return page({ title: 'Getting boopis ready', mark: 'top', status: s.progress ? readyStatus(s.progress) : { text: 'Waiting for boopis’s engine', working: true } });
       if (s.k === 'model') return drawModel(s);
       if (s.k === 'signin') return drawSignin(s);
       if (s.k === 'apply') return page({ ...applyPage(opts.title ?? 'A model to think with', s.name, s.way ? faceOf(s.way, states) : null), skip: skip() });   /* it moves on by itself */
@@ -269,7 +237,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         return;
       }
       if (st.done) return finish();
-      void run(null);
+      doing(run(null));
     };
     /* any other question the host asks (a key it needs): the kit's form card on the page, answered through `setup_advance` */
     const drawForm = (form: NonNullable<SetupStatus['form']>, error: string): void => {
@@ -311,7 +279,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       /* tiles: only a key's tile is ever open, so nothing is chosen until one is pressed */
       const chosen = mode === 'found' ? rows.find((r) => r.way === was)?.way ?? rows[0]?.way ?? null : keyTileOf(keyTiles(states), was) ? was : null;
       screen = { ...screen, mode, chosen, error: list.status === 'rejected' ? asHostError(list.reason).message : screen.error };
-      if (skipping) { void answerLadder(offered().includes('later') ? 'later' : 'free'); return; }
+      if (skipping) return;
       draw();
     };
     /* each row leads with its lab's real mark, in one colour as the board draws them (2c: SuperGrok had Grok's glyph, GitHub Copilot a
@@ -347,7 +315,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       openedKey = open?.entry ?? null;
       const enter = entering;
       entering = false;
-      const word = (t: LabTile): { word?: { text: string; tone: 'ok' | 'neutral' } } => (t.word ? { word: { text: t.word, tone: t.word === 'Signing in' ? 'neutral' : 'ok' } } : {});
+      const word = (t: LabTile): { word?: { text: string; tone: 'ok' | 'neutral' } } => (t.word ? { word: { text: t.word, tone: t.word === 'Signing in' || t.word === 'Saved' ? 'neutral' : 'ok' } } : {});
       const at = (i: number): string => ' style="--i:' + String(i) + '"';
       const cat = open ? catalogueWay(s.chosen ?? '') : undefined;
       const panel = open && cat ? '<div class="hx-fr__keyin" data-fr-key' + (opening ? ' data-enter' : '') + '>' +
@@ -389,7 +357,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         if (shut) root.querySelector<HTMLElement>('[data-fr-keys] [data-value="' + CSS.escape(t.way) + '"]')?.focus({ preventScroll: true });
         return;
       }
-      void useRow({ way: t.way, kind: t.kind, name: t.name, meaning: '', model: null });
+      doing(useRow({ way: t.way, kind: t.kind, name: t.name, meaning: '', model: null }));
     };
     const answerLadder = async (choice: string): Promise<void> => ask({ form_id: 'setup.ladder', cancelled: false, values: { choice }, secrets: {} });
     /* the chosen row: use what is there, take a key, or sign in */
@@ -408,15 +376,15 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
         if (r.kind === 'key' && providers) {
           const st = await providers.setKey(r.way, typedKey);
           typedKey = '';
-          /* a key the provider refused is not kept: it would come back as "found" on the next start (QA wave 2) */
-          if (st.status !== 'connected' && st.code === 'hx.provider.key_rejected') await providers.remove(r.way).catch(() => undefined);
-          if (st.status !== 'connected') throw new Error(st.detail ?? 'The key did not work.');
+          if (skipping) return;
+          if (st.status === 'error') throw new Error(st.detail ?? 'The key did not work.');
           states = new Map(states).set(r.way, st);
         }
         const c = cat ? choiceFor(cat.way, offered()) : null;
         applying(r.way, r.name);
         await answerLadder(c ?? (offered().includes('connected') ? 'connected' : 'free'));
       } catch (e) {
+        if (skipping) return;
         screen = { k: 'model', mode, chosen: r.way, busy: false, error: e instanceof Error ? e.message : asHostError(e).message };
         draw();
       }
@@ -509,6 +477,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       let next: SetupStatus; const hear = await stagesOnApply(bridge, root, () => (screen.k === 'apply' ? screen.name : null));   /* the host's stages, said in place */
       try { next = await bridge.advance(answer); } catch (e) { const err = asHostError(e); log.warn('setup step failed', err.code); throw new Error(err.message); } finally { hear(); }
       status = next;
+      if (skipping) return;
       screen = { k: 'status', error: '' }; drawStatus('');   /* at once: no fixed beat after the host's answer */
     };
     const run = async (answer: Answer | null): Promise<void> => {
@@ -522,12 +491,14 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
           if (screen.k !== 'working') return; screen = { k: 'working', progress: p }; if (!movedInPlace(root, p)) page(helloPage(p)); }).catch(() => () => undefined);   /* another pass, or one through: its line */
         status = await bridge.advance(answer);
         busy = false;
+        if (skipping) return;
         screen = { k: 'status', error: '' };
         drawStatus('');
       } catch (e) {
         const err = asHostError(e);
         log.warn('setup step failed', err.code);
         busy = false;
+        if (skipping) return;
         screen = { k: 'status', error: err.message };
         drawStatus(err.message);
       } finally {
@@ -543,6 +514,24 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       leave();
     };
 
+    const opening = async (): Promise<void> => {
+      stopSignin();
+      screen = { k: 'opening', progress: null }; draw();
+      const stop = await bridge.onProgress((p) => { if (root.isConnected && (p.step === 'runtime' || stagePhrase(p))) { screen = { k: 'opening', progress: p }; if (!movedInPlace(root, p)) draw(); } }).catch(() => () => undefined);
+      const off = on('hx:ready', () => { off(); stop(); });
+    };
+    const skipOut = async (): Promise<void> => {
+      if (skipping) return;
+      skipping = true;
+      void opening();
+      try {
+        await underway;
+        if (status?.form?.form_id !== 'setup.ladder' && !status?.done) status = await bridge.advance(null);
+        if (status.form?.form_id === 'setup.ladder') void answerLadder(offered().includes('later') ? 'later' : 'free').catch(() => undefined);
+      } catch (err) { log.warn('skip: setup did not go on', asHostError(err).code); }
+      leave();
+    };
+
     /* ───────── what the person does ───────── */
     root.addEventListener('click', (e) => {
       const t = e.target as Element;
@@ -555,35 +544,21 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
       /* a busy button is the Button's spinner: it keeps its focus and is not natively disabled, so a second press is ignored here */
       if (!b || (b as HTMLButtonElement).disabled || b.getAttribute('aria-disabled') === 'true') return;
       const v = b.dataset['setup'];
-      if (v === 'start') { markSetup('started'); void run(null); return; }
-      /* Skip always lands in the app, whatever the host answers (QA, G1 and G2: it did nothing on a refused model or with no engine).
-         Where the model question is open the free models (or "later") are asked for on the way, and the app opens without waiting */
-      if (v === 'skip' && screen.k === 'try') { leave(); return; }   /* setup is through: Skip setup lands in Sessions with what is answered, nothing reruns */
-      if (v === 'skip') {
-        skipping = true;
-        void (async () => {
-          try {
-            const st = status?.form?.form_id === 'setup.ladder' ? status : await bridge.advance(null);
-            if (st.form?.form_id !== 'setup.ladder') return;
-            const offers = ((((st.form.schema as { properties?: Record<string, { enum?: unknown[] }> } | null)?.properties ?? {})['choice'])?.enum ?? []).map(String);
-            await bridge.advance({ form_id: 'setup.ladder', cancelled: false, values: { choice: offers.includes('later') ? 'later' : 'free' }, secrets: {} });
-          } catch (err) { log.warn('skip: the free models were not set', asHostError(err).code); }
-        })();
-        leave();
-        return;
-      }
-      if (v === 'retry') { void run(null); return; }
-      if (v === 'pickup') { screen = { k: 'working', progress: null }; if (check.needed) void run(null); else { draw(); finish(); } return; }
+      if (v === 'start') { markSetup('started'); doing(run(null)); return; }
+      if (v === 'skip' && screen.k === 'try') { leave(); return; }
+      if (v === 'skip') { void skipOut(); return; }
+      if (v === 'retry') { doing(run(null)); return; }
+      if (v === 'pickup') { screen = { k: 'working', progress: null }; if (check.needed) doing(run(null)); else { draw(); finish(); } return; }
       if (v === 'again') { screen = { k: 'hello' }; draw(); return; }
-      if (v === 'later') { putOff = true; leave(); return; }
+      if (v === 'later') { putOff = true; void opening(); leave(); return; }
       /* O-X03: Show me is Try it; Keep it on and Turn it off write the setting */
       if (screen.k === 'returning') { if (v === 'show') openTry(); else { if (v === 'keep' || v === 'off') keepReading(v === 'keep'); leave(); } return; }
       if (screen.k === 'model') {
         const sc = screen;
         if (v === 'more') { entering = true; fadeOut = true; openedKey = null; typedKey = ''; screen = { ...sc, mode: 'all', chosen: null }; draw(); return; }
         if (v === 'back') { fadeOut = true; screen = { ...sc, mode: foundRows(states).length ? 'found' : 'offer', chosen: null }; void readProviders(false); return; }
-        if (v === 'free') { applying(null, 'the free models'); void answerLadder('free').catch((err: unknown) => { screen = { ...sc, busy: false, error: err instanceof Error ? err.message : String(err) }; draw(); }); return; }
-        if (v === 'use') { const r = rowsFor(sc.mode).find((x) => x.way === sc.chosen); if (r) void useRow(r); return; }
+        if (v === 'free') { applying(null, 'the free models'); doing(answerLadder('free').catch((err: unknown) => { screen = { ...sc, busy: false, error: err instanceof Error ? err.message : String(err) }; draw(); })); return; }
+        if (v === 'use') { const r = rowsFor(sc.mode).find((x) => x.way === sc.chosen); if (r) doing(useRow(r)); return; }
       }
       if (screen.k === 'signin') {
         if (v === 'reopen') { startSignin(screen.way); return; }

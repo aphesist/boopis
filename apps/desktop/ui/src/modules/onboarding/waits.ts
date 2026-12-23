@@ -7,7 +7,7 @@ import type { ProviderState } from '../../host/providers-bridge';
 import { way as catalogueWay } from '../../data/providers';
 import { allRows } from './model';
 import { phraseInPlace, readyStatus, stagePhrase } from './launch';
-export { percentOf, readyStatus } from './launch';
+export { percentOf, readyStatus, stagePhrase } from './launch';
 
 /** the room a step lacked (`hx.setup.disk_full`), in the page's figure: what it needs, and what is free where the host could read it */
 export function roomOf(step: { code?: string | null; space?: { needed_mb: number; free_mb?: number | null } | null }): { detail: string } | Record<string, never> {
