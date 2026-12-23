@@ -299,6 +299,8 @@ export async function setupOrbs(): Promise<OrbMode> {
       (window as unknown as { OrbAvatar: unknown }).OrbAvatar = page;
       setHoldBridge({ hold: () => post({ t: 'hold' }), release: () => post({ t: 'release' }) });
       onReducedChange(() => post({ t: 'env', ...env() }));
+      const shown = (): void => post({ t: 'shown', v: !document.hidden });
+      document.addEventListener('visibilitychange', shown); if (document.hidden) shown();
       addEventListener('resize', () => post({ t: 'env', ...env() }), { passive: true });
       /* orb3 re-snaps its canvas to device pixels on every scroll and resize; the page's elements do it for theirs */
       const snapAll = (): void => { for (const p of proxies.values()) p.snap(); };

@@ -18,6 +18,7 @@ export type ToWorker =
   | { t: 'hold' }
   | { t: 'release' }
   | { t: 'env'; dpr: number; reduced: boolean; dark: boolean }
+  | { t: 'shown'; v: boolean }
   | { t: 'quality'; q: 'auto' | 0 | 1 | 2 };
 
 /** the build's static data the page reads from `window.OrbAvatar`, read in the worker so the page never runs the build */

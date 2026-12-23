@@ -4,7 +4,9 @@
    move exactly as they do on the main thread. */
 import vendorUrl from '../../../vendor/orb-avatar.min.js?url';
 import { installShim, orbClass, provideCanvas, setDpr, setMedia, ShimElement } from './shim';
-import { holdOutsideDock, installOrbRuntime, releaseOutsideDock } from '../orb-runtime';
+import { restingClock } from './clock';
+import type { RestingClock } from './clock';
+import { holdOutsideDock, installOrbRuntime, orbAtRest, releaseOutsideDock } from '../orb-runtime';
 import { definePose } from '../orb-pose';
 import { defineStates } from '../orb-states';
 import type { FromWorker, OrbStaticData, RectLike, StyleSnap, ToWorker } from './protocol';
@@ -19,7 +21,8 @@ const send = (m: FromWorker): void => ctx.postMessage(m);
 const orbs = new Map<number, OrbInst>();
 let env = { dpr: 1, reduced: false, dark: true };
 let booted: Promise<void> | null = null;
-let lastLevel = -1;
+let lastLevel = -1, hidden = false;
+let clock: RestingClock | null = null;
 const told = new Set<number>();
 /** after a batch: each orb that has drawn its first frame (its canvas has a size, and orb-runtime draws a resized canvas at once) */
 function tellDrawn(): void { for (const [id, el] of orbs) if (!told.has(id) && el._cw > 0) { told.add(id); send({ t: 'drawn', id }); } }
@@ -33,6 +36,7 @@ function statics(): OrbStaticData {
 
 async function boot(): Promise<void> {
   installShim(env);
+  startClock();
   await import(/* @vite-ignore */ vendorUrl);
   const C = orbClass();
   if (!C) throw new Error('orb3 did not define <orb-avatar> in the worker');
@@ -41,10 +45,20 @@ async function boot(): Promise<void> {
   if (!installOrbRuntime()) throw new Error('orb2 has no _fit/_update to patch');
   /* a 2D context on an OffscreenCanvas is the whole point: without one the page keeps the main-thread orbs */
   if (typeof OffscreenCanvas === 'undefined' || !new OffscreenCanvas(2, 2).getContext('2d', { willReadFrequently: true })) throw new Error('no 2D OffscreenCanvas in this worker');
-  setInterval(() => {
-    const level = (self as unknown as { OrbAvatar?: { qualityLevel?: number } }).OrbAvatar?.qualityLevel;
-    if (typeof level === 'number' && level !== lastLevel) { lastLevel = level; send({ t: 'quality', level }); }
-  }, 250);
+}
+
+function tellLevel(): void {
+  const level = (self as unknown as { OrbAvatar?: { qualityLevel?: number } }).OrbAvatar?.qualityLevel;
+  if (typeof level === 'number' && level !== lastLevel) { lastLevel = level; send({ t: 'quality', level }); }
+}
+function startClock(): void {
+  const g = globalThis as unknown as { requestAnimationFrame: (cb: (t: number) => void) => number };
+  const native = g.requestAnimationFrame.bind(globalThis);
+  clock = restingClock({
+    native, now: () => performance.now(), hidden: () => hidden, drawn: tellLevel,
+    atRest: () => { const now = performance.now() / 1000; for (const el of orbs.values()) if (el.isConnected && !orbAtRest(el as unknown as Element, now)) return false; return true; }
+  });
+  g.requestAnimationFrame = clock.ask;
 }
 
 function style(el: OrbInst, s: StyleSnap): void { el.hostStyle = s; }
@@ -88,6 +102,7 @@ function handle(m: ToWorker): void {
     case 'hold': holdOutsideDock(); break;
     case 'release': releaseOutsideDock(); break;
     case 'env': env = { dpr: m.dpr, reduced: m.reduced, dark: m.dark }; setDpr(m.dpr); setMedia({ reduced: m.reduced, dark: m.dark }); break;
+    case 'shown': hidden = !m.v; break;
     case 'quality': (self as unknown as { OrbAvatar?: { quality: unknown } }).OrbAvatar!.quality = m.q; break;
   }
 }
@@ -101,5 +116,10 @@ ctx.onmessage = (e): void => {
     return;
   }
   /* told in a later task: the frames drawn in this one are committed to the page's canvases when it ends */
-  void (booted ?? Promise.resolve()).then(() => { for (const m of batch) handle(m); setTimeout(tellDrawn, 0); });
+  void (booted ?? Promise.resolve()).then(() => {
+    for (const m of batch) if (m.t === 'shown') handle(m);
+    clock?.wake();
+    for (const m of batch) if (m.t !== 'shown') handle(m);
+    setTimeout(tellDrawn, 0); tellLevel();
+  });
 };

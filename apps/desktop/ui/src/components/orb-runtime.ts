@@ -26,6 +26,7 @@
    orb2 is a pinned vendored build; the members used here are checked by `orb-runtime.test.ts`, and if a future build
    renames them this does nothing (and says so) instead of breaking the orb. */
 import { logger } from '../core/log';
+import { REST_REACTION } from './orb-pose';
 
 const log = logger('orb-runtime');
 
@@ -49,6 +50,13 @@ interface OrbInternals extends HTMLElement {
   _dblBlinkAt?: number;
   _spinAt?: number;
   _pokeAt?: number;
+  _alive?: boolean;
+  _restOn?: boolean;
+  _hwT0?: number;
+  _lfrom?: unknown;
+  _fAmp?: number;
+  _vey?: number; _vep?: number; _ver?: number; _vhy?: number; _vhp?: number; _vbr?: number;
+  getAttribute(n: string): string | null;
 }
 type Proto = { _fit?: unknown; _update?: unknown };
 
@@ -62,6 +70,17 @@ function ambient(o: OrbInternals, now: number): boolean {
   if (!(o._tp !== undefined && o._tp >= 1 && o._btp !== undefined && o._btp >= 1)) return false;
   if (!(energy(o._jx, 1) + energy(o._jv, 0.02) < 2e-3)) return false;
   return now - Math.max(o._blinkAt ?? Infinity, o._dblBlinkAt ?? Infinity, o._spinAt ?? Infinity, o._pokeAt ?? Infinity) > QUICK_S;
+}
+const SPRINGS = ['_vey', '_vep', '_ver', '_vhy', '_vhp', '_vbr'] as const;
+const HOME_S = 0.5;
+const SPIN_S = 1.1;
+export function orbAtRest(el: Element, now: number): boolean {
+  const o = el as OrbInternals;
+  if (o._visible === false || o._static || !o._cw) return true;
+  if (o.getAttribute('reaction') !== REST_REACTION || o._restOn !== true || o._alive !== false || o._lfrom || o._fAmp !== 0) return false;
+  if (o._sig == null || o._target || o._override || o._customSeq || o._tp !== 1 || o._btp !== 1 || energy(o._jx, 1) + energy(o._jv, 1) > 0) return false;
+  if (now - Math.max(o._hwT0 ?? Infinity, o._pokeAt ?? Infinity) < HOME_S || now - (o._spinAt ?? Infinity) < SPIN_S) return false;
+  return SPRINGS.every((k) => o[k] === 0);
 }
 const phases = new WeakMap<Element, number>();
 /** the dock's orbs are one group and every other orb another: each group repaints its own box on its own frames */
