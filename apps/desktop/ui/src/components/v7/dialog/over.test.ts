@@ -28,6 +28,17 @@ describe('scene: a dialog over another', () => {
     over.el.querySelector<HTMLElement>('[data-dialog-close]')?.click();
     expect(left).toBe(1);
   });
+  it('is gone the moment it closes: a modal dialog on its way out would swallow the next press', () => {
+    const proto = HTMLDialogElement.prototype, had = [proto.showModal, proto.close] as const;
+    proto.showModal = function () { this.setAttribute('open', ''); };
+    proto.close = function () { this.removeAttribute('open'); this.dispatchEvent(new Event('close')); };
+    try {
+      const over = kit.openOver();
+      over.draw(card('One')); over.el.style.transitionDuration = '592ms';
+      over.close();
+      expect([over.el.open, over.el.isConnected, kit.topDialog()]).toEqual([false, false, null]);
+    } finally { [proto.showModal, proto.close] = had; }
+  });
   it('a step drawn again takes the focus again, and Tab goes round', () => {
     const over = kit.openOver();
     over.draw(card('One')); over.draw(card('Two'));

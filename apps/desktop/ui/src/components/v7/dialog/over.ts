@@ -1,5 +1,5 @@
 import { popover } from '../../layer';
-import { closeDialog, openDialog } from './presence';
+import { openDialog } from './presence';
 
 export interface OverOpts { name?: string; leave?(): void; focus?: string }
 export interface Over { readonly el: HTMLDialogElement; draw(card: HTMLElement): void; close(): void }
@@ -27,12 +27,10 @@ export function openOver(o: OverOpts = {}): Over {
   const close = (): void => {
     if (gone) return;
     gone = true;
-    const end = (): void => {
-      d.remove();
-      const under = topDialog(), to = from instanceof HTMLElement && from.isConnected && !from.closest('[inert]') ? from : under && stops(under)[0];
-      if (!under?.contains(document.activeElement)) to?.focus({ preventScroll: true });
-    };
-    if (typeof d.close === 'function' && d.open) void closeDialog(d).then(end); else end();
+    if (d.open && typeof d.close === 'function') d.close();
+    d.remove();
+    const under = topDialog(), to = from instanceof HTMLElement && from.isConnected && !from.closest('[inert]') ? from : under && stops(under)[0];
+    if (!under?.contains(document.activeElement)) to?.focus({ preventScroll: true });
   };
   const leave = (): void => { if (gone) return; if (o.leave) o.leave(); else close(); };
   d.addEventListener('cancel', (e) => { e.preventDefault(); e.stopImmediatePropagation(); leave(); });

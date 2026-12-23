@@ -44,3 +44,5 @@ window.__notice = () => {
   return {layer: 'notice', box: [r.left, r.top, r.right, r.bottom].map(Math.round), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, over: !!e && n.contains(e), focus: true};
 };
 window.__say = () => __hx.kit.notify('A notice over Settings', {ms: 4000, action: {label: 'Undo', onClick() { window.__undone = true; }}});
+window.__under = (x, y) => { const e = document.elementFromPoint(x, y); return {under: e ? (e.tagName + '.' + e.className).slice(0, 80) : null, leaving: document.querySelectorAll('[data-leaving]').length, errors: window.__errors || []}; };
+window.addEventListener('error', (e) => { (window.__errors ||= []).push(String(e.message).slice(0, 160)); });

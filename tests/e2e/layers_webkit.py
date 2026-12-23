@@ -26,6 +26,7 @@ class Walk:
     def __init__(self, page: Page, sheet: Path | None) -> None:
         self.page, self.sheet, self.rows = page, sheet, []
         self.shots: list[Any] = []
+        self.pressed: dict[str, Any] = {}
 
     def boot(self, query: str) -> None:
         p = self.page
@@ -40,19 +41,20 @@ class Walk:
         time.sleep(1)
         p.run(HELPERS)
 
-    def key(self, *keys: str) -> None:
+    def key(self, *keys: str, rest: float = 0.45) -> None:
         down = [{"type": "keyDown", "value": k} for k in keys]
         up = [{"type": "keyUp", "value": k} for k in reversed(keys)]
         self.page.call(
             "POST", f"/session/{self.page.sid}/actions", {"actions": [{"type": "key", "id": "k", "actions": down + up}]}
         )
-        time.sleep(0.45)
+        time.sleep(rest)
 
     def pointer(self, selector: str, press: bool = True) -> bool:
         at = self.page.run("return window.__at(arguments[0])", selector)
         if not at:
             return False
         time.sleep(0.15)
+        self.pressed = self.page.run("return window.__under(arguments[0], arguments[1])", *at)
         acts: list[dict[str, Any]] = [
             {"type": "pointerMove", "duration": 0, "origin": "viewport", "x": at[0], "y": at[1]}
         ]
@@ -106,7 +108,7 @@ class Walk:
                 break
             time.sleep(0.25)
         if seen.get("layer") == before:
-            seen = {"layer": None, "why": "nothing opened"}
+            seen = {"layer": None, "why": "nothing opened", "still open": before, **self.pressed}
         self.note(where, how, seen)
         return bool(seen.get("layer"))
 
@@ -169,6 +171,10 @@ class Walk:
                 if how in ("Add a server", "Add a computer of yours"):
                     self.tips(how, "dialog[open]:last-of-type", 1)
                 self.leave(back)
+        if self.layer(where, "Add a server", '[data-computer="server"]'):
+            self.key("\ue00c", rest=0)
+            if self.layer(where, "Remove a server, pressed straight after Esc", '[data-computer="remove"]'):
+                self.leave("Settings")
         if self.layer(where, "Add a server", '[data-computer="server"]'):
             self.type("[data-add=address]", "root@box.example.test")
             self.pointer(".k7-dialog__foot .k7-btn[data-variant=primary]")
