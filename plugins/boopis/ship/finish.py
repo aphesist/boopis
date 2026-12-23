@@ -279,7 +279,13 @@ def _switch_off_hooks(rt: Runtime, state: SessionState, root: Path, applied: App
             TrustStore(rt.home).revoke(state.cwd, KIND_HOOKS)
         except Exception:  # noqa: BLE001
             log.error("hook approvals could not be withdrawn", exc_info=True)
-        return ["the project's hooks were switched off: this ship could not be checked against what they load"]
+            return [
+                "the project's hooks may still be on: boopis could not finish checking this change against what they "
+                "load, and could not switch them off"
+            ]
+        return [
+            "the project's hooks were switched off: boopis could not finish checking this change against what they load"
+        ]
 
 
 def _restore(

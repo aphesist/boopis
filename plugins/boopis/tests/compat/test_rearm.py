@@ -109,3 +109,32 @@ def test_the_form_names_the_files_and_the_hooks(trusted: Any, project: Path, pro
     title, body = rearm.form_text(got)
     assert "package.json" in body and "sh hooks/lint.sh" in body
     assert "trust" in title.lower()
+
+
+@pytest.mark.parametrize(("withdraw_works", "warning"), [
+    (True, "the project's hooks were switched off: boopis could not finish checking this change against what they load"),
+    (False, "the project's hooks may still be on: boopis could not finish checking this change against what they load, and could "
+     "not switch them off"),
+])  # fmt: skip
+def test_a_ship_that_could_not_be_checked_says_what_became_of_the_hooks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, withdraw_works: bool, warning: str
+) -> None:
+    from types import SimpleNamespace
+
+    from boopis.compat import rearm
+    from boopis.compat.trust import KIND_HOOKS
+    from boopis.config.trust import TrustStore
+    from boopis.ship.finish import _switch_off_hooks
+
+    def fails(*_a: Any, **_k: Any) -> Any:
+        raise OSError("disk full")
+
+    store = TrustStore(tmp_path)
+    store.approve(tmp_path, KIND_HOOKS, "h", "digest")
+    monkeypatch.setattr(rearm, "suspend", fails)
+    if not withdraw_works:
+        monkeypatch.setattr(TrustStore, "_write", fails)
+    applied = SimpleNamespace(files=[SimpleNamespace(path="a.py")])
+    got = _switch_off_hooks(SimpleNamespace(home=tmp_path), SimpleNamespace(cwd=str(tmp_path)), tmp_path, applied)  # type: ignore[arg-type]
+    assert got == [warning]
+    assert store.is_trusted(tmp_path, KIND_HOOKS, "h", "digest") is not withdraw_works
