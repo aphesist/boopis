@@ -70,7 +70,7 @@ export const contract = defineContract<InlineChipOpts>({
   events: [],
   states: ['data-kind', 'data-out', 'data-all', 'data-bot-colour', 'contenteditable="false" (in a composer)'],
   parts: ['Countdown', 'k7-mention__name'],
-  tokens: [
+  tokens: ['--bubble-user-text', 
     '--badge-h', '--bg-4', '--chip', '--fill-2', '--fs-2xs', '--fs-s', '--fs-xs', '--gap-hair', '--gap-s', '--gap-xs', '--hl',
     '--line-strong', '--mono', '--owe', '--owe-soft', '--owe-text', '--pad-code-x', '--pad-code-y', '--pad-inline', '--pad-kbd',
     '--r-pill', '--r-xs', '--sp-1', '--text', '--text-dim'

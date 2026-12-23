@@ -22,6 +22,7 @@
 .k7-mention > .ui-stack { display: inline-flex; height: var(--s); }
 .k7-composer__text .k7-mention .ui-stack__more { --stack-fill: var(--bg-4); background: var(--bg-4); }   /* in a composer the box is --bg-3: the "+N" a step up, never raised on raised (R-colour-4) */   /* @all's stack is its orbs' height, as one orb is: its "+N" never makes the line taller (R-inline-1 (c)) */
 button.k7-mention { cursor: pointer; }
+.k7-bubble[data-kind="user"][data-bot-colour] .k7-mention { color: var(--bubble-user-text); }
 @media (hover: hover) and (pointer: fine) { button.k7-mention:hover > .k7-mention__name { text-decoration: underline; text-underline-offset: var(--gap-xs); } }
 .k7-mention[data-out] { color: var(--text-dim); }
 /* @all (owner, 25 November): the whole room is named in the attention amber, the "you" capsule's own text colour, in a message and in a

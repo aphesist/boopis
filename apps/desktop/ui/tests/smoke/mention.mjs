@@ -1,6 +1,9 @@
 /* The "@" while typing is a list of suggestions (files and bots, QA B4), never a picker that takes the keyboard (ADR-0036). The release smoke typed
    "@@reply ...@@" (the fake model's syntax) and the menu swallowed the text; these walk the cases a person types. */
+import { readFileSync } from 'node:fs';
 import { check, scenario } from './harness.mjs';
+
+const LOOKS = [...new Set(readFileSync(new URL('../../src/components/look.ts', import.meta.url), 'utf8').match(/#[0-9a-f]{6}\b/g))];
 
 export async function mentions(env) {
   const s = scenario(env);
@@ -80,5 +83,23 @@ export async function mentions(env) {
     const hint = await room.evaluate(() => document.querySelector('.bt-group .bt-composer-zone [data-kit~="Notice"]')?.textContent ?? '');
     check('mention', 'a room: "@kai." stays text and the hint says why', (await rchips()).length === 0 && hint.includes('names nobody'), [await rchips(), hint]);
   });
+  for (const theme of ['dark', 'light']) {
+    await s.safe('mention', async () => {
+      const chat = await s.fresh({ q: 'theme=' + theme });
+      await chat.evaluate(() => { __hx.setState({ tab: 'bots' }); __hx.emit('hx:bot-select', { id: 'kai', from: 'smoke' }); }); await chat.waitForTimeout(500);
+      await chat.evaluate(() => { __hx.data().bots.send('kai', 'hey @nina what do you think', 'bots'); }); await chat.waitForTimeout(500);
+      const seen = await chat.evaluate((looks) => {
+        const b = [...document.querySelectorAll('.bt-log .k7-bubble[data-kind="user"][data-bot-colour]')].filter((x) => x.querySelector('.k7-mention')).at(-1), name = b.querySelector('.k7-mention__name');
+        const lum = (c) => { const [r, g, l] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * l; };
+        const rgb = (c) => { const x = document.createElement('i'); x.style.color = c; b.append(x); const v = getComputedStyle(x).color.match(/[\d.]+/g).slice(0, 3).map(Number); x.remove(); return v; };
+        return looks.map((c) => {
+          const f = __hx.kit.botFill(c); b.style.setProperty('--bubble-user', f.fill); b.style.setProperty('--bubble-user-text', f.text);
+          const [x, y] = [lum(rgb(getComputedStyle(name).color)), lum(rgb('var(--sq-bg)'))].sort((m, n) => n - m);
+          return [c, Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100];
+        });
+      }, LOOKS);
+      check('mention', `${theme}: a name in your bubble reads on each of the twelve bot colours (4.5 to 1)`, seen.length === 12 && seen.every(([, r]) => r >= 4.5), seen);
+    });
+  }
   await s.close();
 }
