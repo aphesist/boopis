@@ -3,7 +3,7 @@
 import { $, $$ } from '../../core/dom';
 import { state, toggle } from '../../core/state';
 import { logger } from '../../core/log';
-import { kit, layer, popover, tooltip } from '@boopis/ui';
+import { kit, layer, tooltip } from '@boopis/ui';
 import { data } from '../../data';
 import { els, sh } from './ctx';
 import { FOCUSABLE, visible } from './regions';
@@ -120,11 +120,5 @@ export function wireDialogs(): void {
     const r = n as HTMLInputElement;
     return visible(n) && n.tabIndex >= 0 && !(r.type === 'radio' && !r.checked && $$<HTMLInputElement>('input[type="radio"][name="' + r.name + '"]', d).some((x) => x.checked));
   });
-  for (const d of [ks, el.settings, sd]) d.addEventListener('keydown', (e) => {
-    if (e.key !== 'Tab' || !d.open || popover.current) return;
-    const f = tabStops(d); if (!f.length) return;
-    const first = f[0] as HTMLElement, last = f[f.length - 1] as HTMLElement, a = document.activeElement;
-    if (e.shiftKey && (a === first || (!f.includes(a as HTMLElement) && !d.contains(a)))) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
-  });
+  for (const d of [ks, el.settings, sd]) kit.keepTab(d, () => tabStops(d));
 }

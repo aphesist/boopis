@@ -41,6 +41,29 @@ describe('scene: Notice', () => {
     kit.notifyReset();
     vi.useRealTimers(); vi.unstubAllGlobals();
   });
+  it('one that holds the keyboard focus goes in the end, and the next one comes', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0));
+    kit.notifyReset();
+    const before = document.createElement('button'); document.body.append(before); before.focus();
+    kit.notify('Dark theme'); kit.notify('Saved');
+    document.querySelector<HTMLElement>('.k7-notify [data-dismiss]')?.focus();
+    vi.advanceTimersByTime(60_000);
+    expect(kit.notifyQueued()).toEqual({ showing: null, waiting: [] });
+    expect(document.activeElement).toBe(before);
+    kit.notifyReset(); before.remove();
+    vi.useRealTimers(); vi.unstubAllGlobals();
+  });
+  it('stands in the dialog on top, and comes back to the window when that closes', async () => {
+    kit.notifyReset();
+    const d = document.createElement('dialog'); d.setAttribute('open', ''); document.body.append(d);
+    kit.notify('Kept');
+    expect(document.querySelector('.k7-notify')?.parentElement).toBe(d);
+    d.removeAttribute('open');
+    await Promise.resolve();
+    expect(document.querySelector('.k7-notify')?.parentElement).toBe(document.body);
+    kit.notifyReset(); d.remove();
+  });
   it('the same words again only start their time again; Esc, its × or its action shows the next at once', () => {
     vi.useFakeTimers();
     vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0));

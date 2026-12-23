@@ -36,7 +36,7 @@ describe('removing a server', () => {
     press('Keep it');
     expect(dialog()).toBeNull();
     askRemove(src, VPS, () => { after++; });
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    dialog()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(dialog()).toBeNull();
     expect(removed).toEqual([]);
     askRemove(src, { ...VPS, bots: ['kai'] }, () => { after++; });

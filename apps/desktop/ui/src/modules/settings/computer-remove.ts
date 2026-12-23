@@ -16,15 +16,10 @@ export function removeDialog(p: Place, id = 'hx-remove-place'): string {
 
 /** ask before removing `p`; "Remove" removes it (its bots come home first), anything else keeps it. `done` runs after a removal or a refusal. */
 export function askRemove(src: PlacesSource, p: Place, done: () => void): () => void {
-  const over = document.createElement('div');
-  over.className = 'hx-remove-place';
-  const close = (): void => { over.remove(); document.removeEventListener('keydown', key, true); };
-  const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
-  over.append(kit.wire(Object.assign(document.createElement('div'), { innerHTML: removeDialog(p) }).firstElementChild as HTMLElement));
-  over.addEventListener('click', (e) => {
-    const t = e.target as Element;
-    if (t.closest('[data-dialog-close]')) { close(); return; }
-    const b = t.closest<HTMLButtonElement>('.k7-dialog__foot .k7-btn');
+  const layer = kit.openOver({ name: 'hx-remove-place', focus: '.k7-dialog__foot .k7-btn:first-child' }), close = layer.close;
+  layer.draw(kit.wire(Object.assign(document.createElement('div'), { innerHTML: removeDialog(p) }).firstElementChild as HTMLElement));
+  layer.el.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('.k7-dialog__foot .k7-btn');
     if (!b || b.disabled) return;
     if ((b.textContent ?? '').trim() !== 'Remove') { close(); return; }
     b.disabled = true;
@@ -32,8 +27,5 @@ export function askRemove(src: PlacesSource, p: Place, done: () => void): () => 
       if (!reached) kit.notify(p.label + ' was removed, but it couldn\'t be reached to undo boopis\'s changes.');
     }, (err: unknown) => { kit.notify(said(err)); }).finally(() => { close(); done(); });
   });
-  document.addEventListener('keydown', key, true);
-  (document.getElementById('hx-app') ?? document.body).append(over);
-  requestAnimationFrame(() => { over.querySelector<HTMLElement>('.k7-dialog__foot .k7-btn:first-child')?.focus(); });
   return close;
 }

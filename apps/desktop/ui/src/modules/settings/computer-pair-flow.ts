@@ -10,33 +10,29 @@ const POLL_MS = 700;
 
 /** a dialog over the app, redrawn per step; `act` hears each press of the foot's buttons with its label */
 function over(step0: PairStep, vals: PairValues, act: (step: PairStep, label: string, b: HTMLButtonElement) => void, lazy = false): { draw(step: PairStep): void; close(): void; read(id: string): string; stop(end: () => void): void; on(attr: string): boolean; step(): string | undefined } {
-  const host = document.createElement('div');
-  host.className = 'hx-add-server';
-  let end = (): void => undefined;
-  const close = (): void => { end(); host.remove(); document.removeEventListener('keydown', key, true); };
-  const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
-  let shown = false;
-  const show = (): void => { if (!shown) { shown = true; (document.getElementById('hx-app') ?? document.body).append(host); } };
+  let end = (): void => undefined, shown = false, at: PairStep | undefined;
+  const step = (): PairStep | undefined => at;
+  const layer = kit.openOver({ name: 'hx-add-server', leave: () => { if (at) act(at, 'Cancel', document.createElement('button')); } }), host = layer.el;
+  const close = (): void => { end(); layer.close(); };
   const draw = (step: PairStep): void => {
-    if (step !== 'wait' || !lazy) show();
+    at = step;
+    if (step === 'wait' && lazy && !shown) return;
+    shown = true;
     const node = kit.wire(Object.assign(document.createElement('div'), { innerHTML: pairDialog(step, vals) }).firstElementChild as HTMLElement);
     node.dataset['step'] = step;
-    host.replaceChildren(node);
-    requestAnimationFrame(() => { node.querySelector<HTMLElement>('input:not([disabled])')?.focus(); });
+    layer.draw(node);
   };
   host.addEventListener('click', (e) => {
-    const t = e.target as Element, step = (host.firstElementChild as HTMLElement | null)?.dataset['step'] as PairStep | undefined;
+    const t = e.target as Element, step = at;
     if (!step) return;
-    if (t.closest('[data-dialog-close]')) { act(step, 'Cancel', document.createElement('button')); return; }
     if (t.closest('[data-pair-other]')) { act(step, 'On another network?', document.createElement('button')); return; }
     if (t.closest('[data-pair-tailnet]')) { act(step, 'Use it', document.createElement('button')); return; }
     const b = t.closest<HTMLButtonElement>('.k7-dialog__foot .k7-btn');
     if (b && !b.disabled && b.getAttribute('aria-disabled') !== 'true') act(step, b.textContent?.trim() ?? '', b);
   });
-  document.addEventListener('keydown', key, true);
   draw(step0);
   return { draw, close, read: (id) => host.querySelector<HTMLInputElement>('[data-pair="' + id + '"]')?.value ?? '', stop: (e) => { end(); end = e; },
-    on: (attr) => host.querySelector('[' + attr + ']')?.getAttribute('aria-checked') === 'true', step: () => (host.firstElementChild as HTMLElement | null)?.dataset['step'] };
+    on: (attr) => host.querySelector('[' + attr + ']')?.getAttribute('aria-checked') === 'true', step };
 }
 
 /** the code on the open dialog, in place */

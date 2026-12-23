@@ -21,23 +21,15 @@ export function moveDialog(n: number, from: string, to: string, id = 'hx-move'):
 
 /** open the question over the app; "Move them" moves the bots from their next conversation, anything else keeps them. Returns how to close it. */
 function askMove(src: PlacesSource, from: Place, to: Place, n: number): () => void {
-  const over = document.createElement('div');
-  over.className = 'hx-move-bots';
-  const close = (): void => { over.remove(); document.removeEventListener('keydown', key, true); };
-  const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
-  over.append(kit.wire(Object.assign(document.createElement('div'), { innerHTML: moveDialog(n, name(from), name(to)) }).firstElementChild as HTMLElement));
-  over.addEventListener('click', (e) => {
-    const t = e.target as Element;
-    if (t.closest('[data-dialog-close]')) { close(); return; }
-    const b = t.closest<HTMLButtonElement>('.k7-dialog__foot .k7-btn');
+  const layer = kit.openOver({ name: 'hx-move-bots' }), close = layer.close;
+  layer.draw(kit.wire(Object.assign(document.createElement('div'), { innerHTML: moveDialog(n, name(from), name(to)) }).firstElementChild as HTMLElement));
+  layer.el.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('.k7-dialog__foot .k7-btn');
     if (!b || b.disabled) return;
     if (!(b.textContent ?? '').trim().startsWith('Move')) { close(); return; }
     b.disabled = true;
     src.moveBots(from.id, to.id).then(close, (err: unknown) => { kit.notify(said(err)); close(); });
   });
-  document.addEventListener('keydown', key, true);
-  (document.getElementById('hx-app') ?? document.body).append(over);
-  requestAnimationFrame(() => { over.querySelector<HTMLElement>('.k7-dialog__foot .k7-btn:last-child')?.focus(); });
   return close;
 }
 

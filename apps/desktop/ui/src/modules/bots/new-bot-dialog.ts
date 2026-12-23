@@ -37,15 +37,17 @@ export interface NewBotDialog {
   close(): void;
 }
 
+const kept = new WeakSet<HTMLElement>();
+const tabs = (d: HTMLElement): void => { if (!kept.has(d)) { kept.add(d); kit.keepTab(d); } };
 /** the dialog's own `<dialog>` (index.html has one; a page without it gets one) */
 function host(): HTMLDialogElement {
   const have = document.getElementById('hx-new-bot');
-  if (have instanceof HTMLDialogElement) return have;
+  if (have instanceof HTMLDialogElement) { tabs(have); return have; }
   const d = el('dialog', { class: 'hx-dialog hx-newbot', id: 'hx-new-bot', 'aria-label': 'New bot', 'data-place': 'centre' });
   (document.getElementById('hx-settings')?.parentElement ?? document.body).append(d);
+  tabs(d);
   return d;
 }
-const FOCUSABLE = 'button, input, [role="radio"], [tabindex]';
 const takenName = (name: string): boolean => botNames.taken(name);
 
 let live: NewBotDialog | null = null;
@@ -142,14 +144,7 @@ export function openNewBotDialog(o: NewBotDialogOpts): NewBotDialog {
   function onKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); leave(); return; }
     const t = e.target as HTMLElement;
-    if (e.key === 'Enter' && !e.isComposing && !e.repeat && (t === nameIn || t.matches('[role="radio"]'))) { e.preventDefault(); make(); return; }
-    if (e.key !== 'Tab') return;
-    /* Tab cycles inside the dialog: a modal dialog would hand the focus to the browser after its last control */
-    const stops = [...d.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => n.tabIndex >= 0 && !n.hasAttribute('disabled') && !n.closest('[inert]') && n.getClientRects().length > 0);
-    const first = stops[0], last = stops[stops.length - 1], a = document.activeElement;
-    if (!first || !last) return;
-    if (e.shiftKey && (a === first || !d.contains(a))) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+    if (e.key === 'Enter' && !e.isComposing && !e.repeat && (t === nameIn || t.matches('[role="radio"]'))) { e.preventDefault(); make(); }
   }
 
   nameIn.addEventListener('input', () => { check(); });

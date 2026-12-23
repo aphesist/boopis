@@ -74,6 +74,7 @@ import itertools
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -152,6 +153,7 @@ class Page:
             env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            start_new_session=True,
         )
         self.wait_ready()
         self.sid = self.call("POST", "/session", {"capabilities": {"alwaysMatch": {}}})["value"]["sessionId"]
@@ -364,11 +366,12 @@ class Page:
     def close(self) -> None:
         with contextlib.suppress(Exception):
             self.call("DELETE", f"/session/{self.sid}")
-        self.driver.terminate()
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(self.driver.pid, signal.SIGTERM)
         try:
             self.driver.wait(10)
         except subprocess.TimeoutExpired:
-            self.driver.kill()
+            os.killpg(self.driver.pid, signal.SIGKILL)
         self.http.shutdown()
 
 

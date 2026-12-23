@@ -48,7 +48,7 @@ describe('the question when the default changes', () => {
     expect(dialog()).toBeNull();
   });
   it('moves nothing on "Keep them", nor on Escape or the close', async () => {
-    for (const leave of [() => { press('Keep them'); }, () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); }, () => { document.querySelector<HTMLElement>('[data-dialog-close]')?.click(); }]) {
+    for (const leave of [() => { press('Keep them'); }, () => { dialog()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }, () => { document.querySelector<HTMLElement>('[data-dialog-close]')?.click(); }]) {
       document.body.replaceChildren();
       const { src, log } = rig(['iris', 'kai']);
       await changeDefault(src, 'server-build-box');

@@ -13,6 +13,8 @@
    the bottom centre of its host; the shell lifts it just above the composer, or above the dock where there is no composer). */
 import { frag, tokenMs } from '../../../core/dom';
 import { wire } from '../wire';
+import { keyboardFocus } from '../../modality';
+import { topDialog } from '../dialog/over';
 import { notice } from './notice';
 
 export interface NotifyOpts {
@@ -26,18 +28,31 @@ interface Item { text: string; o: NotifyOpts }
 const Q = { wait: [] as Item[], cur: null as Item | null, pending: null as Item | null, node: null as HTMLElement | null, timer: 0, next: 0, holdMs: 3000 };
 
 const fadeMs = (): number => Math.max(1, tokenMs('--dur-2', 200));
-const arm = (): void => { clearTimeout(Q.timer); Q.timer = window.setTimeout(() => { go(false); }, Q.holdMs); };
+const KEYS_MS = 20_000;
+const arm = (ms = Q.holdMs): void => { clearTimeout(Q.timer); Q.timer = window.setTimeout(() => { go(false); }, ms); };
 const hold = (): void => { clearTimeout(Q.timer); };
+const byKeys = (): boolean => { const a = document.activeElement; return !!a && !!Q.node?.contains(a) && keyboardFocus(a); };
+const rest = (): void => { if (Q.cur) arm(byKeys() ? Math.max(KEYS_MS, Q.holdMs) : Q.holdMs); };
+let back: HTMLElement | null = null, dialogs: MutationObserver | null = null;
+const giveBack = (): void => {
+  if (!Q.node?.contains(document.activeElement)) return;
+  if (back?.isConnected && !back.closest('[inert]')) back.focus({ preventScroll: true }); else (document.activeElement as HTMLElement).blur();
+};
 
+function mount(n: HTMLElement): void {
+  const into = topDialog() ?? document.querySelector('[data-notify-host]') ?? document.getElementById('hx-app') ?? document.body;
+  if (n.parentElement !== into) into.appendChild(n);
+}
 function host(): HTMLElement {
-  if (Q.node && Q.node.isConnected) return Q.node;
+  if (Q.node) { mount(Q.node); return Q.node; }
   const n = document.createElement('div');
   n.className = 'k7-notify';
   n.setAttribute('role', 'status'); n.setAttribute('aria-live', 'polite');
-  (document.querySelector('[data-notify-host]') ?? document.getElementById('hx-app') ?? document.body).appendChild(n);
-  n.addEventListener('pointerenter', hold); n.addEventListener('pointerleave', () => { if (Q.cur) arm(); });
-  n.addEventListener('focusin', hold); n.addEventListener('focusout', () => { if (Q.cur) arm(); });
-  n.addEventListener('keydown', (e) => { if (e.key === 'Escape' && Q.cur) { e.preventDefault(); e.stopPropagation(); go(true); } });
+  mount(n);
+  n.addEventListener('pointerenter', hold); n.addEventListener('pointerleave', rest);
+  n.addEventListener('focusin', (e) => { if (e.relatedTarget instanceof HTMLElement && !n.contains(e.relatedTarget)) back = e.relatedTarget; rest(); });
+  n.addEventListener('focusout', rest);
+  n.addEventListener('keydown', (e) => { if (e.key === 'Escape' && Q.cur) { e.preventDefault(); e.stopPropagation(); go(true); } else rest(); });
   Q.node = n;
   return n;
 }
@@ -53,7 +68,8 @@ function draw(): void {
     /* the layer is the live region: the Notice inside it is not a second one (a red one is still an alert) */
     attrs: { role: o.tone === 'red' ? 'alert' : 'none' }
   })));
-  const focused = n.contains(document.activeElement);
+  const focused = byKeys();
+  if (!focused) giveBack();
   n.replaceChildren(el);
   el.querySelector<HTMLElement>('[data-kit~="Button"]')?.addEventListener('click', () => { o.action?.onClick?.(); go(true); });
   el.querySelector<HTMLElement>('[data-dismiss]')?.addEventListener('click', () => { go(true); });
@@ -65,6 +81,8 @@ function show(t: Item): void {
   Q.pending = null; Q.cur = t;
   const n = host();
   draw();
+  dialogs ??= new MutationObserver(() => { if (Q.node) mount(Q.node); });
+  dialogs.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
   requestAnimationFrame(() => { if (Q.cur === t) n.setAttribute('data-in', ''); });
   Q.holdMs = t.o.ms || (t.o.action ? 6000 : 3000);
   arm();
@@ -77,6 +95,8 @@ function go(dismissed: boolean): void {
   const next = Q.wait.shift();
   if (next && dismissed) { show(next); return; }
   Q.cur = null;
+  giveBack();
+  dialogs?.disconnect();
   Q.node?.removeAttribute('data-in');
   if (next) { Q.pending = next; Q.next = window.setTimeout(() => { show(next); }, fadeMs()); }
 }
@@ -96,4 +116,4 @@ export const notifyQueued = (): { showing: string | null; waiting: readonly stri
 /** dismiss the one showing (the next comes at once) */
 export const notifyDismiss = (): void => { go(true); };
 /** drops every notice and the layer (tests, and a page that starts again) */
-export function notifyReset(): void { clearTimeout(Q.timer); clearTimeout(Q.next); Q.wait = []; Q.cur = null; Q.pending = null; Q.node?.remove(); Q.node = null; }
+export function notifyReset(): void { clearTimeout(Q.timer); clearTimeout(Q.next); Q.wait = []; Q.cur = null; Q.pending = null; Q.node?.remove(); Q.node = null; dialogs?.disconnect(); back = null; }

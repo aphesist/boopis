@@ -68,19 +68,16 @@ const POLL_MS = 1000;
 
 /** open the add dialog over the app; returns how to close it */
 export function openAddServer(src: PlacesSource, again?: { place: Place; step: 'install' | 'update' }, address?: string): () => void {
-  const over = document.createElement('div');
-  over.className = 'hx-add-server';
   const vals: ServerValues = again ? { name: again.place.label } : address ? { address, name: nameOf(address) } : {};
   let id: string | null = again?.place.id ?? null, stop = (): void => undefined;
-  const close = (): void => { stop(); over.remove(); document.removeEventListener('keydown', key, true); };
-  const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  const close = (): void => { stop(); layer.close(); };
+  const layer = kit.openOver({ name: 'hx-add-server', leave: close }), over = layer.el;
   const input = (f: string): HTMLInputElement | null => over.querySelector<HTMLInputElement>('[data-add="' + f + '"]');
   const draw = (step: ServerStep, keep = false): void => {
     if (!keep) stop();
     const node = kit.wire(Object.assign(document.createElement('div'), { innerHTML: serverDialog(step, vals) }).firstElementChild as HTMLElement);
     node.dataset['step'] = step;
-    over.replaceChildren(node);
-    requestAnimationFrame(() => { node.querySelector<HTMLElement>('input:not([disabled])')?.focus(); });
+    layer.draw(node);
   };
   const watch = (): void => {
     let last = -1, done = false;
@@ -115,7 +112,6 @@ export function openAddServer(src: PlacesSource, again?: { place: Place; step: '
   over.addEventListener('click', (e) => {
     const t = e.target as Element, node = over.firstElementChild as HTMLElement | null, step = node?.dataset['step'] as ServerStep | undefined;
     if (!step) return;
-    if (t.closest('[data-dialog-close]')) { close(); return; }
     if (t.closest('[data-add-file]')) { e.preventDefault(); vals.file = true; delete vals.error; draw('password'); return; }
     const b = t.closest<HTMLButtonElement>('.k7-dialog__foot .k7-btn');
     if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
@@ -137,8 +133,6 @@ export function openAddServer(src: PlacesSource, again?: { place: Place; step: '
       src.installPlugin(again.place.id).then(close, (err: unknown) => { kit.notify(said(err)); close(); });
     }
   });
-  document.addEventListener('keydown', key, true);
   draw(again?.step ?? 'address');
-  (document.getElementById('hx-app') ?? document.body).append(over);
   return close;
 }

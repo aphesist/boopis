@@ -1047,7 +1047,7 @@
   "apps/desktop/ui/src/modules/bots/model.ts": 11,
   "apps/desktop/ui/src/modules/bots/names.test.ts": 4,
   "apps/desktop/ui/src/modules/bots/names.ts": 14,
-  "apps/desktop/ui/src/modules/bots/new-bot-dialog.ts": 26,
+  "apps/desktop/ui/src/modules/bots/new-bot-dialog.ts": 25,
   "apps/desktop/ui/src/modules/bots/new-bot.test.ts": 14,
   "apps/desktop/ui/src/modules/bots/new-bot.ts": 51,
   "apps/desktop/ui/src/modules/bots/new-group.ts": 10,

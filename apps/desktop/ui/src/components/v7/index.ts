@@ -89,6 +89,7 @@ import { drawer, DRAWER_SIDES } from './drawer/drawer';
 import { setDrawer } from './drawer/behaviour';
 import { dialog, DIALOG_VARIANTS } from './dialog/dialog';
 import { closeDialog, openDialog } from './dialog/presence';
+import { keepTab, openOver, topDialog } from './dialog/over';
 import { rail } from './rail/rail';
 import { sidebarFoot } from './sidebar-foot/sidebar-foot';
 import { notch } from './notch/notch';
@@ -224,7 +225,7 @@ export const kit = {
   /** open or close a Drawer: it slides by translate and its push partners move with it, in lockstep */
   setDrawer,
   /** a native <dialog>'s card and backdrop in together (@starting-style) and out together before close() (L-dialogs-1) */
-  dialogPresence: { open: openDialog, close: closeDialog },
+  dialogPresence: { open: openDialog, close: closeDialog }, openOver, keepTab, topDialog,
   /** a mod's drawing (ModView): its tree checked, drawn again in place, its element constructors and limits, its graphics' sanitiser */
   modViewCheck, modViewUpdate, modH, modLimits: MOD_LIMITS, sanitizeSvg
 };
