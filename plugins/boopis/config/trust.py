@@ -72,7 +72,7 @@ def project_id(cwd: str | Path) -> str:
 class TrustStore:
     home: Path
 
-    def _entries(self) -> list[dict[str, Any]]:
+    def _read(self) -> list[dict[str, Any]] | None:
         path = trust_file(self.home)
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -80,12 +80,18 @@ class TrustStore:
             return []
         except (OSError, ValueError):
             _log.warning("trust store unreadable; nothing is trusted: %s", path)
-            return []
+            return None
         if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
             _log.warning("trust store has an unknown schema; nothing is trusted: %s", path)
-            return []
+            return None
         entries = data.get("entries")
-        return [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+        return [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else None
+
+    def readable(self) -> bool:
+        return self._read() is not None
+
+    def _entries(self) -> list[dict[str, Any]]:
+        return self._read() or []
 
     def is_trusted(self, cwd: str | Path, kind: str, item_id: str, digest: str) -> bool:
         pid = project_id(cwd)

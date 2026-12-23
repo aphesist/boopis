@@ -8,7 +8,7 @@ from typing import Any
 
 from ...hermes_api import PluginCtx, hermes_home
 from ...util.log import get_logger
-from ..activation import HookEntry, plugin_allowed
+from ..activation import HookEntry, Refusal, plugin_refusal
 from ..snapshot import Snapshot, build
 from ..trust import UncheckableScript, hook_item
 from . import payload as pl
@@ -132,21 +132,24 @@ class Core:
         return HookEnv(project_dir=snap.project_dir, plugin_data=str(data), extra=snap.env)
 
     def recheck(self, snap: Snapshot) -> Recheck:
-        def refusal(entry: HookEntry) -> str:
+        def refusal(entry: HookEntry) -> Refusal | None:
             if entry.item is None:
-                return "not approved"
+                return Refusal("not approved")
+            if not snap.trust.store.readable():
+                return Refusal("boopis cannot read what was approved")
+            if entry.hook.source.plugin:
+                gone = plugin_refusal(entry.plugin, snap.trust) if entry.plugin else Refusal("its plugin is not known")
+                if gone is not None:
+                    return gone
+            state = snap.trust.state(entry.item)
+            if state != "trusted":
+                return Refusal("no longer approved", withdrawn=state == "denied")
             label = entry.item.item_id.split("#", 1)[0]
             try:
                 now = hook_item(entry.hook, snap.project_dir, snap.env, label)
             except UncheckableScript as exc:
-                return str(exc)
-            if now.content_hash != entry.item.content_hash:
-                return "changed since it was approved"
-            if not snap.trust.is_trusted(entry.item):
-                return "no longer approved"
-            if entry.hook.source.plugin and (entry.plugin is None or not plugin_allowed(entry.plugin, snap.trust)):
-                return "its plugin is no longer allowed in this project"
-            return ""
+                return Refusal(str(exc))
+            return None if now.content_hash == entry.item.content_hash else Refusal("changed since it was approved")
 
         return refusal
 

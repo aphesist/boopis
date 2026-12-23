@@ -246,7 +246,7 @@ Environment of the child:
 | exit 0, other stdout | plain text. Context only for SessionStart, UserPromptSubmit and PostToolUse. | appended as context (`pre_llm_call` context or `transform_tool_result`) |
 | exit **2** | block where the event can block: PreToolUse, UserPromptSubmit, Stop (continue). stderr goes to the model. | `{"action":"block","message":<stderr>}`; `pre_verify` continue; for PostToolUse the stderr is **appended to the result** |
 | other non-zero, `onFailure:"block"` absent | non-blocking error, one line in the log | none |
-| `onFailure:"block"` | treated as exit 2 | as exit 2 |
+| `onFailure:"block"` | treated as exit 2 | as exit 2. A hook that boopis does not run (its script changed, it needs approval again, its approval cannot be read) has failed too. One that the person declined, or whose plugin the person removed or switched off, has not. |
 
 | JSON field | Mapping |
 |---|---|

@@ -81,16 +81,27 @@ def classify(
     )
 
 
-def plugin_allowed(plugin: TrustItem, trust: Trust) -> bool:
+@dataclass(frozen=True, slots=True)
+class Refusal:
+    reason: str
+    withdrawn: bool = False
+
+
+def plugin_refusal(plugin: TrustItem, trust: Trust) -> Refusal | None:
     from ..store import policy, records
 
     home = trust.store.home
     try:
-        off = policy.hooks_turned_off(home, trust.cwd) or plugin.item_id in records.killed_slugs(home)
+        if policy.hooks_turned_off(home, trust.cwd):
+            return Refusal("this project turns plugin hooks off", withdrawn=True)
+        if plugin.item_id in records.killed_slugs(home):
+            return Refusal("its plugin was taken down", withdrawn=True)
     except records.Unreadable as exc:
         _log.warning("a plugin's hooks stay off: %s", exc)
-        return False
-    return not off and trust.is_trusted(plugin)
+        return Refusal("boopis cannot read whether its plugin is still allowed")
+    if not trust.is_trusted(plugin):
+        return Refusal("its plugin is no longer approved", withdrawn=True)
+    return None
 
 
 def allowed_plugins(result: ScanResult, trust: Trust) -> dict[str, TrustItem]:
@@ -102,7 +113,7 @@ def allowed_plugins(result: ScanResult, trust: Trust) -> dict[str, TrustItem]:
     for plugin in result.plugins:
         if (plugin.slug or plugin.name) in result.plugins_enabled:
             item = plugin_item(plugin, Path(plugin.root))
-            if plugin_allowed(item, trust):
+            if plugin_refusal(item, trust) is None:
                 allowed[plugin.root] = item
     return allowed
 

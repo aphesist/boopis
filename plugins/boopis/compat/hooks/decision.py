@@ -89,6 +89,10 @@ def interpret(event: str, outcome: Outcome, handler: HookHandler) -> Verdict:
     return _failure(event, handler, outcome, line)
 
 
+def refused(event: str, outcome: Outcome, handler: HookHandler, line: str) -> Verdict:
+    return _failure(event, handler, outcome, line)
+
+
 def _exit2(event: str, outcome: Outcome) -> Verdict:
     message = outcome.stderr.strip() or "a hook blocked this without saying why."
     ids = (outcome.hook_id,)
@@ -106,4 +110,4 @@ def _failure(event: str, handler: HookHandler, outcome: Outcome, line: str) -> V
     return Verdict(errors=(line,), hook_ids=(outcome.hook_id,))
 
 
-__all__ = ["as_bool", "can_block", "cap_context", "interpret"]
+__all__ = ["as_bool", "can_block", "cap_context", "interpret", "refused"]

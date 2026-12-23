@@ -1037,3 +1037,94 @@ def test_a_plugin_is_not_enabled_while_the_engine_cannot_say(monkeypatch: pytest
 
     monkeypatch.setitem(sys.modules, "hermes_cli.config", None)
     assert hermes_plugin_enabled("demo") is False
+
+
+def _guard(write: Write, env: Any, project: Path, **handler: Any) -> Path:
+    script = project / "guard.sh"
+    script.write_text("exit 0\n")
+    setup(write, env, {"PreToolUse": [{"command": "sh guard.sh", **handler}]})
+    return script
+
+
+def test_a_changed_guard_that_blocks_on_failure_blocks_and_one_that_does_not_lets_the_call_go_on(
+    write: Write, env: Any, project: Path
+) -> None:
+    for handler, blocks in (({"onFailure": "block"}, True), ({}, False)):
+        script = _guard(write, env, project, **handler)
+        bridge = make_bridge(RecordingCtx(), env)
+        assert bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE) is None
+        script.write_text("exit 0 # edited\n")
+        got = bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE)
+        if blocks:
+            assert got is not None and got["action"] == "block"
+            assert got["message"].endswith("was not run: changed since it was approved")
+        else:
+            assert got is None
+
+
+@pytest.mark.parametrize("cause", ["script gone", "suspended by a ship", "approvals unreadable"])
+def test_a_guard_that_blocks_on_failure_blocks_whatever_stops_it(
+    write: Write, env: Any, project: Path, profile_home: Path, cause: str
+) -> None:
+    from boopis.config.trust import trust_file
+
+    script = _guard(write, env, project, onFailure="block")
+    bridge = make_bridge(RecordingCtx(), env)
+    assert bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE) is None
+    if cause == "script gone":
+        script.unlink()
+    elif cause == "suspended by a ship":
+        TrustStore(profile_home).revoke(project, KIND_HOOKS)
+    else:
+        trust_file(profile_home).write_text("{bad")
+    got = bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE)
+    assert got is not None and got["action"] == "block"
+
+
+def test_a_guard_the_person_declined_no_longer_blocks(
+    write: Write, env: Any, project: Path, profile_home: Path
+) -> None:
+    from boopis.compat.rpc import trust_set
+
+    _guard(write, env, project, onFailure="block")
+    bridge = make_bridge(RecordingCtx(), env)
+    bridge.snapshot("s1")
+    assert trust_set({"cwd": str(project), "decision": "deny", "kind": KIND_HOOKS}, home=profile_home)["updated"] == 1
+    assert bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE) is None
+
+
+@pytest.mark.parametrize(
+    ("withdraw", "blocks"),
+    [
+        (_revoke_plugin, False),
+        (_turn_the_projects_switch_on, False),
+        (_take_the_plugin_down, False),
+        (lambda home, _p: _damage("policy.json", "{bad")(home), True),
+        (lambda home, _p: _damage("../compat/trust.json", "{bad")(home), True),
+    ],
+)
+def test_a_plugins_guard_goes_when_the_person_takes_the_plugin_away_and_blocks_when_nobody_can_tell(
+    write: Write, env: Any, project: Path, profile_home: Path, withdraw: Any, blocks: bool
+) -> None:
+    root = profile_home / "boopis" / "compat" / "plugins" / "demo" / "source"
+    write(".claude-plugin/plugin.json", {"name": "Demo"}, root=root)
+    guard = {"PreToolUse": [{"command": "true", "onFailure": "block"}]}
+    write("hooks/hooks.json", hook_settings(guard), root=root)
+    approve_all(env)
+    bridge = make_bridge(RecordingCtx(), env)
+    assert bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE) is None
+    withdraw(profile_home, project)
+    got = bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE)
+    assert (got is not None and got["action"] == "block") is blocks
+
+
+def test_the_script_is_hashed_after_every_other_question(running_plugin: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from boopis.compat.hooks import core
+
+    ran, _bridge = running_plugin
+    order: list[str] = []
+    for module, name in ((core, "hook_item"), (core, "plugin_refusal"), (TrustStore, "is_trusted")):
+        real = getattr(module, name)
+        monkeypatch.setattr(module, name, lambda *a, _r=real, _n=name, **k: (order.append(_n), _r(*a, **k))[1])
+    assert ran()
+    assert order[-1] == "hook_item" and {"plugin_refusal", "is_trusted"} <= set(order)
