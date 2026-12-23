@@ -37,7 +37,9 @@ export function wireComposer(c: HTMLElement): void {
     if (c.hasAttribute('data-running') && noQueue()) { emit(c, 'ui:refused', {}); return; }
     if (emit(c, steer ? 'ui:steer' : 'ui:send', { text, queue: c.hasAttribute('data-running') && !steer }, true)) { t.textContent = ''; composerForget(t); sync(); }
   };
-  t.addEventListener('input', sync);
+  const tidy = (): void => { if (!t.textContent && t.childElementCount === 1 && t.firstElementChild?.nodeName === 'BR') t.replaceChildren(); };
+  t.addEventListener('input', (e) => { if (!(e as InputEvent).isComposing) tidy(); sync(); });
+  t.addEventListener('compositionend', tidy);
   t.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.defaultPrevented) return;
     if (c.hasAttribute('data-listening')) return;   /* listening: Enter keeps the dictated words and sends nothing (editing.ts) */
