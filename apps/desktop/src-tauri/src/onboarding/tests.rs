@@ -338,7 +338,7 @@ async fn propose_is_a_turn_of_the_main_bot_and_resolves_with_its_plan_of_the_onb
         .unwrap();
     let asked = bot.asked.lock().unwrap().clone();
     assert_eq!(asked, [("boopis".to_owned(), ask_text(&goals))]);
-    assert!(asked[0].1.contains("starter team") && asked[0].1.contains("Job: onboarding"));
+    assert!(ask_text(&goals).ends_with(". Use house_propose_team. Job: onboarding."));
     let doc = h.plans().get(&hash).unwrap();
     assert_eq!(doc["job_id"], JOB);
     assert_eq!(doc["state"], "proposed", "applying stays the owner's hold");

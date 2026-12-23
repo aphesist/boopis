@@ -198,7 +198,7 @@ describe('a turn the engine cut short is the bot not getting to answer, never th
 });
 
 /* the sessions the host starts for its own work, as it writes them: onboarding `ask_text` and boopis-hostops `labelled` */
-const PROPOSE = 'Propose a starter team for: Code and reviews, Research and writing, Videos and posts. Job: onboarding.';
+const PROPOSE = 'Propose a starter team for: Code and reviews, Research and writing, Videos and posts. Use house_propose_team. Job: onboarding.';
 const SAID = 'From boopis, for root. This is not an approval.\n\nReview the pull request kai opened.';
 describe('the app’s own work is never read back as the person’s conversation', () => {
   it('after the first run with nothing said after Done: the team proposal is not the chat, and is not in its Library either', async () => {

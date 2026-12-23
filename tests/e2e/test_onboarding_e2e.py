@@ -197,7 +197,9 @@ def test_the_main_bot_proposes_its_starter_team_through_the_host(
     bot = connect(stack, "boopis")
     try:
         before = len(fake_model.chat_requests())
-        done = turn(bot, stack, "Propose a starter team for: Code and reviews. Job: onboarding.")
+        done = turn(
+            bot, stack, "Propose a starter team for: Code and reviews. Use house_propose_team. Job: onboarding."
+        )
         assert (done.get("payload") or {}).get("status") != "error", done
     finally:
         bot.close()
@@ -258,7 +260,7 @@ def test_no_other_bot_and_not_the_owner_s_own_sessions_are_offered_the_house_too
         gw = connect(stack, profile)
         try:
             before = len(fake_model.chat_requests())
-            turn(gw, stack, "Propose a starter team for: Code and reviews. Job: onboarding.")
+            turn(gw, stack, "Propose a starter team for: Code and reviews. Use house_propose_team. Job: onboarding.")
             asked = fake_model.chat_requests()[before:]
             assert asked, "the model was asked"
             assert all("house_propose_team" not in r.tool_names for r in asked), profile

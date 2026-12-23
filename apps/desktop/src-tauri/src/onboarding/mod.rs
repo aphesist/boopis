@@ -288,7 +288,7 @@ pub trait Asker: gateway::Gateway + Send + Sync {
 #[must_use]
 pub fn ask_text(goals: &[String]) -> String {
     format!(
-        "Propose a starter team for: {}. Job: {JOB}.",
+        "Propose a starter team for: {}. Use house_propose_team. Job: {JOB}.",
         goals.join(", ")
     )
 }
