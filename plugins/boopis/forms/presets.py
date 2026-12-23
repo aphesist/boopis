@@ -1,6 +1,3 @@
-"""The convenience forms (docs/FORMS.md section 4): ``ask`` and ``request_credential`` build a full form from a few
-arguments. One builder each, used by the plugin tools and by exec's harness, so the two cannot drift."""
-
 from __future__ import annotations
 
 import re
@@ -14,15 +11,13 @@ from .schema import MAX_ENUM, MAX_TEXT
 
 @dataclass(frozen=True, slots=True)
 class Draft:
-    """A form not yet opened: what ``FormService.open`` takes."""
-
     kind: str
     title: str
     body: str
     schema: dict[str, Any]
     submit: dict[str, Any] = field(default_factory=dict)
     cancel: dict[str, Any] | None = None
-    effect: dict[str, Any] | None = None  # what a submit does on the plugin's side; kept by the service, never sent out
+    effect: dict[str, Any] | None = None
 
 
 def _text(value: Any, what: str, *, required: bool = False) -> str:
@@ -36,7 +31,6 @@ def _text(value: Any, what: str, *, required: bool = False) -> str:
 
 
 def ask(args: Mapping[str, Any]) -> Draft:
-    """A ``question`` form: a free-text answer, or one or several of ``options`` (plus "Other" when ``other``)."""
     question = _text(args.get("question"), "question", required=True)
     raw = args.get("options") or []
     if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)) or len(raw) > MAX_ENUM:
@@ -61,8 +55,6 @@ def _slug(text: str) -> str:
 
 
 def credential(args: Mapping[str, Any]) -> Draft:
-    """A ``credential`` form for a provider's API key (``provider``) or a service's token (``host``). The secret field
-    names its reference, so the UI knows where the host stores it; the value never reaches the agent."""
     provider = _slug(_text(args.get("provider"), "provider"))
     host = _slug(_text(args.get("host"), "host"))
     if not provider and not host:
@@ -83,7 +75,6 @@ def credential(args: Mapping[str, Any]) -> Draft:
 
 
 def open_args(args: Mapping[str, Any]) -> Draft:
-    """The general form: ``kind``, ``title``, ``schema`` and optional ``body``, ``submit``, ``cancel``."""
     from .schema import KINDS
 
     kind = args.get("kind")
@@ -106,7 +97,6 @@ def open_args(args: Mapping[str, Any]) -> Draft:
 
 
 def draft_for(args: Mapping[str, Any]) -> Draft:
-    """The draft a tool call or a kernel request describes. ``preset`` picks a builder; none means the general form."""
     preset = args.get("preset")
     if preset == "ask":
         return ask(args)

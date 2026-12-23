@@ -1,6 +1,3 @@
-"""The ``leave_blank`` tool, in toolset ``boopis_blanks``: ask the owner with a guess, wait a while, then go on.
-The handler returns a JSON string and never raises; the policy decides first who may ask (bots and workers may not)."""
-
 from __future__ import annotations
 
 import hashlib
@@ -18,7 +15,6 @@ LIMITS = {"questions": 4, "question": 300, "options": 4, "option": 120, "guess":
 
 
 def digest(args: Any) -> str:
-    """The arguments' canonical hash, which ties the engine's tool call id (``pre_tool_call``) to the handler's call."""
     text = json.dumps(args if args is not None else {}, sort_keys=True, ensure_ascii=False, default=repr)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -34,7 +30,6 @@ def _text(value: Any, what: str, limit: int, *, required: bool = True) -> str:
 
 
 def questions_of(args: Mapping[str, Any]) -> list[Question]:
-    """The call's questions, checked against the schema's limits (the engine checks types; the plugin checks again)."""
     raw = args.get("questions")
     if not isinstance(raw, list) or not 1 <= len(raw) <= LIMITS["questions"]:
         raise ValueError(f"questions must be a list of 1 to {LIMITS['questions']} questions")
@@ -68,7 +63,7 @@ def leave_blank_handler(args: Mapping[str, Any], **kw: Any) -> str:
             return json.dumps({"error": "leave_blank needs a session", "code": "hx.config.invalid"})
         caller = rt.caller(sid)
         decision = policy.check(policy.ToolCall(TOOL, dict(args), sid), rt.policy_for(caller))
-        if decision.kind == "block":  # the hook refused it already; a handler reached any other way refuses too
+        if decision.kind == "block":
             return json.dumps({"error": decision.message, "code": "hx.policy.denied"})
         try:
             questions = questions_of(args)

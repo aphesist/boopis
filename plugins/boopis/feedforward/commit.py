@@ -1,6 +1,3 @@
-"""How the readings travel (spec section 7): ``feedforward.commit`` arms the next user turn as ``mode.once`` does;
-``pre_llm_call`` adds the ``<boopis-readings v="1">`` block to its message, one ``feedforward.set`` per item carried."""
-
 from __future__ import annotations
 
 import threading
@@ -32,12 +29,10 @@ UNUSED = "feedforward.unused"
 
 @dataclass(frozen=True, slots=True)
 class Item:
-    """One reading that travels: a mark's (``text``, ``reading``, ``label``) or an assumption (``text`` only)."""
-
     text: str
     label: str = ""
     reading: str = ""
-    source: str = "model"  # user: the person's pick; model: a guess or an assumption left as it was
+    source: str = "model"
     assumption: bool = False
 
 
@@ -66,10 +61,9 @@ def item_line(item: Item, limit: int) -> str:
 
 
 def block(items: tuple[Item, ...]) -> str:
-    """The ``<boopis-readings>`` block, or ``""`` when nothing travels."""
     t = load()["commit"]
     limit, cap, most = int(t["item_max_chars"]), int(t["block_max_chars"]), int(t["items_max"])
-    fixed = len(OPEN) + len(HEAD) + len(FOOT) + len(CLOSE) + 4  # the four newlines around the items
+    fixed = len(OPEN) + len(HEAD) + len(FOOT) + len(CLOSE) + 4
     lines: list[str] = []
     used = fixed
     for item in items:
@@ -91,7 +85,7 @@ def normalised(text: str) -> str:
 
 def parse_items(params: Mapping[str, Any]) -> tuple[Item, ...]:
     t = load()["commit"]
-    limit = int(t["item_max_chars"]) * 4  # cut for the block later; this only bounds what is held
+    limit = int(t["item_max_chars"]) * 4
     readings, assumptions = params.get("readings") or [], params.get("assumptions") or []
     if not isinstance(readings, list) or not isinstance(assumptions, list):
         raise InvalidParamsError("readings and assumptions must be lists")
@@ -119,14 +113,11 @@ def parse_items(params: Mapping[str, Any]) -> tuple[Item, ...]:
 
 @dataclass
 class Commits:
-    """The armed commits of this process, one per session."""
-
     clock: Callable[[], float] = time.monotonic
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _armed: dict[str, Commit] = field(default_factory=dict)
 
     def arm(self, session_id: str, draft_id: str, text: str, items: tuple[Item, ...]) -> Commit | None:
-        """Arm the session's next turn (a newer commit replaces the one armed). None when nothing travels."""
         made = block(items)
         with self._lock:
             self._armed.pop(session_id, None)
@@ -137,7 +128,6 @@ class Commits:
             return commit
 
     def lapsed(self) -> list[Commit]:
-        """The commits armed longer than ``ttl_s``, taken out."""
         ttl = float(load()["commit"]["ttl_s"])
         now = self.clock()
         with self._lock:
@@ -147,7 +137,6 @@ class Commits:
         return gone
 
     def match(self, session_id: str, user_message: str) -> Commit | None:
-        """The commit this turn carries, when its text is in the turn's message (left armed until ``spend``)."""
         with self._lock:
             c = self._armed.get(session_id)
         if c is None or normalised(c.text) not in normalised(user_message):
@@ -176,7 +165,6 @@ def decision_of(item: Item) -> str:
 
 
 def written(rt: Runtime, state: SessionState, commit: Commit, turn_id: str) -> None:
-    """One ``feedforward.set`` per item the block carried."""
     carried = commit.block.count("\n- ")
     ledger = rt.ledger(state)
     for item in commit.items[:carried]:
@@ -206,7 +194,6 @@ def sweep(rt: Runtime) -> None:
 
 
 def _later(rt: Runtime) -> None:
-    """A lapse is told even when no turn comes (a timer per commit, daemon, after ``ttl_s``)."""
     timer = threading.Timer(float(load()["commit"]["ttl_s"]) + 1.0, sweep, args=(rt,))
     timer.daemon = True
     timer.start()
@@ -230,12 +217,10 @@ def commit(rt: Runtime, params: Mapping[str, Any], session_id: str | None) -> di
 
 
 def for_turn(rt: Runtime, session_id: str, user_message: str) -> Commit | None:
-    """The commit a turn of ``session_id`` carries, if any (a lapsed one is told and dropped first)."""
     sweep(rt)
     return COMMITS.match(session_id, user_message)
 
 
 def settle(rt: Runtime, state: SessionState, commit: Commit, turn_id: str) -> None:
-    """The turn ran with the block: the commit is spent and its items are written."""
     if COMMITS.spend(commit):
         written(rt, state, commit, turn_id)

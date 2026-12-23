@@ -1,6 +1,3 @@
-"""Feedforward's numbers (``feedforward.json``) and the reader's fixed prompt (``reader.md``), loaded once.
-The prompt is read as bytes and never formatted, so it is byte-stable and a provider's prompt cache serves it."""
-
 from __future__ import annotations
 
 import json

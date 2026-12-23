@@ -1,6 +1,3 @@
-"""``feedforward.read`` (spec sections 3, 4, 6, 8): the draft as untrusted data, text and occurrence to UTF-16 offsets,
-the drops, revisions per ``draft_id``, the process bound, a cache keyed by route and prompt version, quiet failures."""
-
 from __future__ import annotations
 
 import hashlib
@@ -86,18 +83,13 @@ SCHEMA: dict[str, Any] = {
 }
 _ASK = "Read the draft as the system prompt says. Answer with the JSON only."
 
-LlmCall = Callable[..., Any]  # ``ctx.llm.complete_structured``
+LlmCall = Callable[..., Any]
 
 
 class ReadFailure(Exception):
-    """A read that produced nothing usable; ``skipped`` is the wire's reason."""
-
     def __init__(self, skipped: str, why: str) -> None:
         super().__init__(why)
         self.skipped = skipped
-
-
-# ---------------------------------------------------------------- the request
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,7 +109,6 @@ class Request:
 
     @property
     def model(self) -> str:
-        """The model that will answer: the reader's last resort when the roster lists none of its provider."""
         answering = self.context.get("answering")
         return str(answering.get("model") or "") if isinstance(answering, Mapping) else ""
 
@@ -128,7 +119,6 @@ def _text(value: Any, limit: int) -> str:
 
 
 def parse_request(params: Mapping[str, Any], session_id: str | None = None) -> Request:
-    """The read's params, checked (a malformed call is the caller's error; a model failure never is)."""
     t = load()
     draft_id, rev, draft = params.get("draft_id"), params.get("rev"), params.get("draft")
     if not isinstance(draft_id, str) or not draft_id or len(draft_id) > 100:
@@ -172,16 +162,11 @@ def parse_request(params: Mapping[str, Any], session_id: str | None = None) -> R
     return Request(draft_id, rev, draft, cursor, tuple(prior), context, sid if isinstance(sid, str) and sid else None)
 
 
-# ---------------------------------------------------------------- offsets
-
-
 def u16(s: str) -> int:
-    """``s``'s length in UTF-16 code units (a JavaScript string's ``length``)."""
     return len(s.encode("utf-16-le")) // 2
 
 
 def index_of_u16(s: str, units: int) -> int:
-    """The code-point index at ``units`` UTF-16 code units into ``s`` (clamped to the string)."""
     n = 0
     for i, ch in enumerate(s):
         if n >= units:
@@ -191,7 +176,6 @@ def index_of_u16(s: str, units: int) -> int:
 
 
 def word_at(draft: str, cursor: int) -> tuple[int, int]:
-    """The code-point span of the word the caret touches (empty when it touches none)."""
     c = index_of_u16(draft, cursor)
     start, end = c, c
     while start > 0 and not draft[start - 1].isspace():
@@ -202,7 +186,6 @@ def word_at(draft: str, cursor: int) -> tuple[int, int]:
 
 
 def find(draft: str, text: str, occurrence: int) -> int:
-    """The code-point index of the ``occurrence``-th ``text`` in ``draft`` (exact, then ignoring case), or -1."""
     for hay, needle in ((draft, text), (draft.lower(), text.lower())):
         if len(hay) != len(draft) or not needle:
             continue
@@ -216,9 +199,6 @@ def find(draft: str, text: str, occurrence: int) -> int:
     return -1
 
 
-# ---------------------------------------------------------------- the reply
-
-
 def _field(item: Mapping[str, Any], key: str, kind: type) -> Any:
     value = item.get(key)
     if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
@@ -227,7 +207,6 @@ def _field(item: Mapping[str, Any], key: str, kind: type) -> Any:
 
 
 def parse_reply(parsed: Any, req: Request) -> dict[str, Any]:
-    """The marks, assumptions and level of a reply, anchored on ``req.draft``, or :class:`ReadFailure`."""
     t = load()
     limit = int(t["field_max_chars"])
     if not isinstance(parsed, Mapping):
@@ -284,7 +263,7 @@ def parse_reply(parsed: Any, req: Request) -> dict[str, Any]:
         if mid in dropped_ids or exact.lower() in dropped_texts:
             continue
         if w0 < w1 and at < w1 and end > w0:
-            continue  # the word the person is typing
+            continue
         if any(at < b and end > a for a, b in taken):
             continue
         values = [o["value"] for o in options]
@@ -331,9 +310,6 @@ def parse_reply(parsed: Any, req: Request) -> dict[str, Any]:
     }
 
 
-# ---------------------------------------------------------------- the reader
-
-
 @dataclass
 class _Draft:
     highest: int = 0
@@ -343,14 +319,12 @@ class _Draft:
 
 @dataclass
 class Env:
-    """What a read needs from the process (the RPC builds it from the runtime; tests build their own)."""
-
     llm: LlmCall | None
-    route: Callable[[str, str], Route | None]  # the reader of a provider (given the answering model), or None
-    task: Callable[[Route], str | None]  # its auxiliary task, registered
-    record: Callable[[Request, Route, Any, float], None] | None = None  # usage of one call that ran
-    stopped: Callable[[Request, Route], bool] | None = None  # the session's cost cap is reached
-    redact: Callable[[str], str] | None = None  # the redactor the draft must pass unchanged; None reads nothing
+    route: Callable[[str, str], Route | None]
+    task: Callable[[Route], str | None]
+    record: Callable[[Request, Route, Any, float], None] | None = None
+    stopped: Callable[[Request, Route], bool] | None = None
+    redact: Callable[[str], str] | None = None
 
 
 def skipped(rev: int, reason: str, route: Route | None = None) -> dict[str, Any]:
@@ -371,8 +345,6 @@ def stale(rev: int) -> dict[str, Any]:
 
 
 class Reader:
-    """The process's reads: revisions per draft, the bound on calls in flight, the cache and the routes' speeds."""
-
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self.clock = clock
         self.speeds = Speeds(clock)
@@ -382,8 +354,6 @@ class Reader:
         self._inflight = 0
         self._cache: OrderedDict[str, tuple[float, dict[str, Any]]] = OrderedDict()
         self._logged: dict[tuple[str, str], float] = {}
-
-    # ---------------------------------------------------------------- revisions
 
     def _draft(self, draft_id: str, now: float) -> _Draft:
         with self._lock:
@@ -397,8 +367,6 @@ class Reader:
     def forget(self, draft_id: str) -> None:
         with self._lock:
             self._drafts.pop(draft_id, None)
-
-    # ---------------------------------------------------------------- the cache
 
     @staticmethod
     def cache_key(req: Request, route: Route) -> str:
@@ -440,10 +408,7 @@ class Reader:
         self.speeds.clear()
         self.tasks.clear()
 
-    # ---------------------------------------------------------------- the read
-
     def read(self, req: Request, env: Env) -> dict[str, Any]:
-        """The read's answer. Never raises for a model failure (fail quiet)."""
         now = self.clock()
         if u16(req.draft) > int(load()["draft_max_chars"]):
             return skipped(req.rev, "too_long")
@@ -467,7 +432,7 @@ class Reader:
         hit = self._cached(key, now)
         if hit is not None:
             return {"rev": req.rev, "stale": False, **hit, "route": route.wire, "cached": True}
-        with d.lock:  # one model call per draft; the next waits here
+        with d.lock:
             with self._lock:
                 if req.rev < d.highest:
                     return stale(req.rev)
@@ -515,13 +480,13 @@ class Reader:
         provider = str(getattr(result, "provider", "") or "")
         model = str(getattr(result, "model", "") or "")
         ours = answered_by(route.provider, route.model, provider, model)
-        try:  # the call ran: its tokens count, priced by the model that answered (the engine's fallback is not ours)
+        try:
             if env.record is not None:
                 ran = route if ours else Route(provider or route.provider, model or route.model)
                 env.record(req, ran, getattr(result, "usage", None), took)
         except Exception:  # noqa: BLE001 - an unrecorded read is logged, never shown
             _log.error("a feedforward read's usage was not recorded", exc_info=True)
-        if not ours:  # the route failed and the engine answered with another model: no marks, the route counts it
+        if not ours:
             return self._failed(req, route, "failed", f"answered by {provider}/{model}")
         try:
             answer = parse_reply(getattr(result, "parsed", None), req)
@@ -533,8 +498,6 @@ class Reader:
 
     @staticmethod
     def _clean(req: Request, env: Env) -> bool:
-        """Whether the draft may leave the machine: the redactor leaves it as it is. A draft it would change, or no
-        redactor, is not read (a redacted variant is never sent)."""
         if env.redact is None:
             return False
         try:
@@ -544,13 +507,11 @@ class Reader:
             return False
 
     def _failed(self, req: Request, route: Route, what: str, why: str) -> dict[str, Any]:
-        """A read on ``route`` that gave no marks: it counts toward the route's pause (any failure), quietly."""
         self.speeds.note(route.provider, route.model, None)
         self._note(route, what, why)
         return skipped(req.rev, what, route)
 
     def _note(self, route: Route, what: str, why: str) -> None:
-        """One log line per route per ``log_every_s``: the UI says nothing per keystroke."""
         now = self.clock()
         key = (route.provider, route.model)
         with self._lock:
@@ -565,8 +526,6 @@ READER = Reader()
 
 
 def usage_counts(usage: Any) -> dict[str, int] | None:
-    """The engine's ``PluginLlmUsage`` as the ledger's usage mapping; None when it reported nothing (unknown is not
-    recorded as zero)."""
     if usage is None:
         return None
     keys: Sequence[str] = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")

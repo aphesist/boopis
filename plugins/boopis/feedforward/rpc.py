@@ -1,6 +1,3 @@
-"""``plugin.boopis.feedforward.read`` and ``feedforward.commit`` (``docs/PROTOCOL.md`` section 3, capability
-``feedforward``). A model failure is never an error: ``{marks: [], assumptions: [], skipped}``."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -16,8 +13,6 @@ def _runtime() -> Any:
 
 
 def env_for(rt: Any) -> Any:
-    """The read's environment over the runtime: the engine's structured completion, the roster ranked by the price book,
-    the provider's own auxiliary task, the ledger."""
     from ..governance.frontier import is_heavy
     from ..hermes_api import bound
     from . import route as routes

@@ -1,18 +1,3 @@
-"""The forms a session has open, and what happens when one is answered (docs/FORMS.md sections 3, 4 and 6).
-
-One ``FormService`` per Hermes process (``Runtime.forms``). It keeps the open forms in memory (a plugin restart
-loses them, and ``form.list`` then says so by not listing them), announces ``form.opened`` and ``form.resolved``
-to the session's viewers, writes the ledger, and wakes whoever waits.
-
-**Secrets never pass through here.** A secret field's value goes from the UI to the host's keychain; ``submit`` is
-told only which secret fields were saved (``provided``), asks the host whether each really exists (``has``, never
-``get``) and hands the agent ``{saved: true, ref}``. The ledger gets field names and ``provided``, never a value.
-
-contraprova has no ``form.*`` event types yet, so both ledger writes are ``tool.called`` events named
-``form.opened`` and ``form.resolved``, with the extra keys ``form_id``, ``kind``, ``fields`` and ``provided``.
-The upstream addition needed is in docs/LEDGER.md.
-"""
-
 from __future__ import annotations
 
 import threading
@@ -80,12 +65,9 @@ class FormService:
         self._forms: dict[str, Form] = {}
         self._channel = channel or HostChannel
 
-    # ------------------------------------------------------------------ opening
-
     def open(
         self, session_id: str, caller: Caller | None, draft: Draft, *, origin: Origin = "agent", deliver: bool = False
     ) -> Form:
-        """Validate, store and announce a form. Raises ``FormInvalidSchemaError`` or ``FormLimitError``."""
         problems = validate_schema(draft.schema)
         if problems:
             raise FormInvalidSchemaError("the form's schema is not valid", data={"errors": problems})
@@ -130,8 +112,6 @@ class FormService:
 
         return ledger_identity(caller)
 
-    # ------------------------------------------------------------------ answering
-
     def submit(
         self,
         form_id: str,
@@ -140,14 +120,13 @@ class FormService:
         *,
         session_id: str | None = None,
     ) -> dict[str, Any]:
-        """The user answered. Returns what the agent is told. Secret fields are never in ``values``."""
         with self._lock:
             form = self._open_form(form_id, session_id)
         problems = check_values(form.schema, values, provided)
         if problems:
             raise FormInvalidValuesError("the answer does not fit the form", data={"errors": problems})
         clean = dict(cast("Mapping[str, Any]", values))
-        saved = self._saved_secrets(form, provided)  # a round trip to the host: never under the lock
+        saved = self._saved_secrets(form, provided)
         result: dict[str, Any] = {"form_id": form_id, "status": "submitted", "values": clean}
         if saved:
             result["secrets"] = saved
@@ -158,16 +137,13 @@ class FormService:
         if applied is not None:
             result["applied"] = applied
         with self._lock:
-            self._open_form(form_id, session_id)  # answered elsewhere in the meantime?
+            self._open_form(form_id, session_id)
             form.result = result
             self._resolve(form, "submitted", provided=[*saved], answered=sorted(clean))
         self._after(form)
         return result
 
     def _apply_effect(self, form: Form, values: Mapping[str, Any]) -> dict[str, Any] | None:
-        """What a submitted form does beyond answering: today, re-approving hooks a ship switched off
-        (``compat.rearm``).
-        Only an explicit ``trust`` answer does anything. Never raises; a failure is reported in the answer."""
         effect = form.effect
         if not effect:
             return None
@@ -222,7 +198,6 @@ class FormService:
         return form
 
     def _saved_secrets(self, form: Form, provided: Sequence[str]) -> dict[str, dict[str, Any]]:
-        """The secret fields the host really holds: ``{field: {saved: true, ref}}``. Asks the host with ``has``."""
         wanted = [f for f in secret_fields(form.schema) if f.name in provided]
         if not wanted:
             return {}
@@ -257,14 +232,12 @@ class FormService:
         )
 
     def _after(self, form: Form) -> None:
-        """Outside the lock: wake a waiting agent, tell the viewers, and hand a non-waiting agent its answer."""
         form.answered.set()
         self._emit(form, "form.resolved", {"form_id": form.form_id, "status": form.status})
         if form.deliver and form.result is not None:
             self._deliver(form)
 
     def _deliver(self, form: Form) -> None:
-        """The agent did not wait: queue the answer as its next message (needs ``allow_gateway_injection``)."""
         from .tools import answer_note
 
         inject = getattr(self._rt.ctx, "inject_message", None)
@@ -279,8 +252,6 @@ class FormService:
                 "form %s answered; the agent can read it with form_id (injection was not available)", form.form_id
             )
 
-    # ------------------------------------------------------------------ reading and waiting
-
     def get(self, form_id: str, *, session_id: str | None = None) -> Form:
         form = self._forms.get(form_id)
         if form is None or (session_id and form.session_id != session_id):
@@ -292,12 +263,10 @@ class FormService:
             return [f for f in self._forms.values() if f.session_id == session_id and f.status == "open"]
 
     def wait(self, form: Form, timeout_s: float) -> Form:
-        """Block until ``form`` is answered or ``timeout_s`` passes (the form stays open on a timeout)."""
         form.answered.wait(timeout_s)
         return form
 
     def clamp_wait(self, requested: Any) -> float:
-        """A ``timeout_s`` from a call, held to the settings' default and maximum."""
         settings = self._rt.load_settings().value.forms
         if requested is None:
             return float(settings.wait_default_s)
@@ -306,7 +275,6 @@ class FormService:
         return float(min(requested, settings.wait_max_s))
 
     def close_session(self, session_id: str) -> None:
-        """A session ended: its open forms can no longer be answered into anything."""
         for form in self.open_forms(session_id):
             with self._lock:
                 if form.status == "open":
@@ -315,8 +283,6 @@ class FormService:
             form.answered.set()
             self._emit(form, "form.resolved", {"form_id": form.form_id, "status": "expired"})
 
-    # ------------------------------------------------------------------ the record
-
     def _emit(self, form: Form, event: str, payload: dict[str, Any]) -> None:
         try:
             self._rt.ctx.emit_to_session(form.session_id, event, payload)
@@ -324,7 +290,6 @@ class FormService:
             _log.warning("%s not delivered for form %s", event, form.form_id, exc_info=True)
 
     def _ledger(self, form: Form, tool: str, extra: Mapping[str, Any], *, by_user: bool = False) -> None:
-        """A ``tool.called`` named ``form.opened`` or ``form.resolved``: field names, ``provided``, never a value."""
         from ..hooks import tool_called_payload
 
         try:

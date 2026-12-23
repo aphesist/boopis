@@ -1,9 +1,3 @@
-"""A form's schema: MCP elicitation's ``requestedSchema`` (a flat object of string, number, integer, boolean and enum
-fields) plus boopis's ``x-`` extensions (docs/FORMS.md section 1). This module checks a schema, finds its secret
-fields and checks the values a user submitted. It never echoes a value that could be secret: a secret field's value
-must not arrive here at all (it goes UI to host to keychain), and a value that does arrive is refused unseen.
-"""
-
 from __future__ import annotations
 
 import json
@@ -34,7 +28,7 @@ class Field:
     type: str
     required: bool
     secret: bool = False
-    ref: str | None = None  # the secret's reference (secret://scope/name) for a secret field
+    ref: str | None = None
     multi: bool = False
     other: bool = False
     enum: tuple[Any, ...] | None = None
@@ -93,7 +87,6 @@ def _field_problems(name: str, spec: Any) -> list[str]:
 
 
 def validate_schema(schema: Any) -> list[str]:
-    """What is wrong with a form schema, one sentence each; empty means it can be drawn and checked."""
     if not isinstance(schema, Mapping):
         return ["schema must be an object (MCP elicitation's requestedSchema)"]
     body = cast("Mapping[str, Any]", schema)
@@ -120,7 +113,6 @@ def validate_schema(schema: Any) -> list[str]:
 
 
 def fields_of(schema: Mapping[str, Any]) -> dict[str, Field]:
-    """The fields of a schema that ``validate_schema`` accepted."""
     required = set(cast("list[str]", schema.get("required", [])))
     out: dict[str, Field] = {}
     for name, raw in cast("Mapping[str, Mapping[str, Any]]", schema.get("properties", {})).items():
@@ -165,8 +157,6 @@ def _value_schema(field: Field) -> dict[str, Any]:
 
 
 def check_values(schema: Mapping[str, Any], values: Any, provided: Sequence[str] = ()) -> list[str]:
-    """What is wrong with a submission: values that break the schema, a required field left empty, a secret field's
-    value sent here instead of to the host. ``provided`` names the secret fields the UI saved to the host."""
     if not isinstance(values, Mapping):
         return ["values must be an object"]
     given = cast("Mapping[str, Any]", values)

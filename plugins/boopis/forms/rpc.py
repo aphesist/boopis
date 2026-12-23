@@ -1,6 +1,3 @@
-"""``form.submit``, ``form.cancel`` and ``form.list`` (docs/PROTOCOL.md section 3). Handlers raise a ``BoopisError``;
-Hermes reports it as ``plugin_rpc_failed`` with the stable code first in the text."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -18,8 +15,6 @@ def _form_id(params: Mapping[str, Any]) -> str:
 
 
 def form_submit(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """``{form_id, values, provided?}``. Secret fields are not in ``values``: the UI saved them with the host and names
-    them in ``provided``. Returns ``{status}``; the agent's answer is built here and never contains a secret."""
     from ..hooks import runtime
 
     provided = params.get("provided", [])
@@ -39,7 +34,6 @@ def form_cancel(params: Mapping[str, Any], *, session_id: str | None = None, **_
 
 
 def form_list(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """The session's open forms, in the shape of ``form.opened``, so a client that reconnects can draw them again."""
     from ..hooks import runtime
 
     sid = params.get("session_id") or session_id

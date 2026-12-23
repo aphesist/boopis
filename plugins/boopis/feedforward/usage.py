@@ -1,6 +1,3 @@
-"""Where a read's tokens go (spec 6.2): ``usage.recorded``, ``purpose: "feedforward"``, in the session's ledger once
-it is open, else the aside ledger ``aside-<yyyy-mm>.jsonl``; from the read's own result."""
-
 from __future__ import annotations
 
 import threading
@@ -23,7 +20,6 @@ def aside_id(now: float | None = None) -> str:
 
 
 def aside_ledger(rt: Runtime, now: float | None = None) -> SessionLedger:
-    """This month's aside ledger, opened (and begun with ``session.opened``) on first use."""
     from ..hermes_api import hermes_version
     from ..version import PLUGIN_VERSION
 
@@ -51,8 +47,6 @@ def aside_ledger(rt: Runtime, now: float | None = None) -> SessionLedger:
 
 
 def record(rt: Runtime, req: Request, route: Route, usage: Any, took_s: float) -> None:
-    """One read's ``usage.recorded``, in the session's ledger or the aside ledger. A read that reported no usage writes
-    nothing (unknown is not zero)."""
     counts = usage_counts(usage)
     if counts is None:
         return
@@ -75,7 +69,7 @@ def record(rt: Runtime, req: Request, route: Route, usage: Any, took_s: float) -
     if state.book is None:
         return
     costs = project_costs([payload], state.book, state.settings.subscription_providers)
-    with state.lock:  # the session's cap counts its reads
+    with state.lock:
         if costs.billed_usd is None:
             state.unpriced.update(costs.billed_unpriced)
         else:
@@ -83,7 +77,6 @@ def record(rt: Runtime, req: Request, route: Route, usage: Any, took_s: float) -
 
 
 def stopped(rt: Runtime, req: Request, route: Route) -> bool:
-    """Reads stop, quietly, when the session's cost cap is reached (section 6.2). A read never blocks a turn."""
     from .. import budget
 
     if not req.session_id:

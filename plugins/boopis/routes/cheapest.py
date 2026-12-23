@@ -1,6 +1,3 @@
-"""The cheapest connected model (rules-engine spec 7.3, feedforward spec 6.1): of the roster, the priced model with the
-lowest cost of a standard check (``reviewer.check_tokens``), ties to the first listed, unpriced never ranked."""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -10,14 +7,12 @@ from ..ledger import PriceBook
 
 
 def standard_check() -> Mapping[str, Any]:
-    """The tokens of one standard check, from the rules tables (data, not a constant)."""
     from ..rules.data import load
 
     return load().reviewer["check_tokens"]
 
 
 def estimate(book: PriceBook, provider: str, model: str, check: Mapping[str, Any] | None = None) -> float | None:
-    """USD for one standard check on this model, None when it has no price."""
     tokens = check or standard_check()
     ref = book.resolve(provider, model)
     if ref is None:
@@ -30,7 +25,6 @@ def estimate(book: PriceBook, provider: str, model: str, check: Mapping[str, Any
 
 
 def rank(book: PriceBook, models: Iterable[tuple[str, str]], check: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """``{candidates: [{provider, model, estimate_usd}] cheapest first, unpriced: [{provider, model}]}``."""
     tokens = check or standard_check()
     priced: list[tuple[float, int, str, str]] = []
     unpriced: list[Mapping[str, str]] = []

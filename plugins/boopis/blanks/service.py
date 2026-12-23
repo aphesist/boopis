@@ -1,6 +1,3 @@
-"""A session's blanks: the ``leave_blank`` calls that wait, their answers, and the questions that lapsed (ADR-0065).
-One service per process (``Runtime.blanks``): the ledger is the record, the waits live in memory."""
-
 from __future__ import annotations
 
 import json
@@ -31,7 +28,6 @@ class Timing:
 
 
 def load_timing(path: Path = _DATA) -> Timing:
-    """The wait and how long a lapsed question stays answerable (``data/blanks.json``); a wait off the list fails."""
     raw: Mapping[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     wait, choices = raw["wait_s"], raw["wait_choices"]
     if isinstance(wait, bool) or not isinstance(wait, int) or wait not in choices or wait <= 0:
@@ -50,14 +46,12 @@ class Question:
 
 @dataclass(slots=True)
 class Waiting:
-    """One ``leave_blank`` call: its questions, the moment it gives up, and what came in."""
-
     session_id: str
     questions: tuple[Question, ...]
     deadline: datetime
     answers: dict[str, str] = field(default_factory=dict)
     woken: threading.Event = field(default_factory=threading.Event)
-    ended: str = ""  # empty while it waits; then answered, timeout or interrupted
+    ended: str = ""
 
 
 def stamp(moment: datetime) -> str:
@@ -77,13 +71,11 @@ class BlankService:
         self.timing = timing or load_timing()
         self._now = now or (lambda: datetime.now(UTC))
         self._lock = threading.RLock()
-        self._waiting: dict[str, Waiting] = {}  # by blank id, while its call waits
-        self._held: dict[str, list[LateAnswer]] = {}  # late answers that came while the session's turn ran
-        self._settled: set[str] = set()  # sessions whose blanks from an earlier process were lapsed here
-        self._call_ids: dict[tuple[str, str], str] = {}  # (session, arguments digest) -> the engine's tool call id
-        self._asked: dict[str, Question] = {}  # as the agent wrote them; the ledger holds the redacted form
-
-    # ------------------------------------------------------------------ asking
+        self._waiting: dict[str, Waiting] = {}
+        self._held: dict[str, list[LateAnswer]] = {}
+        self._settled: set[str] = set()
+        self._call_ids: dict[tuple[str, str], str] = {}
+        self._asked: dict[str, Question] = {}
 
     def note_call(self, session_id: str, digest: str, tool_call_id: str) -> None:
         if tool_call_id:
@@ -91,7 +83,6 @@ class BlankService:
                 self._call_ids[(session_id, digest)] = tool_call_id
 
     def ask(self, caller: Caller, questions: Sequence[Question], *, via: str, digest: str = "") -> list[dict[str, Any]]:
-        """Open the questions, wait for every answer, the deadline or the end of the turn, and say what happened."""
         from ..hooks import ledger_identity
 
         state = caller.state
@@ -158,10 +149,7 @@ class BlankService:
             _log.warning("blank.lapsed not recorded for %s", blank_id, exc_info=True)
         self._emit(state.session_id, "blank.lapsed", {"blank_id": blank_id, "reason": reason, "guess": guess})
 
-    # ------------------------------------------------------------------ answering
-
     def fill(self, session_id: str, blank_id: str, answer: str) -> dict[str, Any]:
-        """The owner's answer: wakes a waiting call, or makes the one correction a late answer needs (or none)."""
         if self._rt.bot_rules() is not None:
             raise PolicyError(BOT_REFUSAL)
         state = self._rt.state(session_id)
@@ -230,18 +218,14 @@ class BlankService:
         event = self._rt.ledger(state).append(
             "blank.filled", "user", {"blank_id": blank_id, "answer": answer, "decided_by": "user", **extra}
         )
-        stored = str(event["payload"]["answer"])  # as written (redacted), so the ledger and the viewers agree
+        stored = str(event["payload"]["answer"])
         self._emit(state.session_id, "blank.filled", {"blank_id": blank_id, "answer": stored, **extra})
 
-    # ------------------------------------------------------------------ turns, restarts, reading
-
     def turn_started(self, session_id: str) -> None:
-        """A new turn: late answers held for the last one were sent with it, so none is held any more."""
         with self._lock:
             self._held.pop(session_id, None)
 
     def turn_ended(self, session_id: str) -> None:
-        """A turn ended while a call still waited (Stop, a failure, the session closing): the call goes on."""
         with self._lock:
             for waiting in {id(w): w for w in self._waiting.values() if w.session_id == session_id}.values():
                 if not waiting.ended:
@@ -249,7 +233,6 @@ class BlankService:
                     waiting.woken.set()
 
     def settle(self, state: SessionState) -> None:
-        """Once per session per process: a blank an earlier process left without an end lapses (``restart``)."""
         with self._lock:
             if state.session_id in self._settled:
                 return
@@ -260,7 +243,6 @@ class BlankService:
                     self._lapse(state, blank_id, "restart", str(payload.get("guess") or ""))
 
     def listing(self, session_id: str) -> list[dict[str, Any]]:
-        """The open blanks of a session for a window that (re)draws it: waiting with its deadline, or lapsed."""
         state = self._rt.state(session_id)
         self.settle(state)
         out: list[dict[str, Any]] = []
@@ -295,7 +277,6 @@ class BlankService:
 
 
 def unanswered(events: Sequence[LedgerEvent]) -> dict[str, tuple[dict[str, Any], str]]:
-    """The blanks a ledger opened and nobody answered yet, in order: ``{blank_id: (opened payload, asked at)}``."""
     out: dict[str, tuple[dict[str, Any], str]] = {}
     for event in events:
         payload = event["payload"]
@@ -307,7 +288,6 @@ def unanswered(events: Sequence[LedgerEvent]) -> dict[str, tuple[dict[str, Any],
 
 
 def _asked_again(events: Sequence[LedgerEvent], payload: Mapping[str, Any]) -> bool:
-    """Whether the agent asked the same question again later in the session (after normalising)."""
     mine, seen = str(payload.get("blank_id")), False
     asked = " ".join(str(payload.get("question") or "").split()).casefold()
     for event in events:
@@ -321,7 +301,6 @@ def _asked_again(events: Sequence[LedgerEvent], payload: Mapping[str, Any]) -> b
 
 
 def service(rt: Runtime) -> BlankService:
-    """The runtime's blank service, made on first use."""
     if rt.blanks is None:
         rt.blanks = BlankService(rt)
     found: BlankService = rt.blanks

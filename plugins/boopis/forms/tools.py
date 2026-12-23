@@ -1,11 +1,3 @@
-"""The agent's side of forms: the tools ``request_input``, ``request_credential`` and ``ask`` (docs/FORMS.md section 4).
-
-Handlers take ``(args, **kw)`` and return a JSON string; they never raise. By default a call returns at once with
-``{form_id, status: "pending"}`` and the agent keeps working; when the user answers, the answer is queued as the
-agent's next message. ``wait=true`` blocks (bounded) and returns the answer inline. Passing ``form_id`` alone reads
-an earlier form. A secret's value never appears in any of this: the answer carries ``{saved, ref}``.
-"""
-
 from __future__ import annotations
 
 import json
@@ -25,7 +17,6 @@ PENDING_NOTE = (
 
 
 def service(rt: Any) -> FormService:
-    """The runtime's form service, made on first use."""
     if rt.forms is None:
         rt.forms = FormService(rt)
     found: FormService = rt.forms
@@ -33,13 +24,11 @@ def service(rt: Any) -> FormService:
 
 
 def answer_note(form: Form) -> str:
-    """The message that tells a non-waiting agent its form was answered: the answer as data, never a secret."""
     body = json.dumps(form.result or {}, ensure_ascii=False, sort_keys=True)
     return f"{NOTE_HEADER} {form.title!r} (form_id {form.form_id}): {body}"
 
 
 def agent_view(form: Form, *, waited: bool = False) -> dict[str, Any]:
-    """What the agent is told about a form, in whatever state it is."""
     if form.status == "open":
         out: dict[str, Any] = {"form_id": form.form_id, "status": "pending", "kind": form.kind}
         out["note"] = "Still open after waiting. It stays open; read it later with form_id." if waited else PENDING_NOTE

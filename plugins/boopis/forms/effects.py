@@ -1,18 +1,3 @@
-"""What submitting a ``credential`` form does beyond saving the secret: tie the saved key to the provider that reads it.
-
-Hermes reads a provider's key from the environment, and the plugin's secret source (``hostsecrets``) fills named
-environment variables from the host's keychain. So wiring a provider key is a few Hermes config writes, made with
-Hermes's own ``set_config_value`` (``hermes_cli.config`` is on the public plugin API list), never by editing YAML:
-
-- a named ``providers:`` entry gets ``key_env`` pointing at the derived variable, and
-- ``secrets.boopis_host.env.<VARIABLE>`` binds that variable to the secret's reference, and
-  ``secrets.boopis_host.enabled: true`` turns the source on (Hermes only runs a source whose section says so).
-
-A built-in provider (anthropic, openrouter, ...) has no ``providers:`` entry and a variable of its own, so only the
-binding is written. The setup flow in the desktop host makes the same writes (``src-tauri/src/setup/providers.rs``).
-Hermes re-reads secret sources when it starts, so the key applies after the gateway restarts; the answer says so.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -30,8 +15,6 @@ PROVIDER_SCOPE = "provider."
 
 
 def _hermes_set(key: str, value: str) -> None:
-    """``hermes config set``'s own function. It prints a confirmation and exits the process on a bad key, so the
-    output is swallowed and the exit becomes an error."""
     from hermes_cli.config import set_config_value  # pyright: ignore[reportMissingImports]  # public plugin API
 
     out = io.StringIO()
@@ -49,7 +32,6 @@ def _hermes_config() -> Mapping[str, Any]:
 
 
 def _builtin_env(provider: str) -> str | None:
-    """The environment variable a built-in provider reads its key from, from Hermes's own provider profile."""
     from providers import get_provider_profile  # pyright: ignore[reportMissingImports]  # public plugin API
 
     profile = get_provider_profile(provider)
@@ -61,8 +43,6 @@ def _builtin_env(provider: str) -> str | None:
 def plan_wiring(
     ref: SecretRef, config: Mapping[str, Any], builtin_env: Callable[[str], str | None] = _builtin_env
 ) -> tuple[list[tuple[str, str]], str]:
-    """The config writes that make Hermes read ``ref`` as a provider's key, and the variable involved.
-    Raises ``ValueError`` when ``ref`` is not a provider key or the provider is unknown to Hermes."""
     if not ref.scope.startswith(PROVIDER_SCOPE):
         raise ValueError("only a provider's key can be wired to a provider")
     provider = ref.scope[len(PROVIDER_SCOPE) :]
@@ -86,7 +66,6 @@ def wire_credential(
     setter: ConfigSetter = _hermes_set,
     builtin_env: Callable[[str], str | None] = _builtin_env,
 ) -> dict[str, Any]:
-    """Wire a saved provider key. Never raises: the key is saved either way, and the answer says whether it is wired."""
     try:
         ref = parse_ref(ref_text)
         if not ref.scope.startswith(PROVIDER_SCOPE):

@@ -1,6 +1,3 @@
-"""The words a blank puts in front of the model: the lapse note and the correction (spec sections 3.3 and 5.2).
-Every client sends a correction with the same bytes, so the text is made here and only here."""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -25,7 +22,6 @@ def lapse_note(guess: str) -> str:
 
 
 def one_line(value: str) -> str:
-    """Newlines become spaces, and a value longer than 300 characters is cut with an ellipsis."""
     flat = " ".join(value.split())
     return flat if len(flat) <= LINE_MAX else flat[: LINE_MAX - 1] + "…"
 
@@ -38,7 +34,6 @@ class LateAnswer:
 
 
 def correction(answers: Sequence[LateAnswer]) -> str:
-    """One message for one or more late answers, in the order the questions were asked."""
     lines = [CORRECTION_HEADER]
     for item in answers:
         lines.append(f'Earlier you asked: "{one_line(item.question)}"')
@@ -49,5 +44,4 @@ def correction(answers: Sequence[LateAnswer]) -> str:
 
 
 def same_answer(a: str, b: str) -> bool:
-    """Whether two answers say the same: case, outer spaces and inner runs of spaces are ignored."""
     return " ".join(a.split()).casefold() == " ".join(b.split()).casefold()
