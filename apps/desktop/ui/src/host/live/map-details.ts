@@ -142,3 +142,8 @@ export function shipLine(p: { status: string; ship_id: string; files?: { path: s
   return ['$ ship ' + files, ` ${verdict ? verdict + '  ' : ''}${p.status === 'shipped' ? 'shipped' : p.status === 'restored' ? '↩ rolled back, every file is back as it was' : p.status}${p.gate?.gates?.length ? ' (' + p.gate.gates.join(', ') + ')' : ''}`];
 }
 export const capLines = (lines: readonly string[]): string[] => (lines.length > OUTPUT_MAX_LINES ? lines.slice(lines.length - OUTPUT_MAX_LINES) : [...lines]);
+
+export function todosFromResume(res: unknown): ReturnType<typeof todosFrom> {
+  const state = (res as { todo_state?: { todos?: Parameters<typeof todosFrom>[0] } | null }).todo_state;
+  return todosFrom(state?.todos);
+}

@@ -6,7 +6,10 @@ import { cap1 } from '../../core/dom';
 import { kit, markHTML, modelMark } from '@boopis/ui';
 import { data } from '../../data';
 import { later } from '../chat/compose';
-import type { CarefulStep } from '../../data';
+import { DEFAULT_CAREFUL } from '../../data';
+import type { Avail, CarefulStep } from '../../data';
+
+const limitOf = (a: Avail | undefined): string | null => (a?.ok ? a.limit ?? null : null);
 import type { LaunchView } from './s0';
 import { openCarefulMenu, say, v7Attrs } from './s0';
 
@@ -29,6 +32,8 @@ export function launchView(): LaunchView {
     effortTicks: l?.effort ? EFFORT_TICKS[l.effort.toLowerCase()] ?? 3 : 3,
     careful: l?.careful ?? 'auto_edits',
     fellBack: l?.fellBack ?? false,
+    limit: limitOf(caps?.launch.careful[l?.careful ?? 'auto_edits']),
+    recommend: caps?.launch.careful[DEFAULT_CAREFUL].ok ?? true,
     ...(later('worktree') ? { worktree: true } : {}),
     waiting
   };
@@ -65,12 +70,13 @@ export function openEffort(anchor: HTMLElement): void {
   kit.openMenu(anchor, { label: 'Effort', entries, place: 'below', align: 'center', attrs: v7Attrs(), onSelect: (v) => { const why = c.setLaunch({ effort: v || null }); if (why) say(why); } });
 }
 
-export async function openFolder(): Promise<void> {
+export async function openFolder(): Promise<boolean> {
   const c = controls();
-  if (!c) return;
-  if (!c.pickFolder) { say('Choosing a folder needs the desktop app.'); return; }
+  if (!c) return false;
+  if (!c.pickFolder) { say('Choosing a folder needs the desktop app.'); return false; }
   const folder = await c.pickFolder();
-  if (!folder) return;
+  if (!folder) return false;
   const why = c.setLaunch({ folder });
   if (why) say(why);
+  return !why;
 }

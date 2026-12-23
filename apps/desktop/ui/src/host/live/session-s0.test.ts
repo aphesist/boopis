@@ -23,8 +23,8 @@ function gateway(f: Record<string, unknown>): void {
   const id = f['id'], p = (f['params'] ?? {}) as Record<string, unknown>;
   switch (f['method']) {
     case 'session.list': host.result(id, { sessions: (p['include_hidden'] === true) ? [] : [{ id: OLD, title: 'fix it', preview: '', started_at: 1 }] }); break;
-    case 'session.resume': host.result(id, { session_id: OLD, message_count: 2, messages: [{ role: 'user', content: 'fix it', row_id: 1 }, { role: 'assistant', content: 'fixed', row_id: 2 }], info: { model: 'claude-opus-5-5', cwd: '/work/proj' }, revision: 3, execution_generation: 1 }); break;
-    case 'session.create': host.result(id, { session_id: NEW, info: { model: 'claude-opus-5-5', cwd: '/work/proj' }, revision: 1, execution_generation: 1 }); break;
+    case 'session.resume': host.result(id, { session_id: OLD, subscription_id: 'sub-old', message_count: 2, messages: [{ role: 'user', content: 'fix it', row_id: 1 }, { role: 'assistant', content: 'fixed', row_id: 2 }], info: { model: 'claude-opus-5-5', cwd: '/work/proj' }, revision: 3, execution_generation: 1 }); break;
+    case 'session.create': host.result(id, { session_id: NEW, subscription_id: 'sub-new', info: { model: 'claude-opus-5-5', cwd: '/work/proj' }, revision: 1, execution_generation: 1 }); break;
     case 'session.transcript': host.result(id, { rows: [{ role: 'user', text: 'fix it' }, { role: 'tool', text: 'x' }, { role: 'assistant', text: 'fixed' }] }); break;
     case 'prompt.submit': host.result(id, { status: 'streaming' }); break;
     case 'plugin.boopis.describe': host.result(id, p['session_id'] ? { session: { session_id: p['session_id'], mode: careful === 'full' ? 'ungoverned' : 'governed', locked: true, cwd: '/work/proj', careful, rewind: { ok: true } } } : {}); break;
@@ -147,7 +147,7 @@ describe('the permission step mid-session', () => {
     expect(calls('plugin.boopis.mode.set')[0]).toMatchObject({ session_id: NEW, mode: 'ungoverned', careful: 'full', surface: 'session' });
     expect(calls('plugin.boopis.continue.arm')[0]).toEqual({ session_id: NEW, parent_session_id: OLD, because: ['Full access'], rows: [{ role: 'user', text: 'fix it' }, { role: 'assistant', text: 'fixed' }] });
     expect(calls('session.mutate').some((p) => p['operation'] === 'sidebar' && p['session_id'] === OLD)).toBe(true);
-    expect(calls('session.detach')).toContainEqual({ session_id: OLD, end_reason: 'continued' });
+    expect(calls('session.detach')).toContainEqual({ session_id: OLD, subscription_id: 'sub-old' });
     const line = [...seen].reverse().find((e): e is Extract<ConversationEvent, { type: 'line' }> => e.type === 'line');
     expect(line?.line).toMatchObject({ kind: 'settings', text: 'Settings changed: continued with Full access' });
     /* what the miss costs: the tokens at the line's end (dollars need a price, which nothing holds yet), the sentence in its tip */
@@ -163,7 +163,7 @@ describe('the permission step mid-session', () => {
     host.autoReply = (f) => { if (f['method'] === 'plugin.boopis.continue.arm') host.error(f['id'], -32000, 'hx.mode.locked: no'); else gateway(f); };
     const why = await provider.sessionControls?.setCareful('full');
     expect(why).toMatch(/^Settings were not changed/);
-    expect(calls('session.detach')).toContainEqual({ session_id: NEW, end_reason: 'launch_failed' });
+    expect(calls('session.detach')).toContainEqual({ session_id: NEW, subscription_id: 'sub-new', end_reason: 'launch_failed' });
     provider.sessions.send(OLD, 'next', META);
     await tick();
     expect(calls('prompt.submit').at(-1)).toMatchObject({ session_id: OLD });

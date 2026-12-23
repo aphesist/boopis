@@ -41,15 +41,17 @@ export interface ControlsDeps {
   addLine(uiId: string, line: NewLine): void;
   /** continue the thread on a new engine session with this step; resolves with why not, or null */
   continueOn(uiId: string, step: CarefulStep, because: string): Promise<string | null>;
+  stepSet?(uiId: string, step: CarefulStep): void;
   head(uiId: string): string | null;
   /** the model the session answers with now ('provider/model' or the engine's id), '' when unknown */
   modelOf(uiId: string): string;
   /** the folder a new session starts in when nothing else says (Settings > Sessions' default) */
   defaultFolder?: string | null;
   pickFolder: (() => Promise<string | null>) | null;
+  wholeFolder?: ((path: string) => Promise<string | null>) | null;
 }
 
-interface Saved { careful?: CarefulStep; folder?: string | null }
+interface Saved { careful?: unknown; folder?: string | null }
 const saved = (): Saved => readJSON<Saved>(KEYS.sessionLaunch) ?? {};
 const save = (patch: Saved): void => { writeJSON(KEYS.sessionLaunch, { ...saved(), ...patch } as Record<string, unknown>); };
 const isStep = (s: unknown): s is CarefulStep => typeof s === 'string' && (CAREFUL_STEPS as readonly string[]).includes(s);
@@ -75,23 +77,24 @@ export interface LiveControls extends SessionControls {
 
 export function createControls(deps: ControlsDeps): LiveControls {
   const { client, details } = deps;
-  const launches = new Map<string, { folder: string | null; pick: CarefulStep; effort: string | null }>();
+  const launches = new Map<string, { folder: string | null; pick: CarefulStep | null; effort: string | null }>();
   const folders = new Map<string, FolderDescribe | null>();
   let plugin: PluginDescribe | null = null;
   const inflight = new Set<Promise<unknown>>();
   const track = <T>(p: Promise<T>): Promise<T> => { inflight.add(p); void p.finally(() => { inflight.delete(p); }).catch(() => undefined); return p; };
 
   const followed = (): string => details.followedId();
-  const launchOf = (uiId: string): { folder: string | null; pick: CarefulStep; effort: string | null } => {
+  const launchOf = (uiId: string): { folder: string | null; pick: CarefulStep | null; effort: string | null } => {
     let l = launches.get(uiId);
     if (!l) {
       const s = saved();
       const cwd = details.model(followedBefore(uiId)).info?.cwd ?? null;
-      l = { folder: s.folder ?? cwd ?? deps.defaultFolder ?? null, pick: isStep(s.careful) ? s.careful : DEFAULT_CAREFUL, effort: null };
+      l = { folder: s.folder ?? cwd ?? deps.defaultFolder ?? null, pick: null, effort: null };
       launches.set(uiId, l);
     }
     return l;
   };
+  const pickOf = (uiId: string): CarefulStep => { const own = launchOf(uiId).pick, set = saved().careful; return own ?? (isStep(set) ? set : DEFAULT_CAREFUL); };
   /* the folder a new session starts in by default is the project the person was looking at (its own folder) */
   let lastFollowed = '';
   const followedBefore = (uiId: string): string => (lastFollowed && lastFollowed !== uiId ? lastFollowed : uiId);
@@ -121,7 +124,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
     /* a folder whose gate is not read yet is read now; until then the pick stands (QA B7: the launch said Supervised before it knew) */
     const pending = !!l.folder && plugin && (!folders.has(l.folder) || folders.get(l.folder) === null);
     if (pending && l.folder && !folders.has(l.folder)) void readFolder(l.folder);
-    const { step, fellBack } = launchStep(l.pick, capsOf(uiId), !!pending);
+    const { step, fellBack } = launchStep(pickOf(uiId), capsOf(uiId), !!pending);
     return { folder: l.folder, careful: step, effort: l.effort, fellBack };
   };
   /** the step a session starts on, at the moment it starts: the folder has been read (`prepare`) or could not be, so a pick that
@@ -130,7 +133,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
   const startView = (uiId: string): LaunchSettings => {
     const v = launchView(uiId);
     if (deps.started(uiId)) return v;
-    const { step, fellBack } = launchStep(launchOf(uiId).pick, capsOf(uiId), false);
+    const { step, fellBack } = launchStep(pickOf(uiId), capsOf(uiId), false);
     return { ...v, careful: step, fellBack: v.fellBack || fellBack };
   };
   const launch = store<LaunchSettings>({ folder: null, careful: DEFAULT_CAREFUL, effort: null, fellBack: false });
@@ -155,6 +158,14 @@ export function createControls(deps: ControlsDeps): LiveControls {
     return p;
   }
 
+  async function mendFolder(): Promise<void> {
+    const was = saved().folder;
+    if (!was?.startsWith('~') || !deps.wholeFolder) return;
+    const whole = await deps.wholeFolder(was).catch((e: unknown) => { log.warn('the remembered folder could not be looked up', e); return null; });
+    save({ folder: whole });
+    for (const l of launches.values()) if (l.folder === was) l.folder = whole;
+  }
+
   const controls: LiveControls = {
     capabilities, launch, pickFolder: deps.pickFolder,
     head: (uiId) => deps.head(uiId),
@@ -167,7 +178,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
       if (patch.careful !== undefined) {
         const a = capsOf(id).launch.careful[patch.careful];
         if (!a.ok) return a.why;
-        l.pick = patch.careful; save({ careful: patch.careful });
+        l.pick = patch.careful;
       }
       /* governed or not follows the step: Full access is the one ungoverned step */
       const why = details.source.setGovernance({ governed: launchView(id).careful !== 'full' });
@@ -185,6 +196,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
         try {
           const r = (await client.requestRaw(PLUGIN + 'careful.set', { session_id: gw, careful: step })) as { applies?: string } | null;
           deps.addLine(id, { kind: 'settings', text: 'Permissions changed to ' + stepName(step) + (r?.applies === 'next_turn' ? ' (applies when this turn ends)' : ''), cost: null });
+          deps.stepSet?.(id, step);
           details.refreshSession(id);
           return null;
         } catch (e) { return 'Permissions were not changed: ' + reason(e); }
@@ -256,11 +268,11 @@ export function createControls(deps: ControlsDeps): LiveControls {
       try { on = ((await client.requestRaw('config.get', { session_id: gw, key: 'yolo' })) as { value?: unknown } | null)?.value; }
       catch (e) {
         if (isUnknownMethod(e)) return;   /* an engine with no per-session config cannot have another client switch it either */
-        throw new Error('Nothing was sent, as this session’s approval mode could not be read: ' + reason(e));
+        throw new Error('Nothing was sent, as this session’s approval mode could not be read: ' + reason(e), { cause: e });
       }
       if (on !== '1' && on !== 1 && on !== true && on !== 'on') return;
       try { await client.requestRaw('config.set', { session_id: gw, key: 'yolo', value: 'off' }); log.warn('yolo was on for a governed session; switched back', uiId); }
-      catch (e) { throw new Error('Nothing was sent, as another app set this session to approve everything: ' + reason(e)); }
+      catch (e) { throw new Error('Nothing was sent, as another app set this session to approve everything: ' + reason(e), { cause: e }); }
     },
     refresh() {
       const id = followed();
@@ -270,6 +282,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
       publish();
     },
     async start() {
+      await mendFolder();
       try { plugin = (await client.requestRaw(PLUGIN + 'describe', {})) as PluginDescribe; }
       catch (e) { plugin = null; log.info('the plugin\'s describe was not read: Session tab sessions cannot start', e); }
       controls.refresh();

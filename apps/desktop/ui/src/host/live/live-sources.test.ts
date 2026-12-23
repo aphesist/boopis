@@ -112,7 +112,7 @@ describe('blanks', () => {
     provider.details.follow(SID);
     await tick(); await provider.settled();
     provider.sessions.send(SID, 'keep going', { governed: false, smart: false, model: '', assume: [] });
-    await tick(); await provider.settled();
+    await tick(); await tick(); await provider.settled();
 
     const added = waits.find((w): w is Extract<WaitsEvent, { type: 'added' }> => w.type === 'added' && w.wait.id === blankId);
     expect(added?.wait).toMatchObject({ kind: 'blank', title: 'Keep the old alias?', data: { options: ['yes', 'no'], id: blankId } });

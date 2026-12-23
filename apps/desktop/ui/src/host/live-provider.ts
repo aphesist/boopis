@@ -3,7 +3,6 @@
    sending, stopping, approvals and blanks. The details panels, the run, the diff and file mentions live in `./live/`
    (`details.ts`). The draft's reader is the plugin's (`live/feedforward.ts`). No source is the MOCK provider's now (MOCK_SOURCES is
    empty); nothing falls back to the mock when the gateway fails (the failure is shown), and a mock source is never mistaken for live. */
-import { reasonOf } from '../core/reason';
 import { logger } from '../core/log';
 import { createMockProvider } from '../data/mock-provider';
 import type { DataProvider, EngineSource, EngineState, SessionsSource, WaitsEvent, WaitsSource } from '../data/provider';
@@ -16,17 +15,21 @@ import { createDetails } from './live/details';
 import { applyMoa, COUNCIL_OVERRIDE, createCouncil, isCouncilReport, finishedCouncil, startedCouncil, valueOfSlot } from './live/council';
 import { createLiveBots } from './live/bots';
 import { createLiveGroups } from './live/groups';
-import { todosFrom } from './live/map-details';
+import { todosFromResume } from './live/map-details';
 import { createBlankFlow } from './live/blank-flow';
 import { createModsHost } from './live/mods';
 import { foldChild, isSubagentEvent } from './live/children';
 import { sendRoster } from './live/dispatch';
 import { loadModelsView } from './setup-bridge';
 import { tiersFromHost } from './live/models';
-import type { ModelOverride } from './live/model-switch';
+import { READS_ONLY } from './live/capabilities';
+import { mutate, type ModelOverride } from './live/model-switch';
+import { notAttached, notSent } from './live/not-sent';
+import { restoreLaunch, settleLost } from './live/reattach';
+import { earlierTurns, foldThreads, newerThread, passName, spokenRows, withoutCuts } from './live/thread';
 import { chooseAnotherModel, createFormsHost, hasHostDialogs, hostCancelSignin, hostSignin, tauriPickFolder } from './live/forms';
 import type { XSignin } from './live/forms';
-import { tauriConnectorsBridge } from './connectors-bridge'; import { connectorAdder, connectorState } from './connector-add';
+import { tauriConnectorActions, tauriConnectorsBridge } from './connectors-bridge'; import { connectorAdder, connectorState } from './connector-add';
 import { liveKanban } from './live/kanban';
 import { createLiveStore } from './live/store';
 import { tauriStoreBridge } from './store-bridge';
@@ -60,27 +63,14 @@ import type { LiveControls } from './live/session-controls';
 import { checkpointsFrom, headOf, keptByTurn, rewindLabel, rewindLines } from './live/checkpoints';
 import type { CarefulStep, NewLine, ThreadLine } from '../data/session-s0';
 import type { Step } from '../data/types';
-import { approvalToWait, choiceFor, clock, elapsed, failedStep, paragraphs, refusedStep, reduceLedger, sessionRowToSummary, sessionTitle, toolStep, transcriptToTurns } from './map';
+import { approvalToWait, choiceFor, clock, elapsed, failedStep, toolRefusal, paragraphs, refusedStep, reduceLedger, sessionRowToSummary, sessionTitle, UNTITLED, toolStep, transcriptToTurns } from './map';
 import { keepDetail } from './errors';
-import { turnFailedCode } from './live/turn-failed';
+import { turnFailedCode, turnFailedLine } from './live/turn-failed';
+import { GATE_RESTORED, gateOutput } from './live/gate-output';
+import { listenHost, listenHostWith } from './listen';
 import type { LedgerTotals } from './map';
 
-/** listen to a host event for as long as the returned stop is not called (the listen itself is async) */
-function listenHost(ev: { listen(cb: () => void): Promise<() => void> }, cb: () => void): () => void {
-  let off: (() => void) | null = null, gone = false;
-  void ev.listen(() => { cb(); }).then((u) => { if (gone) u(); else off = u; });
-  return () => { gone = true; off?.(); };
-}
-
-/** the same, for an event that carries something: `cb` gets its payload */
-function listenHostWith<T>(ev: { listen(cb: (e: { payload: T }) => void): Promise<() => void> }, cb: (payload: T) => void): () => void {
-  let off: (() => void) | null = null, gone = false;
-  void ev.listen((e) => { cb(e.payload); }).then((u) => { if (gone) u(); else off = u; });
-  return () => { gone = true; off?.(); };
-}
-
 const log = logger('live');
-
 
 /** the sources still served by the mock provider, shown to the user as previews (`info.preview`): none. Everything the Sessions
  *  section reads is live, the draft's reader is the plugin's (`live/feedforward.ts`), and the bots and their schedules are Hermes
@@ -121,7 +111,7 @@ export interface LiveOptions {
 }
 
 /* a running turn: its steps and text are the turn's own (one copy), so a redraw of a session switched back to shows what it has */
-interface Running { /** the tiers the ladder ran this turn on, as 'provider/model', in order */ tiers: string[]; turn: AgentTurn; text: string; steps: Step[]; startedAt: number }
+interface Running { /** the tiers the ladder ran this turn on, as 'provider/model', in order */ tiers: string[]; turn: AgentTurn; text: string; steps: Step[]; startedAt: number; ungated?: boolean }
 interface Convo {
   uiId: string;
   /** the gateway's id for the session once it is live there */
@@ -147,34 +137,20 @@ interface Convo {
   held: { step: CarefulStep; because: string } | null;
   /** the permission step the engine session was made with (or changed to), null when unknown */
   step: CarefulStep | null;
+  sub: string | null;
+  lost: boolean;
+  attaching: Promise<void> | null;
+  arm: Record<string, unknown> | null;
+  unsent: Map<string, { user: UserTurn; meta: SendMeta }>;
   /** a turn the person stopped that the engine had not ended within STOP_WAIT_MS: it was ended here, and what the engine still
       sends of it, up to its `message.complete`, is dropped (QA B2) */
   dropping: boolean;
 }
 
-/** how long Stop waits for the engine to end the turn before the window ends it (QA B2: about 2 s, whatever the provider does) */
+type Made = RpcMethods['session.create']['result'] & { subscription_id?: string; revision?: number; execution_generation?: number };
 export const STOP_WAIT_MS = 2000;
-/** the engine's own words for a retry after a provider error (`thinking.delta`, agent/turn_recovery.py) */
-/** the frames of a running turn (what a stopped turn's late frames are) */
 const TURN_FRAMES: ReadonlySet<string> = new Set(['message.start', 'message.delta', 'message.complete', 'tool.start', 'tool.complete', 'thinking.delta', 'plugin.boopis.tool.refused', 'plugin.boopis.cascade.updated']);
 const RETRYING = /retrying in|\bretrying\b/i;
-/** a turn that failed, in one short line (QA B2): what the person can do is the line's Retry */
-export function turnFailedLine(raw: string, reason?: string | null): string {
-  const code = turnFailedCode(raw, reason);
-  return code === 'hx.bots.model_unreachable' ? 'The model could not be reached.' : code === 'hx.provider.rate_limited' ? 'The model is busy for now.' : 'The model did not answer.';
-}
-
-/** what became of a change whose gate failed, as the engine does it: the files were written, checked, and put back */
-export const GATE_RESTORED = 'Nothing was kept, and every file is as it was.';
-/** what the failing check printed, from the ship tool's answer (the plugin's `output`; else the answer's own words), at most 12 lines */
-export function gateOutput(result: unknown): string[] {
-  if (typeof result !== 'string' || !result.trim()) return [];
-  let text = result;
-  try { const j = JSON.parse(result) as { output?: unknown; reason?: unknown }; text = typeof j.output === 'string' && j.output.trim() ? j.output : typeof j.reason === 'string' ? j.reason : result; } catch { /* not JSON: its own words */ }
-  const lines = text.split('\n').map((l) => l.replace(/\s+$/, '')).filter((l) => l.trim());
-  return lines.length > 12 ? [...lines.slice(0, 12), '… ' + (lines.length - 12) + ' more lines'] : lines;
-}
-
 export interface LiveProvider extends DataProvider {
   /** ledger totals from `plugin.boopis.ledger.appended`; not yet wired into `details.ledger` (mock) */
   ledger: { totals(): LedgerTotals; subscribe(fn: (t: LedgerTotals) => void): () => void };
@@ -194,10 +170,10 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   const convos = new Map<string, Convo>();
   const byGw = new Map<string, string>();
   /** the sessions being made on the gateway, until each is bound to the id the UI knows it by */
-  const creating = new Set<Promise<string>>();
+  const creating = new Set<Promise<unknown>>();
   const convo = (uiId: string): Convo => {
     let c = convos.get(uiId);
-    if (!c) { c = { uiId, gwId: null, generation: 0, turns: [], events: emitter<ConversationEvent>(), hydrated: false, model: '', why: null, once: null, running: null, council: null, lines: [], head: null, held: null, step: null, dropping: false }; convos.set(uiId, c); }
+    if (!c) { c = { uiId, gwId: null, generation: 0, turns: [], events: emitter<ConversationEvent>(), hydrated: false, model: '', why: null, once: null, running: null, council: null, lines: [], head: null, held: null, step: null, sub: null, lost: false, attaching: null, arm: null, unsent: new Map(), dropping: false }; convos.set(uiId, c); }
     return c;
   };
   const bind = (c: Convo, gwId: string): void => { c.gwId = gwId; byGw.set(gwId, c.uiId); };
@@ -211,62 +187,75 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   /* ───────── the session list ───────── */
   async function refreshList(): Promise<void> {
     const [active, hidden] = await Promise.all([client.request('session.list', { limit: 100 }), client.request('session.list', { limit: 100, include_hidden: true })]);
-    /* A session being made here is named by the gateway before the UI has bound that name to its own id. A list that
-       lands in between would show the row under the gateway's id, and the shell would open a second conversation for it
-       (`session.resume`) that takes the gateway's id over: the reply's events would then go to a conversation nobody is
-       looking at. So the refresh waits for the sessions in the making. */
-    if (creating.size > 0) await Promise.allSettled([...creating]);
+    if (creating.size > 0) { await Promise.allSettled([...creating]); return refreshList(); }
+    const { shown, settled } = foldThreads(active.sessions, hidden.sessions);
     const t = now();
     /* a session made here keeps the id the UI knows it by, even after the gateway names it */
     const named = (r: (typeof active.sessions)[number]): SessionSummary => { const id = byGw.get(r.id) ?? r.id, needs = needsOf(id); return { ...sessionRowToSummary(r, t), id, running: convos.get(id)?.running != null, ...(needs ? { needs } : {}) }; };
-    const rows = active.sessions.map(named);
+    const rows = shown.map(named);
     const known = new Set(rows.map((r) => r.id));
     const placeholders = list.get().filter((s) => s.id.startsWith('new-') && convos.get(s.id)?.gwId === null && !known.has(s.id));
     list.set([...placeholders, ...rows]);
-    archived.set(hidden.sessions.filter((r) => !known.has(byGw.get(r.id) ?? r.id)).map((r) => sessionRowToSummary(r, t)));
+    archived.set(settled.filter((r) => !known.has(byGw.get(r.id) ?? r.id)).map((r) => sessionRowToSummary(r, t)));
   }
 
   /* ───────── a session becomes live on the gateway (created, or resumed with its transcript) ───────── */
   async function resume(c: Convo): Promise<void> {
     await sendRoster(client, details.source.choices.get());   /* its tools are rebuilt now: the models it can name are today's */
-    const res = await client.request('session.resume', { session_id: c.uiId });
+    const again = c.gwId !== null, had = new Set(c.turns.map((t) => t.id));
+    const res = await client.request('session.resume', { session_id: c.gwId ?? c.uiId });
+    const cutOff = await settleLost(client, res.session_id, (res as { pending?: unknown }).pending);
+    if (again) await restoreLaunch(client, res.session_id, c);
     bind(c, res.session_id);
+    c.sub = (res as { subscription_id?: string }).subscription_id ?? null; c.lost = false;
     details.onHandle(c.uiId, res);   /* its fences, for a model pick (`session.mutate`) */
     void modsHost.attach(c.uiId);   /* the mods already loaded in a resumed session */
     c.model = res.info.model && !isCouncilReport((res.info as { provider?: string }).provider, res.info.model) ? res.info.model : '';
-    c.turns = transcriptToTurns(res.messages, c.uiId + ':', await loadTurnBook(client, res.session_id));   /* each past turn has its own recorded model, or none */
-    await loadCheckpoints(c, res.session_id);
+    const [before, book] = await Promise.all([earlierTurns(client, res.session_id, c.uiId + ':'), loadTurnBook(client, res.session_id)]);
+    const theirs = withoutCuts([...before, ...transcriptToTurns(res.messages, c.uiId + ':', book)]);   /* each past turn has its own recorded model, or none */
+    const turns = again ? newerThread(c.turns, theirs, new Set(c.unsent.keys())) : theirs;
+    if (turns) {
+      const waiting = c.lines.filter((l) => l.kind === 'failed' && l.unsent !== undefined);
+      c.turns = [...turns, ...c.turns.filter((t) => !had.has(t.id))];
+      await loadCheckpoints(c, res.session_id);
+      c.lines.push(...waiting);
+    }
     c.hydrated = true;
     if (c.turns.some((t) => t.role === 'user')) details.model(c.uiId).started = true;
     details.model(c.uiId).todos = todosFromResume(res);
-    c.events.emit({ type: 'reset' });
+    if (turns) c.events.emit({ type: 'reset' });
     details.onBound(c.uiId);
+    if (cutOff) addLine(c, { kind: 'failed', text: 'boopis\'s engine stopped before this was answered.', action: 'retry' });
     formsHost.restore(res.session_id, (res as { open_requests?: unknown }).open_requests);   /* Hermes's string prompts still waiting */
     void formsHost.reload(res.session_id, c.model);   /* the forms still open when the session was last seen */
   }
+  function reattach(c: Convo): Promise<void> {
+    c.lost = true;
+    return (c.attaching ??= resume(c).finally(() => { c.attaching = null; }));
+  }
   async function ensureLive(c: Convo): Promise<string> {
+    if (c.attaching || (c.gwId && c.lost)) await reattach(c);
     if (c.gwId) return c.gwId;
     if (c.hydrated) { // a session made here, not yet on the gateway
       const making = createLive(c);
       creating.add(making);
       try { return await making; } finally { creating.delete(making); }
     }
-    await resume(c);
+    await reattach(c);
     return c.gwId ?? c.uiId;
   }
-  /** a session that never became the person's: detached with why (`session.detach`, which the canonical gateway serves) */
-  async function detach(gw: string, why: string): Promise<void> {
-    await client.requestRaw('session.detach', { session_id: gw, end_reason: why }).catch((e: unknown) => { log.warn('the session could not be detached', e); });
+  async function detach(gw: string, sub: string | null, why?: string): Promise<void> {
+    await client.requestRaw('session.detach', { session_id: gw, subscription_id: sub, ...(why ? { end_reason: why } : {}) }).catch((e: unknown) => { log.warn('the session could not be detached', e); });
   }
   /** `session.create` with the launch settings, `mode.set` with the step, the yolo check: a failure detaches the new session,
       which is never bound, so nothing is sent to it (session-launch.md 3.3; fail closed) */
-  async function makeSession(c: Convo, made: { params: Record<string, unknown> } | { refused: string }, step?: CarefulStep): Promise<RpcMethods['session.create']['result']> {
+  async function makeSession(c: Convo, made: { params: Record<string, unknown> } | { refused: string }, step?: CarefulStep): Promise<Made> {
     await controls.prepare(c.uiId);
     if ('refused' in made) throw new Error('The session was not started: ' + made.refused);
     /* the toolset is fixed here for good (prompt caching): only the boopis tools, at every step, so every change goes through
        ship and the engine's own write tools never reach the model (session-launch.md 5.5) */
     await sendRoster(client, details.source.choices.get());   /* the models a message can send a task to, fixed with the session's tools */
-    const res = await client.requestRaw('session.create', made.params) as RpcMethods['session.create']['result'];
+    const res = await client.requestRaw('session.create', made.params) as Made;
     const mode = controls.modeParams(c.uiId, res.session_id);
     if (step) { mode['careful'] = step; mode['mode'] = step === 'full' ? 'ungoverned' : 'governed'; }
     try {
@@ -275,7 +264,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       if (mode['mode'] === 'governed') await controls.yoloCheck(c.uiId, res.session_id);
     } catch (e) {
       log.error('the session could not be set up; it was detached', e);
-      await detach(res.session_id, 'launch_failed');
+      await detach(res.session_id, res.subscription_id ?? null, 'launch_failed');
       throw new Error('The session was not started: its permissions could not be set (' + (e instanceof Error ? e.message : String(e)) + ').');
     }
     return res;
@@ -283,7 +272,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   async function createLive(c: Convo): Promise<string> {
     await controls.prepare(c.uiId);
     const res = await makeSession(c, controls.createParams(c.uiId));
-    bind(c, res.session_id);
+    bind(c, res.session_id); c.sub = res.subscription_id ?? null;
     details.onHandle(c.uiId, res);
     c.model = res.info.model && !isCouncilReport((res.info as { provider?: string }).provider, res.info.model) ? res.info.model : '';
     details.onBound(c.uiId);
@@ -314,6 +303,16 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     r.turn.stepCount = r.steps.length;
     c.events.emit({ type: 'step-added', turnId: r.turn.id, step });
   }
+  function refuseStep(c: Convo, p: Record<string, unknown>): void {
+    const r = c.running, said = toolRefusal(p);
+    if (!r || !said) return;
+    const at = r.steps.findLastIndex((s) => s.title === said.step.title && !s.kind);
+    if (at < 0) return;
+    const step = { ...said.step, meta: r.steps[at]?.meta ?? [] };
+    r.steps[at] = step;
+    if (said.code === 'gate_missing') r.ungated = true;
+    c.events.emit({ type: 'step-refused', turnId: r.turn.id, at, step });
+  }
   /** the turn goes on (words or a tool call): it no longer waits to retry */
   function goesOn(c: Convo): void {
     const r = c.running;
@@ -336,6 +335,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     if (done.council) c.events.emit({ type: 'council', turnId: r.turn.id, council: done.council });
     c.events.emit({ type: 'turn-finished', turnId: r.turn.id, time, cost: '', stepCount: r.steps.length, paragraphs: paras, stopped, model, ...(r.turn.why ? { why: r.turn.why } : {}) });
     patchSession(c.uiId, { running: false });
+    if (r.ungated) addLine(c, { kind: 'failed', text: READS_ONLY, action: 'careful' });
     return done;
   }
 
@@ -439,7 +439,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       /* a call that never ran: the engine says nothing of it, the plugin does (QA B1) */
       case 'plugin.boopis.tool.refused': addStep(c, startTurn(c), refusedStep(p)); break;
       case 'tool.complete': {
-        if (p['is_error'] === true) addStep(c, startTurn(c), failedStep(p));
+        if (p['is_error'] === true) addStep(c, startTurn(c), failedStep(p)); else refuseStep(c, p);
         /* the ship's own answer says what the failing check printed (the plugin's `output`): it follows the event that said the gate failed */
         const t = p['name'] === 'ship' ? raisingTurn(c) : null;
         if (t?.gate && !t.gate.output.length) { const out = gateOutput(p['result_text']); if (out.length) { t.gate = { ...t.gate, output: out }; c.events.emit({ type: 'turn-gate', turnId: t.id, gate: t.gate }); } }
@@ -562,6 +562,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   }
   client.onState((s) => {
     const was = engineState.get();
+    if (s.phase !== 'ready') for (const c of convos.values()) c.lost = c.gwId !== null;
     if (s.phase === 'ready') { if (lostTimer) { clearTimeout(lostTimer); lostTimer = null; } if (was.stopped || was.restarting) engineState.set({ stopped: false, restarting: false, why: null }); }
     /* said while the engine cannot be reached (QA B16: it restarted silently): at once when the host's first try failed or it gave up,
        or a turn was running; a loss the host mends within LOST_GRACE_MS (a gateway that idled out) is never said. Gone once it is back */
@@ -569,13 +570,13 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     else if (s.phase === 'degraded' && !lostTimer) { const why = s.error?.message ?? null; lostTimer = setTimeout(() => { lostTimer = null; if (client.state().phase !== 'ready') lost(why); }, LOST_GRACE_MS); }
   });
   client.onState((s) => {
-    if (s.phase === 'ready' && s.reconnected) { for (const c of convos.values()) if (c.gwId) { void formsHost.reload(c.gwId, c.model); void modsHost.attach(c.uiId); } refreshList().catch((e: unknown) => { log.warn('could not refresh after reconnecting', e); }); details.onLinkReady(); }
+    if (s.phase === 'ready' && s.reconnected) { for (const c of convos.values()) if (c.gwId) reattach(c).catch((e: unknown) => { log.warn('could not pick a session up again', e); }); refreshList().catch((e: unknown) => { log.warn('could not refresh after reconnecting', e); }); details.onLinkReady(); }
   });
   client.onEvent((ev) => {
     if (ev.type !== 'connection.replay_gap' || typeof ev.payload?.['session_id'] !== 'string') return;
     const uiId = byGw.get(ev.payload['session_id']);
     const c = uiId ? convos.get(uiId) : undefined;
-    if (c) { c.running = null; details.onReplayGap(c.uiId); resume(c).catch((e: unknown) => { log.warn('could not reload a session after lost events', e); }); }
+    if (c) { c.running = null; details.onReplayGap(c.uiId); reattach(c).catch((e: unknown) => { log.warn('could not reload a session after lost events', e); }); }
   });
   let ledgerTotals: LedgerTotals = { tokens: 0, trips: 0 };
   const ledgerSubs = new Set<(t: LedgerTotals) => void>();
@@ -588,9 +589,9 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     const n = o.context ? o.context.toLocaleString('en-US') : null;
     addLine(c, { kind: 'settings', text: 'Model changed to ' + o.said + (o.deferred ? ' (applies when this turn ends)' : ''), cost: n ? '+' + n + ' tokens uncached' : null, ...(n ? { costWhy: 'The next reply reads about ' + n + ' tokens without the cache (cost unknown)' } : {}), what: 'model' });
   }
-  function addLine(c: Convo, line: NewLine): ThreadLine {
-    let after: string | null = null;
-    for (let i = c.turns.length - 1; i >= 0; i--) { const t = c.turns[i]; if (t?.role === 'assistant') { after = t.id; break; } }
+  function addLine(c: Convo, line: NewLine, under: string | null = null): ThreadLine {
+    let after = under;
+    for (let i = c.turns.length - 1; i >= 0 && !after; i--) { const t = c.turns[i]; if (t?.role === 'assistant') { after = t.id; break; } }
     const full = { ...line, id: 'id' in line && typeof (line as { id?: unknown }).id === 'string' ? (line as { id: string }).id : nextId('l'), afterTurn: after } as ThreadLine;
     c.lines.push(full);
     c.events.emit({ type: 'line', line: full });
@@ -629,49 +630,45 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     c.lines = rewindLines(c.turns, entries);
     c.head = headOf(entries);
   }
-  /** carry the thread onto a new engine session with this step: the history (the plugin renders it, cut to a budget), the
-      link in both ledgers, the parent hidden and detached. A failure leaves the thread on the parent with its settings */
   async function continueOn(uiId: string, step: CarefulStep, because: string): Promise<string | null> {
-    const c = convo(uiId), parent = c.gwId;
-    if (!parent) return controls.setLaunch({ careful: step });
+    const c = convo(uiId);
+    if (!c.gwId) return controls.setLaunch({ careful: step });
     if (c.running) { c.held = { step, because }; addLine(c, { kind: 'settings', text: 'Settings change to ' + because + ' when this turn ends', cost: null }); return null; }
-    let fresh: string | null = null;
+    const going = goOn(c, step, because);
+    creating.add(going);
+    try { return await going; } finally { creating.delete(going); refreshList().catch((e: unknown) => { log.warn('could not refresh the session list', e); }); }
+  }
+  async function goOn(c: Convo, step: CarefulStep, because: string): Promise<string | null> {
+    const uiId = c.uiId;
+    let fresh: Made | null = null;
     try {
-      const tr = (await client.requestRaw('session.transcript', { session_id: parent, order: 'oldest', limit: 500 })) as { rows?: { role?: string; text?: string | null; content?: unknown }[] };
-      const rows = (tr.rows ?? []).filter((r) => (r.role === 'user' || r.role === 'assistant')).map((r) => ({ role: r.role as string, text: r.text ?? (typeof r.content === 'string' ? r.content : '') })).filter((r) => r.text);
-      const made = controls.continueParams(uiId, step);
-      const res = await makeSession(c, made, step);
-      fresh = res.session_id;
-      const armed = (await client.requestRaw('plugin.boopis.continue.arm', { session_id: fresh, parent_session_id: parent, because: [because], rows })) as { tokens_est?: number } | null;
-      const title = list.get().find((x) => x.id === uiId)?.title;
-      if (title && title !== 'New session') await client.request('session.title', { session_id: fresh, title }).catch((e: unknown) => { log.warn('the title was not carried over', e); });
-      await hideParent(uiId, parent);
-      await detach(parent, 'continued');
+      const parent = await ensureLive(c), rows = await spokenRows(client, parent);
+      fresh = await makeSession(c, controls.continueParams(uiId, step), step);
+      const arm = { session_id: fresh.session_id, parent_session_id: parent, because: [because], rows };
+      const armed = (await client.requestRaw('plugin.boopis.continue.arm', arm)) as { tokens_est?: number } | null;
+      const s = list.get().find((x) => x.id === uiId), to = { revision: fresh.revision ?? null, generation: fresh.execution_generation ?? null };
+      await passName(client, { gw: parent, fences: details.model(uiId) }, { gw: fresh.session_id, fences: to }, s && s.title !== 'New session' && s.title !== UNTITLED ? s.title : null);
+      await detach(parent, c.sub);
       byGw.delete(parent);
-      bind(c, fresh);
-      details.onHandle(uiId, res);
+      bind(c, fresh.session_id); c.sub = fresh.subscription_id ?? null; c.arm = arm;
+      details.onHandle(uiId, { revision: to.revision, execution_generation: to.generation });
       details.onBound(uiId);
-      const tokens = typeof armed?.tokens_est === 'number' ? armed.tokens_est : null;
-      /* what the miss costs: the tokens read again are known; dollars need a price for the model, which nothing here holds yet (unknown is said as unknown) */
-      addLine(c, { kind: 'settings', text: 'Settings changed: continued with ' + because, cost: tokens ? '+' + tokens.toLocaleString('en-US') + ' tokens uncached' : null, ...(tokens ? { costWhy: 'The next reply reads about ' + tokens.toLocaleString('en-US') + ' tokens without the cache (cost unknown)' } : {}) });
+      const tokens = typeof armed?.tokens_est === 'number' ? armed.tokens_est.toLocaleString('en-US') : null;
+      addLine(c, { kind: 'settings', text: 'Settings changed: continued with ' + because, cost: tokens ? '+' + tokens + ' tokens uncached' : null, ...(tokens ? { costWhy: 'The next reply reads about ' + tokens + ' tokens without the cache (cost unknown)' } : {}) });
       return null;
     } catch (e) {
-      if (fresh) await detach(fresh, 'launch_failed');
+      if (fresh) await detach(fresh.session_id, fresh.subscription_id ?? null, 'launch_failed');
       return 'Settings were not changed: ' + (e instanceof Error ? e.message : String(e));
     }
-  }
-  async function hideParent(uiId: string, gw: string): Promise<void> {
-    const m = details.model(uiId);
-    await client.requestRaw('session.mutate', { session_id: gw, request_id: 'hide-' + crypto.randomUUID(), expected_revision: m.revision ?? 0, expected_generation: m.generation ?? 0, operation: 'sidebar', payload: { hidden: true } })
-      .catch((e: unknown) => { log.warn('the continued session was not hidden from the list', e); });
   }
   const controls: LiveControls = createControls({
     client, details, gwId: (id) => convos.get(id)?.gwId ?? null,
     started: (id) => convos.get(id)?.gwId != null || (typeof id === 'string' && !id.startsWith('new-') && list.get().some((s) => s.id === id)),
     running: (id) => convos.get(id)?.running != null,
     addLine: (id, line) => { addLine(convo(id), line); },
-    continueOn, head: (id) => convos.get(id)?.head ?? null, modelOf: (id) => details.currentModel(id) || convos.get(id)?.model || '', defaultFolder: opts.defaultFolder ?? null,
-    pickFolder: opts.pickFolder !== undefined ? opts.pickFolder : hasHostDialogs() ? tauriPickFolder : null
+    continueOn, stepSet: (id, step) => { convo(id).step = step; }, head: (id) => convos.get(id)?.head ?? null, modelOf: (id) => details.currentModel(id) || convos.get(id)?.model || '', defaultFolder: opts.defaultFolder ?? null,
+    pickFolder: opts.pickFolder !== undefined ? opts.pickFolder : hasHostDialogs() ? tauriPickFolder : null,
+    wholeFolder: inTauri() ? async (path) => (await hostPaths().resolve([path], []))[0]?.abs ?? null : null
   });
   details.onChanged = () => { controls.refresh(); };
   const rewindControl = controls.rewind;
@@ -685,6 +682,49 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     return r;
   };
 
+  function deliver(c: Convo, user: UserTurn, meta: SendMeta, first = true): void {
+    const id = c.uiId, text = user.text, attachments = user.attachments ?? [];
+    c.dropping = false;   /* a new message: what follows is its turn */
+    details.onSent(id, text);
+    const asked = councilHost.armed(id);   /* a council armed for this message: it goes out below (`councilHost.start`) */
+    let abortOnce: (() => Promise<void>) | null = null;
+    /* a one-turn switch (an "@" mention, a council) rides on this message's own submit: that admission alone runs it (model-switch.ts) */
+    let override: ModelOverride | null = null;
+    ensureLive(c)
+      /* who answers is decided now, for this message: Smart's rule or the user's pick, applied through the engine before it goes */
+      .then(async (gw) => {
+        /* a council armed for this message: Smart or the pick as usual, then the council's own one-turn switch (next step); a mention does not apply */
+        if (asked) { const who = await details.prepareSend(id, text, { attachments: attachments.length }); if (who.model) c.model = who.model; c.why = who.why; return gw; }
+        /* "@model": this message only goes to that model (the engine's one-turn switch); the session's model and the sticky pick stay. Smart does not override it. */
+        const keep = c.model;
+        c.once = { model: '', ungoverned: false };   /* the engine reports the switch while it is made: those reports name the mentioned model, not the session's */
+        let mention: Awaited<ReturnType<typeof details.prepareMention>>;
+        try { mention = await details.prepareMention(id, text, { idle: !c.running }); } catch (e) { c.once = null; c.model = keep; throw e; }
+        if (mention) { c.model = keep; c.once = { model: mention.model, ungoverned: mention.ungoverned }; c.why = mention.why; abortOnce = mention.abort; override = mention.override; return gw; }
+        c.once = null; c.model = keep;
+        const who = await details.prepareSend(id, text, { attachments: attachments.length }); if (who.model) c.model = who.model; c.why = who.why; return gw;
+      })
+      .then(async (gw) => { if (asked) { const choice = await councilHost.start(id); setCouncil(c, choice); if (choice) override = COUNCIL_OVERRIDE; } return gw; })
+      .then(async (gw) => {
+        const step = c.step ?? (details.model(id).describe?.session?.careful as CarefulStep | null | undefined) ?? null;
+        if (step ? step !== 'full' : details.model(id).describe?.session?.mode === 'governed') await controls.yoloCheck(id, gw);   /* nothing approves the plugin's cards without a person (5.6) */
+        const refs = attachments.length ? await stageAttachments((m, p) => client.requestRaw(m, p), gw, attachments) : [];   /* files, pictures and folders go first (live/attachments.ts) */
+        const sent = withRefs(text, refs);   /* the draft's readings are armed first (feedforward section 7); a failure sends without them */
+        if (meta.feedforward) await commitReadings((m, p) => client.requestRaw(m, p), gw, sent, meta.feedforward);
+        return client.requestRaw('prompt.submit', { session_id: gw, text: sent, submission_id: 'sub-' + crypto.randomUUID(), ...(override ? { model_override: override } : {}) }); /* the gateway requires submission_id; the vendored contract does not list it yet */
+      })
+      .then(() => { c.arm = null; })
+      .catch(async (e: unknown) => {
+        c.once = null; setCouncil(c, null);
+        await abortOnce?.();   /* nothing started: the one-message exception is taken back (the session's model was never changed) */
+        if (first && !asked && c.gwId && !c.lost && notAttached(e)) { c.lost = true; deliver(c, user, meta, false); return; }
+        log.error('the message was not accepted', e);
+        c.unsent.set(user.id, { user, meta });
+        if (!c.gwId && c.uiId.startsWith('new-')) details.model(id).started = false;
+        addLine(c, { kind: 'failed', ...notSent(e), unsent: user.id }, user.id);
+      });
+  }
+
   /* ───────── the sources ───────── */
   const sessions: SessionsSource = {
     list, archived,
@@ -694,7 +734,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       if (!c.hydrated && !c.gwId) {
         c.hydrated = true;
         if (!list.get().some((s) => s.id === id)) return feed(() => ({ turns: [...c.turns], lines: [...c.lines] }), c.events); // not a gateway session (the UI's placeholder): nothing to load
-        resume(c).catch((e: unknown) => { c.hydrated = false; log.warn('could not load session ' + id, e); });
+        reattach(c).catch((e: unknown) => { c.hydrated = false; log.warn('could not load session ' + id, e); });
       }
       return feed(() => ({ turns: [...c.turns], lines: [...c.lines] }), c.events);
     },
@@ -708,8 +748,8 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     },
     rename(id, title) {
       patchSession(id, { title });
-      const gw = convos.get(id)?.gwId ?? id;
-      client.request('session.title', { session_id: gw, title }).catch((e: unknown) => { log.warn('could not rename', e); });
+      const gw = convos.get(id)?.gwId ?? (id.startsWith('new-') ? null : id);
+      if (gw) mutate(client, gw, details.model(id), 'rename', { title }).catch((e: unknown) => { log.warn('could not rename', e); });
     },
     fork(id) {
       if (details.unavailable['sessions.fork']) return null;
@@ -748,49 +788,21 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     },
     send(id, text, meta: SendMeta) {
       // governed mode lives in the details source; who answers is decided per message below, and the attachments ride here
-      const c = convo(id);
-      c.dropping = false;   /* a new message: what follows is its turn */
-      details.onSent(id, text);
-      const attachments = meta.attachments ?? [];
-      const asked = councilHost.armed(id);   /* a council armed for this message: it goes out below (`councilHost.start`) */
+      const c = convo(id), attachments = meta.attachments ?? [];
       const user: UserTurn = { id: nextId('t'), role: 'user', at: clock(now()), text, ...(attachments.length ? { attachments } : {}) };
       c.turns.push(user);
       c.events.emit({ type: 'turn-added', turn: user });
-      let abortOnce: (() => Promise<void>) | null = null;
-      /* a one-turn switch (an "@" mention, a council) rides on this message's own submit: that admission alone runs it (model-switch.ts) */
-      let override: ModelOverride | null = null;
-      ensureLive(c)
-        /* who answers is decided now, for this message: Smart's rule or the user's pick, applied through the engine before it goes */
-        .then(async (gw) => {
-          /* a council armed for this message: Smart or the pick as usual, then the council's own one-turn switch (next step); a mention does not apply */
-          if (asked) { const who = await details.prepareSend(id, text, { attachments: attachments.length }); if (who.model) c.model = who.model; c.why = who.why; return gw; }
-          /* "@model": this message only goes to that model (the engine's one-turn switch); the session's model and the sticky pick stay. Smart does not override it. */
-          const keep = c.model;
-          c.once = { model: '', ungoverned: false };   /* the engine reports the switch while it is made: those reports name the mentioned model, not the session's */
-          let mention: Awaited<ReturnType<typeof details.prepareMention>>;
-          try { mention = await details.prepareMention(id, text, { idle: !c.running }); } catch (e) { c.once = null; c.model = keep; throw e; }
-          if (mention) { c.model = keep; c.once = { model: mention.model, ungoverned: mention.ungoverned }; c.why = mention.why; abortOnce = mention.abort; override = mention.override; return gw; }
-          c.once = null; c.model = keep;
-          const who = await details.prepareSend(id, text, { attachments: attachments.length }); if (who.model) c.model = who.model; c.why = who.why; return gw;
-        })
-        .then(async (gw) => { if (asked) { const choice = await councilHost.start(id); setCouncil(c, choice); if (choice) override = COUNCIL_OVERRIDE; } return gw; })
-        .then(async (gw) => {
-          const step = c.step ?? (details.model(id).describe?.session?.careful as CarefulStep | null | undefined) ?? null;
-          if (step ? step !== 'full' : details.model(id).describe?.session?.mode === 'governed') await controls.yoloCheck(id, gw);   /* nothing approves the plugin's cards without a person (5.6) */
-          const refs = attachments.length ? await stageAttachments((m, p) => client.requestRaw(m, p), gw, attachments) : [];   /* files, pictures and folders go first (live/attachments.ts) */
-          const sent = withRefs(text, refs);   /* the draft's readings are armed first (feedforward section 7); a failure sends without them */
-          if (meta.feedforward) await commitReadings((m, p) => client.requestRaw(m, p), gw, sent, meta.feedforward);
-          return client.requestRaw('prompt.submit', { session_id: gw, text: sent, submission_id: 'sub-' + crypto.randomUUID(), ...(override ? { model_override: override } : {}) }); /* the gateway requires submission_id; the vendored contract does not list it yet */
-        })
-        .catch(async (e: unknown) => {
-          log.error('the message was not accepted', e);
-          c.once = null; setCouncil(c, null);
-          await abortOnce?.();   /* nothing started: the one-message exception is taken back (the session's model was never changed) */
-          /* not a reply (owner test 1, 20b): a line that says the innermost reason in one sentence, the whole chain kept for Diagnostics */
-          const why = reasonOf(e, 'hx.session.send');
-          const folder = /folder/i.test(why);
-          addLine(c, { kind: 'failed', text: folder ? 'Choose a folder first.' : 'Not sent. ' + why, ...(folder ? { action: 'folder' as const } : {}) });
-        });
+      deliver(c, user, meta);
+    },
+    resend(id, turnId) {
+      const c = convos.get(id), was = c?.unsent.get(turnId);
+      if (!c || !was || c.running) return false;
+      c.unsent.delete(turnId);
+      c.lines = c.lines.filter((l) => l.kind !== 'failed' || l.unsent !== turnId);
+      c.turns = [...c.turns.filter((t) => t.id !== turnId), was.user];
+      c.events.emit({ type: 'reset' });
+      deliver(c, was.user, was.meta);
+      return true;
     },
     stop(id) {
       const c = convos.get(id), gw = c?.gwId;
@@ -903,16 +915,4 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   };
   void onboardingReady.then((src) => { if (src) provider.onboarding = src; });
   return provider;
-}
-
-/** the todo list a resumed session carries (`todo_state`), as the panel shows it */
-function todosFromResume(res: unknown): ReturnType<typeof todosFrom> {
-  const state = (res as { todo_state?: { todos?: Parameters<typeof todosFrom>[0] } | null }).todo_state;
-  return todosFrom(state?.todos);
-}
-
-/** the details panel's connector controls, over the host's connector commands (desktop app only) */
-function tauriConnectorActions(): { setEnabled(name: string, enabled: boolean): Promise<void>; signin(name: string): Promise<unknown> } {
-  const bridge = tauriConnectorsBridge();
-  return { setEnabled: (name, enabled) => bridge.setEnabled(name, enabled), signin: (name) => bridge.signin(name) };
 }

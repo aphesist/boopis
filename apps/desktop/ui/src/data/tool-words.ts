@@ -80,6 +80,7 @@ const REFUSED: Readonly<Record<string, string>> = {
   session_surface: 'Only ship changes files here.', protected_path: 'That path is protected.', deny_rule: 'A rule blocks it.',
   default_deny: 'No rule allows it.', month_budget: 'The month’s budget is spent.', run_cap: 'The run’s cap is reached.',
   attempt_over: 'This attempt is over.', ungoverned: 'Only in governed mode.', config_invalid: 'The settings could not be read.',
+  gate_missing: 'This project has no gate command.',
   careful_unset: 'The permission level is not set.', fail_closed: 'boopis could not check it.', network: 'No network inside exec.',
   kernel_denied: 'Not callable inside exec.', approvals_problem: 'Approvals are not safe on this bot.', bot_tier: 'This bot may not do that.', owner_answer: 'Only you can do that.',
   cap_reached: 'The run’s cap is reached.', unpriced: 'The model has no price.', review_held: 'The reviewer held it.', rule: 'A rule blocks it.',

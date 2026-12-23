@@ -48,6 +48,9 @@ const NO_PLUGIN = 'Sessions can’t be governed or recorded until boopis’s plu
 const OLD_ENGINE = 'This version of boopis\'s engine cannot start a session in a folder with boopis\'s tools.';
 const ASKS_OFF = 'boopis can’t ask you while the engine’s approvals are off.';
 const ASKS_UNKNOWN = 'Whether boopis\'s engine asks you before acting could not be read.';
+export const READS_ONLY = 'Files can\'t change in this project until it has a gate command.';
+const READS_UNTRUSTED = 'Files can\'t change in this project until you trust its gate.';
+const READS_UNRUN = 'Files can\'t change here while this project\'s gate cannot run.';
 const NEEDS_GATE = new Set<CarefulStep>(['auto_edits', 'auto']);
 
 /** why a gate cannot let changes apply on their own in this folder, or null when it can */
@@ -74,8 +77,10 @@ function stepAvail(step: CarefulStep, i: CapsInput, base: Avail): Avail {
   const mode = p.approvals?.mode;
   if (mode === 'off') return no(ASKS_OFF);
   if (mode == null) return no(ASKS_UNKNOWN);
-  if (NEEDS_GATE.has(step)) { const why = gateWhy(i); if (why) return no(why); }
-  return YES;
+  const why = gateWhy(i);
+  if (NEEDS_GATE.has(step)) return why ? no(why) : YES;
+  const f = i.folder?.folder;
+  return why && f?.gate && !f.error ? { ok: true, limit: !f.gate.command ? READS_ONLY : !f.gate.trusted ? READS_UNTRUSTED : READS_UNRUN } : YES;
 }
 const cap = (s: string): string => s.slice(0, 1).toUpperCase() + s.slice(1);
 
@@ -99,7 +104,7 @@ export function capabilitiesFrom(i: CapsInput): SessionCapabilities {
     if (inPlace && !has('careful.set')) return [s, no('This version of boopis cannot change that while a session runs.')];
     if (!inPlace && !(has('continue.arm') && create.ok)) return [s, no('This version of boopis cannot continue a session with new settings.')];
     const a = stepAvail(s, i, YES);
-    return [s, a.ok ? { ok: true as const, inPlace } : a];
+    return [s, a.ok ? { ...a, inPlace } : a];
   })) as Record<CarefulStep, Avail & { inPlace?: boolean }>;
   const rewind: Avail = !started ? notYet : !present ? no(NO_PLUGIN) : !has('checkpoint.rewind') ? no('This version of boopis cannot rewind files.')
     : i.session?.rewind?.ok === true ? (i.running ? no('Rewind when this turn has finished.') : YES)

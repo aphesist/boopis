@@ -395,6 +395,7 @@ export interface Conversation {
 export type ConversationEvent =
   | { type: 'turn-added'; turn: Turn }
   | { type: 'step-added'; turnId: string; step: Step }
+  | { type: 'step-refused'; turnId: string; at: number; step: Step }
   | { type: 'turn-finished'; turnId: string; time: string; cost: string; stepCount: number; paragraphs: readonly string[]; stopped: boolean;
       /** the model (or the route of tiers) that actually answered, as the engine reported it; absent when it said nothing new */ model?: string | undefined; why?: string | undefined }
   /** the model (route) of a running turn changed: the ladder escalated, or the engine named the model that took over */
@@ -411,7 +412,6 @@ export type ConversationEvent =
   | { type: 'child-updated'; turnId: string; child: ChildTask }
   /** the running turn waits to try its model again (the engine's retry after a provider error, QA B2); false once it goes on */
   | { type: 'turn-retrying'; turnId: string; on: boolean }
-  /** the running turn's answer so far (the live provider streams it; the mock sends the whole answer with `turn-finished`) */
   | { type: 'turn-text'; turnId: string; paragraphs: readonly string[] }
   /** a line about the thread itself arrived, or one changed (a rewind's undo is spent): replaced by id */
   | { type: 'line'; line: ThreadLine }

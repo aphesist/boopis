@@ -58,7 +58,7 @@ export function carefulEntries(o: Pick<CarefulMenuOpts, 'current' | 'avail'>): P
     { heading: 'How careful' },
     ...CAREFUL_STEPS.map((s) => {
       const a = o.avail[s];
-      return { label: CAREFUL[s].name, meaning: a.ok ? CAREFUL[s].meaning : a.why, value: s, chosen: s === o.current, ...(a.ok ? {} : { disabled: true, attrs: { 'data-tip': a.why } }) };
+      return { label: CAREFUL[s].name, meaning: a.ok ? a.limit ?? CAREFUL[s].meaning : a.why, value: s, chosen: s === o.current, ...(a.ok ? {} : { disabled: true, attrs: { 'data-tip': a.why } }) };
     }),
     '-',
     { heading: FOOT_DEFAULT }
@@ -85,6 +85,8 @@ export interface LaunchView {
   careful: CarefulStep;
   /** the person's pick fell back (no trusted gate): the row says so */
   fellBack: boolean;
+  limit?: string | null;
+  recommend?: boolean;
   /** the worktree choice exists (it does not yet: every session takes a new worktree) */ worktree?: boolean;
   /** the sessions waiting on the person, one line each: the model's mark, the title, where it works, what it waits for */
   waiting: readonly { id: string; title: string; sub: string; word: string; model: string | null }[];
@@ -121,7 +123,7 @@ function firstRunHTML(v: LaunchView): { hello: string; lede?: string; row: strin
   }
   if (!f) return null;
   if (f.step === 'careful') {
-    const rows = CAREFUL_STEPS.map((st) => kit.html.optionRow({ variant: 'question', label: CAREFUL[st].name, meaning: CAREFUL[st].meaning, chosen: st === v.careful, value: st, ...(st === DEFAULT_CAREFUL ? { tag: 'recommended' } : {}), attrs: { role: 'radio', 'data-first-careful': st } })).join('');
+    const rows = CAREFUL_STEPS.map((st) => kit.html.optionRow({ variant: 'question', label: CAREFUL[st].name, meaning: CAREFUL[st].meaning, chosen: st === v.careful, value: st, ...(v.recommend && st === DEFAULT_CAREFUL ? { tag: 'recommended' } : {}), attrs: { role: 'radio', 'data-first-careful': st } })).join('');
     return {
       hello: 'How careful should sessions be?', row: '',   /* the chips were the walk's last beat; a short window keeps the card whole */
       after: kit.html.block({ body: '<div class="ss-new__rows" role="radiogroup" aria-label="How careful">' + rows + '</div><div class="ss-new__foot">' + kit.html.button({ label: 'Use ' + CAREFUL[v.careful].name, variant: 'primary', size: 28, attrs: { 'data-first': 'careful', 'data-value': v.careful } }) + '<span class="k7-type-xs ss-new__note">Change it in Settings, Sessions</span></div>', attrs: { 'data-first-q': 'careful' } }) + next +
@@ -167,7 +169,8 @@ export function launchCanvas(v: LaunchView, act: LaunchActions): HTMLElement {
     : '';
   /* written as markup: the logomark is a custom element, drawn when it is in the page */
   c.innerHTML = kit.html.avatar({ variant: 'logomark', ...(v.model === null ? { state: 'sleeping', label: 'boopis, asleep' } : { label: 'boopis' }) }) + hello +
-    (row ? '<div class="ss-new__launch" role="group" aria-label="How the session starts">' + row + '</div>' : '') + (first ? first.after : '') +
+    (row ? '<div class="ss-new__launch" role="group" aria-label="How the session starts">' + row + '</div>' : '') +
+    (row && !first && v.limit ? '<p class="k7-type-s ss-new__note" role="status" data-launch-limit>' + esc(v.limit) + '</p>' : '') + (first ? first.after : '') +
     /* no model yet (board S37): said kindly inside the canvas, with the sign-ins that exist one press away */
     (!first && v.folder !== null && v.model === null ? kit.html.block({ variant: 'offer', text: NO_MODEL, body: '', attrs: { role: 'group', 'aria-label': 'Sign in to a model' }, actions: LABS.map(([name, model]) => kit.html.button({ label: name, size: 28, leadHTML: markHTML(model, { size: 14, label: false }), attrs: { 'data-signin': name } })).join('') + kit.html.button({ label: 'More', size: 28, variant: 'ghost', attrs: { 'data-signin': '' } }) }) : '') + (first ? '' : waiting);
   kit.wire(c);   /* its Actions group stacks when the room is too narrow for the row */
@@ -211,11 +214,11 @@ export function lineText(l: ThreadLine): string {
   const files = l.files + (l.files === 1 ? ' file' : ' files');
   return l.action === 'undone' ? 'Rewind undone · ' + files : 'Files rewound to ' + l.to.label + ' · ' + files;
 }
-export function lineEl(l: ThreadLine, onUndo?: (shipId: string) => void, onFolder?: () => void, onRetry?: () => void): HTMLElement {
+export function lineEl(l: ThreadLine, onUndo?: (shipId: string) => void, onFolder?: () => void, onRetry?: () => void, onCareful?: (anchor: HTMLElement) => void): HTMLElement {
   if (l.kind === 'failed') {
     /* a message that was not sent, or a turn that failed (QA B2), is not a reply (owner test 1, 20b): the kit's SystemLine, in red,
        one sentence and its fix */
-    const fix = l.action === 'folder' && onFolder ? { label: 'Add a folder', run: onFolder } : l.action === 'retry' && onRetry ? { label: 'Retry', run: onRetry } : null;
+    const fix = l.action === 'folder' && onFolder ? { label: 'Add a folder', run: onFolder } : l.action === 'retry' && onRetry ? { label: 'Retry', run: onRetry } : l.action === 'careful' && onCareful ? { label: 'How careful', run: () => { onCareful(f); } } : null;
     const f = kit.systemLine({ variant: 'error', text: l.text, icon: 'alert', ...(fix ? { action: fix.label } : {}), attrs: { 'data-line-id': l.id, role: 'status' } });
     if (fix) f.querySelector('[data-line]')?.addEventListener('click', fix.run);
     const w = document.createElement('div');

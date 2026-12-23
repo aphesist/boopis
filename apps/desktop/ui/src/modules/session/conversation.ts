@@ -270,7 +270,6 @@ function filesCard(files: Array<{ path: string; add: number; del: number }>): HT
   c.querySelector('[data-files]')?.addEventListener('click', () => { openDiff(); });
   return c;
 }
-/** Retry on a failed turn's line (QA B2): the last message goes again, as it was sent */
 function retryLast(): void {
   if (isRunning(VIEW.current)) return;
   const asked = [...conv().snapshot().turns].reverse().find((t): t is UserTurn => t.role === 'user');
@@ -377,7 +376,6 @@ function footCan(a: AgentTurn): Parameters<typeof footOf>[1] {
   const avail = c?.capabilities.get().session.rewind;
   return { checkpoint: a.kept?.length ? n : 0, undo: c && avail && a.kept?.length ? (avail.ok ? { ok: true } : { ok: false, why: avail.why }) : null, edit: later('turn-edit'), fork: later('turn-fork') };
 }
-/** Undo on a turn: the files go back to before it, to the checkpoint the turn before it left (before the session, for the first) */
 function undoTurn(id: string): void {
   let prev: string | null = null;
   for (const t of TURNS.values()) { if (t.id === id) break; if (t.kept?.length) prev = t.kept[t.kept.length - 1] as string; }
@@ -392,7 +390,8 @@ function editFrom(id: string): void {
 const syncFeet = (): void => { for (const id of TURNS.keys()) drawAgent(id); };
 function placeLine(col: HTMLElement, l: ThreadLine): void {
   col.querySelector('.ss-s0-line[data-line-id="' + l.id + '"]')?.remove();
-  const node = lineEl(l, (ship) => { void undoRewind(ship); }, () => { void openFolder(); }, () => { retryLast(); });
+  const unsent = l.kind === 'failed' ? l.unsent : undefined, again = (): void => { if (!unsent || !sessions().resend?.(VIEW.current, unsent)) retryLast(); };
+  const node = lineEl(l, (ship) => { void undoRewind(ship); }, () => { void openFolder().then((chosen) => { if (chosen && unsent) again(); }); }, again, (a) => { openCarefulFor(a, 'above'); });
   const after = l.afterTurn ? col.querySelector<HTMLElement>('[data-turn-id="' + l.afterTurn + '"]') : null;
   if (!after) { if (l.afterTurn) col.append(node); else (col.querySelector('.k7-time') ?? col).after(node); if (!node.isConnected) col.prepend(node); return; }
   let at: Element = after;
@@ -525,6 +524,7 @@ function onConversationEvent(ev: ConversationEvent): void {
     drawAgent(ev.turn.id);
     working(); syncDividers(col); follow(true);
   } else if (ev.type === 'step-added') change(ev.turnId, (a) => (a.steps.includes(ev.step) ? a : { ...a, steps: [...a.steps, ev.step], stepCount: Math.max(a.stepCount, a.steps.length + 1) }));
+  else if (ev.type === 'step-refused') change(ev.turnId, (a) => ({ ...a, steps: a.steps.map((s, i) => (i === ev.at ? ev.step : s)) }));
   else if (ev.type === 'turn-text') {
     const a = TURNS.get(ev.turnId); if (!a) return;
     const was = sticks(), fresh = !a.paragraphs.length;

@@ -2,6 +2,7 @@
    the new session's canvas with its launch row, the "How careful" menu of four rows (with steps that cannot be honoured), the
    lines the thread says about itself, the rewind on a finished turn and its dry-run sheet. Compositions of kit components
    (modules/session/s0.ts), drawn from fixtures: every value here is a story's, never the app's. */
+import { READS_ONLY } from '../../../host/live/capabilities';
 import { kit } from '@boopis/ui';
 import { fill, forced, frames, stage } from '../../story';
 import type { Story } from '../../types';
@@ -12,7 +13,7 @@ import type { Avail, CarefulStep, RewindResult, ThreadLine } from '../../../data
 const OK: Avail = { ok: true };
 const ALL: Record<CarefulStep, Avail> = { supervised: OK, auto_edits: OK, auto: OK, full: OK };
 const NO_GATE = 'Needs a gate command in this project.';
-const GATELESS: Record<CarefulStep, Avail> = { supervised: OK, auto_edits: { ok: false, why: NO_GATE }, auto: { ok: false, why: NO_GATE }, full: OK };
+const GATELESS: Record<CarefulStep, Avail> = { supervised: { ok: true, limit: READS_ONLY }, auto_edits: { ok: false, why: NO_GATE }, auto: { ok: false, why: NO_GATE }, full: OK };
 const noop = (): void => undefined;
 const ACT = { folder: noop, model: noop, effort: noop, careful: noop };
 const VIEW: LaunchView = { folder: 'boopis', model: 'claude-sonnet-4.5', effort: 'Default', effortTicks: 3, careful: 'auto_edits', fellBack: false, waiting: [] };
@@ -54,7 +55,7 @@ export default [
         if (anchor) kit.openMenu(anchor, { label: 'How careful', variant: 'options', entries: carefulEntries({ current: 'auto_edits', avail: ALL }), place: 'below', align: 'center' });
       }, { width: 760, overlay: { anchor: '.ss-new__launch [data-step]', layer: '.k7-menu[data-floating]' } }),
       'the four rows': stage(['variant'], ({ root }) => { fill(root, menu(ALL, 'auto_edits')); }, { width: 420 }),
-      'no trusted gate': stage(['variant', 'error'], ({ root }) => { fill(root, canvas({ careful: 'supervised', fellBack: true }), menu(GATELESS, 'supervised')); }, { width: 760 }),
+      'no trusted gate': stage(['variant', 'error'], ({ root }) => { fill(root, canvas({ careful: 'supervised', fellBack: true, limit: READS_ONLY }), menu(GATELESS, 'supervised')); }, { width: 760 }),
       'no model': stage(['variant', 'empty'], ({ root }) => { fill(root, canvas({ model: null })); }, { width: 760 }),
       'no folder': stage(['empty'], ({ root }) => { fill(root, canvas({ folder: null })); }, { width: 760 }),
       'waiting on you': stage(['variant'], ({ root }) => { fill(root, canvas({ waiting: [{ id: 'a', title: 'Fix the dock\'s half paint', sub: 'boopis, w32/dock-paint', word: 'Approval', model: 'claude-sonnet-4.5' }, { id: 'b', title: 'Store: de-duplicate items', sub: 'boopis, main', word: 'Question', model: 'gpt-5.5' }] })); }, { width: 760 }),

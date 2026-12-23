@@ -72,3 +72,8 @@ export function tauriConnectorsBridge(profile: string | null = null): Connectors
     login: (provider, connector) => call(commands.connectorLogin(provider, connector ?? null))
   };
 }
+
+export function tauriConnectorActions(): { setEnabled(name: string, enabled: boolean): Promise<void>; signin(name: string): Promise<unknown> } {
+  const bridge = tauriConnectorsBridge();
+  return { setEnabled: (name, enabled) => bridge.setEnabled(name, enabled), signin: (name) => bridge.signin(name) };
+}

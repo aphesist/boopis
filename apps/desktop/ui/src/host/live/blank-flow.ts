@@ -6,7 +6,7 @@ import type { BlankState } from './session-model';
 import { paragraphs } from '../map';
 
 export interface BlankConvo {
-  uiId: string; gwId: string | null; turns: Turn[];
+  uiId: string; gwId: string | null; turns: Turn[]; attaching?: Promise<void> | null;
   running: { turn: AgentTurn; text: string } | null;
   events: { emit(e: ConversationEvent): void };
 }
@@ -63,6 +63,7 @@ export function createBlankFlow(d: BlankFlowDeps): BlankFlow {
     if (!c) return;
     for (const b of d.blanksOf(uiId)) {
       const was = seen.get(b.id);
+      if (was === undefined && c.attaching && !turnOf(c)) continue;
       if (was === undefined && b.answer === null) { seen.set(b.id, b.lapsed ? 'lapsed' : 'open'); opened(c, b); continue; }
       const t = drawnIn(c, b.id);
       if (b.answer !== null && was !== 'answered') {

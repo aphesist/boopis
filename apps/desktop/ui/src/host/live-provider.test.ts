@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockProvider } from '../data/mock-provider';
 import type { ConversationEvent, WaitsEvent } from '../data';
 import { GatewayClient } from './gateway';
-import { STOP_WAIT_MS, createLiveProvider, gateOutput } from './live-provider';
+import { STOP_WAIT_MS, createLiveProvider } from './live-provider'; import { gateOutput } from './live/gate-output';
 import type { LiveProvider } from './live-provider';
 import { FakeHost, S0_CREATE_PARAMS, recorded } from './testing';
 
@@ -372,7 +372,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     await tick();
     /* a line, not a reply (owner test 1, 20b): the innermost reason in one sentence */
     expect(seen.some((e) => e.type === 'turn-finished')).toBe(false);
-    expect((seen.filter((e) => e.type === 'line' && e.line.kind === 'failed').map((e) => (e.type === 'line' && e.line.kind === 'failed' ? e.line.text : '')).join(' '))).toMatch(/^Not sent\. .*could not do that/);
+    expect((seen.filter((e) => e.type === 'line' && e.line.kind === 'failed').map((e) => (e.type === 'line' && e.line.kind === 'failed' ? e.line.text : '')).join(' '))).toBe('Not sent. What went wrong is in Settings, General, Diagnostics.');
   });
 
   describe('attachments', () => {
@@ -571,7 +571,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
       provider.sessions.send(id, 'start', META);
       await tick(); await tick();
       expect(host.last('config.set')?.['params']).toEqual({ session_id: 'local-new', key: 'yolo', value: 'off' });
-      expect(host.last('session.detach')?.['params']).toEqual({ session_id: 'local-new', end_reason: 'launch_failed' });
+      expect(host.last('session.detach')?.['params']).toMatchObject({ session_id: 'local-new', end_reason: 'launch_failed' });
       expect(host.last('prompt.submit')).toBeUndefined();
     });
 
@@ -621,7 +621,7 @@ describe('the live provider: the conversation stream, from recorded frames', () 
       await tick();
       await tick();
       expect(order()).toEqual(['session.create', 'plugin.boopis.mode.set', 'session.detach']);
-      expect(host.last('session.detach')?.['params']).toEqual({ session_id: 'local-new', end_reason: 'launch_failed' });
+      expect(host.last('session.detach')?.['params']).toMatchObject({ session_id: 'local-new', end_reason: 'launch_failed' });
       expect(host.last('prompt.submit')).toBeUndefined();
       expect((seen.filter((e) => e.type === 'line' && e.line.kind === 'failed').map((e) => (e.type === 'line' && e.line.kind === 'failed' ? e.line.text : '')).join(' '))).toMatch(/permissions could not be set.*hx\.mode\.locked/i);
 

@@ -13,10 +13,11 @@ const CUT: readonly RegExp[] = [
   /^Your request was not processed\. Send it again if you still want me to carry it out\.$/,
   /^This turn did not complete\. Some actions may already have run; verify their effects before resending\.$/
 ];
+export const isCut = (text: string): boolean => CUT.some((r) => r.test(text.trim()));
 /** the engine's words when `text` is its line for a turn it cut short, else null; the words go to the log (Diagnostics), never the thread */
 export function cutWords(botId: string, text: unknown): string | null {
   const t = typeof text === 'string' ? text.trim() : '';
-  if (!CUT.some((r) => r.test(t))) return null;
+  if (!isCut(t)) return null;
   log.info(botId + '’s turn was cut short by the engine: ' + t);
   return t;
 }

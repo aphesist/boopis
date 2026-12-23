@@ -37,10 +37,11 @@ export function elapsed(ms: number): string {
 
 /** an engine value, not words: a tool call marker (`@@call name {...}`) or a JSON object or array (R-copy-9) */
 const isEngineText = (t: string): boolean => /^@@\w/.test(t) || /^[{[]\s*"/.test(t);
+export const UNTITLED = 'Untitled session';
 /** the title a session row shows: its title, else its preview, skipping any that is an engine value (the gateway titles a session from its first line) */
 export function sessionTitle(row: Pick<SessionListRow, 'title' | 'preview'>): string {
   for (const t of [row.title, row.preview]) { const w = (t ?? '').trim(); if (w && !isEngineText(w)) return w; }
-  return 'Untitled session';
+  return UNTITLED;
 }
 
 export function sessionRowToSummary(row: SessionListRow, now: Date): SessionSummary {
@@ -77,6 +78,16 @@ export function refusedStep(payload: Record<string, unknown> | undefined): Step 
   const p = obj(payload);
   const target = str(p['target']);
   return { title: str(p['name']) || 'a tool', mono: true, ...(target ? { meta: [target] } : {}), time: '', kind: 'refused', why: refusalWords(str(p['reason']), str(p['message'])) };
+}
+
+export function toolRefusal(payload: Record<string, unknown> | undefined): { code: string; step: Step } | null {
+  const p = obj(payload), raw = str(p['result']) || str(p['result_text']);
+  if (!raw.startsWith('{')) return null;
+  let said: Record<string, unknown>;
+  try { said = obj(JSON.parse(raw)); } catch { return null; }
+  if (said['status'] !== 'refused') return null;
+  const code = str(said['code']);
+  return { code, step: { title: str(p['name']), mono: true, time: '', kind: 'refused', why: refusalWords(code, str(said['reason'])) } };
 }
 
 /** the engine's own note that the model changed ("[Model switched to X via provider Y ...]"): a stored user row, not a message

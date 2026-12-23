@@ -33,7 +33,6 @@ export interface SessionsSource {
   conversation(sessionId: string): Feed<Conversation, ConversationEvent>;
   /** the files of the change, for the diff view; the answer to the open question can change the diff */
   diff(sessionId: string, answers: { blank: string | null }): readonly DiffFile[];
-  /* commands */
   create(project: string | null): SessionSummary;
   rename(id: string, title: string): void;
   fork(id: string): SessionSummary | null;
@@ -41,6 +40,7 @@ export interface SessionsSource {
   restore(id: string): void;
   /** send a message: the user's turn and the agent's working turn arrive on the conversation feed */
   send(sessionId: string, text: string, meta: SendMeta): void;
+  resend?(sessionId: string, turnId: string): boolean;
   stop(sessionId: string): void;
   answerBlank(sessionId: string, answer: string, blankId?: string): void; /** the one blank that waits inline, which Send answers (null: none, or several) */ blankToAnswer?(sessionId: string): string | null;
   /** stop one task the session handed to another model (a card's stop); the card ends when the engine says so */

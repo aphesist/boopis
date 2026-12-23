@@ -33,3 +33,8 @@ export function turnFailedWords(name: string, raw: string, reason?: string | nul
     default: return name + ' could not reply.';
   }
 }
+
+export function turnFailedLine(raw: string, reason?: string | null): string {
+  const code = turnFailedCode(raw, reason);
+  return code === 'hx.bots.model_unreachable' ? 'The model could not be reached.' : code === 'hx.provider.rate_limited' ? 'The model is busy for now.' : 'The model did not answer.';
+}

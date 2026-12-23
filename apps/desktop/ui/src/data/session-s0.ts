@@ -19,7 +19,7 @@ export const CAREFUL: Readonly<Record<CarefulStep, { name: string; meaning: stri
 export const DEFAULT_CAREFUL: CarefulStep = 'auto_edits';
 
 /** a value that can or cannot be offered; `why` is read by the person, never a code */
-export type Avail = { ok: true } | { ok: false; why: string };
+export type Avail = { ok: true; limit?: string } | { ok: false; why: string };
 export const YES: Avail = { ok: true };
 export const no = (why: string): Avail => ({ ok: false, why });
 
@@ -75,7 +75,8 @@ export type ThreadLine =
       kind: 'failed'; id: string; afterTurn: string | null; text: string;
       /** what the line offers: `folder` opens the folder picker (no folder was chosen); `retry` sends the turn's message again (a
           turn that failed, QA B2) */
-      action?: 'folder' | 'retry';
+      action?: 'folder' | 'retry' | 'careful';
+      unsent?: string;
     }
   | {
       kind: 'checkpoint'; id: string; afterTurn: string | null; at: string;
