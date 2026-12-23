@@ -1,6 +1,6 @@
 # boopis architecture
 
-Status: v2, 2026-11-18. Replaces `docs/ARCHITECTURE_PLAN.md` (the first-pass plan) wherever they differ.
+Status: v2, 2026-11-18. It records decisions; check a line against the code before you rely on it.
 Companion documents: `docs/STANDARDS.md` (how everything is written), `docs/DECISIONS.md` (why), `docs/PROTOCOL.md` (the wire), `docs/LEDGER.md` (the event log), `docs/COMPAT.md` (other harnesses' formats).
 
 boopis is a desktop coding harness that runs any model, through any subscription the user already pays for, with contraprova's governance built in and measured. Its engine is **unmodified upstream Hermes Agent**. boopis is Hermes with the configuration already done, a governed execution plane, a tasteful app, and numbers behind the defaults.
@@ -33,7 +33,7 @@ Research on Hermes v0.23.2 (`ae2a81cc`) and an audit of the first-pass code prod
 ```
 +-------------------- boopis app (Tauri) --------------------+
 |  UI (webview, TS)  <-- Tauri IPC (typed, generated) -->  host  |
-|  v6 design system         Channel streams            (Rust)   |
+|  the v7 kit               Channel streams            (Rust)   |
 +-------------------------------------------------------|-------+
                                                         | WebSocket, hermes-gateway-v1
                                                         | (host proxies; no Origin; ticket)
@@ -66,7 +66,7 @@ Research on Hermes v0.23.2 (`ae2a81cc`) and an audit of the first-pass code prod
 | Search and outlines, file transaction, OS sandbox | `hx` (Rust) | JSON-RPC over stdio, one warm child per Hermes process |
 | Hermes lifecycle, WS proxy, keychain, windows, notifications, updater | host (Rust) | Machine authority |
 | Local artifacts git server, macOS VM and its screen stream | host (Rust crates) | Later phases |
-| Rendering, keyboard, themes, dock, cards, orbs | UI (TypeScript) | The approved v6 mock-up's component library, ported |
+| Rendering, keyboard, themes, dock, cards, orbs | UI (TypeScript) | The v7 kit (`apps/desktop/ui/src/components/v7`), built from the owner's approved boards |
 
 ## 4. Hermes integration
 
@@ -164,7 +164,7 @@ It registers:
 | `dispatch` | Governed mode only: runs a brief through the tier ladder | Through ship | Plugin |
 
 - **Sandbox:** workspace read-only, writable scratch, network off unless allowed.
-  - Linux: bubblewrap, Landlock and seccomp.
+  - Linux: Landlock and seccomp, with no bubblewrap (ADR-0017).
   - macOS: Seatbelt.
   - Windows: AppContainer.
 
@@ -200,7 +200,7 @@ One hash-chained JSONL per session at `<profile home>/boopis/ledger/<session_id>
   - notifications, tray, deep links (`hermes://` installs), the Tauri updater;
   - a strict CSP, a minimal capability allowlist, no `csp: null`.
 - **UI** (`apps/desktop/ui`, TypeScript, Vite, no framework):
-  - the approved v6 mock-up's module system and component library (`HX.ui.*`), ported to typed ES modules, with tokens, themes, keymap and accessibility kept;
+  - screen modules that compose the v7 kit, built from the owner's approved boards (`docs/design/v7/COVERAGE.md`);
   - Hermes's MIT-licensed `@hermes/shared` gateway client is reused where it fits;
   - the mock data layer is replaced by the gateway and plugin streams.
 - **Hermes desktop plugins** (`desktop-plugins/<id>/plugin.js`) are a separate surface. A later phase hosts a compatible subset of `@hermes/plugin-sdk` in a sandboxed pane.
@@ -238,23 +238,9 @@ One hash-chained JSONL per session at `<profile home>/boopis/ledger/<session_id>
   - home-relative paths in the UI;
   - one storage interface for everything boopis persists.
 
-## 12. Repository layout (mirrors hermes-agent)
+## 12. Repository layout
 
-```
-AGENTS.md                  hub: invariants + routing table to per-area AGENTS.md
-docs/                      ARCHITECTURE, STANDARDS, DECISIONS, PROTOCOL, LEDGER, COMPAT
-plugins/boopis/         the Hermes plugin (Python): plugin.yaml, __init__.py, tools/, governance/,
-                           ledger/, exec/, compat/, rpc/, feedforward/, blanks/, tests/
-crates/                    hx (binary) and its libraries: hx-pack, hx-txn, hx-sandbox, hx-proto;
-                           later hx-artifacts, hx-apple
-apps/desktop/src-tauri/    host (Rust)
-apps/desktop/ui/           UI (TypeScript)
-apps/shared/               generated contract: boopis-v1 OpenRPC -> TS, Rust and Python types
-skills/                    bundled boopis skills (agentskills.io format)
-vendor/hermes-agent/       submodule pinned to a release tag (CI only)
-scripts/  tests/           tooling, end-to-end tests (fake model server, live gateway)
-study/                     pre-registration and run scripts (phase 2)
-```
+The root `AGENTS.md` names the areas and their guides. `apps/shared/data/` holds the data files the host, the plugin and the UI share. There is no copy of Hermes here: `scripts/build-runtime.sh` builds the bundled runtime from its pinned release.
 
 ## 13. Phases
 

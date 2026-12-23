@@ -134,6 +134,8 @@ Hermes's rules are "the core is a narrow waist; capability lives at the edges". 
 - A golden log is shared by both repositories.
 
 ## ADR-0009 UI is the v6 design system, ported to TypeScript
+**Replaced, 23 December 2026.** The owner retired v6. The approved v7 boards and the kit decide how a screen looks (`docs/design/v7/COVERAGE.md`, `docs/design/v7/DECISIONS.md`). Vite, TypeScript and no framework stand.
+
 **Context.**
 - The owner approved the v6 mock-up: a vanilla module system and component library, keyboard-first, accessible, themeable.
 - The first-pass React UI implements a design the owner rejected.
