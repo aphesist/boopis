@@ -96,6 +96,10 @@ def hooks_blocked(home: Path, cwd: str) -> bool:
     return bool(entry["effective"])
 
 
+def hooks_turned_off(home: Path, cwd: str) -> bool:
+    return records.block_choice(home, project_id(cwd)) is True
+
+
 def enabled_engine_plugins(home: Path, enabled: EngineEnabled | None = None) -> list[str]:
     check = enabled or engine_enabled
     gone = records.load_removed(home)

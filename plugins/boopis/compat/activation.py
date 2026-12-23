@@ -84,20 +84,21 @@ def classify(
 def plugin_allowed(plugin: TrustItem, trust: Trust) -> bool:
     from ..store import policy, records
 
+    home = trust.store.home
     try:
-        killed = records.killed_slugs(trust.store.home)
+        off = policy.hooks_turned_off(home, trust.cwd) or plugin.item_id in records.killed_slugs(home)
     except records.Unreadable as exc:
         _log.warning("a plugin's hooks stay off: %s", exc)
         return False
-    return (
-        not policy.hooks_blocked(trust.store.home, trust.cwd)
-        and plugin.item_id not in killed
-        and trust.is_trusted(plugin)
-    )
+    return not off and trust.is_trusted(plugin)
 
 
 def allowed_plugins(result: ScanResult, trust: Trust) -> dict[str, TrustItem]:
+    from ..store import policy
+
     allowed: dict[str, TrustItem] = {}
+    if policy.hooks_blocked(trust.store.home, trust.cwd):
+        return allowed
     for plugin in result.plugins:
         if (plugin.slug or plugin.name) in result.plugins_enabled:
             item = plugin_item(plugin, Path(plugin.root))

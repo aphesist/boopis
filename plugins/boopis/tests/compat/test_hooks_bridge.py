@@ -738,6 +738,26 @@ def test_a_plugin_that_is_no_longer_allowed_stops_at_the_next_event_of_a_running
     assert not ran()
 
 
+def test_a_default_changed_later_leaves_running_sessions_as_they_started(
+    running_plugin: Any, env: Any, profile_home: Path, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from boopis.config.trust import project_id
+
+    ran, _bridge = running_plugin
+
+    def states() -> list[str]:
+        return [e.state for e in make_bridge(RecordingCtx(), env).snapshot("s2").entries]
+
+    monkeypatch.setattr("boopis.store.policy.mode_is_governed", lambda: True)
+    assert ran() and states() == ["disabled"], "it is for the sessions that start from now on"
+    started_governed = make_bridge(RecordingCtx(), env)
+    started_governed.snapshot("s3")
+    monkeypatch.setattr("boopis.store.policy.mode_is_governed", lambda: False)
+    assert [e.state for e in started_governed.snapshot("s3").entries] == ["disabled"]
+    records.save_policy(profile_home, {project_id(project): {"block": True}})
+    assert not ran(), "the project's own choice reaches a running session"
+
+
 def _damage(name: str, text: str) -> Callable[[Path], None]:
     def write_it(home: Path) -> None:
         path = records.store_dir(home) / name
