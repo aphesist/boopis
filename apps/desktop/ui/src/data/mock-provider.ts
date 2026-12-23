@@ -82,7 +82,7 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
   /** each bot's own cap on turns for a run from the command line (the host keeps it in the bot's configuration) */
   const turnLimits = new Map<string, number>();
   const archivedSeeds = M.ARCHIVED_SEEDS.map((a) => ({ id: 'archived--' + a.bot.id, name: 'archived--' + a.bot.id, was: a.bot.id, at: a.at, when: a.when, seed: a.bot }));
-  const archivedBots = store<readonly ArchivedBot[]>(archivedSeeds.map(({ seed: _seed, ...row }) => row));
+  const archivedBots = store<readonly ArchivedBot[]>(archivedSeeds.map(({ seed, ...row }) => ({ ...row, look: { shape: seed.shape, color: seed.color } })));
   const botById = (id: string): Bot | undefined => bots.find((b) => b.id === id);
   const threadOf = (id: string): ThreadMessage[] => (threads[id] ??= []);
   const cloneBot = (b: Bot): Bot => ({ ...b, ideas: [...b.ideas], last: b.last ? { ...b.last } : null, cfg: { ...b.cfg, channels: { ...b.cfg.channels }, approvals: { ...b.cfg.approvals } } });
@@ -253,7 +253,7 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
       /* it waits under Archived, as a real profile renamed out of the way does, until it is restored */
       if (gone && !archivedSeeds.some((a) => a.was === id)) {
         archivedSeeds.unshift({ id: 'archived--' + id, name: 'archived--' + id, was: id, at: new Date().toISOString(), when: 'just now', seed: { id, name: gone.name, role: gone.role, shape: gone.shape, color: gone.color, state: 'idle' } });
-        archivedBots.set(archivedSeeds.map(({ seed: _seed, ...row }) => row));
+        archivedBots.set(archivedSeeds.map(({ seed, ...row }) => ({ ...row, look: { shape: seed.shape, color: seed.color } })));
       }
       botsEv.emit({ type: 'bot-archived', id });
     },
@@ -273,7 +273,7 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
       const nb = M.fixtureBot({ ...a.seed, id: a.was, name: a.was });
       bots.push(nb);
       archivedSeeds.splice(archivedSeeds.indexOf(a), 1);
-      archivedBots.set(archivedSeeds.map(({ seed: _seed, ...row }) => row));
+      archivedBots.set(archivedSeeds.map(({ seed, ...row }) => ({ ...row, look: { shape: seed.shape, color: seed.color } })));
       botsEv.emit({ type: 'bot-created', bot: cloneBot(nb) });
       return Promise.resolve();
     }

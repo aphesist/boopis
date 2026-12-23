@@ -217,6 +217,21 @@ describe('a group’s thread', () => {
     onGroupsEvent({ type: 'group', group: { ...g, working: [], busy: false } });
     expect(line()).toBeNull();
   });
+  it('a new colour reaches what is already drawn: a member\u2019s name here, your messages in its own chat; an archived member keeps its look', async () => {
+    const { onGroupsEvent } = await import('./group-room'), { onBotsEvent } = await import('./room'), { memberBot } = await import('./group-room');
+    const g = provider.groups.snapshot().groups[0]!, m = g.members[1]!, b = S.bots.find((x) => x.id === m.profile)!;
+    onGroupsEvent({ type: 'message', groupId: g.id, message: { kind: 'text', id: 'c1', who: m.id, t: '10:05', text: 'Here.', round: 0 } });
+    const name = [...document.querySelectorAll<HTMLElement>('.bt-group .k7-byline')].pop()!, was = name.getAttribute('style');
+    onBotsEvent({ type: 'bot', bot: { ...b, color: '#3fa7ff' } }, { announce: () => undefined });
+    expect(name.getAttribute('style')).not.toBe(was);
+    const { emit } = await import('../../core/bus');
+    emit('hx:bot-select', { id: b.id, from: 'test' }); await flush();
+    provider.bots.send(b.id, 'hello', 'bots'); await flush();
+    const mine = [...document.querySelectorAll<HTMLElement>('.bt-room:not(.bt-group) .k7-bubble[data-kind="user"]')].pop()!;
+    onBotsEvent({ type: 'bot', bot: { ...b, color: '#ff8a3f' } }, { announce: () => undefined });
+    expect(mine.style.getPropertyValue('--bubble-user')).toBe(kit.botFill('#ff8a3f').fill);
+    expect(memberBot({ id: 'ledger', profile: 'ledger', handle: 'ledger', name: 'ledger' })).toMatchObject(provider.bots.archived.get().find((x) => x.was === 'ledger')!.look!);
+  });
   it('a member that only waits its turn is said to be next', async () => {
     const { replyingWords } = await import('./group-room');
     expect(replyingWords(['kai', 'moss'], [])).toBe('kai and moss are replying');

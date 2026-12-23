@@ -4,7 +4,7 @@
    its 20 px orb in the 30 px gutter at that bubble's foot. A turn is one stop for the keyboard (`data-hx-turn`, KEYMAP 5), and
    its hover actions are what exists (copy, reply, open the chat; 19: boopis has no reactions or threads). */
 import { el, frag } from '../../core/dom';
-import { copyText as copyToClipboard, kit } from '@boopis/ui';
+import { botColours, copyText as copyToClipboard, kit } from '@boopis/ui';
 import type { BotLike } from '@boopis/ui';
 
 export interface TurnOpts { kind: 'user' | 'bot'; label: string }
@@ -28,6 +28,13 @@ export function bubbleOf(node: HTMLElement, o: BubbleWrap): HTMLElement {
   const bubble = outer.matches('[data-kit~="Bubble"]') ? outer : outer.querySelector<HTMLElement>('[data-kit~="Bubble"]');
   bubble?.replaceChildren(node);
   return outer;
+}
+
+export function recolour(root: ParentNode, b: { id: string; color: string }, own: boolean): void {
+  if (!b.color) return;
+  const { fill, text } = kit.botFill(b.color);
+  if (own) for (const n of root.querySelectorAll<HTMLElement>('[data-kit~="Bubble"][data-bot-colour]')) { n.style.setProperty('--bubble-user', fill); n.style.setProperty('--bubble-user-text', text); }
+  for (const o of root.querySelectorAll('.k7-gutter__orb .ui-orb[data-bot="' + CSS.escape(b.id) + '"]')) o.closest('.k7-gutter')?.querySelector('.k7-byline')?.setAttribute('style', botColours(b.color));
 }
 
 export interface ActsOpts { name: string; copy: () => string; reply?: () => void; open?: () => void; /** the "more" button's menu (board 11 draws it after copy): what else the turn offers */ more?: (anchor: HTMLElement) => void;

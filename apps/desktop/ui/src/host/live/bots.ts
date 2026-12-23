@@ -34,6 +34,7 @@ import { createBotChat } from './bot-chat';
 import { botHistory, houseSession, LISTED } from './bot-history';
 import { keepDraft } from './rules';
 import type { RulesDeps } from './rules';
+import { lookOf } from '@boopis/ui';
 import { botFrom, botName, capabilitiesFrom, isArchived, jobFrom, modelLabel, ownSoul, sessionFrom, sortJobs, splitModel } from './map-bots';
 import type { Known, PluginBot } from './map-bots';
 
@@ -238,7 +239,9 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     archivedNow.set(mine.filter((r) => isArchived(r.name, ownRecords.get(r.name))).map((r): ArchivedBot => {
       const p = ownRecords.get(r.name);
       const at = p?.archived?.at ?? '';
-      return { id: r.name, name: botName(r), was: p?.archived?.name ?? r.name.replace(/^archived--/, ''), at, when: at ? whenLabel(Date.parse(at) / 1000, t) : '' };
+      const was = p?.archived?.name ?? r.name.replace(/^archived--/, ''), look = p?.record?.look;
+      const { shape, color } = lookOf({ name: was, shape: look?.shape, color: look?.color });
+      return { id: r.name, name: botName(r), was, at, when: at ? whenLabel(Date.parse(at) / 1000, t) : '', ...(look ? { look: { shape, color } } : {}) };
     }).sort((a, b) => (b.at > a.at ? 1 : b.at < a.at ? -1 : 0)));   /* the newest first; an archive with no date goes last */
     rebuildSchedules();
   }

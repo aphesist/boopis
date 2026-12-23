@@ -49,7 +49,7 @@ const sentence = (e: unknown): string => (e instanceof Error ? e.message : Strin
 export const listWords = (n: readonly string[]): string => (n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + (n[n.length - 1] ?? ''));
 
 /** a member as an orb draws it: the bot it is when the user has it, else the look its name gives (the kit's one resolver) */
-export const memberBot = (m: GroupMember): BotLike => bot(m.profile) ?? { id: m.profile, name: m.name, state: 'idle' };
+export const memberBot = (m: GroupMember): BotLike => bot(m.profile) ?? { id: m.profile, name: m.name, state: 'idle', ...data().bots.archived.get().find((a) => a.was === m.profile)?.look };
 export const namesOf = (members: readonly GroupMember[]): string => namesText(members.map((m) => m.name));
 const memberOf = (g: Group, idOrProfile: string): GroupMember | undefined => g.members.find((m) => m.id === idOrProfile || m.profile === idOrProfile);
 

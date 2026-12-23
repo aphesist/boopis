@@ -97,7 +97,7 @@ export interface BotInfo {
 }
 /** an archived teammate: a profile renamed out of the way (nothing was deleted). `id` is the profile's name now, `was` the name it
  *  returns to, `at` when it was archived (ISO, '' when unknown) and `when` the same as the list says it ("5m", "yesterday", "mon") */
-export interface ArchivedBot { id: string; name: string; was: string; at: string; when: string }
+export interface ArchivedBot { id: string; name: string; was: string; at: string; when: string; look?: { shape: string; color: string } | undefined }
 export interface BotDraft { name: string; role: string; shape: string; color: string }
 export interface BotSuggestion { name: string; desc: string; shape: string; color: string }
 export interface Choice { id: string; name: string; hint?: string; /** the tiers a kind of action offers, when not all three */ tiers?: readonly ApprovalTier[] }

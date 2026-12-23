@@ -10,7 +10,7 @@ import { setState, state } from '../../core/state';
 import { openDraft } from './rule-route';
 import { askRow } from './ask';
 import { botState, copyText as copyToClipboard, keepPlace, kit, lookOf, markdown, modelMark, orbHtml, repaintLook, scrollClass } from '@boopis/ui';
-import { bubbleOf, placeActs, turnActs, turnBody, turnEntry } from './turn';
+import { bubbleOf, placeActs, recolour, turnActs, turnBody, turnEntry } from './turn';
 import type { AskAnswer, MarkdownCtx } from '@boopis/ui';
 import { data } from '../../data';
 import type { ApprovalMessage, Bot, BotsEvent, ThreadMessage } from '../../data';
@@ -575,7 +575,7 @@ export function onBotsEvent(ev: BotsEvent, handlers: { announce: () => void }): 
   switch (ev.type) {
     case 'bot': {
       const b = bot(ev.bot.id); if (!b) return;
-      const hadAttn = !!b.attention;
+      const hadAttn = !!b.attention, hadColour = b.color;
       if (!ev.bot.madeOutside) delete b.madeOutside; if (!ev.bot.unfinished) delete b.unfinished;   /* a key that is absent from the event is gone, not unchanged: the store exists now, the build finished it */
       Object.assign(b, { ...ev.bot, cfg: b.cfg });
       Object.assign(b.cfg, ev.bot.cfg, { channels: { ...ev.bot.cfg.channels }, approvals: { ...ev.bot.cfg.approvals } });
@@ -583,6 +583,7 @@ export function onBotsEvent(ev: BotsEvent, handlers: { announce: () => void }): 
          re-looked outside boopis): every orb of it already drawn, here, in the dock, a card or a group's stack, takes it
          now. Only what differs is written, so an unchanged look costs nothing and a new one morphs. */
       repaintLook(document, b.id, lookOf(b));
+      if (b.color !== hadColour) { if (S.log && b.id === S.sel) recolour(S.log, b, true); if (S.groupPane) recolour(S.groupPane, b, false); }
       updateRow(b.id);
       if (b.id === S.sel) { refreshPresence(); if (S.view === 'bot') paintPending(b.id); }
       if (hadAttn !== !!b.attention) handlers.announce();

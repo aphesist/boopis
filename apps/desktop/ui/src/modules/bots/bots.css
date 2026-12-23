@@ -130,7 +130,8 @@ orb-avatar.is-live { cursor: pointer; }
 .bt-room .bt-col { width: var(--col-w); max-width: calc(100% - 2 * var(--sp-5)); margin: 0 auto; padding-top: calc(var(--thread-top) - var(--drag-h)); }
 .bt-log > .k7-time { align-self: center; }
 .bt-log > .k7-time[data-unread] { align-self: stretch; }
-.bt-log > [data-hx-turn] + [data-hx-turn] { margin-top: var(--sp-4); }
+.bt-log > :is([data-hx-turn], .hx-ob) + [data-hx-turn], .bt-log > .bt-ask + [data-hx-turn][data-kind="user"] { margin-top: var(--sp-4); }
+.bt-log > .k7-sys { margin-block: var(--sp-3); }
 .bt-log > .k7-status { margin-top: var(--sp-3); }
 /* derived from board S36: the line under a thread while the engine is stopped, 12 from what is over it (kit.css `.sysline`) */
 .bt-col > .k7-sys { display: flex; width: fit-content; margin: var(--sp-3) auto; }
@@ -150,7 +151,6 @@ orb-avatar.is-live { cursor: pointer; }
 .bt-ideas { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
 /* a room (board 12) */
 .bt-group .bt-log > [data-hx-turn] + [data-hx-turn][data-kind="bot"] { margin-top: 0; }   /* the member's name keeps its own 14 (the kit's gutter) */
-.bt-group .bt-log > .k7-sys { margin-block: var(--sp-3); }
 .bt-group .bt-turn .k7-gutter { align-self: stretch; }
 .bt-group .bt-log > .bt-ask { margin-top: var(--gap-s); align-self: stretch; }
 .bt-group .bt-ask > .bt-cardslot { margin-top: var(--sp-2); }
