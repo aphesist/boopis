@@ -34,14 +34,22 @@ def _is_code(rel: Path, mode: int) -> bool:
     return rel.suffix.lower() in _CODE_SUFFIXES or bool(_CODE_DIRS & set(rel.parts[:-1])) or bool(mode & stat.S_IXUSR)
 
 
-def _files(root: Path) -> Iterable[tuple[Path, Path, int]]:
-    for current, dirs, names in os.walk(root, followlinks=False):
+def _unchecked(where: str, why: str) -> dict[str, str]:
+    return {"level": "caution", "text": f"{where}: {why}", "path": where}
+
+
+def _files(root: Path, unread: list[str]) -> Iterable[tuple[Path, Path, int]]:
+    def closed(exc: OSError) -> None:
+        unread.append(Path(exc.filename or root).relative_to(root).as_posix())
+
+    for current, dirs, names in os.walk(root, onerror=closed, followlinks=False):
         dirs[:] = [d for d in dirs if d != ".git"]
         for name in sorted(names):
             path = Path(current) / name
             try:
                 info = path.stat()
             except OSError:
+                unread.append(path.relative_to(root).as_posix())
                 continue
             if stat.S_ISREG(info.st_mode):
                 yield path, path.relative_to(root), info.st_mode
@@ -52,19 +60,25 @@ def scan_tree(root: Path, commands: Iterable[tuple[str, str]] = ()) -> dict[str,
     for where, command in commands:
         findings.extend(match_text(command, where))
     magics = [bytes.fromhex(m) for m in table("scan_rules")["binary_magic"]]
-    for path, rel, mode in sorted(_files(root), key=lambda t: t[1].as_posix()):
+    unread: list[str] = []
+    for path, rel, mode in sorted(_files(root, unread), key=lambda t: t[1].as_posix()):
         try:
-            head = path.open("rb").read(limit("max_script_bytes") + 1)
+            with path.open("rb") as f:
+                head = f.read(limit("max_script_bytes") + 1)
         except OSError:
+            unread.append(rel.as_posix())
             continue
         if any(head.startswith(m) for m in magics):
             findings.append(
                 {"level": "caution", "text": f"{rel.as_posix()}: is a compiled program", "path": rel.as_posix()}
             )
             continue
-        if len(head) > limit("max_script_bytes") or not (_is_code(rel, mode) or head.startswith(_SHEBANG)):
+        if not (_is_code(rel, mode) or head.startswith(_SHEBANG)):
             continue
+        if len(head) > limit("max_script_bytes"):
+            findings.append(_unchecked(rel.as_posix(), "is too big to check in full"))
         findings.extend(match_text(head.decode("utf-8", errors="replace"), rel.as_posix()))
+    findings.extend(_unchecked(where, "cannot be read") for where in unread)
     unique = list({(f["level"], f["text"]): f for f in findings}.values())
     unique.sort(key=lambda f: (f["level"] != "dangerous", f["text"]))
     shown = unique[: limit("findings_shown")]
