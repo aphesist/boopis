@@ -23,7 +23,7 @@ KIND_IMPORTS = "imports"
 KINDS = (KIND_HOOKS, KIND_MCP, KIND_PLUGINS, KIND_COMMANDS, KIND_PERMISSIONS, KIND_IMPORTS)
 
 TrustState = Literal["trusted", "untrusted", "denied"]
-MAX_SCRIPT_BYTES = 1 << 20
+_CHUNK_BYTES = 1 << 20
 _DENIED = "denied:"
 _VAR = re.compile(r"\$\{?(CLAUDE_PROJECT_DIR|CLAUDE_PLUGIN_ROOT)\}?")
 _INJECTION = re.compile(r"(?:^|(?<=\s))!`([^`\n]+)`", re.MULTILINE)
@@ -52,6 +52,27 @@ class TrustItem:
             "label": self.label,
             "detail": dict(self.detail),
         }
+
+
+class UncheckableScript(Exception):
+    pass
+
+
+def _script_hash(path: Path) -> str:
+    cap = int(limit("hook_script_max_bytes"))
+    digest, seen = hashlib.sha256(), 0
+    try:
+        if not path.is_file():
+            raise UncheckableScript(f"{path.name} cannot be read to check it for changes")
+        with path.open("rb", buffering=0) as f:
+            while chunk := f.read(_CHUNK_BYTES):
+                seen += len(chunk)
+                if seen > cap:
+                    raise UncheckableScript(f"{path.name} is over {cap // 1_000_000} MB, too big to check for changes")
+                digest.update(chunk)
+    except OSError as exc:
+        raise UncheckableScript(f"{path.name} cannot be read to check it for changes") from exc
+    return digest.hexdigest()
 
 
 def _expand(token: str, project_dir: Path, plugin_root: str) -> str:
@@ -144,16 +165,9 @@ def script_files(command: str, args: Sequence[str] | None, project_dir: Path, pl
     for token in tokens:
         expanded = _expand(token, project_dir, plugin_root)
         candidate = Path(expanded) if os.path.isabs(expanded) else project_dir / expanded
-        try:
-            path = real(candidate)
-            if not path.is_file() or not any(is_inside(path, r) for r in roots):
-                continue
-            if path.stat().st_size > MAX_SCRIPT_BYTES:
-                found[str(path)] = "too-large"
-                continue
-            found[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
-        except OSError:
-            continue
+        path = real(candidate)
+        if os.path.exists(path) and not os.path.isdir(path) and any(is_inside(path, r) for r in roots):
+            found[str(path)] = _script_hash(path)
     return dict(sorted(found.items()))
 
 

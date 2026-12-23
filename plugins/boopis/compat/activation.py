@@ -10,7 +10,7 @@ from .hooks import matcher
 from .hooks.runner import SUPPORTED_TYPES
 from .model.items import Hook, Plugin
 from .scan import ScanResult
-from .trust import Trust, TrustItem, hook_item, plugin_item
+from .trust import Trust, TrustItem, UncheckableScript, hook_item, plugin_item
 
 HookState = Literal["active", "untrusted", "denied", "unsupported", "disabled", "invalid"]
 
@@ -58,7 +58,10 @@ def classify(
     bad = matcher.problem(hook.matcher)
     if bad:
         return HookEntry(hook, ident, "invalid", bad, None)
-    item = hook_item(hook, project_dir, env, label)
+    try:
+        item = hook_item(hook, project_dir, env, label)
+    except UncheckableScript as exc:
+        return HookEntry(hook, ident, "invalid", str(exc), None)
     if hook.source.plugin and plugin_ok is not None and not plugin_ok.get(hook.source.plugin, False):
         return HookEntry(
             hook,

@@ -17,6 +17,7 @@
   "import_depth": 4,
   "memory_max_bytes": 262144,
   "scan_max_files_per_dir": 500,
+  "hook_script_max_bytes": 64000000,
   "settings_ignored_in_repo_files": {
     "permissions.defaultMode": [
       "bypassPermissions",

@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from boopis.compat.activation import all_hooks, classify_all
+from boopis.compat.data import limit
 from boopis.compat.inventory import trust_items
 from boopis.compat.model.items import Hook, HookHandler, PermissionRule, Source
 from boopis.compat.trust import (
@@ -110,6 +111,67 @@ def test_a_script_reached_through_a_symlink_out_of_the_repo_is_not_followed(proj
     target.write_text("x", encoding="utf-8")
     (project / "link.sh").symlink_to(target)
     assert script_files("sh link.sh", None, project) == {}
+
+
+def states_of(env: Any) -> list[tuple[str, str]]:
+    result, trust = scanned(env), trust_for(env)
+    entries = classify_all(all_hooks(result), Path(result.project_root), result.effective.env, trust, result)
+    return [(e.state, e.reason) for e in entries]
+
+
+def script_hook(write: Write, content: str) -> Path:
+    write(
+        ".claude/settings.json",
+        {"hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": "sh hooks/big.sh"}]}]}},
+    )
+    return write("hooks/big.sh", content)
+
+
+def test_a_change_to_a_script_over_one_mebibyte_asks_again(env: Any, write: Write) -> None:
+    padding = "#" * (1 << 20) + "\n"
+    script = script_hook(write, padding + "echo one\n")
+    approve_all(env)
+    assert [s for s, _ in states_of(env)] == ["active"]
+    before = script.stat()
+    script.write_text(padding + "echo two\n", encoding="utf-8")
+    os.utime(script, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert script.stat().st_size == before.st_size
+    assert [s for s, _ in states_of(env)] == ["untrusted"]
+
+
+def test_a_script_too_big_to_check_is_refused_and_cannot_be_approved(env: Any, write: Write) -> None:
+    script = script_hook(write, "echo one\n")
+    approve_all(env)
+    with script.open("r+b") as f:
+        f.truncate(limit("hook_script_max_bytes") + 1)
+    refused = [("invalid", "big.sh is over 64 MB, too big to check for changes")]
+    assert states_of(env) == refused
+    assert approve_all(env) == 0
+    assert states_of(env) == refused
+
+
+def test_a_script_that_cannot_be_read_is_refused_and_cannot_be_approved(
+    env: Any, write: Write, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = script_hook(write, "echo one\n")
+    real_open = Path.open
+
+    def closed(self: Path, *args: Any, **kwargs: Any) -> Any:
+        if self.name == script.name:
+            raise PermissionError(13, "Permission denied")
+        return real_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", closed)
+    assert states_of(env) == [("invalid", "big.sh cannot be read to check it for changes")]
+    assert approve_all(env) == 0
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+def test_a_script_that_is_a_pipe_is_refused(env: Any, write: Write) -> None:
+    script = script_hook(write, "echo one\n")
+    script.unlink()
+    os.mkfifo(script)
+    assert states_of(env) == [("invalid", "big.sh cannot be read to check it for changes")]
 
 
 def test_injection_item_hashes_only_the_injected_commands() -> None:

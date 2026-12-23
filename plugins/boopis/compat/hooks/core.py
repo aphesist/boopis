@@ -10,9 +10,9 @@ from ...hermes_api import PluginCtx, hermes_home
 from ...util.log import get_logger
 from ..activation import HookEntry
 from ..snapshot import Snapshot, build
-from ..trust import hook_item
+from ..trust import UncheckableScript, hook_item
 from . import payload as pl
-from .engine import Job, JobResult, run_jobs
+from .engine import Job, JobResult, Recheck, run_jobs
 from .hermes import callback_limit_s, permission_mode
 from .matcher import matches
 from .runner import HookEnv
@@ -131,16 +131,22 @@ class Core:
         data = snap.home / "boopis" / "compat" / "plugin-data"
         return HookEnv(project_dir=snap.project_dir, plugin_data=str(data), extra=snap.env)
 
-    def recheck(self, snap: Snapshot) -> Callable[[HookEntry], bool]:
-        def same(entry: HookEntry) -> bool:
+    def recheck(self, snap: Snapshot) -> Recheck:
+        def refusal(entry: HookEntry) -> str:
             if entry.item is None:
-                return False
+                return "not approved"
             label = entry.item.item_id.split("#", 1)[0]
-            if hook_item(entry.hook, snap.project_dir, snap.env, label).content_hash != entry.item.content_hash:
-                return False
-            return bool(entry.hook.source.plugin) or snap.trust.is_trusted(entry.item)
+            try:
+                now = hook_item(entry.hook, snap.project_dir, snap.env, label)
+            except UncheckableScript as exc:
+                return str(exc)
+            if now.content_hash != entry.item.content_hash:
+                return "changed since it was approved"
+            if not entry.hook.source.plugin and not snap.trust.is_trusted(entry.item):
+                return "no longer approved"
+            return ""
 
-        return same
+        return refusal
 
     def ensure_transcript(self, snap: Snapshot) -> None:
         with snap.lock:

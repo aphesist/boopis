@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from ..compat.trust import injections, script_files
+from ..compat.trust import UncheckableScript, injections, script_files
 from . import analyse, pins, policy, records
 from . import scan as scanner
 from .analyse import Found
@@ -50,7 +50,10 @@ def _hooks(found: Found) -> tuple[list[dict[str, Any]], list[dict[str, Any]], li
         comps.append({"type": "hook", "name": label, "detail": _short(shown)})
         digest = _sha(shown.encode())
         if h.type == "command":
-            scripts = script_files(h.command, h.args, found.root, str(found.root))
+            try:
+                scripts = script_files(h.command, h.args, found.root, str(found.root))
+            except UncheckableScript as exc:
+                raise StoreError("hx.store.invalid_manifest", str(exc)) from exc
             if scripts:
                 digest = _sha("\n".join(f"{Path(p).relative_to(found.root)}\0{d}" for p, d in scripts.items()).encode())
             texts.append((f"hook {label}", shown))

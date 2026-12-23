@@ -30,15 +30,16 @@ class JobResult:
     clamped: bool = False
 
 
-Recheck = Callable[[HookEntry], bool]
+Recheck = Callable[[HookEntry], str]
 
 
 def _run_one(job: Job, env: HookEnv, callback_limit_s: float, recheck: Recheck) -> JobResult:
     entry = job.entry
-    if not recheck(entry):
-        line = f"{entry.hook_id}: changed since it was approved, so it was not run"
+    refusal = recheck(entry)
+    if refusal:
+        line = f"{entry.hook_id} was not run: {refusal}"
         _log.warning(line)
-        return JobResult(job, Outcome(entry.hook_id, None, error="changed since approval"), Verdict(errors=(line,)))
+        return JobResult(job, Outcome(entry.hook_id, None, error=refusal), Verdict(errors=(line,)))
     timeout, clamped = effective_timeout(entry.hook, callback_limit_s)
     outcome = run_hook(entry.hook, entry.hook_id, job.payload, env, timeout)
     if clamped:
@@ -47,7 +48,7 @@ def _run_one(job: Job, env: HookEnv, callback_limit_s: float, recheck: Recheck) 
 
 
 def run_jobs(
-    jobs: Sequence[Job], env: HookEnv, callback_limit_s: float, recheck: Recheck = lambda _e: True
+    jobs: Sequence[Job], env: HookEnv, callback_limit_s: float, recheck: Recheck = lambda _e: ""
 ) -> list[JobResult]:
     if not jobs:
         return []
