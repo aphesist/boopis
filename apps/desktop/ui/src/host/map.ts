@@ -134,7 +134,8 @@ export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: 
     } else if (r.role === 'tool') {
       agent ??= { steps: [], texts: [], rowIds: [] };
       agent.rowIds.push(...rowOf(r));
-      agent.steps.push(toolStep({ name: r.name, context: r.context }));
+      const name = r.name ?? (r as { tool_name?: string }).tool_name, refused = toolRefusal({ name, result: r.content })?.step;
+      agent.steps.push(refused ?? toolStep({ name, context: r.context }));
     }
   }
   flush();

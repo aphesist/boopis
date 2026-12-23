@@ -35,7 +35,7 @@ pub fn validate_external_url(raw: &str) -> Result<Url> {
     Ok(url)
 }
 
-pub fn picked_folder(picked: &Path) -> Result<String> {
+pub(crate) fn picked_folder(picked: &Path) -> Result<String> {
     picked
         .to_str()
         .filter(|_| picked.is_absolute())
@@ -44,7 +44,7 @@ pub fn picked_folder(picked: &Path) -> Result<String> {
 }
 
 #[must_use]
-pub fn did_not_open(why: &str, said: &impl std::fmt::Display) -> Error {
+pub(crate) fn did_not_open(why: &str, said: &impl std::fmt::Display) -> Error {
     kept(Error::Os(why.to_owned()), said.to_string())
 }
 

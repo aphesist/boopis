@@ -123,7 +123,7 @@ function firstRunHTML(v: LaunchView): { hello: string; lede?: string; row: strin
   }
   if (!f) return null;
   if (f.step === 'careful') {
-    const rows = CAREFUL_STEPS.map((st) => kit.html.optionRow({ variant: 'question', label: CAREFUL[st].name, meaning: CAREFUL[st].meaning, chosen: st === v.careful, value: st, ...(v.recommend && st === DEFAULT_CAREFUL ? { tag: 'recommended' } : {}), attrs: { role: 'radio', 'data-first-careful': st } })).join('');
+    const rows = CAREFUL_STEPS.map((st) => kit.html.optionRow({ variant: 'question', label: CAREFUL[st].name, meaning: CAREFUL[st].meaning, chosen: st === v.careful, value: st, ...(v.recommend !== false && st === DEFAULT_CAREFUL ? { tag: 'recommended' } : {}), attrs: { role: 'radio', 'data-first-careful': st } })).join('');
     return {
       hello: 'How careful should sessions be?', row: '',   /* the chips were the walk's last beat; a short window keeps the card whole */
       after: kit.html.block({ body: '<div class="ss-new__rows" role="radiogroup" aria-label="How careful">' + rows + '</div><div class="ss-new__foot">' + kit.html.button({ label: 'Use ' + CAREFUL[v.careful].name, variant: 'primary', size: 28, attrs: { 'data-first': 'careful', 'data-value': v.careful } }) + '<span class="k7-type-xs ss-new__note">Change it in Settings, Sessions</span></div>', attrs: { 'data-first-q': 'careful' } }) + next +

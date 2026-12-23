@@ -7,6 +7,7 @@ import { loadTurnBook } from './attribution';
 import { isCut } from './interrupted';
 import { mutate } from './model-switch';
 import type { Fences } from './model-switch';
+import { isUnknownMethod } from './wire';
 
 const log = logger('live.thread');
 const PAGE = 500, PAGES = 20;
@@ -28,7 +29,7 @@ async function earlierParts(client: GatewayClient, session: string): Promise<str
   try {
     const res = (await client.requestRaw('plugin.boopis.continue.chain', { session_id: session })) as { chain?: { session_id?: string }[] } | null;
     return (res?.chain ?? []).map((p) => p.session_id ?? '').filter((id) => id && id !== session);
-  } catch (e) { log.warn('what a session continues could not be read', e); return []; }
+  } catch (e) { if (!isUnknownMethod(e)) log.warn('what a session continues could not be read', e); return []; }
 }
 
 export async function earlierTurns(client: GatewayClient, session: string, idPrefix: string): Promise<Turn[]> {

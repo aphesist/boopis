@@ -3,6 +3,7 @@ import { KEYS, writeJSON } from '../../core/settings';
 import { launchCanvas } from '../../modules/session/s0';
 import type { LaunchView } from '../../modules/session/s0';
 import { workLine } from '../../modules/session/turn';
+import { transcriptToTurns } from '../map';
 import { createControls } from './session-controls';
 import { capabilitiesFrom } from './capabilities';
 import { READS_ONLY } from './capabilities';
@@ -45,6 +46,13 @@ describe('a folder with no gate command', () => {
     expect(turn?.role === 'assistant' && turn.steps).toMatchObject([{ title: 'dispatch', kind: 'refused', why: 'This project has no gate command.' }]);
     expect(turn?.role === 'assistant' && workLine(turn)).toMatch(/1 call refused$/);
     expect(failures(p, id)).toMatchObject([{ text: READS_ONLY, action: 'careful' }]);
+  });
+});
+
+describe('a refusal read back after a relaunch', () => {
+  it('is still a refusal, and a tool keeps its name', () => {
+    const [, turn] = transcriptToTurns([{ role: 'user', text: 'go' }, { role: 'tool', tool_name: 'pack', content: '{"ok": true}' }, { role: 'tool', tool_name: 'dispatch', content: '{"status": "refused", "code": "gate_missing"}' }, { role: 'assistant', text: 'done' }] as never, 'x:');
+    expect(turn?.role === 'assistant' && turn.steps).toMatchObject([{ title: 'pack' }, { title: 'dispatch', kind: 'refused', why: 'This project has no gate command.' }]);
   });
 });
 
