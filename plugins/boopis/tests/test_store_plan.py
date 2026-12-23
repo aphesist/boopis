@@ -271,3 +271,13 @@ def test_an_engine_plugin_plan_is_the_governed_policy_and_the_consent(rt: Runtim
     with pytest.raises(StoreError) as caught:
         planner.build(rt, dangerous)
     assert caught.value.code == "hx.store.dangerous_verdict"
+
+
+def test_a_special_file_in_a_staged_folder_is_an_unsafe_archive(tmp_path: Path) -> None:
+    from boopis.store.stage import check_tree
+
+    root = write_tree(tmp_path / "s", plugin_files())
+    os.mkfifo(root / "commands" / "pipe")
+    with pytest.raises(StoreError) as caught:
+        check_tree(root)
+    assert caught.value.code == "hx.store.unsafe_archive"

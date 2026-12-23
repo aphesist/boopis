@@ -84,3 +84,18 @@ def test_run_shell_uses_the_platform_shell() -> None:
 def test_the_working_directory_is_honoured(tmp_path: Path) -> None:
     done = run_captured([PY, "-c", "import os; print(os.getcwd())"], cwd=tmp_path, timeout_s=20)
     assert Path(done.stdout.strip()).resolve() == tmp_path.resolve()
+
+
+def test_a_runtime_root_is_never_the_home_the_working_folder_or_anything_around_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from boopis.util.roots import vet_runtime_roots
+
+    home, work, tool = tmp_path / "home", tmp_path / "work" / "proj", tmp_path / "home" / "tools" / "py"
+    for folder in (home, work / "sub", tool):
+        folder.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("HOME", str(home))
+    link = tmp_path / "link"
+    link.symlink_to(home)
+    refused = ["/", "", str(home), str(tmp_path), str(link), str(work), str(work / "sub"), str(work.parent)]
+    assert vet_runtime_roots([*refused, str(tool), str(tool)], cwd=str(work)) == [str(tool)]

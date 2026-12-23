@@ -324,3 +324,21 @@ def test_project_id_depends_on_path_and_remote(tmp_path: Path) -> None:
     (a / ".git" / "config").write_text('[remote "origin"]\n\turl = git@example.com:x/y.git\n')
     assert project_id(a) != before
     assert project_id(a) == project_id(a)
+
+
+def test_a_trust_store_of_another_schema_trusts_nothing(home: Path, project: Path) -> None:
+    from boopis.config.trust import TrustStore, trust_file
+
+    store = TrustStore(home)
+    store.approve(project, "k", "i", "h")
+    assert store.is_trusted(project, "k", "i", "h")
+    doc = json.loads(trust_file(home).read_text())
+    trust_file(home).write_text(json.dumps(doc | {"schema_version": 99}))
+    assert not store.is_trusted(project, "k", "i", "h")
+
+
+def test_a_project_file_cannot_choose_to_run_the_gate_without_a_sandbox(home: Path, project: Path) -> None:
+    (project / ".hermes" / "boopis.yaml").write_text("x")
+    raw = {"schema_version": 1, "gate": {"command": "pytest", "allow_unsandboxed": True}}
+    read = load_project(project, home, yaml_load=lambda _text: raw)
+    assert read.trust == "invalid" and "allow_unsandboxed" in read.errors[0]

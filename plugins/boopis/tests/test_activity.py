@@ -197,3 +197,14 @@ def test_the_policy_answer_is_returned_untouched_and_a_failing_observer_never_re
     monkeypatch.setattr(activity, "observe", boom)
     assert wrapped(tool_name="read_file", session_id=SID) is None
     assert boopis._observed("pre_llm_call") is real, "a hook it does not watch is the plain callback"  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_pointer_of_another_user_is_not_followed(
+    host: tuple[socket.socket, Path, Ctx], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, root, _ = host
+    pointer = root / "boopis" / "activity.json"
+    assert activity._read_pointer(pointer) is not None
+    owner = os.getuid()
+    monkeypatch.setattr(os, "getuid", lambda: owner + 1)
+    assert activity._read_pointer(pointer) is None

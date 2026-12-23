@@ -389,3 +389,14 @@ def test_every_mod_event_the_calls_emit_fits_the_shared_contract(env: Env) -> No
     for name, payloads in seen.items():
         for payload in payloads:
             assert validate(payload, contract[name]) == [], (name, payload)
+
+
+def test_the_messages_a_mod_reads_are_redacted(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from boopis.compat import runtime as compat_runtime
+
+    snap = SimpleNamespace(history=[{"role": "user", "content": "the key is sk-1234"}])
+    monkeypatch.setattr(compat_runtime, "bridge", lambda: SimpleNamespace(existing=lambda _sid: snap))
+    monkeypatch.setattr(env.rt, "redact", lambda text: text.replace("sk-1234", "[REDACTED]"))
+    assert env.call("session.messages") == [{"role": "user", "content": "the key is [REDACTED]"}]

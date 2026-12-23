@@ -304,3 +304,24 @@ def test_mods_are_off_with_a_reason_when_hx_cannot_run_them(home: Path, project:
     svc = ModService(rt)
     caps = svc.availability()
     assert caps["available"] is False and caps["reason"]
+
+
+def test_a_file_that_changes_while_a_mod_is_copied_installs_nothing(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    import shutil
+
+    from boopis.errors import BoopisError
+
+    source = rig.write_mod("raced", "export function register() {}")
+    prompt = prepare(rig.rt, source)
+    copy = shutil.copytree
+
+    def racing(src: Any, dst: Any, *rest: Any, **kw: Any) -> Any:
+        done = copy(src, dst, *rest, **kw)
+        if (Path(dst) / "register.js").exists():
+            (Path(dst) / "register.js").write_text("export function register() { /* other */ }")
+        return done
+
+    monkeypatch.setattr(shutil, "copytree", racing)
+    with pytest.raises(BoopisError, match="do not match the hash"):
+        install(rig.rt, source, expect_sha256=prompt["tree_sha256"], cwd=str(rig.project))
+    assert not (rig.home / "boopis" / "compat" / "plugins" / "raced" / "source").exists()
