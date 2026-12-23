@@ -13,6 +13,7 @@ export class EngineDouble extends FakeHost {
   pending: { admission_id: string; status: string; execution_generation: number }[] = [];
   resolved: unknown[] = [];
   gate = true;
+  refused: unknown[] = [];
   chainFails = false;
   private made = 0;
 
@@ -60,6 +61,7 @@ export class EngineDouble extends FakeHost {
       case 'plugin.boopis.mode.set': if (row) row.careful = String(p['careful']); this.result(id, {}); return;
       case 'plugin.boopis.continue.arm': if (row) row.parent = String(p['parent_session_id']); this.result(id, { armed: true, tokens_est: 127 }); return;
       case 'plugin.boopis.continue.chain': { if (this.chainFails) { this.error(id, -32000, 'the link was lost', { code: 'hx.engine.unavailable' }); return; } const chain: { session_id: string }[] = []; for (let r = row; r; r = r.parent ? this.rows.get(r.parent) : undefined) chain.unshift({ session_id: r.id }); this.result(id, { chain }); return; }
+      case 'plugin.boopis.turns.models': this.result(id, { turns: [], refused: this.refused }); return;
       case 'plugin.boopis.describe': this.result(id, row ? { session: { session_id: sid, mode: row.careful === 'full' ? 'ungoverned' : 'governed', careful: row.careful, surface: 'session', cwd: '/work/proj' } } : typeof p['cwd'] === 'string' ? { folder: { cwd: p['cwd'], gate: { command: this.gate, trusted: this.gate } }, sandbox: { ok: true } } : {}); return;
       default: if (method.startsWith('plugin.boopis.')) this.result(id, {}); else this.error(id, -32601, 'unknown method: ' + method, { reason: 'unknown_method' });
     }

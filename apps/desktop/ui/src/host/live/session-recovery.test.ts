@@ -97,6 +97,16 @@ describe('the step of one session', () => {
     p.details.follow(b.id); await tick();
     expect(p.sessionControls?.launch.get().careful).toBe('auto_edits');
   });
+  it('a gate trusted while the window was away is seen when the person comes back', async () => {
+    engine.gate = false;
+    p = await live(engine);
+    const a = p.sessions.create(null);
+    p.details.follow(a.id); await tick();
+    expect(p.sessionControls?.capabilities.get().launch.careful.auto_edits.ok).toBe(false);
+    engine.gate = true;
+    window.dispatchEvent(new Event('focus')); await tick();
+    expect(p.sessionControls?.capabilities.get().launch.careful.auto_edits.ok).toBe(true);
+  });
   it('a default changed in Settings is what an untouched new session starts on', async () => {
     const a = p.sessions.create(null);
     p.details.follow(a.id); await tick();
@@ -119,6 +129,20 @@ describe('a session switched across the Full access line', () => {
     expect(rows()).toEqual(['a later one', 'which tools do you have']);
     expect(p.sessions.archived.get()).toEqual([]);
     expect(p.sessions.list.get().some((s) => s.id === id)).toBe(true);
+  });
+  it('says after a relaunch that a call before the switch was refused, and why', async () => {
+    const { gw } = await started('one', 'first answer');
+    expect(await p.sessionControls?.setCareful('full')).toBeNull();
+    const child = [...engine.rows.keys()].at(-1) as string;
+    (engine.rows.get(gw) as { messages: unknown[] }).messages = [{ role: 'user', text: 'one', row_id: 1 }, { role: 'tool', name: 'dispatch', tool_call_id: 'c1', row_id: 2 }, { role: 'assistant', text: 'first answer', row_id: 3 }];
+    engine.refused = [{ tool_call_id: 'c1', tool: 'dispatch', code: 'gate_missing' }];
+    Object.assign(engine.add('local-now', 'alone', 9000), { messages: [{ role: 'user', text: 'one', row_id: 1 }, { role: 'tool', name: 'dispatch', tool_call_id: 'c1', row_id: 2, content: '{"error": "it runs the governed cascade"}' }] });
+    p = await live(engine);
+    p.sessions.conversation(child); p.details.follow(child); await tick(30);
+    p.sessions.conversation('local-now'); await tick(30);
+    const alone = p.sessions.conversation('local-now').snapshot().turns.find((t) => t.role === 'assistant');
+    const turn = p.sessions.conversation(child).snapshot().turns.find((t) => t.role === 'assistant');
+    for (const t of [turn, alone]) expect(t?.role === 'assistant' && t.steps).toMatchObject([{ kind: 'refused', why: 'This project has no gate command.' }]);
   });
   it('is one thread after a relaunch too, and a second switch carries all of it', async () => {
     const { gw } = await started('one', 'first answer');

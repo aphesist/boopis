@@ -3,10 +3,11 @@ import type { Turn } from '../../data/types';
 import type { SessionListRow, TranscriptMessage } from '../../vendor/hermes-shared/gateway-contract.generated';
 import type { GatewayClient } from '../gateway';
 import { transcriptToTurns } from '../map';
-import { loadTurnBook } from './attribution';
+import { loadPast } from './attribution';
 import { isCut } from './interrupted';
 import { mutate } from './model-switch';
 import type { Fences } from './model-switch';
+import { textOf, typedText } from './stored-rows';
 import { isUnknownMethod } from './wire';
 
 const log = logger('live.thread');
@@ -38,10 +39,18 @@ async function earlierParts(client: GatewayClient, session: string): Promise<str
   }
 }
 
+export const withRefusals = (rows: readonly TranscriptMessage[], refused: ReadonlyMap<string, string>): TranscriptMessage[] => rows.map((r) => {
+  const code = r.role === 'tool' && r.tool_call_id ? refused.get(r.tool_call_id) : undefined;
+  return code === undefined ? r : { ...r, content: JSON.stringify({ status: 'refused', code }) };
+});
+
 export async function earlierTurns(client: GatewayClient, session: string, idPrefix: string): Promise<Turn[]> {
   const out: Turn[] = [];
   for (const [i, part] of (await earlierParts(client, session)).entries()) {
-    try { out.push(...transcriptToTurns(await rowsOf(client, part), idPrefix + 'p' + i + ':', await loadTurnBook(client, part))); }
+    try {
+      const rows = await rowsOf(client, part), { book, refused } = await loadPast(client, part);
+      out.push(...transcriptToTurns(withRefusals(rows, refused), idPrefix + 'p' + i + ':', book));
+    }
     catch (e) { if (gone(e)) throw e; log.warn('an earlier part of the thread could not be read', e); }
   }
   return out;
@@ -51,7 +60,7 @@ export async function spokenRows(client: GatewayClient, session: string): Promis
   const rows: TranscriptMessage[] = [];
   for (const part of [...(await earlierParts(client, session)), session]) rows.push(...(await rowsOf(client, part)));
   return rows.filter((r) => r.role === 'user' || r.role === 'assistant')
-    .map((r) => ({ role: r.role, text: r.text ?? (typeof r.content === 'string' ? r.content : '') })).filter((r) => r.text);
+    .map((r) => ({ role: r.role, text: r.role === 'user' ? typedText(r) ?? '' : textOf(r) })).filter((r) => r.text);
 }
 
 const CONTINUED = /^Continued in (local-[0-9a-f]+)$/;

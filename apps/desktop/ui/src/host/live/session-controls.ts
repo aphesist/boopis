@@ -278,7 +278,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
       if (effort && p.has('reasoning')) params['reasoning'] = effort;
       return { params };
     },
-    async prepare(uiId) { await knowPlugin(); await readFolder(deps.started(uiId) ? details.model(uiId).info?.cwd ?? null : launchOf(uiId).folder); },
+    async prepare(uiId) { await knowPlugin(); await readFolder(deps.started(uiId) ? details.model(uiId).info?.cwd ?? null : launchOf(uiId).folder, true); },
     modeParams(uiId, gw) {
       const step = startView(uiId).careful;
       return { session_id: gw, mode: step === 'full' ? 'ungoverned' : 'governed', careful: step, surface: 'session' };
@@ -295,16 +295,17 @@ export function createControls(deps: ControlsDeps): LiveControls {
       catch (e) { throw new Error('Nothing was sent, as another app set this session to approve everything: ' + reason(e), { cause: e }); }
     },
     refresh() {
-      const id = followed();
-      if (id !== lastFollowed) { if (lastFollowed && !launches.has(id) && !deps.started(id)) launchOf(id); lastFollowed = id; }
+      const id = followed(), moved = id !== lastFollowed;
+      if (moved) { if (lastFollowed && !launches.has(id) && !deps.started(id)) launchOf(id); lastFollowed = id; }
       const m = details.model(id);
-      void readFolder(deps.started(id) ? m.info?.cwd ?? null : launchOf(id).folder);
+      void readFolder(deps.started(id) ? m.info?.cwd ?? null : launchOf(id).folder, moved);
       publish();
     },
     async start() {
       await mendFolder();
       if (!(await askPlugin())) void track(knowPlugin());
       controls.refresh();
+      window.addEventListener('focus', () => { const id = followed(); void readFolder(deps.started(id) ? details.model(id).info?.cwd ?? null : launchOf(id).folder, true); });
     },
     async settled() { while (inflight.size) await Promise.allSettled([...inflight]); }
   };

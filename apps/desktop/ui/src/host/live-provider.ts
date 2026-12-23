@@ -26,7 +26,7 @@ import { READS_ONLY } from './live/capabilities';
 import { mutate, type ModelOverride } from './live/model-switch';
 import { notAttached, notSent } from './live/not-sent';
 import { restoreLaunch, settleLost } from './live/reattach';
-import { earlierTurns, foldThreads, newerThread, passName, spokenRows, withoutCuts } from './live/thread';
+import { earlierTurns, foldThreads, newerThread, passName, spokenRows, withRefusals, withoutCuts } from './live/thread';
 import { chooseAnotherModel, createFormsHost, hasHostDialogs, hostCancelSignin, hostSignin, tauriPickFolder } from './live/forms';
 import type { XSignin } from './live/forms';
 import { tauriConnectorActions, tauriConnectorsBridge } from './connectors-bridge'; import { connectorAdder, connectorState } from './connector-add';
@@ -57,7 +57,7 @@ import { stageAttachments, withRefs } from './live/attachments';
 import type { SecretsBridge } from './secrets';
 import type { GatewayClient, GatewayEvent } from './gateway';
 import type { RpcMethods } from '../vendor/hermes-shared/gateway-contract.generated';
-import { bindTurn, loadTurnBook } from './live/attribution';
+import { bindTurn, loadPast } from './live/attribution';
 import { createControls } from './live/session-controls';
 import type { LiveControls } from './live/session-controls';
 import { beforeOf, checkpointsFrom, headOf, keptByTurn, rewindLabel, rewindLines, undoesRewind, unsavedByTurn, unsavedFrom } from './live/checkpoints';
@@ -215,8 +215,8 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     details.onHandle(c.uiId, res);   /* its fences, for a model pick (`session.mutate`) */
     void modsHost.attach(c.uiId);   /* the mods already loaded in a resumed session */
     c.model = res.info.model && !isCouncilReport((res.info as { provider?: string }).provider, res.info.model) ? res.info.model : '';
-    const [before, book] = await Promise.all([earlierTurns(client, res.session_id, c.uiId + ':'), loadTurnBook(client, res.session_id)]);
-    const theirs = withoutCuts([...before, ...transcriptToTurns(res.messages, c.uiId + ':', book)]);   /* each past turn has its own recorded model, or none */
+    const [before, { book, refused }] = await Promise.all([earlierTurns(client, res.session_id, c.uiId + ':'), loadPast(client, res.session_id)]);
+    const theirs = withoutCuts([...before, ...transcriptToTurns(withRefusals(res.messages, refused), c.uiId + ':', book)]);   /* each past turn has its own recorded model, or none */
     const turns = again ? newerThread(c.turns, theirs, new Set(c.unsent.keys())) : theirs;
     if (turns) {
       const waiting = c.lines.filter((l) => l.kind === 'failed' && l.unsent !== undefined);
