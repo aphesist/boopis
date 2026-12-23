@@ -134,6 +134,14 @@ describe('the pointer to what is below', () => {
     card = new DOMRect(0, 100, 560, 200); end.grew(); frames();
     expect(below.el.outerHTML).toBe(was);
   });
+  it('is not judged in a view that is off screen: it stays as it was until the view is seen again', () => {
+    let on = false; sc.checkVisibility = () => on;
+    col.append(kit.askCard({ ask: 'Run it?', state: 'needs', answers: [] }));
+    card = new DOMRect(0, -400, 560, 200); end.grew(); frames();
+    expect(said()).toBeNull();
+    on = true; report(); frames();
+    expect(said()).toBe(WAITING);
+  });
   it('an answered card does not wait', () => {
     col.append(kit.askCard({ ask: 'Run it?', state: 'answered', receipt: 'approved' }));
     card = new DOMRect(0, -400, 560, 200); end.grew(); frames();

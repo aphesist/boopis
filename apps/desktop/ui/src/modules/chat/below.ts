@@ -23,6 +23,8 @@ export interface BelowOpts {
 
 const open = (c: Element): boolean => !c.matches('hx-card') || !/^(done|cancelled|expired|deferred)$/.test((c as Element & { state?: string }).state ?? '');
 
+const seen = (sc: HTMLElement): boolean => typeof sc.checkVisibility !== 'function' || sc.checkVisibility({ visibilityProperty: true });
+
 function waitingOut(sc: HTMLElement): { card: HTMLElement; up: boolean } | null {
   const cards = [...sc.querySelectorAll<HTMLElement>(WAITS)].filter(open);
   if (!cards.length) return null;
@@ -55,7 +57,7 @@ export function belowPointer(o: BelowOpts): Below {
     asked = true;
     read(() => {
       asked = false;
-      if (o.away?.()) return;
+      if (o.away?.() || (o.scroll.clientHeight && !seen(o.scroll))) return;
       const quiet = !!o.held?.() || !o.scroll.clientHeight, end = o.end().following() || fromEnd(o.scroll) <= 2;
       const next = quiet ? null : waitingOut(o.scroll);
       write(() => { out = next; if (end) { if (label !== null) label = null; o.reached?.(); } show(); });
