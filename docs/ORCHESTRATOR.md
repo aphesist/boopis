@@ -723,4 +723,38 @@ How this lead applies it:
 | 23 Dec, 06:0x | The film's reference, looked at by the lead on contact sheets (every 0.25 s): 3840 x 2160, 60 fps, 12.5 s, 750 frames. Seven beats: a macro open on one object, a headline with the object fanned, a pointer acting on a believable card, the press becoming a full-colour wipe and a tick, the tick becoming a counted field of dots, a burst into the pay-off line, and a diagonal wipe to the wordmark at rest. Every cut is a hand-off of one object, colour or motion. The boopis wordmark's two "o"s are solid rounded shapes, which is the natural home for two bots at the end. |
 | 23 Dec, 06:07 | A message from the previous lead's session, queued at 05:57: the owner's follow-up on rulings and on comments (recorded above as relayed). The wave 1 instruction auditors were told to add the rulings they think are wrong, not only the stale ones. A comment census (read-only) was started. The comment policy goes to the owner for his word before any sweep. |
 | 23 Dec, 06:1x | The branch inventory came back (Sonnet; read-only API calls; spot-checked by the lead on four branches and the tips). 150 remote branches. 104 are fully contained in `develop` or `main` (ahead 0), last commits 19 to 22 November. 11 more from late November (`w29/*`) are also ahead 0. 5 are not contained and older than 23 November: `w10/smoke-fix` 1 ahead, `w23/windows-installer-proof` 1, `w24/lab-first-run-shots` 1, `w24/store-windows` 1, `w27/trailer` 4. The API shows no pull request ever. `develop` is `5b9b9a0e` (the same tip as `w29/integrate`), `main` is one commit ahead of it. 11 releases, v0.1.0 to v0.1.10, all prereleases, 19 to 23 November. Deleting is the owner's decision: 115 candidates that lose nothing, 5 to look at first. |
+| 23 Dec, 06:2x | The model audit came back (read-only; eleven of its citations re-read by the lead, all true). See "Stream 3" below. |
+
+### Stream 3: what the model audit found (23 December)
+
+Sources it used: the `claude-api` skill's migration guide and audit guides, the Opus 5.6 post, the engine's public
+repository at the pinned tag and at its main branch, the subscription plugin at both pins, models.dev.
+
+- **On the Claude subscription, `opus` and `sonnet` are still 5.5, and an update of Claude Code does not change it.**
+  The bundled engine is v0.23.2 (`scripts/build-runtime.sh:54`); it pins the subscription plugin at 0.3.5, whose
+  table sends `opus` to `claude-opus-5-5`. boopis's own tables say the same
+  (`apps/shared/data/frontier-models.json:18,20`, `model-names.json:6,7`, copied to `plugins/boopis/data/`).
+- **No released engine has 5.6 support yet** (v1.0.6 to v1.0.8 read; the engine's main branch of 22 December has
+  it, with plugin 0.5.10). So the product's move to 5.6 waits for an engine release, and that release is a jump from
+  0.23 to 1.x that needs its own compatibility pass. Its size was not measured.
+- **The tables must move with the engine, not before:** changed early, the app says 5.6 while 5.5 runs.
+- From plugin 0.5.8 an alias follows the user's installed Claude Code (5.6 needs 2.1.354), so "one alias, one fixed
+  id" (`bots/model.rs:180`, `frontier.rs:110`, `model_names.rs:36`, `model-name.ts:126`) stops being true; the CLI
+  floors are literals in `claude.rs:111-121`.
+- On an API key the default is the literal `claude-opus-5-5` (`setup/providers.rs:75`, and the vendored
+  contraprova `interfaces.py:170`; a test holds them equal).
+- Already right by reading: Opus 5.6 counts as frontier (floor 5.5), its name is parsed from its id, the council
+  ranks by version, and the price list boopis reads has both models.
+- Can ship on today's engine: the setup sentence that says "Opus 5.5" as a literal (`providers.rs:810`); two worker
+  prompts that say "a stronger tier takes over", false on the default one-tier ladder (`prompt.py:41`,
+  `governance/handover.py:43`); three JSON schemas with keywords structured outputs do not support
+  (`bots/interview.py:41-64`, the reviewer's and the draft reader's `SCHEMA`); stale lines in `docs/CLI.md:166` and
+  `plugin.yaml:58`; effort labels per model. Six prompt rewrites were drafted; the rules reviewer and the tool
+  contracts stay as they are.
+- The engine's part, never patched here: `schema_enforcement_failed` is not handled in any engine version read,
+  main included; the refusal fallback is never requested. Both are requests to the engine's maintainers.
+- For the owner: (D1) the API-key default to Opus 5.6, knowing it needs 30-day data retention, with 5.5 as the way
+  out; (D2) whether Sonnet 5.6 may run governed work (no score for it here; recommended: no change); (D3) keep the
+  floor at Opus 5.5 (recommended); (D4) whether the newer plugin may run `claude update` on his users' machines
+  (recommended: off, offered on the card). Nine checks need a real account on his machine.
 
