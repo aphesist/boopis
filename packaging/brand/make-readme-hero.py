@@ -10,7 +10,7 @@ GitHub shows an SVG in a README through `<img>`: no JavaScript, no external font
 to what an image can run, CSS keyframes inside the file, and the wordmark is paths, never text.
 
 What is taken from the brand, and not drawn here:
-- The letters (b, p, i, s) are the paths of `design/v6/brand/logo/static/boopis-wordmark-{dark,light}-ink.svg`; the i's tittle
+- The letters (b, p, i, s) are the paths of `packaging/brand/logo/static/boopis-wordmark-{dark,light}-ink.svg`; the i's tittle
   is that path's second subpath. The only colour is the file's own `fill`, the logo's ink.
 - The eyes are that file's two oval paths (the o's own box, a superellipse of exponent 2.4), with the points thinned and the
   curve refitted (the file has 64 segments per eye; 16 are within a fraction of a unit of it).
@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-STATIC = ROOT / "design" / "v6" / "brand" / "logo" / "static"
+STATIC = ROOT / "packaging" / "brand" / "logo" / "static"
 OUT = ROOT / ".github" / "readme"
 
 # the viewBox: the wordmark's own box, with room for the hop (92 units at most) and the lean

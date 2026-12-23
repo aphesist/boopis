@@ -2,6 +2,8 @@
 
 How boopis reaches a terminal: the installers (`scripts/install.sh`, `scripts/install.ps1`), the Arch install script (`arch/boopis.install`) and the art they and the app's binary (`boopis --version`, `boopis doctor`) draw. Why the art is data with three renderers: ADR-0026. Also the macOS bundle's Info.plist and entitlements (`macos/`).
 
+The logo's rules and its static SVG files are in `brand/logo`, the app icons in `brand/icons`.
+
 The host's `brand.rs` is the reference renderer; `brand/render.awk` and `brand/render.ps1` must print the bytes in `brand/golden/`. `install.sh` and `install.ps1` carry the art between `>>> brand` markers, written by `scripts/embed-brand.sh`.
 
 `server/setup.sh` sets up a rented server over SSH (ADR-0070). The server checks its SHA-256 before it runs, and its standard output is one JSON line per stage and nothing else: the host parses it. The macOS app and `hx` use the hardened runtime and never the App Sandbox (`docs/RELEASING.md`, "macOS").

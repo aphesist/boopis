@@ -12,8 +12,8 @@ would write, which is how it stays true: it is made from the installer's own sou
   rectangles, so no font is involved and the pixels are exactly the blocks' pixels.
 - **The words** are `scripts/install.sh`'s: the step labels, the label width, the bar's width, the box's lines and how it is
   sized. The generator reads them from the script and stops when one is gone or changed, so the replay cannot drift from it.
-- **The colours** are the art file's palette (the ink, moss green for a check mark, terra for a warning) and the Graphite
-  preset's tokens (`design/v6/tokens.css`) for the window and its text. No other colour.
+- **The colours** are the art file's palette (the ink, moss green for a check mark, terra for a warning) and `WINDOW`'s greys
+  for the window and its text. No other colour.
 
 The release in the replay is a real one (see `RELEASE`): its tag, its AppImage's size and its SHA-256 from `SHA256SUMS`.
 Moving it to a newer release is changing those values and running this script again.
@@ -34,7 +34,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BRAND = ROOT / "packaging" / "brand"
 INSTALL_SH = ROOT / "scripts" / "install.sh"
-TOKENS = ROOT / "design" / "v6" / "tokens.css"
 OUT = ROOT / ".github" / "readme"
 
 # A real release: its tag, the AppImage's size in bytes (the release's asset list) and its line in SHA256SUMS.
@@ -47,6 +46,16 @@ RELEASE = {
 }
 COMMAND_URL = "https://raw.githubusercontent.com/aphesist/boopis/main/scripts/install.sh"
 
+WINDOW = {
+    "ground": "#0b0b0b",
+    "bar": "#1f1f1f",
+    "hairline": "#2a2a2a",
+    "text": "#e8e8e8",
+    "strong": "#ffffff",
+    "quiet": "#8f8f8f",
+    "faint": "#4a4a4a",
+}
+
 CW, CH = 8, 16  # a terminal cell in px; a pixel of the art is half a cell wide and half a cell tall
 COLS = 84
 PAD_X, TOP = 28, 44
@@ -54,12 +63,6 @@ LOOP = 20.0  # seconds
 HOLD_UNTIL = 18.0  # the finished screen stays until here, then fades
 
 QUADS = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█"  # the renderer's q[0..15]: bit 1 top-left, 2 top-right, 4 bottom-left, 8 bottom-right
-
-
-def token(name: str) -> str:
-    """A custom property of the Graphite preset."""
-    block = re.search(r'\[data-hx-preset="graphite"\]\s*\{(.*?)\n\}', TOKENS.read_text(encoding="utf-8"), re.S).group(1)
-    return re.search(r"--" + re.escape(name) + r":\s*(#[0-9a-fA-F]{6})", block).group(1).lower()
 
 
 # ------------------------------------------------------------------------------------------------------ the art ----
@@ -258,9 +261,9 @@ def build() -> str:
     art = art_text()
     pal = palette(art)
     words = installer_words()
-    bg_win, bg_bar = token("bg-1"), token("bg-3")
-    text, strong, dim, faint = token("text"), token("text-strong"), token("text-quiet"), token("text-faint")
-    hairline = token("bg-4")
+    bg_win, bg_bar = WINDOW["ground"], WINDOW["bar"]
+    text, strong, dim, faint = WINDOW["text"], WINDOW["strong"], WINDOW["quiet"], WINDOW["faint"]
+    hairline = WINDOW["hairline"]
     moss = pal["moss"]
     ink = strong  # the wordmark takes the terminal's own foreground: on this window, the lightest ink
     width = COLS * CW + 2 * PAD_X

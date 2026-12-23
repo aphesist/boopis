@@ -7,7 +7,7 @@ Writes `nsis-header.bmp` (150 x 57, the strip across the top of every installer 
 the welcome and finish pages) into `apps/desktop/src-tauri/icons/installer/`, which `bundle.windows.nsis` in
 `tauri.conf.json` points at. `--check` makes nothing and fails when a file there is not what this would write.
 
-Nothing here is drawn by hand. The shapes are `design/v6/brand/logo/static/boopis-wordmark-{dark,light}-ink.svg`, the
+Nothing here is drawn by hand. The shapes are `packaging/brand/logo/static/boopis-wordmark-{dark,light}-ink.svg`, the
 logo's static files (path data only: lines, quadratic and cubic curves), filled the way an SVG renderer fills them. The
 only colours are the logo's two inks, read from those files' `fill`: the dark ink `#0f0e0c` and the light ink `#ffffff`,
 which is also how the app icon is made (design-system section 12.1: a tile of one ink, the mark in the other).
@@ -30,7 +30,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
-STATIC = ROOT / "design" / "v6" / "brand" / "logo" / "static"
+STATIC = ROOT / "packaging" / "brand" / "logo" / "static"
 OUT = ROOT / "apps" / "desktop" / "src-tauri" / "icons" / "installer"
 SS = 8  # supersampling
 UNITS_PER_EM = 1000  # the logo's type size is 1000 units (a mark of width W has a type size of W / 1.156)
