@@ -48,6 +48,15 @@ for file in scripts/install.sh scripts/install.ps1 packaging/arch/boopis.install
   done
 done
 
+for f in "$root/packaging/brand/render.ps1" "$root/scripts/install.ps1"; do
+  if LC_ALL=C grep -q '[^[:print:][:space:]]' "$f"; then
+    echo "FAIL $(basename "$f") has a byte outside ASCII, which Windows PowerShell 5.1 misreads without a byte-order mark" >&2
+    fail=1
+  else
+    echo "ok   $(basename "$f") is ASCII"
+  fi
+done
+
 # ADR-0031: boopis is the product and its engine is invisible. What the installers print or write for a person (their
 # output, the menu entry, the package's description and install messages) never names the engine. Comments, and the
 # engine's licence file in the PKGBUILD (a legal notice), are not text a person reads in the app.
