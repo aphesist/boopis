@@ -276,7 +276,7 @@ impl Cli {
                     .flat_map(|c| c.env.iter().map(|(k, v)| (k, v))),
             )
             .env("HERMES_HOME", home)
-            .env(NO_LAZY_INSTALLS.0, NO_LAZY_INSTALLS.1)
+            .envs([NO_LAZY_INSTALLS, crate::claude::NO_SELF_UPDATE])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

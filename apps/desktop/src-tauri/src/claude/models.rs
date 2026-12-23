@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use serde::Deserialize;
 
-use super::{UPDATE_COMMAND, Version, parse_version, show};
+use super::{NO_SELF_UPDATE, UPDATE_COMMAND, Version, parse_version, show};
 
 const MODELS_JSON: &str = include_str!("../../../../shared/data/claude-models.json");
 
@@ -56,6 +56,10 @@ impl ApiKeyDefault {
     }
 }
 
+pub(crate) fn no_self_update() -> (String, String) {
+    (NO_SELF_UPDATE.0.to_owned(), NO_SELF_UPDATE.1.to_owned())
+}
+
 pub(crate) fn aliases() -> &'static [Alias] {
     &FILE.aliases
 }
@@ -102,6 +106,7 @@ pub(super) fn newer_models(aliases: &[Alias], version: Version) -> Option<String
 mod tests {
     use super::*;
     use crate::bots::model::{Reach, keeps_alias};
+    use crate::hermes::cli::Cli;
     use serde_json::json;
 
     const SUB: &str = crate::claude::PROVIDER_ID;
@@ -175,6 +180,31 @@ mod tests {
         }
         assert!(may_be("Opus[1m]", "claude-opus-5-5[1m]"));
         assert!(!may_be("claude-opus-5-5", "claude-opus-5-6"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn no_engine_child_may_update_claude_code_whatever_the_person_exported() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("fake-hermes");
+        std::fs::write(
+            &script,
+            "#!/bin/sh\necho \"${DISABLE_AUTOUPDATER:-unset}\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let limits = crate::config::Limits::default();
+        let exported = vec![(NO_SELF_UPDATE.0.to_owned(), "0".to_owned())];
+        for cli in [
+            Cli::new(&limits).isolated(),
+            Cli::new(&limits),
+            Cli::new(&limits).with_env(exported),
+        ] {
+            let wait = std::time::Duration::from_secs(10);
+            let out = cli.run(&script, dir.path(), &[], wait).await.unwrap();
+            assert_eq!(out.stdout.trim(), "1");
+        }
     }
 
     #[test]

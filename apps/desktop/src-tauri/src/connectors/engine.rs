@@ -23,8 +23,10 @@ use super::logins::{CLAUDE_PROGRAM, HERMES_PROGRAM, LoginTable};
 use super::ops::{Installed, McpOps, TestReport};
 use super::plan::{self, Request, Review};
 use super::{profile, validate};
+use crate::claude::models::no_self_update;
 use crate::config::Limits;
 use crate::error::{Error, Result};
+use crate::hermes::cli::NO_LAZY_INSTALLS;
 use crate::secrets::SecretStore;
 use crate::secrets::refs::{SOURCE, SecretRef};
 use crate::secrets::store::validate_value;
@@ -939,10 +941,8 @@ impl Engine {
                 bin.display().to_string(),
                 vec![
                     ("HERMES_HOME".to_owned(), home.display().to_string()),
-                    (
-                        crate::hermes::cli::NO_LAZY_INSTALLS.0.to_owned(),
-                        crate::hermes::cli::NO_LAZY_INSTALLS.1.to_owned(),
-                    ),
+                    (NO_LAZY_INSTALLS.0.to_owned(), NO_LAZY_INSTALLS.1.to_owned()),
+                    no_self_update(),
                 ],
             )
         } else if entry.program == CLAUDE_PROGRAM {
@@ -957,7 +957,7 @@ impl Engine {
                     ),
                 )
             })?;
-            (found.display().to_string(), Vec::new())
+            (found.display().to_string(), vec![no_self_update()])
         } else {
             (entry.program.clone(), Vec::new())
         };

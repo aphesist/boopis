@@ -109,6 +109,8 @@ pub type Version = (u32, u32, u32);
 /// The alias that is frontier but bills usage credits on a Pro plan: on the subscription ladder only when the user opts in.
 pub const FABLE: &str = "fable";
 
+pub(crate) const NO_SELF_UPDATE: (&str, &str) = ("DISABLE_AUTOUPDATER", "1");
+
 /// Where the CLI stands, in the words a person needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -696,7 +698,7 @@ pub fn child_env_from(vars: impl IntoIterator<Item = (String, String)>) -> HashM
         })
         .collect();
     for (k, v) in [
-        ("DISABLE_AUTOUPDATER", "1"),
+        NO_SELF_UPDATE,
         ("DISABLE_TELEMETRY", "1"),
         ("DISABLE_ERROR_REPORTING", "1"),
         ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"),
