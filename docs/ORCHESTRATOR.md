@@ -848,6 +848,30 @@ lead-decided sources") against his leave of 25 November and his message of 23 De
 where no board or decision covers what a person sees, build the nearest thing from kit parts, show it to him in
 batches, and count it undecided until he has seen it; only heavy matters wait.
 
+### Stream 2: where the light pass really stands (read by the lead, 23 December)
+
+From `docs/refactor/LEDGER.md` (137 rows, 90 not done):
+- Done: P0 (baseline), P1 (the checks: Q1 with red lists, the Q4 journeys in CI in report mode) and P2 (the
+  primitives: `flip`, `presence`, `drawer`, `dialogPresence`, `scrollFrame`, the layout scheduler, `morph`, the three
+  springs, the selected mark, the progress bar).
+- **Not done: P3, the area passes.** The rows that move each area onto the primitives are open: the shell
+  (L-shell-1 to 9: the panel toggle, the title pill that jumps, the bot pane's width, the column and composer moving
+  by width), the sidebar and tabs (L-sidebar-1 to 3), dialogs and the palette (L-dialogs-1 to 4), the chat (L-chat-2
+  to 4), the dock (L-dock-1, L-dock-3: it jumps 156 to 360 px on every mode change), rest (L-idle-1 to 5), motion
+  (L-motion-1, 4 to 9, 14), and the red lists themselves (L-code-42 to 53): in Chromium G2 (no snap) and R3 fail on
+  13 of 16 journeys, R10 on 11; on `webkit-cpu` G1 (frames) fails on 14.
+- So the owner's "smoother" is mostly this: the parts exist and the screens do not use them yet. From 9 to 17
+  December the work went to the feature track (the first run and the bots' chat).
+- The area passes come with a score already built: each journey's goals on Chromium and WebKitGTK, with red lists
+  that only shrink, `journey-ab.mjs` for interleaved before-and-after rounds, MOTION-SPEC for how each transition
+  should move, and the boards for how it looks at rest. That is the form the Opus 5.6 post asks for: the whole
+  problem, a way to score it, the steps left open.
+- Wave 3 is therefore the area passes, one builder per area owning its journeys to the end, primitives and motion
+  tokens frozen (a change to one goes through the lead), started as v6's retirement and the baseline land.
+- This machine has four cores and was at a load of 9 with five builders and the baseline. Frame goals measured
+  under that load mean little, so: structural goals (G2, R3, R4, R9, R10) locally, frames by interleaved A/B, and
+  the numbers of record from CI.
+
 ### Stream 1, the UI and host half: what the audit found (23 December)
 
 - `apps/desktop/AGENTS.md` (146,510 bytes): of 55 claims checked, 28 true and 27 stale or wrong (the sample leaned
@@ -954,4 +978,5 @@ In the scratch folder (`reports/film/TREATMENT.md`, `storyboard.png`, a 2.5 s pi
 | 23 Dec, 06:2x | The owner answered seven questions (recorded under "Owner decisions given in this session"). The UI and host instruction rewrite came back on `work/instructions-ui` (12 commits; `apps/desktop/AGENTS.md` 146,510 to 9,952 bytes; `REPASS.md`, `V6-LEFT.md`, `UI-CONTROLS.md`, `UI-LAB-FINDINGS.md` and `TERMS.md` gone; checked by the lead: identity, no attribution lines, the plan's section 4 untouched, `check-structure` exits 0). Its own correction: the first decisions list had missed seven rules of the old guide; they were added. Open from it: `docs/refactor/PLAN.md` section 3 ranks the kit above the boards while the new guide ranks the latest board first. Gates on HEAD so far, in this machine: commit identity, `sync-shared-data --check`, `check-structure`, knip (252 and 66 on the red list), jscpd (2 over 3%) and vulture (53) all exit 0; vulture 2.16 had to be installed. A low-priority build of the host's tests and clippy is running into a shared target folder. |
 | 23 Dec, 06:3x | The comment census came back and the policy was decided (above). Started on local branches, each in its own worktree: `work/retire-v6` (v6 out of the app, the lab, CI and the repository, and the desktop build's source maps), `work/models` (what can ship on today's engine, and the groundwork for the switch), `work/comments-check` (the checker, wired, with the four CI jobs made able to fail). The film's agent was redirected to a trailer of 34 to 38 s with a product movement in the middle. All builders were told to write no new comments. Shared `CARGO_TARGET_DIR` in the scratch folder for every builder. |
 | 23 Dec, 06:4x | The setup half of the instruction audit came back and is being applied on `work/instructions-setup`, on top of `work/instructions-ui`. The film's second storyboard (34.0 s, nine beats, each picture a frame of the working film) was looked at and accepted with three notes: the night as an eyelid closing over the frame, a bot made in the New bot popup, the room, the record counted to 17, "On the plans you already pay for." Gates on HEAD here: `tsc`, `copy:check`, `tokens:check`, `static-scan`, `cargo fmt` and clippy on the workspace exit 0; the host's tests are running. The pinned Playwright (1.63.0) launches the browser this machine has. The environment's setup script was run whole from the parent folder (8 s when all is present). |
+| 23 Dec, 06:4x | The comment checker came back on `work/comments-check` (3 commits; verified by the lead: 94 tests pass, it runs in 4 s, exits 2 when it cannot load its tokenizer, and the four CI jobs can now fail a run). Its red list: 38,370 banned lines in 1,976 of 2,047 files. Thin spots it named: a swap of one comment for another in a file passes (counts); 29 kept rustdoc comments cite an authority; three `HAZARD:` notes a file may be too few in `hx-sandbox`. Integrated on a local branch `integration` (its own worktree): the checker, the 12 commits of the UI and host instruction rewrite, and the lead's commit recording the owner's answers of today in `docs/refactor/` (Q-6 answered; a gap no longer waits; where the kit and a screen's latest board disagree the kit is fixed to the board). Rust gates on HEAD: `cargo fmt` and clippy exit 0; the host's tests 1,577 passed and 3 failed for a missing `ssh-keygen`; with `openssh-client` installed all three pass (added to the setup script, with `openssh-server`); `boopis-hostops` 28 passed. The full vitest and smoke runs on HEAD are in progress. |
 
