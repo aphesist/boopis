@@ -72,8 +72,19 @@ def check_items(home: Path) -> dict[str, dict[str, Any]]:
     return cast("dict[str, dict[str, Any]]", _read_strict(store_dir(home) / "records.json", "items"))
 
 
-def save_items(home: Path, items: dict[str, dict[str, Any]]) -> None:
-    _write(store_dir(home) / "records.json", "items", items)
+def save_items(home: Path, items: dict[str, dict[str, Any]], *, rebuilt: bool = False) -> None:
+    more = {"rebuilt": True} if rebuilt or items_rebuilt(home) else {}
+    _write(store_dir(home) / "records.json", "items", items, **more)
+
+
+def items_rebuilt(home: Path) -> bool:
+    try:
+        data = json.loads((store_dir(home) / "records.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return True
+    return not isinstance(data, dict) or cast("dict[str, Any]", data).get("rebuilt") is True
 
 
 def load_removed(home: Path) -> dict[str, dict[str, str]]:

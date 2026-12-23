@@ -19,7 +19,7 @@ import {
   errorCode, ENGINE_PLUGIN_NOTE, REMOTE_WORDS, isRemote, KIND_FILTERS, KIND_GROUP, KIND_LABEL, KIND_SHORT, STATE_WORDS, TIER_TIPS, TIER_WORDS, ageWords, byKind, countsWords, endWord, errorText, filterOf, goneWords, hostsWords, isFront, licenseWords, pinWords, plural,
   markRef, outOfDate, readingWords, reviewSpec, scanWords, sourceState, stateOf, takenDownWords
 } from './model';
-import { damagedNotice } from './damaged';
+import { damagedCard } from './damaged';
 import { projectSwitch } from './policy';
 import { keepFresh, readerFor } from './reading';
 import type { Reading } from './reading';
@@ -428,7 +428,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
     const blocks: Node[] = [];
     const killed = list.filter((r) => r.kill_listed);
     const unreadable = store.installedUnreadable.get();
-    if (unreadable) blocks.push(damagedNotice(store, async (words) => { await drawInstalled(); say(words); }, say));
+    if (unreadable) blocks.push(damagedCard(store, async (words) => { await drawInstalled(); say(words); }, say));
     const k0 = killed[0];
     if (killed.length === 1 && k0) {
       const n = make(kit.html.notice({ tone: 'owe', text: `${k0.title ?? k0.item_id} was taken down by its source.`, actions: [{ label: 'Remove', value: 'remove' }], attrs: { 'data-store-kill': '' } }));

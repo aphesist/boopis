@@ -73,13 +73,23 @@ describe('the store view', () => {
     expect(root.querySelector('[data-store-go="installed"]')?.textContent).toBe('Installed');
     view.show('installed'); await tick(20);
     const notice = root.querySelector('[data-store-damaged]');
-    expect(notice?.textContent).toContain('The list of what is installed cannot be read.');
+    expect(notice?.textContent).toContain('A rebuilt list misses engine plugins, older versions and unknown items.');
     expect(text(root)).not.toContain('Nothing installed yet');
-    expect(root.querySelector('[data-store-policy]')?.textContent).toContain('Your saved choice cannot be read, choose again.');
-    notice?.querySelector<HTMLElement>('[data-value="repair"]')?.click(); await tick(30);
+    expect(root.querySelector('[data-store-policy]')?.textContent).toContain('Saved choices were damaged, choose for this project.');
+    notice?.querySelector<HTMLElement>('[data-store-rebuild]')?.click(); await tick(30);
     expect(root.querySelector('[data-store-damaged]')).toBeNull();
     expect(root.querySelectorAll('[data-store-item-row]').length).toBe(2);
-    expect(text(root)).toContain('2 items listed again, engine plugins are not.');
+    expect(text(root)).toContain('2 items listed again.');
+  });
+  it('a damaged choice is kept off or allowed with one press, and is a switch again after it', async () => {
+    for (const [pick, on] of [['off', 'true'], ['allow', 'false']] as const) {
+      const { root, view, store } = mount({ damaged: true }, '~/w');
+      view.show('installed'); await tick(20);
+      expect(root.querySelector('[data-store-policy-switch]')).toBeNull();
+      root.querySelector<HTMLElement>('[data-policy-choice="' + pick + '"]')?.click(); await tick(20);
+      expect((await store.projectPolicy('~/w')).explicit).toBe(pick === 'off');
+      expect(root.querySelector('[data-store-policy-switch]')?.getAttribute('aria-checked')).toBe(on);
+    }
   });
   it('a removed item and an unpinned one cannot be installed', async () => {
     const { root, view } = mount();

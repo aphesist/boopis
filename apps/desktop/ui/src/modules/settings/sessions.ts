@@ -9,7 +9,7 @@ import { kit } from '@boopis/ui';
 import { data, CAREFUL, CAREFUL_STEPS, DEFAULT_CAREFUL } from '../../data';
 import type { CarefulStep, ProjectPolicy } from '../../data';
 import { KEYS, readJSON, writeJSON } from '../../core/settings';
-import { POLICY_LABEL, policyHint } from '../store/policy';
+import { choiceHTML, choiceOf, POLICY_LABEL, policyHint } from '../store/policy';
 import { fill, pageEl } from './page';
 import type { Page } from './page';
 import { openSelect, said, section, selectHTML, switchHTML } from './rows';
@@ -43,7 +43,7 @@ export function sessionsPage(): Page {
     if (scope === 'project' && project) {
       const pol = policy;
       fill(host, section('Engine plugins in ' + base(project), [typeof pol === 'object' && pol
-        ? { label: POLICY_LABEL, sub: policyHint(pol), control: switchHTML('policy', POLICY_LABEL, pol.effective) }
+        ? { label: POLICY_LABEL, sub: policyHint(pol), control: pol.unreadable ? choiceHTML() : switchHTML('policy', POLICY_LABEL, pol.effective) }
         : { label: POLICY_LABEL, sub: typeof pol === 'string' ? pol : 'Reading this project’s setting.' }], { 'data-part': 'project' }));
       return;
     }
@@ -52,7 +52,15 @@ export function sessionsPage(): Page {
       ? section('New sessions', [{ label: 'How careful', control: selectHTML('careful', 'How careful', CAREFUL[step].name) }], { 'data-part': 'new' })
       : kit.html.emptyState({ text: 'New sessions start from the Session tab.' }));
   }
+  const choose = (want: boolean): void => {
+    const p = project;
+    data().store.setProjectPolicy(p, want)
+      .then((n) => { policy = n; draw(); kit.notify(want ? 'Plugins and hooks are off for this project' : 'Plugins and hooks may run here once approved'); })
+      .catch((err: unknown) => { draw(); kit.notify(said(err)); });
+  };
   wrap.addEventListener('click', (e) => {
+    const choice = choiceOf(e);
+    if (choice !== null && project) { choose(choice); return; }
     const sel = (e.target as Element).closest<HTMLElement>('[data-select="careful"]');
     if (!sel) return;
     openSelect(sel, { label: 'How careful', heading: 'New sessions start', value: defaultCareful(), choices: CAREFUL_STEPS.map((s) => ({ value: s, label: CAREFUL[s].name, desc: CAREFUL[s].meaning })), onPick: (v) => { if (isStep(v)) { setDefaultCareful(v); draw(); } } });
@@ -60,10 +68,7 @@ export function sessionsPage(): Page {
   wrap.addEventListener('ui:change', (e) => {
     const t = e.target as HTMLElement;
     if (t.dataset['set'] !== 'policy' || !project) return;
-    const want = !!(e as CustomEvent<{ value: boolean }>).detail.value, p = project;
-    data().store.setProjectPolicy(p, want)
-      .then((n) => { policy = n; draw(); kit.notify(want ? 'Plugins and hooks are off for this project' : 'Plugins and hooks may run here once approved'); })
-      .catch((err: unknown) => { draw(); kit.notify(said(err)); });
+    choose(!!(e as CustomEvent<{ value: boolean }>).detail.value);
   });
   build();
   readPolicy();

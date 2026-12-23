@@ -228,7 +228,7 @@ export interface ReviewOpts {
   project?: string | null;
   verified?: string | null;
 }
-export const repairedWords = (r: StoreRepair): string => `${plural(r.restored.length, 'item')} listed again, engine plugins are not.`;
+export const repairedWords = (r: StoreRepair): string => `${plural(r.restored.length, 'item')} listed again${r.unknown.length ? `, ${String(r.unknown.length)} could not be` : ''}.`;
 const HOOKS_STOP = 'Any hooks stop now, the rest from the next session.';
 const mayHook = (kind: StoreKind): boolean => kind === 'plugin' || kind === 'mod';
 export const goneWords = (kind: StoreKind): string => mayHook(kind) ? HOOKS_STOP : 'Gone from the next session.';

@@ -360,7 +360,7 @@ def _refuse_if_blocked(rt: Runtime, found: analyse.Found, cwd: str) -> None:
     if "unreadable" in switch:
         raise StoreError(
             "hx.store.governed_refused",
-            "this project's choice about plugin hooks cannot be read; choose again, or install it for the bot only",
+            "this project has no readable choice about plugin hooks; choose first, or install it for the bot only",
             data={"cwd": cwd},
         )
     if switch["effective"]:
@@ -721,7 +721,7 @@ def repair(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None = 
         items[entry["receipt"]["item_id"]] = entry
     _take_down(items, records.load_removed(rt.home), enabler or make_enabler(rt.home))
     records.set_aside(records.store_dir(rt.home) / "records.json")
-    records.save_items(rt.home, items)
+    records.save_items(rt.home, items, rebuilt=True)
     return {"restored": sorted(items), "unknown": unknown}
 
 

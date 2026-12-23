@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fixtures from '../../../../../shared/data/store.fixtures.json';
 import type { InstallPlan, StoreItem, UpdateDiff } from '../../data';
-import { ageWords, byKind, countsWords, endWord, freshness, goneWords, hostsWords, markRef, needsWord, remoteUrl, reviewSpec, rowLine, sourceState, stateOf, takenDownWords, TIER_WORDS } from './model';
+import { ageWords, byKind, countsWords, endWord, freshness, goneWords, hostsWords, markRef, needsWord, remoteUrl, repairedWords, reviewSpec, rowLine, sourceState, stateOf, takenDownWords, TIER_WORDS } from './model';
 
 const FX = fixtures as unknown as { items: StoreItem[]; plans: InstallPlan[]; diffs: UpdateDiff[] };
 const plan = (id: string): InstallPlan => FX.plans.find((p) => p.item_id === id) as InstallPlan;
@@ -82,6 +82,10 @@ describe('the review card', () => {
     expect(reviewSpec(hooked, { update: change('added') }).effect, 'the installed version has no hook to stop').toBe('Takes effect in new sessions, not the 2 sessions running now.');
     expect(reviewSpec(p, { update: { ...d, changes: [] } }).effect).toBe('Takes effect in new sessions, not the 2 sessions running now.');
     expect(reviewSpec(hooked).effect).toBe('Takes effect in new sessions, not the 2 sessions running now.');
+  });
+  it('a rebuilt list says how many could not be listed', () => {
+    expect(repairedWords({ restored: ['a'], unknown: [] })).toBe('1 item listed again.');
+    expect(repairedWords({ restored: ['a', 'b'], unknown: ['c'] })).toBe('2 items listed again, 1 could not be.');
   });
   it('taking a plugin away says its hooks stop now', () => {
     expect(goneWords('plugin')).toBe('Any hooks stop now, the rest from the next session.');

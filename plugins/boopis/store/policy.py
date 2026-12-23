@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from ..config.trust import project_id
 from ..util.log import get_logger
 from . import records
+from .data import table
 
 if TYPE_CHECKING:
     from ..session import Runtime
@@ -27,6 +28,17 @@ def engine_enabled(name: str) -> bool | None:
         plugins = load_config_readonly().get("plugins", {})
         names = plugins.get("enabled", []) if isinstance(plugins, dict) else []
         return isinstance(names, list) and name in names
+    except Exception:  # noqa: BLE001 - outside the engine, or an unreadable config
+        return None
+
+
+def engine_names() -> frozenset[str] | None:
+    try:
+        from hermes_cli.config import load_config_readonly  # pyright: ignore[reportMissingImports]
+
+        plugins = load_config_readonly().get("plugins") or {}
+        names = plugins.get("enabled") or []
+        return frozenset(str(n) for n in names) if isinstance(names, list) else None
     except Exception:  # noqa: BLE001 - outside the engine, or an unreadable config
         return None
 
@@ -128,12 +140,28 @@ def session_refusal(rt: Runtime, cwd: str, *, governed: bool, enabled: EngineEna
     if not switch["effective"]:
         return None
     plugins = enabled_engine_plugins(rt.home, enabled)
+    if records.items_rebuilt(rt.home):
+        named = engine_names()
+        if named is None and not plugins:
+            return (
+                "hx.store.governed_refused: this project is governed, and which engine plugins this bot has on cannot "
+                "be read. Turn the project's switch off to allow them, then send the message again."
+            )
+        known = {str(r.get("slug")) for r in records.load_items(rt.home).values() if r.get("kind") != "engine-plugin"}
+        plugins += sorted(
+            (named or frozenset())
+            - _OWN
+            - set(table("limits")["carried_plugins"])
+            - known
+            - _placed(rt.home)
+            - set(plugins)
+        )
     if not plugins:
         return None
     if "unreadable" in switch:
         return (
-            "hx.store.governed_refused: this project's choice about engine plugins cannot be read, and this bot has "
-            f"{_names(plugins)} on. Choose again in Settings, Sessions, This project, or switch the plugin off for "
+            "hx.store.governed_refused: this project has no readable choice about engine plugins, and this bot has "
+            f"{_names(plugins)} on. Choose in Settings, Sessions, This project, or switch the plugin off for "
             "this bot, then send the message again."
         )
     return (
@@ -142,6 +170,11 @@ def session_refusal(rt: Runtime, cwd: str, *, governed: bool, enabled: EngineEna
         "sandbox where permission rules do not see it. Switch the plugin off for this bot, or turn the project's "
         "switch off, then send the message again."
     )
+
+
+def _placed(home: Path) -> set[str]:
+    plugins = home / "plugins"
+    return {p.parent.name for p in plugins.glob("*/.boopis-store")} if plugins.is_dir() else set()
 
 
 def _names(names: list[str]) -> str:

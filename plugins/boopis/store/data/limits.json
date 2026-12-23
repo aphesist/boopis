@@ -7,6 +7,7 @@
   "max_tree_bytes": 67108864,
   "max_script_bytes": 1048576,
   "description_context_chars_per_token": 4,
+  "carried_plugins": ["claude-subscription-directsdk-experimental", "github-copilot", "grok-acp", "antigravity-agy"],
   "findings_shown": 20,
   "enable_timeout_s": 180
 }

@@ -1,14 +1,17 @@
 import { kit } from '@boopis/ui';
-import type { StoreProvider, StoreRepair } from '../../data';
+import type { StoreProvider } from '../../data';
 import { errorText, repairedWords } from './model';
 
-export function damagedNotice(store: Pick<StoreProvider, 'repairInstalled'>, done: (words: string) => Promise<void> | void, failed: (words: string) => void): HTMLElement {
+export function damagedCard(store: Pick<StoreProvider, 'repairInstalled'>, done: (words: string) => Promise<void> | void, failed: (words: string) => void): HTMLElement {
   const host = document.createElement('div');
-  host.innerHTML = kit.html.notice({ tone: 'owe', text: 'The list of what is installed cannot be read.', actions: [{ label: 'Rebuild it', value: 'repair' }], attrs: { 'data-store-damaged': '' } });
-  const notice = host.firstElementChild as HTMLElement;
+  host.dataset['storeDamaged'] = '';
+  host.innerHTML = kit.html.card({ variant: 'settings', rows: [{
+    label: 'The list of what is installed cannot be read', sub: 'A rebuilt list misses engine plugins, older versions and unknown items.',
+    control: kit.html.button({ label: 'Rebuild it', size: 28, attrs: { 'data-store-rebuild': '' } })
+  }] });
   kit.wire(host);
-  notice.querySelector('[data-value="repair"]')?.addEventListener('click', () => {
-    store.repairInstalled().then((r: StoreRepair) => done(repairedWords(r))).catch((e: unknown) => { failed(errorText(e)); });
+  host.querySelector('[data-store-rebuild]')?.addEventListener('click', () => {
+    store.repairInstalled().then((r) => done(repairedWords(r))).catch((e: unknown) => { failed(errorText(e)); });
   });
-  return notice;
+  return host;
 }

@@ -645,7 +645,7 @@ def test_nothing_says_the_project_turns_plugins_off_when_its_choice_cannot_be_re
     monkeypatch.setattr(policy, "enabled_engine_plugins", lambda *_a: ["metrics"])
     refused = policy.session_refusal(rt, str(project), governed=True)
     for text in (str(caught.value), refused or ""):
-        assert "cannot be read" in text and "turned off" not in text and "turns" not in text
+        assert "no readable choice" in text and "turned off" not in text and "turns" not in text
     policy.set_block(rt, str(project), True)
     assert "turned off" in (policy.session_refusal(rt, str(project), governed=True) or "")
 
@@ -702,3 +702,37 @@ def test_a_repair_of_a_list_that_can_be_read_changes_nothing(rt: Runtime, tmp_pa
     before = path.read_bytes()
     assert install.repair(rt, {}) == {"restored": [], "unknown": []}
     assert path.read_bytes() == before
+
+
+def test_a_governed_session_is_refused_while_nobody_can_say_which_engine_plugins_are_on(
+    rt: Runtime, tmp_path: Path, enabler: FakeEnabler, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = tmp_path / "proj"
+    project.mkdir()
+    on = {"boopis", "grok-acp", "lint-kit", "example-metrics"}
+    monkeypatch.setattr(policy, "engine_enabled", lambda name: name in on)
+    monkeypatch.setattr(policy, "engine_names", lambda: frozenset(on))
+    install_it(rt, stage(tmp_path), enabler)
+    engine.PREPARED.clear()
+    params = engine_params(engine=ENGINE)
+    reported = {"name": "example-metrics", "version": "1.4.0", "path": "/x", "enabled": True}
+    install.confirm(rt, confirm_params(planner.build(rt, params)[0], {**params, "engine": reported}))
+
+    def refused() -> str:
+        return policy.session_refusal(rt, str(project), governed=True) or ""
+
+    assert "the engine plugin example-metrics on" in refused()
+    path = records.store_dir(rt.home) / "records.json"
+    path.write_text("{bad")
+    assert "the engine plugin example-metrics on" in refused(), "the list is damaged"
+    install.repair(rt, {}, enabler=enabler)
+    assert "the engine plugin example-metrics on" in refused(), "the list was rebuilt without it"
+    install.set_enabled(rt, {"item_id": ITEM, "enabled": False}, enabler=enabler)
+    assert "example-metrics" in refused(), "and written again since"
+    monkeypatch.setattr(policy, "engine_names", lambda: None)
+    assert "cannot be read" in refused() and "engine plugins" in refused()
+    monkeypatch.setattr(policy, "engine_names", lambda: frozenset(on - {"example-metrics"}))
+    assert refused() == ""
+    policy.set_block(rt, str(project), False)
+    monkeypatch.setattr(policy, "engine_names", lambda: None)
+    assert refused() == "", "the person allows engine plugins here"
