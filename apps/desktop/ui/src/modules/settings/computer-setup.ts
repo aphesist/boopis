@@ -97,7 +97,7 @@ export function openAddServer(src: PlacesSource, again?: { place: Place; step: '
   };
   /** one connect: the answer says what is next */
   const connect = (b: HTMLButtonElement, from: ServerStep, opts?: { password?: string; keyFile?: string }): void => {
-    b.disabled = true;
+    kit.setBusy(b, true);
     src.connect(vals.address ?? '', opts).then((r) => {
       id = r.id;
       delete vals.error;
@@ -121,7 +121,7 @@ export function openAddServer(src: PlacesSource, again?: { place: Place; step: '
     if (label === 'Back') { if (again) close(); else { delete vals.error; vals.file = false; draw('address'); } return; }
     if (step === 'address') {
       vals.address = (input('address')?.value ?? '').trim(); vals.name = nameOf(vals.address);
-      if (vals.address) { vals.file = false; connect(b, step); }
+      if (vals.address) { vals.file = false; connect(b, step); } else { vals.error = 'Type its address.'; draw('address'); }
     } else if (step === 'failed') connect(b, step);
     else if (step === 'password') {
       const pw = input('password'), file = input('keyfile'), password = pw?.value ?? '', keyFile = file?.value.trim() ?? '';
@@ -129,7 +129,7 @@ export function openAddServer(src: PlacesSource, again?: { place: Place; step: '
       if (pw) pw.value = '';
       if (vals.file) { vals.keyFile = keyFile; if (keyFile) connect(b, step, { keyFile }); } else if (password) connect(b, step, { password });
     } else if (again) {
-      b.disabled = true;
+      kit.setBusy(b, true);
       src.installPlugin(again.place.id).then(close, (err: unknown) => { kit.notify(said(err)); close(); });
     }
   });

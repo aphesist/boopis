@@ -62,7 +62,7 @@ export const contract = defineContract<DialogOpts>({
     '--fs-l', '--fs-s', '--gap-hair', '--hl', '--hover', '--icon', '--lh-l', '--lh-s', '--pad-dialog', '--pad-nav-x', '--r-card',
     '--r-dialog', '--r-nav', '--row-h', '--scrim', '--set-nav-w', '--shadow-modal', '--sp-1', '--sp-2', '--sp-3', '--sp-4',
     '--sp-5', '--sp-6', '--sp-7', '--spec-strong', '--text', '--text-strong', '--text-dim', '--wide-h', '--wide-head', '--pad-chrome', '--pad-wide',
-    '--dur-motion', '--ease-motion', '--dur-dip'
+    '--dur-motion', '--ease-motion', '--dur-dip', '--sans'
   ],
   a11y: 'role="dialog", aria-modal; a form or wide dialog is named by its title, a large dialog by `title`. Its close is an IconButton with esc. In a native dialog element opened by kit.dialogPresence, Esc runs the same exit, and focus moves as showModal() and close() move it.',
   boards: ['14-settings', 'S39-settings-sessions', '15-store']

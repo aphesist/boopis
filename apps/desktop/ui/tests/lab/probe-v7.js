@@ -344,6 +344,13 @@
           const boxes = items.map((c) => c.getBoundingClientRect());
           const lo = Math.min(...boxes.map((x) => x.left)), hi = Math.max(...boxes.map((x) => x.right));
           const label = b.querySelector('.k7-btn__label') || items[0], lb = label.getBoundingClientRect();
+          const ring = b.hasAttribute('data-busy') && !items.some((c) => c.matches('.k7-ic')) ? getComputedStyle(label, '::before') : null;
+          const lead = ring ? (px(ring.width) + px(ring.right) - px(getComputedStyle(label).width)) * z : 0;
+          if (ring) {
+            const l = lo - lead - r.left, e = r.right - hi;
+            if (Math.abs(l - e) > 1.5 || l < padL / 4) add('button.rule', b, `busy, its ring and label stand ${r1(l)}px from the left edge and ${r1(e)}px from the right`);
+            continue;
+          }
           const need = hi - lo + padL + padR;
           if (need > r.width + 0.5 || b.scrollWidth > b.clientWidth + 1) add('button.rule', b, `the button is ${r1(Math.max(need - r.width, b.scrollWidth - b.clientWidth))}px narrower than its label plus its padding`);
           else if (lo < r.left + padL - 0.5 || hi > r.right - padR + 0.5) add('button.rule', b, `the label stands ${r1(lo - r.left)}px from the left edge and ${r1(r.right - hi)}px from the right, inside a padding of ${r1(padL)}px`);

@@ -25,9 +25,9 @@ function askMove(src: PlacesSource, from: Place, to: Place, n: number): () => vo
   layer.draw(kit.wire(Object.assign(document.createElement('div'), { innerHTML: moveDialog(n, name(from), name(to)) }).firstElementChild as HTMLElement));
   layer.el.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('.k7-dialog__foot .k7-btn');
-    if (!b || b.disabled) return;
+    if (!b || b.getAttribute('aria-disabled') === 'true') return;
     if (!(b.textContent ?? '').trim().startsWith('Move')) { close(); return; }
-    b.disabled = true;
+    kit.setBusy(b, true);
     src.moveBots(from.id, to.id).then(close, (err: unknown) => { kit.notify(said(err)); close(); });
   });
   return close;

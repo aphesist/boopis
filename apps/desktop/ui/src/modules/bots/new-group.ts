@@ -104,11 +104,12 @@ function build(editId: string | null): void {
     ke.preventDefault(); list[Math.min(list.length - 1, Math.max(0, n))]?.focus();
   });
   go.addEventListener('click', () => {
-    go.disabled = true; err.hidden = true;
+    if (go.getAttribute('aria-disabled') === 'true') return;
+    kit.setBusy(go, true); err.hidden = true;
     const bots = [...picked];
     const done = old ? src.setMembers(old.id, bots) : src.create({ name: nameIn.value, bots });
     done.then((g) => { openGroup(g.id); })
-      .catch((e: unknown) => { err.textContent = 'It was not made: ' + sentence(e); err.hidden = false; paint(); });
+      .catch((e: unknown) => { err.textContent = 'It was not made: ' + sentence(e); err.hidden = false; kit.setBusy(go, false); paint(); });
   });
   nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) { e.preventDefault(); go.click(); } });
   pane.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); leave(editId); } });

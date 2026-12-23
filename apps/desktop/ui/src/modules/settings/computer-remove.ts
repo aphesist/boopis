@@ -20,9 +20,9 @@ export function askRemove(src: PlacesSource, p: Place, done: () => void): () => 
   layer.draw(kit.wire(Object.assign(document.createElement('div'), { innerHTML: removeDialog(p) }).firstElementChild as HTMLElement));
   layer.el.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('.k7-dialog__foot .k7-btn');
-    if (!b || b.disabled) return;
+    if (!b || b.getAttribute('aria-disabled') === 'true') return;
     if ((b.textContent ?? '').trim() !== 'Remove') { close(); return; }
-    b.disabled = true;
+    kit.setBusy(b, true);
     src.remove(p.id, p.bots.length > 0).then((reached) => {
       if (!reached) kit.notify(p.label + ' was removed, but it couldn\'t be reached to undo boopis\'s changes.');
     }, (err: unknown) => { kit.notify(said(err)); }).finally(() => { close(); done(); });

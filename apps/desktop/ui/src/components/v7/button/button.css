@@ -17,13 +17,13 @@
 .k7-btn[data-variant="ghost"] { background: transparent; box-shadow: none; color: var(--text-dim); }
 .k7-btn[data-variant="danger"] { background: var(--red); color: var(--on-danger); box-shadow: none; }
 @media (hover: hover) and (pointer: fine) {
-  .k7-btn:not(:disabled):hover { transition-duration: var(--dur-1); background: var(--bg-4); }
-  .k7-btn[data-variant="primary"]:not(:disabled):hover { background: var(--selected-hover); }
-  .k7-btn:is([data-variant="tint"], [data-variant="ghost"]):not(:disabled):hover { background: var(--hover); }
-  .k7-btn[data-variant="ghost"]:not(:disabled):hover { color: var(--text); }
-  .k7-btn[data-variant="danger"]:not(:disabled):hover { background: var(--red); }
+  .k7-btn:not(:disabled, [aria-disabled="true"]):hover { transition-duration: var(--dur-1); background: var(--bg-4); }
+  .k7-btn[data-variant="primary"]:not(:disabled, [aria-disabled="true"]):hover { background: var(--selected-hover); }
+  .k7-btn:is([data-variant="tint"], [data-variant="ghost"]):not(:disabled, [aria-disabled="true"]):hover { background: var(--hover); }
+  .k7-btn[data-variant="ghost"]:not(:disabled, [aria-disabled="true"]):hover { color: var(--text); }
+  .k7-btn[data-variant="danger"]:not(:disabled, [aria-disabled="true"]):hover { background: var(--red); }
 }
-.k7-btn:not(:disabled):active { transform: scale(.96); }
+.k7-btn:not(:disabled, [aria-disabled="true"]):active { transform: scale(.96); }
 /* a control set into a container's corner, or the anchor of an open menu, presses in colour only: a scale would break its equal
    insets (R-corner-10) or move the menu off its anchor (R-float-1). An owner question: 9.2 says every press scales */
 :is(.k7-block, .k7-notice, .k7-sys, .k7-composer, .k7-queue, [data-kit~="Dock"], .k7-menu__foot) :is(.k7-btn, .k7-chip, .k7-ib):active, :is(.k7-btn, .k7-chip, .k7-ib, .k7-sel)[aria-expanded="true"]:active { transform: none; }
@@ -41,17 +41,19 @@
 [data-holding] > .k7-btn__sweep { transform: scaleX(1); transition: transform var(--dur-hold) linear; }
 [data-held] > .k7-btn__sweep { transform: scaleX(1); transition: none; }
 .k7-btn[data-variant="primary"] > .k7-btn__sweep { opacity: var(--hold-a-on); }
-/* busy (owner test 1, 18): the label stays for its width and goes invisible; a ring spins on the button's middle. Reduced motion: the ring
-   stands still and breathes instead */
-.k7-btn[data-busy] { cursor: progress; }
-.k7-btn[data-busy] > :not(.k7-btn__sweep) { opacity: 0; }
-.k7-btn[data-busy]::after {
-  content: ''; position: absolute; inset: 0; margin: auto; width: var(--icon-s); height: var(--icon-s); box-sizing: border-box; border-radius: var(--r-pill);
+.k7-btn[data-busy] { --busy-ring: calc(var(--pad-btn) - var(--gap-hair)); --busy-gap: var(--sp-1); --busy-shift: calc((var(--busy-ring) + var(--busy-gap)) / 2); cursor: progress; }
+.k7-btn[data-busy][data-size="32"] { --busy-ring: calc(var(--pad-btn-card) - var(--gap-hair)); }
+.k7-btn[data-busy][data-size="28"] { --busy-ring: calc(var(--pad-btn-s) - var(--gap-hair)); }
+.k7-btn[data-busy]:has(> .k7-ic:not(.k7-btn__end)) { --busy-ring: var(--icon-s); --busy-gap: var(--gap-s); --busy-shift: 0px; }
+.k7-btn[data-busy] > .k7-ic:not(.k7-btn__end) { visibility: hidden; }
+.k7-btn[data-busy] > .k7-btn__label { left: var(--busy-shift); }
+.k7-btn[data-busy] > .k7-btn__label::before {
+  content: ''; position: absolute; top: 0; bottom: 0; right: calc(100% + var(--busy-gap)); margin-block: auto; width: var(--busy-ring); height: var(--busy-ring); box-sizing: border-box; border-radius: var(--r-pill);
   border: var(--focus-w) solid currentColor; border-right-color: transparent; animation: k7-btn-spin var(--dur-spin) linear infinite;
 }
 @keyframes k7-btn-spin { to { transform: rotate(1turn); } }
 @keyframes k7-btn-breathe { 50% { opacity: .45; } }
-@media (prefers-reduced-motion: reduce) { .k7-btn[data-busy]::after { animation: k7-btn-breathe var(--dur-breathe) var(--ease-io) infinite; } }
+@media (prefers-reduced-motion: reduce) { .k7-btn[data-busy] > .k7-btn__label::before { animation: k7-btn-breathe var(--dur-breathe) var(--ease-io) infinite; } }
 /* Actions (RULES.md section 8): the buttons that stand together are equal columns, each as wide as the longest label needs (a Button never
    shrinks below its label and padding, so the tracks cannot squeeze one); too narrow for the row, behaviour.ts stacks them at one width */
 .k7-acts { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: center; justify-items: stretch; gap: var(--sp-2); max-width: 100%; min-width: 0; }

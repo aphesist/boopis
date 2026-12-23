@@ -10,5 +10,4 @@
 
 /* a Button that cannot be taken now and says why in its Tooltip (6e: a rewind where it cannot run): drawn as a disabled one, still
    hovered and focused so its Tooltip shows (a `disabled` control gets no pointer events) */
-.k7-btn[aria-disabled="true"] { background: var(--selected-off); color: var(--icon-off); box-shadow: none; cursor: default; }
-.k7-btn[aria-disabled="true"]:active { transform: none; }
+.k7-btn[aria-disabled="true"]:not([data-busy]) { background: var(--selected-off); color: var(--icon-off); box-shadow: none; cursor: default; }

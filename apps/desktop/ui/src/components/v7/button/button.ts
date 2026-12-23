@@ -15,11 +15,8 @@ export interface ButtonOpts {
   hold?: U<boolean>; /** a glyph after the words: where pressing it goes (board 15's "3 installed" with its chevron) */ iconEnd?: U<string>; tip?: U<string>; keys?: U<string>; type?: U<'button' | 'submit'>; attrs?: U<Attrs>;
   /** split: the menu half's accessible name */
   menuLabel?: U<string>;
-  /** working on it: a spinner over the label, which keeps its width (aria-busy); it cannot be pressed meanwhile (owner test 1, 18) */
   busy?: U<boolean>;
 }
-/** put a Button into its busy state or take it out (a press that waits on the engine): the spinner over the label, aria-busy and
-    aria-disabled, so it keeps the focus and its width, and a second press does nothing */
 export function setBusy(b: HTMLElement, on: boolean): void {
   b.toggleAttribute('data-busy', on);
   if (on) { b.setAttribute('aria-busy', 'true'); b.setAttribute('aria-disabled', 'true'); } else { b.removeAttribute('aria-busy'); b.removeAttribute('aria-disabled'); }
@@ -66,7 +63,7 @@ export const contract = defineContract<ButtonOpts>({
     type: 'button (the default) or submit',
     attrs: 'extra attributes on its root: the app\'s handles (an id, data-*, aria-*)',
     menuLabel: 'split: the menu half\'s accessible name',
-    busy: 'working on it: a spinner over the label (aria-busy); setBusy(button, on) turns it on and off'
+    busy: 'working on it: a ring turns before the label, which stays readable (aria-busy); setBusy(button, on) turns it on and off'
   },
   events: ['ui:commit'],
   states: [
@@ -78,7 +75,7 @@ export const contract = defineContract<ButtonOpts>({
     '--bg-3', '--bg-4', '--ctl', '--ctl-card', '--ctl-s', '--dur-1', '--dur-breathe', '--dur-hold', '--dur-spin', '--ease-io', '--focus-w', '--hold-a', '--hold-a-on', '--icon-s', '--dur-out', '--ease-out',
     '--ease-sharp', '--fill-2', '--fs-m', '--fs-s', '--gap-hair', '--gap-s', '--hl', '--hover', '--icon-off', '--line',
     '--on-danger', '--pad-btn', '--pad-btn-card', '--pad-btn-s', '--r-pill', '--red', '--selected', '--selected-hover',
-    '--selected-off', '--sp-2', '--text', '--text-dim', '--text-on-light', '--track'
+    '--selected-off', '--sp-1', '--sp-2', '--text', '--text-dim', '--text-on-light', '--track'
   ],
   a11y: 'A native <button>, named by its words. A hold is pressed and held, or Space held, for 1 s; from the keyboard Enter twice confirms too (the first press says "Press again to confirm" for 4 s). The split half is its own button with aria-haspopup="menu".',
   boards: [

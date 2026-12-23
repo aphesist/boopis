@@ -60,7 +60,7 @@ export function openPair(src: PlacesSource, inline = false): (() => void) & { ot
       vals.address = address; vals.name = ui.read('name').trim() || address;
       if (address) go(address);
     } else if (step === 'code-here' && label === 'They match') {
-      b.disabled = true;
+      kit.setBusy(b, true);
       void src.pairing('yes').catch((e: unknown) => { kit.notify(said(e)); });
     }
   }, inline);
@@ -111,7 +111,7 @@ export function openLend(src: PlacesSource, done: () => void): () => void {
     if (label === 'Cancel') { void src.lend('close').catch(() => undefined); ui.close(); done(); return; }
     if (step === 'lend') {
       if (label !== 'Yes, lend it') { ui.close(); done(); return; }
-      b.disabled = true; asked = true;
+      kit.setBusy(b, true); asked = true;
       src.lend('open', undefined, ui.on('data-pair-docker')).then((s) => { show(s); ui.draw('code-there'); watch(); }, (e: unknown) => { kit.notify(said(e)); ui.close(); done(); });
     } else if (label === 'They match') {
       void src.lend('yes', vals.code).catch((e: unknown) => { kit.notify(said(e)); });

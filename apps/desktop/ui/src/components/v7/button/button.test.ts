@@ -152,9 +152,32 @@ describe('contract: the press (owner Q-9 A2, 4 Dec): Button, Chip, IconButton, T
     for (const [file, cls, scale] of [['button/button.css', 'k7-btn', '.96'], ['chip/chip.css', 'k7-chip', '.96'], ['icon-button/icon-button.css', 'k7-ib', '.96'], ['tiles/tiles.css', 'k7-tiles__lab', '.98']] as const) {
       const css = readFileSync(join(__dirname, '..', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
       expect(css, file).toMatch(new RegExp('\\.' + cls + ' \\{[^}]*transform var\\(--dur-1\\) var\\(--ease-sharp\\)'));
-      expect(css, file).toMatch(new RegExp('\\.' + cls + '(:not\\(:disabled\\))?:active \\{ transform: scale\\(' + scale.replace('.', '\\.') + '\\); \\}'));
+      expect(css, file).toMatch(new RegExp('\\.' + cls + '(:not\\(:disabled(, \\[aria-disabled="true"\\])?\\))?:active \\{ transform: scale\\(' + scale.replace('.', '\\.') + '\\); \\}'));
       expect(css, file).not.toContain('--dur-press');
       for (const m of css.matchAll(new RegExp('\\.' + cls + '[^{,]*:hover[^{]*\\{([^}]*)\\}', 'g'))) expect(m[1] ?? '', file + ' hover').not.toMatch(/transition-duration: (?!var\(--dur-1\))/);
     }
+  });
+});
+
+describe('story: a busy Button', () => {
+  const css = ['../button/button.css', '../swatches/swatches.css'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: (m[1] ?? '').trim(), body: m[2] ?? '' }));
+  it('keeps its words and its own colours: no rule for what cannot be pressed greys it, and none hides its label', () => {
+    const grey = rules.filter((r) => /\.k7-btn[^,]*\[aria-disabled="true"\]/.test(r.sel) && !/:not\(:disabled, \[aria-disabled/.test(r.sel) && /(^|[; ])color:|background:/.test(r.body));
+    expect(grey.filter((r) => !r.sel.includes(':not([data-busy])')).map((r) => r.sel)).toEqual([]);
+    expect(rules.filter((r) => r.sel.includes('[data-busy]') && /opacity:\s*0\b/.test(r.body)).map((r) => r.sel)).toEqual([]);
+    expect(css).toContain('border: var(--focus-w) solid currentColor');
+  });
+  it('one that cannot be pressed does not light up under the pointer', () => {
+    const hover = rules.filter((r) => /\.k7-btn/.test(r.sel) && r.sel.includes(':hover'));
+    expect(hover.length).toBeGreaterThan(3);
+    expect(hover.filter((r) => !r.sel.includes('[aria-disabled="true"]')).map((r) => r.sel)).toEqual([]);
+  });
+  it('says so to a screen reader, and is itself again after', () => {
+    const b = kit.button({ label: 'Create' });
+    kit.setBusy(b, true);
+    expect([b.getAttribute('aria-busy'), b.getAttribute('aria-disabled'), b.textContent]).toEqual(['true', 'true', 'Create']);
+    kit.setBusy(b, false);
+    expect(b.hasAttribute('aria-busy') || b.hasAttribute('aria-disabled')).toBe(false);
   });
 });
