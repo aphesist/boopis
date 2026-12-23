@@ -10,9 +10,15 @@ window.__follow = (() => {
     const { sc, log, zone } = one(k), end = last(log), r = end.getBoundingClientRect(), z = zone.getBoundingClientRect(), jump = zone.querySelector('[data-jump]');
     return { overflow: sc.scrollHeight > sc.clientHeight + 40, top: Math.round(sc.scrollTop), left: Math.round(sc.scrollHeight - sc.scrollTop - sc.clientHeight), under: Math.round(r.bottom - z.top), seen: r.bottom > sc.getBoundingClientRect().top, jump: jump && !jump.hidden && jump.getBoundingClientRect().height > 0 ? jump.textContent : null, turns: log.querySelectorAll('[data-hx-turn]').length };
   };
-  let watching = null;
+  let watching = null, ups = 0;
   return {
     look,
+    jolt(k, by) {
+      const { sc } = one(k), was = sc.style.bottom, frames = [by, 0, by, 0, -by, 0];
+      return new Promise((done) => { const step = () => { const d = frames.shift(); if (d === undefined) { sc.style.bottom = was; requestAnimationFrame(() => { done(); }); return; } sc.style.bottom = -d + 'px'; requestAnimationFrame(step); }; requestAnimationFrame(step); });
+    },
+    reads(k) { const { sc } = one(k); ups = 0; new MutationObserver(() => { if (sc.hasAttribute('data-read-up')) ups++; }).observe(sc, { attributes: true, attributeFilter: ['data-read-up'] }); },
+    read() { const n = ups; ups = 0; return n; },
     line() {
       const { sc } = one('room'), n = sc.querySelector('[data-unread]'), b = sc.getBoundingClientRect();
       return { ...look('room'), at: n ? Math.round(n.getBoundingClientRect().top - b.top) : null, below: n ? [...sc.querySelectorAll('[data-hx-turn]')].filter((t) => n.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING).length : 0 };

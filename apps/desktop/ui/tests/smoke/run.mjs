@@ -27,6 +27,7 @@ import { firstNeed } from './first-need.mjs';
 import { sweep } from './sweep.mjs';
 import { resizeAnchor } from './resize.mjs';
 import { follow } from './follow.mjs';
+import { followResize } from './follow-resize.mjs';
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -119,6 +120,7 @@ if (want('focus')) await focusRings(env);
 if (want('panes')) await panes(env);
 if (want('resize')) await resizeAnchor(env);
 if (want('follow')) await follow(env);
+if (want('follow-resize')) await followResize(env);
 if (want('first-need')) await firstNeed(env);
 if (want('sweep')) await sweep(env);
 if (want('forms')) { await formCards(env); await liveForms(env); await liveRequests(env); }

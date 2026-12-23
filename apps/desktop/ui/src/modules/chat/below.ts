@@ -1,6 +1,6 @@
 import { kit } from '@boopis/ui';
 import { read, write } from '../../core/frame';
-import { fromEnd } from './follow-end';
+import { fromEnd, seen } from './follow-end';
 import type { FollowEnd } from './follow-end';
 import { revealClear } from './follow-zone';
 
@@ -22,8 +22,6 @@ export interface BelowOpts {
 }
 
 const open = (c: Element): boolean => !c.matches('hx-card') || !/^(done|cancelled|expired|deferred)$/.test((c as Element & { state?: string }).state ?? '');
-
-const seen = (sc: HTMLElement): boolean => typeof sc.checkVisibility !== 'function' || sc.checkVisibility({ visibilityProperty: true });
 
 function waitingOut(sc: HTMLElement): { card: HTMLElement; up: boolean } | null {
   const cards = [...sc.querySelectorAll<HTMLElement>(WAITS)].filter(open);

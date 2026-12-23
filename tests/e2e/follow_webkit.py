@@ -43,6 +43,9 @@ def walk(page: Page, view: str, theme: str) -> list[tuple[str, bool, object]]:
     act("send(arguments[0], 'What is left to do?')", REPLIED[view])
     frames = page.run("return window.__follow.stop()")
     end = look()
+    page.run("void window.__follow.jolt(arguments[0], 60)", view)
+    time.sleep(0.8)
+    jolted = look()
     act("send(arguments[0], 'And after that?')", 1)
     act("up(arguments[0], 400)", 0.3)
     away = look()
@@ -65,6 +68,11 @@ def walk(page: Page, view: str, theme: str) -> list[tuple[str, bool, object]]:
             frames,
         ),
         (
+            f"{view}, {theme}: a window that grows for a frame and comes back leaves it there",
+            clear(jolted),
+            jolted,
+        ),
+        (
             f"{view}, {theme}: a reader who scrolled up keeps their place and is told",
             away["left"] > 300 and kept["top"] == away["top"] and bool(kept["jump"]),
             [away, kept],
@@ -83,7 +91,8 @@ def unread(page: Page) -> list[tuple[str, bool, object]]:
     page.run(OPEN["chat"])
     for i in range(3):
         page.run(
-            "const g = __hx.data().groups; void g.send(g.snapshot().groups[0].id, 'Round ' + arguments[0], 'now');", i
+            "const g = __hx.data().groups; void g.send(g.snapshot().groups[0].id, 'Round ' + arguments[0], 'now');",
+            i,
         )
         time.sleep(3.2)
     page.run(OPEN["room"])

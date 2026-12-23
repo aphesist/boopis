@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '@boopis/ui';
+import { emit } from '../../core/bus';
 import { followEnd, type FollowEnd } from './follow-end';
 import { belowPointer, NEWS, WAITING, type Below } from './below';
 
@@ -82,6 +83,25 @@ describe('a reader who scrolled up', () => {
     g.content += 60; report();
     scroll(max() - 20, new WheelEvent('wheel', { deltaY: -20 }));
     expect(end.following()).toBe(false);
+  });
+  it('a window that grows for a frame and comes back is not a reader scrolling up', () => {
+    settle();
+    g.h += 80; report(); sc.dispatchEvent(new Event('scroll'));
+    top = max(); g.h -= 80; frames(); report(); frames();
+    expect([end.following(), sc.scrollTop]).toEqual([true, max()]);
+  });
+  it('a turn focused by key after a size that moved nothing is still the reader\u2019s', () => {
+    settle(); report(); frames(60); scroll(900);
+    expect([end.following(), sc.scrollTop]).toEqual([false, 900]);
+  });
+  it('nothing that moves it while nobody sees it is the reader: shown again, one that followed is at its end, one that did not is where it was', () => {
+    let on = true; sc.checkVisibility = () => on;
+    const back = (): void => { on = true; emit('hx:tab', { tab: 'session' }); frames(); };
+    settle(); on = false;
+    for (const to of [max() - 20, max() - 60]) scroll(to);
+    back(); expect([end.following(), sc.scrollTop]).toEqual([true, max()]);
+    settle(); scroll(900); on = false; scroll(700);
+    back(); expect([end.following(), sc.scrollTop]).toEqual([false, 900]);
   });
   it('a thread that only got shorter is not a reader scrolling up', () => {
     g.content -= 300; settle(); grow(100);
