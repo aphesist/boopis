@@ -1,37 +1,22 @@
 # AGENTS.md: plugins/boopis/compat
 
-Projects and plugins made for other harnesses load unchanged. The spec is `docs/COMPAT.md` (binding). Part 1 reads
+Projects and plugins made for other harnesses load unchanged. The spec is `docs/COMPAT.md`. Part 1 reads
 Claude Code, merges it, gates what executes behind trust, and bridges Claude Code hooks onto Hermes's hooks. Codex,
 Gemini, Cursor, Antigravity, skills and commands registration, MCP hosting and marketplace installs are part 2.
-
-## Layout
-| Path | Job |
-|---|---|
-| `model/` | `items.py`: frozen dataclasses (source, precedence, `raw`). `jsonval.py`: typed access to untrusted JSON and YAML |
-| `readers/` | one module per file kind. A bad file is a `Diagnostic`, never an exception. `common.py` has the YAML frontmatter split (Hermes's `hermes_yaml`) |
-| `merge.py` | precedence and merge, pure functions over a total order, so input order never matters |
-| `trust.py` | what is gated, the content hash of each item, and the state over `config.TrustStore` |
-| `scan.py` | one read-only scan of a project into an immutable `ScanResult` |
-| `activation.py` | the one place a hook's state (active, untrusted, unsupported, ...) is decided |
-| `snapshot.py` | a session's frozen view: scan, classified hooks, compat permission policy |
-| `hooks/` | the bridge: `alias`, `matcher`, `payload`, `runner`, `decision`, `engine`, `core`, `tool_events`, `session_events`, `bridge`, `grants`, `transcript`, `hermes` |
-| `inventory.py`, `rpc.py` | `compat.inventory`, `trust.set` |
-| `registry.py` | the Hermes hooks and RPC methods `register` wires, as data, with no imports |
-| `data/*.json` | the event map, the alias tables, limits. Data, not code (STANDARDS rule 6) |
 
 ## Invariants
 - **Nothing here runs code until the user approved it.** Gated: hook handlers, MCP servers, plugins, `!` injections, repository `allow` rules, `@` imports that leave the project (kind `imports`). Not gated: memory, rules, skills, agent prompts, `deny` and `ask` rules.
 - **An approval is a content hash.** A hook's hash covers its handler, matcher, the effective `env` and the bytes of the scripts it *runs* (a program or an interpreter's first argument inside the project or plugin, never a redirection target). `runner` re-derives it before every spawn, so a script edited mid-session is not run.
 - **The only shell string is a trusted hook command** (ADR-0013), through `util.proc.run_shell`. Exec form (`command` plus `args`) never uses a shell.
 - **A ship that changes what a hook loads switches the hooks off** (`rearm.py`). The tools a hook runs load project files outside its hash (`package.json` scripts, `eslint.config.js`, a `Makefile`, `conftest.py`: `hook_config_globs` in `data/limits.json`), and `ship` is the agent's way to write them. After a ship keeps its changes, if it touched one of those files or a hook's own script, every trusted command hook of the project loses its approval (untrusted again, not declined) and a `permission` form asks the user; the answer `trust` re-approves only a hook whose hash is still the one the form showed. `hooks.core.recheck` re-reads the trust store before every spawn, so a running session stops at once. Hooks are not sandboxed instead because a formatter must write the workspace and a notifier reach the network (ADR-0013); the glob list is a heuristic, not a proof. If the check itself fails, every hook approval of the project is withdrawn (fail closed).
-- **Prompt caching is sacred.** Hook context is delivered in the user message (`pre_llm_call` context) or appended to a tool result. Never the system prompt, the toolsets or the tool schemas.
+- **The prompt cache is kept.** Hook context is delivered in the user message (`pre_llm_call` context) or appended to a tool result. Never the system prompt, the toolsets or the tool schemas.
 - **Fail closed where it is a policy.** `pre_tool_call` blocks if the bridge cannot decide, and blocks a call whose `updatedInput` cannot be applied faithfully. Observers log and swallow.
 - **Nothing is fabricated.** A key Hermes cannot supply is left out of a payload (`effort`, timestamps). An event with no faithful mapping is listed in `compat.inventory` with its reason and never run.
 - **Never write to a foreign file.** Compat writes only under `<profile home>/boopis/compat/` (trust store, transcripts).
 - **One permission function.** Claude's permission rules are judged by `policy.check`; compat never adds a second decision path.
 
 ## Hooks bridge: what is mapped
-Mapped (11): PreToolUse, PostToolUse, PostToolUseFailure, UserPromptSubmit, SessionStart, SessionEnd, Stop, SubagentStart, SubagentStop, Notification, PostCompact. Unsupported (22, listed with reasons in `data/hook_events.json`): PreCompact, PermissionRequest, PermissionDenied, UserPromptExpansion, PostToolBatch, StopFailure, Setup, TaskCreated, TaskCompleted, TeammateIdle, ConfigChange, FileChanged, CwdChanged, DirectoryAdded, WorktreeCreate, WorktreeRemove, Elicitation, ElicitationResult, MessageDisplay, InstructionsLoaded, PreModelSwitch, PostModelSwitch.
+`data/hook_events.json` lists the events that are mapped, and those that are not with the reason for each.
 
 Known gaps, all reported rather than hidden:
 - **Stop** runs at the final `post_llm_call` of every completed turn. A block goes back through `ctx.inject_message`, so it is a new queued turn after the answer, not a continuation inside it, and needs `plugins.entries.boopis.allow_gateway_injection` (warned in `compat.inventory`). Hermes's `pre_verify` is not used: it never fires after a `ship`. Upstream proposal: `UPSTREAM.md`.

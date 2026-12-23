@@ -1,8 +1,8 @@
 # AGENTS.md: hx-sandbox
 
-The OS sandbox for the exec kernel and the gate commands. Read `README.md` (threat model, mechanisms, gaps) and `INTEGRATION.md` first; `docs/ARCHITECTURE.md` section 7 and `docs/STANDARDS.md` are binding.
+The OS sandbox for the exec kernel and the gate commands. Read `README.md` (threat model, mechanisms, gaps) and `INTEGRATION.md` first.
 
-## Invariants (never break these)
+## Invariants
 1. **Never silently run unsandboxed.** A requested dimension that cannot be enforced is `Error::Unavailable`, unless the policy's `degraded` flag for it is set, and then the report says `degraded`. Do not add a fallback that runs the command anyway.
 2. **The report is built from what was applied**, never from the policy alone. A child that is running has had every step the report lists applied, because a failing setup step aborts the spawn (`Error::Setup`).
 3. **Fail closed.** Any error while building or applying the sandbox means the command does not run.
@@ -13,9 +13,6 @@ The OS sandbox for the exec kernel and the gate commands. Read `README.md` (thre
 8. **Namespaces are entered before the seccomp filter and never after.** The filter denies `unshare`, `setns` and `clone` with `CLONE_NEW*`, and answers `ENOSYS` for `clone3`; a setup step that needs them goes in `ChildPlan::run` before the filter loads.
 9. **Pure logic stays pure** and is compiled and tested on every platform: `normalize`, `seatbelt`, `winpolicy`, `linux/plan`.
 10. Derived Codex code keeps its licence header and a line in `NOTICE`.
-
-## Layout
-`policy` / `normalize` / `report` / `wire` (types and validation), `process` (run, spawn, kill, timeout), `capture` (output cap), `program` (program lookup), `platform/{linux,macos,windows,unix}` (backends; `linux/tree.rs` ends the tree without a PID namespace), `seatbelt` and `winpolicy` (pure translation), `tests/` (real processes), `examples/probe.rs` (the program the tests run inside the sandbox).
 
 ## Test
 ```sh

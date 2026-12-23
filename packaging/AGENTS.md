@@ -2,31 +2,9 @@
 
 How boopis reaches a terminal: the installers (`scripts/install.sh`, `scripts/install.ps1`), the Arch install script (`arch/boopis.install`) and the art they and the app's binary (`boopis --version`, `boopis doctor`) draw. Why the art is data with three renderers: ADR-0026. Also the macOS bundle's Info.plist and entitlements (`macos/`).
 
-## Layout
-```
-packaging/
-  brand/
-    boopis.art       the art, as data: palette, sprites, scenes, animation frames (format below)
-    render.awk       the renderer install.sh carries (POSIX awk)
-    render.ps1       the renderer install.ps1 carries (ASCII only)
-    golden/          what the host draws, per scene and colour level; every renderer must print these bytes
-    icons/           the app icons (light and dark PNGs, 16 to 256) and the symbolic SVG; install.sh embeds them
-    make-installer-images.py   the Windows installer's header and sidebar bitmaps, from the logo's static SVG files (see its docstring)
-    make-readme-hero.py        the README's animated logo (two SVGs, CSS keyframes, no script), from the logo's static SVG files
-    make-readme-terminal.py    the README's installer replay (one animated SVG), from boopis.art through render.awk and from install.sh's own wording
-  arch/boopis.install   pacman's install script: a static banner and two lines on how to start
-  server/setup.sh       the script that sets up a bare server over SSH (ADR-0070, phase 5): the host sends it, the server checks its SHA-256 before it runs; `--dry-run` says what it would do; its standard output is one JSON line per stage and nothing else
-  macos/
-    Info.plist            merged into the app's Info.plist (tauri.bundle.macos.conf.json): the privacy sentences
-    boopis.entitlements   the app's and hx's entitlements under the hardened runtime (never the App Sandbox)
-    runtime.entitlements  the runtime's interpreter and uv, signed by scripts/macos-codesign.sh (docs/RELEASING.md, "macOS")
-scripts/
-  install.sh  install.ps1   the installers; their `>>> brand` blocks are generated
-  embed-brand.sh            writes those blocks (and the Arch banner); `--check` fails when one is stale
-  test-brand.sh             awk against the goldens, and the blocks current
-  test-install.sh           install then uninstall into a temp prefix, checksums, download path, terminal switches, macOS (stubbed)
-apps/desktop/src-tauri/src/brand.rs   the reference renderer (and the colour and terminal rules); cli.rs uses it
-```
+The host's `brand.rs` is the reference renderer; `brand/render.awk` and `brand/render.ps1` must print the bytes in `brand/golden/`. `install.sh` and `install.ps1` carry the art between `>>> brand` markers, written by `scripts/embed-brand.sh`.
+
+`server/setup.sh` sets up a rented server over SSH (ADR-0070). The server checks its SHA-256 before it runs, and its standard output is one JSON line per stage and nothing else: the host parses it. The macOS app and `hx` use the hardened runtime and never the App Sandbox (`docs/RELEASING.md`, "macOS").
 
 ## The art format (`boopis.art`)
 One line per record; `#` starts a comment line. A **cell** is 2x2 **pixels**, drawn with the quadrant blocks (`▘▝▀▖▌▞▛▗▚▐▜▄▙▟█`), so a pixel is half a cell wide and half a cell tall.
@@ -50,13 +28,9 @@ One line per record; `#` starts a comment line. A **cell** is 2x2 **pixels**, dr
 `.github/readme/` holds what the README shows: the hero and the terminal (made by the two scripts above, each with `--check`, so they cannot drift from the art, the logo or `install.sh`) and the app screenshots (`apps/desktop/ui/tests/readme-shots.mjs`, on the e2e build's mock data). Change the art or the installer's wording, then run `packaging/brand/make-readme-terminal.py` and read the diff.
 
 ## Changing the art
-1. Edit `boopis.art` (the wordmark was sampled from `design/v6/brand/logo` at 9 rows; the bots are hand-made at 12 x 6 pixels).
-2. `UPDATE_GOLDEN=1 cargo test -p boopis-host brand` rewrites the goldens; read the diff.
-3. `scripts/embed-brand.sh`, then `scripts/test-brand.sh` and `scripts/test-install.sh`.
-The wordmark's letter shapes come from Libre Franklin (SIL OFL 1.1), as the logo's own do.
+Edit `brand/boopis.art`, then run `UPDATE_GOLDEN=1 cargo test -p boopis-host brand` and read the diff, then `scripts/embed-brand.sh`, `scripts/test-brand.sh` and `scripts/test-install.sh`. The wordmark's letter shapes come from Libre Franklin (SIL OFL 1.1), as the logo's own do.
 
 ## What not to do
-- Do not edit between `>>> brand` markers by hand; do not type the art into a script.
 - Do not add a colour that is not the ink, a bot's colour or the eye ink. No gradients, no emoji.
 - Do not pipe a download into a shell inside an installer; the installers only download a release file, check its sha256 and install it.
 - Do not ask for `sudo` except under `--system`.
