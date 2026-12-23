@@ -6,12 +6,11 @@ the UI lab (`docs/UI-LAB.md`). `kit.guard.test.ts` fails on a second copy of one
 
 ## The v7 kit (DESIGN-SYSTEM.md v7 section 21, w31/design-system-v7 at 8ec7ede3)
 
-The owner's v7 kit is built beside the v6 one, in `apps/desktop/ui/src/components/v7/`, exported from `@boopis/ui` as `kit`
+The owner's v7 kit is `apps/desktop/ui/src/components/v7/`, exported from `@boopis/ui` as `kit`
 (`kit.<name>(opts)` an element already wired, `kit.html.<name>(opts)` its markup). It draws on a v7 root (`data-ui="v7"`,
 `kit.applyTheme(el, { theme, accent, radii, shadow })`), whose tokens are `styles/tokens.v7.css`, generated from the design's
 `tokens.v7.json` by `scripts/build-tokens-v7.mjs`. Every component's root carries `data-kit="<Name>"` (a part `data-kit-part`), which
-the lab's v7 checks read. Wave C moves the screens onto it; until then today's screens keep the v6 kit, and the v6 components that
-a v7 one replaces stay as they are (the list is under "Left for wave C").
+the lab's v7 checks read.
 
 **The kit's shape (the repass, "kit structure and docs", 27 November 2026).** Every component is a folder,
 `components/v7/<name>/` under its public name in kebab-case: `<name>.ts` (the view, typed props to markup, and its `contract`),
@@ -162,8 +161,7 @@ A module composes these and places them; its CSS holds placement only (`bots.css
 | — | Session S0 patterns | `modules/session/s0.ts` | `kit/session-launch`, `kit/session-rewind`, `kit/session-lines` | the new session's canvas and launch row, the four-row How careful menu, the rewind foot and sheet, the thread's own lines (wave C, `w33/session-s0`) |
 
 **The retired names** (21.3: QueueStrip, LimitNotice, Toast, Banner, ScopePicker, SettingsLine, SteerLine, CheckpointBar, ChoiceCards,
-LaunchCard, ReferenceChip) exist nowhere in the v7 kit. **Left for wave C** (v6 code the screens still draw with, reported by the
-lab's `kit.single` and not blocking until the screens move): the store story's "Banner" text, `LimitNotice` in the data types, and the v6 kit as a whole (`ui.*`), which the v7 kit replaces component by component as each screen moves.
+LaunchCard, ReferenceChip) exist nowhere in the v7 kit.
 
 **Moved by w33/shell-bots** (the app is a v7 root: `data-ui="v7"` and `data-theme` on the body and `#hx-app`, in the scheme of the
 active theme, `modules/shell/chrome.ts`): the title bar is the kit's WindowChrome (the title pill with the open bot's orb, a room's

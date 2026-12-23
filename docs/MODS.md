@@ -29,12 +29,12 @@ A Claude Code mod is a plugin whose `hooks/hooks.json` names a JavaScript or Typ
 
 ## 2. One renderer: the design system
 - **Transport:** element trees travel from the plugin to the UI as data, through session events. Handlers (`onPress`, `onSubmit`, `onSelect`, `onInput`) become ids, and the UI answers with `ui.press`, `ui.input` and `ui.select` events. The UI never runs mod code.
-- **One component, `hx-mod-view`,** maps each element onto the v6 library:
+- **One component, `hx-mod-view`,** maps each element onto the kit:
 
 | Element | Drawn as |
 |---|---|
 | `Box` | a layout container on the spacing scale. Borders use the hairline token, and `backgroundColor` uses surface tokens |
-| `Text` | the type scale. `mono` uses IBM Plex Mono and `tabular` uses tabular figures |
+| `Text` | the type scale. `mono` uses Geist Mono and `tabular` uses tabular figures |
 | `Button` | the library's button. `variant` and `role` map to its variants. A `hotkey` that collides with the app's keymap is dropped, never stolen |
 | `Input`, `Select` | the form fields from FORMS.md (the same implementation) |
 | `Markdown`, `Code` | the session's own markdown and code renderers |
@@ -46,7 +46,7 @@ A Claude Code mod is a plugin whose `hooks/hooks.json` names a JavaScript or Typ
 - **Colours look right:**
   - Claude Code's theme keys and colour names map onto semantic tokens: `claude` to the accent, `success` to ok, `error` to danger, `warning` to warn, `subtle` and `inactive` to the quiet text, `text` to text, the `diff*` keys to the diff tokens, and `'red'`, `'green'` and the other names to their semantic tokens.
   - A literal hex colour, for example in a mod's chart, is drawn as given if it has enough contrast on our surface. Otherwise the nearest token is used.
-  - Default text and backgrounds always come from the active theme, so a mod follows light, dark and every preset.
+  - Default text and backgrounds always come from the active theme, so a mod follows light and dark.
 - **Limits** follow the docs: 100,000 characters drawn, 20,000 elements, depth 32, and the per-prop caps. A tree that fails validation is skipped, the site falls back to our own drawing, and the mod gets a log line, as in Claude Code.
 
 ## 3. Where each surface lands
@@ -88,7 +88,7 @@ A Claude Code mod is a plugin whose `hooks/hooks.json` names a JavaScript or Typ
 | M3 | Conformance. Public mods from marketplaces as pinned fixtures, a runner compatible with `claude plugin test`, and the feature table per Claude Code version |
 
 ## 6. Design work for the owner
-The owner designs the new surfaces in v6 before the port, as with forms:
+The owner designs the new surfaces before they are built, as with forms:
 - the band above the composer;
 - a mod pane tab in the details panel;
 - the mod status line;
@@ -206,7 +206,7 @@ The decision is `policy.check` with `ToolCall.principal = "mod:<plugin>"`, so de
 
 ## 10. M1's UI (2026-11-19): the renderer and the surfaces
 
-The owner's approved design (`design/v6`: `mod-view`, `mods`, DESIGN-SYSTEM 14.29) is ported to `apps/desktop/ui`. Where it lives: `src/components/mod-view.ts` (the renderer: `mod-tree.ts` the limits and handler ids, `mod-colors.ts` the colour map, `mod-svg.ts` the sanitiser), `src/data/mods-model.ts` (the `mod.*` events folded into one state per session), `src/host/live/mods.ts` (the live source and the answers), `src/modules/mods/` (the surfaces), and the theme module's `preview`, `endPreview` and `previewing`.
+It lives in `apps/desktop/ui`: `src/components/v7/mod-view/` (the renderer: the limits and handler ids, `colours.ts` the colour map, the sanitiser), `src/data/mods-model.ts` (the `mod.*` events folded into one state per session), `src/host/live/mods.ts` (the live source and the answers), `src/modules/mods/` (the surfaces), and the theme module's `preview`, `endPreview` and `previewing`.
 
 **What draws, from which event**
 | Surface | Event | Notes |
@@ -227,8 +227,8 @@ The owner's approved design (`design/v6`: `mod-view`, `mods`, DESIGN-SYSTEM 14.2
 - A user closing a pane only hides it in the UI: there is no RPC to tell the mod (`ui.close` is the mod's own).
 
 **Contrast (owner decision, 19 November 2026).** A mod's theme is a patch over the user's own. While it is previewed, and when Keep stores it without a preview having shown it, the pairs that carry text are checked, and a colour that would take one of them under its floor is **not applied**: the theme's own token stays and the rest applies.
-- *The pairs* are the customizer's own (`PAIRS` in `styles/theme.ts`, DESIGN-SYSTEM 5.4) that carry text at 4.5:1: `--text`, `--text-dim` and `--text-quiet` on each surface they sit on, on a code chip and on a selected row; `--text-on-light` on `--selected` (ink on the accent fill); attention text and the diff counts on their surfaces. Strong text on the four surfaces is added at the same 4.5:1 (the design system sets no floor for it). Marks and outlines (3:1: the accent, icons, the field line, inactive marks) and the dock's pairs are not checked: they are not what makes text unreadable, and the dock's inks derive from the theme.
-- *The ratio* is WCAG 2.x's relative luminance; the floors are the design system's own, so what a preset already holds is never skipped (a test checks that each of the four presets passes with nothing left out).
+- *The pairs* are `GUARD_PAIRS` in `styles/theme.ts` that carry text at 4.5:1: `--text`, `--text-dim` and `--text-quiet` on each surface they sit on, on a code chip and on a selected row; `--text-on-light` on `--selected` (ink on the accent fill); attention text and the diff counts on their surfaces. Strong text on the four surfaces is added at the same 4.5:1 (the design system sets no floor for it). Marks and outlines (3:1: the accent, icons, the field line, inactive marks) and the dock's pairs are not checked: they are not what makes text unreadable, and the dock's inks derive from the theme.
+- *The ratio* is WCAG 2.x's relative luminance; the floors are the design system's own, so what a theme already holds is never skipped (a test checks that dark and light each pass with nothing left out).
 - *Which colour goes.* The pairs are read with the patch laid over what the theme resolves each token to. A failing pair costs one colour the mod gave, the text side first (dark text on a dark frame costs the text, not the frame), and the pairs are read again with it gone, until every pair holds. A colour the mod did not give is never skipped. `guardColors` is pure (the caller says what the theme resolves a token to) and `themeApi.preview` and `themeApi.keep` call it; the preview shows only what held, so **Keep stores only what was applied**, and every way a preview ends restores as before.
 - *What the card says.* Its text gains one sentence, in plain words and the card's order: "Skipped 2 colours that would make text hard to read: text on surface, quiet text." The receipt after Keep says "Kept name's colours, without 2 that would make text hard to read." (or "Kept nothing: every colour of name would make text hard to read" when none held).
 

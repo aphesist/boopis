@@ -1,13 +1,13 @@
-# boopis keymap (v7)
+# boopis keymap
 
 One keymap for the whole app. The shell owns every global key and the region model; each module owns the keys
 inside its own region. The help sheet (`?` or `mod+/`), Settings > Keyboard, the palette and the tooltips all
-render from the table in `shell.js` (`KEYGROUPS`), so this file and that table must change together.
+render from the table in `apps/desktop/ui/src/modules/shell/keymap.ts`, so this file and that table must change together.
 
 ## 0. Rules
 
 - **mod** is ⌘ Command on macOS and Ctrl on Windows and Linux. **alt** is ⌥ Option on macOS. Show keys with
-  `HX.keys('mod+K')` (it prints ⌘K on a Mac, `ctrl K` elsewhere) and set `aria-keyshortcuts` on the control.
+  `keys('mod+K')` (`core/keys.ts`) (it prints ⌘K on a Mac, `ctrl K` elsewhere) and set `aria-keyshortcuts` on the control.
 - Match letters and digits with `KeyboardEvent.code` (`KeyK`, `Digit1`), never `key`, so Option on macOS and
   non-US layouts still work. Punctuation: `Period`, `Comma`, `Slash`, `BracketLeft`, `BracketRight`.
 - Two layers.
@@ -19,7 +19,7 @@ render from the table in `shell.js` (`KEYGROUPS`), so this file and that table m
 - Never bind a global key in a module. Never take a text-editing key while the user types (mod+A/C/V/X/Z/Y,
   arrows with or without modifiers, Home/End, alt+arrows, Backspace/Delete).
 - No traps. Tab and Shift+Tab always move on, except inside a modal (palette, dialogs), which Esc always closes.
-  Every focusable thing shows the brass focus ring (`:focus-visible`).
+  Every focusable thing shows the focus ring (`:focus-visible`).
 - Destructive actions never sit on a single key. Approve is a hold of 1 second, everywhere (owner decision; `--dur-hold`).
 
 ## 1. Global (shell; works everywhere)
@@ -35,13 +35,13 @@ render from the table in `shell.js` (`KEYGROUPS`), so this file and that table m
 | alt+1, alt+2 | Session tab, Bots tab | |
 | mod+B | Sidebar: open, or collapse to the rail (or hide, per Settings) | |
 | mod+shift+B | Sidebar: hide completely, or show | |
-| mod+I | Details panel: session details on Session, bot settings on Bots | was mod+. in v6; mod+. is now Stop |
+| mod+I | Details panel: session details on Session, bot settings on Bots | |
 | mod+J | Dock on or off | |
 | mod+shift+J | Dock expanded or normal | shell calls `window.hxDock.setMode()` |
 | mod+, | Settings | |
-| mod+shift+, | Settings > Appearance (theme customizer) | |
+| mod+shift+, | Settings > Appearance | |
 | mod+shift+S | Store: browse and install skills, connectors, plugins and mods | opens the store view; Esc closes it |
-| mod+shift+L | Light or dark | to Bone, and back to the user's last dark theme with its overrides |
+| mod+shift+L | Light or dark | light, and back to dark with the colours kept from a mod's theme card |
 | mod+/ | Keyboard shortcuts sheet | also `?` outside text fields |
 | F6, shift+F6 | Next, previous region | order: title bar, sidebar list, conversation, composer, details panel, dock; skips what is closed |
 | F8, shift+F8 | Next, previous thing that needs you | blanks, approvals, failures; current tab first, then the other tab (the shell switches tab) |
@@ -215,22 +215,3 @@ Settings tabs and segmented controls: ← →.
 | F5, F11, F12 | reload, full screen, developer tools |
 | single-letter type-ahead in lists | would collide with j and k |
 | alt+M for the mic | taken by the model picker; alt+V (voice) instead. Like alt+S, alt+V opens a menu in Firefox on Windows and Linux (View); the composer consumes it, and the desktop app has no such menu |
-
-In a web browser (the published mock-up) F6 may move focus to the browser's address bar, and on Linux alt+1 and
-alt+2 may switch browser tabs; mod+G gives every region its own key, and every action is in the palette. In the
-desktop app all of the above work.
-
-## 12. Status
-
-Walked through end to end on the integrated build (18 November 2026, after the corners and v10/v11 dock changes):
-110 of 110 checks pass, every section, in Chrome at 1440 by 900, including alt+V (tap, hold, Esc) in the session and
-dock composers, the dock session (Enter, Space, mod+Enter, Esc, 1–9, ↑ ↓) and grow on hover on and off.
-
-| Part | Owner | State |
-|---|---|---|
-| §1, §2, §3 shell side, §10, the sheet, tooltips, palette | shell | done |
-| §3 markers and providers, §5, §7 | session | done |
-| §3 markers and providers, §4 bots list, §5 thread, §7, §9 sheet | bots | done |
-| §6 (hold Space 1 s, Enter twice, x, d, 1–9, arrows, Tab, Enter, Esc defers; `data-hx-attention`) | cards | done, forms included |
-| §8, the pointer gestures, `hxDock.botAt(n)` | dock | done |
-| §7 alt+V and Esc while listening (in `HX.ui.composer`) | design system | done in the library; shell adds the row to `KEYGROUPS`, dock and bots pass `bot` (MIGRATION.md §8) |

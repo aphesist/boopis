@@ -1,7 +1,7 @@
 # The UI lab
 
-The lab draws every component, card, surface and page of the desktop UI in its states, next to the approved v6
-mock-up, and checks each state in every theme preset and width: geometry, concentric corners, overlay placement,
+The lab draws every component, card, surface and page of the desktop UI in its states, beside its approved board where
+a story names one, and checks each state in both themes at every width: geometry, concentric corners, overlay placement,
 design tokens, native controls, scrollbars, brand words, accessibility, stability and screenshots. It is the instrument
 the UI's fix agents use: find a broken state, fix it, run the area again until it is green.
 
@@ -14,25 +14,25 @@ build (`vite build --mode e2e`); the desktop app's production build has one inpu
 ```sh
 cd apps/desktop/ui
 pnpm lab                              # the dev server opens http://localhost:5173/lab.html
-pnpm lab:check                        # every state, every preset, every width; writes lab-report/
+pnpm lab:check                        # every state, both themes, every width; writes lab-report/
 pnpm lab:check --area composer        # one area: components, composer, shell, settings, bots, cards, dock, store
 pnpm lab:check --story dock/dock --state "one bot"
-pnpm lab:check --quick                # two presets (catalog, bone), one width (1440): the fast loop while fixing
+pnpm lab:check --quick                # one width (1440): the fast loop while fixing
 pnpm lab:check --draw-only            # only that every state draws without an error
 pnpm lab:check --update               # accept the screenshots as the new goldens
 pnpm lab:check --strict               # exit 1 on any failure (CI blocks through tests/lab/gate.mjs: "What CI blocks on")
 ```
 
-Other flags: `--presets catalog,bone`, `--widths 390,1440`, `--jobs 3`, `--dpr 1.6` (the owner's fractional scale as the device pixel ratio; add `--no-visual`, the goldens are at 1), `--no-visual`, `--no-axe`, `--no-stability`.
+Other flags: `--themes dark`, `--widths 390,1440`, `--jobs 3`, `--dpr 1.6` (the owner's fractional scale as the device pixel ratio; add `--no-visual`, the goldens are at 1), `--no-visual`, `--no-axe`, `--no-stability`.
 Area words also accept `conversation`, `sidebar`, `palette`, `menus`, `toasts`, `first-run`, `forms`, `mods`.
 
 **The gallery.** The index on the left lists every story by kind (components, cards, surfaces, pages). A story shows
-each state as a frame beside the v6 mock-up's counterpart (the design-system specimen's section, the mock's card
-gallery or its whole app, loaded from `design/v6/`). The toolbar picks the theme preset, the width (390, 1200, 1440,
+each state as a frame beside the approved board it is drawn from, where its story names one (`docs/design/v7/boards/`).
+The toolbar picks the theme, the width (390, 1200, 1440,
 1920), the zoom (1x, or 1.6x for the owner's fractional scale, as CSS zoom in the frame), a forced pseudo-state (hover,
 focus, pressed on every interactive element), reduced motion (the frame reports it to the app; the checker emulates it
-for real) and whether the mock shows. The view is in the URL's hash, so a link opens the same thing. "open" on a state
-opens its frame alone: `lab.html?frame=1&story=<id>&state=<name>&preset=<id>[&force=hover][&zoom=1.6][&reduced=1]`.
+for real) and whether the board shows. The view is in the URL's hash, so a link opens the same thing. "open" on a state
+opens its frame alone: `lab.html?frame=1&story=<id>&state=<name>&theme=<dark|light>[&force=hover][&zoom=1.6][&reduced=1]`.
 
 **Forced states.** The lab copies every CSS rule that styles `:hover`, `:focus-visible`, `:focus`, `:focus-within` or
 `:active` into a stylesheet of its own with the pseudo-class replaced by an attribute (`data-lab-hover`,
@@ -68,11 +68,9 @@ A screen is done when its difference is the orbs' alone, in dark and light. `--m
 
 ## The checks
 
-`tests/lab/rules.mjs` lists each check with the rules of `design/v6/design-system/RULES.md` it verifies (its main rule
-first); `tests/lab/probe.js` implements the in-page ones. The checks compare against the system's tokens as they
-resolve in the page (`--scroll-size`, `--float-gap`, `--float-margin`, `--hit-min`, `--pad-*`, `--r-in-*`, `--fs-*`,
-`--lh-*`), so a token change moves the check with it. The report ends with the **rule coverage**: which of RULES.md's
-rules have a check and which do not.
+`tests/lab/rules.mjs` lists each check with its rule id; `tests/lab/probe.js` implements the in-page ones. The checks compare against the system's tokens as they
+resolve in the page (`--scroll-size`, `--float-gap`, `--float-margin`, `--hit-min`, `--pad-*`, `--fs-*`,
+`--lh-*`), so a token change moves the check with it.
 
 | Check | Rules | What fails |
 |---|---|---|
@@ -85,7 +83,7 @@ rules have a check and which do not.
 | `geometry.target` | R-a11y-2 | a target under 24 x 24 px whose 24px circle meets another target (WCAG 2.5.8) |
 | `concentric` | R-corner-3, R-corner-5, R-corner-9, R-kbd-2 | a shape in a container's corner: unequal insets, a radius that is not outer − inset (floor 8) or a pill, in rest, hover, focus and pressed (section 8.2, 14.10) |
 | `overlay` | R-float-1, R-float-3, R-elev-6, R-tip-2, R-tip-4, R-copy-7 | a tooltip, menu or popover covers its anchor, sits off the system's gap (8px on every side, R-float-1), leaves the window's 8px margin, is not aligned (tooltips centred, menus at the anchor's start inset 8, end or centre), opens above when it should open below, or covers the text field of its anchor's container |
-| `tokens.computed` | R-colour-1, R-type-1, R-type-2, R-type-4, R-corner-1, R-copy-1 | a computed colour, background, border, outline, fill, shadow colour, font size or radius that is not a token of the active preset (resolved on the element's ground, so the dock's re-derived tokens count) |
+| `tokens.computed` | R-colour-1, R-type-1, R-type-2, R-type-4, R-corner-1, R-copy-1 | a computed colour, background, border, outline, fill, shadow colour, font size or radius that is not a token of the active theme (resolved on the element's ground, so the dock's re-derived tokens count) |
 | `tokens.spacing` | R-space-1, R-space-2 | padding or gap that is neither a `--sp-*` step, a `--pad-*` token nor a value of R-space-2's named exceptions |
 | `tokens.static` | R-colour-1 | a literal colour, font size, radius or inline-style length in the UI's CSS and TS outside the token files (`tests/lab/static-scan.mjs`) |
 | `inline-baseline` | | a chip set into running text (a mention, the person's "you" capsule, `@all`, a bot outside the room, the composer's model mention and feedforward marks, inline code, a path, the blank, an attachment chip) that is off its line: (a) its text's baseline more than 0.5 device px from the line's; (b) its box's centre more than 1 device px from the centre of the line's cap band (plus half the difference of the two cap heights, for a chip in a smaller type such as code); (c) the line box taller with it than with a stand-in as wide; (d) uneven room inside it, left against right (a leading orb: from the start against from the top and bottom) and over the cap height against under the baseline, more than 0.5 device px. The line and the chip's text are measured with zero-width inline-blocks one cap tall (`height: 1cap`) set in each, never from pixels or assumed font metrics, so a fallback font moves both alike. A chip alone in its block, or laid out by a flex or grid row, is not in running text. Its stories are `components/inline-chips` |
@@ -99,34 +97,29 @@ rules have a check and which do not.
 | `stability.interact` | R-motion-5, R-motion-8 | while an interaction plays (with full motion), a node is removed and drawn again, an `<orb-avatar>` is taken out and put back or drawn anew (its canvas is empty until the worker paints it), an element goes invisible and comes back, or a box jumps away for a frame or two and comes back |
 | `visual` | | the screenshot differs from its golden |
 
-**The matrix.** Each state loads once at 1440 x 900 with reduced motion. For each preset (catalog, graphite, bone,
-typewriter), at each width (390, 1200, 1440, 1920) the in-page checks run at rest; at 1440, and at 390 in the default
-preset, `geometry.contain`, `concentric`, `tokens.computed` and `overlay` run again with every interactive element
+**The matrix.** Each state loads once at 1440 x 900 with reduced motion. For each theme (dark, light), at each width (390, 1200, 1440, 1920) the in-page checks run at rest; at 1440, and at 390 in dark, `geometry.contain`, `concentric`, `tokens.computed` and `overlay` run again with every interactive element
 forced to hover, then focus, then pressed; at 1440 axe runs and the screenshot is compared. A stage state whose cell is
 wider than the window is not run at that width. Then the state is drawn again and its DOM compared; a state with
 interactions loads once more with full motion and is sampled frame by frame while they play.
 
-**Goldens.** `tests/lab-golden/<story>/` holds an eighth-scale screenshot per state and preset (`<state>@<preset>.png`,
+**Goldens.** `tests/lab-golden/<story>/` holds an eighth-scale screenshot per state and theme (`<state>@<theme>.png`,
 each pixel the mean of an 8 x 8 block) and the full screenshot's SHA-1 (`hashes.json`). The same hash passes; otherwise
 the screenshot is scaled the same way and pixel-diffed against the thumbnail (threshold 0.1, limit 0.5% of its
-pixels). Full-resolution goldens for every state and preset would be about 75 MB, quarter-scale ones about 20; these
+pixels). Full-resolution goldens for every state and theme would be about 75 MB, quarter-scale ones about 20; these
 are about 5. A slip smaller than a block is the geometry checks' to catch; the thumbnail says where something moved. Orbs and canvases are hidden in screenshots (their idle
 motion is random by design). Goldens are taken in the lab's own Chromium; another machine's font rasteriser can differ,
-which shows as visual failures there and nowhere else. The lab never fetches a font: the Google Fonts stylesheet `tokens.css`
-imports is served from `@fontsource` (`/__gfonts`), the faces the app bundles, so a page's load never waits on the network.
+which shows as visual failures there and nowhere else.
 
 ## The v7 checks
 
 LAB-v7 (`docs/design/v7/LAB-v7.md` on `w31/design-system-v7`) turns every defect class the owner found on the v7 boards into a
 blocking check, before the v7 kit exists, so the kit (`w32/kit-v7`) is built against them. The in-page rules are ported from the
 design's render QA (`docs/design/v7/render-qa.cjs`), the orb rules from the bots' character probes (`ORBS.md`, `probes/tools/rec.cjs`
-and `edges.py` on `w31/bot-character`). Each check has its own id, so a v6 story's v7 exception never hides a v6 regression.
+and `edges.py` on `w31/bot-character`). Each check has its own id.
 
 **The story interface.** A v7 check never names a class: it names kit components, and `tests/lab/v7.mjs` (`ROLES`) says which
 elements are each one. Every component matches `[data-kit~="<Name>"]` on its root (`[data-kit-part~="<Name>"]` for a part: a
-Segmented item, a dock's row, a diff row), which the v7 kit sets; until it is built, the list also names today's v6 class for the
-same job (`.ui-btn` for Button, `.ui-menu__item` for MenuRow, ...), so the checks run now on every v6 story. kit-v7 deletes each v6
-selector with the class it retires. The same file lists the kit's 42 components (`KIT_V7`), the merged names (`RETIRED`), the
+Segmented item, a dock's row, a diff row), which the v7 kit sets. The same file lists the kit's 42 components (`KIT_V7`), the merged names (`RETIRED`), the
 accents of the contrast matrix and the surfaces where a bot is at rest.
 
 | Check | LAB-v7 name | Rule | What fails | Where |
@@ -141,8 +134,8 @@ accents of the contrast matrix and the surfaces where a bot is at rest.
 | `inline-baseline` | inline-baseline | R-inline-1 | probe.js's check (above), its chips extended to the v7 InlineChip, Badge, Mark and countdown | `probe.js` |
 | `mark.rest` | mark.rest | section 17 | a dashed underline at rest outside feedforward (the composer, a reply's guess), an AskCard or a blank; an info label's mark at rest | `probe-v7.js` |
 | `sweep` | sweep | 9.2, P4 | in a still (reduced motion): a gradient clipped to text (a shimmer frozen mid-sweep) or a looping animation (a breath frozen mid-cycle); `[data-motion]` strips are exempt | `probe-v7.js` |
-| `same-component` | same-component | 21, 21.4 | a dock without the one component's geometry (`data-dk`, `data-geom`, `data-pad`), a row or compact dock whose width is not its content plus twice the padding, or a dock, composer, title pill or AskCard drawn with another geometry than the one most renders share (compared across every state at the first preset and 1440) | `probe-v7.js`, `check.mjs` |
-| `contrast.accent` | contrast | R-a11y-1, 18 | `--accent-text` and `--focus` under 4.5:1 on `--bg-1` or `--bg-3`, `--on-accent` on `--accent`, in every preset (and every accent of `ACCENTS`, once the theme exposes `__lab.accent(hex)`); or the theme does not define them. Reported against `src/styles/tokens.css` | `check.mjs`, `static-v7.mjs` |
+| `same-component` | same-component | 21, 21.4 | a dock without the one component's geometry (`data-dk`, `data-geom`, `data-pad`), a row or compact dock whose width is not its content plus twice the padding, or a dock, composer, title pill or AskCard drawn with another geometry than the one most renders share (compared across every state in the first theme at 1440) | `probe-v7.js`, `check.mjs` |
+| `contrast.accent` | contrast | R-a11y-1, 18 | `--accent-text` and `--focus` under 4.5:1 on `--bg-1` or `--bg-3`, `--on-accent` on `--accent`, in both themes (and every accent of `ACCENTS`, once the theme exposes `__lab.accent(hex)`); or the theme does not define them. Reported against `src/styles/tokens.v7.css` | `check.mjs`, `static-v7.mjs` |
 | `kit.single` | kit.single | 21 | a merged name (QueueStrip, LimitNotice, Toast, Banner, ScopePicker, SettingsLine, SteerLine, CheckpointBar, ChoiceCards, LaunchCard, ReferenceChip) in the UI's source, in any spelling; a kit component without `src/components/v7/<name>/<name>.stories.ts` | `static-v7.mjs` |
 | `tokens.loose` | the token check | R-space-1 | a literal padding, margin, gap or inset (px, rem; not 0 or the 1px hairline) in the UI's CSS outside the token files. Colours, font sizes and radii stay `tokens.static`'s | `static-v7.mjs` |
 | `orb.rest` | orb flicker | 10, 21.4, ORBS G5 | a bot at rest (in the dock's row, the Bots sidebar or the rail; the head of a bot's card in the open dock is a chat's bot, alive, as board K04 draws it, a rest reaction, not hovered, no attribute changed for 1.5 s) changes any canvas pixel between frames | `orbs.mjs` |
@@ -150,7 +143,7 @@ accents of the contrast matrix and the surfaces where a bot is at rest.
 
 ```sh
 pnpm lab:check [--area dock]       # every check above but the orbs, in the whole matrix; lab-report/summary.json
-pnpm lab:gate                      # what CI decides on that report (LAB_V7_BLOCKING=1 pnpm lab:gate: as it will once v7 blocks)
+pnpm lab:gate                      # what CI decides on that report (LAB_V7_BLOCKING=1 pnpm lab:gate: the v7 checks block everywhere)
 pnpm lab:orbs [--story dock/dock]  # the orb checks; lab-report-orbs/summary.json
 node tests/lab/gate.mjs lab-report-orbs/summary.json
 pnpm lab:static [--all]            # kit.single, tokens.loose and the accent tokens, from the source alone (seconds)
@@ -233,36 +226,30 @@ draw in one frame, a draw while the dock holds the orbs, and an ambient orb draw
 held-back orb fails. And an orb resized out of view is not repainted, and is drawn on the first frame it shows after a jump scroll
 and after a slow one, matching its bare render.
 
-**Fonts.** The lab draws only the bundled `@fontsource` faces: the stylesheet's Google Fonts URL is answered from them (`serve.mjs`),
-and a request that still reaches Google is an `errors` finding, in `lab:check` and in `lab:orbs`.
+**Fonts.** The lab draws the faces the app bundles (`src/styles/fonts.css`). A request that leaves the lab's own server is an `errors`
+finding.
 
-**Report-only until the kit lands.** Today's v6 screens fail v7 rules by design, and the v7 kit replaces them, so the v7 checks
-(every `rules.mjs` row with `v7: true`) are printed and counted by `tests/lab/gate.mjs` but fail CI only when `LAB_V7_BLOCKING` is
-`1`. CI sets it to `"0"` in `.github/workflows/ci.yml`'s top-level `env`; **kit-v7 turns it to `"1"`** when its components have
-replaced the v6 screens. While it is off, a v7 finding gets no crop in the report (a crop is a full-page screenshot, and the run
-would spend its time on findings that do not block). Every other check but `visual` blocks as before.
+**Where they block.** The v7 checks (every `rules.mjs` row with `v7: true`) are printed and counted by `tests/lab/gate.mjs`. `LAB_V7_BLOCKING`
+in `.github/workflows/ci.yml`'s top-level `env` says where they fail CI: `"kit"`, as it is set, on a kit story, a `v7/` story or in
+`src/components/v7/`; `"1"`, everywhere. A v7 finding gets no crop unless it is `"1"` (a crop is a full-page screenshot). Every other check
+but `visual` blocks.
 
 **The kit's stories** (one per v7 component, in its folder: `src/components/v7/<name>/<name>.stories.ts`, ids `kit/<name>`; the
 registry reads them beside `src/lab/stories/` and sorts them as if they were still `stories/kit/<name>.stories.ts`, so the order is
-unchanged; `src/lab/stories/kit/` keeps the compositions, `patterns` and `session-s0`, and the shared bots) draw on a v7 root (the frame's body, `data-ui="v7"`), and
-`check.mjs` runs them in v7's two themes, `dark` and `light` (`--kit-presets`), not the v6 presets; their token checks read
-`tokens.v7.css` too. `__lab.accent(hex)`, `__lab.corners('b' | 'c')` and `__lab.shadow('a' | 'b' | 'c')` set section 18's
-customization. On a kit story `concentric.strict` replaces v6's `concentric` (LAB-v7 section 4: the tightened rule, floor 6).
+unchanged; `src/lab/stories/kit/` keeps the compositions, `patterns` and `session-s0`, and the shared bots) draw on a v7 root (the frame's body, `data-ui="v7"`), as every
+stage story does. `__lab.accent(hex)`, `__lab.corners('b' | 'c')` and `__lab.shadow('a' | 'b' | 'c')` set section 18's
+customization. On a kit story `concentric.strict` replaces `concentric` (the tightened rule, floor 6).
 **The app's v7 surfaces** (`src/lab/stories/v7/`: the chrome, the sidebar's head, foot and roster, the rail, a bot's chat and a room,
-w33/shell-bots) boot the whole app in v7's two themes, as the kit's stories do, and scope their checks to the part that is on the kit.
-`LAB_V7_BLOCKING: "kit"` (ci.yml) makes every v7 finding on a kit story, a `v7/` story or in `src/components/v7/` block, and keeps the v6 screens'
-v7 findings reported.
+w33/shell-bots) boot the whole app and scope their checks to the part that is on the kit.
 
-**Not yet in the matrix.** LAB-v7's axes beyond today's (dark and light, corners B and C, three accents, three densities) need the
-v7 theme, which kit-v7 builds; until then the matrix is the v6 presets and widths. The contrast check already walks `ACCENTS` when
-the theme exposes `__lab.accent`; kit-v7 adds the light and the dark accent once the owner names their values, and the theme,
-corners and density hooks to `check.mjs`.
+**Not in the matrix.** The rounder corners, the light shadows and a custom accent have hooks (`__lab.corners`, `__lab.shadow`,
+`__lab.accent`), and no run sets them but the contrast check, which walks `ACCENTS`.
 
 ## What CI blocks on
 
 The `lab` job runs `pnpm lab:check --jobs 2`, then `node tests/lab/gate.mjs`: it fails on any finding whose check is not `visual`,
-except the v7 checks while `LAB_V7_BLOCKING` is not `1`. The `lab-orbs` job runs `pnpm lab:orbs --jobs 2` and the same gate on its
-report (report-only until the switch is on). The `ui` job runs `src/lab/v7-checks.test.ts` with the unit tests, and the
+except the v7 checks outside what `LAB_V7_BLOCKING` names. The `lab-orbs` job runs `pnpm lab:orbs --jobs 2` and the same gate on its
+report. The `ui` job runs `src/lab/v7-checks.test.ts` with the unit tests, and the
 inline-chips runs at DPR 2 and 1.6 through the gate.
 
 **Stale goldens** (a note, never a failure; L-dock-7). After the gate, `node tests/lab/stale-goldens.mjs` lists in the step summary each story with a `visual` finding whose sources changed since the push's before (a pull request's base; else `HEAD^1`) while `tests/lab-golden/<story>/` did not; with the base commit's run's `lab-report` artifact, only a story whose differing states rose against it, one `::warning::` each (at most 10), and without it one `::warning::` pointing to the summary.
@@ -272,10 +259,9 @@ A story's sources are its stories file, the module code of its area (`areaOfPath
 
 `lab-report/index.html` (gitignored; CI uploads it as the `lab-report` artifact): a table of failures by area and
 check, then each area's failures by check. Every failure names the story and state, the element, the message, every
-preset, width and forced state it showed in (`catalog/1440/hover`), a crop with the element outlined, the pixel
-difference for a visual failure, and the v6 mock's counterpart. `lab-report/summary.json` has the same, for a script:
-`failures`, `byArea`, `byCheck`, `byAreaCheck`, `findings[]`, `rules` (coverage). `node tests/lab/findings.mjs` turns a
-summary into `lab-report/findings.md` (grouped by area and check, the same failure across states on one line).
+theme, width and forced state it showed in (`dark/1440/hover`), a crop with the element outlined, the pixel
+difference for a visual failure, and the story's approved board. `lab-report/summary.json` has the same, for a script:
+`failures`, `byArea`, `byCheck`, `byAreaCheck`, `findings[]`.
 
 **Accept goldens** only for a change you meant: run `pnpm lab:check --update` (narrow it with `--area` or `--story`),
 look at the thumbnails that changed in `git diff --stat tests/lab-golden`, and commit them with the change.
@@ -293,7 +279,6 @@ import type { Story } from '../../types';
 const typical = stage(['typical'], ({ root }) => { line(root, ui.button({ label: 'Deny' })); });
 export default {
   id: 'components/button', title: 'Button', area: 'components', kind: 'component', covers: ['ui.button'],
-  mock: { url: '/v6/design-system/index.html#c-buttons', crop: '#c-buttons' },
   states: {
     typical,
     ...forced(typical, '.ui-btn'),            // hover, focus, pressed
@@ -317,9 +302,8 @@ export default {
   findings whose element description contains `el` (for axe, the target and the rule's id), so one element's excuse
   never silences the rest of the state. An excuse that holds in every state, because the rule itself leaves the element out, is
   not copied into stories: it is one entry of `STANDING_ALLOW` in `rules.mjs` (`{ check, el, reason }`), which `skip()` in
-  `check.mjs` honours for any state. Its entries are the boards' own quiet tokens and StatusWord tones, each naming its board (the
-  v6 dock's page dots went with the v6 page dots at the repass's step 9).
-- Fixtures (`src/lab/fixtures.ts`) are real first: the v6 mock-up's card and form gallery data, the mock roster, the
+  `check.mjs` honours for any state. Its entries are the boards' own quiet tokens and StatusWord tones, each naming its board.
+- Fixtures (`src/lab/fixtures.ts`) are real first: the approved cards' and forms' own data, the mock roster, the
   recorded frames; then the hard cases (long names, unbroken strings, many lines, right to left).
 
 **The rule: every new component ships with stories.** The coverage gate (`src/lab/coverage.test.ts`, part of
@@ -328,6 +312,6 @@ a page has no story, or when a component or card story lacks a `typical` and a `
 emptiness applies, or an `error` state where failure applies. Exceptions go in `src/lab/coverage.ts`, each with its
 reason.
 
-**Add a check.** Add a row to `tests/lab/rules.mjs` (its main rule ID, and the others in `ALSO`), implement it in
+**Add a check.** Add a row to `tests/lab/rules.mjs` (with its rule id), implement it in
 `probe.js` (in-page: return `{ check, msg, el, rect }` findings) or in `check.mjs` (needs the browser), and list it in
-this file. Findings group by area in the report and in `lab-report/findings.md` without more work.
+this file. Findings group by area in the report without more work.
