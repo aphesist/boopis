@@ -472,3 +472,26 @@ def test_dispatch_means_nothing_outside_governed_mode(tmp_path: Path) -> None:
 def test_a_role_cannot_be_widened_by_an_allow_rule(tmp_path: Path) -> None:
     session = SessionPolicy(mode="governed", cwd=str(tmp_path), role="worker", allow=("dispatch",))
     assert check(ToolCall("dispatch", {"brief": "x"}), session).kind == "block"
+
+
+def test_a_policy_whose_protected_list_is_missing_blocks_every_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from boopis.policy import data
+
+    monkeypatch.setattr(data, "_PROTECTED", tmp_path / "gone.json")
+    data.load_defaults.cache_clear()
+    try:
+        got = check(ToolCall("read_file", {"path": "a"}, "s", "c"), SessionPolicy(mode="ungoverned", cwd=str(tmp_path)))
+    finally:
+        data.load_defaults.cache_clear()
+    assert (got.kind, got.reason) == ("block", "fail_closed")
+
+
+def test_an_allow_rule_needs_every_path_of_a_call_and_a_deny_rule_any(tmp_path: Path) -> None:
+    edits = [{"op": "create", "path": p, "content": "x"} for p in ("src/a.py", "other/b.py")]
+    call = ToolCall("ship", {"edits": edits}, "s", "c")
+    base = {"mode": "ungoverned", "cwd": str(tmp_path), "default": "deny"}
+    assert check(call, SessionPolicy(allow=("Edit(src/**)",), **base)).reason == "default_deny"
+    assert check(call, SessionPolicy(allow=("Edit(src/**)", "Edit(**)"), **base)).kind == "allow"
+    assert check(call, SessionPolicy(allow=("Edit(**)",), deny=("Edit(src/**)",), **base)).reason == "deny_rule"

@@ -297,3 +297,10 @@ def test_h7_a_call_that_would_ask_is_refused_while_cards_would_be_silenced(root:
     assert policy.check(ToolCall("terminal", {"command": "ls"}, "s", "c2"), silenced).kind == "allow"
     owner = SessionPolicy(mode="ungoverned", cwd="/work", ask=("Bash(git push:*)",), approvals_problem="x")
     assert policy.check(call, owner).kind == "approve"
+
+
+def test_h2_a_redirection_that_names_the_file_by_its_bare_name_after_a_cd_is_refused(root: Path) -> None:
+    elsewhere = root.parent.parent / "other" / "profiles" / "kai"
+    elsewhere.mkdir(parents=True)
+    d = judge(root, "terminal", {"command": f"cd {elsewhere} && echo x > config.yaml"})
+    assert (d.kind, d.reason) == ("block", "governance_write")

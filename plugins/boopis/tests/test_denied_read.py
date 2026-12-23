@@ -282,6 +282,13 @@ def test_denied_locations_for_an_injected_root_and_environment(tmp_path: Path) -
     expected = {
         f"{home}/boopis/journals/.hx-journal-key",
         f"{home}/boopis/host-channel.json",
+        f"{root}/boopis/activity.json",
+        f"{root}/boopis/places/keys",
+        f"{tmp_path}/client-token",
+        f"{tmp_path}/client-endpoint",
+        "/run/x/host-ops.sock",
+        "/run/x/team-ops.sock",
+        "/run/x/activity.sock",
         f"{root}/boopis/journals/.hx-journal-key",
         f"{root}/boopis/host-channel.json",
         f"{root}/profiles/b/boopis/journals/.hx-journal-key",
@@ -395,3 +402,9 @@ def test_the_block_is_a_tool_called_event_with_its_rule(
     assert payload["reason"] == "denied_read"
     assert payload["rule"] == RULE
     assert secret not in str(payload)  # arguments are hashed, never stored
+
+
+def test_a_session_s_own_list_never_replaces_the_defaults(work: Path) -> None:
+    assert_denied(
+        run(work, "read_file", {"path": str(denied_file(work, "boopis/run/host.sock"))}, denied_read=("/private/**",))
+    )
