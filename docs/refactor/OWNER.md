@@ -51,7 +51,13 @@ Reading confirmed (4 Dec): "second option there would be "b" in both (fade only,
 
 - Relayed by the lead (4 Dec): Q-9 A3 "shake is good" (ship the damped shake, L-motion-13); scroll edge "lighter C for the edge" (three masked bands, 1, 2, 4 px, wherever a blur draws; strip elsewhere; A and full C removed, L-scroll-10).
 
-## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and REPASS)
+## 23 December 2026
+
+- Asked whether to retire `design/v6` (keeping `brand/`) and the test that compares the app with v6 (Q-6): "yes, should retire v6. we have our new design system already, based on grokbot"
+- Asked whether a screen or state that no board covers still waits for him, or is built from kit parts after the nearest board, shown to him in batches and treated as undecided until he has seen it: "didnt quite understood this one. again, do your thing." The lead's reading is in PLAN.md section 4.
+- Asked whether he confirms banning most code comments as a direction (agents follow them as rules): "sure". The policy and its check are in the root `AGENTS.md` and `scripts/check-comments.mjs`.
+
+## Standing decisions that still hold (from earlier rounds, recorded in COVERAGE and the decisions list)
 
 - No visible orb is ever redrawn; an orb morphs in place.
 - The accent is Iris only. Settings dialogs are centred. Look settings live in Appearance.

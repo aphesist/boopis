@@ -68,6 +68,8 @@ Note on G2, how the 24 px limit is read (lead, 4 Dec 2026): "A frame counts as a
 
 The higher source wins. A gap, or a conflict between two sources at the same level, becomes an owner question (section 4).
 
+**23 December 2026 (the lead).** Items 2 and 3 are read together. The kit is how the boards are built: where a kit part and the latest approved board of a screen disagree, the kit is fixed to the board, as the repass's rule 3 said, unless a later decision of the owner changed that part. Told to the owner the same day.
+
 ## 4. How work is decided: no agent decides what to do
 
 - **Work exists only as rows in `docs/refactor/LEDGER.md`.** A row holds:
@@ -83,6 +85,7 @@ The higher source wins. A gap, or a conflict between two sources at the same lev
   - what the nearest source says.
   The lead batches the questions to the owner.
 - **No new "derived" or lead-decided sources.** Neither is a valid source for anything new. The existing ones go to the owner for approval in batches (COVERAGE list 2).
+- **23 December 2026: a gap no longer waits.** The owner was asked whether a screen or state that no board covers still waits for him, with this proposal: build the nearest thing from kit parts and the boards, show it to him in batches, and treat it as undecided until he has seen it; only heavy matters wait. His answer: "didnt quite understood this one. again, do your thing." So the proposal is the rule, and it replaces the two points above for anything new. He decides by seeing it: every such screen goes to him with a picture, and nothing of the kind is released unseen. Heavy matters still wait for him: an invariant, a decision of his, an approved board, the architecture.
 - **What is free and what is not.**
   - How a helper is written, under the visible surface and within the contract (section 6), is free.
   - Architecture is not: a new primitive, a module layout, or removing a code path needs a row sourced to this plan or to an owner answer.
