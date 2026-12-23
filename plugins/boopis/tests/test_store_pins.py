@@ -181,3 +181,31 @@ def test_an_npm_package_with_install_scripts_is_not_installed(rt: Runtime, tmp_p
     files["package.json"] = json.dumps({"name": "p", "scripts": {"test": "jest"}})
     params["tree_sha256"] = tree_hash(write_tree(tmp_path / "s", files))
     planner.build(rt, params)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["{bad", "", "[]", '"x"', '{"name": "p", "scripts": ["postinstall"]}', '{"name": "p", "scripts": "x"}', None],
+)
+def test_an_npm_package_whose_package_json_cannot_be_read_is_not_installed(
+    rt: Runtime, tmp_path: Path, text: str | None
+) -> None:
+    root = write_tree(tmp_path / "s", {**plugin_files(), **({"package.json": text} if text is not None else {})})
+    if text is None:
+        (root / "package.json").mkdir()
+    params = prepare_params(root)
+    params["pinned"] = {"type": "version", "value": "1.0.0", "repo": "npm:p"}
+    with pytest.raises(StoreError) as caught:
+        planner.build(rt, params)
+    assert caught.value.code == "hx.store.invalid_manifest"
+    assert str(caught.value).endswith("the package's package.json cannot be read")
+
+
+@pytest.mark.parametrize(
+    "text", ['{"name": "p"}', '{"name": "p", "scripts": null}', '\ufeff{"name": "p", "scripts": {}}']
+)
+def test_an_npm_package_without_install_scripts_is_installed(rt: Runtime, tmp_path: Path, text: str) -> None:
+    root = write_tree(tmp_path / "s", {**plugin_files(), "package.json": text})
+    params = prepare_params(root)
+    params["pinned"] = {"type": "version", "value": "1.0.0", "repo": "npm:p"}
+    planner.build(rt, params)

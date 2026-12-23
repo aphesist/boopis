@@ -98,21 +98,29 @@ def same_pin(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
     return a.get("type") == b.get("type") and a.get("value") == b.get("value")
 
 
+def _unreadable_package() -> StoreError:
+    return StoreError("hx.store.invalid_manifest", "the package's package.json cannot be read")
+
+
 def refuse_install_scripts(root: Any, pin: Mapping[str, Any]) -> None:
     from pathlib import Path
 
     if pin.get("type") != "version":
         return
-    manifest = Path(root) / "package.json"
-    if not manifest.is_file():
-        return
     try:
         import json
 
-        scripts = json.loads(manifest.read_text(encoding="utf-8")).get("scripts") or {}
-    except (OSError, ValueError, AttributeError):
+        doc = json.loads((Path(root) / "package.json").read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
         return
-    found = sorted(s for s in _INSTALL_SCRIPTS if isinstance(scripts, Mapping) and s in scripts)
+    except (OSError, ValueError) as exc:
+        raise _unreadable_package() from exc
+    scripts = doc.get("scripts") if isinstance(doc, Mapping) else doc
+    if scripts is None and isinstance(doc, Mapping):
+        return
+    if not isinstance(scripts, Mapping):
+        raise _unreadable_package()
+    found = sorted(s for s in _INSTALL_SCRIPTS if s in scripts)
     if found:
         raise StoreError(
             "hx.store.kind_unsupported",
