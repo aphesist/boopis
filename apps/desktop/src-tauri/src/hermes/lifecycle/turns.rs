@@ -134,7 +134,15 @@ impl Supervisor {
                 return Ok(());
             }
         }
-        self.ensure_held(home).await.map(|_| ())
+        self.ensure_held(home).await?;
+        let Ok((identity, socket)) = self.identify_for(home).await else {
+            return Ok(());
+        };
+        self.note_gateway(&identity);
+        if self.refused(&identity) {
+            self.readmit_held(&socket).await?;
+        }
+        Ok(())
     }
 }
 
@@ -146,8 +154,10 @@ mod tests {
 
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
+    use super::super::tests::Started;
     use crate::config::Limits;
     use crate::hermes::{Environment, Supervisor};
+    use crate::secrets::PeerPolicy;
 
     const ENGINE: &str = r#"#!/bin/sh
 log() { echo "$1" >> "$HERMES_HOME/calls"; }
@@ -160,6 +170,15 @@ case "$1 $2" in
 esac
 "#;
 
+    fn environment(dir: &std::path::Path) -> Environment {
+        Environment {
+            hermes_home: Some(dir.join("home").display().to_string()),
+            home_dir: Some(dir.to_path_buf()),
+            path: std::env::join_paths([dir.join("bin"), "/usr/bin".into(), "/bin".into()]).ok(),
+            ..Environment::default()
+        }
+    }
+
     fn engine(dir: &std::path::Path) -> std::io::Result<(Arc<Supervisor>, std::path::PathBuf)> {
         let (bin, home) = (dir.join("bin"), dir.join("home"));
         for d in [&bin, &home] {
@@ -169,12 +188,6 @@ esac
         let mode = std::fs::Permissions::from_mode;
         std::fs::set_permissions(bin.join("hermes"), mode(0o755))?;
         std::fs::set_permissions(&home, mode(0o700))?;
-        let env = Environment {
-            hermes_home: Some(home.display().to_string()),
-            home_dir: Some(dir.to_path_buf()),
-            path: std::env::join_paths([bin, "/usr/bin".into(), "/bin".into()]).ok(),
-            ..Environment::default()
-        };
         let listener = tokio::net::UnixListener::bind(home.join("gateway.sock"))?;
         let at = home.join("instance");
         tokio::spawn(async move {
@@ -190,7 +203,10 @@ esac
                 let _ = w.write_all(format!("{answer}\n").as_bytes()).await;
             }
         });
-        Ok((Arc::new(Supervisor::new(env, Limits::default())), home))
+        Ok((
+            Arc::new(Supervisor::new(environment(dir), Limits::default())),
+            home,
+        ))
     }
 
     fn calls(home: &std::path::Path) -> Vec<String> {
@@ -232,6 +248,40 @@ esac
         }
         let stops = calls.iter().filter(|c| *c == "stop>").count();
         assert_eq!((stops, failed.load(Ordering::SeqCst)), (1, 0), "{calls:?}");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_engine_the_last_run_was_still_starting_is_started_again_by_this_one() {
+        const TOKEN: &str = "BOOPIS_HOST_SECRETS_TOKEN";
+        let dir = tempfile::tempdir().unwrap();
+        let (_, home) = engine(dir.path()).unwrap();
+        let table = Arc::new(Started::default());
+        let holds = |table: &Started, token: &str| {
+            let mut all = table.0.lock().unwrap();
+            all.insert(std::process::id(), vec![format!("{TOKEN}={token}")]);
+        };
+        holds(&table, "last-run");
+        let peers = PeerPolicy::with_procs(table.clone()).holding(format!("{TOKEN}=now"));
+        let (stopped, now) = (home.clone(), table.clone());
+        tokio::spawn(async move {
+            while !calls(&stopped).iter().any(|c| c == "stop>") {
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+            holds(&now, "now");
+        });
+        let sup = Supervisor::new(environment(dir.path()), Limits::default())
+            .with_procs(table)
+            .with_secret_channel(Vec::new(), Arc::new(peers));
+        assert!(
+            super::super::control::identify(&home).await.is_err(),
+            "it does not answer yet"
+        );
+        sup.ensure_if_needed(&home).await.unwrap();
+        assert_eq!(
+            calls(&home),
+            ["start>", "<start", "stop>", "<stop", "start>", "<start"]
+        );
+        assert!(sup.gateway_admitted(&home).await);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
