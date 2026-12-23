@@ -205,7 +205,7 @@ def test_a_command_that_cannot_be_followed_is_refused(place: Path) -> None:
         assert refused(place, "terminal", {"command": command}), command[:60]
 
 
-@pytest.mark.parametrize("letters", [1, 50, 150, 400])
+@pytest.mark.parametrize("letters", [1, 50, 150, 400, 9000])
 def test_a_long_group_of_letters_in_a_pattern_does_not_hide_the_file(place: Path, letters: int) -> None:
     for group in ("[]" + "a" * letters + "]", "[!]" + "z" * letters + "]"):
         path = f"{engine(place)}/g{group}teway.sock"
@@ -244,3 +244,23 @@ def test_a_path_seen_in_a_loose_key_is_judged_again_in_code(place: Path) -> None
     assert not refused(place, "some_tool", {"note": missing})
     assert refused(place, "some_tool", {"code": f"open('{missing}')"})
     assert refused(place, "some_tool", {"note": missing, "code": f"open('{missing}')"})
+
+
+def test_a_call_that_takes_too_long_to_check_is_refused(place: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from boopis.policy import denied
+
+    call = ToolCall("some_tool", {"paths": ["src/a.py", "src/b.py"]})
+    assert check(call, session(place)).kind == "allow"
+    monkeypatch.setattr(denied, "CHECK_SECONDS", -1.0)
+    got = check(call, session(place))
+    assert (got.kind, got.reason) == ("block", "denied_read") and "takes too long to check" in got.message
+
+
+def test_a_path_longer_than_a_path_can_be_is_refused(place: Path) -> None:
+    got = check(ToolCall("read_file", {"path": "a/" * 3000}), session(place))
+    assert got.kind == "block" and "longer than a path can be" in got.message
+    assert not refused(place, "read_file", {"path": "./" * 3000 + "src/a.py"})
+    (place / "round").unlink(missing_ok=True)
+    (place / "round").symlink_to(place)
+    long = "./" + "round/" * 1000 + "../home/data/eng"
+    assert refused(place, "terminal", {"command": f"grep -r x {long}"})

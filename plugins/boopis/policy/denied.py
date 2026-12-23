@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import os
 import re
+import time
 from collections.abc import Generator, Iterator, Mapping, Sequence
 from typing import Any
 from urllib.parse import unquote
@@ -34,6 +35,8 @@ _LONG_SCRIPT = (
 _DEEP_VALUE = ("this call's arguments are nested too deeply to check", "Send them less deeply nested.")
 _DEEP_SCRIPT = ("this command has too many commands inside each other to check", "Run them one after the other.")
 _MANY_CHOICES = ("this command names too many files at once to check", "Name fewer files.")
+_LONG_PATH = ("one of this call's paths is longer than a path can be", "Send the file's own path.")
+_SLOW = ("this call takes too long to check", "Split it into smaller calls.")
 _NUL_VALUE = ("one of this call's arguments has a NUL character in a path", "Send the path without it.")
 _GLOB_CHARS = re.compile(r"[*?\[]")
 _ESCAPE = re.compile(r"([*?\[])")
@@ -42,6 +45,8 @@ MAX_STRING = 1024
 _MAX_SCRIPT = 100_000
 _MAX_DEPTH = 64
 _PATH_MAX = 4096
+_PATTERN_MAX = 2 * _PATH_MAX
+CHECK_SECONDS = 5.0
 _GROUP = re.compile(r"\[.[^\]]*\]", re.DOTALL)
 _JOURNAL_KEY = ("boopis", "journals", ".hx-journal-key")
 _RENDEZVOUS = ("boopis", "host-channel.json")
@@ -118,6 +123,7 @@ class PathScan:
         self._defaults = defaults
         self._seen: set[tuple[str, str, bool, bool]] = set()
         self._places: tuple[str, ...] | None = None
+        self._until = time.monotonic() + CHECK_SECONDS
 
     def _locations(self) -> tuple[str, ...]:
         if self._places is None:
@@ -128,11 +134,11 @@ class PathScan:
     def call(self, call: ToolCall) -> bool:
         d = self._defaults
         mod_read = call.principal.startswith("mod:") and call.capability == "fs.read" and call.subject
-        if mod_read and self._path(call.subject, folder=True):
+        if mod_read and self._named(call.subject):
             return True
         if call.tool in d.path_arguments:
             for raw in paths_of(call, d) or ():
-                if self._path(raw, folder=True):
+                if self._named(raw):
                     return True
         return self._value(call.args, "", 0)
 
@@ -156,13 +162,20 @@ class PathScan:
         if key in d.denied_read_text_keys:
             return False
         if key in d.denied_read_keys:
-            return self._path(text, folder=True)
+            return self._named(text)
         if not _pathlike(text):
             return False
         prose = len(text) > MAX_STRING or "\n" in text.strip()
         return self._path(text, folder=False, only_existing=prose)
 
+    def _named(self, text: str) -> bool:
+        if len(text) > _MAX_SCRIPT or (len(text) > _PATH_MAX and len(os.path.normpath(text)) > _PATH_MAX):
+            raise Unchecked(_LONG_PATH)
+        return self._path(text, folder=True)
+
     def _path(self, raw: str, *, folder: bool, base: str = "", only_existing: bool = False) -> bool:
+        if time.monotonic() > self._until:
+            raise Unchecked(_SLOW)
         text = raw.strip()
         if not text:
             return False
@@ -175,31 +188,32 @@ class PathScan:
         if text.lower().startswith("file://"):
             text = unquote(text[7:].removeprefix("localhost"))
         return any(
-            self._variant(v, folder=folder, base=base, only_existing=only_existing)
-            for v in dict.fromkeys((text, os.path.expandvars(text)))
+            self._variant(v, folder=folder, base=base, loose=only_existing)
+            for v in dict.fromkeys((text, os.path.expandvars(text) if len(text) <= _MAX_SCRIPT else text))
         )
 
-    def _variant(self, text: str, *, folder: bool, base: str, only_existing: bool) -> bool:
+    def _variant(self, text: str, *, folder: bool, base: str, loose: bool) -> bool:
         root = base or self._root
         text = os.path.expanduser(text)
-        pattern = _GLOB_CHARS.search(text) and (not only_existing or self._may_match_a_place(text))
+        pattern = _GLOB_CHARS.search(text) and (not loose or self._may_match_a_place(text))
         if pattern and self._glob(text, root, folder=folder):
             return True
-        if only_existing:
-            return any(self._hit(real) for real in self._existing(text, root))
+        if loose or len(text) > _PATH_MAX:
+            return any(self._hit(r) or (folder and self._ancestor(r)) for r in self._existing(text, root))
         real = resolve_path(text, root).absolute
         return self._hit(real) or (folder and self._ancestor(real))
 
     def _may_match_a_place(self, text: str) -> bool:
+        if len(text) > _PATTERN_MAX:
+            return False
         names = text.split("/")
         first = next(i for i, name in enumerate(names) if _GLOB_CHARS.search(name))
-        if len(os.path.normpath("/".join(names[:first]))) > _PATH_MAX:
-            return False
         fixed = "".join(_GROUP.sub("?", n).replace("*", "") for n in names[first:] if n != ".")
         return "\n" not in fixed and len(fixed) <= max(map(len, self._locations()), default=0)
 
     def _existing(self, text: str, root: str) -> Iterator[str]:
-        for form in dict.fromkeys((text, os.path.normpath(text))):
+        plain = os.path.normpath(text)
+        for form in dict.fromkeys(f for f in (text, plain) if len(f) <= _MAX_SCRIPT):
             with contextlib.suppress(OSError):
                 yield os.path.realpath(os.path.join(root or os.getcwd(), form), strict=True)
 
