@@ -233,6 +233,39 @@ async fn an_openai_key_is_in_the_engine_before_its_models_are_asked_for() {
     assert_eq!(restarts(&r), 1);
 }
 
+async fn with_nothing_left_to_write(provider: &str) -> Rig {
+    let var = crate::secrets::refs::builtin_provider_env(provider).unwrap();
+    let r = ahead(json!({}));
+    let hx = super::super::install::hx_target(&r.fake.home);
+    *r.fake.config.lock().unwrap() = json!({
+        "tools": {"tool_search": {"enabled": "off"}},
+        "delegation": {"backend": "boopis"},
+        "plugins": {"entries": {"boopis": {
+            "allow_gateway_injection": true, "settings": {"hx_path": hx.display().to_string()}
+        }}},
+        "secrets": {"boopis_host": {
+            "enabled": true, "env": {var: format!("secret://provider.{provider}/api_key")}
+        }},
+    });
+    asked(&r).await;
+    started(&r).await;
+    assert_eq!((starts(&r), restarts(&r)), (1, 0));
+    r
+}
+
+#[tokio::test]
+async fn a_key_with_nothing_else_to_write_is_not_said_to_be_ready_on_an_engine_without_it() {
+    for choice in ["anthropic", "xai"] {
+        let r = with_nothing_left_to_write(choice).await;
+        let form = pick(&r, choice).await.form.unwrap();
+        let key = answer(&form.form_id, json!({}), json!({"value": KEY}));
+        let s = r.setup().advance(Some(key)).await.unwrap();
+        assert!(s.done, "{:?}", s.steps);
+        assert!(r.fake.sets.lock().unwrap().is_empty(), "{choice}");
+        assert_eq!(restarts(&r), 1, "{choice}");
+    }
+}
+
 #[tokio::test]
 async fn a_provider_chosen_again_ends_no_work_when_the_engine_has_its_key() {
     let r = ahead(json!({}));

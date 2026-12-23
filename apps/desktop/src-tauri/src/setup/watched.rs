@@ -43,6 +43,10 @@ pub(crate) async fn runs_on_what_is_there(ops: &dyn HermesOps, secrets: &dyn Sec
     on_what_is_there(ops, secrets).await == Some(true)
 }
 
+pub(super) async fn runs_on_what_was(ops: &dyn HermesOps, secrets: &dyn SecretStore) -> bool {
+    on_what_is_there(ops, secrets).await == Some(false)
+}
+
 pub(crate) async fn vouch(ops: &dyn HermesOps, taken: Option<Taken>) {
     if let Some(taken) = taken {
         ops.vouch(taken.print, taken.at).await;

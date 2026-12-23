@@ -5,7 +5,7 @@ use std::sync::{Arc, LazyLock};
 use serde_json::Value;
 use tokio::sync::Mutex;
 
-use super::watched::{runs_on_what_is_there, taken_at_start, vouch};
+use super::watched::{runs_on_what_is_there, runs_on_what_was, taken_at_start, vouch};
 use super::{Run, SETTINGS_TITLE, Setup, State, StepState};
 use crate::hermes::GatewayOwner;
 
@@ -74,7 +74,10 @@ impl Setup {
     pub(super) async fn restart_step(&self, run: &mut Run, state: &mut State) {
         let (id, title) = ("restart", "Start with boopis");
         let (ops, secrets) = (self.ops.as_ref(), self.secrets.as_ref());
-        if state.restart_pending || (run.touched && !runs_on_what_is_there(ops, secrets).await) {
+        if state.restart_pending
+            || (run.touched && !runs_on_what_is_there(ops, secrets).await)
+            || runs_on_what_was(ops, secrets).await
+        {
             self.stage("restart");
             let taken = taken_at_start(ops, secrets);
             if let Err(e) = self.ops.restart_gateway().await {
