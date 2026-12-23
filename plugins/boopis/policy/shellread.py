@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Generator, Sequence
+from collections.abc import Generator, Iterator, Sequence
 from dataclasses import dataclass, field
 
-from .shellcmd import SHELLS
-
+SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
 HOLE = "_"
 MAX_DEPTH = 16
 MAX_CHOICES = 256
@@ -14,7 +13,10 @@ _ORDINARY = re.compile(r"[^\s`$<>\\'\"#(){},;|&]+")
 _QUOTED = re.compile(r"[^\"\\`$]+")
 _ENDS = ("&&", "||", "|&", ";;", ";", "|", "&", "\n")
 _DOC_STOPS = " \t\n;&|<>()"
+_DOC_STOP = re.compile(r"[ \t\n;&|<>]")
 _DOC_QUOTED = re.compile(r"\$'((?:[^'\\\n]|\\.)*)'|\$?'([^'\n]*)'|\$?\"((?:[^\"\\\n]|\\.)*)\"|\\([^\n])")
+_REDIRECT = re.compile(r"&>>?|<<<|<>|[<>]&|>[>|]?|<")
+_DESCRIPTOR = re.compile(r"\d+-?")
 _KEYWORDS = frozenset(("then", "do", "else", "elif", "if", "while", "until", "!", "time", "command", "builtin", "exec"))
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\+?=")
 _DASH_C = re.compile(r"-[A-Za-z]*c[A-Za-z]*")
@@ -26,21 +28,37 @@ _BRACES = str.maketrans({"{": _OPEN, ",": _COMMA, "}": _CLOSE})
 _PLAIN = str.maketrans({_OPEN: "{", _COMMA: ",", _CLOSE: "}"})
 
 
-class TooDeep(Exception):
+class Unreadable(Exception):
     pass
 
 
-class Unclear(Exception):
+class TooDeep(Unreadable):
     pass
 
 
-class TooManyChoices(Exception):
+class Unclear(Unreadable):
     pass
+
+
+class TooManyChoices(Unreadable):
+    pass
+
+
+class _NotPlain(Exception):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class SimpleCommand:
+    words: tuple[str, ...]
+    writes_file: bool = False
 
 
 @dataclass(slots=True)
 class Command:
     words: list[str] = field(default_factory=list)
+    targets: list[str] = field(default_factory=list)
+    writes: bool = False
     inside: list[Reading] = field(default_factory=list)
 
 
@@ -54,14 +72,55 @@ def read(text: str, depth: int = 0) -> Reading:
     return _Reader(text, depth).run()
 
 
+def plain(text: str) -> list[SimpleCommand] | None:
+    try:
+        found = _Reader(text, 0, strict=True).run()
+    except _NotPlain:
+        return None
+    return [
+        SimpleCommand(tuple(w.translate(_PLAIN) for w in c.words), c.writes)
+        for c in found.commands
+        if c.words or c.writes
+    ]
+
+
+def expand_shell_c(words: Sequence[str]) -> list[SimpleCommand] | None:
+    if not words or words[0] not in SHELLS:
+        return []
+    for k, word in enumerate(words[1:], start=1):
+        if word.startswith("-") and "c" in word.lstrip("-") and not word.startswith("--"):
+            return plain(words[k + 1]) if k + 1 < len(words) else None
+    return []
+
+
+def each_command(text: str) -> Iterator[list[str]]:
+    return _each(read(text), 0)
+
+
+def _each(reading: Reading, depth: int) -> Iterator[list[str]]:
+    for command in reading.commands:
+        for inner in command.inside:
+            yield from _each(inner, depth)
+        words = [choice for word in command.words for choice in choices(word)]
+        if words:
+            yield words
+        for script in scripts(words):
+            yield from _each(read(script, depth + 1), depth + 1)
+    if any(runs_a_shell(c.words) for c in reading.commands):
+        for body in reading.heredocs:
+            yield from _each(read(body, depth + 1), depth + 1)
+
+
 class _Reader:
-    def __init__(self, text: str, depth: int, start: int = 0, nested: bool = False) -> None:
+    def __init__(self, text: str, depth: int, start: int = 0, nested: bool = False, strict: bool = False) -> None:
         if depth > MAX_DEPTH:
             raise TooDeep
         self.text = text
         self.depth = depth
         self.i = start
         self.nested = nested
+        self.strict = strict
+        self.redirect = ""
         self.out = Reading()
         self.now = Command()
         self.word: list[str] | None = None
@@ -74,12 +133,27 @@ class _Reader:
 
     def end_word(self) -> None:
         if self.word is not None:
-            self.now.words.append("".join(self.word))
+            word = "".join(self.word)
+            if self.redirect:
+                if ">" not in self.redirect and _DOC_STOP.search(word):
+                    self.not_plain()
+                descriptor = self.redirect.endswith("&") and _DESCRIPTOR.fullmatch(word)
+                self.now.writes |= ">" in self.redirect and not descriptor and word != "/dev/null"
+                self.now.targets.append(word)
+                self.redirect = ""
+            else:
+                self.now.words.append(word)
         self.word = None
+
+    def not_plain(self) -> None:
+        if self.strict:
+            raise _NotPlain
 
     def end_command(self) -> None:
         self.end_word()
-        if self.now.words or self.now.inside:
+        self.now.writes |= ">" in self.redirect
+        self.redirect = ""
+        if self.now.words or self.now.inside or self.now.targets or self.now.writes:
             self.out.commands.append(self.now)
         self.now = Command()
 
@@ -93,17 +167,21 @@ class _Reader:
             c = text[self.i]
             if c in "`$<>" and self.substitution():
                 continue
-            if c == "$" and text.startswith("$'", self.i):
+            if not self.strict and text.startswith("$'", self.i):
                 self.ansi()
-            elif c == "$" and text.startswith('$"', self.i):
+            elif not self.strict and text.startswith('$"', self.i):
                 self.i += 1
             elif c == "\\":
+                if self.i + 1 == n:
+                    self.not_plain()
                 if not text.startswith("\\\n", self.i):
                     self.add(text[self.i + 1 : self.i + 2])
                 self.i += 2
             elif c == "'":
                 end = text.find("'", self.i + 1)
-                end = n if end == -1 else end
+                if end == -1:
+                    self.not_plain()
+                    end = n
                 self.add(text[self.i + 1 : end])
                 self.i = end + 1
             elif c == '"':
@@ -111,21 +189,19 @@ class _Reader:
             elif c in " \t":
                 self.end_word()
                 self.i += 1
-            elif c == "#" and self.word is None:
+            elif c == "#" and self.word is None and not self.strict:
                 end = text.find("\n", self.i)
                 self.i = n if end == -1 else end
-            elif c in "<>":
+            elif c in "<>" or text.startswith("&>", self.i):
                 self.redirection()
-            elif c == "(" and self.word is None and self.group_of_sums():
-                continue
-            elif c == "(":
-                self.end_word()
-                self.now.inside.append(self.below(self.i + 1))
-            elif c == ")":
+            elif self.strict and c in "(){}" and self.word is not None:
+                self.add(c)
                 self.i += 1
-                if self.nested:
+            elif c in "()" or (c in "{}" and self.strict):
+                self.not_plain()
+                self.bracket(c)
+                if c == ")" and self.nested:
                     break
-                self.end_command()
             elif c in "{}" and self.word is None and text[self.i + 1 : self.i + 2] in ("", " ", "\t", "\n", ";", ")"):
                 self.end_command()
                 self.i += 1
@@ -135,6 +211,15 @@ class _Reader:
             raise Unclear
         self.end_command()
         return self.out
+
+    def bracket(self, c: str) -> None:
+        if c == ")":
+            self.i += 1
+            if not self.nested:
+                self.end_command()
+        elif self.word is not None or not self.group_of_sums():
+            self.end_word()
+            self.now.inside.append(self.below(self.i + 1))
 
     def plain(self, c: str) -> None:
         end = next((o for o in _ENDS if self.text.startswith(o, self.i)), None)
@@ -160,6 +245,8 @@ class _Reader:
 
     def substitution(self) -> bool:
         text, i = self.text, self.i
+        if text[i] == "`" or text.startswith(("$(", "<(", ">("), i):
+            self.not_plain()
         if text[i] == "`":
             j = i + 1
             while j < len(text) and text[j] != "`":
@@ -221,9 +308,14 @@ class _Reader:
             if c == "\\" and text[self.i + 1 : self.i + 2] in ("$", "`", '"', "\\", "\n"):
                 self.add(text[self.i + 1].strip("\n"))
                 self.i += 2
+            elif c == "\\" and self.strict:
+                self.add(text[self.i + 1 : self.i + 2])
+                self.i += 2
             else:
                 self.add(c)
                 self.i += 1
+        if self.i >= n:
+            self.not_plain()
         self.i += 1
 
     def ansi(self) -> None:
@@ -233,15 +325,20 @@ class _Reader:
         self.i += len(found.group(0)) if found else len(self.text)
 
     def redirection(self) -> None:
+        if self.word is not None and "".join(self.word).isdigit():
+            self.word = None
         self.end_word()
+        if self.text.startswith("<<", self.i):
+            self.not_plain()
         if self.text.startswith("<<", self.i) and not self.text.startswith("<<<", self.i):
             self.i += 2
             tabs = self.text.startswith("-", self.i)
             self.i += tabs
             self.docs.append(self.end_of_doc(tabs))
             return
-        while self.i < len(self.text) and self.text[self.i] in "<>|&":
-            self.i += 1
+        found = _REDIRECT.match(self.text, self.i)
+        self.redirect = found.group() if found else ""
+        self.i += len(self.redirect)
 
     def end_of_doc(self, tabs: bool) -> tuple[str, bool, bool]:
         text, n = self.text, len(self.text)

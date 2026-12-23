@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from . import shellcmd
+from . import shellcmd, shellread
 from .data import Defaults
 from .rules import in_workspace, paths_of, resolve_path
 from .types import Decision, SessionPolicy, ToolCall, block
@@ -22,6 +22,7 @@ _ORDER = {"allow": 0, "ask": 1, "block": 2}
 _WRAPPERS = ("sudo", "env", "nohup", "time", "exec", "doas", "command", "builtin", "nice", "timeout", "stdbuf")
 _TOKENS = re.compile(r"[\s;|&()`$<>{}'\"]+")
 _MAX_TOKENS = 400
+_EXEC = ("-exec", "-execdir", "-ok", "-okdir")
 UNKNOWN = "unknown"
 MCP_PREFIX = "mcp__"
 
@@ -159,13 +160,13 @@ def simple_commands(command: str, *, programs: frozenset[str] | None = None) -> 
     def scan(text: str) -> list[tuple[str, ...]]:
         return _token_scan(text) if programs is None else _whole_scan(text, programs)
 
-    def read(parts: Sequence[shellcmd.SimpleCommand] | None, text: str) -> None:
+    def read(parts: Sequence[shellread.SimpleCommand] | None, text: str) -> None:
         if parts is None:
             out.extend(scan(text))
             return
         for part in parts:
             program = _program(part.words)
-            inner = shellcmd.expand_shell_c(program)
+            inner = shellread.expand_shell_c(program)
             if inner:
                 read(inner, " ".join(program))
             elif inner is None or " ".join(program[:1]).startswith("-") or shellcmd.has_dynamic_text(part.words):
@@ -174,8 +175,16 @@ def simple_commands(command: str, *, programs: frozenset[str] | None = None) -> 
                 out.append(program)
 
     out: list[tuple[str, ...]] = []
-    read(shellcmd.split(command), command)
-    return [c for c in out if c]
+    read(shellread.plain(command), command)
+    for words in shellread.each_command(command):
+        program = _program(shellread.bare(words))
+        out.append(program)
+        if program[:1] == ("xargs",) or " ".join(program[:1]).startswith("-"):
+            out.extend(scan(" ".join(words)))
+        elif program[:1] == ("find",):
+            at = next((i for i, w in enumerate(program) if w in _EXEC), len(program))
+            out.extend(scan(" ".join(program[at + 1 :])))
+    return list(dict.fromkeys(c for c in out if c))
 
 
 def _writes_outside(call: ToolCall, defaults: Defaults, cwd: str, mounts: Sequence[str] = ()) -> bool:

@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from . import shellcmd
+from . import shellread
 from .data import Defaults
 from .denied import MAX_STRING, TOKENS, PathScan
 from .governed import command_is_read_only
@@ -97,7 +97,7 @@ class _GovernanceScan(PathScan):
             return True
         cwd = resolve_path(".", self._root).absolute
         bases = [cwd]
-        for item in shellcmd.split(text) or ():
+        for item in shellread.plain(text) or ():
             words = item.words
             if words and words[0] in ("cd", "pushd") and len(words) > 1:
                 target = resolve_path(os.path.expanduser(words[1]), cwd).absolute

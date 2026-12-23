@@ -5,7 +5,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from ..policy import shellcmd
+from ..policy import shellcmd, shellread
 from ..policy.data import Defaults
 from ..policy.governed import command_is_read_only
 from ..policy.rules import ResolvedPath, in_workspace, path_spec_matches, paths_of, resolve_path
@@ -86,11 +86,14 @@ def read_call(call: ToolCall, session: SessionPolicy, defaults: Defaults, tables
     if script is not None:
         text = script
         if call.tool in defaults.shell_tools:
-            parsed = shellcmd.split(script)
+            parsed = shellread.plain(script)
             whole = parsed is not None and all(
-                not shellcmd.has_dynamic_text(p.words) and shellcmd.expand_shell_c(p.words) is not None for p in parsed
+                not shellcmd.has_dynamic_text(p.words) and shellread.expand_shell_c(p.words) is not None for p in parsed
             )
-            commands = simple_commands(script)
+            try:
+                commands = simple_commands(script)
+            except shellread.Unreadable:
+                commands, whole = token_commands(script), False
             for part in parsed or ():
                 if part.words:
                     raw = (os.path.basename(part.words[0]), *part.words[1:])

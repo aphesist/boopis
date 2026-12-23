@@ -73,7 +73,7 @@ Deterministic patterns for the **unedited** default rules only. When the owner e
 Patterns are data: `plugins/boopis/policy/default_rules.json`, the same grammar as `bot_tiers.json` `commands` (program, then words in order, options anywhere; wrappers `sudo`, `env`, `nohup`, `timeout`, `sh -c` opened; a line the splitter cannot read is scanned token by token, so it over-asks), plus path globs matched with the policy's resolver, tool names, and MCP tool-name verbs.
 
 Each pattern is **exact** or a **hint**:
-- **exact** (structured calls: a file tool with a resolved path; a command line that `shellcmd` parses whole, with no substitution, no `eval`, and redirections only to resolved files): a miss means the rule does not apply, and the reviewer does not judge that rule for that call.
+- **exact** (structured calls: a file tool with a resolved path; a command line that `shellread.plain` parses whole, with no substitution, no `eval`, and redirections only to resolved files): a miss means the rule does not apply, and the reviewer does not judge that rule for that call.
 - **hint** (opaque calls: code, a command line that does not parse whole, browser, computer use, MCP): a hit asks; a miss leaves the rule to the reviewer.
 
 | Rule | Patterns |

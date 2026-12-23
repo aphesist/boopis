@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from . import shellcmd
+from . import shellcmd, shellread
 from .data import Defaults
 from .rules import paths_of, resolve_path
 from .types import ALLOW, Decision, Role, ToolCall, block
@@ -19,7 +19,7 @@ _BY_ROLE = {
 
 
 def command_is_read_only(command: str, defaults: Defaults) -> bool:
-    parsed = shellcmd.split(command)
+    parsed = shellread.plain(command)
     if not parsed:
         return False
     for item in parsed:

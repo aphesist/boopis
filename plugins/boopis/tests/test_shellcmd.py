@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import pytest
-from boopis.policy.shellcmd import SimpleCommand, split, strip_wrappers
+from boopis.policy.shellcmd import strip_wrappers
+from boopis.policy.shellread import SimpleCommand, plain
 
 SPLITS: list[tuple[str, list[tuple[tuple[str, ...], bool]] | None]] = [
     ("ls -la", [(("ls", "-la"), False)]),
@@ -35,7 +36,7 @@ SPLITS: list[tuple[str, list[tuple[tuple[str, ...], bool]] | None]] = [
 
 @pytest.mark.parametrize(("command", "expected"), SPLITS)
 def test_split(command: str, expected: list[tuple[tuple[str, ...], bool]] | None) -> None:
-    got = split(command)
+    got = plain(command)
     if expected is None:
         assert got is None
     else:

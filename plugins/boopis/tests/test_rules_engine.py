@@ -11,6 +11,7 @@ from boopis import policy
 from boopis.bots.origin import TurnOrigin
 from boopis.bots.rules import from_record
 from boopis.policy import SessionPolicy, ToolCall
+from boopis.policy.data import load_defaults
 from boopis.routes.cheapest import rank
 from boopis.rules import gate, reviewer, store
 from boopis.rules.data import load
@@ -500,8 +501,6 @@ def test_inert_calls_are_never_reviewed() -> None:
 
 def test_gate_explains_by_what() -> None:
     session = SessionPolicy(mode="ungoverned", cwd="/w", bot=from_record("kai", None, None))
-    from boopis.policy.data import load_defaults
-
     found = gate.explain(ToolCall("terminal", {"command": "sudo ls"}), session, load_defaults(), doc())
     assert found.matched == ("default.root_packages",)
     assert found.verdicts["default.root_packages"] == (True, "pattern")
@@ -519,3 +518,11 @@ def test_the_action_is_redacted_before_the_reviewer_reads_it() -> None:
     )
     (call,) = llm.calls
     assert "sk-1234" not in json.dumps(call["input"]) and "[REDACTED]" in call["input"][1]["text"]
+
+
+def test_a_command_that_cannot_be_followed_is_still_judged_by_the_rules() -> None:
+    session = SessionPolicy(mode="ungoverned", cwd="/work/site", bot=from_record("kai", None, None))
+    found = gate.explain(
+        ToolCall("terminal", {"command": "sudo ls <<EOF\nnever ended"}), session, load_defaults(), doc()
+    )
+    assert "default.root_packages" in found.matched and found.held == "no reviewer is set up"

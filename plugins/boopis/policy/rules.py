@@ -9,7 +9,7 @@ from enum import Enum
 from urllib.parse import urlsplit
 
 from ..util.globs import compile_glob
-from . import shellcmd
+from . import shellcmd, shellread
 from .data import Defaults
 from .types import ToolCall
 
@@ -206,7 +206,7 @@ def _command_regex(spec: str) -> re.Pattern[str]:
 
 
 def _command_parts(command: str, defaults: Defaults, *, deny_like: bool) -> list[str] | None:
-    parsed = shellcmd.split(command)
+    parsed = shellread.plain(command)
     if parsed is None:
         return None
     queue = list(parsed)
@@ -222,7 +222,7 @@ def _command_parts(command: str, defaults: Defaults, *, deny_like: bool) -> list
             extra=("env", "sudo") if deny_like else (),
         )
         if deny_like:
-            inner = shellcmd.expand_shell_c(words)
+            inner = shellread.expand_shell_c(words)
             if inner is None:
                 return None
             if inner:

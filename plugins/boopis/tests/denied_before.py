@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from urllib.parse import unquote
 
-from boopis.policy import shellcmd
+import shell_before
 from boopis.policy.data import Defaults
 from boopis.policy.denied import denied_locations
 from boopis.policy.rules import ResolvedPath, path_spec_matches, paths_of, resolve_path
@@ -130,7 +130,7 @@ class PathScan:
 
     def _script(self, text: str) -> bool:
         cwd = resolve_path(".", self._root).absolute
-        parsed = shellcmd.split(text)
+        parsed = shell_before.split(text)
         for item in parsed or ():
             words = item.words
             if words and words[0] in ("cd", "pushd") and len(words) > 1:

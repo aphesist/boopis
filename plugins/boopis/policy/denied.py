@@ -9,7 +9,7 @@ from typing import Any
 from urllib.parse import unquote
 
 from ..util.globs import compile_glob
-from . import shellcmd, shellread
+from . import shellread
 from .data import Defaults
 from .rules import ResolvedPath, path_spec_matches, paths_of, resolve_path
 from .types import Decision, SessionPolicy, ToolCall, block
@@ -247,7 +247,7 @@ class PathScan:
 
     def _script(self, text: str) -> bool:
         cwd = resolve_path(".", self._root).absolute
-        parsed = shellcmd.split(text)
+        parsed = shellread.plain(text)
         for item in parsed or ():
             words = item.words
             if words and words[0] in ("cd", "pushd") and len(words) > 1:
@@ -285,7 +285,7 @@ class PathScan:
         for command in reading.commands:
             for inner in command.inside:
                 yield from self._words(inner, cwd, depth)
-            for word in command.words:
+            for word in (*command.words, *command.targets):
                 yield word, cwd
             for script in shellread.scripts(command.words):
                 yield from self._words(shellread.read(script, depth + 1), cwd, depth + 1)
