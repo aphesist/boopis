@@ -84,7 +84,7 @@ export class HxCard extends HTMLElement {
       /* on the dock's ground it is the dock's: dark in both themes (the v7 dock is black) */
       if (this.dataset['ground'] === 'dock') kit.applyTheme(this, { theme: 'dark' }); else asV7(this);
     }
-    this.tick(); this.timer = this.timer || window.setInterval(() => this.tick(), 1000);
+    this.tick();
     emitAttention();
   }
   disconnectedCallback(): void {
@@ -256,10 +256,11 @@ export class HxCard extends HTMLElement {
     const m = /expires in (\d+(?:\.\d+)?)\s*(min|s)/i.exec(parts(d.meta).concat(parts(d.expires)).join(' '));
     if (m) this.expiresAt = Date.now() + (+(m[1] ?? 0)) * (m[2] === 'min' ? 60000 : 1000);
   }
-  rearmExpiry(): void { this.expiresAt = 0; this.armExpiry(true); }
+  rearmExpiry(): void { this.expiresAt = 0; this.armExpiry(true); this.tick(); }
 
   private tick(): void {
-    if (!this.expiresAt || !LIVE_FORM.includes(this.state)) return;
+    if (!this.expiresAt || !LIVE_FORM.includes(this.state) || !this.isConnected) { clearInterval(this.timer); this.timer = 0; return; }
+    if (!this.timer) this.timer = window.setInterval(() => this.tick(), 1000);
     const left = this.expiresAt - Date.now();
     for (const s of this.querySelectorAll<HTMLElement>('[data-countdown]')) {
       const t = expiryText(left, s.dataset['countdown'] === 'short');

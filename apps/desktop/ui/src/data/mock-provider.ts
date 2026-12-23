@@ -439,11 +439,17 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
   /* `fresh`: a first install has no run until a session is started (the live provider's run is blank the same way) */
   if (opts.fixtures?.includes('fresh')) run.set({ ...run.get(), title: '', model: '', step: 0, escalated: 0, elapsed: 0, cost: null, cap: null, tokens: '', trips: 0 });
   if (simulate) {
-    setInterval(() => {
+    let ticking = 0;
+    const tick = (): void => {
       const r = run.get();
-      if (r.stopped || r.title === '' || document.hidden) return;
-      run.set({ ...r, elapsed: r.elapsed + 1, cost: Math.min(r.cap ?? 0, (r.cost ?? 0) + 0.0004) });
-    }, 1000);
+      if (!document.hidden) run.set({ ...r, elapsed: r.elapsed + 1, cost: Math.min(r.cap ?? 0, (r.cost ?? 0) + 0.0004) });
+    };
+    const follow = (r: RunSnapshot): void => {
+      const live = !r.stopped && r.title !== '';
+      if (live && !ticking) ticking = window.setInterval(tick, 1000);
+      else if (!live && ticking) { window.clearInterval(ticking); ticking = 0; }
+    };
+    run.subscribe(follow); follow(run.get());
   }
   governance.subscribe((g) => { const r = run.get(); if (r.governed !== g.governed) run.set({ ...r, governed: g.governed }); });
   const runSource: RunSource = {
