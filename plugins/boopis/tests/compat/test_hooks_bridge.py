@@ -827,17 +827,22 @@ def test_settings_that_cannot_be_read_turn_plugin_hooks_off_and_no_engine_does_n
     assert policy.mode_is_governed() is None
 
 
+@pytest.mark.parametrize(("withdrawn", "kept"), [("demo", "other"), ("other", "demo")])
 def test_an_approval_of_one_plugin_does_not_cover_another_of_the_same_name(
-    running_plugin: Any, write: Write, env: Any, profile_home: Path, project: Path
+    withdrawn: str, kept: str, running_plugin: Any, write: Write, env: Any, profile_home: Path, project: Path
 ) -> None:
     root = profile_home / "boopis" / "compat" / "plugins" / "other" / "source"
     write(".claude-plugin/plugin.json", {"name": "Demo"}, root=root)
-    write("hooks/hooks.json", hook_settings({"PreToolUse": [{"command": "touch other"}]}), root=root)
+    write("hooks/hooks.json", hook_settings({"PostToolUse": [{"command": "touch other"}]}), root=root)
     approve_all(env)
-    TrustStore(profile_home).revoke(project, KIND_PLUGINS, "other")
-    _ran, _bridge = running_plugin
-    entries = make_bridge(RecordingCtx(), env).snapshot("s2").entries
-    assert {Path(e.hook.plugin_root).parent.name: e.state for e in entries}["other"] == "disabled"
+
+    def states() -> dict[str, str]:
+        entries = make_bridge(RecordingCtx(), env).snapshot("s2").entries
+        return {Path(e.hook.plugin_root).parent.name: e.state for e in entries}
+
+    assert states() == {"demo": "active", "other": "active"}
+    TrustStore(profile_home).revoke(project, KIND_PLUGINS, withdrawn)
+    assert states() == {withdrawn: "disabled", kept: "active"}
 
 
 def test_a_plugins_files_are_not_hashed_again_on_every_event(
