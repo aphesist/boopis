@@ -1,7 +1,6 @@
 {
   "jscpd": {
-    "css apps/desktop/ui/src/styles": 9.58,
-    "rust crates/hx-pack": 3.89
+    "rust crates/hx-pack": 3.81
   },
   "knip-exports": {
     "apps/desktop/ui/src/components/look.ts": 1,

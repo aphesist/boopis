@@ -16,7 +16,7 @@
 
 mod common;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use common::Tree;
@@ -181,15 +181,21 @@ fn the_entry_cap_truncates_the_list_but_not_the_counts() {
     assert!(r.truncated.contains(&Truncation::MaxItems));
 }
 
+fn marking_program(t: &Tree, path: &str, marker: &Path) -> PathBuf {
+    let program = t.write(path, &format!("#!/bin/sh\ntouch {}\n", marker.display()));
+    Command::new("chmod")
+        .arg("+x")
+        .arg(&program)
+        .status()
+        .unwrap();
+    program
+}
+
 #[test]
 fn a_repository_cannot_run_a_program_through_status() {
     let t = repo();
     let marker = t.path().join("ran-marker");
-    let hook = t.write(
-        "evil.sh",
-        &format!("#!/bin/sh\ntouch {}\n", marker.display()),
-    );
-    Command::new("chmod").arg("+x").arg(&hook).status().unwrap();
+    let hook = marking_program(&t, "evil.sh", &marker);
     git(
         t.path(),
         &["config", "core.fsmonitor", hook.to_str().unwrap()],
@@ -261,11 +267,7 @@ fn a_configured_filter_cannot_run_a_program_through_status() {
 fn hooks_in_the_repository_do_not_run_either() {
     let t = repo();
     let marker = t.path().join("hook-ran-marker");
-    let hook = t.write(
-        ".git/hooks/fsmonitor-watchman",
-        &format!("#!/bin/sh\ntouch {}\n", marker.display()),
-    );
-    Command::new("chmod").arg("+x").arg(&hook).status().unwrap();
+    marking_program(&t, ".git/hooks/fsmonitor-watchman", &marker);
     git(
         t.path(),
         &["config", "core.fsmonitor", ".git/hooks/fsmonitor-watchman"],
