@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -29,7 +30,7 @@ from typing import Any
 import pytest
 from fake_model_server import FakeModelServer
 from hx_ws_client import GatewayClient
-from stack import HermesInstall, HermesStack
+from stack import HermesInstall, HermesStack, open_gateway
 
 JsonObject = dict[str, Any]
 PROVIDER = "claude-subscription-directsdk-experimental"
@@ -221,3 +222,30 @@ def test_a_real_turn_goes_through_the_plugin_to_claude_code_and_is_a_plans_usage
     assert stats["subscription"] is True
     assert stats["round_trips"] >= 1
     assert LIST_PRICE_USD not in (stats["cost_usd"], stats["cost_api_equivalent_usd"])
+
+
+@pytest.mark.parametrize("end", ["killed", "stopped"])
+def test_a_governed_session_on_opus_answers_again_after_the_engine_ended(stack: HermesStack, end: str) -> None:
+    def ask(gw: GatewayClient, sid: str) -> str:
+        start = len(gw.events)
+        gw.result("prompt.submit", {"session_id": sid, "text": "say hello", "submission_id": f"sub-{time.time_ns()}"})
+        gw.wait_event(lambda e: e.get("type") == "message.complete" and e.get("session_id") == sid, 90, start)
+        return json.dumps([e for e in gw.events[start:] if e.get("type") == "message.complete"])
+
+    with open_gateway(stack, stack.root / f"{end}-1.jsonl") as gw:
+        sid = create_session(gw, stack)
+        gw.result("plugin.boopis.mode.set", {"session_id": sid, "mode": "governed", "careful": "supervised"})
+        assert "hello from the fake claude" in ask(gw, sid)
+        if end == "killed":
+            pid = json.loads((stack.home / "gateway.pid").read_text())["pid"]
+            assert pid > 1
+            os.kill(pid, signal.SIGKILL)
+    if end == "stopped":
+        stack.hermes("gateway", "stop", "--yes")
+    with open_gateway(stack, stack.root / f"{end}-2.jsonl") as gw:
+        gw.result("session.resume", {"session_id": sid})
+        for _ in range(2):
+            told = ask(gw, sid)
+            assert "hello from the fake claude" in told, told
+        model = gw.result("plugin.boopis.describe", {"session_id": sid})["frontier"]["session_model"]
+        assert (model["provider"], model["model"], model["frontier"]) == (PROVIDER, "opus", True)

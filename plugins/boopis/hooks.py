@@ -210,13 +210,29 @@ def record_worker_call(caller: Caller, tool: str, args: Any, duration_ms: int, f
 
 
 def pre_llm_call(**kw: Any) -> dict[str, Any] | None:
+    answer = _before_turn(**kw)
+    if answer is not None and answer.get("action") == "block":
+        _turn_refused(str(kw.get("session_id") or ""), str(kw.get("turn_id") or ""), str(answer.get("message") or ""))
+    return answer
+
+
+def _turn_refused(session_id: str, turn_id: str, message: str) -> None:
+    try:
+        runtime().ctx.emit_to_session(session_id, "turn.refused", {"turn_id": turn_id, "message": message})
+    except Exception:  # noqa: BLE001 - an observer never breaks the loop
+        _log.warning("turn.refused not delivered", exc_info=True)
+
+
+def _before_turn(**kw: Any) -> dict[str, Any] | None:
     try:
         rt = runtime()
         session_id = str(kw.get("session_id") or "")
         if rt.is_worker(session_id):
             return _worker_turn(rt, rt.caller(session_id), str(kw.get("model") or ""))
         rt.roster.note_message(session_id, str(kw.get("user_message") or ""))
-        state = _locked(rt, session_id, model=str(kw.get("model") or ""))
+        provider, model = _runs_on(rt, session_id, str(kw.get("model") or ""), str(kw.get("provider") or ""))
+        state = _locked(rt, session_id, model=model, provider=provider)
+        state.provider, state.model = provider, model
         state.origin = origin.read(kw)
         state.running = True
         _blanks_turn(rt, session_id, started=True)
@@ -241,6 +257,18 @@ def pre_llm_call(**kw: Any) -> dict[str, Any] | None:
     except Exception:  # noqa: BLE001
         _log.error("pre_llm_call failed closed", exc_info=True)
         return _block("boopis could not evaluate the cost cap, so this turn was blocked.")
+
+
+def _runs_on(rt: Runtime, session_id: str, model: str, provider: str) -> tuple[str, str]:
+    from .governance.host import model_in_use
+
+    if model and provider:
+        return provider, model
+    running = model_in_use(rt.active_parent(), session_id)
+    if running is not None:
+        return running
+    known = rt.state(session_id)
+    return (known.provider if model in ("", known.model) else "", model or known.model)
 
 
 def _turn_answer(rt: Runtime, state: SessionState, label: str | None, kw: Mapping[str, Any]) -> dict[str, Any] | None:

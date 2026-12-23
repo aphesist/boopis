@@ -203,8 +203,13 @@ def _why(provider: str, model: str) -> str:
 
 
 def refusal(provider: str, model: str, subject: str) -> str | None:
-    if is_frontier(provider, model):
+    if provider and is_frontier(provider, model):
         return None
+    if model and not provider:
+        return (
+            f"Governed mode runs only on frontier models ({allowed_sentence()}), and boopis could not tell where "
+            f"{subject} runs {model}, so it was not allowed."
+        )
     if not model:
         return (
             f"Governed mode runs only on frontier models ({allowed_sentence()}), and boopis could not tell which "

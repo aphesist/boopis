@@ -54,6 +54,13 @@ def active_parent() -> Any:
         return None
 
 
+def model_in_use(agent: Any, session_id: str) -> tuple[str, str] | None:
+    if agent is None or str(getattr(agent, "session_id", None) or "") != session_id:
+        return None
+    provider, model = str(getattr(agent, "provider", None) or ""), str(getattr(agent, "model", None) or "")
+    return (provider, model) if provider and model else None
+
+
 def approvals_mode() -> str | None:
     try:
         section = _config().get("approvals")

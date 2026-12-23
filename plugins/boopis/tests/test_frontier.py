@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -350,3 +351,63 @@ def test_a_ladder_the_user_wrote_with_fable_is_accepted_as_it_is() -> None:
 def test_a_session_may_orchestrate_on_a_heavy_model_it_was_asked_to_use(make_runtime: MakeRuntime) -> None:
     rt, ctx = make_runtime()
     assert first(rt, ctx, "claude-fable-5-2", "anthropic") is None
+
+
+def reopened(model: str, provider: str, before: Runtime, *, session_id: str = SID) -> tuple[Runtime, FakeCtx]:
+    ctx = FakeCtx({}, cwd=str(before.home))
+    rt = Runtime(ctx, home=before.home)
+    agent = SimpleNamespace(session_id=session_id, provider=provider, model=model)
+    rt.active_parent = lambda: agent
+    hooks.install(rt)
+    return rt, ctx
+
+
+CLAUDE = json.loads((DATA.parent / "claude-models.json").read_text(encoding="utf-8"))
+ALIASES = [(p, a) for p, table in json.loads(DATA.read_text(encoding="utf-8"))["aliases"].items() for a in table]
+SUBSCRIPTION = "claude-subscription-directsdk-experimental"
+
+
+def test_every_alias_of_the_claude_list_is_in_the_frontier_list() -> None:
+    assert {(SUBSCRIPTION, a["alias"]) for a in CLAUDE["aliases"]} == set(ALIASES)
+
+
+@pytest.mark.parametrize(
+    ("provider", "model"),
+    [
+        *ALIASES,
+        ("anthropic", CLAUDE["api_key_default"]["model"]),
+        *((ex["provider"], ex["model"]) for ex in [*EXAMPLES, *NEVER["examples"]] if ex["model"]),
+    ],
+)
+def test_a_session_picked_up_again_is_judged_as_it_was_when_it_began(
+    make_runtime: MakeRuntime, provider: str, model: str
+) -> None:
+    rt, ctx = make_runtime()
+    began = first(rt, ctx, model, provider)
+    again, told = reopened(model, provider, rt)
+    got = hooks.pre_llm_call(session_id=SID, model=model, user_message="and now")
+    ok = frontier.is_frontier(provider, model)
+    assert ((began or {}).get("action") == "block") is ((got or {}).get("action") == "block") is not ok
+    assert (again.state(SID).provider, again.state(SID).model) == (provider, model)
+    said = [p["message"] for _, e, p in told.emitted if e == "turn.refused"]
+    assert said == ([] if ok else [(got or {})["message"]])
+
+
+def test_a_session_whose_provider_cannot_be_told_is_refused(make_runtime: MakeRuntime) -> None:
+    rt, ctx = make_runtime()
+    first(rt, ctx, "claude-opus-5-5", "anthropic")
+    reopened("claude-opus-5-5", "anthropic", rt, session_id="another")
+    got = hooks.pre_llm_call(session_id=SID, model="claude-opus-5-5", user_message="and now")
+    assert got is not None and got["action"] == "block"
+    assert "boopis could not tell where this session runs claude-opus-5-5" in got["message"]
+
+
+def test_a_model_changed_under_a_session_does_not_keep_the_old_provider(make_runtime: MakeRuntime) -> None:
+    rt, ctx = make_runtime()
+    assert (first(rt, ctx, "claude-opus-5-5", "anthropic") or {}).get("action") != "block"
+    rt.active_parent = lambda: SimpleNamespace(session_id=SID, provider="custom", model="claude-opus-5-5")
+    got = hooks.pre_llm_call(session_id=SID, model="claude-opus-5-5", user_message="and now")
+    assert got is not None and "custom/claude-opus-5-5" in got["message"]
+    rt.active_parent = lambda: None
+    got = hooks.pre_llm_call(session_id=SID, model="claude-opus-5-6", user_message="and now")
+    assert got is not None and "could not tell where" in got["message"]
