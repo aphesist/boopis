@@ -1,11 +1,3 @@
-"""The live side of a cascade: what a process knows that the ledger does not.
-
-The ledger is the truth about attempts and verdicts (``state.replay``). A ``TaskRun`` holds only what cannot
-be recovered from it: the brief's words, the parent agent to launch the next tier from, whether a ship is at
-the gate right now, and the outcome the orchestrator has yet to be told. It is in memory on purpose: a worker
-is a thread of this process, so a cascade does not outlive it.
-"""
-
 from __future__ import annotations
 
 import threading
@@ -19,10 +11,8 @@ from .brief import Brief
 
 @dataclass(frozen=True, slots=True)
 class Final:
-    """How a task ended, and the words that tell the orchestrator."""
-
     status: Literal["passed", "failed"]
-    tier: str  # the tier that passed, or the last one tried
+    tier: str
     attempts: int
     message: str
 
@@ -35,17 +25,15 @@ class TaskRun:
     ladder: TierLadder
     start_index: int
     max_attempts: int
-    parent: Callable[[], Any] | None = None  # a weak reference to the orchestrator's agent
-    gating: bool = False  # a ship of this task is at the gate now
+    parent: Callable[[], Any] | None = None
+    gating: bool = False
     final: Final | None = None
-    told: bool = False  # the orchestrator has been given ``final``
-    reason: str = ""  # why a task ended without a gate verdict (a launch that failed): never in the ledger
+    told: bool = False
+    reason: str = ""
     lock: threading.RLock = field(default_factory=threading.RLock)
 
 
 class Cascades:
-    """The runs of every session of this process."""
-
     def __init__(self) -> None:
         self._runs: dict[str, list[TaskRun]] = {}
         self._lock = threading.Lock()
@@ -60,7 +48,6 @@ class Cascades:
             return runs[-1] if runs else None
 
     def active(self, session_id: str) -> TaskRun | None:
-        """The session's task that has not ended, if any (at most one runs at a time)."""
         run = self.latest(session_id)
         return run if run is not None and run.final is None else None
 

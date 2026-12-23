@@ -1,15 +1,3 @@
-"""Which models may do governed work (ADR-0037): the frontier list, as data, and what it refuses.
-
-Governed mode runs only on frontier models: every ladder tier (the workers) and the session's own model (the
-orchestrator). The list is ``data/frontier-models.json`` (a copy of ``apps/shared/data/frontier-models.json``, kept by
-``scripts/sync-shared-data.sh``): families with the lowest version that qualifies. Nothing here names a model; matching
-is by family and version, after normalising the id, so a model that ships tomorrow in a listed family is recognised
-without a code change, and a new family is one line of data and its examples.
-
-Pure: no Hermes, no I/O after the first read of the data file. The plugin is the authority; the host and the UI read the
-same data, and the UI reads what the plugin says (``view``, in ``plugin.boopis.describe``).
-"""
-
 from __future__ import annotations
 
 import json
@@ -21,10 +9,10 @@ from pathlib import Path
 from typing import Any, cast
 
 _FILE = Path(__file__).resolve().parent.parent / "data" / "frontier-models.json"
-_PROVIDERS = Path(__file__).resolve().parent.parent / "data" / "providers.json"  # the never-frontier rule (ADR-0039)
+_PROVIDERS = Path(__file__).resolve().parent.parent / "data" / "providers.json"
 Version = tuple[int, ...]
 
-_BRACKET = re.compile(r"\[[^\]]*\]$")  # a context-window suffix: claude-opus-5-5[1m]
+_BRACKET = re.compile(r"\[[^\]]*\]$")
 _SHORT_NUMBER = re.compile(r"^\d{1,2}$")
 _DATE8 = re.compile(r"^\d{8}$")
 _YEAR = re.compile(r"^\d{4}$")
@@ -33,15 +21,12 @@ _MAX_VERSION_PARTS = 3
 
 @dataclass(frozen=True, slots=True)
 class Family:
-    """A model line and the lowest version of it that is frontier. ``prefix`` and ``suffix`` are the name's tokens
-    around the version: ``gpt`` and ``astra`` for ``gpt-6-2-astra``."""
-
     id: str
-    name: str  # a template with ``{v}`` for the version: "Claude Opus {v}"
+    name: str
     prefix: tuple[str, ...]
     suffix: tuple[str, ...]
     minimum: Version
-    heavy: bool = False  # frontier, but token-heavy or costly: never on an automatic ladder, only on the user's word
+    heavy: bool = False
 
     def called(self, version: Version | None = None) -> str:
         return self.name.replace("{v}", _show(version if version is not None else self.minimum))
@@ -62,10 +47,8 @@ class Frontier:
     families: tuple[Family, ...]
     ignorable: frozenset[str]
     aliases: Mapping[str, Mapping[str, str]]
-    never_engines: frozenset[str] = (
-        frozenset()
-    )  # providers whose models are never frontier (a runtime on this computer)
-    never_prefixes: tuple[str, ...] = ()  # slug prefixes whose models are never frontier (``custom-``)
+    never_engines: frozenset[str] = frozenset()
+    never_prefixes: tuple[str, ...] = ()
 
 
 def _version(text: str) -> Version:
@@ -83,8 +66,6 @@ def _pad(version: Version, like: Version) -> Version:
 
 @lru_cache(maxsize=1)
 def load() -> Frontier:
-    """The list, from the data file. Raises when it is missing or malformed: a governed session with no list must not
-    start (fail closed), and every caller treats an exception as a refusal."""
     raw = cast("Mapping[str, Any]", json.loads(_FILE.read_text(encoding="utf-8")))
     families = tuple(
         Family(
@@ -108,17 +89,12 @@ def load() -> Frontier:
 
 
 def never_frontier(provider: str) -> bool:
-    """Whether ``provider``'s models can never be frontier: a custom endpoint or a runtime on this computer (ADR-0039,
-    ``never_frontier`` in ``data/providers.json``). The rule comes first, before the name is looked at: no model name
-    can make such a model frontier (fail closed). The engine reads a provider name in lower case, so this does too."""
     name = provider.strip().lower()
     rule = load()
     return name in rule.never_engines or any(name.startswith(p) for p in rule.never_prefixes)
 
 
 def normalise(model: str) -> list[str]:
-    """The id as tokens: lower case, the part after the last ``/``, a bracketed suffix and anything after ``:`` dropped,
-    dots and dashes the same. ``openrouter/anthropic/claude-opus-5.5`` is ``claude opus 5 5``."""
     text = model.strip().lower()
     text = _BRACKET.sub("", text)
     text = text.rsplit("/", 1)[-1]
@@ -127,13 +103,10 @@ def normalise(model: str) -> list[str]:
 
 
 def resolve_alias(provider: str, model: str) -> str:
-    """The id a provider's alias names (the Claude subscription's ``opus`` is ``claude-opus-5-5``), else the model as
-    it came. The price book uses it too, so a subscription's tokens have an API-equivalent price (ADR-0050)."""
     return _resolve_alias(provider, model)
 
 
 def _resolve_alias(provider: str, model: str) -> str:
-    """The id a provider's alias names (the Claude subscription's ``opus``), else the model as it came."""
     table = load().aliases.get(provider.strip().lower())
     if not table:
         return model
@@ -142,7 +115,6 @@ def _resolve_alias(provider: str, model: str) -> str:
 
 
 def _tail_ignorable(rest: Sequence[str]) -> bool:
-    """Whether what follows a recognised name is only a date or a reasoning effort."""
     ignorable = load().ignorable
     i = 0
     while i < len(rest):
@@ -172,8 +144,6 @@ def line_of(model: str) -> tuple[tuple[str, ...], Version] | None:
 
 
 def match(provider: str, model: str) -> Match | None:
-    """The family and version ``model`` is, or None when it is in no listed family (or has something after its name that
-    is not a date or an effort). A match can still be below its family's floor: ``Match.frontier`` says."""
     tokens = normalise(_resolve_alias(provider, model))
     for family in load().families:
         n = len(family.prefix)
@@ -195,8 +165,6 @@ def match(provider: str, model: str) -> Match | None:
 
 
 def is_frontier(provider: str, model: str) -> bool:
-    """Whether ``provider``/``model`` may do governed work. Unknown, empty and unrecognised are not, and neither is
-    anything on a custom endpoint or a runtime on this computer, whatever it is called."""
     if never_frontier(provider):
         return False
     found = match(provider, model)
@@ -204,9 +172,6 @@ def is_frontier(provider: str, model: str) -> bool:
 
 
 def is_heavy(provider: str, model: str) -> bool:
-    """Whether ``provider``/``model`` is a frontier model of a heavy family (Claude Fable, Grok 4.7 and later): costly
-    enough that nothing automatic may pick it. Governed mode still runs it when the user asked for it (a ladder written
-    by hand, a toggle in Settings > Models). Unknown and below the floor are not heavy: they are not frontier at all."""
     if never_frontier(provider):
         return False
     found = match(provider, model)
@@ -214,17 +179,14 @@ def is_heavy(provider: str, model: str) -> bool:
 
 
 def heavy_families() -> list[str]:
-    """The heavy families' names for people, as ``allowed`` gives them: ``Claude Fable 5.2``."""
     return [f.called() for f in load().families if f.heavy]
 
 
 def allowed() -> list[str]:
-    """The allowed models for people, one per family: ``Claude Opus 5.5``."""
     return [f.called() for f in load().families]
 
 
 def allowed_sentence() -> str:
-    """``Claude Opus 5.5 or later, ... and Grok 4.7 or later``."""
     names = [f"{n} or later" for n in allowed()]
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
@@ -241,8 +203,6 @@ def _why(provider: str, model: str) -> str:
 
 
 def refusal(provider: str, model: str, subject: str) -> str | None:
-    """None when the model is frontier, else one plain sentence: which model, why not, and what is allowed.
-    ``subject`` says what runs it ("tier 'cheap'", "this session")."""
     if is_frontier(provider, model):
         return None
     if not model:
@@ -258,7 +218,6 @@ def refusal(provider: str, model: str, subject: str) -> str | None:
 
 
 def ladder_refusals(tiers: Sequence[Any]) -> list[str]:
-    """One sentence for each tier of a ladder that is not frontier (``tiers``: contraprova ``Tier``s)."""
     out: list[str] = []
     for tier in tiers:
         why = refusal(tier.model.provider, tier.model.id, f"tier {tier.name!r}")
@@ -268,14 +227,10 @@ def ladder_refusals(tiers: Sequence[Any]) -> list[str]:
 
 
 def session_refusal(provider: str, model: str) -> str | None:
-    """The refusal for a governed session's own model (the orchestrator), None when it may orchestrate."""
     return refusal(provider, model, "this session")
 
 
 def view(ladder: Sequence[Any] | None = None) -> dict[str, Any]:
-    """What the UI reads (``describe``, ``frontier``): the allowed models, one line saying so and, for the
-    ladder given, each tier with whether it is frontier and whether it is heavy. ``available`` is whether the ladder can
-    do governed work."""
     tiers: list[dict[str, Any]] = []
     for tier in ladder or ():
         why = refusal(tier.model.provider, tier.model.id, f"tier {tier.name!r}")

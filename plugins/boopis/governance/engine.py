@@ -1,15 +1,3 @@
-"""``dispatch``, and the launch of one attempt.
-
-``dispatch(brief)`` is the orchestrator's only way to get work done. It never names a model: the plugin writes the
-contraprova task (``task.created``), decides the tier (``route.decided``, propensity 1: a fixed cascade, not a
-learned router) and launches a worker through Hermes's own ``delegate_task``, called with ``ctx.dispatch_tool`` and
-routed by the plugin's delegation provider (``delegation``), which reads the tier back from the ledger. The same
-``launch`` runs the next tier after a block (``lifecycle``), so a stronger model is bought only by a gate verdict.
-
-Verified on Hermes v0.23.2: ``delegate_task`` has no per-task ``toolsets`` (a spawn always inherits the parent's,
-minus ``delegate_task``), so a worker can see ``dispatch``; the policy, by role, is what stops it.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -38,10 +26,6 @@ _log = get_logger("governance.engine")
 
 @dataclass(frozen=True, slots=True)
 class Launch:
-    """The attempt being launched. Hermes builds the child, asks the delegation provider for its route and fires
-    ``subagent_start`` on the thread that called ``delegate_task`` (verified), so a context variable carries the
-    attempt to all three without any of them being told by the model."""
-
     session_id: str
     task_id: str
     tier_index: int
@@ -51,12 +35,10 @@ class Launch:
 CURRENT: ContextVar[Launch | None] = ContextVar("boopis_launch", default=None)
 
 
-class Refused(Exception):
-    """``dispatch`` will not start: nothing was launched and nothing was written."""
+class Refused(Exception): ...
 
 
-class LaunchError(Exception):
-    """An attempt could not be launched; the task ends without a gate verdict."""
+class LaunchError(Exception): ...
 
 
 def _refuse(message: str) -> dict[str, Any]:
@@ -64,7 +46,6 @@ def _refuse(message: str) -> dict[str, Any]:
 
 
 def dispatch(rt: Runtime, state: SessionState, args: dict[str, Any]) -> dict[str, Any]:
-    """Run one brief through the ladder. Never raises: every failure is a result."""
     try:
         brief, ladder = _checked(rt, state, args)
         return _start(rt, state, brief, ladder)
@@ -76,7 +57,6 @@ def dispatch(rt: Runtime, state: SessionState, args: dict[str, Any]) -> dict[str
 
 
 def _checked(rt: Runtime, state: SessionState, args: dict[str, Any]) -> tuple[Brief, TierLadder]:
-    """Everything that must hold before a task exists. The first failure refuses, naming what to fix."""
     if state.mode != "governed":
         raise Refused("dispatch runs the governed cascade and this session is not governed.")
     problems = list(state.config_errors)
@@ -119,7 +99,6 @@ def _checked(rt: Runtime, state: SessionState, args: dict[str, Any]) -> tuple[Br
 
 
 def _check_gate(state: SessionState) -> None:
-    """The test command is the project's trusted gate command, never the brief's. With none, nothing runs."""
     if state.gate_enabled is False:
         return
     command = state.project.settings.gate_command if state.project else None
@@ -180,7 +159,7 @@ def _start(rt: Runtime, state: SessionState, brief: Brief, ladder: TierLadder) -
     if brief.ignored_test:
         result["ignored_test_command"] = brief.ignored_test
         result["test_note"] = "The brief's test: line was ignored: the gate runs the project's own pinned command."
-    if run.final is not None:  # delegate_task ran the child inline (a session that cannot receive a later turn)
+    if run.final is not None:
         result.update(status=run.final.status, note=run.final.message)
     return result
 
@@ -190,7 +169,6 @@ def _router_hash(ladder: TierLadder, first: int) -> str:
 
 
 def launch(rt: Runtime, state: SessionState, run: TaskRun, step: Step, previous: handover.Failure | None) -> None:
-    """Decide and start one attempt. Raises ``LaunchError``; the caller ends the task."""
     from .lifecycle import announce
 
     tier = run.ladder.tiers[step.tier_index]
@@ -223,7 +201,7 @@ def launch(rt: Runtime, state: SessionState, run: TaskRun, step: Step, previous:
     try:
         run.parent = weakref.ref(agent)
     except TypeError:
-        run.parent = lambda: agent  # an agent that cannot be weakly referenced (a test double)
+        run.parent = lambda: agent
     context = handover.worker_context(
         run.brief,
         tier=tier.name,
@@ -249,7 +227,6 @@ def launch(rt: Runtime, state: SessionState, run: TaskRun, step: Step, previous:
 
 
 def _check_launched(raw: str) -> None:
-    """``delegate_task`` answers JSON: ``dispatched`` (a background child), ``results`` (it ran inline) or an error."""
     try:
         reply = cast("dict[str, Any]", json.loads(raw))
     except (TypeError, ValueError) as exc:
@@ -262,8 +239,6 @@ def _check_launched(raw: str) -> None:
 
 
 def state_view(rt: Runtime, state: SessionState) -> dict[str, Any]:
-    """``cascade.state``: the ladder and, if a task has run, where it is. The live run knows more than the ledger
-    (a ship at the gate right now, a task that ended without a verdict); the ledger answers for a resumed session."""
     ladder = rt.ladder_of(state)
     view: dict[str, Any] = {"ladder": tier_views(ladder), "status": "idle"}
     run = rt.cascades.latest(state.session_id)
@@ -286,7 +261,6 @@ def state_view(rt: Runtime, state: SessionState) -> dict[str, Any]:
 
 
 def _last_task(events: list[dict[str, Any]]) -> str | None:
-    """The newest cascade task of a ledger (a plain ship makes its own ``ship:`` tasks, which are not cascades)."""
     created = [e["payload"]["task_id"] for e in events if e["type"] == "task.created"]
     cascades = [t for t in created if t.startswith("task-")]
     return cascades[-1] if cascades else None

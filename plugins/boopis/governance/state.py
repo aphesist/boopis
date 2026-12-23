@@ -1,19 +1,3 @@
-"""The cascade as a pure state machine over the ledger (contraprova's escalation policy, research 3.3).
-
-Nothing here does I/O, so the same functions serve the engine (what runs next), the delegation provider
-(which model an attempt gets) and the ``cascade.state`` RPC (what the UI shows), and a property test can
-drive them with any verdict sequence.
-
-The policy, which is contraprova's and measured: one attempt per tier, stop at the first pass, never skip
-a tier, no other model. The one exception: when the only thing wrong with a blocked attempt is a scope or
-protected-file violation, the *same* tier runs once more with the violation named, before moving up. A
-tier's own ``retries`` (extra attempts after a block) come first. ``TierLadder.next_index`` holds that rule;
-this module only counts attempts and asks it.
-
-The truth is the ledger: an attempt begins at a ``route.decided`` and ends at the task's next
-``gate.decided``. The tier is therefore always the plugin's decision and never the model's.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -22,7 +6,7 @@ from typing import Any, Literal
 
 from .._vendor.contraprova.interfaces import TierLadder
 
-SCOPE_GATE = "T0.scope"  # the gate whose block alone earns the same-tier scope retry
+SCOPE_GATE = "T0.scope"
 
 Decision = Literal["initial", "same_tier_retry", "same_tier_scope_retry", "after_gate_failure"]
 Status = Literal["working", "gate", "escalating", "passed", "failed"]
@@ -30,25 +14,19 @@ Status = Literal["working", "gate", "escalating", "passed", "failed"]
 
 @dataclass(frozen=True, slots=True)
 class Attempt:
-    """One worker attempt: the tier it ran at and, once the gate has decided, how it ended."""
-
-    number: int  # 1-based, across the whole task
+    number: int
     tier_index: int
     decision: Decision
-    verdict: str | None = None  # "pass" / "block", None while the worker is still at it
-    gate: str = ""  # the gate that decided (the blocking one for a block)
+    verdict: str | None = None
+    gate: str = ""
 
     @property
     def scope_only(self) -> bool:
-        """A block whose only cause is a scope or protected-file violation (the scope gate runs first and stops
-        at its first block, so nothing else was checked)."""
         return self.verdict == "block" and self.gate == SCOPE_GATE
 
 
 @dataclass(frozen=True, slots=True)
 class Step:
-    """What the cascade does next: run an attempt at ``tier_index``, or it is over."""
-
     kind: Literal["launch", "passed", "failed"]
     tier_index: int = -1
     decision: Decision = "initial"
@@ -59,7 +37,6 @@ def first_step(start_index: int = 0) -> Step:
 
 
 def next_step(ladder: TierLadder, attempts: Sequence[Attempt]) -> Step:
-    """The step after ``attempts`` (the last of which must have a verdict). Raises ValueError if it has none."""
     if not attempts:
         raise ValueError("there is no attempt to decide on")
     last = attempts[-1]
@@ -81,7 +58,6 @@ def next_step(ladder: TierLadder, attempts: Sequence[Attempt]) -> Step:
 
 
 def replay(events: Iterable[Mapping[str, Any]], task_id: str) -> list[Attempt]:
-    """The task's attempts, from its ``route.decided`` and ``gate.decided`` events."""
     attempts: list[Attempt] = []
     for event in events:
         payload: Mapping[str, Any] = event["payload"]
@@ -100,8 +76,6 @@ def replay(events: Iterable[Mapping[str, Any]], task_id: str) -> list[Attempt]:
 
 
 def status_of(ladder: TierLadder, attempts: Sequence[Attempt], *, gating: bool = False) -> Status | None:
-    """The task's status; None before any attempt. ``gating`` says a ship is at the gate right now (that is
-    only known to a live process, never to the ledger)."""
     if not attempts:
         return None
     last = attempts[-1]

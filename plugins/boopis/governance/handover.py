@@ -1,15 +1,3 @@
-"""What a worker is told, and what the next tier receives after a block.
-
-The next tier gets **the same brief**, plus a section about the previous attempt: which tier failed, the
-gate's own finding, the failing output (a tail, capped) and the rejected diff. Never the transcript:
-contraprova's measured policy hands over findings, not conversations (``research/contraprova.md`` 3.3).
-
-Unlike contraprova's Claude Code plugin, where the failed attempt's changes stay in the working tree, a
-boopis gate failure *restores* the workspace byte for byte, so the rejected change is shown as a diff
-and is not applied. The diff is made from the journal's originals and the files as the ship wrote them,
-just before the restore.
-"""
-
 from __future__ import annotations
 
 import difflib
@@ -21,15 +9,13 @@ from .brief import Brief
 
 @dataclass(frozen=True, slots=True)
 class Failure:
-    """Everything known about one blocked attempt, as the next attempt will be told."""
-
     tier: str
     attempt: int
-    gate: str  # the blocking gate, "T0.scope", "T0.visible_tests", ...
+    gate: str
     reason: str
-    output: str = ""  # the gate's failing output (contraprova already keeps the tail of it)
-    diff: str = ""  # the rejected change as a unified diff; empty when nothing was written or it is unknown
-    paths: tuple[str, ...] = ()  # the paths that broke scope, for a scope block
+    output: str = ""
+    diff: str = ""
+    paths: tuple[str, ...] = ()
     scope_only: bool = False
 
 
@@ -49,7 +35,6 @@ Scope (the only paths you may change): {scope}
 
 
 def tail(text: str, limit: int) -> str:
-    """The last ``limit`` characters of ``text``: the end of a test run is where the failure is."""
     return text if len(text) <= limit else "[...]\n" + text[-limit:]
 
 
@@ -58,7 +43,6 @@ def head(text: str, limit: int) -> str:
 
 
 def unified_diff(before: Mapping[str, str], after: Mapping[str, str]) -> str:
-    """One unified diff over every path in either mapping; a path missing on one side is created or deleted."""
     parts: list[str] = []
     for path in sorted({*before, *after}):
         old, new = before.get(path, ""), after.get(path, "")
@@ -78,7 +62,6 @@ def unified_diff(before: Mapping[str, str], after: Mapping[str, str]) -> str:
 
 
 def failure_section(failure: Failure, output_chars: int, diff_chars: int) -> str:
-    """``## Previous attempt failed``: the findings the next attempt starts from."""
     lines = [
         "## Previous attempt failed",
         f"Tier {failure.tier}, attempt {failure.attempt}, was blocked by the gate {failure.gate}: {failure.reason}",
@@ -110,7 +93,6 @@ def worker_context(
     output_chars: int,
     diff_chars: int,
 ) -> str:
-    """The first message's context for a worker: the rules, the brief and, after a block, the findings."""
     contract = _CONTRACT.format(
         number=number, count=count, tier=tier, attempt=attempt, scope=", ".join(brief.scope)
     ).rstrip()
@@ -121,5 +103,4 @@ def worker_context(
 
 
 def worker_goal(brief: Brief) -> str:
-    """The task line of a worker's first message."""
     return brief.goal or "Carry out the brief below."

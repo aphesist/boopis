@@ -1,20 +1,3 @@
-"""A worker attempt's life and a task's end: ``subagent_start``, ``subagent_stop``, and what the orchestrator hears.
-
-**Mechanism: the plugin launches the next tier itself, on the child's ``subagent_stop``.** Hermes fires that hook on
-the thread that ran the child, after its last tool call and before the child's result re-enters the orchestrator's
-conversation (verified on v0.23.2, with the orchestrator's agent still bound to that thread's context). By then the
-worker's ``ship`` has written the gate's verdict to the ledger, so the plugin reads it, asks ``state.next_step`` and
-launches the next tier through the same ``engine.launch`` that ``dispatch`` used. The model is not asked: a worker
-that claims success is overruled by the gate, and an orchestrator that would rather give up cannot.
-
-What the orchestrator hears is kept small. Every child completion re-enters its conversation as a turn (Hermes), so:
-
-- the completion of an attempt that was blocked, while the next tier is already running, is answered by the plugin
-  alone (a ``pre_llm_call`` veto carrying a one-line status): no model call, no tokens;
-- the completion that ends the task carries the outcome as injected context: passed at tier N, or failed after the
-  last tier, with the gate's own finding. The orchestrator reports it and stops.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -32,11 +15,10 @@ from .runs import Final, TaskRun
 from .state import Attempt, next_step, replay
 
 _log = get_logger("governance.lifecycle")
-SUBMISSION_GATE = "T0.submission"  # the plugin's verdict on an attempt that ended without shipping anything
+SUBMISSION_GATE = "T0.submission"
 
 
 def announce(rt: Runtime, state: SessionState, run: TaskRun, status: str, tier_index: int, attempt: int) -> None:
-    """``plugin.boopis.cascade.updated``: ``{task_id, tier, status, attempt}`` (docs/PROTOCOL.md section 3)."""
     payload = {
         "task_id": run.task_id,
         "tier": run.ladder.tiers[tier_index].name,
@@ -50,12 +32,7 @@ def announce(rt: Runtime, state: SessionState, run: TaskRun, status: str, tier_i
         _log.warning("cascade.updated not delivered", exc_info=True)
 
 
-# ---------------------------------------------------------------- a worker starts
-
-
 def on_start(rt: Runtime, **kw: Any) -> None:
-    """``subagent_start``: link the child session to the attempt being launched, and claim the task for it. A child
-    this plugin did not launch (no launch in flight) is left alone: the policy treats it as a worker with no task."""
     launching = CURRENT.get()
     child = str(kw.get("child_session_id") or "")
     run = rt.cascades.find(launching.task_id) if launching is not None else None
@@ -73,7 +50,7 @@ def on_start(rt: Runtime, **kw: Any) -> None:
         model=tier.model.id,
         scope=run.brief.scope,
     )
-    rt.links[child] = link  # first: whatever else fails, the child is known for what it is
+    rt.links[child] = link
     state = rt.state(launching.session_id)
     rt.ledger(state).append(
         "task.claimed",
@@ -82,11 +59,7 @@ def on_start(rt: Runtime, **kw: Any) -> None:
     )
 
 
-# ---------------------------------------------------------------- a worker stops: the gate's verdict decides
-
-
 def on_stop(rt: Runtime, **kw: Any) -> None:
-    """``subagent_stop``: the attempt is over. Never raises into Hermes; a failure here ends the task, loudly."""
     link = rt.links.pop(str(kw.get("child_session_id") or ""), None)
     run = rt.cascades.find(link.task_id) if link is not None else None
     if link is None or run is None:
@@ -124,7 +97,6 @@ def _advance(rt: Runtime, state: SessionState, run: TaskRun, link: WorkerLink, k
 
 
 def _submitted(events: Sequence[Mapping[str, Any]], task_id: str) -> bool:
-    """Whether the task's latest attempt already has its ``task.submitted`` (a ship got that far)."""
     for event in reversed(events):
         if event["payload"].get("task_id") != task_id:
             continue
@@ -138,10 +110,6 @@ def _submitted(events: Sequence[Mapping[str, Any]], task_id: str) -> bool:
 def _close_without_ship(
     rt: Runtime, state: SessionState, run: TaskRun, link: WorkerLink, status: str, summary: Any
 ) -> None:
-    """A worker that ends without a gate verdict did not deliver (it never shipped, or its ship could not reach the
-    gate). The task's state machine needs the attempt closed (submitted, then decided), so the plugin records exactly
-    that: an empty submission if there was none, and a block from the plugin's own check, with the worker's report
-    kept as unverified evidence for the next tier."""
     from ..ship.gate import blocked_payload
 
     known = link.failure
@@ -183,11 +151,7 @@ def handover_tags(link: WorkerLink) -> dict[str, Any]:
     return {"attempt": link.attempt, "tier": link.tier}
 
 
-# ---------------------------------------------------------------- the end of a task
-
-
 def _report(events: Sequence[Mapping[str, Any]], run: TaskRun, attempts: Sequence[Attempt]) -> list[str]:
-    """One line per attempt, from the ledger: the tier and how the gate decided."""
     findings: dict[int, tuple[str, str]] = {}
     seen = 0
     for event in events:
@@ -207,7 +171,6 @@ def _report(events: Sequence[Mapping[str, Any]], run: TaskRun, attempts: Sequenc
 
 
 def _shipped(events: Sequence[Mapping[str, Any]], run: TaskRun) -> str:
-    """The files the passing ship changed and its checkpoint, as one line."""
     ship = next(
         (
             e["payload"]
@@ -252,9 +215,6 @@ def outcome_text(rt: Runtime, state: SessionState, run: TaskRun, attempts: Seque
 
 
 def close_task(rt: Runtime, state: SessionState, run: TaskRun, reason: str, detail: str = "") -> None:
-    """``task.closed``: contraprova's projection reaches ``failed`` only when a block meets ``max_attempts``, so a task
-    that ends unsolved sooner (the ladder spent early, a launch that failed) is closed explicitly. Nothing is written
-    for a task that is already terminal."""
     ledger = rt.ledger(state)
     task = project_tasks(read_events(ledger.path)).get(run.task_id)
     if task is None or task.status in TERMINAL:
@@ -264,8 +224,6 @@ def close_task(rt: Runtime, state: SessionState, run: TaskRun, reason: str, deta
 
 
 def finish(rt: Runtime, state: SessionState, run: TaskRun, attempts: Sequence[Attempt], status: str) -> None:
-    """The gate ended the task: ``outcome.scored`` (the gate's verdict, labelled as that, never a hidden score), the
-    outcome kept for the orchestrator's next turn, and ``cascade.updated``."""
     last = attempts[-1]
     tier = run.ladder.tiers[last.tier_index]
     passed = status == "passed"
@@ -290,8 +248,6 @@ def finish(rt: Runtime, state: SessionState, run: TaskRun, attempts: Sequence[At
 
 
 def fail(rt: Runtime, state: SessionState, run: TaskRun, reason: str, code: str = "launch_failed") -> None:
-    """The task ended without a gate verdict (a launch that failed, the cost cap, an internal error): said as that,
-    and closed in the ledger (``task.closed``, ``code`` as its reason). No ``outcome.scored``: nothing was scored."""
     try:
         close_task(rt, state, run, code, reason)
     except Exception:  # noqa: BLE001 - the task still ends, and the orchestrator is still told
@@ -308,18 +264,11 @@ def fail(rt: Runtime, state: SessionState, run: TaskRun, reason: str, code: str 
     announce(rt, state, run, "failed", index, len(attempts))
 
 
-# ---------------------------------------------------------------- what the orchestrator hears
-
-
 def is_completion(user_message: str) -> bool:
-    """A child's result re-entering the conversation (Hermes frames it ``[ASYNC DELEGATION BATCH COMPLETE ...]``,
-    verified on v0.23.2). A miss only means the turn is not vetoed: the model then gets the in-flight note instead."""
     return "ASYNC DELEGATION" in user_message
 
 
 def turn_directive(rt: Runtime, state: SessionState, user_message: str) -> dict[str, Any] | None:
-    """The ``pre_llm_call`` answer for one orchestrator turn: the final outcome as context (once), a veto for a
-    completion that is only an interim step, or a note that a task is running."""
     run = rt.cascades.latest(state.session_id)
     if run is None:
         return None
