@@ -1,3 +1,4 @@
+import { fromConnectorForm } from './forms';
 import { describe, expect, it } from 'vitest';
 import approvalFrames from './fixtures/approval.frames.json';
 import { endpointForm, fieldsOf, fromGatewayEvent, fromHostForm, fromPluginEvent, replyFor, splitSecrets } from './forms';
@@ -121,5 +122,13 @@ describe('the endpoint form kind (ADR-0039)', () => {
     expect(m.fields.map((f) => f.name)).toContain('extra_models');
     expect(m.fields.map((f) => f.name)).not.toContain('picks');
     expect(m.body).toContain('Add the model ids it serves');
+  });
+});
+
+describe('the order of a host form', () => {
+  it('is the host\'s numbers, not the names its JSON sorts by: the command is asked before its arguments', () => {
+    const field = (title: string, order: number): object => ({ type: 'string', title, 'x-order': order });
+    const f = fromConnectorForm({ form_id: 'connector.command', kind: 'connector', title: 'Add', body: '', sensitive: false, origin: 'host', schema: { properties: { args: field('Arguments', 2), command: field('Command', 1), name: field('Name', 0) }, required: ['name'] }, submit: { label: 'Review' }, cancel: { label: 'Not now' }, diff: [], contents: [], pinned: null, effect: null } as never);
+    expect([Object.keys(f.spec.schema?.properties ?? {}), f.fields.map((x) => x.name)]).toEqual([['name', 'command', 'args'], ['name', 'command', 'args']]);
   });
 });

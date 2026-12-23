@@ -221,7 +221,7 @@ export interface FieldSchema {
   title?: string; description?: string; default?: unknown; format?: string; placeholder?: string;
   enum?: readonly unknown[]; enumNames?: readonly string[];
   minimum?: number; maximum?: number; minLength?: number; maxLength?: number; pattern?: string;
-  'x-secret'?: boolean; 'x-secret-ref'?: string; 'x-multi'?: boolean; 'x-other'?: boolean; 'x-multiline'?: boolean; 'x-mono'?: boolean; 'x-error'?: string;
+  'x-secret'?: boolean; 'x-secret-ref'?: string; 'x-multi'?: boolean; 'x-other'?: boolean; 'x-multiline'?: boolean; 'x-mono'?: boolean; 'x-error'?: string; 'x-order'?: number;
   /** one preview per option, in the order of `enum` (code, text or a note) */
   'x-preview'?: ReadonlyArray<{ code?: string; text?: string; note?: string } | null>;
   'x-picker'?: PickerKind; 'x-upload'?: boolean;

@@ -130,10 +130,10 @@ export const commands = {
 	connectorInstall: (profile: string | null, request: ConnectorRequest, planHash: string, secrets: { [key in string]: string }, restart: ConnectorRestart | null, options?: InvokeOptions) => __TAURI_INVOKE<ConnectorInstall_Serialize>("connector_install", { profile, request, planHash, secrets, restart }, options),
 	/**  The MCP servers Hermes has, with their state and the keychain references boopis holds for each. */
 	connectorList: (profile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ConnectorInfo_Serialize[]>("connector_list", { profile }, options),
-	/**  Ask Hermes to connect to a server and list its tools. */
+	/**  Ask Hermes to connect to a server and list its tools; one that is on and does not connect is switched off (`switched_off`). */
 	connectorTest: (profile: string | null, name: string, options?: InvokeOptions) => __TAURI_INVOKE<ConnectorTest_Serialize>("connector_test", { profile, name }, options),
-	/**  Switch a server on or off, through Hermes. */
-	connectorSetEnabled: (profile: string | null, name: string, enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("connector_set_enabled", { profile, name, enabled }, options),
+	/**  Switch a server on or off, through Hermes. On only when it connects or owes a sign-in: the answer is that test, null for off. */
+	connectorSetEnabled: (profile: string | null, name: string, enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ConnectorTest_Serialize | null>("connector_set_enabled", { profile, name, enabled }, options),
 	/**  Remove a server through Hermes. `delete_credentials` is the user's agreement to delete the keys boopis holds for it. */
 	connectorRemove: (profile: string | null, name: string, deleteCredentials: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ConnectorRemoval>("connector_remove", { profile, name, deleteCredentials }, options),
 	/**
@@ -1088,6 +1088,8 @@ export type ConnectorCatalogVariant_Deserialize = {
 	pinned?: string | null,
 	/**  Whether this is the default way. */
 	default: boolean,
+	/**  The program it runs that is not on this computer, so this way cannot work here; `None` when hosted or found. */
+	missing?: string | null,
 };
 
 /**  One way to run it, as the picker shows it. */
@@ -1104,6 +1106,8 @@ export type ConnectorCatalogVariant_Serialize = {
 	pinned: string | null,
 	/**  Whether this is the default way. */
 	default: boolean,
+	/**  The program it runs that is not on this computer, so this way cannot work here; `None` when hosted or found. */
+	missing: string | null,
 };
 
 /**  One MCP server as Hermes reports it: its configuration without secret values, and its runtime state. */
@@ -1257,7 +1261,7 @@ export type ConnectorRemoval = {
 
 /**
  *  What the user chose: the form's values, by field name, all text. The host reads them (the fields are the ones
- *  [`inputs_form`] defines) and validates every one.
+ *  `inputs::inputs_form` defines) and validates every one.
  */
 export type ConnectorRequest = {
 	/**  Which kind. */
@@ -1368,6 +1372,8 @@ export type ConnectorTest_Deserialize = {
 	code?: string | null,
 	/**  The programs it needs that are not installed (`npx`, `uvx`, `docker`...), with `hx.connectors.program_missing`. */
 	needs?: string[],
+	/**  It failed while it was on, so boopis switched it off: one that does not connect holds up every start of the engine. */
+	switched_off?: boolean,
 };
 
 /**  What a connection test found. The error text is Hermes's, with credentials already masked by Hermes. */
@@ -1393,6 +1399,8 @@ export type ConnectorTest_Serialize = {
 	code: string | null,
 	/**  The programs it needs that are not installed (`npx`, `uvx`, `docker`...), with `hx.connectors.program_missing`. */
 	needs: string[],
+	/**  It failed while it was on, so boopis switched it off: one that does not connect holds up every start of the engine. */
+	switched_off: boolean,
 };
 
 /**  One tool a server offers. */

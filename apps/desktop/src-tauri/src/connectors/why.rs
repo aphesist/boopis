@@ -1,6 +1,7 @@
 //! Why a connector's test failed, as a catalog code the window shows in its own words, and the programs it lacks as data.
 
 use super::ops::TestReport;
+use crate::error::{Error, Result, sentence};
 
 /// The programs a connector's command may need that the host can name in a failed test's words.
 const PROGRAMS: &[&str] = &[
@@ -19,6 +20,7 @@ pub fn why_failed(error: Option<&str>, signin_needed: bool) -> (Option<&'static 
         "no such file or directory",
         "executable file not found",
         "not found in path",
+        "missing executable",
     ]
     .iter()
     .any(|m| text.contains(m));
@@ -41,13 +43,40 @@ pub fn why_failed(error: Option<&str>, signin_needed: bool) -> (Option<&'static 
             );
         }
     }
+    if let Some(p) = text
+        .split_once("missing executable '")
+        .or_else(|| text.split_once("no such file or directory: '"))
+        .and_then(|(_, rest)| rest.split_once('\''))
+        .and_then(|(p, _)| p.rsplit(['/', '\\']).next().map(str::to_owned))
+        .filter(|p| !p.is_empty())
+    {
+        return (Some("hx.connectors.program_missing"), vec![p]);
+    }
     if signin_needed || text.contains("authentication required") {
         return (Some("hx.connectors.signin_needed"), Vec::new());
     }
     if text.contains("timed out") || text.contains("timeout") {
         return (Some("hx.connectors.timed_out"), Vec::new());
     }
+    if text.contains("connection closed") {
+        return (Some("hx.connectors.stopped"), Vec::new());
+    }
+    if text.contains("connection attempts failed") || text.contains("connection refused") {
+        return (Some("hx.connectors.unreachable"), Vec::new());
+    }
     (None, Vec::new())
+}
+
+pub(crate) fn connected(test: Option<TestReport>) -> Result<()> {
+    match test {
+        Some(t) if !t.ok && !t.signin_needed => {
+            let code = why_failed(t.error.as_deref(), false)
+                .0
+                .unwrap_or("hx.connectors.not_connected");
+            Err(Error::Connector(code, sentence(code)))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Whether `text[at..at + len]` is a whole word (`node` in "node, npm", not in "nodejs-like").
@@ -107,6 +136,27 @@ mod tests {
             None
         );
         assert_eq!(test_report(&json!({"ok": true, "tools": []})).code, None);
+        for (said, code, needs) in [
+            (
+                "missing executable '/opt/tools/no-such-program'",
+                "hx.connectors.program_missing",
+                vec!["no-such-program".to_owned()],
+            ),
+            (
+                "[Errno 2] No such file or directory: 'no-such-program'",
+                "hx.connectors.program_missing",
+                vec!["no-such-program".to_owned()],
+            ),
+            ("Connection closed", "hx.connectors.stopped", vec![]),
+            (
+                "All connection attempts failed",
+                "hx.connectors.unreachable",
+                vec![],
+            ),
+        ] {
+            let r = test_report(&json!({"ok": false, "error": said}));
+            assert_eq!((r.code.as_deref(), r.needs), (Some(code), needs), "{said}");
+        }
         // "node" inside another word is not the program
         assert_eq!(
             why_failed(Some("nodejs-tools: not installed"), false).1,
@@ -117,6 +167,9 @@ mod tests {
             "hx.connectors.program_missing",
             "hx.connectors.signin_needed",
             "hx.connectors.timed_out",
+            "hx.connectors.stopped",
+            "hx.connectors.unreachable",
+            "hx.connectors.not_connected",
         ] {
             assert!(crate::error::catalogued(code), "{code}");
         }

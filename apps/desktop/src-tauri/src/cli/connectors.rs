@@ -324,7 +324,7 @@ fn where_of(i: &Installed) -> String {
 fn test_json(t: &TestReport) -> Value {
     json!({
         "ok": t.ok, "tools": t.tools.iter().map(|x| x.name.clone()).collect::<Vec<_>>(),
-        "error": t.error, "needs_sign_in": t.signin_needed,
+        "error": t.error, "needs_sign_in": t.signin_needed, "switched_off": t.switched_off,
     })
 }
 
@@ -344,8 +344,9 @@ fn tools_line(t: &TestReport) -> String {
         )
     } else {
         format!(
-            "did not connect: {}",
-            t.error.as_deref().unwrap_or("no reason given")
+            "did not connect: {}{}",
+            t.error.as_deref().unwrap_or("no reason given"),
+            if t.switched_off { " (it is off)" } else { "" }
         )
     }
 }

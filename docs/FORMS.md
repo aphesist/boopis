@@ -22,6 +22,7 @@ A form is defined by a schema, and one renderer draws every form. The schema is 
 | `x-picker: folder\|file\|model\|repo\|host\|teammate\|branch` | ext | the app's own picker (home-relative paths, ADR-0018) |
 | `x-upload: true` | ext | a file drop, stored as an artifact; the agent gets a reference |
 | `x-signin: {provider, flow?, host?, server?}` | ext | a "Sign in" button that the host runs. `server`: an installed connector, signed in with OAuth through Hermes's own flow (its loopback listener, its token store). Otherwise `provider` is an **id in the host's own table of sign-in commands** (`apps/shared/data/logins.json`), and the host runs that entry's program and arguments, as a vector, never through a shell. **A form never chooses what runs**: a `command` or `args` in the field is ignored and the card says "This sign-in is not one boopis knows" with the control disabled, as for a provider outside the table, whoever sent the form (agent, teammate, mod). The agent learns only that sign-in succeeded |
+| `x-order: n` | ext | the field's place in the form, from 0. The host's JSON sorts its keys by name, so a host form with more than one field numbers them |
 | `x-hold: true` (the submit) | ext | hold-to-approve (1 s), for consequential actions |
 
 ## 2. Kinds

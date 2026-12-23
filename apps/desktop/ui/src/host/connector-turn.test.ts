@@ -28,7 +28,7 @@ describe('a connector\'s tests, one at a time', () => {
   it('the part\'s read-back still running when Test again is pressed: Test again gets its answer, which says the cause', async () => {
     const state = connectorState(tauriConnectorsBridge);
     const back = state('context7', ['kai']), again = state('context7', ['kai'], 'test');
-    expect(await Promise.all([back, again])).toEqual([{ broken: 'It needs npm and node.' }, { broken: 'It needs npm and node.' }]);
+    expect(await Promise.all([back, again])).toEqual([{ broken: 'Install Node.js, then test it again.' }, { broken: 'Install Node.js, then test it again.' }]);
     expect([engine.tests, engine.most], 'one probe of kai').toEqual([['kai'], 1]);
   });
   it('a test asked while the same test is still waiting or running gets that test\'s answer, with no second probe', async () => {

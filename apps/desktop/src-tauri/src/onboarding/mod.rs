@@ -22,11 +22,13 @@
 
 pub mod gateway;
 pub mod names;
+mod offer;
 #[cfg(test)]
 mod repropose_tests;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use offer::{Item, collection};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -508,7 +510,7 @@ async fn ask_for_team(
 /// roles that are its name (2) or one of its categories (1), and the highest score wins, then the most stars, then the id.
 /// A plan whose bots say nothing the collection knows gets none.
 #[must_use]
-pub fn connector(plan: &Value, catalog: &[Item]) -> Option<Value> {
+pub(crate) fn connector(plan: &Value, catalog: &[Item]) -> Option<Value> {
     let fragment: serde_norway::Value =
         serde_norway::from_str(plan["fragment"].as_str().unwrap_or_default()).ok()?;
     let listed = fragment.get("bots")?.as_mapping()?;
@@ -583,35 +585,4 @@ pub fn connector(plan: &Value, catalog: &[Item]) -> Option<Value> {
         }
     }
     best.map(|(.., v)| v)
-}
-
-/// One connector of the collection, as [`connector`] reads it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Item {
-    /// Its id in the collection.
-    pub id: String,
-    /// Its name.
-    pub name: String,
-    /// Its categories (`code`, `docs`, ...).
-    pub categories: Vec<String>,
-    /// Its stars when the collection was read; 0 when unknown.
-    pub stars: u64,
-}
-
-/// The store's own collection (`apps/shared/data/connectors.json`), as [`connector`] reads it.
-#[must_use]
-pub fn collection() -> Vec<Item> {
-    crate::connectors::catalog::load()
-        .map(|c| {
-            c.connectors
-                .iter()
-                .map(|e| Item {
-                    id: e.id.clone(),
-                    name: e.name.clone(),
-                    categories: e.categories.clone(),
-                    stars: e.popularity.as_ref().and_then(|p| p.stars).unwrap_or(0),
-                })
-                .collect()
-        })
-        .unwrap_or_default()
 }

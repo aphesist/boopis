@@ -12,6 +12,7 @@
 
 pub mod catalog;
 pub mod engine;
+pub(crate) mod inputs;
 pub mod logins;
 #[cfg(test)]
 mod missing_tests;
@@ -19,6 +20,7 @@ pub mod ops;
 pub mod plan;
 mod probe;
 pub mod profile;
+mod programs;
 pub mod validate;
 pub mod why;
 

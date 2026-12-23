@@ -72,7 +72,7 @@ export function originFor(origin: string, model: string): Origin {
   return { kind: 'teammate', ids: [] };
 }
 const timeOf = (v: unknown): number | undefined => { const n = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(n) ? n : undefined; };
-const schemaOf = (v: unknown): FormSchema => { const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>; return { properties: (o['properties'] && typeof o['properties'] === 'object' ? o['properties'] : {}) as Record<string, FieldSchema>, required: Array.isArray(o['required']) ? o['required'].filter((x): x is string => typeof x === 'string') : [] }; };
+const inOrder = (props: unknown): Array<[string, unknown]> => { const at = (f: unknown): number => Number(obj(f)['x-order'] ?? 0); return Object.entries(obj(props)).sort((a, b) => at(a[1]) - at(b[1])); }, schemaOf = (v: unknown): FormSchema => { const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>; return { properties: Object.fromEntries(inOrder(o['properties'])) as Record<string, FieldSchema>, required: Array.isArray(o['required']) ? o['required'].filter((x): x is string => typeof x === 'string') : [] }; };
 interface SpecIn { id: string; kind: unknown; title: string; body: string; schema: unknown; submit: unknown; cancel: unknown; origin: Origin; expiresAt?: number | undefined; defer?: boolean }
 function buildSpec(i: SpecIn): FormSpec {
   const submit = obj(i.submit), cancel = i.cancel === false ? false : obj(i.cancel);
@@ -96,7 +96,7 @@ export function fieldsOf(schema: unknown): FormField[] {
   const s = obj(schema);
   const required = new Set(strings(s['required']));
   const out: FormField[] = [];
-  for (const [name, raw] of Object.entries(obj(s['properties']))) {
+  for (const [name, raw] of inOrder(s['properties'])) {
     const f = obj(raw);
     const type = f['type'];
     if (type !== 'string' && type !== 'number' && type !== 'integer' && type !== 'boolean') continue;

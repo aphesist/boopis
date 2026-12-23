@@ -221,22 +221,6 @@ fn a_plan_whose_bots_say_nothing_the_collection_knows_gets_none() {
     assert_eq!(connector(&json!({}), &catalog()), None);
 }
 
-#[test]
-fn the_collection_is_the_store_s_own() {
-    let all = super::collection();
-    assert!(
-        all.iter()
-            .any(|i| i.id == "github" && i.categories.contains(&"code".to_owned()))
-    );
-    let p = plan("version: 1\nbots:\n  kai:\n    role: Writes and reviews code\n");
-    let picked = connector(&p, &all).unwrap();
-    assert!(
-        all.iter().any(|i| i.id == picked["id"]),
-        "never one outside the collection"
-    );
-    assert!(picked["why"].as_str().unwrap().split_whitespace().count() <= 10);
-}
-
 /// The main bot as far as `propose` reaches it: its turn calls `house_propose_team`, which reaches the host's `team.plan`,
 /// which stores the plan and says so (`House::changed`), as `house::LiveOps` does.
 pub(super) struct Bot {

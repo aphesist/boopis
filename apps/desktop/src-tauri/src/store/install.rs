@@ -1227,7 +1227,7 @@ impl Store {
             installed_at: time::now(),
             scope: p.scope.clone(),
             files,
-            enabled: true,
+            enabled: !report.test.as_ref().is_some_and(|t| t.switched_off),
             effective: Effective::NextSession,
             trusted_projects: None,
             previous: previous.cloned(),
@@ -1608,10 +1608,8 @@ impl Store {
                 ));
             }
             let name = rec.extra["name"].as_str().unwrap_or_default().to_owned();
-            self.host
-                .connectors(&bot)?
-                .set_enabled(&name, enabled)
-                .await?;
+            let engine = self.host.connectors(&bot)?;
+            connectors::why::connected(engine.set_enabled(&name, enabled).await?)?;
             let mut all = self.cache.installed();
             for r in &mut all.items {
                 if r.bot == bot && r.receipt.item_id == id {

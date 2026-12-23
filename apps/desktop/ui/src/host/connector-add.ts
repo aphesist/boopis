@@ -39,6 +39,8 @@ export function textValues(values: Readonly<Record<string, unknown>>): Record<st
 }
 /** how an add ended: installed (with what the host did, and where its result may be drawn, under the review), or put down */
 export type AddEnd = { kind: 'installed'; report: ConnectorInstall; request: ConnectorRequest; into: HTMLElement } | { kind: 'cancelled' };
+export const didNotConnect = (t: ConnectorTest | null | undefined): t is ConnectorTest => !!t && !t.ok && !t.signin_needed;
+export const failedTest = (r: Pick<ConnectorInstall, 'test' | 'signin_needed'>): boolean => !r.signin_needed && didNotConnect(r.test);
 type Install = (request: ConnectorRequest, planHash: string, secrets: Readonly<Record<string, string>>, restart?: ConnectorRestart) => Promise<ConnectorInstall>;
 /** run the add (`show` puts its cards, `settle` lets a receipt show): `o.install` where it goes, `o.answered` the receipt the review folds to
     once held (`o.held` sets its word), the install running after. Rejects with a sentence when a form cannot be had or that install fails */
@@ -69,7 +71,7 @@ export async function addConnector(br: ConnectorsBridge, source: ConnectorSource
               /* answered now: it folds to what was chosen, its word the asker's (the row's), else the status line under it while it installs */
               if (o.held) o.held(word); else { word('adding'); show(card, working('Installing'), into); }
               const over = (w: string): void => { if (!o.held) { word(w); show(card, into); } };
-              job.then((report) => { later(() => { over('added'); done({ kind: 'installed', report, request: asked, into }); }); }, (e: unknown) => { over('not added'); fail(new Error(message(e))); });
+              job.then((report) => { later(() => { over(failedTest(report) ? 'not connected' : 'added'); done({ kind: 'installed', report, request: asked, into }); }); }, (e: unknown) => { over('not added'); fail(new Error(message(e))); });
               return Promise.resolve();
             },
             cancel
@@ -98,8 +100,10 @@ export function connectorAdder(bridgeFor: (profile: string | null) => Connectors
   async function add(id: string, steps: ConnectorSteps): Promise<ConnectorEnd> {
     const main = bridgeFor(null), entry = (await main.catalog().catch((e: unknown) => { throw new Error(message(e)); })).find((c) => c.id === id);
     if (!entry || !entry.variants.length) throw new Error('It is not in boopis\'s collection any more.');
-    const variant = entry.variants.length === 1 ? entry.variants[0]?.id ?? null
-      : await steps.choose(entry.variants.map((v) => ({ label: v.label, value: v.id, desc: `${v.summary} Reaches: ${v.reaches}.` })));
+    const ways = entry.variants.filter((v) => !v.missing);
+    if (!ways.length) throw new Error(`Install ${namesList(installs(entry.variants.flatMap((v) => (v.missing ? [v.missing] : []))))} first.`);
+    const variant = ways.length === 1 ? ways[0]?.id ?? null
+      : await steps.choose(ways.map((v) => ({ label: v.label, value: v.id, desc: `${v.summary} Reaches: ${v.reaches}.` })));
     if (!variant) return { state: 'cancelled' };
     steps.start?.();
     /* the review is the request's alone (the same plan for every profile); what it shows goes to each bot once it is made */
@@ -129,12 +133,14 @@ function signIn(name: string, to: readonly string[], steps: ConnectorSteps, brid
     }));
   });
 }
+const COMES_WITH: Readonly<Record<string, string>> = { npx: 'Node.js', npm: 'Node.js', node: 'Node.js', uvx: 'uv', docker: 'Docker', podman: 'Podman', python3: 'Python', python: 'Python' };
+export const installs = (needs: readonly string[]): string[] => [...new Set(needs.map((n) => COMES_WITH[n] ?? n))];
 /** why a connection test failed, in the one sentence the row and Settings › Connectors show: the programs it needs, else its code's
     catalog sentence; null without a code it knows (the engine's own words stay in its `error`, for Diagnostics) */
 function testReason(t: Pick<ConnectorTest, 'code' | 'needs'> | null | undefined): string | null {
   const code = t?.code, said = code ? sentenceFor(code) : null;
   if (!code || said === sentenceFor(ENGINE_REFUSED)) return null;
-  return code === 'hx.connectors.program_missing' && t.needs?.length ? `It needs ${namesList(t.needs)}.` : said;
+  return code === 'hx.connectors.program_missing' && t.needs?.length ? `Install ${namesList(installs(t.needs))}, then test it again.` : said;
 }
 /** why a connector that was added does not work: the test's reason, else that it did not connect (the engine's words to Diagnostics) */
 export function notConnected(t: ConnectorTest | null | undefined): string {
@@ -142,9 +148,9 @@ export function notConnected(t: ConnectorTest | null | undefined): string {
   if (t?.error) keepDetail('hx.connectors.failed', t.error);
   return why ?? 'It did not connect.';
 }
-/** the connector `name` as the bots `tests` name have it, each by its own test (run here where the install did not run one) */
-async function tested(name: string, tests: ReadonlyArray<readonly [string, ConnectorTest | null]>, bridgeFor: Bridges): Promise<ConnectorEnd> {
-  const all = await Promise.all(tests.map(async ([t, done]) => [t, done ?? await bridgeFor(t).test(name).catch(() => null)] as const));
+/** the connector `name` as the bots `tests` name have it, each by its own test (run here where the install did not run one; `off`: switched on again, which tests it first) */
+async function tested(name: string, tests: ReadonlyArray<readonly [string, ConnectorTest | null, off?: boolean]>, bridgeFor: Bridges): Promise<ConnectorEnd> {
+  const all = await Promise.all(tests.map(async ([t, done, off]) => [t, done ?? await (off ? bridgeFor(t).setEnabled(name, true) : bridgeFor(t).test(name)).catch(() => null)] as const));
   if (all.some(([, t]) => t?.signin_needed)) return { state: 'added', signin: true };
   const bad = all.filter(([, t]) => !t?.ok), t = bad[0]?.[1];
   return !bad.length ? { state: 'added' } : testReason(t) ? { state: 'added', broken: notConnected(t) } : { state: 'added', broken: notConnected(t), unsure: true };
@@ -161,7 +167,8 @@ export function connectorState(bridgeFor: Bridges): ConnectorInstalled {
     const owes = rows.filter(([, c]) => c?.auth === 'oauth' && (c.needs_auth || c.oauth_tokens_present === false));
     if (again === 'signin') for (const [t, c] of owes) await bridgeFor(t).signin(c?.name ?? id);
     else if (owes.length) return { signin: true };
-    const { signin, broken, unsure } = await tested(rows[0]?.[1]?.name ?? id, rows.map(([t, c]) => [t, !again && c?.status === 'connected' ? { ok: true, tools: [], oauth_needed: false, signin_needed: false } : null]), bridgeFor);
+    else if (!again && rows.some(([, c]) => !c?.enabled)) return { broken: 'It is off.', unsure: true };
+    const { signin, broken, unsure } = await tested(rows[0]?.[1]?.name ?? id, rows.map(([t, c]) => [t, !again && c?.status === 'connected' ? { ok: true, tools: [], oauth_needed: false, signin_needed: false } : null, !c?.enabled]), bridgeFor);
     if (signin) return { signin };
     return broken ? { broken, ...(unsure ? { unsure } : {}) } : {};
   };

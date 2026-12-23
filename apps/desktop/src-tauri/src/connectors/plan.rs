@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use specta::Type;
 
 use super::catalog::{self, Connector, Variant};
-use super::validate;
+use super::{programs, validate};
 use crate::error::{Error, Result};
 use crate::secrets::refs::{SOURCE, SecretRef};
 use crate::setup::{DiffLine, Form};
@@ -30,7 +30,7 @@ pub enum SourceKind {
 }
 
 /// What the user chose: the form's values, by field name, all text. The host reads them (the fields are the ones
-/// [`inputs_form`] defines) and validates every one.
+/// `inputs::inputs_form` defines) and validates every one.
 #[derive(Debug, Clone, Deserialize, Type)]
 #[serde(rename = "ConnectorRequest")]
 pub struct Request {
@@ -93,7 +93,7 @@ pub struct Review {
     pub name: String,
 }
 
-fn invalid(what: impl Into<String>) -> Error {
+pub(super) fn invalid(what: impl Into<String>) -> Error {
     Error::InvalidInput(what.into())
 }
 
@@ -330,6 +330,7 @@ fn from_command(v: &BTreeMap<String, String>, provided: Option<&BTreeSet<String>
     validate::args(command, &args)?;
     let env = validate::env_lines(get(v, "env"))?;
     let mut b = Builder::new(name, name);
+    let command = &programs::written(command);
     b.config.insert("command".into(), json!(command));
     if !args.is_empty() {
         b.config.insert("args".into(), json!(args));
@@ -424,6 +425,7 @@ fn catalog_stdio(
     let command = variant.command.as_deref().unwrap_or_default();
     validate::command(command)?;
     validate::args(command, &variant.args)?;
+    let command = &programs::written(command);
     b.config.insert("command".into(), json!(command));
     if !variant.args.is_empty() {
         b.config.insert("args".into(), json!(variant.args));
@@ -605,6 +607,7 @@ pub fn build_server(spec: &ServerSpec, provided: Option<&BTreeSet<String>>) -> R
         SpecTransport::Command { command, args, env } => {
             validate::command(command)?;
             validate::args(command, args)?;
+            let command = &programs::written(command);
             b.config.insert("command".into(), json!(command));
             if !args.is_empty() {
                 b.config.insert("args".into(), json!(args));
@@ -688,11 +691,21 @@ pub struct RestartInfo {
     pub running: Option<u32>,
 }
 
+#[derive(Default)]
+pub(super) struct Fields(pub(super) Map<String, Value>);
+
+impl Fields {
+    pub(super) fn insert(&mut self, name: String, mut field: Value) {
+        field["x-order"] = json!(self.0.len());
+        self.0.insert(name, field);
+    }
+}
+
 /// The review form: the contents, the diff, the pin, a field for each key, and, when the install restarts Hermes while a turn
 /// may be running, the choice of when.
 #[must_use]
 pub fn review_form(plan: &Plan, restart: Option<RestartInfo>, bot: Option<&str>) -> Form {
-    let mut props = Map::new();
+    let mut props = Fields::default();
     let mut required = Vec::new();
     for s in &plan.secrets {
         props.insert(
@@ -742,7 +755,7 @@ pub fn review_form(plan: &Plan, restart: Option<RestartInfo>, bot: Option<&str>)
             required.push(json!("restart"));
         }
     }
-    let schema = json!({"type": "object", "properties": props, "required": required});
+    let schema = json!({"type": "object", "properties": props.0, "required": required});
     let mut f = Form::new(
         "connector.review",
         "connector",
@@ -772,103 +785,10 @@ pub fn review(request: &Request) -> Result<Review> {
     })
 }
 
-const NAME_PATTERN: &str = "^[a-z0-9][a-z0-9_-]{0,47}$";
-const NAME_ERROR: &str =
-    "Use lowercase letters, digits, - and _, up to 48, starting with a letter or digit";
-
-fn text_field(title: &str, description: &str) -> Value {
-    json!({"type": "string", "title": title, "description": description})
-}
-
-/// The form that asks for a source's inputs. For the catalog, `entry` is `(connector id, variant id)`.
-///
-/// # Errors
-/// `InvalidInput` when the catalog entry is not in the collection.
-pub fn inputs_form(source: SourceKind, entry: Option<(&str, &str)>) -> Result<Form> {
-    let mut props = Map::new();
-    let (id, title, body, required): (String, String, String, Vec<&str>);
-    match source {
-        SourceKind::Url => {
-            props.insert("name".into(), json!({"type": "string", "title": "Name", "description": "How it appears in Connectors and in tool names.", "pattern": NAME_PATTERN, "x-error": NAME_ERROR, "x-mono": true}));
-            props.insert("url".into(), json!({"type": "string", "format": "uri", "title": "URL", "description": "The server's MCP address. https only (plain http only for this computer).", "placeholder": "https://mcp.example.com/mcp", "x-mono": true}));
-            props.insert("auth".into(), json!({"type": "string", "title": "Sign-in", "enum": ["none", "key", "oauth"], "enumNames": ["None", "An API key or token", "Sign in with OAuth"], "default": "none"}));
-            props.insert("key_header".into(), text_field("Header for the key", "Only for an API key. Authorization sends it as a Bearer token. You paste the key on the next step."));
-            props.insert("headers".into(), json!({"type": "string", "title": "Other headers", "description": "One per line, as Name: value. Not for keys: a key has its own option, so it goes to your keychain.", "x-multiline": true, "x-mono": true}));
-            props.insert(
-                "client_id".into(),
-                text_field(
-                    "OAuth client ID",
-                    "Only for OAuth, and only when the server does not register clients by itself.",
-                ),
-            );
-            id = "connector.url".into();
-            title = "Add a connector by URL".into();
-            body = "A remote MCP server. boopis shows exactly what will be added before it adds anything.".into();
-            required = vec!["name", "url"];
-        }
-        SourceKind::Command => {
-            props.insert("name".into(), json!({"type": "string", "title": "Name", "description": "How it appears in Connectors and in tool names.", "pattern": NAME_PATTERN, "x-error": NAME_ERROR, "x-mono": true}));
-            props.insert("command".into(), json!({"type": "string", "title": "Command", "description": "One program, such as npx or uvx. Not a shell line: its arguments go below.", "x-mono": true}));
-            props.insert("args".into(), json!({"type": "string", "title": "Arguments", "description": "One per line, exactly as the program should receive them. Pin a version, for example -y then package@1.2.3.", "x-multiline": true, "x-mono": true}));
-            props.insert("env".into(), json!({"type": "string", "title": "Environment", "description": "One NAME=value per line, for values that are not keys.", "x-multiline": true, "x-mono": true}));
-            props.insert("key_env".into(), text_field("Variable for a key", "Only if the program needs a key: the name of the variable that carries it. You paste the key on the next step."));
-            id = "connector.command".into();
-            title = "Add a connector by command".into();
-            body = "A local program that speaks MCP over stdio. It runs on this computer as you."
-                .into();
-            required = vec!["name", "command"];
-        }
-        SourceKind::Catalog => {
-            let (cid, vid) =
-                entry.ok_or_else(|| invalid("pick a connector from the collection"))?;
-            let cat = catalog::load()?;
-            let conn = cat
-                .connectors
-                .iter()
-                .find(|c| c.id == cid)
-                .ok_or_else(|| invalid("that connector is not in the collection"))?;
-            let variant = conn
-                .variant(vid)
-                .ok_or_else(|| invalid("that way of running it is not in the collection"))?;
-            props.insert("name".into(), json!({"type": "string", "title": "Name", "description": "How it appears in Connectors and in tool names.", "default": conn.id, "pattern": NAME_PATTERN, "x-error": NAME_ERROR, "x-mono": true}));
-            if let Some(auth) = &variant.auth {
-                let (mut vals, mut names) = (
-                    vec!["oauth"],
-                    vec![format!("Sign in with {}", conn.publisher)],
-                );
-                if auth.alternative.is_some() {
-                    vals.push("key");
-                    names.push("An API key, or no account".to_owned());
-                }
-                props.insert("auth".into(), json!({"type": "string", "title": "Sign-in", "enum": vals, "enumNames": names, "default": "oauth"}));
-            }
-            let mut req = vec!["name"];
-            for s in &variant.setup {
-                let mut f = json!({"type": "string", "title": s.title, "description": s.description, "x-mono": true});
-                if let Some(fmt) = &s.format {
-                    f["format"] = json!(fmt);
-                }
-                props.insert(s.env.clone(), f);
-                if s.required {
-                    req.push(&s.env);
-                }
-            }
-            id = format!("connector.catalog.{cid}.{vid}");
-            title = format!("Add {} ({})", conn.name, variant.label);
-            body = variant.summary.clone();
-            // `required` borrows from the entry, which is 'static (the collection is parsed once)
-            required = req;
-        }
-    }
-    let schema = json!({"type": "object", "properties": props, "required": required});
-    let mut f = Form::new(&id, "connector", &title, &body, schema);
-    f.submit = crate::commands::Json(json!({"label": "Review", "hold": false}));
-    Ok(f)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::connectors::inputs::inputs_form;
 
     fn req(source: SourceKind, kv: &[(&str, &str)]) -> Request {
         Request {

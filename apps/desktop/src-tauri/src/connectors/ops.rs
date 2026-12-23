@@ -63,6 +63,7 @@ pub struct ToolInfo {
 /// What a connection test found. The error text is Hermes's, with credentials already masked by Hermes.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Type, PartialEq, Eq)]
 #[serde(rename = "ConnectorTest")]
+#[allow(clippy::struct_excessive_bools)]
 pub struct TestReport {
     /// It connected and listed its tools.
     pub ok: bool,
@@ -85,6 +86,9 @@ pub struct TestReport {
     /// The programs it needs that are not installed (`npx`, `uvx`, `docker`...), with `hx.connectors.program_missing`.
     #[serde(default)]
     pub needs: Vec<String>,
+    /// It failed while it was on, so boopis switched it off: one that does not connect holds up every start of the engine.
+    #[serde(default)]
+    pub switched_off: bool,
 }
 
 /// A sign-in Hermes began.

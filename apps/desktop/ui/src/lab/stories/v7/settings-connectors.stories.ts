@@ -20,7 +20,7 @@ const bridge = (servers: ConnectorInfo[], fail = false, catalog: ConnectorCatalo
   install: () => Promise.reject(new Error('not in the lab')),
   list: () => (fail ? Promise.reject(new Error('the bot\'s link is not up')) : Promise.resolve(servers)),
   test: () => Promise.resolve(ok as never),
-  setEnabled: () => Promise.resolve(),
+  setEnabled: () => Promise.resolve(null),
   remove: () => Promise.resolve({ name: 'x', deleted_credentials: [], kept_credentials: [], notes: [] } as never),
   signin: () => Promise.reject(new Error('not in the lab')),
   cancelSignin: () => Promise.resolve(),

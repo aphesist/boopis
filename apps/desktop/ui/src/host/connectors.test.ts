@@ -39,7 +39,7 @@ function fake(servers: ConnectorInfo[] = []): Fake {
     install: (request, hash, secrets, restart) => { f.installs.push({ request, hash, secrets: { ...secrets }, restart }); return f.failInstall ? Promise.reject(new Error(f.failInstall)) : Promise.resolve(f.report); },
     list: () => { f.calls.push('list'); return Promise.resolve(f.servers); },
     test: (name) => { f.calls.push('test:' + name); return Promise.resolve({ ok: true, tools: [{ name: 'echo', description: '' }, { name: 'ping', description: '' }], error: null, prompts: 0, resources: 0, oauth_needed: false, signin_needed: false } as never); },
-    setEnabled: (name, on) => { f.calls.push(`enable:${name}:${String(on)}`); return Promise.resolve(); },
+    setEnabled: (name, on) => { f.calls.push(`enable:${name}:${String(on)}`); return Promise.resolve(null); },
     remove: (name, del) => { f.calls.push(`remove:${name}:${String(del)}`); return Promise.resolve({ name, deleted_credentials: [], kept_credentials: [], notes: ['Open sessions keep their tools.'] } as never); },
     signin: (name) => { f.calls.push('signin:' + name); return Promise.resolve({ name, stored: "Hermes's own token store", tools: [], test: null } as never); },
     cancelSignin: (name) => { f.calls.push('cancel:' + name); return Promise.resolve(); },
@@ -84,7 +84,7 @@ describe('how a connector reads in the list', () => {
     expect(describeConnector(info({ status: 'connecting' }))).toMatchObject({ word: 'connecting', tone: 'busy' });
     expect(describeConnector(info({ auth: 'oauth', needs_auth: true })).tone).toBe('attention');
     expect(describeConnector(info({ enabled: false, status: 'failed' })).tone).toBeNull();
-    expect(describeConnector(info()).where).toBe('python3 server.py');
+    expect([info(), info({ url: 'https://mcp.x.dev/a/mcp', command: null })].map((c) => describeConnector(c).where), 'never its run line').toEqual(['On this computer', 'mcp.x.dev']);
     expect(describeConnector(info({ status: 'lazy', tools: null })).word).toBe('connects when used');
     expect(describeConnector(info({ plugin: 'acme' }))).toMatchObject({ state: 'plugin', canSignIn: false });
     expect(describeConnector(info({ secrets: ['secret://connector.fakemcp/key'] })).hint).toContain('1 key saved');
@@ -96,7 +96,7 @@ describe('how a connector reads in the list', () => {
   it('turns an install into lines a person reads: a test that failed is one plain sentence, the engine\'s words in Diagnostics only', () => {
     expect(installLines(installed())).toEqual(['Added: as acme, with boopis\'s connectors', 'Connected and found 1 tool: echo.', 'New sessions use it.']);
     const bad = installed({ test: { ok: false, tools: [], error: 'FAKE_API_KEY is not set', prompts: null, resources: null, oauth_needed: false, signin_needed: false, code: null, needs: [] } as never });
-    expect(installLines(bad)).toEqual(['Added: as acme, with boopis\'s connectors', 'It did not connect.', 'New sessions use it.']);
+    expect(installLines(bad), 'nothing about it reads as added').toEqual(['It did not connect.']);
     expect(engineDetails().at(-1)?.detail).toBe('FAKE_API_KEY is not set');
     const engine = installed({ test: { ok: false, tools: [], error: 'hermes mcp: OSError', prompts: null, resources: null, oauth_needed: false, signin_needed: false, code: null, needs: [] } as never });
     expect(installLines(engine).join(' ')).not.toMatch(/hermes|OSError/i);
@@ -145,7 +145,7 @@ describe('the Connectors tab', () => {
       { id: 'firecrawl', name: 'Firecrawl', publisher: 'Firecrawl', description: 'Scrape.', license: 'MIT', verified: '2026-11-19', variants: [{ id: 'local', label: 'Local', summary: 'Here.', reaches: 'x', pinned: null, default: true }] }]);
     const { panel } = await mount(f);
     /* one already added shows its state, not the action */
-    const fire = [...panel.querySelectorAll('[data-kit~="ListRow"]')].find((r) => r.textContent?.includes('Firecrawl'));
+    const fire = [...panel.querySelectorAll('[data-kit~="ListRow"]:not([data-conn-row])')].find((r) => r.textContent?.includes('Firecrawl'));
     expect(fire?.textContent).toContain('added');
     expect(panel.querySelector('[data-add-entry="firecrawl"]')).toBeNull();
     expect(panel.querySelector('[data-add-entry="exa"]')?.closest('[data-kit~="ListRow"]')?.textContent).not.toContain('Exa ·');   /* the publisher is the name: said once */

@@ -813,8 +813,6 @@ async fn switching_off_and_on_goes_through_hermes() {
     assert!(r.engine.test("mine").await.unwrap().ok);
 }
 
-// ---------------------------------------------------------------- sign-in (Hermes's OAuth)
-
 async fn oauth_server(r: &Rig) {
     let request = req(
         SourceKind::Url,
@@ -1691,3 +1689,4 @@ fn a_claude_sign_in_that_cannot_start_is_said_plainly_with_the_installer() {
         assert!(!said.contains(raw), "{raw} in {said}");
     }
 }
+mod left_off;

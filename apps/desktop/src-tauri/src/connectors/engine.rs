@@ -32,6 +32,10 @@ use crate::secrets::refs::{SOURCE, SecretRef};
 use crate::secrets::store::validate_value;
 use crate::setup::{Step, StepState};
 
+mod switch;
+
+use switch::off_if_failed;
+
 const SESSIONS_NOTE: &str =
     "An open session keeps the tools it started with; sessions you start now see the change.";
 
@@ -478,21 +482,18 @@ impl Engine {
         let test = if restart_pending {
             None
         } else {
-            match self.ops.test(&plan.name).await {
-                Ok(mut t) => {
-                    t.error = t.error.map(|e| scrub(&e, &values));
-                    Some(t)
-                }
-                Err(e) => {
-                    steps.push(step(
-                        "test",
-                        "Connection test",
-                        StepState::Blocked,
-                        scrub(&e.to_string(), &values),
-                    ));
-                    None
-                }
-            }
+            let mut t = self
+                .ops
+                .test(&plan.name)
+                .await
+                .unwrap_or_else(|e| TestReport {
+                    error: Some(e.to_string()),
+                    code: matches!(e, Error::Timeout(_))
+                        .then(|| "hx.connectors.timed_out".to_owned()),
+                    ..TestReport::default()
+                });
+            t.error = t.error.map(|e| scrub(&e, &values));
+            Some(off_if_failed(self.ops.as_ref(), &plan.name, plan.oauth, t).await)
         };
         let mut signin_needed = false;
         if let Some(t) = &test {
@@ -633,19 +634,25 @@ impl Engine {
                 Ok(()) => {
                     let mut lines = Vec::new();
                     for n in &names {
-                        lines.push(match ops.test(n).await {
+                        let tested = match ops.test(n).await {
+                            Ok(t) => Ok(off_if_failed(ops.as_ref(), n, false, t).await),
+                            Err(e) => Err(e),
+                        };
+                        lines.push(match tested {
                             Ok(t) if t.ok => format!(
                                 "{n} connected, {} tool{}",
                                 t.tools.len(),
                                 if t.tools.len() == 1 { "" } else { "s" }
                             ),
-                            Ok(t) => format!(
-                                "{n}: {}",
-                                crate::error::unless_engine(
-                                    "hx.connectors.failed",
-                                    &t.error.unwrap_or_else(|| "it did not connect".into())
+                            Ok(t) => {
+                                if let Some(raw) = &t.error {
+                                    crate::error::keep("hx.connectors.failed", raw);
+                                }
+                                format!(
+                                    "{n} did not connect{}",
+                                    if t.switched_off { " and is off" } else { "" }
                                 )
-                            ),
+                            }
                             Err(e) => format!(
                                 "{n}: {}",
                                 crate::error::user_message(e.code(), &e.to_string())
@@ -698,31 +705,6 @@ impl Engine {
                     format!("there is no connector named {name}"),
                 )
             })
-    }
-
-    /// Ask Hermes to connect to the server and list its tools.
-    ///
-    /// # Errors
-    /// `hx.connectors.not_found`, or Hermes's.
-    pub async fn test(&self, name: &str) -> Result<TestReport> {
-        self.find(name).await?;
-        self.ops.test(name).await
-    }
-
-    /// Switch a server on or off, through Hermes's own configuration command.
-    ///
-    /// # Errors
-    /// `hx.connectors.not_found`, `hx.connectors.plugin_owned` for a plugin's server, or Hermes's.
-    pub async fn set_enabled(&self, name: &str, enabled: bool) -> Result<()> {
-        validate::existing_name(name, true)?;
-        let found = self.find(name).await?;
-        if let Some(p) = found.plugin {
-            return Err(Error::Connector(
-                "hx.connectors.plugin_owned",
-                format!("{name} comes from the plugin {p}; switch the plugin instead"),
-            ));
-        }
-        self.ops.set_enabled(name, enabled).await
     }
 
     /// Remove a server (Hermes drops an OAuth server's tokens with it). With `delete_credentials` the keys boopis holds for it

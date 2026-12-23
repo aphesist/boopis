@@ -23,7 +23,7 @@ import type { FormSpec } from '../data';
 import { clipSpots, tipsIfClipped, watchCuts } from '../core/clip';
 import { connectorSigninForm } from './forms';
 import type { ConnectorCatalogEntry, ConnectorInfo, ConnectorInstall, ConnectorRequest, ConnectorSource, ConnectorTest, ConnectorsBridge } from './connectors-bridge';
-import { addConnector, formCard, message, notConnected } from './connector-add';
+import { addConnector, didNotConnect, failedTest, formCard, installs, message, notConnected } from './connector-add';
 export { textValues } from './connector-add';
 
 const log = logger('connectors');
@@ -52,12 +52,12 @@ export interface ConnectorView {
   name: string; state: 'on' | 'off' | 'sign in' | 'plugin'; word: string; hint: string; canSignIn: boolean;
   /** the state word's tone: attention for what the person owes (a sign-in, a failure), busy while it connects */
   tone: 'attention' | 'busy' | null;
-  /** where it runs, shortened: its address, or its command and arguments; then its keys */
+  /** where it runs: a server's host, or this computer; then its keys */
   where: string;
 }
+const hostOf = (url: string): string => { try { return new URL(url).host; } catch { return url; } };
 export function describeConnector(c: ConnectorInfo): ConnectorView {
-  const where = c.url ?? [c.command, ...c.args].filter(Boolean).join(' ');
-  const shown = where.length > 90 ? where.slice(0, 89) + '…' : where;
+  const shown = c.url ? hostOf(c.url) : 'On this computer';
   if (c.plugin) return { name: c.name, state: 'plugin', word: 'from a plugin', hint: `Plugin ${c.plugin} · ${shown}`.trim(), canSignIn: false, tone: null, where: `Plugin ${c.plugin} · ${shown}`.trim() };
   const needsSignIn = c.auth === 'oauth' && (c.needs_auth || c.oauth_tokens_present === false);
   const tools = c.tools === null || c.tools === undefined ? '' : `, ${String(c.tools)} tool${c.tools === 1 ? '' : 's'}`;
@@ -103,10 +103,12 @@ export function collectionRow(c: Pick<ConnectorCatalogEntry, 'id' | 'name' | 'pu
   return { sub: c.description.trim(), end: installed.has(c.id) ? 'added' : ways.length <= 24 ? ways : plural(c.variants.length, 'way') };
 }
 
+const OFF_UNTIL = 'It is off until it connects.';
 /** what an install did, in lines a person reads: the host's steps, its test as the one sentence the store row says (the test's step
     carries the engine's words, which go to Diagnostics only) */
 export function installLines(r: ConnectorInstall): string[] {
   const probe = r.steps.find((s) => s.id === 'test'), t = r.test;
+  if (failedTest(r)) return [notConnected(t), r.test?.switched_off ? OFF_UNTIL : ''].filter(Boolean);
   const lines = r.steps.filter((s) => s !== probe).map((s) => `${s.title}: ${unlessEngine('hx.connectors.failed', s.detail || s.state)}`);
   if (t?.ok) lines.push(`Connected and found ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') + (t.tools.length > 8 ? ', …' : '') : ''}.`);
   else if (t) lines.push(notConnected(t));
@@ -209,12 +211,12 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
     /* each is the Store's item row (an installed connector is the user's item: its own name is shown as it is, ADR-0031): its tile,
        its name, where it runs; at its end its state in the system's words, its Switch and More (Test, Remove); Sign in is its action */
     const rows = shown.map((c) => {
-      const v = describeConnector(c);
+      const v = describeConnector(c), shownName = called(c.name);
       const word = kit.html.statusWord({ text: v.word, tone: v.tone === 'attention' ? 'owe' : 'neutral', ...(v.tone === 'busy' ? { pulse: true } : {}) });
-      const end = c.plugin ? word : word + kit.html.switch({ checked: c.enabled, label: c.name + (c.enabled ? ' is on' : ' is off'), attrs: { 'data-conn-switch': c.name } }) +
-        kit.html.iconButton({ icon: 'more', label: 'More for ' + c.name, haspopup: 'menu', attrs: { 'data-conn-more': c.name } });
-      return kit.html.listRow({ variant: 'item', title: c.name, sub: v.where, ...connectorTile(c, entryOf(catalog, c.name)?.name ?? c.name), endHTML: end,
-        ...(v.canSignIn ? { action: 'Sign in', actionAttrs: { 'data-conn-signin': c.name, 'aria-label': 'Sign in to ' + c.name } } : {}), attrs: { [STORE_ITEM]: '', 'data-conn-row': c.name } });
+      const end = c.plugin ? word : word + kit.html.switch({ checked: c.enabled, label: shownName + (c.enabled ? ' is on' : ' is off'), attrs: { 'data-conn-switch': c.name } }) +
+        kit.html.iconButton({ icon: 'more', label: 'More for ' + shownName, haspopup: 'menu', attrs: { 'data-conn-more': c.name } });
+      return kit.html.listRow({ variant: 'item', title: shownName, sub: v.where, ...connectorTile(c, shownName), endHTML: end,
+        ...(v.canSignIn ? { action: 'Sign in', actionAttrs: { 'data-conn-signin': c.name, 'aria-label': 'Sign in to ' + shownName } } : {}), attrs: { [STORE_ITEM]: '', 'data-conn-row': c.name } });
     });
     const body = listError ? kit.html.emptyState({ text: 'The list could not be read: ' + listError })
       : !have.length ? kit.html.emptyState({ text: 'No connectors yet.' })
@@ -267,31 +269,37 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
     if (only) { void addFlow('catalog', { id: c.id, variant: only.id }); return; }
     kit.openMenu(row, {
       label: 'Ways to add ' + c.name, align: 'end', place: 'below',
-      entries: [{ heading: 'Add ' + c.name }, ...c.variants.map((v) => ({ label: v.label, value: v.id, desc: `${v.summary} Reaches: ${v.reaches}.${v.pinned ? ' Pinned to ' + v.pinned + '.' : ''}` }))],
+      entries: [{ heading: 'Add ' + c.name }, ...c.variants.map((v) => ({ label: v.label, value: v.id, desc: v.missing ? `Needs ${installs([v.missing]).join('')}, which is not on this computer.` : `${v.summary} Reaches: ${v.reaches}.${v.pinned ? ' Pinned to ' + v.pinned + '.' : ''}` }))],
       onSelect: (v: string) => { void addFlow('catalog', { id: c.id, variant: v }); }
     });
   });
 
+  const called = (name: string): string => entryOf(catalog, name)?.name ?? name;
   async function toggle(name: string, sw: HTMLButtonElement, on: boolean): Promise<void> {
     const back = (): void => { sw.setAttribute('aria-checked', String(!on)); };
     if (busy) { queueMicrotask(back); return; }
     busy = true;
+    let after = '';
+    if (on) say(`Testing ${called(name)}…`);
     try {
-      await br().setEnabled(name, on);
-      deps.notify(`${name} is ${on ? 'on' : 'off'} from the next session.`);
+      const t = await br().setEnabled(name, on);
+      if (didNotConnect(t)) { back(); after = `${called(name)} is off: ${notConnected(t)}`; }
+      else deps.notify(`${called(name)} is ${on ? 'on' : 'off'} from the next session.`);
     } catch (e) {
       back();
       deps.notify(message(e));
     } finally { busy = false; }
     await drawInstalled();
+    say(after);
   }
 
   async function test(name: string): Promise<void> {
-    say(`Testing ${name}…`);
+    say(`Testing ${called(name)}…`);
     try {
       const t = await br().test(name);
-      say(t.ok ? `${name}: connected, ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') : ''}.` : `${name}: ${notConnected(t)}`);
-    } catch (e) { say(`${name}: ${message(e)}`); }
+      if (t.switched_off) await drawInstalled();
+      say(t.ok ? `${called(name)}: connected, ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') : ''}.` : `${called(name)}${t.switched_off ? ' is off' : ''}: ${notConnected(t)}`);
+    } catch (e) { say(`${called(name)}: ${message(e)}`); }
   }
 
   /* ───────── sign in ───────── */
@@ -339,9 +347,9 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
   }
 
   function drawResult(into: HTMLElement, r: ConnectorInstall, request: ConnectorRequest): void {
-    const list = el('ul', { class: 'hx-set__list' });
+    const failed = failedTest(r), list = el('ul', { class: 'hx-set__list' });
     for (const line of installLines(r)) list.append(el('li', {}, line));
-    const kids: Node[] = [el('h3', { class: 'k7-shead' }, r.test?.ok ? `${r.name} is ready` : `${r.name} is added`), list];
+    const kids: Node[] = [el('h3', { class: 'k7-shead' }, called(r.name) + (r.test?.ok ? ' is ready' : failed ? ' did not connect' : ' is added')), list];
     if (r.signin_needed) {
       let host = r.name;
       try { if (request.values['url']) host = new URL(request.values['url']).host; } catch { /* the name stands */ }
@@ -349,6 +357,15 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
     } else {
       const done = kit.button({ label: 'Done', variant: 'primary', size: 28 });
       done.addEventListener('click', () => { void showList(); });
+      if (failed) {
+        const again = kit.button({ label: 'Test again', variant: 'tint', size: 28 });
+        again.addEventListener('click', () => {
+          kit.setBusy(again, true);
+          void br().setEnabled(r.name, true).then((t) => { drawResult(into, { ...r, test: t, signin_needed: !!t?.signin_needed }, request); },
+            (e: unknown) => { kit.setBusy(again, false); deps.notify(message(e)); });
+        });
+        kids.push(again);
+      }
       kids.push(done);
     }
     into.replaceChildren(...kids);

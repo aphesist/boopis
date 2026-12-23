@@ -100,7 +100,7 @@ export function connectorCard(c: Said | null, offer: NonNullable<Said['connector
   if (!data().onboarding?.addConnector) return '';
   const k = S.conn, end = k.state === 'busy' ? kit.html.statusWord({ text: 'adding', pulse: true }) : k.state === 'added' ? kit.html.statusWord({ text: 'added', tone: 'ok' })
     : k.state === 'waiting' ? kit.html.statusWord({ text: waitsWord(offer.bots ?? []) })
-    : k.state === 'signin' ? kit.html.statusWord({ text: 'added, sign-in later', tone: 'owe' }) : k.state === 'broken' ? kit.html.statusWord({ text: 'added, not connected', tone: 'owe' })
+    : k.state === 'signin' ? kit.html.statusWord({ text: 'added, sign-in later', tone: 'owe' }) : k.state === 'broken' ? kit.html.statusWord({ text: 'not connected', tone: 'owe' })
     : k.state === 'testing' || k.state === 'signing' ? kit.html.statusWord({ text: k.state === 'testing' ? 'testing' : 'signing in', pulse: true }) : '';
   /* its one control: Add, or once added and not working, Test again (Sign in where the test owes one) */
   const act = (k.state === 'idle' || k.state === 'failed') && addable(offer) ? ['connector', 'Add ' + offer.name] : k.state === 'broken' && checkable(offer) ? ['retest', 'Test again']

@@ -7,6 +7,7 @@ import type {
   ConnectorRestart, ConnectorSignIn, ConnectorSource, ConnectorTest, Form_Deserialize
 } from './bindings';
 import { asHostError } from './bridge';
+import { switchConnector } from './connectors-notice';
 
 export type { ConnectorRestart, ConnectorCatalogEntry, ConnectorInstall, ConnectorLogin, ConnectorRemoval, ConnectorRequest, ConnectorSignIn, ConnectorSource, ConnectorTest };
 export type ConnectorInfo = ConnectorInfo_Deserialize;
@@ -25,7 +26,7 @@ export interface ConnectorsBridge {
   install(request: ConnectorRequest, planHash: string, secrets: Readonly<Record<string, string>>, restart?: ConnectorRestart): Promise<ConnectorInstall>;
   list(): Promise<ConnectorInfo[]>;
   test(name: string): Promise<ConnectorTest>;
-  setEnabled(name: string, enabled: boolean): Promise<void>;
+  setEnabled(name: string, enabled: boolean): Promise<ConnectorTest | null>;
   remove(name: string, deleteCredentials: boolean): Promise<ConnectorRemoval>;
   /** Hermes's own OAuth flow for a remote server: resolves when it ends */
   signin(name: string): Promise<ConnectorSignIn>;
@@ -65,7 +66,7 @@ export function tauriConnectorsBridge(profile: string | null = null): Connectors
     install: (request, planHash, secrets, restart) => inTurn(() => call(commands.connectorInstall(profile, request, planHash, { ...secrets }, restart ?? null))),
     list: async () => (await call(commands.connectorList(profile))) as ConnectorInfo[],
     test: (name) => joined(`${profile ?? ''}\n${name}`, () => inTurn(() => call(commands.connectorTest(profile, name)))),
-    setEnabled: async (name, enabled) => { await call(commands.connectorSetEnabled(profile, name, enabled)); },
+    setEnabled: (name, enabled) => inTurn(() => call(commands.connectorSetEnabled(profile, name, enabled))),
     remove: (name, deleteCredentials) => call(commands.connectorRemove(profile, name, deleteCredentials)),
     signin: (name) => call(commands.connectorSignin(profile, name)),
     cancelSignin: async (name) => { await call(commands.connectorSigninCancel(profile, name)); },
@@ -75,5 +76,5 @@ export function tauriConnectorsBridge(profile: string | null = null): Connectors
 
 export function tauriConnectorActions(): { setEnabled(name: string, enabled: boolean): Promise<void>; signin(name: string): Promise<unknown> } {
   const bridge = tauriConnectorsBridge();
-  return { setEnabled: (name, enabled) => bridge.setEnabled(name, enabled), signin: (name) => bridge.signin(name) };
+  return { setEnabled: (name, enabled) => switchConnector(bridge, name, enabled), signin: (name) => bridge.signin(name) };
 }

@@ -279,6 +279,14 @@ pub fn load() -> Result<&'static Catalog> {
         .map_err(|e| Error::Config(format!("the connector collection does not parse: {e}")))
 }
 
+impl Variant {
+    pub(crate) fn missing(&self) -> Option<String> {
+        self.command
+            .clone()
+            .filter(|c| !super::programs::is_here(c))
+    }
+}
+
 /// What the picker shows of a connector.
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename = "ConnectorCatalogEntry")]
@@ -315,6 +323,8 @@ pub struct CatalogVariant {
     pub pinned: Option<String>,
     /// Whether this is the default way.
     pub default: bool,
+    /// The program it runs that is not on this computer, so this way cannot work here; `None` when hosted or found.
+    pub missing: Option<String>,
 }
 
 /// The picker's rows.
@@ -336,6 +346,7 @@ pub fn entries() -> Result<Vec<CatalogEntry>> {
                     reaches: v.network.egress.text(),
                     pinned: c.pinned(v),
                     default: std::ptr::eq(v, c.default_variant()),
+                    missing: v.missing(),
                 })
                 .collect();
             variants.sort_by_key(|v| !v.default);

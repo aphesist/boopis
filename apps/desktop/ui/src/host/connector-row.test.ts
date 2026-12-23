@@ -14,25 +14,25 @@ import type { ConnectorInfo, ConnectorInstall, ConnectorTest, ConnectorsBridge }
 const NPM = 'npm: not installed and lazy installs are disabled: node, npm — enable security.allow_lazy_installs or run `hermes pm install`';
 const row = (o: Partial<ConnectorInfo> = {}): ConnectorInfo => ({ name: 'context7', transport: 'stdio', url: null, command: 'npx', args: ['-y', '@upstash/context7-mcp@4.7.3'], env: [], auth: null, oauth_tokens_present: null, enabled: true, plugin: null, status: 'failed', tools: null, needs_auth: false, secrets: [], ...o });
 const test = (o: Partial<ConnectorTest> = {}): ConnectorTest => ({ ok: false, tools: [], error: NPM, prompts: null, resources: null, oauth_needed: false, signin_needed: false, code: 'hx.connectors.program_missing', needs: ['npm', 'node'], ...o }) as ConnectorTest;
-const NEEDS = 'It needs npm and node.';
+const NEEDS = 'Install Node.js, then test it again.';
 /* the host's install report (connectors/engine.rs): its steps, the test's own step carrying the engine's words, then its note */
 const NOTE = 'An open session keeps the tools it started with; sessions you start now see the change.';
 const report = (t: ConnectorTest | null): ConnectorInstall => ({ name: 'context7', steps: [{ id: 'add', title: 'Added', state: 'done', detail: 'as context7, with kai\'s connectors', code: null },
   ...(t ? [{ id: 'test', title: 'Connection test', state: t.ok ? 'done' : 'blocked', detail: t.ok ? 'connected, 1 tool' : t.error, code: null }] : [])], test: t, signin_needed: false, restarted: false, restart_pending: false, notes: [NOTE] }) as unknown as ConnectorInstall;
 const form = (id: string, hold: boolean, effect: string | null = null) => ({ form_id: id, kind: 'connector', title: 'Context7', body: '', sensitive: false, origin: 'host', schema: { type: 'object', properties: {}, required: [] }, submit: { label: hold ? 'Install' : 'Review', hold }, cancel: { label: 'Not now' }, diff: [], contents: [], pinned: null, effect }) as never;
 
-interface Fake extends ConnectorsBridge { installs: string[]; tests: string[]; signins: string[]; servers: ConnectorInfo[]; done: ConnectorTest | null; now: ConnectorTest }
+interface Fake extends ConnectorsBridge { switched: string[]; installs: string[]; tests: string[]; signins: string[]; servers: ConnectorInfo[]; done: ConnectorTest | null; now: ConnectorTest }
 /** a profile's connectors as the host has them: `bot` names its review's line, as the host's does (the main profile: null) */
 function fake(bot: string | null = null): Fake {
   const f: Fake = {
-    installs: [], tests: [], signins: [], servers: [], done: test({ ok: true, error: null, tools: [{ name: 'resolve-library-id', description: '' }] }), now: test(),
+    switched: [], installs: [], tests: [], signins: [], servers: [], done: test({ ok: true, error: null, tools: [{ name: 'resolve-library-id', description: '' }] }), now: test(),
     catalog: () => Promise.resolve([{ id: 'context7', name: 'Context7', publisher: 'Upstash', description: 'Docs.', license: 'MIT', verified: '2026-11-19', variants: [{ id: 'local', label: 'Local', summary: 'Runs here.', reaches: 'context7.com', pinned: '@upstash/context7-mcp@4.7.3', default: true }] }] as never),
     inputs: () => Promise.resolve(form('connector.catalog', false)),
     review: () => Promise.resolve({ name: 'context7', plan_hash: 'h-context7', form: form('connector.review', true, `Adds it to ${bot ? bot + '\'s' : 'the main profile\'s'} connectors and tests the connection.`) } as never),
     install: (_r, hash) => { f.installs.push(hash); f.servers.push(row()); return Promise.resolve(report(f.done)); },
     list: () => Promise.resolve(f.servers),
     test: (name) => { f.tests.push(name); return Promise.resolve(f.now); },
-    setEnabled: () => Promise.resolve(), remove: () => Promise.reject(new Error('not used')), signin: (name) => { f.signins.push(name); f.now = test({ ok: true, error: null, code: null, needs: [] }); return Promise.resolve({ name } as never); },
+    setEnabled: (name, on) => { f.switched.push(`${name}:${String(on)}`); f.servers = f.servers.map((c) => ({ ...c, enabled: on && f.now.ok })); return Promise.resolve(on ? f.now : null); }, remove: () => Promise.reject(new Error('not used')), signin: (name) => { f.signins.push(name); f.now = test({ ok: true, error: null, code: null, needs: [] }); return Promise.resolve({ name } as never); },
     cancelSignin: () => Promise.resolve(), login: () => Promise.reject(new Error('not used'))
   };
   return f;
@@ -113,6 +113,10 @@ describe('the row read back, from each bot\'s own list', () => {
     expect([await state('context7', ['kai'], 'test'), kai.tests]).toEqual([{ broken: NEEDS }, ['context7']]);
     kai.now = test({ ok: false, error: 'needs auth', code: 'hx.connectors.signin_needed', needs: [], oauth_needed: true, signin_needed: true });
     expect(await state('context7', ['kai'], 'test'), 'the test owes a sign-in: the row offers it').toEqual({ signin: true });
+    kai.servers = [row({ status: 'disabled', enabled: false })]; kai.now = test();
+    expect([await state('context7', ['kai']), kai.tests.length], 'off after it failed: said without another test').toEqual([{ broken: 'It is off.', unsure: true }, 2]);
+    kai.now = test({ ok: true, error: null, code: null, needs: [] });
+    expect([await state('context7', ['kai'], 'test'), kai.switched, kai.servers[0]?.enabled], 'Test again switches it on once it connects').toEqual([{}, ['context7:true'], true]);
     kai.servers = [row({ status: 'failed', auth: 'oauth', oauth_tokens_present: false })];
     expect([await state('context7', ['kai'], 'signin'), kai.signins]).toEqual([{}, ['context7']]);
   });
@@ -126,12 +130,12 @@ describe('Settings › Connectors says the same', () => {
     await mountConnectors(panel, { bridge: kai, notify: () => undefined, settle: 0 });
     panel.querySelector<HTMLElement>('[data-conn-more="context7"]')?.click();
     document.querySelector<HTMLElement>('[data-conn-test="context7"]')?.click(); await tick();
-    expect([panel.querySelector('[data-conn-status]')?.textContent, installLines(report(test()))]).toEqual(['context7: ' + NEEDS, ['Added: as context7, with kai\'s connectors', NEEDS, NOTE]]);
+    expect([panel.querySelector('[data-conn-status]')?.textContent, installLines(report(test({ switched_off: true })))]).toEqual(['Context7: ' + NEEDS, [NEEDS, 'It is off until it connects.']]);
     expect(installLines(report(test({ code: 'hx.connectors.timed_out', needs: [] })))).toContain('Wait a moment, then test this connector again.');
     kai.now = test({ code: null, needs: [], error: 'Connection closed by `hermes` gateway' });
     panel.querySelector<HTMLElement>('[data-conn-more="context7"]')?.click();
     document.querySelector<HTMLElement>('[data-conn-test="context7"]')?.click(); await tick();
-    expect(panel.querySelector('[data-conn-status]')?.textContent, 'no cause: the plain sentence, the words in Diagnostics').toBe('context7: It did not connect.');
+    expect(panel.querySelector('[data-conn-status]')?.textContent, 'no cause: the plain sentence, the words in Diagnostics').toBe('Context7: It did not connect.');
     expect(engineDetails().at(-1)?.detail).toBe('Connection closed by `hermes` gateway');
     const blocked = { ...report(null), steps: [{ id: 'test', title: 'Connection test', state: 'blocked', detail: 'mcp.servers.test: `hermes` refused', code: null }] } as unknown as ConnectorInstall;
     expect(installLines(blocked), 'a test the host could not run: its step\'s words stay out').toEqual(['It did not connect.', NOTE]);
@@ -152,9 +156,25 @@ describe('Settings › Connectors says the same', () => {
       'answered at once, its status line under it, nothing busy left').toEqual([true, 'adding', true, false]);
     expect((folded() as Element).compareDocumentPosition(wait() as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     installed();
-    await vi.waitFor(() => { expect(panel.textContent).toContain('context7 is added'); });
+    await vi.waitFor(() => { expect(panel.textContent).toContain('Context7 did not connect'); });
     const text = panel.textContent ?? '';
-    expect([wait(), folded()?.querySelector('[data-kit~="StatusWord"]')?.textContent, text.split(NEEDS).length - 1, /hermes|lazy install/i.test(text)], 'no line left, the one sentence once, no engine words').toEqual([null, 'added', 1, false]);
+    expect([wait(), folded()?.querySelector('[data-kit~="StatusWord"]')?.textContent, text.split(NEEDS).length - 1, /hermes|lazy install/i.test(text)], 'no line left, the one sentence once, no engine words').toEqual([null, 'not connected', 1, false]);
+    kai.now = test({ ok: true, error: null, code: null, needs: [], tools: [{ name: 'resolve-library-id', description: '' }] });
+    [...panel.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.includes('Test again'))?.click();
+    await vi.waitFor(() => { expect(panel.textContent, 'Test again there switches it on').toContain('Context7 is ready'); });
     expect(engineDetails().some((d) => d.detail === NPM), 'the engine\'s words kept for Diagnostics').toBe(true);
+  });
+  it('switching one on that does not connect leaves it off and says why; the collection\'s own name stands on its row', async () => {
+    setProvider(createMockProvider({ simulate: false })); vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    kai.servers = [row({ enabled: false, status: 'disabled' })];
+    const panel = document.createElement('div'), notices: string[] = []; document.body.replaceChildren(panel);
+    await mountConnectors(panel, { bridge: kai, notify: (t) => { notices.push(t); }, settle: 0 });
+    const r = panel.querySelector('[data-conn-row="context7"]');
+    expect([r?.textContent?.includes('Context7'), r?.textContent?.includes('@upstash'), r?.querySelector('[role="switch"]')?.getAttribute('aria-label')]).toEqual([true, false, 'Context7 is off']);
+    panel.querySelector<HTMLButtonElement>('[data-conn-switch]')?.click();
+    const status = (): string | null | undefined => panel.querySelector('[data-conn-status]')?.textContent;
+    expect(status()).toBe('Testing Context7…');
+    await tick();
+    expect([status(), panel.querySelector('[data-conn-switch]')?.getAttribute('aria-checked'), notices]).toEqual(['Context7 is off: ' + NEEDS, 'false', []]);
   });
 });

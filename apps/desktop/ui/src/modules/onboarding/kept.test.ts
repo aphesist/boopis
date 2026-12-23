@@ -21,7 +21,7 @@ const relaunch = (): void => { Object.assign(S, { past: [], step: 'greet', plan:
 /** the first run over a host where the connector is `installed` (or the host cannot say) and the plans are `plans`: its bots are there
     once the plan is applied, and the add waits for them (`to`: the bots it went to) */
 const to: string[][] = [];
-const BROKEN = 'It needs npm and node.', TIMED = 'Wait a moment, then test this connector again.';
+const BROKEN = 'Install Node.js, then test it again.', TIMED = 'Wait a moment, then test this connector again.';
 /* what the host says when the row asks again (`again`), and what it was asked; `hold` keeps the next answer back until it is let go */
 let there: { broken?: string; signin?: boolean; unsure?: boolean } = { broken: BROKEN };
 const asked: string[] = [], hold: { go: (() => void) | null } = { go: null };
@@ -50,7 +50,7 @@ describe('scene: the kept thread\'s rows tell the truth when the chat opens', { 
     expect(rowSays(), 'added before the build: it waits for the bots it is for').toContain('adds once kai and moss are made');
     el.querySelector('[data-ob="team"] [data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true }));
     await new Promise<void>((r) => { const t = setInterval(() => { if (el.querySelector('[data-ob="reach"]')) { clearInterval(t); r(); } }, 50); });
-    await vi.waitFor(() => { expect(rowSays()).toContain(broken ? 'added, not connected' : 'added'); }, { timeout: 3000 });
+    await vi.waitFor(() => { expect(rowSays()).toContain(broken ? 'not connected' : 'added'); }, { timeout: 3000 });
     expect(to.pop(), 'given to the bots the row names, once made').toEqual(['kai', 'moss']);
     el.querySelector<HTMLElement>('[data-ob="reach"] [data-value="done"]')?.click(); await pause();
     if (installed !== null) await vi.waitFor(() => { expect(el.querySelector('[data-ob-act="undo"]'), 'Undo from the moment the part ends, in the same window').toBeTruthy(); });
@@ -81,7 +81,7 @@ describe('scene: the kept thread\'s rows tell the truth when the chat opens', { 
     for (const how of ['opened again', 'relaunched']) {
       if (how === 'relaunched') relaunch();
       await mount();
-      expect([rowSays().includes('added, not connected'), rowSays().includes(BROKEN), offered(), !!el.querySelector('[data-ob="connector"] [data-tone="ok"]')], how).toEqual([true, true, false, false]);
+      expect([rowSays().includes('not connected'), rowSays().includes(BROKEN), offered(), !!el.querySelector('[data-ob="connector"] [data-tone="ok"]')], how).toEqual([true, true, false, false]);
     }
   });
   it('the row\'s control asks again: Test again (testing meanwhile) redraws it from the test; a test owing a sign-in offers Sign in', async () => {
@@ -92,7 +92,7 @@ describe('scene: the kept thread\'s rows tell the truth when the chat opens', { 
     };
     expect(rowSays()).not.toContain('Settings, Connectors, for');
     act('retest'); await answer({ broken: BROKEN }, 'testing');
-    expect([rowSays().includes('added, not connected'), rowSays().includes(BROKEN), !!el.querySelector('[data-ob-act="retest"]')]).toEqual([true, true, true]);
+    expect([rowSays().includes('not connected'), rowSays().includes(BROKEN), !!el.querySelector('[data-ob-act="retest"]')]).toEqual([true, true, true]);
     act('retest'); await answer({ broken: 'It did not connect.', unsure: true }, 'testing');
     expect([rowSays().includes(BROKEN), rowSays().includes('It did not connect.')], 'a test that named no cause keeps the one the row gives').toEqual([true, false]);
     act('retest'); await answer({ broken: TIMED }, 'testing');

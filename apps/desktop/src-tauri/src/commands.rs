@@ -18,7 +18,6 @@ use crate::connectors::catalog::{self, CatalogEntry};
 use crate::connectors::{
     Engine, GatewayMcp, InstallReport as ConnectorInstallReport, Installed, LoginReport, Opener,
     RemoveReport, Request, RestartWhen, Review, SignInReport, SourceKind, TestReport,
-    plan as connector_plan,
 };
 use crate::error::{Error, HostError, Result};
 use crate::gateway::reconnect::Phase;
@@ -1043,7 +1042,7 @@ pub fn connector_inputs(
     variant: Option<String>,
 ) -> std::result::Result<crate::setup::Form, HostError> {
     let entry = connector.as_deref().zip(variant.as_deref());
-    Ok(connector_plan::inputs_form(source, entry)?)
+    Ok(crate::connectors::inputs::inputs_form(source, entry)?)
 }
 
 /// What an install would add, exactly: the review form (command and arguments, the hosts it reaches, the pin, the keys it
@@ -1090,7 +1089,7 @@ pub async fn connector_list(
     Ok(connector_engine(&app, &state, profile)?.list().await?)
 }
 
-/// Ask Hermes to connect to a server and list its tools.
+/// Ask Hermes to connect to a server and list its tools; one that is on and does not connect is switched off (`switched_off`).
 #[tauri::command]
 #[specta::specta]
 pub async fn connector_test(
@@ -1102,7 +1101,7 @@ pub async fn connector_test(
     Ok(connector_engine(&app, &state, profile)?.test(&name).await?)
 }
 
-/// Switch a server on or off, through Hermes.
+/// Switch a server on or off, through Hermes. On only when it connects or owes a sign-in: the answer is that test, null for off.
 #[tauri::command]
 #[specta::specta]
 pub async fn connector_set_enabled(
@@ -1111,7 +1110,7 @@ pub async fn connector_set_enabled(
     profile: Option<String>,
     name: String,
     enabled: bool,
-) -> std::result::Result<(), HostError> {
+) -> std::result::Result<Option<TestReport>, HostError> {
     Ok(connector_engine(&app, &state, profile)?
         .set_enabled(&name, enabled)
         .await?)
