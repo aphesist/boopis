@@ -280,6 +280,20 @@ pub fn read_stamp(binary: &Path, home: &Path) -> Option<InstallStamp> {
 pub async fn discover(env: &Environment, cli: &super::cli::Cli) -> Result<HermesInfo> {
     let binary = find_binary(env).ok_or(Error::HermesMissing)?;
     let home = env.hermes_root();
+    if env.bundled.is_some()
+        && let Some(stamp) = read_stamp(&binary, &home)
+        && let Some(version) = stamp
+            .base_version
+            .clone()
+            .filter(|v| Version::parse(v).is_some())
+    {
+        return Ok(HermesInfo {
+            binary,
+            version: Some(version),
+            stamp: Some(stamp),
+            home,
+        });
+    }
     let out = cli
         .run(&binary, &home, &["--version"], cli.short_timeout())
         .await?;
