@@ -25,6 +25,7 @@ import { ORB_REST_SURFACES, ORB_REST_REACTIONS } from './v7.mjs';
 import { frameStats, judge, LIMITS } from './orb-edges.mjs';
 import { clockedContext, whereOf } from './orb-clock.mjs';
 import { OBSERVERS, ORB_RECORDER, ORB_REPLAY_INTENT, schedulePolicy } from './orb-replay.mjs';
+import { shardArg, takeShard } from './shard.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -35,12 +36,7 @@ const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[
 const STORY = opt('story', ''), STATE = opt('state', '');
 const FRAMES = Number(opt('frames', '48'));
 const JOBS = Number(opt('jobs', '3'));
-/* --shard i/n: every n-th state from the i-th, so CI splits the run across jobs of even length */
-const [SHARD, SHARDS] = (() => {
-  const m = /^(\d+)\/(\d+)$/.exec(opt('shard', '1/1'));
-  if (!m || +m[1] < 1 || +m[1] > +m[2]) { console.error('lab:orbs: --shard takes i/n with 1 <= i <= n, e.g. 2/4'); process.exit(2); }
-  return [+m[1], +m[2]];
-})();
+const SHARD = shardArg(argv, 'lab:orbs');
 const MAX_ORBS = 16;
 const STEP = 32;
 
@@ -238,8 +234,8 @@ let rows;
   rows = await p.evaluate(() => window.__labManifest);
   await p.close();
 }
-rows = rows.filter((r) => (!STORY || r.story === STORY || r.story.includes(STORY)) && (!STATE || r.state === STATE || r.state.includes(STATE))).filter((r, k) => k % SHARDS === SHARD - 1);
-console.log(`lab:orbs: ${rows.length} states${SHARDS > 1 ? ` (shard ${SHARD} of ${SHARDS})` : ''}, ${FRAMES} frames of ${STEP} ms each after 1.5 s, ${JOBS} at a time`);
+rows = takeShard(rows.filter((r) => (!STORY || r.story === STORY || r.story.includes(STORY)) && (!STATE || r.state === STATE || r.state.includes(STATE))), SHARD);
+console.log(`lab:orbs: ${rows.length} states${SHARD.of > 1 ? ` (shard ${SHARD.shard} of ${SHARD.of})` : ''}, ${FRAMES} frames of ${STEP} ms each after 1.5 s, ${JOBS} at a time`);
 const findings = [], hashes = {}, inexact = [];
 let withOrbs = 0, followed = 0, done = 0;
 const queue = [...rows];

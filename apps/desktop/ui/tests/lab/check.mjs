@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, statfsSync } from 'node:fs';
-import { join, normalize } from 'node:path';
+import { join, normalize, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { labRoute, typeOf, UI_ROOT } from './serve.mjs';
 import { CHECKS, AREAS, AREA_TITLES, BRAND_ALLOW, STANDING_ALLOW, areaOf } from './rules.mjs';
@@ -10,6 +10,8 @@ import { scan } from './static-scan.mjs';
 import { scanV7 } from './static-v7.mjs';
 import { V7_TARGETS, ACCENT_PAIRS, ACCENTS } from './v7.mjs';
 import { writeReport } from './report.mjs';
+import { sameComponent } from './same-component.mjs';
+import { shardArg, takeShard } from './shard.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -19,7 +21,6 @@ const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const PROBE = join(UI_ROOT, 'tests', 'lab', 'probe.js');
 const PROBE_V7 = join(UI_ROOT, 'tests', 'lab', 'probe-v7.js');
 const DIST = join(UI_ROOT, 'dist-e2e');
-const GOLDEN = join(UI_ROOT, 'tests', 'lab-golden');
 const REPORT = join(UI_ROOT, 'lab-report');
 const TOKEN_NAMES = [...new Set(['tokens.css', 'tokens.v7.css'].flatMap((f) => [...readFileSync(join(UI_ROOT, 'src', 'styles', f), 'utf8').matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1])))];
 
@@ -41,6 +42,9 @@ const ONLY_OVERLAY = flag('only-overlay');
 /* --only button.rule: just that check, at every width and in the short window, no forced states, axe, screenshots or stability (a fast loop for one rule) */
 const ONLY = opt('only', '');
 const JOBS = Number(opt('jobs', '3'));
+const SHARD = shardArg(argv, 'lab:check');
+const SHARDED = flag('shard');
+const GOLDEN = resolve(opt('goldens', join(UI_ROOT, 'tests', 'lab-golden')));
 const DPR = Number(opt('dpr', '1'));   /* --dpr 1.6: the owner's fractional scale, as the device pixel ratio */
 const UPDATE = flag('update');
 let VISUAL = !flag('no-visual');
@@ -49,7 +53,7 @@ const STABLE = !flag('no-stability');
 const DRAW_ONLY = flag('draw-only');
 const FORCES = ['hover', 'focus', 'active'];
 const FORCED_CHECKS = ['geometry.contain', 'concentric', 'tokens.computed', 'overlay', 'concentric.strict'];
-/* the v7 checks (probe-v7.js, LAB-v7 section 4); same-component is compared across renders below */
+/* the v7 checks (probe-v7.js, LAB-v7 section 4); same-component is compared across renders, same-component.mjs */
 const V7_CHECKS = ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep', 'centre', 'geometry.edges', 'geometry.apart', 'button.rule'];
 const MAX_CROPS = 900;
 const known = (x) => process.env.LAB_V7_BLOCKING !== '1' && !!CHECKS[x.check]?.v7;
@@ -187,7 +191,8 @@ const probe = async (page, checks, overlay, sigs = false) => {
   }, [checks, TOKEN_NAMES, overlay, BRAND_ALLOW, v7, !!checks, V7_TARGETS, ACCENT_PAIRS, sigs]);
   return found;
 };
-const sigMap = new Map();   // class -> geometry -> [{ row, el }]
+const drawn = new Map();
+const undrawn = [];
 
 async function axeRun(page) {
   if (!(await page.evaluate(() => !!window.axe))) await page.addScriptTag({ content: AXE });
@@ -281,7 +286,7 @@ async function checkRow(browser, origin, row, log) {
   const first = await openState(browser, origin, row);
   const { page, ctx } = first;
   try {
-    if (!first.ready) { const x = record(row, { check: 'errors', msg: first.error.split('\n')[0].slice(0, 400), key: 'errors|draw' }, 'dark/1440'); x.extra = { stack: first.error.slice(0, 2000) }; return; }
+    if (!first.ready) { const x = record(row, { check: 'errors', msg: first.error.split('\n')[0].slice(0, 400), key: 'errors|draw' }, 'dark/1440'); x.extra = { stack: first.error.slice(0, 2000) }; undrawn.push(row); return; }
     const allow = row.allow || {};
     /* an allowance is a reason (the whole check) or { reason, el } (only findings whose element description contains el) */
     const whole = (c) => typeof allow[c] === 'string';
@@ -296,7 +301,7 @@ async function checkRow(browser, origin, row, log) {
         await setWidth(page, row, w);
         const where = theme + '/' + w;
         const rest = await probe(page, ONLY ? [ONLY] : null, row.overlayDecl, !ONLY && theme === THEMES[0] && w === 1440 && !skip('same-component'));
-        for (const [cls0, geom, el] of rest.sigs || []) { const cls = (isV7(row) ? 'kit ' : '') + cls0; let m = sigMap.get(cls); if (!m) sigMap.set(cls, (m = new Map())); let l = m.get(geom); if (!l) m.set(geom, (l = [])); if (!l.some((x) => x.row === row)) l.push({ row, el }); }
+        for (const [cls0, geom, el] of rest.sigs || []) { const cls = (isV7(row) ? 'kit ' : '') + cls0; drawn.set(row.k + '|' + cls + '|' + geom, { k: row.k, cls, geom, el, story: row.story, state: row.state, area: row.area, kind: row.kind, board: row.board, allowed: !!(row.allow || {})['same-component'] }); }
         if (rest.overlapMs != null) { overlapCost.n++; overlapCost.sum += rest.overlapMs; overlapCost.max = Math.max(overlapCost.max, rest.overlapMs); }
         /* a crop is a full-page screenshot, which resizes the window for a moment, and an open layer closes on a resize (layer.ts):
            after a crop, a state with an overlay is drawn again before anything else measures it */
@@ -415,7 +420,7 @@ async function boardShots(browser, origin, list) {
 }
 
 async function accentContrast() {
-  const row = rows.find((r) => !r.app && isKit(r)) ?? rows.find((r) => !r.app);
+  const row = selected.find((r) => !r.app && isKit(r)) ?? selected.find((r) => !r.app);
   if (!row) return [];
   const { ctx, page, ready } = await openState(await liveBrowser(), srv.origin, row);
   const out = [];
@@ -438,6 +443,7 @@ async function accentContrast() {
 
 /* ───────── run ───────── */
 const free = (() => { try { const s = statfsSync(UI_ROOT); return s.bavail * s.bsize; } catch { return Infinity; } })();
+if (VISUAL && free < 400e6 && (UPDATE || process.env.LAB_VISUAL_BLOCKING === '1')) { console.error('lab: less than 400 MB free on the disk, and this run needs its screenshots'); process.exit(2); }
 if (VISUAL && free < 400e6) { console.warn('lab: less than 400 MB free on the disk; screenshots (visual) are off for this run'); VISUAL = false; }
 const t0 = Date.now();
 build();
@@ -463,10 +469,13 @@ let rows;
   await ctx.close();
 }
 const all = rows.length;
+rows.forEach((r, k) => { r.k = k; });
 /* an area's run also takes the whole-window pages: their findings are assigned to the area whose region they are in */
 rows = rows.filter((r) => (!AREA || AREA.includes(r.area) || r.kind === 'page') && (!STORY || (STORY.includes(',') ? STORY.split(',').includes(r.story) : r.story === STORY || r.story.includes(STORY))) && (!STATE || r.state === STATE || r.state.includes(STATE)) && (!ONLY_OVERLAY || r.overlay));
+const selected = rows;
+rows = takeShard(rows, SHARD);
 for (const r of rows) r.overlayDecl = null;
-console.log(`lab: ${rows.length} of ${all} states · themes ${THEMES.join(',')} · widths ${WIDTHS.join(',')} · ${JOBS} at a time${UPDATE ? ' · accepting goldens' : ''}`);
+console.log(`lab: ${rows.length} of ${all} states${SHARDED ? ` (shard ${SHARD.shard} of ${SHARD.of})` : ''} · themes ${THEMES.join(',')} · widths ${WIDTHS.join(',')} · ${JOBS} at a time${UPDATE ? ' · accepting goldens' : ''}`);
 
 let done = 0;
 const log = (row, ms) => { done++; if (done % 10 === 0 || done === rows.length || process.env.LAB_VERBOSE) console.log(`  ${done}/${rows.length}  ${row.story} · ${row.state}  ${ms} ms`); };
@@ -478,27 +487,15 @@ await Promise.all(Array.from({ length: Math.max(1, JOBS) }, async () => {
     try { await checkRow(b, srv.origin, row, log); }
     catch (e) {
       if (!b.isConnected() && !row.retried) { row.retried = true; queue.push(row); continue; }   /* the browser died under this state: checked once more in the new one */
-      record(row, { check: 'errors', msg: 'the checker failed on this state: ' + String(e.message).split('\n')[0], key: 'errors|harness' }, 'harness'); log(row, 0);
+      record(row, { check: 'errors', msg: 'the checker failed on this state: ' + String(e.message).split('\n')[0], key: 'errors|harness' }, 'harness'); undrawn.push(row); log(row, 0);
     }
   }
 }));
 
-/* same-component: a component class drawn with more than one geometry. The geometry most renders share is the reference; every
-   render that differs is a finding on its state (LAB-v7: the dock, the composer, the title pill and the AskCard are one geometry) */
-for (const [cls, m] of sigMap) {
-  if (m.size < 2) continue;
-  const ranked = [...m.entries()].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1));
-  const [refGeom, refRows] = ranked[0];
-  for (const [geom, l] of ranked.slice(1)) for (const { row, el } of l) {
-    if ((row.allow || {})['same-component']) continue;
-    record(row, { check: 'same-component', el, msg: cls + ' is drawn as [' + geom + '], ' + refRows.length + ' other render' + (refRows.length > 1 ? 's' : '') + ' (' + refRows[0].row.story + ' / ' + refRows[0].row.state + ') as [' + refGeom + ']', key: 'same-component|' + cls + '|' + geom }, THEMES[0] + '/1440');
-  }
-}
-
 /* the static scan belongs to every run that is not narrowed to a story */
 flushHashes();
-const staticFindings = STORY || STATE ? [] : [...scan(), ...scanV7(), ...await accentContrast()].filter((f) => !AREA || AREA.includes(f.area));
-const list = [...findings.values()].map(({ isNew, ...x }) => x).filter((x) => !AREA || AREA.includes(x.area));
+const staticFindings = STORY || STATE || SHARD.shard > 1 ? [] : [...scan(), ...scanV7(), ...await accentContrast()].filter((f) => !AREA || AREA.includes(f.area));
+const list = [...[...findings.values()].map(({ isNew, ...x }) => x), ...(SHARDED ? [] : sameComponent([...drawn.values()], THEMES[0]))].filter((x) => !AREA || AREA.includes(x.area));
 const failing = list.filter((x) => x.severity !== 'warn');
 const boards = [...new Map(failing.filter((x) => x.board).map((x) => [x.board.url + '|' + (x.board.crop ?? ''), x.board])).values()];
 const boardFiles = await boardShots(await liveBrowser(), srv.origin, boards).catch((e) => { console.warn('lab: the boards could not be taken: ' + String(e.message).split('\n')[0]); return {}; });
@@ -506,12 +503,15 @@ for (const x of list) if (x.board) x.boardShot = boardFiles[x.board.url + '|' + 
 await browser.close().catch(() => {});
 await srv.close();
 
-const summary = writeReport(REPORT, {
+const run = {
   generated: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 1000), themes: THEMES, widths: WIDTHS, area: AREA, story: STORY || null, update: UPDATE,
-  states: rows.length, stories: new Set(rows.map((r) => r.story)).size, checks: CHECKS, areas: AREA_TITLES, findings: list, static: staticFindings, rows
-});
+  states: rows.length, stories: new Set(rows.map((r) => r.story)).size, checks: CHECKS, areas: AREA_TITLES, findings: list, static: staticFindings
+};
+const summary = writeReport(REPORT, run);
+if (SHARDED) writeFileSync(join(REPORT, 'shard.json'), JSON.stringify({ ...run, ...SHARD, selected: selected.length, rows: rows.map(({ k, story, state }) => ({ k, story, state })), drawn: [...drawn.values()] }));
 console.log(`\nlab: ${summary.failures} failures, ${summary.warnings} warnings in ${rows.length} states (${summary.seconds} s)`);
 for (const [a, n] of Object.entries(summary.byArea)) console.log('  ' + a.padEnd(11) + n);
 if (overlapCost.n) console.log(`geometry.overlap: ${(overlapCost.sum / overlapCost.n).toFixed(1)} ms per state on average, ${overlapCost.max} ms at most (${overlapCost.n} runs)`);
 console.log('report: ' + join(REPORT, 'index.html'));
-process.exit(flag('strict') && summary.failures ? 1 : 0);
+if (UPDATE && undrawn.length) console.error('lab: no golden taken, the state did not draw: ' + undrawn.map((r) => r.story + ' / ' + r.state).join(', '));
+process.exit((flag('strict') && summary.failures) || (UPDATE && undrawn.length) ? 1 : 0);
