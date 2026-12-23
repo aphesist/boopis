@@ -23,7 +23,7 @@ const ways = new WeakMap<HTMLElement, { way: Way; full: number }>();
 
 const children = (host: Element): HTMLElement[] => [...host.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.hidden);
 const seenBy = (y: number, h: number): boolean => y < innerHeight && y + h > 0;
-const bare = (v: string): boolean => !v || v === 'none' || v === 'rgba(0, 0, 0, 0)' || v === 'transparent';
+const bare = (v: string): boolean => !v || v === 'none' || /^rgba.*, 0\)$|\/ 0\)$/.test(v);
 const own = (cs: CSSStyleDeclaration): boolean => [cs.translate, cs.scale].some((v) => !!v && v !== 'none');
 
 function seen(el: HTMLElement): Seen {
