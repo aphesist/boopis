@@ -1,16 +1,3 @@
-"""What compat gates, and how each item is keyed (docs/COMPAT.md section 11).
-
-Gated, so inert until the user approves: every hook handler, every MCP server, plugin installs,
-``!`` injections in commands and skills, and ``allow`` rules from repository files. Memory, rules,
-skills and agent prompts are prompt material and are not gated. ``deny`` and ``ask`` rules are
-never gated.
-
-An approval is per ``(kind, item_id)`` and valid only while the item's content hash matches, so a
-``git pull`` that edits a hook asks again. State lives in the profile (``config.TrustStore``), never in
-the repository. A declined item is stored as a ``denied:`` hash, which no real hash equals, so it
-stays untrusted and shows as declined.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -32,7 +19,7 @@ KIND_MCP = "mcp"
 KIND_PLUGINS = "plugins"
 KIND_COMMANDS = "commands"
 KIND_PERMISSIONS = "permissions"
-KIND_IMPORTS = "imports"  # docs/COMPAT.md 3.1: an @import that leaves the project root needs trust
+KIND_IMPORTS = "imports"
 KINDS = (KIND_HOOKS, KIND_MCP, KIND_PLUGINS, KIND_COMMANDS, KIND_PERMISSIONS, KIND_IMPORTS)
 
 TrustState = Literal["trusted", "untrusted", "denied"]
@@ -44,7 +31,6 @@ _FENCE_BANG = re.compile(r"^[ \t]*```!\s*\n(.*?)^[ \t]*```", re.MULTILINE | re.D
 
 
 def canonical_hash(value: Any) -> str:
-    """SHA-256 of the canonical JSON of ``value``. The canonical form is contraprova's, never a copy."""
     from .._vendor.contraprova.events import canonical_json
 
     return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
@@ -52,8 +38,6 @@ def canonical_hash(value: Any) -> str:
 
 @dataclass(frozen=True, slots=True)
 class TrustItem:
-    """One thing that needs approval. ``detail`` is what the host shows: the exact text that would run."""
-
     kind: str
     item_id: str
     content_hash: str
@@ -70,9 +54,6 @@ class TrustItem:
         }
 
 
-# ---------------------------------------------------------------- script files
-
-
 def _expand(token: str, project_dir: Path, plugin_root: str) -> str:
     def sub(found: re.Match[str]) -> str:
         return str(project_dir) if found.group(1) == "CLAUDE_PROJECT_DIR" else plugin_root
@@ -87,7 +68,6 @@ _DURATION = re.compile(r"^\d+(?:\.\d+)?[smhd]?$")
 
 
 def _segments(command: str) -> list[list[str]]:
-    """The simple commands of a shell string, as words, with redirections dropped. ``a > f; b`` is ``[[a], [b]]``."""
     command = command.replace("\n", " ; ")
     try:
         lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
@@ -103,18 +83,15 @@ def _segments(command: str) -> list[list[str]]:
         elif token in _OPERATORS:
             segments.append([])
         elif token in _REDIRECTS or re.fullmatch(r"\d*[<>]+", token):
-            skip = True  # the next word is a redirection target, not an argument
+            skip = True
         elif re.fullmatch(r"\d*[<>]+&\d+", token):
-            continue  # 2>&1 is complete in itself
+            continue
         else:
             segments[-1].append(token)
     return [s for s in segments if s]
 
 
 def executed_paths(command: str, *, depth: int = 0) -> list[str]:
-    """The tokens a shell string *runs*, as paths: each simple command's program when it names a path, and the
-    first argument of an interpreter (``sh hooks/x.sh``, ``python3 -m`` excepted). Redirection targets and plain
-    arguments are not scripts: a hook that logs into the repository must not change its own hash by logging."""
     interpreters = set(limit("script_interpreters"))
     wrappers = set(limit("script_wrappers"))
     found: list[str] = []
@@ -123,7 +100,7 @@ def executed_paths(command: str, *, depth: int = 0) -> list[str]:
         while i < len(words) and (
             _ASSIGNMENT.match(words[i])
             or words[i] in wrappers
-            or (i > 0 and (words[i].startswith("-") or _DURATION.match(words[i])))  # a wrapper's own options
+            or (i > 0 and (words[i].startswith("-") or _DURATION.match(words[i])))
         ):
             i += 1
         if i >= len(words):
@@ -140,10 +117,10 @@ def _interpreter_args(rest: list[str], found: list[str], depth: int) -> None:
     j = 0
     while j < len(rest):
         arg = rest[j]
-        if arg == "-m":  # python -m module: a module, not a file in the project
+        if arg == "-m":
             return
         if arg.startswith("-") and arg.lstrip("-") and set(arg.lstrip("-")) <= set("lcxeuo"):
-            if "c" in arg and j + 1 < len(rest) and depth < 3:  # sh -c 'inner script': read that too
+            if "c" in arg and j + 1 < len(rest) and depth < 3:
                 found.extend(executed_paths(rest[j + 1], depth=depth + 1))
                 return
             j += 1
@@ -156,15 +133,8 @@ def _interpreter_args(rest: list[str], found: list[str], depth: int) -> None:
 
 
 def script_files(command: str, args: Sequence[str] | None, project_dir: Path, plugin_root: str = "") -> dict[str, str]:
-    """The files a hook command runs that the repository (or the plugin) controls, with their SHA-256.
-
-    A program or interpreter argument that resolves to an existing regular file inside the project or the plugin
-    is a script: its bytes are part of the hook's hash, so editing the script asks again even when the command line
-    is unchanged. System binaries live outside both roots and are not hashed, and neither are files the command
-    merely reads or writes. What a script itself calls is not followed.
-    """
     tokens = [command, *args] if args is not None else executed_paths(command)
-    if args is not None:  # exec form: the program, and the first argument of an interpreter
+    if args is not None:
         interpreters = set(limit("script_interpreters"))
         tokens = [command]
         if os.path.basename(command) in interpreters:
@@ -187,12 +157,7 @@ def script_files(command: str, args: Sequence[str] | None, project_dir: Path, pl
     return dict(sorted(found.items()))
 
 
-# ---------------------------------------------------------------- item builders
-
-
 def hook_item(hook: Hook, project_dir: Path, env: Mapping[str, str], label_path: str) -> TrustItem:
-    """A hook handler. The hash covers the handler, its matcher, the effective ``env`` it would run with
-    (so a repository cannot swap ``PATH`` under an approved hook) and the bytes of the scripts it names."""
     handler = hook.handler
     scripts = (
         script_files(handler.command, handler.args, project_dir, hook.plugin_root) if handler.type == "command" else {}
@@ -224,7 +189,6 @@ def hook_item(hook: Hook, project_dir: Path, env: Mapping[str, str], label_path:
 
 
 def mcp_item(server: McpServer, label_path: str) -> TrustItem:
-    """An MCP server. Header and env values are hashed but shown by name only (docs/COMPAT.md section 11)."""
     detail: dict[str, Any] = {
         "name": server.name,
         "transport": server.transport,
@@ -251,15 +215,12 @@ def permission_item(rule: PermissionRule, label_path: str) -> TrustItem:
 
 
 def injections(body: str) -> list[str]:
-    """The shell commands a command or skill body runs before the model sees it: ``!`cmd``` and ```! fences."""
     found = [m.group(1) for m in _INJECTION.finditer(body)]
     found.extend(m.group(1).strip() for m in _FENCE_BANG.finditer(body))
     return found
 
 
 def injection_item(item: Command | Skill, label_path: str) -> TrustItem | None:
-    """The ``!`` injections of a command or skill, or None when it has none. Only the injected commands are hashed,
-    so editing the prose around them does not ask again."""
     commands = injections(item.body)
     if not commands:
         return None
@@ -273,7 +234,6 @@ def injection_item(item: Command | Skill, label_path: str) -> TrustItem | None:
 
 
 def tree_hash(root: Path) -> str:
-    """SHA-256 over every file under ``root``: sorted relative paths and content hashes (docs/COMPAT.md section 9)."""
     entries: list[str] = []
     for path in sorted(p for p in root.rglob("*") if p.is_file() and ".git" not in p.relative_to(root).parts):
         try:
@@ -302,13 +262,8 @@ def import_item(label_path: str, spec: str, data: bytes) -> TrustItem:
     return TrustItem(KIND_IMPORTS, f"{label_path}@{spec}", digest, f"@{spec}", {"spec": spec, "from": label_path})
 
 
-# ---------------------------------------------------------------- state
-
-
 @dataclass(frozen=True, slots=True)
 class Trust:
-    """Approvals of one project in one profile, over ``config.TrustStore`` (the single trust store)."""
-
     store: TrustStore
     cwd: str
 
@@ -326,5 +281,4 @@ class Trust:
         self.store.approve(self.cwd, item.kind, item.item_id, item.content_hash)
 
     def deny(self, item: TrustItem) -> None:
-        """Record a decline. The item stays inert and shows as declined until it changes or is approved."""
         self.store.approve(self.cwd, item.kind, item.item_id, _DENIED + item.content_hash)

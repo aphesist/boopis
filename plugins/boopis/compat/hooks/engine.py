@@ -1,11 +1,3 @@
-"""Run the hooks of one event in parallel and combine what they decided (docs/COMPAT.md section 4.3).
-
-Hooks for one event run together, so the slowest one bounds the wait. The strictest verdict wins: a block beats
-``ask``, which beats ``allow``, which beats none. A hook whose command, matcher input, environment or script
-changed since the user approved it is not run: the engine re-derives its trust item first and refuses on a
-mismatch, so a file edited mid-session cannot ride an old approval.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
@@ -25,8 +17,6 @@ _log = get_logger("compat.hooks")
 
 @dataclass(frozen=True, slots=True)
 class Job:
-    """One handler to run with one payload. ``call_index`` ties a PreToolUse run to its Claude call."""
-
     entry: HookEntry
     payload: dict[str, Any]
     call_index: int = 0
@@ -51,7 +41,7 @@ def _run_one(job: Job, env: HookEnv, callback_limit_s: float, recheck: Recheck) 
         return JobResult(job, Outcome(entry.hook_id, None, error="changed since approval"), Verdict(errors=(line,)))
     timeout, clamped = effective_timeout(entry.hook, callback_limit_s)
     outcome = run_hook(entry.hook, entry.hook_id, job.payload, env, timeout)
-    if clamped:  # not a warning per run: the inventory reports the clamp once per hook
+    if clamped:
         _log.debug("%s: timeout clamped to %.0fs by plugins.hook_callback_timeout", entry.hook_id, timeout)
     return JobResult(job, outcome, interpret(entry.hook.event, outcome, entry.hook.handler), clamped)
 
@@ -59,7 +49,6 @@ def _run_one(job: Job, env: HookEnv, callback_limit_s: float, recheck: Recheck) 
 def run_jobs(
     jobs: Sequence[Job], env: HookEnv, callback_limit_s: float, recheck: Recheck = lambda _e: True
 ) -> list[JobResult]:
-    """Run every job in parallel; results come back in job order."""
     if not jobs:
         return []
     if len(jobs) == 1:

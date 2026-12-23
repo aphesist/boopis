@@ -1,11 +1,3 @@
-"""One scan of a project: every Claude Code file that applies to ``cwd``, read, merged and diagnosed.
-
-``scan`` is a function of the file system and its ``ScanEnv`` only. It never writes, never spawns a
-process and never raises for a bad file: each failure is a ``Diagnostic`` and the rest still loads.
-The result is immutable, and a session keeps the one it started with (docs/COMPAT.md section 2: a
-change is applied at the next session, never to a running one).
-"""
-
 from __future__ import annotations
 
 import os
@@ -46,7 +38,6 @@ TOOL = "claude"
 CLAUDE_JSON_LIMIT = 64 * 1024 * 1024
 
 
-# what the engine imports from Claude Code itself (COMPAT section 1), so compat leaves it alone
 IMPORTER_OWNED = "owned by the engine's own importer"
 
 
@@ -58,7 +49,6 @@ def find_git_root(start: Path) -> Path | None:
 
 
 def managed_dir() -> Path | None:
-    """Where an administrator's Claude Code files live on this platform (docs/research/formats.md 1.2)."""
     if sys.platform == "darwin":
         return Path("/Library/Application Support/ClaudeCode")
     if sys.platform == "win32":
@@ -68,14 +58,12 @@ def managed_dir() -> Path | None:
 
 @dataclass(frozen=True, slots=True)
 class ScanEnv:
-    """Everything outside the project that a scan depends on, so tests can point it at a temp tree."""
-
     cwd: Path
-    home: Path  # the Hermes profile home: trust, import-sync.json and installed plugins live under it
+    home: Path
     user_home: Path = field(default_factory=Path.home)
-    claude_config_dir: Path | None = None  # CLAUDE_CONFIG_DIR relocates ~/.claude
+    claude_config_dir: Path | None = None
     managed: Path | None = field(default_factory=managed_dir)
-    plugin_enabled: Callable[[str], bool] | None = None  # Hermes's enabled flag, the single truth for a plugin
+    plugin_enabled: Callable[[str], bool] | None = None
 
     @property
     def claude_dir(self) -> Path:
@@ -88,8 +76,6 @@ class ScanEnv:
 
 @dataclass(frozen=True, slots=True)
 class Skipped:
-    """Something read but deliberately not translated, and why."""
-
     kind: str
     name: str
     source: Source
@@ -118,12 +104,10 @@ class ScanResult:
     mcp_resolution: Resolution = field(default_factory=Resolution)
     skipped: tuple[Skipped, ...] = ()
     diagnostics: tuple[Diagnostic, ...] = ()
-    watched: tuple[tuple[str, int, int], ...] = ()  # (path, mtime_ns, size); (path, -1, -1) when absent
+    watched: tuple[tuple[str, int, int], ...] = ()
 
 
 def importer_owned(home: Path) -> frozenset[str]:
-    """Agents ``hermes import-agent`` has registered for this profile (``import-sync.json``): it owns their
-    user-scope memory, ``Bash`` rules, MCP servers and skills (docs/COMPAT.md section 1)."""
     raw, _text, _diags = parse_json(home / "import-sync.json")
     agents = as_dict(as_dict(raw).get("agents"))
     return frozenset(name for name, entry in agents.items() if as_dict(entry).get("source"))
@@ -153,12 +137,8 @@ class _Scan:
     def source(self, scope: Scope, path: Path, plugin: str | None = None) -> Source:
         return Source(TOOL, scope, str(path), plugin)
 
-    # ------------------------------------------------------------ settings
-
     def settings(self) -> list[Settings]:
         env, root = self.env, self.env.project_root
-        # (scope, path, order within the scope; lower is stronger). Inside the managed tier the base file is weakest and
-        # the drop-ins in managed-settings.d override it in alphabetical order, so a later drop-in is stronger.
         candidates: list[tuple[Scope, Path, int]] = [
             ("project", env.cwd / ".claude" / "settings.json", 0),
             ("local", root / ".claude" / "settings.local.json", 0),
@@ -184,14 +164,11 @@ class _Scan:
         return out
 
     def _without_bash_rules(self, settings: Settings, path: Path) -> Settings:
-        """The importer maps user ``Bash(...)`` allow and deny rules into Hermes itself (COMPAT section 1)."""
         owned = [r for r in settings.permissions if r.tool == "Bash" and r.effect != "ask"]
         kept = tuple(r for r in settings.permissions if r not in owned)
         for r in owned:
             self.skipped.append(Skipped("permission", r.text, r.source, IMPORTER_OWNED))
         return replace(settings, permissions=kept)
-
-    # ------------------------------------------------------------ memory
 
     def memory(self, excludes_from: Callable[[], tuple[str, ...]]) -> tuple[list[MemoryDoc], list[MemoryDoc]]:
         env = self.env
@@ -249,8 +226,6 @@ class _Scan:
 
         return allowed
 
-    # ------------------------------------------------------------ prompt material
-
     def prompts(self) -> tuple[list[Rule], list[Skill], list[Command], list[Subagent]]:
         env, root = self.env, env_root(self.env)
         rules: list[Rule] = []
@@ -281,8 +256,6 @@ class _Scan:
             self.watch(Path(item.source.path))
         return rules, skills, commands, agents
 
-    # ------------------------------------------------------------ MCP
-
     def mcp(self) -> list[McpServer]:
         env = self.env
         out: list[McpServer] = []
@@ -298,7 +271,7 @@ class _Scan:
             self.diags.extend(diags)
         claude_json = env.user_home / ".claude.json"
         self.watch(claude_json)
-        raw, _text, diags = parse_json(claude_json, limit=CLAUDE_JSON_LIMIT)  # it holds every project's history
+        raw, _text, diags = parse_json(claude_json, limit=CLAUDE_JSON_LIMIT)
         self.diags.extend(diags)
         if raw is not None:
             user, d1 = parse_servers(raw.get("mcpServers"), self.source("user", claude_json), str(claude_json))
@@ -312,8 +285,6 @@ class _Scan:
             out.extend(local)
             self.diags.extend(d2)
         return out
-
-    # ------------------------------------------------------------ plugins
 
     def plugins(self) -> tuple[list[Plugin], list[Marketplace], list[str]]:
         base = self.env.home / "boopis" / "compat" / "plugins"
@@ -343,7 +314,6 @@ class _Scan:
 
 
 def env_root(env: ScanEnv) -> Path:
-    """Project-scope ``.claude/`` is read from the working directory (no ancestor walk)."""
     return env.cwd
 
 
@@ -352,7 +322,6 @@ def _ordered(settings: Settings, order: int) -> Settings:
 
 
 def hermes_plugin_enabled(slug: str) -> bool:
-    """Whether Hermes lists ``slug`` in ``plugins.enabled``. Unknown means disabled (fail closed)."""
     try:
         from hermes_cli.config import load_config_readonly  # pyright: ignore[reportMissingImports]
 
@@ -364,10 +333,9 @@ def hermes_plugin_enabled(slug: str) -> bool:
 
 
 def scan(env: ScanEnv, trust: Trust) -> ScanResult:
-    """Read every applicable Claude Code file for ``env.cwd``."""
     run = _Scan(env, trust)
     settings = run.settings()
-    effective = merge_settings(settings, is_trusted=lambda _r: False)  # trust is applied by the inventory
+    effective = merge_settings(settings, is_trusted=lambda _r: False)
     memory, dropped = run.memory(lambda: effective.claude_md_excludes)
     rules, skills, commands, agents = run.prompts()
     servers = run.mcp()
@@ -398,5 +366,4 @@ def scan(env: ScanEnv, trust: Trust) -> ScanResult:
 
 
 def changed(result: ScanResult) -> bool:
-    """Whether any file or directory the scan looked at has changed since (a cheap mtime and size poll)."""
     return any(_stat(Path(path)) != (path, mtime, size) for path, mtime, size in result.watched)

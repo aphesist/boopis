@@ -1,5 +1,3 @@
-"""The process-wide ``Bridge``, built from the bound plugin context on first use."""
-
 from __future__ import annotations
 
 import threading
@@ -20,7 +18,6 @@ def bridge() -> Bridge:
 
 
 def install(value: Bridge | None) -> None:
-    """Replace the bridge (tests, and a host that builds its own)."""
     global _bridge
     with _lock:
         _bridge = value

@@ -1,25 +1,3 @@
-"""Hooks and the files their tools load: a ship that changes one switches the hooks off until the user says again.
-
-A trusted hook is pinned by a content hash (``trust.hook_item``): its handler, matcher, ``env`` and the scripts it
-names. The tools such a hook runs (``eslint``, ``prettier``, ``make``, ``pytest``) load more, from the project:
-``package.json`` scripts, ``eslint.config.js``, a ``Makefile``, ``conftest.py``. Those sit outside the hash on purpose
-(a user edits ``package.json`` every day, and asking each time would teach everyone to click through). But ``ship`` is
-the agent's one way to write the workspace, so a ship that touches such a file is exactly the moment agent-written
-code could ride a hook that runs unsandboxed with the user's privileges (ADR-0013). It is also when to ask.
-
-So after a ship **keeps** its changes, ``suspend`` looks at what it touched. If that is a file the hooks load (the
-globs in ``compat/data/limits.json``, ``hook_config_globs``) or a script of a trusted hook itself, every trusted hook
-of the project loses its approval (it is untrusted again, not declined) and the caller opens a ``permission`` form. A
-running session stops running them at once (``hooks.core.recheck`` re-reads the store before every spawn). ``retrust``
-is what the form's "trust" answer does, and it approves only a hook whose hash is still the one the form showed.
-
-Why not sandbox hooks like the gate? A hook is a Claude Code feature with Claude Code's reach: a formatter rewrites the
-workspace, a notifier calls the network, a linter reads the home directory's config. The gate's sandbox (copy, read-only
-workspace, no network) would turn those into silent failures, and ADR-0013 accepted unsandboxed hooks behind trust
-precisely for compatibility. Trust that is re-asked when the agent changes what the hooks load keeps that contract.
-This is a heuristic list, not a proof: a hook that loads a file outside the list is not covered.
-"""
-
 from __future__ import annotations
 
 import os
@@ -42,8 +20,6 @@ EFFECT = "compat.retrust"
 
 @dataclass(frozen=True, slots=True)
 class Suspension:
-    """What was switched off: the hooks (id, label, hash at the time) and the touched files that caused it."""
-
     cwd: str
     hooks: tuple[Mapping[str, str], ...]
     touched: tuple[str, ...] = field(default_factory=tuple)
@@ -54,8 +30,6 @@ def hook_config_globs() -> tuple[str, ...]:
 
 
 def _command_hooks(entries: Sequence[HookEntry]) -> list[HookEntry]:
-    """The hooks whose approval a project file can stand behind: active, from the project's or user's settings (a
-    plugin's hash covers its whole tree), and running a command (an http hook loads nothing from the project)."""
     return [
         e
         for e in entries
@@ -84,10 +58,6 @@ def _touched(paths: Sequence[str], cwd: str, project_dir: Path, hooks: Sequence[
 
 
 def suspend(home: Path, cwd: str, paths: Sequence[str], env: ScanEnv | None = None) -> Suspension | None:
-    """Switch off the project's trusted command hooks when ``paths`` (what a ship kept) include a file they load.
-
-    None when nothing needed switching off. Never raises for a project with no hooks; any other failure propagates to
-    the caller, which must treat it as "could not make sure" (the ship reports it)."""
     store = TrustStore(home)
     trust = Trust(store, cwd)
     result = scan(env or ScanEnv(cwd=Path(cwd), home=home), trust)
@@ -110,7 +80,6 @@ def suspend(home: Path, cwd: str, paths: Sequence[str], env: ScanEnv | None = No
 
 
 def form_text(suspension: Suspension) -> tuple[str, str]:
-    """The ``permission`` form's title and body: what changed, and what would run."""
     files = ", ".join(suspension.touched[:8]) + (" and more" if len(suspension.touched) > 8 else "")
     hooks = "\n".join(f"- {h['label']}" for h in suspension.hooks[:12])
     body = (
@@ -122,13 +91,10 @@ def form_text(suspension: Suspension) -> tuple[str, str]:
 
 
 def effect(suspension: Suspension) -> dict[str, Any]:
-    """What the form's answer does, kept by the form service (never sent to the viewer)."""
     return {"name": EFFECT, "cwd": suspension.cwd, "hooks": [dict(h) for h in suspension.hooks]}
 
 
 def retrust(home: Path, data: Mapping[str, Any], env: ScanEnv | None = None) -> int:
-    """The user said trust: approve every suspended hook whose hash is still the one the form showed (a hook or a script
-    edited after the form was drawn matches nothing, as with ``trust.set``). Returns how many were approved."""
     cwd = str(data["cwd"])
     wanted = {str(h["item_id"]): str(h["content_hash"]) for h in data["hooks"]}
     trust = Trust(TrustStore(home), cwd)

@@ -1,9 +1,3 @@
-"""What every part of the bridge shares: the per-session snapshots, payload contexts, running jobs.
-
-``snapshot`` is built per session at its first event and never refreshed: a changed file takes effect in the next
-session (docs/COMPAT.md section 2). A subagent's session uses its parent's snapshot, with its own agent identity.
-"""
-
 from __future__ import annotations
 
 import os
@@ -33,8 +27,6 @@ def block(message: str) -> dict[str, Any]:
 
 
 class Core:
-    """One per Hermes process."""
-
     def __init__(
         self,
         ctx: PluginCtx,
@@ -52,8 +44,8 @@ class Core:
         self._mode = mode
         self._cwd_of = cwd_of
         self._snapshots: dict[str, Snapshot] = {}
-        self._children: dict[str, str] = {}  # child session id -> the parent whose snapshot it uses
-        self._early: dict[str, list[str]] = {}  # SessionStart sources noted before the session's snapshot exists
+        self._children: dict[str, str] = {}
+        self._early: dict[str, list[str]] = {}
         self._lock = threading.Lock()
 
     @property
@@ -70,7 +62,6 @@ class Core:
         return found or os.getcwd()
 
     def snapshot(self, session_id: str) -> Snapshot:
-        """The session's frozen snapshot. A subagent's session uses its parent's."""
         with self._lock:
             key = self._children.get(session_id, session_id)
             found = self._snapshots.get(key)
@@ -81,8 +72,6 @@ class Core:
             return found
 
     def note_source(self, session_id: str, source: str) -> None:
-        """Note a SessionStart source for a session. Hermes's open and reset hooks carry no cwd, so they must not
-        build the snapshot (it would scan the wrong directory): the note waits until the first event that has one."""
         with self._lock:
             found = self._snapshots.get(self._children.get(session_id, session_id))
             if found is None:
@@ -96,13 +85,10 @@ class Core:
             return self._snapshots.get(self._children.get(session_id, session_id))
 
     def snapshots_for(self, cwd: str) -> list[Snapshot]:
-        """The live sessions of one project."""
         with self._lock:
             return [s for s in self._snapshots.values() if s.cwd == cwd]
 
     def poll_changes(self, snap: Snapshot, session_id: str) -> None:
-        """A cheap mtime poll, once per prompt: if a file the session's scan read has changed, tell viewers once.
-        The change is pending for the next session and never applied to this one."""
         from ..scan import changed
 
         with snap.lock:
@@ -129,8 +115,6 @@ class Core:
             for child in [c for c, p in self._children.items() if session_id in (p, c)]:
                 self._children.pop(child, None)
 
-    # ------------------------------------------------------------------ payloads and jobs
-
     def context(self, snap: Snapshot, session_id: str, prompt_id: str = "") -> pl.PayloadContext:
         agent_id, agent_type = snap.agents.get(session_id, ("", ""))
         return pl.PayloadContext(
@@ -148,10 +132,6 @@ class Core:
         return HookEnv(project_dir=snap.project_dir, plugin_data=str(data), extra=snap.env)
 
     def recheck(self, snap: Snapshot) -> Callable[[HookEntry], bool]:
-        """Whether a hook still hashes to what the user approved, and the approval still stands: both re-derived at
-        every run. The store is read again, so an approval withdrawn mid-session (a ship changed a file the hooks load,
-        ``compat.rearm``) stops the hook at once. A plugin's hook is covered by its plugin's trust, not by an entry."""
-
         def same(entry: HookEntry) -> bool:
             if entry.item is None:
                 return False
@@ -163,7 +143,6 @@ class Core:
         return same
 
     def ensure_transcript(self, snap: Snapshot) -> None:
-        """Write the transcript file once before the first spawn of a session; later turns rewrite it."""
         with snap.lock:
             if not snap.transcript_written:
                 self.write_transcript(snap)
@@ -185,7 +164,6 @@ class Core:
         accept: Callable[[HookEntry], bool] = lambda _e: True,
         index: int = 0,
     ) -> list[Job]:
-        """One job per active hook of ``event`` whose matcher accepts ``value`` and whose ``if`` accepts the call."""
         entries = [e for e in snap.active(event) if matches(e.hook.matcher, value) and accept(e)]
         if not entries:
             return []
@@ -202,7 +180,6 @@ class Core:
         return results
 
     def say(self, text: str) -> None:
-        """``systemMessage``: shown to the user, never to the model. Best effort."""
         post = getattr(self.ctx, "post_message", None)
         if text and callable(post):
             try:

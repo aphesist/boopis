@@ -1,15 +1,3 @@
-"""Run one hook handler (docs/COMPAT.md section 4.3, docs/DECISIONS.md ADR-0013).
-
-A ``command`` handler is a shell string by definition in Claude Code, so it runs through the platform shell
-(``sh -c``, ``cmd /c``). That is the single exception to the no-shell-string rule and it holds only because
-**the caller has already established trust**: nothing here checks it. The child gets an allowlisted environment
-plus ``CLAUDE_PROJECT_DIR`` (and the plugin variables for plugin hooks) plus the translated settings ``env``,
-its own process group (killed on timeout), an output cap, and the project root as its working directory.
-
-The exec form (``command`` plus ``args``) never touches a shell. ``http`` posts the payload and does not follow
-redirects. ``mcp_tool``, ``prompt`` and ``agent`` handlers are unsupported and never reach this module.
-"""
-
 from __future__ import annotations
 
 import json
@@ -36,11 +24,9 @@ SUPPORTED_TYPES = ("command", "http")
 
 @dataclass(frozen=True, slots=True)
 class HookEnv:
-    """What a hook child is given besides the payload."""
-
     project_dir: Path
     plugin_data: str = ""
-    extra: Mapping[str, str] = field(default_factory=dict)  # translated settings env, plugin options
+    extra: Mapping[str, str] = field(default_factory=dict)
 
 
 def child_env(hook: Hook, env: HookEnv) -> dict[str, str]:
@@ -58,16 +44,10 @@ def child_env(hook: Hook, env: HookEnv) -> dict[str, str]:
 
 
 def _expand(text: str, variables: Mapping[str, str]) -> str:
-    """``${CLAUDE_*}`` in an exec-form argument (a shell would do it for a shell-form command)."""
     return _VAR.sub(lambda m: variables.get(m.group(1) or m.group(2), m.group(0)), text)
 
 
 def effective_timeout(hook: Hook, callback_limit_s: float) -> tuple[float, bool]:
-    """``(seconds, clamped)``: the handler's own timeout, capped below Hermes's callback limit.
-
-    Hermes abandons a callback past ``plugins.hook_callback_timeout`` and ``pre_tool_call`` then fails closed, so
-    the runner finishes first: ``min(declared, limit - margin)``. A limit of zero or less means Hermes has no bound.
-    """
     declared = hook.handler.timeout if hook.handler.timeout and hook.handler.timeout > 0 else hook_timeout_s(hook.event)
     if callback_limit_s <= 0:
         return declared, False
@@ -76,7 +56,6 @@ def effective_timeout(hook: Hook, callback_limit_s: float) -> tuple[float, bool]
 
 
 def run_hook(hook: Hook, hook_id: str, payload: Mapping[str, Any], env: HookEnv, timeout_s: float) -> Outcome:
-    """Run ``hook``'s handler with ``payload`` as JSON on stdin. Never raises."""
     started = time.monotonic()
     handler = hook.handler
     try:
@@ -93,7 +72,7 @@ def run_hook(hook: Hook, hook_id: str, payload: Mapping[str, Any], env: HookEnv,
             "timeout_s": timeout_s,
             "output_cap": int(limit("hook_output_cap_bytes")),
         }
-        if handler.args is not None:  # exec form: a vector, no shell
+        if handler.args is not None:
             variables = {k: v for k, v in environment.items() if k.startswith("CLAUDE_")}
             argv = [_expand(handler.command, variables), *(_expand(a, variables) for a in handler.args)]
             result = run_captured(argv, **common)
@@ -127,7 +106,6 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _run_http(hook_id: str, hook: Hook, payload: Mapping[str, Any], timeout_s: float, started: float) -> Outcome:
-    """POST the payload. A 2xx body is the handler's stdout (exit 0); anything else is a non-blocking error."""
     url = hook.handler.url
     if urlsplit(url).scheme not in ("http", "https"):
         return Outcome(hook_id, None, error=f"refusing the url scheme of {url!r}")

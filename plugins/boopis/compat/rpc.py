@@ -1,13 +1,3 @@
-"""``plugin.boopis.compat.inventory`` and ``plugin.boopis.trust.set`` (docs/PROTOCOL.md section 3).
-
-Handlers are ``fn(params, *, session_id=None, **kw)``. A refusal raises a ``BoopisError``; Hermes reports it as
-``plugin_rpc_failed`` with the text ``<ClassName>: hx.<code>: <message>`` (see ``errors.py``).
-
-``trust.set`` is the only way trust is granted, and it is the user's call: it matches the request against a fresh scan
-and approves only an item whose ``content_hash`` still matches what the scan finds. A file edited after the host drew
-its prompt therefore changes the hash, matches nothing, and approves nothing.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -39,7 +29,6 @@ def _trust(cwd: str, home: Path | None) -> tuple[Trust, Path]:
 def inventory(
     params: Mapping[str, Any], *, session_id: str | None = None, home: Path | None = None, **_: Any
 ) -> dict[str, Any]:
-    """``compat.inventory {cwd}``: a fresh scan of the project, with what running sessions froze marked ``pending``."""
     from .hooks.hermes import callback_limit_s, injection_allowed
     from .runtime import bridge
 
@@ -58,11 +47,6 @@ def inventory(
 def trust_set(
     params: Mapping[str, Any], *, session_id: str | None = None, home: Path | None = None, **_: Any
 ) -> dict[str, Any]:
-    """``trust.set {cwd, decision, content_hash}``: approve or decline items of the project.
-
-    ``content_hash`` selects the item(s) with that hash. ``kind`` and ``item_id`` narrow it, and ``kind`` alone
-    selects a whole kind ("approve the kind"). The result counts what was changed. Nothing matching is an error.
-    """
     cwd = _cwd(params)
     decision = params.get("decision")
     if decision not in ("trust", "deny"):

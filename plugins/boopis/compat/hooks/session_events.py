@@ -1,11 +1,3 @@
-"""Prompts, session start and end, Stop, subagents and notifications (docs/COMPAT.md section 4.1).
-
-SessionStart note: Hermes fires ``on_session_start`` (verified, ``agent/turn_context.py``) while it builds the system
-prompt, before ``pre_llm_call`` of the same turn, and ``on_session_open`` and ``on_session_reset`` carry no cwd.
-So these callbacks only note the source, and the SessionStart hooks run at the next ``pre_llm_call``, where
-``additionalContext`` can be delivered into that same turn. It is never delivered through the system prompt.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -37,7 +29,6 @@ def _history(value: Any) -> list[Mapping[str, Any]]:
 
 class SessionEvents(Core):
     def _fire(self, snap: Snapshot, session_id: str, event: str, value: str, fields: dict[str, Any]) -> Verdict:
-        """Run the hooks of an event that has no decision to make, and show their systemMessage."""
         ctx = self.context(snap, session_id)
         verdict = verdict_of(
             self.run(snap, self.jobs(snap, event, value, lambda: pl.build_payload(event, ctx, fields)))
@@ -45,10 +36,7 @@ class SessionEvents(Core):
         self.say(verdict.system_message)
         return verdict
 
-    # ------------------------------------------------------------------ session start
-
     def on_session_start(self, session_id: str = "", model: str = "", **_: Any) -> None:
-        """Fires while Hermes builds the system prompt, in the agent's own thread, so the session's cwd is known."""
         try:
             self.snapshot(session_id).model = model
         except Exception:  # noqa: BLE001
@@ -68,7 +56,6 @@ class SessionEvents(Core):
             _log.error("compat on_session_reset failed", exc_info=True)
 
     def post_compaction(self, session_id: str = "", reason: str = "", **_: Any) -> None:
-        """PostCompact runs now. SessionStart (``compact``) runs at the next prompt, which can carry its context."""
         try:
             snap = self.snapshot(session_id)
             trigger = "manual" if reason == "manual" else "auto"
@@ -78,7 +65,6 @@ class SessionEvents(Core):
             _log.error("compat post_compaction failed", exc_info=True)
 
     def _session_starts(self, snap: Snapshot, session_id: str, is_first_turn: bool) -> list[str]:
-        """Run SessionStart for every source waiting, and return the context they produced."""
         with snap.lock:
             sources = list(snap.pending_sources)
             snap.pending_sources.clear()
@@ -93,16 +79,9 @@ class SessionEvents(Core):
                 out.append(verdict.context)
         return out
 
-    # ------------------------------------------------------------------ prompts
-
     def pre_llm_call(
         self, session_id: str = "", user_message: Any = "", is_first_turn: bool = False, **kw: Any
     ) -> dict[str, Any] | None:
-        """UserPromptSubmit, preceded by any SessionStart that is waiting. Returns context, or blocks the turn.
-
-        A blocked prompt is stored by Hermes as a withheld-message placeholder (verified: it never reaches a model
-        and later turns replay the placeholder). Claude Code erases the prompt instead.
-        """
         try:
             snap = self.snapshot(session_id)
             snap.history = _history(kw.get("conversation_history"))
@@ -110,7 +89,7 @@ class SessionEvents(Core):
             self.poll_changes(snap, session_id)
             continuation = self._take_continuation(snap, prompt_text(user_message))
             parts = self._session_starts(snap, session_id, is_first_turn)
-            if continuation:  # a Stop hook's own feedback is not a user prompt: UserPromptSubmit does not run for it
+            if continuation:
                 return {"context": "\n\n".join(parts)} if parts else None
             ctx = self.context(snap, session_id, as_str(kw.get("turn_id")))
             fields = pl.user_prompt_submit(prompt_text(user_message))
@@ -119,7 +98,7 @@ class SessionEvents(Core):
             self.say(verdict.system_message)
             if verdict.blocks:
                 with snap.lock:
-                    snap.pending_context.extend(parts)  # a blocked prompt makes no model call: keep it for the next
+                    snap.pending_context.extend(parts)
                 return block(verdict.reason)
             with snap.lock:
                 parts = [*snap.pending_context, *parts]
@@ -132,8 +111,6 @@ class SessionEvents(Core):
             return None
 
     def _take_continuation(self, snap: Snapshot, prompt: str) -> bool:
-        """Whether this prompt is the message a Stop block injected (matched by its exact text, so nothing a user or
-        a repository types can pass for it). A real prompt ends the chain of continuations."""
         with snap.lock:
             if snap.expected_continuation and prompt == snap.expected_continuation:
                 snap.expected_continuation, snap.stop_active = "", True
@@ -142,9 +119,6 @@ class SessionEvents(Core):
             return False
 
     def post_llm_call(self, session_id: str = "", assistant_response: str = "", **kw: Any) -> None:
-        """Turn end. Hermes fires this once, after the tool loop ended with a final answer and not when the turn was
-        interrupted, which is Claude Code's Stop. A block is fed back with ``ctx.inject_message`` (see ``_continue``).
-        Also keeps the last answer and refreshes the transcript."""
         try:
             snap = self.snapshot(session_id)
             snap.last_assistant = assistant_response
@@ -160,11 +134,6 @@ class SessionEvents(Core):
             _log.error("compat Stop failed", exc_info=True)
 
     def _continue(self, snap: Snapshot, reason: str) -> None:
-        """Continue after a Stop block: queue the reason as the model's next instruction.
-
-        ``ctx.inject_message`` (verified against Hermes v0.23.2) hands a user-role message to the session's own FIFO,
-        so it becomes a new turn after the current one ends. It needs ``allow_gateway_injection`` for this plugin and
-        returns False when refused. At most ``stop_continuation_cap`` in a row (Claude Code's limit)."""
         with snap.lock:
             if snap.stop_continuations >= int(limit("stop_continuation_cap")):
                 _log.warning("a Stop hook asked to continue %d times in a row; stopping", snap.stop_continuations)
@@ -190,7 +159,6 @@ class SessionEvents(Core):
             )
 
     def on_session_finalize(self, session_id: str | None = None, **_: Any) -> None:
-        """SessionEnd. Hermes does not say why a session ended, so the reason is ``other``."""
         try:
             if not session_id:
                 return
@@ -198,8 +166,6 @@ class SessionEvents(Core):
             self.forget(session_id)
         except Exception:  # noqa: BLE001
             _log.error("compat SessionEnd failed", exc_info=True)
-
-    # ------------------------------------------------------------------ subagents and notifications
 
     def subagent_start(
         self,
@@ -246,8 +212,6 @@ class SessionEvents(Core):
             _log.error("compat SubagentStop failed", exc_info=True)
 
     def on_human_input_request(self, kind: str = "", session_id: str = "", prompt: str = "", **_: Any) -> None:
-        """Notification. ``approval`` is ``permission_prompt``, ``clarify`` is ``elicitation_dialog``. A sudo prompt
-        has no Claude equivalent and is not reported."""
         try:
             notification_type = _NOTIFICATION_TYPES.get(kind)
             if notification_type is None or not session_id:

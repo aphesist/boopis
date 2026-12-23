@@ -1,10 +1,3 @@
-"""Prompt material with YAML frontmatter: skills, commands, subagents and rules.
-
-Each file is split with Hermes's YAML loader. The parsed frontmatter and the body are kept in
-``raw``, and every key the model does not name is kept in ``ext``, so ``emit_*`` re-creates the file
-without losing an unknown key (docs/COMPAT.md section 12, the round-trip rule).
-"""
-
 from __future__ import annotations
 
 import re
@@ -83,7 +76,6 @@ def _ext(meta: dict[str, Any], known: frozenset[str]) -> dict[str, Any]:
 
 
 def _description(meta: dict[str, Any], body: str) -> str:
-    """The listing text: ``description`` and ``when_to_use``, else the first body line (Claude's fallback)."""
     text = " ".join(p for p in (as_str(meta.get("description")), as_str(meta.get("when_to_use"))) if p).strip()
     if text:
         return text
@@ -93,11 +85,7 @@ def _description(meta: dict[str, Any], body: str) -> str:
     return ""
 
 
-# ---------------------------------------------------------------- skills
-
-
 def read_skill(skill_md: Path, source: Source) -> tuple[Skill | None, list[Diagnostic]]:
-    """``<dir>/SKILL.md``. The name defaults to the directory name."""
     doc, diags = _read_doc(skill_md)
     if doc is None:
         return None, diags
@@ -130,7 +118,6 @@ def read_skill(skill_md: Path, source: Source) -> tuple[Skill | None, list[Diagn
 
 
 def read_skills(directory: Path, source: Source) -> tuple[list[Skill], list[Diagnostic]]:
-    """Every ``<directory>/<name>/SKILL.md``."""
     skills: list[Skill] = []
     diags: list[Diagnostic] = []
     if not directory.is_dir():
@@ -150,11 +137,7 @@ def emit_skill(skill: Skill) -> str:
     return emit_frontmatter(as_dict(skill.raw.get("frontmatter")), as_str(skill.raw.get("body")))
 
 
-# ---------------------------------------------------------------- commands
-
-
 def command_name(path: Path, root: Path) -> str:
-    """``frontend/component.md`` is ``frontend:component``."""
     rel = path.relative_to(root).with_suffix("")
     return ":".join(rel.parts)
 
@@ -194,9 +177,6 @@ def read_commands(directory: Path, source: Source) -> tuple[list[Command], list[
 
 def emit_command(command: Command) -> str:
     return emit_frontmatter(as_dict(command.raw.get("frontmatter")), as_str(command.raw.get("body")))
-
-
-# ---------------------------------------------------------------- subagents
 
 
 def read_agents(directory: Path, source: Source) -> tuple[list[Subagent], list[Diagnostic]]:
@@ -244,11 +224,7 @@ def emit_agent(agent: Subagent) -> str:
     return emit_frontmatter(as_dict(agent.raw.get("frontmatter")), as_str(agent.raw.get("body")))
 
 
-# ---------------------------------------------------------------- rules
-
-
 def read_rules(directory: Path, source: Source) -> tuple[list[Rule], list[Diagnostic]]:
-    """``.claude/rules/**/*.md``: ``paths`` makes a glob rule, no ``paths`` means always (COMPAT section 8)."""
     out: list[Rule] = []
     diags: list[Diagnostic] = []
     for path in list_markdown(directory, recursive=True, limit=int(limit("scan_max_files_per_dir"))):

@@ -1,13 +1,3 @@
-"""``CLAUDE.md`` and its ``@path`` imports (docs/COMPAT.md section 3.1, docs/research/formats.md 1.1).
-
-Rules, as Claude Code applies them:
-- an import is ``@path`` at the start of a word, relative to the importing file (``~/`` and absolute
-  paths are allowed), recursive to a depth of 4;
-- code spans and fenced blocks are skipped, so a literal ``@types/node`` in code is not an import;
-- in a project-scope file, an import that resolves outside the project root is not loaded until the
-  user approves it (``allow_outside``). User and managed files load theirs freely.
-"""
-
 from __future__ import annotations
 
 import re
@@ -19,7 +9,6 @@ from ..data import limit
 from ..model.items import Diagnostic, ImportRef, MemoryDoc, Source
 from .common import is_inside, read_text, real
 
-#: ``(import file, spec as written, its bytes) -> approved``. Called only for imports outside the root.
 OutsideGate = Callable[[Path, str, bytes], bool]
 
 _FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
@@ -32,7 +21,6 @@ def deny_outside(_path: Path, _spec: str, _data: bytes) -> bool:
 
 
 def _mask_code_spans(line: str) -> str:
-    """``line`` with every inline code span blanked, so an ``@`` inside backticks is never an import."""
     out: list[str] = []
     i = 0
     while i < len(line):
@@ -44,7 +32,7 @@ def _mask_code_spans(line: str) -> str:
         while i + n < len(line) and line[i + n] == "`":
             n += 1
         close = line.find("`" * n, i + n)
-        while close != -1 and close + n < len(line) and line[close + n] == "`":  # a longer run is not our close
+        while close != -1 and close + n < len(line) and line[close + n] == "`":
             close = line.find("`" * n, close + n + 1)
         if close == -1:
             out.append(line[i : i + n])
@@ -56,7 +44,6 @@ def _mask_code_spans(line: str) -> str:
 
 
 def find_imports(text: str) -> list[str]:
-    """The import specs in ``text`` in order of appearance, outside fenced blocks and code spans."""
     specs: list[str] = []
     fence = ""
     for line in text.replace("\r\n", "\n").split("\n"):
@@ -77,16 +64,15 @@ def find_imports(text: str) -> list[str]:
 
 @dataclass(frozen=True, slots=True)
 class ImportContext:
-    root: Path  # the project root imports must stay inside (for project-scope files)
+    root: Path
     user_home: Path
-    confined: bool  # project scope: outside imports need approval
+    confined: bool
     allow_outside: OutsideGate = deny_outside
     max_depth: int = 4
     max_bytes: int = 262144
 
 
 def _candidates(spec: str, here: Path, ctx: ImportContext) -> list[Path]:
-    """The paths to try for ``spec``: as written, then without trailing prose punctuation."""
     tries = [spec]
     stripped = spec.rstrip(_TRAILING)
     if stripped and stripped != spec:
@@ -128,7 +114,6 @@ def _load(spec: str, here: Path, ctx: ImportContext, depth: int, visiting: froze
 def read_memory(
     path: Path, source: Source, ctx: ImportContext, *, file_kind: str = "CLAUDE.md"
 ) -> tuple[MemoryDoc | None, list[Diagnostic]]:
-    """One memory file with its imports resolved. None when the file is absent or unreadable."""
     loaded = read_text(path, limit=ctx.max_bytes)
     if loaded.diagnostic is not None:
         return None, [] if loaded.diagnostic.code == "file_missing" else [loaded.diagnostic]
@@ -152,7 +137,6 @@ def _walk(refs: tuple[ImportRef, ...]) -> list[ImportRef]:
 
 
 def expanded_text(doc: MemoryDoc) -> str:
-    """The document with every loaded import appended after it, depth first, labelled with its spec."""
     parts = [doc.body.rstrip("\n")]
 
     def render(refs: tuple[ImportRef, ...]) -> None:

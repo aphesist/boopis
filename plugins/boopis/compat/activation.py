@@ -1,15 +1,3 @@
-"""Which hooks are live: the one place a hook's state is decided, shared by the bridge and the inventory.
-
-A hook runs only when every one of these holds, and the first that fails is its reason:
-1. its event has a faithful Hermes mapping (``data/hook_events.json``);
-2. its handler is a type compat can run (``command``, ``http``);
-3. its matcher can match (a regular expression Python can compile);
-4. the user approved it, and its content hash still matches (``trust``);
-5. for a plugin hook: Hermes reports the plugin enabled, and the plugin itself is approved.
-
-Anything else stays listed as inert with its reason, and nothing runs. Nothing here executes code.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -29,8 +17,6 @@ HookState = Literal["active", "untrusted", "denied", "unsupported", "disabled", 
 
 @dataclass(frozen=True, slots=True)
 class HookEntry:
-    """A hook with its decided state. ``item`` is what the user approves, or None for a hook that cannot run at all."""
-
     hook: Hook
     hook_id: str
     state: HookState
@@ -43,7 +29,6 @@ class HookEntry:
 
 
 def _label_path(hook: Hook, project_dir: Path) -> str:
-    """The stable path an id is written with: relative inside the project, ``plugin:<name>`` for a plugin."""
     if hook.source.plugin:
         return f"plugin:{hook.source.plugin}"
     path = Path(hook.source.path)
@@ -91,8 +76,6 @@ def classify(
 
 
 def plugin_flags(result: ScanResult, trust: Trust) -> dict[str, bool]:
-    """``slug -> usable``: enabled in Hermes, approved by the user (docs/COMPAT.md section 9, step 6), not on the
-    store's kill list, and not under the project's switch "no engine plugins and no plugin hooks" (STORE.md 5.8)."""
     from ..store import policy, records
 
     blocked = policy.hooks_blocked(trust.store.home, trust.cwd)
@@ -117,7 +100,6 @@ def classify_all(
 
 
 def all_hooks(result: ScanResult) -> tuple[Hook, ...]:
-    """Settings hooks (every scope, strongest first), then plugin hooks. Additive: nothing overrides anything."""
     plugin_hooks = tuple(h for p in result.plugins for h in _plugin_hooks(p))
     return (*result.effective.hooks, *plugin_hooks)
 

@@ -1,11 +1,3 @@
-"""``compat.inventory``: every item compat found, what became of it, and why (docs/PROTOCOL.md section 3).
-
-Nothing is dropped silently: each item is ``active`` (in effect now), ``untrusted`` (waiting for approval),
-``denied``, ``unsupported`` (no faithful Hermes mapping, with the reason), ``native`` (Hermes loads it itself),
-``skipped`` (deliberately not translated, with the reason), ``parsed`` (read and modelled; its Hermes surface is
-part 2), ``disabled`` or ``error``. Hook events Hermes cannot carry are listed whether or not a project uses them.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -44,8 +36,6 @@ def _trust_state(entry: HookEntry) -> str:
 
 
 def _preapproved(server: McpServer, enable_all: bool, enabled: Sequence[str]) -> bool:
-    """Claude's ``enableAllProjectMcpServers`` and ``enabledMcpjsonServers`` approve project servers. They are honoured
-    only from user, managed and CLI settings: ``merge_settings`` never reads them from a committed file."""
     return server.source.scope == "project" and (enable_all or server.name in enabled)
 
 
@@ -63,8 +53,6 @@ def _mcp_notes(server: McpServer) -> dict[str, Any]:
 
 
 def native_context(cwd: Path, root: Path) -> str:
-    """The one context-file type Hermes loads natively, by its own priority: ``.hermes.md``, the ``AGENTS.md`` chain,
-    ``CLAUDE.md`` (cwd only), then ``.cursorrules`` (docs/COMPAT.md section 1)."""
     chain = [d for d in reversed([cwd, *cwd.parents]) if d == root or root in d.parents]
     if any((d / n).is_file() for d in chain for n in (".hermes.md", "HERMES.md")):
         return ".hermes.md"
@@ -82,8 +70,6 @@ class _Inventory:
         self.warnings: list[str] = []
         self.items: list[dict[str, Any]] = []
         self.gated_items: list[Gated] = []
-
-    # ------------------------------------------------------------ building blocks
 
     def put(
         self,
@@ -120,12 +106,9 @@ class _Inventory:
 
     @staticmethod
     def verdict(state: str) -> tuple[str, str]:
-        """``(status, reason)`` of a gated item in a given trust state."""
         if state == "trusted":
             return "active", "approved"
         return state, "declined by the user" if state == "denied" else "awaiting approval"
-
-    # ------------------------------------------------------------ one method per concept
 
     def settings(self) -> None:
         for s in self.result.settings:
@@ -341,7 +324,6 @@ def _signature(item: Mapping[str, Any]) -> tuple[str, str, str]:
 
 
 def _frozen(snap: Snapshot) -> set[tuple[str, str, str]]:
-    """What a running session froze: its hooks as it classified them."""
     out: set[tuple[str, str, str]] = set()
     for e in snap.entries:
         out.add((e.hook_id, e.state, e.item.content_hash if e.item else ""))
@@ -356,10 +338,6 @@ def build_inventory(
     callback_limit_s: float = 0.0,
     injection_allowed: bool | None = True,
 ) -> dict[str, Any]:
-    """The ``compat.inventory`` result for a fresh scan. ``snapshots`` are the running sessions of the same cwd: a hook
-    that differs from what they froze is ``pending``, applied at the next session and never to a running one.
-    ``callback_limit_s`` is Hermes's ``plugins.hook_callback_timeout``, which clamps a hook's own timeout.
-    ``injection_allowed`` is ``allow_gateway_injection``: a Stop hook that blocks needs it to continue the turn."""
     inv = _Inventory(result, trust, Path(result.project_root), callback_limit_s)
     for step in (
         inv.settings,
@@ -394,7 +372,6 @@ def build_inventory(
 
 
 def trust_items(result: ScanResult, trust: Trust) -> list[Gated]:
-    """Every item that needs approval in the project, with its current state. ``trust.set`` selects from these."""
     inv = _Inventory(result, trust, Path(result.project_root))
     for step in (inv.hooks, inv.permissions, inv.prompts, inv.mcp, inv.plugins):
         step()

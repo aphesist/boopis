@@ -1,9 +1,3 @@
-"""Claude Code settings files: ``settings.json``, ``settings.local.json``, user and managed settings.
-
-Strict JSON. The modelled keys (permissions, hooks, env, plugins, MCP approvals, ...) become typed
-fields; every key stays in ``raw``, so re-emitting a file loses nothing (``emit_settings``).
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -19,7 +13,6 @@ EFFECTS: tuple[Effect, ...] = ("deny", "ask", "allow")
 
 
 def parse_permission_rule(text: str, effect: Effect, source: Source) -> tuple[PermissionRule | None, str | None]:
-    """A rule, or None and why the rule is unusable. The grammar is the policy's own (``policy.validate_rule``)."""
     problem = validate_rule(text)
     if problem is not None:
         return None, problem
@@ -72,7 +65,6 @@ def parse_settings(raw: dict[str, Any], source: Source) -> tuple[Settings, list[
 
 
 def read_settings(path: Path, source: Source) -> tuple[Settings | None, list[Diagnostic]]:
-    """One settings file. None when it is absent, unreadable or not a JSON object."""
     raw, _text, diags = parse_json(path)
     if raw is None:
         return None, diags
@@ -81,5 +73,4 @@ def read_settings(path: Path, source: Source) -> tuple[Settings | None, list[Dia
 
 
 def emit_settings(settings: Settings) -> dict[str, Any]:
-    """The settings file as a JSON object again. ``raw`` is the whole object, so nothing is lost."""
     return dict(settings.raw)

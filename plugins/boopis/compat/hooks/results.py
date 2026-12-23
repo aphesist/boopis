@@ -1,5 +1,3 @@
-"""Values the hook engine passes around."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -12,10 +10,8 @@ _RANK: Mapping[str, int] = {"none": 0, "allow": 1, "ask": 2, "deny": 3}
 
 @dataclass(frozen=True, slots=True)
 class Outcome:
-    """How one handler run ended, before its output is interpreted."""
-
     hook_id: str
-    exit_code: int | None  # None: timed out, or never started
+    exit_code: int | None
     stdout: str = ""
     stderr: str = ""
     timed_out: bool = False
@@ -26,20 +22,13 @@ class Outcome:
 
 @dataclass(frozen=True, slots=True)
 class Verdict:
-    """What one handler (or, combined, one event) decided.
-
-    ``permission`` is the PreToolUse decision; ``block`` is a stop (exit 2, ``decision: block``, or
-    ``continue: false``); ``updated_input`` is a rewrite of the tool input. Combination is strictest first:
-    a block beats ``deny`` beats ``ask`` beats ``allow`` beats nothing.
-    """
-
     permission: PermissionDecision = "none"
     block: bool = False
-    reason: str = ""  # what the model reads when the event blocks
-    context: str = ""  # additionalContext, or plain stdout for the events that take it
+    reason: str = ""
+    context: str = ""
     updated_input: Mapping[str, Any] | None = None
     system_message: str = ""
-    errors: tuple[str, ...] = ()  # non-blocking failures: one line each, for the log
+    errors: tuple[str, ...] = ()
     hook_ids: tuple[str, ...] = ()
 
     @property
@@ -48,7 +37,6 @@ class Verdict:
 
 
 def combine(verdicts: list[Verdict]) -> Verdict:
-    """The strictest of ``verdicts``, in hook order: reasons and contexts are joined, the last rewrite wins."""
     if not verdicts:
         return Verdict()
     permission: PermissionDecision = max((v.permission for v in verdicts), key=lambda p: _RANK[p])
@@ -72,10 +60,8 @@ def combine(verdicts: list[Verdict]) -> Verdict:
 
 @dataclass(frozen=True, slots=True)
 class Directive:
-    """What the bridge hands back to Hermes for a ``pre_tool_call``: a block, an approval request, or a rewrite."""
-
     action: Literal["none", "block", "approve", "modify"] = "none"
     message: str = ""
     rule_key: str = ""
     args: Mapping[str, Any] = field(default_factory=dict)
-    allowed_by_hook: bool = False  # a hook said allow: boopis-level approval prompts are skipped (COMPAT 4.4)
+    allowed_by_hook: bool = False

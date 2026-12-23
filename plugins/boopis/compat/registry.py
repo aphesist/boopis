@@ -1,9 +1,5 @@
-"""What ``compat.register`` registers, as data: Hermes hook names to the Bridge methods that serve them, and the RPC
-methods. Kept free of imports so registering stays under the plugin's import budget (docs/STANDARDS.md section 6)."""
-
 from __future__ import annotations
 
-#: ``(Hermes hook, Bridge method)``. Two callbacks share ``pre_tool_call``: the second applies ``updatedInput``.
 CALLBACKS: tuple[tuple[str, str], ...] = (
     ("pre_tool_call", "pre_tool_call"),
     ("pre_tool_call", "pre_tool_call_modify"),
@@ -18,7 +14,6 @@ CALLBACKS: tuple[tuple[str, str], ...] = (
     ("subagent_start", "subagent_start"),
     ("subagent_stop", "subagent_stop"),
     ("on_human_input_request", "on_human_input_request"),
-    # Claude Code mods (docs/MODS.md): the same bridge, the same Hermes hooks
     ("pre_tool_call", "mod_pre_tool_call"),
     ("transform_tool_result", "mod_transform_tool_result"),
     ("pre_llm_call", "mod_pre_llm_call"),

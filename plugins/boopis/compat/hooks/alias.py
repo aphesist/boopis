@@ -1,14 +1,3 @@
-"""Tool-name aliasing (docs/COMPAT.md section 4.5): what a Claude Code hook sees for a Hermes tool call.
-
-A hook sees a Claude name and Claude's argument names, and its ``matcher`` is tested against that name.
-One Hermes call can fan out into several Claude calls: ``ship`` yields one call per target file (any
-block aborts the whole ship, which is transactional), ``pack`` one per item, ``web_extract`` one per URL.
-
-``claude_calls`` goes Hermes to Claude. ``apply_updated_input`` goes back for a hook's ``updatedInput``,
-and says so plainly when it cannot: a rewrite that cannot be applied faithfully blocks the call, because
-ignoring it would run something the hook meant to change (fail closed).
-"""
-
 from __future__ import annotations
 
 import os
@@ -25,17 +14,13 @@ _UNSAFE = re.compile(r"[-.]")
 
 @dataclass(frozen=True, slots=True)
 class ClaudeCall:
-    """One call as a Claude Code hook sees it."""
-
     name: str
     tool_input: dict[str, Any]
-    target: str = ""  # the file or URL the call is about, for messages
+    target: str = ""
 
 
 @dataclass(frozen=True, slots=True)
 class McpServerName:
-    """A hosted MCP server as Claude names it, so Hermes's sanitised tool names can be mapped back."""
-
     name: str
     plugin: str | None = None
 
@@ -46,10 +31,8 @@ class McpServerName:
 
 @dataclass(frozen=True, slots=True)
 class Update:
-    """The outcome of applying a hook's ``updatedInput`` to the original Hermes arguments."""
-
-    patch: dict[str, Any] = field(default_factory=dict)  # shallow-merged over the original args by Hermes
-    problem: str = ""  # set when the rewrite cannot be applied; the call is then blocked
+    patch: dict[str, Any] = field(default_factory=dict)
+    problem: str = ""
     notes: tuple[str, ...] = ()
 
 
@@ -61,11 +44,6 @@ def _abs(path: str, cwd: str) -> str:
 
 
 def mcp_claude_name(tool: str, servers: Mapping[str, McpServerName]) -> str | None:
-    """``mcp_<server>_<tool>`` as ``mcp__<server>__<tool>`` (plugin servers ``mcp__plugin_<plugin>_<server>__<tool>``).
-
-    Hermes sanitises ``-`` and ``.`` to ``_``, so the original server name comes from ``servers`` (the compat
-    manifest), longest prefix first. A tool name Hermes sanitised cannot be recovered and stays as Hermes wrote it.
-    """
     prefix = table("tool_aliases")["mcp_prefix"]["hermes"]
     for key in sorted(servers, key=len, reverse=True):
         server = servers[key]
@@ -75,9 +53,6 @@ def mcp_claude_name(tool: str, servers: Mapping[str, McpServerName]) -> str | No
             label = f"plugin_{server.plugin}_{server.name}" if server.plugin else server.name
             return f"mcp__{label}__{rest}"
     return None
-
-
-# ---------------------------------------------------------------- boopis tools
 
 
 def _pack_calls(args: Mapping[str, Any], cwd: str) -> list[ClaudeCall]:
@@ -113,7 +88,7 @@ def _pack_calls(args: Mapping[str, Any], cwd: str) -> list[ClaudeCall]:
         elif op == "symbol":
             path = _abs(as_str(item.get("path")), cwd) or cwd
             out.append(ClaudeCall("Read", {"file_path": path, "symbol": as_str(item.get("name"))}, path))
-        else:  # outline, status and anything else: a Read of what it looks at
+        else:
             paths = [p for p in as_list(item.get("paths")) if isinstance(p, str)] or [cwd]
             out.extend(ClaudeCall("Read", {"file_path": _abs(p, cwd)}, _abs(p, cwd)) for p in paths)
     return out
@@ -124,8 +99,6 @@ def _diff_paths(diff: str) -> list[str]:
 
 
 def _ship_calls(args: Mapping[str, Any], cwd: str) -> list[ClaudeCall]:
-    """One call per target file: Write (create), Edit (one replacement or a diff), MultiEdit (several),
-    NotebookEdit (``.ipynb``). A delete has no Claude equivalent, so it is a Write marked ``delete``."""
     suffix = table("tool_aliases")["boopis"]["ship_ipynb_suffix"]
     grouped: dict[str, list[dict[str, Any]]] = {}
     for edit in (as_dict(e) for e in as_list(args.get("edits"))):
@@ -147,7 +120,7 @@ def _ship_calls(args: Mapping[str, Any], cwd: str) -> list[ClaudeCall]:
             name = "NotebookEdit" if notebook else "MultiEdit"
         elif ops == {"replace"}:
             body, name = {"file_path": path, **_replacement(edits[0])}, "NotebookEdit" if notebook else "Edit"
-        else:  # diff, or an unknown op: an Edit that carries what it was given
+        else:
             body = {"file_path": path, "diff": "\n".join(as_str(e.get("diff")) for e in edits)}
             name = "NotebookEdit" if notebook else "Edit"
         if notebook:
@@ -160,9 +133,6 @@ def _replacement(edit: Mapping[str, Any]) -> dict[str, Any]:
     old = edit.get("old", edit.get("old_string", ""))
     new = edit.get("new", edit.get("new_string", ""))
     return {"old_string": old, "new_string": new, "replace_all": bool(edit.get("replace_all", False))}
-
-
-# ---------------------------------------------------------------- Hermes default tools
 
 
 def _rename(args: Mapping[str, Any], fields: Mapping[str, str], scale: Mapping[str, float], cwd: str) -> dict[str, Any]:
@@ -198,7 +168,6 @@ def claude_calls(
     cwd: str,
     mcp: Mapping[str, McpServerName] | None = None,
 ) -> list[ClaudeCall]:
-    """The Claude calls a hook sees for one Hermes call. Always at least one."""
     aliases = table("tool_aliases")
     if tool == "pack":
         return _pack_calls(args, cwd)
@@ -257,24 +226,13 @@ def _agent_calls(args: Mapping[str, Any], spec: Mapping[str, Any]) -> list[Claud
     return out or [ClaudeCall(spec["claude"], dict(args))]
 
 
-# ---------------------------------------------------------------- updatedInput, back to Hermes
-
-
 def apply_updated_input(
     tool: str, args: Mapping[str, Any], calls: list[ClaudeCall], updated: Mapping[str, Any], *, cwd: str
 ) -> Update:
-    """The patch to merge over ``args`` for a hook's ``updatedInput``, or a problem when it cannot be applied.
-
-    Only keys whose value changed count. Hermes default tools rename back (``file_path`` is ``path``).
-    ``ship`` with one single-edit call maps ``old_string``, ``new_string``, ``content`` and ``file_path`` back
-    onto that edit. Anything that fans out, or that adds a key Hermes has no name for, is a problem.
-    """
     if len(calls) != 1:
         return Update(problem=f"it rewrote the input of {tool}, which maps to {len(calls)} calls")
     original = calls[0].tool_input
     changed = {k: v for k, v in updated.items() if original.get(k) != v}
-    # Claude Code's updatedInput replaces the whole object, so a key it omits is removed. Hermes merges a patch over the
-    # original arguments and cannot remove one: the original value stays, and the notes say so.
     removed = tuple(
         f"updatedInput left out {k!r}; an argument cannot be removed, so the original value stays"
         for k in original
@@ -288,10 +246,10 @@ def apply_updated_input(
     if default is None:
         if tool in ("pack", "dispatch", "web_extract", "delegate_task", "search_files"):
             return Update(problem=f"it rewrote the input of {tool}, which cannot be mapped back")
-        return Update(patch=dict(changed), notes=removed)  # an unaliased tool keeps its own argument names
+        return Update(patch=dict(changed), notes=removed)
     inverse = {claude: hermes for hermes, claude in default["fields"].items()}
     scale = default.get("scale", {})
-    known = {*args, *default["fields"], *scale}  # names Hermes has for this tool
+    known = {*args, *default["fields"], *scale}
     patch: dict[str, Any] = {}
     notes: list[str] = []
     for key, raw in changed.items():
@@ -301,7 +259,7 @@ def apply_updated_input(
             continue
         value: Any = raw
         if name in scale and isinstance(raw, (int, float)) and not isinstance(raw, bool):
-            value = max(int(-(-raw // scale[name])), 1)  # milliseconds back to whole seconds, rounded up
+            value = max(int(-(-raw // scale[name])), 1)
         patch[name] = value
     return Update(patch=patch, notes=(*removed, *notes))
 

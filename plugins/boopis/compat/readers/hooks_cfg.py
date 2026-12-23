@@ -1,10 +1,3 @@
-"""The ``hooks`` block of a settings file, a plugin's ``hooks/hooks.json``, or frontmatter.
-
-``{"hooks": {"<Event>": [{"matcher": "...", "hooks": [{handler}, ...]}, ...]}}``. Every handler
-becomes one ``Hook`` that keeps the handler's raw object. Unknown events and malformed entries are
-diagnostics; a bad entry never drops its siblings.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -22,7 +15,6 @@ def known_events() -> frozenset[str]:
 
 
 def parse_handler(raw: dict[str, Any]) -> tuple[HookHandler | None, str]:
-    """A handler, or None and why not."""
     kind = as_str(raw.get("type")) or ("command" if "command" in raw else "")
     if kind not in HANDLER_TYPES:
         return None, f"handler type {raw.get('type')!r} is not one of {', '.join(HANDLER_TYPES)}"
@@ -48,7 +40,6 @@ def parse_handler(raw: dict[str, Any]) -> tuple[HookHandler | None, str]:
 def parse_hooks(
     value: Any, source: Source, *, plugin_root: str = "", where: str = ""
 ) -> tuple[tuple[Hook, ...], list[Diagnostic]]:
-    """Every handler of a hooks block as a ``Hook``, in file order."""
     path = where or source.path
     diags: list[Diagnostic] = []
     out: list[Hook] = []

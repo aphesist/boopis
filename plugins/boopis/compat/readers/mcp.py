@@ -1,9 +1,3 @@
-"""``.mcp.json``: ``{"mcpServers": {name: {...}}}`` (docs/research/formats.md 1.8).
-
-Parsed into ``McpServer`` items only. How a server reaches Hermes is part 2 (docs/COMPAT.md
-section 7); here it is read, normalised and kept whole in ``raw``.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -28,7 +22,6 @@ def _strings(value: Any) -> dict[str, str]:
 
 
 def parse_server(name: str, raw: dict[str, Any], source: Source) -> tuple[McpServer | None, str]:
-    """A server, or None and why it is rejected (Claude Code rejects a ``url`` with no ``type``)."""
     declared = as_str(raw.get("type"))
     if declared:
         transport = _TRANSPORTS.get(declared)
@@ -82,8 +75,6 @@ def parse_servers(value: Any, source: Source, where: str) -> tuple[list[McpServe
 def read_mcp_json(
     path: Path, source: Source, *, allow_unwrapped: bool = False
 ) -> tuple[list[McpServer], list[Diagnostic]]:
-    """A ``.mcp.json``. A plugin's file may also be the bare ``{name: server}`` map (``allow_unwrapped``),
-    which real plugins ship; a project file must wrap the map in ``mcpServers``."""
     raw, _text, diags = parse_json(path)
     if raw is None:
         return [], diags

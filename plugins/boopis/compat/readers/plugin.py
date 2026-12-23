@@ -1,19 +1,3 @@
-"""A Claude Code plugin directory (docs/research/formats.md 1.9, docs/COMPAT.md section 9).
-
-Layout: ``.claude-plugin/plugin.json`` (optional) and everything else at the plugin root: ``skills/``,
-``commands/``, ``agents/``, ``hooks/hooks.json`` and ``.mcp.json``. The manifest can name more
-components. Its rules, as Claude Code applies them:
-
-- ``skills`` ADDS to the default scan; ``commands`` and ``agents`` REPLACE their default directory;
-  ``hooks`` and ``mcpServers`` MERGE with the default file (a later server name wins);
-- every path is relative, starts with ``./``, has no ``..``, exists, and stays inside the root;
-- a root ``SKILL.md`` with no ``skills/`` directory is one skill;
-- a root ``CLAUDE.md`` is not loaded.
-
-Components with no Hermes surface (LSP, output styles, monitors, themes, ``bin/``) are listed in
-``unsupported_components``, never dropped silently. Installing is part 2; this only reads.
-"""
-
 from __future__ import annotations
 
 import re
@@ -29,7 +13,6 @@ from .prompts import has_shell_injection, read_agents, read_commands, read_skill
 
 MANIFEST = Path(".claude-plugin") / "plugin.json"
 _BAD_NAME = re.compile(r"[\s@:/\\]")
-#: Components Hermes has no surface for, and where Claude Code finds them.
 _UNSUPPORTED_PATHS = {
     "lsp": (".lsp.json",),
     "output styles": ("output-styles",),
@@ -48,7 +31,6 @@ _UNSUPPORTED_KEYS = {
 
 
 def _component_paths(value: Any, root: Path, key: str, diags: list[Diagnostic]) -> list[Path]:
-    """The paths a manifest component key names, each checked: ``./`` prefix, no ``..``, inside the root."""
     raw = [value] if isinstance(value, str) else as_list(value)
     out: list[Path] = []
     real_root = real(root)
@@ -77,7 +59,6 @@ def _component_paths(value: Any, root: Path, key: str, diags: list[Diagnostic]) 
 def _command_from_inline(
     name: str, spec: dict[str, Any], root: Path, source: Source, diags: list[Diagnostic]
 ) -> Command | None:
-    """``commands`` as an object map: ``{name: {source | content, description, ...}}``."""
     doc = Document({}, "", False)
     if "content" in spec:
         doc = split_frontmatter(as_str(spec.get("content")), source.path)
@@ -105,8 +86,6 @@ def _command_from_inline(
 
 
 class _Collect:
-    """What a plugin's components add up to, with the diagnostics found on the way."""
-
     def __init__(self) -> None:
         self.skills: list[Skill] = []
         self.commands: list[Command] = []
@@ -117,13 +96,13 @@ class _Collect:
 
     def add_servers(self, found: list[McpServer]) -> None:
         for server in found:
-            self.servers[server.name] = server  # a later name wins
+            self.servers[server.name] = server
 
 
 def _skills(root: Path, manifest: dict[str, Any], src: Source, out: _Collect) -> None:
     dirs = [root / "skills", *_component_paths(manifest.get("skills"), root, "skills", out.diags)]
     for directory in dirs:
-        if (directory / "SKILL.md").is_file():  # "." means the plugin root is one skill
+        if (directory / "SKILL.md").is_file():
             skill, found = read_skill(
                 directory / "SKILL.md", Source(src.tool, src.scope, str(directory / "SKILL.md"), src.plugin)
             )
@@ -183,7 +162,7 @@ def _hooks(root: Path, manifest: dict[str, Any], src: Source, out: _Collect) -> 
                 if data is not None:
                     blocks.append((data.get("hooks"), str(path)))
         elif isinstance(item, dict):
-            blocks.append((item, str(root / MANIFEST)))  # inline: the event map, no wrapper
+            blocks.append((item, str(root / MANIFEST)))
     for value, where in blocks:
         hooks, found = parse_hooks(value, src, plugin_root=str(root), where=where)
         out.hooks.extend(hooks)
@@ -222,7 +201,6 @@ def _unsupported(root: Path, manifest: dict[str, Any]) -> tuple[str, ...]:
 
 
 def read_plugin(root: Path, source: Source, *, slug: str = "") -> tuple[Plugin | None, list[Diagnostic]]:
-    """The plugin at ``root``. None only when the directory is missing or its name is unusable."""
     if not root.is_dir():
         return None, [Diagnostic("error", "plugin_missing", f"{root} is not a directory", str(root))]
     manifest_path = root / MANIFEST

@@ -1,12 +1,3 @@
-"""The ``transcript_path`` file a Claude Code hook may read (docs/COMPAT.md section 4.2).
-
-Hermes keeps its transcript in its own store, so the bridge writes a best-effort Claude-shaped JSONL under
-``<home>/boopis/compat/transcripts/<session>.jsonl``: lazily before the first hook spawns in a session, and
-again after each turn. Lines are ``{"type": "user" | "assistant", "message": {...}, "sessionId": ...}`` with
-Claude's content blocks (``text``, ``tool_use``, ``tool_result``). Hermes does not give plugins timestamps, so
-none are written. Whether real ``transcript_path`` consumers accept this shape is unverified.
-"""
-
 from __future__ import annotations
 
 import json
@@ -36,7 +27,6 @@ def _text(content: Any) -> str:
 def to_lines(
     history: Sequence[Mapping[str, Any]], session_id: str, cwd: str, mcp: Mapping[str, McpServerName]
 ) -> list[dict[str, Any]]:
-    """Hermes's OpenAI-shaped messages as Claude transcript lines. System messages are not part of a transcript."""
     lines: list[dict[str, Any]] = []
     for message in history:
         role = as_str(message.get("role"))
@@ -75,7 +65,6 @@ def to_lines(
 
 
 def write(path: Path, lines: Sequence[Mapping[str, Any]]) -> None:
-    """Atomic write, mode 0600: the transcript holds the whole conversation."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".transcript-")
     try:

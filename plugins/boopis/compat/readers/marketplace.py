@@ -1,10 +1,3 @@
-"""``.claude-plugin/marketplace.json`` (docs/research/formats.md 1.9). Parsed only: installing is part 2.
-
-Required: ``name``, ``owner`` and ``plugins[]``. Each entry needs ``name`` and ``source``, and the
-source is a relative path or one of the typed objects (github, url, git-subdir, npm, archive,
-command). An entry that does not fit is a diagnostic, and its siblings still load.
-"""
-
 from __future__ import annotations
 
 import re
@@ -28,7 +21,6 @@ _SOURCE_FIELDS: dict[str, tuple[str, ...]] = {
 
 
 def classify_source(value: Any) -> tuple[str, str]:
-    """``(type, problem)``: the kind of a plugin source and what is wrong with it, if anything."""
     if isinstance(value, str):
         return ("relative", "") if value.startswith("./") or value else ("unknown", "an empty source")
     spec = as_dict(value)

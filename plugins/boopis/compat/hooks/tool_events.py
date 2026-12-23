@@ -1,10 +1,3 @@
-"""PreToolUse and PostToolUse on Hermes's ``pre_tool_call`` and ``transform_tool_result``.
-
-PreToolUse: every Claude call a Hermes call maps to is offered to every matching active hook, all in parallel.
-The strictest verdict wins. The Claude permission rules of the project (``deny``, ``ask``, trusted ``allow``) are
-judged by the boopis policy's own ``check``, so there is still one permission function.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -30,24 +23,19 @@ FEEDBACK_HEADER = "[Claude Code hook feedback]"
 
 class ToolEvents(Core):
     def if_matches(self, snap: Snapshot, entry: HookEntry, tool_name: str, args: Mapping[str, Any]) -> bool:
-        """A handler's ``if`` is a permission rule. A rule that cannot be parsed runs the hook (the safe side)."""
         text = entry.hook.handler.if_
         if not text:
             return True
         try:
             rule = parse_rule(text)
-            # deny_like: a compound command matches when any of its parts does, so a guard never misses a part
             call = ToolCall(tool_name, args)
             return match_rule(rule, call, snap.cwd, load_defaults(), deny_like=True) is not Match.NO
         except ValueError:
             return True
 
-    # ------------------------------------------------------------------ PreToolUse
-
     def pre_tool_call(
         self, tool_name: str = "", args: Mapping[str, Any] | None = None, **kw: Any
     ) -> dict[str, Any] | None:
-        """Block, ask, or let the call through. Fails closed: a bridge that cannot decide blocks."""
         try:
             return self._pre_tool(tool_name, args or {}, kw)
         except Exception:  # noqa: BLE001
@@ -91,7 +79,6 @@ class ToolEvents(Core):
     def _rule_decision(
         self, snap: Snapshot, tool_name: str, args: Mapping[str, Any], session_id: str, call_id: str
     ) -> Any:
-        """The project's Claude permission rules, judged by the policy's own function. None without rules or a hit."""
         if snap.policy is None:
             return None
         decision = check(ToolCall(tool_name, args, session_id, call_id), snap.policy)
@@ -123,12 +110,6 @@ class ToolEvents(Core):
     def pre_tool_call_modify(
         self, tool_name: str = "", args: Mapping[str, Any] | None = None, **kw: Any
     ) -> dict[str, Any] | None:
-        """The second ``pre_tool_call`` callback: a hook's ``updatedInput`` as Hermes's ``modify`` directive.
-
-        Hermes takes one directive per callback and lets ``block`` and ``approve`` win over ``modify``, so the
-        rewrite is its own callback and survives next to an approval request. A rewrite that cannot be applied
-        faithfully blocks the call rather than running the original input a hook meant to change.
-        """
         try:
             snap = self.existing(as_str(kw.get("session_id")))
             patch = snap.modifications.pop(as_str(kw.get("tool_call_id")), None) if snap is not None else None
@@ -142,12 +123,9 @@ class ToolEvents(Core):
             _log.error("compat updatedInput failed closed for %s", tool_name, exc_info=True)
             return block("boopis could not apply a Claude Code hook's rewrite, so this call was blocked.")
 
-    # ------------------------------------------------------------------ PostToolUse
-
     def transform_tool_result(
         self, tool_name: str = "", args: Mapping[str, Any] | None = None, result: Any = None, **kw: Any
     ) -> str | None:
-        """PostToolUse and PostToolUseFailure. Feedback is appended to the result; nothing else changes."""
         try:
             session_id = as_str(kw.get("session_id"))
             snap = self.snapshot(session_id)

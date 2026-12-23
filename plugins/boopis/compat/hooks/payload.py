@@ -1,11 +1,3 @@
-"""The JSON a Claude Code hook receives on stdin (docs/COMPAT.md section 4.2, docs/research/formats.md 1.3).
-
-The keys are exactly Claude's. A key Hermes cannot supply is left out and never invented: the hook sees
-``prompt_id`` only when Hermes gave a turn id, ``effort`` is omitted because Hermes does not tell plugins the
-reasoning effort, and ``transcript_path`` is always present because the bridge writes the file before it
-first spawns a hook.
-"""
-
 from __future__ import annotations
 
 import json
@@ -16,15 +8,13 @@ from typing import Any
 
 @dataclass(frozen=True, slots=True)
 class PayloadContext:
-    """The fields every event carries."""
-
     session_id: str
     cwd: str
     transcript_path: str
     permission_mode: str = "default"
     prompt_id: str = ""
     effort: str = ""
-    agent_id: str = ""  # set inside a subagent
+    agent_id: str = ""
     agent_type: str = ""
 
 
@@ -46,8 +36,6 @@ def common(event: str, ctx: PayloadContext) -> dict[str, Any]:
 
 
 def tool_response(result: Any) -> Any:
-    """Hermes returns a tool result as a JSON string. Claude's ``tool_response`` is the structured value, so a
-    string that parses to an object or list is parsed, and anything else is passed as the string it is."""
     if isinstance(result, str):
         try:
             parsed: Any = json.loads(result)
@@ -58,7 +46,6 @@ def tool_response(result: Any) -> Any:
 
 
 def build_payload(event: str, ctx: PayloadContext, fields: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """The stdin JSON of ``event``: the common keys, then the event's own."""
     out = common(event, ctx)
     out.update(fields or {})
     return out

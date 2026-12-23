@@ -1,14 +1,3 @@
-"""Hook matcher semantics (docs/COMPAT.md section 4.3, docs/research/formats.md 1.3).
-
-- empty, ``*`` or absent: matches everything;
-- a string of only ``[A-Za-z0-9_\\- ,|]``: an exact name, or a list of exact names split on ``|`` and ``,``;
-- anything else: an unanchored regular expression (``re.search``).
-
-Claude Code's regular expressions are ECMAScript. The few constructs Python spells differently are
-translated (``(?<name>...)``, ``\\k<name>``, ``[^]``, ``\\/``); everything else is shared. A pattern
-Python cannot compile never matches, and ``problem`` reports it so the inventory can say so.
-"""
-
 from __future__ import annotations
 
 import re
@@ -37,14 +26,12 @@ def is_plain(matcher: str) -> bool:
 
 
 def problem(matcher: str) -> str:
-    """Why ``matcher`` can never match, or an empty string when it is usable."""
     if matcher.strip() in ("", "*") or is_plain(matcher):
         return ""
     return "" if _compile(matcher) is not None else "the matcher is not a valid regular expression"
 
 
 def matches(matcher: str, value: str) -> bool:
-    """Whether a hook with ``matcher`` runs for ``value`` (a tool name, a session source, ...)."""
     text = matcher.strip()
     if text in ("", "*"):
         return True

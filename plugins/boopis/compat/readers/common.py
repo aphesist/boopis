@@ -1,9 +1,3 @@
-"""What every reader shares: bounded file reads, JSON and frontmatter parsing, and diagnostics.
-
-One bad file never aborts a scan. A reader returns what it could read plus a ``Diagnostic`` for what
-it could not (docs/COMPAT.md section 12: a silent drop fails a fixture).
-"""
-
 from __future__ import annotations
 
 import json
@@ -19,13 +13,11 @@ from ..model.items import Diagnostic
 from ..model.jsonval import as_dict
 
 _log = get_logger("compat.readers")
-MAX_FILE_BYTES = 2 * 1024 * 1024  # a foreign file larger than this is a mistake or an attack
+MAX_FILE_BYTES = 2 * 1024 * 1024
 
 
 @dataclass(frozen=True, slots=True)
 class Text:
-    """A file's text, or why it has none."""
-
     text: str
     diagnostic: Diagnostic | None = None
     data: bytes = b""
@@ -49,7 +41,6 @@ def read_text(path: Path, *, limit: int = MAX_FILE_BYTES) -> Text:
 
 
 def parse_json(path: Path, *, limit: int = MAX_FILE_BYTES) -> tuple[dict[str, Any] | None, Text, list[Diagnostic]]:
-    """A JSON object from ``path``. ``None`` with a diagnostic when it is missing, unreadable or not an object."""
     loaded = read_text(path, limit=limit)
     if loaded.diagnostic is not None:
         return None, loaded, [] if loaded.diagnostic.code == "file_missing" else [loaded.diagnostic]
@@ -80,7 +71,6 @@ def _hermes_yaml() -> YamlLoad | None:
 
 
 def yaml_load(text: str, *, loader: YamlLoad | None = None) -> Any:
-    """Hermes's own YAML loader (``hermes_yaml``, on the public plugin API list). Raises ``YamlUnavailable``."""
     load = loader or _hermes_yaml()
     if load is None:
         raise YamlUnavailable("hermes_yaml is not importable, so YAML frontmatter cannot be parsed")
@@ -93,8 +83,6 @@ class YamlUnavailable(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class Document:
-    """A Markdown file split into its frontmatter and body."""
-
     meta: dict[str, Any]
     body: str
     has_frontmatter: bool
@@ -102,11 +90,6 @@ class Document:
 
 
 def split_frontmatter(text: str, path: str = "", *, loader: YamlLoad | None = None) -> Document:
-    """``---`` fenced YAML at the very start of ``text``, parsed with Hermes's loader.
-
-    No frontmatter is a valid document with empty metadata. A fence that does not close, or YAML that
-    does not parse or is not a mapping, leaves the metadata empty, keeps the body whole, and says why.
-    """
     norm = text.replace("\r\n", "\n").replace("\r", "\n")
     if not norm.startswith("---\n") and norm.rstrip() != "---":
         return Document({}, norm, False)
@@ -135,7 +118,6 @@ def split_frontmatter(text: str, path: str = "", *, loader: YamlLoad | None = No
 
 
 def _closing_fence(rest: str) -> int | None:
-    """Offset of the line that is exactly ``---`` (or ``...``), or None."""
     offset = 0
     for line in rest.split("\n"):
         if line.rstrip() in ("---", "..."):
@@ -145,10 +127,6 @@ def _closing_fence(rest: str) -> int | None:
 
 
 def emit_frontmatter(meta: dict[str, Any], body: str) -> str:
-    """The inverse of ``split_frontmatter``: ``meta`` as YAML in a fence, then the body.
-
-    Key order is kept (``sort_keys=False``), so parse, emit, parse is the identity on the metadata.
-    """
     if not meta:
         return body
     from hermes_yaml import safe_dump  # pyright: ignore[reportMissingImports]  # public plugin API
@@ -158,7 +136,6 @@ def emit_frontmatter(meta: dict[str, Any], body: str) -> str:
 
 
 def display_path(path: Path, root: Path) -> str:
-    """``path`` relative to ``root`` in POSIX form when inside it, else absolute. Used in ids and the UI."""
     try:
         return path.relative_to(root).as_posix()
     except ValueError:
@@ -178,7 +155,6 @@ def is_inside(path: Path, root: Path) -> bool:
 
 
 def list_markdown(directory: Path, *, recursive: bool, limit: int = 500) -> list[Path]:
-    """``*.md`` files in ``directory``, sorted, symlinks followed once, bounded. Missing directory: empty."""
     if not directory.is_dir():
         return []
     found = sorted(directory.rglob("*.md") if recursive else directory.glob("*.md"))

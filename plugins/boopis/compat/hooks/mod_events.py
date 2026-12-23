@@ -1,26 +1,3 @@
-"""Claude Code mods on Hermes's hooks: the second half of the one bridge (docs/COMPAT.md section 4, docs/MODS.md).
-
-The same Hermes callbacks that run a project's Claude Code hooks also deliver the mod events, so there is one place
-where a Hermes event becomes a Claude Code event:
-
-| Mod event                         | Hermes hook                                            |
-|-----------------------------------|--------------------------------------------------------|
-| ``session.start``                 | ``on_session_start`` (the mods load here, once)        |
-| ``session.end``                   | ``on_session_finalize``                                |
-| ``prompt.submit`` (``{drop}``)    | ``pre_llm_call``, a drop blocks the turn               |
-| ``turn.start``, ``turn.complete`` | ``pre_llm_call``, ``post_llm_call``                    |
-| ``tool.check``, ``tool.call``     | ``pre_tool_call``; ``tool.call`` again on the result   |
-| ``turn.step``                     | ``pre_api_request``: a model change is refused         |
-| ``command.run``                   | a registered slash command (``mods.service``)          |
-
-**What a mod may change.** It can observe everything, and tighten: ``tool.check`` answering ``deny`` or ``ask`` blocks
-or asks, in both modes. It cannot loosen: an ``allow`` is ignored, because the policy has already decided. Rewriting
-a tool call's input (``tool.call`` answering ``{input}``) is allowed only outside governed mode and only if
-``policy.check`` allows the rewritten call. In governed mode a mod observes tool calls and cannot rewrite them, and a
-``turn.step`` that asks for another model is refused, because only the plugin chooses models (AGENTS.md invariant 2).
-Every callback catches everything: an observer must never break the agent loop, and a mod that fails changes nothing.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -44,10 +21,7 @@ def _service() -> Any:
 
 
 class ModEvents(Core):
-    # ------------------------------------------------------------------ session
-
     def mod_on_session_start(self, session_id: str = "", model: str = "", **_: Any) -> None:
-        """Load the session's mods (once), then ``session.start``. A mod that cannot load says so in its log line."""
         try:
             if not session_id:
                 return
@@ -59,7 +33,7 @@ class ModEvents(Core):
             mods = discover(self.snapshot(session_id))
             if not mods:
                 return
-            if svc.load(session_id, mods):  # a mod that failed to load said so in its log line; the rest start
+            if svc.load(session_id, mods):
                 svc.dispatch(
                     session_id, "session.start", {"sessionId": session_id, "model": model, "surface": "desktop"}
                 )
@@ -84,10 +58,7 @@ class ModEvents(Core):
         except Exception:  # noqa: BLE001
             _log.debug("mod.log not delivered", exc_info=True)
 
-    # ------------------------------------------------------------------ prompts and turns
-
     def mod_pre_llm_call(self, session_id: str = "", user_message: Any = "", **kw: Any) -> dict[str, Any] | None:
-        """``prompt.submit`` (a mod may drop the prompt) and ``turn.start``."""
         try:
             svc = _service()
             if not svc.has(session_id):
@@ -124,8 +95,6 @@ class ModEvents(Core):
             _log.warning("mods: turn.complete failed", exc_info=True)
 
     def mod_pre_api_request(self, session_id: str = "", model: str = "", **kw: Any) -> None:
-        """``turn.step``. Hermes cannot change a request's model from this hook, and the plugin alone chooses models:
-        an answer that asks for one is refused, written to the ledger, and shown in the mod's log line."""
         try:
             svc = _service()
             if not svc.has(session_id):
@@ -137,12 +106,9 @@ class ModEvents(Core):
         except Exception:  # noqa: BLE001
             _log.warning("mods: turn.step failed", exc_info=True)
 
-    # ------------------------------------------------------------------ tools
-
     def mod_pre_tool_call(
         self, tool_name: str = "", args: Mapping[str, Any] | None = None, **kw: Any
     ) -> dict[str, Any] | None:
-        """``tool.check`` and ``tool.call``. A mod can deny or ask; it cannot allow what the policy did not."""
         session_id = as_str(kw.get("session_id"))
         try:
             svc = _service()
@@ -207,7 +173,6 @@ class ModEvents(Core):
     def mod_transform_tool_result(
         self, tool_name: str = "", args: Mapping[str, Any] | None = None, result: Any = None, **kw: Any
     ) -> None:
-        """``tool.call`` again, with the result, to observe. A mod never rewrites a result (nothing is fabricated)."""
         session_id = as_str(kw.get("session_id"))
         try:
             svc = _service()

@@ -1,14 +1,3 @@
-"""The unified model (docs/COMPAT.md section 2, docs/research/formats.md section 10).
-
-Every item carries its ``source`` (which tool, which scope, which file, which plugin), a
-``precedence`` key that orders it against others of its concept, and ``raw``: the whole parsed
-object it came from, so an unknown key survives a parse, model and re-emit round trip. ``raw`` is
-treated as immutable by convention.
-
-Only Claude Code is read in part 1, but nothing here is Claude-specific: the same types will hold
-Codex, Gemini, Cursor and Antigravity items.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -23,7 +12,6 @@ RuleMode = Literal["always", "glob", "model_decision", "manual"]
 Effect = Literal["allow", "ask", "deny"]
 Transport = Literal["stdio", "http", "sse", "ws", "sdk", "unknown"]
 
-#: Lower is stronger. ``ancestor`` and ``nested`` are memory-only scopes, ranked with the project.
 SCOPE_RANK: Mapping[str, int] = {
     "managed": 0,
     "cli": 1,
@@ -38,8 +26,6 @@ SCOPE_RANK: Mapping[str, int] = {
 
 @dataclass(frozen=True, slots=True)
 class Source:
-    """Where an item came from."""
-
     tool: str
     scope: Scope
     path: str = ""
@@ -54,8 +40,6 @@ class Source:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Item:
-    """What every concept has in common."""
-
     kind: ClassVar[str] = "item"
     source: Source
     precedence: tuple[int, ...] = ()
@@ -64,8 +48,6 @@ class Item:
 
 @dataclass(frozen=True, slots=True)
 class Diagnostic:
-    """A file that could not be read, or a feature that cannot be mapped. A bad file never aborts a scan."""
-
     level: Level
     code: str
     message: str
@@ -77,12 +59,10 @@ class Diagnostic:
 
 @dataclass(frozen=True, slots=True)
 class ImportRef:
-    """One ``@path`` import of a memory file and what became of it."""
-
     spec: str
-    path: str  # resolved, "" when it did not resolve
+    path: str
     status: Literal["loaded", "missing", "depth", "cycle", "outside", "unreadable", "too_large"]
-    text: str = ""  # the loaded text (already expanded recursively)
+    text: str = ""
     children: tuple[ImportRef, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
@@ -127,13 +107,13 @@ class Skill(Item):
     hooks: JsonObject = field(default_factory=dict)
     metadata: JsonObject = field(default_factory=dict)
     shell_injection: bool = False
-    ext: JsonObject = field(default_factory=dict)  # frontmatter keys this model does not name
+    ext: JsonObject = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Command(Item):
     kind: ClassVar[str] = "command"
-    name: str  # namespaced: frontend:component
+    name: str
     body: str = ""
     description: str = ""
     argument_hint: str = ""
@@ -145,8 +125,8 @@ class Command(Item):
     effort: str = ""
     context: str = ""
     agent: str = ""
-    shell_injection: bool = False  # the body has !`cmd` or a ```! fence
-    file_injection: bool = False  # the body has @path references
+    shell_injection: bool = False
+    file_injection: bool = False
     ext: JsonObject = field(default_factory=dict)
 
 
@@ -173,11 +153,9 @@ class Subagent(Item):
 
 @dataclass(frozen=True, slots=True)
 class HookHandler:
-    """One handler of a hook entry. ``raw`` keeps every key it was written with."""
-
-    type: str  # command | http | mcp_tool | prompt | agent
+    type: str
     command: str = ""
-    args: tuple[str, ...] | None = None  # exec form: command plus args, no shell
+    args: tuple[str, ...] | None = None
     url: str = ""
     timeout: float | None = None
     shell: str = ""
@@ -194,9 +172,9 @@ class Hook(Item):
     event: str
     matcher: str = ""
     handler: HookHandler
-    index: int = 0  # position within the source, so two identical hooks stay distinct
-    project_dir_relative: str = ""  # how the source path is shown in ids
-    plugin_root: str = ""  # CLAUDE_PLUGIN_ROOT for plugin hooks
+    index: int = 0
+    project_dir_relative: str = ""
+    plugin_root: str = ""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -226,8 +204,6 @@ class McpServer(Item):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Settings(Item):
-    """One settings file (managed, user, project or local), its modelled keys in typed form."""
-
     kind: ClassVar[str] = "settings"
     permissions: tuple[PermissionRule, ...] = ()
     default_mode: str = ""
@@ -250,22 +226,22 @@ class Plugin(Item):
     root: str
     version: str = ""
     description: str = ""
-    manifest_path: str = ""  # "" when the plugin has no manifest
+    manifest_path: str = ""
     skills: tuple[Skill, ...] = ()
     commands: tuple[Command, ...] = ()
     agents: tuple[Subagent, ...] = ()
     hooks: tuple[Hook, ...] = ()
     mcp_servers: tuple[McpServer, ...] = ()
     user_config: JsonObject = field(default_factory=dict)
-    unsupported_components: tuple[str, ...] = ()  # lsp, output styles, monitors, themes, bin/, ...
+    unsupported_components: tuple[str, ...] = ()
     slug: str = ""
 
 
 @dataclass(frozen=True, slots=True)
 class MarketplaceEntry:
     name: str
-    source: Any  # a relative path string, or the typed source object as written
-    source_type: str  # relative | github | url | git-subdir | npm | archive | command | unknown
+    source: Any
+    source_type: str
     strict: bool = True
     version: str = ""
     description: str = ""
@@ -278,5 +254,5 @@ class Marketplace(Item):
     name: str
     owner: JsonObject = field(default_factory=dict)
     plugins: tuple[MarketplaceEntry, ...] = ()
-    plugin_root: str = ""  # metadata.pluginRoot
+    plugin_root: str = ""
     description: str = ""
