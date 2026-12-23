@@ -483,6 +483,21 @@ def set_enabled(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | No
     return {"receipt": receipt}
 
 
+def _check_kept(source: Path, wanted: object, item_id: str) -> None:
+    if not isinstance(wanted, str) or not wanted:
+        raise StoreError("hx.store.no_previous", "the earlier version cannot be checked", data={"item_id": item_id})
+    if tree_hash(source) == wanted:
+        return
+    for cache in [p for p in source.rglob("__pycache__") if p.is_dir()]:
+        _rm(cache)
+    if tree_hash(source) != wanted:
+        raise StoreError(
+            "hx.store.no_previous",
+            "the earlier version's files have changed since they were installed",
+            data={"item_id": item_id},
+        )
+
+
 def rollback(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None = None) -> dict[str, Any]:
     items, entry = _installed(rt, params)
     prev = entry.get("previous")
@@ -507,12 +522,7 @@ def rollback(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None 
         kept.replace(source)
         swap.replace(kept)
         undo.add(lambda: (kept.replace(swap), source.replace(kept), swap.replace(source)))
-        if tree_hash(source) != prev["receipt"].get("tree_sha256"):
-            raise StoreError(
-                "hx.store.no_previous",
-                "the earlier version's files are not the ones you approved",
-                data={"item_id": params["item_id"]},
-            )
+        _check_kept(source, prev["receipt"].get("tree_sha256"), str(params["item_id"]))
         lock, lock_prev, lock_swap = dest / "lock.json", dest / "lock.prev.json", dest / "lock.swap"
         lock.replace(lock_swap)
         lock_prev.replace(lock)

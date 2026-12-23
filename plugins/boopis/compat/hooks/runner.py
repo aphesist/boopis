@@ -31,6 +31,7 @@ class HookEnv:
 
 def child_env(hook: Hook, env: HookEnv) -> dict[str, str]:
     extra: dict[str, str] = dict(env.extra)
+    extra.setdefault("PYTHONDONTWRITEBYTECODE", "1")
     extra["CLAUDE_PROJECT_DIR"] = str(env.project_dir)
     if hook.plugin_root:
         extra["CLAUDE_PLUGIN_ROOT"] = hook.plugin_root

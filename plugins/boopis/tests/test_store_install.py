@@ -308,7 +308,7 @@ def test_update_keeps_one_version_back_drops_trust_and_rollback_gives_it_back(
     assert (dest / "source" / "hooks" / "lint.sh").read_text() == "echo two\n"
 
 
-@pytest.mark.parametrize("damage", ["an edit", "a new file", "no record of its hash"])
+@pytest.mark.parametrize("damage", ["an edit", "a new file", "no record of its hash", "an edit beside a cache"])
 def test_rollback_refuses_a_kept_version_that_is_not_the_one_that_was_approved(
     rt: Runtime, tmp_path: Path, enabler: FakeEnabler, damage: str
 ) -> None:
@@ -321,6 +321,9 @@ def test_rollback_refuses_a_kept_version_that_is_not_the_one_that_was_approved(
     kept = dest / "source.prev" / "hooks"
     if damage == "an edit":
         (kept / "lint.sh").write_text("echo other\n")
+    elif damage == "an edit beside a cache":
+        (kept / "lint.sh").write_text("echo other\\n")
+        (kept / "__pycache__").mkdir()
     elif damage == "a new file":
         (kept / "more.sh").write_text("echo more\n")
     else:
@@ -330,10 +333,26 @@ def test_rollback_refuses_a_kept_version_that_is_not_the_one_that_was_approved(
     before = {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()}
     with pytest.raises(StoreError) as caught:
         install.rollback(rt, {"item_id": ITEM}, enabler=enabler)
-    assert str(caught.value) == "hx.store.no_previous: the earlier version's files are not the ones you approved"
+    changed = "the earlier version's files have changed since they were installed"
+    why = "the earlier version cannot be checked" if damage == "no record of its hash" else changed
+    assert str(caught.value) == f"hx.store.no_previous: {why}"
     assert {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()} == before
     assert records.load_items(rt.home)[ITEM]["receipt"]["pinned"]["value"] == "b2" * 20
     assert hook_states(rt, project) == ["disabled"]
+
+
+def test_rollback_clears_what_python_left_behind_and_goes_back(
+    rt: Runtime, tmp_path: Path, enabler: FakeEnabler
+) -> None:
+    v1 = stage(tmp_path, "v1", "echo one\n")
+    install_it(rt, v1, enabler)
+    install_it(rt, stage(tmp_path, "v2", "echo two\n"), enabler, pinned=commit_pin("b2" * 20))
+    cache = where(rt)[0] / "source.prev" / "hooks" / "__pycache__"
+    cache.mkdir()
+    (cache / "x.cpython-311.pyc").write_bytes(b"other code")
+    install.rollback(rt, {"item_id": ITEM}, enabler=enabler)
+    source = where(rt)[0] / "source"
+    assert not list(source.rglob("__pycache__")) and tree_hash(source) == tree_hash(v1)
 
 
 def test_rollback_with_nothing_kept_and_for_nothing_installed(

@@ -1208,3 +1208,12 @@ def test_a_stop_guard_that_ran_and_failed_still_continues(write: Write, env: Any
     setup(write, env, {"Stop": [{"command": "exit 1", "onFailure": "block"}]})
     end_of_turn(make_bridge(ctx, env))
     assert len(ctx.injected) == 1
+
+
+def test_a_python_hook_leaves_no_compiled_files_in_what_was_approved(write: Write, env: Any, project: Path) -> None:
+    write("hooks/helper.py", "x = 1\n")
+    write("hooks/a.py", "import helper\n")
+    setup(write, env, {"PreToolUse": [{"command": "python3 hooks/a.py", "onFailure": "block"}]})
+    bridge = make_bridge(RecordingCtx(), env)
+    assert bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE) is None
+    assert not (project / "hooks" / "__pycache__").exists()
