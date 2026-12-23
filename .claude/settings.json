@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.local)",
+      "Read(.env.*.local)",
+      "Read(.env.production)",
+      "Read(*.pem)",
+      "Read(*.p12)",
+      "Read(*.p8)",
+      "Read(.netrc)",
+      "Read(.pypirc)",
+      "Read(auth.json)",
+      "Read(.credentials.json)",
+      "Read(client-token)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.netrc)",
+      "Read(~/.config/gh/hosts.yml)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.codex/auth.json)",
+      "Read(~/.hermes/.env)",
+      "Read(~/.hermes/auth.json)",
+      "Read(~/.local/share/dev.aphesist.boopis/**/.env)",
+      "Read(~/.local/share/dev.aphesist.boopis/**/auth.json)",
+      "Read(~/.local/share/dev.aphesist.boopis/**/client-token)",
+      "Read(~/.local/share/dev.aphesist.boopis/secrets/**)",
+
+      "Bash(git * --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git checkout .)",
+      "Bash(git restore .)",
+      "Bash(git restore * .)",
+      "Bash(git restore ./)",
+      "Bash(git restore * ./)",
+      "Bash(git restore . *)",
+      "Bash(git restore *:/*)",
+      "Bash(git restore *:(*)",
+      "Bash(git restore */)",
+      "Bash(git restore *--pathspec-from-file*)",
+      "Bash(git restore *'*)",
+      "Bash(git restore *\"*)",
+      "Bash(git restore *\\\\**)",
+      "Bash(git clean *)",
+      "Bash(git stash drop*)",
+      "Bash(git stash clear*)",
+      "Bash(git branch -D *)",
+      "Bash(git worktree remove --force *)",
+      "Bash(git worktree remove -f *)",
+      "Bash(git filter-branch*)",
+      "Bash(git filter-repo*)",
+
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git push --force*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * +*)",
+      "Bash(git push -d *)",
+      "Bash(git push --delete *)",
+      "Bash(git push * --delete*)",
+      "Bash(git push * :w*)",
+      "Bash(git push * :refs*)",
+      "Bash(git push * :notes*)",
+      "Bash(git push *--mirror*)",
+      "Bash(git push *--all*)",
+      "Bash(git push * main)",
+      "Bash(git push * develop)",
+      "Bash(git push *:main*)",
+      "Bash(git push *:develop*)",
+      "Bash(git push *refs/heads/main*)",
+      "Bash(git push *refs/heads/develop*)",
+      "Bash(git push *--tags*)",
+      "Bash(git push *--follow-tags*)",
+      "Bash(git push *refs/tags/*)",
+      "Bash(git push * v*.*)",
+      "Bash(git push *:v*.*)",
+      "Bash(git tag v*)",
+      "Bash(git tag -a *)",
+      "Bash(git tag -s *)",
+      "Bash(git tag -m *)",
+      "Bash(git tag -am *)",
+      "Bash(git tag -f*)",
+      "Bash(git tag * -f*)",
+      "Bash(git tag *--force*)",
+      "Bash(git tag -d *)",
+      "Bash(git tag *--delete*)",
+
+      "Bash(gh pr create*)",
+      "Bash(gh pr merge*)",
+      "Bash(gh release create*)",
+      "Bash(gh release edit*)",
+      "Bash(gh release upload*)",
+      "Bash(gh release delete*)",
+      "Bash(gh workflow run release*release=*)",
+      "Bash(gh api *release.yml/dispatches*release]*)",
+      "Bash(gh api *DELETE*)",
+      "Bash(gh api *PUT*merge*)",
+      "Bash(gh api *POST*/pulls*)",
+      "Bash(gh api *POST*/merges*)",
+      "Bash(gh api *POST*/releases*)",
+      "Bash(gh api *POST*/git/refs*)",
+      "Bash(gh api *PATCH*/git/refs*)",
+      "mcp__github__create_pull_request",
+      "mcp__github__merge_pull_request",
+      "Bash(cargo publish*)",
+      "Bash(npm publish*)",
+      "Bash(pnpm publish*)",
+
+      "Bash(git commit *--no-verify*)",
+      "Bash(git commit -n *)",
+      "Bash(git config *hooksPath*)",
+      "Bash(git -c *hooksPath*)",
+      "Bash(node scripts/check-structure.mjs --init*)",
+      "Bash(node scripts/check-q1.mjs *--init*)",
+      "Bash(pkill *)",
+      "Bash(killall *)",
+      "Bash(kill 1)",
+      "Bash(kill * 1)",
+      "Bash(kill * -1)",
+
+      "Edit(/.claude/settings*.json)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.githooks/**)",
+      "Edit(/scripts/check.sh)",
+      "Edit(/scripts/check-commit-identity.sh)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/on-start.sh"],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/on-stop.sh"],
+            "timeout": 400
+          }
+        ]
+      }
+    ]
+  }
+}
