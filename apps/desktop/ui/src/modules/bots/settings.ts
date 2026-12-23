@@ -5,7 +5,8 @@
    sheet; its sections, their order, their content and their words are what 7a+ and the copy pass left (rule 6). ↑ ↓ move between the
    section heads, Enter or Space folds or opens one, Home and End jump; Esc goes back to the conversation (the shell; the sheet stays
    open); mod+I or the close button closes it. */
-import { emit } from '../../core/bus';
+import { emit, on } from '../../core/bus';
+import { setState, state } from '../../core/state';
 import { cap1, el, frag, reduced } from '../../core/dom';
 import { keepPlace, kit, modelMark } from '@boopis/ui';
 import type { KeepPlace, RowOpts } from '@boopis/ui';
@@ -199,6 +200,8 @@ export function openSettings(id: string | null, focusSection?: string | null, op
   if (S.view !== 'bot' || S.sel !== b.id) openBot(b.id);
   if (!S.sheetOpen) S.sheetReturn = document.activeElement;
   S.sheetOpen = true; S.sheetFor = b.id;
+  if (state.right === 'open') { tookPane = true; setState({ right: 'closed' }); }
+  watchPane();
   const sh = S.sheet; sh.textContent = ''; sh.hidden = false;
   showScrim(true);
   emitInset();
@@ -284,9 +287,16 @@ export function openSettings(id: string | null, focusSection?: string | null, op
   checkClips();
   focusOpen(sh, body, heads, focusSection ?? null, !!opts?.keepFocus);
 }
+let tookPane = false, watchingPane = false;
+function watchPane(): void {
+  if (watchingPane) return;
+  watchingPane = true;
+  on('hx:state', () => { if (S.sheetOpen && state.right === 'open') { tookPane = false; closeSettings(); } });
+}
 export function closeSettings(instant?: boolean): void {
   if (!S.sheet || !S.sheetOpen) return;
-  S.sheetOpen = false; place?.disconnect(); place = null;
+  S.sheetOpen = false;
+  if (tookPane) { tookPane = false; setState({ right: 'open' }); } place?.disconnect(); place = null;
   S.sheet.classList.remove('is-open');
   showScrim(false, instant);
   emit('hx:view-inset', { source: 'bots', tab: 'bots', right: 0 });

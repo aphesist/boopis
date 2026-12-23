@@ -12,7 +12,7 @@ describe('cron in plain words', () => {
     expect(cronValid('0 9 * * 1-5')).toBe(true);
     expect(cronValid('')).toBe(true);
   });
-  it('a valid but unusual schedule is shown as custom', () => { expect(cronWords('5 4 1 * *')).toBe('custom: 5 4 1 * *'); });
+  it('a valid but unusual schedule is shown as custom', () => { expect(cronWords('5 4 1 6 *')).toBe('custom: 5 4 1 6 *'); });
 });
 
 describe('a schedule as Hermes keeps it', () => {

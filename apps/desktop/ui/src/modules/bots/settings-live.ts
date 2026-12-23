@@ -15,6 +15,7 @@ import type { Bot, BotConfig, BotsAdmin, BotPatch, RoutineDraft, BotCapability }
 import { BOOPIS_ID } from '../../data';
 import { cronValid, scheduleWords } from './cron';
 import { deliveryParts } from '../../data/delivery';
+import { skillWords, toolsetWords } from '../../data/capability-words';
 import { openGroup } from './group-room';
 import { bot, S } from './model';
 import { checkClips } from './clips';
@@ -35,8 +36,8 @@ const count = (n: number, one: string, many: string): string => n + ' ' + (n ===
 export function inventoryLine(label: string, one: string, many: string, list: readonly BotCapability[] | null, note: string | undefined): string {
   if (list === null) return label + ': unknown' + (note ? '. ' + note : '');
   if (!list.length) return label + ': none';
-  const names = on(list).map((c) => c.label || c.name);
-  return label + ': ' + count(names.length, one, many) + ' on' + (names.length < list.length ? ' of ' + list.length : '') + (names.length && names.length <= 6 ? ' (' + names.join(', ') + ')' : '');
+  const names = on(list).map((c) => (one === 'skill' ? skillWords(c.name, c.label) : c.label || c.name));
+  return label + ': ' + (names.length < list.length ? names.length + ' of ' + list.length + ' on' : count(names.length, one, many) + ' on') + (names.length && names.length <= 6 ? ' (' + names.join(', ') + ')' : '');
 }
 
 
@@ -134,28 +135,34 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
     if (undo) { pend.add.splice(Number(undo.dataset['routineUndo']), 1); paintRoutines(); paintDirty(); }
   });
   const CRON_HINT = 'Minute, hour, day, month, weekday.';
+  const when = el('p', { class: 'k7-pane__note bt-sheet__hint', role: 'status' });
+  const sayWhen = (): void => { const v = cronIn.value.trim(); when.textContent = !v ? 'Choose when it runs.' : cronValid(v) ? cap1(scheduleWords(v)) + '.' : 'That is not a schedule yet.'; };
   const promptF = fieldOf({ id: k('routine-prompt'), kind: 'multiline', rows: 2, label: 'What should it do?', placeholder: 'Tell me what changed since yesterday', value: '' });
   const presets = presetChips('Schedule', null, false);
   const cronF = fieldOf({ id: k('routine-cron'), label: 'Cron', mono: true, value: '', placeholder: '0 9 * * 1-5', hint: CRON_HINT });
+  const ownWay = kitEl(kit.html.disclosure({ summary: 'Another schedule', after: '<div data-own-cron></div>' }));
+  ownWay.querySelector('[data-own-cron]')?.replaceWith(cronF);
   const cronIn = inputOf(cronF), cronHint = cronF.querySelector('.k7-field__hint') as HTMLElement, promptIn = inputOf(promptF);
   const cronBad = (bad: boolean, words?: string): void => { cronF.toggleAttribute('data-error', bad); if (bad) cronIn.setAttribute('aria-invalid', 'true'); else cronIn.removeAttribute('aria-invalid'); if (words !== undefined) cronHint.textContent = words; };
-  presets.addEventListener('bt:preset', (e) => { cronIn.value = (e as CustomEvent<string>).detail; cronBad(false, cap1(scheduleWords(cronIn.value))); });
-  cronIn.addEventListener('input', () => { cronBad(!cronValid(cronIn.value), cronIn.value.trim() ? cap1(scheduleWords(cronIn.value)) : CRON_HINT); paintPresets(presets, cronIn.value); });
+  presets.addEventListener('bt:preset', (e) => { cronIn.value = (e as CustomEvent<string>).detail; cronBad(false); sayWhen(); });
+  cronIn.addEventListener('input', () => { cronBad(!cronValid(cronIn.value)); sayWhen(); paintPresets(presets, cronIn.value); });
+  sayWhen();
   const addRow = kitEl('<div class="bt-add-row">' + kit.html.button({ label: 'Add routine', variant: 'tint', size: 28, disabled: !jobsKnown, attrs: { 'data-routine-add': '' } }) + '</div>');
   addRow.querySelector('[data-routine-add]')?.addEventListener('click', () => {
     const prompt = promptIn.value.trim(), schedule = cronIn.value.trim();
     if (!prompt) { promptIn.setAttribute('aria-invalid', 'true'); promptIn.focus(); return; }
-    if (!schedule || !cronValid(schedule) || schedule.split(/\s+/).length !== 5) { cronBad(true, 'A routine needs five fields: minute hour day month weekday.'); cronIn.focus(); return; }
+    if (!schedule) { sayWhen(); presets.querySelector<HTMLElement>('[data-kit~="Chip"]')?.focus(); return; }
+    if (!cronValid(schedule) || schedule.split(/\s+/).length !== 5) { cronBad(true, 'A routine needs five fields: minute hour day month weekday.'); cronIn.focus(); return; }
     promptIn.removeAttribute('aria-invalid');
     pend.add.push({ name: prompt.replace(/\s+/g, ' ').slice(0, 40), prompt, schedule });
-    promptIn.value = ''; cronIn.value = ''; cronBad(false, CRON_HINT); paintPresets(presets, null);
+    promptIn.value = ''; cronIn.value = ''; cronBad(false, CRON_HINT); sayWhen(); paintPresets(presets, null);
     paintRoutines(); paintDirty();
   });
 
   /* ───────── what boopis keeps for it: its own store, saved at once ───────── */
   const c = b.cfg;
   const ownErr = errorOf();
-  const own = (p: Partial<Pick<BotConfig, 'gov' | 'cap' | 'workspace'>>, then?: () => void, undo?: () => void): void => {
+  const own = (p: Partial<Pick<BotConfig, 'gov' | 'cap'>>, then?: () => void, undo?: () => void): void => {
     sayError(ownErr, null);
     admin.saveOwn(b.id, { cfg: p }).then(() => { if (p.gov) c.gov = p.gov; then?.(); }).catch((e: unknown) => { undo?.(); sayError(ownErr, 'boopis did not save it: ' + sentence(e)); });
   };
@@ -167,18 +174,16 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
   capIn.classList.add('bt-cap');
   let capTimer = 0;
   capIn.addEventListener('input', () => { const v = capIn.value.trim(); window.clearTimeout(capTimer); capTimer = window.setTimeout(() => { if (v === '' || /^\d{1,4}(\.\d{1,4})?$/.test(v)) own({ cap: v }); }, 500); });   /* empty: no cap */
-  const ws = segFieldOf(k('ws'), 'Workspace', [{ value: 'worktree', label: 'Worktree' }, { value: 'sandbox', label: 'Sandbox' }], c.workspace);
-  ws.addEventListener('ui:change', (e) => { own({ workspace: (e as CustomEvent<{ value: string }>).detail.value as BotConfig['workspace'] }); });
 
   /* ───────── what it has: skills and servers read only; its toolsets switch here (ADR-0048), and its project folder (ADR-0049) ───────── */
   const caps = el('div', { class: 'bt-caps' }, [
     hintOf(inventoryLine('Skills', 'skill', 'skills', info.skills, info.notes.detail)),
-    hintOf(inventoryLine('MCP servers', 'server', 'servers', info.mcpServers, info.notes.detail))
+    hintOf(inventoryLine('Connectors', 'connector', 'connectors', info.mcpServers, info.notes.detail))
   ]);
   const toolErr = errorOf();
   const tools = info.toolsets === null
-    ? hintOf(inventoryLine('Toolsets', 'toolset', 'toolsets', info.toolsets, info.notes.detail))
-    : cardOf(info.toolsets.map((t) => ({ label: t.label || t.name, control: switchHTML('ts-' + t.name, t.label || t.name, t.enabled) })), { 'aria-label': 'Toolsets' });
+    ? hintOf(inventoryLine('Tools', 'tool', 'tools', info.toolsets, info.notes.detail))
+    : cardOf(info.toolsets.map((t) => ({ label: toolsetWords(t.name, t.label), control: switchHTML('ts-' + t.name, toolsetWords(t.name, t.label), t.enabled) })), { 'aria-label': 'Tools' });
   tools.addEventListener('ui:change', (e) => {
     const sw = (e.target as Element).closest<HTMLElement>('[data-switch^="ts-"]'); if (!sw) return;
     const name = (sw.dataset['switch'] ?? '').slice(3), v = !!(e as CustomEvent<{ value: boolean }>).detail.value;
@@ -212,10 +217,10 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
     ...[computerSection(b)].filter((s): s is HTMLElement => !!s),
     sectionOf('role', 'Role and instructions', null, [roleF, instrF]),
     modelSec,
-    sectionOf('schedule', 'Schedule', jobsMeta, [hintOf('What it does without being asked.'), routines, routineErr, promptF, presets, cronF, addRow]),
+    sectionOf('schedule', 'Schedule', jobsMeta, [hintOf('What it does without being asked.'), routines, routineErr, promptF, presets, when, ownWay, addRow]),
     sectionOf('capabilities', 'What it can use', null, [hintOf('Changes apply from its next session.'), caps, tools, toolErr, project]),
     approvalsOf(b),
-    sectionOf('rules', 'Limits and workspace', null, [hintOf('The workspace choice doesn’t apply yet.'), gov, capCard, ws, ownErr, runLimitRow(b)])
+    sectionOf('rules', 'Limits', null, [gov, capCard, ownErr, runLimitRow(b)])
   );
   paintRoutines();
   const heads = wireSectionKeys(body);
@@ -252,12 +257,13 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
     const err = review.querySelector<HTMLElement>('[data-review-error]') as HTMLElement;
     keep.addEventListener('click', () => { review.hidden = true; });
     save.addEventListener('click', () => {
-      save.disabled = true; keep.disabled = true; sayError(err, null);
+      if (save.getAttribute('aria-disabled') === 'true') return;
+      kit.setBusy(save, true); keep.disabled = true; sayError(err, null);
       admin.save(b.id, patch(), confirmModel || ask ? { confirmModel: true } : {})
         .then(() => { kit.notify('Saved ' + b.name); if (live()) openSettings(b.id, null, { keepFocus: true }); refreshPresence(); })
         .catch((e: unknown) => {
           if (e instanceof NeedsConfirmation) { showReview(false, e.message); return; }
-          save.disabled = false; keep.disabled = false; sayError(err, sentence(e));
+          kit.setBusy(save, false); keep.disabled = false; sayError(err, sentence(e));
           if (live() && /The rest was saved/.test(sentence(e))) { updateRow(b.id); refreshPresence(); }
         });
     });

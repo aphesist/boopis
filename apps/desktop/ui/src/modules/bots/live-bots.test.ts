@@ -122,7 +122,7 @@ describe('a live bot’s room shows what Hermes reports and nothing it made up',
     const g = library();
     expect(g).toContain('review billing');
     expect(q('#hx-right-bots [data-settings="role"]').textContent).toContain('1 on of 2');
-    expect(g).toContain('Toolsets');
+    expect(g).toContain('Tools');
   });
   it('says its model on the composer\'s line (board 11: the provider\'s mark and the model\'s short name)', () => {
     expect(q('.k7-composer__item[data-line="model"]').textContent?.toLowerCase()).toContain('fake a');
@@ -472,8 +472,8 @@ describe('the settings sheet edits the profile and shows each file’s diff firs
   });
   it('lists what it has as Hermes reports it, read only', () => {
     const t = q('.bt-caps').textContent ?? '';
-    expect(t).toContain('Skills: 1 skill on of 2 (git)');
-    expect(t).toContain('MCP servers: none');
+    expect(t).toContain('Skills: 1 of 2 on (Git)');
+    expect(t).toContain('Connectors: none');
   });
 });
 

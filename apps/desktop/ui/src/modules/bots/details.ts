@@ -36,7 +36,7 @@ function libraryHTML(b: Bot): string {
   return (sessions.length
     ? '<h3 class="k7-pane__sec">Recent sessions</h3>' + kit.html.card({ variant: 'pane', rows: sessions.map((x) => ({ label: x.title || 'Untitled session', value: x.when, action: 'opens the session', attrs: { 'data-session': x.id } })) })
     : '<p class="k7-pane__none">' + esc(info.sessions === null ? info.notes.sessions ?? 'Its sessions could not be read.' : b.name + ' has not run a session yet.') + '</p>') +
-    '<h3 class="k7-pane__sec">It can use</h3>' + kit.html.card({ variant: 'pane', rows: [{ label: 'Skills', value: on(info.skills), action: 'opens its settings', attrs: { 'data-settings': 'role' } }, { label: 'Toolsets', value: on(info.toolsets), action: 'opens its settings', attrs: { 'data-settings': 'role' } }] });
+    '<h3 class="k7-pane__sec">It can use</h3>' + kit.html.card({ variant: 'pane', rows: [{ label: 'Skills', value: on(info.skills), action: 'opens its settings', attrs: { 'data-settings': 'role' } }, { label: 'Tools', value: on(info.toolsets), action: 'opens its settings', attrs: { 'data-settings': 'role' } }] });
 }
 /** what the bot is for, its description (the profile's own), at the top of either tab, always (row rule K02 shows it in the row only
     until its first reply; the pane and the settings keep it) */
@@ -63,7 +63,8 @@ function tabHTML(b: Bot): string {
   const work = [
     ...(model ? [{ label: 'Model', valueHTML: markHTML(model, { size: 14, label: false }) + esc(modelMark.short(model) || model), value: modelMark.short(model) || model, action: 'opens its settings', attrs: { 'data-settings': 'model' } }] : []),
     ...(spent ? [{ label: 'Spend', value: cap ? spent + ' of ' + cap : spent, mono: true, action: 'opens its settings', attrs: { 'data-settings': 'model' } }] : []),
-    { label: 'Workspace', value: b.cfg.workspace + (where ? ' ' + base(where) : ''), mono: true, action: 'opens its settings', attrs: { 'data-settings': 'workspace' } }
+    ...(b.info ? (where ? [{ label: 'Workspace', value: base(where), mono: true, action: 'opens its settings', attrs: { 'data-settings': 'capabilities' } }] : [])
+      : [{ label: 'Workspace', value: b.cfg.workspace + (where ? ' ' + base(where) : ''), mono: true, action: 'opens its settings', attrs: { 'data-settings': 'workspace' } }])
   ];
   return upcoming + computerRows(b) + '<h3 class="k7-pane__sec">Work</h3>' + kit.html.card({ variant: 'pane', rows: work });
 }

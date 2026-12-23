@@ -15,8 +15,9 @@ export function cronWords(c: string | undefined): string {
     if (dow === '*') return 'every day at ' + time;
     if (dow === '1-5') return 'weekdays at ' + time;
     if (dow === '0,6' || dow === '6,0') return 'weekends at ' + time;
-    if (/^[0-6]$/.test(dow)) return DAYS[+dow] + 's at ' + time;
+    if (/^[0-6](,[0-6])*$/.test(dow)) return dow.split(',').map((d) => DAYS[+d] + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + ' at ' + time;
   }
+  if (/^\d+$/.test(mi) && /^\d+$/.test(h) && /^\d+$/.test(dom) && mon === '*' && dow === '*') return 'day ' + dom + ' of every month at ' + hh(h) + ':' + hh(mi);
   return 'custom: ' + t;
 }
 export const cronValid = (c: string | undefined): boolean => !/^not a/.test(cronWords(c));
