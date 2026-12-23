@@ -117,10 +117,20 @@ def _segments(command: str) -> list[list[str]]:
     return [s for s in segments if s]
 
 
-def executed_paths(command: str, *, depth: int = 0) -> list[str]:
+@dataclass(frozen=True, slots=True)
+class _Executed:
+    path: str
+    by_interpreter: bool = False
+
+
+def executed_paths(command: str) -> list[str]:
+    return [e.path for e in _executed(command)]
+
+
+def _executed(command: str, *, depth: int = 0) -> list[_Executed]:
     interpreters = set(limit("script_interpreters"))
     wrappers = set(limit("script_wrappers"))
-    found: list[str] = []
+    found: list[_Executed] = []
     for words in _segments(command):
         i = 0
         while i < len(words) and (
@@ -133,13 +143,13 @@ def executed_paths(command: str, *, depth: int = 0) -> list[str]:
             continue
         program, rest = words[i], words[i + 1 :]
         if "/" in program or program.startswith("."):
-            found.append(program)
+            found.append(_Executed(program))
         if os.path.basename(program) in interpreters:
-            _interpreter_args(rest, found, depth)
+            _interpreter_args(os.path.basename(program), rest, found, depth)
     return found
 
 
-def _interpreter_args(rest: list[str], found: list[str], depth: int) -> None:
+def _interpreter_args(name: str, rest: list[str], found: list[_Executed], depth: int) -> None:
     j = 0
     while j < len(rest):
         arg = rest[j]
@@ -147,32 +157,37 @@ def _interpreter_args(rest: list[str], found: list[str], depth: int) -> None:
             return
         if arg.startswith("-") and arg.lstrip("-") and set(arg.lstrip("-")) <= set("lcxeuo"):
             if "c" in arg and j + 1 < len(rest) and depth < 3:
-                found.extend(executed_paths(rest[j + 1], depth=depth + 1))
+                found.extend(_executed(rest[j + 1], depth=depth + 1))
                 return
             j += 1
             continue
         if arg.startswith("-"):
             j += 1
             continue
-        found.append(arg)
+        subcommand = name in limit("script_subcommand_interpreters") and "/" not in arg
+        found.append(_Executed(arg, by_interpreter=not subcommand))
         return
 
 
 def script_files(command: str, args: Sequence[str] | None, project_dir: Path, plugin_root: str = "") -> dict[str, str]:
-    tokens = [command, *args] if args is not None else executed_paths(command)
-    if args is not None:
-        interpreters = set(limit("script_interpreters"))
-        tokens = [command]
-        if os.path.basename(command) in interpreters:
-            _interpreter_args(list(args), tokens, 0)
+    if args is None:
+        executed = _executed(command)
+    else:
+        executed = [_Executed(command)]
+        if os.path.basename(command) in limit("script_interpreters"):
+            _interpreter_args(os.path.basename(command), list(args), executed, 0)
     roots = [real(project_dir)] + ([real(plugin_root)] if plugin_root else [])
     found: dict[str, str] = {}
-    for token in tokens:
-        expanded = _expand(token, project_dir, plugin_root)
+    for run in executed:
+        expanded = _expand(run.path, project_dir, plugin_root)
         candidate = Path(expanded) if os.path.isabs(expanded) else project_dir / expanded
         path = real(candidate)
-        if os.path.exists(path) and not os.path.isdir(path) and any(is_inside(path, r) for r in roots):
+        if not os.path.exists(path) or not any(is_inside(path, r) for r in roots):
+            continue
+        if not os.path.isdir(path):
             found[str(path)] = _script_hash(path)
+        elif run.by_interpreter:
+            raise UncheckableScript(f"{path.name} is a folder and cannot be checked for changes")
     return dict(sorted(found.items()))
 
 

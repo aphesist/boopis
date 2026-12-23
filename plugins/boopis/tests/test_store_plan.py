@@ -120,6 +120,29 @@ def test_editing_a_hook_script_changes_the_plan_even_when_the_command_does_not(r
     assert one["plugin_hash"] != two["plugin_hash"]
 
 
+def test_a_hook_script_that_cannot_be_read_is_refused_with_its_name(
+    rt: Runtime, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = plugin_files(hooks=command_hook('sh "${CLAUDE_PLUGIN_ROOT}/hooks/lint.sh"'))
+    root = write_tree(tmp_path / "s", {**files, "hooks/lint.sh": "echo one\n"})
+    params = prepare_params(root)
+    real_open = os.open
+    closed: list[bool] = []
+
+    def open_unless_closed(path: Any, *args: Any, **kwargs: Any) -> int:
+        if closed and Path(os.fsdecode(path)).name == "lint.sh":
+            raise PermissionError(13, "Permission denied")
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", open_unless_closed)
+    planner.build(rt, params)
+    closed.append(True)
+    with pytest.raises(StoreError) as caught:
+        planner.build(rt, params)
+    assert caught.value.code == "hx.store.invalid_manifest"
+    assert str(caught.value) == "hx.store.invalid_manifest: lint.sh cannot be read to check it for changes"
+
+
 def test_a_skill_package_lists_its_skills_scripts_and_what_it_leaves_out(rt: Runtime, tmp_path: Path) -> None:
     files = {
         "SKILL.md": skill("Root Skill", "The root one"),

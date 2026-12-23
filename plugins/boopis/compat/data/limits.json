@@ -51,6 +51,12 @@
     "source",
     "."
   ],
+  "script_subcommand_interpreters": [
+    "uv",
+    "npx",
+    "deno",
+    "bun"
+  ],
   "script_wrappers": [
     "env",
     "exec",

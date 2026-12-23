@@ -198,6 +198,26 @@ def test_a_script_swapped_for_a_pipe_after_it_was_looked_at_does_not_hold_the_ch
     assert said == ["a.sh cannot be read to check it for changes"]
 
 
+@pytest.mark.parametrize("command", ["python3 hooks/pkg", "node hooks/pkg", "python3 -u hooks/pkg/", "bun hooks/pkg"])
+def test_a_folder_given_to_an_interpreter_is_refused(command: str, project: Path, write: Write) -> None:
+    write("hooks/pkg/__main__.py", "print(1)\n")
+    with pytest.raises(UncheckableScript, match=r"^pkg is a folder and cannot be checked for changes$"):
+        script_files(command, None, project)
+    program, *args = command.split()
+    with pytest.raises(UncheckableScript):
+        script_files(program, args, project)
+
+
+def test_a_folder_that_is_not_what_runs_is_not_refused(project: Path, write: Write) -> None:
+    write("test/a.ts", "")
+    write("run/x", "")
+    write("lib.sh", "echo\n")
+    for command in ("bun test", "uv run ruff check", "cd test && ls", "ls test", "echo test"):
+        assert script_files(command, None, project) == {}, command
+    assert [Path(p).name for p in script_files(". lib.sh", None, project)] == ["lib.sh"]
+    assert [Path(p).name for p in script_files(". ./lib.sh && ls", None, project)] == ["lib.sh"]
+
+
 def test_injection_item_hashes_only_the_injected_commands() -> None:
     from boopis.compat.model.items import Command
 
