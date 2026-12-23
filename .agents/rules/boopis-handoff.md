@@ -1,3 +1,5 @@
-# boopis
+---
+trigger: always_on
+---
 
-Read `AGENTS.md` at the repository root. It is the only instruction file, and it routes to each area's guide. The architecture is `docs/ARCHITECTURE.md`; the standards are `docs/STANDARDS.md`.
+Read `AGENTS.md` at the repository root before you change anything. It holds the rules and names each area's guide.
