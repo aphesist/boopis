@@ -1,7 +1,3 @@
-"""Secret references: ``secret://<scope>/<name>``, the keychain entry they name and the environment variable that
-carries them into Hermes. The rule is data (``data/secret-refs.json``, copied from ``crates/hx-proto``) and is
-written once in Python here and once in Rust (``secrets/refs.rs``); both are tested against the file's examples."""
-
 from __future__ import annotations
 
 import hashlib
@@ -37,7 +33,6 @@ class SecretRef:
 
     @property
     def service(self) -> str:
-        """The keychain service: the host only reaches the ``boopis.`` namespace."""
         return f"{_rules()['service_prefix']}{self.scope}"
 
     @property
@@ -46,7 +41,6 @@ class SecretRef:
 
 
 def parse_ref(text: object) -> SecretRef:
-    """``secret://provider.openai/api_key`` as a ``SecretRef``. Raises ``InvalidRefError`` for anything else."""
     if not isinstance(text, str):
         raise InvalidRefError("a secret reference is a string like secret://provider.openai/api_key")
     found = re.fullmatch(_rules()["ref_pattern"], text)
@@ -56,8 +50,6 @@ def parse_ref(text: object) -> SecretRef:
 
 
 def env_name(ref: SecretRef | str) -> str:
-    """The environment variable Hermes reads this secret from. Injective: the hash keeps ``my-host`` apart
-    from ``my.host``."""
     parsed = parse_ref(ref) if isinstance(ref, str) else ref
     rules = _rules()
     slug = re.sub(r"[^A-Z0-9]+", "_", f"{parsed.scope}_{parsed.name}".upper()).strip("_")
@@ -66,5 +58,4 @@ def env_name(ref: SecretRef | str) -> str:
 
 
 def source_name() -> str:
-    """The secret source's name: the key under ``secrets:`` in Hermes's config."""
     return str(_rules()["source"])
