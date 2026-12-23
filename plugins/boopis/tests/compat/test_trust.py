@@ -148,6 +148,15 @@ def test_a_link_out_of_the_project_that_is_pointed_elsewhere_asks_again(
     assert [s for s, _ in states_of(env)] == ["active"]
 
 
+def test_a_link_out_of_a_project_that_is_reached_through_a_link_is_recorded(project: Path, tmp_path: Path) -> None:
+    (tmp_path / "one.sh").write_text("")
+    (project / "link.sh").symlink_to(tmp_path / "one.sh")
+    (tmp_path / "alias").symlink_to(project)
+    assert script_files("sh link.sh", None, tmp_path / "alias") == {
+        str(tmp_path / "alias" / "link.sh"): f"leads to {tmp_path / 'one.sh'}"
+    }
+
+
 def test_a_program_named_outside_the_project_may_be_updated_without_a_question(
     project: Path, write: Write, tmp_path: Path
 ) -> None:

@@ -22,7 +22,6 @@ _ORDER = {"allow": 0, "ask": 1, "block": 2}
 _WRAPPERS = ("sudo", "env", "nohup", "time", "exec", "doas", "command", "builtin", "nice", "timeout", "stdbuf")
 _TOKENS = re.compile(r"[\s;|&()`$<>{}'\"]+")
 _MAX_TOKENS = 400
-_MAX_SHELLS = 8
 UNKNOWN = "unknown"
 MCP_PREFIX = "mcp__"
 
@@ -160,22 +159,22 @@ def simple_commands(command: str, *, programs: frozenset[str] | None = None) -> 
     def scan(text: str) -> list[tuple[str, ...]]:
         return _token_scan(text) if programs is None else _whole_scan(text, programs)
 
-    def read(parts: Sequence[shellcmd.SimpleCommand] | None, text: str, depth: int) -> None:
-        if parts is None or depth > _MAX_SHELLS:
+    def read(parts: Sequence[shellcmd.SimpleCommand] | None, text: str) -> None:
+        if parts is None:
             out.extend(scan(text))
             return
         for part in parts:
             program = _program(part.words)
             inner = shellcmd.expand_shell_c(program)
             if inner:
-                read(inner, " ".join(program), depth + 1)
+                read(inner, " ".join(program))
             elif inner is None or " ".join(program[:1]).startswith("-") or shellcmd.has_dynamic_text(part.words):
                 out.extend(scan(" ".join(part.words)))
             else:
                 out.append(program)
 
     out: list[tuple[str, ...]] = []
-    read(shellcmd.split(command), command, 0)
+    read(shellcmd.split(command), command)
     return [c for c in out if c]
 
 

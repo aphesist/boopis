@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -287,3 +288,18 @@ def test_reading_from_a_program_s_first_place_finds_what_reading_from_each_place
         p for p in patterns for w in simple_commands(text, programs=frozenset(p[0] for p in patterns)) if matches(w, p)
     }
     assert first == each
+
+
+def test_more_shells_inside_each_other_are_read_to_the_last() -> None:
+    command = "git push"
+    for _ in range(12):
+        command = "bash -c " + re.sub(r"([^\w-])", r"\\\1", command)
+    assert len(command) < 100_000
+    assert judge("terminal", {"command": command}, b=bot({"commands": "allow", "push": "block"})).rule == "push"
+
+
+def test_a_command_as_long_as_the_denied_read_check_lets_through_is_read_whole() -> None:
+    b = bot({"commands": "allow", "push": "block"})
+    end = " $(true); git push"
+    assert judge("terminal", {"command": "echo " + "w" * (100_000 - 5 - len(end)) + end}, b=b).rule == "push"
+    assert judge("terminal", {"command": "echo " + "w" * 100_000 + end}, b=b).reason == "denied_read"
