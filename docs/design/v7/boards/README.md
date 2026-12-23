@@ -16,7 +16,7 @@ looks.** A screen in the app is done when it matches its board, in dark and ligh
 - `src-onboarding/` is the source of the onboarding boards, round 3 (`onboarding/screens/O-*.jpg` in the archive): the files it adds
   or changed, the rest are `src/`'s (`ob3.html?s=o3P01`, `o3S03`, `o3B06` …; the archive's `jobs3-screens.json` lists every one).
 
-The written spec is `../DESIGN-SYSTEM.md` and `../SESSION-TAB.md`. Where the spec and a board differ, ask the owner.
+The written spec is not on this branch (`../DECISIONS.md` says where it is). Where it and a board differ, the board wins.
 
 ## Comparing the app with a board
 
