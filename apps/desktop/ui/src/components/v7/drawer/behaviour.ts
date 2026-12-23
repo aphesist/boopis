@@ -1,5 +1,5 @@
 import { read, write } from '../../../core/frame';
-import { dipFade, readMotion, takeTurn } from '../motion';
+import { dipFade, dipNow, readMotion, takeTurn } from '../motion';
 import type { Turn } from '../motion';
 import { drive, stopTrack, trackNow } from '../spring';
 import { wire } from '../wire';
@@ -54,12 +54,13 @@ export function setDrawer(target: HTMLElement, open: boolean, o: DrawerMove = {}
       el.toggleAttribute('data-dip', m.dips);
       const shift = (p: DrawerPush, k: number): number => -sign * (p.by ?? 0.5) * width * k;
       for (const p of push) p.el.style.translate = rest(bases.get(p.el) ?? [], open ? shift(p, 1) : 0);
+      const seen = dipNow(el) ?? undefined, beside = push.map((p) => dipNow(p.el) ?? undefined);
       for (const a of dips.get(el) ?? []) a.cancel();
       let anim: Animation;
       if (m.dips) {
         stopTrack(el, KEY); for (const p of push) stopTrack(p.el, PUSH);
-        anim = dipFade(el, m.dip, !open);
-        dips.set(el, [anim, ...push.map((p) => dipFade(p.el, m.dip))]);
+        anim = dipFade(el, m.dip, !open, seen);
+        dips.set(el, [anim, ...push.map((p, i) => dipFade(p.el, m.dip, false, beside[i]))]);
       } else {
         const run = { from: [now?.value[0] ?? (open ? 0 : 1)], to: [open ? 1 : 0], velocity: [now?.velocity[0] ?? 0], rest: [1 / Math.max(1, width)], spring: m.spring, duration: m.duration, composite: 'add' as const };
         const out = sign * 100, at0 = open ? 0 : out;

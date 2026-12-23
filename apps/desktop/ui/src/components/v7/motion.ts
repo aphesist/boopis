@@ -56,9 +56,17 @@ export function readMotion(el: Element): MotionRead {
 }
 const DIP = settleMs(springNamed('smooth')) * 0.27;
 const msOr = (cs: CSSStyleDeclaration, name: string, fallback: number): number => ms(cs.getPropertyValue(name)) || fallback;
+const fading = new WeakMap<Element, { a: Animation; from: number; to: number; ms: number }>();
+export function dipNow(el: Element): number | null {
+  const f = fading.get(el);
+  if (!f || f.a.playState === 'finished' || f.a.playState === 'idle') return null;
+  return f.from + (f.to - f.from) * Math.min(1, Number(f.a.currentTime ?? 0) / f.ms);
+}
 export function dipFade(el: Element, dip: number, out = false, from = out ? 1 : 0): Animation {
   const to = out ? 0 : 1, time = Math.max(1, dip * Math.abs(to - from));
-  return pace(el.animate([{ opacity: from }, { opacity: to }], { duration: time, easing: 'linear', fill: out ? 'forwards' : 'none' }), time);
+  const a = pace(el.animate([{ opacity: from }, { opacity: to }], { duration: time, easing: 'linear', fill: out ? 'forwards' : 'none' }), time);
+  fading.set(el, { a, from, to, ms: time });
+  return a;
 }
 
 export interface Turn { on: boolean; promise: Promise<boolean>; done: (ok: boolean) => void }

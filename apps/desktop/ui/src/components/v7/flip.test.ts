@@ -147,6 +147,21 @@ describe('flip', () => {
     expect(animsOf(el).map((a) => a.keyframes)).toEqual([[{ opacity: 0 }, { opacity: 1 }]]);
     expect(animsOf(calm)).toEqual([]);
   });
+  it('a row that moves again while it dips goes on with the dip it has, and does not blink again', async () => {
+    document.documentElement.dataset['moves'] = 'dip';
+    const at = { x: 0 }, el = row(at, []);
+    void flip(el, () => { at.x = 80; });
+    await frames(3);
+    void flip(el, () => { at.x = 160; });
+    await frames(1);
+    expect(animsOf(el).length).toBe(1);
+  });
+  it('one that was not shown before does not come flying in, nor one that is put away', async () => {
+    const at = { x: 0, y: 0, w: 0, h: 0 }, el = boxed(at), gone = { x: 40, y: 40, w: 50, h: 50 }, other = boxed(gone);
+    void flip([el, other], () => { Object.assign(at, { x: 400, y: 300, w: 80, h: 20 }); Object.assign(gone, { x: 0, y: 0, w: 0, h: 0 }); }, { scale: true });
+    await frames(1);
+    expect([animsOf(el), animsOf(other)]).toEqual([[], []]);
+  });
   it('a row taken out by the change is let go', async () => {
     const el = row({ x: 0 }, []);
     const done = flip(el, () => { el.remove(); });

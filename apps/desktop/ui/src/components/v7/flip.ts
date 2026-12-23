@@ -1,6 +1,6 @@
 import { framePhase, read, write } from '../../core/frame';
 import { logger } from '../../core/log';
-import { dipFade, readMotion } from './motion';
+import { dipFade, dipNow, readMotion } from './motion';
 import type { MotionRead } from './motion';
 import { drive, stepsTo, stopTrack, trackNow } from './spring';
 
@@ -64,10 +64,11 @@ export function flip(targets: Element | Iterable<Element>, change: () => void, o
 function plan(el: Element, f: Seen, kids: Map<Element, { b: Box; v: number[] }> | undefined, o: FlipOpts): Plan {
   const l = box(el), cs = getComputedStyle(el), [ox, oy] = origin(cs, l), m = readMotion(el);
   laid.set(el, { w: l.w, h: l.h, ox, oy });
-  const plain = !o.scale || !l.w || !l.h;
+  const plain = !o.scale || !l.w || !l.h || !f.b.w || !f.b.h;
   const [ax, ay] = share(o.anchor ?? 'top');
   const rest = [1, 1, 1 / Math.max(1, l.w), 1 / Math.max(1, l.h)];
   const base = { el, m, rest, held: [], own: own(cs) };
+  if (!(f.b.w || f.b.h) || !(l.w || l.h)) return { ...base, from: TO, vel: [0, 0, 0, 0] };
   if (plain) return { ...base, from: [f.b.x - l.x + ax * (f.b.w - l.w), f.b.y - l.y + ay * (f.b.h - l.h), 1, 1], vel: [f.v.x + ax * f.v.w, f.v.y + ay * f.v.h, 0, 0] };
   const sx = f.b.w / l.w, sy = f.b.h / l.h, vx = f.v.w / l.w, vy = f.v.h / l.h;
   let mine = own(cs);
@@ -86,7 +87,7 @@ function measured(plans: Plan[], done: () => void): void {
     const moving: Array<Promise<unknown>> = [];
     for (const p of plans) {
       if (still(p)) continue;
-      if (p.m.dips) { moving.push(dipFade(p.el, p.m.dip).finished); continue; }
+      if (p.m.dips) { if (dipNow(p.el) === null) moving.push(dipFade(p.el, p.m.dip).finished); continue; }
       const { spring, duration } = p.m, scaled = p.from[2] !== 1 || p.from[3] !== 1 || !!p.vel[2] || !!p.vel[3];
       const to = [0, 0, ...TO], rest = [1, 1, ...p.rest];
       const steps = Math.max(stepsTo(spring, p.from, TO, p.vel, duration, p.rest), ...p.held.map((h) => stepsTo(spring, h.from, [0, 0], h.vel, duration, [1, 1])));
