@@ -113,7 +113,7 @@
   "apps/desktop/src-tauri/src/house/parked.rs": 14,
   "apps/desktop/src-tauri/src/house/replay.rs": 6,
   "apps/desktop/src-tauri/src/kanban.rs": 28,
-  "apps/desktop/src-tauri/src/lib.rs": 65,
+  "apps/desktop/src-tauri/src/lib.rs": 63,
   "apps/desktop/src-tauri/src/lib_tests.rs": 4,
   "apps/desktop/src-tauri/src/local/mod.rs": 56,
   "apps/desktop/src-tauri/src/local/tests.rs": 10,

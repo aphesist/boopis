@@ -8,7 +8,7 @@ const log = logger('motion');
 
 function asPage(q: URLSearchParams): MotionFacts {
   const paint = q.get('paint'), asked = q.get('motion');
-  return { paint: paint === 'cpu' || paint === 'unknown' ? paint : 'gpu', asked: asked === 'full' || asked === 'dip' ? asked : null };
+  return { paint: paint === 'cpu' || paint === 'unknown' ? paint : 'gpu', asked: asked === 'full' || asked === 'dip' || asked === 'none' ? asked : null };
 }
 export async function learnMotion(): Promise<void> {
   if (!inTauri()) { kit.setMotionFacts(asPage(new URLSearchParams(location.search))); return; }

@@ -118,7 +118,7 @@ export function reportText(r: Report, d: DisplayFacts, f?: FrameStats | null): s
     `set by the host: ${set}`,
     ...(r.note ? [`note: ${r.note}`] : []),
     'environment now:', ...env,
-    ...(d.motion ? [`motion (BOOPIS_MOTION=full|dip forces it): ${d.motion}`] : []),
+    ...(d.motion ? [`motion (BOOPIS_MOTION=full|dip|none forces it): ${d.motion}`] : []),
     ...(d.orbs ? [`orbs draw in: ${d.orbs}`] : []),
     `user agent: ${d.userAgent}`,
     'choices: ' + r.choices.map(([k, v]) => `${k} = ${v}`).join('; '),

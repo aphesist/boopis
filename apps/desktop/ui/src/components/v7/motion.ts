@@ -1,5 +1,6 @@
 import { pace } from './clock';
 import { motionInUse } from './moves';
+import type { MotionInUse } from './moves';
 import { settleMs, springNamed, springOf } from './spring';
 import type { Spring } from './spring';
 
@@ -13,6 +14,8 @@ export function standardMotion(el: Element = document.body): Motion {
 }
 
 export const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export const movesNow = (): MotionInUse['moves'] => (reducedMotion() ? 'dip' : motionInUse().moves);
 
 export function standardMove(el: Element, keyframes: Keyframe[] | null): Animation {
   if (!keyframes || reducedMotion()) {
@@ -49,10 +52,10 @@ export function shake(el: Element): Animation | null {
   return a;
 }
 
-export interface MotionRead extends Motion { spring: Spring; dip: number; reduced: boolean; dips: boolean }
+export interface MotionRead extends Motion { spring: Spring; dip: number; reduced: boolean; moves: MotionInUse['moves'] }
 export function readMotion(el: Element): MotionRead {
   const cs = getComputedStyle(el), spring = springOf(el), reduced = reducedMotion();
-  return { easing: cs.getPropertyValue('--ease-motion').trim() || 'linear', duration: msOr(cs, '--dur-motion', settleMs(spring)), spring, dip: msOr(cs, '--dur-dip', DIP), reduced, dips: reduced || motionInUse().moves === 'dip' };
+  return { easing: cs.getPropertyValue('--ease-motion').trim() || 'linear', duration: msOr(cs, '--dur-motion', settleMs(spring)), spring, dip: msOr(cs, '--dur-dip', DIP), reduced, moves: movesNow() };
 }
 const DIP = settleMs(springNamed('smooth')) * 0.27;
 const msOr = (cs: CSSStyleDeclaration, name: string, fallback: number): number => ms(cs.getPropertyValue(name)) || fallback;

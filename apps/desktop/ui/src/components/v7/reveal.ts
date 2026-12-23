@@ -52,7 +52,7 @@ function turnTo(d: HTMLElement, body: HTMLElement, open: boolean, was: Was, m: M
   turns.set(d, turn);
   settle(d, body);
   d.toggleAttribute('data-open', open);
-  if (m.dips) { turns.delete(d); halt(body); if (open) dipFade(body, m.dip); return; }
+  if (m.moves !== 'full') { turns.delete(d); halt(body); if (open && m.moves === 'dip') dipFade(body, m.dip); return; }
   if (!open) {
     if (was.free) { pin(d, { position: 'relative' }); placed.add(d); }
     pin(body, outOfFlow(was.x, was.y, was.w, was.shows));

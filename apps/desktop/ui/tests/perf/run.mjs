@@ -43,8 +43,8 @@ if (opt('help', false)) {
                                 the WebKit variables themselves
   --python /usr/bin/python3     the interpreter that has gi and WebKit2 4.1 (default /usr/bin/python3.12; Arch: /usr/bin/python)
   --query orbs=main             query string for the page (orbs=main keeps the orbs on the main thread, orbs=worker insists on the worker)
-  --motion full|dip             force either form of the motion; without it a page gets what the host gives a window painted that way
-                                (short fades on webkit-cpu and webkit-nocomp, the full motion elsewhere)
+  --motion full|dip|none        force a form of the motion; without it a page gets what the host gives a window painted that way
+                                (a layout move in one frame on webkit-cpu and webkit-nocomp, the full motion elsewhere)
   --probe                       also measure main-thread work per frame with a message-channel probe (WebKitGTK reports no task time);
                                 it perturbs the frame times, so run it apart from the fps numbers
   --journeys                    the journeys J1-J16 (PLAN.md section 5), each in a fresh page; same as --scenarios j1,...,j16

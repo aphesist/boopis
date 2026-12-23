@@ -58,13 +58,22 @@ describe('rearrange', () => {
     await done;
     expect([gone.mock.calls.length, [...host.children].map((e) => e.id + (e.getAttribute('style') || '')), host.style.position]).toEqual([1, ['a', 'nextmargin-top: 9px;', 'b'], '']);
   });
-  it('where the CPU paints, the change is there at once and only what came or moved dips, all together', async () => {
+  it('asked for the dip, the change is there at once and only what came or moved dips, all together', async () => {
     document.documentElement.dataset['moves'] = 'dip';
     const { host, el } = stack(['a', 40], ['x', 30], ['b', 20]), x = el('x'), b = el('b'), next = el('next', 60);
     void rearrange(host, (c) => { c.leave(x); b.before(next); });
     await frames(1);
     expect([...host.children].map((e) => e.id)).toEqual(['a', 'next', 'b']);
     expect([el('a'), next, b].map((e) => animsOf(e).map((a) => a.keyframes))).toEqual([[], [[{ opacity: 0 }, { opacity: 1 }]], [[{ opacity: 0 }, { opacity: 1 }]]]);
+  });
+  it('where the CPU paints, the whole change is one frame: what goes is gone, and nothing fades', async () => {
+    document.documentElement.dataset['moves'] = 'none';
+    const { host, el } = stack(['a', 40], ['x', 30], ['b', 20]), x = el('x'), b = el('b'), next = el('next', 60);
+    const done = rearrange(host, (c) => { c.leave(x); b.before(next); }, { lift: [x] });
+    await frames(1);
+    await done;
+    expect([...host.children].map((e) => e.id + (e.getAttribute('style') ?? ''))).toEqual(['a', 'next', 'b']);
+    expect([next, b].flatMap((e) => animsOf(e))).toEqual([]);
   });
   it('changes at once where nothing can move', async () => {
     Reflect.deleteProperty(document, 'timeline');

@@ -1,6 +1,6 @@
 import { framePhase, read, write } from '../../core/frame';
 import { logger } from '../../core/log';
-import { dipFade, dipNow, readMotion } from './motion';
+import { dipFade, dipNow, movesNow, readMotion } from './motion';
 import type { MotionRead } from './motion';
 import { drive, stepsTo, stopTrack, trackNow } from './spring';
 
@@ -54,7 +54,7 @@ export function flip(targets: Element | Iterable<Element>, change: () => void, o
             for (const k of holding.get(el) ?? []) stopTrack(k, HELD);
             holding.delete(el);
           }
-          read(() => { measured([...first].filter(([el]) => el.isConnected).map(([el, f]) => plan(el, f, held.get(el), o)), done); });
+          if (movesNow() === 'none') done(); else read(() => { measured([...first].filter(([el]) => el.isConnected).map(([el, f]) => plan(el, f, held.get(el), o)), done); });
         }
       });
     });
@@ -87,7 +87,7 @@ function measured(plans: Plan[], done: () => void): void {
     const moving: Array<Promise<unknown>> = [];
     for (const p of plans) {
       if (still(p)) continue;
-      if (p.m.dips) { if (dipNow(p.el) === null) moving.push(dipFade(p.el, p.m.dip).finished); continue; }
+      if (p.m.moves === 'dip') { if (dipNow(p.el) === null) moving.push(dipFade(p.el, p.m.dip).finished); continue; }
       const { spring, duration } = p.m, scaled = p.from[2] !== 1 || p.from[3] !== 1 || !!p.vel[2] || !!p.vel[3];
       const to = [0, 0, ...TO], rest = [1, 1, ...p.rest];
       const steps = Math.max(stepsTo(spring, p.from, TO, p.vel, duration, p.rest), ...p.held.map((h) => stepsTo(spring, h.from, [0, 0], h.vel, duration, [1, 1])));

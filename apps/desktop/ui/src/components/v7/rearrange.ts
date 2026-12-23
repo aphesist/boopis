@@ -1,5 +1,5 @@
 import { read, write } from '../../core/frame';
-import { dipFade, dipNow, readMotion } from './motion';
+import { dipFade, dipNow, movesNow, readMotion } from './motion';
 import { CLIP, outOfFlow, pin, unpin } from './pin';
 import { drive, stepsTo, stopTrack, trackNow } from './spring';
 import { spans, stayedInOrder, woven } from './stack';
@@ -78,7 +78,7 @@ export function rearrange(host: HTMLElement, change: (c: Changes) => void, o: Re
     change({ leave: (el, gone) => { if (gone) gone(); else el.remove(); } });
     return Promise.resolve();
   }
-  const lifted = new Set(o.lift ?? []);
+  const lifted = new Set(movesNow() === 'none' ? [] : o.lift ?? []);
   if (lifted.size) {
     const { dip } = readMotion(host), outs = [...lifted].map((el) => dipFade(el, dip, true));
     return Promise.allSettled(outs.map((a) => a.finished)).then(() => rearrange(host, (c) => {
@@ -119,7 +119,8 @@ function measured(host: HTMLElement, h: Host, turn: object, before: ReadonlyMap<
   const boxOf = (el: HTMLElement): { x: number; y: number; h: number } => box.get(el) ?? { x: 0, y: 0, h: 0 };
   const start = (el: HTMLElement): Seen | null => (leaving.has(el) || kept.has(el) ? before.get(el) ?? null : near.get(el) ?? null);
   const runs = spans(order.map((el): { start: Span | null; end: Span | null } => ({ start: start(el), end: leaving.has(el) ? null : boxOf(el) })));
-  if (m.dips) {
+  if (m.moves === 'none') { write(() => { finish(host, h); done(); }); return; }
+  if (m.moves === 'dip') {
     const shift = host.getBoundingClientRect().top - top;
     const dips = [...order, ...near.keys()].filter((el) => { const s = start(el), b = boxOf(el); return !leaving.has(el) && seenBy(b.y, b.h) && dipNow(el) === null && (!s || Math.abs(b.y - s.y - shift) > 1 || Math.abs(b.x - s.x) > 1); });
     write(() => { finish(host, h); void Promise.allSettled(dips.map((el) => dipFade(el, m.dip).finished)).then(() => { done(); }); });

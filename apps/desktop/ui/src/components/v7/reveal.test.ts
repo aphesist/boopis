@@ -84,8 +84,18 @@ describe('a disclosure closing', () => {
   });
 });
 
-describe('a disclosure where the CPU paints', () => {
-  it('opens at once and its words and what follows fade in; closing puts them away at once', async () => {
+describe('a disclosure that does not slide', () => {
+  it('where the CPU paints, opens and closes in one frame', async () => {
+    document.documentElement.dataset['moves'] = 'none';
+    const { sum, body, after, d } = scene();
+    sum.click();
+    await frames(1);
+    expect([d.hasAttribute('data-open'), animsOf(body).length, animsOf(after).length]).toEqual([true, 0, 0]);
+    sum.click();
+    await frames(1);
+    expect([d.hasAttribute('data-open'), body.getAttribute('style') ?? '']).toEqual([false, '']);
+  });
+  it('asked for the dip, opens at once and its words and what follows fade in; closing puts them away at once', async () => {
     document.documentElement.dataset['moves'] = 'dip';
     const { sum, body, after, d } = scene();
     sum.click();

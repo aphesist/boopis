@@ -130,12 +130,24 @@ describe('scene: Drawer', () => {
     animsOf(d)[1]?.finish(); await shut;
     expect(d.matches('[data-drawer="closed"]:not([data-dip])')).toBe(true);
   });
-  it('where the CPU paints it fades in the same way', async () => {
+  it('asked for the dip, it fades in the same way', async () => {
     document.documentElement.dataset['moves'] = 'dip';
     const { d, col } = scene({ body: '<p>kai</p>' });
     void kit.setDrawer(d, true, { push: [col] });
     await frames(1);
     expect([animsOf(d)[0]?.keyframes, animsOf(col)[0]?.keyframes]).toEqual([[{ opacity: 0 }, { opacity: 1 }], [{ opacity: 0 }, { opacity: 1 }]]);
+  });
+  it('where the CPU paints, it and its column are there in one frame, and gone in one', async () => {
+    document.documentElement.dataset['moves'] = 'none';
+    const { d, col } = scene({ body: '<p>kai</p>' });
+    const open = kit.setDrawer(d, true, { push: [col] });
+    await frames(1);
+    await expect(open).resolves.toBe(true);
+    expect([d.dataset['drawer'], col.style.translate, animsOf(d).length, animsOf(col).length]).toEqual(['open', String(-W / 2) + 'px', 0, 0]);
+    const shut = kit.setDrawer(d, false);
+    await frames(1);
+    await expect(shut).resolves.toBe(true);
+    expect([d.dataset['drawer'], col.style.translate, d.hasAttribute('inert')]).toEqual(['closed', '', true]);
   });
   it('turned back while it fades, it goes on from what is seen', async () => {
     document.documentElement.dataset['moves'] = 'dip';

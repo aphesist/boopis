@@ -25,6 +25,7 @@ pub enum Paint {
 pub enum Moves {
     Full,
     Dip,
+    None,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
@@ -37,6 +38,7 @@ fn asked(raw: Option<&str>) -> Option<Moves> {
     match raw?.trim().to_ascii_lowercase().as_str() {
         "full" => Some(Moves::Full),
         "dip" => Some(Moves::Dip),
+        "none" => Some(Moves::None),
         _ => None,
     }
 }
@@ -129,9 +131,10 @@ mod tests {
     }
 
     #[test]
-    fn only_the_two_forms_can_be_asked_for() {
+    fn only_the_three_forms_can_be_asked_for() {
         assert_eq!(asked(Some(" Full ")), Some(Moves::Full));
         assert_eq!(asked(Some("dip")), Some(Moves::Dip));
+        assert_eq!(asked(Some("none")), Some(Moves::None));
         assert_eq!(asked(Some("fast")), None);
         assert_eq!(asked(None), None);
     }

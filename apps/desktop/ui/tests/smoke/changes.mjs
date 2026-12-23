@@ -89,7 +89,7 @@ const play = async (page, by, how) => page.evaluate(async ([by, how]) => {
 
 export async function changesTogether(env) {
   const s = scenario(env);
-  for (const [paint, q] of [['the GPU', ''], ['the CPU', 'paint=cpu']]) {
+  for (const [paint, q] of [['the GPU', ''], ['the CPU', 'paint=cpu'], ['the CPU, with the dip', 'motion=dip']]) {
     await s.safe('changes', async () => {
       const page = await s.fresh({ settle: 400, ...(q ? { q } : {}) });
       await page.evaluate(stage);

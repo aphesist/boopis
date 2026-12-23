@@ -139,13 +139,23 @@ describe('flip', () => {
     expect(a?.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
     expect(a?.options).toMatchObject({ duration: 160 });
   });
-  it('where the CPU paints, a moved row dips too; one that stayed is left alone', async () => {
+  it('asked for the dip, a moved row dips too; one that stayed is left alone', async () => {
     document.documentElement.dataset['moves'] = 'dip';
     const at = { x: 0 }, el = row(at, []), calm = row({ x: 5 }, []);
     void flip([el, calm], () => { at.x = 80; });
     await frames(1);
     expect(animsOf(el).map((a) => a.keyframes)).toEqual([[{ opacity: 0 }, { opacity: 1 }]]);
     expect(animsOf(calm)).toEqual([]);
+  });
+  it('where the CPU paints, a row is in its new place in the frame of the change, and a motion under way is over', async () => {
+    const at = { x: 0 }, el = row(at, []);
+    void flip(el, () => { at.x = 80; });
+    await frames(1);
+    document.documentElement.dataset['moves'] = 'none';
+    const done = flip(el, () => { at.x = 160; });
+    await frames(1);
+    await done;
+    expect([at.x, animsOf(el).map((a) => a.playState)]).toEqual([160, ['idle']]);
   });
   it('a row that moves again while it dips goes on with the dip it has, and does not blink again', async () => {
     document.documentElement.dataset['moves'] = 'dip';

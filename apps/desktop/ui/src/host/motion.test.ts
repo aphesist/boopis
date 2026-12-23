@@ -11,22 +11,22 @@ beforeEach(() => { motionFacts.mockReset(); for (const k of ['paint', 'moves', '
 afterEach(() => { host(false); history.replaceState(null, '', '/'); });
 
 describe('which motion the app uses', () => {
-  it('is the short form until the host has said what paints the window, and when it cannot say', async () => {
-    expect(kit.motionInUse()).toEqual({ moves: 'dip', why: 'unknown' });
+  it('moves nothing big until the host has said what paints the window, and when it cannot say', async () => {
+    expect(kit.motionInUse()).toEqual({ moves: 'none', why: 'unknown' });
     host(true);
     let answer: (v: unknown) => void = () => undefined;
     motionFacts.mockReturnValue(new Promise((r) => { answer = r; }));
     const learnt = learnMotion();
-    expect(kit.motionInUse()).toEqual({ moves: 'dip', why: 'unknown' });
+    expect(kit.motionInUse()).toEqual({ moves: 'none', why: 'unknown' });
     answer({ paint: 'gpu', asked: null });
     await learnt;
     expect(kit.motionInUse()).toEqual({ moves: 'full', why: 'gpu' });
     motionFacts.mockRejectedValue(new Error('no'));
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     await learnMotion();
-    expect(kit.motionInUse()).toEqual({ moves: 'dip', why: 'unknown' });
+    expect(kit.motionInUse()).toEqual({ moves: 'none', why: 'unknown' });
   });
-  it.each([['cpu', null, 'dip', 'cpu'], ['unknown', null, 'dip', 'unknown'], ['cpu', 'full', 'full', 'asked'], ['gpu', 'dip', 'dip', 'asked']])('painted by %s, asked %s: %s', async (paint, asked, moves, why) => {
+  it.each([['cpu', null, 'none', 'cpu'], ['unknown', null, 'none', 'unknown'], ['cpu', 'full', 'full', 'asked'], ['cpu', 'dip', 'dip', 'asked'], ['gpu', 'none', 'none', 'asked']])('painted by %s, asked %s: %s', async (paint, asked, moves, why) => {
     host(true);
     motionFacts.mockResolvedValue({ paint, asked });
     await learnMotion();
@@ -37,7 +37,7 @@ describe('which motion the app uses', () => {
     expect(kit.motionInUse().moves).toBe('full');
     history.replaceState(null, '', '/?paint=cpu');
     await learnMotion();
-    expect(kit.motionInUse()).toEqual({ moves: 'dip', why: 'cpu' });
+    expect(kit.motionInUse()).toEqual({ moves: 'none', why: 'cpu' });
     history.replaceState(null, '', '/?paint=cpu&motion=full');
     await learnMotion();
     expect(kit.motionInUse()).toEqual({ moves: 'full', why: 'asked' });

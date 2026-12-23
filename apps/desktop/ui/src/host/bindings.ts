@@ -2533,7 +2533,7 @@ export type MotionFacts_Serialize = {
 	asked: Moves | null,
 };
 
-export type Moves = "full" | "dip";
+export type Moves = "full" | "dip" | "none";
 
 /**  The boopis bot asked the window to play the first run's Sessions part and its own part again (ADR-0073). */
 export type OnboardingReplayEvent = {

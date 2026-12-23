@@ -27,8 +27,8 @@ work below) and the work a frame costs.
   motion; what separates a compositor-driven animation is whether frames are still drawn. In Chromium the run traces viz's
   `DrawAndSwap` and reports `comp>25` (gaps over 25 ms inside an animation) and `compMax` (the longest gap). WebKitGTK offers
   no such trace; there the load scenario is read through the rAF columns only.
-- A page on `webkit-cpu` and `webkit-nocomp` is told that the CPU paints it (`paint=cpu`), as the host tells the app, so it shows layout
-  moves as short fades; `--motion full` or `--motion dip` forces either form (the app's `BOOPIS_MOTION`), to compare them.
+- A page on `webkit-cpu` and `webkit-nocomp` is told that the CPU paints it (`paint=cpu`), as the host tells the app, so it shows a layout
+  move in one frame; `--motion full`, `dip` or `none` forces a form (the app's `BOOPIS_MOTION`), to compare them.
 - `--query orbs=main` keeps the orbs on the main thread in a build that can draw them in a worker (`orbs=worker` insists).
   The `-- baseline (orbs worker|main ...)` line says which ran. `--dist DIR` serves an earlier build for the before column.
 - A `linear()` easing runs on the compositor in WebKitGTK 2.54 and later and in Chromium, not in 2.44 to 2.52 (the harness

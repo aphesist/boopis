@@ -45,7 +45,7 @@ describe('Diagnostics: Rendering', () => {
   });
   it('says which motion is in use and why, reduced motion first', async () => {
     const { kit } = await import('@boopis/ui');
-    const said = async (paint: 'gpu' | 'cpu' | 'unknown', asked: 'full' | 'dip' | null = null): Promise<string[]> => {
+    const said = async (paint: 'gpu' | 'cpu' | 'unknown', asked: 'full' | 'dip' | 'none' | null = null): Promise<string[]> => {
       kit.setMotionFacts({ paint, asked });
       const el = await show(), row = [...el.querySelectorAll<HTMLElement>('[data-part="rendering"] .k7-row')].find((r) => r.querySelector('.k7-row__label')?.firstChild?.textContent === 'Motion in use');
       const out = [valueOf(el, 'Motion in use'), row?.querySelector('.k7-row__sub')?.textContent ?? ''];
@@ -53,9 +53,11 @@ describe('Diagnostics: Rendering', () => {
       return out;
     };
     expect(await said('gpu')).toEqual(['Full', 'The graphics card draws this window.']);
-    expect(await said('cpu')).toEqual(['Short fades', 'The processor draws this window.']);
-    expect(await said('unknown')).toEqual(['Short fades', 'What draws this window is unknown.']);
+    expect(await said('cpu')).toEqual(['Small moves only', 'The processor draws this window.']);
+    expect(await said('unknown')).toEqual(['Small moves only', 'What draws this window is unknown.']);
     expect(await said('cpu', 'full')).toEqual(['Full', 'Set by BOOPIS_MOTION.']);
+    expect(await said('gpu', 'dip')).toEqual(['Short fades', 'Set by BOOPIS_MOTION.']);
+    expect(await said('gpu', 'none')).toEqual(['Small moves only', 'Set by BOOPIS_MOTION.']);
     reducedNow = true;
     expect(await said('gpu')).toEqual(['Short fades', 'The system asks for less motion.']);
   });

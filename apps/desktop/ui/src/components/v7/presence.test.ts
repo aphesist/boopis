@@ -104,7 +104,7 @@ describe('presence', () => {
     expect(el.hidden).toBe(true);
   });
   it('where the CPU paints it only fades', async () => {
-    document.documentElement.dataset['moves'] = 'dip';
+    document.documentElement.dataset['moves'] = 'none';
     const el = card();
     void presence(el, true);
     await frames(1);

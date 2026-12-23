@@ -20,7 +20,7 @@ const cap = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
 const MOTION_WHY = { gpu: 'The graphics card draws this window.', cpu: 'The processor draws this window.', unknown: 'What draws this window is unknown.', asked: 'Set by BOOPIS_MOTION.' } as const;
 function motionRow(): RowOpts {
   const { moves, why } = kit.motionInUse(), calm = reduced();
-  return { label: 'Motion in use', value: calm || moves === 'dip' ? 'Short fades' : 'Full', sub: calm ? 'The system asks for less motion.' : MOTION_WHY[why] };
+  return { label: 'Motion in use', value: calm || moves === 'dip' ? 'Short fades' : moves === 'full' ? 'Full' : 'Small moves only', sub: calm ? 'The system asks for less motion.' : MOTION_WHY[why] };
 }
 const frameWords = (on: boolean, f: InteractionFrames | null): string => (!on ? 'Off' : f ? `p95 ${f.p95} ms · max ${f.max} ms · ${f.over20} over 20 ms` : 'No interaction measured yet');
 
