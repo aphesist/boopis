@@ -123,10 +123,6 @@ class _Executed:
     by_interpreter: bool = False
 
 
-def executed_paths(command: str) -> list[str]:
-    return [e.path for e in _executed(command)]
-
-
 def _executed(command: str, *, depth: int = 0) -> list[_Executed]:
     interpreters = set(limit("script_interpreters"))
     wrappers = set(limit("script_wrappers"))

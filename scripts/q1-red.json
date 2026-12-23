@@ -155,7 +155,6 @@
   },
   "vulture": {
     "plugins/boopis/bots/origin.py: unused property 'from_owner'": 1,
-    "plugins/boopis/bots/rules.py: unused function 'forget_cache'": 1,
     "plugins/boopis/compat/hooks/engine.py: unused variable 'call_index'": 1,
     "plugins/boopis/compat/hooks/results.py: unused class 'Directive'": 1,
     "plugins/boopis/compat/hooks/results.py: unused variable 'allowed_by_hook'": 1,

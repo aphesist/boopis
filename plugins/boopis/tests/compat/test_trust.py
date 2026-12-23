@@ -103,9 +103,9 @@ def test_script_files_finds_only_files_the_repository_controls(project: Path, tm
     ],
 )
 def test_executed_paths_are_the_programs_not_the_arguments_or_redirections(command: str, expected: list[str]) -> None:
-    from boopis.compat.trust import executed_paths
+    from boopis.compat.trust import _executed
 
-    assert executed_paths(command) == expected
+    assert [e.path for e in _executed(command)] == expected
 
 
 def test_a_script_reached_through_a_symlink_out_of_the_repo_is_not_followed(project: Path, tmp_path: Path) -> None:
