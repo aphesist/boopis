@@ -9,6 +9,7 @@ from typing import Any, cast
 
 from ..hx import HxClient
 from ..ship.secrets import SecretRules, load_rules
+from ..util import gitfilters
 from ..util.proc import ProcResult, run_captured, safe_env
 from ..util.redact import redact_or_withhold
 
@@ -103,22 +104,15 @@ class _Git:
         return run_captured(argv, cwd=self.cwd, env=safe_env(_GIT_ENV), timeout_s=TIMEOUT_S, output_cap=cap)
 
     def neutralise(self) -> str:
-        found = self.run(["config", "--name-only", "--get-regexp", r"^filter\."], cap=64 * 1024)
+        found = self.run(gitfilters.QUERY, cap=64 * 1024)
         if found.error:
             return found.error
         if found.truncated:
             return "too many git filters to switch off"
-        names: dict[str, None] = {}
-        for line in found.stdout.splitlines():
-            rest = line.removeprefix("filter.") if line.startswith("filter.") else None
-            if rest is None or "." not in rest:
-                continue
-            names[rest.rsplit(".", 1)[0]] = None
-        for name in names:
-            if any(c in name for c in "=\n\0"):
-                return f"cannot switch off the git filter {name!r}"
-            for key in ("clean=", "smudge=", "process=", "required=false"):
-                self.config += ["-c", f"filter.{name}.{key}"]
+        try:
+            self.config += gitfilters.switched_off(found.stdout)
+        except ValueError as exc:
+            return str(exc)
         return ""
 
 

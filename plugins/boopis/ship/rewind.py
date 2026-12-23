@@ -11,7 +11,7 @@ from ..errors import BoopisError, HxCallError, InvalidParamsError
 from ..hx.types import ApplyParams, ApplyResult, DeleteEdit, JournalRef, PathsData, PutEdit, RecoverParams
 from ..session import Runtime, SessionState
 from ..util.proc import safe_env
-from .checkpoint import CheckpointError, commit_checkpoint, parent_of, rev_of, run_git
+from .checkpoint import CheckpointError, commit_checkpoint, parent_of, rev_of, run_git, tree_before, work_tree
 from .common import T_APPLY, T_DISCARD, T_RESTORE, effective_protected, file_entries, log
 from .digest import changed_since, folder_state, record_fields
 from .recover import journal_dir
@@ -49,9 +49,33 @@ def kept_in_folder(rt: Runtime, state: SessionState) -> list[dict[str, Any]]:
     for part, events in chain_of(rt, state.session_id):
         folder = folder_of(state.cwd if part == state.session_id else "", events)
         committed = {e["payload"]["ship_id"]: e["payload"] for e in events if e["type"] == "checkpoint.committed"}
+        applied = {e["payload"]["ship_id"]: e["payload"]["files"] for e in events if e["type"] == "ship.applied"}
         for entry in checkpoints_of(events):
-            out.append(entry | {"session_id": part, "folder": folder, "committed": committed.get(entry["ship_id"], {})})
+            out.append(
+                entry
+                | {
+                    "session_id": part,
+                    "folder": folder,
+                    "committed": committed.get(entry["ship_id"], {}),
+                    "before": {f["path"]: f["sha256_before"] for f in applied.get(entry["ship_id"], [])},
+                }
+            )
     return out
+
+
+def unsaved_in_folder(rt: Runtime, state: SessionState) -> list[dict[str, Any]]:
+    from ..rpc.checkpoints import folder_of, unsaved_of
+    from ..rpc.continuation import chain_of
+
+    out: list[dict[str, Any]] = []
+    for part, events in chain_of(rt, state.session_id):
+        if folder_of(state.cwd if part == state.session_id else "", events) == state.cwd:
+            out.extend(unsaved_of(events))
+    return out
+
+
+def _paths_of(ships: Sequence[Mapping[str, Any]]) -> list[str]:
+    return sorted({path for ship in ships for path in ship["files"]})
 
 
 def rewind_view(rt: Runtime, state: SessionState) -> dict[str, Any]:
@@ -60,9 +84,9 @@ def rewind_view(rt: Runtime, state: SessionState) -> dict[str, Any]:
     if not state.cwd:
         return {"ok": False, "why": "the session's folder is not known yet"}
     try:
-        run_git(Path(state.cwd), ["rev-parse", "--is-inside-work-tree"])
-    except CheckpointError:
-        return {"ok": False, "why": "the session's folder is not a git work tree, so it has no checkpoints"}
+        work_tree(Path(state.cwd))
+    except CheckpointError as exc:
+        return {"ok": False, "why": exc.why}
     if state.running:
         return {"ok": False, "why": WORKING}
     return {"ok": True}
@@ -97,7 +121,16 @@ def _bytes(root: Path, sha: str) -> bytes:
     return done.stdout
 
 
-def _guard(rt: Runtime, state: SessionState, root: Path, head: Mapping[str, Any]) -> str:
+def _was_kept(after: Sequence[Mapping[str, Any]], rel: str, want: tuple[str, bytes] | None) -> None:
+    for ship in after:
+        if rel in ship["before"]:
+            found = hashlib.sha256(want[1]).hexdigest() if want is not None else None
+            if found != ship["before"][rel]:
+                raise Refused(f"Nothing was rewound: {rel} had changes that this older checkpoint did not keep.")
+            return
+
+
+def _guard(rt: Runtime, state: SessionState, root: Path, head: Mapping[str, Any], lost: Sequence[str]) -> str:
     for other in rt.live_states():
         if other is state or other.cwd != state.cwd:
             continue
@@ -108,10 +141,12 @@ def _guard(rt: Runtime, state: SessionState, root: Path, head: Mapping[str, Any]
     committed = head.get("committed") or {}
     recorded = committed.get("folder_digest")
     if not isinstance(recorded, str):
-        raise Refused(f"{NEEDS} This session's last change predates the record that proves it.")
+        raise Refused(f"{NEEDS} The record that proves it is missing for this session's last change.")
     digest, now = folder_state(root)
     if digest != recorded:
         paths = changed_since(committed.get("folder_entries"), now)
+        if paths and set(paths) <= set(lost):
+            raise Refused(f"This session changed {_named(paths)} without a checkpoint after this.")
         if paths:
             raise Refused(f"{NEEDS} Changed since this session's last change: {_named(paths)}.")
         if paths is not None:
@@ -132,7 +167,7 @@ def rewind(
         return {
             "status": "refused",
             "isolation": "refused",
-            "why": f"The checkpoints could not be read: {exc}",
+            "why": "Nothing was rewound: the checkpoints could not be read.",
             "files": [],
         }
 
@@ -150,6 +185,9 @@ def _rewind(
     root = Path(state.cwd)
     kept = kept_in_folder(rt, state)
     here = [k for k in kept if k["folder"] == state.cwd]
+    lost = unsaved_in_folder(rt, state)
+    if not here and lost:
+        raise Refused(f"This session changed {_named(_paths_of(lost))} without a checkpoint.")
     if not here:
         return {
             "status": "nothing_to_do",
@@ -163,6 +201,8 @@ def _rewind(
         if target is None:
             raise Refused("The first checkpoint has no parent commit to go back to.")
         rewind_to = "base"
+        after = here
+        since = ""
     else:
         found = [k for k in kept if k["ship_id"] == ship_id]
         if not found:
@@ -171,12 +211,18 @@ def _rewind(
             raise Refused(OTHER_FOLDER)
         target = found[-1]["commit"]
         rewind_to = ship_id
+        after = here[here.index(found[-1]) + 1 :]
+        since = found[-1]["ts"]
     if expect_head is not None and expect_head not in (head["ship_id"], head["commit"]):
         raise Refused(MOVED)
+    was = tree_before(root, [k["commit"] for k in after]) if after else target
     raw = run_git(
-        root, ["diff", "--name-only", "-z", "--no-renames", "--relative", target, head["commit"], "--"], strip=False
+        root, ["diff", "--name-only", "-z", "--no-renames", "--relative", was, head["commit"], "--"], strip=False
     )
-    paths = sorted(p for p in raw.split("\0") if p)
+    paths = sorted(p for p in raw.split("\0") if p) if after else []
+    left = _paths_of([u for u in lost if u["ts"] > since])
+    if not paths and left:
+        raise Refused(f"This session changed {_named(left)} without a checkpoint.")
     if not paths:
         return {
             "status": "nothing_to_do",
@@ -185,13 +231,14 @@ def _rewind(
             "to_commit": target,
             "files": [],
         }
-    isolation = _guard(rt, state, root, head)
+    isolation = _guard(rt, state, root, head, _paths_of([u for u in lost if u["ts"] > head["ts"]]))
     prefix = run_git(root, ["rev-parse", "--show-prefix"])
     edits: list[PutEdit | DeleteEdit] = []
     files: list[dict[str, str]] = []
     for rel in paths:
-        want = _blob(root, target, prefix, rel)
+        want = _blob(root, was, prefix, rel)
         now = _blob(root, head["commit"], prefix, rel)
+        _was_kept(after, rel, want)
         expect = hashlib.sha256(now[1]).hexdigest() if now else "absent"
         if want is None:
             edits.append(DeleteEdit(path=rel, expect_sha256=expect if now else None))
@@ -207,6 +254,9 @@ def _rewind(
         "to_commit": target,
         "files": files,
     }
+    stays = [p for p in left if p not in paths]
+    if stays:
+        result["unsaved"] = stays
     if dry_run:
         return {"status": "planned", **result}
     return _apply(rt, state, client, root, edits, result, head, rewind_to)

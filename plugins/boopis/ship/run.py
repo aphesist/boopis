@@ -19,11 +19,25 @@ from ..session import Runtime, SessionState
 from . import attempt as attempt_mod
 from . import gate as gate_mod
 from . import results as out
+from .checkpoint import keep_originals
 from .common import T_APPLY, T_VALIDATE, effective_protected, emit, log, read_text
 from .edits import parse_edits
 from .finish import after_apply
 from .recover import journal_dir
 from .sandboxrun import UNAVAILABLE_HINT, sandbox_problem
+
+NOTHING = {"wrote_nothing": True}
+MAX_ANNOUNCED = 20
+WROTE_NOTHING = frozenset(
+    {
+        "hx.txn.apply_failed",
+        "hx.txn.changed_since",
+        "hx.txn.conflict",
+        "hx.txn.invalid_root",
+        "hx.txn.io_error",
+        "hx.txn.limit_exceeded",
+    }
+)
 
 
 def run_ship(
@@ -31,37 +45,54 @@ def run_ship(
 ) -> dict[str, Any]:
     try:
         result = _run(rt, state, args, worker)
-        if result.get("status") in ("aborted_before_write", "blocked"):
-            emit(
-                rt,
-                state,
-                {
-                    "ship_id": None,
-                    "status": "aborted_before_write",
-                    "files": [],
-                    "reason": result.get("code") or result["status"],
-                },
-            )
+        if result.get("wrote_nothing"):
+            _announce(rt, state, args, "aborted_before_write", result.get("code") or result["status"], result)
+        elif "error" in result:
+            _announce(rt, state, args, "unknown", result["code"], result)
         return result
     except HxTimeoutError as exc:
+        _announce(rt, state, args, "unknown", exc.code, {})
         return out.error(exc) | {"note": "the outcome is unknown; recovery runs when the plugin next starts"}
     except BoopisError as exc:
+        _announce(rt, state, args, "unknown", exc.code, {})
         return out.error(exc)
     except Exception as exc:  # noqa: BLE001 - a tool handler never raises into Hermes
         log.error("ship failed", exc_info=True)
+        _announce(rt, state, args, "unknown", "hx.internal_error", {})
         return out.error(f"ship failed: {type(exc).__name__}: {exc}")
+
+
+def _announce(
+    rt: Runtime, state: SessionState, args: Mapping[str, Any], status: str, reason: str, result: Mapping[str, Any]
+) -> None:
+    raw = args.get("edits")
+    items: list[Any] = raw if isinstance(raw, list) else []  # pyright: ignore[reportUnknownVariableType]
+    asked = [e["path"] for e in items if isinstance(e, Mapping) and isinstance(e.get("path"), str)]
+    failures = [{"path": f["path"], "kind": f["kind"]} for f in result.get("failures", ())]
+    files = result.get("paths") or [f["path"] for f in failures if f["path"]] or asked
+    emit(
+        rt,
+        state,
+        {
+            "ship_id": None,
+            "status": status,
+            "files": [{"path": p} for p in dict.fromkeys(files)][:MAX_ANNOUNCED],
+            "reason": reason,
+            "failures": failures[:MAX_ANNOUNCED],
+        },
+    )
 
 
 def _run(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: WorkerLink | None) -> dict[str, Any]:
     client = rt.hx_client()
     if client is None:
-        return out.error("the hx binary was not found, so nothing can be shipped", "hx.process.unavailable")
+        return out.error("the hx binary was not found, so nothing can be shipped", "hx.process.unavailable") | NOTHING
     edits, problems = parse_edits(args.get("edits"))
     if problems:
         return out.invalid(problems)
     root = Path(state.cwd)
     if not state.cwd or not root.is_dir():
-        return out.error("the session's working directory is not known", "hx.config.invalid")
+        return out.error("the session's working directory is not known", "hx.config.invalid") | NOTHING
     project = state.project
     gate_on = state.gate_enabled is not False
     command_text = project.settings.gate_command if project else None
@@ -74,11 +105,13 @@ def _run(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: Work
     try:
         argv = gate_mod.parse_command(command_text) if command_text else None
     except ValueError as exc:
-        return out.refused(f"the gate command cannot be used: {exc}. Nothing was written.")
+        return out.refused(f"the gate command cannot be used: {exc}. Nothing was written.") | {"code": "gate_unusable"}
     if gate_on and argv is not None and not state.settings.gate.allow_unsandboxed:
         problem = sandbox_problem(client)
         if problem:
-            return out.refused(f"the gate cannot run: {problem}. {UNAVAILABLE_HINT} Nothing was written.")
+            return out.refused(f"the gate cannot run: {problem}. {UNAVAILABLE_HINT} Nothing was written.") | {
+                "code": "gate_unavailable"
+            }
     protected = effective_protected(state)
     scope = worker.scope if worker is not None else state.allowed
     allowed = list(scope) if scope else None
@@ -90,6 +123,7 @@ def _run(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: Work
     except HxCallError as exc:
         return _before_write(rt, state, worker, exc, protected)
     original = {f.path: read_text(root / f.path) for f in planned.files if f.sha256_before is not None}
+    kept = keep_originals(root, planned.files)
     before_hashes = gate_mod.protected_hashes(root, protected, "ship")
 
     apply = ApplyParams(root=str(root), journal_dir=str(journals), edits=edits, allowed=allowed, protected=protected)
@@ -101,7 +135,20 @@ def _run(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: Work
         _rollback_best_effort(client, journals, root)
         raise
     return after_apply(
-        rt, state, client, root, applied, original, before_hashes, protected, allowed, argv, gate_on, journals, worker
+        rt,
+        state,
+        client,
+        root,
+        applied,
+        original,
+        before_hashes,
+        protected,
+        allowed,
+        argv,
+        gate_on,
+        journals,
+        worker,
+        kept,
     )
 
 
@@ -125,8 +172,8 @@ def _before_write(
         what = "protected" if exc.code.endswith("protected_path") else "outside the allowed scope"
         return out.blocked(exc.code, paths, f"Nothing was written: these paths are {what}.")
     if exc.code == "hx.txn.workspace_busy":
-        return out.refused("another ship holds the workspace; try again in a moment")
-    return out.error(exc.message, exc.code)
+        return out.refused("another ship holds the workspace; try again in a moment") | {"code": exc.code}
+    return out.error(exc.message, exc.code) | (NOTHING if exc.code in WROTE_NOTHING else {})
 
 
 def _rollback_best_effort(client: HxClient, journals: Path, root: Path) -> None:

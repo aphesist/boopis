@@ -14,7 +14,7 @@ from ..session import Runtime, SessionState
 from . import attempt as attempt_mod
 from . import gate as gate_mod
 from . import results as out
-from .checkpoint import Checkpoint, CheckpointError, commit_checkpoint
+from .checkpoint import Checkpoint, CheckpointError, Originals, commit_checkpoint
 from .common import T_DISCARD, T_RESTORE, Abort, emit, file_entries, log, read_text, record
 from .digest import record_fields
 from .evidence import unchanged_files_named
@@ -42,6 +42,7 @@ def after_apply(
     gate_on: bool,
     journals: Path,
     worker: WorkerLink | None,
+    kept: Originals,
 ) -> dict[str, Any]:
     ship_id = applied.journal_id
     task_id = worker.task_id if worker is not None else f"ship:{ship_id}"
@@ -76,7 +77,7 @@ def after_apply(
     if worker is not None:
         attempt_mod.conclude(worker, run)
     if run is None or run.passed:
-        return _keep(rt, state, client, root, ref, applied, task_id, run)
+        return _keep(rt, state, client, root, ref, applied, task_id, run, kept)
     if worker is not None:
         worker.failure = _worker_failure(worker, run, original, root, applied)
     return _restore(rt, state, client, ref, applied, run.payload["reason"], run, task_id)
@@ -192,8 +193,10 @@ def _keep(
     applied: ApplyResult,
     task_id: str,
     run: gate_mod.GateRun | None,
+    kept: Originals,
 ) -> dict[str, Any]:
     ship_id = applied.journal_id
+    unsaved = ""
     warnings: list[str] = []
     try:
         client.request("txn.discard", ref.to_wire(), timeout=T_DISCARD)
@@ -202,7 +205,7 @@ def _keep(
     checkpoint: Checkpoint | None = None
     try:
         checkpoint = commit_checkpoint(
-            root, state.session_id, applied.files, f"boopis ship {ship_id}", base=chain_base(state)
+            root, state.session_id, applied.files, f"boopis ship {ship_id}", chain_base(state), kept
         )
         record(
             state,
@@ -212,8 +215,11 @@ def _keep(
             {"ship_id": ship_id, "ref": checkpoint.ref, "commit": checkpoint.commit} | record_fields(root),
         )
     except CheckpointError as exc:
+        log.warning("no checkpoint for %s: %s", ship_id, exc)
+        checkpoint, unsaved = None, exc.why
         warnings.append(f"no checkpoint: {exc}")
     except Abort as exc:
+        checkpoint, unsaved = None, "The checkpoint could not be recorded."
         warnings.append(str(exc))
     warnings += _switch_off_hooks(rt, state, root, applied)
     result: dict[str, Any] = {
@@ -228,7 +234,14 @@ def _keep(
     emit(
         rt,
         state,
-        {"ship_id": ship_id, "status": "shipped", "files": out.files_view(applied.files), "gate": _gate_view(run)},
+        {
+            "ship_id": ship_id,
+            "status": "shipped",
+            "files": out.files_view(applied.files),
+            "gate": _gate_view(run),
+            "checkpoint": result["checkpoint"],
+        }
+        | ({"unsaved": unsaved} if unsaved else {}),
     )
     return result
 

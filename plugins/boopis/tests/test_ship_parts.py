@@ -123,22 +123,20 @@ def test_checkpoints_chain_and_carry_modes_and_deletions(repo: Path) -> None:
     assert git(repo, "rev-parse", second.ref) == second.commit
 
 
-def test_the_checkpoint_commit_is_made_with_the_users_identity(repo: Path) -> None:
-    (repo / "a.txt").write_text("x\n")
-    cp = commit_checkpoint(repo, "s", [change("a.txt")], "m")
-    assert git(repo, "log", "-1", "--format=%an <%ae>", cp.commit) == "Some Owner <owner@example.com>"
-
-
-def test_no_identity_means_no_checkpoint_and_no_ref(
-    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "config", ["[user]\n\tname = Some Owner\n\temail = owner@example.com\n", "", "[user]\n\tuseConfigOnly = true\n"]
+)
+def test_a_checkpoint_stands_under_boopis_s_name_whoever_the_person_is(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, config: str
 ) -> None:
-    (tmp_path / "home" / ".gitconfig").write_text("[user]\n\tuseConfigOnly = true\n")
+    (tmp_path / "home" / ".gitconfig").write_text(config)
     for var in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"):
         monkeypatch.delenv(var, raising=False)
     (repo / "a.txt").write_text("x\n")
-    with pytest.raises(CheckpointError):
-        commit_checkpoint(repo, "s", [change("a.txt")], "m")
-    assert git(repo, "for-each-ref", "refs/boopis") == ""
+    cp = commit_checkpoint(repo, "s", [change("a.txt")], "m")
+    name = "boopis <checkpoint@boopis.invalid>"
+    assert git(repo, "log", "-1", "--format=%an <%ae>%n%cn <%ce>", cp.commit) == f"{name}\n{name}"
+    assert (tmp_path / "home" / ".gitconfig").read_text() == config
 
 
 def test_a_directory_that_is_not_a_repository_has_no_checkpoint(tmp_path: Path) -> None:

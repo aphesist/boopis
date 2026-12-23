@@ -254,7 +254,7 @@ def test_a_passing_ship_applies_checkpoints_and_records(make_session: MakeSessio
     assert ref == f"refs/boopis/checkpoints/{SID}"
     assert sh(workspace, "rev-parse", ref) == commit
     assert "return 2" in sh(workspace, "show", f"{commit}:src/a.py")
-    assert sh(workspace, "log", "-1", "--format=%an", commit) == "Some Owner"
+    assert sh(workspace, "log", "-1", "--format=%an", commit) == "boopis"
     assert "src/a.py" in sh(workspace, "status", "--porcelain")
     assert sh(workspace, "rev-parse", "HEAD") != commit
 

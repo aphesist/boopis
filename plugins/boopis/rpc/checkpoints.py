@@ -7,6 +7,9 @@ from typing import Any
 from ..errors import InvalidParamsError
 from ..hooks import runtime
 from ..ledger.store import LedgerEvent
+from ..util.log import get_logger
+
+log = get_logger("rpc.checkpoints")
 
 
 def session_id_of(params: Mapping[str, Any], session_id: str | None) -> str:
@@ -39,6 +42,22 @@ def checkpoints_of(events: Sequence[LedgerEvent]) -> list[dict[str, Any]]:
     return out
 
 
+def unsaved_of(events: Sequence[LedgerEvent]) -> list[dict[str, Any]]:
+    passed: dict[str, dict[str, Any]] = {}
+    latest: dict[str, dict[str, Any]] = {}
+    for event in events:
+        payload = event["payload"]
+        if event["type"] == "ship.applied" and "task_id" in payload:
+            entry = {"ship_id": payload["ship_id"], "files": [f["path"] for f in payload["files"]], "ts": event["ts"]}
+            latest[payload["task_id"]] = entry | {k: payload[k] for k in ("task_id", "turn_id") if k in payload}
+        elif event["type"] == "gate.decided" and payload.get("verdict") == "pass" and payload["task_id"] in latest:
+            entry = latest[payload["task_id"]]
+            passed[entry["ship_id"]] = entry
+        elif event["type"] in ("ship.restored", "checkpoint.committed"):
+            passed.pop(payload["ship_id"], None)
+    return list(passed.values())
+
+
 def folder_of(state_cwd: str, events: Sequence[LedgerEvent]) -> str:
     if state_cwd:
         return state_cwd
@@ -55,13 +74,19 @@ def checkpoint_list(params: Mapping[str, Any], *, session_id: str | None = None,
         raise InvalidParamsError("chain must be a boolean", data={"found": repr(chain)})
     rt = runtime()
     if not chain:
-        return {"checkpoints": [c | {"session_id": sid} for c in checkpoints_of(rt.ledger(rt.state(sid)).read())]}
+        events = rt.ledger(rt.state(sid)).read()
+        return {
+            "checkpoints": [c | {"session_id": sid} for c in checkpoints_of(events)],
+            "unsaved": [u | {"session_id": sid} for u in unsaved_of(events)],
+        }
     from .continuation import chain_of
 
     out: list[dict[str, Any]] = []
+    unsaved: list[dict[str, Any]] = []
     for part, events in chain_of(rt, sid):
         out.extend(c | {"session_id": part} for c in checkpoints_of(events))
-    return {"checkpoints": out}
+        unsaved.extend(u | {"session_id": part} for u in unsaved_of(events))
+    return {"checkpoints": out, "unsaved": unsaved}
 
 
 def checkpoint_rewind(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
@@ -86,7 +111,7 @@ def checkpoint_rewind(params: Mapping[str, Any], *, session_id: str | None = Non
 
 
 def checkpoint_diff(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    from ..ship.checkpoint import CheckpointError, diff_between, parent_of
+    from ..ship.checkpoint import CheckpointError, diff_between, tree_before
     from ..ship.diffview import parse_unified
 
     sid = session_id_of(params, session_id)
@@ -101,18 +126,19 @@ def checkpoint_diff(params: Mapping[str, Any], *, session_id: str | None = None,
         kept = [c for c in kept if c["ship_id"] == wanted]
         if not kept:
             raise InvalidParamsError(f"no kept ship {wanted!r} in this session")
+    unsaved = sorted({path for u in unsaved_of(events) for path in u["files"]}) if wanted is None else []
+    empty = {"files": [], "truncated": False} | ({"unsaved": unsaved} if unsaved else {})
     if not kept:
-        return {"files": [], "truncated": False}
+        return empty
     folder = folder_of(state.cwd, events)
     if not folder or not Path(folder).is_dir():
-        return {"files": [], "truncated": False, "unavailable": "the session's folder is not known or is gone"}
+        return empty | {"unavailable": "This session's folder is gone."}
     root = Path(folder)
     head = kept[-1]["commit"]
     try:
-        base = parent_of(root, kept[0]["commit"])
-        if base is None:
-            return {"files": [], "truncated": False, "unavailable": "the checkpoint has no parent commit to compare"}
+        base = tree_before(root, [c["commit"] for c in kept])
         diff = parse_unified(diff_between(root, base, head))
     except CheckpointError as exc:
-        return {"files": [], "truncated": False, "unavailable": str(exc)}
-    return {"ship_id": kept[-1]["ship_id"] if wanted else None, "base": base, "head": head, **diff}
+        log.warning("the session's diff could not be read: %s", exc)
+        return empty | {"unavailable": "The changes could not be read."}
+    return empty | {"ship_id": kept[-1]["ship_id"] if wanted else None, "base": base, "head": head, **diff}

@@ -68,6 +68,10 @@ The host's setup applies three, without a question (ADR-0014, amended 29 Novembe
 - A program's prefix is mounted only when it looks like one. `~/.local` never is, although `~/.local/bin` is on `PATH`.
 - Caches are mounted by tool and never as all of `$HOME`: cargo's registry and git folders without `credentials.toml`, npm's `_cacache`, pnpm's store, Go's module cache. yarn, pip and uv caches are not covered: install into the project.
 - cargo needs a home it can write, so it gets one in the scratch folder whose entries link to the real caches. A rustup proxy also needs `RUSTUP_HOME`.
+- A checkpoint commit is boopis's, under boopis's own name and address, given for that one command. The person did not make it, and a machine without a git identity must have Undo too.
+- Before a ship writes, the bytes it will change are stored in the repository. Where they differ from the last checkpoint, a commit "before boopis ship" holds them. Without it an Undo put back the last commit and lost what the person had not committed.
+- A ship whose checkpoint fails still stands. The app says it cannot be undone.
+- A repository's clean filters are switched off when the folder's state is read, as they are for `pack`: a filter whose program is missing made every Undo fail.
 - A rewind is not gated: a failing gate would keep the person in the state they want to leave.
 - A command that names nothing runnable is a failed gate, not a missing sandbox. A sandbox that fails while running restores the ship and records no verdict.
 

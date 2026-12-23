@@ -6,7 +6,27 @@ from typing import Any
 MAX_FILES = 200
 MAX_LINES_PER_FILE = 2000
 MAX_LINE_CHARS = 2000
-_HEADER = re.compile(r"^diff --git a/(?P<a>.*) b/(?P<b>.*)$")
+_HEADER = "diff --git "
+_ESCAPE = re.compile(rb"\\([0-7]{3}|.)")
+_LETTERS = {b"a": 7, b"b": 8, b"t": 9, b"n": 10, b"v": 11, b"f": 12, b"r": 13, b'"': 34, b"\\": 92}
+
+
+def _unquoted(quoted: str) -> str:
+    def byte(found: re.Match[bytes]) -> bytes:
+        code = found[1]
+        return bytes([int(code, 8) if len(code) == 3 else _LETTERS.get(code, code[0])])
+
+    return _ESCAPE.sub(byte, quoted.encode()).decode("utf-8", "replace")
+
+
+def _header_path(raw: str) -> str | None:
+    if not raw.startswith(_HEADER):
+        return None
+    names = raw[len(_HEADER) :]
+    name = names[len(names) // 2 + 1 :]
+    if name.startswith('"') and name.endswith('"'):
+        name = _unquoted(name[1:-1])
+    return name.removeprefix("b/")
 
 
 def parse_unified(text: str) -> dict[str, Any]:
@@ -14,15 +34,16 @@ def parse_unified(text: str) -> dict[str, Any]:
     current: dict[str, Any] | None = None
     hunk: dict[str, Any] | None = None
     truncated = False
-    for raw in text.splitlines():
-        header = _HEADER.match(raw)
-        if header is not None:
+    for line in text.split("\n"):
+        raw = line.removesuffix("\r")
+        path = _header_path(raw)
+        if path is not None:
             if len(files) >= MAX_FILES:
                 truncated = True
                 current = hunk = None
                 break
             current = {
-                "path": header["b"],
+                "path": path,
                 "status": "modified",
                 "add": 0,
                 "del": 0,

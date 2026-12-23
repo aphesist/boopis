@@ -5,6 +5,7 @@ import os
 import stat
 from pathlib import Path
 
+from ..util import gitfilters
 from .checkpoint import ZERO, CheckpointError, rev_of, run_git
 
 MAX_ENTRIES = 200
@@ -12,10 +13,24 @@ MAX_ENTRIES = 200
 Entry = tuple[str, str, str]
 
 
+def _filters_off(root: Path) -> list[str]:
+    try:
+        listed = run_git(root, gitfilters.QUERY)
+    except CheckpointError:
+        return []
+    try:
+        return gitfilters.switched_off(listed)
+    except ValueError as exc:
+        raise CheckpointError(str(exc)) from exc
+
+
 def _status_paths(root: Path) -> list[str]:
     prefix = run_git(root, ["rev-parse", "--show-prefix"])
     raw = run_git(
-        root, ["status", "--porcelain=v2", "-z", "--untracked-files=all", "--no-renames", "--", "."], strip=False
+        root,
+        ["status", "--porcelain=v2", "-z", "--untracked-files=all", "--no-renames", "--", "."],
+        strip=False,
+        config=_filters_off(root),
     )
     found: list[str] = []
     for item in raw.split("\0"):
