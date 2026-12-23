@@ -109,9 +109,9 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
     void go.then(() => {
       switching = false; handoffClock.due = false; count = null; meetBoopis();
       /* the canvas stays as it is while the tab switches: a plain new-session canvas drawn now would show a second mark under the bot */
-      leaving = true; window.setTimeout(() => { leaving = false; }, tokenMs('--dur-hold', 1000) * 2);
+      leaving = true;
       writeLedger({ sessions: 'done' });
-      switchToBots(() => { if (met) emit('hx:bot-select', { id: 'boopis', from: 'first-run' }); else emit('hx:onboarding-bots', { from: 'handoff' }); });
+      switchToBots(() => { if (met) emit('hx:bot-select', { id: 'boopis', from: 'first-run' }); else emit('hx:onboarding-bots', { from: 'handoff' }); }, () => { leaving = false; o.redraw?.(); });
     });
   };
   /* the walk (owner, 15 Dec): each step counts down in its quiet line and goes on by itself; its own controls stay optional */

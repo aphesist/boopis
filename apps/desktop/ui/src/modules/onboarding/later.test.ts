@@ -67,3 +67,16 @@ describe('scene: Later holds across a relaunch', () => {
     expect(locked()).toBeNull();
   });
 });
+
+describe('scene: the hand-off\'s line', () => {
+  it('does not outlive the hand-off: Sessions behind the open Bots is the plain new session', async () => {
+    startParts(false); handoffClock.due = true; canvasResume.asked = true; tour.done = true; writeLedger({ sessions: 'ready' });
+    const off = on('hx:onboarding-bots', () => { startBotsPart(); });
+    const root = canvas(); await wait(500);
+    expect(head(root)).toBe('One more thing: your bots');
+    await wait(8000); off();
+    expect(ledger()).toEqual({ sessions: 'done', bots: 'todo' });
+    expect(head(root)).toBe('Add a folder to start');
+    expect(root.querySelector('.ss-new__canvas')?.textContent).not.toContain('Opening Bots');
+  });
+});

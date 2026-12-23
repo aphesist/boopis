@@ -16,7 +16,7 @@ export function withFade(fn: () => void): void { if (!held) { fn(); return; } he
 let release: (() => void) | null = null;
 /** the switch moves to Bots (the kit's own motion); a beat later `go` changes the tab, both views held as they stood (`data-handoff="hold"`)
     until the chat is drawn and painted, so no frame WebKitGTK spends on that is part of the cross-fade that follows (onboarding.css) */
-export function switchToBots(go: () => void): void {
+export function switchToBots(go: () => void, over: () => void = () => undefined): void {
   const app = document.getElementById('hx-app'), seg = document.getElementById('hx-seg'), name = app?.querySelector<HTMLElement>('.k7-chrome .k7-title__name');
   const red = reduced(), beat = red ? 0 : tokenMs('--dur-2', 200);
   if (seg?.querySelector('.k7-seg__item[data-value="bots"]')) selectTab(seg, 'bots');
@@ -30,7 +30,7 @@ export function switchToBots(go: () => void): void {
       if (red && app) dipAcross(app);
       out?.cancel(); name?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: tokenMs('--dur-land', 680), easing: 'linear' });
       const go2 = held ?? []; held = null; for (const f of go2) f();
-      window.setTimeout(() => { if (app?.getAttribute('data-handoff') !== 'hold') app?.removeAttribute('data-handoff'); at = 0; }, tokenMs('--dur-land', 680) + tokenMs('--dur-2', 200));
+      window.setTimeout(() => { if (app?.getAttribute('data-handoff') !== 'hold') app?.removeAttribute('data-handoff'); at = 0; over(); }, tokenMs('--dur-land', 680) + tokenMs('--dur-2', 200));
     };
     release = () => { if (fading) return; fading = true; release = null; painted(fade); };
     window.setTimeout(() => { release?.(); }, tokenMs('--dur-hold', 1000));
