@@ -35,15 +35,35 @@ describe('the spring', () => {
     expect(springOf(el)).toEqual({ omega: 4 * Math.PI, zeta: 0.7 });
     expect(springNamed('wobbly')).toEqual(springNamed('smooth'));
   });
+  const run = (name: string, px: number, v = 0, rest = 1): number[] => sampleSpring(springNamed(name), [px], [0], [v], 592, [rest]).map(([x]) => x ?? NaN);
   it('samples a run one 120 Hz frame apart that starts where it is, ends on the target, and runs on while a fast start has not settled', () => {
-    const s = springNamed('smooth');
-    const calm = sampleSpring(s, [100], [0], [0], 592, [0.5]);
-    expect(calm[0]).toEqual([100]); expect(calm.at(-1)).toEqual([0]);
-    expect(calm.length).toBe(Math.ceil(592 / (1000 / 120)) + 1);
-    const fast = sampleSpring(s, [100], [0], [6000], 592, [0.5]);
+    const calm = run('smooth', 100), fast = run('smooth', 100, 6000);
+    expect([calm[0], calm.at(-1), fast.at(-1)]).toEqual([100, 0, 0]);
     expect(fast.length).toBeGreaterThan(calm.length);
     expect(fast.length).toBeLessThanOrEqual(2 * Math.ceil(592 / (1000 / 120)) + 1);
-    expect(Math.abs((fast.at(-2) ?? [0])[0] ?? 0)).toBeLessThan(2);
+  });
+  it.each(Object.keys(SPRINGS))('%s comes to rest with no hop: its last three steps stay under a fifth of a pixel and the last under an eighth', (name) => {
+    for (const px of [8, 44, 120, 356]) {
+      const x = run(name, px), steps = x.slice(1).map((v, i) => Math.abs(v - (x[i] ?? 0)));
+      expect(steps.at(-1), String(px)).toBeLessThan(0.125);
+      for (const [i, s] of steps.slice(-3).entries()) expect(s, String(px) + ' step ' + String(i)).toBeLessThan(0.2);
+    }
+  });
+  it('stops once less than a pixel is left for good, so a short move does not run on for the standard duration', () => {
+    const ms = (px: number): number => (run('smooth', px).length - 1) * 1000 / 120;
+    expect(ms(20)).toBeLessThan(440);
+    expect(ms(44)).toBeLessThan(510);
+    expect(ms(356)).toBeLessThan(710);
+    const s = springNamed('bouncy'), n = run('bouncy', 120).length - 1;
+    for (let t = n / 120; t < 1.5; t += 0.01) expect(Math.abs(springAt(s, 120, 0, t)[0])).toBeLessThanOrEqual(1);
+  });
+  it('stands where the picture stands while it settles, so a retarget at the very end does not hop', () => {
+    const el = document.createElement('i');
+    drive(el, 'k', { from: [100], to: [0], rest: [1], frame: ([x]) => ({ translate: String(x) + 'px 0' }), spring: springNamed('smooth'), duration: 592 });
+    const a = anims[0], i = (a?.keyframes.length ?? 0) - 4;
+    if (!a) throw new Error('no animation');
+    a.currentTime = i * 1000 / 120;
+    expect(trackNow(el, 'k')?.value[0]).toBeCloseTo(parseFloat(String(a.keyframes[i]?.['translate'])), 6);
   });
   it('knows where a running motion stands and hands on its velocity; stopping it forgets it', () => {
     const el = document.createElement('i');

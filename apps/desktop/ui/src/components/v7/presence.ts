@@ -29,7 +29,7 @@ export function presence(el: HTMLElement, show: boolean, o: PresenceOpts = {}): 
       dips.get(el)?.cancel();
       let anim: Animation;
       if (m.reduced) { stopTrack(el, KEY); stopTrack(el, SCALE); anim = dipFade(el, m.dip, !show); dips.set(el, anim); } else {
-        const run = { from: [now?.value[0] ?? (show ? 0 : 1)], to: [show ? 1 : 0], velocity: [now?.velocity[0] ?? 0], rest: [0.002], spring: m.spring, duration: m.duration, hold: !show };
+        const run = { from: [now?.value[0] ?? (show ? 0 : 1)], to: [show ? 1 : 0], velocity: [now?.velocity[0] ?? 0], rest: [0.01], spring: m.spring, duration: m.duration, hold: !show };
         anim = drive(el, KEY, { ...run, frame: fade });
         drive(el, SCALE, { ...run, frame: grow, composite: 'add' });
       }

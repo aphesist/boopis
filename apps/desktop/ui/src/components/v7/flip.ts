@@ -7,7 +7,7 @@ export interface FlipOpts {
   scale?: boolean;
 }
 const KEY = 'flip';
-const REST = [0.5, 0.5, 0.002, 0.002];
+const REST = [1, 1, 0.004, 0.004];
 const log = logger('flip');
 interface Box { x: number; y: number; w: number; h: number }
 const box = (el: Element): Box => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; };

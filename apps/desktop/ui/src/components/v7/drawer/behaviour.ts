@@ -61,7 +61,7 @@ export function setDrawer(target: HTMLElement, open: boolean, o: DrawerMove = {}
         anim = dipFade(el, m.dip, !open);
         dips.set(el, [anim, ...push.map((p) => dipFade(p.el, m.dip))]);
       } else {
-        const run = { from: [now?.value[0] ?? (open ? 0 : 1)], to: [open ? 1 : 0], velocity: [now?.velocity[0] ?? 0], rest: [0.001], spring: m.spring, duration: m.duration, composite: 'add' as const };
+        const run = { from: [now?.value[0] ?? (open ? 0 : 1)], to: [open ? 1 : 0], velocity: [now?.velocity[0] ?? 0], rest: [1 / Math.max(1, width)], spring: m.spring, duration: m.duration, composite: 'add' as const };
         const out = sign * 100, at0 = open ? 0 : out;
         anim = drive(el, KEY, { ...run, frame: ([k = 0]) => ({ translate: String(out * (1 - k) - at0) + '%' }) });
         for (const p of push) drive(p.el, PUSH, { ...run, frame: ([k = 0]) => ({ translate: String(shift(p, k) - shift(p, open ? 1 : 0)) + 'px' }) });
