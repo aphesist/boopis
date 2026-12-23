@@ -57,7 +57,7 @@ export interface LiveBots {
   source: BotsSource;
   schedules: SchedulesSource;
   /** the first roster is read (a failure is a note on the list, never a failed start) */
-  ready: Promise<void>;
+  ready: Promise<void>; readModels(): Promise<void>;
   /** read the roster now: a bot the host made while the owner watches (its apply tells `made`) is in the list when it says so, not at the next poll */
   refresh(): Promise<void>; /** the host says a build finished this bot (its action is `made`): a working bot from that moment */ made(id: string): void;
   /** tests: every read and refresh in flight has finished */
@@ -690,9 +690,9 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
   const poll = deps.pollMs === undefined ? POLL_MS : deps.pollMs;
   if (poll && typeof setInterval === 'function') setInterval(() => { if (typeof document === 'undefined' || document.visibilityState === 'visible') void refreshRoster(); }, poll);
 
-  const ready = Promise.all([readModels(), refreshRoster()]).then(() => undefined);
+  const ready = refreshRoster().then(() => undefined);
   return {
-    source, schedules: schedulesSource, ready, refresh: refreshRoster, made: (id) => { const r = recs.get(id); if (r?.unfinished) { r.unfinished = false; events.emit({ type: 'bot', bot: toBot(r) }); } },
+    source, schedules: schedulesSource, ready, readModels, refresh: refreshRoster, made: (id) => { const r = recs.get(id); if (r?.unfinished) { r.unfinished = false; events.emit({ type: 'bot', bot: toBot(r) }); } },
     settled: async () => { while (pending.size) await Promise.allSettled([...pending]); },
     unavailable: { ...(deps.linkTo ? {} : { 'bots.send': NO_TEAMMATE_LINK }), 'schedules.runNow': NO_RUN_NOW }
   };

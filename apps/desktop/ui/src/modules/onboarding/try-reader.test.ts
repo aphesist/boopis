@@ -35,6 +35,25 @@ async function boot(): Promise<void> {
   await provider.ready;
 }
 
+describe('the app’s first view', () => {
+  it('does not wait for the models, which are asked for once every other first read is answered', async () => {
+    const answer = host.autoReply!, held: Record<string, unknown>[] = [];
+    host.autoReply = (f) => { if (f['method'] === 'model.options') held.push(f); else answer(f); };
+    options = { provider: SUB, model: 'sonnet', providers: [{ slug: SUB, name: 'Claude subscription', authenticated: true, models: ['sonnet'] }] };
+    await boot();
+    await tick();
+    const asked = host.sent.map((s) => String(s.frame['method']));
+    expect(held.length).toBeGreaterThan(0);
+    for (const m of ['session.list', 'profiles.list', 'plugin.boopis.describe']) expect(asked.indexOf(m), m).toBeLessThan(asked.indexOf('model.options'));
+    expect(provider.details.governance.get().model, 'unknown until it is read').toBe('');
+    let known = false; void provider.info.known?.then(() => { known = true; });
+    await tick(); expect(known).toBe(false);
+    host.autoReply = answer; for (const f of held) answer(f);
+    await provider.info.known;
+    expect(provider.details.governance.get().model).toBe(SUB + '/sonnet');
+  });
+});
+
 describe('Try it right after the model step, before any session', () => {
   it('with only the Claude subscription signed in, the draft goes to it: the models first, then the read', async () => {
     options = { provider: SUB, model: 'sonnet', providers: [{ slug: SUB, name: 'Claude subscription', authenticated: true, models: ['haiku', 'sonnet', 'opus'] }, { slug: 'anthropic', authenticated: false, models: ['claude-haiku-5-5'] }] };

@@ -144,7 +144,7 @@ async function open(h = new FakeHermes(), bridge: BotsBridge | null = null): Pro
   const bots = createLiveBots({ client: h.main as unknown as GatewayClient, linkTo: h.linkTo, now: () => NOW, pollMs: null, bridge });
   const events: BotsEvent[] = [];
   bots.source.subscribe((e) => events.push(e));
-  await bots.ready; await bots.settled();
+  await bots.ready; await bots.readModels(); await bots.settled();
   return { h, bots, events };
 }
 const botOf = (b: LiveBots, id: string) => b.source.snapshot().bots.find((x) => x.id === id);

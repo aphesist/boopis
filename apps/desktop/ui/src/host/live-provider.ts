@@ -866,7 +866,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     onPlaceChanged: (cb) => listenHost(events.placeChangedEvent, cb),
     onProposing: (cb) => listenHostWith(events.proposeProgressEvent, cb), addConnector: connectorAdder(tauriConnectorsBridge), installed: connectorState(tauriConnectorsBridge)
   }) : Promise.resolve(null);
-  const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined), draftsKnown = enableDrafts(rulesDeps.plugin, later).then(() => undefined);   /* `drafts` never holds `ready` */
+  const ready = Promise.all([refreshList(), details.start().then(() => controls.start()), liveBots.ready, liveGroups.ready, onboardingReady]).then(() => undefined), draftsKnown = enableDrafts(rulesDeps.plugin, later).then(() => undefined), modelsKnown = ready.then(() => Promise.all([details.readModels(), liveBots.readModels()]));   /* `drafts` never holds `ready` */
   void ready.then(() => { enableRules(rulesDeps, later); keepPrices(rulesDeps.plugin); });   /* prices: asked late and quiet (ADR-0012) */
   /* what the host holds for the owner (6e): a team change a bot proposed, a step a rule paused; only in the desktop app */
   /* a bot the host made is in the roster when its action says `made` (and when the plan ends), not at the next poll */
@@ -882,7 +882,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   } : null;
   const provider: LiveProvider = {
     ...mock,
-    info: { live: true, preview: new Set(), unavailable: details.unavailable, later, known: draftsKnown },
+    info: { live: true, preview: new Set(), unavailable: details.unavailable, later, known: Promise.all([draftsKnown, modelsKnown]).then(() => undefined) },
     ready, sessions, waits, user, engine, sessionControls: controls, forms: formsHost.source, bots: liveBots.source, groups: liveGroups.source, schedules: liveBots.schedules,
     details: details.source, run: details.run, mods: modsHost.source, store: liveStore, kanban: liveKanban(),
     ...(held ? { teamPlans: teamPlansSource(held), parked: parkedSource(held) } : {}),

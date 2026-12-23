@@ -92,7 +92,7 @@ export interface LiveDetails {
    *  governed toolset. False when the plugin is not loaded (there is nothing to govern with). */
   governedAtCreation(uiId: string): boolean;
   /** the read of the global things (default mode, MCP servers, what this Hermes can do); part of `ready` */
-  start(): Promise<void>;
+  start(): Promise<void>; readModels(): Promise<void>;
   /** tests: every read in flight and every scheduled refresh done */
   settled(): Promise<void>;
   followedId(): string;
@@ -259,7 +259,6 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     const jobs: Promise<void>[] = [];
     if (pluginOk) jobs.push(read<DescribeWire>(PLUGIN + 'describe', {}).then((r) => { defaultMode = r?.config?.mode ?? null; pluginFrontier = r?.frontier ?? null; }));
     jobs.push(read<McpStatusWire>('mcp.servers.status', {}).then((r) => { mcp = r; }));
-    jobs.push((client.requestRaw('model.options', {}) as Promise<ModelOptionsWire>).then((r) => { options = r; }, (e: unknown) => { log.info('model.options was not read, so only the ladder is offered', e); }));
     if (deps.hostGoverned) jobs.push(deps.hostGoverned().then((g) => { hostGoverned = g; }).catch((e: unknown) => { log.warn('whether governed mode can run was not read from the host', e); }));
     if (deps.hostLadder) jobs.push(deps.hostLadder().then((t) => { hostTiers = t; }).catch((e: unknown) => { log.warn('the saved ladder could not be read', e); }));
     /* what this Hermes cannot do is learned by asking with a session id that matches nothing: only "no such method" counts */
@@ -273,6 +272,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     publishFollowed(['cascade']);   /* who answers next is known before any session (the engine's model): the first run's Try it reads with it */
     publishChoices(model(followed));
   }
+  const readModels = async (): Promise<void> => { options = await (client.requestRaw('model.options', {}) as Promise<ModelOptionsWire>).catch((e: unknown) => { log.info('model.options was not read, so only the ladder is offered', e); return options; }); publishFollowed(['info', 'cascade']); };
   /** the servers' state again, after the host changed one */
   async function reloadMcp(): Promise<void> {
     mcp = await read<McpStatusWire>('mcp.servers.status', {});
@@ -343,7 +343,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
   };
 
   const api: LiveDetails = {
-    source, run: runSource, unavailable, model, start, diffFiles: (id) => diffFilesFrom(model(id).diff),
+    source, run: runSource, unavailable, model, start, readModels, diffFiles: (id) => diffFilesFrom(model(id).diff),
     files: {
       async complete(word, uiId, cwd) {
         const gw = uiId ? deps.gwId(uiId) : null;
