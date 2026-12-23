@@ -140,7 +140,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
   const flow = el('section', { class: 'hx-set__part', 'aria-label': 'Add a connector', hidden: '' });
   panel.append(find, forBot, installed, collection, add, flow);
   let catalog: ConnectorCatalogEntry[] = [];
-  let busy = false;
+  let busy = false, trying: string | null = null;
   let query = '';
   let have: ConnectorInfo[] = [];
   /* one search over the tab: it narrows the installed connectors and the collection as you type */
@@ -213,7 +213,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
        its name, where it runs; at its end its state in the system's words, its Switch and More (Test, Remove); Sign in is its action */
     const rows = shown.map((c) => {
       const v = describeConnector(c), shownName = called(c.name);
-      const word = kit.html.statusWord({ text: v.word, tone: v.tone === 'attention' ? 'owe' : 'neutral', ...(v.tone === 'busy' ? { pulse: true } : {}) });
+      const word = trying === c.name ? kit.html.statusWord({ text: 'testing', pulse: true }) : kit.html.statusWord({ text: v.word, tone: v.tone === 'attention' ? 'owe' : 'neutral', ...(v.tone === 'busy' ? { pulse: true } : {}) });
       const end = c.plugin ? word : word + kit.html.switch({ checked: c.enabled, label: shownName + (c.enabled ? ' is on' : ' is off'), attrs: { 'data-conn-switch': c.name } }) +
         kit.html.iconButton({ icon: 'more', label: 'More for ' + shownName, haspopup: 'menu', attrs: { 'data-conn-more': c.name } });
       return kit.html.listRow({ variant: 'item', title: shownName, sub: v.where, ...connectorTile(c, shownName), endHTML: end,
@@ -226,7 +226,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
     installed.innerHTML = head('hx-conn-installed-h', 'Installed', have.length ? String(have.length) : undefined) + body + '<p class="k7-page__note" role="status" aria-live="polite" data-conn-status></p>';
     kit.wire(installed);
     const byName = new Map(have.map((c) => [c.name, c]));
-    for (const sw of installed.querySelectorAll<HTMLButtonElement>('[data-conn-switch]')) sw.addEventListener('ui:change', (e) => { void toggle(sw.dataset['connSwitch'] ?? '', sw, !!(e as CustomEvent<{ value: boolean }>).detail.value); });
+    for (const sw of installed.querySelectorAll<HTMLButtonElement>('[data-conn-switch]')) sw.addEventListener('ui:change', (e) => { e.preventDefault(); void toggle(sw.dataset['connSwitch'] ?? '', !!(e as CustomEvent<{ value: boolean }>).detail.value); });
     for (const b of installed.querySelectorAll<HTMLElement>('[data-conn-signin]')) b.addEventListener('click', () => { void signinFlow(b.dataset['connSignin'] ?? ''); });
     for (const b of installed.querySelectorAll<HTMLElement>('[data-conn-more]')) b.addEventListener('click', () => {
       const c = byName.get(b.dataset['connMore'] ?? ''); if (!c) return;
@@ -276,30 +276,34 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
   });
 
   const called = (name: string): string => entryOf(catalog, name)?.name ?? name;
-  async function toggle(name: string, sw: HTMLButtonElement, on: boolean): Promise<void> {
-    const back = (): void => { sw.setAttribute('aria-checked', String(!on)); };
-    if (busy) { queueMicrotask(back); return; }
+  function startTest(name: string): void { trying = name; drawInstalledRows(); say(`Testing ${called(name)}…`); }
+  async function toggle(name: string, on: boolean): Promise<void> {
+    if (busy) return;
     busy = true;
     let after = '';
-    if (on) say(`Testing ${called(name)}…`);
+    if (on) startTest(name); else { have = have.map((c) => (c.name === name ? { ...c, enabled: false } : c)); drawInstalledRows(); }
     try {
       const t = await br().setEnabled(name, on);
-      if (didNotConnect(t)) { back(); after = `${called(name)} is off: ${notConnected(t)}`; }
+      if (didNotConnect(t)) after = `${called(name)} is off: ${notConnected(t)}`;
       else deps.notify(`${called(name)} is ${on ? 'on' : 'off'} from the next session.`);
     } catch (e) {
-      back();
       deps.notify(message(e));
-    } finally { busy = false; }
+    } finally { busy = false; trying = null; }
     await drawInstalled();
     say(after);
   }
 
   async function test(name: string): Promise<void> {
-    say(`Testing ${called(name)}…`);
+    if (busy) return;
+    busy = true;
+    startTest(name);
+    let after = '';
     try {
       const t = await br().test(name);
-      say(t.ok ? `${called(name)}: connected, ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') : ''}.` : stillSwitched(called(name), have.find((c) => c.name === name)?.enabled ?? false, notConnected(t)));
-    } catch (e) { say(`${called(name)}: ${message(e)}`); }
+      after = (t.ok ? `${called(name)}: connected, ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') : ''}.` : stillSwitched(called(name), have.find((c) => c.name === name)?.enabled ?? false, notConnected(t)));
+    } catch (e) { after = `${called(name)}: ${message(e)}`; } finally { busy = false; trying = null; }
+    drawInstalledRows();
+    say(after);
   }
 
   /* ───────── sign in ───────── */
