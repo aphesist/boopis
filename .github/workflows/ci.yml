@@ -23,6 +23,10 @@ on:
         description: "Q4's A/B base when the journeys flag anything: a full SHA or origin/<branch>; empty: the last judged head, else the push's before, else HEAD^1"
         type: string
         default: ""
+      lab_goldens:
+        description: "Re-take the UI lab's goldens on the runner, in the lab's four shards, into one artifact (lab-goldens) for a person to commit"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -32,6 +36,7 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   LAB_V7_BLOCKING: "kit"
+  LAB_VISUAL_BLOCKING: "0"
   # Q4 journeys (apps/desktop/ui/tests/perf/README.md, "Q4 in CI"): report, goals or all, or per engine (chromium=goals). Each step up
   # follows a set count of clean runs, never a date: report -> chromium=goals -> webkit-cpu goals too -> all (numbers).
   Q4_BLOCKING: "report"
@@ -709,6 +714,69 @@ jobs:
         run: node --test tests/lab/orb-reveal.test.mjs
       - run: pnpm lab:check --story components/inline-chips --dpr 2 --no-visual --no-axe --no-stability && node tests/lab/gate.mjs lab-report/summary.json
       - run: pnpm lab:check --story components/inline-chips --dpr 1.6 --no-visual --no-axe --no-stability && node tests/lab/gate.mjs lab-report/summary.json
+
+  lab-goldens-shards:
+    if: ${{ inputs.lab_goldens }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/desktop/ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/ui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium (cached by Playwright's version)
+        id: pw-version
+        run: echo "v=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.v }}
+      - run: pnpm exec playwright install --with-deps chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+      - run: pnpm exec playwright install-deps chromium
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+      - run: pnpm lab:check --jobs 2 --shard ${{ matrix.shard }}/4 --update --goldens "$RUNNER_TEMP/lab-goldens"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-goldens-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/lab-goldens/
+          if-no-files-found: error
+          retention-days: 14
+
+  lab-goldens:
+    needs: lab-goldens-shards
+    if: ${{ inputs.lab_goldens }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lab-goldens-shard-*
+          path: ${{ runner.temp }}/lab-goldens-shards
+      - name: one golden folder from the four shards, and what changed against tests/lab-golden
+        run: node apps/desktop/ui/tests/lab/merge.mjs --goldens "$RUNNER_TEMP/lab-goldens-shards" "$RUNNER_TEMP/lab-goldens"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-goldens
+          path: ${{ runner.temp }}/lab-goldens/
+          if-no-files-found: error
+          retention-days: 14
 
   lab-orbs:
     strategy:

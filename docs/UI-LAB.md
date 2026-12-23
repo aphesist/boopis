@@ -23,7 +23,7 @@ pnpm lab:check --update               # accept the screenshots as the new golden
 pnpm lab:check --strict               # exit 1 on any failure (CI blocks through tests/lab/gate.mjs: "What CI blocks on")
 ```
 
-Other flags: `--themes dark`, `--widths 390,1440`, `--jobs 3`, `--dpr 1.6` (the owner's fractional scale as the device pixel ratio; add `--no-visual`, the goldens are at 1), `--no-visual`, `--no-axe`, `--no-stability`.
+Other flags: `--themes dark`, `--widths 390,1440`, `--jobs 3`, `--dpr 1.6` (the owner's fractional scale as the device pixel ratio; add `--no-visual`, the goldens are at 1), `--no-visual`, `--no-axe`, `--no-stability`, `--shard 2/4` (every fourth state from the second), `--goldens <folder>` (read, or with `--update` write, the goldens there).
 Area words also accept `conversation`, `sidebar`, `palette`, `menus`, `toasts`, `first-run`, `forms`, `mods`.
 
 **The gallery.** The index on the left lists every story by kind (components, cards, surfaces, pages). A story shows
@@ -107,7 +107,7 @@ each pixel the mean of an 8 x 8 block) and the full screenshot's SHA-1 (`hashes.
 the screenshot is scaled the same way and pixel-diffed against the thumbnail (threshold 0.1, limit 0.5% of its
 pixels). Full-resolution goldens for every state and theme would be about 75 MB, quarter-scale ones about 20; these
 are about 5. A slip smaller than a block is the geometry checks' to catch; the thumbnail says where something moved. Orbs and canvases are hidden in screenshots (their idle
-motion is random by design). Goldens are taken in the lab's own Chromium; another machine's font rasteriser can differ,
+motion is random by design). Take goldens on CI's runner ("Re-take the goldens", below); another machine's font rasteriser can differ,
 which shows as visual failures there and nowhere else.
 
 ## The v7 checks
@@ -169,7 +169,7 @@ lands at the same page time: the state is drawn in 50 ms steps, held 1.8 s, then
 each) from every orb's own canvas, as the character probes do: exact pixels, no screenshot. Math.random is seeded. The orbs are the
 app's own elements, never copies. A state reads the same frames on every run, so it always fails or never does (L-code-58):
 `lab-report-orbs/hashes.json` holds each state's frame hash to compare two runs. `--shard i/n` (1 <= i <= n, anything else exits 2)
-runs every n-th state; CI runs four.
+runs every n-th state from the i-th (`tests/lab/shard.mjs`, `lab:check`'s too); CI runs four.
 
 **The bare render** (owner, 5 Dec: orb3 3.0.2's flicker is the true outline of a turning solid, motion, and stays; lead, 6 Dec:
 replay what the page asked, and the runtime's schedule as timing, checked against its policy). `orb.edges` is a differential check:
@@ -232,7 +232,7 @@ finding.
 **Where they block.** The v7 checks (every `rules.mjs` row with `v7: true`) are printed and counted by `tests/lab/gate.mjs`. `LAB_V7_BLOCKING`
 in `.github/workflows/ci.yml`'s top-level `env` says where they fail CI: `"kit"`, as it is set, on a kit story, a `v7/` story or in
 `src/components/v7/`; `"1"`, everywhere. A v7 finding gets no crop unless it is `"1"` (a crop is a full-page screenshot). Every other check
-but `visual` blocks.
+blocks, `visual` only with `LAB_VISUAL_BLOCKING`.
 
 **The kit's stories** (one per v7 component, in its folder: `src/components/v7/<name>/<name>.stories.ts`, ids `kit/<name>`; the
 registry reads them beside `src/lab/stories/` and sorts them as if they were still `stories/kit/<name>.stories.ts`, so the order is
@@ -247,12 +247,15 @@ w33/shell-bots) boot the whole app and scope their checks to the part that is on
 
 ## What CI blocks on
 
-The `lab` job runs `pnpm lab:check --jobs 2`, then `node tests/lab/gate.mjs`: it fails on any finding whose check is not `visual`,
-except the v7 checks outside what `LAB_V7_BLOCKING` names. The `lab-orbs` job runs `pnpm lab:orbs --jobs 2` and the same gate on its
-report. The `ui` job runs `src/lab/v7-checks.test.ts` with the unit tests, and the
-inline-chips runs at DPR 2 and 1.6 through the gate.
+The `lab` job runs `pnpm lab:check --jobs 2 --shard i/4` on four runners, then `node tests/lab/gate.mjs` on each report: it fails on any
+finding whose check is not `visual`, except the v7 checks outside what `LAB_V7_BLOCKING` names. `LAB_VISUAL_BLOCKING: "1"` beside it makes
+`visual` fail too; it is `"0"` until the goldens come from the runner. Shard 1 alone runs the source scans and the accents' contrast.
+The `lab-report` job joins the four reports (`tests/lab/merge.mjs`; it refuses when a shard or a state is missing), runs the gate on the
+whole, and uploads it as `lab-report`. `same-component` compares renders across states, so in CI only this job can report it.
+The `lab-once` job runs the lab's own node tests and the inline-chips runs at DPR 2 and 1.6 through the gate. The `lab-orbs` job runs
+`pnpm lab:orbs --jobs 2` in four shards and the same gate on each report. The `ui` job runs `src/lab/v7-checks.test.ts` with the unit tests.
 
-**Stale goldens** (a note, never a failure; L-dock-7). After the gate, `node tests/lab/stale-goldens.mjs` lists in the step summary each story with a `visual` finding whose sources changed since the push's before (a pull request's base; else `HEAD^1`) while `tests/lab-golden/<story>/` did not; with the base commit's run's `lab-report` artifact, only a story whose differing states rose against it, one `::warning::` each (at most 10), and without it one `::warning::` pointing to the summary.
+**Stale goldens** (a note, never a failure; L-dock-7). After the gate on the merged report, `node tests/lab/stale-goldens.mjs` lists in the step summary each story with a `visual` finding whose sources changed since the push's before (a pull request's base; else `HEAD^1`) while `tests/lab-golden/<story>/` did not; with the base commit's run's `lab-report` artifact, only a story whose differing states rose against it, one `::warning::` each (at most 10), and without it one `::warning::` pointing to the summary.
 A story's sources are its stories file, the module code of its area (`areaOfPath` in `rules.mjs`) and, as there is no dependency map, every shared file (`areaOfPath`'s `components`: the kit, tokens, core, lab fixtures) for every story; tests and other stories are left out.
 
 ## Read the report
@@ -265,6 +268,19 @@ difference for a visual failure, and the story's approved board. `lab-report/sum
 
 **Accept goldens** only for a change you meant: run `pnpm lab:check --update` (narrow it with `--area` or `--story`),
 look at the thumbnails that changed in `git diff --stat tests/lab-golden`, and commit them with the change.
+
+**Re-take the goldens** where they are compared: dispatch `ci.yml` on the branch with `lab_goldens` on (add `-F 'inputs[lab_goldens]=true'`
+to the `gh api` line in the root `AGENTS.md`). The `lab-goldens` job's summary lists what is new and what is no longer drawn. Then, from the root:
+
+```sh
+new=$(mktemp -d)
+id=$(gh api "repos/aphesist/boopis/actions/runs/<run>/artifacts?name=lab-goldens" --jq '.artifacts[0].id')
+gh api "repos/aphesist/boopis/actions/artifacts/$id/zip" > "$new.zip" && unzip -q "$new.zip" -d "$new"
+rm -r apps/desktop/ui/tests/lab-golden && cp -r "$new" apps/desktop/ui/tests/lab-golden
+git diff --stat apps/desktop/ui/tests/lab-golden
+```
+
+The artifact is the whole folder, so a golden nothing draws any more goes away. Look at the pictures that changed before you commit them.
 
 ## Add a story or a state
 
