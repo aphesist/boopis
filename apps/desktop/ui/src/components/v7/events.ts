@@ -13,8 +13,7 @@ export interface UiEvents {
   'ui:change': { value: string | boolean };
   /** a hold finished: the press was held for --dur-hold (1 s), or Enter was pressed twice. Cancelable */
   'ui:commit': undefined;
-  /** a Disclosure, a danger Card, a FilesCard or a folding DiffView opened or closed. Cancelable */
-  'ui:toggle': { open: boolean };
+  'ui:toggle': { open: boolean; by?: (shift: (change: () => void) => void) => void };
   /** a row of a floating Menu was chosen (`kit.openMenu`). Cancelable */
   'ui:select': { value: string };
   /** an action of a HoverBar was pressed; `el` is its button, what a menu opens against */

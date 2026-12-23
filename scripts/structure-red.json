@@ -417,7 +417,6 @@
     "apps/desktop/ui/src/core/kept.ts": 1,
     "apps/desktop/ui/src/core/letters.ts": 2,
     "apps/desktop/ui/src/core/log.ts": 1,
-    "apps/desktop/ui/src/core/morph.ts": 1,
     "apps/desktop/ui/src/core/reason.ts": 1,
     "apps/desktop/ui/src/core/registry.ts": 1,
     "apps/desktop/ui/src/core/state.ts": 2,
