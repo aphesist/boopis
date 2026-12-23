@@ -371,11 +371,8 @@ jobs:
   e2e:
     # The Hermes runtime the installer ships (the `runtime` job's artifact, unpacked) behind a fake model: one provider,
     # zero egress. CI tests what ships (ADR-0023); scripts/install-hermes-e2e.sh remains only for release.yml's smoke job.
-    # BLOCKING is a decision for after the first green runs; until then a failure here shows red on the run but
-    # must not stop a merge: continue-on-error keeps the workflow's overall result green. See docs/RELEASING.md.
     needs: [hx, runtime]
     runs-on: ubuntu-22.04
-    continue-on-error: true
     timeout-minutes: 40
     env:
       HX_E2E_RUNTIME: /home/runner/hermes-runtime
@@ -484,10 +481,9 @@ jobs:
 
   appimage:
     # The Linux AppImage, built by the same composite action as release.yml's `linux` job (ADR-0023's runtime inside it), so
-    # `desktop-smoke` tests what a release would ship. Non-blocking like it: see the note there. Kept one day.
+    # `desktop-smoke` tests what a release would ship. Kept one day.
     needs: runtime
     runs-on: ubuntu-22.04
-    continue-on-error: true
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -509,13 +505,9 @@ jobs:
     # release.yml's `smoke` job, on every change: the AppImage above driven headless (Xvfb, WebKitWebDriver) through
     # tests/e2e/smoke_desktop.py against real Hermes and the fake model, with the same composite action (.github/actions/desktop-smoke),
     # so a broken smoke shows here, on a branch, before anyone starts a release (0.1.7 found one only after every installer had built).
-    # NON-BLOCKING for now, like `e2e` and for the same reason: it has not yet run here (a cold Hermes install and a full AppImage
-    # build). continue-on-error keeps the workflow's result green when it fails; the failure still shows red on the run. Remove
-    # `continue-on-error: true` from this job and from `appimage` once it has been green for a few runs. release.yml's own smoke stays required.
     needs: appimage
     if: ${{ needs.appimage.result == 'success' }}
     runs-on: ubuntu-22.04
-    continue-on-error: true
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -531,8 +523,7 @@ jobs:
   desktop-window:
     # The built app's own window on a fresh profile, on windows-latest and ubuntu-22.04 (.github/workflows/desktop-window.yml,
     # also dispatchable alone): first run shows the window's controls for the desktop, and on Windows the undecorated window
-    # resizes from its edges, keeps Snap's styles, maximises, minimises and closes. NON-BLOCKING for now: its job carries
-    # continue-on-error (a job that calls a workflow cannot), so this result stays green when it fails.
+    # resizes from its edges, keeps Snap's styles, maximises, minimises and closes.
     uses: ./.github/workflows/desktop-window.yml
 
   ui:

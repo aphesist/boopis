@@ -17,10 +17,6 @@ env:
 
 jobs:
   window:
-    # NON-BLOCKING for now, like ci.yml's `appimage` and `desktop-smoke`: it is new, and the first Windows run of the app
-    # itself. continue-on-error keeps the caller's result green when it fails; the failure still shows red on the run. Remove
-    # it once both have been green for a few runs.
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
