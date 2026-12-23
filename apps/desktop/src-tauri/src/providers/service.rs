@@ -29,6 +29,7 @@ use crate::setup::providers::{
     dotenv_names, key_in_place, pinned_address, saved, wire, write_default_model,
 };
 use crate::setup::state;
+use crate::setup::watched;
 
 /// What the last probe of the runtimes on this computer found, by way id (this run only; `provider_probe_local` fills it).
 static LAST_LOCAL: Mutex<BTreeMap<String, ProviderState>> = Mutex::new(BTreeMap::new());
@@ -129,8 +130,6 @@ impl Providers {
         self
     }
 
-    // ------------------------------------------------------------------ list
-
     /// Every way's state, in the catalogue's order, then the endpoints the person added. Dials nothing.
     ///
     /// # Errors
@@ -150,7 +149,6 @@ impl Providers {
                         .unwrap_or_else(|| ProviderState::not_found(&entry.id, &way.id)),
                 ),
                 WayKind::Signin => out.extend(self.signin_state(entry, way, &owned).await),
-                // the row that adds an endpoint is not a connection: the endpoints it made are listed below
                 WayKind::Custom => {}
             }
         }
@@ -270,8 +268,6 @@ impl Providers {
         .map_err(|e| crate::error::joined(&e))
     }
 
-    // ------------------------------------------------------------------ keys
-
     /// Save a key for a key way, wire it and check it once with a model listing.
     ///
     /// # Errors
@@ -333,16 +329,18 @@ impl Providers {
             }
             Some(why.to_owned())
         };
+        let taken = watched::taken_at_start(self.ops.as_ref(), self.secrets.as_ref());
         match self.ops.restart_gateway_when_idle().await {
-            Ok(true) => None,
+            Ok(true) => {
+                watched::vouch(self.ops.as_ref(), taken).await;
+                None
+            }
             Ok(false) => pending(
                 "Saved. boopis's engine uses it after its next restart: a turn is running now.",
             ),
             Err(_) => pending("Saved, and it works once you restart boopis."),
         }
     }
-
-    // ---------------------------------------------------------------- remove
 
     /// Take a way away: its secret and its configuration.
     ///
@@ -448,8 +446,6 @@ impl Providers {
         Ok(s)
     }
 
-    // ------------------------------------------------------------ built-in local
-
     /// Use a runtime on this computer that the engine has its own provider for (LM Studio: the built-in `lmstudio`, not an
     /// endpoint named `custom-lmstudio`, which the engine would not know as LM Studio). The host asks the runtime itself, on
     /// its own loopback address, which models it lists; only those ids can be the model, because LM Studio refuses an id it
@@ -553,8 +549,6 @@ impl Providers {
         });
         Ok(s)
     }
-
-    // -------------------------------------------------------------- endpoint
 
     /// Save an endpoint of the person's own.
     ///

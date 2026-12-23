@@ -59,6 +59,33 @@ fn a_credential_read_from_the_file_is_masked_as_the_command_line_masks_it() {
         got,
         json!({"main": {"api_key": "***", "key_env": "MAIN_KEY", "base_url": "https://x", "token": "${T}"}})
     );
+    for name in [
+        "apikey",
+        "passwd",
+        "authorization",
+        "bearer",
+        "jwt",
+        "client-secret",
+        "X-API-Key",
+        "FAL_KEY",
+    ] {
+        assert_eq!(masked(name, json!("real")), json!("***"), "{name}");
+        assert_eq!(
+            masked(name, json!(12_345_678)),
+            json!("***"),
+            "{name}, all digits"
+        );
+        assert_eq!(masked(name, json!(true)), json!(true), "{name}");
+    }
+    for name in [
+        "token_count",
+        "auth",
+        "key_env",
+        "project_id",
+        "API_KEY_URL",
+    ] {
+        assert_eq!(masked(name, json!("shown")), json!("shown"), "{name}");
+    }
     let refs = json!({"OPENAI_API_KEY": "secret://provider.openai/api_key"});
     assert_eq!(masked("env", refs.clone()), refs);
 }
@@ -74,7 +101,27 @@ mod gateway {
     use super::*;
     use crate::config::Limits;
     use crate::hermes::discover::{Bundled, Environment};
+    use crate::secrets::PeerPolicy;
+    use crate::secrets::peer::{Proc, Procs};
     use crate::setup::ops::{CliOps, HermesOps};
+
+    struct Processes(Option<String>);
+
+    impl Procs for Processes {
+        fn describe(&self, pid: u32) -> Option<Proc> {
+            Some(Proc {
+                pid,
+                start: Some(1),
+                exe: None,
+            })
+        }
+        fn parent(&self, _: u32) -> Option<u32> {
+            None
+        }
+        fn started_with(&self, _: u32, entry: &str) -> Option<bool> {
+            self.0.as_ref().map(|e| e == entry)
+        }
+    }
 
     #[derive(Clone, Copy, PartialEq)]
     enum Takes {
@@ -88,6 +135,8 @@ mod gateway {
         home: PathBuf,
         ops: CliOps,
         asked: Arc<Mutex<Vec<String>>>,
+        instance: Arc<Mutex<String>>,
+        sup: Arc<Supervisor>,
     }
 
     impl Rig {
@@ -175,7 +224,12 @@ mod gateway {
         }
     }
 
-    async fn serve_socket(listener: tokio::net::UnixListener, home: PathBuf, port: u16) {
+    async fn serve_socket(
+        listener: tokio::net::UnixListener,
+        home: PathBuf,
+        port: u16,
+        instance: Arc<Mutex<String>>,
+    ) {
         while let Ok((s, _)) = listener.accept().await {
             let (r, mut w) = s.into_split();
             let mut line = String::new();
@@ -183,7 +237,7 @@ mod gateway {
             let req: Value = serde_json::from_str(&line).unwrap();
             let home = home.display().to_string();
             let result = if req["verb"] == "identify" {
-                json!({"state": "ready", "instance_id": "i", "api_origin": format!("http://127.0.0.1:{port}"),
+                json!({"state": "ready", "instance_id": *instance.lock().unwrap(), "api_origin": format!("http://127.0.0.1:{port}"),
                     "served_profiles": [{"profile_id": home, "home": home}]})
             } else {
                 json!({"ticket": format!("{}-ticket", req["params"]["purpose"].as_str().unwrap())})
@@ -193,7 +247,17 @@ mod gateway {
         }
     }
 
+    enum Engine {
+        OfThisInstall,
+        Unknown,
+        WithAChannel(&'static str),
+    }
+
     async fn rig(bundled: bool, takes: Option<Takes>) -> Rig {
+        rig_of(bundled, takes, Engine::OfThisInstall).await
+    }
+
+    async fn rig_of(bundled: bool, takes: Option<Takes>, engine: Engine) -> Rig {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().join("home");
         std::fs::create_dir_all(&home).unwrap();
@@ -217,18 +281,34 @@ mod gateway {
             ..Environment::default()
         };
         let asked = Arc::new(Mutex::new(Vec::new()));
+        let instance = Arc::new(Mutex::new("i".to_owned()));
         if let Some(takes) = takes {
             let http = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let port = http.local_addr().unwrap().port();
             let socket = tokio::net::UnixListener::bind(home.join("gateway.sock")).unwrap();
             tokio::spawn(serve_http(http, home.clone(), takes, asked.clone()));
-            tokio::spawn(serve_socket(socket, home.clone(), port));
+            tokio::spawn(serve_socket(socket, home.clone(), port, instance.clone()));
         }
-        let sup = Arc::new(Supervisor::new(env, Limits::default()));
+        let locks = format!(
+            "HERMES_GATEWAY_LOCK_DIR={}",
+            dir.path().join("locks").display()
+        );
+        let sup = Supervisor::new(env, Limits::default());
+        let sup = Arc::new(match engine {
+            Engine::OfThisInstall => sup.with_procs(Arc::new(Processes(Some(locks)))),
+            Engine::Unknown => sup.with_procs(Arc::new(Processes(None))),
+            Engine::WithAChannel(token) => {
+                let procs = Arc::new(Processes(Some(token.to_owned())));
+                let peers = PeerPolicy::with_procs(procs).holding("TOKEN=now".to_owned());
+                sup.with_secret_channel(Vec::new(), Arc::new(peers))
+            }
+        });
         Rig {
-            ops: CliOps::new(sup, home.clone()),
+            ops: CliOps::new(sup.clone(), home.clone()),
             home,
             asked,
+            instance,
+            sup,
             _dir: dir,
         }
     }
@@ -282,6 +362,33 @@ mod gateway {
     }
 
     #[tokio::test]
+    async fn an_engine_that_cannot_be_shown_to_be_ours_is_never_asked() {
+        for engine in [Engine::Unknown, Engine::WithAChannel("TOKEN=old")] {
+            let r = rig_of(true, Some(Takes::All), engine).await;
+            r.ops.config_set_all(&two()).await.unwrap();
+            assert!(r.asked().is_empty());
+            assert_eq!(r.commands().len(), 2);
+        }
+        let ours = Engine::WithAChannel("TOKEN=now");
+        let r = rig_of(true, Some(Takes::All), ours).await;
+        r.ops.config_set_all(&two()).await.unwrap();
+        assert!(r.commands().is_empty(), "{:?}", r.commands());
+    }
+
+    #[tokio::test]
+    async fn what_is_vouched_for_ends_with_the_engine_it_was_said_of() {
+        let r = rig(true, Some(Takes::All)).await;
+        assert_eq!(r.ops.vouches().await, None);
+        r.ops.vouch(7).await;
+        assert_eq!(r.ops.vouches().await, Some(7));
+        *r.instance.lock().unwrap() = "another".to_owned();
+        assert_eq!(r.ops.vouches().await, None, "another engine answers now");
+        *r.instance.lock().unwrap() = "i".to_owned();
+        let _ = r.sup.stop(&r.home, true).await;
+        assert_eq!(r.ops.vouches().await, None, "it was stopped");
+    }
+
+    #[tokio::test]
     async fn another_engine_and_a_file_that_cannot_be_told_are_asked_as_before() {
         let r = rig(false, Some(Takes::All)).await;
         std::fs::write(r.home.join("config.yaml"), "model: {default: opus}\n").unwrap();
@@ -320,5 +427,62 @@ mod gateway {
         std::fs::create_dir(r.home.join("config.yaml")).unwrap();
         assert!(r.ops.config_get("model.default").await.is_err());
         assert!(r.commands().is_empty());
+    }
+
+    #[tokio::test]
+    #[ignore = "needs a running engine: tests/e2e/test_settings_e2e.py runs it"]
+    async fn the_running_engine_takes_and_shows_settings_and_boards_with_no_command_started() {
+        let Ok(path) = std::env::var("BOOPIS_E2E_SETTINGS") else {
+            return;
+        };
+        let spec: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let at = |key: &str| PathBuf::from(spec[key].as_str().unwrap());
+        let env = Environment {
+            bundled: Some(Bundled {
+                binary: at("hermes"),
+                home: at("home"),
+                pycache: at("pycache"),
+                locks: at("locks"),
+            }),
+            ..Environment::default()
+        };
+        let sup = Arc::new(Supervisor::new(env, Limits::default()));
+        let ops = CliOps::new(sup.clone(), at("home"));
+        let ladder = json!({"tiers": [{"name": "opus", "model": "openrouter/claude-opus-5-5"}]});
+        let writes = [
+            ("updates.check", json!(false)),
+            ("tools.tool_search.enabled", json!("off")),
+            ("delegation.backend", json!("boopis")),
+            ("approvals.approvers", json!([])),
+            ("plugins.entries.boopis.settings.ladder", ladder),
+            (
+                "secrets.boopis_host.env.E2E_KEY",
+                json!("secret://provider.e2e/api_key"),
+            ),
+        ]
+        .map(|(key, value)| (key.to_owned(), value));
+        ops.config_set_all(&writes).await.unwrap();
+        ops.config_set("model.default", "claude-fable-5-2")
+            .await
+            .unwrap();
+        for (key, value) in &writes {
+            assert_eq!(
+                ops.config_get(key).await.unwrap().as_ref(),
+                Some(value),
+                "{key}"
+            );
+        }
+        let boards = crate::kanban::boards(&sup).await.unwrap();
+        assert!(boards.iter().any(|b| b.slug == "default"), "{boards:?}");
+        let cards = crate::kanban::assignees(&sup, "default").await.unwrap();
+        assert_eq!(cards, ["kai"]);
+        ops.vouch(3).await;
+        assert_eq!(
+            ops.vouches().await,
+            Some(3),
+            "the engine names its instance"
+        );
+        let started = at("commands");
+        assert!(!started.exists(), "{:?}", std::fs::read_to_string(started));
     }
 }

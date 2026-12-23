@@ -444,3 +444,58 @@ async fn the_agy_choice_looks_at_the_program_places_the_launcher_and_writes_a_ge
             .contains("governed mode is unavailable on it")
     );
 }
+
+#[tokio::test]
+async fn a_supergrok_sign_in_is_in_the_engine_before_its_models_are_asked_for() {
+    let r = rig(json!({}));
+    r.fake
+        .ahead
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let mut state = super::super::state::load(&r.fake.home).unwrap();
+    state.set_heavy("grok", true);
+    super::super::state::save(&r.fake.home, &state).unwrap();
+    *r.fake.until_it_looks.lock().unwrap() = Some(vec!["grok-4.6".into()]);
+    let setup = xai_rig_with(&r, true, &grok(GrokState::NotInstalled));
+    let s = choose_with(&r, setup, "xai-subscription").await;
+    let receipt = s.receipt.unwrap().lines.join("\n");
+    assert!(!receipt.contains("lists no"), "{receipt}");
+    assert_eq!(*r.fake.restarts.lock().unwrap(), 1);
+}
+
+#[tokio::test]
+async fn the_models_question_offers_chatgpt_and_gemini_after_the_free_choices() {
+    let r = rig(json!({}));
+    let form = at_models(&r).await.form.unwrap();
+    let ids = enum_of(&form, "choice");
+    assert_eq!(
+        &ids[..7],
+        [
+            "free",
+            "openrouter-free",
+            "anthropic",
+            "claude-subscription",
+            "chatgpt-subscription",
+            "openai-key",
+            "gemini"
+        ]
+    );
+    let names = &form.schema.0["properties"]["choice"]["enumNames"];
+    assert_eq!(
+        names[4],
+        "ChatGPT subscription (sign in with your ChatGPT account)"
+    );
+    assert_eq!(names[5], "OpenAI (an API key from the OpenAI platform)");
+    assert_eq!(names[6], "Gemini (a free API key from Google AI Studio)");
+    assert_eq!(
+        form.schema.0["properties"]["choice"]["default"], "free",
+        "free stays the default"
+    );
+    assert!(!form.body.contains("Hermes"), "{}", form.body);
+    assert!(
+        !form
+            .body
+            .to_ascii_lowercase()
+            .contains("sign in with google"),
+        "Gemini is a key, not a sign-in"
+    );
+}

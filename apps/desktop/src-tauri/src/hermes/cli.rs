@@ -226,6 +226,12 @@ impl Cli {
         self.short
     }
 
+    pub(crate) fn environment(&self) -> Vec<(String, String)> {
+        let mut vars = child_vars(self.isolated, &self.extra);
+        vars.sort();
+        vars
+    }
+
     /// Run `binary args...` with `HERMES_HOME` set to `home`.
     ///
     /// # Errors
@@ -357,7 +363,6 @@ mod tests {
 
     #[test]
     fn on_windows_the_list_matches_names_in_any_case_and_on_unix_exactly() {
-        // the names a real Windows environment carries, in the case Windows keeps them
         for name in [
             "Path",
             "SystemRoot",
@@ -379,7 +384,6 @@ mod tests {
         for secret in ["OpenAI_Api_Key", "anthropic_api_key", "GitHub_Token"] {
             assert!(!super::passes_on(secret, true), "{secret}");
         }
-        // Unix names are exact: `Path` is not `PATH` there
         assert!(super::passes_on("PATH", false));
         assert!(!super::passes_on("Path", false));
         assert!(!super::passes_on("SystemRoot", false));
@@ -522,13 +526,11 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         assert_eq!(peers.admit(Some(daemon)), Ok(()));
-        // This test process is neither: refused.
         assert_eq!(
             peers.admit(Some(std::process::id())),
             Err(Refusal::NotTheGateway)
         );
         launch.await.unwrap().unwrap();
-        // The call has returned, the window is closed, and nothing recorded the daemon.
         assert_eq!(peers.admit(Some(daemon)), Err(Refusal::NotTheGateway));
         let _ = std::process::Command::new("kill")
             .arg(daemon.to_string())
@@ -557,14 +559,12 @@ mod tests {
                 .map(|(_, v)| v)
                 .collect::<Vec<_>>()
         };
-        // npm with the person's own prefix: the plugin does not look there, so the engine is told
         let npm = place(".npm-packages/bin/claude");
         std::fs::write(home.path().join(".npmrc"), "prefix=${HOME}/.npm-packages\n").unwrap();
         assert_eq!(
             override_of(child_vars(true, &extra)),
             [npm.display().to_string()]
         );
-        // Anthropic's native installer: the plugin's own place, nothing to hand over
         place(".local/bin/claude");
         assert!(override_of(child_vars(true, &extra)).is_empty());
     }
@@ -642,7 +642,6 @@ mod tests {
             std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         let limits = crate::config::Limits::default();
-        // the bundled runner, the user's own engine, and one a caller handed its own value for the same name
         for cli in [
             Cli::new(&limits).isolated(),
             Cli::new(&limits),

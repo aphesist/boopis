@@ -49,6 +49,7 @@ pub struct HostStore {
     dir: Option<PathBuf>,
     file_allowed: bool,
     chosen: OnceLock<(Kind, Option<Arc<dyn SecretStore>>)>,
+    changed: std::sync::atomic::AtomicU64,
 }
 
 impl std::fmt::Debug for HostStore {
@@ -120,6 +121,7 @@ impl HostStore {
             dir,
             file_allowed,
             chosen: OnceLock::new(),
+            changed: std::sync::atomic::AtomicU64::new(0),
         }
     }
 
@@ -223,6 +225,8 @@ impl HostStore {
 
 impl SecretStore for HostStore {
     fn set(&self, service: &str, account: &str, value: &str) -> Result<()> {
+        self.changed
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.active().set(service, account, value)
     }
 
@@ -231,7 +235,13 @@ impl SecretStore for HostStore {
     }
 
     fn delete(&self, service: &str, account: &str) -> Result<()> {
+        self.changed
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.active().delete(service, account)
+    }
+
+    fn changes(&self) -> Option<u64> {
+        Some(self.changed.load(std::sync::atomic::Ordering::SeqCst))
     }
 }
 

@@ -81,8 +81,9 @@ pub struct Supervisor {
     requires: String,
     info: tokio::sync::Mutex<Option<HermesInfo>>,
     ensured: Mutex<HashSet<PathBuf>>,
+    pub(super) vouched: Mutex<std::collections::HashMap<PathBuf, (String, u64)>>,
     /// The secret channel's gateway policy.
-    channel: Option<Arc<PeerPolicy>>,
+    pub(super) channel: Option<Arc<PeerPolicy>>,
     /// The process table the install proof is read from (`gateway_owner`).
     procs: Arc<dyn crate::secrets::peer::Procs>,
 }
@@ -121,6 +122,7 @@ impl Supervisor {
             requires: REQUIRES_HERMES.to_owned(),
             info: tokio::sync::Mutex::new(None),
             ensured: Mutex::new(HashSet::new()),
+            vouched: Mutex::default(),
             channel: None,
             procs: Arc::new(crate::secrets::peer::Os),
         }
@@ -187,7 +189,7 @@ impl Supervisor {
     /// Discover Hermes (cached after the first success) and check `requires_hermes`.
     ///
     /// # Errors
-    /// `HermesMissing`, `HermesTooOld`, or `Unavailable` when the binary cannot run. An unknown version passes with a
+    /// `HermesMissing`, `HermesTooOld`, or what `discover` returns. An unknown version passes with a
     /// warning: the gateway's own `runtime.describe` capabilities gate features.
     pub async fn info(&self) -> Result<HermesInfo> {
         let mut cached = self.info.lock().await;
@@ -327,6 +329,9 @@ impl Supervisor {
     /// # Errors
     /// `hx.connectors.busy` as above; what [`Supervisor::info`] returns.
     pub async fn stop(&self, home: &Path, interrupt: bool) -> Result<bool> {
+        if let Ok(mut all) = self.vouched.lock() {
+            all.remove(home);
+        }
         let info = self.info().await?;
         // It fails when no gateway runs, which is fine: `ensure` then starts one. Without `--yes` Hermes itself refuses to stop
         // a gateway that has live work (a turn, a cron job, a delegation), which is the host's safety net for a restart it
@@ -427,15 +432,18 @@ impl Supervisor {
         {
             return GatewayOwner::ThisRun;
         }
-        let marked = self.env.bundled.as_ref().is_some_and(|b| {
-            let (name, value) = b.lock_dir_var();
-            self.procs.started_with(pid, &format!("{name}={value}")) == Some(true)
-        });
-        if marked {
+        if self.started_by_this_install(pid) {
             GatewayOwner::ThisInstall
         } else {
             GatewayOwner::Other
         }
+    }
+
+    pub(super) fn started_by_this_install(&self, pid: u32) -> bool {
+        self.env.bundled.as_ref().is_some_and(|b| {
+            let (name, value) = b.lock_dir_var();
+            self.procs.started_with(pid, &format!("{name}={value}")) == Some(true)
+        })
     }
 
     /// Whether [`Supervisor::ensure`] already succeeded for `home` in this run.
@@ -680,12 +688,10 @@ mod tests {
             "nothing answers yet"
         );
         let _gateway = serve_identify(&home);
-        // an earlier session's gateway, launched by boopis for its bundled engine
         assert_eq!(
             owner_with(&[&mark], true, None).gateway_owner(&home).await,
             GatewayOwner::ThisInstall
         );
-        // this run's own
         assert_eq!(
             owner_with(
                 &["BOOPIS_HOST_SECRETS_TOKEN=now"],
@@ -696,7 +702,6 @@ mod tests {
             .await,
             GatewayOwner::ThisRun
         );
-        // the test stack's (no marker), a forged one (another folder), an earlier run's token alone
         assert_eq!(
             owner_with(&[], true, None).gateway_owner(&home).await,
             GatewayOwner::Other
@@ -831,7 +836,6 @@ mod tests {
      {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
-        // the engine's command line writes down every call it gets
         let bin = dir.path().join("bin");
         std::fs::create_dir_all(&bin).unwrap();
         let calls = dir.path().join("calls");
@@ -857,7 +861,6 @@ mod tests {
             path: Some(bin.into_os_string()),
             ..Environment::default()
         };
-        // the multiplexer serves the root and kai; nina is not served (yet)
         let asked = serve_root_socket(
             &root,
             vec![root.display().to_string(), kai.display().to_string()],
@@ -868,7 +871,6 @@ mod tests {
         assert!(sup.is_ensured(&kai));
         let dial = sup.attach(&kai).await.unwrap();
         assert_eq!(dial.url.as_str(), "ws://127.0.0.1:7/api/ws");
-        // the ticket is bound to kai's home, never the root's, and minted on the root's socket
         assert_eq!(*asked.lock().unwrap(), [kai.display().to_string()]);
         let ran = std::fs::read_to_string(&calls).unwrap();
         assert!(
@@ -876,7 +878,6 @@ mod tests {
             "no engine start for a served bot: {ran}"
         );
 
-        // a home the root does not name gets no ticket of the root's: the engine's own attach is asked, as before
         assert!(sup.attach(&nina).await.is_err());
         assert_eq!(asked.lock().unwrap().len(), 1, "no ticket for nina");
         let ran = std::fs::read_to_string(&calls).unwrap();
@@ -895,7 +896,6 @@ mod tests {
         );
         assert_eq!(id.served_id(Path::new("/e")), Some("/e"));
         assert_eq!(id.served_id(Path::new("/e/profiles/nina")), None);
-        // the only entry is never a stand-in for a bot's home
         let alone: control::Identify =
             serde_json::from_str(r#"{"served_profiles":[{"profile_id":"/e","home":"/e"}]}"#)
                 .unwrap();

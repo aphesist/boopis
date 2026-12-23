@@ -34,6 +34,11 @@ pub trait SecretStore: Send + Sync + 'static {
     /// # Errors
     /// `SecretsUnavailable` or `Secrets`.
     fn delete(&self, service: &str, account: &str) -> Result<()>;
+
+    /// How often this run stored or deleted a secret here; `None` for a store that does not count.
+    fn changes(&self) -> Option<u64> {
+        None
+    }
 }
 
 /// Check a service or account name: a short, plain token. Services must be in the boopis namespace.
@@ -253,6 +258,7 @@ pub struct MemoryStore {
     items: std::sync::Mutex<std::collections::HashMap<(String, String), String>>,
     /// When set, every call fails as if no Secret Service ran.
     pub unavailable: std::sync::atomic::AtomicBool,
+    changed: std::sync::atomic::AtomicU64,
 }
 
 #[cfg(any(test, feature = "dev-fixtures"))]
@@ -278,6 +284,8 @@ impl MemoryStore {
 impl SecretStore for MemoryStore {
     fn set(&self, service: &str, account: &str, value: &str) -> Result<()> {
         self.check()?;
+        self.changed
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.items()
             .insert((service.to_owned(), account.to_owned()), value.to_owned());
         Ok(())
@@ -291,9 +299,14 @@ impl SecretStore for MemoryStore {
     }
     fn delete(&self, service: &str, account: &str) -> Result<()> {
         self.check()?;
+        self.changed
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.items()
             .remove(&(service.to_owned(), account.to_owned()));
         Ok(())
+    }
+    fn changes(&self) -> Option<u64> {
+        Some(self.changed.load(std::sync::atomic::Ordering::SeqCst))
     }
 }
 
@@ -346,7 +359,6 @@ mod tests {
                 .as_deref(),
             Some(token.as_str())
         );
-        // a shorter value replaces it in one entry, and the parts go
         set_in_parts(&m, 1280, "boopis.chatgpt", "id_token", "short").unwrap();
         assert_eq!(
             get_in_parts(&m, "boopis.chatgpt", "id_token")
@@ -364,7 +376,6 @@ mod tests {
                 .unwrap(),
             None
         );
-        // three parts, then two: the third goes
         let long = "x".repeat(3000);
         set_in_parts(&m, 1280, "boopis.chatgpt", "access_token", &long).unwrap();
         assert!(
@@ -389,7 +400,6 @@ mod tests {
             get_in_parts(&m, "boopis.chatgpt", "access_token").unwrap(),
             Some("y".repeat(2000))
         );
-        // deleting removes the entry and its parts
         delete_in_parts(&m, "boopis.chatgpt", "access_token").unwrap();
         assert_eq!(
             get_in_parts(&m, "boopis.chatgpt", "access_token").unwrap(),

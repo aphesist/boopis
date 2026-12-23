@@ -276,7 +276,7 @@ pub fn read_stamp(binary: &Path, home: &Path) -> Option<InstallStamp> {
 /// Discover Hermes: the binary, its version and its stamp.
 ///
 /// # Errors
-/// `HermesMissing` when no `hermes` binary is found; `Unavailable` when it cannot be run.
+/// `HermesMissing` when no `hermes` binary is found; `Unavailable` when one that is not the bundled one cannot be run.
 pub async fn discover(env: &Environment, cli: &super::cli::Cli) -> Result<HermesInfo> {
     let binary = find_binary(env).ok_or(Error::HermesMissing)?;
     let home = env.hermes_root();

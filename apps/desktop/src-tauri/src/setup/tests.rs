@@ -28,6 +28,10 @@ struct Fake {
     ahead: std::sync::atomic::AtomicBool,
     refuses: Mutex<Option<&'static str>>,
     starts_fail: Mutex<bool>,
+    child: Mutex<String>,
+    engine: Mutex<u64>,
+    vouched: Mutex<Option<(u64, u64)>>,
+    until_it_looks: Mutex<Option<Vec<String>>>,
     restarts: Mutex<u32>,
     /// What happened to the gateway, in order: `stop:` and `restart:`, each with the profile's boopis `__init__.py` at that
     /// moment (`plugin_marks`), so a test sees which code a stop and a restart met.
@@ -105,6 +109,11 @@ struct FreeScript {
 }
 
 impl Fake {
+    fn another_engine(&self) {
+        *self.engine.lock().unwrap() += 1;
+        *self.until_it_looks.lock().unwrap() = None;
+    }
+
     /// The profile's copy of the boopis plugin as the gateway would load it now: its `__init__.py`, or `none`.
     fn plugin_marks(&self) -> String {
         std::fs::read_to_string(self.home.join("plugins").join("boopis").join("__init__.py"))
@@ -147,6 +156,10 @@ impl Fake {
             ahead: std::sync::atomic::AtomicBool::new(false),
             refuses: Mutex::new(None),
             starts_fail: Mutex::new(false),
+            child: Mutex::default(),
+            engine: Mutex::new(0),
+            vouched: Mutex::new(None),
+            until_it_looks: Mutex::new(None),
             restarts: Mutex::new(0),
             gateway: Mutex::new(Vec::new()),
             stays_up: Mutex::new(false),
@@ -240,7 +253,17 @@ impl HermesOps for Fake {
     fn start_print(&self) -> Option<u64> {
         self.ahead
             .load(std::sync::atomic::Ordering::SeqCst)
-            .then(|| super::early::start_print(&self.config.lock().unwrap(), b""))
+            .then(|| {
+                let child = [("CLAUDE".to_owned(), self.child.lock().unwrap().clone())];
+                super::early::start_print(&self.config.lock().unwrap(), b"", &child)
+            })
+    }
+    async fn vouch(&self, taken: u64) {
+        *self.vouched.lock().unwrap() = Some((*self.engine.lock().unwrap(), taken));
+    }
+    async fn vouches(&self) -> Option<u64> {
+        let (engine, taken) = (*self.vouched.lock().unwrap())?;
+        (engine == *self.engine.lock().unwrap()).then_some(taken)
     }
     async fn enable_plugin(&self, name: &str) -> Result<()> {
         let mut list = self.plugins.lock().unwrap();
@@ -258,6 +281,7 @@ impl HermesOps for Fake {
             return Err(Error::Unavailable("the gateway did not start".into()));
         }
         *self.restarts.lock().unwrap() += 1;
+        self.another_engine();
         self.gateway
             .lock()
             .unwrap()
@@ -282,6 +306,7 @@ impl HermesOps for Fake {
         if *self.starts_fail.lock().unwrap() {
             return Err(Error::Unavailable("the gateway did not start".into()));
         }
+        self.another_engine();
         *self.owner.lock().unwrap() = crate::hermes::GatewayOwner::ThisRun;
         Ok(())
     }
@@ -336,6 +361,9 @@ impl HermesOps for Fake {
         Ok(self.catalogue.lock().unwrap().clone())
     }
     async fn provider_models(&self, provider: &str) -> Result<Vec<String>> {
+        if let Some(offline) = self.until_it_looks.lock().unwrap().clone() {
+            return Ok(offline);
+        }
         Ok(match provider {
             "openai-codex" | "openai-api" => self.chatgpt_models.lock().unwrap().clone(),
             "gemini" | "antigravity-agy" => self.gemini_models.lock().unwrap().clone(),
@@ -2472,44 +2500,6 @@ fn sign_in_to_chatgpt(r: &Rig) {
             &json!({"client_id": "oaiapp_setup", "host_id": "urn:uuid:h"}).to_string(),
         )
         .unwrap();
-}
-
-#[tokio::test]
-async fn the_models_question_offers_chatgpt_and_gemini_after_the_free_choices() {
-    let r = rig(json!({}));
-    let form = at_models(&r).await.form.unwrap();
-    let ids = enum_of(&form, "choice");
-    assert_eq!(
-        &ids[..7],
-        [
-            "free",
-            "openrouter-free",
-            "anthropic",
-            "claude-subscription",
-            "chatgpt-subscription",
-            "openai-key",
-            "gemini"
-        ]
-    );
-    let names = &form.schema.0["properties"]["choice"]["enumNames"];
-    assert_eq!(
-        names[4],
-        "ChatGPT subscription (sign in with your ChatGPT account)"
-    );
-    assert_eq!(names[5], "OpenAI (an API key from the OpenAI platform)");
-    assert_eq!(names[6], "Gemini (a free API key from Google AI Studio)");
-    assert_eq!(
-        form.schema.0["properties"]["choice"]["default"], "free",
-        "free stays the default"
-    );
-    assert!(!form.body.contains("Hermes"), "{}", form.body);
-    assert!(
-        !form
-            .body
-            .to_ascii_lowercase()
-            .contains("sign in with google"),
-        "Gemini is a key, not a sign-in"
-    );
 }
 
 #[tokio::test]

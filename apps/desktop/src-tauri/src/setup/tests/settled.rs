@@ -31,7 +31,6 @@ async fn an_answer_moments_later_reuses_what_the_first_pass_settled() {
         first.form.as_ref().map(|f| f.form_id.as_str()),
         Some("setup.ladder")
     );
-    // the engine changes behind setup's back, its file untouched: the settled lines come back without asking it
     disable_boopis(&r);
     let second = setup.advance(None).await.unwrap();
     assert_eq!(second.steps.len(), first.steps.len());
@@ -103,7 +102,6 @@ async fn an_old_decline_is_read_as_not_yet_applied_and_the_settings_are_applied(
         super::super::state::load(&r.fake.home).unwrap().consent,
         super::super::state::Consent::Granted
     );
-    // the three settings were written by the step
     let keys: Vec<String> = r.fake.sets.lock().unwrap().clone();
     for key in [
         "tools.tool_search.enabled",

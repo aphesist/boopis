@@ -1,10 +1,11 @@
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, LazyLock};
 
 use serde_json::Value;
 use tokio::sync::Mutex;
 
+use super::watched::{runs_on_what_is_there, taken_at_start, vouch};
 use super::{Run, SETTINGS_TITLE, Setup, State, StepState};
 use crate::hermes::GatewayOwner;
 
@@ -14,16 +15,30 @@ pub(crate) const READ_WHEN_USED: &[&str] = &[
     "tools.tool_search.enabled",
     "delegation.backend",
     "plugins.entries.boopis.allow_gateway_injection",
-    "plugins.entries.boopis.settings",
+    "plugins.entries.boopis.settings.ladder",
     "model.provider",
     "model.default",
 ];
 
-type Started = HashMap<PathBuf, u64>;
+type Slot = Arc<Mutex<Option<Early>>>;
 
-static STARTED: LazyLock<Arc<Mutex<Started>>> = LazyLock::new(Default::default);
+pub(super) struct Early {
+    owed: bool,
+}
 
-pub(crate) fn start_print(tree: &Value, env: &[u8]) -> u64 {
+static STARTED: LazyLock<std::sync::Mutex<HashMap<PathBuf, Slot>>> =
+    LazyLock::new(Default::default);
+
+pub(super) fn slot(home: PathBuf) -> Slot {
+    STARTED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .entry(home)
+        .or_default()
+        .clone()
+}
+
+pub(crate) fn start_print(tree: &Value, env: &[u8], child: &[(String, String)]) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut tree = tree.clone();
     for key in READ_WHEN_USED {
@@ -32,6 +47,7 @@ pub(crate) fn start_print(tree: &Value, env: &[u8]) -> u64 {
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     tree.to_string().hash(&mut hash);
     env.hash(&mut hash);
+    child.hash(&mut hash);
     hash.finish()
 }
 
@@ -57,20 +73,20 @@ fn drop_key(at: &mut Value, key: &str) {
 impl Setup {
     pub(super) async fn restart_step(&self, run: &mut Run, state: &mut State) {
         let (id, title) = ("restart", "Start with boopis");
-        if state.restart_pending && self.runs_on_what_is_written(&self.ops.home()).await {
-            state.restart_pending = false;
-        }
-        if state.restart_pending {
+        let (ops, secrets) = (self.ops.as_ref(), self.secrets.as_ref());
+        if state.restart_pending || (run.touched && !runs_on_what_is_there(ops, secrets).await) {
             self.stage("restart");
+            let taken = taken_at_start(ops, secrets);
             if let Err(e) = self.ops.restart_gateway().await {
+                state.restart_pending = true;
                 return run.blocked(id, title, "hx.engine.unavailable", &e);
             }
+            vouch(ops, taken).await;
             state.restart_pending = false;
         }
         self.stage("verify");
         match self.verify().await {
             Ok(()) => {
-                // Only now, with the gateway on the new runtime, are the older ones removed.
                 if let Some(plan) = &self.runtime {
                     let (dir, keep) = (
                         plan.runtimes_dir(),
@@ -91,27 +107,36 @@ impl Setup {
         }
     }
 
-    pub(super) async fn start_early(&self) {
-        let home = self.ops.home();
-        let Some(print) = self.ops.start_print() else {
-            return;
-        };
-        if self.ops.gateway_owner().await != GatewayOwner::Nobody {
+    pub(super) async fn start_early(&self, run: &Run, state: &mut State) {
+        if self.ops.start_print().is_none()
+            || self.ops.gateway_owner().await != GatewayOwner::Nobody
+        {
             return;
         }
-        let Ok(mut started) = STARTED.clone().try_lock_owned() else {
+        let Ok(mut started) = slot(self.ops.home()).try_lock_owned() else {
             return;
         };
-        let ops = self.ops.clone();
+        let owed = std::mem::take(&mut state.restart_pending);
+        let first: Vec<_> = run
+            .later
+            .iter()
+            .filter(|(key, _)| !READ_WHEN_USED.contains(&key.as_str()))
+            .cloned()
+            .collect();
+        let (ops, secrets) = (self.ops.clone(), self.secrets.clone());
         tokio::spawn(async move {
-            started.remove(&home);
-            if let Err(e) = ops.plugins().await {
+            *started = Some(Early { owed });
+            let (written, listed) = tokio::join!(ops.config_set_all(&first), ops.plugins());
+            if let Err(e) = listed {
                 tracing::debug!(error = %e, "the engine's plugins could not be listed ahead");
             }
+            if let Err(e) = written {
+                tracing::warn!(error = %e, "what the engine reads as it starts could not be written; setup starts it");
+                return;
+            }
+            let taken = taken_at_start(ops.as_ref(), secrets.as_ref());
             match ops.start_gateway().await {
-                Ok(()) => {
-                    started.insert(home, print);
-                }
+                Ok(()) => vouch(ops.as_ref(), taken).await,
                 Err(e) => {
                     tracing::warn!(error = %e, "the engine did not start ahead of the answer; setup starts it");
                 }
@@ -119,15 +144,12 @@ impl Setup {
         });
     }
 
-    pub(super) async fn early_start_is_over(&self) {
-        drop(STARTED.lock().await);
-    }
-
-    pub(super) async fn runs_on_what_is_written(&self, home: &Path) -> bool {
-        let started = STARTED.lock().await.get(home).copied();
-        started.is_some()
-            && started == self.ops.start_print()
-            && self.ops.gateway_owner().await == GatewayOwner::ThisRun
+    pub(super) async fn early_start_is_over(&self, state: &mut State) {
+        let early = slot(self.ops.home()).lock().await.take();
+        let (ops, secrets) = (self.ops.as_ref(), self.secrets.as_ref());
+        if early.is_some_and(|e| e.owed) && !runs_on_what_is_there(ops, secrets).await {
+            state.restart_pending = true;
+        }
     }
 
     pub(super) async fn write_later(&self, run: &mut Run, state: &mut State) -> bool {
@@ -137,7 +159,12 @@ impl Setup {
         let writes = std::mem::take(&mut run.later);
         match self.ops.config_set_all(&writes).await {
             Ok(()) => {
-                state.restart_pending = true;
+                let waits = |(key, _): &(String, _)| READ_WHEN_USED.contains(&key.as_str());
+                if self.ops.start_print().is_some() && writes.iter().all(waits) {
+                    run.touched = true;
+                } else {
+                    state.restart_pending = true;
+                }
                 for step in &mut run.steps {
                     if step.state == StepState::Pending {
                         step.state = StepState::Done;
@@ -170,8 +197,8 @@ mod tests {
         live["updates"] = json!({"check": false});
         live["security"] = json!({"allow_lazy_installs": false});
         live["plugins"]["entries"]["boopis"]["allow_gateway_injection"] = json!(true);
-        live["plugins"]["entries"]["boopis"]["settings"] = json!({"hx_path": "/hx"});
-        assert_eq!(start_print(&before, b""), start_print(&live, b""));
+        live["plugins"]["entries"]["boopis"]["settings"] = json!({"ladder": {"tiers": []}});
+        assert_eq!(start_print(&before, b"", &[]), start_print(&live, b"", &[]));
         for (key, value) in [
             ("secrets", json!({"boopis_host": {"enabled": true}})),
             ("providers", json!({"main": {"key_env": "X"}})),
@@ -180,11 +207,32 @@ mod tests {
         ] {
             let mut other = live.clone();
             other[key] = value;
-            assert_ne!(start_print(&live, b""), start_print(&other, b""), "{key}");
+            assert_ne!(
+                start_print(&live, b"", &[]),
+                start_print(&other, b"", &[]),
+                "{key}"
+            );
         }
         let mut plugins = live.clone();
         plugins["plugins"]["enabled"] = json!(["boopis", "grok-acp"]);
-        assert_ne!(start_print(&live, b""), start_print(&plugins, b""));
-        assert_ne!(start_print(&live, b""), start_print(&live, b"KEY=1"));
+        assert_ne!(
+            start_print(&live, b"", &[]),
+            start_print(&plugins, b"", &[])
+        );
+        assert_ne!(
+            start_print(&live, b"", &[]),
+            start_print(&live, b"KEY=1", &[])
+        );
+        let claude = [(
+            "CLAUDE_SUBSCRIPTION_DIRECTSDK_COMMAND".to_owned(),
+            "/c".to_owned(),
+        )];
+        assert_ne!(
+            start_print(&live, b"", &[]),
+            start_print(&live, b"", &claude)
+        );
+        let mut hx = live.clone();
+        hx["plugins"]["entries"]["boopis"]["settings"]["hx_path"] = json!("/hx");
+        assert_ne!(start_print(&live, b"", &[]), start_print(&hx, b"", &[]));
     }
 }

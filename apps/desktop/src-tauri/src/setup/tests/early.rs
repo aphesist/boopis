@@ -19,6 +19,19 @@ fn starts(r: &Rig) -> usize {
     log.iter().filter(|l| l.starts_with("start:")).count()
 }
 
+async fn started(r: &Rig) {
+    drop(super::super::early::slot(r.fake.home.clone()).lock().await);
+}
+
+fn restarts(r: &Rig) -> u32 {
+    *r.fake.restarts.lock().unwrap()
+}
+
+async fn pick(r: &Rig, choice: &str) -> super::super::Status {
+    let picked = answer("setup.ladder", json!({"choice": choice}), json!({}));
+    r.setup().advance(Some(picked)).await.unwrap()
+}
+
 async fn asked(r: &Rig) -> super::super::Status {
     let s = r.setup().advance(None).await.unwrap();
     assert_eq!(s.form.as_ref().unwrap().form_id, "setup.ladder");
@@ -48,7 +61,12 @@ async fn the_engine_starts_once_while_the_model_is_asked_and_the_settings_are_in
         "not in yet, and not said to be"
     );
     assert_eq!(state_of(&s, "hx"), StepState::Pending);
-    assert!(r.fake.sets.lock().unwrap().is_empty());
+    started(&r).await;
+    assert_eq!(
+        *r.fake.sets.lock().unwrap(),
+        ["plugins.entries.boopis.settings.hx_path"],
+        "the engine asks for hx as it starts, so that is in before it"
+    );
 
     let s = choose(&r).await;
     assert!(s.done, "{:?}", s.steps);
@@ -89,7 +107,7 @@ async fn an_engine_that_did_not_start_ahead_or_is_gone_is_started_by_setup() {
 
     let r = ahead(json!({}));
     asked(&r).await;
-    r.setup().early_start_is_over().await;
+    started(&r).await;
     *r.fake.owner.lock().unwrap() = GatewayOwner::Nobody;
     assert!(choose(&r).await.done);
     assert_eq!(*r.fake.restarts.lock().unwrap(), 1);
@@ -107,4 +125,110 @@ async fn a_key_given_after_the_early_start_still_restarts_the_engine() {
     let key = answer("setup.credential.main", json!({}), json!({"value": KEY}));
     assert!(r.setup().advance(Some(key)).await.unwrap().done);
     assert_eq!(*r.fake.restarts.lock().unwrap(), 1);
+}
+
+#[tokio::test]
+async fn an_engine_that_could_not_be_told_where_hx_is_does_not_start_ahead() {
+    let r = ahead(json!({}));
+    *r.fake.refuses.lock().unwrap() = Some("plugins.entries.boopis.settings.hx_path");
+    asked(&r).await;
+    started(&r).await;
+    assert_eq!(starts(&r), 0);
+    *r.fake.refuses.lock().unwrap() = None;
+    assert!(choose(&r).await.done);
+    assert_eq!(restarts(&r), 1);
+}
+
+#[tokio::test]
+async fn a_chatgpt_sign_in_is_in_the_engine_before_its_models_are_asked_for() {
+    let r = ahead(json!({}));
+    asked(&r).await;
+    started(&r).await;
+    *r.fake.until_it_looks.lock().unwrap() = Some(vec!["gpt-6-sol".into(), "gpt-5.5".into()]);
+    *r.fake.chatgpt_models.lock().unwrap() = vec!["gpt-6.2-astra".into()];
+    let s = pick(&r, "chatgpt-subscription").await;
+    assert_eq!(s.form.unwrap().form_id, "setup.chatgpt");
+    sign_in_to_chatgpt(&r);
+    let again = answer("setup.chatgpt", json!({}), json!({}));
+    let s = r.setup().advance(Some(again)).await.unwrap();
+    assert!(s.done, "{:?}", s.steps);
+    let receipt = s.receipt.unwrap().lines.join("\n");
+    assert!(!receipt.contains("lists no"), "{receipt}");
+    assert!(r.fake.config_get("model.default").await.unwrap().is_some());
+    assert_eq!(restarts(&r), 1, "once, before the models were asked for");
+}
+
+#[tokio::test]
+async fn a_key_whose_wiring_was_already_there_restarts_the_engine() {
+    let env = crate::secrets::refs::SecretRef::provider_key("main").env_name();
+    let mut config = main_provider();
+    config["providers"]["main"]["key_env"] = json!(env);
+    config["secrets"] =
+        json!({"boopis_host": {"enabled": true, "env": {env: "secret://provider.main/api_key"}}});
+    let r = ahead(config);
+    asked(&r).await;
+    started(&r).await;
+    pick(&r, "main/fake-a").await;
+    let before = r.fake.sets.lock().unwrap().len();
+    let key = answer("setup.credential.main", json!({}), json!({"value": KEY}));
+    assert!(r.setup().advance(Some(key)).await.unwrap().done);
+    let wrote = r.fake.sets.lock().unwrap()[before..].to_vec();
+    assert!(
+        wrote
+            .iter()
+            .all(|k| !k.contains("secrets") && !k.contains("providers.")),
+        "{wrote:?}"
+    );
+    assert_eq!(restarts(&r), 1);
+}
+
+#[tokio::test]
+async fn a_program_the_engine_is_only_told_of_as_it_starts_restarts_it() {
+    let r = ahead(json!({}));
+    asked(&r).await;
+    started(&r).await;
+    *r.fake.child.lock().unwrap() = "/home/u/.nvm/bin/claude".into();
+    assert!(choose(&r).await.done);
+    assert_eq!(restarts(&r), 1);
+}
+
+#[tokio::test]
+async fn a_restart_someone_else_asked_for_meanwhile_is_not_forgotten() {
+    let r = ahead(json!({}));
+    asked(&r).await;
+    started(&r).await;
+    let mut kept = super::super::state::load(&r.fake.home).unwrap();
+    assert!(
+        !kept.restart_pending,
+        "the early start is what it waited for"
+    );
+    kept.restart_pending = true;
+    super::super::state::save(&r.fake.home, &kept).unwrap();
+    assert!(choose(&r).await.done);
+    assert_eq!(restarts(&r), 1);
+}
+
+#[tokio::test]
+async fn an_early_start_vouches_for_no_engine_that_came_after_it() {
+    let r = ahead(json!({}));
+    asked(&r).await;
+    started(&r).await;
+    r.fake.another_engine();
+    assert!(choose(&r).await.done);
+    assert_eq!(restarts(&r), 1);
+}
+
+#[tokio::test]
+async fn an_openai_key_is_in_the_engine_before_its_models_are_asked_for() {
+    let r = ahead(json!({}));
+    asked(&r).await;
+    started(&r).await;
+    *r.fake.until_it_looks.lock().unwrap() = Some(vec!["gpt-5.5".into()]);
+    *r.fake.chatgpt_models.lock().unwrap() = vec!["gpt-6.2-astra".into()];
+    let form = pick(&r, "openai-key").await.form.unwrap();
+    let key = answer(&form.form_id, json!({}), json!({"value": KEY}));
+    let s = r.setup().advance(Some(key)).await.unwrap();
+    assert!(s.done, "{:?}", s.steps);
+    assert!(!s.receipt.unwrap().lines.join("\n").contains("lists no"));
+    assert_eq!(restarts(&r), 1);
 }

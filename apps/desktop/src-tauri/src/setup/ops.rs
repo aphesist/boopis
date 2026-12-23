@@ -67,6 +67,12 @@ pub trait HermesOps: Send + Sync {
     fn start_print(&self) -> Option<u64> {
         None
     }
+    /// The gateway that runs started on `taken` ([`HermesOps::start_print`] and the secrets of then).
+    async fn vouch(&self, _taken: u64) {}
+    /// What the gateway that runs now started on; `None` when it was not vouched for, or another one runs.
+    async fn vouches(&self) -> Option<u64> {
+        None
+    }
     /// Enable a plugin (`hermes plugins enable`).
     async fn enable_plugin(&self, name: &str) -> Result<()>;
     /// Stop the gateway if it runs and start it again, so it loads the plugin and re-reads its secret sources.
@@ -294,7 +300,6 @@ impl HermesOps for CliOps {
 
     async fn config_unset(&self, key: &str) -> Result<()> {
         let out = self.run(&["config", "unset", key]).await?;
-        // a key the file does not set is unset already: the engine refuses it, and that is the outcome asked for
         if out.code != 0 && !already_unset(&out) {
             return Err(Error::Config(format!(
                 "hermes refused to unset {key}: {}",
@@ -336,7 +341,16 @@ impl HermesOps for CliOps {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
             Err(_) => return None,
         };
-        Some(super::early::start_print(&tree, &env))
+        let child = self.sup.cli().environment();
+        Some(super::early::start_print(&tree, &env, &child))
+    }
+
+    async fn vouch(&self, taken: u64) {
+        self.sup.vouch(&self.home, taken).await;
+    }
+
+    async fn vouches(&self) -> Option<u64> {
+        self.sup.vouches(&self.home).await
     }
 
     async fn enable_plugin(&self, name: &str) -> Result<()> {
@@ -353,9 +367,6 @@ impl HermesOps for CliOps {
     }
 
     async fn restart_gateway(&self) -> Result<()> {
-        // `gateway stop` refuses while a turn is live without --yes; setup runs before any work, so the supervisor passes it.
-        // It waits for the old gateway to go before it starts the new one, so the new one is served its keys
-        // (`Supervisor::restart`).
         self.sup.restart(&self.home, true).await.map(|_| ())
     }
 
@@ -376,7 +387,6 @@ impl HermesOps for CliOps {
     }
 
     async fn working(&self) -> Result<u32> {
-        // the gateway's own count first: a socket round trip, while the boards cost an engine command
         if let Some(n) = crate::hermes::control::active_work(&self.home).await?
             && n > 0
         {

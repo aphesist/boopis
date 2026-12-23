@@ -9,10 +9,7 @@ const WRITTEN_TOGETHER: &[&str] = &[
     "approvals",
     "delegation",
     "hosted_rooms",
-    "known_builtin_toolsets",
-    "known_plugin_toolsets",
     "model",
-    "platform_toolsets",
     "plugins.entries",
     "providers",
     "secrets",
@@ -47,12 +44,38 @@ pub(crate) fn typed(text: &str) -> Option<Value> {
     .then(|| Value::String(text.to_owned()))
 }
 
+const CREDENTIALS: &[&str] = &[
+    "access_token",
+    "api_key",
+    "apikey",
+    "authorization",
+    "bearer",
+    "client_secret",
+    "id_token",
+    "jwt",
+    "key",
+    "passwd",
+    "password",
+    "private_key",
+    "refresh_token",
+    "secret",
+    "token",
+];
+
+const CREDENTIAL_ENDS: &[&str] = &["_key", "_password", "_secret", "_token"];
+
+const NO_CREDENTIAL_ENDS: &[&str] = &["_domain", "_host", "_id", "_scheme", "_url", "_user"];
+
 fn names_a_credential(name: &str) -> bool {
-    let name = name.to_ascii_lowercase();
-    !name.ends_with("_env")
-        && ["key", "token", "secret", "password"]
-            .iter()
-            .any(|w| name.split(['_', '-']).any(|part| part == *w))
+    let name = name.to_ascii_lowercase().replace('-', "_");
+    (CREDENTIALS.contains(&name.as_str()) || CREDENTIAL_ENDS.iter().any(|e| name.ends_with(e)))
+        && !NO_CREDENTIAL_ENDS.iter().any(|e| name.ends_with(e))
+}
+
+fn shown_as_it_is(text: &str) -> bool {
+    text.is_empty()
+        || (text.starts_with("${") && text.ends_with('}'))
+        || crate::secrets::refs::SecretRef::parse(text).is_ok()
 }
 
 fn masked(name: &str, value: Value) -> Value {
@@ -64,15 +87,11 @@ fn masked(name: &str, value: Value) -> Value {
                 (k, v)
             })
             .collect(),
-        Value::Array(a) => a.into_iter().map(|v| masked(name, v)).collect(),
-        Value::String(text)
-            if names_a_credential(name)
-                && !text.is_empty()
-                && !text.starts_with("${")
-                && crate::secrets::refs::SecretRef::parse(&text).is_err() =>
-        {
+        Value::Array(a) => a.into_iter().map(|v| masked("", v)).collect(),
+        Value::String(text) if names_a_credential(name) && !shown_as_it_is(&text) => {
             Value::String("***".to_owned())
         }
+        Value::Number(_) if names_a_credential(name) => Value::String("***".to_owned()),
         other => other,
     }
 }
@@ -153,6 +172,16 @@ impl Supervisor {
         .ok_or_else(|| Error::Unavailable("the gateway does not serve this home".into()))
     }
 
+    fn vouched_for(&self, pid: Option<u32>) -> bool {
+        let Some(pid) = pid else {
+            return false;
+        };
+        match &self.channel {
+            Some(peers) => peers.admit(Some(pid)).is_ok(),
+            None => self.started_by_this_install(pid),
+        }
+    }
+
     fn settings_are_in_the_file(&self) -> bool {
         self.environment().bundled.is_some() && !Path::new(MACHINE_POLICY).is_dir()
     }
@@ -211,10 +240,33 @@ impl Supervisor {
         held
     }
 
+    pub(crate) async fn vouch(&self, home: &Path, taken: u64) {
+        let instance = self.instance(home).await;
+        if let (Some(instance), Ok(mut all)) = (instance, self.vouched.lock()) {
+            all.insert(home.to_path_buf(), (instance, taken));
+        }
+    }
+
+    pub(crate) async fn vouches(&self, home: &Path) -> Option<u64> {
+        let now = self.instance(home).await?;
+        let (instance, taken) = self.vouched.lock().ok()?.get(home).cloned()?;
+        (instance == now).then_some(taken)
+    }
+
+    async fn instance(&self, home: &Path) -> Option<String> {
+        let identity = control::identify(home).await.ok()?;
+        identity.endpoint.instance_id
+    }
+
     pub(crate) async fn rest(&self, home: &Path, path: &str, put: Option<Value>) -> Result<Value> {
         let (identity, socket) = self.identify_for(home).await?;
         self.note_gateway(&identity);
-        if identity.state != "ready" || self.refused(&identity) {
+        let ours = if self.environment().bundled.is_some() {
+            self.vouched_for(identity.pid)
+        } else {
+            put.is_none() && !self.refused(&identity)
+        };
+        if identity.state != "ready" || !ours {
             return Err(Error::Unavailable("no engine of this run is ready".into()));
         }
         let profile = Self::profile_on(&identity, home, &socket)?;

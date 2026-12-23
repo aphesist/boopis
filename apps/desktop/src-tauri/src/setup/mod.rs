@@ -25,6 +25,7 @@ pub mod state;
 mod step;
 pub use step::{Space, Step, StepState};
 pub mod update;
+pub(crate) mod watched;
 pub mod xai_ways;
 
 #[cfg(test)]
@@ -303,6 +304,7 @@ struct Run {
     install_command: Option<String>,
     stop: bool,
     later: Vec<(String, Value)>,
+    touched: bool,
 }
 
 impl Run {
@@ -688,6 +690,7 @@ impl Setup {
             install_command: None,
             stop: false,
             later: Vec::new(),
+            touched: false,
         };
         self.steps(&mut run, &mut state).await;
         state.pending_form = run.form.as_ref().map(|f| f.form_id.clone());
@@ -729,14 +732,14 @@ impl Setup {
         }
         self.stage("models");
         if state.choice.is_some() {
-            self.early_start_is_over().await;
+            self.early_start_is_over(state).await;
             if !self.write_later(run, state).await {
                 return;
             }
         }
         self.models_step(run, state).await;
         if run.form.is_some() {
-            self.start_early().await;
+            self.start_early(run, state).await;
         }
         if run.stop || !self.write_later(run, state).await {
             return;
@@ -1067,18 +1070,14 @@ impl Setup {
     async fn models_step(&self, run: &mut Run, state: &mut State) {
         let (id, title) = ("models", "Models and keys");
         let mut restart = false;
+        let ops = watched::Watched::new(self);
         if (!state.ladders_checked || !state.terra_checked)
             && state.choice.is_none()
             && !state.reopen_models
         {
-            let repaired = providers::repair(
-                self.ops.as_ref(),
-                self.claude.as_ref(),
-                &state.optins(),
-                &mut restart,
-            )
-            .await;
-            state.restart_pending |= restart;
+            let repaired =
+                providers::repair(&ops, self.claude.as_ref(), &state.optins(), &mut restart).await;
+            ops.tell(run, state, restart);
             match repaired {
                 Ok(providers::Repair::Rewrote(line) | providers::Repair::Report(line)) => {
                     state.frontier_checked = true;
@@ -1116,14 +1115,8 @@ impl Setup {
             agy: self.agy.as_ref(),
             optins: state.optins(),
         };
-        let out = providers::run(
-            self.ops.as_ref(),
-            self.secrets.as_ref(),
-            &input,
-            &mut restart,
-        )
-        .await;
-        state.restart_pending |= restart;
+        let out = providers::run(&ops, self.secrets.as_ref(), &input, &mut restart).await;
+        ops.tell(run, state, restart);
         match out {
             Ok(providers::Outcome::Unavailable { form, note }) => {
                 // The choice cannot be used here: forget it (the host stops declaring itself the Desktop) and say why.
