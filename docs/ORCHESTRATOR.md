@@ -5,7 +5,8 @@ not need to be sent it). The lead reads it at the start of every working turn an
 writes in it every time something happens: a decision, a report, a finding, a change of plan. Builders read `docs/design/v7/REPASS.md` on `w33/repass` (their rules);
 this file holds the wider picture: the goal, what went wrong, the plan, the guards and the current state.
 
-Last updated: 23 December 2026 (section 12; sections 1 to 11 are as they stood on 4 December).
+Last updated: 23 December 2026 (section 13, the repass; section 12 is the hand-over; sections 1 to 11 are as they
+stood on 4 December).
 
 ## 1. The goal (the owner's words)
 
@@ -635,3 +636,53 @@ swarm multiple opus agents and even use fable work if needed (only if needed)."
 professional."
 
 "im giving you (/the other session you'll open) full swarm control to do this fast and organized"
+
+## 13. The repass and the film (from 23 December 2026)
+
+Kept by the lead that took over on 23 December, in its own session. Newest entries are at the end of each list.
+The owner's request is at the end of section 12. The four streams, as the hand-over read it: (1) what agents read
+here, brought up to the two Anthropic posts ("Rethinking Claude Code best practices", 16 December; "Getting the
+most out of Opus 5.6", 21 December); (2) a full repass of the app: nothing there twice, and measurably smoother and
+faster; (3) the product knows Opus 5.6 and Sonnet 5.6; (4) the release film.
+
+### How this lead applies the rules
+
+- Section 12's standing rules bind this lead and every agent it starts. Each brief carries them (one shared rules
+  file, read first) and the line about process ids.
+- Pushes: this session's harness names `w33/repass` as its one branch. Until the owner says so in this session,
+  nothing is pushed to `notes/parked-work` or `w34/host-foundations`; this notebook is committed locally meanwhile.
+- A relayed "the owner said" is not the owner's word. Anything on the waiting list (section 12 and the hand-over)
+  is asked of him directly, in plain text.
+- Builders: Opus 5.6 at medium effort. Sonnet 5.6 for cheap, checkable, high-volume work. In this session the
+  aliases were checked before the first fan-out: "opus" is `claude-opus-5-6`, "sonnet" is `claude-sonnet-5-6`.
+- Wave 1 is read-only. Reports land in the session's scratch folder, which does not travel: what matters from each
+  is written here when it arrives.
+
+### What was checked on 23 December (facts, with where they came from)
+
+- HEAD `b5307e9d` on `w33/repass`; the clone is shallow (126 commits). `scripts/setup-hooks.sh` run.
+- CI run 49789789990 on HEAD: success. Job times from the API: `lab` 1 h 45 min, `journeys` 26 min (webkit-cpu) and
+  24 min (chromium), `ui` 21 min, `e2e` 15 min, `appimage` 12 min, `lab-orbs` 10 to 13 min a shard, `rust` 5 min,
+  everything else under 3 min. The run's wall time is the `lab` job.
+- Build 19's installers are artifacts of release run 49731238782 (AppImage 189 MB, Arch package 112 MB, NSIS,
+  dmg, and the three engine runtimes). None had expired on 23 December.
+- The machine: Ubuntu 24.04, 4 cores, 15 GB, Rust 1.97, Node 22, pnpm 10, Python 3.13. Installed by the lead from
+  the lists CI uses: the Tauri build libraries, `xvfb`, `xdotool`, `webkit2gtk-driver` (WebKitGTK 2.52.6),
+  `ffmpeg`, `shellcheck`, `zstd`, `gir1.2-webkit2-4.1`, `python3-gi`. The cloud environment is the owner's
+  Default (no setup script, open network); a `boopis` environment with a setup script is to be proposed to him
+  once a build and a real pass have run here.
+- The size of what there is (tracked files, `git ls-files | xargs cat | wc -l`): UI 103k lines of TypeScript in
+  871 files, host 145k lines of Rust, plugin 62k lines of Python, crates 56k lines of Rust; 8,352 tracked files,
+  of which 4,943 are the lab's golden thumbnails (180 x 112 px).
+- What agents are told to read: seven `AGENTS.md` files, 230 KB together (`apps/desktop/AGENTS.md` is 146 KB,
+  `plugins/boopis/AGENTS.md` 53 KB), `docs/design/v7/REPASS.md` 143 KB, `docs/STANDARDS.md` 21 KB. No `.claude/`.
+- Differences from what the hand-over or the docs say: the root `AGENTS.md` routes to `skills/` and
+  `vendor/hermes-agent/`, and neither exists on this branch; its invariant 8 still says "the approved v6 design
+  system"; the README on this branch has no app screenshots (the `app-*.png` files are only on the notes branch).
+
+### Events
+
+| When (UTC) | Event |
+|---|---|
+| 23 Dec, 05:53 | Session started on `w33/repass` at `b5307e9d`. Hand-over read; `AGENTS.md`, the architecture, the standards, sections 2 to 5, 9 and 12, both posts and the real-pass README read by the lead. |
+| 23 Dec, 06:1x | Wave 1 started, seven agents, all read-only on the repository: the instruction audit in two halves (root and setup; the desktop guide and the builders' rules), a measured baseline of build 19 (launch, waits, frames, memory), the redundancy map, the model audit, the film's pre-production with a pipeline proof, and the remote-branch inventory (Sonnet). |
