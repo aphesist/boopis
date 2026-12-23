@@ -9,6 +9,7 @@ import { EMPTY_BOOK, answeredBy } from './live/attribution';
 import type { TurnBook } from './live/attribution';
 import { valueOfSlot } from './live/council';
 import { stoppedWords } from './live/interrupted';
+import { withheld } from './live/refused';
 import { gateFail } from './live/gate-output';
 import { callOutcome, settled } from '../data/call-outcome';
 import { refusalWords } from '../data/tool-words';
@@ -93,7 +94,7 @@ const isModelSwitchNote = (r: TranscriptMessage, text: string): boolean => r.dis
  *  current model (invariant 5). */
 export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: string, book: TurnBook = EMPTY_BOOK): Turn[] {
   const turns: Turn[] = [];
-  let agent: { steps: Step[]; texts: string[]; rowIds: number[]; stopped?: boolean; gate?: AgentTurn['gate'] } | null = null;
+  let agent: { steps: Step[]; texts: string[]; rowIds: number[]; stopped?: boolean; refused?: string; gate?: AgentTurn['gate'] } | null = null, refusing = false;
   let userRow: number | null = null;
   const flush = (): void => {
     if (!agent) return;
@@ -105,7 +106,7 @@ export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: 
     const a: AgentTurn = {
       id, role: 'assistant', model: council ? combiner : rec ? answeredBy(rec) : '', ...(rec?.ungoverned ? { ungoverned: true } : {}), ...(council ? { ...(council.members.length ? { why: 'Council of ' + council.members.length } : {}), council } : {}),
       ...(rec?.children ? { children: rec.children.map((c, i): ChildTask => ({ ...c, id: id + ':k' + i })) } : {}),
-      time: '', cost: '', stepCount: agent.steps.length, steps: agent.steps, paragraphs: agent.texts.flatMap((t) => paragraphs(t)), bullets: [], status: agent.stopped ? 'stopped' : 'done',
+      time: '', cost: '', stepCount: agent.steps.length, steps: agent.steps, paragraphs: agent.texts.flatMap((t) => paragraphs(t)), bullets: [], status: agent.stopped || agent.refused ? 'stopped' : 'done', ...(agent.refused ? { failed: true, refused: agent.refused } : {}),
       ...(rec?.turnId ? { engineTurn: rec.turnId } : {}), ...(agent.gate ? { gate: agent.gate } : {})
     };
     turns.push(a);
@@ -116,14 +117,14 @@ export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: 
     const text = r.text ?? (typeof r.content === 'string' ? r.content : '');
     if (isModelSwitchNote(r, text ?? '')) continue;
     if (r.role === 'user') {
-      flush();
+      flush(); const typed = withheld(r); refusing = typed !== null;
       userRow = typeof r.row_id === 'number' ? r.row_id : null;
-      const u: UserTurn = { id: idPrefix + 't' + turns.length, role: 'user', at: r.timestamp ? clock(new Date(r.timestamp * 1000)) : '', text: text ?? '' };
+      const u: UserTurn = { id: idPrefix + 't' + turns.length, role: 'user', at: r.timestamp ? clock(new Date(r.timestamp * 1000)) : '', text: typed || (text ?? '') };
       turns.push(u);
     } else if (r.role === 'assistant') {
       agent ??= { steps: [], texts: [], rowIds: [] };
       agent.rowIds.push(...rowOf(r));
-      if (stoppedWords(idPrefix, text)) agent.stopped = true; else if (text) agent.texts.push(text);
+      if (refusing && text) agent.refused = text; else if (stoppedWords(idPrefix, text)) agent.stopped = true; else if (text) agent.texts.push(text);
     } else if (r.role === 'tool') {
       agent ??= { steps: [], texts: [], rowIds: [] };
       agent.rowIds.push(...rowOf(r));

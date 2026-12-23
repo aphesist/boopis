@@ -71,6 +71,7 @@ import { turnFailedCode, turnFailedLine } from './live/turn-failed';
 import { gateOutput } from './live/gate-output';
 import { listenHost, listenHostWith } from './listen';
 import { stoppedWords } from './live/interrupted';
+import { refusedLine, refusedLines } from './live/refused';
 import type { LedgerTotals } from './map';
 import { callOutcome, settled } from '../data/call-outcome';
 import type { CallOutcome } from '../data/call-outcome';
@@ -116,7 +117,7 @@ export interface LiveOptions {
 }
 
 /* a running turn: its steps and text are the turn's own (one copy), so a redraw of a session switched back to shows what it has */
-interface Running { /** the tiers the ladder ran this turn on, as 'provider/model', in order */ tiers: string[]; turn: AgentTurn; text: string; steps: Step[]; startedAt: number; ungated?: boolean }
+interface Running { /** the tiers the ladder ran this turn on, as 'provider/model', in order */ tiers: string[]; turn: AgentTurn; text: string; steps: Step[]; startedAt: number; ungated?: boolean; refused?: string }
 interface Convo {
   uiId: string;
   /** the gateway's id for the session once it is live there */
@@ -132,9 +133,7 @@ interface Convo {
   /** the message just sent went to one model only (an "@" mention): the turn that starts answers with it, the session's `model` stays */
   once: { model: string; ungoverned: boolean } | null;
   running: Running | null;
-  /** the council running this turn (set when its message goes out, spent when the turn finishes) */
   council: CouncilChoice | null;
-  /** the lines about the thread itself (a setting changed, a rewind) */
   lines: ThreadLine[];
   head: string | null;
   order: CheckpointWire[];
@@ -154,7 +153,7 @@ interface Convo {
 
 type Made = RpcMethods['session.create']['result'] & { subscription_id?: string; revision?: number; execution_generation?: number };
 export const STOP_WAIT_MS = 2000;
-const TURN_FRAMES: ReadonlySet<string> = new Set(['message.start', 'message.delta', 'message.complete', 'tool.start', 'tool.complete', 'thinking.delta', 'plugin.boopis.tool.refused', 'plugin.boopis.cascade.updated']);
+const TURN_FRAMES: ReadonlySet<string> = new Set(['message.start', 'message.delta', 'message.complete', 'tool.start', 'tool.complete', 'thinking.delta', 'plugin.boopis.tool.refused', 'plugin.boopis.turn.refused', 'plugin.boopis.cascade.updated']);
 const RETRYING = /retrying in|\bretrying\b/i;
 export interface LiveProvider extends DataProvider {
   /** ledger totals from `plugin.boopis.ledger.appended`; not yet wired into `details.ledger` (mock) */
@@ -207,7 +206,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   /* ───────── a session becomes live on the gateway (created, or resumed with its transcript) ───────── */
   async function resume(c: Convo): Promise<void> {
     await sendRoster(client, details.source.choices.get());   /* its tools are rebuilt now: the models it can name are today's */
-    const again = c.gwId !== null, had = new Set(c.turns.map((t) => t.id));
+    const again = c.gwId !== null, had = new Set(again ? c.turns.map((t) => t.id) : []);
     const res = await client.request('session.resume', { session_id: c.gwId ?? c.uiId });
     const cutOff = await settleLost(client, res.session_id, (res as { pending?: unknown }).pending);
     if (again) await restoreLaunch(client, res.session_id, c);
@@ -223,7 +222,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       const waiting = c.lines.filter((l) => l.kind === 'failed' && l.unsent !== undefined);
       c.turns = [...turns, ...c.turns.filter((t) => !had.has(t.id))];
       await loadCheckpoints(c, res.session_id);
-      c.lines.push(...waiting);
+      c.lines.push(...refusedLines(c.turns), ...waiting);
     }
     c.hydrated = true;
     if (c.turns.some((t) => t.role === 'user')) details.model(c.uiId).started = true;
@@ -330,13 +329,13 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     const i = c.turns.indexOf(r.turn);
     /* who answered: the tiers the ladder ran (governed), else the model the engine reported for the turn */
     const model = r.tiers.length ? r.tiers.join(' → ') : r.turn.council ? r.turn.model : answered || r.turn.model;
-    const done: AgentTurn = { ...r.turn, model, ...(r.turn.council ? { council: finishedCouncil(r.turn.council) } : {}), time, stepCount: r.steps.length, steps: r.steps, paragraphs: paras, status: stopped ? 'stopped' : 'done', ...(failed ? { failed } : {}) };
+    const done: AgentTurn = { ...r.turn, model, ...(r.turn.council ? { council: finishedCouncil(r.turn.council) } : {}), time, stepCount: r.steps.length, steps: r.steps, paragraphs: paras, status: stopped ? 'stopped' : 'done', ...(failed ? { failed } : {}), ...(r.refused ? { refused: r.refused } : {}) };
     if (i >= 0) c.turns[i] = done;
     c.running = null; setCouncil(c, null); blanks.turnEnded(c.uiId);   /* a late answer held while the turn ran goes now */
     const held = c.held;
     if (held) { c.held = null; void continueOn(c.uiId, held.step, held.because).then((why) => { if (why) addLine(c, { kind: 'settings', text: why, cost: null }); }); }
     if (done.council) c.events.emit({ type: 'council', turnId: r.turn.id, council: done.council });
-    c.events.emit({ type: 'turn-finished', turnId: r.turn.id, time, cost: '', stepCount: r.steps.length, paragraphs: paras, stopped, ...(failed ? { failed } : {}), model, ...(r.turn.why ? { why: r.turn.why } : {}) });
+    c.events.emit({ type: 'turn-finished', turnId: r.turn.id, time, cost: '', stepCount: r.steps.length, paragraphs: paras, stopped, ...(failed ? { failed } : {}), ...(r.refused ? { refused: r.refused } : {}), model, ...(r.turn.why ? { why: r.turn.why } : {}) });
     patchSession(c.uiId, { running: false });
     if (r.ungated) addLine(c, { kind: 'failed', text: READS_ONLY, action: 'careful' });
     return done;
@@ -439,6 +438,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       }
       case 'tool.start': goesOn(c); addStep(c, startTurn(c), toolStep(p)); break;
       case 'plugin.boopis.tool.refused': addStep(c, startTurn(c), refusedStep(p)); break;
+      case 'plugin.boopis.turn.refused': if (typeof p['message'] === 'string' && p['message']) startTurn(c).refused = p['message']; break;
       case 'tool.complete': {
         const name = String(p['name'] ?? ''), answer = p['result'] ?? p['result_text'], outcome = callOutcome(name, answer);
         if (outcome) settleStep(c, name, outcome); else if (p['is_error'] === true) addStep(c, startTurn(c), failedStep(p));
@@ -458,13 +458,13 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         const outcome = typeof p['outcome'] === 'string' ? p['outcome'] : 'completed';
         if (!c.running) startTurn(c);
         const usage = p['usage'] as { model?: unknown } | undefined;
-        const failed = p['status'] === 'error';
+        const refused = c.running?.refused, failed = p['status'] === 'error' || refused !== undefined;
         const raw = typeof p['error'] === 'string' && p['error'] ? p['error'] : typeof p['failure_reason'] === 'string' ? p['failure_reason'] : text ?? '';
         /* the engine says how the turn ended in `status` (complete, interrupted, error); `outcome` is an older field */
         const stopped = outcome !== 'completed' || p['status'] === 'interrupted';
         const own = !failed && !(stopped && stoppedWords(uiId, text));
         const finished = finishTurn(c, own ? text : (c.running?.text ?? ''), stopped || failed, typeof usage?.model === 'string' ? usage.model : undefined, failed);
-        if (failed) { if (raw.trim()) keepDetail(turnFailedCode(raw, typeof p['failure_reason'] === 'string' ? p['failure_reason'] : null), raw.trim()); addLine(c, { kind: 'failed', text: turnFailedLine(raw, typeof p['failure_reason'] === 'string' ? p['failure_reason'] : null), action: 'retry' }); }
+        if (refused !== undefined) addLine(c, refusedLine(refused)); else if (failed) { if (raw.trim()) keepDetail(turnFailedCode(raw, typeof p['failure_reason'] === 'string' ? p['failure_reason'] : null), raw.trim()); addLine(c, { kind: 'failed', text: turnFailedLine(raw, typeof p['failure_reason'] === 'string' ? p['failure_reason'] : null), action: 'retry' }); }
         c.once = null;   /* the engine has put the session's model back; the plugin governs the next message again */
         if (ev.session_id) bindTurn(client, ev.session_id, p['persisted_turn'], { council: finished?.council, children: finished?.children });   /* who answered, and what the turn showed, kept for a resume */
         if (!modsHost.known(uiId)) void modsHost.attach(uiId);   /* mods load at a session's first prompt */

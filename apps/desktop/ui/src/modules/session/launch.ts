@@ -22,12 +22,12 @@ export function launchView(): LaunchView {
   const c = controls();
   const l = c?.launch.get(), caps = c?.capabilities.get();
   const g = data().details.governance.get();
-  const signedIn = data().details.choices.get().length > 0;
+  const choices = data().details.choices.get(), model = g.smart || (!g.model && choices.some((c) => c.tier !== undefined)) ? 'Smart' : g.model;
   /* the sessions waiting on you: an approval or a question, each with the folder and the branch it works in */
   const waiting = data().sessions.list.get().filter((s) => s.needs).map((s) => ({ id: s.id, title: s.title, sub: [s.project, s.branch].filter(Boolean).join(', '), word: s.needs === 'approval' ? 'Approval' : 'Question', model: s.model ?? null }));
   return {
     folder: l?.folder ? base(l.folder) : null,
-    model: !signedIn ? null : g.smart || !g.model ? 'Smart' : g.model,
+    model: choices.length && model ? model : null,
     effort: caps?.launch.efforts.length ? (l?.effort ? cap1(l.effort) : 'Default') : null,
     effortTicks: l?.effort ? EFFORT_TICKS[l.effort.toLowerCase()] ?? 3 : 3,
     careful: l?.careful ?? 'auto_edits',

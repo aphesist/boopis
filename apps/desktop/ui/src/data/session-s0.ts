@@ -75,7 +75,7 @@ export type ThreadLine =
       kind: 'failed'; id: string; afterTurn: string | null; text: string;
       /** what the line offers: `folder` opens the folder picker (no folder was chosen); `retry` sends the turn's message again (a
           turn that failed, QA B2) */
-      action?: 'folder' | 'retry' | 'careful';
+      action?: 'folder' | 'retry' | 'careful' | 'signin';
       unsent?: string;
     }
   | {

@@ -104,6 +104,7 @@ describe('what waits on you', () => {
 
 describe('the foot and the status line', () => {
   it('has no foot while the turn runs', () => { expect(footOf(turn(), NONE)).toBeNull(); });
+  it('has no foot when the turn was refused: no model answered', () => { expect(footOf(turn({ status: 'stopped', failed: true, refused: 'x' }), NONE)).toBeNull(); });
   it('shows an action only where it exists: no Undo without a checkpoint, no Edit or Fork until they are built', () => {
     const done = turn({ status: 'done', time: '0m 59s', cost: '$0.08' });
     expect(footOf(done, NONE)).toMatchObject({ kind: 'session', modelName: 'sonnet 5.5', time: '0m 59s', cost: '$0.08', actions: [] });

@@ -2,7 +2,7 @@ import { reasonOf } from '../../core/reason';
 import { ENGINE_REFUSED, sentenceFor } from '../errors';
 
 interface Refusal { reason?: unknown; field?: unknown }
-export interface NotSent { text: string; action: 'folder' | 'retry' }
+export interface NotSent { text: string; action: 'folder' | 'retry' | 'signin' }
 
 function chain(e: unknown): unknown[] {
   const out: unknown[] = [];
@@ -31,5 +31,6 @@ export function notSent(e: unknown): NotSent {
   if (known) return { text: 'Not sent. ' + known, action: 'retry' };
   const why = reasonOf(e, 'hx.session.send');
   if (/choose a folder|add a folder/i.test(why)) return { text: 'Choose a folder first.', action: 'folder' };
+  if (/^add a model/i.test(why)) return { text: 'Not sent, as there is no model yet.', action: 'signin' };
   return { text: 'Not sent. ' + (why === sentenceFor(ENGINE_REFUSED) ? UNSAID : why), action: 'retry' };
 }

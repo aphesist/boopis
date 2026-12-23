@@ -384,7 +384,7 @@ const syncFeet = (): void => { for (const id of TURNS.keys()) drawAgent(id); };
 function placeLine(col: HTMLElement, l: ThreadLine): void {
   col.querySelector('.ss-s0-line[data-line-id="' + l.id + '"]')?.remove();
   const unsent = l.kind === 'failed' ? l.unsent : undefined, again = (): void => { if (!unsent || !sessions().resend?.(VIEW.current, unsent)) retryLast(l.afterTurn); };
-  const node = lineEl(l, (ship) => { void undoRewind(ship); }, () => { void openFolder().then((chosen) => { if (chosen && unsent) again(); }); }, again, (a) => { openCarefulFor(a, 'above'); });
+  const node = lineEl(l, (ship) => { void undoRewind(ship); }, () => { void openFolder().then((chosen) => { if (chosen && unsent) again(); }); }, again, (a) => { openCarefulFor(a, 'above'); }, () => { emit('hx:open-settings', { section: 'models', from: 'no-model' }); });
   const after = l.afterTurn ? col.querySelector<HTMLElement>('[data-turn-id="' + l.afterTurn + '"]') : null;
   if (!after) { if (l.afterTurn) col.append(node); else (col.querySelector('.k7-time') ?? col).after(node); if (!node.isConnected) col.prepend(node); return; }
   let at: Element = after;
@@ -535,7 +535,7 @@ function onConversationEvent(ev: ConversationEvent): void {
   else if (ev.type === 'turn-model') { change(ev.turnId, (a) => ({ ...a, model: ev.model })); syncDividers(col); }
   else if (ev.type === 'council') change(ev.turnId, (a) => ({ ...a, council: ev.council }));
   else if (ev.type === 'turn-finished') {
-    change(ev.turnId, (a) => ({ ...a, status: ev.stopped ? 'stopped' : 'done', failed: ev.failed, time: ev.time, cost: ev.cost, stepCount: ev.stepCount, paragraphs: ev.paragraphs, ...(ev.model ? { model: ev.model } : {}), ...(ev.why ? { why: ev.why } : {}) }));
+    change(ev.turnId, (a) => ({ ...a, status: ev.stopped ? 'stopped' : 'done', failed: ev.failed, refused: ev.refused, time: ev.time, cost: ev.cost, stepCount: ev.stepCount, paragraphs: ev.paragraphs, ...(ev.model ? { model: ev.model } : {}), ...(ev.why ? { why: ev.why } : {}) }));
     working(); syncDividers(col); rove(turnNode(ev.turnId) ?? undefined);
     announce(ev.failed ? 'The turn failed' : ev.stopped ? 'Stopped' : 'Answer ready');
   } else if (ev.type === 'line') { placeLine(col, ev.line); syncDividers(col); }

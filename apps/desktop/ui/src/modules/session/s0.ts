@@ -213,11 +213,11 @@ export function lineText(l: ThreadLine): string {
   const files = l.files + (l.files === 1 ? ' file' : ' files');
   return l.action === 'undone' ? 'Rewind undone · ' + files : 'Files rewound to ' + l.to.label + ' · ' + files;
 }
-export function lineEl(l: ThreadLine, onUndo?: (shipId: string) => void, onFolder?: () => void, onRetry?: () => void, onCareful?: (anchor: HTMLElement) => void): HTMLElement {
+export function lineEl(l: ThreadLine, onUndo?: (shipId: string) => void, onFolder?: () => void, onRetry?: () => void, onCareful?: (anchor: HTMLElement) => void, onSignin?: () => void): HTMLElement {
   if (l.kind === 'failed') {
     /* a message that was not sent, or a turn that failed (QA B2), is not a reply (owner test 1, 20b): the kit's SystemLine, in red,
        one sentence and its fix */
-    const fix = l.action === 'folder' && onFolder ? { label: 'Add a folder', run: onFolder } : l.action === 'retry' && onRetry ? { label: 'Retry', run: onRetry } : l.action === 'careful' && onCareful ? { label: 'How careful', run: () => { onCareful(f); } } : null;
+    const fix = l.action === 'folder' && onFolder ? { label: 'Add a folder', run: onFolder } : l.action === 'retry' && onRetry ? { label: 'Retry', run: onRetry } : l.action === 'careful' && onCareful ? { label: 'How careful', run: () => { onCareful(f); } } : l.action === 'signin' && onSignin ? { label: 'Add a model', run: onSignin } : null;
     const f = kit.systemLine({ variant: 'error', text: l.text, icon: 'alert', ...(fix ? { action: fix.label } : {}), attrs: { 'data-line-id': l.id, role: 'status' } });
     if (fix) f.querySelector('[data-line]')?.addEventListener('click', fix.run);
     const w = document.createElement('div');

@@ -3,7 +3,7 @@
    asleep, the launch row asks for a model and the canvas offers the sign-ins; with no folder it asks for one. What each control does
    is said to the screen that owns the canvas (`LaunchActions`). */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NO_MODEL, launchCanvas } from './s0';
+import { NO_MODEL, launchCanvas, lineEl } from './s0';
 import type { LaunchActions, LaunchView } from './s0';
 
 const VIEW: LaunchView = { folder: 'boopis', model: 'sonnet 5.5', effort: 'Default', effortTicks: 3, careful: 'auto_edits', fellBack: false, waiting: [] };
@@ -117,4 +117,13 @@ describe('a send that failed, and no folder yet', () => {
     expect(calls).toBe(1);
     expect(t.textContent).toBe('fix the tests');
   });
+});
+
+it('a message with no model to answer it offers the way to add one', () => {
+  const pressed: string[] = [];
+  const n = lineEl({ kind: 'failed', id: 'l2', afterTurn: null, text: 'Not sent, as there is no model yet.', action: 'signin' }, undefined, undefined, undefined, undefined, () => { pressed.push('models'); });
+  const b = n.querySelector<HTMLElement>('[data-line]');
+  expect(b?.textContent).toBe('Add a model');
+  b?.click();
+  expect(pressed).toEqual(['models']);
 });

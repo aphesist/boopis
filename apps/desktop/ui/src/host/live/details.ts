@@ -95,12 +95,11 @@ export interface LiveDetails {
   start(): Promise<void>;
   /** tests: every read in flight and every scheduled refresh done */
   settled(): Promise<void>;
-  /** the session the panels follow */
   followedId(): string;
   /** whether governed mode can run for this session (ADR-0037): null when nothing is known to stop it */
   frontierView(uiId: string): { available: boolean; why: string } | null;
-  /** read the session's own state again (its describe: the step, whether it can rewind) */
   refreshSession(uiId: string): void;
+  noModel(uiId: string): boolean;
   /** something the capability map reads changed (a read landed, the followed session changed) */
   onChanged?: (() => void) | undefined;
 }
@@ -458,6 +457,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     async settled() { flush(); while (inflight.size) await Promise.allSettled([...inflight]); },
     followedId: () => followed,
     frontierView(uiId) { const f = frontierOf(model(uiId)); return f ? { available: f.available, why: f.available ? '' : 'Governed mode needs a frontier model.' } : null; },
+    noModel(uiId) { const m = model(uiId); return options?.model === '' && !modelOf(m) && !m.smart && !ladderOf(m).length; },
     refreshSession(uiId) { if (deps.gwId(uiId)) void track(refresh(uiId, ['info'])); }
   };
   return api;

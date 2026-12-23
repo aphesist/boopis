@@ -130,7 +130,7 @@ export interface FootCan { /** the checkpoint the turn left, counted over the se
 /** a finished turn's foot (board S23): "Checkpoint 3", Undo (the rewind), Edit from here and Fork where they exist, then who answered,
     how long it took and what it cost; none while the turn runs */
 export function footOf(a: AgentTurn, can: FootCan): TurnFootOpts | null {
-  if (a.status === 'running') return null;
+  if (a.status === 'running' || a.refused) return null;
   const last = modelMark.last(a.model);
   const note = [a.why, !a.steps.length && a.stepCount ? a.stepCount + (a.stepCount === 1 ? ' step' : ' steps') : ''].filter(Boolean).join(', ');
   return {

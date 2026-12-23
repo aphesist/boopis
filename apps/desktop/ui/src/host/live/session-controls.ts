@@ -233,6 +233,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
       const caps = capsOf(uiId), l = startView(uiId);
       if (!caps.launch.create.ok) return { refused: caps.launch.create.why };
       if (!l.folder) return { refused: 'Add a folder to start: a session works in a project folder.' };
+      if (details.noModel(uiId)) return { refused: 'Add a model to start.' };
       const a = caps.launch.careful[l.careful];
       if (!a.ok) return { refused: stepName(l.careful) + ' is not available: ' + a.why };
       const p = caps.engine.createParams;
