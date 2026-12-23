@@ -64,21 +64,21 @@ _SYSTEM = (
 )
 _NEXT = {
     "narrow": (
-        'Write one short, warm acknowledgement of the last answer (under 12 words, like "Great, writing it is.") and '
-        "the next question, which narrows down the work the owner chose. Give 3 or 4 short options (2 to 5 words "
+        'Write one short, warm acknowledgement of the last answer (about 8 words, like "Great, writing it is.") and '
+        "the next question, which narrows down the work the owner chose. Give 3 or 4 short options (2 to 4 words "
         'each). Do not add a "Something else" option. Answer with the JSON only.'
     ),
     "style": (
-        "Write one short, warm acknowledgement of the last answer (under 12 words) and the last question: either the "
+        "Write one short, warm acknowledgement of the last answer (about 8 words) and the last question: either the "
         "tone the bot should use or how often it should check in, whichever matters more for this work. Give 3 or 4 "
-        'short options (2 to 5 words each). Do not add a "Something else" option. Answer with the JSON only.'
+        'short options (2 to 4 words each). Do not add a "Something else" option. Answer with the JSON only.'
     ),
 }
 _WRITE = (
-    "Write two things for the bot. description: what it does, in 8 words or fewer, one line, no period, sentence case "
-    '(like "Drafts and edits blog posts"). instructions: the bot\'s standing instructions in the second person '
-    '("You ..."), a few short paragraphs or bullets: what it helps with, how it works, its tone and when it checks in, '
-    "taken only from the answers; keep replies short. Answer with the JSON only."
+    "Write two things for the bot. description: what it does, in about 5 words and never more than 8, one line, no "
+    'period, sentence case (like "Drafts and edits blog posts"). instructions: the bot\'s standing '
+    'instructions in the second person ("You ..."), a few short paragraphs or bullets: what it helps with, how it '
+    "works, its tone and when it checks in, taken only from the answers. Answer with the JSON only."
 )
 
 

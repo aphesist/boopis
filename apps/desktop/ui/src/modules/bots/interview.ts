@@ -79,7 +79,7 @@ export function template(name: string, answers: readonly Answer[]): Written {
     'You are ' + name + ', a helper for one person.',
     what ? 'You help them with ' + lower(what) + '.' : 'Ask them what they need.',
     ...rest.map((x) => cap(x.q.replace(/\?$/, '')) + ': ' + lower(x.a) + '.'),
-    'Keep replies short. When you start, say in a line or two what you will do, then ask what to begin with.'
+    'When you start, say in a line or two what you will do, then ask what to begin with.'
   ];
   return { description, instructions: lines.join('\n') + '\n' };
 }
