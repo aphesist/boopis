@@ -694,3 +694,32 @@ def test_a_folder_that_is_not_there_is_empty(work: Path) -> None:
     (work / "loop").symlink_to("loop")
     for command in ("cat gone/*.py", "cat src/a.py/*", "cat loop/*", "cat */*.py", f"cat {'n' * 300}/*"):
         assert run(work, "terminal", {"command": command}).kind == "allow", command
+
+
+@pytest.mark.parametrize("elsewhere", [False, True])
+def test_the_engine_s_folder_is_refused_when_its_name_is_not_known(work: Path, elsewhere: bool) -> None:
+    root = work.parent / "data" / "app" / "engine"
+    (root / "profiles" / "kai").mkdir(parents=True)
+    policy = SessionPolicy(
+        mode="ungoverned",
+        cwd=str(work),
+        hermes_home=str(root / "profiles" / "kai"),
+        hermes_root=str(root),
+        own_computer=elsewhere,
+    )
+    app = root.parent
+    for path in (
+        f"{app}/$x", f"{app}/$(echo engine)", f'"{app}/$x"', f"{app}/${{x}}/boopis", f"{app.parent}/$x", f"{app.parent}/$x/$y",
+        "../data/app/$x", f"{root}/profiles/$x", f"{app}/$x/", f"{app}/$x/profiles/$y", f"{app}/$x/gateway$y", f"{root}/boopis/places/$x",
+    ):  # fmt: skip
+        for command in (f"grep -r x {path}", f"cp -r {path} out", f"cd {path} && ls", f"tar cf - --files-from={path}"):
+            got = check(ToolCall("terminal", {"command": command}, "s1", "c1"), policy)
+            assert got.kind == "block" and got.reason == "denied_read", command
+    for path in (f"{work}/$x", f"{work}/src/$x/$y", "src/$x"):
+        assert check(ToolCall("terminal", {"command": f"cat {path}"}, "s1", "c1"), policy).kind == "allow", path
+
+
+def test_a_pattern_that_finds_a_link_to_the_engine_s_folder_is_refused(work: Path) -> None:
+    (work / "src" / "deps").symlink_to(hermes(work))
+    for command in ("grep -r x src/d*", "grep -r x src/$x", "ls */d?ps"):
+        assert_denied(run(work, "terminal", {"command": command}))

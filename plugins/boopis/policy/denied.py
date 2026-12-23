@@ -143,6 +143,7 @@ class PathScan:
         self._named_folders: dict[tuple[str, str], str] = {}
         self.by_pattern = False
         self._tool = ""
+        self._engine: tuple[str, ...] | None = None
         self._elsewhere: bool | None = None
         self._until = time.monotonic() + CHECK_SECONDS
 
@@ -225,7 +226,7 @@ class PathScan:
         deep = likely and wanted[-1].has_a_fixed_sign
         whole = any(name.unknown for name in wanted)
         found = patterns.expand(folder, wanted, self._tick, deep=deep, inside=self._real_root if tool else "")
-        return any(self._hit(path) or (not whole and self._ancestor(path)) for path in found)
+        return any(self._hit(path) or (self._holds_one(path) if whole else self._ancestor(path)) for path in found)
 
     def _split(self, pattern: str, base: str) -> tuple[str, list[patterns.Name]] | None:
         names = patterns.names(os.path.expanduser(pattern))
@@ -248,11 +249,35 @@ class PathScan:
 
     def _covers(self, folder: str, wanted: Sequence[patterns.Name]) -> bool:
         start = folder.lower().rstrip("/") + "/"
-        return not any(name.unknown for name in wanted) and any(
-            patterns.covers(wanted, place[len(start) :].split("/"))
+        whole = any(name.unknown for name in wanted)
+        for place in self._locations():
+            if place.startswith(start):
+                parts = place[len(start) :].split("/")
+                ends = patterns.reaches(wanted, parts)
+                if not whole and ends:
+                    return True
+                if len(parts) in ends or (len(parts) - 1 in ends and self._in_the_engine(place)):
+                    return True
+        return False
+
+    def _holds_one(self, real: str) -> bool:
+        key = real.replace(os.sep, "/").lower().rstrip("/")
+        return any(
+            place == key or (place.rpartition("/")[0] == key and self._in_the_engine(place))
             for place in self._locations()
-            if place.startswith(start)
         )
+
+    def _in_the_engine(self, place: str) -> bool:
+        if self._engine is None:
+            s = self._session
+            named = [
+                p
+                for p in (s.hermes_home, os.path.dirname(os.path.abspath(s.hermes_root)) if s.hermes_root else "")
+                if p
+            ]
+            forms = (form(os.path.expanduser(p)) for p in named for form in (os.path.abspath, os.path.realpath))
+            self._engine = tuple(f.replace(os.sep, "/").lower().rstrip("/") + "/" for f in forms)
+        return place.startswith(self._engine)
 
     def _may_be_named(self, name: patterns.Name) -> bool:
         ends = {glob.rstrip("/").rsplit("/", 1)[-1] for glob in self._globs} - {"**"}

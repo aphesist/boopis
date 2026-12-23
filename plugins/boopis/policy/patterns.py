@@ -166,7 +166,7 @@ def _group(inner: str) -> Atom:
     return frozenset(signs)
 
 
-def covers(wanted: Sequence[Name], place: Sequence[str]) -> bool:
+def reaches(wanted: Sequence[Name], place: Sequence[str]) -> set[int]:
     at = {0}
     for name in wanted:
         if name.folders:
@@ -176,8 +176,8 @@ def covers(wanted: Sequence[Name], place: Sequence[str]) -> bool:
         else:
             at = {i + 1 for i in at if i < len(place) and name.matches(place[i])}
         if not at:
-            return False
-    return True
+            break
+    return at
 
 
 def expand(
