@@ -1,23 +1,3 @@
-"""What boopis sets in a teammate's own engine configuration: its toolsets and its project folder.
-
-Both go through Hermes's own command line in the teammate's profile (``hermes -p <name> ...``), never by writing its
-files.
-
-- **Toolsets.** The engine reads a profile's toolsets per platform: a chat, a ``boopis run --bot`` and a kanban worker
-  read ``platform_toolsets.cli`` (``gateway/session_policy.py`` ``_resolve_toolsets``), a group room's turn reads
-  ``platform_toolsets.api_server`` (``gateway/hosted_room_execution_policy.py``). A teammate has one set, so every
-  change is made on both, with ``hermes tools enable|disable --platform <p>``, which also keeps the engine's record of
-  what was offered and declined. A kanban worker gets the ``kanban`` tools whatever the profile says
-  (``gateway/session_kanban.py`` adds them to the card's session), so switching ``kanban`` off never stops a worker from
-  finishing its card.
-- **Project folder.** ``terminal.cwd``: a named profile's sessions start there, and the engine loads that folder's
-  ``AGENTS.md`` or ``CLAUDE.md`` into each new session's context (``agent/prompt_builder.py``
-  ``build_context_files_prompt``). A folder that is not there or cannot be read is refused, never kept: the engine would
-  quietly fall back to another one.
-
-Changes apply from the teammate's next new session; a running session keeps the tools and prompt it was created with.
-"""
-
 from __future__ import annotations
 
 import os
@@ -31,7 +11,6 @@ from .cli import HermesCli
 from .errors import BotRefusedError, HermesCliError
 
 PLATFORMS = ("cli", "api_server")
-#: a toolset's key as the engine names it (built-in, plugin, or an MCP server's)
 TOOLSET_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
 MAX_TOOLSETS = 64
 MAX_PATH = 4096
@@ -63,7 +42,6 @@ def _saved_on(profile: Path, platform: str) -> frozenset[str]:
 
 
 def set_toolsets(cli: HermesCli, name: str, on: object, off: object, profile: Path) -> dict[str, Any]:
-    """Switch the toolsets ``on`` on and ``off`` off for the teammate ``name``, on every platform in ``PLATFORMS``."""
     want_on, want_off = _names(on, "on"), _names(off, "off")
     if set(want_on) & set(want_off):
         both = sorted(set(want_on) & set(want_off))
@@ -89,8 +67,6 @@ def set_toolsets(cli: HermesCli, name: str, on: object, off: object, profile: Pa
 
 
 def folder_problem(raw: str) -> str | None:
-    """Why ``raw`` cannot be a project folder (in plain words), or None when it can: an absolute path (``~`` is the home
-    folder) to a folder this user can read and enter."""
     path = Path(os.path.expanduser(raw))
     if not path.is_absolute():
         return f"{raw} is not a full path; write it from / or ~/"
@@ -102,8 +78,6 @@ def folder_problem(raw: str) -> str | None:
 
 
 def set_project(cli: HermesCli, name: str, folder: object) -> dict[str, Any]:
-    """Make ``folder`` the teammate's project folder (``None`` or ``""``: it has none). Refused when the folder is not
-    there or cannot be read."""
     if folder is None or folder == "":
         done = cli.run(["-p", name, "config", "unset", "terminal.cwd"])
         if done.returncode != 0 and "not set" not in done.output.lower():
@@ -121,12 +95,10 @@ def set_project(cli: HermesCli, name: str, folder: object) -> dict[str, Any]:
     return {"project": resolved}
 
 
-#: what a teammate is told when it works elsewhere than this computer (ADR-0067)
 ELSEWHERE = "This bot works elsewhere. Bring it back first."
 
 
 def _terminal(profile: Path) -> dict[str, object] | str:
-    """The teammate's ``terminal`` table (empty when none), or ``unknown`` when the file cannot be read."""
     try:
         text = (profile / "config.yaml").read_text("utf-8")
     except FileNotFoundError:
@@ -146,9 +118,6 @@ def _terminal(profile: Path) -> dict[str, object] | str:
 
 
 def backend_of(profile: Path) -> str:
-    """Where the teammate's tools run, as its configuration says (``terminal.backend``; ``local`` when unset). The host
-    writes it (``places::assign``, ADR-0067); here it is only read, with Hermes's own YAML reader. A file that cannot be
-    read says ``unknown``, which is not this computer (fail closed)."""
     terminal = _terminal(profile)
     return terminal if isinstance(terminal, str) else _backend(terminal)
 
@@ -158,13 +127,10 @@ def _backend(terminal: dict[str, object]) -> str:
     return raw.strip() if isinstance(raw, str) and raw.strip() else "local"
 
 
-#: an SSH host that is this computer: a bot that reaches it works here, not on a computer of its own
 _HERE = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0", ""})  # noqa: S104 - compared, never bound
 
 
 def on_own_computer(profile: Path, backends: frozenset[str]) -> bool:
-    """Whether the teammate's tools run on a computer of its own (ADR-0072): a backend in ``backends``, not SSH to here,
-    no folder of here shared in but ``/project``. ``local``, unreadable or anything else: False (fail closed)."""
     terminal = _terminal(profile)
     if isinstance(terminal, str):
         return False
@@ -184,13 +150,10 @@ def on_own_computer(profile: Path, backends: frozenset[str]) -> bool:
     return all(_mounts_project(entry) for entry in volumes)  # pyright: ignore[reportUnknownVariableType]
 
 
-#: where a container bot's project folder is mounted (``places::project``); the policy counts it as workspace
 PROJECT_MOUNT = "/project"
 
 
 def mounts_of(profile: Path) -> tuple[str, ...]:
-    """``/project`` when the bot runs in a container and ``terminal.docker_volumes`` mounts a folder there, else none:
-    the paths of the container that count as its workspace. No other path does."""
     terminal = _terminal(profile)
     if isinstance(terminal, str) or str(terminal.get("backend", "")).strip() != "docker":
         return ()
@@ -201,15 +164,11 @@ def mounts_of(profile: Path) -> tuple[str, ...]:
 
 
 def _mounts_project(entry: object) -> bool:
-    """Whether one ``terminal.docker_volumes`` entry (``host:container[:options]``) mounts a folder at ``/project``."""
     parts = entry.rsplit(":", 2) if isinstance(entry, str) else []
     return PROJECT_MOUNT in parts[1:]
 
 
 def read_project(profile: Path) -> tuple[str | None, str | None]:
-    """The teammate's project folder as its configuration says (``terminal.cwd``), and the problem with it;
-    ``(None, None)`` when it has none, or when it works elsewhere (its ``terminal.cwd`` is then a folder there). The
-    file is only read, with Hermes's own YAML reader."""
     if backend_of(profile) != "local":
         return None, None
     try:

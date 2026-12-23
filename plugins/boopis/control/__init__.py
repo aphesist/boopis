@@ -1,6 +1,3 @@
-"""Take over (spec bots-computer 2b): the host writes ``<bot home>/boopis/control.json`` and renews it; while it holds,
-every ``pre_tool_call`` of that bot waits at the engine's approval gate. Why it works so: the spec."""
-
 from __future__ import annotations
 
 import json
@@ -18,7 +15,6 @@ _log = get_logger("control")
 
 FILE = "control.json"
 RULE_PREFIX = "boopis:control:"
-#: how long a write holds without being renewed; the host renews well inside it (every 10 s)
 TTL_S = 45.0
 MIN_TTL_S = 5.0
 MAX_TTL_S = 120.0
@@ -27,8 +23,6 @@ MAX_BYTES = 1024
 
 @dataclass(frozen=True, slots=True)
 class Hold:
-    """The person has this bot's screen until ``until`` (epoch seconds), unless renewed."""
-
     since: float
     until: float
     unreadable: bool = False
@@ -39,8 +33,6 @@ def path(home: Path) -> Path:
 
 
 def read(home: Path, now: float | None = None) -> Hold | None:
-    """The hold on the bot whose home this is, None when nothing holds. Never raises: a file that is there and cannot
-    be read is a hold (fail closed) until the host writes it again."""
     file = path(home)
     when = time.time() if now is None else now
     try:
@@ -65,7 +57,6 @@ def read(home: Path, now: float | None = None) -> Hold | None:
 
 
 def write(home: Path, held: bool, ttl_s: float = TTL_S, now: float | None = None) -> Hold | None:
-    """Hold the bot (``held``) for ``ttl_s`` seconds more, or release it. Atomic: the hook never reads half a file."""
     when = time.time() if now is None else now
     previous = read(home, when)
     since = previous.since if previous is not None and not previous.unreadable else when
@@ -88,7 +79,6 @@ def write(home: Path, held: bool, ttl_s: float = TTL_S, now: float | None = None
 
 
 def message(bot: str) -> str:
-    """What the card reads, and what the model reads if the gate times out: paused, why, and not to give up."""
     return (
         f"{bot} is paused: a person is in control of its screen. This step waits and goes ahead when they hand control "
         "back. Do not try another tool and do not end the task; wait."
@@ -96,7 +86,6 @@ def message(bot: str) -> str:
 
 
 def refusal(bot: str) -> str:
-    """What the model reads when a call that boopis rewrites is turned away while the person is in control."""
     return (
         f"{bot} is paused: a person is in control of its screen. This step did not run; "
         "try it again after they hand control back."
@@ -104,5 +93,4 @@ def refusal(bot: str) -> str:
 
 
 def rule_key() -> str:
-    """A key no earlier answer can match (an "always" on one card does not carry to the next)."""
     return RULE_PREFIX + secrets.token_hex(8)

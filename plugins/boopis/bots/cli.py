@@ -1,11 +1,3 @@
-"""Hermes's own command line, behind a seam.
-
-Archiving and deleting a teammate are Hermes's ``profile rename`` and ``profile delete``: the CLI is the documented
-interface, and the gateway has no method for either. The plugin runs inside Hermes, so it runs the same interpreter's
-``hermes_cli.main`` (the ``hermes`` entry point), with a short environment and a time limit. Tests pass a fake that
-changes a temporary home the way Hermes does.
-"""
-
 from __future__ import annotations
 
 import json
@@ -38,8 +30,6 @@ def _environment(home: str) -> dict[str, str]:
 
 
 class SubprocessCli:
-    """``python -m hermes_cli.main <args>`` over this gateway's own home."""
-
     def __init__(self, home: str) -> None:
         self.home = home
 
@@ -61,7 +51,6 @@ class SubprocessCli:
         return CliResult(done.returncode, text[-TAIL:])
 
     def read_json(self, args: Sequence[str], timeout: float = 15.0, limit: int = 1 << 20) -> object:
-        """What a ``--json`` command prints, parsed; None when it failed, timed out or printed no JSON."""
         argv = [sys.executable, "-m", "hermes_cli.main", *args]
         try:
             done = subprocess.run(  # noqa: S603 - a vector, never a shell string; fixed arguments

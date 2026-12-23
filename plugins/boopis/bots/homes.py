@@ -1,9 +1,3 @@
-"""Where a teammate lives: ``<hermes root>/profiles/<name>/``, found the way Hermes finds it.
-
-Every name that reaches a path goes through ``check_name`` first: Hermes's own profile-name rule, and never the
-default profile (the user's own home is not a teammate).
-"""
-
 from __future__ import annotations
 
 import re
@@ -12,16 +6,12 @@ from pathlib import Path
 from ..errors import InvalidParamsError
 from .errors import BotNotFoundError, BotRefusedError
 
-#: Hermes's rule (``hermes_constants.PROFILE_ID_RE``); a test compares the two when Hermes is importable
 PROFILE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-#: what an archived teammate's profile is called: the prefix, then its name. Nothing else may start with it
 ARCHIVE_PREFIX = "archived--"
-#: files that make a directory under ``profiles/`` a profile (Hermes ignores a bare directory a log or a cron left)
 IDENTITY = ("config.yaml", ".env", "SOUL.md", "profile.yaml", "auth.json", "state.db")
 
 
 def default_root() -> Path:
-    """The Hermes root: the default profile's home, whichever profile this gateway was started on."""
     from hermes_constants import get_default_hermes_root  # pyright: ignore[reportMissingImports]
 
     return Path(get_default_hermes_root())
@@ -47,7 +37,6 @@ def profiles_dir(root: Path) -> Path:
 
 
 def profile_dir(root: Path, name: str) -> Path:
-    """The directory of an existing named profile (a symlink, or one resolving outside ``profiles/``, is refused)."""
     check_name(name)
     parent = profiles_dir(root)
     path = parent / name
@@ -61,7 +50,6 @@ def exists(root: Path, name: str) -> bool:
 
 
 def named_profiles(root: Path) -> list[Path]:
-    """Every named profile Hermes would list, by name."""
     parent = profiles_dir(root)
     if not parent.is_dir():
         return []
@@ -75,7 +63,6 @@ def named_profiles(root: Path) -> list[Path]:
 
 
 def archive_name(root: Path, name: str) -> str:
-    """The profile an archived teammate becomes: ``archived--<name>``, numbered when taken, 64 characters at most."""
     room = 64 - len(ARCHIVE_PREFIX)
     base = ARCHIVE_PREFIX + name[:room]
     candidate, n = base, 2

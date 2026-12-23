@@ -1,8 +1,3 @@
-"""The teammates' operations over a Hermes root: read the stores, write one, archive, restore, delete.
-
-``root`` and ``cli`` are arguments so a test can run the whole thing over a temporary home and a fake Hermes.
-"""
-
 from __future__ import annotations
 
 import os
@@ -18,7 +13,7 @@ from .cli import HermesCli
 from .errors import BotExistsError, BotRefusedError, HermesCliError
 
 log = get_logger("bots")
-WALK_LIMIT = 50_000  # entries counted before "what is removed" says "and more"
+WALK_LIMIT = 50_000
 
 
 def _now() -> datetime:
@@ -31,17 +26,14 @@ class BotService:
         self.cli = cli
         self.now = now
 
-    # ───────── reading ─────────
     def read_all(self) -> dict[str, Any]:
         bots: list[dict[str, Any]] = []
         for path in homes.named_profiles(self.root):
-            defaults.give(self.root, path.name, path)  # the owner's new defaults, once per bot (ADR-0050)
+            defaults.give(self.root, path.name, path)
             record, problem = store.read(path)
             archived = record.get("archived") if record else None
             if archived is None and homes.is_archived_name(path.name):
-                archived = {
-                    "name": path.name.removeprefix(homes.ARCHIVE_PREFIX)
-                }  # renamed by hand, or the store is lost
+                archived = {"name": path.name.removeprefix(homes.ARCHIVE_PREFIX)}
             project, project_problem = engine_config.read_project(path)
             bots.append(
                 {
@@ -58,7 +50,6 @@ class BotService:
         return {"root": str(self.root), "bots": bots}
 
     def inspect(self, name: str) -> dict[str, Any]:
-        """What deleting the profile would remove, counted on disk (symlinks are counted, never followed)."""
         path = homes.profile_dir(self.root, name)
         files = size = 0
         truncated = False
@@ -89,7 +80,6 @@ class BotService:
             else 0,
         }
 
-    # ───────── writing the store ─────────
     def write(
         self, name: str, look: Any = None, settings: Any = None, approvals: Any = None, display: Any = None
     ) -> dict[str, Any]:
@@ -105,16 +95,15 @@ class BotService:
         )
 
     def guide(self, name: str) -> dict[str, Any]:
-        """Give the teammate the hand-off skill (``guides``). Idempotent; an archived teammate is left as it is."""
         path = homes.profile_dir(self.root, name)
         if homes.is_archived_name(name):
             raise BotRefusedError("an archived teammate is read only; restore it first")
         answer: dict[str, Any] = {"skill": guides.NAME, "version": guides.VERSION, "written": guides.install(path)}
-        if engine_config.backend_of(path) == "docker":  # a bot with a screen learns how to ask for the person
+        if engine_config.backend_of(path) == "docker":
             answer["screen_skill"] = {"skill": screen_guide.NAME, "written": screen_guide.install(path)}
         elif screen_guide.remove(path):
             answer["screen_skill"] = {"skill": screen_guide.NAME, "removed": True}
-        if main.is_main(path):  # the main bot keeps its own skill current too (ADR-0066)
+        if main.is_main(path):
             answer["main_skill"] = {
                 "skill": main.SKILL_NAME,
                 "version": main.SKILL_VERSION,
@@ -123,18 +112,15 @@ class BotService:
         return answer
 
     def mark_main(self) -> dict[str, Any]:
-        """Mark the profile ``boopis`` as the main bot and give it its skill (``bots.main``). Idempotent."""
         path = homes.profile_dir(self.root, main.NAME)
         record = store.update(path, main=True)
         return {**main.describe(), "record": record, "written": main.install_skill(path)}
 
     def toolsets(self, name: str, on: object, off: object) -> dict[str, Any]:
-        """Switch toolsets on and off for the teammate, the same on every platform (``engine_config``)."""
         self._live(name)
         return engine_config.set_toolsets(self.cli, name, on, off, homes.profile_dir(self.root, name))
 
     def project(self, name: str, folder: object) -> dict[str, Any]:
-        """Set (or, with ``None``, take away) the teammate's project folder (``engine_config``)."""
         self._live(name)
         if engine_config.backend_of(homes.profile_dir(self.root, name)) != "local":
             raise BotRefusedError(engine_config.ELSEWHERE)
@@ -145,7 +131,6 @@ class BotService:
         if homes.is_archived_name(name):
             raise BotRefusedError("an archived teammate is read only; restore it first")
 
-    # ───────── archive, restore, delete: Hermes's own CLI ─────────
     def archive(self, name: str, paused_jobs: Sequence[str] = ()) -> dict[str, Any]:
         self._not_main(name)
         if homes.is_archived_name(name):
@@ -189,7 +174,6 @@ class BotService:
         return {"deleted": name, "path": str(path)}
 
     def _not_main(self, name: str) -> Path:
-        """The profile of ``name``, refused when it is the main bot: it stays (ADR-0066)."""
         path = homes.profile_dir(self.root, name)
         if main.is_main(path):
             raise BotRefusedError("The boopis bot stays. It runs your other bots.")
@@ -201,15 +185,12 @@ class BotService:
             raise HermesCliError(f"could not rename {old} to {new}", data={"output": done.output})
 
     def _drop_alias(self, name: str) -> None:
-        """Hermes makes an alias for the profile it renames; a teammate has none (it is made with ``no_alias``)."""
         done = self.cli.run(["profile", "alias", name, "--remove"])
         if done.returncode != 0:
             log.info("the alias of %s was not removed (exit %s)", name, done.returncode)
 
 
 def _tiers(name: str, record: Mapping[str, Any] | None, problem: str | None) -> dict[str, str]:
-    """Every category's tier as the gates read it (record, else preset, else default; ADR-0050), so the app shows what
-    is enforced and not a default of its own."""
     from ..policy.tiers import effective
     from .rules import from_record
 

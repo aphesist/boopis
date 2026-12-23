@@ -1,20 +1,3 @@
-"""The boopis bot: the main bot, which makes the owner's other bots and runs them (ADR-0066).
-
-The desktop host makes it once, as the named profile ``boopis``, through the same steps as any bot (``profiles.create``
-with this module's role and instructions, ``bots.write`` with its look, then ``bots::prepare``), and marks its record
-``main: true`` through ``bots.main``. This module holds what the plugin gives it:
-
-- its instructions (``SOUL``) and its look (``LOOK``: the logomark's squircle; the app draws it in the theme's ink);
-- its skill, ``boopis-team`` (``SKILL``), written into its own ``skills/`` (the engine's own way to give a profile
-  instructions), kept current by ``bots.guide`` at every preparation;
-- the rule that it stays: ``bots.archive`` and ``bots.delete`` refuse it (``BotService``);
-- the gate of the house tools (``house_*``): offered only in its own home (``is_main_home``), so no other bot proposes
-  team changes.
-
-Its record's ``main`` flag is written only through ``bots.main`` (a plugin call of the owner's window and host),
-never by a bot: every bot's ``bot.json`` is a governance file no tool may write (B47 H2).
-"""
-
 from __future__ import annotations
 
 import os
@@ -27,7 +10,6 @@ from . import homes, store
 
 NAME = "boopis"
 ROLE = "Your main bot. It makes and runs the others."
-#: the logomark's look: its squircle (the app draws the main bot in the theme's ink whatever the colour says)
 LOOK = {"shape": "squircle", "color": "#1d1d1f"}
 SKILL_NAME = "boopis-team"
 SKILL_VERSION = 2
@@ -86,7 +68,6 @@ button on it.
 
 
 def installed_version(path: Path) -> int | None:
-    """The version marker of a skill file this module wrote; None for a file it did not write, or no file."""
     try:
         found = _MARK.search(path.read_text("utf-8"))
     except OSError:
@@ -95,9 +76,6 @@ def installed_version(path: Path) -> int | None:
 
 
 def install_skill(profile: Path) -> bool:
-    """Write the team skill into the main bot's ``skills/`` unless this version is there. True when it wrote.
-
-    A file of that name that carries no marker is the owner's own and is left alone."""
     target = profile / "skills" / SKILL_NAME / "SKILL.md"
     if target.exists():
         have = installed_version(target)
@@ -118,8 +96,6 @@ def install_skill(profile: Path) -> bool:
 
 
 def is_main(profile: Path) -> bool:
-    """Whether the profile at ``profile`` is the main bot: it is called ``boopis`` and its record says ``main``. A
-    record that cannot be read says no (fail closed: the house tools stay hidden)."""
     if profile.name != NAME:
         return False
     record, _ = store.read(profile)
@@ -127,8 +103,6 @@ def is_main(profile: Path) -> bool:
 
 
 def is_main_home() -> bool:
-    """Whether this copy of the plugin runs in the main bot's home (``<root>/profiles/boopis``, marked main). Any error
-    says no."""
     try:
         from ..hermes_api import hermes_home
 
@@ -140,5 +114,4 @@ def is_main_home() -> bool:
 
 
 def describe() -> dict[str, Any]:
-    """What the host makes the main bot with: its name, role, instructions and look."""
     return {"name": NAME, "role": ROLE, "soul": SOUL, "look": dict(LOOK), "skill": SKILL_NAME}

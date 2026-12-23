@@ -1,26 +1,3 @@
-"""``plugin.boopis.bots.*``: what only boopis does for a teammate.
-
-The rest is Hermes's own ``profiles.*`` and ``cron.manage``.
-
-``bots.read``     every teammate's store: ``{root, bots: [{name, path, record, problem, archived, project,
-                  project_problem}]}``
-``bots.write``    ``{name, look?, settings?, approvals?}``: merge into the teammate's store, answer the whole record
-``bots.guide``    ``{name}``: the hand-off skill (use of the kanban board) into the teammate's skills
-``bots.toolsets`` ``{name, on?, off?}``: switch toolsets on and off, the same for its chats, workers and room turns
-``bots.project``  ``{name, project}``: its project folder (``terminal.cwd``); ``null`` takes it away; a folder that is
-                  not there is refused
-``bots.inspect``  ``{name}``: what deleting it would remove, counted on disk
-``bots.archive``  ``{name, paused_jobs?}``: Hermes's ``profile rename`` to ``archived--<name>``; notes paused jobs
-``bots.restore``  ``{name}``: the way back; answers the routines to resume
-``bots.delete``   ``{name, confirm}``: Hermes's ``profile delete``; ``confirm`` must be the name
-``bots.interview`` ``{step, name, answers, want?}``: a new bot's interview, one side call of its own model: the next
-                  choice card (``next``) or its description and instructions (``write``); ``{ok: false}`` falls back
-``bots.main``     ``{mark?}``: the main bot's name, role, instructions and look (ADR-0066); with ``mark: true``
-                  the profile ``boopis`` is marked the main bot and given its skill (the host, once it made it)
-
-Neither ``bots.archive`` nor ``bots.delete`` takes the main bot.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -36,7 +13,6 @@ MAX_PAUSED = 200
 
 
 def service() -> BotService:
-    """The service over this gateway's Hermes. Tests replace it."""
     from ..hermes_api import hermes_home
 
     return BotService(homes.default_root(), SubprocessCli(hermes_home()))
@@ -115,7 +91,6 @@ def bots_interview(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
     from ..hooks import runtime
     from .interview import handle
 
-    # called over the bot's own link: its scope, so the model's credentials are the bot's (outside every turn)
     with home_secret_scope():
         return handle(runtime().reviewer(), params)
 

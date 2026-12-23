@@ -1,27 +1,3 @@
-"""The hand-off skill: what a teammate is told about the shared kanban board.
-
-A teammate in a room has the ``kanban`` tools but not the engine's task-worker guidance (the engine injects that only into a
-worker the dispatcher started: ``agent/prompt_builder.py`` ``KANBAN_GUIDANCE``, ``agent/delegation_context.py``
-``owned_kanban_task``). Nothing then tells it to look at the board first, to name a job's card the same way on every try, or to
-order dependent cards with ``parents``. A retried or cut-off turn then files the same cards again, an ordered hand-off runs in
-parallel (``kanban_link`` is refused once the child runs), and a bot works in the room and in a worker at once.
-
-This file is a skill in the teammate's own ``skills/`` folder, the engine's own way to give a profile instructions. Its
-``environments: [kanban]`` tag makes the engine offer it only to a profile that has the kanban toolset
-(``agent/skill_utils.py`` ``skill_matches_environment``), a worker the dispatcher started among them. The text is constant;
-the marker line says which version wrote it. The host gives it to every bot when it prepares one (``bots::prepare``, at
-creation and at the start-up repair), through ``bots.guide``.
-
-What the text relies on, read in the engine (v0.23.2):
-- ``kanban_list`` and ``kanban_unblock`` are hidden from a dispatcher-started worker (``tools/kanban_tools.py``
-  ``_ORCHESTRATOR_TOOLS``), so a worker looks at its own card with ``kanban_show`` instead.
-- ``kanban_create`` returns the card that already holds an ``idempotency_key`` unless it is archived
-  (``hermes_cli/kanban_db.py`` ``create_task``).
-- ``kanban_block`` takes only a running or ready card, and no tool archives one.
-- A card made with ``workspace_kind: "dir"`` and no ``workspace_path`` gets the board's ``default_workdir``; with no
-  ``workspace_kind`` it runs in a scratch folder under the board (``create_task``, ``kanban_db_workspace.resolve_workspace``).
-"""
-
 from __future__ import annotations
 
 import os
@@ -55,7 +31,6 @@ Your turn can be cut off and tried again, and a worker, a teammate's or your own
 
 
 def installed_version(path: Path) -> int | None:
-    """The version marker of a skill file this module wrote; None for a file it did not write, or no file."""
     try:
         found = _MARK.search(path.read_text("utf-8"))
     except OSError:
@@ -64,9 +39,6 @@ def installed_version(path: Path) -> int | None:
 
 
 def install(profile: Path) -> bool:
-    """Write the hand-off skill into the teammate's ``skills/`` unless this version is there. True when it wrote.
-
-    A file of that name that carries no marker is the user's own and is left alone."""
     target = profile / "skills" / NAME / "SKILL.md"
     if target.exists():
         have = installed_version(target)

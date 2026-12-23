@@ -1,6 +1,3 @@
-"""``plugin.boopis.control.set`` ``{name, held, ttl_s?}`` holds or releases a bot, ``control.state`` ``{name}`` reads it
-(docs/PROTOCOL.md section 3; the hold itself is ``control/__init__.py``)."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping

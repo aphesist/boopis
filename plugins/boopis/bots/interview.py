@@ -1,20 +1,3 @@
-"""The new bot's interview (the owner, 29 November 2026: "make it create its description automatically"): the app asks
-three choice cards in a new bot's chat, and two short side calls of the bot's own model do the rest.
-
-- ``next``: after the first answer (and the second), one acknowledgement line and the next question, with three or four
-  options; the app adds "Something else". Q2 narrows the work; Q3 is tone or how often to check in, whichever the model
-  judges more useful.
-- ``write``: after the last answer (or a message typed instead), the bot's one-line description (eight words at most,
-  the roster's "what it does") and its instructions (its ``SOUL.md``). The app saves them as the owner's action through
-  the engine's ``profiles.configure``; the bot never writes its own instructions (H2).
-
-Through the engine's public plugin LLM access (``ctx.llm.complete_structured``) on the auxiliary task
-``boopis_interview``, which has no route of its own: the engine's ``auto`` is the profile's main model, and the app
-calls this over the bot's own link, so it is the bot's model. Its cost is recorded by ``post_auxiliary_call`` with
-``purpose: interview``. The answers are the owner's words, delimited as data. **Strict**: a reply that does not fit the
-shape is a failure, and the app falls back to fixed cards or a template; nothing here is ever made up.
-"""
-
 from __future__ import annotations
 
 import json
@@ -36,7 +19,7 @@ ACK_CHARS = 120
 ASK_CHARS = 120
 CHOICE_CHARS = 48
 
-LlmCall = Callable[..., Any]  # ``ctx.llm.complete_structured``
+LlmCall = Callable[..., Any]
 
 NEXT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -83,15 +66,12 @@ _WRITE = (
 
 
 class InterviewFailure(Exception):
-    """The side call did not give a usable answer. ``reason`` is a few words for the log; the app falls back."""
-
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
 
 
 def _line(value: Any, limit: int) -> str | None:
-    """One line of text, trimmed, within ``limit``; None when it is not one."""
     if not isinstance(value, str):
         return None
     text = " ".join(value.split())
@@ -99,7 +79,6 @@ def _line(value: Any, limit: int) -> str | None:
 
 
 def answers_of(raw: Any) -> list[tuple[str, str]]:
-    """The owner's answers as ``(question, answer)``, checked: 1 to 3, each a line of bounded length."""
     if not isinstance(raw, list) or not 0 < len(cast("list[Any]", raw)) <= MAX_ANSWERS:
         raise ValueError(f"answers is a list of 1 to {MAX_ANSWERS} questions and answers")
     out: list[tuple[str, str]] = []
@@ -122,8 +101,6 @@ def _answers_block(answers: Sequence[tuple[str, str]], nonce: str) -> str:
 
 
 def parse_next(parsed: Any) -> dict[str, Any]:
-    """The acknowledgement, the question and its 3 or 4 options, or a failure. Strict: one line each, a question that
-    ends with "?", distinct options, and no "Something else" (the app adds it)."""
     if not isinstance(parsed, Mapping):
         raise InterviewFailure("not an object")
     got = cast("Mapping[str, Any]", parsed)
@@ -149,7 +126,6 @@ def parse_next(parsed: Any) -> dict[str, Any]:
 
 
 def parse_written(parsed: Any) -> dict[str, str]:
-    """The description (8 words or fewer, one line) and the instructions, or a failure."""
     if not isinstance(parsed, Mapping):
         raise InterviewFailure("not an object")
     got = cast("Mapping[str, Any]", parsed)
@@ -200,7 +176,6 @@ def _call(
 
 
 def ask_next(llm: LlmCall | None, name: str, answers: Sequence[tuple[str, str]], want: str) -> dict[str, Any]:
-    """The next card after ``answers``: ``want`` is ``narrow`` (Q2) or ``style`` (Q3)."""
     parsed = _call(
         llm,
         name=name,
@@ -214,7 +189,6 @@ def ask_next(llm: LlmCall | None, name: str, answers: Sequence[tuple[str, str]],
 
 
 def write(llm: LlmCall | None, name: str, answers: Sequence[tuple[str, str]]) -> dict[str, str]:
-    """The bot's description and instructions from the owner's answers."""
     parsed = _call(
         llm,
         name=name,
@@ -228,8 +202,6 @@ def write(llm: LlmCall | None, name: str, answers: Sequence[tuple[str, str]]) ->
 
 
 def handle(llm: LlmCall | None, params: Mapping[str, Any]) -> dict[str, Any]:
-    """``bots.interview``: ``{step: next|write, name, answers, want?}``. A model that fails or answers out of shape is
-    ``{ok: false, reason}``, never an error: the app has a fallback for both steps."""
     from ..errors import InvalidParamsError
 
     step = params.get("step")

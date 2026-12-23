@@ -1,13 +1,3 @@
-"""A teammate's own store: ``<profile>/boopis/bot.json``.
-
-What boopis knows about a teammate that Hermes has no place for: its look (the orb: shape, colour, eyes) and boopis's
-settings for it. Never a Hermes key, and never in ``config.yaml``. Versioned, written atomically (temp file, fsync,
-rename), one file per teammate, so it travels with the profile when Hermes renames, exports or imports it.
-
-Reads never raise: a missing or unreadable file is "no record yet" (the UI then draws the teammate with a look derived
-from its name). Keys this version does not know are kept as they are on a write.
-"""
-
 from __future__ import annotations
 
 import json
@@ -25,19 +15,16 @@ SCHEMA_VERSION = 1
 MAX_BYTES = 64 * 1024
 GOVERNANCE = ("governed", "ungoverned")
 WORKSPACES = ("worktree", "sandbox")
-_WORD = re.compile(r"^[a-z0-9][a-z0-9 -]{0,31}$")  # an orb2 shape or eye name
+_WORD = re.compile(r"^[a-z0-9][a-z0-9 -]{0,31}$")
 _COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 _CAP = re.compile(r"^\d{1,4}(\.\d{1,4})?$")
-# what a teammate may do: a category id (``network``) or a tool name (``mcp__fetch__fetch``, ``mcp__fetch``), mapped to
-# a tier (``allow``, ``ask``, ``block``) or, as the first switches were, on (Ask) or off (Allow); ADR-0050
 _APPROVAL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 TIER_WORDS = ("allow", "ask", "block")
 MAX_APPROVALS = 64
 _LOCKS: dict[str, threading.Lock] = {}
 
 
-class _Keep:
-    """The default of ``update``'s ``archived``: leave it as it is (``None`` clears it)."""
+class _Keep: ...
 
 
 KEEP = _Keep()
@@ -60,7 +47,6 @@ def _mapping(value: Any, where: str) -> dict[str, Any]:
 
 
 def clean_look(raw: Any) -> dict[str, str]:
-    """The orb's look, each field optional on a patch: ``{shape, color, eyes}``."""
     look = _mapping(raw, "look")
     out: dict[str, str] = {}
     for key in ("shape", "eyes"):
@@ -84,8 +70,6 @@ _DISPLAY_MAX = 64
 
 
 def clean_display(raw: Any) -> str:
-    """The teammate's name as the owner typed it ("Night shift"). The engine keeps only the profile's slug, and boopis
-    keeps the name in its own record (QA: the roster showed ``night-shift``). One line, spaces collapsed, 64 at most."""
     if not isinstance(raw, str) or not raw.strip():
         raise InvalidParamsError("display is the teammate's name, a non-empty string", data={"found": repr(raw)})
     value = " ".join(raw.split())
@@ -95,9 +79,6 @@ def clean_display(raw: Any) -> str:
 
 
 def clean_settings(raw: Any) -> dict[str, str]:
-    """boopis's settings for the teammate: ``{gov, cap, workspace, preset, parallel}``, each optional on a patch.
-    ``preset`` names a set of default tiers (``policy/bot_tiers.json``), an empty one clears it; ``parallel: on`` lets
-    it hold more than one claim on work at a time (``bots.claims``)."""
     settings = _mapping(raw, "settings")
     out: dict[str, str] = {}
     if "gov" in settings:
@@ -118,7 +99,7 @@ def clean_settings(raw: Any) -> dict[str, str]:
             raise InvalidParamsError(
                 "settings.cap is dollars per run, like '2.50', or empty for no cap", data={"found": repr(cap)}
             )
-        out["cap"] = cap  # empty: no cap, removed from the record (``update``)
+        out["cap"] = cap
     if "preset" in settings:
         from ..policy.tiers import load
 
@@ -141,8 +122,6 @@ def clean_settings(raw: Any) -> dict[str, str]:
 
 
 def clean_approvals(raw: Any) -> dict[str, bool | str]:
-    """What the teammate may do: ``{id: "allow"|"ask"|"block"}`` (or the old ``true|false``), merged over what is
-    stored. An id is a category or a tool name."""
     approvals = _mapping(raw, "approvals")
     if len(approvals) > MAX_APPROVALS:
         raise InvalidParamsError(f"approvals has at most {MAX_APPROVALS} entries")
@@ -155,7 +134,6 @@ def clean_approvals(raw: Any) -> dict[str, bool | str]:
 
 
 def read(profile: Path) -> tuple[dict[str, Any] | None, str | None]:
-    """``(record, problem)``: the record, or ``None`` and why it could not be read (no problem: there is none)."""
     path = record_path(profile)
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -198,14 +176,12 @@ def update(
     display: str | None = None,
     main: bool | None = None,
 ) -> dict[str, Any]:
-    """Merge a patch into the record and write it. ``archived`` is left alone unless given (``None`` clears it);
-    ``main: True`` marks the main bot (``bots.main``), and nothing else writes it."""
     path = record_path(profile)
     with _lock(path):
         record, problem = read(profile)
         if record is None:
             if problem is not None and "newer boopis" in problem:
-                raise InvalidParamsError(problem)  # never overwrite what a newer boopis wrote
+                raise InvalidParamsError(problem)
             record = {}
         record["schema_version"] = SCHEMA_VERSION
         if look:
@@ -213,7 +189,7 @@ def update(
         if settings:
             merged = {**cast("dict[str, str]", record.get("settings") or {}), **settings}
             if merged.get("cap") == "":
-                del merged["cap"]  # a bot has no cap unless the owner sets one (ADR-0050)
+                del merged["cap"]
             record["settings"] = merged
         if display:
             record["display"] = display

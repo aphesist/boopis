@@ -1,20 +1,3 @@
-"""Where a turn came from: the owner, a room, another bot's session (a2a), a kanban card or a schedule.
-
-A bot receives work from other bots through the engine's own paths: a room member's turn (source ``bot_room``, whose
-prompt the room worker writes: ``User (user):`` lines are the owner's words, ``@handle:`` lines a teammate's, a
-scheduled job's post is marked as automated), a forwarded message (source ``a2a``, written by the peer), a kanban card
-(``HERMES_KANBAN_TASK``: its body was written by whoever filed it) and a cron job. None of these is the owner speaking.
-
-``read`` tells them apart from what ``pre_llm_call`` receives (``platform``, ``sender_id``, the user message) and the
-session context the engine binds (``gateway.session_context.get_session_env``, on the public plugin API list). Nothing
-is guessed: a turn whose source is not recognised is ``chat``, and only the owner's own local surfaces are ``owner``.
-
-What it is used for (ADR-0050):
-- ``context``: one line added to the turn's user message (``pre_llm_call`` context, never the system prompt, so the
-  prompt cache is untouched), saying who wrote what and that nobody but the owner can approve anything;
-- ``asked_by``: the words an approval card ends with, so the owner sees which bot asks and at whose request.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -36,9 +19,6 @@ SessionEnv = Callable[[str], str]
 
 @dataclass(frozen=True, slots=True)
 class TurnOrigin:
-    """Who started the running turn. ``by`` is said to the owner on a card; ``room``, ``discussion`` and ``handle``
-    name a room turn (the discussion is a digest of the owner's message that opened it); ``card`` a kanban card."""
-
     kind: Kind
     by: str = ""
     room: str = ""
@@ -54,7 +34,6 @@ class TurnOrigin:
 
 
 def session_env() -> SessionEnv:
-    """The engine's session context reader, or nothing outside the engine."""
     try:
         from gateway.session_context import get_session_env  # pyright: ignore[reportMissingImports]
     except Exception:  # noqa: BLE001 - outside Hermes (tests, plain Python) there is no session context
@@ -67,7 +46,6 @@ def session_env() -> SessionEnv:
 
 
 def read(kw: Mapping[str, Any], env: SessionEnv | None = None) -> TurnOrigin:
-    """The origin of the turn ``pre_llm_call`` is about to start."""
     get = env or session_env()
     platform = str(kw.get("platform") or "").strip().lower()
     source = get("HERMES_SESSION_SOURCE").strip().lower()
@@ -111,8 +89,6 @@ def _room(text: str, head: re.Match[str] | None, chat_id: str) -> TurnOrigin:
 
 
 def work_of(origin: TurnOrigin | None, session_id: str) -> tuple[str, str] | None:
-    """The work a turn claims for its bot (``bots.claims``) and how to say it, None for a turn that claims nothing (the
-    owner's own chat, and a surface that is not a producer of work)."""
     if origin is None:
         return None
     if origin.kind == "room":
@@ -130,7 +106,6 @@ def work_of(origin: TurnOrigin | None, session_id: str) -> tuple[str, str] | Non
 
 
 def asked_by(origin: TurnOrigin | None) -> str:
-    """The end of an approval card's text: at whose request the bot asks."""
     if origin is None:
         return ""
     if origin.kind == "owner":
@@ -152,7 +127,6 @@ _NOBODY_ELSE = (
 
 
 def context(origin: TurnOrigin | None, bot: str) -> str | None:
-    """The line a turn from anyone but the owner carries in its user message. None for the owner's own turns."""
     if origin is None or origin.kind == "owner":
         return None
     if origin.kind == "room":

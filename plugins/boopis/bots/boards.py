@@ -1,11 +1,3 @@
-"""Where a kanban board works: its ``default_workdir``, asked of the engine's own CLI (ADR-0050, T1, B35).
-
-The engine has no plugin API that lists boards. Its command ``kanban boards list --all --json`` does, as the desktop
-host reads them (``kanban.rs``); boards belong to the root home, so it runs there. The answer is kept for ``TTL_S``
-seconds, so a bot that files many cards asks once. A board the engine did not list, or a list that could not be read,
-has no folder: the card is then left as the bot wrote it (nothing is guessed).
-"""
-
 from __future__ import annotations
 
 import threading
@@ -20,8 +12,6 @@ LIST = ("kanban", "boards", "list", "--all", "--json")
 
 
 class BoardFolders:
-    """``folder(board)``: the board's ``default_workdir`` (None: the current board), or None when it has none."""
-
     def __init__(
         self, read: Callable[[], object], clock: Callable[[], float] = time.monotonic, ttl_s: float = TTL_S
     ) -> None:

@@ -1,23 +1,3 @@
-"""One bot, one body: a bot holds at most one claim on work at a time (ADR-0050, T1).
-
-Work comes to a bot from several places that run at once: a room turn (in the gateway), a kanban card's worker (its own
-process), a scheduled run, a forwarded message. Without a claim, one bot works in a room and in a worker at the same
-time, two of them editing the same file (playtest B17, B18, B21, B31). So the turn that starts work takes the bot's
-claim, and a turn of other work is refused while a live claim is held, unless the bot's record allows it to work in
-parallel (``settings.parallel: on``). The owner's own chat with the bot takes no claim and is never refused: it is told
-what else the bot is doing.
-
-**Where.** One file per bot, ``<bot home>/boopis/claims/body.json``, because the holders are in different processes.
-It is created with ``O_EXCL``, so of two turns that start together exactly one gets it. A claim names its work
-(``room:<room>:<discussion>``, ``kanban:<card>``, ``cron:<session>``, ``a2a:<session>``): the same work claims again
-freely (a member's next round in the same discussion, a card's next turn); other work waits until it is released.
-
-**Release.** The turn's end (``on_session_end``), the session's end, a card's completion or block (the engine's
-``kanban_task_completed`` and ``kanban_task_blocked`` hooks, in the worker), and a holder that is gone: a process that
-no longer runs on this machine, or a claim older than ``MAX_AGE_S``. A claim that cannot be read is treated as held
-(fail closed) until it is that old.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -47,7 +27,6 @@ class Claim:
     label: str = ""
 
     def view(self) -> dict[str, Any]:
-        """What viewers are told: the work (``claimed_by`` is the bot whose file this is), and since when."""
         return {"work": self.work, "label": self.label, "session_id": self.session_id, "since": self.at}
 
 
@@ -63,14 +42,13 @@ def _alive(pid: int) -> bool:
     except ProcessLookupError:
         return False
     except PermissionError:
-        return True  # it runs, as someone else
+        return True
     except OSError:
         return False
     return True
 
 
 def read(home: Path) -> Claim | str | None:
-    """The claim held now: a ``Claim``, None when there is none, or a problem (a file that cannot be read)."""
     path = claim_path(home)
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -96,7 +74,6 @@ def read(home: Path) -> Claim | str | None:
 
 
 def stale(claim: Claim, now: float, host: str | None = None, alive: Callable[[int], bool] = _alive) -> bool:
-    """A holder that is gone: too old, or a process of this machine that no longer runs."""
     if now - claim.at > MAX_AGE_S:
         return True
     return claim.host == (host or socket.gethostname()) and not alive(claim.pid)
@@ -104,8 +81,6 @@ def stale(claim: Claim, now: float, host: str | None = None, alive: Callable[[in
 
 @dataclass(frozen=True, slots=True)
 class Outcome:
-    """``held``: the claim is this turn's now. ``busy``: another live claim holds the bot (``by``)."""
-
     held: bool
     by: Claim | None = None
     problem: str = ""
@@ -121,7 +96,6 @@ def take(
     pid: int | None = None,
     alive: Callable[[int], bool] = _alive,
 ) -> Outcome:
-    """Take the bot's claim for ``work``, or say who holds it. The same work (or the same session) takes it again."""
     when = time.time() if now is None else now
     mine = Claim(
         work, session_id, os.getpid() if pid is None else pid, socket.gethostname(), when, secrets.token_hex(8), label
@@ -133,7 +107,7 @@ def take(
             return Outcome(True, mine)
         held = read(home)
         if held is None:
-            continue  # released in between: try again
+            continue
         if isinstance(held, str):
             if _age(path, when) <= MAX_AGE_S:
                 return Outcome(False, None, held)
@@ -144,13 +118,12 @@ def take(
             return Outcome(True, mine)
         if not stale(held, when, alive=alive):
             return Outcome(False, held)
-        _replace(path, mine)  # the holder is gone
+        _replace(path, mine)
         return Outcome(True, mine)
     return Outcome(False, None, "the claim file kept changing")
 
 
 def release(home: Path, *, session_id: str = "", work: str = "") -> bool:
-    """Drop the claim when it is this session's or this work's. True when one was dropped."""
     held = read(home)
     if not isinstance(held, Claim):
         return False
