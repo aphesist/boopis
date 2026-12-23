@@ -30,6 +30,7 @@ class TaskRun:
     final: Final | None = None
     told: bool = False
     reason: str = ""
+    turn_id: str = ""
     lock: threading.RLock = field(default_factory=threading.RLock)
 
 

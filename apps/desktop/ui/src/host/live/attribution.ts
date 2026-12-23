@@ -7,6 +7,7 @@
 import { logger } from '../../core/log';
 import type { ChildStatus, ChildTask, CouncilMember, CouncilTurn } from '../../data/types';
 import type { GatewayClient } from '../gateway';
+import { outcomeOf } from './children';
 import { valueOfSlot } from './council';
 import { splitValue } from './models';
 import { overrideOf } from './model-switch';
@@ -78,7 +79,7 @@ export function childrenFromWire(v: unknown): RestoredChild[] | undefined {
     out.push({
       subagentId: '', childSession: isStr(c['child_session_id']) ? c['child_session_id'] : '', index, goal: isStr(c['goal']) ? c['goal'] : '', model: isStr(c['model']) ? c['model'] : '',
       status: live ? 'stopped' : c['status'] as ChildStatus, startedAt: null, seconds: typeof c['duration_ms'] === 'number' ? c['duration_ms'] / 1000 : null,
-      tools: typeof c['tool_count'] === 'number' ? c['tool_count'] : 0, now: '', summary: isStr(c['summary']) ? c['summary'] : '', ...(c['cut'] === true ? { cut: true } : {})
+      tools: typeof c['tool_count'] === 'number' ? c['tool_count'] : 0, now: '', summary: isStr(c['summary']) ? c['summary'] : '', ...(c['cut'] === true ? { cut: true } : {}), ...outcomeOf(c['outcome'])
     });
   }
   return out.length ? out : undefined;
@@ -98,15 +99,20 @@ export function bookFrom(res: unknown): TurnBook {
   return book;
 }
 
-/** the session's recorded turns; an empty book (every turn unknown) when the plugin cannot say */
-export async function loadTurnBook(client: GatewayClient, gw: string): Promise<TurnBook> {
-  try { return bookFrom(await client.requestRaw(PLUGIN + 'turns.models', { session_id: gw })); }
-  catch (e) {
-    /* a plugin that is older than this UI has no such method: its turns are unknown, which is not a fault to report */
+export async function loadPast(client: GatewayClient, gw: string): Promise<{ book: TurnBook; refused: ReadonlyMap<string, string> }> {
+  try {
+    const res = await client.requestRaw(PLUGIN + 'turns.models', { session_id: gw }), list = (res as { refused?: unknown } | null)?.refused;
+    const refused = new Map<string, string>();
+    for (const r of Array.isArray(list) ? list as unknown[] : []) if (wire(r) && isStr(r['tool_call_id'])) refused.set(r['tool_call_id'], isStr(r['code']) ? r['code'] : '');
+    return { book: bookFrom(res), refused };
+  } catch (e) {
     if (!isUnknownMethod(e)) log.warn('the models of the past turns could not be read; they show as unknown', e);
-    return EMPTY_BOOK;
+    return { book: EMPTY_BOOK, refused: new Map() };
   }
 }
+
+/** the session's recorded turns; an empty book (every turn unknown) when the plugin cannot say */
+export const loadTurnBook = async (client: GatewayClient, gw: string): Promise<TurnBook> => (await loadPast(client, gw)).book;
 
 /** what the turn showed, to be kept with it: the council's members and the task cards (the engine keeps neither) */
 export interface Shown { council?: CouncilTurn | undefined; children?: readonly ChildTask[] | undefined }

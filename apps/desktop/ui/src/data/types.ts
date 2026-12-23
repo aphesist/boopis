@@ -232,6 +232,7 @@ export interface FieldSchema {
 }
 export interface FormSchema { type?: 'object'; properties?: Readonly<Record<string, FieldSchema>>; required?: readonly string[] }
 /** a form as the card draws it */
+export interface FormAbout { more: number; add?: number; del?: number; cut: boolean }
 export interface FormSpec {
   id: string; kind: FormKind; title: string; schema: FormSchema;
   /** why it is needed, and what happens on submit */
@@ -246,7 +247,7 @@ export interface FormSpec {
   /** the form lapses at this time (ms since the epoch); `expires` is its words ("expires in 9 min") */
   expiresAt?: number; expires?: string;
   /** what shows before the fields: a config diff, a plan, a connector's contents */
-  diff?: string; file?: string; plan?: readonly string[]; contents?: ReadonlyArray<readonly [string, string?]>; pinned?: string; review?: import('./form-review').FormReview;
+  diff?: string; file?: string; code?: string; about?: FormAbout; plan?: readonly string[]; contents?: ReadonlyArray<readonly [string, string?]>; pinned?: string; review?: import('./form-review').FormReview;
   provider?: string; name?: string; scope?: string; receipt?: string;
   /** a theme card (`kind: 'theme'`): the colours on offer as [label, hex] swatches, and whether the app shows them live while the card is open */
   swatches?: ReadonlyArray<readonly [label: string, hex: string]>; preview?: boolean;
@@ -330,7 +331,9 @@ export interface Ship { title: string; quote: string; passed: number; rolledBack
 export interface Attached { name: string; kind: 'file' | 'image' | 'folder'; path?: string; bytes?: number }
 /** a task the session handed to another model (the engine's child agent): who runs it, what it was told, how it is going */
 export type ChildStatus = 'queued' | 'running' | 'done' | 'failed' | 'stopped';
+export type WorkerOutcome = 'shipped' | 'gate' | 'nothing' | 'unknown' | 'ask_declined' | 'ask_unanswered' | 'ask_withdrawn' | 'ask_failed';
 export interface ChildTask {
+  outcome?: WorkerOutcome;
   /** the card's identity: the engine's subagent id once it has one, else the delegation and task index */
   id: string;
   /** the engine's subagent id (what stopping a child names); '' until the child starts */

@@ -37,6 +37,20 @@ describe('a task\'s row', () => {
   });
 });
 
+describe('a worker that changed nothing', () => {
+  it('is never "done": its word and one line say what became of its change, and its own claim is not quoted', () => {
+    const claim = { status: 'done' as const, seconds: 4, summary: 'add now adds' };
+    for (const [outcome, word] of [['ask_declined', 'denied'], ['ask_unanswered', 'no answer'], ['gate', 'gate failed'], ['nothing', 'no change'], ['ask_failed', 'not asked']] as const) {
+      const r = childRow(task({ ...claim, outcome }), host());
+      expect(r.word).toBe(word);
+      expect(r.why).toBeTruthy();
+      expect(r.note).toBeUndefined();
+    }
+    expect(childRow(task({ ...claim, outcome: 'shipped' }), host())).toMatchObject({ word: 'done 4s', note: 'add now adds' });
+    expect(childWord(task({ outcome: 'ask_declined' }), NOW).text).toBe('running 12s');
+  });
+});
+
 describe('the rows in a turn', () => {
   it('Stop stops it, once', () => {
     const h = host();

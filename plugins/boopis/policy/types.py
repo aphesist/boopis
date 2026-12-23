@@ -37,6 +37,7 @@ class Decision:
     args: Mapping[str, Any] | None = None
     reason: str = ""
     rule: str = ""
+    asked_by_tool: bool = False
 
     @property
     def allowed(self) -> bool:
@@ -45,6 +46,8 @@ class Decision:
     def directive(self) -> dict[str, Any] | None:
         if self.kind == "block":
             return {"action": "block", "message": self.message}
+        if self.kind == "approve" and self.asked_by_tool:
+            return None
         if self.kind == "approve":
             return {"action": "approve", "message": self.message, "rule_key": self.rule_key}
         if self.kind == "modify":

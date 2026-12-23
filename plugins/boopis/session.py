@@ -80,6 +80,7 @@ class SessionState:
     continued: dict[str, Any] | None = None
     continue_block: str | None = None
     rewound: dict[str, Any] | None = None
+    allowed_asks: set[str] = field(default_factory=set)
 
     @property
     def effective_mode(self) -> Mode:

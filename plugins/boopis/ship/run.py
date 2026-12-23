@@ -5,17 +5,19 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import BoopisError, HxCallError, HxTimeoutError
+from ..governance import consent
 from ..governance.links import WorkerLink
 from ..hx import HxClient
 from ..hx.types import (
     ApplyParams,
     ApplyResult,
+    Edit,
     PathsData,
     RecoverParams,
     ValidateParams,
     ValidateResult,
 )
-from ..session import Runtime, SessionState
+from ..session import Caller, Runtime, SessionState
 from . import attempt as attempt_mod
 from . import gate as gate_mod
 from . import results as out
@@ -40,9 +42,26 @@ WROTE_NOTHING = frozenset(
 )
 
 
+IN_PROGRESS = (
+    "your change from an earlier ship call is still being checked, and its result decides this attempt. Do not send "
+    "it again: stop and say so in your short report."
+)
+
+
 def run_ship(
     rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: WorkerLink | None = None
 ) -> dict[str, Any]:
+    if worker is None:
+        return _ship(rt, state, args, None)
+    if not worker.shipping.acquire(blocking=False):
+        return out.refused(IN_PROGRESS, "ship_in_progress")
+    try:
+        return _ship(rt, state, args, worker)
+    finally:
+        worker.shipping.release()
+
+
+def _ship(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: WorkerLink | None) -> dict[str, Any]:
     try:
         result = _run(rt, state, args, worker)
         if result.get("wrote_nothing"):
@@ -123,6 +142,16 @@ def _run(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: Work
         planned = ValidateResult.from_wire(client.request("txn.validate", validate.to_wire(), timeout=T_VALIDATE))
     except HxCallError as exc:
         return _before_write(rt, state, worker, exc, protected)
+    if worker is not None:
+        refused = _consent(rt, Caller(state, worker), args, root, edits, planned)
+        if refused is not None:
+            return refused
+        try:
+            again = ValidateResult.from_wire(client.request("txn.validate", validate.to_wire(), timeout=T_VALIDATE))
+        except HxCallError as exc:
+            return _before_write(rt, state, worker, exc, protected)
+        if again != planned:
+            return out.refused("the files changed in the meantime. Nothing was written.", "hx.txn.changed_since")
     original = {f.path: read_text(root / f.path) for f in planned.files if f.sha256_before is not None}
     kept = keep_originals(root, planned.files)
     before_hashes = gate_mod.protected_hashes(root, protected, "ship")
@@ -151,6 +180,22 @@ def _run(rt: Runtime, state: SessionState, args: Mapping[str, Any], worker: Work
         worker,
         kept,
     )
+
+
+def _consent(
+    rt: Runtime, caller: Caller, args: Mapping[str, Any], root: Path, edits: Sequence[Edit], planned: ValidateResult
+) -> dict[str, Any] | None:
+    decision = consent.decision_for(rt, caller, "ship", args)
+    if decision.allowed:
+        return None
+    if decision.kind != "approve":
+        return out.refused(decision.message, decision.reason)
+    about = consent.about_change(rt, root, edits, planned.files)
+    refusal = consent.ask(rt, caller, decision, consent.change_title(planned.files), about)
+    if refusal is None:
+        return None
+    consent.record_refused(rt, caller, "ship", args, refusal)
+    return consent.refuse(caller, refusal, over=True)
 
 
 def _stem(rt: Runtime, state: SessionState) -> str:

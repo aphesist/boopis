@@ -29,6 +29,7 @@ class Form:
     tags: dict[str, Any] = field(default_factory=dict)
     answered: threading.Event = field(default_factory=threading.Event)
     timer: threading.Timer | None = None
+    about: dict[str, Any] | None = None
 
     def opened_payload(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -45,6 +46,8 @@ class Form:
             payload["body"] = self.body
         if self.cancel is not None:
             payload["cancel"] = self.cancel
+        if self.about is not None:
+            payload["about"] = self.about
         return payload
 
     def view(self) -> dict[str, Any]:

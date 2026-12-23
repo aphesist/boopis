@@ -11,6 +11,7 @@ from typing import Any, cast
 from .. import budget
 from .._vendor.contraprova.events import canonical_json
 from .._vendor.contraprova.interfaces import TierLadder
+from ..config import load_project
 from ..session import Runtime, SessionState
 from ..ship import gate as gate_mod
 from ..util.log import get_logger
@@ -84,7 +85,7 @@ def _checked(rt: Runtime, state: SessionState, args: dict[str, Any]) -> tuple[Br
             f"Delegated work is routed by delegation.backend, which is {backend!r}; tiers only follow the "
             f"ladder when it is {BACKEND!r} (the host or installer sets it, with your consent). Nothing was launched."
         )
-    _check_gate(state)
+    _check_gate(rt, state)
     brief_text = args.get("brief")
     if not isinstance(brief_text, str):
         raise Refused("dispatch needs `brief`, a text that starts with the lines `scope:` and `goal:`.")
@@ -102,10 +103,14 @@ def _checked(rt: Runtime, state: SessionState, args: dict[str, Any]) -> tuple[Br
     return brief, ladder
 
 
-def _check_gate(state: SessionState) -> None:
+def _check_gate(rt: Runtime, state: SessionState) -> None:
     if state.gate_enabled is False:
         return
     command = state.project.settings.gate_command if state.project else None
+    if not command and state.cwd:
+        now = load_project(state.cwd, rt.home)
+        if now.trust == "trusted" and now.settings.gate_command:
+            state.project, command = now, now.settings.gate_command
     if not command:
         raise Refused(
             "governed mode needs the project's gate command, and none is configured and trusted "
@@ -127,6 +132,7 @@ def _start(rt: Runtime, state: SessionState, brief: Brief, ladder: TierLadder) -
         ladder=ladder,
         start_index=first,
         max_attempts=max_attempts(ladder, first),
+        turn_id=state.track.turn_id,
     )
     rt.ledger(state).append(
         "task.created",

@@ -18,6 +18,7 @@ class Draft:
     submit: dict[str, Any] = field(default_factory=dict)
     cancel: dict[str, Any] | None = None
     effect: dict[str, Any] | None = None
+    about: dict[str, Any] | None = None
 
 
 def _text(value: Any, what: str, *, required: bool = False) -> str:

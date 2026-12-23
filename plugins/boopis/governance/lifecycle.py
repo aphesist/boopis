@@ -4,18 +4,20 @@ import hashlib
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .. import turns
 from .._vendor.contraprova.log import read_events
 from .._vendor.contraprova.projections import TERMINAL, project_tasks
 from ..session import Runtime, SessionState
 from ..util.log import get_logger
-from . import handover
+from . import consent, handover
 from .engine import CURRENT, LaunchError, launch
-from .links import WorkerLink
+from .links import Refusal, WorkerLink
 from .runs import Final, TaskRun
 from .state import Attempt, next_step, replay
 
 _log = get_logger("governance.lifecycle")
 SUBMISSION_GATE = "T0.submission"
+SHIP_MARGIN_S = 300.0
 
 
 def announce(rt: Runtime, state: SessionState, run: TaskRun, status: str, tier_index: int, attempt: int) -> None:
@@ -65,7 +67,16 @@ def on_stop(rt: Runtime, **kw: Any) -> None:
     if link is None or run is None:
         return
     state = rt.state(link.parent_session_id)
+    consent.end(rt, link)
+    gate_s = float(state.project.settings.gate_timeout_s) if state.project else 600.0
+    settled = link.shipping.acquire(timeout=gate_s + SHIP_MARGIN_S)
+    if settled:
+        link.shipping.release()
+    _tell_how_it_ended(rt, state, run, link, kw, settled)
     with run.lock:
+        if not settled:
+            fail(rt, state, run, "its change was still being checked when the worker ended", code="ship_unsettled")
+            return
         try:
             _advance(rt, state, run, link, kw)
         except Exception as exc:  # noqa: BLE001
@@ -79,11 +90,43 @@ def on_stop(rt: Runtime, **kw: Any) -> None:
             )
 
 
+_CHILD_STATUS = {"completed": "done", "interrupted": "stopped"}
+
+
+def _tell_how_it_ended(
+    rt: Runtime, state: SessionState, run: TaskRun, link: WorkerLink, kw: Mapping[str, Any], settled: bool
+) -> None:
+    if not settled:
+        outcome = "unknown"
+    elif link.verdict == "pass":
+        outcome = "shipped"
+    elif link.refusal is not None:
+        outcome = link.refusal.code
+    else:
+        outcome = "nothing" if link.verdict is None and link.failure is None else "gate"
+    duration = kw.get("duration_ms")
+    worker = {
+        "child_session_id": link.session_id,
+        "task_id": run.task_id,
+        "turn_id": run.turn_id,
+        "model": f"{link.provider}/{link.model}",
+        "goal": handover.worker_goal(run.brief),
+        "status": _CHILD_STATUS.get(str(kw.get("child_status")), "failed"),
+        "outcome": outcome,
+        "summary": str(kw.get("child_summary") or ""),
+        "duration_ms": duration if isinstance(duration, int) else None,
+    }
+    turns.worker_ended(rt, state, worker)
+
+
 def _advance(rt: Runtime, state: SessionState, run: TaskRun, link: WorkerLink, kw: Mapping[str, Any]) -> None:
     run.gating = False
     if link.verdict is None:
         _close_without_ship(rt, state, run, link, str(kw.get("child_status") or "ended"), kw.get("child_summary"))
     ledger = rt.ledger(state)
+    if link.refusal is not None and link.verdict == "block" and link.gate == consent.APPROVAL_GATE:
+        fail(rt, state, run, link.refusal.reason, code=link.refusal.code, advice=_after_refusal(link.refusal))
+        return
     attempts = replay(ledger.read(), run.task_id)
     step = next_step(run.ladder, attempts)
     if step.kind != "launch":
@@ -94,6 +137,15 @@ def _advance(rt: Runtime, state: SessionState, run: TaskRun, link: WorkerLink, k
         launch(rt, state, run, step, link.failure)
     except LaunchError as exc:
         fail(rt, state, run, str(exc))
+
+
+def _after_refusal(refusal: Refusal) -> str:
+    if refusal.words:
+        return (
+            f'Nothing was written. They said: "{refusal.words}". Dispatch again only for what those words ask for; '
+            "otherwise tell the user what was not done, and stop."
+        )
+    return "Nothing was written. Tell the user the change was not made and why, and stop. Do not dispatch it again."
 
 
 def _submitted(events: Sequence[Mapping[str, Any]], task_id: str) -> bool:
@@ -247,7 +299,14 @@ def finish(rt: Runtime, state: SessionState, run: TaskRun, attempts: Sequence[At
     announce(rt, state, run, run.final.status, last.tier_index, last.number)
 
 
-def fail(rt: Runtime, state: SessionState, run: TaskRun, reason: str, code: str = "launch_failed") -> None:
+def fail(
+    rt: Runtime,
+    state: SessionState,
+    run: TaskRun,
+    reason: str,
+    code: str = "launch_failed",
+    advice: str = "Tell the user, and stop. Do not retry it yourself.",
+) -> None:
     try:
         close_task(rt, state, run, code, reason)
     except Exception:  # noqa: BLE001 - the task still ends, and the orchestrator is still told
@@ -258,7 +317,7 @@ def fail(rt: Runtime, state: SessionState, run: TaskRun, reason: str, code: str 
     run.reason = reason
     message = (
         f"[boopis cascade] Task {run.task_id} FAILED after {len(attempts)} attempt(s), before a gate could decide: "
-        f"{reason}\nTell the user, and stop. Do not retry it yourself."
+        f"{reason}\n{advice}"
     )
     run.final = Final("failed", tier.name, len(attempts), message)
     announce(rt, state, run, "failed", index, len(attempts))

@@ -66,12 +66,20 @@ class FormService:
         self._channel = channel or HostChannel
 
     def open(
-        self, session_id: str, caller: Caller | None, draft: Draft, *, origin: Origin = "agent", deliver: bool = False
+        self,
+        session_id: str,
+        caller: Caller | None,
+        draft: Draft,
+        *,
+        origin: Origin = "agent",
+        deliver: bool = False,
+        expires_s: float | None = None,
     ) -> Form:
         problems = validate_schema(draft.schema)
         if problems:
             raise FormInvalidSchemaError("the form's schema is not valid", data={"errors": problems})
         settings = self._rt.load_settings().value.forms
+        lifetime = settings.expires_s if expires_s is None else expires_s
         with self._lock:
             open_here = sum(1 for f in self._forms.values() if f.session_id == session_id and f.status == "open")
             if open_here >= settings.max_open:
@@ -88,16 +96,17 @@ class FormService:
                 schema=draft.schema,
                 origin=origin,
                 sensitive=draft.kind == "credential" or has_secret(draft.schema),
-                expires_at=_stamp(_now() + timedelta(seconds=settings.expires_s)),
+                expires_at=_stamp(_now() + timedelta(seconds=lifetime)),
                 submit=dict(draft.submit),
                 cancel=dict(draft.cancel) if draft.cancel is not None else None,
                 effect=dict(draft.effect) if draft.effect is not None else None,
                 deliver=deliver,
                 actor=actor,
                 tags=tags,
+                about=dict(draft.about) if draft.about is not None else None,
             )
             self._forms[form.form_id] = form
-        form.timer = threading.Timer(settings.expires_s, self._expire, (form.form_id,))
+        form.timer = threading.Timer(lifetime, self._expire, (form.form_id,))
         form.timer.daemon = True
         form.timer.start()
         self._ledger(form, "form.opened", {"fields": sorted(fields_of(form.schema)), "secrets": _secret_names(form)})
@@ -168,13 +177,16 @@ class FormService:
             wire = wire_credential
         return wire(ref)
 
-    def cancel(self, form_id: str, *, session_id: str | None = None) -> dict[str, Any]:
+    def cancel(self, form_id: str, *, session_id: str | None = None, note: str = "") -> dict[str, Any]:
         with self._lock:
             form = self._open_form(form_id, session_id)
-            form.result = {"form_id": form_id, "status": "cancelled"}
+            form.result = {"form_id": form_id, "status": "cancelled", **({"note": note} if note else {})}
             self._resolve(form, "cancelled")
         self._after(form)
         return form.result
+
+    def expire(self, form_id: str) -> None:
+        self._expire(form_id)
 
     def _expire(self, form_id: str) -> None:
         try:

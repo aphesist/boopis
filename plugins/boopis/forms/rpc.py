@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from typing import Any, cast
 
 from ..errors import InvalidParamsError
+from .schema import MAX_TEXT
 from .tools import service
 
 
@@ -29,7 +30,10 @@ def form_submit(params: Mapping[str, Any], *, session_id: str | None = None, **_
 def form_cancel(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
     from ..hooks import runtime
 
-    result = service(runtime()).cancel(_form_id(params), session_id=session_id)
+    note = params.get("note", "")
+    if not isinstance(note, str) or len(note) > MAX_TEXT:
+        raise InvalidParamsError(f"note must be a string of at most {MAX_TEXT} characters")
+    result = service(runtime()).cancel(_form_id(params), session_id=session_id, note=note.strip())
     return {"form_id": result["form_id"], "status": result["status"]}
 
 

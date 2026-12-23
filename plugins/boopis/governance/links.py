@@ -1,8 +1,16 @@
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 
 from .handover import Failure
+
+
+@dataclass(frozen=True, slots=True)
+class Refusal:
+    code: str
+    reason: str
+    words: str = ""
 
 
 @dataclass(slots=True)
@@ -20,12 +28,22 @@ class WorkerLink:
     gate: str = ""
     failure: Failure | None = None
     calls: list[tuple[str, str]] = field(default_factory=list)
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    shipping: threading.Lock = field(default_factory=threading.Lock)
+    ask: str = ""
+    ended: bool = False
+    refusal: Refusal | None = None
 
     @property
     def actor(self) -> str:
         return f"worker:{self.provider}/{self.model}"
 
     def closed_reason(self) -> str:
+        if self.refusal is not None:
+            return (
+                f"This attempt is over: {self.refusal.reason}. Nothing was written. Do not call ship again: stop and "
+                "say so in your short report."
+            )
         if self.verdict is None:
             return ""
         return (

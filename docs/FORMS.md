@@ -33,7 +33,7 @@ Every form has a `kind`, which picks its template, defaults and where the result
 | `credential` | "Add your OpenAI key" | secret saved to the OS keychain (local), or the control plane (cloud), referenced by the provider config. Hermes's `secret` requests and the plugin's secret source read it from there |
 | `question` | "Keep `prorate` as a deprecated alias?" | the answer goes back to the agent mid-turn (as blanks are delivered) |
 | `approval` | deploy to staging; a dangerous command; spending past the cap | `approval.respond` / the policy decision; the ledger records `approval.decided` |
-| `permission` | "Allow `npm publish` in this project?" with once / session / always / deny | a permission rule written at the chosen scope (project, local, user) |
+| `permission` | "Allow `npm publish` in this project?" with once / session / always / deny; a worker's change or code in Supervised (300 s, then denied) | a permission rule written at the chosen scope (project, local, user) |
 | `signin` | connect Linear; sign in to Google Cloud (`gcloud auth login`) | an OAuth flow Hermes runs for an installed connector, or a sign-in command from the host's own table, run by the host; tokens stored as credentials |
 | `setup` | the gate command for this project; trust this repository; turn tool search off (ADR-0014); allow `api.example.com` | the config written at the right scope, with a diff shown before saving |
 | `connector` | install an MCP server from the curated collection (`docs/CONNECTORS.md`) or a plugin found in a marketplace | the install flow (COMPAT §8), with its contents and pinned hash shown |

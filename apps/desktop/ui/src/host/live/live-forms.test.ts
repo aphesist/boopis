@@ -47,6 +47,13 @@ describe('what the plugin raises', () => {
     for (const w of formWaits()) expect(w.data.origin).toEqual({ kind: 'agent', model: 'fake-a' });
     expect(waits.filter((e) => e.type === 'added')).toHaveLength(3);
   });
+  it('says what a worker would change, before it is allowed, and carries the words of a refusal', async () => {
+    host.emitEvent('plugin.boopis.form.opened', SID, { form_id: 'change', kind: 'permission', title: 'Change calc.py and 1 more file?', schema: { type: 'object', properties: { choice: { type: 'string', enum: ['once', 'session'] } } }, submit: {}, origin: 'agent', about: { files: [{ path: 'calc.py', add: 1, del: 1 }, { path: 'b.py', add: 2, del: 0 }], total: 2, diff: '-a\n+b', cut: false } });
+    const w = formWaits().find((x) => x.id === 'change');
+    expect(w?.data).toMatchObject({ file: 'calc.py', diff: '-a\n+b', about: { more: 1, add: 3, del: 1, cut: false } });
+    await provider.forms.cancel('change', 'keep it');
+    expect(host.requests.at(-1)).toMatchObject({ method: 'plugin.boopis.form.cancel', params: { form_id: 'change', note: 'keep it' } });
+  });
   it('makes its session\'s row say Needs you, a question (data/needs.ts)', () => {
     expect(provider.sessions.list.get().find((s) => s.id === SID)?.needs).toBe('question');
   });

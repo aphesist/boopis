@@ -133,6 +133,19 @@ describe('the live provider: children over fake subagent frames', () => {
     expect(lastChild()).toMatchObject({ status: 'stopped', seconds: 3 });
   });
 
+  it('ends a worker in the turn that started it, also when a later turn has begun, with what became of its change', async () => {
+    ev('message.start', {});
+    ev('subagent.start', { subagent_id: 'sa-0', goal: 'fix add', child_session_id: CHILD_SESSION });
+    ev('message.complete', { text: 'Handed over.', outcome: 'completed' });
+    ev('message.start', {});
+    ev('subagent.complete', { subagent_id: 'sa-0', goal: 'fix add', status: 'completed', summary: 'add now adds', child_session_id: CHILD_SESSION });
+    ev('plugin.boopis.worker.ended', { child_session_id: CHILD_SESSION, outcome: 'ask_declined' });
+    await tick();
+    const [first, second] = provider.sessions.conversation((globalThis as { __sid?: string }).__sid as string).snapshot().turns.filter((t) => t.role === 'assistant');
+    expect(first?.role === 'assistant' && first.children).toMatchObject([{ status: 'done', outcome: 'ask_declined' }]);
+    expect(second?.role === 'assistant' && second.children).toBeFalsy();
+  });
+
   it('does not stop a child that has no id yet, and says nothing is wrong', async () => {
     ev('message.start', {});
     ev('subagent.spawn_requested', { delegation_id: 'd1', goal: 'not started' });

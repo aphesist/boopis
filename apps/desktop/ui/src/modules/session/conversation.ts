@@ -133,7 +133,7 @@ function answered(f: FormSpec, st: AskState): void {
 function answer(f: FormSpec, choice: string | null, note?: string): void {
   const names = f.schema.properties?.['choice']?.enum?.map(String) ?? [];
   const deny = choice === 'deny' || choice === null;
-  const send = deny && !names.includes('deny') ? forms().cancel(f.id) : forms().submit(f.id, { values: askShape(f) === 'tool' ? { choice: deny ? 'deny' : choice } : {}, secrets: {} });
+  const send = deny && !names.includes('deny') ? forms().cancel(f.id, note) : forms().submit(f.id, { values: askShape(f) === 'tool' ? { choice: deny ? 'deny' : choice } : {}, secrets: {} });
   send.then(() => { answered(f, { status: deny ? 'cancelled' : 'submitted', ...(choice ? { choice } : {}), ...(note ? { note } : {}) }); announce(deny ? 'Declined' : 'Allowed'); })
     .catch((e: unknown) => { say(e instanceof Error ? e.message : 'The answer was not delivered.'); });
 }

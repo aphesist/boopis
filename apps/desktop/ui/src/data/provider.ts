@@ -285,7 +285,7 @@ export interface FormsSource {
       Rejects with a message the card shows when the answer was not delivered (the form stays open). */
   submit(formId: string, outcome: FormOutcome): Promise<void>;
   /** the user declined; the asker continues without it */
-  cancel(formId: string): Promise<void>;
+  cancel(formId: string, note?: string): Promise<void>;
   /** runs a sign-in (`x-signin`) in the host; resolves when it succeeded, rejects when it failed or was cancelled */
   signin(formId: string, field: string): Promise<void>;
   /** what the host would run for a sign-in field that names a provider (display only), or null when it is not one boopis knows; absent where there is no table to check against */

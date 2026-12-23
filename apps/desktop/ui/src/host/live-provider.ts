@@ -18,7 +18,7 @@ import { createLiveGroups } from './live/groups';
 import { todosFromResume } from './live/map-details';
 import { createBlankFlow } from './live/blank-flow';
 import { createModsHost } from './live/mods';
-import { foldChild, isSubagentEvent } from './live/children';
+import { endChild, foldChild, holdsChild, isSubagentEvent } from './live/children';
 import { sendRoster } from './live/dispatch';
 import { loadModelsView } from './setup-bridge';
 import { tiersFromHost } from './live/models';
@@ -388,7 +388,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   /* a task handed to another model: the engine's `subagent.*` frames, folded into the turn that started it (live/children.ts) */
   function childFrame(c: Convo, type: string, p: Record<string, unknown>): void {
     if (!isSubagentEvent(type)) return;
-    const t = raisingTurn(c);
+    const t = c.turns.findLast((x): x is AgentTurn => x.role === 'assistant' && holdsChild(x.children, p)) ?? raisingTurn(c);
     if (!t) return;
     const folded = foldChild(t.children ?? [], type, p as never, Date.now());
     if (!folded) return;
@@ -477,6 +477,15 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         if (r && t) {
           const ref = t.model.provider + '/' + t.model.id;
           if (r.tiers[r.tiers.length - 1] !== ref) { r.tiers.push(ref); c.events.emit({ type: 'turn-model', turnId: r.turn.id, model: r.tiers.join(' → ') }); }
+        }
+        break;
+      }
+      case 'plugin.boopis.worker.ended': {
+        for (const t of c.turns) {
+          const ended = t.role === 'assistant' && t.children ? endChild(t.children, p) : null;
+          if (t.role !== 'assistant' || !ended) continue;
+          t.children = ended.list;
+          c.events.emit({ type: 'child-updated', turnId: t.id, child: ended.child });
         }
         break;
       }

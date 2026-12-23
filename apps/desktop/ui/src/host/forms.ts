@@ -128,6 +128,15 @@ function hostDiff(diff: readonly { key: string; from?: unknown; to: unknown }[])
   return diff.flatMap((d) => [...(d.from == null ? [] : ['-' + d.key + ': ' + JSON.stringify(d.from)]), '+' + d.key + ': ' + JSON.stringify(d.to)]).join('\n');
 }
 
+function aboutOf(raw: unknown): Pick<FormSpec, 'file' | 'diff' | 'code' | 'about'> {
+  const a = obj(raw), files = Array.isArray(a['files']) ? a['files'].map(obj) : [], path = str(files[0]?.['path']), cut = a['cut'] === true;
+  if (typeof a['code'] === 'string') return { code: a['code'], about: { more: 0, cut } };
+  if (!path) return {};
+  const total = (key: string): number | undefined => (files.every((f) => typeof f[key] === 'number') ? files.reduce((n, f) => n + Number(f[key]), 0) : undefined);
+  const more = Math.max(0, (typeof a['total'] === 'number' ? a['total'] : files.length) - 1), add = more < files.length ? total('add') : undefined, del = more < files.length ? total('del') : undefined;
+  return { file: path, diff: str(a['diff']), about: { more, cut, ...(add === undefined ? {} : { add }), ...(del === undefined ? {} : { del }) } };
+}
+
 /** `plugin.boopis.form.opened`'s payload; `model` is the model the session runs on (the agent's origin) */
 export function fromPluginEvent(sessionId: string, p: Obj, model = ''): FormModel | null {
   const id = str(p['form_id']);
@@ -139,7 +148,7 @@ export function fromPluginEvent(sessionId: string, p: Obj, model = ''): FormMode
     id, kind: str(p['kind'], 'question'), title: str(p['title'], 'boopis needs something'), body: str(p['body']), fields: fieldsOf(p['schema']),
     submitLabel: label(p['submit'], 'Send'), cancelLabel: label(p['cancel'], 'Cancel'), hold: obj(p['submit'])['hold'] === true,
     sensitive: p['sensitive'] === true, origin, diff: [], source: { kind: 'plugin', sessionId },
-    spec: buildSpec({ id, kind: p['kind'], title: str(p['title'], 'boopis needs something'), body: str(p['body']), schema: p['schema'], submit: p['submit'], cancel: p['cancel'], origin: mod ?? originFor(origin, model), expiresAt: timeOf(p['expires_at']) })
+    spec: { ...buildSpec({ id, kind: p['kind'], title: str(p['title'], 'boopis needs something'), body: str(p['body']), schema: p['schema'], submit: p['submit'], cancel: p['cancel'], origin: mod ?? originFor(origin, model), expiresAt: timeOf(p['expires_at']) }), ...aboutOf(p['about']) }
   };
 }
 
@@ -207,11 +216,11 @@ export interface Reply { method: string; params: Obj }
 
 /** the frame that answers (or cancels) a form of the gateway or the plugin; the host's own forms answer through `setup_advance`, and a
     server request of the gateway is answered by a response frame (`answerFor`), so none */
-export function replyFor(form: FormModel, outcome: { cancelled: true } | { cancelled: false; values: Obj; provided?: readonly string[] }): Reply | null {
+export function replyFor(form: FormModel, outcome: { cancelled: true; note?: string | undefined } | { cancelled: false; values: Obj; provided?: readonly string[] }): Reply | null {
   const src = form.source;
   if (src.kind === 'host' || src.kind === 'free-tier' || src.kind === 'hermes-request') return null;
   if (src.kind === 'plugin') {
-    if (outcome.cancelled) return { method: 'plugin.boopis.form.cancel', params: { session_id: src.sessionId, form_id: form.id } };
+    if (outcome.cancelled) return { method: 'plugin.boopis.form.cancel', params: { session_id: src.sessionId, form_id: form.id, ...(outcome.note ? { note: outcome.note } : {}) } };
     return { method: 'plugin.boopis.form.submit', params: { session_id: src.sessionId, form_id: form.id, values: outcome.values, provided: [...(outcome.provided ?? [])] } };
   }
   const base = { session_id: src.sessionId, execution_generation: src.generation, prompt_id: src.promptId };

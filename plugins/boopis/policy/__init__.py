@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from functools import lru_cache
 
 from ..util.log import get_logger
@@ -21,6 +22,7 @@ __all__ = [
 ]
 
 _log = get_logger("policy")
+WORKER_ASKS = frozenset({"ship", "exec"})
 
 
 def validate_rule(text: str) -> str | None:
@@ -47,6 +49,13 @@ def check(call: ToolCall, session: SessionPolicy) -> Decision:
             from .kanban import decide as decide_card
 
             return decide_card(call, session) or decision
+        if (
+            decision.kind == "approve"
+            and session.role == "worker"
+            and call.tool in WORKER_ASKS
+            and call.source == "hook"
+        ):
+            return replace(decision, asked_by_tool=True)
         return decision
     except Exception:  # noqa: BLE001 - a policy that errors denies
         _log.error("policy failed closed for tool=%s session=%s", call.tool, call.session_id, exc_info=True)

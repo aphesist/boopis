@@ -221,12 +221,70 @@ def book_path(rt: Runtime, state: SessionState) -> Any:
     return ledger.with_name(ledger.name.removesuffix(".jsonl") + ".turns.jsonl")
 
 
+def worker_ended(rt: Runtime, state: SessionState, worker: Mapping[str, Any]) -> None:
+    summary, cut = _text(worker.get("summary"), SUMMARY_MAX)
+    goal, _ = _text(worker.get("goal"), GOAL_MAX)
+    record = {**worker, "summary": summary, "goal": goal, **({"cut": True} if cut else {})}
+    try:
+        path = book_path(rt, state)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"worker": record}, separators=(",", ":")) + "\n")
+    except OSError:
+        _log.error("how a worker ended was not recorded", exc_info=True)
+    try:
+        rt.ctx.emit_to_session(state.session_id, "worker.ended", record)
+    except Exception:  # noqa: BLE001 - a viewer problem never stops a cascade
+        _log.warning("worker.ended not delivered", exc_info=True)
+
+
+def dispatch_refused(rt: Runtime, state: SessionState, args: Mapping[str, Any], code: str) -> None:
+    from .hooks import tool_called_payload
+
+    digest = tool_called_payload("", "dispatch", "ok", 0, args)["args_sha256"]
+    try:
+        path = book_path(rt, state)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"refused": {"args_sha256": digest, "code": code}}, separators=(",", ":")) + "\n")
+    except OSError:
+        _log.error("a refused dispatch was not recorded", exc_info=True)
+
+
+def _refusals(rt: Runtime, state: SessionState, dispatches: Mapping[str, str]) -> list[dict[str, str]]:
+    out: list[dict[str, str]] = []
+    for event in rt.ledger(state).read():
+        call = event["payload"]
+        if event["type"] != "tool.called" or call.get("role") == "worker" or not call.get("tool_call_id"):
+            continue
+        code = str(call.get("reason") or call.get("error_code") or "") if call.get("status") == "blocked" else None
+        if code is None and call.get("tool") == "dispatch":
+            code = dispatches.get(str(call.get("args_sha256")))
+        if code is not None:
+            out.append({"tool_call_id": str(call["tool_call_id"]), "tool": str(call.get("tool") or ""), "code": code})
+    return out[-MAX_BOOK:]
+
+
+def _with_workers(turn: dict[str, Any], workers: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    kept: list[dict[str, Any]] = [dict(c) for c in turn.get("children") or [] if isinstance(c, Mapping)]
+    known = {c.get("child_session_id"): c for c in kept}
+    for worker in workers:
+        found = known.get(worker["child_session_id"])
+        if found is not None:
+            found.update(worker)
+        elif turn.get("turn_id") and worker.get("turn_id") == turn["turn_id"]:
+            kept.append(dict(worker))
+    return {**turn, "children": kept} if kept else turn
+
+
 def models(rt: Runtime, state: SessionState) -> dict[str, Any]:
     out: list[dict[str, Any]] = []
+    workers: list[Mapping[str, Any]] = []
+    dispatches: dict[str, str] = {}
     try:
         text = book_path(rt, state).read_text(encoding="utf-8")
     except FileNotFoundError:
-        return {"turns": []}
+        text = ""
     except OSError:
         _log.error("the turn book could not be read", exc_info=True)
         return {"turns": []}
@@ -235,6 +293,23 @@ def models(rt: Runtime, state: SessionState) -> dict[str, Any]:
             item = json.loads(line)
         except ValueError:
             continue
+        worker = item.get("worker") if isinstance(item, dict) else None
+        if isinstance(worker, Mapping) and isinstance(worker.get("child_session_id"), str):
+            workers.append(worker)
+            continue
+        refused = item.get("refused") if isinstance(item, dict) else None
+        if isinstance(refused, Mapping):
+            dispatches[str(refused.get("args_sha256"))] = str(refused.get("code") or "")
+            continue
         if isinstance(item, dict) and isinstance(item.get("model"), str) and isinstance(item.get("row_ids"), list):
             out.append(item)
-    return {"turns": out[-MAX_BOOK:]}
+    return {"turns": [_with_workers(turn, workers) for turn in out[-MAX_BOOK:]]} | _refused_calls(rt, state, dispatches)
+
+
+def _refused_calls(rt: Runtime, state: SessionState, dispatches: Mapping[str, str]) -> dict[str, Any]:
+    try:
+        found = _refusals(rt, state, dispatches)
+    except Exception:  # noqa: BLE001 - who answered is still told when the refusals cannot be read
+        _log.error("the refused calls could not be read", exc_info=True)
+        return {}
+    return {"refused": found} if found else {}

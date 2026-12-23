@@ -1,8 +1,8 @@
 /* What a session's turn says, as the options of the kit's parts (boards 10, S09, S20 and S23): the work line's words, the steps
    under it, the tool row a change or a command waits on, the approval a ship asks for, the turn's foot and the status line. Pure:
    the conversation (conversation.ts) builds the kit's components from these and wires them; the tests read them as data. */
-import { modelMark } from '@boopis/ui';
-import type { AskAnswer, AskCardOpts, StepOpts, ToolRowOpts, TurnFootOpts } from '@boopis/ui';
+import { kit, modelMark } from '@boopis/ui';
+import type { AskAnswer, AskCardOpts, DiffLine, StepOpts, ToolRowOpts, TurnFootOpts } from '@boopis/ui';
 import { cap1 } from '../../core/dom';
 import type { AgentTurn, FormSpec, FormStatus, Step, Todo } from '../../data';
 import { toolWords, workKind, workSummary } from '../../data/tool-words';
@@ -94,15 +94,38 @@ const count = (diff: string | undefined, sign: string): number => (diff ?? '').s
 /** what the answer is called afterwards, at the row's end: "Allowed once 09:43", "Denied 09:44" */
 export const RECEIPT: Readonly<Record<string, string>> = { once: 'Allowed once', session: 'Allowed for this session', always: 'Always allowed', deny: 'Denied' };
 export interface AskState { status?: FormStatus | undefined; choice?: string | undefined; at?: string | undefined; note?: string | undefined }
+const OPEN_LINES = 24;
+function linesOf(diff: string): DiffLine[] {
+  const out: DiffLine[] = [];
+  let was = 0, is = 0;
+  for (const l of diff.split('\n')) {
+    const at = /^@@ -(\d+)\S* \+(\d+)/.exec(l);
+    if (at) { was = Number(at[1]); is = Number(at[2]); continue; }
+    if (/^(---|\+\+\+) (a\/|b\/|\/dev\/null)/.test(l)) continue;
+    const sign = l.startsWith('+') ? '+' : l.startsWith('-') ? '-' : ' ', n = sign === '-' ? was : is;
+    out.push({ sign, text: l.replace(/^[+\- ]/, ''), ...(n ? { n } : {}) });
+    if (sign !== '+') was++;
+    if (sign !== '-') is++;
+  }
+  return out;
+}
+export const CUT_CHANGE = 'The change is longer than this. The rest is not shown.';
+function changeAsked(f: FormSpec, open: boolean): string {
+  if (!f.diff || !f.file || !f.about) return '';
+  const lines = linesOf(f.diff), { more, add, del } = f.about;
+  const diff = kit.html.diffView({ path: f.file + (more ? ' and ' + more + ' more' : ''), lines, add, del, body: 'group' });
+  return kit.html.disclosure({ summary: 'What changes', open: open && lines.length <= OPEN_LINES, after: diff + (f.about.cut ? kit.html.systemLine({ text: CUT_CHANGE }) : ''), attrs: { 'data-action': 'change' } });
+}
 /** a change or a command that asked to run, as its tool row: waiting with its answers, or with what became of it */
 export function toolRow(f: FormSpec, model: string, st: AskState = {}): ToolRowOpts {
   const edit = !!f.file;
   const command = (f.why ?? '').split('\n').filter(Boolean).pop() ?? '';
   const status = st.status ?? f.resolved;
   const word = status === 'cancelled' ? RECEIPT['deny'] : status === 'submitted' ? RECEIPT[st.choice ?? 'once'] ?? 'Allowed' : '';
+  const more = f.about?.more ?? 0, after = changeAsked(f, !status), n = f.about ?? { add: count(f.diff, '+'), del: count(f.diff, '-') };
   return {
-    kind: edit ? 'edit' : 'command', tool: f.file ?? (command || f.title), ...(model ? { model } : {}),
-    ...(edit && f.diff ? { add: count(f.diff, '+'), del: count(f.diff, '-') } : {}),
+    kind: edit ? 'edit' : 'command', tool: f.file ?? (f.code ? 'Python' : command || f.title), ...(more ? { target: 'and ' + more + ' more' } : {}), ...(model ? { model } : {}),
+    ...(edit && f.diff && n.add !== undefined ? { add: n.add, del: n.del } : {}), ...(f.code ? { command: f.code, open: !status } : {}), ...(after ? { after } : {}),
     ...(status ? { state: 'done', word: [word, st.at].filter(Boolean).join(' '), ...(st.note ? { note: st.note } : {}) } : { state: 'waiting', ask: { variant: 'attached', ask: f.title, answers: toolAnswers(f) } }),
     attrs: { 'data-form-id': f.id }
   };

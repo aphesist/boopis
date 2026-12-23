@@ -121,7 +121,7 @@ export function createFormsHost(opts: FormsOptions): FormsHost {
       }
       settle(id, 'submitted');
     },
-    async cancel(id: string): Promise<void> {
+    async cancel(id: string, note?: string): Promise<void> {
       const entry = open.get(id);
       if (!entry) return;
       const src = entry.model.source;
@@ -131,7 +131,7 @@ export function createFormsHost(opts: FormsOptions): FormsHost {
         settle(id, 'cancelled');
         return;
       }
-      const reply = replyFor(entry.model, { cancelled: true });
+      const reply = replyFor(entry.model, { cancelled: true, note });
       try { if (reply) await client.requestRaw(reply.method, reply.params); } catch (e) { log.warn('a form cancel was not delivered', e instanceof Error ? e.name : 'error'); }
       settle(id, 'cancelled');
     },

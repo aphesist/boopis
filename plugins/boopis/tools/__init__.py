@@ -102,6 +102,16 @@ def exec_handler(args: Mapping[str, Any], **kw: Any) -> str:
         decision = policy.check(policy.ToolCall("exec", {}, str(kw.get("session_id") or "")), rt.policy_for(caller))
         if decision.kind == "block":
             return json.dumps({"error": decision.message, "code": "hx.policy.denied"})
+        if decision.kind == "approve" and caller.worker:
+            from ..governance import consent
+
+            code = args.get("code")
+            about = consent.about_code(rt, code if isinstance(code, str) else "")
+            refusal = consent.ask(rt, caller, decision, "Run this code?", about)
+            if refusal is not None:
+                consent.record_refused(rt, caller, "exec", args, refusal)
+                return json.dumps(consent.refuse(caller, refusal, over=False), ensure_ascii=False)
+            started = time.monotonic()
         result = to_json(run_exec(rt, caller, args, kw))
         return _worker_call(caller, "exec", args, started, result)
     except Exception as exc:  # noqa: BLE001
@@ -117,6 +127,11 @@ def dispatch_handler(args: Mapping[str, Any], **kw: Any) -> str:
             return json.dumps({"error": "dispatch needs a session", "code": "hx.config.invalid"})
         if caller.worker:
             return json.dumps({"status": "refused", "launched": False, "reason": "a worker cannot dispatch"})
-        return json.dumps(dispatch(rt, caller.state, dict(args)), ensure_ascii=False)
+        result = dispatch(rt, caller.state, dict(args))
+        if result.get("status") == "refused":
+            from ..turns import dispatch_refused
+
+            dispatch_refused(rt, caller.state, args, str(result.get("code") or ""))
+        return json.dumps(result, ensure_ascii=False)
     except Exception as exc:  # noqa: BLE001
         return json.dumps({"error": f"dispatch failed: {type(exc).__name__}: {exc}", "code": "hx.internal_error"})

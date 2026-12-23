@@ -2,7 +2,7 @@
    the child's new state out, so it is tested against recorded shapes. The frames carry a delegation, a task index and (once the
    child exists) a subagent id; `spawn_requested` has no id yet, so a child is found by its id when there is one, else by the
    delegation and task index it was requested with. Nothing is invented: a field the engine did not send stays as it was. */
-import type { ChildStatus, ChildTask } from '../../data/types';
+import type { ChildStatus, ChildTask, WorkerOutcome } from '../../data/types';
 import type { SubagentEventPayload } from '../../vendor/hermes-shared/gateway-contract.generated';
 
 export const SUBAGENT_EVENTS = ['subagent.spawn_requested', 'subagent.start', 'subagent.progress', 'subagent.thinking', 'subagent.tool', 'subagent.complete'] as const;
@@ -22,6 +22,16 @@ export function statusOf(s: string | null | undefined): ChildStatus {
   }
 }
 
+const OUTCOMES: ReadonlySet<string> = new Set<WorkerOutcome>(['shipped', 'gate', 'nothing', 'unknown', 'ask_declined', 'ask_unanswered', 'ask_withdrawn', 'ask_failed']);
+export const outcomeOf = (v: unknown): { outcome?: WorkerOutcome } => (typeof v === 'string' && OUTCOMES.has(v) ? { outcome: v as WorkerOutcome } : {});
+
+export function endChild(list: readonly ChildTask[], p: Record<string, unknown>): { list: ChildTask[]; child: ChildTask } | null {
+  const at = list.findIndex((c) => !!c.childSession && c.childSession === p['child_session_id']), was = list[at];
+  if (!was) return null;
+  const child = { ...was, ...outcomeOf(p['outcome']) };
+  return { list: list.map((c, i) => (i === at ? child : c)), child };
+}
+
 const clip = (t: string, n = 140): string => { const one = t.replace(/\s+/g, ' ').trim(); return one.length > n ? one.slice(0, n - 1) + '…' : one; };
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 type Delegation = SubagentEventPayload & { delegation_id?: string | null };
@@ -36,6 +46,8 @@ function find(list: readonly ChildTask[], p: Delegation): number {
   const d = str(p.delegation_id);
   return list.findIndex((c) => c.subagentId === '' && c.index === (p.task_index ?? 0) && (c.id.startsWith(d + ':') || (!d && c.id.startsWith(':'))));
 }
+
+export const holdsChild = (list: readonly ChildTask[] | undefined, p: Record<string, unknown>): boolean => !!list?.length && find(list, p as unknown as Delegation) >= 0;
 
 /** one `subagent.*` frame folded into the turn's children: the new list and the child it touched */
 export function foldChild(list: readonly ChildTask[], type: string, p: Delegation, now: number): { list: ChildTask[]; child: ChildTask } | null {
@@ -83,5 +95,6 @@ export function foldChild(list: readonly ChildTask[], type: string, p: Delegatio
 export function childTime(c: Pick<ChildTask, 'startedAt' | 'seconds' | 'status'>, now: number): string | undefined {
   const s = c.seconds ?? (c.startedAt != null && isLive(c) ? Math.max(0, Math.round((now - c.startedAt) / 1000)) : null);
   if (s == null) return undefined;
-  return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's';
+  const whole = Math.round(s);
+  return whole < 60 ? whole + 's' : Math.floor(whole / 60) + 'm ' + String(whole % 60).padStart(2, '0') + 's';
 }
