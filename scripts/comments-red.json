@@ -2,7 +2,7 @@
   ".gitattributes": 1,
   ".githooks/commit-msg": 1,
   ".github/actions/build-appimage/action.yml": 1,
-  ".github/workflows/ci.yml": 80,
+  ".github/workflows/ci.yml": 71,
   ".github/workflows/claude-cli.yml": 12,
   ".github/workflows/desktop-window.yml": 10,
   ".github/workflows/live-signins.yml": 8,

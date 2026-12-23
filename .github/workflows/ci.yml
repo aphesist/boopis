@@ -571,19 +571,17 @@ jobs:
         run: uv run --no-project --python 3.11 --with pillow python ../../../tests/e2e/dock_webkit.py --dist dist-e2e
 
   lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-22.04
-    timeout-minutes: 180
-    # actions: read lets the note fetch the base run's lab-report artifact
-    permissions:
-      contents: read
-      actions: read
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: apps/desktop/ui
     steps:
       - uses: actions/checkout@v4
-        # history without file contents, so the stale-goldens note can diff against its base (the push's before or a pull request's base)
-        with: { fetch-depth: 0, filter: "blob:none" }
       - uses: pnpm/action-setup@v4
         with: { version: 10 }
       - uses: actions/setup-node@v4
@@ -604,25 +602,40 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit != 'true'
       - run: pnpm exec playwright install-deps chromium
         if: steps.pw-cache.outputs.cache-hit == 'true'
-      # G2's cover rule fails closed only if it runs: fixture pages need this job's Chromium (L-code-36)
-      - name: G2's cover rule on fixture pages (apps/desktop/ui/tests/perf/cover.test.mjs, L-code-36)
-        run: node --test tests/perf/cover.test.mjs
-      # orb.edges's bare render (it builds dist-e2e): the app's orbs match orb3 replayed alone; 25 defects injected on the app's path fail (L-code-58)
-      - name: orb.edges against the bare orb3 (apps/desktop/ui/tests/lab/orb3-residual.test.mjs, L-code-58)
-        run: node --test tests/lab/orb3-residual.test.mjs
-      - name: a mention's card and the room's place through the lab's window walk, throttled (apps/desktop/ui/tests/lab/mention-place.test.mjs, L-scroll-16)
-        run: node --test tests/lab/mention-place.test.mjs
-      - name: lab page clock (apps/desktop/ui/tests/lab/orb-clock.test.mjs, L-code-58)
-        run: node --test tests/lab/orb-clock.test.mjs
-      # the orb worker (OffscreenCanvas) draws a still orb fitted out of view or behind a hidden pane (L-code-61)
-      - name: orb worker, out-of-view fits (apps/desktop/ui/tests/lab/orb-worker-view.test.mjs, L-code-61)
-        run: node --test tests/lab/orb-worker-view.test.mjs
-      - name: orb drawn in the frame its pane shows (apps/desktop/ui/tests/lab/orb-reveal.test.mjs, L-code-61)
-        run: node --test tests/lab/orb-reveal.test.mjs
-      - run: pnpm lab:check --jobs 2
+      - run: pnpm lab:check --jobs 2 --shard ${{ matrix.shard }}/4
       - name: every check but the screenshot comparison passes (v7 checks block on the kit, report on the other stories)
         run: node tests/lab/gate.mjs lab-report/summary.json
-      # the lab report of the last finished ci run on the base commit, so the note below flags only differences that rose (L-code-41)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-shard-report-${{ matrix.shard }}
+          path: apps/desktop/ui/lab-report/
+          retention-days: 14
+
+  lab-report:
+    needs: lab
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        working-directory: apps/desktop/ui
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: "blob:none" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lab-shard-report-*
+          path: ${{ runner.temp }}/lab-shards
+      - name: one report from the four shards (refused when a shard or a state is missing)
+        run: node tests/lab/merge.mjs "$RUNNER_TEMP/lab-shards" lab-report
+      - name: every check but the screenshot comparison passes, components compared across the shards
+        run: node tests/lab/gate.mjs lab-report/summary.json
       - name: the base run's lab report (for the note below)
         if: always()
         continue-on-error: true
@@ -631,7 +644,6 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -z "$BASE" ] || [ -z "${BASE//0/}" ]; then exit 0; fi
-          # newest first; a cancelled or skipped run, or one whose lab never wrote a report, is passed over for an older one
           runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$BASE&status=completed&per_page=10" \
             --jq '.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped") | .id')
           for run in $runs; do
@@ -641,7 +653,6 @@ jobs:
             if unzip -o -q "$RUNNER_TEMP/base-lab.zip" summary.json -d "$RUNNER_TEMP/base-lab"; then echo "base run $run, artifact $art"; exit 0; fi
           done
           echo "no finished ci run on $BASE kept a lab report"
-      # a note, never a failure: stories whose sources changed in this range without their goldens, and whose screenshots differ (L-dock-7)
       - name: goldens that may need a retake (a note)
         if: always()
         continue-on-error: true
@@ -655,7 +666,47 @@ jobs:
           name: lab-report
           path: apps/desktop/ui/lab-report/
           retention-days: 14
-      # chips in running text at the owner's fractional and a 2x scale: the inline-baseline check's tolerances are device pixels
+
+  lab-once:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/desktop/ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/ui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium (cached by Playwright's version)
+        id: pw-version
+        run: echo "v=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.v }}
+      - run: pnpm exec playwright install --with-deps chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+      - run: pnpm exec playwright install-deps chromium
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+      - name: G2's cover rule on fixture pages (apps/desktop/ui/tests/perf/cover.test.mjs, L-code-36)
+        run: node --test tests/perf/cover.test.mjs
+      - name: orb.edges against the bare orb3 (apps/desktop/ui/tests/lab/orb3-residual.test.mjs, L-code-58)
+        run: node --test tests/lab/orb3-residual.test.mjs
+      - name: a mention's card and the room's place through the lab's window walk, throttled (apps/desktop/ui/tests/lab/mention-place.test.mjs, L-scroll-16)
+        run: node --test tests/lab/mention-place.test.mjs
+      - name: lab page clock (apps/desktop/ui/tests/lab/orb-clock.test.mjs, L-code-58)
+        run: node --test tests/lab/orb-clock.test.mjs
+      - name: orb worker, out-of-view fits (apps/desktop/ui/tests/lab/orb-worker-view.test.mjs, L-code-61)
+        run: node --test tests/lab/orb-worker-view.test.mjs
+      - name: orb drawn in the frame its pane shows (apps/desktop/ui/tests/lab/orb-reveal.test.mjs, L-code-61)
+        run: node --test tests/lab/orb-reveal.test.mjs
       - run: pnpm lab:check --story components/inline-chips --dpr 2 --no-visual --no-axe --no-stability && node tests/lab/gate.mjs lab-report/summary.json
       - run: pnpm lab:check --story components/inline-chips --dpr 1.6 --no-visual --no-axe --no-stability && node tests/lab/gate.mjs lab-report/summary.json
 
