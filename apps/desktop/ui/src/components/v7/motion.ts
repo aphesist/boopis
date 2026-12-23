@@ -55,8 +55,10 @@ export function readMotion(el: Element): MotionRead {
 }
 const DIP = settleMs(springNamed('smooth')) * 0.27;
 const msOr = (cs: CSSStyleDeclaration, name: string, fallback: number): number => ms(cs.getPropertyValue(name)) || fallback;
-export const dipFade = (el: Element, dip: number, out = false): Animation =>
-  pace(el.animate(out ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dip, easing: 'linear', fill: out ? 'forwards' : 'none' }), dip);
+export function dipFade(el: Element, dip: number, out = false, from = out ? 1 : 0): Animation {
+  const to = out ? 0 : 1, time = Math.max(1, dip * Math.abs(to - from));
+  return pace(el.animate([{ opacity: from }, { opacity: to }], { duration: time, easing: 'linear', fill: out ? 'forwards' : 'none' }), time);
+}
 
 export interface Turn { on: boolean; promise: Promise<boolean>; done: (ok: boolean) => void }
 export function takeTurn(turns: WeakMap<Element, Turn>, el: Element, on: boolean, isOn: boolean): Turn | Promise<boolean> {

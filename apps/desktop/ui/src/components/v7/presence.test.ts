@@ -91,6 +91,28 @@ describe('presence', () => {
     animsOf(el)[1]?.finish(); await q;
     expect(el.hidden).toBe(true);
   });
+  it('has a form that only fades: over --dur-dip, never scaled, hidden once it is out', async () => {
+    const el = card();
+    const p = presence(el, true, { fade: true });
+    await frames(1);
+    expect(animsOf(el).map((a) => [a.keyframes, a.options.duration])).toEqual([[[{ opacity: 0 }, { opacity: 1 }], 160]]);
+    animsOf(el)[0]?.finish(); await p;
+    const q = presence(el, false, { fade: true });
+    await frames(1);
+    expect([animsOf(el).length, animsOf(el)[1]?.options.fill, el.hidden]).toEqual([2, 'forwards', false]);
+    animsOf(el)[1]?.finish(); await q;
+    expect(el.hidden).toBe(true);
+  });
+  it('a fade turned back goes on from what is seen, in the time that is left', async () => {
+    const el = card();
+    void presence(el, true, { fade: true });
+    await frames(1);
+    el.style.opacity = '0.4';
+    void presence(el, false, { fade: true });
+    await frames(1);
+    expect(animsOf(el)[1]?.keyframes).toEqual([{ opacity: 0.4 }, { opacity: 0 }]);
+    expect(animsOf(el)[1]?.options.duration).toBeCloseTo(64);
+  });
   it('is put away by a rule of the kit\'s own: [data-presence][hidden] is display: none whatever the page\'s rules', async () => {
     const { readFileSync } = await import('node:fs');
     const { join } = await import('node:path');
