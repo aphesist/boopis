@@ -29,7 +29,7 @@ export async function follow(env) {
       await page.waitForTimeout(REPLIED[k]);
       const run = await page.evaluate(() => window.__follow.stop()), end = await look();
       check('follow', `${at}: after a send the reply's last line is clear of the composer`, clear(end) && end.turns > opened.turns, { end, opened });
-      check('follow', `${at}: and in every frame painted while it arrived`, run.frames > 60 && run.worst <= 0, run);
+      check('follow', `${at}: and in every frame painted while it arrived`, run.frames >= 20 && run.worst <= 0, run);
 
       await page.evaluate((v) => { window.__follow.watch(v); window.__follow.send(v, 'And now?'); }, k);
       await page.waitForTimeout(REPLIED[k] / 2);

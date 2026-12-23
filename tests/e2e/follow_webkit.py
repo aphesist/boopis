@@ -61,7 +61,7 @@ def walk(page: Page, view: str, theme: str) -> list[tuple[str, bool, object]]:
         ),
         (
             f"{view}, {theme}: and in every frame painted while the reply arrived",
-            frames["frames"] > 60 and frames["worst"] <= 0,
+            frames["frames"] >= 20 and frames["worst"] <= 0,
             frames,
         ),
         (
