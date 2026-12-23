@@ -24,6 +24,6 @@ What to check when a part changes:
 - `scripts/structure-red.json`, `scripts/q1-red.json`, `scripts/comments-red.json`, `apps/desktop/ui/src/guards/red.json`: a count that went up is Important. CI compares the code with the list and cannot see the list being raised.
 - `.github/`, `.claude/`, `.githooks/`, `scripts/check*`: a check that was removed, skipped or made non-blocking is Important unless the commit says why.
 
-Skip lockfiles, `_vendor/`, `vendor/`, `legacy/`, `*.generated.*`, `bindings.ts`, `hx/types.py`, lab goldens, and anything CI already checks (formatting, types, file length, dead code, copied data).
+Skip lockfiles, `_vendor/`, `vendor/`, `*.generated.*`, `bindings.ts`, `hx/types.py`, lab goldens, and anything CI already checks (formatting, types, file length, dead code, copied data).
 
 Style and naming are a Nit. Report five of those at most.

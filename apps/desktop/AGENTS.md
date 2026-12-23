@@ -12,8 +12,9 @@ The owner designs the UI. An earlier build made from written specs passed every 
 like his boards, so the order is fixed.
 
 1. **What decides**, highest first: the owner's latest words; his recorded decisions (`docs/design/v7/DECISIONS.md`, and
-   `docs/refactor/OWNER.md` word for word); the latest approved board; the kit; the written spec; what v6 did. `design/v6/` is
-   read-only: it still holds the rule ids the lab cites, and it no longer says how a screen looks.
+   `docs/refactor/OWNER.md` word for word); the latest approved board; the kit; the written spec. The v6 design system was
+   retired on 23 December and its folder is gone: a rule id that cites it (`R-...`) means what its check in
+   `ui/tests/lab/rules.mjs` does, and nothing more.
 2. **Find the reference before you write code.** `docs/design/v7/COVERAGE.md` has one row per screen and state and names its board
    or decision. Several boards were replaced by later ones; its header says which wins. The board sources are in
    `docs/design/v7/boards/`. The approved images are on another branch:
