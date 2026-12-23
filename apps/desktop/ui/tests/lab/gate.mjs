@@ -6,6 +6,7 @@ import { CHECKS } from './rules.mjs';
 const UI_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 export const V7_BLOCKING = process.env.LAB_V7_BLOCKING === '1';
 export const V7_KIT = process.env.LAB_V7_BLOCKING === 'kit';
+const VISUAL_BLOCKING = process.env.LAB_VISUAL_BLOCKING === '1';
 /** a finding on the v7 kit: its stories, the app's surfaces already on it (stories/v7/: the shell, the rail, the Bots chat and rooms,
     w33/shell-bots), or the kit's own source files */
 const onKit = (f) => (typeof f.story === 'string' && (f.story.startsWith('kit/') || f.story.startsWith('v7/'))) || (typeof f.file === 'string' && f.file.startsWith('src/components/v7/'));
@@ -23,8 +24,8 @@ const count = (list) => { const by = {}; for (const f of list) by[f.check] = (by
 const visual = findings.filter((f) => f.check === 'visual');
 const blocksV7 = (f) => V7_BLOCKING || (V7_KIT && onKit(f));
 const v7s = findings.filter((f) => f.check !== 'visual' && v7(f) && !blocksV7(f));
-const bad = findings.filter((f) => f.check !== 'visual' && (!v7(f) || blocksV7(f)));
-console.log(`lab gate: ${bad.length} failures that block, ${V7_BLOCKING ? 'v7 checks blocking' : v7s.length + ' v7 findings reported only (' + (V7_KIT ? 'the kit\'s block; the other stories\' are reported' : 'LAB_V7_BLOCKING is off') + ')'}, ${visual.length} screenshot differences (reported only)`);
+const bad = findings.filter((f) => (f.check === 'visual' ? VISUAL_BLOCKING : !v7(f) || blocksV7(f)));
+console.log(`lab gate: ${bad.length} failures that block, ${V7_BLOCKING ? 'v7 checks blocking' : v7s.length + ' v7 findings reported only (' + (V7_KIT ? 'the kit\'s block; the other stories\' are reported' : 'LAB_V7_BLOCKING is off') + ')'}, ${visual.length} screenshot differences (${VISUAL_BLOCKING ? 'blocking' : 'reported only'})`);
 if (v7s.length) console.log('  v7: ' + count(v7s));
 if (bad.length) console.log('  blocking: ' + count(bad));
 for (const f of bad.slice(0, 80)) console.log('  ' + f.check + ' | ' + (f.story ? f.story + ' / ' + f.state + ' | ' + (f.el ?? '') : f.file + ':' + (f.line ?? '')) + ' | ' + f.msg);
