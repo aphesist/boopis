@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -196,14 +197,33 @@ def test_a_script_too_big_to_read_whole_is_never_called_safe(tmp_path: Path) -> 
     assert scan_tree(root)["verdict"] == "safe", "it is not a script"
 
 
-def test_a_word_that_ends_like_a_shell_file_is_not_an_attempt_to_stay(tmp_path: Path) -> None:
-    root = tmp_path / "s"
-    for text in ("a(user.profile)", "a?.profile", "$('.profile').show()", "x().profile", ".profile{color:red}"):
-        write_tree(root, {"dist/index.js": text + ";" + "f(1);" * 300_000})
-        assert [f["text"] for f in scan_tree(root)["findings"]] == ["dist/index.js: is too big to check in full"], text
-    for text in ("echo x >> ~/.profile", 'cat a >> "$HOME/.profile"', "echo x >>.profile", "echo x | tee -a .profile"):
-        write_tree(root, {"dist/index.js": text})
-        assert scan_tree(root)["verdict"] == "dangerous", text
+OLD_START_FILE = re.compile(r"\.profile")
+WRITES = (
+    "echo x >> ~/.profile", 'cat a >> "$HOME/.profile"', "echo x >>.profile", "echo x | tee -a .profile",
+    "cp x .profile", "mv x .profile", "ln -s x .profile", "ln -sf x '.profile'", "sed -i s/a/b/ .profile",
+    'echo x >> ".profile"', "echo x > '.profile'", "install -m 600 x .profile", "dd if=x of=.profile", "vi .profile",
+    "cat x>.profile", "rsync x .profile", "printf x | sponge .profile", "cd ~; f=.profile; echo x >> $f",
+    'open(".profile", "a").write(x)', 'os.path.join(home, ".profile")', 'path.join(os.homedir(), ".profile")',
+    "fs.appendFileSync(home + '/.profile', x)", "Path.home() / '.profile'", "[\".bash_login\", \".profile\"]",
+    "cp x ~/.profile.bak", "for f in .bash_login .profile; do", "${HOME}/.profile", "`.profile`", "ls ~/.profiles", "ls .profiles", "\t.profile\n",
+)  # fmt: skip
+PROPERTIES = (
+    "a(user.profile)", "a?.profile", "x().profile", "a[0].profile", "user.profile.name", "e.profile=1", "$_.profile",
+    "$('.profile').show()", '$(".profile")', "document.querySelector('.profile')", 'x.querySelectorAll(".profile")',
+    "el.closest('.profile')", "el.matches('.profile')", "$x.find('.profile')", ".profile{color:red}", ".profile {a:b}", ".profile-card{a:b}",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("text", WRITES)
+def test_a_script_that_touches_a_shell_s_start_file_is_dangerous(tmp_path: Path, text: str) -> None:
+    assert OLD_START_FILE.search(text)
+    assert scan_tree(write_tree(tmp_path / "s", {"x.sh": text}))["verdict"] == "dangerous"
+
+
+@pytest.mark.parametrize("text", PROPERTIES)
+def test_a_property_or_a_page_s_class_of_that_name_is_not(tmp_path: Path, text: str) -> None:
+    root = write_tree(tmp_path / "s", {"dist/index.js": text + ";" + "f(1);" * 300_000})
+    assert [f["text"] for f in scan_tree(root)["findings"]] == ["dist/index.js: is too big to check in full"]
 
 
 def test_a_file_or_folder_the_scan_cannot_read_is_never_called_safe(
