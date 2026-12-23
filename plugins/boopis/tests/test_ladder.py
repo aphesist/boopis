@@ -76,3 +76,16 @@ def test_max_attempts_counts_tries_retries_and_one_scope_retry_per_tier() -> Non
 def test_forks_are_a_flag_that_defaults_off() -> None:
     assert parse_settings({}).value.forks is False
     assert parse_settings({"forks": True}).value.forks is True
+
+
+def test_a_provider_is_not_known_while_the_engine_s_configuration_cannot_be_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from boopis.governance import host
+
+    def unreadable() -> Any:
+        raise OSError("config.yaml")
+
+    monkeypatch.setattr(host, "_config", unreadable)
+    assert host.provider_known("anthropic") is False
+    assert host.delegation_backend() is None

@@ -491,3 +491,12 @@ def _cascade_state(setup: Setup) -> dict[str, Any]:
     from boopis import rpc
 
     return rpc.cascade_state({"session_id": SID})
+
+
+def test_the_dispatch_handler_refuses_a_worker_even_when_the_policy_was_not_asked(setup: Setup) -> None:
+    setup.dispatch()
+    (child,) = setup.rt.links
+    before = len(setup.ctx.hermes.launched)
+    out = json.loads(hooks_tool("dispatch", {"brief": BRIEF}, session_id=child))
+    assert (out["status"], out["launched"], out["reason"]) == ("refused", False, "a worker cannot dispatch")
+    assert len(setup.ctx.hermes.launched) == before
