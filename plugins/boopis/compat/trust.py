@@ -4,6 +4,7 @@ import hashlib
 import os
 import re
 import shlex
+import stat
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,13 +59,17 @@ class UncheckableScript(Exception):
     pass
 
 
+def _open_without_waiting(path: str, flags: int) -> int:
+    return os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
+
+
 def _script_hash(path: Path) -> str:
     cap = int(limit("hook_script_max_bytes"))
     digest, seen = hashlib.sha256(), 0
     try:
-        if not path.is_file():
-            raise UncheckableScript(f"{path.name} cannot be read to check it for changes")
-        with path.open("rb", buffering=0) as f:
+        with open(path, "rb", buffering=0, opener=_open_without_waiting) as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+                raise UncheckableScript(f"{path.name} cannot be read to check it for changes")
             while chunk := f.read(_CHUNK_BYTES):
                 seen += len(chunk)
                 if seen > cap:

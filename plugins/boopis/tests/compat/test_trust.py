@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from boopis.compat.trust import (
     KIND_HOOKS,
     KIND_MCP,
     KIND_PERMISSIONS,
+    UncheckableScript,
     hook_item,
     injection_item,
     injections,
@@ -154,14 +156,14 @@ def test_a_script_that_cannot_be_read_is_refused_and_cannot_be_approved(
     env: Any, write: Write, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     script = script_hook(write, "echo one\n")
-    real_open = Path.open
+    real_open = os.open
 
-    def closed(self: Path, *args: Any, **kwargs: Any) -> Any:
-        if self.name == script.name:
+    def closed(path: Any, *args: Any, **kwargs: Any) -> int:
+        if Path(os.fsdecode(path)).name == script.name:
             raise PermissionError(13, "Permission denied")
-        return real_open(self, *args, **kwargs)
+        return real_open(path, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "open", closed)
+    monkeypatch.setattr(os, "open", closed)
     assert states_of(env) == [("invalid", "big.sh cannot be read to check it for changes")]
     assert approve_all(env) == 0
 
@@ -172,6 +174,28 @@ def test_a_script_that_is_a_pipe_is_refused(env: Any, write: Write) -> None:
     script.unlink()
     os.mkfifo(script)
     assert states_of(env) == [("invalid", "big.sh cannot be read to check it for changes")]
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+def test_a_script_swapped_for_a_pipe_after_it_was_looked_at_does_not_hold_the_check(
+    project: Path, write: Write, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = write("hooks/a.sh", "echo one\n")
+    script.unlink()
+    os.mkfifo(script)
+    monkeypatch.setattr(Path, "is_file", lambda _self: True)
+    said: list[str] = []
+
+    def check() -> None:
+        try:
+            script_files("sh hooks/a.sh", None, project)
+        except UncheckableScript as exc:
+            said.append(str(exc))
+
+    worker = threading.Thread(target=check, daemon=True)
+    worker.start()
+    worker.join(5)
+    assert said == ["a.sh cannot be read to check it for changes"]
 
 
 def test_injection_item_hashes_only_the_injected_commands() -> None:
