@@ -41,6 +41,9 @@ _INSTRUCTIONS = (
 )
 _PROMPT = Path(__file__).resolve().parent.parent / "policy" / "reviewer.md"
 
+SCRIPT_KEYS = ("command", "cmd", "code", "script")
+_MAX_DEPTH = 6
+
 LlmCall = Callable[..., Any]
 Redact = Callable[[str], str]
 
@@ -103,7 +106,7 @@ def _one_line(text: str) -> str:
 def _cut(value: Any, limit: int, depth: int = 0) -> Any:
     if isinstance(value, str):
         return value if len(value) <= limit else value[:limit] + f"…[cut {len(value) - limit} characters]"
-    if depth > 6:
+    if depth > _MAX_DEPTH:
         return "[cut: nested too deep]"
     if isinstance(value, Mapping):
         return {str(k): _cut(v, limit, depth + 1) for k, v in cast("Mapping[Any, Any]", value).items()}
@@ -112,6 +115,23 @@ def _cut(value: Any, limit: int, depth: int = 0) -> Any:
     if value is None or isinstance(value, bool | int | float):
         return value
     return str(value)
+
+
+def script_is_cut(args: Mapping[str, Any], body: str, limits: Mapping[str, Any]) -> bool:
+    longest, held = int(limits["max_string"]), False
+    queue: list[tuple[str, Any, int]] = [("", args, 0)]
+    while queue:
+        key, value, depth = queue.pop()
+        if isinstance(value, Mapping):
+            queue += [(str(k), v, depth + 1) for k, v in cast("Mapping[Any, Any]", value).items()]
+        elif isinstance(value, str):
+            if key in SCRIPT_KEYS and value:
+                held = True
+                if len(value) > longest or depth > _MAX_DEPTH + 1:
+                    return True
+        elif isinstance(value, Sequence) and not isinstance(value, bytes | bytearray):
+            queue += [(key, v, depth + 1) for v in cast("Sequence[Any]", value)]
+    return held and len(body) > int(limits["max_action"])
 
 
 def canonical_action(tool: str, args: Mapping[str, Any], tables: Tables, redact: Redact) -> str:
@@ -124,6 +144,8 @@ def canonical_action(tool: str, args: Mapping[str, Any], tables: Tables, redact:
         default=str,
     )
     body = redact(body)
+    if script_is_cut(args, body, limits):
+        raise ReviewerFailure("the command is too long for it to read in full")
     cap = int(limits["max_action"])
     return body if len(body) <= cap else body[:cap] + f"…[cut {len(body) - cap} characters]"
 

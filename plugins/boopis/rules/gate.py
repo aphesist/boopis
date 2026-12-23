@@ -18,6 +18,7 @@ from .reviewer import Asked, LlmCall, Redact, Review, ReviewerFailure, Verdicts,
 from .store import Rule, RulesDoc
 
 ROW_PREFIX = "row."
+_SHOWN = 2000
 _log = get_logger("rules")
 _LQ, _RQ = "“", "”"
 
@@ -249,7 +250,8 @@ def action_line(call: ToolCall) -> str:
             line = " ".join(value.split())
             if key == "url":
                 line = line.split("?", 1)[0]
-            return _plain(line[:2000])
+            left = len(line) - _SHOWN
+            return _plain(line[:_SHOWN]) + (f"… ({left:,} more characters)" if left > 0 else "")
     return call.tool
 
 

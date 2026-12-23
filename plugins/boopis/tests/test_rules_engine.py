@@ -222,6 +222,52 @@ def test_two_long_actions_that_differ_only_past_the_cut_are_judged_apart() -> No
 
 
 @pytest.mark.parametrize(
+    ("tool", "args"),
+    [
+        ("terminal", {"command": "echo " + "x" * 4000 + "; rm -r /srv/aa"}),
+        ("execute_code", {"code": "x = 1\n" * 800 + "wipe()"}),
+        ("mcp__box__run", {"calls": [{"cmd": "echo " + "x" * 4000 + "; wipe"}]}),
+        ("mcp__box__run", {"a": ["y" * 3900] * 4, "script": "wipe"}),
+        ("mcp__box__run", {"a": [[[[[[[{"script": "wipe"}]]]]]]]}),
+    ],
+)
+def test_a_command_the_reviewer_would_see_cut_is_held_for_the_owner(tool: str, args: dict[str, Any]) -> None:
+    rule = {**OWNER_RULE, "kinds": ["commands", "code", "connector_write"]}
+    llm = FakeLlm()
+    d = judge(tool, args, rules=doc(rule, defaults=False), llm=llm)
+    assert (d.kind, d.reason) == ("approve", "review_held"), d
+    assert "The reviewer could not check this (the command is too long for it to read in full)." in d.message
+    assert llm.calls == []
+
+
+def test_a_command_that_is_held_says_how_much_of_it_the_card_leaves_out() -> None:
+    d = judge("terminal", {"command": "make " + "x" * 4995}, rules=doc(OWNER_RULE | {"kinds": ["commands"]}))
+    line = d.message.split("\n")[1]
+    assert line.startswith("make xxx") and line.endswith("x… (3,000 more characters)")
+
+
+def test_a_command_the_reviewer_sees_whole_and_a_long_file_are_judged() -> None:
+    llm = FakeLlm()
+    rules = doc({**OWNER_RULE, "kinds": ["commands", "connector_write"]}, defaults=False)
+    assert judge("terminal", {"command": "make " + "x" * 3995}, rules=rules, llm=llm).kind == "allow"
+    assert judge("mcp__box__put", {"body": "x" * 50_000}, rules=rules, llm=llm).kind == "allow"
+    assert len(llm.calls) == 2
+
+
+def test_a_scheduled_run_s_cut_command_is_refused_and_kept_for_the_owner() -> None:
+    kept: list[str] = []
+    d = judge(
+        "terminal",
+        {"command": "make " + "x" * 5000},
+        rules=doc({**OWNER_RULE, "kinds": ["commands"]}, defaults=False),
+        llm=FakeLlm(),
+        origin=TurnOrigin("cron"),
+        park=lambda call, session, rules, held: kept.append(held),
+    )
+    assert d.kind == "block" and "too long for it to read in full" in d.message and len(kept) == 1
+
+
+@pytest.mark.parametrize(
     "fake",
     [
         FakeLlm(reply={"verdicts": []}),

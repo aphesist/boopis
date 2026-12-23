@@ -12,12 +12,12 @@ from ..policy.rules import ResolvedPath, in_workspace, path_spec_matches, paths_
 from ..policy.tiers import MCP_PREFIX, matches, simple_commands, token_commands
 from ..policy.types import SessionPolicy, ToolCall
 from .data import Pattern, Tables
+from .reviewer import SCRIPT_KEYS
 
 _TOKENS = re.compile(r"[\s;|&()`<>{}'\",=]+")
 _MAX_TOKENS = 400
 _BROAD = ("/", "~", "$HOME", "${HOME}", "*", ".", "..", "/*", "~/*")
 _DELETERS = ("rm", "rmdir", "shred", "unlink", "truncate")
-_SCRIPT_KEYS = ("command", "cmd", "code", "script")
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,7 +82,7 @@ def read_call(call: ToolCall, session: SessionPolicy, defaults: Defaults, tables
                     paths.append(r)
                     if call.tool in defaults.write_tools:
                         written.append(r)
-    script = next((v for k in _SCRIPT_KEYS if isinstance(v := call.args.get(k), str)), None)
+    script = next((v for k in SCRIPT_KEYS if isinstance(v := call.args.get(k), str)), None)
     if script is not None:
         text = script
         if call.tool in defaults.shell_tools:
