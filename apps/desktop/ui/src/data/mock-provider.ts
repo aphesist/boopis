@@ -439,7 +439,7 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
   if (opts.fixtures?.includes('fresh')) run.set({ ...run.get(), title: '', model: '', step: 0, escalated: 0, elapsed: 0, cost: null, cap: null, tokens: '', trips: 0 });
   if (simulate) {
     let ticking = 0;
-    const tick = (): void => { const r = run.get(); if (!document.hidden) run.set({ ...r, elapsed: r.elapsed + 1, cost: Math.min(r.cap ?? 0, (r.cost ?? 0) + 0.0004) }); };
+    const tick = (): void => { if (typeof document === 'undefined') { clearInterval(ticking); return; } const r = run.get(); if (!document.hidden) run.set({ ...r, elapsed: r.elapsed + 1, cost: Math.min(r.cap ?? 0, (r.cost ?? 0) + 0.0004) }); };
     const follow = (r: RunSnapshot): void => {
       if (r.stopped || r.title === '') { window.clearInterval(ticking); ticking = 0; } else if (!ticking) ticking = window.setInterval(tick, 1000);
     };
