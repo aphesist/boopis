@@ -100,7 +100,7 @@ def start_driver(port: int, env: dict[str, str], log: Path) -> tuple[subprocess.
 
 
 def stop(p: subprocess.Popen | None) -> None:
-    if p is None or p.poll() is not None:
+    if p is None or p.poll() is not None or p.pid <= 1:
         return
     try:
         os.killpg(p.pid, 15)

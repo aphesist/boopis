@@ -1,0 +1,100 @@
+diff --git a/apps/shared/data/claude-models.json b/apps/shared/data/claude-models.json
+index 97b6311b..31110b8a 100644
+--- a/apps/shared/data/claude-models.json
++++ b/apps/shared/data/claude-models.json
+@@ -4,11 +4,11 @@
+     "api_key_default": "The one tier of the ladder an Anthropic API key gets when none is saved. The model is a non-heavy frontier model of frontier-models.json.",
+     "aliases": "The Claude subscription's short names, cheapest first. `claude_code` is the oldest Claude Code that serves the alias and `lowest` the model it gets there. `newest`, when present, is {name, model, claude_code}: the model the alias is in frontier-models.json and the oldest Claude Code that serves that one. An older Claude Code runs an earlier model, and the Claude card says so."
+   },
+-  "api_key_default": { "tier": "opus", "model": "claude-opus-5-5" },
++  "api_key_default": { "tier": "opus", "model": "claude-opus-5-6" },
+   "aliases": [
+     { "alias": "haiku", "claude_code": "2.1.293", "lowest": "claude-haiku-5-5" },
+-    { "alias": "sonnet", "claude_code": "2.1.284", "lowest": "claude-sonnet-5-5" },
+-    { "alias": "opus", "claude_code": "2.1.280", "lowest": "claude-opus-5-5" },
++    { "alias": "sonnet", "claude_code": "2.1.284", "lowest": "claude-sonnet-5-5", "newest": { "name": "Claude Sonnet 5.6", "model": "claude-sonnet-5-6", "claude_code": "2.1.354" } },
++    { "alias": "opus", "claude_code": "2.1.280", "lowest": "claude-opus-5-5", "newest": { "name": "Claude Opus 5.6", "model": "claude-opus-5-6", "claude_code": "2.1.354" } },
+     { "alias": "fable", "claude_code": "2.1.321", "lowest": "claude-fable-5-2" }
+   ]
+ }
+diff --git a/apps/shared/data/frontier-models.json b/apps/shared/data/frontier-models.json
+index 55d4c763..c9b4f912 100644
+--- a/apps/shared/data/frontier-models.json
++++ b/apps/shared/data/frontier-models.json
+@@ -15,9 +15,9 @@
+   "ignorable_suffixes": ["minimal", "low", "medium", "high", "xhigh", "max"],
+   "aliases": {
+     "claude-subscription-directsdk-experimental": {
+-      "opus": "claude-opus-5-5",
++      "opus": "claude-opus-5-6",
+       "fable": "claude-fable-5-2",
+-      "sonnet": "claude-sonnet-5-5",
++      "sonnet": "claude-sonnet-5-6",
+       "haiku": "claude-haiku-5-5"
+     }
+   },
+diff --git a/apps/shared/data/model-names.json b/apps/shared/data/model-names.json
+index b89cae0c..46bf1708 100644
+--- a/apps/shared/data/model-names.json
++++ b/apps/shared/data/model-names.json
+@@ -3,8 +3,8 @@
+   "aliases": {
+     "about": "Short names the Claude subscription provider accepts and the ladder uses (the Claude subscription plugin, claude-subscription-directsdk, model_catalog.py ALIASES at commit 6313fad5ddf2c060e7b16782f4860c0d5cdbfcac). An alias floats to the newest model of its tier, so it is named by its tier only; the pinned id it points at today is `pinned`, used to fold the same model listed twice into one row.",
+     "haiku": { "name": "Claude Haiku", "pinned": "claude-haiku-5-5" },
+-    "sonnet": { "name": "Claude Sonnet", "pinned": "claude-sonnet-5-5" },
+-    "opus": { "name": "Claude Opus", "pinned": "claude-opus-5-5" },
++    "sonnet": { "name": "Claude Sonnet", "pinned": "claude-sonnet-5-6" },
++    "opus": { "name": "Claude Opus", "pinned": "claude-opus-5-6" },
+     "fable": { "name": "Claude Fable", "pinned": "claude-fable-5-2" }
+   },
+   "families": [
+diff --git a/plugins/boopis/data/claude-models.json b/plugins/boopis/data/claude-models.json
+index 97b6311b..31110b8a 100644
+--- a/plugins/boopis/data/claude-models.json
++++ b/plugins/boopis/data/claude-models.json
+@@ -4,11 +4,11 @@
+     "api_key_default": "The one tier of the ladder an Anthropic API key gets when none is saved. The model is a non-heavy frontier model of frontier-models.json.",
+     "aliases": "The Claude subscription's short names, cheapest first. `claude_code` is the oldest Claude Code that serves the alias and `lowest` the model it gets there. `newest`, when present, is {name, model, claude_code}: the model the alias is in frontier-models.json and the oldest Claude Code that serves that one. An older Claude Code runs an earlier model, and the Claude card says so."
+   },
+-  "api_key_default": { "tier": "opus", "model": "claude-opus-5-5" },
++  "api_key_default": { "tier": "opus", "model": "claude-opus-5-6" },
+   "aliases": [
+     { "alias": "haiku", "claude_code": "2.1.293", "lowest": "claude-haiku-5-5" },
+-    { "alias": "sonnet", "claude_code": "2.1.284", "lowest": "claude-sonnet-5-5" },
+-    { "alias": "opus", "claude_code": "2.1.280", "lowest": "claude-opus-5-5" },
++    { "alias": "sonnet", "claude_code": "2.1.284", "lowest": "claude-sonnet-5-5", "newest": { "name": "Claude Sonnet 5.6", "model": "claude-sonnet-5-6", "claude_code": "2.1.354" } },
++    { "alias": "opus", "claude_code": "2.1.280", "lowest": "claude-opus-5-5", "newest": { "name": "Claude Opus 5.6", "model": "claude-opus-5-6", "claude_code": "2.1.354" } },
+     { "alias": "fable", "claude_code": "2.1.321", "lowest": "claude-fable-5-2" }
+   ]
+ }
+diff --git a/plugins/boopis/data/frontier-models.json b/plugins/boopis/data/frontier-models.json
+index 55d4c763..c9b4f912 100644
+--- a/plugins/boopis/data/frontier-models.json
++++ b/plugins/boopis/data/frontier-models.json
+@@ -15,9 +15,9 @@
+   "ignorable_suffixes": ["minimal", "low", "medium", "high", "xhigh", "max"],
+   "aliases": {
+     "claude-subscription-directsdk-experimental": {
+-      "opus": "claude-opus-5-5",
++      "opus": "claude-opus-5-6",
+       "fable": "claude-fable-5-2",
+-      "sonnet": "claude-sonnet-5-5",
++      "sonnet": "claude-sonnet-5-6",
+       "haiku": "claude-haiku-5-5"
+     }
+   },
+diff --git a/plugins/boopis/data/model-names.json b/plugins/boopis/data/model-names.json
+index b89cae0c..46bf1708 100644
+--- a/plugins/boopis/data/model-names.json
++++ b/plugins/boopis/data/model-names.json
+@@ -3,8 +3,8 @@
+   "aliases": {
+     "about": "Short names the Claude subscription provider accepts and the ladder uses (the Claude subscription plugin, claude-subscription-directsdk, model_catalog.py ALIASES at commit 6313fad5ddf2c060e7b16782f4860c0d5cdbfcac). An alias floats to the newest model of its tier, so it is named by its tier only; the pinned id it points at today is `pinned`, used to fold the same model listed twice into one row.",
+     "haiku": { "name": "Claude Haiku", "pinned": "claude-haiku-5-5" },
+-    "sonnet": { "name": "Claude Sonnet", "pinned": "claude-sonnet-5-5" },
+-    "opus": { "name": "Claude Opus", "pinned": "claude-opus-5-5" },
++    "sonnet": { "name": "Claude Sonnet", "pinned": "claude-sonnet-5-6" },
++    "opus": { "name": "Claude Opus", "pinned": "claude-opus-5-6" },
+     "fable": { "name": "Claude Fable", "pinned": "claude-fable-5-2" }
+   },
+   "families": [
