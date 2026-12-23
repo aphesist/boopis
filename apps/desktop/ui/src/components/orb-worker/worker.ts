@@ -6,7 +6,7 @@ import vendorUrl from '../../../vendor/orb-avatar.min.js?url';
 import { installShim, orbClass, provideCanvas, setDpr, setMedia, ShimElement } from './shim';
 import { restingClock } from './clock';
 import type { RestingClock } from './clock';
-import { holdOutsideDock, installOrbRuntime, orbAtRest, releaseOutsideDock } from '../orb-runtime';
+import { holdOutsideDock, installOrbRuntime, restsUntil, releaseOutsideDock } from '../orb-runtime';
 import { definePose } from '../orb-pose';
 import { defineStates } from '../orb-states';
 import type { FromWorker, OrbStaticData, RectLike, StyleSnap, ToWorker } from './protocol';
@@ -56,7 +56,13 @@ function startClock(): void {
   const native = g.requestAnimationFrame.bind(globalThis);
   clock = restingClock({
     native, now: () => performance.now(), hidden: () => hidden, drawn: tellLevel,
-    atRest: () => { const now = performance.now() / 1000; for (const el of orbs.values()) if (el.isConnected && !orbAtRest(el as unknown as Element, now)) return false; return true; }
+    later: (fn, ms) => setTimeout(fn, ms) as unknown as number, forget: (id) => clearTimeout(id),
+    restFor: () => {
+      const now = performance.now() / 1000;
+      let until = Infinity;
+      for (const el of orbs.values()) if (el.isConnected) { until = Math.min(until, restsUntil(el as unknown as Element, now)); if (until <= now) return 0; }
+      return (until - now) * 1000;
+    }
   });
   g.requestAnimationFrame = clock.ask;
 }

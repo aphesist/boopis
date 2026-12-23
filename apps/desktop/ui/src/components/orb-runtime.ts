@@ -50,6 +50,8 @@ interface OrbInternals extends HTMLElement {
   _dblBlinkAt?: number;
   _spinAt?: number;
   _pokeAt?: number;
+  _held?: number;
+  _nextBlink?: number;
   _alive?: boolean;
   _restOn?: boolean;
   _hwT0?: number;
@@ -74,13 +76,18 @@ function ambient(o: OrbInternals, now: number): boolean {
 const SPRINGS = ['_vey', '_vep', '_ver', '_vhy', '_vhp', '_vbr'] as const;
 const HOME_S = 0.5;
 const SPIN_S = 1.1;
-export function orbAtRest(el: Element, now: number): boolean {
+const HELD_FRAMES = 12;
+export function restsUntil(el: Element, now: number): number {
   const o = el as OrbInternals;
-  if (o._visible === false || o._static || !o._cw) return true;
-  if (o.getAttribute('reaction') !== REST_REACTION || o._restOn !== true || o._alive !== false || o._lfrom || o._fAmp !== 0) return false;
-  if (o._sig == null || o._target || o._override || o._customSeq || o._tp !== 1 || o._btp !== 1 || energy(o._jx, 1) + energy(o._jv, 1) > 0) return false;
-  if (now - Math.max(o._hwT0 ?? Infinity, o._pokeAt ?? Infinity) < HOME_S || now - (o._spinAt ?? Infinity) < SPIN_S) return false;
-  return SPRINGS.every((k) => o[k] === 0);
+  if (o._visible === false || o._static || !o._cw) return Infinity;
+  const posed = o.getAttribute('reaction') === REST_REACTION && o._restOn === true;
+  if (!posed && !(o.getAttribute('mode') === 'fixed' && (o._held ?? 0) >= HELD_FRAMES)) return 0;
+  if (o._alive !== false || o._lfrom || o._fAmp !== 0) return 0;
+  if (o._sig == null || o._target || o._override || o._customSeq || o._tp !== 1 || o._btp !== 1 || energy(o._jx, 1) + energy(o._jv, 1) > 0) return 0;
+  if (now - Math.max(o._hwT0 ?? Infinity, o._pokeAt ?? Infinity) < HOME_S || now - (o._spinAt ?? Infinity) < SPIN_S) return 0;
+  if (!SPRINGS.every((k) => o[k] === 0)) return 0;
+  if (posed) return Infinity;
+  return o._dblBlinkAt && o._dblBlinkAt > 0 ? Math.min(o._dblBlinkAt, o._nextBlink ?? 0) : o._nextBlink ?? 0;
 }
 const phases = new WeakMap<Element, number>();
 /** the dock's orbs are one group and every other orb another: each group repaints its own box on its own frames */
@@ -195,7 +202,9 @@ export function installOrbRuntime(): boolean {
       }
       if (this._owed) { dt = Math.min(0.08, dt + this._owed); this._owed = 0; }
     }
+    const sig = this._sig;
     update.call(this, dt, now);
+    this._held = sig && this._sig === sig ? (this._held ?? 0) + 1 : 0;
   };
   installed = true;
   return true;

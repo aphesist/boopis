@@ -30,7 +30,7 @@ describe('the orb runtime patch', () => {
     expect(src).toMatch(/_resized\([a-z]\)\{[^}]*this\._fit\(\)/);
     expect(src).toContain('_update(');
     expect(src).toContain('customElements.define("orb-avatar"');
-    for (const f of ['_sig', '_slot', '_target', '_override', '_customSeq', '_tp', '_btp', '_jx', '_jv', '_blinkAt', '_dblBlinkAt', '_spinAt', '_pokeAt', '_alive', '_restOn', '_hwT0', '_lfrom', '_fAmp', '_vey', '_vep', '_ver', '_vhy', '_vhp', '_vbr']) expect(src, f).toContain('this.' + f + '=');
+    for (const f of ['_sig', '_slot', '_target', '_override', '_customSeq', '_tp', '_btp', '_jx', '_jv', '_blinkAt', '_dblBlinkAt', '_spinAt', '_pokeAt', '_nextBlink', '_alive', '_restOn', '_hwT0', '_lfrom', '_fAmp', '_vey', '_vep', '_ver', '_vhy', '_vhp', '_vbr']) expect(src, f).toContain('this.' + f + '=');
     expect(src).toMatch(/[A-Za-z$_]{1,3}\+t\._slot&1/);   /* the ladder's own frame skip, keyed on the slot (its counter is renamed by each build) */
   });
 
