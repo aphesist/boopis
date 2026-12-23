@@ -776,7 +776,7 @@
   "apps/desktop/ui/src/data/mentions.ts": 16,
   "apps/desktop/ui/src/data/mock-data.ts": 25,
   "apps/desktop/ui/src/data/mock-groups.ts": 9,
-  "apps/desktop/ui/src/data/mock-provider.ts": 39,
+  "apps/desktop/ui/src/data/mock-provider.ts": 38,
   "apps/desktop/ui/src/data/mock-store.ts": 19,
   "apps/desktop/ui/src/data/mods-model.test.ts": 2,
   "apps/desktop/ui/src/data/mods-model.ts": 17,

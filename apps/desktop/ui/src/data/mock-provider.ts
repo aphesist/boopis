@@ -429,7 +429,6 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
     can: { signin: true, upload: true, folder: false }, pickerItems: () => [], pickFolder: () => Promise.resolve(null)
   };
 
-  /* ───────── the dock's run (it ticks once a second while running) ───────── */
   const ladder = M.GOVERNANCE.ladder;
   const run = store<RunSnapshot>({
     title: M.RUN_SEED.title, model: ladder[M.GOVERNANCE.current]?.[0] ?? 'sonnet 5.5', step: M.RUN_SEED.step, escalated: M.RUN_SEED.escalated, elapsed: M.RUN_SEED.elapsed,
@@ -440,14 +439,9 @@ export function createMockProvider(opts: MockOptions = {}): DataProvider {
   if (opts.fixtures?.includes('fresh')) run.set({ ...run.get(), title: '', model: '', step: 0, escalated: 0, elapsed: 0, cost: null, cap: null, tokens: '', trips: 0 });
   if (simulate) {
     let ticking = 0;
-    const tick = (): void => {
-      const r = run.get();
-      if (!document.hidden) run.set({ ...r, elapsed: r.elapsed + 1, cost: Math.min(r.cap ?? 0, (r.cost ?? 0) + 0.0004) });
-    };
+    const tick = (): void => { const r = run.get(); if (!document.hidden) run.set({ ...r, elapsed: r.elapsed + 1, cost: Math.min(r.cap ?? 0, (r.cost ?? 0) + 0.0004) }); };
     const follow = (r: RunSnapshot): void => {
-      const live = !r.stopped && r.title !== '';
-      if (live && !ticking) ticking = window.setInterval(tick, 1000);
-      else if (!live && ticking) { window.clearInterval(ticking); ticking = 0; }
+      if (r.stopped || r.title === '') { window.clearInterval(ticking); ticking = 0; } else if (!ticking) ticking = window.setInterval(tick, 1000);
     };
     run.subscribe(follow); follow(run.get());
   }

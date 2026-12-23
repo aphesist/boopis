@@ -36,7 +36,7 @@ function calm(o: LogoInternals, sec: number): boolean {
   return sec - o._blinkAt >= BLINK_S;
 }
 
-export function restFor(o: LogoInternals, now: number, moved: number, since: number, dpr: number): number {
+function restFor(o: LogoInternals, now: number, moved: number, since: number, dpr: number): number {
   if (!calm(o, now / 1000)) return 0;
   let ms = Math.min(LONGEST_MS, 2 * since);
   if (moved > 0) ms = Math.min(ms, (STEP_PX * since) / (moved * (o._em / 1000) * dpr));
