@@ -1,11 +1,4 @@
 //! The install plan: what the review card shows, and the hash the install must name (`docs/STORE.md` 5.5 and 6).
-//!
-//! The hash is the SHA-256 of the plan's canonical JSON: every object's keys sorted, no whitespace, UTF-8, and `plan_hash` and
-//! `sessions_open` left out. It is written here by hand (not by whatever order a serializer happens to use) so it cannot change
-//! with a dependency's features; the fixture's plans (`store.fixtures.json`) and the plugin's `plugin_hash` follow the same rule.
-//!
-//! A plan is made from three halves: the catalogue's item, the staged bytes (their tree hash and the host's scan), and the
-//! layer's own plan (the connector flow's, or the plugin's [`PluginPlan`]). [`merge_plugin`] joins the plugin's half to the host's.
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -16,42 +9,7 @@ use super::types::{
     Tier, Warning, WarningLevel,
 };
 
-/// The JSON of `v` with every object's keys sorted and no whitespace.
-#[must_use]
-pub fn canonical(v: &Value) -> String {
-    fn go(v: &Value, out: &mut String) {
-        match v {
-            Value::Object(m) => {
-                let mut keys: Vec<&String> = m.keys().collect();
-                keys.sort();
-                out.push('{');
-                for (i, k) in keys.into_iter().enumerate() {
-                    if i > 0 {
-                        out.push(',');
-                    }
-                    out.push_str(&Value::String(k.clone()).to_string());
-                    out.push(':');
-                    go(&m[k], out);
-                }
-                out.push('}');
-            }
-            Value::Array(a) => {
-                out.push('[');
-                for (i, x) in a.iter().enumerate() {
-                    if i > 0 {
-                        out.push(',');
-                    }
-                    go(x, out);
-                }
-                out.push(']');
-            }
-            other => out.push_str(&other.to_string()),
-        }
-    }
-    let mut s = String::new();
-    go(v, &mut s);
-    s
-}
+pub use boopis_hostops::canonical;
 
 /// The plan's hash: `plan_hash` and `sessions_open` are not part of what the user agrees to.
 #[must_use]

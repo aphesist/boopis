@@ -60,8 +60,7 @@ impl std::fmt::Display for Refusal {
     }
 }
 
-/// The JSON of `v` with every object's keys sorted and no whitespace (contraprova's `canonical_json` rules, as
-/// `store::plan::canonical` in the host writes them).
+/// The JSON of `v` with every object's keys sorted and no whitespace (contraprova's `canonical_json` rules).
 #[must_use]
 pub fn canonical(v: &Value) -> String {
     fn go(v: &Value, out: &mut String) {
