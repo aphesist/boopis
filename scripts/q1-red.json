@@ -12,7 +12,6 @@
     "apps/desktop/ui/src/components/scroll-edges.ts": 1,
     "apps/desktop/ui/src/components/scroll.ts": 2,
     "apps/desktop/ui/src/components/select-entries.ts": 1,
-    "apps/desktop/ui/src/components/shape.ts": 3,
     "apps/desktop/ui/src/components/squircle-path.ts": 1,
     "apps/desktop/ui/src/components/squircle.ts": 6,
     "apps/desktop/ui/src/components/v7/composer/editing.ts": 2,
@@ -113,7 +112,6 @@
     "apps/desktop/ui/src/modules/shell/index.ts": 1,
     "apps/desktop/ui/src/modules/shell/window.ts": 1,
     "apps/desktop/ui/src/modules/store/model.ts": 4,
-    "apps/desktop/ui/src/styles/theme.ts": 10,
     "apps/desktop/ui/src/styles/v7-look.ts": 1
   },
   "knip-types": {
@@ -122,7 +120,6 @@
     "apps/desktop/ui/src/components/markdown.ts": 1,
     "apps/desktop/ui/src/components/orb.ts": 2,
     "apps/desktop/ui/src/components/scroll.ts": 1,
-    "apps/desktop/ui/src/components/shape.ts": 1,
     "apps/desktop/ui/src/components/squircle.ts": 3,
     "apps/desktop/ui/src/core/dom.ts": 1,
     "apps/desktop/ui/src/core/settings.ts": 2,
@@ -151,8 +148,7 @@
     "apps/desktop/ui/src/modules/chat/refs.ts": 1,
     "apps/desktop/ui/src/modules/onboarding/model.ts": 1,
     "apps/desktop/ui/src/modules/session/feedforward.ts": 1,
-    "apps/desktop/ui/src/modules/shell/keymap.ts": 1,
-    "apps/desktop/ui/src/styles/theme.ts": 5
+    "apps/desktop/ui/src/modules/shell/keymap.ts": 1
   },
   "machete": {
     "crates/hx-mods/Cargo.toml: tracing": 1,
