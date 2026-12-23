@@ -41,22 +41,24 @@ describe('the review card', () => {
     const spec = reviewSpec({ ...p, sessions_open: 2 });
     expect(spec.kind).toBe('connector');
     expect(spec.submit).toMatchObject({ hold: true });
-    expect(spec.contents?.some(([l, t]) => l === 'Plan hash' && t === p.plan_hash)).toBe(true);
+    expect(spec.review?.details).toContainEqual(['Plan hash', p.plan_hash]);
     expect(spec.effect).toContain('Takes effect in new sessions, not the 2 sessions running now.');
-    for (const c of p.consent) expect(spec.contents?.some(([, t]) => t === c.text)).toBe(true);
+    for (const c of p.consent) expect(spec.review?.allows).toContainEqual([c.text]);
+    expect(spec.review?.runs.map((r) => r.command)).toEqual(p.code_runs.map((r) => r.command));
+    expect(spec.review?.files.length).toBe(p.files_written.length);
     expect(JSON.stringify(spec)).not.toMatch(/hermes/i);
   });
   it('warns first and strongly for an engine plugin and for an item nobody reviewed', () => {
     const p = plan('engine-plugins:example-metrics');
-    const rows = reviewSpec(p).contents ?? [];
+    const rows = reviewSpec(p).review?.first ?? [];
     expect(rows[0]?.[0]).toBe('Read this first');
     expect(rows.some(([, t]) => /outside/i.test(t ?? ''))).toBe(true);
     const unreviewed = reviewSpec({ ...plan('boopis:firecrawl'), tier: 'not-reviewed', warnings: [{ code: 'unreviewed', level: 'strong', text: 'Nobody has reviewed this item.' }] });
-    expect(unreviewed.contents?.[0]).toEqual(['Read this first', 'Nobody has reviewed this item.']);
+    expect(unreviewed.review?.first[0]).toEqual(['Read this first', 'Nobody has reviewed this item.']);
   });
   it('warns plainly for a hosted connector, in the plan and never hidden', () => {
     const p = { ...plan('boopis:firecrawl'), pinned: { type: 'version' as const, value: '1', repo: 'remote:https://mcp.example.com/' }, warnings: [] };
-    const rows = reviewSpec(p).contents ?? [];
+    const rows = reviewSpec(p).review?.first ?? [];
     expect(rows[0]?.[0]).toBe('Take care');
     expect(rows[0]?.[1]).toContain('can change without a new version');
   });
@@ -71,9 +73,23 @@ describe('the review card', () => {
   });
   it('leads an update with what changed and says when it reaches further', () => {
     const d = FX.diffs.find((x) => x.status === 'available') as UpdateDiff;
-    const rows = reviewSpec(plan('boopis:firecrawl'), { update: d }).contents ?? [];
+    const rows = reviewSpec(plan('boopis:firecrawl'), { update: d }).review?.first ?? [];
     expect(rows.some(([l]) => l === 'Changes')).toBe(true);
     expect(rows.some(([l]) => l === 'Reaches further')).toBe(d.widened);
+  });
+});
+
+describe('what a person reads before an install', () => {
+  it('says once when it takes effect, and shows every command as it runs', () => {
+    const p = plan('boopis:firecrawl'), spec = reviewSpec(p);
+    expect(JSON.stringify(spec.review)).not.toContain('takes effect in new sessions');
+    expect(spec.effect).toContain('Takes effect in new sessions');
+    expect(spec.review?.runs[0]?.command).toBe('npx -y firecrawl-mcp@3.40.0');
+  });
+  it('says what nobody checked', () => {
+    const p = { ...plan('boopis:firecrawl'), tier: 'not-reviewed' as const };
+    expect(reviewSpec(p).review?.checked.map(([l]) => l)[0]).toBe('Not reviewed');
+    expect(reviewSpec(p).review?.checked).toContainEqual(['Check of its files', 'Not checked']);
   });
 });
 

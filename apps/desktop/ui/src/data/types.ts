@@ -245,7 +245,7 @@ export interface FormSpec {
   /** the form lapses at this time (ms since the epoch); `expires` is its words ("expires in 9 min") */
   expiresAt?: number; expires?: string;
   /** what shows before the fields: a config diff, a plan, a connector's contents */
-  diff?: string; file?: string; plan?: readonly string[]; contents?: ReadonlyArray<readonly [string, string?]>; pinned?: string;
+  diff?: string; file?: string; plan?: readonly string[]; contents?: ReadonlyArray<readonly [string, string?]>; pinned?: string; review?: import('./form-review').FormReview;
   provider?: string; name?: string; scope?: string; receipt?: string;
   /** a theme card (`kind: 'theme'`): the colours on offer as [label, hex] swatches, and whether the app shows them live while the card is open */
   swatches?: ReadonlyArray<readonly [label: string, hex: string]>; preview?: boolean;
@@ -254,7 +254,6 @@ export interface FormSpec {
   /** what the card says while the answer is being sent (the kind's own words when absent) */
   busyText?: string;
 }
-/** what a submitted form carries: the non-secret values, and the secret fields' values for the host's keychain alone */
 export interface FormOutcome { values: Readonly<Record<string, unknown>>; secrets: Readonly<Record<string, string>> }
 export type FormStatus = 'submitted' | 'cancelled' | 'expired';
 /** what this build can do for the fields that reach outside the page */

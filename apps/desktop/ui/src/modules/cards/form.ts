@@ -18,6 +18,7 @@ type MenuEntry = Parameters<typeof kit.openMenu>[1]['entries'][number];
 import { data as provider } from '../../data';
 import type { FieldSchema, FormSpec, PickerKind } from '../../data';
 import { later } from '../chat/compose';
+import { reviewHTML } from './review';
 import { formsHost } from './forms-host';
 import type { HxCard } from './card';
 import { bot, cap, originOf } from './parts';
@@ -31,7 +32,6 @@ export { FORM_KINDS };
 export const LIVE_FORM: readonly string[] = ['open', 'invalid', 'holding'];
 const DONE_FORM: readonly string[] = ['done', 'deferred', 'expired', 'cancelled'];
 const spec = (d: Data): FormSpec => d as unknown as FormSpec;
-/** a form's words are plain text in the kit's block: a sender's `code` marks are dropped, the words kept */
 const plain = (s: unknown): string => String(s ?? '').replace(/`/g, '');
 
 /** a form card's own state: what the user typed, kept out of the DOM and out of every event */
@@ -164,7 +164,7 @@ function extrasHTML(d: FormSpec): string {
     h += '<div class="k7-well" data-kit="Well" data-kind="diff" data-sq data-sq-mode="frame">' + H.diffView({ path: d.file || 'config', lines, body: 'group' }) + '</div>';
   }
   if (d.plan) h += H.steps(d.plan.map((t) => ({ text: plain(t), state: 'todo' as const })));
-  if (d.contents && d.kind !== 'connector') {
+  if (d.review) h += reviewHTML(d.review); else if (d.contents && d.kind !== 'connector') {
     /* what to run or what it is, line by line (first run's "Install it", "Sign in"): K04's Well */
     h += H.well({ text: d.contents.map((x) => plain(x[1] ? x[0] + '  ' + x[1] : x[0])).join('\n') + (d.pinned ? '\nPinned  ' + d.pinned : ''), label: cap(d.title) });
   } else if (d.kind === 'connector') {

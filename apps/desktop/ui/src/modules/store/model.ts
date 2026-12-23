@@ -5,6 +5,8 @@ import type { ItemRef } from '@boopis/ui';
 import type {
   FormSpec, InstallPlan, InstallReceipt, StoreBrowse, StoreCodeRun, StoreComponent, StoreError, StoreFilter, StoreHosts, StoreItem, StoreKind, StorePin, StoreScanVerdict, StoreSource, StoreTier, UpdateDiff
 } from '../../data';
+import { cap1 } from '../../core/dom';
+import type { FormReview } from '../../data/form-review';
 import { isRefreshable, isStale } from './reading';
 import type { ReadState, Reading } from './reading';
 
@@ -120,10 +122,10 @@ export function countsWords(c: StoreItem['components']): string {
   add(c.skills, 'skill'); add(c.commands, 'command'); add(c.agents, 'agent'); add(c.hooks, 'hook'); add(c.mcp_servers, 'server'); add(c.modules, 'module'); add(c.scripts, 'script'); add(c.python, 'Python file');
   return parts.length ? parts.join(', ') : 'Nothing but its description.';
 }
-export function runWords(r: StoreCodeRun): string {
+function runPlace(r: StoreCodeRun): string {
   const where = { sandbox: 'in the sandbox', 'outside-sandbox': 'on this computer, outside the sandbox', 'engine-process': 'inside the engine, in every session, outside the sandbox' }[r.where];
   const what = { hook: 'Hook', 'mcp-command': 'Server', 'package-start': 'Package', script: 'Script', module: 'Module', python: 'Python' }[r.what];
-  return `${what}: ${r.command}, ${where}`;
+  return `${what}, ${where}`;
 }
 export const componentWords = (c: StoreComponent): string => `${c.type.replace('-', ' ')} ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`;
 
@@ -228,27 +230,39 @@ export interface ReviewOpts {
 }
 const WARN_LABEL = { strong: 'Read this first', caution: 'Take care', info: 'Note' } as const;
 
-/** the review as a `connector`-kind form: plan sections as rows, the consent items, the hash, keys as secret fields, and a hold */
-export function reviewSpec(plan: InstallPlan, o: ReviewOpts = {}): FormSpec {
-  const rows: Array<readonly [string, string?]> = [];
-  const warnings = [...plan.warnings];
+export function reviewOf(plan: InstallPlan, o: ReviewOpts = {}): FormReview {
+  const warnings = plan.warnings.filter((w) => w.code !== 'next-session');
   if (isRemote(plan.pinned) && !warnings.some((w) => /remote|hosted/i.test(w.code + ' ' + w.text))) warnings.push({ code: 'remote-hosted', level: 'caution', text: 'This connector is a service the publisher hosts. ' + REMOTE_WORDS + ' What you approve now is its address, not its code.' });
   warnings.sort((a, b) => ['strong', 'caution', 'info'].indexOf(a.level) - ['strong', 'caution', 'info'].indexOf(b.level));
-  for (const w of warnings) rows.push([WARN_LABEL[w.level], w.text]);
+  const first: Array<readonly [string, string?]> = warnings.map((w) => [WARN_LABEL[w.level], w.text]);
   if (o.update) {
-    rows.push(['Changes', o.update.changes.length ? o.update.changes.map((c) => `${c.change} ${c.type} ${c.name}`).join('; ') : 'No component changes.']);
-    if (o.update.widened) rows.push(['Reaches further', 'Read it all again, as it adds new code, hosts or keys.']);
+    if (o.update.widened) first.push(['Reaches further', 'Read it all again, as it adds new code, hosts or keys.']);
+    first.push(['Changes', o.update.changes.length ? o.update.changes.map((c) => `${c.change} ${c.type} ${c.name}`).join('; ') : 'No component changes.']);
   }
-  rows.push(['Adds', plan.components.length ? plan.components.map(componentWords).join('; ') : 'Nothing but its description.']);
-  rows.push(['Runs', plan.code_runs.length ? plan.code_runs.map(runWords).join('; ') : 'No code that runs.']);
-  rows.push(['Reaches', hostsWords(plan.hosts, o.verified)]);
-  if (plan.secrets.length) rows.push(['Keys', plan.secrets.map((s) => s.title + (s.optional ? ' (optional)' : '')).join('; ') + '. They stay on this computer.']);
-  rows.push(['Writes', plan.files_written.length ? plan.files_written.map((f) => f.path + ' (' + f.purpose + ')').join('; ') : 'No files.']);
-  rows.push(['Governed', plan.governed.text]);
-  rows.push(['Check', scanWords(plan.scan.verdict) + (plan.scan.findings.length ? ': ' + plan.scan.findings.map((f) => f.text).join('; ') : '')]);
-  rows.push(['Tier', TIER_WORDS[plan.tier]]);
-  for (const c of plan.consent) rows.push([c.runs_code ? 'You agree, it runs code' : 'You agree', c.text]);
-  rows.push(['Plan hash', plan.plan_hash]);
+  return {
+    first,
+    allows: [
+      ...plan.consent.map((c) => [c.text] as const),
+      ['Reaches', cap1(hostsWords(plan.hosts, o.verified))],
+      ...(plan.secrets.length ? [['Keys', plan.secrets.map((s) => s.title + (s.optional ? ' (optional)' : '')).join('; ') + '. They stay on this computer.'] as const] : [])
+    ],
+    runs: plan.code_runs.map((r) => ({ what: runPlace(r) + (r.detail ? '. ' + r.detail : ''), command: r.command })),
+    checked: [
+      [TIER_WORDS[plan.tier], TIER_TIPS[plan.tier]],
+      ['Check of its files', scanWords(plan.scan.verdict) + (plan.scan.findings.length ? ': ' + plan.scan.findings.map((f) => f.text).join('; ') : '')],
+      ['Version', isRemote(plan.pinned) ? pinWords(plan.pinned) : 'Fixed to the one you see here.']
+    ],
+    details: [
+      ['Adds', plan.components.length ? plan.components.map(componentWords).join('; ') : 'Nothing but its description.'],
+      ['In governed sessions', plan.governed.text],
+      ['Pinned to', isRemote(plan.pinned) ? (plan.pinned.repo ?? plan.pinned.value) : pinWords(plan.pinned)],
+      ['Plan hash', plan.plan_hash]
+    ],
+    files: plan.files_written.map((f) => f.path + '\n  ' + f.purpose)
+  };
+}
+
+export function reviewSpec(plan: InstallPlan, o: ReviewOpts = {}): FormSpec {
   const properties: Record<string, import('../../data').FieldSchema> = {};
   const required: string[] = [];
   for (const s of plan.secrets) {
@@ -263,7 +277,7 @@ export function reviewSpec(plan: InstallPlan, o: ReviewOpts = {}): FormSpec {
   return {
     id: 'store.review.' + plan.item_id, kind: 'connector', title: (o.update ? 'Update ' : 'Install ') + plan.title, origin: { kind: 'host' }, defer: false,
     why: `${KIND_LABEL[plan.kind]} by ${plan.publisher}${plan.version ? ', version ' + plan.version : ''}${strong ? ', with parts nobody has vouched for' : ''}.`,
-    schema: { properties, required }, contents: rows, pinned: isRemote(plan.pinned) ? (plan.pinned.repo ?? plan.pinned.value) : plan.pinned.value,
+    schema: { properties, required }, review: reviewOf(plan, o),
     effect: 'Takes effect in new sessions' + (plan.sessions_open ? ', not the ' + plural(plan.sessions_open, 'session') + ' running now.' : '.'), name: plan.title,
     submit: { label: o.update ? 'Update' : 'Install', hold: true }, cancel: { label: 'Back' }, receipt: (o.update ? 'Updated ' : 'Installed ') + plan.title + '. It takes effect in new sessions.'
   };

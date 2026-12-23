@@ -19,6 +19,11 @@ hx-card[data-size="compact"] .k7-ask, hx-card[data-size="mini"] .k7-ask { width:
 /* what fades out while a state's new content settles in (card.ts swapRegion) */
 .cd-ghost { z-index: 0; }
 
+.cd-review, .cd-review__part, .cd-review .k7-disc__after { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.cd-review { gap: var(--sp-3); }
+.cd-review .k7-disc__after { align-items: stretch; }
+.cd-review :is(.k7-row__sub, .k7-row__label, .k7-well) { overflow-wrap: anywhere; }
+
 @media (prefers-reduced-motion: reduce) {
   hx-card * { transition-duration: 1ms !important; }
 }
