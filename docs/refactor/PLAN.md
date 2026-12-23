@@ -40,7 +40,7 @@ Note on G2, how the 24 px limit is read (lead, 4 Dec 2026): "A frame counts as a
 | C2 no dead code | knip (TS), cargo-machete and the unused warnings (Rust), and vulture (Python) all run clean. `legacy/` is deleted, and so is every v6 part a v7 one replaced. |
 | C3 duplication | At most 3% duplicated lines per language (jscpd). The baseline is recorded at P0. |
 | C4 one shape | One file layout per kind: kit component, screen module, host service, plugin tool. It is written once in STANDARDS and checked by a structure lint. |
-| C5 comments | A comment says why, in at most two lines. Board references live in COVERAGE rows, not narrated in code. |
+| C5 comments | Code carries no comments beyond what a tool reads, licence lines, doc comments a generator ships, `SAFETY:` and one-line `HAZARD:` notes (the owner, 23 December: "ban most if not all code-commenting"; asked to confirm, "sure"). A rule lives in a check or in the instruction files with its reason. Until an area is swept its count sits on the red list. |
 | C6 smaller | Every area pass reports lines removed and added. The total goes down. |
 
 ### Features
@@ -138,7 +138,7 @@ A rule without a check is not a rule.
 | R10 | Reduced motion is a short opacity dip, never a snap and never a freeze | A reduced-motion run of every journey |
 | R11 | Motion matches MOTION-SPEC where it covers the transition: duration within ±1 frame, the same curve, the same parts moving | A journey trace compared with the spec |
 | R12 | Code: tsc strict, clippy `-D warnings`, ruff, pyright, knip, cargo-machete, vulture, jscpd at most 3%, the structure lint, files at most 400 lines (TS) or 600 (Rust) except generated | Q1 |
-| R13 | Comments are at most two lines and say why | Length by lint; content by review |
+| R13 | No comments beyond the allowlist (C5) | `scripts/check-comments.mjs`, with a red list per file that only shrinks; the old two-line limit in `check-structure.mjs` stays until its list is empty |
 
 ## 7. The QA flow
 
