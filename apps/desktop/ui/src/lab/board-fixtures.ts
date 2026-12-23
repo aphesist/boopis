@@ -388,7 +388,7 @@ export function boardFirstRunCanvas(p: DataProvider): DataProvider {
   };
 }
 export const FIRST_RUN_PLAN: TeamPlanData = {
-  hash: 'p-crew', title: 'A small crew for ~/projects/boopis', reason: 'Code and reviews', state: 'proposed', permanent: false, undoes: null, words: null, report: '3 bots, 1 room, 1 routine (paused)', bot: 'boopis', createdAt: '', expiresAt: null, problems: [],
+  hash: 'p-crew', title: 'Add 3 bots', reason: 'Code and reviews', state: 'proposed', permanent: false, undoes: null, words: null, report: '3 bots, 1 room, 1 routine (paused)', bot: 'boopis', createdAt: '', expiresAt: null, problems: [],
   actions: [{ mark: '+', target: 'kai', what: 'reviews pull requests' }, { mark: '+', target: 'moss', what: 'runs the tests at night, proposes fixes' }, { mark: '+', target: 'iris', what: 'release notes and the changelog' }],
   notes: ['Room “crew”, kai leads. Routine: moss’s test sweep, weekdays at 02:00, paused.']
 };
