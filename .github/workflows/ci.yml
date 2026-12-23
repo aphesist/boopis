@@ -192,6 +192,10 @@ jobs:
         with: { tool: cargo-machete@0.9.1 }
       - name: knip, jscpd, cargo-machete and vulture (a new finding fails; a fixed one fails until the list is lowered)
         run: node scripts/check-q1.mjs
+      - name: the comment check's own tests
+        run: node --test scripts/comments/check-comments.test.mjs
+      - name: no new comments (scripts/check-comments.mjs --help says what may stay; the red list only shrinks)
+        run: node scripts/check-comments.mjs
 
   rust:
     runs-on: ubuntu-22.04
