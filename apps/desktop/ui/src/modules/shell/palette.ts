@@ -55,7 +55,7 @@ function paletteItems(): Item[] {
   if (state.left !== 'closed') cmd('Hide the sidebar completely', 'mod+shift+B', () => setState({ left: 'closed' }), ICON('sidebar-left'), 'sidebar left close');
   if (state.right === 'open' || viewHasDetails(state.tab)) cmd((state.right === 'open' ? 'Hide ' : 'Show ') + (state.tab === 'bots' ? 'bot' : 'session') + ' details', 'mod+I', togglePanel, ICON('sidebar-right'), 'right panel sidebar context details inspector');
   if (hasProvider('stop')) cmd('Stop the running turn', 'mod+.', () => { if (!callProvided('stop', { tab: state.tab, from: 'palette' })) kit.notify('Nothing is running'); }, ICON('stop'), 'cancel interrupt halt');
-  if (hasProvider('find') && state.tab === 'session') cmd('Find in this conversation', 'mod+F', () => callProvided('find', { tab: state.tab, from: 'palette' }), ICON('search'), 'search text');
+  if (hasProvider('find') && state.tab === 'session') cmd('Find in this session', 'mod+F', () => callProvided('find', { tab: state.tab, from: 'palette' }), ICON('search'), 'search text');
   cmd('Next thing that needs you', 'F8', () => nextAttention(1), ICON('forward'), 'attention blank approval waiting');
   for (const [r, key] of [['list', 'L'], ['messages', 'M'], ['composer', 'I'], ['panel', 'P'], ['dock', 'D']] as Array<[RegionName, string]>) if (r !== 'dock' || api?.state.shown) cmd('Focus the ' + REGION_NAME[r].toLowerCase(), 'mod+G ' + key, () => focusRegion(r), ICON('forward'), 'focus region go to keyboard');
   /* the parts of the session's details that have a place of their own (S40's Context row, the sections kept until Settings holds them),

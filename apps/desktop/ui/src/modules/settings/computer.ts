@@ -116,7 +116,10 @@ function wire(sec: HTMLElement, src: PlacesSource): void {
     } else if (set === 'computer-lend') {
       if (on) openLend(src, () => { void src.lend('state').then(seen, () => undefined); });
       else void src.lend('off').then(seen, fail);
-    } else if (set === 'computer-here') void changeDefault(src, on ? 'here' : 'auto').catch(fail);
+    } else if (set === 'computer-here') void changeDefault(src, on ? 'here' : 'auto').then(() => {
+      if (!on && here(src.list.get())?.isDefault) kit.notify('Bots stay here until containers are ready.');
+      renderComputer(sec, src);
+    }, fail);
   });
 }
 

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /* Settings › General › This computer: where bots work and the state of the containers, from the host's places. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { kit } from '@boopis/ui';
 import { createMockProvider } from '../../data/mock-provider';
 import { setProvider } from '../../data';
 import type { Place, PlacesSource } from '../../data';
@@ -66,6 +67,16 @@ describe('This computer, in Settings', () => {
     host.querySelector('[data-set="computer-here"]')?.dispatchEvent(new CustomEvent('ui:change', { detail: { value: false }, bubbles: true }));
     await new Promise((r) => setTimeout(r, 0));
     expect(src.setDefault).toHaveBeenCalledWith('auto');
+  });
+  it('Without containers, turned off while none is ready, stays on and says why', async () => {
+    const said = vi.spyOn(kit, 'notify').mockImplementation(() => undefined as never);
+    const { src } = fake([{ ...BOX, state: 'needs_runtime', installs: 'Docker', isDefault: false }, { ...HERE, isDefault: true }]);
+    const host = mount(src);
+    host.querySelector<HTMLElement>('[data-set="computer-here"]')?.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(host.querySelector('[data-set="computer-here"]')?.getAttribute('aria-checked')).toBe('true');
+    expect(said).toHaveBeenCalledWith('Bots stay here until containers are ready.');
+    said.mockRestore();
   });
   it('draws nothing where the host has no places', () => {
     setProvider({ ...createMockProvider({ simulate: false }) });

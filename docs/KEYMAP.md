@@ -28,7 +28,7 @@ render from the table in `apps/desktop/ui/src/modules/shell/keymap.ts`, so this 
 |---|---|---|
 | mod+K | Command palette: sessions, bots, commands | `>` limits to commands, `@` to bots |
 | mod+P | Go to a session or bot | the palette without commands |
-| mod+F | Find in this conversation | shell calls the `find` provider of the current tab; with none, the browser's find runs |
+| mod+F | Find in this session (a bot's chat has no find yet) | shell calls the `find` provider of the current tab; with none, the browser's find runs |
 | mod+shift+O | New session (Session tab) or new bot (Bots tab) | emits `hx:new` and `hx:new-session` or `hx:new-bot` |
 | mod+. | Stop the running turn | shell calls the `stop` provider of the current tab |
 | mod+[ , mod+] | Back, forward | the shell's own history of tabs and selections |

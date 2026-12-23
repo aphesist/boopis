@@ -8,7 +8,7 @@ export const KEYGROUPS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [
   ['General', [
     ['Search and commands', 'mod+K'],
     ['Go to a session or bot', 'mod+P'],
-    ['Find in this conversation', 'mod+F'],
+    ['Find in this session', 'mod+F'],
     ['New session or bot', 'mod+shift+O'],
     ['Stop the running turn', 'mod+.'],
     ['Back, forward', 'mod+[ | mod+]'],
