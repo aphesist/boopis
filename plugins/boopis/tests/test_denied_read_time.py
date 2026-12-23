@@ -16,6 +16,7 @@ import json, os, sys, time
 from boopis.bots.rules import from_record
 from boopis.policy import SessionPolicy, ToolCall, check
 from boopis.policy.denied import CHECK_SECONDS
+from boopis.rules import store
 home, work, key, unit, size, close = sys.argv[1:7]
 size = int(size)
 text = (unit * (size // len(unit) + 1))[:size] + close
@@ -23,7 +24,7 @@ tool = {"path": "read_file", "command": "terminal"}.get(key, "some_tool")
 args = {key: text.split("\\0")} if key == "paths" else {key: text}
 began = time.monotonic()
 bot = from_record("kai", {"approvals": {}}, None) if key == "command" else None
-session = SessionPolicy(mode="ungoverned", cwd=work, hermes_home=home, hermes_root=home, bot=bot)
+session = SessionPolicy(mode="ungoverned", cwd=work, hermes_home=home, hermes_root=home, bot=bot, rules=store.shipped() if bot else None)
 kind = check(ToolCall(tool, args), session).kind
 print(json.dumps([kind, time.monotonic() - began]))
 """
@@ -54,6 +55,8 @@ PATHS = (
     "${x:-",
 )
 COMMANDS = (
+    "sh ", "bash x ", "sh -x ", "sh;", "eval;", "sh <<A\nA\n", "x!(a) ", "{a,b}}", "}", "{a}", "find -exec ", "find . -exec git x \\;", "xargs a;",
+    "$x/$y ", "a\\\n", "&>", ">&", "<<A\nA\n", "if ", "A=1 ", "sudo ", "a{b,c}{", "timeout 1 ", "cd /u;", "\\\\\n", "-c ", "bash -c x ",
     "$(('(('))", "$((", "$((1+(2)", "((",     "$(", "`", "'", '"', "\\", "[", "[a]", "{a,b}", "{", "{a,", "<<A ", "<<'", "(", ")", "$HOME/",
     "/*/*/*/* ", "/**/*k ", "**/", "[[:", "[[:a:]", "$x", "${x:-", "${x:-a}", "$x*", "{a..", "{a..b}", "x@(", "?", "a?/", "*a", "/*/../", "[a-z]*",
     "cd */; ", "$HOME/*/", "/proc/*/*/* ", "h?st$i ", "git \\\n", "xargs -n1 git;", "if git;",
@@ -75,7 +78,7 @@ def place(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
 def took(place: tuple[Path, Path], key: str, unit: str, size: int, close: str = "") -> tuple[str, float]:
     import json
 
-    limit = SECONDS[size]
+    limit = SECONDS.get(size, 3.0)
     root = str(Path(__file__).resolve().parents[2])
     command = [sys.executable, "-c", RUN, str(place[0]), str(place[1]), key, unit, str(size), close]
     began = time.monotonic()
@@ -128,6 +131,16 @@ def test_a_pattern_over_many_files_does_not_hold_the_check_up(place: tuple[Path,
             assert seconds <= SECONDS[95 * KIB], (word, kind, seconds)
     finally:
         shutil.rmtree(many)
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["{x" * 250 + "," + "a" * 90_000, "{a,b" * 200 + "}" * 60_000, "{a,b}" + "}" * 90_000],
+    ids=["open", "nested", "closed"],
+)
+def test_no_braces_hold_the_check_up(place: tuple[Path, Path], command: str) -> None:
+    kind, seconds = took(place, "command", command, len(command))
+    assert seconds <= SECONDS[95 * KIB], (command[:8], kind, seconds)
 
 
 def test_no_command_holds_the_check_up(place: tuple[Path, Path]) -> None:

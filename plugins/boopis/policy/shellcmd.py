@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 
@@ -9,8 +9,7 @@ def _is_assignment(word: str) -> bool:
     return re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", word) is not None
 
 
-def _skip_wrapper(name: str, rest: list[str]) -> list[str]:
-    i = 0
+def _after_wrapper(name: str, rest: Sequence[str], i: int) -> int:
     if name == "timeout":
         while i < len(rest) and rest[i].startswith("-"):
             i += 2 if rest[i] in ("-s", "-k", "--signal", "--kill-after") else 1
@@ -24,7 +23,7 @@ def _skip_wrapper(name: str, rest: list[str]) -> list[str]:
     elif name in ("command", "builtin"):
         while i < len(rest) and rest[i].startswith("-"):
             i += 1
-    return rest[i:]
+    return i
 
 
 def strip_wrappers(
@@ -35,19 +34,19 @@ def strip_wrappers(
     strip_all_env: bool = False,
     extra: Collection[str] = (),
 ) -> tuple[str, ...]:
-    out = list(words)
+    i, n = 0, len(words)
     names = {*wrappers, *extra}
-    while out:
-        head = out[0]
+    while i < n:
+        head = words[i]
         if _is_assignment(head) and (strip_all_env or head.split("=", 1)[0] in safe_env):
-            out.pop(0)
+            i += 1
         elif head in names:
-            out = _skip_wrapper(head, out[1:])
-        elif head == "xargs" and len(out) > 1 and not out[1].startswith("-"):
-            out.pop(0)
+            i = _after_wrapper(head, words, i + 1)
+        elif head == "xargs" and i + 1 < n and not words[i + 1].startswith("-"):
+            i += 1
         else:
             break
-    return tuple(out)
+    return tuple(words[i:])
 
 
 def violates_flags(words: tuple[str, ...], spec: Mapping[str, Any]) -> bool:

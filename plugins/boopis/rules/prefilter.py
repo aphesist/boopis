@@ -100,8 +100,12 @@ def read_call(call: ToolCall, session: SessionPolicy, defaults: Defaults, tables
                     if raw not in commands:
                         commands.append(raw)
             exact = whole and bool(kinds & {"commands", "reads"})
+            seen: set[str] = set()
             for cmd in commands:
                 for word in cmd[1:]:
+                    if word in seen:
+                        continue
+                    seen.add(word)
                     candidate = word.partition("=")[2] if word.startswith("-") and "=" in word else word
                     if candidate and not candidate.startswith("-") and _pathlike(candidate):
                         r = _resolve(candidate, cwd)
@@ -117,7 +121,9 @@ def read_call(call: ToolCall, session: SessionPolicy, defaults: Defaults, tables
                     paths.append(r)
         if "commands" in kinds or "code" in kinds:
             written.extend(_written_by_line(script, cwd, commands))
-    return Reading(kinds, exact, inert, tuple(paths), tuple(written), tuple(commands), text)
+    return Reading(
+        kinds, exact, inert, tuple(dict.fromkeys(paths)), tuple(dict.fromkeys(written)), tuple(commands), text
+    )
 
 
 def _written_by_line(text: str, cwd: str, commands: Sequence[tuple[str, ...]]) -> list[ResolvedPath]:

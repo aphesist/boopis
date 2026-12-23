@@ -19,6 +19,7 @@ _DOC_STOP = re.compile(r"[ \t\n;&|<>]")
 _DOC_QUOTED = re.compile(r"\$'((?:[^'\\\n]|\\.)*)'|\$?'([^'\n]*)'|\$?\"((?:[^\"\\\n]|\\.)*)\"|\\([^\n])")
 _REDIRECT = re.compile(r"&>>?|<<<|<>|[<>]&|>[>|]?|<")
 _DESCRIPTOR = re.compile(r"\d+-?")
+_BRACE = re.compile(f"[{OPEN}{COMMA}{CLOSE}]")
 _EXTENDED = (STAR, ONE, "+", "@", "!")
 _KEYWORDS = frozenset(("then", "do", "else", "elif", "if", "while", "until", "!", "time", "command", "builtin", "exec"))
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\+?=")
@@ -419,11 +420,13 @@ def runs_a_shell(words: Sequence[str]) -> bool:
 
 
 def scripts(words: Sequence[str]) -> Generator[str]:
+    looked = False
     for i, word in enumerate(words):
         if _name(word) == "eval":
             yield " ".join(words[i + 1 :]).replace(DOLLAR, "$")
             return
-        if _name(word) in SHELLS:
+        if _name(word) in SHELLS and not looked:
+            looked = True
             for k in range(i + 1, len(words) - 1):
                 if _DASH_C.fullmatch(words[k]):
                     yield next((w for w in words[k + 1 :] if not w.startswith("-")), "").replace(DOLLAR, "$")
@@ -442,7 +445,7 @@ def patterns(word: str) -> list[str]:
 
 def _choices(word: str) -> list[str]:
     if OPEN in word and COMMA in word:
-        if word.count(COMMA) > MAX_CHOICES or word.count(OPEN) > MAX_CHOICES:
+        if any(word.count(sign) > MAX_CHOICES for sign in (OPEN, COMMA, CLOSE)):
             raise TooManyChoices
         return _expand(word)
     return [word]
@@ -464,18 +467,22 @@ def _expand(word: str) -> list[str]:
 
 
 def _brace_parts(word: str) -> tuple[str, list[str], str] | None:
-    for start in (i for i, c in enumerate(word) if c == OPEN):
-        depth, cuts = 0, [start]
-        for i in range(start, len(word)):
-            if word[i] == OPEN:
-                depth += 1
-            elif word[i] == COMMA and depth == 1:
-                cuts.append(i)
-            elif word[i] == CLOSE:
-                depth -= 1
-                if depth == 0 and len(cuts) > 1:
-                    ends = [*cuts[1:], i]
-                    return word[:start], [word[a + 1 : b] for a, b in zip(cuts, ends, strict=True)], word[i + 1 :]
-                if depth == 0:
-                    break
-    return None
+    opened: list[list[int]] = []
+    first: tuple[list[int], int] | None = None
+    for found in _BRACE.finditer(word):
+        at, sign = found.start(), found.group()
+        if sign == OPEN:
+            opened.append([at])
+        elif opened and sign == COMMA:
+            opened[-1].append(at)
+        elif opened and sign == CLOSE:
+            cuts = opened.pop()
+            if len(cuts) > 1 and (first is None or cuts[0] < first[0][0]):
+                first = cuts, at
+            if first is not None and not opened:
+                break
+    if first is None:
+        return None
+    cuts, end = first
+    ends = [*cuts[1:], end]
+    return word[: cuts[0]], [word[a + 1 : b] for a, b in zip(cuts, ends, strict=True)], word[end + 1 :]
