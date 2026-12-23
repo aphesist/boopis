@@ -275,7 +275,7 @@ check, then each area's failures by check. Every failure names the story and sta
 preset, width and forced state it showed in (`catalog/1440/hover`), a crop with the element outlined, the pixel
 difference for a visual failure, and the v6 mock's counterpart. `lab-report/summary.json` has the same, for a script:
 `failures`, `byArea`, `byCheck`, `byAreaCheck`, `findings[]`, `rules` (coverage). `node tests/lab/findings.mjs` turns a
-summary into `docs/UI-LAB-FINDINGS.md` (grouped by area and check, the same failure across states on one line).
+summary into `lab-report/findings.md` (grouped by area and check, the same failure across states on one line).
 
 **Accept goldens** only for a change you meant: run `pnpm lab:check --update` (narrow it with `--area` or `--story`),
 look at the thumbnails that changed in `git diff --stat tests/lab-golden`, and commit them with the change.
@@ -330,4 +330,4 @@ reason.
 
 **Add a check.** Add a row to `tests/lab/rules.mjs` (its main rule ID, and the others in `ALSO`), implement it in
 `probe.js` (in-page: return `{ check, msg, el, rect }` findings) or in `check.mjs` (needs the browser), and list it in
-this file. Findings group by area in the report and in `docs/UI-LAB-FINDINGS.md` without more work.
+this file. Findings group by area in the report and in `lab-report/findings.md` without more work.

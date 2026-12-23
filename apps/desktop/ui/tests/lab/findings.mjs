@@ -1,4 +1,4 @@
-/* Writes docs/UI-LAB-FINDINGS.md from lab-report/summary.json: every failure grouped by area, then by check, the same
+/* Writes lab-report/findings.md from lab-report/summary.json: every failure grouped by area, then by check, the same
    failure in several states collapsed to one line (the states listed), each with a one-line guess at its cause.
    `node tests/lab/findings.mjs [summary.json] [out.md]` */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { UI_ROOT } from './serve.mjs';
 import { AREA_TITLES, CHECKS } from './rules.mjs';
 
 const src = process.argv[2] ?? join(UI_ROOT, 'lab-report', 'summary.json');
-const out = process.argv[3] ?? join(UI_ROOT, '..', '..', '..', 'docs', 'UI-LAB-FINDINGS.md');
+const out = process.argv[3] ?? join(UI_ROOT, 'lab-report', 'findings.md');
 const s = JSON.parse(readFileSync(src, 'utf8'));
 
 const strip = (t) => (t ?? '').replace(/#[\w-]+/g, '').replace(/\[[^\]]*\]/g, '');
