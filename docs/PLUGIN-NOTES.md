@@ -23,6 +23,9 @@ The engine facts were checked on Hermes v0.23.2. Check them again when the pin m
 - `session.create` takes `toolsets: ["boopis"]` only once a tool is registered in that toolset.
 - `agent_loop_stopped` does not fire for the desktop gateway's `session.interrupt`. An interrupted exec call arrives as `post_tool_call` with status `cancelled` while its handler still runs, and only for the root session.
 
+- The engine's transcript does not say which model wrote a reply. The turn book beside the ledger does; the ledger itself keeps contraprova's format and gets no such field.
+- Room turns, scheduled runs and card workers run where the host's own links do not see their tools. `activity.py` tells it from the hooks.
+
 ## Settings the plugin depends on
 
 The host's setup applies three, without a question (ADR-0014, amended 29 November 2026; `SETUP_SETTINGS` in `apps/desktop/src-tauri/src/bots/mod.rs`):
@@ -52,6 +55,9 @@ The host's setup applies three, without a question (ADR-0014, amended 29 Novembe
 - The ledger is the state and `state.replay` rebuilds attempts, so no second copy can drift. A task that ends unsolved is closed with `task.closed`. A task with no verdict gets no `outcome.scored`: nothing was scored.
 - A tier's `max_tokens` is recorded and not applied, because the engine's delegation has no such key.
 
+- A tier names a provider the engine knows by name. A child routed to the bare `custom` provider went to another endpoint.
+- The next tier gets the findings and the rejected change, never the transcript: that is the policy contraprova measured.
+
 ## The ship gate
 
 - The real workspace is not mounted at all. Landlock cannot hide a file inside a folder it grants.
@@ -62,6 +68,7 @@ The host's setup applies three, without a question (ADR-0014, amended 29 Novembe
 - A program's prefix is mounted only when it looks like one. `~/.local` never is, although `~/.local/bin` is on `PATH`.
 - Caches are mounted by tool and never as all of `$HOME`: cargo's registry and git folders without `credentials.toml`, npm's `_cacache`, pnpm's store, Go's module cache. yarn, pip and uv caches are not covered: install into the project.
 - cargo needs a home it can write, so it gets one in the scratch folder whose entries link to the real caches. A rustup proxy also needs `RUSTUP_HOME`.
+- A rewind is not gated: a failing gate would keep the person in the state they want to leave.
 - A command that names nothing runnable is a failed gate, not a missing sandbox. A sandbox that fails while running restores the ship and records no verdict.
 
 ## exec
@@ -86,6 +93,9 @@ The host's setup applies three, without a question (ADR-0014, amended 29 Novembe
 - With no host the source answers `NETWORK` and the engine keeps its own `.env`.
 - A secret's value never passes through a form: `form.submit` refuses one without repeating it, and the plugin asks the host whether a key exists, never for the key.
 - A sign-in is one row of the engine's credential pool, typed as a key so that the engine never refreshes it. A refresh token never reaches the plugin.
+- The host keeps the refresh token because each use replaces it: with two holders, one of them would sign the person out.
+- SuperGrok's row goes to the engine's `xai-oauth` and not to `xai`, or a signed-in person and a person with a key would share one slot.
+- Copilot's row holds the raw GitHub token: the engine's own Copilot plugin exchanges it.
 - Loading the pool reads secrets, and on a gateway that serves several profiles the engine refuses that outside a scope. The background thread is outside every turn, so it binds the root profile's scope itself. While the host holds no sign-in and the stored pool has no row of ours, the pool is not loaded.
 - `on_human_input_request` carries no prompt id, so the plugin does not mirror the engine's own questions. The window answers those.
 - Open forms are kept in memory, and a restart forgets them.
@@ -95,7 +105,22 @@ The host's setup applies three, without a question (ADR-0014, amended 29 Novembe
 - `leave_blank` holds its handler until the answer, the wait or the end of the turn. A late answer that equals the guess sends nothing. A different one is returned to the client as one correction message, never through `ctx.inject_message`.
 - A bot never has the toolset `boopis_blanks` (`bot_refused_toolsets`), because it asks through the engine's `clarify`, which its screen ask also uses.
 
+## Bots and their work
+
+- A room member has the kanban tools and not the engine's guidance for card workers. The hand-off skill gives it that guidance.
+- The dispatcher starts a card without `parents` at once, whatever its text says, and `kanban_link` is refused once the child runs.
+- A bot has one set of toolsets, written for `cli` and for `api_server`: a room's turn reads the second. A card's worker gets the kanban tools whatever the profile says.
+- A bot's cap per run is checked before each tool call, since `pre_api_request` cannot block. A run passes its cap by at most one model request and the closing reply.
+
+## Hooks of other harnesses
+
+- The bridge registers its own callbacks and never writes `hooks:` in the engine's configuration, which has other matching and consent. So no hook fires twice.
+- A hook's hash leaves out the files its tools load, such as `package.json`: people edit those every day, and a question each time teaches them to click through.
+
 ## Mods and the store
+
+- A mod's request goes to the address that was checked, never to the name again: a second lookup can answer a private address.
+- The sandbox ends a worker after an hour, so its replacement is started before that.
 
 - A host call that waits for `mods.*` waits for the worker that is waiting for it. A thread of its own draws.
 - A tree's hash sorts paths by their parts, as Python's `Path` does, not as strings. The host's Rust code must match; `apps/shared/data/store.golden.json` pins both.
