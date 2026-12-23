@@ -1,29 +1,3 @@
-"""The mods of every session: loading, the events that go in, the `$` calls that come out, and the UI events.
-
-One ``ModService`` per Hermes process (``mods.current()``). For each session that has mods it keeps a ``ModSession``:
-what the mods opened (panes), registered (commands), said (status) and drew. The runtime itself is in a sandboxed hx
-worker (``crates/hx/src/mods.rs``); this module is its only client and the only place a mod's effect is decided.
-
-**Every `$` call arrives as ``mods.call`` and passes ``boopis.policy.check`` with the mod as principal**
-(``handle_call``): the call is classified (``policy/defaults.json``, ``mod_capabilities``), judged, asked about if need
-be (a ``permission`` form, origin ``{kind: mod, plugin}``), performed (``calls.perform``) and written to the ledger as
-``tool.called`` with the tool ``mod:<plugin>/<call>`` and the arguments hashed, never stored. A refusal is an error in
-the mod, with a code.
-
-**Each mod has a worker process of its own** (``mods.load`` starts one per mod), so a mod that runs out of memory,
-loops, waits for a form or dies fails alone. ``hx`` reports a worker's end with ``mods.exited``; ``_on_exited``
-restarts it with a backoff (``restart_backoff_s``: 1 s, 5 s, 30 s) and, when those are used up, marks the mod failed
-in the UI (``mod.log`` and ``mod.status``) and leaves the others running. The sandbox ends a worker after an hour, so
-the service starts its replacement before then (``_replace``): the new worker loads, takes the mod's place in the
-chain, and the old one is stopped after a grace period. What a restart keeps: ``$.store`` (it lives here, on disk, per
-mod), the mod's panes and commands (its ``session.start`` runs again, for that mod only). What it loses: everything in
-the worker, so ``$.state`` atoms, module variables and timers start again, and a hook in flight is skipped.
-
-Rendering is asynchronous on purpose. A host call is made while the worker waits for its answer, so answering one by
-calling ``mods.render`` would wait for the worker that waits for us. ``invalidate`` marks a site dirty and one thread
-per session draws dirty sites later, at most ten times a second per site, and sends ``mod.render`` with the tree.
-"""
-
 from __future__ import annotations
 
 import threading
@@ -46,7 +20,7 @@ if TYPE_CHECKING:
     from ..session import Runtime
 
 _log = get_logger("mods")
-RENDER_MIN_INTERVAL_S = 0.1  # docs/research/mods.md: invalidate is 10/s, excess coalesces
+RENDER_MIN_INTERVAL_S = 0.1
 
 
 class ModsUnavailableError(BoopisError):
@@ -72,40 +46,36 @@ class ModsRateLimitedError(BoopisError):
 @dataclass(slots=True)
 class ModSession:
     session_id: str
-    plugins: dict[str, dict[str, Any]] = field(default_factory=dict)  # loaded: name -> {tier, modules, hooks, root}
-    panes: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)  # (plugin, id) -> spec
-    commands: dict[str, dict[str, Any]] = field(default_factory=dict)  # "plugin:name" -> spec
+    plugins: dict[str, dict[str, Any]] = field(default_factory=dict)
+    panes: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
+    commands: dict[str, dict[str, Any]] = field(default_factory=dict)
     status: dict[str, str] = field(default_factory=dict)
-    props: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)  # a site's last props
+    props: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
     themes: dict[str, dict[str, Any]] = field(default_factory=dict)
-    grants: set[tuple[str, str, str]] = field(
-        default_factory=set
-    )  # (plugin, capability, subject) allowed for the session
+    grants: set[tuple[str, str, str]] = field(default_factory=set)
     dirty: dict[tuple[str, str], float] = field(default_factory=dict)
     cond: threading.Condition = field(default_factory=threading.Condition)
     drawing: bool = False
     thread: threading.Thread | None = None
     stopped: bool = False
-    stamps: dict[str, deque[float]] = field(default_factory=dict)  # per mod: recent call times, for the rate limit
+    stamps: dict[str, deque[float]] = field(default_factory=dict)
     diagnostics: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=200))
-    mods: dict[str, ModState] = field(default_factory=dict)  # per mod: where it came from and how it is doing
-    start_payload: dict[str, Any] = field(default_factory=dict)  # the session.start a restarted mod is given again
-    said: dict[tuple[str, str], float] = field(default_factory=dict)  # (plugin, text) -> when it was last logged
+    mods: dict[str, ModState] = field(default_factory=dict)
+    start_payload: dict[str, Any] = field(default_factory=dict)
+    said: dict[tuple[str, str], float] = field(default_factory=dict)
     closed: bool = False
 
 
 @dataclass(slots=True)
 class ModState:
-    """One mod's life in a session: where to load it from, and how its workers have fared."""
-
     directory: Path
     tier: str
-    status: str = "running"  # running | restarting | failed
+    status: str = "running"
     reason: str = ""
-    restarts: int = 0  # consecutive failures since the worker last ran for a while
+    restarts: int = 0
     generation: int = 0
-    since: float = 0.0  # monotonic time its current worker started
-    timers: dict[str, threading.Timer] = field(default_factory=dict)  # "restart" | "ceiling"
+    since: float = 0.0
+    timers: dict[str, threading.Timer] = field(default_factory=dict)
 
 
 class ModService:
@@ -121,11 +91,9 @@ class ModService:
         self._sessions: dict[str, ModSession] = {}
         self._lock = threading.RLock()
         self._registered_commands: set[str] = set()
-        self.fetcher = fetcher  # tests inject one: unit tests have no network
-        self.resolver = resolver  # the name lookup and the socket of ``$.http.fetch``: seams for the tests,
-        self.connector = connector  # which resolve and connect to what they say, never to the network
-
-    # ------------------------------------------------------------------ hx
+        self.fetcher = fetcher
+        self.resolver = resolver
+        self.connector = connector
 
     def client(self) -> Any:
         client = self.rt.hx_client()
@@ -137,7 +105,6 @@ class ModService:
         return client
 
     def availability(self) -> dict[str, Any]:
-        """Whether mods can run here, and why not: ``{available, reason, platform}`` (from ``mods.capabilities``)."""
         try:
             client = self.client()
             if "mods.sandboxed_worker" not in client.capabilities and not client.running:
@@ -148,8 +115,6 @@ class ModService:
 
     def _hx(self, method: str, params: Mapping[str, Any], timeout: float = 120.0) -> Any:
         return self.client().request(method, dict(params), timeout)
-
-    # ------------------------------------------------------------------ sessions
 
     def session(self, session_id: str) -> ModSession:
         with self._lock:
@@ -164,7 +129,6 @@ class ModService:
 
     @staticmethod
     def _limits() -> dict[str, int]:
-        """What each worker is held to: its own heap, one hook's time, and its life (``policy/defaults.json``)."""
         return {
             "heap_mib": limit("heap_mib"),
             "event_budget_ms": limit("event_budget_ms"),
@@ -175,8 +139,6 @@ class ModService:
         return {"dir": str(state.directory), "tier": state.tier, "limits": self._limits()}
 
     def load(self, session_id: str, plugins: list[tuple[Path, str]]) -> list[dict[str, Any]]:
-        """Load mods into a session, one worker each. ``plugins`` is ``[(directory, tier)]``. A mod that does not load
-        is reported in the UI and does not stop the others; what did load is returned."""
         if not plugins:
             return []
         with self._lock:
@@ -193,7 +155,6 @@ class ModService:
             raise
         loaded: list[dict[str, Any]] = list(result["loaded"])
         for item in loaded:
-            # the plugin's name is its manifest name; the directory it came from is what a restart loads again
             self._running(session, item, states[str(item.get("dir") or "")])
         for failed in result.get("failed") or []:
             directory = str(failed.get("dir") or "")
@@ -205,7 +166,6 @@ class ModService:
         return loaded
 
     def _running(self, session: ModSession, item: Mapping[str, Any], state: ModState) -> None:
-        """A mod's worker is up: remember it, and arrange its replacement before the sandbox ends it."""
         name = str(item["name"])
         state.status, state.reason, state.since = "running", "", time.monotonic()
         state.generation = int(item.get("generation") or 0)
@@ -220,7 +180,6 @@ class ModService:
     def _after(
         self, session: ModSession, name: str, state: ModState, kind: str, delay: float, action: Callable[..., None]
     ) -> None:
-        """Run ``action(session, name, state)`` in ``delay`` seconds on its own thread, unless the mod goes first."""
         old = state.timers.pop(kind, None)
         if old is not None:
             old.cancel()
@@ -294,10 +253,7 @@ class ModService:
             )
         return out
 
-    # ------------------------------------------------------------------ events in
-
     def dispatch(self, session_id: str, event: str, payload: Mapping[str, Any]) -> dict[str, Any]:
-        """One event through the chain. ``{answered, value}``."""
         session = self.session(session_id)
         if event == "session.start":
             session.start_payload = dict(payload)
@@ -318,7 +274,6 @@ class ModService:
         return bool(self._hx("mods.select", {"session_id": session_id, "handler": handler, "value": value})["handled"])
 
     def run_command(self, session_id: str, qualified: str, args: str) -> str | None:
-        """A registered command, by ``plugin:name``. The text its hook answered, or None when nothing answered."""
         session = self.session(session_id)
         spec = session.commands.get(qualified)
         if spec is None:
@@ -333,12 +288,9 @@ class ModService:
         return None if value is None else str(value)
 
     def note(self, session_id: str, text: str) -> None:
-        """A line in the mods' log: what a mod asked for and did not get."""
         self.emit(session_id, "mod.log", {"plugin": "", "level": "warn", "text": text})
 
     def refuse_turn_step(self, session_id: str, plugin: str, model: str) -> None:
-        """A ``turn.step`` hook asked for another model: refused, and written down. Only the plugin chooses models
-        (AGENTS.md invariant 2); outside governed mode Hermes gives a plugin no way to change a request's model."""
         from ..hooks import tool_called_payload
 
         governed = self.rt.caller(session_id).state.mode == "governed"
@@ -354,8 +306,6 @@ class ModService:
         self.note(session_id, f"a mod asked for another model and was refused: {why}")
 
     def register_slash_command(self, session: ModSession, qualified: str, spec: Mapping[str, Any]) -> None:
-        """Offer ``plugin:name`` among Hermes's slash commands, once per process. Hermes commands are global, so the
-        handler finds the session whose mod registered it."""
         register = getattr(self.rt.ctx, "register_command", None)
         if not callable(register) or qualified in self._registered_commands:
             return
@@ -379,8 +329,6 @@ class ModService:
         with self._lock:
             owners = [s.session_id for s in self._sessions.values() if qualified in s.commands]
         return owners[0] if len(owners) == 1 else ""
-
-    # ------------------------------------------------------------------ drawing
 
     def invalidate(self, session: ModSession, component: str, site_id: str | None) -> None:
         with session.cond:
@@ -410,7 +358,7 @@ class ModService:
                 due = last.get(site, 0.0) + RENDER_MIN_INTERVAL_S
                 wait = due - time.monotonic()
                 if wait > 0:
-                    session.cond.wait(wait)  # coalesces: invalidations during the pause draw once
+                    session.cond.wait(wait)
                     continue
                 del session.dirty[site]
                 session.drawing = True
@@ -421,7 +369,6 @@ class ModService:
                 _log.warning("drawing %s failed", site, exc_info=True)
 
     def draw(self, session: ModSession, component: str, site_id: str | None) -> dict[str, Any]:
-        """Ask the chain for one site and tell the UI. ``mod.render`` carries the tree, or says the app draws it."""
         props = session.props.get((component, site_id or ""), {})
         result = self._hx(
             "mods.render", {"session_id": session.session_id, "component": component, "id": site_id, "props": props}
@@ -436,13 +383,11 @@ class ModService:
         return payload
 
     def set_props(self, session_id: str, component: str, site_id: str | None, props: Mapping[str, Any]) -> None:
-        """The UI (or the bridge) tells what a site's props are now, and asks for a redraw."""
         session = self.session(session_id)
         session.props[(component, site_id or "")] = dict(props)
         self.invalidate(session, component, site_id)
 
     def wait_idle(self, session_id: str, timeout: float = 10.0) -> bool:
-        """Block until every dirty site of the session has been drawn. For tests and for shutdown."""
         session = self.session(session_id)
         end = time.monotonic() + timeout
         with session.cond:
@@ -466,10 +411,7 @@ class ModService:
             _log.warning("%s was not delivered", event, exc_info=True)
             return False
 
-    # ------------------------------------------------------------------ peer: what hx tells us
-
     def _on_diagnostic(self, params: Mapping[str, Any]) -> None:
-        """What a mod did wrong (a hook threw, ran past its budget, ran out of memory): the mod's log line says why."""
         sid = str(params.get("session_id") or "")
         with self._lock:
             session = self._sessions.get(sid)
@@ -482,15 +424,13 @@ class ModService:
         now = time.monotonic()
         key = (plugin, text)
         if now - session.said.get(key, -1e9) < limit("diagnostic_repeat_s"):
-            return  # a mod that fails on every redraw says so once, not ten times a second
+            return
         session.said[key] = now
         if len(session.said) > 500:
             session.said = {k: t for k, t in session.said.items() if now - t < limit("diagnostic_repeat_s")}
         self.emit(sid, "mod.log", {"plugin": plugin, "level": "warn", "text": text})
 
     def _on_exited(self, params: Mapping[str, Any]) -> None:
-        """One mod's worker is gone (a crash, the memory limit, the sandbox's hour). The others are untouched. It is
-        loaded again after a backoff; when the waits are used up it is marked failed."""
         sid, plugin = str(params.get("session_id") or ""), str(params.get("plugin") or "")
         with self._lock:
             session = self._sessions.get(sid)
@@ -498,7 +438,7 @@ class ModService:
         if session is None or state is None or session.closed:
             return
         if int(params.get("generation") or 0) < state.generation:
-            return  # an older worker's end, after its replacement took over
+            return
         reason = str(params.get("reason") or "the worker exited")
         stderr = str(params.get("stderr") or "").strip().splitlines()
         if stderr:
@@ -508,7 +448,7 @@ class ModService:
         session.status.pop(plugin, None)
         self.emit(sid, "mod.status", {"plugin": plugin, "text": ""})
         if time.monotonic() - state.since >= limit("restart_stable_s"):
-            state.restarts = 0  # it ran for a good while: this is a new failure, not the same one again
+            state.restarts = 0
         self._cancel(state)
         waits = backoff()
         if state.restarts >= len(waits):
@@ -530,7 +470,6 @@ class ModService:
         self._after(session, plugin, state, "restart", wait, self._restart)
 
     def _give_up(self, session: ModSession, plugin: str, state: ModState, reason: str) -> None:
-        """The mod is failed: said in its log line and its status line, left alone, and the others keep working."""
         state.status, state.reason = "failed", reason
         self._cancel(state)
         session.mods[plugin] = state
@@ -542,7 +481,6 @@ class ModService:
         self.emit(session.session_id, "mod.status", {"plugin": plugin, "text": f"failed: {reason}"[:200]})
 
     def _restart(self, session: ModSession, plugin: str, state: ModState) -> None:
-        """A failed mod's worker, started again."""
         if session.closed or session.mods.get(plugin) is not state:
             return
         try:
@@ -561,13 +499,11 @@ class ModService:
                 }
             )
             return
-        state.restarts += 1  # counts until the worker has run for a while (``restart_stable_s``)
+        state.restarts += 1
         self._running(session, result["loaded"][0], state)
         self._rearm(session, plugin)
 
     def _replace(self, session: ModSession, plugin: str, state: ModState) -> None:
-        """The sandbox ends a worker after an hour. Start its replacement first: it loads, takes the mod's place in the
-        chain, and the old worker is stopped after a grace period, so the mod is never without a worker."""
         if session.closed or session.mods.get(plugin) is not state or state.status != "running":
             return
         try:
@@ -593,8 +529,6 @@ class ModService:
         self._rearm(session, plugin)
 
     def _rearm(self, session: ModSession, plugin: str) -> None:
-        """A new worker has the mod loaded but none of its state: run its ``session.start`` (for it alone), and redraw
-        what it drew."""
         try:
             self._hx(
                 "mods.dispatch",
@@ -614,10 +548,7 @@ class ModService:
     def _on_call(self, params: Mapping[str, Any]) -> Any:
         return self.handle_call(params)
 
-    # ------------------------------------------------------------------ peer: `$` calls
-
     def handle_call(self, params: Mapping[str, Any]) -> Any:
-        """Decide, perform and record one `$` call of a mod. Raises to refuse; the mod sees the error and its code."""
         sid, plugin, name = (
             str(params.get("session_id") or ""),
             str(params.get("plugin") or ""),
@@ -710,7 +641,6 @@ class ModService:
         code: str,
         spec: Any,
     ) -> None:
-        """``tool.called`` with the tool ``mod:<plugin>/<call>``; the arguments are hashed, never stored."""
         if spec is not None and spec.get("ledger") is False and status == "ok":
             return
         from ..hooks import tool_called_payload

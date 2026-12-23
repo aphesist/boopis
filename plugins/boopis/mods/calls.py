@@ -1,12 +1,3 @@
-"""The `$` table: every call a mod can make, performed after the policy has decided it (``ModService.handle_call``).
-
-``prepare`` reads the arguments and names the call's *subject* (the real path, the URL) before the decision, so the
-policy
-judges what will really be touched. ``perform`` does the work. The calls that happen inside the mod itself
-(``$.state``) never get here. A namespace boopis does not provide yet is refused by the policy, by name, before
-``perform`` can be reached.
-"""
-
 from __future__ import annotations
 
 import re
@@ -30,9 +21,7 @@ _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 class Prepared:
     args: Mapping[str, Any]
     subject: str = ""
-    view: Mapping[str, Any] = field(
-        default_factory=dict
-    )  # what the policy's rules may match on: never a body or content
+    view: Mapping[str, Any] = field(default_factory=dict)
 
 
 def prepare(svc: ModService, session: ModSession, plugin: str, name: str, args: Any) -> Prepared:
@@ -61,9 +50,6 @@ def _text(value: Any, what: str) -> str:
     return value
 
 
-# ---------------------------------------------------------------- ui
-
-
 def ui_open(svc: ModService, session: ModSession, plugin: str, p: Prepared) -> Any:
     pane_id = p.args.get("id")
     if not isinstance(pane_id, str) or not _NAME.match(pane_id):
@@ -90,12 +76,12 @@ def ui_close(svc: ModService, session: ModSession, plugin: str, p: Prepared) -> 
 def ui_invalidate(svc: ModService, session: ModSession, plugin: str, p: Prepared) -> Any:
     target = p.args.get("target", "ui.render")
     if target != "ui.render":
-        return None  # only ui.render redraws exist in this round
+        return None
     component = p.args.get("component")
     if isinstance(component, str):
         site = p.args.get("id")
         svc.invalidate(session, component, site if isinstance(site, str) else None)
-    else:  # no site named: redraw what this mod has open
+    else:
         for key in [k for k in session.panes if k[0] == plugin]:
             svc.invalidate(session, "Pane", key[1])
     return None
@@ -150,9 +136,6 @@ def ui_ask(svc: ModService, session: ModSession, plugin: str, p: Prepared) -> An
     return ask_choice(svc, session, plugin, p.args)
 
 
-# ---------------------------------------------------------------- the rest
-
-
 def command_register(svc: ModService, session: ModSession, plugin: str, p: Prepared) -> Any:
     name = p.args.get("name")
     if not isinstance(name, str) or not _NAME.match(name) or len(name) > limit("command_name_chars"):
@@ -178,7 +161,7 @@ def clock_now(svc: ModService, session: ModSession, plugin: str, p: Prepared) ->
 
 
 def clock_accept(svc: ModService, session: ModSession, plugin: str, p: Prepared) -> Any:
-    return None  # the worker keeps the time; the policy has said it may
+    return None
 
 
 def store_call(svc: ModService, session: ModSession, plugin: str, p: Prepared, op: str) -> Any:
@@ -216,12 +199,11 @@ def env_get(svc: ModService, session: ModSession, plugin: str, p: Prepared) -> A
 
     name = p.args.get("name")
     if not isinstance(name, str) or name not in env_allowlist():
-        return None  # an allowlist: a mod does not read the user's environment
+        return None
     return os.environ.get(name)
 
 
 def theme_set(svc: ModService, session: ModSession, plugin: str, p: Prepared) -> Any:
-    """Recorded, and announced; the UI applies it later (docs/MODS.md section 3). One mod's theme wins at a time."""
     spec = {k: v for k, v in p.args.items() if k in ("colors", "backdrop", "overrideColorScheme", "label")}
     session.themes.clear()
     session.themes[plugin] = spec
@@ -237,8 +219,6 @@ def theme_clear(svc: ModService, session: ModSession, plugin: str, p: Prepared) 
 
 
 def session_messages(svc: ModService, session: ModSession, plugin: str, p: Prepared) -> Any:
-    """The newest messages of the session, read-only, redacted. Hermes gives a plugin no transcript call, so the
-    bridge's last history (kept by the compat snapshot) is what there is; none yet is an empty list, not a guess."""
     from ..compat.runtime import bridge
 
     snap = bridge().existing(session.session_id)
@@ -324,6 +304,6 @@ for _op in ("get", "set", "delete", "keys"):
 
 def perform(svc: ModService, session: ModSession, plugin: str, name: str, p: Prepared) -> Any:
     handler = _TABLE.get(name)
-    if handler is None:  # the policy refuses these first; this is the belt to its braces
+    if handler is None:
         raise InvalidParamsError(f"`$.{name}` is not a call boopis provides")
     return handler(svc, session, plugin, p)

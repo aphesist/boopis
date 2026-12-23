@@ -1,15 +1,3 @@
-"""Installing a mod: COMPAT section 9, the part this round builds (docs/COMPAT.md, docs/MODS.md).
-
-Two steps, so the user decides on what they were shown. ``prepare`` reads the plugin without running any of it and
-returns the install prompt: the hooks the mod registers and the `$` namespaces it calls, found by static analysis of the
-transformed module (``hx mods.analyze``), plus the content hash. ``install`` copies the plugin into the profile only if
-the hash the user saw is the hash of what is copied (hash-locked), writes ``lock.json``, and records the user's approval
-for the project (the trust store, content hash and all), so a mod whose files change later asks again.
-
-Not done yet, and said so in the result: the Hermes plugin generated from the source and ``hermes plugins enable``
-(COMPAT section 9, steps 5 and 6). Until they exist a mod runs only once its slug is in Hermes's ``plugins.enabled``.
-"""
-
 from __future__ import annotations
 
 import json
@@ -38,7 +26,6 @@ def _slug(name: str) -> str:
 
 
 def _git_sha(source: Path) -> str:
-    """The commit the source is at, when it is a clean git checkout; empty otherwise (the tree hash pins it then)."""
     from ..util.proc import run_captured
 
     head = run_captured(["git", "-C", str(source), "rev-parse", "HEAD"], timeout_s=10)
@@ -49,7 +36,6 @@ def _git_sha(source: Path) -> str:
 
 
 def prepare(rt: Runtime, source: Path) -> dict[str, Any]:
-    """The install prompt for ``source``. Nothing is copied and nothing runs."""
     from ..compat.trust import tree_hash
 
     source = source.resolve()
@@ -83,7 +69,6 @@ def prepare(rt: Runtime, source: Path) -> dict[str, Any]:
 
 
 def install(rt: Runtime, source: Path, *, expect_sha256: str, cwd: str = "") -> dict[str, Any]:
-    """Copy ``source`` into the profile if its content hash is ``expect_sha256``, and approve it for ``cwd``."""
     from ..compat.trust import Trust, plugin_item, tree_hash
     from ..config.trust import TrustStore
 
@@ -100,7 +85,7 @@ def install(rt: Runtime, source: Path, *, expect_sha256: str, cwd: str = "") -> 
         shutil.rmtree(staging)
     staging.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(Path(prompt["source"]), staging, ignore=shutil.ignore_patterns(".git"), symlinks=False)
-    if tree_hash(staging) != expect_sha256:  # hash-locked: what lands is what was shown
+    if tree_hash(staging) != expect_sha256:
         shutil.rmtree(staging, ignore_errors=True)
         raise ModInstallError("the copied files do not match the hash that was shown; nothing was installed")
     if target.exists():
@@ -134,7 +119,6 @@ def install(rt: Runtime, source: Path, *, expect_sha256: str, cwd: str = "") -> 
 
 
 def _approve(rt: Runtime, slug: str, cwd: str, trust_cls: Any, item_fn: Any, store_cls: Any) -> bool:
-    """Record the user's consent, for this project, against the installed content's hash."""
     from ..compat.scan import ScanEnv, scan
 
     env = ScanEnv(cwd=Path(cwd), home=rt.home, plugin_enabled=lambda s: s == slug)

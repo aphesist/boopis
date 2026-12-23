@@ -1,10 +1,3 @@
-"""What a mod asks the user: a permission, and the question `$.ui.ask` puts.
-
-Both are forms (docs/FORMS.md) with the origin ``{kind: mod, plugin}``, so the card says whose request it is.
-A permission is a ``permission`` form with two choices; closing it, cancelling it or letting it expire denies (fail
-closed). The question is a ``choice`` form.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -30,7 +23,7 @@ def _answer(
     forms = service(svc.rt)
     form = forms.open(session.session_id, svc.rt.caller(session.session_id), draft, origin=origin(plugin))
     forms.wait(form, timeout_s)
-    if form.status == "open":  # nobody answered in time: the form stays on screen, the call does not wait for ever
+    if form.status == "open":
         forms.cancel(form.form_id, session_id=session.session_id)
         return None
     result = form.result or {}
@@ -41,7 +34,6 @@ def _answer(
 def ask_permission(
     svc: ModService, session: ModSession, plugin: str, call: str, subject: str, decision: Any
 ) -> str | None:
-    """``"once"`` or ``"session"`` when the user allowed it, None when not. ``decision`` is the policy's ``approve``."""
     schema = {
         "type": "object",
         "properties": {
@@ -70,8 +62,6 @@ def ask_permission(
 
 
 def ask_choice(svc: ModService, session: ModSession, plugin: str, args: Mapping[str, Any]) -> Any:
-    """``$.ui.ask(question, { options, header, multi })``: the chosen label (an array with ``multi``), null if
-    dismissed."""
     question = args.get("question")
     if not isinstance(question, str) or not question.strip() or len(question) > limit("text_chars"):
         raise InvalidParamsError("ask needs a question")

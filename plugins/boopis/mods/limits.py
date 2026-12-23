@@ -1,7 +1,3 @@
-"""The numbers a mod is held to, read from ``policy/defaults.json`` (``mod_capabilities.limits``): data, not constants
-(docs/STANDARDS.md rule 6). The limits that Claude Code documents (30 s, 4 MiB, 5 redirects, the 4 MiB store) are
-the defaults."""
-
 from __future__ import annotations
 
 import json
@@ -22,7 +18,6 @@ def limit(name: str) -> int:
 
 
 def backoff() -> tuple[float, ...]:
-    """The waits before each restart of a failed worker, in seconds. After the last, the mod is given up on."""
     return tuple(float(x) for x in _raw()["restart_backoff_s"])
 
 

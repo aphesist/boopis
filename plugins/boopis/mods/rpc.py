@@ -1,9 +1,3 @@
-"""``mod.*``: what the UI sends about mods (docs/PROTOCOL.md). Handlers raise a ``BoopisError`` and return JSON.
-
-The UI never runs mod code. It draws the trees in ``mod.render`` and answers with the handler id of the element the
-user used (``mod.press``, ``mod.input``, ``mod.select``); the handler runs in the worker.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -46,7 +40,6 @@ def mod_select(params: Mapping[str, Any], *, session_id: str | None = None, **_:
 
 
 def mod_props(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """The UI tells a site's props (``AbovePrompt``'s ``isWorking``, a pane's width) and asks for a redraw."""
     props = params.get("props") or {}
     if not isinstance(props, Mapping):
         raise InvalidParamsError("props must be an object")
@@ -66,7 +59,6 @@ def mod_list(params: Mapping[str, Any], *, session_id: str | None = None, **_: A
 
 
 def mod_unload(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """Disable one mod of the session, or every mod (no ``plugin``): the kill switch."""
     plugin = params.get("plugin")
     return {"unloaded": _service().unload(_sid(params, session_id), plugin if isinstance(plugin, str) else None)}
 

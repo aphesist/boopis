@@ -1,9 +1,3 @@
-"""``$.store``: a mod's JSON on disk, one file per mod under the profile home, shared by every session.
-
-Versioned (``schema_version``), written atomically (temp file, fsync, rename), and capped at 4 MiB for the whole file,
-the size Claude Code documents. Keys and values are JSON; the mod never names a path.
-"""
-
 from __future__ import annotations
 
 import json
@@ -43,7 +37,7 @@ class ModStore:
         except FileNotFoundError:
             return {}
         except (OSError, ValueError):
-            return {}  # an unreadable store reads as empty; the next write replaces it
+            return {}
         values = doc.get("values") if isinstance(doc, dict) else None
         return values if isinstance(values, dict) else {}
 
