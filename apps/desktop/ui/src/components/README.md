@@ -1,7 +1,7 @@
 # @boopis/ui: the kit and its engines
 
 Every piece of UI that more than one place draws is one component of the **v7 kit** (`v7/`, one folder per component: its view and
-contract, behaviour, CSS, stories and tests). Its rules are `docs/kit/RULES.md`, its words `docs/kit/TERMS.md`, where state lives
+contract, behaviour, CSS, stories and tests). Its rules and words are `docs/kit/RULES.md`, where state lives
 `docs/kit/STATE.md`; `pnpm kit:docs` writes its article from the folders. The live catalogue is the **UI lab** (`pnpm lab`,
 `docs/UI-LAB.md`). The v6 library that stood here (`ui`, `html`, `components.css`) is gone.
 

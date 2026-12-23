@@ -22,7 +22,6 @@ import { card, kit, popover, scrollEdges, setupOrbs, squircle, startGlance, tool
 import type { Contract, Layer } from '../src/components/v7/contract';
 import { UI_EVENTS } from '../src/components/v7/events';
 import { color, font, motion as motionTokens, radius, space as spaceTokens } from '../src/styles/tokens.v7.json';
-import TERMS from '../../../../docs/kit/TERMS.md?raw';
 import STATE from '../../../../docs/kit/STATE.md?raw';
 import RULES from '../../../../docs/kit/RULES.md?raw';
 import type { State, Story } from '../src/lab/types';
@@ -221,7 +220,7 @@ async function build(t: 'dark' | 'light'): Promise<void> {
   /* terms */
   const terms = section('terms', 'Terms');
   terms.append(p('The kit uses a few words in one sense each. Every rule below uses them this way.'));
-  terms.append(mdTable(TERMS));
+  terms.append(mdTable(RULES, '## 9.'));
 
   /* props down, events up */
   const flow = section('flow', 'Props down, events up');

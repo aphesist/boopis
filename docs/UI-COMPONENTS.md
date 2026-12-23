@@ -29,7 +29,7 @@ a v7 one replaces stay as they are (the list is under "Left for wave C").
 TitlePill, a Disclosure's Steps) lives in its parent's folder. `index.ts` stays the barrel, so every import of `@boopis/ui` is as it
 was; `wire.ts` is the registry of the behaviours (same selectors, same order); `kit-v7.css` imports the folders' CSS in the cascade
 order the rules had; `events.ts` is the one event map (`UiEvents`, `emit`, `on`: props down, events up); `contract.test.ts` checks
-every contract against the code. The rules, the terms and where state lives: `docs/kit/RULES.md`, `TERMS.md`, `STATE.md`. The kit
+every contract against the code. The rules, the terms and where state lives: `docs/kit/RULES.md`, `STATE.md`. The kit
 taught in one page, in dependency order, with live examples and each folder's files: `pnpm kit:docs` (dist-kit-docs/kit-docs.html,
 one self-contained file). A builder adding to the kit (7b, step 8) follows RULES.md section 5.
 

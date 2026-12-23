@@ -53,7 +53,7 @@ Note on G2, how the 24 px limit is read (lead, 4 Dec 2026): "A frame counts as a
 1. **The owner's words.** `docs/refactor/OWNER.md` (today's directives, verbatim), `docs/design/v7/DECISIONS.md` (his UI decisions, one list), the `decided` rows in COVERAGE, and the owner decisions in `docs/DECISIONS.md`.
 2. **The kit.**
    - `apps/desktop/ui/src/components/v7`;
-   - `docs/kit/RULES.md`, `TERMS.md`, `STATE.md`;
+   - `docs/kit/RULES.md`, `STATE.md`;
    - `styles/tokens.v7.css`;
    - `docs/design/v7/DESIGN-SYSTEM.md` on `origin/w31/design-system-v7` (the written spec: the boards and the owner's decisions outrank it).
 3. **The boards:** `origin/w33/boards-archive`, as `docs/design/v7/COVERAGE.md` maps them, including which board wins where two draw the same part.

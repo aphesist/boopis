@@ -25,7 +25,7 @@ export const CHAPTERS: readonly Chapter[] = [
 
 export interface Prompt { id: string; title: string; text: string }
 export const PROMPTS: Record<'component' | 'state' | 'source', Prompt> = {
-  component: { id: 'prompt-component', title: 'Add a component', text: `Add a component to the boopis v7 kit (apps/desktop/ui/src/components/v7/). Read docs/kit/RULES.md and docs/kit/TERMS.md first.
+  component: { id: 'prompt-component', title: 'Add a component', text: `Add a component to the boopis v7 kit (apps/desktop/ui/src/components/v7/). Read docs/kit/RULES.md first.
 1. Check the approved boards and the kit: prefer a new prop or variant of an existing component to a new one.
 2. Make the folder components/v7/<name>/ (the public name in kebab-case) with:
    - <name>.ts: an exported <Name>Opts interface and a view function that returns markup, kitAttrs('<Name>') on its root, partAttrs on named parts, state in ARIA and data attributes; and under it export const contract = defineContract<<Name>Opts>({ ... }) describing every prop, its events, states, parts, tokens, a11y and boards.
