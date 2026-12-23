@@ -298,6 +298,7 @@ export function startSquircle(): void {
   if ('onscrollend' in window) document.addEventListener('scrollend', resnap, true);
   else document.addEventListener('scroll', () => { clearTimeout(scrollTimer); scrollTimer = window.setTimeout(resnap, 120); }, { capture: true, passive: true });
   document.fonts?.addEventListener?.('loadingdone', resnapSoon);
+  new MutationObserver(() => { cancelAnimationFrame(refreshRaf); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-hx-theme', 'style'] });
   document.addEventListener('focusin', (e) => {
     const el = e.target as HTMLElement | null, s = el ? state.get(el) : undefined;
     if (el && s?.on && s.focusable) ring(el, s, cache.get(s.key) ?? build(s, snapOf(s)));
