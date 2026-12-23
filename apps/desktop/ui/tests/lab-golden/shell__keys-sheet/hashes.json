@@ -1,11 +1,11 @@
 {
  "filtered@dark": {
-  "sha": "4846b6ce1ceef0d64d7798be8d0dea7b654a7003",
+  "sha": "9e7c12198556ed443adcec6108089291328d2d71",
   "w": 924,
   "h": 664
  },
  "filtered@light": {
-  "sha": "afc3a97b0dfe2859a762af2eb09d25bcb2260adc",
+  "sha": "1b10b346a5372472c916605a2e24c05bca2c969e",
   "w": 924,
   "h": 664
  },
@@ -15,7 +15,7 @@
   "h": 664
  },
  "no-matches@light": {
-  "sha": "2710c5af8d85a46da4106dbf20c14708c581a4e7",
+  "sha": "372670b624e321f5b0b6d236098c005284c2ecee",
   "w": 924,
   "h": 664
  },

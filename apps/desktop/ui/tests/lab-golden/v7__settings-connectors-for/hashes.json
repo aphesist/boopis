@@ -1,21 +1,21 @@
 {
  "a-bot-with-a-long-name@dark": {
-  "sha": "a15b0b8be3152dbe860099c18ea4c6d0083cd31a",
+  "sha": "e9797d13f18b4161775b53c6a7ec4efa9c9b765b",
   "w": 1416,
   "h": 490
  },
  "a-bot-with-a-long-name@light": {
-  "sha": "4039a4192d980388ea3e97a788581ecd32a80078",
+  "sha": "1213e1526ee11f533c8d2ad561501767bb2e97a6",
   "w": 1416,
   "h": 490
  },
  "main-profile@dark": {
-  "sha": "cfa1d84b7d4edd3baf7c5c1db2ba834c79f9cd2c",
+  "sha": "20a0003798a9f6e5517734a2ad455c11efbb0a58",
   "w": 1416,
   "h": 559
  },
  "main-profile@light": {
-  "sha": "4afe6334d25563baea8b75ba290c08d5d4aa0ae6",
+  "sha": "fe06809232a8a96d7865df44332b876e0d41f7cf",
   "w": 1416,
   "h": 559
  },
@@ -30,12 +30,12 @@
   "h": 352
  },
  "one-bot-its-own-list@dark": {
-  "sha": "ba106dc58c792497df0feb51d47222475dfb789b",
+  "sha": "ac95176512f590fa71af5263207fab03fbc14b08",
   "w": 1416,
   "h": 552
  },
  "one-bot-its-own-list@light": {
-  "sha": "73bf3a4dca08b7da7b0fe2770282c0f2ccd7ce6e",
+  "sha": "57e53bc8a967dbdcf78fcf844939e1282120e025",
   "w": 1416,
   "h": 552
  },

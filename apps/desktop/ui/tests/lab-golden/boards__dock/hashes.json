@@ -5,27 +5,27 @@
   "h": 900
  },
  "k01-at-rest-a-session-running@light": {
-  "sha": "bc8b9db49ca3f0a93ced859614de06ebb202b90f",
+  "sha": "b6ac548361e684fefdd5bd595ec68c6de051d621",
   "w": 1440,
   "h": 900
  },
  "k02-a-bot-hovered@dark": {
-  "sha": "7d03b7dd65a314ede9f35f8e6b9f49b6d2a569e3",
+  "sha": "0a8eeae16b9b6a4fac980a1031de3a725c2497d9",
   "w": 1440,
   "h": 900
  },
  "k02-a-bot-hovered@light": {
-  "sha": "5dbb57c37a2fd24c4e3834d5dbc03e886a8988ae",
+  "sha": "e8c000bdd685f4011a7123ac3d1092d7a74ed93b",
   "w": 1440,
   "h": 900
  },
  "k03-the-asks-open@dark": {
-  "sha": "c3399135a3db54605c439b871737e96e0a8bfab8",
+  "sha": "0270ecf159abbbe9393afc7b6bce3f8df970db37",
   "w": 1440,
   "h": 900
  },
  "k03-the-asks-open@light": {
-  "sha": "dd926e2a99bc51fef16810e0ed9ec4914a8544f3",
+  "sha": "22e9934d355b8347dab5f43f05b0456c3f733ee2",
   "w": 1440,
   "h": 900
  },
@@ -35,12 +35,12 @@
   "h": 900
  },
  "k04-a-bot-s-card@light": {
-  "sha": "d04c331a04a59efc88f36d2fadbe47c4ad8e4a16",
+  "sha": "440d7b764217e7e248c73f00b62818be95a36d7a",
   "w": 1440,
   "h": 900
  },
  "k05-many-bots@dark": {
-  "sha": "ae0b6cc827b21505045bc50c147ce5616fbe8f16",
+  "sha": "861b5e56775f2f70084a7e409af98c3fe7b36dbf",
   "w": 1440,
   "h": 900
  },
@@ -50,7 +50,7 @@
   "h": 900
  },
  "k06-no-bots@dark": {
-  "sha": "8ac0ce8d59fb37912c81db4e1d89407f4f74dc69",
+  "sha": "f6b30c81e512fca19e4018240f2fd12a2e23f41a",
   "w": 1440,
   "h": 900
  },
@@ -60,22 +60,22 @@
   "h": 900
  },
  "k07-centred-in-the-window@dark": {
-  "sha": "34d99ce3dbd985dec2b465529deb4d6d0c9ddf5c",
+  "sha": "270b4f00c0505eab96df3507d9b3802718af735b",
   "w": 1440,
   "h": 900
  },
  "k07-centred-in-the-window@light": {
-  "sha": "8425c9c14c3d76d11d6634be9640fb75b7163fab",
+  "sha": "1ff6ecb94a32802e1a3fd52d2018fb4f1cdeb578",
   "w": 1440,
   "h": 900
  },
  "k08-compact-when-idle@dark": {
-  "sha": "accc0c51bdd4854d6e23f5ab9431c8df348faa86",
+  "sha": "81b4bc1aba261bbe1e9963e6db544458a2735dbf",
   "w": 1440,
   "h": 900
  },
  "k08-compact-when-idle@light": {
-  "sha": "d3f2243f2903d0768b9923bf88982a600b6d9fda",
+  "sha": "9b26344f75a627b0708e5e79108504a4826eb8b2",
   "w": 1440,
   "h": 900
  }

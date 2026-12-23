@@ -9,6 +9,16 @@
   "w": 444,
   "h": 412
  },
+ "only-a-fade@dark": {
+  "sha": "0ae9bacc02ee5ed3495b92dfe735f2af6ed22b46",
+  "w": 444,
+  "h": 104
+ },
+ "only-a-fade@light": {
+  "sha": "024ed7d48d686a051f10b901615a9a85654750c8",
+  "w": 444,
+  "h": 104
+ },
  "put-away@dark": {
   "sha": "17c0f982ebe79c2c205a197a453b821737438f28",
   "w": 444,

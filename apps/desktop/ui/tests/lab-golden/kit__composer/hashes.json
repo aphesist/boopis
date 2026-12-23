@@ -25,7 +25,7 @@
   "h": 96
  },
  "a-line-item-focused@light": {
-  "sha": "bd44c78b701f31ed822b5753cb2ddbbea4e9c1ba",
+  "sha": "ff2d560eef32185ed92e88c5233b48fac7b0fe71",
   "w": 744,
   "h": 96
  },
@@ -165,7 +165,7 @@
   "h": 96
  },
  "dictation-the-words-arriving@light": {
-  "sha": "34bb4ca57cd2f81609ea27942043c1d4e2d3e803",
+  "sha": "416306f2c8532e0506a1414fe9b662ca6cbae366",
   "w": 744,
   "h": 96
  },
@@ -235,7 +235,7 @@
   "h": 104
  },
  "listening-the-wave-owner-test-1-16@light": {
-  "sha": "3365cfe4c59ece5c5d125edea77510ba8649c2fe",
+  "sha": "bc45e596b0b0fb80e5258da5fea6494055391433",
   "w": 744,
   "h": 104
  },
@@ -245,7 +245,7 @@
   "h": 104
  },
  "listening-the-words-surfacing-owner-test-1-16@light": {
-  "sha": "13b98bc6e245e289985d965a0b920fb98441b676",
+  "sha": "aa248e21701e470707288379f38fcc69031dc8f1",
   "w": 744,
   "h": 104
  },
@@ -255,7 +255,7 @@
   "h": 156
  },
  "listening@light": {
-  "sha": "9bb16305b0901172e0f3328785fba001279ae840",
+  "sha": "8dee7476dfc98e005a4c7d4d711bf5cd13b185ec",
   "w": 744,
   "h": 156
  },
@@ -315,7 +315,7 @@
   "h": 68
  },
  "no-voice-model-yet-what-the-circle-opens@light": {
-  "sha": "f1925f78f9ff07af14347e28470d9aab04a1e1be",
+  "sha": "6c0963926c22876b1b91fc72888bbeacf8084ba3",
   "w": 744,
   "h": 68
  },
@@ -460,12 +460,12 @@
   "h": 96
  },
  "the-list-open@dark": {
-  "sha": "7eacc1280f4791de08be804c38212076c8b1b780",
+  "sha": "9e833cc028453bc0d223c0127376688d55bb8a4e",
   "w": 744,
   "h": 316
  },
  "the-list-open@light": {
-  "sha": "10f802eee1712e2d60e59f7f81cf6dc5367c1f60",
+  "sha": "ee24bbe44d89f7911f59851d1e9662b9103d0841",
   "w": 744,
   "h": 316
  },
@@ -480,7 +480,7 @@
   "h": 96
  },
  "the-mic-tooltip@dark": {
-  "sha": "ac0ae63d0cf305d12e8069ed15e3d0d35e78a01b",
+  "sha": "e0e05c594e9b6d9256943fc8225a42849b1bbfb6",
   "w": 744,
   "h": 96
  },

@@ -1,11 +1,11 @@
 {
  "a-long-session-title@dark": {
-  "sha": "5e5db7d8473427903ff2844dd5ac3574f6c31088",
+  "sha": "3ea0c45b8dcc847c1adb77a5c1c80590178b6bfd",
   "w": 1440,
   "h": 80
  },
  "a-long-session-title@light": {
-  "sha": "e902fb35ca03be870dee5a007bc762e58254b95f",
+  "sha": "bbc995e94470f79608558e4621c7dc9cd4135a33",
   "w": 1440,
   "h": 80
  },
@@ -15,17 +15,17 @@
   "h": 80
  },
  "all-three-a-floating-desktop@light": {
-  "sha": "a8b74c90d5c686c6919bfac629f5305c3d010b8c",
+  "sha": "cdcd8df2d2aac403be72ba235192206e6743cfc8",
   "w": 1440,
   "h": 80
  },
  "close-minimize-zoom-macos@dark": {
-  "sha": "de378fff9986013209fdcd00eace1ba7c06364a7",
+  "sha": "f7fa91509d2c150efdfcfdfbe8016846f80c4989",
   "w": 1440,
   "h": 80
  },
  "close-minimize-zoom-macos@light": {
-  "sha": "961a2f3c03271b38ead8e776d5869c231d81b028",
+  "sha": "6b9c7e643642ed49a50359622d3946690564cf52",
   "w": 1440,
   "h": 80
  },
@@ -35,7 +35,7 @@
   "h": 80
  },
  "close-only-a-tiling-window-manager@light": {
-  "sha": "d48d43aa041b492e20c01cdcba7a9d9c06f8d3d8",
+  "sha": "e9028784b0dd97a5de39151cc0400de69ab4124e",
   "w": 1440,
   "h": 80
  },
@@ -45,22 +45,22 @@
   "h": 80
  },
  "close-only-hover@light": {
-  "sha": "ac4fbcbf9c8c4bf779211096db457d5e0899ef13",
+  "sha": "548f5fecbeb1936c2fa8b8e12ef47eb490936bfa",
   "w": 1440,
   "h": 80
  },
  "command-field-focus@dark": {
-  "sha": "d2e2cd8a66eea7dced2ef5d5e80cf8d17497398c",
+  "sha": "a92e9c55a29f1c6077d8797218ab9a15e6c1e15a",
   "w": 1440,
   "h": 80
  },
  "command-field-focus@light": {
-  "sha": "609182d83c3cba53bdf38871a64eaf303dda242c",
+  "sha": "807ba9bef8bb0978a4f9a1e3bd8864faf5996453",
   "w": 1440,
   "h": 80
  },
  "command-field-hover@dark": {
-  "sha": "1e100f652b1b6f59688cdc0aa7c51820113e0a7d",
+  "sha": "aaac409683702385fd62d54e89529bd97c48a277",
   "w": 1440,
   "h": 80
  },
@@ -70,7 +70,7 @@
   "h": 80
  },
  "sidebar-button-tooltip@dark": {
-  "sha": "d197c10fd1d810119afb7293c41ac248b32a177c",
+  "sha": "1ff054e376f9288d60468e1b8f8c49d149b1ee9b",
   "w": 1440,
   "h": 106
  },
@@ -85,7 +85,7 @@
   "h": 80
  },
  "typical@light": {
-  "sha": "cdcd8df2d2aac403be72ba235192206e6743cfc8",
+  "sha": "7fa05833f874630edf93c6bf59cb91c2920f6fc2",
   "w": 1440,
   "h": 80
  }

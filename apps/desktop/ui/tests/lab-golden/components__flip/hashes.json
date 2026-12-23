@@ -1,4 +1,14 @@
 {
+ "a-box-that-keeps-what-it-holds-at-its-size@dark": {
+  "sha": "8e273f5453f9f8635d57185da78e9705ce8930d0",
+  "w": 504,
+  "h": 102
+ },
+ "a-box-that-keeps-what-it-holds-at-its-size@light": {
+  "sha": "22507fc396e4cec153b7dd4fc1abe1bac15b2723",
+  "w": 504,
+  "h": 102
+ },
  "long@dark": {
   "sha": "31693377169164ca7ab56eae1314589f0986668f",
   "w": 504,

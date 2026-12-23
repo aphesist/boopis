@@ -5,7 +5,7 @@
   "h": 624
  },
  "a-colour-chosen-every-shape-recoloured@light": {
-  "sha": "2c7afb2836c042850b78693dd63fd76a93aacb4f",
+  "sha": "ac0b010a1cb0d8322358bc7570c38fdda0ad6038",
   "w": 484,
   "h": 624
  },
@@ -35,7 +35,7 @@
   "h": 624
  },
  "a-shape-chosen@light": {
-  "sha": "c1eb1474e1059f22b0ad0c03ab0a6e9215dcce45",
+  "sha": "22956a033c85343fe8e8ae227bdb658995c448fc",
   "w": 484,
   "h": 624
  },
@@ -50,12 +50,12 @@
   "h": 780
  },
  "making-the-bot@dark": {
-  "sha": "d6e1cda3f0871a5b30ee433e01fdfd401bec85c0",
+  "sha": "1be0d2e5e20359963e77991e2a444c291e342ff1",
   "w": 484,
   "h": 624
  },
  "making-the-bot@light": {
-  "sha": "6cedb1fbd2b8d708ab2054d071e3afb43a20d0e5",
+  "sha": "2676bdfe3f91518a327f544ae807e0ce7e24dfd4",
   "w": 484,
   "h": 624
  },
@@ -95,7 +95,7 @@
   "h": 624
  },
  "typical@light": {
-  "sha": "c1eb1474e1059f22b0ad0c03ab0a6e9215dcce45",
+  "sha": "22956a033c85343fe8e8ae227bdb658995c448fc",
   "w": 484,
   "h": 624
  }

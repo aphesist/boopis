@@ -15,7 +15,7 @@
   "h": 856
  },
  "group-chat-is-off@light": {
-  "sha": "56f251588710a9ed3e7ef3f40837af5c05788550",
+  "sha": "6a2712486218dcb85612e8018b92c31295ba7913",
   "w": 1152,
   "h": 856
  },
@@ -25,7 +25,7 @@
   "h": 856
  },
  "members-picked@light": {
-  "sha": "9f6a5329e159cb1adbbc2ce016bc061f8ed862b4",
+  "sha": "c604fca18c9e8fad835b9a106f3594e63c2e4aa3",
   "w": 1152,
   "h": 856
  },
@@ -40,12 +40,12 @@
   "h": 856
  },
  "the-name-field-focused@dark": {
-  "sha": "09f705775d4e7c7e5bd92b0ef8f2318617465a17",
+  "sha": "2a41c4a420467cd573645928e5687a6800b9002f",
   "w": 1152,
   "h": 856
  },
  "the-name-field-focused@light": {
-  "sha": "b69e60ed6b5bac69d133c22b9cc867d58f1ea79b",
+  "sha": "55bc2b77dc9fd7229b72b6ae6833de9ff1fdbd5f",
   "w": 1152,
   "h": 856
  },
@@ -55,7 +55,7 @@
   "h": 856
  },
  "typical@light": {
-  "sha": "2ab3f8001ab5cfd2fed8f3a33bbd5b3dee1157e6",
+  "sha": "109a548bbb05d202bf3661bd8da59b350f916f7d",
   "w": 1152,
   "h": 856
  }

@@ -15,7 +15,7 @@
   "h": 664
  },
  "boopis-s-whole-collection-by-kind@light": {
-  "sha": "539ba1c3805b3f5ee59df68f678e467e222db9a3",
+  "sha": "33b10bdf0d7e2ee3bebff97ee184fe4876c329f6",
   "w": 1416,
   "h": 664
  },
@@ -45,7 +45,7 @@
   "h": 664
  },
  "front-page-recommended@light": {
-  "sha": "27a4741399ec5ff28a3b48c6a5b1b39a52f5510b",
+  "sha": "771b785d09190d2e003de0c2b9e3e8ae1a204555",
   "w": 1416,
   "h": 664
  },
@@ -65,7 +65,7 @@
   "h": 664
  },
  "get-hover@light": {
-  "sha": "aa552611416ef2d92da6a23b782c4e8be75c1ef4",
+  "sha": "fd497b42d858d3e0bbd420bd2ccdc1fa9231bb97",
   "w": 1416,
   "h": 664
  },
@@ -115,7 +115,7 @@
   "h": 664
  },
  "offline-with-the-saved-copy@light": {
-  "sha": "4b663642ae14b06731f3bc1a78f8fe0b0bec44ad",
+  "sha": "4aaf084a4cdb3e3d225148e11ef1abfe44473311",
   "w": 1416,
   "h": 664
  },
@@ -155,7 +155,7 @@
   "h": 664
  },
  "row-hover@light": {
-  "sha": "c6379ab9e0543a9ea18fc39987b13ba926c4151b",
+  "sha": "f0f1327d0289a798d3786745deb176ceddfd56ec",
   "w": 1416,
   "h": 664
  },
@@ -165,7 +165,7 @@
   "h": 664
  },
  "search-results@light": {
-  "sha": "2c0ed1379492f64c85b284daffc94e1d4ddd9ee7",
+  "sha": "81cf0169dc3866eb41850484558d86278de3cf4f",
   "w": 1416,
   "h": 664
  },
@@ -175,7 +175,7 @@
   "h": 664
  },
  "search-with-results-across-kinds@light": {
-  "sha": "64cd21f00e85e9f64d2d5958ab1f98d8ebe81b3c",
+  "sha": "99d7fa34c9f49376d1e8a0868a706602aedb351f",
   "w": 1416,
   "h": 664
  },
@@ -185,7 +185,7 @@
   "h": 664
  },
  "skills-only-most-used-first@light": {
-  "sha": "36d00e39f0626e624cbc85547bec228034cc77c3",
+  "sha": "7c672ac874f70572fd89d5f4447a058513df3881",
   "w": 1416,
   "h": 664
  },
@@ -225,7 +225,7 @@
   "h": 664
  },
  "up-to-date-after-a-read@light": {
-  "sha": "9ba6fabed45a4e0c9e1652876cc7d9b8935d6e75",
+  "sha": "cddaed28872624e8a5d39651cbcebe823a289498",
   "w": 1416,
   "h": 664
  }

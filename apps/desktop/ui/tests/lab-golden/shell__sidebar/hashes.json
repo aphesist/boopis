@@ -5,7 +5,7 @@
   "h": 900
  },
  "150-sessions-scrolling@light": {
-  "sha": "0db95495cd6e7a8e8fec0cf877921910fe2c5afe",
+  "sha": "ab64114ea5cc8eb48ac4b5bc4468c0dd323683a5",
   "w": 324,
   "h": 900
  },
@@ -35,7 +35,7 @@
   "h": 900
  },
  "one-session@light": {
-  "sha": "2849544661c209cc4d6ddaf17de0e0b627f30615",
+  "sha": "f85650b8635899f0c5196812913c903b0d4223b7",
   "w": 324,
   "h": 900
  },
@@ -55,17 +55,17 @@
   "h": 900
  },
  "rail@light": {
-  "sha": "2a4cf96b5d19da9e6a27a77d0f14d18f5a1f367d",
+  "sha": "9eebd6e800edc1ee6969e1a89951541755a82138",
   "w": 112,
   "h": 900
  },
  "row-focus@dark": {
-  "sha": "8449d1f2722c3ab1e8322dfa5b17e471735de6fd",
+  "sha": "67fa556da1e03d04745ce5ac4c06f697c48800f2",
   "w": 324,
   "h": 900
  },
  "row-focus@light": {
-  "sha": "4aa5da92ccb2346184ffd39e9c733484fcae1d86",
+  "sha": "8b14985f499ee7c69dc0b866fbf88c92fe3c9363",
   "w": 324,
   "h": 900
  },

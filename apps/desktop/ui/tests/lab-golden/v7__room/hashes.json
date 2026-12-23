@@ -1,31 +1,31 @@
 {
  "a-long-group-name@dark": {
-  "sha": "80e0ca2e2bcf6ce212299e216420a3878d409cf4",
+  "sha": "718317e766e39e75b2f8af25e7e897fc48b1c710",
   "w": 664,
   "h": 607
  },
  "a-long-group-name@light": {
-  "sha": "06508dbf0ba8a54cddd42dd3e24f391c938ba452",
+  "sha": "64ad72d590ba3d0b095301694cfff0bc3826707e",
   "w": 664,
   "h": 607
  },
  "release-crew-larger-112@dark": {
-  "sha": "90cb764d3c533caa8229c0a4d270535b0dd62792",
+  "sha": "e7c6f7c1f59113ca27df09cde2ff20ba907c2e2b",
   "w": 744,
   "h": 680
  },
  "release-crew-larger-112@light": {
-  "sha": "8656e12acde7a12dd83c28f6e6953134e64c672b",
+  "sha": "8230bba63452906a947da167e51c8a32df4d01ad",
   "w": 744,
   "h": 680
  },
  "release-crew@dark": {
-  "sha": "7bdfcab75ede3d7a7a85e3e7f6f34c0c62ed4c96",
+  "sha": "322603165788f14acdbb118af47eedbecb26a8a2",
   "w": 664,
   "h": 607
  },
  "release-crew@light": {
-  "sha": "06508dbf0ba8a54cddd42dd3e24f391c938ba452",
+  "sha": "4b14b06cfab77810704fc1440d152d9e0fa271c9",
   "w": 664,
   "h": 607
  }

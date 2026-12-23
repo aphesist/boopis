@@ -1,16 +1,16 @@
 {
  "a-row-focused@dark": {
-  "sha": "36bcd77a194d1747f389907876774d688d96981d",
+  "sha": "45969862442c57c846782825b78298387523d41f",
   "w": 368,
   "h": 900
  },
  "a-row-focused@light": {
-  "sha": "1cc592c13c983de0ede3c571c9d1912a758a67f7",
+  "sha": "01601fc106cc1cd57f5b554b61b4f784a1761cec",
   "w": 368,
   "h": 900
  },
  "a-row-hovered@dark": {
-  "sha": "550c3c7ae8fb5fa145baed4497c1a806129c8637",
+  "sha": "9cc366454f626290ad98db4d66755db024102a4c",
   "w": 368,
   "h": 900
  },
@@ -20,12 +20,12 @@
   "h": 900
  },
  "renaming-the-name-field-focused@dark": {
-  "sha": "01aaffdd8a159863993d69d8236780cf36cf4cbe",
+  "sha": "ea6f14879eb4d9f083132efd82ff1af86b6340c7",
   "w": 368,
   "h": 900
  },
  "renaming-the-name-field-focused@light": {
-  "sha": "7768ecdfe51ca4cba06291b5f87a36cfd1be132a",
+  "sha": "2d821908bf48d7e2351778442a73516fdc9d756a",
   "w": 368,
   "h": 900
  },
@@ -40,27 +40,27 @@
   "h": 900
  },
  "run-limit-menu-the-group-has-its-own@dark": {
-  "sha": "46b4fcedd052003086b89df9e208828f95f609ee",
+  "sha": "6f5e0e1ece84d8703aadb58930bef4dc9b3a98f7",
   "w": 368,
   "h": 900
  },
  "run-limit-menu-the-group-has-its-own@light": {
-  "sha": "3042107f5b11af3cc25b7466c3a108c6587d7065",
+  "sha": "0b5f42e37a0a323b2f73a35dc0edab46f9a04c37",
   "w": 368,
   "h": 900
  },
  "six-members-a-long-name@dark": {
-  "sha": "8e450e86425d685268e0f2e8f193c7ad094cb994",
+  "sha": "ae751c0dcd07a6c8c66b502a47f0001fffa55faa",
   "w": 368,
   "h": 900
  },
  "six-members-a-long-name@light": {
-  "sha": "3f17e2bd1d4a284e9db412f482ac7dcaf50c7a18",
+  "sha": "c2cb2f5322c3d3d9f38f6211aa055a7cbce091d7",
   "w": 368,
   "h": 900
  },
  "the-board-is-open@dark": {
-  "sha": "e5e708b5dca0188dca1556ca7134cc1c4add7c6f",
+  "sha": "e793aaaae73eb8e5b3a7ce7f7c889d56163373a5",
   "w": 368,
   "h": 900
  },
@@ -70,12 +70,12 @@
   "h": 900
  },
  "typical@dark": {
-  "sha": "7a2818a6ce1e99ae59aceb861f178bf6d10137ff",
+  "sha": "acbc1f2257f891dc6750a9dca2fe2ea88c19f288",
   "w": 368,
   "h": 900
  },
  "typical@light": {
-  "sha": "e593dbda55e2ba8d4dc60fb7eca0d3f6eb6d340f",
+  "sha": "7e2116f7dd85a286f5118a14e7d76c9c65d8166c",
   "w": 368,
   "h": 900
  }

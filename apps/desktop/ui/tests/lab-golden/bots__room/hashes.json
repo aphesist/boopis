@@ -1,31 +1,31 @@
 {
  "a-long-name@dark": {
-  "sha": "80cdc3dea7e5c220f4e884a8bf9573b8598a460d",
+  "sha": "f68da5200026990e034827d4c5adcc2ff6acb6ff",
   "w": 1152,
   "h": 856
  },
  "a-long-name@light": {
-  "sha": "cd9433c815464dc06fd5eba1b83ccafc6fea6212",
+  "sha": "9591643be962c744d40824170cfe4afabbd2425e",
   "w": 1152,
   "h": 856
  },
  "a-reply-in-markdown-lists-a-quote-code-a-path-a-mention@dark": {
-  "sha": "641154aa21ffd443f245a562982f68d242162057",
+  "sha": "7b8d9dfdfba653327e3cb03529a882c2336a498b",
   "w": 1152,
   "h": 856
  },
  "a-reply-in-markdown-lists-a-quote-code-a-path-a-mention@light": {
-  "sha": "f35ef3d2ec497d87858c574b502ac9de31808f9c",
+  "sha": "e9cd48f5090fdc6defbb70d3f864967778c51c81",
   "w": 1152,
   "h": 856
  },
  "a-reply-under-way-the-status-line@dark": {
-  "sha": "296106c70abd52fc6bf5fd355054d467859e0cc9",
+  "sha": "05c3192e251739eee45f6f09cd8055061b46198e",
   "w": 1152,
   "h": 856
  },
  "a-reply-under-way-the-status-line@light": {
-  "sha": "c381fb049d95f7254569fba39f8cf01d7b1339cb",
+  "sha": "029052690fc48ec6e2e10cc8f2ae1ecf6dabba37",
   "w": 1152,
   "h": 856
  },
@@ -35,37 +35,37 @@
   "h": 856
  },
  "also-running-a-kanban-task@light": {
-  "sha": "05c840e5941832ee944a749e73c6abf067d49184",
+  "sha": "9b14bd84b7d03572d4336d038eabdf5fed8e6814",
   "w": 1152,
   "h": 856
  },
  "atlas-a-thread@dark": {
-  "sha": "f063203a94c68c232d24f71f0f780008f25e015d",
+  "sha": "7a8f37482f1baa1647a686ed04fbcfb290fed42b",
   "w": 1152,
   "h": 856
  },
  "atlas-a-thread@light": {
-  "sha": "0df90994ade2d9fc6295096517e1931ddc54f03d",
+  "sha": "61199edc41697e2d87bac796d1fce66b5e7066f8",
   "w": 1152,
   "h": 856
  },
  "composer-attach-tooltip@dark": {
-  "sha": "5920954f76efecb4fbd8a492c8e992e7846ab87e",
+  "sha": "78796bf4eef49d443d40f003a4f4ae9dab9396d6",
   "w": 1152,
   "h": 856
  },
  "composer-attach-tooltip@light": {
-  "sha": "6858ee3c4d5da94a442a8f3f688f6bae90cc397f",
+  "sha": "acdb638b342dec09da66fe4a5f2b867e60aea532",
   "w": 1152,
   "h": 856
  },
  "composer-send-hover@dark": {
-  "sha": "acec30a7f29950b71bd600590aaa6c304bd7d02e",
+  "sha": "f6cb6dc064dee550223562699ae17f6707b128c1",
   "w": 1152,
   "h": 856
  },
  "composer-send-hover@light": {
-  "sha": "fdfb99c461e09807fe3369744f308be8522a5557",
+  "sha": "bf6cd0b7cd82712c45da75a2f0347c8aaf3ac598",
   "w": 1152,
   "h": 856
  },
@@ -80,7 +80,7 @@
   "h": 856
  },
  "kai-no-thread-yet@dark": {
-  "sha": "7e0fcbc1ac67872a9a8a34be55e7fc6c7f3ca796",
+  "sha": "7fc31cbb08f07178463cf649b333ae3be5d1d16a",
   "w": 1152,
   "h": 856
  },
@@ -100,12 +100,12 @@
   "h": 856
  },
  "live-bot-a-session-open-with-a-line-the-app-says@dark": {
-  "sha": "4f59bf1612189623ee5486fc113685f79799951b",
+  "sha": "71528f9c2d0fd94554655185a8729ac4fef76dc6",
   "w": 1152,
   "h": 856
  },
  "live-bot-a-session-open-with-a-line-the-app-says@light": {
-  "sha": "5f0ad6bcfb1cfce21ed89e27cc1e85aa4f88ee10",
+  "sha": "c15c9a7bacda356893b398ff580d853310da4c2e",
   "w": 1152,
   "h": 856
  },
@@ -125,17 +125,17 @@
   "h": 856
  },
  "made-outside-boopis@light": {
-  "sha": "b214e816421dc4e394fe58f1ffe533e7c7eb9743",
+  "sha": "7f9b17fd6ea614af4aeedb0f6d2e7a419054b7e5",
   "w": 1152,
   "h": 856
  },
  "nina-an-approval@dark": {
-  "sha": "f60782099eefbefeb902d94ee6ebeb05d65506e1",
+  "sha": "eb5afcb6134f253d98076141c2bef6c58b0691dd",
   "w": 1152,
   "h": 856
  },
  "nina-an-approval@light": {
-  "sha": "8dde67625a4c85e67f95ae2bc362fba5c564ebf2",
+  "sha": "858d35749dc3ce2366195527a76ead2b1b459de8",
   "w": 1152,
   "h": 856
  },
@@ -145,17 +145,17 @@
   "h": 856
  },
  "no-bots-at-all@light": {
-  "sha": "b7ddf5ad4e7c4c953951090bea075d49d1ac9c46",
+  "sha": "39bebeb811b8498c69ea32abe55418a04e37cc58",
   "w": 1152,
   "h": 856
  },
  "the-composer-a-teammate-drawn-as-a-chip@dark": {
-  "sha": "32dce6e0720c26c1b309daaae80165f83055b738",
+  "sha": "3d501a7852d3740b8e9af75c8f9e841ef03c821b",
   "w": 1152,
   "h": 856
  },
  "the-composer-a-teammate-drawn-as-a-chip@light": {
-  "sha": "22d51b9e5fdfbe32814806422db97c0dc0b8a6d7",
+  "sha": "7cf8245370e3313adceeb619d09c5bd1b301fec8",
   "w": 1152,
   "h": 856
  },

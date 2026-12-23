@@ -1,11 +1,11 @@
 {
  "a-blocked-task-and-long-titles@dark": {
-  "sha": "d84d564c1e554d0e488c65842c318cc23cf5056b",
+  "sha": "bb73e70302c70b43af0d7a7b72c0b3b5f763e662",
   "w": 808,
   "h": 856
  },
  "a-blocked-task-and-long-titles@light": {
-  "sha": "a1b34bca9d5a836fb99c8e5b23b1cb1316bd50a5",
+  "sha": "ca5728cb23a898314c30c5936ebd935dd3526ac6",
   "w": 808,
   "h": 856
  },
@@ -20,32 +20,32 @@
   "h": 856
  },
  "a-task-hovered@dark": {
-  "sha": "042cc6dd0ea214a55b16e7e9cad0d0f51678c6fd",
+  "sha": "a360f963a287ad8d52ae390560be43f52c6e2176",
   "w": 808,
   "h": 856
  },
  "a-task-hovered@light": {
-  "sha": "d69e838dc1badb6cd823919b684f382d0d70236a",
+  "sha": "adb9b454198f3a2f371fa67e5300279bfda8f451",
   "w": 808,
   "h": 856
  },
  "columns-and-their-tasks@dark": {
-  "sha": "2f909a23437a44ff37117e947d6a7daefac94c5c",
+  "sha": "3b40d9dc971d0d11b44a202e8f1fd14cddab1d3d",
   "w": 808,
   "h": 856
  },
  "columns-and-their-tasks@light": {
-  "sha": "7ce366ba757c126d36f86d1d3d7f468fe713688f",
+  "sha": "4119339212b79ba1abb9c48ca21a72f131bc515d",
   "w": 808,
   "h": 856
  },
  "forty-tasks-scrolling@dark": {
-  "sha": "573ce5c7c9e93af2d56dc66219289299b8162a97",
+  "sha": "ef9da7992bfee057f5a741a1d00b015b8b9dc448",
   "w": 808,
   "h": 856
  },
  "forty-tasks-scrolling@light": {
-  "sha": "444f06529004b39fed0acedcafbf79da9bd5828a",
+  "sha": "9838cb5584e5eddc4db27909ac0a371268bd5c9a",
   "w": 808,
   "h": 856
  },
@@ -55,17 +55,17 @@
   "h": 856
  },
  "no-board-named-like-the-group@light": {
-  "sha": "5007f5f637167fc4b3ec798e81189234365b25e0",
+  "sha": "fd813ac485313d08e5e0eaf50389d74eb4fbd54b",
   "w": 808,
   "h": 856
  },
  "nothing-on-the-board-yet@dark": {
-  "sha": "fa8f98efe6c015d769d882839e883c3c3c3a101e",
+  "sha": "53478d865823fc82858182648c4041262173413c",
   "w": 808,
   "h": 856
  },
  "nothing-on-the-board-yet@light": {
-  "sha": "01c4d56984545d3992a10783a71f31033f9ea228",
+  "sha": "7b1be2f0b775caa04d5f74dfb146a1a34bfbd97c",
   "w": 808,
   "h": 856
  },

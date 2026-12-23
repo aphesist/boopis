@@ -1,6 +1,6 @@
 {
  "a-running-turn-with-its-tasks-derived-from-board-17@dark": {
-  "sha": "d2ce7ce16281377ba2adf7815057461d5c44b155",
+  "sha": "902d8585eb984972f4c15d8cf5e9ffb731a58499",
   "w": 1440,
   "h": 900
  },
@@ -10,22 +10,22 @@
   "h": 900
  },
  "s17-a-new-session@dark": {
-  "sha": "cf334e8390d0e034f188beab7538142ec443967f",
+  "sha": "ba2e0cbfe25e216b3e1449c2e424d218dbb7c32b",
   "w": 1440,
   "h": 900
  },
  "s17-a-new-session@light": {
-  "sha": "af07323185b7c8d152da7c7f56d47dab6a6ee473",
+  "sha": "9909a39837aeba36575faeb0db7b56e4f67bf1c5",
   "w": 1440,
   "h": 900
  },
  "s20-running-supervised@dark": {
-  "sha": "5b879e177ba300e3361e29e472571c79b35382ad",
+  "sha": "155ef50121d4ab65b619934dd55d71dc34d35916",
   "w": 1440,
   "h": 900
  },
  "s20-running-supervised@light": {
-  "sha": "e18e7eebb5011abd23a991bb8fe5554ddd00d8d1",
+  "sha": "b9d74c32d405745f5c347840be748b8bcb0d6315",
   "w": 1440,
   "h": 900
  },
@@ -35,22 +35,22 @@
   "h": 900
  },
  "s23-a-finished-turn@light": {
-  "sha": "734ebc9cff88b6c915e3e63a994c22194fd9623e",
+  "sha": "9c9870e208e23a3313eb10dc61366bb1b1db4eb1",
   "w": 1440,
   "h": 900
  },
  "s33-a-setting-changed@dark": {
-  "sha": "791461f68ff5715bdd3cee1528a8a602f3dbe95a",
+  "sha": "a09d8dc003d2cb69d189ddffe1d4858227317088",
   "w": 1440,
   "h": 900
  },
  "s33-a-setting-changed@light": {
-  "sha": "28b175217f2cec8a47b35a5bfb5fc306373118b1",
+  "sha": "d6a255a1ac61ea6d93fd7c1f903e6ec0726df16d",
   "w": 1440,
   "h": 900
  },
  "s36-the-engine-stopped@dark": {
-  "sha": "bfd77822ecf980df91296400e0f3385b69ec4d42",
+  "sha": "26187fd844af546e40347514a6dada49688553b2",
   "w": 1440,
   "h": 900
  },
@@ -60,12 +60,12 @@
   "h": 900
  },
  "s37-no-model@dark": {
-  "sha": "f45622f88a1b0a5c264267a16e3bb41f421c721b",
+  "sha": "931a91015b63e7bcbea24d5a947ca9c50e3c98e7",
   "w": 1440,
   "h": 900
  },
  "s37-no-model@light": {
-  "sha": "8187d92be9219c81cfbf274cb796596746352154",
+  "sha": "1769e7c415682398f12a032e389f59d3b32822bc",
   "w": 1440,
   "h": 900
  },
@@ -80,12 +80,12 @@
   "h": 900
  },
  "s40-the-session-s-details@dark": {
-  "sha": "5632e99c152e554ae6b0be70c62b979b4644e3d5",
+  "sha": "70f545534bc6f39124b4238d197620a2072d9634",
   "w": 1440,
   "h": 900
  },
  "s40-the-session-s-details@light": {
-  "sha": "05ecf6403e45f313a4f6c40c16d88bc086a32f78",
+  "sha": "60d14f11dc729dcbb503bb7a637976eeef9fb2bc",
   "w": 1440,
   "h": 900
  },

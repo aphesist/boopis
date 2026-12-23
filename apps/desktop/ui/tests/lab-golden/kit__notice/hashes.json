@@ -80,7 +80,7 @@
   "h": 68
  },
  "pressed@dark": {
-  "sha": "3a9ed14ba9d466ec26bb1bcadeb6aaa4a83cfc5d",
+  "sha": "bfbf14f40e06cc7e8135267e8d61773eab639181",
   "w": 664,
   "h": 68
  },
@@ -90,12 +90,12 @@
   "h": 68
  },
  "typical@dark": {
-  "sha": "55ef44158592e4f9201e005a849f563d1db686b4",
+  "sha": "12a0d148c2fb8a21d17deba6912b1072df52e920",
   "w": 664,
   "h": 248
  },
  "typical@light": {
-  "sha": "26895fb219ffedd24e6b7fe6c01b2c9ac6f535a6",
+  "sha": "16b592a187b0b046208b7c09e9abbbc340602699",
   "w": 664,
   "h": 248
  }

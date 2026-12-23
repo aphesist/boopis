@@ -40,7 +40,7 @@
   "h": 84
  },
  "3-bots@dark": {
-  "sha": "60fa03320eaa9f395575413ae90dcb575f8bce04",
+  "sha": "680f4d5c48b2e75ce8ed7ed1bafca7dcd730b674",
   "w": 1440,
   "h": 84
  },
@@ -180,7 +180,7 @@
   "h": 84
  },
  "an-orb-hovered@dark": {
-  "sha": "20b8ce0383dcb5d5b62119cb3df1b0b207c5903f",
+  "sha": "8fefa968dcdf2e4748a1f4e71fdc64d3abe8629f",
   "w": 1440,
   "h": 84
  },
@@ -225,7 +225,7 @@
   "h": 84
  },
  "compact-when-idle@light": {
-  "sha": "23a9eb81ad716de8758647a7af3cc7d50e3933e0",
+  "sha": "afd10908e6ce1a05ca57d7886c6b3711991888c5",
   "w": 1440,
   "h": 84
  },
@@ -275,7 +275,7 @@
   "h": 84
  },
  "no-bots-of-your-own-no-dock@light": {
-  "sha": "3f209a51626f0ee5f4ad0061f104c160085c9162",
+  "sha": "0bb71ca63fc02d2e5efd6abf59cbe8b126f42c40",
   "w": 1440,
   "h": 84
  },
@@ -300,12 +300,12 @@
   "h": 84
  },
  "the-bots-tab-no-dock@dark": {
-  "sha": "07fe7cc8b2ab272f06030ebd0ee9e7e5a048fc9c",
+  "sha": "8914d6a31e8e13b926e77bd5a3210896d423e7a5",
   "w": 1440,
   "h": 84
  },
  "the-bots-tab-no-dock@light": {
-  "sha": "08ee42f07cfbd34044f27de7b78ba7a1ae2878dd",
+  "sha": "8bd3072f6541a996d39b473a26eeee99def993ef",
   "w": 1440,
   "h": 84
  }

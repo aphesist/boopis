@@ -1,21 +1,21 @@
 {
  "a-choice-hovered@dark": {
-  "sha": "b06db590e97d3f87edc33270858f13c9da54ce6b",
+  "sha": "4e0eb366d2251b40a9c3b0ac339155e063e9f121",
   "w": 1152,
   "h": 856
  },
  "a-choice-hovered@light": {
-  "sha": "38eaedda7c1ed4f498b028f81e532f58561b185e",
+  "sha": "d154d71d48a6b2aa6e359b41070ace08b78d29df",
   "w": 1152,
   "h": 856
  },
  "every-card-answered-the-first-reply@dark": {
-  "sha": "d71e8cff1dab0c33a92b1100ba6049e181b6353b",
+  "sha": "4a9cda4cb80650e25e6d3bc641812e1e47310474",
   "w": 1152,
   "h": 856
  },
  "every-card-answered-the-first-reply@light": {
-  "sha": "392067833612bd4fd0d72818cfb95bbd198c126f",
+  "sha": "8fbc94aa5b6b0843c049ffcd6a39f5b2fff080e8",
   "w": 1152,
   "h": 856
  },
@@ -30,22 +30,22 @@
   "h": 856
  },
  "the-first-card-answered@dark": {
-  "sha": "f7b6ec1ab23f6b52d82f4a6c3f60f3e6c5c46abb",
+  "sha": "4b456db74398ae5d2b942a89316413ed3234cded",
   "w": 1152,
   "h": 856
  },
  "the-first-card-answered@light": {
-  "sha": "0679549ce02ed4a7555e6ebcfa336a40c672b6d3",
+  "sha": "441ad53670f3cdb41b2ed58ea4f8ebcb67938dc6",
   "w": 1152,
   "h": 856
  },
  "typical@dark": {
-  "sha": "43ecd83955449aebbc81963fb183c68d79f7125b",
+  "sha": "0ade507f8b92863769170cfc5099d83b45ea59bb",
   "w": 1152,
   "h": 856
  },
  "typical@light": {
-  "sha": "74ffe199be1146b2a365c79bb1ff6cce6542ed43",
+  "sha": "a96785289cb54323c0be6eb533904a9d2170936c",
   "w": 1152,
   "h": 856
  }

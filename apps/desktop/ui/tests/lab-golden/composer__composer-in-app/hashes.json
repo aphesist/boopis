@@ -1,11 +1,11 @@
 {
  "dock-session-send-hover@dark": {
-  "sha": "71578464147c6557965789e994b6c1b6f202495c",
+  "sha": "5316c5b130edf3873e8bdd1d09dc00603066238f",
   "w": 1440,
   "h": 900
  },
  "dock-session-send-hover@light": {
-  "sha": "ad4c1d8d1c96546098cf149af577bf10651d31c1",
+  "sha": "25cb1c17769b43e1def86c7d6a3bb9c82849fd96",
   "w": 1440,
   "h": 900
  },
@@ -15,22 +15,22 @@
   "h": 900
  },
  "dock-session@light": {
-  "sha": "7182d5da4baae2c0f8760825a744cc185985fd81",
+  "sha": "1fb640288a0a3c1511b2221e84a8a709dafe5c6d",
   "w": 1440,
   "h": 900
  },
  "session-add-hover@dark": {
-  "sha": "1a59771620df2397dcf33620fb45a0b3a8f4262b",
+  "sha": "279f0249e6eb3bb902225472190d5408411c53e0",
   "w": 744,
   "h": 116
  },
  "session-add-hover@light": {
-  "sha": "6054e144f86171e495f3c1e36f63b0164a16caca",
+  "sha": "b5e1bbf721d29936a8dbc29ac1d028de3a0c1738",
   "w": 744,
   "h": 116
  },
  "session-empty@dark": {
-  "sha": "26f5fcdfbd119be3222747678d6662feced699c3",
+  "sha": "dd5108a156074f111ceb7feac1518010140ef132",
   "w": 744,
   "h": 96
  },
@@ -40,22 +40,22 @@
   "h": 96
  },
  "session-send-hover@dark": {
-  "sha": "1f51bd3c4ad2886c9bd56d774a8c6fac3d7d1b6a",
+  "sha": "22f1f0faf164defe61c0e2a42ca420bff80e4e65",
   "w": 744,
   "h": 116
  },
  "session-send-hover@light": {
-  "sha": "afe112d8558fed99a95481a9693157d5d2137f63",
+  "sha": "ed7873303300aba9215395905220b1cee75ef053",
   "w": 744,
   "h": 116
  },
  "session-the-add-menu@dark": {
-  "sha": "c843e2e52a211bfed5515e168fa32d76381d5aef",
+  "sha": "2b717231e46ba1dcbb050580cd77d9d36b98fea5",
   "w": 744,
   "h": 116
  },
  "session-the-add-menu@light": {
-  "sha": "6ecfab617ffa6ae61641564bc2ce4bf024fec4eb",
+  "sha": "54d3593772d849ea5a10889a03b1dbea36bb08a9",
   "w": 744,
   "h": 116
  },
@@ -65,7 +65,7 @@
   "h": 116
  },
  "session-the-quick-menu@light": {
-  "sha": "2c3599074dbf5e628dde1fbcfca49981e29def5a",
+  "sha": "6e061df95d325288bca53f8e3f5fd1b9df8e93e3",
   "w": 744,
   "h": 116
  },
@@ -75,7 +75,7 @@
   "h": 116
  },
  "session-who-answers-next@light": {
-  "sha": "29abbaf8ddd6a2eb60d249487bf0424e57fcf7c4",
+  "sha": "8ab6db8d8f9e61b6277623393ad914d4baecc4e7",
   "w": 744,
   "h": 116
  },
@@ -85,7 +85,7 @@
   "h": 116
  },
  "session@light": {
-  "sha": "6762447ac56a7bfb650454865a21b5f46c8726bc",
+  "sha": "48fed665378ecb09f45c2874cd9b8024c95f7fe1",
   "w": 744,
   "h": 116
  }

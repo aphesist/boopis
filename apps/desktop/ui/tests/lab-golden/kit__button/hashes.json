@@ -1,13 +1,13 @@
 {
  "busy-owner-test-1-18@dark": {
-  "sha": "c2edd6973f18d88a973a4c53fd4e5407b046742e",
+  "sha": "4e3ab39cbe3270d7de9566a4a611f1e710ca0c7e",
   "w": 1416,
-  "h": 60
+  "h": 204
  },
  "busy-owner-test-1-18@light": {
-  "sha": "0877a20edb3aaafbecadceb4d3a696ba11825620",
+  "sha": "cfb1435baa497c86b218f23eaa6abb1c538745ad",
   "w": 1416,
-  "h": 60
+  "h": 204
  },
  "disabled@dark": {
   "sha": "2e4713ac1a4966ffef018fb86fb838a25d77bc2a",

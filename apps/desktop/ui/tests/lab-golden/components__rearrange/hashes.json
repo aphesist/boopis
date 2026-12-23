@@ -1,0 +1,22 @@
+{
+ "long@dark": {
+  "sha": "79723c21da9711eafb78825ad9ba16bb28d45cd3",
+  "w": 444,
+  "h": 487
+ },
+ "long@light": {
+  "sha": "a4c25f621f290e5c098c886e0ef4ae58ce25f8ec",
+  "w": 444,
+  "h": 487
+ },
+ "typical@dark": {
+  "sha": "b9ff5777e6bd1117ac7a7dc6f1ad835bb71d994b",
+  "w": 444,
+  "h": 129
+ },
+ "typical@light": {
+  "sha": "8d59f5cec75a0cd6625423a9176f83cb270dd433",
+  "w": 444,
+  "h": 129
+ }
+}

@@ -1,41 +1,41 @@
 {
  "a-connector-with-a-key@dark": {
-  "sha": "3eb9d1cf4f4f8e39ee7b237750d6e920ae468654",
+  "sha": "3d7eaaca3775c3fc280e855b037530cebfc12a62",
   "w": 1416,
   "h": 664
  },
  "a-connector-with-a-key@light": {
-  "sha": "b62982dd3a60670ced422c983bae7983631df9e7",
+  "sha": "94edeb3747efbad69dc4db561f0974f1f86ef90b",
   "w": 1416,
   "h": 664
  },
  "a-hosted-connector-standing-caution@dark": {
-  "sha": "d8f045675d6802ebd2984f53d6753c7980e5e5c9",
+  "sha": "8c72f5914d0404467d43b150b25d68426db411ee",
   "w": 1416,
   "h": 664
  },
  "a-hosted-connector-standing-caution@light": {
-  "sha": "380505a35feaa83324908b792e0415b0a41755ad",
+  "sha": "8b5dbf97952f22ae8f63e5139af01c3003dcfbd1",
   "w": 1416,
   "h": 664
  },
  "an-engine-plugin-strong-warning@dark": {
-  "sha": "e02c57502ae3029d271cb2c8253b2a1880a859b7",
+  "sha": "f69b12d3360f56e4f3cf4947d7a449e5b85c7b3f",
   "w": 1416,
   "h": 664
  },
  "an-engine-plugin-strong-warning@light": {
-  "sha": "8d62e95bd62ea3f66156bd27cbf8878e7e353fb6",
+  "sha": "642fda324a364b4813cee3dd8036023a12740d9d",
   "w": 1416,
   "h": 664
  },
  "an-update-with-its-diff@dark": {
-  "sha": "59bb96391b0df230bd4d347f5919305e1178c02a",
+  "sha": "99420d2d7387783db84becbe75ac5a1d2bf8138c",
   "w": 1416,
   "h": 664
  },
  "an-update-with-its-diff@light": {
-  "sha": "a8d7c349eceafac09fe92be259604df73bc33908",
+  "sha": "6ef5fd6d339aefb88fc91ca2ae86d8e49a342e90",
   "w": 1416,
   "h": 664
  },
@@ -50,32 +50,32 @@
   "h": 664
  },
  "in-a-project-scope-choice@dark": {
-  "sha": "06451e602842779d1431bc73822a7937af361b79",
+  "sha": "7f0bbc57a673bda7def022dc5f74dc4b8141f77d",
   "w": 1416,
   "h": 664
  },
  "in-a-project-scope-choice@light": {
-  "sha": "fda6cb04eaaf2408c96aff2ca9a979d250181896",
+  "sha": "e4e55876a4a4bc53236179e25814205b646d975c",
   "w": 1416,
   "h": 664
  },
  "long-name@dark": {
-  "sha": "af487da7222dfd8ba93d079745abd3ef2f8cab71",
+  "sha": "a70eb8372e68196a629b3ee9fdbe5116bd49b83e",
   "w": 1416,
   "h": 664
  },
  "long-name@light": {
-  "sha": "cc8e35c56af33485856a2b77730f3a9c501b01ea",
+  "sha": "6a3acff546ebb7f0347f6a1e23986a3adeb3d738",
   "w": 1416,
   "h": 664
  },
  "not-reviewed-strong-warning@dark": {
-  "sha": "caf963fa7cd16d09477ce7037899efa669efffe2",
+  "sha": "d369697c0604dc683c0d36181fa063b727116cdc",
   "w": 1416,
   "h": 664
  },
  "not-reviewed-strong-warning@light": {
-  "sha": "0bf250e6f2a2449df825b9e47f30fe6c207ad633",
+  "sha": "8b6060b7bbe081992cdcc49a9889afd3dbc248e0",
   "w": 1416,
   "h": 664
  }

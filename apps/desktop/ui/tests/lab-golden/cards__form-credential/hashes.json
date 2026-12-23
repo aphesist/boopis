@@ -40,14 +40,14 @@
   "h": 60
  },
  "empty-schema@dark": {
-  "sha": "42c200b87e52c8a786ca9bf7c77b95d066158b09",
+  "sha": "7e73b8cda9b935a14fdeacf7ee4afe011685820c",
   "w": 632,
-  "h": 140
+  "h": 116
  },
  "empty-schema@light": {
-  "sha": "1823f9f26a1208232c590dab89bec9297bc879c6",
+  "sha": "1fea729d7cd77dc6be51a2bb2ad9b621e598be45",
   "w": 632,
-  "h": 140
+  "h": 116
  },
  "expired@dark": {
   "sha": "70aaf89b34963e1dffdcbebf80fc750b191b1844",
@@ -70,7 +70,7 @@
   "h": 270
  },
  "long@dark": {
-  "sha": "3be1c39641c2b629cc695aa4d5944909d408eb33",
+  "sha": "c3fa97c0985a2058ed4feecf355f7cfb41ad430d",
   "w": 632,
   "h": 268
  },
@@ -100,7 +100,7 @@
   "h": 248
  },
  "primary-focus@dark": {
-  "sha": "23ec73a27ab5c6bf1b29e0ced55c68f16531cbe9",
+  "sha": "5442b5d964cf09f914fb9359f7a33192e27317f2",
   "w": 632,
   "h": 248
  },
@@ -110,7 +110,7 @@
   "h": 248
  },
  "primary-hover@dark": {
-  "sha": "e383b1ed5c500d252264edcbdaae9578b39a6550",
+  "sha": "947ee6de1326f3accbe43fac2f7fdd7e49b09c83",
   "w": 632,
   "h": 248
  },

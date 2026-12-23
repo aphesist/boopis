@@ -70,14 +70,14 @@
   "h": 664
  },
  "no-trusted-gate@dark": {
-  "sha": "dd389d69a64463b7d5a9e8616da59af500a4c542",
+  "sha": "5ae95c42780e1be4dee74f73f13699dbeaa3398f",
   "w": 784,
-  "h": 965
+  "h": 983
  },
  "no-trusted-gate@light": {
-  "sha": "c9f3e633ea0b933a02d2fba252ab4b4e7be601a4",
+  "sha": "206ab934273865de94bd6b19e7cc05c06b7131f8",
   "w": 784,
-  "h": 965
+  "h": 983
  },
  "pressed@dark": {
   "sha": "2073704cd55619b958799a88c768f938996fffad",

@@ -15,7 +15,7 @@
   "h": 664
  },
  "a-hosted-connector-from-the-collection-sign-in@light": {
-  "sha": "18e90869189e44e416bf6d91d2126ed8bd84321b",
+  "sha": "d2a17d7e1d7b18ea2060a3e4da14bf6efa0056b1",
   "w": 1416,
   "h": 664
  },
@@ -25,7 +25,7 @@
   "h": 664
  },
  "a-hosted-connector@light": {
-  "sha": "77d5b701bea380e08127d7186f5634489bd9a6e1",
+  "sha": "a3b1317003ba3a2f79d75931f0408d8b44f7dad2",
   "w": 1416,
   "h": 664
  },
@@ -55,7 +55,7 @@
   "h": 664
  },
  "an-engine-plugin-runs-inside-the-engine@light": {
-  "sha": "328b325f528a6d5d49f7f7a5961ad2ae5a70f6b4",
+  "sha": "73b125b78b92d36ded0948c2171367bb2300fb9c",
   "w": 1416,
   "h": 664
  },
@@ -75,7 +75,7 @@
   "h": 664
  },
  "installed-with-an-update@light": {
-  "sha": "6f849ccd083e6048f8c46fd6f5888fdde19c1aa4",
+  "sha": "074440a6246017040de0b0bec3c1abc6833bbee1",
   "w": 1416,
   "h": 664
  },
@@ -85,7 +85,7 @@
   "h": 664
  },
  "long-name@light": {
-  "sha": "f41117a08b1b8da0eaddd11759ff5f326f9900bf",
+  "sha": "4e4cdb63d26dee7f832eea00ff273690a0b8c8fd",
   "w": 1416,
   "h": 664
  },
@@ -105,7 +105,7 @@
   "h": 664
  },
  "not-reviewed-with-undeclared-egress@light": {
-  "sha": "0565055a02b51506371e1f095f1cd6ca667f3c37",
+  "sha": "3c4ba60f2be638c049cf597260e0df9dff0b1111",
   "w": 1416,
   "h": 664
  },

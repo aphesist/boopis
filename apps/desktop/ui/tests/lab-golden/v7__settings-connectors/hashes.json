@@ -10,22 +10,22 @@
   "h": 1081
  },
  "every-state-of-an-installed-connector@dark": {
-  "sha": "6a7f004e4f067155e42ea8eacff6f16600f6548c",
+  "sha": "d7e25716ee6244efb12fe84466d327517770ad86",
   "w": 1416,
   "h": 1509
  },
  "every-state-of-an-installed-connector@light": {
-  "sha": "211ce5ea564d58831140f7fe7ade7079eb7c04d2",
+  "sha": "243976716b72e27aeb165f5da59efddc23a3f4cd",
   "w": 1416,
   "h": 1509
  },
  "long-names@dark": {
-  "sha": "42104d2dfc11414bd82455e7e26465a9f61148b0",
+  "sha": "60982d4bb7b929dfa877099d07fb4dcb497cfc8b",
   "w": 1416,
   "h": 1199
  },
  "long-names@light": {
-  "sha": "030cfc593c3d4d6a1f9a0a32c06d80555fd61bb8",
+  "sha": "f13a955d2594b570216e7bc83a53a0c3153121ac",
   "w": 1416,
   "h": 1199
  },
@@ -50,22 +50,22 @@
   "h": 653
  },
  "row-focus@dark": {
-  "sha": "b3507133949a0cb45161481de6aac6a915e98e04",
+  "sha": "01440ae889931fa5fd3f122a8c46cb3a5eb0861c",
   "w": 1416,
   "h": 1137
  },
  "row-focus@light": {
-  "sha": "5a5d737ac2b3e539c28bc9cb0482d844ea677579",
+  "sha": "a27e66ab0a1f9bc230479811f3f7e4fd8378623c",
   "w": 1416,
   "h": 1137
  },
  "row-hover@dark": {
-  "sha": "174e6ad67115434bf923b3e0c584b88638ffe947",
+  "sha": "7e2f281f2c5a95b899594e2746e7604ad97fd264",
   "w": 1416,
   "h": 1137
  },
  "row-hover@light": {
-  "sha": "f345bdc42791aea5b3b77e9e82060c0736f829e1",
+  "sha": "809a3e7de40f0e1303e8b95f359019cb5f94f898",
   "w": 1416,
   "h": 1137
  },
@@ -80,22 +80,22 @@
   "h": 1081
  },
  "the-search-narrows-both-lists@dark": {
-  "sha": "736ed00238a379832fdcce5a5cf2073299a014ed",
+  "sha": "c8d09c4fbcd62ce8e6a2ff82f93688d5183a6333",
   "w": 1416,
   "h": 703
  },
  "the-search-narrows-both-lists@light": {
-  "sha": "7ab0cc45ce4843dfa8306b33f039054beea9a710",
+  "sha": "7a08d0126b8ca609a74e4baf959fcd6f99d8743d",
   "w": 1416,
   "h": 703
  },
  "with-boopis-s-collection@dark": {
-  "sha": "cdf945f8ff97543d0a525b5767f61ca62a22799a",
+  "sha": "722cc414184215cd79f9220f2c093bb881987d17",
   "w": 1416,
   "h": 1137
  },
  "with-boopis-s-collection@light": {
-  "sha": "c122fa70963ce0926c5e4a3c7c9169a66f966485",
+  "sha": "2284a87688fecd22eb90190907d845b4d2afcec3",
   "w": 1416,
   "h": 1137
  }

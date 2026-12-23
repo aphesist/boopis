@@ -1,6 +1,6 @@
 {
  "a-long-query@dark": {
-  "sha": "108ede837b0edd9f1ade4516417a31ac8b276b55",
+  "sha": "ee9e73613fd3ed035f60449e9e868fab9b920861",
   "w": 664,
   "h": 180
  },
@@ -10,7 +10,7 @@
   "h": 180
  },
  "field-focus-the-esc-key-chip@dark": {
-  "sha": "931e327749e18a1055e28bb4f01dcb36785e9e48",
+  "sha": "1b7219aa953850d93f2bcc00bbec393783ac0384",
   "w": 664,
   "h": 544
  },
@@ -20,7 +20,7 @@
   "h": 544
  },
  "many-results-scrolling@dark": {
-  "sha": "5f33f7927b4f6d84ceb1fcea6702ce1180bc34bf",
+  "sha": "728bb16558a20248f05d7498b61c59593eb9e109",
   "w": 664,
   "h": 544
  },
@@ -30,12 +30,12 @@
   "h": 544
  },
  "no-matches@dark": {
-  "sha": "61bb0e41e8c3c9695d8e6303aa9afe27b654243c",
+  "sha": "1d8236f9a5cce5e0388ea1d1cbc0431213f9d23b",
   "w": 664,
   "h": 144
  },
  "no-matches@light": {
-  "sha": "a5303860e9ce4b96701dd6ee83b6b3ad69fee062",
+  "sha": "127161f703ea5722ca6eca04c3e196f2b02be98e",
   "w": 664,
   "h": 144
  },
@@ -60,12 +60,12 @@
   "h": 544
  },
  "typed-query@dark": {
-  "sha": "217b294971c1249e0bf4a4013371fd1b79155e8d",
+  "sha": "ed5a332157c250a5ee4866716cb0da78f3123fd6",
   "w": 664,
   "h": 252
  },
  "typed-query@light": {
-  "sha": "8f4172234b3ce7c48d2d7dfbe42fce1ef50a22fd",
+  "sha": "e750100090c41428230c1f357d8bce2eb4854bb4",
   "w": 664,
   "h": 252
  }
