@@ -23,7 +23,6 @@ beforeEach(() => {
   sc.style.paddingBottom = g.pad + 'px';
   for (const [k, get] of [['clientHeight', () => g.h], ['scrollHeight', () => g.content]] as const) Object.defineProperty(sc, k, { get });
   Object.defineProperty(sc, 'scrollTop', { get: () => (top = Math.min(top, max())), set: (v: number) => { top = Math.max(0, Math.min(v, max())); } });
-  sc.scrollTo = (() => undefined) as Element['scrollTo'];
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) { return this === sc ? new DOMRect(0, 0, 640, g.h) : card ?? new DOMRect(); });
   end = followEnd(sc, col, { held: () => held, changed: () => { below.sync(); } });
   below = belowPointer({ scroll: sc, end: () => end, held: () => held, then: () => undefined });
@@ -37,18 +36,24 @@ describe('a conversation read at its end', () => {
     g.content += 200; report();
     expect(sc.scrollTop).toBe(max());
   });
-  it('stays there when the reply lands while the smooth scroll of a send is still on its way', () => {
-    end.toEnd({ smooth: true });
-    g.content += 80; report(); end.grew();
-    g.content += 300; report(); end.grew({ smooth: true });
-    expect(end.following()).toBe(true);
-    frames(800);
-    expect(sc.scrollTop).toBe(max());
+  it('is at its end in the frame each piece arrives, after a send too', () => {
+    end.toEnd();
+    for (const by of [80, 22, 22, 300]) { g.content += by; end.grew(); expect(sc.scrollTop).toBe(max()); }
+  });
+  it('opens at a place in it: near the view\u2019s top and not following while there is more below, following once all of it fits', () => {
+    const line = document.createElement('div'); col.append(line);
+    card = new DOMRect(0, -500, 640, 20);
+    const at = sc.scrollTop; end.openAt(line);
+    expect([sc.scrollTop, end.following()]).toEqual([at - 500, false]);
+    grow(200); expect(sc.scrollTop).toBe(at - 500);
+    report(0); end.openAt(line); const there = sc.scrollTop; report(); expect(sc.scrollTop).toBe(there);
+    card = new DOMRect(0, 1900, 640, 20); end.openAt(line);
+    expect([sc.scrollTop, end.following()]).toEqual([max(), true]);
   });
   it('does not move under a press on something in it, and goes there once the press ends', () => {
     const was = sc.scrollTop;
     col.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    g.content += 200; report(); end.grew({ smooth: true });
+    g.content += 200; report(); end.grew();
     expect(sc.scrollTop).toBe(was);
     window.dispatchEvent(new Event('pointerup')); frames();
     expect(sc.scrollTop).toBe(max());

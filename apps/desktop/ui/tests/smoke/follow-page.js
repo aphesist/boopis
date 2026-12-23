@@ -13,16 +13,21 @@ window.__follow = (() => {
   let watching = null;
   return {
     look,
+    line() {
+      const { sc } = one('room'), n = sc.querySelector('[data-unread]'), b = sc.getBoundingClientRect();
+      return { ...look('room'), at: n ? Math.round(n.getBoundingClientRect().top - b.top) : null, below: n ? [...sc.querySelectorAll('[data-hx-turn]')].filter((t) => n.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING).length : 0 };
+    },
     long(k) {
       const { log } = one(k), t = log.querySelector('[data-hx-turn]');
-      for (let i = 0; i < 12; i++) { const p = document.createElement('div'); p.setAttribute('data-filler', String(i)); p.style.cssText = 'height:90px;flex:none'; log.insertBefore(p, t); }
+      for (let i = 0; i < 12; i++) { const p = t.cloneNode(true); for (const a of ['data-hx-turn', 'data-turn-id', 'tabindex']) p.removeAttribute(a); for (const c of p.querySelectorAll('[data-kit~="AskCard"]')) c.remove(); p.style.marginBottom = 'var(--sp-4)'; log.insertBefore(p, t); }
     },
     send(k, text) { const c = one(k).zone.querySelector('.k7-composer__text'); c.dispatchEvent(new CustomEvent('ui:send', { bubbles: true, detail: { text } })); },
     up(k, by) { const { sc } = one(k); sc.dispatchEvent(new WheelEvent('wheel', { deltaY: -by, bubbles: true })); sc.scrollTop -= by; },
     jump(k) { one(k).zone.querySelector('[data-jump]').click(); },
     watch(k) {
       const w = watching = { frames: 0, late: 0, worst: 0, on: true }; let run = 0;
-      const step = () => { if (!w.on) return; const x = look(k); w.frames++; run = x.under > 0 ? run + 1 : 0; w.late = Math.max(w.late, run); w.worst = Math.max(w.worst, x.under); requestAnimationFrame(step); };
+      const seen = () => { if (!w.on) return; const x = look(k); w.frames++; run = x.under > 0 ? run + 1 : 0; w.late = Math.max(w.late, run); w.worst = Math.max(w.worst, x.under); requestAnimationFrame(step); };
+      const step = () => { setTimeout(seen, 0); };
       requestAnimationFrame(step);
     },
     stop() { const w = watching; w.on = false; return { frames: w.frames, late: w.late, worst: w.worst }; }

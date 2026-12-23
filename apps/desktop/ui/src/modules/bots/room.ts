@@ -120,7 +120,7 @@ export function openBot(id: string | null): void {
   S.room.hidden = false; (S.newPane as HTMLElement).hidden = true;
   if (S.groupPane) S.groupPane.hidden = true;
   if (S.newGroupPane) S.newGroupPane.hidden = true;
-  if (!again) renderThread(b);
+  if (!again) renderThread(b, true);
   paintComposer(b);
   paintNewSession();
   S.composer?.setRunning(S.runs.has(b.id));
@@ -141,9 +141,9 @@ export function refreshPresence(): void {
 let RENDERED: string | null = null, PART = false, DRAWS = 0;   /* PART: the first run's part was drawn in it; DRAWS: threads drawn */
 /** the ledger moved (hx:onboarding), or `run` starts the part over: the open chat is drawn again only where what it shows changed */
 export function syncFirstRun(run?: () => void): void { const n = DRAWS, b = (run?.(), bot(S.sel)); if (b && S.view === 'bot' && RENDERED === b.id && DRAWS === n && (run || botsPartShown(b) !== PART)) { RENDERED = null; openBot(b.id); } else if (b && S.view === 'bot') paintComposer(b); }   /* met (O-X04): the live composer */
-function renderThread(b: Bot): void {
+function renderThread(b: Bot, opened = false): void {
   const draw = (): void => { drawThread(b); };
-  if (RENDERED === b.id && S.end) S.end.redraw(draw); else { S.below?.news(null); draw(); S.end?.toEnd(); }
+  if (!opened && RENDERED === b.id && S.end) S.end.redraw(draw); else { S.below?.news(null); draw(); S.end?.toEnd(); }
   requestAnimationFrame(() => { S.end?.grew(); S.place?.mark(); });
 }
 function drawThread(b: Bot): void {
@@ -271,7 +271,7 @@ function appendMsg(id: string, m: ThreadMessage, streaming: boolean): void {
   if (streaming) log.setAttribute('aria-busy', 'true');
   if (!reduced() && node) node.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
   paintStatus(id);
-  if (m.who === 'you') S.end?.toEnd({ smooth: true }); else { S.below?.news(NEWS); S.end?.grew({ smooth: true }); }
+  if (m.who === 'you') S.end?.toEnd(); else { S.below?.news(NEWS); S.end?.grew(); }
 }
 /* ───────── the status line (board 11 "Waiting for you", board 17 "Running the tests"): the kit's StatusLine at the thread's tail,
    the bot's 16 px orb and one phrase, while it works on a reply (the sweep) or waits for your answer (at rest) ───────── */

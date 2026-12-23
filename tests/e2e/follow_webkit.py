@@ -39,7 +39,9 @@ def walk(page: Page, view: str, theme: str) -> list[tuple[str, bool, object]]:
     time.sleep(1)
     act("long(arguments[0])", 0.5)
     opened = look()
+    act("watch(arguments[0])", 0.2)
     act("send(arguments[0], 'What is left to do?')", REPLIED[view])
+    frames = page.run("return window.__follow.stop()")
     end = look()
     act("send(arguments[0], 'And after that?')", 1)
     act("up(arguments[0], 400)", 0.3)
@@ -58,11 +60,45 @@ def walk(page: Page, view: str, theme: str) -> list[tuple[str, bool, object]]:
             end,
         ),
         (
+            f"{view}, {theme}: and in every frame painted while the reply arrived",
+            frames["frames"] > 60 and frames["worst"] <= 0,
+            frames,
+        ),
+        (
             f"{view}, {theme}: a reader who scrolled up keeps their place and is told",
             away["left"] > 300 and kept["top"] == away["top"] and bool(kept["jump"]),
             [away, kept],
         ),
         (f"{view}, {theme}: the pointer takes them to the end", clear(back), back),
+    ]
+
+
+def unread(page: Page) -> list[tuple[str, bool, object]]:
+    page.open("fixture=groups&theme=dark")
+    page.run(HELPERS)
+    page.run(OPEN["room"])
+    time.sleep(1)
+    page.run("window.__follow.long('room')")
+    time.sleep(0.5)
+    page.run(OPEN["chat"])
+    for i in range(3):
+        page.run(
+            "const g = __hx.data().groups; void g.send(g.snapshot().groups[0].id, 'Round ' + arguments[0], 'now');", i
+        )
+        time.sleep(3.2)
+    page.run(OPEN["room"])
+    time.sleep(1)
+    opened = page.run("return window.__follow.line()")
+    page.run("window.__follow.jump('room')")
+    time.sleep(0.5)
+    end = page.run("return window.__follow.line()")
+    return [
+        (
+            "room: with unread messages it opens with the NEW line near its top",
+            opened["at"] is not None and 0 < opened["at"] < 80 and opened["below"] >= 9 and opened["left"] > 48,
+            opened,
+        ),
+        ("room: the pointer takes the reader to the end of them", clear(end), end),
     ]
 
 
@@ -78,6 +114,7 @@ def main() -> int:
         page.call("POST", f"/session/{page.sid}/window/rect", {"width": 960, "height": 640})
         for view, theme in (("chat", "dark"), ("room", "light"), ("session", "dark")):
             rows += walk(page, view, theme)
+        rows += unread(page)
     finally:
         page.close()
     for name, ok, seen in rows:

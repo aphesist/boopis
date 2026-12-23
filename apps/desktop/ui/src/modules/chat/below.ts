@@ -17,6 +17,7 @@ export interface BelowOpts {
   scroll: HTMLElement;
   end: () => FollowEnd;
   held?: () => boolean;
+  away?: () => boolean;
   reached?: () => void;
   then: () => void;
 }
@@ -55,13 +56,14 @@ export function belowPointer(o: BelowOpts): Below {
     asked = true;
     read(() => {
       asked = false;
+      if (o.away?.()) return;
       const quiet = !!o.held?.() || !o.scroll.clientHeight, end = o.end().following() || fromEnd(o.scroll) <= 2;
       const next = quiet ? null : waitingOut(o.scroll);
       write(() => { out = next; if (end) { if (label !== null) label = null; o.reached?.(); } show(); });
     });
   };
   b.addEventListener('click', () => {
-    if (out) { revealClear(o.scroll, out.card); out = null; } else { label = null; o.end().toEnd({ smooth: true }); o.reached?.(); }
+    if (out) { revealClear(o.scroll, out.card); out = null; } else { label = null; o.end().toEnd(); o.reached?.(); }
     show(); sync(); o.then();
   });
   return { el: b, news: (l) => { if (l === label || (l !== null && o.end().following())) return; label = l; show(); sync(); }, sync };

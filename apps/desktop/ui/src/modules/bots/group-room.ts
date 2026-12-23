@@ -1,21 +1,4 @@
-/* A group's room, as board 12 draws it (docs/design/v7/boards: botscreens.js room12): no header of its own (the chrome's title pill
-   wears the members' stack and the room's name, and opens the details pane, where the room's name, members, run limit, board and
-   archive are: group-details.ts), the one thread on the 640 column, and the kit's one-row Composer with its line.
-     the thread     a time separator; your message in ink with its mentions as the members' chips; a member's run under its name in
-                    its colour, its 20 orb in the gutter; a line the room says (the kit's SystemLine: a routine made, a member
-                    that could not reply, a discussion paused, with Let them continue); a message to you with the "you" capsule
-                    and the amber wash; a member's approval that waits on you, as the AskCard under what it last said (the
-                    bot's own approval: deciding it here decides it everywhere); and at the tail who is replying (the kit's
-                    StatusLine with the members' stack)
-     the composer   "Message <room>", "+" (files as chips), the mic, send (Stop while members reply and nothing is typed); "@"
-                    opens the members and the room as the kit's Menu and a finished mention is its chip in the text; the line
-                    under it says how many members ("@" opens that list) and, when the room says it, what the talk has cost
-     above it       a message written while members reply is held (the provider's "when done") and shown in the kit's Queue,
-                    held variant, with Send now (it stops the running turns) and Edit (it comes back into the composer); a
-                    draft that names a bot that is not here, or "@kai." that names nobody, says so in the kit's Notice
-   Everything that changes comes from the provider's events; everything the user does is a provider command. What a group is in
-   this build (who answers, what the members see of each other) is the provider's `nature`, said in the empty room. */
-import { emit } from '../../core/bus';
+import { emit, on } from '../../core/bus';
 import { el, reduced } from '../../core/dom';
 import { setState, state } from '../../core/state';
 import { announce, EVERYONE_HANDLES, keepPlace, kit, markdown, orbHtml, scrollClass } from '@boopis/ui';
@@ -48,7 +31,6 @@ const NODE = new Map<string, HTMLElement>();
 const sentence = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 export const listWords = (n: readonly string[]): string => (n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + (n[n.length - 1] ?? ''));
 
-/** a member as an orb draws it: the bot it is when the user has it, else the look its name gives (the kit's one resolver) */
 export const memberBot = (m: GroupMember): BotLike => bot(m.profile) ?? { id: m.profile, name: m.name, state: 'idle', ...data().bots.archived.get().find((a) => a.was === m.profile)?.look };
 export const namesOf = (members: readonly GroupMember[]): string => namesText(members.map((m) => m.name));
 const memberOf = (g: Group, idOrProfile: string): GroupMember | undefined => g.members.find((m) => m.id === idOrProfile || m.profile === idOrProfile);
@@ -73,7 +55,7 @@ export function mountGroupPane(root: HTMLElement): HTMLElement {
   const hint = el('div', { class: 'bt-zone-slot', hidden: true }), queue = el('div', { class: 'bt-zone-slot', hidden: true }), slot = el('div', { class: 'bt-composer' });
   G.end?.disconnect();
   const end = G.end = followEnd(scroll, col, { changed: () => { G.below?.sync(); } });
-  const below = G.below = belowPointer({ scroll, end: () => end, reached: () => { const g = group(S.groupSel); if (g && !pane.hidden) markSeen(g); }, then: () => { G.composer?.focus(); } });
+  const below = G.below = belowPointer({ scroll, end: () => end, away: () => !seeing(), reached: () => { const g = group(S.groupSel); if (g) markSeen(g); }, then: () => { G.composer?.focus(); } });
   zone.append(below.el, hint, queue, slot);
   wireRefs(log, {
     bot: (id) => { const b = bot(id); const g = group(S.groupSel); const m = g ? memberOf(g, id) : undefined; if (!b && !m) return null; return { bot: b ? { ...b, id: b.id, name: b.name } : mdBot(m as GroupMember), state: b?.state ?? 'idle', model: b?.info?.model ?? null, where: g?.name ?? null }; },
@@ -102,6 +84,7 @@ export function openGroup(id: string | null): void {
   initGroups();
   const g = group(id) ?? S.groups[0]; if (!g) return;
   leaveFresh();
+  const shown = S.view === 'group' && DRAWN === g.id && !S.groupPane?.hidden;
   S.groupSel = g.id; S.view = 'group';
   if (state.tab !== 'bots' && !S.quiet) setState({ tab: 'bots' });   /* a background event never navigates (QA A3) */
   closeSettings(true);
@@ -111,7 +94,7 @@ export function openGroup(id: string | null): void {
   if (S.groupPane) S.groupPane.hidden = false;
   markSelected();
   showBoard(false);
-  renderLog(g);
+  renderLog(g, !shown);
   paintComposer(g);
   paintDetails();
   emit('hx:title', { tab: 'bots', title: g.name, members: g.members.map((m) => m.profile) });
@@ -157,7 +140,7 @@ const ENTRY = new WeakMap<HTMLElement, { msgs: GroupText[]; who: string }>();
 /** the last message the user has seen in each group (this run), and how many arrived below the fold since */
 const SEEN = new Map<string, string>();
 /* `you`: how many of the unread messages address the person: the jump button says so */
-const U = { unread: 0, you: 0, divider: null as HTMLElement | null };
+const U = { unread: 0, you: 0, away: false, divider: null as HTMLElement | null };
 
 const mdBot = (m: GroupMember): MdBot => { const b = bot(m.profile); return { ...memberBot(m), id: m.profile || m.id, name: m.name, handle: m.handle, ...(b?.role ? { role: b.role } : {}) }; };
 /** the bots that exist and are not in the room: a mention of one is a muted chip, and the composer says so before sending */
@@ -226,16 +209,28 @@ function placeInLog(n: Node): void { const log = G.log as HTMLElement; if (G.sta
 const unreadDivider = (): HTMLElement => { const d = kit.timeSeparator({ text: 'NEW', unread: true }); d.setAttribute('aria-label', 'New messages since you last looked'); d.classList.add('bt-unread'); return d; };
 
 let DRAWN: string | null = null;
-function renderLog(g: Group): void {
-  const again = DRAWN === g.id, draw = (): void => { drawLog(g); };
+const seeing = (): boolean => state.tab === 'bots' && S.view === 'group' && !S.groupPane?.hidden;
+function land(): void { if (U.divider) G.end?.openAt(U.divider); else G.end?.toEnd(); }
+function renderLog(g: Group, opened = false): void {
+  const draw = (): void => { drawLog(g); };
   DRAWN = g.id;
-  if (again && G.end) G.end.redraw(draw); else { draw(); G.end?.toEnd(); }
-  requestAnimationFrame(() => { G.end?.grew(); if (G.end?.following()) markSeen(g); G.place?.mark(); });
+  if (!opened && G.end) G.end.redraw(draw); else { draw(); land(); }
+  setJump(U.unread, U.you);
+  requestAnimationFrame(() => {
+    if (opened && g.id === S.groupSel) land(); else G.end?.grew();
+    if (G.end?.following() && seeing()) markSeen(g);
+    G.place?.mark();
+  });
 }
+on('hx:tab', (d) => {
+  if (d.tab !== 'bots' || !U.away || S.view !== 'group') return;
+  U.away = false;
+  requestAnimationFrame(() => { land(); G.place?.mark(); });
+});
 function drawLog(g: Group): void {
   const log = G.log as HTMLElement; log.textContent = '';
   NODE.clear(); G.status = null; ASKS = '';
-  U.divider = null; U.unread = 0; U.you = 0; setJump(0);
+  U.divider = null; U.unread = 0; U.you = 0; U.away = false; setJump(0);
   const msgs = groupThread(g.id);
   if (!msgs.length) {
     const e = kit.emptyState({ text: groups().nature });
@@ -251,6 +246,7 @@ function drawLog(g: Group): void {
     let prev: GroupMessage | null = null, entry: HTMLElement | null = null;
     for (const m of msgs) {
       if (firstNew && m.id === firstNew.id) { U.divider = unreadDivider(); log.append(U.divider); prev = null; entry = null; }
+      if (U.divider && m.kind === 'text' && m.who !== 'you') { U.unread++; if (toYou(g)(m)) U.you++; }
       entry = renderMsg(g, m, prev, entry); prev = m;
     }
   }
@@ -327,11 +323,13 @@ function appendMsg(g: Group, m: GroupMessage): void {
   if (node && !reduced() && typeof node.animate === 'function') node.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
   paintAsks(g);
   const forYou = toYou(g);
-  if (m.kind === 'text' && m.who === 'you') { G.end?.toEnd({ smooth: true }); markSeen(g); }
-  else if (G.end?.following()) { G.end.grew({ smooth: true }); markSeen(g); }
+  if (m.kind === 'text' && m.who === 'you' && seeing()) { G.end?.toEnd(); markSeen(g); }
+  else if (G.end?.following() && seeing()) { G.end.grew(); markSeen(g); }
   else if (m.kind === 'text' && m.who !== 'you') {
+    if (!U.unread) { U.divider?.remove(); U.divider = null; }
     if (!U.divider && entry) { U.divider = unreadDivider(); (ENTRY.get(entry)?.msgs.length === 1 ? entry : (node?.closest('.k7-gutter, .k7-bubble') ?? entry)).before(U.divider); }
     U.unread++; if (forYou(m)) U.you++;
+    if (!seeing() && G.end?.following()) { U.away = true; G.end.release(); }
     setJump(U.unread, U.you);
   }
 }

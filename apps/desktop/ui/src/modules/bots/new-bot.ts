@@ -222,7 +222,7 @@ function paintTail(f: Flow): void {
   }
   if (f.busy) box.append(frag(busyHTML(f)));
   kit.wire(box); livenIn(box); checkClips();
-  S.end?.toEnd({ smooth: true });
+  S.end?.toEnd();
 }
 function onClick(f: Flow, e: Event): void {
   const t = e.target as Element;
