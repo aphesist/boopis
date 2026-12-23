@@ -13,6 +13,7 @@ PLAIN = str.maketrans(
     {OPEN: "{", COMMA: ",", CLOSE: "}", STAR: "*", ONE: "?", LEFT: "[", RIGHT: "]", HOLE: "_", DOLLAR: "$"}
 )
 MAX_NESTED = 8
+LINK_COSTS = 4
 _WILD = re.compile(f"[{STAR}{ONE}{LEFT}{HOLE}]")
 _ANY_MARK = re.compile(f"[{STAR}{ONE}{LEFT}{HOLE}{DOLLAR}]|{OPEN}[^{OPEN}{COMMA}{CLOSE}/]*\\.\\.")
 _NAMED = re.compile(f"{DOLLAR}(?:(\\w+)|[{OPEN}{{](\\w+)[{CLOSE}}}]|[@#$!{STAR}{ONE}-])")
@@ -203,6 +204,8 @@ def _listed(folder: str, name: Name, tick: Callable[[], None]) -> Iterator[tuple
                 tick()
                 if name.matches(entry.name):
                     link = entry.is_symlink()
+                    for _ in range(LINK_COSTS if link else 0):
+                        tick()
                     yield os.path.realpath(entry.path) if link else entry.path, _is_folder(entry), link
     except OSError:
         return
