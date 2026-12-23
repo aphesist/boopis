@@ -44,4 +44,24 @@ describe('scene: each bot a build makes flies as it is made', { timeout: 15000 }
     expect(fly, 'a failed one never flies').toHaveBeenCalledTimes(1);
     expect(botHidden({ id: 'moss', name: 'moss' }), 'and stays out while its failed card is there').toBe(true);
   });
+
+  it('a bot the roster names only after the build is over is not held back: nothing would let it go', async () => {
+    const plan: TeamPlan = { ...FIRST_RUN_PLAN, hash: 'p-late', actions: [{ id: 'a0', mark: '+', target: 'bot kai', what: 'new', kind: 'create_bot', name: 'kai' }] };
+    let bots: (e: BotsEvent) => void = () => undefined, end: (p: TeamPlan) => void = () => undefined, placesRead: () => void = () => undefined;
+    const base = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { onboarding: NonNullable<DataProvider['onboarding']>; teamPlans: NonNullable<DataProvider['teamPlans']> };
+    const roster: Array<{ id: string; name: string }> = [];
+    setProvider({ ...base, onboarding: { ...base.onboarding, propose: () => Promise.resolve(plan.hash) },
+      teamPlans: { ...base.teamPlans, list: () => Promise.resolve([plan]), apply: () => new Promise<TeamPlan>((d) => { end = d; }) },
+      places: { list: { get: () => [], subscribe: () => () => undefined }, refresh: () => new Promise<void>((d) => { placesRead = d; }) } as never,
+      bots: { ...base.bots, subscribe: (fn: (e: BotsEvent) => void) => { bots = fn; return () => undefined; }, snapshot: () => ({ bots: roster, threads: {} }) } as never });
+    botsAt('team', { you: 'Alex', name: 'Alex', goals: ['Code and reviews'], plan: null });
+    const el = document.createElement('div'); document.body.replaceChildren(el);
+    mountBotsPart(el, { ask: () => undefined, redraw: () => undefined }); await pause(100);
+    el.querySelector('[data-ob="team"] [data-value="build"]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true })); await pause();
+    end({ ...plan, state: 'applied', result: { summary: 'Made kai.', made: 1, failed: 0, skipped: 0, warnings: [], done: [{ id: 'a0', name: 'kai', kind: 'create_bot', state: 'made', target: 'bot kai', tookMs: 1 }] } }); await pause();
+    roster.push({ id: 'kai', name: 'kai' }); bots({ type: 'bot-created', bot: { id: 'kai', name: 'kai' } as never }); await pause();
+    expect(botHidden({ id: 'kai', name: 'kai' }), 'built, then announced').toBe(false);
+    placesRead(); await pause();
+    expect(botHidden({ id: 'kai', name: 'kai' })).toBe(false);
+  });
 });

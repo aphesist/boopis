@@ -244,7 +244,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
     if (fresh) { S.kind = null; stopPair(); answerPlace(fresh.id, fresh.label); }
   };
   const offs = [src.setup.subscribe((p) => { if ((S.step === 'name' || S.step === 'team') && !followSetup(xs[S.past.length] ?? box, p)) void draw(); else work(); }), followBuild(data().teamPlans, onTeam), data().teamPlans?.subscribe(onTeam), data().places?.list.subscribe(onPlaces),
-    src.proposing?.((e) => { S.proposing = e; proposed(e); onTeam(); }), data().bots.subscribe((ev) => { if (ev.type === 'bot-created' && S.step === 'built' && S.building) { born.push(ev.bot.name); holdBack([ev.bot.name]); } }),
+    src.proposing?.((e) => { S.proposing = e; proposed(e); onTeam(); }), data().bots.subscribe((ev) => { if (ev.type === 'bot-created' && S.step === 'built' && S.building && !S.built) { born.push(ev.bot.name); holdBack([ev.bot.name]); } }),
     data().teamPlans?.progress?.((e) => { if (S.building && e.state === 'made') arrive(e.name ?? e.target.replace(/^bot\s+/i, '')); })];   /* each flies as it is made */
   new MutationObserver(() => { if (!box.isConnected) { gone = true; offRow(); for (const f of offs) f?.(); botWork('boopis', null); unhook(); } }).observe(box.parentElement ?? box, { childList: true });
   /* "Something else" for the name: what the person sends from the composer next is the name (room.ts asks `botsTyped` first) */
