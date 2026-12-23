@@ -1,21 +1,21 @@
 {
  "long@dark": {
-  "sha": "45eb6c89ce5d45fecfa0cd48d8aec2ffa3a129fd",
+  "sha": "57a4b0e2141394f4b8e58e3e19a1e04b206a9fdb",
   "w": 344,
   "h": 932
  },
  "long@light": {
-  "sha": "b6d8ca3a35b33e1980e0b0e728eec055ffd5556f",
+  "sha": "64e781247eab1ac9cb2ec8d7cc7032c12e992fa7",
   "w": 344,
   "h": 932
  },
  "typical@dark": {
-  "sha": "929ad3b8437ce568f1121adef7571ce468da74c6",
+  "sha": "e94432c5c7fdb7b5cdbbf5e7aef09157515e34a3",
   "w": 344,
   "h": 164
  },
  "typical@light": {
-  "sha": "58232b80d425a4d5644e59ebbcfa0a5de788d2f1",
+  "sha": "a0800a18b2c5fa69f97f20bb5531f54c3e540f66",
   "w": 344,
   "h": 164
  }

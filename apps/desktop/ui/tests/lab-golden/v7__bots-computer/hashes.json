@@ -1,0 +1,192 @@
+{
+ "1a-the-ask-in-the-chat@dark": {
+  "sha": "56c3863a7972fa3275d0350909c59bd68c44693d",
+  "w": 1440,
+  "h": 900
+ },
+ "1a-the-ask-in-the-chat@light": {
+  "sha": "aeef18b9c02f39a31f578d872fdbda908ef0f1a1",
+  "w": 1440,
+  "h": 900
+ },
+ "1b-after-i-m-done@dark": {
+  "sha": "d08ad341615ce439b6c5818ef4edd689b1957acf",
+  "w": 1440,
+  "h": 900
+ },
+ "1b-after-i-m-done@light": {
+  "sha": "f0130ccd1ade4279f658b9d2d30fff5347fd733b",
+  "w": 1440,
+  "h": 900
+ },
+ "1c-after-skip@dark": {
+  "sha": "93d29ad4f1dc4cb78f5c9d93f7b37ab701f43879",
+  "w": 1440,
+  "h": 900
+ },
+ "1c-after-skip@light": {
+  "sha": "93b594e36b112194323a63d122f55efb1fc9ee2f",
+  "w": 1440,
+  "h": 900
+ },
+ "1d-while-you-are-in-control@dark": {
+  "sha": "2a065fcdee1999f865be78167dc2242c9f3c3c41",
+  "w": 1440,
+  "h": 900
+ },
+ "1d-while-you-are-in-control@light": {
+  "sha": "6b481e1c2139eac3fe0ccd91d487657f62923169",
+  "w": 1440,
+  "h": 900
+ },
+ "2a-details-awake@dark": {
+  "sha": "161baa875ac3b651bccf4ccefa2a2b138413fba5",
+  "w": 1440,
+  "h": 900
+ },
+ "2a-details-awake@light": {
+  "sha": "c9af0cc249df67828fb72d87d747fdd985e786bb",
+  "w": 1440,
+  "h": 900
+ },
+ "2b-details-asleep@dark": {
+  "sha": "42861a81cbd5c85d17a063cb9e7f377214cf3a0f",
+  "w": 1440,
+  "h": 900
+ },
+ "2b-details-asleep@light": {
+  "sha": "03aafad68bf2cc0f329f33348cd783e07c89c243",
+  "w": 1440,
+  "h": 900
+ },
+ "2c-details-docker-missing@dark": {
+  "sha": "b07b7a43a180d9cb6fff8fdf2ad9a963fe615368",
+  "w": 1440,
+  "h": 900
+ },
+ "2c-details-docker-missing@light": {
+  "sha": "ba1c1dd8e4ab2334858a47d414103f3e34ef2d26",
+  "w": 1440,
+  "h": 900
+ },
+ "2d-details-installing-docker@dark": {
+  "sha": "90e94432c43a4f1086f788dbfb9eeb43b6d15ece",
+  "w": 1440,
+  "h": 900
+ },
+ "2d-details-installing-docker@light": {
+  "sha": "9e47eae53d2a1d6f1127cf3bc0084617090bcef7",
+  "w": 1440,
+  "h": 900
+ },
+ "2e-details-docker-installed@dark": {
+  "sha": "3541232c915cd9d90f2d3f139581e7d709ae60f9",
+  "w": 1440,
+  "h": 900
+ },
+ "2e-details-docker-installed@light": {
+  "sha": "61c1a3aab552c24fe8821d909ff7d5625ef4e1a8",
+  "w": 1440,
+  "h": 900
+ },
+ "2f-details-docker-failed@dark": {
+  "sha": "87947483d48c79697665a056101e7f8a2cf340f5",
+  "w": 1440,
+  "h": 900
+ },
+ "2f-details-docker-failed@light": {
+  "sha": "f6a6c4b2f96004a869b940ba50e0fc038a38e3eb",
+  "w": 1440,
+  "h": 900
+ },
+ "2g-details-a-computer-that-is-off@dark": {
+  "sha": "0b4b8d5f8ef22bef3c38cecd2b2ee5cff541a62c",
+  "w": 1440,
+  "h": 900
+ },
+ "2g-details-a-computer-that-is-off@light": {
+  "sha": "1e463dcacec37e7c61db0fe586e453e7a9d5cdcb",
+  "w": 1440,
+  "h": 900
+ },
+ "2h-details-waking@dark": {
+  "sha": "770f67da4b52b16f6429f2aebd257d460887807d",
+  "w": 1440,
+  "h": 900
+ },
+ "2h-details-waking@light": {
+  "sha": "69827079e0166f8bb8c483a9ed77be4f562dd61d",
+  "w": 1440,
+  "h": 900
+ },
+ "2i-details-woken@dark": {
+  "sha": "b64d4f80853341491fce30d39d5b8ed3323f6ddf",
+  "w": 1440,
+  "h": 900
+ },
+ "2i-details-woken@light": {
+  "sha": "8583daba795675b4cf31cfb9ea8dfd9cbf866182",
+  "w": 1440,
+  "h": 900
+ },
+ "2j-details-couldn-t-wake-it@dark": {
+  "sha": "6719e98949db92f23a0eb76994db763750471d26",
+  "w": 1440,
+  "h": 900
+ },
+ "2j-details-couldn-t-wake-it@light": {
+  "sha": "a00033f25d49b2764f142d2c49fda4d7c6c27c1f",
+  "w": 1440,
+  "h": 900
+ },
+ "2k-details-on-a-server@dark": {
+  "sha": "d66731d3821b411e36cf01e832c995de636d6978",
+  "w": 1440,
+  "h": 900
+ },
+ "2k-details-on-a-server@light": {
+  "sha": "e08e9b8e0925bb313fbac3d7edb9c059b7e126e5",
+  "w": 1440,
+  "h": 900
+ },
+ "3a-view-connecting@dark": {
+  "sha": "bc605524750f6b7dcba4d20a598ca5ac4986fe6a",
+  "w": 1440,
+  "h": 900
+ },
+ "3a-view-connecting@light": {
+  "sha": "9a3e5ab2748d2554192cdbd32f6e7e3cb8cbc009",
+  "w": 1440,
+  "h": 900
+ },
+ "3b-view-watching@dark": {
+  "sha": "1f236d3c2062e3fd5eab63f85f719aa8060b28aa",
+  "w": 1440,
+  "h": 900
+ },
+ "3b-view-watching@light": {
+  "sha": "a234cf4ed77fded10d6aa2f2e29307de21ebba9e",
+  "w": 1440,
+  "h": 900
+ },
+ "3c-view-off@dark": {
+  "sha": "cc507908303469bff6e93a002f9e18cc3cb64b97",
+  "w": 1440,
+  "h": 900
+ },
+ "3c-view-off@light": {
+  "sha": "f2e5e7bfca3fc2bb7352f2a5e40330e98646e85f",
+  "w": 1440,
+  "h": 900
+ },
+ "4-view-in-control@dark": {
+  "sha": "d657e84b6e4a3661d6b3eae06dd30b927e30d1aa",
+  "w": 1440,
+  "h": 900
+ },
+ "4-view-in-control@light": {
+  "sha": "d4132a4152d076af3229ce5e6fd149d24c022422",
+  "w": 1440,
+  "h": 900
+ }
+}

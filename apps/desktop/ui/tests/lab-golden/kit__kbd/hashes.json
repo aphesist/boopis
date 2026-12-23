@@ -1,51 +1,51 @@
 {
  "a-binding-alternatives-a-sequence-a-hold@dark": {
-  "sha": "07be6231762046940f6456285e46cc8844e406a4",
+  "sha": "9074283a58c2898ccecc296d68a227e52317085a",
   "w": 1416,
   "h": 116
  },
  "a-binding-alternatives-a-sequence-a-hold@light": {
-  "sha": "8ac9c0e46e68bc55a3d44235c893521a97277179",
+  "sha": "05a2cf5fe207c81de8c0ca8bade627c48096a498",
   "w": 1416,
   "h": 116
  },
  "a-binding-long-in-a-narrow-row@dark": {
-  "sha": "2631d8b65a21e042e56354fa9ef1fad79439554f",
+  "sha": "686a44a0afc6b2497cda837fe3293c0dba8fe9cc",
   "w": 244,
   "h": 67
  },
  "a-binding-long-in-a-narrow-row@light": {
-  "sha": "a4578b7d9e08b046f99519006e6c2984e28ea263",
+  "sha": "6f2c89d911426e8ab3596c564010e042b9e4e088",
   "w": 244,
   "h": 67
  },
  "in-a-pill@dark": {
-  "sha": "017129aae3971b3cd125a02282a874b39cc2b7d1",
+  "sha": "02774839e9d34db770bddf778406796d5b097211",
   "w": 1416,
   "h": 60
  },
  "in-a-pill@light": {
-  "sha": "93d62829a29cd9cb382b7f91c957286bfb8d5dcd",
+  "sha": "7351ef9e0ed0dbc5f0066dfd212fd7baec63167d",
   "w": 1416,
   "h": 60
  },
  "long@dark": {
-  "sha": "777d33fe9a39193e63edb9730f8d965663659013",
+  "sha": "181baa4b6cfc16d3214f2532f2b9d4868f00661d",
   "w": 1416,
   "h": 44
  },
  "long@light": {
-  "sha": "38888d07958a3824b15b55e3410eaa1b2685c599",
+  "sha": "117b0ca7a774e902372c9c1bd9f49ca81dab970e",
   "w": 1416,
   "h": 44
  },
  "typical@dark": {
-  "sha": "d4731191a7bbdeb5a4264746946be5c1de0fbe20",
+  "sha": "90db7bd051e535b4b3e9283150c2da4b702c30ab",
   "w": 1416,
   "h": 106
  },
  "typical@light": {
-  "sha": "80576eab56d65ea9d8114ac7f8f5c648a43ad3e1",
+  "sha": "8cad2c953a3b7194978be3dbf27bc56087438219",
   "w": 1416,
   "h": 106
  }

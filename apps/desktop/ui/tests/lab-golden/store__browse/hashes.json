@@ -1,231 +1,231 @@
 {
  "a-row-focused-from-the-search-down-arrow@dark": {
-  "sha": "c19db526df9a58cc93c3bb947236614225bee5a9",
+  "sha": "cedcbe32f04ec4a09f8b03b80ba5e65db4dfb464",
   "w": 1416,
   "h": 664
  },
  "a-row-focused-from-the-search-down-arrow@light": {
-  "sha": "5e558737c10918c83552dc19791ee7911befac1a",
+  "sha": "77a8176e73b2bd1d6f5f8ba36828d407f02e5910",
   "w": 1416,
   "h": 664
  },
  "boopis-s-whole-collection-by-kind@dark": {
-  "sha": "eb61e03101c25ad937e6e9ef858a6185473e8b4d",
+  "sha": "ae4024f7671cc4f4c5d07b90e6ffae70bc7617e3",
   "w": 1416,
   "h": 664
  },
  "boopis-s-whole-collection-by-kind@light": {
-  "sha": "39160cd4af65398188fba6acd049a06bc63b9c7f",
+  "sha": "539ba1c3805b3f5ee59df68f678e467e222db9a3",
   "w": 1416,
   "h": 664
  },
  "connectors-only@dark": {
-  "sha": "1b412057e1c5dacbac7dabd9f4be7aa9ace1e2ca",
+  "sha": "92cce395b473ac73b65bd9e0f088ace0f33da202",
   "w": 1416,
   "h": 664
  },
  "connectors-only@light": {
-  "sha": "848637ad115a855c0a1314db7148a2cf939158ca",
+  "sha": "439f5b0670cd4876c17ed22917c56edac28499ea",
   "w": 1416,
   "h": 664
  },
  "engine-plugins-only@dark": {
-  "sha": "2014dcf6daa1757dc7fb2627384579cebd077c0a",
+  "sha": "aab576d52dd79fa9fe5d7b30a8a5d5e263de3db3",
   "w": 1416,
   "h": 664
  },
  "engine-plugins-only@light": {
-  "sha": "d9f078228d107f1b57cc98564a92e6a0733e9371",
+  "sha": "c313a7aad6f5171eeb2326210e6aa246241e3a3e",
   "w": 1416,
   "h": 664
  },
  "front-page-recommended@dark": {
-  "sha": "da9bcdebbf00dc0be65e278a70f5a342e3203d05",
+  "sha": "ac21f2c422c1bb6522e4c45bea5653fcf09e2e68",
   "w": 1416,
   "h": 664
  },
  "front-page-recommended@light": {
-  "sha": "84659393f20e1a235bb0abbc05d3af75d8602ec3",
+  "sha": "27a4741399ec5ff28a3b48c6a5b1b39a52f5510b",
   "w": 1416,
   "h": 664
  },
  "get-focus@dark": {
-  "sha": "caae28b91982444478e4a212161c9f57123dbeeb",
+  "sha": "af677655784ec0c81be3ffab3c05640ac63cfec7",
   "w": 1416,
   "h": 664
  },
  "get-focus@light": {
-  "sha": "97a19af6653b550289d9547cde63153bfa83737a",
+  "sha": "1b49dbef138c6ec7b8f6cf2cede6a0e41c84e1dc",
   "w": 1416,
   "h": 664
  },
  "get-hover@dark": {
-  "sha": "09036e40994a45ec7ff7dbb4abb94b96e029b9c9",
+  "sha": "fb51d56d935b28119d717bc37bb39f0d49d6613f",
   "w": 1416,
   "h": 664
  },
  "get-hover@light": {
-  "sha": "d80cf361af4b1f5e4101570788726df0f83d3eae",
+  "sha": "aa552611416ef2d92da6a23b782c4e8be75c1ef4",
   "w": 1416,
   "h": 664
  },
  "long-names@dark": {
-  "sha": "4a42f3fd904d56bf06b19cf97b14b699c88b64d2",
+  "sha": "82a850ee52c4f0a79bb9ac3ceedacdb098636dfb",
   "w": 1416,
   "h": 664
  },
  "long-names@light": {
-  "sha": "59513b378a1bb5371a88687d2f8dbbbe0903ad56",
+  "sha": "b6c33fbaf41f8e678c172c9ecc9884373a1b3db3",
   "w": 1416,
   "h": 664
  },
  "no-sources-on@dark": {
-  "sha": "67d5b519ff34c72f8026ad4877afff36922c5ad2",
+  "sha": "b8b771698bf1ac20fb42dbdc639fb6825599ca10",
   "w": 1416,
   "h": 664
  },
  "no-sources-on@light": {
-  "sha": "646c8700ff2ca8aade531257d6f7732f20a53b7b",
+  "sha": "4989a16def0c5eb66fbc659c45c9c5c17bc24a7c",
   "w": 1416,
   "h": 664
  },
  "nothing-matches-in-one-kind-show-everything@dark": {
-  "sha": "48fc2b77aa68301a97e2176a85e640c7a5a4cdeb",
+  "sha": "b34294028405fc493e9ae96bbb1efdf624719cd1",
   "w": 1416,
   "h": 664
  },
  "nothing-matches-in-one-kind-show-everything@light": {
-  "sha": "4350cb0e376ec86237072f2c599106bde388c325",
+  "sha": "26a6c7f2491bd3cf7317e3c0c6a00fc14712121e",
   "w": 1416,
   "h": 664
  },
  "nothing-matches@dark": {
-  "sha": "8b57fa6f9197525ae51974bd6854836a569be4fe",
+  "sha": "cd5a806736d0996a235e0759f87791a423e2e706",
   "w": 1416,
   "h": 664
  },
  "nothing-matches@light": {
-  "sha": "1ea1db52d0372ac28eb34734ba4291ed38b3c8f6",
+  "sha": "43c30ff8656c82a8ecab946284a4f8b8d88caf6a",
   "w": 1416,
   "h": 664
  },
  "offline-with-the-saved-copy@dark": {
-  "sha": "13fc723076d044172ee7e1d1575d6f1e462c49c4",
+  "sha": "641f62a8693343718baf6598f5a5826dfb41767f",
   "w": 1416,
   "h": 664
  },
  "offline-with-the-saved-copy@light": {
-  "sha": "59e6c2bf62847cb4c193ef6cd9e322cc1d04215f",
+  "sha": "4b663642ae14b06731f3bc1a78f8fe0b0bec44ad",
   "w": 1416,
   "h": 664
  },
  "out-of-date-a-source-could-not-be-read@dark": {
-  "sha": "5fb8303769265cd4f0a65fc7dc1ee121ebf54d66",
+  "sha": "dbe827cc426d2ec3d171d00b04ce78f759722469",
   "w": 1416,
   "h": 664
  },
  "out-of-date-a-source-could-not-be-read@light": {
-  "sha": "7eb09c812da18d4d95aea7760e2670ad1fa471d8",
+  "sha": "441e67a3d213c82f2a8e2d519d940f1fbeeb687d",
   "w": 1416,
   "h": 664
  },
  "out-of-date-due-a-read-again@dark": {
-  "sha": "0f905899bd2cfad8831100602059a843a8d34c5d",
+  "sha": "46bbe8f0120fb51381454611ea5c11ccc2141af9",
   "w": 1416,
   "h": 664
  },
  "out-of-date-due-a-read-again@light": {
-  "sha": "a01f0a730062f689e8f32b655a4faa8e41f8be30",
+  "sha": "88925ab0d2b02c5d98330edc97bd977688a82532",
   "w": 1416,
   "h": 664
  },
  "out-of-date-several-could-not-be-read-with-the-reasons-one-tap-away@dark": {
-  "sha": "fbb130fd9af0208d13ab0be72661cc2db4241118",
+  "sha": "3a198ab91913319b358560f94e3c0587bb628cad",
   "w": 1416,
   "h": 664
  },
  "out-of-date-several-could-not-be-read-with-the-reasons-one-tap-away@light": {
-  "sha": "73f5f741bda18644cd169904f7093bf7839940e6",
+  "sha": "74598fc1a4a9b8d072385807076bfb1eeeab0d8c",
   "w": 1416,
   "h": 664
  },
  "row-hover@dark": {
-  "sha": "efdef738f3012c1e3594c2d5065764896a3748a0",
+  "sha": "75a460e4c6801d1048e9dabd6d4391c6e28202b2",
   "w": 1416,
   "h": 664
  },
  "row-hover@light": {
-  "sha": "b963c99bd46206f71aae3383d6bec6921195af00",
+  "sha": "c6379ab9e0543a9ea18fc39987b13ba926c4151b",
   "w": 1416,
   "h": 664
  },
  "search-results@dark": {
-  "sha": "92f3691a9fb6879d5ee7ea7f35172e407355f384",
+  "sha": "fc69743dd30e60500776aa97b0498665a2147606",
   "w": 1416,
   "h": 664
  },
  "search-results@light": {
-  "sha": "dee823aa26f14b1ca3cc5c9b080cc8f5b7e97f30",
+  "sha": "2c0ed1379492f64c85b284daffc94e1d4ddd9ee7",
   "w": 1416,
   "h": 664
  },
  "search-with-results-across-kinds@dark": {
-  "sha": "85dd6e14b8b82a0081f25c361b1d0d43813c1020",
+  "sha": "4016101971b8440b7edecfafd4bf5c24301d0ad6",
   "w": 1416,
   "h": 664
  },
  "search-with-results-across-kinds@light": {
-  "sha": "e4b3251bae108ddf5567485b3ff1556442388c51",
+  "sha": "64cd21f00e85e9f64d2d5958ab1f98d8ebe81b3c",
   "w": 1416,
   "h": 664
  },
  "skills-only-most-used-first@dark": {
-  "sha": "f8d99d5d1393daf627a83b0cbea18d68df8800ed",
+  "sha": "dffb67ffa5abd63ee830ab33302179f3ad21469e",
   "w": 1416,
   "h": 664
  },
  "skills-only-most-used-first@light": {
-  "sha": "897b6684ab9f3e35ad9c53ab660677f1a02e7019",
+  "sha": "36d00e39f0626e624cbc85547bec228034cc77c3",
   "w": 1416,
   "h": 664
  },
  "the-front-page-with-boopis-s-skills-and-plugins-most-used-first@dark": {
-  "sha": "7efa3c1c2414f801a98e34ad1ad0e9fbabbb623a",
+  "sha": "3d20502686c1b74fbf18fe5d8a3d034934626712",
   "w": 1416,
   "h": 664
  },
  "the-front-page-with-boopis-s-skills-and-plugins-most-used-first@light": {
-  "sha": "232d89ce9d44728202c8e7807cc7d800b8577373",
+  "sha": "576e0a399c75731f68b5f9b309db97b9cf5748c3",
   "w": 1416,
   "h": 664
  },
  "the-sources-being-read-source-by-source@dark": {
-  "sha": "537a016507358ea8864e3a9d21eb23beca332f92",
+  "sha": "a14196a195701a1666832a37818653e95831f462",
   "w": 1416,
   "h": 664
  },
  "the-sources-being-read-source-by-source@light": {
-  "sha": "791adc9d126b99eed1d83df9336244da37a9ad65",
+  "sha": "124907bfdc33f237d96f3ceda1ce52cb7fabe316",
   "w": 1416,
   "h": 664
  },
  "the-store-did-not-load@dark": {
-  "sha": "7467b928fa5722fe316c9da3a83d99a9e738f61e",
+  "sha": "a604d810fdbe0c22ec0271866a3d9075f0dc9e22",
   "w": 1416,
   "h": 664
  },
  "the-store-did-not-load@light": {
-  "sha": "4b17fb1f6ab1a285731410a5f3a91098f41e9b83",
+  "sha": "f629d6086ae87fd1a8be8a7ab7e72a3213a0b2d9",
   "w": 1416,
   "h": 664
  },
  "up-to-date-after-a-read@dark": {
-  "sha": "4ac99597f3ca4bba2b7e959d0ed4d62c61be4677",
+  "sha": "d6515eccb9adc5ce62ba540b82c736e6426c766f",
   "w": 1416,
   "h": 664
  },
  "up-to-date-after-a-read@light": {
-  "sha": "6b04b590262417d81f88642f1ce6e8ae4267608f",
+  "sha": "9ba6fabed45a4e0c9e1652876cc7d9b8935d6e75",
   "w": 1416,
   "h": 664
  }

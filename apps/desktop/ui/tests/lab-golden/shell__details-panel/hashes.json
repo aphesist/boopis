@@ -1,111 +1,111 @@
 {
  "a-finished-session@dark": {
-  "sha": "cd67cd138082a70718349e3a63fb0100b48a4b7c",
+  "sha": "52a8ab0436fe0aa5264d47d1d67ec5fd5abc9abd",
   "w": 368,
   "h": 900
  },
  "a-finished-session@light": {
-  "sha": "1cddc3aa9858e850d09c4be8bbf34ce0b9d91b5a",
+  "sha": "7bacaa91423e369bf9a2cba64c10f37350eb52c8",
   "w": 368,
   "h": 900
  },
  "a-row-hovered-a-selector-focused@dark": {
-  "sha": "c6fb0b4fb3ed736b2b396421283a5f0369fb820c",
+  "sha": "068765c8f8f0d2992cecfeb48a3844ff2fe5472f",
   "w": 368,
   "h": 900
  },
  "a-row-hovered-a-selector-focused@light": {
-  "sha": "83623cc0433c9cbfb972cc5a7abc6bcdf95cdf75",
+  "sha": "caf11738bbc8139f7a2d4d984901c9a1ac605346",
   "w": 368,
   "h": 900
  },
  "a-running-session@dark": {
-  "sha": "69bc8f5ffdbc1fa970f1bfe894bc9d12233c5c91",
+  "sha": "0f78cf1fe1c9112709daeb248d70a0b34f2fb435",
   "w": 368,
   "h": 900
  },
  "a-running-session@light": {
-  "sha": "6ffc9f45f20c29e6755cfe3657407f7ff15bae57",
+  "sha": "0eec14e6ddffc4e3ad6808b3e1a813809cf75c68",
   "w": 368,
   "h": 900
  },
  "changing-the-cap-derived@dark": {
-  "sha": "ac49e05330047f060d5e27a13fbdc31235ffa6ea",
+  "sha": "4f90a4e9a952721115a9041f2576ad7f47bbd3bc",
   "w": 368,
   "h": 900
  },
  "changing-the-cap-derived@light": {
-  "sha": "7db11d8e2b8c6a8c84a991f6b743fdfbff8147b7",
+  "sha": "5e04564f825b9052d3fdd354e23894bc7c353987",
   "w": 368,
   "h": 900
  },
  "closed@dark": {
-  "sha": "06fdcc0b95f67104b88a611b73bcfa2d4affdfc9",
+  "sha": "2512ff254d59f6299c3b21d141efe2c5a668b278",
   "w": 1440,
   "h": 900
  },
  "closed@light": {
-  "sha": "97d2b4ba68255393f1370d8da6b294d0e150a6f7",
+  "sha": "104a4281ae2a97cebccfe83123adb5a908933c00",
   "w": 1440,
   "h": 900
  },
  "everything-the-session-knows-the-mock-s-session-environment-connectors-the-project-s-switch@dark": {
-  "sha": "c265ecc0bfff6b020ec48008924d5aa413e6f408",
+  "sha": "7c4c9d5d80609c16f3048703c96f274371bc84bb",
   "w": 368,
   "h": 900
  },
  "everything-the-session-knows-the-mock-s-session-environment-connectors-the-project-s-switch@light": {
-  "sha": "9427d3e46ba9a11fcd79137d0f2518610c0b77cf",
+  "sha": "2de0c883027dc01be8346a4701cd85f1927ca284",
   "w": 368,
   "h": 900
  },
  "no-changes-the-diff-says-so@dark": {
-  "sha": "e390bb92d7cf0835abde69a534daca4b264a7790",
+  "sha": "d3f1e578e2b0631176f60d1790a1cf5bc91e9e2f",
   "w": 532,
   "h": 900
  },
  "no-changes-the-diff-says-so@light": {
-  "sha": "fddaae8c1df1705687e19f9d299ceba252bfe49a",
+  "sha": "620e081767d0e98467e4d7a3a658722142f99459",
   "w": 532,
   "h": 900
  },
  "the-context-open-what-fills-it-compact-conversation-derived@dark": {
-  "sha": "4a1049f3e54954c52984d0d1f88a75279ee37f61",
+  "sha": "eaa9c232f64a3981800cea854b20523d9e05efb7",
   "w": 368,
   "h": 900
  },
  "the-context-open-what-fills-it-compact-conversation-derived@light": {
-  "sha": "de396eb90ca6fac95a880647279b399b23f732dc",
+  "sha": "4a1ff1ea11b06d57bc02a6d86c06206304c693cc",
   "w": 368,
   "h": 900
  },
  "the-diff-alone-derived-from-s24@dark": {
-  "sha": "a6c96b9f88eac368763c65ec4033b67ec7e7ec13",
+  "sha": "96aaada5d9122e86b12faadec57cb21152ba0677",
   "w": 532,
   "h": 900
  },
  "the-diff-alone-derived-from-s24@light": {
-  "sha": "efa060a9c0bc79c7b1ab5011ce00b1fc42c2198a",
+  "sha": "e2ae826596f6b7114049723fff643f6c4cdcc78e",
   "w": 532,
   "h": 900
  },
  "the-diff-every-file-open@dark": {
-  "sha": "9d75753dfaf569b928a9d51e20231208873eb766",
+  "sha": "ee219527e816ba7e3c0841cb89af17e2f7812abe",
   "w": 532,
   "h": 900
  },
  "the-diff-every-file-open@light": {
-  "sha": "2f55fa14a5b8446040797c0c9e8b668e586a646f",
+  "sha": "c59ebfdebe3a78f31cc168ca97852910d35c2840",
   "w": 532,
   "h": 900
  },
  "the-overflow-open@dark": {
-  "sha": "38ae4b44ac2261d2bafe77400ce507da02f9ea32",
+  "sha": "f2239f40649faeabddb7875d80882a0ee5a8a532",
   "w": 368,
   "h": 900
  },
  "the-overflow-open@light": {
-  "sha": "7487d595a140fe6429c5f7045813f3f5417e3c09",
+  "sha": "56dec7019ecbf4d44689c96ade36c6994c28f659",
   "w": 368,
   "h": 900
  }

@@ -1,41 +1,41 @@
 {
  "a-long-name@dark": {
-  "sha": "6433675cf846600e521cbe634f334a27ba39f64a",
+  "sha": "23079939cdaecee5f37b58f2d39767036b8a4329",
   "w": 292,
   "h": 56
  },
  "a-long-name@light": {
-  "sha": "189c89d520f18c1f3d3fb22dd788b8920473ef08",
+  "sha": "7fbffc9860bf9baa3cc002170ecb9d95d91c88a4",
   "w": 292,
   "h": 56
  },
  "narrow@dark": {
-  "sha": "199a57cc5558904cd3cdd8b52face77f6bd6e071",
+  "sha": "73e3e21a8eac93b2e90a234b127042844ad6a128",
   "w": 204,
   "h": 56
  },
  "narrow@light": {
-  "sha": "9380ca9af1558fbf396378115bc280bf2d665b02",
+  "sha": "79fe7b016dd3dd5b72f7c866a2c1304b8be3517b",
   "w": 204,
   "h": 56
  },
  "store-hovered-settings-pressed@dark": {
-  "sha": "248e7337d8ec5b0fd648514c6a437d8f5704212c",
+  "sha": "efd7cc48acdab934d0835dc9ed32639b84eb24a2",
   "w": 292,
   "h": 56
  },
  "store-hovered-settings-pressed@light": {
-  "sha": "004e29263df77263b8526ac78962c02944677060",
+  "sha": "763a28038e7ffee47af33fb21e7825581c5e00e9",
   "w": 292,
   "h": 56
  },
  "the-account-menu-open@dark": {
-  "sha": "2e530bf94d3ee0a51a9f4ecf7030e20b5c6d5207",
+  "sha": "d8dbcbc5732fe03e317810e277c6318ab8e936be",
   "w": 292,
   "h": 56
  },
  "the-account-menu-open@light": {
-  "sha": "85105576f2a7df851b2b5018defed5c2b872acb7",
+  "sha": "0e3fcbfdc1fa8954178e4f2d7a5495ea5f2c9b4d",
   "w": 292,
   "h": 56
  },
@@ -50,32 +50,32 @@
   "h": 52
  },
  "typical@dark": {
-  "sha": "45ef2f3d85099ce0046cd78c854b6d73f719ec1a",
+  "sha": "34aa994ddbd776232112219f86ecb96c9dfa2a40",
   "w": 292,
   "h": 56
  },
  "typical@light": {
-  "sha": "2bf907faa0d0ae99d72234806adc3274382da529",
+  "sha": "22de4ef90954d86100c8cad02d35c491a9660273",
   "w": 292,
   "h": 56
  },
  "you-focused@dark": {
-  "sha": "d6203c8a17d6c6581608f2ad30d506d444da59c7",
+  "sha": "2b08e3abfc30b2a5b008ac12cd25db9065ec60e5",
   "w": 292,
   "h": 56
  },
  "you-focused@light": {
-  "sha": "f3eef1bb1cfc95ff9062c3176bb3742ad50b11ac",
+  "sha": "e30d0339d788aa2f12cf3bd8c59e3b893097ce64",
   "w": 292,
   "h": 56
  },
  "you-hovered@dark": {
-  "sha": "0cf0b2505e910cf5cb65fb258383032a290cbd5e",
+  "sha": "bd1fb12920791f5bccee2d6c9f94e98fa9f8ead2",
   "w": 292,
   "h": 56
  },
  "you-hovered@light": {
-  "sha": "da5c82cb94f2f3e8c92ae8085f3f93bbe1a59a0c",
+  "sha": "9059216c4ec77d44e496520223828de215c2534b",
   "w": 292,
   "h": 56
  }

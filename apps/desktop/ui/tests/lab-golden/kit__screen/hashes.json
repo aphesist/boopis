@@ -1,0 +1,52 @@
+{
+ "asleep@dark": {
+  "sha": "417ba06223530cb2d71f3a9c0b82a5e3d3937bac",
+  "w": 1416,
+  "h": 210
+ },
+ "asleep@light": {
+  "sha": "314080f701c46acaa3f93b0d2d65a2c880bf1bfe",
+  "w": 1416,
+  "h": 210
+ },
+ "connecting@dark": {
+  "sha": "e9c229eea57ea1ab6e4ecbee9a52d4ad9bd7dea3",
+  "w": 1416,
+  "h": 210
+ },
+ "connecting@light": {
+  "sha": "0cebf016df8af0e01953eb1a43af5ffd8715601e",
+  "w": 1416,
+  "h": 210
+ },
+ "long@dark": {
+  "sha": "7906ed859f433469c21cf516f65cc461eea4f7d2",
+  "w": 1416,
+  "h": 210
+ },
+ "long@light": {
+  "sha": "511ed87fb96238d3ece67c484be8fbfe56513863",
+  "w": 1416,
+  "h": 210
+ },
+ "off@dark": {
+  "sha": "6bba3b776dc5c6aac5949601d76c08bbc16bf00d",
+  "w": 1416,
+  "h": 210
+ },
+ "off@light": {
+  "sha": "06f9682cf5201101a8f837fca5132e8f3f15d2cd",
+  "w": 1416,
+  "h": 210
+ },
+ "typical@dark": {
+  "sha": "014375236ace02e0f66b6d5ee57f64b44d2b2adb",
+  "w": 1416,
+  "h": 210
+ },
+ "typical@light": {
+  "sha": "e681b4a4f8205fcae46b5a6b585e2d6a788443ff",
+  "w": 1416,
+  "h": 210
+ }
+}

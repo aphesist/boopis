@@ -1,41 +1,41 @@
 {
  "an-offer-narrow@dark": {
-  "sha": "05cc42c558e002b87875afe787f6b5b6d1f699c2",
+  "sha": "663e39c0b52ef5d9c131b5f19d3d012aca6f394d",
   "w": 324,
-  "h": 160
+  "h": 228
  },
  "an-offer-narrow@light": {
-  "sha": "a65c95569b36aa5de18a198688e818eb38cc2db6",
+  "sha": "72e35fab92de5db6d799b74c901a1cfbc1958558",
   "w": 324,
-  "h": 160
+  "h": 228
  },
  "an-offer-s37@dark": {
-  "sha": "f4d75c7ebe9f0519b0ad85eae128f00a302a5846",
+  "sha": "7802b094b316ce0cf4ca4e093a15f545980654af",
   "w": 584,
   "h": 126
  },
  "an-offer-s37@light": {
-  "sha": "676a9da8f942efec3e64e378182fe8102c9e6760",
+  "sha": "34829b101a970044ca49f3e2b9ff24e8fddd4923",
   "w": 584,
   "h": 126
  },
  "long@dark": {
-  "sha": "a30a30de186020d33899e4a4705fbc6947136ec6",
+  "sha": "9704f52d3cf18fde863591d6db775f770209dc68",
   "w": 504,
   "h": 112
  },
  "long@light": {
-  "sha": "2acbd17591cda9f11b6ed12eb5918223ec6b8db4",
+  "sha": "0cacae651650a5f979d83864b35c22d565f3c062",
   "w": 504,
   "h": 112
  },
  "typical@dark": {
-  "sha": "d93599b127260e9b39d7ab0bddaf657160105d9d",
+  "sha": "6b70fc2ebbdea438cb0d076918f17b0050fb2af0",
   "w": 504,
   "h": 200
  },
  "typical@light": {
-  "sha": "4584e2c5198296be32aad4738fed9c55d5c6b5ec",
+  "sha": "c211f5a564b7b6efe29aa83ddc4e003a7b32450e",
   "w": 504,
   "h": 200
  }

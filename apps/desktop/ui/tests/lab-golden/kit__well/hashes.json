@@ -1,31 +1,31 @@
 {
  "code-with-its-path-and-line-numbers@dark": {
-  "sha": "a1a2a7e77cdcb3248c21dcffa68785b487f32f5f",
+  "sha": "45f230949ebdcdf6bbaa6a775edd263e485c8317",
   "w": 504,
   "h": 212
  },
  "code-with-its-path-and-line-numbers@light": {
-  "sha": "1551887666721d6e336e4ebab5edfb5b9834c1e9",
+  "sha": "4cf22ba9bc3af1d6c3ef1983bdfb680827173d80",
   "w": 504,
   "h": 212
  },
  "long@dark": {
-  "sha": "357cd1edcf9dad24c20cc77aeb573a6706c6cfd1",
+  "sha": "9fc52641dc3af7ddd96e9906a01fa4e96d5b108a",
   "w": 444,
   "h": 62
  },
  "long@light": {
-  "sha": "490aa451c2659e7ceb312f3fb235204202fd8ecf",
+  "sha": "57a7cb9990eaa8d8c5258b9fcb34f1eb1c4edb4e",
   "w": 444,
   "h": 62
  },
  "typical@dark": {
-  "sha": "9683373c7a6ef2c0b322736e557d9412a02ea0b4",
+  "sha": "9c85256bd6f3249a5dfee3dbc8a4876b2c47be17",
   "w": 584,
   "h": 356
  },
  "typical@light": {
-  "sha": "6f656a7e4ea30b9a8dddc96eb27795b5f05b23e0",
+  "sha": "167fb0b8d9174405b4dcb28a8eafb5aa88ea8063",
   "w": 584,
   "h": 356
  }

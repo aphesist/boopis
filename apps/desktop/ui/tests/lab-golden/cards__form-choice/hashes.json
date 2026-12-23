@@ -1,131 +1,131 @@
 {
  "cancelled@dark": {
-  "sha": "b04875fd14c970348f1c3f470ed5604473d6fe7e",
+  "sha": "7d65e5bbe1075f2d50373e2dca0ee96c9f812bd7",
   "w": 632,
   "h": 60
  },
  "cancelled@light": {
-  "sha": "14032a1ca9ff5297f1f1ad484a465c5c932eb015",
+  "sha": "01e6d598f468cdda2c0a5ba0106e0412d5c91a86",
   "w": 632,
   "h": 60
  },
  "compact-on-the-dock@dark": {
-  "sha": "b1ad5ea4d0cdecce0d10c73ef8d189012e3816ba",
+  "sha": "42f96355c7a1f9d5a0170c23df78bec266704279",
   "w": 424,
   "h": 276
  },
  "compact-on-the-dock@light": {
-  "sha": "e0276773d098def3a9f5eef238c6bf49c66ce821",
+  "sha": "05c8206c08c25d4a0ff834754776d3490ddfa371",
   "w": 424,
   "h": 276
  },
  "deferred@dark": {
-  "sha": "fa1a791ce16460b449697544ae75dd19d867dbc7",
+  "sha": "7c3fb466caa5505aa1597323f9c10f09723e2d42",
   "w": 632,
   "h": 68
  },
  "deferred@light": {
-  "sha": "9b332cd81396f2a8b4424bdcbf09167a9ae304e8",
+  "sha": "8413c1f02d3c86cdb9b2d21c7d9a22b3b9422a3b",
   "w": 632,
   "h": 68
  },
  "done@dark": {
-  "sha": "e82c76663bbe59f129d7e4d193187efd19518f10",
+  "sha": "4f7357950da83ccd6def07b95956dd207d2524d9",
   "w": 632,
   "h": 60
  },
  "done@light": {
-  "sha": "3e3d9e53166b3a3cca2c933b3e8956ea79f8e57c",
+  "sha": "9904aff46452220d8fd1f956eba140014c14bedc",
   "w": 632,
   "h": 60
  },
  "empty-schema@dark": {
-  "sha": "96f46bc5dfaa29ca99213ef55b9beaf7c415603f",
+  "sha": "3816bb9716bddb3b7ca51e9164b7156330eb7c10",
   "w": 632,
   "h": 116
  },
  "empty-schema@light": {
-  "sha": "6d5abbd22a22aa45d18bd2c14e34718dc0e6f50d",
+  "sha": "e2c718d7b330d072fff6f03a589d20d3478b46c5",
   "w": 632,
   "h": 116
  },
  "expired@dark": {
-  "sha": "f7c363ebbef8484353d13d0829dab7adc5eeb2c1",
+  "sha": "b87623a6849a877aac0cb0542ba2acf46378422a",
   "w": 632,
   "h": 68
  },
  "expired@light": {
-  "sha": "b7a440881c98a59bbc0f67392cfda57f6864531c",
+  "sha": "0e39765d726abae1d768403f6410d2c35e96308f",
   "w": 632,
   "h": 68
  },
  "invalid@dark": {
-  "sha": "addb1dea961bdad48c73090d0f7288bc1c3712b7",
+  "sha": "50d110d91c654e950be2c35fbbdc1a797c83ce6f",
   "w": 632,
   "h": 60
  },
  "invalid@light": {
-  "sha": "9dd653bf7da706f3afdff1332de37f435cf05a76",
+  "sha": "eefa1855f21f94ba897436e4387022735e283016",
   "w": 632,
   "h": 60
  },
  "long@dark": {
-  "sha": "83a50c1530006a26d8722dbc5cdaaa693046296b",
+  "sha": "cad93f95bf2f0eec24465dc699c8ff6ab0a488a7",
   "w": 632,
   "h": 296
  },
  "long@light": {
-  "sha": "38c326cc35f9da363ec18597d390aa2a4b0b1533",
+  "sha": "bbc1073f02b74b3a2f2ab9d6afaae3ee2b73cb67",
   "w": 632,
   "h": 296
  },
  "mini@dark": {
-  "sha": "1e5597a84ec74c9153b06aa247a3408c35337299",
+  "sha": "270012f7ea70816f06349085c8c76763e62aa03a",
   "w": 384,
   "h": 60
  },
  "mini@light": {
-  "sha": "ccb966ddc17659b10af7833de08d322cede0c6ae",
+  "sha": "174ea9bcbc129db4c24ec7a06f0e24cdad5ac8fe",
   "w": 384,
   "h": 60
  },
  "open@dark": {
-  "sha": "9d681d648e5d278ca1beacd7f34882f12041a1d5",
+  "sha": "fc06900cf2166a9c9ab4bcc0a4ff9cf926b13c7d",
   "w": 632,
   "h": 276
  },
  "open@light": {
-  "sha": "90c113b845b225079396ecda2f15f470b30962b3",
+  "sha": "2b3fa012126f7c43cbe3221e1f9bc1e3504825ae",
   "w": 632,
   "h": 276
  },
  "primary-focus@dark": {
-  "sha": "3da4218bbf82694751002fb65ab357c721d5e67a",
+  "sha": "0b91546bba227234ffa9bf44a601ad8668cce99f",
   "w": 632,
   "h": 276
  },
  "primary-focus@light": {
-  "sha": "784796aca2e927969aca477551a079fd756f2ab7",
+  "sha": "833bf92fefb7ddd886d400339ec33f7dcd67f79b",
   "w": 632,
   "h": 276
  },
  "primary-hover@dark": {
-  "sha": "c9399fe4796360cd517551da4950d8d978d16923",
+  "sha": "58e67ead57a52cad71dcd32043b8fc2b3d888e94",
   "w": 632,
   "h": 276
  },
  "primary-hover@light": {
-  "sha": "85b367e943812feadf0d961eda38848ccb48031a",
+  "sha": "824e8abcb369c68e4b77011b69f66ea7ef6f6788",
   "w": 632,
   "h": 276
  },
  "submitting@dark": {
-  "sha": "f93acce79a64ff4a3df73fd3d7816349fea52c48",
+  "sha": "2e493b2b639e84fa52744afca9a9acb425cea311",
   "w": 632,
   "h": 276
  },
  "submitting@light": {
-  "sha": "a77f31be5e19f73ae6659d2cf1d3b9a11c6b17c1",
+  "sha": "7b3653e3de7adc124a2ef198f708c3abc122cbbd",
   "w": 632,
   "h": 276
  }

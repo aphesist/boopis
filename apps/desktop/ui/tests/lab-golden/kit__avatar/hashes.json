@@ -1,21 +1,21 @@
 {
  "logomark@dark": {
-  "sha": "fefb053ecf490c1fa5cc6249dc3cb5559098eaf3",
+  "sha": "d99c386e1bda0937d7c687c24a06711d207c090f",
   "w": 1416,
   "h": 96
  },
  "logomark@light": {
-  "sha": "feb0861a0521cb725638ca4bb23f4710af6f7ff8",
+  "sha": "2dbc9030679030a956d577a05cc0a385c1834b0e",
   "w": 1416,
   "h": 96
  },
  "long@dark": {
-  "sha": "bd78833159a6d4f95a590a12ec41faf1a98f1808",
+  "sha": "e684676cd15f669d716f7865b1903f5ba912ebfd",
   "w": 1416,
   "h": 60
  },
  "long@light": {
-  "sha": "a32269228d6444aabc0ee7bfc6898b100adbb20e",
+  "sha": "19f4a895ba872c6c6fb4dba6f6d2cd51b557f62d",
   "w": 1416,
   "h": 60
  },
@@ -30,22 +30,22 @@
   "h": 144
  },
  "states@dark": {
-  "sha": "a5b4d4c1e7578a0638ce1135fc0e1b946447ab55",
+  "sha": "c9a45182d8544d47f7d8588bbc6f586402657961",
   "w": 1416,
   "h": 64
  },
  "states@light": {
-  "sha": "967c6a8f43d68a11f388b262e3dbf970956bc11d",
+  "sha": "8048aa044978eef2167ee03a85d811ddfdb5b229",
   "w": 1416,
   "h": 64
  },
  "typical@dark": {
-  "sha": "57a538710bbe1481be11e25deb2ad55d88b6ec3a",
+  "sha": "60e9b68647b9a1d91953ca01cda1373495caaffe",
   "w": 744,
   "h": 198
  },
  "typical@light": {
-  "sha": "cb3028d77a09224eb7263002b0cf4b96964f7c52",
+  "sha": "cf8bffff1bb08b811e2a450fb7116da7bbc392e3",
   "w": 744,
   "h": 198
  }

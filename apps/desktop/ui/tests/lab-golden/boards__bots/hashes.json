@@ -1,61 +1,61 @@
 {
  "11-a-bot-s-chat-the-rail-the-details@dark": {
-  "sha": "06420d3495158cb3dd6c5cfd7942e570321a77bc",
+  "sha": "9062658891ef5d7548942699819cc0b9b4c344fe",
   "w": 1440,
   "h": 900
  },
  "11-a-bot-s-chat-the-rail-the-details@light": {
-  "sha": "d63412418c0a40ed6b98794cd0d7ae4e077d2d13",
+  "sha": "976f5635c4f8f259213ac5f15359b825eb99bbfd",
   "w": 1440,
   "h": 900
  },
  "12-a-group-room-the-sidebar-open@dark": {
-  "sha": "2a5ea4203dd4313cbff230ab1e553cb793529505",
+  "sha": "66baa0c9947194e2ee5efc0c84798579aa59ebb0",
   "w": 1440,
   "h": 900
  },
  "12-a-group-room-the-sidebar-open@light": {
-  "sha": "3301a5dafb324821d44a80bf103000ee4a0783d5",
+  "sha": "75e6ea4dcfee7628e9384dd52b303a63d8ba2844",
   "w": 1440,
   "h": 900
  },
  "12-a-message-held@dark": {
-  "sha": "f52727a9b286c92576bb66a6690b9994f48be220",
+  "sha": "a0d42264706323b76930a26d7e1b6b07c76f5ed5",
   "w": 1440,
   "h": 900
  },
  "12-a-message-held@light": {
-  "sha": "acde0959f53230e087b1be0db81f5c4f1c6bf2bd",
+  "sha": "a15e2319c4a634eb31d62d37f0a788f93db493ee",
   "w": 1440,
   "h": 900
  },
  "17-a-bot-working@dark": {
-  "sha": "0007878a57f4bf58027771c230da349eec16e8b1",
+  "sha": "790aee8585a4fed0eff4de7fea5dd758e335d662",
   "w": 1440,
   "h": 900
  },
  "17-a-bot-working@light": {
-  "sha": "53e7b047f77a3094e12018b8498385873b77d11b",
+  "sha": "7f0750c24097fdce145b1d15d6b80f9308983caa",
   "w": 1440,
   "h": 900
  },
  "the-engine-stopped-in-a-bot-s-chat-derived-from-s36@dark": {
-  "sha": "feab728c9e99c249011c8b340e2a5e968fbe89e5",
+  "sha": "575ad8ee793f3680f41ed0d983186be0c380fe47",
   "w": 1440,
   "h": 900
  },
  "the-engine-stopped-in-a-bot-s-chat-derived-from-s36@light": {
-  "sha": "c7b02462cc756aae113d4b6d0b8c0f41e46c7787",
+  "sha": "93fe12348f59802132cc4adaff69d0bbfce8db85",
   "w": 1440,
   "h": 900
  },
  "the-engine-stopped-in-a-room-derived-from-s36@dark": {
-  "sha": "05e8f0eed19b258b7adb183b1bbe50d097dcd78d",
+  "sha": "6aa0b1cb69b2896abe8ad913666190f33180aa12",
   "w": 1440,
   "h": 900
  },
  "the-engine-stopped-in-a-room-derived-from-s36@light": {
-  "sha": "a32f2b16f27f34027a6e428574cc631305aecfb1",
+  "sha": "f5272a56734a452f3baff07f934e0f233eb6ef7d",
   "w": 1440,
   "h": 900
  }

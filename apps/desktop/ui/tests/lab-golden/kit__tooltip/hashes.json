@@ -1,31 +1,61 @@
 {
  "long@dark": {
-  "sha": "4b911aa871368f57197da47677739404ecfe462b",
+  "sha": "2f05af509e16922da3d0f7184d878714dd8c1121",
   "w": 1416,
   "h": 52
  },
  "long@light": {
-  "sha": "024a8424085e09310ecf62586ce2d37029d879d3",
+  "sha": "fd5d83860b65b309931006c793fb5c8d741fd919",
   "w": 1416,
   "h": 52
  },
+ "preview-a-long-last-message@dark": {
+  "sha": "0febbedb3f2525c829b3055e97aa4d2a0bf2ae91",
+  "w": 1416,
+  "h": 90
+ },
+ "preview-a-long-last-message@light": {
+  "sha": "830306e00702607840751e92cdf7f85029156ae1",
+  "w": 1416,
+  "h": 90
+ },
+ "preview-a-short-one@dark": {
+  "sha": "c56f10b61e83b7d1de79defe8b10f5405b46f5da",
+  "w": 1416,
+  "h": 78
+ },
+ "preview-a-short-one@light": {
+  "sha": "850f5f622c907737e55eb1d28be910f53d81e5d8",
+  "w": 1416,
+  "h": 78
+ },
+ "preview-no-messages@dark": {
+  "sha": "0d19f3886db55116d8454662809f2738e32bd108",
+  "w": 1416,
+  "h": 78
+ },
+ "preview-no-messages@light": {
+  "sha": "2529837c284b4143dd3cc795388392ecc03f7548",
+  "w": 1416,
+  "h": 78
+ },
  "shown@dark": {
-  "sha": "81b30e5e6cd42bb37531eab8adf26dae0b0b4ab7",
+  "sha": "bb988996cde10fa92e337a209321382c546917ee",
   "w": 1432,
   "h": 96
  },
  "shown@light": {
-  "sha": "dbabd265f63867b74fbb5dfca9e32ca620ed9b8d",
+  "sha": "69527319719fe0df39d699a2db749657642a688c",
   "w": 1432,
   "h": 96
  },
  "typical@dark": {
-  "sha": "283a5e97cdc8cdea87e34a42b951605cd7e9cbc3",
+  "sha": "2b3d919dafeb7963a797763b2be7b43d79fd3667",
   "w": 1416,
   "h": 52
  },
  "typical@light": {
-  "sha": "cfa45de080a72c1c477618641369ab9f0c62af79",
+  "sha": "5db5c32ed22ab57a70066240b39bf8195c62969d",
   "w": 1416,
   "h": 52
  }

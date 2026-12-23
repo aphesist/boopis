@@ -1,0 +1,322 @@
+{
+ "5a-settings-general@dark": {
+  "sha": "b1143d91dbf2612d390695e7bd12e96d11989967",
+  "w": 1440,
+  "h": 900
+ },
+ "5a-settings-general@light": {
+  "sha": "4054a8a7dcfc80edd3b8941388366db0da1a6c33",
+  "w": 1440,
+  "h": 900
+ },
+ "5b-the-default-choosing@dark": {
+  "sha": "323f6840e33e9eb80cecd7f9dd759600bd6f5710",
+  "w": 1440,
+  "h": 900
+ },
+ "5b-the-default-choosing@light": {
+  "sha": "a47d138b2adcd6ac1ffad227f7a477163e138339",
+  "w": 1440,
+  "h": 900
+ },
+ "5c-settings-docker-missing@dark": {
+  "sha": "411557babdd4412fe5cae6e8e8ef655ac4f546ad",
+  "w": 1440,
+  "h": 900
+ },
+ "5c-settings-docker-missing@light": {
+  "sha": "bd702cc62f7efb8cd3caba2d5d8cde1f5ea02e38",
+  "w": 1440,
+  "h": 900
+ },
+ "5d-settings-installing-docker@dark": {
+  "sha": "903726b9d2330ef4973ff83e70d1d3595f9a1cf5",
+  "w": 1440,
+  "h": 900
+ },
+ "5d-settings-installing-docker@light": {
+  "sha": "3e1314325d34efdb6825b63b8493314d5c0245f9",
+  "w": 1440,
+  "h": 900
+ },
+ "5e-settings-docker-failed@dark": {
+  "sha": "80efd57641b41aebc50e5429dfc876089f868f99",
+  "w": 1440,
+  "h": 900
+ },
+ "5e-settings-docker-failed@light": {
+  "sha": "e206db133f356e88dfb27606c200b082e9312872",
+  "w": 1440,
+  "h": 900
+ },
+ "5f-bot-uses-the-default@dark": {
+  "sha": "7e839efeda560cb9f32a6987820c37e40f1b91ca",
+  "w": 1440,
+  "h": 900
+ },
+ "5f-bot-uses-the-default@light": {
+  "sha": "26778d88f559b0a9fb0735b805befa645f5b01da",
+  "w": 1440,
+  "h": 900
+ },
+ "5g-bot-choosing@dark": {
+  "sha": "db7f696904965183ea489f1d8ea9b223265c00b0",
+  "w": 1440,
+  "h": 900
+ },
+ "5g-bot-choosing@light": {
+  "sha": "4e10ac2dc0e651ce5fca2f7e1a49a90b1be78928",
+  "w": 1440,
+  "h": 900
+ },
+ "5h-bot-its-own-computer@dark": {
+  "sha": "732ae82f3793715a045010354eb4e62aecd4d4f5",
+  "w": 1440,
+  "h": 900
+ },
+ "5h-bot-its-own-computer@light": {
+  "sha": "fa15f4a680c23ecb640f4d0d485217ac428ab87f",
+  "w": 1440,
+  "h": 900
+ },
+ "6a-add-a-server@dark": {
+  "sha": "589b543b7bd43f59eff3c30abe18f1a2af7e14e0",
+  "w": 1440,
+  "h": 900
+ },
+ "6a-add-a-server@light": {
+  "sha": "6cc818ec0ea12e240825b966b3df1c44d4e879ab",
+  "w": 1440,
+  "h": 900
+ },
+ "6b-add-a-server-can-t-reach-it@dark": {
+  "sha": "549ef085dd4ff6564bacafc3ccc1a4b9a752af64",
+  "w": 1440,
+  "h": 900
+ },
+ "6b-add-a-server-can-t-reach-it@light": {
+  "sha": "5a491743ff3485617d22423348c142f3792f0a8b",
+  "w": 1440,
+  "h": 900
+ },
+ "6c-add-a-server-its-password@dark": {
+  "sha": "307988cc16bf37756ac6acb3a0c3665f9d38f317",
+  "w": 1440,
+  "h": 900
+ },
+ "6c-add-a-server-its-password@light": {
+  "sha": "3eebd86f5f67379da000dbfe8de82be25110527d",
+  "w": 1440,
+  "h": 900
+ },
+ "6d-add-a-server-wrong-password@dark": {
+  "sha": "3e96e039d67baa84574ab4f68467b486b979d0e5",
+  "w": 1440,
+  "h": 900
+ },
+ "6d-add-a-server-wrong-password@light": {
+  "sha": "a739b0fea865e3b419bfb0971c0dc34b4905fdb4",
+  "w": 1440,
+  "h": 900
+ },
+ "6e-add-a-server-setting-it-up@dark": {
+  "sha": "c86e70503bfe5992d9d168b93d30cdcb21c38020",
+  "w": 1440,
+  "h": 900
+ },
+ "6e-add-a-server-setting-it-up@light": {
+  "sha": "6debb7aeefbf9045ff73d76f7e404845dceeb02d",
+  "w": 1440,
+  "h": 900
+ },
+ "6f-add-a-server-setup-didn-t-finish@dark": {
+  "sha": "1d797d57ec840aeed281ac1ee7d99607f5f8034d",
+  "w": 1440,
+  "h": 900
+ },
+ "6f-add-a-server-setup-didn-t-finish@light": {
+  "sha": "afa0653bc38996ae3f6aeb914cffa3c13634b730",
+  "w": 1440,
+  "h": 900
+ },
+ "6g-add-a-server-ready@dark": {
+  "sha": "7ad939085e5d563e1142786bc945004ba912817a",
+  "w": 1440,
+  "h": 900
+ },
+ "6g-add-a-server-ready@light": {
+  "sha": "120f249bfbd23184a19fa873c516accb66f35af4",
+  "w": 1440,
+  "h": 900
+ },
+ "6h-add-a-server-install-boopis-there@dark": {
+  "sha": "8ad43bb2bcef540655b02660a35fc036e34332e7",
+  "w": 1440,
+  "h": 900
+ },
+ "6h-add-a-server-install-boopis-there@light": {
+  "sha": "3bca9c8bb79eea12f9652286d8c4ad4ce1ecabb9",
+  "w": 1440,
+  "h": 900
+ },
+ "6i-add-a-server-update-boopis-there@dark": {
+  "sha": "026135890132b1fffc604ad804dab4573ab634e6",
+  "w": 1440,
+  "h": 900
+ },
+ "6i-add-a-server-update-boopis-there@light": {
+  "sha": "687f5b17818617952d209912bf2493837fd68034",
+  "w": 1440,
+  "h": 900
+ },
+ "7a-computer-of-yours-waiting@dark": {
+  "sha": "c7dc8deeb55b2df0c35d2183afc7c84a5c19adfd",
+  "w": 1440,
+  "h": 900
+ },
+ "7a-computer-of-yours-waiting@light": {
+  "sha": "7d2cdaa613fa0692a324258889020a2fa883ff34",
+  "w": 1440,
+  "h": 900
+ },
+ "7b-computer-of-yours-lend-it@dark": {
+  "sha": "bad0c638a7ed9f5f559f793cdb565d6d580e679e",
+  "w": 1440,
+  "h": 900
+ },
+ "7b-computer-of-yours-lend-it@light": {
+  "sha": "337f7617bad15943b326ecb5b211a6a7e20ea6fe",
+  "w": 1440,
+  "h": 900
+ },
+ "7c-computer-of-yours-the-code-here@dark": {
+  "sha": "cfb449a037b3d96d15ecd9e0b9e3ae56e7a0a455",
+  "w": 1440,
+  "h": 900
+ },
+ "7c-computer-of-yours-the-code-here@light": {
+  "sha": "7c020674d65650efde8b79497ecf7eb261a8b05c",
+  "w": 1440,
+  "h": 900
+ },
+ "7d-computer-of-yours-the-code-there@dark": {
+  "sha": "7ebdb290ab9f251477c460a3899176cf80a200e8",
+  "w": 1440,
+  "h": 900
+ },
+ "7d-computer-of-yours-the-code-there@light": {
+  "sha": "a8eed1a935f7d81bc45a9d47f995a288ecf7270b",
+  "w": 1440,
+  "h": 900
+ },
+ "7e-computer-of-yours-paired@dark": {
+  "sha": "d8ac8c56f953b7dc886d6ed17ee6a7430a59d5bc",
+  "w": 1440,
+  "h": 900
+ },
+ "7e-computer-of-yours-paired@light": {
+  "sha": "a9fe9d6512955969cc24f9bdecd01a5a2713a08b",
+  "w": 1440,
+  "h": 900
+ },
+ "7f-computer-of-yours-another-network@dark": {
+  "sha": "6139b7035dff03cc858263437a84ef1153daa281",
+  "w": 1440,
+  "h": 900
+ },
+ "7f-computer-of-yours-another-network@light": {
+  "sha": "4c1554d95d2d48e906d1f5094b3a26d42aa9b781",
+  "w": 1440,
+  "h": 900
+ },
+ "7g-computer-of-yours-on-your-tailnet@dark": {
+  "sha": "962d636b70533d2df350dce1fe99f947f387b548",
+  "w": 1440,
+  "h": 900
+ },
+ "7g-computer-of-yours-on-your-tailnet@light": {
+  "sha": "6442215c91d1c0109db686d0ff8c5d99dfcb624d",
+  "w": 1440,
+  "h": 900
+ },
+ "8a-onboarding-where-bots-work@dark": {
+  "sha": "eb0f2febaf4684e6ee78a64423149d29df2a14d2",
+  "w": 1440,
+  "h": 900
+ },
+ "8a-onboarding-where-bots-work@light": {
+  "sha": "47d3319d8dcadb0bf5982437c981a80b26292837",
+  "w": 1440,
+  "h": 900
+ },
+ "8b-choosing-pressed@dark": {
+  "sha": "b4d484ba72d372a3e094f7a61a6f5a31e399a6ef",
+  "w": 1440,
+  "h": 900
+ },
+ "8b-choosing-pressed@light": {
+  "sha": "0b5cbd8b74b6104e856822544767ccdb4e53b4e2",
+  "w": 1440,
+  "h": 900
+ },
+ "8d-choosing-settled@dark": {
+  "sha": "52c90b8f8a6dc4cdff68e6bcf92e43146a2e6e46",
+  "w": 1440,
+  "h": 900
+ },
+ "8d-choosing-settled@light": {
+  "sha": "506f705d176a684a190941212e4786a9f8fb9d4c",
+  "w": 1440,
+  "h": 900
+ },
+ "8e-this-computer-set-up@dark": {
+  "sha": "af343bc3c9bcac500b113b96f36feff048ea154a",
+  "w": 1440,
+  "h": 900
+ },
+ "8e-this-computer-set-up@light": {
+  "sha": "4da98f0eb3a81718757f78e6f8952000312045af",
+  "w": 1440,
+  "h": 900
+ },
+ "8f-a-server-you-rent-set-up@dark": {
+  "sha": "449c7f1d64c8c54bc5fc99ea2795333ec2f82d93",
+  "w": 1440,
+  "h": 900
+ },
+ "8f-a-server-you-rent-set-up@light": {
+  "sha": "aa249e3f8452a33035b3dd5c46ad3a9594140fd9",
+  "w": 1440,
+  "h": 900
+ },
+ "8g-a-computer-of-yours-set-up@dark": {
+  "sha": "e57d545b601aa31516627e613bf09026c42a82d6",
+  "w": 1440,
+  "h": 900
+ },
+ "8g-a-computer-of-yours-set-up@light": {
+  "sha": "12c1860a9191d9df39bf65b1cdeb3938c3836e68",
+  "w": 1440,
+  "h": 900
+ },
+ "9a-change-the-default-move-the-bots@dark": {
+  "sha": "c5d3b5d0db4680a25a3b8a8698236ea1b1bae944",
+  "w": 1440,
+  "h": 900
+ },
+ "9a-change-the-default-move-the-bots@light": {
+  "sha": "6c960048676950cc93aaeb294eae4f2b73e9eb42",
+  "w": 1440,
+  "h": 900
+ },
+ "9b-change-the-default-one-bot@dark": {
+  "sha": "f3c60346c26a2c282ee5e2ccb63d1102c9d6362a",
+  "w": 1440,
+  "h": 900
+ },
+ "9b-change-the-default-one-bot@light": {
+  "sha": "545e35296b2012674dc6929e194e7af7b91d2b6d",
+  "w": 1440,
+  "h": 900
+ }
+}

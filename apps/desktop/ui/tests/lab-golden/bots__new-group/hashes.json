@@ -1,61 +1,61 @@
 {
  "changing-the-members@dark": {
-  "sha": "93aff03ab20f84ef781d1ec304b46b48d9adfb51",
+  "sha": "7c2110456dd36dc90bdcd098c257c34b248542ff",
   "w": 1152,
   "h": 856
  },
  "changing-the-members@light": {
-  "sha": "8af981dbfd3e067b087e64a7c1e4a5f5a80f14c6",
+  "sha": "47bf90f88c980aa13345e947f7c45e903eb0e5f9",
   "w": 1152,
   "h": 856
  },
  "group-chat-is-off@dark": {
-  "sha": "9b04a32c0a82f2972013295c4df99da7c2f4bd3f",
+  "sha": "75e2fbe8411491387422f685909376ed80e9f529",
   "w": 1152,
   "h": 856
  },
  "group-chat-is-off@light": {
-  "sha": "7fb4f77d14156937af9b30187ba78337063adb75",
+  "sha": "56f251588710a9ed3e7ef3f40837af5c05788550",
   "w": 1152,
   "h": 856
  },
  "members-picked@dark": {
-  "sha": "6ecb44d8eadc5c3f33bca367cbdf9ff2ba3ceadb",
+  "sha": "37430ada7bd94d5bbcce9ef9d3d7eda5e2a4af81",
   "w": 1152,
   "h": 856
  },
  "members-picked@light": {
-  "sha": "700394beb1e6278e72300f032fc418436ffadffb",
+  "sha": "9f6a5329e159cb1adbbc2ce016bc061f8ed862b4",
   "w": 1152,
   "h": 856
  },
  "only-one-bot@dark": {
-  "sha": "100374b7684d824ef6000b671b781645248404d2",
+  "sha": "23f2d41fc11f7d7a12b692a14dc5d4d9de95a40c",
   "w": 1152,
   "h": 856
  },
  "only-one-bot@light": {
-  "sha": "dffd7e25b27bb9ff14fb21109f4e71d36e7f2598",
+  "sha": "5301a79708ac159d260dfb9b0c70eb9c09ad6621",
   "w": 1152,
   "h": 856
  },
  "the-name-field-focused@dark": {
-  "sha": "333834cc945fa49b8bc613f86c149a9d7f511430",
+  "sha": "09f705775d4e7c7e5bd92b0ef8f2318617465a17",
   "w": 1152,
   "h": 856
  },
  "the-name-field-focused@light": {
-  "sha": "3dd1f5d4d733f8c71dfe2e4e97717e73761e2031",
+  "sha": "b69e60ed6b5bac69d133c22b9cc867d58f1ea79b",
   "w": 1152,
   "h": 856
  },
  "typical@dark": {
-  "sha": "d4049b3229324802e515c4b00eb577e238801441",
+  "sha": "82db2ee6888be611f4ddcfd2ec942f338773702d",
   "w": 1152,
   "h": 856
  },
  "typical@light": {
-  "sha": "018137b32510d5cbe0b7583b912c814ee3a220b8",
+  "sha": "2ab3f8001ab5cfd2fed8f3a33bbd5b3dee1157e6",
   "w": 1152,
   "h": 856
  }

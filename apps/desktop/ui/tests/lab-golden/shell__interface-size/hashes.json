@@ -1,61 +1,61 @@
 {
  "bots-larger-112@dark": {
-  "sha": "59bfbc0f8626df92301aeb977f163abb3528d14f",
+  "sha": "0f4eb643620fc5e75994a297ab7d2c1f4cd2c803",
   "w": 1440,
   "h": 900
  },
  "bots-larger-112@light": {
-  "sha": "5ebb0ae7edd9a875e48727e584d178a7b31b0e0a",
+  "sha": "649f83262d67c1dcc8b3843c3e69697c09e3db06",
   "w": 1440,
   "h": 900
  },
  "bots-largest-125@dark": {
-  "sha": "1c89097a769a5f0f45375194323da6b356362431",
+  "sha": "8461f8c4ab5dd38cce3b76b56e45954219814504",
   "w": 1440,
   "h": 900
  },
  "bots-largest-125@light": {
-  "sha": "f4e0cef7845df6f9979bf8205bb4da2a74c13a38",
+  "sha": "c32eda360df0ee78a996cf67dda95b84dc355b79",
   "w": 1440,
   "h": 900
  },
  "bots-with-a-group-largest-125@dark": {
-  "sha": "1c89097a769a5f0f45375194323da6b356362431",
+  "sha": "8461f8c4ab5dd38cce3b76b56e45954219814504",
   "w": 1440,
   "h": 900
  },
  "bots-with-a-group-largest-125@light": {
-  "sha": "f4e0cef7845df6f9979bf8205bb4da2a74c13a38",
+  "sha": "c32eda360df0ee78a996cf67dda95b84dc355b79",
   "w": 1440,
   "h": 900
  },
  "rail-largest-125@dark": {
-  "sha": "03d1d4db269325ccd1a46887b83e536623d83d6b",
+  "sha": "0334827c880cf33bb622425831c4fa6e303b1a63",
   "w": 1440,
   "h": 900
  },
  "rail-largest-125@light": {
-  "sha": "c3f9a1ed7c2986a4530608fc819d6bc5ae6e7a3e",
+  "sha": "521c14e3acaa3abed4ae0dcd2fca01310f5e937b",
   "w": 1440,
   "h": 900
  },
  "session-larger-112@dark": {
-  "sha": "08b643625bb23d1011b2404213ca98050f0632b0",
+  "sha": "c20f49f85724c1aff58ee6ca58b65986e4a87de7",
   "w": 1440,
   "h": 900
  },
  "session-larger-112@light": {
-  "sha": "ccf8e7f7290224e1e70ba69c5143b249ee5eb5d9",
+  "sha": "578f907f4bbfdc6a8c8b524b2779b75924ae53c7",
   "w": 1440,
   "h": 900
  },
  "session-largest-125@dark": {
-  "sha": "f8505a98d07ce89ffbfb2c659b6f450dfb3ed187",
+  "sha": "f4da54bebbb22375ff13d5598188d57f351af4eb",
   "w": 1440,
   "h": 900
  },
  "session-largest-125@light": {
-  "sha": "269cbe7be17ebf87fd65e51da2896f155e6d5928",
+  "sha": "68b6564ddb9014b58ab0d7450e4788c0683e858c",
   "w": 1440,
   "h": 900
  }

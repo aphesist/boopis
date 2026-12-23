@@ -1,271 +1,271 @@
 {
  "chatgpt-a-failure-inside-boopis@dark": {
-  "sha": "013fb9aebaf3d17a0b3c13e6a7ae82180c3b67ec",
+  "sha": "1d4e2ceac8119f6f920de53a8eed5a92f705083c",
   "w": 1416,
   "h": 104
  },
  "chatgpt-a-failure-inside-boopis@light": {
-  "sha": "0a38f856b8a934ac58f2b789de871892dfc85f71",
+  "sha": "ded55f508c96346a24cdf4108304c769d92f8cf8",
   "w": 1416,
   "h": 104
  },
  "chatgpt-a-long-address@dark": {
-  "sha": "86d1b35ef5c648e3473ee300ffb78d82a7a137ca",
+  "sha": "848faf5aab62f37841899e4faee0564f63c62eab",
   "w": 1416,
   "h": 114
  },
  "chatgpt-a-long-address@light": {
-  "sha": "fee28ede8c928c6373542f141e27ae8902fc108b",
+  "sha": "1255816f2e81c19b4214c31e66192f485f12e952",
   "w": 1416,
   "h": 114
  },
  "chatgpt-at-its-button@dark": {
-  "sha": "849e8ee242d902864efd44748af8595b3999c530",
+  "sha": "e4b384e3129c40012e453babc79cc1a50b925d1e",
   "w": 1416,
   "h": 60
  },
  "chatgpt-at-its-button@light": {
-  "sha": "9fb24f7fdfcb763a8f85f2021aa3b6881c10d4de",
+  "sha": "6d29c75f03820e203e82614c137621b2b31ded14",
   "w": 1416,
   "h": 60
  },
  "chatgpt-cancel-focus@dark": {
-  "sha": "25beee3a6f7c93637d7b7d4c29242ea1a62e14e2",
+  "sha": "c4f86140fea439c589c996e27b8ba04c418ad71a",
   "w": 1416,
   "h": 114
  },
  "chatgpt-cancel-focus@light": {
-  "sha": "5587e36e57d489e6d15fdecaa8911fa0e85241de",
+  "sha": "090ead8f790c09e379f76468a5e95c782b239b06",
   "w": 1416,
   "h": 114
  },
  "chatgpt-cancelled@dark": {
-  "sha": "1f4711fbf6a6d03e22096516cc51789e3190f3f5",
+  "sha": "fe7453c167f99e1f24ee3e50e1b4c5f3e5356025",
   "w": 1416,
   "h": 86
  },
  "chatgpt-cancelled@light": {
-  "sha": "725a529465d639c8350d5c80256387a2f9f20270",
+  "sha": "352eea946c819684b5e149733051715d5bc1367c",
   "w": 1416,
   "h": 86
  },
  "chatgpt-could-not-reach-openai@dark": {
-  "sha": "ff4ec8fc5d9e0b21998e7525a4baa48d947a2a35",
+  "sha": "bfdc3d121d84d91057ab8dc817015190ecd32347",
   "w": 1416,
   "h": 104
  },
  "chatgpt-could-not-reach-openai@light": {
-  "sha": "193c328cafcec6b51b64b7b6f8c88a3fd5efad04",
+  "sha": "e00f13e99e6d0f6a088fe695d5c7bc48f8aacbbc",
   "w": 1416,
   "h": 104
  },
  "chatgpt-could-not-start@dark": {
-  "sha": "46e85491703cde740727ab5ae1c5d91eb1ee7c43",
+  "sha": "ee16694d65761d7f9721058a449666dbb609127d",
   "w": 1416,
   "h": 104
  },
  "chatgpt-could-not-start@light": {
-  "sha": "3066ef4cfa2bb2642fafce883a0e6bc06d9d8172",
+  "sha": "ac3d59187d7eeb53ff3c428d7cda1dd066a5f4a8",
   "w": 1416,
   "h": 104
  },
  "chatgpt-declined-plan-use@dark": {
-  "sha": "a1dabd84cc8c71fb9d5df687a9cf8f2d6fb1189b",
+  "sha": "4996504cfaa06c6e34bc4b58022c493d383a8391",
   "w": 1416,
   "h": 86
  },
  "chatgpt-declined-plan-use@light": {
-  "sha": "398c0a816d6200dfff8a3302cc7c0f1b203f68ca",
+  "sha": "27b864f62cc0f9ac85b9ce9f6f89de4af18e523e",
   "w": 1416,
   "h": 86
  },
  "chatgpt-open-button-hover@dark": {
-  "sha": "fb86b3a84a3214c8d8cd2108d45f0c71d963be50",
+  "sha": "9688f68f1144647b47354560bae21fc0a429ba14",
   "w": 1416,
   "h": 114
  },
  "chatgpt-open-button-hover@light": {
-  "sha": "d6c8bd99486ef8166c1fc267b9028863d7512b86",
+  "sha": "baa8aa01cc0c857d274cbb7611a5bd6395f8c2db",
   "w": 1416,
   "h": 114
  },
  "chatgpt-opening-the-page@dark": {
-  "sha": "3cdaeac1ebed61b09e0b260ae347966f1094d3a3",
+  "sha": "7dc3b79d89700260f452054c696273227fb5e3ea",
   "w": 1416,
   "h": 60
  },
  "chatgpt-opening-the-page@light": {
-  "sha": "2f0a90d431f827c46e25ef8ea3da47f3da8e3c38",
+  "sha": "08231fd436acadbe4c03e78c9a97fbede9987ab6",
   "w": 1416,
   "h": 60
  },
  "chatgpt-signed-in@dark": {
-  "sha": "0db555ad564b6efa5a8312673977de80c61d0b48",
+  "sha": "6d33b799402c7d2f7504e39e9ae8f7dbf3bc8adc",
   "w": 1416,
   "h": 42
  },
  "chatgpt-signed-in@light": {
-  "sha": "9e4008f0c8283dfa46d9bc300d60e75bc9081e92",
+  "sha": "66b4acfd312576114eb21b46b06fc5118d2542f1",
   "w": 1416,
   "h": 42
  },
  "chatgpt-start-pressed@dark": {
-  "sha": "d1898453369ef7a2b126a57f69c2576924ba257b",
+  "sha": "ae7d18195ef1425913d996774e05dc2b22ca369e",
   "w": 1416,
   "h": 60
  },
  "chatgpt-start-pressed@light": {
-  "sha": "806d9298d7be6c8d6a3711152ebd7da2ab5c6032",
+  "sha": "2f43d08969b6c3d453099b467b2d3b10d80c30f5",
   "w": 1416,
   "h": 60
  },
  "chatgpt-the-computer-s-clock-is-wrong@dark": {
-  "sha": "9d6cb403025499ea82876cecaa040d88282d44be",
+  "sha": "557395225d0adaf8980cbac5617b52f73a91514b",
   "w": 1416,
   "h": 104
  },
  "chatgpt-the-computer-s-clock-is-wrong@light": {
-  "sha": "d8c59dcc03db5a7a1a7ff8ebf55afa250f6107b6",
+  "sha": "b77748fea49e457ef8ca5214681386e5b013a558",
   "w": 1416,
   "h": 104
  },
  "chatgpt-timed-out@dark": {
-  "sha": "ba4e7811f03a2f98c3ef273bca1a072bb2f43de9",
+  "sha": "b143a4b43d506d864ca76dbeebd73eec8956b6af",
   "w": 1416,
   "h": 104
  },
  "chatgpt-timed-out@light": {
-  "sha": "4184fb3293dc4dc48f0f89ac8f22564e282f76e6",
+  "sha": "fc92b29267ee190f0cbc84afcab16db078adeb80",
   "w": 1416,
   "h": 104
  },
  "chatgpt-waiting-on-openai-s-page@dark": {
-  "sha": "86d1b35ef5c648e3473ee300ffb78d82a7a137ca",
+  "sha": "848faf5aab62f37841899e4faee0564f63c62eab",
   "w": 1416,
   "h": 114
  },
  "chatgpt-waiting-on-openai-s-page@light": {
-  "sha": "fee28ede8c928c6373542f141e27ae8902fc108b",
+  "sha": "1255816f2e81c19b4214c31e66192f485f12e952",
   "w": 1416,
   "h": 114
  },
  "copilot-at-its-button@dark": {
-  "sha": "6080e07489e61c28e749104895408ca1d5220a32",
+  "sha": "6453485eb07ca58a3a24b4a5c229107e528e9c58",
   "w": 1416,
   "h": 60
  },
  "copilot-at-its-button@light": {
-  "sha": "722cd7c0890a3820e3e9c18788f725547d6b1860",
+  "sha": "cd2aed4d83a5226470b66b54b14e3b776a29109f",
   "w": 1416,
   "h": 60
  },
  "copilot-code-copied@dark": {
-  "sha": "8c809d70710fbc5c7063e89ef55cd00a5f42964c",
+  "sha": "b6bb0c788166e93dc2f14245dfb3ba7ec290b7c9",
   "w": 1416,
   "h": 158
  },
  "copilot-code-copied@light": {
-  "sha": "485beb43786479ecaf354befc0aecfb063802575",
+  "sha": "de1ddcf2c01bd061d6c82b34aaaf82c8cd7ee725",
   "w": 1416,
   "h": 158
  },
  "copilot-code-expired@dark": {
-  "sha": "af651fc69865d79010cfeb44d567dd113269396f",
+  "sha": "8903f24581494b5b23112afe7b842cd1dd9aacaf",
   "w": 1416,
   "h": 86
  },
  "copilot-code-expired@light": {
-  "sha": "7b7541796d40528b85eccb1c5620d3aed2176d80",
+  "sha": "622be9e4f94a7ea19dd136e8635a92e0b1ed383e",
   "w": 1416,
   "h": 86
  },
  "copilot-copy-hover@dark": {
-  "sha": "3bcc80eba8c67fec95e49942a144e9124766fc42",
+  "sha": "91e56259eac1eb542d87c0802e3e97495ec0d72c",
   "w": 1416,
   "h": 158
  },
  "copilot-copy-hover@light": {
-  "sha": "7cabfb5253560adb1572ea0c80a2214abcbff068",
+  "sha": "b06e8e71e9a3f6c120d0cec0e387d75a39835edc",
   "w": 1416,
   "h": 158
  },
  "copilot-declined-on-github@dark": {
-  "sha": "bbb648527f078f328be0bef20f9214237268cb0b",
+  "sha": "51fdd9ea39bc7cd76eb067c9b1f3ba43d5346d1f",
   "w": 1416,
   "h": 86
  },
  "copilot-declined-on-github@light": {
-  "sha": "f15f43412670499ad00da9eeaf560d5af2a2a30a",
+  "sha": "7bbf7db1bcdbacf7bb886371fc4a331d27fca42a",
   "w": 1416,
   "h": 86
  },
  "copilot-getting-a-code@dark": {
-  "sha": "132df4b0124de6985978403fb111f50a05856504",
+  "sha": "c4365da137a2b35bbe4d103952ee46bc7d39f56e",
   "w": 1416,
   "h": 60
  },
  "copilot-getting-a-code@light": {
-  "sha": "96f64d34dea8f5cef8b216141a02d2e3b77527bd",
+  "sha": "8d37c596971466a1edb73ed1f758362db77b3f49",
   "w": 1416,
   "h": 60
  },
  "copilot-no-copilot-plan-a-long-reason@dark": {
-  "sha": "37bcc7823668c6227428bbec116177ad59242a57",
+  "sha": "7debc11e410cdd874f766a34e9312c46e950c06e",
   "w": 1416,
   "h": 121
  },
  "copilot-no-copilot-plan-a-long-reason@light": {
-  "sha": "56e8e2af00206c1e839cbeb10b649b8116e77df6",
+  "sha": "4d9de5364e70fe6134edd1f330aa3ef8ba10694c",
   "w": 1416,
   "h": 121
  },
  "copilot-open-focus@dark": {
-  "sha": "a2ef16682dd72e518eddd66701f7eaeca3b91673",
+  "sha": "49446491bc169b44a06202b3d963ccd93d05d70e",
   "w": 1416,
   "h": 158
  },
  "copilot-open-focus@light": {
-  "sha": "afc05c7cc5d48ab0ccae13dc962b514d8fbe3d8c",
+  "sha": "0ee0dab17cba93114a438cd5b8c8e69093912e2e",
   "w": 1416,
   "h": 158
  },
  "copilot-rate-limited@dark": {
-  "sha": "1e66bd76d3156615d974a2d79ad50443b642c9cd",
+  "sha": "b7da0ea688f0cfb7fedad7df146fb589fceda58f",
   "w": 1416,
   "h": 86
  },
  "copilot-rate-limited@light": {
-  "sha": "2edcaa9b1b60592aeaa766980d4e0505b1c3c361",
+  "sha": "d6ad29b18654ff8938f9e43f1c5a828f91b73e17",
   "w": 1416,
   "h": 86
  },
  "copilot-signed-in@dark": {
-  "sha": "8f3e5abb65247cab7e2d7f66f0964b861addad82",
+  "sha": "f0787d511fe6d460f0a3ded136f1a5bc3bfdb908",
   "w": 1416,
   "h": 42
  },
  "copilot-signed-in@light": {
-  "sha": "30311f90a09672d80ae730f478ed17a5cbaefbca",
+  "sha": "3d0d59c75eec953f149d9b3683b1c7aa19fb11dc",
   "w": 1416,
   "h": 42
  },
  "copilot-the-network-answered-instead@dark": {
-  "sha": "5bad10a1bb8c7687e1f2d263ade3d2ffdf7dc687",
+  "sha": "446fa657b005de92b0245b04b6272fe4fa0021bf",
   "w": 1416,
   "h": 104
  },
  "copilot-the-network-answered-instead@light": {
-  "sha": "556c7d8319c21a404268d722544571eb25237230",
+  "sha": "c17f408a6f061463ae3ed5c448462609269658bd",
   "w": 1416,
   "h": 104
  },
  "copilot-waiting-with-the-code@dark": {
-  "sha": "3de73004e23833279269c1790c38f40a588d0571",
+  "sha": "64982474f3cf0054862e9b15377cedd1f339eb4e",
   "w": 1416,
   "h": 158
  },
  "copilot-waiting-with-the-code@light": {
-  "sha": "e779581e844c419d2b30c88eaa48ed4cd14ee975",
+  "sha": "643ba502d092d06f0e1a5cc5c5ba7a40547fe7e7",
   "w": 1416,
   "h": 158
  }

@@ -1,211 +1,211 @@
 {
  "o-b01-after-later@dark": {
-  "sha": "d2a97bc528723844972f81b5f9c45800a6b83728",
+  "sha": "7a17e96a6ba59847759475b2e1088f82bdbe082b",
   "w": 1440,
   "h": 900
  },
  "o-b01-after-later@light": {
-  "sha": "70b52fdd33bf94e9ac08c4ba581ecc1a068cf3b5",
+  "sha": "52f8fd69000761d1df63a065a8d40055ce3eb80f",
   "w": 1440,
   "h": 900
  },
  "o-b01-boopis-greets-you@dark": {
-  "sha": "03203d122f5d53ef7377aa9765ac3bc863ce1309",
+  "sha": "e5098811941b60d3703ad0e0aeedc645271a89d6",
   "w": 1440,
   "h": 900
  },
  "o-b01-boopis-greets-you@light": {
-  "sha": "da2f61193e7b6aa5ed32bb20c4b14f7e9b67efc7",
+  "sha": "c4fc4474be8e25cdf53a00d7995d84378a7c4ee2",
   "w": 1440,
   "h": 900
  },
  "o-b02-what-bots-are@dark": {
-  "sha": "d8dc947f461a928e0ccd6e0547b7640676e1f8a4",
+  "sha": "e762a2ed89059bb165aecc9b1cce92f272625b98",
   "w": 1440,
   "h": 900
  },
  "o-b02-what-bots-are@light": {
-  "sha": "aceafcedb5e105d86896acc1cda200ee3b5d9aca",
+  "sha": "574e3473e44058fd6b0a32f435db8b75b100a3de",
   "w": 1440,
   "h": 900
  },
  "o-b03-the-goals@dark": {
-  "sha": "27219819590dd5b320f1c786c10bdcfe098e0fe4",
+  "sha": "8228f21acf3d5179bb0c7554cadeb4e0edc5ddef",
   "w": 1440,
   "h": 900
  },
  "o-b03-the-goals@light": {
-  "sha": "855e632c28fa93fce5ffb28294bbc0e08cf77b2b",
+  "sha": "470377be8432951d629af80922aab9613f034edb",
   "w": 1440,
   "h": 900
  },
  "o-b03b-two-goals-picked@dark": {
-  "sha": "671976e3ce9371a7e26918af116f53901deafb33",
+  "sha": "6100847c05a0484b531db971d051a5211ab318f8",
   "w": 1440,
   "h": 900
  },
  "o-b03b-two-goals-picked@light": {
-  "sha": "088876ac3b8336aea9e4ef38738724402df8df9e",
+  "sha": "0200084d44ecf5db8240df7f715da39e1391f213",
   "w": 1440,
   "h": 900
  },
  "o-b04-where-bots-work@dark": {
-  "sha": "7269fbb5e981d047ba594fcdd5182385aaa0ba19",
+  "sha": "be6e333273e12c616ab112b7d8a6272e8f02aac9",
   "w": 1440,
   "h": 900
  },
  "o-b04-where-bots-work@light": {
-  "sha": "fb44265f31b8f3f479bc21b3d3cc11b20d6b801c",
+  "sha": "02094eaf00d1fce9eae9831049a1b89427132a44",
   "w": 1440,
   "h": 900
  },
  "o-b05-your-name@dark": {
-  "sha": "0d24a6d53a06f8b13fa36615bd20d463e3ae7d45",
+  "sha": "4f6b0ae4ca864be328128759b96a8f73df054de3",
   "w": 1440,
   "h": 900
  },
  "o-b05-your-name@light": {
-  "sha": "0707c0cb0495df29f66c660242937b61435e41d9",
+  "sha": "415a442724cff5da212f43781ef50f90091e7372",
   "w": 1440,
   "h": 900
  },
  "o-b06-building-the-bot-says-what-it-makes@dark": {
-  "sha": "98936634edc1d7f20bc14a0283ffc5c71cc0721f",
+  "sha": "10ccaf35e53c3ca8e50eef624e6c2a5894fa19c3",
   "w": 1440,
   "h": 900
  },
  "o-b06-building-the-bot-says-what-it-makes@light": {
-  "sha": "1126f851b0a3680f15f5a6eb9593577d1cff06cc",
+  "sha": "d5c001a7b57d5609a1bf6253466a1ed12c2aa611",
   "w": 1440,
   "h": 900
  },
  "o-b06-putting-the-team-together@dark": {
-  "sha": "de0523856d02a970177178aef7fe6b7623021d0b",
+  "sha": "cd48746a7e6ec1554f82d86028d009353b4bcb28",
   "w": 1440,
   "h": 900
  },
  "o-b06-putting-the-team-together@light": {
-  "sha": "95a7a524b738d975efdf00007248cac0c717969c",
+  "sha": "20e59bc7b65aa527ae0a8d5d0b3bcacc6a93cea6",
   "w": 1440,
   "h": 900
  },
  "o-b06-the-build-failed-try-again@dark": {
-  "sha": "8d9903727c3321dfd169d28e7d4400921ef1f69f",
+  "sha": "35017065c2c2d124b4a9a304c8ab878198cad75e",
   "w": 1440,
   "h": 900
  },
  "o-b06-the-build-failed-try-again@light": {
-  "sha": "630c1b3d22465ae248da2693d029ed8884edd4bc",
+  "sha": "336e68777ce4f9c16614fee70006441e668d0fd0",
   "w": 1440,
   "h": 900
  },
  "o-b06-the-starter-team@dark": {
-  "sha": "e1aaebe573d8deaa29a5508b7961e6f48942ccff",
+  "sha": "878edbaf6e8d2c396120e77d24ec58f293cc77ae",
   "w": 1440,
   "h": 900
  },
  "o-b06-the-starter-team@light": {
-  "sha": "2fbc3f9f1bd678d5290b4dca2e350c1480a1706a",
+  "sha": "b4869d6db3785660b8086b7756eed21d7e757945",
   "w": 1440,
   "h": 900
  },
  "o-b08-the-build@dark": {
-  "sha": "d04699229b1eed5775def0f660dfbff927fec5da",
+  "sha": "f66e702895c35c3e8822c0fe32f4090655de8a84",
   "w": 1440,
   "h": 900
  },
  "o-b08-the-build@light": {
-  "sha": "cc7dbb2ba6cb5cd970cf4b3068e2bb91bf168f4e",
+  "sha": "82278f5152142a3ff4cd6a33616bec56e0a4cc78",
   "w": 1440,
   "h": 900
  },
  "o-b09-reach@dark": {
-  "sha": "cc3fd66a0bb4aa8a80b4e6b807a734280a6b3781",
+  "sha": "f62e90a06dd71c80b7cade214a827a7a4bf07d0d",
   "w": 1440,
   "h": 900
  },
  "o-b09-reach@light": {
-  "sha": "5d4c83416c23b951dee11fda56a758e29d8fadcc",
+  "sha": "d8cd27c4d2e5546076ff465ee4348679f45227e4",
   "w": 1440,
   "h": 900
  },
  "o-h01-the-hand-off@dark": {
-  "sha": "bb6c43bd7bd99303b460c11380c0884cf63aff0c",
+  "sha": "4e80a63b5ae9d588dfaf30528ed6f135c8d8df34",
   "w": 1440,
   "h": 900
  },
  "o-h01-the-hand-off@light": {
-  "sha": "f05619a27defeaa8afcc58762cc8cc9e03768c04",
+  "sha": "43d784217cdb62f03cc26e1f5a5df13acb333d39",
   "w": 1440,
   "h": 900
  },
  "o-m6b-the-app-opens-round-the-speaker@dark": {
-  "sha": "1b4edd7eeaa7be7b6bdb5023a939b83793577761",
+  "sha": "6520ddee50a6a9f21a86ea4943f49d84d2ea8ed3",
   "w": 1440,
   "h": 900
  },
  "o-m6b-the-app-opens-round-the-speaker@light": {
-  "sha": "c7b355965db71b1c3593ee927e3ad87cf40c7af0",
+  "sha": "8aaba4801c49666d2cd66daaf64c6ff2fcb551e4",
   "w": 1440,
   "h": 900
  },
  "o-s03-how-careful@dark": {
-  "sha": "b0a9796520d00187d5818576d7543ffd2615f556",
+  "sha": "77be5b5875fbdf4d79ed2efc24b7201807a87be7",
   "w": 1440,
   "h": 900
  },
  "o-s03-how-careful@light": {
-  "sha": "bb57828de893648e362a9e6b1cbf075dc77e9024",
+  "sha": "b7912cabeecc17c7981e2e1c7fd6cbcb12c4a98f",
   "w": 1440,
   "h": 900
  },
  "o-s04-ready@dark": {
-  "sha": "43f424e2eef39f23e958a90e7f025d78d022a49c",
+  "sha": "7d1d177d81ac7ee5d8113e9f4e58cf179a20b3fd",
   "w": 1440,
   "h": 900
  },
  "o-s04-ready@light": {
-  "sha": "18b8afbd5e4fb51531b26bafe792fa68b2e4c08f",
+  "sha": "9d20692632b6bc9fbff755ac8398e1232a17dc81",
   "w": 1440,
   "h": 900
  },
  "o-x01-in-the-boopis-bot-s-chat-the-plan-and-the-name-chosen@dark": {
-  "sha": "3314a711ee30c21eff5f7940bb854e6fa6e492e2",
+  "sha": "0fec980dc4065e5677c42db3a994d5f21bb64978",
   "w": 1440,
   "h": 900
  },
  "o-x01-in-the-boopis-bot-s-chat-the-plan-and-the-name-chosen@light": {
-  "sha": "f61090b839115356bef455e062ea57c9f389bc65",
+  "sha": "43179e4c0c08aa9ecece9a22961fb18ebca6fbb9",
   "w": 1440,
   "h": 900
  },
  "o-x01-in-the-boopis-bot-s-chat@dark": {
-  "sha": "f052da177dfd35ef11a71f0156de452300046a3d",
+  "sha": "2ab224f04867462c3572288f2b39449a56147828",
   "w": 1440,
   "h": 900
  },
  "o-x01-in-the-boopis-bot-s-chat@light": {
-  "sha": "6c4ceb43b83cf0619799a5c3b2e750dd536f6a21",
+  "sha": "6603a884d8dad172df181ddd96a72e6dcf69bb76",
   "w": 1440,
   "h": 900
  },
  "o-x01-on-the-canvas@dark": {
-  "sha": "c56e45f6813c89626379742e326c52d44fc8c37c",
+  "sha": "2c0d266e25885b7906cbdc0b5693021058b8bac6",
   "w": 1440,
   "h": 900
  },
  "o-x01-on-the-canvas@light": {
-  "sha": "962bb66f27e8cd21982edc4cc0832730d5c251cf",
+  "sha": "204f2c325598b626a8f2b2f1a0da3a04107ee72f",
   "w": 1440,
   "h": 900
  },
  "o-x04-back-for-your-bots@dark": {
-  "sha": "748662ceac557a1f43bf77bf12d71b732632ed70",
+  "sha": "436905630dffdae31f8f800683f938de9edafd39",
   "w": 1440,
   "h": 900
  },
  "o-x04-back-for-your-bots@light": {
-  "sha": "fa51cc5792948b286c550b5a12a28e4a5e379544",
+  "sha": "cc0b79ae1f92a5153f34dc6e137dadacace9f06e",
   "w": 1440,
   "h": 900
  }

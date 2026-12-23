@@ -1,91 +1,91 @@
 {
  "dock-session-send-hover@dark": {
-  "sha": "70b6311f1141ba2e74355bdbd1fc1c61722b9529",
+  "sha": "71578464147c6557965789e994b6c1b6f202495c",
   "w": 1440,
   "h": 900
  },
  "dock-session-send-hover@light": {
-  "sha": "edc46bc73072b600f6a7014f7262367f80523bd7",
+  "sha": "ad4c1d8d1c96546098cf149af577bf10651d31c1",
   "w": 1440,
   "h": 900
  },
  "dock-session@dark": {
-  "sha": "03be91d25a24d89293d3a7ddc5550aa1eb822256",
+  "sha": "fd400e83d150a12b3ebf89932d0681acb30065fa",
   "w": 1440,
   "h": 900
  },
  "dock-session@light": {
-  "sha": "909ea1a4865c614e445bd5d93723d31b745a0868",
+  "sha": "7182d5da4baae2c0f8760825a744cc185985fd81",
   "w": 1440,
   "h": 900
  },
  "session-add-hover@dark": {
-  "sha": "46ccd70eb4698ee131378ba78cf974f9df0f8399",
+  "sha": "1a59771620df2397dcf33620fb45a0b3a8f4262b",
   "w": 744,
   "h": 116
  },
  "session-add-hover@light": {
-  "sha": "955944daea7b2612562830ea8365aaf2b775e598",
+  "sha": "6054e144f86171e495f3c1e36f63b0164a16caca",
   "w": 744,
   "h": 116
  },
  "session-empty@dark": {
-  "sha": "a9ebcfa8df2169df1a9c4226a5f165547e9d7f8f",
+  "sha": "26f5fcdfbd119be3222747678d6662feced699c3",
   "w": 744,
   "h": 96
  },
  "session-empty@light": {
-  "sha": "e25827c07edb0b82b303fa0115abf4e87885b727",
+  "sha": "2eec93ca5efe7400059d93d729b4e6bca864de0d",
   "w": 744,
   "h": 96
  },
  "session-send-hover@dark": {
-  "sha": "66266c1bd25ea8dd5546d946f04bc749771a683a",
+  "sha": "1f51bd3c4ad2886c9bd56d774a8c6fac3d7d1b6a",
   "w": 744,
   "h": 116
  },
  "session-send-hover@light": {
-  "sha": "1fc3efcc1ff455cdafa40a2eea496a885c3a7056",
+  "sha": "afe112d8558fed99a95481a9693157d5d2137f63",
   "w": 744,
   "h": 116
  },
  "session-the-add-menu@dark": {
-  "sha": "6a1aee07e2f19e1983a9057984a7d0da147eb728",
+  "sha": "c843e2e52a211bfed5515e168fa32d76381d5aef",
   "w": 744,
   "h": 116
  },
  "session-the-add-menu@light": {
-  "sha": "5d8723c5cd961610232b0d6ce0e714711b6910c9",
+  "sha": "6ecfab617ffa6ae61641564bc2ce4bf024fec4eb",
   "w": 744,
   "h": 116
  },
  "session-the-quick-menu@dark": {
-  "sha": "4f9b359569f52e7efb5d06d9c77fc0ddccf24496",
+  "sha": "4bd21eed754ed6f6a35938d2913687b1226b2bb5",
   "w": 744,
   "h": 116
  },
  "session-the-quick-menu@light": {
-  "sha": "1a14a18bcd4071b765b26613e507918140d78006",
+  "sha": "2c3599074dbf5e628dde1fbcfca49981e29def5a",
   "w": 744,
   "h": 116
  },
  "session-who-answers-next@dark": {
-  "sha": "5c306e2ad45d6c96033256fa0268971be91f09aa",
+  "sha": "f5a9674d3c0ea14b478a451d7a3a8d2c7b24f143",
   "w": 744,
   "h": 116
  },
  "session-who-answers-next@light": {
-  "sha": "12cc7f0b395948d46f35041c54c09409c514d358",
+  "sha": "29abbaf8ddd6a2eb60d249487bf0424e57fcf7c4",
   "w": 744,
   "h": 116
  },
  "session@dark": {
-  "sha": "fbdb82b51fbe96d338bfeb371d224d68b4d4948d",
+  "sha": "fc858d2c098494662035e6b8f2d8d8d4486ac6a0",
   "w": 744,
   "h": 116
  },
  "session@light": {
-  "sha": "de76fbbaba56a7e5949795c7f2affdc6c964ae6b",
+  "sha": "6762447ac56a7bfb650454865a21b5f46c8726bc",
   "w": 744,
   "h": 116
  }

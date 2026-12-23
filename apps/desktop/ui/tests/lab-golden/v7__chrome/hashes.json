@@ -1,81 +1,81 @@
 {
  "a-bot-open@dark": {
-  "sha": "d34651590dba3077597583d5f804da4b5e2989af",
+  "sha": "099bede1c72bc4c6a54e7f8423609a2c42ade5c0",
   "w": 1440,
   "h": 80
  },
  "a-bot-open@light": {
-  "sha": "4027ea026bf761873622f62ef7ee1221f038d1d3",
+  "sha": "d01521774e99c980feb0ab84277973bc649a11b3",
   "w": 1440,
   "h": 80
  },
  "a-long-name@dark": {
-  "sha": "b337630ab58c7cc8b02cd874a8abeec3f284a30d",
+  "sha": "67cfe91bbbaa2f7fad75753baaba4df00330b0a5",
   "w": 1440,
   "h": 80
  },
  "a-long-name@light": {
-  "sha": "6a823a8eacaa0ec9e01a95e6858e4e2fc830831c",
+  "sha": "5996ce820f4a99ae5b9e6b667d3367d3cf6e033e",
   "w": 1440,
   "h": 80
  },
  "a-room-open@dark": {
-  "sha": "b653f96f5e1654d035e2bb659dd221b8419bbe51",
+  "sha": "ec2444272db8b65d87a6a1c94ab25c32c642f4b6",
   "w": 1440,
   "h": 80
  },
  "a-room-open@light": {
-  "sha": "9332a686dcc86bb25065cafe51893f81fadcc78a",
+  "sha": "82f756db1ae899568acb7e3aade9f276be75c9ce",
   "w": 1440,
   "h": 80
  },
  "no-bots-no-sessions@dark": {
-  "sha": "a135e75253b37beb46f9daea3fc03c3fa2a1355e",
+  "sha": "a71167cc7a9c812df1565658589cac6bad9bff70",
   "w": 1440,
   "h": 80
  },
  "no-bots-no-sessions@light": {
-  "sha": "46efbfd96f1023d7480ab8259154033ef986ab4e",
+  "sha": "1ca21f672b8114f8b87de0c4d37bf629a66ae1d6",
   "w": 1440,
   "h": 80
  },
  "the-search-hint-focused@dark": {
-  "sha": "13ad0adf443499ef11b61c6362f5206b99d43dd0",
+  "sha": "526aa452415c9739a2180be6f734b455f37849a0",
   "w": 1440,
   "h": 80
  },
  "the-search-hint-focused@light": {
-  "sha": "626e6d73711d59c1c151ee765780dc9fd23f4f26",
+  "sha": "1f1400910e1dcee240d0eb462afecb39a15c84a6",
   "w": 1440,
   "h": 80
  },
  "the-search-hint-hovered@dark": {
-  "sha": "46ffbe067f293fea5893f39e30d8d919a5bc8d78",
+  "sha": "6c04493a888fdc987131e29310d5b86fa829e0d4",
   "w": 1440,
   "h": 80
  },
  "the-search-hint-hovered@light": {
-  "sha": "cd5c64713271525cd41b579d927ea3eafd0bf8a2",
+  "sha": "6cd77195e7d84750ed2deda02efe0c2b2090c94a",
   "w": 1440,
   "h": 80
  },
  "the-sessions-tab@dark": {
-  "sha": "a5d1bd13a02f5fcc19c44257babb2ee9df3e9174",
+  "sha": "7ebf6f4432790af41f7075dce564d34b427be627",
   "w": 1440,
   "h": 80
  },
  "the-sessions-tab@light": {
-  "sha": "72c4e3a0f42840f9affa0e7bd53041ad43724e7c",
+  "sha": "ce83dc2c2e81bc320edfca9e5c67b38ddfc0b703",
   "w": 1440,
   "h": 80
  },
  "the-title-pill-pressed@dark": {
-  "sha": "45b875cd515940ee1f1c6ebd6d44ea5c71c1085c",
+  "sha": "20eb5cd52d5dd929283e7a70f66676e54c5159c2",
   "w": 1440,
   "h": 80
  },
  "the-title-pill-pressed@light": {
-  "sha": "0e0797588549ca19aeac732486f71c4a5e125c39",
+  "sha": "9a4708ab23f89f0712c3e0d19a38220426a9aeb5",
   "w": 1440,
   "h": 80
  }

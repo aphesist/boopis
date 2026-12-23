@@ -1,91 +1,91 @@
 {
  "a-long-session-title@dark": {
-  "sha": "ddc129d226373f77d531ed8636ad97c19a804d20",
+  "sha": "5e5db7d8473427903ff2844dd5ac3574f6c31088",
   "w": 1440,
   "h": 80
  },
  "a-long-session-title@light": {
-  "sha": "c26a582de06c4032e4d143772649379b3478d43c",
+  "sha": "e902fb35ca03be870dee5a007bc762e58254b95f",
   "w": 1440,
   "h": 80
  },
  "all-three-a-floating-desktop@dark": {
-  "sha": "e4fe67a35b6d98958c0d71f10dce42cecca538ce",
+  "sha": "21227df16a0f243f897180276024883b395f10c4",
   "w": 1440,
   "h": 80
  },
  "all-three-a-floating-desktop@light": {
-  "sha": "71909b12c2c04d4a02ac49f33fe493b2e5ee3c60",
+  "sha": "a8b74c90d5c686c6919bfac629f5305c3d010b8c",
   "w": 1440,
   "h": 80
  },
  "close-minimize-zoom-macos@dark": {
-  "sha": "6725e853f12e78cc2ccbb54c2fec398dfbc3cc00",
+  "sha": "de378fff9986013209fdcd00eace1ba7c06364a7",
   "w": 1440,
   "h": 80
  },
  "close-minimize-zoom-macos@light": {
-  "sha": "70eda4938b124f8c6e7d07f93bc7134145cb0792",
+  "sha": "961a2f3c03271b38ead8e776d5869c231d81b028",
   "w": 1440,
   "h": 80
  },
  "close-only-a-tiling-window-manager@dark": {
-  "sha": "1f306e4e530b5974fd5aba698def55c79882b1c2",
+  "sha": "72edc22e9ece8c9100320a094e63521c1b9128c1",
   "w": 1440,
   "h": 80
  },
  "close-only-a-tiling-window-manager@light": {
-  "sha": "20036def62db18f4917086bb92e152d2c62de3d3",
+  "sha": "d48d43aa041b492e20c01cdcba7a9d9c06f8d3d8",
   "w": 1440,
   "h": 80
  },
  "close-only-hover@dark": {
-  "sha": "93c787108f2715694efb47d99a7002bb2eaee678",
+  "sha": "df5d9e36983730f532366fe548fae68ee25f42d7",
   "w": 1440,
   "h": 80
  },
  "close-only-hover@light": {
-  "sha": "13ec6c1a86df6eb50afe55315bc817a88e1fd271",
+  "sha": "ac4fbcbf9c8c4bf779211096db457d5e0899ef13",
   "w": 1440,
   "h": 80
  },
  "command-field-focus@dark": {
-  "sha": "7f587e0d9f9535c56106977c518ade26f8b258c3",
+  "sha": "d2e2cd8a66eea7dced2ef5d5e80cf8d17497398c",
   "w": 1440,
   "h": 80
  },
  "command-field-focus@light": {
-  "sha": "69edf127f01831265c01bfe4ec8c4ea5285ea637",
+  "sha": "609182d83c3cba53bdf38871a64eaf303dda242c",
   "w": 1440,
   "h": 80
  },
  "command-field-hover@dark": {
-  "sha": "e5d8653e44407ecbfe3b5392864253f70a7f6d85",
+  "sha": "1e100f652b1b6f59688cdc0aa7c51820113e0a7d",
   "w": 1440,
   "h": 80
  },
  "command-field-hover@light": {
-  "sha": "98210dba2900418154bc0b1c521c4a94cb9cf0ad",
+  "sha": "b12b591406139b77c8cedffb3c57f4106d731ff9",
   "w": 1440,
   "h": 80
  },
  "sidebar-button-tooltip@dark": {
-  "sha": "dcb840523e5ab9b8b50b05306f297f11c1bb5b16",
+  "sha": "d197c10fd1d810119afb7293c41ac248b32a177c",
   "w": 1440,
   "h": 106
  },
  "sidebar-button-tooltip@light": {
-  "sha": "165f0757990184fd36a3175dd93a0f2509e036cc",
+  "sha": "4249f2d193a807d512841f7397287906d35d930b",
   "w": 1440,
   "h": 106
  },
  "typical@dark": {
-  "sha": "75c8287aa7903cdcf829ad85a1a1aa1a6dc43cde",
+  "sha": "f8d8cf81d7667d0bcc74e2219dbf1e03ede5bb0b",
   "w": 1440,
   "h": 80
  },
  "typical@light": {
-  "sha": "71909b12c2c04d4a02ac49f33fe493b2e5ee3c60",
+  "sha": "cdcd8df2d2aac403be72ba235192206e6743cfc8",
   "w": 1440,
   "h": 80
  }

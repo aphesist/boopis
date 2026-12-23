@@ -1,61 +1,61 @@
 {
  "a-bot-with-a-long-name@dark": {
-  "sha": "1efb5ba07a20393f6cd3de73a1a937c06ace5ab9",
+  "sha": "a15b0b8be3152dbe860099c18ea4c6d0083cd31a",
   "w": 1416,
   "h": 490
  },
  "a-bot-with-a-long-name@light": {
-  "sha": "27ae7109b0e7f348829e0c26f0917f2ec573d7f2",
+  "sha": "4039a4192d980388ea3e97a788581ecd32a80078",
   "w": 1416,
   "h": 490
  },
  "main-profile@dark": {
-  "sha": "cd5cc0bd33115dd4cae8f652d791a8b460d38c86",
+  "sha": "cfa1d84b7d4edd3baf7c5c1db2ba834c79f9cd2c",
   "w": 1416,
   "h": 559
  },
  "main-profile@light": {
-  "sha": "d27e2f5fdaf90d4b470433029f1ff2fe32efaa94",
+  "sha": "4afe6334d25563baea8b75ba290c08d5d4aa0ae6",
   "w": 1416,
   "h": 559
  },
  "one-bot-adding-from-a-command@dark": {
-  "sha": "86b6960e79c5cd45fb08a44358ac48b61f5e584d",
+  "sha": "e9bfdf9ee0cfa7cd22d936275ba972618a306b54",
   "w": 1416,
   "h": 352
  },
  "one-bot-adding-from-a-command@light": {
-  "sha": "894be2d39e849e2b01ea7f802d5f3a5bba194d93",
+  "sha": "7fb642740401c72a6d4fe79e772716e5dc694b1f",
   "w": 1416,
   "h": 352
  },
  "one-bot-its-own-list@dark": {
-  "sha": "fe0c5e8993b18248fd5ec74d8bab68de9041f145",
+  "sha": "ba106dc58c792497df0feb51d47222475dfb789b",
   "w": 1416,
   "h": 552
  },
  "one-bot-its-own-list@light": {
-  "sha": "445842a567aa1552ee0dd9684c8c9308871ce14e",
+  "sha": "73bf3a4dca08b7da7b0fe2770282c0f2ccd7ce6e",
   "w": 1416,
   "h": 552
  },
  "one-bot-none-yet@dark": {
-  "sha": "bf1cf6e4f52fe198e7a35c360800d2b5a44b7a9b",
+  "sha": "097002185644ea983a9813794ddb40d33fea8fa3",
   "w": 1416,
   "h": 496
  },
  "one-bot-none-yet@light": {
-  "sha": "ecd7c898767c7e398b63305758fe7f59925a8183",
+  "sha": "5ab104041caec81f55400a05de16c7e75b061c7b",
   "w": 1416,
   "h": 496
  },
  "one-bot-the-list-could-not-be-read@dark": {
-  "sha": "852d7826c2666655caa483294d6cb778d6e7b51c",
+  "sha": "35960d22a9381256f8cec3629a705445221199b0",
   "w": 1416,
   "h": 496
  },
  "one-bot-the-list-could-not-be-read@light": {
-  "sha": "091694d547874959e22f6b72bc038b365d1148a5",
+  "sha": "809f2681f2d1d2b9560b13f2f06b5f5976a32d2c",
   "w": 1416,
   "h": 496
  }

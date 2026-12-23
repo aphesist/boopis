@@ -1,21 +1,21 @@
 {
  "14-settings-general@dark": {
-  "sha": "edf4a2a0f9d9d8014c5b2f2cdc19b1fdf4a6e33b",
+  "sha": "b084c18778540809c8ee05c4e7166b0660b73f33",
   "w": 1440,
   "h": 900
  },
  "14-settings-general@light": {
-  "sha": "4a699fe1f97f2ac71c4c990e5be3ce3867ce5d56",
+  "sha": "ab601e852d7011c9901ffeddfd8713dd965d9c44",
   "w": 1440,
   "h": 900
  },
  "s39-settings-sessions@dark": {
-  "sha": "c9ed988b9e3845da4e7bacb69230e4e5d3e53e49",
+  "sha": "dbd83f32235b46dc4eb246db2b1e0dd5ac00948d",
   "w": 1440,
   "h": 900
  },
  "s39-settings-sessions@light": {
-  "sha": "c8a2659e8414f1759e38e1a1e2e0e6d871b9c5ce",
+  "sha": "4e4d6ff38100e2946d27099ca536ad7ce82e64a8",
   "w": 1440,
   "h": 900
  }

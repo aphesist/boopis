@@ -1,101 +1,101 @@
 {
  "an-update-is-available@dark": {
-  "sha": "d3ce44c223d343d29cfe23eeb5894c90ebd569c5",
+  "sha": "25167e8c22e978c3e9b0837d2e7ca4f0aa9864a8",
   "w": 1416,
   "h": 664
  },
  "an-update-is-available@light": {
-  "sha": "1cf5281f6f0a6fed6d566450fffb92b3a855d743",
+  "sha": "5fe1ecb22fe72c1d6700684ad54adcea20b73292",
   "w": 1416,
   "h": 664
  },
  "button-pressed@dark": {
-  "sha": "be19fe53261ca6b1e63c1090fee6ac818ddc1460",
+  "sha": "ec579aee2b2f5fd32a6147b90f73c703fbc4818f",
   "w": 1416,
   "h": 664
  },
  "button-pressed@light": {
-  "sha": "da0ec5d43a6e02bb0eedca448b9037e2e72f1760",
+  "sha": "4bfed9fd485a896997baf2d1c61e86e733e5b024",
   "w": 1416,
   "h": 664
  },
  "in-a-governed-project-the-switch-is-on@dark": {
-  "sha": "e144067c5570bf72987ce8a27d7ddb0638d03a39",
+  "sha": "2f767861b03ce7446ecca8384d3e041b03e3062b",
   "w": 1416,
   "h": 664
  },
  "in-a-governed-project-the-switch-is-on@light": {
-  "sha": "28118c7f51552a6eeccb2232f7decb32ada9327e",
+  "sha": "9756ea2250786fde0f18427c4eedba9cddefbf9d",
   "w": 1416,
   "h": 664
  },
  "in-an-ordinary-project-the-switch-is-off@dark": {
-  "sha": "49ce3d2730fb7fd90433866daa2cb7b801eba6f7",
+  "sha": "2ba2ec069afdfe0f261ec57880b9d3c6675adcfd",
   "w": 1416,
   "h": 664
  },
  "in-an-ordinary-project-the-switch-is-off@light": {
-  "sha": "da12421bfa041f80bf0a451eb8e4339c4fdb2420",
+  "sha": "519b1378dc3a272f5489e7d66ae37ad0b41c6723",
   "w": 1416,
   "h": 664
  },
  "installed@dark": {
-  "sha": "b0b3ed31c618b30fa9c045ea1db607678ad755bc",
+  "sha": "af0c8fc8b1b3e7c036b7510f6323bed7a7ff8677",
   "w": 1416,
   "h": 664
  },
  "installed@light": {
-  "sha": "6d2027713a4dc827d5ac4c63cf687ab2c050ce9a",
+  "sha": "7c7a863a131b9aebef57c2ec9e9c08bd206fa739",
   "w": 1416,
   "h": 664
  },
  "long-name@dark": {
-  "sha": "405dd5e8715119d829832097cc7a7e96ecadd7be",
+  "sha": "301c7e0d25a4b8900f676d5b25b1f9278b67a528",
   "w": 1416,
   "h": 664
  },
  "long-name@light": {
-  "sha": "4a28ead955a67052b840708410a40e5e210adf5c",
+  "sha": "d58226c2269ff82ffee5e628d75c10fa413c08ac",
   "w": 1416,
   "h": 664
  },
  "nothing-installed@dark": {
-  "sha": "63f47027f1f14d6523ce960559dcafe9ae148de5",
+  "sha": "8169c58a5319f4479c8c9463b4dd80bbfdd74426",
   "w": 1416,
   "h": 664
  },
  "nothing-installed@light": {
-  "sha": "dc039018375226b2a41e20a046fc54a2bb9e4a7f",
+  "sha": "a47a7b59e9b1d291ea9a592114939ad31de90bf2",
   "w": 1416,
   "h": 664
  },
  "remove-its-keys@dark": {
-  "sha": "862f678d6c914be2a6e5a7ac2d5e8a0ad7c34920",
+  "sha": "8f2d7a91b26bfad0c2c0ad449675a8d14b1680cc",
   "w": 1416,
   "h": 664
  },
  "remove-its-keys@light": {
-  "sha": "740326152b0b434cbf300212aac36127c5fc11aa",
+  "sha": "049dff127898821fabe08c8efb494e63a6eb53b5",
   "w": 1416,
   "h": 664
  },
  "switch-focus@dark": {
-  "sha": "0ece2dde1fc5254a0591f240c7caf7df3d6ae04d",
+  "sha": "1eeea11d309af70be9b06215c00ccb0c16b15050",
   "w": 1416,
   "h": 664
  },
  "switch-focus@light": {
-  "sha": "7cdca0f63206d8fa2b4ed30481ea2ef709821d22",
+  "sha": "81e141d5d4b9e50bb244d690c88b31f3d3e8d7b4",
   "w": 1416,
   "h": 664
  },
  "taken-down-by-its-source-banner@dark": {
-  "sha": "141e39dc2f53b458063b140ac8b6b2e3278dd42e",
+  "sha": "c7f1fa5defcca9bf63e4d6f4093853006eff4fc5",
   "w": 1416,
   "h": 664
  },
  "taken-down-by-its-source-banner@light": {
-  "sha": "753bf5a1f1a1e8c1c627a7746cf0bf30ec97d024",
+  "sha": "b51a3dc79a52194a096d14e43142c8db281c47dc",
   "w": 1416,
   "h": 664
  }

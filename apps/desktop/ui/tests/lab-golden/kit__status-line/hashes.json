@@ -1,31 +1,31 @@
 {
  "long@dark": {
-  "sha": "85dd160ca7e145d1f1675b1ba462f420becf7781",
+  "sha": "3a03994c4f33fb1f1e3ffeceaaebffe2a2eee8da",
   "w": 384,
   "h": 44
  },
  "long@light": {
-  "sha": "8bf4a1fa386a295fd000f2be20249edb8c6606ca",
+  "sha": "3d46ea2ab08de9826295a0b4e143b2bcec2cf2a1",
   "w": 384,
   "h": 44
  },
  "typical@dark": {
-  "sha": "9c615c3920d7dac74d13dcd0c89edbe5a38d83b3",
+  "sha": "db1f99ab22ab94bc1b28db13642dd29c3443e26e",
   "w": 584,
   "h": 150
  },
  "typical@light": {
-  "sha": "20c899e4e5bc97351b30205345ed706b797b4684",
+  "sha": "c5ffef636563772c9f79339941b1882cfdcecd4f",
   "w": 584,
   "h": 150
  },
  "waiting@dark": {
-  "sha": "6d17be91ebd3ce05b5c4b2008f665d5e097f9620",
+  "sha": "b82c496576cf9f16188e8932bc4e3307a0f8ecbf",
   "w": 584,
   "h": 80
  },
  "waiting@light": {
-  "sha": "b6c8c24c473dba5f7bb792979607f1795fdd64b3",
+  "sha": "e832c2768862d6bdf8f4e2e26f8101dc75658d31",
   "w": 584,
   "h": 80
  }

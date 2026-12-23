@@ -1,121 +1,121 @@
 {
  "a-blocked-task-and-long-titles@dark": {
-  "sha": "df48121f17f08ad47e18e03bfc90aeb4025a1d4b",
+  "sha": "d84d564c1e554d0e488c65842c318cc23cf5056b",
   "w": 808,
   "h": 856
  },
  "a-blocked-task-and-long-titles@light": {
-  "sha": "b4cf32cc5f6aba901daedcdef1add4e5d1941ef0",
+  "sha": "a1b34bca9d5a836fb99c8e5b23b1cb1316bd50a5",
   "w": 808,
   "h": 856
  },
  "a-long-group-name@dark": {
-  "sha": "a51f33fd47d1bb5bb7b132adf379f02a9e590c7b",
+  "sha": "b7820d13021e1eea65c6171ad3fac52a54e71c08",
   "w": 808,
   "h": 856
  },
  "a-long-group-name@light": {
-  "sha": "6e3f8337e8cc7fa30961aee4d2a1565404b8714f",
+  "sha": "ce4ad890798bfca7efd5acf824471de8136485e3",
   "w": 808,
   "h": 856
  },
  "a-task-hovered@dark": {
-  "sha": "522711a24f415302473471da4ca75eaa0b87f62c",
+  "sha": "042cc6dd0ea214a55b16e7e9cad0d0f51678c6fd",
   "w": 808,
   "h": 856
  },
  "a-task-hovered@light": {
-  "sha": "50d7be94e0de200f2fd756771e6dc3ee04100584",
+  "sha": "d69e838dc1badb6cd823919b684f382d0d70236a",
   "w": 808,
   "h": 856
  },
  "columns-and-their-tasks@dark": {
-  "sha": "66b148f0e9f86187ad01334add58c6ab9fbda5e1",
+  "sha": "2f909a23437a44ff37117e947d6a7daefac94c5c",
   "w": 808,
   "h": 856
  },
  "columns-and-their-tasks@light": {
-  "sha": "51a635ec7a7244b0abeb2134af9fe182fa237c40",
+  "sha": "7ce366ba757c126d36f86d1d3d7f468fe713688f",
   "w": 808,
   "h": 856
  },
  "forty-tasks-scrolling@dark": {
-  "sha": "405cc2e34541d82f174548e46977a377c70e7eb1",
+  "sha": "573ce5c7c9e93af2d56dc66219289299b8162a97",
   "w": 808,
   "h": 856
  },
  "forty-tasks-scrolling@light": {
-  "sha": "2224541bf431f52c8cf7cffb4411bc341bdad047",
+  "sha": "444f06529004b39fed0acedcafbf79da9bd5828a",
   "w": 808,
   "h": 856
  },
  "no-board-named-like-the-group@dark": {
-  "sha": "b12c125154e24f369f1d5e8431fa7f2319c7f38d",
+  "sha": "c93916be4adf0699c0e4bf84b6c2f57b895a1ccb",
   "w": 808,
   "h": 856
  },
  "no-board-named-like-the-group@light": {
-  "sha": "607b817578eaa7cfa604e361f8f480f66818a8f2",
+  "sha": "5007f5f637167fc4b3ec798e81189234365b25e0",
   "w": 808,
   "h": 856
  },
  "nothing-on-the-board-yet@dark": {
-  "sha": "8130f4875173ae638c363aaf3571418be7e9e800",
+  "sha": "fa8f98efe6c015d769d882839e883c3c3c3a101e",
   "w": 808,
   "h": 856
  },
  "nothing-on-the-board-yet@light": {
-  "sha": "2c7ea17dc9966b6a0079c45dafb8199c7d6bbb62",
+  "sha": "01c4d56984545d3992a10783a71f31033f9ea228",
   "w": 808,
   "h": 856
  },
  "reading-the-board@dark": {
-  "sha": "230f927861d890ceecd40877428c12fcf334aac6",
+  "sha": "0f9ee7783bb11d61e1332685f41eae8c55dfd16b",
   "w": 808,
   "h": 856
  },
  "reading-the-board@light": {
-  "sha": "b65d3b9a224cad427e55f89b63befb3fd5868557",
+  "sha": "1cb6e371ea7770410c8fc5d15d6fac5bcab79684",
   "w": 808,
   "h": 856
  },
  "the-board-could-not-be-read@dark": {
-  "sha": "41b0fe5b004ec7b1b0046e596678016fe9669d62",
+  "sha": "258e14721fdf51fcc487a49e9205dbadbcaa822e",
   "w": 808,
   "h": 856
  },
  "the-board-could-not-be-read@light": {
-  "sha": "be70403ac9b90fb02ce72fbfdbaeb89c04c8ac59",
+  "sha": "49ec88b0c50e6eb84e8a5039f58c5754367f04ec",
   "w": 808,
   "h": 856
  },
  "the-boards-could-not-be-listed@dark": {
-  "sha": "82f9e2efa1d5f37cc824c3624bcad2c0d55234fc",
+  "sha": "be11a5286bd7eeb790bb593493e769adfeabe3bd",
   "w": 808,
   "h": 856
  },
  "the-boards-could-not-be-listed@light": {
-  "sha": "a7cdbafbd8d821db9cee4b092039e5160045c941",
+  "sha": "dc5ada3f6b278ff9c3df4dda306bef3508d0a8ca",
   "w": 808,
   "h": 856
  },
  "the-engine-has-no-board@dark": {
-  "sha": "c819784bdb574ac32ac6cca2d36c2c9ccf4b347e",
+  "sha": "943f3eaff8699a0557ba9358d26d2924190f4e7c",
   "w": 808,
   "h": 856
  },
  "the-engine-has-no-board@light": {
-  "sha": "48bdab6711accd5488609ec7076342fa18ca0051",
+  "sha": "2d9ebc3955ee495a5b8c1f6bb3c2613ab870dca7",
   "w": 808,
   "h": 856
  },
  "this-build-cannot-read-boards@dark": {
-  "sha": "99de5fbb47d982a54ec140064c4ffdf1374a98fd",
+  "sha": "5b0e915b92cfd26007fccbce20185826760c4790",
   "w": 808,
   "h": 856
  },
  "this-build-cannot-read-boards@light": {
-  "sha": "0f1cdf9e74faca5b8243cd829814b00625589fa9",
+  "sha": "6c0426b03fc4f8da3a19d39ebe6c4965c0c21ad2",
   "w": 808,
   "h": 856
  }

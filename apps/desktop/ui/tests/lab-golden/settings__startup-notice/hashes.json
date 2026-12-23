@@ -1,51 +1,51 @@
 {
  "close-minimize-zoom-macos@dark": {
-  "sha": "bbb556a0a670e60d1e203429c2542bd6097122c7",
+  "sha": "f500177ec5e44c6b77079793508088cf3dadfda4",
   "w": 1440,
   "h": 900
  },
  "close-minimize-zoom-macos@light": {
-  "sha": "bbb556a0a670e60d1e203429c2542bd6097122c7",
+  "sha": "f500177ec5e44c6b77079793508088cf3dadfda4",
   "w": 1440,
   "h": 900
  },
  "close-only-a-tiling-desktop@dark": {
-  "sha": "ecfcb9649f8eab338a7941045cc5ebe73028d827",
+  "sha": "85c902810d757bb4fe8e87e598102c111f214b85",
   "w": 1440,
   "h": 900
  },
  "close-only-a-tiling-desktop@light": {
-  "sha": "ecfcb9649f8eab338a7941045cc5ebe73028d827",
+  "sha": "85c902810d757bb4fe8e87e598102c111f214b85",
   "w": 1440,
   "h": 900
  },
  "no-engine-on-this-computer@dark": {
-  "sha": "4c98ab57c7546a6ba9afcf0d0185640e4a131e68",
+  "sha": "8d890738e3a5be6b5bb2a46cb298e9f33a0b931a",
   "w": 1440,
   "h": 900
  },
  "no-engine-on-this-computer@light": {
-  "sha": "bc53823a25890b2110fd08d880d59e7e28a9d9cf",
+  "sha": "8148106f3deb529e33d371eeb88d687abef3c71c",
   "w": 1440,
   "h": 900
  },
  "the-engine-did-not-answer@dark": {
-  "sha": "496fab6eabc3260b446daa5cd0fafb44e0be78be",
+  "sha": "66afe4a587ff94887715f2638c1e084f80a07d30",
   "w": 1440,
   "h": 900
  },
  "the-engine-did-not-answer@light": {
-  "sha": "496fab6eabc3260b446daa5cd0fafb44e0be78be",
+  "sha": "66afe4a587ff94887715f2638c1e084f80a07d30",
   "w": 1440,
   "h": 900
  },
  "title-bar-close-hovered@dark": {
-  "sha": "48c4cef84859fa11947eada3bde745c3c996a3e5",
+  "sha": "9162f2eeb32805ad21094f05b27cd3e6cf947cd7",
   "w": 1440,
   "h": 900
  },
  "title-bar-close-hovered@light": {
-  "sha": "48c4cef84859fa11947eada3bde745c3c996a3e5",
+  "sha": "9162f2eeb32805ad21094f05b27cd3e6cf947cd7",
   "w": 1440,
   "h": 900
  }

@@ -1,211 +1,211 @@
 {
  "a-lead-answers-first@dark": {
-  "sha": "b62953754676fd690d2d6f261436a06f77e8c2cb",
+  "sha": "7fd9e72193432981407b6cc29a113c71a8b8bcb6",
   "w": 1152,
   "h": 856
  },
  "a-lead-answers-first@light": {
-  "sha": "d2e722286e3b410a92e36f84240a25295eef55d9",
+  "sha": "c909c4eb87ab91eb04d58efc6e359fb660ee2714",
   "w": 1152,
   "h": 856
  },
  "a-long-name@dark": {
-  "sha": "b11574f4b93cca69e892e60e5afffb90170a6b1d",
+  "sha": "8840c5c4931eea2fc606f2d1c75f97dd3c8eccae",
   "w": 1152,
   "h": 856
  },
  "a-long-name@light": {
-  "sha": "802d5f4df168ff4250edcefc4779dbe32b0987f5",
+  "sha": "96c686bd7d7666d0a24320e16c4e6187ff23e527",
   "w": 1152,
   "h": 856
  },
  "a-member-also-running-a-kanban-task@dark": {
-  "sha": "c54b3582a91ad7f50750bf0bb2ed44248d091cd2",
+  "sha": "8bc3555857ab86c341cf28345ff4add48b2109dc",
   "w": 1152,
   "h": 856
  },
  "a-member-also-running-a-kanban-task@light": {
-  "sha": "85171a1ec29685afe6f7edd33cd009bb1de75103",
+  "sha": "f009f3cef53aa63b78fda14e503d62eaab12ba4c",
   "w": 1152,
   "h": 856
  },
  "a-member-names-a-bot-that-is-not-in-the-room-the-note-and-send-to@dark": {
-  "sha": "f025333c1a739ddca77d911105be0f13da02de7c",
+  "sha": "471aaff6ae608947ccf7208aff990e7ad9a5f288",
   "w": 1152,
   "h": 856
  },
  "a-member-names-a-bot-that-is-not-in-the-room-the-note-and-send-to@light": {
-  "sha": "8fca49069c69cdfd6c992446087e1d8105e8a897",
+  "sha": "d2ac902c82f360bd325e69a8c9d06d9f5c8acb0c",
   "w": 1152,
   "h": 856
  },
  "a-mention-hovered@dark": {
-  "sha": "4a918f54c74e044c6c17c6f18d14b8e009d84f6d",
+  "sha": "a7cd041b4381415371f37a46e7d2dde0e8c7084f",
   "w": 1152,
   "h": 856
  },
  "a-mention-hovered@light": {
-  "sha": "d01b680c6db552caa03d97e76d691c925fd2f089",
+  "sha": "f12bb558362631a9cf3b2ac9b35c7612039529a6",
   "w": 1152,
   "h": 856
  },
  "a-mention-of-a-bot-that-is-not-in-the-room-the-chip-and-the-hint@dark": {
-  "sha": "a3425a3258d045d71709a0a8bcc2ba585d6d99c2",
+  "sha": "974ba7672cdf03d90496a1f9d1b353b00e51da54",
   "w": 1152,
   "h": 856
  },
  "a-mention-of-a-bot-that-is-not-in-the-room-the-chip-and-the-hint@light": {
-  "sha": "2e6dd995c5c9b5f618c038d989d118ab162a437f",
+  "sha": "f484e8f8d106b438de027cb0dbd645a39e6c524e",
   "w": 1152,
   "h": 856
  },
  "a-message-addressed-to-you@dark": {
-  "sha": "aab41622eba6224064c2c5920349bea7b488bf6a",
+  "sha": "46347e038e03527d69f60705bdf524bf0bc5c549",
   "w": 1152,
   "h": 856
  },
  "a-message-addressed-to-you@light": {
-  "sha": "dd46729a4e864011140521e4c28df095aef2230a",
+  "sha": "79dc0f92b66a5f3d3633e40421f0839ce88c1edc",
   "w": 1152,
   "h": 856
  },
  "a-message-waiting-for-a-member@dark": {
-  "sha": "debdddb3746c04f04a7c1f7dc814b8b0290c76d3",
+  "sha": "d23b0eff1b38a9f4728ddd07435c6667fbc08231",
   "w": 1152,
   "h": 856
  },
  "a-message-waiting-for-a-member@light": {
-  "sha": "2a7bd17b452c811366fadd40a1af13a86867484c",
+  "sha": "8008fff5312d54b39fb54257271eaedaeee03c76",
   "w": 1152,
   "h": 856
  },
  "a-team-across-rounds-to-lines-mentions-paths-code@dark": {
-  "sha": "7b2fd56644263e8ebdb97a66a49c983fb390a661",
+  "sha": "15a57fe03742ef2d51f0da31b64bbdc44dd2111f",
   "w": 1152,
   "h": 856
  },
  "a-team-across-rounds-to-lines-mentions-paths-code@light": {
-  "sha": "d18992818b5720521187077b43f08002bd345cb8",
+  "sha": "479dae9123d0272963f7261247b60a15d4195ffb",
   "w": 1152,
   "h": 856
  },
  "five-at-work-one-status-line@dark": {
-  "sha": "cf48e07c605f495d7de9a2799036a55ab935d175",
+  "sha": "3eca0061c50ac03ba83cb816280be7bbd2f86154",
   "w": 1152,
   "h": 856
  },
  "five-at-work-one-status-line@light": {
-  "sha": "bc0592ba841d2051e92086805caedd28658b8e5b",
+  "sha": "d461c3af5625a726511ebb2e4a65ad5fd2f0d314",
   "w": 1152,
   "h": 856
  },
  "group-chat-is-off@dark": {
-  "sha": "dc5dce586b47fbb19d62d9e24fc71a84808d07cc",
+  "sha": "fc94351cd69068d14a94c5df8dec14aac75d239f",
   "w": 1152,
   "h": 856
  },
  "group-chat-is-off@light": {
-  "sha": "1e8e39344bbb954aac287944b3ebcef32152d2b4",
+  "sha": "b31c1e8987f081e9ad00631dc7bd9911ab4f568a",
   "w": 1152,
   "h": 856
  },
  "members-in-tools-from-a-connected-server@dark": {
-  "sha": "b9b29fd454fb5228e9e9f4f04ca046b2c18867f5",
+  "sha": "b65d396c6b37c757427f6751ac8b02ded71b7bd5",
   "w": 1152,
   "h": 856
  },
  "members-in-tools-from-a-connected-server@light": {
-  "sha": "a1876fcdb409900b8d0cbb3cad3f84775cdf1f9f",
+  "sha": "47a26f53e433ecda0c9a1a81deb5da30f5f41a68",
   "w": 1152,
   "h": 856
  },
  "no-messages-yet@dark": {
-  "sha": "ead58490ceaf9613bea2229d47264bea72b6a2f0",
+  "sha": "94e9667b2194b2174bc44f5e3000a60f82c49313",
   "w": 1152,
   "h": 856
  },
  "no-messages-yet@light": {
-  "sha": "f16fc801e3e469a33f8ec3ee3e54e5adac863cb6",
+  "sha": "d193589b0b5edaccf6433c9b413ae61490f8216b",
   "w": 1152,
   "h": 856
  },
  "several-members-answered@dark": {
-  "sha": "b65ff0e91988afb317caaec371f96df0131e7f78",
+  "sha": "9cc3b164059e897d47488b7cbf0747c154f4234e",
   "w": 1152,
   "h": 856
  },
  "several-members-answered@light": {
-  "sha": "e13bef10a3cdca78b0f9343e13fff55860b5cc36",
+  "sha": "fc5757a493897de3784029ade2cfb247741794d1",
   "w": 1152,
   "h": 856
  },
  "the-composer-mentions-drawn-as-chips-an-outsider-muted-kai-left-as-text@dark": {
-  "sha": "42860d44414220d446f2549d56c23758d16c60b0",
+  "sha": "4e2f6137d5e55463fce3d36e08329c29d57ceabd",
   "w": 1152,
   "h": 856
  },
  "the-composer-mentions-drawn-as-chips-an-outsider-muted-kai-left-as-text@light": {
-  "sha": "40dd744419c1a2811118bdb7d27cfbd6ec9e221c",
+  "sha": "9e0c3c95408dd84d40e35bb0e4bb33a9f98aa82f",
   "w": 1152,
   "h": 856
  },
  "the-composer-names-the-members@dark": {
-  "sha": "372ff95c90d4718b68b3a659b1388d68ec2a7a7d",
+  "sha": "7ac40c2355b2d66139e11f6420bf85b6c3089300",
   "w": 1152,
   "h": 856
  },
  "the-composer-names-the-members@light": {
-  "sha": "8f98e8c80a21191ad103253d2576ffc0a41309fa",
+  "sha": "578bd0403b593ca2952cc48b7c185ca5920fcd9f",
   "w": 1152,
   "h": 856
  },
  "the-composer-with-a-member-option-hovered@dark": {
-  "sha": "c66d4cb8e427781441e46d50195ff49f8c338252",
+  "sha": "53ca58c0c18dc94a268ebbb05779d6176acd9622",
   "w": 1152,
   "h": 856
  },
  "the-composer-with-a-member-option-hovered@light": {
-  "sha": "f75feb80c3566f2f8f582a22b5f349929ede4c44",
+  "sha": "7411a62de747deba0f01b0d69c6da42e4014de0a",
   "w": 1152,
   "h": 856
  },
  "the-lead-hands-the-message-on@dark": {
-  "sha": "bbce3f982a3ca503481b08ccd803dc951c6e78ee",
+  "sha": "dd0c9a7d938b318ff8313289c4e249ded0f21711",
   "w": 1152,
   "h": 856
  },
  "the-lead-hands-the-message-on@light": {
-  "sha": "76954d7435cd756d29eb414e764589c4beb1520e",
+  "sha": "0b89ec89da9cace221466fa182aae6b3e259928c",
   "w": 1152,
   "h": 856
  },
  "three-members-at-work-each-in-a-tool@dark": {
-  "sha": "cf48e07c605f495d7de9a2799036a55ab935d175",
+  "sha": "3eca0061c50ac03ba83cb816280be7bbd2f86154",
   "w": 1152,
   "h": 856
  },
  "three-members-at-work-each-in-a-tool@light": {
-  "sha": "0573e09b8c9ecac54f8ccb314bba6aaa9a08067d",
+  "sha": "50d76aadfb337dbf68a3cc1e88a61b5e0cb5c66b",
   "w": 1152,
   "h": 856
  },
  "two-members-replying@dark": {
-  "sha": "09f724ab7a9a8265a26ee152f662842c60ba6f32",
+  "sha": "6f5b42dcf72f222c8b0d62c28fbdf391f0d7b9f7",
   "w": 1152,
   "h": 856
  },
  "two-members-replying@light": {
-  "sha": "1102294c9b6909097c60bf2baf3acfe969ad6925",
+  "sha": "aff1dbc68faaa589b760aa8823cb10a53c42789a",
   "w": 1152,
   "h": 856
  },
  "two-messages-waiting@dark": {
-  "sha": "54861239a18acf108b0170a8984732fa08a4d508",
+  "sha": "bba1887d07fc0c8d3edd63960e6a207cbc0e5def",
   "w": 1152,
   "h": 856
  },
  "two-messages-waiting@light": {
-  "sha": "a7dac10b399eefe49d83906ca25e6f398c5a7c76",
+  "sha": "09b632978fbf7ea6f5eb223b3e9c2de099cdbfd2",
   "w": 1152,
   "h": 856
  }

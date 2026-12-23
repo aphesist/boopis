@@ -1,11 +1,11 @@
 {
  "a-hundred-and-twenty@dark": {
-  "sha": "b6c6c1e4ee9b469748f15bad1f313a83299b5e5c",
+  "sha": "618801ce1cdc43c203b7f1981b31646d47139d42",
   "w": 1416,
   "h": 60
  },
  "a-hundred-and-twenty@light": {
-  "sha": "6148b142aee7be57bb75da4e75ed40dd4d7822fe",
+  "sha": "b89816a439bf806d0967cf39445d15dab0772727",
   "w": 1416,
   "h": 60
  },
@@ -20,62 +20,62 @@
   "h": 77
  },
  "cluster-one-left-and-none@dark": {
-  "sha": "b3fac45fa3f1ce19a83420e67f4fba17afa3dc5f",
+  "sha": "1395c8b55bc2e9b9b3ed6a94fefece8f9f2d86cd",
   "w": 1416,
   "h": 48
  },
  "cluster-one-left-and-none@light": {
-  "sha": "95e7705445cb2975139b21faf681e5736396264e",
+  "sha": "cc03b01d3e83dfbcc536253f201a76a1c5cf37eb",
   "w": 1416,
   "h": 48
  },
  "cluster-two-to-six-members@dark": {
-  "sha": "bbce713ab874073ca0a97f861f48e48be71ccbf9",
+  "sha": "a76c188125bb93f57d4836f3f292c5012e0aa862",
   "w": 1416,
   "h": 99
  },
  "cluster-two-to-six-members@light": {
-  "sha": "4909ee5621bc916c359d0813d0512ae865ee0e35",
+  "sha": "e195f047d8c898efae23f0e45c3088d69b81e65c",
   "w": 1416,
   "h": 99
  },
  "focused-with-n@dark": {
-  "sha": "f3586265dc127259e8446e505391d59bb386642e",
+  "sha": "49cc7d3108d51268560323681239e243fd02f5b2",
   "w": 1416,
   "h": 48
  },
  "focused-with-n@light": {
-  "sha": "1ff393de709e6a2dc4f1ce03ebfd852f21361a70",
+  "sha": "d2fddcadfe8a09f42b77365b67d2e80fc4647147",
   "w": 1416,
   "h": 48
  },
  "four-places-and-n@dark": {
-  "sha": "175437e2613bd0f3095f6af1acc0693fbb28d73b",
+  "sha": "4d0b4daf11bc0c13ca76d55e501bc4bed00f5072",
   "w": 1416,
   "h": 136
  },
  "four-places-and-n@light": {
-  "sha": "3e3a0c7a75851ff5e21dac7c092f79409f66c1e7",
+  "sha": "db8f40b88df5dffe93fa9af35deea1fd3d4ead99",
   "w": 1416,
   "h": 136
  },
  "long@dark": {
-  "sha": "66deffa7575a99dc1f39f00644cf08cbab1e494b",
+  "sha": "107ba0b82f6e8eb1ba95a8fcc910cd6945a69f1b",
   "w": 1416,
   "h": 48
  },
  "long@light": {
-  "sha": "d9a784b872840325ed8d43da8088e1e946a91223",
+  "sha": "eeff89b59c87fd89624054eb4e56766834b9d8be",
   "w": 1416,
   "h": 48
  },
  "on-the-dock@dark": {
-  "sha": "26e44033bed21e976fbbae16240993d87a7de930",
+  "sha": "580e990b349479e7d0753f6586a61ef2e5373e74",
   "w": 1416,
   "h": 48
  },
  "on-the-dock@light": {
-  "sha": "26e44033bed21e976fbbae16240993d87a7de930",
+  "sha": "580e990b349479e7d0753f6586a61ef2e5373e74",
   "w": 1416,
   "h": 48
  },

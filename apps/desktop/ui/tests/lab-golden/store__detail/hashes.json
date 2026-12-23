@@ -1,121 +1,121 @@
 {
  "a-connector-that-needs-a-key@dark": {
-  "sha": "593649f8ae97994fc74edb0cee8db4a38cb8d0fc",
+  "sha": "0879e7213154ca8ab7d045ea876444df2a48ff6c",
   "w": 1416,
   "h": 664
  },
  "a-connector-that-needs-a-key@light": {
-  "sha": "90f1fe8f072fcb6bc46dd96e399d4a3a34d9aba9",
+  "sha": "eb259db5d89ed1d65962eb1f3535cbd3afdb125c",
   "w": 1416,
   "h": 664
  },
  "a-hosted-connector-from-the-collection-sign-in@dark": {
-  "sha": "1320227e51226c25a059562afbac085bfa399670",
+  "sha": "c6dfe61e432be1f72d286ee19bb2c74e07d65584",
   "w": 1416,
   "h": 664
  },
  "a-hosted-connector-from-the-collection-sign-in@light": {
-  "sha": "da23f3211906806bf0594ff2128e4ed69079cde9",
+  "sha": "18e90869189e44e416bf6d91d2126ed8bd84321b",
   "w": 1416,
   "h": 664
  },
  "a-hosted-connector@dark": {
-  "sha": "d32f5313e0ee577b9de4a102589369d9be7cf6d7",
+  "sha": "6b4c5c7d2288a79ab991ee998f9c8d3b680b5476",
   "w": 1416,
   "h": 664
  },
  "a-hosted-connector@light": {
-  "sha": "376554e3484b2f99fe1f93180e929eb5366d61c8",
+  "sha": "77d5b701bea380e08127d7186f5634489bd9a6e1",
   "w": 1416,
   "h": 664
  },
  "a-recommended-connector@dark": {
-  "sha": "6fed06aea80ceb64e20fb104be8567fd12f372eb",
+  "sha": "5722c29dccfe569a005442908e76908096334103",
   "w": 1416,
   "h": 664
  },
  "a-recommended-connector@light": {
-  "sha": "b03854842cd481f16b9868b2e65567cfb77e42c4",
+  "sha": "0280c629f761fe500ed6dfe9f2dc805c5c1178ed",
   "w": 1416,
   "h": 664
  },
  "a-skill-from-the-recommended-list@dark": {
-  "sha": "6a3b97c1775630d4fcec2ea669d124959b25318c",
+  "sha": "acfed8357392fa352ccb24226570460e5874621b",
   "w": 1416,
   "h": 664
  },
  "a-skill-from-the-recommended-list@light": {
-  "sha": "b59b9dacef4fa867765eef32f644b5467e2c7e5a",
+  "sha": "859464209440dabd23ff244d62ad8b4ee944f551",
   "w": 1416,
   "h": 664
  },
  "an-engine-plugin-runs-inside-the-engine@dark": {
-  "sha": "b33db6e63a7f968de3f86621fb3df40bffd42d2b",
+  "sha": "eed5690be791ea7fd5b07b5821ecf59b927d8249",
   "w": 1416,
   "h": 664
  },
  "an-engine-plugin-runs-inside-the-engine@light": {
-  "sha": "0a4fd20bfe6e1f0b5df7ffa3a62c964e6e9e49d0",
+  "sha": "328b325f528a6d5d49f7f7a5961ad2ae5a70f6b4",
   "w": 1416,
   "h": 664
  },
  "an-item-that-is-not-there@dark": {
-  "sha": "45126e508c0193c81461347579a054d366d63d62",
+  "sha": "e3f3a4c2797dac348b275ed84f546d303ca1ac65",
   "w": 1416,
   "h": 664
  },
  "an-item-that-is-not-there@light": {
-  "sha": "baa46c3333d4c9459dad76c4d320fa29b7050baf",
+  "sha": "5ebb37724194d362586af2f7398f942323bb946d",
   "w": 1416,
   "h": 664
  },
  "installed-with-an-update@dark": {
-  "sha": "449e087f1ef40ca1bd9af2a1506a99b4c5245ef3",
+  "sha": "e41ae812a96d179dc9159c09e416eb2dcaa2bce2",
   "w": 1416,
   "h": 664
  },
  "installed-with-an-update@light": {
-  "sha": "b3f41f5ffe6962a83d639efaecb5336986a6833d",
+  "sha": "6f849ccd083e6048f8c46fd6f5888fdde19c1aa4",
   "w": 1416,
   "h": 664
  },
  "long-name@dark": {
-  "sha": "c9af50f6a0be8637fb92c9a180fda6f4a4ebd8b9",
+  "sha": "6c7ffe1d6c8c842ceffe8229be2741bc9a4c1458",
   "w": 1416,
   "h": 664
  },
  "long-name@light": {
-  "sha": "127ea1e6b4a58654f92181d22b9d30033e982603",
+  "sha": "f41117a08b1b8da0eaddd11759ff5f326f9900bf",
   "w": 1416,
   "h": 664
  },
  "not-pinned-cannot-be-installed@dark": {
-  "sha": "8fbbea8a399982e1c06cd20089c73d51f71a978b",
+  "sha": "b0a911ce13b26c791a627b7fe6d4497c69513a82",
   "w": 1416,
   "h": 664
  },
  "not-pinned-cannot-be-installed@light": {
-  "sha": "c064f6c1c87c7e9e42ebbaeea05cabdb74967198",
+  "sha": "f3a8b33e86bf2abc387d067621446f3fd62e902b",
   "w": 1416,
   "h": 664
  },
  "not-reviewed-with-undeclared-egress@dark": {
-  "sha": "2f4da0bf12bf9143c74efdecf7e59d6f597b4690",
+  "sha": "f601acd0a477c12f9a5134ef23c162fa94fd7315",
   "w": 1416,
   "h": 664
  },
  "not-reviewed-with-undeclared-egress@light": {
-  "sha": "1b684e17628da5f066bfb01c86254caa5f576591",
+  "sha": "0565055a02b51506371e1f095f1cd6ca667f3c37",
   "w": 1416,
   "h": 664
  },
  "taken-down-by-its-source@dark": {
-  "sha": "ab881ebc499cb5258b38344950e867e7b23401e1",
+  "sha": "d6231b74eb796ec33ba5ca0890553e9a66b0515f",
   "w": 1416,
   "h": 664
  },
  "taken-down-by-its-source@light": {
-  "sha": "6f2bff66b91a3795de19600acd6bfd408e2931a5",
+  "sha": "fb77879f16a0c66d9e4c6922f17f79bc024693d5",
   "w": 1416,
   "h": 664
  }
