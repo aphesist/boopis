@@ -365,3 +365,47 @@ def test_unchanged_files_named_is_capped_and_stays_inside_the_root(tmp_path: Pat
     got = unchanged_files_named(output, ws, [])
     assert len(got) == MAX_NAMED
     assert "link.py" not in unchanged_files_named("link.py", ws, [])
+
+
+def test_a_word_that_is_not_a_full_commit_id_never_reaches_git(repo: Path) -> None:
+    from boopis.ship.checkpoint import CheckpointError, diff_between, parent_of
+
+    head = git(repo, "rev-parse", "HEAD").strip()
+    for base, end in (("--output=x", head), (head, "HEAD"), (head[:12], head)):
+        with pytest.raises(CheckpointError, match="full hex id"):
+            diff_between(repo, base, end)
+    with pytest.raises(CheckpointError, match="full hex id"):
+        parent_of(repo, "HEAD")
+    assert not (repo / "x").exists()
+
+
+def test_the_repository_s_fsmonitor_does_not_run_when_the_folder_is_read(repo: Path, tmp_path: Path) -> None:
+    from boopis.ship.digest import folder_state
+
+    marker = tmp_path / "ran"
+    program = tmp_path / "monitor.sh"
+    program.write_text(f"#!/bin/sh\ntouch {marker}\n")
+    program.chmod(0o755)
+    git(repo, "config", "core.fsmonitor", str(program))
+    git(repo, "status")
+    assert marker.exists()
+    marker.unlink()
+    (repo / "a.txt").write_text("changed\n")
+    folder_state(repo)
+    assert not marker.exists()
+
+
+def test_a_toolchain_link_outside_the_scratch_is_not_made(tmp_path: Path) -> None:
+    from boopis.ship.sandboxrun import _link_caches
+
+    scratch, cache = tmp_path / "scratch", tmp_path / "cache"
+    scratch.mkdir()
+    cache.mkdir()
+    links = [
+        (str(tmp_path / "outside"), str(cache)),
+        (str(scratch / ".." / "up"), str(cache)),
+        (str(scratch / "cargo" / "in"), str(cache)),
+    ]
+    _link_caches(links, scratch)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["cache", "scratch"]
+    assert (scratch / "cargo" / "in").is_symlink()

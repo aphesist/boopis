@@ -601,6 +601,23 @@ def test_a_ship_that_touches_a_file_the_hooks_load_switches_them_off_and_asks(
     assert states() == ["untrusted"], "only an explicit trust brings them back"
 
 
+def test_a_ship_that_cannot_be_checked_against_the_hooks_withdraws_every_hook_approval(
+    make_session: MakeSession, workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from boopis.compat import rearm
+
+    rt, state, _ = make_session()
+    states = _trust_the_projects_hooks(rt, workspace, tmp_path)
+
+    def broken(*_a: Any, **_k: Any) -> Any:
+        raise OSError("the project cannot be scanned")
+
+    monkeypatch.setattr(rearm, "suspend", broken)
+    result = tool(rt, state, replace("src/a.py", "return 1", "return 2"))
+    assert result["status"] == "shipped" and any("switched off" in w for w in result["warnings"])
+    assert states() == ["untrusted"]
+
+
 def test_answering_trust_approves_the_hooks_again(make_session: MakeSession, workspace: Path, tmp_path: Path) -> None:
     from boopis.forms.tools import service
 

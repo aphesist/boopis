@@ -322,3 +322,13 @@ def test_the_chain_after_a_continuation(make: Make, workspace: Path) -> None:
         "next-1",
     ]
     assert hashlib.sha256(BIN).hexdigest()  # the bytes really are the original ones (checked above)
+
+
+def test_a_rewind_never_changes_a_protected_file(make: Make, workspace: Path) -> None:
+    rt, state, _ = make()
+    s1, _, _ = three_ships(rt, state)
+    before = tree(workspace)
+    state.project = ProjectConfig(ProjectSettings(protected=("a.txt",)), "trusted")
+    out = rewind(ship_id=s1)
+    assert out["status"] == "refused" and "protected" in out["why"] and "a.txt" in out["why"]
+    assert tree(workspace) == before
