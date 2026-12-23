@@ -8,11 +8,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..config.trust import project_id
+from ..util.log import get_logger
 from . import records
+from .errors import StoreError
 
 if TYPE_CHECKING:
     from ..session import Runtime
 
+_log = get_logger("store.policy")
 EngineEnabled = Callable[[str], bool | None]
 _OWN = frozenset(("boopis",))
 _PLUGIN_DIR_MARKERS = ("plugin.yaml", "plugin.yml", "__init__.py")
@@ -33,29 +36,52 @@ def mode_is_governed() -> bool | None:
     try:
         from ..hooks import runtime
 
-        return runtime().load_settings().value.mode == "governed"
+        rt = runtime()
     except Exception:  # noqa: BLE001 - no bound plugin context
         return None
+    return governed_by_default(rt)
+
+
+def governed_by_default(rt: Runtime) -> bool:
+    try:
+        loaded = rt.load_settings()
+    except Exception:  # noqa: BLE001 - settings that cannot be read are the stricter ones
+        _log.warning("the settings cannot be read; plugin hooks count as turned off", exc_info=True)
+        return True
+    return bool(loaded.errors) or loaded.value.mode == "governed"
 
 
 def effective(home: Path, cwd: str, *, governed: bool | None) -> dict[str, Any]:
-    entry = records.load_policy(home).get(project_id(cwd))
-    explicit = entry.get("block") if isinstance(entry, dict) and isinstance(entry.get("block"), bool) else None
     is_governed = bool(governed)
+    explicit: bool | None = None
+    switch = is_governed
+    try:
+        explicit = records.block_choice(home, project_id(cwd))
+        switch = is_governed if explicit is None else explicit
+    except records.Unreadable as exc:
+        _log.warning("the project's switch counts as on: %s", exc)
+        switch = True
     return {
         "project": os.path.realpath(cwd),
         "governed": is_governed,
         "explicit": explicit,
-        "effective": explicit if explicit is not None else is_governed,
+        "effective": switch,
     }
 
 
 def get(rt: Runtime, cwd: str) -> dict[str, Any]:
-    return effective(rt.home, cwd, governed=rt.load_settings().value.mode == "governed")
+    return effective(rt.home, cwd, governed=governed_by_default(rt))
 
 
 def set_block(rt: Runtime, cwd: str, block: bool) -> dict[str, Any]:
-    projects = records.load_policy(rt.home)
+    try:
+        projects = records.check_policy(rt.home)
+    except records.Unreadable as exc:
+        raise StoreError(
+            "hx.store.install_failed",
+            "the list of project switches cannot be read",
+            data={"layer": "plugin", "step": "check"},
+        ) from exc
     projects[project_id(cwd)] = {
         "block": block,
         "cwd": os.path.realpath(cwd),

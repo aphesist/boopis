@@ -93,6 +93,7 @@ Everything the user needs to decide, from data and never from the item's own mar
 - **Rollback** (`store_rollback`) swaps back to the kept version atomically and re-checks trust: a content hash that matches an earlier approval stays approved. The engine keeps no earlier copy of an engine plugin, so rolling one back re-installs its previous pin through the same review (the plugin's record holds it).
 - **Uninstall** (`store_uninstall`), by layer: a connector through the connector flow's remove (with its keys question: the keys stay unless the user says delete); a plugin or mod through the plugin (the install folder, the lock, the trust records); an engine plugin through the engine's remove, then the plugin's record; a hub skill through the engine's own uninstall, which is not a gateway action, so the host runs the engine CLI as the connector flow does for `mcp remove`.
 - **A kill-listed installed item** shows a banner and is switched off from the next session. Its hooks stop at once, in running sessions too.
+- **A record that cannot be read** (`removed.json`, `records.json`, `policy.json`: damaged, or a schema the plugin does not know) counts as a no: plugin hooks stop, and an install, a switch or a removal is refused and the file is left as it is. A file that is not there means nothing is recorded.
 
 ## 5.8 Governed mode
 

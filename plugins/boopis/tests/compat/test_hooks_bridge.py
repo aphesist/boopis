@@ -5,6 +5,7 @@ import os
 import sys
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -735,6 +736,95 @@ def test_a_plugin_that_is_no_longer_allowed_stops_at_the_next_event_of_a_running
     ran, _bridge = running_plugin
     withdraw(profile_home, project)
     assert not ran()
+
+
+def _damage(name: str, text: str) -> Callable[[Path], None]:
+    def write_it(home: Path) -> None:
+        path = records.store_dir(home) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.unlink(missing_ok=True)
+        if text == "folder":
+            path.mkdir()
+        else:
+            path.write_text(text)
+
+    return write_it
+
+
+BAD_TEXTS = ("{bad", "[]", '{"schema": 99, "items": {}, "removed": {}, "projects": {}}', '{"schema": 1}', "", "folder")
+
+
+@pytest.mark.parametrize("name", ["policy.json", "removed.json", "records.json"])
+@pytest.mark.parametrize("text", BAD_TEXTS)
+def test_a_store_file_that_cannot_be_read_stops_a_plugins_hook(
+    name: str, text: str, running_plugin: Any, env: Any, profile_home: Path, project: Path
+) -> None:
+    ran, _bridge = running_plugin
+    if name == "records.json":
+        records.save_removed(profile_home, {"anthropic:other": {"reason": "r", "by": "boopis"}})
+    _damage(name, text)(profile_home)
+    assert not ran(), "a running session"
+    entries = make_bridge(RecordingCtx(), env).snapshot("s2").entries
+    assert [e.state for e in entries] == ["disabled"], "a new session"
+    path = records.store_dir(profile_home) / name
+    path.rmdir() if text == "folder" else path.unlink()
+    assert ran(), "a file that is not there says nothing against the plugin"
+
+
+@pytest.mark.parametrize(
+    ("items", "removed"),
+    [
+        ({"anthropic:demo": "x"}, {"anthropic:demo": {"reason": "r"}}),
+        ({"anthropic:demo": {"slug": 3}}, {"anthropic:demo": {"reason": "r"}}),
+    ],
+)
+def test_a_taken_down_item_whose_plugin_is_not_known_stops_a_plugins_hook(
+    items: Any, removed: Any, running_plugin: Any, profile_home: Path
+) -> None:
+    ran, _bridge = running_plugin
+    records.save_items(profile_home, items)
+    records.save_removed(profile_home, removed)
+    assert not ran()
+
+
+def test_a_project_switch_that_is_neither_on_nor_off_stops_a_plugins_hook(
+    running_plugin: Any, profile_home: Path, project: Path
+) -> None:
+    from boopis.config.trust import project_id
+
+    ran, _bridge = running_plugin
+    for entry in ({"block": "yes"}, {}, "x"):
+        records.save_policy(profile_home, {project_id(project): entry})  # type: ignore[dict-item]
+        assert not ran(), entry
+    records.save_policy(profile_home, {project_id(project): {"block": False}})
+    assert ran()
+
+
+def test_settings_that_cannot_be_read_turn_plugin_hooks_off_and_no_engine_does_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from boopis import hooks
+    from boopis.config.loader import Loaded, default_settings
+    from boopis.store import policy
+
+    class Broken:
+        def __init__(self, errors: tuple[str, ...] | None) -> None:
+            self.errors = errors
+
+        def load_settings(self) -> Loaded:
+            if self.errors is None:
+                raise OSError("config.yaml cannot be read")
+            return Loaded(replace(default_settings(), mode="ungoverned"), self.errors)
+
+    for errors, governed in ((None, True), (("mode: bad",), True), ((), False)):
+        broken = Broken(errors)
+        monkeypatch.setattr(hooks, "runtime", lambda broken=broken: broken)
+        assert policy.mode_is_governed() is governed, errors
+
+    monkeypatch.undo()
+    monkeypatch.setattr("boopis.hermes_api._bound", None)
+    monkeypatch.setattr(hooks, "_runtime", None)
+    assert policy.mode_is_governed() is None
 
 
 def test_an_approval_of_one_plugin_does_not_cover_another_of_the_same_name(

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from ..util.log import get_logger
 from .data import table
 from .hooks import matcher
 from .hooks.runner import SUPPORTED_TYPES
@@ -12,6 +13,7 @@ from .model.items import Hook, Plugin
 from .scan import ScanResult
 from .trust import Trust, TrustItem, UncheckableScript, hook_item, plugin_item
 
+_log = get_logger("compat.activation")
 HookState = Literal["active", "untrusted", "denied", "unsupported", "disabled", "invalid"]
 
 
@@ -82,9 +84,14 @@ def classify(
 def plugin_allowed(plugin: TrustItem, trust: Trust) -> bool:
     from ..store import policy, records
 
+    try:
+        killed = records.killed_slugs(trust.store.home)
+    except records.Unreadable as exc:
+        _log.warning("a plugin's hooks stay off: %s", exc)
+        return False
     return (
         not policy.hooks_blocked(trust.store.home, trust.cwd)
-        and plugin.item_id not in records.killed_slugs(trust.store.home)
+        and plugin.item_id not in killed
         and trust.is_trusted(plugin)
     )
 

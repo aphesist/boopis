@@ -280,7 +280,7 @@ def confirm(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None =
     scope = args["scope"]
     if scope["level"] == "bot-project":
         _refuse_if_blocked(rt, found, cwd)
-    items = records.load_items(rt.home)
+    items = planner.installed_items(rt)
     existing = items.get(args["item_id"])
     taken = next((i for i, r in items.items() if r.get("slug") == found.slug and i != args["item_id"]), None)
     dest, _live = _dirs(rt, found.slug)
@@ -371,7 +371,7 @@ def _record_engine(rt: Runtime, args: Mapping[str, Any]) -> dict[str, Any]:
             "the engine did not report the plugin it installed",
             data={"layer": "engine", "step": "report"},
         )
-    items = records.load_items(rt.home)
+    items = planner.installed_items(rt)
     existing = items.get(args["item_id"])
     if existing and existing["receipt"]["pinned"] == pin:
         raise StoreError("hx.store.already_installed", "that is already installed", data={"item_id": args["item_id"]})
@@ -411,7 +411,7 @@ def _record_engine(rt: Runtime, args: Mapping[str, Any]) -> dict[str, Any]:
 
 def _installed(rt: Runtime, params: Mapping[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     item_id = _need_str(params, "item_id")
-    items = records.load_items(rt.home)
+    items = planner.installed_items(rt)
     entry = items.get(item_id)
     if entry is None:
         raise StoreError("hx.store.not_installed", f"{item_id} is not installed", data={"item_id": item_id})
@@ -451,7 +451,7 @@ def set_enabled(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | No
     enabled = params.get("enabled")
     if not isinstance(enabled, bool):
         raise InvalidParamsError("enabled must be true or false", data={"found": repr(enabled)})
-    if enabled and item_id in records.load_removed(rt.home):
+    if enabled and item_id in planner.removed_list(rt):
         raise StoreError(
             "hx.store.removed", f"{item_id} was taken down by its source, so it stays off", data={"item_id": item_id}
         )
@@ -636,7 +636,7 @@ def removed_set(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | No
             new[row["id"]] = {"reason": row["reason"], "by": str(row.get("by") or "boopis")}
     before = records.load_removed(rt.home)
     records.save_removed(rt.home, new)
-    items = records.load_items(rt.home)
+    items = planner.installed_items(rt)
     flagged = sorted(i for i in new if i in items)
     off = enabler or make_enabler(rt.home)
     for item_id in flagged:

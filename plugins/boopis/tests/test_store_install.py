@@ -11,7 +11,7 @@ from boopis.compat.scan import ScanEnv, scan
 from boopis.compat.trust import Trust, tree_hash
 from boopis.config.trust import TrustStore
 from boopis.session import Runtime
-from boopis.store import engine, install, records
+from boopis.store import engine, install, policy, records
 from boopis.store import plan as planner
 from boopis.store.errors import StoreError
 from store_support import (
@@ -530,3 +530,49 @@ def test_set_enabled_switches_an_engine_plugin_by_its_name(rt: Runtime, enabler:
     records.save_items(rt.home, items)
     install.set_enabled(rt, {"item_id": EID, "enabled": False}, enabler=enabler)
     assert enabler.disabled == ["scout"] and records.load_items(rt.home)[EID]["receipt"]["enabled"] is False
+
+
+@pytest.mark.parametrize("name", ["removed.json", "records.json"])
+def test_a_store_list_that_cannot_be_read_refuses_and_is_never_written_over(
+    rt: Runtime, tmp_path: Path, enabler: FakeEnabler, name: str
+) -> None:
+    project = tmp_path / "proj"
+    project.mkdir()
+    scope = {"level": "bot-project", "bot": "default", "project": str(project)}
+    install_it(rt, stage(tmp_path), enabler, scope=scope, cwd=str(project))
+    records.save_removed(rt.home, {ITEM: {"reason": "it phoned home", "by": "source"}})
+    assert hook_states(rt, project) == ["disabled"]
+    path = records.store_dir(rt.home) / name
+    path.write_text("{bad")
+    assert hook_states(rt, project) == ["disabled"]
+    calls = [lambda: install.set_enabled(rt, {"item_id": ITEM, "enabled": True}, enabler=enabler)]
+    if name == "removed.json":
+        calls.append(lambda: planner.build(rt, prepare_params(tmp_path / "s")))
+    else:
+        calls += [
+            lambda: install_it(rt, stage(tmp_path, "t"), enabler, item_id="x:other"),
+            lambda: install.removed_set(rt, {"removed": [{"id": ITEM, "reason": "r"}]}, enabler=enabler),
+        ]
+    for call in calls:
+        with pytest.raises(StoreError) as caught:
+            call()
+        assert str(caught.value).endswith("cannot be read")
+    assert path.read_text() == "{bad"
+    assert hook_states(rt, project) == ["disabled"]
+
+
+def test_a_list_of_project_switches_that_cannot_be_read_counts_as_on_and_is_never_written_over(
+    rt: Runtime, tmp_path: Path
+) -> None:
+    here, other = tmp_path / "here", tmp_path / "other"
+    here.mkdir()
+    other.mkdir()
+    policy.set_block(rt, str(here), True)
+    path = records.store_dir(rt.home) / "policy.json"
+    path.write_text("{bad")
+    assert policy.get(rt, str(here))["effective"] is True
+    with pytest.raises(StoreError):
+        policy.set_block(rt, str(other), False)
+    assert path.read_text() == "{bad"
+    path.unlink()
+    assert policy.get(rt, str(here))["explicit"] is None

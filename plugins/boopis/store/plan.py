@@ -423,6 +423,24 @@ def assemble(rt: Runtime, found: Found, *, tree: str, switch: bool | None, scope
     return plan
 
 
+def _unreadable(what: str) -> StoreError:
+    return StoreError("hx.store.install_failed", f"{what} cannot be read", data={"layer": "plugin", "step": "check"})
+
+
+def removed_list(rt: Runtime) -> dict[str, dict[str, str]]:
+    try:
+        return records.check_removed(rt.home)
+    except records.Unreadable as exc:
+        raise _unreadable("the list of taken-down items") from exc
+
+
+def installed_items(rt: Runtime) -> dict[str, dict[str, Any]]:
+    try:
+        return records.check_items(rt.home)
+    except records.Unreadable as exc:
+        raise _unreadable("the list of installed items") from exc
+
+
 def build(rt: Runtime, params: Mapping[str, Any]) -> tuple[dict[str, Any], Found | None]:
     kind, item_id = params.get("kind"), params.get("item_id")
     if kind not in analyse.KINDS or not isinstance(item_id, str) or not item_id:
@@ -430,7 +448,7 @@ def build(rt: Runtime, params: Mapping[str, Any]) -> tuple[dict[str, Any], Found
     raw_cwd = params.get("cwd")
     cwd = raw_cwd if isinstance(raw_cwd, str) and raw_cwd else ""
     pin = pins.check_pin(params.get("pinned"), kind=kind)
-    gone = records.load_removed(rt.home).get(item_id)
+    gone = removed_list(rt).get(item_id)
     if gone:
         raise StoreError("hx.store.removed", f"{item_id} was taken down: {gone.get('reason', '')}", data=dict(gone))
     switch = policy.get(rt, cwd)["effective"] if cwd else None

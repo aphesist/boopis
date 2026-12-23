@@ -12,23 +12,35 @@ SCHEMA = 1
 _log = get_logger("store.records")
 
 
+class Unreadable(Exception):
+    pass
+
+
 def store_dir(home: Path) -> Path:
     return home / "boopis" / "store"
 
 
-def _read(path: Path, key: str) -> dict[str, Any]:
+def _read_strict(path: Path, key: str) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
-    except (OSError, ValueError):
-        _log.warning("store file unreadable; treated as empty: %s", path)
-        return {}
+    except (OSError, ValueError) as exc:
+        raise Unreadable(f"{path} cannot be read") from exc
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:
-        _log.warning("store file has an unknown schema; treated as empty: %s", path)
-        return {}
+        raise Unreadable(f"{path} has an unknown schema")
     value = cast("dict[str, Any]", data).get(key)
-    return cast("dict[str, Any]", value) if isinstance(value, dict) else {}
+    if not isinstance(value, dict):
+        raise Unreadable(f"{path} has no {key}")
+    return cast("dict[str, Any]", value)
+
+
+def _read(path: Path, key: str) -> dict[str, Any]:
+    try:
+        return _read_strict(path, key)
+    except Unreadable as exc:
+        _log.warning("store file treated as empty: %s", exc)
+        return {}
 
 
 def _write(path: Path, key: str, value: dict[str, Any]) -> None:
@@ -50,6 +62,10 @@ def load_items(home: Path) -> dict[str, dict[str, Any]]:
     return cast("dict[str, dict[str, Any]]", _read(store_dir(home) / "records.json", "items"))
 
 
+def check_items(home: Path) -> dict[str, dict[str, Any]]:
+    return cast("dict[str, dict[str, Any]]", _read_strict(store_dir(home) / "records.json", "items"))
+
+
 def save_items(home: Path, items: dict[str, dict[str, Any]]) -> None:
     _write(store_dir(home) / "records.json", "items", items)
 
@@ -58,19 +74,42 @@ def load_removed(home: Path) -> dict[str, dict[str, str]]:
     return cast("dict[str, dict[str, str]]", _read(store_dir(home) / "removed.json", "removed"))
 
 
+def check_removed(home: Path) -> dict[str, dict[str, str]]:
+    return cast("dict[str, dict[str, str]]", _read_strict(store_dir(home) / "removed.json", "removed"))
+
+
 def save_removed(home: Path, removed: dict[str, dict[str, str]]) -> None:
     _write(store_dir(home) / "removed.json", "removed", removed)
 
 
 def killed_slugs(home: Path) -> frozenset[str]:
-    gone = load_removed(home)
-    return frozenset(
-        str(rec.get("slug")) for item_id, rec in load_items(home).items() if item_id in gone and rec.get("slug")
-    )
+    gone = check_removed(home)
+    if not gone:
+        return frozenset()
+    slugs: set[str] = set()
+    items: dict[str, Any] = {**check_items(home)}
+    for item_id, rec in items.items():
+        if item_id in gone:
+            slug = cast("Any", rec).get("slug") if isinstance(rec, dict) else None
+            if not isinstance(slug, str) or not slug:
+                raise Unreadable(f"records.json does not name the plugin of {item_id}")
+            slugs.add(slug)
+    return frozenset(slugs)
 
 
-def load_policy(home: Path) -> dict[str, dict[str, Any]]:
-    return cast("dict[str, dict[str, Any]]", _read(store_dir(home) / "policy.json", "projects"))
+def block_choice(home: Path, project: str) -> bool | None:
+    projects: dict[str, Any] = {**check_policy(home)}
+    if project not in projects:
+        return None
+    entry = projects[project]
+    choice = cast("dict[str, Any]", entry).get("block") if isinstance(entry, dict) else None
+    if not isinstance(choice, bool):
+        raise Unreadable("policy.json has no answer for a project it lists")
+    return choice
+
+
+def check_policy(home: Path) -> dict[str, dict[str, Any]]:
+    return cast("dict[str, dict[str, Any]]", _read_strict(store_dir(home) / "policy.json", "projects"))
 
 
 def save_policy(home: Path, projects: dict[str, dict[str, Any]]) -> None:
