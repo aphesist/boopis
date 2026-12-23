@@ -6,7 +6,7 @@ import { askRow } from './ask';
 import { botState, copyText as copyToClipboard, keepPlace, kit, lookOf, markdown, modelMark, orbHtml, repaintLook, scrollClass } from '@boopis/ui';
 import { bubbleOf, placeActs, recolour, turnActs, turnBody, turnEntry } from './turn';
 import type { AskAnswer, MarkdownCtx } from '@boopis/ui';
-import { data } from '../../data';
+import { BOOPIS_ID, data } from '../../data';
 import type { ApprovalMessage, Bot, BotsEvent, ThreadMessage } from '../../data';
 import { bot, initModel, S, thread } from './model';
 import { morphEl } from '../../core/morph';
@@ -25,7 +25,7 @@ import { composeTools, later, mentionChips, micUnavailable, voiceNeedsSetup } fr
 import { followEngine } from '../chat/engine';
 import { outsideDescription, outsideRoomMark } from './outside';
 import { mountHeld } from './held'; import { reading, readingLine, readLatest, wireHistory } from './history';
-import { boopisAwaited, botsAsking, botsPartShown, botsThreadKept, botsTyped, mountBotsPart } from '../onboarding/bots';
+import { boopisAwaited, botsAsking, botsPartAfter, botsPartAt, botsPartShown, botsThreadKept, botsTyped, mountBotsPart } from '../onboarding/bots';
 import { provideDetails } from '../../core/registry';
 import { mentionCtx, resolvePaths, wireRefs } from '../chat/refs';
 
@@ -138,7 +138,7 @@ export function refreshPresence(): void {
 
 /* ───────── thread ───────── */
 /** the bot whose thread the log shows now; a thread drawn again is never redrawn just for being chosen again (its orbs stay) */
-let RENDERED: string | null = null, PART = false, DRAWS = 0;   /* PART: the first run's part was drawn in it; DRAWS: threads drawn */
+let RENDERED: string | null = null, PART = false, DRAWS = 0, OLDER = 0;   /* PART: the first run's part was drawn in it; DRAWS: threads drawn */
 /** the ledger moved (hx:onboarding), or `run` starts the part over: the open chat is drawn again only where what it shows changed */
 export function syncFirstRun(run?: () => void): void { const n = DRAWS, b = (run?.(), bot(S.sel)); if (b && S.view === 'bot' && RENDERED === b.id && DRAWS === n && (run || botsPartShown(b) !== PART)) { RENDERED = null; openBot(b.id); } else if (b && S.view === 'bot') paintComposer(b); }   /* met (O-X04): the live composer */
 function renderThread(b: Bot, opened = false): void {
@@ -165,10 +165,12 @@ function drawThread(b: Bot): void {
   } else
   /* the first run's part in the boopis bot's chat (onboarding/bots.ts): its exchanges kept, each added at the thread's end, then the chat */
   if (botsPartShown(b) || botsThreadKept(b)) {
-    const box = el('div', { class: 'hx-ob' }); placeInLog(box);
+    const box = el('div', { class: 'hx-ob' }), first = botsPartAt(msgs.length - OLDER);
     let prev: ThreadMessage | null = null, entry: HTMLElement | null = null; for (const m of msgs) { entry = renderMsg(b, m, prev, entry); prev = m; }
-    const at = (k?: number): Node | null => {   /* an exchange drawn again stands after the `k` messages said before it */ const m = k === undefined ? undefined : msgs[k], n = m && NODE.get(m.id), e = n?.closest<HTMLElement>('[data-hx-turn]') ?? n; return !m || !e?.isConnected ? null : ENTRY.get(e)?.msgs[0]?.id === m.id || !ENTRY.has(e) ? e : e.nextSibling; };
-    mountBotsPart(box, { ask: () => { paintComposer(b); S.composer?.focus(); }, redraw: () => { RENDERED = null; openBot(b.id); }, place: (n, k) => { const x = at(k); if (x) x.parentNode?.insertBefore(n, x); else placeInLog(n); }, count: () => thread(b.id).filter((m) => !blank(m)).length });
+    const at = (k?: number): Node | null => {   /* an exchange drawn again stands after the `k` messages said before it */ const m = k === undefined ? undefined : msgs[k + OLDER], n = m && NODE.get(m.id), e = n?.closest<HTMLElement>('[data-hx-turn]') ?? n; return !m || !e?.isConnected ? null : ENTRY.get(e)?.msgs[0]?.id === m.id || !ENTRY.has(e) ? e : e.nextSibling; };
+    const put = (n: HTMLElement, k?: number): void => { const x = at(k); if (x) x.parentNode?.insertBefore(n, x); else placeInLog(n); };
+    put(box, first);
+    mountBotsPart(box, { ask: () => { paintComposer(b); S.composer?.focus(); }, redraw: () => { RENDERED = null; openBot(b.id); }, place: put, count: () => thread(b.id).filter((m) => !blank(m)).length - OLDER });
   } else if (!msgs.length && reading(b.id)) placeInLog(readingLine(b)); else if (!msgs.length) {   /* while its conversation is read, never the empty state */
     /* EmptyState: one line where the conversation would be (why it cannot be messaged, when it cannot); the bot's own ideas as answer
        chips (the AskCard's) to start from. A live bot's earlier sessions are in its details, under Library (no board draws an empty
@@ -253,6 +255,12 @@ function renderMsg(b: Bot, m: ThreadMessage, prev: ThreadMessage | null, prevEnt
 }
 /** a reply that has begun and has no words yet: no bubble stands for it, the status line says the bot is at work (QA D7: an empty capsule) */
 const blank = (m: ThreadMessage): boolean => m.kind === 'text' && m.who !== 'you' && !m.text.trim();
+function movePart(was: readonly ThreadMessage[], now: readonly ThreadMessage[]): void {
+  const n = now.length - was.length, first = reading(BOOPIS_ID);
+  if (n < 0 || was.some((m, i) => now[n + i]?.id !== m.id)) { OLDER = 0; return; }
+  const read = now.slice(0, n).filter((m) => !blank(m)).length;
+  if (first) botsPartAfter(read); else if (was.length) OLDER += read;
+}
 function appendMsg(id: string, m: ThreadMessage, streaming: boolean): void {
   const list = thread(id), prev = list[list.length - 1] ?? null;
   list.push(m);
@@ -628,6 +636,7 @@ export function onBotsEvent(ev: BotsEvent, handlers: { announce: () => void }): 
       break;
     }
     case 'thread': {
+      if (ev.botId === BOOPIS_ID) movePart(thread(ev.botId), ev.messages);
       S.threads[ev.botId] = [...ev.messages];
       const b = bot(ev.botId);
       if (b && ev.botId === S.sel && S.view === 'bot' && S.log) { S.log.removeAttribute('aria-busy'); renderThread(b); paintNewSession(); }

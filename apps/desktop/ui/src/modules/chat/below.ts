@@ -4,7 +4,7 @@ import { fromEnd, seen } from './follow-end';
 import type { FollowEnd } from './follow-end';
 import { revealClear } from './follow-zone';
 
-const WAITS = '[data-kit~="AskCard"][data-state="needs"], hx-card[data-kind="form"]';
+const WAITS = '[data-kit~="AskCard"][data-state="needs"], hx-card[data-kind="form"], .hx-ob:not([data-past]) > [data-ob]:not([data-ob="connector"])', PLACED = 700;
 export const WAITING = 'Waiting for you', NEWS = 'New messages';
 
 export interface Below {
@@ -49,15 +49,23 @@ export function belowPointer(o: BelowOpts): Below {
     if (next && mark !== next) mark?.replaceWith(next);
     if (!text && had) o.then();
   };
-  let asked = false;
+  let asked = false, since = 0, again: ReturnType<typeof setTimeout> | null = null;
+  const placed = (): boolean => {
+    const now = performance.now();
+    if (!since) since = now;
+    if (now - since >= PLACED) return true;
+    again ??= setTimeout(() => { again = null; sync(); }, PLACED);
+    return false;
+  };
   const sync = (): void => {
     if (asked) return;
     asked = true;
     read(() => {
       asked = false;
       if (o.away?.() || (o.scroll.clientHeight && !seen(o.scroll))) return;
-      const quiet = !!o.held?.() || !o.scroll.clientHeight, end = o.end().following() || fromEnd(o.scroll) <= 2;
-      const next = quiet ? null : waitingOut(o.scroll);
+      const end = o.end().following() || fromEnd(o.scroll) <= 2, found = o.scroll.clientHeight ? waitingOut(o.scroll) : null;
+      if (!found) since = 0;
+      const next = found && (!o.held?.() || out || placed()) ? found : null;
       write(() => { out = next; if (end) { if (label !== null) label = null; o.reached?.(); } show(); });
     });
   };

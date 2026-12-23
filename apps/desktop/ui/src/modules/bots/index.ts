@@ -104,7 +104,7 @@ function subscribeGroups(): () => void {
 }
 function wireBus(): void {
   on('hx:new-group', () => openNewGroup());
-  on('hx:bot-select', (d) => { if (d.from && String(d.from).startsWith('bots')) return; if (d.id && bot(d.id)) openBot(d.id); });
+  on('hx:bot-select', (d) => { if (d.from && String(d.from).startsWith('bots')) return; const id = d.id; if (!id || !bot(id)) return; if (d.from === 'first-run') syncFirstRun(() => { openBot(id); }); else openBot(id); });
   on('hx:new-bot', () => openNew());
   /* the first run's hand-off (board O-H01): the Bots tab opens on the boopis bot, whose chat takes it from there */
   on('hx:onboarding-bots', () => { syncFirstRun(() => { startBotsPart('handoff'); }); });

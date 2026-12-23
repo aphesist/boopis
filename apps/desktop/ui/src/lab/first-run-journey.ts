@@ -1,11 +1,12 @@
 /* The first run as one journey (e2e builds only, `?firstrun=journey`): the app's mock over the lab's first-run host, so the Sessions
    part starts with no folder and asks for none, and the hand-off has a boopis bot's part to start (O-H01, O-B01). */
-import type { DataProvider } from '../data/provider';
+import type { BotsEvent, DataProvider } from '../data/provider';
 import { store } from '../data/store';
 import type { LaunchSettings } from '../data/session-s0';
 import type { PlacesSource } from '../data/places';
 import { boardFirstRunBots } from './board-fixtures';
-import type { PlanProgress, TeamPlan, TeamPlansSource } from '../data/types';
+import { BOOPIS_ID } from '../data/types';
+import type { PlanProgress, TeamPlan, TeamPlansSource, ThreadMessage } from '../data/types';
 
 /* the build as a host runs it, for the journey: each action making, then made, a step apart, told as the host's progress events; with
    `?build=fail` the first build fails (every bot not made, the host's report) and the hold to try again builds them */
@@ -34,6 +35,29 @@ function hostBuild(plans: TeamPlansSource, fail: boolean): TeamPlansSource {
   };
 }
 
+function boopisTalks(bots: DataProvider['bots']): DataProvider['bots'] {
+  const told = new Set<(e: BotsEvent) => void>(), tell = (e: BotsEvent): void => { for (const f of told) f(e); };
+  let said: ThreadMessage[] = [], n = 0, pages = 1;
+  const message = (who: string, text: string): ThreadMessage => ({ kind: 'text', id: 'jm' + String(++n), who, t: '', text });
+  return {
+    ...bots,
+    subscribe: (fn) => { told.add(fn); const off = bots.subscribe(fn); return () => { told.delete(fn); off(); }; },
+    send: (id, text, via) => {
+      if (id !== BOOPIS_ID) { bots.send(id, text, via); return; }
+      for (const m of [message('you', text), message(BOOPIS_ID, 'I would start with the tests, then the names.')]) { said.push(m); tell({ type: 'message', botId: id, message: m, streaming: false }); }
+    },
+    sessions: {
+      open: () => Promise.resolve(), fresh: () => undefined, current: () => null,
+      older: (id) => {
+        if (id !== BOOPIS_ID || !said.length || pages-- <= 0) return Promise.resolve(false);
+        said = [...Array.from({ length: 12 }, (_, i) => message(i % 2 ? BOOPIS_ID : 'you', 'Earlier ' + String(i))), ...said];
+        tell({ type: 'thread', botId: id, messages: [...said] });
+        return Promise.resolve(true);
+      }
+    }
+  };
+}
+
 export function journeyProvider(p: DataProvider): DataProvider {
   const base = boardFirstRunBots(false)(p), c = base.sessionControls;
   if (!c) return base;
@@ -42,9 +66,9 @@ export function journeyProvider(p: DataProvider): DataProvider {
   const launch = store<LaunchSettings>({ ...c.launch.get(), folder: kept });
   const fail = new URLSearchParams(location.search).get('build') === 'fail';
   return {
-    ...base, ...(base.teamPlans ? { teamPlans: hostBuild(base.teamPlans, fail) } : {}), sessions: { ...base.sessions, list: store([]), archived: store([]) },
+    ...base, ...(base.teamPlans ? { teamPlans: hostBuild(base.teamPlans, fail) } : {}), sessions: { ...base.sessions, list: store([]), archived: store([]) }, bots: boopisTalks(base.bots),
     /* where bots work as the desktop has it since 11 December (the three places as equals, stories 8a on): nothing is set up yet */
-    places: { list: store([]), refresh: () => Promise.resolve() } as unknown as PlacesSource,
+    places: { list: store([]), refresh: () => Promise.resolve(), lend: () => Promise.reject(new Error('not in the journey')) } as unknown as PlacesSource,
     sessionControls: { ...c, launch, setLaunch: (patch) => { launch.set({ ...launch.get(), ...patch }); try { if (patch.folder) localStorage.setItem(KEY, patch.folder); } catch { /* blocked */ } return null; }, pickFolder: () => Promise.resolve('/home/you/projects/boopis') }
   };
 }

@@ -26,7 +26,7 @@ export { botsClock, type BotsStep };
 export { botsAsking, firstRunPlan } from './chat-state';
 /** start the bot's part over from its greeting (Settings › General's "Start", the hand-off) */
 export function restartBots(step: BotsStep = 'greet'): void {
-  drawn = null;
+  drawn = null; restored = false;
   Object.assign(S, { step, you: '', goals: [], name: null, plan: null, built: '', made: [], building: false, kind: null, error: '', asking: 0, proposing: null, later: false, resume: null, past: [], naming: false, placeId: null, waitPlace: null, seen: 0, note: '', conn: { state: 'idle', why: '' }, unfinished: [], changing: false, removing: false });
   saveStep(null, { goals: [], name: null, plan: null, planHash: null });   /* the plan and the name are asked again: the receipt keeps only the model */
   savePast();
@@ -61,13 +61,14 @@ export const boopisOrb = (size: number, state = 'idle'): string => kit.html.avat
 const takeUp = (): void => { if (ledger().bots === 'later') writeLedger({ bots: 'todo' }); };
 let laterHere = false, greeted = false;
 /** the exchange that has arrived (its place in the thread and its step): the chat opened again shows it as it stands, never arriving again */
-let drawn: string | null = null;
+let drawn: string | null = null, restored = false;
 const keyNow = (): string => String(S.past.length) + ':' + S.step;
 /** the thread kept in the record, where this launch has none yet: the chat opened again goes on where it stood, nothing played again */
 function restore(): boolean {
   if (S.past.length || S.resume || S.back) return false;
   const kept = savedPast();
   if (!kept.length) return false;
+  restored = true;
   const k = savedBeside(); S.past = kept; S.placeId = k.placeId; S.waitPlace = k.waitPlace; S.seen = k.seen; S.conn = k.conn;
   if (ledger().bots === 'done') return true;
   const a = savedAnswers(), at = stoppedAt() ?? 'greet';
@@ -76,6 +77,17 @@ function restore(): boolean {
   S.step = at; if (at === 'built' && a.planHash) S.plan = a.planHash;
   resumeAsked = true;
   return true;
+}
+export function botsPartAt(said: number): number {
+  const past = S.past.length ? S.past : savedPast();
+  if (past.length) return past[0]?.seen ?? 0;
+  if (drawn === null) S.seen = said;
+  return S.seen;
+}
+export function botsPartAfter(read: number): void {
+  if (restored || drawn === null) return;
+  S.seen += read; S.past = S.past.map((p) => ({ ...p, seen: (p.seen ?? 0) + read }));
+  savePast();
 }
 /** draw the bot's part into `box` (its chat's log) and answer what the person picks; `redraw` draws the chat again; `place` puts an
     exchange added later at the thread's end (after anything said in the chat meanwhile), else it goes into `box` */
@@ -392,7 +404,7 @@ function finish(): void { writeLedger({ bots: 'done' }); saveStep(null); }
 export function startBotsPart(from: 'person' | 'handoff' = 'person'): void {
   if (!data().onboarding) return;
   greeted = from === 'handoff';
-  if (from === 'person' && ledger().bots !== 'todo') writeLedger({ bots: 'todo' });
   restartBots();
+  if (from === 'person' && ledger().bots !== 'todo') writeLedger({ bots: 'todo' });
   emit('hx:bot-select', { id: 'boopis', from: 'first-run' });
 }
