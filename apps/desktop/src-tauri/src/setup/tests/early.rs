@@ -232,3 +232,59 @@ async fn an_openai_key_is_in_the_engine_before_its_models_are_asked_for() {
     assert!(!s.receipt.unwrap().lines.join("\n").contains("lists no"));
     assert_eq!(restarts(&r), 1);
 }
+
+#[tokio::test]
+async fn a_provider_chosen_again_ends_no_work_when_the_engine_has_its_key() {
+    let r = ahead(json!({}));
+    asked(&r).await;
+    started(&r).await;
+    *r.fake.chatgpt_models.lock().unwrap() = vec!["gpt-6.2-astra".into()];
+    let form = pick(&r, "openai-key").await.form.unwrap();
+    let key = answer(&form.form_id, json!({}), json!({"value": KEY}));
+    assert!(r.setup().advance(Some(key)).await.unwrap().done);
+    let (once, sets) = (restarts(&r), r.fake.sets.lock().unwrap().len());
+
+    let again = async |token: &str| {
+        *r.fake.vouched.lock().unwrap() = None;
+        r.store
+            .set("boopis.connector.github", "token", token)
+            .unwrap();
+        r.setup().reopen_models().unwrap();
+        r.setup().advance(None).await.unwrap();
+        assert!(pick(&r, "openai-key").await.done);
+    };
+    again("a").await;
+    assert_eq!(
+        restarts(&r),
+        once,
+        "another secret changed; this provider's did not"
+    );
+    assert_eq!(r.fake.sets.lock().unwrap().len(), sets);
+
+    *r.fake.launched.lock().unwrap() = None;
+    r.store
+        .set("boopis.provider.openai-api", "api_key", "another")
+        .unwrap();
+    again("b").await;
+    assert_eq!(restarts(&r), once, "when the engine started is not known");
+}
+
+#[tokio::test]
+async fn a_provider_whose_key_changed_since_the_engine_started_is_given_a_new_engine() {
+    let r = ahead(json!({}));
+    asked(&r).await;
+    started(&r).await;
+    *r.fake.chatgpt_models.lock().unwrap() = vec!["gpt-6.2-astra".into()];
+    let form = pick(&r, "openai-key").await.form.unwrap();
+    let key = answer(&form.form_id, json!({}), json!({"value": KEY}));
+    assert!(r.setup().advance(Some(key)).await.unwrap().done);
+    let once = restarts(&r);
+    *r.fake.vouched.lock().unwrap() = None;
+    r.store
+        .set("boopis.provider.openai-api", "api_key", "another")
+        .unwrap();
+    r.setup().reopen_models().unwrap();
+    r.setup().advance(None).await.unwrap();
+    assert!(pick(&r, "openai-key").await.done);
+    assert_eq!(restarts(&r), once + 1);
+}

@@ -7,11 +7,14 @@ use serde_json::Value;
 
 use super::early::READ_WHEN_USED;
 use super::ops::{HermesOps, PluginEntry, Stop};
+use super::providers::CHATGPT_PROVIDER;
+use super::xai_ways::SIGNIN_PROVIDER;
 use super::{Run, Setup, State};
 use crate::error::Result;
 use crate::free_tier::FreeTier;
 use crate::hermes::GatewayOwner;
 use crate::secrets::SecretStore;
+use crate::secrets::refs::SecretRef;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Taken {
@@ -44,6 +47,16 @@ pub(crate) async fn vouch(ops: &dyn HermesOps, taken: Option<Taken>) {
     if let Some(taken) = taken {
         ops.vouch(taken.print, taken.at).await;
     }
+}
+
+fn service_of(provider: &str) -> String {
+    let scope = match provider {
+        CHATGPT_PROVIDER => crate::chatgpt::SCOPE.to_owned(),
+        SIGNIN_PROVIDER => crate::xai::SCOPE.to_owned(),
+        _ => return SecretRef::provider_key(provider).service(),
+    };
+    let name = String::new();
+    SecretRef { scope, name }.service()
 }
 
 pub(super) struct Watched<'a> {
@@ -87,17 +100,17 @@ impl<'a> Watched<'a> {
         }
     }
 
-    async fn engine_that_has_every_key(&self) -> Result<()> {
+    async fn engine_that_has_the_key_of(&self, provider: &str) -> Result<()> {
         let secrets = self.setup.secrets.as_ref();
         let taken = taken_at_start(self.ops(), secrets);
-        let Some(now) = taken else {
+        if taken.is_none() {
             return Ok(());
-        };
+        }
+        let changed = secrets.changed_at(&service_of(provider));
         let lacks = self.taken_at_start.load(Ordering::SeqCst)
-            || match self.ops().vouches().await {
-                Some(print) => print != now.print,
-                None => secrets.changes() != Some(0),
-            };
+            || changed
+                .zip(self.ops().launched().await)
+                .is_some_and(|(changed, launched)| changed >= launched);
         if self.ops().gateway_owner().await == GatewayOwner::Nobody {
             self.ops().start_gateway().await?;
         } else if lacks {
@@ -171,11 +184,11 @@ impl HermesOps for Watched<'_> {
         self.ops().free_tier_provision().await
     }
     async fn free_models(&self, provider: &str) -> Result<Vec<String>> {
-        self.engine_that_has_every_key().await?;
+        self.engine_that_has_the_key_of(provider).await?;
         self.ops().free_models(provider).await
     }
     async fn provider_models(&self, provider: &str) -> Result<Vec<String>> {
-        self.engine_that_has_every_key().await?;
+        self.engine_that_has_the_key_of(provider).await?;
         self.ops().provider_models(provider).await
     }
 }
