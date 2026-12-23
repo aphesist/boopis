@@ -1,8 +1,8 @@
 //! The connector flow against a real, unmodified Hermes: a stdio test MCP server is added, tested, switched off and on, and
 //! removed through the same engine the app uses (`mcp.servers.*` on a real gateway, and Hermes's CLI). A second test adds
 //! one that needs a key: the key goes to the keychain (a map here), the host's secret channel serves it to the gateway the
-//! engine restarts, and the server only starts when the key reached it. Skips cleanly unless `HX_E2E_HERMES_ENV` names the
-//! spike install and `python3` runs. Never runs an installer; the gateway it starts is stopped when the test ends.
+//! engine restarts, and the server only starts when the key reached it. Skips cleanly unless `HX_E2E_RUNTIME` names an
+//! unpacked runtime and `python3` runs. Never runs an installer; the gateway it starts is stopped when the test ends.
 
 #![allow(
     clippy::expect_used,
@@ -99,28 +99,6 @@ fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
-/// Every `bin` directory of the spike that has a `hermes` launcher. Which install a launcher actually runs is Hermes's choice
-/// (its bootstrap puts the active install's packages on the path), so the rig tries them until one has the `mcp` SDK.
-fn hermes_bins(spike: &Path) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    let Ok(installs) = std::fs::read_dir(spike.join("hermes-home/installs")) else {
-        return out;
-    };
-    for install in installs.flatten() {
-        let Ok(envs) = std::fs::read_dir(install.path().join("environments")) else {
-            continue;
-        };
-        for env in envs.flatten() {
-            let bin = env.path().join("venv/bin");
-            if bin.join("hermes").is_file() {
-                out.push(bin);
-            }
-        }
-    }
-    out.sort();
-    out
-}
-
 fn walk(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Ok(rd) = std::fs::read_dir(dir) {
@@ -162,7 +140,7 @@ struct Rig {
 }
 
 async fn rig() -> Option<Rig> {
-    let spike = PathBuf::from(std::env::var_os("HX_E2E_HERMES_ENV")?);
+    let bin = PathBuf::from(std::env::var_os("HX_E2E_RUNTIME")?).join("bin");
     let _ = tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .with_test_writer()
@@ -176,11 +154,6 @@ async fn rig() -> Option<Rig> {
     for d in [&home, &hermes_home] {
         std::fs::create_dir_all(d).unwrap();
     }
-    std::os::unix::fs::symlink(
-        spike.join("hermes-home/installs"),
-        hermes_home.join("installs"),
-    )
-    .unwrap();
     std::fs::write(
         hermes_home.join("config.yaml"),
         r#"{"updates": {"check": false}, "model_catalog": {"enabled": false}}"#,
@@ -190,39 +163,7 @@ async fn rig() -> Option<Rig> {
         ("HOME".into(), home.display().to_string()),
         ("NO_PROXY".into(), "127.0.0.1,localhost,::1".into()),
         ("no_proxy".into(), "127.0.0.1,localhost,::1".into()),
-        (
-            "HERMES_RUNTIME_DIR".into(),
-            spike.join("runtime").display().to_string(),
-        ),
-        (
-            "UV_PYTHON_INSTALL_DIR".into(),
-            spike.join("uv-python").display().to_string(),
-        ),
-        (
-            "UV_CACHE_DIR".into(),
-            spike.join("uv-cache").display().to_string(),
-        ),
     ];
-    // Hermes's MCP client needs the `mcp` Python SDK. The shipped runtime carries it (its default extras are
-    // `anthropic,mcp,uvloop`); a spike install made without that extra does not, and then these tests skip
-    // (`uv pip install --python <venv>/bin/python mcp==2.3.0`, the version Hermes's lock pins, into the install the launcher runs).
-    let has_mcp = |bin: &Path| {
-        Command::new(bin.join("python"))
-            .args(["-c", "import hermes_bootstrap, importlib.util, sys; sys.exit(0 if importlib.util.find_spec('mcp') else 1)"])
-            .env("HERMES_HOME", &hermes_home)
-            .envs(child_env.iter().map(|(k, v)| (k, v)))
-            .current_dir(&home)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|s| s.success())
-    };
-    let Some(bin) = hermes_bins(&spike).into_iter().find(|b| has_mcp(b)) else {
-        eprintln!(
-            "skipped: no Hermes install under HX_E2E_HERMES_ENV has the `mcp` Python SDK, so none can run an MCP server"
-        );
-        return None;
-    };
     // The launcher decides the path Hermes finds itself on; the supervisor needs it first.
     let env = Environment {
         hermes_home: Some(hermes_home.display().to_string()),
@@ -299,7 +240,7 @@ fn config_text(r: &Rig) -> String {
 async fn adding_testing_switching_and_removing_a_stdio_server_through_a_real_hermes() {
     let Some(r) = rig().await else {
         eprintln!(
-            "skipped: set HX_E2E_HERMES_ENV to the spike install to run the connector flow against a real Hermes"
+            "skipped: set HX_E2E_RUNTIME to an unpacked runtime to run the connector flow against a real Hermes"
         );
         return;
     };
@@ -407,10 +348,54 @@ async fn adding_testing_switching_and_removing_a_stdio_server_through_a_real_her
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_connector_that_fails_its_test_is_left_off_so_the_next_start_does_not_wait_for_it() {
+    let Some(r) = rig().await else {
+        eprintln!(
+            "skipped: set HX_E2E_RUNTIME to an unpacked runtime to run the connector flow against a real Hermes"
+        );
+        return;
+    };
+    let request = req(&[
+        ("name", "stops"),
+        ("command", "python3"),
+        ("args", &format!("{}.missing", r.script)),
+    ]);
+    let review = r.engine.review(&request).await.unwrap();
+    let report = r
+        .engine
+        .install(&request, &review.plan_hash, &BTreeMap::new(), None)
+        .await
+        .expect("installs");
+    let test = report.test.expect("a test ran");
+    assert!(!test.ok, "a program that ends at once is no server");
+    let on = |all: Vec<boopis_host::connectors::Installed>| {
+        all.iter().find(|i| i.name == "stops").unwrap().enabled
+    };
+    let left_on = on(r.engine.list().await.unwrap());
+
+    let ops = GatewayMcp::new(r.sup.clone(), r.hermes_home.clone());
+    let start = |enabled: bool| {
+        let (ops, sup, home) = (&ops, &r.sup, &r.hermes_home);
+        async move {
+            ops.set_enabled("stops", enabled).await.unwrap();
+            sup.stop(home, true).await.unwrap();
+            let began = std::time::Instant::now();
+            sup.ensure(home).await.unwrap();
+            began.elapsed()
+        }
+    };
+    let (held, free) = (start(true).await, start(false).await);
+    eprintln!("engine start: {held:?} with it on, {free:?} with it off");
+    assert!(!left_on, "the install left it on");
+    let again = r.engine.set_enabled("stops", true).await.unwrap().unwrap();
+    assert!(!again.ok && !on(r.engine.list().await.unwrap()));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_key_reaches_the_server_through_the_keychain_and_hermes_secret_source_and_never_a_file() {
     let Some(r) = rig().await else {
         eprintln!(
-            "skipped: set HX_E2E_HERMES_ENV to the spike install to run the connector flow against a real Hermes"
+            "skipped: set HX_E2E_RUNTIME to an unpacked runtime to run the connector flow against a real Hermes"
         );
         return;
     };
@@ -431,6 +416,11 @@ async fn a_key_reaches_the_server_through_the_keychain_and_hermes_secret_source_
         ),
         ("key_env", "FAKE_API_KEY"),
     ]);
+    let before = r.engine.list().await.unwrap();
+    assert!(
+        before.is_empty(),
+        "the engine answers before a form is open"
+    );
     let review = r.engine.review(&request).await.unwrap();
     assert!(
         review
@@ -438,7 +428,7 @@ async fn a_key_reaches_the_server_through_the_keychain_and_hermes_secret_source_
             .contents
             .iter()
             .any(|(k, v)| k == "Restart" && v.contains("No session has a turn running")),
-        "the review says it restarts Hermes: {:?}",
+        "the review says it restarts the engine, which runs and says no turn does: {:?}",
         review.form.contents
     );
     assert_eq!(
@@ -671,7 +661,7 @@ fn listener_of(log: &Arc<Mutex<Vec<String>>>) -> String {
 async fn oauth_sign_in_runs_through_hermes_own_flow_and_its_loopback_listener() {
     let Some(r) = rig().await else {
         eprintln!(
-            "skipped: set HX_E2E_HERMES_ENV to the spike install to run the connector flow against a real Hermes"
+            "skipped: set HX_E2E_RUNTIME to an unpacked runtime to run the connector flow against a real Hermes"
         );
         return;
     };
@@ -898,7 +888,7 @@ fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
 async fn a_bundle_installed_through_the_store_is_allowed_for_governed_exec_by_a_real_hermes() {
     let Some(r) = rig().await else {
         eprintln!(
-            "skipped: set HX_E2E_HERMES_ENV to the spike install to run the store's connector path against a real Hermes"
+            "skipped: set HX_E2E_RUNTIME to an unpacked runtime to run the store's connector path against a real Hermes"
         );
         return;
     };

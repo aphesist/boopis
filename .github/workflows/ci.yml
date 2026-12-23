@@ -455,6 +455,8 @@ jobs:
           HX_BIN: ${{ runner.temp }}/hx/hx
           HX_E2E_RUNTIME_ARCHIVE: ${{ runner.temp }}/runtime
         run: cargo test -p boopis-host --test setup_live bundled -- --nocapture
+      - name: connectors against the shipped runtime (tests/connectors_live.rs)
+        run: cargo test -p boopis-host --test connectors_live -- --nocapture --test-threads=1
 
   appimage:
     needs: runtime
