@@ -12,7 +12,7 @@ from ..util.log import get_logger
 from .activation import HookEntry, all_hooks, classify_all
 from .data import limit
 from .scan import ScanEnv, find_git_root, scan
-from .trust import KIND_HOOKS, Trust
+from .trust import KIND_HOOKS, Trust, TrustItem
 
 _log = get_logger("compat.rearm")
 EFFECT = "compat.retrust"
@@ -92,6 +92,13 @@ def form_text(suspension: Suspension) -> tuple[str, str]:
 
 def effect(suspension: Suspension) -> dict[str, Any]:
     return {"name": EFFECT, "cwd": suspension.cwd, "hooks": [dict(h) for h in suspension.hooks]}
+
+
+def leave_off(home: Path, data: Mapping[str, Any]) -> int:
+    trust = Trust(TrustStore(home), str(data["cwd"]))
+    for hook in data["hooks"]:
+        trust.deny(TrustItem(KIND_HOOKS, str(hook["item_id"]), str(hook["content_hash"]), ""))
+    return len(data["hooks"])
 
 
 def retrust(home: Path, data: Mapping[str, Any], env: ScanEnv | None = None) -> int:

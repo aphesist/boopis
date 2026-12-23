@@ -17,6 +17,10 @@ def can_block(event: str) -> bool:
     return bool(table("hook_events")["supported"].get(event, {}).get("can_block"))
 
 
+def blocks_unrun(event: str) -> bool:
+    return bool(table("hook_events")["supported"].get(event, {}).get("blocks_unrun"))
+
+
 def cap_context(text: str) -> str:
     cap = int(limit("additional_context_cap_chars"))
     if len(text) <= cap:
@@ -110,4 +114,4 @@ def _failure(event: str, handler: HookHandler, outcome: Outcome, line: str) -> V
     return Verdict(errors=(line,), hook_ids=(outcome.hook_id,))
 
 
-__all__ = ["as_bool", "can_block", "cap_context", "interpret", "refused"]
+__all__ = ["as_bool", "blocks_unrun", "can_block", "cap_context", "interpret", "refused"]

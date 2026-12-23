@@ -571,7 +571,7 @@ def test_a_ship_that_touches_a_file_the_hooks_load_switches_them_off_and_asks(
     assert form.effect is not None and "hooks" in form.effect
 
     service(rt).submit(form.form_id, {"decision": "leave_off"}, session_id=SID)
-    assert states() == ["untrusted"], "only an explicit trust brings them back"
+    assert states() == ["denied"], "it is a no, and only an explicit trust brings them back"
 
 
 def test_a_ship_that_cannot_be_checked_against_the_hooks_withdraws_every_hook_approval(

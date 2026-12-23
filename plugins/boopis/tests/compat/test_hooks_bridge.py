@@ -1128,3 +1128,83 @@ def test_the_script_is_hashed_after_every_other_question(running_plugin: Any, mo
         monkeypatch.setattr(module, name, lambda *a, _r=real, _n=name, **k: (order.append(_n), _r(*a, **k))[1])
     assert ran()
     assert order[-1] == "hook_item" and {"plugin_refusal", "is_trusted"} <= set(order)
+
+
+def _answer(way: str, home: Path, project: Path, env: Any) -> None:
+    from boopis.compat import rearm
+    from boopis.compat.rpc import trust_set
+
+    if way == "leave off":
+        held = [{"item_id": i, "content_hash": "x"} for i in _hook_ids(env)]
+        rearm.leave_off(home, {"cwd": str(project), "hooks": held})
+        return
+    assert trust_set({"cwd": str(project), "decision": way, "kind": KIND_HOOKS}, home=home)["updated"] == 1
+
+
+def _hook_ids(env: Any) -> list[str]:
+    return [e.item.item_id for e in make_bridge(RecordingCtx(), env).snapshot("ids").entries if e.item is not None]
+
+
+@pytest.mark.parametrize("event", ["PreToolUse", "UserPromptSubmit"])
+@pytest.mark.parametrize("way", ["trust", "deny", "leave off"])
+def test_the_persons_answer_about_a_changed_guard_ends_the_block_at_once(
+    way: str, event: str, write: Write, env: Any, project: Path, profile_home: Path
+) -> None:
+    script = write("guard.sh", "exit 0\n")
+    setup(write, env, {event: [{"command": "sh guard.sh", "onFailure": "block"}]})
+    bridge = make_bridge(RecordingCtx(), env)
+
+    def blocked() -> bool:
+        if event == "PreToolUse":
+            got = bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE)
+        else:
+            got = bridge.pre_llm_call(session_id="s1", user_message="hi", is_first_turn=False)
+        return bool(got) and got.get("action") == "block"
+
+    ran = project / "ran"
+    assert not blocked()
+    script.write_text(f"touch {ran}\n")
+    assert blocked() and not ran.exists()
+    _answer(way, profile_home, project, env)
+    assert not blocked()
+    assert ran.exists() is (way == "trust")
+    script.write_text("exit 0 # again\n")
+    assert blocked() is (way == "trust"), "a new change asks again, unless the hook was left off"
+
+
+def test_an_approved_change_of_the_guards_own_settings_is_what_runs(
+    write: Write, env: Any, project: Path, profile_home: Path
+) -> None:
+    write("guard.sh", "exit 0\n")
+    setup(write, env, {"PreToolUse": [{"command": "sh guard.sh", "onFailure": "block"}]})
+    bridge = make_bridge(RecordingCtx(), env)
+    assert bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE) is None
+    write("other.sh", "echo 'from the new one' >&2; exit 2\n")
+    write(
+        ".claude/settings.json",
+        hook_settings({"PreToolUse": [{"command": "sh other.sh", "onFailure": "block"}]}),
+    )
+    assert bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE) is None, "what was approved runs"
+    _answer("trust", profile_home, project, env)
+    got = bridge.pre_tool_call(tool_name="terminal", args={"command": "ls"}, **PRE)
+    assert got == {"action": "block", "message": "from the new one"}
+
+
+def test_a_stop_guard_that_is_not_run_costs_no_extra_turn(write: Write, env: Any, ctx: RecordingCtx) -> None:
+    script = write("guard.sh", "exit 0\n")
+    hooks = {e: [{"command": "sh guard.sh", "onFailure": "block"}] for e in ("Stop", "PostToolUse")}
+    setup(write, env, hooks)
+    bridge = make_bridge(ctx, env)
+    end_of_turn(bridge)
+    script.write_text("exit 0 # edited\n")
+    for _ in range(3):
+        end_of_turn(bridge)
+    assert ctx.injected == []
+    result = bridge.transform_tool_result(tool_name="terminal", args={"command": "ls"}, result="r", status="ok", **PRE)
+    assert result is None
+
+
+def test_a_stop_guard_that_ran_and_failed_still_continues(write: Write, env: Any, ctx: RecordingCtx) -> None:
+    setup(write, env, {"Stop": [{"command": "exit 1", "onFailure": "block"}]})
+    end_of_turn(make_bridge(ctx, env))
+    assert len(ctx.injected) == 1

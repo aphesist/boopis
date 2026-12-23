@@ -314,6 +314,10 @@ class Trust:
             return "denied"
         return "untrusted"
 
+    def answer(self, item: TrustItem) -> tuple[str, bool]:
+        stored = self.store.answer(self.cwd, item.kind, item.item_id)
+        return stored.removeprefix(_DENIED), stored.startswith(_DENIED)
+
     def is_trusted(self, item: TrustItem) -> bool:
         return self.state(item) == "trusted"
 

@@ -132,7 +132,7 @@ class Core:
         return HookEnv(project_dir=snap.project_dir, plugin_data=str(data), extra=snap.env)
 
     def recheck(self, snap: Snapshot) -> Recheck:
-        def refusal(entry: HookEntry) -> Refusal | None:
+        def judge(entry: HookEntry, *, renewed: bool = False) -> HookEntry | Refusal:
             if entry.item is None:
                 return Refusal("not approved")
             if not snap.trust.store.readable():
@@ -141,17 +141,23 @@ class Core:
                 gone = plugin_refusal(entry.plugin, snap.trust) if entry.plugin else Refusal("its plugin is not known")
                 if gone is not None:
                     return gone
-            state = snap.trust.state(entry.item)
-            if state != "trusted":
-                return Refusal("no longer approved", withdrawn=state == "denied")
+            approved, declined = snap.trust.answer(entry.item)
+            if declined:
+                return Refusal("declined", withdrawn=True)
             label = entry.item.item_id.split("#", 1)[0]
             try:
                 now = hook_item(entry.hook, snap.project_dir, snap.env, label)
             except UncheckableScript as exc:
                 return Refusal(str(exc))
-            return None if now.content_hash == entry.item.content_hash else Refusal("changed since it was approved")
+            if approved == now.content_hash:
+                return entry
+            if approved and approved != entry.item.content_hash and not renewed:
+                same = [e for e in snap.current() if e.active and e.hook_id == entry.hook_id]
+                if same:
+                    return judge(same[0], renewed=True)
+            return Refusal("changed since it was approved" if approved else "no longer approved")
 
-        return refusal
+        return judge
 
     def ensure_transcript(self, snap: Snapshot) -> None:
         with snap.lock:

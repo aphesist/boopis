@@ -8,7 +8,7 @@ from typing import Any
 from ...util.log import get_logger
 from ..activation import HookEntry, Refusal
 from ..data import limit
-from .decision import interpret, refused
+from .decision import blocks_unrun, interpret, refused
 from .results import Outcome, Verdict, combine
 from .runner import HookEnv, effective_timeout, run_hook
 
@@ -30,19 +30,21 @@ class JobResult:
     clamped: bool = False
 
 
-Recheck = Callable[[HookEntry], Refusal | None]
+Recheck = Callable[[HookEntry], HookEntry | Refusal]
 
 
 def _run_one(job: Job, env: HookEnv, callback_limit_s: float, recheck: Recheck) -> JobResult:
     entry = job.entry
-    refusal = recheck(entry)
-    if refusal is not None:
+    judged = recheck(entry)
+    if isinstance(judged, Refusal):
+        refusal = judged
         line = f"{entry.hook_id} was not run: {refusal.reason}"
         _log.warning(line)
         outcome = Outcome(entry.hook_id, None, error=refusal.reason)
-        if refusal.withdrawn:
+        if refusal.withdrawn or not blocks_unrun(entry.hook.event):
             return JobResult(job, outcome, Verdict(errors=(line,)))
         return JobResult(job, outcome, refused(entry.hook.event, outcome, entry.hook.handler, line))
+    entry = judged
     timeout, clamped = effective_timeout(entry.hook, callback_limit_s)
     outcome = run_hook(entry.hook, entry.hook_id, job.payload, env, timeout)
     if clamped:
@@ -51,7 +53,7 @@ def _run_one(job: Job, env: HookEnv, callback_limit_s: float, recheck: Recheck) 
 
 
 def run_jobs(
-    jobs: Sequence[Job], env: HookEnv, callback_limit_s: float, recheck: Recheck = lambda _e: None
+    jobs: Sequence[Job], env: HookEnv, callback_limit_s: float, recheck: Recheck = lambda e: e
 ) -> list[JobResult]:
     if not jobs:
         return []

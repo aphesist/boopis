@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -38,6 +38,7 @@ class Snapshot:
     mcp: Mapping[str, McpServerName]
     env: Mapping[str, str]
     transcript: Path
+    current: Callable[[], Sequence[HookEntry]] = tuple
     model: str = ""
     started: bool = False
     pending_sources: list[str] = field(default_factory=list)
@@ -65,6 +66,11 @@ def mcp_names(result: ScanResult) -> dict[str, McpServerName]:
         for server in plugin.mcp_servers:
             names[f"plugin_{plugin.name}_{server.name}"] = McpServerName(server.name, plugin.name)
     return names
+
+
+def _entries(env: ScanEnv, trust: Trust, project_dir: Path) -> Sequence[HookEntry]:
+    result = scan(env, trust)
+    return classify_all(all_hooks(result), project_dir, result.effective.env, trust, result)
 
 
 def build(session_id: str, cwd: str, home: Path, env: ScanEnv | None = None) -> Snapshot:
@@ -103,4 +109,5 @@ def build(session_id: str, cwd: str, home: Path, env: ScanEnv | None = None) -> 
         mcp=mcp_names(result),
         env=effective.env,
         transcript=transcript_path(home, session_id),
+        current=lambda: _entries(scan_env, trust, project_dir),
     )

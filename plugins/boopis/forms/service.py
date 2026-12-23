@@ -148,11 +148,12 @@ class FormService:
         if not effect:
             return None
         if effect.get("name") == "compat.retrust":
-            if values.get("decision") != "trust":
-                return {"trusted": 0}
             try:
-                from ..compat.rearm import retrust
+                from ..compat.rearm import leave_off, retrust
 
+                if values.get("decision") != "trust":
+                    leave_off(self._rt.home, effect)
+                    return {"trusted": 0}
                 return {"trusted": retrust(self._rt.home, effect)}
             except Exception as exc:  # noqa: BLE001 - the answer stands; the hooks simply stay off
                 _log.warning("could not re-approve hooks for form %s", form.form_id, exc_info=True)

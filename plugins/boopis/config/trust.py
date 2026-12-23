@@ -103,6 +103,13 @@ class TrustStore:
             for e in self._entries()
         )
 
+    def answer(self, cwd: str | Path, kind: str, item_id: str) -> str:
+        pid = project_id(cwd)
+        for e in self._entries():
+            if e.get("project_id") == pid and e.get("kind") == kind and e.get("item_id") == item_id:
+                return str(e.get("content_hash") or "")
+        return ""
+
     def approve(self, cwd: str | Path, kind: str, item_id: str, digest: str) -> None:
         pid = project_id(cwd)
         kept = [

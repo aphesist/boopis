@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "_comment": "Claude Code hook events and what they map to on Hermes v0.23.2 (docs/COMPAT.md section 4.1). Data, not code (docs/STANDARDS.md rule 6). `matcher` names the payload field the matcher is tested against.",
+  "_comment": "Claude Code hook events and what they map to on Hermes v0.23.2 (docs/COMPAT.md section 4.1). Data, not code (docs/STANDARDS.md rule 6). `matcher` names the payload field the matcher is tested against. `blocks_unrun`: a hook with onFailure block that boopis does not run holds the event back; elsewhere nothing is left to hold back, and a Stop would only buy more turns.",
   "supported": {
     "PreToolUse": {
-      "hermes": ["pre_tool_call"], "fidelity": "full", "matcher": "tool_name", "can_block": true,
+      "hermes": ["pre_tool_call"], "fidelity": "full", "matcher": "tool_name", "can_block": true, "blocks_unrun": true,
       "note": "A hook `allow` skips boopis-level approval prompts only (COMPAT 4.4); Hermes approvals and hardline blocks still apply."
     },
     "PostToolUse": {
@@ -15,7 +15,7 @@
       "note": "The same Hermes hook with status other than ok."
     },
     "UserPromptSubmit": {
-      "hermes": ["pre_llm_call"], "fidelity": "full", "matcher": "", "can_block": true,
+      "hermes": ["pre_llm_call"], "fidelity": "full", "matcher": "", "can_block": true, "blocks_unrun": true,
       "note": "A blocked prompt is stored by Hermes as a withheld-message placeholder and never reaches a model; Claude Code erases it."
     },
     "SessionStart": {
