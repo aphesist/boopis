@@ -33,7 +33,7 @@ describe('flip', () => {
     const [a] = animsOf(el);
     expect(tx(a?.keyframes[0])).toBe(-120);
     expect(a?.keyframes.at(-1)).toEqual({ translate: '0px 0px' });
-    expect(a?.options).toMatchObject({ easing: 'linear', composite: 'add' });
+    expect(a?.options).toMatchObject({ easing: 'linear', composite: 'replace' });
     a?.finish();
     await expect(done).resolves.toBeUndefined();
   });
@@ -65,6 +65,69 @@ describe('flip', () => {
     await frames(1);
     expect(animsOf(calm)).toEqual([]);
     expect(animsOf(grown)[0]?.keyframes[0]).toEqual({ translate: '0px 0px', scale: '0.5 1' });
+  });
+  const boxed = (at: { x: number; y: number; w: number; h: number }): HTMLElement => { const el = document.createElement('div'); document.body.append(el); boxOf(el, () => ({ ...at })); return el; };
+  const xy = (k: Keyframe | undefined): [number, number] => { const [x = 0, y = 0] = String(k?.['translate'] ?? '0px 0px').split(' ').map(parseFloat); return [x, y]; };
+  const by = (k: Keyframe | undefined): [number, number] => { const [x = 1, y = 1] = String(k?.['scale'] ?? '1 1').split(' ').map(parseFloat); return [x, y]; };
+  it('a thing that grows as it moves keeps its top edge where it was seen, and its middle across', async () => {
+    const at = { x: 0, y: 300, w: 100, h: 20 }, el = boxed(at);
+    void flip(el, () => { Object.assign(at, { x: -50, y: 260, w: 200, h: 108 }); });
+    await frames(1);
+    expect(xy(animsOf(el)[0]?.keyframes[0])).toEqual([0, 40]);
+  });
+  it.each([['bottom right', [-50, -48]], ['centre', [0, -4]], ['left', [50, -4]], ['top left', [50, 40]]] as const)('keeps the edge it is asked to: %s', async (anchor, want) => {
+    const at = { x: 0, y: 300, w: 100, h: 20 }, el = boxed(at);
+    void flip(el, () => { Object.assign(at, { x: -50, y: 260, w: 200, h: 108 }); }, { anchor });
+    await frames(1);
+    expect(xy(animsOf(el)[0]?.keyframes[0])).toEqual(want);
+  });
+  it('a box that only grew does not move at all: its top edge held still', async () => {
+    const at = { x: 0, y: 300, w: 100, h: 20 }, el = boxed(at);
+    void flip(el, () => { at.h = 264; });
+    await frames(1);
+    expect(animsOf(el)).toEqual([]);
+  });
+  it('a box changes size with what it holds at its own size: each held part goes from its old place to its new one, unstretched', async () => {
+    const at = { x: 100, y: 0, w: 720, h: 60 }, a = { x: 120, y: 20, w: 400, h: 20 }, b = { x: 780, y: 14, w: 30, h: 30 };
+    const el = boxed(at), words = boxed(a), send = boxed(b);
+    words.className = 'held'; send.className = 'held'; el.append(words, send);
+    void flip(el, () => { Object.assign(at, { x: 40, w: 600 }); Object.assign(a, { x: 60, w: 280 }); b.x = 600; }, { scale: true, hold: '.held' });
+    await frames(1);
+    const [run] = animsOf(el), n = run?.keyframes.length ?? 0;
+    expect(n).toBeGreaterThan(20);
+    const shown = (kid: HTMLElement, k: { x: number; y: number; w: number; h: number }, i: number): { left: number; wide: number } => {
+      const [tx] = xy(run?.keyframes[i]), [sx] = by(run?.keyframes[i]), f = animsOf(kid)[0]?.keyframes[i], [kx] = xy(f), [ks] = by(f), mid = at.x + at.w / 2;
+      const left = k.x + k.w / 2 + kx - k.w / 2 * ks;
+      return { left: mid + tx + sx * (left - mid), wide: k.w * ks * sx };
+    };
+    expect([shown(words, a, 0).left, shown(send, b, 0).left]).toEqual([expect.closeTo(120, 6), expect.closeTo(780, 6)]);
+    expect([shown(words, a, n - 1).left, shown(send, b, n - 1).left]).toEqual([expect.closeTo(60, 6), expect.closeTo(600, 6)]);
+    for (let i = 0; i < n; i++) expect([shown(words, a, i).wide, shown(send, b, i).wide]).toEqual([expect.closeTo(280, 6), expect.closeTo(30, 6)]);
+    expect(animsOf(words)[0]?.keyframes.length).toBe(n);
+  });
+  it('a size change turned back mid-way goes on from the size it is seen at, with its velocity', async () => {
+    const at = { x: 0, y: 0, w: 100, h: 20 }, el = boxed(at);
+    void flip(el, () => { at.w = 200; }, { scale: true, anchor: 'left' });
+    await frames(1);
+    const first = animsOf(el)[0];
+    if (!first) throw new Error('no first motion');
+    first.currentTime = 120;
+    const [gap, v] = springAt(springNamed('smooth'), -100, 0, 0.12);
+    boxOf(el, () => ({ x: 0, y: 0, w: first.playState === 'idle' ? at.w : 200 + gap, h: 20 }));
+    void flip(el, () => { at.w = 100; }, { scale: true });
+    await frames(1);
+    const second = animsOf(el)[1];
+    expect(by(second?.keyframes[0])[0] * 100).toBeCloseTo(200 + gap, 3);
+    expect(by(second?.keyframes[1])[0] * 100).toBeCloseTo(100 + springAt(springNamed('smooth'), 100 + gap, v, 1 / 120)[0], 3);
+  });
+  it('leaves the motion to the compositor, unless one of them has a translate of its own to add to: then all keep step here', async () => {
+    const at = { x: 0 }, free = row(at, []), other = row(at, []), placed = row(at, []);
+    placed.style.translate = '-50% 0px';
+    void flip(free, () => { at.x = 80; });
+    await frames(1);
+    void flip([other, placed], () => { at.x = 160; });
+    await frames(1);
+    expect([free, other, placed].map((el) => animsOf(el)[0]?.options.composite)).toEqual(['replace', 'add', 'add']);
   });
   it('under reduced motion a moved row dips in opacity instead of travelling (R10), never snaps', async () => {
     reduce(true);
