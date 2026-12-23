@@ -26,7 +26,12 @@ says otherwise, and it is not his approval.
 | A wait or a download shows real progress and the bot working: "right now nothing really happens" | 4 Dec |
 | Hold to approve takes 1 second, everywhere | v6, still holds |
 | The accent is Iris and there is no accent setting | 3 Dec |
+| Keyboard first: every action has a key, and the one keymap feeds the shortcut sheet, Settings and the palette | v6, still holds |
+| A card animates its height when its state changes, the one height animation; under reduced motion it snaps. (Questioned in the audit of 23 December) | v6, still holds |
+| A form is one card family: one renderer from the schema, the asker named on every card, answered in one place. A secret leaves its field only for the key store | v6, still holds |
+| A long name is cut with an ellipsis and shown whole in its tooltip; the accessible name is always whole | v6, still holds |
 | Copy is short everywhere: "how many times do i need to say i don't want this verboseness in the app? nowhere." | 27, 29 Nov |
+| A model name has its provider's logo beside it, in one colour; brand colours are for the model menu, setup and sign-in. An unknown family gets the neutral mark | Nov, ADR-0040 |
 | Real logos in colour for services and labs ("Real logos, obviously. They should be coloured too."); board 15's letters only where no mark is known | 27 Nov |
 | The word for refusing is "Deny", also where a board says "Decline" (lead) | 25 Nov |
 | The interface size is the web view's zoom (100, 112, 125%), never a second set of sizes | 22 Nov |
@@ -79,6 +84,7 @@ says otherwise, and it is not his approval.
 | Decision | When |
 |---|---|
 | A started session is boards S20 to S23, not 10 and 13 | 25 Nov |
+| A project with no trusted gate falls back to Supervised and says so; a step is never swapped silently (his pick S02 B) | 23 Nov |
 | Switching sessions never stops a running turn | 23 Nov |
 | A message written while a room works is held until the discussion ends, because the engine would drop the working member's answer. It can be taken back or sent now | 22 Nov |
 | A member's message addressed to the person stands out: "it needs to be more visible and actually mean something". Only a member's words count, never the person's own | 23 Nov |
@@ -94,6 +100,7 @@ says otherwise, and it is not his approval.
 | Pitch black in every theme; no setting for it | v6, still holds |
 | One shape, orbs on its centre axis: "it feels bad, looks bad, and is badly drawn" was the version before | 29 Nov |
 | It is on the Sessions tab only, and hidden until the person has a bot of their own | 19 Nov (R-dock-2); v7 spec 21.4 |
+| Nothing depends on the dock: what it shows can be reached elsewhere | v6, still holds |
 | One click opens a bot's card, the same orb or Esc closes it, a double click or mod+Enter opens the full chat. A click outside closes it | v6, still holds |
 | "put an option that centralizes the dock and makes sure it doesn't move with the other bars/animations" (off by default) | 22 Nov |
 | Order: needs you, working, the rest, against board K05's still (lead) | 26 Nov |

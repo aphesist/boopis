@@ -42,6 +42,7 @@ Read the rows of `docs/design/v7/DECISIONS.md` for the surface you touch. Severa
 - **A governed session that fails to get its mode is closed**, never used ungoverned (`ensureLive`, `host/live-provider.ts`).
 - **Every word a person reads** follows `docs/kit/RULES.md` section 7: short, one sentence, no mechanics. The engine is never
   named (ADR-0031): an error is shown as its catalog sentence (`host/errors.ts`), never as the engine's words.
+- WCAG 2.2 AA is the floor, and an accessible name contains the visible text, in order. The lab runs axe on every story.
 - No new dependency or framework without an ADR.
 - The guards in `src/guards/` have red lists (`red.json`, and `scripts/structure-red.json` for file and comment length). A count may
   only go down. New files stay under 400 lines (Rust 600).
