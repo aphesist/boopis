@@ -1,11 +1,3 @@
-"""Project trust: what the user has approved, stored outside the repository.
-
-Format and location follow docs/COMPAT.md section 11: ``<home>/boopis/compat/trust.json``,
-entries ``{project_id, kind, item_id, content_hash, decided_at, decided_by}``, valid only while the
-content hash matches. A repository can never grant itself trust: the file lives in the profile.
-A missing, unreadable or malformed store means nothing is trusted (fail closed).
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -42,7 +34,7 @@ def _git_dir(start: Path) -> Path | None:
         dot_git = directory / ".git"
         if dot_git.is_dir():
             return dot_git
-        if dot_git.is_file():  # a worktree: "gitdir: <path>"
+        if dot_git.is_file():
             text = dot_git.read_text(encoding="utf-8", errors="replace").strip()
             if text.startswith("gitdir:"):
                 target = Path(text.removeprefix("gitdir:").strip())
@@ -71,7 +63,6 @@ def _git_remote(cwd: Path) -> str:
 
 
 def project_id(cwd: str | Path) -> str:
-    """Stable id of a project: its real path and a hash of its git remote."""
     real = Path(os.path.realpath(cwd))
     remote_hash = hashlib.sha256(_git_remote(real).encode("utf-8")).hexdigest()
     return hashlib.sha256(f"{real}\n{remote_hash}".encode()).hexdigest()
@@ -79,8 +70,6 @@ def project_id(cwd: str | Path) -> str:
 
 @dataclass(frozen=True, slots=True)
 class TrustStore:
-    """Read and write the approvals of one profile home."""
-
     home: Path
 
     def _entries(self) -> list[dict[str, Any]]:
@@ -109,7 +98,6 @@ class TrustStore:
         )
 
     def approve(self, cwd: str | Path, kind: str, item_id: str, digest: str) -> None:
-        """Record an approval by the user. Atomic, mode 0600; replaces an older hash of the same item."""
         pid = project_id(cwd)
         kept = [
             e
@@ -130,9 +118,6 @@ class TrustStore:
         self._write(kept)
 
     def revoke(self, cwd: str | Path, kind: str, item_id: str | None = None) -> int:
-        """Withdraw an approval (any hash) of one item, or of the whole ``kind`` when ``item_id`` is None, so it is
-        untrusted again and not declined: the user is asked afresh. Returns how many entries went. Used when something
-        the approval did not cover has changed."""
         pid = project_id(cwd)
         entries = self._entries()
         kept = [
@@ -149,8 +134,6 @@ class TrustStore:
         return len(entries) - len(kept)
 
     def revoke_where(self, match: Callable[[dict[str, Any]], bool]) -> int:
-        """Withdraw every approval, in every project, whose entry ``match`` selects. Used when a plugin is updated,
-        rolled back or removed: what it was approved for is gone or has changed, so the user is asked afresh."""
         entries = self._entries()
         kept = [e for e in entries if not match(e)]
         if len(kept) != len(entries):

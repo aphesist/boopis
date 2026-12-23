@@ -1,10 +1,3 @@
-"""The models.dev catalogue: a cached file, and the one network call that refreshes it (ADR-0012).
-
-``<profile home>/boopis/prices/models-dev.json`` is read, never fetched, on the hot path. The host
-refreshes it daily; in plain Hermes ``refresh`` (RPC ``prices.refresh``) does it with one HTTPS GET
-to ``https://models.dev/api.json``, standard library only, a timeout, a size cap, and an atomic write.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -35,8 +28,6 @@ def catalogue_path(home: Path) -> Path:
 
 @dataclass(frozen=True, slots=True)
 class Catalogue:
-    """A parsed catalogue. ``digest`` identifies the exact bytes, so a price table version can name them."""
-
     data: Mapping[str, Any]
     digest: str
     path: Path
@@ -47,7 +38,6 @@ _cache: dict[Path, tuple[tuple[int, int], Catalogue]] = {}
 
 
 def age_s(home: Path, now: float | None = None) -> float | None:
-    """Seconds since the cached file was written, None when there is none (or it cannot be read)."""
     try:
         written = catalogue_path(home).stat().st_mtime
     except OSError:
@@ -56,8 +46,6 @@ def age_s(home: Path, now: float | None = None) -> float | None:
 
 
 def load_catalogue(home: Path, root: Path | None = None) -> Catalogue | None:
-    """The cached catalogue (the profile's file, else the Hermes root's), None when there is none. An invalid
-    file raises ``PricesError`` rather than silently pricing nothing. Parsed once per file version."""
     own = _load(catalogue_path(home))
     if own is not None or root is None or root == home:
         return own
@@ -102,9 +90,6 @@ def refresh(
     timeout: float = DEFAULT_TIMEOUT_S,
     allow_http: bool = False,
 ) -> dict[str, Any]:
-    """Fetch the catalogue and replace the cached file atomically. Raises ``PricesError`` on any failure,
-    leaving the previous file untouched. ``allow_http`` exists for tests that serve a local file; the RPC
-    never passes it and never takes a URL from the caller."""
     if not url.startswith("https://") and not allow_http:
         raise PricesError(f"refusing to fetch prices over a non-HTTPS URL: {url}")
     request = urllib.request.Request(url, headers={"User-Agent": "boopis-plugin"})  # noqa: S310 - scheme checked above

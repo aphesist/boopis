@@ -1,10 +1,3 @@
-"""``boopis.ledger``: the session ledger, in contraprova's exact format.
-
-``SessionLedger`` writes (``store``), ``usage_event_payload`` maps Hermes usage (``usage``),
-``build_book`` and ``project_costs`` price it on read (``prices``, ``catalogue``), ``compute_stats`` summarises
-(``stats``). The format itself, the hash and the lock are contraprova's and are never copied here.
-"""
-
 from __future__ import annotations
 
 from .catalogue import Catalogue, age_s, load_catalogue, refresh

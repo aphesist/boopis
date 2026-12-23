@@ -1,12 +1,3 @@
-"""Load and validate the plugin settings and the project settings.
-
-Both surfaces validate against a JSON Schema first and build typed values second. A failure never
-half-applies: the caller gets the defaults and the precise errors (file, key, expected, found).
-
-Project settings are YAML, read with Hermes's own loader (``hermes_yaml.safe_load``, which is on the
-public plugin API list), so the plugin adds no YAML dependency.
-"""
-
 from __future__ import annotations
 
 import json
@@ -48,12 +39,10 @@ YamlLoad = Callable[[str], Any]
 
 @cache
 def schema(name: str) -> JsonObject:
-    """``plugin-settings`` or ``project-settings``: the JSON Schema that is the source of truth."""
     return cast(JsonObject, json.loads((_SCHEMA_DIR / f"{name}.schema.json").read_text(encoding="utf-8")))
 
 
 def schema_default(schema_name: str, *keys: str) -> Any:
-    """The ``default`` the schema declares at ``properties.<k1>.properties.<k2>...``."""
     node: Any = schema(schema_name)
     for key in keys:
         node = node["properties"][key]
@@ -62,8 +51,6 @@ def schema_default(schema_name: str, *keys: str) -> Any:
 
 @dataclass(frozen=True, slots=True)
 class Loaded:
-    """Settings plus the problems found. ``errors`` non-empty means ``value`` is the defaults."""
-
     value: Settings
     errors: tuple[str, ...] = ()
 
@@ -75,7 +62,6 @@ def default_settings() -> Settings:
 
 
 def _exec_settings(raw: Mapping[str, Any] | None) -> ExecSettings:
-    """Every ``exec`` field, from the settings or else the schema's default (already validated)."""
     given = raw or {}
     return ExecSettings(
         **{f.name: given.get(f.name, schema_default("plugin-settings", "exec", f.name)) for f in fields(ExecSettings)}
@@ -110,7 +96,6 @@ def _rules(raw: Mapping[str, Any] | None, default: Fallback = "allow") -> Permis
 
 
 def parse_settings(raw: Mapping[str, Any], *, source: str = "plugins.entries.boopis.settings") -> Loaded:
-    """Validate a settings mapping. On any error the defaults come back with every error listed."""
     issues = [
         f"{source}{'.' + i.path if i.path else ''}: expected {i.expected}, found {i.found}"
         for i in validate(dict(raw), schema("plugin-settings"))
@@ -150,8 +135,6 @@ def parse_settings(raw: Mapping[str, Any], *, source: str = "plugins.entries.boo
             },
             aliases=dict(prices_raw.get("aliases") or {}),
         ),
-        # the schema's default names the providers that are a plan by construction (the Claude Code login, ADR-0029): a
-        # list the user writes adds to them, it never removes them
         subscription_providers=tuple(dict.fromkeys((*_plan_providers(), *raw.get("subscription_providers", ())))),
         permissions=_rules(perms, cast(Fallback, schema_default("plugin-settings", "permissions", "default"))),
         pack=PackSettings(
@@ -177,7 +160,6 @@ def _price_key_problems(prices: Any, source: str) -> list[str]:
 
 
 def _ladder_problems(ladder: Any, source: str) -> list[str]:
-    """Duplicate tier names are a schema-level rule JSON Schema subsets here cannot express."""
     if not isinstance(ladder, Mapping):
         return []
     names = [t.get("name") for t in cast(Mapping[str, Any], ladder).get("tiers", ()) if isinstance(t, Mapping)]
@@ -191,8 +173,6 @@ def _ladder_problems(ladder: Any, source: str) -> list[str]:
 
 
 def _start_tier_problems(start: Any, ladder: Any, source: str) -> list[str]:
-    """``start_tier`` must name a tier of the configured ladder. With no ladder configured the default
-    ladder applies, whose names are checked where the ladder is resolved (``governance.ladder``)."""
     if not isinstance(start, str) or not isinstance(ladder, Mapping):
         return []
     names = [t.get("name") for t in cast(Mapping[str, Any], ladder).get("tiers", ()) if isinstance(t, Mapping)]
@@ -202,7 +182,6 @@ def _start_tier_problems(start: Any, ladder: Any, source: str) -> list[str]:
 
 
 def load_settings(get_config: GetConfig) -> Loaded:
-    """Read every schema key through ``ctx.get_config`` and validate the whole."""
     keys = schema("plugin-settings")["properties"].keys()
     raw: dict[str, Any] = {}
     for key in keys:
@@ -219,16 +198,6 @@ def _yaml_load(text: str) -> Any:
 
 
 def load_project(cwd: str | Path, home: Path, *, yaml_load: YamlLoad | None = None) -> ProjectConfig:
-    """The project file of ``cwd``, trust-gated.
-
-    - No file: defaults, trust ``absent``.
-    - A file that fails to parse or validate: defaults, trust ``invalid``, the errors.
-    - A valid file the user has not approved (``TrustStore``): the defaults, plus only what restricts:
-      ``protected`` globs and ``permissions.deny`` / ``ask`` (docs/COMPAT.md section 11). The gate
-      command, the gate timeout, ``permissions.allow`` and ``data_policy`` wait for trust and are
-      listed in ``ignored``.
-    - A trusted file: everything.
-    """
     path = Path(cwd) / PROJECT_FILE
     try:
         data = path.read_bytes()

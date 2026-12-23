@@ -1,24 +1,3 @@
-"""Budgets: may the next model call, or the next tool call of a run, happen?
-
-The hierarchy, tightest first wins (ADR-0050):
-
-1. **a bot's cap per run** (``bot.json`` ``settings.cap``, ``run.py``): every turn of that bot, checked before each tool
-   call, paused at the engine's approval gate;
-2. **a room's budget**: not built yet (the room id of a member's turn is not in what a plugin hook receives; see the
-   ADR);
-3. **the team's monthly budget** (``<root>/boopis/budget.json``, ``month.py``): every profile of the root, checked when
-   a turn starts and before each tool call, a stop (raising it is the owner's change, not a run's);
-4. and, beside them, **a session's cost cap** (the plugin's ``cost_cap_usd``, below): billed dollars of one session,
-   checked when a turn starts, as before.
-
-Caps 1 and 3 count API-equivalent dollars, so a subscription's tokens count against them as a token budget; cap 4 counts
-billed dollars, where a subscription costs nothing. Dollars are computed from tokens and the price book on the way in
-and never stored; the ledger gets the cap value only (docs/STANDARDS.md rule 4, ADR-0012).
-
-One implementation for every caller: the ``pre_llm_call`` and ``pre_tool_call`` hooks and the cascade (before it
-launches an attempt, which is a model call it pays for).
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -33,7 +12,7 @@ if TYPE_CHECKING:
     from ..session import Runtime, SessionState
 
 _log = get_logger("budget")
-BASIS = "api_equivalent"  # what the bot cap and the team budget count: tokens priced as the API bills them
+BASIS = "api_equivalent"
 
 
 def usd(value: float) -> str:
@@ -41,8 +20,6 @@ def usd(value: float) -> str:
 
 
 def cap_block(state: SessionState, provider: str, model: str) -> tuple[str, str] | None:
-    """``(message, reason)`` when a call to ``provider``/``model`` must not run: ``cap_reached`` or ``unpriced`` (a
-    capped session blocks on a cost it cannot compute). None when there is no cap or the call may go ahead."""
     cap = state.settings.cost_cap_usd
     if cap is None:
         return None
@@ -66,8 +43,6 @@ def cap_block(state: SessionState, provider: str, model: str) -> tuple[str, str]
 
 
 def record_block(rt: Runtime, state: SessionState, reason: str, cap: float | None = None, scope: str = "") -> None:
-    """``budget.blocked`` in the ledger (the cap, never the spend) and to viewers (with the spend). ``cap`` and
-    ``scope`` name another cap than the session's (``run`` for a bot's cap per run, ``month`` for the team budget)."""
     value = state.settings.cost_cap_usd if cap is None else cap
     if value is None:
         return
@@ -90,11 +65,7 @@ def record_block(rt: Runtime, state: SessionState, reason: str, cap: float | Non
         _log.error("budget.blocked not recorded", exc_info=True)
 
 
-# ---------------------------------------------------------------- the team's month
-
-
 def month_view(rt: Runtime, state: SessionState, now: datetime | None = None) -> dict[str, Any]:
-    """``{budget_usd, spent_usd, unpriced, since, until, problem}`` of the team's month. Never raises."""
     when = now or datetime.now(UTC)
     root = rt.root
     amount, problem = month.read_budget(root)
@@ -115,8 +86,6 @@ def month_view(rt: Runtime, state: SessionState, now: datetime | None = None) ->
 
 
 def month_stop(rt: Runtime, state: SessionState, provider: str, model: str) -> tuple[str, float] | None:
-    """``(message, budget)`` when the team's monthly budget refuses this session's next step. Fail closed: a budget
-    file that cannot be read, a spend that cannot be computed, or a session model with no price refuses."""
     view = month_view(rt, state)
     if view["problem"]:
         return (f"boopis stopped this turn: {view['problem']}. Fix or remove the file to go on.", 0.0)
@@ -145,11 +114,7 @@ def month_stop(rt: Runtime, state: SessionState, provider: str, model: str) -> t
     return None
 
 
-# ---------------------------------------------------------------- a bot's run
-
-
 def bot_turn_refusal(bot: BotRules | None) -> str | None:
-    """A bot whose record cannot be trusted does not run (fail closed)."""
     if bot is None or not bot.problem:
         return None
     return (
@@ -158,13 +123,10 @@ def bot_turn_refusal(bot: BotRules | None) -> str | None:
 
 
 def spend_tier(bot: BotRules) -> str:
-    """What the bot does at its cap: Block stops there, anything else asks. Allow is read as Ask: a cap is never
-    passed without a person (ADR-0050, ADR-0021's protected spend class)."""
     return "block" if bot.approvals.get("spend") == "block" else "ask"
 
 
 def run_gate(state: SessionState, bot: BotRules | None, asked_by: str) -> run.Verdict | None:
-    """The bot's cap per run before a tool call. None when there is no cap or the run may go on."""
     if bot is None or bot.cap_usd is None:
         return None
     return run.check(
@@ -178,7 +140,6 @@ def run_gate(state: SessionState, bot: BotRules | None, asked_by: str) -> run.Ve
 
 
 def note_usage(rt: Runtime, state: SessionState, payload: Mapping[str, Any]) -> None:
-    """One model request: add its API-equivalent to the run and tell viewers the run's spend against its cap."""
     if state.book is None:
         return
     from ..ledger import project_costs
@@ -193,8 +154,6 @@ def note_usage(rt: Runtime, state: SessionState, payload: Mapping[str, Any]) -> 
 
 
 def run_view(state: SessionState, bot: BotRules | None) -> dict[str, Any]:
-    """The current run as viewers see it: ``{turn_id, spent_usd, cap_usd, limit_usd, unpriced, stopped, basis}``.
-    ``spent_usd`` is None while a model of the run has no price (unknown, never a partial sum)."""
     r = state.run
     with r.lock:
         cap = bot.cap_usd if bot is not None else None

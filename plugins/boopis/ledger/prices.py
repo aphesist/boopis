@@ -1,16 +1,3 @@
-"""The price book and the cost projection. Dollars are computed from tokens here and never stored.
-
-Rates come from the models.dev catalogue (``ledger.catalogue``) with the user's ``prices.overrides``
-laid over it, as contraprova's ``PriceTable`` (absolute USD per million tokens per bucket, never
-vendor multipliers). A model without a price has no cost: callers get None and say so, they never
-guess (docs/STANDARDS.md rule 4, ADR-0012).
-
-Hermes names providers its own way (``custom`` for a custom endpoint, the configured name for a named
-one, ``openai-api``, ``gemini``), the catalogue another way. ``PriceBook.resolve`` tries, in order: the
-provider as Hermes reported it, the user's ``prices.aliases``, the built-in aliases below, and finally
-the bare model id when exactly one provider in the book prices it. Ambiguity is unpriced, not guessed.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -24,7 +11,6 @@ from .._vendor.contraprova.pricing import Price, PriceTable, price_table_from_mo
 from ..config.model import Settings
 from .catalogue import Catalogue
 
-# Hermes provider names that the catalogue spells differently (agent/usage_pricing.py in Hermes).
 BUILTIN_ALIASES: Mapping[str, str] = {
     "openai-api": "openai",
     "gemini": "google",
@@ -32,22 +18,17 @@ BUILTIN_ALIASES: Mapping[str, str] = {
     "google-ai-studio": "google",
     "vertex": "google-vertex",
     "vertex-ai": "google-vertex",
-    # the Claude subscription (the user's own Claude Code, ADR-0029) bills Anthropic's models: its API-equivalent is
-    # Anthropic's price for the model its alias names (``opus`` is ``claude-opus-5-5``, ``resolve`` below)
     "claude-subscription-directsdk-experimental": "anthropic",
 }
 
 
 @dataclass(frozen=True, slots=True)
 class PriceBook:
-    """A price table, the version that names its exact rates, and the provider aliases in force."""
-
     table: PriceTable
     version: str
     aliases: Mapping[str, str] = field(default_factory=dict)
 
     def resolve(self, provider: str, model: str) -> ModelRef | None:
-        """The table entry that prices ``provider``/``model``, or None."""
         entries = self.table.entries
         candidates = [provider, self.aliases.get(provider, ""), BUILTIN_ALIASES.get(provider, "")]
         from ..governance.frontier import resolve_alias
@@ -66,8 +47,6 @@ class PriceBook:
 
 
 def build_book(settings: Settings, catalogue: Catalogue | None = None) -> PriceBook:
-    """Catalogue first, overrides over it. The version hashes both, so a ledger that names it can be
-    re-priced under exactly those rates."""
     overrides = {k: dict(v) for k, v in settings.prices.overrides.items()}
     entries: dict[ModelRef, Price] = {}
     if catalogue is not None:
@@ -91,11 +70,6 @@ def build_book(settings: Settings, catalogue: Catalogue | None = None) -> PriceB
 
 @dataclass(frozen=True, slots=True)
 class Costs:
-    """Costs of a set of usage records. A figure is None, never a partial sum, when it cannot be
-    computed: ``billed_usd`` needs a price for every record not billed to a plan, and
-    ``api_equivalent_usd`` needs a price for every record. ``unpriced`` lists the models without a
-    price, ``billed_unpriced`` those that block the billed figure."""
-
     billed_usd: float | None
     api_equivalent_usd: float | None
     unpriced: tuple[str, ...]
@@ -103,8 +77,6 @@ class Costs:
 
 
 def project_costs(records: Iterable[Mapping[str, Any]], book: PriceBook, subscription: Collection[str]) -> Costs:
-    """Price ``records`` under ``book``. A record from a provider in ``subscription`` bills zero,
-    with or without a price (the price only gives its API-equivalent)."""
     billed = api = 0.0
     missing: set[str] = set()
     billed_missing: set[str] = set()
@@ -118,7 +90,7 @@ def project_costs(records: Iterable[Mapping[str, Any]], book: PriceBook, subscri
             if not covered:
                 billed_missing.add(name)
             continue
-        priced = {**record, "provider": ref.provider, "model": ref.id}  # an alias is priced as the model it names
+        priced = {**record, "provider": ref.provider, "model": ref.id}
         if covered:
             priced["subscription"] = True
         cost = request_cost_detail(priced, book.table, "auto")

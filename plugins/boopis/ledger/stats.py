@@ -1,5 +1,3 @@
-"""``ledger.stats``: numbers read off the events. Costs are computed on read, never stored."""
-
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
@@ -25,7 +23,6 @@ def compute_stats(
     book: PriceBook,
     subscription: Collection[str],
 ) -> dict[str, Any]:
-    """The ``ledger.stats`` result (docs/PROTOCOL.md section 3) for one session's events."""
     records = usage_records(events)
     tokens = {name: sum(int(r.get(field, 0) or 0) for r in records) for name, field in _TOKEN_FIELDS.items()}
     tokens["cache_write"] = sum(
@@ -36,7 +33,6 @@ def compute_stats(
     return {
         "tokens": tokens,
         "cost_usd": costs.billed_usd,
-        # every request so far was covered by a plan, so ``cost_usd`` is zero by that and not by being free
         "subscription": bool(records) and all(str(r.get("provider", "")) in subscription for r in records),
         "cost_api_equivalent_usd": costs.api_equivalent_usd,
         "unpriced_models": list(costs.unpriced),

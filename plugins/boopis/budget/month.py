@@ -1,20 +1,3 @@
-"""The team's monthly budget: one number for everything boopis runs under one Hermes root.
-
-**Where it lives.** ``<root>/boopis/budget.json`` (``{schema_version, monthly_usd}``), at the root because every
-profile shares it: the owner's own sessions and every bot. ``budget.set`` writes it, ``budget.get`` reads it. A file
-that cannot be read is a problem, and a problem fails closed: nothing runs until it is fixed or removed.
-
-**What is counted.** Every ``usage.recorded`` event of this calendar month (UTC) in the ledgers of the root and of every
-``profiles/<name>``, priced as the API would bill it (the same API-equivalent the run cap counts, so a subscription's
-tokens count too). Nothing is stored but the budget: the spend is computed from the ledgers on the way in. A model with
-no price is listed as unpriced and left out of the sum, never counted as free; a session whose own model is unpriced
-cannot be measured against the budget and is refused while one is set.
-
-**Cost.** Each ledger file is read again only when its size or modification time changed, and the whole set at most
-every ``RESCAN_S`` seconds, so a turn reads a figure at most that old. Ledgers moved elsewhere with ``ledger_dir`` are
-counted for this profile only.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -45,7 +28,6 @@ def budget_path(root: Path) -> Path:
 
 
 def read_budget(root: Path) -> tuple[float | None, str | None]:
-    """``(monthly_usd, problem)``: the budget, None when none is set, and why the file could not be used."""
     path = budget_path(root)
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -67,7 +49,6 @@ def read_budget(root: Path) -> tuple[float | None, str | None]:
 
 
 def write_budget(root: Path, monthly_usd: Any) -> dict[str, Any]:
-    """Set (a string of dollars, like ``"50.00"``) or clear (``None``) the monthly budget. Atomic."""
     if monthly_usd is not None and (not isinstance(monthly_usd, str) or not _AMOUNT.match(monthly_usd)):
         raise InvalidParamsError("monthly_usd is dollars, like '50.00', or null", data={"found": repr(monthly_usd)})
     path = budget_path(root)
@@ -97,16 +78,12 @@ def next_month(now: datetime) -> datetime:
 
 @dataclass(frozen=True, slots=True)
 class MonthSpend:
-    """This month's spend: the priced part, and the models whose usage has no price (left out of the sum)."""
-
     spent_usd: float
     unpriced: tuple[str, ...]
-    since: str  # the month's first instant, RFC 3339
+    since: str
 
 
 def ledger_files(root: Path, extra: Iterable[Path] = ()) -> list[Path]:
-    """The ledgers of the root and of every named profile, and any other ledger folder given. Sidecars (the turn
-    book) are not ledgers."""
     folders = [root / "boopis" / "ledger", *extra]
     profiles = root / "profiles"
     with contextlib.suppress(OSError):
@@ -127,7 +104,6 @@ def ledger_files(root: Path, extra: Iterable[Path] = ()) -> list[Path]:
 
 
 def _records(path: Path, since: str) -> list[Mapping[str, Any]]:
-    """The ``usage.recorded`` payloads of one ledger since ``since`` (RFC 3339 strings in UTC compare as text)."""
     out: list[Mapping[str, Any]] = []
     try:
         text = path.read_text(encoding="utf-8")
@@ -150,7 +126,6 @@ def _records(path: Path, since: str) -> list[Mapping[str, Any]]:
 
 
 def price(records: Iterable[Mapping[str, Any]], book: PriceBook) -> tuple[float, tuple[str, ...]]:
-    """API-equivalent dollars of the priced records, and the models left out because they have no price."""
     groups: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
     for record in records:
         groups.setdefault((str(record.get("provider", "")), str(record.get("model", ""))), []).append(record)
@@ -166,8 +141,6 @@ def price(records: Iterable[Mapping[str, Any]], book: PriceBook) -> tuple[float,
 
 
 class MonthScanner:
-    """The month's spend for one root, kept per file and refreshed at most every ``rescan_s`` seconds."""
-
     def __init__(self, rescan_s: float = RESCAN_S, clock: Callable[[], float] = time.monotonic) -> None:
         self.rescan_s = rescan_s
         self.clock = clock
@@ -194,7 +167,7 @@ class MonthScanner:
                 except OSError:
                     continue
                 if info.st_mtime < cutoff:
-                    continue  # last written before this month began
+                    continue
                 stamp = (info.st_mtime_ns, info.st_size)
                 kept = self._files.get(path)
                 if kept is None or kept[0] != stamp:

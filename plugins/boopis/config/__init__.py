@@ -1,5 +1,3 @@
-"""``boopis.config``: plugin settings and trust-gated project settings, validated at load."""
-
 from __future__ import annotations
 
 from .loader import (
