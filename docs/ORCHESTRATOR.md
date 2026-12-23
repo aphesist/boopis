@@ -848,6 +848,55 @@ lead-decided sources") against his leave of 25 November and his message of 23 De
 where no board or decision covers what a person sees, build the nearest thing from kit parts, show it to him in
 batches, and count it undecided until he has seen it; only heavy matters wait.
 
+### Stream 2: the measured baseline of build 19 (23 December)
+
+Measured on the rig (the extracted AppImage with its bundled engine, Xvfb, no GPU, 1440 x 900, a stand-in model
+that answers at once, four cores shared with other agents at a load of 2 to 12). The counts of commands and
+restarts carry over to a desktop; the seconds do not. min / median / max:
+
+| What | n | Seconds |
+|---|---|---|
+| Fresh home to "Let's start" | 3 | 1.1 / 1.3 / 1.5 |
+| Relaunch to usable | 4 | 14.0 / 14.3 / 18.3 |
+| Relaunch with a connector that cannot connect | 4 | 20.2 / 20.9 / 22.0 |
+| Hello | 4 | 20.5 / 23.5 / 33.4 |
+| The model page | 4 | 18.4 / 23.3 / 34.7 |
+| Build of one bot | 4 | 33.5 / 47.6 / 66.5 |
+
+- **The waits are engine command-line starts, one after another, and engine restarts. Not drawing, not the model.**
+  One `hermes config get` costs 0.6 to 0.7 s and the host runs one per key (`setup/ops.rs:173`, `:184`,
+  `connectors/ops.rs:386`, `:396`, `bots/mod.rs` `prepare`): 107 engine commands in one first run. Hello: 19
+  commands, 19.3 of 22.4 s. A bot's build: 34 commands, 40.0 of 41.5 s. The model page: 16 commands and an engine
+  stop and start (11 s).
+- **Relaunch (14.4 s typical):** the running engine is stopped because it holds the previous run's token (1.6 s),
+  the engine boots (6.7 s), a second `gateway ensure` (0.9 s), then 10 to 12 commands at once that fight for the
+  cores (3 to 4 s for what costs 0.7 s alone); the UI's `ready` waits for six reads together
+  (`ui/src/host/live-provider.ts:872`). On screen: the same words for 12 to 20 s, then the whole app at once.
+- A connector that cannot connect holds every engine start for 8.3 to 9.1 s instead of 1.0 to 1.9 s (the engine
+  tries it three times). The one seen was Context7, which the first run itself offers; it failed with "npm: not
+  installed" although npm was on the app's PATH.
+- A press reacts in 15 to 30 ms (median, press to first drawn change). The jank is one-frame cuts: opening a chat,
+  "Done with this", closing Settings (700 px), the Store and the palette. Chromium in CI holds 59 to 60 fps with the
+  same jumps, so they are in the code. On `webkit-cpu` in CI, p95 is 57 ms for the tab switch and 36 ms for
+  scrolling, with 9 to 40% of frames over 16.7 ms.
+- At rest: host and UI 341 to 413 MB PSS (budget 250); the web process uses 16 to 17% of a core with nobody
+  touching it (the orbs' drift is the likely reason; not proven by switching it off).
+- First paint about 1.3 s after start, after 0.65 s of empty ground; on a fresh home "Getting boopis ready" shows
+  for one frame before Hello. `index.html` asks for 34 files, 1,560 KB.
+- The bundle: JS 1,955 KB in 69 files, CSS 221 KB, fonts 1,200 KB (each as woff and woff2), source maps 6,433 KB.
+- Not measured: `hx` (its benchmarks need a release build), a real GPU or 120 Hz, a real model's time, the
+  AppImage's mount, a cold disk. The plugin's import is 13 ms alone; inside the engine's start it is not separated.
+- The lead looked at the 30 fps strips (`motion/key-transitions.jpg`): opening a bot's chat replaces the whole
+  thread in one frame; "Done with this" removes the card and moves the thread in one frame.
+- The tooling is in the scratch folder (`reports/baseline/scripts`, with a README; the old `pkill -f` replaced by
+  recorded pids; the missing `probe.js` rewritten). It does not travel: it is to be committed under
+  `docs/orchestrator/realpass/` on this branch.
+
+The order the lead takes from it: (1) engine settings without a start per key, which is one fault behind Hello, the
+model page, a bot's build and the relaunch page (started as `work/engine-commands`); (2) the relaunch's restart,
+which is ADR-0061 and the owner's to decide, with numbers; (3) the area passes for the one-frame cuts; (4) waits
+that say how far they are; (5) the connector that holds every start; (6) first paint, rest and memory.
+
 ### Stream 2: where the light pass really stands (read by the lead, 23 December)
 
 From `docs/refactor/LEDGER.md` (137 rows, 90 not done):
@@ -979,4 +1028,5 @@ In the scratch folder (`reports/film/TREATMENT.md`, `storyboard.png`, a 2.5 s pi
 | 23 Dec, 06:3x | The comment census came back and the policy was decided (above). Started on local branches, each in its own worktree: `work/retire-v6` (v6 out of the app, the lab, CI and the repository, and the desktop build's source maps), `work/models` (what can ship on today's engine, and the groundwork for the switch), `work/comments-check` (the checker, wired, with the four CI jobs made able to fail). The film's agent was redirected to a trailer of 34 to 38 s with a product movement in the middle. All builders were told to write no new comments. Shared `CARGO_TARGET_DIR` in the scratch folder for every builder. |
 | 23 Dec, 06:4x | The setup half of the instruction audit came back and is being applied on `work/instructions-setup`, on top of `work/instructions-ui`. The film's second storyboard (34.0 s, nine beats, each picture a frame of the working film) was looked at and accepted with three notes: the night as an eyelid closing over the frame, a bot made in the New bot popup, the room, the record counted to 17, "On the plans you already pay for." Gates on HEAD here: `tsc`, `copy:check`, `tokens:check`, `static-scan`, `cargo fmt` and clippy on the workspace exit 0; the host's tests are running. The pinned Playwright (1.63.0) launches the browser this machine has. The environment's setup script was run whole from the parent folder (8 s when all is present). |
 | 23 Dec, 06:4x | The comment checker came back on `work/comments-check` (3 commits; verified by the lead: 94 tests pass, it runs in 4 s, exits 2 when it cannot load its tokenizer, and the four CI jobs can now fail a run). Its red list: 38,370 banned lines in 1,976 of 2,047 files. Thin spots it named: a swap of one comment for another in a file passes (counts); 29 kept rustdoc comments cite an authority; three `HAZARD:` notes a file may be too few in `hx-sandbox`. Integrated on a local branch `integration` (its own worktree): the checker, the 12 commits of the UI and host instruction rewrite, and the lead's commit recording the owner's answers of today in `docs/refactor/` (Q-6 answered; a gap no longer waits; where the kit and a screen's latest board disagree the kit is fixed to the board). Rust gates on HEAD: `cargo fmt` and clippy exit 0; the host's tests 1,577 passed and 3 failed for a missing `ssh-keygen`; with `openssh-client` installed all three pass (added to the setup script, with `openssh-server`); `boopis-hostops` 28 passed. The full vitest and smoke runs on HEAD are in progress. |
+| 23 Dec, 06:5x | The baseline came back (above) and wave 1 is complete. On HEAD in this machine the full vitest suite passes (319 files, 3,598 tests, 289 s under load). `work/engine-commands` started. |
 
