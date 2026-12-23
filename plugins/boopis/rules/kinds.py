@@ -1,10 +1,3 @@
-"""``rules.kinds``: the reviewer's reading of a new rule's kinds, for Settings' save dialog
-(``docs/specs/rules-engine.md`` section 11). It decides nothing: the owner sees the kinds and may change them before the
-host saves the rule. The rule's words are untrusted input, sent only inside a delimited block; the answer is held to the
-known kinds by its schema and checked again here. Its usage is recorded like every reviewer call
-(``purpose: reviewer``).
-"""
-
 from __future__ import annotations
 
 import secrets
@@ -30,7 +23,6 @@ def schema(kinds: tuple[str, ...]) -> dict[str, Any]:
 
 
 def read_kinds(llm: LlmCall | None, route: Reviewer, text: str, tables: Tables) -> list[str]:
-    """The kinds the reviewer reads in ``text``, in the shared list's order. Raises :class:`ReviewerFailure`."""
     if llm is None or not route.configured:
         raise ReviewerFailure("no reviewer is set up")
     nonce = secrets.token_hex(8)

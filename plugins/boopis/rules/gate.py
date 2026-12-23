@@ -1,29 +1,3 @@
-"""The rules engine's step of the one permission function (``docs/specs/rules-engine.md`` sections 3, 6 and 8,
-ADR-0060).
-
-For a bot's session, after the host protections, the hard policy and the bot's Block rows (``policy.tiers``):
-
-1. **Pre-filter** (``rules.prefilter``): the unedited defaults, by their patterns. On an exact call a miss decides.
-2. **Reviewer** (``rules.reviewer``): every enabled rule for this bot whose kinds cover the call and that the pre-filter
-   did not decide, with this bot's plain-language exceptions, in one request. Skipped when the pre-filter already
-   matched and no plain-language exception could except it, and when nothing is left to ask.
-   The defaults about the computer the work runs on are not judged for a call that only touches a bot's own computer
-   (ADR-0072: a container, a server, another computer; never the person's computer, and never a session).
-3. **Exceptions** for this bot: a deterministic one (``match``: the policy's rule grammar, ``match_cwd``) that matches,
-   or a plain-language one the reviewer says applies, removes what it excepts (rule ids and ``row.<category>``).
-4. Matched rules left: **the card**, the engine's approval gate, naming each rule verbatim. The bot's Ask row left: the
-   row's card (``policy.tiers``, unchanged). Nothing left: the rest of the policy decides.
-
-**Fail closed.** A reviewer failure, no reviewer set up, or a ``rules.json`` that cannot be read holds the call at a
-card ("The reviewer could not check this"). In a scheduled run no person can answer, so a match or a hold is a refusal
-that tells the model to report it, and the step is parked for the owner (section 8.3). From an exec cell an ask is the
-kernel's refusal, as every ask (``exec/calls.py``).
-
-"Allow all this turn" is the engine's ``session`` answer on a turn-scoped key (``boopis:rule:<ids>:<tool>:<turn>``), so
-the next turn asks again; "Always allow" answers ``once`` and drafts an exception (``rules.draft``); the engine's own
-``always`` is never meant for these cards.
-"""
-
 from __future__ import annotations
 
 import os
@@ -50,21 +24,16 @@ _LQ, _RQ = "“", "”"
 
 @dataclass(frozen=True, slots=True)
 class Explained:
-    """What the gate found for one call (``rules.explain`` and the tests): each rule's verdict and how it was
-    reached."""
-
     matched: tuple[str, ...]
-    verdicts: Mapping[str, tuple[bool, str]]  # id -> (applies, by: pattern, reviewer, exception)
+    verdicts: Mapping[str, tuple[bool, str]]
     reviewed: bool
-    held: str = ""  # why the reviewer could not check it, when it could not
+    held: str = ""
     excepted: tuple[str, ...] = ()
     why: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
 class Pending:
-    """A card the gate raised, kept for ``rules.draft`` (in memory, per session, a few minutes)."""
-
     at: float
     message: str
     tool: str
@@ -97,12 +66,7 @@ def pending_for(session_id: str, now: float | None = None) -> list[Pending]:
         return [p for p in _PENDING.get(session_id, []) if at - p.at < keep]
 
 
-# ---------------------------------------------------------------- the judgement
-
-
 def _exception_matches(rule: Rule, call: ToolCall, session: SessionPolicy, defaults: Defaults) -> bool:
-    """A deterministic exception: one of its ``match`` texts allows the call (and, when set, the call runs in
-    ``match_cwd``)."""
     if not rule.match:
         return False
     if rule.match_cwd:
@@ -131,7 +95,6 @@ def explain(
     redact: Redact = lambda s: s,
     tables: Tables | None = None,
 ) -> Explained:
-    """Which rules apply to this call, and which rows and rules this bot's exceptions remove."""
     t = tables or load()
     bot = session.bot.name if session.bot is not None else ""
     reading = prefilter.read_call(call, session, defaults, t)
@@ -146,7 +109,7 @@ def explain(
     for rule in doc.asks(bot):
         if not (set(rule.kinds) & reading.kinds) and "unknown" not in reading.kinds:
             continue
-        if rule.is_default and not rule.edited and rule.id in not_judged:  # an edited default is the person's own
+        if rule.is_default and not rule.edited and rule.id in not_judged:
             continue
         pattern = t.patterns.get(rule.id) if rule.is_default and not rule.edited else None
         if pattern is not None:
@@ -169,7 +132,6 @@ def explain(
                 verdicts[ex.id] = (True, "exception")
         else:
             plain.append(Asked(ex.id, ex.text, ex.excepts))
-    # a plain-language exception is worth asking about only when it could remove something that would ask
     could_ask = set(matched) | {a.id for a in to_review} | set(rows)
     plain = [a for a in plain if set(a.excepts) & could_ask]
     reviewed = False
@@ -177,7 +139,7 @@ def explain(
     why: dict[str, str] = {}
     if to_review or plain:
         if not to_review and matched and not plain:
-            pass  # the pattern already decided: the card is the outcome, no reviewer call
+            pass
         else:
             review = Review(
                 bot=bot,
@@ -208,8 +170,6 @@ def explain(
 
 
 def _on_its_own_computer(call: ToolCall, session: SessionPolicy, reading: prefilter.Reading, t: Tables) -> bool:
-    """Whether the call only touches the bot's own computer (ADR-0072): a tool that runs there, and with ``/project``
-    shared from the person's computer, a call read whole that names no path in it. Else every default is judged."""
     if not session.own_computer or call.tool not in t.own_computer_tools:
         return False
     if not session.mounts:
@@ -230,9 +190,6 @@ def _facts(call: ToolCall, session: SessionPolicy, reading: prefilter.Reading) -
     }
 
 
-# ---------------------------------------------------------------- the step
-
-
 def decide(
     call: ToolCall,
     session: SessionPolicy,
@@ -243,14 +200,13 @@ def decide(
     redact: Redact = lambda s: s,
     park: Callable[[ToolCall, SessionPolicy, tuple[Rule, ...], str], None] | None = None,
 ) -> Decision | None:
-    """The card, a refusal, the row's card, or None to go on with the rest of the policy."""
     doc = session.rules
     if doc is None or session.bot is None:
         return row
     from .grants import consume
 
     if consume(call) is not None:
-        return None  # the owner approved this very step of a parked run (section 8.3): it passes the rules, once
+        return None
     t = load()
     rows = (ROW_PREFIX + row.rule,) if row is not None and row.kind == "approve" else ()
     found = explain(call, session, defaults, doc, rows, llm=llm, redact=redact, tables=t)
@@ -273,7 +229,6 @@ def _turn(call: ToolCall) -> str:
 
 
 def summary(call: ToolCall, tables: Tables) -> str:
-    """The card's first words (the B40 summary): what kind of thing, and the program or the tool."""
     words = tables.summaries.get(call.tool) or ("Use " + call.tool.split("__")[-1].replace("_", " "))
     command = call.args.get("command")
     if isinstance(command, str) and command.strip():
@@ -347,8 +302,6 @@ def _refuse(
     held: str,
     park: Callable[[ToolCall, SessionPolicy, tuple[Rule, ...], str], None] | None,
 ) -> Decision:
-    """A scheduled run: nobody can answer now. The step is refused, parked for the owner, and the model told to
-    report."""
     if park is not None:
         try:
             park(call, session, matched, held)

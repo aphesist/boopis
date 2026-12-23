@@ -1,16 +1,3 @@
-"""``plugin.boopis.rules.*`` (``docs/PROTOCOL.md`` section 3, capability ``rules-v1``): the rules engine's RPCs. None of
-them writes ``rules.json``: the host is its only writer (its Tauri commands, from the window).
-
-- ``rules.draft {session_id, description}``: "Always allow" on a card; the narrowest exception, written nowhere.
-- ``rules.explain {bot, tool, args, cwd?}``: a dry check of one call (Settings' "Try it", the tests); makes no card. A
-  reviewer call is made only with ``review: true``.
-- ``rules.grant {session_id, parked_id, grant}``: the host's re-run of a parked step (section 8.3): the step may run
-  once in that session. ``grant`` is a one-time owner grant, redeemed with the host (``grant.redeem``) before anything.
-- ``rules.kinds {text}``: the reviewer's reading of a new rule's kinds, for the save dialog; decides and writes nothing.
-- ``rules.reviewer.rank {}``: the connected models ranked by the cost of a standard check (the cheapest is the reviewer
-  in ``auto`` mode); the unpriced ones listed apart.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -81,7 +68,6 @@ def rules_explain(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
 
 
 def _place(root: Any, bot: str) -> tuple[bool, tuple[str, ...]]:
-    """Where the bot's tools run, as its session sees it (ADR-0072); no profile here: the person's computer."""
     from ..bots import engine_config, homes
     from ..bots.errors import BotNotFoundError
     from .data import load

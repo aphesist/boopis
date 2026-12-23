@@ -1,15 +1,3 @@
-"""``<root>/boopis/rules.json``, as the plugin reads it (``docs/specs/rules-engine.md`` section 11).
-
-The host is the only writer (``crates/boopis-rules``; a bot's session cannot write it, B47 H2). Every plugin copy reads
-it again when it changes (its modification time and size are the cache key, like ``bot.json``).
-
-- **No file yet**: the owner's shipped defaults apply, all enabled (revision 0). The host creates the file on its next
-  start; until then the defaults must not wait for it.
-- **A file that cannot be read, is not a rules file, or was written by a newer boopis**: a ``problem``. The gate then
-  holds every call a rule could concern (fail closed): Settings says "Rules can't be read. Every action asks."
-- Unknown keys are ignored here and kept by the host.
-"""
-
 from __future__ import annotations
 
 import json
@@ -27,19 +15,17 @@ FILE = ("boopis", "rules.json")
 
 @dataclass(frozen=True, slots=True)
 class Rule:
-    """One rule or exception of the list."""
-
     id: str
-    type: str  # "ask" or "exception"
+    type: str
     text: str
     enabled: bool = True
-    source: str = "owner"  # default, owner, card, chat
-    edited: bool = False  # a default whose text the owner changed: its patterns no longer apply
-    bots: tuple[str, ...] | None = None  # None: every bot
+    source: str = "owner"
+    edited: bool = False
+    bots: tuple[str, ...] | None = None
     kinds: tuple[str, ...] = ()
-    state: str = "active"  # exceptions: active or draft (a draft is never applied)
-    excepts: tuple[str, ...] = ()  # exceptions: the rule ids (and ``row.<category>``) they except
-    match: tuple[str, ...] = ()  # exceptions: policy rule texts that decide them without the reviewer
+    state: str = "active"
+    excepts: tuple[str, ...] = ()
+    match: tuple[str, ...] = ()
     match_cwd: str = ""
 
     def for_bot(self, bot: str) -> bool:
@@ -52,7 +38,7 @@ class Rule:
 
 @dataclass(frozen=True, slots=True)
 class Reviewer:
-    mode: str = "auto"  # auto or pinned
+    mode: str = "auto"
     provider: str = ""
     model: str = ""
 
@@ -66,7 +52,7 @@ class RulesDoc:
     revision: int = 0
     rules: tuple[Rule, ...] = ()
     reviewer: Reviewer = field(default_factory=Reviewer)
-    problem: str = ""  # the file could not be trusted: the gate holds every call a rule could concern
+    problem: str = ""
 
     def asks(self, bot: str) -> tuple[Rule, ...]:
         return tuple(r for r in self.rules if r.type == "ask" and r.enabled and r.for_bot(bot))
@@ -81,7 +67,6 @@ class RulesDoc:
 
 
 def shipped(tables: Tables | None = None) -> RulesDoc:
-    """The owner's defaults as the list a root without ``rules.json`` has."""
     t = tables or load()
     return RulesDoc(
         revision=0,
@@ -99,7 +84,6 @@ def _strings(value: Any) -> tuple[str, ...]:
 
 
 def parse(doc: Any, tables: Tables | None = None) -> RulesDoc:
-    """The document as the gate reads it. A document that is not a rules file is a ``problem``, never a guess."""
     t = tables or load()
     try:
         if not isinstance(doc, Mapping):
@@ -161,7 +145,6 @@ def path_of(root: Path) -> Path:
 
 
 def read(root: Path) -> RulesDoc:
-    """The rules of this engine root. Never raises."""
     path = path_of(root)
     try:
         info = path.stat()

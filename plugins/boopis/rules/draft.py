@@ -1,14 +1,3 @@
-""" "Always allow" drafts the narrowest exception (``docs/specs/rules-engine.md`` section 10). Writes nothing.
-
-The UI sends the card's text (the plugin never learns the engine's ``prompt_id``); the plugin finds that session's
-pending call whose card text matches (kept in memory a few minutes, ``rules.gate``), and returns a draft: one line of
-text naming the program, the target and the folder, a deterministic ``match`` in the policy's rule grammar when the
-call allows one (a terminal line: ``Bash(<the exact line>)``; a file tool: ``Write(<path>)``; an MCP tool: its name),
-``match_cwd``, ``excepts`` (the matched rule ids) and ``bots`` (this bot). A card that is not found (a kanban or cron
-worker's own process) gets a draft from its text alone, with no ``match``. The owner edits it and the host saves it; or
-nothing is saved. The text is written here from the call, never by a model: the narrowest wording is the call itself.
-"""
-
 from __future__ import annotations
 
 import re
@@ -51,13 +40,11 @@ def _text_of(p: Pending, cut: int) -> str:
 
 
 def draft(session_id: str, description: str, doc_rules: Mapping[str, str]) -> dict[str, Any]:
-    """The draft for the card whose text is ``description``. ``doc_rules`` maps each rule's text to its id (to read a
-    card raised elsewhere)."""
     t = load()
     cut = int(t.draft["max_text"])
     want = _norm(description)
     found = next((p for p in reversed(pending_for(session_id)) if _norm(p.message) == want), None)
-    if found is None:  # the engine may cut or redact the text: the first line and the rule lines are enough
+    if found is None:
         lines = [line.strip() for line in description.splitlines() if line.strip()]
         head = lines[0] if lines else ""
         found = next((p for p in reversed(pending_for(session_id)) if _norm(p.summary) == _norm(head)), None)

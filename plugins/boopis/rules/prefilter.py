@@ -1,16 +1,3 @@
-"""The pre-filter (``docs/specs/rules-engine.md`` section 5): what a call is, and the patterns of the unedited defaults.
-
-**What a call is** (:func:`read_call`): its kinds (section 7.1), whether it is read whole (**exact**: a file tool with
-resolved paths, a message tool, a terminal line the splitter parses with no expansion) or not (**opaque**: code, a line
-that does not parse, the browser, computer use, an MCP tool, a tool boopis does not know), the paths it names
-(resolved, symlinks followed) and its simple commands.
-
-**A pattern** belongs to an unedited default rule (a default whose text the owner changed is judged by the reviewer
-only: the text may now mean less). On an exact call a miss decides the rule: it does not apply, and the reviewer is not
-asked about it. On an opaque call a hit asks and a miss leaves the rule to the reviewer. Deterministic and pure: no
-network, no model, under a millisecond for a usual call.
-"""
-
 from __future__ import annotations
 
 import os
@@ -35,19 +22,16 @@ _SCRIPT_KEYS = ("command", "cmd", "code", "script")
 
 @dataclass(frozen=True, slots=True)
 class Reading:
-    """What the pre-filter read of one call."""
-
     kinds: frozenset[str]
     exact: bool
     inert: bool
-    paths: tuple[ResolvedPath, ...]  # every path the call names, resolved
-    written: tuple[ResolvedPath, ...]  # the paths it writes, as far as it can be told
-    commands: tuple[tuple[str, ...], ...]  # its simple commands (a terminal line, or code scanned token by token)
-    text: str  # the command line or the code, for the few checks that read it whole
+    paths: tuple[ResolvedPath, ...]
+    written: tuple[ResolvedPath, ...]
+    commands: tuple[tuple[str, ...], ...]
+    text: str
 
 
 def kinds_of(call: ToolCall, defaults: Defaults, tables: Tables) -> tuple[frozenset[str], bool]:
-    """The call's kinds, and whether it is inert (never reviewed)."""
     tool = call.tool
     if tool in tables.inert:
         return frozenset(), True
@@ -107,7 +91,6 @@ def read_call(call: ToolCall, session: SessionPolicy, defaults: Defaults, tables
                 not shellcmd.has_dynamic_text(p.words) and shellcmd.expand_shell_c(p.words) is not None for p in parsed
             )
             commands = simple_commands(script)
-            # the words as written too: ``simple_commands`` looks through ``sudo`` and ``env``, a rule asks about them
             for part in parsed or ():
                 if part.words:
                     raw = (os.path.basename(part.words[0]), *part.words[1:])
@@ -124,7 +107,6 @@ def read_call(call: ToolCall, session: SessionPolicy, defaults: Defaults, tables
         else:
             commands = token_commands(script)[:_MAX_TOKENS]
             exact = False
-        # tokens the split cannot show as words: a redirection's target, a path inside quotes or code
         for token in [t for t in _TOKENS.split(script) if t][:_MAX_TOKENS]:
             if _pathlike(token):
                 r = _resolve(token, cwd)
@@ -136,8 +118,6 @@ def read_call(call: ToolCall, session: SessionPolicy, defaults: Defaults, tables
 
 
 def _written_by_line(text: str, cwd: str, commands: Sequence[tuple[str, ...]]) -> list[ResolvedPath]:
-    """The paths a command line or code may write: redirection targets, and the operands of programs that write their
-    last operand or every operand (``cp``, ``mv``, ``tee``, ``install``, ``ln``, ``dd of=``, ``sed -i``, deleters)."""
     out: list[ResolvedPath] = []
     for m in re.finditer(r"(?:^|[^<0-9&])>>?\|?\s*([^\s;|&<>]+)", text):
         r = _resolve(m.group(1), cwd)
@@ -161,9 +141,6 @@ def _written_by_line(text: str, cwd: str, commands: Sequence[tuple[str, ...]]) -
             if r is not None:
                 out.append(r)
     return out
-
-
-# ---------------------------------------------------------------- the patterns
 
 
 def _glob(spec: str, root: str) -> str:
@@ -191,7 +168,6 @@ def _outside(path: ResolvedPath, session: SessionPolicy) -> bool:
 
 
 def _shallow(path: ResolvedPath) -> bool:
-    """``/``, a folder one or two levels under ``/``, the home folder or one level under it."""
     home = os.path.realpath(os.path.expanduser("~")).replace(os.sep, "/")
     abs_ = path.absolute.rstrip("/") or "/"
     if abs_ == "/" or abs_.count("/") <= 2:
@@ -254,8 +230,6 @@ def _check(name: str, call: ToolCall, reading: Reading, session: SessionPolicy, 
 def hit(
     pattern: Pattern, call: ToolCall, reading: Reading, session: SessionPolicy, defaults: Defaults
 ) -> tuple[bool, bool]:
-    """``(hit, hint_only)``: whether the pattern matches the call, and whether that match is only a hint (a pattern that
-    is a hint by nature, ``hint_commands``: it asks on an opaque call and leaves an exact one to the reviewer)."""
     if call.tool in pattern.tools:
         return True, False
     if call.tool.startswith(MCP_PREFIX) and any(w in call.tool.lower() for w in pattern.mcp_words):

@@ -1,7 +1,3 @@
-"""The rules engine's tables: the owner's default rules (``data/default-rules.json``, a copy of the shared file the host
-writes ``rules.json`` from) and the pre-filter, the call kinds and the reviewer's numbers
-(``policy/default_rules.json``). Loaded once (STANDARDS rule 6: data, not constants)."""
-
 from __future__ import annotations
 
 import json
@@ -21,13 +17,11 @@ class DefaultRule:
     id: str
     text: str
     kinds: tuple[str, ...]
-    about_the_computer: bool = False  # concerns the computer the work runs on (ADR-0072)
+    about_the_computer: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class Pattern:
-    """The pre-filter of one unedited default rule (``policy/default_rules.json`` ``patterns``)."""
-
     commands: tuple[tuple[str, ...], ...] = ()
     hint_commands: tuple[tuple[str, ...], ...] = ()
     paths: tuple[str, ...] = ()
@@ -43,7 +37,7 @@ class Tables:
     defaults_version: int
     all_kinds: tuple[str, ...]
     defaults: tuple[DefaultRule, ...]
-    call_kinds: Mapping[str, str]  # tool -> kind
+    call_kinds: Mapping[str, str]
     browser_prefix: str
     exact_kinds: frozenset[str]
     inert: frozenset[str]
@@ -51,15 +45,14 @@ class Tables:
     summaries: Mapping[str, str]
     reviewer: Mapping[str, Any]
     draft: Mapping[str, Any]
-    own_computer_backends: frozenset[str]  # ``terminal.backend`` values whose tools run on a computer of the bot's own
-    own_computer_tools: frozenset[str]  # the tools that run there (through the engine's terminal backend)
+    own_computer_backends: frozenset[str]
+    own_computer_tools: frozenset[str]
 
     def default(self, rule_id: str) -> DefaultRule | None:
         return next((d for d in self.defaults if d.id == rule_id), None)
 
     @property
     def about_the_computer(self) -> frozenset[str]:
-        """The ids of the defaults about the computer the work runs on (ADR-0072)."""
         return frozenset(d.id for d in self.defaults if d.about_the_computer)
 
 

@@ -1,26 +1,3 @@
-"""The reviewer (``docs/specs/rules-engine.md`` section 7): one model call that says, for each rule and exception it is
-given, whether it applies to one action.
-
-- **Trusted** (the system prompt): the fixed instructions (``policy/reviewer.md``), then each rule as id and text, then
-  each exception as id, text and the ids it excepts. Only text the host wrote into ``rules.json``.
-- **Facts** (computed by the plugin from the call): the bot, its folder, the call's kinds, the resolved paths marked
-inside
-  or outside the folder, the programs found.
-- **Untrusted** (the action): the tool and its arguments as canonical JSON, redacted, each string cut to 4,000
-characters
-  and the whole to 12,000, inside ``<action id="<random>">`` and its closing tag. The system prompt is the same bytes
-  whatever the action holds.
-
-Through the engine's public plugin LLM access (``ctx.llm.complete_structured``, ``task="boopis_reviewer"``), with a JSON
-schema. **A failure holds the action** (:class:`ReviewerFailure`): no reviewer configured, a timeout, an error, a reply
-that does not parse, a missing, unknown or repeated id, or a reply from another route than ``rules.json`` names (a bot
-that rewrote its own settings is held).
-
-**Cache**: per process, in memory, at most ``cache_max`` entries for ``cache_ttl_s`` each. The key is a SHA-256 over the
-tool, the redacted arguments, the folder, the bot, the rules' revision and the reviewer's route, so a changed rule or a
-new reviewer misses it (the invalidation rule, STANDARDS section 6). Both outcomes are cached; a failure never is.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -64,13 +41,11 @@ _INSTRUCTIONS = (
 )
 _PROMPT = Path(__file__).resolve().parent.parent / "policy" / "reviewer.md"
 
-LlmCall = Callable[..., Any]  # ``ctx.llm.complete_structured``
+LlmCall = Callable[..., Any]
 Redact = Callable[[str], str]
 
 
 class ReviewerFailure(Exception):
-    """The reviewer could not check this action. ``reason`` is said on the card."""
-
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
@@ -78,8 +53,6 @@ class ReviewerFailure(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Asked:
-    """A rule or an exception put to the reviewer."""
-
     id: str
     text: str
     excepts: tuple[str, ...] = ()
@@ -114,7 +87,6 @@ def instructions() -> str:
 
 
 def system_prompt(review: Review) -> str:
-    """The trusted part: fixed instructions, then the rules and exceptions by id. Never anything from the action."""
     lines = [instructions(), "", "Rules:"]
     lines += [f"- {a.id}: {_one_line(a.text)}" for a in review.rules] or ["- (none)"]
     lines += ["", "Exceptions (each says which rules it excepts):"]
@@ -143,7 +115,6 @@ def _cut(value: Any, limit: int, depth: int = 0) -> Any:
 
 
 def canonical_action(tool: str, args: Mapping[str, Any], tables: Tables, redact: Redact) -> str:
-    """The action as canonical JSON, redacted, each string cut and the whole bounded."""
     limits = tables.reviewer
     body = json.dumps(
         {"tool": tool, "arguments": _cut(dict(args), int(limits["max_string"]))},
@@ -162,7 +133,6 @@ def action_block(canonical: str, nonce: str) -> str:
 
 
 def parse_reply(parsed: Any, ids: Sequence[str]) -> Verdicts:
-    """The verdicts, or a failure: every id exactly once, nothing else."""
     if not isinstance(parsed, Mapping):
         raise ReviewerFailure("its answer was not the verdicts")
     raw = cast("Mapping[str, Any]", parsed).get("verdicts")
@@ -190,8 +160,6 @@ def parse_reply(parsed: Any, ids: Sequence[str]) -> Verdicts:
         raise ReviewerFailure("it did not answer about every rule")
     return Verdicts(applies, why)
 
-
-# ---------------------------------------------------------------- the cache
 
 _CACHE: OrderedDict[str, tuple[float, Verdicts]] = OrderedDict()
 _CACHE_LOCK = threading.Lock()
@@ -231,9 +199,6 @@ def clear_cache() -> None:
         _CACHE.clear()
 
 
-# ---------------------------------------------------------------- the call
-
-
 def facts_text(review: Review) -> str:
     return "Facts (computed by boopis):\n" + json.dumps(
         dict(review.facts), sort_keys=True, ensure_ascii=False, default=str
@@ -249,7 +214,6 @@ def ask(
     *,
     clock: Callable[[], float] = time.monotonic,
 ) -> Verdicts:
-    """The reviewer's verdicts for ``review``. Raises :class:`ReviewerFailure` (the action is then held)."""
     if not review.ids:
         return Verdicts({})
     if llm is None or not route.configured:

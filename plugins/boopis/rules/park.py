@@ -1,12 +1,3 @@
-"""A scheduled run's refused step, parked for the owner (``docs/specs/rules-engine.md`` section 8.3).
-
-``<root>/boopis/parked/<id>.json``, mode ``0600``, written by the plugin's own process (a bot's tool cannot write there:
-B47 H2). It keeps the exact arguments, needed to run the step again once the owner approves it; the ledger keeps only
-their hash, as always. The host shows it as the shared approval card; approving it re-runs the step in a run that
-resumes the scheduled session with a one-time grant (the host-ops channel's ``rules.grant``, ``team-ops.md``: not built
-yet).
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -28,7 +19,6 @@ KEEP = timedelta(days=7)
 
 
 def _id() -> str:
-    """A UUIDv7-shaped id: milliseconds first, so the files sort by time."""
     ms = int(time.time() * 1000)
     rand = secrets.token_bytes(10)
     raw = ms.to_bytes(6, "big") + bytes([0x70 | (rand[0] & 0x0F), rand[1], 0x80 | (rand[2] & 0x3F)]) + rand[3:10]
@@ -42,7 +32,6 @@ def args_sha256(args: Any) -> str:
 
 
 def park(root: Path, call: ToolCall, session: SessionPolicy, matched: tuple[Rule, ...], held: str) -> str:
-    """Write the parked step; returns its id."""
     folder = root.joinpath(*PARKED)
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     now = datetime.now(UTC)
