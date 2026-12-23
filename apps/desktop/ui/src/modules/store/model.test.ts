@@ -56,6 +56,13 @@ describe('the review card', () => {
     const unreviewed = reviewSpec({ ...plan('boopis:firecrawl'), tier: 'not-reviewed', warnings: [{ code: 'unreviewed', level: 'strong', text: 'Nobody has reviewed this item.' }] });
     expect(unreviewed.review?.first[0]).toEqual(['Read this first', 'Nobody has reviewed this item.']);
   });
+  it('what a command in it deletes under the home folder is said first, by name and with its files', () => {
+    const p = plan('boopis:firecrawl');
+    const said = (text: string, path: string): { level: 'caution'; text: string; path: string } => ({ level: 'caution', text, path });
+    const first = reviewSpec({ ...p, scan: { ...p.scan, verdict: 'caution', findings: [said('this file deletes ~/.config/demo/skills', 'INSTALL.md'), said('scripts/x.sh: deletes ~/.config/demo/skills', 'scripts/x.sh'), said('this file pipes a download into a shell', 'INSTALL.md')] } }).review?.first ?? [];
+    expect(first[0]).toEqual(['A command in it deletes ~/.config/demo/skills', 'In INSTALL.md and scripts/x.sh.']);
+    expect(first.filter(([l]) => l.includes('deletes')).length).toBe(1);
+  });
   it('warns plainly for a hosted connector, in the plan and never hidden', () => {
     const p = { ...plan('boopis:firecrawl'), pinned: { type: 'version' as const, value: '1', repo: 'remote:https://mcp.example.com/' }, warnings: [] };
     const rows = reviewSpec(p).review?.first ?? [];

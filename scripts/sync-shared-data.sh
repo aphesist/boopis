@@ -27,6 +27,7 @@ FILES=(
   "apps/shared/data/tool-args.json:required"
   "apps/shared/data/default-rules.json:required"
   "apps/shared/data/blanks.json:required"
+  "apps/shared/data/home-places.json:required"
 )
 
 mode="copy"

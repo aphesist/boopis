@@ -19,6 +19,7 @@ use std::path::{Component, Path, PathBuf};
 use flate2::read::{DeflateDecoder, GzDecoder};
 use sha2::{Digest, Sha256};
 
+use super::home_deletes::home_deletes;
 use super::types::{FindingLevel, Scan, ScanFinding, ScanVerdict};
 use crate::config::StoreLimits;
 use crate::error::{Error, Result};
@@ -567,7 +568,6 @@ const DANGEROUS: &[(&str, &str)] = &[
     ("nc -e ", "hands a shell to a network connection"),
     ("rm -rf /\n", "deletes the whole file system"),
     ("rm -rf / ", "deletes the whole file system"),
-    ("rm -rf ~", "deletes the home folder"),
     (":(){ :|:& };:", "a fork bomb"),
     ("curl -d @", "uploads a file to a server"),
     ("curl --data-binary @", "uploads a file to a server"),
@@ -609,9 +609,6 @@ const MAX_FINDINGS: usize = 50;
 pub fn scan(root: &Path) -> Result<Scan> {
     let mut findings = Vec::new();
     for rel in list_files(root)? {
-        if findings.len() >= MAX_FINDINGS {
-            break;
-        }
         let path = root.join(&rel);
         let Ok(meta) = fs::metadata(&path) else {
             continue;
@@ -634,7 +631,9 @@ pub fn scan(root: &Path) -> Result<Scan> {
             });
             continue;
         }
-        let text = String::from_utf8_lossy(&head).to_ascii_lowercase();
+        let whole = String::from_utf8_lossy(&head);
+        let deletes = home_deletes(&whole, meta.len() > MAX_SCAN_FILE);
+        let text = whole.to_ascii_lowercase();
         let mut hit = |level: FindingLevel, why: &str, list: &[(&str, &str)]| {
             for (needle, what) in list {
                 if text.contains(needle)
@@ -652,6 +651,17 @@ pub fn scan(root: &Path) -> Result<Scan> {
         };
         hit(FindingLevel::Dangerous, "this file", DANGEROUS);
         hit(FindingLevel::Caution, "this file", CAUTION);
+        if let Some(what) = deletes.words() {
+            findings.push(ScanFinding {
+                level: if deletes.refused() {
+                    FindingLevel::Dangerous
+                } else {
+                    FindingLevel::Caution
+                },
+                text: format!("this file {what}"),
+                path: Some(rel.clone()),
+            });
+        }
         if rel.starts_with("scripts/")
             || rel.ends_with(".sh")
             || rel.ends_with(".py")
@@ -664,7 +674,6 @@ pub fn scan(root: &Path) -> Result<Scan> {
             });
         }
     }
-    findings.truncate(MAX_FINDINGS);
     let verdict = if findings.iter().any(|f| f.level == FindingLevel::Dangerous) {
         ScanVerdict::Dangerous
     } else if findings.iter().any(|f| f.level == FindingLevel::Caution) {
@@ -672,6 +681,12 @@ pub fn scan(root: &Path) -> Result<Scan> {
     } else {
         ScanVerdict::Safe
     };
+    findings.sort_by_key(|f| match f.level {
+        FindingLevel::Dangerous => 0,
+        FindingLevel::Caution => 1,
+        FindingLevel::Info => 2,
+    });
+    findings.truncate(MAX_FINDINGS);
     Ok(Scan {
         verdict,
         scanner: SCANNER.to_owned(),

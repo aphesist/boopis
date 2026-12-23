@@ -28,6 +28,7 @@ pub mod backend;
 pub mod cache;
 pub mod discover;
 pub mod github;
+mod home_deletes;
 pub mod install;
 mod listed;
 pub mod net;

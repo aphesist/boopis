@@ -251,13 +251,18 @@ const findingsWords = (found: InstallPlan['scan']['findings']): string => {
   for (const f of found) n.set(f.text, (n.get(f.text) ?? 0) + 1);
   return [...n].map(([text, times]) => text + (times > 1 ? ' (' + String(times) + ' times)' : '')).join('; ');
 };
+const deletesWords = (found: InstallPlan['scan']['findings']): Array<readonly [string, string]> => {
+  const at = new Map<string, Set<string>>();
+  for (const f of found) { const what = /\bdeletes (~\/.+)$/.exec(f.text)?.[1]; if (what) at.set(what, (at.get(what) ?? new Set()).add(f.path ?? 'one of its files')); }
+  return [...at].map(([what, files]) => ['A command in it deletes ' + what, 'In ' + [...files].join(' and ') + '.'] as const);
+};
 const runsIt = (id: string, runs: number): boolean => { const m = /^run-(\d+)$/.exec(id); return !!m && Number(m[1]) <= runs; };
 
 export function reviewOf(plan: InstallPlan, o: ReviewOpts = {}): FormReview {
   const warnings = plan.warnings.filter((w) => w.code !== 'next-session');
   if (isRemote(plan.pinned) && !warnings.some((w) => /remote|hosted/i.test(w.code + ' ' + w.text))) warnings.push({ code: 'remote-hosted', level: 'caution', text: 'This connector is a service the publisher hosts. ' + REMOTE_WORDS + ' What you approve now is its address, not its code.' });
   warnings.sort((a, b) => ['strong', 'caution', 'info'].indexOf(a.level) - ['strong', 'caution', 'info'].indexOf(b.level));
-  const first: Array<readonly [string, string?]> = warnings.map((w) => [WARN_LABEL[w.level], w.text]);
+  const first: Array<readonly [string, string?]> = [...deletesWords(plan.scan.findings), ...warnings.map((w) => [WARN_LABEL[w.level], w.text] as const)];
   if (o.update) {
     if (o.update.widened) first.push(['Reaches further', 'Read it all again, as it adds new code, hosts or keys.']);
     first.push(['Changes', o.update.changes.length ? o.update.changes.map((c) => `${c.change} ${c.type} ${c.name}`).join('; ') : 'No component changes.']);

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .data import limit, table
+from .home_deletes import home_deletes
 
 SCANNER = "boopis component scan (patterns, not a proof)"
 _CODE_SUFFIXES = frozenset(
@@ -21,12 +22,16 @@ def _rules(level: str) -> list[tuple[str, re.Pattern[str], str]]:
     return [(r["id"], re.compile(r["pattern"]), r["text"]) for r in table("scan_rules")[level]]
 
 
-def match_text(text: str, where: str) -> list[dict[str, str]]:
+def match_text(text: str, where: str, cut: bool = False) -> list[dict[str, str]]:
     found: list[dict[str, str]] = []
     for level in ("dangerous", "caution"):
         for _ident, pattern, message in _rules(level):
             if pattern.search(text):
                 found.append({"level": level, "text": f"{where}: {message}", "path": where})
+    deletes = home_deletes(text, cut)
+    if deletes.words and not any(f["text"].endswith("deletes the root or the home folder") for f in found):
+        level = "dangerous" if deletes.refused else "caution"
+        found.append({"level": level, "text": f"{where}: {deletes.words}", "path": where})
     return found
 
 
@@ -75,9 +80,10 @@ def scan_tree(root: Path, commands: Iterable[tuple[str, str]] = ()) -> dict[str,
             continue
         if not (_is_code(rel, mode) or head.startswith(_SHEBANG)):
             continue
-        if len(head) > limit("max_script_bytes"):
+        cut = len(head) > limit("max_script_bytes")
+        if cut:
             findings.append(_unchecked(rel.as_posix(), "is too big to check in full"))
-        findings.extend(match_text(head.decode("utf-8", errors="replace"), rel.as_posix()))
+        findings.extend(match_text(head.decode("utf-8", errors="replace"), rel.as_posix(), cut))
     findings.extend(_unchecked(where, "cannot be read") for where in unread)
     unique = list({(f["level"], f["text"]): f for f in findings}.values())
     unique.sort(key=lambda f: (f["level"] != "dangerous", f["text"]))

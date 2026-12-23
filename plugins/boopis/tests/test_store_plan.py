@@ -13,7 +13,10 @@ from boopis.store import plan as planner
 from boopis.store.canon import canonical, host_plan_hash, plugin_hash
 from boopis.store.data import limit
 from boopis.store.errors import CODES, StoreError
-from boopis.store.scan import scan_tree
+from boopis.store.home_deletes import home_deletes
+from boopis.store.scan import match_text, scan_tree
+from hypothesis import given
+from hypothesis import strategies as st
 from store_support import (
     FIXTURES,
     ROOT,
@@ -195,6 +198,40 @@ def test_a_script_too_big_to_read_whole_is_never_called_safe(tmp_path: Path) -> 
     assert scan_tree(root)["verdict"] == "dangerous", "what was read still counts"
     write_tree(root, {"hooks/x.sh": "echo hi\n", "assets/data.txt": padding})
     assert scan_tree(root)["verdict"] == "safe", "it is not a script"
+
+
+DELETES = json.loads((ROOT / "apps" / "shared" / "data" / "home-deletes.golden.json").read_text(encoding="utf-8"))
+UNREAD = "deletes something in the home folder, and boopis cannot tell what"
+SAID = [
+    *((t, "dangerous", "deletes the home folder") for t in DELETES["home"]),
+    *((t, "dangerous", UNREAD) for t in DELETES["unread"]),
+    *((t, "dangerous", f"deletes {place}") for t, place in DELETES["whole"]),
+    *((t, "caution", f"deletes {places}") for t, places in DELETES["named"]),
+    *((t, "safe", None) for t in DELETES["none"]),
+]
+
+
+@pytest.mark.parametrize(("text", "level", "words"), SAID)
+def test_a_delete_under_the_home_folder_is_said_as_it_is(tmp_path: Path, text: str, level: str, words: str) -> None:
+    assert home_deletes(text).words == words
+    root = write_tree(tmp_path / "s", {"x.sh": text})
+    assert scan_tree(root)["verdict"] == level
+
+
+def test_what_deletes_and_cannot_be_read_to_its_end_is_refused() -> None:
+    line = "rm -rf ~/.cache/demo"
+    assert not home_deletes(line).refused
+    assert home_deletes(line, cut=True).words == UNREAD
+    assert home_deletes(line + " " * 2000 + "~").words == UNREAD
+
+
+@given(st.text(st.sampled_from("ab.~/$HOME{}\"'`\\*?[ \n;&|>2#()-r"), max_size=40))
+def test_what_the_old_rule_refused_is_still_refused(after: str) -> None:
+    old = re.compile(r"\brm\s+(?:-[a-zA-Z]*[rf][a-zA-Z]*\s+)+(?:/|~|\$HOME|\$\{HOME\})(?:\s|/?$|\*)")
+    line = "rm -rf ~" + after
+    assert home_deletes(line).words is not None
+    if old.search(line):
+        assert any(f["level"] == "dangerous" for f in match_text(line, "x.sh"))
 
 
 OLD_START_FILE = re.compile(r"\.profile")
