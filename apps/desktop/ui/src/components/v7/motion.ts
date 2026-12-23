@@ -1,3 +1,4 @@
+import { pace } from './clock';
 import { settleMs, springNamed, springOf } from './spring';
 import type { Spring } from './spring';
 
@@ -13,8 +14,12 @@ export function standardMotion(el: Element = document.body): Motion {
 export const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function standardMove(el: Element, keyframes: Keyframe[] | null): Animation {
-  if (!keyframes || reducedMotion()) return el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms(getComputedStyle(el).getPropertyValue('--dur-dip')), easing: 'linear' });
-  return el.animate(keyframes, standardMotion(el));
+  if (!keyframes || reducedMotion()) {
+    const dip = ms(getComputedStyle(el).getPropertyValue('--dur-dip'));
+    return pace(el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dip, easing: 'linear' }), dip);
+  }
+  const m = standardMotion(el);
+  return pace(el.animate(keyframes, m), m.duration);
 }
 
 const SWING = 'min(5%, 18px)';
@@ -51,7 +56,7 @@ export function readMotion(el: Element): MotionRead {
 const DIP = settleMs(springNamed('smooth')) * 0.27;
 const msOr = (cs: CSSStyleDeclaration, name: string, fallback: number): number => ms(cs.getPropertyValue(name)) || fallback;
 export const dipFade = (el: Element, dip: number, out = false): Animation =>
-  el.animate(out ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dip, easing: 'linear', fill: out ? 'forwards' : 'none' });
+  pace(el.animate(out ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dip, easing: 'linear', fill: out ? 'forwards' : 'none' }), dip);
 
 export interface Turn { on: boolean; promise: Promise<boolean>; done: (ok: boolean) => void }
 export function takeTurn(turns: WeakMap<Element, Turn>, el: Element, on: boolean, isOn: boolean): Turn | Promise<boolean> {

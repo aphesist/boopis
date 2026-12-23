@@ -58,7 +58,7 @@ describe('scene: SelectedMark', () => {
     document.body.style.setProperty('--ease-motion', 'linear(0, 0.9 40%, 1)');
     document.body.style.setProperty('--dur-motion', '592ms');
     const calls: Array<[Element, Keyframe[]]> = [];
-    Object.assign(HTMLElement.prototype, { animate(this: Element, k: Keyframe[]) { calls.push([this, k]); return {}; }, getAnimations: () => [] });
+    Object.assign(HTMLElement.prototype, { animate(this: Element, k: Keyframe[]) { calls.push([this, k]); return { pause: () => undefined }; }, getAnimations: () => [] });
     const t = document.createElement('template');
     t.innerHTML = kit.html.swatches({ label: 'Colour', choose: true, value, items: ['a', 'b', 'c'].map((v) => ({ label: v, hex: '#123456', value: v })) });
     t.content.firstElementChild?.insertAdjacentHTML('afterbegin', kit.html.selectedMark({ variant: 'tile' }));

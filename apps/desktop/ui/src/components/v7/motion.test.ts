@@ -43,7 +43,7 @@ describe('the standard motion', () => {
     const calls: unknown[] = [];
     const el = document.createElement('i');
     document.body.append(el);
-    Object.assign(el, { animate: (k: Keyframe[], o: KeyframeAnimationOptions) => { calls.push([k, o]); return {}; } });
+    Object.assign(el, { animate: (k: Keyframe[], o: KeyframeAnimationOptions) => { calls.push([k, o]); return { pause: () => undefined }; } });
     document.body.style.setProperty('--ease-motion', 'linear(0, 1)'); document.body.style.setProperty('--dur-motion', '592ms'); document.body.style.setProperty('--dur-dip', '160ms');
     standardMove(el, [{ transform: 'translateX(4px)' }, { transform: 'none' }]);
     const mm = window.matchMedia;

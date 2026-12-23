@@ -46,7 +46,7 @@ describe('flip', () => {
     if (!first) throw new Error('no first motion');
     first.currentTime = 120;
     const [x, v] = springAt(springNamed('smooth'), -200, 0, 0.12);
-    boxOf(el, () => ({ x: (first.playState === 'running' ? 200 + x : at.x), y: 0, w: 100, h: 20 }));
+    boxOf(el, () => ({ x: (first.playState !== 'idle' ? 200 + x : at.x), y: 0, w: 100, h: 20 }));
     void flip(el, () => { at.x = 0; });
     await frames(1);
     const second = animsOf(el)[1];

@@ -1,3 +1,5 @@
+import { pace } from './clock';
+
 export const SPRINGS = { smooth: [0.5, 0], snappy: [0.5, 0.15], bouncy: [0.5, 0.3] } as const;
 type SpringName = keyof typeof SPRINGS;
 export interface Spring { omega: number; zeta: number }
@@ -73,5 +75,5 @@ export function drive(el: Element, key: string, o: Drive): Animation {
   const tr: Track = { anim, s: o.spring, from: [...o.from], to: [...o.to], vel };
   m.set(key, tr);
   void anim.finished.then(() => { if (m.get(key) === tr && !o.hold) m.delete(key); }, () => undefined);
-  return anim;
+  return pace(anim, time);
 }
