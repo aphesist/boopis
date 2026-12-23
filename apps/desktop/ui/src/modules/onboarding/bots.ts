@@ -1,13 +1,3 @@
-/* The first run's part (d), the boopis bot in its own chat (boards O-B01 to O-B09; O01's "(d) Bots"): Grok-style choice cards, drawn into
-   the boopis bot's chat while its part is not done. A chat keeps what was said (the owner, 15 December): each exchange answered stays in
-   the thread, its card collapsed to the answer given, and the next is added under it; the thread is kept in the record, so the app opened
-   again shows it as it stood. Only where the host keeps these answers and the bot acts on them
-   (`DataProvider.onboarding`): every provider lacks it today, so this stays hidden (REPASS rule 2). What exists elsewhere is used as it is:
-   the team the bot proposes is a `teamPlans` plan, applied by the owner's hold (the kit's TeamPlan, 6e); the dock is the app's own.
-
-   The owner's decisions win over the boards (27 November): only the owner's Approvals list asks (bots have no asks of their own), paying
-   with a saved card is a built-in protection, and there is no spending cap by default. On 15 December the first run lost its rules step:
-   the bots work on computers of their own, so the hold on the plan makes the team at once (Settings › Approvals keeps the rules). */
 import { botState, followState, kit, oc } from '@boopis/ui';
 import { data } from '../../data';
 import type { Bot, TeamPlan } from '../../data';
@@ -54,7 +44,7 @@ let resumeAsked = false;
    plan was built (its hash is kept only then) */
 const stepOf = (st: string | null, a: Answers): string | null => (st === 'rules' ? (a.planHash ? 'built' : 'team') : st);
 const stoppedAt = (): BotsStep | null => { const st = stepOf(savedStep(), savedAnswers()) as BotsStep | null; return st && st !== 'greet' && STEPS.includes(st) ? st : null; };
-const resumable = (): boolean => !resumeAsked && S.step === 'greet' && !S.back && !S.later && ledger().bots === 'todo' && !!stoppedAt() && !savedPast().length;
+const resumable = (): boolean => !resumeAsked && S.step === 'greet' && !S.back && !S.later && ledger().bots !== 'done' && !!stoppedAt() && !savedPast().length;
 
 /** the boopis bot is not met yet (O-X04): its chat waits for the morph, and nothing typed there is sent */
 export function boopisAwaited(b: Pick<Bot, 'id'>): boolean { return botsPartShown(b) && !metBoopis(); }
@@ -68,8 +58,8 @@ export function botsThreadKept(b: Pick<Bot, 'id'>): boolean {
 }
 /** the boopis bot as its chat's head draws it, at `size` (asleep for the hand-off's morph, which wakes it): what the morph grows (session/new.ts) */
 export const boopisOrb = (size: number, state = 'idle'): string => kit.html.avatar({ bot: { id: 'boopis', name: 'boopis', state, attention: null } as never, size, ink: true });
-/** Later was pressed in this chat just now: its redraw is not a first open after Later (O-X04), and shows the one line after it */
-let laterHere = false;
+const takeUp = (): void => { if (ledger().bots === 'later') writeLedger({ bots: 'todo' }); };
+let laterHere = false, greeted = false;
 /** the exchange that has arrived (its place in the thread and its step): the chat opened again shows it as it stands, never arriving again */
 let drawn: string | null = null;
 const keyNow = (): string => String(S.past.length) + ':' + S.step;
@@ -93,7 +83,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
   const src = data().onboarding;
   if (!src) return;
   /* O-X04: after Later, or opened before the hand-off, the chat starts from the oo mark at its head, never from words nobody watched arrive */
-  S.back = (ledger().bots === 'later' || !metBoopis()) && S.step === 'greet' && !laterHere && !S.past.length && !savedPast().length;
+  S.back = ((ledger().bots === 'later' && !greeted) || !metBoopis()) && S.step === 'greet' && !laterHere && !S.past.length && !savedPast().length;
   S.later = laterHere && S.step === 'greet';
   laterHere = false;
   if (restore()) drawn = keyNow();   /* the thread as it stood: shown at once */
@@ -160,7 +150,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
         const keep = document.createElement('div');   /* its layout size: the shrink is a transform */
         keep.setAttribute('aria-hidden', 'true'); keep.style.width = String(mark.offsetWidth) + 'px'; keep.style.height = String(mark.offsetHeight) + 'px';
         mark.replaceWith(keep);
-        S.back = false; S.later = false; drawn = null; meetBoopis(); writeLedger({ bots: 'todo' }); box.replaceChildren(); void draw();
+        S.back = false; S.later = false; drawn = null; greeted = true; meetBoopis(); writeLedger({ bots: 'later' }); box.replaceChildren(); void draw();
       });
     });
     followRows(x.el);
@@ -197,7 +187,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
     savePast();
   };
   const next = (step: BotsStep, label: string, receipt = label): void => {
-    settle(receipt);
+    takeUp(); settle(receipt);
     S.step = step; S.you = label; S.error = ''; S.naming = false; S.changing = false; o.ask(); S.seen = o.count?.() ?? 0; savePast(); saveStep(step, { you: label, goals: S.goals, name: S.name, plan: S.plan }); void draw();
   };
   const onTeam = (): void => { if (S.step === 'team' || (S.step === 'built' && (S.building || !S.built))) void draw(); };
@@ -218,7 +208,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
       S.plan = p.hash;
       for (const d of p.result?.done ?? []) if (d.kind === 'create_bot' && d.state === 'made' && d.name) arrive(d.name);   /* made, though its event was missed */
       letGo();
-      if (p.state !== 'applied') { S.building = false; unfinished((p.result?.done ?? []).flatMap((d) => (d.kind === 'create_bot' && d.state === 'failed' && d.name ? [d.name] : []))); void draw(); return; }   /* the card says what was made and what was not (the host's report) */
+      if (p.state !== 'applied') { S.building = false; unfinished(notMade(p)); void draw(); return; }   /* the card says what was made and what was not (the host's report) */
       unfinished([]); saveAnswers({ planHash: p.hash });   /* the plan is chosen once it is built: O-X01's receipt names it, by what the host calls it then */
       const named = (p.result?.done ?? []).flatMap((d) => (d.kind === 'create_bot' && d.state === 'made' && d.name ? [d.name] : []));
       S.made = named.length ? named : born;
@@ -281,14 +271,15 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
     const v = ch?.dataset['value'] ?? t.closest<HTMLElement>('[data-value]')?.dataset['value'] ?? '';
     if (card === 'resume' && ch) {
       resumeAsked = true; S.resume = v === 'later' ? 'later' : null;
-      if (v === 'later') { laterHere = true; writeLedger({ bots: 'later' }); void draw(); o.redraw(); return; }
+      if (v === 'later') { laterHere = true; greeted = false; writeLedger({ bots: 'later' }); void draw(); o.redraw(); return; }
+      takeUp();
       if (v === 'again') { restartBots(); void draw(); return; }
       const a = savedAnswers(), at = stoppedAt() ?? 'greet'; Object.assign(S, { goals: a.goals ?? [], name: a.name ?? null, plan: a.plan ?? null });
       /* a build that never finished is asked from the team again, after the name as the team step follows it */
       const again = (at === 'team' && savedStep() === 'rules') || (at === 'built' && !a.planHash && !!S.plan);
       S.step = again ? 'team' : at; S.you = again ? S.name ?? '' : a.you ?? ''; saveStep(S.step, { you: S.you }); void draw(); return;
     }
-    if (card === 'greet' && ch) { if (v === 'later') { laterHere = true; S.later = true; writeLedger({ bots: 'later' }); void draw(); o.redraw(); return; } next(v === 'what' ? 'what' : 'goals', label); return; }
+    if (card === 'greet' && ch) { if (v === 'later') { laterHere = true; greeted = false; S.later = true; writeLedger({ bots: 'later' }); void draw(); o.redraw(); return; } next(v === 'what' ? 'what' : 'goals', label); return; }
     if (card === 'what' && t.closest('[data-tiles-act]')) { next('goals', 'Got it'); return; }
     if (card === 'goals' && t.closest('[data-tiles-act]:not([aria-disabled="true"])')) { void src.answer('goals', S.goals); next('place', S.goals.join(', ')); return; }
     if (card === 'place' && ch) {
@@ -386,15 +377,17 @@ let typed: ((text: string) => boolean) | null = null;
 function typedHook(fn: (text: string) => boolean): () => void { typed = fn; return () => { if (typed === fn) typed = null; }; }
 /** a bot the failed build half-made is not in the sidebar while the failed plan is on screen (bots/list.ts) */
 export const botHidden = (b: Pick<Bot, 'id' | 'name' | 'unfinished'>): boolean => boopisAwaited(b) || !!b.unfinished || S.unfinished.includes(b.name) || heldBack(b.name);
+const notMade = (p: TeamPlan): string[] => (p.result?.done ?? []).flatMap((d) => (d.kind === 'create_bot' && d.state === 'failed' && d.name ? [d.name] : []));
 function unfinished(names: string[]): void { if (names.join() === S.unfinished.join()) return; S.unfinished = names; emit('hx:onboarding', ledger()); }
 /** the boopis bot's chat sends `text`: true when the first run took it as its answer (room.ts sends nothing then) */
 export function botsTyped(id: string, text: string): boolean { return id === 'boopis' && !!typed && typed(text); }
 /** the bot's part is over: the chat is the bot's own from here */
 function finish(): void { writeLedger({ bots: 'done' }); saveStep(null); }
 /** the hand-off and Settings › General's "Start": the Bots tab opens on the boopis bot, whose chat starts the part */
-export function startBotsPart(): void {
+export function startBotsPart(from: 'person' | 'handoff' = 'person'): void {
   if (!data().onboarding) return;
-  if (ledger().bots === 'done' || ledger().bots === 'later') writeLedger({ bots: 'todo' });
+  greeted = from === 'handoff';
+  if (from === 'person' && ledger().bots !== 'todo') writeLedger({ bots: 'todo' });
   restartBots();
   emit('hx:bot-select', { id: 'boopis', from: 'first-run' });
 }

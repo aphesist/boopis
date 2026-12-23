@@ -19,7 +19,7 @@ const canvas = (tags: State['tags'], note: string, ledger: Partial<Ledger>, patc
   app: {
     provider: { sessions: 'none', patch },
     setup: async (c: AppCtx) => {
-      handoffClock.hold = true; handoffClock.due = due; canvasResume.asked = !resume; canvasResume.later = false;
+      handoffClock.hold = true; handoffClock.due = due; canvasResume.asked = !resume;
       (window as unknown as Record<string, unknown>)['__handoff'] = handoffClock;   /* a frame strip lets the clock run (O-M8) */
       saveAnswers(answers);   /* O-X01's receipt: what setup and the parts had answered, there before the canvas draws */
       writeLedger({ sessions: 'done', bots: 'done', ...ledger });

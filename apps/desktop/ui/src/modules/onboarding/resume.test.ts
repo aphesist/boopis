@@ -7,7 +7,7 @@ import { TRY_DRAFT } from './try-it';
 import { firstReader } from './try-reader';
 import { loadFeedforward } from '../../core/settings';
 import type { ReadRequest } from '../../data/feedforward-types';
-import { ledger, markSetup, olderRecord, saveAnswers, savedStep, saveStep, setupMark, VERSION, writeLedger } from './ledger';
+import { ledger, markSetup, olderRecord, saveAnswers, savedStep, saveStep, setupMark, VERSION, writeLedger, putOffParts } from './ledger';
 import { refreshPlanTitle, resumeLines, returningPage } from './ledger-pages';
 import { LIST_MS, returningOf } from './returning';
 import type { ProvidersBridge } from '../../host/providers-bridge';
@@ -31,7 +31,7 @@ const press = (sel: string): void => { document.querySelector<HTMLElement>(sel)?
 const title = (): string => document.querySelector('#k7-setup-title')?.textContent ?? '';
 const open = (o: Parameters<typeof runFirstRun>[2] = {}): void => { void runFirstRun(new ScriptedSetup([AT_MODELS, DONE]), document.body, { providers: providersHost(providerStates(FOUND)), signins: signinsFor(), windowControls: controls, ...o }); };
 beforeEach(() => { tour.beat = 0; tour.done = true; });   /* the walk through Sessions is tested on its own (tour.test.ts) */
-beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); canvasResume.asked = false; canvasResume.later = false; });
+beforeEach(() => { document.body.replaceChildren(); localStorage.clear(); canvasResume.asked = false; });
 afterEach(() => { document.body.replaceChildren(); });
 
 /* first: a setup page that opens the app starts the parts in this launch, after which the canvas no longer asks */
@@ -53,7 +53,7 @@ describe('scene: O-X01 on the canvas', () => {
     expect(seen).toEqual(['pickup', 'again', 'finish']);
     canvasResume.asked = true;
     expect(firstRunStep(V, { count: 3 })).toEqual({ step: 'careful' });
-    canvasResume.later = true;
+    putOffParts();
     expect(firstRunStep(V, { count: 3 })).toBeNull();
   });
 });

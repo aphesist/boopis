@@ -621,7 +621,6 @@
     "apps/desktop/ui/src/modules/mods/status.ts": 1,
     "apps/desktop/ui/src/modules/mods/surfaces.ts": 1,
     "apps/desktop/ui/src/modules/mods/theme-card.ts": 1,
-    "apps/desktop/ui/src/modules/onboarding/bots.ts": 1,
     "apps/desktop/ui/src/modules/onboarding/ledger.ts": 3,
     "apps/desktop/ui/src/modules/onboarding/model.ts": 1,
     "apps/desktop/ui/src/modules/onboarding/onboarding.test.ts": 1,

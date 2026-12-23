@@ -78,7 +78,12 @@ export function refuseWay(way: string): void {
 let startedNow = false;
 export const partsStartedNow = (): boolean => startedNow;
 /** setup has just run on a new computer: the Sessions part comes next (or not, when setup was skipped) and the Bots part after it */
-export function startParts(skipped: boolean): void { startedNow = true; saveBeat(0); writeLedger({ sessions: skipped ? 'skipped' : 'careful', bots: 'todo' }); }
+export function startParts(skipped: boolean): void { startedNow = true; saveBeat(0); writeLedger({ sessions: skipped ? 'skipped' : 'careful', bots: skipped ? 'later' : 'todo' }); }
+export function putOffParts(): void {
+  if (replay) { replay = null; emit('hx:onboarding', ledger()); return; }
+  const now = ledger();
+  writeLedger({ sessions: now.sessions === 'done' ? 'done' : 'skipped', bots: now.bots === 'done' ? 'done' : 'later' });
+}
 
 /* The boopis bot has been met: the oo mark became it in front of the person, at the hand-off (O-H01) or on the Bots tab's first open
    (O-X04). Until then its chat holds nothing it said (owner, 15 December: "a bunch of already sent messages" before the hand-off) */

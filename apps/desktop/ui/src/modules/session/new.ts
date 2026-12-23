@@ -11,7 +11,7 @@ import type { CarefulStep } from '../../data/session-s0';
 import { FIRST_ASKS, launchCanvas } from './s0';
 import { composeTools, later, micUnavailable, voiceNeedsSetup } from '../chat/compose';
 import { emit, on } from '../../core/bus';
-import { ledger, meetBoopis, metBoopis, partsStartedNow, saveBeat, savedAnswers, savedBeat, writeLedger } from '../onboarding/ledger';
+import { ledger, meetBoopis, metBoopis, partsStartedNow, putOffParts, saveBeat, savedAnswers, savedBeat, writeLedger } from '../onboarding/ledger';
 import { refreshPlanTitle, resumeLines } from '../onboarding/ledger-pages';
 import { isStep, setDefaultCareful } from '../settings/sessions';
 import { gladThen, lookAtThen, morphMark, onMarkLanded, stepCanvas } from '../onboarding/motion';
@@ -37,7 +37,6 @@ const HINT = 'Enter starts the session', HINT_END = 'ctrl Enter starts it in the
 export function firstRunStep(_v: Pick<LaunchView, 'folder' | 'model'>, handoff: { count: number | null } | null): NonNullable<LaunchView['firstRun']> | null {
   const l = ledger();
   if (l.sessions !== 'careful' && l.sessions !== 'ready') return null;
-  if (canvasResume.later) return null;
   /* "Next:" names what Pick up goes on to: the walk where it stopped (its saved beat), how careful, the bots */
   const walk = tour.done ? '' : (tour.beat > 0 ? 'the rest of the walk through Sessions' : 'the walk through Sessions') + ', then ';
   const bots = l.bots !== 'done' && !!data().onboarding, what = l.sessions === 'careful' ? walk + 'how careful sessions should be' : '';
@@ -62,9 +61,7 @@ const CAREFUL_SECONDS = 6;
     `hold` stops both clocks (the lab's stills); `due`: Ready has stood its while */
 export const HANDOFF_SECONDS = 3;
 export const handoffClock = { hold: false, due: false };
-/** O-X01 on the canvas: a Sessions part left open in an earlier launch asks first; `asked` once answered (the lab's stills set it),
-    `later`: Finish later, so the canvas stays plain until the next launch */
-export const canvasResume = { asked: false, later: false };
+export const canvasResume = { asked: false };
 
 export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** false: not sent, the text stays in the composer */ send(text: string, background: boolean): boolean | void; /** draw it again (the launch settings changed) */ redraw?(): void }): NewScreen {
   installLock();
@@ -89,14 +86,14 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
         writeLedger({ sessions: 'ready' }); o.redraw?.(); if (!handoffClock.due) goOn('ready'); return; }
       if (what === 'suggest') { const t = text(); if (t) { t.textContent = value; t.dispatchEvent(new Event('input', { bubbles: true })); t.focus(); } return; }
       if (what === 'pickup' || what === 'again' || what === 'finish') {
-        canvasResume.asked = true; canvasResume.later = what === 'finish'; if (what === 'finish') { lockHold.off = true; syncLock(); }
+        canvasResume.asked = true; if (what === 'finish') { putOffParts(); return; }
         /* Pick up goes on where its "Next:" says (how careful, or the bots); Start again plays the Sessions part from its walk */
         if (what === 'pickup') handoffClock.due = ledger().sessions === 'ready' && ledger().bots !== 'done' && !!data().onboarding;
         if (what === 'again') { tour.beat = 0; tour.done = false; saveBeat(0); writeLedger({ sessions: 'careful' }); }
         o.redraw?.(); return;
       }
       window.clearInterval(tick);
-      if (what === 'later') { if (switching) return; handoffClock.due = false; writeLedger({ sessions: 'done', bots: 'later' }); o.redraw?.(); return; }   /* the one way to stop: Sessions ends, the bot waits in Bots (O-X04) */
+      if (what === 'later') { putOffParts(); return; }
       if (what === 'bots') toBots();
     }
   };
@@ -249,7 +246,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   composerSlot.addEventListener('ui:steer', (e) => { send(e, true); });   /* ctrl Enter: in the background */
   data().limits?.subscribe(() => { drawNotice(); });
   let was = ledger().sessions;   /* a replay (onboarding/again.ts): the Sessions part from its start, locked, nothing put off */
-  on('hx:onboarding', () => { const now = ledger().sessions; if (now === 'careful' && was !== 'careful') { lockHold.off = false; canvasResume.later = false; handoffClock.due = false; tour.beat = 0; tour.done = false; saveBeat(0); syncLock(); } was = now; if (!host.hidden) o.redraw?.(); });
+  on('hx:onboarding', () => { const now = ledger().sessions; if (now === 'careful' && was !== 'careful') { lockHold.off = false; handoffClock.due = false; tour.beat = 0; tour.done = false; saveBeat(0); syncLock(); } was = now; if (!host.hidden) o.redraw?.(); });
   return {
     show(v0) {
       last = v0;

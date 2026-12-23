@@ -116,7 +116,6 @@ function firstRunHTML(v: LaunchView): { hello: string; lede?: string; row: strin
   /* the walk's quiet progress; how careful says it goes on by itself, as the hand-off does, until the person touches it */
   const next = f?.step !== 'careful' ? '' : (f.count != null ? '<div class="ss-new__auto"><span class="k7-type-s ss-new__note" role="status" data-first-count="' + String(f.count) + '">' + carefulCount(CAREFUL[v.careful].name, f.count) + '</span></div>' : '') + progressHTML(BEATS.length);
   if (f?.step === 'tour') return beatHTML(f.beat ?? 0, v.model, v.careful);
-  /* O-X01: a part left open in an earlier launch asks first; Finish later leaves the canvas plain until the next launch */
   if (f?.step === 'resume') {
     const b = (label: string, act: string, variant?: 'primary' | 'ghost'): string => kit.html.button({ label, size: 32, ...(variant ? { variant } : {}), attrs: { 'data-first': act } });
     return { hello: 'Pick up where we left off?', ...(f.lede ? { lede: f.lede } : {}), row: '', after: '<div class="ss-new__resume">' + (f.lines?.length ? receipts(f.lines) : '') + '<div class="ss-new__pair">' + b('Pick up', 'pickup', 'primary') + b('Start again', 'again') + '</div>' + b('Finish later', 'finish', 'ghost') + '</div>' };

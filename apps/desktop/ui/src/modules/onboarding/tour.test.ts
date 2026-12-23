@@ -11,7 +11,7 @@ import { BEATS, beatMs } from './tour';
 import { TYPE_MS } from './try-live';
 /** a beat's whole time: its line written in, then its stand */
 const whole = (i: number): number => (BEATS[i]?.line.length ?? 0) * TYPE_MS + 100 + beatMs(BEATS[i] as never);
-import { ledger, startParts } from './ledger';
+import { ledger, startParts, writeLedger } from './ledger';
 import { TRY_DRAFT } from './try-it';
 
 const V: LaunchView = { folder: null, model: 'claude-opus', effort: 'Default', effortTicks: 3, careful: 'auto_edits', fellBack: false, waiting: [] };
@@ -110,6 +110,11 @@ describe('how careful goes on only while nobody is at it (CI upgrade pass: a poi
 async function relaunch(): Promise<void> {
   root.querySelector<HTMLElement>('.ss-new__slot')?.click(); root.querySelector<HTMLElement>('.ss-new__slot')?.click();
   expect(h()).toBe('Say what should change');
+  await launch();
+  expect(h()).toBe('Pick up where we left off?');
+  expect(root.textContent).toContain('Next: the rest of the walk through Sessions, then how careful sessions should be, then your bots.');
+}
+async function launch(): Promise<void> {
   vi.resetModules();
   const d = await import('../../data'), m = await import('../../data/mock-provider'), f = await import('../../lab/board-fixtures'), n = await import('../session/new');
   const base = f.boardFirstRunBots(false)(m.createMockProvider());
@@ -117,8 +122,6 @@ async function relaunch(): Promise<void> {
   document.body.innerHTML = '<div id="hx-app"></div>'; root = document.createElement('section'); document.getElementById('hx-app')?.append(root);
   const screen = n.mountNew(root, { actions: { folder: () => undefined, model: () => undefined, effort: () => undefined, careful: () => undefined }, send: () => true, redraw: () => { screen.show(V); } });
   screen.show(V);
-  expect(h()).toBe('Pick up where we left off?');
-  expect(root.textContent).toContain('Next: the rest of the walk through Sessions, then how careful sessions should be, then your bots.');
 }
 describe('a relaunch in the middle of the first run', () => {
   it('Pick up goes on at the beat the walk stopped at, as "Next:" says', async () => {
@@ -133,11 +136,11 @@ describe('a relaunch in the middle of the first run', () => {
     root.querySelector<HTMLElement>('[data-first="again"]')?.click();
     expect(h()).toBe(BEATS[0]?.title);
   });
-  it('Finish later leaves the app plain and unlocked, the part kept to ask again next launch', async () => {
+  it('Finish later leaves the app plain and unlocked, and the next launch asks nothing: Settings, Getting started has it', async () => {
     await relaunch();
     root.querySelector<HTMLElement>('[data-first="finish"]')?.click();
     expect(root.querySelector('[data-first], [data-tour]')).toBeNull();
     expect(document.getElementById('hx-app')?.hasAttribute('data-first-run')).toBe(false);
-    expect((await import('./ledger')).ledger().sessions).toBe('careful');
+    expect((await import('./ledger')).ledger().sessions).toBe('skipped');
   });
 });
