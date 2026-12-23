@@ -34,5 +34,14 @@ export async function pill(env) {
       check('pill', `${w} px: the pill never meets Search or the chrome's ends`, bad.length === 0, bad);
     });
   }
+  for (const tab of ['session', 'bots']) {
+    await s.safe('pill', async () => {
+      const page = await s.fresh({ w: 960, h: 640, settle: 600 });
+      await page.evaluate((t) => { __hx.setState({ tab: t, right: 'open' }); }, tab); await page.waitForTimeout(700);
+      const at = await page.evaluate(() => { const p = document.querySelector('#hx-btn-title').getBoundingClientRect(), r = document.querySelector('.hx-right').getBoundingClientRect(), l = document.querySelector('.hx-side').getBoundingClientRect(); return { left: Math.round(p.left), right: Math.round(p.right), pane: Math.round(r.left), side: Math.round(l.right) }; });
+      check('pill', `960 px, ${tab}: the pill stands clear of the open details and of the sidebar`, at.right <= at.pane && at.left >= at.side && at.right - at.left > 80, at);
+      check('pill', `960 px, ${tab}: and clear of the chrome's ends`, (await page.evaluate(overlap)).length === 0);
+    });
+  }
   await s.close();
 }

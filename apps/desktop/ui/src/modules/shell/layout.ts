@@ -12,7 +12,9 @@ export const READERS: Record<string, string> = {
   '--hx-side-w-to': '.hx-side',
   '--hx-view-left-to': '.hx-view, .bt-col, .bt-new-col, .bt-composer-zone',
   '--hx-view-right-to': '.hx-view',
-  '--hx-center-x-to': '.dk, .hx-bar .k7-chrome, .hx-notify > .k7-notify, .bt-composer-zone, .ss-composer',
+  '--hx-center-x-to': '.dk, .hx-notify > .k7-notify, .bt-composer-zone, .ss-composer',
+  '--hx-title-x-to': '.hx-bar .k7-chrome',
+  '--hx-title-room-to': '.hx-bar .k7-chrome',
   '--hx-col-left-to': '.bt-col, .bt-new-col',
   '--hx-col-w-to': '.bt-col, .bt-new-col, .bt-composer-zone, .ss-composer, .ss-col',
   '--hx-right-vw-to': '.hx-right',
@@ -67,7 +69,7 @@ function durMs(): number {
 }
 /** the numbers behind the layout (pure given its inputs; unit-tested) */
 export interface LayoutIn { W: number; left: string; right: string; tab: Tab; dock: string; sb: number; rail: number; rw: number; rr: number; col: number; dockRest: number; dockHeight: number | null; inset: { left: number; right: number } }
-export interface Solved { sideW: number; leftPush: number; leftMode: 'push' | 'overlay'; rightVW: number; rightPush: number; rightMode: 'push' | 'overlay'; centerX: number; colWidth: number; colLeft: number; marginW: number; dockSpace: number; bp: string; viewLeft: number; viewRight: number }
+export interface Solved { sideW: number; leftPush: number; leftMode: 'push' | 'overlay'; rightVW: number; rightPush: number; rightMode: 'push' | 'overlay'; centerX: number; colWidth: number; colLeft: number; marginW: number; dockSpace: number; bp: string; viewLeft: number; viewRight: number; titleX: number; titleRoom: number }
 export function solveLayout(i: LayoutIn): Solved {
   const { W } = i;
   const phone = W < 640, narrow = W < 900, wide = W >= 1200;
@@ -90,11 +92,14 @@ export function solveLayout(i: LayoutIn): Solved {
   const pad = phone ? 16 : 24;   /* the boards' thread: max-width calc(100% - 48px) */
   const colWidth = Math.max(0, Math.min(i.col, cR - cL - pad * 2));
   const colLeft = centerX - colWidth / 2;
+  const free = { left: Math.max(i.rail, leftMode === 'overlay' ? sideW : 0, cL), right: Math.min(cR, rightMode === 'overlay' ? W - rightVW : W) };
+  const covered = !phone && (leftMode === 'overlay' || rightMode === 'overlay');
+  const titleX = covered ? (free.left + free.right) / 2 : centerX, titleRoom = covered ? Math.max(0, free.right - free.left - 16) : W;
   const marginW = colWidth >= 560 ? 112 : 0;       // the call-number margin folds away on narrow columns
   /* the dock's reported height; null until it reports (then the default), and 0 when it reports nothing in it (no bot, no session: it is
      not drawn, so it keeps no room) */
   const dockSpace = i.dock === 'on' ? (typeof i.dockHeight === 'number' ? i.dockHeight : i.dockRest) : 0;
-  return { sideW, leftPush, leftMode, rightVW, rightPush, rightMode, centerX, colWidth, colLeft, marginW, dockSpace, bp: phone ? 'phone' : narrow ? 'narrow' : wide ? 'wide' : 'mid', viewLeft, viewRight };
+  return { sideW, leftPush, leftMode, rightVW, rightPush, rightMode, centerX, colWidth, colLeft, marginW, dockSpace, bp: phone ? 'phone' : narrow ? 'narrow' : wide ? 'wide' : 'mid', viewLeft, viewRight, titleX, titleRoom };
 }
 
 function computeLayout(): Layout {
@@ -108,6 +113,8 @@ function computeLayout(): Layout {
   set('--hx-view-left-to', s.viewLeft);
   set('--hx-view-right-to', s.rightPush);
   set('--hx-center-x-to', s.centerX);
+  set('--hx-title-x-to', s.titleX);
+  set('--hx-title-room-to', s.titleRoom);
   set('--hx-col-left-to', s.colLeft);
   set('--hx-col-w-to', s.colWidth);
   set('--hx-right-vw-to', s.rightVW);

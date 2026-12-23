@@ -29,6 +29,14 @@ describe('the layout (LAYOUT.md): the dock is always centred with the chatbox', 
     expect(mid.rightMode).toBe('overlay');
     expect(mid.rightPush).toBe(28);
   });
+  it('the title stands in the part of the work a pane does not cover', () => {
+    const over = solveLayout({ ...base, W: 960, rr: 0, right: 'open' });
+    expect(over.rightMode).toBe('overlay');
+    expect([over.titleX - over.titleRoom / 2, over.titleX + over.titleRoom / 2]).toEqual([288 + 8, 960 - 340 - 8]);
+    const both = solveLayout({ ...base, W: 800, rr: 0, right: 'open' });
+    expect(both.titleX - both.titleRoom / 2).toBeGreaterThanOrEqual(288);
+    for (const i of [{}, { W: 960, rr: 0 }, { right: 'open' }, { W: 600, right: 'open' }]) { const s = solveLayout({ ...base, ...i }); expect(s.titleX).toBe(s.centerX); }
+  });
   it('the details pane is the window\'s in both tabs: a bot\'s details push the Bots view as a session\'s push the Session view (board 11)', () => {
     const s = solveLayout({ ...base, tab: 'bots', right: 'open' });
     expect(s.rightVW).toBe(340);

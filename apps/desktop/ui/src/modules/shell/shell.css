@@ -20,6 +20,8 @@
 @property --hx-view-left-to  { syntax: "*"; inherits: false; }
 @property --hx-view-right-to { syntax: "*"; inherits: false; }
 @property --hx-center-x-to   { syntax: "*"; inherits: false; }
+@property --hx-title-x-to    { syntax: "*"; inherits: false; }
+@property --hx-title-room-to { syntax: "*"; inherits: false; }
 @property --hx-col-left-to   { syntax: "*"; inherits: false; }
 @property --hx-col-w-to      { syntax: "*"; inherits: false; }
 @property --hx-right-vw-to   { syntax: "*"; inherits: false; }
@@ -85,7 +87,7 @@ body[data-ui="v7"][data-theme] { background: var(--bg-2); }
 .hx-bar > .k7-chrome :is(.k7-chrome__start, .k7-chrome__centre, .k7-chrome__end) { pointer-events: auto; }
 .hx-bar .k7-chrome__start { width: var(--hx-rail-w); }
 /* the title pill is centred on the work: between the sidebar (or the rail) and the details pane, where the column is */
-.hx-bar .k7-chrome { --chrome-centre: var(--hx-center-x-to, 50%); }
+.hx-bar .k7-chrome { --chrome-centre: var(--hx-title-x-to, 50%); --title-room: var(--hx-title-room-to, 100vw); }
 .hx-win [hidden] { display: none; }   /* a tiling window manager shows close alone (host/window.ts) */
 /* a layer that covers the whole window (first run, the startup notice) carries the same bar in its own flow, so the window's
    controls and its drag area stay reachable over it (host/window-controls.ts `windowBar`) */
