@@ -39,6 +39,7 @@ The host's setup applies three, without a question (ADR-0014, amended 29 Novembe
 - Patches are read with the engine's own V4A grammar, copied from its `tools/patch_parser.py`, on every line and not only between Begin and End. A `***` line outside the grammar blocks the call, since its target cannot be known. Move the copy with the pin.
 - In governed mode a tool that takes a URL counts as network. An exec cell may not call one while `exec.network` is off, or the plugin would lend the cell the network its sandbox denies.
 - `policy.governed.command_is_read_only` is kept strict for other uses. Governed mode does not ask it: a review got past it through `xargs`, `printf -v`, `sort --compress-program` and `file -C`.
+- `pack`'s `diff` and `log` run git with the repository's hooks, fsmonitor, filter drivers, textconv and external diff switched off. Each of those is a program the repository's own settings can name, so a read would run its code.
 - Where a gateway has no host-ops channel (Windows, or a gateway the app did not start), `bots.write` and `budget.set` are not held to an owner's grant. `rules.grant` is always refused there.
 - A bot's record that cannot be read refuses its calls. A rules file that cannot be read holds every call; no file means the shipped defaults.
 
@@ -92,6 +93,7 @@ The host's setup applies three, without a question (ADR-0014, amended 29 Novembe
 ## Blanks
 
 - `leave_blank` holds its handler until the answer, the wait or the end of the turn. A late answer that equals the guess sends nothing. A different one is returned to the client as one correction message, never through `ctx.inject_message`.
+- A bot never has the toolset `boopis_blanks` (`bot_refused_toolsets`), because it asks through the engine's `clarify`, which its screen ask also uses.
 
 ## Mods and the store
 
