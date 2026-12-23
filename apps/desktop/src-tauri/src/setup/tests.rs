@@ -34,12 +34,9 @@ struct Fake {
     launched: Mutex<Option<std::time::Instant>>,
     until_it_looks: Mutex<Option<Vec<String>>>,
     restarts: Mutex<u32>,
-    /// What happened to the gateway, in order: `stop:` and `restart:`, each with the profile's boopis `__init__.py` at that
-    /// moment (`plugin_marks`), so a test sees which code a stop and a restart met.
+    links: Mutex<(Option<crate::endpoint::Gate>, Vec<bool>)>,
     gateway: Mutex<Vec<String>>,
-    /// Whether the gateway refuses to stop (it still answers after the wait).
     stays_up: Mutex<bool>,
-    /// What the next looks at the engine's work answer, in order (`working`); none left is 0, nothing working.
     working: Mutex<Vec<u32>>,
     /// How many of the next stops without `--yes` the engine refuses because work started since the look.
     busy_stops: Mutex<u32>,
@@ -164,6 +161,7 @@ impl Fake {
             launched: Mutex::new(None),
             until_it_looks: Mutex::new(None),
             restarts: Mutex::new(0),
+            links: Mutex::default(),
             gateway: Mutex::new(Vec::new()),
             stays_up: Mutex::new(false),
             working: Mutex::new(Vec::new()),
@@ -289,6 +287,7 @@ impl HermesOps for Fake {
             return Err(Error::Unavailable("the gateway did not start".into()));
         }
         *self.restarts.lock().unwrap() += 1;
+        self.note_links();
         self.another_engine();
         self.gateway
             .lock()
@@ -350,6 +349,7 @@ impl HermesOps for Fake {
         })
     }
     async fn free_tier_status(&self) -> Result<FreeTier> {
+        self.note_links();
         let mut f = self.free.lock().unwrap();
         f.statuses += 1;
         Ok(if f.claimed {
@@ -2512,7 +2512,7 @@ async fn chatgpt_asks_for_the_sign_in_then_writes_the_astra_ladder_from_the_acco
     assert_eq!(form.form_id, "setup.chatgpt");
     assert_eq!(form.title, "Sign in with ChatGPT");
     assert!(
-        form.body.contains("OS keychain") && !form.body.contains("Hermes"),
+        form.body.contains("on this computer") && !form.body.contains("Hermes"),
         "{}",
         form.body
     );

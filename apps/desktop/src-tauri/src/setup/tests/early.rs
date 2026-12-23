@@ -3,6 +3,18 @@ use crate::hermes::GatewayOwner;
 
 const CLAUDE: &str = super::super::providers::CLAUDE_SUBSCRIPTION;
 
+impl Fake {
+    pub(super) fn note_links(&self) {
+        let mut links = self.links.lock().unwrap();
+        if let Some(open) = links.0.as_ref().map(crate::endpoint::Gate::is_open) {
+            links.1.push(open);
+            if open {
+                self.config.lock().unwrap()["hosted_rooms"] = json!({"profiles": {"boopis": "/b"}});
+            }
+        }
+    }
+}
+
 fn ahead(config: Value) -> Rig {
     let r = rig(config);
     r.fake
@@ -370,4 +382,32 @@ async fn a_provider_whose_key_changed_since_the_engine_started_is_given_a_new_en
     r.setup().advance(None).await.unwrap();
     assert!(pick(&r, "openai-key").await.done);
     assert_eq!(restarts(&r), once + 1);
+}
+
+#[tokio::test]
+async fn skipping_the_model_lets_the_app_in_once_and_ends_nothing_it_starts() {
+    for (another, restarted) in [(false, 0), (true, 1)] {
+        let r = ahead(json!({}));
+        asked(&r).await;
+        started(&r).await;
+        if another {
+            r.fake.another_engine();
+        }
+        let gate = crate::endpoint::Gate::default();
+        r.fake.links.lock().unwrap().0 = Some(gate.clone());
+        let picked = answer("setup.ladder", json!({"choice": "later"}), json!({}));
+        let setup = r.setup().with_links(gate.clone());
+        let s = setup.advance(Some(picked)).await.unwrap();
+        assert!(s.done, "{:?}", s.steps);
+        assert!(r.fake.config.lock().unwrap()["hosted_rooms"].is_object());
+        assert_eq!(restarts(&r), restarted);
+        let links = r.fake.links.lock().unwrap().1.clone();
+        let (restart, free) = links.split_at(restarted as usize);
+        assert!(restart.iter().all(|open| !open), "{links:?}");
+        assert!(
+            !free.is_empty() && free.iter().all(|open| *open),
+            "{links:?}"
+        );
+        assert!(gate.is_open());
+    }
 }

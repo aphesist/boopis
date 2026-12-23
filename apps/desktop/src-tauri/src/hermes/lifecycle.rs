@@ -16,6 +16,7 @@ use crate::config::{Limits, REQUIRES_HERMES};
 use crate::error::{Error, Result};
 use crate::secrets::PeerPolicy;
 mod admitted;
+mod turns;
 
 /// What the UI is told about the gateway (`hermes_status`).
 #[derive(Debug, Clone, Copy, Serialize, Type, PartialEq, Eq)]
@@ -81,6 +82,7 @@ pub struct Supervisor {
     requires: String,
     info: tokio::sync::Mutex<Option<HermesInfo>>,
     ensured: Mutex<HashSet<PathBuf>>,
+    turn: tokio::sync::Mutex<()>,
     pub(super) launched: Mutex<std::collections::HashMap<PathBuf, (String, std::time::Instant)>>,
     pub(super) vouched: Mutex<std::collections::HashMap<PathBuf, (String, u64)>>,
     /// The secret channel's gateway policy.
@@ -119,6 +121,7 @@ impl Supervisor {
             requires: REQUIRES_HERMES.to_owned(),
             info: tokio::sync::Mutex::new(None),
             ensured: Mutex::new(HashSet::new()),
+            turn: tokio::sync::Mutex::default(),
             launched: Mutex::default(),
             vouched: Mutex::default(),
             channel: None,
@@ -251,58 +254,8 @@ impl Supervisor {
     /// # Errors
     /// `Incompatible` when the gateway cannot be made compatible; `Unavailable` when it cannot start.
     pub async fn ensure(&self, home: &Path) -> Result<EndpointInfo> {
-        let info = self.info().await?;
-        let mut verdict = self
-            .run_verdict(&info, home, &["gateway", "ensure", "--json"])
-            .await?;
-        if let Some((client, gateway)) = verdict
-            .code_mismatch()
-            .map(|(c, g)| (c.to_owned(), g.to_owned()))
-        {
-            // Only a gateway boopis launched is stopped: one a test stack or the user's own Hermes started keeps its own
-            // environment and work, and is left running (the person restarts it), with the link refused as incompatible.
-            if !self.gateway_owner(home).await.is_boopis() {
-                tracing::warn!(
-                    client,
-                    gateway,
-                    "the gateway runs older code than Hermes and boopis did not start it; leaving it running"
-                );
-                return Err(Error::Incompatible(
-                    "the gateway runs older code than the installed engine, and boopis did not start it, so it was left \
-                     running; restart it to use the installed code"
-                        .into(),
-                ));
-            }
-            tracing::info!(
-                client,
-                gateway,
-                "the gateway runs older code than Hermes; restarting it"
-            );
-            self.cli
-                .run(
-                    &info.binary,
-                    home,
-                    &["gateway", "stop", "--yes"],
-                    self.limits.cli_timeout,
-                )
-                .await?;
-            verdict = self
-                .run_verdict(&info, home, &["gateway", "ensure", "--json"])
-                .await?;
-            if verdict.code_mismatch().is_some() {
-                return Err(Error::Incompatible(
-                    "the Hermes gateway still runs older code after a restart".into(),
-                ));
-            }
-        }
-        if verdict.state != "ready" {
-            return Err(verdict.refusal());
-        }
-        self.note_started_gateway(home).await;
-        if let Ok(mut done) = self.ensured.lock() {
-            done.insert(home.to_path_buf());
-        }
-        Ok(verdict.endpoint.unwrap_or_default())
+        let _turn = self.turn.lock().await;
+        self.ensure_held(home).await
     }
 
     /// Stop the gateway of `home` if one runs, wait until nothing answers on its control socket, then start a fresh one with
@@ -315,8 +268,12 @@ impl Supervisor {
     /// # Errors
     /// As [`Supervisor::ensure`].
     pub async fn restart(&self, home: &Path, interrupt: bool) -> Result<EndpointInfo> {
-        self.stop(home, interrupt).await?;
-        self.ensure(home).await
+        let asked = std::time::Instant::now();
+        let _turn = self.turn.lock().await;
+        if self.started_since(home, asked).await {
+            return self.ensure_held(home).await;
+        }
+        self.restart_held(home, interrupt).await
     }
 
     /// Stop the gateway of `home` if one runs and wait, bounded by `Limits::gateway_stop_wait`, until nothing answers on its
@@ -326,37 +283,8 @@ impl Supervisor {
     /// # Errors
     /// `hx.connectors.busy` as above; what [`Supervisor::info`] returns.
     pub async fn stop(&self, home: &Path, interrupt: bool) -> Result<bool> {
-        if let Ok(mut all) = self.vouched.lock() {
-            all.remove(home);
-        }
-        let info = self.info().await?;
-        // It fails when no gateway runs, which is fine: `ensure` then starts one. Without `--yes` Hermes itself refuses to stop
-        // a gateway that has live work (a turn, a cron job, a delegation), which is the host's safety net for a restart it
-        // meant to do only when idle: the gateway is then left running and the answer is `hx.connectors.busy`.
-        let args: &[&str] = if interrupt {
-            &["gateway", "stop", "--yes"]
-        } else {
-            &["gateway", "stop"]
-        };
-        let stopped = self
-            .cli
-            .run(&info.binary, home, args, self.limits.cli_timeout)
-            .await;
-        if !interrupt && stopped.is_ok_and(|o| o.code != 0) && control::identify(home).await.is_ok()
-        {
-            return Err(Error::Connector(
-                "hx.connectors.busy",
-                "a turn is still running, so boopis did not restart".into(),
-            ));
-        }
-        let deadline = tokio::time::Instant::now() + self.limits.gateway_stop_wait;
-        while control::identify(home).await.is_ok() && tokio::time::Instant::now() < deadline {
-            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-        }
-        if let Ok(mut done) = self.ensured.lock() {
-            done.remove(home);
-        }
-        Ok(control::identify(home).await.is_err())
+        let _turn = self.turn.lock().await;
+        self.stop_held(home, interrupt).await
     }
 
     /// Run [`Supervisor::ensure`] unless it is not needed: it already succeeded for `home` in this run, or the running
@@ -371,40 +299,8 @@ impl Supervisor {
         if self.is_ensured(home) {
             return Ok(());
         }
-        let info = self.info().await?;
-        if let Ok((identity, socket)) = self.identify_for(home).await {
-            if socket == home
-                && let Some(theirs) = identity.stale_home(home)
-            {
-                tracing::warn!(home = %home.display(), serves = %theirs, "the gateway on this home's socket serves a folder that no longer exists; restarting it");
-                return self.restart(home, true).await.map(|_| ());
-            }
-            // an earlier run's gateway keeps its token and is refused: restart it under this run (ADR-0061)
-            self.note_gateway(&identity);
-            if self.refused(&identity) {
-                self.readmit(&socket).await?;
-                if self.is_ensured(home) {
-                    return Ok(());
-                }
-                return self.ensure(home).await.map(|_| ());
-            }
-            let settled = identity.state == "ready"
-                && match (
-                    identity.endpoint.code_sha.as_deref(),
-                    info.stamp.as_ref().and_then(|s| s.commit.as_deref()),
-                ) {
-                    (None, _) => true,
-                    (Some(g), Some(c)) => g.starts_with(c) || c.starts_with(g),
-                    (Some(_), None) => false,
-                };
-            if settled {
-                if let Ok(mut done) = self.ensured.lock() {
-                    done.insert(home.to_path_buf());
-                }
-                return Ok(());
-            }
-        }
-        self.ensure(home).await.map(|_| ())
+        let _turn = self.turn.lock().await;
+        self.ensure_if_needed_held(home).await
     }
 
     /// Who runs the gateway of `home` ([`GatewayOwner`]). The evidence is the pid the kernel reports on the gateway's control
@@ -460,6 +356,10 @@ impl Supervisor {
             Err(e) => {
                 tracing::debug!(error = %e, "the control socket did not give a ticket; using the CLI");
             }
+        }
+        let _turn = self.turn.lock().await;
+        if let Ok(dial) = self.attach_fast(home).await {
+            return Ok(dial);
         }
         let info = self.info().await?;
         let verdict = self

@@ -29,6 +29,10 @@ someone time to learn. What the code does is in the code. When a fact stops bein
 - `reload.mcp` resets the prompt cache, so it is never called. Open sessions keep their tools.
 - `mcp.servers.remove` leaves the server's sign-in tokens behind; `hermes mcp remove` takes them too.
 - A key saved after the gateway started is read only when it next starts.
+- Starts and stops of the engine take turns (`hermes/lifecycle/turns.rs`), and one start serves everyone who asked before it. Two at once
+  made two gateways, one of which found the other and quit; after about six starts in two minutes the engine itself waits 10 s.
+- While setup runs, the app's own links wait to dial (`endpoint::Gate`). "Later" lets them in before it asks for the free models, which
+  is a network call no engine restart depends on.
 - A session freezes the default model when it is created. With none set it freezes "none", and the first message is refused with
   `invalid policy`.
 - In a room the engine drops the answer of a member still working when a newer message arrives.

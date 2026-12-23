@@ -33,7 +33,11 @@ impl Supervisor {
         if !self.refused(&identity) {
             return Some(identity);
         }
-        if let Err(e) = self.readmit(home).await {
+        let _turn = self.turn.lock().await;
+        let identity = control::identify(home).await.ok()?;
+        if self.refused(&identity)
+            && let Err(e) = self.readmit_held(home).await
+        {
             tracing::warn!(error = %e, "the gateway an earlier run left up did not restart under this run");
         }
         control::identify(home)
@@ -53,7 +57,7 @@ impl Supervisor {
 
     /// Restart the gateway on `socket` under this run's token ([`Supervisor::restart`] with `--yes`, its bounded wait) and
     /// check the channels serve the new one; `Unavailable` when not. Work on the refused gateway is interrupted.
-    pub(super) async fn readmit(&self, socket: &Path) -> Result<()> {
+    pub(super) async fn readmit_held(&self, socket: &Path) -> Result<()> {
         let working = control::active_work(socket)
             .await
             .ok()
@@ -72,7 +76,7 @@ impl Supervisor {
         }
         // the launch page says what it waits for: the engine starting again, as on a first launch
         crate::hermes::progress::stage("restart");
-        self.restart(socket, true).await?;
+        self.restart_held(socket, true).await?;
         if self.gateway_admitted(socket).await {
             Ok(())
         } else {

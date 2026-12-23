@@ -221,6 +221,7 @@ fn setup_engine(app: &AppHandle, state: &AppState, profile: Option<String>) -> R
     let setup = Setup::new(Arc::new(ops), state.secrets.clone(), state.bundle.clone())
         .with_chatgpt(state.chatgpt.clone())
         .with_xai(state.xai.clone())
+        .with_links(state.update_gate.clone())
         .with_progress(crate::hermes::progress::keep(Arc::new(move |p| {
             if let Err(e) = tauri_specta::Event::emit(&p, &events) {
                 tracing::debug!(error = %e, "could not emit the setup progress");

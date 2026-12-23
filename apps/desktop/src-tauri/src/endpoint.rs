@@ -138,11 +138,11 @@ impl Endpoint for Local {
 /// gateway (`setup::update`): a link that dialed in between would start a gateway on the code being replaced. Open
 /// otherwise, and opened again however the update ends ([`Closed`] opens it when dropped).
 #[derive(Clone, Debug)]
-pub struct Gate(Arc<tokio::sync::watch::Sender<bool>>);
+pub struct Gate(Arc<tokio::sync::watch::Sender<usize>>);
 
 impl Default for Gate {
     fn default() -> Self {
-        Self(Arc::new(tokio::sync::watch::channel(true).0))
+        Self(Arc::new(tokio::sync::watch::channel(0).0))
     }
 }
 
@@ -150,21 +150,21 @@ impl Gate {
     /// Close the gate until the returned guard is dropped.
     #[must_use]
     pub fn close(&self) -> Closed {
-        self.0.send_replace(false);
+        self.0.send_modify(|held| *held += 1);
         Closed(self.clone())
     }
 
     /// Whether links may dial now.
     #[must_use]
     pub fn is_open(&self) -> bool {
-        *self.0.borrow()
+        *self.0.borrow() == 0
     }
 
     /// Wait until links may dial.
     pub async fn wait(&self) {
         let mut rx = self.0.subscribe();
         // The sender lives in `self`, so the channel cannot close while this waits.
-        let _ = rx.wait_for(|open| *open).await;
+        let _ = rx.wait_for(|held| *held == 0).await;
     }
 }
 
@@ -182,7 +182,7 @@ impl Closed {
 
 impl Drop for Closed {
     fn drop(&mut self) {
-        self.0.0.send_replace(true);
+        self.0.0.send_modify(|held| *held = held.saturating_sub(1));
     }
 }
 
@@ -395,6 +395,11 @@ mod tests {
         drop(closed);
         assert!(dial.await.unwrap().unwrap().contains("counted"));
         assert_eq!(inner.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(gate.is_open());
+        let (one, two) = (gate.close(), gate.close());
+        drop(one);
+        assert!(!gate.is_open(), "the other still holds it");
+        drop(two);
         assert!(gate.is_open());
         // a guard dropped on any path (an update that fails or panics) opens it too
         let again = gate.close();

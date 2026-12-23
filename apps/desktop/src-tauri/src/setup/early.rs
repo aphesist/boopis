@@ -5,9 +5,13 @@ use std::sync::{Arc, LazyLock};
 use serde_json::Value;
 use tokio::sync::Mutex;
 
+use super::providers::LATER;
 use super::watched::{runs_on_what_is_there, taken_at_start, vouch};
 use super::{Run, SETTINGS_TITLE, Setup, State, StepState};
+use crate::endpoint::Gate;
 use crate::hermes::GatewayOwner;
+
+const START_TITLE: &str = "Start with boopis";
 
 pub(crate) const READ_WHEN_USED: &[&str] = &[
     "updates.check",
@@ -31,6 +35,17 @@ static STARTED: LazyLock<std::sync::Mutex<HashMap<PathBuf, Slot>>> =
 
 pub(super) fn slot(home: PathBuf) -> Slot {
     STARTED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .entry(home)
+        .or_default()
+        .clone()
+}
+
+pub(super) fn pass(home: PathBuf) -> Arc<Mutex<()>> {
+    static PASSES: LazyLock<std::sync::Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> =
+        LazyLock::new(Default::default);
+    PASSES
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .entry(home)
@@ -71,24 +86,74 @@ fn drop_key(at: &mut Value, key: &str) {
 }
 
 impl Setup {
-    pub(super) async fn restart_step(&self, run: &mut Run, state: &mut State) {
-        let (id, title) = ("restart", "Start with boopis");
+    #[must_use]
+    pub(crate) fn with_links(mut self, links: Gate) -> Self {
+        self.links = Some(links);
+        self
+    }
+
+    pub(super) async fn steps(&self, run: &mut Run, state: &mut State) {
+        let held = self.links.as_ref().map(Gate::close);
+        if !self.base(run, state).await {
+            return;
+        }
+        self.stage("models");
+        if state.choice.is_some() {
+            self.early_start_is_over(state).await;
+            if !self.write_later(run, state).await {
+                return;
+            }
+        }
+        if state.choice.as_deref() == Some(LATER) {
+            if !self.settle_engine(run, state).await {
+                return;
+            }
+            drop(held);
+        }
+        self.models_step(run, state).await;
+        if run.form.is_some() {
+            self.start_early(run, state).await;
+        }
+        if run.stop || !self.write_later(run, state).await {
+            return;
+        }
+        self.restart_step(run, state).await;
+    }
+
+    async fn settle_engine(&self, run: &mut Run, state: &mut State) -> bool {
         let (ops, secrets) = (self.ops.as_ref(), self.secrets.as_ref());
         if state.restart_pending
-            || (run.engine.touched && !runs_on_what_is_there(ops, secrets).await)
+            || (run.engine.touched
+                && !run.engine.settled
+                && !runs_on_what_is_there(ops, secrets).await)
             || run
                 .engine
                 .lacks_the_key_of_the_choice(state.choice.as_deref(), ops, secrets)
                 .await
         {
+            tracing::info!(
+                pending = state.restart_pending,
+                touched = run.engine.touched,
+                "setup restarts the engine"
+            );
             self.stage("restart");
             let taken = taken_at_start(ops, secrets);
             if let Err(e) = self.ops.restart_gateway().await {
                 state.restart_pending = true;
-                return run.blocked(id, title, "hx.engine.unavailable", &e);
+                run.blocked("restart", START_TITLE, "hx.engine.unavailable", &e);
+                return false;
             }
             vouch(ops, taken).await;
             state.restart_pending = false;
+        }
+        run.engine.settled = true;
+        true
+    }
+
+    async fn restart_step(&self, run: &mut Run, state: &mut State) {
+        let (id, title) = ("restart", START_TITLE);
+        if !self.settle_engine(run, state).await {
+            return;
         }
         self.stage("verify");
         match self.verify().await {

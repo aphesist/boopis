@@ -296,6 +296,7 @@ pub struct Setup {
     runtime: Option<Plan>,
     /// Told how far the runtime unpack has come.
     progress: Option<ProgressSink>,
+    links: Option<crate::endpoint::Gate>,
 }
 
 struct Run {
@@ -365,6 +366,7 @@ impl Setup {
             install_command: crate::hermes::install::installer_command().to_owned(),
             runtime: None,
             progress: None,
+            links: None,
         }
     }
 
@@ -680,6 +682,7 @@ impl Setup {
     /// progress file that cannot be used. Every step failure is a `blocked` step in the status, not an error.
     pub async fn advance(&self, answer: Option<Answer>) -> Result<Status> {
         let home = self.ops.home();
+        let _one = early::pass(home.clone()).lock_owned().await;
         let mut state = state::load(&home)?;
         if let Some(a) = &answer {
             self.apply_answer(&mut state, a)?;
@@ -723,28 +726,6 @@ impl Setup {
             install_command: run.install_command,
             receipt,
         })
-    }
-
-    async fn steps(&self, run: &mut Run, state: &mut State) {
-        // 0 to 4 (`settled.rs`): the engine and boopis's code and settings, or what this run settled of them moments ago
-        if !self.base(run, state).await {
-            return;
-        }
-        self.stage("models");
-        if state.choice.is_some() {
-            self.early_start_is_over(state).await;
-            if !self.write_later(run, state).await {
-                return;
-            }
-        }
-        self.models_step(run, state).await;
-        if run.form.is_some() {
-            self.start_early(run, state).await;
-        }
-        if run.stop || !self.write_later(run, state).await {
-            return;
-        }
-        self.restart_step(run, state).await;
     }
 
     /// Unpack the runtime this build carries (idempotent), then switch off Hermes's own update check in the private home.

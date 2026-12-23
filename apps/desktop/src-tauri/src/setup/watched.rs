@@ -83,6 +83,7 @@ async fn lacks_the_key_of(
 #[derive(Default)]
 pub(super) struct OnTheEngine {
     pub(super) touched: bool,
+    pub(super) settled: bool,
     renewed: Option<Instant>,
 }
 
