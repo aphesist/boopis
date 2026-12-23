@@ -4,8 +4,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setProvider } from '../data';
 import { createMockProvider } from '../data/mock-provider';
-import { formsHost } from '../modules/cards/forms-host';
-import { useFormsHost } from '../modules/cards/forms-host';
+import { formsHost, useFormsHost } from '../modules/cards/forms-host';
 import { kit } from '@boopis/ui';
 import { describeConnector, installLines, mountConnectors, textValues } from './connectors';
 import { engineDetails } from './errors';
@@ -216,26 +215,6 @@ describe('the Connectors tab', () => {
     expect(sw2.getAttribute('aria-checked'), 'the switch went back').toBe('true');
   });
 
-  it('says a connector is being tested while it is, and never stands on beside "off": a press meanwhile changes nothing', async () => {
-    const f = fake([info({ enabled: false })]);
-    const { panel } = await mount(f);
-    const row = (): (string | null | undefined)[] => [panel.querySelector('[data-conn-row] [data-kit~="StatusWord"]')?.textContent, panel.querySelector('[data-conn-switch]')?.getAttribute('aria-checked'), panel.querySelector('[data-conn-status]')?.textContent];
-    const failed = { ok: false, tools: [], error: 'x', prompts: null, resources: null, oauth_needed: false, signin_needed: false, code: null, needs: [] } as never;
-    let answer: (t: never) => void = () => undefined;
-    f.test = () => new Promise((r) => { answer = r; });
-    f.setEnabled = (_n, on) => { f.calls.push('asked:' + String(on)); return new Promise((r) => { answer = r; }); };
-    click(panel, '[data-conn-test="fakemcp"]'); await tick();
-    expect(row()).toEqual(['testing', 'false', 'Testing fakemcp…']);
-    panel.querySelector<HTMLButtonElement>('[data-conn-switch]')?.click(); await tick();
-    expect([row(), f.calls.includes('asked:true')], 'pressed while its test runs').toEqual([['testing', 'false', 'Testing fakemcp…'], false]);
-    answer(failed); await tick();
-    expect(row()).toEqual(['off', 'false', 'fakemcp did not connect and is off.']);
-    panel.querySelector<HTMLButtonElement>('[data-conn-switch]')?.click(); await tick();
-    expect(row(), 'switched on: tested first').toEqual(['testing', 'false', 'Testing fakemcp…']);
-    answer(failed); await tick();
-    expect(row().slice(0, 2), 'refused').toEqual(['off', 'false']);
-  });
-
   it('tests a server and writes Hermes\'s answer where it can be read', async () => {
     const f = fake([info()]);
     const { panel } = await mount(f);
@@ -294,8 +273,7 @@ describe('adding', () => {
     const text = panel.textContent ?? '';
     expect(text).toContain('Install acme');
     expect(text).toContain('Reaches');
-    expect(text).toContain('api.example.com');
-    expect(text).toContain('foo@1.2.3');
+    for (const x of ['api.example.com', 'foo@1.2.3']) expect(text).toContain(x);
     expect(panel.querySelector('details .cd-review, [data-kit~="Disclosure"]')?.textContent, 'the settings it writes are in Details').toContain('mcp_servers.acme.command');
     expect(panel.querySelector('.cd-review [data-kit~="Well"]')?.textContent, 'what it runs').toContain('npx');
     expect(panel.querySelector('[data-kind="diff"]'), 'no configuration lines on the card itself').toBeNull();

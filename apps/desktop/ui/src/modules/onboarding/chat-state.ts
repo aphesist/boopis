@@ -68,6 +68,13 @@ export function savedPast(): Past[] {
   return Array.isArray(v) ? v.filter((x): x is Past => !!x && typeof x === 'object' && typeof (x as Past).step === 'string' && Array.isArray((x as Past).lines)) : [];
 }
 export function savePast(): void { writeJSON(KEYS.onboarding, { ...(readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}), said: S.past, placeId: S.placeId, waitPlace: S.waitPlace, seen: S.seen, conn: ['busy', 'waiting', 'testing', 'signing'].includes(S.conn.state) ? 'idle' : S.conn.state, connWhy: S.conn.why }); }
+export function firstAt(said: number, fresh: boolean): number {
+  const past = S.past.length ? S.past : savedPast();
+  if (past.length) return past[0]?.seen ?? 0;
+  if (fresh) S.seen = said;
+  return S.seen;
+}
+export function moveDown(by: number): void { S.seen += by; S.past = S.past.map((p) => ({ ...p, seen: (p.seen ?? 0) + by })); savePast(); }
 /** what the record kept beside the thread: the place picked, the place bots wait for, the messages before the exchange asked now */
 export function savedBeside(): { placeId: string | null; waitPlace: string | null; seen: number; conn: State['conn'] } {
   const o = readJSON<Record<string, unknown>>(KEYS.onboarding) ?? {}, s = (k: string): string | null => (typeof o[k] === 'string' ? o[k] as string : null), c = s('conn');

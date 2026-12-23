@@ -632,7 +632,6 @@ pub fn scan(root: &Path) -> Result<Scan> {
             continue;
         }
         let whole = String::from_utf8_lossy(&head);
-        let deletes = home_deletes(&whole, meta.len() > MAX_SCAN_FILE);
         let text = whole.to_ascii_lowercase();
         let mut hit = |level: FindingLevel, why: &str, list: &[(&str, &str)]| {
             for (needle, what) in list {
@@ -651,17 +650,7 @@ pub fn scan(root: &Path) -> Result<Scan> {
         };
         hit(FindingLevel::Dangerous, "this file", DANGEROUS);
         hit(FindingLevel::Caution, "this file", CAUTION);
-        if let Some(what) = deletes.words() {
-            findings.push(ScanFinding {
-                level: if deletes.refused() {
-                    FindingLevel::Dangerous
-                } else {
-                    FindingLevel::Caution
-                },
-                text: format!("this file {what}"),
-                path: Some(rel.clone()),
-            });
-        }
+        findings.extend(home_deletes(&whole, meta.len() > MAX_SCAN_FILE).finding(&rel));
         if rel.starts_with("scripts/")
             || rel.ends_with(".sh")
             || rel.ends_with(".py")
@@ -681,11 +670,7 @@ pub fn scan(root: &Path) -> Result<Scan> {
     } else {
         ScanVerdict::Safe
     };
-    findings.sort_by_key(|f| match f.level {
-        FindingLevel::Dangerous => 0,
-        FindingLevel::Caution => 1,
-        FindingLevel::Info => 2,
-    });
+    findings.sort_by_key(|f| std::cmp::Reverse(f.level as u8));
     findings.truncate(MAX_FINDINGS);
     Ok(Scan {
         verdict,

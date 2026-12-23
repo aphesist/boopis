@@ -2,6 +2,8 @@ use std::sync::LazyLock;
 
 use serde::Deserialize;
 
+use super::types::{FindingLevel, ScanFinding};
+
 const PLACES_JSON: &str = include_str!("../../../../shared/data/home-places.json");
 const MAX_COMMAND: usize = 1024;
 
@@ -55,11 +57,23 @@ impl Deletes {
         }
     }
 
-    pub(super) fn refused(&self) -> bool {
+    fn refused(&self) -> bool {
         self.rank() > 1
     }
 
-    pub(super) fn words(&self) -> Option<String> {
+    pub(super) fn finding(&self, file: &str) -> Option<ScanFinding> {
+        Some(ScanFinding {
+            level: if self.refused() {
+                FindingLevel::Dangerous
+            } else {
+                FindingLevel::Caution
+            },
+            text: format!("this file {}", self.words()?),
+            path: Some(file.to_owned()),
+        })
+    }
+
+    fn words(&self) -> Option<String> {
         Some(match self {
             Self::Nothing => return None,
             Self::Named(places) => match places.split_last() {
@@ -340,6 +354,8 @@ mod tests {
     use serde::Deserialize;
 
     use super::{Deletes, PLACES_JSON, home_deletes};
+    use crate::store::stage::scan;
+    use crate::store::types::ScanVerdict;
 
     #[derive(Deserialize)]
     struct Golden {
@@ -484,5 +500,39 @@ mod tests {
                 );
             }
         });
+    }
+
+    #[test]
+    fn a_delete_under_the_home_folder_is_said_as_it_is_and_a_late_danger_still_counts() {
+        let check = |files: &[(&str, &[u8])]| {
+            let d = tempfile::tempdir().unwrap();
+            for (name, bytes) in files {
+                let file = d.path().join(name);
+                std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+                std::fs::write(file, bytes).unwrap();
+            }
+            scan(d.path()).unwrap()
+        };
+        let own = check(&[(
+            "INSTALL.md",
+            b"rm -rf ~/.config/demo/skills\n\nrm -rf ~/.config/demo/old\n",
+        )]);
+        assert_eq!(own.verdict, ScanVerdict::Caution);
+        assert_eq!(
+            own.findings[0].text,
+            "this file deletes ~/.config/demo/skills and ~/.config/demo/old"
+        );
+        let all = check(&[("INSTALL.md", b"rm -rf ~\n")]);
+        assert_eq!(all.verdict, ScanVerdict::Dangerous);
+        assert_eq!(all.findings[0].text, "this file deletes the home folder");
+        let names: Vec<String> = (0..60).map(|i| format!("scripts/a{i:02}.sh")).collect();
+        let mut many: Vec<(&str, &[u8])> = names
+            .iter()
+            .map(|n| (n.as_str(), b"echo hi\n" as &[u8]))
+            .collect();
+        many.push(("scripts/z.sh", b"rm -rf \"$HOME\"\n"));
+        let late = check(&many);
+        assert_eq!(late.verdict, ScanVerdict::Dangerous);
+        assert_eq!(late.findings[0].path.as_deref(), Some("scripts/z.sh"));
     }
 }

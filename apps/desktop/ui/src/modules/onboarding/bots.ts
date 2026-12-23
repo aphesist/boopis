@@ -14,7 +14,7 @@ import { tokenMs } from '../../core/dom';
 import { reasonOf } from '../../core/reason';
 import { followBuild, followRows, noteSuccessor, RETRY_LABEL } from '../bots/team-card';
 import { exchange, pastHTML } from './exchange';
-import { botsClock, hhmm, S, said, savedBeside, savedPast, savePast, since, undoable, words, type BotsStep, type Said } from './chat-state';
+import { botsClock, firstAt, hhmm, moveDown, S, said, savedBeside, savedPast, savePast, since, undoable, words, type BotsStep, type Said } from './chat-state';
 import { BUILD_LABEL, moveFailed, proposed } from './team-step';
 import { addInChat, againInChat, checkKept, drawRowWith } from './add-step';
 import { botWork } from '../bots/orbs';
@@ -78,17 +78,7 @@ function restore(): boolean {
   resumeAsked = true;
   return true;
 }
-export function botsPartAt(said: number): number {
-  const past = S.past.length ? S.past : savedPast();
-  if (past.length) return past[0]?.seen ?? 0;
-  if (drawn === null) S.seen = said;
-  return S.seen;
-}
-export function botsPartAfter(read: number): void {
-  if (restored || drawn === null) return;
-  S.seen += read; S.past = S.past.map((p) => ({ ...p, seen: (p.seen ?? 0) + read }));
-  savePast();
-}
+export const botsPartAt = (said: number): number => firstAt(said, drawn === null); export const botsPartAfter = (read: number): void => { if (!restored && drawn !== null) moveDown(read); };
 /** draw the bot's part into `box` (its chat's log) and answer what the person picks; `redraw` draws the chat again; `place` puts an
     exchange added later at the thread's end (after anything said in the chat meanwhile), else it goes into `box` */
 export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void; place?(n: HTMLElement, seen?: number): void; count?(): number }): void {

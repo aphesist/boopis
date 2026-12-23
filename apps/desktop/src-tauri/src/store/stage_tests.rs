@@ -749,36 +749,6 @@ fn the_check_flags_what_it_lists_and_says_it_is_only_patterns() {
 }
 
 #[test]
-fn a_delete_under_the_home_folder_is_said_as_it_is_and_a_late_danger_still_counts() {
-    let check = |files: &[(&str, &[u8])]| {
-        let d = tempfile::tempdir().unwrap();
-        write_tree(d.path(), files);
-        scan(d.path()).unwrap()
-    };
-    let own = check(&[(
-        "INSTALL.md",
-        b"rm -rf ~/.config/demo/skills\n\nrm -rf ~/.config/demo/old\n",
-    )]);
-    assert_eq!(own.verdict, ScanVerdict::Caution);
-    assert_eq!(
-        own.findings[0].text,
-        "this file deletes ~/.config/demo/skills and ~/.config/demo/old"
-    );
-    let all = check(&[("INSTALL.md", b"rm -rf ~\n")]);
-    assert_eq!(all.verdict, ScanVerdict::Dangerous);
-    assert_eq!(all.findings[0].text, "this file deletes the home folder");
-    let names: Vec<String> = (0..60).map(|i| format!("scripts/a{i:02}.sh")).collect();
-    let mut many: Vec<(&str, &[u8])> = names
-        .iter()
-        .map(|n| (n.as_str(), b"echo hi\n" as &[u8]))
-        .collect();
-    many.push(("scripts/z.sh", b"rm -rf \"$HOME\"\n"));
-    let late = check(&many);
-    assert_eq!(late.verdict, ScanVerdict::Dangerous);
-    assert_eq!(late.findings[0].path.as_deref(), Some("scripts/z.sh"));
-}
-
-#[test]
 fn staging_ids_are_checked_because_they_are_path_parts_and_old_folders_are_swept() {
     let root = tempfile::tempdir().unwrap();
     let st = Staging::new(root.path());
