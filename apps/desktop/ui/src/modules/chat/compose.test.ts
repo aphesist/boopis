@@ -55,6 +55,15 @@ describe('a composer\'s controls', () => {
     expect(text().textContent).toBe('@/work/notes.md @plan.txt ');
     expect(slot.querySelector('.k7-composer')?.hasAttribute('data-typed')).toBe(true);
   });
+  it('a file added right after a word stands apart from it, so the message can tell the file', async () => {
+    mount();
+    text().focus();
+    kit.composerInsert(slot, 'look at this');
+    (slot.querySelector('[data-plus]') as HTMLElement).click();
+    await tick();
+    expect(text().textContent).toBe('look at this @/work/notes.md @plan.txt ');
+    expect(markdown.files(text().textContent ?? '').map((f) => f.name)).toEqual(['notes.md']);
+  });
   it('the mic dictates into the text for the open bot until it is switched off', () => {
     mount();
     const mic = slot.querySelector('[data-mic]') as HTMLElement;

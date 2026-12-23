@@ -209,6 +209,10 @@ def room(p: Person) -> None:
         ("mail jo@example.org @kai ok!", []),
     )
     p.clear(ROOM)
+    p.type("read")
+    p.click(".bt-group [data-plus]")
+    p.check("a file added after a word stands apart, at the caret", lambda: p.text(ROOM)[:6], "read @")
+    p.clear(ROOM)
     p.type("hello")
     p.click(".bt-group [data-line=members]")
     p.check(

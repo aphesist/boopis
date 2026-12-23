@@ -80,6 +80,8 @@ export function composerInsertChip(c: HTMLElement, html: string): void {
   const mark = document.createElement('span'), space = document.createTextNode(' ');
   composerRemember(t, 'edit');
   if (r) { r.deleteContents(); r.insertNode(space); r.insertNode(mark); } else t.append(mark, space);
+  const before = document.createRange(); before.selectNodeContents(t); before.setEndBefore(mark);
+  if (/\S$/.test(before.toString())) mark.before(' ');
   /* written into the page as markup, in place: an orb made in a template and moved in is not painted by its worker */
   mark.insertAdjacentHTML('beforebegin', html); mark.remove();
   const after = document.createRange(); after.setStart(space, 1); after.collapse(true);
