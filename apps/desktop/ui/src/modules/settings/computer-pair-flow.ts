@@ -45,7 +45,7 @@ function showCode(code: string | null): void {
     `inline`: the first run's card shows the wait, so the dialog comes only with the code or the address; `other` is its "On another network?" */
 export function openPair(src: PlacesSource, inline = false): (() => void) & { other(): void } {
   const vals: PairValues = {};
-  let gone = false, started = false;
+  let gone = false, started = false, typed = false;
   const finish = (): void => { gone = true; ui.close(); };
   const ui = over('wait', vals, (step, label, b) => {
     if (label === 'Cancel' || label === 'They don\'t match') {
@@ -58,7 +58,7 @@ export function openPair(src: PlacesSource, inline = false): (() => void) & { ot
     if (step === 'address' && label === 'Connect') {
       const address = ui.read('address').trim();
       vals.address = address; vals.name = ui.read('name').trim() || address;
-      if (address) go(address);
+      if (address) { delete vals.error; typed = true; go(address); } else { vals.error = 'Type its address.'; ui.draw('address'); }
     } else if (step === 'code-here' && label === 'They match') {
       kit.setBusy(b, true);
       void src.pairing('yes').catch((e: unknown) => { kit.notify(said(e)); });
@@ -84,7 +84,11 @@ export function openPair(src: PlacesSource, inline = false): (() => void) & { ot
       }, () => undefined);
     }, POLL_MS);
     ui.stop(() => { clearInterval(timer); });
-    src.pair(address, vals.name ?? null).then(() => { if (!gone) finish(); }, (e: unknown) => { if (!gone) { kit.notify(said(e)); finish(); } });
+    src.pair(address, vals.name ?? null).then(() => { if (!gone) finish(); }, (e: unknown) => {
+      if (gone) return;
+      if (!typed) { kit.notify(said(e)); finish(); return; }
+      started = false; vals.busy = false; vals.error = said(e); ui.stop(() => undefined); ui.draw('address');
+    });
   };
   const look = (): void => {
     let stopped = false;

@@ -73,6 +73,18 @@ describe('this computer', () => {
     expect(pairing).toHaveBeenCalledWith('no');
     expect(document.querySelector('.hx-add-server')).toBeNull();
   });
+  it('an address that does not answer comes back with what was typed and why, and an empty one says so', async () => {
+    const pair = vi.fn(() => Promise.reject(new Error('The server did not answer.')));
+    openPair(src({ discover: vi.fn(() => new Promise(() => undefined)), pair, pairing: vi.fn(() => Promise.resolve({ step: 'connecting', code: null })) } as unknown as Partial<PlacesSource>));
+    document.querySelector<HTMLButtonElement>('[data-pair-other]')?.click();
+    const address = (): HTMLInputElement | null => document.querySelector<HTMLInputElement>('[data-pair="address"]');
+    press('Connect');
+    expect(document.querySelector('[data-step="address"]')?.textContent).toContain('Type its address.');
+    const i = address(); if (i) i.value = '198.51.100.7';
+    press('Connect'); await tick();
+    expect(document.querySelector('[data-step="address"]')?.textContent).toContain('The server did not answer.');
+    expect(address()?.value).toBe('198.51.100.7');
+  });
 });
 
 describe('on your tailnet', () => {

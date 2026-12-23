@@ -86,6 +86,14 @@ describe('what a person reads before an install', () => {
     expect(spec.effect).toContain('Takes effect in new sessions');
     expect(spec.review?.runs[0]?.command).toBe('npx -y firecrawl-mcp@3.40.0');
   });
+  it('says a hook once, with its whole command, and a finding once with how often', () => {
+    const p = plan('boopis:firecrawl'), hook = { what: 'hook' as const, command: 'python3 check.py', where: 'outside-sandbox' as const, detail: 'runs on Stop' };
+    const same = { ...p.scan, verdict: 'caution' as const, findings: [1, 2, 3].map(() => ({ level: 'info' as const, text: 'is a script' })) };
+    const r = reviewSpec({ ...p, code_runs: [hook], consent: [{ id: 'add-skills', text: 'Add 1 skill.', runs_code: false }, { id: 'run-1', text: 'Run the hook `python3 check.py`.', runs_code: true }, { id: 'run-2', text: 'Kept.', runs_code: true }], scan: same }).review;
+    expect(r?.allows.slice(0, 2)).toEqual([['Add 1 skill.'], ['Kept.']]);
+    expect(r?.runs).toEqual([{ what: 'Hook, on this computer, outside the sandbox. Runs on Stop', command: 'python3 check.py' }]);
+    expect(r?.checked).toContainEqual(['Check of its files', 'Needs a closer look: is a script (3 times)']);
+  });
   it('says what nobody checked', () => {
     const p = { ...plan('boopis:firecrawl'), tier: 'not-reviewed' as const };
     expect(reviewSpec(p).review?.checked.map(([l]) => l)[0]).toBe('Not reviewed');

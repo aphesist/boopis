@@ -11,6 +11,7 @@ describe('what a bot can use, in words', () => {
     expect(toolsetWords('spotify', '🔌 Spotify')).toBe('Spotify');
     expect(skillWords('hermes-agent')).toBe('The engine\'s manual');
     expect(skillWords('hermes-agent-tips')).toBe('The engine tips');
-    expect(skillWords('sdlc-review')).toBe('Sdlc review');
+    expect(skillWords('sdlc-review')).toBe('Review finished work');
+    expect(skillWords('release-notes')).toBe('Release notes');
   });
 });

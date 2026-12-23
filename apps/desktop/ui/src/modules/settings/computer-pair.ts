@@ -18,6 +18,7 @@ export interface PairValues {
   tailnet?: string;
   /** 7c: no code yet; "They match" waits for it */
   busy?: boolean;
+  error?: string;
   /** 7b: this computer can turn waking over the network on; Docker can be put on it (the row is drawn only then) */
   wake?: boolean;
   docker?: boolean;
@@ -51,7 +52,7 @@ function byAddress(v: PairValues): string {
   const tail = !!v.tailnet;
   return p('On another network, boopis reaches it by its address, as it reaches a server. It has to be on.') +
     (tail ? kit.html.card({ rows: [{ label: v.tailnet ?? '', sub: 'On your tailnet, seen through Tailscale', wrap: true, control: tint('Use it', { 'data-pair-tailnet': '' }) }] }) : '') +
-    field('name', 'Name', v.name ?? '') + field('address', 'Address', v.address ?? '', { placeholder: 'An address, or its name on your tailnet' }) +
+    field('name', 'Name', v.name ?? '') + field('address', 'Address', v.address ?? '', { placeholder: 'An address, or its name on your tailnet', ...(v.error ? { error: v.error } : {}) }) +
     p('Then both computers show a code. boopis on it shares its key once the codes match.');
 }
 

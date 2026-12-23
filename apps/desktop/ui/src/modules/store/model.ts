@@ -230,6 +230,13 @@ export interface ReviewOpts {
 }
 const WARN_LABEL = { strong: 'Read this first', caution: 'Take care', info: 'Note' } as const;
 
+const findingsWords = (found: InstallPlan['scan']['findings']): string => {
+  const n = new Map<string, number>();
+  for (const f of found) n.set(f.text, (n.get(f.text) ?? 0) + 1);
+  return [...n].map(([text, times]) => text + (times > 1 ? ' (' + String(times) + ' times)' : '')).join('; ');
+};
+const runsIt = (id: string, runs: number): boolean => { const m = /^run-(\d+)$/.exec(id); return !!m && Number(m[1]) <= runs; };
+
 export function reviewOf(plan: InstallPlan, o: ReviewOpts = {}): FormReview {
   const warnings = plan.warnings.filter((w) => w.code !== 'next-session');
   if (isRemote(plan.pinned) && !warnings.some((w) => /remote|hosted/i.test(w.code + ' ' + w.text))) warnings.push({ code: 'remote-hosted', level: 'caution', text: 'This connector is a service the publisher hosts. ' + REMOTE_WORDS + ' What you approve now is its address, not its code.' });
@@ -242,14 +249,14 @@ export function reviewOf(plan: InstallPlan, o: ReviewOpts = {}): FormReview {
   return {
     first,
     allows: [
-      ...plan.consent.map((c) => [c.text] as const),
+      ...plan.consent.filter((c) => !runsIt(c.id, plan.code_runs.length)).map((c) => [c.text] as const),
       ['Reaches', cap1(hostsWords(plan.hosts, o.verified))],
       ...(plan.secrets.length ? [['Keys', plan.secrets.map((s) => s.title + (s.optional ? ' (optional)' : '')).join('; ') + '. They stay on this computer.'] as const] : [])
     ],
-    runs: plan.code_runs.map((r) => ({ what: runPlace(r) + (r.detail ? '. ' + r.detail : ''), command: r.command })),
+    runs: plan.code_runs.map((r) => ({ what: runPlace(r) + (r.detail ? '. ' + cap1(r.detail) : ''), command: r.command })),
     checked: [
       [TIER_WORDS[plan.tier], TIER_TIPS[plan.tier]],
-      ['Check of its files', scanWords(plan.scan.verdict) + (plan.scan.findings.length ? ': ' + plan.scan.findings.map((f) => f.text).join('; ') : '')],
+      ['Check of its files', scanWords(plan.scan.verdict) + (plan.scan.findings.length ? ': ' + findingsWords(plan.scan.findings) : '')],
       ['Version', isRemote(plan.pinned) ? pinWords(plan.pinned) : 'Fixed to the one you see here.']
     ],
     details: [

@@ -6,10 +6,14 @@ const TOOLSETS: Readonly<Record<string, string>> = {
   cronjob: 'Schedules', discord: 'Discord', discord_admin: 'Manage a Discord server', computer_use: 'Use the computer\'s screen',
   boopis: 'boopis\'s own tools', boopis_blanks: 'Leave a blank for you'
 };
+const SKILLS: Readonly<Record<string, string>> = {
+  'hermes-agent': 'The engine\'s manual', 'boopis-handoffs': 'Hand work to other bots', 'sdlc-review': 'Review finished work',
+  'grounded-citations': 'Facts with their sources', 'blocked-page-recovery': 'Pages that refuse to load'
+};
 const ENGINE = /\bhermes(?:[\s_-]+agent)?\b/gi;
 const spoken = (s: string): string => {
   const t = s.replace(/^[^\p{L}\p{N}]+/u, '').replace(ENGINE, 'the engine').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 export const toolsetWords = (name: string, label?: string): string => TOOLSETS[name] ?? (spoken(label || name) || 'A tool');
-export const skillWords = (name: string, label?: string): string => (name === 'hermes-agent' ? 'The engine\'s manual' : spoken(label || name) || 'A skill');
+export const skillWords = (name: string, label?: string): string => SKILLS[name] ?? (spoken(label || name) || 'A skill');
