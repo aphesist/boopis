@@ -519,7 +519,7 @@ function onConversationEvent(ev: ConversationEvent): void {
     drawAgent(ev.turn.id);
     working(); syncDividers(col); grown();
   } else if (ev.type === 'step-added') change(ev.turnId, (a) => (a.steps.includes(ev.step) ? a : { ...a, steps: [...a.steps, ev.step], stepCount: Math.max(a.stepCount, a.steps.length + 1) }));
-  else if (ev.type === 'step-refused') change(ev.turnId, (a) => ({ ...a, steps: a.steps.map((s, i) => (i === ev.at ? ev.step : s)) }));
+  else if (ev.type === 'step-settled') change(ev.turnId, (a) => ({ ...a, steps: a.steps.map((s, i) => (i === ev.at ? ev.step : s)) }));
   else if (ev.type === 'turn-text') {
     const a = TURNS.get(ev.turnId); if (!a) return;
     const fresh = !a.paragraphs.length;

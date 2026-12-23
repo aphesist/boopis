@@ -9,6 +9,8 @@ import { EMPTY_BOOK, answeredBy } from './live/attribution';
 import type { TurnBook } from './live/attribution';
 import { valueOfSlot } from './live/council';
 import { stoppedWords } from './live/interrupted';
+import { gateFail } from './live/gate-output';
+import { callOutcome, settled } from '../data/call-outcome';
 import { refusalWords } from '../data/tool-words';
 
 const pad = (n: number): string => String(n).padStart(2, '0');
@@ -81,16 +83,6 @@ export function refusedStep(payload: Record<string, unknown> | undefined): Step 
   return { title: str(p['name']) || 'a tool', mono: true, ...(target ? { meta: [target] } : {}), time: '', kind: 'refused', why: refusalWords(str(p['reason']), str(p['message'])) };
 }
 
-export function toolRefusal(payload: Record<string, unknown> | undefined): { code: string; step: Step } | null {
-  const p = obj(payload), raw = str(p['result']) || str(p['result_text']);
-  if (!raw.startsWith('{')) return null;
-  let said: Record<string, unknown>;
-  try { said = obj(JSON.parse(raw)); } catch { return null; }
-  if (said['status'] !== 'refused') return null;
-  const code = str(said['code']);
-  return { code, step: { title: str(p['name']), mono: true, time: '', kind: 'refused', why: refusalWords(code, str(said['reason'])) } };
-}
-
 /** the engine's own note that the model changed ("[Model switched to X via provider Y ...]"): a stored user row, not a message
  *  the person wrote. The divider between two answers replaces it, so it is not a turn. */
 const isModelSwitchNote = (r: TranscriptMessage, text: string): boolean => r.display_kind === 'model_switch' || /^\[Model switched to /.test(text);
@@ -101,7 +93,7 @@ const isModelSwitchNote = (r: TranscriptMessage, text: string): boolean => r.dis
  *  current model (invariant 5). */
 export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: string, book: TurnBook = EMPTY_BOOK): Turn[] {
   const turns: Turn[] = [];
-  let agent: { steps: Step[]; texts: string[]; rowIds: number[]; stopped?: boolean } | null = null;
+  let agent: { steps: Step[]; texts: string[]; rowIds: number[]; stopped?: boolean; gate?: AgentTurn['gate'] } | null = null;
   let userRow: number | null = null;
   const flush = (): void => {
     if (!agent) return;
@@ -114,7 +106,7 @@ export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: 
       id, role: 'assistant', model: council ? combiner : rec ? answeredBy(rec) : '', ...(rec?.ungoverned ? { ungoverned: true } : {}), ...(council ? { ...(council.members.length ? { why: 'Council of ' + council.members.length } : {}), council } : {}),
       ...(rec?.children ? { children: rec.children.map((c, i): ChildTask => ({ ...c, id: id + ':k' + i })) } : {}),
       time: '', cost: '', stepCount: agent.steps.length, steps: agent.steps, paragraphs: agent.texts.flatMap((t) => paragraphs(t)), bullets: [], status: agent.stopped ? 'stopped' : 'done',
-      ...(rec?.turnId ? { engineTurn: rec.turnId } : {})
+      ...(rec?.turnId ? { engineTurn: rec.turnId } : {}), ...(agent.gate ? { gate: agent.gate } : {})
     };
     turns.push(a);
     agent = null;
@@ -135,8 +127,9 @@ export function transcriptToTurns(rows: readonly TranscriptMessage[], idPrefix: 
     } else if (r.role === 'tool') {
       agent ??= { steps: [], texts: [], rowIds: [] };
       agent.rowIds.push(...rowOf(r));
-      const name = r.name ?? (r as { tool_name?: string }).tool_name, refused = toolRefusal({ name, result: r.content })?.step;
-      agent.steps.push(refused ?? toolStep({ name, context: r.context }));
+      const name = r.name ?? (r as { tool_name?: string }).tool_name, step = toolStep({ name, context: r.context }), outcome = callOutcome(step.title, r.content);
+      agent.steps.push(outcome ? settled(step, outcome) : step);
+      if (name === 'ship') agent.gate = outcome?.of === 'gate' || outcome?.of === 'undone' ? gateFail(r.content) : outcome ? agent.gate : undefined;
     }
   }
   flush();

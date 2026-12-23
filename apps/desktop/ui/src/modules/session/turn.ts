@@ -52,7 +52,7 @@ export function stepRows(a: Pick<AgentTurn, 'steps' | 'status'>, counts?: (path:
     const kind = s.mono && !s.kind ? workKind(s.title) : null;   /* a refused call is its own row: it is not a read that ran */
     /* a failure tells of the call just before it: one row, with the failure and its time */
     const prev = a.steps[i - 1];
-    if (s.kind === 'fail' && s.mono && prev && !prev.kind && sameCall(prev, s) && !run && out.length) { out[out.length - 1] = stepRow(s, false, counts); return; }
+    if (s.kind === 'fail' && s.mono && !s.word && prev && !prev.kind && sameCall(prev, s) && !run && out.length) { out[out.length - 1] = stepRow(s, false, counts); return; }
     if ((kind === 'read' || kind === 'searched') && !now) {
       if (run && run.kind === kind) { run.n++; out[run.at] = { text: kind === 'read' ? 'Read ' + run.n + ' files' : 'Searched ' + run.n + ' patterns', state: 'log', icon: 'session' }; return; }
       run = { kind, n: 1, at: out.length };

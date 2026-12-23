@@ -312,6 +312,9 @@ def test_a_ship_that_wrote_nothing_says_why(make: Make, workspace: Path) -> None
         ),
         ("aborted_before_write", "invalid", [], []),
     ]
+    run_ship(rt, state, {"edits": [{"op": "create", "path": ".env", "content": "x"}]})
+    last = sent(ctx)[-1]
+    assert (last["status"], last["reason"], last["files"]) == ("refused", "hx.txn.protected_path", [{"path": ".env"}])
     assert tree(workspace) == before and not (workspace.parent / "out.txt").exists()
     assert listed() == {"checkpoints": [], "unsaved": []}
 

@@ -1,7 +1,7 @@
 /* Pure mappings from gateway and plugin results to the details entities (`data/types.ts`). No state and no I/O, so each
    is tested against recorded frames. A value the sender did not give is `null`, empty or "unknown" (AGENTS.md
    invariant 5, ADR-0012): nothing here computes a cost (the plugin does, from tokens) or invents a name. */
-import { notWritten } from '../../data/ship-words';
+import { callOutcome, outcomeWord } from '../../data/call-outcome';
 import type { Change, ContextUsage, Connector, DiffFile, Environment, FrontierView, GovernanceState, LedgerStats, RunSnapshot, Todo, TodoState } from '../../data/types';
 import { UNKNOWN_COST, dollars, kTokens } from './format';
 import { APP_VERSION } from '../../core/kept';
@@ -146,8 +146,8 @@ export function outputFor(p: { name?: string; context?: string | null; args?: Re
 /** a ship's gate verdict as a line the output panel colours */
 export function shipLine(p: { status: string; ship_id: string | null; reason?: string; failures?: { path: string; kind: string }[]; files?: { path: string }[]; gate?: { verdict?: string; gates?: string[] } }): string[] {
   const files = (p.files ?? []).map((f) => f.path).join(', ');
-  const not = notWritten(p);
-  if (not) return [('$ ship ' + files).trimEnd(), ' ' + not.word + '. ' + not.why];
+  const o = callOutcome('ship', p);
+  if (o && o.of !== 'gate' && o.of !== 'undone') return [('$ ship ' + files).trimEnd(), ' ' + outcomeWord(o) + '. ' + o.why];
   const verdict = p.gate?.verdict === 'pass' ? 'PASS' : p.gate?.verdict ? 'FAIL' : '';
   return ['$ ship ' + files, ` ${verdict ? verdict + '  ' : ''}${p.status === 'shipped' ? 'shipped' : p.status === 'restored' ? '↩ rolled back, every file is back as it was' : p.status}${p.gate?.gates?.length ? ' (' + p.gate.gates.join(', ') + ')' : ''}`];
 }

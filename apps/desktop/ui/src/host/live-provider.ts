@@ -65,13 +65,15 @@ import type { CheckpointWire } from './live/checkpoints';
 import { onShip } from './live/ship-events';
 import type { CarefulStep, NewLine, ThreadLine } from '../data/session-s0';
 import type { Step } from '../data/types';
-import { approvalToWait, choiceFor, clock, elapsed, failedStep, toolRefusal, paragraphs, refusedStep, reduceLedger, sessionRowToSummary, sessionTitle, UNTITLED, toolStep, transcriptToTurns } from './map';
+import { approvalToWait, choiceFor, clock, elapsed, failedStep, paragraphs, refusedStep, reduceLedger, sessionRowToSummary, sessionTitle, UNTITLED, toolStep, transcriptToTurns } from './map';
 import { keepDetail } from './errors';
 import { turnFailedCode, turnFailedLine } from './live/turn-failed';
-import { GATE_RESTORED, gateOutput } from './live/gate-output';
+import { gateOutput } from './live/gate-output';
 import { listenHost, listenHostWith } from './listen';
 import { stoppedWords } from './live/interrupted';
 import type { LedgerTotals } from './map';
+import { callOutcome, settled } from '../data/call-outcome';
+import type { CallOutcome } from '../data/call-outcome';
 
 const log = logger('live');
 
@@ -134,7 +136,6 @@ interface Convo {
   council: CouncilChoice | null;
   /** the lines about the thread itself (a setting changed, a rewind) */
   lines: ThreadLine[];
-  /** the last kept ship (what a rewind expects), null when none is */
   head: string | null;
   order: CheckpointWire[];
   /** a step change made while a turn ran: it continues the thread when the turn ends */
@@ -307,17 +308,15 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     r.turn.stepCount = r.steps.length;
     c.events.emit({ type: 'step-added', turnId: r.turn.id, step });
   }
-  function refuseStep(c: Convo, p: Record<string, unknown>): void {
-    const r = c.running, said = toolRefusal(p);
-    if (!r || !said) return;
-    const at = r.steps.findLastIndex((s) => s.title === said.step.title && !s.kind);
-    if (at < 0) return;
-    const step = { ...said.step, meta: r.steps[at]?.meta ?? [] };
-    r.steps[at] = step;
-    if (said.code === 'gate_missing') r.ungated = true;
-    c.events.emit({ type: 'step-refused', turnId: r.turn.id, at, step });
+  function settleStep(c: Convo, name: string, o: CallOutcome, alone = false): void {
+    const r = c.running;
+    if (!r) return;
+    if (o.code === 'gate_missing') r.ungated = true;
+    const at = r.steps.findLastIndex((s) => s.title === name && !s.kind), was = r.steps[at];
+    if (!was) { if (alone) addStep(c, r, settled(toolStep({ name }), o)); return; }
+    const step = r.steps[at] = settled(was, o);
+    c.events.emit({ type: 'step-settled', turnId: r.turn.id, at, step });
   }
-  /** the turn goes on (words or a tool call): it no longer waits to retry */
   function goesOn(c: Convo): void {
     const r = c.running;
     if (r?.turn.retrying) { r.turn.retrying = false; c.events.emit({ type: 'turn-retrying', turnId: r.turn.id, on: false }); }
@@ -353,7 +352,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   }
   function own(waitId: string, uiId: string): void { waitOwner.set(waitId, uiId); syncNeeds(uiId); }
   const waitsEv = emitter<WaitsEvent>();
-  /** the turn a form or a blank raised in this session belongs to: the one running, else the last answer */
   const raisingTurn = (c: Convo): AgentTurn | undefined => {
     if (c.running) return c.running.turn;
     for (let i = c.turns.length - 1; i >= 0; i--) { const t = c.turns[i]; if (t && t.role === 'assistant') return t; }
@@ -440,13 +438,12 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         break;
       }
       case 'tool.start': goesOn(c); addStep(c, startTurn(c), toolStep(p)); break;
-      /* a call that never ran: the engine says nothing of it, the plugin does (QA B1) */
       case 'plugin.boopis.tool.refused': addStep(c, startTurn(c), refusedStep(p)); break;
       case 'tool.complete': {
-        if (p['is_error'] === true && !(p['name'] === 'ship' && startTurn(c).steps.at(-1)?.word)) addStep(c, startTurn(c), failedStep(p)); else refuseStep(c, p);
-        /* the ship's own answer says what the failing check printed (the plugin's `output`): it follows the event that said the gate failed */
+        const name = String(p['name'] ?? ''), answer = p['result'] ?? p['result_text'], outcome = callOutcome(name, answer);
+        if (outcome) settleStep(c, name, outcome); else if (p['is_error'] === true) addStep(c, startTurn(c), failedStep(p));
         const t = p['name'] === 'ship' ? raisingTurn(c) : null;
-        if (t?.gate && !t.gate.output.length) { const out = gateOutput(p['result_text']); if (out.length) { t.gate = { ...t.gate, output: out }; c.events.emit({ type: 'turn-gate', turnId: t.id, gate: t.gate }); } }
+        if (t?.gate && !t.gate.output.length) { const out = gateOutput(answer); if (out.length) { t.gate = { ...t.gate, output: out }; c.events.emit({ type: 'turn-gate', turnId: t.id, gate: t.gate }); } }
         break;
       }
       case 'message.delta': {
@@ -485,7 +482,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       }
       case 'plugin.boopis.ship.completed':
         onShip(p, {
-          turn: raisingTurn(c), steps: c.running?.steps ?? null, emit: (e) => { c.events.emit(e); }, addStep: (step) => { if (c.running) addStep(c, c.running, step); },
+          turn: raisingTurn(c), emit: (e) => { c.events.emit(e); }, settle: (o) => { settleStep(c, 'ship', o, o.of !== 'gate' && o.of !== 'undone'); },
           kept: (id) => { c.head = id; if (!c.order.some((e) => e.ship_id === id)) c.order.push({ ship_id: id }); spendUndo(c); }, unsaved: () => { spendUndo(c, true); }
         });
         break;

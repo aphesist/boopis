@@ -395,7 +395,7 @@ export interface Conversation {
 export type ConversationEvent =
   | { type: 'turn-added'; turn: Turn }
   | { type: 'step-added'; turnId: string; step: Step }
-  | { type: 'step-refused'; turnId: string; at: number; step: Step }
+  | { type: 'step-settled'; turnId: string; at: number; step: Step }
   | { type: 'turn-finished'; turnId: string; time: string; cost: string; stepCount: number; paragraphs: readonly string[]; stopped: boolean; failed?: boolean | undefined;
       /** the model (or the route of tiers) that actually answered, as the engine reported it; absent when it said nothing new */ model?: string | undefined; why?: string | undefined }
   /** the model (route) of a running turn changed: the ladder escalated, or the engine named the model that took over */

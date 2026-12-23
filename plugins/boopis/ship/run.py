@@ -46,7 +46,8 @@ def run_ship(
     try:
         result = _run(rt, state, args, worker)
         if result.get("wrote_nothing"):
-            _announce(rt, state, args, "aborted_before_write", result.get("code") or result["status"], result)
+            status = "refused" if result.get("status") in ("refused", "blocked") else "aborted_before_write"
+            _announce(rt, state, args, status, result.get("code") or result["status"], result)
         elif "error" in result:
             _announce(rt, state, args, "unknown", result["code"], result)
         return result
