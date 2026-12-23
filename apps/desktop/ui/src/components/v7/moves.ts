@@ -1,5 +1,5 @@
-export type Paint = 'gpu' | 'cpu' | 'unknown';
-export type MovesForm = 'full' | 'dip';
+type Paint = 'gpu' | 'cpu' | 'unknown';
+type MovesForm = 'full' | 'dip';
 export interface MotionFacts { paint: Paint; asked: MovesForm | null }
 export interface MotionInUse { moves: MovesForm; why: 'asked' | Paint }
 

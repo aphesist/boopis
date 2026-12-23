@@ -92,5 +92,9 @@ describe('the motion clock', () => {
     a.cancel(); b.reverse();
     await frames(2);
     expect([a.playState, b.playState, b.currentTime]).toEqual(['idle', 'running', F]);
+    const c = slide();
+    c.pause(); c.currentTime = 190;
+    await frames(2);
+    expect([c.playState, c.currentTime]).toEqual(['paused', 190]);
   });
 });

@@ -13,7 +13,7 @@ function tick(now: number): void {
   const gap = Math.max(0, now - last);
   last = now;
   for (const r of runs) {
-    if (r.a.playState !== 'paused') { runs.delete(r); continue; }
+    if (r.a.playState !== 'paused' || Math.abs(Number(r.a.currentTime) - r.at) > 1) { runs.delete(r); continue; }
     r.at += Math.min(gap, r.steps < HEAVY ? FRAME : MOST);
     r.steps++;
     if (r.at >= endOf(r)) { runs.delete(r); r.a.finish(); continue; }
