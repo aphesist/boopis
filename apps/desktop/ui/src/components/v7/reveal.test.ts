@@ -96,16 +96,3 @@ describe('a disclosure where the CPU paints', () => {
     expect([d.hasAttribute('data-open'), body.style.position]).toEqual([false, '']);
   });
 });
-
-describe('a screen that moves its own thread', () => {
-  it('is given the change to make inside its own motion', async () => {
-    const { d, sum, after } = scene();
-    let change = (): void => undefined;
-    d.addEventListener('ui:toggle', (e) => { (e as CustomEvent<{ by?: (s: (c: () => void) => void) => void }>).detail.by?.((c) => { change = c; }); });
-    sum.click();
-    await frames(1);
-    expect([sum.getAttribute('aria-expanded'), d.hasAttribute('data-open'), animsOf(after).length]).toEqual(['true', false, 0]);
-    change();
-    expect(d.hasAttribute('data-open')).toBe(true);
-  });
-});

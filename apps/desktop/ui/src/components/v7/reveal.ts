@@ -5,7 +5,6 @@ import type { MotionRead } from './motion';
 import { CLIP, outOfFlow, pin, unpin } from './pin';
 import { drive, stopTrack, trackNow } from './spring';
 
-export type Shift = (change: () => void) => void;
 const KEY = 'reveal', LEAVING = 'data-leaving', NEAR = 24;
 interface Was { tall: number; x: number; y: number; w: number; h: number; shows: string; free: boolean; clips: boolean }
 interface Turn { clips: boolean }
@@ -67,15 +66,14 @@ function turnTo(d: HTMLElement, body: HTMLElement, open: boolean, was: Was, m: M
   });
 }
 
-export function reveal(d: HTMLElement, btn: HTMLElement, open: boolean, shift?: Shift): void {
+export function reveal(d: HTMLElement, btn: HTMLElement, open: boolean): void {
   const body = bodyOf(d), shown = animates(d);
   btn.setAttribute('aria-expanded', String(open));
   if (!body || !shown) { d.toggleAttribute('data-open', open); return; }
   let before: { was: Was; m: MotionRead } | null = null;
   read(() => { before = { was: look(d, body), m: readMotion(d) }; });
-  const change = (): void => {
+  void flip(around(d), () => {
     if (btn.getAttribute('aria-expanded') !== String(open)) return;
     if (before && d.isConnected) turnTo(d, body, open, before.was, before.m); else d.toggleAttribute('data-open', open);
-  };
-  if (shift) shift(change); else void flip(around(d), change);
+  });
 }
