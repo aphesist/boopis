@@ -771,3 +771,94 @@ repository at the pinned tag and at its main branch, the subscription plugin at 
   generation cost one rejected request first (the audit's E1) and the engine's static list does not offer 5.6 (E5).
   The vendored contraprova constant is not edited here; the default becomes boopis's own data.
 
+### What the hand-over did not say: the light pass (found 23 December)
+
+`docs/refactor/` on `w33/repass` holds a plan the owner approved on 4 December ("plan approved, go ahead with phase
+1 when ready"): `PLAN.md` (the light pass: goals G1 to G5 for feel, C1 to C6 for code, F1 for features; the order of
+sources; "work exists only as rows"; journeys J1 to J16; the contract R1 to R13, each rule with its check; gates Q1 to
+Q7; phases P0 to P5), `OWNER.md` (his words of 4 December, verbatim, and his answers to Q-1 to Q-10),
+`MOTION-SPEC.md` (38 KB, measured from his reference clips), `LEDGER.md` (the rows: about 45 done, 66 open, 6 in
+progress; 62 of them `L-code-*`), `QUESTIONS.md` (Q-6 and Q-11 unanswered), `LOCKS.md` (two feature locks from 4
+December, stale), and `baseline/`, `evidence/`, `questions/` (424 files, 19.7 MB, mostly images and clips).
+`origin/w35/light` ends on 9 December; its work is in `w33/repass`.
+
+His words there are the same request as 23 December's: "the app needs to feel light, smooth, and performatic. right
+now it feels heavy and stuttery"; "a succint, readable codebase, that's organized, has no redundancy"; "divise a plan
+that takes all of our own material in consideration and doesn't let a model decide on his own what to actually do."
+
+So the repass is run as the light pass carried to its end, not as a new plan: its journeys, its contract and its
+ledger are the base, reconciled with what is true today, and its rulings are challenged where they no longer fit.
+One of them is heavy and is with the owner: PLAN section 4 ("a gap becomes a question, and waits"; "no new derived or
+lead-decided sources") against his leave of 25 November and his message of 23 December. The lead's proposal to him:
+where no board or decision covers what a person sees, build the nearest thing from kit parts, show it to him in
+batches, and count it undecided until he has seen it; only heavy matters wait.
+
+### Stream 1, the UI and host half: what the audit found (23 December)
+
+- `apps/desktop/AGENTS.md` (146,510 bytes): of 55 claims checked, 28 true and 27 stale or wrong (the sample leaned
+  toward suspect claims). Its lines 210 and 368 still make v6 the design to implement. 57% of it describes code.
+  `REPASS.md` (142,818 bytes) is 79% a history table; 6 of 15 claims checked were stale. `docs/kit/RULES.md` and
+  `STATE.md` are accurate.
+- The v7 `DESIGN-SYSTEM.md` is not on this branch (it is on `origin/w31/design-system-v7`), yet about 110 UI files
+  cite it. The lead's decision: it stays off the branch, because November's failure was builders working from a
+  written spec; boards and decisions outrank it, and its citations go with the comment pass.
+- Comments do not shout (0 with NEVER, IMPORTANT or MUST in the UI and host). They act as rules by recording who
+  decided what: "owner" 579 times, a board's name 339, a date 184, finding and ledger ids about 490.
+- The proposal, accepted by the lead and being applied on a local branch `work/instructions-ui`:
+  `apps/desktop/AGENTS.md` at about 10 KB (boards first, opened as images; green checks prove rules, not looks);
+  `docs/design/v7/DECISIONS.md` (about 60 of his UI decisions in one list, sent to him to read once);
+  `docs/HOST-NOTES.md` (the host reasons code cannot show); a `board-screen` skill; `REPASS.md`, `V6-LEFT.md`,
+  `UI-CONTROLS.md` and `TERMS.md` (folded into `RULES.md`) removed from the tree. A UI builder's required reading
+  goes from about 360 KB to about 22 KB.
+- Twelve rulings it would overrule. Heavy, for the owner: the voice circle offers set-up and then says talking
+  "arrives in a later update" (his words of 26 and 28 November made both halves); the run token in no file costs an
+  engine restart at each launch (ADR-0061; the local API already keeps a token in a 0600 file, ADR-0045); a card's
+  height is the one thing allowed to animate height, against R1; `pnpm test:parity` compares the app with v6 (Q-6);
+  PLAN section 4 (above); the root invariant 8's wording. Light, changed and listed: every step ending with the whole
+  suite; token lists typed by hand in kit contracts; two limits for one copy rule (ten words and 12); "if the design
+  looks wrong, tell the owner" narrowed to boards and his decisions; decisions quoted in two files.
+
+### Stream 2: what the redundancy map found (23 December)
+
+Spot-checked by the lead: `vite.config.ts:22` has `sourcemap: true` for every mode; all nine font packages are still
+imported; of 24 board states sampled, 11 have byte-identical goldens in Catalog, Graphite and Typewriter.
+- The code is fairly clean: 0.9 to 2.3% copied lines per language, little dead code.
+- **CI.** `pnpm lab:check --jobs 2` is 100.8 of the `lab` job's 105.6 minutes. The matrix doubled (1,549 states;
+  `ci.yml` still says 720 and "about 40 minutes"). 711 states run in v6's four presets, and the three dark ones now
+  draw the same app (688 of 711 goldens identical or nearly). Dropping Graphite and Typewriter is estimated to save
+  about 25 minutes; not measured.
+- **Shipped.** The installed app carries 6.5 MB of source maps nothing reads (keep them for `--mode e2e`: the
+  journeys read them), and about 1.1 MB of fonts v7 never uses (seven of nine packages, and the `.woff` twins).
+- **Safe to delete now:** those two presets and their 1,420 goldens; 446 goldens of states that no longer exist;
+  `legacy/` (ledger row L-code-7); `docs/PLAN.md`; four unused Rust dependencies. Together 5.2 MB and 1,938 files.
+- **Fix first among duplicates:** canonical JSON for consent hashes exists twice by hand
+  (`src-tauri/src/store/plan.rs:21`, `crates/boopis-hostops/src/lib.rs:66`).
+- **For the owner:** the v6 theme engine still ships and mostly does nothing (the palette's Graphite and Typewriter
+  commands change only shadows; a mod's theme card likely does not recolour the app: shown with token files, not in
+  the running app); retire `design/v6` except `brand/` (Q-6); move `docs/refactor`'s 19.7 MB of media out; the
+  screenshot comparison never fails CI (903 differences in the last run): make it block or drop it; split `lab`
+  across machines.
+
+### Stream 4: the film's treatment (23 December)
+
+In the scratch folder (`reports/film/TREATMENT.md`, `storyboard.png`, a 2.5 s pipeline proof). Looked at by the lead.
+- **One sentence:** two eyes open, you give them one job, they become a team that does it overnight, and they stop
+  once, to ask you. The wordmark's "oo" is the two eyes: they open the film, become the boopis bot, split into kai,
+  moss and nina, and end as the word. The amber "needs you" dot appears once and ends as the dot of the "i".
+- 24.0 s, eight beats, 120 BPM (a beat is 30 frames); a 15 s cut is described. Light theme, one night in dark. Words
+  on screen: the typed line, "It works while you're away.", "It stops to ask.", "Done by morning.", and November's end
+  card ("Your AI plans, on one team", "For Linux, and early on Windows").
+- From November's notes: he approved the storyboard and the end card, asked for light, for every act revised ("the
+  animations above all"), for "100% premium and well made", and for frame-by-frame review by someone other than the
+  animator before he sees anything. He rejected double images and a misaligned mention chip.
+- The reference corrected: six blur samples show steps at 2.30, 4.70 and 10.80 s; one arena frame jumps in size.
+  Ours: shutter 180 degrees, one sample per pixel of travel, 4 to 64, averaged in linear light, discrete changes on
+  frame boundaries, every mover listed.
+- Product shots come from the kit's real components mounted in a page and baked, not from recordings.
+- Measured: 85 ms a frame at 540p, 586 ms at 1080p, 4.29 s at 4K (few frames; the 4K film is estimated at 35 to 103
+  minutes, not measured).
+- Seven questions are with the owner (length, where it is published, the lines, the end card, light with one night,
+  which release, the cast). The animatic was started on the defaults.
+
+| 23 Dec, 06:3x | Three reports checked and recorded above (the UI instruction audit, the redundancy map, the film's treatment). The owner answered the four model questions (above). Started: the film's animatic (the same agent, with the lead's notes; a fresh reviewer before the lead sees it) and the UI and host instruction rewrite on `work/instructions-ui`. Still running: the root and setup half of the instruction audit, the baseline, the comment census. Sent to the owner: the storyboard and the decisions list to read once. |
+
