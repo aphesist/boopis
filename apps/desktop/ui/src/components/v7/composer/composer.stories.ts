@@ -75,7 +75,7 @@ export default {
       t.focus(); t.textContent = '@'; const r = document.createRange(); r.setStart(t.firstChild as Node, 1); r.collapse(true); getSelection()?.removeAllRanges(); getSelection()?.addRange(r);
       t.dispatchEvent(new Event('input', { bubbles: true }));
       await frames(3);
-    }, { width: 720 }),
+    }, { width: 720, overlay: { anchor: '.k7-composer__box', layer: '.k7-menu[data-floating]' } }),
     /* owner, 25 November: Stop is its own button at the start of the right cluster while a turn runs; the primary circle never becomes it */
     'running: Stop beside the mic': stage(['loading', 'owner'], ({ root }) => { fill(root, kit.composer({ kind: 'session', running: true, line: S20 })); }, { width: 720 }),
     'running, with text: Stop, the mic, Queue': stage(['loading', 'variant'], ({ root }) => { fill(root, kit.composer({ kind: 'bot', running: true, text: 'and the changelog?' })); }, { width: 720 }),
