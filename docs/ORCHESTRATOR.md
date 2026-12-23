@@ -873,6 +873,41 @@ batches, and count it undecided until he has seen it; only heavy matters wait.
   suite; token lists typed by hand in kit contracts; two limits for one copy rule (ten words and 12); "if the design
   looks wrong, tell the owner" narrowed to boards and his decisions; decisions quoted in two files.
 
+### Stream 1, the root and setup half: what the audit found (23 December)
+
+Its drafts were tested where they could be: the settings against the published schema and in short real sessions
+(21 shell commands refused as meant, Read on `.env` and Edit on the settings refused), the Stop hook (0 when clean,
+2 when broken, three tries then a message), the SessionStart hook (a commit then carried the owner's identity and
+no trailer), `check.sh` (22 s in a fresh clone with a warm pnpm store, 71 s with a small UI and plugin change), the
+verify skill's steps on build 19. The lead checked that those tests pushed nothing.
+- **Claude Code was not loading the instructions.** `CLAUDE.md` said "Read `AGENTS.md`" in words; the import is
+  `@AGENTS.md`, and a root `CLAUDE.md` stops nested `AGENTS.md` files loading by themselves, so each short area
+  guide gets a one-line `CLAUDE.md` beside it. Not verified in a live session: check with `/context` after merging.
+- **A fresh cloud clone commits as Claude** until `scripts/setup-hooks.sh` runs. A SessionStart hook now runs it,
+  and attribution is off in the settings.
+- **`main` and `develop` are unprotected and there are no rulesets;** a pushed `v*` tag publishes a release; the
+  token in a cloud session has admin rights. Protection is the owner's to set (asked).
+- Stale: two routed guides do not exist (`apps/shared/AGENTS.md`, `skills/AGENTS.md`); invariant 8 names v6;
+  STANDARDS has about a dozen false statements (`cargo deny`, generated OpenRPC types, budgets that "fail the
+  build"); `.agents/rules/boopis-handoff.md` lacks the field its reader needs.
+- Sizes of its files: 105,240 bytes now, about 55,800 after (an estimate except for the two root files; the root
+  `AGENTS.md` draft is 4,768 bytes; `plugins/boopis/AGENTS.md` 52,651 to about 22,000).
+- The setup it adds: `.claude/settings.json` (97 deny rules for secrets, thrown-away work, force and deleting
+  pushes, pushes to `develop` and `main`, tags, releases, pull requests, publishing, `--no-verify`, re-basing a red
+  list, `pkill`; Edit refused on the settings, hooks and `check.sh`), `.claude/hooks/on-start.sh` and `on-stop.sh`
+  (cloud sessions only; skips while subagents work; re-runs `check.sh` only when the tree changed), the `verify`
+  skill, `scripts/check.sh`, `REVIEW.md`.
+- Rulings it would overrule, applied by the lead as light or as the owner's own direction of today: the documents
+  called "binding" (they record decisions and are checked against the code); "only `ship` writes the workspace"
+  (true for Sessions; bots are ungoverned unless Governed is on, ADR-0042); the budgets table that "fails the
+  build" (split into measured, with the command, and goals); no new environment variables (the code reads four of
+  its own); an ADR for every decision (for what is costly to undo; a replaced one says so at its top); the
+  72-character number; the rustdoc and comment rules. Kept as they are: Hermes never patched, fail closed, nothing
+  fabricated, the ledger's format, no unsandboxed fallback.
+- Later, as its own CI slice: the fast jobs started by pushes to work branches (the reason against it in `ci.yml`
+  was Actions minutes, which a public repository is not billed for on standard runners: to confirm), and the lab
+  split across machines.
+
 ### Stream 2: what the redundancy map found (23 December)
 
 Spot-checked by the lead: `vite.config.ts:22` has `sourcemap: true` for every mode; all nine font packages are still
@@ -918,4 +953,5 @@ In the scratch folder (`reports/film/TREATMENT.md`, `storyboard.png`, a 2.5 s pi
 | 23 Dec, 06:3x | Three reports checked and recorded above (the UI instruction audit, the redundancy map, the film's treatment). The owner answered the four model questions (above). Started: the film's animatic (the same agent, with the lead's notes; a fresh reviewer before the lead sees it) and the UI and host instruction rewrite on `work/instructions-ui`. Still running: the root and setup half of the instruction audit, the baseline, the comment census. Sent to the owner: the storyboard and the decisions list to read once. |
 | 23 Dec, 06:2x | The owner answered seven questions (recorded under "Owner decisions given in this session"). The UI and host instruction rewrite came back on `work/instructions-ui` (12 commits; `apps/desktop/AGENTS.md` 146,510 to 9,952 bytes; `REPASS.md`, `V6-LEFT.md`, `UI-CONTROLS.md`, `UI-LAB-FINDINGS.md` and `TERMS.md` gone; checked by the lead: identity, no attribution lines, the plan's section 4 untouched, `check-structure` exits 0). Its own correction: the first decisions list had missed seven rules of the old guide; they were added. Open from it: `docs/refactor/PLAN.md` section 3 ranks the kit above the boards while the new guide ranks the latest board first. Gates on HEAD so far, in this machine: commit identity, `sync-shared-data --check`, `check-structure`, knip (252 and 66 on the red list), jscpd (2 over 3%) and vulture (53) all exit 0; vulture 2.16 had to be installed. A low-priority build of the host's tests and clippy is running into a shared target folder. |
 | 23 Dec, 06:3x | The comment census came back and the policy was decided (above). Started on local branches, each in its own worktree: `work/retire-v6` (v6 out of the app, the lab, CI and the repository, and the desktop build's source maps), `work/models` (what can ship on today's engine, and the groundwork for the switch), `work/comments-check` (the checker, wired, with the four CI jobs made able to fail). The film's agent was redirected to a trailer of 34 to 38 s with a product movement in the middle. All builders were told to write no new comments. Shared `CARGO_TARGET_DIR` in the scratch folder for every builder. |
+| 23 Dec, 06:4x | The setup half of the instruction audit came back and is being applied on `work/instructions-setup`, on top of `work/instructions-ui`. The film's second storyboard (34.0 s, nine beats, each picture a frame of the working film) was looked at and accepted with three notes: the night as an eyelid closing over the frame, a bot made in the New bot popup, the room, the record counted to 17, "On the plans you already pay for." Gates on HEAD here: `tsc`, `copy:check`, `tokens:check`, `static-scan`, `cargo fmt` and clippy on the workspace exit 0; the host's tests are running. The pinned Playwright (1.63.0) launches the browser this machine has. The environment's setup script was run whole from the parent folder (8 s when all is present). |
 
