@@ -72,6 +72,10 @@ export async function passName(client: GatewayClient, from: { gw: string; fences
   } catch (e) { log.warn('the session\'s name was not carried over', e); }
 }
 
+export function settleIn(client: GatewayClient, gw: string | null, fences: Fences, hidden: boolean, refused: () => void): void {
+  if (gw) mutate(client, gw, fences, 'sidebar', { hidden }).catch((e: unknown) => { log.warn('a session was not settled or restored', e); refused(); });
+}
+
 export function foldThreads<R extends Pick<SessionListRow, 'id' | 'title' | 'started_at'>>(shown: readonly R[], all: readonly R[]): { shown: R[]; settled: R[] } {
   const before = new Map<string, R>();
   for (const r of all) { const next = CONTINUED.exec(r.title ?? '')?.[1]; if (next) before.set(next, r); }

@@ -88,7 +88,7 @@ describe('what waits on you', () => {
     const worker = toolRow({ ...EDIT, diff: '--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b', about: { more: 2, add: 1, del: 1, cut: true } }, '');
     expect(worker).toMatchObject({ add: 1, del: 1, target: 'and 2 more' });
     expect(worker.after).toContain('What changes');
-    expect(worker.after).toContain('The rest is not shown');
+    expect(worker.after).toContain('The rest of the change is not shown');
     expect(toolRow({ ...COMMAND, code: 'print(1)', about: { more: 0, cut: false } }, '')).toMatchObject({ kind: 'command', tool: 'Python', command: 'print(1)', open: true });
   });
   it('says what became of it at the row\'s end, with a decline\'s feedback quoted', () => {

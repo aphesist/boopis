@@ -298,7 +298,7 @@ def test_a_gate_block_climbs_to_the_stronger_model_and_the_orchestrator_hears_th
         ("ship", "cheap"),
         ("ship", "strong"),
     ]
-    assert not [p for p in stack.ledger_dir.glob("*.jsonl") if p.stem != sid]  # a child has no ledger of its own
+    assert not [p for p in stack.ledger_dir.glob("*.jsonl") if p.stem not in (sid, f"{sid}.turns")]  # a child has no ledger of its own
     done = verify(stack.ledger_dir / f"{sid}.jsonl")
     assert done.returncode == 0, done.stderr
 

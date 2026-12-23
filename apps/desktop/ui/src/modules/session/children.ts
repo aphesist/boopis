@@ -9,7 +9,7 @@ import { el } from '../../core/dom';
 import { announce, esc, inlineCodeHTML, kit, modelMark } from '@boopis/ui';
 import type { ToolRowOpts } from '@boopis/ui';
 import type { ChildTask, Turn } from '../../data';
-import type { WorkerOutcome } from '../../data/types';
+import type { WorkerOutcome } from '../../data/worker';
 import { childTime, isLive } from '../../host/live/children';
 
 export interface ChildHost {
@@ -30,13 +30,13 @@ export const CUT_NOTE = ' (Shortened when it was saved: the rest is not kept.)';
 export const LOADING = 'Reading what it did…';
 
 const ENDED: Readonly<Partial<Record<WorkerOutcome, readonly [word: string, tone: 'neutral' | 'red' | 'owe', why: string]>>> = {
-  gate: ['gate failed', 'red', 'The gate did not pass, so every file was put back.'],
+  gate: ['gate failed', 'red', 'Every file was put back.'],
   nothing: ['no change', 'neutral', 'It ended without changing a file.'],
   unknown: ['not known', 'red', 'It ended while its change was still being checked.'],
-  ask_declined: ['denied', 'neutral', 'You denied its change, so nothing was written.'],
-  ask_unanswered: ['no answer', 'owe', 'Nobody answered in time, so nothing was written.'],
-  ask_withdrawn: ['stopped', 'neutral', 'It was stopped before you answered, so nothing was written.'],
-  ask_failed: ['not asked', 'red', 'boopis could not ask you, so nothing was written.']
+  ask_declined: ['denied', 'neutral', 'You denied its change.'],
+  ask_unanswered: ['no answer', 'owe', 'Nobody answered in time.'],
+  ask_withdrawn: ['stopped', 'neutral', 'It was stopped before you answered.'],
+  ask_failed: ['not asked', 'red', 'boopis could not ask you.']
 };
 const endedAs = (c: Pick<ChildTask, 'status' | 'outcome'>): readonly [string, 'neutral' | 'red' | 'owe', string] | undefined => (isLive(c) || !c.outcome ? undefined : ENDED[c.outcome]);
 /** the StatusWord of a task, with its clock where it has one */

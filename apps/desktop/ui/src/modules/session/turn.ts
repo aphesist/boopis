@@ -109,7 +109,7 @@ function linesOf(diff: string): DiffLine[] {
   }
   return out;
 }
-export const CUT_CHANGE = 'The change is longer than this. The rest is not shown.';
+const CUT_CHANGE = 'The rest of the change is not shown.';
 function changeAsked(f: FormSpec, open: boolean): string {
   if (!f.diff || !f.file || !f.about) return '';
   const lines = linesOf(f.diff), { more, add, del } = f.about;

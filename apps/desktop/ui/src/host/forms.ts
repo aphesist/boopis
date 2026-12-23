@@ -11,6 +11,7 @@
    Every adapter also builds the `FormSpec` the card draws (`model.spec`): the schema is kept whole (previews, pickers,
    uploads, sign-in and limits included), so there is one renderer and one adapter per source. */
 import { asReview } from './connector-review';
+import { aboutOf } from './live/form-about';
 import { unlessEngine } from './errors';
 import { endpointSchema } from '../data/providers';
 import type { EndpointValues } from '../data/providers';
@@ -58,7 +59,6 @@ export interface FormModel {
   origin: string;
   diff: readonly DiffLine[];
   source: FormSource;
-  /** the form as the card draws it */
   spec: FormSpec;
 }
 
@@ -126,15 +126,6 @@ export function fromHostForm(f: { form_id: string; kind: string; title: string; 
 /** the host's changes as the card's diff well: one line per setting, what it is now and what it becomes */
 function hostDiff(diff: readonly { key: string; from?: unknown; to: unknown }[]): string {
   return diff.flatMap((d) => [...(d.from == null ? [] : ['-' + d.key + ': ' + JSON.stringify(d.from)]), '+' + d.key + ': ' + JSON.stringify(d.to)]).join('\n');
-}
-
-function aboutOf(raw: unknown): Pick<FormSpec, 'file' | 'diff' | 'code' | 'about'> {
-  const a = obj(raw), files = Array.isArray(a['files']) ? a['files'].map(obj) : [], path = str(files[0]?.['path']), cut = a['cut'] === true;
-  if (typeof a['code'] === 'string') return { code: a['code'], about: { more: 0, cut } };
-  if (!path) return {};
-  const total = (key: string): number | undefined => (files.every((f) => typeof f[key] === 'number') ? files.reduce((n, f) => n + Number(f[key]), 0) : undefined);
-  const more = Math.max(0, (typeof a['total'] === 'number' ? a['total'] : files.length) - 1), add = more < files.length ? total('add') : undefined, del = more < files.length ? total('del') : undefined;
-  return { file: path, diff: str(a['diff']), about: { more, cut, ...(add === undefined ? {} : { add }), ...(del === undefined ? {} : { del }) } };
 }
 
 /** `plugin.boopis.form.opened`'s payload; `model` is the model the session runs on (the agent's origin) */

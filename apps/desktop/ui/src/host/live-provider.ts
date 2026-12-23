@@ -18,7 +18,7 @@ import { createLiveGroups } from './live/groups';
 import { todosFromResume } from './live/map-details';
 import { createBlankFlow } from './live/blank-flow';
 import { createModsHost } from './live/mods';
-import { endChild, foldChild, holdsChild, isSubagentEvent } from './live/children';
+import { foldChild, isSubagentEvent, turnOf, workerEnded } from './live/children';
 import { sendRoster } from './live/dispatch';
 import { loadModelsView } from './setup-bridge';
 import { tiersFromHost } from './live/models';
@@ -26,7 +26,7 @@ import { READS_ONLY } from './live/capabilities';
 import { mutate, type ModelOverride } from './live/model-switch';
 import { notAttached, notSent } from './live/not-sent';
 import { restoreLaunch, settleLost } from './live/reattach';
-import { earlierTurns, foldThreads, newerThread, passName, spokenRows, withRefusals, withoutCuts } from './live/thread';
+import { earlierTurns, foldThreads, newerThread, passName, settleIn, spokenRows, withRefusals, withoutCuts } from './live/thread';
 import { chooseAnotherModel, createFormsHost, hasHostDialogs, hostCancelSignin, hostSignin, tauriPickFolder } from './live/forms';
 import type { XSignin } from './live/forms';
 import { tauriConnectorActions, tauriConnectorsBridge } from './connectors-bridge'; import { connectorAdder, connectorState } from './connector-add';
@@ -388,7 +388,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   /* a task handed to another model: the engine's `subagent.*` frames, folded into the turn that started it (live/children.ts) */
   function childFrame(c: Convo, type: string, p: Record<string, unknown>): void {
     if (!isSubagentEvent(type)) return;
-    const t = c.turns.findLast((x): x is AgentTurn => x.role === 'assistant' && holdsChild(x.children, p)) ?? raisingTurn(c);
+    const t = turnOf(c.turns, p) ?? raisingTurn(c);
     if (!t) return;
     const folded = foldChild(t.children ?? [], type, p as never, Date.now());
     if (!folded) return;
@@ -480,15 +480,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         }
         break;
       }
-      case 'plugin.boopis.worker.ended': {
-        for (const t of c.turns) {
-          const ended = t.role === 'assistant' && t.children ? endChild(t.children, p) : null;
-          if (t.role !== 'assistant' || !ended) continue;
-          t.children = ended.list;
-          c.events.emit({ type: 'child-updated', turnId: t.id, child: ended.child });
-        }
-        break;
-      }
+      case 'plugin.boopis.worker.ended': workerEnded(c.turns, p, (e) => { c.events.emit(e); }); break;
       case 'plugin.boopis.ship.completed':
         onShip(p, {
           turn: raisingTurn(c), emit: (e) => { c.events.emit(e); }, settle: (o) => { settleStep(c, 'ship', o, o.of !== 'gate' && o.of !== 'undone'); },
@@ -537,9 +529,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   client.onEvent(onEvent);
   /* the gateway's own requests: the string prompts (secret, sudo, vault) are forms; anything else is refused, as before */
   client.onServerRequest((r) => formsHost.serverRequest(r));
-  /* the engine stopped (board S36): the link was lost and the host's first try to reach it again failed, or the host gave up on it
-     (`incompatible`). A loss the host mends at once (a gateway that idled out is started by the attach) is never said. It stays said
-     until the link is ready again */
   const engineState = store<EngineState>({ stopped: false, restarting: false, why: null });
   const engine: EngineSource = {
     state: engineState,
@@ -719,15 +708,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       });
   }
 
-  function putAway(id: string, hidden: boolean, title: string): void {
-    const gw = convos.get(id)?.gwId ?? (id.startsWith('new-') ? null : id);
-    if (!gw) return;
-    mutate(client, gw, details.model(id), 'sidebar', { hidden }).catch((e: unknown) => {
-      log.warn('a session was not put away or brought back', e);
-      notifyWhenReady((hidden ? 'Not settled: “' : 'Not restored: “') + title + '”');
-      refreshList().catch((x: unknown) => { log.warn('could not refresh the session list', x); });
-    });
-  }
+  const putAway = (id: string, hidden: boolean, title: string): void => { settleIn(client, convos.get(id)?.gwId ?? (id.startsWith('new-') ? null : id), details.model(id), hidden, () => { notifyWhenReady((hidden ? 'Not settled: “' : 'Not restored: “') + title + '”'); refreshList().catch((e: unknown) => { log.warn('could not refresh the session list', e); }); }); };
 
   /* ───────── the sources ───────── */
   const sessions: SessionsSource = {

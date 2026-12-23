@@ -155,7 +155,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
     if (!folders.has(folder)) folders.set(folder, null);
     const p = track((client.requestRaw(PLUGIN + 'describe', { cwd: folder }) as Promise<FolderDescribe>).then(
       (r) => { folders.set(folder, r); publish(); },
-      (e: unknown) => { log.warn('what the folder offers could not be read', e); folders.delete(folder); reading.delete(folder); publish(); }
+      (e: unknown) => { log.warn('what the folder offers could not be read', e); reading.delete(folder); publish(); }
     ));
     reading.set(folder, p);
     return p;

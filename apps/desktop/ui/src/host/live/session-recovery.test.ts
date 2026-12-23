@@ -97,6 +97,17 @@ describe('the step of one session', () => {
     p.details.follow(b.id); await tick();
     expect(p.sessionControls?.launch.get().careful).toBe('auto_edits');
   });
+  it('a folder that cannot be read is asked about once, not without end, and again when the person comes back', async () => {
+    let asked = 0;
+    const answer = engine.autoReply;
+    engine.autoReply = (f) => { if (f['method'] === 'plugin.boopis.describe' && (f['params'] as { cwd?: string }).cwd) { if (++asked > 20) return; engine.error(f['id'], -32000, 'down'); } else answer?.(f); };
+    p = await live(engine);
+    p.details.follow(p.sessions.create(null).id); await tick(40);
+    expect(asked).toBeLessThan(5);
+    const before = asked;
+    window.dispatchEvent(new Event('focus')); await tick();
+    expect(asked).toBeGreaterThan(before);
+  });
   it('a gate trusted while the window was away is seen when the person comes back', async () => {
     engine.gate = false;
     p = await live(engine);
