@@ -26,6 +26,7 @@ import { frameStats, judge, LIMITS } from './orb-edges.mjs';
 import { clockedContext, whereOf } from './orb-clock.mjs';
 import { OBSERVERS, ORB_RECORDER, ORB_REPLAY_INTENT, schedulePolicy } from './orb-replay.mjs';
 import { shardArg, takeShard } from './shard.mjs';
+import { seedRandom } from './seed.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -186,7 +187,7 @@ async function checkRow(browser, origin, row) {
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (...args) { const a = animate.apply(this, args); queueMicrotask(() => end(a)); return a; };
   });
-  await ctx.addInitScript(() => { let a = 0x9e3779b9; Math.random = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });
+  await ctx.addInitScript(seedRandom);
   });
   const page = await ctx.newPage();
   const errors = [], net = { n: 0, seq: 0, open: new Set() };

@@ -12,6 +12,7 @@ import { V7_TARGETS, ACCENT_PAIRS, ACCENTS } from './v7.mjs';
 import { writeReport } from './report.mjs';
 import { sameComponent } from './same-component.mjs';
 import { shardArg, takeShard, goldenSlug as slug } from './shard.mjs';
+import { seedRandom } from './seed.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -118,6 +119,7 @@ async function cropFor(page, x, f) {
 async function openState(browser, origin, row, o = {}) {
   const z = row.zoom || 1;   /* a zoomed window: laid out at 1/z of its width, drawn z times larger (the desktop's interface size) */
   const ctx = await browser.newContext({ viewport: { width: Math.round(1440 / z), height: Math.round(900 / z) }, deviceScaleFactor: (o.dpr ?? DPR) * z, reducedMotion: o.motion ? 'no-preference' : 'reduce' });
+  await ctx.addInitScript(seedRandom);
   const page = await ctx.newPage();
   if (!o.motion) await page.addInitScript(REST_LOGOS);   /* a still: the logo at rest (the motion checks keep its live eyes) */
   page.errorsSeen = [];
