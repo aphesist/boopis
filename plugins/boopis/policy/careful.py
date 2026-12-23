@@ -1,18 +1,3 @@
-"""The Session tab's permission scale (ADR-0057, docs/specs/session-launch.md section 5): one step of four, a step of
-``policy.check`` after the governed check.
-
-| Step | Mode | The plugin asks before |
-|---|---|---|
-| ``supervised`` | governed | every ``ship`` and every ``exec`` call (and the governed network tools, as before) |
-| ``auto_edits`` | governed | every ``exec`` call (and the governed network tools); ships apply when the gate passes |
-| ``auto`` | governed | nothing of its own: only the owner's rules ask (``ask`` rules, the configured default) |
-| ``full`` | ungoverned | nothing: every ask becomes allow; blocks stay blocks |
-
-On the session surface (``surface == "session"``) the engine's direct-write tools are refused at every step, Full
-access included, also when an exec cell calls them through ``dispatch_tool``: every change goes through ``ship``. A
-session-surface session whose step is unknown runs read-only tools only (fail closed). Pure: no I/O.
-"""
-
 from __future__ import annotations
 
 from typing import Final, Literal
@@ -35,16 +20,14 @@ _WHAT = {"ship": "change", "exec": "command"}
 
 
 def mode_of(careful: str) -> str:
-    """The mode a step runs in: ``full`` is ungoverned, the three others governed."""
     return "ungoverned" if careful == "full" else "governed"
 
 
 def step_decision(call: ToolCall, session: SessionPolicy, defaults: Defaults) -> Decision | None:
-    """A block or an ask of the scale itself, None to go on with the rest of ``check``."""
     if session.surface != "session":
         return _ask_of_step(call, session)
     if call.source == "kernel_sh":
-        return None  # harness.sh runs in the kernel's own sandbox: the workspace is read-only to it
+        return None
     read_only = call.tool in defaults.read_only_tools
     if session.careful not in STEPS:
         if read_only and call.tool not in defaults.network_tools:
@@ -84,12 +67,10 @@ def _ask(careful: str, call: ToolCall) -> Decision:
 
 
 def skips_network_ask(session: SessionPolicy) -> bool:
-    """At Auto only the owner's rules ask: the governed network ask is not one of them."""
     return session.careful in ("auto", "full")
 
 
 def lift(decision: Decision, session: SessionPolicy) -> Decision:
-    """Full access: an ask becomes allow; a block stays a block."""
     if session.careful == "full" and decision.kind == "approve":
         return ALLOW
     return decision

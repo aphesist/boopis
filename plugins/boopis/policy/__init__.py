@@ -1,43 +1,3 @@
-"""``boopis.policy``: the one permission function.
-
-``check(call, session)`` is used by the ``pre_tool_call`` hook now and by the exec kernel later
-(ADR-0005: ``ctx.dispatch_tool`` bypasses hooks, so the kernel calls this same function).
-
-Order, first to last:
-
-0. a call that would read a ``denied_read_paths`` path blocks, in both modes, before anything can allow it (a hard deny,
-   never an ask: ``policy/denied.py``); then, for a session that runs for a bot, the host protections (B47,
-   ``policy/protections.py``): a call that would answer for the owner or change a governance file blocks;
-1. an invalid configuration allows read-only tools only;
-2. a ``deny`` rule blocks (any source; deny beats ask beats allow);
-3. a write to a protected path blocks;
-4. governed mode blocks everything but the boopis tools and read-only Hermes tools, and gives each
-   role (orchestrator, worker) only its own boopis tools. It has no shell (``terminal``) at all, and its
-   ``read_file`` and ``search_files`` reach only the workspace. No ``allow`` rule can widen it. Outside
-   governed mode the cascade tool ``dispatch`` is refused: it has no cascade to run;
-4a. the permission scale (``policy/careful.py``, ADR-0057): on the Session tab's surface the engine's direct-write
-   tools are refused at every step and an unknown step runs read-only tools only; Supervised asks before every
-   ``ship`` and ``exec``, Auto-accept edits before every ``exec``; Auto and Full access skip step 7's network ask, and
-   Full access turns every ask into allow (blocks stay blocks);
-4b. for a session that runs for a bot, the bot's capability tier (``policy/tiers.py``): Block refuses; then the rules
-   engine (``rules/gate.py``, ADR-0060): this bot's exceptions remove what they except, a global rule that applies is a
-   card naming it (a reviewer failure holds the call at a card), and the bot's Ask row left is its own card; Allow goes
-   on (it never widens anything below and never switches a global rule off);
-5. an ``ask`` rule asks a human;
-6. an ``allow`` rule allows;
-7. in governed mode a network tool (``web_search``, ``web_extract``, ``vision_analyze``, ...) that no rule allowed asks
-   human: it sends data out. From an exec cell a network tool is refused unless ``exec.network`` is ``on``
-   (step 2's neighbour: the sandbox keeps the cell off the network, so the plugin must not lend it one);
-8. otherwise the configured default (``allow`` unless set) applies;
-9. a bot's ``kanban_create`` that would be allowed is filed as one card per job, ordered by ``parents``, in the
-   project's folder (``policy/kanban.py``): a ``modify``, or a refusal when its text waits for work it does not name.
-
-A bot whose engine settings approve cards without a person (B47 H7, ``protections.approvals_problem``) has every ask
-refused instead.
-
-Any exception blocks (fail closed).
-"""
-
 from __future__ import annotations
 
 from functools import lru_cache
@@ -64,7 +24,6 @@ _log = get_logger("policy")
 
 
 def validate_rule(text: str) -> str | None:
-    """None when ``text`` is a well-formed rule, else why not."""
     try:
         parse_rule(text)
     except ValueError as exc:
@@ -78,7 +37,6 @@ def _parsed(texts: tuple[str, ...]) -> tuple[Rule, ...]:
 
 
 def check(call: ToolCall, session: SessionPolicy) -> Decision:
-    """Allow, block, ask a human, or modify. Never raises."""
     try:
         decision = careful.lift(_check(call, session, load_defaults()), session)
         if decision.kind == "approve" and session.bot is not None and session.approvals_problem:
@@ -161,7 +119,6 @@ def _check(call: ToolCall, session: SessionPolicy, defaults: Defaults) -> Decisi
         if tier is not None and tier.kind == "block":
             return tier
         if session.rules is not None:
-            # the rules engine (ADR-0060): an exception for this bot, then a global rule's card, then the bot's Ask row
             from ..rules.gate import decide as decide_rules
 
             ruled = decide_rules(
@@ -184,9 +141,7 @@ def _check(call: ToolCall, session: SessionPolicy, defaults: Defaults) -> Decisi
         if match_rule(rule, call, root, defaults, deny_like=False) is Match.YES:
             return ALLOW
     if session.mode == "governed" and call.tool in defaults.network_tools and not careful.skips_network_ask(session):
-        return _ask(
-            "network", call, session
-        )  # a read-only tool that sends data out: a human, or an allow rule, decides
+        return _ask("network", call, session)
     if session.default == "deny":
         return block(f"{call.tool} is not covered by an allow rule.", "default_deny")
     if session.default == "ask":
@@ -195,7 +150,6 @@ def _check(call: ToolCall, session: SessionPolicy, defaults: Defaults) -> Decisi
 
 
 def _blank_refusal(call: ToolCall, session: SessionPolicy) -> Decision | None:
-    """A session's orchestrator may leave a blank; a bot, a worker and an exec cell may not (ADR-0065, fail closed)."""
     from ..blanks.text import BOT_REFUSAL, WORKER_REFUSAL
 
     if session.bot is not None:
@@ -208,9 +162,6 @@ def _blank_refusal(call: ToolCall, session: SessionPolicy) -> Decision | None:
 
 
 def _ask(rule_text: str, call: ToolCall, session: SessionPolicy) -> Decision:
-    """Ask a human, unless a Claude Code hook already allowed this call. That skips only this policy's own prompts:
-    a deny, a protected path and governed mode were decided before this step, and Hermes's own approvals and hardline
-    blocks still apply, because ``allow`` is not a Hermes directive."""
     if session.hook_allow and call.tool_call_id:
         from ..compat.hooks.grants import consume_allow
 

@@ -1,20 +1,3 @@
-"""A bot's capability tiers: Allow, Ask or Block for each kind of action (ADR-0050).
-
-One step of the one permission function (``policy.check``), so the ``pre_tool_call`` hook and the exec kernel judge a
-bot's calls alike. It applies only to a session that runs for a bot (``SessionPolicy.bot``): the owner's own profile has
-no tiers.
-
-What a call is: every category of ``bot_tiers.json`` it matches (a tool, a command line's simple commands, an MCP tool,
-a write outside the session's folder). What it gets: the strictest tier among them and the tool's own tier when the
-record names the tool (``mcp__server__tool``, or ``mcp__server`` for every tool of a server). Block refuses; Ask holds
-the call at the engine's approval gate, the card naming the bot and who asked it; Allow goes on to the rest of the
-policy (a deny rule, a protected path and governed mode still refuse, an ask rule still asks: Allow never widens).
-
-**Fail closed.** A tool in no category and not known to be quiet asks. A category id the record names but the data does
-not know is ignored (it names nothing), and a value that is not a tier asks (``bots.rules.tier_of``). A record that
-could not be read asks for every call (the turn is refused before that, in ``hooks.pre_llm_call``).
-"""
-
 from __future__ import annotations
 
 import json
@@ -102,8 +85,6 @@ def load() -> TierData:
 
 
 def effective(bot: BotRules, data: TierData | None = None) -> dict[str, str]:
-    """Every category's tier for this bot: its record, else its preset, else the default; Allow read as Ask where the
-    data says a person must always be asked; Ask everywhere when the record could not be read."""
     data = data or load()
     if bot.problem:
         return {c.id: "ask" for c in data.categories}
@@ -116,7 +97,6 @@ def effective(bot: BotRules, data: TierData | None = None) -> dict[str, str]:
 
 
 def tool_tier(bot: BotRules, tool: str) -> str | None:
-    """The tier the record names for this tool itself, or for every tool of its MCP server."""
     if tool in bot.approvals:
         return bot.approvals[tool]
     if tool.startswith(MCP_PREFIX):
@@ -125,16 +105,12 @@ def tool_tier(bot: BotRules, tool: str) -> str | None:
     return None
 
 
-# ---------------------------------------------------------------- what a call is
-
-
 def _program(words: Sequence[str]) -> tuple[str, ...]:
     out = shellcmd.strip_wrappers(tuple(words), _WRAPPERS, (), strip_all_env=True)
     return (os.path.basename(out[0]), *out[1:]) if out else ()
 
 
 def _matches(words: Sequence[str], pattern: Sequence[str]) -> bool:
-    """``pattern`` is a program and words after it: the program by name, options anywhere, the other words in order."""
     if not words or not pattern or words[0] != pattern[0]:
         return False
     rest = list(words[1:])
@@ -154,25 +130,19 @@ def _matches(words: Sequence[str], pattern: Sequence[str]) -> bool:
 
 
 def matches(words: Sequence[str], pattern: Sequence[str]) -> bool:
-    """``_matches`` for the rules engine's pre-filter (``rules.prefilter``): the same grammar as ``bot_tiers.json``."""
     return _matches(words, pattern)
 
 
 def token_commands(text: str) -> list[tuple[str, ...]]:
-    """Every token of ``text`` as a possible command start (``_token_scan``): code and lines that do not parse."""
     return _token_scan(text)
 
 
 def _token_scan(text: str) -> list[tuple[str, ...]]:
-    """A line the splitter cannot read (``$(...)``, a heredoc): every token may start a command, so ``rm`` inside
-    ``echo $(rm x)`` is still seen. It over-matches rather than misses: an ask too many, never a delete unseen."""
     tokens = [t for t in _TOKENS.split(text) if t][:_MAX_TOKENS]
     return [(os.path.basename(tokens[i]), *tokens[i + 1 :]) for i in range(len(tokens))]
 
 
 def simple_commands(command: str) -> list[tuple[str, ...]]:
-    """The simple commands of a command line, ``sh -c`` scripts opened; what the splitter cannot read is scanned
-    token by token (``_token_scan``)."""
     parts = shellcmd.split(command)
     if parts is None:
         return _token_scan(command)
@@ -193,14 +163,13 @@ def _writes_outside(call: ToolCall, defaults: Defaults, cwd: str, mounts: Sequen
         return False
     paths = paths_of(call, defaults)
     if paths is None or not cwd:
-        return True  # a write whose target or workspace is unknown counts as outside (fail closed)
+        return True
     return any(not in_workspace(resolve_path(p, cwd), mounts) for p in paths)
 
 
 def categories(
     call: ToolCall, defaults: Defaults, cwd: str, data: TierData | None = None, mounts: Sequence[str] = ()
 ) -> tuple[str, ...]:
-    """The categories this call belongs to; ``(UNKNOWN,)`` for a tool in none that is not known to be quiet."""
     data = data or load()
     tool = call.tool
     found: list[str] = []
@@ -223,15 +192,11 @@ def categories(
     return (UNKNOWN,)
 
 
-# ---------------------------------------------------------------- the step
-
-
 def decide(call: ToolCall, session: SessionPolicy, defaults: Defaults) -> Decision | None:
-    """The bot's tier for this call: a block, an approval, or None to go on with the rest of the policy."""
     bot = session.bot
     if bot is None:
         return None
-    data = load()  # the owner-answer guard ran before this, in step 0 (``policy.protections``)
+    data = load()
     tiers = effective(bot, data)
     cats = categories(call, defaults, session.cwd, data, session.mounts)
     judged: list[tuple[str, str]] = [(c, tiers.get(c, "ask")) for c in cats]
@@ -262,13 +227,6 @@ def decide(call: ToolCall, session: SessionPolicy, defaults: Defaults) -> Decisi
 
 
 def owner_answer(call: ToolCall, defaults: Defaults, data: TierData, bot: str) -> Decision | None:
-    """No bot answers for the owner, whatever its tiers (ADR-0050, S2): a command line, code or URL that reaches an
-    answer method (the gateway's ``approval.respond``, ``groups.approve``, ``clarify.respond``, the plugin's
-    ``form.submit``, the local API's approvals route or its token, a ticket from the engine's CLI), or a message whose
-    first word answers an approval on a chat platform, is refused. A best effort over the words of a call, not a
-    boundary: the boundary is that a bot holds no ticket and cannot read the local API's token
-    (``denied_read_paths``), and the host's peer check on the local API (B47, H4). B47 (H3) adds the engine's control
-    socket, owner-only commands and the local API's owner-voice routes (``pairs``: both words, in order)."""
     for key, value in call.args.items():
         if not isinstance(value, str) or not value:
             continue
@@ -304,7 +262,6 @@ def _phrase(what: str, data: TierData) -> str:
 
 
 def _detail(call: ToolCall) -> str:
-    """A short, single-line view of what the call does, for the card: the command, the path, the URL. Never long."""
     for key in ("command", "path", "url", "query"):
         value = call.args.get(key)
         if isinstance(value, str) and value.strip():

@@ -1,12 +1,3 @@
-"""Split a shell command line into simple commands, for rule matching and the read-only check.
-
-This is not a shell. It understands exactly enough to be conservative: quoting, the list and pipe
-operators (``&& || ; | |& & newline``), and redirections. Anything it cannot reason about (command
-substitution, subshells, heredocs, unbalanced quotes) makes ``split`` return None, and every caller
-treats None as "unknown": a deny or ask rule matches it, an allow rule or the read-only check does
-not. Fail closed.
-"""
-
 from __future__ import annotations
 
 import re
@@ -20,20 +11,17 @@ _FD_TARGET = re.compile(r"^&?\d+-?$")
 
 @dataclass(frozen=True, slots=True)
 class SimpleCommand:
-    """One command of a list: its words (quotes removed) and whether it redirects output to a file."""
-
     words: tuple[str, ...]
     writes_file: bool = False
 
 
 def split(command: str) -> list[SimpleCommand] | None:
-    """The simple commands in ``command``, or None when it cannot be analysed safely."""
     commands: list[SimpleCommand] = []
     words: list[str] = []
     cur: list[str] = []
     in_word = False
     writes = False
-    redirect_next = False  # the next word is the target of an output redirection
+    redirect_next = False
     i, n = 0, len(command)
 
     def end_word() -> None:
@@ -98,11 +86,11 @@ def split(command: str) -> list[SimpleCommand] | None:
             i += 1
         elif command.startswith(">", i) or command.startswith("&>", i) or c == "<":
             if command.startswith("<<", i):
-                return None  # heredoc or here-string: the body is another language
+                return None
             digits_only = in_word and "".join(cur).isdigit()
             if in_word and not digits_only:
                 end_word()
-            cur, in_word = [], False  # a leading fd number belongs to the operator
+            cur, in_word = [], False
             j = i + (2 if command.startswith("&>", i) else 1)
             if c == ">" or command.startswith("&>", i):
                 while j < n and command[j] in ">|":
@@ -114,7 +102,6 @@ def split(command: str) -> list[SimpleCommand] | None:
                 if j < n and command[j] == "&":
                     j += 1
                 redirect_next = False
-                # an input redirection reads a file: its target is skipped, not a word
                 while j < n and command[j] in " \t":
                     j += 1
                 k = j
@@ -140,12 +127,11 @@ def _is_assignment(word: str) -> bool:
 
 
 def _skip_wrapper(name: str, rest: list[str]) -> list[str]:
-    """``rest`` (the words after wrapper ``name``) with the wrapper's own options removed."""
     i = 0
     if name == "timeout":
         while i < len(rest) and rest[i].startswith("-"):
             i += 2 if rest[i] in ("-s", "-k", "--signal", "--kill-after") else 1
-        i += 1  # the duration
+        i += 1
     elif name == "nice":
         while i < len(rest) and rest[i].startswith("-"):
             i += 2 if rest[i] in ("-n", "--adjustment") else 1
@@ -166,12 +152,6 @@ def strip_wrappers(
     strip_all_env: bool = False,
     extra: Collection[str] = (),
 ) -> tuple[str, ...]:
-    """The command underneath wrappers (``timeout 5 npm test`` is ``npm test``).
-
-    Leading ``NAME=value`` words are dropped when ``NAME`` is in ``safe_env``, or always with
-    ``strip_all_env`` (deny and ask rules must see the real command). ``extra`` adds wrapper names
-    (``env``, ``sudo``) for those same deny and ask uses. Bare ``xargs`` is a wrapper too.
-    """
     out = list(words)
     names = {*wrappers, *extra}
     while out:
@@ -191,8 +171,6 @@ _SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
 
 
 def expand_shell_c(words: tuple[str, ...]) -> list[SimpleCommand] | None:
-    """For ``sh -c "<script>"`` the commands inside the script; None if the script is unparseable;
-    an empty list when ``words`` is not a shell invocation."""
     if not words or words[0] not in _SHELLS:
         return []
     for k, word in enumerate(words[1:], start=1):
@@ -202,11 +180,6 @@ def expand_shell_c(words: tuple[str, ...]) -> list[SimpleCommand] | None:
 
 
 def violates_flags(words: tuple[str, ...], spec: Mapping[str, Any]) -> bool:
-    """Whether any word is a flag the read-only table forbids for this command.
-
-    A long flag is matched the way getopt does: ``--compress-program``, ``--compress-p=x`` and ``--comp x`` are the
-    same option, so a word that is a prefix (of at least one letter) of a forbidden long flag counts. A short flag is
-    matched inside a cluster (``-uT`` holds ``-T``), with or without an attached argument."""
     for flag in spec.get("deny_flags", ()):
         short = len(flag) == 2 and flag[0] == "-" and flag[1] != "-"
         for word in words[1:]:
@@ -221,6 +194,4 @@ def violates_flags(words: tuple[str, ...], spec: Mapping[str, Any]) -> bool:
 
 
 def has_dynamic_text(words: tuple[str, ...]) -> bool:
-    """Whether a word still holds shell expansion syntax (``$``, a backtick) after quoting was removed: it is a
-    parameter, arithmetic or command expansion the analysis cannot see through, whatever quotes held it."""
     return any("$" in word or "`" in word for word in words)

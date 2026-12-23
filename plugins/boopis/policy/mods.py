@@ -1,19 +1,3 @@
-"""The decision for a mod's ``$`` call (docs/MODS.md section 4, docs/AUTOMATION.md sections 3 and 4).
-
-A mod is a principal, ``mod:<plugin>``, and each call it makes needs a capability. This is a step of the one
-permission function (``policy.check``), not a second one: deny rules have already run, in the same order and with
-the same rules as for an agent's tool call, so ``mod:*`` or ``mod:evil/fs.write`` in ``permissions.deny`` blocks.
-What this step adds, in order:
-
-1. a namespace boopis does not provide yet is refused, by name;
-2. a write to a protected path is refused;
-3. governed mode: only ``ship`` writes the workspace (AGENTS.md invariant 2), so a mod's ``fs.write`` inside it is
-   refused, whatever a rule says;
-4. an ``ask`` rule asks; an ``allow`` rule allows;
-5. otherwise the capability's default from the data table: ``allow``, or ``ask`` (a permission form), which the
-   session's own default can only tighten (``deny``).
-"""
-
 from __future__ import annotations
 
 import os
@@ -26,7 +10,6 @@ from .types import ALLOW, Decision, SessionPolicy, ToolCall, block
 
 
 def call_name(call: ToolCall) -> str:
-    """``fs.read`` from the tool ``mod:<plugin>/fs.read``."""
     return call.tool.partition("/")[2]
 
 

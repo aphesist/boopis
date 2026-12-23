@@ -1,15 +1,3 @@
-"""Governed mode: what a session may do when only ``ship`` is allowed to write the workspace, by role.
-
-Two roles share one session policy (docs/ARCHITECTURE.md section 6):
-
-- the **orchestrator**, the session's own model, reads with ``pack`` and hands work to ``dispatch``;
-- a **worker**, a delegated child, reads with ``pack``, computes with ``exec`` and writes with ``ship``.
-
-Which role a call belongs to is decided by the plugin (children are identified by ``subagent_start``), never
-by the caller, so it holds whatever toolsets Hermes lets a child inherit (it hands a child the parent's whole
-toolset minus ``delegate_task``: a worker sees ``dispatch``, and the policy refuses it).
-"""
-
 from __future__ import annotations
 
 from . import shellcmd
@@ -31,13 +19,6 @@ _BY_ROLE = {
 
 
 def command_is_read_only(command: str, defaults: Defaults) -> bool:
-    """True when every simple command in ``command`` is on the read-only table with no forbidden flag, no output
-    redirection to a file, no expansion syntax and no ``xargs``. Anything unparseable is not read-only.
-
-    Governed mode no longer uses this (it has no ``terminal``: the shell is ``harness.sh`` inside the sandbox). It
-    stays, strict, as the one definition of "read-only command" for anything that wants a cheap, conservative check:
-    a table of names and flags is only as strong as its table, so it refuses what it cannot see through (``$`` and
-    backticks anywhere, ``xargs`` or any wrapper that lets another word choose the flags, ``printf -v``)."""
     parsed = shellcmd.split(command)
     if not parsed:
         return False
@@ -67,9 +48,6 @@ def _own_tool(call: ToolCall, defaults: Defaults, role: Role, ship_closed: str) 
 
 
 def outside_workspace(call: ToolCall, defaults: Defaults, root: str) -> str:
-    """The first path of a read-only tool call that leaves the workspace ("" when all stay inside it). Symlinks are
-    resolved, so a link inside the project that points out of it is outside. An unknown workspace confines nothing,
-    so it is refused: the caller treats a non-empty answer as a block."""
     if not root:
         return "(the project folder is not known)"
     paths = paths_of(call, defaults)
@@ -84,10 +62,9 @@ def outside_workspace(call: ToolCall, defaults: Defaults, root: str) -> str:
 def governed_decision(
     call: ToolCall, defaults: Defaults, role: Role = "orchestrator", ship_closed: str = "", root: str = ""
 ) -> Decision:
-    """allow, or a block explaining why governed mode refuses this call."""
     tool = call.tool
     if call.source == "kernel_sh":
-        return ALLOW  # harness.sh runs in the kernel's own sandbox: read-only workspace, scratch writable
+        return ALLOW
     if call.source == "kernel" and tool in defaults.shell_tools:
         return block(
             f"{_HINT} Run shell commands from exec with `await harness.sh([...])`, which runs in the sandbox.",
