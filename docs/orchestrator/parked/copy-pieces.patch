@@ -1,0 +1,841 @@
+From bb45ff2e7e7c4bafff73a0de73931c8e10b52146 Mon Sep 17 00:00:00 2001
+From: aphesist <126630868+aphesist@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 01:29:26 +0000
+Subject: [PATCH] Copy: no visible string glued from sentence pieces; the check
+ reads them whole
+
+Each place that built one visible string from pieces now says one
+sentence (RULES section 7): the capability lines, the form's
+announcement, the Containers row, the rewind verdict, a refused call's
+row, a store source that is off, the hosted-connector warning, the local
+model notice, a message that was not sent (its word "not sent", its text
+the reason) and a guarded model's switch, whose yes is now the line's
+Switch anyway control. The copy check reads literals glued by "+" and
+templates with interpolations as the one string a person reads, and the
+places it found are one sentence too, or, where a board draws the words
+with a name in them, held whole in its allow list.
+---
+ .../ui/src/components/markdown.test.ts        |  2 +-
+ apps/desktop/ui/src/components/markdown.ts    |  4 +-
+ apps/desktop/ui/src/copy.test.ts              | 16 +++++-
+ apps/desktop/ui/src/data/session-s0.ts        |  5 +-
+ .../ui/src/host/live-attribution.test.ts      |  2 +-
+ .../desktop/ui/src/host/live-provider.test.ts |  2 +-
+ apps/desktop/ui/src/host/live-provider.ts     |  6 +--
+ apps/desktop/ui/src/host/live/council.test.ts |  2 +-
+ .../ui/src/host/live/details-model.test.ts    |  9 ++--
+ apps/desktop/ui/src/host/live/details.ts      |  2 +-
+ apps/desktop/ui/src/host/live/model-switch.ts |  5 +-
+ apps/desktop/ui/src/host/local-runtime.ts     |  5 +-
+ .../ui/src/modules/bots/settings-live.ts      | 12 ++---
+ apps/desktop/ui/src/modules/cards/form.ts     |  2 +-
+ apps/desktop/ui/src/modules/mods/mods.test.ts |  2 +-
+ .../desktop/ui/src/modules/mods/theme-card.ts |  2 +-
+ .../ui/src/modules/session/conversation.ts    |  4 +-
+ .../ui/src/modules/session/details.test.ts    |  2 +-
+ .../desktop/ui/src/modules/session/details.ts |  2 +-
+ .../desktop/ui/src/modules/session/s0.test.ts |  8 +++
+ apps/desktop/ui/src/modules/session/s0.ts     | 11 +++--
+ .../ui/src/modules/session/turn.test.ts       |  2 +-
+ apps/desktop/ui/src/modules/session/turn.ts   |  4 +-
+ .../modules/settings/computer-move.test.ts    |  8 +--
+ .../ui/src/modules/settings/computer-move.ts  |  4 +-
+ .../modules/settings/computer-pair.test.ts    |  4 +-
+ .../ui/src/modules/settings/computer-pair.ts  |  4 +-
+ .../modules/settings/computer-setup.test.ts   |  6 +--
+ .../ui/src/modules/settings/computer-setup.ts |  2 +-
+ .../ui/src/modules/settings/computer.test.ts  |  2 +-
+ .../ui/src/modules/settings/computer.ts       |  4 +-
+ .../ui/src/modules/store/model.test.ts        |  2 +-
+ apps/desktop/ui/src/modules/store/model.ts    | 12 +++--
+ apps/desktop/ui/src/modules/store/view.ts     |  4 +-
+ apps/desktop/ui/tests/copy/copy-check.mjs     | 49 +++++++++++++++++--
+ 35 files changed, 140 insertions(+), 72 deletions(-)
+
+diff --git a/apps/desktop/ui/src/components/markdown.test.ts b/apps/desktop/ui/src/components/markdown.test.ts
+index fe5009b3..d9349a2f 100644
+--- a/apps/desktop/ui/src/components/markdown.test.ts
++++ b/apps/desktop/ui/src/components/markdown.test.ts
+@@ -113,7 +113,7 @@ describe('mentions', () => {
+     const chips = d.querySelectorAll('[data-kit~="InlineChip"][data-kind="mention"]');
+     expect(chips).toHaveLength(1);
+     expect(chips[0]?.getAttribute('data-mention')).toBe('kai');
+-    expect(chips[0]?.getAttribute('aria-label')).toBe('kai, showrunner. Open its chat');
++    expect(chips[0]?.getAttribute('aria-label')).toBe('kai, showrunner');   /* one sentence (RULES 7): its popup is the button's own role */
+     expect(d.textContent).toContain('@nobody');
+     expect(d.textContent).toContain('@kai. done');
+   });
+diff --git a/apps/desktop/ui/src/components/markdown.ts b/apps/desktop/ui/src/components/markdown.ts
+index 6412339b..d512f0d5 100644
+--- a/apps/desktop/ui/src/components/markdown.ts
++++ b/apps/desktop/ui/src/components/markdown.ts
+@@ -106,7 +106,7 @@ export function pathCandidate(code: string): string | null {
+ export interface PathTarget { path: string; abs: string; kind: 'file' | 'folder' }
+ /** a resolved path as a button: the code chip with a file or folder glyph, its folders cut from the left so the name shows */
+ export function pathHTML(t: PathTarget, label?: string): string {
+-  return inlineChip({ kind: 'reference', text: label ?? t.path, action: true, label: t.abs + '. Open it, or press the menu key for more', attrs: { 'data-path': t.path, 'data-abs': t.abs, 'data-kind': t.kind, 'data-tip': t.abs, 'aria-haspopup': 'menu' } });
++  return inlineChip({ kind: 'reference', text: label ?? t.path, action: true, label: t.abs, attrs: { 'data-path': t.path, 'data-abs': t.abs, 'data-kind': t.kind, 'data-tip': t.abs, 'aria-haspopup': 'menu' } });
+ }
+ /** turn the path candidates under `root` that the host resolved into buttons (the others stay code) */
+ export function upgradePaths(root: ParentNode, resolved: ReadonlyMap<string, PathTarget>): number {
+@@ -142,7 +142,7 @@ function kitTargetHTML(t: MentionTarget, word: string, ctx: MarkdownCtx): string
+   if (t.kind === 'you') return inlineChip({ kind: 'you' });
+   if (t.kind === 'all') return inlineChip({ kind: 'mention', text: word, members: t.members, action: true, label: word + ': ' + t.members.map((m) => m.name).join(', '), attrs: { 'data-mention': '@all' } });
+   if (t.kind === 'out') { const said = t.bot.name + ' ' + (ctx.outsideNote ?? "isn't in this room"); return inlineChip({ kind: 'mention', bot: t.bot, out: true, label: said, attrs: { tabindex: '0', 'data-tip': said } }); }
+-  return inlineChip({ kind: 'mention', bot: t.bot, colour: t.bot.color ?? undefined, action: true, label: t.bot.name + (t.bot.role ? ', ' + t.bot.role : '') + '. Open its chat', attrs: { 'data-mention': t.bot.id, 'aria-haspopup': 'dialog' } });
++  return inlineChip({ kind: 'mention', bot: t.bot, colour: t.bot.color ?? undefined, action: true, label: t.bot.name + (t.bot.role ? ', ' + t.bot.role : ''), attrs: { 'data-mention': t.bot.id, 'aria-haspopup': 'dialog' } });
+ }
+ const targetHTML = (t: MentionTarget, word: string, ctx: MarkdownCtx): string => kitTargetHTML(t, word, ctx);
+ const hasMentions = (ctx: MarkdownCtx): boolean => !!(ctx.mention || ctx.everyone || ctx.outside || ctx.you);
+diff --git a/apps/desktop/ui/src/copy.test.ts b/apps/desktop/ui/src/copy.test.ts
+index f4980811..c187f996 100644
+--- a/apps/desktop/ui/src/copy.test.ts
++++ b/apps/desktop/ui/src/copy.test.ts
+@@ -31,8 +31,22 @@ describe('the copy check', () => {
+     expect(checks(`export const contract = defineContract<O>({ summary: 'One thing. Another, so on.', props: { hint: 'the hint (one line): what it says' } });`)).toEqual([]);
+     expect(checks(`({ sub: 'WebKitGTK’s own graphics report.' })`, 'modules/settings/diagnostics.ts')).toEqual([]);
+   });
++  it('reads a string glued from pieces as the one string a person reads, and judges it whole', () => {
++    expect(checks(`kit.notify('The install stopped.' + ' Try again later.')`), 'literal pieces').toContain('copy.sentences');
++    expect(checks(`({ hint: 'Just ' + b.name + '. The default is ' + where(ps, id).toLowerCase() + '.' })`), 'pieces around names').toContain('copy.sentences');
++    expect(checks('function f(m, l, off) { return `Using ${m} on ${l}. ${off}`; }'), 'a template of two sentences').toContain('copy.sentences');
++    expect(checks(`({ sub: name + ' isn’t installed. boopis installs it.' })`), 'a sentence that starts with the app\'s name').toContain('copy.sentences');
++    expect(checks(`throw new Error('Switching needs your yes.' + ' ' + e.message)`), 'an error and the reason after it').toContain('copy.sentences');
++  });
++  it('keeps glued code, ids, the log and markup out', () => {
++    expect(checks(`log.info('removed ' + name + '. Notes: ' + notes.join(' ') + '. Done.')`)).toEqual([]);
++    expect(checks(`const key = 'hx.' + area + '.' + code; const path = dir + '/' + name + '.json';`)).toEqual([]);
++    expect(checks(`return '<p class="k7-type-s">' + esc(text) + '</p>' + '<p>Second one. Here.</p>'.length;`)).toEqual([]);
++    expect(checks(`({ label: 'Using ' + model + ' on ' + where + ', with governed mode off for it.' })`)).toEqual([]);
++    expect(checks(`c.say('Here is a team for ' + goals + '. Nothing is made until you hold.')`, 'modules/onboarding/team-step.ts'), 'a bot speaking in its chat').toEqual([]);
++  });
+   it('keeps a short allowlist, each entry with its reason', () => {
+-    expect(ALLOW.length).toBeLessThanOrEqual(30);   // 30: Full access's meaning as O-S03 draws it
++    expect(ALLOW.length).toBeLessThanOrEqual(32);   // 32: two board-drawn wholes with a name glued in (O-S02's model, the Works on hint)
+     for (const a of ALLOW) expect(a.why.length, a.text).toBeGreaterThan(10);
+   });
+ });
+diff --git a/apps/desktop/ui/src/data/session-s0.ts b/apps/desktop/ui/src/data/session-s0.ts
+index 0e82b814..22b1e1a5 100644
+--- a/apps/desktop/ui/src/data/session-s0.ts
++++ b/apps/desktop/ui/src/data/session-s0.ts
+@@ -74,8 +74,9 @@ export type ThreadLine =
+       /** a message that was not sent (owner test 1, 20b: drawn as the agent's reply before): one short reason, and the way to fix it */
+       kind: 'failed'; id: string; afterTurn: string | null; text: string;
+       /** what the line offers: `folder` opens the folder picker (no folder was chosen); `retry` sends the turn's message again (a
+-          turn that failed, QA B2) */
+-      action?: 'folder' | 'retry';
++          turn that failed, QA B2); `confirm`: the person's yes to the model the engine warned about (`model`), and the message again */
++      action?: 'folder' | 'retry' | 'confirm'; model?: string;
++      /** a message that never went out: the line leads with the word "not sent", its text the reason alone */ unsent?: boolean;
+     }
+   | {
+       kind: 'checkpoint'; id: string; afterTurn: string | null; at: string;
+diff --git a/apps/desktop/ui/src/host/live-attribution.test.ts b/apps/desktop/ui/src/host/live-attribution.test.ts
+index b18eb144..f2cd70f9 100644
+--- a/apps/desktop/ui/src/host/live-attribution.test.ts
++++ b/apps/desktop/ui/src/host/live-attribution.test.ts
+@@ -63,7 +63,7 @@ async function setup(o: Opts = {}): Promise<{ host: FakeHost; provider: LiveProv
+ /** the frames that switch a model, submit a message or arm the plugin's exception */
+ const SWITCHES = /^(config\.set|session\.mutate|prompt\.submit|plugin\.boopis\.mode\.once)/;
+ const after = (all: string[], from: string): string[] => all.slice(all.findIndex((x) => x.startsWith(from)));
+-const failedLine = (p: ReturnType<typeof createLiveProvider>): string => (p.sessions.conversation(SESSION).snapshot().lines ?? []).filter((l) => l.kind === 'failed').map((l) => (l.kind === 'failed' ? l.text : '')).join(' ');
++const failedLine = (p: ReturnType<typeof createLiveProvider>): string => (p.sessions.conversation(SESSION).snapshot().lines ?? []).filter((l) => l.kind === 'failed').map((l) => (l.kind === 'failed' ? (l.unsent ? 'not sent: ' : '') + l.text : '')).join(' ');   /* the line's word, then its reason */
+ const lastTurn = (p: LiveProvider): AgentTurn => p.sessions.conversation(SESSION).snapshot().turns.filter((t): t is AgentTurn => t.role === 'assistant').at(-1) as AgentTurn;
+ 
+ describe('"@model" on an ungoverned session', () => {
+diff --git a/apps/desktop/ui/src/host/live-provider.test.ts b/apps/desktop/ui/src/host/live-provider.test.ts
+index c4f48cf7..55b09b1d 100644
+--- a/apps/desktop/ui/src/host/live-provider.test.ts
++++ b/apps/desktop/ui/src/host/live-provider.test.ts
+@@ -372,7 +372,7 @@ describe('the live provider: the conversation stream, from recorded frames', ()
+     await tick();
+     /* a line, not a reply (owner test 1, 20b): the innermost reason in one sentence */
+     expect(seen.some((e) => e.type === 'turn-finished')).toBe(false);
+-    expect((seen.filter((e) => e.type === 'line' && e.line.kind === 'failed').map((e) => (e.type === 'line' && e.line.kind === 'failed' ? e.line.text : '')).join(' '))).toMatch(/^Not sent\. .*could not do that/);
++    expect(seen.filter((e) => e.type === 'line' && e.line.kind === 'failed').map((e) => (e.type === 'line' && e.line.kind === 'failed' ? [e.line.unsent, e.line.text] : []))).toEqual([[true, 'boopis\'s engine could not do that.']]);   /* its word says not sent */
+   });
+ 
+   describe('attachments', () => {
+diff --git a/apps/desktop/ui/src/host/live-provider.ts b/apps/desktop/ui/src/host/live-provider.ts
+index 3363f907..dde92b13 100644
+--- a/apps/desktop/ui/src/host/live-provider.ts
++++ b/apps/desktop/ui/src/host/live-provider.ts
+@@ -23,7 +23,7 @@ import { foldChild, isSubagentEvent } from './live/children';
+ import { sendRoster } from './live/dispatch';
+ import { loadModelsView } from './setup-bridge';
+ import { tiersFromHost } from './live/models';
+-import type { ModelOverride } from './live/model-switch';
++import { ModelNeedsConfirmation, type ModelOverride } from './live/model-switch';
+ import { chooseAnotherModel, createFormsHost, hasHostDialogs, hostCancelSignin, hostSignin, tauriPickFolder } from './live/forms';
+ import type { XSignin } from './live/forms';
+ import { tauriConnectorsBridge } from './connectors-bridge'; import { connectorAdder, connectorState } from './connector-add';
+@@ -788,8 +788,8 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
+           await abortOnce?.();   /* nothing started: the one-message exception is taken back (the session's model was never changed) */
+           /* not a reply (owner test 1, 20b): a line that says the innermost reason in one sentence, the whole chain kept for Diagnostics */
+           const why = reasonOf(e, 'hx.session.send');
+-          const folder = /folder/i.test(why);
+-          addLine(c, { kind: 'failed', text: folder ? 'Choose a folder first.' : 'Not sent. ' + why, ...(folder ? { action: 'folder' as const } : {}) });
++          const folder = /folder/i.test(why), ask = e instanceof ModelNeedsConfirmation ? e.value : undefined;
++          addLine(c, { kind: 'failed', unsent: true, text: folder ? 'Choose a folder first.' : why, ...(folder ? { action: 'folder' as const } : ask ? { action: 'confirm' as const, model: ask } : {}) });
+         });
+     },
+     stop(id) {
+diff --git a/apps/desktop/ui/src/host/live/council.test.ts b/apps/desktop/ui/src/host/live/council.test.ts
+index 3703e3a0..529d4dc1 100644
+--- a/apps/desktop/ui/src/host/live/council.test.ts
++++ b/apps/desktop/ui/src/host/live/council.test.ts
+@@ -252,6 +252,6 @@ describe('asking a council, end to end over fake frames', () => {
+     expect(provider.council.armed(s.id)).toBeNull();
+     const snap = provider.sessions.conversation(s.id).snapshot();
+     expect(snap.turns.some((t) => t.role === 'assistant')).toBe(false);   /* a line, not a reply (owner test 1, 20b) */
+-    expect((snap.lines ?? []).some((l) => l.kind === 'failed' && /not sent/i.test(l.text))).toBe(true);
++    expect((snap.lines ?? []).some((l) => l.kind === 'failed' && l.unsent)).toBe(true);   /* the line's word: not sent */
+   });
+ });
+diff --git a/apps/desktop/ui/src/host/live/details-model.test.ts b/apps/desktop/ui/src/host/live/details-model.test.ts
+index 0952d67a..759a28dc 100644
+--- a/apps/desktop/ui/src/host/live/details-model.test.ts
++++ b/apps/desktop/ui/src/host/live/details-model.test.ts
+@@ -217,10 +217,11 @@ describe('the sticky pick is the engine\'s session.mutate (never config.set)', (
+   it('a guarded model asks the person first: nothing is switched, the message is not sent, and choosing it again sends the engine\'s token', async () => {
+     const { d, calls, engine } = await ready({ guarded: ['opus'] });
+     d.source.setGovernance({ model: P + '/opus' });
+-    await expect(d.prepareSend('s1', 'hello')).rejects.toThrow(/Switching to Claude Opus needs your confirmation: opus costs more per token\. To switch anyway, choose Claude Opus in the model menu again and send the message again\. The message was not sent\./);
++    /* the engine's warning is the reason, and choosing it again is the line's control (Switch anyway), carrying the model */
++    await expect(d.prepareSend('s1', 'hello')).rejects.toMatchObject({ message: 'opus costs more per token.', value: P + '/opus' });
+     expect(engine.receipts.size).toBe(0);
+     /* sending again without choosing it again asks again: a send is not a yes */
+-    await expect(d.prepareSend('s1', 'hello')).rejects.toThrow(/needs your confirmation/);
++    await expect(d.prepareSend('s1', 'hello')).rejects.toThrow(/costs more per token/);
+     expect(calls.filter((c) => c.method === 'session.mutate').every((c) => !('confirm' in (c.params['payload'] as Json)))).toBe(true);
+     d.source.setGovernance({ model: P + '/opus' });
+     expect(await d.prepareSend('s1', 'hello')).toEqual({ model: P + '/opus', why: null });
+@@ -232,9 +233,9 @@ describe('the sticky pick is the engine\'s session.mutate (never config.set)', (
+   it('choosing another model drops the confirmation: its token is never sent for a different pick', async () => {
+     const { d, calls } = await ready({ guarded: ['opus', 'sonnet'] });
+     d.source.setGovernance({ model: P + '/opus' });
+-    await expect(d.prepareSend('s1', 'hello')).rejects.toThrow(/confirmation/);
++    await expect(d.prepareSend('s1', 'hello')).rejects.toMatchObject({ value: P + '/opus' });
+     d.source.setGovernance({ model: P + '/sonnet' });
+-    await expect(d.prepareSend('s1', 'hello')).rejects.toThrow(/Switching to Claude Sonnet needs your confirmation/);
++    await expect(d.prepareSend('s1', 'hello')).rejects.toMatchObject({ value: P + '/sonnet' });
+     expect(calls.filter((c) => c.method === 'session.mutate').some((c) => 'confirm' in (c.params['payload'] as Json))).toBe(false);
+   });
+   it('a pick while a turn runs is deferred by the engine to the next turn, and the turn says so instead of claiming the switch', async () => {
+diff --git a/apps/desktop/ui/src/host/live/details.ts b/apps/desktop/ui/src/host/live/details.ts
+index c44fe444..ee64e924 100644
+--- a/apps/desktop/ui/src/host/live/details.ts
++++ b/apps/desktop/ui/src/host/live/details.ts
+@@ -435,7 +435,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
+         try { outcome = await mutateModel(client, gw, m, pick, target); }
+         catch (e) {
+           if (e instanceof ModelNeedsConfirmation) {
+-            throw new Error('Switching to ' + say + ' needs your confirmation: ' + e.message + (pick.asked ? ' To switch anyway, choose ' + say + ' in the model menu again and send the message again.' : '') + ' The message was not sent.');
++            throw new ModelNeedsConfirmation(e.message, e.warnings, pick.asked ? value : undefined);   /* the warning, and its yes as the line's control */
+           }
+           throw new Error('The model could not switch to ' + say + ': ' + (e instanceof Error ? e.message : String(e)));
+         }
+diff --git a/apps/desktop/ui/src/host/live/model-switch.ts b/apps/desktop/ui/src/host/live/model-switch.ts
+index ad39f3b1..a05ea5b0 100644
+--- a/apps/desktop/ui/src/host/live/model-switch.ts
++++ b/apps/desktop/ui/src/host/live/model-switch.ts
+@@ -27,7 +27,8 @@ export interface Fences { revision: number | null; generation: number | null }
+     engine's own warning (the cost or data-policy sentence), which names a model, never the engine */
+ export class ModelNeedsConfirmation extends Error {
+   readonly warnings: readonly string[];
+-  constructor(message: string, warnings: readonly string[]) { super(message); this.name = 'ModelNeedsConfirmation'; this.warnings = warnings; }
++  /** the model to choose again for the person's yes (the engine gave its token); absent: nothing can confirm it */ readonly value: string | undefined;
++  constructor(message: string, warnings: readonly string[], value?: string) { super(message); this.name = 'ModelNeedsConfirmation'; this.warnings = warnings; this.value = value; }
+ }
+ 
+ const uuid = (): string => (globalThis.crypto?.randomUUID?.() ?? 'pick-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
+@@ -77,7 +78,7 @@ export async function mutateModel(client: GatewayClient, gw: string, fences: Fen
+     pick.asked = typeof r.confirm === 'string' ? r.confirm : null;
+     pick.confirmed = null;
+     const warnings = (r.warnings ?? []).map((w) => w.message ?? w.title ?? '').filter((x) => x);
+-    throw new ModelNeedsConfirmation(r.confirm_message || warnings.join(' ') || 'This model needs your confirmation first.', warnings);
++    throw new ModelNeedsConfirmation(r.confirm_message || warnings[0] || 'This model needs your confirmation first.', warnings);
+   }
+   return r?.status === 'deferred' ? 'deferred' : r?.status === 'noop' ? 'noop' : 'applied';
+ }
+diff --git a/apps/desktop/ui/src/host/local-runtime.ts b/apps/desktop/ui/src/host/local-runtime.ts
+index dc4da34c..90b06e2b 100644
+--- a/apps/desktop/ui/src/host/local-runtime.ts
++++ b/apps/desktop/ui/src/host/local-runtime.ts
+@@ -13,9 +13,8 @@ export interface LocalUse { model: string | null; builtin: boolean; said?: strin
+ 
+ /** The sentence for the person, in the same words wherever it is said. */
+ export function localUseNote(entry: Entry, use: LocalUse): string {
+-  const off = 'Governed mode stays off for models on this computer.';
+-  if (use.builtin && use.said) return `${use.said} ${off}`;
+-  if (use.model) return `Using ${use.model} on ${entry.label}. ${off}`;
++  if (use.builtin && use.said) return use.said;   /* the host's own sentence */
++  if (use.model) return `Using ${use.model} on ${entry.label}, with governed mode off for it.`;
+   return `${entry.label} is added to your model list.`;
+ }
+ 
+diff --git a/apps/desktop/ui/src/modules/bots/settings-live.ts b/apps/desktop/ui/src/modules/bots/settings-live.ts
+index 156d8598..28b0a2b1 100644
+--- a/apps/desktop/ui/src/modules/bots/settings-live.ts
++++ b/apps/desktop/ui/src/modules/bots/settings-live.ts
+@@ -31,9 +31,9 @@ const log = logger('bots.sheet');
+ const on = (list: readonly BotCapability[] | null): BotCapability[] => (list ?? []).filter((c) => c.enabled);
+ const count = (n: number, one: string, many: string): string => n + ' ' + (n === 1 ? one : many);
+ 
+-/** the line that says what a capability list holds: "3 skills on of 5", or that Hermes has not said */
+-export function inventoryLine(label: string, one: string, many: string, list: readonly BotCapability[] | null, note: string | undefined): string {
+-  if (list === null) return label + ': unknown' + (note ? '. ' + note : '');
++/** the line that says what a capability list holds: "3 skills on of 5", or that Hermes has not said (why is the instructions' hint) */
++export function inventoryLine(label: string, one: string, many: string, list: readonly BotCapability[] | null): string {
++  if (list === null) return label + ': unknown';
+   if (!list.length) return label + ': none';
+   const names = on(list).map((c) => c.label || c.name);
+   return label + ': ' + count(names.length, one, many) + ' on' + (names.length < list.length ? ' of ' + list.length : '') + (names.length && names.length <= 6 ? ' (' + names.join(', ') + ')' : '');
+@@ -172,12 +172,12 @@ export function openLiveSheet(b: Bot, sh: HTMLElement, focusSection: string | nu
+ 
+   /* ───────── what it has: skills and servers read only; its toolsets switch here (ADR-0048), and its project folder (ADR-0049) ───────── */
+   const caps = el('div', { class: 'bt-caps' }, [
+-    hintOf(inventoryLine('Skills', 'skill', 'skills', info.skills, info.notes.detail)),
+-    hintOf(inventoryLine('MCP servers', 'server', 'servers', info.mcpServers, info.notes.detail))
++    hintOf(inventoryLine('Skills', 'skill', 'skills', info.skills)),
++    hintOf(inventoryLine('MCP servers', 'server', 'servers', info.mcpServers))
+   ]);
+   const toolErr = errorOf();
+   const tools = info.toolsets === null
+-    ? hintOf(inventoryLine('Toolsets', 'toolset', 'toolsets', info.toolsets, info.notes.detail))
++    ? hintOf(inventoryLine('Toolsets', 'toolset', 'toolsets', info.toolsets))
+     : cardOf(info.toolsets.map((t) => ({ label: t.label || t.name, control: switchHTML('ts-' + t.name, t.label || t.name, t.enabled) })), { 'aria-label': 'Toolsets' });
+   tools.addEventListener('ui:change', (e) => {
+     const sw = (e.target as Element).closest<HTMLElement>('[data-switch^="ts-"]'); if (!sw) return;
+diff --git a/apps/desktop/ui/src/modules/cards/form.ts b/apps/desktop/ui/src/modules/cards/form.ts
+index 934cc9b5..34ff781c 100644
+--- a/apps/desktop/ui/src/modules/cards/form.ts
++++ b/apps/desktop/ui/src/modules/cards/form.ts
+@@ -313,7 +313,7 @@ function paintErrors(card: HxCard, errs: FieldError[]): void {
+ function showErrors(card: HxCard, errs: FieldError[]): void {
+   paintErrors(card, errs);
+   const first = errs[0]; if (!first) return;
+-  card.announce((errs.length === 1 ? 'Check ' + first.title + ': ' : 'Check ' + errs.length + ' fields. ' + first.title + ': ') + first.msg);
++  card.announce('Check ' + (errs.length === 1 ? '' : errs.length + ' fields, first ') + first.title + ': ' + first.msg);   /* one sentence (RULES 7) */
+   fieldEl(card, first.name)?.querySelector<HTMLElement>(CONTROL)?.focus({ preventScroll: false });
+ }
+ /** forget every secret: the memory and the fields */
+diff --git a/apps/desktop/ui/src/modules/mods/mods.test.ts b/apps/desktop/ui/src/modules/mods/mods.test.ts
+index c8af66af..2e41c800 100644
+--- a/apps/desktop/ui/src/modules/mods/mods.test.ts
++++ b/apps/desktop/ui/src/modules/mods/mods.test.ts
+@@ -372,7 +372,7 @@ describe('the theme card, and every way its preview ends', () => {
+     click(c, 'submit'); await tick();
+     expect([themeApi.previewing(), brass(), c.state]).toEqual([false, '#b8a4f0', 'done']);
+     expect(localStorage.getItem('hx.v6.theme')).toContain('b8a4f0');
+-    expect(c.textContent).toContain('Kept dusk’s colours. Undo in Settings, Appearance');
++    expect(c.textContent).toContain('Kept dusk’s colours until you undo them in Settings, Appearance');
+     expect(c.hasAttribute('data-previewing')).toBe(false);
+   });
+   describe('a colour that would make text hard to read', () => {
+diff --git a/apps/desktop/ui/src/modules/mods/theme-card.ts b/apps/desktop/ui/src/modules/mods/theme-card.ts
+index 7f85fac7..02d90e3e 100644
+--- a/apps/desktop/ui/src/modules/mods/theme-card.ts
++++ b/apps/desktop/ui/src/modules/mods/theme-card.ts
+@@ -112,7 +112,7 @@ export function whyOf(unused: readonly string[], guard: Guarded | null): string
+ /** the receipt after Keep: what was stored when the guard left some out */
+ export function keptWords(plugin: string, guard: Guarded | null): string {
+   const left = guard?.skipped.length ?? 0;
+-  if (!guard || !left) return 'Kept ' + plugin + '’s colours. Undo in Settings, Appearance';
++  if (!guard || !left) return 'Kept ' + plugin + '’s colours until you undo them in Settings, Appearance';
+   if (!Object.keys(guard.applied).length) return 'Kept nothing: every colour of ' + plugin + ' would make text hard to read';
+   return 'Kept ' + plugin + '’s colours, without ' + left + ' that would make text hard to read';
+ }
+diff --git a/apps/desktop/ui/src/modules/session/conversation.ts b/apps/desktop/ui/src/modules/session/conversation.ts
+index 9188fa05..48a6e9d6 100644
+--- a/apps/desktop/ui/src/modules/session/conversation.ts
++++ b/apps/desktop/ui/src/modules/session/conversation.ts
+@@ -16,7 +16,7 @@ import { announce, card as hostCard, keepPlace, kit, markdown } from '@boopis/ui
+ import { data } from '../../data';
+ import type { AgentTurn, GateFail, ConversationEvent, FormSpec, FormStatus, SessionSummary, ThreadLine, Turn, UserTurn } from '../../data';
+ import { clock } from '../../host/map';
+-import { sessionComposer } from './composer';
++import { sessionComposer, setGovernance } from './composer';
+ import type { SessionComposer } from './composer';
+ import { copyText, mdOf } from './shared';
+ import { openDiff } from './details';
+@@ -392,7 +392,7 @@ function editFrom(id: string): void {
+ const syncFeet = (): void => { for (const id of TURNS.keys()) drawAgent(id); };
+ function placeLine(col: HTMLElement, l: ThreadLine): void {
+   col.querySelector('.ss-s0-line[data-line-id="' + l.id + '"]')?.remove();
+-  const node = lineEl(l, (ship) => { void undoRewind(ship); }, () => { void openFolder(); }, () => { retryLast(); });
++  const node = lineEl(l, (ship) => { void undoRewind(ship); }, () => { void openFolder(); }, () => { retryLast(); }, (model) => { setGovernance({ smart: false, model }); retryLast(); });   /* chosen again: the yes */
+   const after = l.afterTurn ? col.querySelector<HTMLElement>('[data-turn-id="' + l.afterTurn + '"]') : null;
+   if (!after) { if (l.afterTurn) col.append(node); else (col.querySelector('.k7-time') ?? col).after(node); if (!node.isConnected) col.prepend(node); return; }
+   let at: Element = after;
+diff --git a/apps/desktop/ui/src/modules/session/details.test.ts b/apps/desktop/ui/src/modules/session/details.test.ts
+index b7920819..84fcac72 100644
+--- a/apps/desktop/ui/src/modules/session/details.test.ts
++++ b/apps/desktop/ui/src/modules/session/details.test.ts
+@@ -127,7 +127,7 @@ describe('what S40 draws no place for, kept in the pane (the lead, 26 November)'
+     q<HTMLButtonElement>('[data-pane="compact"]').click();
+     expect(calls).toContainEqual(['compact']);
+     await tick();
+-    expect(q('[data-pane-open="context"] [role="status"]').textContent).toBe('Compacted. Freed 12k tokens.');
++    expect(q('[data-pane-open="context"] [role="status"]').textContent).toBe('Compacted, freeing 12k tokens.');
+     q<HTMLButtonElement>('[data-pane-open="context"] .k7-disc__sum').click();
+     expect(root.querySelector('[data-pane-open="context"]')).toBeNull();
+   });
+diff --git a/apps/desktop/ui/src/modules/session/details.ts b/apps/desktop/ui/src/modules/session/details.ts
+index 2471e731..17f57f23 100644
+--- a/apps/desktop/ui/src/modules/session/details.ts
++++ b/apps/desktop/ui/src/modules/session/details.ts
+@@ -233,7 +233,7 @@ export function mountDetails(root: HTMLElement): void {
+     else if (part === 'careful') openCarefulFor(p, 'below');
+     else if (part === 'context') { P.context = !P.context; draw(); }
+     else if (part === 'cap') openCap(p);
+-    else if (part === 'compact') { (p as HTMLButtonElement).disabled = true; void d().compactContext().then((freed) => { P.note = freed ? 'Compacted. Freed ' + kTokens(freed) + ' tokens.' : 'Nothing left to compact.'; last = ''; draw(); }); }
++    else if (part === 'compact') { (p as HTMLButtonElement).disabled = true; void d().compactContext().then((freed) => { P.note = freed ? 'Compacted, freeing ' + kTokens(freed) + ' tokens.' : 'Nothing left to compact.'; last = ''; draw(); }); }
+     else if (part === 'store') emit('hx:open-store', { screen: 'browse', from: 'details' });
+     else if (part === 'pr') data().sessions.openPullRequest(VIEW.current);
+   });
+diff --git a/apps/desktop/ui/src/modules/session/s0.test.ts b/apps/desktop/ui/src/modules/session/s0.test.ts
+index 5b2dcbd0..736cec80 100644
+--- a/apps/desktop/ui/src/modules/session/s0.test.ts
++++ b/apps/desktop/ui/src/modules/session/s0.test.ts
+@@ -87,6 +87,14 @@ describe('a send that failed, and no folder yet', () => {
+     (n.querySelector('[data-line]') as HTMLElement).click();
+     expect(opened).toHaveBeenCalledTimes(1);
+   });
++  it('a message the engine held for a guarded model: "not sent" as the line\'s word, the warning as its one sentence, and Switch anyway as its control', async () => {
++    const { lineEl } = await import('./s0');
++    const yes = vi.fn();
++    const n = lineEl({ kind: 'failed', id: 'l2', afterTurn: null, unsent: true, text: 'opus costs more per token.', action: 'confirm', model: 'anthropic/opus' }, undefined, undefined, undefined, yes);
++    expect([n.querySelector('[data-kit~="StatusWord"]')?.textContent, n.querySelector('.k7-sys__text')?.textContent, n.querySelector('[data-line]')?.textContent?.trim()]).toEqual(['not sent', 'opus costs more per token.', 'Switch anyway']);
++    (n.querySelector('[data-line]') as HTMLElement).click();
++    expect(yes).toHaveBeenCalledWith('anthropic/opus');
++  });
+   it('the view says a session is drawn (no canvas) once the canvas is put away, and not while the canvas is up', async () => {
+     const { mountNew } = await import('./new');
+     const { setProvider } = await import('../../data');
+diff --git a/apps/desktop/ui/src/modules/session/s0.ts b/apps/desktop/ui/src/modules/session/s0.ts
+index 941bdc15..cfff2048 100644
+--- a/apps/desktop/ui/src/modules/session/s0.ts
++++ b/apps/desktop/ui/src/modules/session/s0.ts
+@@ -212,12 +212,13 @@ export function lineText(l: ThreadLine): string {
+   const files = l.files + (l.files === 1 ? ' file' : ' files');
+   return l.action === 'undone' ? 'Rewind undone · ' + files : 'Files rewound to ' + l.to.label + ' · ' + files;
+ }
+-export function lineEl(l: ThreadLine, onUndo?: (shipId: string) => void, onFolder?: () => void, onRetry?: () => void): HTMLElement {
++export function lineEl(l: ThreadLine, onUndo?: (shipId: string) => void, onFolder?: () => void, onRetry?: () => void, onConfirm?: (model: string) => void): HTMLElement {
+   if (l.kind === 'failed') {
+     /* a message that was not sent, or a turn that failed (QA B2), is not a reply (owner test 1, 20b): the kit's SystemLine, in red,
+        one sentence and its fix */
+-    const fix = l.action === 'folder' && onFolder ? { label: 'Add a folder', run: onFolder } : l.action === 'retry' && onRetry ? { label: 'Retry', run: onRetry } : null;
+-    const f = kit.systemLine({ variant: 'error', text: l.text, icon: 'alert', ...(fix ? { action: fix.label } : {}), attrs: { 'data-line-id': l.id, role: 'status' } });
++    const fix = l.action === 'folder' && onFolder ? { label: 'Add a folder', run: onFolder } : l.action === 'retry' && onRetry ? { label: 'Retry', run: onRetry }
++      : l.action === 'confirm' && l.model && onConfirm ? { label: 'Switch anyway', run: () => { onConfirm(l.model ?? ''); } } : null;
++    const f = kit.systemLine({ variant: 'error', text: l.text, icon: 'alert', ...(l.unsent ? { word: { text: 'not sent', tone: 'red' as const } } : {}), ...(fix ? { action: fix.label } : {}), attrs: { 'data-line-id': l.id, role: 'status' } });
+     if (fix) f.querySelector('[data-line]')?.addEventListener('click', fix.run);
+     const w = document.createElement('div');
+     w.className = 'ss-s0-line'; w.setAttribute('data-line-id', l.id); w.setAttribute('data-line-what', 'failed');
+@@ -253,8 +254,8 @@ export function rewindBody(r: RewindResult): string {
+   const card = rows.length ? kit.html.filesCard({ files: rows, title: r.files.length + (r.files.length === 1 ? ' file' : ' files') }) : '';
+   const more = r.files.length > MAX_FILES ? '<p class="k7-type-s ss-s0-more">And ' + (r.files.length - MAX_FILES) + ' more files.</p>' : '';
+   if (r.status === 'refused') return card + more + '<p class="k7-type-s ss-s0-why">' + kit.html.statusWord({ text: 'cannot run', tone: 'red' }) + ' ' + esc(refusedWhy(r)) + '</p>';
+-  const verdict = r.isolation === 'own_worktree' ? 'This folder is this session\'s own worktree.' : 'Nothing else changed in this folder since this session\'s last change.';
+-  return card + more + '<p class="k7-type-s ss-s0-why">' + esc(verdict) + ' The rewind is recorded and can be undone.</p>';
++  const verdict = r.isolation === 'own_worktree' ? 'This folder is this session\'s own worktree, and the rewind can be undone.' : 'Nothing else changed in this folder since this session\'s last change, and the rewind can be undone.';
++  return card + more + '<p class="k7-type-s ss-s0-why">' + esc(verdict) + '</p>';
+ }
+ export interface RewindSheet { el: HTMLElement; close(): void }
+ /** the dry-run sheet (the kit's Dialog in its form shape): the files, the guard's verdict, Rewind and Cancel. Where it cannot run, Rewind
+diff --git a/apps/desktop/ui/src/modules/session/turn.test.ts b/apps/desktop/ui/src/modules/session/turn.test.ts
+index e8dd41da..b2208aa8 100644
+--- a/apps/desktop/ui/src/modules/session/turn.test.ts
++++ b/apps/desktop/ui/src/modules/session/turn.test.ts
+@@ -49,7 +49,7 @@ describe('the work line', () => {
+   });
+   it('a refused call is its own row: its words, "refused" in red and why; the line counts it apart from the work (QA B1)', () => {
+     const steps: Step[] = [{ title: 'read_file', mono: true, meta: ['a.ts'], time: '' }, { title: 'write_file', mono: true, meta: ['src/a.ts'], time: '', kind: 'refused', why: 'Only ship changes files here.' }];
+-    expect(stepRows(turn({ steps, status: 'done' }))[1]).toEqual({ text: 'Changed a.ts. Only ship changes files here.', state: 'log', icon: 'pen', word: 'refused' });
++    expect(stepRows(turn({ steps, status: 'done' }))[1]).toEqual({ text: 'Changed a.ts — only ship changes files here', state: 'log', icon: 'pen', word: 'refused' });
+     expect(workSummary(steps)).toBe('Read 1 file, 1 call refused');
+     expect(workSummary([steps[1] as Step])).toBe('1 call refused');
+     expect(workLine({ steps: [steps[1] as Step], stepCount: 1, status: 'done', time: '0m 2s' })).toBe('Worked for 2s: 1 call refused');
+diff --git a/apps/desktop/ui/src/modules/session/turn.ts b/apps/desktop/ui/src/modules/session/turn.ts
+index e140e13e..aaaefac5 100644
+--- a/apps/desktop/ui/src/modules/session/turn.ts
++++ b/apps/desktop/ui/src/modules/session/turn.ts
+@@ -19,6 +19,8 @@ export function workLine(a: Pick<AgentTurn, 'steps' | 'stepCount' | 'status' | '
+   /* a duration under a minute is said as its seconds ("Worked for 59s", where the foot's clock reads "0m 59s") */
+   return a.time ? lead + a.time.replace(/^0m\s+/, '') + ': ' + what.charAt(0).toLowerCase() + what.slice(1) : what;
+ }
++/** a sentence as the clause after a dash: its full stop gone, its first word in lower case unless it is a name ("OpenAI", "CI") */
++const clause = (t: string): string => { const c = t.trim().replace(/[.\s]+$/, ''); return /^[A-Z][a-z]/.test(c) ? c.charAt(0).toLowerCase() + c.slice(1) : c; };
+ /** a file's own name, as a step says it ("Changed dock.css"): its path is in the changed files' card */
+ const baseName = (path: string): string => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
+ /** a step as the kit's step row: a failure in red, a step that moved to a stronger model with the ladder, the one being done now; a
+@@ -38,7 +40,7 @@ export function stepRow(s: Step, now = false, counts?: (path: string) => readonl
+     : cap1(toolWords(s.title)) + (what ? '  ' + what : '');
+   /* a tool call that failed keeps its words and its glyph; the failure is the row's word, in red, before its time (S10's row) */
+   /* a call that never ran: the same words, "refused" in red, and why in one line after them (QA B1) */
+-  const said = s.kind === 'refused' && s.why ? text + '. ' + s.why : text;   /* two sentences: the call, then why (a bare space ran them together) */
++  const said = s.kind === 'refused' && s.why ? text + ' — ' + clause(s.why) : text;   /* one sentence (RULES 7): the call, then why */
+   return { text: said, state: now && s.kind !== 'refused' ? 'now' : 'log', icon: kind === 'changed' ? 'pen' : kind === 'ran' ? 'terminal' : 'session', ...(s.kind === 'fail' ? { word: 'failed' } : s.kind === 'refused' ? { word: 'refused' } : {}), ...more };
+ }
+ const sameCall = (a: Step, b: Step): boolean => a.title === b.title && (a.meta?.[0] ?? '') === (b.meta?.[0] ?? '');
+diff --git a/apps/desktop/ui/src/modules/settings/computer-move.test.ts b/apps/desktop/ui/src/modules/settings/computer-move.test.ts
+index 9cf48b57..ac79ed19 100644
+--- a/apps/desktop/ui/src/modules/settings/computer-move.test.ts
++++ b/apps/desktop/ui/src/modules/settings/computer-move.test.ts
+@@ -29,10 +29,10 @@ describe('the question when the default changes', () => {
+   it('says the lead\'s words, plural and singular', () => {
+     const many = new DOMParser().parseFromString(moveDialog(3, 'This computer', 'build-box'), 'text/html').body;
+     expect(many.textContent).toContain('Move your bots too?');
+-    expect(many.textContent).toContain('3 bots work on This computer. Move them to build-box? They switch at their next conversation.');
++    expect(many.textContent).toContain('Move the 3 bots on This computer to build-box at their next conversation?');
+     expect([...many.querySelectorAll('.k7-dialog__foot .k7-btn')].map((b) => b.textContent?.trim())).toEqual(['Keep them', 'Move them']);
+     const one = new DOMParser().parseFromString(moveDialog(1, 'This computer', 'build-box'), 'text/html').body;
+-    expect(one.textContent).toContain('1 bot works on This computer. Move it to build-box? It switches at its next conversation.');
++    expect(one.textContent).toContain('Move the bot on This computer to build-box at its next conversation?');
+     expect([...one.querySelectorAll('.k7-dialog__foot .k7-btn')].map((b) => b.textContent?.trim())).toEqual(['Keep it', 'Move it']);
+   });
+   it('asks once, after the change, and moves the bots only on "Move them"', async () => {
+@@ -40,7 +40,7 @@ describe('the question when the default changes', () => {
+     await changeDefault(src, 'server-build-box');
+     expect(log.asked).toEqual(['container']);
+     expect(log.set).toEqual(['server-build-box']);
+-    expect(dialog()?.textContent).toContain('2 bots work on This computer. Move them to build-box?');
++    expect(dialog()?.textContent).toContain('Move the 2 bots on This computer to build-box at their next conversation?');
+     expect(log.moved).toEqual([]);
+     press('Move them');
+     await tick();
+@@ -69,7 +69,7 @@ describe('the question when the default changes', () => {
+   it('names the one without containers as a phrase, and the singular when one bot works there', async () => {
+     const { src } = rig(['iris'], [{ ...BOX, isDefault: false }, { ...HERE, isDefault: true }, BUILD]);
+     await changeDefault(src, 'container');
+-    expect(dialog()?.textContent).toContain('1 bot works on this computer without containers. Move it to This computer? It switches at its next conversation.');
++    expect(dialog()?.textContent).toContain('Move the bot on this computer without containers to This computer at its next conversation?');
+   });
+   it('says why in a notice when the host could not move them, and closes', async () => {
+     const { src } = rig(['iris']);
+diff --git a/apps/desktop/ui/src/modules/settings/computer-move.ts b/apps/desktop/ui/src/modules/settings/computer-move.ts
+index 64b956d9..77646faa 100644
+--- a/apps/desktop/ui/src/modules/settings/computer-move.ts
++++ b/apps/desktop/ui/src/modules/settings/computer-move.ts
+@@ -11,8 +11,8 @@ const name = (p: Place): string => (p.kind === 'here' ? 'this computer without c
+ export function moveDialog(n: number, from: string, to: string, id = 'hx-move'): string {
+   const one = n === 1;
+   const text = one
+-    ? '1 bot works on ' + from + '. Move it to ' + to + '? It switches at its next conversation.'
+-    : n + ' bots work on ' + from + '. Move them to ' + to + '? They switch at their next conversation.';
++    ? 'Move the bot on ' + from + ' to ' + to + ' at its next conversation?'
++    : 'Move the ' + n + ' bots on ' + from + ' to ' + to + ' at their next conversation?';
+   return kit.html.dialog({
+     title: 'Move your bots too?', id, scrim: false, body: '<p class="k7-type-s">' + esc(text) + '</p>',
+     actions: [{ label: one ? 'Keep it' : 'Keep them', variant: 'ghost' }, { label: one ? 'Move it' : 'Move them', variant: 'primary' }]
+diff --git a/apps/desktop/ui/src/modules/settings/computer-pair.test.ts b/apps/desktop/ui/src/modules/settings/computer-pair.test.ts
+index 2cf8a066..e27151dd 100644
+--- a/apps/desktop/ui/src/modules/settings/computer-pair.test.ts
++++ b/apps/desktop/ui/src/modules/settings/computer-pair.test.ts
+@@ -17,13 +17,13 @@ describe('the steps of pairing', () => {
+     const wait = text(pairDialog('wait'));
+     for (const w of ['Add a computer of yours', 'A Mac mini, an old laptop: any computer of yours that stays on. boopis on it sets it up for you.', 'Install boopis on it', 'The same app as this one', 'Choose Lend this computer', 'In its first run, or in its Settings, General', 'Check the code', 'Both computers show the same one', 'On another network?', 'Cancel']) expect(wait).toContain(w);
+     const lend = text(pairDialog('lend'));
+-    for (const w of ['Lend this computer', 'Bots from your work laptop will work here. boopis will:', 'Turn on SSH', 'So your work laptop can reach this computer', 'Your system will ask for your password.', 'Not now', 'Yes, lend it']) expect(lend).toContain(w);
++    for (const w of ['Lend this computer', 'For bots from your work laptop to work here, boopis will:', 'Turn on SSH', 'So your work laptop can reach this computer', 'Your system will ask for your password.', 'Not now', 'Yes, lend it']) expect(lend).toContain(w);
+     const here = text(pairDialog('code-here', { name: 'Mac mini', code: '418207' }));
+     for (const w of ['Pair with the Mac mini?', 'Check that the Mac mini shows this code too.', '418 207', 'They don\'t match', 'They match']) expect(here).toContain(w);
+     const there = text(pairDialog('code-there', { peer: 'your work laptop', code: '418207' }));
+     for (const w of ['Pair with your work laptop?', 'Check that your work laptop shows this code too.', '418 207']) expect(there).toContain(w);
+     const addr = text(pairDialog('address', { name: 'Mac mini', address: '198.51.100.7' }));
+-    for (const w of ['On another network, boopis reaches it by its address, as it reaches a server. It has to be on.', 'Then both computers show a code. boopis on it shares its key once the codes match.', 'Connect', 'Back']) expect(addr).toContain(w);
++    for (const w of ['On another network, boopis reaches it by its address, as it reaches a server. It has to be on.', 'Then both computers show a code, and boopis on it shares its key once they match.', 'Connect', 'Back']) expect(addr).toContain(w);
+     expect(text(pairDialog('tailnet', { tailnet: 'mac-mini' }))).toContain('On your tailnet, seen through Tailscale');
+   });
+   it('draw 7b\'s wake and Docker rows only where this computer can do them, in the story\'s words', () => {
+diff --git a/apps/desktop/ui/src/modules/settings/computer-pair.ts b/apps/desktop/ui/src/modules/settings/computer-pair.ts
+index 7d0d0672..3b8d2cac 100644
+--- a/apps/desktop/ui/src/modules/settings/computer-pair.ts
++++ b/apps/desktop/ui/src/modules/settings/computer-pair.ts
+@@ -52,7 +52,7 @@ function byAddress(v: PairValues): string {
+   return p('On another network, boopis reaches it by its address, as it reaches a server. It has to be on.') +
+     (tail ? kit.html.card({ rows: [{ label: v.tailnet ?? '', sub: 'On your tailnet, seen through Tailscale', wrap: true, control: tint('Use it', { 'data-pair-tailnet': '' }) }] }) : '') +
+     field('name', 'Name', v.name ?? '') + field('address', 'Address', v.address ?? '', { placeholder: 'An address, or its name on your tailnet' }) +
+-    p('Then both computers show a code. boopis on it shares its key once the codes match.');
++    p('Then both computers show a code, and boopis on it shares its key once they match.');
+ }
+ 
+ /** the body of one step: the design's words as they are */
+@@ -60,7 +60,7 @@ export function pairBody(step: PairStep, v: PairValues = {}): string {
+   const peer = v.peer ?? ANOTHER;
+   switch (step) {
+     case 'wait': return p('A Mac mini, an old laptop: any computer of yours that stays on. boopis on it sets it up for you.') + YOURS_STEPS + WAITING;
+-    case 'lend': return p('Bots from ' + peer + ' will work here. boopis will:') + steps([{ label: 'Turn on SSH', sub: 'So ' + peer + ' can reach this computer' },
++    case 'lend': return p('For bots from ' + peer + ' to work here, boopis will:') + steps([{ label: 'Turn on SSH', sub: 'So ' + peer + ' can reach this computer' },
+       ...(v.wake ? [{ label: 'Turn on waking over the network', sub: 'So ' + peer + ' can wake it. This computer can.' }] : []),
+       ...(v.docker ? [{ label: 'Install Docker', sub: 'So each bot gets its own container', control: kit.html.switch({ label: 'Install Docker', checked: false, attrs: { 'data-pair-docker': '' } }) }] : [])]) + p('Your system will ask for your password.');
+     case 'code-here': return p(CHECK('the ' + (v.name ?? ''))) + code(v);
+diff --git a/apps/desktop/ui/src/modules/settings/computer-setup.test.ts b/apps/desktop/ui/src/modules/settings/computer-setup.test.ts
+index e8e21a69..99e0547e 100644
+--- a/apps/desktop/ui/src/modules/settings/computer-setup.test.ts
++++ b/apps/desktop/ui/src/modules/settings/computer-setup.test.ts
+@@ -23,7 +23,7 @@ describe('the steps of adding a server', () => {
+     expect(text(serverBody('password', { name: 'b', error: 'That password didn\'t work.' }))).toContain('That password didn\'t work.');
+     expect(text(serverBody('failed'))).toContain('Setup didn\'t finish.');
+     expect(serverDialog('failed')).toContain('Try again');
+-    expect(text(serverBody('setting-up', { name: 'build-box', setup: state({ done: 1 }) }))).toContain('Setting up build-box. This takes a few minutes.');
++    expect(text(serverBody('setting-up', { name: 'build-box', setup: state({ done: 1 }) }))).toContain('Setting up build-box takes a few minutes.');
+     expect(text(serverBody('added', { name: 'build-box' }))).toContain('build-box is ready. Its bots run there, each in its own computer.');
+     expect(text(serverBody('added', { name: 'build-box', bots: ['Iris', 'Moss'] }))).toMatch(/Bots here\s*Iris\s*Moss/);
+     expect(text(serverDialog('install', { name: 'build-box' }))).toContain('Install boopis on build-box?');
+@@ -47,7 +47,7 @@ describe('the add dialog', () => {
+       }));
+       type('address', 'deploy@b.example.org:2222'); press('Add'); await vi.advanceTimersByTimeAsync(0);
+       expect(asked).toEqual(['deploy@b.example.org:2222 null']);
+-      expect(document.body.textContent).toContain('Setting up b.example.org.');
++      expect(document.body.textContent).toContain('Setting up b.example.org takes a few minutes.');
+       await vi.advanceTimersByTimeAsync(3500);
+       expect(document.body.textContent).toContain('b.example.org is ready.');
+       expect(document.body.textContent).toContain('Iris');
+@@ -94,7 +94,7 @@ describe('the add dialog', () => {
+       expect(document.body.textContent).toContain('Setup didn\'t finish.');
+       expect(document.body.textContent).not.toContain('wrong');
+       next = state({ done: 1 }); press('Try again'); await vi.advanceTimersByTimeAsync(1100);
+-      expect(document.body.textContent).toContain('Setting up b.example.org.');
++      expect(document.body.textContent).toContain('Setting up b.example.org takes a few minutes.');
+     } finally { vi.useRealTimers(); }
+   });
+   it('shows what the host says when the server cannot be reached', async () => {
+diff --git a/apps/desktop/ui/src/modules/settings/computer-setup.ts b/apps/desktop/ui/src/modules/settings/computer-setup.ts
+index 707b03e3..a006ff17 100644
+--- a/apps/desktop/ui/src/modules/settings/computer-setup.ts
++++ b/apps/desktop/ui/src/modules/settings/computer-setup.ts
+@@ -37,7 +37,7 @@ export function serverBody(step: ServerStep, v: ServerValues = {}): string {
+       return p(`To set up ${name}, boopis needs its password once.`) + (v.file
+         ? field('keyfile', 'Key file', v.keyFile ?? '', v.error ? { error: v.error } : {})
+         : field('password', 'Password', '', { secret: true, ...(v.error ? { error: v.error } : {}) }) + '<p class="k7-type-xs">' + kit.html.button({ label: 'Use a key file', variant: 'ghost', size: 28, attrs: { 'data-add-file': '' } }) + '</p>');
+-    case 'setting-up': return p('Setting up ' + name + '. This takes a few minutes.') + setupRows(v.setup) +
++    case 'setting-up': return p('Setting up ' + name + ' takes a few minutes.') + setupRows(v.setup) +
+       '<div class="k7-pane__note">' + kit.html.progress({ label: 'Setting up ' + name, value: { read: v.setup?.done ?? 0, total: v.setup?.total ?? 3 }, caption: (v.setup?.done ?? 0) + 1 + ' of ' + (v.setup?.total ?? 3) }) + '</div>';
+     case 'failed': return p('Setup didn\'t finish.');
+     case 'added': return p(`${name} is ready. Its bots run there, each in its own computer.`) + (v.bots?.length ? '<p class="k7-type-xs" style="color: var(--text-dim);">Bots here</p>' + kit.html.card({ rows: v.bots.map((label) => ({ label })) }) : '');
+diff --git a/apps/desktop/ui/src/modules/settings/computer.test.ts b/apps/desktop/ui/src/modules/settings/computer.test.ts
+index ac906c67..0d50a9c6 100644
+--- a/apps/desktop/ui/src/modules/settings/computer.test.ts
++++ b/apps/desktop/ui/src/modules/settings/computer.test.ts
+@@ -35,7 +35,7 @@ describe('This computer, in Settings', () => {
+   });
+   it('offers the install while none is there, the progress while it runs, and what to do when it stops', () => {
+     const missing = { ...BOX, state: 'needs_runtime', runtime: undefined as unknown as string, installs: 'Docker' };
+-    expect(containersRow(missing).sub).toContain('boopis installs it; your system will ask for your password');
++    expect(containersRow(missing).sub).toContain('isn\'t installed, and installing it asks for your password');
+     expect(computerHTML([missing, HERE])).toContain('Install Docker');
+     expect(computerHTML([missing, HERE])).toContain('Without containers');
+     const running = computerHTML([{ ...missing, state: 'installing' }, HERE]);
+diff --git a/apps/desktop/ui/src/modules/settings/computer.ts b/apps/desktop/ui/src/modules/settings/computer.ts
+index f2c0faed..685c5f8e 100644
+--- a/apps/desktop/ui/src/modules/settings/computer.ts
++++ b/apps/desktop/ui/src/modules/settings/computer.ts
+@@ -43,9 +43,9 @@ export function serverRow(p: Place): RowOpts {
+ export function containersRow(c: Place): RowOpts {
+   const name = c.installs ?? 'Docker', row = (sub: string, control?: string): RowOpts => ({ label: 'Containers', sub, wrap: true, ...(control ? { control } : {}) });
+   switch (c.state) {
+-    case 'needs_runtime': return row(name + ' isn\'t installed. boopis installs it; your system will ask for your password.', tint('Install ' + name, 'install'));
++    case 'needs_runtime': return row(name + ' isn\'t installed, and installing it asks for your password.', tint('Install ' + name, 'install'));
+     case 'installing': return row('Installing ' + name);
+-    case 'install_failed': return row((c.reason ?? 'The install stopped.') + ' Try again, or install it yourself and check again.', tint('Try again', 'install'));
++    case 'install_failed': return row(c.reason ?? 'The install stopped.', tint('Try again', 'install'));
+     case 'manual': return row(c.reason ?? 'Install it yourself, then check again.', tint('Check again', 'check'));
+     case 'restart': return row(c.reason ?? 'Restart this computer to finish, then check again.', tint('Check again', 'check'));
+     case 'stopped': return row('Start your containers, then check again.', tint('Check again', 'check'));
+diff --git a/apps/desktop/ui/src/modules/store/model.test.ts b/apps/desktop/ui/src/modules/store/model.test.ts
+index fe5cbfbf..afb0ab00 100644
+--- a/apps/desktop/ui/src/modules/store/model.test.ts
++++ b/apps/desktop/ui/src/modules/store/model.test.ts
+@@ -58,7 +58,7 @@ describe('the review card', () => {
+     const p = { ...plan('boopis:firecrawl'), pinned: { type: 'version' as const, value: '1', repo: 'remote:https://mcp.example.com/' }, warnings: [] };
+     const rows = reviewSpec(p).contents ?? [];
+     expect(rows[0]?.[0]).toBe('Take care');
+-    expect(rows[0]?.[1]).toContain('can change without a new version');
++    expect(rows[0]?.[1]).toContain('can change it without a new version');
+   });
+   it('asks for a key as a secret field and for the restart choice while a turn runs', () => {
+     const p = { ...plan('boopis:firecrawl'), sessions_open: 1 };
+diff --git a/apps/desktop/ui/src/modules/store/model.ts b/apps/desktop/ui/src/modules/store/model.ts
+index bcabe127..5d53c008 100644
+--- a/apps/desktop/ui/src/modules/store/model.ts
++++ b/apps/desktop/ui/src/modules/store/model.ts
+@@ -11,7 +11,7 @@ import type { ReadState, Reading } from './reading';
+ export const TIER_WORDS: Readonly<Record<StoreTier, string>> = { recommended: 'Recommended by boopis', verified: 'Verified by its source', 'not-reviewed': 'Not reviewed' };
+ export const TIER_TIPS: Readonly<Record<StoreTier, string>> = {
+   recommended: 'A person at boopis read this item against its publisher\'s own sources.',
+-  verified: 'Its source vouches for it. boopis has not repeated that check.',
++  verified: 'Its source vouches for it, and boopis has not repeated that check.',
+   'not-reviewed': 'Read what it runs, as nobody has reviewed it.'
+ };
+ export const KIND_LABEL: Readonly<Record<StoreKind, string>> = { skill: 'Skill', connector: 'Connector', plugin: 'Plugin', mod: 'Mod', 'engine-plugin': 'Plugin from the engine\'s store' };
+@@ -101,6 +101,8 @@ export function hostsWords(h: StoreHosts, verified?: string | null): string {
+   const list = h.hosts.length ? h.hosts.join(', ') : 'no host';
+   return h.basis === 'verified' ? `${list}, checked by boopis${verified ? ' on ' + verified : ''}.` : `${list}, declared by the publisher and not enforced.`;
+ }
++/** an item's keys as its review and its page say them, in one sentence: which, and that they stay on this computer */
++export const keysWords = (keys: readonly { title: string; optional?: boolean }[]): string => 'Kept on this computer: ' + keys.map((s) => s.title + (s.optional ? ' (optional)' : '')).join('; ');
+ export const REMOTE_WORDS = 'Hosted by the publisher, can change without a new version.';
+ /** a hosted connector has no code or digest to pin: the host pins it as `remote:<url>` */
+ export const isRemote = (p: StorePin | null | undefined): boolean => !!p?.repo?.startsWith('remote:');
+@@ -134,7 +136,7 @@ export const ENGINE_PLUGIN_NOTE = 'Python that runs in the engine in every sessi
+     source a read does not reach, what it is (built in; GitHub without a sign-in; empty until you add one) */
+ export function sourceState(s: StoreSource, now: number = Date.now(), reading?: ReadState): { word: 'off' | 'on' | 'trouble' | 'reading'; text: string } {
+   if (s.enabled === false) {
+-    return { word: 'off', text: s.terms === 'unverified' ? 'Off until its terms are checked. ' + (s.note ?? '') : (s.note ?? 'Switched off.') };
++    return { word: 'off', text: s.terms === 'unverified' ? 'Off until its terms are checked.' : (s.note ?? 'Switched off.') };
+   }
+   if (reading === 'reading') return { word: 'reading', text: 'Reading it now…' };
+   if (reading === 'waiting') return { word: 'reading', text: 'Waiting for its turn to be read…' };
+@@ -232,7 +234,7 @@ const WARN_LABEL = { strong: 'Read this first', caution: 'Take care', info: 'Not
+ export function reviewSpec(plan: InstallPlan, o: ReviewOpts = {}): FormSpec {
+   const rows: Array<readonly [string, string?]> = [];
+   const warnings = [...plan.warnings];
+-  if (isRemote(plan.pinned) && !warnings.some((w) => /remote|hosted/i.test(w.code + ' ' + w.text))) warnings.push({ code: 'remote-hosted', level: 'caution', text: 'This connector is a service the publisher hosts. ' + REMOTE_WORDS + ' What you approve now is its address, not its code.' });
++  if (isRemote(plan.pinned) && !warnings.some((w) => /remote|hosted/i.test(w.code + ' ' + w.text))) warnings.push({ code: 'remote-hosted', level: 'caution', text: 'The publisher hosts it and can change it without a new version, and you approve its address, not its code.' });
+   warnings.sort((a, b) => ['strong', 'caution', 'info'].indexOf(a.level) - ['strong', 'caution', 'info'].indexOf(b.level));
+   for (const w of warnings) rows.push([WARN_LABEL[w.level], w.text]);
+   if (o.update) {
+@@ -242,7 +244,7 @@ export function reviewSpec(plan: InstallPlan, o: ReviewOpts = {}): FormSpec {
+   rows.push(['Adds', plan.components.length ? plan.components.map(componentWords).join('; ') : 'Nothing but its description.']);
+   rows.push(['Runs', plan.code_runs.length ? plan.code_runs.map(runWords).join('; ') : 'No code that runs.']);
+   rows.push(['Reaches', hostsWords(plan.hosts, o.verified)]);
+-  if (plan.secrets.length) rows.push(['Keys', plan.secrets.map((s) => s.title + (s.optional ? ' (optional)' : '')).join('; ') + '. They stay on this computer.']);
++  if (plan.secrets.length) rows.push(['Keys', keysWords(plan.secrets)]);
+   rows.push(['Writes', plan.files_written.length ? plan.files_written.map((f) => f.path + ' (' + f.purpose + ')').join('; ') : 'No files.']);
+   rows.push(['Governed', plan.governed.text]);
+   rows.push(['Check', scanWords(plan.scan.verdict) + (plan.scan.findings.length ? ': ' + plan.scan.findings.map((f) => f.text).join('; ') : '')]);
+@@ -265,6 +267,6 @@ export function reviewSpec(plan: InstallPlan, o: ReviewOpts = {}): FormSpec {
+     why: `${KIND_LABEL[plan.kind]} by ${plan.publisher}${plan.version ? ', version ' + plan.version : ''}${strong ? ', with parts nobody has vouched for' : ''}.`,
+     schema: { properties, required }, contents: rows, pinned: isRemote(plan.pinned) ? (plan.pinned.repo ?? plan.pinned.value) : plan.pinned.value,
+     effect: 'Takes effect in new sessions' + (plan.sessions_open ? ', not the ' + plural(plan.sessions_open, 'session') + ' running now.' : '.'), name: plan.title,
+-    submit: { label: o.update ? 'Update' : 'Install', hold: true }, cancel: { label: 'Back' }, receipt: (o.update ? 'Updated ' : 'Installed ') + plan.title + '. It takes effect in new sessions.'
++    submit: { label: o.update ? 'Update' : 'Install', hold: true }, cancel: { label: 'Back' }, receipt: (o.update ? 'Updated ' : 'Installed ') + plan.title + ' for new sessions'
+   };
+ }
+diff --git a/apps/desktop/ui/src/modules/store/view.ts b/apps/desktop/ui/src/modules/store/view.ts
+index d0e7589e..576dfe12 100644
+--- a/apps/desktop/ui/src/modules/store/view.ts
++++ b/apps/desktop/ui/src/modules/store/view.ts
+@@ -16,7 +16,7 @@ import { card as hostCard } from '@boopis/ui';
+ import '../cards';
+ import { useFormsHost } from '../cards/forms-host';
+ import {
+-  errorCode, ENGINE_PLUGIN_NOTE, REMOTE_WORDS, isRemote, KIND_FILTERS, KIND_GROUP, KIND_LABEL, KIND_SHORT, STATE_WORDS, TIER_TIPS, TIER_WORDS, ageWords, byKind, countsWords, endWord, errorText, filterOf, hostsWords, isFront, licenseWords, pinWords, plural,
++  errorCode, ENGINE_PLUGIN_NOTE, REMOTE_WORDS, keysWords, isRemote, KIND_FILTERS, KIND_GROUP, KIND_LABEL, KIND_SHORT, STATE_WORDS, TIER_TIPS, TIER_WORDS, ageWords, byKind, countsWords, endWord, errorText, filterOf, hostsWords, isFront, licenseWords, pinWords, plural,
+   markRef, outOfDate, readingWords, reviewSpec, scanWords, sourceState, stateOf
+ } from './model';
+ import { projectSwitch } from './policy';
+@@ -331,7 +331,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
+     const facts = [
+       cardOf('about', 'About', [['Summary', it.summary], ...(it.tags?.length ? [['Topics', it.tags.join(', ')] as const] : [])]),
+       warn.length ? cardOf('notes', 'Read first', warn) : '',
+-      cardOf('reach', 'What it needs and reaches', [['Keys', it.secrets.length ? it.secrets.map((s) => s.title + (s.optional ? ' (optional)' : '')).join('; ') + '. They stay on this computer.' : 'None'], ['Hosts', hostsWords(it.hosts, it.verified)]]),
++      cardOf('reach', 'What it needs and reaches', [['Keys', it.secrets.length ? keysWords(it.secrets) : 'None'], ['Hosts', hostsWords(it.hosts, it.verified)]]),
+       cardOf('adds', 'What it adds', [['Contents', countsWords(it.components)], ['Tools and context', d.cost.tools == null ? 'Not known, and every tool loads in every session.' : `${plural(d.cost.tools, 'tool')}${d.cost.context_tokens == null ? '' : ', about ' + String(d.cost.context_tokens) + ' tokens'}, loaded in every session.`]]),
+       cardOf('prov', 'Where it comes from', [
+         ['Source', `${srcLabel}${prov.source_tier && it.source !== 'boopis' ? ', which calls it ' + prov.source_tier : ''}`],
+diff --git a/apps/desktop/ui/tests/copy/copy-check.mjs b/apps/desktop/ui/tests/copy/copy-check.mjs
+index 6eb0f6c4..2a620410 100644
+--- a/apps/desktop/ui/tests/copy/copy-check.mjs
++++ b/apps/desktop/ui/tests/copy/copy-check.mjs
+@@ -32,6 +32,7 @@ export const ALLOW = [
+   { text: 'A minute of setup here, then sessions, then your bots. I’ll walk you through it.', why: 'board O-P01 draws this lede word for word' },
+   { text: 'Finish signing in in your browser. This page moves on by itself when it’s done.', why: 'board O-P05 draws this lede word for word' },
+   { text: 'Reads with the cheapest model you have. Each read is on the ledger.', why: 'board O-S02 draws this lede (the board names the model)' },
++  { text: 'Reads with X, the cheapest model you have. Each read is on the ledger.', why: 'board O-S02 draws this lede naming the model that reads (try-it.ts, where one did)' },
+   { text: 'I read what you write before you send it, and mark what I’d otherwise ask you later. Open a mark to answer it.', why: 'board O-S01 draws this lede word for word' },
+   { text: 'Recorded example. Connect a model and boopis reads your own drafts.', why: 'board O-S01 draws this notice word for word' },
+   { text: 'Pick up to three. Each pick gets a bot.', why: 'board O-B02 draws this head word for word' },
+@@ -54,7 +55,8 @@ export const ALLOW = [
+   { text: 'X is ready. Its bots run there, each in its own computer.', why: 'story v7/bots-computer-setup 6h draws this lede word for word' },
+   { text: 'On another network, boopis reaches it by its address, as it reaches a server. It has to be on.', why: 'story v7/bots-computer-setup 7f draws this lede word for word (owner, 11 Dec 2026)' },
+   { text: 'A Mac mini, an old laptop: any computer of yours that stays on. boopis on it sets it up for you.', why: 'story v7/bots-computer-setup 8g draws this sub word for word (owner, 11 Dec 2026)' },
+-  { text: 'can wake it. This computer can.', why: 'story v7/bots-computer-setup 7b draws this sub word for word (design round, 11 Dec 2026)' },
++  { text: 'So X can wake it. This computer can.', why: 'story v7/bots-computer-setup 7b draws this sub word for word, the computer\'s name in it (design round, 11 Dec 2026)' },
++  { text: 'Only X. The default is X.', why: 'story v7/bots-computer-setup draws this hint word for word ("Only iris. The default is this computer."), the bot and the place by name' },
+   { text: 'So each bot gets its own container', why: 'story v7/bots-computer-setup 7b draws this sub word for word (design round, 11 Dec 2026)' },
+   { text: 'boopis turns on SSH, and waking over the network if this computer can', why: 'story v7/bots-computer-setup 5a draws this sub word for word (owner, 11 Dec 2026)' },
+   { text: 'The server refused the key. Put it on the server for X, then test again.', why: 'story v7/bots-computer-setup 6d draws this error word for word' },
+@@ -140,14 +142,17 @@ function slotOf(code, at) {
+ const words = (t) => (t.match(/[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu) ?? []).length;
+ const plain = (t) => t.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
+ 
++/** where sentences end in `t`: before a capital, a quote, an interpolation (`X`) or the app's lower-case name */
++const sentenceEnds = (t) => t.match(/[\p{L}\p{N})”’"X][.?!…](?=\s+(?:[\p{Lu}X“"(]|boopis\b))/gu) ?? [];
++
+ /** what is wrong with one string in one slot; [] when nothing */
+ export function judge(text, slot, { diagnostics = false } = {}) {
+   const t = plain(text);
+   if (!t || allowed.has(t) || allowed.has(text)) return [];
+-  if (!/[a-z]{2,}\s+[a-z]{2,}/i.test(t)) return [];          /* a word or two, an id, a code: nothing to judge */
++  if (!/[a-z]{2,}\s+(?:[a-z]{2,}|X\b)|\bX\s+[a-z]{2,}/i.test(t)) return [];          /* a word or two, an id, a code: nothing to judge (`X`: a name put in) */
+   const short = SHORT.has(slot) || slot === 'notice' || slot === 'error' || slot.startsWith('const:');
+   const bad = [];
+-  const ends = t.match(/[\p{L}\p{N})”’"X][.?!…](?=\s+[\p{Lu}X“"(])/gu) ?? [];
++  const ends = sentenceEnds(t);
+   if (ends.length) bad.push(['copy.sentences', 'more than one sentence']);
+   if (short && words(t) > 12 && !slot.startsWith('const:') && slot !== 'error' && slot !== 'reason') bad.push(['copy.words', `${words(t)} words in a ${slot}`]);
+   if (/\bso\b/i.test(t.replace(/\b(?:or so|so far|and so on|says? so|do(?:es)? so|said so|so that's)\b/gi, ''))) bad.push(['copy.so', '" so " joins clauses']);
+@@ -182,9 +187,12 @@ export function scanSource(src, rel) {
+   let code = src;
+   for (const l of lits) code = code.slice(0, l.at + 1) + blank(code.slice(l.at + 1, l.end - 1)) + code.slice(l.end - 1);
+   code = code.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(^|[^:'"`\\])\/\/[^\n]*/g, (m, a) => a + ' '.repeat(m.length - a.length));
++  const chains = glued(lits, code), said = new Set();   /* `said`: each piece's findings, as at:check */
++  /* the pieces of a whole the allow list holds (a board's words with a name in them) are that whole's, not judged alone */
++  const ofAllowed = new Set(chains.filter((c) => allowed.has(plain(c.text))).flatMap((c) => c.parts.map((p) => p.at)));
+   for (const l of lits) {
+-    if (contracts.some(([a, b]) => l.at > a && l.at < b)) continue;
+-    const add = (slot, text) => { for (const [check, msg] of judge(text, slot, { diagnostics })) findings.push({ check, file: 'src/' + rel, line: lineOf(l.at), slot, msg, text: plain(text).slice(0, 200) }); };
++    if (contracts.some(([a, b]) => l.at > a && l.at < b) || ofAllowed.has(l.at)) continue;
++    const add = (slot, text) => { for (const [check, msg] of judge(text, slot, { diagnostics })) { findings.push({ check, file: 'src/' + rel, line: lineOf(l.at), slot, msg, text: plain(text).slice(0, 200) }); said.add(l.at + ':' + check); } };
+     if (/<[a-z]/i.test(l.text)) {
+       for (const m of l.text.matchAll(HTML_ATTR)) add(m[1], m[2]);
+       for (const m of l.text.matchAll(HTML_NOTE)) add('note', m[1]);
+@@ -197,9 +205,40 @@ export function scanSource(src, rel) {
+        environment rules, without a slot's word limit */
+     else if (!/[{};=<>|\\]|=>|\$\{/.test(l.text) && /\p{Lu}?[\p{Ll}’']{2,} [\p{Ll}’']{2,} [\p{Ll}’']{2,}/u.test(l.text)) add('text', l.text);
+   }
++  /* a string glued from pieces ('A.' + ' B.', a name + ' is off. Turn it on.', a template whose parts are sentences): the pieces together,
++     each part that is not a literal read as `X`, judged as the person reads them; only what no piece showed alone is added */
++  for (const ch of chains) {
++    const first = ch.parts[0], text = ch.text;
++    if (contracts.some(([a, b]) => first.at > a && first.at < b) || ch.parts.some((p) => /<[a-z]/i.test(p.text))) continue;
++    const found = slotOf(code, first.at), slot = found ?? 'text';
++    if ((!found && CHAT_CALLS[rel]) || slot === 'log' || CHAT_CALLS[rel]?.has(slot) || /[{};=<>|\\]|=>/.test(text) || sentenceEnds(text).length < 1) continue;
++    for (const [check, msg] of judge(text, slot, { diagnostics })) if (!ch.parts.some((p) => said.has(p.at + ':' + check))) findings.push({ check, file: 'src/' + rel, line: lineOf(first.at), slot, msg: msg + ', glued from pieces', text: plain(text).slice(0, 200) });
++  }
+   return findings;
+ }
+ 
++/* one operand between two pieces of a `+` chain: a name, a member, a call with simple arguments, a bracketed index */
++const OPERAND = String.raw`[\w$.!?\[\]]+(?:\([^()]*\)[\w$.!?\[\]]*)*`;   /* a chain: where(ps, id).toLowerCase() */
++const JOIN = new RegExp(String.raw`^\s*\+(?:\s*` + OPERAND + String.raw`\s*\+)*\s*$`);
++/** the literals glued by `+` into one string (its non-literal operands as `X`), and a template with an interpolation on its own; each
++    chain with its parts and its text */
++function glued(lits, code) {
++  const out = [];
++  let cur = null;
++  const plus = (gap) => (gap.match(/\+/g) ?? []).length;
++  const close = (c) => { const last = c.parts[c.parts.length - 1]; if (/^\s*\+\s*[\w$(]/.test(code.slice(last.end, last.end + 40))) c.text += 'X'; out.push(c); };
++  for (let i = 0; i < lits.length; i++) {
++    const l = lits[i], prev = lits[i - 1];
++    const gap = prev ? code.slice(prev.end, l.at) : '';
++    if (cur && JOIN.test(gap)) { cur.parts.push(l); cur.text += 'X'.repeat(plus(gap) - 1) + l.text; continue; }
++    if (cur) close(cur);
++    const before = /[\w$)\]]\s*\+\s*$/.test(code.slice(Math.max(0, l.at - 120), l.at)) ? 'X' : '';
++    cur = { parts: [l], text: before + l.text };
++  }
++  if (cur) close(cur);
++  return out.filter((c) => c.parts.length > 1 || c.text !== c.parts[0].text || c.parts[0].text.includes('X'));
++}
++
+ /* the data files whose words reach the UI: the error catalog's sentences and the providers catalogue's hints, notes and reasons */
+ const PROVIDER_KEYS = new Set(['hint', 'summary', 'text', 'reason', 'not_applicable', 'none_listed']);
+ function scanJson(path, rel) {
+-- 
+2.43.0
+

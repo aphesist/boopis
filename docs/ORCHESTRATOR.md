@@ -5,7 +5,7 @@ not need to be sent it). The lead reads it at the start of every working turn an
 writes in it every time something happens: a decision, a report, a finding, a change of plan. Builders read `docs/design/v7/REPASS.md` on `w33/repass` (their rules);
 this file holds the wider picture: the goal, what went wrong, the plan, the guards and the current state.
 
-Last updated: 25 November 2026.
+Last updated: 23 December 2026 (section 12; sections 1 to 11 are as they stood on 4 December).
 
 ## 1. The goal (the owner's words)
 
@@ -493,3 +493,145 @@ concentric, dock, axe, the Python e2e; stale and known to fail: concentric.mjs, 
    foot; short model names ("sonnet 5.5"); where a bot's role is shown.
 4. Text contrast in light mode (quiet text under 4.5:1 on some boards).
 5. The refund request for the wasted usage is the owner's to send to Anthropic support; the lead offered a summary.
+
+
+## 12. December 2026: the demo builds and the hand-over (written 23 December)
+
+Written by the lead that ran 9 to 17 December, for the lead that takes over on 23 December. This file was not kept
+between 4 and 23 December: that lead's notes were in a scratch file that does not travel, and this section is what
+survives of them. The lead after this one keeps the notebook here again, as the top of this file says.
+
+### What happened
+
+| When | Event |
+|---|---|
+| Until 14 Dec | Work went on on `w33/repass`: the first run, the boopis bot's chat, places, connectors, rules. |
+| 15 Dec | The owner recorded himself using build 9 and rejected it (his points are below). The lead had sent it after a scripted walk on a test rig, which he does not accept as a full pass. |
+| 15–16 Dec | Builds 10 to 19, each through the real pass (below). Sent to the owner: 13, 14, 16, 17 and 19. On the owner's word the branch's history was rewritten so that every commit is the owner's alone; commit ids from before are gone. No further force push without a new OK from him. |
+| 16 Dec | Build 19 sent: CI run 49731238782, commit e3fb832d. The one commit after it, b5307e9d, changes only the lab's tests. CI run 49789789990 on b5307e9d is green in every job, the lab included. |
+| 17–22 Dec | No work on boopis. The owner has not said what he thinks of build 19. |
+| 23 Dec | The owner asked for a full repass of the whole app, a new lead in its own session, and a release film. |
+
+### The owner on build 9 (15 December)
+
+- The animations are bad, most of all in the bots' part.
+- There was no onboarding in Sessions at all.
+- In the bot's part each step wiped the earlier answers from the chat.
+- Try it did not read with his real Claude ("boopis could not read just now and shows a recorded example"): it
+  typed, tried, then typed again as the recording.
+- Loading was shown by tiny things, and the boopis bot had no thinking treatment.
+- The team build failed on his machine (`hx.bots.prepare_failed`), and "Hold to try again" did nothing.
+- The onboarding must not ask for a folder.
+- A full pass means going through the whole installed app as a person does, every button and every error path, and
+  judging the quality. A scripted walk on a rig with a fake model and an engine that was already running is not that.
+
+The promise made to him then, and still binding: **no build goes to the owner without a recording of a real full
+pass that the lead has watched.**
+
+What the causes turned out to be, so they are recognised next time:
+- Two processes prepared the same new bot at once (the team apply child and the app's roster watcher). There is now
+  one lock across processes, `<root>/boopis/bots.lock`.
+- A place's cleanup asked the engine whether a key was set and got the engine's default back, so every prepare with
+  "This computer" failed. Presence is now read from the bot's own `config.yaml`.
+- On WebKitGTK the status line's words were transparent (the shimmer clipped the text away). That was the missing
+  thinking treatment. Words are now always painted and the glint is additive.
+- Arrivals, card folds and the hand-off from Sessions to Bots were one-frame cuts on WebKitGTK. Motion has to be
+  checked at 30 frames a second on WebKitGTK, never only in Chromium.
+
+### The real pass
+
+The tooling is on this branch under `docs/orchestrator/realpass/`. Read its `README.md` first.
+- `pass2.py` is the current driver and `passapp.py` its app wrapper; `upgrade2.py` plays the upgrade path;
+  `cuts.py` finds cuts and still stretches in a recording; `harness.py` and `poke.py` keep one app up for poking by
+  hand; `run_set.sh` and `run_set19.sh` are the last full set.
+- It runs the CI AppImage with its bundled engine on a fresh home under Xvfb, drives it through WebKitWebDriver and
+  xdotool with real presses and holds, records the display with ffmpeg, and writes a report with video times.
+- The model is a stand-in `claude` on PATH (`fakeclaude/`) that answers through the repository's fake model
+  (`tests/e2e/fake_model_server.py`), and Docker is a stand-in. Only the owner's machine shows his real Claude Code
+  account, real containers, the ChatGPT sign-in and the Arch package.
+- The paths inside the scripts are the old scratch folder's. Change them before the first run.
+- It needs `xvfb-run`, `WebKitWebDriver` (`webkit2gtk-driver`), `xdotool`, `ffmpeg`, `uv` and Pillow.
+- A brief to an agent that runs it says: kill only the process ids you recorded yourself, and never one at or
+  below 1. (An agent once sent SIGTERM to PID 1 while cleaning up a display.)
+
+What a delivery to the owner held: the primary recording (the whole first run untouched, 30 frames a second,
+recorded alone on a quiet box), a short table of the runs in Portuguese, what is still bad, what only his machine
+shows, and the install commands for fish.
+
+### Where build 19 stands
+
+Known and not fixed:
+- Settings > Connectors shows an installed connector's whole run line (`npx -y …`).
+- After Test in Settings the row's word stays "not connected yet" instead of the reason.
+- The result of an add still says "governed sessions reach it only through exec".
+- At the hand-off to the bot the composer arrives about 0.3 s after the view.
+- A relaunch takes about 16 s behind "Getting boopis ready", because the engine is restarted. Keeping the gateway up
+  across runs would need its token kept in a file, which ADR-0061 forbids. The lead kept the invariant. It is the
+  owner's decision.
+- The host's probe lock was never seen waiting (`waited_ms` was always 0), so that path is untested.
+
+Measured on the rig, a loaded 4-core container (compare runs with each other, not with a desktop): Hello 16 to
+24 s, the model's wait page about 20 s, a bot's build 36 to 52 s, a fresh launch to "Let's start" 0.8 to 1.1 s.
+
+Parked for the owner's look, not merged: `docs/orchestrator/parked/copy-pieces.patch` (commit bb45ff2e, made on
+73eb792f). It turns about ten glued strings outside the first run into whole sentences, teaches the copy check to
+read concatenations as the one string a person reads, and adds a "Switch anyway" control. It rewrites two pairing
+lines next to lines the owner approved on 11 December, and its move dialog differs from
+`docs/specs/bots-computer.md`.
+
+### How builds are made
+
+- Release: `gh api -X POST repos/aphesist/boopis/actions/workflows/release.yml/dispatches -f ref=w33/repass`.
+- CI: `gh api -X POST repos/aphesist/boopis/actions/workflows/ci.yml/dispatches -f ref=w33/repass -F 'inputs[desktop_image]=true'`.
+- A push does not start CI on this branch. CI cancels a run in progress when a new one is dispatched, and the lab
+  job takes 1.5 to 2 hours: do not dispatch again while it runs.
+- The owner installs the Arch package from the run's artifact `boopis-arch-x86_64-pkg` and starts the app with
+  `boopis 2> ~/boopis.log`, so a log exists when he reports something.
+
+Gates the lead ran before every push to `w33/repass`:
+- UI, from `apps/desktop/ui`: `pnpm exec tsc --noEmit`, `pnpm exec vitest run --reporter=dot`, `pnpm copy:check`,
+  `pnpm tokens:check`, `node tests/lab/static-scan.mjs`, `pnpm test:smoke` (557 steps at build 19).
+- Root: `node scripts/check-structure.mjs` (its red list only shrinks), `bash scripts/sync-shared-data.sh --check`,
+  `node scripts/check-q1.mjs knip|jscpd|vulture`, `sh scripts/check-commit-identity.sh 5b9b9a0e..HEAD`.
+- Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test -p boopis-host --lib`, `cargo test -p boopis-hostops`.
+
+### The owner's standing rules for the lead (December)
+
+- Pushes go only to `w33/repass`, to `notes/parked-work`, and for engine and host work to `w34/host-foundations`.
+  No pull requests. No tag, release or push to `develop` or `main` without his OK and green CI.
+- The lead never uses a question dialog. It asks in plain text, and only what is his to decide.
+- He is sent only what is necessary.
+- Secrets: never read or attach `.env`, auth or credential files or token stores; keys go only through the host's
+  secret store; no token value is printed or logged.
+- No real name, handle, address or provider name in shots, stories or code. Third parties' frames and the owner's
+  own recordings are never committed.
+- The engine is never patched, the plugin admission scan is never worked around, and a carried plugin is never
+  changed.
+- A refusal is not routed around: if a guard or a permission says no, or an agent is refused, it goes to the owner.
+- Nothing is fabricated: no invented number, name or fact.
+- Copy follows `docs/kit/RULES.md` section 7. The lead looks at renders and frames before anything is sent.
+
+### The owner's request of 23 December (his words)
+
+"let's return to the boopis stuff now. […] i will then ask you to do a full repass of the entire app."
+
+"use the newly released opus and sonnet models, 5.6, learn how it should function"
+
+"Audit the repo, including CLAUDE.md, skills, and all rules (and code comments if necessary) to make sure we are
+using best practices for Opus 5.6 and the latest Claude Code version" (his example prompt, with Anthropic's posts
+"Rethinking Claude Code best practices", 16 December, and "Getting the most out of Opus 5.6", 21 December).
+
+"the idea is to maybe update everything, the repo itself, who knows."
+
+"i want basically to make sure everything we have is what's needed, that there's no redundancy, that the app is the
+best it could be. i want it to be optmized it 1000x. it should feel 10000x smoother and faster, with better
+performance."
+
+"the other session you'll create (session, not agent) will be the lead orchestrator for now on. it's allowed to
+swarm multiple opus agents and even use fable work if needed (only if needed)."
+
+"i'll also want you to generate a motion driven release video of boopis, fully fledged this time, really
+professional."
+
+"im giving you (/the other session you'll open) full swarm control to do this fast and organized"

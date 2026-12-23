@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""A stand-in for the `claude` CLI for the full pass (no credentials, no network but the local fake model).
+
+It answers what the engine's Claude subscription plugin (claude-subscription-directsdk) and the host's own look (claude.rs)
+ask of the real one: `--version`, `auth status`, and stream-json turns. Each turn's conversation (the stream-json frames on
+stdin) is turned into an OpenAI chat request to the fake model server ($FAKE_MODEL_URL, tests/e2e/fake_model_server.py),
+and its answer (text, or one tool call) comes back as the CLI's stream-json: a tool call as a `tool_use` named
+`mcp__hermes__<tool>`, which the plugin maps back to the Hermes tool. Every call is logged to $FAKE_CLAUDE_LOG.
+"""
+import json, os, sys, time, traceback, urllib.request
+from pathlib import Path
+
+# where the fake model is and where to log: next to this program (the engine may not pass its environment on)
+CONF = json.loads((Path(__file__).resolve().parent / "claude-fake.json").read_text()) if (Path(__file__).resolve().parent / "claude-fake.json").exists() else {}
+
+
+def emit(o):
+    print(json.dumps(o), flush=True)
+
+
+def log(o):
+    p = CONF.get("log") or os.environ.get("FAKE_CLAUDE_LOG")
+    if p:
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": time.time(), **o}) + "\n")
+
+
+def text_of(content):
+    if isinstance(content, str):
+        return content
+    out = []
+    for b in content or []:
+        if isinstance(b, dict):
+            if b.get("type") == "text":
+                out.append(b.get("text", ""))
+            elif b.get("type") == "tool_result":
+                out.append(text_of(b.get("content")))
+    return "\n".join(out)
+
+
+def main():
+    argv = sys.argv[1:]
+    if "--version" in argv:
+        print("2.1.328 (Claude Code)")
+        return 0
+    if argv[:2] == ["auth", "status"]:
+        emit({"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty", "subscriptionType": "max"})
+        return 0
+    model = argv[argv.index("--model") + 1] if "--model" in argv else "opus"
+    frames, control = [], []
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            f = json.loads(line)
+        except ValueError:
+            continue
+        if f.get("type") == "control_request":
+            control.append(f)
+            emit({"type": "control_response", "response": {"subtype": "success", "request_id": f.get("request_id"), "response": {}}})
+            continue
+        if f.get("shouldQuery") is False:
+            frames.append(f)
+            emit({"type": "result", "subtype": "success", "num_turns": 0, "is_error": False, "usage": {"input_tokens": 0, "output_tokens": 0}})
+            continue
+        frames.append(f)
+    # the conversation as OpenAI messages
+    msgs = []
+    sp = argv[argv.index("--system-prompt-file") + 1] if "--system-prompt-file" in argv else None
+    if sp and os.path.exists(sp):
+        msgs.append({"role": "system", "content": open(sp, encoding="utf-8").read()[:20000]})
+    for f in frames:
+        m = f.get("message") or {}
+        role, content = m.get("role") or f.get("type"), m.get("content")
+        if role == "assistant":
+            calls = [{"id": b["id"], "type": "function", "function": {"name": b["name"].removeprefix("mcp__hermes__"), "arguments": json.dumps(b.get("input", {}))}}
+                     for b in content or [] if isinstance(b, dict) and b.get("type") == "tool_use"]
+            msgs.append({"role": "assistant", "content": text_of(content), **({"tool_calls": calls} if calls else {})})
+        elif role == "user":
+            results = [b for b in (content if isinstance(content, list) else []) if isinstance(b, dict) and b.get("type") == "tool_result"]
+            for b in results:
+                msgs.append({"role": "tool", "tool_call_id": b.get("tool_use_id"), "content": text_of(b.get("content"))})
+            t = text_of([b for b in content if not (isinstance(b, dict) and b.get("type") == "tool_result")]) if isinstance(content, list) else text_of(content)
+            if t.strip() or not results:
+                msgs.append({"role": "user", "content": t})
+    if not msgs:
+        msgs = [{"role": "user", "content": "hello"}]
+    if "take your time" in next((m["content"] for m in reversed(msgs) if m["role"] == "user"), ""):
+        time.sleep(25)  # a slow reply, for a quit in the middle of one
+    req = urllib.request.Request((CONF.get("url") or os.environ["FAKE_MODEL_URL"]) + "/v1/chat/completions", method="POST",
+                                 data=json.dumps({"model": "fake", "messages": msgs, "stream": False}).encode(),
+                                 headers={"Content-Type": "application/json", "Authorization": "Bearer fake"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            ans = json.loads(r.read())
+        msg = ans["choices"][0]["message"]
+    except Exception as e:
+        msg = {"content": f"(the fake model failed: {e})"}
+    log({"argv": argv, "control": [c.get("request", {}).get("subtype") for c in control], "last_user": next((m["content"][:200] for m in reversed(msgs) if m["role"] == "user"), ""), "answer": msg})
+    blocks, calls = [], msg.get("tool_calls") or []
+    if msg.get("content"):
+        blocks.append({"type": "text", "text": msg["content"]})
+        emit({"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": msg["content"]}}})
+    for i, c in enumerate(calls):
+        blocks.append({"type": "tool_use", "id": c.get("id") or f"toolu_fake{i}", "name": "mcp__hermes__" + c["function"]["name"], "input": json.loads(c["function"].get("arguments") or "{}")})
+    usage = {"input_tokens": 100, "output_tokens": 20, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}
+    emit({"type": "assistant", "message": {"role": "assistant", "id": "msg_fake", "type": "message", "model": model,
+                                           "stop_reason": "tool_use" if calls else "end_turn", "content": blocks, "usage": usage}})
+    emit({"type": "stream_event", "event": {"type": "message_stop"}})
+    emit({"type": "result", "subtype": "error_max_turns" if calls else "success", "is_error": False, "num_turns": 1, "usage": usage,
+          "total_cost_usd": 0.0, "modelUsage": {model: {"costBasis": "list"}}})
+    return 1 if calls else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except SystemExit:
+        raise
+    except BaseException:
+        log({"argv": sys.argv[1:], "crash": traceback.format_exc()[-1500:]})
+        raise

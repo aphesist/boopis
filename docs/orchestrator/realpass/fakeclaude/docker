@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""A stand-in for `docker` for the full pass (no daemon here): it answers `version`/`info`, says the image is absent until a
+`pull` has run for $PULL_SECONDS (from docker-fake.json next to it; default 150), streams pull progress lines meanwhile,
+and refuses everything else (run, create, exec...) the way a daemon without the image would. Every call is logged."""
+import json, sys, time
+from pathlib import Path
+here = Path(__file__).resolve().parent
+conf = json.loads((here / "docker-fake.json").read_text()) if (here / "docker-fake.json").exists() else {}
+mark = Path(conf.get("mark", str(here / ".docker-image-pulled")))
+def log(**k):
+    p = conf.get("log")
+    if p:
+        with open(p, "a") as f: f.write(json.dumps({"t": time.time(), "argv": sys.argv[1:], **k}) + "\n")
+a = sys.argv[1:]
+log()
+if not a or a[0] in ("version", "--version", "info"):
+    print("Docker version 27.3.1, build fake" if a and a[0] == "--version" else "Client: Docker Engine - fake\n Version: 27.3.1\nServer: Docker Engine - fake\n Version: 27.3.1")
+    sys.exit(0)
+if a[:2] == ["image", "inspect"] or a[0] == "inspect":
+    if mark.exists():
+        print(json.dumps([{"Id": "sha256:fake", "RepoTags": [a[-1]]}])); sys.exit(0)
+    print(f"Error: No such image: {a[-1]}", file=sys.stderr); sys.exit(1)
+if a[0] == "pull":
+    secs = float(conf.get("pull_seconds", 150)); t0 = time.time(); i = 0
+    print(f"Using default tag: latest\nlatest: Pulling from {a[-1]}", flush=True)
+    while time.time() - t0 < secs:
+        done = int(100 * (time.time() - t0) / secs)
+        print(f"abc123def456: Downloading [{'=' * (done // 2)}>] {done * 3}MB/300MB", flush=True); time.sleep(2); i += 1
+    mark.write_text("pulled"); print(f"Status: Downloaded newer image for {a[-1]}", flush=True); sys.exit(0)
+print(f"docker: Error response from daemon: fake docker does not run '{a[0]}' (the pass's stand-in)", file=sys.stderr)
+sys.exit(125)
