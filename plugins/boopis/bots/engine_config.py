@@ -50,8 +50,23 @@ def _names(value: object, field: str) -> list[str]:
     return sorted(set(value))  # pyright: ignore[reportUnknownArgumentType]
 
 
-def set_toolsets(cli: HermesCli, name: str, on: object, off: object) -> dict[str, Any]:
-    """Switch the toolsets ``on`` on and ``off`` off for the teammate ``name``, on every platform in ``PLATFORMS``."""
+def _saved_on(profile: Path, platform: str) -> frozenset[str]:
+    """The toolsets the engine saved as on for ``platform``; empty when that cannot be told from the file alone."""
+    try:
+        from hermes_yaml import safe_load  # pyright: ignore[reportMissingImports]  # public plugin API
+
+        doc: Any = safe_load((profile / "config.yaml").read_text("utf-8"))
+        if (doc.get("agent") or {}).get("disabled_toolsets"):
+            return frozenset()
+        saved = (doc.get("platform_toolsets") or {}).get(platform)
+    except Exception:  # noqa: BLE001
+        return frozenset()
+    return frozenset(str(t) for t in saved) if isinstance(saved, list) else frozenset()  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+
+
+def set_toolsets(cli: HermesCli, name: str, on: object, off: object, profile: Path) -> dict[str, Any]:
+    """Switch the toolsets ``on`` on and ``off`` off for the teammate ``name``, on every platform in ``PLATFORMS``. The
+    engine saves the whole list when it switches some off, so only what that list lacks is switched on after it."""
     want_on, want_off = _names(on, "on"), _names(off, "off")
     if set(want_on) & set(want_off):
         both = sorted(set(want_on) & set(want_off))
@@ -60,7 +75,11 @@ def set_toolsets(cli: HermesCli, name: str, on: object, off: object) -> dict[str
     if refused:
         raise InvalidParamsError("Bots ask through approvals.", data={"refused": refused})
     for platform in PLATFORMS:
-        for action, names in (("enable", want_on), ("disable", want_off)):
+        for action in ("disable", "enable"):
+            names = want_off if action == "disable" else want_on
+            if action == "enable" and want_off:
+                saved = _saved_on(profile, platform)
+                names = [t for t in want_on if t not in saved]
             if not names:
                 continue
             done = cli.run(["-p", name, "tools", action, "--platform", platform, *names])

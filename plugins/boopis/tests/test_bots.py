@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
+import types
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -440,10 +442,10 @@ def test_toolsets_are_switched_the_same_for_chats_workers_and_room_turns(
     done = svc.toolsets("atlas", ["file", "kanban", "file"], ["browser"])
     assert done == {"on": ["file", "kanban"], "off": ["browser"], "platforms": ["cli", "api_server"]}
     assert profile_calls(hermes, "atlas") == [
-        ["tools", "enable", "--platform", "cli", "file", "kanban"],
         ["tools", "disable", "--platform", "cli", "browser"],
-        ["tools", "enable", "--platform", "api_server", "file", "kanban"],
+        ["tools", "enable", "--platform", "cli", "file", "kanban"],
         ["tools", "disable", "--platform", "api_server", "browser"],
+        ["tools", "enable", "--platform", "api_server", "file", "kanban"],
     ]
     with pytest.raises(InvalidParamsError):
         svc.toolsets("atlas", ["file"], ["file"])
@@ -457,6 +459,31 @@ def test_toolsets_are_switched_the_same_for_chats_workers_and_room_turns(
     hermes.fail.add("atlas")  # the engine refuses
     with pytest.raises(HermesCliError):
         svc.toolsets("atlas", ["web"], None)
+
+
+def test_only_the_toolsets_the_engines_own_list_lacks_are_switched_on_after_a_switch_off(
+    root: Path, svc: BotService, hermes: FakeHermes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "hermes_yaml", types.SimpleNamespace(safe_load=json.loads))
+    config = make_profile(root, "atlas") / "config.yaml"
+    config.write_text(json.dumps({"platform_toolsets": {"cli": ["file", "web"], "api_server": ["file"]}}))
+    done = svc.toolsets("atlas", ["file", "web"], ["browser"])
+    assert done == {"on": ["file", "web"], "off": ["browser"], "platforms": ["cli", "api_server"]}
+    assert profile_calls(hermes, "atlas") == [
+        ["tools", "disable", "--platform", "cli", "browser"],
+        ["tools", "disable", "--platform", "api_server", "browser"],
+        ["tools", "enable", "--platform", "api_server", "web"],
+    ]
+    stripped = {"agent": {"disabled_toolsets": ["web"]}, "platform_toolsets": {"cli": ["file"]}}
+    for unsure in (json.dumps(stripped), "{", "", "null"):
+        config.write_text(unsure)
+        hermes.calls.clear()
+        svc.toolsets("atlas", ["file"], ["browser"])
+        assert ["tools", "enable", "--platform", "cli", "file"] in profile_calls(hermes, "atlas")
+    config.write_text(json.dumps({"platform_toolsets": {"cli": ["file"], "api_server": ["file"]}}))
+    hermes.calls.clear()
+    svc.toolsets("atlas", ["file"], None)
+    assert len(profile_calls(hermes, "atlas")) == 2, "with nothing switched off, the engine is asked as before"
 
 
 def test_a_project_folder_must_be_there_and_readable(

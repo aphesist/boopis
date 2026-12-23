@@ -131,7 +131,7 @@ class BotService:
     def toolsets(self, name: str, on: object, off: object) -> dict[str, Any]:
         """Switch toolsets on and off for the teammate, the same on every platform (``engine_config``)."""
         self._live(name)
-        return engine_config.set_toolsets(self.cli, name, on, off)
+        return engine_config.set_toolsets(self.cli, name, on, off, homes.profile_dir(self.root, name))
 
     def project(self, name: str, folder: object) -> dict[str, Any]:
         """Set (or, with ``None``, take away) the teammate's project folder (``engine_config``)."""

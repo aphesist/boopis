@@ -9,6 +9,7 @@ changes a temporary home the way Hermes does.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -31,6 +32,11 @@ class HermesCli(Protocol):
     def run(self, args: Sequence[str]) -> CliResult: ...
 
 
+def _environment(home: str) -> dict[str, str]:
+    kept = {k: os.environ[k] for k in ("PYTHONPYCACHEPREFIX", "HERMES_DISABLE_LAZY_INSTALLS") if k in os.environ}
+    return safe_env({**kept, "HERMES_HOME": home, "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1"})
+
+
 class SubprocessCli:
     """``python -m hermes_cli.main <args>`` over this gateway's own home."""
 
@@ -45,7 +51,7 @@ class SubprocessCli:
                 capture_output=True,
                 text=True,
                 timeout=TIMEOUT_SECONDS,
-                env=safe_env({"HERMES_HOME": self.home, "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1"}),
+                env=_environment(self.home),
                 stdin=subprocess.DEVNULL,
                 check=False,
             )
@@ -63,7 +69,7 @@ class SubprocessCli:
                 capture_output=True,
                 text=True,
                 timeout=timeout,
-                env=safe_env({"HERMES_HOME": self.home, "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1"}),
+                env=_environment(self.home),
                 stdin=subprocess.DEVNULL,
                 check=False,
             )
