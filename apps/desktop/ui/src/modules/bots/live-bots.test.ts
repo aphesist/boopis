@@ -13,7 +13,7 @@ import { S } from './model';
 import { openNew } from './new-bot';
 import { openBot } from './room';
 import { registered } from '../../core/registry';
-import { setState } from '../../core/state';
+import { setState, state } from '../../core/state';
 import './index';
 import { openSettings } from './settings';
 
@@ -395,11 +395,26 @@ describe('the settings sheet edits the profile and shows each file’s diff firs
     expect(S.sheetOpen).toBe(true);
     expect(q('.bt-review').hidden).toBe(false);
   });
+  it('takes the details pane\'s place, and gives it back when it closes: one panel for one bot', async () => {
+    expect([S.sheetOpen, state.right]).toEqual([true, 'closed']);
+    q<HTMLButtonElement>('.bt-sheet [data-pane-close]').click(); await flush();
+    expect([S.sheetOpen, state.right]).toEqual([false, 'open']);
+    openSettings('atlas'); await flush();
+    setState({ right: 'open' }); await flush();
+    expect([S.sheetOpen, state.right]).toEqual([false, 'open']);
+  });
+  it('offers no control that does nothing, and no schedule in cron text until it is asked for', () => {
+    const words = q('.bt-sheet').textContent ?? '';
+    expect(words).not.toContain('Workspace');
+    expect(words).toContain('Choose when it runs.');
+    expect(q('.bt-sheet .k7-disc').hasAttribute('data-open')).toBe(false);
+    expect(q('.bt-sheet .k7-disc__body').contains(q('.bt-sheet input[id^="bt-routine-cron"]'))).toBe(true);
+  });
   it('a refused save keeps the diff open and says what Hermes said', async () => {
     f.saveError = new Error('SOUL.md could not be saved. The rest was saved.');
     edit('[data-name="role"] input', 'x'); label('Review changes').click(); label('Save changes').click(); await flush();
     expect(q('.bt-review [role="alert"]').textContent).toContain('SOUL.md could not be saved');
-    expect(label('Save changes').disabled).toBe(false);
+    expect(label('Save changes').getAttribute('aria-disabled')).toBeNull();
   });
   it('a model Hermes wants confirmed is confirmed by the user, then sent once', async () => {
     f.saveError = new NeedsConfirmation('This model sends your code to a third party.');

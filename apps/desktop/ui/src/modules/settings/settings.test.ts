@@ -254,6 +254,17 @@ describe('Approvals', () => {
     expect(rules.calls).toContain('put:new:Ask before deleting a calendar event.');
     expect([...page().querySelectorAll('[data-rule]')].some((r) => r.textContent?.includes('calendar'))).toBe(true);
   });
+  it('saving an empty rule says so at its field, and saves nothing', async () => {
+    await open(rules);
+    q<HTMLButtonElement>('[data-rule-add]').click();
+    q<HTMLButtonElement>('[data-rule-save="new"]').click();
+    await tick(4);
+    const f = q('[data-rule-editor="new"] .k7-field');
+    expect(f.hasAttribute('data-error')).toBe(true);
+    expect(f.textContent).toContain('Write the rule first.');
+    expect(document.activeElement).toBe(f.querySelector('input'));
+    expect(rules.calls.some((c) => c.startsWith('put'))).toBe(false);
+  });
   it('a draft from "Always allow" for every bot heads the page (opened at it): Save rule makes it active, Discard removes it', async () => {
     const DRAFT = { ...KAI_DRAFT, bots: null };
     const r = fakeRules({ rules: [...DEFAULT_RULES, DRAFT] });

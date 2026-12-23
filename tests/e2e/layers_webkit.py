@@ -1,15 +1,4 @@
-"""What opens over the app, in a real WebKitGTK: every layer is over what opened it, inside the window, and has the keyboard.
-
-    python3 tests/e2e/layers_webkit.py [--dist apps/desktop/ui/dist-e2e] [--sheet FILE] [--only settings,store,...]
-
-It walks the e2e build (the mock provider with `?fixture=places`): every dialog, sheet, menu, select and tooltip that Settings, the
-Store, a bot's settings and the other dialogs open. Each is opened with a real press and judged in the page: its box is inside the
-window, a point at its middle and near each corner hits the layer itself, and the focus is inside it. Then Esc closes that layer alone
-and the surface under it is still open with the focus back in it. A tooltip takes no pointer and no focus, so it is judged by its box
-and by where it is mounted: inside the dialog on top, or it would be drawn under it.
-
-Exit 0 when every layer holds, 1 when one does not, 3 when a prerequisite is missing. `--sheet` keeps one contact sheet of them all.
-"""
+"""Opens every layer in WebKitGTK: each is over what opened it, inside the window, and has the keyboard."""
 
 from __future__ import annotations
 
@@ -25,46 +14,7 @@ from typing import Any
 
 from dock_webkit import DEFAULT_DIST, Page
 
-HELPERS = """
-window.__top = () => {
-  const over = [...document.querySelectorAll('.k7-menu[data-floating], .k7-pop, .k7-notice[data-floating]')].filter((n) => n.classList.contains('is-in')).pop();
-  if (over) return over;
-  const pal = document.getElementById('hx-palette');
-  if (pal && !pal.hidden) return pal.querySelector('.k7-cpal') || pal;
-  const bare = [...document.querySelectorAll('.k7-dialog')].filter((n) => !n.closest('dialog') && n.getClientRects().length && !n.closest('.bt-new')).pop();
-  if (bare) return bare;
-  const d = [...document.querySelectorAll('dialog[open]:not([data-leaving])')].pop();
-  return d ? d.querySelector('.k7-dialog') || d : null;
-};
-window.__name = (n) => !n ? null : (n.getAttribute('aria-label') || n.querySelector('.k7-dialog__title, .k7-menu__head')?.textContent || n.id || n.className).trim().slice(0, 60);
-window.__judge = () => {
-  const n = window.__top();
-  if (!n) return {layer: null};
-  const r = n.getBoundingClientRect(), i = 14;
-  const pts = [[(r.left + r.right) / 2, (r.top + r.bottom) / 2], [r.left + i, r.top + i], [r.right - i, r.top + i], [r.left + i, r.bottom - i], [r.right - i, r.bottom - i]];
-  const hits = pts.map(([x, y]) => { const e = document.elementFromPoint(x, y); return !!e && n.contains(e); });
-  const a = document.activeElement;
-  return {layer: window.__name(n), box: [r.left, r.top, r.right, r.bottom].map(Math.round), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
-    over: hits.every(Boolean), focus: n.contains(a) || n === a || !!n.closest('dialog') && n.closest('dialog') === a, active: a ? (a.id || a.className || a.tagName).toString().slice(0, 60) : null};
-};
-window.__tip = () => {
-  const t = [...document.querySelectorAll('.k7-tip.is-in')].pop();
-  if (!t) return {layer: null};
-  const r = t.getBoundingClientRect(), d = [...document.querySelectorAll('dialog[open]')].pop();
-  return {layer: 'tooltip ' + t.textContent.trim().slice(0, 40), box: [r.left, r.top, r.right, r.bottom].map(Math.round), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, over: !d || d.contains(t), focus: true};
-};
-window.__mark = (root, sel) => {
-  document.querySelectorAll('[data-walk]').forEach((n) => n.removeAttribute('data-walk'));
-  const seen = new Set(), out = [];
-  for (const n of document.querySelectorAll(root + ' ' + sel)) {
-    if (n.disabled || n.getAttribute('aria-disabled') === 'true' || n.closest('[inert], [hidden]') || !n.getClientRects().length) continue;
-    const kind = n.getAttribute('data-kit') + (n.getAttribute('data-variant') || '') + (n.getAttribute('data-tip') || n.getAttribute('aria-label') || n.textContent || '').trim().replace(/ (for|than) .*/, '').slice(0, 30);
-    if (seen.has(kind)) continue;
-    seen.add(kind); n.setAttribute('data-walk', String(out.length)); out.push((n.getAttribute('aria-label') || n.getAttribute('data-tip') || n.textContent || '').trim().slice(0, 50));
-  }
-  return out;
-};
-"""
+HELPERS = (Path(__file__).parent / "layers_page.js").read_text()
 
 SETTINGS = ("general", "sessions", "bots", "models", "approvals", "connectors", "appearance", "keys", "diagnostics")
 MENUS = '[aria-haspopup]:not([data-kit~="Mark"][data-mark-kind="feedforward"])'
@@ -93,19 +43,19 @@ class Walk:
     def key(self, *keys: str) -> None:
         down = [{"type": "keyDown", "value": k} for k in keys]
         up = [{"type": "keyUp", "value": k} for k in reversed(keys)]
-        self.page.call("POST", f"/session/{self.page.sid}/actions", {"actions": [{"type": "key", "id": "k", "actions": down + up}]})
+        self.page.call(
+            "POST", f"/session/{self.page.sid}/actions", {"actions": [{"type": "key", "id": "k", "actions": down + up}]}
+        )
         time.sleep(0.45)
 
     def pointer(self, selector: str, press: bool = True) -> bool:
-        at = self.page.run(
-            "const n = document.querySelector(arguments[0]); if (!n) return null; n.scrollIntoView({block: 'center'});"
-            " const r = n.getBoundingClientRect(); return [Math.round((r.left + r.right) / 2), Math.round((r.top + r.bottom) / 2)];",
-            selector,
-        )
+        at = self.page.run("return window.__at(arguments[0])", selector)
         if not at:
             return False
         time.sleep(0.15)
-        acts: list[dict[str, Any]] = [{"type": "pointerMove", "duration": 0, "origin": "viewport", "x": at[0], "y": at[1]}]
+        acts: list[dict[str, Any]] = [
+            {"type": "pointerMove", "duration": 0, "origin": "viewport", "x": at[0], "y": at[1]}
+        ]
         if press:
             acts += [{"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0}]
         self.page.call(
@@ -119,7 +69,10 @@ class Walk:
     def note(self, where: str, how: str, seen: dict[str, Any], closes: bool | None = None) -> None:
         ok = bool(seen.get("layer")) and seen["inside"] and seen["over"] and seen["focus"] and closes is not False
         self.rows.append({"where": where, "opened": how, **seen, "closes": closes, "ok": ok})
-        print(("ok   " if ok else "FAIL ") + f"{where} > {how}: {json.dumps({**seen, 'esc closes it alone': closes})}", flush=True)
+        print(
+            ("ok   " if ok else "FAIL ") + f"{where} > {how}: {json.dumps({**seen, 'esc closes it alone': closes})}",
+            flush=True,
+        )
         if self.sheet:
             self.shots.append((ok, f"{where} > {how}", self.page.shot().resize((CELL_W, CELL_H))))
 
@@ -237,12 +190,19 @@ class Walk:
             self.pointer(".k7-dialog__foot .k7-btn[data-variant=primary]")
             time.sleep(1)
             left = self.name()
-            self.note("Add a computer of yours", "They match, back in Settings", self.page.run("return window.__judge()"), left == "Settings")
+            self.note(
+                "Add a computer of yours",
+                "They match, back in Settings",
+                self.page.run("return window.__judge()"),
+                left == "Settings",
+            )
 
     def type(self, selector: str, words: str) -> None:
         self.pointer(selector)
         acts = [a for c in words for a in ({"type": "keyDown", "value": c}, {"type": "keyUp", "value": c})]
-        self.page.call("POST", f"/session/{self.page.sid}/actions", {"actions": [{"type": "key", "id": "k", "actions": acts}]})
+        self.page.call(
+            "POST", f"/session/{self.page.sid}/actions", {"actions": [{"type": "key", "id": "k", "actions": acts}]}
+        )
         got = self.page.run("return document.querySelector(arguments[0])?.value", selector)
         if got != words:
             self.note("typing", selector, {"layer": None, "why": f"typed {words!r}, the field has {got!r}"})
@@ -290,13 +250,9 @@ class Walk:
     def notice(self) -> None:
         self.boot("fixture=places")
         self.key("\ue009", ",")
-        self.page.run("__hx.kit.notify('A notice over Settings', {ms: 4000, action: {label: 'Undo', onClick() { window.__undone = true; }}})")
+        self.page.run("window.__say()")
         time.sleep(0.6)
-        seen = self.page.run(
-            "const n = document.querySelector('.k7-notify[data-in]'); if (!n) return {layer: null};"
-            " const b = n.querySelector('.k7-btn').getBoundingClientRect(), r = n.getBoundingClientRect(), e = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);"
-            " return {layer: 'notice', box: [r.left, r.top, r.right, r.bottom].map(Math.round), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, over: !!e && n.contains(e), focus: true};"
-        )
+        seen = self.page.run("return window.__notice()")
         self.note("Settings", "a notice", seen)
         self.pointer(".k7-notify .k7-btn")
         self.note("Settings", "the notice's Undo", {**seen, "over": bool(self.page.run("return !!window.__undone"))})
