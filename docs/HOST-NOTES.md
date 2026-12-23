@@ -13,7 +13,16 @@ someone time to learn. What the code does is in the code. When a fact stops bein
 - Whether the plugin is current is judged by its content. Its version stayed 0.1.0 through many releases and upgrades never landed.
 - The engine counts chats, rooms, cron and background work as running, but not kanban workers: they are separate processes and are asked
   about separately.
-- `config.set` over the gateway takes only display and session keys. Everything else goes through `hermes config set`.
+- `config.set` over the gateway takes only display and session keys. Other settings of the bundled engine are read from its
+  `config.yaml` and written with `PUT /api/config` on the running gateway, as Hermes Desktop does: one start of its command line costs
+  0.6 s, and a first run needed 107. That route answers `ok` even for a key it dropped, so the file is read back and what is not
+  there goes through `hermes config set`.
+- The engine reads YAML 1.1, where a bare `off`, `010` or `1:30` is not text. A file that holds one is left to the engine to read.
+- The engine asks for `hx` while it starts and keeps the answer for 30 s, so `hx_path` is written before it starts.
+- The plugin looks for a sign-in every 30 s. Asked for an account's models before that, the engine answers with an offline list that
+  names none of the models we want, so it is restarted first.
+- What the engine takes only as it starts: secrets, sign-ins, its environment, plugins and connectors. Setup skips the restart only
+  after writing keys in `READ_WHEN_USED`; before adding one, read where the engine uses it (`tests/e2e/test_settings_e2e.py`).
 - `config get` shows a key's reference masked. Copying what it prints breaks the reference.
 - `reload.mcp` resets the prompt cache, so it is never called. Open sessions keep their tools.
 - `mcp.servers.remove` leaves the server's sign-in tokens behind; `hermes mcp remove` takes them too.

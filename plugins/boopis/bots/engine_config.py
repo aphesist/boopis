@@ -30,7 +30,6 @@ from ..policy.data import load_defaults
 from .cli import HermesCli
 from .errors import BotRefusedError, HermesCliError
 
-#: the platforms a teammate's toolsets are kept equal on: its chats and kanban workers, and its group-room turns
 PLATFORMS = ("cli", "api_server")
 #: a toolset's key as the engine names it (built-in, plugin, or an MCP server's)
 TOOLSET_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
@@ -51,7 +50,6 @@ def _names(value: object, field: str) -> list[str]:
 
 
 def _saved_on(profile: Path, platform: str) -> frozenset[str]:
-    """The toolsets the engine saved as on for ``platform``; empty when that cannot be told from the file alone."""
     try:
         from hermes_yaml import safe_load  # pyright: ignore[reportMissingImports]  # public plugin API
 
@@ -65,8 +63,7 @@ def _saved_on(profile: Path, platform: str) -> frozenset[str]:
 
 
 def set_toolsets(cli: HermesCli, name: str, on: object, off: object, profile: Path) -> dict[str, Any]:
-    """Switch the toolsets ``on`` on and ``off`` off for the teammate ``name``, on every platform in ``PLATFORMS``. The
-    engine saves the whole list when it switches some off, so only what that list lacks is switched on after it."""
+    """Switch the toolsets ``on`` on and ``off`` off for the teammate ``name``, on every platform in ``PLATFORMS``."""
     want_on, want_off = _names(on, "on"), _names(off, "off")
     if set(want_on) & set(want_off):
         both = sorted(set(want_on) & set(want_off))
