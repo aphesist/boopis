@@ -29,7 +29,7 @@ Today a bot with `terminal` can act as the owner in five ways. Each is a path to
 
 ## 3. H1: paths no session may read
 
-A hard deny (never an ask), for **every** session, bot or owner, as `denied_read_paths` already is (`plugins/boopis/policy/denied.py`): path arguments are resolved (`~`, variables, `file://`, `..`, symlinks), folders and globs are refused when they contain a denied location, command lines and code are read word by word. Data stays in `plugins/boopis/policy/defaults.json`.
+A hard deny (never an ask), for **every** session, bot or owner, as `denied_read_paths` already is (`plugins/boopis/policy/denied.py`): path arguments are resolved (`~`, variables, `file://`, `..`, symlinks), folders and globs are refused when they contain a denied location, command lines and code are read word by word. A command, a value or a nesting past the check's limits is refused, never let through unread. Data stays in `plugins/boopis/policy/defaults.json`.
 
 | Path | Why | Glob (`//` absolute, case-insensitive) | Computed location (`denied_locations`) | Status |
 |---|---|---|---|---|

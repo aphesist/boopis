@@ -16,7 +16,7 @@ The Hermes plugin (Python, standard library only at run time): the permission po
 **Permission**
 - `policy.check` is the only place that decides. The hook, the exec kernel, mods and Claude Code's own rules all go through it.
 - An exception in a policy hook or in `check` blocks. Settings that fail validation leave read-only tools only. Observers log, never raise and never invent a value.
-- Denied reads come first, in both modes, before any allow rule, and are never an ask. A session can add to them and never remove one.
+- Denied reads come first, in both modes, before any allow rule, and are never an ask. A session can add to them and never remove one. A call the check cannot look through (a command over 100,000 characters, arguments nested over 64 deep, a NUL in a path) is refused like a denied read.
 - Whether a session is a worker is known only from the link made at `subagent_start`. `parent_session_id` and `conversation_id` do not say it: an ordinary session has them after its context is compressed.
 - A bot never answers an approval or a form for the owner, and the owner's own sessions meet no bot rule.
 - Until a project is trusted, its gate command, timeout, `permissions.allow` and `data_policy` are ignored. Its `protected`, `deny` and `ask` rules still apply.

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import base64
 import os
+import random
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -381,3 +383,89 @@ def test_a_session_s_own_list_never_replaces_the_defaults(work: Path) -> None:
     assert_denied(
         run(work, "read_file", {"path": str(denied_file(work, "boopis/run/host.sock"))}, denied_read=("/private/**",))
     )
+
+
+def nested(value: Any, levels: int) -> dict[str, Any]:
+    out: Any = value
+    for _ in range(levels):
+        out = {"a": out}
+    return {"a": out}
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_a_command_too_long_to_check_is_refused_with_what_to_do(work: Path, mode: str) -> None:
+    for tool, key in (("terminal", "command"), ("execute_code", "code"), ("some_new_tool", "script")):
+        got = run(work, tool, {key: "true #" + "x" * 100_000}, mode)
+        assert_denied(got)
+        assert "too long to check" in got.message
+        assert "Send a shorter one" in got.message
+    assert run(work, "terminal", {"command": "true #" + "x" * 99_000}).kind == "allow"
+
+
+def test_a_value_nested_deeper_than_the_old_limit_is_looked_at(work: Path) -> None:
+    secret = str(denied_file(work))
+    for levels in (4, 6, 40):
+        assert_denied(run(work, "some_new_tool", nested(secret, levels)))
+        assert_denied(run(work, "some_new_tool", nested([{"path": secret}], levels)))
+        assert run(work, "some_new_tool", nested("src/a.py", levels)).kind == "allow"
+
+
+def test_a_value_nested_too_deep_to_check_is_refused(work: Path) -> None:
+    got = run(work, "some_new_tool", nested("src/a.py", 70))
+    assert_denied(got)
+    assert "nested too deeply" in got.message
+
+
+def test_a_padded_path_in_an_argument_the_check_does_not_know_is_refused(work: Path) -> None:
+    secret = str(denied_file(work))
+    (work / "loop").symlink_to(work)
+    for padded in (
+        "/" + "./" * 600 + secret[1:],
+        "/" + "./" * 20_000 + secret[1:],
+        "/tmp/.." * 1000 + secret,
+        str(work / ("loop/" * 1000)) + "/" + os.path.relpath(secret, work),
+        "/" + "./" * 60_000 + secret[1:],
+    ):
+        assert_denied(run(work, "some_new_tool", {"source": padded}))
+
+
+def test_a_path_with_a_line_break_or_a_nul_is_looked_at(work: Path) -> None:
+    secret = str(denied_file(work))
+    (work / "a\nb").symlink_to(secret)
+    assert_denied(run(work, "some_new_tool", {"source": "./a\nb"}))
+    assert_denied(run(work, "some_new_tool", {"source": secret + "\n"}))
+    assert_denied(run(work, "some_new_tool", {"source": secret + "\0.txt"}))
+    got = run(work, "some_new_tool", {"path": "a.txt\0"})
+    assert_denied(got)
+    assert "NUL" in got.message
+
+
+def test_long_text_in_an_argument_the_check_does_not_know_is_left_alone(work: Path) -> None:
+    secret = str(denied_file(work))
+    page = "See https://example.com/a/b and src/a.py.\n\nThe folder /usr/share holds the rest.\n" * 200
+    image = "data:image/png;base64," + base64.b64encode(random.Random(1).randbytes(300_000)).decode()
+    wrapped = "\n".join(["iVBORw0KGgo/AAAANSUhEUgAA+" * 3] * 100)
+    for text in (
+        page,
+        image,
+        wrapped,
+        f"The socket is at {secret}\nand nothing else is.\n",
+        f"Two files matter. The first is\n{secret}",
+        "/**\n * What it does?\n */\nexport const a = b / c;\n" * 40,
+        "// a note\n" + "const x = [1, 2]; /* why */\n" * 80,
+    ):
+        assert run(work, "some_new_tool", {"body": text}).kind == "allow", text[:60]
+
+
+def test_a_glob_written_the_long_way_and_a_name_with_brackets_are_looked_at(work: Path) -> None:
+    share = denied_file(work).parent.parent
+    (work / "a[1]").symlink_to(denied_file(work))
+    for path in ("/" + "./" * 600 + f"{share}/boop*/host.sock"[1:], f"{share}/boop*/.//host.sock", "a[1]"):
+        assert_denied(run(work, "read_file", {"path": path}))
+
+
+def test_the_control_socket_s_fallback_is_denied_without_its_pointer(work: Path) -> None:
+    for path in ("/run/user/1000/hermes-gw-0a1b2c/control.sock", "/tmp/hgw-x1/hermes-gw-0a1b2c/control.sock"):
+        assert_denied(run(work, "read_file", {"path": path}))
+        assert_denied(run(work, "terminal", {"command": f"nc -U {path}"}))
+    assert run(work, "read_file", {"path": "/tmp/other/control.sock"}).kind == "allow"

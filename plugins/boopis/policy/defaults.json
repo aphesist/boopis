@@ -295,6 +295,7 @@
     "//**/dev.aphesist.boopis/client-endpoint",
     "//**/gateway.sock",
     "//**/gateway.sock.path",
+    "//**/hermes-gw-*/control.sock",
     "//**/boopis/host-ops.sock",
     "//**/boopis/**/host-ops.sock",
     "//**/boopis/team-ops.sock",
