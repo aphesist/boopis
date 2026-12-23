@@ -228,7 +228,8 @@ def main() -> int:
                     print("the welcome-back page was shown; left through Keep it on")
                     return None
                 if not welcome_left:
-                    raise SystemExit(f"first-run setup is showing instead of a session: {text().strip()[:200]!r}")
+                    why = invoke(s, "setup_check", refused=True)
+                    raise SystemExit(f"first-run setup is showing instead of a session ({why}): {text()[:200]!r}")
                 return None  # leaving: the page goes when the shell has drawn
             # The composer that shows. A session that has not started is the new session's screen with a composer of
             # its own (board S17, `.ss-new__composer`); the started session's (`.ss-composer`, boards S20 and S23) is

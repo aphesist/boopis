@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { setProvider } from '../../data';
 import type { Conversation, ConversationEvent, Turn } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
@@ -13,6 +13,7 @@ it('Retry on a cut-off turn sends that turn\'s message, not the last one', () =>
   setProvider({ ...base, sessions: { ...base.sessions, list: store([{ id: 's1', project: '', title: 'x', when: '' }]), draft: () => '',
     conversation: () => ({ snapshot: (): Conversation => ({ turns, lines: [{ kind: 'failed', id: 'l1', afterTurn: 'a1', text: 'cut off', action: 'retry' }] }), subscribe: (fn) => ev.subscribe(fn) }),
     send: (_id, text) => { sent.push(text); } } });
+  vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
   document.body.innerHTML = '<div id="v"></div>';
   mountView(document.getElementById('v') as HTMLElement);
   document.querySelector<HTMLElement>('[data-line-id="l1"] [data-line]')?.click();
