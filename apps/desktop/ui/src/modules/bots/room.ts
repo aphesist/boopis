@@ -1,9 +1,3 @@
-/* A bot's chat, as board 11 draws it (docs/design/v7/boards: botscreens.js bot11): no header of its own (the chrome's title pill
-   names the bot and opens the details pane), the thread on the 640 column (the time separator, your bubbles in the bot's fill,
-   the bot's bubbles, its tool rows and file cards, its approval as an AskCard, the status line while it works or waits for you),
-   and the kit's one-row Composer with its line (Governed, the model, the spend) centred 24 px above the window's foot.
-   Every entry is a turn (KEYMAP sections 3 and 5: data-hx-turn and a roving tabindex). Everything that changes comes from the
-   provider's events; everything the user does is a provider command. */
 import { emit } from '../../core/bus';
 import { cap1, el, reduced } from '../../core/dom';
 import { setState, state } from '../../core/state';
@@ -54,7 +48,6 @@ function paintNewSession(): void {
   top.hidden = !outside;
   if (outside) top.append(outsideRoomMark('bt-outside-room'), outsideDescription('bt-outside-room'));
 }
-/* ───────── view ───────── */
 export function mountView(root: HTMLElement): void {
   initModel();
   RENDERED = null;
@@ -64,14 +57,12 @@ export function mountView(root: HTMLElement): void {
   const room = el('section', { class: 'bt-room', 'aria-label': 'Bot conversation' });
   const nb = el('section', { class: 'bt-new', 'aria-label': 'New bot', hidden: true });
   const sheet = el('div', { class: 'bt-sheet', 'data-hx-panel': '', hidden: true });   /* the kit's Pane (sheet) is drawn in it (settings.ts) */
-  /* the sheet's scrim (QA D20): over the room while the sheet is open; a press on it closes the sheet */
   const scrim = el('div', { class: 'bt-sheet-scrim', 'aria-hidden': 'true', hidden: true });
   root.append(room, nb, scrim, sheet);
   S.room = room; S.newPane = nb; S.sheet = sheet;
   mountGroupPane(root); mountNewGroupPane(root);
   watchClips(root);
   buildRoom();
-  /* the details pane has content for a bot's chat and a group's, never for New bot, a new group or the first run's part (owner test 1, 13) */
   provideDetails('bots', () => {
     if (S.view === 'group') return !!S.groupSel && S.groups.some((g) => g.id === S.groupSel);
     if (S.view !== 'bot') return false;
@@ -80,7 +71,6 @@ export function mountView(root: HTMLElement): void {
   });
   if (S.bots.length) openBot(S.sel); else showNoBots();
 }
-/** no bot at all: one quiet line and New bot, where the conversation would be */
 export function showNoBots(): void {
   const log = S.log; if (!log || S.bots.length) return;
   RENDERED = null; S.view = 'bot'; S.sel = null;
@@ -97,8 +87,6 @@ function buildRoom(): void {
   const col = el('div', { class: 'bt-col' });
   const log = el('div', { class: 'bt-log', role: 'log', 'aria-label': 'Messages' });
   if (data().info.preview.has('bots')) col.append(el('p', { class: 'bt-preview', role: 'note', text: 'Preview with sample bots.' }));
-  /* what a bot's chat must still offer and no board draws yet (owner questions): the "made outside boopis" mark (owner decision,
-     19 November) and New session with a live bot. They sit on one quiet line over the thread, only when there is one to show */
   const top = el('div', { class: 'bt-topline', hidden: true });
   col.append(top, log);
   followEngine(() => col);   /* derived from board S36: the engine stopped: the line that says so, and starts it again, under the thread */

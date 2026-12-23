@@ -15,7 +15,6 @@ let provider: LiveProvider;
 let client: GatewayClient;
 let listCalls: number;
 
-/** a gateway that answers the calls the provider makes */
 function gateway(f: Record<string, unknown>): void {
   const id = f['id'];
   switch (f['method']) {
@@ -316,7 +315,6 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     conv.subscribe((e) => seen.push(e));
     await tick();
     host.event('message.start', SESSION);
-    /* the engine sends no tool.start for a blocked call: only the plugin's word */
     host.event('plugin.boopis.tool.refused', SESSION, { tool_call_id: 'c1', name: 'write_file', target: 'src/a.ts', reason: 'governed_role', message: 'Governed mode: `write_file` is not available to this session.' });
     host.event('message.complete', SESSION, { text: 'Written.', outcome: 'completed' });
     const steps = seen.flatMap((e) => (e.type === 'step-added' ? [e.step] : []));
@@ -382,7 +380,6 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     await tick();
     provider.sessions.send(SESSION, 'hi', META);
     await tick();
-    /* a line, not a reply (owner test 1, 20b): the innermost reason in one sentence */
     expect(seen.some((e) => e.type === 'turn-finished')).toBe(false);
     expect((seen.filter((e) => e.type === 'line' && e.line.kind === 'failed').map((e) => (e.type === 'line' && e.line.kind === 'failed' ? e.line.text : '')).join(' '))).toBe('Not sent. What went wrong is in Settings, General, Diagnostics.');
   });
@@ -478,13 +475,11 @@ describe('the live provider: the conversation stream, from recorded frames', () 
     };
     provider.sessions.send(created.id, 'start', META);
     await tick();
-    /* with no plugin loaded there is no Session tab session: nothing is created, and the message says why (fail closed) */
     expect(host.last('session.create')).toBeUndefined();
     expect(host.last('prompt.submit')).toBeUndefined();
   });
 
   describe('a new session and its toolsets', () => {
-    /* the plugin is loaded in this Hermes: its capability is announced, and its methods answer */
     beforeEach(async () => {
       localStorage.clear();   /* the last step picked is remembered for the next session: each test starts with none */
       host = new FakeHost();
@@ -518,7 +513,6 @@ describe('the live provider: the conversation stream, from recorded frames', () 
       await tick();
       expect(host.last('session.create')?.['params']).toEqual({ source: 'gui', cwd: '/work/proj', cwd_explicit: true, client: { name: 'boopis', version: '0.2.0' }, toolsets: ['boopis', 'boopis_blanks'] });
       expect(host.last('plugin.boopis.mode.set')?.['params']).toEqual({ session_id: 'local-new', mode: 'governed', careful: 'supervised', surface: 'session' });
-      /* the yolo check runs after the create and before every submit of a governed step */
       expect(order()).toEqual(['session.create', 'plugin.boopis.mode.set', 'config.get', 'config.get', 'prompt.submit']);
     });
 
@@ -587,11 +581,6 @@ describe('the live provider: the conversation stream, from recorded frames', () 
       expect(host.last('prompt.submit')).toBeUndefined();
     });
 
-    /* The race that lost a reply on a runner. The gateway announces a new session (`sessions.changed`) while the UI is still
-       setting its mode, and the plugin takes its time over that (it starts the session's mods worker). The list refresh
-       lands before the UI has bound the session, so the row carries the gateway's id; the shell opens a conversation for
-       every row, and `session.resume` made a second conversation that took over the gateway id: the events of the reply
-       went to it, and the one on screen never saw them. Frames as the real gateway sends them. */
     it('a list refresh between the creation and the binding of a session does not give its events to a second conversation', async () => {
       const id = created('supervised');
       let finishMode: () => void = () => undefined;
@@ -671,7 +660,6 @@ describe('the live provider: approvals', () => {
   it('an approval.request is a wait; deciding sends the canonical approval.respond and settles it', async () => {
     const seen: WaitsEvent[] = [];
     provider.waits.subscribe((e) => seen.push(e));
-    // the recording is of another session: bind it by resuming that id
     const other = (byType('approval.request')['params'] as { session_id: string }).session_id;
     host.autoReply = (f) => {
       if (f['method'] === 'session.resume') host.result(f['id'], { session_id: (f['params'] as { session_id: string }).session_id, message_count: 0, messages: [], info: {} });

@@ -1,6 +1,3 @@
-/* A started session on the kit (boards S20 and S23), driven as a person drives it: the thread draws the feed's turns as kit parts and
-   follows its events; a change waiting on its tool row is allowed by the hold and denied by Deny, Esc or by typing feedback; the
-   composer's line, its "+" and quick menus, Stop and the keys do their jobs. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { on } from '../../core/bus';
 import { setProvider } from '../../data';
@@ -43,7 +40,6 @@ const type = (t: string): void => { const c = q('.ss-composer .k7-composer__text
 const enter = (): void => { q('.ss-composer .k7-composer__text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); };
 beforeEach(() => {
   localStorage.clear();
-  /* jsdom has no layout: the zone that follows the composer's height observes nothing */
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe(): void { /* no layout */ } unobserve(): void { /* no layout */ } disconnect(): void { /* no layout */ } };
 });
 
@@ -101,8 +97,7 @@ describe('the thread', () => {
     boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }]);
     ev.emit({ type: 'turn-added', turn: agent({ paragraphs: [] }) });
     ev.emit({ type: 'turn-finished', turnId: 'a1', time: '7s', cost: '', stepCount: 0, paragraphs: [], stopped: true });
-    expect(parts()).toEqual(['stopped', 'foot']);
-    expect(q('[data-part="stopped"]').textContent).toBe('The reply was stopped.');
+    expect([parts(), q('[data-part="stopped"]').textContent]).toEqual([['stopped', 'foot'], 'The reply was stopped.']);
     ev.emit({ type: 'turn-added', turn: agent({ id: 'a2', paragraphs: [] }) });
     ev.emit({ type: 'turn-finished', turnId: 'a2', time: '7s', cost: '', stepCount: 0, paragraphs: [], stopped: true, failed: true });
     expect(root.querySelectorAll('[data-part="stopped"]')).toHaveLength(1);
@@ -124,7 +119,6 @@ describe('the thread', () => {
     expect([card.dataset['kit'], card.dataset['variant'], card.hasAttribute('data-open')]).toEqual(['ToolRow', 'bot', true]);
     expect(q('[data-part="tasks"] .k7-btool__head').textContent).toBe('Tasksstep 2 of 3');
     expect([...card.querySelectorAll<HTMLElement>('.k7-step')].map((x) => [x.textContent, x.dataset['state']])).toEqual([['Read the call sites', 'done'], ['Convert to cents', 'now'], ['Draft the PR', 'todo']]);
-    /* the reader folds it; a task done redraws it as it was left */
     q<HTMLButtonElement>('[data-part="tasks"] .k7-btool__head').click();
     todos.set([['read the call sites', 'done'], ['convert to cents', 'done'], ['draft the PR', 'doing']]);
     expect(q('[data-part="tasks"] .k7-btool__head').textContent).toBe('Tasksstep 3 of 3');
@@ -134,7 +128,6 @@ describe('the thread', () => {
     expect(q('[data-part="tasks"] .k7-btool__head').textContent).toBe('Tasks2 of 3 done');
     expect(q('[data-part="tasks"]').hasAttribute('data-open')).toBe(false);
     expect([...q('[data-part="tasks"]').querySelectorAll<HTMLElement>('.k7-step')].map((x) => x.dataset['state'])).toEqual(['done', 'done', 'todo']);
-    /* a session with no list draws no card */
     todos.set([]);
     boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent()], { details: { ...base.details, todos } });
     expect(root.querySelector('[data-part="tasks"]')).toBeNull();
@@ -147,7 +140,6 @@ describe('the thread', () => {
     expect(well.dataset['kind']).toBe('terminal');
     expect(q('[data-part="log"] .k7-well__pre').textContent).toBe('$ pnpm test dock\n ✓ geometry.test.ts (12)');
     expect(q('[data-part="log"] .k7-well__pre').getAttribute('aria-label')).toBe('Output');
-    /* it follows the log, and a session that printed nothing has no Well */
     output.set(['$ pnpm test dock', ' ✓ geometry.test.ts (12)', ' Tests  12 passed']);
     expect(q('[data-part="log"] .k7-well__pre').textContent).toContain('12 passed');
     output.set([]);
@@ -445,7 +437,6 @@ describe('the composer', () => {
     const menus = document.querySelectorAll<HTMLElement>('.k7-menu[data-floating]');   /* the add menu is still leaving the page: the list now open is the last */
     const rows = [...(menus[menus.length - 1] as HTMLElement).querySelectorAll<HTMLElement>('[data-kit~="OptionRow"]')];
     expect(rows[0]?.querySelector('.k7-orow__label')?.textContent).toBe('Automatic (Smart)');
-    /* its rows are board S19's: the name, and what it is on a second line, whole (the kit's option Menu) */
     expect((menus[menus.length - 1] as HTMLElement).dataset['variant']).toBe('options');
     expect(rows[0]?.querySelector('.k7-orow__meaning')?.textContent).toBe(SMART_DESC);
     expect(rows.filter((r) => r.getAttribute('aria-checked') === 'true').length).toBe(1);
@@ -459,7 +450,6 @@ describe('the composer', () => {
     const give = (name: string, via: string): void => { c.dispatchEvent(new CustomEvent('ui:files', { bubbles: true, detail: { files: [new File(['xy'], name)], via } })); };
     give('notes.md', 'drop'); give('shot.png', 'paste');
     expect([...t.querySelectorAll<HTMLElement>('[data-att]')].map((x) => [x.dataset['attKind'], x.textContent])).toEqual([['file', ''], ['image', '']]);
-    /* the caret is after the last chip's space: one step back, then Backspace takes the picture out as one unit */
     const pic = t.querySelectorAll<HTMLElement>('[data-att]')[1] as HTMLElement;
     const r = document.createRange(); r.setStartAfter(pic); r.collapse(true); getSelection()?.removeAllRanges(); getSelection()?.addRange(r);
     t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));

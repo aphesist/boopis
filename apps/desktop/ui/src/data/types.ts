@@ -372,8 +372,7 @@ export interface AgentTurn {
   children?: readonly ChildTask[] | undefined;
   /** why Smart picked this model, in a few words ("debugging"); absent when a person picked it or the engine's default answered */
   why?: string | undefined;
-  status: 'done' | 'running' | 'stopped';
-  failed?: boolean | undefined;
+  status: 'done' | 'running' | 'stopped'; failed?: boolean | undefined;
   /** a council turn: the members' answers and the combiner (`host/live/council.ts`); absent on every other turn */
   council?: CouncilTurn | undefined;
   /** when a running turn started (ms since the epoch): a redraw continues its clock from here (session-launch.md 2.2) */

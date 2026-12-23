@@ -4,7 +4,7 @@
 import type { CronJobRow, ProfileRow, ProfilesDescribeResult, SessionListRow } from '../../vendor/hermes-shared/gateway-contract.generated';
 import { OWN_SETTINGS, tierOf } from '../../data/bot-catalog';
 import { lookOf } from '@boopis/ui';
-import type { Bot, BotCapability, BotConfig, BotInfo, BotJob, BotSession, BotWorker } from '../../data/types';
+import type { ArchivedBot, Bot, BotCapability, BotConfig, BotInfo, BotJob, BotSession, BotWorker } from '../../data/types';
 import { whenLabel } from '../map';
 
 /** what an archived teammate's profile is called: this, then its name (the plugin's rule, `bots/homes.py`) */
@@ -39,6 +39,11 @@ export interface PluginBot {
 export const madeOutside = (p: PluginBot | undefined): boolean =>
   !!p && !p.problem && (p.record === null || !['look', 'settings', 'approvals'].some((k) => k in (p.record as Record<string, unknown>)));
 export const isArchived = (name: string, p: PluginBot | undefined): boolean => name.startsWith(ARCHIVE_PREFIX) || !!p?.archived;
+export function archivedFrom(r: ProfileRow, p: PluginBot | undefined, now: Date): ArchivedBot {
+  const at = p?.archived?.at ?? '', was = p?.archived?.name ?? r.name.replace(/^archived--/, ''), look = p?.record?.look;
+  const { shape, color } = lookOf({ name: was, shape: look?.shape, color: look?.color });
+  return { id: r.name, name: botName(r), was, at, when: at ? whenLabel(Date.parse(at) / 1000, now) : '', ...(look ? { look: { shape, color } } : {}) };
+}
 export const botName = (row: Pick<ProfileRow, 'name' | 'display_name'>): string => (row.display_name ?? '').trim() || row.name;
 
 /** `provider/model` as Hermes has it pinned; the model alone when Hermes names no provider; null when it names neither */

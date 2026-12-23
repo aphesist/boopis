@@ -64,7 +64,6 @@ interface Rec {
   cursor: number;
   loaded: boolean;
   working: string[];
-  /** what each member at work is doing (`member_activity`) */
   /** when each member last answered (ms): a stale "replying" from before it is not drawn */
   replied: Map<string, number>;
   activity: MemberActivity[];
@@ -78,7 +77,6 @@ interface Rec {
   done: Map<string, number>;
   continued: Map<string, number>;
   stopped: number;
-  /** when a turn was last seen running, and when the log last moved (ms) */
   aliveAt: number;
 }
 /** one row of `member_activity` as the app reads it: the status the room names (anything else is running), the round, when it started, the tool */

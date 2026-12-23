@@ -28,14 +28,12 @@ import { emitter, feed, store } from '../../data/store';
 import type { ArchivedBot, Bot, BotCatalog, BotDraft, BotInfo, BotJob, BotSession, Schedule, ThreadMessage } from '../../data/types';
 import type { CronManageResult, ModelOptionsResult, ProfileRow, ProfilesDescribeResult, SessionListRow } from '../../vendor/hermes-shared/gateway-contract.generated';
 import type { GatewayClient, GatewayEvent } from '../gateway';
-import { whenLabel } from '../map';
 import { isUnknownMethod } from './wire';
 import { createBotChat } from './bot-chat';
 import { botHistory, houseSession, LISTED } from './bot-history';
 import { keepDraft } from './rules';
 import type { RulesDeps } from './rules';
-import { lookOf } from '@boopis/ui';
-import { botFrom, botName, capabilitiesFrom, isArchived, jobFrom, modelLabel, ownSoul, sessionFrom, sortJobs, splitModel } from './map-bots';
+import { archivedFrom, botFrom, botName, capabilitiesFrom, isArchived, jobFrom, modelLabel, ownSoul, sessionFrom, sortJobs, splitModel } from './map-bots';
 import type { Known, PluginBot } from './map-bots';
 
 const log = logger('live-bots');
@@ -236,13 +234,7 @@ export function createLiveBots(deps: BotsDeps): LiveBots {
     if (appeared.length || half.length) void track((async () => { for (const id of appeared) await prepare(id, true); for (const id of half) await prepare(id, false); })());
     for (const id of gone) { recs.delete(id); chat.forget(id); events.emit({ type: 'bot-archived', id }); void closeLink(id); }
     const t = now();
-    archivedNow.set(mine.filter((r) => isArchived(r.name, ownRecords.get(r.name))).map((r): ArchivedBot => {
-      const p = ownRecords.get(r.name);
-      const at = p?.archived?.at ?? '';
-      const was = p?.archived?.name ?? r.name.replace(/^archived--/, ''), look = p?.record?.look;
-      const { shape, color } = lookOf({ name: was, shape: look?.shape, color: look?.color });
-      return { id: r.name, name: botName(r), was, at, when: at ? whenLabel(Date.parse(at) / 1000, t) : '', ...(look ? { look: { shape, color } } : {}) };
-    }).sort((a, b) => (b.at > a.at ? 1 : b.at < a.at ? -1 : 0)));   /* the newest first; an archive with no date goes last */
+    archivedNow.set(mine.filter((r) => isArchived(r.name, ownRecords.get(r.name))).map((r) => archivedFrom(r, ownRecords.get(r.name), t)).sort((a, b) => (b.at > a.at ? 1 : b.at < a.at ? -1 : 0)));   /* the newest first; an archive with no date goes last */
     rebuildSchedules();
   }
   /** a session row of the roster, for a teammate whose own link is not open (or not yet): the newest one Hermes names */

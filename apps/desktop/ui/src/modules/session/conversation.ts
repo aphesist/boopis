@@ -1,13 +1,3 @@
-/* The session view: a started session's conversation and its composer, on the v7 kit as the approved boards draw them (boards S20
-   and S23; docs/design/v7/boards: sessiontab.js `s2`, `s4`).
-
-   The thread is one column: the time, your messages as ink Bubbles at the end, and each of the agent's turns in the 30 gutter under
-   the answering model's mark: what it said (a Bubble), the work line (a Disclosure over its steps), the changes and commands that
-   wait on their tool rows (ToolRow with its answers), the changed files (FilesCard), the turn's foot (TurnFoot: its checkpoint and
-   Undo, the model, the time, the cost), what it asks you (AskCard), and while it runs the status line. Turns come
-   from the provider's conversation feed (a snapshot, then events); a turn is one stop for the keyboard (KEYMAP section 3.2:
-   data-hx-turn, roving tabindex, an accessible name). This file composes kit components and wires them; `turn.ts` says what each
-   one holds. */
 import { followZone, revealClear } from '../chat/follow-zone';
 import { followEnd } from '../chat/follow-end';
 import { belowPointer, NEWS } from '../chat/below';

@@ -1,72 +1,12 @@
-/* The live groups against a fake engine that keeps rooms and their logs the way `groups.*` answers (the shapes are the engine's:
-   `tui_gateway/methods_groups.py`, `gateway/hosted_rooms.py`). Every call is recorded, so the tests say which method did what. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Bot, GroupsEvent } from '../../data';
-import type { GatewayClient, GatewayEvent } from '../gateway';
+import type { GroupsEvent } from '../../data';
 import type { HeldMessage, RoomSendResult, RoomsBridge } from '../rooms-bridge';
 import { createLiveGroups } from './groups';
 import { ROUND_LIMIT_DEFAULT } from '../../data/mock-groups';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-const bot = (id: string, name = id): Bot => ({ id, name, role: '', shape: 'circle', color: '#fff', state: 'idle', attention: null, paused: false, activity: '', spent: '', last: null, ideas: [], cfg: { instructions: '', gov: 'governed', model: '', cap: '0.6', cron: '', channels: {}, approvals: {}, workspace: 'worktree' } });
-const BOTS = [bot('atlas'), bot('nina', 'Nina'), bot('kai')];
+import { BOTS, FakeEngine, open, room, tickAll } from '../../test/fake-rooms';
+import type { Json } from '../../test/fake-rooms';
 
-class FakeEngine {
-  context: Record<string, unknown> | null = null;
-  calls: { method: string; params: Json }[] = [];
-  rooms: Json[] = [];
-  logs: Record<string, Json[]> = {};
-  working = false;
-  activity: Json[] = [];
-  driver = true;
-  subs = new Set<(e: GatewayEvent) => void>();
-  private seq = 0;
-  push(room: string, kind: string, payload: Json, actor: Json = { kind: 'gateway', id: 'g' }): Json {
-    const e = { room_id: room, seq: ++this.seq, event_id: 'e' + this.seq, kind, actor, payload, created_at: 1763546400 + this.seq };
-    (this.logs[room] ??= []).push(e);
-    return e;
-  }
-  client = {
-    request: (m: string, p: Json) => this.call(m, p),
-    requestRaw: (m: string, p: Json) => this.call(m, p),
-    onEvent: (fn: (e: GatewayEvent) => void) => { this.subs.add(fn); return () => this.subs.delete(fn); },
-    onState: () => () => undefined
-  } as unknown as GatewayClient;
-  async call(method: string, p: Json): Promise<unknown> {
-    this.calls.push({ method, params: p });
-    switch (method) {
-      case 'groups.capabilities': return { driver: this.driver };
-      case 'groups.list': return { rooms: this.rooms, next_offset: null };
-      case 'groups.create': {
-        const room = { room_id: p['room_id'], name: p['name'], members: p['members'], authority_gateway_id: 'g', authority_epoch: 1, revision: 1, created_at: 1, updated_at: 1 };
-        this.rooms.push(room);
-        return { room };
-      }
-      case 'groups.rename': { const r = this.rooms.find((x) => x['room_id'] === p['room_id']) as Json; r['name'] = p['name']; r['revision']++; return { room: r }; }
-      case 'groups.send': return { event: this.push(p['room_id'], 'message.user', p['payload'], { kind: 'user', id: 'u' }), accepted: true };
-      case 'groups.log': {
-        const all = (this.logs[p['room_id']] ?? []).filter((e) => e['seq'] > p['since_seq']);
-        return { events: all, cursor: all.at(-1)?.['seq'] ?? p['since_seq'], latest_seq: all.at(-1)?.['seq'] ?? 0, has_more: false, authority: { gateway_id: 'g', epoch: 1 } };
-      }
-      case 'groups.state': return { room: this.rooms.find((x) => x['room_id'] === p['room_id']), driver_status: { working: this.working, member_activity: this.activity }, ...(this.context ? { context: this.context } : {}) };
-      case 'groups.stop': case 'groups.continue': return { cancelled: 1 };
-      default: throw new Error('unknown method ' + method);
-    }
-  }
-  emit(ev: GatewayEvent): void { for (const f of this.subs) f(ev); }
-}
-const room = (id: string, name: string, profiles: string[]): Json => ({ room_id: id, name, members: profiles.map((x) => ({ member_id: x, profile: x, handle: x, display_name: x === 'nina' ? 'Nina' : x })), authority_gateway_id: 'g', authority_epoch: 1, revision: 1, created_at: 1, updated_at: 1 });
-const tickAll = async (): Promise<void> => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
-
-async function open(setup?: (e: FakeEngine) => void, bridge?: RoomsBridge) {
-  const e = new FakeEngine();
-  setup?.(e);
-  const g = createLiveGroups({ client: e.client, bots: () => BOTS, now: () => new Date('2026-11-19T10:00:00Z'), pollMs: null, ...(bridge ? { bridge } : {}) });
-  const events: GroupsEvent[] = [];
-  g.source.subscribe((x) => events.push(x));
-  await g.ready; await g.settled();
-  return { e, g, events };
-}
 beforeEach(() => { localStorage.clear(); });
 
 describe('a group is an engine room of local profiles', () => {
@@ -124,7 +64,6 @@ describe('talking to a group', () => {
       e.working = true; e.activity = [{ member_id: 'atlas', status: 'running' }, { member_id: 'nina', status: 'queued' }];
       e.push('r1', 'message.member', { member_id: 'atlas', text: 'Eleven commits.' }, { kind: 'member', id: 'atlas', profile: 'atlas' });
       await vi.advanceTimersByTimeAsync(1300);
-      /* atlas answered: the engine's state still lists it from before its answer, and it is no longer replying (QA D18) */
       expect(g.source.snapshot().groups[0]!.working).toEqual(['nina']);
       e.working = false; e.activity = [];
       e.push('r1', 'message.member', { member_id: 'nina', text: 'Staging is green.' }, { kind: 'member', id: 'nina', profile: 'nina' });
@@ -212,7 +151,6 @@ describe('talking to a group', () => {
     const { e, g, events } = await open((x) => { x.rooms.push(room('r1', 'crew', ['atlas', 'nina'])); });
     await g.source.open('r1');
     events.length = 0;
-    // the island's `groups.send` is the app's: the engine appends a message.user and tells every window the room moved
     e.push('r1', 'message.user', { thread_id: 'main', text: 'status?' }, { kind: 'user', id: 'u' });
     e.working = true; e.activity = [{ member_id: 'atlas', status: 'running' }];
     e.emit({ type: 'groups.changed', payload: { room_ids: ['r1'] } });
@@ -245,22 +183,15 @@ describe('talking to a group', () => {
   });
 });
 
-/* A newer message in a room ends the running Discussion: the engine drops a working member's answer (`turn.cancelled`,
-   `superseded_by_newer_user_event`). It has no queue, steer or interjection for a room, so boopis holds a message written
-   meanwhile and sends it when the Discussion is over. The hold is the host's (`rooms/hold.rs`, tested there: when to hold, when
-   to send, in order, idempotent, kept across restarts), one for this window, the command line and the local API. These tests
-   say that the window goes through it and shows what it holds; `FakeHold` stands in for the host here and only here. */
 describe('a message written while the members are working', () => {
   const sends = (e: FakeEngine): Json[] => e.calls.filter((c) => c.method === 'groups.send').map((c) => c.params);
   const crew = (e: FakeEngine): void => { e.rooms.push(room('r1', 'crew', ['atlas', 'nina'])); };
-  /** a Discussion in the log, the members still at it */
   const running = (e: FakeEngine, closed = false): Json => {
     const u = e.push('r1', 'message.user', { thread_id: 'main', text: 'review the diff' }, { kind: 'user', id: 'u' });
     e.working = !closed; e.activity = closed ? [] : [{ member_id: 'atlas', status: 'running' }];
     if (closed) e.push('r1', 'room.activity', { status: 'settled', discussion_event_id: u['event_id'], thread_id: 'main' });
     return u;
   };
-  /** the host's hold, scripted: it holds while the engine says a member works, sends through the engine otherwise */
   class FakeHold {
     kept: HeldMessage[] = [];
     calls: string[] = [];
@@ -294,7 +225,6 @@ describe('a message written while the members are working', () => {
     }
     held(roomId: string): Promise<HeldMessage[]> { void roomId; return Promise.resolve([...this.kept]); }
     onHeld(fn: (roomId: string, held: HeldMessage[]) => void): Promise<() => void> { this.listeners.push(fn); return Promise.resolve(() => undefined); }
-    /** the host sent the oldest held message (its pump), or the command line held one: it says so */
     tell(held: HeldMessage[]): void { this.kept = held; for (const f of this.listeners) f('r1', [...held]); }
   }
   const withHold = async (setup: (e: FakeEngine) => void) => {

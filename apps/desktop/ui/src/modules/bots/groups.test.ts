@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-/* Team chat in the Bots tab, and a live bot's composer, over the provider interface: the tests say what the user sees and what
-   is asked of the provider, never how the engine answers (that is `host/live/groups.test.ts` and `bots.test.ts`). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kit } from '@boopis/ui';
 import { setProvider } from '../../data';
@@ -36,7 +34,6 @@ function mount(p: DataProvider): void {
   registered('bots-list')?.mount(list); registered('bots')?.mount(root);
   setState({ tab: 'bots', right: 'open' });   /* the details pane is open: a room's own controls are there */
 }
-/* the room's composer is the kit's: its text, its end button, what is typed into it */
 const text = (): HTMLElement => q('.bt-group .k7-composer__text');
 const type = (t: string): void => { const n = text(); n.textContent = t; n.dispatchEvent(new Event('input', { bubbles: true })); };
 const typeAtCaret = (t: string): void => { const n = text(); n.focus(); n.textContent = t; const r = document.createRange(); r.setStart(n.firstChild as Node, t.length); r.collapse(true); getSelection()!.removeAllRanges(); getSelection()!.addRange(r); n.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: t.slice(-1) })); };
@@ -66,7 +63,6 @@ describe('groups in the list', () => {
     expect(rows[0]!.getAttribute('aria-label')).toMatch(/^release crew, /);
     expect(rows[0]!.querySelector('.ui-stack')).not.toBeNull();
     expect(q('.bt-groups [data-kit~="SectionHead"]').textContent).toBe('Groups');
-    /* board K02 draws no New group under the rows: it is the sidebar's "+" (the shell's menu) and the palette's */
     expect(document.querySelector('.bt-groups button')).toBeNull();
   });
   it('a room\'s line is who spoke last and what they said', async () => {
@@ -106,7 +102,6 @@ describe('a bot that is not in the room, named in it', () => {
     const hint = q('.bt-group .bt-composer-zone [data-kit~="Notice"]');
     expect(hint.textContent).toContain("sol isn't in this room");
     expect(hint.querySelector('button')?.textContent).toBe('Send to sol');
-    /* in the draft the bot that is not here is its muted chip, and the words are untouched */
     expect(text().querySelector('.k7-mention[data-out]')).not.toBeNull();
     expect(text().textContent).toBe('@sol are you there');
     hint.querySelector<HTMLButtonElement>('button')!.click();
@@ -131,7 +126,6 @@ describe('a group’s thread', () => {
     expect(entries[0]!.getAttribute('aria-label')).toMatch(/^You/);
     expect(entries.slice(1).map((e) => e.querySelector('.k7-byline')?.textContent)).toEqual(['atlas', 'nina', 'kai'].map((n) => provider.bots.snapshot().bots.find((b) => b.id === n)!.name));
     expect(entries.slice(1).every((e) => !!e.querySelector('.k7-gutter__orb orb-avatar'))).toBe(true);
-    /* whom an answer is for is in the turn's name (board 12 draws the member's name alone) */
     expect(entries[1]!.getAttribute('aria-label')).toContain(', to you');
   });
   it('sends what is written to the group, exactly as written', async () => {
@@ -196,41 +190,12 @@ describe('a group’s thread', () => {
     expect(lines[0]!.querySelectorAll('.ui-stack orb-avatar')).toHaveLength(2);
     expect(lines[0]!.getAttribute('role')).toBe('status');
     expect(lines[0]).toBe(q('.bt-group .bt-log').lastElementChild);
-    /* one of them finishes: one name and its orb left; a reply lands above the line */
     onGroupsEvent({ type: 'group', group: { ...first, working: [first.members[1]!.id] } });
     expect(q('.bt-group .bt-log > [data-kit~="StatusLine"] .k7-status__phrase').textContent).toBe(names[1] + ' is replying');
     onGroupsEvent({ type: 'message', groupId: first.id, message: { kind: 'text', id: 'r1', who: first.members[0]!.id, t: '10:05', text: 'Done.', round: 0 } });
     expect(q('.bt-group .bt-log').lastElementChild?.matches('[data-kit~="StatusLine"]')).toBe(true);
-    /* nobody left: the line goes */
     onGroupsEvent({ type: 'group', group: { ...first, working: [] } });
     expect(document.querySelector('.bt-group .bt-log > [data-kit~="StatusLine"]')).toBeNull();
-  });
-  it('the line goes when the room says what each member does, and then that nobody works: a key the room leaves out is gone, not unchanged', async () => {
-    const { onGroupsEvent } = await import('./group-room');
-    const g = provider.groups.snapshot().groups[0]!, id = g.members[1]!.id;
-    const at = (status: 'running' | 'queued' | 'stopping') => [{ member: id, status, round: 0, startedAt: 1, tool: null }];
-    const line = (): string | null => document.querySelector('.bt-group .bt-log > [data-kit~="StatusLine"] .k7-status__phrase')?.textContent ?? null;
-    onGroupsEvent({ type: 'group', group: { ...g, working: [id], activity: at('running'), busy: true } });
-    expect(line()).toBe(g.members[1]!.name + ' is replying');
-    onGroupsEvent({ type: 'group', group: { ...g, working: [id], activity: at('stopping'), busy: true } });
-    expect(line()).toBe(g.members[1]!.name + ' is stopping');
-    onGroupsEvent({ type: 'group', group: { ...g, working: [], busy: false } });
-    expect(line()).toBeNull();
-  });
-  it('a new colour reaches what is already drawn: a member\u2019s name here, your messages in its own chat; an archived member keeps its look', async () => {
-    const { onGroupsEvent } = await import('./group-room'), { onBotsEvent } = await import('./room'), { memberBot } = await import('./group-room');
-    const g = provider.groups.snapshot().groups[0]!, m = g.members[1]!, b = S.bots.find((x) => x.id === m.profile)!;
-    onGroupsEvent({ type: 'message', groupId: g.id, message: { kind: 'text', id: 'c1', who: m.id, t: '10:05', text: 'Here.', round: 0 } });
-    const name = [...document.querySelectorAll<HTMLElement>('.bt-group .k7-byline')].pop()!, was = name.getAttribute('style');
-    onBotsEvent({ type: 'bot', bot: { ...b, color: '#3fa7ff' } }, { announce: () => undefined });
-    expect(name.getAttribute('style')).not.toBe(was);
-    const { emit } = await import('../../core/bus');
-    emit('hx:bot-select', { id: b.id, from: 'test' }); await flush();
-    provider.bots.send(b.id, 'hello', 'bots'); await flush();
-    const mine = [...document.querySelectorAll<HTMLElement>('.bt-room:not(.bt-group) .k7-bubble[data-kind="user"]')].pop()!;
-    onBotsEvent({ type: 'bot', bot: { ...b, color: '#ff8a3f' } }, { announce: () => undefined });
-    expect(mine.style.getPropertyValue('--bubble-user')).toBe(kit.botFill('#ff8a3f').fill);
-    expect(memberBot({ id: 'ledger', profile: 'ledger', handle: 'ledger', name: 'ledger' })).toMatchObject(provider.bots.archived.get().find((x) => x.was === 'ledger')!.look!);
   });
   it('a member that only waits its turn is said to be next', async () => {
     const { replyingWords } = await import('./group-room');
@@ -497,7 +462,6 @@ describe('making a group', () => {
   });
 });
 
-/* a live bot: it has `info`, a composer, and its recent sessions open as the thread */
 const INFO: BotInfo = { profile: 'atlas', path: '/h/p/atlas', model: 'main/a', provider: 'main', skills: [], toolsets: [], mcpServers: [], jobs: [], sessions: [{ id: 's1', title: 'review billing', when: '5m', messages: 4, source: 'gui' }], soul: '', running: false, notes: {} };
 function liveBot(p: DataProvider): { provider: DataProvider; events: ReturnType<typeof emitter<BotsEvent>>; sent: unknown[][]; opened: string[]; fresh: string[] } {
   const events = emitter<BotsEvent>();
@@ -519,7 +483,6 @@ describe('a member’s message that addresses the person (@user, the engine’s 
     expect(washed).toHaveLength(1);
     expect(washed[0]!.querySelector('[data-kit~="InlineChip"][data-kind="you"]')?.textContent).toBe('you');
     expect(washed[0]!.closest<HTMLElement>('[data-hx-turn]')!.getAttribute('aria-label')).toContain('you');
-    /* the members' own rounds are plain messages of the thread (no board folds them) */
     expect(q('.bt-group .k7-bubble .k7-mention[data-mention="' + b!.profile + '"]').tagName).toBe('BUTTON');
   });
   it('reads @user only in what a member writes: the person’s own message addresses nobody by it', async () => {

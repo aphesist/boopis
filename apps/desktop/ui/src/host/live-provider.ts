@@ -458,8 +458,6 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         const outcome = typeof p['outcome'] === 'string' ? p['outcome'] : 'completed';
         if (!c.running) startTurn(c);
         const usage = p['usage'] as { model?: unknown } | undefined;
-        /* a turn that failed (the provider down after the engine's retries, QA B2): the engine's own sentence is not the answer;
-           the turn ends with what it said before, and a line says it failed in one sentence, with Retry */
         const failed = p['status'] === 'error';
         const raw = typeof p['error'] === 'string' && p['error'] ? p['error'] : typeof p['failure_reason'] === 'string' ? p['failure_reason'] : text ?? '';
         /* the engine says how the turn ended in `status` (complete, interrupted, error); `outcome` is an older field */

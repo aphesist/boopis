@@ -1,6 +1,3 @@
-/* The live bots against a fake Hermes that keeps profiles, cron jobs and the plugin's records the way Hermes and the plugin
-   answer (the real ones are checked end to end by tests/e2e/test_bots_e2e.py). Every call is recorded, so the tests can say
-   which Hermes method did what, and that nothing else was touched. */
 import { describe, expect, it } from 'vitest';
 import type { BotsEvent } from '../../data';
 import type { GatewayClient, GatewayEvent } from '../gateway';
@@ -29,7 +26,6 @@ class FakeLink {
   onState(fn: (s: { phase: string; reconnected?: boolean }) => void): () => void { this.states.add(fn); return () => { this.states.delete(fn); }; }
   close(): Promise<void> { this.closed = true; return Promise.resolve(); }
   emit(ev: GatewayEvent): void { for (const f of this.subs) f(ev); }
-  /** the link came back after a loss (the engine restarted) */
   reconnect(): void { for (const f of this.states) f({ phase: 'ready', reconnected: true }); }
 }
 
@@ -47,13 +43,9 @@ class FakeHermes {
   own: Record<string, Json> = { atlas: { look: { shape: 'triangle', color: '#f23b5a', eyes: 'pill' }, settings: { gov: 'ungoverned' } } };
   archived: Record<string, Json> = {};
   failProfilesList = false;
-  /** a create that answers only after this */
   createGate: Promise<void> | null = null;
-  /** a delete that waits for this before it removes the profile */
   deleteGate: Promise<void> | null = null;
-  /** the plugin's read answers nothing, or reports a store it could not read */
   failOwn = false;
-  /** the hand-off skill: the host gives it when it prepares a bot (`bots::prepare`), so the UI never asks for it */
   guided: string[] = [];
   problems: Record<string, string> = {};
   failLink = false;
@@ -61,7 +53,6 @@ class FakeHermes {
   links = new Map<string, FakeLink>();
   linkOpens: string[] = [];
 
-  /** providers that come later (a key saved after the app read the list) */
   extraProviders: Json[] = [];
   linkTo = (profile: string): Promise<GatewayClient> => {
     this.linkOpens.push(profile);
@@ -80,7 +71,6 @@ class FakeHermes {
         this.describes[p['name']] = { name: p['name'], description: p['description'], soul: p['soul'] ?? '', model: { provider: p['provider'] ?? '', default: p['model'] ?? '' }, skills: [], toolsets: [] };
         this.jobs[p['name']] = [];
         const made = { ok: true, name: p['name'], path: HOME + '/profiles/' + p['name'], model_set: !!p['model'], mirrored: {}, warnings: [] };
-        /* the profile is on disk and the roster sees it before the call answers */
         return this.createGate ? this.createGate.then(() => made) : made;
       }
       case 'profiles.configure': {
@@ -117,7 +107,6 @@ class FakeHermes {
       case 'plugin.boopis.bots.delete': {
         if (p['confirm'] !== p['name']) throw new Error('hx.bots.refused');
         const done = (): Json => { this.profiles = this.profiles.filter((x) => x['name'] !== p['name']); return { deleted: p['name'] }; };
-        /* the real delete takes seconds: the profile is there until it ends */
         return this.deleteGate ? this.deleteGate.then(done) : done();
       }
       default: throw new Error('unknown method ' + method);
@@ -160,8 +149,6 @@ async function open(h = new FakeHermes(), bridge: BotsBridge | null = null): Pro
 }
 const botOf = (b: LiveBots, id: string) => b.source.snapshot().bots.find((x) => x.id === id);
 
-/** The host's model command as the app sees it (`bots_set_model`, whose check, write and read-back are the host's own tests'):
-    by default it ends on the pick, as the engine writes it; `answer` scripts a refusal (a HostError's code and sentence). */
 function modelHost(h: FakeHermes, answer: (name: string, provider: string, model: string, confirm: boolean) => { code: string; message: string } | null = () => null) {
   const calls: string[] = [];
   const bridge: BotsBridge = {
@@ -314,7 +301,6 @@ describe('making a bot is Hermes’s profiles.create, then the look in boopis’
     events.length = 0;
     const made = await bots.source.admin!.create({ name: 'kai', role: 'docs and changelog', shape: 'drop', color: '#4fc9a8', instructions: 'You write docs.' }, { model: 'nous/hermes-4' });
     const call = h.main.calls.find((c) => c.method === 'profiles.create')!;
-    // made on the main profile's model; its own is set once its home has its provider's plugin, and read back by the host
     expect(call.params).toEqual({ name: 'kai', description: 'docs and changelog', no_alias: true, soul: 'You write docs.\n' });
     expect(host.calls).toEqual(['prepare kai fresh', 'setModel kai nous/hermes-4']);
     expect(h.own['kai']).toMatchObject({ look: { shape: 'drop', color: '#4fc9a8' }, settings: { gov: 'ungoverned' } });   // governance is opt-in (ADR-0042)
