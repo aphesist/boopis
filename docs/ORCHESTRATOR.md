@@ -758,3 +758,16 @@ repository at the pinned tag and at its main branch, the subscription plugin at 
   floor at Opus 5.5 (recommended); (D4) whether the newer plugin may run `claude update` on his users' machines
   (recommended: off, offered on the card). Nine checks need a real account on his machine.
 
+### Owner decisions given in this session (verbatim, dated)
+
+- **23 December, on the four model questions** (asked as: 1, should the API-key default move to Opus 5.6, which needs
+  30-day data retention, with 5.5 as the way out for zero-retention accounts; 2, may Sonnet 5.6 run governed work;
+  3, keep the floor at Opus 5.5; 4, may the newer engine plugin run `claude update` on users' machines by itself):
+  "1 - yes / 2 - no / 3 - sure / 4 - no, if not updated fall back to the 5.5 version".
+  So: the API-key default becomes Opus 5.6; Sonnet 5.6 does not run governed work; the frontier floor stays at Opus
+  5.5; boopis never lets the plugin update a person's Claude Code, and a Claude Code too old for 5.6 runs the 5.5
+  model (said to the person on the Claude card, with the update offered there).
+  The lead's timing for the first: with the engine update, because on engine v0.23.2 a 5.6 model makes each title
+  generation cost one rejected request first (the audit's E1) and the engine's static list does not offer 5.6 (E5).
+  The vendored contraprova constant is not edited here; the default becomes boopis's own data.
+
