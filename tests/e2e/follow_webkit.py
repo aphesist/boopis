@@ -89,9 +89,12 @@ def unread(page: Page) -> list[tuple[str, bool, object]]:
     page.run(OPEN["room"])
     time.sleep(1)
     opened = page.run("return window.__follow.line()")
-    page.run("window.__follow.jump('room')")
-    time.sleep(0.5)
-    end = page.run("return window.__follow.line()")
+    end = opened
+    for _ in range(2):
+        if end["jump"]:
+            page.run("window.__follow.jump('room')")
+            time.sleep(0.5)
+            end = page.run("return window.__follow.line()")
     return [
         (
             "room: with unread messages it opens with the NEW line near its top",
