@@ -3,8 +3,7 @@
 //! The engine sends every tool schema of a session's toolsets with every request, so each toolset a bot does not use is paid
 //! for on every fresh prompt. boopis switches the toolsets `apps/shared/data/bot-toolsets.json` names on and off once per bot:
 //! when it makes the bot, and once for every bot made before (`<root>/boopis/bot-toolsets.json` remembers which), so a toolset
-//! the owner switches on later stays on. The change goes through the plugin's `bots.toolsets` (or is what that saved
-//! for the same question, `toolsets_given`): the engine's own `tools enable|disable`, the same for the bot's chats and kanban workers (platform `cli`)
+//! the owner switches on later stays on. The change goes through the plugin's `bots.toolsets`: the engine's own `tools enable|disable`, the same for the bot's chats and kanban workers (platform `cli`)
 //! and its group-room turns (`api_server`). Toolsets are fixed when a session is created, so a change applies from the bot's
 //! next new session.
 //!
@@ -18,8 +17,9 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use super::{Ask, Engine, Prepared, done_problem};
 use crate::error::{Error, Result};
 
 /// The defaults, compiled in.
@@ -201,6 +201,39 @@ pub fn on_boards(
         }
     }
     out
+}
+
+pub(super) async fn give_toolsets(
+    engine: &dyn Engine,
+    root: &Path,
+    name: &str,
+    ask: Ask,
+    done: &mut Prepared,
+) {
+    let defaults = defaults();
+    let kanban = ask.on_board == Some(true) && !ask.kanban_given;
+    let (on, mut off) = switch(defaults, ask.toolsets_first, kanban);
+    if ask.on_board.is_none() {
+        // whether it is on a board is not known: its kanban is left as it is
+        off.retain(|t| !defaults.on_a_board.contains(t));
+    }
+    if on.is_empty() && off.is_empty() {
+        done.toolsets_given = ask.toolsets_first;
+        return;
+    }
+    let params = json!({"name": name, "on": on, "off": off});
+    match engine
+        .call(root, "plugin.boopis.bots.toolsets", params)
+        .await
+    {
+        Ok(_) => {
+            done.toolsets_given = ask.toolsets_first;
+            done.kanban_given = kanban;
+            done.toolsets_on = on;
+            done.toolsets_off = off;
+        }
+        Err(e) => done.problems.push(done_problem("its toolsets", &e)),
+    }
 }
 
 #[cfg(test)]

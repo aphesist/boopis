@@ -44,7 +44,6 @@ pub mod soul;
 #[cfg(test)]
 mod tests;
 pub mod toolsets;
-mod toolsets_given;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -100,14 +99,6 @@ pub trait Engine: Send + Sync {
             said.push(self.config_set(home, key, &as_text(value)).await);
         }
         said
-    }
-    /// Which engine this is, exactly; `None` when that is not known.
-    fn code(&self) -> Option<String> {
-        None
-    }
-    /// Set every value in one request to the running engine; `false` when not all of them are in.
-    async fn write_together(&self, _home: &Path, _writes: &[(String, Value)]) -> bool {
-        false
     }
     /// Remove one value (`hermes config unset`).
     async fn config_unset(&self, home: &Path, key: &str) -> Result<()>;
@@ -794,7 +785,7 @@ pub async fn prepare(
             .push(done_problem("the skill for handing work over", &e)),
     }
     // 6. its toolsets
-    toolsets_given::give_toolsets(engine, &layout.root, &home, name, ask, &mut done).await;
+    toolsets::give_toolsets(engine, &layout.root, name, ask, &mut done).await;
     done.soul_missing = soul::check(&home);
     Ok(done)
 }
