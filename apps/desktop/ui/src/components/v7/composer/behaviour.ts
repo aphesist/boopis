@@ -2,7 +2,8 @@
 import { icon } from '../../icons';
 import { emit } from '../events';
 import { VOICE_SETUP } from './composer';
-import { caretTo, composerForget, composerRemember, wireComposerEditing } from './editing';
+import { caretTo } from './caret';
+import { composerForget, composerRemember, wireComposerEditing } from './editing';
 
 /** Composer (12.2). Enter sends (queues while it runs, S06 B), ctrl Enter steers, Shift Enter is a new line; the end button is voice
     with no text, send with text, stop while it runs. It fires, each cancelable where an action follows:

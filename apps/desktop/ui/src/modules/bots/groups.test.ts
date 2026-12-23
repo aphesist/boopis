@@ -171,8 +171,7 @@ describe('a group’s thread', () => {
     const item = q('.bt-group .k7-composer__line [data-line="members"]');
     expect(item.textContent).toBe('3 members');
     item.click();
-    expect(text().textContent).toBe('@');
-    expect(document.querySelector('.k7-menu[data-floating] .k7-menu__head')?.textContent).toBe('Members');
+    expect([text().textContent, document.querySelector('.k7-menu[data-floating] .k7-menu__head')?.textContent]).toEqual(['@', 'Members']);
   });
   it('says a draft’s "@kai." names nobody, and leaves it as text', async () => {
     const g = provider.groups.snapshot().groups[0]!, h = g.members[0]!.handle;
@@ -323,12 +322,11 @@ describe('the room\'s details (the title pill opens them): what the room itself 
 
 describe('a message written while the members are working', () => {
   const first = (): Group => provider.groups.snapshot().groups[0]!;
-  const busyWith = async (queued: readonly { id: string; text: string; t: string }[] = []): Promise<void> => {
+  const busyWith = async (queued: readonly { id: string; text: string; t: string }[] = [], busy = true): Promise<void> => {
     const { onGroupsEvent } = await import('./group-room');
-    const g = first();
-    const working = [g.members[0]!.id];
-    Object.assign(S.groups[0]!, { working, busy: true, queued });
-    onGroupsEvent({ type: 'group', group: { ...g, working, busy: true, queued } });
+    const g = first(), working = busy ? [g.members[0]!.id] : [];
+    Object.assign(S.groups[0]!, { working, busy, queued });
+    onGroupsEvent({ type: 'group', group: { ...g, working, busy, queued } });
   };
   const held = (): HTMLElement => q('.bt-group .bt-composer-zone [data-kit~="Queue"]');
   beforeEach(() => { mount(withGroups()); openRoom(); });
@@ -338,19 +336,10 @@ describe('a message written while the members are working', () => {
     await busyWith();
     expect(document.querySelector('.bt-group .k7-composer')?.hasAttribute('data-running')).toBe(true);
     expect(stopButton().getAttribute('aria-label')).toBe('Stop');
-    type('and the changelog?');
-    expect(endButton().getAttribute('aria-label')).toBe('Queue');
-    const here = text();
-    here.focus();
-    const { onGroupsEvent } = await import('./group-room');
-    Object.assign(S.groups[0]!, { working: [], busy: false });
-    onGroupsEvent({ type: 'group', group: { ...first(), working: [], busy: false } });
-    expect(text()).toBe(here);
-    expect(document.activeElement).toBe(here);
-    await Promise.resolve();
-    expect(endButton().getAttribute('aria-label')).toBe('Send');
-    await busyWith();
-    type('');
+    type('and the changelog?'); expect(endButton().getAttribute('aria-label')).toBe('Queue');
+    const here = text(); here.focus(); await busyWith([], false); await Promise.resolve();
+    expect([text() === here, document.activeElement === here, endButton().getAttribute('aria-label')]).toEqual([true, true, 'Send']);
+    await busyWith(); type('');
     expect(endButton().getAttribute('aria-label')).toBe('Talk needs a voice model');   /* the voice circle again: no voice model is set up in the mock */
   });
   it('keeps what was typed when the room starts or stops working under it', async () => {

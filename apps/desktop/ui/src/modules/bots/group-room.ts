@@ -421,13 +421,11 @@ function buildComposer(slot: HTMLElement): void {
     const line = lineOf(g);
     /* a room that routes through a lead says who answers first (the engine's rule; the "@" list's foot says what a name does) */
     const lead = g.lead ? g.members.find((m) => m.id === g.lead) : undefined;
-    const hadFocus = slot.contains(document.activeElement);
-    slot.replaceChildren(kit.composer({ kind: 'room', placeholder: 'Message ' + g.name, label: 'Message ' + g.name, running: g.busy, line, voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(lead ? { hint: lead.name + ' answers first' } : {}), ...(keep ? { text: keep } : {}) }));
+    const hadFocus = slot.contains(document.activeElement); slot.replaceChildren(kit.composer({ kind: 'room', placeholder: 'Message ' + g.name, label: 'Message ' + g.name, running: g.busy, line, voiceSetup: voiceNeedsSetup(), micOff: micUnavailable(), ...(lead ? { hint: lead.name + ' answers first' } : {}), ...(keep ? { text: keep } : {}) }));
     tools.drawn();
     gid = g.id; running = g.busy; sig = JSON.stringify(line) + (lead?.name ?? '');
     text().setAttribute('data-hx-focus', 'composer');
-    if (keep) text().dispatchEvent(new Event('input', { bubbles: true }));
-    if (hadFocus) text().focus();
+    if (keep) text().dispatchEvent(new Event('input', { bubbles: true })); if (hadFocus) text().focus();
   };
   const api: RoomComposer = {
     get value() { return slot.firstElementChild ? (text().textContent ?? '') : ''; },

@@ -17,59 +17,12 @@
             in the placeholder; listening; the words arriving in the text; an error, which switches the mic off. In a build with
             no dictation (`data-mic-off`) a press, a hold or alt+V starts nothing and `ui:dictate-unavailable` says so. */
 import { wireListening } from './listening';
+import { caretUnits, isChip, keepCaret, placeCaret, TEXT } from './caret';
 import { isMac } from '../../../core/dom';
 import { emit } from '../events';
 import { announce } from '../../announce';
 
-const TEXT = '.k7-composer__text';
 const textOf = (c: HTMLElement): HTMLElement | null => (c.matches(TEXT) ? c : c.querySelector<HTMLElement>(TEXT));
-/** a chip of the text: one unit, not typed into */
-const isChip = (n: Node | null | undefined): n is HTMLElement => !!n && n.nodeType === 1 && (n as HTMLElement).getAttribute('contenteditable') === 'false';
-
-/* ───────── the caret, in units: a typed character is one, a chip is one ───────── */
-/** how many units of `t` stand before the caret, or -1 when the caret is elsewhere */
-function caretUnits(t: HTMLElement): number {
-  const sel = typeof getSelection === 'function' ? getSelection() : null, at = sel && sel.rangeCount ? sel.anchorNode : null;
-  if (!sel || !at || !t.contains(at)) return -1;
-  const off = sel.anchorOffset;
-  let units = 0, done = false;
-  const walk = (p: Node): void => {
-    if (p.nodeType === 3) { if (p === at) { units += off; done = true; } else units += (p.textContent ?? '').length; return; }
-    if (isChip(p)) { units += 1; if (p.contains(at)) done = true; return; }
-    const kids = p.childNodes;
-    for (let i = 0; i < kids.length && !done; i++) { if (p === at && i === off) { done = true; return; } walk(kids[i] as Node); }
-    if (p === at) done = true;
-  };
-  walk(t);
-  return units;
-}
-/** the caret after `units` units of `t` (past the end: at the end) */
-function placeCaret(t: HTMLElement, units: number): void {
-  const sel = typeof getSelection === 'function' ? getSelection() : null;
-  if (!sel) return;
-  const r = document.createRange();
-  let left = Math.max(0, units), set = false;
-  const walk = (p: Node): void => {
-    for (const k of [...p.childNodes]) {
-      if (set) return;
-      if (k.nodeType === 3) { const len = (k.textContent ?? '').length; if (left <= len) { r.setStart(k, left); set = true; } else left -= len; }
-      else if (isChip(k)) { if (left === 0) { r.setStartBefore(k); set = true; } else if (--left === 0 && k.nextSibling?.nodeType !== 3) { r.setStartAfter(k); set = true; } }
-      else walk(k);
-    }
-  };
-  walk(t);
-  if (set) r.collapse(true); else { r.selectNodeContents(t); r.collapse(false); }
-  sel.removeAllRanges(); sel.addRange(r);
-}
-export function caretTo(t: HTMLElement, node: Node, at: number): void {
-  t.focus({ preventScroll: true });
-  getSelection()?.collapse(node, Math.min(at, (node.textContent ?? '').length));
-}
-const STOOD = new WeakMap<HTMLElement, number>();
-if (typeof document !== 'undefined') document.addEventListener('selectionchange', () => {
-  const at = getSelection()?.anchorNode, t = (at instanceof Element ? at : at?.parentElement)?.closest<HTMLElement>(TEXT);
-  if (t) STOOD.set(t, caretUnits(t));
-});
 /** what the text says, however it is drawn: its words, and a chip that carries no words (a file that rides with the message) by its mark */
 function said(t: HTMLElement): string {
   let out = '';
@@ -405,9 +358,7 @@ export function wireComposerEditing(c: HTMLElement): void {
     if (ie.isComposing || it === 'insertCompositionText') return;
     composerRemember(t, it === 'insertText' && !!ie.data && !/\s/.test(ie.data) ? 'type' : /^delete(Content|Word|Soft)/.test(it) ? 'delete' : 'edit');
   });
-  t.addEventListener('focus', () => {
-    if (t.hasChildNodes() && !t.contains(getSelection()?.anchorNode ?? null)) placeCaret(t, STOOD.get(t) ?? Number.MAX_SAFE_INTEGER);
-  });
+  keepCaret(t);
   t.addEventListener('compositionstart', () => { composerRemember(t, 'edit'); });
   t.addEventListener('keydown', (e) => {
     const mod = isMac ? e.metaKey : e.ctrlKey;

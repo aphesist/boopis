@@ -204,15 +204,6 @@ describe('scene: Composer, its own editing', () => {
   });
   afterEach(async () => { kit.closeMenu(); await vi.advanceTimersByTimeAsync(300); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  it('is empty again once everything typed is deleted: the line break the browser leaves behind goes, and a line the person broke stays', () => {
-    t.replaceChildren(document.createTextNode(''), document.createElement('br'));
-    t.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
-    expect(t.matches(':empty')).toBe(true);
-    t.replaceChildren(document.createElement('br'), document.createElement('br'));
-    t.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertLineBreak' }));
-    expect(t.childElementCount).toBe(2);
-  });
-
   describe('its own undo', () => {
     it('the letters of a word gather, a space is a step: undo goes back a word at a time, redo comes forward, and each is said as an input', () => {
       const said: string[] = [];

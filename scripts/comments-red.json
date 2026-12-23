@@ -487,7 +487,7 @@
   "apps/desktop/ui/src/components/v7/composer/composer.stories.ts": 22,
   "apps/desktop/ui/src/components/v7/composer/composer.test.ts": 51,
   "apps/desktop/ui/src/components/v7/composer/composer.ts": 30,
-  "apps/desktop/ui/src/components/v7/composer/editing.ts": 82,
+  "apps/desktop/ui/src/components/v7/composer/editing.ts": 78,
   "apps/desktop/ui/src/components/v7/composer/listening.test.ts": 3,
   "apps/desktop/ui/src/components/v7/composer/listening.ts": 14,
   "apps/desktop/ui/src/components/v7/contract.test.ts": 4,
