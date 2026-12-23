@@ -8,6 +8,7 @@
   background: var(--fill-2); transition: background-color var(--dur-out) var(--ease-out), transform var(--dur-1) var(--ease-sharp);
 }
 .k7-chip[data-chosen] { background: var(--selected); color: var(--text-on-light); }
+.k7-chip[data-chosen] > .k7-btn__sweep { opacity: var(--hold-a-on); }
 .k7-chip[data-variant="mode"] { padding: 0 var(--pad-chip-mode); color: var(--text-dim); background: transparent; box-shadow: inset 0 0 0 var(--hl) var(--line); font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .k7-chip[data-variant="mode"][data-chosen] { color: var(--text); background: var(--current); box-shadow: none; }
 @media (hover: hover) and (pointer: fine) {

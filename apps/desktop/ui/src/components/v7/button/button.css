@@ -36,10 +36,11 @@
 .k7-split > .k7-split__main { border-radius: var(--r-pill) 0 0 var(--r-pill); }
 .k7-split > .k7-split__menu { border-radius: 0 var(--r-pill) var(--r-pill) 0; padding: 0 var(--pad-btn-s); }
 /* hold to confirm (owner decision: 1 s, --dur-hold): the fill sweeps from the start; released early it drains */
-.k7-btn__sweep { position: absolute; inset: 0; z-index: 0; pointer-events: none; background: currentColor; opacity: .16;
+.k7-btn__sweep { position: absolute; inset: 0; z-index: 0; pointer-events: none; background: currentColor; opacity: var(--hold-a);
   transform-origin: 0 50%; transform: scaleX(var(--hold, 0)); transition: transform var(--dur-1) var(--ease-out); }
 [data-holding] > .k7-btn__sweep { transform: scaleX(1); transition: transform var(--dur-hold) linear; }
 [data-held] > .k7-btn__sweep { transform: scaleX(1); transition: none; }
+.k7-btn[data-variant="primary"] > .k7-btn__sweep { opacity: var(--hold-a-on); }
 /* busy (owner test 1, 18): the label stays for its width and goes invisible; a ring spins on the button's middle. Reduced motion: the ring
    stands still and breathes instead */
 .k7-btn[data-busy] { cursor: progress; }

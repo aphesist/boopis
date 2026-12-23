@@ -44,6 +44,8 @@ light.push('--look-bone: #ddd2bd;', '--look-ink: #1c1c24;');
    contour follows the theme, not the surface (one filter per theme), a circle's ring reads the surface's own --sel-ground */
 dark.push('--sel-ground: var(--bg-3);', '--sel-step: .12;');
 light.push('--sel-ground: var(--bg-3);', '--sel-step: -.12;');
+dark.push('--hold-a: .35;', '--hold-a-on: .47;');
+light.push('--hold-a: .47;', '--hold-a-on: .36;');
 both.push('--sel-w: 1.5px;', '--sel-gap: 2px;', '--sel-pad: 5px;');   /* the ring; the tile stands 5 px out from its item (Q-10 A) */
 both.push('--progress-h: 4px;');
 both.push('--drawer-run: 10%;');   /* a push panel's run-past beyond its outer edge: covers a Snappy or Bouncy overshoot (lead, option i) */   /* the progress bar's track (L-code-18): a thin pill, the owner's update reference */

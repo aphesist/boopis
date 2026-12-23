@@ -36,7 +36,7 @@ export const contract = defineContract<ChipOpts>({
   parts: ['k7-chip__label'],
   tokens: [
     '--ctl-s', '--current', '--dur-1', '--dur-out', '--ease-out', '--ease-sharp', '--fill-2', '--fs-s', '--fs-xs',
-    '--gap-s', '--hl', '--hover', '--lh-s', '--lh-xs', '--line', '--pad-chip', '--pad-chip-mode', '--r-pill', '--selected',
+    '--gap-s', '--hl', '--hold-a-on', '--hover', '--lh-s', '--lh-xs', '--line', '--pad-chip', '--pad-chip-mode', '--r-pill', '--selected',
     '--selected-hover', '--text', '--text-dim', '--text-on-light', '--track-s'
   ],
   a11y: 'A native <button>; a filter or mode chip is a toggle (aria-pressed), an answer chip a plain button.',

@@ -63,6 +63,8 @@
   --look-ink: #42424d;
   --sel-ground: var(--bg-3);
   --sel-step: .12;
+  --hold-a: .35;
+  --hold-a-on: .47;
   --current-alpha: 0.0784;
   --composer-line: var(--line-strong);
   --float-line: var(--line);
@@ -138,6 +140,8 @@
   --look-ink: #1c1c24;
   --sel-ground: var(--bg-3);
   --sel-step: -.12;
+  --hold-a: .47;
+  --hold-a-on: .36;
   --current-alpha: 0.0784;
   --composer-line: #1c1c1c14;
   --float-line: #1c1c1c0d;
