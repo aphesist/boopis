@@ -174,7 +174,7 @@ try {
     const row = MAP.boards[id];
     for (const theme of THEMES) {
       const boardUrl = srv.origin + '/__boards/' + row.board + (row.board.includes('?') ? '&' : '?') + 'theme=' + theme;
-      const appUrl = srv.origin + '/lab.html?frame=1&story=' + encodeURIComponent(row.story) + '&state=' + encodeURIComponent(row.state) + '&preset=' + theme;
+      const appUrl = srv.origin + '/lab.html?frame=1&story=' + encodeURIComponent(row.story) + '&state=' + encodeURIComponent(row.state) + '&theme=' + theme;
       const b = await shot(browser, boardUrl, row.wait ?? 1800, false);
       const a = await shot(browser, appUrl, row.appWait ?? 2200, true);
       const { n, out } = diffOf(b.png, a.png);

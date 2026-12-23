@@ -9,7 +9,6 @@ import { esc } from '../../core/dom';
 
 const shortName = (ref: string): string => modelMark.short(ref);
 import { themeApi } from '../../styles/theme';
-import { loadFont } from '../../styles/fonts';
 import { CAREFUL, CAREFUL_STEPS, DEFAULT_CAREFUL } from '../../data/session-s0';
 import type { Avail, CarefulStep, RewindResult, ThreadLine } from '../../data/session-s0';
 import { receipts } from '../onboarding/ledger-pages';
@@ -32,7 +31,6 @@ export function asV7<T extends HTMLElement>(el: T): T {
   /* a v7 island on a v6 page is its own ground: its tokens resolve here, not on the page's root (the lab's token check reads
      [data-ground] as such a place, as it does the dock's black) */
   el.setAttribute('data-ground', 'v7');
-  void loadFont('Geist'); void loadFont('Geist Mono');
   roots.add(new WeakRef(el));
   if (!listening) {
     listening = true;

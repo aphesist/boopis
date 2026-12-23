@@ -202,7 +202,6 @@ html[data-right-tools] :is(.hx, .hx-probe) { --right-w: min(520px, 100vw); }   /
 .hx-dialog[open] { animation: hx-drop var(--dur-2) var(--ease); }
 
 /* interface case: Typewriter sets lowercase; content (titles, names, messages) is never transformed */
-.hx-new__label { text-transform: var(--ui-case); }
 
 .hx-probe { position: absolute; left: -9999px; top: 0; visibility: hidden; pointer-events: none; }
 .hx-probe i { display: block; height: 1px; }

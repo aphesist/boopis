@@ -49,7 +49,6 @@ const TO_YOU: ProviderSpec = { ...paper, patch: (p) => withGroupThread(p, (t) =>
   { kind: 'text', id: 'ty1', who: 'nina', t: '09:12', round: 1, to: ['kai'], text: '@kai two points on the script: the numbering of the beats is off by one, and beat 9 leans on Juvenal for something he does not say.' },
   { kind: 'text', id: 'ty2', who: 'kai', t: '09:13', round: 2, text: 'nina, both points are fair. The numbering mix-up is mine.\n\n- **Beat numbers:** go by the line text, not the number.\n- **Juvenal:** the cracked-walls line goes, and its two sources with it.\n\n@user, the two blocking fixes and the source cuts are ready for nina to apply. Should she go ahead?' }
 ] as GroupMessage[]) };
-const MOCK = { url: '/v6/__index.html', note: 'the mock opens on the session; its Bots tab is alt+2' };
 /** the owner's sequence: the six drawn before their records, then the records read; every orb must wear the saved look */
 const team: ProviderSpec = { simulate: false, patch: teamBeforeRecords };
 const recordsRead = async (c: AppCtx): Promise<void> => {
@@ -79,7 +78,7 @@ const LIVE_UPDATES = {
 } as const;
 
 const roster: Story = {
-  id: 'bots/roster', title: 'Bots roster', area: 'bots', kind: 'surface', covers: ['surface:bots-roster'], scope: '#hx-side', mock: MOCK,
+  id: 'bots/roster', title: 'Bots roster', area: 'bots', kind: 'surface', covers: ['surface:bots-roster'], scope: '#hx-side',
   states: {
     typical: st(['typical'], {}, bots),
     'no bots': st(['empty', 'owner'], { bots: 'none' }, bots),
@@ -102,7 +101,7 @@ const roster: Story = {
 };
 
 const room: Story = {
-  id: 'bots/room', title: 'Bot room', area: 'bots', kind: 'surface', covers: ['surface:bots-room'], scope: '#hx-view-bots', mock: MOCK,
+  id: 'bots/room', title: 'Bot room', area: 'bots', kind: 'surface', covers: ['surface:bots-room'], scope: '#hx-view-bots',
   states: {
     'nina (an approval)': st(['typical', 'owner'], {}, pick('nina')),
     'atlas (a thread)': st(['typical'], {}, pick('atlas')),
@@ -130,7 +129,7 @@ const withRules = (list: readonly Rule[]): ProviderSpec => ({ patch: (p) => with
 const KAI_LET: Rule = { ...EXCEPTION, id: 'x_kai_let', bots: ['kai'], text: 'kai may restart the docs preview.', excepts: ['default.system'] };
 
 const sheet: Story = {
-  id: 'bots/settings-sheet', title: 'Bot settings sheet', area: 'bots', kind: 'surface', covers: ['surface:bots-sheet'], scope: '#hx-view-bots', mock: MOCK,
+  id: 'bots/settings-sheet', title: 'Bot settings sheet', area: 'bots', kind: 'surface', covers: ['surface:bots-sheet'], scope: '#hx-view-bots',
   states: {
     nina: st(['typical'], {}, async (c) => { await pick('nina')(c); c.hx.emit('hx:bot-settings', { open: true, from: 'lab' }); await c.wait(500); }),
     'approvals: follows your rules, none of its own': st(['empty'], withRules(DEFAULT_RULES), atApprovals('kai')),
@@ -188,7 +187,7 @@ const makes = (how: 'wait' | 'refuse') => async (c: AppCtx): Promise<void> => {
 const created = async (c: AppCtx): Promise<void> => { await popup(c); document.querySelector<HTMLElement>('#hx-new-bot [data-go]')?.click(); await c.wait(1200); if (!document.querySelector('#hx-view-bots .bt-iv [data-iv="0"]')) throw new Error('the first card is not drawn'); };
 const POP = { allow: { ...DIALOG_CLOSE, ...RANDOM } };
 const popupStory: Story = {
-  id: 'bots/new-bot-popup', title: 'New bot: the popup', area: 'bots', kind: 'surface', covers: ['surface:bots-new-popup'], scope: '#hx-new-bot', mock: MOCK,
+  id: 'bots/new-bot-popup', title: 'New bot: the popup', area: 'bots', kind: 'surface', covers: ['surface:bots-new-popup'], scope: '#hx-new-bot',
   states: {
     typical: st(['typical', 'owner'], {}, popup, { ...POP, note: 'the orb, a rolled name selected in its field, the look picker, Cancel and Create; no description and no model' }),
     'a shape chosen': st(['variant'], {}, async (c) => { await popup(c); document.querySelector<HTMLElement>('#hx-new-bot [data-look-kind="shape"] [role="radio"]:not([aria-checked="true"])')?.click(); await c.wait(400); }, POP),
@@ -203,7 +202,7 @@ const popupStory: Story = {
   }
 };
 const newBot: Story = {
-  id: 'bots/new-bot', title: 'New bot', area: 'bots', kind: 'surface', covers: ['surface:bots-new'], scope: '#hx-view-bots', mock: MOCK,
+  id: 'bots/new-bot', title: 'New bot', area: 'bots', kind: 'surface', covers: ['surface:bots-new'], scope: '#hx-view-bots',
   states: {
     typical: st(['typical', 'owner'], {}, created, { allow: RANDOM, note: 'after Create: the chat opens on the bot\'s head, its greeting and the first card; the composer\'s line holds the model alone' }),
     'the first card answered': st(['variant'], {}, async (c) => { await created(c); await answerCard(c, 'Writing and drafting'); }, { allow: RANDOM, note: 'the card is its question and the answer; the second card follows' }),
@@ -214,7 +213,7 @@ const newBot: Story = {
 };
 
 const groupRoom: Story = {
-  id: 'bots/group', title: 'Group room', area: 'bots', kind: 'surface', covers: ['surface:bots-group'], scope: '#hx-view-bots', mock: MOCK,
+  id: 'bots/group', title: 'Group room', area: 'bots', kind: 'surface', covers: ['surface:bots-group'], scope: '#hx-view-bots',
   states: {
     'several members answered': st(['typical', 'owner'], grp, openGroup),
     'two members replying': st(['loading'], { ...grp, patch: (p) => withWorking(p) }, openGroup),
@@ -252,7 +251,7 @@ const openBoard = async (c: AppCtx): Promise<void> => { await withDetails(openGr
 /* a task's tile is the kit's ListRow item tile at --r-tile, as board 15 draws it, set in the lead's read-only Card column (2a) */
 const TILE = { concentric: 'the ListRow item tile at --r-tile as board 15 draws it, in a Card column (the lead\'s decision, 2a)' };
 const groupBoard: Story = {
-  id: 'bots/group-board', title: 'Group kanban board', area: 'bots', kind: 'surface', covers: ['surface:bots-kanban'], scope: '#hx-view-bots', mock: MOCK,
+  id: 'bots/group-board', title: 'Group kanban board', area: 'bots', kind: 'surface', covers: ['surface:bots-kanban'], scope: '#hx-view-bots',
   states: {
     'columns and their tasks': st(['typical', 'owner'], boardOf({}), openBoard, { allow: TILE }),
     'reading the board': st(['loading'], boardOf({ never: true }), openBoard, { allow: TILE }),
@@ -272,7 +271,7 @@ const groupBoard: Story = {
 /* a room's details pane (group-details.ts): what the v6 room kept in its header, on the kit's Pane; no board draws it (an owner question) */
 const LIMIT_MENU = { anchor: '#hx-right-bots [data-room="limit"]', layer: '.k7-menu[data-floating]' };
 const groupDetails: Story = {
-  id: 'bots/group-details', title: 'Group details', area: 'bots', kind: 'surface', covers: ['surface:bots-group-details'], scope: '#hx-right-shell', mock: MOCK,
+  id: 'bots/group-details', title: 'Group details', area: 'bots', kind: 'surface', covers: ['surface:bots-group-details'], scope: '#hx-right-shell',
   states: {
     typical: st(['typical', 'owner'], grp, withDetails(openGroup)),
     'six members, a long name': st(['long', 'many'], { patch: teamGroups }, withDetails(async (c) => { await bots(c); await c.click('.bt-group-rows > [data-kit~="ListRow"]:last-child'); await c.wait(500); })),
@@ -286,7 +285,7 @@ const groupDetails: Story = {
 };
 
 const newGroup: Story = {
-  id: 'bots/new-group', title: 'New group', area: 'bots', kind: 'surface', covers: ['surface:bots-new-group'], scope: '#hx-view-bots', mock: MOCK,
+  id: 'bots/new-group', title: 'New group', area: 'bots', kind: 'surface', covers: ['surface:bots-new-group'], scope: '#hx-view-bots',
   states: {
     typical: st(['typical', 'owner'], grp, resting(async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(500); }), { allow: DIALOG_CLOSE }),
     'members picked': st(['variant', 'owner'], grp, resting(async (c) => { await bots(c); c.hx.emit('hx:new-group'); await c.wait(400); for (const n of [...document.querySelectorAll<HTMLElement>('#hx-view-bots [data-member]')].slice(0, 3)) n.click(); const name = document.querySelector<HTMLInputElement>('#hx-view-bots .bt-new:not([hidden]) [data-group-name]'); if (name) name.value = 'release crew'; await c.wait(300); }), { allow: DIALOG_CLOSE }),

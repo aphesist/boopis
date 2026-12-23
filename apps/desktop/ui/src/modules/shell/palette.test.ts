@@ -5,6 +5,7 @@ import { kit } from '@boopis/ui';
 import { data, setProvider } from '../../data';
 import type { ArchivedBot, DataProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
+import { themeApi } from '../../styles/theme';
 import { store } from '../../data/store';
 import { sh } from './ctx';
 import type { Els } from './ctx';
@@ -27,7 +28,7 @@ describe('palette scoring', () => {
 });
 
 
-describe('"Restore bot…" in the palette', () => {
+describe('the palette\'s commands and lists', () => {
   const input = (): HTMLInputElement => document.getElementById('hx-palette-input') as HTMLInputElement;
   const list = (): HTMLElement => document.getElementById('hx-palette-list') as HTMLElement;
   const rows = (): string[] => [...list().querySelectorAll('[data-kit-part="CommandPaletteRow"]')].map((r) => r.querySelector('.k7-cpal__label')?.textContent ?? '');
@@ -49,7 +50,17 @@ describe('"Restore bot…" in the palette', () => {
   });
   afterEach(() => { closePalette(true); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  it('is a command while there are archived bots, and is not offered when there are none', () => {
+  it('offers the other theme by its name, and no third one', () => {
+    mount(createMockProvider({ simulate: false }));
+    openPalette({}); type('use theme');
+    expect(rows()).toEqual(['Use the light theme']);
+    run('Use the light theme');
+    expect(themeApi.get().theme).toBe('light');
+    openPalette({}); type('use theme');
+    expect(rows()).toEqual(['Use the dark theme']);
+    themeApi.use('dark');
+  });
+  it('Restore bot is a command while there are archived bots, and is not offered when there are none', () => {
     mount(createMockProvider({ simulate: false }));
     openPalette({}); type('restore');
     expect(rows()).toEqual(['Restore bot…']);

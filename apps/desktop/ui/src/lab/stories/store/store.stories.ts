@@ -15,13 +15,13 @@ import type { StageCtx, State, Story } from '../../types';
 import { recommendedItems } from './recommended-items';
 import { connectorItems } from './connector-items';
 
-const MOCK = { url: '/__boards/screen.html?s=store', note: 'board 15 (v7/15-store-*.jpg): the Store\'s front page; the other screens are composed from the kit' };
+const BOARD = { url: '/__boards/screen.html?s=store', note: 'board 15 (v7/15-store-*.jpg): the Store\'s front page; the other screens are composed from the kit' };
 const NOW = Date.parse('2026-11-21T10:00:00Z');
 type Drive = (c: { root: HTMLElement; wait(ms: number): Promise<void>; view: ReturnType<typeof mountStore>; store: StoreProvider; /** the mock under the neutral words, for a state that changes its data */ base?: StoreProvider }) => Promise<void> | void;
 
 interface Opts { mock?: MockStoreOptions | (() => MockStoreOptions); patch?(s: StoreProvider): StoreProvider; project?: string | null; screen?: StoreScreen; item?: string }
 const view = (tags: State['tags'], drive: Drive | null, o: Opts = {}): State => ({
-  tags, scope: '[data-kit~="Dialog"]', mock: MOCK,
+  tags, scope: '[data-kit~="Dialog"]', board: BOARD,
   /* the wide Dialog's ghost close 10 in from its 14 corner, as board 15 draws it (kit.css .d-close): REPASS rule 7 */
   allow: { concentric: 'board 15 draws the ghost close 10 in from the 14 corner (kit.css .d-close): REPASS rule 7' },
   render: async (ctx: StageCtx) => {
@@ -31,7 +31,7 @@ const view = (tags: State['tags'], drive: Drive | null, o: Opts = {}): State => 
     /* the store in the kit's wide Dialog, as the shell draws it (board 15) */
     const frame = kit.dialog({ variant: 'wide', title: 'Store', scrim: false, headEnd: '<span hidden></span>', body: '' });
     const ground = document.createElement('div'); ground.className = 'lab-fill';
-    kit.applyTheme(ground, { theme: themeApi.scheme() === 'light' ? 'light' : 'dark' });   /* a v7 root in the preset's scheme, as the app's */
+    kit.applyTheme(ground, { theme: themeApi.scheme() });
     ground.append(frame); ctx.root.append(ground);
     const host = frame.querySelector<HTMLElement>('.k7-dialog__body') as HTMLElement;
     const v = mountStore(host, { store, notify: () => undefined, project: () => project, settle: 0, now: () => NOW, enter: false });
@@ -78,7 +78,7 @@ const clock = { t: NOW - 8 * 3600_000 };
 const LONG = 'A connector with an extremely long name that goes on and on without any sensible place to stop, ending in a_very_long_unbroken_identifier_that_must_not_push_the_row_wider_than_the_window';
 
 const browse: Story = {
-  id: 'store/browse', title: 'Store: browse', area: 'store', kind: 'surface', covers: ['surface:store'], scope: '.hx-store', mock: MOCK,
+  id: 'store/browse', title: 'Store: browse', area: 'store', kind: 'surface', covers: ['surface:store'], scope: '.hx-store', board: BOARD,
   states: {
     'front page (Recommended)': view(['typical'], null),
     'search results': view(['variant'], (c) => type(c, 'firecrawl')),
@@ -108,7 +108,7 @@ const browse: Story = {
   }
 };
 const detail: Story = {
-  id: 'store/detail', title: 'Store: detail', area: 'store', kind: 'surface', covers: ['surface:store-detail'], scope: '.hx-store', mock: MOCK,
+  id: 'store/detail', title: 'Store: detail', area: 'store', kind: 'surface', covers: ['surface:store-detail'], scope: '.hx-store', board: BOARD,
   states: {
     'a recommended connector': view(['typical'], null, { item: 'boopis:firecrawl' }),
     'a connector that needs a key': view(['variant'], null, { item: 'boopis:github', mock: { extraItems: connectorItems() } }),
@@ -125,7 +125,7 @@ const detail: Story = {
   }
 };
 const review: Story = {
-  id: 'store/review', title: 'Store: review card', area: 'store', kind: 'surface', covers: ['surface:store-review'], scope: '.hx-store', mock: MOCK,
+  id: 'store/review', title: 'Store: review card', area: 'store', kind: 'surface', covers: ['surface:store-review'], scope: '.hx-store', board: BOARD,
   states: {
     'a connector with a key': view(['typical'], (c) => click(c, '[data-store-review]', 250), { item: 'boopis:firecrawl', mock: { empty: true } }),
     'an engine plugin (strong warning)': view(['variant'], (c) => click(c, '[data-store-review]', 250), { item: 'engine-plugins:example-metrics', mock: { empty: true } }),
@@ -138,7 +138,7 @@ const review: Story = {
   }
 };
 const installed: Story = {
-  id: 'store/installed', title: 'Store: installed', area: 'store', kind: 'surface', covers: ['surface:store-installed'], scope: '.hx-store', mock: MOCK,
+  id: 'store/installed', title: 'Store: installed', area: 'store', kind: 'surface', covers: ['surface:store-installed'], scope: '.hx-store', board: BOARD,
   states: {
     installed: view(['typical'], null, { screen: 'installed' }),
     'nothing installed': view(['empty'], null, { screen: 'installed', mock: { empty: true } }),
@@ -153,7 +153,7 @@ const installed: Story = {
   }
 };
 const sources: Story = {
-  id: 'store/sources', title: 'Store: sources', area: 'store', kind: 'surface', covers: ['surface:store-sources'], scope: '.hx-store', mock: MOCK,
+  id: 'store/sources', title: 'Store: sources', area: 'store', kind: 'surface', covers: ['surface:store-sources'], scope: '.hx-store', board: BOARD,
   states: {
     sources: view(['typical'], null, { screen: 'sources' }),
     'a source added by you': view(['variant'], async (c) => { await c.store.addSource({ url: 'https://example.com/plugins/skills' }); c.view.show('sources'); }, { screen: 'sources' }),

@@ -1,8 +1,3 @@
-/* Shared helpers for the Playwright smoke and parity tests.
-   Playwright is pre-installed (NODE_PATH); never run `playwright install`. Every page runs at deviceScaleFactor 1.
-   The ported app is served from dist-e2e (a `vite build --mode e2e`, which exposes window.__hx); the v6 reference is
-   served from design/v6. Both load their fonts from the same bundled @fontsource files, so a pixel difference is never
-   a font difference. */
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -14,7 +9,6 @@ const require = createRequire(import.meta.url);
 export const { chromium } = require('playwright');
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = resolve(HERE, '..');
-export const V6 = resolve(ROOT, '..', '..', '..', 'design', 'v6');
 export const OUT = join(ROOT, 'test-results');
 mkdirSync(OUT, { recursive: true });
 
@@ -28,7 +22,6 @@ export function buildE2E({ force = false } = {}) {
   execFileSync(process.execPath, [join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--mode', 'e2e'], { cwd: ROOT, stdio: 'inherit' });
 }
 
-/** a static server over several mounts: { '/': dist-e2e, '/v6/': design/v6, '/__fonts/': @fontsource } */
 export function serve(mounts) {
   const server = createServer((req, res) => {
     const url = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -47,50 +40,16 @@ export function serve(mounts) {
 }
 export async function startServers() {
   buildE2E();
-  const nm = join(ROOT, 'node_modules', '@fontsource');
-  return serve({ '/': join(ROOT, 'dist-e2e'), '/v6/': V6, '/__fonts/': nm, '/__frames/': join(ROOT, 'tests', 'fixtures', 'frames') });
+  return serve({ '/': join(ROOT, 'dist-e2e'), '/__frames/': join(ROOT, 'tests', 'fixtures', 'frames') });
 }
 
-/** Google Fonts requests of the v6 page, answered from the bundled @fontsource files */
-function googleFontsCss(url, origin) {
-  const slug = (n) => n.toLowerCase().replace(/\+/g, '-');
-  const u = new URL(url);
-  let css = '';
-  for (const fam of u.searchParams.getAll('family')) {
-    const [name, spec] = fam.split(':');
-    const pkg = slug(name.replace(/ /g, '+'));
-    const weights = spec ? spec.replace('wght@', '').split(';') : ['400'];
-    for (const w of weights) {
-      const f = join(ROOT, 'node_modules', '@fontsource', pkg, `latin-${w}.css`);
-      if (existsSync(f)) css += readFileSync(f, 'utf8').replace(/url\(\.\/files\//g, `url(${origin}/__fonts/${pkg}/files/`);
-    }
-  }
-  return css;
-}
-
-/** the v6 mock-up in the same skeleton the owner's own test scripts used (the file is a fragment) */
-export function v6Page(origin) {
-  const skeleton = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><base href="${origin}/v6/"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body>`;
-  return skeleton + readFileSync(join(V6, 'index.html'), 'utf8') + '</body></html>';
-}
-
-/**
- * open a page. o: { w, h, reduced, q (query string), which: 'port' | 'v6', origin, preset }
- * Returns the page with .errors (console errors and warnings, page errors) and .ctx.
- */
 export async function open(browser, o) {
   const ctx = await browser.newContext({ viewport: { width: o.w || 1440, height: o.h || 900 }, deviceScaleFactor: 1, reducedMotion: o.reduced ? 'reduce' : 'no-preference', permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage();
   page.errors = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') page.errors.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', (e) => page.errors.push('pageerror: ' + e.message));
-  const which = o.which || 'port';
-  if (which === 'v6') {
-    await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: googleFontsCss(r.request().url(), o.origin) }));
-    await page.route('https://fonts.gstatic.com/**', (r) => r.abort());
-    await page.route(o.origin + '/__v6_index.html**', (r) => r.fulfill({ contentType: 'text/html', body: v6Page(o.origin) }));
-  }
-  const url = which === 'v6' ? o.origin + '/__v6_index.html' : o.origin + '/index.html';
+  const url = o.origin + '/index.html';
   const q = o.q ? '?' + o.q : '';
   await page.goto(url + q);
   await page.evaluate(() => { try { localStorage.clear(); } catch { /* blocked */ } });
@@ -100,9 +59,8 @@ export async function open(browser, o) {
   /* the shell turns its motion off while it boots (`is-booting`, removed two frames after boot) and while the window resizes
      (`is-resizing`): a check that acts then sees no motion, so wait for both (a page still booting after 5 s is left as it is,
      for the boot check to report) */
-  if (which !== 'v6') await page.waitForFunction(() => { const a = document.getElementById('hx-app'); return !a || !(a.classList.contains('is-booting') || a.classList.contains('is-resizing')); }, null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => { const a = document.getElementById('hx-app'); return !a || !(a.classList.contains('is-booting') || a.classList.contains('is-resizing')); }, null, { timeout: 5000 }).catch(() => {});
   page.ctx = ctx;
   return page;
 }
-/** the app state, for both builds (window.HX in v6, window.__hx in the port) */
-export const stateOf = (page) => page.evaluate(() => { const H = window.__hx || window.HX; return { tab: H.state.tab, left: H.state.left, right: H.state.right, dock: H.state.dock }; });
+export const stateOf = (page) => page.evaluate(() => { const H = window.__hx; return { tab: H.state.tab, left: H.state.left, right: H.state.right, dock: H.state.dock }; });

@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, normalize } from 'node:path';
-import { labRoute, localFonts, typeOf, UI_ROOT } from './serve.mjs';
+import { labRoute, typeOf, UI_ROOT } from './serve.mjs';
 
 const require = createRequire(import.meta.url);
 const DIST = join(UI_ROOT, 'dist-e2e');
@@ -26,12 +26,12 @@ before(async () => {
     const f = normalize(join(DIST, decodeURIComponent((req.url || '/').split('?')[0])));
     if (!f.startsWith(DIST) || !existsSync(f) || statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': typeOf(f) });
-    res.end(/\.(html|css)$/.test(f) ? localFonts(readFileSync(f, 'utf8')) : readFileSync(f));
+    res.end(readFileSync(f));
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   browser = await require('playwright').chromium.launch();
   page = await (await browser.newContext({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 1 })).newPage();
-  await page.goto('http://127.0.0.1:' + server.address().port + '/lab.html?frame=1&orbs=main&story=v7%2Fbot-chat&state=' + encodeURIComponent('atlas (a thread)') + '&preset=catalog');
+  await page.goto('http://127.0.0.1:' + server.address().port + '/lab.html?frame=1&orbs=main&story=v7%2Fbot-chat&state=' + encodeURIComponent('atlas (a thread)') + '&theme=dark');
   await page.waitForFunction(() => document.documentElement.dataset.labReady === '1', null, { timeout: 60000 });
 });
 after(async () => { await browser?.close(); server?.close(); });

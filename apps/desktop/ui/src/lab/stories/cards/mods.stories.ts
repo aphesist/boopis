@@ -18,7 +18,6 @@ const app = (tags: State['tags'], scope: string | undefined, setup?: (c: AppCtx)
 
 const surfaces: Story = {
   id: 'cards/mod-surfaces', title: 'Mod surfaces in the app', area: 'cards', kind: 'surface', covers: ['mod:band', 'mod:status', 'mod:pane', 'mod:notice', 'mod:theme-card', 'mod:placed-row', 'mod:log'],
-  mock: { url: '/v6/__index.html' },
   states: {
     'band and status': app(['typical', 'owner'], '.ss-composer'),
     'the band open': app(['open'], '.ss-composer', async (c) => { await c.click('.ss-strip [data-queue="fold"]'); await c.wait(400); }),

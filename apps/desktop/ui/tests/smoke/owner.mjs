@@ -1,8 +1,3 @@
-/* The owner's decisions (design-system/DESIGN-SYSTEM.md, "Owner decisions"), checked in the running app:
-   the dock is #000 in every preset and geometry, the dock's orb gestures, a click outside returns it to rest, hold to approve
-   takes 1 second, a card animates its height (and snaps under reduced motion), reduced motion reduces and never freezes,
-   archived bots wait in a collapsed group under the roster and are restored from it and from the palette, and a profile boopis
-   did not make carries a "made outside boopis" mark (19 November 2026). */
 import { check, scenario } from './harness.mjs';
 
 export async function ownerDecisions(env) {
@@ -10,9 +5,8 @@ export async function ownerDecisions(env) {
   const { ev } = s;
   let page;
 
-  /* the dock is pitch black in every preset and in each of its geometries (v7: the row, a bot's card open, the asks open) */
-  for (const preset of ['catalog', 'graphite', 'bone', 'typewriter']) {
-    page = await s.fresh({ q: 'preset=' + preset });
+  for (const theme of ['dark', 'light']) {
+    page = await s.fresh({ q: 'theme=' + theme });
     const bgs = [];
     for (const [mode, go] of [['row', () => __hx.dock().setMode('normal')], ['card', () => __hx.dock().openSession(__hx.dock().botAt(1))], ['asks', () => __hx.dock().openAsks()]]) {
       await ev(go); await page.waitForTimeout(900);
@@ -23,7 +17,7 @@ export async function ownerDecisions(env) {
         return (fill === 'rgb(0, 0, 0)' ? 'rgb(0,0,0)' : fill) + '/' + Math.round(r.width) + 'w' + Math.round(r.height) + 'h';
       }));
     }
-    check('owner', 'the dock is #000 in ' + preset, bgs.every((b) => /:rgb\(0,0,0\)\/\d+w\d+h/.test(b)) && /^row:.*w72h$/.test(bgs[0]) && /w432h$/.test(bgs[1]) && /w432h$/.test(bgs[2]), bgs.join(' '));
+    check('owner', 'the dock is #000 in ' + theme, bgs.every((b) => /:rgb\(0,0,0\)\/\d+w\d+h/.test(b)) && /^row:.*w72h$/.test(bgs[0]) && /w432h$/.test(bgs[1]) && /w432h$/.test(bgs[2]), bgs.join(' '));
   }
 
   /* orb gestures: one click opens the bot's card in the dock (a poke as feedback, the tab stays); the same orb again

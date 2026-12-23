@@ -6,7 +6,6 @@
 import type { AppCtx, Interaction, ProviderSpec, State, Story } from '../../types';
 
 const SCOPE = '#hx-dock';
-const MOCK = { url: '/v6/__index.html', note: 'the v6 mock has no v7 dock: the approved v7 boards are ds-v7/dock-boards (D01 B, D02 A, D03 C, DK1, DK2, K01 to K09)' };
 const st = (tags: State['tags'], provider: ProviderSpec, setup?: (c: AppCtx) => Promise<void>, extra: Partial<State> = {}): State =>
   ({ tags, app: { provider, setup: async (c) => { await c.wait(400); await setup?.(c); } }, ...extra });
 const card = (id: string) => async (c: AppCtx): Promise<void> => { c.hx.dock()?.openSession(id); await c.wait(700); };
@@ -27,7 +26,7 @@ const SWITCH: Interaction = { name: 'switch the card between three bots, quickly
 const ASKS: Interaction = { name: 'open the asks, close them', watch: SCOPE, orbs: 'stay', steps: [{ do: 'call', js: '__lab.hx.dock().openAsks()', ms: 700 }, { do: 'call', js: '__lab.hx.dock().closeSession()' }], sample: 900 };
 
 const dock: Story = {
-  id: 'v7/dock', title: 'Dock (v7)', area: 'dock', kind: 'surface', covers: ['surface:dock'], scope: SCOPE, mock: MOCK,
+  id: 'v7/dock', title: 'Dock (v7)', area: 'dock', kind: 'surface', covers: ['surface:dock'], scope: SCOPE,
   states: {
     'at rest (the mock\'s bots)': st(['typical', 'owner'], {}, undefined, { note: 'the row: orbs 40 at rest in the pose, gap 14, needs you first, then working; nina\'s ask as the amber pill at the row\'s end', interact: [HOVER_ROW, OPEN_CLOSE, SWITCH, ASKS] }),
     'one bot': st(['single', 'owner'], { bots: 'one' }, undefined, { interact: [HOVER_ROW] }),

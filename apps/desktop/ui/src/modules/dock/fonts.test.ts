@@ -104,7 +104,7 @@ it('a first bot arriving during the wait: the dock ends visible, with the bot in
 
 it('measures the end slots in the family the dock draws in, never the page root\'s', async () => {
   loaded = true;
-  document.documentElement.style.setProperty('--sans', '"Libre Franklin", sans-serif');
+  document.documentElement.style.setProperty('--sans', 'Georgia, serif');
   const style = document.createElement('style');
   style.textContent = '.k7-dock { font-family: Geist, system-ui, sans-serif; }';
   document.head.appendChild(style);

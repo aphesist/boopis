@@ -91,7 +91,6 @@ const MENU = { anchor: '#hx-view-session .ss-composer .k7-composer__box', layer:
 
 const story: Story = {
   id: 'composer/attribution', title: 'Who answered, and "@"', area: 'composer', kind: 'surface', covers: ['surface:attribution'], scope: '#hx-view-session',
-  mock: { url: '/v6/__index.html' },
   states: {
     'three models, with dividers': app(['variant', 'owner'], spec(THREE), async (c) => { await c.wait(400); }),
     'after a resume: one reply of unknown model': app(['variant'], spec(RESUMED), async (c) => { await c.wait(400); }),

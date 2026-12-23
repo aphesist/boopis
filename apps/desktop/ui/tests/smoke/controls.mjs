@@ -18,7 +18,7 @@ export async function controls(env, AXE) {
   const shots = process.env['CONTROLS_SHOTS'];
   if (shots) mkdirSync(shots, { recursive: true });
 
-  for (const [name, q] of [['dark', 'preset=catalog'], ['light', 'preset=bone']]) {
+  for (const [name, q] of [['dark', 'theme=dark'], ['light', 'theme=light']]) {
     const page = await s.fresh({ q });
     await s.safe('controls', async () => {
       /* noct is the mock's ungoverned bot: its sheet's Model section has the model field (the mock offers opus, sonnet, haiku and qwen) */
@@ -65,7 +65,7 @@ export async function controls(env, AXE) {
   }
 
   /* Settings > Appearance (board 14's rows on the kit): the theme select opens its Menu inside the modal dialog, on top, the choice applies; there is no Accent row and the accent is Iris */
-  const page = await s.fresh({ q: 'preset=catalog' });
+  const page = await s.fresh({ q: 'theme=dark' });
   await s.safe('controls', async () => {
     await page.addScriptTag({ content: AXE });
     await page.keyboard.press('Control+Shift+Comma'); await page.waitForTimeout(700);

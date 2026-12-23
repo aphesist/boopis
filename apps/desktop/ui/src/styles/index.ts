@@ -1,6 +1,7 @@
 /* Every stylesheet, in the cascade order: the tokens, the engines the kit draws with, the kit, the shell, then the modules. Each module's
    CSS lives beside its code; they are imported here so the order is one decision in one place. */
-import './tokens.css';   /* the app's themes (the presets, Settings > Appearance); the v7 kit's own tokens are on a v7 root */
+import './fonts.css';
+import './tokens.css';
 import '../components/corners.css';   /* the corner engine and the app root */
 import '../components/scroll.css';
 import '../components/scroll-sideways.css';
@@ -23,4 +24,3 @@ import '../modules/chat/chat.css';
 import '../modules/dock/dock.css';
 import '../modules/mods/mods.css';
 import '../modules/onboarding/onboarding.css';
-import './fonts';

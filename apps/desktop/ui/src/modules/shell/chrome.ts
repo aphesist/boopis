@@ -1,11 +1,3 @@
-/* The shell's chrome on the v7 kit (DESIGN-SYSTEM.md v7 7, 12.1, 19; screens 11 to 13): no title bar. A 56 px drag region holds
-   the kit's WindowChrome: the sidebar toggle over the rail, the title pill centred on the window (the open bot's orb, a room's
-   stack, or a session's glyph, and the name; it opens the details), the search hint (S5: "Search ctrl K", it opens the palette),
-   the details button and the thin window glyphs. The open sidebar's head is the Sessions / Bots pill and New (screen 13); its
-   foot is you, Store and Settings (screen 12). Each surface already on the kit is a v7 root (`data-ui="v7"` and `data-theme`): the
-   chrome, the sidebar and the rail, the Bots tab's view, the floating Notice's layer and the dock, in the theme the scheme of the v6 preset
-   picks, until Settings > Appearance moves to v7's own themes (w33/settings-store). The surfaces still on v6 (the session,
-   the palette, the dialogs) keep v6's tokens until their wave C branches move them; then the root moves up to the body. */
 import { emit } from '../../core/bus';
 import { $, frag } from '../../core/dom';
 import { botState, drawnColour, esc, followState, forgetState, isInkBot, kit, lookOf, oc, paintLook } from '@boopis/ui';
@@ -15,20 +7,15 @@ import { loadChrome } from '../../core/settings';
 import { themeApi } from '../../styles/theme';
 import { sh } from './ctx';
 
-/** the v7 root follows the scheme of the active theme: dark, or light (Bone) */
-/* the app's root is the v7 root (the repass: every screen is drawn from the approved boards, on v7's neutral tokens, never v6's warm
-   theme); the surfaces listed after it were roots of their own before and keep the attributes other code selects on */
 export const V7_SURFACES = ['#hx-app', '#hx-chrome', '#hx-side', '#hx-view-bots', '#hx-notify', '#hx-dock', '#hx-settings'] as const;
 let lastMode = '';
 export function syncV7Theme(): void {
-  const mode = themeApi.scheme() === 'light' ? 'light' : 'dark';
-  /* the body too: the window's ground is the theme's v7 ground from the first paint, behind the first run and before the shell boots
-     (owner test 1: a frame of v6's warm ground showed between the first run and the app) */
+  const mode = themeApi.scheme();
   for (const n of [document.body, ...V7_SURFACES.map((sel) => document.querySelector<HTMLElement>(sel))]) { if (n) { n.setAttribute('data-ui', 'v7'); n.setAttribute('data-theme', mode); } }
   if (mode === lastMode) return;
   lastMode = mode;
   /* orbs re-read the colours they resolved (the boopis bot's ink, the cut-out eyes): the app's one theme event, as kit.applyTheme says it */
-  emit('hx:theme', { preset: 'v7-' + mode, scheme: mode });
+  emit('hx:theme', { scheme: mode, from: 'kit' });
 }
 
 /** the search control's handles (the shell wires the click once, by delegation on the chrome) */

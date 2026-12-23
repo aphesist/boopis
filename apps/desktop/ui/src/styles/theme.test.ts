@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { on } from '../core/bus';
-import { KEYS, readJSON } from '../core/settings';
-import { installPreset, presetTokens } from './testing';
-import { CURRENT_ALPHA, RED_SOFT_ALPHA, EDITABLE, GUARD_LABELS, GUARD_PAIRS, PAIRS, PRESETS, blank, composite, guardColors, lum, parseColor, ratio, sanitize, skippedSentence, themeApi, toHex } from './theme';
+import { KEYS, clearAll, readJSON } from '../core/settings';
+import { composite, lum, parseColor, ratio, toHex } from './colour';
+import { installThemes, themeTokens } from './testing';
+import { EDITABLE, GUARD_LABELS, GUARD_PAIRS, guardColors, sanitize, skippedSentence, themeApi } from './theme';
 
 describe('colour parsing', () => {
   it('reads the rgb() Chrome reports for a plain colour', () => {
@@ -49,41 +49,28 @@ describe('contrast maths against known pairs', () => {
     expect(ratio('#ff0000', '#ffffff')).toBeCloseTo(4.0, 2);
     expect(ratio('#0000ff', '#ffffff')).toBeCloseTo(8.59, 2);
   });
-  it('the design system’s own table (5.4): Card catalog text on the frame 14.89, meta on the frame 5.69, Bone text on the frame 13.04', () => {
-    expect(ratio('#e9e4da', '#121110')).toBeCloseTo(14.89, 1);
-    expect(ratio('#958c7f', '#121110')).toBeCloseTo(5.69, 1);
-    expect(ratio('#23201c', '#ebe6dc')).toBeCloseTo(13.04, 1);
-  });
 });
 
 describe('the contrast guard (a mod’s colours that would make text hard to read are not applied)', () => {
-  const catalog = presetTokens('catalog');
-  const base = (t: string): string | null => catalog[t] ?? null;
+  const dark = themeTokens('dark');
+  const base = (t: string): string | null => dark[t] ?? null;
   it('checks only pairs that carry text, at the design system’s floors', () => {
     expect(GUARD_PAIRS.length).toBeGreaterThan(20);
-    for (const [fg, bg, min] of GUARD_PAIRS) { expect(min).toBe(4.5); expect(`${fg} ${bg}`).not.toMatch(/mark-off|line-field|--brass|--icon|--red\b(?!-)/); }
+    for (const [fg, bg] of GUARD_PAIRS) { expect(`${fg} ${bg}`).not.toMatch(/mark-off|line-field|--brass|--icon|--red\b(?!-)/); }
     expect(GUARD_PAIRS.some(([fg, bg]) => fg === '--text' && bg === '--bg-2')).toBe(true);
     expect(GUARD_PAIRS.some(([fg, bg]) => fg === '--text-quiet' && bg === '--bg-3')).toBe(true);
     expect(GUARD_PAIRS.some(([fg, bg]) => fg === '--text-on-light' && bg === '--selected')).toBe(true);
     for (const t of Object.keys(GUARD_LABELS)) expect(EDITABLE).toContain(t);
   });
-  it('--current is the text colour at the share the guard assumes (tokens.css is the source)', () => {
-    const css = readFileSync('src/styles/tokens.css', 'utf8');
-    expect(css).toContain('--current: color-mix(in srgb, var(--text) ' + CURRENT_ALPHA * 100 + '%, transparent)');
-  });
-  it('--red-soft is attention red at the share the guard assumes (the wash under a message to the person)', () => {
-    const css = readFileSync('src/styles/tokens.css', 'utf8');
-    expect(css).toContain('--red-soft: color-mix(in srgb, var(--red) ' + Math.round(RED_SOFT_ALPHA * 1000) / 10 + '%, transparent)');
-  });
-  it('each preset’s own colours pass, so nothing a user already has is ever skipped', () => {
-    for (const id of ['catalog', 'graphite', 'bone', 'typewriter'] as const) {
-      const g = guardColors(presetTokens(id), () => null);
+  it('each theme’s own colours pass, so nothing a user already has is ever skipped', () => {
+    for (const id of ['dark', 'light'] as const) {
+      const g = guardColors(themeTokens(id), () => null);
       expect([id, g.skipped]).toEqual([id, []]);
-      expect(Object.keys(g.applied).length).toBe(Object.keys(presetTokens(id)).length);
+      expect(Object.keys(g.applied).length).toBe(Object.keys(themeTokens(id)).length);
     }
   });
   it('a complete light theme over a dark one holds together: nothing is skipped', () => {
-    const g = guardColors(presetTokens('bone'), base);
+    const g = guardColors(themeTokens('light'), base);
     expect(g.skipped).toEqual([]);
   });
   it('a partial theme with dark text on a dark frame skips exactly the text, and the rest applies', () => {
@@ -123,60 +110,52 @@ describe('the contrast guard (a mod’s colours that would make text hard to rea
   });
 });
 
-describe('the contrast table', () => {
-  it('every pair names two tokens and a floor of 3 or 4.5 (WCAG 1.4.3 and 1.4.11)', () => {
-    expect(PAIRS.length).toBeGreaterThan(30);
-    for (const [fg, bg, min, label] of PAIRS) { expect(fg).toMatch(/^--/); expect(bg).toMatch(/^--/); expect([3, 4.5]).toContain(min); expect(label.length).toBeGreaterThan(3); }
-  });
-  it('the dock pairs include inactive marks at 3:1 on black', () => {
-    expect(PAIRS.some(([fg, , min, , scope]) => fg === '--mark-off' && scope === 'dock' && min === 3)).toBe(true);
-  });
-  it('contrast() reports every pair with a ratio (the browser resolves the tokens)', () => {
-    const rows = themeApi.contrast();
-    expect(rows).toHaveLength(PAIRS.length);
-    for (const r of rows) expect(typeof r.pass).toBe('boolean');
-  });
-});
+describe('a saved theme', () => {
+  const root = document.documentElement;
+  const unstyle = installThemes();
+  const save = (key: string, value: unknown): void => { localStorage.setItem(key, JSON.stringify({ v: 1, ...(value as object) })); };
+  const load = async (): Promise<typeof themeApi> => { const { vi } = await import('vitest'); vi.resetModules(); return (await import('./theme')).themeApi; };
+  beforeEach(() => { clearAll(); root.removeAttribute('style'); });
+  afterAll(() => { unstyle(); clearAll(); });
 
-describe('importing a theme', () => {
-  it('sanitize keeps a known preset, #rrggbb colours of editable tokens, known fonts and modes', () => {
-    const t = sanitize({ preset: 'bone', colors: { '--text': '#ABCDEF', bg: '#000', '--brass': 'red', '--bg-1': '#101010' }, sans: 'Geist', mono: 'Nope', case: 'lower', corners: 'weird', density: 'compact', extra: 1 });
-    expect(t).toEqual({ ...blank(), preset: 'bone', colors: { '--text': '#abcdef', '--bg-1': '#101010' }, sans: 'Geist', case: 'lower', density: 'compact' });
+  it('is dark or light, with #rrggbb colours of the tokens a mod may set, and nothing else', () => {
+    expect(sanitize({ theme: 'light', colors: { '--text': '#ABCDEF', bg: '#000', '--brass': 'red', '--bg-1': '#101010' }, corners: 'round' })).toEqual({ theme: 'light', colors: { '--text': '#abcdef', '--bg-1': '#101010' } });
+    expect(sanitize({ theme: 'nope' })).toEqual({ theme: 'dark', colors: {} });
+    expect([sanitize(null), sanitize('x')]).toEqual([null, null]);
+    for (const t of EDITABLE) expect(themeTokens('dark')[t], t).toMatch(/^#[0-9a-f]{6}$/);
   });
-  it('sanitize rejects what is not an object, and falls back to the default preset', () => {
-    expect(sanitize(null)).toBeNull();
-    expect(sanitize('x')).toBeNull();
-    expect(sanitize({ preset: 'nope' })?.preset).toBe('catalog');
+  it.each([['catalog', 'dark'], ['graphite', 'dark'], ['typewriter', 'dark'], ['bone', 'light'], ['gone', 'dark']] as const)('saved by an earlier version as %s loads as %s, under the new name', async (preset, want) => {
+    save('hx.v6.theme', { preset, colors: {}, sans: 'Public Sans', mono: null, case: 'lower', corners: 'round', density: 'compact' });
+    const api = await load();
+    expect([api.get(), api.scheme(), root.getAttribute('data-hx-theme')]).toEqual([{ theme: want, colors: {} }, want, want]);
+    expect(readJSON(KEYS.theme)).toEqual({ v: 1, theme: want, colors: {} });
+    expect(localStorage.getItem('hx.v6.theme')).toBeNull();
   });
-  it('importJSON refuses text that is not a boopis theme, with a precise message', () => {
-    expect(() => themeApi.importJSON('{oops')).toThrow('not valid JSON');
-    expect(() => themeApi.importJSON('{"preset":"bone"}')).toThrow('boopis-theme');
+  it('keeps the colours of a mod kept in an earlier version', async () => {
+    save('hx.v6.theme', { preset: 'graphite', colors: { '--brass': '#b8a4f0' } });
+    const api = await load();
+    expect(api.get()).toEqual({ theme: 'dark', colors: { '--brass': '#b8a4f0' } });
+    expect(root.style.getPropertyValue('--brass')).toBe('#b8a4f0');
   });
-  it('the four presets exist and each names its fonts', () => {
-    expect(Object.keys(PRESETS)).toEqual(['catalog', 'graphite', 'bone', 'typewriter']);
-    expect(PRESETS.typewriter.case).toBe('lower');
-    expect(PRESETS.typewriter.corners).toBe('round');
+  it('a theme saved by this version wins over one left by an earlier one', async () => {
+    save('hx.v6.theme', { preset: 'bone' });
+    save('hx.theme', { theme: 'dark', colors: {} });
+    expect((await load()).get().theme).toBe('dark');
   });
-  it('every editable colour is a custom property', () => { for (const t of EDITABLE) expect(t).toMatch(/^--[a-z0-9-]+$/); });
-});
-
-describe('theme presets', () => {
-  it('preset() sets the attributes on <html> and exportJSON round-trips the choice', () => {
-    themeApi.preset('typewriter');
-    expect(document.documentElement.dataset['hxPreset']).toBe('typewriter');
-    expect(document.documentElement.dataset['hxCase']).toBe('lower');
-    expect(document.documentElement.dataset['hxCorners']).toBe('round');
-    expect(JSON.parse(themeApi.exportJSON())).toMatchObject({ format: 'boopis-theme', version: 1, preset: 'typewriter', case: 'lower' });
-    themeApi.preset('catalog');
+  it('light and back to dark returns the dark theme with its colours', async () => {
+    save('hx.theme', { theme: 'dark', colors: { '--brass': '#b8a4f0' } });
+    const api = await load();
+    api.toggle();
+    expect([api.scheme(), api.get().colors]).toEqual(['light', {}]);
+    api.toggle();
+    expect(api.get()).toEqual({ theme: 'dark', colors: { '--brass': '#b8a4f0' } });
   });
-  it('an override equal to the preset is dropped, so the preset stays meaningful', () => {
-    themeApi.preset('catalog');
-    themeApi.set({ corners: 'default' });
-    expect(themeApi.get().corners).toBeNull();
-    themeApi.set({ corners: 'sharp' });
-    expect(themeApi.get().corners).toBe('sharp');
-    themeApi.reset();
-    expect(themeApi.get().corners).toBeNull();
+  it('light and back to dark reads the dark theme an earlier version set aside, and keeps only what differs from the theme', async () => {
+    save('hx.v6.theme', { preset: 'bone' });
+    save('hx.v6.lastDark', { format: 'boopis-theme', version: 1, preset: 'typewriter', case: 'lower', colors: { ...themeTokens('dark'), '--brass': '#b8a4f0' } });
+    const api = await load();
+    api.toggle();
+    expect(api.get()).toEqual({ theme: 'dark', colors: { '--brass': '#b8a4f0' } });
   });
 });
 
@@ -185,9 +164,9 @@ describe('previewing colours (a mod offers a theme: DESIGN-SYSTEM.md 5.2 and 14.
   const saved = (): unknown => readJSON(KEYS.theme);
   const seen: boolean[] = [];
   const off = on('hx:theme-preview', (e) => seen.push(e.previewing));
-  const unstyle = installPreset('catalog');   // jsdom has no stylesheet: the guard needs the colours a browser would resolve
-  beforeEach(() => { themeApi.endPreview(false); themeApi.reset(); themeApi.preset('catalog'); seen.length = 0; });
-  afterAll(() => { off(); unstyle(); themeApi.endPreview(false); themeApi.preset('catalog'); });
+  const unstyle = installThemes();
+  beforeEach(() => { themeApi.use('dark'); seen.length = 0; });
+  afterAll(() => { off(); unstyle(); themeApi.use('dark'); });
 
   it('shows a patch over the saved theme without saving it, and says so', () => {
     const before = JSON.stringify(saved());
@@ -201,7 +180,7 @@ describe('previewing colours (a mod offers a theme: DESIGN-SYSTEM.md 5.2 and 14.
     expect(seen).toEqual([true]);
   });
   it('gives the saved theme back at once on endPreview(false), and says so', () => {
-    themeApi.set({ colors: { '--brass': '#112233' } });
+    themeApi.keep({ '--brass': '#112233' });
     themeApi.preview({ colors: { '--brass': '#b8a4f0' } });
     expect(themeApi.endPreview(false)).toBe(true);
     expect(themeApi.previewing()).toBe(false);
@@ -233,10 +212,9 @@ describe('previewing colours (a mod offers a theme: DESIGN-SYSTEM.md 5.2 and 14.
     expect(themeApi.endPreview(true)).toBe(false);
     expect(seen).toEqual([]);
   });
-  it('every other change restores first: a preset, a setting, a reset, an import', () => {
-    const text = themeApi.exportJSON();
-    for (const change of [() => themeApi.preset('graphite'), () => themeApi.set({ corners: 'round' }), () => themeApi.reset(), () => themeApi.importJSON(text)]) {
-      themeApi.preset('catalog');
+  it('every other change restores first: a theme chosen, the switch between light and dark', () => {
+    for (const change of [() => { themeApi.use('light'); }, () => { themeApi.toggle(); }]) {
+      themeApi.use('dark');
       themeApi.preview({ colors: { '--brass': '#b8a4f0' } });
       change();
       expect(themeApi.previewing()).toBe(false);
@@ -271,7 +249,7 @@ describe('previewing colours (a mod offers a theme: DESIGN-SYSTEM.md 5.2 and 14.
     expect(root.style.getPropertyValue('--brass')).toBe('#b8a4f0');
   });
   it('Reject, Esc and every other way a preview ends restore the saved theme just as with a skipped colour', () => {
-    themeApi.set({ colors: { '--brass': '#112233' } });
+    themeApi.keep({ '--brass': '#112233' });
     themeApi.preview({ colors: { '--text': '#1a1a1a', '--brass': '#b8a4f0' } });
     expect(themeApi.endPreview(false)).toBe(true);
     expect(root.style.getPropertyValue('--brass')).toBe('#112233');

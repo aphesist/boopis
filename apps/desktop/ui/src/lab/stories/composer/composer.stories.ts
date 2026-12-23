@@ -5,7 +5,6 @@ import type { State, Story } from '../../types';
 
 const inApp: Story = {
   id: 'composer/composer-in-app', title: 'Composer in the app', area: 'composer', kind: 'surface', covers: ['surface:composer'], scope: '[data-hx-composer]',
-  mock: { url: '/v6/__index.html' },
   states: {
     session: { tags: ['typical', 'owner'], scope: '#hx-view-session .ss-composer' },
     'session, empty': { tags: ['empty'], scope: '#hx-view-session .ss-composer', app: { setup: async (c) => { const t = c.$('#hx-view-session .k7-composer__text'); t.textContent = ''; t.dispatchEvent(new Event('input', { bubbles: true })); await c.wait(300); } } },

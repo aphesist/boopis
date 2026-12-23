@@ -11,7 +11,7 @@ import { createModsModel } from '../../data/mods-model';
 import { kit, setTokenReader } from '@boopis/ui';
 import { fixtures } from '../../host/testing';
 import { themeApi } from '../../styles/theme';
-import { installPreset } from '../../styles/testing';
+import { installThemes } from '../../styles/testing';
 import { state } from '../../core/state';
 import '../cards';
 import { ctl } from './ctl';
@@ -23,7 +23,7 @@ import { openCards, previewingCard, recheck, themeCard, themeColors, placeThemeC
 import type { HxCard } from '../cards';
 
 /* jsdom has no stylesheet: the catalog preset's colours go on the page, so the theme card's contrast guard reads what a browser would */
-beforeAll(() => { installPreset('catalog'); });
+beforeAll(() => { installThemes(); });
 
 const RECORDED = fixtures.mods.filter((r) => r.dir === 'in' && r.frame['method'] === 'event')
   .map((r) => r.frame['params'] as { type: string; session_id: string; payload: Record<string, unknown> })
@@ -65,7 +65,7 @@ beforeEach(() => {
   rig = build();
   resetMods(); kit.notifyReset();
 });
-afterEach(() => { themeApi.endPreview(false); themeApi.reset(); themeApi.preset('catalog'); setTokenReader(null); });
+afterEach(() => { themeApi.use('dark'); setTokenReader(null); });
 
 describe('what the recording says, drawn', () => {
   it('draws every surface from the real events: panes as tabs, the band, two statuses on the line, the log in the conversation and a theme card', () => {
@@ -365,13 +365,13 @@ describe('the theme card, and every way its preview ends', () => {
     const c = offer(DUSK);
     expect([themeApi.previewing(), brass(), previewingCard()]).toEqual([true, '#b8a4f0', c]);
     expect(root.style.getPropertyValue('--bg-2')).toBe('#201e31');
-    expect(localStorage.getItem('hx.v6.theme') ?? '').not.toContain('b8a4f0');
+    expect(localStorage.getItem('hx.theme') ?? '').not.toContain('b8a4f0');
   });
   it('Keep commits the colours (they become the theme and are saved) and says what was kept', async () => {
     const c = offer(DUSK);
     click(c, 'submit'); await tick();
     expect([themeApi.previewing(), brass(), c.state]).toEqual([false, '#b8a4f0', 'done']);
-    expect(localStorage.getItem('hx.v6.theme')).toContain('b8a4f0');
+    expect(localStorage.getItem('hx.theme')).toContain('b8a4f0');
     expect(c.textContent).toContain('Kept dusk’s colours. Undo in Settings, Appearance');
     expect(c.hasAttribute('data-previewing')).toBe(false);
   });
@@ -392,7 +392,7 @@ describe('the theme card, and every way its preview ends', () => {
     it('Keep stores only what was applied, and the receipt says what was left out', async () => {
       const c = offer(DARK_TEXT);
       click(c, 'submit'); await tick();
-      const saved = JSON.parse(localStorage.getItem('hx.v6.theme') ?? '{}') as { colors: Record<string, string> };
+      const saved = JSON.parse(localStorage.getItem('hx.theme') ?? '{}') as { colors: Record<string, string> };
       expect(saved.colors).toEqual({ '--brass': '#b8a4f0', '--bg-2': '#201e31' });
       expect([c.state, text()]).toEqual(['done', '']);
       expect(c.textContent).toContain('Kept dusk’s colours, without 2 that would make text hard to read');
@@ -401,7 +401,7 @@ describe('the theme card, and every way its preview ends', () => {
       const c = offer(DARK_TEXT);
       click(c, 'cancel');
       expect([themeApi.previewing(), brass(), text(), c.state]).toEqual([false, '', '', 'cancelled']);
-      expect(localStorage.getItem('hx.v6.theme') ?? '').not.toContain('b8a4f0');
+      expect(localStorage.getItem('hx.theme') ?? '').not.toContain('b8a4f0');
       const d = offer(DARK_TEXT, 'dusk2');
       d.querySelector<HTMLElement>('[data-action="submit"]')?.focus();
       d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
@@ -409,7 +409,7 @@ describe('the theme card, and every way its preview ends', () => {
     });
     it('another theme chosen ends the preview, and a card opened again checks again', () => {
       const c = offer(DARK_TEXT);
-      themeApi.preset('graphite');
+      themeApi.use('dark');
       expect([themeApi.previewing(), root.style.getPropertyValue('--bg-2')]).toEqual([false, '']);
       click(c, 'reopen');
       expect(c.hasAttribute('data-previewing')).toBe(false);
@@ -421,14 +421,14 @@ describe('the theme card, and every way its preview ends', () => {
       recheck();
       expect(themeApi.previewing()).toBe(false);
       click(c, 'submit'); await tick();
-      const saved = JSON.parse(localStorage.getItem('hx.v6.theme') ?? '{}') as { colors: Record<string, string> };
+      const saved = JSON.parse(localStorage.getItem('hx.theme') ?? '{}') as { colors: Record<string, string> };
       expect(saved.colors).toEqual({ '--brass': '#b8a4f0', '--bg-2': '#201e31' });
       expect(c.textContent).toContain('without 2 that would make text hard to read');
     });
     it('a mod whose every colour would fail is told so on Keep, and nothing changes', async () => {
       const c = offer({ '--text': '#1a1a1a' });
       click(c, 'submit'); await tick();
-      expect(localStorage.getItem('hx.v6.theme') ?? '').not.toContain('1a1a1a');
+      expect(localStorage.getItem('hx.theme') ?? '').not.toContain('1a1a1a');
       expect(c.textContent).toContain('Kept nothing: every colour of dusk would make text hard to read');
     });
   });
@@ -437,7 +437,7 @@ describe('the theme card, and every way its preview ends', () => {
     click(c, 'cancel');
     expect([themeApi.previewing(), brass(), c.state]).toEqual([false, '', 'cancelled']);
     expect(c.textContent).toContain('Rejected, and the theme is as it was');
-    expect(localStorage.getItem('hx.v6.theme') ?? '').not.toContain('b8a4f0');
+    expect(localStorage.getItem('hx.theme') ?? '').not.toContain('b8a4f0');
   });
   it('Later restores it too, says the theme stays as it was, and opening the card again previews it again', () => {
     const c = offer(DUSK);
@@ -480,8 +480,8 @@ describe('the theme card, and every way its preview ends', () => {
   });
   it('another theme chosen ends the preview without bringing the old one back over it, and the card waits until it is opened again', () => {
     const c = offer(DUSK);
-    themeApi.preset('graphite');
-    expect([themeApi.previewing(), themeApi.get().preset, brass(), c.hasAttribute('data-previewing')]).toEqual([false, 'graphite', '', false]);
+    themeApi.use('dark');
+    expect([themeApi.previewing(), themeApi.get().theme, brass(), c.hasAttribute('data-previewing')]).toEqual([false, 'dark', '', false]);
     recheck();
     expect(themeApi.previewing()).toBe(false);
   });

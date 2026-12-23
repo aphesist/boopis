@@ -4,7 +4,6 @@
    pixel blends twice (a(1-a) of the range at coverage a) and is drawn on the window's sub-pixel, so it is held to the frames' span */
 import { createRequire } from 'node:module';
 import { check } from './harness.mjs';
-import { googleFontsCss } from '../lab/serve.mjs';
 
 const require = createRequire(import.meta.url);
 const { PNG } = require('pngjs');
@@ -90,10 +89,7 @@ export async function sweep(env) {
     const name = `${c.story} ${c.state}${c.reduced ? ', reduced motion' : ''} at ${c.t} ms`;
     try {
       const page = await ctx.newPage();
-      /* the bundled faces, as the lab serves them (/__fonts/ is mounted): a still never waits on Google */
-      await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: googleFontsCss(new URL(r.request().url()).search) }));
-      await page.route('https://fonts.gstatic.com/**', (r) => r.abort());
-      await page.goto(env.srv.origin + '/lab.html?frame=1&story=' + c.story + '&state=' + encodeURIComponent(c.state) + '&preset=catalog');
+      await page.goto(env.srv.origin + '/lab.html?frame=1&story=' + c.story + '&state=' + encodeURIComponent(c.state) + '&theme=dark');
       await page.waitForFunction(() => document.documentElement.dataset.labReady, null, { timeout: 30000 });
       await page.evaluate(() => document.fonts.ready);
       const seen = [];

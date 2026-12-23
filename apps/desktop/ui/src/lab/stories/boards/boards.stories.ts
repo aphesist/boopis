@@ -10,10 +10,10 @@ import type { DockBoard } from '../../board-fixtures';
 import { fakeRules, fakeSpeech, withSettings } from '../../settings-fixtures';
 import { saveChrome, saveLineHidden } from '../../../core/settings';
 
-const MOCK = { url: '/__boards/screen.html?s=bot11', note: 'the approved v7 board itself, drawn from its source' };
+const BOARD = { url: '/__boards/screen.html?s=bot11', note: 'the approved v7 board itself, drawn from its source' };
 
 const bots: Story = {
-  id: 'boards/bots', title: 'Boards: the Bots tab', area: 'bots', kind: 'page', covers: ['page:board-11', 'page:board-12'], mock: MOCK,
+  id: 'boards/bots', title: 'Boards: the Bots tab', area: 'bots', kind: 'page', covers: ['page:board-11', 'page:board-12'], board: BOARD,
   states: {
     '11 a bot\'s chat, the rail, the details': {
       tags: ['typical', 'owner'],
@@ -100,7 +100,7 @@ const bots: Story = {
 };
 
 const sessions: Story = {
-  id: 'boards/sessions', title: 'Boards: the Sessions tab', area: 'composer', kind: 'page', covers: ['page:board-S17', 'page:board-S20', 'page:board-S23', 'page:board-S33', 'page:board-S36', 'page:board-S37', 'page:board-S38', 'page:board-S40', 'page:board-S41'], mock: { url: '/__boards/screen.html?s=newSess&mk=a&usage=1', note: MOCK.note },
+  id: 'boards/sessions', title: 'Boards: the Sessions tab', area: 'composer', kind: 'page', covers: ['page:board-S17', 'page:board-S20', 'page:board-S23', 'page:board-S33', 'page:board-S36', 'page:board-S37', 'page:board-S38', 'page:board-S40', 'page:board-S41'], board: { url: '/__boards/screen.html?s=newSess&mk=a&usage=1', note: BOARD.note },
   states: {
     'S17 a new session': {
       tags: ['typical', 'owner'],
@@ -253,7 +253,7 @@ const k = (kind: DockBoard, note: string, then?: (c: AppCtx) => Promise<void>, m
   ...more
 });
 const dock: Story = {
-  id: 'boards/dock', title: 'Boards: the dock', area: 'dock', kind: 'page', covers: ['page:board-K01', 'page:board-K02', 'page:board-K03', 'page:board-K04', 'page:board-K05', 'page:board-K06', 'page:board-K07', 'page:board-K08'], mock: { url: '/__boards/screen.html?s=dockv7&k=rest', note: MOCK.note },
+  id: 'boards/dock', title: 'Boards: the dock', area: 'dock', kind: 'page', covers: ['page:board-K01', 'page:board-K02', 'page:board-K03', 'page:board-K04', 'page:board-K05', 'page:board-K06', 'page:board-K07', 'page:board-K08'], board: { url: '/__boards/screen.html?s=dockv7&k=rest', note: BOARD.note },
   states: {
     'K01 at rest, a session running': k('rest', 'board K01: the row under the composer: nina needs you (the amber flag, the ask pill), kai works, the others rest'),
     'K02 a bot hovered': k('rest', 'board K02: nina hovered: 52, kai beside her 46, the end slot names her and her state', async (c) => { c.hx.dock()?.hover(c.$('#hx-dock .k7-dock__orb[data-bot="nina"]').getBoundingClientRect().left + 20); }),
@@ -276,7 +276,7 @@ const settingsOver = (section: string, then?: (c: AppCtx) => Promise<void>) => a
   (document.activeElement as HTMLElement | null)?.blur();   /* the boards draw the dialog at rest */
 };
 const settings: Story = {
-  id: 'boards/settings', title: 'Boards: Settings', area: 'settings', kind: 'page', covers: ['page:board-14', 'page:board-S39'], mock: { url: '/__boards/screen.html?s=settings', note: MOCK.note },
+  id: 'boards/settings', title: 'Boards: Settings', area: 'settings', kind: 'page', covers: ['page:board-14', 'page:board-S39'], board: { url: '/__boards/screen.html?s=settings', note: BOARD.note },
   states: {
     '14 settings, General': {
       tags: ['typical', 'owner'],
@@ -319,7 +319,7 @@ const settings: Story = {
 
 /* the Store (board 15): the kit's wide Dialog over a session, its front page as the board draws it (board15 in board-fixtures.ts) */
 const storeBoard: Story = {
-  id: 'boards/store', title: 'Boards: the Store', area: 'store', kind: 'page', covers: ['page:board-15'], mock: { url: '/__boards/screen.html?s=store', note: MOCK.note },
+  id: 'boards/store', title: 'Boards: the Store', area: 'store', kind: 'page', covers: ['page:board-15'], board: { url: '/__boards/screen.html?s=store', note: BOARD.note },
   states: {
     '15 the store': {
       tags: ['typical', 'owner'],

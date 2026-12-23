@@ -124,7 +124,7 @@ GDK_SCALE=2 WEBKIT_DISABLE_DMABUF_RENDERER=1 xvfb-run -a -s "-screen 0 3600x2250
 ```
 
 `--dist DIR` on `run.mjs` serves a `dist-e2e` of an earlier commit with the same harness: build it in a worktree of that
-commit (`vite build --mode e2e`) and compare. It mounts what `startServers` does: `/v6/` and `/__frames/` (the mock provider's
+commit (`vite build --mode e2e`) and compare. It mounts what `startServers` does: `/__frames/` (the mock provider's
 replays, from the build's own tree when it has `tests/fixtures/frames`, else this one's).
 
 ## Variants (`variants.mjs`)

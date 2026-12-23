@@ -1,6 +1,3 @@
-/* The lab's typed fixtures. Real data first: the cards' and forms' data are the v6 mock-up's own gallery data
-   (design/v6/cards.test.html, built from its data.js and the port's mock-data.ts); the bots are the mock's roster. The
-   rest are the hard cases every story needs: long names, unbroken strings, many lines, many items, right to left. */
 import type { Bot } from '../data/types';
 import type { CardData } from '../modules/cards';
 import { endpointForm } from '../host/forms';

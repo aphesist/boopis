@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { brandMarkHTML, connectorKey, itemTile, monogram, packageOf, publisherMarkOf, serviceMark, serviceMarkOf, serviceMarks, tileMarkOf } from './item-mark';
 import mapFile from '../vendor/service-marks/map.json';
-import { lum, ratio } from '../styles/colour';
+import { ratio } from '../styles/colour';
 
 const id = (m: { id: string } | null): string | null => (m ? m.id : null);
 
@@ -182,31 +182,23 @@ describe('the mark', () => {
 });
 
 describe('brand colours (owner decisions, 23 and 27 November 2026)', () => {
-  /* the tiles a mark stands on: v6's raised tile (--bg-3) of every preset, read from tokens.css with its scheme as theme.ts decides it
-     (the ground's luminance), and v7's: the ListRow's item tile (--bg-4) and the pane's Card (--bg-3), dark and light (tokens.v7.css) */
-  const css = readFileSync(join(__dirname, '..', 'styles', 'tokens.css'), 'utf8');
-  const v7 = readFileSync(join(__dirname, '..', 'styles', 'tokens.v7.css'), 'utf8');
+  const css = readFileSync(join(__dirname, '..', 'styles', 'tokens.v7.css'), 'utf8');
   const tokOf = (block: string, n: string): string => new RegExp('--' + n + ':\\s*(#[0-9a-fA-F]{6})').exec(block)?.[1] ?? '';
-  const presets = ['catalog', 'graphite', 'bone', 'typewriter'].map((id) => {
-    const block = new RegExp('\\[data-hx-preset="' + id + '"\\][^{]*\\{([^}]*)\\}').exec(css)?.[1] ?? '';
-    return { id, tiles: [tokOf(block, 'bg-3')], light: lum(tokOf(block, 'bg-2')) > 0.4 };
+  const themes = (['dark', 'light'] as const).map((id) => {
+    const block = new RegExp('\\[data-ui="v7"\\]\\[data-theme="' + id + '"\\][^{]*\\{([^}]*)\\}').exec(css)?.[1] ?? '';
+    return { id, tiles: [tokOf(block, 'bg-4'), tokOf(block, 'bg-3')], light: id === 'light' };
   });
-  for (const scheme of ['dark', 'light'] as const) {
-    const block = new RegExp('\\[data-ui="v7"\\]\\[data-theme="' + scheme + '"\\][^{]*\\{([^}]*)\\}').exec(v7)?.[1] ?? '';
-    presets.push({ id: 'v7 ' + scheme, tiles: [tokOf(block, 'bg-4'), tokOf(block, 'bg-3')], light: scheme === 'light' });
-  }
   const hue = (hex: string): { h: number; s: number } => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
     const h = d === 0 ? 0 : mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
     return { h: h * 60, s: d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)) };
   };
-  it('reads the tiles of every preset and of v7, and Bone and v7 light are the light ones', () => {
-    for (const p of presets) for (const t of p.tiles) expect(t, p.id).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(presets.filter((p) => p.light).map((p) => p.id)).toEqual(['bone', 'v7 light']);
+  it('reads the tiles of both themes', () => {
+    for (const p of themes) for (const t of p.tiles) expect(t, p.id).toMatch(/^#[0-9a-f]{6}$/i);
   });
   it('every mark holds 3:1 against every tile of its scheme, in the colour that scheme draws (WCAG 1.4.11); ink is the text colour', () => {
-    for (const m of serviceMarks()) for (const p of presets) for (const t of p.tiles) {
+    for (const m of serviceMarks()) for (const p of themes) for (const t of p.tiles) {
       const c = p.light ? m.light : m.dark;
       if (c === 'ink') continue;
       if (c === 'own') {

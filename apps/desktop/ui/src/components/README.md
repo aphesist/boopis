@@ -3,7 +3,7 @@
 Every piece of UI that more than one place draws is one component of the **v7 kit** (`v7/`, one folder per component: its view and
 contract, behaviour, CSS, stories and tests). Its rules and words are `docs/kit/RULES.md`, where state lives
 `docs/kit/STATE.md`; `pnpm kit:docs` writes its article from the folders. The live catalogue is the **UI lab** (`pnpm lab`,
-`docs/UI-LAB.md`). The v6 library that stood here (`ui`, `html`, `components.css`) is gone.
+`docs/UI-LAB.md`).
 
 ## The package
 
@@ -17,11 +17,11 @@ contract, behaviour, CSS, stories and tests). Its rules and words are `docs/kit/
 - **Pure.** The kit imports nothing from the app: no module, no host, no data provider, no app state or settings. Its only outside
   imports are `core/dom`, `core/keys`, `core/log`, `core/bus` (it re-reads tokens on `hx:theme`), `styles/colour`, the vendored
   elements and two shared tables in `apps/shared/data` (`model-names.json`, `room-mentions.json`). Views render from their props alone.
-- **Styles.** The app loads, in order (`styles/index.ts`): the themes' tokens (`styles/tokens.css`), the engines' sheets (`corners.css`,
+- **Styles.** The app loads, in order (`styles/index.ts`): the app's own tokens (`styles/tokens.css`: the shell's measures and stacking, and the colours a mod's theme card may set), the engines' sheets (`corners.css`,
   `scroll.css`, `orb.css`, `markdown.css`, `model-mark.css`, `signin-marks.css`), the kit (`v7/kit-v7.css`, its tokens on a v7 root),
   then the modules' CSS, which only places kit components.
 - **Build.** `pnpm kit` builds `dist-kit/boopis-ui.js` and `dist-kit/boopis-ui.css` (entry `kit.ts`) for a page outside the app. It
-  carries no fonts: the page loads them (`styles/fonts.ts`).
+  carries no fonts: the page loads them (`styles/fonts.css`).
 
 ```ts
 import { kit } from '@boopis/ui';

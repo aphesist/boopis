@@ -28,10 +28,9 @@ const tipOn = (sel: string) => async (c: AppCtx): Promise<void> => {
 };
 /** the rail at a size the person chose (Settings > Appearance > Rail size), whatever the window's width (each state boots with the lab's settings cleared) */
 const sized = (size: 'a' | 'b') => async (c: AppCtx): Promise<void> => { chooseRailSize(size, c.hx.emit); await c.wait(200); await rail('iris')(c); };
-const MOCK = { url: '/v6/__index.html', note: 'the mock collapses to the rail with ctrl shift B; its Bots tab is alt+2' };
 
 const story: Story = {
-  id: 'bots/rail', title: 'Bots rail', area: 'bots', kind: 'surface', covers: ['surface:bots-rail'], scope: '#hx-rail', mock: MOCK,
+  id: 'bots/rail', title: 'Bots rail', area: 'bots', kind: 'surface', covers: ['surface:bots-rail'], scope: '#hx-rail',
   states: {
     'the owner\'s seven and two groups': st(['typical', 'owner'], roster(7, 2), rail('iris'), { note: 'the seven tiles, a rule, the two groups as clusters of their members, then New bot, Store and Settings' }),
     'no bots, no groups': st(['empty'], roster(0, 0), rail()),

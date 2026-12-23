@@ -1,14 +1,11 @@
-/* UI preferences persistence (STANDARDS sections 2 and 9: `ui/core/settings`). Storage can be missing, full or
-   blocked (private windows, previews, thumbnails), so every read and write is wrapped and the app renders
-   without it. What is written carries a schema version `v`. Keys keep the v6 names, so a saved theme survives the port. */
 import { logger } from './log';
 
 const log = logger('settings');
 
 export const KEYS = {
   shell: 'hx.v6.shell',
-  theme: 'hx.v6.theme',
-  lastDark: 'hx.v6.lastDark',
+  theme: 'hx.theme',
+  lastDark: 'hx.lastDark',
   dock: 'hx.dock.v6',
   bots: 'hx.v6.bots',
   boards: 'hx.v6.boards',
@@ -31,11 +28,13 @@ export type StoreKey = (typeof KEYS)[keyof typeof KEYS];
 
 export const SCHEMA_VERSION = 1;
 
+const FORMER: Readonly<Partial<Record<StoreKey, string>>> = { [KEYS.theme]: 'hx.v6.theme', [KEYS.lastDark]: 'hx.v6.lastDark' };
+
 export function readText(key: StoreKey): string | null {
-  try { return localStorage.getItem(key); } catch { return null; }
+  try { return localStorage.getItem(key) ?? (FORMER[key] ? localStorage.getItem(FORMER[key]) : null); } catch { return null; }
 }
 export function writeText(key: StoreKey, value: string): boolean {
-  try { localStorage.setItem(key, value); return true; } catch (e) { log.debug('storage blocked: ' + key, e); return false; }
+  try { localStorage.setItem(key, value); if (FORMER[key]) localStorage.removeItem(FORMER[key]); return true; } catch (e) { log.debug('storage blocked: ' + key, e); return false; }
 }
 export function readJSON<T = unknown>(key: StoreKey): T | null {
   const t = readText(key);
@@ -47,7 +46,7 @@ export function writeJSON(key: StoreKey, value: Record<string, unknown>): boolea
   return writeText(key, JSON.stringify({ v: SCHEMA_VERSION, ...value }));
 }
 export function clearAll(): void {
-  try { for (const k of Object.values(KEYS)) localStorage.removeItem(k); } catch { /* blocked */ }
+  try { for (const k of [...Object.values(KEYS), ...Object.values(FORMER)]) localStorage.removeItem(k); } catch { }
 }
 
 /* ───────── the shell's saved layout ───────── */

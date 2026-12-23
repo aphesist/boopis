@@ -33,7 +33,6 @@ const desktop = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' 
 export const DESKTOP = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(desktop);
 
 const IRIS = { id: 'iris', name: 'iris', shape: 'flower', color: '#3b82f6', state: 'idle' } as const;
-export const MOCK = { url: '/v6/__index.html', note: 'no board draws the bot\'s computer: a derived design for the owner (COVERAGE list 2)' };
 export const nodes = (html: string): HTMLElement[] => { const t = document.createElement('template'); t.innerHTML = html.trim(); return [...t.content.children].map((e) => kit.wire(e as HTMLElement)); };
 export const node = (html: string): HTMLElement => nodes(html)[0] as HTMLElement;
 export const st = (tags: State['tags'], setup: (c: AppCtx) => Promise<void>, note: string, overlay?: State['overlay']): State => ({ tags, note, app: { provider: { sessions: 'none' }, setup }, ...(overlay ? { overlay } : {}) });

@@ -9,7 +9,6 @@ import { board12 } from '../../board-fixtures';
 import type { DataProvider } from '../../../data/provider';
 
 const st = (tags: State['tags'], provider: ProviderSpec, setup: (c: AppCtx) => Promise<void>, extra: Partial<State> = {}): State => ({ tags, app: { provider: { sessions: 'none', ...provider }, setup }, ...extra });   /* no session: its turns are v6 (w33/session-s0) */
-const MOCK = { url: '/v6/__index.html', note: 'the v6 mock has no v7 surfaces: the approved v7 boards are screens 11, 12 and 13 (ds-v7)' };
 const bots = async (c: AppCtx): Promise<void> => { c.hx.setState({ tab: 'bots' }); await c.wait(500); };
 /* the main bot's head (K02 A) on board 12's roster, which has boopis; `alone` keeps boopis only (O-B01) */
 const headIn = (open?: string) => async (c: AppCtx): Promise<void> => {
@@ -32,7 +31,7 @@ const rail = (open?: string) => async (c: AppCtx): Promise<void> => {
 };
 
 const chrome: Story = {
-  id: 'v7/chrome', title: 'Chrome (v7)', area: 'shell', kind: 'surface', covers: ['surface:title-bar'], scope: '#hx-chrome', mock: MOCK,
+  id: 'v7/chrome', title: 'Chrome (v7)', area: 'shell', kind: 'surface', covers: ['surface:title-bar'], scope: '#hx-chrome',
   states: {
     'the Sessions tab': st(['typical'], {}, async (c) => { await c.wait(300); }, { note: 'the toggle, the title pill with a session\'s glyph (this fixture has no session, so it names the tab: "Sessions", board S41), the search hint, details and the window glyphs (board 05 A, P2 S5)' }),
     'a bot open': st(['typical', 'owner'], {}, pick('nina'), { note: 'the title pill carries the bot\'s orb (24) and name (15); it opens the details' }),
@@ -46,7 +45,7 @@ const chrome: Story = {
 };
 
 const sidebar: Story = {
-  id: 'v7/sidebar', title: 'Sidebar (v7)', area: 'shell', kind: 'surface', covers: ['surface:sidebar', 'surface:bots-roster'], scope: '#hx-list-bots .bt-rows', mock: MOCK,
+  id: 'v7/sidebar', title: 'Sidebar (v7)', area: 'shell', kind: 'surface', covers: ['surface:sidebar', 'surface:bots-roster'], scope: '#hx-list-bots .bt-rows',
   states: {
     'the roster': st(['typical', 'owner'], {}, pick('nina'), { note: 'a ListRow per bot: its 36 orb at rest, its name, "Needs you: ..." in amber, what it is doing, or its role' }),
     'one bot': st(['single'], { bots: 'one' }, bots),
@@ -70,7 +69,7 @@ const sidebar: Story = {
 };
 
 const railStory: Story = {
-  id: 'v7/rail', title: 'Rail (v7)', area: 'bots', kind: 'surface', covers: ['surface:bots-rail'], scope: '#hx-rail', mock: MOCK,
+  id: 'v7/rail', title: 'Rail (v7)', area: 'bots', kind: 'surface', covers: ['surface:bots-rail'], scope: '#hx-rail',
   states: {
     'the owner\'s seven and two groups': st(['typical', 'owner'], { patch: railRoster(7, 2) }, rail('iris')),
     'no bots, no groups': st(['empty'], { patch: railRoster(0, 0) }, rail()),
@@ -81,7 +80,7 @@ const railStory: Story = {
 };
 
 const chat: Story = {
-  id: 'v7/bot-chat', title: 'Bot chat (v7)', area: 'bots', kind: 'surface', covers: ['surface:bots-room'], scope: '#hx-view-bots .bt-room:not(.bt-group) .bt-log', mock: MOCK,
+  id: 'v7/bot-chat', title: 'Bot chat (v7)', area: 'bots', kind: 'surface', covers: ['surface:bots-room'], scope: '#hx-view-bots .bt-room:not(.bt-group) .bt-log',
   states: {
     'nina asks (the AskCard)': st(['typical', 'owner'], {}, pick('nina'), { note: 'the bot\'s bubble, then its approval: Hold to allow once and Deny (screen 11)' }),
     'atlas (a thread)': st(['typical'], {}, pick('atlas'), { note: 'your bubble in the bot\'s derived fill (18.1), the bot\'s on --bubble-agent' }),
@@ -92,7 +91,7 @@ const chat: Story = {
 };
 
 const roomStory: Story = {
-  id: 'v7/room', title: 'Room (v7)', area: 'bots', kind: 'surface', covers: ['surface:bots-group'], scope: '#hx-view-bots .bt-group .bt-log', mock: MOCK,
+  id: 'v7/room', title: 'Room (v7)', area: 'bots', kind: 'surface', covers: ['surface:bots-group'], scope: '#hx-view-bots .bt-group .bt-log',
   states: {
     'release crew': st(['typical', 'owner'], { fixtures: ['groups'] }, room, { note: 'each member\'s name in its colour above its first bubble and its orb at that bubble\'s foot; yours in ink (screen 12)' }),
     'a long group name': st(['long'], { fixtures: ['groups', 'long'] }, room),

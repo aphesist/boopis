@@ -241,9 +241,8 @@ function bootIn(app: HTMLElement): void {
   // attention seeded from the provider; modules refine it with hx:attention
   seedAttention();
 
-  // test hooks: ?preset=graphite or ?theme=light pick a preset at load
-  const qp = urlQuery.get('preset') || (urlQuery.get('theme') === 'light' ? 'bone' : null);
-  if (qp && themeApi.presets[qp]) { themeApi.preset(qp); state.theme = themeApi.scheme(); }
+  const asked = urlQuery.get('theme');
+  if (asked === 'light' || asked === 'dark') { themeApi.use(asked); state.theme = themeApi.scheme(); }
   syncV7Theme();
   /* the v7 look and the chrome's choices (Settings › Appearance and General) */
   applyLook(loadLook(), (scheme) => { if (state.theme !== scheme) setState({ theme: scheme }); });
@@ -305,10 +304,9 @@ function wire(): void {
   // settings, shortcuts sheet
   wireDialogs();
   on('hx:theme', (d) => {
-    /* a v6 preset (Settings > Appearance, the lab's presets) picks the v7 root's theme by its scheme; the root's own event is not followed again */
-    if (!String(d?.preset ?? '').startsWith('v7-')) syncV7Theme();
-    followScheme(d && d.scheme === 'light' ? 'light' : 'dark');
-    queueLayout(false);   // corners and density change sizes
+    if (d.from === 'app') syncV7Theme();
+    followScheme(d.scheme);
+    queueLayout(false);
   });
   on('hx:chrome', () => { applyChromePrefs(app); queueLayout(true); });
 

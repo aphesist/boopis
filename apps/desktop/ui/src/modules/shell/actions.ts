@@ -1,6 +1,5 @@
 /* What the keys, the palette and the menus do. */
 import { emit } from '../../core/bus';
-import { KEYS, readText, writeText } from '../../core/settings';
 import { getDockApi, viewHasDetails } from '../../core/registry';
 import { setState, state, toggle } from '../../core/state';
 import { themeApi } from '../../styles/theme';
@@ -46,17 +45,9 @@ export function toggleDockExpand(): void {
   if (api) api.setMode(dockMode() === 'expanded' ? 'normal' : 'expanded');
   else emit('hx:dock-expand', { toggle: true, from: 'keyboard' });
 }
-/** mod+shift+L: Bone, and back to the user's last dark theme with its overrides */
 export function toggleLightDark(): void {
-  const T = themeApi;
-  if (T.scheme() === 'light') {
-    const back = readText(KEYS.lastDark);
-    if (back) { try { T.importJSON(back); } catch { T.preset('catalog'); } } else T.preset('catalog');
-  } else {
-    writeText(KEYS.lastDark, T.exportJSON());
-    T.preset('bone');
-  }
-  kit.notify(T.scheme() === 'light' ? 'Light theme' : 'Dark theme');
+  themeApi.toggle();
+  kit.notify(themeApi.scheme() === 'light' ? 'Light theme' : 'Dark theme');
 }
 export function toggleOrbGrow(): void {
   setState({ orbGrow: !state.orbGrow });

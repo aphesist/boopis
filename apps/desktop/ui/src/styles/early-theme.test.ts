@@ -14,31 +14,33 @@ beforeEach(() => { localStorage.clear(); vi.unstubAllGlobals(); });
 
 describe('the document\'s theme before the app runs', () => {
   it('is dark by default, with nothing saved', () => { expect(run()).toBe('dark'); });
-  it('is the saved theme: Bone is light, any other preset dark', () => {
-    save('hx.v6.theme', { preset: 'bone' });
+  it('is the saved theme', () => {
+    save('hx.theme', { theme: 'light' });
     expect(run()).toBe('light');
-    save('hx.v6.theme', { preset: 'graphite' });
+    save('hx.theme', { theme: 'dark' });
     expect(run()).toBe('dark');
   });
-  it('follows the system when the person said so, whatever preset was last in force', () => {
+  it.each([['bone', 'light'], ['catalog', 'dark'], ['graphite', 'dark'], ['typewriter', 'dark']])('reads %s, saved by an earlier version, as %s', (preset, want) => {
+    save('hx.v6.theme', { preset });
+    expect(run()).toBe(want);
+  });
+  it('follows the system when the person said so, whatever theme was last in force', () => {
     save('hx.v7.look', { followSystem: true });
-    save('hx.v6.theme', { preset: 'bone' });
+    save('hx.theme', { theme: 'light' });
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q }));
     expect(run()).toBe('dark');
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: true, media: q }));
     expect(run()).toBe('light');
   });
   it('is dark where storage is blocked or holds nonsense', () => {
-    localStorage.setItem('hx.v6.theme', '{not json');
+    localStorage.setItem('hx.theme', '{not json');
     expect(run()).toBe('dark');
   });
-  it('the test hooks the shell reads (?preset=bone, ?theme=light) pick it too', () => {
-    save('hx.v6.theme', { preset: 'catalog' });
-    window.history.pushState({}, '', '/?preset=bone');
-    expect(run()).toBe('light');
+  it('?theme= picks it too, as the shell reads it', () => {
     window.history.pushState({}, '', '/?theme=light');
     expect(run()).toBe('light');
-    window.history.pushState({}, '', '/?preset=graphite');
+    save('hx.theme', { theme: 'light' });
+    window.history.pushState({}, '', '/?theme=dark');
     expect(run()).toBe('dark');
     window.history.pushState({}, '', '/');
   });

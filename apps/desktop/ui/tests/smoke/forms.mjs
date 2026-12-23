@@ -128,12 +128,10 @@ export async function formCards(env) {
     await page.addScriptTag({ content: AXE });
     const v = await page.evaluate(async () => { const res = await axe.run(document.getElementById('gal'), { resultTypes: ['violations'], preload: false, rules: { region: { enabled: false } } }); return res.violations.map((x) => ({ id: x.id, impact: x.impact, n: x.nodes.length, t: x.nodes.slice(0, 3).map((n) => n.target.join(' ') + (n.any[0] ? ' - ' + n.any[0].message.slice(0, 90) : '')) })); });
     check('forms', 'axe: every form kind, open, invalid, done and deferred, inline and compact', v.length === 0, v);
-    for (const preset of ['bone', 'graphite', 'typewriter']) {
-      await page.evaluate((p) => __hx.theme.preset(p), preset);
-      await page.waitForTimeout(250);
-      const w = await page.evaluate(async () => { const res = await axe.run(document.getElementById('gal'), { resultTypes: ['violations'], preload: false, runOnly: ['color-contrast'] }); return res.violations.map((x) => ({ id: x.id, n: x.nodes.length, t: x.nodes.slice(0, 2).map((n) => n.target.join(' ') + (n.any[0] ? ' - ' + n.any[0].message.slice(0, 100) : '')) })); });
-      check('forms', 'axe contrast of the form cards: ' + preset, w.length === 0, w);
-    }
+    await page.evaluate(() => __hx.theme.use('light'));
+    await page.waitForTimeout(250);
+    const w = await page.evaluate(async () => { const res = await axe.run(document.getElementById('gal'), { resultTypes: ['violations'], preload: false, runOnly: ['color-contrast'] }); return res.violations.map((x) => ({ id: x.id, n: x.nodes.length, t: x.nodes.slice(0, 2).map((n) => n.target.join(' ') + (n.any[0] ? ' - ' + n.any[0].message.slice(0, 100) : '')) })); });
+    check('forms', 'axe contrast of the form cards: light', w.length === 0, w);
   });
   await s.close();
 }

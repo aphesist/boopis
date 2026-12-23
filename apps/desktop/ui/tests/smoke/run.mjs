@@ -1,6 +1,3 @@
-/* Playwright smoke: boot without console errors, the four theme presets (and their contrast), the keyboard walk-through
-   (KEYMAP.md), the owner's decisions and the dock's gestures, and an axe scan with zero violations.
-   `node tests/smoke/run.mjs [boot|ground|themes|keys|owner|live|forms|mods|controls|store|corners|concentric|dock-empty|dock-motion|dock-presence|lab-probe|details|thread|newbot|orbs|first-run|pill|focus|panes|resize|sweep|axe]` runs one part. Exit code 1 on any failure. */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { check, errorsAll, results, scenario, start } from './harness.mjs';
@@ -49,13 +46,11 @@ if (want('boot')) {
   await s.close();
 }
 
-/* the window's ground from the first frame (owner test 1: a frame of v6's warm ground between the first run and the app): every frame
-   from the document's start until the shell is up, the page's ground (the body, the app's root) is the theme's v7 ground, never another */
 if (want('ground')) {
   const s = scenario(env);
-  for (const [preset, ground] of [['catalog', 'rgb(18, 18, 18)'], ['bone', 'rgb(252, 252, 252)']]) {
+  for (const [theme, ground] of [['dark', 'rgb(18, 18, 18)'], ['light', 'rgb(252, 252, 252)']]) {
     await s.safe('ground', async () => {
-      const page = await s.fresh({ q: 'preset=' + preset });
+      const page = await s.fresh({ q: 'theme=' + theme });
       await page.addInitScript(() => {
         const seen = []; window.__grounds = seen;
         const look = () => {
@@ -72,7 +67,7 @@ if (want('ground')) {
       const clear = 'rgba(0, 0, 0, 0)';
       const off = [...new Set(frames.flatMap((f) => f.split(' | ')).filter((c) => c !== ground && c !== clear))];
       const themed = frames.findIndex((f) => f.startsWith(ground)), late = frames.slice(Math.max(0, themed)).filter((f) => !f.startsWith(ground)).length;
-      check('ground', `${preset}: every frame from the document's start to the shell's is the v7 ground (${ground}) or nothing, never v6's or the other scheme's`, frames.length >= 240 && off.length === 0 && themed >= 0 && late === 0, { frames: frames.length, off, themed, late });
+      check('ground', `${theme}: every frame from the document's start to the shell's is the theme's ground (${ground}) or nothing, never the other theme's`, frames.length >= 240 && off.length === 0 && themed >= 0 && late === 0, { frames: frames.length, off, themed, late });
     });
   }
   await s.close();
@@ -80,14 +75,22 @@ if (want('ground')) {
 
 if (want('themes')) {
   const s = scenario(env);
-  for (const preset of ['catalog', 'graphite', 'bone', 'typewriter']) {
-    const page = await s.fresh({ q: 'preset=' + preset });
-    const r = await page.evaluate(() => ({ preset: document.documentElement.dataset.hxPreset, scheme: __hx.theme.scheme(), contrast: __hx.theme.contrast().filter((c) => !c.pass).map((c) => c.label + ' ' + c.ratio), dockBlack: getComputedStyle(document.querySelector('#hx-dock .k7-dock__slab path')).fill }));
-    check('themes', `${preset}: applies, every contrast pair holds, the dock stays black`, r.preset === preset && r.scheme === (preset === 'bone' ? 'light' : 'dark') && r.contrast.length === 0 && r.dockBlack === 'rgb(0, 0, 0)' && page.errors.length === 0, r);
+  const drawn = () => ({ theme: document.documentElement.dataset.hxTheme, scheme: __hx.theme.scheme(), body: document.body.dataset.theme, dockBlack: getComputedStyle(document.querySelector('#hx-dock .k7-dock__slab path')).fill });
+  for (const theme of ['dark', 'light']) {
+    const page = await s.fresh({ q: 'theme=' + theme });
+    const r = await page.evaluate(drawn);
+    check('themes', `${theme}: applies, and the dock stays black`, r.theme === theme && r.scheme === theme && r.body === theme && r.dockBlack === 'rgb(0, 0, 0)' && page.errors.length === 0, r);
+  }
+  for (const [preset, want] of [['catalog', 'dark'], ['graphite', 'dark'], ['typewriter', 'dark'], ['bone', 'light']]) {
+    const page = await s.fresh();
+    await page.evaluate((p) => { localStorage.removeItem('hx.theme'); localStorage.setItem('hx.v6.theme', JSON.stringify({ v: 1, preset: p, colors: {}, sans: null, mono: null, case: null, corners: null, density: null })); }, preset);
+    await page.reload(); await page.waitForFunction(() => window.__hx && document.querySelector('#hx-dock .k7-dock__slab path'));
+    const r = await page.evaluate(drawn), kept = await page.evaluate(() => [JSON.parse(localStorage.getItem('hx.theme') ?? '{}').theme, localStorage.getItem('hx.v6.theme')]);
+    check('themes', `${preset}, saved by an earlier version, loads as ${want}`, r.theme === want && r.body === want && kept[0] === want && kept[1] === null, { r, kept });
   }
   const page = await s.fresh();
-  const cycle = await page.evaluate(() => { const out = []; for (const id of ['graphite', 'bone', 'typewriter', 'catalog']) { __hx.theme.preset(id); out.push(document.documentElement.dataset.hxPreset + ':' + __hx.state.theme); } return out; });
-  check('themes', 'switching presets live updates the scheme in the shared state', cycle.join() === 'graphite:dark,bone:light,typewriter:dark,catalog:dark', cycle);
+  const cycle = await page.evaluate(() => { const out = []; for (const id of ['light', 'dark']) { __hx.theme.use(id); out.push(document.documentElement.dataset.hxTheme + ':' + __hx.state.theme); } return out; });
+  check('themes', 'switching themes live updates the scheme in the shared state', cycle.join() === 'light:light,dark:dark', cycle);
   await s.close();
 }
 
@@ -135,7 +138,7 @@ if (want('axe')) {
     ['dock: a bot\'s card open over the session', {}, async (p) => { await p.keyboard.press('Control+g'); await p.keyboard.press('d'); await p.waitForTimeout(300); await p.keyboard.press('Space'); }],
     ['dock: the asks open', {}, (p) => p.evaluate(() => __hx.dock().openAsks())],
     ['rail', {}, (p) => p.evaluate(() => __hx.setState({ left: 'rail' }))],
-    ['bone (light)', { q: 'preset=bone' }, null], ['graphite', { q: 'preset=graphite' }, null], ['typewriter', { q: 'preset=typewriter' }, null],
+    ['light', { q: 'theme=light' }, null],
     ['phone 390', { w: 390, h: 844 }, null]
   ];
   for (const [name, o, act] of STATES) {

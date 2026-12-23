@@ -73,8 +73,8 @@ function paletteItems(): Item[] {
   cmd('Keyboard shortcuts', 'mod+/', openKeys, ICON('keyboard'), 'keys help keymap');
   cmd('Appearance and theme', 'mod+shift+,', () => openSettings('appearance'), ICON('sliders'), 'theme colours fonts logo');
   cmd('Light or dark theme', 'mod+shift+L', toggleLightDark, ICON('sliders'), 'theme appearance');
-  const cur = themeApi.get().preset;
-  for (const [id, p] of Object.entries(themeApi.presets)) if (id !== cur) cmd('Use the ' + p.name + ' theme', '', () => setState({ theme: id }), ICON('sliders'), 'theme preset appearance ' + p.note);
+  const other = themeApi.get().theme === 'light' ? 'dark' : 'light';
+  cmd('Use the ' + other + ' theme', '', () => setState({ theme: other }), ICON('sliders'), 'theme appearance');
   return out;
 }
 /** how well an item matches a query: 0 is no match (exported for the unit tests) */

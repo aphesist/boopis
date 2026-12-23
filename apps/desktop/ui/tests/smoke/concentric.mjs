@@ -6,7 +6,7 @@
    centred on it, inside the window, and never over the text. */
 import { booted, check } from './harness.mjs';
 
-const CASES = [['dark', '', 1], ['light', 'preset=bone', 2], ['dark 1.6', '', 1.6]];
+const CASES = [['dark', '', 1], ['light', 'theme=light', 2], ['dark 1.6', '', 1.6]];
 
 /* every number the checks need, read in the page: the box (the kit Composer's one row), its controls, the tip.
    The corner controls are the first and the last of the row: "+" at the start, the primary circle at the end */

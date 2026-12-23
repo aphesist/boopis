@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-/* The v7 tokens (DESIGN-SYSTEM.md v7 sections 3 to 9, 17, 18 and 21.1): writes src/styles/tokens.v7.css from
-   src/styles/tokens.v7.json, the design's own source (copied byte for byte from docs/design/v7/tokens.v7.json on
-   w31/design-system-v7 at 8ec7ede3; never edited here). The values and their grouping follow the design's generator,
-   docs/design/v7/build-v7-css.mjs, with what the app needs on top:
-
-   - Scoped, not global. Every token is declared on `[data-ui="v7"]`, the root of a v7 surface (the lab's kit stories today,
-     the app's root once wave C moves the screens). The v6 tokens on :root stay as they are, so today's screens do not change.
-     `data-theme="dark" | "light"` sits on that root or on a descendant (the dock's content is always dark, 21.4).
-   - The hairline is one device pixel (elevation.hairline): 1px at 1x, 0.625px at 1.6x, 0.5px at 2x.
-   - The theme customization of section 18 that is CSS: corners C (`data-radii="c"`) and the light shadows B and C
-     (`data-shadow`). The accent is any hex and is derived at run time (components/v7/theme/theme.ts), since its text and focus
-     shades come from a contrast search.
-   - The theme-dependent board constants of the approved renders (ds-v7/src/kit.css: the composer's and floating lines, the
-     bubble ring, the switch's knob and track, the segmented thumb, the card line), which the kit's components read.
-   - The named component internals of section 7 (tokens.v7.json space.named) as `--pad-*` lengths, so no component writes a
-     literal spacing value (tokens.loose).
-
-   Run: node scripts/build-tokens-v7.mjs [--check] */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -138,7 +120,7 @@ both.push('--file-w: 260px;',                       /* a file card (kit.css .fil
   '--wc-w: 32px;', '--wc-h: 28px;', '--icon-l: 18px;',                 /* a window glyph's cell (kit.css .wc span) */
   '--find-w: 360px;', '--well-thread-h: 240px;',   /* find in a conversation (6e, derived): the bar's width; a handed-off task's transcript, at most this tall */
   '--pad-wide: 18px;', '--wide-h: 640px;', '--wide-head: 52px;',   /* the Store: a 900 by 640 dialog with no nav, its parts 18 in, its head 52 (board 15: screens.js store) */
-  '--palette-h: 520px;',                                 /* the command palette's most height (derived, no board: the v6 palette's) */
+  '--palette-h: 520px;',
   '--setup-mark-y: 98px;', '--setup-head-y: 196px;', '--setup-lede-w: 420px;', '--setup-card-w: 520px;', '--setup-gap: 28px;',   /* the first run's setup pages (onboarding ob3.css, onboarding.css .ob-page, ob2.css .ob2-pagespk) */
   '--setup-scene-w: 760px;', '--setup-scene-h: 300px;', '--setup-hero-w: 240px;', '--setup-hero-h: 160px;', '--setup-hero-logo: 96px;',   /* the scene and the hero logomark's stage (.ob-scene, .ob2-hero) */
   '--setup-acts-y: 640px;', '--setup-acts-w: 288px;', '--setup-skip-x: 24px;', '--setup-skip-y: 20px;',   /* the actions stacked at 640, 288 wide; the way out 24 in, 20 up (.ob-acts, .ob-skip) */

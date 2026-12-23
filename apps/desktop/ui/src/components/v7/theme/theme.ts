@@ -80,7 +80,7 @@ export function applyTheme(root: HTMLElement, o: ThemeOpts = {}): void {
     for (const k of keys) root.style.setProperty(k, t[k]);
   }
   /* orbs re-read the colours they resolved (the boopis bot's ink, cut-out eyes): the app's one theme event */
-  emit('hx:theme', { preset: 'v7-' + mode, scheme: mode });
+  emit('hx:theme', { scheme: mode, from: 'kit' });
 }
 
 /** section 18.1: a bot's derived fill for your bubble and the send button in its own chat. White text when 4.5:1 is

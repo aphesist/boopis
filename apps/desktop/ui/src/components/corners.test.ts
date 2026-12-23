@@ -64,24 +64,6 @@ describe('concentric corners (DESIGN-SYSTEM.md §8.2: R-corner-3, R-corner-4, R-
     expect(concentric({ outer: 20, pad: 12, floor: 8 }).loose).toBe(false);
   });
 
-  it('R-corner-3: every --r-in-* token of tokens.css is this arithmetic at every corners setting', () => {
-    const css = readFileSync(join(__dirname, '..', 'styles', 'tokens.css'), 'utf8');
-    const num = (name: string, block: string): number | null => { const m = new RegExp(name + ':\\s*([\\d.]+)px').exec(block); return m ? parseFloat(m[1] ?? '') : null; };
-    const root = /:root\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
-    const tokens = [...root.matchAll(/--r-in-([a-z]+):\s*max\(var\(--r-floor\), calc\(var\((--r-[a-z]+)\) - var\((--[a-z-]+)\)\)\)/g)];
-    expect(tokens.length).toBeGreaterThanOrEqual(8);
-    for (const corners of ['default', 'sharp', 'round']) {
-      const over = corners === 'default' ? '' : (new RegExp(':root\\[data-hx-corners="' + corners + '"\\]\\s*\\{([^}]*)\\}').exec(css)?.[1] ?? '');
-      const v = (n: string): number => num(n, over) ?? num(n, root) ?? NaN;
-      for (const [, name, outer, pad] of tokens) {
-        const floor = v('--r-floor'), R = v(outer ?? ''), P = v(pad ?? '');
-        const want = Math.max(floor, R - P);   /* the token, evaluated */
-        expect([name, corners, concentric({ outer: R, pad: P, floor }).rIn]).toEqual([name, corners, Math.min(R, want)]);
-        expect(want).toBeLessThanOrEqual(R);   /* the tokens never need the clamp to the outer radius */
-      }
-    }
-  });
-
   it('corners.css declares exactly these formulas, once', () => {
     const css = readFileSync(join(__dirname, 'corners.css'), 'utf8').replace(/\s+/g, ' ');
     expect(css).toContain('--r-in: ' + CORNER_CSS.rIn + ';');

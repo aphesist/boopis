@@ -1,32 +1,3 @@
-/* The UI lab's in-page checks (`pnpm lab:check` injects this file into every frame). Plain browser JavaScript, no
-   imports: `window.__labProbe.run(opts)` looks at one state's scope as it is drawn now (the checker forces hover, focus
-   and pressed states and switches theme and width around it) and returns findings:
-     { check, msg, el, rect: {x, y, w, h} (page coordinates), key (stable, for de-duplication) }
-   The checks (docs/UI-LAB.md):
-     geometry.contain   a shaped child's box (and its rounded corners) stays inside its shaped container's rounded rect
-                        (and is not cut part-way by a scroller on a side it does not scroll)
-     geometry.center    items of a control row are vertically centred within 1 px
-     geometry.clip      text is not clipped unless it ends in an ellipsis
-     geometry.hscroll   no horizontal scroll (the page, or a scroller that is not code)
-     geometry.target    hit targets are at least 24 px (WCAG 2.5.8, DESIGN-SYSTEM.md section 15), or spaced as 2.5.8 allows
-     geometry.overlap   text painted over other text: two visible text runs in different subtrees whose boxes meet, with nothing opaque
-                        above the lower one and neither clipped away (overlays are meant to sit over text and are left out)
-     concentric         a shape in a container's corner has equal insets, radius = outer - inset (the preset's --r-floor) or a pill, and
-                        never crosses the container's edge, focus ring and hover fill included (section 8.2, 14.10)
-     overlay            tooltips, menus and popovers sit outside their anchor with the system's gap, inside the window,
-                        aligned as the system says, never over the anchor's container's text field (14.18, 14.19, 14.23)
-     tokens.computed    computed colours, font sizes and radii are design-system tokens (section 3)
-     tokens.spacing     computed padding, margin and gap are on the spacing scale (a warning: the system names some
-                        literal paddings itself)
-     native             no unthemed native control (select, date, colour, range, file, number, checkbox and radio drawn
-                        by the engine, progress, meter)
-     scrollbar          every scroller has the system's scrollbar: a ::-webkit-scrollbar rule (WebKitGTK ignores
-                        scrollbar-width) no wider than --scroll-size (8) and a thumb in --scroll-thumb-color, mixed by
-                        --sb-a; at rest (not scrolling, not under the pointer) no scroller shows a thumb (--sb-a is 0;
-                        owner test 1, 9); and fades an edge it is scrolled off
-                        (R-scroll-9): the edge flags match its position and a ScrollFrame's edge shows on that side
-   And two helpers for the stability check: `signature(root)` (the DOM's structure, for render-twice) and
-   `sampler(root, {orbs})` (frames of opacity, visibility and boxes during an interaction, plus nodes replaced). */
 (() => {
   const SKIP_INSIDE = 'orb-avatar, boopis-logo, svg, canvas, .hx-probe, script, style, template';
   /* visually hidden text (the screen reader's) is not drawn: no geometry, no tokens */
@@ -60,13 +31,13 @@
   /* token values as they resolve on a ground: the root, or an element that re-derives tokens (the dock's black,
      [data-ground]), so a colour derived on the dock is still a token */
   const tokenCache = new Map();
-  const groundOf = (e) => (e && e.closest && e.closest('[data-ui="v7"] [data-theme], [data-ui="v7"][data-theme], [data-ground], [data-hx-preset]:not(html)')) || document.documentElement;   /* an app surface on the kit (data-ui and data-theme on it, w33) is its own ground */   /* a v7 island in the other theme (the dock's dark inside) is its own ground */
+  const groundOf = (e) => (e && e.closest && e.closest('[data-ui="v7"] [data-theme], [data-ui="v7"][data-theme], [data-ground]')) || document.documentElement;
   function tokens(names, ground) {
     ground = ground || document.documentElement;
     const de = document.documentElement;
     /* a v7 root (the kit's stories: data-ui="v7" on the body) themes by its own attributes and accent properties */
     const v7 = document.querySelector('[data-ui="v7"]');
-    const key = [de.getAttribute('data-hx-preset'), de.getAttribute('data-hx-theme'), de.getAttribute('data-hx-corners'), de.getAttribute('data-hx-density'), de.style.cssText,
+    const key = [de.getAttribute('data-hx-theme'), de.style.cssText,
       v7 ? [v7.getAttribute('data-theme'), v7.getAttribute('data-radii'), v7.getAttribute('data-shadow'), v7.style.cssText].join(',') : ''].join('|');
     const hit = tokenCache.get(ground);
     if (hit && hit.key === key) return hit;
@@ -249,9 +220,6 @@
 
   /* ───────── the checks ───────── */
   function run(o) {
-    /* a colour or a radius in flight (a preset swap, or a surface that was not drawn when the preset changed and first paints from the old colour)
-       is taken to its end first, so R-colour-1 reads the colour a surface rests at and never one half-way. Only colours and corners: a box that
-       is travelling (a sidebar, a menu) keeps travelling, and what closes when its anchor leaves is the app's to do in its own time. */
     for (const a of document.getAnimations()) if (a instanceof CSSTransition && /color|background|shadow|outline|fill|stroke|radius/.test(a.transitionProperty)) { try { a.finish(); } catch { /* an animation that cannot finish is left */ } }
     const scope = o.scope ? document.querySelector(o.scope) : (window.__lab && window.__lab.scope && window.__lab.scope()) || document.body;
     if (!scope) return { error: 'no scope', findings: [] };
@@ -570,7 +538,7 @@
           if (hasText && !T.fs.has(r1(px(s.fontSize)))) stray('tokens.computed', e, 'font-size', s.fontSize);
           if (hasText && T.families.size && !T.families.has(s.fontFamily.replace(/\s+/g, ' '))) stray('tokens.computed', e, 'font-family', s.fontFamily.split(',')[0] + ' (not --sans or --mono, R-type-1)');
           if (hasText && s.lineHeight !== 'normal' && !v7Line(e, px(s.lineHeight))) { const ratio = Math.round(px(s.lineHeight) / px(s.fontSize) * 100) / 100; if (![1, 1.2, 1.35, 1.45, 1.5, 1.6].some((x) => Math.abs(x - ratio) < 0.03)) stray('tokens.computed', e, 'line-height', s.lineHeight + ' (' + ratio + ', not a --lh-* ratio, R-type-4)'); }
-          if (hasText && /uppercase|capitalize/.test(s.textTransform)) stray('tokens.computed', e, 'text-transform', s.textTransform + ' (sentence case only; --ui-case lowers, R-copy-1)');
+          if (hasText && /uppercase|capitalize/.test(s.textTransform)) stray('tokens.computed', e, 'text-transform', s.textTransform + ' (sentence case only, R-copy-1)');
           const r = e.getBoundingClientRect(), pill = Math.min(r.width, r.height) / 2;
           for (const v of radiiOf(s)) {
             if (v === 0 || v >= 999 || T.radii.has(r1(v)) || Math.abs(v - pill) < 0.6) continue;

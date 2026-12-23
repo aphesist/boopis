@@ -1,11 +1,3 @@
-/* The lab's CI gate (docs/UI-LAB.md, "What CI blocks on"): reads the reports and fails on any finding whose check is not `visual`.
-
-   The v7 checks (rules.mjs rows with `v7: true`) are report-only until the v7 kit lands: today's v6 screens fail them by design and
-   the kit replaces those screens. The switch is LAB_V7_BLOCKING: unset or 0, a v7 finding is printed and counted but does not fail
-   the job; "kit", it blocks on the v7 kit's own stories (ids kit/..., in src/components/v7/<name>/) and source (src/components/v7/), which are built to
-   pass it, and is reported for the v6 screens wave C moves; 1, it blocks everywhere. ci.yml sets "kit" since kit-v7.
-
-   node tests/lab/gate.mjs [lab-report/summary.json] [--orbs lab-report-orbs/summary.json] */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +24,7 @@ const visual = findings.filter((f) => f.check === 'visual');
 const blocksV7 = (f) => V7_BLOCKING || (V7_KIT && onKit(f));
 const v7s = findings.filter((f) => f.check !== 'visual' && v7(f) && !blocksV7(f));
 const bad = findings.filter((f) => f.check !== 'visual' && (!v7(f) || blocksV7(f)));
-console.log(`lab gate: ${bad.length} failures that block, ${V7_BLOCKING ? 'v7 checks blocking' : v7s.length + ' v7 findings reported only (' + (V7_KIT ? 'the kit\'s block; the v6 screens\' are reported' : 'LAB_V7_BLOCKING is off') + ')'}, ${visual.length} screenshot differences (reported only)`);
+console.log(`lab gate: ${bad.length} failures that block, ${V7_BLOCKING ? 'v7 checks blocking' : v7s.length + ' v7 findings reported only (' + (V7_KIT ? 'the kit\'s block; the other stories\' are reported' : 'LAB_V7_BLOCKING is off') + ')'}, ${visual.length} screenshot differences (reported only)`);
 if (v7s.length) console.log('  v7: ' + count(v7s));
 if (bad.length) console.log('  blocking: ' + count(bad));
 for (const f of bad.slice(0, 80)) console.log('  ' + f.check + ' | ' + (f.story ? f.story + ' / ' + f.state + ' | ' + (f.el ?? '') : f.file + ':' + (f.line ?? '')) + ' | ' + f.msg);

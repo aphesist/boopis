@@ -31,8 +31,7 @@ export type Forced = 'hover' | 'focus' | 'active';
 /** a pseudo-state forced on the elements a selector matches (the lab rewrites :hover, :focus-visible, :active into attributes) */
 export interface Force { sel: string; state: Forced }
 
-/** the v6 mock's counterpart: a page under design/v6, optionally an element to crop to */
-export interface MockRef { url: string; crop?: string; note?: string }
+export interface BoardRef { url: string; crop?: string; note?: string }
 
 /** an interaction the stability check samples frame by frame: nothing may be replaced, flicker or jump */
 export interface Interaction {
@@ -60,7 +59,7 @@ export interface LabHx {
   setState(patch: Record<string, unknown>): void;
   emit(type: string, detail?: unknown): void;
   card: typeof card; squircle: typeof squircle; popover: typeof popover; tooltip: typeof tooltip;
-  theme: { preset(id: string): void };
+  theme: { use(id: 'dark' | 'light'): void };
   data(): DataProvider;
   dock(): DockApi | null;
 }
@@ -116,7 +115,7 @@ export interface State {
   allow?: Readonly<Partial<Record<CheckId, Allowance>>>;
   /** the element the checks look at, overriding the story's */
   scope?: string;
-  mock?: MockRef;
+  board?: BoardRef;
   /** right to left */
   dir?: 'rtl';
 }
@@ -130,7 +129,7 @@ export interface Story {
   covers: readonly string[];
   /** what the checks look at in an app state (a stage state is checked as its cell) */
   scope?: string;
-  mock?: MockRef;
+  board?: BoardRef;
   states: Readonly<Record<string, State>>;
 }
 

@@ -9,7 +9,6 @@ const LIVE = { 'stability.render': 'the recording replays with live timing' } as
 
 const pages: Story = {
   id: 'pages/window', title: 'Whole window', area: 'shell', kind: 'page', covers: ['page:empty', 'page:conversation', 'page:live', 'page:bots', 'page:settings', 'page:first-run'],
-  mock: { url: '/v6/__index.html' },
   states: {
     'empty app': page(['empty', 'owner'], { sessions: 'none', bots: 'none' }),
     'a conversation': page(['typical']),

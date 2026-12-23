@@ -3,7 +3,7 @@
 import { kit } from '@boopis/ui';
 import { frames } from '../../story';
 import type { AppCtx, State, Story } from '../../types';
-import { blur, menuAt, MOCK, node, nodes, open, showDialog, st } from '../../computer-fixtures';
+import { blur, menuAt, node, nodes, open, showDialog, st } from '../../computer-fixtures';
 import firstRun from './first-run-app.stories';
 import { serverDialog } from '../../../modules/settings/computer-setup';
 import { pairDialog, type PairValues } from '../../../modules/settings/computer-pair';
@@ -138,7 +138,7 @@ const choosing = (at: number | 'press') => async (c: AppCtx): Promise<void> => {
 };
 
 const story: Story = {
-  id: 'v7/bots-computer-setup', title: 'The bot\'s computer: where it is set up (design, for the owner)', area: 'bots', kind: 'surface', covers: [], scope: '#hx-app', mock: MOCK,
+  id: 'v7/bots-computer-setup', title: 'The bot\'s computer: where it is set up (design, for the owner)', area: 'bots', kind: 'surface', covers: [], scope: '#hx-app',
   states: {
     '5a Settings, General': st(['typical'], settings(), 'the default; Docker; other computers may send bots here (off: later); the three kinds as equals'),
     '5b the default: choosing': st(['open'], settings({ menu: true }), 'this computer, a computer of yours, a server you rent', { anchor: '[data-lab-default]', layer: '[data-kit~="Menu"]' }),

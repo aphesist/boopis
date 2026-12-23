@@ -9,7 +9,7 @@ data/
   store.ts          small reactive containers a provider builds its streams from (store, emitter, feed)
   index.ts          setProvider() / data(): the one place the app learns its provider
   select.ts         which provider this build runs on (VITE_DATA_PROVIDER, default "mock")
-  mock-data.ts      today's content: v6's data.js plus what lived inside the v6 modules
+  mock-data.ts      the mock's content
   mock-provider.ts  serves mock-data through the interfaces and plays the backend (replies, runs, approvals)
 ```
 
@@ -50,21 +50,6 @@ A command never returns the new state for the UI to apply. The UI calls `bots.se
 - Forms (docs/FORMS.md): a turn carries the `forms` it raised (`AgentTurn.forms`), and the feed adds `form-opened` and `form-resolved` (answered here, in the dock, or by another device). The same `FormSpec` is also a `FormWait`, so the dock's queue shows it. `forms.submit` takes the secret fields' values apart from the rest: they go to the keychain and nowhere else, and the promise rejects with words the card shows when the answer was not delivered.
 
 One decision, one path: an approval is decided with `bots.decide` (in a thread) or `waits.resolve` (in the dock), and the provider tells **both** the thread and the dock. The Session tab's open question works the same way (`sessions.answerBlank` or `waits.resolve`). The v6 mock-up passed `hx:approval`, `hx:bot-state` and `hx:bot-message` between modules to keep them in step; those are gone, and the provider is the one source of truth.
-
-## Mapping from the mock-up
-
-The v6 mock-up read `HX.data` (the `data.js` file) and mutated it from three modules. What moved where:
-
-| v6 | Here |
-|---|---|
-| `data.js` `bots`, `botThreads`, `botSuggestions` | `mock-data.ts`; `bots.snapshot()`, `bots.catalog().suggestions` |
-| `data.js` `sessions`, `conversation`, `composerDraft` | `sessions.list`, `sessions.conversation(id)`, `sessions.draft()` |
-| `data.js` `context`, `connectors`, `output`, `environment`, `todos`, `changes`, `governance`, `ledger` | `details.*` |
-| session.js `STEPS`, `HISTORIES`, `BLANK`, `diffFiles` | the turns' `steps`, other sessions' turns, `BlankData.rewrites`, `sessions.diff()` |
-| session.js `DECISIONS` | `feedforward.catalog()` |
-| bots.js `ACTIVITY`, `SPENT`, `REPLY`, the model, channel and approval lists | `Bot.activity`, `Bot.spent`, the mock's replies, `bots.catalog()` |
-| dock.js `LAST`, `SCHED`, `S.run`, `S.waits` | `Bot.last`, `schedules`, `run`, `waits` |
-| the timers in the modules that faked a reply, a run, a sign-in or a dictation | the mock provider (`mock-provider.ts`) |
 
 ## The live provider (`src/host/`)
 

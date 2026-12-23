@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/* `pnpm kit:docs`: the kit's article as ONE self-contained HTML file, dist-kit-docs/kit-docs.html (gitignored).
-
-   1. builds kit-docs/ with vite.kit-docs.config.ts: one script, one stylesheet, the fonts inlined as data URIs;
-   2. folds the script and the stylesheet into the page, so the file needs nothing beside it;
-   3. checks the result: no reference to the network (no http(s) URL in a src, href, url() or @import; the v6 tokens' Google Fonts
-      import is dropped, the fonts are the bundled ones), under 10 MB, and none of the words that must not appear in a published page
-      (the owner's handle, a GitHub address, internal project names).
-   Run it after changing a component's folder; the article is written from the folders, so it is then current. */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -21,8 +13,7 @@ execFileSync(process.execPath, [join(UI, 'node_modules', 'vite', 'bin', 'vite.js
 
 let page = readFileSync(join(BUILD, 'index.html'), 'utf8');
 const asset = (ref) => readFileSync(join(BUILD, ref.replace(/^\.\//, '')), 'utf8');
-/* the stylesheet: the remote font import of the v6 tokens goes (the faces are bundled and inlined) */
-page = page.replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g, (_, ref) => '<style>' + asset(ref).replace(/@import\s+(?:url\(\s*)?(["'])https?:[^"']*\1\s*\)?[^;]*;/g, '') + '</style>');
+page = page.replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g, (_, ref) => '<style>' + asset(ref) + '</style>');
 /* the script, as a module in the page; a literal "</script" inside it would end the element early */
 page = page.replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/g, (_, ref) => '<script type="module">' + asset(ref).replace(/<\/script/gi, '<\\/script') + '</script>');
 writeFileSync(FILE, page);

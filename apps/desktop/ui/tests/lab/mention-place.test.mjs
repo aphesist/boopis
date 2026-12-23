@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, normalize } from 'node:path';
-import { labRoute, localFonts, typeOf, UI_ROOT } from './serve.mjs';
+import { labRoute, typeOf, UI_ROOT } from './serve.mjs';
 
 const require = createRequire(import.meta.url);
 const DIST = join(UI_ROOT, 'dist-e2e');
@@ -27,7 +27,7 @@ before(async () => {
     const f = normalize(join(DIST, decodeURIComponent((req.url || '/').split('?')[0])));
     if (!f.startsWith(DIST) || !existsSync(f) || statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': typeOf(f) });
-    res.end(/\.(html|css)$/.test(f) ? localFonts(readFileSync(f, 'utf8')) : readFileSync(f));
+    res.end(readFileSync(f));
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   browser = await require('playwright').chromium.launch();
@@ -40,7 +40,7 @@ async function run(rate) {
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate });
-  await page.goto('http://127.0.0.1:' + server.address().port + '/lab.html?frame=1&story=bots%2Fgroup&state=' + encodeURIComponent('a mention hovered') + '&preset=bone');
+  await page.goto('http://127.0.0.1:' + server.address().port + '/lab.html?frame=1&story=bots%2Fgroup&state=' + encodeURIComponent('a mention hovered') + '&theme=light');
   await page.waitForFunction(() => document.documentElement.dataset.labReady === '1', null, { timeout: 120000 });
   const look = () => page.evaluate(() => {
     const sc = document.querySelector('.bt-group .bt-scroll');
@@ -49,9 +49,8 @@ async function run(rate) {
     return { top: sc.scrollTop, mention: rect(m), pop: rect(pop), vh: innerHeight };
   });
   const first = await look();
-  /* the lab's own walk: a preset, then the windows 390, 1200 and 1440; each step waits for its size and two frames, not for a time */
   const frames = (n) => page.evaluate((k) => new Promise((ok) => { const f = () => (--k <= 0 ? ok() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
-  await page.evaluate((p) => window.__lab.preset(p), 'bone');
+  await page.evaluate((p) => window.__lab.theme(p), 'light');
   await frames(2);
   for (const w of WALK) {
     const h = w <= 390 ? 844 : 900;

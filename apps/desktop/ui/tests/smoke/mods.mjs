@@ -66,7 +66,7 @@ export async function mods(env, AXE) {
     check('mods', 'dismissing a notice shows the next at once, and the last has no count', t3.text === 'Context is at 78%' && t3.more === '' && t3.shown, t3);
 
     /* the theme card previews live; the dock stays black */
-    const pv = await page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), card: document.querySelector('hx-card[data-mod-theme] .k7-ask__ask')?.textContent, live: document.querySelector('hx-card[data-previewing] .k7-ask__head .k7-word')?.textContent, dock: getComputedStyle(document.querySelector('#hx-dock .k7-dock__slab path')).fill, saved: localStorage.getItem('hx.v6.theme') }));
+    const pv = await page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), card: document.querySelector('hx-card[data-mod-theme] .k7-ask__ask')?.textContent, live: document.querySelector('hx-card[data-previewing] .k7-ask__head .k7-word')?.textContent, dock: getComputedStyle(document.querySelector('#hx-dock .k7-dock__slab path')).fill, saved: localStorage.getItem('hx.theme') }));
     check('mods', 'the theme card asks "Apply name\'s colours?" and the whole app previews them, "Previewing" showing', pv.previewing && pv.brass === '#b8a4f0' && /Apply test-runner.s colours\?/.test(pv.card) && pv.live === 'previewing', pv);
     check('mods', 'a preview is never saved, and the dock stays pitch black in it', !/b8a4f0/.test(pv.saved ?? '') && pv.dock === 'rgb(0, 0, 0)', pv);
 
@@ -116,7 +116,7 @@ export async function mods(env, AXE) {
     /* Reject, and every way a preview ends */
     await page.evaluate(() => document.querySelector('hx-card[data-mod-theme] [data-action="cancel"]')?.scrollIntoView());
     await page.click('hx-card[data-mod-theme] [data-action="cancel"]'); await page.waitForTimeout(300);
-    const rj = await page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), saved: localStorage.getItem('hx.v6.theme'), text: document.querySelector('hx-card[data-mod-theme]')?.textContent }));
+    const rj = await page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), saved: localStorage.getItem('hx.theme'), text: document.querySelector('hx-card[data-mod-theme]')?.textContent }));
     check('mods', 'Reject restores the previous theme at once and says so', !rj.previewing && rj.brass !== '#b8a4f0' && !/b8a4f0/.test(rj.saved ?? '') && /Rejected, and the theme is as it was/.test(rj.text), rj);
     check('mods', 'nothing in the run logged a console error', page.errors.length === 0, page.errors);
   });
@@ -126,18 +126,18 @@ export async function mods(env, AXE) {
     await send(page);
     /* Keep commits; Later restores (Esc is Reject's key since 6d); opening it again previews it again; another theme chosen ends it without bringing the old one back */
     const card = 'hx-card[data-mod-theme]';
-    const st = () => page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), preset: document.documentElement.dataset.hxPreset }));
+    const st = () => page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), theme: document.documentElement.dataset.hxTheme }));
     await page.click(card + ' [data-action="defer"]'); await page.waitForTimeout(300);
     const later = await st();
     check('mods', 'Later on the card restores the theme, and the card says it stays as it was', !later.previewing && later.brass !== '#b8a4f0' && /Later, and the theme stays as it was/.test(await text(page, card)), later);
     await page.click(card + ' [data-action="reopen"]'); await page.waitForTimeout(300);
     check('mods', 'opening it again previews it again', (await st()).previewing && (await st()).brass === '#b8a4f0');
-    await page.evaluate(() => __hx.theme.preset('graphite')); await page.waitForTimeout(200);
+    await page.evaluate(() => __hx.theme.use('light')); await page.waitForTimeout(200);
     const other = await st();
-    check('mods', 'choosing another theme ends the preview and keeps the one chosen', !other.previewing && other.preset === 'graphite' && other.brass !== '#b8a4f0', other);
-    await page.evaluate(() => __hx.theme.preset('catalog'));
+    check('mods', 'choosing another theme ends the preview and keeps the one chosen', !other.previewing && other.theme === 'light' && other.brass !== '#b8a4f0', other);
+    await page.evaluate(() => __hx.theme.use('dark'));
     await page.click(card + ' [data-action="submit"]'); await page.waitForTimeout(400);
-    const kept = await page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), saved: localStorage.getItem('hx.v6.theme'), text: document.querySelector('hx-card[data-mod-theme]')?.textContent }));
+    const kept = await page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: getComputedStyle(document.documentElement).getPropertyValue('--brass').trim(), saved: localStorage.getItem('hx.theme'), text: document.querySelector('hx-card[data-mod-theme]')?.textContent }));
     check('mods', 'Keep commits the colours and saves them, and says so', !kept.previewing && kept.brass === '#b8a4f0' && /b8a4f0/.test(kept.saved ?? '') && /Kept test-runner.s colours/.test(kept.text), kept);
   });
 
@@ -167,14 +167,13 @@ export async function mods(env, AXE) {
     const card = 'hx-card[data-mod-theme="low-light"]';
     await page.evaluate((c) => document.querySelector(c)?.scrollIntoView(), card);
     await page.waitForTimeout(300);
-    const css = () => page.evaluate(() => { const g = (t) => document.documentElement.style.getPropertyValue(t); return { previewing: __hx.theme.previewing(), text: g('--text'), quiet: g('--text-quiet'), brass: g('--brass'), ground: g('--bg-2'), say: document.querySelector('hx-card[data-mod-theme="low-light"] .k7-ask__sub')?.textContent ?? '', live: document.querySelector('hx-card[data-previewing] .k7-ask__head .k7-word')?.textContent ?? '', failing: __hx.theme.contrast().filter((c) => c.scope === 'app' && c.min >= 4.5 && !c.pass).map((c) => c.label + ' ' + c.ratio) }; });
+    const css = () => page.evaluate(() => { const g = (t) => document.documentElement.style.getPropertyValue(t); return { previewing: __hx.theme.previewing(), text: g('--text'), quiet: g('--text-quiet'), brass: g('--brass'), ground: g('--bg-2'), say: document.querySelector('hx-card[data-mod-theme="low-light"] .k7-ask__sub')?.textContent ?? '', live: document.querySelector('hx-card[data-previewing] .k7-ask__head .k7-word')?.textContent ?? '' }; });
     const pv = await css();
     check('mods', 'a colour that would make text hard to read is not applied: the theme\'s own text stays, and the rest applies', pv.previewing && pv.text === '' && pv.quiet === '' && pv.brass === '#c8e0ff' && pv.ground === '#201e31' && pv.live === 'previewing', pv);
     check('mods', 'the card lists what it skipped, in plain words', /Skipped 2 colours that would make text hard to read: text on surface, quiet text\./.test(pv.say), pv.say);
-    check('mods', 'in the real cascade every pair that carries text still holds while it previews', pv.failing.length === 0, pv.failing);
     await page.click(card + ' [data-action="submit"]'); await page.waitForTimeout(400);
-    const kept = await page.evaluate((c) => ({ saved: JSON.parse(localStorage.getItem('hx.v6.theme') ?? '{}').colors ?? {}, text: document.querySelector(c)?.textContent ?? '', failing: __hx.theme.contrast().filter((x) => x.scope === 'app' && x.min >= 4.5 && !x.pass).length }), card);
-    check('mods', 'Keep stores only what was applied, and says what was left out', JSON.stringify(Object.keys(kept.saved).sort()) === JSON.stringify(['--bg-2', '--brass']) && /Kept low-light.s colours, without 2 that would make text hard to read/.test(kept.text) && kept.failing === 0, kept);
+    const kept = await page.evaluate((c) => ({ saved: JSON.parse(localStorage.getItem('hx.theme') ?? '{}').colors ?? {}, text: document.querySelector(c)?.textContent ?? '' }), card);
+    check('mods', 'Keep stores only what was applied, and says what was left out', JSON.stringify(Object.keys(kept.saved).sort()) === JSON.stringify(['--bg-2', '--brass']) && /Kept low-light.s colours, without 2 that would make text hard to read/.test(kept.text), kept);
   });
 
   await s.safe('mods', async () => {
@@ -189,7 +188,7 @@ export async function mods(env, AXE) {
     const card = 'hx-card[data-mod-theme="low-light"]';
     await page.evaluate((c) => document.querySelector(c)?.scrollIntoView(), card);
     await page.click(card + ' [data-action="cancel"]'); await page.waitForTimeout(300);
-    const r = await page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: document.documentElement.style.getPropertyValue('--brass'), saved: localStorage.getItem('hx.v6.theme') ?? '' }));
+    const r = await page.evaluate(() => ({ previewing: __hx.theme.previewing(), brass: document.documentElement.style.getPropertyValue('--brass'), saved: localStorage.getItem('hx.theme') ?? '' }));
     check('mods', 'Reject restores the theme at once after a preview that skipped a colour, and nothing was saved', !r.previewing && r.brass !== '#c8e0ff' && !/c8e0ff|1a1a1a/.test(r.saved), r);
   });
 

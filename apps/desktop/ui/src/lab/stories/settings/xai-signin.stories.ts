@@ -45,7 +45,7 @@ const WIDTH = 480;
 const state = (tags: State['tags'], render: Render, extra: Partial<State> = {}): State => ({ tags, render, width: WIDTH, ...extra });
 
 const story: Story = {
-  id: 'settings/xai-signin', title: 'Sign-in card: SuperGrok', area: 'settings', kind: 'card', covers: [], mock: { url: '/v6/__index.html', note: 'the mock has no sign-in card; it is the ChatGPT card with xAI\'s words' },
+  id: 'settings/xai-signin', title: 'Sign-in card: SuperGrok', area: 'settings', kind: 'card', covers: [],
   states: {
     'its button': state(['typical', 'empty'], draw({}, { press: false })),
     'getting a code': state(['loading'], draw({ code: 'never' })),

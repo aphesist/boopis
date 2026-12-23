@@ -1,13 +1,4 @@
-/* Apple's continuous corners as SVG path data: the pure math of `squircle` (no DOM).
-
-   Figma's corner smoothing, ported from figma-squircle (MIT licence, Copyright (c) 2021 Tien Pham,
-   github.com/phamfoo/figma-squircle), which follows Daniel Furse, "Desperately seeking squircles" (Figma, 2018).
-   A corner of radius R with smoothing ξ (0.6, as iOS) keeps a circular arc of 90(1 − ξ) degrees in its middle and
-   replaces each end with a cubic, so the curvature eases in from zero at the straight edge; the corner runs
-   (1 + ξ)·R along each edge. Where an edge is too short for that run, ξ shrinks first (a corner never passes the
-   middle of an edge). The numbers are the v6 reference's (`design/v6/components/components.js`, the golden paths in
-   `squircle-path.test.ts` are its output). */
-
+/* Ported from figma-squircle (MIT licence, Copyright (c) 2021 Tien Pham, github.com/phamfoo/figma-squircle). */
 export const DEFAULT_SMOOTHING = 0.6;
 const RAD = Math.PI / 180;
 /** coordinates are written with two decimals, as the reference does */

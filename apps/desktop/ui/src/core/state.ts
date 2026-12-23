@@ -54,7 +54,6 @@ export function saveState(): void {
 
 export interface StatePatch {
   tab?: string; left?: string; right?: string; dock?: string; orbGrow?: boolean; dockCentred?: boolean; dockCompact?: boolean;
-  /** 'light' or 'dark' pick the Bone or Card catalog preset; any other value is a preset id */
   theme?: string;
   /** set by back and forward so history is not pushed again */
   _fromHistory?: boolean;
@@ -88,8 +87,7 @@ export function setState(input: StatePatch): Readonly<AppState> {
   if (typeof patch.dockCentred === 'boolean') next.dockCentred = patch.dockCentred;
   if (typeof patch.dockCompact === 'boolean') next.dockCompact = patch.dockCompact;
   if (patch.theme) {
-    const id = patch.theme === 'light' ? 'bone' : patch.theme === 'dark' ? 'catalog' : patch.theme;
-    if (themeApi.presets[id]) themeApi.preset(id);
+    if (patch.theme === 'light' || patch.theme === 'dark') themeApi.use(patch.theme);
     patch = { ...patch }; delete patch.theme;   // state.theme follows hx:theme
   }
   if ('left' in next && !auto) leftAuto = false;   /* the person set it: it stays, and it is stored */

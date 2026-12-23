@@ -1,8 +1,3 @@
-/* One state, alone in the window: what the gallery shows in each cell and what `pnpm lab:check` loads.
-   lab.html?frame=1&story=<id>&state=<name>[&preset=catalog][&force=hover|focus|active][&zoom=1.6][&dir=rtl]
-   A stage state draws into a cell on the stage; an app state boots the whole app (index.html's markup, the modules,
-   a provider from `provider.ts`) and runs its setup. When it is drawn the frame sets `data-lab-ready` on <html> and
-   exposes `window.__lab` for the checker. */
 import '../styles';
 import '../../vendor/boopis-logo.js';
 import { card, holdOutsideDock, kit, popover, releaseOutsideDock, scrollEdges, setupOrbs, squircle, startGlance, tooltip } from '@boopis/ui';
@@ -11,7 +6,6 @@ import { getDockApi } from '../core/registry';
 import { getLayout, setState, state } from '../core/state';
 import { setProvider } from '../data';
 import { themeApi } from '../styles/theme';
-import { loadFont } from '../styles/fonts';
 import '../modules/cards';
 import '../modules/session';
 import '../modules/bots';
@@ -81,7 +75,8 @@ async function drawStage(st: State): Promise<void> {
   const stage = document.createElement('div');
   stage.id = 'hx-app';
   stage.className = 'ui-root lab-stage';
-  stage.dataset['ground'] = st.ground === 'dock' ? 'dock' : st.ground ?? 'ground';
+  stage.dataset['ground'] = st.ground ?? 'ground';
+  if (st.ground === 'dock') stage.dataset['theme'] = 'dark';
   document.body.appendChild(stage);
   await renderCell(st, stage);
 }
@@ -101,12 +96,8 @@ function applyForces(st: State): void {
   if (g) force(scopeOf(currentStory as Story, st) ?? document, null, g);
 }
 let currentStory: Story | null = null;
-/** a story of the v7 kit (its id kit/...; its file in the component's folder, src/components/v7/<name>/) */
-const isKitStory = (s: Story): boolean => s.id.startsWith('kit/') || s.id.startsWith('v7/') || s.id.startsWith('boards/');
-/** a v7 theme as the app picks it today: the scheme of the v6 preset (the shell's v7 root follows it, modules/shell/chrome.ts) */
-const appPreset = (t: 'dark' | 'light'): string => (t === 'light' ? 'bone' : 'catalog');
-/** a preset id as a v7 theme: dark and light, or a v6 preset's scheme (bone is the light one) */
-const v7Theme = (id: string | null): 'dark' | 'light' => (id === 'light' || id === 'bone' ? 'light' : 'dark');
+const themeOf = (id: string | null): 'dark' | 'light' => (id === 'light' ? 'light' : 'dark');
+const setTheme = (st: State, t: 'dark' | 'light'): void => { themeApi.use(t); if (!st.app) kit.applyTheme(document.body, { theme: t }); };
 function scopeOf(s: Story, st: State): Element | null {
   if (!st.app) return document.querySelector(st.scope ?? '.lab-stage');
   const sel = st.scope ?? s.scope ?? '#hx-app';
@@ -126,16 +117,8 @@ export async function startFrame(): Promise<void> {
   if (!s || !st) { fail('No story "' + q.get('story') + '" with a state "' + name + '"'); return; }
   currentStory = s;
   document.title = s.title + ' · ' + name;
-  const preset = q.get('preset');
-  /* the v7 kit's stories (kit/...) draw on a v7 root: the body, so the v6 theme's inline colours on <html> stay
-     underneath; their presets are v7's two themes (a v6 preset id maps to its scheme), with the accent and corners of
-     section 18 settable by the checker */
-  /* the engines' specimens and the host's own screens drawn on the stage (components/..., settings/...) draw on a v7 root too since
-     the v6 library went (2b); the other stage stories put their kit components on a v7 root of their own */
-  const v7 = isKitStory(s) || (!st.app && /^(components|settings)\//.test(s.id));
-  /* an app story of the v7 surfaces themes the app as the app does (its v7 roots follow the v6 preset's scheme); a kit story the body */
-  if (v7) { if (st.app) themeApi.preset(appPreset(v7Theme(preset))); else kit.applyTheme(document.body, { theme: v7Theme(preset) }); await Promise.all([loadFont('Geist'), loadFont('Geist Mono')]); }
-  else if (preset) themeApi.preset(preset);
+  const theme = themeOf(q.get('theme'));
+  setTheme(st, theme);
   const dir = q.get('dir') ?? st.dir;
   if (dir) document.documentElement.dir = dir;
   const zoom = Number(q.get('zoom') || '1');
@@ -158,13 +141,10 @@ export async function startFrame(): Promise<void> {
     async rerender(): Promise<void> { if (st.app) return; await renderCell(st, document.querySelector('.lab-stage') as HTMLElement); applyForces(st); await frames(3); },
     force: (sel: string | null, which: Forced, onOff = true) => force(scopeOf(s, st) ?? document, sel, which, onOff),
     clearForced: () => { clearForced(document); for (const f of st.force ?? []) force(document, f.sel, f.state); },
-    preset: (id: string) => (v7 && st.app ? themeApi.preset(appPreset(v7Theme(id))) : v7 ? kit.applyTheme(document.body, { theme: v7Theme(id) }) : themeApi.preset(id)),
-    /** v7 only: a custom accent (section 18; null for the default Iris), corners B or C, light shadows A, B or C */
-    ...(v7 ? {
-      accent: (hex: string | null) => kit.applyTheme(document.body, { accent: hex }),
-      corners: (c: 'b' | 'c') => kit.applyTheme(document.body, { radii: c }),
-      shadow: (x: 'a' | 'b' | 'c') => kit.applyTheme(document.body, { shadow: x })
-    } : {}),
+    theme: (id: string) => { setTheme(st, themeOf(id)); },
+    accent: (hex: string | null) => kit.applyTheme(document.body, { accent: hex }),
+    corners: (c: 'b' | 'c') => kit.applyTheme(document.body, { radii: c }),
+    shadow: (x: 'a' | 'b' | 'c') => kit.applyTheme(document.body, { shadow: x }),
     hx: { state, setState, on, emit, card, squircle, popover, tooltip, theme: themeApi, dock: getDockApi, layout: getLayout }
   };
   document.documentElement.dataset['labReady'] = '1';

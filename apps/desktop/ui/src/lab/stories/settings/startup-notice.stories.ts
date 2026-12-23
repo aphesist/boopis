@@ -12,7 +12,7 @@ const notice = (message: string, code: string, layout?: ControlsLayout, missing 
 };
 const NS = (tags: State['tags'], render: Render, extra: Partial<State> = {}): State => ({ tags, render, scope: '.hx-notice', ...extra });
 const startup: Story = {
-  id: 'settings/startup-notice', title: 'Startup notice', area: 'settings', kind: 'surface', covers: ['surface:startup-notice'], mock: { url: '/v6/__index.html', note: 'the mock has no startup notice' },
+  id: 'settings/startup-notice', title: 'Startup notice', area: 'settings', kind: 'surface', covers: ['surface:startup-notice'],
   states: {
     'the engine did not answer': NS(['typical'], notice('The engine did not answer within 30 seconds.', 'hx.gateway.unreachable'), { note: 'W2-04: one sentence and Retry; no code, no details' }),
     'no engine on this computer': NS(['variant'], notice('The engine was not found.', 'hx.engine.incompatible', undefined, true), { note: 'W2-04: the install command with Copy and Check again, as first run says it' }),

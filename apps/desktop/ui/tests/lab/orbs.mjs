@@ -20,7 +20,7 @@ import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, normalize } from 'node:path';
-import { labRoute, localFonts, typeOf, UI_ROOT } from './serve.mjs';
+import { labRoute, typeOf, UI_ROOT } from './serve.mjs';
 import { ORB_REST_SURFACES, ORB_REST_REACTIONS } from './v7.mjs';
 import { frameStats, judge, LIMITS } from './orb-edges.mjs';
 import { clockedContext, whereOf } from './orb-clock.mjs';
@@ -60,7 +60,7 @@ function serve() {
     if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
     if (!existsSync(f)) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': typeOf(f), 'cache-control': 'no-store' });
-    res.end(/\.(html|css)$/.test(f) ? localFonts(readFileSync(f, 'utf8')) : readFileSync(f));   /* the bundled @fontsource faces, never Google's */
+    res.end(readFileSync(f));
   });
   return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ origin: 'http://127.0.0.1:' + server.address().port, close: () => new Promise((r) => server.close(r)) })));
 }
@@ -204,7 +204,7 @@ async function checkRow(browser, origin, row) {
     if (t0 >= 2000) throw new Error('the clock ran ' + t0 + ' ms before it paused');
     await page.clock.runFor(2000 - t0);
     await page.clock.setSystemTime(3000);
-    await page.goto(origin + '/lab.html?frame=1&orbs=main&story=' + encodeURIComponent(row.story) + '&state=' + encodeURIComponent(row.state) + '&preset=catalog', { waitUntil: 'domcontentloaded' });
+    await page.goto(origin + '/lab.html?frame=1&orbs=main&story=' + encodeURIComponent(row.story) + '&state=' + encodeURIComponent(row.state) + '&theme=dark', { waitUntil: 'domcontentloaded' });
     for (let i = 0; i < 400 && !(await page.evaluate(() => document.documentElement.dataset.labReady).catch(() => null)); i++) await run(50);
     const ready = await page.evaluate(() => document.documentElement.dataset.labReady);
     if (ready !== '1') {

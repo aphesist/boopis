@@ -228,7 +228,7 @@ describe('scene: ModView', () => {
     expect(t.style.color).toMatch(/^var\(--/);
     expect(q<SVGElement>(root, 'rect').style.fill).toMatch(/var\(--/);
     theme['--bg-pane'] = '#f4f1ea';   // a light theme: the same literal now reads
-    busEmit('hx:theme', { preset: 'bone', scheme: 'light' });
+    busEmit('hx:theme', { scheme: 'light', from: 'app' });
     expect(t.style.color).toBe('rgb(42, 41, 38)');
   });
   it('draws a new tree in place and keeps focus and the caret in the field that is still there; a refused tree keeps the old drawing', () => {

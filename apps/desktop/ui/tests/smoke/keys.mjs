@@ -38,7 +38,7 @@ export async function keyWalk(env) {
     await press('Escape', 300); check('1', 'Esc closes Settings', !(await layer()).settings);
     await press('Control+Shift+Comma', 400); check('1', 'mod+shift+, Appearance', await ev(() => { const p = document.getElementById('hx-set-appearance'); return !!p && !p.hidden && document.getElementById('hx-settings').open; })); await press('Escape', 300);
     await press('Control+Shift+l', 300); check('1', 'mod+shift+L light', (await ev(() => __hx.theme.scheme())) === 'light');
-    await press('Control+Shift+l', 300); check('1', 'mod+shift+L back to dark', (await ev(() => __hx.theme.scheme() + ' ' + __hx.theme.get().preset)) === 'dark catalog');
+    await press('Control+Shift+l', 300); check('1', 'mod+shift+L back to dark', (await ev(() => __hx.theme.scheme() + ' ' + __hx.theme.get().theme)) === 'dark dark');
     await press('Control+Slash', 400); check('1', 'mod+/ shortcut sheet', (await layer()).sheet);
     check('1', 'the sheet lists alt+V', await ev(() => /Talk/.test(document.getElementById('hx-keys-body').textContent))); await press('Escape', 300);
     check('1', 'Esc closes the sheet', !(await layer()).sheet);
@@ -297,7 +297,7 @@ export async function keyWalk(env) {
     check('10', 'palette Tab moves', a0 !== a1, a0 + ' -> ' + a1);
     await press('Shift+Tab'); check('10', 'palette shift+Tab moves back', (await ev(() => document.getElementById('hx-palette-input').getAttribute('aria-activedescendant'))) === a0);
     await page.keyboard.type('>light'); await page.waitForTimeout(200); await press('Enter', 400); check('10', 'palette Enter runs the command', (await ev(() => __hx.theme.scheme())) === 'light');
-    await ev(() => __hx.theme.preset('catalog'));
+    await ev(() => __hx.theme.use('dark'));
     /* "you" is in the Bots sidebar's foot (boards S17 and 13 draw Store and Settings alone on the Sessions side) */
     await press('Alt+2', 500);
     await page.focus('#hx-btn-account'); await press('Enter', 300);

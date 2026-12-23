@@ -31,8 +31,6 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  # The v7 lab checks (docs/UI-LAB.md, "The v7 checks"): tests/lab/gate.mjs blocks on them for the v7 kit's own stories and source
-  # ("kit") and reports them for today's v6 screens; "1" blocks everywhere, once wave C has moved the screens onto the kit.
   LAB_V7_BLOCKING: "kit"
   # Q4 journeys (apps/desktop/ui/tests/perf/README.md, "Q4 in CI"): report, goals or all, or per engine (chromium=goals). Each step up
   # follows a set count of clean runs, never a date: report -> chromium=goals -> webkit-cpu goals too -> all (numbers).
@@ -573,11 +571,6 @@ jobs:
         run: uv run --no-project --python 3.11 --with pillow python ../../../tests/e2e/dock_webkit.py --dist dist-e2e
 
   lab:
-    # The UI lab (docs/UI-LAB.md): every story's every state through the geometry, concentric-corner, overlay, token,
-    # native-control, scrollbar, brand, axe, stability and screenshot checks, in every preset and width. BLOCKING for
-    # every check but `visual`: a full run reported 0 failures in all 720 states on 20 November 2026. The screenshot
-    # comparison stays a report (counted, uploaded, never failing the job): its goldens are taken in the lab's Chromium on
-    # a developer machine, and the runner's font rasteriser differs, so a pixel diff here is not a defect by itself.
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     # actions: read lets the note fetch the base run's lab-report artifact
@@ -626,10 +619,8 @@ jobs:
         run: node --test tests/lab/orb-worker-view.test.mjs
       - name: orb drawn in the frame its pane shows (apps/desktop/ui/tests/lab/orb-reveal.test.mjs, L-code-61)
         run: node --test tests/lab/orb-reveal.test.mjs
-      # the whole matrix: about 40 minutes at two at a time. The run itself always finishes; the next step decides
       - run: pnpm lab:check --jobs 2
-      # every check but the screenshot comparison blocks; the v7 checks block on the v7 kit (LAB_V7_BLOCKING=kit) and are reported for the v6 screens (docs/UI-LAB.md)
-      - name: every check but the screenshot comparison passes (v7 checks block on the kit, report on the v6 screens)
+      - name: every check but the screenshot comparison passes (v7 checks block on the kit, report on the other stories)
         run: node tests/lab/gate.mjs lab-report/summary.json
       # the lab report of the last finished ci run on the base commit, so the note below flags only differences that rose (L-code-41)
       - name: the base run's lab report (for the note below)
@@ -669,10 +660,6 @@ jobs:
       - run: pnpm lab:check --story components/inline-chips --dpr 1.6 --no-visual --no-axe --no-stability && node tests/lab/gate.mjs lab-report/summary.json
 
   lab-orbs:
-    # The v7 orb checks (docs/UI-LAB.md, "The orb checks"; ORBS.md G5 to G7): every story state that draws an orb, read from the orbs'
-    # own canvas pixels frame by frame on a paused clock. orb.rest: a bot at rest changes 0 pixels; orb.edges: no shimmer, no lone
-    # flipping pixel, no canvas that jumps or refits. Blocking on the kit's stories and reported on the v6 screens, like every v7 check;
-    # the orbs are orb3 3.0.2 (ADR-0051). Four shards (every fourth state each, `--shard`), each well inside its timeout (L-code-58).
     strategy:
       fail-fast: false
       matrix:
@@ -705,7 +692,7 @@ jobs:
       - run: pnpm exec playwright install-deps chromium
         if: steps.pw-cache.outputs.cache-hit == 'true'
       - run: pnpm lab:orbs --jobs 2 --shard ${{ matrix.shard }}/4
-      - name: the orb checks (blocking on the kit's stories, reported on the v6 screens)
+      - name: the orb checks (blocking on the kit's stories, reported on the other stories)
         run: node tests/lab/gate.mjs lab-report-orbs/summary.json
       - uses: actions/upload-artifact@v4
         if: always()

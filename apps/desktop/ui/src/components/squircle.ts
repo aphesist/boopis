@@ -51,7 +51,6 @@ const LEAF = '.ui-btn, .ui-ib, .ui-seg__thumb, .ui-file';
 const SELECTOR = '[data-sq], .ui-btn, .ui-ib, .ui-seg, .ui-seg__thumb, .ui-tab, .ui-row, .ui-option, .ui-request, .ui-file, ' +
   '.ui-slab, .ui-concave, ' + SURFACE + ', .cd-well';
 const PATH_CACHE_MAX = 800;
-const RADIUS_TOKENS = ['--r-xs', '--r-s', '--r-m', '--r-l', '--r-floor', '--corner-smoothing'] as const;
 
 const state = new WeakMap<Element, State>();
 const bound = new Set<Element>();
@@ -175,7 +174,7 @@ function onEntries(entries: ResizeObserverEntry[]): void {
 }
 
 function readSmoothing(): void {
-  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--corner-smoothing'));
+  const v = parseFloat(getComputedStyle(document.body).getPropertyValue('--corner-smoothing'));
   smoothing = v >= 0 && v <= 1 ? v : DEFAULT_SMOOTHING;
 }
 
@@ -249,18 +248,11 @@ export function resnapSoon(): void {
   settleTimer = window.setTimeout(resnap, 420);
 }
 
-/** the radii tokens as the engine resolved them: a change (preset, corners, density, a custom theme) redraws every path */
-let tokenSig = '';
-const sigOf = (): string => { const cs = getComputedStyle(document.documentElement); return RADIUS_TOKENS.map((k) => cs.getPropertyValue(k)).join('|'); };
 let refreshRaf = 0;
-/** re-read every radius and the smoothing and redraw; `force` skips the check that a token changed */
-export function refresh(force = true): void {
+export function refresh(): void {
   cancelAnimationFrame(refreshRaf);
   refreshRaf = requestAnimationFrame(() => {
     refreshRaf = 0;
-    const sig = sigOf();
-    if (!force && sig === tokenSig) return;
-    tokenSig = sig;
     readSmoothing();
     const t0 = performance.now();
     /* what this module exposed comes off first, so the declared radius is read fresh (one style pass, on a theme change) */
@@ -283,7 +275,7 @@ export function startSquircle(): void {
   if (started || typeof ResizeObserver !== 'function') return;
   started = true;
   ro = new ResizeObserver(onEntries);
-  readSmoothing(); tokenSig = sigOf();
+  readSmoothing();
   scan(document.documentElement);
   new MutationObserver((muts) => {
     for (const m of muts) {
@@ -296,7 +288,7 @@ export function startSquircle(): void {
       }
     }
   }).observe(document.documentElement, { childList: true, subtree: true });
-  on('hx:theme', () => { refresh(true); });
+  on('hx:theme', refresh);
   for (const ty of ['hx:layout', 'hx:dock', 'hx:state', 'hx:tab'] as const) on(ty, resnapSoon);
   window.addEventListener('resize', resnapSoon);
   /* a surface that moves by CSS alone (a menu or a dialog scaling in) says when it rests: only a move of a bound shape counts, never a fade, a colour or the scrollbar's --sb-a */
@@ -306,8 +298,6 @@ export function startSquircle(): void {
   if ('onscrollend' in window) document.addEventListener('scrollend', resnap, true);
   else document.addEventListener('scroll', () => { clearTimeout(scrollTimer); scrollTimer = window.setTimeout(resnap, 120); }, { capture: true, passive: true });
   document.fonts?.addEventListener?.('loadingdone', resnapSoon);
-  /* the corner setting, the preset and the density change the radii (theme.ts sets these on <html>) */
-  new MutationObserver(() => { refresh(false); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-hx-corners', 'data-hx-preset', 'data-hx-density', 'style'] });
   document.addEventListener('focusin', (e) => {
     const el = e.target as HTMLElement | null, s = el ? state.get(el) : undefined;
     if (el && s?.on && s.focusable) ring(el, s, cache.get(s.key) ?? build(s, snapOf(s)));

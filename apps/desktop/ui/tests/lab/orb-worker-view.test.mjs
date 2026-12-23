@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, normalize } from 'node:path';
-import { labRoute, localFonts, typeOf, UI_ROOT } from './serve.mjs';
+import { labRoute, typeOf, UI_ROOT } from './serve.mjs';
 
 const require = createRequire(import.meta.url);
 const DIST = join(UI_ROOT, 'dist-e2e');
@@ -27,7 +27,7 @@ before(async () => {
     const f = normalize(join(DIST, decodeURIComponent((req.url || '/').split('?')[0])));
     if (!f.startsWith(DIST) || !existsSync(f) || statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': typeOf(f) });
-    res.end(/\.(html|css)$/.test(f) ? localFonts(readFileSync(f, 'utf8')) : readFileSync(f));
+    res.end(readFileSync(f));
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   origin = 'http://127.0.0.1:' + server.address().port;
@@ -40,7 +40,7 @@ async function fresh() {
   errors.length = 0;
   page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));   /* the worker's uncaught errors come here */
-  await page.goto(origin + '/lab.html?frame=1&orbs=worker&story=kit%2Frail&state=typical&preset=catalog');
+  await page.goto(origin + '/lab.html?frame=1&orbs=worker&story=kit%2Frail&state=typical&theme=dark');
   await page.waitForFunction(() => document.documentElement.dataset.labReady === '1', null, { timeout: 60000 });
   /* a white panel over the page, 200 px square, the orbs' stage */
   await page.evaluate(() => {

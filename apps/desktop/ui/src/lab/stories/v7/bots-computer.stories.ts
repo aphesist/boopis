@@ -3,7 +3,7 @@
 import { icon, kit } from '@boopis/ui';
 import type { ScreenOpts } from '@boopis/ui';
 import type { AppCtx, Story } from '../../types';
-import { MOCK, node, nodes, open, screen, st, note } from '../../computer-fixtures';
+import { node, nodes, open, screen, st, note } from '../../computer-fixtures';
 
 /* ───────── 1. the ask in the chat: the AskCard's form, the live screen as what it asks about ───────── */
 const tile = '<span class="k7-ask__tile">' + icon('computer', { size: 'm', class: 'k7-ic' }) + '</span>';
@@ -78,7 +78,7 @@ const view = (v: View) => async (c: AppCtx): Promise<void> => {
 };
 
 const story: Story = {
-  id: 'v7/bots-computer', title: 'The bot\'s computer (design, for the owner)', area: 'bots', kind: 'surface', covers: [], scope: '#hx-app', mock: MOCK,
+  id: 'v7/bots-computer', title: 'The bot\'s computer (design, for the owner)', area: 'bots', kind: 'surface', covers: [], scope: '#hx-app',
   states: {
     '1a the ask in the chat': st(['typical', 'owner'], chat('needs'), 'Computer, what to do, the live screen; Take over, I\'m done, Skip'),
     '1b after I\'m done': st(['success'], chat('done'), 'one row, then the bot goes on'),

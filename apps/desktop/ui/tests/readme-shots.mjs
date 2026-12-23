@@ -1,10 +1,3 @@
-/* The README's screenshots: the app's e2e build on its mock data (the same build and server the smoke tests use), at
-   deviceScaleFactor 2, in the light (bone) and dark (the default, catalog) presets: the conversation with an agent turn, the
-   Bots tab, and a form card raised in the conversation. They go to .github/readme/app-<what>-<light|dark>.png.
-
-     node tests/readme-shots.mjs [outdir]
-
-   Optimised after the capture when `oxipng` is on PATH or pyoxipng is installed; neither changes a pixel. */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -18,7 +11,7 @@ const QUESTION = {
   id: 'f-round', kind: 'question', origin: { kind: 'agent', model: 'sonnet 5.5' }, title: 'How should line items round?', why: 'Pick a rule for the proration split.',
   schema: { properties: { rule: { type: 'string', title: 'Rule', enum: ['half-away', 'half-even', 'none'], enumNames: ['Half away from zero', 'Half to even', 'Do not round'], 'x-other': true } }, required: ['rule'] },
 };
-const THEMES = { light: 'bone', dark: 'catalog' };
+const THEMES = ['light', 'dark'];
 const SHOTS = {
   session: async () => {},
   bots: async (page) => { await page.evaluate(() => __hx.setState({ tab: 'bots' })); await page.waitForTimeout(1600); },
@@ -41,11 +34,11 @@ const SHOTS = {
 
 const srv = await startServers();
 const browser = await chromium.launch();
-for (const [theme, preset] of Object.entries(THEMES)) {
+for (const theme of THEMES) {
   for (const [name, act] of Object.entries(SHOTS)) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
     const page = await ctx.newPage();
-    const url = `${srv.origin}/index.html?preset=${preset}`;
+    const url = `${srv.origin}/index.html?theme=${theme}`;
     await page.goto(url);
     await page.evaluate(() => { try { localStorage.clear(); } catch { /* blocked */ } });
     await page.goto(url);

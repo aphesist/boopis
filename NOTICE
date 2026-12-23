@@ -27,8 +27,7 @@ boopis includes or distributes the following third-party work, each under its ow
 - LobeHub icons, vendored in the interface for provider logos: MIT License.
 - noVNC core v1.6.0 (with pako, MIT), vendored unmodified in the interface to show a bot's screen, view only: Mozilla Public
   License 2.0 (apps/desktop/ui/src/vendor/novnc/LICENSE.txt and docs/LICENSE.MPL-2.0).
-- The fonts the interface embeds (Fontsource packages of Geist, IBM Plex, Instrument Sans, JetBrains Mono and
-  Libre Franklin): SIL Open Font License 1.1.
+- The fonts the interface embeds (Fontsource packages of Geist and Geist Mono): SIL Open Font License 1.1.
 - whisper.cpp 1.8.3 and its ggml library, compiled into the desktop app for dictation (through the whisper-rs and
   whisper-rs-sys crates, which are in the public domain under the Unlicense): MIT License, Copyright (c) 2023-2024 The ggml
   authors. The speech model itself (OpenAI's Whisper `base`, MIT License, in the ggml format from the whisper.cpp model

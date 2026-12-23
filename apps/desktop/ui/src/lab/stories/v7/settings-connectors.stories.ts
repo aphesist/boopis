@@ -10,7 +10,7 @@ import { collectionCatalog } from '../store/connector-items';
 import { neutralText } from '../../neutral-store';
 import type { ConnectorCatalogEntry } from '../../../host/connectors-bridge';
 
-const MOCK = { url: '/__boards/screen.html?s=store', note: 'board 14 names the page and board 15 draws its rows: the installed connectors and the collection are the Store\'s item rows (step 7b)' };
+const BOARD = { url: '/__boards/screen.html?s=store', note: 'board 14 names the page and board 15 draws its rows: the installed connectors and the collection are the Store\'s item rows (step 7b)' };
 const info = (o: Partial<ConnectorInfo>): ConnectorInfo => ({ name: 'fakemcp', transport: 'stdio', url: null, command: 'npx', args: ['-y', 'notes-mcp@1.2.3'], env: [], auth: null, oauth_tokens_present: null, enabled: true, plugin: null, status: 'connected', tools: 4, needs_auth: false, secrets: [], ...o });
 const ok = { ok: true, tools: [{ name: 'search', description: '' }], error: null, prompts: 0, resources: 0, oauth_needed: false, signin_needed: false };
 const bridge = (servers: ConnectorInfo[], fail = false, catalog: ConnectorCatalogEntry[] = []): ConnectorsBridge => ({
@@ -45,7 +45,7 @@ const typeIn = (text: string) => async (root: HTMLElement): Promise<void> => {
   i.value = text; i.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => { setTimeout(r, 150); });
 };
 const view = (tags: State['tags'], per: Record<string, ConnectorsBridge>, pick: string | null, after?: (root: HTMLElement) => Promise<void>, main: ConnectorsBridge = bridge(MAIN)): State => ({
-  tags, scope: '#lab-connectors', mock: MOCK,
+  tags, scope: '#lab-connectors', board: BOARD,
   render: async (ctx: StageCtx) => {
     const host = document.createElement('div'); host.id = 'lab-connectors'; host.className = 'lab-fill k7-page__body';
     ctx.root.append(host);
@@ -61,7 +61,7 @@ const view = (tags: State['tags'], per: Record<string, ConnectorsBridge>, pick: 
 });
 
 const story: Story = {
-  id: 'v7/settings-connectors-for', title: 'Connectors for a bot (7b, the full page)', area: 'settings', kind: 'surface', covers: ['surface:settings-connectors'], scope: '#lab-connectors', mock: MOCK,
+  id: 'v7/settings-connectors-for', title: 'Connectors for a bot (7b, the full page)', area: 'settings', kind: 'surface', covers: ['surface:settings-connectors'], scope: '#lab-connectors', board: BOARD,
   states: {
     'main profile': view(['typical'], {}, null),
     'one bot, its own list': view(['variant'], { kai: bridge([info({ name: 'notes' }), info({ name: 'paper-search', url: 'https://mcp.example.com/mcp', command: null, args: [], status: 'failed', tools: null })]) }, 'kai'),
@@ -76,7 +76,7 @@ const LONG = 'a-connector-with-an-extremely-long-name-that-goes-on-and-on_withou
 /* boopis's real collection on neutral words: no story shows a code host's address (neutral-store.ts) */
 const COLL = collectionCatalog().map((c) => ({ ...c, description: neutralText(c.description), variants: c.variants.map((v) => ({ ...v, summary: neutralText(v.summary), reaches: neutralText(v.reaches) })) }));
 const collection: Story = {
-  id: 'v7/settings-connectors', title: 'Settings: Connectors (7b, the full page)', area: 'settings', kind: 'surface', covers: ['surface:settings-connectors'], scope: '#lab-connectors', mock: MOCK,
+  id: 'v7/settings-connectors', title: 'Settings: Connectors (7b, the full page)', area: 'settings', kind: 'surface', covers: ['surface:settings-connectors'], scope: '#lab-connectors', board: BOARD,
   states: {
     'with boopis\'s collection': view(['typical'], {}, null, undefined, bridge(MAIN, false, COLL)),
     'every state of an installed connector': view(['variant', 'many'], {}, null, undefined, bridge(EVERY, false, COLL)),

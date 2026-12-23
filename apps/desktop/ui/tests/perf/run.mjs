@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, serve, startServers, OUT, V6 } from '../lib.mjs';
+import { chromium, serve, startServers, OUT } from '../lib.mjs';
 import { VARIANTS } from './variants.mjs';
 import { JOURNEYS, runJourneys } from './journey-run.mjs';
 
@@ -87,8 +87,7 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.fl
 const distArg = opt('dist', null) ? resolve(String(opt('dist'))) : null;
 /* the same mounts as startServers: the mock provider replays /__frames/, taken from the build's own tree when it has one */
 const ownFrames = distArg && join(distArg, '..', 'tests', 'fixtures', 'frames');
-const srv = distArg ? await serve({ '/': distArg, '/v6/': V6, '/__fonts/': join(OUT, '..', 'node_modules', '@fontsource'),
-  '/__frames/': existsSync(ownFrames) ? ownFrames : join(OUT, '..', 'tests', 'fixtures', 'frames') }) : await startServers();
+const srv = distArg ? await serve({ '/': distArg, '/__frames/': existsSync(ownFrames) ? ownFrames : join(OUT, '..', 'tests', 'fixtures', 'frames') }) : await startServers();
 const url = srv.origin + '/index.html' + (opt('query', false) ? '?' + opt('query', '') : '');     /* e.g. --query orbs=main: the main-thread orbs in a build that can use the worker */
 const scenariosSrc = readFileSync(SCENARIOS_JS, 'utf8');
 const results = {};   /* engine -> variant -> scenario -> stats */

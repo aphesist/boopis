@@ -8,14 +8,13 @@ import type { AppCtx, ProviderSpec, State, Story } from '../../types';
 import { kit } from '@boopis/ui';
 import type { NotifyOpts } from '@boopis/ui';
 
-const MOCK = { url: '/v6/__index.html' };
 const st = (tags: State['tags'], setup?: (c: AppCtx) => Promise<void>, provider: ProviderSpec = {}, extra: Partial<State> = {}): State => ({ tags, app: { provider, ...(setup ? { setup } : {}) }, ...extra });
 const key = (k: string, init: KeyboardEventInit = {}) => async (c: AppCtx): Promise<void> => { document.body.focus(); await c.key(k, init); await c.wait(450); };
 const palette = async (c: AppCtx): Promise<void> => { await key('k', { ctrlKey: true })(c); };
 const typeIn = (sel: string, text: string) => async (c: AppCtx): Promise<void> => { const i = c.$(sel) as HTMLInputElement; i.focus(); i.value = text; i.dispatchEvent(new Event('input', { bubbles: true })); await c.wait(300); };
 
 const sidebar: Story = {
-  id: 'shell/sidebar', title: 'Sidebar and session list', area: 'shell', kind: 'surface', covers: ['surface:sidebar', 'surface:title-bar'], scope: '#hx-side', mock: MOCK,
+  id: 'shell/sidebar', title: 'Sidebar and session list', area: 'shell', kind: 'surface', covers: ['surface:sidebar', 'surface:title-bar'], scope: '#hx-side',
   states: {
     open: st(['typical'], undefined, {}, { interact: [{ name: 'collapse to a rail and back', watch: '#hx-app', steps: [{ do: 'call', js: '__lab.hx.setState({ left: "rail" })', ms: 700 }, { do: 'call', js: '__lab.hx.setState({ left: "open" })' }], sample: 800 }] }),
     rail: st(['variant'], async (c) => { c.hx.setState({ left: 'rail' }); await c.wait(500); }),
@@ -30,7 +29,7 @@ const sidebar: Story = {
   }
 };
 const titleBar: Story = {
-  id: 'shell/title-bar', title: 'Title bar', area: 'shell', kind: 'surface', covers: ['surface:title-bar'], scope: '.hx-bar', mock: MOCK,
+  id: 'shell/title-bar', title: 'Title bar', area: 'shell', kind: 'surface', covers: ['surface:title-bar'], scope: '.hx-bar',
   states: {
     typical: st(['typical']),
     'close only (a tiling window manager)': st(['variant'], async (c) => { c.hx.emit('hx:window-controls', { layout: 'close' }); await c.wait(150); }),
@@ -44,7 +43,7 @@ const titleBar: Story = {
   }
 };
 const pal: Story = {
-  id: 'shell/palette', title: 'Command palette', area: 'shell', kind: 'surface', covers: ['surface:palette'], scope: '.hx-palette > .k7-cpal', mock: MOCK,
+  id: 'shell/palette', title: 'Command palette', area: 'shell', kind: 'surface', covers: ['surface:palette'], scope: '.hx-palette > .k7-cpal',
   states: {
     open: st(['typical', 'open'], palette, {}, { interact: [{ name: 'type, then close', watch: '#hx-app', steps: [{ do: 'press', key: 'p', ms: 200 }, { do: 'press', key: 'r', ms: 300 }, { do: 'press', key: 'Escape' }], sample: 700 }] }),
     'typed query': st(['variant'], async (c) => { await palette(c); await typeIn('#hx-palette-input', 'pro')(c); }),
@@ -56,7 +55,7 @@ const pal: Story = {
   }
 };
 const menus: Story = {
-  id: 'shell/menus', title: 'Menus in the app', area: 'shell', kind: 'surface', covers: ['surface:menus', 'surface:popover'], mock: MOCK,
+  id: 'shell/menus', title: 'Menus in the app', area: 'shell', kind: 'surface', covers: ['surface:menus', 'surface:popover'],
   states: {
     'account menu': st(['typical', 'open'], async (c) => { await c.click('#hx-btn-account'); await c.wait(300); }, {}, { overlay: { anchor: '#hx-btn-account', layer: '.k7-menu[data-floating]' } }),
     'attach menu': st(['open', 'owner'], async (c) => { await c.click('#hx-view-session [data-plus]'); await c.wait(300); }, {}, { overlay: { anchor: '#hx-view-session .k7-composer__box', layer: '.k7-menu[data-floating]' } }),
@@ -74,7 +73,7 @@ const menus: Story = {
 const HOLD_MS = 24 * 60 * 60 * 1000;
 const over = (lines: readonly [string, NotifyOpts?][]) => async (c: AppCtx): Promise<void> => { kit.notifyReset(); await c.wait(200); for (const [t, o] of lines) kit.notify(t, { ms: HOLD_MS, ...(o ?? {}) }); await c.wait(500); };
 const notices: Story = {
-  id: 'shell/notice', title: 'Notice in the app', area: 'shell', kind: 'surface', covers: ['surface:notices'], scope: '#hx-app', mock: MOCK,
+  id: 'shell/notice', title: 'Notice in the app', area: 'shell', kind: 'surface', covers: ['surface:notices'], scope: '#hx-app',
   states: {
     typical: st(['typical', 'success'], over([['Archived audit log export']])),
     'with an action': st(['variant'], over([['Archived audit log export', { action: { label: 'Undo' } }]])),
@@ -96,7 +95,7 @@ const paneOpen = async (c: AppCtx): Promise<void> => { c.hx.setState({ right: 'o
 /** a running session that has changed nothing yet */
 const unchanged = (p: DataProvider): DataProvider => { const b = boardS20(p); return { ...b, sessions: { ...b.sessions, diff: () => [] } }; };
 const details: Story = {
-  id: 'shell/details-panel', title: 'The session\'s details and its diff', area: 'composer', kind: 'surface', covers: ['surface:details-panel'], scope: '#hx-right-shell', mock: { url: '/__boards/screen.html?s=s20', note: 'board S40 (session/S40-session-details-*.jpg); the diff is board S24\'s Diff tab (session/S24-panel-diff-*.jpg)' },
+  id: 'shell/details-panel', title: 'The session\'s details and its diff', area: 'composer', kind: 'surface', covers: ['surface:details-panel'], scope: '#hx-right-shell', board: { url: '/__boards/screen.html?s=s20', note: 'board S40 (session/S40-session-details-*.jpg); the diff is board S24\'s Diff tab (session/S24-panel-diff-*.jpg)' },
   states: {
     'a finished session': st(['typical', 'owner'], async (c) => { await openS17(c); await paneOpen(c); }, { patch: boardS23 }),
     'a running session': st(['variant'], async (c) => { await openS17(c); await paneOpen(c); }, { patch: boardS20 }),
@@ -115,7 +114,7 @@ const details: Story = {
    draw it (kit.css .d-close: REPASS rule 7) */
 const WIDE_CLOSE = { concentric: 'boards 14 and 15 draw the ghost close 10 in from the 14 corner (kit.css .d-close): REPASS rule 7' };
 const keysSheet: Story = {
-  id: 'shell/keys-sheet', title: 'Keyboard sheet', area: 'shell', kind: 'surface', covers: ['surface:keys-sheet'], scope: '#hx-keys-sheet', mock: MOCK,
+  id: 'shell/keys-sheet', title: 'Keyboard sheet', area: 'shell', kind: 'surface', covers: ['surface:keys-sheet'], scope: '#hx-keys-sheet',
   states: {
     open: st(['typical', 'scroll'], key('/', { ctrlKey: true }), {}, { allow: WIDE_CLOSE }),
     filtered: st(['variant'], async (c) => { await key('/', { ctrlKey: true })(c); await typeIn('#hx-keys-filter', 'dock')(c); }, {}, { allow: WIDE_CLOSE }),
@@ -128,7 +127,7 @@ const keysSheet: Story = {
    shell, the bots tab and the dock are checked at the widths and sharpness the owner's 2880 x 1800 screen at 1.6 gives them. */
 const bots = async (c: AppCtx): Promise<void> => { c.hx.setState({ tab: 'bots' }); await c.wait(500); };
 const sizes: Story = {
-  id: 'shell/interface-size', title: 'Interface size', area: 'shell', kind: 'surface', covers: ['surface:sidebar'], scope: '#hx-app', mock: MOCK,
+  id: 'shell/interface-size', title: 'Interface size', area: 'shell', kind: 'surface', covers: ['surface:sidebar'], scope: '#hx-app',
   states: {
     'session, larger (112%)': st(['typical', 'size'], undefined, {}, { zoom: 1.12 }),
     'session, largest (125%)': st(['variant', 'size'], undefined, {}, { zoom: 1.25 }),

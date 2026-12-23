@@ -1,30 +1,11 @@
-/* `pnpm lab:check`: every story's every state, in every theme preset and width, through the lab's checks
-   (rules.mjs, probe.js), in Chromium. Writes lab-report/index.html (every failure with a crop and the mock's
-   counterpart) and lab-report/summary.json. docs/UI-LAB.md.
-
-   pnpm lab:check [--area composer,dock] [--story kit/composer] [--state "add hovered"]   (--story a,b: exactly those stories)
-                  [--quick] [--presets catalog,bone] [--widths 1440] [--jobs 3]
-                  [--update] [--no-visual] [--no-axe] [--no-stability] [--strict]
-
-   --dpr 1.6    run at the owner's fractional scale (device pixel ratio 1.6; goldens are kept at 1, so add --no-visual)
-   --quick      two presets (catalog, bone) and one width (1440): a fast loop for a fix agent
-   --update     accept the screenshots as the new goldens (tests/lab-golden)
-   --draw-only  only check that every state draws without an error (seconds, not minutes)
-   --strict     exit 1 when any check fails (CI); without it a run that finished exits 0 and the report says what failed
-
-   How a state is checked. One page load per state at 1440 x 900 with reduced motion (the static checks need a still
-   page). For each preset: at each width the in-page checks run at rest; at 1440 (and at 390 in the default preset) they
-   run again with every interactive element forced to hover, then focus, then pressed; at 1440 axe runs and the
-   screenshot is compared. Then the state is drawn a second time (a fresh cell, or a reload) and its DOM compared; then,
-   for a state with interactions, a fresh load with full motion samples frames while the interaction plays. */
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, statfsSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { createHash } from 'node:crypto';
-import { labRoute, localFonts, typeOf, UI_ROOT } from './serve.mjs';
-import { CHECKS, AREAS, AREA_TITLES, BRAND_ALLOW, STANDING_ALLOW, areaOf, ruleCoverage } from './rules.mjs';
+import { labRoute, typeOf, UI_ROOT } from './serve.mjs';
+import { CHECKS, AREAS, AREA_TITLES, BRAND_ALLOW, STANDING_ALLOW, areaOf } from './rules.mjs';
 import { scan } from './static-scan.mjs';
 import { scanV7 } from './static-v7.mjs';
 import { V7_TARGETS, ACCENT_PAIRS, ACCENTS } from './v7.mjs';
@@ -40,7 +21,6 @@ const PROBE_V7 = join(UI_ROOT, 'tests', 'lab', 'probe-v7.js');
 const DIST = join(UI_ROOT, 'dist-e2e');
 const GOLDEN = join(UI_ROOT, 'tests', 'lab-golden');
 const REPORT = join(UI_ROOT, 'lab-report');
-/* the v6 tokens and the v7 ones (tokens.v7.css, declared on a v7 root): the token checks resolve every name on the element's ground */
 const TOKEN_NAMES = [...new Set(['tokens.css', 'tokens.v7.css'].flatMap((f) => [...readFileSync(join(UI_ROOT, 'src', 'styles', f), 'utf8').matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1])))];
 
 /* ───────── arguments ───────── */
@@ -48,13 +28,11 @@ const argv = process.argv.slice(2);
 const flag = (n) => argv.includes('--' + n);
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
 const quick = flag('quick');
-const PRESETS = opt('presets', quick ? 'catalog,bone' : 'catalog,graphite,bone,typewriter').split(',');
-/* the v7 kit's stories (each in its component's folder, src/components/v7/<name>/; ids kit/...) run in v7's two themes, not the v6 presets (LAB-v7 section 3) */
-const KIT_PRESETS = opt('kit-presets', 'dark,light').split(',');
+const THEMES = opt('themes', 'dark,light').split(',');
+if (THEMES.some((t) => t !== 'dark' && t !== 'light')) { console.error('unknown theme: ' + THEMES.join(',') + ' (themes: dark, light)'); process.exit(2); }
 const isKit = (row) => typeof row.story === 'string' && row.story.startsWith('kit/');
 /* a v7 surface of the app (stories/v7/: the shell, the rail, the Bots chat and rooms on the kit): v7's themes and v7's rules, as the kit's */
 const isV7 = (row) => isKit(row) || (typeof row.story === 'string' && row.story.startsWith('v7/'));
-const presetsOf = (row) => (isV7(row) ? KIT_PRESETS : PRESETS);
 const WIDTHS = opt('widths', quick ? '1440' : '390,1200,1440,1920').split(',').map(Number);
 const AREA = opt('area', '') ? opt('area', '').split(',').map(areaOf) : null;
 const STORY = opt('story', '');
@@ -74,8 +52,6 @@ const FORCED_CHECKS = ['geometry.contain', 'concentric', 'tokens.computed', 'ove
 /* the v7 checks (probe-v7.js, LAB-v7 section 4); same-component is compared across renders below */
 const V7_CHECKS = ['geometry.wrap', 'geometry.row', 'geometry.escape', 'geometry.padding', 'geometry.align', 'concentric.strict', 'mark.rest', 'sweep', 'centre', 'geometry.edges', 'geometry.apart', 'button.rule'];
 const MAX_CROPS = 900;
-/* while the v7 checks are report-only (LAB_V7_BLOCKING, gate.mjs), a v7 finding gets no crop: a crop is a full-page screenshot, and
-   today's v6 screens' v7 findings would spend the run's time (and its 900 crops) on what the gate does not block on */
 const known = (x) => process.env.LAB_V7_BLOCKING !== '1' && !!CHECKS[x.check]?.v7;
 if (AREA && AREA.some((a) => !AREAS.includes(a))) { console.error('unknown area: ' + AREA.join(',') + ' (areas: ' + AREAS.join(', ') + ')'); process.exit(2); }
 
@@ -96,10 +72,7 @@ function serve() {
     if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
     if (!existsSync(f)) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': typeOf(f), 'cache-control': 'no-store' });
-    /* tokens.css @imports Google Fonts: a page's load event waited on fonts.googleapis.com, so a slow answer there timed out
-       page.goto (30 s) on a state that draws in under a second (CI run 207: three states), and the lab drew Google's faces, not
-       the bundled ones. The build's pages and stylesheets get the local copy instead */
-    res.end(/\.(html|css)$/.test(f) ? localFonts(readFileSync(f, 'utf8')) : readFileSync(f));
+    res.end(readFileSync(f));
   });
   return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ origin: 'http://127.0.0.1:' + server.address().port, close: () => new Promise((r) => server.close(r)) })));
 }
@@ -113,7 +86,7 @@ function record(row, f, where) {
   const key = row.story + '|' + row.state + '|' + f.key;
   let x = findings.get(key);
   if (!x) {
-    x = { story: row.story, state: row.state, area: f.region ?? row.area, kind: row.kind, check: f.check, rule: CHECKS[f.check]?.rule ?? null, severity: CHECKS[f.check]?.severity ?? 'fail', msg: f.msg, el: f.el ?? '', label: f.label ?? '', where: [], crop: null, mock: row.mock, rect: f.rect ?? null, extra: f.extra ?? null };
+    x = { story: row.story, state: row.state, area: f.region ?? row.area, kind: row.kind, check: f.check, rule: CHECKS[f.check]?.rule ?? null, severity: CHECKS[f.check]?.severity ?? 'fail', msg: f.msg, el: f.el ?? '', label: f.label ?? '', where: [], crop: null, board: row.board, rect: f.rect ?? null, extra: f.extra ?? null };
     findings.set(key, x);
     x.isNew = true;
   }
@@ -147,10 +120,8 @@ async function openState(browser, origin, row, o = {}) {
   page.errorsSeen = [];
   page.on('console', (m) => { if (m.type() === 'error') page.errorsSeen.push('console: ' + m.text().slice(0, 300)); });
   page.on('pageerror', (e) => page.errorsSeen.push('pageerror: ' + e.message.slice(0, 300)));
-  /* the faces come from the bundled @fontsource packages (serve.mjs answers the stylesheet's Google URL from them): a request that
-     still reaches Google is an error, since CI's fetch would then draw other faces (an inline-baseline failure seen only on CI) */
-  page.on('request', (r) => { if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) page.errorsSeen.push('fetched a font from Google, not the bundled @fontsource faces: ' + r.url().slice(0, 200)); });
-  const url = origin + '/lab.html?frame=1&story=' + encodeURIComponent(row.story) + '&state=' + encodeURIComponent(row.state) + '&preset=catalog';
+  page.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith(origin)) page.errorsSeen.push('reached the network: ' + r.url().slice(0, 200)); });
+  const url = origin + '/lab.html?frame=1&story=' + encodeURIComponent(row.story) + '&state=' + encodeURIComponent(row.state) + '&theme=dark';
   await page.goto(url);
   await page.waitForFunction(() => document.documentElement.dataset.labReady, null, { timeout: 30000 }).catch(() => {});
   const ready = await page.evaluate(() => [document.documentElement.dataset.labReady, window.__labError || '']);
@@ -178,11 +149,9 @@ async function setWindow(page, row, w, h) {
 }
 async function redraw(page, row) {
   if (row.app) {
-    const preset = await page.evaluate(() => document.documentElement.dataset.hxPreset);
-    /* the state draws again IN the preset it is checked in: a tooltip or a menu is placed against the widths of the type it is drawn
-       with, and a preset applied after the draw would leave it where the previous preset's type put it (a tip 3px off centre) */
+    const theme = await page.evaluate(() => document.documentElement.dataset.hxTheme);
     const u = new URL(page.url());
-    if (preset) u.searchParams.set('preset', preset);
+    if (theme) u.searchParams.set('theme', theme);
     await page.goto(u.href);
     await page.waitForFunction(() => document.documentElement.dataset.labReady, null, { timeout: 30000 }).catch(() => {});
     await page.addScriptTag({ path: PROBE });
@@ -192,7 +161,6 @@ async function redraw(page, row) {
     await settle(page, 260);
   }
 }
-/* The checks read the resting state: a colour still travelling from the previous preset (a CSS transition that the 80 ms settle did not outlast) is not a value the design set, so running transitions are finished first (animations that loop are left alone) */
 /* probe.js's checks, then probe-v7.js's (injected here when a reload dropped it): one list of findings, and the v7 run's
    same-component signatures when `sigs` asks for them */
 /* The logo's live eyes glance and blink on their own (vendor/boopis-logo.js; reduced motion does not stop a glance), so a still read
@@ -219,7 +187,6 @@ const probe = async (page, checks, overlay, sigs = false) => {
   }, [checks, TOKEN_NAMES, overlay, BRAND_ALLOW, v7, !!checks, V7_TARGETS, ACCENT_PAIRS, sigs]);
   return found;
 };
-/* same-component: every render's geometry per component class, at the first preset and 1440, at rest */
 const sigMap = new Map();   // class -> geometry -> [{ row, el }]
 
 async function axeRun(page) {
@@ -267,11 +234,6 @@ async function shot(page, row) {
   const buf = await page.screenshot({ ...(clip ? { clip, fullPage: true } : {}), animations: 'disabled' });
   return buf;
 }
-/* Goldens, compactly: per story a folder with an eighth-scale screenshot per state and preset (PNG, each pixel the
-   mean of an 8 x 8 block) and the full screenshot's SHA-1 (hashes.json). The same hash passes at once; otherwise the
-   screenshot is scaled the same way and pixel-diffed against the thumbnail (pixelmatch, threshold 0.1, limit 0.5% of
-   its pixels). Full-resolution goldens for every state and preset would be about 75 MB, quarter-scale ones about 20;
-   these are about 5. A slip smaller than a block is the geometry checks' to catch. */
 const SCALE = 8;
 function thumb(png) {
   const w = Math.max(1, Math.floor(png.width / SCALE)), h = Math.max(1, Math.floor(png.height / SCALE));
@@ -292,9 +254,9 @@ function hashes(dir) {
 export function flushHashes() {
   for (const [dir, h] of hashesCache) if (UPDATE && Object.keys(h).length) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'hashes.json'), JSON.stringify(Object.fromEntries(Object.entries(h).sort()), null, 1) + '\n'); }
 }
-function compareGolden(row, preset, buf) {
+function compareGolden(row, theme, buf) {
   const dir = join(GOLDEN, row.story.replace(/\//g, '__'));
-  const name = slug(row.state) + '@' + preset;
+  const name = slug(row.state) + '@' + theme;
   const png = PNG.sync.read(buf);
   const sha = createHash('sha1').update(png.data).digest('hex');
   const h = hashes(dir);
@@ -309,7 +271,7 @@ function compareGolden(row, preset, buf) {
   const n = pixelmatch(a.data, b.data, diff.data, a.width, a.height, { threshold: 0.1 });
   const limit = Math.max(4, a.width * a.height * 0.005);
   if (n <= limit) return null;
-  const d = 'diffs/' + slug(row.story + '-' + row.state + '-' + preset) + '.png';
+  const d = 'diffs/' + slug(row.story + '-' + row.state + '-' + theme) + '.png';
   writeFileSync(join(REPORT, d), PNG.sync.write(diff));
   return { msg: n + ' of ' + a.width * a.height + ' thumbnail pixels differ from the golden (limit ' + Math.round(limit) + ')', diff: d };
 }
@@ -319,23 +281,21 @@ async function checkRow(browser, origin, row, log) {
   const first = await openState(browser, origin, row);
   const { page, ctx } = first;
   try {
-    if (!first.ready) { const x = record(row, { check: 'errors', msg: first.error.split('\n')[0].slice(0, 400), key: 'errors|draw' }, 'catalog/1440'); x.extra = { stack: first.error.slice(0, 2000) }; return; }
+    if (!first.ready) { const x = record(row, { check: 'errors', msg: first.error.split('\n')[0].slice(0, 400), key: 'errors|draw' }, 'dark/1440'); x.extra = { stack: first.error.slice(0, 2000) }; return; }
     const allow = row.allow || {};
     /* an allowance is a reason (the whole check) or { reason, el } (only findings whose element description contains el) */
     const whole = (c) => typeof allow[c] === 'string';
-    /* a kit story is held to the tightened corner rule (concentric.strict, R-corner-10, LAB-v7 section 4), which replaces v6's concentric */
     const skip = (c, f) => { if (c === 'concentric' && isV7(row)) return true; if (f && STANDING_ALLOW.some((s) => s.check === c && String(f.el ?? '').includes(s.el))) return true; const a = allow[c]; if (!a) return false; if (typeof a === 'string') return true; return !!f && String(f.el ?? '').includes(a.el); };
     if (DRAW_ONLY) { for (const e of page.errorsSeen) record(row, { check: 'errors', msg: e, key: 'errors|' + e.slice(0, 120) }, 'load'); return; }
-    for (const preset of presetsOf(row)) {
-      await page.evaluate((p) => window.__lab.preset(p), preset);
+    for (const theme of THEMES) {
+      await page.evaluate((p) => window.__lab.theme(p), theme);
       await settle(page, 80);
       for (const w of WIDTHS) {
         if (row.zoom && w < 900) continue;   /* a zoomed window is a desktop window: not 390 wide */
         if (!row.app && row.width && row.width + 48 > w) continue;   /* a fixed-width cell wider than this window: not meaningful */
         await setWidth(page, row, w);
-        const where = preset + '/' + w;
-        const rest = await probe(page, ONLY ? [ONLY] : null, row.overlayDecl, !ONLY && preset === presetsOf(row)[0] && w === 1440 && !skip('same-component'));
-        /* the v7 kit's renders are compared among themselves: the v6 screens that draw the same job differently are wave C's */
+        const where = theme + '/' + w;
+        const rest = await probe(page, ONLY ? [ONLY] : null, row.overlayDecl, !ONLY && theme === THEMES[0] && w === 1440 && !skip('same-component'));
         for (const [cls0, geom, el] of rest.sigs || []) { const cls = (isV7(row) ? 'kit ' : '') + cls0; let m = sigMap.get(cls); if (!m) sigMap.set(cls, (m = new Map())); let l = m.get(geom); if (!l) m.set(geom, (l = [])); if (!l.some((x) => x.row === row)) l.push({ row, el }); }
         if (rest.overlapMs != null) { overlapCost.n++; overlapCost.sum += rest.overlapMs; overlapCost.max = Math.max(overlapCost.max, rest.overlapMs); }
         /* a crop is a full-page screenshot, which resizes the window for a moment, and an open layer closes on a resize (layer.ts):
@@ -344,7 +304,7 @@ async function checkRow(browser, origin, row, log) {
         let c0 = crops;
         for (const f of rest.findings || []) { if (skip(f.check, f)) continue; const x = record(row, f, where); await cropFor(page, x, f); }
         await reopen(c0);
-        if (!ONLY && (w === 1440 || (w === 390 && preset === 'catalog'))) {
+        if (!ONLY && (w === 1440 || (w === 390 && theme === 'dark'))) {
           for (const fs of FORCES) {
             c0 = crops;
             await page.evaluate((s) => window.__lab.force(null, s, true), fs);
@@ -365,24 +325,24 @@ async function checkRow(browser, origin, row, log) {
         }
         if (!ONLY && w === 1440 && VISUAL && !whole('visual')) {
           const buf = await shot(page, row);
-          const bad = compareGolden(row, preset, buf);
-          if (bad) { const x = record(row, { check: 'visual', msg: bad.msg, key: 'visual|' + preset }, where); x.diff = bad.diff ?? null; if (!x.crop) { const name = 'crops/' + (++crops) + '.png'; writeFileSync(join(REPORT, name), buf); x.crop = name; } }
+          const bad = compareGolden(row, theme, buf);
+          if (bad) { const x = record(row, { check: 'visual', msg: bad.msg, key: 'visual|' + theme }, where); x.diff = bad.diff ?? null; if (!x.crop) { const name = 'crops/' + (++crops) + '.png'; writeFileSync(join(REPORT, name), buf); x.crop = name; } }
           await page.evaluate(() => { for (const s of document.querySelectorAll('style')) if (/orb-avatar, \.ui-hold__fx/.test(s.textContent)) s.remove(); });
         }
       }
     }
     /* the owner's smallest window, 960 x 640: where the first run's actions stand side by side and the page scrolls; the Button's rule is read there too */
     if (!row.zoom && !(row.width && row.width + 48 > SHORT.width) && !skip('button.rule')) {
-      const preset = presetsOf(row)[0];
-      await page.evaluate((p) => window.__lab.preset(p), preset);
+      const theme = THEMES[0];
+      await page.evaluate((p) => window.__lab.theme(p), theme);
       await setWindow(page, row, SHORT.width, SHORT.height);
-      for (const f of (await probe(page, ['button.rule'], row.overlayDecl)).findings || []) { if (skip(f.check, f)) continue; const x = record(row, f, preset + '/' + SHORT.width + 'x' + SHORT.height); await cropFor(page, x, f); }
+      for (const f of (await probe(page, ['button.rule'], row.overlayDecl)).findings || []) { if (skip(f.check, f)) continue; const x = record(row, f, theme + '/' + SHORT.width + 'x' + SHORT.height); await cropFor(page, x, f); }
     }
     for (const e of page.errorsSeen) record(row, { check: 'errors', msg: e, key: 'errors|' + e.slice(0, 120) }, 'load');
     if (!STABLE || ONLY) return;
     /* render twice */
     if (!skip('stability.render')) {
-      await page.evaluate(() => window.__lab.preset('catalog'));
+      await page.evaluate(() => window.__lab.theme('dark'));
       await setWidth(page, row, 1440);
       const a = await page.evaluate(() => window.__labProbe.signature());
       let b;
@@ -398,7 +358,7 @@ async function checkRow(browser, origin, row, log) {
       }
       if (a.join('\n') !== b.join('\n')) {
         let i = 0; while (i < a.length && a[i] === b[i]) i++;
-        record(row, { check: 'stability.render', msg: 'the second render differs at line ' + (i + 1) + ': "' + (a[i] ?? '(nothing)').trim().slice(0, 140) + '" became "' + (b[i] ?? '(nothing)').trim().slice(0, 140) + '"', key: 'stability.render' }, 'catalog/1440');
+        record(row, { check: 'stability.render', msg: 'the second render differs at line ' + (i + 1) + ': "' + (a[i] ?? '(nothing)').trim().slice(0, 140) + '" became "' + (b[i] ?? '(nothing)').trim().slice(0, 140) + '"', key: 'stability.render' }, 'dark/1440');
       }
     }
   } finally {
@@ -426,20 +386,19 @@ async function checkRow(browser, origin, row, log) {
           }
           await p.waitForTimeout(it.sample ?? 900);
           const issues = await p.evaluate(() => window.__labSampler.stop());
-          for (const i of issues) record(row, { check: 'stability.interact', msg: it.name + ': ' + i.msg, key: 'stability.interact|' + it.name + '|' + i.kind + '|' + i.key }, 'catalog/1440/full motion');
+          for (const i of issues) record(row, { check: 'stability.interact', msg: it.name + ': ' + i.msg, key: 'stability.interact|' + it.name + '|' + i.kind + '|' + i.key }, 'dark/1440/full motion');
         }
       }
     } finally { await second.ctx.close(); }
   }
 }
 
-/* ───────── the mock's counterparts ───────── */
-async function mockShots(browser, origin, list) {
+async function boardShots(browser, origin, list) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   const out = {};
   for (const m of list) {
-    const name = 'mock/' + slug(m.url + (m.crop ?? '')).slice(0, 80) + '.png';
+    const name = 'board/' + slug(m.url + (m.crop ?? '')).slice(0, 80) + '.png';
     try {
       await page.goto(origin + m.url, { timeout: 20000 });
       await page.waitForTimeout(1200);
@@ -449,14 +408,12 @@ async function mockShots(browser, origin, list) {
         else await page.screenshot({ path: join(REPORT, name) });
       } else await page.screenshot({ path: join(REPORT, name) });
       out[m.url + '|' + (m.crop ?? '')] = name;
-    } catch { /* the mock page failed to load: no counterpart */ }
+    } catch { }
   }
   await ctx.close();
   return out;
 }
 
-/* contrast.accent: a theme's derived accent tokens, once per preset (and per accent of the matrix, when the theme can set one:
-   `__lab.accent(hex)`, which kit-v7 adds with the v7 theme). A property of the theme, not of a story: reported against the token file */
 async function accentContrast() {
   const row = rows.find((r) => !r.app && isKit(r)) ?? rows.find((r) => !r.app);
   if (!row) return [];
@@ -466,13 +423,13 @@ async function accentContrast() {
     if (!ready) return [];
     await page.addScriptTag({ path: PROBE_V7 });
     const accents = (await page.evaluate(() => typeof window.__lab.accent === 'function')) ? ACCENTS : [null];
-    for (const preset of presetsOf(row)) for (const a of accents) {
-      await page.evaluate(([p, hex]) => { window.__lab.preset(p); if (hex) window.__lab.accent(hex); }, [preset, a && a.hex]);
+    for (const theme of THEMES) for (const a of accents) {
+      await page.evaluate(([p, hex]) => { window.__lab.theme(p); if (hex) window.__lab.accent(hex); }, [theme, a && a.hex]);
       await settle(page, 60);
       const r = await page.evaluate((pairs) => window.__labProbeV7.run({ checks: ['contrast.accent'], accentPairs: pairs, targets: {} }), ACCENT_PAIRS);
       for (const f of r.findings) {
-        const msg = preset + (a ? ' / ' + a.id : '') + ': ' + f.msg;
-        out.push({ check: 'contrast.accent', area: 'components', file: 'src/styles/tokens.css', line: 0, msg, snippet: '', key: 'contrast.accent|' + msg.replace(/[\d.]+:1/, 'N:1') });
+        const msg = theme + (a ? ' / ' + a.id : '') + ': ' + f.msg;
+        out.push({ check: 'contrast.accent', area: 'components', file: 'src/styles/tokens.v7.css', line: 0, msg, snippet: '', key: 'contrast.accent|' + msg.replace(/[\d.]+:1/, 'N:1') });
       }
     }
   } finally { await ctx.close(); }
@@ -485,7 +442,7 @@ if (VISUAL && free < 400e6) { console.warn('lab: less than 400 MB free on the di
 const t0 = Date.now();
 build();
 rmSync(REPORT, { recursive: true, force: true });
-for (const d of ['crops', 'mock', 'diffs']) mkdirSync(join(REPORT, d), { recursive: true });
+for (const d of ['crops', 'board', 'diffs']) mkdirSync(join(REPORT, d), { recursive: true });
 const srv = await serve();
 /* a long run can lose its browser (it closed itself at state 1043 of a local run, and the whole report went with it): the
    next state relaunches it, and the run still ends in a report */
@@ -509,7 +466,7 @@ const all = rows.length;
 /* an area's run also takes the whole-window pages: their findings are assigned to the area whose region they are in */
 rows = rows.filter((r) => (!AREA || AREA.includes(r.area) || r.kind === 'page') && (!STORY || (STORY.includes(',') ? STORY.split(',').includes(r.story) : r.story === STORY || r.story.includes(STORY))) && (!STATE || r.state === STATE || r.state.includes(STATE)) && (!ONLY_OVERLAY || r.overlay));
 for (const r of rows) r.overlayDecl = null;
-console.log(`lab: ${rows.length} of ${all} states · presets ${PRESETS.join(',')} · widths ${WIDTHS.join(',')} · ${JOBS} at a time${UPDATE ? ' · accepting goldens' : ''}`);
+console.log(`lab: ${rows.length} of ${all} states · themes ${THEMES.join(',')} · widths ${WIDTHS.join(',')} · ${JOBS} at a time${UPDATE ? ' · accepting goldens' : ''}`);
 
 let done = 0;
 const log = (row, ms) => { done++; if (done % 10 === 0 || done === rows.length || process.env.LAB_VERBOSE) console.log(`  ${done}/${rows.length}  ${row.story} · ${row.state}  ${ms} ms`); };
@@ -534,7 +491,7 @@ for (const [cls, m] of sigMap) {
   const [refGeom, refRows] = ranked[0];
   for (const [geom, l] of ranked.slice(1)) for (const { row, el } of l) {
     if ((row.allow || {})['same-component']) continue;
-    record(row, { check: 'same-component', el, msg: cls + ' is drawn as [' + geom + '], ' + refRows.length + ' other render' + (refRows.length > 1 ? 's' : '') + ' (' + refRows[0].row.story + ' / ' + refRows[0].row.state + ') as [' + refGeom + ']', key: 'same-component|' + cls + '|' + geom }, PRESETS[0] + '/1440');
+    record(row, { check: 'same-component', el, msg: cls + ' is drawn as [' + geom + '], ' + refRows.length + ' other render' + (refRows.length > 1 ? 's' : '') + ' (' + refRows[0].row.story + ' / ' + refRows[0].row.state + ') as [' + refGeom + ']', key: 'same-component|' + cls + '|' + geom }, THEMES[0] + '/1440');
   }
 }
 
@@ -543,22 +500,18 @@ flushHashes();
 const staticFindings = STORY || STATE ? [] : [...scan(), ...scanV7(), ...await accentContrast()].filter((f) => !AREA || AREA.includes(f.area));
 const list = [...findings.values()].map(({ isNew, ...x }) => x).filter((x) => !AREA || AREA.includes(x.area));
 const failing = list.filter((x) => x.severity !== 'warn');
-const mocks = [...new Map(failing.filter((x) => x.mock).map((x) => [x.mock.url + '|' + (x.mock.crop ?? ''), x.mock])).values()];
-const mockFiles = await mockShots(await liveBrowser(), srv.origin, mocks).catch((e) => { console.warn('lab: the mock counterparts could not be taken: ' + String(e.message).split('\n')[0]); return {}; });
-for (const x of list) if (x.mock) x.mockShot = mockFiles[x.mock.url + '|' + (x.mock.crop ?? '')] ?? null;
+const boards = [...new Map(failing.filter((x) => x.board).map((x) => [x.board.url + '|' + (x.board.crop ?? ''), x.board])).values()];
+const boardFiles = await boardShots(await liveBrowser(), srv.origin, boards).catch((e) => { console.warn('lab: the boards could not be taken: ' + String(e.message).split('\n')[0]); return {}; });
+for (const x of list) if (x.board) x.boardShot = boardFiles[x.board.url + '|' + (x.board.crop ?? '')] ?? null;
 await browser.close().catch(() => {});
 await srv.close();
 
-const RULES_MD = join(UI_ROOT, '..', '..', '..', 'design', 'v6', 'design-system', 'RULES.md');
-const rules = existsSync(RULES_MD) ? ruleCoverage(readFileSync(RULES_MD, 'utf8')) : null;
 const summary = writeReport(REPORT, {
-  rules,
-  generated: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 1000), presets: PRESETS, widths: WIDTHS, area: AREA, story: STORY || null, update: UPDATE,
+  generated: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 1000), themes: THEMES, widths: WIDTHS, area: AREA, story: STORY || null, update: UPDATE,
   states: rows.length, stories: new Set(rows.map((r) => r.story)).size, checks: CHECKS, areas: AREA_TITLES, findings: list, static: staticFindings, rows
 });
 console.log(`\nlab: ${summary.failures} failures, ${summary.warnings} warnings in ${rows.length} states (${summary.seconds} s)`);
 for (const [a, n] of Object.entries(summary.byArea)) console.log('  ' + a.padEnd(11) + n);
-if (rules) console.log(`rules: ${rules.covered.length} of ${rules.total} RULES.md rules have a lab check (${rules.machine} are machine-checkable)`);
 if (overlapCost.n) console.log(`geometry.overlap: ${(overlapCost.sum / overlapCost.n).toFixed(1)} ms per state on average, ${overlapCost.max} ms at most (${overlapCost.n} runs)`);
 console.log('report: ' + join(REPORT, 'index.html'));
 process.exit(flag('strict') && summary.failures ? 1 : 0);

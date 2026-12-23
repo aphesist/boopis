@@ -1,7 +1,3 @@
-/* @boopis/ui: the v7 kit (`kit`, `kit.html`: every component once, components/v7/) and the engines it draws with, each a named export:
-   the orbs and a bot's look, the model marks, the markdown of what a bot or an agent wrote, the floating layer and its placement, the
-   tooltip, the card host, the corners, the scroll areas, the glyphs. The v6 library (`ui`, `html`) went at the repass's step 2b: its
-   looks are the kit's, and what it held that is not a look is here by name (docs/design/v7/V6-LEFT.md says what went and what was kept). */
 import { frag } from '../core/dom';
 import { isRoute, lastModel, modelFamily, modelHTML, modelMark as modelMarkEl, parseRoute, routeHTML, swapMark, families as modelFamilies } from './model-mark';
 import { shortName, aliasOf, canon, modelName, providerName, sameModel, splitRef } from './model-name';
@@ -30,7 +26,6 @@ export { botLabel, botState, STATES } from './bot-state';
 export type { BotLike } from './bot-state';
 export { lookOf, lookFor, lookAttrs, drawnColour, sameLook, shapeOf, colourOf, colourName, rollLook, SWATCHES, SHAPES, DRAFT_COLOR } from './look';
 export type { Look, LookSource, RollOpts } from './look';
-export { shape } from './shape';
 export { stack, clusterLayout, namesList, stackSplit } from './stack';
 export type { ClusterPlace, StackOpts } from './stack';
 /** the avatar stack as an element (the lab's specimens) */

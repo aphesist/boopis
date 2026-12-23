@@ -1,13 +1,3 @@
-/* The v7 lab's definitions (docs/design/v7/LAB-v7.md on w31/design-system-v7, DESIGN-SYSTEM.md section 21): the kit's 42
-   components, the names section 21 merged away, which elements each v7 check looks at, and the matrix values the kit adds.
-   One table, read by the in-page checks (probe-v7.js, through check.mjs), the static checks (static-v7.mjs), the orb checks
-   (orbs.mjs) and the gate (gate.mjs).
-
-   ROLES is the lab's story interface for the v7 checks. A check never names a class: it names a component, and ROLES says
-   which elements are that component. Every component matches `[data-kit~="<Name>"]`, the attribute the v7 kit puts on each
-   component's root (a part, such as a Segmented item, is `[data-kit-part~="<Name>"]`). Until the kit is built the list also
-   carries today's v6 class for the same job, so the checks run now on the v6 stories; kit-v7 deletes each v6 selector with the
-   component it retires. */
 
 /** section 21.2, in its order: the one kit. A story file per component in its folder, src/components/v7/<kebab>/ (kit.single) */
 export const KIT_V7 = [
@@ -34,7 +24,6 @@ export function retiredPattern(name) {
 
 const kit = (n) => `[data-kit~="${n}"]`;
 const part = (n) => `[data-kit-part~="${n}"]`;
-/** component -> the elements that are it: the kit's own, then the app's slots and the kept engines' classes (the v6 aliases went at 2b) */
 export const ROLES = {
   WindowChrome: [kit('WindowChrome'), '.hx-bar'],
   Page: [kit('Page')],
@@ -142,5 +131,4 @@ export const ACCENT_PAIRS = [['--accent-text', '--bg-1'], ['--accent-text', '--b
     pixels. The head of a bot's card in the open dock is not one: board K04 (dock/K04-bot-card, dockv7.js `card`) draws that orb as a
     chat's bot, alive, like the header of the bot's own chat */
 export const ORB_REST_SURFACES = '[data-kit-part~="DockRow"], ' + sel('Rail', 'Sidebar') + ', #hx-list-bots, [data-orb-rest]';
-/** reactions that are rest: orb3's home pose; v6 has none, so its idle bot on a rest surface is held to rest too */
 export const ORB_REST_REACTIONS = ['pose', 'k06', 'idle'];

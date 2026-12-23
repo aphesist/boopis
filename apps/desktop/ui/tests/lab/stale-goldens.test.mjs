@@ -32,7 +32,7 @@ test('the dock redesign without a retake is noted, once per story, with its stat
 });
 
 test('a retaken golden, an unrelated change, or no visual difference is not noted', () => {
-  assert.deepEqual(staleStories({ changed: ['src/components/v7/dock/shape.ts', 'tests/lab-golden/boards__dock/K01@catalog.png', 'tests/lab-golden/kit__dock/hashes.json'], summary, files }), []);
+  assert.deepEqual(staleStories({ changed: ['src/components/v7/dock/shape.ts', 'tests/lab-golden/boards__dock/K01@dark.png', 'tests/lab-golden/kit__dock/hashes.json'], summary, files }), []);
   assert.deepEqual(staleStories({ changed: ['src/modules/session/list.ts', 'docs/UI-LAB.md'], summary, files }), []);
   assert.deepEqual(staleStories({ changed: ['src/modules/dock/view.ts'], summary: { findings: [] }, files }), []);
 });

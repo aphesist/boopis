@@ -15,7 +15,7 @@ import { logger } from '../../core/log';
 import { card as cardOf, MOD_MARK as MARK, parseLiteral } from '@boopis/ui';
 import type { HxCard } from '../cards';
 import type { FormSpec, ModTheme } from '../../data';
-import { EDITABLE, GROUPS, skippedSentence, themeApi } from '../../styles/theme';
+import { COLOURS, EDITABLE, skippedSentence, themeApi } from '../../styles/theme';
 import type { Guarded } from '../../styles/theme';
 import { surface } from './surfaces';
 
@@ -42,8 +42,7 @@ const SWATCH_LABELS: Readonly<Record<string, string>> = { '--bg-2': 'ground', '-
 const SWATCH_ORDER: readonly string[] = [...Object.keys(SWATCH_LABELS), ...EDITABLE.filter((t) => !(t in SWATCH_LABELS))];
 /** [label, hex] swatches of the colours on offer: the design's five when they are there, else the token's own label */
 export function swatchesOf(colors: Readonly<Record<string, string>>): Array<readonly [string, string]> {
-  const names = new Map<string, string>(GROUPS.flatMap((g) => g[1].map((r) => [r[0], r[1].toLowerCase()] as const)));
-  return SWATCH_ORDER.filter((t) => t in colors).map((t) => [SWATCH_LABELS[t] ?? names.get(t) ?? t, colors[t] ?? ''] as const);
+  return SWATCH_ORDER.filter((t) => t in colors).map((t) => [SWATCH_LABELS[t] ?? COLOURS[t] ?? t, colors[t] ?? ''] as const);
 }
 
 interface Meta { colors: Record<string, string>; visible: boolean; paused: boolean; ending: boolean; plugin: string; unused: readonly string[]; guard: Guarded | null }

@@ -17,7 +17,7 @@ import type { AppCtx, State, Story } from '../../types';
 import { recommendedItems } from './recommended-items';
 import { connectorItems } from './connector-items';
 
-const MOCK = { url: '/__boards/screen.html?s=store', note: 'board 15 (v7/15-store-*.jpg): the Store\'s front page; the other screens are composed from the kit' };
+const BOARD = { url: '/__boards/screen.html?s=store', note: 'board 15 (v7/15-store-*.jpg): the Store\'s front page; the other screens are composed from the kit' };
 const FX = (fixtureFile as unknown as { items: StoreItem[] }).items;
 
 /* the host's own sentences for a source that could not be read (store/reasons.rs) */
@@ -86,7 +86,7 @@ const addLong = async (c: AppCtx): Promise<void> => {
 };
 
 const dialog: Story = {
-  id: 'store/dialog', title: 'Store: the dialog', area: 'store', kind: 'surface', covers: ['surface:store-dialog'], scope: '#hx-store', mock: MOCK,
+  id: 'store/dialog', title: 'Store: the dialog', area: 'store', kind: 'surface', covers: ['surface:store-dialog'], scope: '#hx-store', board: BOARD,
   states: {
     'browse (the front page)': st(['typical'], null, open),
     'browse, many items': st(['many', 'scroll'], null, async (c) => {

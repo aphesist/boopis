@@ -1,7 +1,3 @@
-/* The static half of the token check: hard-coded colours, font sizes and radii in the UI's CSS and TypeScript,
-   outside the token files (tokens.css and its generated tokens.json). Bot looks (an orb's colour is bot data, not
-   interface colour), vendored code, tests and the lab itself are not interface styling and are skipped.
-   `node tests/lab/static-scan.mjs` prints the findings; check.mjs folds them into the report. */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { UI_ROOT } from './serve.mjs';
@@ -10,8 +6,7 @@ import { areaOfPath } from './rules.mjs';
 const SRC = join(UI_ROOT, 'src');
 /* the v7 tokens (generated, and their JSON source) are token files too; components/v7/theme/theme.ts holds the v7 surfaces the accent and a
    bot's fill are measured against (section 18; from tokens.v7.json) and the white or ink text those rules choose */
-const SKIP = [/^styles\/tokens\.(css|json)$/, /^styles\/tokens\.v7\.(css|json)$/, /^components\/v7\/theme\/theme\.ts$/, /^vendor\//, /\.test\.ts$/, /\.stories\.ts$/, /^lab\//, /^host\/bindings\.ts$/, /^data\/(mock-data|bot-catalog)\.ts$/, /^components\/look\.ts$/, /\.d\.ts$/, /^host\/fixtures\//, /^components\/squircle-golden\.json$/];
-/* where a literal is data, not styling: the theme runtime's presets and contrast maths, the mod colour mapper's literal guard, a bot's look */
+const SKIP = [/^styles\/tokens\.css$/, /^styles\/tokens\.v7\.(css|json)$/, /^components\/v7\/theme\/theme\.ts$/, /^vendor\//, /\.test\.ts$/, /\.stories\.ts$/, /^lab\//, /^host\/bindings\.ts$/, /^data\/(mock-data|bot-catalog)\.ts$/, /^components\/look\.ts$/, /\.d\.ts$/, /^host\/fixtures\//, /^components\/squircle-golden\.json$/];
 const DATA_FILES = [/^styles\/theme\.ts$/, /^components\/mod-colors\.ts$/, /^modules\/bots\/(paint|new-bot|names)\.ts$/, /^vendor\//];
 
 function files(dir) {

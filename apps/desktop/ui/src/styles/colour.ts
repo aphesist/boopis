@@ -22,25 +22,18 @@ export function ratio(a: string, b: string): number { const x = lum(a), y = lum(
 /** `top` laid over `under` at top's alpha, as the eye sees it */
 export function composite(top: RGBA, under: RGBA): string { const a = top[3]; return toHex([0, 1, 2].map((i) => (top[i] ?? 0) * a + (under[i] ?? 0) * (1 - a))); }
 
-let probe: HTMLElement | null = null, dockScope: HTMLElement | null = null;
-export function rgbaOf(token: string, scope?: 'dock'): RGBA {
+let probe: HTMLElement | null = null;
+function rgbaOf(token: string): RGBA {
   if (!probe) {
     probe = document.createElement('i');
     probe.setAttribute('aria-hidden', 'true');
     probe.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none';
   }
-  /* the v6 theme's tokens as the root holds them: the body is a v7 root since wave C (its own tokens of the same names) */
-  let host: HTMLElement = document.documentElement;
-  if (scope === 'dock') {
-    if (!dockScope) { dockScope = document.createElement('div'); dockScope.setAttribute('data-ground', 'dock'); dockScope.setAttribute('aria-hidden', 'true'); dockScope.style.cssText = probe.style.cssText; }
-    host.appendChild(dockScope); host = dockScope;
-  }
-  host.appendChild(probe);
+  document.documentElement.appendChild(probe);
   probe.style.color = 'var(' + token + ')';
   const c = parseColor(getComputedStyle(probe).color).map((v, i) => (i < 3 ? Math.max(0, Math.min(255, v)) : Math.max(0, Math.min(1, v)))) as RGBA;
   probe.remove();
-  if (dockScope) dockScope.remove();
   return c;
 }
 /** a token as the browser resolves it, as #rrggbb */
-export const hexOf = (token: string, scope?: 'dock'): string => toHex(rgbaOf(token, scope));
+export const hexOf = (token: string): string => toHex(rgbaOf(token));

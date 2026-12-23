@@ -1,9 +1,3 @@
-/* Settings › Appearance (board 14's Appearance card; its page is derived from those rows). The owner (test 1, 10) put every look option
-   here, under four heads: Theme (Theme: Follow system, Dark, Light; Corners: Standard, Rounder; Motion: Smooth, Snappy, Bouncy, owner Q-3; the accent is Iris, with no choice), Size (Interface size, Rail size), Dock (Grow bots on hover, Compact dock when idle, Keep
-   the dock centred in the window) and Window (Window controls, with no hint: Automatic is the value). General keeps none of them (it
-   drew board 14's Appearance card, the dock's two and Window before). Each row keeps its storage and its behaviour.
-   v6's theme customizer (its presets, fonts, case, density, colour editing, contrast list and JSON) is gone: the app is a v7 root since
-   the repass, and those changed only v6's tokens, which no converted screen reads. */
 import { on } from '../../core/bus';
 import { emit } from '../../core/bus';
 import { setState, state } from '../../core/state';

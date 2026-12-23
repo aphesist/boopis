@@ -3,9 +3,7 @@ import golden from './squircle-golden.json';
 import { clearSegCache, concavePath, cornerParams, cornerTo, segCacheSize, slabPath, squirclePath } from './squircle-path';
 import type { Radii } from './squircle-path';
 
-/* squircle-golden.json is the output of the approved v6 reference (design/v6/components/components.js, HX.ui.squircle):
-   the port must draw the same corner, character for character. */
-describe('squircle paths against the v6 reference', () => {
+describe('squircle paths against the approved ones', () => {
   it.each(golden.path.map((g) => [JSON.stringify([g.w, g.h, g.r, ('opt' in g ? g.opt : null)]), g] as const))('path %s', (_n, g) => {
     expect(squirclePath(g.w, g.h, g.r as Radii, 'opt' in g ? (g.opt as { smoothing?: number; x?: number; y?: number }) : undefined)).toBe(g.d);
   });
