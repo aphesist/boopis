@@ -11,6 +11,7 @@ pub mod install;
 pub mod lifecycle;
 pub mod progress;
 mod settings;
+mod yaml_words;
 
 pub use attach::{Dial, EndpointInfo};
 pub use discover::Environment;

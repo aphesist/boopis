@@ -29,29 +29,14 @@ pub(crate) fn get(home: &Path, key: &str) -> Result<Option<serde_norway::Value>>
     }
 }
 
-const YAML_1_1_ONLY: [&str; 6] = ["yes", "no", "on", "off", "y", "n"];
-
-fn reads_the_same_in_yaml_1_1(text: &str) -> bool {
-    !text.lines().any(|line| {
-        let line = line.split(" #").next().unwrap_or(line).trim_end();
-        let value = line
-            .rsplit_once(": ")
-            .map_or_else(|| line.trim_start().trim_start_matches("- "), |(_, v)| v)
-            .trim();
-        YAML_1_1_ONLY.iter().any(|w| value.eq_ignore_ascii_case(w))
-    })
-}
-
 pub(crate) fn tree_of(text: &str) -> Option<serde_json::Value> {
-    if !reads_the_same_in_yaml_1_1(text) {
-        return None;
-    }
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut root: serde_norway::Value = serde_norway::from_str(text).ok()?;
     root.apply_merge().ok()?;
-    serde_json::to_value(root)
+    let tree = serde_json::to_value(root)
         .ok()
-        .filter(|v| v.is_object() || v.is_null())
+        .filter(|v| v.is_object() || v.is_null())?;
+    super::yaml_words::read_the_same_by_the_engine(text, &tree).then_some(tree)
 }
 
 pub(crate) fn tree(home: &Path) -> Result<Option<serde_json::Value>> {
