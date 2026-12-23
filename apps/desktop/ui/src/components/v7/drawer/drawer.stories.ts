@@ -25,7 +25,7 @@ async function windowed(root: HTMLElement, o: Partial<DrawerOpts> & { open?: boo
   await settled(root, kit.setDrawer(d, !!o.open, { push: [col] }));
   return d;
 }
-const PUSH = [{ name: 'open and close the details', steps: [{ do: 'click', sel: '[data-lab-drawer]' }, { do: 'wait', ms: 700 }, { do: 'click', sel: '[data-lab-drawer]' }], sample: 900 }] as const;
+const PUSH = [{ name: 'open and close the details', steps: [{ do: 'click', sel: '[data-lab-drawer]' }, { do: 'wait', ms: 1000 }, { do: 'click', sel: '[data-lab-drawer]' }], sample: 900 }] as const;
 
 export default {
   id: 'kit/drawer', title: 'Drawer', area: 'components', kind: 'component', covers: ['kit.drawer'],

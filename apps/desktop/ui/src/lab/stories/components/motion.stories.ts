@@ -82,7 +82,7 @@ function shown(root: HTMLElement, n = 1): { toggle: HTMLElement; items: HTMLElem
   fill(root, toggle, ...items);
   return { toggle, items };
 }
-const TOGGLE = [{ name: 'put it away and show it again', steps: [{ do: 'click', sel: '[data-lab-toggle]' }, { do: 'wait', ms: 700 }, { do: 'click', sel: '[data-lab-toggle]' }], sample: 900 }] as const;
+const TOGGLE = [{ name: 'put it away and show it again', steps: [{ do: 'click', sel: '[data-lab-toggle]' }, { do: 'wait', ms: 1000 }, { do: 'click', sel: '[data-lab-toggle]' }], sample: 900 }] as const;
 
 /* a mounted list patched to new values: names, states and members change in place; the caption counts the rows that kept their element */
 const team = (rows: ReadonlyArray<readonly [string, string]>): string => '<ul class="lab-patch" style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--sp-1)">' +
