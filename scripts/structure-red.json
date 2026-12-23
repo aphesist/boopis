@@ -76,7 +76,7 @@
     "apps/desktop/ui/src/host/connectors.test.ts": 473,
     "apps/desktop/ui/src/host/forms.ts": 419,
     "apps/desktop/ui/src/host/live-provider.test.ts": 704,
-    "apps/desktop/ui/src/host/live-provider.ts": 912,
+    "apps/desktop/ui/src/host/live-provider.ts": 904,
     "apps/desktop/ui/src/host/live/bots.test.ts": 1057,
     "apps/desktop/ui/src/host/live/bots.ts": 699,
     "apps/desktop/ui/src/host/live/details.ts": 464,

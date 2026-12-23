@@ -777,7 +777,7 @@
   "apps/desktop/ui/src/data/providers.ts": 22,
   "apps/desktop/ui/src/data/restore.ts": 5,
   "apps/desktop/ui/src/data/select.ts": 6,
-  "apps/desktop/ui/src/data/session-s0.ts": 42,
+  "apps/desktop/ui/src/data/session-s0.ts": 41,
   "apps/desktop/ui/src/data/settings-host.ts": 37,
   "apps/desktop/ui/src/data/smart.ts": 31,
   "apps/desktop/ui/src/data/store-schema.test.ts": 4,
