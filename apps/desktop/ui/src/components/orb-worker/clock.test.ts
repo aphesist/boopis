@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { restsUntil } from '../orb-runtime';
+import { dropScratch, restsUntil } from '../orb-runtime';
 import { restingClock } from './clock';
 
 function rig(): { clock: ReturnType<typeof restingClock>; frame(): void; ran: number[]; asked: () => number; set: { rest: number; hidden: boolean }; alarms: Array<() => void> } {
@@ -67,6 +67,11 @@ describe('an orb at rest', () => {
     expect(restsUntil(orb({ ...waits, _dblBlinkAt: 100.2 }, 'needs', 'fixed'), 100)).toBe(100.2);
     expect(restsUntil(orb({ ...waits, _held: 3 }, 'needs', 'fixed'), 100)).toBe(0);
     expect(restsUntil(orb(waits, 'work', 'drift'), 100)).toBe(0);
+  });
+  it('gives its drawing canvas back, and one that moves keeps it', () => {
+    const still = orb({ _ssCv: { width: 180, height: 180 } }) as unknown as { _ssCv: unknown }, moving = orb({ _ssCv: { width: 180, height: 180 }, _vey: 1 }) as unknown as { _ssCv: unknown };
+    dropScratch(still as unknown as Element, 100); dropScratch(moving as unknown as Element, 100);
+    expect([still._ssCv, moving._ssCv]).toEqual([null, { width: 180, height: 180 }]);
   });
   it('is not one that moves, is about to, or owes a frame', () => {
     for (const o of [{ _vey: 0.1 }, { _sig: null }, { _tp: 0.5 }, { _btp: 0.5 }, { _jx: [0.1, 0] }, { _spinAt: 99.8 }, { _hwT0: 99.8 }, { _lfrom: [0, 0, 0] }, { _fAmp: 0.4 }, { _restOn: false }, { _target: {} }, { _alive: true }]) {

@@ -6,7 +6,7 @@ import vendorUrl from '../../../vendor/orb-avatar.min.js?url';
 import { installShim, orbClass, provideCanvas, setDpr, setMedia, ShimElement } from './shim';
 import { restingClock } from './clock';
 import type { RestingClock } from './clock';
-import { holdOutsideDock, installOrbRuntime, restsUntil, releaseOutsideDock } from '../orb-runtime';
+import { dropScratch, holdOutsideDock, installOrbRuntime, restsUntil, releaseOutsideDock } from '../orb-runtime';
 import { definePose } from '../orb-pose';
 import { defineStates } from '../orb-states';
 import type { FromWorker, OrbStaticData, RectLike, StyleSnap, ToWorker } from './protocol';
@@ -23,6 +23,8 @@ let env = { dpr: 1, reduced: false, dark: true };
 let booted: Promise<void> | null = null;
 let lastLevel = -1, hidden = false;
 let clock: RestingClock | null = null;
+let sweep = 0;
+const SWEEP_MS = 5000;
 const told = new Set<number>();
 /** after a batch: each orb that has drawn its first frame (its canvas has a size, and orb-runtime draws a resized canvas at once) */
 function tellDrawn(): void { for (const [id, el] of orbs) if (!told.has(id) && el._cw > 0) { told.add(id); send({ t: 'drawn', id }); } }
@@ -51,6 +53,7 @@ function tellLevel(): void {
   const level = (self as unknown as { OrbAvatar?: { qualityLevel?: number } }).OrbAvatar?.qualityLevel;
   if (typeof level === 'number' && level !== lastLevel) { lastLevel = level; send({ t: 'quality', level }); }
 }
+function sweepScratch(): void { sweep = 0; const now = performance.now() / 1000; for (const el of orbs.values()) dropScratch(el as unknown as Element, now); }
 function startClock(): void {
   const g = globalThis as unknown as { requestAnimationFrame: (cb: (t: number) => void) => number };
   const native = g.requestAnimationFrame.bind(globalThis);
@@ -61,6 +64,7 @@ function startClock(): void {
       const now = performance.now() / 1000;
       let until = Infinity;
       for (const el of orbs.values()) if (el.isConnected) { until = Math.min(until, restsUntil(el as unknown as Element, now)); if (until <= now) return 0; }
+      if (!sweep) sweep = setTimeout(sweepScratch, SWEEP_MS) as unknown as number;
       return (until - now) * 1000;
     }
   });

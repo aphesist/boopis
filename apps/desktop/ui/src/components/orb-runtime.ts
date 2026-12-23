@@ -51,6 +51,8 @@ interface OrbInternals extends HTMLElement {
   _spinAt?: number;
   _pokeAt?: number;
   _held?: number;
+  _ssCv?: { width: number; height: number } | null;
+  _ssCtx?: unknown;
   _nextBlink?: number;
   _alive?: boolean;
   _restOn?: boolean;
@@ -88,6 +90,12 @@ export function restsUntil(el: Element, now: number): number {
   if (!SPRINGS.every((k) => o[k] === 0)) return 0;
   if (posed) return Infinity;
   return o._dblBlinkAt && o._dblBlinkAt > 0 ? Math.min(o._dblBlinkAt, o._nextBlink ?? 0) : o._nextBlink ?? 0;
+}
+export function dropScratch(el: Element, now: number): void {
+  const o = el as OrbInternals;
+  if (!o._ssCv || restsUntil(el, now) !== Infinity) return;
+  o._ssCv.width = o._ssCv.height = 0;
+  o._ssCv = null; o._ssCtx = null;
 }
 const phases = new WeakMap<Element, number>();
 /** the dock's orbs are one group and every other orb another: each group repaints its own box on its own frames */

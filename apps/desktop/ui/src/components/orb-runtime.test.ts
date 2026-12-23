@@ -34,6 +34,11 @@ describe('the orb runtime patch', () => {
     expect(src).toMatch(/[A-Za-z$_]{1,3}\+t\._slot&1/);   /* the ladder's own frame skip, keyed on the slot (its counter is renamed by each build) */
   });
 
+  it('may drop the drawing canvas of an orb at rest: the build makes it again when it is gone', () => {
+    const src = readFileSync(join(process.cwd(), 'vendor', 'orb-avatar.min.js'), 'utf8');
+    expect(src).toMatch(/this\._ssCv&&this\._ssCv\.width===3\*[a-z]\|\|\(this\._ssCv=[^;]*this\._ssCtx=this\._ssCv\.getContext/);
+  });
+
   it('repaints a canvas in the same task that resized it, and only then', () => {
     const o = place(false);
     o.target = 100; o._fit();
