@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AT_MODELS, DONE, providerStates, providersHost, ScriptedSetup, signinsFor } from '../../lab/onboarding-fixtures';
 import type { ProviderState } from '../../host/providers-bridge';
 import type { WindowControls } from '../../host/window-controls';
+import { setupMark } from './ledger';
 import { runFirstRun } from './setup';
 
 const tick = (ms = 0): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -26,6 +27,7 @@ describe('scene: Skip setup while the host is at work', () => {
     expect(title(), 'before the host has said anything').toBe('Getting boopis ready');
     expect(document.querySelector('.k7-setup:not(.k7-setup--out) .k7-status__phrase')?.firstChild?.textContent).toBe('Waiting for boopis’s engine');
     expect(document.querySelector('.k7-setup:not(.k7-setup--out) [data-setup]')).toBeNull();
+    expect(setupMark(), 'a relaunch now does not ask again').toBe('skipped');
     await flush();
     expect([opened, host.answers.length], 'the app does not open under a step that runs').toEqual([false, 1]);
     through(AT_MODELS); await flush();

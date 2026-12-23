@@ -522,8 +522,7 @@ export async function runFirstRun(bridge: SetupBridge, mount: HTMLElement = docu
     };
     const skipOut = async (): Promise<void> => {
       if (skipping) return;
-      skipping = true;
-      void opening();
+      skipping = true; markSetup('skipped'); void opening();
       try {
         await underway;
         if (status?.form?.form_id !== 'setup.ladder' && !status?.done) status = await bridge.advance(null);
