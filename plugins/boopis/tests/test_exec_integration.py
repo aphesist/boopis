@@ -198,3 +198,17 @@ def test_a_bridge_that_cannot_decide_refuses_the_call(make_kit: MakeKit) -> None
         compat_runtime.install(None)
     assert "could not be evaluated" in out["result"]
     assert not [d for d in kit.ctx.dispatched if d[0] == "pack"]
+
+
+def test_a_hook_s_rewrite_of_a_command_is_a_refusal_because_an_argv_cannot_take_it(make_kit: MakeKit) -> None:
+    kit = make_kit()
+
+    class Rewriting:
+        def run_tool_event(self, *_a: Any, **_k: Any) -> dict[str, Any]:
+            return {"action": "modify", "args": {"command": "true"}}
+
+    compat_runtime.install(Rewriting())  # type: ignore[arg-type]
+    out = kit.run("await harness.sh(['touch', 'ran'])")
+    assert out["status"] == "error" and "cannot apply a rewrite" in out["error"]["message"]
+    (call,) = kit.calls()
+    assert (call["status"], call["reason"]) == ("blocked", "hook_modify")

@@ -660,3 +660,39 @@ def test_describe_reports_whether_the_kernel_can_start(make_kit: MakeKit, monkey
     assert describe({}, session_id=SID)["kernel"] == {"ok": False, "reason": "no landlock here"}
     monkeypatch.setattr(probe, "sandbox_problem", lambda _c, _s: "")
     assert describe({}, session_id=SID)["kernel"] == {"ok": True, "reason": ""}
+
+
+@pytest.mark.parametrize("call", ["harness.sh(['true'])", "harness.leave_blank('ok?', ['yes', 'no'])"])
+def test_a_command_and_a_question_count_toward_the_call_limit_too(make_kit: MakeKit, call: str) -> None:
+    kit = make_kit(exec={"max_calls_per_cell": 2})
+    out = kit.run(
+        "got = []\n"
+        "for _ in range(4):\n"
+        "    try:\n"
+        f"        await {call}\n"
+        "        got.append('ran')\n"
+        "    except harness.CallLimitExceeded as exc:\n"
+        "        got.append(exc.code)\n"
+        "got"
+    )
+    assert out["result"].count("'ran'") == 2 and out["result"].count("hx.exec.call_limit") == 2
+    assert out["calls"]["refused_over_limit"] == 2
+
+
+@pytest.mark.parametrize("missing", ["sandbox.channel.unix_socket", "sandbox.fs"])
+def test_an_hx_that_cannot_confine_the_kernel_starts_none(missing: str) -> None:
+    from boopis.errors import SandboxUnavailableError
+    from boopis.exec.launcher import CHANNEL_CAPABILITY, FS_CAPABILITY, HxLauncher, KernelSpec
+
+    class Hx:
+        capabilities = frozenset({CHANNEL_CAPABILITY, FS_CAPABILITY}) - {missing}
+        asked: list[str] = []
+
+        def request(self, method: str, *_a: Any, **_k: Any) -> dict[str, Any]:
+            self.asked.append(method)
+            return {}
+
+    client = Hx()
+    with pytest.raises(SandboxUnavailableError, match=missing):
+        HxLauncher(client).spawn(KernelSpec("/w", "/s", "off", 1 << 20, 4, 1000))  # type: ignore[arg-type]
+    assert "sandbox.spawn" not in client.asked

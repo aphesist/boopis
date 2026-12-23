@@ -183,3 +183,14 @@ def test_the_launcher_binds_in_the_short_directory_connects_and_then_removes_it(
         spawned.sock.close()
         if hx.listener is not None:
             hx.listener.close()
+
+
+def test_only_this_user_s_own_real_folder_is_private(short: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = private(short, "d")
+    file = short / "f"
+    file.touch(mode=0o600)
+    assert sockdir.private_dir(folder)
+    assert not sockdir.private_dir(file)
+    owner = os.getuid()
+    monkeypatch.setattr(os, "getuid", lambda: owner + 1)
+    assert not sockdir.private_dir(folder)
