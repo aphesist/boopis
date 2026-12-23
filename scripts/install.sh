@@ -1,40 +1,22 @@
 #!/usr/bin/env bash
-# boopis installer for Linux and macOS.
-#
-#   curl -fsSL <where this file is served> | bash
-#   bash install.sh [--version vX.Y.Z] [--file PATH] [--prefix DIR] [--yes] [--quiet] [--no-color] [--uninstall]
-#
-# It installs the latest release (or the one you name, or a local file), checks its sha256, and registers it. It asks
-# for no sudo unless you pass --system, and it removes exactly what it installed (from the manifest it wrote).
-# The art at the bottom is generated: edit packaging/brand/ and run scripts/embed-brand.sh, not this file.
 set -eu
 set -o pipefail
 
-# ----------------------------------------------------------------------------------------------------------------------
-# Where releases come from. Everything that names the project lives here and nowhere else.
-# ----------------------------------------------------------------------------------------------------------------------
 BOOPIS_OWNER=aphesist
 BOOPIS_REPO=boopis
-# The command, the install folder and the menu entry.
 APP=boopis
 APP_COMMENT='A desktop app for AI coding agents'
-# The window class the AppImage's binary reports: GTK takes it from the program name (Cargo's bin, `boopis`), as the
-# app sets no GTK application id (`enableGtkAppId` is off in tauri.conf.json).
+# HAZARD: with no GTK application id, the window's class and Wayland app id are the binary's name.
 APP_WM_CLASS=boopis
 APP_GENERIC_NAME='Coding harness'
 APP_KEYWORDS='coding;agent;ai;'
-# The files of a release. {v} is the version without its leading v.
 ARTIFACT_LINUX_X86_64='boopis_{v}_amd64.AppImage'
 ARTIFACT_MACOS_AARCH64='boopis_{v}_aarch64.dmg'
 CHECKSUMS_NAME=SHA256SUMS
-# Where to ask. The defaults are GitHub's; BOOPIS_BASE_URL and BOOPIS_API_URL point at a mirror (or a folder, in tests).
 BASE_URL=${BOOPIS_BASE_URL:-https://github.com}
 API_URL=${BOOPIS_API_URL:-https://api.github.com}
-# Where the app keeps its own data (it is never removed by --uninstall).
 APP_DATA_DIR='.local/share/dev.aphesist.boopis'
-# ----------------------------------------------------------------------------------------------------------------------
 
-# Options.
 OPT_VERSION=''
 OPT_FILE=''
 OPT_PREFIX=''
@@ -46,7 +28,6 @@ OPT_SYSTEM=0
 OPT_SHA256=''
 OPT_ICON=light
 
-# State.
 WORK=''
 JOB_PID=''
 SUDO=''
@@ -54,7 +35,7 @@ PREFIX=''
 APPS_DIR=''
 OS=''
 ARCH=''
-MODE=mono        # colour level: truecolor, 256, 16 or mono (the names the renderer uses)
+MODE=mono
 UNICODE=0
 INTERACTIVE=0
 ANIMATE=0
@@ -67,11 +48,6 @@ INSTALLED_AT=''
 START_HINT=''
 UNINSTALL_HINT=''
 
-# ---------------------------------------------------------------------------------------------------- the terminal ----
-
-# Decide what this terminal can show, in the same order as the host's renderer (brand.rs): NO_COLOR, a dumb terminal and
-# a pipe give no colour; COLORTERM and TERM give the level; the locale gives Unicode; CI and BOOPIS_NO_ANIMATION stop
-# the animation.
 detect_terminal() {
   local tty=0 term=${TERM:-} colorterm locale
   [ -t 1 ] && tty=1
@@ -122,34 +98,27 @@ detect_terminal() {
   fi
 }
 
-# The art renderer (render.awk, embedded below): the art file on its standard input.
 brand_awk() {
   printf '%s\n' "$BRAND_ART" | awk "$@" "$BRAND_AWK"
 }
 
-# The SGR parameters of a palette colour at this level (38;2;r;g;b, 38;5;n or 30 to 97).
 brand_sgr() {
   brand_awk -v mode="$MODE" -v color="$1"
 }
 
-# ---------------------------------------------------------------------------------------------------------- output ----
-
 say() { [ "$OPT_QUIET" = 1 ] || printf '%s\n' "$*"; }
 
-# One finished step: a mark, a label and what it found.
 step_ok() {
   [ "$OPT_QUIET" = 1 ] && return 0
   if [ "$INTERACTIVE" = 1 ] && [ "$ANIMATE" = 1 ]; then printf '\r\033[K'; fi
   printf '  %s%s%s %-13s %s\n' "$C_OK" "$MARK_OK" "$C_OFF" "$1" "$2"
 }
 
-# A warning that does not stop the install: what it found and what to do.
 step_warn() {
   [ "$OPT_QUIET" = 1 ] && return 0
   printf '  %s%s%s %-13s %s\n' "$C_WARN" "$MARK_WARN" "$C_OFF" "$1" "$2"
 }
 
-# Stop with a sentence that names the problem and one that names the way out. Nothing raw, never a stack.
 die() {
   if [ "$ANIMATE" = 1 ]; then printf '\r\033[K' >&2; fi
   printf '  %s%s%s %s\n' "$C_FAIL" "$MARK_FAIL" "$C_OFF" "$1" >&2
@@ -157,7 +126,6 @@ die() {
   exit 1
 }
 
-# Shorten the home folder for display.
 tilde() {
   # shellcheck disable=SC2088 # the tilde is the text to show, not a path to expand
   case "$1" in
@@ -166,7 +134,6 @@ tilde() {
   esac
 }
 
-# A hash shortened for display: 12 characters, an ellipsis, 6.
 short_hash() {
   local dots=...
   [ "$UNICODE" = 0 ] || dots='…'
@@ -179,8 +146,6 @@ human_size() {
   printf '%d.%d MB' $((tenths / 10)) $((tenths % 10))
 }
 
-# The banner: the wordmark and the bots, with a short animation when the terminal allows it. Never on a pipe, a dumb
-# terminal, a narrow one or with --quiet; then the one-line logo.
 show_banner() {
   [ "$OPT_QUIET" = 1 ] && return 0
   if [ "$INTERACTIVE" = 1 ] && [ "$UNICODE" = 1 ] && [ "$COLS" -ge 66 ]; then
@@ -202,7 +167,6 @@ show_banner() {
   fi
 }
 
-# The progress bar: 28 cells, filled in the terminal's own ink, the rest dim.
 bar() {
   local pct=$1 width=28 fill rest
   fill=$((pct * width / 100))
@@ -213,8 +177,6 @@ bar() {
   [ "$rest" -le 0 ] || printf '%*s' "$rest" '' | sed 's/ /░/g'
   printf '%s' "$C_OFF"
 }
-
-# ------------------------------------------------------------------------------------------------------ small tools ----
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
@@ -233,18 +195,13 @@ sha256_of() {
 
 file_size() { wc -c <"$1" | tr -d ' '; }
 
-# Run a command with the privileges the target needs: none, unless --system chose a place only root can write.
 priv() {
   if [ -n "$SUDO" ]; then "$SUDO" "$@"; else "$@"; fi
 }
 
-# ---------------------------------------------------------------------------------------------------- the manifest ----
-
 MANIFEST=''
 MANIFEST_NEW=''
 
-# Everything the installer creates is recorded as it is created: `f` a file or link, `d` a folder it made, `a` an app
-# bundle. Uninstall reads this list and nothing else.
 record() {
   printf '%s %s\n' "$1" "$2" >>"$MANIFEST_NEW"
 }
@@ -258,23 +215,20 @@ make_dir() {
   record d "$dir"
 }
 
-put_file() { # put_file <mode> <source> <destination>
+put_file() {
   make_dir "$(dirname "$3")"
   priv install -m "$1" "$2" "$3"
   record f "$3"
 }
 
-put_text() { # put_text <mode> <destination>, the text on standard input
+put_text() {
   local tmp="$WORK/text.$$"
   cat >"$tmp"
   put_file "$1" "$tmp" "$2"
   rm -f "$tmp"
 }
 
-# Refresh the icon and menu caches of the prefix, when the tools exist (silently skipped when they do not: the cache is only
-# an accelerator). A cache the installer creates is recorded, so uninstall removes it; one that was already there is only
-# refreshed, and refreshed again after an uninstall so it stops listing the icons that went.
-refresh_one() { # refresh_one <install|remove> <cache file> <command> <args...>
+refresh_one() {
   local mode=$1 cache=$2 existed=0
   shift 2
   have "$1" || return 0
@@ -284,7 +238,7 @@ refresh_one() { # refresh_one <install|remove> <cache file> <command> <args...>
   if [ "$mode" = install ] && [ "$existed" = 0 ] && [ -e "$cache" ]; then record f "$cache"; fi
 }
 
-refresh_caches() { # refresh_caches <install|remove>
+refresh_caches() {
   local share="$PREFIX/share"
   [ "$OS" = linux ] || return 0
   if [ -d "$share/icons/hicolor" ]; then
@@ -295,7 +249,6 @@ refresh_caches() { # refresh_caches <install|remove>
   fi
 }
 
-# Remove what a manifest lists, files first and then the folders the installer made (if they are empty by now).
 do_uninstall() {
   local manifest=$1 kind path dirs='' shown
   shown=$(tilde "$manifest")
@@ -311,13 +264,10 @@ do_uninstall() {
 $dirs" ;;
     esac
   done <"$manifest"
-  # Longest paths first, so a folder is empty by the time its turn comes.
   printf '%s' "$dirs" | awk 'NF {print length($0) " " $0}' | sort -rn | cut -d' ' -f2- |
     while IFS= read -r path; do priv rmdir -- "$path" 2>/dev/null || true; done
   priv rm -f -- "$manifest"
 }
-
-# --------------------------------------------------------------------------------------------------------- platform ----
 
 detect_platform() {
   local kernel machine
@@ -346,15 +296,6 @@ artifact_template() {
   esac
 }
 
-# ------------------------------------------------------------------------------------------------------ the release ----
-
-# The download runs in the background while the banner plays: it resolves the release, then fetches the artifact and the
-# checksums into $WORK. The foreground only reads what the job has written, so the animation never holds it up.
-#   $WORK/tag, $WORK/name   the release and the file, as soon as they are known
-#   $WORK/total             the size in bytes, when the server said
-#   $WORK/artifact          the finished download (renamed from artifact.part)
-#   $WORK/sums              the checksums file
-#   $WORK/fail              two lines: the problem and the way out
 fetch_job() {
   local tag name url code total
   fail() { printf '%s\n%s\n' "$1" "$2" >"$WORK/fail"; exit 0; }
@@ -364,8 +305,6 @@ fetch_job() {
   else
     have curl || have wget || fail 'boopis needs curl or wget to download itself, and this machine has neither.' \
       'Install curl, or download a release by hand and run: bash install.sh --file <the file>.'
-    # The latest release; while there is none yet (only pre-releases, which `releases/latest` leaves out), the newest
-    # pre-release: GitHub lists releases newest first, so the first tag of the list is it.
     local api="$API_URL/repos/$BOOPIS_OWNER/$BOOPIS_REPO/releases" body
     get_json() {
       if have curl; then
@@ -374,7 +313,6 @@ fetch_job() {
         wget -qO- "$1" 2>/dev/null || true
       fi
     }
-    # one field per line first, so the first tag is found whether the JSON is pretty-printed or on one line
     first_tag() { tr ',{}' '\n' | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1; }
     body=$(get_json "$api/latest")
     tag=$(printf '%s' "$body" | first_tag)
@@ -389,7 +327,6 @@ fetch_job() {
   printf '%s' "$tag" >"$WORK/tag"
   printf '%s' "$name" >"$WORK/name"
   url="$BASE_URL/$BOOPIS_OWNER/$BOOPIS_REPO/releases/download/$tag"
-  # The size, for the progress bar: the last Content-Length of the redirects.
   if have curl; then
     total=$(curl -fsSIL "$url/$name" 2>/dev/null | tr -d '\r' | awk 'tolower($1) == "content-length:" {n = $2} END {print n + 0}') || total=0
   else
@@ -421,8 +358,7 @@ fetch_job() {
   : >"$WORK/done"
 }
 
-# Wait for a file the job writes, or for its failure; show the failure as the step's own.
-wait_for() { # wait_for <file>
+wait_for() {
   while [ ! -e "$1" ] && [ ! -e "$WORK/fail" ]; do
     sleep 0.05 2>/dev/null || sleep 1
   done
@@ -433,7 +369,6 @@ wait_for() { # wait_for <file>
   fi
 }
 
-# Show the download: a bar on a terminal that may redraw, one line otherwise.
 show_download() {
   local name total have_bytes pct size tick=0 spin='|/-'$'\\'
   wait_for "$WORK/total"
@@ -468,10 +403,7 @@ show_download() {
   step_ok Downloaded "$name ($(human_size "$(file_size "$WORK/artifact")"))"
 }
 
-# ------------------------------------------------------------------------------------------------------------ steps ----
-
-# Check the artifact against the release's checksums, or against --sha256, or just report it for a local file.
-verify() { # verify <file> <name>
+verify() {
   local file=$1 name=$2 actual want='' sums
   actual=$(sha256_of "$file")
   sums=''
@@ -497,10 +429,8 @@ verify() { # verify <file> <name>
   fi
 }
 
-# The launcher's first lines: when the app it starts is gone (deleted by hand, say, with the launcher and menu entry left
-# behind), say so and how to fix it, instead of the shell's bare "No such file or directory".
 # shellcheck disable=SC2016 # $0 is the launcher's own, expanded when it runs
-missing_app_check() { # missing_app_check <path the launcher runs>
+missing_app_check() {
   printf 'if [ ! -x "%s" ]; then\n' "$1"
   printf '  echo "%s: %s is missing, so %s cannot start." >&2\n' "$APP" "$1" "$APP"
   printf '  echo "Install it again:  curl -fsSL https://raw.githubusercontent.com/%s/%s/main/scripts/install.sh | bash" >&2\n' "$BOOPIS_OWNER" "$BOOPIS_REPO"
@@ -508,12 +438,10 @@ missing_app_check() { # missing_app_check <path the launcher runs>
   printf '  exit 127\nfi\n'
 }
 
-install_linux() { # install_linux <appimage>
+install_linux() {
   local src=$1 share="$PREFIX/share" bin="$PREFIX/bin" exe
   exe="$share/$APP/$APP.AppImage"
   put_file 755 "$src" "$exe"
-  # The launcher: a plain script, so the command works from any shell. Without FUSE 2 an AppImage cannot mount itself,
-  # so it is told to extract.
   FUSE_MISSING=0
   if ! { have fusermount || have fusermount3; } || ! { ldconfig -p 2>/dev/null | grep -q 'libfuse\.so\.2' || [ -e /usr/lib/libfuse.so.2 ] || [ -e /usr/lib64/libfuse.so.2 ] || [ -e /usr/lib/x86_64-linux-gnu/libfuse.so.2 ]; }; then
     FUSE_MISSING=1
@@ -524,10 +452,6 @@ install_linux() { # install_linux <appimage>
     missing_app_check "$exe"
     printf 'exec "%s" "$@"\n' "$exe"
   } | put_text 755 "$bin/$APP"
-  # The menu entry. Its file name and StartupWMClass are the window's app id: the AppImage's binary is `boopis`, and GTK
-  # (no application id set) takes the Wayland app id from the program name, so a launcher or a dock finds this entry for
-  # the running window. Icon= is the absolute path of the 256 px PNG, which every launcher resolves, even those that do not
-  # read the hicolor theme of ~/.local/share (the hicolor icons below stay for themes and panels).
   local icon_name=$APP
   [ "$OPT_ICON" != dark ] || icon_name=$APP-dark
   {
@@ -535,7 +459,6 @@ install_linux() { # install_linux <appimage>
     printf 'Exec=%s %%U\nIcon=%s\nTerminal=false\nCategories=Development;\nKeywords=%s\nStartupNotify=true\nStartupWMClass=%s\n' \
       "$bin/$APP" "$share/icons/hicolor/256x256/apps/$icon_name.png" "$APP_KEYWORDS" "$APP_WM_CLASS"
   } | put_text 644 "$share/applications/$APP.desktop"
-  # The icons: the light one is the default, the dark one sits beside it; the symbolic one is for panels and trays.
   local variant size file suffix
   printf '%s\n' "$BRAND_ICONS" | while IFS=' ' read -r variant size file; do
     [ -n "$variant" ] || continue
@@ -550,7 +473,7 @@ install_linux() { # install_linux <appimage>
   START_HINT=$APP
 }
 
-install_macos() { # install_macos <dmg>
+install_macos() {
   local src=$1 mount app dest exe
   mount=$WORK/mount
   mkdir -p "$mount"
@@ -570,11 +493,9 @@ install_macos() { # install_macos <dmg>
   make_dir "$APPS_DIR"
   priv cp -R "$app" "$dest"
   record a "$dest"
-  # the bundle's own executable, as its Info.plist names it (Contents/MacOS also holds hx, and may hold helpers)
   exe=$(sed -n '/<key>CFBundleExecutable<\/key>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$dest/Contents/Info.plist" 2>/dev/null | head -n 1)
   exe="$dest/Contents/MacOS/${exe:-$(basename "$app" .app)}"
   hdiutil detach "$mount" >/dev/null 2>&1 || true
-  # A command for the terminal: no arguments opens the app, `boopis doctor` and the like run its binary.
   {
     printf '#!/bin/sh\n# %s launcher, written by the installer\n' "$APP"
     missing_app_check "$exe"
@@ -584,7 +505,6 @@ install_macos() { # install_macos <dmg>
   START_HINT="$APP"
 }
 
-# The box at the end. Rounded when the terminal can draw it, plain otherwise.
 final_box() {
   [ "$OPT_QUIET" = 1 ] && return 0
   local lines=() width=0 line tl='╭' tr='╮' bl='╰' br='╯' h='─' v='│' pad rule
@@ -626,8 +546,6 @@ final_box() {
   fi
   printf '\n'
 }
-
-# ---------------------------------------------------------------------------------------------------------- the run ----
 
 cleanup() {
   [ -z "$JOB_PID" ] || kill "$JOB_PID" 2>/dev/null || true
@@ -688,7 +606,6 @@ resolve_prefix() {
   fi
   PREFIX=${PREFIX%/}
   APPS_DIR=$HOME/Applications
-  # macOS: ~/Applications unless the person agrees to /Applications.
   if [ "$OS" = macos ]; then
     if [ "$OPT_SYSTEM" = 1 ]; then
       APPS_DIR=/Applications
@@ -731,7 +648,6 @@ main() {
     return 0
   fi
 
-  # Start the download first, so it runs under the banner.
   if [ -z "$OPT_FILE" ]; then
     fetch_job &
     JOB_PID=$!
@@ -759,7 +675,6 @@ main() {
   fi
   verify "$artifact" "$name"
 
-  # An older install of this installer is replaced; anything else in the way is an error (macOS says so itself).
   if [ -f "$MANIFEST" ]; then
     do_uninstall "$MANIFEST"
   fi
@@ -776,8 +691,6 @@ main() {
   final_box
 }
 
-# A script that removes what was installed, for a person who ran the installer from a pipe and has no copy of it. It is
-# made from this installer's own functions, so there is one uninstaller and not two.
 write_uninstaller() {
   {
     printf '#!/usr/bin/env bash\n# Removes boopis, exactly as the installer recorded it in %s.\nset -eu\nset -o pipefail\n' "$MANIFEST"

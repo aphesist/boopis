@@ -53,7 +53,6 @@ IDENTIFIER = "dev.aphesist.boopis"
 
 
 def data_dir() -> Path:
-    """Where the app keeps its files (Tauri's app data folder)."""
     system = platform.system()
     if system == "Darwin":
         return Path.home() / "Library" / "Application Support" / IDENTIFIER
@@ -67,16 +66,12 @@ def data_dir() -> Path:
 
 
 class Refused(Exception):
-    """The endpoint said no, in words."""
-
     def __init__(self, status: int, code: str, message: str) -> None:
         super().__init__(f"{status} {code}: {message}")
         self.status, self.code, self.message = status, code, message
 
 
 class Client:
-    """One endpoint, one token."""
-
     def __init__(self, url: str, token: str) -> None:
         parts = urllib.parse.urlsplit(url)
         if (
@@ -152,10 +147,6 @@ class Client:
         room_ids: list[str] | None = None,
         stream_ms: int | None = None,
     ) -> Iterator[tuple[str, int | None, dict[str, Any]]]:
-        """Follow the event stream: (event name, id, data). Ends when the endpoint closes it (a rotated token ends it).
-
-        `conversations` also asks for `conversation.message` events (every bot's, or only those of `bots`); `rooms` for
-        `room.line`, `room.state` and `room.held` events (every room's, or only those of `room_ids`)."""
         conn = http.client.HTTPConnection(self.host, self.port, timeout=60)
         headers = self._headers(False)
         if last_event_id is not None:
@@ -210,7 +201,6 @@ def follow(
     room_ids: list[str] | None = None,
     stream_ms: int | None = None,
 ) -> None:
-    """Print every event as a line of JSON; with `approve`, answer each approval that arrives from the terminal."""
     last: int | None = None
     for name, ident, data in client.events(
         conversations=conversations,

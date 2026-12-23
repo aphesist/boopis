@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Copy the terminal art into the files that must carry it: the installers are single files that run from a pipe, so
-# they cannot read packaging/brand/ at run time. The art stays in one place (packaging/brand/boopis.art, render.awk,
-# render.ps1, icons/); this script writes it between the `>>> brand` and `<<< brand` markers of
-#   scripts/install.sh         the art, the awk renderer, the icons (base64) and the symbolic icon
-#   scripts/install.ps1        the art (ASCII-escaped) and the PowerShell renderer
-#   packaging/arch/boopis.install   the static banner (drawn by the awk renderer, without colour)
-#
-#   scripts/embed-brand.sh          rewrite the blocks
-#   scripts/embed-brand.sh --check  exit 1 if any block is stale (CI runs this, like the other generators)
 set -eu
 set -o pipefail
+
+usage() {
+  cat <<'USAGE'
+Write the terminal art of packaging/brand/ into scripts/install.sh, scripts/install.ps1 and
+packaging/arch/boopis.install, between their brand and banner markers.
+
+  scripts/embed-brand.sh          rewrite the blocks
+  scripts/embed-brand.sh --check  exit 1 if any block is stale
+USAGE
+}
+case "${1:-}" in -h | --help) usage; exit 0 ;; esac
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 brand=$root/packaging/brand
@@ -18,7 +20,6 @@ trap 'rm -rf "$tmp"' EXIT
 check=0
 [ "${1:-}" != --check ] || check=1
 
-# Put the text of $2 between the markers of $1 ($3 names them: brand or banner).
 splice() {
   local file=$1 block=$2 name=$3
   if ! awk -v name="$name" '
@@ -42,14 +43,12 @@ splice() {
 }
 stale=0
 
-# A here-document variable: name, then the file whose text it holds.
 heredoc() {
   printf "%s=\$(cat <<'BOOPIS_%s'\n" "$1" "$1"
   cat "$2"
   printf 'BOOPIS_%s\n)\n' "$1"
 }
 
-# ---- install.sh
 {
   heredoc BRAND_ART "$brand/boopis.art"
   heredoc BRAND_AWK "$brand/render.awk"
@@ -64,7 +63,6 @@ heredoc() {
 } >"$tmp/sh-block"
 splice "$root/scripts/install.sh" "$tmp/sh-block" brand
 
-# ---- install.ps1 (a script that may be read without a byte-order mark: ASCII only, the one non-ASCII character spelled)
 if [ -f "$root/scripts/install.ps1" ]; then
   sed 's/●/{U+25CF}/g' "$brand/boopis.art" >"$tmp/art.ascii"
   if LC_ALL=C grep -q '[^ -~]' "$tmp/art.ascii"; then
@@ -80,7 +78,6 @@ if [ -f "$root/scripts/install.ps1" ]; then
   splice "$root/scripts/install.ps1" "$tmp/ps-block" brand
 fi
 
-# ---- the Arch install script: a static banner, drawn without colour (pacman prints it as it is)
 if [ -f "$root/packaging/arch/boopis.install" ]; then
   {
     echo 'boopis_banner() {'

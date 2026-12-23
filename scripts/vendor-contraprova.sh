@@ -1,23 +1,27 @@
 #!/usr/bin/env bash
-# Copy contraprova's engine modules, byte for byte, into the plugin (ADR-0015).
-#
-#   scripts/vendor-contraprova.sh <40-hex sha>     write plugins/boopis/_vendor/contraprova at that commit
-#   scripts/vendor-contraprova.sh --check          re-fetch the pinned commit and compare every byte
-#
-# The source is a branch of aphesist/contraprova (CONTRAPROVA_BRANCH, recorded in VENDOR.json; the commit is what
-# counts). Override the repository with CONTRAPROVA_REPO (a URL or a local path), e.g. to test against a checkout. Changes are made
-# upstream and re-vendored, never edited here.
 set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Copy contraprova's engine modules, byte for byte, into plugins/boopis/_vendor/contraprova.
+Change them upstream and vendor again; never edit them here.
+
+  scripts/vendor-contraprova.sh <40-hex sha>   write them at that commit
+  scripts/vendor-contraprova.sh --check        fetch the pinned commit again and compare every byte
+
+CONTRAPROVA_REPO (a URL or a local path) and CONTRAPROVA_BRANCH override the source.
+USAGE
+}
+case "${1:-}" in -h | --help) usage; exit 0 ;; esac
 
 REPO="${CONTRAPROVA_REPO:-https://github.com/aphesist/contraprova.git}"
 BRANCH="${CONTRAPROVA_BRANCH:-hx/cascade-support}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/plugins/boopis/_vendor/contraprova"
-# The engine and its stdlib-only dependencies. Not the harness, analysis, ope, router, llm or cli.
 MODULES=(__init__ events log locking projections contracts gates forks pricing usage interfaces sandbox)
 EXTRA=(LICENSE)
 
-fetch() { # fetch <sha> <dir>: a checkout of exactly that commit
+fetch() {
   local sha="$1" dir="$2"
   git init -q "$dir"
   git -C "$dir" remote add origin "$REPO"
@@ -29,7 +33,7 @@ file_list() {
   for e in "${EXTRA[@]}"; do echo "$e"; done
 }
 
-licence() { # the SPDX id named by the upstream pyproject
+licence() {
   git -C "$1" show FETCH_HEAD:pyproject.toml | sed -n 's/^license = "\(.*\)"/\1/p' | head -1
 }
 
@@ -47,7 +51,6 @@ case "${1:-}" in
         echo "DIFFERS from $sha: $name" >&2; bad=1
       fi
     done < <(file_list)
-    # nothing extra may sit in the vendored directory
     expected="$(file_list | xargs -n1 basename | sort)"
     present="$(ls -1 "$DEST" | grep -v -e '^VENDOR.json$' -e '^__pycache__$' | sort)"
     if [ "$expected" != "$present" ]; then echo "unexpected files in $DEST:" >&2; diff <(echo "$expected") <(echo "$present") >&2 || true; bad=1; fi

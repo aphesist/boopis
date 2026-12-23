@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
-# Copy the owner's <orb-avatar> (aphesist/orb2: orb3), byte for byte, into the desktop UI (ADR-0051, as ADR-0015 for contraprova).
-#
-#   scripts/vendor-orb.sh <40-hex sha>     write apps/desktop/ui/vendor/orb-avatar.* at that commit and record it in orb-avatar.VENDOR.json
-#   scripts/vendor-orb.sh --check          re-fetch the pinned commit and compare every byte
-#
-# Override the repository with ORB_REPO (a URL or a local path), e.g. to test against a checkout. Changes are made upstream
-# and re-vendored, never edited here.
 set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Copy the <orb-avatar> element, byte for byte, into apps/desktop/ui/vendor.
+Change it upstream and vendor again; never edit it here.
+
+  scripts/vendor-orb.sh <40-hex sha>   write it at that commit and record the commit
+  scripts/vendor-orb.sh --check        fetch the pinned commit again and compare every byte
+
+ORB_REPO (a URL or a local path) overrides the source.
+USAGE
+}
+case "${1:-}" in -h | --help) usage; exit 0 ;; esac
 
 REPO="${ORB_REPO:-https://github.com/aphesist/orb2.git}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/apps/desktop/ui/vendor"
 RECORD="$DEST/orb-avatar.VENDOR.json"
-# upstream path -> vendored name
 FILES=("orb-avatar.min.js:orb-avatar.min.js" "orb-avatar.d.ts:orb-avatar.d.ts" "LICENSE:orb-avatar.LICENSE")
 
-fetch() { # fetch <sha> <dir>: exactly that commit
+fetch() {
   git init -q "$2"
   git -C "$2" remote add origin "$REPO"
   git -C "$2" fetch -q --depth 1 origin "$1"

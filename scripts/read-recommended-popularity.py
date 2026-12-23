@@ -14,6 +14,9 @@ import re
 import sys
 import urllib.request
 
+if "-h" in sys.argv or "--help" in sys.argv:
+    print(__doc__)
+    sys.exit(0)
 PATH = sys.argv[1] if len(sys.argv) > 1 else "apps/shared/data/recommended.json"
 AGENT = {"User-Agent": "boopis-popularity-check"}
 
@@ -48,7 +51,7 @@ def read(url, how):
     try:
         got = how(page(url))
         return got, None
-    except Exception as e:  # a page that did not answer is said, never guessed
+    except Exception as e:
         return None, f"{type(e).__name__}: {e}"[:80]
 
 

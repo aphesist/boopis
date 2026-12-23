@@ -1,22 +1,18 @@
 #!/usr/bin/env bash
-# Sign, or check the signatures of, every Mach-O file under the paths given (macOS only): the one place boopis signs nested
-# code itself. Tauri signs the app bundle, `hx` and anything else it bundles; this script covers what Tauri never sees, the
-# Hermes runtime inside its archive (scripts/build-runtime.sh calls it before it packs the payload), and is where a later
-# nested helper that is built outside Tauri gets signed before the bundle is made (docs/RELEASING.md, "macOS").
-#
-#   scripts/macos-codesign.sh --identity <Developer ID identity> --entitlements <plist> <path>...
-#   scripts/macos-codesign.sh --verify <path>...
-#
-# --identity signs with the hardened runtime and a secure timestamp (`codesign --options runtime --timestamp`), which
-# notarisation requires of every nested executable, library and Python extension. Executables (Mach-O type MH_EXECUTE) get
-# the entitlements; libraries and Python extensions get none (a library's entitlements are ignored). Then every signature is
-# checked. --verify only checks: every Mach-O file must carry a valid signature for the slice this Mac runs (on Apple
-# silicon the kernel refuses to map code without one), which a build that is not signed relies on (the linker's ad-hoc
-# signature). Nothing is signed ad hoc here: a file that fails is reported and the script fails.
-#
-# A file is Mach-O when its first bytes are a Mach-O or universal ("fat") magic; Java class files share the universal magic
-# and are told apart by their second word.
 set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Sign, or check the signatures of, every Mach-O file under the paths given (macOS only).
+
+  scripts/macos-codesign.sh --identity <Developer ID identity> --entitlements <plist> <path>...
+  scripts/macos-codesign.sh --verify <path>...
+
+--identity signs with the hardened runtime and a secure timestamp; executables get the entitlements,
+libraries and Python extensions get none. Every signature is then checked. Nothing is signed ad hoc.
+Tauri signs the app bundle itself; this covers what Tauri never sees. See docs/RELEASING.md, "macOS".
+USAGE
+}
 
 IDENTITY=""
 ENTITLEMENTS=""
@@ -27,6 +23,7 @@ while [ $# -gt 0 ]; do
     --identity) IDENTITY="$2"; shift 2 ;;
     --entitlements) ENTITLEMENTS="$2"; shift 2 ;;
     --verify) VERIFY=1; shift ;;
+    -h | --help) usage; exit 0 ;;
     -*) echo "unknown argument: $1" >&2; exit 2 ;;
     *) PATHS+=("$1"); shift ;;
   esac
@@ -42,7 +39,7 @@ PY=python3
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# Two lists, NUL-separated: executables, and everything else that is Mach-O (dylibs, bundles such as Python extensions).
+# HAZARD: Java class files share the universal ("fat") Mach-O magic; only the second word tells them apart.
 "$PY" - "$WORK/exe" "$WORK/lib" "${PATHS[@]}" <<'PY'
 import os, struct, sys
 
@@ -96,7 +93,6 @@ PY
 
 count() { tr -cd '\0' <"$1" | wc -c | tr -d ' '; }
 if [ "$VERIFY" = 0 ]; then
-  # libraries first, then the executables that load them
   if [ "$(count "$WORK/lib")" -gt 0 ]; then
     xargs -0 -n 64 codesign --force --timestamp --options runtime --sign "$IDENTITY" <"$WORK/lib"
   fi
@@ -106,7 +102,6 @@ if [ "$VERIFY" = 0 ]; then
   echo "signed $(count "$WORK/lib") libraries and $(count "$WORK/exe") executables with the hardened runtime"
 fi
 
-# every signature, checked for the slice this Mac runs (a universal file's other slice is not loaded here)
 arch="$(uname -m)"
 bad=0
 while IFS= read -r -d '' f; do
@@ -117,7 +112,6 @@ while IFS= read -r -d '' f; do
 done < <(cat "$WORK/lib" "$WORK/exe")
 [ "$bad" = 0 ] || { echo "$bad Mach-O file(s) would not load on this Mac" >&2; exit 1; }
 if [ "$VERIFY" = 0 ]; then
-  # the hardened runtime is on every executable (notarisation refuses an executable without it)
   while IFS= read -r -d '' f; do
     codesign --display --verbose=2 "$f" 2>&1 | grep -q 'flags=.*runtime' || { echo "no hardened runtime on $f" >&2; exit 1; }
   done <"$WORK/exe"

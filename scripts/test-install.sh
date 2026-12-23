@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Tests scripts/install.sh without touching the machine: every run has its own HOME and prefix in a temp folder, the
-# artifact is a dummy AppImage, the download path uses file:// addresses, and macOS is played by stand-ins for uname and
-# hdiutil. Nothing needs the network; `script` gives the terminal runs a real tty.
 set -eu
 set -o pipefail
 
@@ -13,7 +10,7 @@ failures=0
 
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1" >&2; failures=$((failures + 1)); }
-check() { # check <name> <command...>
+check() {
   local name=$1
   shift
   if "$@"; then pass "$name"; else fail "$name"; fi
@@ -22,8 +19,6 @@ contains() { grep -qF -- "$2" <<<"$1"; }
 lacks() { ! grep -qF -- "$2" <<<"$1"; }
 empty_dir() { [ -z "$(find "$1" -mindepth 1)" ]; }
 
-# The suite must not depend on what the machine has: the two cache tools are hidden from PATH (links to every other command
-# on it), and the cases about them put stand-ins back.
 mkdir -p "$T/path"
 IFS=: read -ra path_dirs <<<"$PATH"
 for d in "${path_dirs[@]}"; do
@@ -41,12 +36,11 @@ printf '#!/bin/sh\necho "dummy appimage $*"\n' >"$T/art/$NAME"
 chmod +x "$T/art/$NAME"
 SUM=$(sha256sum "$T/art/$NAME" | awk '{print $1}')
 
-# A fresh HOME and prefix for each case.
 fresh() {
   rm -rf "${T:?}/home" "${T:?}/p"
   mkdir -p "$T/home" "$T/p"
 }
-run() { # run <args...>: the installer on a pipe (no terminal), with the case's HOME
+run() {
   env -u NO_COLOR -u CI HOME="$T/home" bash "$installer" "$@" 2>&1
 }
 files_of() { (cd "$1" && find . -type f -o -type l | sed 's|^\./||' | sort); }
@@ -67,7 +61,6 @@ expected=$(
   } | sort
 )
 
-# ---- 1. install, then uninstall: exactly these files appear, and exactly these disappear
 fresh
 home_listing >"$T/home.before"
 out=$(run --file "$T/art/$NAME" --prefix "$T/p" --yes) || fail "install exits 0"
@@ -100,20 +93,16 @@ check "uninstall: every file is gone" test -z "$(files_of "$T/p")"
 check "uninstall: every folder the installer made is gone" empty_dir "$T/p"
 check "uninstall: the home folder is as it was" test "$(home_listing)" = "$(cat "$T/home.before")"
 
-# ---- 2. the uninstaller the installer writes does the same, with no copy of the installer around
 fresh
 run --file "$T/art/$NAME" --prefix "$T/p" --yes --quiet >/dev/null
 env HOME="$T/home" bash "$T/p/share/boopis/uninstall.sh" >/dev/null
 check "uninstall.sh: removes everything" empty_dir "$T/p"
 
-# ---- 2b. --icon dark points the entry at the dark 256 px icon
 fresh
 run --file "$T/art/$NAME" --prefix "$T/p" --yes --quiet --icon dark >/dev/null
 check "--icon dark: the entry's absolute path is the dark icon, and it exists" grep -qx "Icon=$T/p/share/icons/hicolor/256x256/apps/boopis-dark.png" "$T/p/share/applications/boopis.desktop"
 check "--icon dark: that file exists" test -f "$T/p/share/icons/hicolor/256x256/apps/boopis-dark.png"
 
-# ---- 2c. the caches: refreshed when the tools exist, skipped when not, and removed with the rest
-# Stand-ins that log their call and make the cache file the real tools make.
 mkdir -p "$T/cachebin"
 cat >"$T/cachebin/gtk-update-icon-cache" <<'SH'
 #!/bin/sh
@@ -135,7 +124,6 @@ check "caches: the menu database is refreshed" grep -qxF "update-desktop-databas
 check "caches: the files the tools made are in the manifest" grep -qx "f $T/p/share/icons/hicolor/icon-theme.cache" "$T/p/share/boopis/manifest"
 CACHE_LOG=$T/cache.log PATH="$T/cachebin:$PATH" run --uninstall --prefix "$T/p" >/dev/null
 check "caches: uninstall removes them with the rest" empty_dir "$T/p"
-# Without the tools (a PATH of the system's tools only, with none of them) nothing is attempted and nothing fails.
 fresh
 : >"$T/cache.log"
 out=$(run --file "$T/art/$NAME" --prefix "$T/p" --yes --quiet) || fail "caches: install without the tools exits 0"
@@ -143,13 +131,11 @@ check "caches: absent tools are skipped silently" test -z "$out"
 check "caches: and leave no cache file" test -z "$(find "$T/p" -name '*.cache')"
 check "caches: the file list is the same" test "$(files_of "$T/p")" = "$expected"
 
-# ---- 3. a second install replaces the first, and leaves no second set of files
 fresh
 run --file "$T/art/$NAME" --prefix "$T/p" --yes --quiet >/dev/null
 run --file "$T/art/$NAME" --prefix "$T/p" --yes --quiet >/dev/null
 check "reinstall: the same files, once" test "$(files_of "$T/p")" = "$expected"
 
-# ---- 4. the checksum
 fresh
 printf '%s  %s\n' "$SUM" "$NAME" >"$T/art/SHA256SUMS"
 out=$(run --file "$T/art/$NAME" --prefix "$T/p" --yes) || fail "install with a good SHA256SUMS exits 0"
@@ -170,7 +156,6 @@ rc=0
 out=$(run --file "$T/art/$NAME" --sha256 deadbeef --prefix "$T/p" --yes) || rc=$?
 check "checksum: a wrong --sha256 stops the install" test "$rc" = 1
 
-# ---- 5. the download path, against a folder of release files (file:// addresses)
 fresh
 rel=$T/rel/aphesist/boopis/releases/download/v0.0.0
 mkdir -p "$rel"
@@ -179,8 +164,6 @@ cp "$T/art/$NAME" "$rel/"
 out=$(BOOPIS_BASE_URL="file://$T/rel" run --version 0.0.0 --prefix "$T/p" --yes) || fail "download install exits 0 ($out)"
 check "download: installs the release's files" test "$(files_of "$T/p")" = "$expected"
 check "download: shows the release and the file" contains "$out" "v0.0.0"
-# no --version: the latest release, or the newest pre-release while there is no other (the API as files: a `releases`
-# file is the list, newest first, and a `releases/latest` file the latest release, which GitHub never answers with a pre-release)
 api=$T/api/repos/aphesist/boopis
 mkdir -p "$api"
 printf '[{"tag_name": "v0.0.0", "prerelease": true}, {"tag_name": "v0.0.0-older", "prerelease": true}]' >"$api/releases"
@@ -208,7 +191,6 @@ check "download: a release with no checksums installs nothing" test "$rc" = 1
 check "download: and says so" contains "$out" "has no SHA256SUMS"
 check "download: nothing was installed" empty_dir "$T/p"
 
-# ---- 6. quiet, help and mistakes
 fresh
 out=$(run --file "$T/art/$NAME" --prefix "$T/p" --yes --quiet)
 check "--quiet prints nothing on success" test -z "$out"
@@ -223,12 +205,8 @@ check "an unknown option points at --help" contains "$out" "--help"
 out=$(run --help)
 check "--help lists --uninstall and --file" contains "$out" "--uninstall"
 
-# ---- 7. a terminal: colour, banner, animation switches (script gives the run a real tty)
-# Every variable the installer reads to decide what the terminal shows. A run starts without them, so the cases below test
-# the terminal path wherever the suite runs (GitHub's runners set CI=true; a person's shell may set NO_COLOR, COLORTERM
-# or LC_ALL) and each case sets only what it is about.
 TERM_VARS="-u CI -u NO_COLOR -u BOOPIS_NO_ANIMATION -u COLORTERM -u LC_ALL -u LC_CTYPE -u LANG -u COLUMNS"
-termrun() { # termrun <env assignments...> -- <installer args...>
+termrun() {
   local envs=()
   while [ "$1" != -- ]; do
     envs+=("$1")
@@ -268,7 +246,6 @@ check "--no-color: no colour codes" lacks "$out" $'\033[3'
 out=$(termrun "${base[@]}" -- --quiet)
 check "--quiet on a terminal prints nothing" test -z "$out"
 
-# ---- 8. macOS, played by stand-ins for uname and hdiutil
 mkdir -p "$T/shim"
 cat >"$T/shim/uname" <<'SH'
 #!/bin/sh

@@ -23,9 +23,6 @@ param(
     [switch]$Uninstall
 )
 
-# Run from a pipe (irm ... | iex), this script runs inside the caller's own PowerShell session: it must never `exit`,
-# which would close their window before they read why it stopped, and it puts back the settings it changes.
-# It is a file run only when the file running is this installer (a pipe started from another script still counts as a pipe).
 $script:SelfPath = $MyInvocation.MyCommand.Path
 $script:FromPipe = -not ($script:SelfPath -and (Test-Path -LiteralPath $script:SelfPath) -and
     ((Get-Content -Raw -LiteralPath $script:SelfPath) -match 'boopis-install-stopped'))
@@ -33,30 +30,19 @@ $script:CallerErrorAction = $ErrorActionPreference
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
-# ----------------------------------------------------------------------------------------------------------------------
-# Where releases come from. Everything that names the project lives here and nowhere else.
-# ----------------------------------------------------------------------------------------------------------------------
 $Owner = 'aphesist'
 $Repo = 'boopis'
 $App = 'boopis'
-# The file of a release. {v} is the version without its leading v.
 $ArtifactWindows = 'boopis_{v}_x64-setup.exe'
 $ChecksumsName = 'SHA256SUMS'
-# The name the installer registers in Windows ("Apps and features"), and the Start menu entry it makes.
 $RegisteredName = 'boopis'
 $BaseUrl = 'https://github.com'
 $ApiUrl = 'https://api.github.com'
 if ($env:BOOPIS_BASE_URL) { $BaseUrl = $env:BOOPIS_BASE_URL }
 if ($env:BOOPIS_API_URL) { $ApiUrl = $env:BOOPIS_API_URL }
-# ----------------------------------------------------------------------------------------------------------------------
 
 if (-not $Version -and $env:BOOPIS_VERSION) { $Version = $env:BOOPIS_VERSION }
 
-# ---------------------------------------------------------------------------------------------------- the terminal ----
-
-# What this console can show, in the same order as install.sh and the host: NO_COLOR, redirected output and a dumb
-# terminal give plain text; Windows Terminal (and the terminals that say so) take colour and Unicode; a classic console
-# gets plain text.
 function Get-Terminal {
     $t = @{ Interactive = $false; Mode = 'mono'; Unicode = $false; Animate = $false; Cols = 80 }
     if ([Console]::IsOutputRedirected -or $env:TERM -eq 'dumb') { return $t }
@@ -92,8 +78,6 @@ function Initialize-Style {
     }
 }
 
-# ---------------------------------------------------------------------------------------------------------- output ----
-
 function Write-Line {
     param([string]$Text = '')
     if (-not $Quiet) { [Console]::Out.WriteLine($Text) }
@@ -109,8 +93,6 @@ function Write-Step {
     [Console]::Out.WriteLine(('{0}  {1}{2}{3} {4,-13} {5}' -f $erase, $color, $mark, $script:Off, $Label, $Detail))
 }
 
-# Stop with a sentence that names the problem and one that names the way out. Nothing raw, never a stack. It does not
-# `exit` here: the end of the script decides how to stop (an exit code for a file, a return for a pipe).
 $script:StopMark = 'boopis-install-stopped'
 function Stop-Install {
     param([string]$Problem, [string]$Next = '')
@@ -129,7 +111,6 @@ function Format-Hash {
     return $Hash.Substring(0, 12) + $dots + $Hash.Substring($Hash.Length - 6)
 }
 
-# The banner: the wordmark and the bots, with a short animation when the terminal allows it; otherwise the one-line logo.
 function Show-Banner {
     if ($Quiet) { return }
     $t = $script:Term
@@ -160,7 +141,6 @@ function Get-Bar {
     return $script:Strong + ($full * $fill) + $script:Off + $script:Dim + ($light * ($width - $fill)) + $script:Off
 }
 
-# The box at the end: rounded when the console can draw it, plain otherwise.
 function Show-Box {
     param([string[]]$Lines)
     if ($Quiet) { return }
@@ -183,15 +163,11 @@ function Show-Box {
     [Console]::Out.WriteLine('')
 }
 
-# ---------------------------------------------------------------------------------------------------- the release ----
-
 function Get-ReleaseTag {
     if ($Version) {
         if ($Version.StartsWith('v')) { return $Version }
         return "v$Version"
     }
-    # The latest release; while there is none yet (only pre-releases, which releases/latest leaves out), the newest
-    # pre-release: GitHub lists releases newest first.
     $headers = @{ Accept = 'application/vnd.github+json' }
     try {
         $r = Invoke-RestMethod -Uri "$ApiUrl/repos/$Owner/$Repo/releases/latest" -Headers $headers -UseBasicParsing
@@ -199,9 +175,6 @@ function Get-ReleaseTag {
     }
     catch { }
     try {
-        # Windows PowerShell 5.1 passes a JSON array down the pipeline as ONE object: @(Invoke-RestMethod ...) was then a list
-        # holding the whole list, and its [0].tag_name every tag at once ("v0.1.7 v0.1.6 ..."). Assigned first, then
-        # enumerated, it is the newest release alone in 5.1 and in 7 (ci.yml's installer-windows checks both).
         $resp = Invoke-RestMethod -Uri "$ApiUrl/repos/$Owner/$Repo/releases" -Headers $headers -UseBasicParsing
         $first = @($resp) | Select-Object -First 1
         if ($first -and $first.tag_name) { return [string]$first.tag_name }
@@ -220,14 +193,11 @@ function Find-Uninstaller {
     return $null
 }
 
-# ------------------------------------------------------------------------------------------------------------ steps ----
-
 function Invoke-Uninstall {
     $entry = Find-Uninstaller
     if (-not $entry) {
         Stop-Install "boopis is not installed here: Windows has no entry named $RegisteredName." 'If it was installed another way, remove it from Settings > Apps.'
     }
-    # A property the registry entry does not have is an error under strict mode, so ask for it by name.
     $quiet = $entry.PSObject.Properties['QuietUninstallString']
     if ($quiet -and $quiet.Value) { $cmd = [string]$quiet.Value }
     else { $cmd = [string]$entry.PSObject.Properties['UninstallString'].Value + ' /S' }
@@ -283,7 +253,6 @@ function Install-Boopis {
             $name = $ArtifactWindows.Replace('{v}', $tag.TrimStart('v'))
             $url = "$BaseUrl/$Owner/$Repo/releases/download/$tag"
             $installer = Join-Path $work $name
-            # The download starts now, under the banner: it is a job, so the animation never holds it up.
             $job = Start-Job -ScriptBlock {
                 param($from, $to, $sumsFrom, $sumsTo)
                 $ProgressPreference = 'SilentlyContinue'
@@ -327,8 +296,6 @@ function Install-Boopis {
         }
         Test-Download -Path $installer -Name $name -SumsPath $sums
 
-        # The installer is an NSIS setup: /S is silent, and it installs for the current user, so there is no prompt and
-        # no administrator rights. An older install is replaced by the same setup.
         $p = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
         if ($p.ExitCode -ne 0) { Stop-Install "The installer stopped with code $($p.ExitCode), so boopis was not installed." 'Run it again without -Quiet, or run the downloaded setup by hand to see its own message.' }
         $entry = Find-Uninstaller
@@ -949,7 +916,6 @@ try {
 }
 catch {
     $script:Failed = $true
-    # Stop-Install already said what went wrong and what to do; anything else is said in one sentence, never a stack
     if ([string]$_.Exception.Message -ne $script:StopMark) {
         [Console]::Error.WriteLine("  boopis could not finish: $($_.Exception.Message)")
         [Console]::Error.WriteLine("    Run it again. If it stops here again, report it at $BaseUrl/$Owner/$Repo/issues")

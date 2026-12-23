@@ -27,7 +27,6 @@ PRIMITIVES = {"string": "str", "integer": "int", "number": "float", "boolean": "
 
 
 def scalar_default(s: Schema) -> Any:
-    """The schema's default when it is a scalar; an object or list default means "leave it to hx"."""
     default = s.get("default")
     return None if isinstance(default, (dict, list)) else default
 
@@ -37,7 +36,6 @@ def ref_name(ref: str) -> str:
 
 
 def nullable(s: Schema) -> Schema | None:
-    """The non-null schema when ``s`` is ``X | null``, else None."""
     if isinstance(s.get("type"), list) and "null" in s["type"]:
         rest = [t for t in s["type"] if t != "null"]
         return {**{k: v for k, v in s.items() if k != "type"}, "type": rest[0]} if len(rest) == 1 else None
@@ -59,10 +57,8 @@ class Gen:
     def __init__(self, schema: Schema) -> None:
         self.defs: dict[str, Schema] = schema["$defs"]
         self.schema = schema
-        self.unions: dict[str, list[tuple[str, str]]] = {}  # union name -> [(discriminator value, class name)]
-        self.discriminators: dict[str, str] = {}  # union name -> the property that tells its variants apart
-
-    # ------------------------------------------------------------------ types
+        self.unions: dict[str, list[tuple[str, str]]] = {}
+        self.discriminators: dict[str, str] = {}
 
     def annotation(self, s: Schema) -> str:
         inner = nullable(s)
@@ -80,7 +76,6 @@ class Gen:
         return "Any"
 
     def target(self, s: Schema) -> tuple[str | None, bool]:
-        """(class or union name, is_union) a schema refers to, if it is a named object."""
         inner = nullable(s)
         if inner is not None:
             return self.target(inner)
@@ -118,8 +113,6 @@ class Gen:
             return f"[{self.to_wire(s['items'], 'x')} for x in {expr}]"
         return expr
 
-    # ------------------------------------------------------------------ classes
-
     def doc(self, s: Schema, indent: str = "    ") -> list[str]:
         text = (s.get("description") or "").strip()
         if not text:
@@ -149,9 +142,9 @@ class Gen:
             default = scalar_default(schema)
             if key in required:
                 out.append(f"        out[{key!r}] = {self.to_wire(schema, f'self.{key}')}")
-            elif default is not None:  # never None: always sent
+            elif default is not None:
                 out.append(f"        out[{key!r}] = {self.to_wire(schema, f'self.{key}')}")
-            else:  # absent when None; unwrap `X | null` so the guard is the only None check
+            else:
                 inner = nullable(schema) or schema
                 out += [f"        if self.{key} is not None:", f"            out[{key!r}] = {self.to_wire(inner, f'self.{key}')}"]
         out += ["        return out", "", "    @classmethod", f'    def from_wire(cls, data: Mapping[str, Any]) -> "{name}":', "        return cls("]
@@ -166,7 +159,6 @@ class Gen:
         return out
 
     def variants(self, name: str, s: Schema) -> list[str]:
-        """A tagged union: one class per variant, named after its discriminator value."""
         out: list[str] = []
         table: list[tuple[str, str]] = []
         for v in s["oneOf"]:
@@ -182,7 +174,7 @@ class Gen:
 
     def union_tail(self, name: str) -> list[str]:
         table = self.unions[name]
-        disc = self.discriminators[name]  # `op` for edits, `kind` for exit outcomes: never assume one
+        disc = self.discriminators[name]
         out = [f"{name} = " + " | ".join(c for _, c in table), "", f"_{snake(name)}_variants: dict[str, Any] = {{"]
         out += [f"    {v!r}: {c}," for v, c in table]
         out += ["}", "", "", f"def _{snake(name)}_from_wire(data: Mapping[str, Any]) -> {name}:"]
@@ -215,7 +207,7 @@ class Gen:
                 body += self.variants(name, s)
             elif "properties" in s:
                 body += self.cls(name, s)
-            else:  # an untagged union (anyOf): kept as the raw wire value
+            else:
                 aliases += [f"{name} = Any", ""]
         tail: list[str] = []
         for name in sorted(self.unions):
@@ -247,6 +239,9 @@ def render() -> str:
 
 def main() -> int:
     text = render()
+    if "-h" in sys.argv or "--help" in sys.argv:
+        print(__doc__)
+        sys.exit(0)
     if "--check" in sys.argv:
         if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
             print(f"{OUT.relative_to(ROOT)} is stale: run scripts/gen-hx-types.py", file=sys.stderr)

@@ -7,8 +7,7 @@ The CI workflow `claude-cli.yml` installs Claude Code the way a person does (Ant
 per scenario. Each call:
 
 1. runs `claude_probe` (the host's own lookup and probe, `apps/desktop/src-tauri/examples/claude_probe.rs`) with `PATH` set
-   to the system's folders plus `--dir` (on Windows the variable is spelled `Path`, as Windows spells it, which is how the
-   owner's `npm install` went unseen before);
+   to the system's folders plus `--dir` (on Windows the variable is spelled `Path`);
 2. runs the plugin's own `_resolve(None, os.environ)` (`directsdk_setup.py` at the commit the engine's catalogue pins) in a
    Python started with exactly the environment the engine gets (`engine_env`), as the gateway would;
 3. checks the expectations: the state, a version that serves at least one model, where `claude` was found, whether the
@@ -35,7 +34,6 @@ WINDOWS = os.name == "nt"
 
 
 def system_dirs() -> list[str]:
-    """The folders every program finds on a fresh system, and nothing a developer added."""
     if WINDOWS:
         root = os.environ.get("SYSTEMROOT", r"C:\Windows")
         return [os.path.join(root, "system32"), root, os.path.join(root, "System32", "WindowsPowerShell", "v1.0")]
@@ -44,7 +42,7 @@ def system_dirs() -> list[str]:
 
 def probe(binary: str, dirs: list[str], *args: str) -> dict:
     env = {k: v for k, v in os.environ.items() if k.upper() != "PATH"}
-    # Windows spells it `Path`; a lookup that asks for `PATH` by exact name misses it
+    # HAZARD: Windows spells the variable Path, and an exact-name lookup of PATH misses it.
     env["Path" if WINDOWS else "PATH"] = os.pathsep.join(dirs)
     run = subprocess.run([binary, *args], env=env, capture_output=True, text=True, encoding="utf-8", timeout=180)
     if run.returncode != 0:
@@ -77,13 +75,11 @@ def same_file(a: str | None, b: str | None) -> bool:
     return os.path.realpath(a) == os.path.realpath(b)
 
 
-# where Claude Code's own sign-in sends a person (claude.ai for a Claude plan; the others are Anthropic's own sign-in hosts)
 SIGNIN_HOSTS = {"claude.ai", "claude.com", "platform.claude.com", "console.anthropic.com"}
 
 
 def answers(url: str) -> str:
-    """How the page answers a plain request: any HTTP answer below 500 means it is online (Cloudflare may ask a script, not a
-    browser, to prove itself first); no answer or a server error does not."""
+    # HAZARD: Cloudflare may challenge a script where a browser passes, so any answer below 500 means online.
     req = urllib.request.Request(url, headers={"User-Agent": "boopis-ci (claude-cli check)"})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -116,7 +112,7 @@ def check_signin(binary: str, dirs: list[str], found: str, fail) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("binary")
     ap.add_argument("plugin_dir")
     ap.add_argument("scenario")
