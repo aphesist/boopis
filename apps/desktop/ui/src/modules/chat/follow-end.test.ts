@@ -125,6 +125,15 @@ describe('the pointer to what is below', () => {
     card = new DOMRect(0, 100, 560, 200); end.grew(); frames();
     expect(said()).toBeNull();
   });
+  it('is drawn one way: up is the kit\u2019s own glyph, and once it goes it is as it was before it showed', () => {
+    const was = below.el.outerHTML;
+    col.append(kit.askCard({ ask: 'Run it?', state: 'needs', answers: [] }));
+    card = new DOMRect(0, -400, 560, 200); end.grew(); frames();
+    const up = document.createElement('div'); up.append(kit.button({ label: WAITING, variant: 'secondary', size: 28, icon: 'chevron-up' }));
+    expect(below.el.querySelector('svg')!.outerHTML).toBe(up.querySelector('svg')!.outerHTML);
+    card = new DOMRect(0, 100, 560, 200); end.grew(); frames();
+    expect(below.el.outerHTML).toBe(was);
+  });
   it('an answered card does not wait', () => {
     col.append(kit.askCard({ ask: 'Run it?', state: 'answered', receipt: 'approved' }));
     card = new DOMRect(0, -400, 560, 200); end.grew(); frames();

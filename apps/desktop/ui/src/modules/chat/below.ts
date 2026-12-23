@@ -1,5 +1,4 @@
-import { icon, kit } from '@boopis/ui';
-import { frag } from '../../core/dom';
+import { kit } from '@boopis/ui';
 import { read, write } from '../../core/frame';
 import { fromEnd } from './follow-end';
 import type { FollowEnd } from './follow-end';
@@ -36,19 +35,19 @@ function waitingOut(sc: HTMLElement): { card: HTMLElement; up: boolean } | null 
 }
 
 export function belowPointer(o: BelowOpts): Below {
-  const b = kit.button({ label: NEWS, variant: 'secondary', size: 28, icon: 'chevron-down', attrs: { 'data-jump': '' } }) as HTMLButtonElement;
+  const draw = (icon: string): HTMLButtonElement => kit.button({ label: NEWS, variant: 'secondary', size: 28, icon, attrs: { 'data-jump': '' } }) as HTMLButtonElement;
+  const b = draw('chevron-down'), marks = [b, draw('chevron-up')].map((x) => x.querySelector('svg'));
   b.classList.add('ch-below'); b.hidden = true;
   let label: string | null = null, out: ReturnType<typeof waitingOut> = null, drawn = '';
   const show = (): void => {
     const text = out ? WAITING : label ?? '', up = !!out?.up, sig = text + up;
     if (sig === drawn) return;
     drawn = sig;
-    const had = b === document.activeElement;
+    const had = b === document.activeElement, words = b.querySelector('.k7-btn__label'), mark = b.querySelector('svg'), next = marks[up ? 1 : 0];
     b.hidden = !text;
-    if (!text) { if (had) o.then(); return; }
-    const words = b.querySelector('.k7-btn__label'), mark = b.querySelector('svg');
-    if (words) words.textContent = text;
-    mark?.replaceWith(frag(icon(up ? 'chevron-up' : 'chevron-down')));
+    if (words) words.textContent = text || NEWS;
+    if (next && mark !== next) mark?.replaceWith(next);
+    if (!text && had) o.then();
   };
   let asked = false;
   const sync = (): void => {
