@@ -22,7 +22,7 @@ pub(crate) fn inputs_form(source: SourceKind, entry: Option<(&str, &str)>) -> Re
             props.insert("url".into(), json!({"type": "string", "format": "uri", "title": "URL", "description": "The server's MCP address. https only (plain http only for this computer).", "placeholder": "https://mcp.example.com/mcp", "x-mono": true}));
             props.insert("auth".into(), json!({"type": "string", "title": "Sign-in", "enum": ["none", "key", "oauth"], "enumNames": ["None", "An API key or token", "Sign in with OAuth"], "default": "none"}));
             props.insert("key_header".into(), text_field("Header for the key", "Only for an API key. Authorization sends it as a Bearer token. You paste the key on the next step."));
-            props.insert("headers".into(), json!({"type": "string", "title": "Other headers", "description": "One per line, as Name: value. Not for keys: a key has its own option, so it goes to your keychain.", "x-multiline": true, "x-mono": true}));
+            props.insert("headers".into(), json!({"type": "string", "title": "Other headers", "description": "One per line, as Name: value. Not for keys: a key has its own option.", "x-multiline": true, "x-mono": true}));
             props.insert(
                 "client_id".into(),
                 text_field(

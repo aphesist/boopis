@@ -4,6 +4,7 @@ import { card as hostCard, connectorKey, kit, namesList } from '@boopis/ui';
 import '../modules/cards';
 import { useFormsHost } from '../modules/cards/forms-host';
 import { focusForm } from '../modules/cards/form';
+import { readFirst } from '../modules/cards/review';
 import type { FormOutcome, FormSpec, FormsSource } from '../data';
 import type { AddConnector, ConnectorEnd, ConnectorInstalled, ConnectorSteps } from '../data/places';
 import { ENGINE_REFUSED, keepDetail, sentenceFor } from './errors';
@@ -27,7 +28,7 @@ const sink = (h: Handlers): FormsSource => ({
 export function formCard(spec: FormSpec, handlers: Handlers): HTMLElement {
   useFormsHost(sink(handlers));
   const c = hostCard('form', spec as unknown as Record<string, unknown>, { size: 'inline' });
-  queueMicrotask(() => { focusForm(c); });
+  queueMicrotask(() => { if (spec.review) readFirst(c); else focusForm(c); });
   return c;
 }
 export const message = (e: unknown): string => (e instanceof Error ? e.message : String(e)) || 'That did not work';

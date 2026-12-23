@@ -302,32 +302,25 @@ def confirm(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None =
     steps: list[dict[str, Any]] = []
     try:
         made = _place(rt, found, plan, args, undo)
-        steps.append({"name": "copy the files and write the lock", "ok": True})
-        steps.append(
-            {
-                "name": "write the portable plugin",
-                "ok": True,
-                "note": ", ".join(f"{found.slug}:{s}" for s in made.skills) or "no skills",
-            }
-        )
+        steps.append({"name": "Files copied", "ok": True})
+        if made.skills:
+            steps.append({"name": "Skills added", "ok": True, "note": ", ".join(made.skills)})
         previous = _previous_of(existing["receipt"]) if existing else None
         old_trusted = list(existing.get("trusted_cwds", [])) if existing else []
         name = str(existing.get("name") or found.name) if existing else found.name
         if existing:
             revoke_everywhere(rt, found.slug, name)
-            steps.append({"name": "withdraw the approvals of the old version", "ok": True})
+            steps.append({"name": "Approvals of the old version withdrawn", "ok": True})
         enable = (enabler or make_enabler(rt.home)).enable(found.slug)
-        steps.append(
-            {"name": "turn the plugin on in the engine", "ok": enable[0], **({"note": enable[1]} if enable[1] else {})}
-        )
+        steps.append({"name": "Turned on", "ok": enable[0], **({"note": enable[1]} if enable[1] else {})})
         trusted: list[str] = []
         if scope["level"] == "bot-project" and cwd:
             approved = approve_for(rt, found.slug, found.name, cwd)
             trusted = [cwd]
-            steps.append({"name": "approve it for the project", "ok": True, "note": f"{len(approved)} items"})
+            steps.append({"name": "Approved for the project", "ok": True, "note": f"{len(approved)} items"})
         notes = [f"skipped {n}: {why}" for n, why in made.skipped]
         if not enable[0]:
-            notes.append("It is installed but off: the engine did not turn it on. " + enable[1])
+            notes.append("It is installed but off. " + enable[1])
         receipt = _receipt(rt, args, found, plan, made, enable[0], notes, steps, previous, trusted)
         items[args["item_id"]] = {
             "kind": found.kind,
@@ -407,7 +400,7 @@ def _record_engine(rt: Runtime, args: Mapping[str, Any]) -> dict[str, Any]:
         "effective": "next-session",
         "trusted_projects": [],
         "previous": _previous_of(existing["receipt"]) if existing else None,
-        "steps": [{"name": "the engine installed the plugin", "ok": True}, {"name": "record the install", "ok": True}],
+        "steps": [{"name": "Installed", "ok": True}],
         "notes": [] if enabled else ["It is installed but off."],
     }
     items[args["item_id"]] = {
@@ -550,7 +543,7 @@ def rollback(rt: Runtime, params: Mapping[str, Any], *, enabler: Enabler | None 
     receipt = dict(prev["receipt"])
     receipt["trusted_projects"] = back
     receipt["previous"] = _previous_of(now)
-    receipt["steps"] = [{"name": "swap back to the kept version", "ok": True}]
+    receipt["steps"] = [{"name": "The kept version is back", "ok": True}]
     receipt["notes"] = []
     receipt["enabled"] = now.get("enabled", False)
     items[str(params["item_id"])] = {

@@ -17,7 +17,7 @@ import '../cards';
 import { useFormsHost } from '../cards/forms-host';
 import {
   errorCode, ENGINE_PLUGIN_NOTE, REMOTE_WORDS, isRemote, KIND_FILTERS, KIND_GROUP, KIND_LABEL, KIND_SHORT, STATE_WORDS, TIER_TIPS, TIER_WORDS, ageWords, byKind, countsWords, endWord, errorText, filterOf, goneWords, hostsWords, isFront, licenseWords, pinWords, plural,
-  markRef, outOfDate, readingWords, reviewSpec, scanWords, sourceState, stateOf, takenDownWords
+  markRef, outOfDate, readingWords, reviewSpec, scanWords, forWhom, sourceState, stateOf, takenDownWords
 } from './model';
 import { damagedCard } from './damaged';
 import { projectSwitch } from './policy';
@@ -341,7 +341,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
         ...(it.homepage ? [['Home page', it.homepage] as const] : [])
       ]),
       cardOf('gov', 'In governed sessions', [['Governed mode', d.governed.text]]),
-      d.installed ? cardOf('have', 'Installed', [['Version', `${d.installed.version ?? 'not stated'}, ${d.installed.enabled ? 'on' : 'off'}, for ${d.installed.scope.bot}${d.installed.scope.project ? ' and ' + d.installed.scope.project : ''}`]]) : ''
+      d.installed ? cardOf('have', 'Installed', [['Version', `${d.installed.version ?? 'not stated'}, ${d.installed.enabled ? 'on' : 'off'}, ${forWhom(d.installed.scope.bot)}${d.installed.scope.project ? ' and ' + d.installed.scope.project : ''}`]]) : ''
     ].join('');
     /* the head is the item's own row: its tile, its name, what it is (kind, publisher, tier, state), and the one action */
     const canInstall = !d.installed && !it.removed && !!it.pinned;
@@ -439,7 +439,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
       const u = byId.get(r.item_id);
       const name = r.title ?? r.item_id;
       const word = r.kill_listed ? kit.html.statusWord({ text: 'taken down', tone: 'owe' }) : u?.status === 'available' ? kit.html.statusWord({ text: 'update', tone: 'neutral' }) : '';
-      const sub = `${KIND_LABEL[r.kind]}${r.version ? ' ' + r.version : ''} · for ${r.scope.bot}${r.scope.project ? ', trusted in ' + r.scope.project : ''} · ${ageWords(r.installed_at, now())}`;
+      const sub = `${KIND_LABEL[r.kind]}${r.version ? ' ' + r.version : ''} · ${forWhom(r.scope.bot)}${r.scope.project ? ', trusted in ' + r.scope.project : ''} · ${ageWords(r.installed_at, now())}`;
       return kit.html.listRow({ variant: 'item', title: name, sub, ...tile(r), action: 'Open', actionAttrs: { 'data-store-open': r.item_id, 'aria-label': 'Open ' + name },
         endHTML: word + kit.html.switch({ checked: r.enabled, label: name + (r.enabled ? ' is on' : ' is off'), attrs: { 'data-store-switch': r.item_id } }), attrs: { [STORE_ITEM]: '', 'data-store-item-row': r.item_id } });
     });

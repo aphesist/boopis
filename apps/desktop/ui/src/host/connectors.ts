@@ -328,7 +328,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
     const spec: FormSpec = {
       id: 'connector.remove.' + c.name, kind: 'choice', title: `Remove ${c.name}?`, origin: { kind: 'host' }, defer: false,
       why: keys ? 'Its keys stay unless you delete them.' : 'Its sign-in goes with it.',
-      schema: keys ? { properties: { keys: { type: 'string', title: 'Its keys', enum: ['keep', 'delete'], enumNames: ['Keep them in my keychain', 'Delete them too'], default: 'keep' } }, required: ['keys'] } : { properties: {} },
+      schema: keys ? { properties: { keys: { type: 'string', title: 'Its keys', enum: ['keep', 'delete'], enumNames: ['Keep them', 'Delete them too'], default: 'keep' } }, required: ['keys'] } : { properties: {} },
       submit: { label: 'Remove', hold: true }, cancel: { label: 'Keep it' }, receipt: `Removed ${c.name}`
     };
     showFlow(card(spec, {

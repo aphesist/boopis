@@ -713,7 +713,7 @@ pub fn review_form(plan: &Plan, restart: Option<RestartInfo>, bot: Option<&str>)
             json!({
                 "type": "string",
                 "title": s.title,
-                "description": if s.optional { "Optional. It goes to your keychain, never into a file." } else { "It goes to your keychain, never into a file or the conversation." },
+                "description": if s.optional { "Optional. Kept on this computer." } else { "Kept on this computer, never in the conversation." },
                 "x-secret": true,
                 "x-secret-ref": s.reference,
             }),

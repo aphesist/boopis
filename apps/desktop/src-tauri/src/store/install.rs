@@ -1211,7 +1211,7 @@ impl Store {
             InstallStep {
                 name: "Checked the plan".into(),
                 ok: true,
-                note: Some("what was installed is what the card showed".into()),
+                note: Some("It is what the card showed.".into()),
             },
         );
         let receipt = InstallReceipt {
@@ -1288,7 +1288,7 @@ impl Store {
             kill_listed: None,
             restart_needed: None,
             steps: vec![InstallStep {
-                name: "Installed by the engine's hub".into(),
+                name: "Installed".into(),
                 ok: true,
                 note: None,
             }],
@@ -1362,9 +1362,9 @@ impl Store {
             }
             engine_info = json!({"name": a["name"].as_str().unwrap_or(name), "version": m.item.version, "path": a["path"], "enabled": a["enabled"].as_bool().unwrap_or(true)});
             steps.push(InstallStep {
-                name: "Installed by the engine".into(),
+                name: "Downloaded".into(),
                 ok: true,
-                note: Some("pinned to the commit that was read".into()),
+                note: Some("The version you reviewed.".into()),
             });
         }
         let mut params = json!({

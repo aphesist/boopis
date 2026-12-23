@@ -84,6 +84,8 @@ export function markRef(item: { id?: string; item_id?: string; title?: string | 
   };
 }
 
+export const forWhom = (bot: string): string => 'for ' + (bot === 'default' ? 'the main profile' : bot);
+
 /** "3 hours ago", from an ISO time; null stays unknown */
 export function ageWords(iso: string | null | undefined, now: number = Date.now()): string {
   const t = iso ? Date.parse(iso) : NaN;

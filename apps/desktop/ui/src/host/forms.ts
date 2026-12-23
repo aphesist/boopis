@@ -10,6 +10,7 @@
    to the gateway. Pure functions: no DOM, no host, no timers.
    Every adapter also builds the `FormSpec` the card draws (`model.spec`): the schema is kept whole (previews, pickers,
    uploads, sign-in and limits included), so there is one renderer and one adapter per source. */
+import { asReview } from './connector-review';
 import { unlessEngine } from './errors';
 import { endpointSchema } from '../data/providers';
 import type { EndpointValues } from '../data/providers';
@@ -361,11 +362,9 @@ export function fromConnectorForm(f: ConnectorFormIn): FormModel {
   const spec: FormSpec = {
     ...base.spec,
     submit: { ...(base.spec.submit ?? {}), hold },
-    ...(f.contents?.length ? { contents: f.contents.map(([a, b]) => [a, b] as const) } : {}),
-    ...(f.pinned ? { pinned: f.pinned } : {}),
     ...(f.effect ? { effect: f.effect } : {})
   };
-  return { ...base, hold, spec };
+  return { ...base, hold, spec: hold ? asReview(spec, f.contents ?? [], f.pinned) : { ...spec, ...(f.contents?.length ? { contents: f.contents } : {}), ...(f.pinned ? { pinned: f.pinned } : {}) } };
 }
 
 /** The sign-in card shown after an install that needs one, or from the connector list: one `x-signin` field naming the server. */

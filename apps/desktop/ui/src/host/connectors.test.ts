@@ -251,7 +251,7 @@ describe('removing', () => {
     const { panel, notices } = await mount(f);
     click(panel, '[data-conn-remove="keyed"]');
     const options = [...panel.querySelectorAll('.k7-orow, .k7-seg__item, .k7-chip')].map((o) => o.textContent);
-    expect(options.join('|')).toContain('Keep them in my keychain');
+    expect(options.join('|')).toContain('Keep them');
     expect(options.join('|')).toContain('Delete them too');
     await formsHost().submit('connector.remove.keyed', { values: { keys: 'delete' }, secrets: {} });
     await tick();
@@ -296,7 +296,9 @@ describe('adding', () => {
     expect(text).toContain('Reaches');
     expect(text).toContain('api.example.com');
     expect(text).toContain('foo@1.2.3');
-    expect(text).toContain('mcp_servers.acme.command');
+    expect(panel.querySelector('details .cd-review, [data-kit~="Disclosure"]')?.textContent, 'the settings it writes are in Details').toContain('mcp_servers.acme.command');
+    expect(panel.querySelector('.cd-review [data-kit~="Well"]')?.textContent, 'what it runs').toContain('npx');
+    expect(panel.querySelector('[data-kind="diff"]'), 'no configuration lines on the card itself').toBeNull();
     expect(panel.querySelector('[data-hold]'), 'the install is a hold, like every approval').toBeTruthy();
   });
 
