@@ -4,13 +4,13 @@
    provider until it is switched off (the bot's orbs listen meanwhile), the voice circle is always
    there and either talks (a voice model is set up) or says what it needs and leads to Settings, Models; send and stop are said as events. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { kit, orbHtml } from '@boopis/ui';
+import { kit, markdown, orbHtml } from '@boopis/ui';
 import { on } from '../../core/bus';
 import { setProvider } from '../../data';
 import type { DataProvider } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import type { DictationEvent, FileDrag } from '../../data/provider';
-import { NO_PLACE, composeTools, micUnavailable, voiceNeedsSetup } from './compose';
+import { NO_PLACE, composeTools, mentionChips, micUnavailable, voiceNeedsSetup } from './compose';
 
 const tick = async (): Promise<void> => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 let slot: HTMLElement, heard: ((e: DictationEvent) => void) | null, cancelled: number, started: Array<string | null>, provider: DataProvider;
@@ -33,6 +33,18 @@ beforeEach(() => {
   slot = document.createElement('div');
   document.body.append(slot);
   composeTools(slot, { botId: () => 'kai' });
+});
+
+describe('a file in a message', () => {
+  const drawn = (text: string): string => { const p = document.createElement('p'); p.innerHTML = markdown.plain(text, {}); return p.textContent ?? ''; };
+  it('is drawn by its name, as the composer\'s chip had it, never by its path', () => {
+    expect(drawn('read @/home/jo/work/notes.md, then @~/plan.txt')).toBe('read @notes.md, then @plan.txt');
+    expect(drawn('read ' + markdown.fileWords('/home/jo/my work/the notes.md') + ' now')).toBe('read @the notes.md now');
+    expect(drawn('me@/x and a/b @ 5pm')).toBe('me@/x and a/b @ 5pm');
+  });
+  it('is the same chip in a draft drawn again', () => {
+    expect(mentionChips('see @/work/notes.md ', {}).map((c) => [c.at, c.text])).toEqual([[4, '@/work/notes.md']]);
+  });
 });
 
 describe('a composer\'s controls', () => {

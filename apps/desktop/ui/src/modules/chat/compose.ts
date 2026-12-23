@@ -18,13 +18,14 @@ import type { DictationEvent } from '../../data/provider';
 /** the mentions a draft holds, each as the chip the sent message will draw (the kit's InlineChip with its words): a bot's orb and name
     in its colour, the room's stack for @all, a bot that is not here muted. `ctx` is the context the conversation draws its messages with */
 export function mentionChips(text: string, ctx: MarkdownCtx): ComposerChip[] {
-  return markdown.spans(text, ctx).map((s) => {
+  const files = markdown.files(text).map((f) => ({ at: f.at, text: f.text, html: markdown.fileChip(f, f.text) }));
+  return [...files, ...markdown.spans(text, ctx).map((s) => {
     const t = s.target, words = s.text;
     const html = t.kind === 'you' ? kit.html.inlineChip({ kind: 'you', words })
       : t.kind === 'all' ? kit.html.inlineChip({ kind: 'mention', text: words, members: t.members, words })
       : kit.html.inlineChip({ kind: 'mention', bot: t.bot, words, ...(t.kind === 'out' ? { out: true, attrs: { 'data-tip': t.bot.name + ' ' + (ctx.outsideNote ?? "isn't in this room") } } : { colour: t.bot.color ?? undefined }) });
     return { at: s.at, text: words, html };
-  });
+  })];
 }
 /** whether a feature the boards draw and no build does yet is switched on (the provider's `info.later`: a lab fixture's alone). A control
     is built against this and is not shown while it says no: a thing shows only once it exists */
@@ -153,7 +154,7 @@ export function composeTools(slot: HTMLElement, o: ComposeTools): { drawn(): voi
   const addFiles = (files: readonly Attached[]): void => {
     const c = text(); if (!c || !files.length) return;
     c.focus();
-    for (const f of files) kit.composerInsertChip(c, kit.html.inlineChip({ kind: 'reference', text: '@' + f.name, words: '@' + (f.path ?? f.name), attrs: { 'data-tip': f.path ?? f.name } }));
+    for (const f of files) kit.composerInsertChip(c, markdown.fileChip({ name: f.name, path: f.path ?? f.name }, markdown.fileWords(f.path ?? f.name)));
   };
   slot.addEventListener('ui:add', () => { void data().files.pick('file').then(addFiles); });
   composerFiles(slot, addFiles);

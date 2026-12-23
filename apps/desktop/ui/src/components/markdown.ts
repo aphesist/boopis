@@ -163,6 +163,18 @@ export function mentionSpans(text: string, ctx: MarkdownCtx): MentionSpan[] {
   return out;
 }
 
+export interface FileSpan { at: number; text: string; path: string; name: string }
+const FILE_REF = /(?<=^|\s)@(?:"((?:\/|~\/|[A-Za-z]:[\\/])[^"\n]+)"|((?:\/|~\/|[A-Za-z]:[\\/])\S*[^\s.,;:!?)\]]))/g;
+export const fileWords = (path: string): string => '@' + (/\s/.test(path) ? '"' + path + '"' : path);
+export function fileSpans(text: string): FileSpan[] {
+  return [...String(text ?? '').matchAll(FILE_REF)].map((m) => {
+    const path = m[1] ?? m[2] ?? '';
+    return { at: m.index, text: m[0], path, name: path.split(/[\\/]/).filter(Boolean).pop() ?? path };
+  });
+}
+export const fileChipHTML = (f: { name: string; path: string }, words?: string): string =>
+  inlineChip({ kind: 'reference', text: '@' + f.name, ...(words != null ? { words } : {}), attrs: { 'data-tip': f.path } });
+
 /** inline `code` in a data string as the kit's code chips (InlineChip code), everything else escaped: words the app writes about a
     session (a child task's title, a council's question), not markdown */
 export const inlineCodeHTML = (text: string): string => esc(text).replace(/`([^`]+)`/g, '<code class="k7-chip-in k7-code">$1</code>');
@@ -217,7 +229,8 @@ export function inlineHTML(src: string, ctx: MarkdownCtx = {}): string {
 export function plainHTML(src: string, ctx: MarkdownCtx = {}): string {
   const s = String(src ?? '');
   let out = '', i = 0;
-  for (const m of mentionSpans(s, ctx)) { out += esc(s.slice(i, m.at)) + targetHTML(m.target, m.text, ctx); i = m.at + m.text.length; }
+  const spans = [...fileSpans(s).map((f) => ({ ...f, html: fileChipHTML(f) })), ...mentionSpans(s, ctx).map((m) => ({ ...m, html: targetHTML(m.target, m.text, ctx) }))];
+  for (const m of spans.sort((x, y) => x.at - y.at)) { if (m.at < i) continue; out += esc(s.slice(i, m.at)) + m.html; i = m.at + m.text.length; }
   return out + esc(s.slice(i));
 }
 

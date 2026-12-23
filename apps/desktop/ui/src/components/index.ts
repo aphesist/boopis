@@ -1,7 +1,7 @@
 import { frag } from '../core/dom';
 import { isRoute, lastModel, modelFamily, modelHTML, modelMark as modelMarkEl, parseRoute, routeHTML, swapMark, families as modelFamilies } from './model-mark';
 import { shortName, aliasOf, canon, modelName, providerName, sameModel, splitRef } from './model-name';
-import { addressesYou, codeHTML, inlineHTML, plainHTML, markdownHTML, mentionHandles, mentionsOutside, mentionSpans, mentionTarget, pathCandidate, pathCandidates, pathHTML, resolveMentions, splitBlocks, upgradePaths } from './markdown';
+import { addressesYou, codeHTML, fileChipHTML, fileSpans, fileWords, inlineHTML, plainHTML, markdownHTML, mentionHandles, mentionsOutside, mentionSpans, mentionTarget, pathCandidate, pathCandidates, pathHTML, resolveMentions, splitBlocks, upgradePaths } from './markdown';
 import { arrive, codeOf, markdown as markdownEl, streamMarkdown, wireMarkdown } from './md-view';
 import { stack } from './stack';
 import type { StackOpts } from './stack';
@@ -45,7 +45,7 @@ export const routeEl = (text: string, o?: ModelOpts): HTMLElement => frag(routeH
 
 /* what a bot or an agent wrote: `markdown(text, ctx)` draws it; its properties are the parts the surfaces use */
 export const markdown = Object.assign(markdownEl, {
-  html: markdownHTML, inline: inlineHTML, plain: plainHTML, code: codeHTML, blocks: splitBlocks, stream: streamMarkdown, arrive, wire: wireMarkdown, codeOf,
+  html: markdownHTML, inline: inlineHTML, plain: plainHTML, files: fileSpans, fileWords, fileChip: fileChipHTML, code: codeHTML, blocks: splitBlocks, stream: streamMarkdown, arrive, wire: wireMarkdown, codeOf,
   outsiders: mentionsOutside, handles: mentionHandles, resolve: resolveMentions, target: mentionTarget, spans: mentionSpans, toYou: addressesYou,
   path: pathHTML, pathCandidate, candidates: pathCandidates, upgradePaths
 });
