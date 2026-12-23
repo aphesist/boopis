@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pytest
 from boopis.hostsecrets.channel import ChannelError
 from boopis.signins import chatgpt
 from boopis.signins.pool import Grant
@@ -164,3 +165,28 @@ def test_the_engine_s_own_codex_provider_resolves_the_host_s_token_and_address(t
     }
     stored = (home / ".hermes" / "auth.json").read_text()
     assert token in stored and "rt-host" not in stored, "only the access token reaches the engine's store"
+
+
+def test_a_token_the_host_names_no_address_for_is_never_handed_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    held = {chatgpt.REF: "t"}
+    monkeypatch.setattr(chatgpt.pool, "read_ref", held.get)
+    assert chatgpt._read_grant() is None
+    held[chatgpt.BASE_URL_REF] = PROGRAM
+    assert chatgpt._read_grant() == Grant("t", PROGRAM)
+
+
+def test_only_a_secret_the_host_does_not_hold_reads_as_signed_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    from boopis.hostsecrets.channel import HostChannel
+
+    def failing(kind: Any) -> None:
+        def get(_self: HostChannel, _ref: str) -> str:
+            raise ChannelError(kind, "hx.secrets.failed", kind)
+
+        monkeypatch.setattr(HostChannel, "get", get)
+
+    failing("not_found")
+    assert chatgpt.pool.read_ref(chatgpt.REF) is None
+    for kind in ("no_host", "unauthorized", "unavailable", "timeout", "protocol"):
+        failing(kind)
+        with pytest.raises(ChannelError):
+            chatgpt.pool.read_ref(chatgpt.REF)

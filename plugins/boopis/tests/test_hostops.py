@@ -116,3 +116,22 @@ def test_the_probe_turns_the_capability_on(host: Callable[[Answer], list[bytes]]
     from boopis.rpc import _host_capabilities  # pyright: ignore[reportPrivateUsage]
 
     assert _host_capabilities() == [ch.CAPABILITY]
+
+
+def test_a_call_that_loosens_a_rule_needs_a_grant_of_its_purpose_that_the_host_redeems(
+    host: Callable[[Answer], list[bytes]],
+) -> None:
+    from boopis.errors import OwnerGrantRequiredError
+
+    def redeem(request: dict[str, Any]) -> dict[str, Any]:
+        good = request["params"] == {"grant": "g-good", "purpose": "budget.set"}
+        return {"ok": True, "result": {}} if good else {"ok": False, "code": "hx.host.unauthorized", "message": "no"}
+
+    host(redeem)
+    for params in (None, {}, {"owner_grants": {}}, {"owner_grants": {"budget.set": ""}}, {"owner_grants": "g-good"}):
+        with pytest.raises(OwnerGrantRequiredError):
+            ch.require_owner_grant(params, "budget.set")
+    for grants in ({"budget.set": "g-old"}, {"bots.write.cap": "g-good"}):
+        with pytest.raises(OwnerGrantRequiredError):
+            ch.require_owner_grant({"owner_grants": grants}, "budget.set")
+    ch.require_owner_grant({"owner_grants": {"budget.set": "g-good"}}, "budget.set")

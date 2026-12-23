@@ -234,3 +234,10 @@ def test_the_shared_slot_holds_nothing_until_a_host_hands_a_token_over(monkeypat
     monkeypatch.setenv(channel_mod.SOCKET_ENV, "/run/boopis/host.sock")
     monkeypatch.setenv(channel_mod.TOKEN_ENV, "b" * 64)
     assert capture_environment() is not None, "a host that hands one over later is still taken"
+
+
+def test_an_answer_that_is_not_this_protocol_gives_no_value() -> None:
+    for raw in (b'{"ok":true,"value":"x"}', b'{"protocol":"other","ok":true,"value":"x"}', b"[]", b"not json"):
+        with pytest.raises(ChannelError) as e:
+            channel_mod._decode(raw)
+        assert e.value.kind == "protocol" and "x" not in e.value.message.split()
