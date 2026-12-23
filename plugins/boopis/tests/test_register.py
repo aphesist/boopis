@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -217,3 +218,89 @@ def test_only_the_root_homes_copy_hands_the_sign_ins_over(monkeypatch: pytest.Mo
     monkeypatch.setattr(hermes_api, "hermes_home", lambda: str(root))
     boopis._start_signins()
     assert started == ["chatgpt", "copilot", "xai"]
+
+
+class FullCtx(FakeCtx):
+    def __init__(self) -> None:
+        super().__init__()
+        self.unload: list[Any] = []
+        self.tokens_seen: set[str] = set()
+
+    def _look(self) -> None:
+        from boopis.hostops import channel as hostops
+        from boopis.hostsecrets import channel as secrets
+
+        self.tokens_seen |= {secrets.TOKEN_ENV, hostops.TOKEN_ENV} & set(os.environ)
+
+    def register_hook(self, hook_name: str, callback: Any) -> None:
+        self._look()
+        super().register_hook(hook_name, callback)
+
+    def register_tool(self, name: str, toolset: str, schema: dict[str, Any], handler: Any, **kw: Any) -> None:
+        self._look()
+        super().register_tool(name, toolset, schema, handler, **kw)
+
+    def register_rpc(self, name: str, handler: Any) -> None:
+        self._look()
+        super().register_rpc(name, handler)
+
+    def on_unload(self, callback: Any) -> None:
+        self.unload.append(callback)
+
+
+@pytest.fixture
+def quiet_register(monkeypatch: pytest.MonkeyPatch) -> Any:
+    import boopis
+
+    monkeypatch.setattr(boopis, "_start_recovery", lambda: None)
+    monkeypatch.setattr(boopis, "_start_signins", lambda: None)
+
+    def register() -> FullCtx:
+        ctx = FullCtx()
+        boopis.register(ctx)
+        return ctx
+
+    return register
+
+
+def test_both_host_tokens_are_out_of_the_environment_before_anything_is_registered_or_started(
+    quiet_register: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import threading
+
+    from boopis.hostops import channel as hostops
+    from boopis.hostsecrets import channel as secrets
+
+    for module in (secrets, hostops):
+        monkeypatch.setitem(sys.modules, module.SLOT, None)
+        monkeypatch.delitem(sys.modules, module.SLOT)
+        monkeypatch.setenv(module.SOCKET_ENV, str(tmp_path / "none.sock"))
+        monkeypatch.setenv(module.TOKEN_ENV, "token")
+    monkeypatch.setattr(secrets, "_captured", None)
+    at_start: list[set[str]] = []
+    monkeypatch.setattr(
+        threading.Thread,
+        "start",
+        lambda _self: at_start.append({secrets.TOKEN_ENV, hostops.TOKEN_ENV} & set(os.environ)),
+    )
+    ctx = quiet_register()
+    assert ctx.tokens_seen == set()
+    assert at_start == [set()]
+
+
+def test_unload_stops_the_kernels_before_the_hx_that_confines_them(
+    quiet_register: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stopped: list[str] = []
+    monkeypatch.setattr("boopis.hx.shutdown", lambda: stopped.append("hx"))
+    monkeypatch.setattr("boopis.exec.shutdown", lambda: stopped.append("exec"))
+    ctx = quiet_register()
+    for callback in reversed(ctx.unload):
+        callback()
+    assert stopped == ["exec", "hx"]
+
+
+def test_every_tool_that_may_not_work_has_a_check_that_hides_it(quiet_register: Any) -> None:
+    ctx = quiet_register()
+    checked = {name for name, tool in ctx.tools.items() if tool["check_fn"] is not None}
+    assert checked == {"pack", "ship", "dispatch", "exec", "house_propose_team", "house_replay_onboarding"}

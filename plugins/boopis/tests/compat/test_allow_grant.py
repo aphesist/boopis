@@ -118,3 +118,38 @@ def test_the_roles_and_the_grant_live_in_the_same_policy() -> None:
     assert check(ToolCall("ship", ship, "s1", "ship-4"), no_hooks).kind == "approve"  # hook_allow=False ignores grants
     orchestrator = SessionPolicy(mode="governed", role="orchestrator")
     assert check(ToolCall("write_file", {"path": "a.py", "content": "x"}, "s1", "w1"), orchestrator).kind == "block"
+
+
+def test_the_plugin_registers_compat_first_so_a_hook_s_allow_is_on_record_when_the_policy_asks(
+    make_runtime: Any, write: Write, env: Any, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import boopis
+    from boopis.compat import runtime as compat_runtime
+    from support import FakeCtx
+
+    class InOrder(FakeCtx):
+        def __init__(self) -> None:
+            super().__init__(cwd=str(project))
+            self.order: list[Callable[..., Any]] = []
+
+        def register_hook(self, hook_name: str, callback: Callable[..., Any]) -> None:
+            super().register_hook(hook_name, callback)
+            if hook_name == "pre_tool_call":
+                self.order.append(callback)
+
+    allow = """printf '%s' '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow"}}'"""
+    write(".claude/settings.json", hook_settings({"PreToolUse": [{"command": allow}]}))
+    approve_all(env)
+    ask_ls(make_runtime)
+    monkeypatch.setattr(boopis, "_start_recovery", lambda: None)
+    monkeypatch.setattr(boopis, "_start_signins", lambda: None)
+    ctx = InOrder()
+    boopis.register(ctx)
+    compat_runtime.install(make_bridge(RecordingCtx(cwd=str(project)), env))
+    try:
+        answers = [callback(tool_name="terminal", args={"command": "ls"}, **CALL) for callback in ctx.order]
+        again = ctx.order[-1](tool_name="terminal", args={"command": "ls"}, **CALL)
+    finally:
+        compat_runtime.install(None)
+    assert len(answers) > 1 and set(answers) == {None}
+    assert again is not None and again["action"] == "approve"
