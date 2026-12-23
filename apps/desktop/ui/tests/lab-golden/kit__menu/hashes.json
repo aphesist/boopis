@@ -59,16 +59,6 @@
   "w": 444,
   "h": 606
  },
- "palette@dark": {
-  "sha": "486c9e14fcc95641194b523fb9ba2a91033b2c63",
-  "w": 704,
-  "h": 136
- },
- "palette@light": {
-  "sha": "89f516f406c8854ea3e78c226c389d1a974a13bd",
-  "w": 704,
-  "h": 136
- },
  "quick@dark": {
   "sha": "bf260adc4ff11582a5180132be79fd719103341c",
   "w": 1416,

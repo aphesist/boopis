@@ -12,3 +12,5 @@ export function shardArg(argv, tool) {
 }
 
 export const takeShard = (rows, { shard, of }) => rows.filter((_, k) => k % of === shard - 1);
+
+export const goldenSlug = (s) => s.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();

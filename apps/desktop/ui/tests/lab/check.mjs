@@ -11,7 +11,7 @@ import { scanV7 } from './static-v7.mjs';
 import { V7_TARGETS, ACCENT_PAIRS, ACCENTS } from './v7.mjs';
 import { writeReport } from './report.mjs';
 import { sameComponent } from './same-component.mjs';
-import { shardArg, takeShard } from './shard.mjs';
+import { shardArg, takeShard, goldenSlug as slug } from './shard.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -85,7 +85,6 @@ function serve() {
 const findings = new Map();   // key -> finding (with every place it showed)
 const overlapCost = { n: 0, sum: 0, max: 0 };   // geometry.overlap's time per state drawn (ms), printed at the end
 let crops = 0;
-const slug = (s) => s.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
 function record(row, f, where) {
   const key = row.story + '|' + row.state + '|' + f.key;
   let x = findings.get(key);

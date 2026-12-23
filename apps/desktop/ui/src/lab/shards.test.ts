@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { manifest } from './registry';
-import { parseShard, takeShard } from '../../tests/lab/shard.mjs';
+import { goldenSlug, parseShard, takeShard } from '../../tests/lab/shard.mjs';
 import { mergeGoldens, mergeReports, mergeRuns, type ShardRun } from '../../tests/lab/merge.mjs';
 import { sameComponent, type Drawn, type Finding } from '../../tests/lab/same-component.mjs';
 
@@ -20,6 +20,11 @@ const run = (shard: number, of: number, all: Drawn[], over: Partial<ShardRun> = 
 const save = (r: ShardRun): void => { const d = join(dir, 'in', 'lab-shard-report-' + r.shard); mkdirSync(join(d, 'crops'), { recursive: true }); writeFileSync(join(d, 'crops', '1.png'), String(r.shard)); writeFileSync(join(d, 'shard.json'), JSON.stringify(r)); };
 
 describe('the split', () => {
+  it('gives every state of a story a golden name of its own', () => {
+    const names = manifest().map((r) => r.story + ' ' + goldenSlug(r.state));
+    const twice = names.filter((n, i) => names.indexOf(n) !== i);
+    expect(twice).toEqual([]);
+  });
   it('puts every state of the real manifest in exactly one shard, evenly, for 1 to 8 shards', () => {
     const keys = manifest().map((r) => r.story + '|' + r.state);
     expect(keys.length).toBeGreaterThan(100);
