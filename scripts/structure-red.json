@@ -13,7 +13,7 @@
     "apps/desktop/src-tauri/src/cli/groups/tests.rs": 679,
     "apps/desktop/src-tauri/src/cli/team.rs": 605,
     "apps/desktop/src-tauri/src/cli/team_live.rs": 816,
-    "apps/desktop/src-tauri/src/commands.rs": 2813,
+    "apps/desktop/src-tauri/src/commands.rs": 2812,
     "apps/desktop/src-tauri/src/connectors/engine.rs": 1138,
     "apps/desktop/src-tauri/src/connectors/plan.rs": 1242,
     "apps/desktop/src-tauri/src/connectors/tests.rs": 1693,
