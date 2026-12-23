@@ -365,7 +365,15 @@ impl HermesOps for CliOps {
     }
 
     async fn start_gateway(&self) -> Result<()> {
-        self.sup.ensure_if_needed(&self.home).await
+        self.sup.ensure_if_needed(&self.home).await?;
+        let (sup, home) = (self.sup.clone(), self.home.clone());
+        tokio::spawn(async move {
+            let path = "/api/config?include_defaults=false";
+            if let Err(e) = sup.rest(&home, path, None).await {
+                tracing::debug!(error = %e, "the engine's HTTP side was not warmed");
+            }
+        });
+        Ok(())
     }
 
     async fn working(&self) -> Result<u32> {
