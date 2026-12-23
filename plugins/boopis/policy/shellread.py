@@ -4,8 +4,9 @@ import re
 from collections.abc import Generator, Iterator, Sequence
 from dataclasses import dataclass, field
 
+from .patterns import BRACES, CLOSE, COMMA, DOLLAR, HOLE, LIVE, ONE, OPEN, PLAIN, STAR, fill, is_live
+
 SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
-HOLE = "_"
 MAX_DEPTH = 16
 MAX_CHOICES = 256
 MAX_SUM = 1000
@@ -17,15 +18,14 @@ _DOC_STOP = re.compile(r"[ \t\n;&|<>]")
 _DOC_QUOTED = re.compile(r"\$'((?:[^'\\\n]|\\.)*)'|\$?'([^'\n]*)'|\$?\"((?:[^\"\\\n]|\\.)*)\"|\\([^\n])")
 _REDIRECT = re.compile(r"&>>?|<<<|<>|[<>]&|>[>|]?|<")
 _DESCRIPTOR = re.compile(r"\d+-?")
+_EXTENDED = (STAR, ONE, "+", "@", "!")
 _KEYWORDS = frozenset(("then", "do", "else", "elif", "if", "while", "until", "!", "time", "command", "builtin", "exec"))
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\+?=")
 _DASH_C = re.compile(r"-[A-Za-z]*c[A-Za-z]*")
 _ANSI = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.DOTALL)
 _ANSI_ESCAPE = re.compile(r"\\(?:([0-7]{1,3})|(x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{1,4}|U[0-9A-Fa-f]{1,8})|(.))", re.DOTALL)
 _ANSI_LETTERS = {"a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
-_OPEN, _COMMA, _CLOSE = "\ue000", "\ue001", "\ue002"
-_BRACES = str.maketrans({"{": _OPEN, ",": _COMMA, "}": _CLOSE})
-_PLAIN = str.maketrans({_OPEN: "{", _COMMA: ",", _CLOSE: "}"})
+_MARKS = BRACES | LIVE | {ord("$"): DOLLAR}
 
 
 class Unreadable(Exception):
@@ -78,7 +78,7 @@ def plain(text: str) -> list[SimpleCommand] | None:
     except _NotPlain:
         return None
     return [
-        SimpleCommand(tuple(w.translate(_PLAIN) for w in c.words), c.writes)
+        SimpleCommand(tuple(w.translate(PLAIN) for w in c.words), c.writes)
         for c in found.commands
         if c.words or c.writes
     ]
@@ -161,7 +161,7 @@ class _Reader:
         text, n = self.text, len(self.text)
         while self.i < n:
             if run := _ORDINARY.match(text, self.i):
-                self.add(run.group())
+                self.add(run.group().translate(LIVE))
                 self.i = run.end()
                 continue
             c = text[self.i]
@@ -217,6 +217,10 @@ class _Reader:
             self.i += 1
             if not self.nested:
                 self.end_command()
+        elif self.word is not None and self.word != ["!"] and self.word[-1][-1:] in _EXTENDED:
+            self.word[-1] = self.word[-1][:-1]
+            self.now.inside.append(self.below(self.i + 1))
+            self.add(HOLE)
         elif self.word is not None or not self.group_of_sums():
             self.end_word()
             self.now.inside.append(self.below(self.i + 1))
@@ -224,7 +228,7 @@ class _Reader:
     def plain(self, c: str) -> None:
         end = next((o for o in _ENDS if self.text.startswith(o, self.i)), None)
         if end is None:
-            self.add(c.translate(_BRACES))
+            self.add(c.translate(_MARKS))
             self.i += 1
             return
         self.end_command()
@@ -312,7 +316,7 @@ class _Reader:
                 self.add(text[self.i + 1 : self.i + 2])
                 self.i += 2
             else:
-                self.add(c)
+                self.add(c.replace("$", DOLLAR))
                 self.i += 1
         if self.i >= n:
             self.not_plain()
@@ -414,21 +418,31 @@ def runs_a_shell(words: Sequence[str]) -> bool:
 def scripts(words: Sequence[str]) -> Generator[str]:
     for i, word in enumerate(words):
         if _name(word) == "eval":
-            yield " ".join(words[i + 1 :])
+            yield " ".join(words[i + 1 :]).replace(DOLLAR, "$")
             return
         if _name(word) in SHELLS:
             for k in range(i + 1, len(words) - 1):
                 if _DASH_C.fullmatch(words[k]):
-                    yield next((w for w in words[k + 1 :] if not w.startswith("-")), "")
+                    yield next((w for w in words[k + 1 :] if not w.startswith("-")), "").replace(DOLLAR, "$")
                     return
 
 
 def choices(word: str) -> list[str]:
-    if _OPEN in word and _COMMA in word:
-        if word.count(_COMMA) > MAX_CHOICES or word.count(_OPEN) > MAX_CHOICES:
+    return [w.translate(PLAIN) for w in _choices(word)]
+
+
+def patterns(word: str) -> list[str]:
+    if not is_live(word):
+        return []
+    return [w for text in fill(word) for choice in _choices(text) for w in fill(choice)]
+
+
+def _choices(word: str) -> list[str]:
+    if OPEN in word and COMMA in word:
+        if word.count(COMMA) > MAX_CHOICES or word.count(OPEN) > MAX_CHOICES:
             raise TooManyChoices
-        return [w.translate(_PLAIN) for w in _expand(word)]
-    return [word.translate(_PLAIN)]
+        return _expand(word)
+    return [word]
 
 
 def _expand(word: str) -> list[str]:
@@ -447,14 +461,14 @@ def _expand(word: str) -> list[str]:
 
 
 def _brace_parts(word: str) -> tuple[str, list[str], str] | None:
-    for start in (i for i, c in enumerate(word) if c == _OPEN):
+    for start in (i for i, c in enumerate(word) if c == OPEN):
         depth, cuts = 0, [start]
         for i in range(start, len(word)):
-            if word[i] == _OPEN:
+            if word[i] == OPEN:
                 depth += 1
-            elif word[i] == _COMMA and depth == 1:
+            elif word[i] == COMMA and depth == 1:
                 cuts.append(i)
-            elif word[i] == _CLOSE:
+            elif word[i] == CLOSE:
                 depth -= 1
                 if depth == 0 and len(cuts) > 1:
                     ends = [*cuts[1:], i]

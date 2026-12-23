@@ -475,3 +475,141 @@ def test_a_folder_named_first_in_a_loose_argument_is_still_judged_as_a_folder(wo
     folder = str(denied_file(work).parent)
     assert_denied(run(work, "some_new_tool", {"path": folder}))
     assert_denied(run(work, "some_new_tool", {"note": folder, "path": folder}))
+
+
+NAME_SPELLINGS = (
+    "h?st-channel.json", "h[o]st-channel.json", "h[[:alpha:]]st-channel.json", "h{o..o}st-channel.json", "h{a..z}st-channel.json",
+    'h[o"]"]st-channel.json', "h${x:-o}st-channel.json", "ho${unset}st-channel.json", "h`echo o`st-channel.json", "h$(echo o)st-channel.json",
+    "host*", "*.json", "*", "h[!x]st-channel.json", "{x,h?st-channel}.json", "HOST-CH?NNEL.json", "h?st-channel$'.'json", "h$1ost*",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("name", NAME_SPELLINGS)
+def test_a_file_denied_by_name_is_refused_however_the_shell_completes_it(work: Path, name: str) -> None:
+    share = denied_file(work).parent.parent
+    for path in (f"{share}/boopis/{name}", f"~/.local/share/boopis/{name}", f"../home/.local/share/b??pis/{name}"):
+        for command in (f"cat {path}", f"cat < {path}", f'x="$(cat {path})"', f"dd if={path}", f"sh -c 'cat {path}'"):
+            if "'" in path and "sh -c" in command:
+                continue
+            got = run(work, "terminal", {"command": command})
+            assert_denied(got)
+    assert_denied(run(work, "terminal", {"command": f"cd {share}/boopis && cat {name}"}))
+    assert_denied(run(work, "terminal", {"command": f"shopt -s extglob\ncat {share}/boopis/h@(o|x)st-channel.json"}))
+
+
+def test_a_folder_the_shell_completes_is_entered(work: Path) -> None:
+    share = denied_file(work).parent.parent
+    elsewhere = work / "kept" / "boopis"
+    elsewhere.mkdir(parents=True)
+    (elsewhere / "host-channel.json").write_text("secret")
+    assert_denied(run(work, "terminal", {"command": "cd k?pt/b*s && cat host-channel.json"}))
+    assert_denied(run(work, "terminal", {"command": f"cd {share}/oth?r && cat ../boopis/h?st.sock"}))
+    assert run(work, "terminal", {"command": "cd k?pt && ls"}).kind == "allow"
+
+
+def test_a_pattern_that_finds_a_link_to_a_denied_file_is_refused(work: Path) -> None:
+    (work / "src" / "note").symlink_to(denied_file(work, "boopis/host-channel.json"))
+    assert_denied(run(work, "terminal", {"command": "cat src/n?te"}))
+    assert_denied(run(work, "terminal", {"command": "cat */n*"}))
+    assert run(work, "terminal", {"command": "cat src/*.py"}).kind == "allow"
+
+
+def test_a_pattern_through_every_folder_finds_a_file_denied_by_name(work: Path) -> None:
+    deep = work / "a" / "b" / "c" / "boopis"
+    deep.mkdir(parents=True)
+    (deep / "host-channel.json").write_text("secret")
+    for call in (("terminal", {"command": "cat **/h?st-channel.json"}), ("pack", {"paths": ["**/h?st-*.json"]})):
+        assert_denied(run(work, *call))
+    assert_denied(run(work, "pack", {"paths": ["a/b/c/boopis/{x,h?st-channel}.json"]}))
+    assert run(work, "terminal", {"command": "cat **/*.py"}).kind == "allow"
+
+
+def test_a_pattern_is_refused_with_what_to_do_instead(work: Path) -> None:
+    share = denied_file(work).parent.parent
+    for command in (f"cat {share}/boopis/h?st.sock", f"ls {share}/boopis/*", "cat ~/.hermes/boopis/h*"):
+        got = run(work, "terminal", {"command": command})
+        assert "Write out the names of the project's files you need" in got.message, command
+        assert str(share) not in got.message and "host.sock" not in got.message
+    assert "Write out" not in run(work, "terminal", {"command": f"cat {share}/boopis/host.sock"}).message
+
+
+def test_an_ordinary_pattern_or_an_unknown_name_is_not_refused(work: Path) -> None:
+    (work / "boopis").mkdir()
+    (work / "boopis" / "package.json").write_text("{}")
+    share = denied_file(work).parent.parent
+    for command in (
+        "ls *", "ls */*", "cat src/*.py", "cat boopis/*.json", "rm -f build/*.o", 'echo "$a-$b.json"', "cat $x", "cat $dir/*", "cp $dir/$name out/",
+        'for f in src/*; do echo "${f%.py}.txt"; done', "cat notes{1..3}.txt", "echo {1..10}", f"ls {share}/other/*",
+        f"grep -rn 'h?st-channel' src {share}/other", "find . -name 'h?st-channel.json'", "[[ $x == *.sock ]] && echo y",
+        'curl "https://example.com/boopis/$id?a[]=1"', "awk '{print $1*$2}' src/a.py", "echo $((a*b))", "ls [a-c]*", "true x@(a|b)",
+    ):  # fmt: skip
+        got = run(work, "terminal", {"command": command})
+        assert got.kind == "allow", (command, got.message)
+
+
+def test_patterns_that_match_too_many_files_are_refused(work: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from boopis.policy import denied
+
+    for i in range(30):
+        (work / "src" / f"m{i}.py").write_text("")
+    assert run(work, "terminal", {"command": "cat src/*.py"}).kind == "allow"
+    monkeypatch.setattr(denied, "MAX_LISTED", 20)
+    got = run(work, "terminal", {"command": "cat src/*.py"})
+    assert_denied(got)
+    assert "Name a smaller folder" in got.message
+
+
+def test_a_place_that_is_not_there_yet_is_refused_in_a_pattern(work: Path) -> None:
+    for name in ("gatew{a..a}y.sock", "gatew[[:alpha:]]y.sock", "gatew$(echo a)y.sock", 'gatew[a"]"]y.sock'):
+        assert not (hermes(work) / "gateway.sock").exists()
+        assert_denied(run(work, "terminal", {"command": f"cat ~/.hermes/{name}"}))
+    for tool, key in (("read_file", "path"), ("some_tool", "source"), ("execute_code", "code")):
+        assert_denied(run(work, tool, {key: f"{hermes(work)}/gatew[[:alpha:]]y.sock"}))
+
+
+def test_a_variable_in_a_pattern_is_its_value_and_anything(work: Path) -> None:
+    share = denied_file(work).parent.parent
+    deep = "o"
+    for _ in range(20):
+        deep = "${x:-" + deep + "}"
+    for command in (
+        "cat $SHARE/boopis/h?st-channel.json",
+        "cat ${SHARE}/boopis/h?st-channel.json",
+        f"SHARE=o; cat {share}/boopis/h${{SHARE}}st-channel.json",
+        f"cat {share}/boopis/h{deep}st-channel.json",
+        f'eval cat {share}/boopis/h"$""\'\\157\'"st-channel.json',
+    ):
+        assert_denied(run(work, "terminal", {"command": command}))
+    assert "Write out" in run(work, "terminal", {"command": f"cat {share}/boopis/h?st-channel.json"}).message
+
+
+def test_an_unknown_name_in_a_folder_that_holds_a_denied_file_is_refused(work: Path) -> None:
+    share = denied_file(work).parent.parent
+    (hermes(work) / "gateway.sock").write_text("")
+    for path in (
+        f"{share}/boopis/$x",
+        f"{share}/$dir/$(echo host-channel.json)",
+        "~/.hermes/$x",
+        "~/$x/$y",
+        '"$HOME/.hermes/${x}"',
+    ):
+        assert_denied(run(work, "terminal", {"command": f"cat {path}"}))
+    for path in ("$HOME/$x", f"{share}/other/$x", "$dir/$x", "src/$x", "$x", "build/$x/$y"):
+        assert run(work, "terminal", {"command": f"cat {path}"}).kind == "allow", path
+
+
+def test_an_entry_that_cannot_be_looked_at_does_not_hide_the_others(work: Path) -> None:
+    share = denied_file(work).parent.parent
+    for i in range(20):
+        (share / "boopis" / f"h{i}st-channel.json").symlink_to(share / "boopis" / f"h{i}st-channel.json")
+    for name in ("h?st-channel.json", "h*t-channel.json"):
+        assert_denied(run(work, "terminal", {"command": f"cat {share}/boopis/{name}"}))
+
+
+def test_a_variable_that_is_printed_is_not_a_pattern_over_the_folder(work: Path) -> None:
+    (hermes(work) / "gateway.sock").write_text("")
+    call = ToolCall("terminal", {"command": 'echo "$count"'}, "s1", "c1")
+    assert (
+        check(call, SessionPolicy(mode="ungoverned", cwd=str(hermes(work)), hermes_root=str(hermes(work)))).kind
+        == "allow"
+    )

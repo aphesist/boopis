@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 import time
@@ -12,6 +13,7 @@ KIB, MIB = 1 << 10, 1 << 20
 SECONDS = {95 * KIB: 3.0, MIB: 3.0, 16 * MIB: 10.0}
 RUN = """
 import json, os, sys, time
+from boopis.bots.rules import from_record
 from boopis.policy import SessionPolicy, ToolCall, check
 from boopis.policy.denied import CHECK_SECONDS
 home, work, key, unit, size, close = sys.argv[1:7]
@@ -20,12 +22,41 @@ text = (unit * (size // len(unit) + 1))[:size] + close
 tool = {"path": "read_file", "command": "terminal"}.get(key, "some_tool")
 args = {key: text.split("\\0")} if key == "paths" else {key: text}
 began = time.monotonic()
-kind = check(ToolCall(tool, args), SessionPolicy(mode="ungoverned", cwd=work, hermes_home=home, hermes_root=home)).kind
+bot = from_record("kai", {"approvals": {}}, None) if key == "command" else None
+session = SessionPolicy(mode="ungoverned", cwd=work, hermes_home=home, hermes_root=home, bot=bot)
+kind = check(ToolCall(tool, args), session).kind
 print(json.dumps([kind, time.monotonic() - began]))
 """
-PATHS = ("a/", "/*", "./", "/tmp/..", "[", "/[", "[a]/", "$x/", "$HOME/", "~/", "round/", "**/", "/*a?", "\\", "{a,b}/")
+PATHS = (
+    "a/",
+    "/*",
+    "./",
+    "/tmp/..",
+    "[",
+    "/[",
+    "[a]/",
+    "$x/",
+    "$HOME/",
+    "~/",
+    "round/",
+    "**/",
+    "/*a?",
+    "\\",
+    "{a,b}/",
+    "[[:",
+    "[[:a:]",
+    "{a..b}",
+    "*a",
+    "a?/",
+    "/*/*k",
+    "**/a?",
+    "$x",
+    "${x:-",
+)
 COMMANDS = (
     "$(('(('))", "$((", "$((1+(2)", "((",     "$(", "`", "'", '"', "\\", "[", "[a]", "{a,b}", "{", "{a,", "<<A ", "<<'", "(", ")", "$HOME/",
+    "/*/*/*/* ", "/**/*k ", "**/", "[[:", "[[:a:]", "$x", "${x:-", "${x:-a}", "$x*", "{a..", "{a..b}", "x@(", "?", "a?/", "*a", "/*/../", "[a-z]*",
+    "cd */; ", "$HOME/*/", "/proc/*/*/* ", "h?st$i ", "git \\\n", "xargs -n1 git;", "if git;",
     "/* ", "a/ ", "eval ", "sh -c ", "$'", "a/b ", "((", "$(a) ", "/*", "/**", "/[]a]", "a/", "round/",
 )  # fmt: skip
 
@@ -83,6 +114,20 @@ def test_a_word_that_comes_back_at_every_depth_is_judged_once(monkeypatch: pytes
         ToolCall("terminal", {"command": "eval " * 10 + "ls src"}), SessionPolicy(mode="ungoverned", cwd=str(tmp_path))
     )
     assert sorted(asked) == ["eval", "ls", "src"]
+
+
+def test_a_pattern_over_many_files_does_not_hold_the_check_up(place: tuple[Path, Path]) -> None:
+    many = place[1] / "many"
+    for i in range(40):
+        (many / f"d{i}").mkdir(parents=True)
+        for j in range(500):
+            (many / f"d{i}" / f"{'a' * 60}{j}").touch()
+    try:
+        for word in ("many/*/*", "**/*a*a*a*a*a*b", "many/*/" + "*a" * 200, "many/*/[a-z]*"):
+            kind, seconds = took(place, "command", f"cat {word} ", 95 * KIB)
+            assert seconds <= SECONDS[95 * KIB], (word, kind, seconds)
+    finally:
+        shutil.rmtree(many)
 
 
 def test_no_command_holds_the_check_up(place: tuple[Path, Path]) -> None:

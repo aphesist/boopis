@@ -9,7 +9,7 @@ from typing import Any
 from urllib.parse import unquote
 
 from ..util.globs import compile_glob
-from . import shellread
+from . import patterns, shellread
 from .data import Defaults
 from .rules import ResolvedPath, path_spec_matches, paths_of, resolve_path
 from .types import Decision, SessionPolicy, ToolCall, block
@@ -24,6 +24,11 @@ _MESSAGE = (
     "engine's control socket or the journal key). Nothing was read. Do not retry it another way; work on the project's "
     "files instead."
 )
+_BY_PATTERN = (
+    "Blocked: a pattern in this call, or a name that the shell completes, can stand for a path that the agent is never "
+    "allowed to read (boopis's own host channel, the engine's control socket or the journal key). Nothing was read. "
+    "Write out the names of the project's files you need, without *, ?, [ ], { } or $."
+)
 _UNCHECKED = (
     "Blocked: {what}, so boopis cannot tell whether it reads a path that the agent is never allowed to read. Nothing "
     "ran. {instead}"
@@ -36,6 +41,7 @@ _DEEP_VALUE = ("this call's arguments are nested too deeply to check", "Send the
 _DEEP_SCRIPT = ("this command has too many commands inside each other to check", "Run them one after the other.")
 _UNCLEAR = ("it is not clear where a part of this command ends", "Write it more simply.")
 _MANY_CHOICES = ("this command names too many files at once to check", "Name fewer files.")
+_MANY_FILES = ("the patterns in this call can match too many files to check", "Name a smaller folder.")
 _LONG_PATH = ("one of this call's paths is longer than a path can be", "Send the file's own path.")
 _SLOW = ("this call takes too long to check", "Split it into smaller calls.")
 _NUL_VALUE = ("one of this call's arguments has a NUL character in a path", "Send the path without it.")
@@ -48,7 +54,8 @@ _MAX_DEPTH = 64
 _PATH_MAX = 4096
 _PATTERN_MAX = 2 * _PATH_MAX
 CHECK_SECONDS = 5.0
-_GROUP = re.compile(r"\[.[^\]]*\]", re.DOTALL)
+MAX_LISTED = 100_000
+_GROUP = re.compile(r"\[(?:\[[:.=][^\]]{0,16}\]|.)(?:\[[:.=][^\]]{0,16}\]|[^\]])*\]", re.DOTALL)
 _JOURNAL_KEY = ("boopis", "journals", ".hx-journal-key")
 _RENDEZVOUS = ("boopis", "host-channel.json")
 _CLIENT_ENDPOINT = "client-endpoint"
@@ -110,7 +117,9 @@ def _pointer_target(pointer: str) -> list[str]:
 def denied_read(call: ToolCall, defaults: Defaults, session: SessionPolicy) -> Decision | None:
     scan = PathScan((*defaults.denied_read_defaults, *session.denied_read), session, defaults)
     try:
-        return block(_MESSAGE, _REASON, RULE) if scan.call(call) else None
+        if not scan.call(call):
+            return None
+        return block(_BY_PATTERN if scan.by_pattern else _MESSAGE, _REASON, RULE)
     except Unchecked as exc:
         what, instead = exc.why
         return block(_UNCHECKED.format(what=what, instead=instead), _REASON, RULE)
@@ -124,6 +133,10 @@ class PathScan:
         self._defaults = defaults
         self._seen: set[tuple[str, str, bool, bool]] = set()
         self._places: tuple[str, ...] | None = None
+        self._real_root = os.path.realpath(session.cwd) if session.cwd else ""
+        self._listed = 0
+        self._folders: dict[tuple[str, str], str] = {}
+        self.by_pattern = False
         self._until = time.monotonic() + CHECK_SECONDS
 
     def _locations(self) -> tuple[str, ...]:
@@ -139,7 +152,9 @@ class PathScan:
             return True
         if call.tool in d.path_arguments:
             for raw in paths_of(call, d) or ():
-                if self._named(raw):
+                if self._named(raw) or self._pattern(
+                    raw.translate(patterns.LIVE | patterns.BRACES), self._root, tool=True
+                ):
                     return True
         return self._value(call.args, "", 0)
 
@@ -174,6 +189,59 @@ class PathScan:
             raise Unchecked(_LONG_PATH)
         return self._path(text, folder=True)
 
+    def _tick(self) -> None:
+        self._listed += 1
+        if self._listed > MAX_LISTED:
+            raise Unchecked(_MANY_FILES)
+        if self._listed % 256 == 0 and time.monotonic() > self._until:
+            raise Unchecked(_SLOW)
+
+    def _pattern(self, word: str, base: str, *, tool: bool = False) -> bool:
+        try:
+            found = any(self._stands_for_it(p, base, tool=tool) for p in dict.fromkeys(shellread.patterns(word)))
+        except shellread.TooManyChoices as exc:
+            raise Unchecked(_MANY_CHOICES) from exc
+        self.by_pattern |= found
+        return found
+
+    def _stands_for_it(self, pattern: str, base: str, *, tool: bool) -> bool:
+        split = self._split(pattern, base)
+        if split is None:
+            return False
+        folder, wanted = split
+        if self._covers(folder, wanted):
+            return True
+        likely = self._may_be_named(wanted[-1])
+        if tool and not likely:
+            return False
+        deep = likely and wanted[-1].has_a_fixed_sign
+        whole = any(name.unknown for name in wanted)
+        found = patterns.expand(folder, wanted, self._tick, deep=deep)
+        return any(self._hit(path) or (not whole and self._ancestor(path)) for path in found)
+
+    def _split(self, pattern: str, base: str) -> tuple[str, list[patterns.Name]] | None:
+        names = patterns.names(os.path.expanduser(pattern))
+        first = next((i for i, name in enumerate(names) if name.wild), None)
+        if first is None:
+            return None
+        head = "/".join(n.text for n in names[:first])
+        if len(head) > _PATH_MAX and len(os.path.normpath(head)) > _PATH_MAX:
+            return None
+        folder = "/" if first and not head else resolve_path(head or ".", base).absolute
+        return folder, [n for n in names[first:] if n.text not in ("", ".")]
+
+    def _covers(self, folder: str, wanted: Sequence[patterns.Name]) -> bool:
+        start = folder.lower().rstrip("/") + "/"
+        return not any(name.unknown for name in wanted) and any(
+            patterns.covers(wanted, place[len(start) :].split("/"))
+            for place in self._locations()
+            if place.startswith(start)
+        )
+
+    def _may_be_named(self, name: patterns.Name) -> bool:
+        ends = {glob.rstrip("/").rsplit("/", 1)[-1] for glob in self._globs} - {"**"}
+        return any(_GLOB_CHARS.search(end) or name.matches(end) for end in ends)
+
     def _path(self, raw: str, *, folder: bool, base: str = "", only_existing: bool = False) -> bool:
         if time.monotonic() > self._until:
             raise Unchecked(_SLOW)
@@ -198,6 +266,7 @@ class PathScan:
         text = os.path.expanduser(text)
         pattern = _GLOB_CHARS.search(text) and (not loose or self._may_match_a_place(text))
         if pattern and self._glob(text, root, folder=folder):
+            self.by_pattern = True
             return True
         if loose or len(text) > _PATH_MAX:
             return any(self._hit(r) or (folder and self._ancestor(r)) for r in self._existing(text, root))
@@ -234,10 +303,13 @@ class PathScan:
         if not places:
             return False
         selected = compile_glob(_ESCAPE.sub(r"[\1]", base.rstrip("/")) + "/" + tail, True)
-        return any(selected.match(place.lstrip("/")) for place in places)
+        if any(selected.match(place.lstrip("/")) for place in places):
+            return True
+        split = self._split(text.translate(patterns.LIVE), root)
+        return split is not None and self._covers(*split)
 
     def _hit(self, real: str) -> bool:
-        rel = _relative(real, self._root)
+        rel = _relative(real, self._real_root)
         path = ResolvedPath(real.replace(os.sep, "/"), rel)
         return any(path_spec_matches(glob, path, self._root, ignore_case=True) for glob in self._globs)
 
@@ -272,6 +344,9 @@ class PathScan:
                     for piece in dict.fromkeys((choice, choice.partition("=")[2])):
                         if piece and self._path(piece, folder=True, base=base):
                             return True
+                for piece in dict.fromkeys((word, word.partition("=")[2])):
+                    if self._pattern(piece, base):
+                        return True
         except (shellread.TooDeep, RecursionError) as exc:
             raise Unchecked(_DEEP_SCRIPT) from exc
         except shellread.Unclear as exc:
@@ -279,6 +354,19 @@ class PathScan:
         except shellread.TooManyChoices as exc:
             raise Unchecked(_MANY_CHOICES) from exc
         return False
+
+    def _entered(self, named: str, cwd: str) -> str:
+        text = os.path.expandvars(os.path.expanduser(named.translate(patterns.PLAIN)))
+        target = resolve_path(text, cwd).absolute
+        if os.path.isdir(target):
+            return target
+        for pattern in shellread.patterns(named):
+            split = self._split(pattern, cwd)
+            found = sorted(patterns.expand(*split, self._tick, deep=False)) if split else ()
+            for path in found:
+                if os.path.isdir(path):
+                    return path
+        return cwd
 
     def _words(self, reading: shellread.Reading, cwd: str, depth: int) -> Generator[tuple[str, str], None, str]:
         start = cwd
@@ -292,9 +380,10 @@ class PathScan:
             words = shellread.bare(command.words)
             if words and words[0] in ("cd", "pushd"):
                 named = next((w for w in words[1:] if not w.startswith("-")), "~")
-                target = resolve_path(os.path.expandvars(os.path.expanduser(named)), cwd).absolute
-                if os.path.isdir(target):
-                    cwd = target
+                key = (named, cwd)
+                if key not in self._folders:
+                    self._folders[key] = self._entered(named, cwd)
+                cwd = self._folders[key]
         if any(shellread.runs_a_shell(c.words) for c in reading.commands):
             for body in reading.heredocs:
                 yield from self._words(shellread.read(body, depth + 1), start, depth + 1)
@@ -305,10 +394,12 @@ def _pathlike(text: str) -> bool:
     return "/" in text or text.startswith(("~", "$", "."))
 
 
-def _relative(real: str, root: str) -> str | None:
-    real_root = os.path.realpath(root) if root else ""
+def _relative(real: str, real_root: str) -> str | None:
     if not real_root:
         return None
+    if os.sep == "/":
+        inside = real_root.rstrip("/") + "/"
+        return "." if real == real_root else real[len(inside) :] if real.startswith(inside) else None
     try:
         candidate = os.path.relpath(real, real_root)
     except ValueError:

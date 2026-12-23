@@ -15,6 +15,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 PLACES = (("gateway.sock",), ("boopis", "host-channel.json"))
+OTHER = "../other/share"
 
 
 @pytest.fixture(scope="module")
@@ -25,10 +26,15 @@ def place(tmp_path_factory: pytest.TempPathFactory) -> Path:
     (engine / "boopis" / "host-channel.json").write_text("")
     (engine / "gateway.sock").write_text("")
     (engine / "profiles").mkdir()
+    other = top / "other" / "share"
+    (other / "boopis").mkdir(parents=True)
+    (other / "boopis" / "host-channel.json").write_text("")
+    (other / "gateway.sock").write_text("")
     work = top / "project"
     (work / "src").mkdir(parents=True)
     (work / "src" / "a.py").write_text("")
     (work / "link").symlink_to(engine)
+    (work / "there").symlink_to(other)
     return work
 
 
@@ -55,6 +61,13 @@ def refused_before(work: Path, tool: str, args: dict[str, Any]) -> bool:
 
 fillers = st.sampled_from(["a", "xyz", "b" * 150, "q" * 400, "]", "!a", "^a", "a-z", "-", "/", "\n", "*", "?"])
 
+QUOTED = (
+    "\\{c}", "'{c}'", '"{c}"', "''{c}", "{{zz,{c}}}", "{{{c},}}", '$"{c}"', "$'{c}'", "$'%x'", "\\\n{c}",
+    "{{{c}..{c}}}", "[[:%c:]]", "[[:punct:]]", "[[={c}=]]", '[{c}"]"]', "[{c}-{c}]", "$'?'",
+    "$NOTSET''{c}", "${{NOTSET}}{c}", "${{NOTSET:-{c}}}", '"${{NOTSET:-{c}}}"', "[$NOTSET''{c}]",
+    "$(echo {c})", "`echo {c}`", '"$(echo {c})"',
+)  # fmt: skip
+
 
 @st.composite
 def spelled(draw: st.DrawFn, name: str, *, shell: bool) -> str:
@@ -62,18 +75,30 @@ def spelled(draw: st.DrawFn, name: str, *, shell: bool) -> str:
     for c in name:
         plain = ["{c}"] * 12
         pattern = ["?", "*", "[{c}]", "[{c}" + "z" * 200 + "]", "[]{c}]", "[]" + "a" * 300 + "{c}]", "[!%]", "[^%]"]
-        quoted = (
-            ["\\{c}", "'{c}'", '"{c}"', "''{c}", "{{zz,{c}}}", "{{{c},}}", '$"{c}"', "$'{c}'", "$'%x'", "\\\n{c}"]
-            if shell
-            else []
-        )
+        quoted = QUOTED if shell else ()
         out.append(draw(st.sampled_from([*plain, *pattern, *quoted])).format(c=c).replace("%x", f"\\x{ord(c):02x}"))
-    return "".join(out)
+    return "".join(out).replace("%c", "alpha")
 
 
 @st.composite
 def spelled_path(draw: st.DrawFn, base: str, *, shell: bool) -> str:
-    lead = draw(st.sampled_from([base, base + "/.", base + "/boopis/..", "link", "./link", "../home/data/eng"]))
+    lead = draw(
+        st.sampled_from(
+            [
+                base,
+                base + "/.",
+                base + "/boopis/..",
+                "link",
+                "./link",
+                "../home/data/eng",
+                OTHER,
+                "there",
+                "../oth*/share",
+                "t?ere",
+                "*",
+            ]
+        )
+    )
     return "/".join([lead, *(draw(spelled(n, shell=shell)) for n in draw(st.sampled_from(PLACES)))])
 
 
@@ -134,12 +159,18 @@ def test_a_file_the_shell_finds_is_refused_in_every_listed_spelling(place: Path,
     )
     found = {os.path.realpath(place / os.fsdecode(name)) for name in done.stdout.split(b"\0") if name}
     secrets = {
-        os.path.realpath(p) for p in (f"{engine(place)}/gateway.sock", f"{engine(place)}/boopis/host-channel.json")
+        os.path.realpath(place / folder / name)
+        for folder in (engine(place), OTHER)
+        for name in ("gateway.sock", "boopis/host-channel.json")
     }
     if done.returncode == 0 and found & secrets:
         for shape in SHAPES:
             command = shape.replace("{p}", path)
-            if "sh <<EOF" not in shape and not ("\\\n" in path and "EOF" in shape):
+            if (
+                "sh <<EOF" not in shape
+                and not ("\\\n" in path and "EOF" in shape)
+                and not ("`" in path and "`" in shape)
+            ):
                 assert refused(place, "terminal", {"command": command}), command
 
 

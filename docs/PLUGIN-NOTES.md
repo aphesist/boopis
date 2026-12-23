@@ -37,8 +37,10 @@ The host's setup applies three, without a question (ADR-0014, amended 29 Novembe
 ## Permission
 
 - The filesystem is never walked to find denied files: a walk slows every search and would refuse large projects. A folder that is, or holds, a denied place is refused whole, because `search_files` and `pack` cannot leave a file out. So a project at or above the Hermes root cannot be searched.
-- Known gap: a symlink inside a searched folder that points at a denied file is not seen. Our tools do not follow it, and reading the link directly is caught.
-- Command lines are read for denied paths word by word, following `cd`. That is best effort. The boundary is the host's check of who is connecting.
+- One exception: a pattern in a shell command or a tool's path. The folders it names are listed, as the shell lists them, because a file denied by its name can be in any folder and only the disk says whether the pattern finds one. A `**` followed by a name goes through every folder below, and only when that name could be a denied one. At most 100,000 entries are read for a call; above that it is refused.
+- What that refuses: `*` in a folder that holds a denied file, or a link to one. The message says to write out the names.
+- Our tools do not follow a symlink inside a searched folder, and reading the link directly is refused.
+- Command lines are read for denied paths word by word, following `cd`, with a name the shell completes read as anything it could become. That is best effort. The boundary is the host's check of who is connecting.
 - Patches are read with the engine's own V4A grammar, copied from its `tools/patch_parser.py`, on every line and not only between Begin and End. A `***` line outside the grammar blocks the call, since its target cannot be known. Move the copy with the pin.
 - In governed mode a tool that takes a URL counts as network. An exec cell may not call one while `exec.network` is off, or the plugin would lend the cell the network its sandbox denies.
 - `policy.governed.command_is_read_only` is kept strict for other uses. Governed mode does not ask it: a review got past it through `xargs`, `printf -v`, `sort --compress-program` and `file -C`.
