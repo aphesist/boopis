@@ -136,6 +136,13 @@ describe('a relaunch in the middle of the first run', () => {
     root.querySelector<HTMLElement>('[data-first="again"]')?.click();
     expect(h()).toBe(BEATS[0]?.title);
   });
+  it('put off, then started from Settings in a later launch: it plays from its start and does not ask whether to pick it up', async () => {
+    writeLedger({ sessions: 'skipped' });
+    await launch();
+    expect(h()).toBe('Add a folder to start');
+    (await import('./again')).runSessionsAgain('settings');
+    expect(h()).toBe(BEATS[0]?.title);
+  });
   it('Finish later leaves the app plain and unlocked, and the next launch asks nothing: Settings, Getting started has it', async () => {
     await relaunch();
     root.querySelector<HTMLElement>('[data-first="finish"]')?.click();

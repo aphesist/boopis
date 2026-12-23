@@ -68,6 +68,22 @@ describe('scene: Later holds across a relaunch', () => {
   });
 });
 
+describe('scene: a failed build in a later launch', () => {
+  it('the bot it could not finish is not shown as one of the bots', async () => {
+    const base = boardFirstRunBots(false)(createMockProvider()) as DataProvider & { teamPlans: NonNullable<DataProvider['teamPlans']> };
+    const failed: TeamPlan = { ...FIRST_RUN_PLAN, hash: 'p-half', state: 'failed', result: { summary: 'kai could not be made.', made: 0, failed: 1, skipped: 0, warnings: [], done: [{ id: 'a0', name: 'kai', kind: 'create_bot', state: 'failed', target: 'kai', tookMs: 1 }] } };
+    setProvider({ ...base, teamPlans: { ...base.teamPlans, list: () => Promise.resolve([failed]) } });
+    writeLedger({ sessions: 'done', bots: 'todo' }); meetBoopis();
+    botsAt('greet', { past: [{ step: 'team', you: 'Sam', lines: ['Sam it is.'] }] });
+    saveStep('built', { you: 'Hold to build this team', plan: 'p-half' });
+    S.past = [];
+    expect(botHidden({ id: 'kai', name: 'kai' })).toBe(false);
+    await openBots();
+    expect(box().querySelector('[data-ob="team"][data-plan-state="failed"]')).toBeTruthy();
+    expect(botHidden({ id: 'kai', name: 'kai' })).toBe(true);
+  });
+});
+
 describe('scene: the hand-off\'s line', () => {
   it('does not outlive the hand-off: Sessions behind the open Bots is the plain new session', async () => {
     startParts(false); handoffClock.due = true; canvasResume.asked = true; tour.done = true; writeLedger({ sessions: 'ready' });

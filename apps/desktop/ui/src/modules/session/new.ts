@@ -246,7 +246,7 @@ export function mountNew(root: HTMLElement, o: { actions: LaunchActions; /** fal
   composerSlot.addEventListener('ui:steer', (e) => { send(e, true); });   /* ctrl Enter: in the background */
   data().limits?.subscribe(() => { drawNotice(); });
   let was = ledger().sessions;   /* a replay (onboarding/again.ts): the Sessions part from its start, locked, nothing put off */
-  on('hx:onboarding', () => { const now = ledger().sessions; if (now === 'careful' && was !== 'careful') { lockHold.off = false; handoffClock.due = false; tour.beat = 0; tour.done = false; saveBeat(0); syncLock(); } was = now; if (!host.hidden) o.redraw?.(); });
+  on('hx:onboarding', () => { const now = ledger().sessions; if (now === 'careful' && was !== 'careful') { lockHold.off = false; canvasResume.asked = true; count = HANDOFF_SECONDS; handoffClock.due = false; tour.beat = 0; tour.done = false; saveBeat(0); syncLock(); } was = now; if (!host.hidden) o.redraw?.(); });
   return {
     show(v0) {
       last = v0;

@@ -86,7 +86,7 @@ export function mountBotsPart(box: HTMLElement, o: { ask(): void; redraw(): void
   S.back = ((ledger().bots === 'later' && !greeted) || !metBoopis()) && S.step === 'greet' && !laterHere && !S.past.length && !savedPast().length;
   S.later = laterHere && S.step === 'greet';
   laterHere = false;
-  if (restore()) drawn = keyNow();   /* the thread as it stood: shown at once */
+  if (restore()) { drawn = keyNow(); void halfMade(); }   /* the thread as it stood: shown at once */
   const keptAt = S.past.length;
   const done = (): boolean => ledger().bots === 'done';
   let gone = false, seq = 0, opened = false, cur: Said = said();
@@ -378,6 +378,11 @@ function typedHook(fn: (text: string) => boolean): () => void { typed = fn; retu
 /** a bot the failed build half-made is not in the sidebar while the failed plan is on screen (bots/list.ts) */
 export const botHidden = (b: Pick<Bot, 'id' | 'name' | 'unfinished'>): boolean => boopisAwaited(b) || !!b.unfinished || S.unfinished.includes(b.name) || heldBack(b.name);
 const notMade = (p: TeamPlan): string[] => (p.result?.done ?? []).flatMap((d) => (d.kind === 'create_bot' && d.state === 'failed' && d.name ? [d.name] : []));
+async function halfMade(): Promise<void> {
+  const hash = S.step === 'built' ? S.plan : null, list = hash ? await data().teamPlans?.list().catch(() => []) : [];
+  const p = list?.find((x) => x.hash === hash);
+  if (p?.state === 'failed' && S.plan === hash && !S.building) unfinished(notMade(p));
+}
 function unfinished(names: string[]): void { if (names.join() === S.unfinished.join()) return; S.unfinished = names; emit('hx:onboarding', ledger()); }
 /** the boopis bot's chat sends `text`: true when the first run took it as its answer (room.ts sends nothing then) */
 export function botsTyped(id: string, text: string): boolean { return id === 'boopis' && !!typed && typed(text); }
