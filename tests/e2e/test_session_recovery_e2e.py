@@ -111,3 +111,21 @@ def test_a_continued_thread_keeps_its_name_and_its_earlier_part_can_be_read(stac
         assert marker in [s["title"] for s in every]
         rows = gw.result("session.transcript", {"session_id": sid, "order": "oldest", "limit": 500})["rows"]
         assert "one" in [r.get("text") for r in rows if r["role"] == "assistant"]
+
+
+def test_a_continued_thread_is_still_whole_after_the_engine_was_killed(stack: HermesStack, project: Path) -> None:
+    with open_gateway(stack, stack.root / "chain.jsonl") as gw:
+        first, second = create(gw, str(project), "full")["session_id"], create(gw, str(project), "full")["session_id"]
+        turn(gw, first, "@@reply one@@")
+        link = {"session_id": second, "parent_session_id": first, "because": ["Full access"], "rows": []}
+        gw.result("plugin.boopis.continue.arm", link)
+        turn(gw, second, "@@reply two@@")
+        pid = json.loads((stack.home / "gateway.pid").read_text())["pid"]
+        assert pid > 1
+        os.kill(pid, signal.SIGKILL)
+    with open_gateway(stack, stack.root / "chain2.jsonl") as gw:
+        gw.result("session.resume", {"session_id": second})
+        turn(gw, second, "@@reply three@@")
+        chain = gw.result("plugin.boopis.continue.chain", {"session_id": second})["chain"]
+        assert [p["session_id"] for p in chain] == [first, second]
+        assert chain[-1]["because"] == ["Full access"]

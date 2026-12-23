@@ -41,6 +41,11 @@ def _opened(events: Sequence[LedgerEvent]) -> Mapping[str, Any] | None:
     return found[-1]["payload"] if found else None
 
 
+def _continued(events: Sequence[LedgerEvent]) -> Mapping[str, Any] | None:
+    found = [e for e in events if e["type"] == "session.opened" and e["payload"].get("parent_session_id")]
+    return found[-1]["payload"] if found else None
+
+
 def chain_of(rt: Any, session_id: str) -> list[tuple[str, list[LedgerEvent]]]:
     out: list[tuple[str, list[LedgerEvent]]] = []
     seen: set[str] = set()
@@ -49,7 +54,7 @@ def chain_of(rt: Any, session_id: str) -> list[tuple[str, list[LedgerEvent]]]:
         seen.add(sid)
         events = rt.ledger(rt.state(sid)).read() if sid == session_id else _read(rt, sid)
         out.append((sid, events))
-        opened = _opened(events)
+        opened = _continued(events)
         parent = opened.get("parent_session_id") if opened else None
         if parent is None and sid == session_id:
             link = rt.state(sid).continued
@@ -162,7 +167,8 @@ def continue_chain(params: Mapping[str, Any], *, session_id: str | None = None, 
     for part, events in chain_of(rt, sid):
         opened = _opened(events)
         found = [e for e in events if e["type"] == "session.opened"]
-        cont = opened.get("continued") if opened else None
+        link = _continued(events)
+        cont = link.get("continued") if link else None
         chain.append(
             {
                 "session_id": part,
