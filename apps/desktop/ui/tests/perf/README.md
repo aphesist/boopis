@@ -285,7 +285,7 @@ separate a change from the runner's noise; a base build measured beside head in 
 
 Baselines are per runner class: a developer box is not a CI runner.
 - `local` is the box that recorded it, from four runs. Its `webkit-cpu` baseline covers J2 and J8 only. CI's class is
-  `gha-ubuntu-24.04`, recorded on CI: run the workflow by hand with `q4_record`, which runs each engine three times and has the
+  `gha-ubuntu-24.04`, recorded on CI: run the workflow by hand with `q4_record`, which runs each engine twelve times, on separate runners so that one machine's speed does not set the labels, and has the
   `journeys-baseline` job merge them with `--init` into the artefact `q4-baseline-gha-ubuntu-24.04`, for a maintainer to commit.
 - A class with no baseline warns and leaves the candidate in `<dir>/baseline/<class>/`; it fails only above `report`.
 - Fewer than three runs flake: on the box that recorded `local`, three unchanged Chromium runs flipped G1 on six journeys (one

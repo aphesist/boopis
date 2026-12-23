@@ -1,12 +1,4 @@
 name: release
-# Builds the desktop app in release mode on every push to develop and on tags v*. The Linux AppImage is the
-# deliverable (the owner runs Arch); Windows and macOS bundles are non-blocking extras. Builds are unsigned, except the macOS
-# one when the repository has the Apple secrets (Developer ID and notarisation, docs/RELEASING.md "macOS").
-# On a tag, the AppImage, the Arch package and SHA256SUMS become a GitHub release. A release can also be cut from the
-# Actions tab without a clone: run this workflow with `release` set to the version's tag (vX.Y.Z, equal to the app's
-# version); the release job then creates that tag on the commit it built and publishes. With `from_run` set, nothing is
-# built: the smoke jobs run (with this commit's scripts) against the artifacts of an earlier run of this workflow, and
-# `release` publishes exactly those. How to use it: docs/RELEASING.md.
 on:
   push:
     branches: [develop]
@@ -27,28 +19,16 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
 env:
-  # The release this run publishes: the pushed tag, or the tag asked for on a manual run; empty otherwise.
   RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release || '' }}
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  # The toolchain CI builds with (see docs/RELEASING.md). RUSTUP_TOOLCHAIN overrides rust-toolchain.toml's "stable".
   RUSTUP_TOOLCHAIN: "1.97.0"
-  # Updater signing slot (documented in docs/RELEASING.md). Create the repository secrets
-  # TAURI_SIGNING_PRIVATE_KEY (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD) when the updater is turned on; the keys
-  # never live in the repository. Unset, they are empty strings and Tauri ignores them while
-  # `bundle.createUpdaterArtifacts` is off (it is off today).
   TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
   TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-  # The Arch package's artifact (ADR-0025). Named boopis-* because the release job publishes that pattern; a change of
-  # name changes this line and the pattern in `release` together.
   ARCH_ARTIFACT: boopis-arch-x86_64-pkg
 
 jobs:
   reuse:
-    # Only with `from_run`: checks that the earlier run's artifacts may be published from this commit. They must come from a
-    # release.yml run of this repository, be the version this commit's app has, and have been built from a commit that differs
-    # from this one only in files the smoke jobs read or that nothing ships (tests, workflows, docs). Anything else is refused:
-    # a change to shipped code needs a new build. It replaces every build job, which `if: inputs.from_run == ''` skips.
     if: ${{ inputs.from_run != '' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -82,14 +62,12 @@ jobs:
           [ "$status" = completed ] || refuse "run $FROM_RUN is $status; wait for it to finish."
           echo "run $FROM_RUN: release.yml at $sha"
 
-          # the artifacts must still be kept
           names=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$FROM_RUN/artifacts" --jq '.artifacts[] | select(.expired | not) | .name')
           grep -qx boopis-linux-x86_64-appimage <<<"$names" || refuse "run $FROM_RUN has no kept AppImage artifact (boopis-linux-x86_64-appimage): its build failed or the artifacts expired."
           has_arch=false; grep -qx "$ARCH_ARTIFACT" <<<"$names" && has_arch=true
           has_macos=false; grep -qx boopis-macos-aarch64-dmg <<<"$names" && has_macos=true
           echo "kept artifacts: $(tr '\n' ' ' <<<"$names")"
 
-          # the version: the artifacts' commit and this commit must name the same app version
           git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch --quiet origin "$sha" || refuse "commit $sha of run $FROM_RUN is not fetchable."
           then_v=$(git show "$sha:apps/desktop/src-tauri/tauri.conf.json" | jq -r .version)
           now_v=$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)
@@ -99,7 +77,6 @@ jobs:
             [ "$RELEASE_TAG" = "v$now_v" ] || refuse "release tag $RELEASE_TAG, but the app is $now_v."
           fi
 
-          # the commits may differ only in files that do not ship (tests, workflows, docs) and the two helper scripts the smoke jobs read
           bad=$(git diff --no-renames --name-only "$sha" "$GITHUB_SHA" | grep -Ev '^(tests/|docs/|\.github/|packaging/arch/smoke\.sh$|scripts/install-hermes-e2e\.sh$)|/tests/' || true)
           if [ -n "$bad" ]; then
             echo "$bad" | awk '{print "  changed: " $0}'
@@ -116,9 +93,6 @@ jobs:
 
   runtime:
     if: ${{ inputs.from_run == '' }}
-    # The Hermes runtime the installer carries (ADR-0023): python-build-standalone, uv and Hermes v0.23.2 with its locked,
-    # hash-checked dependencies, built by Hermes's own build code. Proven relocatable before anything uses it. The same
-    # script and cache key as ci.yml's runtime job, so the e2e tests run on the bytes that ship.
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     steps:
@@ -145,7 +119,6 @@ jobs:
           jq -r '"runtime archive: \(.archive.size) bytes, unpacked about \(.unpacked_size) bytes, Hermes \(.hermes_version), Python \(.python_version)"' dist/runtime/runtime.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          # not named boopis-*: the release job publishes only those
           name: hermes-runtime-linux-x86_64
           path: dist/runtime/*
           if-no-files-found: error
@@ -154,7 +127,6 @@ jobs:
   linux:
     if: ${{ inputs.from_run == '' }}
     needs: runtime
-    # ubuntu-22.04: the oldest glibc and WebKitGTK 4.1 the app needs, so the AppImage runs on every newer distro.
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     steps:
@@ -181,16 +153,13 @@ jobs:
           retention-days: 30
 
   arch:
-    # The native Arch package (ADR-0025): built with makepkg in an Arch container, so it links the system's WebKitGTK
-    # (2.54.x, not the AppImage's Ubuntu 22.04 one). It needs only the runtime archive, which the AppImage needs too, and
-    # nothing needs it: a failure here does not stop the AppImage or the release. docs/RELEASING.md, "The Arch package".
     if: ${{ inputs.from_run == '' }}
     needs: runtime
     runs-on: ubuntu-22.04
     container: archlinux:latest
     timeout-minutes: 75
     env:
-      BOOPIS_TARGET_DIR: /home/builder/target   # cargo's output, cached between runs
+      BOOPIS_TARGET_DIR: /home/builder/target
     steps:
       - name: build tools (makepkg needs git, a compiler and the package's own makedepends and depends)
         run: |
@@ -200,8 +169,6 @@ jobs:
       - name: the makedepends and depends of the PKGBUILD, read from the file itself
         run: |
           bash -c 'source packaging/arch/PKGBUILD; pacman -S --noconfirm --needed "${makedepends[@]}" "${depends[@]}" namcap'
-          # corepack comes from makedepends and runs the pnpm that apps/desktop/ui/package.json pins (packageManager):
-          # Arch has no `pnpm` on PATH here; the PKGBUILD's build() makes a corepack shim for it. Run from the UI so the pin applies.
           rustc -V && node -v && corepack -v && (cd apps/desktop/ui && corepack pnpm -v)
       - name: the tag and the PKGBUILD match the app's version
         run: |
@@ -246,9 +213,6 @@ jobs:
           retention-days: 30
 
   arch-smoke:
-    # The built package in a clean Arch container: pacman -U pulls the dependencies from the repositories, then
-    # packaging/arch/smoke.sh checks the links (the system's libwebkit2gtk-4.1 from /usr/lib), the runtime archive and --version.
-    # With `from_run` it tests the package of that run, with this commit's smoke.sh.
     if: ${{ !cancelled() && (needs.arch.result == 'success' || (needs.reuse.result == 'success' && needs.reuse.outputs.has_arch == 'true')) }}
     needs: [arch, reuse]
     runs-on: ubuntu-22.04
@@ -280,10 +244,6 @@ jobs:
         run: desktop-file-validate /usr/share/applications/boopis.desktop
 
   smoke:
-    # The built AppImage, headless (Xvfb + WebKitWebDriver), against real Hermes v0.23.2 and the fake model:
-    # the UI loads, the host connects, a prompt streams a reply. Required: a failure fails the run and stops a tag's release.
-    # The steps are the composite action ci.yml's desktop-smoke job runs too. With `from_run` the AppImage is the earlier
-    # run's and the scripts are this commit's.
     if: ${{ !cancelled() && (needs.linux.result == 'success' || needs.reuse.result == 'success') }}
     needs: [linux, reuse]
     runs-on: ubuntu-22.04
@@ -311,11 +271,6 @@ jobs:
 
   runtime-windows:
     if: ${{ inputs.from_run == '' }}
-    # The Hermes runtime for Windows x64 (ADR-0023), cross-built on Linux: Hermes's own build code stages python-build-standalone
-    # and uv for win32-x64, `uv pip install --python-platform x86_64-pc-windows-msvc` installs the locked wheels (hashes checked,
-    # no source builds) and the launchers are minted with distlib's Windows stub. Nothing of the target runs here, so the checks
-    # are the archive's own (hash, PE headers, the files the host looks for); the first run on Windows is the proof.
-    # scripts/build-runtime.sh and docs/RELEASING.md, "Windows".
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     steps:
@@ -347,18 +302,13 @@ jobs:
           jq -r '"runtime archive: \(.archive.size) bytes, unpacked about \(.unpacked_size) bytes, Hermes \(.hermes_version), Python \(.python_version), target \(.target)"' runtime.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          # not named boopis-*: the release job publishes only those
           name: hermes-runtime-windows-x86_64
           path: dist/runtime-windows/*
           if-no-files-found: error
           retention-days: 30
 
   windows:
-    # macOS minutes count ten times and Windows twice: build them for tags and on demand, not every develop push
     if: ${{ inputs.from_run == '' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
-    # Non-blocking. The installer carries what the Linux one does (hx.exe, the plugin, the Hermes runtime), staged by the same
-    # scripts/stage-bundle.sh that scripts/build-windows.sh uses when it cross-builds this on Linux. Unsigned: SmartScreen asks.
-    # What does not work on Windows yet (the secret channel, the sandbox's first run, mods) is in docs/RELEASING.md, "Windows".
     needs: runtime-windows
     runs-on: windows-latest
     continue-on-error: true
@@ -411,22 +361,15 @@ jobs:
           retention-days: 30
 
   macos:
-    # macOS minutes count ten times and Windows twice: build them for tags and on demand, not every develop push
     if: ${{ inputs.from_run == '' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
-    # Non-blocking. Apple silicon (macos-latest): the Hermes runtime for macos-aarch64, built here natively by
-    # scripts/build-runtime.sh and proved relocatable, hx for aarch64-apple-darwin and the plugin, staged by the same
-    # scripts/stage-bundle.sh as the Linux and Windows jobs, then boopis.app and the dmg with tauri.bundle.macos.conf.json.
-    # Signed with a Developer ID, the runtime's nested code included, and notarised when the repository has the Apple secrets
-    # (docs/RELEASING.md, "macOS"); without them the app is signed ad hoc, which the summary says. `macos-smoke` installs it.
     runs-on: macos-latest
     continue-on-error: true
     timeout-minutes: 75
-    # A job with continue-on-error reports `success` to the jobs that need it even when it failed, so the jobs after it read
-    # this output instead: true only once the dmg is checked and uploaded.
+    # HAZARD: a job with continue-on-error reports success to the jobs that need it, so they read an output instead.
     outputs:
       built: ${{ steps.built.outputs.built }}
     env:
-      MACOSX_DEPLOYMENT_TARGET: "13.0"  # = bundle.macOS.minimumSystemVersion; hx is built by cargo itself
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
     steps:
       - uses: actions/checkout@v4
       - name: the tag matches the app's version
@@ -449,7 +392,6 @@ jobs:
             echo "::notice title=macOS build not signed::APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD and APPLE_SIGNING_IDENTITY are not all set, so the app is signed ad hoc and not notarised (docs/RELEASING.md, macOS)."
             exit 0
           fi
-          # a keychain of this job only, holding the Developer ID Application certificate; removed by the last step
           keychain="$RUNNER_TEMP/boopis-signing.keychain-db"
           pass="$(openssl rand -hex 24)"
           printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
@@ -487,8 +429,8 @@ jobs:
           cache-dependency-path: apps/desktop/ui/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: apps/desktop/ui
-      # The runtime is cached only while it is not signed: a signed build signs a fresh one with the certificate it has now.
-      - uses: actions/cache@v4
+      - name: keep the runtime between runs, only while it is not signed
+        uses: actions/cache@v4
         id: runtime-cache
         if: steps.signing.outputs.sign != 'true'
         with:
@@ -528,7 +470,6 @@ jobs:
           jq -r '"macOS runtime archive: \(.archive.size) bytes, unpacked about \(.unpacked_size) bytes, Hermes \(.hermes_version), Python \(.python_version), target \(.target)"' dist/runtime-macos/runtime.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          # not named boopis-*: the release job publishes only those
           name: hermes-runtime-macos-aarch64
           path: dist/runtime-macos/*
           if-no-files-found: error
@@ -537,9 +478,6 @@ jobs:
         run: cargo build --release -p hx --target aarch64-apple-darwin
       - name: stage the hx sidecar, the plugin and the Hermes runtime (scripts/stage-bundle.sh)
         run: scripts/stage-bundle.sh --target aarch64-apple-darwin --runtime dist/runtime-macos
-      # A nested helper built outside Tauri (the notch, docs/RELEASING.md "macOS") is signed here, before the bundle, with
-      # scripts/macos-codesign.sh and its own entitlements; tauri.bundle.macos.conf.json's bundle.macOS.files puts it in
-      # Contents/Helpers, and the app's signature then seals it.
       - name: build boopis.app and the dmg (Developer ID when the secrets exist, ad hoc otherwise; notarised and stapled by Tauri)
         working-directory: apps/desktop/src-tauri
         env:
@@ -607,18 +545,11 @@ jobs:
         run: security delete-keychain "$KEYCHAIN" || true
 
   macos-smoke:
-    # The dmg on a clean Mac, as a person gets it (tests/e2e/smoke_macos.sh: scripts/install.sh, the bundle, `boopis
-    # --version`, the app started with the Local API on, one app per user), then the engine on the bundle's own runtime and
-    # hx (tests/setup_live.rs: the host's unpack, the plugin, the gateway, the secret channel through the macOS peer check, a
-    # governed session against the fake model), the plugin's exec kernel in the bundle's Seatbelt sandbox, hx-sandbox's own
-    # macOS tests and the host's unit tests of the macOS process table. Non-blocking like the build for now; `release`
-    # attaches the dmg only when this passed. With `from_run` the dmg is the earlier run's and the scripts are this commit's.
     if: ${{ !cancelled() && (needs.macos.outputs.built == 'true' || (needs.reuse.result == 'success' && needs.reuse.outputs.has_macos == 'true')) }}
     needs: [macos, reuse]
     runs-on: macos-latest
     continue-on-error: true
     timeout-minutes: 60
-    # what `release` reads (continue-on-error makes the job's own result `success` whatever happened): true only from the verdict
     outputs:
       passed: ${{ steps.verdict.outputs.passed }}
     permissions:
@@ -640,7 +571,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - uses: dtolnay/rust-toolchain@1.97.0
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: live-signins-macos }  # the same debug build of the host as live-signins.yml's macOS probe
+        with: { shared-key: live-signins-macos }
       - name: the bundle's runtime, unpacked for the plugin's tests (the archive the app carries)
         id: runtime
         if: env.BOOPIS_RUNTIME_DIR != ''
@@ -678,7 +609,7 @@ jobs:
         continue-on-error: true
         env:
           HX_E2E_RUNTIME_ARCHIVE: ${{ env.BOOPIS_RUNTIME_DIR }}
-          HX_E2E_KEEP: ${{ runner.temp }}/setup-keep  # the scratch profile stays, so the engine's logs are uploaded below
+          HX_E2E_KEEP: ${{ runner.temp }}/setup-keep
         run: |
           set -o pipefail
           mkdir -p "$HX_E2E_KEEP"
@@ -748,10 +679,6 @@ jobs:
           retention-days: 7
 
   release:
-    # Tags only: a GitHub release with the AppImage, whatever extra bundles built (the Arch package and the dmg only when their
-    # smoke tests passed), the two installers, and SHA256SUMS over all of them. The AppImage and its smoke test are what the
-    # release waits on; the others are attached if they built.
-    # With `from_run` it publishes the artifacts of that earlier run (smoke-tested above with this commit's scripts), not a build of this one.
     if: ${{ !cancelled() && (needs.linux.result == 'success' || needs.reuse.result == 'success') && needs.smoke.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release != '')) }}
     needs: [reuse, linux, smoke, windows, macos, macos-smoke, arch, arch-smoke]
     runs-on: ubuntu-22.04
@@ -787,14 +714,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          ARTIFACTS_SHA: ${{ needs.reuse.outputs.sha }}  # set with from_run: the commit that built the files
-        # Before 1.0, and for any tag with a suffix (v1.2.0-rc.1), the release is a pre-release. The installers take the newest
-        # pre-release while there is no other (scripts/install.sh, install.ps1: GitHub's "latest" never answers with one).
+          ARTIFACTS_SHA: ${{ needs.reuse.outputs.sha }}
         run: |
           pre=()
           case "$RELEASE_TAG" in v0.*|*-*) pre=(--prerelease) ;; esac
-          # A pushed tag must exist already; a manual run creates its tag on the commit this run built (GITHUB_SHA), and a run
-          # from an earlier one on the commit that built the files it publishes (they may differ from this one only in tests and docs).
           if [ "$GITHUB_REF_TYPE" = tag ]; then where=(--verify-tag); else where=(--target "${ARTIFACTS_SHA:-$GITHUB_SHA}"); fi
           gh release create "$RELEASE_TAG" release-files/* \
             --title "$RELEASE_TAG" --generate-notes "${where[@]}" "${pre[@]}"

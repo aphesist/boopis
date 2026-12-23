@@ -1,6 +1,4 @@
 name: ci
-# The gate (docs/STANDARDS.md section 10): pushes to develop and main, every pull request, and on demand. Work branches
-# run the same gate locally before they merge; running it on every branch push spent the account's Actions minutes.
 on:
   push:
     branches: [develop, main]
@@ -37,13 +35,8 @@ env:
   CARGO_INCREMENTAL: "0"
   LAB_V7_BLOCKING: "kit"
   LAB_VISUAL_BLOCKING: "0"
-  # Q4 journeys (apps/desktop/ui/tests/perf/README.md, "Q4 in CI"): report, goals or all, or per engine (chromium=goals). Each step up
-  # follows a set count of clean runs, never a date: report -> chromium=goals -> webkit-cpu goals too -> all (numbers).
   Q4_BLOCKING: "report"
-  # The toolchain CI builds with (see docs/RELEASING.md). RUSTUP_TOOLCHAIN overrides rust-toolchain.toml's "stable".
   RUSTUP_TOOLCHAIN: "1.97.0"
-  # ubuntu-22.04 on purpose: hx-sandbox needs unprivileged user namespaces, which 24.04 restricts with AppArmor.
-  # The sysctl step below keeps these jobs working if the image moves to 24.04.
 
 jobs:
   identity:
@@ -55,16 +48,12 @@ jobs:
         run: |
           base="${{ github.event.pull_request.base.sha || github.event.before }}"
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            # a new branch or a rewritten one: check what it adds on top of develop (or main)
             base=$(git merge-base HEAD origin/develop 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)
           fi
           echo "checking $base..HEAD"
           sh scripts/check-commit-identity.sh "$base..HEAD"
 
   installer-windows:
-    # scripts/install.ps1 on real Windows, in Windows PowerShell 5.1 and PowerShell 7. Run from a pipe (irm ... | iex), a
-    # failure must print why, leave the caller's session open with its settings as they were, and set LASTEXITCODE 1;
-    # run as a file, it must exit 1. No release is reachable here (the API address is a closed port), so it fails on purpose.
     runs-on: windows-latest
     timeout-minutes: 15
     env:
@@ -98,9 +87,6 @@ jobs:
           if ($p.ExitCode -ne 1) { throw "expected exit code 1, got $($p.ExitCode)" }
           Write-Output 'both exit 1'
       - name: with only pre-releases, both shells pick the newest one alone
-        # The repository has only pre-releases, so releases/latest is 404 and the installer falls back to the list. Windows
-        # PowerShell 5.1 once read every tag of that list as one ("v0.1.7 v0.1.6 ..."). The fake API serves two; the
-        # downloads are 404, so the installer stops there and names the release it chose.
         shell: pwsh
         env:
           BOOPIS_API_URL: http://127.0.0.1:8765
@@ -126,8 +112,6 @@ jobs:
           finally { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
 
   installer:
-    # The installers and the art they carry (ADR-0026): shellcheck, the brand goldens (with the embedded blocks current),
-    # and an install and uninstall into a temp prefix. No Rust and no cache: it is shell and awk only.
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -157,8 +141,6 @@ jobs:
       - name: Q4's A/B verdict rules (apps/desktop/ui/tests/perf/journey-verdict.mjs, L-code-27)
         run: node --test apps/desktop/ui/tests/perf/journey-verdict.test.mjs
       - name: vendored contraprova is a byte-exact copy of its pinned commit (ADR-0015)
-        # The source repository may be private: add the repository secret CONTRAPROVA_TOKEN (a fine-grained,
-        # read-only token for aphesist/contraprova). Without it the default public URL is tried.
         env:
           CONTRAPROVA_TOKEN: ${{ secrets.CONTRAPROVA_TOKEN }}
         run: |
@@ -171,8 +153,6 @@ jobs:
         run: scripts/vendor-orb.sh --check
 
   q1:
-    # Dead code and duplication (PLAN §6 R12): knip, jscpd, cargo-machete and vulture at pinned versions (scripts/check-q1.mjs).
-    # Today's findings are red lists in scripts/q1-red.json that only shrink; no Rust toolchain is needed.
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
@@ -227,15 +207,6 @@ jobs:
           git diff -- apps/desktop/ui/src/host/bindings.ts apps/desktop/src-tauri/permissions | head -400
 
   dictation:
-    # Dictation hears (ADR-0059): crates/boopis-dictation's tests, and tests/speech.rs with the REAL speech model, which plays
-    # a public-domain recording (tests/fixtures/jfk.wav) to a real dictation, as a 16 kHz and as a 48 kHz microphone and
-    # once at the speed it was spoken, and checks the words whisper.cpp wrote. This is the job that proves the microphone
-    # button transcribes; HX_DICTATION_REQUIRE_MODEL makes a skipped model a failure. The model (57 MB) is fetched from the
-    # address the app itself uses, kept in the workflow's cache, and checked against the SHA-256 the app pins on every
-    # run, cached or not. The timings it prints (`TIMING ...`) are this runner's.
-    # Linux on every run. Windows and macOS (WASAPI and Core Audio, MSVC and Apple clang building whisper.cpp) only when
-    # dispatched with `dictation_all_os`: macOS minutes count ten times. No runner has a microphone: the capture test
-    # checks that the device opens or says why not, never that it hears.
     strategy:
       fail-fast: false
       matrix:
@@ -277,7 +248,7 @@ jobs:
           found=${found%% *}
           echo "$file: $found (pinned $sha)"
           [ "$found" = "$sha" ] || { rm -f "dist/speech-model/$file"; echo "the model is not the pinned file; it was deleted"; exit 1; }
-          # the workspace as the system writes it: on Windows the test is not a bash program and reads no /d/a/... path
+          # HAZARD: on Windows the test is not a bash program and reads no /d/a/... path, so the workspace is spelled the system's way.
           echo "HX_DICTATION_MODEL=${GITHUB_WORKSPACE}/dist/speech-model/$file" >> "$GITHUB_ENV"
       - run: cargo clippy -p boopis-dictation --all-targets -- -D warnings
       - name: the crate's tests, and the recording through the real model (a skip is a failure here)
@@ -286,7 +257,6 @@ jobs:
         run: cargo test -p boopis-dictation -- --nocapture --test-threads=1
 
   hx:
-    # The hx binary the plugin's unit and end-to-end tests need, built once.
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -304,8 +274,6 @@ jobs:
           if-no-files-found: error
 
   runtime:
-    # The Hermes runtime the installer ships (ADR-0023), built by the same script and under the same cache key as
-    # release.yml's runtime job, so the e2e tests below run on the artifact that ships. It is proven relocatable here too.
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     steps:
@@ -376,8 +344,6 @@ jobs:
             pytest -q tests
 
   e2e:
-    # The Hermes runtime the installer ships (the `runtime` job's artifact, unpacked) behind a fake model: one provider,
-    # zero egress. CI tests what ships (ADR-0023); scripts/install-hermes-e2e.sh remains only for release.yml's smoke job.
     needs: [hx, runtime]
     runs-on: ubuntu-22.04
     timeout-minutes: 40
@@ -417,10 +383,6 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends openssh-server || { sudo apt-get update && sudo apt-get install -y --no-install-recommends openssh-server; }
           sudo systemctl stop ssh || true
-      # The bot's computer (docs/specs/bots-computer.md, phases 1 to 3) runs against this runner's own Docker. The tool-call
-      # and take-over tests need only a shell in the container, so a push or a pull request uses a small image; the screen
-      # test needs the display and skips on it. A manual run with `desktop_image` ticked uses the host's own image (the
-      # desktop sandbox image, `places::IMAGE`) and so also runs the screen test.
       - name: the container image of the bot's computer
         id: image
         run: |
@@ -460,7 +422,7 @@ jobs:
         working-directory: plugins/boopis
         env:
           HX_BIN: ${{ runner.temp }}/hx/hx
-          HX_E2E_RUNTIME_ROOT: ${{ env.HX_E2E_RUNTIME }}  # the exec test also runs the bundled interpreter under runtime_ro
+          HX_E2E_RUNTIME_ROOT: ${{ env.HX_E2E_RUNTIME }}
         run: |
           PYTHONPATH="$HX_E2E_RUNTIME/hermes-agent" \
           uv run --no-project --python 3.11 --with pytest --with hypothesis --with ruamel.yaml --with "$CONTRAPROVA_SPEC" \
@@ -487,8 +449,6 @@ jobs:
         run: cargo test -p boopis-host --test setup_live bundled -- --nocapture
 
   appimage:
-    # The Linux AppImage, built by the same composite action as release.yml's `linux` job (ADR-0023's runtime inside it), so
-    # `desktop-smoke` tests what a release would ship. Kept one day.
     needs: runtime
     runs-on: ubuntu-22.04
     timeout-minutes: 60
@@ -503,15 +463,12 @@ jobs:
           runtime-dir: ${{ runner.temp }}/runtime
       - uses: actions/upload-artifact@v4
         with:
-          name: ci-appimage  # not boopis-*: nothing here is published
+          name: ci-appimage
           path: dist/*.AppImage
           if-no-files-found: error
           retention-days: 1
 
   desktop-smoke:
-    # release.yml's `smoke` job, on every change: the AppImage above driven headless (Xvfb, WebKitWebDriver) through
-    # tests/e2e/smoke_desktop.py against real Hermes and the fake model, with the same composite action (.github/actions/desktop-smoke),
-    # so a broken smoke shows here, on a branch, before anyone starts a release (0.1.7 found one only after every installer had built).
     needs: appimage
     if: ${{ needs.appimage.result == 'success' }}
     runs-on: ubuntu-22.04
@@ -528,9 +485,6 @@ jobs:
           screenshot-artifact: desktop-smoke-screenshot
 
   desktop-window:
-    # The built app's own window on a fresh profile, on windows-latest and ubuntu-22.04 (.github/workflows/desktop-window.yml,
-    # also dispatchable alone): first run shows the window's controls for the desktop, and on Windows the undecorated window
-    # resizes from its edges, keeps Snap's styles, maximises, minimises and closes.
     uses: ./.github/workflows/desktop-window.yml
 
   ui:
@@ -551,7 +505,6 @@ jobs:
       - run: pnpm typecheck
       - name: the lab's stale-goldens note (tests/lab/stale-goldens.test.mjs, L-code-41)
         run: node --test tests/lab/stale-goldens.test.mjs
-      # Chromium comes before the unit tests: src/lab/overlap.test.ts runs the lab's probe in a real browser.
       - name: Chromium (cached by Playwright's version)
         id: pw-version
         run: echo "v=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
@@ -566,9 +519,6 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit == 'true'
       - run: pnpm test
       - run: pnpm test:smoke
-      # The engine Tauri uses on Linux is WebKitGTK, and Chromium does not show what it gets wrong: the dock's content vanished
-      # in it while the slab moved. This drives the e2e build the smoke just made in a real WebKitGTK (WebKitWebDriver under
-      # Xvfb) and fails when a snapshot of the moving dock has no content in it. Required, like every step of this job.
       - uses: astral-sh/setup-uv@v5
       - name: WebKitGTK, WebKitWebDriver and Xvfb
         run: sudo apt-get update && sudo apt-get install -y xvfb webkit2gtk-driver libwebkit2gtk-4.1-0
@@ -822,7 +772,6 @@ jobs:
 
 
   changes:
-    # the journeys run when the UI or this workflow changed, and on demand
     runs-on: ubuntu-24.04
     outputs:
       ui: ${{ steps.diff.outputs.ui }}
@@ -838,8 +787,6 @@ jobs:
           if git diff --name-only "$base" HEAD | grep -qE '^(apps/desktop/ui/|\.github/workflows/ci\.yml$)'; then echo "ui=true"; else echo "ui=false"; fi >> "$GITHUB_OUTPUT"
 
   journeys:
-    # Q4 (PLAN.md section 7): J1-J16 on the e2e build, one engine per job, one journey at a time; Q4_BLOCKING decides what fails.
-    # What the first pass flags is rerun base against head on this runner (L-code-27); only what the A/B finds real can fail.
     needs: changes
     if: needs.changes.outputs.ui == 'true'
     runs-on: ubuntu-24.04
@@ -864,12 +811,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      # the job's start, from which the A/B's deadline counts
-      - id: start
+      - name: the job's start, from which the A/B's deadline counts
+        id: start
         run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
-      # the clean-run count and the last judged head of this branch, restored first so a failed step later cannot skip it (a pull
-      # request starts from its base branch's); each attempt saves its own key, the newest by prefix is restored
-      - uses: actions/cache/restore@v4
+      - name: the clean-run count and the last judged head of this branch, restored before anything can fail
+        uses: actions/cache/restore@v4
         with:
           path: apps/desktop/ui/q4-streak
           key: q4-streak-${{ matrix.engine }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.run }}
@@ -896,21 +842,16 @@ jobs:
         if: matrix.engine == 'chromium' && steps.pw-cache.outputs.cache-hit != 'true'
       - run: pnpm exec playwright install-deps chromium
         if: matrix.engine == 'chromium' && steps.pw-cache.outputs.cache-hit == 'true'
-      # the system Python's gi with WebKit2 4.1, Xvfb, XTest for the wheel clicks; ffmpeg is the grab (strips are skipped here)
       - name: WebKitGTK, PyGObject and Xvfb
         if: matrix.engine == 'webkit-cpu'
         run: sudo apt-get update && sudo apt-get install -y gir1.2-webkit2-4.1 python3-gi xvfb libxtst6 ffmpeg
       - run: pnpm exec vite build --mode e2e
-      # timing three times, each number the middle run; no strips. About 25 minutes for Chromium, 40 for WebKitGTK
       - name: the journeys J1-J16
         run: >-
           node tests/perf/run.mjs --journeys --engines ${{ matrix.engine }} --passes ${{ matrix.passes }} --repeat 3
           --python /usr/bin/python3 --out q4-report/journeys-${{ matrix.engine }}.json
       - name: goals against the red list, numbers against the baseline (runner class gha-ubuntu-24.04)
         run: node tests/perf/journey-check.mjs --dir q4-report --engines ${{ matrix.engine }} --class gha-ubuntu-24.04
-      # the A/B's base: q4_base, else the head the last judged run stored with the clean-run count, else the push's before, else
-      # HEAD^1 (an invalid q4_base warns and falls back). Worked out on every run: a base with head's UI, or a last judged head equal
-      # to HEAD, holds the clean-run count (lead, 5 Dec)
       - name: the base for the A/B
         id: base
         if: ${{ !cancelled() && !inputs.q4_record }}
@@ -933,7 +874,6 @@ jobs:
           n=$(node -p "try { require('./q4-report/q4-check-$ENGINE.json').items.filter((x) => x.src !== 'hard').length } catch { 0 }")
           { echo "sha=$base"; echo "label=$kind ${base:0:10}"; echo "same_ui=$same"; } >> "$GITHUB_OUTPUT"
           if [ "$n" != "0" ]; then echo "build=1" >> "$GITHUB_OUTPUT"; fi
-      # only when something but hard items was flagged; a base that fails to build clears nothing: every flagged item stays real
       - name: the base build for the A/B
         id: build
         if: ${{ !cancelled() && steps.base.outputs.build == '1' }}
@@ -944,8 +884,6 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/q4-base" "$BASE"
           cd "$RUNNER_TEMP/q4-base/apps/desktop/ui" && pnpm install --frozen-lockfile && pnpm exec vite build --mode e2e
           echo "dist=$RUNNER_TEMP/q4-base/apps/desktop/ui/dist-e2e" >> "$GITHUB_OUTPUT"
-      # the flagged journeys (at most the 4 worst), base and head interleaved, 5 rounds each, only the passes their items need. Its
-      # own timeout and a deadline from the job's start (whichever stops it first) keep a report-mode run from losing its summary
       - name: the A/B and the verdict
         if: ${{ !cancelled() }}
         timeout-minutes: ${{ matrix.ab_timeout }}
@@ -954,7 +892,6 @@ jobs:
           BASE_LABEL: ${{ steps.base.outputs.label }}
           BASE_SHA: ${{ steps.base.outputs.sha }}
           SAME_UI: ${{ steps.base.outputs.same_ui }}
-          # a q4_record run neither counts nor resets the clean-run count
           RECORD: ${{ inputs.q4_record && '1' || '' }}
         run: |
           node tests/perf/journey-ab.mjs --dir q4-report --engines ${{ matrix.engine }} --python /usr/bin/python3 \
@@ -966,7 +903,6 @@ jobs:
         with:
           path: apps/desktop/ui/q4-streak
           key: q4-streak-${{ matrix.engine }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.run }}
-      # the report, the verdict and the baseline this run would record (baseline/<class>/)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -975,7 +911,6 @@ jobs:
           retention-days: 30
 
   journeys-baseline:
-    # q4_record: one baseline per engine from the twelve runs (--init); a maintainer commits it to tests/perf/baselines/gha-ubuntu-24.04/
     needs: journeys
     if: always() && inputs.q4_record
     runs-on: ubuntu-24.04
@@ -985,7 +920,6 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { pattern: q4-journeys-*, path: q4 }
-      # twelve runs on separate runners, so one machine's speed doesn't set the labels (lead, 5 Dec)
       - name: --init over the twelve runs of each engine
         run: |
           for e in chromium webkit-cpu; do

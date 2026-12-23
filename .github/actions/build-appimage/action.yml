@@ -45,7 +45,8 @@ runs:
       shell: bash
       working-directory: apps/desktop/src-tauri
       env:
-        NO_STRIP: "true"  # linuxdeploy's bundled strip chokes on newer ELF sections
+        # HAZARD: linuxdeploy's bundled strip chokes on newer ELF sections.
+        NO_STRIP: "true"
       run: pnpm dlx @tauri-apps/cli@2 build --bundles appimage --target x86_64-unknown-linux-gnu --config tauri.bundle.conf.json
     - name: collect the AppImage and its checksum
       shell: bash

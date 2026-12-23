@@ -1,10 +1,4 @@
 name: live-signins
-# The live probe (apps/desktop/src-tauri/tests/live_signins.rs): every sign-in and key check of the host against the real
-# services, up to the step that needs a person, on Linux, Windows and macOS, through the app's own code. It is not part of the
-# gate, because it calls real services: it runs on demand, every Monday, and when the probe, the TLS setup, the keychain or this
-# file changes. No secret is used: no account signs in, every key it sends is one no provider issued, and the keychain row saves
-# and deletes one made-up token.
-# The table (service, step, result per platform) is the `table` job's summary; scripts/live-table.py builds it.
 on:
   workflow_dispatch:
   schedule:
@@ -33,7 +27,6 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-22.04, platform: linux }
-          # Windows minutes count twice and macOS ten times; the probe is one test binary, built once a run
           - { os: windows-latest, platform: windows }
           - { os: macos-latest, platform: macos }
     runs-on: ${{ matrix.os }}
@@ -48,7 +41,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev build-essential pkg-config libasound2-dev cmake clang
-          # a Secret Service for the keychain row (GNOME Keyring, started unlocked in the probe's own session bus)
           sudo apt-get install -y gnome-keyring dbus
       - uses: dtolnay/rust-toolchain@1.97.0
       - uses: Swatinem/rust-cache@v2

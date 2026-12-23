@@ -1,10 +1,4 @@
 name: desktop-window
-# The built app's own window, on a fresh profile (tests/e2e/smoke_window.py): first run shows the window's controls laid out
-# for the desktop, the drag region's double click is allowed, and Close quits. On Windows it also checks the undecorated
-# window through the Win32 API (Snap's styles, the resize edges, a drag and a double click with the real mouse, Maximize to the
-# work area, Minimize, Win+Left, Close); on Linux it runs again as a tiling desktop (close alone). The app is a debug build with the UI embedded; no engine
-# is installed, so first run stays on its welcome. macOS is left out: WebDriver cannot drive a WKWebView app.
-# Runs as part of ci.yml's gate, and alone on any branch: `gh workflow run desktop-window.yml --ref <branch>`.
 on:
   workflow_dispatch:
   workflow_call:
@@ -30,7 +24,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.97.0
       - uses: Swatinem/rust-cache@v2
-        # kept when the job fails too, so the next run of a red job does not build everything again
         with: { shared-key: "desktop-window-${{ matrix.os }}", cache-on-failure: true }
       - uses: pnpm/action-setup@v4
         with: { version: 10 }
@@ -51,9 +44,6 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: apps/desktop/src-tauri
         run: pnpm dlx @tauri-apps/cli@2 build --debug --no-bundle
-      # WebView2 ignores the debugging switch WebDriver passes in WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS once an app names its
-      # own browser arguments, as every Tauri app does, so this test build names it: tauri.conf.json's main window, as it
-      # is, plus `additionalBrowserArgs` (wry's default arguments and the port). What ships is built without it.
       - name: build the app (a debug build with the UI embedded and the web view's debugging port)
         if: runner.os == 'Windows'
         working-directory: apps/desktop/src-tauri

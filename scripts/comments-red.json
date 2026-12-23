@@ -1,13 +1,6 @@
 {
   ".gitattributes": 1,
   ".githooks/commit-msg": 1,
-  ".github/actions/build-appimage/action.yml": 1,
-  ".github/workflows/ci.yml": 71,
-  ".github/workflows/claude-cli.yml": 12,
-  ".github/workflows/desktop-window.yml": 10,
-  ".github/workflows/live-signins.yml": 8,
-  ".github/workflows/live-store.yml": 7,
-  ".github/workflows/release.yml": 84,
   ".gitignore": 1,
   "Cargo.toml": 1,
   "apps/desktop/src-tauri/Cargo.toml": 37,

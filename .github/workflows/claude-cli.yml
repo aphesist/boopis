@@ -1,15 +1,4 @@
 name: claude-cli
-# Claude Code installed for real, the way a person installs it, and what boopis finds of it (ADR-0029, amended 22 November
-# 2026): Anthropic's native installer and npm, on Windows and Linux (macOS on request), each with its folder on PATH and off
-# it. For every case, scripts/claude-cli-check.py runs the host's own lookup and probe (examples/claude_probe.rs: the version,
-# Claude Code's own `auth status`, the card's state and installer) and then the Claude subscription plugin's own `_resolve`, at
-# the commit the engine's catalogue pins, in the environment the engine gets, and checks that both run the same file. Where it
-# says so (`--signin`), it also starts what the card's "Sign in to Claude" starts, `claude auth login --claudeai` from the file
-# boopis found, and checks that Claude Code names Claude's own sign-in page and that the page answers; the step after that
-# needs a person.
-# Not part of every push: it downloads Claude Code from claude.ai and npm. It runs when a push changes the lookup itself (on
-# any branch: GitHub dispatches a workflow only once it has seen it run), weekly on main, since Anthropic's
-# installers change on their own schedule, and on demand.
 on:
   push:
     paths:
@@ -31,7 +20,6 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   RUSTUP_TOOLCHAIN: "1.97.0"
-  # the engine this build bundles, whose plugin catalogue pins the Claude subscription plugin (scripts/build-runtime.sh)
   HERMES_TAG: v0.23.2
 
 jobs:
