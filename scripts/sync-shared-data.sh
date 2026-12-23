@@ -18,6 +18,7 @@ FILES=(
   "apps/shared/data/model-names.json:required"  # the aliases of delegate_task's `target` (governance/roster.py)
   "crates/hx-pack/never_pack.json:required"  # the ship gate leaves these files out of its copy (ship/secrets.py)
   "apps/shared/data/frontier-models.json:required"  # which models may do governed work (governance/frontier.py)
+  "apps/shared/data/claude-models.json:required"
   "apps/shared/data/providers.json:required"  # the never-frontier rule for custom endpoints and local runtimes (governance/frontier.py)
   "apps/shared/data/tool-args.json:required"  # the arguments that say what a tool call touches (activity.py; the host's toolwords.rs)
   "apps/shared/data/default-rules.json:required"  # the owner's default rules (rules/store.py; the host's crates/boopis-rules)

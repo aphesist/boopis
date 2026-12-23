@@ -23,7 +23,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, cast
 
+from . import frontier
+
 DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "model-names.json"
+CLAUDE_MODELS = DATA_FILE.with_name("claude-models.json")
 MAX_MODELS = 64  # a roster is a menu a person speaks from: more than this is a configuration mistake, not a menu
 _DATE = re.compile(r"[-_.]?(20\d\d-\d\d-\d\d|20\d{6}|\d{4})$")  # a date stamp ending an id (2025-06-05, 20251001, 0905)
 
@@ -68,7 +71,24 @@ def same_model(a: str, b: str) -> bool:
 def answered_by(provider: str, model: str, got_provider: str, got_model: str) -> bool:
     """Whether an answer reported as ``got_provider``/``got_model`` came from the route ``provider``/``model``: the same
     provider and the same model (:func:`same_model`). The engine reports the id that ran, often a dated one."""
-    return got_provider.strip().lower() == provider.strip().lower() and same_model(got_model, model)
+    if got_provider.strip().lower() != provider.strip().lower():
+        return False
+    return same_model(got_model, model) or _older_model_of_alias(provider, model, got_model)
+
+
+@lru_cache(maxsize=1)
+def _lowest() -> Mapping[str, str]:
+    rows = json.loads(CLAUDE_MODELS.read_text(encoding="utf-8"))["aliases"]
+    return {str(r["alias"]): str(r["lowest"]) for r in rows}
+
+
+def _older_model_of_alias(provider: str, alias: str, got: str) -> bool:
+    newest = frontier.line_of(frontier.resolve_alias(provider, alias))
+    lowest = frontier.line_of(_lowest().get(slug_of(alias), ""))
+    found = frontier.line_of(got)
+    if newest is None or lowest is None or found is None or slug_of(alias) not in _lowest():
+        return False
+    return newest[0] == lowest[0] == found[0] and lowest[1] <= found[1] < newest[1]
 
 
 def _words(provider: str, slug: str) -> list[str]:

@@ -69,12 +69,8 @@ const XAI_LABEL: &str =
     "xAI Grok (needs an xAI API key; governed mode only after you turn on Grok, a heavy model)";
 /// The family id of Grok in the frontier list, and the tier setup names it.
 pub(super) const GROK_FAMILY: &str = "grok";
-/// Claude on an Anthropic key: the provider, and the models the plugin's own ladder names (the vendored contraprova's `OPUS` and
-/// `FABLE`; a test holds them frontier). Opus is the default ladder; Fable is a heavy opt-in.
+/// Claude on an Anthropic key.
 pub const ANTHROPIC: &str = "anthropic";
-pub(crate) const ANTHROPIC_OPUS: &str = "claude-opus-5-5";
-#[cfg(test)]
-pub(crate) const ANTHROPIC_FABLE: &str = "claude-fable-5-2";
 /// What setup wrote before ADR-0037, to recognise a ladder setup itself wrote (and so may repair).
 const LEGACY_CHATGPT: &[(&str, &str)] = &[
     ("luna", "openai-codex/gpt-6-luna"),
@@ -291,10 +287,13 @@ fn switch_engine<'a>(
 fn current_tiers(state: LadderState, tiers: &[LadderTier], keys: &Keys) -> Vec<LadderTier> {
     match state {
         LadderState::Set => tiers.to_vec(),
-        LadderState::Default if keys.has("anthropic.key") => vec![LadderTier {
-            name: "opus".to_owned(),
-            model: format!("{ANTHROPIC}/{ANTHROPIC_OPUS}"),
-        }],
+        LadderState::Default if keys.has("anthropic.key") => {
+            let default = claude::models::api_key_default();
+            vec![LadderTier {
+                name: default.tier.clone(),
+                model: format!("{ANTHROPIC}/{}", default.model),
+            }]
+        }
         _ => Vec::new(),
     }
 }
@@ -329,13 +328,12 @@ pub fn heavy_choices(
                 && engine == Some(PROVIDER_ID)
                 && !probe.aliases.contains(&sw.id))
             .then(|| {
-                // the alias's own name and the oldest Claude Code that serves it (`claude::ALIASES`)
                 let mut name = sw.id.clone();
                 name[..1].make_ascii_uppercase();
-                let needs = claude::ALIASES
+                let needs = claude::models::aliases()
                     .iter()
-                    .find(|(a, _)| *a == sw.id)
-                    .map(|(_, (a, b, c))| format!(" (it needs {a}.{b}.{c})"))
+                    .find(|a| a.name == sw.id)
+                    .map(|a| format!(" (it needs {})", claude::show(a.oldest)))
                     .unwrap_or_default();
                 format!(
                     "Your Claude Code does not serve {name} yet{needs}. Update it with `{}`.",
@@ -806,9 +804,10 @@ pub async fn run(
         false
     };
     if claude && !input.reopen && choice.is_none_or(|c| c == "anthropic") {
-        return Ok(Outcome::Done(
-            "Claude ladder: Opus 5.5 on your Anthropic key (governed mode runs only on frontier models). Fable is a heavy model: turn it on in Settings, Models to climb to it".into(),
-        ));
+        return Ok(Outcome::Done(format!(
+            "Claude ladder: {} on your Anthropic key (governed mode runs only on frontier models). Fable is a heavy model: turn it on in Settings, Models to climb to it",
+            claude::models::api_key_default().name()
+        )));
     }
     if choice == Some("") {
         return Ok(Outcome::Skipped(

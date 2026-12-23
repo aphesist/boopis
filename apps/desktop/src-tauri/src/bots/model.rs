@@ -162,7 +162,9 @@ impl Reach {
                 "{provider} lists {model} but this account cannot use it"
             ));
         }
-        if row.models.is_empty() || row.models.iter().any(named) {
+        let floats = crate::frontier::route_alias(&row.slug, model).is_some();
+        let follows = |m: &String| floats && crate::claude::models::may_be(model, m);
+        if row.models.is_empty() || row.models.iter().any(|m| named(m) || follows(m)) {
             return Ok(());
         }
         Err(format!(
@@ -172,16 +174,13 @@ impl Reach {
     }
 }
 
-/// Whether the engine pinned an alias that the provider floats itself: `asked` names one of its provider's own aliases
-/// (`frontier::route_alias`, the Claude subscription's `haiku`) and the model read back is the id that alias names today,
-/// spelled as the engine pins it (`claude-haiku-5-5[1m]`). The bot then keeps the alias as it was written. A provider that does
-/// not float the alias (an API key's) gets no such rewrite: it would send the short name to an API that does not know it.
+/// Whether the engine pinned an alias its provider floats, to a model that alias may name.
 #[must_use]
 pub fn keeps_alias(asked: &(String, String), now: &(String, String)) -> bool {
     now.0.eq_ignore_ascii_case(&asked.0)
         && !now.1.eq_ignore_ascii_case(&asked.1)
-        && crate::frontier::route_alias(&asked.0, &asked.1)
-            .is_some_and(|pinned| model_names::canon(&now.1) == model_names::canon(pinned))
+        && crate::frontier::route_alias(&asked.0, &asked.1).is_some()
+        && crate::claude::models::may_be(&asked.1, &now.1)
 }
 
 /// A model as a person reads it: `provider/model`, or the model alone when it names no provider.

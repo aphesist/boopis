@@ -156,6 +156,21 @@ def _tail_ignorable(rest: Sequence[str]) -> bool:
     return True
 
 
+def line_of(model: str) -> tuple[tuple[str, ...], Version] | None:
+    tokens = normalise(model)
+    start = next((i for i, t in enumerate(tokens) if _SHORT_NUMBER.match(t)), None)
+    if start is None:
+        return None
+    version: list[int] = []
+    for token in tokens[start : start + _MAX_VERSION_PARTS]:
+        if not _SHORT_NUMBER.match(token):
+            break
+        version.append(int(token))
+    if not _tail_ignorable(tokens[start + len(version) :]):
+        return None
+    return tuple(tokens[:start]), tuple(version)
+
+
 def match(provider: str, model: str) -> Match | None:
     """The family and version ``model`` is, or None when it is in no listed family (or has something after its name that
     is not a date or an effort). A match can still be below its family's floor: ``Match.frontier`` says."""

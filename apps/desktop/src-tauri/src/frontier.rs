@@ -161,6 +161,31 @@ fn find(provider: &str, model: &str) -> Option<Found> {
     None
 }
 
+fn line_of(id: &str) -> Option<(Vec<String>, Version)> {
+    let tokens = normalise(id);
+    let start = tokens.iter().position(|t| short(t))?;
+    let version: Version = tokens[start..]
+        .iter()
+        .take(3)
+        .take_while(|t| short(t))
+        .filter_map(|t| t.parse().ok())
+        .collect();
+    tail_ignorable(&tokens[start + version.len()..]).then(|| (tokens[..start].to_vec(), version))
+}
+
+pub(crate) fn same_line_at_least(id: &str, lowest: &str) -> bool {
+    match (line_of(id), line_of(lowest)) {
+        (Some((line, version)), Some((floor_line, floor))) => {
+            line == floor_line && at_least(&version, &floor)
+        }
+        _ => false,
+    }
+}
+
+pub(crate) fn name_of(provider: &str, model: &str) -> Option<String> {
+    find(provider, model).map(|f| f.called)
+}
+
 /// Whether `provider`'s models can never be frontier: a custom endpoint or a runtime on this computer (ADR-0039, `never_frontier` in
 /// `providers.json`). The rule comes first, before the name is looked at, so no model name can make such a model frontier.
 fn never(provider: &str) -> bool {

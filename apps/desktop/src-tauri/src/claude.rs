@@ -32,6 +32,7 @@ use specta::Type;
 
 use crate::providers::{InstallHint, InstallKind};
 
+pub(crate) mod models;
 mod run;
 pub(crate) use run::{ask_cli, run_cli, run_cli_exit};
 
@@ -108,18 +109,6 @@ pub type Version = (u32, u32, u32);
 /// The alias that is frontier but bills usage credits on a Pro plan: on the subscription ladder only when the user opts in.
 pub const FABLE: &str = "fable";
 
-/// The model aliases the plugin offers for a ladder, cheapest first, each with the oldest Claude Code that serves it. From the
-/// plugin's README ("Requirements", plugin 0.4.0, checked 2026-11-19): Haiku 5.5 needs 2.1.293, Sonnet 5.5 2.1.284 and Opus 5.5
-/// 2.1.280, and Fable 5.2 2.1.321; an older CLI answers `400 Claude Code ... does not support this model`. Which of them a
-/// ladder uses is the frontier list's call (ADR-0037: opus and fable). Fable is frontier, but on a Pro plan it bills usage credits
-/// from the first request, so the subscription ladder setup writes is Opus alone and Fable is an opt-in (`FABLE`).
-pub const ALIASES: &[(&str, Version)] = &[
-    ("haiku", (2, 1, 293)),
-    ("sonnet", (2, 1, 284)),
-    ("opus", (2, 1, 280)),
-    ("fable", (2, 1, 321)),
-];
-
 /// Where the CLI stands, in the words a person needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -191,17 +180,21 @@ pub fn parse_version(text: &str) -> Option<Version> {
 /// The aliases a version serves, cheapest first.
 #[must_use]
 pub fn aliases_for(version: Version) -> Vec<String> {
-    ALIASES
+    models::aliases()
         .iter()
-        .filter(|(_, min)| version >= *min)
-        .map(|(a, _)| (*a).to_owned())
+        .filter(|a| version >= a.oldest)
+        .map(|a| a.name.clone())
         .collect()
 }
 
 /// The oldest version any model needs.
 #[must_use]
 pub fn oldest_supported() -> Version {
-    ALIASES.iter().map(|(_, v)| *v).min().unwrap_or((0, 0, 0))
+    models::aliases()
+        .iter()
+        .map(|a| a.oldest)
+        .min()
+        .unwrap_or((0, 0, 0))
 }
 
 /// `2.1.280` for a version.
@@ -870,9 +863,12 @@ pub fn assess_facts(f: &Facts<'_>) -> Probe {
         state: State::SignedIn,
         version,
         detail: format!(
-            "{with_version} is signed in{}.",
+            "{with_version} is signed in{}.{}",
             plan.as_deref()
-                .map_or_else(String::new, |p| format!(" ({p})"))
+                .map_or_else(String::new, |p| format!(" ({p})")),
+            parsed
+                .and_then(|v| models::newer_models(models::aliases(), v))
+                .map_or_else(String::new, |why| format!(" {why}"))
         ),
         plan,
         aliases: parsed.map(aliases_for).unwrap_or_default(),

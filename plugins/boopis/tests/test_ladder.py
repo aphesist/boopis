@@ -18,10 +18,10 @@ def ladder(*tiers: str, scope_retry: bool = True, retries: int = 0) -> Any:
     )
 
 
-def test_the_default_is_contraprovas_measured_claude_ladder_as_data() -> None:
+def test_the_default_is_the_data_files_one_frontier_tier() -> None:
     default = resolve_ladder(None)
     assert default.names == ("opus",)  # Fable is heavy, so it is never on the default (ADR-0037)
-    assert [t.model.provider for t in default.tiers] == ["anthropic"]
+    assert [str(t.model) for t in default.tiers] == ["anthropic/claude-opus-5-5"]
     assert default.same_tier_scope_retry is True
     again = resolve_ladder(default.to_dict())  # it round-trips as plain data
     assert again == default

@@ -3115,17 +3115,16 @@ async fn on_an_anthropic_key_the_default_ladder_is_opus_alone_and_fable_is_the_s
 }
 
 #[test]
-fn the_models_the_host_names_for_an_anthropic_key_are_the_plugins_own_frontier_ones_and_only_fable_is_heavy()
- {
-    use super::providers::{ANTHROPIC, ANTHROPIC_FABLE, ANTHROPIC_OPUS};
-    // the plugin's default ladder names these through the vendored contraprova: the two must not drift
-    let vendored = include_str!("../../../../../plugins/boopis/_vendor/contraprova/interfaces.py");
-    assert!(vendored.contains(&format!("OPUS = \"{ANTHROPIC_OPUS}\"")));
-    assert!(vendored.contains(&format!("FABLE = \"{ANTHROPIC_FABLE}\"")));
-    assert!(crate::frontier::is_frontier(ANTHROPIC, ANTHROPIC_OPUS));
-    assert!(!crate::frontier::is_heavy(ANTHROPIC, ANTHROPIC_OPUS));
-    assert!(crate::frontier::is_frontier(ANTHROPIC, ANTHROPIC_FABLE));
-    assert!(crate::frontier::is_heavy(ANTHROPIC, ANTHROPIC_FABLE));
+fn fable_on_an_anthropic_key_is_the_names_tables_frontier_and_heavy_model() {
+    let fable = crate::model_names::pinned("fable").unwrap();
+    assert!(crate::frontier::is_frontier(
+        super::providers::ANTHROPIC,
+        fable
+    ));
+    assert!(crate::frontier::is_heavy(
+        super::providers::ANTHROPIC,
+        fable
+    ));
 }
 
 // ---- ADR-0037, the added families: every setup ladder, with and without the new models in the provider's list

@@ -55,7 +55,7 @@ config_schema:
     description: "Mode of new sessions: governed (only boopis tools plus read-only Hermes tools) or ungoverned. Locked at the first prompt of a session."
   ladder:
     type: object
-    description: "Tier ladder, cheapest first: {same_tier_scope_retry, tiers: [{name, model: 'provider/id', effort, max_tokens, retries}]}. Each tier names a Hermes provider by its configured name (never `custom`). Unset means contraprova's measured Claude ladder (haiku, sonnet, opus on `anthropic`). Governed mode needs delegation.backend: boopis in Hermes's config."
+    description: "Tier ladder, cheapest first: {same_tier_scope_retry, tiers: [{name, model: 'provider/id', effort, max_tokens, retries}]}. Each tier names a Hermes provider by its configured name (never `custom`). Unset means the one frontier tier `data/claude-models.json` names on `anthropic` (Claude Opus). Governed mode needs delegation.backend: boopis in Hermes's config."
   start_tier:
     type: string
     description: "The tier a governed task starts at (a name from the ladder). Unset means the first. Escalation climbs from there."
