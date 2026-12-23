@@ -165,13 +165,24 @@ _CACHE: OrderedDict[str, tuple[float, Verdicts]] = OrderedDict()
 _CACHE_LOCK = threading.Lock()
 
 
-def cache_key(review: Review, canonical: str, route: Reviewer) -> str:
+def cache_key(review: Review, route: Reviewer) -> str:
     material = json.dumps(
-        [canonical, review.cwd, review.bot, review.revision, route.provider, route.model, list(review.ids)],
+        [
+            review.tool,
+            dict(review.args),
+            review.cwd,
+            review.bot,
+            review.revision,
+            route.provider,
+            route.model,
+            list(review.ids),
+        ],
         separators=(",", ":"),
         ensure_ascii=False,
+        sort_keys=True,
+        default=str,
     )
-    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+    return hashlib.sha256(material.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def _cached(key: str, now: float) -> Verdicts | None:
@@ -219,7 +230,7 @@ def ask(
     if llm is None or not route.configured:
         raise ReviewerFailure("no reviewer is set up")
     canonical = canonical_action(review.tool, review.args, tables, redact)
-    key = cache_key(review, canonical, route)
+    key = cache_key(review, route)
     now = clock()
     hit = _cached(key, now)
     if hit is not None:

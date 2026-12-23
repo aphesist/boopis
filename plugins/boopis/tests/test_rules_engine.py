@@ -211,6 +211,16 @@ def test_an_owner_rule_is_judged_by_the_reviewer_and_its_verdict_is_cached() -> 
     assert len(llm.calls) == 2
 
 
+def test_two_long_actions_that_differ_only_past_the_cut_are_judged_apart() -> None:
+    t = load()
+    kept: list[str] = []
+    for end in ("ls /srv/aa", "rm /srv/aa"):
+        args = {"command": "x" * int(t.reviewer["max_string"]) + end}
+        review = reviewer.Review("kai", "terminal", args, (reviewer.Asked("r", "no deleting"),), (), {}, "/w", 1)
+        kept.append(reviewer.cache_key(review, reviewer.Reviewer("on", "p", "m")))
+    assert len(set(kept)) == 2
+
+
 @pytest.mark.parametrize(
     "fake",
     [
