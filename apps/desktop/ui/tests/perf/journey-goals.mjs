@@ -29,12 +29,18 @@ export function g3(j) {
   return [`${g.sharePct}% of frames moved, max/median step ${g.maxOverMedian} (${g.maxStep}/${g.medianStep} px)`, g.sharePct >= 90 && g.maxOverMedian <= 2];
 }
 /* the orb drift is exempt (owner, 4 Dec): G4 is judged on everything else; the orbs' own main-thread scheduling is shown beside it */
+export const REST_CPU_MS = 10;
+export function restCpu(j) {
+  const c = j.restPose?.g4?.cpu;
+  return c && typeof c.main === 'number' && typeof c.worker === 'number' ? +(c.main + c.worker).toFixed(1) : null;
+}
 export function g4(j) {
   const g = j.rest && j.rest.g4; if (!g) return ['', undefined];
-  const o = g.other, msgs = g.toWorker + g.fromWorker;
+  const cpu = restCpu(j), o = g.other, msgs = g.toWorker + g.fromWorker;
   return [`everything but the orbs: rAF ${o.raf}, timers ${o.timers}, message ports ${o.ports}, infinite animations ${g.infinite}; ` +
-    `the orbs on the page: rAF ${g.orbs.raf}, timers ${g.orbs.timers}; worker messages ${msgs} (10 s, ${g.orbsInView} orbs in view)`,
-  o.raf === 0 && o.timers === 0 && o.ports === 0 && g.infinite === 0];
+    `the orbs on the page: rAF ${g.orbs.raf}, timers ${g.orbs.timers}; worker messages ${msgs} (10 s, ${g.orbsInView} orbs in view); ` +
+    `CPU with every bot at rest ${cpu === null ? 'unknown' : cpu + ' ms/s'} on the page's main thread and the orb worker (budget ${REST_CPU_MS})`,
+  and3(o.raf === 0 && o.timers === 0 && o.ports === 0 && g.infinite === 0, cpu === null ? null : cpu <= REST_CPU_MS)];
 }
 
 /* Q4's states: pass, fail, unknown, n/a, error. A pass that errored is an error, not n/a, so a broken run never reads green */
@@ -60,7 +66,6 @@ export const NOT_MEASURED = {
   R4: 'every surface that enters also exits, no hidden or display:none mid-transition: no exit-frame check yet (L-code-23)',
   R11: 'motion against MOTION-SPEC (duration within a frame, curve, parts): no trace comparison yet (L-code-24)',
   'R10 freeze': 'the "never a freeze" half of reduced motion: nothing checks that a dip shows at all (L-code-26)',
-  'G4 CPU': 'CPU under 1% at rest with six bots in view: J15 counts callbacks, not CPU time (L-code-28)',
   'R10 webkit': 'reduced motion in WebKitGTK: the runner cannot set prefers-reduced-motion (L-code-25)'
 };
 

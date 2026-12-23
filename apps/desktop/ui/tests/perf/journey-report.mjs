@@ -109,6 +109,15 @@ for (const e of Object.keys(data)) {
     `posts to the orb worker ${g.toWorker}, messages from it ${g.fromWorker}, infinite animations ${g.infinite}` +
     `${g.infiniteList.length ? ' (' + g.infiniteList.join('; ') + ')' : ''}; by source: ${g.by.map(([k, c]) => `\`${k}\` ${c}`).join(', ') || 'nothing'}.`);
 }
+L.push('', 'CPU time over 10 s of the same rest with no probe running, in ms a second, by thread (`/proc`, so Linux only): as the mock leaves the bots ' +
+  '(most of them at work), with every bot at rest (`orbs-rest`), and with every orb still (`orbs-static`). The host is the runner\'s window in WebKitGTK and ' +
+  'every process but the page\'s in Chromium.', '', '| Engine | Bots | Page main | Orb worker | Page other | Host |', '|---|---|---|---|---|---|');
+for (const e of Object.keys(data)) {
+  const j = base(e, 'j15'); if (!j) continue;
+  for (const [k, name] of [['rest', 'as the mock has them'], ['restPose', 'at rest'], ['restStill', 'still']]) {
+    const c = j[k]?.g4?.cpu; if (c) L.push(`| ${e} | ${name} | ${c.main} | ${c.worker} | ${c.other} | ${c.host} |`);
+  }
+}
 L.push('', 'The drift\'s own cost over the same 10 s, with the orbs drifting and with `orbs-static` (every orb still). The worker\'s numbers come from inside ' +
   'it: its draw calls, and its timer and rAF callbacks timed. Main-thread busy time is the ping-pong gaps over max(1 ms, 3x the median gap); the median ' +
   'reads 0 where the clock is coarse, so busy ms/s compares runs of one engine, not engines.', '');

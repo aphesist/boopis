@@ -156,8 +156,11 @@ node tests/perf/journey-report.mjs $S     # journeys.md from journeys-<engine>.j
   and the scroll steps (G3, from the first frame that moved to the last).
 - `rest`: J15 only. The runner sets `window.__perfRestPass` before boot, and only then does `journey-rest.js` wrap the page's rAF,
   timers, message ports and its orb worker (a blob module that imports the real one). After the recording, 10 s with no harness
-  frame: what runs at rest (G4) by source file through the source maps, and the orbs' drift in the worker. Once with the orbs
-  drifting, once with `orbs-static`.
+  frame: what runs at rest (G4) by source file through the source maps, and the orbs' drawing in the worker. Before that window, 10 s
+  of CPU time by thread from `/proc` (`cpu.mjs`, `webkit-runner.py`), with no probe running: the busy probe keeps the main thread busy
+  itself (300 ms/s read where `/proc` says 1), so its number compares runs and is no cost. Three times: as the mock leaves the bots
+  (most at work), with `orbs-rest` (every bot at rest, which G4's CPU budget of 10 ms/s for main thread and worker is held on), and
+  with `orbs-static`. The mock's run is stopped first: with a run live its clock ticks once a second.
 - `sample`: an identical run that reads every mover's box once per frame after layout, so the timing run is not perturbed. Per
   input and mover: intermediate positions, the largest one-frame jump (information), the worst snap (below), the first frame that changed (for J14's resizes, counted from
   the page's resize event), a second burst. It also lists every animated property that is not transform or opacity (R1) and every
@@ -211,7 +214,7 @@ Goals, per journey and engine, each pass, fail, unknown, n/a or error:
   R9: nothing moves again after it settled. R10 (Chromium): nothing snaps under reduced motion; a run in which the media query
   did not match is an error.
 - Not measured yet, printed in every check, each with a LEDGER.md row: R4 (exit frames, L-code-23), R11 (a trace against
-  MOTION-SPEC, L-code-24), R10's "never a freeze" half (L-code-26), G4's CPU under 1% at rest (L-code-28), R10 in WebKitGTK
+  MOTION-SPEC, L-code-24), R10's "never a freeze" half (L-code-26), R10 in WebKitGTK
   (L-code-25).
 
 The red list (`baselines/<class>/journeys-<engine>.json`, `red`) holds every goal that does not pass today, as `journey goal`:

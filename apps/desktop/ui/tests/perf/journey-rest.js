@@ -78,6 +78,10 @@
       let busy = 0, long = 0; for (const g of gaps) { if (g > cut) busy += g - med; if (g > 50) long++; }
       return { busy, long, med };
     };
+    const c0 = await window.__perfNative('cpu'), tc = nowMs();
+    await sleep(ms);
+    const c1 = await window.__perfNative('cpu'), cs = (nowMs() - tc) / 1000;
+    const cpu = c0 && c1 ? Object.fromEntries(Object.keys(c0).map((k) => [k, +((c1[k] - c0[k]) * 1000 / cs).toFixed(1)])) : null;
     const w0 = await workerStats(), t0 = nowMs(); ch.port2.postMessage(0);
     for (const k of ['raf', 'timeout', 'interval', 'toWorker', 'fromWorker', 'port']) cnt[k] = 0;
     cnt.by = {}; cnt.on = true;
@@ -95,6 +99,6 @@
       drawsPerS: per('draws'), workerMsPerS: per('cbMs'), canvasesPerOrbPerS: w0 && w1 && orbs ? +(per('canvases') / orbs).toFixed(1) : null,
       mainBusyMsPerS: +(busy.busy / secs).toFixed(1), idleGapMs: +busy.med.toFixed(3), mainLong: busy.long };
     J.g4 = { ms, raf: cnt.raf, timeouts: cnt.timeout, intervals: cnt.interval, toWorker: cnt.toWorker, fromWorker: cnt.fromWorker, ports: cnt.port,
-      infinite: inf.length, infiniteList: [...new Set(inf)].slice(0, 12), by: Object.entries(cnt.by).sort((a, b) => b[1] - a[1]), orbsInView: orbs, drift };
+      infinite: inf.length, infiniteList: [...new Set(inf)].slice(0, 12), by: Object.entries(cnt.by).sort((a, b) => b[1] - a[1]), orbsInView: orbs, cpu, drift };
   };
 })();

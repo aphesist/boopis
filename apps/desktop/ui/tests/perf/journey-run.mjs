@@ -69,6 +69,7 @@ function summarizeRest(runs, dist) {
   out.g4 = { ms: ok[0].g4.ms, infiniteList: ok[0].g4.infiniteList, by: by(ok[0]).slice(0, 14) };
   for (const k of ['raf', 'timeouts', 'intervals', 'toWorker', 'fromWorker', 'ports', 'infinite', 'orbsInView']) out.g4[k] = median(ok.map((r) => r.g4[k]));
   for (const g of ['orbs', 'other']) out.g4[g] = Object.fromEntries(['raf', 'timers', 'ports'].map((k) => [k, median(ok.map((r) => split(r)[g][k]))]));
+  out.g4.cpu = ok[0].g4.cpu ? Object.fromEntries(Object.keys(ok[0].g4.cpu).map((k) => [k, median(ok.map((r) => r.g4.cpu && r.g4.cpu[k]))])) : null;
   out.g4.drift = { mode: ok[0].g4.drift.mode };
   for (const k of ['workerFramesPerS', 'canvasesPerS', 'canvasesPerOrbPerS', 'drawsPerS', 'workerMsPerS', 'mainBusyMsPerS', 'idleGapMs', 'mainLong']) {
     out.g4.drift[k] = median(ok.map((r) => r.g4.drift[k]));
@@ -172,6 +173,7 @@ export async function runJourneys(o) {
         /* J15's G4: the counters and the worker wrapper are on only here, with the orbs drifting and then still */
         if (passes.includes('rest') && name === 'j15') {
           J.rest = summarizeRest(await times({ mode: 'timing', rest: true }), dist);
+          J.restPose = summarizeRest(await times({ mode: 'timing', rest: true }, 'orbs-rest'), dist);
           J.restStill = summarizeRest(await times({ mode: 'timing', rest: true }, 'orbs-static'), dist);
         }
         if (passes.includes('probe') && wk && name !== 'j1') {

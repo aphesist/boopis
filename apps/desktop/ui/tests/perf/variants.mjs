@@ -11,10 +11,15 @@ const noResnap = `(() => { const raf = window.requestAnimationFrame; let target 
   window.requestAnimationFrame = function (cb) { if (catching && !target) target = cb; return cb === target ? 1e9 : raf.call(window, cb); };
   const tryCatch = (n) => { catching = true; window.__hx.squircle.resnap(); catching = false; if (!target && n > 0) setTimeout(() => tryCatch(n - 1), 60); };
   tryCatch(40); window.__noResnap = () => !!target; })();`;
+const restingOrbs = `(() => { const pose = { reaction: 'pose', 'idle-motion': 'off', mode: 'drift' };
+  const s = (o) => { for (const k in pose) if (o.getAttribute(k) !== pose[k]) o.setAttribute(k, pose[k]); };
+  const all = () => document.querySelectorAll('orb-avatar').forEach(s); all();
+  new MutationObserver(all).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: Object.keys(pose) }); })();`;
 export const VARIANTS = {
   baseline: {},
   'orbs-hidden': { css: 'orb-avatar { display: none !important; }' },
   'orbs-static': { js: staticOrbs },
+  'orbs-rest': { js: restingOrbs },
   'orbs-q0': { js: 'OrbAvatar.quality = 0;' },
   'orbs-q2': { js: 'OrbAvatar.quality = 2;' },
   'orbs-dock-only': { js: staticWhere("!o.closest('#hx-dock')") },

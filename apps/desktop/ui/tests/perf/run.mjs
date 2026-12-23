@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, serve, startServers, OUT } from '../lib.mjs';
 import { VARIANTS } from './variants.mjs';
+import { chromiumCpu } from './cpu.mjs';
 import { JOURNEYS, runJourneys } from './journey-run.mjs';
 
 const require = createRequire(import.meta.url);
@@ -138,6 +139,7 @@ async function chromiumOnce(browser, variant, names, x = {}) {
       const speed = Math.round(Math.abs(args.dy) * 1000 / args.ms);
       await cdp0.send('Input.synthesizeScrollGesture', { x: args.x, y: args.y, yDistance: -args.dy * args.steps, speed, gestureSourceType: 'mouse', preventFling: true });
     }
+    if (op === 'cpu') return chromiumCpu(browser);
     if (op === 'strip' && args.on) await cdp0.send('Page.startScreencast', screencast);
     if (op === 'strip' && !args.on) await cdp0.send('Page.stopScreencast');
   });

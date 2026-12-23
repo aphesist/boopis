@@ -217,7 +217,7 @@
   /* resolved by the host when a native step (a window resize) is done */
   const pending = new Map(); let seq = 0;
   P.native = (op, args) => new Promise((res) => { const id = ++seq; pending.set(id, res); window.__perfPost({ type: 'native', id, op, args }); });
-  P.nativeDone = (id) => { const r = pending.get(id); if (r) { pending.delete(id); r(); } };
+  P.nativeDone = (id, v) => { const r = pending.get(id); if (r) { pending.delete(id); r(v); } };
   window.__perfNative = window.__perfNative || P.native;
   window.__perfNativeDone = P.nativeDone;
 })();

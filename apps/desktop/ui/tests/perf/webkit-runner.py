@@ -14,7 +14,7 @@ other Python on PATH (hence the explicit interpreter).
   --grab-clock         with --grab: write <out>.nut with wall-clock timestamps (for the journeys' frame strips)
   --grab-early         with --grab: start before the page loads (J1's boot)
 """
-import argparse, json, sys, time
+import argparse, json, os, sys, time
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('WebKit2', '4.1')
@@ -117,6 +117,32 @@ def wheel(args, done):
     GLib.timeout_add(args['ms'], tick)
 
 
+def children(pid):
+    out = []
+    for d in filter(str.isdigit, os.listdir('/proc')):
+        try:
+            s = open('/proc/%s/stat' % d).read()
+        except OSError:
+            continue
+        if int(s[s.rindex(')') + 2:].split()[1]) == pid:
+            out.append((int(d), s[s.index('(') + 1:s.rindex(')')]))
+    return out
+
+
+def cpu():
+    out = {'main': 0.0, 'worker': 0.0, 'other': 0.0, 'host': 0.0}
+    for pid, name in [(os.getpid(), 'host')] + children(os.getpid()):
+        for tid in os.listdir('/proc/%d/task' % pid):
+            try:
+                s = int(open('/proc/%d/task/%s/schedstat' % (pid, tid)).read().split()[0]) / 1e9
+                thread = open('/proc/%d/task/%s/comm' % (pid, tid)).read().strip()
+            except OSError:
+                continue
+            web = name.startswith('WebKitWebProces')
+            out['host' if not web else 'main' if int(tid) == pid else 'worker' if 'Worker' in thread and 'JIT' not in thread else 'other'] += s
+    return out
+
+
 def run_js(src):
     view.evaluate_javascript(src, -1, None, None, None, None, None)
 
@@ -156,6 +182,8 @@ def on_message(_ucm, jsr):
     elif t == 'native' and msg.get('op') == 'wheel':
         mid = msg['id']
         wheel(msg['args'], lambda: run_js('window.__perfNativeDone(%d)' % mid))
+    elif t == 'native' and msg.get('op') == 'cpu':
+        run_js('window.__perfNativeDone(%d, %s)' % (msg['id'], json.dumps(cpu())))
     elif t == 'native':
         run_js('window.__perfNativeDone(%d)' % msg['id'])
     elif t == 'result':

@@ -192,7 +192,7 @@
   });
   J_('j15', {
     label: 'J15 60 s at rest with six bots in view (a room of six; G4 over 10 s after the recording, rest pass only)', movers: ['col', 'pill'],
-    setup: room6,
+    setup: async () => { await room6(); if (J.rest) H().data().run.stop(); },
     run: async () => {
       if (P.mode === 'strip') { await act('at rest', () => {}, { strip: true, span: 1000 }); await sleep(1500); return; }
       await sleep(50000);
