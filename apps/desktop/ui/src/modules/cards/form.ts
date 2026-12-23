@@ -19,7 +19,7 @@ import { data as provider } from '../../data';
 import type { FieldSchema, FormSpec, PickerKind } from '../../data';
 import { later } from '../chat/compose';
 import { reviewHTML } from './review';
-import { formsHost } from './forms-host';
+import { keyStoreLine } from '../../host/key-store'; import { formsHost } from './forms-host';
 import type { HxCard } from './card';
 import { bot, cap, originOf } from './parts';
 import type { KnownOrigin } from './parts';
@@ -270,7 +270,7 @@ function formHTML(c: Ctx): string {
   }
   /* a permission is exactly the AskCard: its scope is the answers, not a field */
   const fields = d.kind === 'permission' ? '' : extrasHTML(d) + props(d).map(([name, p]) => fieldHTML(c, st, name, p)).join('');
-  return H.askCard({ ...head, variant: 'form', ask: plain(cap(d.title)), ...(d.why ? { sub: plain(d.why) } : {}), ...(fields ? { fields } : {}), ...(d.effect ? { effect: plain(d.effect) } : d.kind === 'credential' ? { effect: 'Stored in your system’s keychain' } : {}), answers: answersOf(d, st), attrs: { 'data-form': d.kind, 'data-origin': originWord(o) } });
+  return H.askCard({ ...head, variant: 'form', ask: plain(cap(d.title)), ...(d.why ? { sub: plain(d.why) } : {}), ...(fields ? { fields } : {}), ...(d.effect ? { effect: plain(d.effect) } : d.kind === 'credential' && keyStoreLine() ? { effect: keyStoreLine() } : {}), answers: answersOf(d, st), attrs: { 'data-form': d.kind, 'data-origin': originWord(o) } });
 }
 
 /** focus a form's first control (a screen that just drew one: the store, connectors, providers, first run) */

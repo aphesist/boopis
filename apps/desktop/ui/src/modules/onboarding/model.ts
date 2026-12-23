@@ -76,7 +76,7 @@ export function foundRows(states: ReadonlyMap<string, ProviderState>): ModelRow[
   const rows: Array<ModelRow & { o: number }> = [];
   for (const { entry, way } of shownWays()) {
     const s = states.get(way.id);
-    if (!s || !(s.status === 'connected' || s.status === 'found_local')) continue;
+    if (!s || !(s.status === 'connected' || s.status === 'saved' || s.status === 'found_local')) continue;
     rows.push({ ...foundRow(entry, way, s), o: (ORDER[way.kind] ?? 3) * 1000 + entry.rank });
   }
   return rows.sort((a, b) => a.o - b.o).map(({ o: _o, ...r }) => r);
@@ -110,9 +110,10 @@ export function keyTiles(states: ReadonlyMap<string, ProviderState>): LabTile[] 
     const main = keys.find((w) => !w.region);
     if (!main) continue;
     const regional = keys.filter((w) => w.region);
-    const on = [main, ...regional].find((w) => states.get(w.id)?.status === 'connected');
+    const stands = (w: Way): string | undefined => states.get(w.id)?.status;
+    const on = [main, ...regional].find((w) => stands(w) === 'connected') ?? [main, ...regional].find((w) => stands(w) === 'saved');
     out.push({
-      way: on?.id ?? main.id, entry: e.id, kind: on ? 'use' : 'key', name: nameOf(e, main), word: on ? 'Connected' : '',
+      way: on?.id ?? main.id, entry: e.id, kind: on ? 'use' : 'key', name: nameOf(e, main), word: on ? (stands(on) === 'connected' ? 'Connected' : 'Saved') : '',
       ...(regional.length ? { regions: [{ way: main.id, label: 'International' }, ...regional.map((w) => ({ way: w.id, label: w.region === 'china' ? 'China' : w.region ?? '' }))] } : {})
     });
   }

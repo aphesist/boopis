@@ -44,7 +44,7 @@ describe('the Settings row of the Claude subscription', () => {
 
   beforeEach(() => { document.body.replaceChildren(); });
   const bridge = (list: ProviderState[]): ProvidersBridge => ({
-    list: () => Promise.resolve(list), probe: () => Promise.resolve([]), setKey: () => Promise.reject(new Error('no')), remove: () => Promise.reject(new Error('no')),
+    list: () => Promise.resolve(list), probe: () => Promise.resolve([]), checkKey: () => Promise.reject(new Error('not here')), setKey: () => Promise.reject(new Error('no')), remove: () => Promise.reject(new Error('no')),
     signOut: () => Promise.reject(new Error('no')), signinStart: () => Promise.reject(new Error('no')), signinCancel: () => Promise.resolve(), onSigninEnd: () => Promise.resolve(() => undefined),
     testEndpoint: () => Promise.reject(new Error('no')), addEndpoint: () => Promise.reject(new Error('no')), useLocal: () => Promise.reject(new Error('no'))
   });

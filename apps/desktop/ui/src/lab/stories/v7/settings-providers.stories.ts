@@ -20,7 +20,7 @@ const baseline = (over: Over = {}, extra: ProviderState[] = []): ProviderState[]
 ];
 const bridge = (list: () => Promise<ProviderState[]>, probe: ProviderState[] = []): ProvidersBridge => ({
   list, probe: () => Promise.resolve(probe),
-  setKey: () => Promise.reject(new Error('lab')), remove: () => Promise.reject(new Error('lab')), signOut: () => Promise.reject(new Error('lab')),
+  setKey: () => Promise.reject(new Error('lab')), checkKey: () => Promise.reject(new Error('lab')), remove: () => Promise.reject(new Error('lab')), signOut: () => Promise.reject(new Error('lab')),
   signinStart: () => Promise.reject(new Error('lab')), signinCancel: () => Promise.resolve(), onSigninEnd: () => Promise.resolve(() => undefined),
   testEndpoint: () => Promise.resolve({ outcome: 'listed', models: ['qwen3-coder-30b', 'llama-3.3-70b-instruct'], answered_at: null, status: 200, loopback: true, code: null, detail: null }),
   addEndpoint: () => Promise.reject(new Error('lab')),

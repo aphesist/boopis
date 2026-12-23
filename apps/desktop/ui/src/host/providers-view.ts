@@ -27,6 +27,7 @@ import type { ChatgptBridge } from './chatgpt-signin';
 import { localUseNote, useLocalRuntime } from './local-runtime';
 import { commands } from './bindings';
 import type { ConnectorLogin, InstallHint } from './bindings';
+import { keyForm, keyHint } from './provider-key';
 import { brandOf } from './signin-brands';
 import { focusForm } from '../modules/cards/form';
 
@@ -37,7 +38,7 @@ export const FILTERS: ReadonlyArray<{ value: Filter; label: string }> = [
 ];
 
 /** what a row's button does */
-export type Do = 'key' | 'remove' | 'signin' | 'signout' | 'continue' | 'recheck' | 'use' | 'endpoint' | 'copy' | 'guide';
+export type Do = 'key' | 'check' | 'remove' | 'signin' | 'signout' | 'continue' | 'recheck' | 'use' | 'endpoint' | 'copy' | 'guide';
 export interface Action { do: Do; label: string; primary?: boolean; ghost?: boolean }
 
 /** A sign-in card a stream other than this one draws (xAI, Copilot): mounted in place of the list for its way. */
@@ -118,6 +119,7 @@ export function costHint(way: Way): string {
 /** the line under a way's label: the host's words about its state (the reason it is not working, what it found on this computer),
     else the cost hint, else nothing */
 export function hintOf(way: Way, state: ProviderState | null | undefined): string {
+  if (way.kind === 'key' && state && state.status !== 'needs_key') return keyHint(state);
   return state?.detail ?? costHint(way);
 }
 
@@ -130,7 +132,7 @@ export function actionsFor(way: Way, state: ProviderState | null | undefined, ca
   switch (way.kind) {
     case 'key':
       if (s === 'needs_key') return [{ do: 'key', label: 'Add key', primary: true }];
-      return [{ do: 'key', label: 'Change key' }, { do: 'remove', label: 'Remove', ghost: true }];
+      return [...(s === 'connected' ? [] : [{ do: 'check' as const, label: 'Check' }]), { do: 'key', label: 'Change key' }, { do: 'remove', label: 'Remove', ghost: true }];
     case 'local':
       return s === 'found_local' ? [{ do: 'use', label: 'Use', primary: true }] : [{ do: 'recheck', label: 'Check again' }];
     case 'signin': {
@@ -284,19 +286,6 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Record
   return n;
 };
 
-/** the credential card for a key way */
-export function keyForm(entry: Entry, way: Way, changing: boolean): FormSpec {
-  const url = way.key?.url ? way.key.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
-  const notes = way.notes.filter((n) => !rowNote(n)).map((n) => n.text);
-  const why = [url ? `Make a key at ${url}.` : '', 'Kept on this computer.', ...notes].filter(Boolean).join(' ');
-  return {
-    id: 'provider.key.' + way.id, kind: 'credential', title: `${changing ? 'Change the key for' : 'Add a key for'} ${way.label}`, origin: { kind: 'host' }, defer: false, why,
-    provider: entry.label, receipt: 'Saved on this computer',
-    schema: { properties: { key: { type: 'string', title: 'API key', 'x-secret': true } }, required: ['key'] },
-    submit: { label: 'Save key' }, cancel: { label: 'Cancel' }
-  };
-}
-
 /** the sink a form card answers into while it is on screen */
 const sink = (h: FlowHandlers): FormsSource => ({
   submit: h.submit, cancel: h.cancel, signin: () => Promise.reject(new Error('There is nothing to sign in to here.')),
@@ -390,7 +379,10 @@ export function mountProviders(host: HTMLElement, deps: ProvidersDeps): Provider
     show(cardOf(keyForm(r.entry, r.way, changing), {
       async submit(_id, outcome) {
         const key = outcome.secrets['key'] ?? '';
-        try { await bridge.setKey(r.way.id, key); } catch (e) { throw new Error(message(e)); }
+        let st: ProviderState;
+        try { st = await bridge.setKey(r.way.id, key); } catch (e) { throw new Error(message(e)); }
+        if (st.code === 'hx.provider.key_rejected') throw new Error(st.detail ?? 'The provider did not accept that key.');
+        if (st.detail) deps.notify(st.detail);
         later(back);
       },
       cancel() { back(); return Promise.resolve(); }
@@ -452,6 +444,7 @@ export function mountProviders(host: HTMLElement, deps: ProvidersDeps): Provider
       case 'signin': case 'continue': if (r?.way.signin?.flow === 'cli') claudeSignin(t, r.way); else if (r) signinFlow(r.way); break;
       case 'signout': bridge.signOut(wayId).then(() => read(false), (e: unknown) => { deps.notify(message(e)); }); break;
       case 'recheck': void read(true); break;
+      case 'check': t.disabled = true; bridge.checkKey(wayId).then((st) => { if (st.status === 'saved' && st.detail) deps.notify(st.detail); }, (e: unknown) => { deps.notify(message(e)); }).finally(() => { void read(false); }); break;
       case 'copy': {
         const hint = r?.state?.install;
         if (hint) copyText(hint.command).then(() => { deps.notify(`Copied: run it in ${hint.shell}, then Check again`); }, () => { deps.notify('Copy is blocked here.'); });

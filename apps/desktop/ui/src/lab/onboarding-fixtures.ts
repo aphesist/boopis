@@ -54,7 +54,7 @@ export const OLLAMA: Partial<ProviderState> = { status: 'found_local', models_co
 export function providersHost(list: ProviderState[], probe: ProviderState[] = []): ProvidersBridge {
   const no = (): Promise<never> => Promise.reject(new Error('lab'));
   return {
-    list: () => Promise.resolve(list), probe: () => Promise.resolve(probe), setKey: no, remove: no, signOut: no, signinStart: () => new Promise<never>(() => undefined), signinCancel: () => Promise.resolve(),
+    list: () => Promise.resolve(list), probe: () => Promise.resolve(probe), setKey: no, checkKey: no, remove: no, signOut: no, signinStart: () => new Promise<never>(() => undefined), signinCancel: () => Promise.resolve(),
     onSigninEnd: () => Promise.resolve(() => undefined), testEndpoint: no, addEndpoint: no, useLocal: no
   };
 }

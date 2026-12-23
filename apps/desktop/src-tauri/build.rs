@@ -74,6 +74,7 @@ const COMMANDS: &[&str] = &[
     "store_source_remove",
     "provider_list",
     "provider_set_key",
+    "provider_check_key",
     "provider_remove",
     "provider_test_endpoint",
     "provider_add_endpoint",

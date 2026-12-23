@@ -26,8 +26,10 @@ pub enum WayKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum ProviderStatus {
-    /// Ready to use: signed in, or a key is in place and was accepted (or not yet checked and nothing says otherwise).
+    /// Ready to use: signed in, or or a key is in place and the provider accepted it.
     Connected,
+    /// A key is in place that no provider has accepted yet: it was never checked, or the check got no answer about it.
+    Saved,
     /// A key way with no key saved.
     NeedsKey,
     /// A sign-in way not signed in.
@@ -147,6 +149,12 @@ impl ProviderState {
     #[must_use]
     pub fn connected(provider: &str, way: &str, kind: WayKind) -> Self {
         Self::base(provider, way, kind, ProviderStatus::Connected)
+    }
+
+    pub(crate) fn saved(provider: &str, way: &str, asked: Option<u64>) -> Self {
+        let mut s = Self::base(provider, way, WayKind::Key, ProviderStatus::Saved);
+        s.checked_at = asked;
+        s
     }
 
     /// A key way with no key.

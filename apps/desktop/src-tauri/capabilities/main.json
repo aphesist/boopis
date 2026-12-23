@@ -81,6 +81,7 @@
     "allow-store-source-remove",
     "allow-provider-list",
     "allow-provider-set-key",
+    "allow-provider-check-key",
     "allow-provider-remove",
     "allow-provider-test-endpoint",
     "allow-provider-add-endpoint",

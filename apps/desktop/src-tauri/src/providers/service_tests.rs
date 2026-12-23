@@ -212,6 +212,8 @@ fn answer(status: u16, body: &str) -> std::result::Result<Reply, String> {
     })
 }
 
+mod keys;
+
 struct Rig {
     _dir: tempfile::TempDir,
     fake: Arc<Fake>,
@@ -453,59 +455,6 @@ async fn z_ai_and_kimi_stay_on_the_pay_as_you_go_address() {
     assert!(kept(&r.store, "provider.kimi-coding").is_none());
 }
 
-#[tokio::test]
-async fn the_check_says_what_the_provider_said_and_the_key_stays_saved() {
-    let cases: Vec<(
-        std::result::Result<Reply, String>,
-        ProviderStatus,
-        Option<&str>,
-    )> = vec![
-        (listing(&["a"]), ProviderStatus::Connected, None),
-        (
-            answer(401, r#"{"error":"no"}"#),
-            ProviderStatus::Error,
-            Some("hx.provider.key_rejected"),
-        ),
-        (
-            answer(403, "forbidden"),
-            ProviderStatus::Error,
-            Some("hx.provider.key_rejected"),
-        ),
-        (
-            Err("timed out".into()),
-            ProviderStatus::Error,
-            Some("hx.provider.unreachable"),
-        ),
-        // an answer the check cannot read does not fail the key: it is saved and not verified, and the state says so
-        (answer(404, "not found"), ProviderStatus::Connected, None),
-        (
-            answer(200, "<html></html>"),
-            ProviderStatus::Connected,
-            None,
-        ),
-    ];
-    for (reply, status, code) in cases {
-        let r = rig(vec![reply]);
-        let s = r.svc.set_key("deepseek.key", KEY).await.unwrap();
-        assert_eq!(s.status, status);
-        assert_eq!(s.code.as_deref(), code);
-        assert!(s.is_consistent());
-        assert_eq!(
-            kept(&r.store, "provider.deepseek").as_deref(),
-            Some(KEY),
-            "the key stays saved"
-        );
-        if status == ProviderStatus::Connected && s.models_count.is_none() {
-            assert!(
-                s.detail
-                    .as_deref()
-                    .unwrap()
-                    .contains("could not be used to check")
-            );
-        }
-    }
-}
-
 /// What the live probe found (`tests/live_signins.rs`): xAI answers a wrong key with 400 and "Incorrect API key provided", and six
 /// providers list their models for any key at all. A wrong key is refused in plain words, and a list open to anyone is not taken
 /// for an accepted key.
@@ -522,18 +471,18 @@ async fn a_400_about_the_key_refuses_it_and_an_open_list_is_not_an_accepted_key(
     // a 400 about something else is not a refused key
     let r = rig(vec![answer(400, r#"{"error":"model field is required"}"#)]);
     let s = r.svc.set_key("deepseek.key", KEY).await.unwrap();
-    assert_eq!(s.status, ProviderStatus::Connected);
+    assert_eq!(s.status, ProviderStatus::Saved);
 
     // the same list with no key at all: open to anyone, so the key is saved and not called accepted
     let r = rig(vec![listing(&["a", "b"]), listing(&["a", "b"])]);
     let s = r.svc.set_key("nvidia.key", KEY).await.unwrap();
-    assert_eq!(s.status, ProviderStatus::Connected);
+    assert_eq!(s.status, ProviderStatus::Saved);
     assert_eq!(s.models_count, None, "no count that suggests the key works");
     assert!(
         s.detail
             .as_deref()
             .unwrap()
-            .contains("shows its models to anyone"),
+            .contains("only when it is used"),
         "{:?}",
         s.detail
     );
@@ -612,12 +561,12 @@ async fn a_key_route_tells_a_wrong_key_where_the_model_list_cannot() {
     assert_eq!(seen.len(), 1);
     assert_eq!(seen[0].0, "https://huggingface.co/api/whoami-v2");
     assert!(seen[0].1.contains(&bearer));
-    // ... and a 200 there is a working key: connected, not "shows its models to anyone"
+    // ... and a 200 there is a working key: connected, not only saved
     let r = rig(vec![answer(200, r#"{"type":"user","name":"someone"}"#)]);
     let s = r.svc.set_key("huggingface.key", KEY).await.unwrap();
     assert_eq!(s.status, ProviderStatus::Connected);
     assert!(s.code.is_none());
-    assert!(!s.detail.as_deref().unwrap_or("").contains("anyone"));
+    assert!(!s.detail.as_deref().unwrap_or("").contains("only when"));
     assert_eq!(r.seen.lock().unwrap().len(), 1);
 
     // Ollama Cloud: an empty request to its chat route, which checks the key first, so nothing runs
@@ -633,7 +582,7 @@ async fn a_key_route_tells_a_wrong_key_where_the_model_list_cannot() {
     let r = rig(vec![answer(400, r#"{"error":"model is required"}"#)]);
     let s = r.svc.set_key("ollama-cloud.key", KEY).await.unwrap();
     assert_eq!(s.status, ProviderStatus::Connected);
-    assert!(!s.detail.as_deref().unwrap_or("").contains("anyone"));
+    assert!(!s.detail.as_deref().unwrap_or("").contains("only when"));
     // NovitaAI's chat route the same
     let r = rig(vec![answer(
         401,
@@ -653,7 +602,7 @@ async fn a_key_route_tells_a_wrong_key_where_the_model_list_cannot() {
         s.detail
             .as_deref()
             .unwrap()
-            .contains("shows its models to anyone")
+            .contains("only when it is used")
     );
     let seen = r.seen.lock().unwrap().clone();
     assert_eq!(seen[0].0, "https://api.kilo.ai/api/profile");
@@ -789,7 +738,7 @@ async fn the_list_reads_keys_endpoints_and_leaves_hidden_ways_and_the_add_row_ou
     assert_eq!(by("deepseek.key").status, ProviderStatus::Connected);
     assert_eq!(
         by("xai.key").status,
-        ProviderStatus::Connected,
+        ProviderStatus::Saved,
         "a key in the profile's .env counts"
     );
     assert_eq!(by("openai.key").status, ProviderStatus::NeedsKey);

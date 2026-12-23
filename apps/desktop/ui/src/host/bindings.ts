@@ -213,15 +213,18 @@ export const commands = {
 	 */
 	providerList: (profile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ProviderState_Serialize[]>("provider_list", { profile }, options),
 	/**
-	 *  Save a key for a key way, wire it and check it once. The key goes to the keychain (`secret://provider.<slug>/api_key`) and
-	 *  the engine's configuration gets the two usual writes; the key is in no result, log or error. The check is one model listing:
-	 *  a refusal or a failure to reach the provider comes back in the returned state (status `error`, code `hx.provider.key_rejected`
-	 *  or `hx.provider.unreachable`) and the key stays saved. An error means nothing was saved.
+	 *  Check a key once with a model listing, then save it (`secret://provider.<slug>/api_key`) and make the engine's two usual writes.
+	 *  A key the provider refuses is not saved (status `error`, `hx.provider.key_rejected`); one it could not be asked about is.
 	 * 
 	 *  Errors: `hx.provider.unknown`, `hx.provider.unsupported` (a way with no key), `hx.provider.key_invalid`, `hx.secrets.*`,
 	 *  `hx.setup.config_failed`.
 	 */
 	providerSetKey: (way: string, key: string, profile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ProviderState_Serialize>("provider_set_key", { way, key, profile }, options),
+	/**
+	 *  Check a saved key again. Errors: `hx.provider.unknown`, `hx.provider.unsupported`, `hx.provider.not_found` (no key of boopis's
+	 *  own), `hx.secrets.*`.
+	 */
+	providerCheckKey: (way: string, profile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ProviderState_Serialize>("provider_check_key", { way, profile }, options),
 	/**
 	 *  Take a way away: its keychain secret and its configuration (for an endpoint, its whole `providers.<slug>` entry). A ladder
 	 *  tier that names it is left as it is and governed mode says why it cannot run. Returns the state afterwards.
@@ -2873,8 +2876,10 @@ export type ProviderState_Serialize = {
 
 /**  Where a way stands. */
 export type ProviderStatus = 
-/**  Ready to use: signed in, or a key is in place and was accepted (or not yet checked and nothing says otherwise). */
+/**  Ready to use: signed in, or or a key is in place and the provider accepted it. */
 "connected" | 
+/**  A key is in place that no provider has accepted yet: it was never checked, or the check got no answer about it. */
+"saved" | 
 /**  A key way with no key saved. */
 "needs_key" | 
 /**  A sign-in way not signed in. */

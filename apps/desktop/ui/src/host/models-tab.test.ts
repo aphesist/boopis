@@ -5,8 +5,8 @@ import type { RowOpts } from '@boopis/ui';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { governedRows, ladderRows, mountModels } from './models-tab';
 import { registerSigninCard } from './providers-view';
+import { baseline, state } from './provider-states.fixture';
 import type { EndpointRequest, ProviderState, ProvidersBridge } from './providers-bridge';
-import { entries } from '../data/providers';
 import type { ModelsDeps } from './models-tab';
 import { changeModels } from './change-models';
 import { planView } from './free-tier';
@@ -263,14 +263,6 @@ describe('Settings > Models: the heavy models\' switches (ADR-0037)', () => {
 
 
 /* ───────── Providers (ADR-0039) ───────── */
-const state = (way: string, status: ProviderState['status'], extra: Partial<ProviderState> = {}): ProviderState => {
-  const kind = (way.endsWith('.local') ? 'local' : way.endsWith('.key') || way.includes('.key-') || way.startsWith('opencode.') ? 'key' : way === 'custom.endpoint' || way.startsWith('custom.') ? 'custom' : 'signin') as ProviderState['kind'];
-  return { provider: way.split('.')[0] ?? way, way, kind, status, code: null, detail: null, plan: null, models_count: null, base_url: null, signin: null, checked_at: null, install: null, ...extra };
-};
-/** the host's answer for every way of the catalogue: keys missing, sign-ins out, runtimes not found (never probed) */
-const baseline = (): ProviderState[] => entries().flatMap((e) => e.ways.filter((w) => !w.hidden).map((w) => state(w.id, w.kind === 'key' ? 'needs_key' : w.kind === 'signin' ? 'signed_out' : w.kind === 'local' ? 'not_found' : 'connected')))
-  .filter((x) => x.way !== 'custom.endpoint');   /* the host leaves the add-one row out and lists the endpoints made */
-
 function fakeProviders(over: Partial<Record<string, unknown>> = {}): ProvidersBridge & { calls: string[]; keys: string[]; added: EndpointRequest[]; list: () => Promise<ProviderState[]> } {
   const calls: string[] = [];
   const keys: string[] = [];
@@ -280,6 +272,7 @@ function fakeProviders(over: Partial<Record<string, unknown>> = {}): ProvidersBr
     list: () => { calls.push('list'); return Promise.resolve(baseline()); },
     probe: () => { calls.push('probe'); return Promise.resolve([] as ProviderState[]); },
     setKey: (way: string, key: string) => { calls.push('setKey:' + way); keys.push(key); return Promise.resolve(state(way, 'connected')); },
+    checkKey: (way: string) => { calls.push('checkKey:' + way); return Promise.resolve(state(way, 'connected')); },
     remove: (way: string) => { calls.push('remove:' + way); return Promise.resolve(state(way, 'needs_key')); },
     signOut: (way: string) => { calls.push('signOut:' + way); return Promise.resolve(state(way, 'signed_out')); },
     signinStart: () => Promise.reject(new Error('not here')),
@@ -330,7 +323,7 @@ describe('Settings > Models: Providers', () => {
     const bad = rowOf(panel, 'Anthropic API key') as HTMLElement;
     expect(bad.querySelector('[data-status]')?.textContent).toBe('Key refused');
     expect(bad.textContent).toContain('Anthropic refused the key.');
-    expect([...bad.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Change key', 'Remove']);
+    expect([...bad.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Check', 'Change key', 'Remove']);
     expect(rowOf(panel, 'OpenAI API key')?.querySelector('.k7-row__sub'), 'no hint where the label stands alone (2c)').toBeNull();
     expect(rowOf(panel, 'Gemini API key')?.querySelector('.k7-row__sub')?.textContent, 'a cost the label cannot say, one sentence').toBe('A free key from Google AI Studio works, within its daily limits.');
     expect(rowOf(panel, 'Ollama on this computer')?.querySelector('[data-status]')?.textContent).toBe('Not checked');

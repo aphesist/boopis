@@ -46,7 +46,7 @@ fn sign_in_form() -> Form {
         "setup.xai",
         "setup",
         "Sign in with SuperGrok",
-        "Choose Sign in with SuperGrok: boopis shows a one-time code, you open xAI's sign-in page, sign in with your X or xAI account and approve it. boopis keeps the sign-in in your OS keychain and renews it by itself. xAI may refuse the sign-in on some plans whatever your subscription says; an xAI API key works then. Grok 4.7 and later is a heavy model, so governed mode uses it only once you turn on Grok in Settings, Models.",
+        "Choose Sign in with SuperGrok: boopis shows a one-time code, you open xAI's sign-in page, sign in with your X or xAI account and approve it. boopis keeps the sign-in on this computer and renews it by itself. xAI may refuse the sign-in on some plans whatever your subscription says; an xAI API key works then. Grok 4.7 and later is a heavy model, so governed mode uses it only once you turn on Grok in Settings, Models.",
         json!({"type": "object", "properties": {}}),
     );
     form.signin = Some(super::SignIn {

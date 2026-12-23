@@ -1,5 +1,4 @@
 //! The boopis desktop host: the machine authority of the Tauri app (`docs/ARCHITECTURE.md` sections 1, 3, 4, 10).
-//!
 //! It owns the Hermes lifecycle, the gateway connection (a validating, multiplexing proxy), the OS keychain, windows
 //! and notifications. The UI owns the experience and the backend (Hermes plus the plugin) owns the work.
 
@@ -145,6 +144,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::store_source_remove,
             commands::provider_list,
             commands::provider_set_key,
+            providers::service::keys::provider_check_key,
             commands::provider_remove,
             commands::provider_test_endpoint,
             commands::provider_add_endpoint,

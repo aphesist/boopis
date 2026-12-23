@@ -1577,7 +1577,7 @@ pub fn store_source_remove(
 
 /// The provider commands' engine for a profile: its configuration through the engine's own CLI, the keychain, the one outbound read,
 /// and the two sign-ins this host can read (Claude Code's, ChatGPT's).
-fn providers_engine(
+pub(crate) fn providers_engine(
     app: &AppHandle,
     state: &AppState,
     profile: Option<String>,
@@ -1611,10 +1611,8 @@ pub async fn provider_list(
     Ok(providers_engine(&app, &state, profile)?.list().await?)
 }
 
-/// Save a key for a key way, wire it and check it once. The key goes to the keychain (`secret://provider.<slug>/api_key`) and
-/// the engine's configuration gets the two usual writes; the key is in no result, log or error. The check is one model listing:
-/// a refusal or a failure to reach the provider comes back in the returned state (status `error`, code `hx.provider.key_rejected`
-/// or `hx.provider.unreachable`) and the key stays saved. An error means nothing was saved.
+/// Check a key once with a model listing, then save it (`secret://provider.<slug>/api_key`) and make the engine's two usual writes.
+/// A key the provider refuses is not saved (status `error`, `hx.provider.key_rejected`); one it could not be asked about is.
 ///
 /// Errors: `hx.provider.unknown`, `hx.provider.unsupported` (a way with no key), `hx.provider.key_invalid`, `hx.secrets.*`,
 /// `hx.setup.config_failed`.

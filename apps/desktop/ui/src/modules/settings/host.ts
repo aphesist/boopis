@@ -76,9 +76,7 @@ const real: SettingsHost = {
   diagnostics: () => null,
   keyStore: async () => {
     if (!inTauri()) return null;
-    const { commands } = await import('../../host/bindings');
-    const kind = await commands.secretStoreKind();
-    return kind === 'file' ? 'file' : kind === 'keychain' ? 'keychain' : null;
+    return (await import('../../host/key-store')).readKeyStore();
   }
 };
 /** the host as Settings uses it; the desktop app's parts are made once, on first use */

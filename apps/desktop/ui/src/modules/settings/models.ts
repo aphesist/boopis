@@ -5,6 +5,7 @@
    section (the voice circle's "Set up voice"). Its first line names where keys are kept (ADR-0068), quietly, with no program named. */
 import { kit } from '@boopis/ui';
 import { logger } from '../../core/log';
+import { KEY_STORE_WORDS } from '../../host/key-store';
 import { settingsHost } from './host';
 import { pageEl } from './page';
 import type { Page } from './page';
@@ -12,8 +13,6 @@ import { closeDialog } from './page';
 import { mountVoice } from './voice';
 
 const log = logger('settings-models');
-/** the one quiet line naming where keys are kept */
-export const KEY_STORE_WORDS = { keychain: 'Keys are stored in your keychain.', file: 'Keys are stored in an encrypted file.' } as const;
 
 export function modelsPage(): Page {
   const { el, body } = pageEl('models', 'Models');

@@ -643,7 +643,7 @@ pub(crate) fn saved(store: &dyn SecretStore, r: &SecretRef) -> bool {
 
 pub(super) fn credential_form(provider: &str) -> Form {
     let r = SecretRef::provider_key(provider);
-    let kept = "It is saved in your OS keychain, not in a file, and boopis hands it to the models from there.";
+    let kept = "It is kept on this computer, and boopis hands it to the models from there.";
     let (name, body) = match provider {
         "openrouter" => (
             "OpenRouter",
@@ -1173,7 +1173,7 @@ fn ladder_form(
     }
     let _ = write!(
         body,
-        "\n\nChatGPT subscription: you sign in with your ChatGPT account on OpenAI's own page, and boopis keeps the sign-in in your OS keychain. OpenAI: an API key from the OpenAI platform. Gemini: a free key from Google AI Studio. xAI: an API key from xAI."
+        "\n\nChatGPT subscription: you sign in with your ChatGPT account on OpenAI's own page, and boopis keeps the sign-in on this computer. OpenAI: an API key from the OpenAI platform. Gemini: a free key from Google AI Studio. xAI: an API key from xAI."
     );
     let default = ids[0].clone();
     Form::new(
@@ -1587,7 +1587,7 @@ fn chatgpt_form() -> Form {
         "setup.chatgpt",
         "setup",
         "Sign in with ChatGPT",
-        "Choose Sign in with ChatGPT: boopis opens OpenAI's sign-in page in your browser, you sign in with your ChatGPT account and allow boopis to use your ChatGPT plan, and the browser sends you back. boopis keeps the sign-in in your OS keychain and renews it by itself. Governed work then runs on the models your ChatGPT plan includes.",
+        "Choose Sign in with ChatGPT: boopis opens OpenAI's sign-in page in your browser, you sign in with your ChatGPT account and allow boopis to use your ChatGPT plan, and the browser sends you back. boopis keeps the sign-in on this computer and renews it by itself. Governed work then runs on the models your ChatGPT plan includes.",
         json!({"type": "object", "properties": {}}),
     );
     form.signin = Some(super::SignIn {

@@ -14,8 +14,9 @@ export interface ProvidersBridge {
   list(): Promise<ProviderState[]>;
   /** ask the runtimes on this computer; called when the section is shown and on "Check again", never in the background */
   probe(): Promise<ProviderState[]>;
-  /** save a key (to the keychain, by the host) and check it once; the key is in no result */
+  /** check a key once and save it unless the provider refuses it; the key is in no result */
   setKey(way: string, key: string): Promise<ProviderState>;
+  checkKey(way: string): Promise<ProviderState>;
   remove(way: string): Promise<ProviderState>;
   signOut(way: string): Promise<ProviderState>;
   signinStart(way: string): Promise<SigninCode>;
@@ -36,6 +37,7 @@ export function tauriProvidersBridge(): ProvidersBridge {
     list: () => call(commands.providerList(null)),
     probe: () => call(commands.providerProbeLocal(null)),
     setKey: (way, key) => call(commands.providerSetKey(way, key, null)),
+    checkKey: (way) => call(commands.providerCheckKey(way, null)),
     remove: (way) => call(commands.providerRemove(way, null)),
     signOut: (way) => call(commands.providerSignOut(way, null)),
     signinStart: (way) => call(commands.providerSigninStart(way, null)),

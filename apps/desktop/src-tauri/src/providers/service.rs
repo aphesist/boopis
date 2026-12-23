@@ -31,6 +31,8 @@ use crate::setup::providers::{
 use crate::setup::state;
 use crate::setup::watched;
 
+pub(crate) mod keys;
+
 /// What the last probe of the runtimes on this computer found, by way id (this run only; `provider_probe_local` fills it).
 static LAST_LOCAL: Mutex<BTreeMap<String, ProviderState>> = Mutex::new(BTreeMap::new());
 
@@ -176,26 +178,6 @@ impl Providers {
             .collect())
     }
 
-    async fn key_states(&self, env: Vec<String>) -> Result<BTreeMap<String, ProviderState>> {
-        let store = self.secrets.clone();
-        tokio::task::spawn_blocking(move || {
-            catalogue()
-                .ways()
-                .filter(|(_, w)| !w.hidden && w.kind == WayKind::Key)
-                .map(|(e, w)| {
-                    let state = if key_in_place(store.as_ref(), &env, &w.id) {
-                        ProviderState::connected(&e.id, &w.id, WayKind::Key)
-                    } else {
-                        ProviderState::needs_key(&e.id, &w.id)
-                    };
-                    (w.id.clone(), state)
-                })
-                .collect()
-        })
-        .await
-        .map_err(|e| crate::error::joined(&e))
-    }
-
     /// A sign-in way the host or Claude Code owns: its state, read from its owner. A way that is offered only while the entry's
     /// sign-in is unused is left out while it is in use (`None`). A sign-in nothing owns yet is an error state saying so,
     /// never a guess.
@@ -266,37 +248,6 @@ impl Providers {
         })
         .await
         .map_err(|e| crate::error::joined(&e))
-    }
-
-    /// Save a key for a key way, wire it and check it once with a model listing.
-    ///
-    /// # Errors
-    /// As `provider_set_key`: `hx.provider.unknown`, `unsupported`, `key_invalid`, `hx.secrets.*`, `hx.setup.config_failed`. Nothing
-    /// is saved when it fails.
-    pub async fn set_key(&self, way_id: &str, raw: &str) -> Result<ProviderState> {
-        let Target::Way(entry, way) = resolve(way_id)? else {
-            return Err(unsupported("an endpoint's key is set when it is saved"));
-        };
-        let rule = way
-            .key
-            .as_ref()
-            .filter(|_| way.kind != WayKind::Signin && way.config == Config::Builtin && !way.hidden)
-            .ok_or_else(|| unsupported("this way takes no key here"))?;
-        let engine = way
-            .engine
-            .as_deref()
-            .ok_or_else(|| unsupported("this way has no provider"))?;
-        let key = clean_key(raw, &rule.refuse_prefixes)?;
-        let r = SecretRef::parse(&way.secret_ref().ok_or_else(|| unsupported("no key"))?)?;
-        let previous = self.secrets.get(&r.service(), &r.name)?;
-        self.secrets.set(&r.service(), &r.name, &key)?;
-        if let Err(e) = wire(self.ops.as_ref(), engine, false).await {
-            self.restore(&r, previous.as_deref());
-            return Err(Error::Setup("hx.setup.config_failed", e.to_string()));
-        }
-        let note = self.reload().await;
-        let found = self.verify(way, &key).await;
-        Ok(key_state(entry, way, &found, note))
     }
 
     fn restore(&self, r: &SecretRef, previous: Option<&str>) {
@@ -384,6 +335,7 @@ impl Providers {
             ));
         }
         self.secrets.delete(&r.service(), &r.name)?;
+        keys::forget(&self.ops.home(), &way.id);
         let cfg = |e: Error| Error::Setup("hx.setup.config_failed", e.to_string());
         if let Some(v) = &var {
             self.ops
@@ -406,7 +358,7 @@ impl Providers {
         let note = self.reload().await;
         let env = dotenv_names(&self.ops.home());
         let mut s = if key_in_place(self.secrets.as_ref(), &env, &way.id) {
-            let mut c = ProviderState::connected(&entry.id, &way.id, WayKind::Key);
+            let mut c = ProviderState::saved(&entry.id, &way.id, None);
             c.detail = Some("A key from the engine's own settings is still in use.".into());
             c
         } else {
@@ -740,7 +692,7 @@ fn claude_state(entry: &Entry, way: &Way, p: &claude::Probe) -> ProviderState {
     s
 }
 
-/// What a key way shows after its check: connected (with what the listing said) or an error with its code and plain words.
+/// What a key way shows after its check: what the provider said about the key, or that it said nothing.
 #[must_use]
 pub fn key_state(
     entry: &Entry,
@@ -748,50 +700,33 @@ pub fn key_state(
     found: &std::result::Result<KeyCheck, Error>,
     note: Option<String>,
 ) -> ProviderState {
-    let (e, w) = (&entry.id, &way.id);
+    let error = |code: &str, detail: &str| {
+        ProviderState::error(&entry.id, &way.id, WayKind::Key, code, detail)
+    };
+    let saved = |detail: &str| {
+        let mut s = ProviderState::saved(&entry.id, &way.id, None);
+        s.detail = Some(detail.to_owned());
+        s
+    };
     let mut s = match found {
         Ok(KeyCheck::Accepted(n)) => {
-            let mut c = ProviderState::connected(e, w, WayKind::Key);
+            let mut c = ProviderState::connected(&entry.id, &way.id, WayKind::Key);
             c.models_count = (*n > 0).then_some(*n);
             c.detail = (*n > 0).then(|| format!("{n} models listed."));
             c
         }
-        Ok(KeyCheck::Unverified(_)) => {
-            let mut c = ProviderState::connected(e, w, WayKind::Key);
-            c.detail =
-                Some("Saved. The provider's model list could not be used to check the key.".into());
-            c
-        }
-        Ok(KeyCheck::Rejected) => ProviderState::error(
-            e,
-            w,
-            WayKind::Key,
-            "hx.provider.key_rejected",
-            "The provider did not accept that key.",
-        ),
-        Ok(KeyCheck::Public) => {
-            let mut c = ProviderState::connected(e, w, WayKind::Key);
-            c.detail = Some(
-                "Saved. This provider shows its models to anyone, so boopis can check the key only when you first use it."
-                    .into(),
-            );
-            c
-        }
-        Ok(KeyCheck::Unreachable) => ProviderState::error(
-            e,
-            w,
-            WayKind::Key,
+        Ok(KeyCheck::Unverified(_)) => saved("The provider did not say whether the key works."),
+        Ok(KeyCheck::Public) => saved("This provider checks a key only when it is used."),
+        Ok(KeyCheck::Rejected) => keys::refused(entry, way),
+        Ok(KeyCheck::Unreachable) => error(
             "hx.provider.unreachable",
-            "boopis could not reach the provider to check the key. The key is saved. Check your internet connection or proxy.",
+            "The key is saved, but boopis could not reach the provider to check it.",
         ),
         Err(err) => {
             crate::error::keep(err.code(), &err.to_string());
-            ProviderState::error(
-                e,
-                w,
-                WayKind::Key,
+            error(
                 err.code(),
-                "boopis could not check the key. The key is saved.",
+                "The key is saved, but boopis could not check it.",
             )
         }
     };

@@ -6,7 +6,7 @@ import type { FormOutcome, FormSpec, FormsSource } from '../../data';
 import { createMockProvider } from '../../data/mock-provider';
 import { createCard } from './index';
 import type { HxCard } from './index';
-import { useFormsHost } from './forms-host';
+import { setKeyStore } from '../../host/key-store'; import { useFormsHost } from './forms-host';
 import { questionShape } from './form';
 import { FORM_LONG, FORM_SPECS } from '../../lab/fixtures';
 
@@ -215,10 +215,10 @@ describe('every field', () => {
 });
 
 describe('every kind', () => {
-  it('credential: one secret Field, "Stored in your system\'s keychain" when the form says nothing else, Save key; the key goes to the host alone', async () => {
-    const c = mount(fixture('credential', { effect: undefined }));
+  it('credential: one secret Field, where this computer keeps keys when the form says nothing else, Save key; the key goes to the host alone', async () => {
+    setKeyStore('file'); const c = mount(fixture('credential', { effect: undefined }));
     expect(c.querySelectorAll('.k7-ask__fields [data-kit~="Field"]').length).toBe(1);
-    expect(c.querySelector('.k7-ask__effect')?.textContent).toBe('Stored in your system’s keychain');
+    expect(c.querySelector('.k7-ask__effect')?.textContent).toBe('Keys are stored in an encrypted file.');
     expect(labels(c)[0]).toBe('Save key');
     const events: unknown[] = [];
     document.addEventListener('hx:card-action', (e) => events.push((e as CustomEvent).detail.value), { once: true });

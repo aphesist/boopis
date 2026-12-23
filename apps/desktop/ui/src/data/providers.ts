@@ -106,6 +106,7 @@ export function neverFrontier(provider: string): boolean {
 /** the word a status gets beside a row (text, never colour alone) */
 export const STATUS_WORDS: Readonly<Record<ProviderStatus, string>> = {
   connected: 'Connected',
+  saved: 'Saved',
   needs_key: 'No key',
   signed_out: 'Not signed in',
   needs_install: 'Not installed',
