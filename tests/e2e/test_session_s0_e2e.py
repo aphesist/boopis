@@ -67,7 +67,7 @@ def project(stack: HermesStack, tmp_path_factory: pytest.TempPathFactory) -> Pat
     (root / ".hermes").mkdir()
     (root / ".hermes" / "boopis.yaml").write_text(f"gate:\n  command: {sys.executable} -c pass\n  timeout_s: 60\n")
     (stack.root / "home").mkdir(parents=True, exist_ok=True)
-    (stack.root / "home" / ".gitconfig").write_text("[user]\n\tname = The Owner\n\temail = owner@example.com\n")
+    (stack.root / "home" / ".gitconfig").write_text("[user]\n\tuseConfigOnly = true\n")
     git(root, "init", "-q")
     git(root, "add", "-A")
     git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init")
