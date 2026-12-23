@@ -9,7 +9,7 @@ fn failed(why: &str) -> TestReport {
 }
 
 #[tokio::test]
-async fn one_that_does_not_connect_is_never_left_on_by_an_install_a_test_or_the_switch() {
+async fn one_that_does_not_connect_is_never_left_on_by_an_install_or_the_switch() {
     let r = rig();
     r.hermes.st().test = Some(failed("Connection closed"));
     let request = req(
@@ -30,8 +30,13 @@ async fn one_that_does_not_connect_is_never_left_on_by_an_install_a_test_or_the_
     assert!(!on() && !test.ok, "the switch: {test:?}");
 
     r.hermes.st().servers.get_mut("mine").unwrap()["enabled"] = json!(true);
-    assert!(r.engine.test("mine").await.unwrap().switched_off && !on());
+    let test = r.engine.test("mine").await.unwrap();
+    assert!(
+        !test.ok && !test.switched_off && on(),
+        "a test asks: {test:?}"
+    );
 
+    r.engine.set_enabled("mine", false).await.unwrap();
     r.hermes.st().test = None;
     assert!(r.engine.test("mine").await.unwrap().ok);
     assert!(!on(), "a test alone never switches one on");

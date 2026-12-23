@@ -25,11 +25,7 @@ pub(super) async fn off_if_failed(
 impl Engine {
     pub async fn test(&self, name: &str) -> Result<TestReport> {
         let found = self.find(name).await?;
-        let t = self.probe(&found).await?;
-        if found.enabled && found.plugin.is_none() {
-            return Ok(off_if_failed(self.ops.as_ref(), name, false, t).await);
-        }
-        Ok(t)
+        self.probe(&found).await
     }
 
     async fn probe(&self, found: &Installed) -> Result<TestReport> {

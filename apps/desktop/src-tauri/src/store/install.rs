@@ -1203,7 +1203,7 @@ impl Store {
             .map(|s| InstallStep {
                 name: s.title.clone(),
                 ok: step_ok(s.state),
-                note: Some(s.detail.clone()),
+                note: Some(connectors::why::step_words(s, report.test.as_ref())),
             })
             .collect();
         steps.insert(

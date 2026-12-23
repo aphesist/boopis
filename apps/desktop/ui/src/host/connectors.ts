@@ -23,7 +23,7 @@ import type { FormSpec } from '../data';
 import { clipSpots, tipsIfClipped, watchCuts } from '../core/clip';
 import { connectorSigninForm } from './forms';
 import type { ConnectorCatalogEntry, ConnectorInfo, ConnectorInstall, ConnectorRequest, ConnectorSource, ConnectorTest, ConnectorsBridge } from './connectors-bridge';
-import { addConnector, didNotConnect, failedTest, formCard, installs, message, notConnected } from './connector-add';
+import { NOT_CONNECTED, addConnector, didNotConnect, failedTest, formCard, installs, message, notConnected } from './connector-add';
 export { textValues } from './connector-add';
 
 const log = logger('connectors');
@@ -103,6 +103,7 @@ export function collectionRow(c: Pick<ConnectorCatalogEntry, 'id' | 'name' | 'pu
   return { sub: c.description.trim(), end: installed.has(c.id) ? 'added' : ways.length <= 24 ? ways : plural(c.variants.length, 'way') };
 }
 
+const stillSwitched = (name: string, on: boolean, why: string): string => `${name} did not connect and is ${on ? 'still on' : 'off'}.${why === NOT_CONNECTED ? '' : ' ' + why}`;
 const OFF_UNTIL = 'It is off until it connects.';
 /** what an install did, in lines a person reads: the host's steps, its test as the one sentence the store row says (the test's step
     carries the engine's words, which go to Diagnostics only) */
@@ -297,8 +298,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
     say(`Testing ${called(name)}…`);
     try {
       const t = await br().test(name);
-      if (t.switched_off) await drawInstalled();
-      say(t.ok ? `${called(name)}: connected, ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') : ''}.` : `${called(name)}${t.switched_off ? ' is off' : ''}: ${notConnected(t)}`);
+      say(t.ok ? `${called(name)}: connected, ${String(t.tools.length)} tool${t.tools.length === 1 ? '' : 's'}${t.tools.length ? ': ' + t.tools.slice(0, 8).map((x) => x.name).join(', ') : ''}.` : stillSwitched(called(name), have.find((c) => c.name === name)?.enabled ?? false, notConnected(t)));
     } catch (e) { say(`${called(name)}: ${message(e)}`); }
   }
 
@@ -342,7 +342,7 @@ export async function mountConnectors(panel: HTMLElement, deps: ConnectorsDeps):
   /* ───────── add ───────── */
   async function addFlow(source: ConnectorSource, entry?: { id: string; variant: string }): Promise<void> {
     let end;
-    try { end = await addConnector(br(), source, entry, showFlow, settle); } catch (e) { deps.notify(message(e)); return; }
+    try { end = await addConnector(br(), source, entry, showFlow, settle, entry ? { answered: 'You chose to add ' + called(entry.id) } : {}); } catch (e) { deps.notify(message(e)); return; }
     if (end.kind === 'installed') drawResult(end.into, end.report, end.request); else void showList();
   }
 

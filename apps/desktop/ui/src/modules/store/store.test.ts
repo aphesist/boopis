@@ -112,6 +112,15 @@ describe('the store view', () => {
     expect(text(root)).toContain('is installed');
     expect(engineWordsIn(root)).toEqual([]);
   });
+  it('a connector that did not connect is not called installed', async () => {
+    const store = createMockStore({ empty: true });
+    const off = { ...store, install: async (...a: Parameters<typeof store.install>) => ({ ...await store.install(...a), kind: 'connector' as const, title: 'Context7', enabled: false }) };
+    const host = document.createElement('div'); document.body.append(host);
+    const view = mountStore(host, { store: off, notify: () => undefined, project: () => '~/work/api', settle: 0, enter: false }); view.show('browse', 'skills-hub:example-org/sql-review'); await tick(20);
+    review(host)?.click(); await tick(30);
+    await submitForm(host.querySelector('hx-card') as never, true); await tick(30);
+    expect([text(host).includes('Context7 did not connect and is off'), text(host).includes('Context7 is installed')]).toEqual([true, false]);
+  });
   it('offers a fresh review when the plan changed, and only this bot where the project forbids hooks', async () => {
     const store = createMockStore({ empty: true });
     const bad = { ...store, install: () => Promise.reject({ code: 'hx.store.plan_changed', message: 'What would be installed changed since the card was shown, so nothing was installed. Review it again.' }) };

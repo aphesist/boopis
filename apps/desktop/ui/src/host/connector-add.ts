@@ -142,11 +142,12 @@ function testReason(t: Pick<ConnectorTest, 'code' | 'needs'> | null | undefined)
   if (!code || said === sentenceFor(ENGINE_REFUSED)) return null;
   return code === 'hx.connectors.program_missing' && t.needs?.length ? `Install ${namesList(installs(t.needs))}, then test it again.` : said;
 }
+export const NOT_CONNECTED = 'It did not connect.';
 /** why a connector that was added does not work: the test's reason, else that it did not connect (the engine's words to Diagnostics) */
 export function notConnected(t: ConnectorTest | null | undefined): string {
   const why = testReason(t);
   if (t?.error) keepDetail('hx.connectors.failed', t.error);
-  return why ?? 'It did not connect.';
+  return why ?? NOT_CONNECTED;
 }
 /** the connector `name` as the bots `tests` name have it, each by its own test (run here where the install did not run one; `off`: switched on again, which tests it first) */
 async function tested(name: string, tests: ReadonlyArray<readonly [string, ConnectorTest | null, off?: boolean]>, bridgeFor: Bridges): Promise<ConnectorEnd> {

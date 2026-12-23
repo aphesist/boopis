@@ -1089,7 +1089,7 @@ pub async fn connector_list(
     Ok(connector_engine(&app, &state, profile)?.list().await?)
 }
 
-/// Ask Hermes to connect to a server and list its tools; one that is on and does not connect is switched off (`switched_off`).
+/// Ask Hermes to connect to a server and list its tools. It changes no switch.
 #[tauri::command]
 #[specta::specta]
 pub async fn connector_test(

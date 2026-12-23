@@ -130,7 +130,7 @@ export const commands = {
 	connectorInstall: (profile: string | null, request: ConnectorRequest, planHash: string, secrets: { [key in string]: string }, restart: ConnectorRestart | null, options?: InvokeOptions) => __TAURI_INVOKE<ConnectorInstall_Serialize>("connector_install", { profile, request, planHash, secrets, restart }, options),
 	/**  The MCP servers Hermes has, with their state and the keychain references boopis holds for each. */
 	connectorList: (profile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ConnectorInfo_Serialize[]>("connector_list", { profile }, options),
-	/**  Ask Hermes to connect to a server and list its tools; one that is on and does not connect is switched off (`switched_off`). */
+	/**  Ask Hermes to connect to a server and list its tools. It changes no switch. */
 	connectorTest: (profile: string | null, name: string, options?: InvokeOptions) => __TAURI_INVOKE<ConnectorTest_Serialize>("connector_test", { profile, name }, options),
 	/**  Switch a server on or off, through Hermes. On only when it connects or owes a sign-in: the answer is that test, null for off. */
 	connectorSetEnabled: (profile: string | null, name: string, enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ConnectorTest_Serialize | null>("connector_set_enabled", { profile, name, enabled }, options),

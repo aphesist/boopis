@@ -413,7 +413,7 @@ export function mountStore(root: HTMLElement, deps: StoreDeps): StoreView {
   }
   function drawDone(r: InstallReceipt, into: HTMLElement, from: StoreScreen): void {
     const rows = [...r.steps.map((s) => ({ label: s.name, value: s.ok ? 'done' : 'failed', ...(s.note ? { sub: s.note } : {}) })), ...r.notes.map((n) => ({ label: n, wrap: true }))];
-    const box = make('<section class="hx-store__facts" aria-labelledby="hx-store-done">' + head('hx-store-done', `${r.title ?? r.item_id} is installed`) + kit.html.card({ variant: 'settings', rows }) +
+    const box = make('<section class="hx-store__facts" aria-labelledby="hx-store-done">' + head('hx-store-done', (r.title ?? r.item_id) + (r.kind === 'connector' && !r.enabled ? ' did not connect and is off' : ' is installed')) + kit.html.card({ variant: 'settings', rows }) +
       (r.restart_needed ? kit.html.notice({ text: 'The engine restarts when no turn is running.' }) : '') + '<div class="hx-store__acts">' +
       kit.html.actions({ buttonsHTML: kit.html.button({ label: 'See what is installed', variant: 'primary', size: 28, attrs: { 'data-store-done': 'installed' } }) + kit.html.button({ label: 'Back to the store', variant: 'ghost', size: 28, attrs: { 'data-store-done': 'back' } }) }) + '</div></section>');
     box.querySelector('[data-store-done="installed"]')?.addEventListener('click', () => { show('installed'); });

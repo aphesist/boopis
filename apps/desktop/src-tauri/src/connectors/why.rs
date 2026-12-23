@@ -67,6 +67,16 @@ pub fn why_failed(error: Option<&str>, signin_needed: bool) -> (Option<&'static 
     (None, Vec::new())
 }
 
+pub(crate) fn step_words(step: &crate::setup::Step, test: Option<&TestReport>) -> String {
+    match connected(test.filter(|_| step.id == "test").cloned()) {
+        Err(e) => {
+            crate::error::keep(e.code(), &step.detail);
+            e.to_string()
+        }
+        Ok(()) => step.detail.clone(),
+    }
+}
+
 pub(crate) fn connected(test: Option<TestReport>) -> Result<()> {
     match test {
         Some(t) if !t.ok && !t.signin_needed => {
@@ -173,5 +183,23 @@ mod tests {
         ] {
             assert!(crate::error::catalogued(code), "{code}");
         }
+    }
+
+    #[test]
+    fn a_failed_test_s_step_is_said_in_boopis_s_words() {
+        let step = |id: &str| crate::setup::Step {
+            id: id.into(),
+            detail: "Connection closed by hermes".into(),
+            ..Default::default()
+        };
+        let t = test_report(&json!({"ok": false, "error": "Connection closed by hermes"}));
+        assert_eq!(
+            step_words(&step("test"), Some(&t)),
+            "Its program stopped before it connected."
+        );
+        assert_eq!(
+            step_words(&step("add"), Some(&t)),
+            "Connection closed by hermes"
+        );
     }
 }

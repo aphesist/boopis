@@ -130,12 +130,12 @@ describe('Settings › Connectors says the same', () => {
     await mountConnectors(panel, { bridge: kai, notify: () => undefined, settle: 0 });
     panel.querySelector<HTMLElement>('[data-conn-more="context7"]')?.click();
     document.querySelector<HTMLElement>('[data-conn-test="context7"]')?.click(); await tick();
-    expect([panel.querySelector('[data-conn-status]')?.textContent, installLines(report(test({ switched_off: true })))]).toEqual(['Context7: ' + NEEDS, [NEEDS, 'It is off until it connects.']]);
+    expect([panel.querySelector('[data-conn-status]')?.textContent, installLines(report(test({ switched_off: true })))]).toEqual(['Context7 did not connect and is still on. ' + NEEDS, [NEEDS, 'It is off until it connects.']]);
     expect(installLines(report(test({ code: 'hx.connectors.timed_out', needs: [] })))).toContain('Wait a moment, then test this connector again.');
     kai.now = test({ code: null, needs: [], error: 'Connection closed by `hermes` gateway' });
     panel.querySelector<HTMLElement>('[data-conn-more="context7"]')?.click();
     document.querySelector<HTMLElement>('[data-conn-test="context7"]')?.click(); await tick();
-    expect(panel.querySelector('[data-conn-status]')?.textContent, 'no cause: the plain sentence, the words in Diagnostics').toBe('Context7: It did not connect.');
+    expect(panel.querySelector('[data-conn-status]')?.textContent, 'no cause: the plain sentence, the words in Diagnostics').toBe('Context7 did not connect and is still on.');
     expect(engineDetails().at(-1)?.detail).toBe('Connection closed by `hermes` gateway');
     const blocked = { ...report(null), steps: [{ id: 'test', title: 'Connection test', state: 'blocked', detail: 'mcp.servers.test: `hermes` refused', code: null }] } as unknown as ConnectorInstall;
     expect(installLines(blocked), 'a test the host could not run: its step\'s words stay out').toEqual(['It did not connect.', NOTE]);
@@ -152,7 +152,7 @@ describe('Settings › Connectors says the same', () => {
     panel.querySelector('[data-hold]')?.dispatchEvent(new CustomEvent('ui:commit', { bubbles: true, cancelable: true }));
     const folded = (): Element | null => panel.querySelector('[data-form-row]'), wait = (): Element | null => panel.querySelector('[data-add-wait]');
     await vi.waitFor(() => { expect(folded()).toBeTruthy(); });
-    expect([folded()?.textContent?.includes('You chose to add context7'), folded()?.querySelector('[data-kit~="StatusWord"]')?.textContent, wait()?.textContent?.includes('Installing'), !!panel.querySelector('[data-hold], [aria-busy="true"]')],
+    expect([folded()?.textContent?.includes('You chose to add Context7'), folded()?.querySelector('[data-kit~="StatusWord"]')?.textContent, wait()?.textContent?.includes('Installing'), !!panel.querySelector('[data-hold], [aria-busy="true"]')],
       'answered at once, its status line under it, nothing busy left').toEqual([true, 'adding', true, false]);
     expect((folded() as Element).compareDocumentPosition(wait() as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     installed();
