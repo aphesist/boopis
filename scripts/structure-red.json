@@ -272,7 +272,7 @@
     "apps/desktop/src-tauri/src/store/net.rs": 4,
     "apps/desktop/src-tauri/src/store/net_tests.rs": 1,
     "apps/desktop/src-tauri/src/store/normalize.rs": 13,
-    "apps/desktop/src-tauri/src/store/plan.rs": 2,
+    "apps/desktop/src-tauri/src/store/plan.rs": 1,
     "apps/desktop/src-tauri/src/store/reasons.rs": 1,
     "apps/desktop/src-tauri/src/store/recommended.rs": 2,
     "apps/desktop/src-tauri/src/store/search.rs": 1,
