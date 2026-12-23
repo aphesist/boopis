@@ -1,10 +1,3 @@
-"""``plugin.boopis.*``: the boopis-v1 RPC (docs/PROTOCOL.md section 3).
-
-Handlers are ``fn(params, *, session_id=None, **kw)`` and return JSON-able values. They raise a
-``BoopisError`` for a refusal; Hermes reports it as ``plugin_rpc_failed`` with the text
-``<ClassName>: hx.<code>: <message>`` (see ``errors.py``).
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -94,7 +87,6 @@ MAX_TAIL_LIMIT = 1000
 
 
 def _host_capabilities() -> list[str]:
-    """What the host adds: ``host-ops-v1`` once the host-ops channel answered at load."""
     from ..hostops import CAPABILITY, available
 
     return [CAPABILITY] if available() else []
@@ -115,7 +107,6 @@ def _int(params: Mapping[str, Any], key: str, default: int) -> int:
 
 
 def _kernel(rt: Any) -> dict[str, Any] | None:
-    """Whether the exec kernel can start here: ``{ok, reason}``, or None when there is no hx to sandbox it."""
     from ..exec import available
     from ..exec.probe import sandbox_problem
 
@@ -191,7 +182,6 @@ def describe(params: Mapping[str, Any], *, session_id: str | None = None, **_: A
 
 
 def _refused_toolsets() -> dict[str, Any]:
-    """The engine toolsets the Session tab never loads (``policy/session_refused_toolsets.json``)."""
     import json
     from pathlib import Path
 
@@ -207,8 +197,6 @@ def _effective_ladder(rt: Any, state: Any) -> Any:
 
 
 def _frontier(rt: Any, settings: Any, state: Any, ladder: Any) -> dict[str, Any]:
-    """``frontier`` (ADR-0037): the models governed mode allows, whether the ladder (the session's, else the configured
-    one) is all frontier, and, for a session that has begun, whether its own model is."""
     from ..governance.frontier import session_refusal, view
     from ..governance.ladder import resolve_ladder
 
@@ -225,8 +213,6 @@ def _frontier(rt: Any, settings: Any, state: Any, ladder: Any) -> dict[str, Any]
 
 
 def _ladder_errors(rt: Any, state: Any) -> list[str]:
-    """Why the session's tier ladder cannot run (a provider Hermes has no configuration for, an unknown start tier);
-    empty when it can, or when the session is not governed and has no cascade."""
     from ..governance.ladder import ladder_problems
 
     if state.mode != "governed":
@@ -238,8 +224,6 @@ def _ladder_errors(rt: Any, state: Any) -> list[str]:
 
 
 def _tier_ladder(ladder: Any) -> Mapping[str, Any]:
-    """A ``Tier[]`` from ``mode.set`` (``model`` as ``{provider, id}`` or ``'provider/id'``) as the
-    settings' ladder form, validated by contraprova's own ``TierLadder``."""
     from .._vendor.contraprova.interfaces import TierLadder
 
     if not isinstance(ladder, list) or not ladder:
@@ -286,11 +270,6 @@ def mode_set(params: Mapping[str, Any], *, session_id: str | None = None, **_: A
 
 
 def mode_once(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """``mode.once``: the next message of a governed session runs outside governed mode, for that turn only (the owner's
-    "@ ... can turn off governed mode for that message"). The mode and toolsets are fixed at the first prompt and stay
-    fixed: this arms one turn (``turns.py``). It resets itself when the turn ends, however it ends, and lapses if no
-    turn starts within two minutes. ``armed: false`` withdraws it (the message could not be sent). Answers whether the
-    session is armed: an ungoverned session has no governance to suspend, so it answers ``armed: false``."""
     from .. import turns
 
     sid = _session_id(params, session_id)
@@ -302,9 +281,6 @@ def mode_once(params: Mapping[str, Any], *, session_id: str | None = None, **_: 
 
 
 def turns_bind(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """``turns.bind``: the turn that just completed was stored as these rows (``message.complete.persisted_turn``), so
-    the model that answered, and what the turn showed (a council's member answers, the task cards), survive a resume.
-    ``{recorded: false}`` when the plugin saw no model request for it."""
     from .. import turns
 
     rt = runtime()
@@ -312,9 +288,6 @@ def turns_bind(params: Mapping[str, Any], *, session_id: str | None = None, **_:
 
 
 def turns_models(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """``turns.models``: the recorded turns of the session, oldest first: ``{model, route, ungoverned, user_row_id,
-    row_ids}`` and, when the turn showed them, ``council`` and ``children``; ``model`` as ``provider/model``. A turn
-    that is not listed is unknown."""
     from .. import turns
 
     rt = runtime()
@@ -349,10 +322,6 @@ def ledger_stats(params: Mapping[str, Any], *, session_id: str | None = None, **
 
 
 def cascade_start_tier(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """``cascade.start_tier``: where the next governed task starts on the ladder (a tier name), or ``null`` for the
-    configured start. Unlike ``mode.set`` it is allowed after the first prompt: the start tier is read when a task is
-    dispatched, so it does not touch the cached prompt. It is how a person's pick, or the UI's Smart choice, applies in
-    governed mode; the gate still escalates past it."""
     sid = _session_id(params, session_id)
     start = params.get("start_tier")
     if start is not None and (not isinstance(start, str) or not start):
@@ -371,10 +340,6 @@ def cascade_start_tier(params: Mapping[str, Any], *, session_id: str | None = No
 
 
 def dispatch_roster(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
-    """``dispatch.roster``: the models the person can use right now (``{models: [{provider, model}]}``, in the order he
-    prefers them), so that ``delegate_task`` of a session made *after* this call can name them (``target``). The tools
-    of a session are fixed when it is created (prompt caching), so a model signed in later is named by the next session.
-    Returns the words each model answers to. Not session-bound: it is the process's menu, set by the desktop."""
     models = params.get("models")
     if not isinstance(models, list):
         raise InvalidParamsError("models must be a list of {provider, model}")
@@ -388,8 +353,6 @@ def dispatch_roster(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
 
 
 def cascade_state(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """Where the session's cascade is: its ladder, and the current task, tier, attempt and status (``idle`` when no
-    task has run). ``governance.engine.state_view`` reads the ledger and the live run."""
     from ..governance.engine import state_view
 
     sid = _session_id(params, session_id)
@@ -398,8 +361,6 @@ def cascade_state(params: Mapping[str, Any], *, session_id: str | None = None, *
 
 
 def prices_refresh(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """One HTTPS GET of the models.dev catalogue into the Hermes root's cache. Takes no URL: the address is fixed.
-    ``max_age_s`` leaves a file younger than that alone (``{skipped: "fresh", age_s}``)."""
     rt = runtime()
     if not rt.load_settings().value.prices.refresh_enabled:
         raise PricesDisabledError("prices.refresh_enabled is false in the plugin settings")
@@ -417,7 +378,6 @@ def prices_refresh(params: Mapping[str, Any], *, session_id: str | None = None, 
 
 
 def budget_state(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """The session's current run against its bot's cap per run, and the team's month (ADR-0050)."""
     from .. import budget
 
     rt = runtime()
@@ -426,7 +386,6 @@ def budget_state(params: Mapping[str, Any], *, session_id: str | None = None, **
 
 
 def budget_get(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """The team's monthly budget and this month's spend, for every profile of the root."""
     from .. import budget
 
     rt = runtime()
@@ -441,7 +400,6 @@ def budget_get(params: Mapping[str, Any], *, session_id: str | None = None, **_:
 
 
 def budget_set(params: Mapping[str, Any], **_: Any) -> dict[str, Any]:
-    """``{monthly_usd: "50.00" | null}``: set or clear the team's monthly budget (``<root>/boopis/budget.json``)."""
     from ..budget import month
 
     if "monthly_usd" not in params:

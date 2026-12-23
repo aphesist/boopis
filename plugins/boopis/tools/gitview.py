@@ -1,17 +1,3 @@
-"""Read-only git views for ``pack``: ``diff`` and ``log``.
-
-Governed mode removed the shell, and with it ``git diff`` and ``git log``. These two ops give the orchestrator that
-context back without a shell: a fixed argument vector (the model supplies a revision, a few flags and paths, each
-checked, never a word git can read as an option), run in the project folder with an allowlisted environment, a
-timeout and an output cap.
-
-A repository's own configuration cannot run a program through them (the same rules as ``pack.status`` in hx-pack):
-hooks point at nowhere, ``core.fsmonitor`` is off, every configured ``filter.<name>`` driver is switched off, and a
-diff never calls an external diff or a textconv. Nothing a view prints is raw: a diff leaves out every file of the
-shared never-pack list (``.env*``, keys, credential files) and says how many, and the text goes through hx's redaction
-(or is withheld when hx cannot redact it).
-"""
-
 from __future__ import annotations
 
 import os
@@ -30,7 +16,7 @@ OPS = ("diff", "log")
 TIMEOUT_S = 20.0
 OUTPUT_CAP = 4 << 20
 MAX_PATHS = 64
-MAX_FILES = 400  # files one diff names after the secret ones are left out
+MAX_FILES = 400
 DEFAULT_LOG = 20
 MAX_LOG = 200
 DEFAULT_CONTEXT = 3
@@ -47,8 +33,6 @@ _GIT_ENV = {
 
 @dataclass(frozen=True, slots=True)
 class GitItem:
-    """One ``diff`` or ``log`` item of a ``pack`` call, already checked."""
-
     op: str
     rev: str | None = None
     paths: tuple[str, ...] = ()
@@ -63,7 +47,6 @@ def _int(raw: object, default: int, low: int, high: int) -> int:
 
 
 def parse_item(index: int, op: str, item: Mapping[str, Any]) -> tuple[GitItem | None, list[str]]:
-    """The checked item, or the problems with it (nothing is run for an item with a problem)."""
     where = f"items[{index}]"
     problems: list[str] = []
     rev = item.get("rev")
@@ -107,12 +90,7 @@ def _relative(raw: object) -> str | None:
     return pure.as_posix()
 
 
-# ---------------------------------------------------------------- git, with the repository's own config switched off
-
-
 class _Git:
-    """Runs git in ``cwd`` with the base safety settings, and (after ``neutralise``) the filter drivers off."""
-
     def __init__(self, cwd: Path) -> None:
         self.cwd = cwd
         self.config: list[str] = [
@@ -125,8 +103,6 @@ class _Git:
         return run_captured(argv, cwd=self.cwd, env=safe_env(_GIT_ENV), timeout_s=TIMEOUT_S, output_cap=cap)
 
     def neutralise(self) -> str:
-        """Switch off every configured ``filter.<name>`` driver (a diff of the working tree runs clean filters, and a
-        configured one is a program the repository chose). Returns why it could not, or ``""``."""
         found = self.run(["config", "--name-only", "--get-regexp", r"^filter\."], cap=64 * 1024)
         if found.error:
             return found.error
@@ -139,7 +115,7 @@ class _Git:
                 continue
             names[rest.rsplit(".", 1)[0]] = None
         for name in names:
-            if any(c in name for c in "=\n\0"):  # `-c name=value` splits at the first '='
+            if any(c in name for c in "=\n\0"):
                 return f"cannot switch off the git filter {name!r}"
             for key in ("clean=", "smudge=", "process=", "required=false"):
                 self.config += ["-c", f"filter.{name}.{key}"]
@@ -162,9 +138,6 @@ def _pathspecs(paths: Sequence[str]) -> list[str]:
     return ["--", *(f":(literal){p}" for p in paths)] if paths else ["--"]
 
 
-# ---------------------------------------------------------------- the views
-
-
 def _diff_args(item: GitItem) -> list[str]:
     args = ["--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", "--relative"]
     if item.staged:
@@ -182,8 +155,6 @@ def _withheld(name: str, rules: SecretRules) -> bool:
 
 
 def run_diff(cwd: Path, item: GitItem, client: HxClient | None, rules: SecretRules | None = None) -> str:
-    """``git diff`` of the working tree against ``HEAD`` (or ``rev``, or the index with ``staged``), secret files left
-    out. Two calls: the names of the changed files, filtered by the shared never-pack list, then the patch of those."""
     rules = rules or load_rules()
     git = _Git(cwd)
     problem = git.neutralise()
@@ -214,7 +185,6 @@ def run_diff(cwd: Path, item: GitItem, client: HxClient | None, rules: SecretRul
 
 
 def run_log(cwd: Path, item: GitItem, client: HxClient | None) -> str:
-    """``git log``: one line per commit (hash, date, author, subject), newest first."""
     git = _Git(cwd)
     args = [
         "log", "--no-color", "--no-show-signature", f"--max-count={item.max_count}", "--date=short",
@@ -229,7 +199,6 @@ def run_log(cwd: Path, item: GitItem, client: HxClient | None) -> str:
 
 
 def run_item(cwd: Path, item: GitItem, client: HxClient | None) -> str:
-    """The text of one git item. Never raises."""
     try:
         return run_diff(cwd, item, client) if item.op == "diff" else run_log(cwd, item, client)
     except (OSError, ValueError) as exc:

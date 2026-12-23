@@ -1,5 +1,3 @@
-"""``boopis.hx``: the client for the ``hx`` binary and its generated wire types."""
-
 from __future__ import annotations
 
 import shutil
@@ -19,11 +17,10 @@ AVAILABILITY_TTL_S = 30.0
 _log = get_logger("hx")
 _lock = threading.Lock()
 _client: HxClient | None = None
-_cache: tuple[float, str, bool] | None = None  # (checked at, configured path, result)
+_cache: tuple[float, str, bool] | None = None
 
 
 def resolve_path(configured: str = "") -> str | None:
-    """The hx binary: the ``hx_path`` setting, else ``bin/hx`` next to the plugin, else PATH."""
     name = "hx.exe" if sys.platform == "win32" else "hx"
     if configured:
         found = Path(configured).expanduser()
@@ -35,7 +32,6 @@ def resolve_path(configured: str = "") -> str | None:
 
 
 def get_client(configured: str = "", log_file: Path | None = None) -> HxClient | None:
-    """The process's one client (created on first use), or None when no binary is found."""
     global _client
     with _lock:
         if _client is not None and _client.path == resolve_path(configured):
@@ -50,15 +46,12 @@ def get_client(configured: str = "", log_file: Path | None = None) -> HxClient |
 
 
 def running_client() -> HxClient | None:
-    """The client if its hx process is alive now, else None. Never starts hx (the log redactor uses it)."""
     with _lock:
         client = _client
     return client if client is not None and client.running else None
 
 
 def available(configured: str = "") -> bool:
-    """The tools' ``check_fn``: a binary exists and has not crashed out. Cached briefly, because
-    Hermes asks whenever it builds a tool list. Never starts hx."""
     global _cache
     now = time.monotonic()
     with _lock:

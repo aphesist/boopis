@@ -1,14 +1,3 @@
-"""The ``pack`` tool: read the codebase in one call, through ``pack.bundle``.
-
-The model writes flat items (``{op: "search", pattern: ...}``); this module maps them onto hx-pack's
-requests, runs one ``pack.bundle`` call under the plugin's byte budget, and renders the structured
-answer as numbered text. Read-only, so it needs no gate; secrets are redacted and ``.env`` and key
-files never packed by hx-pack itself.
-
-``diff`` and ``log`` are the read-only git views governed mode kept when it dropped the shell (``gitview``): fixed
-argument vectors run by the plugin, in the item's place in the answer.
-"""
-
 from __future__ import annotations
 
 import json
@@ -73,7 +62,6 @@ def _int(raw: object, default: int) -> int:
 
 
 def _item(index: int, raw: object) -> tuple[BundleItem | GitItem | None, list[str]]:
-    """One model item as a typed bundle request."""
     if not isinstance(raw, Mapping):
         return None, [f"items[{index}]: expected an object"]
     item: Mapping[str, Any] = cast("Mapping[str, Any]", raw)
@@ -122,8 +110,6 @@ def _item(index: int, raw: object) -> tuple[BundleItem | GitItem | None, list[st
 
 
 def build_requests(args: Mapping[str, Any]) -> tuple[list[BundleItem | GitItem], list[str]]:
-    """The requests from the tool arguments (hx-pack's bundle items, and the git views the plugin runs itself). A
-    single flat item (``{op: ...}``) is accepted in place of ``items``."""
     raw = args.get("items")
     if raw is None and "op" in args:
         raw = [dict(args)]
@@ -140,9 +126,6 @@ def build_requests(args: Mapping[str, Any]) -> tuple[list[BundleItem | GitItem],
         if req is not None:
             requests.append(req)
     return (requests, []) if not problems else ([], problems)
-
-
-# ---------------------------------------------------------------- rendering
 
 
 def _notes(r: Mapping[str, Any]) -> list[str]:
@@ -238,7 +221,6 @@ def _parts(bundle: Mapping[str, Any]) -> list[str]:
 
 
 def render(bundle: Mapping[str, Any], cap: int) -> dict[str, Any]:
-    """The bundle's answer as one text, cut to ``cap`` bytes at a line boundary if it is longer."""
     return _cut(_parts(bundle), bool(bundle.get("truncated")), cap)
 
 
@@ -251,11 +233,7 @@ def _cut(parts: Sequence[str], truncated: bool, cap: int) -> dict[str, Any]:
     return {"text": text, "bytes": min(len(data), cap), "truncated": truncated}
 
 
-# ---------------------------------------------------------------- the tool
-
-
 def run_pack(rt: Runtime, state: SessionState, args: Mapping[str, Any]) -> dict[str, Any]:
-    """One ``pack`` call. Never raises."""
     requests, problems = build_requests(args)
     if problems:
         return {"status": "invalid", "problems": problems}

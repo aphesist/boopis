@@ -1,16 +1,3 @@
-"""The ``hx`` client: one warm ``hx serve`` child per Hermes process, JSON-RPC 2.0 over stdio.
-
-Frames are newline-delimited JSON (``crates/hx-proto``). Requests may be concurrent: each gets an id
-and a future, a reader thread resolves them. A call that outlives its timeout is cancelled with
-``$/cancelRequest``; hx never drops a running handler, so it then answers truthfully (a result if the
-work finished, ``hx.cancelled`` only if nothing changed) and that answer is returned. If it stays
-silent past a grace period the call raises ``HxTimeoutError`` and the caller must treat the outcome
-as unknown.
-
-A crashed child is restarted on the next call, at most ``RESTART_LIMIT`` times per
-``RESTART_WINDOW_S`` seconds; after that calls fail fast with ``HxUnavailableError``.
-"""
-
 from __future__ import annotations
 
 import itertools
@@ -43,8 +30,6 @@ _log = get_logger("hx")
 
 
 class HxClient:
-    """A lazily started, self-restarting connection to ``hx serve``. Thread-safe."""
-
     def __init__(self, path: str | Path, *, log_file: Path | None = None, extra_args: tuple[str, ...] = ()) -> None:
         self.path = str(path)
         self._args = ["serve", *(["--log-file", str(log_file)] if log_file else []), *extra_args]
@@ -56,12 +41,10 @@ class HxClient:
         self._pending: dict[int, Future[JsonObject]] = {}
         self._starts: deque[float] = deque()
         self._closed = False
-        self._peer: dict[str, PeerHandler] = {}  # methods hx itself may call (``mods.call``)
+        self._peer: dict[str, PeerHandler] = {}
         self._peer_slots = threading.BoundedSemaphore(MAX_PEER_THREADS)
         self.capabilities: frozenset[str] = frozenset()
         self.version: str = ""
-
-    # ------------------------------------------------------------------ lifecycle
 
     def _recent_restarts(self) -> int:
         now = time.monotonic()
@@ -79,7 +62,7 @@ class HxClient:
             if self._alive():
                 assert self._proc is not None
                 return self._proc
-            if self._starts and self._recent_restarts() > RESTART_LIMIT:  # the first start is not a restart
+            if self._starts and self._recent_restarts() > RESTART_LIMIT:
                 raise HxUnavailableError(
                     f"hx crashed {RESTART_LIMIT} times in {RESTART_WINDOW_S:.0f} s; not restarting",
                     data={"stderr": self.stderr_tail()},
@@ -112,7 +95,6 @@ class HxClient:
 
     @property
     def running(self) -> bool:
-        """Whether the child process is alive now (``available`` is also true before the first start)."""
         with self._lock:
             return self._alive()
 
@@ -120,7 +102,6 @@ class HxClient:
         return self._stderr.text() if self._stderr is not None else ""
 
     def close(self) -> None:
-        """Clean shutdown: close stdin (hx finishes accepted requests and exits 0), then escalate."""
         with self._lock:
             self._closed = True
             proc, self._proc = self._proc, None
@@ -135,7 +116,6 @@ class HxClient:
             proc.wait(timeout=SHUTDOWN_GRACE_S)
 
     def available(self) -> bool:
-        """Whether a call could be made now: the child is alive, or may still be (re)started."""
         with self._lock:
             if self._closed:
                 return False
@@ -143,12 +123,7 @@ class HxClient:
                 return True
             return not self._starts or self._recent_restarts() <= RESTART_LIMIT
 
-    # ------------------------------------------------------------------ requests from hx
-
     def serve_peer(self, method: str, handler: PeerHandler) -> None:
-        """Answer ``method`` when hx sends it as a request (``handler(params)``, run on its own thread) or as a
-        notification (the return value is dropped). A handler that raises answers with an error: a
-        ``BoopisError`` keeps its stable code, anything else is ``hx.internal_error``. Thread-safe."""
         self._peer[method] = handler
 
     def _peer_frame(self, proc: subprocess.Popen[bytes], frame: JsonObject) -> None:
@@ -196,8 +171,6 @@ class HxClient:
         except HxUnavailableError:
             _log.warning("could not answer hx: it is gone")
 
-    # ------------------------------------------------------------------ frames
-
     def _reader(self, proc: subprocess.Popen[bytes]) -> None:
         assert proc.stdout is not None
         try:
@@ -243,11 +216,7 @@ class HxClient:
         except (BrokenPipeError, OSError, ValueError) as exc:
             raise HxUnavailableError(f"cannot write to hx: {exc}", data={"stderr": self.stderr_tail()}) from exc
 
-    # ------------------------------------------------------------------ calls
-
     def request(self, method: str, params: JsonObject | None = None, timeout: float = DEFAULT_TIMEOUT_S) -> Any:
-        """Call ``method`` and return its ``result``. Raises ``HxCallError`` for an error answered by
-        hx, ``HxTimeoutError`` when it did not answer in time, ``HxUnavailableError`` when hx is gone."""
         return self._request(method, params, timeout, ensure=True)
 
     def _request(self, method: str, params: JsonObject | None, timeout: float, *, ensure: bool) -> Any:
@@ -278,7 +247,6 @@ class HxClient:
         return result
 
     def _cancel(self, rid: int, fut: Future[JsonObject], method: str, proc: subprocess.Popen[bytes]) -> JsonObject:
-        """After a timeout: ask hx to stop, and return its truthful answer if it gives one."""
         try:
             self._send(proc, {"jsonrpc": "2.0", "method": "$/cancelRequest", "params": {"id": rid}})
             return fut.result(CANCEL_GRACE_S)

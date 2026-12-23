@@ -1,13 +1,3 @@
-"""The permission scale over RPC (ADR-0057, docs/specs/session-launch.md sections 4 and 5).
-
-- ``careful.set``: a step change among Supervised, Auto-accept edits and Auto, in place, in the same engine session
-  (a plugin policy field: no toolset, no prompt, no cache). To or from Full access it is ``hx.mode.locked``: governed
-  and ungoverned differ in the cached system prompt, so that change continues on a new engine session. A change made
-  while a turn runs is held and applies when the turn ends.
-- ``folder_view``: what ``describe {cwd}`` says of a folder before any session exists there (its gate command and
-  whether it is trusted, whether the gate's sandbox and hx can run), so the launch step can say which steps it offers.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -24,7 +14,6 @@ NO_GATE = "this project has no trusted gate command, so changes cannot apply on 
 
 
 def check_step(careful: Any, surface: Any = None) -> tuple[str | None, str | None]:
-    """``careful`` and ``surface`` from params, validated (None when absent)."""
     if careful is not None and careful not in STEPS:
         raise InvalidParamsError(f"careful must be one of {', '.join(STEPS)}", data={"found": repr(careful)})
     if surface is not None and surface not in SURFACES:
@@ -33,7 +22,6 @@ def check_step(careful: Any, surface: Any = None) -> tuple[str | None, str | Non
 
 
 def check_pair(mode: str, careful: str | None) -> None:
-    """A step runs in one mode: Full access ungoverned, the three others governed. Never a different one."""
     if careful is not None and mode_of(careful) != mode:
         raise InvalidParamsError(
             f"{NAMES[careful]} runs {mode_of(careful)}, not {mode}", data={"careful": careful, "mode": mode}
@@ -76,8 +64,6 @@ def careful_set(params: Mapping[str, Any], *, session_id: str | None = None, **_
 
 
 def apply_step(rt: Any, state: Any, careful: str) -> None:
-    """Change the step now and say so in the ledger (``mode.changed`` with ``scope: careful``) once the session is
-    open; before that ``session.opened`` records it."""
     was = state.careful
     state.careful = careful
     state.careful_next = None
@@ -87,7 +73,6 @@ def apply_step(rt: Any, state: Any, careful: str) -> None:
 
 
 def apply_held(rt: Any, state: Any) -> None:
-    """A turn ended: a step change held while it ran applies now. Never raises (an observer)."""
     try:
         with state.lock:
             held = state.careful_next
@@ -98,7 +83,6 @@ def apply_held(rt: Any, state: Any) -> None:
 
 
 def folder_view(rt: Any, cwd: str) -> dict[str, Any]:
-    """``gate``, ``sandbox`` of a folder (``describe {cwd}``). Unknown is said, never assumed."""
     from ..config import load_project
 
     out: dict[str, Any] = {"cwd": cwd}
@@ -114,8 +98,6 @@ def folder_view(rt: Any, cwd: str) -> dict[str, Any]:
 
 
 def sandbox_view(rt: Any) -> dict[str, Any]:
-    """Whether the gate's sandbox can run on this machine (``ship/sandboxrun.py``); with ``gate.allow_unsandboxed``
-    the gate runs unsandboxed by the owner's choice, which is also a yes."""
     from ..ship.sandboxrun import sandbox_problem
 
     problem = sandbox_problem(rt.hx_client())

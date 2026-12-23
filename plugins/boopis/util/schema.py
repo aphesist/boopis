@@ -1,12 +1,3 @@
-"""A small JSON Schema validator: the subset the plugin's own schemas use.
-
-No runtime dependencies are allowed (docs/STANDARDS.md section 8), and the schemas are ours, so a
-subset with precise errors beats a full implementation. Supported keywords: ``type`` (one name or a
-list), ``enum``, ``properties``, ``required``, ``additionalProperties`` (bool or schema), ``items``,
-``minimum``, ``maximum``, ``exclusiveMinimum``, ``minLength``, ``maxLength``, ``minItems``,
-``pattern`` and ``anyOf``. Anything else in a schema is ignored, so use only these.
-"""
-
 from __future__ import annotations
 
 import re
@@ -19,8 +10,6 @@ JsonObject = Mapping[str, Any]
 
 @dataclass(frozen=True, slots=True)
 class SchemaIssue:
-    """One violation: where (a dotted path, ``""`` for the root), what was expected, what was found."""
-
     path: str
     expected: str
     found: str
@@ -67,7 +56,6 @@ def _join(path: str, key: str | int) -> str:
 
 
 def validate(value: Any, schema: JsonObject, path: str = "") -> list[SchemaIssue]:
-    """Every violation of ``schema`` in ``value`` (empty when valid)."""
     issues: list[SchemaIssue] = []
     _check(value, schema, path, issues)
     return issues

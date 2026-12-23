@@ -1,18 +1,3 @@
-"""Continuing one visible thread on a new engine session (ADR-0057, docs/specs/session-launch.md section 6.3).
-
-A change of permissions across the Full access line, of folder, of skills or of toolsets cannot happen in place (the
-toolsets and the system prompt are fixed at ``session.create``: prompt caching). The client creates a new engine
-session with the new settings and arms it here with the parent's visible messages; the plugin renders the one block
-the model reads (the client never writes model-facing text), cut to a budget, newest first, never a model-written
-summary. The block rides on the new session's first user message (``pre_llm_call``'s context, as feedforward's): it
-is persisted with that message and replayed on a resume, never the system prompt.
-
-- ``continue.arm {session_id, parent_session_id, because, rows, budget?}``: before the new session's first prompt.
-  Writes the link in the parent's ledger (``session.closed {reason: "continued", next_session_id}``) and, at the new
-  session's first prompt, in its own ``session.opened`` (``parent_session_id``, ``continued``).
-- ``continue.chain {session_id}``: the engine sessions of one thread, oldest first, walked back through the ledgers.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -25,10 +10,10 @@ from ..ledger.store import LedgerEvent
 from ..util.log import get_logger
 
 _log = get_logger("rpc.continuation")
-BUDGET_DEFAULT = 16_000  # tokens (T3's number), estimated at CHARS_PER_TOKEN characters a token
+BUDGET_DEFAULT = 16_000
 BUDGET_MIN, BUDGET_MAX = 1_024, 64_000
 CHARS_PER_TOKEN = 4
-MAX_CHAIN = 64  # parts walked back; a longer chain is cut, never looped
+MAX_CHAIN = 64
 MAX_BECAUSE = 8
 ROLES = frozenset({"user", "assistant"})
 
@@ -41,7 +26,6 @@ def _sid(params: Mapping[str, Any], key: str, fallback: str | None = None) -> st
 
 
 def _read(rt: Any, session_id: str) -> list[LedgerEvent]:
-    """A session's ledger events, read without making it a live session of this process."""
     path: Path = rt.ledger_path(session_id)
     if not path.exists():
         return []
@@ -58,7 +42,6 @@ def _opened(events: Sequence[LedgerEvent]) -> Mapping[str, Any] | None:
 
 
 def chain_of(rt: Any, session_id: str) -> list[tuple[str, list[LedgerEvent]]]:
-    """``[(session_id, events)]`` of the thread ``session_id`` ends, oldest first (itself last)."""
     out: list[tuple[str, list[LedgerEvent]]] = []
     seen: set[str] = set()
     sid: str | None = session_id
@@ -79,9 +62,6 @@ def chain_of(rt: Any, session_id: str) -> list[tuple[str, list[LedgerEvent]]]:
 def render(
     parent: str, because: Sequence[str], rows: Sequence[Mapping[str, str]], ships: Sequence[str], budget: int
 ) -> tuple[str, int, int, int]:
-    """The block, and how many messages it carried and left out, and its estimated tokens. Newest messages first
-    until the budget is spent (each kept ship one line, counted first); what did not fit is counted, never
-    invented."""
     limit = budget * CHARS_PER_TOKEN
     ship_lines = [f"ship {s}" for s in ships]
     used = sum(len(s) + 1 for s in ship_lines)
@@ -162,7 +142,6 @@ def continue_arm(params: Mapping[str, Any], *, session_id: str | None = None, **
 
 
 def _close_parent(rt: Any, parent: str, next_id: str) -> None:
-    """``session.closed {reason: "continued", next_session_id}`` in the parent's ledger, once it has one."""
     events = _read(rt, parent)
     if not events or _opened(events) is None:
         return

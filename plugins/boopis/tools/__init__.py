@@ -1,10 +1,3 @@
-"""The boopis tools, registered in toolset ``boopis`` (docs/ARCHITECTURE.md section 7).
-
-Handlers take ``(args, **kw)`` and return a JSON string; they never raise (docs/STANDARDS.md
-section 3). ``check_fn`` hides a tool while hx is unavailable, so a model never sees a tool that
-cannot work. Heavy modules load on the first call.
-"""
-
 from __future__ import annotations
 
 import json
@@ -24,7 +17,6 @@ def tool_schemas() -> dict[str, Any]:
 
 
 def hx_ready() -> bool:
-    """``check_fn``: a usable hx binary exists. Never starts it."""
     from .. import hx
     from ..hooks import runtime
 
@@ -35,9 +27,6 @@ def hx_ready() -> bool:
 
 
 def exec_ready() -> bool:
-    """``check_fn`` of exec: hx exists, the platform has the kernel's private channel (Windows has none yet) and a
-    sandboxed kernel really starts here (``exec.probe``, cached). A tool that cannot work is hidden, not offered and
-    then failed. The first call starts hx and one throwaway kernel."""
     from ..exec import available
 
     if not (available() and hx_ready()):
@@ -54,8 +43,6 @@ def exec_ready() -> bool:
 
 
 def _session(args: Mapping[str, Any], kw: Mapping[str, Any]) -> Any:
-    """The runtime and the caller of a tool call: the session itself, or a worker (a delegated child, which works in
-    its parent's session, ledger and workspace). ``(rt, None)`` when Hermes gave no session."""
     from ..hooks import runtime
 
     rt = runtime()
@@ -66,7 +53,6 @@ def _session(args: Mapping[str, Any], kw: Mapping[str, Any]) -> Any:
 
 
 def _worker_call(caller: Any, name: str, args: Mapping[str, Any], started: float, result: str) -> str:
-    """Record a worker's call (Hermes fires no ``post_tool_call`` for a child's tools) and pass ``result`` through."""
     if caller is not None and caller.worker:
         from ..hooks import record_worker_call
 
@@ -114,9 +100,7 @@ def exec_handler(args: Mapping[str, Any], **kw: Any) -> str:
         from .. import policy
 
         decision = policy.check(policy.ToolCall("exec", {}, str(kw.get("session_id") or "")), rt.policy_for(caller))
-        if (
-            decision.kind == "block"
-        ):  # in governed mode exec is a worker's tool; a handler reached any other way refuses too
+        if decision.kind == "block":
             return json.dumps({"error": decision.message, "code": "hx.policy.denied"})
         result = to_json(run_exec(rt, caller, args, kw))
         return _worker_call(caller, "exec", args, started, result)
@@ -131,7 +115,7 @@ def dispatch_handler(args: Mapping[str, Any], **kw: Any) -> str:
         rt, caller = _session(args, kw)
         if caller is None:
             return json.dumps({"error": "dispatch needs a session", "code": "hx.config.invalid"})
-        if caller.worker:  # the policy refuses this first; a handler that is reached any other way refuses too
+        if caller.worker:
             return json.dumps({"status": "refused", "launched": False, "reason": "a worker cannot dispatch"})
         return json.dumps(dispatch(rt, caller.state, dict(args)), ensure_ascii=False)
     except Exception as exc:  # noqa: BLE001

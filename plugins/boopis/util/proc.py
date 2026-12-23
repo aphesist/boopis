@@ -1,9 +1,3 @@
-"""Child processes: an allowlisted environment, their own process group, a bounded stderr tail.
-
-Secrets never reach a child by inheritance (docs/STANDARDS.md section 5): the environment is built
-from a short allowlist, not copied.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -17,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-# Windows names are upper case here (os.environ folds them); SYSTEMROOT is what lets Python start Winsock in a child.
+# HAZARD: on Windows, Python cannot start Winsock in a child that has no SYSTEMROOT.
 ENV_ALLOWLIST = (
     "PATH",
     "HOME",
@@ -41,15 +35,12 @@ STDERR_TAIL_BYTES = 4096
 
 
 def safe_env(extra: Mapping[str, str] | None = None) -> dict[str, str]:
-    """The allowlisted subset of this process's environment, plus ``extra``."""
     env = {k: v for k, v in os.environ.items() if k in ENV_ALLOWLIST or k.startswith("LC_")}
     env.update(extra or {})
     return env
 
 
 class StderrTail:
-    """Drains a child's stderr on a thread, keeping only its last few KiB for error messages."""
-
     def __init__(self, stream: IO[bytes]) -> None:
         self._chunks: deque[bytes] = deque()
         self._size = 0
@@ -77,7 +68,6 @@ class StderrTail:
 def spawn_piped(
     argv: Sequence[str], *, cwd: Path | None = None, env: Mapping[str, str] | None = None
 ) -> subprocess.Popen[bytes]:
-    """A child with piped stdin, stdout and stderr, no shell, in its own process group."""
     kwargs: dict[str, object] = {}
     if sys.platform == "win32":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP  # type: ignore[attr-defined]
@@ -95,7 +85,6 @@ def spawn_piped(
 
 
 def kill_group(proc: subprocess.Popen[bytes]) -> None:
-    """Terminate the child's whole process group, then the child itself, ignoring races."""
     import signal
 
     try:
@@ -107,32 +96,20 @@ def kill_group(proc: subprocess.Popen[bytes]) -> None:
         pass
 
 
-# ---------------------------------------------------------------------------------------------
-# One-shot children with captured output (hook commands, `!` injections).
-#
-# `run_captured` takes an argument vector and never a shell. `run_shell` takes a shell string and is
-# the single exception to the no-shell-string rule (docs/DECISIONS.md ADR-0013): a Claude Code hook
-# command *is* a shell string. Its callers must have established trust first; this module cannot.
-# ---------------------------------------------------------------------------------------------
-
-DEFAULT_OUTPUT_CAP = 1 << 20  # per stream; the rest is read and discarded so the child never blocks
+DEFAULT_OUTPUT_CAP = 1 << 20
 
 
 @dataclass(frozen=True, slots=True)
 class ProcResult:
-    """How a one-shot child ended. ``returncode`` is None when it was killed or never started."""
-
     returncode: int | None
     stdout: str
     stderr: str
     timed_out: bool = False
     truncated: bool = False
-    error: str = ""  # why the child could not start
+    error: str = ""
 
 
 class _Capture:
-    """Drains one stream on a thread, keeping at most ``cap`` bytes and noting any overflow."""
-
     def __init__(self, stream: IO[bytes], cap: int) -> None:
         self._stream, self._cap = stream, cap
         self.data = bytearray()
@@ -161,7 +138,7 @@ def _feed(stream: IO[bytes], data: bytes) -> None:
     try:
         stream.write(data)
     except (OSError, ValueError):
-        pass  # the child may exit without reading its input
+        pass
     finally:
         with contextlib.suppress(OSError, ValueError):
             stream.close()
@@ -207,7 +184,7 @@ def _run(
         kill_group(proc)
         proc.wait()
     else:
-        kill_group(proc)  # a grandchild that outlived the shell must not keep our pipes open
+        kill_group(proc)
     feeder.join(1.0)
     stdout, stderr = out.finish(2.0), err.finish(2.0)
     return ProcResult(None if timed_out else proc.returncode, stdout, stderr, timed_out, out.truncated or err.truncated)
@@ -222,7 +199,6 @@ def run_captured(
     timeout_s: float,
     output_cap: int = DEFAULT_OUTPUT_CAP,
 ) -> ProcResult:
-    """Run ``argv`` (no shell) to completion, killing its process group on timeout."""
     return _run(argv, shell=False, stdin=stdin, cwd=cwd, env=env, timeout_s=timeout_s, output_cap=output_cap)
 
 
@@ -235,7 +211,6 @@ def run_shell(
     timeout_s: float,
     output_cap: int = DEFAULT_OUTPUT_CAP,
 ) -> ProcResult:
-    """Run a shell string through the platform shell (``sh -c``, ``cmd /c``). ADR-0013: trusted input only."""
     return _run(  # noqa: S604 - the one shell-string exception, ADR-0013
         command, shell=True, stdin=stdin, cwd=cwd, env=env, timeout_s=timeout_s, output_cap=output_cap
     )

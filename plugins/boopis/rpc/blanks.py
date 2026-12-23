@@ -1,6 +1,3 @@
-"""``blank.fill`` and ``blank.list`` (docs/PROTOCOL.md section 3, docs/specs/blanks-inline.md sections 4.3 and 5).
-The plugin never sends anything to the model by itself: a correction's text is returned for the client to submit."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping

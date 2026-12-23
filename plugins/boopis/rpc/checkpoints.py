@@ -1,11 +1,3 @@
-"""``checkpoint.list`` and ``checkpoint.diff``: what the session's ships changed, read off its ledger and its
-checkpoint chain (docs/PROTOCOL.md section 3).
-
-The ledger says which ships were kept (``ship.applied`` then ``checkpoint.committed``); the checkpoint commits hold the
-bytes. A restored ship wrote a ``ship.restored`` and has no checkpoint, so it is never listed: it changed nothing.
-Nothing here writes: a diff is ``git diff`` of two commits the ledger recorded.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -25,8 +17,6 @@ def session_id_of(params: Mapping[str, Any], session_id: str | None) -> str:
 
 
 def checkpoints_of(events: Sequence[LedgerEvent]) -> list[dict[str, Any]]:
-    """Every kept ship, oldest first: ``{ship_id, commit, ref, files, ts, kind}`` (``kind`` ``ship`` or ``rewind``),
-    with ``task_id``, ``turn_id`` and ``rewind_to`` when the ship had them."""
     applied = {e["payload"]["ship_id"]: e for e in events if e["type"] == "ship.applied"}
     out: list[dict[str, Any]] = []
     for event in events:
@@ -50,7 +40,6 @@ def checkpoints_of(events: Sequence[LedgerEvent]) -> list[dict[str, Any]]:
 
 
 def folder_of(state_cwd: str, events: Sequence[LedgerEvent]) -> str:
-    """The session's working directory: what the live state knows, else what ``session.opened`` recorded."""
     if state_cwd:
         return state_cwd
     for event in events:
@@ -60,8 +49,6 @@ def folder_of(state_cwd: str, events: Sequence[LedgerEvent]) -> str:
 
 
 def checkpoint_list(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """The kept ships of the session, each with its ``session_id``; with ``chain: true`` those of every engine session
-    of its thread (``continue.chain``), oldest first."""
     sid = session_id_of(params, session_id)
     chain = params.get("chain", False)
     if not isinstance(chain, bool):
@@ -78,8 +65,6 @@ def checkpoint_list(params: Mapping[str, Any], *, session_id: str | None = None,
 
 
 def checkpoint_rewind(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """``checkpoint.rewind {session_id, ship_id | null, dry_run?, expect_head?}`` (docs/specs/checkpoint-rewind.md
-    section 3): files only in S0, so ``conversation: true`` is invalid."""
     from ..ship.rewind import rewind
 
     sid = session_id_of(params, session_id)
@@ -101,9 +86,6 @@ def checkpoint_rewind(params: Mapping[str, Any], *, session_id: str | None = Non
 
 
 def checkpoint_diff(params: Mapping[str, Any], *, session_id: str | None = None, **_: Any) -> dict[str, Any]:
-    """The files of one ship (``ship_id``), or of every kept ship of the session together (no ``ship_id``): paths,
-    status, added and removed line counts and the hunks. ``files`` is empty with ``unavailable`` naming why when there
-    is nothing to diff (no kept ship is not a reason: that is an empty list without ``unavailable``)."""
     from ..ship.checkpoint import CheckpointError, diff_between, parent_of
     from ..ship.diffview import parse_unified
 
