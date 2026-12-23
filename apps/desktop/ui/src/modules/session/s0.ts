@@ -250,13 +250,15 @@ export const refusedWhy = (r: RewindResult): string => r.why ?? 'The rewind was 
 /** the sheet's body: what the rewind would do, file by file (the kit's FilesCard: each path in mono and what happens to it in words), and
     the guard's verdict; where it cannot run, why, in the words the guard gave (the Rewind button says it again in its Tooltip) */
 export function rewindBody(r: RewindResult): string {
-  if (r.status === 'nothing_to_do') return '<p class="k7-type-s">Nothing to rewind: the files are already as they were then.</p>';
+  if (r.status === 'nothing_to_do') return '<p class="k7-type-s">' + esc(r.why ?? 'The files are already as they were then.') + '</p>';
   const rows = r.files.slice(0, MAX_FILES).map((f) => ({ path: f.path, word: ACTION_WORD[f.action] }));
   const card = rows.length ? kit.html.filesCard({ files: rows, title: r.files.length + (r.files.length === 1 ? ' file' : ' files') }) : '';
   const more = r.files.length > MAX_FILES ? '<p class="k7-type-s ss-s0-more">And ' + (r.files.length - MAX_FILES) + ' more files.</p>' : '';
   if (r.status === 'refused') return card + more + '<p class="k7-type-s ss-s0-why">' + kit.html.statusWord({ text: 'cannot run', tone: 'red' }) + ' ' + esc(refusedWhy(r)) + '</p>';
+  const n = r.unsaved?.length ?? 0;
+  const stays = n ? '<p class="k7-type-s ss-s0-why">' + esc((n === 1 ? r.unsaved?.[0] : n + ' files') + ' changed without a checkpoint and ' + (n === 1 ? 'stays as it is.' : 'stay as they are.')) + '</p>' : '';
   const verdict = r.isolation === 'own_worktree' ? 'This folder is this session\'s own worktree.' : 'Nothing else changed in this folder since this session\'s last change.';
-  return card + more + '<p class="k7-type-s ss-s0-why">' + esc(verdict) + ' The rewind is recorded and can be undone.</p>';
+  return card + more + stays + '<p class="k7-type-s ss-s0-why">' + esc(verdict) + ' The rewind is recorded and can be undone.</p>';
 }
 export interface RewindSheet { el: HTMLElement; close(): void }
 /** the dry-run sheet (the kit's Dialog in its form shape): the files, the guard's verdict, Rewind and Cancel. Where it cannot run, Rewind

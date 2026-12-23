@@ -1,6 +1,7 @@
 /* The entities the UI reads. They are plain data (no functions, no DOM): the mock provider fills them from
    mock-data.ts today and the live provider (Hermes gateway and the boopis plugin's streams) fills the same
    shapes later. A field that is `null` is unknown and the UI shows it as unknown (AGENTS.md invariant 5). */
+import type { Unsaved } from './ship-words';
 import type { ThreadLine } from './session-s0';
 import type { AskMessage } from './ask';
 import type { FeedforwardCommit } from './feedforward-types';
@@ -320,7 +321,7 @@ export interface SessionSummary {
 /** a usage limit that is close: said above the composer ("Approaching the weekly limit, 81% used, resets Wed 09:00") */
 export interface LimitNotice { id: string; title: string; detail: string }
 /** one step of a turn. `refused`: a call that never ran (the plugin or the engine blocked it, QA B1); `why` says why in one line */
-export interface Step { title: string; mono?: boolean; meta?: readonly string[]; time: string; kind?: 'step' | 'fail' | 'escalate' | 'refused'; why?: string }
+export interface Step { title: string; mono?: boolean; meta?: readonly string[]; time: string; kind?: 'step' | 'fail' | 'escalate' | 'refused'; why?: string; word?: string }
 /** how the gate went on a change the turn tried to ship, when it did not pass (board S38): the checks that ran, what the failing one
     printed (empty when the engine did not say), the files the change touched, and what became of the change, in one sentence */
 export interface GateFail { checks: readonly string[]; output: readonly string[]; files: readonly string[]; note: string }
@@ -377,9 +378,8 @@ export interface AgentTurn {
   council?: CouncilTurn | undefined;
   /** when a running turn started (ms since the epoch): a redraw continues its clock from here (session-launch.md 2.2) */
   startedAt?: number | undefined;
-  /** the ships this turn kept, oldest first (`checkpoint.list`): what "Rewind files to here" goes back to */
   kept?: readonly string[] | undefined;
-  /** the turn's last ship did not pass its gate and was not kept (cleared by a later ship of the turn that passes) */
+  unsaved?: Unsaved | undefined;
   gate?: GateFail | undefined;
   /** the engine's id of the turn, when the plugin recorded it (a resumed turn): how its kept ships are found */
   engineTurn?: string | undefined;
@@ -415,8 +415,8 @@ export type ConversationEvent =
   | { type: 'turn-text'; turnId: string; paragraphs: readonly string[] }
   /** a line about the thread itself arrived, or one changed (a rewind's undo is spent): replaced by id */
   | { type: 'line'; line: ThreadLine }
-  /** a running turn kept a ship: it can now be rewound to */
   | { type: 'turn-kept'; turnId: string; kept: readonly string[] }
+  | { type: 'turn-unsaved'; turnId: string; unsaved: Unsaved }
   /** a turn's ship did not pass its gate (or a later one passed: null) */
   | { type: 'turn-gate'; turnId: string; gate: GateFail | null }
   /** the whole conversation changed under the reader (a transcript loaded, or events were lost): read the snapshot again */

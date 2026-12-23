@@ -60,7 +60,8 @@ import type { RpcMethods } from '../vendor/hermes-shared/gateway-contract.genera
 import { bindTurn, loadTurnBook } from './live/attribution';
 import { createControls } from './live/session-controls';
 import type { LiveControls } from './live/session-controls';
-import { checkpointsFrom, headOf, keptByTurn, rewindLabel, rewindLines } from './live/checkpoints';
+import { beforeOf, checkpointsFrom, headOf, keptByTurn, rewindLabel, rewindLines, unsavedByTurn, unsavedFrom } from './live/checkpoints';
+import { onShip } from './live/ship-events';
 import type { CarefulStep, NewLine, ThreadLine } from '../data/session-s0';
 import type { Step } from '../data/types';
 import { approvalToWait, choiceFor, clock, elapsed, failedStep, toolRefusal, paragraphs, refusedStep, reduceLedger, sessionRowToSummary, sessionTitle, UNTITLED, toolStep, transcriptToTurns } from './map';
@@ -134,6 +135,7 @@ interface Convo {
   lines: ThreadLine[];
   /** the last kept ship (what a rewind expects), null when none is */
   head: string | null;
+  order: string[];
   /** a step change made while a turn ran: it continues the thread when the turn ends */
   held: { step: CarefulStep; because: string } | null;
   /** the permission step the engine session was made with (or changed to), null when unknown */
@@ -174,7 +176,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   const creating = new Set<Promise<unknown>>();
   const convo = (uiId: string): Convo => {
     let c = convos.get(uiId);
-    if (!c) { c = { uiId, gwId: null, generation: 0, turns: [], events: emitter<ConversationEvent>(), hydrated: false, model: '', why: null, once: null, running: null, council: null, lines: [], head: null, held: null, step: null, sub: null, lost: false, attaching: null, arm: null, unsent: new Map(), dropping: false }; convos.set(uiId, c); }
+    if (!c) { c = { uiId, gwId: null, generation: 0, turns: [], events: emitter<ConversationEvent>(), hydrated: false, model: '', why: null, once: null, running: null, council: null, lines: [], head: null, order: [], held: null, step: null, sub: null, lost: false, attaching: null, arm: null, unsent: new Map(), dropping: false }; convos.set(uiId, c); }
     return c;
   };
   const bind = (c: Convo, gwId: string): void => { c.gwId = gwId; byGw.set(gwId, c.uiId); };
@@ -440,7 +442,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
       /* a call that never ran: the engine says nothing of it, the plugin does (QA B1) */
       case 'plugin.boopis.tool.refused': addStep(c, startTurn(c), refusedStep(p)); break;
       case 'tool.complete': {
-        if (p['is_error'] === true) addStep(c, startTurn(c), failedStep(p)); else refuseStep(c, p);
+        if (p['is_error'] === true && !(p['name'] === 'ship' && startTurn(c).steps.at(-1)?.word)) addStep(c, startTurn(c), failedStep(p)); else refuseStep(c, p);
         /* the ship's own answer says what the failing check printed (the plugin's `output`): it follows the event that said the gate failed */
         const t = p['name'] === 'ship' ? raisingTurn(c) : null;
         if (t?.gate && !t.gate.output.length) { const out = gateOutput(p['result_text']); if (out.length) { t.gate = { ...t.gate, output: out }; c.events.emit({ type: 'turn-gate', turnId: t.id, gate: t.gate }); } }
@@ -480,23 +482,12 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
         }
         break;
       }
-      case 'plugin.boopis.ship.completed': {
-        /* a kept ship of the running turn: the turn can now be rewound to it */
-        const id = typeof p['ship_id'] === 'string' ? p['ship_id'] : '';
-        const t = raisingTurn(c);
-        /* the gate did not pass: the engine put every file back (board S38); a later ship of the turn that passes takes the card away */
-        if (id && p['status'] === 'restored' && t) {
-          const g = (p['gate'] ?? {}) as { gates?: unknown }, files = Array.isArray(p['files']) ? (p['files'] as { path?: unknown }[]).map((f) => (typeof f.path === 'string' ? f.path : '')).filter(Boolean) : [];
-          t.gate = { checks: Array.isArray(g.gates) ? g.gates.filter((x): x is string => typeof x === 'string') : [], output: [], files, note: GATE_RESTORED };
-          c.events.emit({ type: 'turn-gate', turnId: t.id, gate: t.gate });
-        }
-        if (!id || p['status'] !== 'shipped') break;
-        if (t?.gate) { t.gate = undefined; c.events.emit({ type: 'turn-gate', turnId: t.id, gate: null }); }
-        c.head = id;
-        if (t && !t.kept?.includes(id)) { t.kept = [...(t.kept ?? []), id]; c.events.emit({ type: 'turn-kept', turnId: t.id, kept: t.kept }); }
-        spendUndo(c);
+      case 'plugin.boopis.ship.completed':
+        onShip(p, {
+          turn: raisingTurn(c), steps: c.running?.steps ?? null, emit: (e) => { c.events.emit(e); }, addStep: (step) => { if (c.running) addStep(c, c.running, step); },
+          kept: (id) => { c.head = id; if (!c.order.includes(id)) c.order.push(id); spendUndo(c); }, unsaved: () => { spendUndo(c, true); }
+        });
         break;
-      }
       case 'plugin.boopis.checkpoint.rewound': onRewound(c, p); break;
       case 'approval.request': {
         const w = approvalToWait(ev);
@@ -598,9 +589,9 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     return full;
   }
   /** a later change makes the undo of an earlier rewind meaningless to offer: its line loses Undo */
-  function spendUndo(c: Convo): void {
+  function spendUndo(c: Convo, all = false): void {
     for (const [i, l] of c.lines.entries()) {
-      if (l.kind !== 'checkpoint' || l.undoShipId === null || l.rewindShipId === c.head) continue;
+      if (l.kind !== 'checkpoint' || l.undoShipId === null || (!all && l.rewindShipId === c.head)) continue;
       const spent: ThreadLine = { ...l, undoShipId: null };
       c.lines[i] = spent; c.events.emit({ type: 'line', line: spent });
     }
@@ -615,6 +606,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     pendingTarget.delete(id);
     const undone = undoing.delete(id);
     c.head = id;
+    c.order.push(id);
     spendUndo(c);
     addLine(c, { kind: 'checkpoint', at: clock(now()), action: undone ? 'undone' : 'rewound', to: { shipId: to, label: rewindLabel(c.turns, to) }, files, rewindShipId: id, undoShipId: typeof undo === 'string' ? undo : was } as NewLine);
   }
@@ -622,13 +614,17 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
   const pendingTarget = new Map<string, string | null>();
   const undoing = new Set<string>();
   async function loadCheckpoints(c: Convo, gw: string): Promise<void> {
-    let entries: ReturnType<typeof checkpointsFrom> = [];
-    try { entries = checkpointsFrom(await client.requestRaw('plugin.boopis.checkpoint.list', { session_id: gw, chain: true })); }
+    let entries: ReturnType<typeof checkpointsFrom> = [], lost: ReturnType<typeof unsavedFrom> = [];
+    try { const res = await client.requestRaw('plugin.boopis.checkpoint.list', { session_id: gw, chain: true }); entries = checkpointsFrom(res); lost = unsavedFrom(res); }
     catch (e) { log.info('the session\'s kept changes were not read: it offers no rewind', e); }
     const kept = keptByTurn(c.turns, entries);
     for (const t of c.turns) if (t.role === 'assistant' && kept.has(t.id)) t.kept = kept.get(t.id);
     c.lines = rewindLines(c.turns, entries);
     c.head = headOf(entries);
+    c.order = entries.map((e) => e.ship_id);
+    const unsaved = unsavedByTurn(c.turns, lost);
+    for (const t of c.turns) if (t.role === 'assistant' && unsaved.has(t.id)) t.unsaved = unsaved.get(t.id);
+    if ((lost.at(-1)?.ts ?? '') > (entries.at(-1)?.ts ?? '')) spendUndo(c, true);
   }
   async function continueOn(uiId: string, step: CarefulStep, because: string): Promise<string | null> {
     const c = convo(uiId);
@@ -666,7 +662,7 @@ export function createLiveProvider(opts: LiveOptions): LiveProvider {
     started: (id) => convos.get(id)?.gwId != null || (typeof id === 'string' && !id.startsWith('new-') && list.get().some((s) => s.id === id)),
     running: (id) => convos.get(id)?.running != null,
     addLine: (id, line) => { addLine(convo(id), line); },
-    continueOn, stepSet: (id, step) => { convo(id).step = step; }, head: (id) => convos.get(id)?.head ?? null, modelOf: (id) => details.currentModel(id) || convos.get(id)?.model || '', defaultFolder: opts.defaultFolder ?? null,
+    continueOn, stepSet: (id, step) => { convo(id).step = step; }, head: (id) => convos.get(id)?.head ?? null, before: (id, ship) => beforeOf(convos.get(id)?.order ?? [], ship), modelOf: (id) => details.currentModel(id) || convos.get(id)?.model || '', defaultFolder: opts.defaultFolder ?? null,
     pickFolder: opts.pickFolder !== undefined ? opts.pickFolder : hasHostDialogs() ? tauriPickFolder : null,
     wholeFolder: inTauri() ? async (path) => (await hostPaths().resolve([path], []))[0]?.abs ?? null : null
   });

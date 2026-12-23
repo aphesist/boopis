@@ -1,6 +1,7 @@
 /* Pure mappings from gateway and plugin results to the details entities (`data/types.ts`). No state and no I/O, so each
    is tested against recorded frames. A value the sender did not give is `null`, empty or "unknown" (AGENTS.md
    invariant 5, ADR-0012): nothing here computes a cost (the plugin does, from tokens) or invents a name. */
+import { notWritten } from '../../data/ship-words';
 import type { Change, ContextUsage, Connector, DiffFile, Environment, FrontierView, GovernanceState, LedgerStats, RunSnapshot, Todo, TodoState } from '../../data/types';
 import { UNKNOWN_COST, dollars, kTokens } from './format';
 import { APP_VERSION } from '../../core/kept';
@@ -122,7 +123,14 @@ export function changesFrom(diff: DiffWire | null): Change[] { return (diff?.fil
 export function diffFilesFrom(diff: DiffWire | null): DiffFile[] {
   return (diff?.files ?? []).map((f) => ({ path: f.path, add: f.add, del: f.del, hunks: f.hunks.map((h) => [h.header, h.lines] as const) }));
 }
-export const diffNote = (d: DiffWire | null): string => d?.unavailable ?? (d?.truncated ? 'A very large change: some lines are not shown.' : '');
+export function diffNote(d: DiffWire | null): string {
+  if (!d) return '';
+  if (d.unavailable) return d.unavailable;
+  const n = d.unsaved?.length ?? 0;
+  if (n) return (n === 1 ? d.unsaved?.[0] : n + ' files') + ' changed without a checkpoint.';
+  if (d.truncated) return 'A very large change: some lines are not shown.';
+  return d.head && !d.files?.length ? 'The files are as they were before this session.' : '';
+}
 
 /* ───────── output ───────── */
 export const OUTPUT_MAX_LINES = 400;
@@ -136,8 +144,10 @@ export function outputFor(p: { name?: string; context?: string | null; args?: Re
   return [clip(head), ...body.slice(0, 12).map(clip), ...(body.length > 12 ? ['… ' + (body.length - 12) + ' more lines'] : []), ...(p.is_error ? ['FAIL  ' + (p.name ?? 'tool') + ' failed'] : [])];
 }
 /** a ship's gate verdict as a line the output panel colours */
-export function shipLine(p: { status: string; ship_id: string; files?: { path: string }[]; gate?: { verdict?: string; gates?: string[] } }): string[] {
+export function shipLine(p: { status: string; ship_id: string | null; reason?: string; failures?: { path: string; kind: string }[]; files?: { path: string }[]; gate?: { verdict?: string; gates?: string[] } }): string[] {
   const files = (p.files ?? []).map((f) => f.path).join(', ');
+  const not = notWritten(p);
+  if (not) return [('$ ship ' + files).trimEnd(), ' ' + not.word + '. ' + not.why];
   const verdict = p.gate?.verdict === 'pass' ? 'PASS' : p.gate?.verdict ? 'FAIL' : '';
   return ['$ ship ' + files, ` ${verdict ? verdict + '  ' : ''}${p.status === 'shipped' ? 'shipped' : p.status === 'restored' ? '↩ rolled back, every file is back as it was' : p.status}${p.gate?.gates?.length ? ' (' + p.gate.gates.join(', ') + ')' : ''}`];
 }

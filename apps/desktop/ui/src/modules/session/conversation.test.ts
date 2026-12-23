@@ -190,7 +190,7 @@ describe('a new session with no model signed in (board S37)', () => {
       session: { fork: YES, compact: YES, rewind: YES, changeModel: { ok: false, why: 'The session has not started.' }, changeEffort: YES, changeCareful: steps, changeFolder: YES, changeSkills: YES }
     }),
     launch: store({ folder: '/home/you/code/boopis', careful: 'auto_edits', effort: null, fellBack: false }), setLaunch: () => null, setCareful: () => Promise.resolve(null), setEffort: () => Promise.resolve(null),
-    rewind: () => Promise.resolve({ status: 'nothing_to_do', isolation: 'own_worktree', files: [] }), head: () => null, pickFolder: null
+    rewind: () => Promise.resolve({ status: 'nothing_to_do', isolation: 'own_worktree', files: [] }), head: () => null, before: () => null, pickFolder: null
   });
   it('the canvas offers the sign-ins and the composer says "Choose a model to start"; a lab opens Settings at Models on that lab, More and "+ Choose a model" on every way', () => {
     const base = createMockProvider({ simulate: false });
@@ -482,7 +482,7 @@ describe('the composer', () => {
     });
     const controls = (c: SessionCapabilities): SessionControls => ({
       capabilities: store(c), launch: store({ folder: '/w', careful: 'auto_edits', effort: 'medium', fellBack: false }), setLaunch: () => null, setCareful: () => Promise.resolve(null),
-      setEffort: (e) => { asked.push(e); return Promise.resolve(null); }, rewind: () => Promise.resolve({ status: 'nothing_to_do', isolation: 'own_worktree', files: [] }), head: () => null, pickFolder: null
+      setEffort: (e) => { asked.push(e); return Promise.resolve(null); }, rewind: () => Promise.resolve({ status: 'nothing_to_do', isolation: 'own_worktree', files: [] }), head: () => null, before: () => null, pickFolder: null
     });
     const open = (): HTMLElement[] => { q('.ss-composer [data-line="model"]').click(); const menus = document.querySelectorAll<HTMLElement>('.k7-menu[data-floating]'); return [...(menus[menus.length - 1] as HTMLElement).querySelectorAll<HTMLElement>('[data-value^="__effort:"]')]; };
     boot([{ id: 'u1', role: 'user', at: '09:42', text: 'Fix it.' }, agent()], { sessionControls: controls(caps(YES)) });

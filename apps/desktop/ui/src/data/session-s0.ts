@@ -102,6 +102,7 @@ export interface RewindResult {
   files: readonly { path: string; action: 'restore' | 'delete' | 'recreate' }[];
   rewindShipId?: string;
   undo?: { shipId: string };
+  unsaved?: readonly string[];
 }
 
 /** what the Session tab's S0 controls ask of the provider (the live one only) */
@@ -123,6 +124,7 @@ export interface SessionControls {
   rewind(sessionId: string, shipId: string | null, o?: { dryRun?: boolean; expectHead?: string; undo?: boolean }): Promise<RewindResult>;
   /** the head ship of the session (what a rewind expects), null when none is kept */
   head(sessionId: string): string | null;
+  before(sessionId: string, shipId: string): string | null | undefined;
   /** the host's folder chooser; null where there is none */
   pickFolder: (() => Promise<string | null>) | null;
 }

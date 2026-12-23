@@ -199,7 +199,7 @@ describe('rewind', () => {
     provider.sessions.send(OLD, 'more', META);
     await tick();
     host.event('message.start', OLD);
-    host.event('plugin.boopis.ship.completed', OLD, { ship_id: 's3', status: 'shipped' });
+    host.event('plugin.boopis.ship.completed', OLD, { ship_id: 's3', status: 'shipped', checkpoint: { ref: 'r', commit: 'c3' } });
     await tick();
     const after = provider.sessions.conversation(OLD).snapshot().lines ?? [];
     expect(after[0]).toMatchObject({ undoShipId: null });

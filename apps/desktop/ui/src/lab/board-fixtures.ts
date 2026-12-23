@@ -153,7 +153,7 @@ function controls(): SessionControls {
     setCareful: (step) => { launch.set({ ...launch.get(), careful: step }); return Promise.resolve(null); },
     setEffort: (effort) => { launch.set({ ...launch.get(), effort }); return Promise.resolve(null); },
     rewind: () => Promise.resolve({ status: 'nothing_to_do', isolation: 'own_worktree', files: [] }),
-    head: () => null, pickFolder: null
+    head: () => null, before: () => null, pickFolder: null
   };
 }
 

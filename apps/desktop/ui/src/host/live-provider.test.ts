@@ -83,7 +83,7 @@ describe('the live provider: a ship the gate did not pass (board S38)', () => {
     expect(gates()[1]).toMatchObject({ output: ['FAIL test_calc.py::test_add', '  assert 3 == 4'] });
     const turn = conv.snapshot().turns.at(-1);
     expect(turn?.role === 'assistant' && turn.gate?.output.length).toBe(2);
-    host.event('plugin.boopis.ship.completed', SESSION, { ship_id: 's2', status: 'shipped', files: [{ path: 'calc.py' }], gate: { verdict: 'pass', gates: ['tests'] } });
+    host.event('plugin.boopis.ship.completed', SESSION, { ship_id: 's2', status: 'shipped', files: [{ path: 'calc.py' }], gate: { verdict: 'pass', gates: ['tests'] }, checkpoint: { ref: 'refs/boopis/checkpoints/s', commit: 'c2' } });
     expect(gates()[2]).toBeNull();
     const after = conv.snapshot().turns.at(-1);
     expect(after?.role === 'assistant' && after.gate).toBeUndefined();

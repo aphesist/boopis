@@ -7,6 +7,8 @@
    tool's words, after the server's when they add something ("github create issue"), alone when they start with it ("fetch",
    "github search"). */
 
+import { NOTHING_WRITTEN } from './ship-words';
+
 const TOOL_WORDS: Readonly<Record<string, string>> = {
   terminal: 'in the terminal', process: 'in the terminal', execute_code: 'running code', read_file: 'reading a file', search_files: 'searching files',
   write_file: 'writing a file', patch: 'editing a file', web_search: 'searching the web', web_extract: 'reading a page', todo: 'updating its list',
@@ -51,10 +53,11 @@ export const workKind = (tool: string): WorkKind | null => (WORK.find((w) => w[3
 /** what a turn's steps did, counted by kind in the order they first happened: "Read 6 files, ran 2 commands". Tools it has no word for
     are counted together ("3 other steps"); steps that are not tool calls at all (a provider that says its steps in words) are "8 steps".
     `count` is how many steps the turn had when its list is not at hand. Pure. */
-export function workSummary(steps: ReadonlyArray<{ title: string; mono?: boolean | undefined; kind?: string | undefined }>, count = steps.length): string {
+export function workSummary(steps: ReadonlyArray<{ title: string; mono?: boolean | undefined; kind?: string | undefined; word?: string | undefined }>, count = steps.length): string {
   const order: number[] = [], n = new Map<number, number>();
-  let other = 0, refused = 0;
+  let other = 0, refused = 0, unwritten = 0;
   for (const s of steps) {
+    if (s.title === 'ship' && s.word === NOTHING_WRITTEN) { unwritten++; continue; }
     if (s.mono && s.kind === 'fail') continue;   /* a tool call that failed is the call already counted, not another step */
     if (s.kind === 'refused') { refused++; continue; }   /* a call that never ran did no work: it is said apart (QA B1) */
     const i = s.mono ? WORK.findIndex((w) => w[3].includes(s.title)) : -1;
@@ -62,9 +65,9 @@ export function workSummary(steps: ReadonlyArray<{ title: string; mono?: boolean
     if (!n.has(i)) order.push(i);
     n.set(i, (n.get(i) ?? 0) + 1);
   }
-  const no = refused ? [refused + (refused === 1 ? ' call refused' : ' calls refused')] : [];
-  if (!order.length && !other && refused) { const line = no.join(''); return line.charAt(0).toUpperCase() + line.slice(1); }
-  if (!order.length) { const c = Math.max(count - refused, steps.length - refused); return [c + (c === 1 ? ' step' : ' steps'), ...no].join(', '); }
+  const no = [...(refused ? [refused + (refused === 1 ? ' call refused' : ' calls refused')] : []), ...(unwritten ? [unwritten + (unwritten === 1 ? ' change' : ' changes') + ' not written'] : [])];
+  if (!order.length && !other && no.length) { const line = no.join(''); return line.charAt(0).toUpperCase() + line.slice(1); }
+  if (!order.length) { const c = Math.max(count, steps.length) - refused - unwritten; return [c + (c === 1 ? ' step' : ' steps'), ...no].join(', '); }
   const parts = order.map((i) => { const w = WORK[i] as typeof WORK[number], k = n.get(i) ?? 0; return w[0] + ' ' + k + ' ' + (k === 1 ? w[1] : w[2]); });
   if (other) parts.push(other + (other === 1 ? ' other step' : ' other steps'));
   parts.push(...no);

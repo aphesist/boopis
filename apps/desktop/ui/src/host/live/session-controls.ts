@@ -43,6 +43,7 @@ export interface ControlsDeps {
   continueOn(uiId: string, step: CarefulStep, because: string): Promise<string | null>;
   stepSet?(uiId: string, step: CarefulStep): void;
   head(uiId: string): string | null;
+  before(uiId: string, shipId: string): string | null | undefined;
   /** the model the session answers with now ('provider/model' or the engine's id), '' when unknown */
   modelOf(uiId: string): string;
   /** the folder a new session starts in when nothing else says (Settings > Sessions' default) */
@@ -169,6 +170,7 @@ export function createControls(deps: ControlsDeps): LiveControls {
   const controls: LiveControls = {
     capabilities, launch, pickFolder: deps.pickFolder,
     head: (uiId) => deps.head(uiId),
+    before: (uiId, shipId) => deps.before(uiId, shipId),
     setLaunch(patch) {
       const id = followed();
       if (deps.started(id)) return 'The session has started: change it from the composer\'s line instead.';
@@ -296,7 +298,7 @@ const reason = (e: unknown): string => (e instanceof Error ? e.message : String(
 
 interface RewindWire {
   status?: string; isolation?: string; why?: string; from_commit?: string; to_commit?: string;
-  files?: { path?: string; action?: string }[]; rewind_ship_id?: string; undo?: { ship_id?: string } | null;
+  files?: { path?: string; action?: string }[]; rewind_ship_id?: string; undo?: { ship_id?: string } | null; unsaved?: string[];
 }
 const ACTIONS = new Set(['restore', 'delete', 'recreate']);
 const STATUSES = new Set(['rewound', 'planned', 'nothing_to_do', 'refused']);
@@ -310,6 +312,7 @@ export function rewindFrom(r: RewindWire | null): RewindResult {
     ...(r?.from_commit ? { fromCommit: r.from_commit } : {}), ...(r?.to_commit ? { toCommit: r.to_commit } : {}),
     files: (r?.files ?? []).filter((f): f is { path: string; action: 'restore' | 'delete' | 'recreate' } => typeof f.path === 'string' && ACTIONS.has(f.action ?? '')),
     ...(r?.rewind_ship_id ? { rewindShipId: r.rewind_ship_id } : {}),
-    ...(r?.undo?.ship_id ? { undo: { shipId: r.undo.ship_id } } : {})
+    ...(r?.undo?.ship_id ? { undo: { shipId: r.undo.ship_id } } : {}),
+    ...(r?.unsaved?.length ? { unsaved: r.unsaved } : {})
   };
 }

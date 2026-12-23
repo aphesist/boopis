@@ -33,7 +33,7 @@ function controls(): SessionControls {
     }),
     launch: store({ folder: '/home/you/code/boopis', careful: 'auto_edits', effort: null, fellBack: false }), setLaunch: () => null,
     setCareful: (s) => { calls.push(['careful', s]); return Promise.resolve(null); }, setEffort: (e) => { calls.push(['effort', e]); return Promise.resolve(null); },
-    rewind: () => Promise.resolve({ status: 'nothing_to_do', isolation: 'own_worktree', files: [] }), head: () => null, pickFolder: null
+    rewind: () => Promise.resolve({ status: 'nothing_to_do', isolation: 'own_worktree', files: [] }), head: () => null, before: () => null, pickFolder: null
   };
 }
 function boot(more: Partial<DataProvider> = {}, later: LaterFeature[] = []): void {

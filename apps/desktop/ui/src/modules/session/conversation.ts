@@ -31,6 +31,7 @@ import { REPLY_STOPPED } from '../../host/live/interrupted';
 import { blankCard, blankLine, blankPara, blanksIn, splitAt, tickCountdowns } from './blank-view';
 import { approvalCard, askShape, footOf, isOpen, lapsedCard, sayTurn, statusOf, stepRows, tasksCard, toolRow, workLine } from './turn';
 import type { AskState } from './turn';
+import { unsavedWords } from '../../data/ship-words';
 
 export const VIEW = {
   root: null as HTMLElement | null, scroll: null as HTMLElement | null, col: null as HTMLElement | null, composer: null as SessionComposer | null,
@@ -230,9 +231,10 @@ function partsOf(a: AgentTurn): Part[] {
   /* a ship that did not pass its gate (board S38): the check and its verdict, what it printed, what became of the change, and the one
      way on, which asks the agent to fix what the gate found and ship again (on the last turn, once it ended) */
   if (a.gate && !running) out.push(['gate', JSON.stringify([a.gate, isLast]), () => gateCard(a.gate as GateFail, isLast)]);
-  /* the last finished turn that changed files lists them (board S23); "Open diff" opens them in the right panel (board S24's Diff) */
   const files = isLast && !running && (a.ship || a.kept?.length) ? data().details.changes.get() : [];
   if (files.length) out.push(['files', JSON.stringify(files), () => filesCard(files.map((c) => ({ path: c[0], add: c[1], del: c[2] })))]);
+  const lost = a.unsaved;
+  if (lost && !running) out.push(['unsaved', JSON.stringify(lost), () => kit.systemLine({ variant: 'error', icon: 'alert', text: unsavedWords(lost), attrs: { role: 'status', 'data-tip': lost.files.join(', ') } })]);
   const foot0 = footOf(a, footCan(a)), foot = foot0 && council?.phase === 'done' && council.members.length ? { ...foot0, ...councilFoot(council) } : foot0;
   if (foot) out.push(['foot', JSON.stringify(foot), () => {
     const f = kit.turnFoot(foot);
@@ -361,8 +363,6 @@ function streamText(a: AgentTurn): void {
 function redrawOf(formId: string): void { for (const a of TURNS.values()) if (a.forms?.some((f) => f.id === formId)) drawAgent(a.id); }
 
 /* ───────── S0: the lines about the thread, the rewind on a finished turn and its sheet (ADR-0058) ───────── */
-/** what a finished turn's foot offers: the checkpoint it left (counted over the session), Undo where the session can rewind and the
-    turn kept a change, Edit from here and Fork once they exist */
 function footCan(a: AgentTurn): Parameters<typeof footOf>[1] {
   const c = controls();
   let n = 0;
@@ -371,11 +371,10 @@ function footCan(a: AgentTurn): Parameters<typeof footOf>[1] {
   return { checkpoint: a.kept?.length ? n : 0, undo: c && avail && a.kept?.length ? (avail.ok ? { ok: true } : { ok: false, why: avail.why }) : null, edit: later('turn-edit'), fork: later('turn-fork') };
 }
 function undoTurn(id: string): void {
-  let prev: string | null = null;
-  for (const t of TURNS.values()) { if (t.id === id) break; if (t.kept?.length) prev = t.kept[t.kept.length - 1] as string; }
+  const first = TURNS.get(id)?.kept?.[0], prev = first ? controls()?.before(VIEW.current, first) : undefined;
+  if (prev === undefined) { say('This change was not found.'); return; }
   void openRewind(prev, prev ? 'Rewind files to before this turn' : REWIND_BASE);
 }
-/** Edit from here: the message this turn answered goes back into the composer */
 function editFrom(id: string): void {
   const before = turnNode(id)?.previousElementSibling as HTMLElement | null;
   const u = before ? USERS.get(before.dataset['turnId'] ?? '') : undefined;
@@ -541,6 +540,7 @@ function onConversationEvent(ev: ConversationEvent): void {
     announce(ev.failed ? 'The turn failed' : ev.stopped ? 'Stopped' : 'Answer ready');
   } else if (ev.type === 'line') { placeLine(col, ev.line); syncDividers(col); }
   else if (ev.type === 'turn-kept') change(ev.turnId, (a) => ({ ...a, kept: ev.kept }));
+  else if (ev.type === 'turn-unsaved') change(ev.turnId, (a) => ({ ...a, unsaved: ev.unsaved }));
   else if (ev.type === 'turn-gate') change(ev.turnId, (a) => ({ ...a, gate: ev.gate ?? undefined }));
   else if (ev.type === 'blank-answered') {
     VIEW.blank = ev.answer; changed();

@@ -169,7 +169,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
     connectors.set(connectorsFrom(mcp, m.inventory));
     notes.set({
       ...(known ? (contextNote(m.breakdown, true) ? { context: contextNote(m.breakdown, true) } : {}) : { context: contextNote(null, false) }),
-      ...(m.diff?.unavailable || m.diff?.truncated ? { changes: diffNote(m.diff) } : {}),
+      ...(diffNote(m.diff) ? { changes: diffNote(m.diff) } : {}),
       ...((costNote(m.stats) || planNote(m.stats)) ? { governance: costNote(m.stats) || planNote(m.stats) } : {}),
       ...(!pluginOk ? { governance: NO_PLUGIN } : {}),
     });
@@ -222,7 +222,7 @@ export function createDetails(deps: DetailsDeps): LiveDetails {
       if (want('stats')) jobs.push(read<StatsWire>(PLUGIN + 'ledger.stats', p).then((r) => { if (r) m.stats = r; }));
       if (want('cascade')) jobs.push(read<CascadeWire>(PLUGIN + 'cascade.state', p).then((r) => { if (r) m.cascade = r; }));
       if (want('info')) jobs.push(read<DescribeWire>(PLUGIN + 'describe', p).then((r) => { if (r) m.describe = r; }));
-      if (want('diff')) jobs.push(read<DiffWire>(PLUGIN + 'checkpoint.diff', p).then((r) => { if (r) m.diff = r; }));
+      if (want('diff')) jobs.push(read<DiffWire>(PLUGIN + 'checkpoint.diff', p).then((r) => { m.diff = r ?? { ...(m.diff ?? {}), unavailable: 'The changes could not be read.' }; }));
     }
     if (pluginOk && gw && want('info')) {
       jobs.push(read<{ events: { type: string; payload: Record<string, unknown> }[] }>(PLUGIN + 'ledger.tail', { ...p, since_seq: -1, limit: 1000 }).then((r) => {

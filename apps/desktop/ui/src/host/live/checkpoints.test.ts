@@ -3,7 +3,7 @@
    rewind's answer as the sheet reads it. */
 import { describe, expect, it } from 'vitest';
 import type { AgentTurn, Turn } from '../../data/types';
-import { checkpointsFrom, headOf, keptByTurn, rewindLabel, rewindLines } from './checkpoints';
+import { beforeOf, checkpointsFrom, headOf, keptByTurn, rewindLabel, rewindLines, unsavedByTurn, unsavedFrom } from './checkpoints';
 import { rewindFrom } from './session-controls';
 
 const agent = (id: string, engineTurn: string, kept?: string[]): AgentTurn => ({ id, role: 'assistant', model: '', time: '', cost: '', stepCount: 0, steps: [], paragraphs: [], bullets: [], status: 'done', engineTurn, ...(kept ? { kept } : {}) });
@@ -32,6 +32,16 @@ describe('kept ships and rewinds from checkpoint.list', () => {
   it('names the base and a ship no turn here kept', () => {
     expect(rewindLabel(TURNS, null)).toBe('before this session\'s changes');
     expect(rewindLabel(TURNS, 'elsewhere')).toBe('after an earlier change');
+  });
+  it('before a turn is what came just before its first change, a rewind too', () => {
+    const order = ENTRIES.map((e) => e.ship_id);
+    expect([beforeOf(order, 's1'), beforeOf(order, 's2'), beforeOf([...order, 's4'], 's4')]).toEqual([null, 's1', 'r2']);
+    expect(beforeOf(order, 'gone')).toBeUndefined();
+  });
+  it('a change without a checkpoint is its turn\'s, with its files', () => {
+    const lost = unsavedFrom({ checkpoints: [], unsaved: [{ ship_id: 'x', turn_id: 'T2', files: ['a.ts', 'b.ts'] }, { ship_id: 'y', turn_id: 'T2', files: ['a.ts'] }] });
+    expect([...unsavedByTurn(TURNS, lost)]).toEqual([['a2', { files: ['a.ts', 'b.ts'] }]]);
+    expect(unsavedFrom({ checkpoints: [] })).toEqual([]);
   });
   it('the head is the last kept ship; nothing kept, none', () => {
     expect(headOf(ENTRIES)).toBe('r2');

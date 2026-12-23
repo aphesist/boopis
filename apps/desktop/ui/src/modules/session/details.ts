@@ -173,17 +173,19 @@ export function diffLines(f: DiffFile): DiffLine[] {
 }
 export function diffHTML(o: { overlay?: boolean; tabs?: PanelTabs | null } = {}): string {
   const files = data().sessions.diff(VIEW.current, { blank: VIEW.blank });
+  const said = (d().notes.get() as Record<string, string | undefined>)['changes'];
   const add = files.reduce((a, f) => a + f.add, 0), del = files.reduce((a, f) => a + f.del, 0);
   const summaryHTML = files.length ? esc(files.length + (files.length === 1 ? ' file' : ' files')) + '<span class="k7-files__counts k7-mono"><span data-tone="add">+' + add + '</span><span data-tone="del">−' + del + '</span></span>' : 'Diff';
   const body = files.length
     ? files.map((f, i) => kit.html.diffView({ path: f.path, lines: diffLines(f), add: f.add, del: f.del, fold: true, open: P.opened.has(f.path) || (i === 0 && !P.folded.has(f.path)), attrs: { 'data-file': f.path } })).join('')
-    : kit.html.emptyState({ text: data().info.live ? 'Nothing has shipped in this session.' : 'No changes yet.' });
+    : kit.html.emptyState({ text: said || (data().info.live ? 'Nothing has shipped in this session.' : 'No changes yet.') });
+  const under = files.length ? note('changes') : '';
   /* a mod's panes are tabs after the fixed ones (Diff, the one this screen has): the strip shows only while there is one */
   if (o.tabs) {
     const modTab = o.tabs.value !== 'diff';
-    return kit.html.pane({ variant: 'tools', frame: true, fixed: ['diff'], extra: o.tabs.items, tab: o.tabs.value, label: modTab ? o.tabs.label : 'Diff', ...(o.overlay ? { overlay: true } : {}), body: modTab ? '<div class="ss-pane__mod" role="tabpanel" aria-label="' + esc(o.tabs.label) + '"></div>' : body + note('changes') });
+    return kit.html.pane({ variant: 'tools', frame: true, fixed: ['diff'], extra: o.tabs.items, tab: o.tabs.value, label: modTab ? o.tabs.label : 'Diff', ...(o.overlay ? { overlay: true } : {}), body: modTab ? '<div class="ss-pane__mod" role="tabpanel" aria-label="' + esc(o.tabs.label) + '"></div>' : body + under });
   }
-  return kit.html.pane({ variant: 'tools', frame: true, tabs: false, summary: summaryHTML, label: 'Diff', ...(o.overlay ? { overlay: true } : {}), body: body + note('changes') });
+  return kit.html.pane({ variant: 'tools', frame: true, tabs: false, summary: summaryHTML, label: 'Diff', ...(o.overlay ? { overlay: true } : {}), body: body + under });
 }
 
 /* ───────── drawing and wiring ───────── */

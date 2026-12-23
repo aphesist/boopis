@@ -38,12 +38,12 @@ export interface DescribeWire {
 }
 export interface DiffWire {
   files?: { path: string; status?: string; add: number; del: number; binary?: boolean; truncated?: boolean; hunks: { header: string; lines: string[] }[] }[];
-  truncated?: boolean; unavailable?: string;
+  truncated?: boolean; unavailable?: string; unsaved?: string[]; head?: string;
 }
 export interface InventoryWire { items?: { kind: string; name: string; status: string; reason?: string }[] }
 export interface TodoWire { id?: string; content?: string; status?: string }
 export interface BlankWire { blank_id: string; question?: string; options?: string[]; blocks?: string[]; answer?: string; guess?: string; deadline?: string }
-export interface ShipWire { ship_id: string; status: string; files?: { path: string }[]; gate?: { verdict?: string; gates?: string[] } }
+export interface ShipWire { ship_id: string | null; status: string; reason?: string; failures?: { path: string; kind: string }[]; files?: { path: string }[]; gate?: { verdict?: string; gates?: string[] } }
 export interface CompletionWire { items?: { text: string; display?: string; meta?: string }[] }
 
 /** the gateway answered that it has no such method (an older or newer Hermes than the UI) */

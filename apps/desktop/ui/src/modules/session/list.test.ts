@@ -48,7 +48,7 @@ describe('no sessions (board S41)', () => {
         session: { fork: YES, compact: YES, rewind: YES, changeModel: { ok: false, why: 'The session has not started.' }, changeEffort: YES, changeCareful: steps, changeFolder: YES, changeSkills: YES }
       }),
       launch, setLaunch: () => null, setCareful: () => Promise.resolve(null), setEffort: () => Promise.resolve(null),
-      rewind: () => Promise.resolve({ status: 'nothing_to_do', isolation: 'own_worktree', files: [] }), head: () => null, pickFolder: null
+      rewind: () => Promise.resolve({ status: 'nothing_to_do', isolation: 'own_worktree', files: [] }), head: () => null, before: () => null, pickFolder: null
     };
     p = { ...base, sessions: { ...base.sessions, list: store<readonly SessionSummary[]>(started ? [draft] : []), archived: store<readonly SessionSummary[]>([]), draft: () => '', conversation: () => ({ snapshot: () => ({ turns: [] }), subscribe: () => () => undefined }) }, sessionControls: controls };
     setProvider(p);

@@ -4,6 +4,7 @@
    `ship.completed` and `checkpoint.rewound` arrive. Pure. */
 import type { AgentTurn, Turn } from '../../data/types';
 import type { ThreadLine } from '../../data/session-s0';
+import type { Unsaved } from '../../data/ship-words';
 
 export interface CheckpointWire { ship_id: string; files?: string[]; ts?: string; kind?: string; session_id?: string; turn_id?: string; rewind_to?: string }
 
@@ -11,6 +12,24 @@ export interface CheckpointWire { ship_id: string; files?: string[]; ts?: string
 export function checkpointsFrom(res: unknown): CheckpointWire[] {
   const list = (res as { checkpoints?: unknown } | null)?.checkpoints;
   return Array.isArray(list) ? (list as CheckpointWire[]).filter((c) => typeof c?.ship_id === 'string' && !!c.ship_id) : [];
+}
+
+export function unsavedFrom(res: unknown): CheckpointWire[] {
+  return checkpointsFrom({ checkpoints: (res as { unsaved?: unknown } | null)?.unsaved });
+}
+
+export function unsavedByTurn(turns: readonly Turn[], entries: readonly CheckpointWire[]): Map<string, Unsaved> {
+  const out = new Map<string, Unsaved>();
+  for (const t of agents(turns)) {
+    const files = entries.filter((e) => !!t.engineTurn && e.turn_id === t.engineTurn).flatMap((e) => e.files ?? []);
+    if (files.length) out.set(t.id, { files: [...new Set(files)] });
+  }
+  return out;
+}
+
+export function beforeOf(order: readonly string[], shipId: string): string | null | undefined {
+  const at = order.indexOf(shipId);
+  return at < 0 ? undefined : order[at - 1] ?? null;
 }
 
 const agents = (turns: readonly Turn[]): AgentTurn[] => turns.filter((t): t is AgentTurn => t.role === 'assistant');
