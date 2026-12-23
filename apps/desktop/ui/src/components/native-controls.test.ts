@@ -73,7 +73,7 @@ describe('no native controls in src', () => {
   it('finds none outside the allowlist', () => {
     const bad = found.filter((f) => !allowed(f));
     const say = bad.map((f) => `${f.file}:${f.line}  ${f.rule.what}\n    use ${f.rule.instead}\n    ${f.text}`);
-    expect(say, 'native controls came back; see docs/UI-CONTROLS.md\n' + say.join('\n')).toEqual([]);
+    expect(say, 'native controls came back; the kit draws these (docs/kit/RULES.md)\n' + say.join('\n')).toEqual([]);
   });
   it('lists no allowance that nothing uses', () => {
     const stale = ALLOW.filter((a) => !found.some((f) => f.rule.id === a.rule && f.file === a.file));
