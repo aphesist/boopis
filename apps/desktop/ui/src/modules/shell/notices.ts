@@ -48,7 +48,7 @@ function makeRoom(host: HTMLElement): void {
   const room = n ? n.getBoundingClientRect().height : 0;
   if (app.style.getPropertyValue('--hx-notify-room') !== want) { if (want) app.style.setProperty('--hx-notify-room', want); else app.style.removeProperty('--hx-notify-room'); }
   /* a reader at the thread's end (or within the Notice's own height of it) is brought to the end, so the room shows */
-  if (room) for (const sc of scrollers) if (sc.scrollHeight - sc.scrollTop - sc.clientHeight <= room + 8) sc.scrollTop = sc.scrollHeight;
+  if (room) for (const sc of scrollers) if (!sc.hasAttribute('data-read-up') && sc.scrollHeight - sc.scrollTop - sc.clientHeight <= room + 8) sc.scrollTop = sc.scrollHeight;
 }
 
 /* the stack grows or shrinks while a Notice shows (a message is held, a mod's band opens): the Notice moves with its top. Read when the

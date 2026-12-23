@@ -48,7 +48,7 @@ export function wireHistory(log: HTMLElement, scroll: HTMLElement): void {
     /* the page is drawn above (the thread drawn again, room.ts); after its own placing, the place the person was reading is kept */
     void older(id).then((more) => {
       if (!more) { run().ended.add(id); return; }
-      requestAnimationFrame(() => { read(() => { const top = scroll.scrollHeight - fromEnd; write(() => { if (S.sel === id) { scroll.scrollTop = top; S.place?.mark(); } }); }); });
+      requestAnimationFrame(() => { read(() => { const top = scroll.scrollHeight - fromEnd; write(() => { if (S.sel === id) { scroll.scrollTop = top; S.end?.release(); S.place?.mark(); } }); }); });
     }, () => undefined).finally(() => { busy = false; });
   }); }, { passive: true });
 }

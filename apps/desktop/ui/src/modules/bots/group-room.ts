@@ -32,7 +32,9 @@ import { closeSettings } from './settings';
 import { openLimitMenu } from './run-limit';
 import { mountBoard } from './group-board';
 import type { BoardView } from './group-board';
-import { atEnd, followZone } from '../chat/follow-zone';
+import { followZone } from '../chat/follow-zone';
+import { followEnd } from '../chat/follow-end';
+import { belowPointer } from '../chat/below';
 import { mentionCtx, resolvePaths, wireRefs } from '../chat/refs';
 import { composeTools, mentionChips, micUnavailable, voiceNeedsSetup } from '../chat/compose';
 import { followEngine } from '../chat/engine';
@@ -55,7 +57,7 @@ const memberOf = (g: Group, idOrProfile: string): GroupMember | undefined => g.m
 interface RoomComposer { readonly value: string; setValue(t: string): void; insert(t: string): void; focus(): void; paint(g: Group): void }
 const G = {
   scroll: null as HTMLElement | null, log: null as HTMLElement | null, zone: null as HTMLElement | null, hint: null as HTMLElement | null, queue: null as HTMLElement | null, place: null as import('@boopis/ui').KeepPlace | null,
-  composer: null as RoomComposer | null, jump: null as HTMLButtonElement | null, status: null as HTMLElement | null,
+  composer: null as RoomComposer | null, below: null as import('../chat/below').Below | null, end: null as import('../chat/follow-end').FollowEnd | null, status: null as HTMLElement | null,
   boardEl: null as HTMLElement | null, board: null as BoardView | null, boardOpen: false
 };
 export function mountGroupPane(root: HTMLElement): HTMLElement {
@@ -69,12 +71,10 @@ export function mountGroupPane(root: HTMLElement): HTMLElement {
   scroll.append(col);
   const zone = el('div', { class: 'bt-composer-zone' });
   const hint = el('div', { class: 'bt-zone-slot', hidden: true }), queue = el('div', { class: 'bt-zone-slot', hidden: true }), slot = el('div', { class: 'bt-composer' });
-  /* "N new messages" over the composer: the kit's Button, it goes to the end of the thread */
-  const jump = kit.button({ label: 'New messages', variant: 'secondary', size: 28, icon: 'chevron-down', attrs: { 'data-jump': '' } }) as HTMLButtonElement;
-  jump.classList.add('bt-jump'); jump.hidden = true;
-  jump.addEventListener('click', () => { jumpToLatest(); });
-  zone.append(jump, hint, queue, slot);
-  scroll.addEventListener('scroll', () => { const g = group(S.groupSel); if (g && !pane.hidden) markSeen(g); }, { passive: true });
+  G.end?.disconnect();
+  const end = G.end = followEnd(scroll, col, { changed: () => { G.below?.sync(); } });
+  const below = G.below = belowPointer({ scroll, end: () => end, reached: () => { const g = group(S.groupSel); if (g && !pane.hidden) markSeen(g); }, then: () => { G.composer?.focus(); } });
+  zone.append(below.el, hint, queue, slot);
   wireRefs(log, {
     bot: (id) => { const b = bot(id); const g = group(S.groupSel); const m = g ? memberOf(g, id) : undefined; if (!b && !m) return null; return { bot: b ? { ...b, id: b.id, name: b.name } : mdBot(m as GroupMember), state: b?.state ?? 'idle', model: b?.info?.model ?? null, where: g?.name ?? null }; },
     ask: (id) => { const g = group(S.groupSel); if (g) { const m = memberOf(g, id); if (m) replyTo(g, m.id); } }
@@ -91,10 +91,10 @@ export function mountGroupPane(root: HTMLElement): HTMLElement {
   root.append(pane);
   S.groupPane = pane;
   G.boardEl = boardEl; G.board = mountBoard(boardEl, { source: () => data().kanban });
-  G.scroll = scroll; G.log = log; G.zone = zone; G.hint = hint; G.queue = queue; G.jump = jump; G.place?.disconnect(); G.place = keepPlace(scroll, { end: true });   /* a room read to its end stays there through a resize; else its place holds (L-scroll-16) */
+  G.scroll = scroll; G.log = log; G.zone = zone; G.hint = hint; G.queue = queue; G.place?.disconnect(); G.place = keepPlace(scroll, { end: true, hold: () => end.following() });
   buildComposer(slot);
   wireZone(hint, queue);
-  followZone(zone, () => G.scroll, () => S.viewRoot, '--bt-composer-h');
+  followZone(zone, () => S.viewRoot, '--bt-composer-h', () => { G.end?.grew(); });
   return pane;
 }
 
@@ -225,7 +225,14 @@ function placeInLog(n: Node): void { const log = G.log as HTMLElement; if (G.sta
 /** the "NEW" line before the first message the user has not seen (the kit's TimeSeparator, in the accent) */
 const unreadDivider = (): HTMLElement => { const d = kit.timeSeparator({ text: 'NEW', unread: true }); d.setAttribute('aria-label', 'New messages since you last looked'); d.classList.add('bt-unread'); return d; };
 
+let DRAWN: string | null = null;
 function renderLog(g: Group): void {
+  const again = DRAWN === g.id, draw = (): void => { drawLog(g); };
+  DRAWN = g.id;
+  if (again && G.end) G.end.redraw(draw); else { draw(); G.end?.toEnd(); }
+  requestAnimationFrame(() => { G.end?.grew(); if (G.end?.following()) markSeen(g); G.place?.mark(); });
+}
+function drawLog(g: Group): void {
   const log = G.log as HTMLElement; log.textContent = '';
   NODE.clear(); G.status = null; ASKS = '';
   U.divider = null; U.unread = 0; U.you = 0; setJump(0);
@@ -249,11 +256,6 @@ function renderLog(g: Group): void {
   }
   paintAsks(g);
   paintStatus(g);
-  requestAnimationFrame(() => {
-    const sc = G.scroll; if (!sc) return;
-    if (U.divider) U.divider.scrollIntoView({ block: 'center' }); else sc.scrollTop = sc.scrollHeight;
-    markSeen(g); G.place?.mark();   /* the divider or the end it placed itself at is the place, whatever was kept before */
-  });
 }
 /** the lead handing the user's message to other members (board K02-12's line, COVERAGE conflict 4): the lead's orb, a chevron, then the
     member it went to, or the members stacked; the words name them all */
@@ -314,8 +316,7 @@ function appendMsg(g: Group, m: GroupMessage): void {
   const prev = list[list.length - 1] ?? null;
   list.push(m);
   if (g.id !== S.groupSel || S.view !== 'group') return;
-  const log = G.log as HTMLElement, sc = G.scroll as HTMLElement;
-  const follow = atEnd(sc);
+  const log = G.log as HTMLElement;
   log.querySelector('.bt-empty')?.remove();
   if (!log.querySelector('[data-kit~="TimeSeparator"]') && m.t) log.prepend(kit.timeSeparator({ text: m.t }));
   /* the turn this message can join: the last thing in the thread before who is replying, unless an approval or a line came between */
@@ -326,7 +327,8 @@ function appendMsg(g: Group, m: GroupMessage): void {
   if (node && !reduced() && typeof node.animate === 'function') node.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
   paintAsks(g);
   const forYou = toYou(g);
-  if (follow || (m.kind === 'text' && m.who === 'you')) { sc.scrollTo({ top: sc.scrollHeight, behavior: reduced() ? 'auto' : 'smooth' }); markSeen(g); }
+  if (m.kind === 'text' && m.who === 'you') { G.end?.toEnd({ smooth: true }); markSeen(g); }
+  else if (G.end?.following()) { G.end.grew({ smooth: true }); markSeen(g); }
   else if (m.kind === 'text' && m.who !== 'you') {
     if (!U.divider && entry) { U.divider = unreadDivider(); (ENTRY.get(entry)?.msgs.length === 1 ? entry : (node?.closest('.k7-gutter, .k7-bubble') ?? entry)).before(U.divider); }
     U.unread++; if (forYou(m)) U.you++;
@@ -335,26 +337,13 @@ function appendMsg(g: Group, m: GroupMessage): void {
 }
 /** how many messages arrived below the fold, and how many of them address the person (`@user`): the button says so */
 function setJump(n: number, you = 0): void {
-  const b = G.jump; if (!b) return;
-  b.dataset['unread'] = String(Math.max(0, n));
-  b.hidden = n <= 0;
-  const label = b.querySelector('.k7-btn__label');
-  if (label) label.textContent = (n === 1 ? '1 new message' : n + ' new messages') + (you > 0 && n > 0 ? (n === 1 ? ', for you' : ', ' + you + ' for you') : '');
-  b.toggleAttribute('data-for-you', you > 0 && n > 0);
+  G.below?.news(n <= 0 ? null : (n === 1 ? '1 new message' : n + ' new messages') + (you > 0 ? (n === 1 ? ', for you' : ', ' + you + ' for you') : ''));
 }
 /** the user has seen the end of the thread: remember its last message, and the jump goes */
 function markSeen(g: Group): void {
-  const sc = G.scroll; if (!sc || !atEnd(sc)) return;
   const msgs = groupThread(g.id), last = msgs[msgs.length - 1];
   if (last) SEEN.set(g.id, last.id);
   U.unread = 0; U.you = 0; setJump(0);
-}
-function jumpToLatest(): void {
-  const sc = G.scroll; if (!sc) return;
-  sc.scrollTo({ top: sc.scrollHeight, behavior: reduced() ? 'auto' : 'smooth' });
-  const g = group(S.groupSel); if (g) { const msgs = groupThread(g.id), last = msgs[msgs.length - 1]; if (last) SEEN.set(g.id, last.id); }
-  U.unread = 0; U.you = 0; setJump(0);
-  G.composer?.focus();
 }
 
 /* ───────── a member's approval, in the room (board 12): the bot's own approval that waits on you, as the kit's AskCard in the gutter
@@ -405,14 +394,13 @@ function paintStatus(g: Group): void {
   const sig = phrase + '|' + shown.map((x) => x.m.id).join();
   if (!phrase) { G.status?.remove(); G.status = null; return; }
   if (G.status && G.status.isConnected && G.status.dataset['sig'] === sig) return;
-  const follow = G.scroll ? atEnd(G.scroll) : false;
   /* written into the page as markup: an orb made in a template and moved in is not painted by its worker */
   G.status?.remove();
   log.querySelector('.bt-empty')?.remove();
   const members = shown.map((x) => ({ ...memberBot(x.m), name: x.m.name }));
   log.insertAdjacentHTML('beforeend', kit.html.statusLine({ kind: 'bot', phrase, working: true, ...(members.length > 1 ? { members } : { bot: members[0] as BotLike }), attrs: { 'data-sig': sig } }));
   G.status = log.lastElementChild as HTMLElement;
-  if (follow && G.scroll) G.scroll.scrollTop = G.scroll.scrollHeight;
+  G.end?.grew();
 }
 
 /* ───────── the composer: the kit's one-row pill and the line under it (board 12) ─────────

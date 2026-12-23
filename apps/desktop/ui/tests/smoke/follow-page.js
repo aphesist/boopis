@@ -1,0 +1,30 @@
+window.__follow = (() => {
+  const VIEWS = {
+    chat: { sc: '#hx-view-bots .bt-room:not(.bt-group) .bt-scroll', log: '.bt-log', zone: '#hx-view-bots .bt-room:not(.bt-group) .bt-composer-zone' },
+    room: { sc: '#hx-view-bots .bt-group .bt-scroll', log: '.bt-log', zone: '#hx-view-bots .bt-group .bt-composer-zone' },
+    session: { sc: '#hx-view-session .ss-scroll', log: '.ss-col', zone: '#hx-view-session .ss-composer' }
+  };
+  const one = (k) => { const v = VIEWS[k], sc = document.querySelector(v.sc); return { sc, log: sc.querySelector(v.log), zone: document.querySelector(v.zone) }; };
+  const last = (log) => { const kids = [...log.children].filter((c) => c.getBoundingClientRect().height > 0); return kids[kids.length - 1]; };
+  const look = (k) => {
+    const { sc, log, zone } = one(k), end = last(log), r = end.getBoundingClientRect(), z = zone.getBoundingClientRect(), jump = zone.querySelector('[data-jump]');
+    return { overflow: sc.scrollHeight > sc.clientHeight + 40, top: Math.round(sc.scrollTop), left: Math.round(sc.scrollHeight - sc.scrollTop - sc.clientHeight), under: Math.round(r.bottom - z.top), seen: r.bottom > sc.getBoundingClientRect().top, jump: jump && !jump.hidden && jump.getBoundingClientRect().height > 0 ? jump.textContent : null, turns: log.querySelectorAll('[data-hx-turn]').length };
+  };
+  let watching = null;
+  return {
+    look,
+    long(k) {
+      const { log } = one(k), t = log.querySelector('[data-hx-turn]');
+      for (let i = 0; i < 12; i++) { const p = document.createElement('div'); p.setAttribute('data-filler', String(i)); p.style.cssText = 'height:90px;flex:none'; log.insertBefore(p, t); }
+    },
+    send(k, text) { const c = one(k).zone.querySelector('.k7-composer__text'); c.dispatchEvent(new CustomEvent('ui:send', { bubbles: true, detail: { text } })); },
+    up(k, by) { const { sc } = one(k); sc.dispatchEvent(new WheelEvent('wheel', { deltaY: -by, bubbles: true })); sc.scrollTop -= by; },
+    jump(k) { one(k).zone.querySelector('[data-jump]').click(); },
+    watch(k) {
+      const w = watching = { frames: 0, late: 0, worst: 0, on: true }; let run = 0;
+      const step = () => { if (!w.on) return; const x = look(k); w.frames++; run = x.under > 0 ? run + 1 : 0; w.late = Math.max(w.late, run); w.worst = Math.max(w.worst, x.under); requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    },
+    stop() { const w = watching; w.on = false; return { frames: w.frames, late: w.late, worst: w.worst }; }
+  };
+})();

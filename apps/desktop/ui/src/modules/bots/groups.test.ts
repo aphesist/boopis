@@ -54,7 +54,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => setTimeout(() => { fn(0); }, 0));
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { vi.advanceTimersByTime(100); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 
 describe('groups in the list', () => {
@@ -521,9 +521,10 @@ describe('a member’s message that addresses the person (@user, the engine’s 
     const sc = q('.bt-group .bt-scroll');
     Object.defineProperty(sc, 'scrollHeight', { configurable: true, value: 2000 });
     Object.defineProperty(sc, 'clientHeight', { configurable: true, value: 400 });
+    for (const at of [1600, 900]) { sc.scrollTop = at; sc.dispatchEvent(new Event('scroll')); await flush(); }
     onGroupsEvent({ type: 'message', groupId: g.id, message: { kind: 'text', id: 'j1', who: a!.id, t: '10:07', text: 'Notes are up.', round: 0 } });
     onGroupsEvent({ type: 'message', groupId: g.id, message: { kind: 'text', id: 'j2', who: a!.id, t: '10:08', text: '@user can you approve the tag?', round: 1 } });
-    const jump = q<HTMLButtonElement>('.bt-group .bt-jump');
+    const jump = q<HTMLButtonElement>('.bt-group [data-jump]');
     expect(jump.hidden).toBe(false);
     expect(jump.textContent).toContain('2 new messages, 1 for you');
     expect(q('.bt-group .bt-log > [data-kit~="TimeSeparator"][data-unread]').textContent).toBe('NEW');

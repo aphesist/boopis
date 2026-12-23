@@ -23,7 +23,9 @@ import { mountGroupPane } from './group-room';
 import { mountNewGroupPane } from './new-group';
 import { openSettings } from './settings';
 import { checkClips, watchClips } from './clips';
-import { atEnd, followZone } from '../chat/follow-zone';
+import { followZone } from '../chat/follow-zone';
+import { followEnd } from '../chat/follow-end';
+import { belowPointer, NEWS } from '../chat/below';
 import { paintDetails } from './details';
 import { composeTools, later, mentionChips, micUnavailable, voiceNeedsSetup } from '../chat/compose';
 import { followEngine } from '../chat/engine';
@@ -104,14 +106,19 @@ function buildRoom(): void {
   scroll.append(col);
   const zone = el('div', { class: 'bt-composer-zone' });
   (S.room as HTMLElement).append(scroll, zone);
-  S.scroll = scroll; S.log = log; S.zone = zone; S.place?.disconnect(); S.place = keepPlace(scroll, { end: true });   /* a chat read to its end stays there through a resize; else its place holds (L-scroll-16) */
+  const held = (): boolean => { const b = bot(S.sel); return !!b && botsPartShown(b); };
+  S.scroll = scroll; S.log = log; S.zone = zone; S.place?.disconnect(); S.end?.disconnect();
+  const end = S.end = followEnd(scroll, col, { held, changed: () => { S.below?.sync(); } });
+  S.place = keepPlace(scroll, { end: true, hold: () => end.following() && !held() });
+  S.below = belowPointer({ scroll, end: () => end, held, then: () => { S.composer?.focus(); } });
+  zone.append(S.below.el);
   log.addEventListener('keydown', turnKeys); wireHistory(log, scroll);   /* Ask again, and the page before as it scrolls up (history.ts) */
   wireRefs(log, { bot: (id) => { const x = bot(id); return x ? { bot: { ...x, id: x.id, name: x.name }, state: x.state, model: x.info?.model ?? null } : null; } });
   log.addEventListener('focusin', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]'); if (t) rove(t); });
   buildComposer(zone);
   /* a live bot cannot be messaged yet: no composer, rather than one that sends nowhere */
   zone.hidden = !!data().info.unavailable['bots.send'];
-  followZone(zone, () => S.scroll, () => S.viewRoot, '--bt-composer-h')();
+  followZone(zone, () => S.viewRoot, '--bt-composer-h', () => { S.end?.grew(); })();
 }
 export function openBot(id: string | null): void {
   initModel();
@@ -147,6 +154,11 @@ let RENDERED: string | null = null, PART = false, DRAWS = 0;   /* PART: the firs
 /** the ledger moved (hx:onboarding), or `run` starts the part over: the open chat is drawn again only where what it shows changed */
 export function syncFirstRun(run?: () => void): void { const n = DRAWS, b = (run?.(), bot(S.sel)); if (b && S.view === 'bot' && RENDERED === b.id && DRAWS === n && (run || botsPartShown(b) !== PART)) { RENDERED = null; openBot(b.id); } else if (b && S.view === 'bot') paintComposer(b); }   /* met (O-X04): the live composer */
 function renderThread(b: Bot): void {
+  const draw = (): void => { drawThread(b); };
+  if (RENDERED === b.id && S.end) S.end.redraw(draw); else { S.below?.news(null); draw(); S.end?.toEnd(); }
+  requestAnimationFrame(() => { S.end?.grew(); S.place?.mark(); });
+}
+function drawThread(b: Bot): void {
   RENDERED = b.id; PART = botsPartShown(b); DRAWS++;
   const log = S.log as HTMLElement;
   /* the same bot's status line stays (its orb is on screen across a redraw, owner test 1, 15); the rest is drawn again */
@@ -193,7 +205,6 @@ function renderThread(b: Bot): void {
   if (!botsPartShown(b)) mountHeld(HELD, b, () => S.bots, notify);   /* the first run's plan is its own card while the part runs */
   syncTurns();
   paintStatus(b.id);
-  requestAnimationFrame(() => { if (S.scroll) S.scroll.scrollTop = S.scroll.scrollHeight; S.place?.mark(); });   /* its own placing is the place */
 }
 /* what the bot writes: the kit's markdown; its mentions of teammates open their chats, its paths open where the bot works */
 const ctx = (): MarkdownCtx => ({ ...mentionCtx(S.bots.map((x) => ({ ...x, id: x.id, name: x.name }))) });
@@ -264,7 +275,6 @@ function appendMsg(id: string, m: ThreadMessage, streaming: boolean): void {
   const log = S.log as HTMLElement;
   log.querySelector('.bt-empty')?.remove();
   if (blank(m)) { if (streaming) log.setAttribute('aria-busy', 'true'); paintStatus(id); return; }   /* drawn with its first words (`message-text`) */
-  const follow = S.scroll ? atEnd(S.scroll) : true;
   const lastEl = STATUS && STATUS.isConnected ? STATUS.previousElementSibling : log.lastElementChild;
   const lastEntry = lastEl && lastEl.matches('[data-hx-turn]') ? (lastEl as HTMLElement) : null;
   renderMsg(bot(id) as Bot, m, prev, lastEntry);
@@ -273,7 +283,7 @@ function appendMsg(id: string, m: ThreadMessage, streaming: boolean): void {
   if (streaming) log.setAttribute('aria-busy', 'true');
   if (!reduced() && node) node.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
   paintStatus(id);
-  if (follow || m.who === 'you') S.scroll?.scrollTo({ top: S.scroll.scrollHeight, behavior: reduced() ? 'auto' : 'smooth' });
+  if (m.who === 'you') S.end?.toEnd({ smooth: true }); else { S.below?.news(NEWS); S.end?.grew({ smooth: true }); }
 }
 /* ───────── the status line (board 11 "Waiting for you", board 17 "Running the tests"): the kit's StatusLine at the thread's tail,
    the bot's 16 px orb and one phrase, while it works on a reply (the sweep) or waits for your answer (at rest) ───────── */
@@ -282,7 +292,8 @@ let STATUS: HTMLElement | null = null;
 function placeInLog(n: Node): void { const log = S.log as HTMLElement; if (HELD && HELD.isConnected) HELD.before(n); else if (STATUS && STATUS.isConnected) STATUS.before(n); else log.append(n); }
 /** the host's held asks for the open bot (held.ts), kept after the messages */
 let HELD: HTMLElement | null = null;
-function paintStatus(id: string): void {
+function paintStatus(id: string): void { drawStatus(id); if (id === S.sel && S.view === 'bot') S.end?.grew(); }
+function drawStatus(id: string): void {
   if (id !== S.sel || S.view !== 'bot') return;
   const b = bot(id), log = S.log; if (!log) return;
   const list = thread(id), last = list[list.length - 1];
@@ -595,12 +606,11 @@ export function onBotsEvent(ev: BotsEvent, handlers: { announce: () => void }): 
       }
       if (node && node.isConnected) {
         /* block by block: finished blocks stay as they are, the open one is redrawn, a new one fades in */
-        const follow = S.scroll ? atEnd(S.scroll) : false;
         const drawn = markdown.stream(node, ev.text, ctx());
         const roots = rootsOf(m.who === 'you' ? ev.botId : (bot(m.who)?.id ?? ev.botId));
         if (ev.type === 'message-end') void resolvePaths(node, roots);
         else for (const d of drawn.slice(0, -1)) void resolvePaths(d, roots);
-        if (follow) S.scroll?.scrollTo({ top: S.scroll.scrollHeight });
+        S.below?.news(NEWS); S.end?.grew();
       }
       if (ev.type === 'message-end' && ev.botId === S.sel) S.log?.removeAttribute('aria-busy');
       break;

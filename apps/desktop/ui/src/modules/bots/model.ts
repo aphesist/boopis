@@ -23,6 +23,7 @@ export const S = {
   scroll: null as HTMLElement | null, log: null as HTMLElement | null, zone: null as HTMLElement | null, pLine: null as HTMLElement | null, pActs: null as HTMLElement | null, place: null as import('@boopis/ui').KeepPlace | null,
   composer: null as import('./room').RoomComposer | null, transient: null as string | null, typing: false,
   follow: null as Follower | null,
+  end: null as import('../chat/follow-end').FollowEnd | null, below: null as import('../chat/below').Below | null,
   runs: new Set<string>(),
   /** each bot's current run against its cap per run, as the plugin last said (`spend` events); a bot not in it: unknown */
   spend: {} as Record<string, { spent: string | null; cap: string | null }>,

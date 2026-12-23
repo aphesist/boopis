@@ -526,6 +526,8 @@ jobs:
         run: uv run --no-project --python 3.11 --with pillow python ../../../tests/e2e/dock_webkit.py --dist dist-e2e
       - name: what opens over the app is on top, inside the window and has the keyboard in WebKitGTK
         run: uv run --no-project --python 3.11 --with pillow python ../../../tests/e2e/layers_webkit.py --dist dist-e2e
+      - name: a reply is seen in WebKitGTK in a thread longer than the window (a chat, a room, a session)
+        run: uv run --no-project --python 3.11 --with pillow python ../../../tests/e2e/follow_webkit.py --dist dist-e2e
 
   lab:
     strategy:

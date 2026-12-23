@@ -45,7 +45,7 @@ beforeEach(() => {
   });
   report(sc, col); frames();   /* its first layout */
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.replaceChildren(); });
+afterEach(() => { vi.advanceTimersByTime(100); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 describe('the session\'s thread through a resize', () => {
   it('a reader at the end follows a streaming reply and a narrower window in the same frame', () => {

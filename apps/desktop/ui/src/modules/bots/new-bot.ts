@@ -222,7 +222,7 @@ function paintTail(f: Flow): void {
   }
   if (f.busy) box.append(frag(busyHTML(f)));
   kit.wire(box); livenIn(box); checkClips();
-  const scroll = S.scroll; if (scroll && typeof scroll.scrollTo === 'function') scroll.scrollTo({ top: scroll.scrollHeight, behavior: reduced() ? 'auto' : 'smooth' });
+  S.end?.toEnd({ smooth: true });
 }
 function onClick(f: Flow, e: Event): void {
   const t = e.target as Element;

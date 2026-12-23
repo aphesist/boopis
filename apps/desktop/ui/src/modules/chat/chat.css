@@ -8,3 +8,5 @@
 .ch-card__state { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text-dim); }
 .ch-card__model { display: inline-flex; align-items: center; }
 .ch-card__acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.ch-below { display: flex; width: fit-content; margin: 0 auto var(--sp-2); }
+.ch-below[hidden] { display: none; }

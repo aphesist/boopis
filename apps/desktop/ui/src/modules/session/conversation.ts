@@ -8,7 +8,9 @@
    from the provider's conversation feed (a snapshot, then events); a turn is one stop for the keyboard (KEYMAP section 3.2:
    data-hx-turn, roving tabindex, an accessible name). This file composes kit components and wires them; `turn.ts` says what each
    one holds. */
-import { followZone, atEnd, revealClear } from '../chat/follow-zone';
+import { followZone, revealClear } from '../chat/follow-zone';
+import { followEnd } from '../chat/follow-end';
+import { belowPointer, NEWS } from '../chat/below';
 import { emit, on } from '../../core/bus';
 import { el, isMac, reduced } from '../../core/dom';
 import { provide, provideDetails } from '../../core/registry';
@@ -42,6 +44,7 @@ import type { AskState } from './turn';
 
 export const VIEW = {
   root: null as HTMLElement | null, scroll: null as HTMLElement | null, col: null as HTMLElement | null, composer: null as SessionComposer | null,
+  end: null as import('../chat/follow-end').FollowEnd | null, below: null as import('../chat/below').Below | null,
   current: 's1', /** the session you were in when a new one was opened: its row keeps its mark while the new session's canvas shows (board S17) */ from: null as string | null,
   /** the open session's blank, answered with this (null: not yet) */ blank: null as string | null
 };
@@ -70,8 +73,7 @@ export function rove(t: HTMLElement | undefined, focus?: boolean): void {
   t.setAttribute('data-hx-focus', 'messages');
   if (focus) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); }
 }
-const follow = (was: boolean): void => { if (was && VIEW.scroll) VIEW.scroll.scrollTop = VIEW.scroll.scrollHeight; };
-const sticks = (): boolean => !VIEW.scroll || atEnd(VIEW.scroll, 80);
+const grown = (): void => { VIEW.below?.news(NEWS); VIEW.end?.grew(); };
 
 function turnEl(kind: 'user' | 'agent', id: string, label: string): HTMLElement {
   return el('div', { class: 'ss-turn k7-thread', 'data-kind': 'session', 'data-turn': kind, 'data-turn-id': id, 'data-hx-turn': '', role: 'article', tabindex: '-1', 'aria-label': label });
@@ -475,6 +477,9 @@ function swapDraft(): void {
   draftOf = id;
 }
 export function renderConversation(): void {
+  if (VIEW.end) VIEW.end.redraw(drawConversation); else drawConversation();
+}
+function drawConversation(): void {
   swapDraft();
   const col = VIEW.col as HTMLElement; col.replaceChildren();
   for (const t of CLOCKS.values()) clearInterval(t);
@@ -508,10 +513,9 @@ export function renderConversation(): void {
 /** apply an event to the view's copy of its turn and draw the turn again */
 function change(id: string, fn: (a: AgentTurn) => AgentTurn | void): void {
   const a = TURNS.get(id); if (!a) return;
-  const was = sticks();
   TURNS.set(id, fn(a) ?? a);
   drawAgent(id);
-  follow(was);
+  grown();
 }
 function onConversationEvent(ev: ConversationEvent): void {
   const col = VIEW.col; if (!col) return;
@@ -519,20 +523,20 @@ function onConversationEvent(ev: ConversationEvent): void {
     col.querySelector('.k7-empty')?.remove();
     if (!col.querySelector('.k7-time') && ev.turn.role === 'user') col.prepend(kit.timeSeparator({ text: timeOf(ev.turn.at) }));
     hideNew(); changed();   /* the session has started: it takes its row in the list */
-    if (ev.turn.role === 'user') { col.append(userTurn(ev.turn)); follow(true); return; }
+    if (ev.turn.role === 'user') { col.append(userTurn(ev.turn)); VIEW.end?.toEnd(); return; }
     const prev = lastAgent();
     TURNS.set(ev.turn.id, { ...ev.turn });
     if (prev) drawAgent(prev);   /* the status line and the diff belong to the last turn */
     drawAgent(ev.turn.id);
-    working(); syncDividers(col); follow(true);
+    working(); syncDividers(col); grown();
   } else if (ev.type === 'step-added') change(ev.turnId, (a) => (a.steps.includes(ev.step) ? a : { ...a, steps: [...a.steps, ev.step], stepCount: Math.max(a.stepCount, a.steps.length + 1) }));
   else if (ev.type === 'step-refused') change(ev.turnId, (a) => ({ ...a, steps: a.steps.map((s, i) => (i === ev.at ? ev.step : s)) }));
   else if (ev.type === 'turn-text') {
     const a = TURNS.get(ev.turnId); if (!a) return;
-    const was = sticks(), fresh = !a.paragraphs.length;
+    const fresh = !a.paragraphs.length;
     TURNS.set(a.id, { ...a, paragraphs: ev.paragraphs });
     if (fresh) drawAgent(a.id); else streamText(TURNS.get(a.id) as AgentTurn);
-    follow(was);
+    grown();
   } else if (ev.type === 'reset') renderConversation();
   else if (ev.type === 'blank-opened') { change(ev.turnId, (a) => ({ ...a, blank: ev.blank })); VIEW.blank = ev.blank.answer ?? null; reportAttention(); VIEW.composer?.sync(); }
   else if (ev.type === 'form-opened') { change(ev.turnId, (a) => ({ ...a, forms: [...(a.forms ?? []).filter((f) => f.id !== ev.form.id), ev.form] })); VIEW.composer?.sync(); reportAttention(); }
@@ -638,12 +642,8 @@ function openFind(): boolean {
 /** a mod's placed row (or a card it raised) goes at the end of the conversation; gone when the session changes or clears */
 function placeRow(node: HTMLElement, o: { quiet: boolean }): void {
   if (!VIEW.col) return;
-  /* a quiet row (a mod's log line, a card) moves nobody: a reader at the end stays at the end, a reader further up stays where they are */
-  const sc = VIEW.scroll, atEnd = !!sc && sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4;
   VIEW.col.append(node);
-  if (sc && (!o.quiet || atEnd)) {
-    sc.scrollTop = sc.scrollHeight;
-  }
+  if (o.quiet) VIEW.end?.grew(); else VIEW.end?.toEnd();
 }
 
 /** what the title pill says of a session: its name, and the branch it works on once it has started (board S20). With no folder to
@@ -654,10 +654,11 @@ const titleOf = (s: SessionSummary | undefined): { title: string; project: strin
 const openSession = (): SessionSummary | undefined => sessions().list.get().find((x) => x.id === VIEW.current);
 export function selectSession(id: string, opts: { quiet?: boolean; focus?: boolean } = {}): void {
   /* switching never stops a turn: the running session keeps streaming into its conversation (session-launch.md 2.2) */
+  const other = VIEW.current !== id;
   VIEW.current = id;
   closeFind(false);
   data().details.follow(id);
-  if (VIEW.col) { renderConversation(); if (VIEW.scroll) VIEW.scroll.scrollTop = 0; }
+  if (VIEW.col) { if (other) VIEW.below?.news(null); renderConversation(); if (other) VIEW.end?.toEnd(); }
   const s = sessions().list.get().find((x) => x.id === id);
   if (!opts.quiet) emit('hx:session-select', { id, from: 'list', title: s ? s.title : '', project: s ? s.project : '' });
   emit('hx:title', titleOf(s));
@@ -682,11 +683,10 @@ export function mountView(root: HTMLElement): void {
   root.replaceChildren(frame);
   VIEW.col.addEventListener('keydown', onTurnKey);
   VIEW.col.addEventListener('contextmenu', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]'); if (t && !(e.target as Element).closest('a, input, textarea, [contenteditable="true"]') && openTurnMenu(t)) e.preventDefault(); });
-  /* a reader at the end stays there in the same frame as the thread grows; one who scrolled up keeps their turn (keepPlace, L-scroll-16).
-     The end is read on every scroll */
-  let pinned = true;
-  scroller.addEventListener('scroll', () => { pinned = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4; }, { passive: true });
-  keepPlace(scroller, { hold: () => pinned }); if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const sc = VIEW.scroll; if (pinned && sc) sc.scrollTop = sc.scrollHeight; }).observe(VIEW.col);
+  VIEW.end?.disconnect();
+  const end = VIEW.end = followEnd(scroller, VIEW.col, { changed: () => { VIEW.below?.sync(); } });
+  VIEW.below = belowPointer({ scroll: scroller, end: () => end, then: () => { VIEW.composer?.focus(); } });
+  keepPlace(scroller, { hold: () => end.following() });
   wireRefs(VIEW.col, { bot: () => null });
   VIEW.col.addEventListener('focusin', (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-hx-turn]'); if (t && e.target === t) rove(t); });
   followEngine(() => VIEW.col);   /* board S36: the engine stopped mid-session: the thread ends with the line that says so and starts it again */
@@ -724,7 +724,7 @@ export function mountView(root: HTMLElement): void {
   const host = el('div', { class: 'ss-composer' });
   const band = el('div', { class: 'ss-strip', hidden: true });
   const slot = el('div', { class: 'ss-composer__slot' });
-  host.append(band, slot);
+  host.append(VIEW.below.el, band, slot);
   root.append(host);
   const c = VIEW.composer = sessionComposer(slot, {
     draft: sessions().draft(), sessionId: () => VIEW.current,
@@ -742,7 +742,7 @@ export function mountView(root: HTMLElement): void {
   renderConversation();
   surface.band = band; surface.place = placeRow; surface.redrawLine = () => { c.redrawLine(); };
   surface.onConversation?.(VIEW.current);
-  followZone(host, () => VIEW.scroll, () => root, '--ss-comp-h')();
+  followZone(host, () => root, '--ss-comp-h', () => { VIEW.end?.grew(); })();
   requestAnimationFrame(() => c.focus());
   const c0 = controls();
   /* a folder chosen (or lost) changes what the pill says of a session that has not started */

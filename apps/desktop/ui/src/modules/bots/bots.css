@@ -160,8 +160,7 @@ orb-avatar.is-live { cursor: pointer; }
 .bt-composer-zone { position: absolute; z-index: 3; left: 50%; width: var(--composer-w); max-width: calc(100% - 2 * var(--sp-5)); bottom: var(--composer-bottom); transform: translateX(-50%); display: flex; flex-direction: column; }
 .hx[data-right="open"] .bt-composer-zone { width: var(--composer-w-pane); }
 .bt-zone-slot { margin-bottom: var(--sp-2); }
-.bt-zone-slot[hidden], .bt-jump[hidden] { display: none; }
-.bt-jump { align-self: center; margin-bottom: var(--sp-2); }
+.bt-zone-slot[hidden] { display: none; }
 /* the conversation's foot lies under the composer: a strip of the room's ground lies over everything from the top of the composer's
    zone to the window's foot, faded in over --scroll-fade above it, so nothing shows behind the composer or its lines (R-scroll-9) */
 .bt-room::after {
