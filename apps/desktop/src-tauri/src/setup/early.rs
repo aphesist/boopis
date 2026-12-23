@@ -5,7 +5,7 @@ use std::sync::{Arc, LazyLock};
 use serde_json::Value;
 use tokio::sync::Mutex;
 
-use super::watched::{runs_on_what_is_there, runs_on_what_was, taken_at_start, vouch};
+use super::watched::{runs_on_what_is_there, taken_at_start, vouch};
 use super::{Run, SETTINGS_TITLE, Setup, State, StepState};
 use crate::hermes::GatewayOwner;
 
@@ -75,8 +75,11 @@ impl Setup {
         let (id, title) = ("restart", "Start with boopis");
         let (ops, secrets) = (self.ops.as_ref(), self.secrets.as_ref());
         if state.restart_pending
-            || (run.touched && !runs_on_what_is_there(ops, secrets).await)
-            || runs_on_what_was(ops, secrets).await
+            || (run.engine.touched && !runs_on_what_is_there(ops, secrets).await)
+            || run
+                .engine
+                .lacks_the_key_of_the_choice(state.choice.as_deref(), ops, secrets)
+                .await
         {
             self.stage("restart");
             let taken = taken_at_start(ops, secrets);
@@ -164,7 +167,7 @@ impl Setup {
             Ok(()) => {
                 let waits = |(key, _): &(String, _)| READ_WHEN_USED.contains(&key.as_str());
                 if self.ops.start_print().is_some() && writes.iter().all(waits) {
-                    run.touched = true;
+                    run.engine.touched = true;
                 } else {
                     state.restart_pending = true;
                 }

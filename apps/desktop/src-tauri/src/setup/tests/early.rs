@@ -159,6 +159,23 @@ async fn a_chatgpt_sign_in_is_in_the_engine_before_its_models_are_asked_for() {
 }
 
 #[tokio::test]
+async fn a_chatgpt_sign_in_restarts_an_engine_whose_start_was_not_noted() {
+    let r = ahead(json!({}));
+    asked(&r).await;
+    started(&r).await;
+    *r.fake.launched.lock().unwrap() = None;
+    *r.fake.until_it_looks.lock().unwrap() = Some(vec!["gpt-6-sol".into(), "gpt-5.5".into()]);
+    *r.fake.chatgpt_models.lock().unwrap() = vec!["gpt-6.2-astra".into()];
+    pick(&r, "chatgpt-subscription").await;
+    sign_in_to_chatgpt(&r);
+    let again = answer("setup.chatgpt", json!({}), json!({}));
+    let s = r.setup().advance(Some(again)).await.unwrap();
+    assert!(s.done, "{:?}", s.steps);
+    assert!(!s.receipt.unwrap().lines.join("\n").contains("lists no"));
+    assert_eq!(restarts(&r), 1);
+}
+
+#[tokio::test]
 async fn a_key_whose_wiring_was_already_there_restarts_the_engine() {
     let env = crate::secrets::refs::SecretRef::provider_key("main").env_name();
     let mut config = main_provider();
@@ -299,7 +316,34 @@ async fn a_provider_chosen_again_ends_no_work_when_the_engine_has_its_key() {
         .set("boopis.provider.openai-api", "api_key", "another")
         .unwrap();
     again("b").await;
-    assert_eq!(restarts(&r), once, "when the engine started is not known");
+    assert_eq!(
+        restarts(&r),
+        once + 1,
+        "when the engine started is not known, so it may lack the new key"
+    );
+}
+
+#[tokio::test]
+async fn another_secret_and_a_bots_room_end_no_work_when_the_same_provider_is_chosen_again() {
+    let r = ahead(json!({}));
+    asked(&r).await;
+    started(&r).await;
+    *r.fake.chatgpt_models.lock().unwrap() = vec!["gpt-6.2-astra".into()];
+    let form = pick(&r, "openai-key").await.form.unwrap();
+    let key = answer(&form.form_id, json!({}), json!({"value": KEY}));
+    assert!(r.setup().advance(Some(key)).await.unwrap().done);
+    let (once, sets) = (restarts(&r), r.fake.sets.lock().unwrap().len());
+
+    r.store
+        .set("boopis.connector.github", "token", "a")
+        .unwrap();
+    r.fake.config.lock().unwrap()["hosted_rooms"] = json!({"profiles": {"scout": "/bots/scout"}});
+    r.setup().reopen_models().unwrap();
+    r.setup().advance(None).await.unwrap();
+    assert!(pick(&r, "openai-key").await.done);
+    assert!(r.fake.vouched.lock().unwrap().is_some());
+    assert_eq!(r.fake.sets.lock().unwrap().len(), sets);
+    assert_eq!(restarts(&r), once);
 }
 
 #[tokio::test]

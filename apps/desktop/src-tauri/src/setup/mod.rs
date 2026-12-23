@@ -304,7 +304,7 @@ struct Run {
     install_command: Option<String>,
     stop: bool,
     later: Vec<(String, Value)>,
-    touched: bool,
+    engine: watched::OnTheEngine,
 }
 
 impl Run {
@@ -690,7 +690,7 @@ impl Setup {
             install_command: None,
             stop: false,
             later: Vec::new(),
-            touched: false,
+            engine: watched::OnTheEngine::default(),
         };
         self.steps(&mut run, &mut state).await;
         state.pending_form = run.form.as_ref().map(|f| f.form_id.clone());

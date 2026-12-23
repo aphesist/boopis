@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
@@ -7,8 +8,10 @@ use serde_json::Value;
 
 use super::early::READ_WHEN_USED;
 use super::ops::{HermesOps, PluginEntry, Stop};
-use super::providers::CHATGPT_PROVIDER;
-use super::xai_ways::SIGNIN_PROVIDER;
+use super::providers::{
+    CHATGPT_PROVIDER, CHATGPT_SUBSCRIPTION, OPENAI_API_PROVIDER, OPENAI_KEY, OPENROUTER_FREE,
+};
+use super::xai_ways::{SIGNIN_PROVIDER, XAI_SUBSCRIPTION};
 use super::{Run, Setup, State};
 use crate::error::Result;
 use crate::free_tier::FreeTier;
@@ -31,20 +34,11 @@ pub(crate) fn taken_at_start(ops: &dyn HermesOps, secrets: &dyn SecretStore) -> 
     Some(Taken { print, at })
 }
 
-async fn on_what_is_there(ops: &dyn HermesOps, secrets: &dyn SecretStore) -> Option<bool> {
-    let now = taken_at_start(ops, secrets)?.print;
-    if ops.gateway_owner().await != GatewayOwner::ThisRun {
-        return None;
-    }
-    ops.vouches().await.map(|taken| taken == now)
-}
-
 pub(crate) async fn runs_on_what_is_there(ops: &dyn HermesOps, secrets: &dyn SecretStore) -> bool {
-    on_what_is_there(ops, secrets).await == Some(true)
-}
-
-pub(super) async fn runs_on_what_was(ops: &dyn HermesOps, secrets: &dyn SecretStore) -> bool {
-    on_what_is_there(ops, secrets).await == Some(false)
+    let Some(now) = taken_at_start(ops, secrets) else {
+        return false;
+    };
+    ops.gateway_owner().await == GatewayOwner::ThisRun && ops.vouches().await == Some(now.print)
 }
 
 pub(crate) async fn vouch(ops: &dyn HermesOps, taken: Option<Taken>) {
@@ -63,11 +57,55 @@ fn service_of(provider: &str) -> String {
     SecretRef { scope, name }.service()
 }
 
+fn provider_of(choice: &str) -> &str {
+    match choice {
+        CHATGPT_SUBSCRIPTION => CHATGPT_PROVIDER,
+        XAI_SUBSCRIPTION => SIGNIN_PROVIDER,
+        OPENAI_KEY => OPENAI_API_PROVIDER,
+        OPENROUTER_FREE => "openrouter",
+        pick => pick.split_once('/').map_or(pick, |(provider, _)| provider),
+    }
+}
+
+async fn lacks_the_key_of(
+    provider: &str,
+    ops: &dyn HermesOps,
+    secrets: &dyn SecretStore,
+    renewed: Option<Instant>,
+) -> bool {
+    let Some(changed) = secrets.changed_at(&service_of(provider)) else {
+        return false;
+    };
+    let launched = ops.launched().await.or(renewed);
+    launched.is_none_or(|launched| changed >= launched)
+}
+
+#[derive(Default)]
+pub(super) struct OnTheEngine {
+    pub(super) touched: bool,
+    renewed: Option<Instant>,
+}
+
+impl OnTheEngine {
+    pub(super) async fn lacks_the_key_of_the_choice(
+        &self,
+        choice: Option<&str>,
+        ops: &dyn HermesOps,
+        secrets: &dyn SecretStore,
+    ) -> bool {
+        let Some(choice) = choice else {
+            return false;
+        };
+        taken_at_start(ops, secrets).is_some()
+            && lacks_the_key_of(provider_of(choice), ops, secrets, self.renewed).await
+    }
+}
+
 pub(super) struct Watched<'a> {
     setup: &'a Setup,
     read_when_used: AtomicBool,
     taken_at_start: AtomicBool,
-    renewed: AtomicBool,
+    renewed: OnceLock<Instant>,
 }
 
 impl<'a> Watched<'a> {
@@ -76,7 +114,7 @@ impl<'a> Watched<'a> {
             setup,
             read_when_used: AtomicBool::new(false),
             taken_at_start: AtomicBool::new(false),
-            renewed: AtomicBool::new(false),
+            renewed: OnceLock::new(),
         }
     }
 
@@ -85,11 +123,13 @@ impl<'a> Watched<'a> {
             self.read_when_used.load(Ordering::SeqCst),
             self.taken_at_start.load(Ordering::SeqCst),
         );
-        if self.renewed.load(Ordering::SeqCst) {
+        let renewed = self.renewed.get().copied();
+        if renewed.is_some() {
             state.restart_pending = false;
         }
-        state.restart_pending |= start || (wrote && !live && !self.renewed.load(Ordering::SeqCst));
-        run.touched |= live;
+        state.restart_pending |= start || (wrote && !live && renewed.is_none());
+        run.engine.touched |= live;
+        run.engine.renewed = renewed;
     }
 
     fn ops(&self) -> &dyn HermesOps {
@@ -107,14 +147,12 @@ impl<'a> Watched<'a> {
     async fn engine_that_has_the_key_of(&self, provider: &str) -> Result<()> {
         let secrets = self.setup.secrets.as_ref();
         let taken = taken_at_start(self.ops(), secrets);
-        if taken.is_none() {
+        let Some(Taken { at, .. }) = taken else {
             return Ok(());
-        }
-        let changed = secrets.changed_at(&service_of(provider));
+        };
+        let renewed = self.renewed.get().copied();
         let lacks = self.taken_at_start.load(Ordering::SeqCst)
-            || changed
-                .zip(self.ops().launched().await)
-                .is_some_and(|(changed, launched)| changed >= launched);
+            || lacks_the_key_of(provider, self.ops(), secrets, renewed).await;
         if self.ops().gateway_owner().await == GatewayOwner::Nobody {
             self.ops().start_gateway().await?;
         } else if lacks {
@@ -126,7 +164,7 @@ impl<'a> Watched<'a> {
         }
         vouch(self.ops(), taken).await;
         self.taken_at_start.store(false, Ordering::SeqCst);
-        self.renewed.store(true, Ordering::SeqCst);
+        self.renewed.get_or_init(|| at);
         Ok(())
     }
 }
