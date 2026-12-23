@@ -238,7 +238,10 @@ export const takenDownWords = (kind: StoreKind, reason: string, installed: boole
   return mayHook(kind) ? `${refused}. ${HOOKS_STOP}` : `${refused} and is off from the next session.`;
 };
 const effectWords = (plan: InstallPlan, update: UpdateDiff | null | undefined): string => {
-  if (update && [...plan.components, ...update.changes].some((c) => c.type === 'hook')) return 'Its hooks stop now, and the new version takes effect in new sessions.';
+  const hooks = (update?.changes ?? []).filter((c) => c.type === 'hook');
+  const added = new Set(hooks.filter((c) => c.change === 'added').map((c) => c.name));
+  const had = hooks.some((c) => c.change !== 'added') || plan.components.some((c) => c.type === 'hook' && !added.has(c.name));
+  if (update && had) return 'Its hooks stop now, and the new version takes effect in new sessions.';
   return 'Takes effect in new sessions' + (plan.sessions_open ? ', not the ' + plural(plan.sessions_open, 'session') + ' running now.' : '.');
 };
 const WARN_LABEL = { strong: 'Read this first', caution: 'Take care', info: 'Note' } as const;

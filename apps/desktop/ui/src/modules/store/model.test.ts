@@ -75,8 +75,11 @@ describe('the review card', () => {
     const d = FX.diffs.find((x) => x.status === 'available') as UpdateDiff;
     const p = { ...plan('boopis:firecrawl'), sessions_open: 2, components: [] }, hooked = { ...p, components: [{ type: 'hook' as const, name: 'PreToolUse' }] };
     const stops = 'Its hooks stop now, and the new version takes effect in new sessions.';
-    expect(reviewSpec(hooked, { update: d }).effect).toBe(stops);
+    expect(reviewSpec(hooked, { update: { ...d, changes: [] } }).effect).toBe(stops);
     expect(reviewSpec(p, { update: { ...d, changes: [{ change: 'removed', type: 'hook', name: 'PreToolUse' }] } }).effect).toBe(stops);
+    const change = (c: 'added' | 'changed'): UpdateDiff => ({ ...d, changes: [{ change: c, type: 'hook', name: 'PreToolUse' }] });
+    expect(reviewSpec(hooked, { update: change('changed') }).effect).toBe(stops);
+    expect(reviewSpec(hooked, { update: change('added') }).effect, 'the installed version has no hook to stop').toBe('Takes effect in new sessions, not the 2 sessions running now.');
     expect(reviewSpec(p, { update: { ...d, changes: [] } }).effect).toBe('Takes effect in new sessions, not the 2 sessions running now.');
     expect(reviewSpec(hooked).effect).toBe('Takes effect in new sessions, not the 2 sessions running now.');
   });
