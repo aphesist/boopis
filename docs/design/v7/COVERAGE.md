@@ -3,7 +3,10 @@
 One table of everything the app has, and what each thing is built from: an approved board, a recorded owner decision, or
 neither (then it is **derived** and the owner sees it before it ships). The owner: "the boards didn't draw every single
 screen possible, or every state that exists in the system." This file is how nothing is forgotten and nothing is invented
-silently. It is rule 6 of `REPASS.md` ("Nothing invented") made checkable.
+silently.
+
+The owner's decisions are in `DECISIONS.md`. Rows and conflicts below that cite `REPASS.md` mean the repass's own file, which is in git
+history: `git show b5307e9d:docs/design/v7/REPASS.md`.
 
 Written 25 November 2026 against `w33/repass` at 7d41b42f and `origin/w33/boards-archive`.
 
@@ -18,14 +21,14 @@ and pressed states of a control have no rows: the kit's stories cover them.
 | **Exists today?** | `yes`, `partly` or `no` in the app on `w33/repass`, with the module (under `apps/desktop/ui/src/`) or the lab story id |
 | **Reference** | `board` with the exact file on `origin/w33/boards-archive` (`*` stands for `dark` and `light`); or `decided` with the owner's words and where they are recorded; or `derived` with the nearest board and the kit components it is composed from; or `unknown` with the reason |
 | **Feature** | `works today`; `0.2.0 C`, `D` or `E` (the waves of `PLAN-0.2.0.md`); `0.3.0 S1`, `S2` or `S3` (`PLAN-session-waves.md`); `unknown` with the reason |
-| **Repass** | `matched, step N` (REPASS.md's table); `not started (step N)` where the table names the board; `not started (no step)` where it does not; `built at step N (derived)` for a derived part that a step built and the owner has not approved yet |
+| **Repass** | `matched, step N` (the repass's steps); `not started (step N)` where a step named the board; `not started (no step)` where none did; `built at step N (derived)` for a derived part that a step built and the owner has not approved yet |
 
 Where the documents are: the plans are on `origin/notes/parked-work` (`docs/PLAN-0.2.0.md`, `docs/PLAN-session-waves.md`,
 `docs/PLAN-w31-foundations.md`, and the lead's notes `docs/ORCHESTRATOR.md`); the written spec is on `origin/w31/design-system-v7` (`docs/design/v7/DESIGN-SYSTEM.md`,
 `SESSION-TAB.md`) and `origin/w32/session-specs` (`docs/specs/*`); the notch's spec is `notch/notch-spec.md` in the archive.
 None of them is on `w33/repass` (see "Conflicts and doubts", 34).
 
-**Which board is the reference where two draw the same part** (REPASS.md): K02 (`bots/K02-*`) for the open Bots sidebar and
+**Which board is the reference where two draw the same part**: K02 (`bots/K02-*`) for the open Bots sidebar and
 a held message; boards 11, 12 and 17 as `botscreens.js` draws them for those threads; dock K01 to K08 over board 16;
 onboarding round 3 (`onboarding/screens/O-*`) over rounds 1 and 2; `session/S17` to `S41` over `session-cards/S1` to `S20`.
 
@@ -38,12 +41,12 @@ are not built. The picks are in `PLAN-session-waves.md` and `PLAN-w31-foundation
 
 ## How to keep it
 
-1. A builder who converts a screen changes its **Repass** cell in the same commit as REPASS.md's table.
+1. A builder who changes what a row describes updates the row in the same commit.
 2. A screen or state found in the app that has no row gets one before it is restyled. If no board draws it, it is `derived`
    and goes on list 2; it is rendered in the lab from kit components only and sent to the owner in its batch.
 3. When the owner approves a derived render, its Reference becomes `board` with the approved image's path (`boards.json`
    marks it "derived, approved").
-4. A new owner decision is quoted here and in REPASS.md on the day it is made.
+4. A new owner decision goes into `DECISIONS.md` on the day it is made, with his words; the row here names it and does not quote it again.
 5. Two sources that disagree go on list 3 with both sides quoted exactly. Nobody resolves one here; the owner does.
 
 ## Counts (as written; update them with the rows)

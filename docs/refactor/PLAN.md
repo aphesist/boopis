@@ -7,7 +7,7 @@ The plan for making boopis light, smooth and consistent, built on our own materi
 ## 1. Why this pass exists
 
 - **The rules exist, but nothing enforces them.**
-  - The rules are STANDARDS §6 (only `transform` and `opacity` animate, the display's full rate, no layout reads in a frame), REPASS "the rules" 1–7, and `docs/kit/RULES.md`.
+  - The rules are STANDARDS §6 (only `transform` and `opacity` animate, the display's full rate, no layout reads in a frame), the repass's rules (now in `apps/desktop/AGENTS.md`), and `docs/kit/RULES.md`.
   - None of them is checked on the real app's journeys. The perf harness (`apps/desktop/ui/tests/perf`) is not in CI. Its six scenarios are idle, the dock, tab switch and resize, with no scroll, panel, sidebar or dialog.
 - **So each builder made local choices.**
   - `session.css` measured that a mask on a scroller costs twice the frame time and replaced it.
@@ -46,16 +46,16 @@ Note on G2, how the 24 px limit is read (lead, 4 Dec 2026): "A frame counts as a
 ### Features
 | | Target |
 |---|---|
-| F1 | Every COVERAGE row is `matched` or owner-approved. Every 0.2.0 and 0.3.0 row works, every control is wired (REPASS rule 2), and nothing is shown before it works. That includes the bot's computer, feedforward and the rest of the in-app functionality. |
+| F1 | Every COVERAGE row is `matched` or owner-approved. Every 0.2.0 and 0.3.0 row works, every control is wired, and nothing is shown before it works. That includes the bot's computer, feedforward and the rest of the in-app functionality. |
 
 ## 3. The base: what decides, highest first
 
-1. **The owner's words.** `docs/refactor/OWNER.md` (today's directives, verbatim), the `decided` rows in COVERAGE, REPASS "the rules", and the owner decisions in `docs/DECISIONS.md`.
+1. **The owner's words.** `docs/refactor/OWNER.md` (today's directives, verbatim), `docs/design/v7/DECISIONS.md` (his UI decisions, one list), the `decided` rows in COVERAGE, and the owner decisions in `docs/DECISIONS.md`.
 2. **The kit.**
    - `apps/desktop/ui/src/components/v7`;
    - `docs/kit/RULES.md`, `TERMS.md`, `STATE.md`;
    - `styles/tokens.v7.css`;
-   - `docs/design/v7/DESIGN-SYSTEM.md` on `origin/w31/design-system-v7`.
+   - `docs/design/v7/DESIGN-SYSTEM.md` on `origin/w31/design-system-v7` (the written spec: the boards and the owner's decisions outrank it).
 3. **The boards:** `origin/w33/boards-archive`, as `docs/design/v7/COVERAGE.md` maps them, including which board wins where two draw the same part.
 4. **The owner's motion references:**
    - `docs/refactor/MOTION-SPEC.md`, measured frame by frame from the reference clips the owner recorded: details panel, sidebar toggle, settings tabs, palette, modal, the bot's states, new bot, approvals, streaming, voice, the bot's computer;
